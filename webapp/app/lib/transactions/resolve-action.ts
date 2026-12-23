@@ -1,6 +1,6 @@
-import { aaveAdapterAbi, aaveV4SpokeAbi, lpVaultAbi } from "@avana/protocol/abis"
+import { aaveAdapterAbi, aaveV4SpokeAbi, lpVaultAbi, vaultTokenAbi } from "@avana/protocol/abis"
 import { erc20Abi, type Address, type PublicClient } from "viem"
-import { NATIVE_TOKEN, type ActionMarket, type DecodedAction, type TokenSource } from "./decode-action"
+import { NATIVE_TOKEN, type ActionLeg, type ActionMarket, type DecodedAction, type TokenSource } from "./decode-action"
 import { shortAddress } from "@/app/lib/short-address"
 
 /**
@@ -10,7 +10,8 @@ import { shortAddress } from "@/app/lib/short-address"
  */
 
 export type ReceiptToken = { address: Address; symbol: string; decimals: number }
-export type ResolvedAmount = { token: ReceiptToken; amount: bigint }
+/** `lp`: a market's vault-token credit, which the receipt reads as the pool's LP ("240.07 USDC / USDT LP"). */
+export type ResolvedAmount = { token: ReceiptToken; amount: bigint; unit?: "lp" }
 export type ResolvedMarket = {
   label: string
   /** The pool's two token symbols when the market is an LP pair (the receipt shows both icons). */
@@ -18,10 +19,15 @@ export type ResolvedMarket = {
   /** The Lend Spoke the action used. */
   spoke: Address | null
 }
-export type ResolvedAction = Omit<DecodedAction, "amounts" | "fees" | "market"> & {
+export type ResolvedLeg = Omit<ActionLeg, "amounts" | "market"> & {
+  amounts: ResolvedAmount[]
+  market: ResolvedMarket | null
+}
+export type ResolvedAction = Omit<DecodedAction, "amounts" | "fees" | "market" | "legs"> & {
   amounts: ResolvedAmount[]
   fees: ResolvedAmount[]
   market: ResolvedMarket | null
+  legs?: ResolvedLeg[]
 }
 
 export type ReceiptReader = Pick<PublicClient, "readContract">
@@ -75,30 +81,51 @@ export async function resolveAction(
   const resolveAmounts = async (list: DecodedAction["amounts"]) =>
     (
       await Promise.all(
-        list.map(async ({ source, amount }) => {
+        list.map(async ({ source, amount, unit }) => {
           const resolved = await sourceToken(source)
-          return resolved ? { token: resolved, amount } : null
+          return resolved ? { token: resolved, amount, ...(unit ? { unit } : {}) } : null
         }),
       )
     ).filter((entry): entry is ResolvedAmount => entry !== null)
 
+  // A pledge and the loop after it name the same market: its pair is read once.
+  const markets = new Map<string, Promise<ResolvedMarket | null>>()
+  const marketOf = (market: ActionMarket | null, amounts: readonly ResolvedAmount[]) => {
+    if (!market) return resolveMarket(market, amounts, reader, token, sourceToken)
+    const key = JSON.stringify(market, (_key, value) => (typeof value === "bigint" ? value.toString() : value)).toLowerCase()
+    let entry = markets.get(key)
+    if (!entry) {
+      entry = resolveMarket(market, amounts, reader, token, sourceToken)
+      markets.set(key, entry)
+    }
+    return entry
+  }
+  const resolveLeg = async (leg: ActionLeg): Promise<ResolvedLeg> => {
+    const amounts = await resolveAmounts(leg.amounts)
+    return { ...leg, amounts, market: await marketOf(leg.market, amounts) }
+  }
+
+  const { legs, ...main } = action
   const [amounts, fees] = await Promise.all([resolveAmounts(action.amounts), resolveAmounts(action.fees)])
-  const market = await resolveMarket(action, amounts, reader, token, sourceToken)
-  return { ...action, amounts, fees, market }
+  const [market, resolvedLegs] = await Promise.all([
+    marketOf(action.market, amounts),
+    legs ? Promise.all(legs.map(resolveLeg)) : Promise.resolve(null),
+  ])
+  return { ...main, amounts, fees, market, ...(resolvedLegs ? { legs: resolvedLegs } : {}) }
 }
 
 async function resolveMarket(
-  action: DecodedAction,
+  market: ActionMarket | null,
   amounts: readonly ResolvedAmount[],
   reader: ReceiptReader,
   token: (address: Address) => Promise<ReceiptToken | null>,
   sourceToken: (source: TokenSource) => Promise<ReceiptToken | null>,
 ): Promise<ResolvedMarket | null> {
-  const market: ActionMarket | null = action.market
   if (!market) {
     // An LP action with no market event (adding liquidity, a removal, LP fees): its two tokens name the pool.
-    const [first, second] = amounts
-    if (amounts.length !== 2 || !first || !second) return null
+    const tokens = amounts.filter((entry) => entry.unit !== "lp")
+    const [first, second] = tokens
+    if (tokens.length !== 2 || !first || !second) return null
     const pair = [first.token.symbol, second.token.symbol] as const
     return { label: `${pair[0]} / ${pair[1]}`, pair, spoke: null }
   }
@@ -114,28 +141,52 @@ async function resolveMarket(
       const stakeToken = await token(market.stakeToken)
       return { label: stakeToken?.symbol ?? shortAddress(market.stakeToken), pair: null, spoke: null }
     }
-    case "lp-market": {
+    case "lp-market":
+      return lpMarketOf(market.adapter, market.marketId, reader, token)
+    case "vault-token": {
+      // A removal's events name no market id: the market's vault token holds it.
+      let marketId: bigint
       try {
-        const lpVault = (await reader.readContract({
-          address: market.adapter,
-          abi: aaveAdapterAbi,
-          functionName: "LP_VAULT",
-        })) as Address
-        const listed = (await reader.readContract({
-          address: lpVault,
-          abi: lpVaultAbi,
-          functionName: "getMarket",
-          args: [market.marketId],
-        })) as { token0: Address; token1: Address }
-        const [token0, token1] = await Promise.all([token(listed.token0), token(listed.token1)])
-        if (token0 && token1) {
-          const pair = [token0.symbol, token1.symbol] as const
-          return { label: `${pair[0]} / ${pair[1]}`, pair, spoke: null }
-        }
+        marketId = (await reader.readContract({
+          address: market.vaultToken,
+          abi: vaultTokenAbi,
+          functionName: "marketId",
+        })) as bigint
       } catch {
-        // The pair stays unnamed; the market's number still tells markets apart.
+        // The LP's own two tokens, when the removal returned them, still name the pool.
+        return resolveMarket(null, amounts, reader, token, sourceToken)
       }
-      return { label: `#${market.marketId}`, pair: null, spoke: null }
+      return lpMarketOf(market.adapter, marketId, reader, token)
     }
   }
+}
+
+/** An Avana market by its pair, read from the adapter's LPVault; its number when the pair cannot be read. */
+async function lpMarketOf(
+  adapter: Address,
+  marketId: bigint,
+  reader: ReceiptReader,
+  token: (address: Address) => Promise<ReceiptToken | null>,
+): Promise<ResolvedMarket> {
+  try {
+    const lpVault = (await reader.readContract({
+      address: adapter,
+      abi: aaveAdapterAbi,
+      functionName: "LP_VAULT",
+    })) as Address
+    const listed = (await reader.readContract({
+      address: lpVault,
+      abi: lpVaultAbi,
+      functionName: "getMarket",
+      args: [marketId],
+    })) as { token0: Address; token1: Address }
+    const [token0, token1] = await Promise.all([token(listed.token0), token(listed.token1)])
+    if (token0 && token1) {
+      const pair = [token0.symbol, token1.symbol] as const
+      return { label: `${pair[0]} / ${pair[1]}`, pair, spoke: null }
+    }
+  } catch {
+    // The pair stays unnamed; the market's number still tells markets apart.
+  }
+  return { label: `#${marketId}`, pair: null, spoke: null }
 }

@@ -19,6 +19,23 @@ const row = (over: Partial<WalletActivityRowLike>): WalletActivityRowLike => ({
 })
 
 describe("mapWalletActivityRows", () => {
+  // Fable 23 Dec, row 9: Sepolia's 0x0cf3222c… borrowed 1 unit of USDC ($0.000000999) and showed as "Borrow <0.01 USDC
+  // $0.00"; a loop's 1-unit refund read "repay 0.000001 USDC $0.00". Stored rows carry the USD figure the import set.
+  it("leaves out a row worth more than nothing and less than a cent, and keeps a cent, a grant and an older row", () => {
+    const rows = mapWalletActivityRows(
+      [
+        row({ id: "dust-borrow", kind: "borrow", amountUsd: 0.000000999, tokenAmountLabel: "0.000001 USDC" }),
+        row({ id: "dust-repay", txHash: "0x1", kind: "repay", amountUsd: 0.000001, tokenAmountLabel: "0.000001 USDC" }),
+        row({ id: "dust-deposit", txHash: "0x2", kind: "supply", amountUsd: 0.004, page: { scope: "lend", slug: "usdc" } }),
+        row({ id: "cent", txHash: "0x3", kind: "borrow", amountUsd: 0.01, tokenAmountLabel: "0.01 USDC" }),
+        row({ id: "grant", txHash: "0x4", kind: "grant", amountUsd: 0, tokenSymbol: "ETH", page: undefined }),
+        row({ id: "older", txHash: "0x5", kind: "borrow", amountUsd: undefined, tokenAmountLabel: "0.000001 USDC" }),
+      ],
+      MARKETS,
+    )
+    expect(rows.map((entry) => entry.id)).toEqual(["cent", "grant", "older"])
+  })
+
   it("maps a loop transaction to one pool row with its total borrowed, and an unwind to deleverage or close", () => {
     const rows = mapWalletActivityRows(
       [

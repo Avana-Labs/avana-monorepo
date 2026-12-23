@@ -153,6 +153,17 @@ function grantRow(row: WalletActivityRowLike): PortfolioActivityRow {
   }
 }
 
+/**
+ * A row worth more than nothing and less than a cent (a 1-unit borrow, a loop's 1-unit refund): "Borrow <0.01 USDC
+ * $0.00" said nothing, so the feed leaves it out, as services/convex `feedRow` now does for new rows. Its receipt
+ * still names it. A row with no USD value (an older one, a faucet grant) is kept.
+ */
+function isDust(row: WalletActivityRowLike): boolean {
+  if (row.kind === "grant" || row.amountUsd === undefined) return false
+  const usd = Math.abs(row.amountUsd)
+  return usd > 0 && usd < 0.01
+}
+
 /** Feed rows of indexed activity; events no feed row shows (asset-page copies, Lend-page borrows) are left out. */
 export function mapWalletActivityRows(
   rows: readonly WalletActivityRowLike[],
@@ -162,6 +173,7 @@ export function mapWalletActivityRows(
   const loopHashes = new Set(rows.flatMap((row) => (row.txHash && row.page?.scope === "pool" && LOOP_KINDS[row.kind] ? [row.txHash] : [])))
   for (const row of rows) {
     if (row.txHash && loopHashes.has(row.txHash) && !LOOP_KINDS[row.kind]) continue
+    if (isDust(row)) continue
     if (row.kind === "grant") {
       out.push(grantRow(row))
       continue

@@ -1,11 +1,17 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { TransactionNotFoundError, type Address, type Hex, type PublicClient } from "viem"
+import { avanaBorrowRouterAbi } from "@avana/protocol/abis"
+import { TransactionNotFoundError, type Address, type Hex, type Log, type PublicClient } from "viem"
 import { chainPublicClient } from "@/app/lib/chain/public-client"
 import { everyWhileVisible } from "@/app/lib/chain/visible-interval"
 import type { ChainReceiptFacts } from "./chain-receipt-view"
-import { decodeReceiptAction, type ReceiptActionKind, type TrustedContracts } from "./decode-action"
+import {
+  ADAPTER_ACTION_TOPICS,
+  decodeReceiptAction,
+  type ReceiptActionKind,
+  type TrustedContracts,
+} from "./decode-action"
 import { resolveAction, type ResolvedAction } from "./resolve-action"
 
 /** A transaction hash a chain can have mined. */
@@ -44,6 +50,66 @@ export type ReceiptClient = Pick<
   "getTransaction" | "getTransactionReceipt" | "getBlock" | "getBlockNumber" | "readContract"
 >
 
+/** `IAvanaRouter.TargetKind.Adapter`: an AaveAdapter whose `ROUTER` is the borrow router. */
+const TARGET_KIND_ADAPTER = 1
+
+/**
+ * `trusted` with the AaveAdapters among the receipt's emitters that a router lists (`targetKind` Adapter), and the
+ * routers' fee recipient: a wallet batch that called the adapter itself (a pledge, a removal) has no router event,
+ * and its receipt reads the adapter's. Only a router's own registry makes an emitter an adapter, so a contract that
+ * copies the adapter's events stays a plain transaction. A read that fails keeps `trusted` as it was.
+ */
+export async function withListedAdapters(
+  client: Pick<PublicClient, "readContract">,
+  logs: readonly Pick<Log, "address" | "topics">[],
+  trusted: TrustedContracts,
+): Promise<TrustedContracts> {
+  if (trusted.routers.length === 0) return trusted
+  const candidates = [
+    ...new Set(
+      logs.flatMap((log) =>
+        log.topics[0] && ADAPTER_ACTION_TOPICS.has(log.topics[0].toLowerCase()) ? [log.address.toLowerCase() as Address] : [],
+      ),
+    ),
+  ]
+  if (candidates.length === 0) return trusted
+  let adapters: Address[]
+  try {
+    const listed = await Promise.all(
+      candidates.map(async (candidate) => {
+        const kinds = await Promise.all(
+          trusted.routers.map((router) =>
+            client.readContract({ address: router, abi: avanaBorrowRouterAbi, functionName: "targetKind", args: [candidate] }),
+          ),
+        )
+        return kinds.some((kind) => Number(kind) === TARGET_KIND_ADAPTER)
+      }),
+    )
+    adapters = candidates.filter((_, index) => listed[index])
+  } catch {
+    return trusted
+  }
+  let feeRecipients: Address[] = []
+  if (adapters.length > 0) {
+    try {
+      feeRecipients = [
+        ...new Set(
+          (
+            await Promise.all(
+              trusted.routers.map((router) =>
+                client.readContract({ address: router, abi: avanaBorrowRouterAbi, functionName: "feeRecipient" }),
+              ),
+            )
+          ).map((recipient) => (recipient as Address).toLowerCase() as Address),
+        ),
+      ]
+    } catch {
+      // The fee then shows only where a router's `FeePaid` names it.
+    }
+  }
+  return { ...trusted, adapters, feeRecipients }
+}
+
 /** One read of the transaction and, once mined, its receipt, block and action. Null when the node does not know it. */
 export async function readChainReceipt(
   client: ReceiptClient,
@@ -79,7 +145,9 @@ export async function readChainReceipt(
   const [receipt, head] = await Promise.all([client.getTransactionReceipt({ hash }), client.getBlockNumber()])
   const [block, action] = await Promise.all([
     client.getBlock({ blockNumber: receipt.blockNumber }),
-    resolveAction(decodeReceiptAction({ tx: call, logs: receipt.logs, trusted, viewer }), client),
+    withListedAdapters(client, receipt.logs, trusted).then((checked) =>
+      resolveAction(decodeReceiptAction({ tx: call, logs: receipt.logs, trusted: checked, viewer }), client),
+    ),
   ])
   return {
     facts: {

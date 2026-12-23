@@ -252,12 +252,23 @@ export interface Pricing {
   readonly priceUsd8: bigint;
 }
 
-/** Maps a stored log to the feed row of a page, or null when the page does not show that event. */
+/**
+ * A priced amount worth less than a cent: a loop's 1-unit refund or a 1-unit borrow ("Borrow <0.01 USDC $0.00"). No
+ * feed or dashboard shows it; its transaction's receipt still names it.
+ */
+export function isDustRow(units: bigint, pricing: Pricing | null): boolean {
+  if (!pricing || pricing.priceUsd8 <= 0n || units <= 0n) return false;
+  // USD × 10^8 × 10^decimals: under one cent is under 10^6 × 10^decimals.
+  return units * pricing.priceUsd8 < 1_000_000n * 10n ** BigInt(pricing.decimals);
+}
+
+/** Maps a stored log to the feed row of a page, or null when the page does not show that event (or it is dust). */
 export function feedRow(log: IngestedLog, page: "lend" | "asset" | "pool", pricingOf: (log: IngestedLog, token: "asset" | "collateral") => Pricing | null): DetailTxRow | null {
   const kind = FEED_KINDS[page][log.kind];
   if (!kind) return null;
   const amount = amountOf(log);
   const pricing = amount ? pricingOf(log, amount.token) : null;
+  if (amount && isDustRow(amount.units, pricing)) return null;
   const amountUsd = amount && pricing ? Number((amount.units * pricing.priceUsd8) / 10n ** BigInt(pricing.decimals)) / 1e8 : undefined;
   const tokens = amount && pricing ? Number(amount.units) / 10 ** pricing.decimals : undefined;
   return {

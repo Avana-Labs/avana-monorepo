@@ -4,7 +4,7 @@ import { formatTokenAmount } from "@/app/lib/format"
 import { networkCostText } from "@/app/lib/action-system/network-cost-text"
 import { walletFlowUi, type WalletFlow } from "@/app/lib/action-system/wallet-flow"
 import type { ReceiptActionKind } from "./decode-action"
-import type { ResolvedAction, ResolvedAmount } from "./resolve-action"
+import type { ResolvedAction, ResolvedAmount, ResolvedLeg } from "./resolve-action"
 
 /**
  * The chain-mode receipt in the one receipt every action ends on (`ActionSuccessStage`, compact): "<Verb> successful",
@@ -50,7 +50,11 @@ const VERB: Readonly<Record<ReceiptActionKind, string>> = {
 }
 
 const tokensOf = ({ token, amount }: ResolvedAmount) => Number(formatUnits(amount, token.decimals))
-const labelOf = (entry: ResolvedAmount) => formatTokenAmount(tokensOf(entry), entry.token.symbol)
+/** "240.07 USDC / USDT LP" for a market's vault-token credit, as the pool's Activity row reads it; else the token. */
+const labelOf = (entry: ResolvedAmount, pair?: readonly [string, string] | null) =>
+  formatTokenAmount(tokensOf(entry), entry.unit === "lp" ? (pair ? `${pair[0]} / ${pair[1]} LP` : "LP") : entry.token.symbol)
+/** Amounts in a token, which carry a price; a vault-token credit has none of its own here. */
+const priced = (entries: readonly ResolvedAmount[]) => entries.filter((entry) => entry.unit !== "lp")
 
 /** USD of `entries`, or null when one of them has no price (a partial sum would understate it). */
 function usdOf(entries: readonly ResolvedAmount[], priceOf: (symbol: string) => number | undefined): number | null {
@@ -63,33 +67,62 @@ function usdOf(entries: readonly ResolvedAmount[], priceOf: (symbol: string) => 
   return total
 }
 
-/** What the action moved in and out of the wallet, for the "You sent" and "You received" rows. */
-function flowOf(action: ResolvedAction, pair: readonly [string, string] | null): WalletFlow {
-  const figures = (entries: readonly ResolvedAmount[]) =>
-    entries.map((entry) => ({ symbol: entry.token.symbol, amount: tokensOf(entry), usd: 0 }))
+const figures = (entries: readonly ResolvedAmount[]) =>
+  priced(entries).map((entry) => ({ symbol: entry.token.symbol, amount: tokensOf(entry), usd: 0 }))
+
+/** What one action moved in and out of the wallet, its fees aside. */
+function legFlow(leg: Pick<ResolvedLeg, "kind" | "amounts" | "market" | "nft">): WalletFlow {
+  const pair = leg.market?.pair ?? null
   const lp = pair ? `${pair[0]} / ${pair[1]}` : null
-  const fees = figures(action.fees)
-  switch (action.kind) {
+  switch (leg.kind) {
     case "deposit":
     case "repay":
     case "stake":
-      return { sends: figures(action.amounts), fees }
+      return { sends: figures(leg.amounts) }
     case "withdraw":
     case "borrow":
     case "unstake":
     case "claim":
     case "collect-fees":
-      return { receives: figures(action.amounts), fees }
+      return { receives: figures(leg.amounts) }
     case "pledge":
-      return { lpSent: lp, fees }
+      return { lpSent: lp }
     case "remove":
       // A whole position comes back as the LP it was, a part of it as the pool's tokens.
-      return action.nft ? { lpReceived: lp, fees } : { receives: figures(action.amounts), fees }
+      return leg.nft ? { lpReceived: lp } : { receives: figures(leg.amounts) }
     case "close":
-      return { lpReceived: lp, fees }
+      return { lpReceived: lp }
     default:
-      return { fees }
+      return {}
   }
+}
+
+/**
+ * What the transaction moved in and out of the wallet, for the "You sent" and "You received" rows: every action's,
+ * a borrow that pledged first sends the LP and receives the debt token.
+ */
+function flowOf(action: ResolvedAction): WalletFlow {
+  const flows = [legFlow(action), ...(action.legs ?? []).map(legFlow)]
+  return {
+    sends: flows.flatMap((flow) => flow.sends ?? []),
+    receives: flows.flatMap((flow) => flow.receives ?? []),
+    lpSent: flows.find((flow) => flow.lpSent)?.lpSent ?? null,
+    lpReceived: flows.find((flow) => flow.lpReceived)?.lpReceived ?? null,
+    fees: figures(action.fees),
+  }
+}
+
+/** The row an action other than the main one adds: "Pledge · 240.07 USDC / USDT LP", "Borrow · 200.00 USDC". */
+function legRow(leg: ResolvedLeg, index: number): { id: string; label: string; value: string } | null {
+  const pair = leg.market?.pair ?? null
+  const value = leg.amounts.length
+    ? leg.amounts.map((entry) => labelOf(entry, pair)).join(" + ")
+    : leg.nft
+      ? pair
+        ? `${pair[0]} / ${pair[1]} LP`
+        : `#${leg.nft.tokenId}`
+      : null
+  return value ? { id: `leg-${index}`, label: VERB[leg.kind], value } : null
 }
 
 export function chainReceiptView(input: {
@@ -125,13 +158,19 @@ export function chainReceiptView(input: {
   const valued = swap ? [first] : amounts
   let amountRowLabel = swap ? "Sold" : verb
   const lpBack = kind === "remove" && action?.nft && pair
-  let amountLabel = swap ? labelOf(first) : lpBack ? `${pair[0]} / ${pair[1]} LP` : amounts.map(labelOf).join(" + ")
+  const lpCredit = amounts.find((entry) => entry.unit === "lp")
+  let amountLabel = swap
+    ? labelOf(first)
+    : lpBack && !lpCredit
+      ? `${pair[0]} / ${pair[1]} LP`
+      : amounts.map((entry) => labelOf(entry, pair)).join(" + ")
   if (!amountLabel && action?.nft) {
     amountRowLabel = "Position"
     amountLabel = `#${action.nft.tokenId}`
   }
 
-  const flow = action && !swap ? walletFlowUi(flowOf(action, pair)) : null
+  const flow = action && !swap ? walletFlowUi(flowOf(action)) : null
+  const legRows = (action?.legs ?? []).flatMap((leg, index) => legRow(leg, index) ?? [])
   const ethUsd = priceOf("ETH")
 
   return {
@@ -148,7 +187,7 @@ export function chainReceiptView(input: {
     ...(showsPair ? { pairSymbol: pair[1] } : {}),
     amountRowLabel,
     ...(amountLabel ? { amountLabel } : {}),
-    amountUsd: valued.length ? usdOf(valued, priceOf) : null,
+    amountUsd: priced(valued).length ? usdOf(priced(valued), priceOf) : null,
     rateLabel: swap ? (action?.orderOnly ? "Minimum received" : "Received") : null,
     rateValue: swap ? labelOf(second) : null,
     marketValue: action?.market?.label ?? null,
@@ -156,6 +195,7 @@ export function chainReceiptView(input: {
     ...(flow?.platformFeeTokens ? { platformFeeTokens: flow.platformFeeTokens } : {}),
     ...(flow?.walletSends ? { walletSends: flow.walletSends } : {}),
     ...(flow?.walletReceives ? { walletReceives: flow.walletReceives } : {}),
+    ...(legRows.length ? { receiptRows: legRows } : {}),
     networkCostLabel:
       facts.feeWei !== null && ethUsd !== undefined ? networkCostText(Number(facts.feeWei) / 1e18, ethUsd) : null,
     block: facts.blockNumber === null ? null : Number(facts.blockNumber),

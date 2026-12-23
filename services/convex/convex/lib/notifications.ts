@@ -2,11 +2,14 @@
 // Copyright (c) 2026 Avana Labs
 // Writing a wallet's notifications. `notify` is idempotent per (wallet, dedupeKey), honours the wallet's alert settings
 // for the kind (lib/preferences.ts) and, when the wallet has a push subscription, schedules the Web Push send. Titles
-// and bodies are plain English text; the app shows them as data, never as markup.
+// and bodies are plain English text, the app shows them as data, never as markup; the ones written here are fixed
+// sentences (lib/notificationText.ts) that the app and the push show in the reader's language.
 
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
+import { INTENT_ACTIONS, UNKNOWN_ACTION, outcomeBody, renderNotificationText } from "./notificationText.ts";
+import { NOTIFICATION_TRANSLATIONS } from "./notificationTranslations.ts";
 import { type AlertSettings, alertSettingsFor } from "./preferences.ts";
 
 export type NotificationCategory = "earn" | "borrow" | "loop" | "rewards" | "positions";
@@ -90,27 +93,6 @@ export function categoryOfIntent(kind: string, page?: { scope: "lend" | "asset" 
   }
 }
 
-const INTENT_LABELS: Readonly<Record<string, string>> = {
-  supply: "Supply",
-  withdraw: "Withdrawal",
-  pledge: "Pledge",
-  addCollateral: "Collateral deposit",
-  withdrawCollateral: "Collateral withdrawal",
-  borrow: "Borrow",
-  repay: "Repayment",
-  repayWithCollateral: "Repayment with collateral",
-  deleverage: "Deleverage",
-  closeAccount: "Account close",
-  claimFees: "Fee claim",
-  approve: "Approval",
-  swap: "Swap",
-  loop: "Loop",
-  close: "Loop close",
-  stake: "Stake",
-  unstake: "Unstake",
-  claimRewards: "Rewards claim",
-};
-
 /** The in-app receipt page of a transaction (the webapp's `transactionReceiptPath`). */
 export const txReceiptHref = (txHash: string) => `/transactions/${encodeURIComponent(txHash.toLowerCase())}`;
 
@@ -124,13 +106,8 @@ export function intentNotice(
 ): NotificationInput | null {
   const outcome = status === "confirmed" || status === "indexed" ? "confirmed" : status === "failed" ? "failed" : status === "dropped" ? "dropped" : null;
   if (!outcome) return null;
-  const label = INTENT_LABELS[i.kind] ?? "Transaction";
-  const body =
-    outcome === "confirmed"
-      ? `${label} is confirmed on chain.`
-      : outcome === "failed"
-        ? `${label} reverted on chain. No funds moved except the gas fee.`
-        : `${label} was not included on chain and was dropped. You can submit it again.`;
+  // "Deposit: confirmed on chain.": the app's own name for the action, never "Supply".
+  const body = outcomeBody(outcome, INTENT_ACTIONS[i.kind] ?? UNKNOWN_ACTION);
   return {
     wallet: i.wallet,
     category: categoryOfIntent(i.kind, i.page),
@@ -144,8 +121,8 @@ export function intentNotice(
 
 /** Imported protocol events that notify the wallet when no intent of its own covers the transaction. */
 const EVENT_NOTICES: Readonly<Record<string, { category: NotificationCategory; title: string; body: string }>> = {
-  "AaveSpoke.Supply": { category: "earn", title: "Supply confirmed", body: "Your supply to Lend is confirmed on chain." },
-  "AaveSpoke.Withdraw": { category: "earn", title: "Withdrawal confirmed", body: "Your withdrawal from Lend is confirmed on chain." },
+  "AaveSpoke.Supply": { category: "earn", title: "Deposit confirmed", body: "Your deposit to Earn is confirmed on chain." },
+  "AaveSpoke.Withdraw": { category: "earn", title: "Withdrawal confirmed", body: "Your withdrawal from Earn is confirmed on chain." },
   "AaveAdapter.Borrowed": { category: "borrow", title: "Borrow confirmed", body: "Your borrow is confirmed on chain." },
   "AaveAdapter.Repaid": { category: "borrow", title: "Repayment confirmed", body: "Your repayment is confirmed on chain." },
   "AaveAdapter.RepaidWithCollateral": { category: "borrow", title: "Repayment confirmed", body: "Your repayment with collateral is confirmed on chain." },
@@ -199,4 +176,15 @@ export async function notifyForLog(
   const covered = await ctx.db.query("intents").withIndex("by_wallet_tx", (q) => q.eq("wallet", wallet).eq("chainId", log.chainId).eq("txHash", log.txHash)).first();
   if (covered) return;
   await notify(ctx, { wallet, category: notice.category, kind: "tx", title: notice.title, body: notice.body, href: txReceiptHref(log.txHash), dedupeKey: txDedupeKey(log.txHash, "confirmed"), at: log.at });
+}
+
+/**
+ * A notification's title and body in `language` (the wallet's saved app language, "FR"), for the Web Push: the fixed
+ * sentences translate (an older row's too, as its current sentence), text with figures or names stays as written.
+ * English, or a language the app does not have, reads the current English.
+ */
+export function notificationInLanguage(n: { title: string; body: string }, language: string | undefined): { title: string; body: string } {
+  const code = (language ?? "EN").trim().toUpperCase();
+  const translate = (key: string) => NOTIFICATION_TRANSLATIONS[key]?.[code] ?? key;
+  return { title: renderNotificationText(n.title, translate), body: renderNotificationText(n.body, translate) };
 }

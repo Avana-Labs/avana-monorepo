@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { ExportRecord } from "@avana/services-common/export";
-import { type Resolver, decodeRecord, feedRow } from "../convex/lib/activity.ts";
+import { type Resolver, decodeRecord, feedRow, isDustRow } from "../convex/lib/activity.ts";
 
 const LEND = "0x2222222222222222222222222222222222222222";
 const CDP = "0x5555555555555555555555555555555555555555";
@@ -84,6 +84,34 @@ describe("feeds by page", () => {
     // An address of no integration names no market.
     const stray = await decodeRecord(rec("AaveAdapter.Borrowed", "0xcccc0000000000000000000000000000000000ff", { wallet: WALLET, marketId: "4", reserveId: "1", amount: "1", recipient: WALLET }), 1_000, res);
     expect(stray.log.marketKey).toBeUndefined();
+  });
+});
+
+// Fable 23 Dec, row 9: Sepolia's 0x0cf3222c… borrowed 1 unit of USDC and the pool feed showed "Borrow <0.01 USDC $0.00";
+// a loop's 1-unit refund showed as "repay 0.000001 USDC $0.00".
+describe("rows under a cent", () => {
+  it("leaves a priced amount worth less than a cent out of every feed, and keeps a cent", async () => {
+    const borrowed = (amount: string) =>
+      decodeRecord(rec("AaveAdapter.Borrowed", ADAPTER_1, { wallet: WALLET, marketId: "4", reserveId: "1", amount, recipient: WALLET }), 1_000, res);
+    expect(feedRow((await borrowed("1")).log, "pool", price)).toBeNull();
+    expect(feedRow((await borrowed("9999")).log, "pool", price)).toBeNull();
+    expect(feedRow((await borrowed("10000")).log, "pool", price)).toMatchObject({ kind: "borrow", amountUsd: 0.01 });
+    const repaid = (amount: string) =>
+      decodeRecord(rec("AaveAdapter.Repaid", ADAPTER_1, { wallet: WALLET, marketId: "4", reserveId: "1", amount, payer: PROXY }), 1_000, res);
+    expect(feedRow((await repaid("1")).log, "pool", price)).toBeNull();
+    expect(feedRow((await repaid("1000000")).log, "pool", price)).toMatchObject({ kind: "repay", amountUsd: 1 });
+    const supply = await decodeRecord(rec("AaveSpoke.Supply", LEND, { reserveId: "0", user: WALLET, suppliedShares: "1", suppliedAmount: "1" }), 1_000, res);
+    expect(feedRow(supply.log, "lend", price)).toBeNull();
+  });
+
+  it("counts cents in the token's own decimals, and keeps an amount it cannot price", () => {
+    const weth = { symbol: "WETH", decimals: 18, priceUsd8: 300_000_000_000n };
+    expect(isDustRow(1n, weth)).toBe(true);
+    expect(isDustRow(3_333_333_333_333n, weth)).toBe(true);
+    expect(isDustRow(3_333_333_333_334n, weth)).toBe(false);
+    expect(isDustRow(1n, null)).toBe(false);
+    expect(isDustRow(1n, { symbol: "NEW", decimals: 6, priceUsd8: 0n })).toBe(false);
+    expect(isDustRow(0n, weth)).toBe(false);
   });
 });
 
