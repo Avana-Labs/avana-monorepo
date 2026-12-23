@@ -51,3 +51,15 @@ describe("the position closest to liquidation", () => {
     expect(closestToLiquidation(snapshot({ borrow: [], loops: [], lowestHealthFactor: undefined, lowestHealthWhere: undefined }))).toBeNull()
   })
 })
+
+describe("the question reaches the risk read", () => {
+  it.each(["Which position is closest to liquidation?", "closest to liquidation?", "what's my lowest health factor", "which is my riskiest position"])("%s", async (prompt) => {
+    const { routeAskAITurn } = await import("../../convex/lib/askAI/domainGate")
+    expect(routeAskAITurn(prompt).intent).toBe("risk")
+  })
+
+  it.each(["How does liquidation work on Avana?", "what is a health factor"])("%s stays an explainer", async (prompt) => {
+    const { routeAskAITurn } = await import("../../convex/lib/askAI/domainGate")
+    expect(routeAskAITurn(prompt).intent).not.toBe("risk")
+  })
+})

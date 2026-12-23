@@ -108,6 +108,11 @@ const RISK_PATTERNS = [
   // loop?", "am I going to be ok?", "is my position gonna blow up?".
   /\b(?:will|would|can|could|am|are|is)\b.{0,24}\b(?:i|we|my|our)\b.{0,40}\b(?:make it|survive|(?:be )?ok(?:ay)?|(?:be )?fine|(?:be )?safe|(?:be )?alright|hold up|blow ?up|underwater|get wrecked|get rekt|margin ?call)\b/i,
   /\bhow (?:risky|safe|exposed|healthy)\b.{0,24}\b(?:is|am|are)?\s*(?:my|our|i|we)\b/i,
+  // "Which position is closest to liquidation?" names no "my": it went out with no tools and was answered from the
+  // chat's history or not at all (23 Dec live Sandbox).
+  /\b(?:closest|nearest|near|close|closer)\s+to\s+(?:being\s+)?liquidat\w*/i,
+  /\b(?:lowest|worst|weakest)\s+health(?:\s*factor)?\b/i,
+  /\b(?:riskiest|most at risk|most risky|least safe|least healthy)\b/i,
 ]
 
 /** Forward-looking earnings language: answered by the engine snapshot's
