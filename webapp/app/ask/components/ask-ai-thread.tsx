@@ -27,7 +27,6 @@ import {
   type AskAISentImage,
 } from "./ask-ai-attachments"
 import { formatDate } from "@/app/lib/format"
-import { playDistortionWave } from "@/app/lib/motion/distortion-wave"
 import { ASK_AI_CONFIG } from "@/convex/lib/askAI/config"
 import { Chart } from "@/components/elements/chart"
 import { ErrorState } from "@/components/elements/error-state"
@@ -639,7 +638,8 @@ export function Composer({
       images = attachments.takeReady()
     })
     submittingRef.current = false
-    void playDistortionWave(textareaRef.current?.form?.querySelector('button[type="submit"]') ?? textareaRef.current)
+    // No wave for a message (Josue, 23 Dec: "deposit 50 USD into earn" waved before anything ran). The wave plays when
+    // an action is sent: its card's send button plays it (ActionMainButton `hold`), also when a typed "yes" presses it.
     void (images.length ? onSend(prompt, images) : onSend(prompt))
   }
   const attachDisabled = disabled
