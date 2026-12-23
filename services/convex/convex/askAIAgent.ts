@@ -1004,6 +1004,9 @@ export const generateTurn = internalAction({
           !payload.walletRequired && asksHoldingsOverview(turn.prompt)
             ? await ctx.runQuery(internal.askAITools.portfolioForTurn, { turnId: turn.turnId })
             : null
+        // The nearest position counts Borrow accounts and Loops alike (lib/askAI/sandboxSnapshot.ts closestToLiquidation).
+        const nearest =
+          "The position closest to liquidation is closestToLiquidation (Borrow accounts and Loops both counted): name it, say whether it is a Borrow or a Loop position, and give its health factor exactly. Never name another position as the closest. The portfolio's lowest health factor is the same figure."
         prefetched = {
           toolName: "read_position_risk",
           financialKind: "position_risk",
@@ -1013,10 +1016,11 @@ export const generateTurn = internalAction({
           ...(portfolio
             ? {
                 extraResults: [{ kind: "portfolio" as const, payload: portfolio }],
-                guidance:
-                  "The net value is portfolio.totals.netValueUsd, never collateral minus debt. Total borrowed is portfolio.totals.totalDebtUsd. When asked to list the positions, name every kind the portfolio holds: Earn (lend), Borrow collateral and debt, Loop, Umbrella stakes, wallet tokens (liquid) and unpledged LPs.",
+                guidance: `${nearest} The net value is portfolio.totals.netValueUsd, never collateral minus debt. Total borrowed is portfolio.totals.totalDebtUsd. When asked to list the positions, name every kind the portfolio holds: Earn (lend), Borrow collateral and debt, Loop, Umbrella stakes, wallet tokens (liquid) and unpledged LPs.`,
               }
-            : {}),
+            : payload.walletRequired
+              ? {}
+              : { guidance: nearest }),
         }
       } else if (route.tools.length === 1 && route.tools[0] === "read_borrow_capacity") {
         const payload = await ctx.runQuery(internal.askAITools.borrowCapacityForTurn, { turnId: turn.turnId })

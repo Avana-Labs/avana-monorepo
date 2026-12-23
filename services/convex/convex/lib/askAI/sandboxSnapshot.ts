@@ -536,12 +536,31 @@ export function sandboxBorrowCapacity(snapshot: SandboxSnapshot) {
   return { ...sandboxBase(snapshot), capacity: borrowFigures(snapshot), ...positionsOf(snapshot), ...pledgeableOf(snapshot) }
 }
 
+/**
+ * The position nearest liquidation across Borrow accounts and Loops alike, as the Portfolio's lowest health factor
+ * counts them. 23 Dec: "closest to liquidation?" named a Borrow account at 40.02 while a CRV / crvUSD loop sat at
+ * 1.79 and the card beside the answer read 1.80. The hero's own lowest wins when it is lower than every row.
+ */
+export function closestToLiquidation(snapshot: SandboxSnapshot): { product: "borrow" | "loop" | null; pair: string; healthFactor: number } | null {
+  const rows = [
+    ...snapshot.borrow.filter((row) => row.debtUsd > 0).map((row) => ({ product: "borrow" as const, pair: row.pair, healthFactor: row.healthFactor })),
+    ...snapshot.loops.map((row) => ({ product: "loop" as const, pair: row.pair, healthFactor: row.healthFactor })),
+  ].flatMap((row) => (typeof row.healthFactor === "number" && Number.isFinite(row.healthFactor) ? [{ ...row, healthFactor: row.healthFactor }] : []))
+  const lowest = rows.reduce<(typeof rows)[number] | null>((best, row) => (best === null || row.healthFactor < best.healthFactor ? row : best), null)
+  const hero = snapshot.lowestHealthFactor
+  if (typeof hero === "number" && Number.isFinite(hero) && snapshot.lowestHealthWhere && (lowest === null || hero < lowest.healthFactor - 0.005)) {
+    return { product: null, pair: snapshot.lowestHealthWhere, healthFactor: hero }
+  }
+  return lowest
+}
+
 export function sandboxPositionRisk(snapshot: SandboxSnapshot) {
   return {
     ...sandboxBase(snapshot),
     engine: { borrow: borrowFigures(snapshot) },
     lowestHealthFactor: snapshot.lowestHealthFactor ?? null,
     lowestHealthWhere: snapshot.lowestHealthWhere,
+    closestToLiquidation: closestToLiquidation(snapshot),
     ...positionsOf(snapshot),
   }
 }
