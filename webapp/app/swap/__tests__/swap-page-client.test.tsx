@@ -28,7 +28,7 @@ function renderSwap() {
 
 describe("SwapPageClient", () => {
   // Prod 2026-09-23: a guest on /swap saw only a disabled "Select assets" button.
-  it("offers a guest Enter the testnet instead of a disabled button", () => {
+  it("offers a guest Connect wallet instead of a disabled button", () => {
     render(
       <TransactAccessContext.Provider value="guest">
         <AvanaSessionsProvider walletId="demo-wallet" persistLocalState={false}>
@@ -36,9 +36,9 @@ describe("SwapPageClient", () => {
         </AvanaSessionsProvider>
       </TransactAccessContext.Provider>,
     )
-    expect(screen.getByRole("link", { name: "Enter the testnet" })).toHaveAttribute("data-look", "step")
+    expect(screen.getByRole("link", { name: "Connect wallet" })).toHaveAttribute("data-look", "step")
     // A guest has no wallet: no balance line, never "Balance: 0".
-    expect(screen.queryByText(/Balance:/)).toBeNull()
+    expect(screen.queryByText(/balance:/i)).toBeNull()
   })
 
   it("starts Sell on ETH like the homepage, with Buy empty, on the standalone swap route", () => {
@@ -50,8 +50,8 @@ describe("SwapPageClient", () => {
 
     expect(screen.getByRole("button", { name: /^Sell asset/ })).toHaveTextContent("ETH")
     expect(screen.getByRole("button", { name: /^Buy asset/ })).toHaveTextContent("Select token")
-    // Uniswap's empty card: the token pill is the brand button, the main button a grey "Select a token".
-    expect(screen.getByRole("button", { name: "Select a token" })).toBeDisabled()
+    // Uniswap's empty card: the token pill is the brand button, the main button a grey "Select token".
+    expect(screen.getByRole("button", { name: "Select token" })).toBeDisabled()
     expect(screen.getAllByText(/Step 1 of 3/).length).toBeGreaterThan(0)
   })
 
@@ -70,7 +70,7 @@ describe("SwapPageClient", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Buy asset/ }))
     const dialog = await screen.findByRole("dialog", { name: "Select a token" })
     expect(within(dialog).queryByRole("textbox")).toBeNull()
-    fireEvent.click(within(dialog).getByText("Chainlink").closest("button")!)
+    fireEvent.click(within(dialog).getByText("ChainLink Token").closest("button")!)
 
     expect(screen.getByRole("button", { name: /^Buy asset/ })).toHaveTextContent("LINK")
   })

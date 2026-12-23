@@ -29,6 +29,11 @@ type HeroAreaChartProps = {
   domainMin?: number
   domainMax?: number
   /**
+   * The highest value the series can take (100 for a utilization %): the auto headroom stops there, so the axis never
+   * reads above it.
+   */
+  valueCeiling?: number
+  /**
    * Floating value bubble near the cursor. Off by default — Uniswap-style heroes
    * put the live value in the headline + Y-axis pill instead.
    */
@@ -92,6 +97,8 @@ export function buildHeroAreaGeometry(
   axes = true,
   /** Room under the line for controls over the chart's foot; the fill still runs to the bottom edge. */
   footerInset = 0,
+  /** The series' highest possible value (100 for a utilization %): the auto top of the axis stops there. */
+  valueCeiling?: number,
 ) {
   if (data.length === 0) {
     return {
@@ -131,6 +138,10 @@ export function buildHeroAreaGeometry(
   let min = domainMin ?? (rawMin >= 0 ? Math.max(0, auto) : auto)
   // The 28% headroom is room for that balance too; without the axes the line rises to the top, as it sits on the floor.
   let max = domainMax ?? rawMax + Math.max(4, valueSpan * (axes ? 0.28 : 0.08))
+  // A utilization axis stops at 100%: the headroom over a 95% line read "110%" (R1#18, 23 Dec 2026).
+  const capped = domainMax === undefined && valueCeiling !== undefined && rawMax <= valueCeiling && max > valueCeiling
+  if (capped) max = valueCeiling
+  const maxFixed = domainMax !== undefined || capped
   const yTickCount = width < 640 ? 5 : 6
   const tickValuesOf = (low: number, high: number) =>
     Array.from({ length: yTickCount }, (_, index) => high - (Math.max(1, high - low) * index) / (yTickCount - 1))
@@ -139,9 +150,9 @@ export function buildHeroAreaGeometry(
   // A flat series of large values ($44.2K ± a few dollars) gives ticks closer together than the axis label's
   // precision, so every label read the same. Widen the auto bounds around the series until the labels differ; an
   // explicit bound stays where it is.
-  for (let step = 0; step < 32 && repeatsLabels(min, max) && (domainMin === undefined || domainMax === undefined); step++) {
+  for (let step = 0; step < 32 && repeatsLabels(min, max) && (domainMin === undefined || !maxFixed); step++) {
     const half = Math.max(1, max - min)
-    if (domainMax === undefined) max += half / 2
+    if (!maxFixed) max += half / 2
     if (domainMin === undefined) min = rawMin >= 0 ? Math.max(0, min - half / 2) : min - half / 2
   }
   const range = Math.max(1, max - min)
@@ -234,6 +245,7 @@ export function HeroAreaChart({
   referenceLines,
   domainMin,
   domainMax,
+  valueCeiling,
   showTooltip = false,
   showYAxisPill = true,
   fadeAfterScrub = true,
@@ -283,8 +295,9 @@ export function HeroAreaChart({
         domainMax,
         showAxes,
         footerInset,
+        valueCeiling,
       ),
-    [activeRange, data, dimensions, formatYAxis, domainMin, domainMax, showAxes, footerInset],
+    [activeRange, data, dimensions, formatYAxis, domainMin, domainMax, showAxes, footerInset, valueCeiling],
   )
   const cursorBottom = geometry.bottom || 34
   const lastPoint = geometry.points[geometry.points.length - 1]
@@ -342,7 +355,9 @@ export function HeroAreaChart({
       <svg
         aria-label="Market value trend"
         role="img"
-        className="size-full overflow-visible"
+        // Left to right in an Arabic page too: an RTL "end" anchor drew the value axis past the right edge and the first
+        // date past the left one (23 Dec review). Time runs left to right on every chart.
+        className="size-full overflow-visible [direction:ltr]"
         viewBox={`0 0 ${dimensions.width} ${dimensions.height}`}
       >
         <defs>
@@ -516,6 +531,8 @@ export function HeroAreaChart({
             {geometry.xAxisTicks.map((tick) => (
               <text
                 key={`${tick.x}-${tick.label}`}
+                // A day is labelled in the viewer's time zone, which the server rendering the page may not share.
+                suppressHydrationWarning
                 x={tick.x}
                 y={dimensions.height - 8}
                 textAnchor={tick.anchor}

@@ -21,6 +21,7 @@ import { sendRouterCall } from "@/app/lib/routers/send"
 import { reportWalletStep, TRANSACTION_STEP, type WalletStep } from "@/app/lib/routers/wallet-steps"
 import type { UmbrellaDeployment } from "./deployment"
 import type { UmbrellaAction } from "./fees"
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 
 /** Aave's UmbrellaStakeToken: an ERC-4626 vault over TokenizationSpoke shares, with a cooldown. */
 const stakeAbi = parseAbi([
@@ -197,7 +198,7 @@ export async function readUmbrellaMarket(config: UmbrellaDeployment) {
     offsetBalance: escrow,
     deficit: (deficitRay + RAY - 1n) / RAY,
     active,
-    rewardApr: annualReward !== null && staked > 0n ? Number((annualReward * 10_000n) / staked) / 100 : null,
+    rewardApr: annualReward !== null && staked > 0n ? aprToApyPct(Number((annualReward * 10_000n) / staked) / 100) : null,
   }
 }
 

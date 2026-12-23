@@ -1,5 +1,14 @@
 import "server-only"
-import { withLendFixture, withLendHistoryFixture, withRiskFixture, withoutFixtureStats } from "@/app/lib/market-fixtures"
+import {
+  fixtureInterestRateModel,
+  lendFixtureRates,
+  withLendFixture,
+  withFixtureReserveFactor,
+  withFixtureReserveFactorChanges,
+  withLendHistoryFixture,
+  withRiskFixture,
+  withoutFixtureStats,
+} from "@/app/lib/market-fixtures"
 import { heroContractFromRows } from "@/app/lib/detail-page/hero-contract"
 import { requestCache as cache } from "@/app/lib/detail-page/request-cache"
 import { fetchLendDetailHydration } from "@/app/lib/lend-system/market-hydration-server"
@@ -19,7 +28,7 @@ import {
 } from "@/app/lib/detail-page/about-contract-addresses"
 import { resolveLendHeadlineRates } from "./headline-rates"
 import type { ProtocolParameterRow } from "@/app/lib/borrow-detail/protocol-parameters"
-import { alignRiskSupplyApyMetric, buildLendMarketDetail } from "./detail-base"
+import { alignRiskSupplyApyMetric, buildLendMarketDetail, withBaseDepositApy } from "./detail-base"
 import { lendMarketFromSnapshot } from "@/app/lib/lend-system/market-hydration"
 import type { LendMarketDetail } from "./types"
 import type { QuickStat } from "@/app/lib/borrow-detail"
@@ -66,14 +75,16 @@ function applyRiskParametersToAbout(
     | { parameters: ReadonlyArray<{ id: string; label: string; value: string; description?: string }> }
     | null
     | undefined,
+  fixtureRates: ReturnType<typeof lendFixtureRates> = null,
 ): LendMarketDetail {
-  if (!riskParameters?.parameters.length) return detail
-  return {
+  if (!riskParameters?.parameters.length) return withFixtureChangelog(detail, fixtureRates)
+  return withFixtureChangelog({
     ...detail,
     about: {
       ...detail.about,
       governanceParameters: {
-        parameters: riskParameters.parameters.map((parameter) => ({
+        // A fixture Hub's reserve factor is the one its Deposit APY is priced with, as Key Statistics states it (B6).
+        parameters: withFixtureReserveFactor(riskParameters.parameters, fixtureRates).map((parameter) => ({
           id: parameter.id,
           label: parameter.label,
           value: parameter.value,
@@ -81,6 +92,22 @@ function applyRiskParametersToAbout(
         })),
         changelog: detail.about.governanceParameters?.changelog ?? [],
       },
+    },
+  }, fixtureRates)
+}
+
+/** A fixture Hub's Governance activity names the reserve factor its Deposit APY is priced with (B6). */
+function withFixtureChangelog(
+  detail: LendMarketDetail,
+  fixtureRates: ReturnType<typeof lendFixtureRates>,
+): LendMarketDetail {
+  const governance = detail.about.governanceParameters
+  if (!fixtureRates || !governance?.changelog.length) return detail
+  return {
+    ...detail,
+    about: {
+      ...detail.about,
+      governanceParameters: { ...governance, changelog: withFixtureReserveFactorChanges(governance.changelog, fixtureRates) },
     },
   }
 }
@@ -112,7 +139,7 @@ function injectLendContractAddressStats(
 async function getLendMarketDetailFromConvexUncached(id: string): Promise<LendMarketDetail | null> {
   const slug = id
   // Supply hero and quick stats are loaded on the page.
-  const hydration = await fetchLendDetailHydration(slug, `/lend/markets/${id}`)
+  const hydration = await fetchLendDetailHydration(slug, `/earn/assets/${id}`)
   const {
     snapshot: row,
     transactions,
@@ -127,6 +154,9 @@ async function getLendMarketDetailFromConvexUncached(id: string): Promise<LendMa
   // The page exists only for a Hub asset services/convex reports.
   if (!row) return null
   const snapshot = withLendFixture(row)
+  // A test network's made-up usage is priced on Aave's curve: the rate card draws that curve, not the chain's.
+  const fixtureRates = lendFixtureRates(row)
+  const rateModel = fixtureRates ? fixtureInterestRateModel(fixtureRates) : interestRateModel
   const market = lendMarketFromSnapshot({ ...row, scope: "lend" }, 1, Date.now())
   const detail = buildLendMarketDetail(market, {
     suppliedUsd: snapshot.suppliedUsd,
@@ -141,8 +171,8 @@ async function getLendMarketDetailFromConvexUncached(id: string): Promise<LendMa
     snapshotBacked: true,
     detailUtilizationPct: detail.utilizationPct,
     detailBorrowAprPct: detail.borrowAprPct,
-    irmUtilizationPct: interestRateModel?.utilizationPct,
-    irmBorrowAprPct: interestRateModel?.borrowAprPct,
+    irmUtilizationPct: rateModel?.utilizationPct,
+    irmBorrowAprPct: rateModel?.borrowAprPct,
   })
 
   const hydrated = applyDetailContentOverlay(
@@ -168,7 +198,7 @@ async function getLendMarketDetailFromConvexUncached(id: string): Promise<LendMa
       utilizationPct: headline.utilizationPct,
       borrowAprPct: headline.borrowAprPct,
       // Without the services/convex rate curve the IRM card shows its empty state.
-      protocolParameters: interestRateModel ? irmProtocolParameters(interestRateModel) : [],
+      protocolParameters: rateModel ? irmProtocolParameters(rateModel) : [],
     },
     content,
     { clearWhenMissing: true },
@@ -191,6 +221,7 @@ async function getLendMarketDetailFromConvexUncached(id: string): Promise<LendMa
       contractAddresses ?? [],
     ),
     riskParameters,
+    fixtureRates,
   )
 }
 
@@ -209,7 +240,10 @@ export function applyLendPreloadedOverlays(
   const quickStats =
     overlays.quickStats != null
       ? injectBaselinePrice(
-          mergeConvexQuickStats(detail.quickStats, withoutFixtureStats(overlays.quickStats, detail.row)),
+          withBaseDepositApy(
+            mergeConvexQuickStats(detail.quickStats, withoutFixtureStats(overlays.quickStats, detail.row)),
+            detail.row,
+          ),
           overlays.baselinePriceSymbol,
         )
       : detail.quickStats

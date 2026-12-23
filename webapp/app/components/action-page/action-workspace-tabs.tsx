@@ -36,8 +36,9 @@ export function ActionWorkspaceTabs({
         const action = item.action ?? item.id
         return {
           ...item,
+          ...(withIcons ? { ariaLabel: label } : {}),
           label: withIcons ? (
-            <span className="inline-flex items-center gap-2.5">
+            <span className={revealLabels ? "inline-flex items-center gap-2 sm:gap-2.5" : "inline-flex items-center gap-2.5"}>
               <ActionIcon label={action} className="size-5" />
               <span className={revealLabels ? "home-reveal-tab-label" : undefined}>{label}</span>
             </span>
@@ -54,7 +55,8 @@ export function ActionWorkspaceTabs({
         revealLabels
           ? // Active width follows label content (w-max) so localized verbs like
             // JA スワップ / ES Intercambiar are not clipped by English-tuned px widths.
-            "home-reveal-tab h-10 w-10 overflow-hidden px-0 py-2 text-[14px] font-normal text-muted-foreground data-[state=active]:w-max data-[state=active]:max-w-full data-[state=active]:px-3.5 [&_svg]:size-4"
+            // 36px tabs on a phone so all five and the network badge fit one row with room between them.
+            "home-reveal-tab h-9 w-9 overflow-hidden px-0 py-2 text-[14px] font-normal text-muted-foreground sm:h-10 sm:w-10 data-[state=active]:w-max data-[state=active]:max-w-full data-[state=active]:px-3 sm:data-[state=active]:px-3.5 [&_svg]:size-4"
           : withIcons
             ? "px-3.5 py-2 text-[14px] font-normal text-muted-foreground sm:px-3.5 sm:text-[14px] data-[state=active]:bg-field-bottom data-[state=active]:text-foreground [&_svg]:size-4"
             : undefined

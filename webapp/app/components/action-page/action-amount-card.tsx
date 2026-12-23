@@ -15,7 +15,7 @@ import { ActionMainButton } from "@/app/components/action-page/action-main-butto
 import type { MainButtonState } from "@/app/lib/action-system/main-button"
 import { AnimatedTextValue } from "@/app/components/action-page/action-live-value"
 import dynamic from "next/dynamic"
-import { groupDecimalInput, readGroupedDecimalInput } from "@/app/lib/action-system/amount-input"
+import { groupDecimalInput, isAmountGroupChar, readGroupedDecimalInput } from "@/app/lib/action-system/amount-input"
 import {
   closePendingAmountSource,
   freshPendingSelection,
@@ -148,6 +148,11 @@ type ActionAmountCardProps = {
    *  market's rewards to claim). */
   allowAssetSwitchWhenReadOnly?: boolean
   /**
+   * An LP pair's pill names the pair ("ETH / USDT LP") beside its two icons, also while it switches pairs: the Loop
+   * form, where the field holds an amount and no other place names the pair.
+   */
+  showPairName?: boolean
+  /**
    * The form waiting for its data (A13): this card keeps what is typed for the real form, which takes it over with
    * the caret where it was (pending-amount.ts). Every other editable card takes over a waiting card's value.
    */
@@ -184,6 +189,7 @@ export function ActionAmountCard({
   assetPickerDisabled = false,
   onAssetPickerBlocked,
   allowAssetSwitchWhenReadOnly = false,
+  showPairName = false,
   pendingSource = false,
 }: ActionAmountCardProps) {
   const { t } = useTranslation()
@@ -200,10 +206,26 @@ export function ActionAmountCard({
     caretDigits.current = null
     let position = 0
     for (let seen = 0; position < displayAmount.length && seen < digits; position += 1) {
-      if (displayAmount[position] !== ",") seen += 1
+      if (!isAmountGroupChar(displayAmount[position])) seen += 1
     }
     input.setSelectionRange(position, position)
   }, [displayAmount])
+  // Where the caret or the selection sat just before each edit, so the reader knows which characters are the field's
+  // own grouping and which the person put in (a select-all and "1.5" in German is 1.5, not 15; 23 Dec review).
+  const editSelection = useRef<{ start: number; end: number; text: string } | null>(null)
+  useEffect(() => {
+    const input = inputRef.current
+    if (!input) return
+    const remember = () => {
+      editSelection.current = {
+        start: input.selectionStart ?? input.value.length,
+        end: input.selectionEnd ?? input.value.length,
+        text: input.value,
+      }
+    }
+    input.addEventListener("beforeinput", remember)
+    return () => input.removeEventListener("beforeinput", remember)
+  })
   usePendingAmountHandover({ label, amount, onAmountChange, inputRef, source: pendingSource, editable: !readOnly && !loading })
   const fit = useFitAmountFontSize(displayAmount || "0")
   // No asset picked yet: the default label is the literal word "Asset". Show a clear
@@ -214,7 +236,13 @@ export function ActionAmountCard({
   // (ActionContextSelectorCard / HomeActionContextBar). Single-asset labels — a
   // ticker like "USDC", or a leveraged collateral like "WSTETH" — are left as-is.
   const isLpPair = assetLabel.includes("/")
-  const displayAssetLabel = isAssetPlaceholder ? t("Select token") : isLpPair ? "LP" : assetLabel
+  const displayAssetLabel = isAssetPlaceholder
+    ? t("Select token")
+    : isLpPair
+      ? showPairName
+        ? `${assetLabel} LP`
+        : "LP"
+      : assetLabel
   // Every token switch opens the Swap-style token dialog (#20): Borrow passes its own tokens; any other card's single
   // tokens become the dialog's rows. A pick among LP pairs keeps the list, since a row there shows two icons.
   const optionTokens: HomeBorrowToken[] | undefined =
@@ -251,7 +279,7 @@ export function ActionAmountCard({
   // control so it can dim and route a click to the blocked handler (e.g. Connect).
   const gated = assetPickerDisabled
   const gatedClickable = gated && Boolean(onAssetPickerBlocked)
-  const showAssetLabel = !(borrowSymbol && variant !== "card") || !switchable
+  const showAssetLabel = !(borrowSymbol && variant !== "card") || !switchable || (showPairName && isLpPair)
   const [menuOpen, setMenuOpen] = useState(false)
   const [dialogOpen, setDialogOpen] = useState(false)
   // The picker and sheet mount on first open and stay (their close animation); before that their code is not needed.
@@ -432,8 +460,12 @@ export function ActionAmountCard({
               onChange={(event) => {
                 const { value, selectionStart } = event.target
                 const beforeCaret = value.slice(0, selectionStart ?? value.length)
-                caretDigits.current = beforeCaret.replace(/,/g, "").length
-                onAmountChange(readGroupedDecimalInput(value, displayAmount))
+                caretDigits.current = [...beforeCaret].filter((char) => !isAmountGroupChar(char)).length
+                const edit = editSelection.current
+                editSelection.current = null
+                onAmountChange(
+                  readGroupedDecimalInput(value, displayAmount, undefined, edit && edit.text === displayAmount ? edit : null),
+                )
               }}
               style={{ fontSize: `${fit.fontPx}px` }}
               className={cn(
@@ -677,8 +709,11 @@ export function ActionFooter({
   primaryDisabled,
   primaryPending,
   sticky = false,
+  hold = false,
   className,
 }: {
+  /** The primary sends the transaction: one click, with the wave (`ActionMainButton`'s `hold`). */
+  hold?: boolean
   primaryLabel: string
   /** Token ticker for the "Insufficient {symbol}" CTA — interpolated after
    *  translation so the label localizes while the ticker stays verbatim. */
@@ -709,6 +744,7 @@ export function ActionFooter({
       secondary={secondaryLabel === null ? null : { label: secondaryLabel, onClick: onSecondary, href: secondaryHref }}
       sticky={sticky}
       framed
+      hold={hold}
       className={className}
     />
   )

@@ -102,6 +102,9 @@ type CollateralLoopResult = {
 }
 
 /** Iterative supply → borrow → swap-to-collateral loop (Aave-style multiply). */
+/** How close a loop's leverage must come to its target: under what two decimals show. */
+const LEVERAGE_TOLERANCE = 0.001
+
 export function simulateCollateralLoop(params: {
   initialCollateralUsd: number
   targetMultiplier: number
@@ -109,7 +112,9 @@ export function simulateCollateralLoop(params: {
   swapEfficiency: number
   maxLoops?: number
 }): CollateralLoopResult {
-  const maxLoops = params.maxLoops ?? 24
+  // Each pass borrows at most the max LTV of what is there, so near the max leverage the passes shrink by about
+  // `maxLtv` each: 24 stopped a loop to the ruler's 8.33x at 8.02x (F14). 160 reach it, and cost nothing.
+  const maxLoops = params.maxLoops ?? 160
   const equity = params.initialCollateralUsd
   let collateral = params.initialCollateralUsd
   let debt = 0
@@ -126,7 +131,8 @@ export function simulateCollateralLoop(params: {
     if (equityNow <= epsilon) break
 
     const currentMultiplier = collateral / equityNow
-    if (currentMultiplier >= params.targetMultiplier - epsilon) break
+    // Within a thousandth the leverage reads as the target ("8.33x"); a dollar epsilon stopped it at 8.31x.
+    if (currentMultiplier >= params.targetMultiplier - LEVERAGE_TOLERANCE) break
 
     const borrowPower = collateral * params.maxLtv - debt
     if (borrowPower <= epsilon) break

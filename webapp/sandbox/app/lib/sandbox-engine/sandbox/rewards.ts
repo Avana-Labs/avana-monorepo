@@ -5,6 +5,7 @@ import { mutation, query, type MutationCtx, type QueryCtx } from "../_generated/
 import { getAuthedWallet, requireSandboxWallet } from "./auth"
 import { requireSandboxWalletForWrite } from "../writeRateLimit"
 import { deriveClaimAmountUsd } from "./rewards_catalog"
+import { seededStakeAt, sessionStart as historyStart, starterSwapRow } from "./transactions"
 import { referralMilestones, sandboxInvitees, sandboxLeaderboard, sandboxReferralCode } from "./referralNetwork"
 import {
   SANDBOX_CLIENT_QUESTS,
@@ -221,12 +222,19 @@ export async function readPointsLedger(ctx: Pick<QueryCtx, "db">, wallet: string
     startsAt: row.startsAt,
     endsAt: row.endsAt,
   }))
+  const starterSwapAt = historyStart(transactions).startAt
   const awards = sandboxPointAwards({
     sinceMs,
     // No action happens after it was recorded, so a row dated later than it was written counts from when it was
     // written: the starter history's last Loop is dated about a day after the session starts, which would put a
     // future row in the history and let a redemption made today discount its fee.
-    transactions: transactions.map((row) => ({ ...row, at: Math.min(row.at, Math.floor(row._creationTime)) })),
+    // The starter swap is shown in Activity without a stored row, so it is added here too: else "Make your first
+    // swap" read not earned beside a filled swap in Activity.
+    transactions: [
+      // A starter Umbrella stake counts from when Activity dates it (`seededStakeAt`), not from the session's start.
+      ...transactions.map((row) => ({ ...row, at: Math.min(seededStakeAt(row), Math.floor(row._creationTime)) })),
+      ...(starterSwapAt > 0 ? [starterSwapRow(starterSwapAt)] : []),
+    ],
     questAwards: questAwards.map((row) => ({ questId: row.questId, at: row.at })),
     redemptions,
     referrals: referralMilestones(invitees),

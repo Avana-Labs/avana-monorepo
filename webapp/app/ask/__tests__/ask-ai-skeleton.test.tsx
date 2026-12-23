@@ -1,22 +1,24 @@
-import { cleanup, render, screen } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
-import { AskAILoadingBody, takeAskAIEarlyClick } from "@/app/ask/components/ask-ai-skeleton"
+import { act, cleanup, render, screen } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { AskAILoadingBody, resetAskAILoadingClock, takeAskAIEarlyClick } from "@/app/ask/components/ask-ai-skeleton"
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
+  resetAskAILoadingClock()
   window.sessionStorage.clear()
   window.localStorage.clear()
 })
 
 describe("Ask AI loading body", () => {
-  it("shows the real welcome, composer and starter chips on a fresh open, not a skeleton", () => {
+  it("shows the real welcome and composer on a fresh open, no starter chips, not a skeleton", () => {
     const { container } = render(<AskAILoadingBody />)
 
     // Nobody is known yet: the neutral greeting, never "Welcome back" to a first-time visitor.
     expect(screen.getByRole("heading").textContent).toMatch(/^(Good morning!|Good afternoon!|Good evening!|Hello!)$/)
-    expect(screen.queryByText(/back/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/welcome back/i)).not.toBeInTheDocument()
     expect(screen.getByPlaceholderText(/Ask Avana about markets/)).toBeDisabled()
-    for (const chip of ["Markets", "Positions", "Borrow", "Risk", "Stress test"]) expect(screen.getByText(chip)).toBeInTheDocument()
+    for (const chip of ["Markets", "Positions", "Charts", "Stress test"]) expect(screen.queryByText(chip)).toBeNull()
     expect(screen.queryByTestId("ask-ai-thread-skeleton")).not.toBeInTheDocument()
     // Only the side panels are grey while they load (B1d): the welcome and composer are real.
     expect(container.querySelector("section")!.querySelectorAll(".skeleton-shimmer").length).toBe(0)
@@ -38,11 +40,45 @@ describe("Ask AI loading body", () => {
     expect(takeAskAIEarlyClick()).toBeNull()
   })
 
-  it("opens on the chat skeleton in a new tab when this device has chats, so the welcome never flashes first", async () => {
+  it("draws no script tag when React creates it on the client (the greeting script lives in the server's HTML only)", () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined)
+    const { container } = render(<AskAILoadingBody />)
+    expect(container.querySelector("script")).toBeNull()
+    expect(errors.mock.calls.some((call) => String(call[0]).includes("Encountered a script tag"))).toBe(false)
+    errors.mockRestore()
+  })
+
+  it("says it is connecting once the wait passes 1.5 s, across the copies the page draws as it boots", () => {
+    vi.useFakeTimers()
+    const first = render(<AskAILoadingBody />)
+    expect(screen.getByTestId("ask-ai-loading-input")).toHaveAttribute("placeholder", expect.stringMatching(/^Ask Avana about markets/))
+    act(() => void vi.advanceTimersByTime(1_000))
+    first.unmount()
+    // The next copy keeps the same clock: half a second later it says so.
+    render(<AskAILoadingBody />)
+    expect(screen.getByTestId("ask-ai-loading-input")).toHaveAttribute("placeholder", expect.stringMatching(/^Ask Avana about markets/))
+    act(() => void vi.advanceTimersByTime(600))
+    expect(screen.getByTestId("ask-ai-loading-connecting")).toHaveTextContent("Connecting…")
+    // The live placeholder still sizes the box, so it does not change height when the page swaps in.
+    expect(screen.getByTestId("ask-ai-loading-input")).toHaveAttribute(
+      "placeholder",
+      "Ask Avana about markets, your positions, or how it works…",
+    )
+  })
+
+  it("opens on the new-chat welcome in a new tab even when this device has chats: /ask lands on a new chat", () => {
     window.localStorage.setItem("avana.ask-ai.has-chats", "1")
+    render(<AskAILoadingBody />)
+
+    expect(screen.queryByTestId("ask-ai-thread-skeleton")).not.toBeInTheDocument()
+  })
+
+  it("opens on the chat skeleton when this tab had a chat open, so the welcome never flashes before it", async () => {
+    window.sessionStorage.setItem("avana.ask-ai.active-thread", "thread-test")
     render(<AskAILoadingBody />)
 
     expect(await screen.findByTestId("ask-ai-thread-skeleton")).toBeInTheDocument()
     expect(screen.queryByRole("heading")).not.toBeInTheDocument()
+    window.sessionStorage.clear()
   })
 })

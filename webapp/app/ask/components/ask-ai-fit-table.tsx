@@ -1,0 +1,152 @@
+"use client"
+
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { ChevronDown } from "@/app/components/icons"
+import { PickerMenu } from "@/app/components/picker-menu"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { TABLE_HEADER_ROW } from "@/app/lib/ui/table-row-hover"
+import { cn } from "@/lib/utils"
+
+/** The least room a row's name keeps before the table drops to one figure: its icon and a few letters. */
+export const ASK_AI_NAME_MIN_PX = 128
+
+export type AskAIFitTableRow = {
+  id: string
+  /** The first column: the row's name, cut to one line with an ellipsis. */
+  name: ReactNode
+  /** The name in the one-figure table, when it must carry a figure the menu leaves out (`oneFigureHidden`). */
+  oneFigureName?: ReactNode
+  /** One cell per figure column, in the order of `columns.slice(1)`. */
+  figures: ReactNode[]
+  className?: string
+  testId?: string
+}
+
+/**
+ * An Ask AI card's table, sized by the card rather than the screen (A4, 22 Dec: a 641 px table in a 360 px chat column
+ * at 1024, its Value column behind a sideways scroll). It shows every column while they fit beside a name of at least
+ * `ASK_AI_NAME_MIN_PX`; when they don't, it shows the name and one figure, picked from the header's menu, as the app's
+ * phone tables do (C41). Names never wrap, figures never break, and the table never scrolls sideways.
+ */
+export function AskAIFitTable({
+  columns,
+  rows,
+  contentKey,
+  defaultFigure = 0,
+  numbered = false,
+  oneFigureHidden,
+  className,
+}: {
+  /** Header labels: the name column first, then one per figure. */
+  columns: string[]
+  rows: AskAIFitTableRow[]
+  /** Changes whenever a cell's text changes, so the fit is measured again. */
+  contentKey: string
+  /** The figure (an index into `columns.slice(1)`) the one-figure table starts on. */
+  defaultFigure?: number
+  /** A `#` column before the name, in the full table only. */
+  numbered?: boolean
+  /** Figures (indices into `columns.slice(1)`) the one-figure menu leaves out because the rows' names carry them. */
+  oneFigureHidden?: number[]
+  className?: string
+}) {
+  const { t } = useTranslation()
+  const boxRef = useRef<HTMLDivElement | null>(null)
+  const tableRef = useRef<HTMLTableElement | null>(null)
+  const nameRef = useRef<HTMLTableCellElement | null>(null)
+  // Header labels are the card's English names ("Asset", "Deposit APY"): shown in the viewer's language.
+  const figureLabels = columns.slice(1).map((label) => t(label))
+  const [width, setWidth] = useState(0)
+  // The box width the full table needs, measured from the full table itself for this content.
+  const [fit, setFit] = useState<{ key: string; needPx: number } | null>(null)
+  const [picked, setPicked] = useState<number | null>(null)
+  const needPx = fit?.key === contentKey ? fit.needPx : null
+  const oneFigure = figureLabels.length > 1 && needPx != null && width > 0 && width < needPx
+  const figure = Math.min(figureLabels.length - 1, Math.max(0, picked ?? defaultFigure))
+
+  useLayoutEffect(() => {
+    const box = boxRef.current
+    if (!box) return
+    setWidth(box.clientWidth)
+    if (typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver(() => setWidth(box.clientWidth))
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [])
+
+  // Measure only the full table: its figures keep their natural width and the name takes what is left, so the room
+  // the figures need is the table's width less the name's.
+  useLayoutEffect(() => {
+    if (oneFigure || width === 0) return
+    const table = tableRef.current
+    const name = nameRef.current
+    if (!table || !name) return
+    const next = table.scrollWidth - name.getBoundingClientRect().width + ASK_AI_NAME_MIN_PX
+    setFit((current) => (current?.key === contentKey && Math.abs(current.needPx - next) < 1 ? current : { key: contentKey, needPx: next }))
+  }, [oneFigure, width, contentKey])
+
+  const options = figureLabels
+    .map((label, index) => ({ id: String(index), label }))
+    .filter((option) => !oneFigureHidden?.includes(Number(option.id)))
+  return (
+    <div ref={boxRef} className={cn("overflow-hidden rounded-xl border border-border/50", className)} data-testid="ask-ai-fit-table" data-one-figure={oneFigure ? "" : undefined}>
+      <table ref={tableRef} className="w-full border-separate border-spacing-0 text-left text-sm">
+        <thead>
+          <tr className={TABLE_HEADER_ROW}>
+            {numbered && !oneFigure ? (
+              <th scope="col" className="w-0 pl-3 pr-1">
+                #
+              </th>
+            ) : null}
+            <th ref={nameRef} scope="col" className="w-full max-w-0 truncate px-3">
+              {columns[0] ? t(columns[0]) : null}
+            </th>
+            {oneFigure ? (
+              <th scope="col" className="px-3 text-right">
+                <span className="inline-flex min-w-0 max-w-full justify-end">
+                  <PickerMenu
+                    options={options}
+                    value={String(figure)}
+                    onChange={(id) => setPicked(Number(id))}
+                    label={t("Figure shown")}
+                    testId="ask-ai-figure-menu"
+                    align="end"
+                    triggerClassName="tap-area-y relative min-w-0 max-w-full gap-1 rounded-sm text-right text-inherit [--tap-min:32px]"
+                    trigger={
+                      <>
+                        <span className="truncate">{figureLabels[figure]}</span>
+                        <ChevronDown aria-hidden className="size-3 shrink-0" />
+                      </>
+                    }
+                  />
+                </span>
+              </th>
+            ) : (
+              figureLabels.map((label) => (
+                <th key={label} scope="col" className="px-3">
+                  {label}
+                </th>
+              ))
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, rowIndex) => (
+            <tr key={row.id} className={cn("[&>td]:border-t [&>td]:border-border/50", row.className)} data-testid={row.testId}>
+              {numbered && !oneFigure ? <td className="w-0 py-2.5 pl-3 pr-1 tabular-nums text-muted-foreground">{rowIndex + 1}</td> : null}
+              <td className="w-full max-w-0 px-3 py-2.5 text-foreground">{oneFigure ? (row.oneFigureName ?? row.name) : row.name}</td>
+              {(oneFigure ? [figure] : row.figures.map((_, index) => index)).map((index) => (
+                <td
+                  key={`${row.id}-${index}`}
+                  className={cn("whitespace-nowrap px-3 py-2.5 tabular-nums text-foreground", oneFigure && "text-right")}
+                >
+                  {row.figures[index]}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}

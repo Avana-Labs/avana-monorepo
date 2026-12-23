@@ -42,4 +42,24 @@ describe("the bell's digest", () => {
     await act(async () => {})
     expect(asked.filter((n) => n === "wallet/notifications:digest")).toHaveLength(14)
   })
+
+  // The drawer opens on its numbers (Josue, 22 Dec): it reads the answer the bell already has, in its first render.
+  it("gives a caller mounting later the tab's answer at once, and callers mounting together one request", async () => {
+    asked.length = 0
+    const seen: unknown[] = []
+    function Drawer() {
+      seen.push(useNotificationDigest().digest)
+      return null
+    }
+    render(
+      <>
+        <Bell />
+        <Bell />
+      </>,
+    )
+    await act(async () => {})
+    expect(asked.filter((n) => n === "wallet/notifications:digest")).toHaveLength(1)
+    render(<Drawer />)
+    expect(seen[0]).toEqual({ needs: [], watch: [] })
+  })
 })

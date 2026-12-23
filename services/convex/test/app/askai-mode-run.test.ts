@@ -157,7 +157,7 @@ describe("shouldBuildModeRunForTurn", () => {
     expect(shouldBuildModeRunForTurn("What is the current GHO supply APY?")).toBe(false)
     expect(shouldBuildModeRunForTurn("Show me the current GHO supply APY")).toBe(false)
     expect(shouldBuildModeRunForTurn("Tell me about liquidation risk on Avana")).toBe(false)
-    expect(shouldBuildModeRunForTurn("What is the current GHO supply APY and borrow APR in Avana?")).toBe(false)
+    expect(shouldBuildModeRunForTurn("What is the current GHO supply APY and borrow APY in Avana?")).toBe(false)
     expect(shouldBuildModeRunForTurn("What is my weakest health factor across all positions?")).toBe(false)
     expect(shouldBuildModeRunForTurn("If all of my collateral falls by 20%, what happens?")).toBe(false)
   })

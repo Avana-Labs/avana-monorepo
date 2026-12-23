@@ -33,7 +33,7 @@ for (const width of [390, 1280]) {
   test(`a market row opens without a visible loading underline at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await page.goto("/borrow", { waitUntil: "domcontentloaded" })
-    const link = page.locator('main tbody a[href^="/borrow/markets/"]').filter({ visible: true }).first()
+    const link = page.locator('main tbody a[href^="/borrow/collateral/"]').filter({ visible: true }).first()
     const href = await link.getAttribute("href")
     expect(href).toBeTruthy()
     await link.evaluate((element) => {

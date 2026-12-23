@@ -52,12 +52,12 @@ function LearnCardView({ card }: { card: LearnCard }) {
       <p className={cn("mt-1.5 text-[13px] leading-5 text-muted-foreground sm:line-clamp-none", !expanded && "line-clamp-1")}>
         {card.body}
       </p>
-      {/* Phones only: the grid shows every body whole. */}
+      {/* Phones only: the grid shows every body whole. Its touch box is 32px tall (the line is 18px). */}
       <button
         type="button"
         aria-expanded={expanded}
         onClick={() => setExpanded((open) => !open)}
-        className="mt-1 text-[13px] text-brand hover:underline sm:hidden"
+        className="tap-area-y relative mt-1 text-[13px] text-brand [--tap-min:32px] hover:underline sm:hidden"
       >
         {expanded ? t("Show less") : t("Show more")}
       </button>

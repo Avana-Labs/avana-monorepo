@@ -51,7 +51,7 @@ const SUPPLIES_LAYOUT = tableColumnLayout(
   [
     "indexCompact",
     "identityCompactIndexed", // LP pair + venue
-    "compact", // Value + Fee APR (24h)
+    "compact", // Value + Fee APY (24h)
     "metric", // Borrow power + % used
     "metric", // HF + liquidation value
     "arrow",
@@ -160,7 +160,7 @@ export function SuppliesPanel({
                     ReturnType<typeof homeVisualToBorrowVisual>,
                   ]
                   const hfTone = healthFactorToneClass(row.healthFactor)
-                  const detailHref = `/borrow/markets/${row.pool.id}`
+                  const detailHref = `/borrow/collateral/${row.pool.id}`
                   // Per-collateral borrow-power utilization, computed the same way as the global
                   // Borrow Health card (borrowed ÷ liquidation value) and tinted with its palette.
                   const usedPct =
@@ -201,7 +201,7 @@ export function SuppliesPanel({
                           <div className={TABLE_CELL_NUMERIC}>{m(compact(row.pool.collateralUsd))}</div>
                         )}
                         <div className={cn(TABLE_CELL_CAPTION, "tabular-nums")}>
-                          {formatApy(row.pairApr)} {t("Fee APR (24h)")}
+                          {formatApy(row.pairApr)} {t("Fee APY (24h)")}
                         </div>
                       </td>
                       {row.priceUnavailable ? (

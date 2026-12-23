@@ -1,0 +1,478 @@
+// SPDX-License-Identifier: BUSL-1.1
+// Copyright (c) 2026 Avana Labs
+import { pairSymbols, type SandboxSnapshot } from "./sandboxSnapshot"
+import { ASK_AI_PRICE_SYMBOLS } from "./symbols"
+
+/**
+ * A request to act ("borrow 100 USDC", "repay all my GHO", "close my ETH / GHO loop", "start my Umbrella cooldown") is
+ * read here, and the card it opens on is found in the positions the asker's tab sent (or the wallet's indexed chain
+ * positions). The card then opens in one model call on a real market, instead of the model guessing a market id it was
+ * never given. A request this cannot read, or a turn with no positions to look in, stays with the model.
+ */
+
+export type ActionAsk = (
+  | { type: "swap"; from: string; to: string; amount?: string }
+  | { type: "action"; product: "lend"; kind: "deposit" | "withdraw"; symbol?: string; amount?: string }
+  | { type: "action"; product: "borrow"; kind: "borrow" | "repay" | "remove" | "claim"; symbol?: string; amount?: string; named: string[] }
+  | { type: "action"; product: "loop"; kind: "loop" | "deleverage" | "close"; named: string[]; leverage?: string; adjust?: true }
+  | { type: "action"; product: "umbrella"; kind: "stake" | "cooldown" | "unstake" | "claim"; symbol?: string; amount?: string }
+) & {
+  /** The choice the asker picked in their reply to "which one?" (one of the card's `choices`): it opens on that one. */
+  pick?: string
+}
+
+/** Kinds that act on something the wallet already holds: the route also reads the portfolio when no card is found here. */
+export const HELD_ACTION_KINDS = new Set(["withdraw", "repay", "remove", "claim", "deleverage", "close", "cooldown", "unstake"])
+
+/** Common misspellings of the words Ask AI routes on, fixed before routing only (the model still sees the original). */
+const TYPOS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/\b(?:borow|barrow|borrw|borrrow|brrow|burrow)\b/gi, "borrow"],
+  [/\b(?:repy|repai|reapy|repya|rapay|repaye)\b/gi, "repay"],
+  [/\b(?:witdraw|withdrw|withraw|wihdraw|widthdraw|withdrawl|withdaw|whithdraw)\b/gi, "withdraw"],
+  [/\b(?:depost|deposti|desposit|deposite|depoist)\b/gi, "deposit"],
+  [/\b(?:stkae|staek)\b/gi, "stake"],
+  [/\b(?:unstkae|unstak|unsatke)\b/gi, "unstake"],
+  [/\b(?:colateral|collatoral|collaterial|collatral|colatteral)\b/gi, "collateral"],
+  [/\b(?:leverge|levrage|leveradge)\b/gi, "leverage"],
+  [/\b(?:delever|deleverge|delevrage)\b/gi, "deleverage"],
+  [/\b(?:protfolio|portofolio|portfollio|prtfolio|portfoilo|porfolio)\b/gi, "portfolio"],
+  [/\b(?:balence|ballance|balanse)\b/gi, "balance"],
+  [/\b(?:chrat|cahrt|chatr|chartt)\b/gi, "chart"],
+  [/\b(?:pirce|prcie|proce|prise)\b/gi, "price"],
+  [/\b(?:liquidaton|liquadation|liqudation)\b/gi, "liquidation"],
+  [/\b(?:helth|healt)\b/gi, "health"],
+  [/\b(?:swpa|sawp)\b/gi, "swap"],
+  [/\b(?:umbrela|umbrellla|umbrells)\b/gi, "umbrella"],
+  [/\b(?:cooldwon|coldown|cooldow)\b/gi, "cooldown"],
+  [/\b(?:etherum|etherium|ethreum)\b/gi, "ethereum"],
+  [/\b(?:bitcon|bitocin|bitcoins)\b/gi, "bitcoin"],
+  [/\b(?:nwes|newz)\b/gi, "news"],
+]
+
+export function normalizeAskAIPrompt(prompt: string): string {
+  return TYPOS.reduce((text, [pattern, word]) => text.replace(pattern, word), prompt)
+}
+
+/** "now", "ok", "please", "can you", "I want to", "let's": the words people open a request with, stripped. */
+const OPENING =
+  /^(?:(?:please|pls|plz|hey|hi|ok(?:ay)?|k|now|so|and|then|yes|yeah|yep|alright|right|cool|great|avana)[,!.]?\s+)*(?:(?:can|could|would|will) you(?: please)?\s+|i(?:['\u2019]d| would) like (?:you )?to\s+|i (?:want|need)(?: you)?(?: to)?\s+|i wanna\s+|let['\u2019]?s\s+|help me(?: to)?\s+|go ahead and\s+|time to\s+)?(?:please\s+|just\s+|also\s+)*/i
+/** "How do I repay my debt": a question that asks to act on a held position, answered with its card. */
+const HOW_DO_I = /^(?:how (?:do|can|would|should) i|show me how to)\s+/i
+
+const AMOUNT = String.raw`(\$?\d[\d,]*(?:\.\d+)?k?|all|max|everything|half)`
+const TOKEN = String.raw`([a-z][a-z0-9.]{1,9})`
+
+const isToken = (word: string | undefined): word is string => Boolean(word) && (ASK_AI_PRICE_SYMBOLS.has(word!) || word === "usds" || word === "susde" || word === "stkgho")
+
+/** A plain decimal for the card, or undefined for "all", "max" and the like (the card's own Max fills those). */
+function plainAmount(raw: string | undefined): string | undefined {
+  if (!raw) return undefined
+  const text = raw.replace(/[$,]/g, "").toLowerCase()
+  const thousand = text.endsWith("k")
+  const value = Number(thousand ? text.slice(0, -1) : text)
+  if (!Number.isFinite(value) || value <= 0) return undefined
+  return String(thousand ? value * 1_000 : value)
+}
+
+/** The known tokens a text names, in order: "ETH / GHO" → ["eth", "gho"]; "stkGHO" reads as GHO. */
+function tokensNamed(text: string): string[] {
+  const words = text.toLowerCase().split(/[^a-z0-9.]+/).filter(Boolean)
+  return [...new Set(words.map((word) => (word === "stkgho" ? "gho" : word)).filter(isToken))]
+}
+
+/** The first known token in a text, skipping "my", "the" and "of". */
+function firstToken(text: string): string | undefined {
+  return tokensNamed(text)[0]
+}
+
+export function actionAskFromPrompt(prompt: string): ActionAsk | null {
+  const raw = normalizeAskAIPrompt(prompt.trim()).replace(/[?!.]+$/, "")
+  if (/\baave\b/i.test(raw)) return null
+  const howTo = HOW_DO_I.test(raw)
+  const text = raw.replace(HOW_DO_I, "").replace(OPENING, "").toLowerCase().trim()
+  if (!text) return null
+
+  // Swaps: "swap 1 ETH to USDC", "convert my USDC into GHO", "sell 0.5 eth for usdc", "buy ETH with USDC".
+  const swap = new RegExp(`^(?:swap|trade|convert|exchange)\\s+(?:${AMOUNT}\\s+)?(?:of\\s+)?(?:my\\s+)?${TOKEN}\\s+(?:to|for|into|->|→)\\s+${TOKEN}\\b`, "i").exec(text)
+  if (swap && !howTo && isToken(swap[2]) && isToken(swap[3]))
+    return { type: "swap", from: swap[2]!, to: swap[3]!, ...(plainAmount(swap[1]) ? { amount: plainAmount(swap[1])! } : {}) }
+  const sell = new RegExp(`^sell\\s+(?:${AMOUNT}\\s+)?(?:of\\s+)?(?:my\\s+)?${TOKEN}\\s+(?:for|to|into)\\s+${TOKEN}\\b`, "i").exec(text)
+  if (sell && !howTo && isToken(sell[2]) && isToken(sell[3]))
+    return { type: "swap", from: sell[2]!, to: sell[3]!, ...(plainAmount(sell[1]) ? { amount: plainAmount(sell[1])! } : {}) }
+  const buy = new RegExp(`^buy\\s+(?:${AMOUNT}\\s+)?(?:of\\s+)?${TOKEN}\\s+(?:with|using)\\s+(?:my\\s+)?${TOKEN}\\b`, "i").exec(text)
+  if (buy && !howTo && isToken(buy[2]) && isToken(buy[3])) return { type: "swap", from: buy[3]!, to: buy[2]! }
+
+  // Umbrella: stake, cooldown, unstake, claim rewards.
+  const umbrella = /\bumbrella\b|\bstk\s?gho\b|\bsafety module\b/i.test(text)
+  if (/^(?:start|begin|trigger|activate|initiate|kick off|run)\b.{0,30}\bcooldown\b|^cooldown\s+(?:my|the|all|\$?\d)/i.test(text)) {
+    return { type: "action", product: "umbrella", kind: "cooldown", ...symbolOf(text) }
+  }
+  if (/^(?:claim|collect|harvest)\b.{0,30}\brewards?\b/i.test(text) && !/\bfees?\b/i.test(text))
+    return { type: "action", product: "umbrella", kind: "claim", ...symbolOf(text) }
+  const unstake = new RegExp(`^(?:unstake|withdraw|take out|pull out)\\s+(?:${AMOUNT}\\s+)?(?:of\\s+)?(?:my\\s+)?(?:${TOKEN}\\s+)?`, "i").exec(text)
+  if (/^unstake\b/i.test(text) || (unstake && umbrella && /^(?:withdraw|take out|pull out)\b/i.test(text)))
+    return { type: "action", product: "umbrella", kind: "unstake", ...symbolOf(text), ...amountOf(unstake?.[1]) }
+  const stake = new RegExp(`^stake\\s+(?:${AMOUNT}\\s+)?(?:of\\s+)?(?:my\\s+)?(?:${TOKEN})?`, "i").exec(text)
+  if (stake && !howTo) return { type: "action", product: "umbrella", kind: "stake", ...symbolOf(text), ...amountOf(stake[1]) }
+
+  // Loops: close, deleverage, adjust the multiple, open.
+  const loop = /\bloops?\b|\bleverage\b|\bmultipl(?:y|ier)\b/i.test(text)
+  const leverage = /\b(\d+(?:\.\d+)?)\s*x\b/i.exec(text)?.[1]
+  const loopNamed = [...tokensNamed(text), ...(/\bstable\b/i.test(text) ? ["stable"] : []), ...(/\bblue[- ]?chip\b/i.test(text) ? ["blue-chip"] : [])]
+  if (loop && /^(?:close|unwind|exit|shut(?: down)?|end)\b/i.test(text))
+    return { type: "action", product: "loop", kind: "close", named: loopNamed }
+  if (/^(?:deleverage|lever down|de-?risk)\b/i.test(text) || (loop && /^(?:reduce|lower|decrease|cut|bring down)\b/i.test(text)))
+    return { type: "action", product: "loop", kind: "deleverage", named: loopNamed, ...(leverage ? { leverage } : {}) }
+  if (loop && !howTo && /^(?:adjust|change|set|increase|raise|bump|lever up|move|update|rebalance)\b/i.test(text))
+    return { type: "action", product: "loop", kind: "loop", named: loopNamed, adjust: true, ...(leverage ? { leverage } : {}) }
+  if (!howTo && /^(?:open (?:an? )?|start (?:an? )?|create (?:an? )?)?loop\b/i.test(text))
+    return { type: "action", product: "loop", kind: "loop", named: tokensNamed(text.replace(/\b(?:using|with|of)\b.*$/i, "")), ...(leverage ? { leverage } : {}) }
+
+  // Borrow: collect fees, remove collateral, repay, borrow.
+  if (/^(?:collect|claim|harvest|withdraw)\b.{0,30}\bfees?\b/i.test(text))
+    return { type: "action", product: "borrow", kind: "claim", named: tokensNamed(text) }
+  if (/^(?:remove|withdraw|unpledge|take back|pull(?: out)?|take out)\b.{0,40}\b(?:collateral|lps?|liquidity|pledged|position)\b/i.test(text) || /^unpledge\b/i.test(text))
+    return { type: "action", product: "borrow", kind: "remove", named: tokensNamed(text) }
+  const repay = new RegExp(`^(?:repay|pay (?:back|off|down)|clear|settle)\\s+(?:${AMOUNT}\\s+)?(?:of\\s+)?(?:my\\s+|the\\s+)?(?:${TOKEN})?`, "i").exec(text)
+  if (repay && (/^repay\b/i.test(text) || /\b(?:debt|loan|borrow\w*)\b/i.test(text)))
+    return { type: "action", product: "borrow", kind: "repay", named: tokensNamed(text), ...symbolOf(text), ...amountOf(repay[1]) }
+  const borrow = new RegExp(`^(?:borrow|draw|take out (?:a )?loan of)\\s+(?:another\\s+|more\\s+|some\\s+)?(?:${AMOUNT}\\s+)?(?:of\\s+|more\\s+)?${TOKEN}\\b`, "i").exec(text)
+  if (borrow && !howTo && isToken(borrow[2]))
+    return { type: "action", product: "borrow", kind: "borrow", symbol: borrow[2]!, named: tokensNamed(text), ...amountOf(borrow[1]) }
+
+  // Earn: deposit and withdraw.
+  const deposit = new RegExp(`^(?:deposit|supply|lend|put|add|park)\\s+(?:${AMOUNT}\\s+)?(?:of\\s+)?(?:my\\s+)?${TOKEN}\\b`, "i").exec(text)
+  if (deposit && !howTo && isToken(deposit[2]) && (/^(?:deposit|supply|lend)\b/i.test(text) || /\b(?:earn|lend|lending|savings?)\b/i.test(text)))
+    return { type: "action", product: "lend", kind: "deposit", symbol: deposit[2]!, ...amountOf(deposit[1]) }
+  const withdraw = new RegExp(`^(?:withdraw|take out|pull out)\\s+(?:${AMOUNT}\\s+)?(?:of\\s+)?(?:my\\s+)?${TOKEN}\\b`, "i").exec(text)
+  if (withdraw && isToken(withdraw[2])) return { type: "action", product: "lend", kind: "withdraw", symbol: withdraw[2]!, ...amountOf(withdraw[1]) }
+  if (/^withdraw\b.{0,30}\b(?:from )?(?:earn|lend|savings)\b/i.test(text)) return { type: "action", product: "lend", kind: "withdraw", ...symbolOf(text) }
+  return howTo ? null : foreignActionAsk(raw)
+}
+
+/**
+ * A request to act inside a question that also asks something else ("What does Aave pay on Ethereum? Then deposit 100
+ * USDC into Earn for me"): each sentence, and each part after "then" or "also", is read on its own, and the first that
+ * asks to act is returned with its words. Null for a question with one part (actionAskFromPrompt reads it whole) or
+ * none that acts (23 Dec review: the deposit got "I can't prepare it from here", no card).
+ */
+export function actionAskInClauses(prompt: string): { ask: ActionAsk; clause: string } | null {
+  const clauses = normalizeAskAIPrompt(prompt.trim())
+    .split(/(?<=[.!?;])\s+|\s*,?\s+\b(?:and then|then|and also|also|after that|afterwards|plus)\b[,:]?\s+/i)
+    .map((part) => part.trim())
+    .filter(Boolean)
+  if (clauses.length < 2) return null
+  for (const clause of clauses) {
+    if (/\baave\b/i.test(clause)) continue
+    const ask = actionAskFromPrompt(clause)
+    if (ask) return { ask, clause }
+  }
+  return null
+}
+
+/**
+ * The same requests in the app's other 12 languages, read loosely: the verb anywhere, with an amount and a token
+ * ("pide prestado 100 USDC", "100 USDCを借りたい", "100 USDC 빌려줘"). An amount is required, so a question about
+ * borrowing ("¿cuánto puedo pedir prestado?") stays a question.
+ */
+const FOREIGN_VERBS: ReadonlyArray<readonly [ForeignKind, RegExp]> = [
+  ["swap", /intercambi|cambia|troca|trocar|échange|echange|convertir|converti|tausch|wechsel|ruil|wissel|takas|değiştir|tukar|обменя|поменя|بدّل|بدل|استبدل|स्वैप|बदल|兑换|兌換|换成|換成|スワップ|交換|스왑|교환|바꿔/iu],
+  ["repay", /devolver|pagar|reembols|rembours|zurückzahl|zuruckzahl|tilg|terugbetal|aflos|geri öde|öde|bayar|lunasi|погас|верн|سدد|سداد|चुका|还款|還款|偿还|償還|返済|返す|상환|갚/iu],
+  ["borrow", /prestad|prestar|emprest|emprunt|leihen|leih|lenen|leen|ödünç|borç al|pinjam|займ|занять|одолж|кредит|в долг|اقترض|استلف|उधार|借|빌려|빌리|대출/iu],
+  ["withdraw", /retirar|retira|sacar|saque|retirer|retire|abheb|auszahl|opnemen|haal|çek|tarik|вывест|вывод|снять|сними|اسحب|سحب|निकाल|取出|提取|提现|提現|引き出|出金|인출|출금|빼/iu],
+  ["deposit", /depositar|deposite|deposito|depósit|deponeren|ingresar|aportar|déposer|deposer|dépose|einzahl|hinterleg|storten|stort|yatır|setor|simpan|внест|внеси|депозит|положить|أودع|إيداع|ايداع|जमा|存入|存款|存|預け|入金|예치|입금|맡겨/iu],
+  ["stake", /stakear|staken|staking|застейк|стейк|स्टेक|质押|質押|ステーク|스테이킹/iu],
+]
+// Every word above is another language's: an English sentence ("I deposited 100 USDC") never reads as a request here.
+type ForeignKind = "swap" | "repay" | "borrow" | "withdraw" | "deposit" | "stake"
+
+function foreignActionAsk(raw: string): ActionAsk | null {
+  // Spaces between numbers, tickers and the scripts written without spaces, so "100USDC" and "借100USDC" read as words.
+  const text = raw
+    .toLowerCase()
+    .replace(/(\d)([a-z])/g, "$1 $2")
+    .replace(/([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}])([a-z0-9$])/gu, "$1 $2")
+    .replace(/([a-z0-9])([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}])/gu, "$1 $2")
+  const amount = /(?:^|[^\d.,])(\$?\d[\d,]*(?:\.\d+)?k?)(?![\d])/.exec(text)?.[1]
+  const tokens = tokensNamed(text)
+  const kind = FOREIGN_VERBS.find(([, verb]) => verb.test(text))?.[0]
+  if (!kind || !amount || !plainAmount(amount) || tokens.length === 0) return null
+  const value = plainAmount(amount)!
+  const symbol = tokens[0]!
+  switch (kind) {
+    case "swap":
+      return tokens.length >= 2 ? { type: "swap", from: tokens[0]!, to: tokens[1]!, amount: value } : null
+    case "repay":
+      return { type: "action", product: "borrow", kind: "repay", named: tokens, symbol, amount: value }
+    case "borrow":
+      return { type: "action", product: "borrow", kind: "borrow", symbol, named: tokens, amount: value }
+    case "withdraw":
+      return { type: "action", product: "lend", kind: "withdraw", symbol, amount: value }
+    case "deposit":
+      return { type: "action", product: "lend", kind: "deposit", symbol, amount: value }
+    case "stake":
+      return { type: "action", product: "umbrella", kind: "stake", symbol, amount: value }
+  }
+}
+
+function symbolOf(text: string): { symbol?: string } {
+  const symbol = firstToken(text)
+  return symbol ? { symbol } : {}
+}
+
+function amountOf(raw: string | undefined): { amount?: string } {
+  const amount = plainAmount(raw)
+  return amount ? { amount } : {}
+}
+
+export type ActionCard = {
+  proposed: true
+  type: "action"
+  product: "lend" | "borrow" | "loop" | "umbrella"
+  kind: string
+  assetId?: string
+  marketId?: string
+  amount?: string
+  leverage?: string
+  label?: string
+  confirm: "wallet"
+}
+export type SwapCard = { proposed: true; type: "swap"; from: string; to: string; amount?: string; confirm: "wallet" }
+
+/**
+ * No card runs by itself (Josue, 23 Dec: "it's every action"): the first message opens the card filled in, the reply
+ * asks about anything still open (`choices`), and the card runs only on the asker's typed or spoken "yes".
+ */
+const ORDINALS: Readonly<Record<string, number>> = { first: 0, "1st": 0, one: 0, second: 1, "2nd": 1, two: 1, third: 2, "3rd": 2, three: 2, fourth: 3, "4th": 3, four: 3 }
+const PICK_STOP = new Set(["the", "one", "that", "this", "use", "with", "on", "against", "please", "position", "account", "loop", "pool", "spoke", "market", "collateral", "stake", "debt", "my", "and", "for", "lp"])
+
+/**
+ * Which of the card's `choices` a short reply names: an ordinal ("the second one", "last") or words only one choice
+ * holds ("the EURC one", "aura weth"). Null when it names none or several.
+ */
+export function pickChoice(reply: string, choices: readonly string[]): string | null {
+  if (choices.length < 2) return null
+  const words = reply.toLowerCase().split(/[^a-z0-9.]+/).filter(Boolean)
+  if (words.includes("last")) return choices[choices.length - 1]!
+  const ordinal = words.find((word) => word in ORDINALS)
+  const keys = words.filter((word) => word.length >= 2 && !PICK_STOP.has(word) && !(word in ORDINALS))
+  if (keys.length > 0) {
+    const family = (word: string) => word.replace(/^w(eth|btc)$/, "$1").replace(/^stk/, "")
+    const hits = choices.filter((choice) => {
+      const parts = choice.toLowerCase().split(/[^a-z0-9.]+/).filter(Boolean).map(family)
+      return keys.every((key) => parts.some((part) => part === family(key) || part.startsWith(family(key))))
+    })
+    if (hits.length === 1) return hits[0]!
+    if (hits.length > 1) return null
+  }
+  return ordinal !== undefined ? (choices[ORDINALS[ordinal]!] ?? null) : null
+}
+
+/** Whether a message is short enough to be an answer to "which one?" rather than a new question. */
+export function isChoiceReply(text: string): boolean {
+  const words = text.trim().split(/\s+/).filter(Boolean)
+  return words.length > 0 && words.length <= 8 && !/[?]\s*$/.test(text.trim())
+}
+
+/** The rows with the asker's pick first; the rest keep their order. */
+function pickedFirst<T>(rows: readonly T[], label: (row: T) => string, pick: string | undefined): T[] {
+  if (!pick) return [...rows]
+  const hit = rows.filter((row) => label(row) === pick)
+  return hit.length ? [...hit, ...rows.filter((row) => label(row) !== pick)] : [...rows]
+}
+
+/** What the reply may offer as "which one?": two or more, else nothing to ask. */
+const choicesOf = (labels: readonly string[]) => {
+  const unique = [...new Set(labels)]
+  return unique.length > 1 ? { choices: unique } : {}
+}
+
+export type ResolvedAction =
+  /** The card is clear: it opens on this proposal. `shown` is what the reply may say about it. */
+  | { kind: "card"; proposal: ActionCard | SwapCard; shown: Record<string, unknown>; choices?: string[] }
+  /** The wallet holds nothing this acts on: no card, and the reply says what is missing. */
+  | { kind: "none"; missing: string; shown: Record<string, unknown> }
+  /** Nothing here to decide it with: the model reads the portfolio and proposes. */
+  | { kind: "model" }
+
+const card = (proposal: Omit<ActionCard, "proposed" | "type" | "confirm">): ActionCard => ({
+  proposed: true,
+  type: "action",
+  ...Object.fromEntries(Object.entries(proposal).filter(([, value]) => value !== undefined)),
+  confirm: "wallet",
+}) as ActionCard
+
+/** The rows whose pair holds every token named (all rows when none is named), the largest first. */
+function byPair<T extends { pair: string }>(rows: readonly T[], named: readonly string[], size: (row: T) => number): T[] {
+  const family = (symbol: string) => (symbol === "eth" ? "weth" : symbol === "btc" ? "wbtc" : symbol)
+  const wanted = named.filter(isToken).map(family)
+  // "my stable loop", "the blue-chip loop": words of the row's own name.
+  const hints = named.filter((word) => !isToken(word))
+  return rows
+    .filter((row) => {
+      const pair = pairSymbols(row.pair).map(family)
+      const name = row.pair.toLowerCase()
+      return wanted.every((symbol) => pair.includes(symbol)) && hints.every((hint) => name.includes(hint))
+    })
+    .sort((a, b) => size(b) - size(a))
+}
+
+/** Whether the tab was still reading this part of the portfolio ("loops", "borrow accounts") when it sent it. */
+const unread = (snapshot: SandboxSnapshot, part: string) => (snapshot.notReadYet ?? []).some((name) => name.toLowerCase().includes(part))
+
+const sameSymbol = (a: string | undefined, b: string | undefined) => {
+  const norm = (value: string | undefined) => (value ?? "").toLowerCase().replace(/^stk/, "").replace(/^w(eth|btc)$/, "$1")
+  return Boolean(a && b) && norm(a) === norm(b)
+}
+
+/**
+ * The card a request opens on. `snapshot` is the asker's positions (the Sandbox tab's, a connected tab's live read, or
+ * the wallet's indexed chain positions); null when the turn has none, where a held-position request goes to the model.
+ */
+export function resolveActionAsk(ask: ActionAsk, snapshot: SandboxSnapshot | null): ResolvedAction {
+  if (ask.type === "swap") {
+    if (ask.from === ask.to) return { kind: "none", missing: "two different tokens", shown: {} }
+    return {
+      kind: "card",
+      proposal: { proposed: true, type: "swap", from: ask.from, to: ask.to, ...(ask.amount ? { amount: ask.amount } : {}), confirm: "wallet" },
+      shown: { cardShown: "Swap", from: ask.from.toUpperCase(), to: ask.to.toUpperCase(), ...(ask.amount ? { amount: ask.amount } : {}) },
+    }
+  }
+  switch (ask.product) {
+    case "lend": {
+      if (ask.kind === "deposit") {
+        if (!ask.symbol) return { kind: "model" }
+        return {
+          kind: "card",
+          proposal: card({ product: "lend", kind: "deposit", assetId: ask.symbol, amount: ask.amount }),
+          shown: { cardShown: "Earn deposit", token: ask.symbol.toUpperCase(), ...(ask.amount ? { amount: ask.amount } : {}) },
+        }
+      }
+      if (!snapshot) return ask.symbol ? { kind: "card", proposal: card({ product: "lend", kind: "withdraw", assetId: ask.symbol, amount: ask.amount }), shown: { cardShown: "Earn withdraw", token: ask.symbol.toUpperCase() } } : { kind: "model" }
+      const rows = pickedFirst(
+        snapshot.lend.filter((row) => row.amount > 0 && (!ask.symbol || sameSymbol(row.symbol, ask.symbol))).sort((a, b) => b.valueUsd - a.valueUsd),
+        (row) => row.symbol,
+        ask.pick,
+      )
+      const row = rows[0]
+      if (!row) return { kind: "none", missing: ask.symbol ? `an Earn supply of ${ask.symbol.toUpperCase()}` : "an Earn supply", shown: { earnSupplies: snapshot.lend.map((r) => r.symbol) } }
+      return {
+        kind: "card",
+        proposal: card({ product: "lend", kind: "withdraw", assetId: row.symbol.toLowerCase(), amount: ask.amount }),
+        shown: { cardShown: "Earn withdraw", token: row.symbol, suppliedAmount: row.amount, ...(ask.amount ? { amount: ask.amount } : { amount: "they enter it, or Max" }), ...choicesOf(ask.pick ? [] : rows.map((r) => r.symbol)) },
+        ...choicesOf(ask.pick ? [] : rows.map((r) => r.symbol)),
+      }
+    }
+    case "borrow": {
+      if (ask.kind === "borrow") {
+        if (!snapshot) return { kind: "card", proposal: card({ product: "borrow", kind: "borrow", assetId: ask.symbol, amount: ask.amount }), shown: { cardShown: "Borrow", token: ask.symbol?.toUpperCase() } }
+        // Only an account whose market lends the token: weETH / WETH lends ETH and GHO, not USDC, so "borrow 100 USDC"
+        // opened there would switch to another market while the reply named weETH / ETH (23 Dec live Sandbox). A row
+        // from a tab that does not say what it lends stays a candidate.
+        const lendsIt = (row: { lends?: string[] }) => !ask.symbol || !row.lends || row.lends.some((symbol) => sameSymbol(symbol, ask.symbol))
+        const pledged = snapshot.borrow.filter((row) => row.marketId && row.collateralUsd > 0)
+        const ranked = byPair(pledged.filter(lendsIt), ask.named.filter((s) => s !== ask.symbol), (row) => row.availableUsd)
+        // Accounts with room first; the asker's pick before all.
+        const accounts = pickedFirst([...ranked.filter((row) => row.availableUsd > 0), ...ranked.filter((row) => !(row.availableUsd > 0))], (row) => row.pair, ask.pick)
+        const account = accounts[0]
+        if (!account && pledged.length > 0 && ask.symbol)
+          return {
+            kind: "none",
+            missing: `a Borrow account that lends ${ask.symbol.toUpperCase()}`,
+            shown: { borrowAccounts: pledged.map((row) => ({ pair: row.pair, ...(row.lends ? { lends: row.lends } : {}) })) },
+          }
+        if (account)
+          return {
+            kind: "card",
+            proposal: card({ product: "borrow", kind: "borrow", marketId: account.marketId, assetId: ask.symbol, amount: ask.amount, label: account.pair }),
+            shown: { cardShown: "Borrow", token: ask.symbol?.toUpperCase(), amount: ask.amount, against: account.pair, availableToBorrowUsd: account.availableUsd, ...choicesOf(ask.pick ? [] : accounts.map((row) => row.pair)) },
+            ...choicesOf(ask.pick ? [] : accounts.map((row) => row.pair)),
+          }
+        // No Borrow account yet: the Borrow card on the largest unpledged LP pledges it and borrows in one confirmation.
+        const lps = pickedFirst([...(snapshot.walletLps ?? [])].sort((a, b) => b.valueUsd - a.valueUsd), (row) => row.pair, ask.pick)
+        const lp = lps[0]
+        if (lp)
+          return {
+            kind: "card",
+            proposal: card({ product: "borrow", kind: "borrow", marketId: lp.marketId, assetId: ask.symbol, amount: ask.amount, label: lp.pair }),
+            shown: { cardShown: "Borrow", token: ask.symbol?.toUpperCase(), amount: ask.amount, pledgesLp: lp.pair, canBorrowIfPledgedUsd: lp.canBorrowUsd, ...choicesOf(ask.pick ? [] : lps.map((row) => row.pair)) },
+            ...choicesOf(ask.pick ? [] : lps.map((row) => row.pair)),
+          }
+        return { kind: "none", missing: "collateral to borrow against (an LP to pledge)", shown: { borrowAccounts: 0, unpledgedLps: 0 } }
+      }
+      if (!snapshot || unread(snapshot, "borrow")) return { kind: "model" }
+      const accounts = snapshot.borrow.filter((row) => row.marketId)
+      if (ask.kind === "repay") {
+        const debtLabel = ({ row, debt }: { row: (typeof accounts)[number]; debt: (typeof accounts)[number]["debts"][number] }) => `${debt.symbol} on ${row.pair}`
+        const sorted = accounts
+          .flatMap((row) => row.debts.filter((debt) => debt.usd > 0).map((debt) => ({ row, debt })))
+          .filter(({ debt }) => !ask.symbol || sameSymbol(debt.symbol, ask.symbol) || sameSymbol(debt.assetId?.split(/[:/_-]/).pop(), ask.symbol))
+          .sort((a, b) => b.debt.usd - a.debt.usd)
+        const debts = pickedFirst(sorted, debtLabel, ask.pick)
+        const owed = debts[0]
+        if (!owed)
+          return { kind: "none", missing: ask.symbol ? `a ${ask.symbol.toUpperCase()} debt in a Borrow account` : "a Borrow debt", shown: { debts: accounts.flatMap((row) => row.debts.map((d) => d.symbol)), loopDebts: snapshot.loops.map((row) => `${row.debtSymbol} on ${row.pair}`) } }
+        return {
+          kind: "card",
+          proposal: card({ product: "borrow", kind: "repay", marketId: owed.row.marketId, assetId: owed.debt.assetId ?? owed.debt.symbol.toLowerCase(), amount: ask.amount, label: owed.row.pair }),
+          shown: { cardShown: "Repay", token: owed.debt.symbol, debtUsd: owed.debt.usd, account: owed.row.pair, ...(ask.amount ? { amount: ask.amount } : { amount: "they enter it, or Max for all" }), ...choicesOf(ask.pick ? [] : debts.map(debtLabel)) },
+          ...choicesOf(ask.pick ? [] : debts.map(debtLabel)),
+        }
+      }
+      const held = pickedFirst(byPair(accounts.filter((row) => row.collateralUsd > 0), ask.named, (row) => row.collateralUsd), (row) => row.pair, ask.pick)
+      const account = held[0]
+      if (!account) return { kind: "none", missing: ask.kind === "claim" ? "a pledged LP with fees to collect" : "pledged collateral", shown: { borrowAccounts: accounts.map((row) => row.pair) } }
+      return {
+        kind: "card",
+        proposal: card({ product: "borrow", kind: ask.kind, marketId: account.marketId, label: account.pair }),
+        shown: { cardShown: ask.kind === "claim" ? "Collect fees" : "Remove collateral", lp: account.pair, collateralUsd: account.collateralUsd, debtUsd: account.debtUsd, ...choicesOf(ask.pick ? [] : held.map((row) => row.pair)) },
+        ...choicesOf(ask.pick ? [] : held.map((row) => row.pair)),
+      }
+    }
+    case "loop": {
+      if (!snapshot || unread(snapshot, "loop")) return { kind: "model" }
+      // Opening a loop on a pair is lib/askAI/pledge.ts's loopProposal; here the wallet's own loops are acted on.
+      if (ask.kind === "loop" && !ask.adjust) return { kind: "model" }
+      const loops = pickedFirst(byPair(snapshot.loops.filter((row) => row.marketId && row.collateralUsd > 0), ask.named, (row) => row.debtUsd), (row) => row.pair, ask.pick)
+      const held = loops[0]
+      if (!held) return { kind: "none", missing: ask.named.length ? `a loop on ${ask.named.map((s) => s.toUpperCase()).join(" / ")}` : "a loop", shown: { loops: snapshot.loops.map((row) => row.pair) } }
+      const title = ask.kind === "close" ? "Close loop" : ask.kind === "deleverage" ? "Deleverage" : "Loop"
+      return {
+        kind: "card",
+        proposal: card({ product: "loop", kind: ask.kind, marketId: held.marketId, leverage: ask.leverage, label: held.pair }),
+        shown: { cardShown: title, loop: held.pair, currentLeverage: held.leverage, ...(ask.leverage ? { targetLeverage: `${ask.leverage}x` } : {}), ...choicesOf(ask.pick ? [] : loops.map((row) => row.pair)) },
+        ...choicesOf(ask.pick ? [] : loops.map((row) => row.pair)),
+      }
+    }
+    case "umbrella": {
+      if (ask.kind === "stake")
+        return {
+          kind: "card",
+          proposal: card({ product: "umbrella", kind: "stake", assetId: ask.symbol, amount: ask.amount }),
+          shown: { cardShown: "Umbrella stake", token: ask.symbol?.toUpperCase(), ...(ask.amount ? { amount: ask.amount } : {}) },
+        }
+      // Unstaking is never instant: "unstake all my GHO right now" answered with no card and no word of the cooldown
+      // (23 Dec Sandbox QA). The tab does not always know whether a cooldown runs, so the card's Unstake tab shows it.
+      const cooldown =
+        ask.kind === "unstake"
+          ? { cooldown: "Unstaking needs a finished cooldown. If none is running, start it on the card's Cooldown tab first; Unstake opens once it ends." }
+          : {}
+      // A tab that sent no Umbrella rows (an older tab, or one still reading them) says nothing about the stakes.
+      if (!snapshot?.umbrella || unread(snapshot, "umbrella"))
+        return { kind: "card", proposal: card({ product: "umbrella", kind: ask.kind, assetId: ask.symbol, amount: ask.amount }), shown: { cardShown: `Umbrella ${ask.kind}`, token: ask.symbol?.toUpperCase(), ...cooldown } }
+      const stakes = pickedFirst(
+        (snapshot.umbrella ?? []).filter((row) => row.amount > 0 && (!ask.symbol || sameSymbol(row.symbol, ask.symbol))).sort((a, b) => b.valueUsd - a.valueUsd),
+        (row) => row.symbol,
+        ask.pick,
+      )
+      const stake = stakes[0]
+      if (!stake) return { kind: "none", missing: ask.symbol ? `an Umbrella stake of ${ask.symbol.toUpperCase()}` : "an Umbrella stake", shown: { umbrellaStakes: (snapshot.umbrella ?? []).map((row) => row.symbol) } }
+      return {
+        kind: "card",
+        proposal: card({ product: "umbrella", kind: ask.kind, assetId: stake.symbol.toLowerCase(), amount: ask.amount }),
+        shown: { cardShown: `Umbrella ${ask.kind}`, token: stake.symbol, staked: stake.amount, ...(stake.inCooldown ? { inCooldown: true } : cooldown), ...choicesOf(ask.pick ? [] : stakes.map((row) => row.symbol)) },
+        ...choicesOf(ask.pick ? [] : stakes.map((row) => row.symbol)),
+      }
+    }
+  }
+}

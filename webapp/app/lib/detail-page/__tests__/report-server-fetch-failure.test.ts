@@ -9,14 +9,14 @@ describe("server fetch telemetry", () => {
 
     reportServerFetchFailure("fetchBorrowPoolDetailHydration", new Error("timeout"), {
       product: "borrow",
-      route: "/borrow/markets/eth-usdt",
+      route: "/borrow/collateral/eth-usdt",
       slug: "eth-usdt",
       query: "detailHydration.getBorrowPoolDetail",
     })
 
     expect(warning).toHaveBeenCalledWith(
       expect.stringContaining(
-        "fetchBorrowPoolDetailHydration product=borrow route=/borrow/markets/eth-usdt slug=eth-usdt query=detailHydration.getBorrowPoolDetail",
+        "fetchBorrowPoolDetailHydration product=borrow route=/borrow/collateral/eth-usdt slug=eth-usdt query=detailHydration.getBorrowPoolDetail",
       ),
     )
   })

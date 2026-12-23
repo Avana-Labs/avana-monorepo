@@ -2,10 +2,11 @@ import { aaveNumber, aaveObject, aavePlainText, aaveRows, type AaveObject } from
 import { ASK_AI_AMOUNT_MASK, type AskAIFinancialResult } from "./ask-ai-financial-result-card"
 import { formatActionUsd } from "@/app/lib/action-system/formatters"
 import { formatPercent, formatTokenAmount } from "@/app/lib/format"
+import { formatNumber } from "@/app/lib/currency/format"
 
 const number = (value: unknown, suffix = "") => {
   const n = aaveNumber(value)
-  return n === undefined ? "Unavailable" : `${n.toLocaleString("en-US", { maximumFractionDigits: 4 })}${suffix}`
+  return n === undefined ? "Unavailable" : `${formatNumber(n, { maximumFractionDigits: 4 })}${suffix}`
 }
 const dollars = (value: unknown) => {
   const n = aaveNumber(value)
@@ -22,12 +23,12 @@ const tokens = (value: unknown) => {
 const bool = (value: unknown) => (value === true ? "Met" : value === false ? "Not met" : "Unavailable")
 
 const metricNames: Record<string, string> = {
-  suppliedUsd: "Supplied",
+  suppliedUsd: "Deposits",
   borrowedUsd: "Borrowed",
-  supplyCapUsd: "Supply cap",
+  supplyCapUsd: "Deposit cap",
   borrowCapUsd: "Borrow cap",
   utilizationPct: "Utilization",
-  totalSuppliedUsd: "Supplied",
+  totalSuppliedUsd: "Deposits",
   totalCollateralUsd: "Collateral",
   totalDebtUsd: "Debt",
   netWorthUsd: "Net worth",
@@ -35,7 +36,7 @@ const metricNames: Record<string, string> = {
   healthFactor: "Health factor",
   lowestHealthFactor: "Lowest health factor",
   totalBorrowsUsd: "Borrows",
-  totalSupplyBalanceUsd: "Supply balance",
+  totalSupplyBalanceUsd: "Deposit balance",
   totalBorrowBalanceUsd: "Borrow balance",
   collateralValueUsd: "Collateral",
   debtValueUsd: "Debt",
@@ -99,14 +100,14 @@ export function buildAaveCard(
       metrics: [
         { label: "Market", value: aavePlainText(data.marketName ?? data.spoke, 100) || "Aave" },
         { label: "Chain", value: number(data.chainId) },
-        { label: "Supply APY", value: pct(data.supplyApyPct) },
+        { label: "Deposit APY", value: pct(data.supplyApyPct) },
         { label: "Borrow APY", value: pct(data.borrowApyPct) },
         { label: "Max LTV", value: pct(data.maxLtvPct) },
         {
           label: data.collateralFactorPct !== undefined ? "Collateral factor (v4)" : "Liquidation threshold",
           value: pct(data.liquidationThresholdPct ?? data.collateralFactorPct),
         },
-        { label: "Supply cap (tokens)", value: tokens(aaveObject(data.supplyCap).value ?? data.supplyCap) },
+        { label: "Deposit cap (tokens)", value: tokens(aaveObject(data.supplyCap).value ?? data.supplyCap) },
         { label: "Borrow cap (tokens)", value: tokens(aaveObject(data.borrowCap).value ?? data.borrowCap) },
         {
           label: data.liquidityFeePct !== undefined ? "Liquidity fee (v4)" : "Reserve factor",

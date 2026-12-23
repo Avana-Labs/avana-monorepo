@@ -22,7 +22,7 @@ export const PortfolioRail = memo(function PortfolioRail({ className }: { classN
     <aside className={cn("-mx-3 min-w-0 lg:mx-0", className)}>
       <div className={cn("space-y-5", RAIL_STICKY_CLASS)} data-testid="portfolio2-rail">
         {/* P31: the large rows (Activity's are its own), so the rail keeps its weight beside the compact chart. */}
-        <HotMarketsCard rowSize="large" />
+        <HotMarketsCard rowSize="large" panel />
         <ActivityRail />
       </div>
     </aside>

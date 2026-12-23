@@ -1,6 +1,6 @@
 "use client"
 
-import { fixedDigits } from "@/app/lib/format"
+import { fixedDigits, formatMultiple } from "@/app/lib/format"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -307,7 +307,7 @@ function LoopCell({ row }: { row: DashboardLoopRow }) {
         <span className="min-w-0">
           <span className={cn("block truncate", TABLE_CELL_PRIMARY)}>{loopPairLabel(row.market)}</span>
           <span className={cn("block truncate", TABLE_CELL_SECONDARY)}>
-            {fixedDigits(row.position.leverage, 2)}x {t("leverage")}
+            {formatMultiple(row.position.leverage)} {t("leverage")}
           </span>
         </span>
       </div>

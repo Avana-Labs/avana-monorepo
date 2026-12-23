@@ -22,7 +22,7 @@ function state(): BorrowSystemState {
 
 // AN-6: a 500 GHO repay at 5.31% read "Interest saved (est. yearly) $0.00" on anvil.
 describe("buildRepayPreviewModel interest saved", () => {
-  it("is the repaid amount at the debt's APR", () => {
+  it("is the repaid amount at the debt's APY", () => {
     expect(buildRepayPreviewModel(state(), WALLET, "debt-1", 500).yearlyInterestSavedUsd).toBeCloseTo(25, 6)
   })
 

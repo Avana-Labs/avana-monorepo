@@ -90,7 +90,7 @@ export function RewardsPinMarketDialog({
         {markets.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("No markets to pin yet.")}</p>
         ) : (
-          <div className="grid max-h-80 gap-1 overflow-y-auto">
+          <div className="grid max-h-80 gap-1 overflow-y-auto max-md:max-h-none">
             {markets.map((market) => (
               // The pool picker's row: the pair's icons, its name, then what tells it from its namesakes.
               <button

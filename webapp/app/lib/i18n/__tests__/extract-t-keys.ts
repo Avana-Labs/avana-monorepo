@@ -97,6 +97,17 @@ function extractFromSource(source: string): { keys: Set<string>; dynamicCallCoun
     return { end: j, value }
   }
 
+  // A literal spanning [start, end) that sits next to ==, ===, != or !==.
+  function isComparisonOperand(start: number, end: number): boolean {
+    let b = start - 1
+    while (b >= 0 && /\s/.test(source[b])) b -= 1
+    const before = source.slice(Math.max(0, b - 1), b + 1)
+    let a = end
+    while (a < len && /\s/.test(source[a])) a += 1
+    const after = source.slice(a, a + 2)
+    return before === "==" || before === "!=" || after === "==" || after === "!="
+  }
+
   // Scan a `t(...)` argument span beginning at `open` (source[open] === "(").
   // Collects string literals into `keys`; returns end index (past matching ")").
   function scanCallArgs(open: number): number {
@@ -129,8 +140,11 @@ function extractFromSource(source: string): { keys: Set<string>; dynamicCallCoun
       }
       if (ch === '"' || ch === "'") {
         const { end, value } = readString(j)
-        keys.add(value)
-        sawLiteral = true
+        // `t(x === "a" ? A : B)`: a comparison operand is not a key.
+        if (!isComparisonOperand(j, end)) {
+          keys.add(value)
+          sawLiteral = true
+        }
         j = end
         continue
       }

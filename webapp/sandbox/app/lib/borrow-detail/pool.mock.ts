@@ -380,14 +380,14 @@ function buildDefaultQuickStats(row: BorrowPoolRow): QuickStat[] {
       delta: deltaUp(0.6),
     },
     // The LP's trading-fee APR; the Borrow list and Explore cards call it "LP APR".
-    { id: "supplyApy", label: "LP APR", value: formatPct(supplyApy, 2), delta: deltaUp(0.1) },
+    { id: "supplyApy", label: "LP APY", value: formatPct(supplyApy, 2), delta: deltaUp(0.1) },
     { id: "rewardsApy", label: "Rewards APY", value: "No rewards" },
     // Borrow APY is Convex-sourced — the mock never has enough to derive a real value
     // (it would have to know the pool's utilization + reserve factor + constituent asset
     // borrow rates). getQuickStats emits `borrowApy` from Convex's implied rate;
     // mergeConvexQuickStats replaces this placeholder. Live-mode without a snapshot
     // fails closed via shouldFailClosedWithoutSnapshots — never shows the em dash to a user.
-    { id: "borrowApy", label: "Borrow APR", value: "—" },
+    { id: "borrowApy", label: "Borrow APY", value: "—" },
     { id: "reserveFactor", label: "Reserve Factor", value: isStablePool(row) ? "10%" : "15%" },
   ]
 }

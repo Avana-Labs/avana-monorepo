@@ -13,10 +13,12 @@ import {
   type MarketRow,
   type SpokeReserveRow,
   bpsToPct,
+  capRoom,
   marketBorrowRateRay,
   rayToAprPct,
   rayToApyPct,
   spokeHeadroom,
+  supplyRateRay,
   tokens,
   usd,
 } from "@avana/services-common/views";
@@ -39,12 +41,41 @@ const identity = (content: PageContent | null, fallback: { name: string; symbol:
   ...(content?.resources ? { resources: content.resources } : {}),
 });
 
+const units = (x: string | undefined) => BigInt(x ?? "0");
+
+/**
+ * One Spoke's draw cap of a Hub asset, in the asset's units: what its users owe plus what it can still draw,
+ * `owed + min(cap room, Hub liquidity)` (Aave V4's per-Spoke draw cap as the Spoke can use it now). The Hub's
+ * liquidity is shared by every Spoke, so these do not add up to the Hub's supply. Reads a slice row or a stored
+ * slice bucket (`owed`, `deficit`, `drawCap`) beside the Hub's `liquidity` at the same time.
+ */
+export function drawCapUnits(slice: { readonly owed?: string; readonly deficit?: string; readonly drawCap?: string }, liquidity: string | undefined, decimals: number): bigint {
+  const owed = units(slice.owed);
+  // A bucket stored before the series carried `drawCap` has no cap: it reads as uncapped (the Hub's liquidity).
+  const room = slice.drawCap === undefined ? null : capRoom({ owed: slice.owed ?? "0", deficit: slice.deficit ?? "0", drawCap: slice.drawCap }, decimals);
+  const hub = units(liquidity);
+  return owed + (room === null ? hub : room < hub ? room : hub);
+}
+
+/** A Spoke's utilization of its draw cap, percent: owed ÷ draw cap (0 for no cap, never past 100). */
+export const drawCapUtilizationPct = (owedUsd: number, drawCapUsd: number) => (drawCapUsd > 0 ? Math.min(100, (owedUsd / drawCapUsd) * 100) : 0);
+
 /** The asset's price as the pages read it: unavailable, at its first failure time, while its oracle read keeps failing. */
 function servedPrice(asset: HubAssetRow & { readonly priceStaleSince?: number }, price: string) {
   if (asset.priceStaleSince != null) {
     return { assetPriceUsd: 0, priceUpdatedAt: asset.priceStaleSince, priceUnavailable: true as const };
   }
   return { assetPriceUsd: Number(BigInt(price)) / 1e8, priceUpdatedAt: asset.timestamp * 1000 };
+}
+
+/**
+ * The part of a Hub asset's supply APY that borrowers' risk premiums pay: the supply APY (drawn plus premium shares,
+ * the stored `supplyRateRay`) minus the supply APY on the drawn part alone, as the Sandbox ledger defines it. 0 with
+ * no premium shares.
+ */
+export function riskPremiumApyPct(asset: Pick<HubAssetRow, "drawnRateRay" | "drawn" | "added" | "liquidityFeeBps" | "supplyRateRay">): number {
+  const withoutPremium = supplyRateRay(BigInt(asset.drawnRateRay), BigInt(asset.drawn), BigInt(asset.added), asset.liquidityFeeBps);
+  return Math.max(0, rayToApyPct(asset.supplyRateRay) - rayToApyPct(withoutPremium));
 }
 
 /** Lend list row and Lend page header: one Hub asset. */
@@ -67,6 +98,7 @@ export function lendSnapshot(asset: WithSlug<HubAssetRow>, content: PageContent 
     availableUsd: usd(asset.liquidity, asset.decimals, price),
     utilizationPct: bpsToPct(asset.utilizationBps),
     supplyApyPct: rayToApyPct(asset.supplyRateRay),
+    riskPremiumApyPct: riskPremiumApyPct(asset),
     borrowAprPct: rayToAprPct(asset.drawnRateRay),
     tvlUsd: suppliedUsd,
     volumeUsd: 0,
@@ -88,7 +120,12 @@ export function assetSnapshot(
   hubLabel?: string,
 ): MarketSnapshotRow {
   const price = asset.priceUsd8;
-  const suppliedUsd = usd(asset.added, asset.decimals, price);
+  // One Spoke's figures, not the Hub's (Josue, 22 Dec: a Spoke page showed the Hub's $20M and 44% as its own). Its
+  // draw cap is what it owes the Hub plus what it can still draw (cap room, never past the Hub's idle liquidity,
+  // which every Spoke shares); its utilization is its owed share of that cap.
+  const owedUsd = usd(slice.owed, asset.decimals, price);
+  const headroomUsd = usd(spokeHeadroom(slice, asset), asset.decimals, price);
+  const drawCapUsd = owedUsd + headroomUsd;
   return {
     slug: reserve.slug,
     scope: "asset",
@@ -104,13 +141,14 @@ export function assetSnapshot(
     ...servedPrice(asset, price),
     ...(hubLabel ? { hubLabel } : {}),
     reserveFactorPct: bpsToPct(asset.liquidityFeeBps),
-    suppliedUsd,
-    borrowedUsd: usd(slice.owed, asset.decimals, price),
-    availableUsd: usd(spokeHeadroom(slice, asset), asset.decimals, price),
-    utilizationPct: bpsToPct(asset.utilizationBps),
+    suppliedUsd: drawCapUsd,
+    borrowedUsd: owedUsd,
+    availableUsd: headroomUsd,
+    utilizationPct: drawCapUtilizationPct(owedUsd, drawCapUsd),
     supplyApyPct: rayToApyPct(asset.supplyRateRay),
     borrowAprPct: rayToAprPct(asset.drawnRateRay),
-    tvlUsd: suppliedUsd,
+    // A Spoke holds no deposits of its own: its TVL is what it drew, so the Spokes never count the Hub's money twice.
+    tvlUsd: owedUsd,
     volumeUsd: 0,
     feesUsd: 0,
   };
@@ -242,6 +280,7 @@ export function marketAllocation(
   markets: readonly WithSlug<MarketRow>[],
   debts: readonly MarketReserveDebtRow[],
   contentOf: (marketSlug: string) => PageContent | null,
+  symbolOf?: (token: string) => string,
 ): AllocationRow[] {
   const mine = debts.filter((d) => d.chainId === reserve.chainId && d.spoke === reserve.spoke && d.reserveId === reserve.reserveId && BigInt(d.debt) > 0n);
   const total = mine.reduce((acc, d) => acc + BigInt(d.debt), 0n);
@@ -254,11 +293,16 @@ export function marketAllocation(
       const valueUsd = usd(debt, asset.decimals, asset.priceUsd8);
       const collateralUsd = Number(BigInt(m.suppliedUsd8)) / 1e8;
       const content = contentOf(m.slug);
+      // The pair's own symbols ("USDC / USDe"), never the manifest id ("univ4-USDC-USDe-100") a market without its
+      // listing text carried, with icons that could not be split from it (Josue, 22 Dec).
+      const tokenSymbols = symbolOf ? m.tokens.map((token) => symbolOf(token)) : undefined;
+      const pairName = tokenSymbols && tokenSymbols.length === 2 ? tokenSymbols.join(" / ") : undefined;
       return [
         {
           id: chainMarketKey(m),
           poolSlug: m.slug,
-          poolName: content?.name ?? m.name,
+          poolName: content?.name ?? pairName ?? m.name,
+          ...(tokenSymbols ? { tokenSymbols } : {}),
           venueLabel: content?.venueLabel ?? "",
           sharePct: total > 0n ? Number((debt * 1_000_000n) / total) / 10_000 : 0,
           valueUsd,
@@ -281,16 +325,25 @@ export function spokeAllocation(asset: HubAssetRow, slices: readonly HubAssetSpo
   const added = BigInt(asset.added);
   const share = (x: bigint, of: bigint) => (of > 0n ? Number((x * 1_000_000n) / of) / 10_000 : 0);
   return {
-    rows: slices.map((s) => ({
-      spoke: s.spoke,
-      kind: s.kind,
-      addedUsd: usd(s.added, asset.decimals, asset.priceUsd8),
-      owedUsd: usd(s.owed, asset.decimals, asset.priceUsd8),
-      deficitUsd: usd(s.deficit, asset.decimals, asset.priceUsd8),
-      shareOfOwedPct: share(BigInt(s.owed), owed),
-      shareOfAddedPct: share(BigInt(s.owed), added),
-      headroomUsd: s.kind === "cdp" ? usd(spokeHeadroom(s, asset), asset.decimals, asset.priceUsd8) : 0,
-    })),
+    rows: slices.map((s) => {
+      const owedUsd = usd(s.owed, asset.decimals, asset.priceUsd8);
+      const headroomUsd = s.kind === "cdp" ? usd(spokeHeadroom(s, asset), asset.decimals, asset.priceUsd8) : 0;
+      // The Spoke's own line, as its Borrow asset page shows it: draw cap = owed + what it can still draw, and its
+      // utilization of that line (never the Hub's).
+      const drawCapUsd = owedUsd + headroomUsd;
+      return {
+        spoke: s.spoke,
+        kind: s.kind,
+        addedUsd: usd(s.added, asset.decimals, asset.priceUsd8),
+        owedUsd,
+        deficitUsd: usd(s.deficit, asset.decimals, asset.priceUsd8),
+        shareOfOwedPct: share(BigInt(s.owed), owed),
+        shareOfAddedPct: share(BigInt(s.owed), added),
+        headroomUsd,
+        drawCapUsd,
+        utilizationPct: drawCapUtilizationPct(owedUsd, drawCapUsd),
+      };
+    }),
     idleUsd: usd(asset.liquidity, asset.decimals, asset.priceUsd8),
     blockNumber: asset.blockNumber,
   };

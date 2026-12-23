@@ -123,7 +123,7 @@ export function ActionPageClient({
   return (
     <LendActionPageClient
       kind={kind as "deposit" | "withdraw"}
-      closeHref={closeHref ?? "/lend"}
+      closeHref={closeHref ?? "/earn"}
       initialAssetId={initialAssetId}
       initialMarketId={initialMarketId}
       initialAmount={initialAmount}

@@ -45,7 +45,8 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
     }
   }
 
-  if (pathPrefix(pathname, "/lend") || pathPrefix(pathname, "/actions/lend")) {
+  // Earn: its list at /lend and a Hub asset's page at /earn/assets/<id>.
+  if (pathPrefix(pathname, "/earn") || pathPrefix(pathname, "/actions/lend")) {
     return {
       ...IDLE,
       walletSession: true,
@@ -74,7 +75,7 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
     }
   }
 
-  if (pathPrefix(pathname, "/transactions")) {
+  if (pathPrefix(pathname, "/activity")) {
     // A receipt: in Sandbox the swap session's own records back the engine's stored transactions.
     return { ...IDLE, walletSession: true, swapTransactions: true }
   }

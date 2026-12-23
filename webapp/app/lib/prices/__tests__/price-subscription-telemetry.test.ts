@@ -19,14 +19,14 @@ describe("price subscription telemetry", () => {
   it("tracks mounted instances and emits route/query details", () => {
     const dispatchEvent = vi.spyOn(window, "dispatchEvent")
     const disposeA = register("/borrow")
-    const disposeB = register("/lend")
+    const disposeB = register("/earn")
 
     expect(getActivePriceSubscriptionCount()).toBe(2)
     expect(dispatchEvent).toHaveBeenCalledWith(
       expect.objectContaining({
         type: "avana:price-subscription",
         detail: expect.objectContaining({
-          route: "/lend",
+          route: "/earn",
           activeInstances: 2,
           event: "mount",
           queries: ["prices.getPriceSnapshot", "prices.getPriceStatus"],

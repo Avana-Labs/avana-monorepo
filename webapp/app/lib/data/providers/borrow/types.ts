@@ -10,6 +10,11 @@ export type BorrowPageData = {
     availableCreditUsd: number
     outstandingLoansUsd: number
     totalTvlChangePct: number
+    /**
+     * The part of the pledged collateral that sits in Loop pools (a loop pledges first). Borrow's Total Pledged leaves
+     * it out and Loop's Total Deposits counts it, so the two add up to all collateral once (Josue, 22 Dec; DeFiLlama).
+     */
+    loopPledgedUsd?: number
   }
   borrowableAssets: ReadonlyArray<BorrowableAsset>
   pendingRows: ReadonlyArray<PendingMarketRow>

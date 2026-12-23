@@ -96,7 +96,8 @@ describe("Sandbox: WETH priced as ETH", () => {
     expect(await priceOf(restored, "weth")).toBe(await priceOf(restored, "eth"))
     // Restored, not reseeded: the session's own balances stay, and a seed row off the reference price is untouched.
     expect((await liquidRow(restored, "link"))?.amount).toBe(42)
-    expect(await liquidRow(restored, "gho")).toEqual(gho)
+    // GHO sits on its fixed $1 oracle price, so the heal may stamp it again; its balance and value stay.
+    expect({ ...(await liquidRow(restored, "gho")), updatedAt: 0 }).toEqual({ ...gho, updatedAt: 0 })
   }, 60_000)
 
   it("keeps WETH on ETH's quote through a refresh that quotes them apart", async () => {

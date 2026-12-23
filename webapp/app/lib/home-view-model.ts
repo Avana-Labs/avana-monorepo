@@ -1,6 +1,7 @@
 // View-model types and formatters of the home Swap card. The card reads markets and
 // wallet positions from the session; there are no built-in pools, tokens or previews.
-import { getActiveCurrency } from "@/app/lib/currency/active-rate"
+import { getActiveCurrency, withCurrencySymbol } from "@/app/lib/currency/active-rate"
+import { formatNumber } from "@/app/lib/currency/format"
 import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
 
 export type HomeMode = "borrow" | "swap" | "repay" | "claim" | "remove"
@@ -126,15 +127,15 @@ export type RemovePreview = {
 export function formatUsd(value: number) {
   // Currency-aware (matches the sibling formatCompactUsd and the header switcher);
   // previously hardcoded "$", so "Claim $X in fees" stayed USD under EUR/etc.
-  const { symbol, rate } = getActiveCurrency()
+  // In the viewer's digits, the minus outside the symbol, as every dollar figure.
+  const { rate } = getActiveCurrency()
   const converted = value * rate
-  return `${symbol}${converted.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  return withCurrencySymbol(converted, formatNumber(Math.abs(converted), { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
 }
 
+/** A dollar amount to the cent, as every dollar figure ("$12,998.00", never "$12,998"; 22 Dec review). */
 export function formatCompactUsd(usdValue: number) {
-  const { symbol, rate } = getActiveCurrency()
-  const value = usdValue * rate
-  return `${symbol}${value.toLocaleString("en-US", { maximumFractionDigits: value >= 100 ? 0 : 2 })}`
+  return formatUsd(usdValue)
 }
 
 // A position whose debt is a rounding-dust fraction of its collateral produces a
@@ -152,10 +153,11 @@ export function formatHealthFactor(value: number | null) {
   }
   // A finite factor is debt: never "∞" while the wallet owes. A very high one reads compact ("5.8K").
   if (value >= HEALTH_FACTOR_INFINITE_THRESHOLD) {
-    return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value)
+    return `${formatNumber(value / 1_000, { maximumFractionDigits: 1 })}K`
   }
 
-  return value.toFixed(2)
+  // In the viewer's digits ("1,85" in German), as every figure beside it (22 Dec review: toFixed wrote "1.85").
+  return formatNumber(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 export function getRiskTone(healthFactor: number | null): HomeRiskTone {

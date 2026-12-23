@@ -3,7 +3,7 @@
 import * as React from "react"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { resolveBorrowDetailMetricHelp } from "@/app/lib/borrow-detail/metric-help"
-import { redenominateCompactUsd } from "@/app/lib/currency/format"
+import { serverCompactUsd } from "@/app/lib/currency/format"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import type { QuickStatsProduct } from "@/app/lib/detail-page/live-quick-stats"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -22,6 +22,8 @@ type QuickStatLike = {
   progressPct?: number
   /** The value is a copy key shown through t() (e.g. "No cap"). */
   translateValue?: boolean
+  /** A rate's green "+X%" under it: what the collateral risk premium adds, as the market's table row shows it. */
+  riskPremiumLabel?: string
 }
 
 type Props = {
@@ -54,23 +56,38 @@ function splitQuickStats(stats: QuickStatLike[]) {
   return { market, risk }
 }
 
+/**
+ * The desktop column count that leaves the fewest gaps in the last row (Josue, 22 Dec: rows of 3, 3, 3 or 4, 4, 4):
+ * 6 or 9 figures go in threes, 4 or 8 in fours, and a count neither divides takes whichever ends nearer full.
+ */
+export function evenColumns(count: number, preferred: 3 | 4 = 3): 3 | 4 {
+  const gaps = (columns: number) => (columns - (count % columns)) % columns
+  if (gaps(3) === gaps(4)) return preferred
+  return gaps(4) < gaps(3) ? 4 : 3
+}
+
 function StatsGrid({ stats, columns = 3 }: { stats: QuickStatLike[]; columns?: 3 | 4 }) {
   const { ctx } = useCurrency()
   const { t } = useTranslation()
   if (stats.length === 0) return null
+  const threes = evenColumns(stats.length, columns) === 3
 
   return (
     <div
       className={cn(
         "grid w-full grid-cols-2 gap-x-6 gap-y-6 md:gap-x-10",
-        columns === 4 ? "sm:grid-cols-4" : "sm:grid-cols-3",
+        threes ? "sm:grid-cols-3" : "sm:grid-cols-4",
       )}
     >
-      {stats.map((stat) => {
+      {stats.map((stat, index) => {
         const tooltip = stat.tooltip ?? resolveBorrowDetailMetricHelp(stat.label)
 
         return (
-          <article key={stat.id} className="min-w-0">
+          <article
+            key={stat.id}
+            // A phone's two columns: an odd last figure takes the whole row, so no row ends on a gap.
+            className={cn("min-w-0", stats.length % 2 === 1 && index === stats.length - 1 && "max-sm:col-span-2")}
+          >
             <div className="flex items-center gap-1">
               <span className="text-[13px] font-normal leading-snug text-muted-foreground">
                 {t(stat.label)}
@@ -78,8 +95,13 @@ function StatsGrid({ stats, columns = 3 }: { stats: QuickStatLike[]; columns?: 3
               {tooltip ? <ActionMetricHelp text={tooltip} topic={stat.label} /> : null}
             </div>
             <div className="mt-1.5 font-data text-[20px] font-normal leading-none tracking-[-0.01em] text-foreground md:text-[22px]">
-              {stat.translateValue ? t(stat.value) : redenominateCompactUsd(stat.value, ctx)}
+              {stat.translateValue ? t(stat.value) : serverCompactUsd(stat.value, ctx)}
             </div>
+            {stat.riskPremiumLabel ? (
+              <div className="mt-1 font-data text-[13px] tabular-nums text-success" data-testid="risk-premium-label">
+                {stat.riskPremiumLabel}
+              </div>
+            ) : null}
             {stat.progressPct !== undefined ? (
               <div
                 role="progressbar"

@@ -76,6 +76,9 @@ async function readStakeMarket(id: string, config: UmbrellaDeployment): Promise<
     tvlUsd: umbrellaStakeUsd(staked, decimals, priceUsd8),
     // Live coverage, as the Umbrella page reads it: covered, its fee routed to the offset, its deficits settled here.
     active: covered && isAddressEqual(recipient, config.offsetWallet) && isAddressEqual(settler, umbrella),
+    chainId: config.chainId,
+    hub,
+    assetId: config.assetId,
   }
 }
 

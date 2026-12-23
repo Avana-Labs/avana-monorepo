@@ -9,7 +9,7 @@ import { WrongNetworkBanner } from "@/app/components/wrong-network-banner"
 import { NetworkSwitchBanner } from "@/app/components/network-mode/network-switch-banner"
 import { NetworkNoticeSlot } from "@/app/components/network-mode/network-notice"
 import { NetworkNotConnected, routeNeedsDeployment } from "@/app/components/network-mode/network-not-connected"
-import { DesktopFooter } from "@/app/components/site-chrome/desktop-footer"
+import { CompactFooter, DesktopFooter } from "@/app/components/site-chrome/desktop-footer"
 // Out of first-load JS too: it reads the wallet's digest and paints only when a position is close to liquidation.
 const CriticalMomentBanner = dynamic(
   () => import("@/app/components/site-chrome/critical-moment-banner").then((mod) => mod.CriticalMomentBanner),
@@ -28,6 +28,7 @@ import {
   useNetworkSwitch,
   useUnconnectedNetworkMode,
 } from "@/app/lib/network-mode/client"
+import { useOnboardingSwitchHold } from "@/app/lib/network-mode/onboarding-after-switch"
 
 /**
  * Key of the page's client tree: the network mode (and Retry's generation). A switch that lands
@@ -50,7 +51,11 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
   const fillsWindow = pathname === "/ask"
   const treeKey = useNetworkModeTreeKey()
   // While a switch loads, the old mode's page dims in place (no layout change); the new one fades in when it lands.
-  const switching = useNetworkSwitch()?.phase === "loading"
+  // A slow switch keeps the old page dimmed too: at full strength under the new mode's banner it read as the new mode's.
+  const switchPhase = useNetworkSwitch()?.phase
+  const switching = switchPhase === "loading" || switchPhase === "slow"
+  // A guest's switch to a chain mode opens its onboarding page: the new mode's page is not painted on the way there.
+  const onboardingHold = useOnboardingSwitchHold()
   // The page's first tree paints as served; a tree mounted by a switch fades in.
   const [firstTreeKey] = useState(treeKey)
   // A chain mode whose deployment data this build lacks shows one "coming soon" panel instead of empty pages and 404s.
@@ -79,12 +84,15 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
           fillsWindow && "lg:flex lg:flex-col",
           "transition-opacity duration-200 ease-out",
           switching && "pointer-events-none opacity-40",
+          onboardingHold && "invisible",
           treeKey !== firstTreeKey && "network-mode-enter",
         )}
-        aria-busy={switching || undefined}
+        aria-busy={switching || onboardingHold || undefined}
       >
         {unconnected && routeNeedsDeployment(pathname) ? <NetworkNotConnected mode={unconnected} /> : children}
       </div>
+      {/* Below lg the same links sit at the page's end; focused routes keep their own full-screen chrome there. */}
+      {isActionRoute ? null : <CompactFooter />}
       {/* Desktop only, fixed: the wrapper's lg:pb-8 keeps the last row of every page above it. */}
       <DesktopFooter />
       {/* Outside the page tree, so it outlives the onboarding page and a network switch. */}

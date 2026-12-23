@@ -28,6 +28,36 @@ function MessagePartsQuery({ threadId, onData }: { threadId: string; onData: (ro
   return null
 }
 
+/** The images each question carried (askAI.messageImages); `url` is null once the file is pruned. */
+export type AskAIMessageImagesRow = {
+  promptMessageId: string
+  images: Array<{ storageId: string; url: string | null; contentType: string }>
+}
+
+function MessageImagesQuery({ threadId, onData }: { threadId: string; onData: (rows: AskAIMessageImagesRow[]) => void }) {
+  const rows = useQuery(api.askAI.messageImages, { threadId })
+  React.useEffect(() => {
+    if (rows) onData(rows)
+  }, [rows, onData])
+  return null
+}
+
+/** Renders nothing; pushes the thread's question images to `onData`, fail-soft like the rich parts. */
+export function AskAIMessageImagesSubscriber({
+  threadId,
+  onData,
+}: {
+  threadId: string | null
+  onData: (rows: AskAIMessageImagesRow[]) => void
+}) {
+  if (!threadId) return null
+  return (
+    <MessagePartsBoundary key={threadId}>
+      <MessageImagesQuery threadId={threadId} onData={onData} />
+    </MessagePartsBoundary>
+  )
+}
+
 /** Renders nothing; pushes the thread's rich parts to `onData`, fail-soft. */
 export function AskAIMessagePartsSubscriber({
   threadId,

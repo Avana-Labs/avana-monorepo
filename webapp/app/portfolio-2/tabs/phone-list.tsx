@@ -113,8 +113,11 @@ export function PhoneListRow({
   )
 }
 
-/** One figure of a position's card, whole at any balance and currency. */
-export type PhoneFigure = { label: string; value: string; toneClassName?: string }
+/**
+ * One figure of a position's card, whole at any balance and currency. A live figure (debt counting up) comes as a node
+ * that fits itself; `caption` is a quiet line under it.
+ */
+export type PhoneFigure = { label: string; value: ReactNode; toneClassName?: string; caption?: ReactNode }
 
 /**
  * An open position on a phone: the pair with its health on top, three figures and one health bar, each figure once.
@@ -180,8 +183,15 @@ export function PhonePositionCard({
           <div key={figure.label} className="min-w-0">
             <dt className={STAT_LABEL_CLASS}>{figure.label}</dt>
             <dd className="mt-1 min-w-0 font-data text-[16px] text-foreground">
-              <FitFigure value={figure.value} className={figure.toneClassName} />
+              {typeof figure.value === "string" ? (
+                <FitFigure value={figure.value} className={figure.toneClassName} />
+              ) : (
+                <span className={cn("block min-w-0", figure.toneClassName)}>{figure.value}</span>
+              )}
             </dd>
+            {figure.caption != null ? (
+              <dd className={cn("mt-0.5 min-w-0 truncate", TABLE_CAPTION_CLASS)}>{figure.caption}</dd>
+            ) : null}
           </div>
         ))}
       </dl>

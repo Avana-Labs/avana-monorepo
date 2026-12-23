@@ -1,7 +1,7 @@
 import { formatUnits } from "viem"
 import { formatCompactUsd as compact } from "@/app/lib/borrow-market-rows"
 import { getActiveCurrency } from "@/app/lib/currency/active-rate"
-import { convertFromUsd, currencyContext, formatExactCurrency, formatFixedCurrency } from "@/app/lib/currency/format"
+import { currencyContext, formatExactCurrency } from "@/app/lib/currency/format"
 import { formatPercent, formatTokenAmount } from "@/app/lib/format"
 
 /**
@@ -12,11 +12,12 @@ export function formatUsd(value: number | null) {
   if (value === null) return "—"
   const { currency, rate } = getActiveCurrency()
   const ctx = currencyContext(currency, rate)
-  return Math.abs(convertFromUsd(value, ctx)) >= 1_000 ? formatFixedCurrency(value, ctx, 0) : formatExactCurrency(value, ctx)
+  // Cents at every size, as the stake beside it ("5,000.00 GHO  $4,996.00", 23 Dec): "$4,996" sat by "5,000.00 GHO".
+  return formatExactCurrency(value, ctx)
 }
 export const formatCompactUsd = (value: number | null) => (value === null ? "—" : compact(value))
 export const formatPct = (value: number | null) => (value === null ? "—" : formatPercent(value))
-/** A token amount on the sidebar's amount card and its messages: en-US, as the card reads its balance line back. */
+/** A token amount on the sidebar's amount card and its messages: the viewer's digits, which the card reads back. */
 export function tokenAmount(value: bigint, decimals: number, symbol: string) {
   return formatTokenAmount(Number(formatUnits(value, decimals)), symbol)
 }

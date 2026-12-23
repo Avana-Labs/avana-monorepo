@@ -39,9 +39,9 @@ export function parseUmbrellaAsset(value: string | string[] | null | undefined):
   return value.trim().replace(/^stk/i, "").toUpperCase()
 }
 
-/** An Ask AI Umbrella proposal's tab and reserve symbol. */
+/** An Ask AI Umbrella proposal's tab (its kind when that is a tab: stake, cooldown, unstake, claim) and reserve symbol. */
 export function umbrellaProposalTarget(proposal: { kind: string; assetId?: string }): { tab: UmbrellaTab; asset?: string } {
-  const tab = proposal.kind === "unstake" ? "unstake" : "stake"
+  const tab = parseUmbrellaTab(proposal.kind) ?? "stake"
   // An asset id may carry a prefix ("sandbox:gho", "umbrella-GHO"): the reserve is picked by its last part.
   const asset = proposal.assetId?.split(/[:/_-]/).pop() || undefined
   return { tab, asset }

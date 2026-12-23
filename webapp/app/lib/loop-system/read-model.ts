@@ -1,7 +1,8 @@
-import { fixedDigits } from "@/app/lib/format"
+import { fixedDigits, formatMultiple } from "@/app/lib/format"
 import { compactUnit } from "@/app/lib/compact-unit"
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
-import { maxLeverageAtHealthFactor, resolveLoopMarketDisplayMaxLeverage } from "./leverage-limits"
+import { loopQuotedLeverage, maxLeverageAtHealthFactor, resolveLoopMarketDisplayMaxLeverage } from "./leverage-limits"
 import type { LoopRateHistory } from "@/convex/lib/loop"
 import { LOOP_CATEGORIES, type LoopCategory } from "./categories"
 import type {
@@ -36,7 +37,7 @@ export function loopMarketHref(market: Pick<LoopMarket, "id">) {
 }
 
 export function loopMarketToRow(market: LoopMarket): LoopMarketRow {
-  const maxLeverage = resolveLoopMarketDisplayMaxLeverage(market.maxLeverage)
+  const leverage = loopQuotedLeverage(market)
   return {
     href: loopMarketHref(market),
     category: market.category ?? null,
@@ -54,8 +55,12 @@ export function loopMarketToRow(market: LoopMarket): LoopMarketRow {
     // The Featured cards' figure (#28): without swap fees yet it is the borrow cost at the quoted leverage.
     apy: pct(market.netApyAtMax),
     apyLabel: "Net APY",
-    // The market's achievable max multiple; the Net APY stays quoted at its own (capped) leverage.
-    partnerRewards: `${fixedDigits(maxLeverage, 2)}x`,
+    // The leverage that Net APY is quoted at, stated beside it on every surface (N2).
+    ...(market.targetLeverage != null ? { apyLeverage: formatMultiple(market.targetLeverage) } : {}),
+    // The leverage column: the multiple the row's Net APY is quoted at, so the two figures describe one loop (a max
+    // multiple beside an APY at the target read as that APY at max). The max stays the slider's end on the action page.
+    partnerRewards: formatMultiple(leverage),
+    leverage,
     ...(market.availableLiquidityUsd != null ? { points: compactUsd(market.availableLiquidityUsd) } : {}),
     collateralFactor: market.collateralFactor,
     ...(market.liquidationThreshold != null ? { liquidationThreshold: market.liquidationThreshold } : {}),
@@ -120,7 +125,8 @@ export function loopNetApySeries(
     // At the headline's leverage, and never below the point's own fee APR, as the headline is (`loopHeadline`).
     const fee = point.swapFeeAprPct / 100
     const leverage = market.targetLeverage ?? market.maxLeverage
-    const value = Math.max(fee, loopNetApy(fee, point.borrowAprPct / 100, leverage)) * 100
+    // The stored point's borrow rate is an APR; the headline's Net APY is built on the APY (F5).
+    const value = Math.max(fee, loopNetApy(fee, aprToApyPct(point.borrowAprPct) / 100, leverage)) * 100
     const key = Math.floor(point.t / DAY_SECONDS)
     if (day && day.key === key) {
       day.t = point.t
@@ -157,6 +163,7 @@ export function buildLoopFeatured(
       token1Symbol: market.token1.symbol,
       debtSymbol: market.debt.symbol,
       netApyPct: market.netApyAtMax * 100,
+      ...(market.targetLeverage != null ? { netApyLeverage: market.targetLeverage } : {}),
       series: loopNetApySeries(market, band ? rates.get(loopRateHistoryKey(band.slug, market.debt.reserveId)) : [], now),
     }
   })
@@ -201,11 +208,13 @@ export const EMPTY_LOOP_PAGE: LoopPageData = buildLoopPageData([])
 
 /**
  * Recurring net APY on equity at a leverage: swap fees on the whole NFT minus borrow interest on the debt, over the
- * equity. Donations are one-off and never part of it.
+ * equity. Donations are one-off and never part of it. The one Net APY helper of every Loop surface (list, detail,
+ * action page, Reduce leverage, Portfolio); `borrowApy` is the debt's borrow cost as an APY (`LoopMarket.debt.borrowApy`),
+ * never its APR (F5).
  */
-export function loopNetApy(swapFeeApr: number, borrowApr: number, leverage: number) {
+export function loopNetApy(swapFeeApr: number, borrowApy: number, leverage: number) {
   if (!Number.isFinite(leverage) || leverage < 1) return swapFeeApr
-  return swapFeeApr * leverage - borrowApr * (leverage - 1)
+  return swapFeeApr * leverage - borrowApy * (leverage - 1)
 }
 
 /**
@@ -222,62 +231,20 @@ export const LOOP_BAND_FEE_MULTIPLIER: Record<LoopCategory, number> = { stable: 
 
 /**
  * The headline of a Loop market: the leverage at its target health factor (capped by the market's max) and the Net APY
- * there, fee APR × L − borrow APR × (L − 1). The leverage is always the target's (what the loop offers), and so is the
+ * there, fee APR × L − borrow APY × (L − 1). The leverage is always the target's (what the loop offers), and so is the
  * Net APY: a loop whose borrow costs more than its fees earn reads negative, never a clamped 0.00% (B17, 8 Dec 2026).
  */
 export function loopHeadline(
   swapFeeApr: number,
-  borrowApr: number,
+  borrowApy: number,
   collateralFactor: number,
   category: LoopCategory | null | undefined,
   maxLeverage: number,
 ): { targetLeverage: number; netApy: number } {
   const healthFactor = LOOP_TARGET_HEALTH_FACTOR[category ?? "blue-chip"]
-  const target = Math.min(maxLeverageAtHealthFactor(collateralFactor, healthFactor), Math.max(1, maxLeverage))
-  return { targetLeverage: target, netApy: loopNetApy(swapFeeApr, borrowApr, target) }
-}
-
-/**
- * No seeded or preview Net APY reads above this (0..1) by leverage: the Sandbox list and a new chain's preview figures.
- * A market whose fee APR alone passes it is quoted at 1x and reads that fee APR.
- */
-export const SHOWN_NET_APY_CAP = 0.25
-
-/** How far below the cap a market's own cap may sit (0..1), so capped markets do not all read one figure. */
-const SHOWN_NET_APY_CAP_SPREAD = 0.06
-
-/** FNV-1a of a market id: the same figure for the same market on every render, server and client alike. */
-export function loopMarketSeed(id: string): number {
-  let hash = 0x811c9dc5
-  for (let index = 0; index < id.length; index += 1) {
-    hash ^= id.charCodeAt(index)
-    hash = Math.imul(hash, 0x01000193) >>> 0
-  }
-  return hash
-}
-
-/** A market's own cap (0..1), 19% to 25%. */
-export function shownNetApyCap(marketId: string): number {
-  return SHOWN_NET_APY_CAP - ((loopMarketSeed(marketId) % 600) / 600) * SHOWN_NET_APY_CAP_SPREAD
-}
-
-/**
- * A seeded or preview quote kept within the market's cap (rates 0..1): the leverage is lowered from `targetLeverage`
- * until the Net APY fits. The fee APR is never cut (it is the one its Borrow pool page shows): a fee APR that alone
- * passes the cap is quoted at 1x, where the Net APY is that fee APR. Shown figures only: a real chain figure is never
- * passed through here.
- */
-export function loopCappedQuote(
-  marketId: string,
-  swapFeeApr: number,
-  borrowApr: number,
-  targetLeverage: number,
-): { feeApr: number; leverage: number; netApy: number } {
-  const cap = shownNetApyCap(marketId)
-  const feeApr = swapFeeApr
-  if (feeApr >= cap) return { feeApr, leverage: 1, netApy: feeApr }
-  // Net APY = fee × L − borrow × (L − 1) grows with L only while fees beat the borrow cost; there the cap sets L.
-  const capLeverage = feeApr > borrowApr ? (cap - borrowApr) / (feeApr - borrowApr) : Number.POSITIVE_INFINITY
-  const leverage = Math.max(1, Math.min(targetLeverage, capLeverage))
-  return { feeApr, leverage, netApy: loopNetApy(feeApr, borrowApr, leverage) }
+  // At the leverage the row shows and the action's slider can be set to, two decimals (floored, so it stays inside the
+  // target health factor): the list quoted 81.66% at 2.5521× beside the action's 81.56% at 2.55× (R2#20).
+  const exact = Math.min(maxLeverageAtHealthFactor(collateralFactor, healthFactor), Math.max(1, maxLeverage))
+  const target = Math.max(1, Math.floor(exact * 100 + 1e-9) / 100)
+  return { targetLeverage: target, netApy: loopNetApy(swapFeeApr, borrowApy, target) }
 }

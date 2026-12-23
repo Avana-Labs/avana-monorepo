@@ -25,7 +25,7 @@ describe("pool TVL", () => {
   });
 });
 
-describe("fee APR (24h)", () => {
+describe("fee APY (24h)", () => {
   it("annualizes a day of fees over the full-range value of the liquidity: $200 a day on $2M is 3.65 %", () => {
     const buckets = [
       { fees0: (100n * 10n ** 18n).toString(), fees1: "0", liquidity: state.liquidity },

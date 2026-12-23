@@ -53,7 +53,7 @@ describe("the test networks' stand-in figures", () => {
     expect(fixtureFeeAprPct(SEPOLIA, "USDC", "USDT")).toBeNull()
   })
 
-  it("give a pair one fee APR, whichever way round it is named", () => {
+  it("give a pair one fee APY, whichever way round it is named", () => {
     expect(fixtureFeeAprPct(SEPOLIA, "USDC", "WETH")).toBe(fixtureFeeAprPct(SEPOLIA, "ETH", "USDC"))
     expect(fixtureFeeAprPct(SEPOLIA, "USDC", "PYUSD")).toBeGreaterThan(0)
   })

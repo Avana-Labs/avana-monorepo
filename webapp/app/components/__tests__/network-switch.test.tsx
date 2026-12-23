@@ -29,7 +29,7 @@ vi.mock("@/app/components/display-preferences", async (importOriginal) => ({
   useLocaleDisplayPreferences: () => ({ language: "EN", currency: "USD", setLanguage: vi.fn(), setCurrency: vi.fn() }),
 }))
 
-import { MobileMenu } from "@/app/components/mobile-menu"
+import { HeaderMoreSheet } from "@/app/components/site-chrome/header-more-sheet"
 import { HEADER_SEARCH_FIELD_CLASS } from "@/app/components/search-trigger"
 import { DesktopHeader } from "@/app/components/site-chrome/desktop-header"
 import { NetworkModeSwitch, networkSwitchTabs, SWITCH_CHAIN_MODE } from "@/app/components/site-chrome/network-switch"
@@ -162,9 +162,11 @@ describe("desktop header across a switch", () => {
   })
 })
 
-describe("phone menu", () => {
+// Josue, 23 Dec (after pro.aave.com): the phone's network switch lives in the header's "⋯" sheet, not the menu.
+describe("phone ⋯ sheet", () => {
   it("shows the same two tabs in the Network row, with no list of networks", () => {
-    const { container } = render(inMode("sandbox", <MobileMenu initialOpen />))
+    render(inMode("sandbox", <HeaderMoreSheet initialOpen />))
+    const container = document.body
     const row = container.querySelector("[data-network-row]")!
     const tabs = [...row.querySelectorAll('[role="radio"]')]
     expect(tabs.map((tab) => tab.textContent)).toEqual(["Sandbox", "Sepolia"])

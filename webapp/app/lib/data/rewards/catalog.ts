@@ -54,6 +54,11 @@ const REWARDS_IMAGE_BY_TASK_ID: Record<string, string> = {
   "share-referral-link": "/asset-rewards/12.png",
   "invite-first-wallet": "/asset-rewards/4.png",
   "bring-3-active-users": "/asset-rewards/8.png",
+  // The set's last three, so no quest falls back to a line icon (Josue, 23 Dec): an arrow looping up around coins,
+  // a hand passing a coin, and the hourglass of Umbrella's cooldown.
+  "first-loop": "/asset-rewards/7.png",
+  "first-swap": "/asset-rewards/9.png",
+  "stake-umbrella": "/asset-rewards/15.png",
 }
 
 export function imageForTask(taskId: string): string | undefined {

@@ -5,6 +5,7 @@ import { AlertCircle, CheckCircle2, ExternalLink, LoaderCircle } from "@/app/com
 import type { ActionMetricRow } from "@/app/lib/action-system/contracts"
 import { ActionCard, ActionInfoRow, ActionMetricsBlock } from "@/app/components/action-page/action-metrics"
 import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-page/action-token-icon"
+import { DrawnCheck } from "@/app/components/motion/drawn-check"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
@@ -15,7 +16,7 @@ import { formatDate } from "@/app/lib/format"
  * transaction permalink so there is exactly one "receipt" in the app.
  *
  * Everything localizes: labels flow through `ActionInfoRow` -> `t()`, and the fiat
- * figures (Value, Avana Platform Fee) format through `useCurrency`, so both react live to the
+ * figures (Value, Avana fee) format through `useCurrency`, so both react live to the
  * header language/currency switchers. Token amounts stay in their own units.
  */
 export type TransactionReceiptData = {
@@ -42,9 +43,11 @@ export type TransactionReceiptData = {
   amountUsd?: number | null
   rateLabel?: string | null
   rateValue?: string | null
+  /** The green "+X%" risk premium the review showed under the rate; a row right under the rate, as on Review. */
+  ratePremium?: string | null
   marketValue?: string | null
   quoteId?: string | null
-  /** Raw USD network fee; rendered as a currency-reactive "Avana Platform Fee" row when present. */
+  /** Raw USD network fee; rendered as a currency-reactive "Avana fee" row when present. */
   platformFeeUsd?: number | null
   /** The same fee in its token ("1 DAI"). */
   platformFeeTokens?: string | null
@@ -151,16 +154,26 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
 
   // Every receipt shows the hash shortened (0x1234…abcd); the full hash stays in the tooltip.
   const shortHash = data.hash ? shortReceiptHash(data.hash) : data.hash
+  // A simulated id ("sim-umbrella-stake-gho-…") is the app's own bookkeeping, not a hash to read: no tooltip for it.
+  const hashTitle = data.hash && /^0x[0-9a-fA-F]*$/.test(data.hash) ? data.hash : undefined
   const hashNode = data.hash ? (
     hashLink ? (
-      <Link href={data.hashHref ?? "#"} className={linkClass} title={data.hash}>
+      <Link href={data.hashHref ?? "#"} className={linkClass} title={hashTitle}>
         {shortHash}
       </Link>
     ) : (
-      <span className="text-foreground" title={data.hash}>
+      <span className="text-foreground" title={hashTitle}>
         {shortHash}
       </span>
     )
+  ) : null
+
+  // The review's green "Risk premium +X%" row under the rate, the same on the receipt (Sandbox run 23 Dec, 18 and 29).
+  const premiumRow = data.ratePremium ? (
+    <ActionInfoRow
+      label="Risk premium"
+      value={<span className="text-emerald-500">{data.ratePremium}</span>}
+    />
   ) : null
 
   return (
@@ -180,8 +193,17 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
                 tone.pill,
               )}
             >
-              <StatusIcon className={cn("size-3.5", spin)} />
-              {t(data.statusLabel ?? "Confirmed")}
+              {data.tone === undefined || data.tone === "confirmed" ? (
+                // Confirmed: the tick draws itself on and the pill pops, once, as the receipt lands.
+                <span className={cn("inline-flex", animate && "check-pop")} data-checked="true">
+                  <DrawnCheck drawn drawIn={animate} className="size-3.5" strokeWidth={3} />
+                </span>
+              ) : (
+                <StatusIcon className={cn("size-3.5", spin)} />
+              )}
+              <span key={data.statusLabel ?? "Confirmed"} className={cn(animate && "text-swap-in")}>
+                {t(data.statusLabel ?? "Confirmed")}
+              </span>
             </div>
             {explorerHref ? (
               <a
@@ -228,7 +250,7 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
             ) : null}
             {typeof data.platformFeeUsd === "number" && (data.platformFeeUsd > 0 || !data.compact) ? (
               <ActionInfoRow
-                label="Avana Platform Fee"
+                label="Avana fee"
                 value={data.platformFeeTokens ? `${data.platformFeeTokens} (${fee(data.platformFeeUsd)})` : fee(data.platformFeeUsd)}
                 tooltip="fee"
               />
@@ -237,7 +259,10 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
               <ActionInfoRow label="Network cost" value={data.networkCostLabel} tooltip="networkCost" />
             ) : null}
             {data.compact && data.rateLabel && data.rateValue && data.rateValue.trim() !== data.amountLabel?.trim() ? (
-              <ActionInfoRow label={data.rateLabel} value={data.rateValue} tooltip="rate" />
+              <>
+                <ActionInfoRow label={data.rateLabel} value={data.rateValue} tooltip="rate" />
+                {premiumRow}
+              </>
             ) : null}
             {data.compact
               ? data.receiptRows?.map((row) => <ActionInfoRow key={row.id} label={row.label} value={row.value} />)
@@ -246,7 +271,10 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
               <>
             {/* A rate row that repeats the amount (Repay's "Repay amount") would list the same figure twice. */}
             {data.rateLabel && data.rateValue && data.rateValue.trim() !== data.amountLabel?.trim() ? (
-              <ActionInfoRow label={data.rateLabel} value={data.rateValue} tooltip="rate" />
+              <>
+                <ActionInfoRow label={data.rateLabel} value={data.rateValue} tooltip="rate" />
+                {premiumRow}
+              </>
             ) : null}
             {data.marketValue ? <ActionInfoRow label="Market" value={data.marketValue} tooltip="market" /> : null}
             {data.networkCostLabel ? (

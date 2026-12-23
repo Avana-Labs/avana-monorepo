@@ -194,6 +194,18 @@ describe("executeLendOnChain through the action router", () => {
     expect(two.sent).toEqual([])
   })
 
+  it("shows the market's own rate when there is no wallet to read, never 0.00%", async () => {
+    const { deps } = harness()
+    const state = emptyLendSystemState(WALLET)
+    deps.state = () => ({ ...state, markets: { "ethereum-usdc": { totalApy: 0.0242 } as never } })
+    const shown = await previewLendOnChain(
+      deps,
+      intent({ walletId: "guest-wallet", payload: { type: "deposit", walletId: "guest-wallet", marketId: "ethereum-usdc", depositAmount: 1_000 } }),
+    )
+    expect(shown).toMatchObject({ allowed: false, validationErrors: ["Connect a wallet to continue."] })
+    expect([shown.before.currentApy, shown.after.currentApy]).toEqual([0.0242, 0.0242])
+  })
+
   it("fails without sending for an unknown market or a chain without routers", async () => {
     const { deps, sent } = harness()
     const r = await executeLendOnChain(deps, intent({ marketId: "other", payload: { type: "deposit", walletId: WALLET, marketId: "other", depositAmount: 1 } }))

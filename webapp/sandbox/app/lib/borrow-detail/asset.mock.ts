@@ -44,6 +44,7 @@ import type {
   TxHistoryRow,
 } from "./types"
 import { ALL_ASSET_CHART_METRICS, ALL_PERF_PERIODS } from "./types"
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 
 type AssetFixture = {
   chain?: string
@@ -307,7 +308,7 @@ function buildQuickStats(
       delta: deltaFromPct(0.1),
     },
     { id: "rewardsApy", label: "Rewards APY", value: "No rewards" },
-    { id: "borrowApy", label: "Borrow APR", value: `${asset.borrowApr.toFixed(2)}%`, delta: deltaFromPct(0.08) },
+    { id: "borrowApy", label: "Borrow APY", value: `${aprToApyPct(asset.borrowApr).toFixed(2)}%`, delta: deltaFromPct(0.08) },
     { id: "reserveFactor", label: "Reserve Factor", value: `${reserveFactorPct(asset)}%` },
   ]
   if (!fixture?.quickStats) return defaults

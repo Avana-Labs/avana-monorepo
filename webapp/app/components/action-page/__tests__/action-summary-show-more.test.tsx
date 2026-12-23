@@ -80,7 +80,7 @@ const lendPreview = (before: number, after: number, earned = 0) =>
   ({
     intent: { id: "lend" },
     allowed: true,
-    before: { suppliedValueUsd: before, currentApy: 0.0386, totalEarnedUsd: earned, rewardsEarnedUsd: 0 },
+    before: { suppliedValueUsd: before, suppliedAmount: before, interestEarned: earned, currentApy: 0.0386, totalEarnedUsd: earned, rewardsEarnedUsd: 0 },
     after: { suppliedValueUsd: after, currentApy: 0.0386, totalEarnedUsd: earned, rewardsEarnedUsd: 0 },
     maxWithdrawable: 1.5,
     validationErrors: [],
@@ -110,7 +110,7 @@ function loopPreview(overrides: Partial<LoopTransactionPreview> = {}): LoopTrans
     stepCount: 2,
     collateralFactor: 0.9,
     amounts: { borrowedUsd: 15_000, repaidUsd: 15_000, liquidityValueChangeUsd: 14_998, returnedUsd: 9_990 },
-    rates: { swapFeeApr: 0.08, borrowApr: 0.05 },
+    rates: { swapFeeApr: 0.08, borrowApy: 0.05 },
     executionCostUsd: 0.75,
     otherSymbol: "USDT",
     trade: { sold: 7_500, soldSymbol: "USDC", bought: 7_499, boughtSymbol: "USDT", rate: 0.99987, priceDifferencePct: 0.01 },
@@ -131,7 +131,7 @@ describe("Lend summaries", () => {
     })
     // C22: no "APY" row under Show more, which only repeated the Deposit APY.
     expectSummary(actionSummaryRows(withNetwork(preview)), {
-      always: ["Deposit APY", "Supplied", "Wallet balance", "Avana Platform Fee", "Network cost"],
+      always: ["Deposit APY", "Deposited", "Wallet balance", "Avana fee", "Network cost"],
       // Zero rewards and zero earnings have no row (S7-46); what the wallet sends includes the fee (S7-115).
       more: ["Market", "You send"],
     })
@@ -155,8 +155,8 @@ describe("Lend summaries", () => {
       balanceAmount: 1.5,
     })
     expectSummary(actionSummaryRows(withNetwork(preview)), {
-      always: ["Supplied", "APY", "Avana Platform Fee", "Network cost"],
-      more: ["Market", "Accrued earnings", "You receive"],
+      always: ["Deposited", "Deposit APY", "Avana fee", "Network cost"],
+      more: ["Market", "Interest earned", "You receive"],
     })
   })
 })
@@ -164,13 +164,13 @@ describe("Lend summaries", () => {
 describe("Borrow summaries", () => {
   const market = "WETH / USDC"
 
-  it("Borrow: Borrow APR, Total debt and the fees with the health factor's bar", () => {
+  it("Borrow: Borrow APY, Total debt and the fees with the health factor's bar", () => {
     const preview = mapBorrowTransactionPreviewToActionUi(
       borrowPreview(snapshot(0n, 74_243_330_000n), snapshot(10_000_000_000n, 64_243_330_000n)),
       { symbol: "USDC", priceUsd: 1, marketLabel: market, ratePct: 5, balanceLabel: "Available", balanceUsd: 74_243, maxBorrowUsd: 74_243, amountUsd: 10_000 },
     )
     expectSummary(actionSummaryRows(withNetwork(preview)), {
-      always: ["Borrow APR", "Total debt", "Avana Platform Fee", "Network cost"],
+      always: ["Borrow APY", "Total debt", "Avana fee", "Network cost"],
       more: ["Market", "Borrowing power", "LTV", "Net collateral", "You receive"],
     })
   })
@@ -181,7 +181,7 @@ describe("Borrow summaries", () => {
       { symbol: "USDC", amountUsd: 100, marketLabel: market, priceUsd: 1, selectedDebtUsd: 1_000, yearlyInterestSavedUsd: 5 },
     )
     expectSummary(actionSummaryRows(withNetwork(preview)), {
-      always: ["Remaining debt", "Avana Platform Fee", "Network cost"],
+      always: ["Remaining debt", "Avana fee", "Network cost"],
       more: ["Market", "Interest saved (est. yearly)", "You send"],
     })
   })
@@ -205,7 +205,7 @@ describe("Borrow summaries", () => {
       },
     )
     expectSummary(actionSummaryRows(withNetwork(preview)), {
-      always: ["Collateral factor", "Available to borrow", "Avana Platform Fee", "Network cost"],
+      always: ["Max LTV", "Available to borrow", "Avana fee", "Network cost"],
       more: ["Market", "Borrowable assets", "Collateral risk premium", "You send"],
     })
   })
@@ -216,7 +216,7 @@ describe("Borrow summaries", () => {
       { percent: 25, safePercent: 80, removeUsd: 250, marketLabel: market },
     )
     expectSummary(actionSummaryRows(withNetwork(preview)), {
-      always: ["Net collateral", "Avana Platform Fee", "Network cost"],
+      always: ["Net collateral", "Avana fee", "Network cost"],
       more: ["Market", "Borrowing power", "You receive"],
     })
   })
@@ -230,7 +230,7 @@ describe("Borrow summaries", () => {
       tokenTotals: { USDC: 68.99, WETH: 42.11 },
     })
     expectSummary(claimSummaryRows(withNetwork(preview)), {
-      always: ["Total fees", "USDC", "WETH", "Avana Platform Fee", "Network cost"],
+      always: ["Total fees", "USDC", "WETH", "Avana fee", "Network cost"],
       more: ["Market", "You receive"],
     })
     // Its tooltip speaks of the LP fees collected; a rewards claim's "Claim total" keeps the rewards one.
@@ -248,7 +248,7 @@ describe("Borrow pool Increase and Rewards Redeem summaries", () => {
       NETWORK,
     )
     expectSummary(rows, {
-      always: ["Avana Platform Fee", "Network cost"],
+      always: ["Avana fee", "Network cost"],
       more: ["Minimum received", "Max slippage"],
     })
   })
@@ -263,7 +263,7 @@ describe("Borrow pool Increase and Rewards Redeem summaries", () => {
       always: ["Fee discount", "Valid until"],
       more: ["AVA left"],
     })
-    expect(actionSummaryRows(preview).map((row) => row.label)).not.toContain("Avana Platform Fee")
+    expect(actionSummaryRows(preview).map((row) => row.label)).not.toContain("Avana fee")
   })
 })
 
@@ -277,7 +277,7 @@ describe("Loop summaries", () => {
       t: identity,
     })
     expectSummary(actionSummaryRows(withNetwork(preview)), {
-      always: ["Position debt", "Net APY", "Avana Platform Fee", "Execution cost (one-time)", "Network cost"],
+      always: ["Position debt", "Net APY", "Avana fee", "Execution cost (one-time)", "Network cost"],
       more: [
         "Position leverage",
         "Net equity",
@@ -286,11 +286,11 @@ describe("Loop summaries", () => {
         "LTV",
         "Borrowing power",
         "Annual projected earnings",
-        "Swap fee APR",
-        "Borrow APR",
+        "Swap fee APY",
+        "Borrow APY",
         "Selling",
         "Buying",
-        "Rate",
+        "Exchange rate",
         "Price difference",
       ],
     })
@@ -304,8 +304,8 @@ describe("Loop summaries", () => {
       t: identity,
     })
     expectSummary(actionSummaryRows(withNetwork(preview)), {
-      always: ["Estimated debt", "Net APY", "Avana Platform Fee", "Execution cost (one-time)", "Network cost"],
-      more: ["Leverage", "Exposure", "LTV", "Selling", "Buying", "Rate", "Price difference"],
+      always: ["Estimated debt", "Net APY", "Avana fee", "Execution cost (one-time)", "Network cost"],
+      more: ["Leverage", "Exposure", "LTV", "Selling", "Buying", "Exchange rate", "Price difference"],
     })
   })
 
@@ -315,7 +315,7 @@ describe("Loop summaries", () => {
       { marketLabel: "USDC / USDT · USDC", collateralSymbol: "USDC / USDT", t: identity },
     )
     expectSummary(actionSummaryRows(withNetwork(preview)), {
-      always: ["Debt repaid", "Minimum received", "Avana Platform Fee", "Network cost"],
+      always: ["Debt repaid", "Minimum received", "Avana fee", "Network cost"],
       more: ["Collateral unwound", "You receive", "Estimated swap loss"],
     })
   })
@@ -349,7 +349,7 @@ const swapPreview: ActionPreviewUi = {
 describe("Swap review summary", () => {
   it("shows Rate, Minimum received, Price impact, Provider and the fees; the market and the rest under Show more", () => {
     expectSummary(actionSummaryRows(swapPreview), {
-      always: ["Rate", "Minimum received", "Price impact", "Provider", "Avana Platform Fee", "Network cost"],
+      always: ["Rate", "Minimum received", "Price impact", "Provider", "Avana fee", "Network cost"],
       more: ["Buy", "Max slippage"],
     })
   })
@@ -408,14 +408,14 @@ describe("summary surface", () => {
 describe("the summary before an amount (A14)", () => {
   it("shows its first key lines only, with no Show more", () => {
     const rows: ActionMetricRow[] = [
-      { id: "summary-rate", label: "Reward APR", value: "4.2%" },
+      { id: "summary-rate", label: "Reward APY", value: "4.2%" },
       { id: "summary-market", label: "Covered reserve", value: "GHO", priority: "detail" },
       { id: "a", label: "A", value: "1", priority: "detail" },
       { id: "b", label: "B", value: "2", priority: "detail" },
       { id: "c", label: "C", value: "3", priority: "detail" },
     ]
     render(<ActionSummary rows={rows} hasAmount={false} />)
-    expect(labelsIn(screen.getByTestId("action-summary-rows"))).toEqual(["Reward APR", "Covered reserve"])
+    expect(labelsIn(screen.getByTestId("action-summary-rows"))).toEqual(["Reward APY", "Covered reserve"])
     expect(screen.queryByTestId("action-summary-more-toggle")).toBeNull()
   })
 })

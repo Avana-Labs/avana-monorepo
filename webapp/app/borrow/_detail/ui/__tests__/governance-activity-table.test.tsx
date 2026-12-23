@@ -40,7 +40,7 @@ const about: AboutCard = {
 describe("Governance Activity's rows", () => {
   it("have no line between them and 10px above and below each cell", () => {
     render(<AboutNewsSection about={about} hideParameters />)
-    const table = within(screen.getByRole("region", { name: "Governance Activity" })).getByRole("table")
+    const table = within(screen.getByRole("region", { name: "Governance activity" })).getByRole("table")
     expect(classesOf(table)).toContain("text-[13px]")
     expect(classesOf(table.querySelector("tbody")).filter((name) => name.startsWith("divide-"))).toEqual([])
     const [, firstRow] = within(table).getAllByRole("row")
@@ -52,14 +52,14 @@ describe("Governance Activity's rows", () => {
     }
     // The parameter's name over its 12px source line.
     const parameter = within(firstRow!).getByRole("rowheader")
-    expect(within(parameter).getByText("Supply cap")).toBeInTheDocument()
+    expect(within(parameter).getByText("Pledge capacity")).toBeInTheDocument()
     expect(classesOf(within(parameter).getByText("Risk parameter review · Governance"))).toContain("text-[12px]")
   })
 
   // C49 (Josue 7 Dec 2026): a phone row is #, the parameter and one figure its header's menu picks, Current first.
   it("fit a phone: #, the parameter and one figure its header's menu picks", () => {
     render(<AboutNewsSection about={about} hideParameters />)
-    const table = within(screen.getByRole("region", { name: "Governance Activity" })).getByRole("table")
+    const table = within(screen.getByRole("region", { name: "Governance activity" })).getByRole("table")
     const [header, firstRow] = within(table).getAllByRole("row")
     const headers = Array.from(header!.children)
     const cells = Array.from(firstRow!.children)
@@ -76,5 +76,50 @@ describe("Governance Activity's rows", () => {
     expect(pickerMenuLabels()).toEqual(["Current", "Previous", "Date"])
     pickFromMenu(trigger, "Previous")
     expect(within(table).getAllByRole("row")[1]!.children[2]!.textContent).toBe(cells[3]!.textContent)
+  })
+})
+
+// QA 22 Dec: rows stacked three lines (F10), caps read "$21M" beside "$25.0M" (F18) and Sandbox dates linked a
+// simulated transaction on Etherscan (F16).
+describe("Governance Activity (QA 22 Dec)", () => {
+  const mixed: AboutCard = {
+    ...about,
+    governanceParameters: {
+      parameters: [],
+      changelog: [
+        {
+          id: "c",
+          parameter: "Supply cap",
+          date: "2026-03-01",
+          previous: "$21M",
+          current: "$25.0M",
+          source: "Risk parameter review",
+          executor: "Governance executor",
+          href: "https://etherscan.io/tx/0xabc",
+        },
+      ],
+    },
+  }
+
+  it("cuts each line of a row on its own, so a row is two lines at most", () => {
+    render(<AboutNewsSection about={mixed} hideParameters />)
+    const table = within(screen.getByRole("region", { name: "Governance activity" })).getByRole("table")
+    const parameter = within(table).getByRole("rowheader")
+    expect(classesOf(within(parameter).getByText("Pledge capacity"))).toContain("truncate")
+    expect(classesOf(within(parameter).getByText("Risk parameter review · Governance"))).toContain("truncate")
+  })
+
+  it("writes every amount at the page's two decimals", () => {
+    render(<AboutNewsSection about={mixed} hideParameters />)
+    const table = within(screen.getByRole("region", { name: "Governance activity" })).getByRole("table")
+    expect(within(table).getAllByText("$21.00M").length).toBeGreaterThan(0)
+    expect(within(table).getAllByText("$25.00M").length).toBeGreaterThan(0)
+    expect(within(table).queryByText("$21M")).toBeNull()
+  })
+
+  it("links no explorer in the Sandbox", () => {
+    render(<AboutNewsSection about={mixed} hideParameters />)
+    const table = within(screen.getByRole("region", { name: "Governance activity" })).getByRole("table")
+    expect(table.querySelector("a[href*='etherscan']")).toBeNull()
   })
 })

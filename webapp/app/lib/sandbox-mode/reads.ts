@@ -26,8 +26,6 @@ import {
  * neither serves answers null, the same "nothing here" the screens show for an empty deployment.
  */
 
-const warned = new Set<string>()
-
 /** Served by the Sandbox under the same path: a snapshot read, or a function the engine registers. */
 function engineOrSnapshot(path: string) {
   return isSnapshotPath(path) || (isEnginePath(path) && resolveEngineFunction(path) !== null)
@@ -47,10 +45,6 @@ export async function sandboxQuery(path: string, args: Record<string, unknown> =
   const translation = SANDBOX_TRANSLATIONS[path]
   if (translation) return translation(args, context)
   if (engineOrSnapshot(path)) return runSandboxQuery(path, args)
-  if (process.env.NODE_ENV !== "production" && !warned.has(path)) {
-    warned.add(path)
-    console.info(`[sandbox] no Sandbox data for ${path}`)
-  }
   return null
 }
 

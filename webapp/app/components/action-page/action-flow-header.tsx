@@ -52,7 +52,7 @@ export function ActionFlowHeader({
   return (
     <header className="sticky top-0 z-40 flex h-14 items-center border-b border-border bg-background px-4 text-foreground sm:px-6 lg:hidden">
       <Link href="/" aria-label={t("Home")} title={t("Home")} className="inline-flex min-w-0 items-center">
-        <BrandIcon className="xl:hidden" />
+        <BrandIcon mono className="xl:hidden" />
         <BrandLogo className="hidden xl:inline-flex" />
       </Link>
 

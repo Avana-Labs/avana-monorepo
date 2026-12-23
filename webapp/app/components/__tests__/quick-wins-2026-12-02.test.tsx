@@ -21,7 +21,7 @@ vi.mock("@/app/lib/umbrella/session", () => ({
 }))
 
 import { headerEndRect } from "@/app/components/site-chrome/settings-menu"
-import { LendHero } from "@/app/lend/components/lend-hero"
+import { LendHero } from "@/app/earn/components/lend-hero"
 import { UmbrellaHero } from "@/app/umbrella/_detail/UmbrellaHero"
 
 afterEach(() => {
@@ -55,15 +55,15 @@ describe("header Settings panel", () => {
 describe("labels (Josue, 2 Dec 2026)", () => {
   it("names the Lend averages without '(deposit-weighted)'", () => {
     const { container } = render(<LendHero markets={[]} />)
-    expect(screen.getByText("Avg APY")).toBeInTheDocument()
-    expect(screen.getByText("Avg Utilization")).toBeInTheDocument()
+    expect(screen.getAllByText("Avg APY").length).toBeGreaterThan(0)
+    expect(screen.getAllByText("Avg Utilization").length).toBeGreaterThan(0)
     expect(container.textContent).not.toMatch(/deposit-weighted/)
   })
 
-  it("calls Umbrella's total Net Value", () => {
+  it("calls Umbrella's total Net value", () => {
     const { container } = render(<UmbrellaHero />)
     // The desktop row and a phone's large figure (C27) both carry the label.
-    expect(screen.getAllByText("Net Value").length).toBeGreaterThan(0)
+    expect(screen.getAllByText("Net value").length).toBeGreaterThan(0)
     expect(container.textContent).not.toMatch(/Total position value/)
   })
 })

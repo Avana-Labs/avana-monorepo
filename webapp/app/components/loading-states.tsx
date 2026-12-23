@@ -39,6 +39,8 @@ import {
   PoolSidebarShell,
 } from "@/app/borrow/_detail/sidebars/SidebarShell"
 import { poolLearnLinks, tokenLearnLinks, type LearnLink } from "@/app/lib/detail-page/learn-links"
+import { isTestnetMode } from "@/app/lib/detail-page/dex-links"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
 /**
@@ -257,7 +259,7 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     twoPartTitle: false,
     // Price, Available Liquidity, Supply APY and Deposit capacity.
     statistics: { count: 4, titleClassName: KEY_STATISTICS_TITLE },
-    stickySidebar: false,
+    stickySidebar: true,
   },
   pool: {
     testId: "borrow-pool-detail-skeleton",
@@ -271,7 +273,7 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     twoPartTitle: false,
     // Four top figures and the card's Market group (L10).
     statistics: { count: 4, titleClassName: SECTION_TITLE_CLASS, cardGroups: [2] },
-    stickySidebar: false,
+    stickySidebar: true,
   },
   asset: {
     testId: "borrow-asset-detail-skeleton",
@@ -299,8 +301,8 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     twoPartTitle: true,
     // About right under the chart, then Key Statistics (L10): four top figures, then the card's Fees, Collateral pool
     // and Debt asset groups.
-    statistics: { count: 4, titleClassName: KEY_STATISTICS_TITLE, cardGroups: [4, 2, 3] },
-    stickySidebar: false,
+    statistics: { count: 4, titleClassName: KEY_STATISTICS_TITLE, cardGroups: [3, 3, 3] },
+    stickySidebar: true,
   },
 }
 
@@ -371,7 +373,7 @@ function ShellHeroIcons({
  * and DeFiLlama; a Borrow pool's follow its venue when a row or visit named it. Only then are the slots left empty.
  * The shell is inert, so the links can't be followed yet.
  */
-function shellLearnLinks(product: DetailProduct, hero: ArmedMorph | null): LearnLink[] | null {
+function shellLearnLinks(product: DetailProduct, hero: ArmedMorph | null, testnet: boolean): LearnLink[] | null {
   if (product === "lend" || product === "asset") {
     return tokenLearnLinks({ symbol: hero?.icons[0]?.label ?? hero?.subtitle ?? "", name: hero?.title })
   }
@@ -381,6 +383,8 @@ function shellLearnLinks(product: DetailProduct, hero: ArmedMorph | null): Learn
     venue,
     chainLabel: hero?.identity?.chainLabel ?? "",
     realNetwork: false,
+    // As the page: a testnet's pools are on no DEX list, so the shell draws no pool slot either (B8).
+    testnet,
     symbols: hero?.icons.map((icon) => icon.label) ?? [],
   })
 }
@@ -413,10 +417,11 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
   const { t } = useTranslation()
   const pathname = usePathname() ?? ""
   const { key, hero } = useHereArmedMorph()
+  const networkMode = useNetworkMode()
   const spec = DETAIL_SHELLS[product]
   const shortLabelClassName = product === "asset" ? ASSET_SHORT_LABEL_CLASS : undefined
   // The page's three round links as empty slots of their size, in the identity row on desktop as the page draws them.
-  const links = <HeroLinks links={shellLearnLinks(product, hero)} />
+  const links = <HeroLinks links={shellLearnLinks(product, hero, isTestnetMode(networkMode))} />
   const subtitle = !spec.subtitle ? null : hero ? (
     hero.subtitle ? (
       <span className={HERO_SUBTITLE_CLASS}>{hero.subtitle}</span>
@@ -458,9 +463,11 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
                     {spec.twoPartTitle ? <HeroTwoPartTitle title={hero.title} /> : hero.title}
                   </h1>
                 ) : (
-                  <h1 className={HERO_TITLE_CLASS}>
+                  // Not an h1: a first visit's HTML holds this shell beside the page that replaces it, and an empty
+                  // title bar is no heading. Same box, so nothing moves when the page's h1 takes its place.
+                  <div className={HERO_TITLE_CLASS} data-shell-title>
                     <LineBar className="h-6 w-48" />
-                  </h1>
+                  </div>
                 )
               }
               subtitle={subtitle}
@@ -490,6 +497,13 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
             <HeroChartCard testId="detail-hero-chart-skeleton">
               <HeroChartPlaceholder
                 ranges={spec.ranges}
+                metricTabs={
+                  product === "asset"
+                    ? ["Borrowed", "Draw cap", "Utilization"]
+                    : product === "loop"
+                      ? ["Deposited", "Borrowed", "Draw cap", "Utilization"]
+                      : undefined
+                }
                 figure={
                   hero && (hero.figureUsd !== undefined || hero.figure) ? (
                     <MorphPart morphKey={key} part="figure">
@@ -524,9 +538,9 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
  */
 export function RouteContentSkeleton() {
   const pathname = usePathname() ?? ""
-  if (pathname.startsWith("/borrow/markets/")) return <DetailPageSkeleton product="pool" />
+  if (pathname.startsWith("/borrow/collateral/")) return <DetailPageSkeleton product="pool" />
   if (pathname.startsWith("/borrow/assets/")) return <DetailPageSkeleton product="asset" />
-  if (pathname.startsWith("/lend/markets/")) return <DetailPageSkeleton product="lend" />
+  if (pathname.startsWith("/earn/assets/")) return <DetailPageSkeleton product="lend" />
   if (pathname.startsWith("/loop/markets/")) return <DetailPageSkeleton product="loop" />
   if (["/portfolio", "/dashboard"].some((route) => pathname === route || pathname.startsWith(`${route}/`))) {
     // Must match the Portfolio route's own wrapper (app/portfolio/page.tsx) so the route skeleton and the real

@@ -17,6 +17,10 @@ describe("umbrella asset link", () => {
       "/umbrella?tab=stake&asset=gho&amount=100",
     )
     expect(umbrellaProposalHref({ kind: "unstake" })).toBe("/umbrella?tab=unstake")
+    // Cooldown and claim proposals open their own tabs; a kind that is no tab opens on Stake.
+    expect(umbrellaProposalHref({ kind: "cooldown", assetId: "umbrella-USDC" })).toBe("/umbrella?tab=cooldown&asset=USDC")
+    expect(umbrellaProposalHref({ kind: "claim" })).toBe("/umbrella?tab=claim")
+    expect(umbrellaProposalHref({ kind: "stakeSupply" })).toBe("/umbrella?tab=stake")
     expect(parseUmbrellaAmount("100")).toBe("100")
     expect(parseUmbrellaAmount("0")).toBeUndefined()
     expect(parseUmbrellaAmount("1e9")).toBeUndefined()

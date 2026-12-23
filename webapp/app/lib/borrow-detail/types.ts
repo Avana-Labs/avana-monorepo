@@ -259,6 +259,8 @@ export type QuickStat = {
   progressPct?: number
   /** The value is a copy key (e.g. "No cap") shown through t(). */
   translateValue?: boolean
+  /** A rate's green "+X%" under it: what the collateral risk premium adds (`riskPremiumLabel`). */
+  riskPremiumLabel?: string
 }
 
 export type AboutCard = {
@@ -282,6 +284,10 @@ export type AboutCard = {
       previous: string
       current: string
       date: string
+      /** The change's time, ms (services/convex): orders two changes of one day. */
+      at?: number
+      /** A band status row's pool fee tier ("0.01%") when the pair has bands in several pools. */
+      band?: string
       source: string
       executor: string
       /** Aave-style action group: "Risk Management" | "Domain Admin" | "Listing" | "Emergency". */
@@ -452,6 +458,8 @@ export type AssetDetail = {
     slopeBelowOptimalPct: number
     slopeAboveOptimalPct: number
     baseBorrowRatePct: number
+    /** The Hub's idle liquidity (USD), so the card's "Borrow amount to reach" reads the Hub's figures, as its axis does. */
+    hubLiquidityUsd?: number
   }
   /** Convex-backed hero chart feed (Supplied). Set only by the Convex detail builder;
    * the hero falls back to the local feed when absent. */

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // What a wallet's older on-chain history tells the rewards: the block of its first interaction, the first block of each
-// quest it completed (a Lend supply, borrow, repay, pledge) and the Lend supply it made, in USD. Convex keeps only 30 days
-// of logs, so a wallet that began earlier gets these once from the indexer's history (wallet/backfill.ts). The records
+// quest it completed (a Lend supply, borrow, repay, pledge) and the Lend supply it made, in USD. Convex deleted logs older than
+// 30 days until 23 Dec 2026, so a wallet that began earlier gets these once from the indexer's history (wallet/backfill.ts). The records
 // carry blocks, not times: only the few blocks that matter are read for their time afterwards.
 
 import type { ExportRecord } from "@avana/services-common/export";

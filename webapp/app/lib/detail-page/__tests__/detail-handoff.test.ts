@@ -16,8 +16,8 @@ afterEach(clearDetailHandoffs)
 // T3 (3 Dec 2026): what a list row shows is handed to its detail page's loading shell, kept per page.
 describe("detail hand-over", () => {
   it("keeps each page's entry under its own key", () => {
-    writeDetailHandoff("lend-markets-gho", entry("/lend/markets/gho", "Gho Token"))
-    writeDetailHandoff("lend-markets-usdc", entry("/lend/markets/usdc", "USD Coin"))
+    writeDetailHandoff("lend-markets-gho", entry("/earn/assets/gho", "Gho Token"))
+    writeDetailHandoff("lend-markets-usdc", entry("/earn/assets/usdc", "USD Coin"))
     expect(readDetailHandoff("lend-markets-gho")?.title).toBe("Gho Token")
     expect(readDetailHandoff("lend-markets-usdc")?.title).toBe("USD Coin")
     expect(readDetailHandoff("lend-markets-weth")).toBeNull()
@@ -49,11 +49,11 @@ describe("detail hand-over", () => {
 
   it("drops the oldest entry past its limit, a re-pressed one counting as new", () => {
     for (let index = 0; index < DETAIL_HANDOFF_LIMIT; index += 1) {
-      writeDetailHandoff(`key-${index}`, entry(`/lend/markets/${index}`, `Market ${index}`))
+      writeDetailHandoff(`key-${index}`, entry(`/earn/assets/${index}`, `Market ${index}`))
     }
     // Pressed again: now the newest, so key-1 is the oldest.
-    writeDetailHandoff("key-0", entry("/lend/markets/0", "Market 0"))
-    writeDetailHandoff("key-new", entry("/lend/markets/new", "New market"))
+    writeDetailHandoff("key-0", entry("/earn/assets/0", "Market 0"))
+    writeDetailHandoff("key-new", entry("/earn/assets/new", "New market"))
     expect(readDetailHandoff("key-0")?.title).toBe("Market 0")
     expect(readDetailHandoff("key-1")).toBeNull()
     expect(readDetailHandoff("key-new")?.title).toBe("New market")

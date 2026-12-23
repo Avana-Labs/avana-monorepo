@@ -3,6 +3,7 @@ import schema from "../schema"
 import { MemoryDatabase, type IndexMap } from "../runtime/db"
 import { SandboxEngine } from "../runtime/engine"
 import { appendServerRiskSnapshot } from "../sandbox/transactions"
+import { MULTIPLY_MARKET_CATALOG } from "@sandbox/app/lib/multiply-system/catalog"
 import {
   applyFeedState,
   buildDigest,
@@ -99,10 +100,10 @@ describe("Sandbox notification feed", () => {
     expect(rows.map(({ title, body, read }) => ({ title, body, read }))).toEqual([
       { title: "Swap filled", body: "0.5 ETH → 1,925.4 USDC", read: false },
       { title: "Borrow confirmed", body: "GHO · WETH/USDC · $8,900.00", read: false },
-      { title: "Rewards ready to redeem", body: "From your Lend, Borrow and Loop activity", read: false },
+      { title: "Rewards ready to redeem", body: "From your Earn, Borrow and Loop activity", read: false },
       { title: "Swap filled", body: "2,500 USDC → 2,497.10 USDT", read: false },
       { title: "Loop opened", body: "AAVE / GHO", read: true },
-      { title: "Supply confirmed", body: "USDC · $12,000.00", read: true },
+      { title: "Deposit confirmed", body: "USDC · $12,000.00", read: true },
       { title: "Cooldown started", body: "GHO · $2,500.00", read: true },
       { title: "Position pledged", body: "WETH/USDC · $18,240.00", read: true },
     ])
@@ -350,7 +351,7 @@ describe("Sandbox notification functions", () => {
       "transactions",
       ledgerRow({ intentId: "supply-2", product: "lend", kind: "deposit", marketSlug: "usdc", amountUsd: 40, at: now }),
     )
-    expect(await list()).toEqual([expect.objectContaining({ title: "Supply confirmed", body: "USDC · $40.00", read: false })])
+    expect(await list()).toEqual([expect.objectContaining({ title: "Deposit confirmed", body: "USDC · $40.00", read: false })])
   })
 
   it("takes the app's alert settings on list and unreadCount", async () => {
@@ -458,7 +459,7 @@ describe("buildDigest", () => {
     supplies: [{ subject: "USDC", slug: "usdc", valueUsd: 10_000, apyPct: 3.65 }],
     loops: [],
     positions: [
-      { key: "market:wbtc-usdc", subject: "WBTC/USDC", href: "/borrow/markets/wbtc-usdc", healthFactor: 1.07, at: NOW },
+      { key: "market:wbtc-usdc", subject: "WBTC/USDC", href: "/borrow/collateral/wbtc-usdc", healthFactor: 1.07, at: NOW },
       { key: "loop:x", subject: "X", href: "/loop/markets/x", healthFactor: 2.4, at: NOW },
     ],
     tranches: [{ id: "t1", marketId: "umbrella:gho", amountUsd6: "500000000", startedAt: NOW - 9e8, endsAt: NOW - 1000, status: "ready", updatedAt: NOW }],
@@ -480,7 +481,7 @@ describe("buildDigest", () => {
     expect(d.critical).toMatchObject({ subject: "WBTC/USDC" })
     expect(d.critical?.preview).toBeUndefined()
     expect(d.watch.map((w) => w.kind)).toContain("earn-idle")
-    expect(d.watch.find((w) => w.kind === "earn-idle")?.href).toBe("/lend/markets/usdt")
+    expect(d.watch.find((w) => w.kind === "earn-idle")?.href).toBe("/earn/assets/usdt")
   })
 
   it("follows a per-position alert level, and previews the riskiest position on demand", () => {
@@ -489,5 +490,15 @@ describe("buildDigest", () => {
     expect(buildDigest(calm).critical).toBeNull()
     const preview = buildDigest({ ...calm, previewUntil: NOW + 1000 })
     expect(preview.critical).toMatchObject({ subject: "WBTC/USDC", preview: true, healthFactor: 1.08 })
+  })
+
+  // Review 23 Dec: "Loop USDC/GHO up to 11.05%" (the catalog's estimate) beside the Loop list's 20.81%.
+  it("quotes a loop suggestion at the Loop list's Net APY", () => {
+    const usdcLoops = MULTIPLY_MARKET_CATALOG.filter((m) => m.collateralAsset.symbol === "USDC" && m.ui.status === "active")
+    expect(usdcLoops.length).toBeGreaterThan(0)
+    const pick = usdcLoops[usdcLoops.length - 1]!
+    const loopNetApyPct = new Map(usdcLoops.map((m) => [m.id, m.id === pick.id ? 20.81 : 1] as const))
+    const d = buildDigest({ ...base, holdings: [{ symbol: "USDC", valueUsd: 5_000 }], loopNetApyPct })
+    expect(d.watch.find((w) => w.kind === "loop-fit")).toMatchObject({ id: `loop-fit:${pick.id}`, ratePct: 20.81 })
   })
 })

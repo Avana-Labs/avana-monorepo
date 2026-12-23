@@ -18,9 +18,17 @@ type ExplorePool = BorrowCatalogData["poolCatalog"][number]
 
 const averageApr = (pool: ExplorePool) => (pool.aprMin + pool.aprMax) / 2
 
+type HeroCardLabels = {
+  /** The fee APR's full name, the figure's tooltip ("Fee APR (24h)"). */
+  feeAprTitle: string
+  /** "Max LTV" and "Fee APR": the names every list and detail page gives these figures (22 Dec QA). */
+  maxLtv: string
+  feeApr: string
+}
+
 function buildHeroCards(
   pageData: BorrowCatalogData,
-  feeAprLabel: string,
+  labels: HeroCardLabels,
   chains: readonly string[] = [],
 ) {
   // Draw each card's two markets from the FULL pool catalog (re-sorted per ranking)
@@ -59,9 +67,9 @@ function buildHeroCards(
       title: formatBorrowPairLabel(pool),
       // One line under the pair (C9): the LTV, then the pool's own trading-fee APR, short; its tooltip names it in
       // full, "Fee APR (24h)", the name and window the table and detail page use.
-      value: `${formatLtvPct(pool.ltv)} LTV`,
-      delta: `${formatApy(averageApr(pool))} APR`,
-      deltaTitle: feeAprLabel,
+      value: `${formatLtvPct(pool.ltv)} ${labels.maxLtv}`,
+      delta: `${formatApy(averageApr(pool))} ${labels.feeApr}`,
+      deltaTitle: labels.feeAprTitle,
       deltaClassName: "text-apy-positive",
     }))
 
@@ -108,10 +116,12 @@ export function BorrowPageHero({ pageData, chains = [] }: { pageData: BorrowCata
   // them every render churned the scroller's children and reflowed it (a flicker)
   // whenever live data swapped in or any parent re-rendered.
   const { t } = useTranslation()
-  const feeAprLabel = t("Fee APR (24h)")
+  const feeAprTitle = t("Fee APY (24h)")
+  const maxLtv = t("Max LTV")
+  const feeApr = t("Fee APY")
   const heroCards = useMemo(
-    () => buildHeroCards(pageData, feeAprLabel, chains),
-    [chains, feeAprLabel, pageData],
+    () => buildHeroCards(pageData, { feeAprTitle, maxLtv, feeApr }, chains),
+    [chains, feeAprTitle, maxLtv, feeApr, pageData],
   )
   const { scrollerRef, canPrev, canNext, scrollByCard } = useOverflowCarousel({ dragToScroll: true })
 
@@ -122,7 +132,9 @@ export function BorrowPageHero({ pageData, chains = [] }: { pageData: BorrowCata
       <div className="mt-6 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className={SECTION_TITLE_CLASS}>{t("Trending")}</h2>
-          <div className="flex items-center gap-2.5">
+          {/* From 768 up the cards fit the row whole: no arrows, no sideways scroll (R5#5; T11, 23 Dec: at 768 the rail
+              scrolled with arrows and cut "4.18% Fee A…"). */}
+          <div className="flex items-center gap-2.5 md:hidden">
             <CarouselArrowButtons
               canPrev={canPrev}
               canNext={canNext}
@@ -137,13 +149,23 @@ export function BorrowPageHero({ pageData, chains = [] }: { pageData: BorrowCata
         <div
           ref={scrollerRef}
           className={cn(
-            "overflow-x-auto scroll-smooth pb-1 [scrollbar-width:none] snap-x snap-mandatory [&::-webkit-scrollbar]:hidden",
+            "overflow-x-auto scroll-smooth pb-1 [scrollbar-width:none] snap-x snap-mandatory [&::-webkit-scrollbar]:hidden md:overflow-visible md:snap-none",
             MOBILE_EDGE_RAIL_CLASS,
           )}
         >
-          <div className="flex min-w-max gap-3">
+          {/* A rail on phones; two whole cards from 768 and three from 1024 (the page is 1,120px wide at most), each wide
+              enough for "90% Max LTV · 25.10% Fee APY" (a fixed 296px card cut the 4th card and the fee APY, R5#5). */}
+          <div className="flex min-w-max gap-3 md:grid md:min-w-0 md:grid-cols-2 lg:grid-cols-3">
             {heroCards.map((card, index) => (
-              <HeroMarketCard key={card.id} rows={card.rows} className="snap-start" eagerFirstRow={index === 0} />
+              <HeroMarketCard
+                key={card.id}
+                rows={card.rows}
+                className={cn(
+                  "snap-start md:min-w-0 md:max-w-none",
+                  index > 2 ? "md:hidden" : index === 2 ? "md:max-lg:hidden" : undefined,
+                )}
+                eagerFirstRow={index === 0}
+              />
             ))}
           </div>
         </div>

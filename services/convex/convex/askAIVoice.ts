@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Avana Labs
 "use node"
 import { v } from "convex/values"
-import { internal } from "./_generated/api"
 import { action } from "./_generated/server"
 
 /** Compressed speech. The browser shows its own words live; this writes the final ones, or all where it has none. */
@@ -21,14 +20,14 @@ export const transcribe = action({
     if (!identity) return { error: "Sign in to use voice." }
     if (audioBase64.length > MAX_VOICE_BASE64) return { error: "That recording is too long." }
     if (!/^audio\/[a-z0-9.+-]+(;.*)?$/i.test(mimeType)) return { error: "Unsupported audio." }
-    if (!(await ctx.runMutation(internal.askAI.takeVoiceQuota, { subject: identity.subject })))
-      return { error: "Voice limit reached for today." }
+    // No daily or app-wide voice cap (Josue, 23 Dec 2026): only the 50 messages a day limit Ask AI.
     const key = process.env.OPENAI_API_KEY
     if (!key) return { error: "Voice is not set up on this server." }
     const form = new FormData()
     const ext = mimeType.includes("mp4") ? "mp4" : mimeType.includes("ogg") ? "ogg" : "webm"
     form.append("file", new Blob([Buffer.from(audioBase64, "base64")], { type: mimeType }), `speech.${ext}`)
-    form.append("model", "gpt-4o-transcribe")
+    // OpenAI's model for recorded speech (gpt-4o-transcribe shuts down on 26 Feb 2027); $0.0045 a minute.
+    form.append("model", "gpt-transcribe")
     form.append("prompt", VOICE_VOCABULARY)
     const response = await fetch("https://api.openai.com/v1/audio/transcriptions", {
       method: "POST",
@@ -39,6 +38,6 @@ export const transcribe = action({
     const body = (await response.json()) as { text?: unknown }
     const text = typeof body.text === "string" ? body.text.trim() : ""
     // On a silent recording the model can repeat the vocabulary it was given: that is not something the user said.
-    return { text: text.includes("Words that may come up") ? "" : text.slice(0, 2000) }
+    return { text: text.includes("Words that may come up") ? "" : text }
   },
 })

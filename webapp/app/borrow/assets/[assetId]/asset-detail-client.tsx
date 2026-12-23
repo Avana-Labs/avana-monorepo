@@ -1,5 +1,6 @@
 "use client"
 
+import { collateralRiskPctOf } from "@/app/lib/detail-page/governance-display"
 import * as React from "react"
 import dynamic from "next/dynamic"
 import type { AssetDetail } from "@/app/lib/borrow-detail"
@@ -24,6 +25,35 @@ import { mapBorrowSessionRows, mapBorrowTxRow } from "@/app/lib/detail-page/tran
 import { cn } from "@/lib/utils"
 import { DetailOracle } from "@/app/components/detail-page/detail-market-insights"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
+import { borrowApyPct, premiumApyRange, riskPremiumRangeLabel } from "@/app/lib/borrow-market-rows"
+import { fixedDigits } from "@/app/lib/format"
+import { plainFigure } from "@/app/lib/currency/locale-digits"
+
+/**
+ * The asset's borrow rate as the APY the app quotes everywhere (Loop's borrow cost included), from the base APR read:
+ * the base rate, with the green "+X%" range its collaterals' risk premiums add under it (`premiumApyRange` over the
+ * Risk Module's lowest and highest premium, as the Borrowable list shows it). `exactAprPct` is the unrounded base APR
+ * (the rate model's), so the APY is not compounded from the stat's two-decimal text (7.03% beside Loop's and the
+ * list's 7.02%, 22 Dec QA).
+ */
+function borrowApyStat<T extends { label: string; value: string; riskPremiumLabel?: string }>(
+  stat: T,
+  risk: { premiumBps: number; premiumMaxBps?: number | null } | null | undefined,
+  exactAprPct?: number,
+): T {
+  const aprPct =
+    exactAprPct != null && Number.isFinite(exactAprPct) && exactAprPct > 0
+      ? exactAprPct
+      : Number.parseFloat(plainFigure(stat.value).replace(/[^0-9.-]/g, ""))
+  if (!Number.isFinite(aprPct)) return { ...stat, label: "Borrow APY" }
+  const premium = risk ? riskPremiumRangeLabel(premiumApyRange(aprPct, [risk.premiumBps, risk.premiumMaxBps])) : null
+  return {
+    ...stat,
+    label: "Borrow APY",
+    value: `${fixedDigits(borrowApyPct(aprPct), 2)}%`,
+    ...(premium ? { riskPremiumLabel: premium } : {}),
+  }
+}
 
 const RiskSection = dynamic(() => import("@/app/borrow/_detail/pool-sections").then((mod) => mod.RiskSection), {
   ssr: false,
@@ -72,12 +102,20 @@ export function AssetDetailClient({ detail: serverDetail }: Props) {
     }
     return null
   }, [detail.row.spokeId, session?.state?.markets])
-  const about = withGovernanceParameterView(detail.about, detail.protocolParameters)
-  // A Borrow asset page is for borrowers: Available Liquidity, Borrow APR and Borrow capacity. The price is in Oracle
+  // The asset's own parameters (23 Dec): its borrow cap, and the Hub's reserve factor from Key Statistics' source.
+  const about = withGovernanceParameterView(
+    detail.about,
+    detail.protocolParameters,
+    "asset",
+    detail.quickStats.filter((stat) => stat.id === "reserveFactor"),
+  )
+  // A Borrow asset page is for borrowers: Available Liquidity, Borrow APY and Borrow capacity. The price is in Oracle
   // Configuration below; supply APY, rewards, reserve factor and the collateral parameters belong elsewhere.
   const borrowerDetail = React.useMemo(() => {
     const keep = new Set(["available", "borrowApy"])
-    const stats = detail.quickStats.filter((stat) => keep.has(stat.id))
+    const stats = detail.quickStats
+      .filter((stat) => keep.has(stat.id))
+      .map((stat) => (stat.id === "borrowApy" ? borrowApyStat(stat, detail.risk, detail.interestRateModel?.borrowAprPct) : stat))
     const capacity = about.governanceParameters?.parameters.find((p) => p.id === "borrowCapacity")
     if (capacity?.value && capacity.value !== "—") {
       stats.push({ id: "borrowCapacity", label: "Borrow capacity", value: capacity.value })
@@ -114,6 +152,7 @@ export function AssetDetailClient({ detail: serverDetail }: Props) {
       <AssetHero detail={detail} hideIdentity className="mb-12" />
 
       <AboutNewsSection
+        collateralRiskPct={collateralRiskPctOf(detail.risk)}
         aboutTemplate={{ kind: "asset", name: detail.hero.name, symbol: detail.hero.symbol, chain: detail.hero.chain }}
         afterParameters={<DetailOracle scope="asset" slug={detail.id} symbol={detail.hero.symbol} priceUsd={null} chain={detail.hero.chain} />}
         beforeGovernance={
@@ -131,9 +170,9 @@ export function AssetDetailClient({ detail: serverDetail }: Props) {
         mediaVariant="icon"
         afterAbout={
           <>
-            <section aria-label={t("Key Statistics")} className="space-y-6">
+            <section aria-label={t("Key statistics")} className="space-y-6">
               <h2 className={SECTION_TITLE_CLASS}>
-                {t("Key Statistics")}
+                {t("Key statistics")}
               </h2>
               <QuickStatsGrid detail={borrowerDetail} product="borrow" hideRisk />
             </section>

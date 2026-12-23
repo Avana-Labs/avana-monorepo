@@ -36,6 +36,17 @@
   }
 
   /*
+   * The desktop footer is a fixed 32px bar (site-chrome/desktop-footer.tsx). A control brought into view by the
+   * keyboard or by scrollIntoView stopped at the window's edge, under that bar, where a click hit the footer (a
+   * review's confirm button, U5). The page now stops 16px above the bar.
+   */
+  @media (min-width: 1024px) {
+    html {
+      scroll-padding-bottom: 3rem;
+    }
+  }
+
+  /*
    * Stable header: never shift when a popover/dialog/wallet modal opens.
    *
    * The scroll gutter is permanently reserved above (scrollbar-gutter: stable),
@@ -96,9 +107,9 @@
     /* Semantic status colors (light) — matched to Tailwind emerald/amber/rose-600 */
     --success: 160 84% 26%; /* 30% was 3.98:1 on cards for 12px APY/fee text */
     --success-foreground: 0 0% 100%;
-    --warning: 32 95% 44%;
+    --warning: 26 90% 37%; /* amber-700: amber-600 (32 95% 44%) was 3.16:1 on white for "In cooldown" (R5#19) */
     --warning-foreground: 0 0% 100%;
-    --danger: 347 77% 50%;
+    --danger: 347 77% 45%; /* 50% was 4.43:1 on cards for Portfolio's ▼ figures (R5#19) */
     --danger-foreground: 0 0% 100%;
 
     --border: 0 0% 92%; /* #EBEBEB — soft Uniswap-style hairlines */
@@ -116,8 +127,14 @@
 
     --brand: 191 99% 41%;
     --brand-foreground: 0 0% 100%;
+    /*
+     * Brand cyan as TEXT on light surfaces (S1). #01AAD0 on white is 2.74:1, under the 4.5:1 small text needs, so
+     * `text-brand` (links, "Show more", APYs) draws this darker cyan, #017893: 5.09:1 on white, 4.71:1 on the #F5F5F5
+     * fields. Fills, borders and the white-on-cyan buttons keep --brand; the dark theme keeps #01AAD0 for text too.
+     */
+    --brand-text: 191 99% 29%;
     --brand-soft: 191 100% 95%;
-    --brand-soft-foreground: 191 99% 41%;
+    --brand-soft-foreground: 191 99% 29%;
 
     --radius: 0.75rem;
     --radius-xs: 4px;
@@ -211,6 +228,7 @@
 
     --brand: 191 99% 41%;
     --brand-foreground: 0 0% 100%;
+    --brand-text: 191 99% 41%;
     --brand-soft: 191 55% 18%;
     --brand-soft-foreground: 191 99% 41%;
 
@@ -684,6 +702,14 @@
   }
 }
 
+/*
+ * The width of a short contract address ("0x1234…abcd") in a loading shell's address chip. Drawn here, not written
+ * in the markup: the page's text never holds a zero address while its data loads.
+ */
+.short-address-shape::before {
+  content: "0x0000…0000";
+}
+
 .skeleton-shimmer {
   background-color: hsl(var(--muted));
   background-image: linear-gradient(
@@ -1117,8 +1143,17 @@ button,
 /*
  * The app's one bottom sheet (components/ui/sheet.tsx, sheet-drag.tsx): Dialogs, the header's wallet and settings
  * sheets and the phone menu's sheets all use it below md. Rounded top, grey grabber, content 12px in, safe-area
- * padding, and the same spring in and out everywhere; the backdrop fades with it.
+ * padding, and the same spring in and out everywhere; the backdrop fades with it. The motion is set once here (Josue,
+ * 23 Dec: the sheets should "come up nicely", one animation for every sheet): a soft spring curve, 420ms in, 260ms
+ * out, and the drag snaps on the same curve (sheet-drag.tsx SNAP_MS follows --sheet-snap).
  */
+:root {
+  --sheet-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --sheet-enter: 420ms;
+  --sheet-exit: 260ms;
+  --sheet-snap: 320ms;
+}
+
 .app-sheet-handle {
   display: flex;
   height: 1.375rem;
@@ -1148,9 +1183,10 @@ button,
   }
 }
 
+/* A sheet dragged down and let go leaves from where the finger left it (sheet-drag.tsx sets the offset), not from rest. */
 @keyframes app-sheet-out {
   from {
-    transform: translateY(0);
+    transform: translateY(var(--app-sheet-exit-from, 0px));
   }
   to {
     transform: translateY(100%);
@@ -1166,6 +1202,24 @@ button,
   }
 }
 
+@keyframes app-sheet-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes app-sheet-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 @keyframes app-sheet-scrim-out {
   from {
     opacity: 1;
@@ -1175,13 +1229,48 @@ button,
   }
 }
 
+/* One popup at a time (site-chrome/one-overlay.ts): a panel closed because another opened is gone in the same frame,
+   with the scrim before it. Its exit animation is cut to 1ms rather than removed: Radix unmounts the panel when that
+   animation ends, also when the panel was already fading out (a press outside it opened the other one). */
+[data-instant-close],
+.app-sheet-scrim:has(+ [data-instant-close]) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  animation-duration: 1ms !important;
+  animation-delay: 0s !important;
+  transition: none !important;
+}
+
+/* A wallet sheet (site-chrome/header-panel.tsx) keeps the phone header live above its backdrop, as the phone menu
+   does, so Search, the menu and the wallet chip still work while it is open. */
+@media (max-width: 1023px) {
+  body:has([data-header-sheet][data-state="open"]) [data-site-header] {
+    z-index: 71;
+    pointer-events: auto;
+  }
+}
+
+/* Search (search-command.tsx) keeps the header live under its scrim, still dimmed: a press on the bell, Settings or the
+   menu goes through to it, so one press closes search and opens that panel. A press anywhere else still closes search.
+   `!important` beats the inline `pointer-events: auto` Radix sets on the overlay. */
+.app-sheet-scrim:has(+ [data-search-dialog][data-state="open"]) {
+  pointer-events: none !important;
+}
+body:has([data-search-dialog][data-state="open"]) [data-site-header] {
+  pointer-events: auto;
+}
+
 @media (max-width: 767px) {
   .app-sheet {
     position: fixed !important;
     inset: auto 0 0 0 !important;
     width: 100% !important;
     max-width: none !important;
-    max-height: 60dvh !important;
+    /* Rest: 60% of the screen at most. The grabber drags it to the full screen and back (sheet-drag.tsx sets both). */
+    height: var(--app-sheet-height, auto);
+    max-height: var(--app-sheet-max, 60dvh) !important;
+    /* Dragged taller than its content, a grid pop-up keeps its rows packed at the top instead of stretching them. */
+    align-content: start;
     margin: 0 !important;
     translate: none !important;
     transform: none;
@@ -1194,15 +1283,41 @@ button,
     box-shadow: 0 -12px 40px rgba(15, 23, 42, 0.16) !important;
     padding-top: 1.375rem !important;
     padding-bottom: calc(env(safe-area-inset-bottom) + 0.75rem) !important;
-    transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1);
+    /* Drag-release snaps (rest and full) and a view's new height (sheet-drag.tsx) ease on the sheets' one curve. */
+    transition:
+      transform var(--sheet-snap) var(--sheet-ease),
+      height var(--sheet-snap) var(--sheet-ease),
+      max-height var(--sheet-snap) var(--sheet-ease);
+  }
+
+  /* A framed sheet (the phone menu's sub-sheets, the wallet sheets) never scrolls itself: its body scrolls in the room
+     under the grabber, so the grabber stays put and nothing slides under it. */
+  .app-sheet.app-sheet-framed {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .app-sheet-framed > .app-sheet-body {
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .app-sheet[data-state="open"] {
-    animation: app-sheet-in 480ms cubic-bezier(0.32, 0.72, 0, 1);
+    animation: app-sheet-in var(--sheet-enter) var(--sheet-ease);
+  }
+
+  /* Once slid in (sheet-drag.tsx sets the mark), the slide-in is off for good: a drag turns animations off while the
+     finger moves, and turning it back on at release replayed the slide-in from the bottom. */
+  .app-sheet[data-state="open"][data-sheet-entered] {
+    animation: none;
   }
 
   .app-sheet[data-state="closed"] {
-    animation: app-sheet-out 260ms cubic-bezier(0.4, 0, 1, 1) forwards;
+    animation: app-sheet-out var(--sheet-exit) var(--sheet-ease) forwards;
   }
 
   .app-sheet.app-sheet-dragging {
@@ -1210,16 +1325,461 @@ button,
     transition: none;
   }
 
-  /* The wallet sheet is a summary: its last four Activity rows, then "View all activity". */
+  /* The wallet sheet is a summary: its last four Activity rows, then "View activity". */
   .app-sheet [data-account-slot="activity"] ul > li:nth-child(n + 5) {
     display: none;
   }
 
+  /* The backdrop fades in alongside the sheet and out with it. */
   .app-sheet-scrim[data-state="open"] {
-    animation: app-sheet-scrim-in 300ms ease-out;
+    animation: app-sheet-scrim-in var(--sheet-enter) var(--sheet-ease);
   }
 
   .app-sheet-scrim[data-state="closed"] {
-    animation: app-sheet-scrim-out 260ms ease-in forwards;
+    animation: app-sheet-scrim-out var(--sheet-exit) ease-out forwards;
   }
+}
+
+/* Reduced motion: a sheet does not slide or ease its height; it fades in and out briefly and snaps at once. */
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) {
+  .app-sheet {
+    transition: none;
+  }
+
+  .app-sheet[data-state="open"] {
+    animation: app-sheet-fade-in 160ms ease-out;
+  }
+
+  .app-sheet[data-state="closed"] {
+    animation: app-sheet-fade-out 140ms ease-in forwards;
+  }
+
+  .app-sheet-scrim[data-state="open"] {
+    animation: app-sheet-scrim-in 160ms ease-out;
+  }
+
+  .app-sheet-scrim[data-state="closed"] {
+    animation: app-sheet-scrim-out 140ms ease-in forwards;
+  }
+}
+
+/*
+ * Avana motion kit (app/components/motion). Transform, opacity and clip only, so nothing here re-lays out the page,
+ * and every piece holds still for visitors who ask for reduced motion.
+ */
+:root {
+  --ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Rolling numbers: each digit is its own drum, drawn by ::after, so the page's text stays the value itself. */
+.rolling-number {
+  display: inline;
+  white-space: nowrap;
+  /* Each digit is its own box, so in a right-to-left page the "$" and the "M" swapped sides ("M3.731$"). A figure
+     always reads left to right. */
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.roll-digit {
+  position: relative;
+  display: inline-block;
+  -webkit-text-fill-color: transparent;
+  clip-path: inset(0 -0.15em);
+}
+
+.roll-digit::after {
+  content: "0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9";
+  position: absolute;
+  inset: 0 0 auto 0;
+  text-align: center;
+  white-space: pre;
+  -webkit-text-fill-color: currentColor;
+  transform: translateY(calc(var(--d, 0) * -10%));
+  transition: transform 720ms var(--ease-spring) calc(var(--i, 0) * 45ms);
+}
+
+.rolling-number[data-popping] .roll-digit::after,
+.rolling-number[data-steady] .roll-digit::after {
+  transition: none;
+}
+
+/* Dropdown morph: a panel grows out of the control that opened it, and its rows settle in one after another. */
+.menu-morph {
+  transform-origin: var(
+    --radix-popover-content-transform-origin,
+    var(
+      --radix-dropdown-menu-content-transform-origin,
+      var(--radix-select-content-transform-origin, var(--menu-origin, top left))
+    )
+  );
+}
+
+/* Menus open light (Josue, 22 Dec: the morph felt heavy): a short fade and a small grow from their button, no blur
+   and no row-by-row stagger. */
+.menu-morph[data-state="open"] {
+  animation: menu-morph-in 160ms var(--ease-out-quint) both;
+}
+
+.menu-morph[data-state="closed"] {
+  animation: menu-morph-out 110ms ease-in both;
+}
+
+@keyframes menu-morph-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes menu-morph-out {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+/* A chevron that turns over when its menu opens. */
+.chevron-turn {
+  transition: transform 260ms var(--ease-spring);
+}
+
+[data-state="open"] > .chevron-turn,
+[aria-expanded="true"] .chevron-turn {
+  transform: rotate(180deg);
+}
+
+/* A tick that draws itself (path with pathLength="1"), and a box that pops as it is ticked. */
+.drawn-check path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 300ms var(--ease-out-quint) 40ms;
+}
+
+.drawn-check[data-drawn="true"] path {
+  stroke-dashoffset: 0;
+}
+
+.drawn-check[data-draw-in][data-drawn="true"] path {
+  animation: draw-in 460ms var(--ease-out-quint) 80ms both;
+}
+
+@keyframes draw-in {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.check-pop[data-checked="true"] {
+  animation: check-pop 320ms var(--ease-spring);
+}
+
+@keyframes check-pop {
+  0% {
+    transform: scale(0.7);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* A pill that slides under the active tab (use-sliding-indicator.ts). */
+.sliding-indicator {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  transition:
+    transform 340ms var(--ease-spring),
+    width 340ms var(--ease-spring),
+    height 340ms var(--ease-spring),
+    opacity 160ms ease-out;
+}
+
+.sliding-indicator[data-instant] {
+  transition: none;
+}
+
+/* Text that swaps with a blur: the old line leaves upward, the new one rises in. */
+.text-swap-in {
+  animation: text-swap-in 360ms var(--ease-out-quint) both;
+}
+
+@keyframes text-swap-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.45em);
+    filter: blur(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roll-digit::after,
+  .chevron-turn,
+  .drawn-check path,
+  .sliding-indicator {
+    transition: none !important;
+  }
+
+  .menu-morph[data-state],
+  .menu-morph[data-state] [role],
+  .check-pop[data-checked="true"],
+  .drawn-check path,
+  .text-swap-in {
+    animation: none !important;
+  }
+}
+
+/* The phone menu's bottom sheet (mobile-menu.tsx): it rises with a soft overshoot and sinks back on close. */
+.mobile-menu-sheet {
+  max-height: min(88dvh, 100%);
+  transform: translateY(calc(100% + 24px));
+  transition: transform 460ms cubic-bezier(0.32, 1.18, 0.4, 1);
+  will-change: transform;
+}
+
+.mobile-menu-sheet[data-shown="true"] {
+  transform: translateY(var(--sheet-drag, 0px));
+}
+
+.mobile-menu-sheet-dragging {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-menu-sheet {
+    transition: opacity 200ms ease-out;
+  }
+}
+
+/* A small thing that arrives with a spring (count badges, a search's clear button). */
+.count-pop {
+  animation: count-pop 380ms var(--ease-spring) both;
+}
+
+@keyframes count-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
+/* Cleared search text: each word blurs and lifts away in turn. */
+.word-dissolve {
+  animation: word-dissolve 420ms var(--ease-out-quint) both;
+  animation-delay: calc(min(var(--i, 0), 8) * 40ms);
+}
+
+@keyframes word-dissolve {
+  to {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translateY(-6px) scale(1.04);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .count-pop,
+  .word-dissolve {
+    animation: none !important;
+  }
+
+  .word-dissolve {
+    opacity: 0;
+  }
+}
+
+/* Ask AI's reply as it is written: each new word rises out of a soft blur, so the text grows like a stream. */
+.ask-word-in {
+  animation: ask-word-in 460ms var(--ease-out-quint) both;
+}
+
+@keyframes ask-word-in {
+  from {
+    opacity: 0;
+    filter: blur(5px);
+    transform: translateY(0.3em);
+  }
+}
+
+/* Inline-block so the word can rise; a long address or link still wraps inside the reply's width. */
+.ask-word-in {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask-word-in {
+    animation: none;
+  }
+}
+
+/*
+ * The send button's rest light (lib/motion/distortion-wave.ts `WAVE_REST_CLASS`): a still, faint pool of Avana cyan
+ * behind it, pre-blurred in its gradient. On a phone it glows from the pinned bottom bar; on desktop inside the card.
+ * It fades out while the button's wave lifts it up the surface (`data-wave-lift`), and back in when the button is
+ * ready again (a rejected wallet request).
+ */
+.wave-rest {
+  position: relative;
+  isolation: isolate;
+}
+
+.wave-rest::after {
+  content: "";
+  position: absolute;
+  inset: -110% -8% -55%;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse closest-side,
+    hsl(var(--brand) / 0.19),
+    hsl(var(--brand) / 0.08) 45%,
+    hsl(var(--brand) / 0.025) 75%,
+    transparent
+  );
+  animation: wave-rest-in 500ms ease-out backwards;
+  transition: opacity 260ms ease-out;
+}
+
+.dark .wave-rest::after {
+  background: radial-gradient(
+    ellipse closest-side,
+    hsl(var(--brand) / 0.3),
+    hsl(var(--brand) / 0.12) 45%,
+    hsl(var(--brand) / 0.035) 75%,
+    transparent
+  );
+}
+
+.wave-rest[data-wave-lift]::after {
+  opacity: 0;
+}
+
+@keyframes wave-rest-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wave-rest::after {
+    animation: none;
+    transition: none;
+  }
+}
+
+/*
+ * Border beam: a soft light in Avana's cyan that runs round a box while it works (Ask AI's box while it answers, a
+ * main button while the wallet confirms). Set data-beam="on" to run it; the box keeps its own radius.
+ */
+@property --beam-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.beam-border {
+  position: relative;
+  isolation: isolate;
+}
+
+.beam-border::before,
+.beam-border::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 400ms ease-out;
+  background: conic-gradient(
+    from var(--beam-angle),
+    transparent 0deg,
+    transparent 210deg,
+    hsl(191 100% 78% / 0.9) 280deg,
+    hsl(var(--brand)) 330deg,
+    transparent 360deg
+  );
+  animation: beam-spin 2.6s linear infinite paused;
+}
+
+/* The line itself, cut to the border. */
+.beam-border::before {
+  padding: 1.5px;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+/* Its glow, behind the box. */
+.beam-border::after {
+  z-index: -1;
+  filter: blur(10px);
+}
+
+.beam-border[data-beam="on"]::before {
+  opacity: 1;
+  animation-play-state: running;
+}
+
+.beam-border[data-beam="on"]::after {
+  opacity: 0.45;
+  animation-play-state: running;
+}
+
+@keyframes beam-spin {
+  to {
+    --beam-angle: 360deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .beam-border::before,
+  .beam-border::after {
+    animation: none;
+  }
+}
+
+/* A toast drops in from above with a soft overshoot (testnet-funding-toast.tsx). */
+.toast-in {
+  animation: toast-in 420ms cubic-bezier(0.32, 1.25, 0.45, 1) both;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.96);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-in {
+    animation: none;
+  }
+}
+
+/*
+ * Arabic: a figure keeps its own direction ("-$22.74", "999.78 → 0.00"), while a cell holding Arabic words stays
+ * right to left (its first letter decides).
+ */
+[dir="rtl"] :is(.tabular-nums, .font-data) {
+  unicode-bidi: plaintext;
 }

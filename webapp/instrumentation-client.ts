@@ -6,6 +6,8 @@
 // `Sentry.init` (and its options) live in `app/lib/monitoring/sentry-client.ts` and run once
 // the page is idle. Early errors are buffered and forwarded, so coverage is unchanged.
 
+import { initBotId } from "botid/client/core"
+import { BOTID_PROTECTED_ROUTES } from "@/lib/botid-protected-routes"
 import {
   onRouterTransitionStart as forwardRouterTransitionStart,
   scheduleSentryLoad,
@@ -16,5 +18,12 @@ import {
 ;(globalThis as { __zod_globalConfig?: { jitless?: boolean } }).__zod_globalConfig ??= { jitless: true }
 
 scheduleSentryLoad()
+
+// Vercel BotID: an invisible check (no puzzle) on the routes in BOTID_PROTECTED_ROUTES, whose handlers ask BotID
+// before acting. Only on a Vercel build: elsewhere BotID's script is not served, so a guarded request would fail.
+// BotID's own client does nothing under `next dev`.
+if (process.env.NEXT_PUBLIC_AVANA_HOSTED_BUILD === "1") {
+  initBotId({ protect: BOTID_PROTECTED_ROUTES.map((route) => ({ ...route })) })
+}
 
 export const onRouterTransitionStart = forwardRouterTransitionStart

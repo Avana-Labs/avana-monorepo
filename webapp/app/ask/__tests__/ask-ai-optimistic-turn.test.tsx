@@ -95,7 +95,8 @@ describe("Ask AI optimistic turn", () => {
           id: "message-test",
           role: "user",
           text: "How much can I borrow?",
-          _creationTime: 1,
+          // Asked just now: the line counts from the question and says "Still thinking…" after 9 s.
+          _creationTime: Date.now(),
           status: "success",
         },
       ],

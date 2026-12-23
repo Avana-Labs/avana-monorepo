@@ -7,10 +7,13 @@ import Link from "next/link"
 import { ActionPageClient } from "@/app/components/action-page/action-page-client"
 import { SwapPageClient } from "@/app/swap/swap-page-client"
 import type { ActionKind, ActionProduct } from "@/app/lib/action-system/contracts"
+import { AvanaIdentityContext } from "@/app/lib/avana-session/avana-sessions-context"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { Dialog } from "@/components/ui/dialog"
 import { SheetContent } from "@/components/ui/sheet"
 import { ActionInSheetContext } from "@/app/components/action-page/action-page-shell"
+import { primaryCtaClass } from "@/app/components/action-page/action-cta"
+import { useTransactAccessCta } from "@/app/lib/transact-access"
 import { parseUmbrellaAsset, umbrellaProposalHref, umbrellaProposalTarget } from "@/app/lib/umbrella/tab-param"
 import { UmbrellaStakeCard, umbrellaCardAvailable } from "@/app/umbrella/umbrella-stake-card"
 import {
@@ -53,8 +56,21 @@ export const AskAIProposalPanelContext = createContext<((proposal: AskAIProposal
 /** Closes the panel's action preview (a spoken or typed "no" or "cancel"). */
 export const AskAIProposalPanelCloseContext = createContext<(() => void) | null>(null)
 
-/** The prefilled action card (or Swap form) for a proposal: in the dialog and in the panel. */
+/**
+ * The prefilled action card (or Swap form) for a proposal: in the dialog and in the panel. Each card reads the
+ * wallet's sessions, which a chain visitor without a wallet session does not have mounted: there it asks for a wallet
+ * instead of taking the page down (an earlier conversation reopened with a Borrow card, 22 Dec live Sepolia check).
+ */
 export function AskAIProposalPreview({ proposal }: { proposal: AskAIProposal }) {
+  const { t } = useTranslation()
+  if (useContext(AvanaIdentityContext) === null) {
+    return (
+      <div className="flex flex-col items-start gap-3 px-2 py-2" data-testid="ask-ai-proposal-connect">
+        <p className="mb-0 text-[13px] leading-5 text-muted-foreground">{t("Connect a wallet first.")}</p>
+        <ConnectWalletButton />
+      </div>
+    )
+  }
   if (proposal.type === "action" && proposal.product === "umbrella") {
     const { tab, asset } = umbrellaProposalTarget(proposal)
     return <UmbrellaStakeCard tab={tab} asset={parseUmbrellaAsset(asset)} amount={proposal.amount} />
@@ -72,6 +88,20 @@ export function AskAIProposalPreview({ proposal }: { proposal: AskAIProposal }) 
       initialAmount={proposal.amount}
       initialLeverage={proposal.leverage}
     />
+  )
+}
+
+/**
+ * The app's own connect step under "Connect a wallet first.", as the Activity page shows it: the reply had no way to
+ * connect (23 Dec review).
+ */
+function ConnectWalletButton() {
+  const { t } = useTranslation()
+  const cta = useTransactAccessCta()
+  return (
+    <Link href={cta.href} onClick={cta.onClick} className={primaryCtaClass({ size: "compact", className: "px-5" })}>
+      {t(cta.label ?? "Connect wallet")}
+    </Link>
   )
 }
 
@@ -104,7 +134,15 @@ const SENT = '[data-testid="action-processing-stage"], [data-testid="action-succ
  * receipt's "View in portfolio". Stops once the action is sent, or after `tries` looks (~20 s) with nothing to press.
  * Returns a function that stops it.
  */
-export function confirmThroughCard(scope: () => Element | null, { tries = 80, everyMs = 250 } = {}) {
+export function confirmThroughCard(
+  scope: () => Element | null,
+  {
+    tries = 80,
+    everyMs = 250,
+    // Off, a `warning` button (an action with a stated risk) is left for the user to press.
+    allowWarning = true,
+  }: { tries?: number; everyMs?: number; allowWarning?: boolean } = {},
+) {
   let pressedForm = false
   let pressedReview = false
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -114,7 +152,7 @@ export function confirmThroughCard(scope: () => Element | null, { tries = 80, ev
     const review = root?.querySelector('[data-testid="action-review-stage"]')
     const button = root?.querySelector<HTMLButtonElement>('button[data-testid="action-footer-primary"]')
     const look = button?.dataset.look
-    const ready = Boolean(button) && !button!.disabled && button!.getAttribute("aria-busy") !== "true" && (look === "ready" || look === "warning")
+    const ready = Boolean(button) && !button!.disabled && button!.getAttribute("aria-busy") !== "true" && (look === "ready" || (allowWarning && look === "warning"))
     if (ready && review && !pressedReview) {
       pressedReview = true
       button!.click()

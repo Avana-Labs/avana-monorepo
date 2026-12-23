@@ -49,7 +49,7 @@ export function HealthFactorPositionBar({
   const hasValue = displayValue != null && !Number.isNaN(displayValue) && activeHealthFactorZoneIndex(displayValue) >= 0
 
   return (
-    <div className={cn("relative rounded-full", trackClassName, heightClassName, className)}>
+    <div dir="ltr" className={cn("relative rounded-full", trackClassName, heightClassName, className)}>
       {hasValue ? (
         <>
           <div
@@ -129,7 +129,7 @@ export function ActionHealthFactorBar({
 
       <HealthFactorPositionBar value={value} className="mt-1" />
 
-      <div className="flex items-center justify-between text-[12px] font-medium text-muted-foreground">
+      <div dir="ltr" className="flex items-center justify-between text-[12px] font-medium text-muted-foreground">
         {HF_ZONES.map((zone, index) => (
           <span
             key={zone.id}

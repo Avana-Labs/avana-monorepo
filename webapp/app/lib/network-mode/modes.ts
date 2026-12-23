@@ -155,10 +155,10 @@ export function networkModeOfMarketSlug(slug: string): NetworkModeId | null {
 const MODE_SCOPED_ROUTES = [
   "/actions/",
   "/borrow/assets/",
-  "/borrow/markets/",
-  "/lend/markets/",
+  "/borrow/collateral/",
+  "/earn/assets/",
   "/loop/markets/",
-  "/transactions/",
+  "/activity/",
 ]
 
 /**
@@ -170,7 +170,9 @@ export function networkSwitchDestination(pathname: string, target: NetworkModeId
   if (pathname.startsWith("/sandbox/")) return target === "sandbox" ? pathname : "/portfolio"
   if (target === "sandbox" && (pathname === "/onboarding" || pathname.startsWith("/onboarding/"))) return "/"
   if (!MODE_SCOPED_ROUTES.some((route) => pathname.startsWith(route))) return pathname
-  // A market of one deployment opens its product's list in the new mode, so the user stays where they were.
-  const product = pathname.match(/^\/(?:actions\/)?(lend|borrow|loop|umbrella|swap)\b/)?.[1]
+  // A market of one deployment opens its product's list in the new mode, so the user stays where they were. A Hub
+  // asset (/earn/assets/<id>) and a deposit (/actions/lend/...) are listed on Earn, at /earn.
+  const product = pathname.match(/^\/(?:actions\/)?(lend|earn|borrow|loop|umbrella|swap)\b/)?.[1]
+  if (product === "lend") return "/earn"
   return product ? `/${product}` : "/portfolio"
 }

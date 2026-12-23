@@ -1,5 +1,6 @@
 "use client"
 
+import { shortAddress } from "@/app/lib/short-address"
 import { useSyncExternalStore } from "react"
 import { Check, LoaderCircle } from "@/app/components/icons"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
@@ -22,7 +23,7 @@ export const ONE_TIME_TOOLTIP = "Tokens need this once per wallet. Later actions
 /** The prefix and text of one wallet prompt, e.g. "One-time setup" · "Reset USDT allowance". */
 export function walletStepLabel(step: WalletStep, actionLabel: string, t: Translate): { prefix: string; text: string } {
   // A token without a known symbol is named by its short address.
-  const symbol = step.symbol ?? (step.token ? `${step.token.slice(0, 6)}…${step.token.slice(-4)}` : "")
+  const symbol = step.symbol ?? (step.token ? shortAddress(step.token) : "")
   switch (step.kind) {
     case "reset":
       return { prefix: t("One-time setup"), text: t("Reset {symbol} allowance").replace("{symbol}", symbol) }

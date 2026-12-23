@@ -52,7 +52,7 @@ const HOW_IT_WORKS: Record<HowItWorksTopic, HowItWorksContent> = {
       },
       {
         heading: "Rewards",
-        body: "Reward emissions and the current staking target determine the estimated reward APR. Rewards vary with stake and configuration, and can be claimed separately.",
+        body: "Reward emissions and the current staking target determine the estimated reward APY. Rewards vary with stake and configuration, and can be claimed separately.",
       },
       {
         heading: "Cooldown and withdrawal",
@@ -63,19 +63,19 @@ const HOW_IT_WORKS: Record<HowItWorksTopic, HowItWorksContent> = {
   lend: {
     title: "How Lending works",
     intro:
-      "Supplying (lending) an asset earns you yield paid by borrowers. Your deposit joins a shared liquidity pool and starts earning immediately.",
+      "Depositing an asset earns you yield paid by borrowers. Your deposit joins a shared liquidity pool and starts earning immediately.",
     sections: [
       {
         heading: "How you earn",
-        body: "Borrowers pay interest on what they borrow, and that interest flows to suppliers. The supply APY moves with utilization — the more of the pool that's borrowed, the higher the rate.",
+        body: "Borrowers pay interest on what they borrow, and that interest flows to depositors. The deposit APY moves with utilization — the more of the pool that's borrowed, the higher the rate.",
       },
       {
         heading: "Access to your funds",
-        body: "You can withdraw supplied assets whenever there is available (un-borrowed) liquidity in the market. High utilization can temporarily limit how much you can pull out until borrowers repay.",
+        body: "You can withdraw deposited assets whenever there is available (un-borrowed) liquidity in the market. High utilization can temporarily limit how much you can pull out until borrowers repay.",
       },
       {
         heading: "Risks",
-        body: "Lending carries smart-contract, oracle, and liquidity risk. Rates and available liquidity change with market demand — only supply amounts you're comfortable keeping deployed.",
+        body: "Depositing carries smart-contract, oracle, and liquidity risk. Rates and available liquidity change with market demand — only deposit amounts you're comfortable keeping deployed.",
       },
     ],
   },
@@ -126,7 +126,7 @@ export function HowItWorks({ topic, className }: { topic: HowItWorksTopic; class
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[min(620px,calc(100dvh-96px))] w-full max-w-[600px] gap-0 overflow-hidden rounded-radius-xl border-border bg-background p-0 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:w-[calc(100vw-24px)] [&>button]:right-3.5 [&>button]:top-3.5 [&>button]:rounded-full">
+        <DialogContent className="max-md:flex max-md:flex-col max-h-[min(620px,calc(100dvh-96px))] w-full max-w-[600px] gap-0 overflow-hidden rounded-radius-xl border-border bg-background p-0 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:w-[calc(100vw-24px)] [&>button]:right-3.5 [&>button]:top-3.5 [&>button]:rounded-full">
           <div className="border-b border-border px-5 py-4 pr-12">
             <DialogTitle className="text-[18px] font-semibold tracking-[-0.02em] text-foreground">
               {content.title}
@@ -136,7 +136,7 @@ export function HowItWorks({ topic, className }: { topic: HowItWorksTopic; class
             </DialogDescription>
           </div>
 
-          <div className="max-h-[min(460px,calc(100dvh-220px))] space-y-4 overflow-y-auto px-5 py-4">
+          <div className="max-h-[min(460px,calc(100dvh-220px))] space-y-4 overflow-y-auto px-5 py-4 max-md:min-h-0 max-md:max-h-none max-md:flex-1">
             {content.sections.map((section) => (
               <div key={section.heading}>
                 <div className="text-[14px] font-semibold text-foreground">{section.heading}</div>

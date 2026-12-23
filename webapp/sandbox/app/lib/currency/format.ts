@@ -37,7 +37,7 @@ export function formatCompactCurrency(usd: number, ctx: CurrencyContext): string
   const value = convertFromUsd(usd, ctx)
   const abs = Math.abs(value)
   const sign = value < 0 ? "-" : ""
-  const mantissa = (n: number) => formatNumber(n, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+  const mantissa = (n: number) => formatNumber(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   if (abs >= 1_000_000_000) return `${sign}${ctx.symbol}${mantissa(abs / 1_000_000_000)}B`
   if (abs >= 1_000_000) return `${sign}${ctx.symbol}${mantissa(abs / 1_000_000)}M`
   if (abs >= 1_000) return `${sign}${ctx.symbol}${mantissa(abs / 1_000)}K`

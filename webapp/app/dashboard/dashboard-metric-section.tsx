@@ -11,7 +11,7 @@ import { formatUsdExact } from "@/app/lib/borrow-market-rows"
 import { formatHealthFactor } from "@/app/lib/data/borrow-domain"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import type { BorrowBalanceMetrics, LendBalanceMetrics, LoopBalanceMetrics } from "./dashboard-tab-metrics"
-import { fixedDigits, formatPercent } from "@/app/lib/format"
+import { formatMultiple, formatPercent } from "@/app/lib/format"
 
 const MASK = "••••"
 
@@ -181,7 +181,7 @@ export function DashboardLendPerformanceSection({
 
   const items: MetricItem[] = [
     {
-      label: t("Total Supplied"),
+      label: t("Total Deposited"),
       value: m(formatUsdExact(metrics.totalSuppliedUsd)),
       description: t("Total assets currently supplied and earning yield"),
     },
@@ -203,7 +203,7 @@ export function DashboardLendPerformanceSection({
       ) : (
         MASK
       ),
-      description: t("Supply interest accruing in real time across your lending positions (excludes protocol rewards)"),
+      description: t("Deposit interest accruing in real time across your lending positions (excludes protocol rewards)"),
     },
     {
       label: t("Yield Generated"),
@@ -253,7 +253,7 @@ export function DashboardLendPerformanceSection({
 
 function formatLeverage(value: number) {
   if (!Number.isFinite(value) || value <= 0) return "—"
-  return `${fixedDigits(value, 2)}x`
+  return formatMultiple(value)
 }
 
 /** Wallet-level Loop Balance, aggregated across every loop on the wallet. */

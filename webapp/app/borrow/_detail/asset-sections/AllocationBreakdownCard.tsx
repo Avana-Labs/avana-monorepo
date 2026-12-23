@@ -1,7 +1,9 @@
 "use client"
 
 import { fixedDigits } from "@/app/lib/format"
+import { formatLtvPct } from "@/app/lib/borrow-market-rows"
 import { poolSymbolsFromId, readablePoolName } from "@/app/lib/pool-names"
+import { feeTierLabel } from "@/app/lib/borrow-system/fee-tier"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
@@ -60,6 +62,70 @@ function marketHrefForAllocationRow(assetId: string, rowId: string) {
   return borrowMarketDetailPath(poolIdFromAllocationRow(assetId, rowId))
 }
 
+/**
+ * The pair's two symbols from a pair name ("USDC / GHO") or a manifest id ("univ4-USDC-USDe-100",
+ * "uni-loop-cbBTC-WBTC-500"): every id part with a capital letter is a token, so mixed-case symbols (USDe, cbBTC,
+ * wstETH) read too, where `poolSymbolsFromId` keeps only all-caps ones and left "univ4-USDC-USDe-100" raw.
+ */
+export function allocationPairSymbols(name: string): [string, string] | null {
+  if (name.includes("/")) return poolSymbolsFromId(name)
+  const parts = name
+    .split("-")
+    .filter((part) => /^[A-Za-z][A-Za-z0-9.+]*$/.test(part) && part !== part.toLowerCase())
+  return parts.length >= 2 ? [parts[0]!, parts[1]!] : null
+}
+
+/** "Uniswap v4", kept; a label written all in lower case ("ethereum") starts with a capital. */
+function displayLabel(label: string | undefined): string {
+  const text = label?.trim() ?? ""
+  return text && text === text.toLowerCase() ? text.charAt(0).toUpperCase() + text.slice(1) : text
+}
+
+type FoldableRow = AssetDetail["allocation"][number]
+
+/**
+ * One row per pair (Josue, 22 Dec: 42 rows, "USDC / GHO" six times, raw "univ4-USDC-USDe-100"): a pair's bands and
+ * fee tiers on this Spoke fold into one row, as the Borrow list folds them. Its share and value add up; its collateral
+ * factor is its best band's, as the list's LTV; it opens its largest pool; its fee tiers read lowest first.
+ */
+export function foldAllocationRows(rows: readonly FoldableRow[]): Array<FoldableRow & { rowIds: string[] }> {
+  const groups = new Map<string, FoldableRow[]>()
+  for (const row of rows) {
+    const symbols = allocationPairSymbols(row.poolName)
+    const key = symbols ? symbols.map((symbol) => symbol.toUpperCase()).sort().join("/") : `row:${row.id}`
+    groups.set(key, [...(groups.get(key) ?? []), row])
+  }
+  return [...groups.values()].map((group) => {
+    const lead = [...group].sort((a, b) => b.valueUsd - a.valueUsd || b.sharePct - a.sharePct)[0]!
+    // A listing name ("GHO / USDC") over one read out of a manifest id.
+    const named = group.find((row) => row.poolName.includes("/"))
+    const symbols = allocationPairSymbols(named?.poolName ?? lead.poolName)
+    const poolName = named
+      ? readablePoolName(named.poolName)
+      : symbols
+        ? `${symbols[0]} / ${symbols[1]}`
+        : readablePoolName(lead.poolName)
+    const fees = new Map<string, number>()
+    for (const row of group) {
+      const label = row.feeTier ?? feeTierLabel({ name: row.poolName })
+      if (label) fees.set(label, Number.parseFloat(label))
+    }
+    const feeTier = [...fees.entries()].sort((a, b) => a[1] - b[1]).map(([label]) => label).join(" · ")
+    const cfs = group.map((row) => row.collateralFactorPct).filter((cf): cf is number => cf !== undefined)
+    return {
+      ...lead,
+      poolName,
+      venueLabel: displayLabel(lead.venueLabel || group.find((row) => row.venueLabel)?.venueLabel),
+      ...(symbols ? { visuals: [tokenVisual(symbols[0]), tokenVisual(symbols[1])] as FoldableRow["visuals"] } : {}),
+      ...(feeTier ? { feeTier } : {}),
+      ...(cfs.length > 0 ? { collateralFactorPct: Math.max(...cfs) } : {}),
+      sharePct: group.reduce((sum, row) => sum + row.sharePct, 0),
+      valueUsd: group.reduce((sum, row) => sum + row.valueUsd, 0),
+      rowIds: group.map((row) => row.id),
+    }
+  })
+}
+
 /** A token's bubble visual with its real icon. */
 function tokenVisual(symbol: string) {
   const meta = getTokenIconMeta(symbol)
@@ -82,7 +148,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
   const shownPhoneFigure = phoneFigure === "wallet" && !wallet.connected ? "allocation" : phoneFigure
   const phoneFigures = [
     { id: "allocation" as const, label: t("Allocation") },
-    { id: "cf" as const, label: t("Collateral Factor") },
+    { id: "cf" as const, label: t("Max LTV") },
     ...(wallet.connected ? [{ id: "wallet" as const, label: t("Wallet balance") }] : []),
   ]
 
@@ -107,23 +173,21 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
 
   const rows = useMemo(() => {
     const direction = sortDirection === "asc" ? 1 : -1
-    return [...detail.allocation]
+    return foldAllocationRows(detail.allocation)
       .map((row) => {
         const poolId = poolIdFromAllocationRow(detail.row.id, row.id)
-        // Pool ids can reach this table unformatted ("univ4-loop-USDC-USDT"): show the pair and its token icons.
-        const symbols = poolSymbolsFromId(row.poolName)
+        const poolIds = row.rowIds.map((rowId) => poolIdFromAllocationRow(detail.row.id, rowId))
+        const cfs = poolIds.map((id) => collateralFactorByPoolId.get(id)).filter((cf): cf is number => cf !== undefined)
         return {
           ...row,
-          poolName: readablePoolName(row.poolName),
           // A row's own visuals without an icon take the token's icon by symbol, so no pair shows bare letters.
-          visuals: symbols
-            ? ([tokenVisual(symbols[0]), tokenVisual(symbols[1])] as typeof row.visuals)
-            : (row.visuals.map((visual) =>
-                visual.iconUrl || !visual.symbol ? visual : { ...visual, ...tokenVisual(visual.symbol) },
-              ) as typeof row.visuals),
+          visuals: row.visuals.map((visual) =>
+            visual.iconUrl || !visual.symbol ? visual : { ...visual, ...tokenVisual(visual.symbol) },
+          ) as typeof row.visuals,
           poolId,
+          poolIds,
           href: marketHrefForAllocationRow(detail.row.id, row.id),
-          collateralFactorPct: collateralFactorByPoolId.get(poolId) ?? 0,
+          collateralFactorPct: cfs.length > 0 ? Math.max(...cfs) : (row.collateralFactorPct ?? 0),
         }
       })
       .sort((a, b) => {
@@ -149,12 +213,12 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
   }
 
   return (
-    <section id={id} aria-label={t("Supported Collateral")} className="space-y-5">
+    <section id={id} aria-label={t("Supported collateral")} className="space-y-5">
       <div className="flex items-center gap-1.5">
         <h2 className={SECTION_TITLE_CLASS}>
-          {t("Supported Collateral")}
+          {t("Supported collateral")}
         </h2>
-        <ActionMetricHelp text={helpText} topic="Supported Collateral" />
+        <ActionMetricHelp text={helpText} topic="Supported collateral" />
       </div>
 
       {rows.length === 0 ? (
@@ -189,7 +253,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                     aria-sort={tableAriaSort(sortKey === "cf", sortDirection)}
                   >
                     <SortHeaderButton
-                      label={t("Collateral Factor")}
+                      label={t("Max LTV")}
                       active={sortKey === "cf"}
                       direction={sortDirection}
                       onClick={() => toggleSort("cf")}
@@ -252,11 +316,11 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                       </td>
                       <PhoneFigureColumnCell className={DETAIL_CELL_CLASS}>
                         {shownPhoneFigure === "wallet" ? (
-                          <WalletBalanceCell usd={wallet.lpUsd(row.poolId)} />
+                          <WalletBalanceCell usd={wallet.lpUsd(row.poolIds)} />
                         ) : (
                           <span className={DETAIL_FIGURE_CLASS}>
                             {shownPhoneFigure === "cf"
-                              ? `${Math.round(row.collateralFactorPct)}%`
+                              ? formatLtvPct(row.collateralFactorPct)
                               : `${fixedDigits(row.sharePct, 2)}%`}
                           </span>
                         )}
@@ -269,7 +333,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                           "px-2 text-right max-sm:hidden",
                         )}
                       >
-                        {Math.round(row.collateralFactorPct)}%
+                        {formatLtvPct(row.collateralFactorPct)}
                       </td>
                       <td
                         className={cn(
@@ -283,7 +347,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                       </td>
                       {wallet.connected ? (
                         <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_LAST_CLASS, "pl-2 pr-4 text-right max-sm:hidden")}>
-                          <WalletBalanceCell usd={wallet.lpUsd(row.poolId)} />
+                          <WalletBalanceCell usd={wallet.lpUsd(row.poolIds)} />
                         </td>
                       ) : null}
                     </tr>

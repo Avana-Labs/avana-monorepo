@@ -10,12 +10,13 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (
 afterEach(cleanup)
 
 describe("public asset hero data", () => {
-  it("renders the server-provided live feed without a wallet session", () => {
+  it("leads with the Spoke's own server-provided borrowed feed without a wallet session", () => {
     const detail = {
       id: "usdc", hero: { symbol: "USDC" }, heroMetric: { series: {} },
-      heroFeed: { headlineValue: "$1,234 live supply" },
+      heroFeed: { headlineValue: "$1,234 Hub supply" },
+      heroBorrowedFeed: { headlineValue: "$567 borrowed by this Spoke" },
     } as unknown as AssetDetail
     render(<AssetHero detail={detail} hideIdentity />)
-    expect(screen.getByText("$1,234 live supply")).toBeInTheDocument()
+    expect(screen.getByText("$567 borrowed by this Spoke")).toBeInTheDocument()
   })
 })

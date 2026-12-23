@@ -16,3 +16,12 @@ export function tokenDisplayName(symbol: string): string | undefined {
   const key = symbol.trim().toUpperCase()
   return nameMap().get(key) ?? getRegistryToken(key)?.name
 }
+
+/**
+ * The name a market row shows for its token: the catalog's name (Aave's, e.g. "Coinbase BTC") whenever the catalog
+ * knows the symbol, so a chain or listing that names a token by its ticker ("cbBTC") or differently still reads the
+ * same as everywhere else; otherwise the given name, then the ticker.
+ */
+export function marketTokenName(symbol: string, given?: string): string {
+  return tokenDisplayName(symbol) ?? (given?.trim() || symbol)
+}

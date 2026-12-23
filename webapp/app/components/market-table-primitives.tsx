@@ -136,7 +136,8 @@ export function PhoneFigureMenu<K extends string>({
           onChange={onChange}
           label={t("Figure shown")}
           testId="phone-figure-menu"
-          triggerClassName="min-w-0 max-w-full gap-1 rounded-sm text-right text-inherit"
+          // A 32px touch area like the sort headers beside it (drawn 18px tall).
+          triggerClassName="tap-area-y relative min-w-0 max-w-full gap-1 rounded-sm text-right text-inherit [--tap-min:32px]"
           trigger={
             <>
               <span className="truncate">{options.find((option) => option.id === value)?.label}</span>
@@ -353,7 +354,7 @@ export function HoverActionGroup({
 }) {
   // Always visible on desktop, but faded at rest (both chips share the muted
   // fill) so the row stays calm; hovering (or keyboard focus) fades them to full
-  // opacity while the primary chip morphs to the brand fill.
+  // opacity while the primary chip morphs to the brand fill. Kept as designed (Josue, 23 Dec: revert the T13 change).
   return (
     <div
       className={cn(

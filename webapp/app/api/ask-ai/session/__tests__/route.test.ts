@@ -1,20 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import {
-  ASK_AI_GUEST_COOKIE,
-  MINT_THROTTLE_MAX,
-  allowGuestMint,
-  guestMintDecision,
-  readAskGuestId,
-  readClientIp,
-  resetGuestMintThrottle,
-} from "../route-utils"
+import { ASK_AI_GUEST_COOKIE, readAskGuestId, readClientIp, recordGuestOrigin } from "../route-utils"
+
+const mutation = vi.fn()
+vi.mock("convex/browser", () => ({
+  ConvexHttpClient: class {
+    mutation = mutation
+  },
+}))
+vi.mock("@/app/lib/siwe/jwt", () => ({
+  mintAskGuestJwt: (id: string) => `jwt-for-${id}`,
+  resolveIssuer: (origin: string) => origin,
+}))
+vi.mock("../../../_lib/bot-check", () => ({ rejectBots: async () => null }))
 
 vi.spyOn(console, "error").mockImplementation(() => undefined)
 
 describe("Ask AI durable guest identity", () => {
   it("reuses a valid durable guest cookie", () => {
     const id = "123e4567-e89b-42d3-a456-426614174000"
-    expect(readAskGuestId(`theme=dark; ${ASK_AI_GUEST_COOKIE}=${id}; locale=en`)).toBe(id)
+    expect(readAskGuestId(`theme=dark; ${ASK_AI_GUEST_COOKIE}=${id}; locale=en`, null)).toBe(id)
   })
 
   it.each([
@@ -22,49 +26,17 @@ describe("Ask AI durable guest identity", () => {
     "",
     `${ASK_AI_GUEST_COOKIE}=not-a-uuid`,
     `${ASK_AI_GUEST_COOKIE}=123e4567-e89b-12d3-a456-426614174000`,
-  ])("rejects an absent or invalid guest cookie: %s", (cookie) => expect(readAskGuestId(cookie)).toBeNull())
+  ])("rejects an absent or invalid guest cookie: %s", (cookie) => expect(readAskGuestId(cookie, null)).toBeNull())
 })
 
-describe("Ask AI shared guest mint configuration", () => {
+describe("Ask AI guest sessions: no per-IP limit", () => {
   const keys = ["NODE_ENV", "VERCEL", "NEXT_PUBLIC_CONVEX_URL", "CONVEX_RATE_LIMIT_SECRET"] as const
   let saved: Record<string, string | undefined> = {}
   beforeEach(() => {
     saved = Object.fromEntries(keys.map((key) => [key, process.env[key]]))
-    resetGuestMintThrottle()
-    process.env.NODE_ENV = "production"
+    mutation.mockReset()
     process.env.NEXT_PUBLIC_CONVEX_URL = "https://staging.convex.cloud"
-    delete process.env.CONVEX_RATE_LIMIT_SECRET
-  })
-  afterEach(() => {
-    for (const key of keys) {
-      if (saved[key] === undefined) delete process.env[key]
-      else process.env[key] = saved[key]
-    }
-  })
-
-  it("reports the shared limiter as unavailable on a Vercel deployment missing its secret", async () => {
-    process.env.VERCEL = "1"
-    await expect(guestMintDecision("203.0.113.7")).resolves.toBe("unavailable")
-  })
-
-  it("keeps the shared limiter mandatory on Vercel when the backend URL is missing", async () => {
-    process.env.VERCEL = "1"
-    delete process.env.NEXT_PUBLIC_CONVEX_URL
     process.env.CONVEX_RATE_LIMIT_SECRET = "test-secret"
-    await expect(guestMintDecision("203.0.113.7")).resolves.toBe("unavailable")
-  })
-
-  it("falls back to the in-memory limiter for a local production build", async () => {
-    delete process.env.VERCEL
-    await expect(guestMintDecision("203.0.113.7")).resolves.toBe("allowed")
-  })
-})
-
-describe("Ask AI guest session route", () => {
-  const keys = ["NODE_ENV", "VERCEL", "NEXT_PUBLIC_CONVEX_URL", "CONVEX_RATE_LIMIT_SECRET"] as const
-  let saved: Record<string, string | undefined> = {}
-  beforeEach(() => {
-    saved = Object.fromEntries(keys.map((key) => [key, process.env[key]]))
   })
   afterEach(() => {
     for (const key of keys) {
@@ -73,20 +45,43 @@ describe("Ask AI guest session route", () => {
     }
   })
 
-  it("answers 503, not a misleading rate limit, when the limiter is unavailable", async () => {
+  it("files a new guest under its network for the bot guard", async () => {
+    mutation.mockResolvedValue({ ok: true, retryAfterMs: 0 })
+    await recordGuestOrigin("203.0.113.7", "ask-guest:abc")
+    expect(mutation).toHaveBeenCalledWith(expect.anything(), {
+      ip: "203.0.113.7",
+      secret: "test-secret",
+      guestSubject: "ask-guest:abc",
+    })
+  })
+
+  it("records nothing without the backend URL or secret, and never throws", async () => {
+    delete process.env.CONVEX_RATE_LIMIT_SECRET
+    await expect(recordGuestOrigin("203.0.113.7", "ask-guest:abc")).resolves.toBeUndefined()
+    expect(mutation).not.toHaveBeenCalled()
+    process.env.CONVEX_RATE_LIMIT_SECRET = "test-secret"
+    mutation.mockRejectedValue(new Error("Convex down"))
+    await expect(recordGuestOrigin("203.0.113.7", "ask-guest:abc")).resolves.toBeUndefined()
+  })
+
+  it("gives every new session from one network a guest session, even when recording fails", async () => {
     process.env.NODE_ENV = "production"
     process.env.VERCEL = "1"
-    process.env.NEXT_PUBLIC_CONVEX_URL = "https://staging.convex.cloud"
-    delete process.env.CONVEX_RATE_LIMIT_SECRET
+    mutation.mockRejectedValue(new Error("Convex down"))
     const { POST } = await import("../route")
-    const response = await POST(new Request("https://app.avana.cc/api/ask-ai/session", { method: "POST" }))
-    expect(response.status).toBe(503)
+    for (let i = 0; i < 1_000; i++) {
+      const response = await POST(
+        new Request("https://app.avana.cc/api/ask-ai/session", {
+          method: "POST",
+          headers: { "x-vercel-forwarded-for": "203.0.113.7" },
+        }),
+      )
+      expect(response.status).toBe(200)
+    }
   })
 })
 
-describe("Ask AI guest mint throttle", () => {
-  beforeEach(() => resetGuestMintThrottle())
-
+describe("Ask AI client IP", () => {
   it("reads the first client IP from x-forwarded-for", () => {
     const request = new Request("https://example.com", { headers: { "x-forwarded-for": "203.0.113.7, 10.0.0.1" } })
     expect(readClientIp(request)).toBe("203.0.113.7")
@@ -97,20 +92,5 @@ describe("Ask AI guest mint throttle", () => {
       "198.51.100.9",
     )
     expect(readClientIp(new Request("https://example.com"))).toBe("unknown")
-  })
-
-  it("allows new mints up to the per-IP budget then throttles", () => {
-    const now = 1_000_000
-    for (let i = 0; i < MINT_THROTTLE_MAX; i++) expect(allowGuestMint("203.0.113.7", now)).toBe(true)
-    expect(allowGuestMint("203.0.113.7", now)).toBe(false)
-    // A different IP keeps its own independent budget.
-    expect(allowGuestMint("198.51.100.9", now)).toBe(true)
-  })
-
-  it("frees budget once the window elapses", () => {
-    const start = 1_000_000
-    for (let i = 0; i < MINT_THROTTLE_MAX; i++) allowGuestMint("203.0.113.7", start)
-    expect(allowGuestMint("203.0.113.7", start)).toBe(false)
-    expect(allowGuestMint("203.0.113.7", start + 60 * 60 * 1_000 + 1)).toBe(true)
   })
 })

@@ -4,6 +4,7 @@ import { fixedDigits } from "@/app/lib/format"
 import dynamic from "next/dynamic"
 import { useCallback, useMemo, useState, type ReactNode } from "react"
 import { useCurrency } from "@/app/lib/currency/use-currency"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 import { useMediaQuery } from "@/app/lib/use-media-query"
 import { resolveAvailableRanges, resolveOpeningRange, resolveSeriesChange, resolveSeriesTone, distinctPointCount } from "./chart-data"
@@ -189,8 +190,13 @@ export function MarketHeroChart({
   const [scrub, setScrub] = useState<HeroScrubSample | null>(null)
   // Subscribe so headline / delta / axis re-render when the active currency changes.
   useCurrency()
+  const { t } = useTranslation()
 
-  const points = emptyMessage ? NO_POINTS : feed.rangeData[activeRange]
+  const rangePoints = feed.rangeData[activeRange]
+  // A line that is zero all along (a Spoke nothing was ever borrowed from) is the empty state, not a flat $0 line on a
+  // made-up $0–$6 axis under "$0.00 ▲ $0.00" (B18).
+  const allZero = !renderPlot && rangePoints.length > 0 && rangePoints.every((point) => point.value === 0)
+  const points = emptyMessage || allZero ? NO_POINTS : rangePoints
   const tipValue = points[points.length - 1]?.value ?? feed.rangeData.All.at(-1)?.value ?? 0
 
   // The chart color and the headline delta both follow the active range's
@@ -211,7 +217,11 @@ export function MarketHeroChart({
 
   const deltaAbs = scrub ? displayValue - firstValue : rangeChange.changeAbs
   const deltaPct = scrub ? scrubPct : rangeChange.pct
-  const deltaText = deltaPct == null
+  // A rate's change is its points ("45.20% → 47.30%" reads +2.10%), never also a % of a % (R1#18, 23 Dec 2026).
+  const pointsDelta = feed.valueFormat === "percent"
+  const deltaText = pointsDelta
+    ? `${fixedDigits(Math.abs(deltaAbs), 2)} pp`
+    : deltaPct == null
     ? formatDeltaAbs(deltaAbs)
     : `${formatDeltaAbs(deltaAbs)} (${formatDeltaPct(deltaPct)})`
 
@@ -227,7 +237,7 @@ export function MarketHeroChart({
   const balance = (
     <HeroBalanceDisplay
       value={hideValue ? "••••••••" : valueText}
-      delta={loading ? undefined : deltaText}
+      delta={loading || allZero ? undefined : deltaText}
       deltaPending={loading && loadingLook === "skeleton"}
       deltaTone={tone}
       meta={meta}
@@ -303,6 +313,7 @@ export function MarketHeroChart({
         tone={chartTone ?? (scrub ? tone : rangeTone)}
         formatValue={formatValue}
         formatYAxis={heroAxisFormatter(feed.valueFormat, hideValue)}
+        valueCeiling={pointsDelta ? 100 : undefined}
         onScrubChange={setScrub}
         showAxes={showAxes}
         footerInset={footerOverChart ? HERO_CONTROLS_OVER_CHART_INSET : 0}
@@ -310,7 +321,7 @@ export function MarketHeroChart({
       )}
       {!loading && !renderPlot && (emptyMessage || points.length < 2) ? (
         <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-muted-foreground">
-          {emptyMessage ?? "Not enough history for this range"}
+          {emptyMessage ?? (allZero ? t("No data available yet.") : "Not enough history for this range")}
         </p>
       ) : null}
       {footerOverChart ? footer : null}
@@ -322,10 +333,9 @@ export function MarketHeroChart({
   if (aside) {
     return (
       <div className="grid gap-6 md:grid-cols-[minmax(0,13rem)_minmax(0,1fr)] md:gap-10" data-hero-chart-split="">
-        {/* The left column spans the chart's height: its title starts level with the rail's first title (Portfolio's Hot
-            markets, 6px under the column's top) and its aside ends level with the metric tabs. Stacked on a phone, it
-            is only as tall as its content. */}
-        <div className="flex min-w-0 flex-col md:justify-between md:pt-1.5" data-hero-chart-aside="">
+        {/* The left column's title starts level with the rail's first title (Portfolio's Hot markets, 6px under the
+            column's top); its aside follows the balance 20px below, not pushed down to the metric tabs (Josue, 22 Dec). */}
+        <div className="flex min-w-0 flex-col gap-5 md:pt-1.5" data-hero-chart-aside="">
           <div>
             {asideTitle}
             {balance}
@@ -360,12 +370,14 @@ function ChartMetricSelector({
   onTabChange?: (tab: string) => void
   marks?: Readonly<Record<string, ReactNode>>
 }) {
+  // Marked tabs, and four or more (the Loop page's Deposited · Borrowed · Draw cap · Utilization), never wrap a label.
+  const tight = Boolean(marks) || tabs.length >= 4
   return (
     <div
       className={cn(
         "inline-flex w-fit items-center gap-0.5 rounded-full border border-border bg-background p-0.5",
-        // Marked tabs never wrap a label; where a language's labels outgrow a phone's row, the tabs scroll instead.
-        marks && "min-w-0 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden",
+        // Where a language's labels outgrow a phone's row, the tabs scroll instead.
+        tight && "min-w-0 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden",
       )}
     >
       {tabs.map((tab) => {
@@ -375,12 +387,14 @@ function ChartMetricSelector({
           <button
             key={tab}
             type="button"
+            // Which line the chart draws, for screen readers too (R2#19).
+            aria-pressed={active}
             onClick={() => onTabChange?.(tab)}
             className={cn(
               CHART_TAB_CLASS,
               // A marked tab keeps to its label's width with the mark, so four still fit beside the ranges (on a phone,
               // a notch smaller).
-              mark && "shrink-0 gap-1 whitespace-nowrap px-1.5 max-sm:px-[5px] max-sm:text-[11px]",
+              tight && "shrink-0 gap-1 whitespace-nowrap px-1.5 max-sm:px-[5px] max-sm:text-[11px]",
               active ? "bg-muted text-foreground" : "text-foreground/75 hover:text-foreground",
             )}
           >

@@ -51,14 +51,8 @@ export function PoolPickerDialog({
   const { exact } = useCurrency()
   const { t } = useTranslation()
 
-  const title =
-    mode === "repay"
-      ? t("Select debt position")
-      : mode === "remove"
-        ? t("Select collateral position")
-        : mode === "claim"
-          ? t("Collect fees")
-          : t("Choose collateral")
+  // One label from the card's pill to the dialog it opens, whatever the action.
+  const title = t("Select pool")
   const emptyLabel =
     mode === "repay"
       ? t(STATUS_LINES.pickerNoDebt)
@@ -131,7 +125,8 @@ export function PoolPickerDialog({
               )}
             >
               {known ? <span className={cn("inline-block size-1.5 rounded-full", status.dotClass)} /> : null}
-              {t("HF")} {!known ? "—" : Number.isFinite(hf) ? hf.toFixed(2) : "∞"}
+              {/* The full name, as the action's review rows say it (T12: "HF ∞"). */}
+              {t("Health factor")} {!known ? "—" : Number.isFinite(hf) ? hf.toFixed(2) : "∞"}
             </span>
           )}
         </div>
@@ -157,7 +152,21 @@ export function PoolPickerDialog({
 
         {/* The list is as tall as its rows, up to the box's cap; then it scrolls. */}
         <div className="min-h-0 overflow-y-auto px-2 pb-2 pt-1">
-          {rows.length === 0 ? (
+          {rows.length === 0 && mode === "repay" ? (
+            // Nothing borrowed here to repay. Debt held inside a loop is never listed: Loop's Deleverage or Close repays
+            // it, so the empty list says so and leads there (Josue, 22 Dec: the bare note read as broken).
+            <div className="flex flex-col items-center px-4 pb-6 pt-8 text-center">
+              <p className="text-[15px] font-normal leading-6 text-foreground">{t("No debt to repay here")}</p>
+              <p className="mt-1 text-[13px] leading-5 text-muted-foreground">{t("Debt inside a loop is repaid from Loop.")}</p>
+              <Link
+                href="/loop"
+                onClick={() => onOpenChange(false)}
+                className="mt-4 inline-flex h-9 items-center rounded-full bg-field-bottom px-4 text-[14px] font-normal text-foreground transition-colors hover:bg-hover"
+              >
+                {t("Go to Loop")}
+              </Link>
+            </div>
+          ) : rows.length === 0 ? (
             <p className="px-4 py-10 text-center text-[14px] text-muted-foreground">{emptyLabel}</p>
           ) : null}
           {grouped ? <p className={SECTION_LABEL_CLASS}>{t("Pledged positions")}</p> : null}

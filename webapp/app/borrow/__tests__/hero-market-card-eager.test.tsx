@@ -13,7 +13,7 @@ const visual = (symbol: string) => ({
 })
 const row = (id: string) => ({
   id,
-  href: `/borrow/markets/${id}`,
+  href: `/borrow/collateral/${id}`,
   pool: { visuals: [visual("GHO"), visual("USDC")] } as unknown as BorrowPoolRow,
   title: "GHO / USDC",
   value: "90% LTV",
@@ -32,18 +32,18 @@ it("loads only the first row's icons eagerly at high priority when asked", () =>
 })
 
 // C9: two lines per pool, the pair, then one muted "90% LTV · 4.40% APR" line whose APR names the 24h fee APR in its tooltip.
-it("shows each pool on two fixed-height lines: the pair, then LTV · APR", () => {
-  const pool = { ...row("a"), delta: "4.40% APR", deltaTitle: "Fee APR (24h)", deltaClassName: "text-apy-positive" }
+it("shows each pool on two fixed-height lines: the pair, then LTV · APY", () => {
+  const pool = { ...row("a"), delta: "4.40% APY", deltaTitle: "Fee APY (24h)", deltaClassName: "text-apy-positive" }
   const { getByRole } = render(<HeroMarketCard rows={[pool]} />)
   const link = getByRole("link")
   expect(link).toHaveClass("h-14")
   const lines = [...link.querySelectorAll(":scope > div:last-child > div")]
   expect(lines).toHaveLength(2)
   expect(lines[0]).toHaveTextContent("GHO / USDC")
-  expect(lines[1]).toHaveTextContent("90% LTV·4.40% APR")
+  expect(lines[1]).toHaveTextContent("90% LTV·4.40% APY")
   expect(lines[1]).toHaveClass("text-muted-foreground")
-  const apr = within(lines[1] as HTMLElement).getByText("4.40% APR")
-  expect(apr).toHaveAttribute("title", "Fee APR (24h)")
+  const apr = within(lines[1] as HTMLElement).getByText("4.40% APY")
+  expect(apr).toHaveAttribute("title", "Fee APY (24h)")
   expect(apr).toHaveClass("text-apy-positive")
 })
 

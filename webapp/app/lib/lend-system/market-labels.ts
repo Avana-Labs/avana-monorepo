@@ -1,7 +1,9 @@
-import { isStableSymbol } from "@/app/lib/tokens/stable-symbols"
+import { CATEGORY_CHIPS, categorizeMarket } from "@/app/lib/markets/category"
+import { formatBorrowPairLabel } from "@/app/lib/borrow-market-rows"
 
 type LendMarketMeta = {
-  hubBucket: "Stable" | "Volatile"
+  /** The asset's group as Earn's list files it ("Forex Based"), from the list's own chips. */
+  category: string
   marketTier: string
   issuerHub: string
 }
@@ -51,20 +53,29 @@ function marketTierOf(symbol: string): string {
   return LEND_MARKET_TIERS[symbol.toUpperCase()] ?? "Core"
 }
 
-export function getLendMarketMeta(symbol: string): LendMarketMeta {
-  return { hubBucket: isStableSymbol(symbol) ? "Stable" : "Volatile", marketTier: marketTierOf(symbol), issuerHub: "Core" }
+/**
+ * One category source: an action names an asset's group as the Earn list groups it (`CATEGORY_CHIPS.lend`), so GHO is
+ * "Forex Based" in both (it read "Stable" in the Deposit form, Fable 22 Dec), then the catalog's market tier.
+ */
+function lendCategoryLabel(symbol: string): string {
+  const id = categorizeMarket(symbol)
+  return CATEGORY_CHIPS.lend.find((chip) => chip.id === id)?.label ?? id
 }
 
-/** Dropdown sublabel aligned with lend page hub filters (Stable / Volatile). */
+export function getLendMarketMeta(symbol: string): LendMarketMeta {
+  return { category: lendCategoryLabel(symbol), marketTier: marketTierOf(symbol), issuerHub: "Core" }
+}
+
+/** Dropdown sublabel: the Earn list's group and the market tier ("Forex Based · Prime"). */
 export function formatLendMarketDropdownSublabel(symbol: string) {
   const meta = getLendMarketMeta(symbol)
-  return `${meta.hubBucket} · ${meta.marketTier}`
+  return `${meta.category} · ${meta.marketTier}`
 }
 
-/** Position / review market line (e.g. "ETH · Volatile · Native"). */
+/** Position / review market line (e.g. "GHO · Forex Based · Prime"). */
 export function formatLendMarketValueLabel(symbol: string) {
   const meta = getLendMarketMeta(symbol)
-  return `${symbol} · ${meta.hubBucket} · ${meta.marketTier}`
+  return `${symbol} · ${meta.category} · ${meta.marketTier}`
 }
 
 /** A translation key and the values its placeholders take (each value translated in turn: "Full range"). */
@@ -75,15 +86,20 @@ export type LpPoolLabel = { pair: string; detail: LpDetailText | null }
 
 const WEIGHTS = /^(\d{1,2}(?:\/\d{1,2})+)\s+/
 
-/** "WETH/AAVE" → "WETH / AAVE"; a trailing " LP" goes. */
+/**
+ * "WETH/AAVE" → "WETH / AAVE"; a trailing " LP" goes. The pair reads as the Borrow list, its pool page and search name it
+ * (`formatBorrowPairLabel`: native ETH as WETH), so one pool never reads "weETH / ETH" here and "weETH / WETH" there (R2#18).
+ */
 function spacedPair(name: string): string {
   const bare = name.replace(/\s*\bLP$/i, "").trim()
   if (!bare.includes("/")) return bare
-  return bare
-    .split("/")
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .join(" / ")
+  return formatBorrowPairLabel({
+    name: bare
+      .split("/")
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .join(" / "),
+  })
 }
 
 const FEE = /\d+(?:\.\d+)?%/
@@ -128,7 +144,8 @@ export function lpPoolLabel({
   if (kind && fee) return { pair, detail: { key: "{kind} · {fee}", vars: { kind, fee } } }
   if (kind) return { pair, detail: { key: kind } }
   if (range) return { pair, detail: { key: range } }
-  if (fee) return { pair, detail: { key: fee } }
+  // A fee alone is named (T12: "USDC / MSFTc" read a bare "0.05%").
+  if (fee) return { pair, detail: { key: "{fee} fee", vars: { fee } } }
   return { pair, detail: null }
 }
 

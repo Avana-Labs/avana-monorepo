@@ -16,6 +16,7 @@ import {
 import { emptyLendSystemState } from "@/app/lib/lend-system/market-hydration"
 import { scopedPublicConvexClient } from "@/app/lib/convex/server-client"
 import { shareMarketRead } from "@/app/lib/detail-page/shared-market-read"
+import { withSupplyApyLineFixture } from "@/app/lib/market-fixtures"
 import type { LendPageData } from "./types"
 
 export type LendPageSource = {
@@ -40,7 +41,20 @@ async function lendPageFromState(
   sparklines: (slugs: readonly string[]) => ReturnType<typeof fetchLendSparklines>,
 ): Promise<LendPageData> {
   const page = buildLendPageData(WALLET_ID, state)
-  return withFeaturedSparklines(page, await sparklines(page.featuredSequence))
+  const lines = await sparklines(page.featuredSequence)
+  // A test network's fixture Hub: its stored line was drawn at ~0% usage; it ends at the APY the card shows instead.
+  const shown = Object.fromEntries(
+    Object.entries(lines).map(([id, line]) => {
+      const market = state.markets[id]
+      return [
+        id,
+        market
+          ? withSupplyApyLineFixture(line, { fixture: market.fixture, symbol: market.asset.symbol, supplyApyPct: market.supplyApy * 100 })
+          : line,
+      ]
+    }),
+  )
+  return withFeaturedSparklines(page, shown)
 }
 
 const live = createMarketPageSource({

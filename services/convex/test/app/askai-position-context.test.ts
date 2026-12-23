@@ -119,11 +119,11 @@ describe("computeInterestPerDay", () => {
 })
 
 describe("computeFeePerDay", () => {
-  it("uses the whole-position fee APR when present", () => {
+  it("uses the whole-position fee APY when present", () => {
     expect(computeFeePerDay(ctx).feePerDayUsd).toBeCloseTo(5, 8) // 10000 * 0.1825 / 365
   })
 
-  it("falls back to a weight-blended fee APR across priced legs", () => {
+  it("falls back to a weight-blended fee APY across priced legs", () => {
     const blended = buildPositionContext({ ...baseInput, lpFeeApr7dPct: undefined }, 1)
     expect(computeFeePerDay(blended).feeApr7dPct).toBeCloseTo(12, 6) // (0.5*20 + 0.5*4)
   })

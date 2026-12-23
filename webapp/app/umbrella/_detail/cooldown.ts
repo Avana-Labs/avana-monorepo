@@ -52,14 +52,8 @@ export function cooldownView(
     windowLabel: status === "ready" ? t("Window closes in") : t("Unstake window"),
     window: status === "ready" ? left(end + window) : status === "expired" ? t("Closed") : duration(window),
     action: status === "ready" ? ("unstake" as const) : ("cooldown" as const),
-    actionLabel:
-      status === "expired"
-        ? t("Restart cooldown")
-        : status === "idle"
-          ? t("Start cooldown")
-          : status === "cooling"
-            ? t("Unstake in {time}").replace("{time}", left(end))
-            : t("Unstake"),
+    // Two words at most: while cooling the button is a disabled "Unstake", the time left is the row's own figure.
+    actionLabel: status === "expired" ? t("Restart cooldown") : status === "idle" ? t("Start cooldown") : t("Unstake"),
   }
 }
 

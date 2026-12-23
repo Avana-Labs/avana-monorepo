@@ -17,9 +17,11 @@ import { noteFirstSeen } from "../lib/membership.ts";
 import { notifyForLog } from "../lib/notifications.ts";
 import { activateReferral } from "../lib/referrals.ts";
 import { addSupplyVolume, awardQuestForLog, supplyUsdOfLog } from "../lib/rewards.ts";
+import { undoDerivedOfLog } from "../lib/rewindDerived.ts";
 import { assetSlugs, chainMarketKey, defaultSlug, hubLabel, marketKey, poolSeriesKey } from "../lib/format.ts";
 import { recordLoopLog, rewindLoopRows } from "../lib/loopIngest.ts";
 import { recordShareLog, rewindShareRows } from "../lib/holders.ts";
+import { movePositionTotals } from "../lib/riskTotals.ts";
 import { walletField } from "../lib/wallet.ts";
 import { recordWalletActivity } from "../lib/walletActivity.ts";
 
@@ -254,18 +256,21 @@ export const applySnapshot = internalMutation({
 
 /** Every Lend Spoke of a chain: the deployment's and those the sampler found on Hubs recorded later. */
 export async function lendSpokesOf(ctx: QueryCtx, dep: Doc<"deployments">): Promise<Set<string>> {
-  const hubs = (await ctx.db.query("hubs").collect()).filter((h) => h.chainId === dep.chainId);
+  const hubs = await ctx.db.query("hubs").withIndex("by_key", (q) => q.eq("chainId", dep.chainId)).collect();
   return new Set([...dep.lendSpokes, ...hubs.flatMap((h) => h.lendSpokes)]);
 }
 
 export function resolver(ctx: QueryCtx, dep: Doc<"deployments">, lendSpokes: ReadonlySet<string>): Resolver {
   const chainId = dep.chainId;
+  // The chain's Hub assets, read once for all the records of a page.
+  let assets: Promise<Doc<"hubAssets">[]> | undefined;
+  const hubAssets = () => (assets ??= ctx.db.query("hubAssets").withIndex("by_key", (q) => q.eq("chainId", chainId)).collect());
   return {
     chainId,
     isLendSpoke: (spoke) => lendSpokes.has(spoke),
     async hubAssetOfReserve(spoke, reserveId) {
       if (lendSpokes.has(spoke)) {
-        const a = (await ctx.db.query("hubAssets").collect()).find((x) => x.chainId === chainId && x.lendReserves.some((r) => r.spoke === spoke && r.reserveId === reserveId));
+        const a = (await hubAssets()).find((x) => x.lendReserves.some((r) => r.spoke === spoke && r.reserveId === reserveId));
         return a ? `${chainId}:${a.hub}:${a.assetId}` : null;
       }
       const r = await ctx.db.query("spokeReserves").withIndex("by_key", (q) => q.eq("chainId", chainId).eq("spoke", spoke).eq("reserveId", reserveId)).unique();
@@ -334,7 +339,9 @@ export const applyPage = internalMutation({
         continue;
       }
       const d = await decodeRecord(r, times.get(r.blockNumber) ?? 0, res);
-      await ctx.db.insert("ingestedLogs", { ...d.log, args: d.log.args });
+      // A wallet's Lend supply keeps the USD it adds to the volume total, so a rewind takes back exactly that.
+      const supplyUsd = d.log.wallet && d.log.kind === "AaveSpoke.Supply" ? await supplyUsdOfLog(ctx, d.log) : null;
+      await ctx.db.insert("ingestedLogs", { ...d.log, args: d.log.args, ...(supplyUsd === null ? {} : { supplyUsd }) });
       stored.push(d.log as unknown as IngestedLog);
       if ([
         "RiskModule.MarketListed",
@@ -347,7 +354,7 @@ export const applyPage = internalMutation({
         await noteFirstSeen(ctx, d.log.wallet, d.log.at, "onchain");
         await awardQuestForLog(ctx, d.log.wallet, d.log.kind, d.log.at);
         await activateReferral(ctx, d.log.wallet, { log: d.log.kind }, d.log.at);
-        await addSupplyVolume(ctx, d.log.wallet, await supplyUsdOfLog(ctx, d.log), d.log.at);
+        await addSupplyVolume(ctx, d.log.wallet, supplyUsd ?? 0, d.log.at);
       }
       await notifyForLog(ctx, d.log);
       if (d.account) {
@@ -493,8 +500,14 @@ export const applySeriesPage = internalMutation({
           updatedAt: Date.now(),
         };
         const existing = await ctx.db.query("positions").withIndex("by_key", (q) => q.eq("chainId", chainId).eq("spoke", spoke).eq("proxy", proxy)).unique();
-        if (!existing) await ctx.db.insert("positions", row);
-        else if (BigInt(existing.blockNumber) <= BigInt(r.blockNumber)) await ctx.db.replace(existing._id, row);
+        // The market's at-risk sums move with the row (lib/riskTotals.ts).
+        if (!existing) {
+          const id = await ctx.db.insert("positions", row);
+          await movePositionTotals(ctx, null, row, (await ctx.db.get(id))!._creationTime);
+        } else if (BigInt(existing.blockNumber) <= BigInt(r.blockNumber)) {
+          await ctx.db.replace(existing._id, row);
+          await movePositionTotals(ctx, existing, row, existing._creationTime);
+        }
       }
     }
     await ctx.db.patch(cp._id, { seriesThroughTime: page.next.throughTime, updatedAt: Date.now() });
@@ -530,40 +543,64 @@ export const applyPoolHistory = internalMutation({
 });
 
 /**
- * Rewinds a chain to a checkpoint whose hash still matches Convex's RPC: deletes up to `batch` logs above it and
- * moves the checkpoint once none remain. Called repeatedly by the pull until it reports done.
+ * The logs of `chainId` above `throughBlock`, newest first, at most `batch`: read on the chain's own index, newest
+ * first, stopping once the logs are older than the first one at or below the block (B10, 23 Dec: the newest
+ * `batch × 4` logs of every chain were read and then filtered, so a busy second chain could hide this one's).
+ */
+export async function logsAbove(ctx: QueryCtx, chainId: number, throughBlock: string, batch: number): Promise<Doc<"ingestedLogs">[]> {
+  const through = BigInt(throughBlock);
+  const above: Doc<"ingestedLogs">[] = [];
+  let floorAt: number | null = null;
+  for await (const l of ctx.db.query("ingestedLogs").withIndex("by_chain_at", (q) => q.eq("chainId", chainId)).order("desc")) {
+    if (BigInt(l.blockNumber) > through) {
+      // A block's time never falls below an earlier block's: a log above the block is never older than one below it.
+      if (floorAt !== null && l.at < floorAt) break;
+      above.push(l);
+      if (above.length >= batch) break;
+    } else if (floorAt === null) floorAt = l.at;
+    else if (l.at < floorAt) break;
+  }
+  return above;
+}
+
+/**
+ * Rewinds a chain to a checkpoint whose hash still matches Convex's RPC: deletes up to `batch` logs above it, with the
+ * activity rows, parameter changes and account a log made and everything else `applyPage` derived from it (its
+ * notification, quest and fee points, supply volume, first sign and referral activation: lib/rewindDerived.ts), and
+ * moves the checkpoint once none remain. Called repeatedly
+ * by the pull until it reports done. Logs are read on one chain's index; every other read is on an index too.
  */
 export const rewind = internalMutation({
   args: { chainId: v.number(), throughBlock: v.string(), throughBlockHash: v.string(), batch: v.number() },
   handler: async (ctx, { chainId, throughBlock, throughBlockHash, batch }) => {
-    const above = (await ctx.db.query("ingestedLogs").withIndex("by_at").order("desc").take(batch * 4)).filter((l) => l.chainId === chainId && BigInt(l.blockNumber) > BigInt(throughBlock)).slice(0, batch);
+    const later = (b: string) => BigInt(b) > BigInt(throughBlock);
+    const rewound = (x: Doc<"ingestedLogs">) => x.chainId === chainId && later(x.blockNumber);
+    const now = Date.now();
+    const above = await logsAbove(ctx, chainId, throughBlock, batch);
     for (const l of above) {
       // A log's activity row has its key (a loop row has its LoopExecutor log's key, in the same transaction).
       for (const a of await ctx.db.query("walletActivity").withIndex("by_key", (q) => q.eq("key", l.key)).collect()) await ctx.db.delete(a._id);
+      // The changelog rows its transaction wrote (applyPage stores them with the log's transaction and block).
+      for (const c of await ctx.db.query("parameterChanges").withIndex("by_chain_tx", (q) => q.eq("chainId", chainId).eq("txHash", l.txHash)).collect()) {
+        if (later(c.blockNumber)) await ctx.db.delete(c._id);
+      }
+      // The account an `AccountCreated` stored (only its first announcement is stored, at that log's block).
+      if (l.kind === "AaveAdapter.AccountCreated" && typeof l.args?.account === "string") {
+        const proxy = (l.args.account as string).toLowerCase();
+        for (const a of await ctx.db.query("accounts").withIndex("by_proxy", (q) => q.eq("chainId", chainId).eq("proxy", proxy)).collect()) {
+          if (later(a.blockNumber)) await ctx.db.delete(a._id);
+        }
+      }
       await ctx.db.delete(l._id);
+      // Its notification, points, supply volume, first sign and referral activation (lib/rewindDerived.ts).
+      await undoDerivedOfLog(ctx, l, rewound, now);
     }
     if (above.length > 0) return { done: false };
-    const later = (b: string) => BigInt(b) > BigInt(throughBlock);
-    for (const c of (await ctx.db.query("parameterChanges").collect()).filter((c) => c.chainId === chainId && later(c.blockNumber))) await ctx.db.delete(c._id);
-    for (const a of (await ctx.db.query("accounts").collect()).filter((a) => a.chainId === chainId && later(a.blockNumber))) await ctx.db.delete(a._id);
     await rewindLoopRows(ctx, chainId, throughBlock);
     await rewindShareRows(ctx, chainId, throughBlock);
     for (const h of (await ctx.db.query("ingestCheckpointHistory").withIndex("by_chain_block", (q) => q.eq("chainId", chainId)).collect()).filter((h) => BigInt(h.throughBlock) > BigInt(throughBlock))) await ctx.db.delete(h._id);
     const cp = await ctx.db.query("ingestCheckpoints").withIndex("by_chain", (q) => q.eq("chainId", chainId)).unique();
     if (cp) await ctx.db.patch(cp._id, { throughBlock, throughBlockHash, updatedAt: Date.now() });
     return { done: true };
-  },
-});
-
-/** Keeps 30 days of logs (README, "Tables"); older activity comes from the export's history endpoint. */
-export const prune = internalMutation({
-  args: {},
-  handler: async (ctx) => {
-    const cutoff = Date.now() - 30 * 86_400_000;
-    const old = await ctx.db.query("ingestedLogs").withIndex("by_at", (q) => q.lt("at", cutoff)).take(500);
-    for (const l of old) await ctx.db.delete(l._id);
-    const activity = await ctx.db.query("walletActivity").withIndex("by_at", (q) => q.lt("at", cutoff)).take(500);
-    for (const a of activity) await ctx.db.delete(a._id);
-    return { deleted: old.length, activityDeleted: activity.length };
   },
 });

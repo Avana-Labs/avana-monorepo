@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Avana Labs
 // Web Push for a wallet's notifications. `publicKey` gives the app the VAPID key it subscribes with (null while push is
 // not configured); `subscribe` and `unsubscribe` store and remove a browser's subscription for the signed-in wallet.
-// `send` (scheduled by lib/notifications.ts) posts the notification's title and body to each subscription of the
-// wallet (lib/webPush.ts) and removes a subscription the push service no longer knows (404 or 410). Without
+// `send` (scheduled by lib/notifications.ts) posts the notification's title and body, in the wallet's saved app
+// language (lib/notificationText.ts), to each subscription of the wallet (lib/webPush.ts) and removes a subscription the push service no longer knows (404 or 410). Without
 // VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT nothing is sent.
 
 import { v } from "convex/values";
@@ -11,6 +11,7 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalAction, internalMutation, internalQuery, mutation, query } from "../_generated/server";
 import { codedError } from "../codedError";
+import { notificationInLanguage } from "../lib/notifications.ts";
 import { base64UrlDecode, isP256Point, pushRequest } from "../lib/webPush.ts";
 import { consumeWriteBudget } from "../writeRateLimit";
 import { requireWalletSession } from "../walletAuth";
@@ -84,16 +85,26 @@ export const unsubscribe = mutation({
   },
 });
 
-/** The notification and the wallet's subscriptions for one send. */
+type PushTarget = { notification: Doc<"notifications">; subscriptions: Doc<"pushSubscriptions">[]; language?: string };
+
+/** The notification, the wallet's subscriptions and its saved app language for one send. */
 export const target = internalQuery({
   args: { notificationId: v.id("notifications") },
-  handler: async (ctx, { notificationId }): Promise<{ notification: Doc<"notifications">; subscriptions: Doc<"pushSubscriptions">[] } | null> => {
+  handler: async (ctx, { notificationId }): Promise<PushTarget | null> => {
     const notification = await ctx.db.get(notificationId);
     if (!notification) return null;
     const subscriptions = await ctx.db.query("pushSubscriptions").withIndex("by_wallet", (q) => q.eq("wallet", notification.wallet)).take(MAX_SUBSCRIPTIONS);
-    return { notification, subscriptions };
+    const profile = await ctx.db.query("walletProfiles").withIndex("by_wallet", (q) => q.eq("wallet", notification.wallet)).unique();
+    const language = profile?.preferences?.language;
+    return { notification, subscriptions, ...(language ? { language } : {}) };
   },
 });
+
+/** What one push carries: the title and body in the wallet's language, the category, the app path and the id. */
+export function pushPayload(n: Pick<Doc<"notifications">, "_id" | "title" | "body" | "category" | "href">, language: string | undefined): string {
+  const { title, body } = notificationInLanguage(n, language);
+  return JSON.stringify({ title, body, category: n.category, ...(n.href ? { href: n.href } : {}), id: n._id });
+}
 
 export const removeSubscription = internalMutation({
   args: { id: v.id("pushSubscriptions") },
@@ -108,10 +119,10 @@ export const send = internalAction({
   handler: async (ctx, { notificationId }): Promise<{ sent: number; removed: number }> => {
     const vapid = vapidConfig();
     if (!vapid) return { sent: 0, removed: 0 };
-    const found: { notification: Doc<"notifications">; subscriptions: Doc<"pushSubscriptions">[] } | null = await ctx.runQuery(internal.wallet.push.target, { notificationId });
+    const found: PushTarget | null = await ctx.runQuery(internal.wallet.push.target, { notificationId });
     if (!found) return { sent: 0, removed: 0 };
     const { notification: n, subscriptions } = found;
-    const payload = JSON.stringify({ title: n.title, body: n.body, category: n.category, ...(n.href ? { href: n.href } : {}), id: n._id });
+    const payload = pushPayload(n, found.language);
     let sent = 0;
     const gone: Id<"pushSubscriptions">[] = [];
     await Promise.all(

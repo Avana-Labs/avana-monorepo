@@ -1,7 +1,9 @@
 "use client"
 
 import { useEffect, useState, type ReactNode } from "react"
-import type { ActionPreviewUi, ActionStage } from "@/app/lib/action-system/contracts"
+import type { ActionMetricRow, ActionPreviewUi, ActionStage } from "@/app/lib/action-system/contracts"
+import { formatActionUsd } from "@/app/lib/action-system/formatters"
+import { ACTION_INFO_TOOLTIPS } from "@/app/lib/action-system/metric-tooltips"
 import { ActionAmountCard, type ActionAssetOption } from "@/app/components/action-page/action-amount-card"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
 import { actionVerbLabel, mainButtonState, MAIN_BUTTON_LABELS } from "@/app/lib/action-system/main-button"
@@ -15,7 +17,7 @@ import {
   claimSummaryRows,
 } from "@/app/components/action-page/action-metrics"
 import { blockedCtaLabel } from "@/app/lib/action-system/blocked-ui"
-import { useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
+import { NETWORK_COST_UNAVAILABLE, useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
@@ -69,6 +71,10 @@ type ActionConfigureStageProps = {
   multiplierMax?: number
   multiplierStep?: number
   multiplierLabel?: string
+  /** "Max N×" at the ruler's end (`ActionLeverageRuler` showMax). */
+  multiplierShowMax?: boolean
+  /** Phones: the main button sits in the one bar pinned to the screen's bottom, not under the form. */
+  pinPhoneButton?: boolean
   multiplierValueSuffix?: string
   multiplierSubvalue?: string
   /** The range is not read yet: the slider holds its place, at rest. */
@@ -104,15 +110,15 @@ type ActionConfigureStageProps = {
   /** Product-specific detail content (Umbrella's risk figures): it opens under the summary's "Show more", after the
    *  longer rows. The key rows and the risk banner render as for every card. */
   detailsSlot?: ReactNode
-  /** Progressive disclosure: when true, the risk banner and network-fee row stay
-   *  hidden until the user has entered an amount, keeping the empty state clean.
-   *  (detailsSlot content is always shown — the slot decides its own reveal.) */
+  /** No longer used: the fee and the gas show on every action at every amount (22 Dec). Kept for its callers. */
   deferDetailsUntilAmount?: boolean
   /** Fade/slide-in the details block when the preview mounts. Defaults to true;
    *  pass false for a static reveal. */
   animateDetails?: boolean
   /** Keep the asset picker interactive even when the amount is read-only (Claim). */
   allowAssetSwitchWhenReadOnly?: boolean
+  /** An LP pair's pill names the pair ("ETH / USDT LP"), also while it switches pairs (`ActionAmountCard`). */
+  showPairName?: boolean
   /** Reason shown on the CTA when there is no position to act on and the preview is therefore
    *  null (e.g. "Nothing to repay"). Mapped to a short label via blockedCtaLabel. */
   emptyReason?: string | null
@@ -122,6 +128,13 @@ type ActionConfigureStageProps = {
    * is the only text: no status line, no hint under the amount (owner's button design, 8 Dec 2026).
    */
   nextStep?: ActionNextStep | null
+  /**
+   * Why nobody can take this action on the market (a frozen band: "Market frozen"): the main button says it,
+   * disabled, before any wallet step. A translation key.
+   */
+  unavailableReason?: string | null
+  /** Whether the market may be unavailable is still loading (`useFrozenMarket`): the button holds, as for a quote. */
+  unavailablePending?: boolean
   /** Whether the CTA waits for a typed amount; defaults to an editable, visible amount field. */
   amountRequired?: boolean
   /** A secondary card right under the amount card (e.g. the position an exit acts on). */
@@ -180,6 +193,7 @@ export function ActionConfigureAmountSection({
   amountUsdLabel,
   displayAmount,
   allowAssetSwitchWhenReadOnly,
+  showPairName,
 }: Pick<
   ActionConfigureStageProps,
   | "verb"
@@ -213,6 +227,7 @@ export function ActionConfigureAmountSection({
   | "assetLabel"
   | "amountUnitLabel"
   | "allowAssetSwitchWhenReadOnly"
+  | "showPairName"
 >) {
   const { exact } = useCurrency()
   const pillLabel = assetLabel ?? assetSymbol ?? preview?.amountLabel.split(" ").slice(-1)[0] ?? "Asset"
@@ -246,6 +261,7 @@ export function ActionConfigureAmountSection({
       assetPickerDisabled={assetPickerDisabled}
       onAssetPickerBlocked={onAssetPickerBlocked}
       allowAssetSwitchWhenReadOnly={allowAssetSwitchWhenReadOnly}
+      showPairName={showPairName}
     />
   )
 }
@@ -276,6 +292,8 @@ export function ActionConfigureStage({
   multiplierMax = 20,
   multiplierStep = 0.1,
   multiplierLabel = "Multiplier",
+  multiplierShowMax = false,
+  pinPhoneButton = false,
   multiplierValueSuffix,
   multiplierSubvalue,
   multiplierPending = false,
@@ -302,10 +320,12 @@ export function ActionConfigureStage({
   amountUsdLabel,
   displayAmount,
   detailsSlot,
-  deferDetailsUntilAmount = false,
   allowAssetSwitchWhenReadOnly = false,
+  showPairName = false,
   emptyReason,
   nextStep,
+  unavailableReason,
+  unavailablePending,
   amountRequired,
   belowAmountSlot,
   networkCost,
@@ -340,9 +360,6 @@ export function ActionConfigureStage({
   // frame on every first keystroke (B1t, 15 Dec Sepolia run).
   const firstPreviewPending = amountEntered && !preview && !heldPreview && parsePositiveActionAmount(amount) != null
   const quotePending = (amountEntered && !preview && Boolean(heldPreview)) || (previewOutdated && Boolean(preview))
-  // Progressive disclosure (opt-in): keep the risk banner + network-fee row hidden
-  // until an amount is entered, so the empty state stays clean.
-  const showDeferredDetails = !deferDetailsUntilAmount || parsePositiveActionAmount(amount) != null
   // When there is no position to reduce (e.g. repay with no debt, withdraw with nothing
   // supplied), the preview is null — surface the caller's reason ("Nothing to repay") on the
   // CTA instead of the generic "Enter a valid amount", which reads like a bug.
@@ -385,6 +402,7 @@ export function ActionConfigureStage({
   const risky = Boolean(shownPreview?.allowed && !shownPreview.risk?.about && (shownPreview.risk?.level === "warning" || shownPreview.risk?.level === "danger"))
   // The main button, the card's only text (`lib/action-system/main-button.ts`), first match wins.
   const buttonState = mainButtonState({
+    unavailable: unavailableReason ?? null,
     access: accessLabel ? { label: accessLabel, href: TRANSACT_ACCESS_HREF, onClick: accessCta.onClick } : null,
     wrongNetwork: null,
     working: isPending,
@@ -401,7 +419,7 @@ export function ActionConfigureStage({
             ? STATUS_LINES.invalidAmount
             : null),
     needsAmount: !isValid && !amountEntered,
-    quoting: quotePending,
+    quoting: quotePending || Boolean(unavailablePending),
     risk: risky ? MAIN_BUTTON_LABELS.risky : null,
     action: {
       label: configureStage === "configure" ? actionVerbLabel(t(verb), shownPreview?.amountLabel) : primaryLabel,
@@ -418,11 +436,23 @@ export function ActionConfigureStage({
   const previewBlocked = Boolean(shownPreview && !shownPreview.allowed && shownPreview.blockedReason)
   // Rows for the details line: a claim's own rows, a blocked action's rate and fee only (no projection), or the
   // action's summary rows. A product's detail content (Umbrella's risk figures) opens with them.
+  // Before any amount or wallet the line still states the fee and the gas, so every action shows both, always (Josue,
+  // 22 Dec): the fee is $0.00 until there is an amount to take it from.
+  const restingCostRows: ActionMetricRow[] = [
+    { id: "summary-fee", label: "Avana fee", value: formatActionUsd(0, { exact: true }), tooltip: ACTION_INFO_TOOLTIPS.fee },
+    ...(networkCostLabel && networkCostLabel !== NETWORK_COST_UNAVAILABLE
+      ? [{ id: "summary-network-cost", label: "Network cost", value: networkCostLabel, tooltip: ACTION_INFO_TOOLTIPS.networkCost }]
+      : []),
+  ]
   const detailRows = !summaryPreview
-    ? []
+    ? networkCost === undefined
+      ? []
+      : restingCostRows
     : claimSummary
       ? claimSummaryRows(summaryPreview)
-      : actionSummaryRows(summaryPreview, previewBlocked ? { showMetrics: false } : { showFee: showDeferredDetails })
+      : // A blocked action sends nothing, so it charges nothing: its line reads the resting $0.00 fee, never the fee of
+        // an amount it refuses (Sandbox run 23 Dec, item 32: "Repay debt first" over "Avana fee $8.08"). Both networks.
+        withCostRows(actionSummaryRows(summaryPreview, previewBlocked ? { showMetrics: false, showFee: false } : {}), restingCostRows)
   const detailsMore = previewBlocked ? undefined : detailsSlot
 
   return (
@@ -458,6 +488,7 @@ export function ActionConfigureStage({
           amountUsdLabel={amountUsdLabel}
           displayAmount={displayAmount}
           allowAssetSwitchWhenReadOnly={allowAssetSwitchWhenReadOnly}
+          showPairName={showPairName}
             />
       ) : null}
 
@@ -472,6 +503,7 @@ export function ActionConfigureStage({
             max={multiplierMax}
             step={multiplierStep}
             label={multiplierLabel}
+            showMax={multiplierShowMax}
             valueSuffix={multiplierValueSuffix}
             subvalue={multiplierSubvalue}
             pending={multiplierPending}
@@ -489,12 +521,20 @@ export function ActionConfigureStage({
             secondaryLabel && !(homeLayout || singlePrimaryCta) ? { label: secondaryLabel, onClick: onSecondary, href: secondaryHref } : null
           }
           sticky={!(homeLayout || singlePrimaryCta)}
+          pinPhone={pinPhoneButton && !(homeLayout || singlePrimaryCta)}
         />
       ) : null}
 
       {/* Everything read-only, as one line under the button (Swap's pattern): the chevron opens the rows. */}
-      {isConfigureVisibleStage(stage) && detailRows.length + (detailsMore ? 1 : 0) > 0 ? (
-        <ActionDetailsLine rows={detailRows} more={detailsMore} />
+      {/* The line's 20px is held from the first render, so nothing below moves when the gas estimate lands. */}
+      {isConfigureVisibleStage(stage) ? (
+        <div className="min-h-5">
+          {detailRows.length + (detailsMore ? 1 : 0) > 0 ? <ActionDetailsLine rows={detailRows} more={detailsMore} /> : null}
+        </div>
+      ) : null}
+      {/* The phone's pinned bar covers the screen's last strip: the form ends above it. */}
+      {pinPhoneButton && !(homeLayout || singlePrimaryCta) && isConfigureVisibleStage(stage) ? (
+        <div aria-hidden className="h-[calc(4.5rem+env(safe-area-inset-bottom))] md:hidden" />
       ) : null}
 
       {preview && walletStage && shouldShowWalletToast(walletStage) ? (
@@ -502,4 +542,10 @@ export function ActionConfigureStage({
       ) : null}
     </>
   )
+}
+
+/** An action's rows with the fee and the gas always among them: a preview without its own keeps the resting ones. */
+function withCostRows(rows: ActionMetricRow[], resting: ActionMetricRow[]): ActionMetricRow[] {
+  const missing = resting.filter((entry) => !rows.some((row) => row.id === entry.id))
+  return missing.length > 0 ? [...rows, ...missing] : rows
 }

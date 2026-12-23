@@ -59,26 +59,26 @@ function Page({ initialLanguage }: { initialLanguage?: LanguageCode }) {
 
 const FRENCH = {
   word: "Rendement",
-  "earn-hero": "$435,3M",
+  "earn-hero": "$435,30M",
   "earn-apy": "4,74%",
-  "earn-row": "$78,1K",
+  "earn-row": "$78,10K",
   "earn-row-apy": "0,49%",
   "portfolio-net": "$1 061 045,07",
-  "portfolio-total": "$477 187",
-  "umbrella-tokens": "5 000 GHO",
-  "umbrella-usd": "$4 996",
+  "portfolio-total": "$477 187,00",
+  "umbrella-tokens": "5 000,00 GHO",
+  "umbrella-usd": "$4 996,00",
 }
 
 const ENGLISH = {
   word: "Earn",
-  "earn-hero": "$435.3M",
+  "earn-hero": "$435.30M",
   "earn-apy": "4.74%",
-  "earn-row": "$78.1K",
+  "earn-row": "$78.10K",
   "earn-row-apy": "0.49%",
   "portfolio-net": "$1,061,045.07",
-  "portfolio-total": "$477,187",
-  "umbrella-tokens": "5,000 GHO",
-  "umbrella-usd": "$4,996",
+  "portfolio-total": "$477,187.00",
+  "umbrella-tokens": "5,000.00 GHO",
+  "umbrella-usd": "$4,996.00",
 }
 
 function figuresIn(root: ParentNode) {

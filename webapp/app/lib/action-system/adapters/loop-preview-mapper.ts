@@ -12,7 +12,8 @@ import {
 } from "@/app/lib/action-system/formatters"
 import { feeUsdLabel, walletFlowUi } from "@/app/lib/action-system/wallet-flow"
 import { HEALTH_BANDS } from "@/app/lib/health/health-factor-bands"
-import { formatTokenAmount, fixedDigits } from "@/app/lib/format"
+import { riskPremiumLabel } from "@/app/lib/borrow-market-rows"
+import { formatTokenAmount, fixedDigits, formatMultiple } from "@/app/lib/format"
 
 type Translate = (key: string) => string
 
@@ -45,6 +46,24 @@ function detail(row: ActionMetricRow): ActionMetricRow {
   return { ...row, priority: "detail" }
 }
 
+/**
+ * A Loop's green "+X%": what its collateral risk adds to its borrow APY (0..1), the APY of the Hub's APR × (1 + risk)
+ * less the APY of the Hub's APR alone (APYs compound continuously, `aprToApyPct`). Null without a premium.
+ */
+export function loopRiskPremiumLabel(borrowApy: number, riskPremiumBps: number | undefined): string | null {
+  if (!(riskPremiumBps != null && riskPremiumBps > 0) || !(borrowApy > 0)) return null
+  // Each rate rounded to the cent shown, so the base rate and the "+X%" add up to the rate the loop pays.
+  return riskPremiumLabel(toCentsPct(borrowApy) - toCentsPct(loopBaseBorrowApy(borrowApy, riskPremiumBps)))
+}
+
+/** A Loop debt's base borrow APY (0..1): the Hub's APR alone, compounded, without the market's collateral risk. */
+export function loopBaseBorrowApy(borrowApy: number, riskPremiumBps: number | undefined): number {
+  if (!(riskPremiumBps != null && riskPremiumBps > 0) || !(borrowApy > 0)) return borrowApy
+  return Math.expm1(Math.log1p(borrowApy) / (1 + riskPremiumBps / 10_000))
+}
+
+const toCentsPct = (fraction: number) => Math.round(fraction * 10_000) / 100
+
 
 const exactUsd = (value: number) => formatActionUsd(value, { exact: true })
 
@@ -74,15 +93,25 @@ function loopFlow(preview: LoopTransactionPreview, pairLabel: string) {
   return {
     ...walletFlowUi({
       receives: preview.receives,
-      ...(preview.pledges ? { lpSent: pairLabel } : {}),
-      ...(preview.intent.actionType === "close" ? { lpReceived: pairLabel } : {}),
+      // The LP's value beside its pair: "You sent: USDC / GHO LP" said nothing of how much (F3).
+      ...(preview.pledges ? { lpSent: pairLabel, lpSentUsd: preview.pledgedUsd ?? null } : {}),
+      // A close's LP is what it returns less the tokens listed beside it.
+      ...(preview.intent.actionType === "close"
+        ? {
+            lpReceived: pairLabel,
+            lpReceivedUsd: Math.max(
+              0,
+              preview.amounts.returnedUsd - (preview.receives ?? []).reduce((sum, figure) => sum + figure.usd, 0),
+            ),
+          }
+        : {}),
       ...(preview.fees ? { fees: preview.fees } : { feesUsd: preview.platformFee.usd }),
     }),
     ...(preview.gasUnits ? { gasUnits: preview.gasUnits } : {}),
   }
 }
 
-const leverageLabel = (value: number) => (Number.isFinite(value) ? `${value.toFixed(2)}x` : "—")
+const leverageLabel = (value: number) => formatMultiple(value)
 const fill = (text: string, values: Record<string, string | number>) =>
   Object.entries(values).reduce((out, [key, value]) => out.replaceAll(`{${key}}`, String(value)), text)
 
@@ -122,7 +151,7 @@ function tradeMetrics(preview: LoopTransactionPreview, t: Translate): ActionMetr
     metricValue("buying", t("Buying"), formatActionAmount(trade.bought, trade.boughtSymbol, 6)),
     metricValue(
       "rate",
-      t("Rate"),
+      t("Exchange rate"),
       `1 ${trade.soldSymbol} = ${formatTokenAmount(trade.rate, trade.boughtSymbol)}`,
     ),
     metricValue(
@@ -224,12 +253,15 @@ export function mapLoopPreviewToActionUi(
     marketLabel: string
     leverage: number
     cashflow?: LoopPositionCashflow | null
+    /** The market's collateral risk (bps) inside the borrow APY (`LoopMarket.debt.riskPremiumBps`). */
+    riskPremiumBps?: number
     t: Translate
   },
 ): ActionPreviewUi {
   const { t } = options
   const messages = translatedMessages(preview, t)
   const healthAfter = hfNumber(preview.after.healthFactor)
+  const premiumLabel = loopRiskPremiumLabel(preview.rates.borrowApy, options.riskPremiumBps)
   const maxBorrowUsd = preview.after.collateralValueUsd * preview.collateralFactor
   const borrowCapacityUsd = Math.max(0, maxBorrowUsd - preview.after.debtValueUsd)
   const borrowCapacityRatio = maxBorrowUsd > 0 ? borrowCapacityUsd / maxBorrowUsd : 1
@@ -254,7 +286,8 @@ export function mapLoopPreviewToActionUi(
       formatActionRatioPercent(preview.before.netApy),
       formatActionRatioPercent(preview.after.netApy),
     ),
-    metricValue("hf", t("Projected health factor"), formatActionHealthFactor(healthAfter), hfTone(healthAfter)),
+    // The number itself rides with the label: the bar never reads "3,15" (German) back as 315 (23 Dec review).
+    { ...metricValue("hf", t("Projected health factor"), formatActionHealthFactor(healthAfter), hfTone(healthAfter)), rawAfter: healthAfter },
     ...loopSwapCostRows(preview, t),
     ...[
       metricBeforeAfter(
@@ -296,8 +329,16 @@ export function mapLoopPreviewToActionUi(
         formatActionUsd(equity(preview.before) * preview.before.netApy),
         formatActionUsd(equity(preview.after) * preview.after.netApy),
       ),
-      metricValue("swap-fee-apr", t("Swap fee APR"), formatActionRatioPercent(preview.rates.swapFeeApr)),
-      metricValue("borrow-apr", t("Borrow APR"), formatActionRatioPercent(preview.rates.borrowApr)),
+      metricValue("swap-fee-apr", t("Swap fee APY"), formatActionRatioPercent(preview.rates.swapFeeApr)),
+      // The Loop's borrow cost is an APY (`LoopMarket.debt.borrowApy`), the rate its Net APY is built on (F5). Shown as
+      // every Borrow APY is: the base rate, and right under it, in green, what the market's collateral risk adds (the
+      // Hub's APR × (1 + risk)); the two add up to the rate Net APY uses (22 Dec QA).
+      metricValue(
+        "borrow-apy",
+        t("Borrow APY"),
+        formatActionRatioPercent(loopBaseBorrowApy(preview.rates.borrowApy, options.riskPremiumBps)),
+      ),
+      ...(premiumLabel ? [metricValue("loop-risk-premium", t("Risk premium"), premiumLabel, "positive")] : []),
     ].map(detail),
     ...tradeMetrics(preview, t),
     ...loopCashflowMetrics(options.cashflow, t),
@@ -379,7 +420,7 @@ export function withLoopExistingPositionAmount(
       : {}),
     amountTitle: t(adding ? "Add collateral" : leadsWithDebt ? "Debt added" : "Total collateral"),
     amountLabel: exactUsd(amountUsd),
-    amountValue: debtTokens !== null ? (Math.floor(debtTokens * 100 + 1e-6) / 100).toLocaleString("en-US") : exactUsd(amountUsd),
+    amountValue: debtTokens !== null ? fixedDigits(Math.floor(debtTokens * 100 + 1e-6) / 100, 2) : exactUsd(amountUsd),
     amountUsd,
     amountUsdLabel: formatActionApproxUsd(amountUsd),
   }
@@ -408,7 +449,7 @@ export function mapLoopDeleveragePreviewToActionUi(
       { id: "repay", label: t("Repay debt") },
     ],
     allowed: preview.allowed,
-    amountLabel: `${options.targetLeverage.toFixed(2)}x ${options.collateralSymbol}`,
+    amountLabel: `${formatMultiple(options.targetLeverage)} ${options.collateralSymbol}`,
     // The Collateral card shows the collateral left in dollars, beside the pair's pill; the target leverage has its own
     // row. It read "1.11x LP" (AN-13), then a bare figure under a "USD" pill (SQ19).
     amountValue: exactUsd(preview.after.collateralValueUsd),
@@ -421,7 +462,7 @@ export function mapLoopDeleveragePreviewToActionUi(
     marketLabel: t("Market"),
     marketValue: "",
     balanceLabel: t("Target leverage"),
-    balanceValue: `${options.targetLeverage.toFixed(2)}x`,
+    balanceValue: formatMultiple(options.targetLeverage),
     maxAmount: preview.before.leverage,
     metrics: [
       metricBeforeAfter(
@@ -436,13 +477,16 @@ export function mapLoopDeleveragePreviewToActionUi(
         formatActionRatioPercent(preview.before.netApy),
         formatActionRatioPercent(preview.after.netApy),
       ),
-      metricBeforeAfter(
-        "hf",
-        t("Health factor"),
-        formatActionHealthFactor(hfNumber(preview.before.healthFactor)),
-        formatActionHealthFactor(healthAfter),
-        hfTone(healthAfter),
-      ),
+      {
+        ...metricBeforeAfter(
+          "hf",
+          t("Health factor"),
+          formatActionHealthFactor(hfNumber(preview.before.healthFactor)),
+          formatActionHealthFactor(healthAfter),
+          hfTone(healthAfter),
+        ),
+        rawAfter: healthAfter,
+      },
       ...loopSwapCostRows(preview, t),
       ...[
         metricBeforeAfter(
@@ -477,7 +521,13 @@ export function mapLoopDeleveragePreviewToActionUi(
           }
         : null,
     blockedReason: preview.allowed ? null : (messages.validationErrors[0] ?? t("Action unavailable")),
-    blockedCta: preview.allowed ? null : loopBlockedCta(t, preview.validationErrors[0]),
+    // A repay too small to move the leverage is a small amount: "Select new leverage" named a control the
+    // deleverage card does not show (23 Dec review).
+    blockedCta: preview.allowed
+      ? null
+      : /leverage (above|below) the position/i.test(preview.validationErrors[0] ?? "")
+        ? t("Amount too small")
+        : loopBlockedCta(t, preview.validationErrors[0]),
     validationErrors: messages.validationErrors,
     ...(preview.walletSteps ? { walletSteps: preview.walletSteps } : {}),
     warnings: messages.warnings,

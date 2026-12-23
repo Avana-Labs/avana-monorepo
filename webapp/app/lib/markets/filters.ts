@@ -161,15 +161,6 @@ export function borrowMarketForSpoke(spokeOrDex: string): BorrowMarketId | null 
   return null
 }
 
-const SANDBOX_ONLY_VENUES: ReadonlySet<BorrowMarketId> = new Set(["balancer", "curve", "raydium", "meteora", "orca", "pumpswap"])
-
-/** True for a venue the Sandbox simulates and no Avana contract integrates (contracts/src/integrations). */
-export function isSandboxOnlyVenue(spokeOrDex: string): boolean {
-  if (/aerodrome basic/i.test(spokeOrDex)) return true
-  const venue = borrowMarketForSpoke(spokeOrDex)
-  return venue !== null && SANDBOX_ONLY_VENUES.has(venue)
-}
-
 // ----- Assets ----------------------------------------------------------------
 
 export type AssetTabId = "all" | "stable" | "eth" | "btc" | "other"

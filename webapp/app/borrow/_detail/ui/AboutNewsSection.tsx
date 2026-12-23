@@ -15,8 +15,10 @@ import { buildNewsItems } from "@/app/borrow/_detail/lib/news"
 import { normalizeGovernanceParameters } from "@/app/borrow/_detail/lib/governance-parameters"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { LANGUAGE_HTML_LANG } from "@/app/lib/i18n/language-html-lang"
-import { redenominateCompactUsd } from "@/app/lib/currency/format"
+import { localizeFigureLabel, redenominateCompactUsd } from "@/app/lib/currency/format"
+import { useExactCompact } from "@/app/lib/currency/use-exact-compact"
 import { useCurrency } from "@/app/lib/currency/use-currency"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
 import { TablePager, useTablePagination } from "@/app/components/table-pager"
 import {
@@ -24,10 +26,12 @@ import {
   formatPlainAmount,
   isCapParameter,
   isUnlimitedCap,
+  ownChanges, rescaleCollateralRiskChanges, uniqueChanges,
   reserveStatusKeys,
 } from "@/app/lib/detail-page/governance-display"
 import { PHONE_INDEX_BODY, PHONE_INDEX_COL, PHONE_INDEX_HEADER, TABLE_HEADER_ROW } from "@/app/lib/ui/table-row-hover"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
+import { plainFigure } from "@/app/lib/currency/locale-digits"
 
 /** Trim role suffixes ("executor"/"multisig") so the changelog second line fits on one line. */
 function shortExecutor(executor: string): string {
@@ -58,7 +62,20 @@ type Props = {
   hideParameters?: boolean
   /** The token a cap is counted in ("DAI"): a changelog cap of "1000000" reads "1,000,000 DAI". */
   capUnit?: string
+  /** The Risk Module's premium (percent): Governance Activity's "Collateral risk" changes read on its scale. */
+  collateralRiskPct?: number | null
   className?: string
+}
+
+const SUFFIX_MULTIPLIER = { K: 1e3, M: 1e6, B: 1e9 } as const
+
+/** A suffixed compact USD label ("$21M", "-$1.5K") as dollars; null for any other value. */
+export function compactUsdAmount(value: string): number | null {
+  const match = /^(-?)\$([\d,]+(?:\.\d+)?)([KMB])$/.exec(plainFigure(value.trim()))
+  if (!match) return null
+  const usd = Number(match[2]!.replace(/,/g, "")) * SUFFIX_MULTIPLIER[match[3] as keyof typeof SUFFIX_MULTIPLIER]
+  if (!Number.isFinite(usd)) return null
+  return match[1] ? -usd : usd
 }
 
 export function AboutNewsSection({
@@ -76,25 +93,40 @@ export function AboutNewsSection({
   beforeGovernance,
   hideParameters = false,
   capUnit,
+  collateralRiskPct,
   className,
 }: Props) {
   const { t, language } = useTranslation()
   const locale = LANGUAGE_HTML_LANG[language] ?? "en"
   const { ctx } = useCurrency()
+  // A Sandbox change's transaction is simulated: no explorer has it, so its date carries no link.
+  const sandbox = useNetworkMode() === "sandbox"
+  const exactCompact = useExactCompact()
   // Money parameters arrive as compact USD ("$350.00K"): show them in the display currency; a reserve status reads as
   // words ("Borrowable"); a plain cap amount is grouped ("1,000,000 DAI"); other values translate.
   const shownValue = (value: string, parameter?: string) => {
+    // A suffixed amount reads at one precision, whichever way the change recorded it ("$21M" beside "$25.0M"): the
+    // page's own two decimals, as Key Statistics ("$21.00M").
+    const compactUsd = compactUsdAmount(value)
+    if (compactUsd !== null) return exactCompact(compactUsd)
     const money = redenominateCompactUsd(value, ctx)
     if (money !== value) return money
     const status = reserveStatusKeys(value)
     if (status) return status.map((key) => t(key)).join(", ")
     if (isUnlimitedCap(parameter, value)) return t("Unlimited")
     const amount = formatPlainAmount(value, parameter && isCapParameter(parameter) ? capUnit : undefined)
-    return amount !== value ? amount : t(value)
+    return amount !== value ? amount : localizeFigureLabel(t(value))
   }
   const newsItems = buildNewsItems(about, newsImageUrl, newsImageLabel)
-  const governanceParameters = normalizeGovernanceParameters(about)
-  const changelog = useTablePagination(governanceParameters?.changelog ?? [], 5)
+  // An asset page (Borrow or Earn) lists the asset's own changes, never a collateral's Max LTV or liquidation terms.
+  const assetPage = aboutTemplate?.kind === "asset" || aboutTemplate?.kind === "lend" || aboutTemplate?.kind === "lendOffChain"
+  // A Borrow asset page lists the asset's own parameters (borrow cap, reserve factor), not a collateral's.
+  const governanceParameters = normalizeGovernanceParameters(about, aboutTemplate?.kind === "asset" ? "asset" : "collateral")
+  const changelog = useTablePagination(
+    // Only the Sandbox's captured figures are rescaled: a test network's changes are the chain's own (23 Dec).
+    rescaleCollateralRiskChanges(uniqueChanges(assetPage ? ownChanges(governanceParameters?.changelog ?? []) : (governanceParameters?.changelog ?? [])), sandbox ? collateralRiskPct : null),
+    5,
+  )
   // C49: a phone shows #, the parameter and one figure its header's menu picks (the list tables' phone look).
   const [phoneFigure, setPhoneFigure] = useState<"current" | "previous" | "date">("current")
   const phoneFigures = [
@@ -176,9 +208,9 @@ export function AboutNewsSection({
 
           {beforeGovernance}
 
-          <section aria-label={t("Governance Activity")} className="space-y-5">
+          <section aria-label={t("Governance activity")} className="space-y-5">
             <h2 className={SECTION_TITLE_CLASS}>
-              {t("Governance Activity")}
+              {t("Governance activity")}
             </h2>
             {/* Phones fit the table to the screen: #, the parameter and one figure its header's menu picks (Current,
                 Previous or Date; C49). From `sm` up it keeps its four columns. */}
@@ -209,7 +241,7 @@ export function AboutNewsSection({
                     const date = (
                       <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                         {t(formatChangelogDate(entry.date, locale))}
-                        {entry.href ? (
+                        {entry.href && !sandbox ? (
                           <a
                             href={entry.href}
                             target="_blank"
@@ -222,19 +254,24 @@ export function AboutNewsSection({
                         ) : null}
                       </span>
                     )
+                    // A band status row names its pool's fee tier when the pair has several pools ("Custom range · 0.01%").
+                    const parameterLabel = entry.band ? `${t(entry.parameter)} · ${entry.band}` : t(entry.parameter)
                     return (
                     <tr key={entry.id} className="transition-colors hover:bg-hover">
                       <td className={cn(PHONE_INDEX_BODY, "py-2.5 align-top text-[13px]")}>{changelog.pageStart + index + 1}</td>
                       <th scope="row" className="px-4 py-2.5 text-left align-top max-sm:px-2">
-                        <span className="block text-[13px] font-medium text-foreground">{t(entry.parameter)}</span>
-                        <span className="mt-0.5 block text-[12px] font-normal leading-snug text-muted-foreground">
+                        {/* Two lines at most, each cut on its own (a row stacked 3 lines at 1440 and 5 rows at 375). */}
+                        <span className="block truncate text-[13px] font-medium text-foreground" title={parameterLabel}>
+                          {parameterLabel}
+                        </span>
+                        <span className="mt-0.5 block truncate text-[12px] font-normal leading-snug text-muted-foreground">
                           {t(entry.source)} · {shortExecutor(t(entry.executor))}
                         </span>
                       </th>
                       <PhoneFigureColumnCell className="py-2.5 align-top">
                         <span
                           className={cn(
-                            "font-data text-[13px] font-medium leading-snug tabular-nums [overflow-wrap:anywhere]",
+                            "block truncate font-data text-[13px] font-medium leading-snug tabular-nums",
                             phoneFigure === "current" ? "text-foreground" : "text-muted-foreground",
                           )}
                         >
@@ -243,10 +280,16 @@ export function AboutNewsSection({
                             : shownValue(phoneFigure === "previous" ? entry.previous : entry.current, entry.parameter)}
                         </span>
                       </PhoneFigureColumnCell>
-                      <td className="hidden px-4 py-2.5 align-top font-data text-[13px] font-medium tabular-nums text-muted-foreground sm:table-cell [overflow-wrap:anywhere]">
+                      <td
+                        className="hidden truncate px-4 py-2.5 align-top font-data text-[13px] font-medium tabular-nums text-muted-foreground sm:table-cell"
+                        title={shownValue(entry.previous, entry.parameter)}
+                      >
                         {shownValue(entry.previous, entry.parameter)}
                       </td>
-                      <td className="hidden px-4 py-2.5 align-top font-data text-[13px] font-medium leading-snug tabular-nums text-foreground !whitespace-normal sm:table-cell [overflow-wrap:anywhere]">
+                      <td
+                        className="hidden truncate px-4 py-2.5 align-top font-data text-[13px] font-medium leading-snug tabular-nums text-foreground sm:table-cell"
+                        title={shownValue(entry.current, entry.parameter)}
+                      >
                         {shownValue(entry.current, entry.parameter)}
                       </td>
                       <td className="hidden whitespace-nowrap px-3 py-2.5 pr-4 align-top text-[13px] text-muted-foreground sm:table-cell">

@@ -1,17 +1,28 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { canFocusTypingOnOpen } from "@/app/lib/ui/typing-focus"
 import { useRouter } from "next/navigation"
 import { ArrowUpRight, BadgeDollarSign, Layers3, Repeat, Search, Sparkles, TrendingUp } from "@/app/components/icons"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { SEARCH_MODAL_CLASS } from "./search-modal-class"
 import { registerSearchShortcut } from "./search-shortcut"
 import { SearchTrigger } from "./search-trigger"
+import { useOneOverlay } from "./site-chrome/one-overlay"
+import { useSlidingIndicator } from "@/app/components/motion/use-sliding-indicator"
 import { triggerPageLoading } from "@/app/lib/page-loading"
 import { borrowAssetDetailPath } from "@/app/lib/borrow-routes"
+import { heroVenueLabel } from "@/app/components/hero-contract-line"
 import type { BorrowAssetVisual } from "@/app/lib/borrow-market-rows"
-import { formatBorrowPairLabel, formatLtvPct } from "@/app/lib/borrow-market-rows"
-import { fixedDigits, formatApy } from "@/app/lib/format"
+import {
+  borrowApyFigures,
+  borrowablePremiumLabel,
+  borrowSpokeName,
+  formatBorrowPairLabel,
+  formatLtvPct,
+  riskPremiumLabel,
+} from "@/app/lib/borrow-market-rows"
+import { formatApy, formatMultiple, formatPercent, localizeFigureLabel } from "@/app/lib/format"
 import { TOKEN_ICON_TABLE_PX } from "@/app/lib/token-icon-sizes"
 import { cn } from "@/lib/utils"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -23,10 +34,14 @@ import {
 } from "@/app/lib/avana-session/avana-sessions-context"
 import type { LendMarket } from "@/app/lib/lend-system/model"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
+import { loopQuotedLeverage } from "@/app/lib/loop-system/leverage-limits"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
-import type { BorrowPoolRow, BorrowableAsset } from "@/app/lib/borrow-market-rows"
+import type { BorrowableAsset } from "@/app/lib/borrow-market-rows"
+import { earnMarketApyFigures } from "@/app/lib/lend-system/earn-apy"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
-import { fetchSearchIndex } from "@/app/lib/search/search-index-client"
+import { fetchSearchIndex, readyClientSearchIndex, searchIndexNetworkKey } from "@/app/lib/search/search-index-client"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
+import type { SearchIndex, SearchPoolRow } from "@/app/lib/search/search-index-server"
 
 type SearchTab = "all" | "pools" | "borrow" | "lend" | "loops"
 
@@ -37,6 +52,8 @@ type SearchResult = {
   subtitle: string
   eyebrow: string
   metric: string
+  /** The green "+X%" under the rate: what risk premiums add, as the Borrow and Earn rows show it. */
+  metricNote?: string
   href: string
   keywords: string
   visual: BorrowAssetVisual | [BorrowAssetVisual, BorrowAssetVisual]
@@ -46,7 +63,7 @@ const TABS: Array<{ id: SearchTab; label: string }> = [
   { id: "all", label: "All" },
   { id: "pools", label: "Pools" },
   { id: "borrow", label: "Borrow" },
-  { id: "lend", label: "Lend" },
+  { id: "lend", label: "Earn" },
   { id: "loops", label: "Loop" },
 ]
 
@@ -66,33 +83,55 @@ function SearchResultImage({ src }: { src: string }) {
   )
 }
 
-async function getSearchResults(
+type SearchSessions = {
+  borrow: ReturnType<typeof useBorrowSessionContextOptional>
+  lend: ReturnType<typeof useLendSessionContextOptional>
+}
+
+/** The results from the sessions, else the server's index (the header sits above the session providers). Loop markets always come from the index. */
+function resultsFromIndex(
+  index: SearchIndex | null,
+  sessions: SearchSessions,
   formatCompactCurrency: (usd: number) => string,
   t: (key: string) => string,
-  hydratedPools: BorrowPoolRow[],
+): SearchResult[] {
+  const pools = sessions.borrow ? sessions.borrow.marketSummaries : (index?.pools ?? [])
+  const assets = sessions.borrow ? sessions.borrow.borrowableAssets : (index?.assets ?? [])
+  const lendMarkets = sessions.lend ? Object.values(sessions.lend.state.markets) : (index?.lendMarkets ?? [])
+  return getSearchResults(formatCompactCurrency, t, pools, assets, lendMarkets, index?.loopMarkets ?? [])
+}
+
+function getSearchResults(
+  formatCompactCurrency: (usd: number) => string,
+  t: (key: string) => string,
+  hydratedPools: SearchPoolRow[],
   hydratedAssets: BorrowableAsset[],
   lendMarkets: LendMarket[],
   loopMarkets: LoopMarket[] = [],
-): Promise<SearchResult[]> {
+): SearchResult[] {
   // Pools, borrowable assets and Lend markets come from the session state, which holds the
   // markets services/convex reports, so the search box shows the same numbers as the lists.
-  const poolResults = hydratedPools.slice(0, 18).map((pool) => ({
+  // Every row goes in: the dialog ranks them and caps each group after (a cap here hid 3 of Sepolia's 4 USDC / USDT
+  // pools and every v4 pool, 23 Dec).
+  const poolResults = hydratedPools.map((pool) => ({
     id: `pool-${pool.id}`,
     tab: "pools" as const,
     title: formatBorrowPairLabel(pool),
     // Label the pool's swap fee TIER explicitly ("0.30% pool fee") so it reads
     // distinctly from the annualized borrow "Fees" APR shown on borrow tables / Explore.
-    // Parts that are empty (a pool with no fee tier) are left out, so the line never shows "/ /".
+    // Parts that are empty (a pool with no fee tier) are left out, so the line never shows "/ /". The figure comes
+    // first: a phone's one-line sub-line cut off before it ("Uniswap v2 LPs / 0.30% pool fee / …").
     subtitle: [
+      poolAvailableLabel(pool, formatCompactCurrency, t),
+      pool.feeTier.includes("%") ? `${localizeFigureLabel(pool.feeTier)} ${t("pool fee")}` : pool.feeTier,
       pool.venue,
-      pool.feeTier.includes("%") ? `${pool.feeTier} ${t("pool fee")}` : pool.feeTier,
-      `${formatCompactCurrency(pool.availableUsd)} ${t("available")}`,
     ]
       .filter((part) => part && part.trim())
       .join(" / "),
     eyebrow: "Collateral pool",
-    metric: `${formatLtvPct(pool.ltv)} LTV`,
-    href: `/borrow/markets/${pool.id}`,
+    // The collateral factor under the name the pool page gives it (R5#8).
+    metric: `${formatLtvPct(pool.ltv)} ${t("Max LTV")}`,
+    href: `/borrow/collateral/${pool.id}`,
     keywords: `${pool.name} ${pool.venue} ${pool.spoke} collateral lp pool liquidity ${pool.borrowableTokens
       .map((token) => token.symbol)
       .join(" ")}`,
@@ -101,46 +140,54 @@ async function getSearchResults(
 
   // One row per asset as it reads: each Spoke lists USDC as its own asset with the same name, figures and rate, and
   // search showed seven identical USDC rows (Sepolia run, 20 Dec 2026).
-  const seenBorrow = new Set<string>()
-  const borrowResults = hydratedAssets.filter((asset) => {
-    const key = `${asset.symbol}|${asset.subtitle}|${Math.round(asset.availableUsd)}|${asset.borrowApr}`
-    if (seenBorrow.has(key)) return false
-    seenBorrow.add(key)
-    return true
-  }).map((asset) => ({
+  // Its Spoke's name goes on each row: one asset is borrowed from many Spokes, and "gho" listed twelve rows that
+  // differed only in their figures. The name is the asset's own label, else that of a pool on the same Spoke.
+  const venueBySpoke = new Map(
+    hydratedPools.map((pool) => [String(pool.spoke).toLowerCase(), pool.spokeName || pool.spokeLabel || pool.venue]),
+  )
+  // Named as Borrow names the Spoke (B13: "Uniswap v4 Dynamic Blue-chip", never the listing's "Loop" beside it).
+  const spokeName = (asset: BorrowableAsset) =>
+    borrowSpokeName(heroVenueLabel(asset.contextLabel, venueBySpoke.get(asset.spokeId.toLowerCase())) ?? "")
+  const borrowResults = searchBorrowAssets(hydratedAssets).map((asset) => ({
     id: `borrow-${asset.id}`,
     tab: "borrow" as const,
     title: asset.name,
-    subtitle: [asset.symbol, asset.subtitle, `${formatCompactCurrency(asset.availableUsd)} ${t("available")}`]
+    // The figure first, so a phone's one-line sub-line keeps it. The Hub's id ("ethereum", R5#7) is left out: the
+    // header's network switch already names the network.
+    subtitle: [`${formatCompactCurrency(asset.availableUsd)} ${t("available")}`, asset.symbol, spokeName(asset)]
       .filter((part) => part && part.trim())
       .join(" / "),
     eyebrow: "Borrow asset",
-    metric: `${formatApy(asset.borrowApr)} APR`,
+    // The rate as the Borrow rows quote it: an APY with the collateral risk premium's green "+X%".
+    ...borrowMetric(asset),
     href: borrowAssetDetailPath(asset.id),
     keywords: `${asset.id} ${asset.symbol} ${asset.name} borrow debt credit asset`,
     visual: asset.visual,
   }))
 
-  const lendResults = lendMarkets.slice(0, 12).map((market) => ({
+  const lendResults = lendMarkets.map((market) => ({
     id: `lend-${market.marketId}`,
     tab: "lend" as const,
     title: market.asset.name,
-    subtitle: `${market.asset.symbol} ${t("lending market")} / ${Math.round(market.utilization * 100)}% ${t("utilization")}`,
-    eyebrow: "Lend asset",
-    metric: `${formatApy(market.supplyApy * 100)} APY`,
-    href: `/lend/markets/${market.marketId}`,
+    subtitle: `${formatPercent(market.utilization * 100)} ${t("utilization")} / ${t("{symbol} Earn market").replace("{symbol}", market.asset.symbol)}`,
+    eyebrow: "Deposit asset",
+    // The Earn row's two figures (`earnApyFigures`): the base Deposit APY, and the green "+X%" risk premiums add on top.
+    metric: `${formatApy(earnMarketApyFigures(market).baseApyPct)} APY`,
+    ...premiumNote(earnMarketApyFigures(market).premiumApyPct),
+    href: `/earn/assets/${market.marketId}`,
     keywords: `${market.marketId} ${market.asset.symbol} ${market.asset.name} lend deposit supply yield apy`,
     visual: tokenVisual(market.asset.symbol),
   }))
 
-  const loopResults = loopMarkets.slice(0, 12).map((market) => ({
+  const loopResults = loopMarkets.map((market) => ({
     id: `loop-${market.id}`,
     tab: "loops" as const,
     title: market.pairLabel,
-    subtitle: [
-      `${t("Debt")} ${market.debt.symbol}`,
-      t("Max {value}x").replace("{value}", fixedDigits(market.maxLeverage, market.maxLeverage % 1 === 0 ? 0 : 1)),
-    ].join(" / "),
+    // The leverage the Loop list and the market page show beside this Net APY (`loopQuotedLeverage`), never the public
+    // cap: search read "Max 10.00×" beside the list's 5.50× (B4, 23 Dec).
+    subtitle: [`${t("Debt")} ${market.debt.symbol}`, `${t("Leverage")} ${formatMultiple(loopQuotedLeverage(market))}`].join(
+      " / ",
+    ),
     eyebrow: "Loop",
     metric: `${formatApy(market.netApyAtMax * 100)} ${t("Net APY")}`,
     href: `/loop/markets/${market.id}`,
@@ -149,6 +196,50 @@ async function getSearchResults(
   }))
 
   return [...poolResults, ...borrowResults, ...lendResults, ...loopResults]
+}
+
+/**
+ * The borrow rows search lists: every row of Borrow → Borrowable, one per asset per Spoke (its Spoke's name is on the
+ * row). Nothing is left out: a filter that hid the Solana Spokes, and a key built from the row's figures, listed 12 of
+ * Sandbox's 17 GHO rows (Meteora DAMM V2, Meteora DLMM, Orca Stablecoins, PumpSwap and Raydium Concentrated missing,
+ * 23 Dec). Only a repeat of the same asset id is dropped.
+ */
+export function searchBorrowAssets(assets: readonly BorrowableAsset[]): BorrowableAsset[] {
+  const seen = new Set<string>()
+  return assets.filter((asset) => {
+    const key = asset.id.toLowerCase()
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
+/**
+ * A pool's "$X available": "Available to borrow" as its page's Collateral section opens on it (the index's
+ * `availableToBorrowUsd`). Left out when the bands could not say: the Spoke's borrow cap or pledged less borrowed
+ * read far above the page's figure (R5#1, R2#8).
+ */
+function poolAvailableLabel(
+  pool: SearchPoolRow,
+  formatCompactCurrency: (usd: number) => string,
+  t: (key: string) => string,
+): string | null {
+  const usd = pool.availableToBorrowUsd
+  return usd != null && Number.isFinite(usd) ? `${formatCompactCurrency(usd)} ${t("available")}` : null
+}
+
+/** A green "+X%" note, left out at no premium (the rows' `riskPremiumLabel`). */
+function premiumNote(addedPct: number | null | undefined): { metricNote?: string } {
+  const label = riskPremiumLabel(addedPct)
+  return label ? { metricNote: label } : {}
+}
+
+/** A borrow asset's rate as its Borrow row shows it: the APY (`borrowApyFigures`) and the premium's "+X%". */
+function borrowMetric(asset: BorrowableAsset): { metric: string; metricNote?: string } {
+  const rate = borrowApyFigures(asset.borrowApr, asset.riskPremiumAprPct)
+  // The list's own label: one collateral's "+X%", or the range across the Spoke's collaterals.
+  const premium = borrowablePremiumLabel(asset)
+  return { metric: `${formatApy(rate.apyPct)} APY`, ...(premium ? { metricNote: premium } : {}) }
 }
 
 /** A token's search visual with its real icon (initials only when the app has no icon for it). */
@@ -244,7 +335,7 @@ function rememberRecent(id: string) {
 const SECTION_TITLES: Record<SearchResult["tab"], string> = {
   pools: "Pools to use as collateral",
   borrow: "Assets to borrow",
-  lend: "Assets to lend",
+  lend: "Assets to deposit",
   loops: "Loop",
 }
 
@@ -254,6 +345,10 @@ function SectionIcon({ tab }: { tab: SearchResult["tab"] }) {
   if (tab === "loops") return <Repeat className="h-3.5 w-3.5" />
   return <Sparkles className="h-3.5 w-3.5" />
 }
+
+/** A key in the palette's footer hints. */
+const SEARCH_KEY_CLASS =
+  "inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] border border-border bg-background px-1 font-sans text-[11px] leading-none text-muted-foreground"
 
 export function SearchCommand({
   iconOnly = false,
@@ -266,11 +361,22 @@ export function SearchCommand({
   const borrowSession = useBorrowSessionContextOptional()
   const lendSession = useLendSessionContextOptional()
   const [open, setOpen] = useState(initialOpen)
+  // One popup at a time: opening search closes the phone menu or a wallet panel in the same frame.
+  const overlay = useOneOverlay(open, () => setOpen(false))
+  // Set when a press on the header closed search: the control pressed keeps the focus.
+  const headerPress = useRef(false)
   const [query, setQuery] = useState("")
   const [activeTab, setActiveTab] = useState<SearchTab>("all")
-  const [results, setResults] = useState<SearchResult[] | null>(null)
+  const tabPill = useSlidingIndicator<HTMLDivElement>(open ? activeTab : null)
+  // Opens on its results: the page read the index while idle, and a session's own markets need no read at all.
+  const [results, setResults] = useState<SearchResult[] | null>(() => {
+    const ready = readyClientSearchIndex()
+    return ready ? resultsFromIndex(ready, { borrow: borrowSession, lend: lendSession }, compact, t) : null
+  })
   const [loadingResults, setLoadingResults] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
+  // The highlighted result's soft pill glides from row to row, with the pointer or the arrow keys.
+  const rowPill = useSlidingIndicator<HTMLDivElement>(open ? `${activeTab}:${query}:${activeIndex}:${results?.length ?? -1}` : null)
   const activeItemRef = useRef<HTMLButtonElement | null>(null)
   const [recentIds, setRecentIds] = useState<string[]>([])
   useEffect(() => {
@@ -285,29 +391,31 @@ export function SearchCommand({
     setLoadingResults(true)
 
     try {
-      let hydratedPools: BorrowPoolRow[] = borrowSession?.marketSummaries ?? []
-      let hydratedAssets: BorrowableAsset[] = borrowSession?.borrowableAssets ?? []
-      let lendMarkets = lendSession ? Object.values(lendSession.state.markets) : []
-      let loopMarkets: LoopMarket[] = []
-      // The header sits above the session providers, so it usually has no session: read the server's index instead.
-      // Loop markets always come from the index.
+      const key = searchIndexNetworkKey()
       const index = await fetchSearchIndex()
-      if (index) {
-        if (!borrowSession) {
-          hydratedPools = index.pools
-          hydratedAssets = index.assets
-        }
-        if (!lendSession) lendMarkets = index.lendMarkets
-        loopMarkets = index.loopMarkets
-      }
-      const nextResults = await getSearchResults(compact, t, hydratedPools, hydratedAssets, lendMarkets, loopMarkets)
-      setResults(nextResults)
+      // A read that lands after a network switch belongs to the old network: it is dropped, the next open reads again.
+      if (key !== searchIndexNetworkKey()) return
+      setResults(resultsFromIndex(index, { borrow: borrowSession, lend: lendSession }, compact, t))
     } finally {
       setLoadingResults(false)
     }
   }, [borrowSession, compact, lendSession, loadingResults, results, t])
 
+  // A network switch lands in place (the header stays mounted): the old network's results are dropped and the
+  // current network's index is read, so Sepolia never lists Sandbox markets.
+  const networkMode = useNetworkMode()
+  const shownNetwork = useRef(networkMode)
   useEffect(() => {
+    if (shownNetwork.current === networkMode) return
+    shownNetwork.current = networkMode
+    setResults(null)
+  }, [networkMode])
+
+  // A currency change rebuilds the figures; the first render keeps the results it opened on.
+  const shownCompact = useRef(compact)
+  useEffect(() => {
+    if (shownCompact.current === compact) return
+    shownCompact.current = compact
     setResults(null)
   }, [compact])
 
@@ -333,10 +441,12 @@ export function SearchCommand({
   const resolvedResults = results ?? []
   const resultsPending = results === null
 
-  const groupedResults = useMemo<Array<[SearchResult["tab"], SearchResult[]]>>(() => {
+  // Each group with every row it matched (`total`, its badge): only the landing view shows the first few of each.
+  const groupedResults = useMemo<Array<[SearchResult["tab"], SearchResult[], number]>>(() => {
     const tabScoped = resolvedResults.filter((result) => activeTab === "all" || result.tab === activeTab)
     const ranked = rankResults(tabScoped, normalizedQuery)
-    const groupLimit = activeTab === "all" && !normalizedQuery ? 4 : 12
+    // A tab or a query lists every match ("gho" read "Assets to borrow 12" of 17, R4#9); the landing view the top 4.
+    const groupLimit = activeTab === "all" && !normalizedQuery ? 4 : Number.POSITIVE_INFINITY
     const tabs = ["pools", "borrow", "lend", "loops"] as const
     // With a query, the group holding the best match comes first, so Enter opens it ("gho" opened a USDC/USDT pool).
     const ordered = normalizedQuery
@@ -347,13 +457,10 @@ export function SearchCommand({
         })
       : tabs
     return ordered
-      .map(
-        (tab) =>
-          [tab, ranked.filter((result) => result.tab === tab).slice(0, groupLimit)] as [
-            SearchResult["tab"],
-            SearchResult[],
-          ],
-      )
+      .map((tab) => {
+        const matched = ranked.filter((result) => result.tab === tab)
+        return [tab, matched.slice(0, groupLimit), matched.length] as [SearchResult["tab"], SearchResult[], number]
+      })
       .filter(([, group]) => group.length > 0)
   }, [resolvedResults, activeTab, normalizedQuery])
 
@@ -426,27 +533,59 @@ export function SearchCommand({
 
   return (
     <>
-      <SearchTrigger
-        iconOnly={iconOnly}
-        tone={tone}
-        open={open}
-        onClick={() => {
-          void loadResults()
-          setOpen(true)
-        }}
-      />
+      {/* `contents`: the wrapper adds no box; it only tells a press on a search trigger from one elsewhere in the header. */}
+      <span data-search-trigger="" className="contents">
+        <SearchTrigger
+          iconOnly={iconOnly}
+          tone={tone}
+          open={open}
+          onClick={() => {
+            void loadResults()
+            setOpen(true)
+          }}
+        />
+      </span>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className={SEARCH_MODAL_CLASS}>
+        <DialogContent
+          // Opens as a plain dialog (Josue, 22 Dec: no growing-from-the-button animation on search).
+          className={SEARCH_MODAL_CLASS}
+          // The header stays live under the scrim (globals.css `[data-search-dialog]`): one press on the bell, Settings
+          // or the menu closes search and opens that panel (R5#4: the scrim took the press and only closed search).
+          data-search-dialog=""
+          onPointerDownOutside={(event) => {
+            const target = event.target
+            if (!(target instanceof Element)) return
+            // A search trigger keeps the palette open.
+            if (target.closest("[data-search-trigger]")) {
+              event.preventDefault()
+              return
+            }
+            // Focus goes to the header control pressed, not back to the search trigger.
+            if (target.closest("[data-site-header]")) headerPress.current = true
+          }}
+          onCloseAutoFocus={(event) => {
+            if (headerPress.current) {
+              headerPress.current = false
+              event.preventDefault()
+              return
+            }
+            overlay.onCloseAutoFocus(event)
+          }}
+          {...overlay.instantProps}
+        >
           <DialogTitle className="sr-only">{t("Explore Avana")}</DialogTitle>
           <DialogDescription className="sr-only">
-            {t("Search collateral pools, assets to borrow, and assets to lend.")}
+            {t("Search collateral pools, assets to borrow, and assets to deposit.")}
           </DialogDescription>
 
           <div className="flex items-center gap-3 border-b border-border px-4 py-3">
             <Search className="h-[18px] w-[18px] shrink-0 text-muted-foreground" />
             <input
-              autoFocus
+              // With a mouse the caret is in the field at once; on a phone the keyboard waits for a tap (typing-focus.ts).
+              autoFocus={canFocusTypingOnOpen()}
+              // A query left from the last open is selected, so typing replaces it ("GHO" + "GHO" read "GHOGHO").
+              onFocus={(event) => event.currentTarget.select()}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={handleInputKeyDown}
@@ -461,17 +600,25 @@ export function SearchCommand({
             />
           </div>
 
-          <div className="flex gap-1 border-b border-border px-3 py-2">
+          <div ref={tabPill.containerRef} className="relative flex gap-1 border-b border-border px-3 py-2">
+            {/* The active tab's pill slides from tab to tab. */}
+            <span
+              aria-hidden
+              className="sliding-indicator rounded-full bg-field-bottom"
+              data-instant={tabPill.instant || undefined}
+              style={tabPill.style}
+            />
             {TABS.map((tab) => {
               const isActive = tab.id === activeTab
               return (
                 <button
                   key={tab.id}
                   type="button"
+                  data-active={isActive ? "true" : undefined}
                   onClick={() => setActiveTab(tab.id)}
                   className={cn(
-                    "rounded-full px-2.5 py-1.5 text-[13px] font-medium transition-colors",
-                    isActive ? "bg-field-bottom text-foreground" : "text-muted-foreground hover:text-foreground",
+                    "relative rounded-full px-2.5 py-1.5 text-[13px] font-medium transition-colors",
+                    isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
                   {t(tab.label)}
@@ -481,16 +628,23 @@ export function SearchCommand({
           </div>
 
           <div
+            ref={rowPill.containerRef}
             id="search-command-results"
             role="listbox"
-            className="min-h-[430px] max-h-[430px] overflow-y-auto px-2 py-2.5"
+            className="relative min-h-[430px] max-h-[430px] overflow-y-auto px-2 py-2.5 max-md:min-h-0 max-md:max-h-none max-md:flex-1"
           >
+            <span
+              aria-hidden
+              className="sliding-indicator rounded-radius-md bg-field-bottom"
+              data-instant={rowPill.instant || undefined}
+              style={rowPill.style}
+            />
             {resultsPending ? (
               <div className="flex min-h-[400px] items-center justify-center px-5 py-12 text-center">
                 <div>
                   <p className="text-[15px] font-medium text-foreground">{t("Loading results")}</p>
                   <p className="mt-1 text-[13px] text-muted-foreground">
-                    {t("Preparing pools, borrow assets, and lend assets.")}
+                    {t("Preparing pools, borrow assets, and deposit assets.")}
                   </p>
                 </div>
               </div>
@@ -526,14 +680,19 @@ export function SearchCommand({
                   </div>
                 </section>
               ) : null}
-              {groupedResults.map(([tab, group]) => (
+              {groupedResults.map(([tab, group, total]) => {
+                const trending = showLanding && tab === groupedResults[0]?.[0]
+                return (
                 <section key={tab} className="pb-3.5">
                   <div className="flex items-center gap-2 px-3 pb-1.5 pt-2 text-[13px] font-medium text-muted-foreground">
-                    {showLanding && tab === groupedResults[0]?.[0] ? <TrendingUp className="h-3.5 w-3.5" /> : <SectionIcon tab={tab} />}
-                    <span>{showLanding && tab === groupedResults[0]?.[0] ? t("Trending") : t(SECTION_TITLES[tab])}</span>
-                    <span className="ml-auto rounded-full bg-field-bottom px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-muted-foreground/80">
-                      {group.length}
-                    </span>
+                    {trending ? <TrendingUp className="h-3.5 w-3.5" /> : <SectionIcon tab={tab} />}
+                    <span>{trending ? t("Trending") : t(SECTION_TITLES[tab])}</span>
+                    {/* The group's true count, also where the landing view shows its first few; Trending is a pick, not a count. */}
+                    {trending ? null : (
+                      <span className="ml-auto rounded-full bg-field-bottom px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-muted-foreground/80">
+                        {total}
+                      </span>
+                    )}
                   </div>
                   <div className="space-y-0.5">
                     {group.map((result) => {
@@ -549,10 +708,8 @@ export function SearchCommand({
                           type="button"
                           onClick={() => goToResult(result.href, result.id)}
                           onMouseMove={() => setActiveIndex(flatIndex)}
-                          className={cn(
-                            "group flex w-full items-center gap-3 rounded-radius-md px-3 py-2 text-left transition-colors hover:bg-hover",
-                            isActive && "bg-field-bottom",
-                          )}
+                          style={{ ["--i" as string]: flatIndex }}
+                          className="group relative flex w-full items-center gap-3 rounded-radius-md px-3 py-2 text-left"
                         >
                           <ResultIcon result={result} />
                           <span className="min-w-0 flex-1">
@@ -569,7 +726,12 @@ export function SearchCommand({
                             </span>
                           </span>
                           <span className="flex shrink-0 items-center gap-1.5 text-[12px] font-medium text-muted-foreground group-hover:text-foreground">
-                            {result.metric}
+                            <span className="flex flex-col items-end">
+                              {result.metric}
+                              {result.metricNote ? (
+                                <span className="text-[11px] leading-4 tabular-nums text-success">{result.metricNote}</span>
+                              ) : null}
+                            </span>
                             <ArrowUpRight className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
                           </span>
                         </button>
@@ -577,7 +739,8 @@ export function SearchCommand({
                     })}
                   </div>
                 </section>
-              ))}
+                )
+              })}
               </>
             ) : (
               <div className="px-5 py-12 text-center">
@@ -587,6 +750,26 @@ export function SearchCommand({
                 </p>
               </div>
             )}
+          </div>
+
+          {/* The keys, as a desktop palette shows them; touch screens have no keyboard to hint at. */}
+          <div
+            aria-hidden
+            className="flex items-center gap-4 border-t border-border px-4 py-2.5 text-[12px] text-muted-foreground max-md:hidden"
+          >
+            <span className="flex items-center gap-1.5">
+              <kbd className={SEARCH_KEY_CLASS}>↑</kbd>
+              <kbd className={SEARCH_KEY_CLASS}>↓</kbd>
+              {t("Navigate")}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <kbd className={SEARCH_KEY_CLASS}>↵</kbd>
+              {t("Select")}
+            </span>
+            <span className="ms-auto flex items-center gap-1.5">
+              <kbd className={SEARCH_KEY_CLASS}>Esc</kbd>
+              {t("Close")}
+            </span>
           </div>
         </DialogContent>
       </Dialog>

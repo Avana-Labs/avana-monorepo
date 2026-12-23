@@ -1,4 +1,5 @@
 import { formatNumber } from "@/app/lib/currency/format"
+import { plainFigure } from "@/app/lib/currency/locale-digits"
 
 /**
  * How Governance Activity shows the values services/convex records: reserve flags as words ("borrowable" reads
@@ -31,7 +32,7 @@ const MAX_SPOKE_CAP = "1099511627775"
 
 /** A cap at Aave V4's maximum: shown as "Unlimited", as the Deposit capacity row reads, never the raw 2^40 − 1. */
 export function isUnlimitedCap(parameter: string | undefined, value: string): boolean {
-  return !!parameter && isCapParameter(parameter) && value.trim().replace(/,/g, "").split(/\s/)[0] === MAX_SPOKE_CAP
+  return !!parameter && isCapParameter(parameter) && plainFigure(value.trim()).split(/\s/)[0] === MAX_SPOKE_CAP
 }
 
 /**
@@ -77,4 +78,62 @@ export function formatChangelogDate(date: string, locale: string, nowMs: number 
   } catch {
     return day
   }
+}
+
+const COLLATERAL_ONLY_PARAMETER = /^(max ltv|collateral risk|collateral factor|liquidation (bonus|penalty|threshold)|pledge capacity)$/i
+
+/** An asset page's changes: its own, without a collateral's Max LTV, collateral risk or liquidation terms (23 Dec review). */
+export function ownChanges<T extends { parameter: string }>(changelog: readonly T[]): T[] {
+  return changelog.filter((entry) => !COLLATERAL_ONLY_PARAMETER.test(entry.parameter.trim()))
+}
+
+/** One row per change: two bands' reserves of one token state the same change twice ("Max LTV — → 85%, 3 Dec"). */
+export function uniqueChanges<T extends { parameter: string; previous: string; current: string; date: string }>(changelog: readonly T[]): T[] {
+  const seen = new Set<string>()
+  return changelog.filter((entry) => {
+    const key = [entry.parameter, entry.previous, entry.current, entry.date].join("|")
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
+/**
+ * Governance Activity's "Collateral risk" changes on the page's premium scale: the captured changes read "5.00%" while
+ * the Risk Module's premium is 25.00% of the rate (22 Dec QA). The latest change ends on `premiumPct` and every
+ * earlier figure moves by the same ratio; without a premium, or a figure to scale, the changes are kept as they are.
+ * The latest is by time (`at`), then date, then list order (newest first): two changes on 22 Dec picked either one by
+ * the date alone. Only the Sandbox's captured figures need this: a test network's changes are the chain's own, on the
+ * premium's scale already, and the page passes no premium for them (23 Dec).
+ */
+export function rescaleCollateralRiskChanges<T extends { parameter: string; previous: string; current: string; date: string; at?: number }>(
+  changelog: readonly T[],
+  premiumPct: number | null | undefined,
+): T[] {
+  const isRisk = (entry: T) => /^collateral risk$/i.test(entry.parameter.trim())
+  const pct = (value: string) => {
+    const match = /^(-?\d+(?:\.\d+)?)%$/.exec(value.trim())
+    return match ? Number(match[1]) : null
+  }
+  if (premiumPct == null || !Number.isFinite(premiumPct) || premiumPct <= 0) return [...changelog]
+  const latest = changelog
+    .map((entry, index) => ({ entry, index }))
+    .filter(({ entry }) => isRisk(entry) && pct(entry.current) != null)
+    .sort((a, b) => (b.entry.at ?? 0) - (a.entry.at ?? 0) || b.entry.date.localeCompare(a.entry.date) || a.index - b.index)[0]?.entry
+  const latestPct = latest ? pct(latest.current) : null
+  if (!latestPct || latestPct <= 0) return [...changelog]
+  const ratio = premiumPct / latestPct
+  const scaled = (value: string) => {
+    const figure = pct(value)
+    return figure == null ? value : `${(figure * ratio).toFixed(2)}%`
+  }
+  return changelog.map((entry) =>
+    isRisk(entry) ? { ...entry, previous: scaled(entry.previous), current: scaled(entry.current) } : entry,
+  )
+}
+
+/** The Risk Module's one premium (percent) for Governance Activity's scale; null for a range or no assessment. */
+export function collateralRiskPctOf(risk: { premiumBps: number; premiumMaxBps?: number } | null | undefined): number | null {
+  if (!risk || risk.premiumMaxBps != null || !Number.isFinite(risk.premiumBps)) return null
+  return risk.premiumBps / 100
 }

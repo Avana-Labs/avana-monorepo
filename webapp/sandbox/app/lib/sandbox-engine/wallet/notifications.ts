@@ -16,6 +16,7 @@
 import { v } from "../values"
 import { mutation, query, type MutationCtx, type QueryCtx } from "../_generated/server"
 import { requireSandboxWallet } from "../sandbox/auth"
+import { nowLine, readCheckinFires } from "./askCheckins"
 import { readPointsLedger } from "../sandbox/rewards"
 import { redeemableSteps } from "@/convex/lib/redemptionRules"
 import { SANDBOX_REDEMPTION } from "../sandbox/rewardsPoints"
@@ -24,7 +25,9 @@ import {
   getMultiplyMarketById,
   MULTIPLY_MARKET_CATALOG,
 } from "@sandbox/app/lib/multiply-system/catalog"
+import { sandboxLoopMarketHref } from "@sandbox/app/lib/multiply-system/loop-links"
 import {
+  checkinItems,
   criticalOf,
   DIGEST_PERIOD_MS,
   finishDigest,
@@ -105,7 +108,12 @@ export type FeedNames = {
   spoke(spokeId: string): string | undefined
 }
 
+/** One crossing of an Ask AI check-in (wallet/askCheckins.ts). */
+export type FeedCheckinFire = { id: string; title: string; kind: "price" | "health" | "rate"; at: number; value: number }
+
 export type FeedRecords = {
+  /** Absent from callers before check-ins. */
+  checkinFires?: readonly FeedCheckinFire[]
   transactions: readonly FeedTransaction[]
   tranches: readonly FeedTranche[]
   riskSnapshots: readonly FeedRiskSnapshot[]
@@ -190,7 +198,7 @@ const STARTER_INTENT = /^(onboarding|seed)-/
 
 /** Every fixed phrase the feed writes (its titles and one fixed body); the app has a translation for each. */
 export const FEED_PHRASES = [
-  "Supply confirmed",
+  "Deposit confirmed",
   "Withdrawal confirmed",
   "Position pledged",
   "Position withdrawn",
@@ -211,7 +219,7 @@ export const FEED_PHRASES = [
   "Health factor is low",
   "Liquidation risk",
   "Rewards ready to redeem",
-  "From your Lend, Borrow and Loop activity",
+  "From your Earn, Borrow and Loop activity",
 ] as const
 type Phrase = (typeof FEED_PHRASES)[number]
 
@@ -254,12 +262,12 @@ function transactionCopy(tx: FeedTransaction, names: FeedNames): Copy {
   switch (tx.product) {
     case "lend": {
       const titles: Record<string, Phrase> = {
-        deposit: "Supply confirmed",
+        deposit: "Deposit confirmed",
         withdraw: "Withdrawal confirmed",
         claim: "Rewards claimed",
       }
       const token = names.market("lend", tx.marketSlug) ?? symbolOf(tx.marketSlug)
-      return { category: "earn", title: titles[tx.kind] ?? "Transaction confirmed", body: line(token, amount), href: "/lend" }
+      return { category: "earn", title: titles[tx.kind] ?? "Transaction confirmed", body: line(token, amount), href: "/earn" }
     }
     case "borrow": {
       const titles: Record<string, Phrase> = {
@@ -473,7 +481,7 @@ function starterHistory(startAt: number): FeedItem[] {
       category: "rewards",
       kind: "rewards-ready",
       title: "Rewards ready to redeem" satisfies Phrase,
-      body: "From your Lend, Borrow and Loop activity" satisfies Phrase,
+      body: "From your Earn, Borrow and Loop activity" satisfies Phrase,
       href: "/rewards",
       createdAt: startAt - 3 * HOUR_MS,
       readByDefault: false,
@@ -503,6 +511,10 @@ export function buildFeed(records: FeedRecords, now: number, alerts: FeedAlerts 
     ...borrowHealthItems(records.riskSnapshots, records.names, alerts.healthFactorBelow),
     ...loopHealthItems(records.loops, records.names, alerts),
     ...(startAt === null ? [] : starterHistory(startAt)),
+    // The backend writes the same row (askAICheckins.ts run): kind "ask-checkin", the check-in as its title.
+    ...(records.checkinFires ?? []).map(
+      (fire): FeedItem => ({ id: fire.id, category: "positions", kind: "ask-checkin", title: fire.title, body: nowLine(fire.kind, fire.value), href: "/ask", createdAt: fire.at }),
+    ),
   ]
   return items
     .filter((item) => item.createdAt <= now && alertAllowed(item.kind, alerts))
@@ -564,7 +576,7 @@ async function liveLoops(ctx: Ctx, loops: readonly StoredLoop[]): Promise<FeedLo
 }
 
 async function readRecords(ctx: Ctx, wallet: string): Promise<FeedRecords> {
-  const [transactions, tranches, riskSnapshots, loops, markets] = await Promise.all([
+  const [transactions, tranches, riskSnapshots, loops, markets, checkinFires] = await Promise.all([
     ctx.db
       .query("transactions")
       .withIndex("by_wallet_at", (q) => q.eq("wallet", wallet))
@@ -582,6 +594,7 @@ async function readRecords(ctx: Ctx, wallet: string): Promise<FeedRecords> {
       .withIndex("by_wallet_product", (q) => q.eq("wallet", wallet).eq("product", "multiply"))
       .collect(),
     ctx.db.query("markets").collect(),
+    readCheckinFires(ctx, wallet),
   ])
   const marketNames = new Map<string, string>()
   const venues = new Map<string, string>()
@@ -592,6 +605,7 @@ async function readRecords(ctx: Ctx, wallet: string): Promise<FeedRecords> {
     }
   }
   return {
+    checkinFires,
     transactions: transactions.map((row) => ({ ...row, id: String(row._id) })),
     tranches: tranches.map((row) => ({ ...row, id: String(row._id) })),
     riskSnapshots,
@@ -717,6 +731,12 @@ export const clearAll = mutation({
 export const PREVIEW_CRITICAL_MS = 10 * 60 * 1000
 /** The scripted health a preview shows, so it reads like the real moment (labelled Preview, never stored). */
 export const PREVIEW_HEALTH_FACTOR = 1.08
+/** A loop's page. The Loop market id is `<multiply id>--<debt symbol>`; an id the catalog lost opens the Loop list. */
+function loopHref(multiplyId: string): string {
+  const market = getMultiplyMarketById(multiplyId)
+  return market ? sandboxLoopMarketHref(market.id, market.borrowAsset.symbol) : "/loop"
+}
+
 /** A held token worth less than this is not an opportunity. */
 const IDLE_MIN_USD = 50
 /** A Lend rate below this is not worth suggesting. */
@@ -756,10 +776,20 @@ export type DigestInputs = {
   lendRates: ReadonlyArray<{ symbol: string; slug: string; apyPct: number; prevApyPct: number | null }>
   previewUntil: number
   /**
+   * Each Loop market's headline Net APY (%) by its Multiply id, the figure the Loop list shows (`sandboxLoopMarkets` on
+   * the market snapshot). Unset or missing a market: its catalog estimate.
+   */
+  loopNetApyPct?: ReadonlyMap<string, number>
+  /**
    * Whether the wallet's available points reach one redemption step (services/convex lib/redemption.ts
    * `checkRewardsReady`). Unset: the item follows the history alone, as before.
    */
   rewardsRedeemable?: boolean
+  /** Ask AI check-in crossings (wallet/askCheckins.ts); unset before check-ins. */
+  checkinFires?: readonly FeedCheckinFire[]
+  /** Feed ids the visitor read one at a time, and the time of the last "Mark all read". */
+  readIds?: ReadonlySet<string>
+  readThrough?: number
 }
 
 const positionAlertLevel = (alerts: FeedAlerts, key: string) =>
@@ -799,9 +829,22 @@ export function buildDigest(input: DigestInputs): Digest {
     needs.push({ id: "rewards-ready", kind: "rewards-ready", urgency: 35, subject: "", href: "/rewards", at: since })
   }
 
+  needs.push(
+    ...checkinItems(
+      (input.checkinFires ?? []).map((fire) => ({
+        id: fire.id,
+        title: fire.title,
+        body: nowLine(fire.kind, fire.value),
+        at: fire.at,
+        read: Boolean(input.readIds?.has(fire.id)) || fire.at <= (input.readThrough ?? 0),
+      })),
+      since,
+    ),
+  )
+
   for (const tx of input.transactions) {
     if (tx.intentId?.startsWith("seed-")) continue
-    const href = `/transactions/${encodeURIComponent(tx.syntheticTxHash ?? tx.id)}`
+    const href = `/activity/${encodeURIComponent(tx.syntheticTxHash ?? tx.id)}`
     if (tx.status === "pending" && now - tx.at > STUCK_TX_MS) {
       needs.push({ id: `tx-pending:${tx.id}`, kind: "tx-pending", urgency: 70, subject: "", action: tx.kind, href, at: tx.at })
     } else if (tx.status === "failed" && tx.at > since) {
@@ -826,7 +869,7 @@ export function buildDigest(input: DigestInputs): Digest {
       kind: "earn-idle",
       urgency: supplied.has(rate.slug) ? 15 : 25,
       subject: h.symbol.toUpperCase(),
-      href: `/lend/markets/${rate.slug}`,
+      href: `/earn/assets/${rate.slug}`,
       at: now,
       amountUsd: h.valueUsd,
       ratePct: rate.apyPct,
@@ -834,19 +877,21 @@ export function buildDigest(input: DigestInputs): Digest {
   }
   const held = new Set(input.holdings.filter((h) => h.valueUsd >= IDLE_MIN_USD).map((h) => h.symbol.toUpperCase()))
   const looped = new Set(input.loops.map((l) => l.slug))
+  // The Loop list's own figure (review 23 Dec: "Loop USDC/GHO up to 11.05%" beside the list's 20.81%).
+  const loopApyPct = (m: (typeof MULTIPLY_MARKET_CATALOG)[number]) =>
+    input.loopNetApyPct?.get(m.id) ?? m.economics.estimatedMaxApy * 100
   const loopFit = MULTIPLY_MARKET_CATALOG.filter(
     (m) => held.has(m.collateralAsset.symbol.toUpperCase()) && !looped.has(m.id) && m.ui.status === "active",
-  ).sort((a, b) => b.economics.estimatedMaxApy - a.economics.estimatedMaxApy)[0]
+  ).sort((a, b) => loopApyPct(b) - loopApyPct(a))[0]
   if (loopFit) {
     watch.push({
       id: `loop-fit:${loopFit.id}`,
       kind: "loop-fit",
       urgency: 20,
       subject: `${loopFit.collateralAsset.symbol}/${loopFit.borrowAsset.symbol}`,
-      href: `/loop/markets/${loopFit.id}`,
+      href: sandboxLoopMarketHref(loopFit.id, loopFit.borrowAsset.symbol),
       at: now,
-      // The catalog keeps rates as fractions.
-      ratePct: loopFit.economics.estimatedMaxApy * 100,
+      ratePct: loopApyPct(loopFit),
     })
   }
 
@@ -855,9 +900,9 @@ export function buildDigest(input: DigestInputs): Digest {
     input.supplies.reduce((sum, s) => sum + (s.valueUsd * s.apyPct) / 100, 0) / 365 +
     input.loops.reduce((sum, l) => sum + (l.equityUsd * Math.max(0, l.netApyPct ?? 0)) / 100, 0) / 365
   const performers = [
-    ...input.supplies.map((s) => ({ subject: s.subject, apyPct: s.apyPct, href: `/lend/markets/${s.slug}`, weight: s.valueUsd })),
+    ...input.supplies.map((s) => ({ subject: s.subject, apyPct: s.apyPct, href: `/earn/assets/${s.slug}`, weight: s.valueUsd })),
     ...input.loops.flatMap((l) =>
-      l.netApyPct === null ? [] : [{ subject: l.subject, apyPct: l.netApyPct, href: `/loop/markets/${l.slug}`, weight: l.equityUsd }],
+      l.netApyPct === null ? [] : [{ subject: l.subject, apyPct: l.netApyPct, href: loopHref(l.slug), weight: l.equityUsd }],
     ),
   ].filter((p) => p.weight > 0 && Number.isFinite(p.apyPct))
   const best = performers.sort((a, b) => b.apyPct - a.apyPct)[0] ?? null
@@ -873,7 +918,7 @@ export function buildDigest(input: DigestInputs): Digest {
       kind: "rate-move",
       urgency: delta < 0 ? 30 : 20,
       subject: s.subject,
-      href: `/lend/markets/${rate.slug}`,
+      href: `/earn/assets/${rate.slug}`,
       at: now,
       side: "supply",
       ratePct: rate.apyPct,
@@ -934,6 +979,7 @@ async function readDigestInputs(ctx: Ctx, wallet: string, alerts: FeedAlerts): P
     readPointsLedger(ctx, wallet, now),
   ])
   const open = positions.filter((p) => p.status === "open")
+  const loopNetApyPct = await readLoopNetApyPct()
   const lendRates = await Promise.all(
     lendMarkets.map(async (m) => {
       const rows = await ctx.db
@@ -976,7 +1022,7 @@ async function readDigestInputs(ctx: Ctx, wallet: string, alerts: FeedAlerts): P
     digestPositions.push({
       key: `market:${m.marketSlug}`,
       subject: records.names.market("pool", m.marketSlug) ?? m.marketSlug,
-      href: `/borrow/markets/${m.marketSlug}`,
+      href: `/borrow/collateral/${m.marketSlug}`,
       healthFactor: healthOf(m.healthFactorWad),
       at: latest!.at,
     })
@@ -988,7 +1034,7 @@ async function readDigestInputs(ctx: Ctx, wallet: string, alerts: FeedAlerts): P
     digestPositions.push({
       key: `loop:${p.marketSlug}`,
       subject: records.names.market("multiply", p.marketSlug) ?? p.marketSlug,
-      href: `/loop/markets/${p.marketSlug}`,
+      href: loopHref(p.marketSlug),
       healthFactor: hf,
       at: p.lastUpdatedAt,
     })
@@ -1009,9 +1055,34 @@ async function readDigestInputs(ctx: Ctx, wallet: string, alerts: FeedAlerts): P
     holdings,
     lendRates,
     previewUntil: (state as { previewUntil?: number } | null)?.previewUntil ?? 0,
+    loopNetApyPct,
+    checkinFires: records.checkinFires,
+    readIds: new Set(state?.readIds ?? []),
+    readThrough: state?.readThrough ?? 0,
     rewardsRedeemable:
       points.sinceMs !== null &&
       redeemableSteps(points.summary.availablePoints, points.summary.activeRedemptions.reduce((sum, r) => sum + r.bps, 0), SANDBOX_REDEMPTION) > 0,
+  }
+}
+
+/**
+ * Each Loop market's headline Net APY (%), read the way the Loop list reads it: the market snapshot through
+ * `sandboxLoopMarkets`. Null when the snapshot cannot be read: the digest then quotes the catalog's estimate.
+ */
+async function readLoopNetApyPct(): Promise<ReadonlyMap<string, number> | undefined> {
+  try {
+    const [{ resolveSnapshotQuery }, { sandboxLoopMarkets }] = await Promise.all([
+      import("@sandbox/app/lib/sandbox-data/snapshot-resolver"),
+      import("@/app/lib/sandbox-mode/loop-markets"),
+    ])
+    const rows = await resolveSnapshotQuery("markets:listMultiplyMarketSnapshots")
+    return new Map(
+      sandboxLoopMarkets(Array.isArray(rows) ? rows : [])
+        .filter((market) => Number.isFinite(market.netApyAtMax))
+        .map((market) => [market.poolSlug, market.netApyAtMax * 100] as const),
+    )
+  } catch {
+    return undefined
   }
 }
 

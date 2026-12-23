@@ -118,14 +118,14 @@ const classes = (element: Element | null | undefined) => (element?.className ?? 
 // 16px section titles, 14px tabs, 12px stat labels, and rows in 13px text over 12px captions with h-7 13px buttons.
 describe("Umbrella's type scale", () => {
   // U4 (3 Dec 2026): from sm, the summary is four stats in one row at one size, with no large figure above them.
-  it("draws Net Value, Weighted APR, In cooldown and Ready to unstake as four equal stats in one row", () => {
+  it("draws Net Value, Weighted APY, In cooldown and Ready to unstake as four equal stats in one row", () => {
     renderUmbrella(<UmbrellaHero />)
     const grid = screen.getByTestId("umbrella-hero-stats")
     expect(classes(grid)).toEqual(expect.arrayContaining(["grid", "grid-cols-4", "max-sm:hidden"]))
     const cells = Array.from(grid?.children ?? [])
     expect(cells.map((cell) => cell.firstElementChild?.textContent)).toEqual([
-      "Net Value",
-      "Weighted APR",
+      "Net value",
+      "Weighted APY",
       "In cooldown",
       "Ready to unstake",
     ])
@@ -145,7 +145,7 @@ describe("Umbrella's type scale", () => {
 
   // C27 (Josue, 7 Dec 2026): a phone has no grey card; Net value is the large figure, the weighted APR under it in
   // brand, then In cooldown and Ready to unstake as label and value rows.
-  it("gives a phone Net value as the large figure, the APR under it and two rows, with no card", () => {
+  it("gives a phone Net value as the large figure, the APY under it and two rows, with no card", () => {
     renderUmbrella(<UmbrellaHero />)
     const hero = screen.getByRole("region", { name: "Umbrella portfolio summary" })
     for (const name of ["sm:bg-card", "sm:rounded-radius-md"]) expect(classes(hero)).toContain(name)
@@ -201,8 +201,8 @@ describe("Umbrella's type scale", () => {
     const titles = screen.getAllByRole("heading", { level: 2 })
     expect(titles.map((title) => title.textContent)).toEqual([
       "Umbrella positions",
-      "Umbrella Cooldown",
-      "Umbrella Overview",
+      "Umbrella cooldown",
+      "Umbrella overview",
       "GHO Hub Reserve",
       "Learn Umbrella",
     ])
@@ -221,8 +221,9 @@ describe("Umbrella's type scale", () => {
     const row = table.querySelector("tbody tr")
     expect(classes(row)).toContain("h-[66px]")
     const name = within(table).getByText("GHO reserve")
-    expect(classes(name)).toContain("text-[15px]")
-    expect(classes(within(table).getByText("Aave GHO"))).toContain("text-[13px]")
+    expect(name.closest('[class~="text-[15px]"]')).not.toBeNull()
+    // The reserve's caption is its reward APR: the Rewards column holds dollars only.
+    expect(classes(within(table).getByText("5.00% APY"))).toContain("text-[13px]")
     expect(classes(within(table).getByRole("button", { name: /Claim/ }))).toEqual(
       // Below lg the pinned bar holds Claim: the row's button only shows from lg (run 7, 768px).
       expect.arrayContaining([...ROW_BUTTON_CLASS.split(" "), "max-lg:hidden"]),
@@ -235,7 +236,7 @@ describe("Umbrella's type scale", () => {
     renderUmbrella(<UmbrellaPositions onSelectMarket={() => undefined} onAction={() => undefined} />)
     const titles = screen.getAllByText("GHO reserve")
     expect(titles).toHaveLength(2)
-    for (const title of titles) expect(classes(title)).toContain("text-[15px]")
+    for (const title of titles) expect(title.closest('[class~="text-[15px]"]')).not.toBeNull()
     const table = screen.getByRole("table")
     const outside = screen.queryAllByRole("button", { name: /Claim|Stake/ }).filter((button) => !table.contains(button))
     expect(outside).toEqual([])
@@ -267,7 +268,7 @@ describe("Umbrella's type scale", () => {
     const total = screen.getByText("Total staked")
     expect(total.className).toBe(STAT_LABEL_CLASS)
     expect(classes(total.nextElementSibling)).toContain("text-[20px]")
-    for (const label of ["Slashable stake", "Reward APR", "Coverage"]) {
+    for (const label of ["Slashable stake", "Reward APY", "Coverage"]) {
       const element = screen.getByText(label)
       expect(classes(element)).toEqual(expect.arrayContaining(STAT_LABEL_CLASS.split(" ")))
       expect(classes(element.nextElementSibling)).toContain("text-[20px]")
@@ -285,7 +286,7 @@ describe("Umbrella's type scale", () => {
   it("puts the supplied-but-not-staked row and its buttons on the scale", () => {
     renderUmbrella(<UmbrellaSuppliedShares entries={[entry()]} />)
     const card = screen.getByTestId("umbrella-supplied-shares")
-    expect(classes(within(card).getByText("Supplied, not staked"))).toContain("text-[12px]")
+    expect(classes(within(card).getByText("Deposited, not staked"))).toContain("text-[12px]")
     for (const name of [/Withdraw/, /Stake/]) {
       expect(classes(within(card).getByRole("button", { name }))).toEqual(
         expect.arrayContaining(["h-7", "text-[13px]", "w-full"]),

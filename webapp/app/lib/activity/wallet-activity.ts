@@ -1,6 +1,7 @@
 import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio/types"
 import { formatBorrowLpSymbolLabel } from "@/app/lib/borrow-system/market-labels"
 import { formatActivityTokenAmount } from "@/app/lib/currency/format"
+import { plainFigure } from "@/app/lib/currency/locale-digits"
 
 /**
  * The wallet's indexed activity (services/convex `wallet.activity.listForWallet`, the last 30 days, then the older
@@ -48,7 +49,7 @@ const LEND_KINDS: Record<string, PortfolioActivityRow["kind"]> = { supply: "supp
 
 /** "1,234.5 USDC" → 1234.5. */
 function tokenAmount(label: string | undefined): number {
-  const value = Number((label ?? "").split(" ")[0]?.replace(/,/g, ""))
+  const value = Number(plainFigure((label ?? "").split(" ")[0] ?? ""))
   return Number.isFinite(value) ? value : 0
 }
 
@@ -152,6 +153,17 @@ function grantRow(row: WalletActivityRowLike): PortfolioActivityRow {
   }
 }
 
+/**
+ * A row worth more than nothing and less than a cent (a 1-unit borrow, a loop's 1-unit refund): "Borrow <0.01 USDC
+ * $0.00" said nothing, so the feed leaves it out, as services/convex `feedRow` now does for new rows. Its receipt
+ * still names it. A row with no USD value (an older one, a faucet grant) is kept.
+ */
+function isDust(row: WalletActivityRowLike): boolean {
+  if (row.kind === "grant" || row.amountUsd === undefined) return false
+  const usd = Math.abs(row.amountUsd)
+  return usd > 0 && usd < 0.01
+}
+
 /** Feed rows of indexed activity; events no feed row shows (asset-page copies, Lend-page borrows) are left out. */
 export function mapWalletActivityRows(
   rows: readonly WalletActivityRowLike[],
@@ -161,6 +173,7 @@ export function mapWalletActivityRows(
   const loopHashes = new Set(rows.flatMap((row) => (row.txHash && row.page?.scope === "pool" && LOOP_KINDS[row.kind] ? [row.txHash] : [])))
   for (const row of rows) {
     if (row.txHash && loopHashes.has(row.txHash) && !LOOP_KINDS[row.kind]) continue
+    if (isDust(row)) continue
     if (row.kind === "grant") {
       out.push(grantRow(row))
       continue

@@ -83,4 +83,184 @@ describe("SearchCommand keyboard navigation", () => {
     expect(await screen.findByText("Gho Token")).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith("/api/search-index", expect.anything())
   })
+
+  it("searches every row, Solana Spokes included, and quotes a borrow rate as the Borrow rows do", async () => {
+    const visual = { symbol: "USDC", shortLabel: "US", bgClass: "", textClass: "" }
+    const asset = (spokeId: string, availableUsd: number) => ({
+      id: `${spokeId}:usdc`,
+      spokeId,
+      symbol: "USDC",
+      name: `USD Coin ${spokeId}`,
+      subtitle: "",
+      borrowApr: 5.31,
+      riskPremiumAprPct: 0.53,
+      totalBorrowedUsd: 1,
+      utilization: 0.5,
+      availableUsd,
+      hasWalletBalance: false,
+      visual,
+      trendUp: true,
+      category: "stable",
+    })
+    const lendMarkets = Array.from({ length: 16 }, (_, index) => ({
+      marketId: `market-${index}`,
+      asset: { symbol: `TK${index}`, name: `Token ${index}` },
+      utilization: 0.1,
+      supplyApy: 0.03,
+    }))
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ pools: [], assets: [asset("uni-v2", 10), asset("raydium-clmm", 20)], lendMarkets }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          }),
+      ),
+    )
+    vi.resetModules()
+    const { SearchCommand: FreshSearchCommand } = await import("@/app/components/search-command")
+    render(<FreshSearchCommand initialOpen />)
+    expect(await screen.findByText("USD Coin uni-v2")).toBeInTheDocument()
+    // A Solana Spoke's row is a Borrow → Borrowable row like any other (E1, 23 Dec: 5 of Sandbox's 17 GHO rows were hidden).
+    expect(screen.getByText("USD Coin raydium-clmm")).toBeInTheDocument()
+    // 5.31% APR is 5.45% APY, the premium's 0.53% APR its "+0.55%".
+    expect(screen.getAllByText("5.45% APY")).toHaveLength(2)
+    expect(screen.getAllByText("+0.55%")).toHaveLength(2)
+    const { fireEvent } = await import("@testing-library/react")
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "Token 15" } })
+    // The 16th Earn market is searchable: no cap before the ranking.
+    expect(await screen.findByText("Token 15")).toBeInTheDocument()
+  })
+
+  it("quotes a pool's Max LTV and its page's Available to borrow, and lists every match under its true count", async () => {
+    const visual = { symbol: "GHO", shortLabel: "GH", bgClass: "", textClass: "" }
+    const pool = (id: string, availableToBorrowUsd?: number) => ({
+      id,
+      name: "WETH / USDC",
+      venue: "Uniswap v3",
+      feeTier: "0.05%",
+      tvlUsd: 1,
+      spoke: "s",
+      spokeLabel: "S",
+      dexId: "u",
+      dexLabel: "U",
+      ltv: 80,
+      dexes: [],
+      borrowableTokens: [],
+      aprMin: 1,
+      aprMax: 1,
+      availableUsd: 9_000_000,
+      riskPremiumBps: 0,
+      visuals: [visual, visual],
+      constituents: [],
+      collateralExampleUsd: 0,
+      trendUp: true,
+      ...(availableToBorrowUsd !== undefined ? { availableToBorrowUsd } : {}),
+    })
+    const assets = Array.from({ length: 17 }, (_, index) => ({
+      id: `spoke-${index}:gho`,
+      spokeId: `spoke-${index}`,
+      symbol: "GHO",
+      name: `GHO ${index}`,
+      subtitle: "ethereum",
+      borrowApr: 5,
+      totalBorrowedUsd: 1,
+      utilization: 0.5,
+      availableUsd: 1000 + index,
+      hasWalletBalance: false,
+      visual,
+      trendUp: true,
+      category: "stable",
+    }))
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ pools: [pool("p1", 1234), pool("p2")], assets, lendMarkets: [] }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          }),
+      ),
+    )
+    vi.resetModules()
+    const { SearchCommand: FreshSearchCommand } = await import("@/app/components/search-command")
+    render(<FreshSearchCommand initialOpen />)
+    // The pool page's figure, and none where the bands could not say (never the Spoke's $9M cap).
+    const subtitles = (await screen.findAllByText(/0\.05% pool fee/)).map((node) => node.textContent)
+    expect(subtitles[0]).toMatch(/^\$1(,234|\.23K)\S* available \/ 0\.05% pool fee/)
+    expect(subtitles[1]).toBe("0.05% pool fee / Uniswap v3")
+    expect(screen.getAllByText("80% Max LTV")).toHaveLength(2)
+    const { fireEvent } = await import("@testing-library/react")
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "gho" } })
+    // All 17 under a badge of 17 (R4#9: 12 of 17), with no Hub id ("ethereum") in the line (R5#7).
+    expect(await screen.findByText("GHO 16")).toBeInTheDocument()
+    const section = screen.getByText("Assets to borrow").parentElement!
+    expect(section.textContent).toContain("17")
+    expect(screen.getAllByRole("option").filter((option) => option.textContent?.includes("GHO "))).toHaveLength(17)
+    expect(screen.getByRole("listbox").textContent).not.toContain("ethereum")
+  })
+
+  it("quotes a Loop market at the leverage the Loop list shows, never the public cap (B4)", async () => {
+    const token = (symbol: string) => ({ symbol, address: `0x${symbol}`, decimals: 6 })
+    const loopMarket = (id: string, targetLeverage: number | undefined) => ({
+      id,
+      pairLabel: `USDC / USDT ${id}`,
+      token0: token("USDC"),
+      token1: token("USDT"),
+      debt: { ...token("USDT"), reserveId: "1", borrowApy: 0.03 },
+      maxLeverage: 10,
+      netApyAtMax: 0.05,
+      ...(targetLeverage != null ? { targetLeverage } : {}),
+    })
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({ pools: [], assets: [], lendMarkets: [], loopMarkets: [loopMarket("a", 5.5), loopMarket("b", undefined)] }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          ),
+      ),
+    )
+    vi.resetModules()
+    const { SearchCommand: FreshSearchCommand } = await import("@/app/components/search-command")
+    render(<FreshSearchCommand initialOpen />)
+    expect(await screen.findByText("Debt USDT / Leverage 5.50×")).toBeInTheDocument()
+    // Without a target the list falls back to the market's max, and so does search.
+    expect(screen.getByText("Debt USDT / Leverage 10.00×")).toBeInTheDocument()
+    expect(screen.getByRole("listbox").textContent).not.toContain("Max")
+  })
+
+  // R5#4: globals.css keeps the header live under the scrim of `[data-search-dialog]`; a search trigger is told from the
+  // rest of the header by its wrapper. (jsdom does not run Radix's press-outside listener: checked in the browser.)
+  it("marks its dialog and its trigger for the header's one-press rule", () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({}), { status: 200 })))
+    const { container } = render(<SearchCommand initialOpen />)
+    expect(screen.getByRole("dialog")).toHaveAttribute("data-search-dialog")
+    expect(container.querySelector("[data-search-trigger] button")).not.toBeNull()
+  })
+
+  it("opens straight on its results, never on 'Loading results', once the page read the index while idle", async () => {
+    vi.resetModules()
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            lendMarkets: [{ marketId: "ethereum-gho", asset: { symbol: "GHO", name: "Gho Token" }, utilization: 0.1, supplyApy: 0.03 }],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+    const { fetchSearchIndex, prefetchSearchIndex } = await import("@/app/lib/search/search-index-client")
+    prefetchSearchIndex()
+    await fetchSearchIndex()
+    const { SearchCommand: FreshSearchCommand } = await import("@/app/components/search-command")
+    render(<FreshSearchCommand initialOpen />)
+    // On the first render: no wait, no loading panel.
+    expect(screen.getByText("Gho Token")).toBeInTheDocument()
+    expect(screen.queryByText("Loading results")).toBeNull()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
 })

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { TransactAccessContext } from "@/app/lib/transact-access"
 import { primaryCtaClass, secondaryCtaClass } from "@/app/components/action-page/action-cta"
 
-const navigation = vi.hoisted(() => ({ pathname: "/lend/markets/gho" }))
+const navigation = vi.hoisted(() => ({ pathname: "/earn/assets/gho" }))
 
 vi.mock("next/navigation", () => ({
   usePathname: () => navigation.pathname,
@@ -16,8 +16,8 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({
 }))
 
 import { RouteContentSkeleton } from "@/app/components/loading-states"
-import LendLoading from "@/app/lend/markets/[marketId]/loading"
-import PoolLoading from "@/app/borrow/markets/[marketId]/loading"
+import LendLoading from "@/app/earn/assets/[marketId]/loading"
+import PoolLoading from "@/app/borrow/collateral/[marketId]/loading"
 import AssetLoading from "@/app/borrow/assets/[assetId]/loading"
 import LoopLoading from "@/app/loop/markets/[marketId]/loading"
 import { DETAIL_MOBILE_BARS, DetailMobileActions, DetailPageFrame, type DetailProduct } from "../DetailPageFrame"
@@ -34,14 +34,14 @@ const WEBAPP = resolve(__dirname, "../../../../..")
 const PAGES: ReadonlyArray<{ product: DetailProduct; path: string; source: string; testId: string }> = [
   {
     product: "lend",
-    path: "/lend/markets/gho",
-    source: "app/lend/markets/[marketId]/market-detail-client.tsx",
+    path: "/earn/assets/gho",
+    source: "app/earn/assets/[marketId]/market-detail-client.tsx",
     testId: "lend-market-detail-skeleton",
   },
   {
     product: "pool",
-    path: "/borrow/markets/weth-usdt",
-    source: "app/borrow/markets/[marketId]/pool-detail-client.tsx",
+    path: "/borrow/collateral/weth-usdt",
+    source: "app/borrow/collateral/[marketId]/pool-detail-client.tsx",
     testId: "borrow-pool-detail-skeleton",
   },
   {
@@ -83,7 +83,8 @@ function frameBoxes(root: Element) {
     content: content!.className,
     sidebar: [sidebar!.tagName, sidebar!.className],
     sidebarWrapper: sidebar!.firstElementChild!.className,
-    sticky: sidebar!.firstElementChild!.firstElementChild?.className.includes("sticky") ?? false,
+    // The aside itself sticks under the header (22 Dec QA: a sticky box inside a start-aligned aside never moved).
+    sticky: sidebar!.className.includes("lg:sticky"),
     bar: root.querySelector('[data-frame="mobile-bar"]')?.className ?? null,
   }
 }
@@ -111,7 +112,7 @@ function pageFrameFromSource(product: DetailProduct, source: string) {
       identity={<div />}
       crumbLinks={<span />}
       sidebar={<div />}
-      stickySidebar={/\n\s+stickySidebar\n/.test(frame)}
+      stickySidebar={!/stickySidebar=\{false\}/.test(frame)}
       mobileBar={<DetailMobileActions product={product} href={() => "/actions"} />}
     >
       <div />
@@ -148,7 +149,7 @@ describe("detail page frame", () => {
 
   it("keeps the frame's own boxes: the page's paddings, width, breadcrumb line and two columns", () => {
     const root = render(
-      <DetailPageFrame crumbLabel="Earn" crumbHref="/lend" name="Gho Token" identity={<div />} sidebar={<div />}>
+      <DetailPageFrame crumbLabel="Earn" crumbHref="/earn" name="Gho Token" identity={<div />} sidebar={<div />}>
         <div />
       </DetailPageFrame>,
     ).container.firstElementChild!
@@ -159,7 +160,7 @@ describe("detail page frame", () => {
       width: "mx-auto max-w-[1120px]",
       crumbRow: "mb-4 flex items-center justify-between gap-3",
       nav: "flex min-w-0 items-center gap-1.5 text-[15px] text-muted-foreground md:text-[16px]",
-      crumb: ["inline-flex items-center transition-colors hover:text-foreground", "Earn"],
+      crumb: ["tap-area-y relative inline-flex items-center transition-colors [--tap-min:32px] hover:text-foreground", "Earn"],
       // C25: a phone's breadcrumb is only the back link ("‹ Earn"); the separator and the name are from sm up.
       separator: "font-normal text-muted-foreground max-sm:hidden",
       // A long name truncates.
@@ -168,12 +169,12 @@ describe("detail page frame", () => {
       grid: "grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-20",
       identity: "min-w-0 border-b border-border pb-5 lg:col-start-1 lg:row-start-1",
       content: "min-w-0 lg:col-start-1 lg:row-start-2",
-      sidebar: ["ASIDE", "hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start"],
+      sidebar: ["ASIDE", "hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start lg:sticky lg:top-[112px]"],
       sidebarWrapper: "",
-      sticky: false,
+      sticky: true,
       bar: null,
     })
-    expect(root.querySelector("nav a")?.getAttribute("href")).toBe("/lend")
+    expect(root.querySelector("nav a")?.getAttribute("href")).toBe("/earn")
     // The back chevron is a phone's only.
     expect(root.querySelector("nav a svg")?.getAttribute("class")).toContain("sm:hidden")
   })
@@ -189,8 +190,8 @@ describe("detail round links on phones", () => {
 
   // C20 (Josue, 7 Dec 2026): website, X and share are a desktop thing; phones and tablets show none, on any detail page.
   it.each([
-    ["/borrow/markets/weth-usdt", "borrow-pool-detail-skeleton"],
-    ["/lend/markets/gho", "lend-market-detail-skeleton"],
+    ["/borrow/collateral/weth-usdt", "borrow-pool-detail-skeleton"],
+    ["/earn/assets/gho", "lend-market-detail-skeleton"],
     ["/borrow/assets/usdc", "borrow-asset-detail-skeleton"],
     ["/loop/markets/eth-usdt--usdt", "loop-market-detail-skeleton"],
   ])("%s keeps its round links in the identity row from lg and on the back row below it (C40)", (path, testId) => {
@@ -201,7 +202,7 @@ describe("detail round links on phones", () => {
     // The page's three links: drawn as the page's when the route tells them (token pages, Loop), else three slots
     // (a Borrow pool whose venue no row named yet).
     expect(crumbLinks?.querySelectorAll('[data-testid^="hero-link-"]')).toHaveLength(3)
-    if (!path.startsWith("/borrow/markets/")) {
+    if (!path.startsWith("/borrow/collateral/")) {
       expect(crumbLinks?.querySelectorAll('[data-testid="hero-link-slot"]')).toHaveLength(0)
     }
   })
@@ -244,7 +245,7 @@ describe("detail phone action bar", () => {
       within(shell as HTMLElement)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Enter the testnet"])
+    ).toEqual(["Connect wallet"])
     expect(shell.className).toBe(page.className)
     expect(shell.innerHTML).toBe(page.innerHTML)
   })

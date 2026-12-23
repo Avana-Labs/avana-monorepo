@@ -108,7 +108,7 @@ export function MobileDetailActionBar({ children, className }: { children: React
 const DETAIL_PAGE_NOTICES = {
   borrow:
     "Borrowing against LP tokens involves risk, including liquidation if market conditions move against your position. Avana does not custody your funds, rehypothecate LP positions, or alter how your liquidity operates on underlying AMMs. Loan terms, interest rates, and collateral values are enforced on-chain using transparent oracle systems and automated risk parameters. You remain in full control of your position at all times and can repay or adjust collateral whenever you choose. Only borrow amounts you are comfortable maintaining through market volatility.",
-  lend: "Supplying assets involves risk, including smart-contract, oracle, and liquidity risk if market conditions change. Avana does not custody your funds or alter how your deposits operate in the lending market. Supply rates, utilization, and available liquidity are enforced on-chain using transparent oracle systems and automated risk parameters. You remain in full control of your position at all times and can withdraw available liquidity whenever market conditions allow. Only supply amounts you are comfortable keeping deployed through changes in utilization and demand.",
+  lend: "Depositing assets involves risk, including smart-contract, oracle, and liquidity risk if market conditions change. Avana does not custody your funds or alter how your deposits operate in the lending market. Deposit rates, utilization, and available liquidity are enforced on-chain using transparent oracle systems and automated risk parameters. You remain in full control of your position at all times and can withdraw available liquidity whenever market conditions allow. Only deposit amounts you are comfortable keeping deployed through changes in utilization and demand.",
   loop: "Looping an LP position involves risk, including liquidation if market conditions move against your leveraged position. Avana does not custody your funds or alter how your liquidity operates on Uniswap. Every loop, deleverage and close runs in one transaction that reverts if any step misses its quote. Leverage limits, interest rates, and collateral values are enforced on-chain using transparent oracle systems and automated risk parameters. You remain in full control of your position at all times and can deleverage or close whenever you choose. Only use leverage you are comfortable maintaining through market volatility.",
 } as const
 
@@ -121,13 +121,14 @@ export function DetailPageNotice({
   className?: string
   product?: DetailPageNoticeProduct
 }) {
+  const { t } = useTranslation()
   return (
     <section role="note" aria-labelledby="risk-disclosures-heading" className={className}>
       {/* D6: the closing section's title on the shared 16px section title, like every other detail section. */}
       <h2 id="risk-disclosures-heading" className={SECTION_TITLE_CLASS}>
-        Risk Disclosures
+        {t("Risk disclosures")}
       </h2>
-      <p className="mt-3 text-sm leading-6 text-muted-foreground">{DETAIL_PAGE_NOTICES[product]}</p>
+      <p className="mt-3 text-sm leading-6 text-muted-foreground">{t(DETAIL_PAGE_NOTICES[product])}</p>
     </section>
   )
 }

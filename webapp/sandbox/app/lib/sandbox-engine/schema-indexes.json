@@ -62,6 +62,7 @@
   "portfolioSnapshots": {"by_wallet_at":["wallet","at"]},
   "portfolioCurrent": {"by_wallet":["wallet"]},
   "walletSessions": {"by_wallet":["wallet"]},
+  "askCheckins": {"by_wallet":["wallet"],"by_key":["key"]},
   "notificationState": {"by_wallet":["wallet"]},
   "umbrellaMarketState": {"by_market":["marketId"]},
   "umbrellaMarketTotals": {"by_market":["marketId"]},

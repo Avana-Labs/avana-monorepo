@@ -7,6 +7,8 @@ import {
   TrendingUp,
   type IconComponent,
 } from "@/app/components/icons"
+import { localizeFigureLabel } from "@/app/lib/currency/format"
+import { notificationPhrase, renderNotificationText } from "@/convex/lib/notificationText"
 
 /*
  * The wallet's notification feed as the header bell, its panel and Portfolio 2's For you show it: the row shape, the
@@ -83,14 +85,17 @@ export function categoryLabel(category: NotificationCategory, t: (key: string) =
 }
 
 /**
- * A notification title (or fixed sentence) in the visitor's language. The backend and the Sandbox write English; the
- * phrases below are the ones the app knows, and anything else (sentences with figures in them, names, amounts)
- * shows as written.
+ * A notification title or body in the visitor's language. The backend and the Sandbox write English: the backend's
+ * fixed sentences are keys (services/convex lib/notificationText.ts; an older row's "Supply is confirmed on chain."
+ * reads as today's "Deposit: confirmed on chain."), the phrases below are the Sandbox's, and anything else (sentences
+ * with figures in them, names, amounts) shows as written.
  */
 export function translateNotificationText(text: string, t: (key: string) => string): string {
+  if (notificationPhrase(text)) return renderNotificationText(text, t)
   switch (text) {
     case "Supply confirmed":
-      return t("Supply confirmed")
+    case "Deposit confirmed":
+      return t("Deposit confirmed")
     case "Withdrawal confirmed":
       return t("Withdrawal confirmed")
     case "Position pledged":
@@ -131,8 +136,10 @@ export function translateNotificationText(text: string, t: (key: string) => stri
       return t("Liquidation risk")
     case "Rewards ready to redeem":
       return t("Rewards ready to redeem")
+    // A row stored before the product was named Earn reads the same.
     case "From your Lend, Borrow and Loop activity":
-      return t("From your Lend, Borrow and Loop activity")
+    case "From your Earn, Borrow and Loop activity":
+      return t("From your Earn, Borrow and Loop activity")
     default:
       return text
   }
@@ -149,10 +156,15 @@ const HIDDEN = "••••"
  * on both read as dots. Health factors and percentages are not balances and stay.
  */
 export function displayNotificationBody(body: string, options: { exact: (usd: number) => string; hide: boolean }): string {
-  const priced = body.replace(USD_AMOUNT, (_match, digits: string) =>
-    options.hide ? HIDDEN : options.exact(Number(digits.replace(/,/g, ""))),
-  )
-  return options.hide ? priced.replace(TOKEN_AMOUNT, HIDDEN) : priced
+  // Each dollar figure is held by a private-use mark while the rest of the body (health factors, token amounts,
+  // percentages, written in English) takes the viewer's digits: "WBTC · 1,85" beside "2,00", never "1.85" (L7).
+  const amounts: string[] = []
+  const held = body.replace(USD_AMOUNT, (_match, digits: string) => {
+    amounts.push(options.hide ? HIDDEN : options.exact(Number(digits.replace(/,/g, ""))))
+    return String.fromCharCode(0xe000 + amounts.length - 1)
+  })
+  const shown = localizeFigureLabel(options.hide ? held.replace(TOKEN_AMOUNT, HIDDEN) : held)
+  return shown.replace(/[\ue000-\uf8ff]/g, (mark) => amounts[mark.charCodeAt(0) - 0xe000] ?? "")
 }
 
 /** The rows with the reads made in this tab applied, ahead of the backend's answer (see use-notification-feed.ts). */

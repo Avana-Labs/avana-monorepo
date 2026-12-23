@@ -2,6 +2,8 @@
 import { PRICE_FIXTURE } from "@sandbox/app/lib/prices/price-fixture"
 import { categorizeMarket } from "@/app/lib/markets/category"
 import type { CollateralMarketDoc } from "@/app/lib/detail-page/collateral-bands"
+import { liquidationThresholdPctFromMaxLtvPct } from "@sandbox/app/lib/borrow-system/liquidation-threshold"
+import { poolAboutKind } from "@/app/lib/detail-page/about-description"
 
 /**
  * Sandbox: the band markets (`collateralMarkets:list`) of every Sandbox Borrow pool, as a chain lists them: a Full
@@ -107,14 +109,17 @@ export function sandboxPoolBandDocs(row: any, index: number): CollateralMarketDo
   const price = pairPrice(token0, token1)
   const range = SANDBOX_CUSTOM_RANGE[kind]
   const tvl = num(row.tvlUsd ?? row.suppliedUsd)
+  // A full-range venue (Uniswap v2, Aerodrome Basic) has no Custom range: its one band holds the whole pool (B17).
+  const fullRangeOnly = poolAboutKind(String(row.venueLabel ?? row.venue ?? "")) === "poolFullRange"
   // Full range holds 32–46% of the pool's pledged TVL; the Custom range holds the rest, as concentrated liquidity does.
-  const fullShare = 0.32 + unit(slug, "full-share") * 0.14
+  const fullShare = fullRangeOnly ? 1 : 0.32 + unit(slug, "full-share") * 0.14
+  // Both bands carry the pool's own Max LTV and the engine's liquidation threshold (liquidation-threshold.ts), the
+  // figures the Borrow action's health factor, Protocol Parameters and the list read: a band at Max LTV + 5 and a
+  // Custom range 3 points lower read 83% / 80% beside an action at 88% (22 Dec QA, R2#2, R5#9).
   const ltvBps = Math.round(num(row.maxLtvPct) * 100)
-  const ltBps = Math.min(9_500, ltvBps + 500)
+  const ltBps = Math.round(liquidationThresholdPctFromMaxLtvPct(ltvBps / 100) * 100)
   const bonusBps =
     kind === "stable" && FIVE_PCT_BONUS.has(token0.toUpperCase()) && FIVE_PCT_BONUS.has(token1.toUpperCase()) ? 500 : 700
-  // The Custom range is the riskier band: 3 points lower on LTV and collateral factor.
-  const customLtvBps = Math.max(0, ltvBps - 300)
   const base = {
     chainId: num(row.chainId) || 1,
     integrationId: 0,
@@ -126,20 +131,22 @@ export function sandboxPoolBandDocs(row: any, index: number): CollateralMarketDo
     maxLiquidationBonusBps: 10_000 + bonusBps,
     poolTick: Math.round(tickAt(price)),
   }
+  const full: CollateralMarketDoc = {
+    ...base,
+    marketId: String(index * 2 + 1),
+    slug,
+    kind: "full-range",
+    bandLower: -FULL_RANGE_TICK,
+    bandUpper: FULL_RANGE_TICK,
+    suppliedUsd8: usd8(tvl * fullShare),
+    tvlUsd: tvl * fullShare,
+    ltvBps,
+    collateralFactorBps: ltBps,
+    positionCount: 6 + Math.floor(unit(slug, "full-positions") * 9),
+  }
+  if (fullRangeOnly) return [full]
   return [
-    {
-      ...base,
-      marketId: String(index * 2 + 1),
-      slug,
-      kind: "full-range",
-      bandLower: -FULL_RANGE_TICK,
-      bandUpper: FULL_RANGE_TICK,
-      suppliedUsd8: usd8(tvl * fullShare),
-      tvlUsd: tvl * fullShare,
-      ltvBps,
-      collateralFactorBps: ltBps,
-      positionCount: 6 + Math.floor(unit(slug, "full-positions") * 9),
-    },
+    full,
     {
       ...base,
       marketId: String(index * 2 + 2),
@@ -149,8 +156,8 @@ export function sandboxPoolBandDocs(row: any, index: number): CollateralMarketDo
       bandUpper: Math.ceil(tickAt(price * range.upper)),
       suppliedUsd8: usd8(tvl * (1 - fullShare)),
       tvlUsd: tvl * (1 - fullShare),
-      ltvBps: customLtvBps,
-      collateralFactorBps: Math.max(customLtvBps, ltBps - 300),
+      ltvBps,
+      collateralFactorBps: ltBps,
       positionCount: 14 + Math.floor(unit(slug, "custom-positions") * 17),
     },
   ]

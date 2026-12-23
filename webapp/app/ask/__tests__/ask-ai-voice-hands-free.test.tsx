@@ -9,6 +9,11 @@ import { useState } from "react"
  * spoken go-ahead takes the pending card all the way to its one wallet prompt. A real microphone and Chrome's own
  * speech engine are the only parts not covered.
  */
+// The cards read the wallet's sessions: these render inside one, as the Ask AI page does.
+vi.mock("@/app/lib/avana-session/avana-sessions-context", async (original) => {
+  const { createContext } = await import("react")
+  return { ...(await original<object>()), AvanaIdentityContext: createContext<unknown>({ walletId: "0x00000000000000000000000000000000000000c1" }) }
+})
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (s: string) => s }) }))
 vi.mock("@/app/lib/settings/app-settings", () => ({ useAppSettings: () => ({ askAiVoice: true }) }))
 vi.mock("@/app/lib/convex/siwe-convex-provider", () => ({ getSiweConvexClient: () => null }))

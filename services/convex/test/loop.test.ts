@@ -129,7 +129,7 @@ describe("rate history", () => {
   const now = 10 * 86_400;
   const swap = { fees0: "1000000", liquidity: "1000000000000", sqrtPriceX96: Q96 };
 
-  it("reads the 24 h swap-fee APR and the market's borrow APR at each step, from the stored series only", () => {
+  it("reads the 24 h swap-fee APY and the market's borrow APY at each step, from the stored series only", () => {
     // Hourly pool buckets for the last 4 days; the Hub's drawn rate is 4 % until day 8, then 6 %.
     const pool = new Map<number, Record<string, string>>();
     for (let t = now - 4 * 86_400; t < now; t += HOUR) pool.set(t, swap);

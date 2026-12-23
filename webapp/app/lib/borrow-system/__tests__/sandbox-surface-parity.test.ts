@@ -60,7 +60,7 @@ function harness(state: BorrowSystemState) {
 const app = (state: BorrowSystemState) => state as unknown as AppBorrowSystemState
 
 describe("Sandbox borrow surfaces read one account and one rate", () => {
-  it("gives the borrow form Portfolio's health factor, available to borrow and borrow APR", async () => {
+  it("gives the borrow form Portfolio's health factor, available to borrow and borrow APY", async () => {
     const state = twoMarketsOnOneSpoke()
     const adapter = harness(state)
     const preview = await adapter.previewTransaction(

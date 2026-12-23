@@ -81,15 +81,18 @@ describe("CollateralBandsSection", () => {
     expect(screen.getByText("Only these fee tiers can be pledged")).toBeInTheDocument()
   })
 
-  it("opens on the largest tier, and changes tier and range on a click", () => {
+  // R2#19 / B17: every pool opens on its lowest fee tier's Full range, whichever holds more, so the section opens the
+  // same way everywhere.
+  it("opens on the lowest tier's Full range, and changes tier and range on a click", () => {
     show(threeTiers)
-    expect(screen.getByRole("radio", { name: "0.3%" })).toBeChecked()
-    expect(screen.getByRole("radio", { name: "Custom range" })).toBeChecked()
+    expect(screen.getByRole("radio", { name: "0.05%" })).toBeChecked()
+    expect(screen.getByRole("radio", { name: "Full range" })).toBeChecked()
+    expect(screen.getByTestId("collateral-band-1")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("radio", { name: "1%" }))
-    expect(screen.getByTestId("collateral-band-6")).toBeInTheDocument()
-    fireEvent.click(screen.getByRole("radio", { name: "Full range" }))
     expect(screen.getByTestId("collateral-band-5")).toBeInTheDocument()
     expect(screen.getByText("Any price")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("radio", { name: "Custom range" }))
+    expect(screen.getByTestId("collateral-band-6")).toBeInTheDocument()
   })
 
   it("opens on the wallet's own LP once it is known, unless the reader picked", () => {

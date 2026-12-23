@@ -72,7 +72,7 @@ export interface RiskModuleFactor {
  */
 export const THRESHOLDS = {
   /** Premium in bps: the card's buckets (riskViews `level`), "elevated" folded into Moderate. */
-  collateralRiskPremium: { moderate: 200, high: 1_000 },
+  collateralRiskPremium: { moderate: 2_000, high: 4_000 },
   /** |pool ÷ fair − 1| in percent. */
   poolVsOracle: { moderate: 1, high: 3 },
   /** Smallest price move to a band edge, percent: below these it is Moderate / High. */
@@ -165,10 +165,10 @@ export function liquidationDepthFactor(poolTvlUsd: number | null, debtUsd: numbe
 }
 
 export function debtLiquidityFactor(a: Pick<HubAssetRow, "utilizationBps" | "rateCurve"> | undefined): RiskModuleFactor {
-  if (!a) return factor("debtLiquidity", "Debt reserve utilization", null, null);
+  if (!a) return factor("debtLiquidity", "Hub utilization", null, null);
   const u = bpsToPct(a.utilizationBps);
   const kink = a.rateCurve ? bpsToPct(a.rateCurve.optimalUsageBps) : THRESHOLDS.debtLiquidity.moderate;
-  return factor("debtLiquidity", "Debt reserve utilization", up(u, { moderate: kink, high: Math.max(kink, THRESHOLDS.debtLiquidity.high) }), pctShort(u));
+  return factor("debtLiquidity", "Hub utilization", up(u, { moderate: kink, high: Math.max(kink, THRESHOLDS.debtLiquidity.high) }), pctShort(u));
 }
 
 /** Used over cap, percent; null when not measurable, "uncapped" at the Spoke maximum. */

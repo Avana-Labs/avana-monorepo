@@ -41,6 +41,13 @@ export type ActionMetricRow = {
   value: string
   before?: string
   after?: string
+  /**
+   * The number `after` (or `value`, when the row has no before → after) was written from: a health factor, a rate.
+   * A reader that needs the number takes this one; the label is in the viewer's digits ("3,15" in German) and is
+   * never parsed back (23 Dec review: German read 3.15 as 315 and every position "Safe"). Infinity for "∞"; null or
+   * absent when the row was stored as text (a saved receipt), where the reader falls back to the label.
+   */
+  rawAfter?: number | null
   tone?: ActionMetricTone
   tooltip?: string
   tokenSymbols?: string[]
@@ -81,7 +88,7 @@ export type ActionPreviewUi = {
   balanceValue: string
   maxAmount: number | null
   metrics: ActionMetricRow[]
-  /** The "Avana Platform Fee" row: every front-end fee the action pays, in its token and in dollars. */
+  /** The "Avana fee" row: every front-end fee the action pays, in its token and in dollars. */
   platformFeeLabel: string
   /** The same fee apart, for the receipt: its tokens ("1 DAI") and its dollars. */
   platformFeeTokens?: string
@@ -133,8 +140,10 @@ export type ActionSuccessUi = {
     amountLabel: string
     rateLabel: string
     rateValue: string
+    /** The green "+X%" the review showed under that rate (a market's risk premium), so the receipt says the same. */
+    ratePremium?: string
     marketValue: string
-    /** The Q-409 front-end fee (USD) charged on this action, for the receipt's "Avana Platform Fee" row. */
+    /** The Q-409 front-end fee (USD) charged on this action, for the receipt's "Avana fee" row. */
     platformFeeUsd?: number
     /** That fee in its token ("1 DAI"), and what the wallet sent and received. */
     platformFeeTokens?: string
@@ -260,7 +269,7 @@ export function actionPagePath(product: ActionProduct, kind: ActionKind, params?
 
 const ACTION_CLOSE_HREF: Record<ActionProduct, string> = {
   borrow: "/borrow",
-  lend: "/lend",
+  lend: "/earn",
   loop: "/loop",
   rewards: "/rewards",
 }

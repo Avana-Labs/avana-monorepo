@@ -31,8 +31,8 @@ afterEach(cleanup)
 
 describe("PoolPickerDialog", () => {
   it.each([
-    ["remove", "Select collateral position"],
-    ["repay", "Select debt position"],
+    ["remove", "Select pool"],
+    ["repay", "Select pool"],
   ] as const)("P1-29 closes the %s picker overlay after selection", (mode, title) => {
     const onOpenChange = vi.fn()
     const onSelect = vi.fn()
@@ -64,12 +64,12 @@ describe("PoolPickerDialog", () => {
     const names = screen.getAllByRole("button", { name: /USDC/ }).map((button) => button.textContent ?? "")
     expect(names).toHaveLength(3)
     expect(names[0]).toContain("WBTC / USDC")
-    expect(names[0]).toContain("HF ∞")
+    expect(names[0]).toContain("Health factor ∞")
     expect(names[1]).toContain("WETH / USDC")
-    expect(names[1]).toContain("HF 2.00")
+    expect(names[1]).toContain("Health factor 2.00")
     // An account whose price is unavailable: its figures unknown, never $0.
     expect(names[2]).toContain("DAI / USDC")
-    expect(names[2]).toContain("HF —")
+    expect(names[2]).toContain("Health factor —")
     // One kind of row: no group headers.
     expect(screen.queryByText("Pledged positions")).toBeNull()
   })
@@ -90,7 +90,7 @@ describe("PoolPickerDialog", () => {
         rows={[row(), row({ id: "link-weth", name: "LINK / WETH", source: "wallet", valueUsd: 3_000, healthFactor: null })]}
       />,
     )
-    const dialog = screen.getByRole("dialog", { name: "Choose collateral" })
+    const dialog = screen.getByRole("dialog", { name: "Select pool" })
     const text = dialog.textContent ?? ""
     expect(text.indexOf("Pledged positions")).toBeLessThan(text.indexOf("WETH / USDC"))
     expect(text.indexOf("In your wallet")).toBeGreaterThan(text.indexOf("WETH / USDC"))
@@ -127,13 +127,23 @@ describe("PoolPickerDialog", () => {
   })
 
   it.each([
-    ["repay", "No debt"],
+    ["repay", "No debt to repay here"],
     ["remove", "No collateral"],
     ["claim", "No fees yet"],
   ] as const)("C15 says when the %s picker has nothing to list, with no market link", (mode, empty) => {
     render(<PoolPickerDialog open onOpenChange={() => undefined} selectedPoolId="" onSelect={() => undefined} mode={mode} rows={[]} />)
     expect(screen.getByText(empty)).toBeInTheDocument()
     expect(screen.queryByRole("link", { name: "Browse all markets" })).toBeNull()
+  })
+
+  it("an empty repay picker says loop debt is repaid from Loop, and leads there", () => {
+    const onOpenChange = vi.fn()
+    render(<PoolPickerDialog open onOpenChange={onOpenChange} selectedPoolId="" onSelect={() => undefined} mode="repay" rows={[]} />)
+    expect(screen.getByText("Debt inside a loop is repaid from Loop.")).toBeInTheDocument()
+    const link = screen.getByRole("link", { name: "Go to Loop" })
+    expect(link).toHaveAttribute("href", "/loop")
+    fireEvent.click(link)
+    expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
   // Josue (21 Dec): two short lines, never cut: the pair alone, then the venue's logo and "v3 · 0.30%" or the weights;
@@ -158,7 +168,7 @@ describe("PoolPickerDialog", () => {
         ]}
       />,
     )
-    const dialog = screen.getByRole("dialog", { name: "Collect fees" })
+    const dialog = screen.getByRole("dialog", { name: "Select pool" })
     expect(dialog.textContent).not.toContain("Max LTV")
     expect(dialog.textContent).not.toContain("Blue-Chip")
     const uni = within(dialog).getByRole("button", { name: /WETH \/ USDC/ })

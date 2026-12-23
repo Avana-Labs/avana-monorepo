@@ -5,7 +5,8 @@ import { ActionMetricHelp } from "@/app/components/action-page/action-metric-hel
 import { InterestRateModelChart } from "@/app/borrow/_detail/asset-sections/InterestRateModelChart"
 import type { AssetDetail } from "@/app/lib/borrow-detail"
 import {
-  buildBorrowInterestRateCurve,
+  borrowApyModel,
+  buildBorrowApyCurve,
   probeInterestRateModel,
   resolveMarketLiquidityUsd,
 } from "@/app/lib/borrow-detail/interest-rate-curve"
@@ -19,6 +20,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 import { formatPercent } from "@/app/lib/format"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
+import { plainFigure } from "@/app/lib/currency/locale-digits"
 
 type Props = {
   utilizationPct: number
@@ -37,7 +39,7 @@ function readQuickStatPercent(
   fallback: number,
 ): number {
   const raw = quickStats.find((stat) => stat.id === id)?.value ?? ""
-  const numeric = Number.parseFloat(raw.replace(/[^0-9.-]/g, ""))
+  const numeric = Number.parseFloat(plainFigure(raw).replace(/[^0-9.-]/g, ""))
   return Number.isFinite(numeric) ? numeric : fallback
 }
 
@@ -54,7 +56,8 @@ export function interestRateModelFromAssetDetail(detail: AssetDetail): Omit<Prop
     : readQuickStatPercent(detail.quickStats, "utilization", detail.row.utilization)
   const borrowAprPct = detail.interestRateModel
     ? detail.interestRateModel.borrowAprPct
-    : readQuickStatPercent(detail.quickStats, "borrowApy", detail.row.borrowApr)
+    : // The "borrowApy" stat is an APY since 23 Dec; this card wants the linear rate, which the row carries.
+      detail.row.borrowApr
 
   const fromSeriesBorrowed = seriesEndValue(detail.supplyBorrow.borrowed)
   const fromSeriesSupplied = seriesEndValue(detail.supplyBorrow.supplied)
@@ -65,11 +68,19 @@ export function interestRateModelFromAssetDetail(detail: AssetDetail): Omit<Prop
       : Math.max(detail.row.totalBorrowedUsd + detail.row.availableUsd, detail.row.totalBorrowedUsd, 1)
 
   if (detail.interestRateModel) {
+    // The axis is the Hub's utilization, so "Borrow amount to reach" reads the Hub's money, not this Spoke's draw cap
+    // (B7: $2.8M to go from 35.24% to 35.4%): Hub supplied = idle liquidity ÷ (1 − utilization).
+    const hubLiquidityUsd = detail.interestRateModel.hubLiquidityUsd
+    const hubShare = utilizationPct / 100
+    const hubSuppliedUsd =
+      hubLiquidityUsd != null && Number.isFinite(hubLiquidityUsd) && hubLiquidityUsd > 0 && hubShare >= 0 && hubShare < 1
+        ? hubLiquidityUsd / (1 - hubShare)
+        : null
     return {
       utilizationPct,
       borrowAprPct,
-      borrowedUsd,
-      suppliedUsd,
+      borrowedUsd: hubSuppliedUsd != null ? hubSuppliedUsd * hubShare : borrowedUsd,
+      suppliedUsd: hubSuppliedUsd ?? suppliedUsd,
       protocolParameters: [
         {
           id: "optimalUtilization",
@@ -138,7 +149,7 @@ function InterestRateModelCardBody({
   const currentBorrowApr = Number.isFinite(borrowAprPct) ? borrowAprPct : 0
   const [hoverUtilization, setHoverUtilization] = React.useState<number | null>(null)
 
-  const helpText = t("Borrow APR rises as utilization increases and steepens past the optimal threshold.")
+  const helpText = t("Borrow APY rises as utilization increases and steepens past the optimal threshold.")
 
   const liquidity = React.useMemo(
     () =>
@@ -150,15 +161,15 @@ function InterestRateModelCardBody({
     [borrowedUsd, currentUtilization, suppliedUsd],
   )
 
-  const curve = React.useMemo(
-    () => buildBorrowInterestRateCurve(currentUtilization, currentBorrowApr, irm),
-    [currentUtilization, currentBorrowApr, irm],
-  )
-
   const anchor = React.useMemo(
     () => ({ utilization: currentUtilization, apr: Math.max(0, currentBorrowApr) }),
     [currentBorrowApr, currentUtilization],
   )
+
+  // One unit on the whole card, the APY the page quotes: the line, the hover and the four figures, which add up
+  // (base + slope below × utilization / optimal = the current Borrow APY).
+  const apyModel = React.useMemo(() => borrowApyModel(irm, anchor), [anchor, irm])
+  const curve = React.useMemo(() => buildBorrowApyCurve(currentUtilization, apyModel), [apyModel, currentUtilization])
 
   const probe = React.useMemo(() => {
     if (hoverUtilization == null) return null
@@ -178,19 +189,18 @@ function InterestRateModelCardBody({
       value: formatPercent(irm.optimalUtilizationPct),
     },
     {
+      // The APY each segment adds (B7: the on-chain APR slopes beside an APY base did not add up).
       id: "slopeBelowOptimal",
       label: "Slope below optimal",
-      value: formatPercent(irm.slopeBelowOptimalPct),
+      value: formatPercent(apyModel.slopeBelowOptimalApyPct),
     },
     {
       id: "slopeAboveOptimal",
       label: "Slope above optimal",
-      value: formatPercent(irm.slopeAboveOptimalPct),
+      value: formatPercent(apyModel.slopeAboveOptimalApyPct),
     },
     {
-      // Base rate is read off the anchored curve (its 0%-utilization value) so the
-      // displayed base rate is consistent with the plotted curve + "Current" marker,
-      // rather than the slug-hashed param that has no relation to the paid APR.
+      // Read off the anchored line at 0% utilization, so it agrees with the plot and the "Current" marker (R4#15).
       id: "baseBorrowRate",
       label: "Base borrow rate",
       value: formatPercent(curve.baseApr),

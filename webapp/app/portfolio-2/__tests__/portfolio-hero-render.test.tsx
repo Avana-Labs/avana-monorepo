@@ -88,17 +88,17 @@ describe("Portfolio 2 hero", () => {
     renderHero(EMPTY)
     expect(chart.props?.showAxes).toBe(false)
     expect(chart.props?.showRangeSelector).not.toBe(false)
-    expect(chart.props?.metricTabs).toEqual(["Net value", "Supplied", "Borrowed"])
+    expect(chart.props?.metricTabs).toEqual(["Net value", "Deposited", "Borrowed"])
   })
 
   // 21 Dec (Josue: four lines, three tabs): Health joins the tabs while the dashed health factor line draws, and each
   // tab carries its line's mark, a dot in the line's colour or the health factor's dash.
   it("switches lines with the chart's own metric tabs, Health only with debt, each tab marked as its line", () => {
     renderHero(EMPTY)
-    expect(chart.props?.metricTabs).toEqual(["Net value", "Supplied", "Borrowed"])
+    expect(chart.props?.metricTabs).toEqual(["Net value", "Deposited", "Borrowed"])
     cleanup()
     renderHero(EMPTY, { lowestHealthFactor: 1.95 })
-    expect(chart.props?.metricTabs).toEqual(["Net value", "Supplied", "Borrowed", "Health"])
+    expect(chart.props?.metricTabs).toEqual(["Net value", "Deposited", "Borrowed", "Health"])
     const marks = chart.props?.metricTabMarks as Record<string, ReactElement>
     cleanup()
     const view = render(<>{Object.values(marks)}</>)
@@ -120,9 +120,9 @@ describe("Portfolio 2 hero", () => {
     expect(chart.props?.activeMetricTab).toBe("")
     expect(shown()).toBe("netValue,healthFactor,supplied,borrowed")
     renderHero(EMPTY, { lowestHealthFactor: 1.8 })
-    act(() => onTab()("Supplied"))
-    expect(chart.props?.activeMetricTab).toBe("Supplied")
-    act(() => onTab()("Supplied"))
+    act(() => onTab()("Deposited"))
+    expect(chart.props?.activeMetricTab).toBe("Deposited")
+    act(() => onTab()("Deposited"))
     expect(chart.props?.activeMetricTab).toBe("")
     act(() => onTab()("Health"))
     expect(chart.props?.activeMetricTab).toBe("Health")
@@ -205,34 +205,35 @@ describe("Portfolio 2 hero", () => {
     return render(<DisplayPreferencesProvider>{aside}</DisplayPreferencesProvider>)
   }
 
-  it("lists what is supplied, owed and still to borrow, with no health factor", () => {
+  // Josue, 22 Dec 2026: only the chart's lines (Supplied, Borrowed, Health); Net value is the balance above them.
+  it("lists only the chart's lines: Supplied, Borrowed and Health", () => {
     const view = renderSummary()
     const summary = view.getByTestId("portfolio2-hero-summary")
-    expect(summary).toHaveTextContent("Supplied$400.00")
+    expect(summary).toHaveTextContent("Deposited$400.00")
     expect(summary).toHaveTextContent("Borrowed$100.00")
-    expect(summary).toHaveTextContent("Available to borrow$300.00")
-    expect(view.queryByTestId("portfolio2-hero-health")).toBeNull()
+    expect(summary).toHaveTextContent("Health—")
+    expect(summary).not.toHaveTextContent("Available to borrow")
   })
 
-  // UX23 (Josue, 5 Dec): no health factor row, even while something is owed.
-  it("shows no health factor while something is owed", () => {
+  it("shows the health factor while something is owed", () => {
     const view = renderSummary({ lowestHealthFactor: 1.95 })
-    expect(view.queryByTestId("portfolio2-hero-health")).toBeNull()
-    expect(view.getByTestId("portfolio2-hero-summary")).not.toHaveTextContent("Health factor")
+    expect(view.getByTestId("portfolio2-hero-summary")).toHaveTextContent("Health1.95")
   })
 })
 
-// P31: the page follows a detail page's vertical rhythm (borrow/markets/[marketId]): after the hero's chart and its
+// P31: the page follows a detail page's vertical rhythm (borrow/collateral/[marketId]): after the hero's chart and its
 // ranges, each section starts 48px after the one before, the gap the detail page leaves before About.
 describe("Portfolio 2's vertical rhythm", () => {
   const read = (path: string) => readFileSync(resolve(__dirname, path), "utf8")
 
   it("starts For you and the tabs 48px after the section before, as About follows a detail hero", () => {
-    expect(read("../../borrow/markets/[marketId]/pool-detail-client.tsx")).toContain(
+    expect(read("../../borrow/collateral/[marketId]/pool-detail-client.tsx")).toContain(
       '<PoolHero detail={detail} hideIdentity className="mb-12" />',
     )
     const client = read("../portfolio-2-client.tsx")
-    expect(client).toContain('<div className="min-w-0 space-y-12 lg:col-start-1 lg:row-start-1">')
+    // 32px either side of the lines between the hero, For you and the tabs (Josue, 22 Dec).
+    expect(client).toContain('<div className="min-w-0 space-y-8 lg:col-start-1 lg:row-start-1">')
+    expect(client.match(/data-testid="portfolio2-divider"/g)).toHaveLength(2)
     // The hero, For you and the tabs are the column's own sections: For you no longer hangs 18px under the hero.
     expect(client).not.toContain("space-y-[18px]")
     // P14 retired the switch link: the page ends on Learn.
@@ -242,7 +243,7 @@ describe("Portfolio 2's vertical rhythm", () => {
   // The chart stays compact; Hot markets keeps its large rows beside it, and Activity's flat rows (V27) open on the
   // action's small round icon. 21 Dec (Josue): neither sits in a gray panel; only For you does.
   it("draws the rail beside the compact chart: large Hot markets rows, compact Activity rows", () => {
-    expect(read("../portfolio-rail.tsx")).toContain('<HotMarketsCard rowSize="large" />')
+    expect(read("../portfolio-rail.tsx")).toContain('<HotMarketsCard rowSize="large" panel />')
     expect(read("../activity-rail.tsx")).not.toContain("PANEL_SURFACE_CLASS")
     expect(read("../activity-rail.tsx")).not.toContain('rowSize="large"')
   })
@@ -250,7 +251,7 @@ describe("Portfolio 2's vertical rhythm", () => {
   it("puts the rail beside the chart from the top, its extra height under Learn as a detail page's sidebar", () => {
     expect(read("../../borrow/_detail/ui/DetailPageFrame.tsx")).toContain("lg:grid-rows-[auto_1fr]")
     expect(read("../portfolio-2-client.tsx")).toContain(
-      '<div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-12">',
+      '<div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_268px] lg:grid-rows-[auto_1fr] lg:gap-x-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-x-12">',
     )
   })
 })

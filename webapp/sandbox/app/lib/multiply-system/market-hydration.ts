@@ -2,6 +2,7 @@ import { calculateMaxLeverageApy } from "@sandbox/app/lib/multiply-engine"
 import type { MultiplySystemState } from "@sandbox/app/lib/multiply-engine"
 import { resolveMultiplyMarketDisplayMaxLeverage } from "@sandbox/app/lib/multiply-system/leverage-limits"
 import { warnLiveFallback } from "@sandbox/app/lib/data/providers/hydration-telemetry"
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 
 /**
  * One multiply row from convex/markets.ts `listMarketSnapshots` (scope === "multiply").
@@ -63,7 +64,9 @@ export function mergeConvexMultiplySnapshots(
       ? Math.max(0, snap.utilizationPct)
       : existing.economics.utilizationPct
     const supplyApy = snap.supplyApyPct / 100
-    const borrowApy = snap.borrowAprPct / 100
+    // The snapshot's rate is an APR; a Loop quotes its borrow cost as an APY (`sandboxLoopMarket`, Sepolia's
+    // `loop-system/data`). Kept as the APR, the Loop page built its Net APY on 4.93% while the list read 5.05% (F5).
+    const borrowApy = aprToApyPct(snap.borrowAprPct) / 100
     const estimatedMaxApy = calculateMaxLeverageApy({
       supplyApy,
       borrowApy,

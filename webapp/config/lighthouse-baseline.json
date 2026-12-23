@@ -39,7 +39,7 @@
       "domNodes": 1051,
       "mainThreadWorkMs": 3255
     },
-    "/borrow/markets/uni-v3-bluechip-weth-usdc": {
+    "/borrow/collateral/uni-v3-bluechip-weth-usdc": {
       "performance": 53,
       "accessibility": 97,
       "best-practices": 96,
@@ -78,7 +78,7 @@
       "domNodes": 817,
       "mainThreadWorkMs": 3006
     },
-    "/lend/markets/usdc": {
+    "/hub/assets/usdc": {
       "performance": 53,
       "accessibility": 97,
       "best-practices": 96,

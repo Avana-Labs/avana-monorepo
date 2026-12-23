@@ -14,11 +14,11 @@ describe("action validation", () => {
   it("renders a graceful fallback with a way back", () => {
     render(
       <DisplayPreferencesProvider>
-        <ActionNotFound closeHref="/lend" />
+        <ActionNotFound closeHref="/earn" />
       </DisplayPreferencesProvider>,
     )
     expect(screen.getByTestId("action-not-found")).toBeTruthy()
     const back = screen.getByRole("link", { name: /go back/i }) as HTMLAnchorElement
-    expect(back.getAttribute("href")).toBe("/lend")
+    expect(back.getAttribute("href")).toBe("/earn")
   })
 })

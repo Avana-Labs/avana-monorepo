@@ -70,8 +70,8 @@ describe("DisplayPreferencesProvider stored currency", () => {
     renderGuest()
 
     await waitFor(() => expect(window.localStorage.getItem("avana-currency")).toBe("USD"))
-    expect(screen.getByTestId("hook")).toHaveTextContent("$101.9M")
-    expect(screen.getByTestId("shared")).toHaveTextContent("$21.0M")
+    expect(screen.getByTestId("hook")).toHaveTextContent("$101.90M")
+    expect(screen.getByTestId("shared")).toHaveTextContent("$21.00M")
     expect(fetchLiveRates).not.toHaveBeenCalled()
   })
 })

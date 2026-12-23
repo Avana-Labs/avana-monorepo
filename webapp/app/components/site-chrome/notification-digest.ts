@@ -4,7 +4,7 @@
  * change per language; names, pairs and amounts fill the slots and are never translated.
  */
 
-import { fixedDigits } from "@/app/lib/format"
+import { fixedDigits, localizeFigureLabel } from "@/app/lib/format"
 import type { Digest, DigestItem } from "@/convex/lib/digest"
 import { dayPartFromLocalHour } from "@/app/lib/ask-ai/greeting"
 
@@ -19,7 +19,8 @@ export function fill(sentence: string, slots: Record<string, string>): string {
 }
 
 export const pct = (value: number) => `${fixedDigits(value, 2)}%`
-export const hf = (value: number) => value.toFixed(2)
+// A health factor in the viewer's digits ("1,85" in German), as every figure beside it.
+export const hf = (value: number) => fixedDigits(value, 2)
 
 /** The alert levels a position can take in Things to watch, safest first. */
 export const POSITION_ALERT_PRESETS = [
@@ -29,7 +30,11 @@ export const POSITION_ALERT_PRESETS = [
 ] as const
 
 /** The same day parts as the Portfolio headline (the visitor's own clock), so the two never disagree. */
+/** Past this many characters a name takes the short "Hi, {name}" instead of "Good morning, {name}". */
+export const LONG_GREETING_NAME = 14
+
 export function greeting(name: string | null, hour: number, t: T): string {
+  if (name && name.length > LONG_GREETING_NAME) return fill(t("Hi, {name}"), { name })
   const part = dayPartFromLocalHour(hour)
   const evening = part === "evening" || part === "late"
   const morning = part === "morning"
@@ -53,6 +58,61 @@ export function briefLines(d: Digest, t: T, f: Formatters): string[] {
   return lines
 }
 
+/** A pair as the drawer shows it: "CRV / crvUSD". */
+export const pairLabel = (subject: string) => subject.replace(/\s*\/\s*/g, " / ")
+
+const isPositionItem = (item: DigestItem) =>
+  (item.kind === "liquidation-risk" || item.kind === "health-low" || item.kind === "position") && typeof item.healthFactor === "number"
+
+/** The wallet's lowest-health position across Needs you and Things to watch; null with none. */
+export function lowestHealth(d: Digest): DigestItem | null {
+  let lowest: DigestItem | null = null
+  for (const item of [...d.needs, ...d.watch]) {
+    if (isPositionItem(item) && (lowest === null || (item.healthFactor as number) < (lowest.healthFactor as number))) lowest = item
+  }
+  return lowest
+}
+
+/**
+ * The Summary card's template sentence, from the same numbers the cards show: what the day earned (or how the value
+ * moved), the position nearest its alert (or that nothing needs the wallet), and the first rate move.
+ */
+export function summaryLine(d: Digest, t: T, f: Formatters, lead: string | null = null): string {
+  const parts: string[] = lead ? [`${lead}.`] : []
+  const { brief } = d
+  if (brief.earnedUsd !== null && brief.earnedUsd >= 0.01) {
+    parts.push(fill(t("You earned {amount} in the last 24 hours."), { amount: f.money(brief.earnedUsd) }))
+  } else if (brief.netValueUsd !== null && brief.changeUsd !== null && Math.abs(brief.changeUsd) >= 0.01) {
+    const key = brief.changeUsd >= 0 ? "Your positions are worth {value}, up {change} in the last 24 hours." : "Your positions are worth {value}, down {change} in the last 24 hours."
+    parts.push(fill(t(key), { value: f.money(brief.netValueUsd), change: f.money(Math.abs(brief.changeUsd)) }))
+  }
+  // Positions under their alert, lowest health first. The digest carries no debt or collateral amounts, so the
+  // sentence names the action (repay or deleverage) and the level to reach, never a dollar figure.
+  const under = d.needs.filter(isPositionItem).sort((a, b) => (a.healthFactor as number) - (b.healthFactor as number))
+  const lowest = under[0]
+  const near = watchItems(d.watch).find(isPositionItem)
+  const first = d.needs[0]
+  if (lowest) {
+    const subject = pairLabel(lowest.subject)
+    const level = hf(lowest.alertBelow ?? 2)
+    parts.push(
+      under.length > 1
+        ? fill(t("{count} positions are under your alert. {subject} is lowest at {hf}."), { count: String(under.length), subject, hf: hf(lowest.healthFactor as number) })
+        : itemCopy({ ...lowest, subject }, t, f).body,
+    )
+    parts.push(fill(t(isLoop(lowest) ? "Deleverage to bring it back above {level}." : "Repay some debt to bring it back above {level}."), { level }))
+  } else if (near) {
+    parts.push(fill(t("{subject} is nearest your {level} alert, at {hf} health."), { subject: pairLabel(near.subject), level: hf(near.alertBelow ?? 2), hf: hf(near.healthFactor as number) }))
+  } else if (first) {
+    parts.push(itemCopy({ ...first, subject: pairLabel(first.subject) }, t, f).body)
+  } else {
+    parts.push(t("Nothing needs you right now."))
+    const move = brief.rateMoves[0]
+    if (move) parts.push(rateMoveLine(move, t))
+  }
+  return parts.join(" ")
+}
+
 export function rateMoveLine(move: DigestItem, t: T): string {
   const up = (move.ratePct ?? 0) > (move.prevRatePct ?? 0)
   const key =
@@ -61,8 +121,8 @@ export function rateMoveLine(move: DigestItem, t: T): string {
         ? "{subject} borrow rate is up to {rate} (was {prev})."
         : "{subject} borrow rate is down to {rate} (was {prev})."
       : up
-        ? "{subject} supply rate is up to {rate} (was {prev})."
-        : "{subject} supply rate is down to {rate} (was {prev})."
+        ? "{subject} deposit rate is up to {rate} (was {prev})."
+        : "{subject} deposit rate is down to {rate} (was {prev})."
   return fill(t(key), { subject: move.subject, rate: pct(move.ratePct ?? 0), prev: pct(move.prevRatePct ?? 0) })
 }
 
@@ -77,14 +137,14 @@ export function itemCopy(item: DigestItem, t: T, f: Formatters): ItemCopy {
     case "liquidation-risk":
       return {
         title: t("Close to liquidation"),
-        body: fill(t("{subject} is at {hf} health. Liquidation starts at 1.00."), { subject: item.subject, hf: health }),
+        body: fill(localizeFigureLabel(t("{subject} is at {hf} health. Liquidation starts at 1.00.")), { subject: item.subject, hf: health }),
         button: t(isLoop(item) ? "Deleverage" : "Repay now"),
         tone: "danger",
       }
     case "health-low":
       return {
         title: t("Below your alert level"),
-        body: fill(t("{subject} is at {hf} health, under your {level} alert."), { subject: item.subject, hf: health, level: hf(item.alertBelow ?? 1.5) }),
+        body: fill(t("{subject} is at {hf} health, under your {level} alert."), { subject: item.subject, hf: health, level: hf(item.alertBelow ?? 2) }),
         button: t(isLoop(item) ? "Deleverage" : "Repay now"),
         tone: "warning",
       }
@@ -108,7 +168,7 @@ export function itemCopy(item: DigestItem, t: T, f: Formatters): ItemCopy {
       return {
         title: fill(t("{subject} could earn {rate}"), { subject: item.subject, rate: pct(item.ratePct ?? 0) }),
         body: fill(t("You hold {amount} of {subject} that is not earning yet."), { amount: f.money(item.amountUsd ?? 0), subject: item.subject }),
-        button: t("Supply now"),
+        button: t("Deposit now"),
         tone: "neutral",
       }
     case "loop-fit":
@@ -120,6 +180,9 @@ export function itemCopy(item: DigestItem, t: T, f: Formatters): ItemCopy {
       }
     case "rate-move":
       return { title: item.subject, body: rateMoveLine(item, t), button: t("View market"), tone: "neutral" }
+    case "checkin":
+      // The check-in as Ask AI set it ("ETH price above $1"), and its reading when it fired.
+      return { title: item.subject, body: item.detail ?? t("Check-in reached"), button: t("Open chat"), tone: "neutral" }
     case "position":
     default:
       return { title: item.subject, body: fill(t("Health {hf}"), { hf: health }), button: t("View position"), tone: "neutral" }
@@ -144,7 +207,7 @@ export function iconRowOf(item: DigestItem): { kind: string; category: "earn" | 
   const category =
     item.kind === "rewards-ready"
       ? "rewards"
-      : item.kind === "liquidation-risk" || item.kind === "health-low" || item.kind === "position"
+      : item.kind === "liquidation-risk" || item.kind === "health-low" || item.kind === "position" || item.kind === "checkin"
         ? "positions"
         : item.kind === "loop-fit"
           ? "loop"
@@ -157,6 +220,8 @@ export function iconRowOf(item: DigestItem): { kind: string; category: "earn" | 
 
 /** Every key this module translates, for the locale files. */
 export const DIGEST_PHRASES = [
+  "Check-in reached",
+  "Open chat",
   "Good morning",
   "Good afternoon",
   "Good evening",
@@ -169,8 +234,8 @@ export const DIGEST_PHRASES = [
   "{subject} is your best performer at {rate} APY.",
   "{subject} borrow rate is up to {rate} (was {prev}).",
   "{subject} borrow rate is down to {rate} (was {prev}).",
-  "{subject} supply rate is up to {rate} (was {prev}).",
-  "{subject} supply rate is down to {rate} (was {prev}).",
+  "{subject} deposit rate is up to {rate} (was {prev}).",
+  "{subject} deposit rate is down to {rate} (was {prev}).",
   "Close to liquidation",
   "{subject} is at {hf} health. Liquidation starts at 1.00.",
   "Deleverage",
@@ -191,7 +256,7 @@ export const DIGEST_PHRASES = [
   "It did not go through. No funds moved except the gas fee.",
   "{subject} could earn {rate}",
   "You hold {amount} of {subject} that is not earning yet.",
-  "Supply now",
+  "Deposit now",
   "Loop {subject} up to {rate}",
   "You already hold the collateral for this loop.",
   "View loop",
@@ -215,4 +280,35 @@ export const DIGEST_PHRASES = [
   "Connect a wallet to see what needs you.",
   "Liquidation {hf}",
   "Your alert",
+  "Summary",
+  "Today",
+  "Watching",
+  "Earned, 24h",
+  "Best position",
+  "Lowest health",
+  "You earned {amount} in the last 24 hours.",
+  "{subject} is nearest your {level} alert, at {hf} health.",
+  "{count} positions are under your alert. {subject} is lowest at {hf}.",
+  "Deleverage to bring it back above {level}.",
+  "Repay some debt to bring it back above {level}.",
 ] as const
+
+/** How close above its alert level a healthy position still shows in Things to watch (health under alert × 1.1). */
+export const WATCH_MARGIN = 1.1
+/** Things to watch stays short: the positions nearest their alert, then the rest (offers, rate moves). */
+export const WATCH_LIMIT = 3
+
+/**
+ * Things to watch, quiet (Josue, 22 Dec: it listed every pool): only positions drifting toward their own alert level,
+ * nearest first, then any offer or rate move, three rows at most. A position comfortably above its alert says nothing.
+ */
+export function watchItems(watch: readonly DigestItem[]): DigestItem[] {
+  const near = watch.filter(
+    (item) =>
+      item.kind !== "position" ||
+      (typeof item.healthFactor === "number" && item.healthFactor < (item.alertBelow ?? 2) * WATCH_MARGIN),
+  )
+  const positions = near.filter((item) => item.kind === "position")
+  const others = near.filter((item) => item.kind !== "position")
+  return [...positions, ...others].slice(0, WATCH_LIMIT)
+}

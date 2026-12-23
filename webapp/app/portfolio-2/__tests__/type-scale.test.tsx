@@ -72,10 +72,10 @@ describe("Portfolio 2's type scale", () => {
           icon={<span />}
           title="USDC"
           subtitle="USD Coin"
-          href="/lend"
+          href="/earn"
           linkLabel="Deposit USDC"
           cells={[<AccountFigure key="value" value="$1,000" caption="In range" />]}
-          action={<AccountAction href="/lend" icon="deposit" label="Deposit" primary />}
+          action={<AccountAction href="/earn" icon="deposit" label="Deposit" primary />}
         />
       </AccountTable>,
     )
@@ -87,13 +87,13 @@ describe("Portfolio 2's type scale", () => {
     const button = screen.getByRole("link", { name: "Deposit" })
     expect(button.className).toContain("text-[13px]")
     expect(button.className).toContain("h-7")
-    expect(screen.getByRole("link", { name: "Deposit USDC" }).getAttribute("href")).toBe("/lend")
+    expect(screen.getByRole("link", { name: "Deposit USDC" }).getAttribute("href")).toBe("/earn")
   })
 
   it("draws an account table's figures at 15px and its row buttons at h-7 and 13px", () => {
     render(
       <>
-        <AccountFigure value="$1,000" caption="USDC · 4.10% APR" />
+        <AccountFigure value="$1,000" caption="USDC · 4.10% APY" />
         <AccountFigure value="12.5%" toneClassName="text-success" />
         <AccountHealthFigure value={1.74} />
         <AccountHealthFigure value={null} />
@@ -101,7 +101,7 @@ describe("Portfolio 2's type scale", () => {
       </>,
     )
     expect(screen.getByText("$1,000").parentElement!.className).toContain("text-[15px]")
-    expect(screen.getByText("USDC · 4.10% APR").className).toContain("text-[13px]")
+    expect(screen.getByText("USDC · 4.10% APY").className).toContain("text-[13px]")
     // A tone colours the figure itself, so the cell's white text in dark mode does not cover it.
     expect(screen.getByText("12.5%").className).toContain("text-success")
     expect(screen.getByText("12.5%").parentElement!.className).toContain("text-[15px]")

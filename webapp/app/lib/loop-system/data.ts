@@ -7,6 +7,7 @@ import type {
 } from "@/convex/lib/loop"
 import type { LoopPositionRef, LoopPositionView } from "@/convex/loop"
 import { fixtureFeeAprPct } from "@/app/lib/market-fixtures"
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 import { LOOP_ACTION_MAX_LEVERAGE } from "./leverage-limits"
 import { loopHeadline } from "./read-model"
 import type { LoopFeeMode, LoopMarket, LoopPositionCashflow, LoopRange } from "./types"
@@ -55,7 +56,15 @@ export function loopRangeOf(row: Pick<ServerLoopMarketRow, "kind" | "band">): Lo
 
 /** The Borrow page's figures a Loop market reuses: its LP pool row and the debt asset's borrow row. */
 export type LoopBorrowData = {
-  pool?: { tvlUsd: number; feeTier?: string; spoke?: string; venue?: string; spokeLabel?: string } | null
+  pool?: {
+    tvlUsd: number
+    feeTier?: string
+    spoke?: string
+    venue?: string
+    spokeLabel?: string
+    /** The market's collateral risk premium (bps): a fixture Hub's rate is paid × (1 + it). */
+    riskPremiumBps?: number
+  } | null
   /** The band market's own snapshot figures. */
   band?: { tvlUsd?: number; liquidationThreshold?: number } | null
   /** Borrowable assets of the market's Spoke (`BorrowableAsset`: APR and utilization in percent). */
@@ -65,6 +74,8 @@ export type LoopBorrowData = {
     availableUsd: number
     utilization: number
     spokeId?: string
+    /** Its Hub's rate is a test network's fixture (lib/market-fixtures): `borrowApr` is that Hub rate. */
+    fixture?: boolean
   }>
 }
 
@@ -105,7 +116,7 @@ export function loopMarketsFromRow(row: ServerLoopMarketRow, borrow: LoopBorrowD
   const collateralFactor = row.maxLtvPct / 100
   const maxLeverage = loopMaxLeverageFromLtv(collateralFactor)
   const fixtureFeeApr = fixtureFeeAprPct(row.chainId, row.pair.symbols[0], row.pair.symbols[1])
-  const swapFeeApr = (fixtureFeeApr ?? row.swapFeeAprPct) / 100
+  const swapFeeApr = aprToApyPct(fixtureFeeApr ?? row.swapFeeAprPct) / 100
   const seen = new Set<number>()
   return row.borrow.flatMap((reserve): LoopMarket[] => {
     const index = reserve.asset ? tokens.indexOf(lower(reserve.asset)) : -1
@@ -128,8 +139,15 @@ export function loopMarketsFromRow(row: ServerLoopMarketRow, borrow: LoopBorrowD
         (!borrow.pool?.spoke || !entry.spokeId || lower(entry.spokeId) === lower(borrow.pool.spoke)),
     )
     // The row's own rate (the drawn rate with this market's collateral risk), so every page that builds this market
-    // reads one borrow cost, whichever Borrow figures it holds. The asset's rate only fills a row without one.
-    const borrowApy = (reserve.borrowApyPct > 0 ? reserve.borrowApyPct : (asset?.borrowApr ?? 0)) / 100
+    // reads one borrow cost, whichever Borrow figures it holds. The asset's rate only fills a row without one. On a
+    // test network's fixture Hub the chain's rate is at ~0% usage: the Hub's fixture rate × (1 + the collateral risk)
+    // is paid instead, as an APY, the unit the row quotes.
+    const borrowApy =
+      (asset?.fixture
+        ? aprToApyPct(asset.borrowApr * (1 + (borrow.pool?.riskPremiumBps ?? 0) / 10_000))
+        : reserve.borrowApyPct > 0
+          ? reserve.borrowApyPct
+          : (asset?.borrowApr ?? 0)) / 100
     // Loop lists only the three categories; a pair borrowing an unrelated own token (WETH/USDC borrowing USDC) is not one.
     const category = loopCategoryOf([row.pair.symbols[0], row.pair.symbols[1]], debtToken.symbol)
     if (!category) return []
@@ -149,7 +167,12 @@ export function loopMarketsFromRow(row: ServerLoopMarketRow, borrow: LoopBorrowD
         ...(borrow.pool?.feeTier ? { poolFeeTier: borrow.pool.feeTier } : {}),
         token0: token(0),
         token1: token(1),
-        debt: { ...debtToken, reserveId: reserve.reserveId, borrowApy },
+        debt: {
+          ...debtToken,
+          reserveId: reserve.reserveId,
+          borrowApy,
+          ...(borrow.pool?.riskPremiumBps != null ? { riskPremiumBps: borrow.pool.riskPremiumBps } : {}),
+        },
         debtRouted: routed,
         category,
         feeMode: loopFeeModeOf(row.feeType),

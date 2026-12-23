@@ -34,7 +34,7 @@ describe("Ask AI feedback reporting", () => {
         ownerSubject: "owner",
         threadId: "thread-feedback",
         messageId: "message-feedback",
-        model: "gpt-5.6-luna",
+        model: "gpt-6-luna",
         provider: "openai",
         inputTokens: 100,
         outputTokens: 20,
@@ -49,7 +49,7 @@ describe("Ask AI feedback reporting", () => {
       rows: [
         expect.objectContaining({
           threadTitle: "ETH liquidation risk",
-          model: "gpt-5.6-luna",
+          model: "gpt-6-luna",
           totalTokens: 120,
         }),
       ],

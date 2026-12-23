@@ -19,6 +19,8 @@ import type { MultiplyMarketRecord } from "@sandbox/app/lib/multiply-engine/type
 import { formatBpsAsPct, formatPct, riskLevelFromBps, riskLevelLabel, riskScoreFromBps } from "./allocation"
 import { prngFromString } from "./prng"
 import type { RiskAssessment } from "./types"
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
+import { earnMarketApyFigures } from "@/app/lib/lend-system/earn-apy"
 
 /**
  * Deterministic per-asset risk premium (bps). Base by category, then shifted by
@@ -111,7 +113,7 @@ export function buildAssetRiskAssessment(asset: SpokeBorrowableRecord): RiskAsse
         ],
     metrics: [
       { id: "category", label: "Category", value: asset.category === "stable" ? "Stablecoin" : "Volatile" },
-      { id: "borrowApr", label: "Borrow APR", value: `${asset.borrowApr.toFixed(2)}%` },
+      { id: "borrowApr", label: "Borrow APY", value: `${aprToApyPct(asset.borrowApr).toFixed(2)}%` },
       { id: "utilization", label: "Utilization", value: `${asset.utilization.toFixed(1)}%` },
       { id: "available", label: "Available", value: formatCompactUsd(asset.availableUsd) },
     ],
@@ -169,7 +171,8 @@ export function buildLendRiskAssessment(market: LendMarket): RiskAssessment {
         label: "Risk tier",
         value: market.riskTier === "low" ? "Low" : market.riskTier === "medium" ? "Medium" : "High",
       },
-      { id: "supplyApy", label: "Supply APY", value: `${(market.supplyApy * 100).toFixed(2)}%` },
+      // The base Deposit APY, as the Earn row and hero show it (the premium is the module's own "+X%").
+      { id: "supplyApy", label: "Deposit APY", value: `${earnMarketApyFigures(market).baseApyPct.toFixed(2)}%` },
       { id: "utilization", label: "Utilization", value: `${(market.utilization * 100).toFixed(1)}%` },
       { id: "reserveFactor", label: "Reserve factor", value: `${(market.reserveFactor * 100).toFixed(0)}%` },
     ],
@@ -198,7 +201,7 @@ export function buildMultiplyRiskAssessment(market: MultiplyMarketRecord): RiskA
       },
       {
         id: "borrow",
-        label: "Borrow APR",
+        label: "Borrow APY",
         bps: Math.round(bps * 0.2),
         level: "low",
         description: "Borrow cost moves with utilization and market stress.",
@@ -226,7 +229,7 @@ export function buildMultiplyRiskAssessment(market: MultiplyMarketRecord): RiskA
       },
     ],
     metrics: [
-      { id: "leverage", label: "Max leverage", value: `${market.risk.publicMaxMultiplier.toFixed(2)}x` },
+      { id: "leverage", label: "Max leverage", value: `${market.risk.publicMaxMultiplier.toFixed(2)}×` },
       {
         id: "collateralFactor",
         label: "Collateral factor",
@@ -294,7 +297,7 @@ export function buildPoolRiskAssessment(row: BorrowPoolRow): RiskAssessment {
       },
       { id: "spoke", label: "Spoke", value: getSpokeById(row.spoke).label },
       { id: "maxLtv", label: "Max LTV", value: formatPct(row.ltv, 0) },
-      { id: "apr", label: "Supply APR range", value: aprRangeLabel(row) },
+      { id: "apr", label: "Supply APY range", value: aprRangeLabel(row) },
     ],
   }
 }

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, expect, it } from "vitest"
 import { resolveSnapshotQuery } from "@sandbox/app/lib/sandbox-data/snapshot-resolver"
 import { sandboxLoopMarkets } from "../loop-markets"
@@ -53,7 +52,7 @@ describe("Sandbox Loop detail data", () => {
     const parameters = sandboxLoopParameters((await read("multiply/riskParameters:getRiskParameters")).parameters, market)
     const snapshot = await resolveSnapshotQuery("markets:getMarketSnapshot", { scope: "multiply", slug: SLUG })
     const risk = sandboxLoopRisk(await read("multiply/riskAssessment:getRisk"), market, snapshot, parameters)
-    expect(risk.metrics.find((m) => m.id === "leverage")?.value).toBe(`${market.maxLeverage.toFixed(2)}x`)
+    expect(risk.metrics.find((m) => m.id === "leverage")?.value).toBe(`${market.maxLeverage.toFixed(2)}×`)
     const factors = risk.factors ?? []
     for (const id of ["collateralRiskPremium", "debtLiquidity", "capacityUsed", "reportedDeficit"]) {
       expect(factors.find((f) => f.id === id)?.value).toBeTruthy()

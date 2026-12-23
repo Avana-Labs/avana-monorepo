@@ -106,7 +106,16 @@ describe("Ask AI reads Sandbox positions from the turn's snapshot", () => {
     expect(portfolio).toMatchObject({
       simulated: true,
       dataSource: "sandbox",
-      totals: { lendNetValueUsd: 7_300, liquidNetValueUsd: 2_000, borrowNetValueUsd: 8_000, netValueUsd: 17_300 },
+      // Borrow is the pledged LP less its debt; the loop's equity is Loop's own part (23 Dec deep dive).
+      totals: {
+        lendNetValueUsd: 7_300,
+        liquidNetValueUsd: 2_000,
+        borrowCollateralUsd: 8_000,
+        borrowDebtUsd: 3_000,
+        borrowNetValueUsd: 5_000,
+        loopNetValueUsd: 3_000,
+        netValueUsd: 17_300,
+      },
     })
     expect(portfolio.walletRequired).toBeUndefined()
     expect(portfolio.borrow).toEqual([
@@ -123,6 +132,10 @@ describe("Ask AI reads Sandbox positions from the turn's snapshot", () => {
         totalBorrowedUsd: 4_000,
         borrowCapacityUsd: 5_500,
         collateralValueUsd: 12_000,
+        // Named apart: Borrow's pledged LP and debt, and the loop's equity.
+        borrowCollateralUsd: 8_000,
+        borrowDebtUsd: 3_000,
+        loopEquityUsd: 3_000,
         currentLtv: 4_000 / 12_000,
       },
     })
@@ -150,7 +163,39 @@ describe("Ask AI reads Sandbox positions from the turn's snapshot", () => {
     const row = { at: "2026-12-14T09:00:00.000Z", product: "borrow", kind: "repay", status: "confirmed", label: "Repay GHO", detail: "Uniswap v3", amountUsd: 50 }
     const turnId = await runningTurn(t, { ...SNAPSHOT, activity: [row, { ...row, kind: "borrow", label: "Borrow GHO" }] })
     const activity = await t.query(internal.askAITools.activityForTurn, { turnId, limit: 1 })
-    expect(activity).toMatchObject({ simulated: true, dataSource: "sandbox", rows: [row] })
+    // Without the asker's time zone the time names UTC; never a bare ISO stamp the model converts itself.
+    expect(activity).toMatchObject({ simulated: true, dataSource: "sandbox", rows: [{ ...row, at: "Dec 14, 2026, 9:00 AM UTC" }] })
+  })
+
+  // 23 Dec review: an Activity time read "6:27 AM UTC" where the app showed 1:27 AM.
+  it("gives Activity times in the asker's own time zone, as the app shows them", async () => {
+    const t = setup()
+    const row = { at: "2026-12-23T06:27:00.000Z", product: "lend", kind: "deposit", status: "confirmed", label: "Deposit GHO", detail: "Earn", amountUsd: 1_234 }
+    const turnId = await runningTurn(t, { ...SNAPSHOT, timeZone: "America/New_York", activity: [row] })
+    const activity = await t.query(internal.askAITools.activityForTurn, { turnId, limit: 1 })
+    expect(activity).toMatchObject({ rows: [{ label: "Deposit GHO", at: "Dec 23, 2026, 1:27 AM" }] })
+    expect(JSON.stringify(activity)).not.toContain("UTC")
+  })
+
+  // 23 Dec review: 4 s after the page opened, "$55,777.62 deposited" while Portfolio read $301,234.00.
+  it("answers every wallet read with 'still loading' and no figure while the tab's positions load", async () => {
+    const t = setup()
+    const loading = { ...SNAPSHOT, notReadYet: ["positions"], netValueUsd: 0, suppliedUsd: 0, wallet: [], lend: [], borrow: [], loops: [] }
+    const turnId = await runningTurn(t, loading)
+    for (const read of [internal.askAITools.portfolioForTurn, internal.askAITools.borrowCapacityForTurn, internal.askAITools.positionRiskForTurn, internal.askAITools.engineSnapshotForTurn]) {
+      const answer = (await t.query(read, { turnId })) as Record<string, unknown>
+      expect(answer).toMatchObject({ loading: true, message: expect.stringContaining("still loading") })
+      expect(answer).not.toHaveProperty("totals")
+      expect(answer).not.toHaveProperty("lend")
+    }
+    expect(await t.query(internal.askAITools.activityForTurn, { turnId, limit: 5 })).toMatchObject({ loading: true, rows: [] })
+    expect(await t.query(internal.askAITools.actionTargetsForTurn, { turnId })).toMatchObject({ snapshot: null, loading: true })
+    // Figures not settled yet count as loading too; Activity alone loading leaves the positions answered.
+    const unsettled = await runningTurn(t, { ...SNAPSHOT, notReadYet: ["net value"] })
+    expect(await t.query(internal.askAITools.portfolioForTurn, { turnId: unsettled })).toMatchObject({ loading: true })
+    const activityLoading = await runningTurn(t, { ...SNAPSHOT, notReadYet: ["activity"] })
+    expect(await t.query(internal.askAITools.portfolioForTurn, { turnId: activityLoading })).not.toHaveProperty("loading")
+    expect(await t.query(internal.askAITools.activityForTurn, { turnId: activityLoading, limit: 5 })).toMatchObject({ loading: true })
   })
 
   it("reads a signed-in wallet's indexer Activity on Sepolia (no snapshot)", async () => {
@@ -181,5 +226,46 @@ describe("Ask AI reads Sandbox positions from the turn's snapshot", () => {
       walletRequired: true,
       message: expect.any(String),
     })
+  })
+})
+
+// 23 Dec deep dive: a Sepolia tab sends its pages' own market rows, so "what does it cost to borrow USDC" quotes the
+// Borrow list's APY and premium range, never the backend's bare APR.
+describe("Ask AI answers a chain market question from the tab's page rows", () => {
+  const PAGE_MARKETS = [
+    { kind: "borrow" as const, name: "USDC", slug: "s:usdc", spoke: "Sepolia Spoke", borrowApyPct: 5.45, riskPremiumMinPct: 0.55, riskPremiumMaxPct: 1.2 },
+    { kind: "earn" as const, name: "USDC", slug: "usdc", supplyApyPct: 2.84, riskPremiumPct: 0.5 },
+  ]
+
+  it("stores the rows on the turn and the market search answers from them", async () => {
+    const t = setup()
+    const guest = t.withIdentity({ subject: "ask-guest:page-markets" })
+    const thread = await guest.mutation(api.askAI.create, {})
+    const turn = await guest.mutation(api.askAI.enqueueTurn, {
+      threadId: thread.threadId,
+      prompt: "What does it cost to borrow USDC?",
+      clientRequestId: "page-markets",
+      pageMarkets: PAGE_MARKETS,
+    })
+    expect(await t.run((ctx) => ctx.db.get(turn.turnId))).toMatchObject({ pageMarkets: PAGE_MARKETS })
+    await t.run((ctx) => ctx.db.patch(turn.turnId, { status: "running" }))
+    const answer = await t.query(internal.askAITools.searchMarketsForTurn, { turnId: turn.turnId, query: "What does it cost to borrow USDC?" })
+    expect(answer).toMatchObject({ pageRows: true, dataSource: "onchain" })
+    expect((answer as { simulated?: unknown }).simulated).toBeUndefined()
+    expect((answer as { markets: unknown[] }).markets[0]).toMatchObject({ borrowApyPct: 5.45, riskPremiumMinPct: 0.55, riskPremiumMaxPct: 1.2 })
+  })
+
+  it("refuses page rows past their bounds", async () => {
+    const t = setup()
+    const guest = t.withIdentity({ subject: "ask-guest:page-markets-bounds" })
+    const thread = await guest.mutation(api.askAI.create, {})
+    await expect(
+      guest.mutation(api.askAI.enqueueTurn, {
+        threadId: thread.threadId,
+        prompt: "USDC rates",
+        clientRequestId: "page-markets-bounds",
+        pageMarkets: Array.from({ length: 41 }, () => PAGE_MARKETS[0]!),
+      }),
+    ).rejects.toThrow(/too many rows/)
   })
 })

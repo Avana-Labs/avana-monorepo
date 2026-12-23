@@ -14,6 +14,7 @@ import {
   venueIdentity,
   type IdentityToneId,
 } from "@/app/lib/detail-page/identity-tones"
+import { localizeFigureLabel } from "@/app/lib/format"
 import { cn } from "@/lib/utils"
 
 /**
@@ -80,12 +81,13 @@ export function useIdentityNetworkTone(chainLabel: string): IdentityToneId {
 
 /**
  * The venue a hero line names: the first label given, with a Borrow section's " LPs" suffix dropped
- * ("Balancer Stable LPs" → "Balancer Stable"). Null when none is given.
+ * ("Balancer Stable LPs" → "Balancer Stable"). A lowercase slug or address ("ethereum", Sepolia's Hub label on a
+ * debt reserve) is not a name and is skipped. Null when none is given.
  */
 export function heroVenueLabel(...labels: readonly (string | null | undefined)[]): string | null {
   for (const label of labels) {
     const venue = label?.trim().replace(/\s+LPs$/i, "").trim()
-    if (venue) return venue
+    if (venue && !/^[a-z0-9-]+$/.test(venue)) return venue
   }
   return null
 }
@@ -152,7 +154,7 @@ function IdentityAddressChip({ contract }: { contract: HeroContract }) {
   }, [copied])
   return (
     <span className={cn(IDENTITY_NEUTRAL_CHIP_CLASS, "pr-1")} data-testid="identity-address-chip">
-      {/* The same short form as the About chips: "0x7573...abcd", or "7xKX…9fQa" for a Solana address. */}
+      {/* The same short form as the About chips: "0x7573…abcd", or "7xKX…9fQa" for a Solana address. */}
       <span className="font-data tabular-nums" title={contract.address}>
         {shortContractAddress(contract.address)}
       </span>
@@ -178,7 +180,7 @@ function IdentityAddressChip({ contract }: { contract: HeroContract }) {
           target="_blank"
           rel="noopener noreferrer"
           aria-label={t("View on explorer")}
-          className="-ml-0.5 inline-flex size-5 items-center justify-center rounded text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="tap-area relative -ml-0.5 inline-flex size-5 items-center justify-center rounded text-muted-foreground transition-colors [--tap-min:24px] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ArrowUpRight className="size-3.5" aria-hidden />
         </a>
@@ -224,7 +226,7 @@ export function HeroContractLine({
       {facts.map((fact) =>
         isFeeTierLabel(fact) ? (
           <span key={fact} className={IDENTITY_NEUTRAL_CHIP_CLASS} data-testid="identity-fact-chip" data-kind="fee">
-            {fact}
+            {localizeFigureLabel(fact)}
           </span>
         ) : (
           <IdentityVenueChip key={fact} label={fact} />
@@ -234,7 +236,8 @@ export function HeroContractLine({
         <IdentityAddressChip contract={contract} />
       ) : addressPending && contract === undefined ? (
         <span className={`${IDENTITY_NEUTRAL_CHIP_CLASS} pr-1`} aria-hidden data-testid="identity-address-pending">
-          <span className="invisible font-data tabular-nums">0x0000...0000</span>
+          {/* The short address's width, drawn by CSS (`.short-address-shape`): no zero address in the page's text. */}
+          <span className="short-address-shape invisible font-data tabular-nums" />
           <span className="inline-flex size-5" />
         </span>
       ) : null}

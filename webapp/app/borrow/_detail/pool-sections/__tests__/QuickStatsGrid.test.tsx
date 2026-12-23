@@ -49,7 +49,7 @@ describe("QuickStatsGrid currency conversion", () => {
     currencyRef.current = "EUR"
     const { getByText, queryByText } = render(<QuickStatsGrid detail={detail} />)
     // $312.4M * 0.92 ≈ €287.4M — symbol and value both update.
-    expect(getByText("€287.4M")).toBeInTheDocument()
+    expect(getByText("€287.41M")).toBeInTheDocument()
     expect(queryByText("$312.4M")).toBeNull()
     // The percentage stat stays as-is (no mixed-currency artifact).
     expect(getByText("62.1%")).toBeInTheDocument()

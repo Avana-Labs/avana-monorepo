@@ -111,7 +111,7 @@ describe("DashboardWalletTab", () => {
     )
 
     expect(screen.getAllByText("USD Coin").length).toBeGreaterThan(0)
-    expect(screen.getAllByText("123 USDC").length).toBeGreaterThan(0)
+    expect(screen.getAllByText("123.00 USDC").length).toBeGreaterThan(0)
   })
 
   it(
@@ -171,6 +171,6 @@ describe("DashboardWalletTab", () => {
     )
 
     expect(screen.getAllByText("Ether").length).toBeGreaterThan(0)
-    expect(screen.getAllByText("2 ETH").length).toBeGreaterThan(0)
+    expect(screen.getAllByText("2.00 ETH").length).toBeGreaterThan(0)
   })
 })

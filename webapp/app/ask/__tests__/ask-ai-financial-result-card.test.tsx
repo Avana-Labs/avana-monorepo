@@ -23,7 +23,7 @@ describe("Ask AI financial result card", () => {
     expect(screen.getByRole("region", { name: "Borrow simulation" })).toBeInTheDocument()
     expect(screen.getByText("35.00%")).toBeInTheDocument()
     expect(screen.getByText(/45.00%/)).toBeInTheDocument()
-    expect(screen.getByText("fresh")).toBeInTheDocument()
+    expect(screen.getByText("Fresh")).toBeInTheDocument()
   })
 
   it("surfaces stale structured data", () => {
@@ -37,7 +37,7 @@ describe("Ask AI financial result card", () => {
         }}
       />,
     )
-    expect(screen.getByText("stale")).toBeInTheDocument()
+    expect(screen.getByText("Stale")).toBeInTheDocument()
   })
 
   it("renders structured rows as a semantic table", () => {

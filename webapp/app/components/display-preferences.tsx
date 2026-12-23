@@ -1,11 +1,12 @@
 "use client"
 
+import { DirectionProvider } from "@radix-ui/react-direction"
 import type { ReactNode } from "react"
 import * as ReactRuntime from "react"
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 import { LANGUAGE_HTML_LANG, isRtlLanguage } from "@/app/lib/i18n/language-html-lang"
 import { writeLanguageCookie } from "@/app/lib/i18n/language-cookie"
-import { isLocaleSettled, loadLocale } from "@/app/lib/i18n/locale-loader"
+import { loadLocale } from "@/app/lib/i18n/locale-loader"
 import {
   getCompactNumbers,
   registerServerLocaleReader,
@@ -121,7 +122,10 @@ export function DisplayPreferencesProvider({
   if (typeof window === "undefined") setActiveLocale(language)
   // The server-rendered language's words must be in memory before its page renders or hydrates: wait for them here
   // (the server's import, or the download locale-loader started as it loaded) instead of hydrating in English.
-  if (!isLocaleSettled(initialLanguage) && typeof reactUse === "function") reactUse(loadLocale(initialLanguage))
+  // `use` runs on every render, with the one promise this page started with: calling it only while the download was
+  // pending changed the order of hooks once it landed. A settled promise is read without waiting.
+  const [localeReady] = useState(() => loadLocale(initialLanguage))
+  if (typeof reactUse === "function") reactUse(localeReady)
   const [currency, setCurrencyState] = useState<CurrencyCode>("USD")
   const needsLiveFx = currency !== "USD"
   const [ratesVersion, setRatesVersion] = useState(0)
@@ -328,7 +332,8 @@ export function DisplayPreferencesProvider({
     <ServerLocaleContext.Provider value={LANGUAGE_HTML_LANG[language] ?? "en-US"}>
       <AmountDisplayPreferencesContext.Provider value={amountValue}>
         <LocaleDisplayPreferencesContext.Provider value={localeValue}>
-          {children}
+          {/* Popovers, sheets and menus open from the side their trigger is on in Arabic. */}
+          <DirectionProvider dir={isRtlLanguage(language) ? "rtl" : "ltr"}>{children}</DirectionProvider>
         </LocaleDisplayPreferencesContext.Provider>
       </AmountDisplayPreferencesContext.Provider>
     </ServerLocaleContext.Provider>
@@ -355,6 +360,11 @@ export function useAmountDisplayPreferences() {
   const context = useContext(AmountDisplayPreferencesContext)
   if (!context) throw new Error("useAmountDisplayPreferences must be used within a DisplayPreferencesProvider")
   return context
+}
+
+/** Whether Hide balances is off, for shared cells that may render outside the provider (tests, isolated trees): true there. */
+export function useShowDollarAmounts(): boolean {
+  return useContext(AmountDisplayPreferencesContext)?.showDollarAmounts ?? true
 }
 
 export function useLocaleDisplayPreferences() {

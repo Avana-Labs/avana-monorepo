@@ -8,6 +8,7 @@ import { NAV_BACK } from "@/app/components/page-transition"
 import { PhoneActionPair, type PhoneAction } from "@/app/components/phone-action-pair"
 import type { BorrowActionKind, LendActionKind, LoopActionKind } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { cn } from "@/lib/utils"
 
 /**
  * The detail pages' frame (Lend, Borrow pool, Borrow asset and Loop): the page's wrappers, the breadcrumb, the two
@@ -20,7 +21,8 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 export type DetailProduct = "lend" | "pool" | "asset" | "loop"
 
 /** The breadcrumb's first link and the page's own name after it. */
-const CRUMB_LINK_CLASS = "inline-flex items-center transition-colors hover:text-foreground"
+// On a touch screen the crumb's tap box is 32px tall (it is drawn 21px).
+const CRUMB_LINK_CLASS = "tap-area-y relative inline-flex items-center transition-colors [--tap-min:32px] hover:text-foreground"
 
 /** A phone's back chevron before the list page's name (C25): the breadcrumb is a back link there. */
 const BACK_CHEVRON_CLASS = "-ml-1 size-[18px] sm:hidden"
@@ -37,7 +39,7 @@ export function DetailPageFrame({
   children,
   sidebar,
   sidebarTestId,
-  stickySidebar = false,
+  stickySidebar = true,
   mobileBar,
 }: {
   /** The page's outer wrapper: the Borrow asset page also fills the screen's height. */
@@ -59,7 +61,10 @@ export function DetailPageFrame({
   children: ReactNode
   sidebar: ReactNode
   sidebarTestId?: string
-  /** The Borrow asset page's sidebar sticks under the header. */
+  /**
+   * The sidebar sticks under the header as the main column scrolls (22 Dec QA: at 1440 the right 40% of the page went
+   * blank once scrolled). The aside itself sticks: a sticky box inside a start-aligned aside had no room to move.
+   */
   stickySidebar?: boolean
   /** The phones' action bar (DetailMobileActions), after the main. */
   mobileBar?: ReactNode
@@ -111,11 +116,16 @@ export function DetailPageFrame({
               </div>
 
               <aside
-                className="hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start"
+                className={cn(
+                  "hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start",
+                  // Below the pinned header (48px) and the network strip's band under it (to 89px, kept when the strip is
+                  // closed), with room to spare: at 80px the band hid the top of the Borrow / Repay / Swap tabs (Josue, 23 Dec).
+                  stickySidebar && "lg:sticky lg:top-[112px]",
+                )}
                 data-frame="sidebar"
                 data-testid={sidebarTestId}
               >
-                <div>{stickySidebar ? <div className="sticky top-20">{sidebar}</div> : sidebar}</div>
+                <div>{sidebar}</div>
               </aside>
             </div>
           </DetailPageWidth>

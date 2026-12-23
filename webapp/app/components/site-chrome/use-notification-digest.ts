@@ -4,8 +4,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import { isAddress, type Address } from "viem"
 import { api } from "@/convex/_generated/api"
 import { useTabRead } from "@/app/lib/convex/tab-state"
-import { makeFunctionReference } from "convex/server"
-import { sharedMutation, sharedQueryOnce, useSharedQuery } from "@/app/lib/convex/shared-client-query"
+import { sharedQueryOnce, useSharedQuery } from "@/app/lib/convex/shared-client-query"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
@@ -15,11 +14,6 @@ import { readStakesCopy } from "@/app/lib/umbrella/use-umbrella-stakes"
 import { chainUmbrellaDeployments, type UmbrellaStake } from "@/app/lib/umbrella/stake-read"
 import type { Digest, DigestItem } from "./notification-digest"
 import { useSandboxAlertArgs } from "./use-notification-feed"
-
-/** The Sandbox engine's preview switch (wallet/notifications.ts there); a chain backend has no such function. */
-const PREVIEW_CRITICAL = makeFunctionReference<"mutation", { wallet: string; on: boolean }, { previewUntil: number }>(
-  "wallet/notifications:previewCritical",
-)
 
 export type AskAiQuota = { used: number; limit: number }
 
@@ -31,8 +25,6 @@ export type NotificationDigest = {
   /** Ask AI questions used and allowed today; null when not known (Sandbox, signed out). */
   quota: AskAiQuota | null
   setPositionAlert(key: string, below: HealthFactorAlert): void
-  /** Sandbox only: shows the critical banner on the riskiest position for ten minutes, or stops it. */
-  previewCritical?: (on: boolean) => void
 }
 
 /** The wallet's drawer digest, shared by the drawer, the bell's dot and the critical banner. */
@@ -63,18 +55,44 @@ export function useNotificationDigest(): NotificationDigest {
     const current = getAppSettings().alerts.positions ?? []
     setAppSettings({ alerts: { positions: [...current.filter((p) => p.key !== key), { key, below }] } })
   }, [])
-  const previewCritical = useCallback(
-    (on: boolean) => {
-      if (wallet) void sharedMutation(PREVIEW_CRITICAL, { wallet, on }).catch(() => undefined)
-    },
-    [wallet],
-  )
 
-  return { wallet, sandbox, digest: merged, quota, setPositionAlert, ...(sandbox ? { previewCritical } : {}) }
+  return { wallet, sandbox, digest: merged, quota, setPositionAlert }
 }
 
 /** How often a visible tab asks for the digest again when nothing it shows changed (cost: one call per tab per 5 min). */
 export const DIGEST_REFRESH_MS = 5 * 60_000
+
+/*
+ * The chain digest's last answer per wallet and alert levels, kept for the tab: the bell, the banner and the drawer read
+ * the same answer, so the drawer opens on its numbers (Josue, 22 Dec: no "Loading…"), and callers mounting together
+ * share one request.
+ */
+const digestAnswers = new Map<string, Digest | null>()
+const digestAsking = new Map<string, Promise<void>>()
+const digestListeners = new Set<() => void>()
+const subscribeDigest = (listener: () => void) => {
+  digestListeners.add(listener)
+  return () => {
+    digestListeners.delete(listener)
+  }
+}
+function askDigest(key: string): Promise<void> {
+  const asking = digestAsking.get(key)
+  if (asking) return asking
+  const answered = (value: Digest | null) => {
+    digestAnswers.set(key, value)
+    for (const listener of [...digestListeners]) listener()
+  }
+  const request = sharedQueryOnce(api.wallet.notifications.digest, JSON.parse(key)).then(
+    (value) => {
+      if (value !== undefined) answered(value as Digest)
+    },
+    () => answered(null),
+  )
+  const done = request.finally(() => digestAsking.delete(key))
+  digestAsking.set(key, done)
+  return done
+}
 
 /**
  * COST: the digest is asked, not watched. It reads the markets' and reserves' rows the sampler rewrites every sample, so
@@ -88,7 +106,11 @@ function useDigestRead(wallet: string | null, sandbox: boolean, alerts: Record<s
   const live = useSharedQuery(api.wallet.notifications.digest, sandbox && args ? (args as never) : "skip") as Digest | null | undefined
   // The tab's own feed: shares the one personal subscription, so watching it here costs nothing.
   const feed = useTabRead(api.wallet.notifications.list, !sandbox && wallet ? { wallet, limit: 100 } : "skip")
-  const [answer, setAnswer] = useState<{ key: string; value: Digest | null } | null>(null)
+  const answer = useSyncExternalStore(
+    subscribeDigest,
+    () => (key === null ? undefined : digestAnswers.get(key)),
+    () => undefined,
+  )
   const [tick, setTick] = useState(0)
   useEffect(() => {
     if (sandbox || key === null) return
@@ -104,17 +126,10 @@ function useDigestRead(wallet: string | null, sandbox: boolean, alerts: Record<s
   }, [sandbox, key])
   useEffect(() => {
     if (sandbox || key === null) return
-    let current = true
-    sharedQueryOnce(api.wallet.notifications.digest, JSON.parse(key)).then(
-      (value) => current && value !== undefined && setAnswer({ key, value: value as Digest }),
-      () => current && setAnswer({ key, value: null }),
-    )
-    return () => {
-      current = false
-    }
+    void askDigest(key)
   }, [sandbox, key, feed, tick])
   if (sandbox) return live
-  return answer && answer.key === key ? answer.value : undefined
+  return answer
 }
 
 /** A finished cooldown whose withdrawal window is still open needs the wallet; one closing within a day ranks higher. */

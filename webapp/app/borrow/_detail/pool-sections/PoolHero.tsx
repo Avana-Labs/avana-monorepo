@@ -8,6 +8,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { HeroContractLine, heroVenueLabel } from "@/app/components/hero-contract-line"
 import { buildFeedFromRangeSeries } from "@/app/borrow/_detail/lib/hero-chart-feeds"
 import { poolLearnLinks } from "@/app/lib/detail-page/learn-links"
+import { isTestnetMode, versionedVenue } from "@/app/lib/detail-page/dex-links"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { MorphPart, useHereMorphKey, useHereMorphTarget } from "@/app/components/morph"
 import {
@@ -33,10 +34,13 @@ type PoolHeroProps = {
  * DeFiLlama, in the identity row on desktop only (C20).
  */
 export function PoolHeroLinks({ detail }: { detail: PoolDetail }) {
+  const mode = useNetworkMode()
   const links = poolLearnLinks({
-    venue: detail.row.dexLabel || detail.hero.venue,
+    // The name that says the DEX's version: the DEX label alone ("Uniswap") read as v3 on a v4 pool (B8).
+    venue: versionedVenue(detail.row.dexLabel, detail.hero.venue, detail.hero.marketLabel, detail.row.spokeLabel),
     chainLabel: detail.hero.chain,
-    realNetwork: useNetworkMode() === null,
+    realNetwork: mode === null,
+    testnet: isTestnetMode(mode),
     symbols: detail.hero.visuals.map((visual) => visual.symbol),
   })
   return <HeroLinks links={links} />
@@ -110,7 +114,8 @@ export function PoolHero(props: PoolHeroProps) {
 
 function PoolHeroView({ detail, leading, actions, className, hideIdentity = false }: PoolHeroProps) {
   const { t } = useTranslation()
-  const metricTabs = React.useMemo(() => [t("Deposited"), t("Borrowed"), t("Utilization")], [t])
+  // A pool page holds pledged collateral: its first tab is "Pledged", as Key Statistics names it (23 Dec).
+  const metricTabs = React.useMemo(() => [t("Pledged"), t("Borrowed"), t("Utilization")], [t])
   const [activeMetricTab, setActiveMetricTab] = React.useState(metricTabs[0])
   React.useEffect(() => {
     setActiveMetricTab(metricTabs[0])

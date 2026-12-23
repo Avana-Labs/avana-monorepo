@@ -2,7 +2,8 @@
 
 import { compactBeforeAfter } from "@/app/lib/action-system/compact-before-after"
 import { useId, useState, type ComponentPropsWithoutRef, type ReactNode } from "react"
-import { ChevronDown, FuelStation, Heart } from "@/app/components/icons"
+import { ChevronDown, Heart } from "@/app/components/icons"
+import { ActionCostLine } from "@/app/components/action-page/action-cost-line"
 import { cn } from "@/lib/utils"
 import {
   ACTION_INSET_CLASS,
@@ -21,8 +22,8 @@ import { NETWORK_COST_UNAVAILABLE } from "@/app/lib/action-system/network-cost"
 import { ACTION_INFO_TOOLTIPS, resolveMetricTooltip } from "@/app/lib/action-system/metric-tooltips"
 import { CLAIM_FEES_TOTAL_LABEL } from "@/app/lib/action-system/adapters/claim-fees-preview-mapper"
 import {
+  healthFactorOfRow,
   isHealthFactorMetric,
-  parseHealthFactorValue,
   resolveMetricTone,
 } from "@/app/lib/action-system/health-factor-ui"
 
@@ -105,6 +106,7 @@ function MetricValue({
   value,
   before,
   after,
+  rawAfter,
   tone = "default",
   id,
   tokenSymbols,
@@ -114,6 +116,7 @@ function MetricValue({
   value: string
   before?: string
   after?: string
+  rawAfter?: number | null
   tone?: ActionMetricTone
   id?: string
   tokenSymbols?: string[]
@@ -123,16 +126,32 @@ function MetricValue({
     return <TokenSymbolRow symbols={tokenSymbols} />
   }
 
-  const resolvedTone = resolveMetricTone(label, tone, after, id)
+  const resolvedTone = resolveMetricTone(label, tone, after, id, rawAfter)
   const showHeart = isHealthFactorMetric(label, id)
   // A figure the action leaves unchanged reads once ("$1,000"), not "$1,000 → $1,000".
   const unchanged = Boolean(before && after && before === after && !liveUsd)
+
+  // A live figure the action leaves as it is (a withdrawal's interest earned so far) reads once, counting up.
+  if (liveUsd && !(before && after)) {
+    return (
+      <div className={cn("inline-flex items-center gap-1 font-medium tabular-nums", toneClassName(resolvedTone))}>
+        <LiveInterestEarnedUsd
+          anchorMs={liveUsd.anchorMs}
+          ratePerYearUsd={liveUsd.before.ratePerYearUsd}
+          baseUsd={liveUsd.before.baseUsd}
+          fractionDigits={liveUsd.fractionDigits}
+        />
+      </div>
+    )
+  }
 
   if (before && after && !unchanged) {
     // One line at any width: compact figures, a token's symbol once at the end (compactBeforeAfter).
     if (!liveUsd) ({ before, after } = compactBeforeAfter(before, after))
     return (
       <div
+        // "before → after" reads left to right in Arabic too.
+        dir="ltr"
         className={cn("inline-flex items-center gap-1.5 whitespace-nowrap font-medium tabular-nums", toneClassName(resolvedTone))}
       >
         <span className="text-muted-foreground">
@@ -182,6 +201,7 @@ export function ActionMetricRow({
   value,
   before,
   after,
+  rawAfter,
   tone = "default",
   tooltip,
   id,
@@ -203,6 +223,7 @@ export function ActionMetricRow({
             value={value}
             before={before}
             after={after}
+            rawAfter={rawAfter}
             tone={tone}
             id={id}
             tokenSymbols={tokenSymbols}
@@ -215,7 +236,7 @@ export function ActionMetricRow({
 }
 
 /** One row of an action's summary: the label muted on the left, the value on the right, in small text, no fill. */
-function SummaryRow({ label, value, before, after, tone = "default", tooltip, id, tokenSymbols, liveUsd }: ActionMetricRow) {
+function SummaryRow({ label, value, before, after, rawAfter, tone = "default", tooltip, id, tokenSymbols, liveUsd }: ActionMetricRow) {
   const { t } = useTranslation()
   const tip = resolveMetricTooltip(id, label, tooltip)
   return (
@@ -233,6 +254,7 @@ function SummaryRow({ label, value, before, after, tone = "default", tooltip, id
           value={value}
           before={before}
           after={after}
+          rawAfter={rawAfter}
           tone={tone}
           id={id}
           tokenSymbols={tokenSymbols}
@@ -269,7 +291,7 @@ export function ActionSummary({
   if (rows.length === 0 && !more) return null
 
   const hfRow = rows.find((row) => isHealthFactorMetric(row.label, row.id))
-  const hfValue = parseHealthFactorValue(hfRow?.after ?? hfRow?.value)
+  const hfValue = healthFactorOfRow(hfRow)
   const listedRows = rows.filter((row) => !isHealthFactorMetric(row.label, row.id))
   const visibility = summaryVisibility(listedRows, { hasAmount, extraHidden: more ? 1 : 0 })
   const shownRows = visibility.shown
@@ -331,53 +353,23 @@ export function ActionSummary({
 }
 
 /**
- * A swap's quote on its configure step, as Uniswap's collapsed row (C23): closed, the rate and the network cost on one
- * line ("1 ETH = 1,581.84 USDC · $0.29"); opened, the price impact, max slippage, Avana fee and provider, in the
- * summary's plain rows. Its figures are the ones the review states (the same `ActionPreviewUi`), so the two agree.
+ * A swap's quote on its configure step, as Uniswap's collapsed row (C23): closed, one line with the conversion, the
+ * Avana fee and the gas ("1 ETH = 1,581.84 USDC · Avana fee $1.84 · ⛽ $0.29"); opened, the price impact, max slippage
+ * and provider, in the summary's plain rows. Its figures are the ones the review states (the same `ActionPreviewUi`), so the two agree.
  * The /swap page, the home Swap card and every Swap tab render it once their quote is in.
  */
 export function SwapQuoteSummary({ preview }: { preview: ActionPreviewUi }) {
   const [open, setOpen] = useState(false)
   const detailsId = useId()
   const metric = (id: string) => preview.metrics.find((row) => row.id === id)
-  const fee: ActionMetricRow | undefined = preview.platformFeeLabel
-    ? { id: "summary-fee", label: "Avana Platform Fee", value: preview.platformFeeLabel, tooltip: ACTION_INFO_TOOLTIPS.fee }
-    : undefined
-  const rows = [metric("price-impact"), metric("max-slippage"), fee, metric("provider")].filter(
+  // The line states the conversion, the Avana fee and the gas (Josue, 22 Dec); the details never repeat them.
+  const rows = [metric("price-impact"), metric("max-slippage"), metric("provider")].filter(
     (row): row is ActionMetricRow => row !== undefined,
   )
-  // A cost the quote does not state ("—") is left off the closed line rather than shown as a dash after the rate.
-  const cost = preview.networkCostLabel && preview.networkCostLabel !== "—" ? preview.networkCostLabel : null
-  const closedText = [preview.rateValue, cost].filter(Boolean).join(" · ")
-  if (!closedText && rows.length === 0) return null
-  // Uniswap's line: the rate, then a gas pump before the network cost, so it reads at a glance (#13).
-  const closedLine = closedText ? (
-    <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5">
-      {preview.rateValue ? <span>{preview.rateValue}</span> : null}
-      {cost ? (
-        <span className="inline-flex items-center gap-1 text-muted-foreground" title="Network cost">
-          <FuelStation aria-hidden className="size-3.5" />
-          {cost}
-        </span>
-      ) : null}
-    </span>
-  ) : null
-  // A14: the toggle only when it hides three lines or more; fewer show flat under the closed line.
-  // The closed line is what shows, so every row would go under the toggle.
-  // The quote row is Uniswap's collapsed row (C23), not a "Show more": it folds from three rows.
-  if (rows.length < 3) {
-    return (
-      <div className={ACTION_INSET_CLASS} data-testid="swap-quote-summary">
-        {closedLine ? <div className="py-1.5 text-[13px] leading-5 tabular-nums text-foreground">{closedLine}</div> : null}
-        <div data-testid="swap-quote-summary-details">
-          {rows.map((row) => (
-            <SummaryRow key={row.id ?? row.label} {...row} />
-          ))}
-        </div>
-      </div>
-    )
-  }
-
+  const closedLine = (
+    <ActionCostLine conversion={preview.rateValue || null} fee={preview.platformFeeLabel} cost={preview.networkCostLabel} />
+  )
+  if (!preview.rateValue && !preview.platformFeeLabel && !preview.networkCostLabel && rows.length === 0) return null
   return (
     <div className={ACTION_INSET_CLASS} data-testid="swap-quote-summary">
       <button
@@ -388,7 +380,7 @@ export function SwapQuoteSummary({ preview }: { preview: ActionPreviewUi }) {
         onClick={() => setOpen((current) => !current)}
         data-testid="swap-quote-summary-toggle"
       >
-        <span className="min-w-0 tabular-nums">{closedLine}</span>
+        <span className="min-w-0 flex-1 tabular-nums">{closedLine}</span>
         <ChevronDown
           className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform duration-200", open && "rotate-180")}
           aria-hidden
@@ -415,7 +407,7 @@ export function claimSummaryRows(preview: ActionPreviewUi): ActionMetricRow[] {
   }
   rows.push(...preview.metrics.filter((row) => row.priority !== "detail"))
   rows.push(...walletRows(preview))
-  rows.push({ id: "summary-fee", label: "Avana Platform Fee", value: preview.platformFeeLabel, tooltip: ACTION_INFO_TOOLTIPS.fee })
+  rows.push({ id: "summary-fee", label: "Avana fee", value: preview.platformFeeLabel, tooltip: ACTION_INFO_TOOLTIPS.fee })
   // The row waits for its estimate: no bare "—" while the gas price loads (coordinator, 17 Dec), and none at all
   // where no estimate ever comes.
   if (preview.networkCostLabel !== undefined && preview.networkCostLabel !== NETWORK_COST_UNAVAILABLE) {
@@ -449,15 +441,18 @@ function walletRows(preview: ActionPreviewUi): ActionMetricRow[] {
 
 /**
  * A Lend or Borrow review's lead rows, as Loop's (pro.aave.com's position preview, 18 Dec): one before → after row per
- * fact the action changes, the health factor with its bar. `rest` is the summary without those rows and without the
- * before → after facts the action leaves as they were.
+ * fact the action changes, the health factor with its bar (always, changed or not). `rest` is the summary without those
+ * rows and without the before → after facts the action leaves as they were.
  */
 export function splitBeforeAfterRows(metrics: ActionMetricRow[]): { lead: ActionMetricRow[]; rest: ActionMetricRow[] } {
   const lead: ActionMetricRow[] = []
   const rest: ActionMetricRow[] = []
   for (const row of metrics) {
     if (!row.before || !row.after) rest.push(row)
-    else if (row.before !== row.after || row.liveUsd) lead.push({ ...row, priority: undefined })
+    // The health factor stays even when the action leaves it as it was (a pledge with no debt, "∞ → ∞"): the configure
+    // screen showed it, so Review keeps it (R2#20).
+    else if (row.before !== row.after || row.liveUsd || isHealthFactorMetric(row.label, row.id))
+      lead.push({ ...row, priority: undefined })
   }
   return { lead, rest }
 }
@@ -500,7 +495,7 @@ export function actionSummaryRows(
   if (showFee && preview.platformFeeLabel) {
     rows.push({
       id: "summary-fee",
-      label: "Avana Platform Fee",
+      label: "Avana fee",
       value: preview.platformFeeLabel,
       tooltip: ACTION_INFO_TOOLTIPS.fee,
     })
@@ -542,7 +537,9 @@ export function actionSummaryRows(
           },
         ]
       : []
-  return [...rows, ...rate, ...market, ...more]
+  // A rate's "Risk premium" row (the green "+X%" it adds) sits right under the rate.
+  const premium = more.filter((row) => row.id === "risk-premium")
+  return [...rows, ...rate, ...premium, ...market, ...more.filter((row) => row.id !== "risk-premium")]
 }
 
 function MetricRows({ rows }: { rows: ActionMetricRow[] }) {
@@ -577,7 +574,7 @@ export function ActionMetricsBlock({ rows, more }: { rows: ActionMetricRow[]; mo
   if (rows.length === 0 && !more) return null
 
   const hfRow = rows.find((row) => isHealthFactorMetric(row.label, row.id))
-  const hfValue = parseHealthFactorValue(hfRow?.after ?? hfRow?.value)
+  const hfValue = healthFactorOfRow(hfRow)
   const listedRows = rows.filter((row) => !isHealthFactorMetric(row.label, row.id))
   // The same rule as the action summary (A14): "Show more" only over three hidden lines or more.
   const visibility = summaryVisibility(listedRows, { hasAmount: true, extraHidden: more ? 1 : 0 })
@@ -627,87 +624,42 @@ export function ActionMetricsBlock({ rows, more }: { rows: ActionMetricRow[]; mo
   )
 }
 
-/** The row the closed details line leads with: the rate or APY, else a claim total, else the first key figure. */
-const DETAILS_COST_IDS = new Set([
-  "summary-fee",
-  "summary-network-cost",
-  "execution-cost",
-  "wallet-sends",
-  "wallet-receives",
-])
+/** The cost rows the closed line states; the open rows never repeat them (Josue, 22 Dec: no second Avana fee). */
+const LINE_COST_IDS = new Set(["summary-fee", "summary-network-cost"])
 
-/** The names the closed line shortens to stay on one line on a phone, never cut (S7-127). */
-const CLOSED_LINE_LABELS: Readonly<Record<string, string>> = { "Collateral factor": "CF" }
+// The line lives in its own module, so a waiting form can draw it without this one (RestingCostLine).
+export { ActionCostLine }
 
-function detailsHeadline(rows: ActionMetricRow[]): ActionMetricRow | undefined {
-  const listed = rows.filter((row) => !isHealthFactorMetric(row.label, row.id) && !row.tokenSymbols?.length)
-  return (
-    listed.find((row) => row.id === "summary-rate") ??
-    listed.find((row) => row.id === "summary-claim-total") ??
-    listed.find((row) => row.priority !== "detail" && !DETAILS_COST_IDS.has(row.id ?? "")) ??
-    listed.find((row) => !DETAILS_COST_IDS.has(row.id ?? ""))
-  )
+/** An exchange rate ("1 ETH = 1,464.26 USDC"), the only figure besides the costs the closed line may state. */
+function conversionOf(rows: ActionMetricRow[]): ActionMetricRow | undefined {
+  return rows.find((row) => row.id === "summary-rate" && /=/.test(row.after ?? row.value ?? ""))
 }
 
 /**
- * Everything read-only on an action's configure step, as ONE line under its button, like Swap's quote row
- * (`SwapQuoteSummary`): closed, the headline figure, the health factor and a gas pump before the network cost
- * ("6.40% · HF 1.85 · ⛽ $0.29"); the chevron opens the health-factor bar and every row, product content last. It sits
- * under the button, so nothing above the button changes height while an amount is typed.
+ * Everything read-only on an action's configure step, under its button: the cost line (`ActionCostLine`), and behind
+ * its chevron what the action changes (the health-factor bar and the product's rows). It sits under the button, so
+ * nothing above the button changes height while an amount is typed.
  */
 export function ActionDetailsLine({ rows, more }: { rows: ActionMetricRow[]; more?: ReactNode }) {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const detailsId = useId()
-  const { t } = useTranslation()
   if (rows.length === 0 && !more) return null
 
-  const headline = detailsHeadline(rows)
   const hfRow = rows.find((row) => isHealthFactorMetric(row.label, row.id))
-  const hfText = hfRow ? (hfRow.after ?? hfRow.value) : undefined
-  const hfTone = hfRow ? resolveMetricTone(hfRow.label, hfRow.tone ?? "default", hfRow.after, hfRow.id) : "default"
+  const conversion = conversionOf(rows)
+  const feeRow = rows.find((row) => row.id === "summary-fee")
   const costRow = rows.find((row) => row.id === "summary-network-cost")
-  const cost = costRow && costRow.value && costRow.value !== "—" ? costRow.value : null
-  const headlineText = headline ? (headline.after ?? headline.value) : undefined
-  const openRows = rows.filter((row) => row !== headline && row !== hfRow)
+  const openRows = rows.filter((row) => row !== hfRow && row !== conversion && !LINE_COST_IDS.has(row.id ?? ""))
   const hasDetails = openRows.length > 0 || Boolean(hfRow) || Boolean(more)
-  const parts: ReactNode[] = []
-  if (headline && headlineText) {
-    parts.push(
-      // The figure carries its own name ("Max LTV 76.50%"), as Swap's "1 ETH = 2,950 USDC" does; a bare number reads as nothing.
-      <span key="headline">
-        <span className="text-muted-foreground">
-          {t(CLOSED_LINE_LABELS[headline.label] ?? headline.label)}
-        </span>{" "}
-        {headlineText}
-      </span>,
-    )
-  }
-  if (hfRow && hfText) {
-    parts.push(
-      <span key="hf" className={cn("shrink-0", toneClassName(hfTone))} title={hfRow.label}>
-        HF {hfText}
-      </span>,
-    )
-  }
-  if (cost) {
-    parts.push(
-      <span key="cost" className="inline-flex shrink-0 items-center gap-1 text-muted-foreground" title="Network cost">
-        <FuelStation aria-hidden className="size-3.5" />
-        {cost}
-      </span>,
-    )
-  }
-  if (parts.length === 0 && !hasDetails) return null
   const closedLine = (
-    <span className="flex min-w-0 flex-wrap items-center gap-x-1.5" data-testid="action-details-closed">
-      {parts.map((part, index) => (
-        <span key={index} className="inline-flex items-center gap-x-1.5 whitespace-nowrap">
-          {index > 0 ? <span aria-hidden className="text-muted-foreground">·</span> : null}
-          {part}
-        </span>
-      ))}
-    </span>
+    <ActionCostLine
+      conversion={conversion ? (conversion.after ?? conversion.value) : null}
+      fee={feeRow?.value}
+      cost={costRow?.value}
+    />
   )
+  if (!feeRow && !costRow && !conversion && !hasDetails) return null
 
   return (
     <div className={ACTION_INSET_CLASS} data-testid="action-details-line">
@@ -717,13 +669,11 @@ export function ActionDetailsLine({ rows, more }: { rows: ActionMetricRow[]; mor
           className="flex w-full items-center justify-between gap-3 py-1.5 text-start text-[13px] leading-5 text-foreground transition-colors hover:text-foreground/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-expanded={open}
           aria-controls={detailsId}
-          aria-label={["Details", headline && headlineText ? `${headline.label} ${headlineText}` : null, hfText ? `HF ${hfText}` : null, cost]
-            .filter(Boolean)
-            .join(", ")}
+          aria-label={[t("Details"), conversion?.value, feeRow?.value, costRow?.value].filter(Boolean).join(", ")}
           onClick={() => setOpen((current) => !current)}
           data-testid="action-details-toggle"
         >
-          <span className="min-w-0 tabular-nums">{closedLine}</span>
+          <span className="min-w-0 flex-1 tabular-nums">{closedLine}</span>
           <ChevronDown
             className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform duration-200", open && "rotate-180")}
             aria-hidden
@@ -736,7 +686,7 @@ export function ActionDetailsLine({ rows, more }: { rows: ActionMetricRow[]; mor
         {open ? (
           <div className="space-y-2 pb-1">
             {hfRow ? (
-              <ActionHealthFactorCard value={parseHealthFactorValue(hfText)} label={hfRow.label} />
+              <ActionHealthFactorCard value={healthFactorOfRow(hfRow)} label={hfRow.label} />
             ) : null}
             {openRows.length > 0 ? (
               <div>

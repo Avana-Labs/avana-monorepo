@@ -1,6 +1,7 @@
 import type { DetailTransactionRow } from "@sandbox/app/lib/detail-page/transaction-history"
 import { canonicalPriceUsd } from "@sandbox/app/lib/prices/canonical"
 import { PRICE_FIXTURE } from "@sandbox/app/lib/prices/price-fixture"
+import { plainFigure } from "@/app/lib/currency/locale-digits"
 
 /** Format a token quantity for transaction tables (commas, sane precision). */
 export function formatDetailTokenAmount(value: number): string {
@@ -14,7 +15,7 @@ const COMPACT_USD_RE = /^(<?)([+-]?)\$([\d,]+(?:\.\d+)?)([BMK]?)$/
 
 /** Parse a compact USD label (e.g. "$37.50K", "-$1.2K") back to a USD number. */
 export function parseCompactUsdLabel(label: string): number | null {
-  const trimmed = label.trim().replace(/^\+/, "")
+  const trimmed = plainFigure(label.trim()).replace(/^\+/, "")
   const match = COMPACT_USD_RE.exec(trimmed)
   if (!match) return null
   const [, lessThan, sign, digits, suffix] = match
@@ -26,13 +27,13 @@ export function parseCompactUsdLabel(label: string): number | null {
 }
 
 function compactUsdDigits(label: string): string {
-  return label.replace(/^\$/, "").replace(/,/g, "").trim()
+  return plainFigure(label).replace(/^\$/, "").replace(/,/g, "").trim()
 }
 
 /** True when tokenAmountLabel is just the USD compact string without "$". */
 export function isUsdMirroredTokenLabel(row: DetailTransactionRow): boolean {
   if (!row.tokenAmountLabel || !row.amountLabel.startsWith("$")) return false
-  return compactUsdDigits(row.amountLabel) === row.tokenAmountLabel.replace(/,/g, "").trim()
+  return compactUsdDigits(row.amountLabel) === plainFigure(row.tokenAmountLabel).replace(/,/g, "").trim()
 }
 
 export type TransactionPriceContext = {
@@ -58,7 +59,7 @@ function livePriceUsdForSymbol(symbol: string, ctx?: TransactionPriceContext): n
 }
 
 function parseTokenQuantity(label: string): number | null {
-  const trimmed = label.replace(/,/g, "").trim()
+  const trimmed = plainFigure(label).replace(/,/g, "").trim()
   if (!trimmed || trimmed === "—") return null
   const match = /^(-?)(\d+(?:\.\d+)?)([KMB])?$/i.exec(trimmed)
   if (!match) {

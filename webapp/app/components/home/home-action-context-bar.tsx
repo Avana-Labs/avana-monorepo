@@ -1,5 +1,6 @@
 "use client"
 
+import { WaitingCollateralCard } from "@/app/components/action-page/action-session-loading"
 import { AnimatedTextValue } from "@/app/components/action-page/action-live-value"
 import type { HomeCollateralPool } from "@/app/lib/home-view-model"
 import { formatActionApproxUsd } from "@/app/lib/action-system/formatters"
@@ -7,6 +8,7 @@ import { ActionContextSelectorCard } from "@/app/components/action-page/action-c
 import { ActionTokenPairIcon } from "@/app/components/action-page/action-token-icon"
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { lpPickerLabel } from "@/app/lib/lend-system/lp-picker-label"
 import { cn } from "@/lib/utils"
 import { PillChevron, assetPillClass } from "@/app/components/action-page/asset-pill"
 
@@ -18,6 +20,7 @@ export function HomeActionContextBar({
   label = "Collateral",
   switchable = true,
   showValue = true,
+  waiting = false,
 }: {
   pool: HomeCollateralPool | null
   onOpenPool: () => void
@@ -27,16 +30,20 @@ export function HomeActionContextBar({
   switchable?: boolean
   /** False on Pledge, whose amount card states the LP it moves. */
   showValue?: boolean
+  /** The form is still reading its markets: a missing pool is not known yet, not "none picked". */
+  waiting?: boolean
 }) {
   const { t } = useTranslation()
   // Render one card in every state so the collateral input looks identical whether
   // or not the wallet already holds collateral in the selected market. When no pool
   // is selected yet, show a clear placeholder + $0 instead of a different card.
   const [collateralSymbol, borrowSymbol] = pool ? pool.visuals.map((visual) => visual.symbol) : []
-  const valueLabel = pool ? pool.name : "0"
+  // A card with no figure (Pledge, whose amount card states the LP) shows no "0" placeholder either, only "Select pool".
+  // The pair as the picker names it (T12: "weETH / WETH" in the picker read "weETH / ETH" here once picked).
+  const valueLabel = pool ? lpPickerLabel({ name: pool.name, venue: pool.venue }).pair : showValue ? "0" : ""
   // A pool with nothing pledged shows no figure: not "$0.00", and no "Nothing pledged yet" line (#18).
   const approxUsdLabel =
-    pool && !(pool.collateralUsd > 0) ? "" : formatActionApproxUsd(pool?.collateralUsd ?? 0)
+    (!showValue && !pool) || (pool && !(pool.collateralUsd > 0)) ? "" : formatActionApproxUsd(pool?.collateralUsd ?? 0)
 
   if (variant === "inset") {
     return (
@@ -69,7 +76,7 @@ export function HomeActionContextBar({
                 <span>LP</span>
               </>
             ) : (
-              <span>{t("Select Pool")}</span>
+              <span>{t("Select pool")}</span>
             )}
             {switchable ? <PillChevron onBrand={!pool} /> : null}
           </div>
@@ -80,6 +87,10 @@ export function HomeActionContextBar({
       </SwapStyleField>
     )
   }
+
+  // No pool known yet while the form still reads its markets: the waiting card's empty boxes, never "0" with a bare
+  // "LP" badge that then turns into the pool's name (Josue, 22 Dec).
+  if (!pool && waiting) return <WaitingCollateralCard />
 
   // No wrapper margin: the card stack (ActionPageShell) already spaces this card
   // from the next with gap-2. A stray mb-3 here made the collateral→amount gap
@@ -94,6 +105,7 @@ export function HomeActionContextBar({
       onClick={onOpenPool}
       switchable={switchable}
       workspace={workspace}
+      placeholder={!pool}
     />
   )
 }

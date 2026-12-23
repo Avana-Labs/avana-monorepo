@@ -14,6 +14,7 @@ import {
   resolveTransactionUsdValue,
   type TransactionPriceContext,
 } from "@/app/lib/detail-page/transaction-display"
+import { plainFigure } from "@/app/lib/currency/locale-digits"
 
 const AMOUNT_CLASS = "min-w-0 font-data text-[14px] font-normal tabular-nums tracking-normal text-foreground"
 
@@ -54,7 +55,7 @@ function TokenAmountWithIcon({ symbol, amount }: { symbol: string; amount: strin
 
 /** A compact amount, then the whole symbol: where room runs short the amount gives way, never the symbol. */
 function CompactTokenAmountWithIcon({ symbol, amount }: { symbol: string; amount: string }) {
-  const quantity = Number(amount.replace(/,/g, ""))
+  const quantity = Number(plainFigure(amount))
   return (
     <div className="flex w-full min-w-0 items-center justify-start gap-1.5">
       <TokenIcon symbol={symbol} size="sm" className="size-5 shrink-0" />
@@ -179,6 +180,9 @@ export function TransactionAmountCell({
 
 /** The pair of an Avana vault token symbol ("avuni-USDC-USDT-100-F" → USDC, USDT); null for any other symbol. */
 export function vaultTokenPair(symbol: string): [string, string] | null {
-  const match = symbol.match(/^av[a-z0-9]*-([A-Za-z0-9.]+)-([A-Za-z0-9.]+)(?:-|$)/)
+  // A venue or kind part before the pair ("avuni-v2-WBTC-USDC-F", "avuni-loop-USDC-USDT-F") is all lower case; a token
+  // symbol has a capital ("cbBTC"), so the pair is never read as "v2/WBTC" or "loop/USDC".
+  const token = "([A-Za-z0-9.]*[A-Z][A-Za-z0-9.]*)"
+  const match = symbol.match(new RegExp(`^av[a-z0-9]*-(?:[a-z][a-z0-9]*-)*${token}-${token}(?:-|$)`))
   return match ? [match[1]!, match[2]!] : null
 }

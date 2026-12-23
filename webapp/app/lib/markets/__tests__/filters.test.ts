@@ -12,19 +12,12 @@ import {
   buildAssetOptions,
   facetCounts,
   hubFilterOptions,
-  isSandboxOnlyVenue,
   chainFilterId,
   lendFilterItem,
   matchesMarketFilters,
 } from "@/app/lib/markets/filters"
 
 describe("market filter model", () => {
-  // SM-7
-  it("marks only the venues no Avana contract integrates as Sandbox only", () => {
-    expect(["Curve Stable LPs", "Balancer Weighted LPs", "Orca Stablecoins"].every(isSandboxOnlyVenue)).toBe(true)
-    expect(["Uniswap v2 LPs", "Uniswap v4 Stable LPs", "Aerodrome Slipstream Blue-Chip LPs"].some(isSandboxOnlyVenue)).toBe(false)
-  })
-
   it("offers the chains of the deployments", () => {
     expect(CHAIN_OPTIONS.map((chain) => chain.label)).toEqual(["Ethereum", "Base", "Solana"])
     expect(SANDBOX_CHAINS).toEqual(["ethereum", "base", "solana"])

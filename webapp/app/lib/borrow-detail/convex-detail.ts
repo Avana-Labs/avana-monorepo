@@ -9,6 +9,7 @@ import {
 import {
   fetchBorrowAssetDetailHydration,
   fetchBorrowPoolDetailHydration,
+  fetchConvexMarketSnapshot,
   type ConvexContractAddressRow,
 } from "@/app/lib/borrow-system/market-hydration-server"
 import type { PreloadedQuickStatRow } from "@/app/lib/detail-page/apply-preloaded-overlays"
@@ -34,7 +35,15 @@ import {
 } from "@/app/lib/detail-page/live-detail-helpers"
 import { QUICK_STAT_ALIASES } from "@/app/lib/detail-page/live-quick-stats"
 import { injectSiloedMarketQuickStats, overlayHeroIdentity } from "@/app/lib/detail-page/siloed-market-overlay"
-import { fixtureUtilizationPct, withRiskFixture, withoutFixtureStats } from "@/app/lib/market-fixtures"
+import {
+  debtReserveFixtureRates,
+  fixtureInterestRateModel,
+  fixtureMarketBorrowAprPct,
+  marketFixturesOn,
+  withRiskFixture,
+  withoutFixtureStats,
+  type FixtureHubRates,
+} from "@/app/lib/market-fixtures"
 import { EMPTY_RISK_ASSESSMENT } from "@/app/lib/detail-page/empty-risk-assessment"
 import {
   aboutContractAddressLabelForSalt,
@@ -43,6 +52,7 @@ import {
 } from "@/app/lib/detail-page/about-contract-addresses"
 import type { AllocationRow, AssetDetail, PoolDetail, QuickStat } from "./types"
 import { buildPoolKeyStatistics } from "./pool-key-stats"
+import { plainFigure } from "@/app/lib/currency/locale-digits"
 
 /**
  * Server-only detail builders. The borrow detail pages call these so their numbers come from
@@ -174,7 +184,7 @@ function collateralFactorFromRiskParameters(
 ): number | undefined {
   const raw = parameters?.find((parameter) => parameter.id === "collateralFactor")?.value
   if (!raw) return undefined
-  const numeric = Number.parseFloat(raw.replace(/[^0-9.-]/g, ""))
+  const numeric = Number.parseFloat(plainFigure(raw).replace(/[^0-9.-]/g, ""))
   return Number.isFinite(numeric) ? numeric : undefined
 }
 
@@ -188,14 +198,17 @@ function hydrateAllocationRows(
         valueUsd: number
         utilizationPct: number
         borrowAprPct: number
+        tokenSymbols?: readonly string[]
       }>
     | null
     | undefined,
   assetId: string,
+  fixture?: { rates: FixtureHubRates; chainHubAprPct: number },
 ): AllocationRow[] | null {
   if (!rows || rows.length === 0) return null
-  return rows.map((row) => {
-    const [first = row.poolName, second = first] = row.poolName.split("/").map((part) => part.trim())
+  return foldAllocationByPair(rows).map((row) => {
+    const named = row.tokenSymbols?.length === 2 ? row.tokenSymbols : row.poolName.split("/").map((part) => part.trim())
+    const [first = row.poolName, second = first] = named
     const visual = (symbol: string) => ({
       symbol,
       shortLabel: symbol.slice(0, 4),
@@ -211,7 +224,61 @@ function hydrateAllocationRows(
       sharePct: row.sharePct,
       valueUsd: row.valueUsd,
       utilizationPct: row.utilizationPct,
-      borrowAprPct: row.borrowAprPct,
+      // A test network's fixture Hub: its rate × (1 + this market's collateral risk, read off the chain's two rates).
+      borrowAprPct: fixture
+        ? fixtureMarketBorrowAprPct(fixture.rates, { chainMarketAprPct: row.borrowAprPct, chainHubAprPct: fixture.chainHubAprPct })
+        : row.borrowAprPct,
+    }
+  })
+}
+
+/**
+ * A pool page's "Assets you can borrow" on a test network: an asset whose Hub is a fixture one pays the Hub's fixture
+ * rate × (1 + this market's collateral risk). The rows carry no Hub figures, so each reads its Spoke row's (only on a
+ * chain this applies to).
+ */
+async function withPoolBorrowablesFixture<Row extends { id: string; symbol: string; borrowAprPct: number }>(
+  chainId: number | undefined,
+  rows: readonly Row[],
+): Promise<Row[]> {
+  if (!marketFixturesOn(chainId) || rows.length === 0) return [...rows]
+  const spokes = await Promise.all(rows.map((row) => fetchConvexMarketSnapshot("asset", row.id)))
+  return rows.map((row, index) => {
+    const spoke = spokes[index]
+    const rates = spoke ? debtReserveFixtureRates({ ...spoke, symbol: spoke.symbol ?? row.symbol }) : null
+    return rates && spoke
+      ? { ...row, borrowAprPct: fixtureMarketBorrowAprPct(rates, { chainMarketAprPct: row.borrowAprPct, chainHubAprPct: spoke.borrowAprPct }) }
+      : row
+  })
+}
+
+/**
+ * One row per pair (Josue, 22 Dec: "USDC / GHO" twice and raw "univ4-USDC-USDe-100" rows): a pair's bands and fee tiers
+ * on this Spoke fold into one row, as the Borrow list folds them. Its value and share add up; its utilization and rate
+ * are value-weighted; it links to the pair's largest pool. Rows without their symbols keep their own pool.
+ */
+function foldAllocationByPair<
+  Row extends { poolSlug: string; poolName: string; sharePct: number; valueUsd: number; utilizationPct: number; borrowAprPct: number; tokenSymbols?: readonly string[] },
+>(rows: readonly Row[]): Row[] {
+  const groups = new Map<string, Row[]>()
+  for (const row of rows) {
+    const key = row.tokenSymbols?.length === 2 ? [...row.tokenSymbols].map((s) => s.toUpperCase()).sort().join("/") : `pool:${row.poolSlug}`
+    groups.set(key, [...(groups.get(key) ?? []), row])
+  }
+  return [...groups.values()].map((group) => {
+    if (group.length === 1) return group[0]!
+    const lead = [...group].sort((a, b) => b.valueUsd - a.valueUsd)[0]!
+    const value = group.reduce((sum, row) => sum + row.valueUsd, 0)
+    const weighted = (pick: (row: Row) => number) =>
+      value > 0 ? group.reduce((sum, row) => sum + pick(row) * row.valueUsd, 0) / value : pick(lead)
+    return {
+      ...lead,
+      // The pair, not one band's own name ("USDC / USDe Narrow").
+      poolName: lead.tokenSymbols?.length === 2 ? lead.tokenSymbols.join(" / ") : lead.poolName,
+      sharePct: group.reduce((sum, row) => sum + row.sharePct, 0),
+      valueUsd: value,
+      utilizationPct: weighted((row) => row.utilizationPct),
+      borrowAprPct: weighted((row) => row.borrowAprPct),
     }
   })
 }
@@ -310,7 +377,7 @@ async function getPoolDetailFromConvexUncached(id: string): Promise<PoolDetail |
   const routeId = normalizeBorrowMarketRouteId(id)
   // Hero and quick stats are loaded on the page and merged
   // via applyPoolPreloadedOverlays — not fetched here.
-  const hydration = await fetchBorrowPoolDetailHydration(routeId, `/borrow/markets/${id}`)
+  const hydration = await fetchBorrowPoolDetailHydration(routeId, `/borrow/collateral/${id}`)
   const {
     snapshot,
     transactions,
@@ -326,6 +393,7 @@ async function getPoolDetailFromConvexUncached(id: string): Promise<PoolDetail |
   const snap = snapshot?.scope === "pool" ? (snapshot as ConvexMarketSnapshot) : null
   // The page exists only for a market services/convex reports.
   if (!snap) return null
+  const borrowables = await withPoolBorrowablesFixture(snap.chainId, poolBorrowables)
   const state = mergeConvexMarketSnapshots(emptyBorrowSystemState(detailWalletId), [snap])
   const row = selectBorrowMarketSummaries(state, detailWalletId).find((candidate) => candidate.id === snap.slug)
   if (!row) return null
@@ -356,7 +424,7 @@ async function getPoolDetailFromConvexUncached(id: string): Promise<PoolDetail |
       transactions: (transactions as typeof detail.transactions | null) ?? [],
       // The row is about one of the assets this market can borrow; services/convex does not name it.
       risk: withRiskFixture(convexRisk ?? EMPTY_RISK_ASSESSMENT, snap.chainId, poolBorrowables[0]?.symbol),
-      borrowableAssets: mapConvexBorrowables(poolBorrowables),
+      borrowableAssets: mapConvexBorrowables(borrowables),
       // Never fabricate liquidation KPIs: without rows the card renders its empty state.
       liquidationRisk: liquidationRisk?.stats?.length ? [...liquidationRisk.stats] : [],
     },
@@ -409,7 +477,13 @@ async function getAssetDetailFromConvexUncached(id: string): Promise<AssetDetail
 
   const historicalUtilization = deriveHistoricalUtilization(supplyBorrow?.utilization)
 
-  const allocationRows = hydrateAllocationRows(allocation, record.id)
+  // A fixture Hub (a test network's made-up usage): Aave's curve at that usage, the rate the row shows.
+  const fixtureRates = assetRecord.fixture ? debtReserveFixtureRates(snap) : null
+  const allocationRows = hydrateAllocationRows(
+    allocation,
+    record.id,
+    fixtureRates ? { rates: fixtureRates, chainHubAprPct: snap.borrowAprPct } : undefined,
+  )
   const allocationWithCf = await enrichAllocationWithCollateralFactors(
     allocationRows,
     record.id,
@@ -426,11 +500,12 @@ async function getAssetDetailFromConvexUncached(id: string): Promise<AssetDetail
       transactions: (transactions as typeof detail.transactions | null) ?? [],
       allocation: (allocationWithCf as typeof detail.allocation | null) ?? [],
       risk: withRiskFixture((risk as typeof detail.risk | null) ?? EMPTY_RISK_ASSESSMENT, snap.chainId, record.symbol),
-      interestRateModel: interestRateModel
+      interestRateModel: fixtureRates
+        ? { ...fixtureInterestRateModel(fixtureRates), hubLiquidityUsd: snap.hubLiquidityUsd }
+        : interestRateModel
         ? {
-            utilizationPct:
-              fixtureUtilizationPct(snap.chainId, record.symbol, interestRateModel.utilizationPct) ??
-              interestRateModel.utilizationPct,
+            hubLiquidityUsd: snap.hubLiquidityUsd,
+            utilizationPct: interestRateModel.utilizationPct,
             borrowAprPct: interestRateModel.borrowAprPct,
             optimalUtilizationPct: interestRateModel.optimalUtilizationPct,
             slopeBelowOptimalPct: interestRateModel.slopeBelowOptimalPct,

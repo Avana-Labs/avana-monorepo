@@ -1,0 +1,53 @@
+import { readFileSync } from "node:fs"
+import { resolve } from "node:path"
+import { describe, expect, it } from "vitest"
+import {
+  MARKET_TABLE_REFERENCE_PX,
+  MARKET_TABLE_TIER_PX,
+  fittedTableLayout,
+  type TableColumnSpec,
+} from "@/app/lib/ui/table-row-hover"
+
+/**
+ * Desktop has room: a market list never scrolls sideways or shows scroll arrows there (Josue, 22 Dec 2026). Reads each
+ * table's real column list from its file, so widening a column (say, for a long asset name) can't quietly push the
+ * table past its row.
+ */
+const TABLES: Record<string, { file: string; start: string; end: string }> = {
+  lend: { file: "../../../earn/components/lend-asset-spokes.tsx", start: "const LEND_LAYOUTS", end: "export const LEND_TABLE_LAYOUT" },
+  loan: { file: "../../../borrow/components/borrowable-assets-table.tsx", start: "const LOAN_LAYOUTS", end: "export const LOAN_TABLE_LAYOUT" },
+  collateral: {
+    file: "../../../borrow/components/collateral-pools-table.tsx",
+    start: "const COLLATERAL_LAYOUTS",
+    end: "export const COLLATERAL_TABLE_LAYOUT",
+  },
+}
+
+function columnsOf({ file, start, end }: (typeof TABLES)[string]): Record<string, TableColumnSpec> {
+  const source = readFileSync(resolve(__dirname, file), "utf8")
+  const block = source.slice(source.indexOf(start), source.indexOf(end))
+  const columns: Record<string, TableColumnSpec> = {}
+  for (const [, name, body] of block.matchAll(/(\w+): \{ (kind: "[^}]+)\}/g)) {
+    const kind = /kind: "(\w+)"/.exec(body)![1]
+    const from = /from: "(\w+)"/.exec(body)?.[1]
+    const phonePx = /phonePx: (\d+)/.exec(body)?.[1]
+    columns[name] = {
+      kind,
+      ...(from ? { from } : {}),
+      ...(phonePx ? { phonePx: Number(phonePx) } : {}),
+    } as TableColumnSpec
+  }
+  return columns
+}
+
+describe("market tables on desktop", () => {
+  for (const [name, table] of Object.entries(TABLES)) {
+    it(`${name} fits its row whole from lg up, with every column, so it never scrolls`, () => {
+      const columns = columnsOf(table)
+      expect(Object.keys(columns).length).toBeGreaterThan(4)
+      const layout = fittedTableLayout(columns)
+      expect(layout.minWidth).toBeLessThanOrEqual(MARKET_TABLE_REFERENCE_PX)
+      expect(layout.fit.minWidths.lg).toBeLessThanOrEqual(MARKET_TABLE_TIER_PX.lg)
+    })
+  }
+})

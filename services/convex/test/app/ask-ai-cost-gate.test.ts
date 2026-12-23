@@ -19,41 +19,31 @@ function askAITest() {
 }
 
 describe("Ask AI atomic cost gate", () => {
-  test("rejected turn creates no prompt message or turn row", async () => {
+  test("no token budget: heavy token use never refuses a message (Josue, 23 Dec 2026)", async () => {
     const t = askAITest()
-    const owner = t.withIdentity({ subject: "ask-guest:reject-persist" })
+    const owner = t.withIdentity({ subject: "ask-guest:heavy-tokens" })
     const thread = await owner.mutation(api.askAI.create, {})
     await t.run(async (ctx) => {
       await ctx.db.insert("askAIUsage", {
-        ownerSubject: "ask-guest:reject-persist",
+        ownerSubject: "ask-guest:heavy-tokens",
         threadId: thread.threadId,
         messageId: "seed",
-        model: "gpt-5.6-luna",
+        model: "gpt-6-luna",
         provider: "openai",
-        inputTokens: ASK_AI_CONFIG.limits.dailyTokenBudget,
+        // Far past the old per-person token budget (50 × 25k).
+        inputTokens: 100_000_000,
         outputTokens: 0,
-        totalTokens: ASK_AI_CONFIG.limits.dailyTokenBudget,
+        totalTokens: 100_000_000,
         createdAt: Date.now(),
       })
     })
 
-    await expect(
-      owner.mutation(api.askAI.enqueueTurn, {
-        threadId: thread.threadId,
-        prompt: "Should not persist",
-        clientRequestId: "reject-persist",
-      }),
-    ).rejects.toMatchObject({ data: { code: "ASK_AI_RATE_LIMITED" } })
-
-    const turns = await t.run(async (ctx) =>
-      ctx.db
-        .query("askAITurns")
-        .withIndex("by_owner_request", (q) =>
-          q.eq("ownerSubject", "ask-guest:reject-persist").eq("clientRequestId", "reject-persist"),
-        )
-        .collect(),
-    )
-    expect(turns).toHaveLength(0)
+    const turn = await owner.mutation(api.askAI.enqueueTurn, {
+      threadId: thread.threadId,
+      prompt: "Still answered",
+      clientRequestId: "heavy-tokens",
+    })
+    expect((await t.run((ctx) => ctx.db.get(turn.turnId)))?.status).toBe("queued")
   })
 
   test("duplicate clientRequestId generates once", async () => {
@@ -98,9 +88,20 @@ describe("Ask AI atomic cost gate", () => {
     expect(row?.status).toBe("cancelled")
   })
 
-  test("retryFailedTurn is blocked by the same cost gate", async () => {
+  test("retryFailedTurn is never refused for tokens or busy slots: it waits in the queue", async () => {
     const t = askAITest()
-    const owner = t.withIdentity({ subject: "ask-guest:retry-gate" })
+    const subject = "ask-guest:retry-gate"
+    const owner = t.withIdentity({ subject })
+    // Two answers already being written: the person's two generation slots are taken.
+    for (let index = 0; index < 2; index++) {
+      const busy = await owner.mutation(api.askAI.create, {})
+      const running = await owner.mutation(api.askAI.enqueueTurn, {
+        threadId: busy.threadId,
+        prompt: `Running ${index}`,
+        clientRequestId: `retry-busy-${index}`,
+      })
+      expect(await t.mutation(internal.askAI.claimQueuedTurn, { turnId: running.turnId })).not.toBeNull()
+    }
     const thread = await owner.mutation(api.askAI.create, {})
     const turn = await owner.mutation(api.askAI.enqueueTurn, {
       threadId: thread.threadId,
@@ -108,60 +109,68 @@ describe("Ask AI atomic cost gate", () => {
       clientRequestId: "retry-gate",
     })
     await t.run(async (ctx) => {
-      const now = Date.now()
       await ctx.db.patch(turn.turnId, { status: "failed", updatedAt: Date.now() })
       await ctx.db.insert("askAIUsage", {
-        ownerSubject: "ask-guest:retry-gate",
+        ownerSubject: subject,
         threadId: thread.threadId,
         messageId: "seed-retry",
-        model: "gpt-5.6-luna",
+        model: "gpt-6-luna",
         provider: "openai",
-        inputTokens: ASK_AI_CONFIG.limits.dailyTokenBudget,
+        inputTokens: 100_000_000,
         outputTokens: 0,
-        totalTokens: ASK_AI_CONFIG.limits.dailyTokenBudget,
-        createdAt: now,
+        totalTokens: 100_000_000,
+        createdAt: Date.now(),
       })
-      const bucket = await ctx.db
-        .query("askAICostBuckets")
-        .withIndex("by_owner_bucket", (q) =>
-          q
-            .eq("ownerSubject", "ask-guest:retry-gate")
-            .eq("bucketStart", Math.floor(now / (60 * 60 * 1_000)) * (60 * 60 * 1_000)),
-        )
-        .unique()
-      await ctx.db.patch(bucket!._id, { usedTokens: bucket!.usedTokens + ASK_AI_CONFIG.limits.dailyTokenBudget })
     })
-    await expect(owner.mutation(api.askAI.retryFailedTurn, { turnId: turn.turnId })).rejects.toMatchObject({
-      data: { code: "ASK_AI_RATE_LIMITED" },
-    })
-    const row = await t.run(async (ctx) => ctx.db.get(turn.turnId))
-    expect(row?.status).toBe("failed")
+    await owner.mutation(api.askAI.retryFailedTurn, { turnId: turn.turnId })
+    expect((await t.run((ctx) => ctx.db.get(turn.turnId)))?.status).toBe("queued")
+    // No free slot: the claim puts it back to wait (never an error), and it runs once a slot frees.
+    expect(await t.mutation(internal.askAI.claimQueuedTurn, { turnId: turn.turnId })).toBeNull()
+    expect(await t.run((ctx) => ctx.db.get(turn.turnId))).toMatchObject({ status: "queued", capacityAttempts: 1 })
   })
 
-  test("enqueueTurn enforces the daily subject cap", async () => {
+  test("the 50 a day is the one cap: the 51st is refused and writes nothing", async () => {
     const t = askAITest()
     const owner = t.withIdentity({ subject: "ask-guest:shared-gate" })
     const thread = await owner.mutation(api.askAI.create, {})
-    for (let index = 0; index < ASK_AI_CONFIG.limits.messagesPerDay; index += 1) {
-      const turn = await owner.mutation(api.askAI.enqueueTurn, {
-        threadId: thread.threadId,
-        prompt: `Question ${index}`,
-        clientRequestId: `shared-gate-${index}`,
+    // At a person's pace (one every 20 s), so the bot guard's pause is not what stops the sender.
+    vi.useFakeTimers({ toFake: ["Date"] })
+    const start = Date.UTC(2026, 11, 23, 1, 0)
+    try {
+      for (let index = 0; index < ASK_AI_CONFIG.limits.messagesPerDay; index += 1) {
+        vi.setSystemTime(start + index * 20_000)
+        const turn = await owner.mutation(api.askAI.enqueueTurn, {
+          threadId: thread.threadId,
+          prompt: `Question ${index}`,
+          clientRequestId: `shared-gate-${index}`,
+        })
+        // Finished, so the person's two generation slots stay free.
+        await t.mutation(internal.askAI.claimQueuedTurn, { turnId: turn.turnId })
+        await t.run(async (ctx) => {
+          await ctx.db.patch(turn.turnId, { status: "complete", updatedAt: Date.now() })
+        })
+      }
+      vi.setSystemTime(start + ASK_AI_CONFIG.limits.messagesPerDay * 20_000)
+      await expect(
+        owner.mutation(api.askAI.enqueueTurn, {
+          threadId: thread.threadId,
+          prompt: "One more should fail",
+          clientRequestId: "shared-gate-begin",
+        }),
+      ).rejects.toMatchObject({
+        data: { code: "ASK_AI_RATE_LIMITED", message: expect.stringContaining("today's 50 Ask AI messages") },
       })
-      // Drain queue capacity so daily quota can be exhausted without hitting the
-      // per-thread queue depth of 10.
-      await t.mutation(internal.askAI.claimQueuedTurn, { turnId: turn.turnId })
-      await t.run(async (ctx) => {
-        await ctx.db.patch(turn.turnId, { status: "complete", updatedAt: Date.now() })
-      })
+      expect(ASK_AI_CONFIG.limits.messagesPerDay).toBe(50)
+      const refused = await t.run(async (ctx) =>
+        ctx.db
+          .query("askAITurns")
+          .withIndex("by_owner_request", (q) => q.eq("ownerSubject", "ask-guest:shared-gate").eq("clientRequestId", "shared-gate-begin"))
+          .collect(),
+      )
+      expect(refused).toHaveLength(0)
+    } finally {
+      vi.useRealTimers()
     }
-    await expect(
-      owner.mutation(api.askAI.enqueueTurn, {
-        threadId: thread.threadId,
-        prompt: "One more should fail",
-        clientRequestId: "shared-gate-begin",
-      }),
-    ).rejects.toMatchObject({ data: { code: "ASK_AI_RATE_LIMITED" } })
   })
 })
 

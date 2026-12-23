@@ -44,7 +44,6 @@ import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { formatLendMarketDropdownSublabel, formatLendMarketValueLabel } from "@/app/lib/lend-system/market-labels"
 import {
   formatActionAmount,
-  formatActionFeeSummary,
   formatActionUsd,
 } from "@/app/lib/action-system/formatters"
 import { isConfigureVisibleStage, isSubmittingStage, reviewStageTitle } from "@/app/lib/action-system/stage-machine"
@@ -62,13 +61,13 @@ export function withdrawEarnedRows(metrics: ActionPreviewUi["metrics"], now = Da
   if (!earnings) return []
   const live = earnings.liveUsd
   const years = live?.anchorMs != null ? Math.max(0, now - live.anchorMs) / (365 * 24 * 3600 * 1000) : 0
-  const value = live ? formatActionUsd(live.before.baseUsd + years * live.before.ratePerYearUsd) : earnings.before
+  const value = live ? formatActionUsd(live.before.baseUsd + years * live.before.ratePerYearUsd) : (earnings.before ?? earnings.value)
   return value ? [{ id: "earned", label: "Earned", value }] : []
 }
 
 export function LendActionPageClient({
   kind,
-  closeHref = "/lend",
+  closeHref = "/earn",
   embedded = false,
   sidebar = false,
   layout = "default",
@@ -99,8 +98,8 @@ export function LendActionPageClient({
   const isSandbox = useIsSandbox()
   const priceFor = useCanonicalPriceFor()
   const depositItems = useMemo(
-    () => (kind === "deposit" ? lendDepositSelectItems(session, walletId) : []),
-    [kind, session, walletId],
+    () => (kind === "deposit" ? lendDepositSelectItems(session, walletId, t) : []),
+    [kind, session, walletId, t],
   )
   const withdrawItems = useMemo(
     () => (kind === "withdraw" ? lendWithdrawSelectItems(session, walletId) : []),
@@ -189,7 +188,7 @@ export function LendActionPageClient({
           label: entry.asset.symbol,
           symbol: entry.asset.symbol,
           sublabel: formatLendMarketDropdownSublabel(entry.asset.symbol),
-          balanceLabel: `${balance.toLocaleString("en-US", { maximumFractionDigits: 4 })} ${entry.asset.symbol}`,
+          balanceLabel: formatActionAmount(balance, entry.asset.symbol),
           balanceUsdLabel: price ? formatActionUsd(balance * price, { exact: true }) : undefined,
         }
       })
@@ -261,7 +260,8 @@ export function LendActionPageClient({
       setPreviewUi({
         allowed: false,
         amountLabel: `${parsed} ${market.asset.symbol}`,
-        amountUsdLabel: exact(0),
+        // The typed amount keeps its value though nothing can be withdrawn: "10" read "$0.00".
+        amountUsdLabel: exact(parsed * assetPriceUsd),
         rateLabel: t("Withdrawal"),
         rateValue: "—",
         marketLabel: t("Market"),
@@ -270,7 +270,8 @@ export function LendActionPageClient({
         balanceValue: "0",
         maxAmount: 0,
         metrics: [],
-        platformFeeLabel: formatActionFeeSummary("withdraw", 0),
+        // Nothing to withdraw: no fee line (P12).
+        platformFeeLabel: "",
         risk: null,
         blockedReason: t("No deposited position found for this market."),
         validationErrors: [t("No deposited position found for this market.")],
@@ -304,6 +305,7 @@ export function LendActionPageClient({
             marketLabel: formatLendMarketValueLabel(market.asset.symbol),
             balanceAmount: getWalletBalanceForLendMarket(session.state, walletId, market),
             rewardsApy: market.rewardsApy,
+            riskPremiumApy: market.riskPremiumApy,
             assetPriceUsd,
           })
         : mapLendWithdrawPreviewToActionUi(preview, {
@@ -314,6 +316,8 @@ export function LendActionPageClient({
             assetPriceUsd,
             accrualSinceMs,
             liveAccrual: true,
+            supplyApy: market.supplyApy,
+            riskPremiumApy: market.riskPremiumApy,
           })
     const intent = session.createIntent(action)
     const spendable =
@@ -451,6 +455,7 @@ export function LendActionPageClient({
               marketLabel: formatLendMarketValueLabel(market.asset.symbol),
               balanceAmount: getWalletBalanceForLendMarket(session.state, walletId, market),
               rewardsApy: market.rewardsApy,
+              riskPremiumApy: market.riskPremiumApy,
               assetPriceUsd,
             })
           : mapLendWithdrawPreviewToActionUi(preview, {
@@ -462,6 +467,8 @@ export function LendActionPageClient({
               // Same accrual as the review, so the receipt does not drop to the un-accrued $0.
               accrualSinceMs,
               liveAccrual: true,
+              supplyApy: market.supplyApy,
+              riskPremiumApy: market.riskPremiumApy,
             })
 
       // Sandbox actions are simulated in this tab and keep the paced wallet and processing stages.
@@ -606,6 +613,17 @@ export function LendActionPageClient({
           success={successUi}
           closeHref={closeHref}
           networkCost={kind === "deposit" ? "lend-deposit" : "lend-withdraw"}
+          // In a detail page's sidebar (or Home) the close link is the page itself, so "Done" did nothing: it returns to
+          // the form instead (Sandbox run 23 Dec, item 21; the same code on Sepolia).
+          onSecondary={
+            embedded || sidebar
+              ? () => {
+                  setSuccessUi(null)
+                  setAmount("")
+                  setStage("configure")
+                }
+              : undefined
+          }
         />
       ) : null}
 
@@ -647,12 +665,9 @@ export function LendActionPageClient({
                     action: null,
                   }
                 : kind === "withdraw" && !withdrawItems.some((item) => item.id === market.marketId)
-              ? {
-                  action: {
-                    label: t("Deposit {symbol}").replace("{symbol}", market.asset.symbol),
-                    ...step("deposit", actionPagePath("lend", "deposit", { market: market.marketId })),
-                  },
-                }
+              ? // A Withdraw form says why it can't run, disabled at any amount: "Deposit USDC" under a Withdraw title,
+                // turning cyan once an amount was typed, read as a withdrawal that would go through. Deposit is its own tab.
+                { reason: t("Nothing to withdraw"), action: null }
               : kind === "deposit" && spendableBalanceAmount <= 0
                 ? {
                     action: { label: t("Swap for {symbol}").replace("{symbol}", market.asset.symbol), ...step("swap", "/swap") },

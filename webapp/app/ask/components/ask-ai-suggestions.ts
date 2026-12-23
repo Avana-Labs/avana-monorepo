@@ -1,5 +1,5 @@
 import type { ComponentType } from "react"
-import { Code2, PieChart, Sparkles, SunMedium, TrendingUp } from "@/app/components/icons"
+import { CircleDollarSign, Globe, Shield, TrendingUp, Wallet } from "@/app/components/icons"
 
 export type AskAISuggestion = {
   icon: ComponentType<{ className?: string }>
@@ -7,13 +7,12 @@ export type AskAISuggestion = {
   prompt: string
 }
 
-// Single source of truth for the starter prompts. The thread renders these as
-// labeled pills; the page-client derives the runtime `suggestions` adapter list
-// from the same array so the two never drift.
+// Single source of truth for the starter prompts: one row of labelled pills under the composer. The page-client derives
+// the runtime `suggestions` list from the same array, so the two never drift. Labels and prompts are translation keys.
 export const ASK_AI_SUGGESTIONS: readonly AskAISuggestion[] = [
-  { icon: SunMedium, label: "Markets", prompt: "Find GHO markets" },
-  { icon: Code2, label: "Positions", prompt: "Analyze my positions" },
-  { icon: TrendingUp, label: "Borrow", prompt: "How much can I borrow?" },
-  { icon: PieChart, label: "Risk", prompt: "What is my health factor?" },
-  { icon: Sparkles, label: "Stress test", prompt: "What if ETH falls 20%?" },
+  { icon: Globe, label: "Markets", prompt: "Find GHO markets" },
+  { icon: Wallet, label: "Positions", prompt: "Analyze my positions" },
+  { icon: CircleDollarSign, label: "Borrow", prompt: "How much can I borrow?" },
+  { icon: TrendingUp, label: "Charts", prompt: "Chart ETH, 30 days" },
+  { icon: Shield, label: "Stress test", prompt: "What if ETH falls 20%?" },
 ]

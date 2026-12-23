@@ -43,6 +43,14 @@ describe("snapshotHistory", () => {
     expect(history.borrowed.map((point) => point.value)).toEqual([5, 10])
     expect(history.healthFactor.map((point) => point.value)).toEqual([1.5, 1.5])
   })
+
+  // Josue (22 Dec): the hero's Pledged and Staked follow the hover; rows recorded before they were kept have none.
+  it("keeps pledged and staked from the rows that have them, not drawn lines", () => {
+    const history = snapshotHistory([row(2, 20), { ...row(1, 30), pledgedUsd: 800, stakedUsd: 5_000 }], [], NOW, label)
+    expect(history.pledged!.map((point) => [point.time, point.value])).toEqual([[utcDayStart(NOW) - DAY, 800]])
+    expect(history.staked!.map((point) => point.value)).toEqual([5_000])
+    expect(history.netValue).toHaveLength(2)
+  })
 })
 
 describe("withPoints and figuresMoved", () => {
@@ -56,6 +64,16 @@ describe("withPoints and figuresMoved", () => {
   it("counts a transaction as a move, not price noise", () => {
     expect(figuresMoved({ ...figures, suppliedUsd: figures.suppliedUsd + 500 }, figures)).toBe(true)
     expect(figuresMoved({ ...figures, netValueUsd: figures.netValueUsd * 1.0001 }, figures)).toBe(false)
+  })
+
+  it("appends pledged and staked too, and counts a pledge or a stake as a move", () => {
+    const base = { netValue: [], supplied: [], borrowed: [], healthFactor: [], staked: [{ time: 10, value: 1, label: "" }] }
+    const next = withPoints(base, [{ at: 5, figures: { ...figures, pledgedUsd: 40, stakedUsd: 2 } }, { at: 20, figures: { ...figures, stakedUsd: 3 } }], label)
+    expect(next.pledged!.map((point) => point.value)).toEqual([40])
+    expect(next.staked!.map((point) => [point.time, point.value])).toEqual([[10, 1], [20, 3]])
+    // Staking GHO leaves the net value where it was.
+    expect(figuresMoved({ ...figures, stakedUsd: 5_000 }, { ...figures, stakedUsd: 0 })).toBe(true)
+    expect(figuresMoved({ ...figures, pledgedUsd: 100 }, { ...figures, pledgedUsd: 100 })).toBe(false)
   })
 })
 
@@ -106,5 +124,24 @@ describe("seededSandboxHistory", () => {
     expect(history.borrowed.every((point) => point.value === 0)).toBe(true)
     expect(history.healthFactor).toEqual([])
     expect(history.netValue.length).toBeGreaterThan(SEEDED_DAYS)
+  })
+
+  it("walks pledged and staked to the anchor's sums, inside the net value, leaving the other lines as they were", () => {
+    const plain = seededSandboxHistory(anchor, "0xa11:portfolio", label)
+    expect(plain.pledged).toBeUndefined()
+    expect(plain.staked).toBeUndefined()
+    const held = seededSandboxHistory(
+      { at: NOW, figures: { ...figures, pledgedUsd: 30_000, stakedUsd: 12_000 } },
+      "0xa11:portfolio",
+      label,
+    )
+    expect(held.pledged!.at(-1)!.value).toBeCloseTo(30_000, 6)
+    expect(held.staked!.at(-1)!.value).toBeCloseTo(12_000, 6)
+    expect(held.pledged!.length).toBe(held.netValue.length)
+    expect(held.staked!.every((point) => point.value >= 0 && Number.isFinite(point.value))).toBe(true)
+    expect(held.netValue.at(-1)!.value).toBeCloseTo(figures.netValueUsd, 6)
+    expect(held.supplied).toEqual(plain.supplied)
+    expect(held.borrowed).toEqual(plain.borrowed)
+    expect(held.healthFactor).toEqual(plain.healthFactor)
   })
 })

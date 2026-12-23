@@ -41,6 +41,19 @@ export const SANDBOX_TRANSLATIONS: Record<string, Translation> = {
     })
   },
 
+  /**
+   * The Activity History's "Show more" (services/convex `markets.getTransactionsPage`): the market's snapshot activity
+   * after the row `after`, a page at a time, with the id the next page starts after (null at the end).
+   */
+  "markets:getTransactionsPage": async ({ scope, slug, after, limit }, ctx) => {
+    const all = ((await ctx.read("markets:getRecentTransactions", { scope, slug })) as Array<{ id: string }> | null) ?? []
+    const take = Math.min(Math.max(Math.floor(typeof limit === "number" ? limit : 12), 1), 50)
+    const start = after ? all.findIndex((row) => row.id === after) + 1 : 0
+    if (after && start === 0) return { rows: [], next: null }
+    const rows = all.slice(start, start + take)
+    return { rows, next: start + take < all.length ? (rows.at(-1)?.id ?? null) : null }
+  },
+
   // On-chain deployment reads: Sandbox actions never reach a router or the chain.
   "deployments:routers": () => null,
   "deployments:swapContractsOf": () => null,

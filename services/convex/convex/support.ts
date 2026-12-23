@@ -10,11 +10,16 @@
  * Hourly caps bound storage abuse: one per wallet, and one shared by every sender without a wallet, since a mutation
  * cannot tell those senders apart. Inputs are validated and clamped server-side; client-supplied lengths are never
  * trusted.
+ *
+ * Each stored request schedules one email to the team (`notifySupportRequest`, lib/supportEmail.ts), only when the
+ * deployment has RESEND_API_KEY and SUPPORT_NOTIFY_EMAIL set: without them the request is stored and no action runs.
  */
 
 import { codedError } from "./codedError"
 import { v } from "convex/values"
-import { internalQuery, mutation } from "./_generated/server"
+import { internal } from "./_generated/api"
+import { internalAction, internalQuery, mutation } from "./_generated/server"
+import { emailSettings, sendTeamEmail, supportRequestEmail } from "./lib/supportEmail"
 import { getSessionWallet } from "./walletAuth"
 import { normalizeWallet } from "./lib/wallet"
 
@@ -75,7 +80,7 @@ export const submitSupportRequest = mutation({
       throw codedError(`RATE_LIMITED: more than ${cap} support requests in the last hour.`)
     }
 
-    const id = await ctx.db.insert("supportRequests", {
+    const fields = {
       wallet,
       userEmail: args.userEmail ? clamp(args.userEmail, FIELD_MAX) : undefined,
       category,
@@ -83,12 +88,38 @@ export const submitSupportRequest = mutation({
       topic,
       topicLabel: args.topicLabel ? clamp(args.topicLabel, FIELD_MAX) : undefined,
       message: message.slice(0, MESSAGE_MAX),
-      status: "new",
       userAgent: args.userAgent ? clamp(args.userAgent, FIELD_MAX) : undefined,
       createdAt: now,
-    })
+    }
+    const id = await ctx.db.insert("supportRequests", { ...fields, status: "new" })
+
+    // One action per request, and none at all when email is not set up. It runs after this mutation commits, so a
+    // failed send never loses the stored request.
+    if (emailSettings()) {
+      await ctx.scheduler.runAfter(0, internal.support.notifySupportRequest, fields)
+    } else {
+      console.warn("[support] request stored; no email: RESEND_API_KEY or SUPPORT_NOTIFY_EMAIL is not set")
+    }
 
     return { id: String(id) }
+  },
+})
+
+/** Emails the team one stored support request. Never throws: a missing setting or a failed send is logged. */
+export const notifySupportRequest = internalAction({
+  args: {
+    wallet: v.optional(v.string()),
+    userEmail: v.optional(v.string()),
+    category: v.string(),
+    categoryLabel: v.optional(v.string()),
+    topic: v.string(),
+    topicLabel: v.optional(v.string()),
+    message: v.string(),
+    userAgent: v.optional(v.string()),
+    createdAt: v.number(),
+  },
+  handler: async (_ctx, args) => {
+    return await sendTeamEmail(supportRequestEmail(args))
   },
 })
 

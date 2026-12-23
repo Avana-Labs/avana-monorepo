@@ -56,13 +56,13 @@ const fixtures = [
   },
   {
     prompt:
-      "If I borrow exactly $1,000 more against my current Borrow position, what will my health factor, remaining capacity, and 30-day interest be? Use the position's actual APR.",
+      "If I borrow exactly $1,000 more against my current Borrow position, what will my health factor, remaining capacity, and 30-day interest be? Use the position's actual APY.",
     expectedTool: "simulate_borrow",
     required: /(?:health|capacity|interest|apr)/i,
   },
   {
     prompt:
-      "What is the current GHO supply APY and borrow APR in Avana? Give the exact source values and do not confuse APY with APR or token price.",
+      "What is the current GHO supply APY and borrow APY in Avana? Give the exact source values and do not confuse APY with APY or token price.",
     expectedTool: "search_markets",
     required: /(?:apy|apr|gho)/i,
   },

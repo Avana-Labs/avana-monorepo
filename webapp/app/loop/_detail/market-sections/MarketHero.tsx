@@ -8,6 +8,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
 import { HeroContractLine } from "@/app/components/hero-contract-line"
 import { poolLearnLinks } from "@/app/lib/detail-page/learn-links"
+import { isTestnetMode, versionedVenue } from "@/app/lib/detail-page/dex-links"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { MorphPart, useHereMorphKey, useHereMorphTarget } from "@/app/components/morph"
 import {
@@ -36,11 +37,14 @@ type MarketHeroProps = {
  */
 export function MarketHeroLinks({ detail }: { detail: LoopMarketDetail }) {
   const [first, second] = detail.hero.visuals
+  const mode = useNetworkMode()
   const links = poolLearnLinks({
-    venue: detail.hero.venue ?? detail.market.poolVenue ?? "Uniswap v4",
+    venue: versionedVenue(detail.hero.venue, detail.market.poolVenue, "Uniswap v4"),
     chainLabel: detail.hero.chain,
     poolKey: detail.market.poolId,
-    realNetwork: useNetworkMode() === null,
+    realNetwork: mode === null,
+    // A testnet's pools are on no DEX list (B8).
+    testnet: isTestnetMode(mode),
     symbols: [first?.symbol ?? "", second?.symbol ?? ""],
   })
   return <HeroLinks links={links} />
@@ -111,21 +115,27 @@ export function MarketHero(props: MarketHeroProps) {
 
 function MarketHeroView({ detail, leading, actions, className, hideIdentity = false }: MarketHeroProps) {
   const { t } = useTranslation()
-  const metricTabs = React.useMemo(() => [t("Deposited"), t("Borrowed"), t("Utilization")], [t])
+  // Josue, 22 Dec: the collateral side (Deposited) and the debt side, which is its Loop Spoke on the Hub: what this
+  // market borrowed, the Spoke's draw cap (shared by the loops on that Spoke) and the Spoke's utilization.
+  const metricTabs = React.useMemo(() => [t("Deposited"), t("Borrowed"), t("Draw cap"), t("Utilization")], [t])
   const [activeMetricTab, setActiveMetricTab] = React.useState(metricTabs[0])
   React.useEffect(() => {
     setActiveMetricTab(metricTabs[0])
   }, [metricTabs])
   const feed = React.useMemo(() => {
     const fallback = detail.heroFeed ?? emptyHeroFeed()
-    // The market's pool series, the same reads as the Borrow market page.
     if (activeMetricTab === metricTabs[1]) return detail.heroBorrowedFeed ?? emptyHeroFeed()
-    if (activeMetricTab === metricTabs[2]) return detail.heroUtilizationFeed ?? emptyHeroFeed("percent")
+    if (activeMetricTab === metricTabs[2]) return detail.heroDrawCapFeed ?? emptyHeroFeed()
+    if (activeMetricTab === metricTabs[3]) {
+      return detail.heroSpokeUtilizationFeed ?? detail.heroUtilizationFeed ?? emptyHeroFeed("percent")
+    }
     return fallback
   }, [
     activeMetricTab,
     detail.heroBorrowedFeed,
+    detail.heroDrawCapFeed,
     detail.heroFeed,
+    detail.heroSpokeUtilizationFeed,
     detail.heroUtilizationFeed,
     metricTabs,
   ])
@@ -138,7 +148,10 @@ function MarketHeroView({ detail, leading, actions, className, hideIdentity = fa
         <MarketHeroChart
           feed={feed}
           defaultRange="1M"
-          hideIntradayRange
+          // The ranges Borrow's pool page offers, 1D included, on the pool's own lines (B18); the Draw cap and
+          // Utilization lines are the Spoke's, read as the Borrow asset page reads them, without 1D.
+          showEmptyRanges
+          hideIntradayRange={activeMetricTab === metricTabs[2] || activeMetricTab === metricTabs[3]}
           gradientId={`loopHeroFill-${detail.id}`}
           height={310}
           showMeta={false}

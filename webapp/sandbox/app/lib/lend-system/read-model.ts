@@ -9,6 +9,7 @@ import { LEND_FEATURED_ASSETS, LEND_FEATURED_SEQUENCE } from "@sandbox/app/lib/d
 import { getLocalAssetIcon } from "@sandbox/app/lib/local-asset-icons"
 import { LEND_MARKET_CATALOG } from "./catalog"
 import { formatReliableLendApyLabel } from "./illiquid-apy"
+import { earnMarketApyFigures } from "@/app/lib/lend-system/earn-apy"
 import type { LendTransactionHistoryItem, LendWalletReadSnapshot, LendYieldSnapshot } from "./contracts"
 import { formatPercent } from "@sandbox/app/lib/format"
 
@@ -77,7 +78,7 @@ export function buildLendFeaturedSnapshots(markets: LendMarket[]): LendFeaturedS
       supplyApyPct: supplyApy * 100,
       tone: featured.tone,
       iconUrl: featured.iconUrl,
-      href: `/lend/markets/${market?.marketId ?? featuredId}`,
+      href: `/earn/assets/${market?.marketId ?? featuredId}`,
       sparklinePath: featured.path,
     }
   })
@@ -95,13 +96,15 @@ function formatTotalApyLabel(totalApy: number, tvlUsd: number) {
 
 export function catalogMarketToRow(market: LendMarket): LendMarketRow {
   const tvlUsd = market.totalSupplied * market.assetPriceUsd
+  // The row's headline is the base Deposit APY; the green "+X%" under it is the premium on top (`earnApyFigures`).
+  const baseApy = earnMarketApyFigures(market).baseApyPct / 100
   return {
     marketId: market.marketId,
-    href: `/lend/markets/${market.marketId}`,
+    href: `/earn/assets/${market.marketId}`,
     asset: market.asset.symbol,
     assetName: market.asset.name,
     logoSrc: getLocalAssetIcon(market.asset.symbol),
-    supplyApyLabel: formatSandboxSupplyApyLabel(market.supplyApy, tvlUsd),
+    supplyApyLabel: formatSandboxSupplyApyLabel(baseApy, tvlUsd),
     rewardsApyLabel: market.rewardsApy > 0 ? formatPercent(market.rewardsApy * 100) : "No rewards",
     totalApyLabel: formatTotalApyLabel(market.totalApy, tvlUsd),
     totalSuppliedLabel: formatCompactUsd(market.totalSupplied * market.assetPriceUsd),
@@ -109,7 +112,7 @@ export function catalogMarketToRow(market: LendMarket): LendMarketRow {
     utilizationLabel: formatPercent(market.utilization * 100),
     reserveFactorLabel: formatPercent(market.reserveFactor * 100),
     status: market.status,
-    supplyApy: market.supplyApy,
+    supplyApy: baseApy,
     rewardsApy: market.rewardsApy,
     totalApy: market.totalApy,
     totalSupplied: market.totalSupplied,
@@ -140,6 +143,8 @@ export function buildLendPageData(_walletId: string, state?: LendSystemState): L
         rewardsApyLabel: rowMarket?.rewardsApyLabel ?? "No rewards",
         totalApyLabel: rowMarket?.totalApyLabel ?? row.apy,
         supplyApyValue: rowMarket?.supplyApy ?? row.apyValue / 100,
+        // The green "+X%" under the APY: what borrowers' risk premiums add on top of it.
+        ...(market?.riskPremiumApy != null ? { riskPremiumApyPct: earnMarketApyFigures(market).premiumApyPct } : {}),
         rewardsApyValue: rowMarket?.rewardsApy ?? 0,
         totalDepositsLabel: market ? formatTokenQuantity(market.totalSupplied, market.asset.symbol) : undefined,
         totalDepositsSecondaryLabel: market
@@ -166,7 +171,9 @@ export function buildLendPageData(_walletId: string, state?: LendSystemState): L
     markets: markets.map((market) => ({
       symbol: market.asset.symbol,
       name: market.asset.name,
-      apy: market.totalApy * 100,
+      // The base Deposit APY the rows' APY column shows, as the app's read model (E4: this twin still averaged
+      // `totalApy`, so a first load could show another Avg APY than the rows give).
+      apy: earnMarketApyFigures(market).baseApyPct,
       apyChange24h: 0,
       tvl: formatCompactUsd(market.totalSupplied * market.assetPriceUsd),
       tvlUsd: market.totalSupplied * market.assetPriceUsd,
@@ -272,11 +279,15 @@ export function buildPortfolioLendData(
       principalUsd: position.principalAmount * market.assetPriceUsd,
       earnedUsd: position.interestEarned * market.assetPriceUsd + position.rewardsEarnedUsd,
       interestUsd: position.interestEarned * market.assetPriceUsd,
+      // The interest is as of the position's last accrual, not of this read (N4).
+      ...(position.updatedAt > 0 ? { interestAsOfMs: position.updatedAt } : {}),
       rewardsEarnedUsd: position.rewardsEarnedUsd,
-      // Supply APY, not totalApy, is the canonical lend rate — the same number /lend and the
-      // deposit action show. Rewards are surfaced separately.
+      // What the deposit earns: the base Deposit APY plus the risk premium on top. Rewards are surfaced separately.
       dailyEarnedUsd: (position.suppliedValueUsd * market.supplyApy) / 365,
       apyPct: market.supplyApy * 100,
+      // The same rate as the Earn row prints it: the base as the headline, the green "+X%" on top (`earnApyFigures`).
+      baseApyPct: earnMarketApyFigures(market).baseApyPct,
+      riskPremiumApyPct: earnMarketApyFigures(market).premiumApyPct,
       principalAmount: position.principalAmount,
       interestEarned: position.interestEarned,
       availableToWithdraw: maxWithdrawable,

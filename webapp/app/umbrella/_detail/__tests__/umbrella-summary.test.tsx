@@ -92,18 +92,20 @@ const expectAll = (text: string, labels: string[]) => {
 
 const RISK = ["Staked", "Staking target", "Avana Deficits Offset", "GHO reserve deficit"]
 
-// A12 (Josue, 3 Dec 2026): Umbrella's tabs use the same plain summary; since the one-line pattern its headline sits on
-// the closed line under the button and the fees and the reserve's risk figures open from the chevron.
+// A12 (Josue, 3 Dec 2026): Umbrella's tabs use the same plain summary. 22 Dec: the closed line is only the cost
+// (Avana fee · gas); the headline and the reserve's risk figures open from the chevron, never the fee again.
 describe("Umbrella summaries", () => {
-  it("Stake: Reward APR and the fees once an amount is typed", () => {
+  it("Stake: the fee on the line, Reward APY behind the chevron once an amount is typed", () => {
     renderTab("stake")
     fireEvent.change(screen.getAllByRole("textbox")[0]!, { target: { value: "1" } })
-    const { closed, all } = summaryRows()
-    expect(closed).toContain("Reward APR")
-    expectAll(all, ["Avana Platform Fee", "Covered reserve", ...RISK])
+    const { closed, rows, all } = summaryRows()
+    expect(closed).toContain("Avana fee")
+    expect(closed).not.toContain("Reward APY")
+    expectAll(all, ["Reward APY", "Covered reserve", ...RISK])
+    expect(rows).not.toContain("Avana fee")
   })
 
-  it.each<UmbrellaActionKind>(["cooldown", "unstake"])("%s: the cooldown's state and Reward APR", (tab) => {
+  it.each<UmbrellaActionKind>(["cooldown", "unstake"])("%s: the cooldown's state and the fee", (tab) => {
     renderTab(
       tab,
       tab === "unstake"
@@ -111,18 +113,24 @@ describe("Umbrella summaries", () => {
         : {},
     )
     if (tab === "unstake") fireEvent.change(screen.getAllByRole("textbox")[0]!, { target: { value: "1" } })
-    const { all } = summaryRows()
-    expectAll(all, ["Reward APR", "Cooldown status", "Covered reserve", ...RISK])
-    // Starting a cooldown moves nothing, so it has no fee; an unstake does.
-    if (tab === "cooldown") expect(all).not.toContain("Avana Platform Fee")
-    else expectAll(all, ["You receive", "Avana Platform Fee"])
+    const { closed, rows, all } = summaryRows()
+    expectAll(all, ["Cooldown status", "Covered reserve", ...RISK])
+    expect(rows).not.toContain("Avana fee")
+    // A cooldown moves nothing: a $0.00 fee and no Reward APR; an unstake has both and what it pays out.
+    if (tab === "cooldown") {
+      expect(closed).toContain("Avana fee $0.00")
+      expect(all).not.toContain("Reward APY")
+    } else {
+      expect(closed).toContain("Avana fee")
+      expectAll(all, ["You receive", "Reward APY"])
+    }
   })
 
-  it("Claim: the claim total and the fees", () => {
+  it("Claim: the fee on the line, the claim total behind the chevron", () => {
     renderTab("claim", { rewards: [{ token: GHO, amount: units(2), decimals: 18, symbol: "GHO" }] })
     const { closed, all } = summaryRows()
-    expect(closed).toContain("Claim total")
-    expectAll(all, ["Avana Platform Fee", "Covered reserve", ...RISK])
+    expect(closed).toContain("Avana fee")
+    expectAll(all, ["Claim total", "Covered reserve", ...RISK])
   })
 
   // 17 Dec: the row waits for its estimate; no gas price is read here, so it is not drawn (it read a bare "—").

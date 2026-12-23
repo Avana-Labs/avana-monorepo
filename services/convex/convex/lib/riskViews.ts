@@ -7,6 +7,7 @@
 
 import { type HubAssetRow, type HubAssetSpokeRow, type MarketRow, type SpokeReserveRow, MAX_SPOKE_CAP, bpsToPct, capRoom, marketBorrowRateRay, rayToApyPct, rayToAprPct, spokeHeadroom, tokens } from "@avana/services-common/views";
 import { compactUsd, liquidationBonusBps, pct } from "./format.ts";
+import { riskPremiumApyPct } from "./pages.ts";
 import type { LiquidationRisk, PageRisk, RiskAssessment, RiskLevel, RiskParameters } from "./uiTypes.ts";
 
 /** The vault-token reserve's state on its Spoke: a depegged Stable or Correlated market is frozen (depeg = freeze). */
@@ -48,7 +49,15 @@ export function lendRiskParameters(slug: string, asset: HubAssetRow, slices: rea
   };
 }
 
+/**
+ * Whether a debt reserve's price is a fixed $1.00: flagged fixed (GHO) and its oracle answering exactly $1. On Sepolia
+ * GHO is flagged but its source is Chainlink's GHO / USD feed ($0.99964181, the price health factors use), so the page
+ * said "Fixed" beside a $0.999642 price (23 Dec): it shows the oracle's price instead.
+ */
+export const isFixedDebtPrice = (reserve: Pick<SpokeReserveRow, "fixedPrice" | "debtPrice">) => reserve.fixedPrice && BigInt(reserve.debtPrice) === 100_000_000n;
+
 export function assetRiskParameters(slug: string, reserve: SpokeReserveRow, slice: HubAssetSpokeRow, asset: HubAssetRow, symbol: string): RiskParameters {
+  const fixed = isFixedDebtPrice(reserve);
   const room = capRoom(slice, asset.decimals);
   const capWhole = BigInt(slice.drawCap);
   const used = capWhole === MAX_SPOKE_CAP || capWhole === 0n ? null : Number(((BigInt(slice.owed) + BigInt(slice.deficit)) * 10_000n) / (capWhole * 10n ** BigInt(asset.decimals))) / 100;
@@ -57,13 +66,13 @@ export function assetRiskParameters(slug: string, reserve: SpokeReserveRow, slic
     kind: "asset",
     parameters: [
       { id: "borrowCapacity", label: "Borrow capacity", value: `${cap(slice.drawCap)} ${symbol}`, description: "This Spoke's draw cap on the Hub asset." },
-      { id: "oracle", label: "Oracle source", value: reserve.fixedPrice ? "Fixed price" : "Aave oracle", description: "Price of the debt asset used in health factors." },
+      { id: "oracle", label: "Oracle source", value: fixed ? "Fixed price" : "Aave oracle", description: "Price of the debt asset used in health factors." },
       { id: "drawCap", label: "Draw cap (this Spoke)", value: `${cap(slice.drawCap)} ${symbol}` },
       { id: "capUsed", label: "Cap used", value: used === null ? "—" : pct(used), description: "Owed plus reported deficit over the draw cap." },
       { id: "headroom", label: "Available to borrow", value: `${tokens(spokeHeadroom(slice, asset), asset.decimals).toLocaleString("en-US")} ${symbol}`, description: "The smaller of the cap room and the Hub's liquidity." },
       { id: "capRoom", label: "Cap room", value: room === null ? "Unlimited" : `${tokens(room, asset.decimals).toLocaleString("en-US")} ${symbol}` },
       { id: "deficit", label: "Reported deficit", value: `${tokens(slice.deficit, asset.decimals).toLocaleString("en-US")} ${symbol}` },
-      { id: "debtPrice", label: "Debt price", value: reserve.fixedPrice ? "Fixed" : `$${(Number(BigInt(reserve.debtPrice)) / 1e8).toFixed(4)}` },
+      { id: "debtPrice", label: "Debt price", value: fixed ? "Fixed" : `$${(Number(BigInt(reserve.debtPrice)) / 1e8).toFixed(4)}` },
       { id: "status", label: "Reserve", value: reserve.paused ? "Paused" : reserve.frozen ? "Frozen" : reserve.borrowable ? "Borrowable" : "Not borrowable" },
     ],
     updatedAt: Date.now(),
@@ -103,7 +112,7 @@ export function poolRiskParameters(slug: string, market: MarketRow, headRateRay:
       { id: "liquidationThreshold", label: "Liquidation threshold", value: pct(bpsToPct(market.collateralFactorBps)) },
       { id: "oracle", label: "Oracle source", value: `Avana LP oracle ${market.lpOracle.slice(0, 6)}…${market.lpOracle.slice(-4)}`, description: "Prices the vault token from Aave V4's own prices of the pool tokens, at the floor of its band." },
       { id: "maxBonus", label: "Max liquidation bonus", value: pct(bpsToPct(liquidationBonusBps(market.maxLiquidationBonusBps))) },
-      ...(headRateRay ? [{ id: "borrowRate", label: "Borrow APR (this market)", value: pct(rayToAprPct(marketBorrowRateRay(headRateRay, market.collateralRiskBps))) }] : []),
+      ...(headRateRay ? [{ id: "borrowRate", label: "Borrow APY", value: pct(rayToApyPct(marketBorrowRateRay(headRateRay, market.collateralRiskBps))) }] : []),
       { id: "liquidationFee", label: "Liquidation fee", value: pct(bpsToPct(market.liquidationFeeBps)), description: "Share of the bonus kept by the protocol." },
       { id: "price", label: "Vault token price", value: `$${(Number(BigInt(market.acceptedPrice)) / 1e8).toFixed(4)} (${priceLabel(market)})` },
       { id: "reserve", label: "Market state", value: reserveState(market), description: "A Stable or Correlated market that depegs by more than 1 % is frozen." },
@@ -113,9 +122,16 @@ export function poolRiskParameters(slug: string, market: MarketRow, headRateRay:
   };
 }
 
-const level = (bps: number): RiskLevel => (bps < 200 ? "low" : bps < 500 ? "moderate" : bps < 1_000 ? "elevated" : "high");
+// Aave's scale (collateral risk as % of the base rate): stables and ETH LSTs low, blue chips moderate, governance high.
+const level = (bps: number): RiskLevel => (bps < 2_000 ? "low" : bps < 3_000 ? "moderate" : bps < 4_000 ? "elevated" : "high");
 
 const LEVEL_RANK: Readonly<Record<RiskLevel, number>> = { low: 0, moderate: 1, elevated: 2, high: 3 };
+
+/**
+ * The gauge's 0-100 score of a premium on the same scale as `level`: 50 bps a point, so Low ends at 40, Moderate at 60,
+ * Elevated at 80 (a 12% premium read "60/100" beside "Low", and 50% read "100/100", on the old 20-bps scale).
+ */
+export const premiumScore = (bps: number): number => Math.min(100, Math.max(0, Math.round(bps / 50)));
 const worst = (levels: readonly RiskLevel[]): RiskLevel => levels.reduce<RiskLevel>((acc, l) => (LEVEL_RANK[l] > LEVEL_RANK[acc] ? l : acc), "low");
 
 /** The factors of a page's listed risk text as card rows, with the share of the premium the listing gives each (else 0). */
@@ -147,6 +163,15 @@ export function debtPremiumRange(
   return bps.length > 0 ? { min: Math.min(...bps), max: Math.max(...bps) } : null;
 }
 
+/**
+ * The premiums a Spoke's own Borrow asset page reads: its Spoke's markets, the same markets as its Risk Module's premium
+ * row (`riskModule` assetFactors). The Hub-wide range read 10–50% above a 10–12% row (22 Dec QA). Null with none.
+ */
+export function spokePremiumRange(reserve: { chainId: number; spoke: string }, markets: readonly MarketRow[]): { min: number; max: number } | null {
+  const bps = markets.filter((m) => m.chainId === reserve.chainId && m.spoke === reserve.spoke).map((m) => m.collateralRiskBps);
+  return bps.length > 0 ? { min: Math.min(...bps), max: Math.max(...bps) } : null;
+}
+
 const pctRange = (r: { min: number; max: number }) => (r.min === r.max ? pct(bpsToPct(r.min)) : `${pct(bpsToPct(r.min))}–${pct(bpsToPct(r.max))}`);
 
 /** A Borrow asset page's premium card: the premiums of the markets that can borrow it, one value when they all match. */
@@ -157,7 +182,7 @@ export function debtRiskAssessment(range: { min: number; max: number }, symbol: 
     ...(range.max !== range.min ? { premiumMaxBps: range.max } : {}),
     premiumBasis: "baseRate",
     level: lvl,
-    score: Math.min(100, Math.round(range.max / 20)),
+    score: premiumScore(range.max),
     headline: `${pctRange(range)} collateral risk premium`,
     summary: risk?.summary ?? `Borrowers of ${symbol} pay the Hub's base rate plus their collateral's premium (${pctRange(range)}), set by the Aave DAO for each collateral.`,
     breakdown: [
@@ -168,19 +193,21 @@ export function debtRiskAssessment(range: { min: number; max: number }, symbol: 
   };
 }
 
+type PremiumYieldInput = Pick<HubAssetRow, "drawnRateRay" | "drawn" | "added" | "liquidityFeeBps" | "supplyRateRay">;
+
 /**
- * The part of a Lend asset's supply rate paid by borrowers' collateral premiums, as an APY in basis points:
- * drawnRate × premium × (10⁴ − liquidityFee) / (added × 10⁴), the supply rate less its drawn-only part.
+ * The part of a Lend asset's supply APY paid by borrowers' collateral premiums, in basis points: the green "+X%" the
+ * Earn list and Key Statistics show (`riskPremiumApyPct`, the stored supply APY less its drawn-only part). It read the
+ * accrued `premium` before, $0 on Sepolia right after the borrowers' refresh, so the Risk Module said "0.00%" beside
+ * "+0.55%" (23 Dec).
  */
-export function lendPremiumYieldBps(a: Pick<HubAssetRow, "drawnRateRay" | "premium" | "added" | "liquidityFeeBps">): number {
-  const added = BigInt(a.added);
-  if (added === 0n) return 0;
-  const rate = (BigInt(a.drawnRateRay) * BigInt(a.premium) * (10_000n - BigInt(a.liquidityFeeBps))) / (added * 10_000n);
-  return Math.round(rayToApyPct(rate) * 100);
+export function lendPremiumYieldBps(a: PremiumYieldInput): number {
+  if (BigInt(a.added) === 0n) return 0;
+  return Math.round(riskPremiumApyPct(a) * 100);
 }
 
 /** A Lend asset page's premium card: the yield lenders earn above the base rate from borrowers' collateral premiums. */
-export function lendRiskAssessment(a: Pick<HubAssetRow, "drawnRateRay" | "premium" | "added" | "liquidityFeeBps">, symbol: string, risk?: PageRisk): RiskAssessment {
+export function lendRiskAssessment(a: PremiumYieldInput, symbol: string, risk?: PageRisk): RiskAssessment {
   const bps = lendPremiumYieldBps(a);
   const listed = risk ? factorRows(risk) : [];
   const lvl = listed.length > 0 ? worst(listed.map((x) => x.level)) : level(bps);
@@ -204,7 +231,7 @@ export function collateralRiskDescription(bps: number, baseRateRay?: string | nu
   if (!baseRateRay) return `Aave V4 collateral risk of the market's vault-token reserve: borrowers pay the base rate ${factor}.`;
   const basePct = rayToAprPct(baseRateRay);
   const extra = rayToAprPct(marketBorrowRateRay(baseRateRay, bps)) - basePct;
-  return `Aave V4 collateral risk of the market's vault-token reserve: borrowers pay the base rate ${factor}, ${extra.toFixed(2)} extra APR points at today's ${pct(basePct)} base rate.`;
+  return `Aave V4 collateral risk of the market's vault-token reserve: borrowers pay the base rate ${factor}, ${extra.toFixed(2)} extra APY points at today's ${pct(basePct)} base rate.`;
 }
 
 /** The pool page's premium card: the market's `collateralRisk`, the one premium every borrower of it pays. */
@@ -218,7 +245,7 @@ export function poolRiskAssessment(market: MarketRow, risk?: PageRisk, baseRateR
     premiumBps: bps,
     premiumBasis: "baseRate",
     level: level(bps),
-    score: Math.min(100, Math.round(bps / 20)),
+    score: premiumScore(bps),
     headline: `${pct(bpsToPct(bps))} collateral risk premium`,
     summary: risk?.summary ?? `Every borrower against this market pays the Hub's base rate plus ${pct(bpsToPct(bps))} of it, set by the Aave DAO for this collateral.`,
     breakdown: split ? listed : [premiumRow, ...listed],

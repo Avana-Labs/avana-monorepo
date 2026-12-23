@@ -150,9 +150,7 @@ export const RATE_MOVE_PP = 1;
 export const RATE_MOVE_RELATIVE = 0.2;
 /** One rate notification per asset side in this window. */
 export const RATE_NOTIFY_EVERY_MS = 6 * 60 * 60 * 1000;
-/** Holders one asset side notifies at most per run. */
-const MAX_RATE_HOLDERS = 2_000;
-/** Wallets one scheduled notification batch writes, to stay well inside a mutation's read and write limits. */
+/** Share balances (and so wallets at most) one scheduled notification batch reads and writes, to stay well inside a mutation's read and write limits. */
 export const RATE_NOTIFY_BATCH = 200;
 
 const rateNotice = v.object({
@@ -189,26 +187,46 @@ export function rateMoved(previous: number, current: number): boolean {
   return previous > 0 && delta / previous >= RATE_MOVE_RELATIVE && delta >= 0.01;
 }
 
-/** The wallets holding a side of a Hub asset: suppliers through its Lend reserves, borrowers through the CDP reserves it backs. */
-async function holdersOf(ctx: MutationCtx, a: Doc<"hubAssets">, side: "supply" | "debt"): Promise<Set<string>> {
-  const reserves =
-    side === "supply"
-      ? a.lendReserves.map((r) => ({ spoke: r.spoke, reserveId: r.reserveId }))
-      : (await ctx.db.query("spokeReserves").withIndex("by_asset", (q) => q.eq("chainId", a.chainId).eq("hub", a.hub).eq("assetId", a.assetId)).collect()).map((r) => ({ spoke: r.spoke, reserveId: r.reserveId }));
-  const holders = new Set<string>();
-  for (const r of reserves) {
-    const rows = await ctx.db
-      .query("shareBalances")
-      .withIndex("by_reserve", (q) => q.eq("chainId", a.chainId).eq("spoke", r.spoke).eq("reserveId", r.reserveId).eq("side", side))
-      .take(MAX_RATE_HOLDERS);
-    for (const b of rows) if (/^[1-9]\d*$/.test(b.shares)) holders.add(b.holder);
-    if (holders.size >= MAX_RATE_HOLDERS) break;
-  }
-  return holders;
+/** The reserves holding a side of a Hub asset: its Lend reserves for suppliers, the CDP reserves it backs for borrowers. */
+async function reservesOf(ctx: MutationCtx, a: Doc<"hubAssets">, side: "supply" | "debt"): Promise<{ spoke: string; reserveId: string }[]> {
+  return side === "supply"
+    ? a.lendReserves.map((r) => ({ spoke: r.spoke, reserveId: r.reserveId }))
+    : (await ctx.db.query("spokeReserves").withIndex("by_asset", (q) => q.eq("chainId", a.chainId).eq("hub", a.hub).eq("assetId", a.assetId)).collect()).map((r) => ({ spoke: r.spoke, reserveId: r.reserveId }));
 }
 
-/** Every 10 minutes: compares each Hub asset's rates with the last notified ones and schedules notifications to the
- *  holders of a moved side, `RATE_NOTIFY_BATCH` wallets per scheduled mutation. */
+/**
+ * One page of a rate notification: the next `RATE_NOTIFY_BATCH` share balances of reserve `index`, each wallet with
+ * shares notified (`notify` writes once per wallet and notice), then the next page, through every reserve.
+ */
+export const notifyRateHolders = internalMutation({
+  args: {
+    chainId: v.number(),
+    side: v.union(v.literal("supply"), v.literal("debt")),
+    reserves: v.array(v.object({ spoke: v.string(), reserveId: v.string() })),
+    index: v.number(),
+    cursor: v.union(v.string(), v.null()),
+    notice: rateNotice,
+  },
+  handler: async (ctx, a): Promise<{ notified: number }> => {
+    const r = a.reserves[a.index];
+    if (!r) return { notified: 0 };
+    const page = await ctx.db
+      .query("shareBalances")
+      .withIndex("by_reserve", (q) => q.eq("chainId", a.chainId).eq("spoke", r.spoke).eq("reserveId", r.reserveId).eq("side", a.side))
+      .paginate({ cursor: a.cursor, numItems: RATE_NOTIFY_BATCH });
+    let notified = 0;
+    for (const wallet of new Set(page.page.filter((b) => /^[1-9]\d*$/.test(b.shares)).map((b) => b.holder))) {
+      if (await notify(ctx, { wallet, kind: "rate-change", ...a.notice })) notified++;
+    }
+    const next = page.isDone ? { index: a.index + 1, cursor: null } : { index: a.index, cursor: page.continueCursor };
+    if (next.index < a.reserves.length) await ctx.scheduler.runAfter(0, internal.alerts.notifyRateHolders, { ...a, ...next });
+    return { notified };
+  },
+});
+
+/** Every 10 minutes: compares each Hub asset's rates with the last notified ones and schedules the notification of
+ *  every holder of a moved side (`notifyRateHolders`, a page of balances per scheduled mutation). `scheduled` counts
+ *  the sides scheduled. */
 export const scanRates = internalMutation({
   args: {},
   handler: async (ctx): Promise<{ moved: number; scheduled: number }> => {
@@ -234,15 +252,15 @@ export const scanRates = internalMutation({
           category: side === "supply" ? ("earn" as const) : ("borrow" as const),
           title: `${symbol} ${what} ${direction}`,
           body: `${symbol} ${what} ${direction} from ${row.ratePct.toFixed(2)}% to ${current.toFixed(2)}%.`,
-          href: side === "supply" ? `/lend/markets/${a.slug}` : "/borrow",
+          href: side === "supply" ? `/earn/assets/${a.slug}` : "/borrow",
           dedupeKey: `rate:${key}:${now}`,
           at: now,
         };
-        const wallets = [...(await holdersOf(ctx, a, side))];
-        for (let i = 0; i < wallets.length; i += RATE_NOTIFY_BATCH) {
-          await ctx.scheduler.runAfter(0, internal.alerts.notifyRateBatch, { wallets: wallets.slice(i, i + RATE_NOTIFY_BATCH), notice });
+        const reserves = await reservesOf(ctx, a, side);
+        if (reserves.length > 0) {
+          await ctx.scheduler.runAfter(0, internal.alerts.notifyRateHolders, { chainId: a.chainId, side, reserves, index: 0, cursor: null, notice });
+          scheduled++;
         }
-        scheduled += wallets.length;
         await ctx.db.patch(row._id, { ratePct: current, notifiedAt: now, updatedAt: now });
       }
     }

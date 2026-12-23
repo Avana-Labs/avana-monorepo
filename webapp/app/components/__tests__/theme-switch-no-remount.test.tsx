@@ -30,7 +30,8 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (
 vi.mock("@/app/components/header", () => ({ Header: () => <header data-testid="site-header" /> }))
 vi.mock("@/app/components/wrong-network-banner", () => ({ WrongNetworkBanner: () => null }))
 vi.mock("@/app/lib/sandbox-mode/reads", () => ({ getSandboxEngine: () => Promise.resolve(), warmSandboxEngine: vi.fn() }))
-vi.mock("@/app/lib/sandbox-mode/convex-client", () => ({ resetSandboxConvexClient: vi.fn() }))
+// The bell's digest (CriticalMomentBanner, loaded lazily) reads the Sandbox client: none here, so it reads nothing.
+vi.mock("@/app/lib/sandbox-mode/convex-client", () => ({ resetSandboxConvexClient: vi.fn(), getSandboxConvexClient: () => null }))
 vi.mock("@/app/lib/sandbox-mode/sandbox-session-providers", () => ({
   SandboxSessionProviders: ({ children }: { children: ReactNode }) => children,
 }))

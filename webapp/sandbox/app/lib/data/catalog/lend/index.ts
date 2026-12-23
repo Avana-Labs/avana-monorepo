@@ -29,7 +29,7 @@ for (const group of LEND_ASSET_GROUPS) {
 export const MARKETS = [
   {
     symbol: "wstETH",
-    name: "Lido Wrapped stETH",
+    name: "Wrapped stETH",
     apy: 5.14,
     apyChange24h: 0.18,
     tvl: "$8.4M",
@@ -43,7 +43,7 @@ export const MARKETS = [
   },
   {
     symbol: "WBTC",
-    name: "Wrapped Bitcoin",
+    name: "Wrapped BTC",
     apy: 3.48,
     apyChange24h: -0.06,
     tvl: "$0.9M",
@@ -57,7 +57,7 @@ export const MARKETS = [
   },
   {
     symbol: "DAI",
-    name: "MakerDAO Stablecoin",
+    name: "Dai Stablecoin",
     apy: 4.01,
     apyChange24h: 0.22,
     tvl: "$4.8M",
@@ -71,7 +71,7 @@ export const MARKETS = [
   },
   {
     symbol: "cbBTC",
-    name: "Coinbase Wrapped BTC",
+    name: "Coinbase BTC",
     apy: 4.25,
     apyChange24h: 0.04,
     tvl: "$2.1M",
@@ -85,7 +85,7 @@ export const MARKETS = [
   },
   {
     symbol: "USDe",
-    name: "Ethena USDe",
+    name: "USDe",
     apy: 12.5,
     apyChange24h: 1.42,
     tvl: "$15.2M",

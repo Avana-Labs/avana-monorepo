@@ -7,6 +7,7 @@ import {
 import { MULTIPLY_CATALOG_LEVERAGE_SCALE } from "@sandbox/app/lib/multiply-system/leverage-limits"
 import { MULTIPLY_COLLATERAL_FACTORS } from "@sandbox/app/lib/multiply-sim"
 import { SANDBOX_BASELINE_PRICES_USD as ASSET_PRICES_USD } from "@sandbox/app/lib/prices/sandbox-baseline-prices"
+import { canonicalPriceUsd } from "@sandbox/app/lib/prices/canonical"
 import { canonicalTokenSymbol } from "@sandbox/app/lib/tokens/canonical-symbol"
 
 type CatalogSeed = {
@@ -36,7 +37,7 @@ const CATALOG_SEEDS: CatalogSeed[] = [
     id: "aave-gho",
     rank: 1,
     collateral: "AAVE",
-    collateralName: "Aave",
+    collateralName: "Aave Token",
     borrow: "GHO",
     borrowName: "GHO",
     supplyApy: 0.076,
@@ -56,7 +57,7 @@ const CATALOG_SEEDS: CatalogSeed[] = [
     id: "cbbtc-wbtc",
     rank: 2,
     collateral: "cbBTC",
-    collateralName: "Coinbase Wrapped BTC",
+    collateralName: "Coinbase BTC",
     borrow: "WBTC",
     borrowName: "Wrapped BTC",
     supplyApy: 0.0425,
@@ -76,9 +77,9 @@ const CATALOG_SEEDS: CatalogSeed[] = [
     id: "cbbtc-usdt",
     rank: 3,
     collateral: "cbBTC",
-    collateralName: "Coinbase Wrapped BTC",
+    collateralName: "Coinbase BTC",
     borrow: "USDT",
-    borrowName: "Tether",
+    borrowName: "Tether USD",
     supplyApy: 0.0425,
     borrowApy: 0.0485,
     estimatedMaxApy: 0.037,
@@ -96,7 +97,7 @@ const CATALOG_SEEDS: CatalogSeed[] = [
     id: "cbeth-eth",
     rank: 4,
     collateral: "cbETH",
-    collateralName: "Coinbase Wrapped Staked ETH",
+    collateralName: "Coinbase ETH",
     borrow: "ETH",
     borrowName: "Ether",
     supplyApy: 0.0462,
@@ -118,7 +119,7 @@ const CATALOG_SEEDS: CatalogSeed[] = [
     collateral: "CRV",
     collateralName: "Curve DAO Token",
     borrow: "crvUSD",
-    borrowName: "crvUSD",
+    borrowName: "Curve USD",
     supplyApy: 0.0545,
     borrowApy: 0.0374,
     estimatedMaxApy: 0.0608,
@@ -136,9 +137,9 @@ const CATALOG_SEEDS: CatalogSeed[] = [
     id: "crvusd-usdt",
     rank: 6,
     collateral: "crvUSD",
-    collateralName: "crvUSD",
+    collateralName: "Curve USD",
     borrow: "USDT",
-    borrowName: "Tether",
+    borrowName: "Tether USD",
     supplyApy: 0.044,
     borrowApy: 0.0485,
     estimatedMaxApy: 0.03,
@@ -156,9 +157,9 @@ const CATALOG_SEEDS: CatalogSeed[] = [
     id: "dai-usdt",
     rank: 7,
     collateral: "DAI",
-    collateralName: "Dai",
+    collateralName: "Dai Stablecoin",
     borrow: "USDT",
-    borrowName: "Tether",
+    borrowName: "Tether USD",
     supplyApy: 0.0401,
     borrowApy: 0.0485,
     estimatedMaxApy: 0.0164,
@@ -176,7 +177,7 @@ const CATALOG_SEEDS: CatalogSeed[] = [
     id: "dai-gho",
     rank: 8,
     collateral: "DAI",
-    collateralName: "Dai",
+    collateralName: "Dai Stablecoin",
     borrow: "GHO",
     borrowName: "GHO",
     supplyApy: 0.0401,
@@ -218,7 +219,7 @@ const CATALOG_SEEDS: CatalogSeed[] = [
     collateral: "ETH",
     collateralName: "Ether",
     borrow: "USDT",
-    borrowName: "Tether",
+    borrowName: "Tether USD",
     supplyApy: 0.0382,
     borrowApy: 0.0485,
     estimatedMaxApy: 0.0264,
@@ -257,7 +258,7 @@ const CATALOG_SEEDS: CatalogSeed[] = [
     id: "eurc-gho",
     rank: 12,
     collateral: "EURC",
-    collateralName: "Euro Coin",
+    collateralName: "EURC",
     borrow: "GHO",
     borrowName: "GHO",
     supplyApy: 0.0049,
@@ -339,7 +340,7 @@ const CATALOG_SEEDS: CatalogSeed[] = [
     collateral: "USDC",
     collateralName: "USD Coin",
     borrow: "USDT",
-    borrowName: "Tether",
+    borrowName: "Tether USD",
     supplyApy: 0.052,
     borrowApy: 0.0485,
     estimatedMaxApy: 0.068,
@@ -380,7 +381,7 @@ const CATALOG_SEEDS: CatalogSeed[] = [
     collateral: "WBTC",
     collateralName: "Wrapped BTC",
     borrow: "cbBTC",
-    borrowName: "Coinbase Wrapped BTC",
+    borrowName: "Coinbase BTC",
     supplyApy: 0.0348,
     borrowApy: 0.0438,
     estimatedMaxApy: 0.0264,
@@ -400,7 +401,7 @@ const CATALOG_SEEDS: CatalogSeed[] = [
     collateral: "WBTC",
     collateralName: "Wrapped BTC",
     borrow: "USDT",
-    borrowName: "Tether",
+    borrowName: "Tether USD",
     supplyApy: 0.0348,
     borrowApy: 0.0485,
     estimatedMaxApy: 0.0216,
@@ -437,17 +438,36 @@ const CATALOG_SEEDS: CatalogSeed[] = [
   },
 ]
 
+/**
+ * A market's max multiple, as Sepolia's Loop markets define it: 1 / (1 − collateral factor), the leverage at which the
+ * debt reaches the collateral factor (73% → 3.70x, 88% → 8.33x). Cut to the slider's 0.01 step, so the largest
+ * multiple offered never sits a rounding above the market's max LTV.
+ */
+export function loopMaxMultiplier(maxLtv: number): number {
+  return Math.floor((calculateTheoreticalMaxMultiplier(maxLtv) + 1e-9) * 100) / 100
+}
+
+/** A token's price: the live quote every other surface reads, the reference price only without one. */
+function livePrice(symbol: string, reference: number): number {
+  const price = canonicalPriceUsd(symbol)
+  return price !== undefined && Number.isFinite(price) && price > 0 ? price : reference
+}
+
 function toMarketRecord(seed: CatalogSeed): MultiplyMarketRecord {
-  const publicMaxMultiplier = seed.publicMaxMultiplier * MULTIPLY_CATALOG_LEVERAGE_SCALE
-  const hardMaxMultiplier = seed.hardMaxMultiplier * MULTIPLY_CATALOG_LEVERAGE_SCALE
   const theoreticalMaxMultiplier = calculateTheoreticalMaxMultiplier(seed.maxLtv)
+  // The advertised max multiple is the market's own 1 / (1 − CF) (the seed's hand-set caps read 2.20x at 73%).
+  const publicMaxMultiplier = loopMaxMultiplier(seed.maxLtv) * MULTIPLY_CATALOG_LEVERAGE_SCALE
+  const hardMaxMultiplier = Math.max(seed.hardMaxMultiplier * MULTIPLY_CATALOG_LEVERAGE_SCALE, publicMaxMultiplier)
+  // At that multiple the health factor is LT / max LTV: the market's minimum sits just under it, so the max multiple
+  // offered can be opened (a 1.3 minimum blocked ETH / GHO above 2.4x).
+  const minHealthFactor = Math.min(seed.minHealthFactor, 1 + (seed.liquidationThreshold / seed.maxLtv - 1) * 0.9)
   // Use the real (un-scaled) public cap here: recommendedMaxMultiplier must not
   // exceed the leverage the action-page slider actually lets a user select
   // (resolveMultiplyMarketMaxLeverage divides the inflated catalog label back down).
   const safeMaxMultiplier = calculateSafeMaxMultiplier({
-    publicMaxMultiplier: seed.publicMaxMultiplier,
+    publicMaxMultiplier,
     theoreticalMaxMultiplier,
-    minHealthFactor: seed.minHealthFactor,
+    minHealthFactor,
     liquidationThreshold: seed.liquidationThreshold,
   })
   // Normalize the declared collateral symbol to its canonical map key so the per-token factor resolves
@@ -464,17 +484,23 @@ function toMarketRecord(seed: CatalogSeed): MultiplyMarketRecord {
   return {
     id: seed.id,
     rank: seed.rank,
+    // Prices read live at each use: the seed's are the reference prices (ETH at $1,934), which the Loop oracle
+    // showed while every other surface read the live quote.
     collateralAsset: {
       symbol: seed.collateral,
       name: seed.collateralName,
       apy: seed.supplyApy,
-      priceUsd: seed.collateralPriceUsd,
+      get priceUsd() {
+        return livePrice(seed.collateral, seed.collateralPriceUsd)
+      },
     },
     borrowAsset: {
       symbol: seed.borrow,
       name: seed.borrowName,
       borrowApy: seed.borrowApy,
-      priceUsd: seed.borrowPriceUsd,
+      get priceUsd() {
+        return livePrice(seed.borrow, seed.borrowPriceUsd)
+      },
     },
     risk: {
       maxLtv: seed.maxLtv,
@@ -483,7 +509,7 @@ function toMarketRecord(seed: CatalogSeed): MultiplyMarketRecord {
       hardMaxMultiplier,
       publicMaxMultiplier,
       recommendedMaxMultiplier: safeMaxMultiplier,
-      minHealthFactor: seed.minHealthFactor,
+      minHealthFactor,
       riskTier: seed.riskTier,
     },
     economics: {

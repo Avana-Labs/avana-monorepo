@@ -84,7 +84,7 @@ export function frontendFeeBps(action: string, rules: FeeRules = currentRules): 
 const NO_GAS = { gasUnits: 0n, baseFeeWei: 0n, priorityFeeWei: 0n, l1FeeWei: 0n, nativeUsd8: 0n } as const
 
 /**
- * The fee in USD on an action's USD amount, for the "Avana Platform Fee" row while an action's
+ * The fee in USD on an action's USD amount, for the "Avana fee" row while an action's
  * token amounts are not wired yet: the amount as 6-decimal USD at a price of 1, through the same
  * `quoteFee` (rounded down). 0 for anything that is not a Q-409 action.
  */
@@ -124,6 +124,32 @@ export function amountBeforeFee(total: bigint, bps: number): bigint {
   if (total <= 0n) return 0n
   const tenths = Number.isFinite(bps) && bps > 0 ? BigInt(Math.round(bps * 10)) : 0n
   return (total * 100_000n) / (100_000n + tenths)
+}
+
+/**
+ * The stablecoins a Sandbox pledge's or Remove's fee is paid in, in order: the first the wallet holds enough of. The
+ * fee is on the LP's value, and the LP itself is not split, so it leaves the wallet in one of these (as on chain,
+ * `lpValueFee`). The Sandbox ledger charges it by this list (`recordTransaction`) and the review names the same token.
+ */
+export const LP_VALUE_FEE_ASSETS = ["usdc", "gho", "usdt", "dai"] as const
+
+/**
+ * The token a Sandbox LP-value fee of `feeUsd` leaves the wallet in, from what the wallet holds (by `assetId`, else
+ * `symbol`): the first of `LP_VALUE_FEE_ASSETS` it holds enough of, a stablecoin at $1. Null when it holds none: the
+ * ledger then takes no fee, and the review states the fee in dollars only.
+ */
+export function lpValueFeeToken(
+  holdings: ReadonlyArray<{ assetId?: string; symbol?: string; amount: number }> | null | undefined,
+  feeUsd: number,
+): { symbol: string; amount: number; usd: number } | null {
+  if (!holdings || !(feeUsd > 0)) return null
+  for (const asset of LP_VALUE_FEE_ASSETS) {
+    const held = holdings
+      .filter((row) => (row.assetId ?? row.symbol ?? "").toLowerCase() === asset)
+      .reduce((sum, row) => sum + (Number.isFinite(row.amount) ? row.amount : 0), 0)
+    if (held >= feeUsd) return { symbol: asset.toUpperCase(), amount: feeUsd, usd: feeUsd }
+  }
+  return null
 }
 
 /** Languages whose fee sentence writes the decimal with a comma ("0,10 %"). */

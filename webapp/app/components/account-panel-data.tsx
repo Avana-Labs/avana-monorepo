@@ -12,6 +12,7 @@ import { HotMarketTrend } from "@/app/components/hot-markets/hot-markets-card"
 import type { ChartPoint } from "@/app/components/charts/types"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import type { AccountPanelSlot } from "@/app/components/site-chrome/account-panel-slots"
+import { PositionHealthCard } from "@/app/components/position-health-card"
 import { RecentActivity } from "@/app/dashboard/recent-activity"
 import { useSessionActivityRows } from "@/app/lib/activity/use-session-activity-rows"
 import { useOptionalAvanaSessions } from "@/app/lib/avana-session/avana-sessions-context"
@@ -61,12 +62,14 @@ function sandboxAnchor(walletId: string): { at: number; figures: HistoryFigures 
     const parsed = JSON.parse(raw) as { wallet?: unknown; at?: unknown; figures?: Partial<HistoryFigures> }
     const figures = parsed.figures
     if (parsed.wallet !== walletId || typeof parsed.at !== "number" || !figures) return null
-    const { netValueUsd, suppliedUsd, borrowedUsd, lowestHealthFactor } = figures
+    const { netValueUsd, suppliedUsd, borrowedUsd, lowestHealthFactor, pledgedUsd, stakedUsd } = figures
     if (
       ![netValueUsd, suppliedUsd, borrowedUsd].every((value) => typeof value === "number" && Number.isFinite(value))
     ) {
       return null
     }
+    // Pledged and staked shape the seeded net value too: read them as Portfolio does, so both draw the same line.
+    const kept = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0
     return {
       at: parsed.at,
       figures: {
@@ -75,6 +78,8 @@ function sandboxAnchor(walletId: string): { at: number; figures: HistoryFigures 
         borrowedUsd: borrowedUsd ?? 0,
         lowestHealthFactor:
           typeof lowestHealthFactor === "number" && lowestHealthFactor > 0 ? lowestHealthFactor : null,
+        ...(kept(pledgedUsd) ? { pledgedUsd } : {}),
+        ...(kept(stakedUsd) ? { stakedUsd } : {}),
       },
     }
   } catch {
@@ -319,7 +324,13 @@ export function AccountPanelData({ slots }: { slots: readonly AccountPanelSlot[]
       {valueShown ? null : <AccountPanelTotalWarmer walletId={sessions.walletId} walletAddress={sessions.walletAddress} />}
       {slots.map((slot) =>
         createPortal(
-          slot.kind === "value" ? <AccountPanelValue walletId={sessions.walletId} walletAddress={sessions.walletAddress} /> : <AccountPanelActivity />,
+          slot.kind === "value" ? (
+            <AccountPanelValue walletId={sessions.walletId} walletAddress={sessions.walletAddress} />
+          ) : slot.kind === "health" ? (
+            <PositionHealthCard />
+          ) : (
+            <AccountPanelActivity />
+          ),
           slot.element,
           slot.id,
         ),

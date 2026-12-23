@@ -85,7 +85,7 @@ export const PHONE_INDEX_BODY = `pl-1 pr-0 sm:pl-4 sm:pr-2 ${TABLE_CELL_INDEX}`
  */
 export const PHONE_FIGURE_HEADER = "pl-2 pr-4 text-right max-sm:rounded-r-lg sm:hidden"
 export const PHONE_FIGURE_BODY =
-  "overflow-hidden pl-2 pr-4 text-right align-middle transition-colors group-hover:bg-hover group-hover:rounded-r-radius-lg sm:hidden"
+  "overflow-hidden pl-2 pr-4 text-right align-middle bg-center bg-no-repeat bg-[length:100%_calc(100%-14px)] group-hover:[background-image:linear-gradient(hsl(var(--hover-overlay)),hsl(var(--hover-overlay)))] group-hover:rounded-r-radius-lg sm:hidden"
 
 /** Standard data cell padding, for a 66px row. */
 export const TABLE_CELL_PADDING = "py-2 px-4"
@@ -102,8 +102,15 @@ export const TABLE_PHONE_INDEX_CELL = "max-sm:pl-1 max-sm:pr-0"
 /** Trailing data column padding. */
 export const TABLE_CELL_PADDING_TRAILING = "py-2 px-4 pr-5"
 
-/** Shared table row hover treatment for lend, borrow, and dashboard tables. */
-export const TABLE_ROW_HOVER_BG = "transition-colors group-hover:bg-hover"
+/**
+ * Shared table row hover for lend, borrow, and dashboard tables: a band 7px shorter than the row at top and bottom
+ * (52px in a 66px row), not the whole row (Josue, 22 Dec: the hover was far taller than the row's content). The row's
+ * height and spacing stay; only the painted band is inset. Painted as a background image so an opaque cell (the pinned
+ * column) keeps its own fill under it.
+ */
+export const TABLE_ROW_HOVER_BAND =
+  "bg-center bg-no-repeat bg-[length:100%_calc(100%-14px)] group-hover:[background-image:linear-gradient(hsl(var(--hover-overlay)),hsl(var(--hover-overlay)))]"
+export const TABLE_ROW_HOVER_BG = TABLE_ROW_HOVER_BAND
 export const TABLE_ROW_HOVER_LEFT = TABLE_ROW_HOVER_BG
 export const TABLE_ROW_HOVER_RIGHT = TABLE_ROW_HOVER_BG
 
@@ -113,8 +120,8 @@ export const TABLE_ROW_HOVER_RIGHT = TABLE_ROW_HOVER_BG
  * column on Lend is as wide as the APY column on Borrow.
  */
 export const TABLE_COLUMN_MIN_PX = {
-  /** `#` row index. */
-  index: 56,
+  /** `#` row index (one or two digits): narrow, so a market list's asset name fits whole on its one line. */
+  index: 44,
   /** `#` row index in the narrower dashboard column (pairs with `identityCompactIndexed`). */
   indexCompact: 48,
   /** Asset / pool / loop identity (icon + two text lines). Pinned while the rest scrolls. */
@@ -126,8 +133,11 @@ export const TABLE_COLUMN_MIN_PX = {
    * 24px leading inset, so the pair adds only 4px and every dashboard table still fits its column.
    */
   identityCompactIndexed: 204,
-  /** Market list identity (Earn, Borrow, Loop): the widest name plus one even gap, so Asset isn't a wide void. */
-  identityMarket: 208,
+  /**
+   * Market list identity (Earn, Borrow, Loop): the widest name on its one line ("Coinbase Wrapped ETH", never wrapped to
+   * a third line) plus one even gap, so Asset isn't a wide void.
+   */
+  identityMarket: 222,
   /** Short single value: APY, fees, LTV, leverage, premium. */
   compact: 104,
   /** Token amount over a USD sub-line. */
@@ -143,6 +153,12 @@ export const TABLE_COLUMN_MIN_PX = {
    */
   amount: 156,
   rate: 100,
+  /**
+   * A rate whose heading is long: Borrow's "Fee APY (24h)", which reads "Gebühren-APY (24 Std.)" or "手续费 APY（24 小时）"
+   * (169px at 13px with its padding). Weighted so it gets that at 1120 while its neighbours keep their English headings
+   * on one line (T10, 23 Dec: it wrapped to two lines in 11 languages).
+   */
+  feeRate: 146,
   ring: 120,
   /** Value over a long sub-line (e.g. wallet value over its P/L). */
   metricWide: 176,
@@ -229,9 +245,26 @@ export type TableColumnLayout = {
  */
 export function tableColumnLayout(
   kinds: readonly TableColumnKind[],
-  { referenceWidth = MARKET_TABLE_REFERENCE_PX }: { referenceWidth?: number } = {},
+  {
+    referenceWidth = MARKET_TABLE_REFERENCE_PX,
+    upperWidth,
+  }: {
+    referenceWidth?: number
+    /**
+     * A fitted tier's widest row (just under the next breakpoint's). Given, each anchor takes no more than its own width
+     * there, but never less than its floor at `referenceWidth`, so at the wide end of a tier the freed room goes to the
+     * data columns instead of widening the action column into an empty gap before its button.
+     */
+    upperWidth?: number
+  } = {},
 ): TableColumnLayout {
-  const anchorShare = (kind: TableColumnKind) => TABLE_COLUMN_MIN_PX[kind] / referenceWidth
+  const anchorShare = (kind: TableColumnKind) =>
+    upperWidth && upperWidth > referenceWidth
+      ? Math.max(
+          (ANCHOR_FLOOR_PX[kind] ?? TABLE_COLUMN_MIN_PX[kind]) / referenceWidth,
+          TABLE_COLUMN_MIN_PX[kind] / upperWidth,
+        )
+      : TABLE_COLUMN_MIN_PX[kind] / referenceWidth
   const anchorTotal = kinds.reduce((sum, kind) => (ANCHOR_KINDS.has(kind) ? sum + anchorShare(kind) : sum), 0)
   const flexPx = kinds.reduce((sum, kind) => (ANCHOR_KINDS.has(kind) ? sum : sum + TABLE_COLUMN_MIN_PX[kind]), 0)
   const flexTotal = Math.max(0, 1 - anchorTotal)
@@ -248,7 +281,7 @@ export function tableColumnLayout(
           : TABLE_COLUMN_MIN_PX[kind]
         return shares[index] > 0 ? floor / shares[index] : 0
       }),
-    ),
+    ) - 1e-6, // float dust (727.0000001) must not round a column at its floor up a pixel past its row
   )
   return { kinds, minWidth, widths: shares.map((share) => `${(share * 100).toFixed(3)}%`) }
 }
@@ -261,6 +294,8 @@ export type TableFitTier = "phone" | "sm" | "md" | "lg"
 
 const FIT_TIERS: readonly TableFitTier[] = ["phone", "sm", "md", "lg"]
 const TIER_RANK: Record<TableFitTier, number> = { phone: 0, sm: 1, md: 2, lg: 3 }
+/** The breakpoint that ends a fitted tier: its row is widest just under that breakpoint's. */
+const NEXT_BREAKPOINT: Record<Exclude<TableFitTier, "phone">, TableBreakpoint> = { sm: "md", md: "lg", lg: "xl" }
 const BREAKPOINT_RANK: Record<TableBreakpoint, number> = { sm: 1, md: 2, lg: 3, xl: 4 }
 const IDENTITY_KINDS: ReadonlySet<TableColumnKind> = new Set(["identity", "identityCompact", "identityCompactIndexed", "identityMarket"])
 
@@ -390,7 +425,10 @@ export function fittedTableLayout<K extends string>(
     if (tier === "phone") {
       widths = phoneWidths(shown.map((index) => specs[index]), phoneRowPx)
     } else {
-      const layout = tableColumnLayout(shown.map((index) => kinds[index]), { referenceWidth: tiers[tier] })
+      const layout = tableColumnLayout(shown.map((index) => kinds[index]), {
+        referenceWidth: tiers[tier],
+        upperWidth: tiers[NEXT_BREAKPOINT[tier]],
+      })
       widths = layout.widths
       minWidths[tier] = layout.minWidth
       tableVars[`--table-min-${tier}`] = `${layout.minWidth}px`
@@ -459,6 +497,7 @@ export const TABLE_COLUMN_PHONE_CLASS: Record<TableColumnKind, string> = {
   identityMarket: "max-md:!w-[204px]",
   amount: "max-md:!w-[136px]",
   rate: "max-md:!w-[104px]",
+  feeRate: "max-md:!w-[116px]",
   ring: "max-md:!w-[124px]",
   actionMore: "max-md:!w-[156px]",
   compact: "max-md:!w-[104px]",
@@ -486,19 +525,19 @@ export const TABLE_DASHBOARD_INDEX_PADDING = "pl-6 pr-1"
  */
 export const SECTION_STICKY_BAR_CLASS = "sticky top-14 z-20 bg-background lg:top-12"
 
-/** Row action pill: one minimum width so Pledge / Deposit / Borrow line up. */
-export const TABLE_ACTION_BUTTON = "w-auto min-w-[108px] justify-center"
+/** Row action pill: one minimum width so Pledge / Deposit / Borrow line up; Portfolio's 88px on every page (Josue, 23 Dec). */
+export const TABLE_ACTION_BUTTON = "w-auto min-w-[88px] justify-center"
 
 /** Table element classes for the shared layout (pair with `style={{ minWidth }}`). */
 export const TABLE_FIXED = "w-full table-fixed border-separate border-spacing-0"
 
 /**
  * Pinned identity column. The cell keeps an opaque page background so scrolled columns pass
- * underneath it; row hover is painted with an inset shadow instead of the translucent
- * `bg-hover` (which would let the scrolled content show through).
+ * underneath it; row hover is the same inset band as every cell, painted over that opaque fill (a translucent
+ * `bg-hover` fill would let the scrolled content show through).
  */
 const TABLE_STICKY_BODY =
-  "sticky z-[1] bg-background transition-shadow group-hover:shadow-[inset_0_0_0_9999px_hsl(var(--hover-overlay))]"
+  "sticky z-[1] bg-background bg-center bg-no-repeat bg-[length:100%_calc(100%-14px)] group-hover:[background-image:linear-gradient(hsl(var(--hover-overlay)),hsl(var(--hover-overlay)))]"
 const TABLE_STICKY_HEADER = "sticky z-[2] bg-table-header"
 
 /**

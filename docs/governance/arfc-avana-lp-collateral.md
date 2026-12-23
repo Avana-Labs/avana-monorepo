@@ -128,6 +128,24 @@ Avana Labs takes no share of interest. The app fee and the contribution to the o
 - **Liquidation fees fund the Avana Deficits Offset.** Before coverage is enabled, the 20% share of the Aave liquidation bonus keeps going to the existing fee recipient. Governance can change the destination for a Spoke and debt reserve to the offset's wallet. The full share then goes there automatically in the two pool tokens. The liquidation settles in kind. Operators batch conversions into the debt asset and add them to the offset's escrow. The later proposal will specify how to handle receipts above the proposed funding ceiling. The LP owner's trading fees remain theirs.
 - **Swaps go through CoW Protocol, the way Aave's own interface does.** The swap page places CoW orders, which solvers fill in batch auctions at the best price they can find across venues, with protection from front-running and sandwich attacks. Avana's frontend fee travels in the order's appData as CoW's partner fee, the same mechanism Aave's interface uses for its swaps, so Avana adds no swap contract of its own. Native ETH sells use CoW's EthFlow, and smart-contract wallets use CoW's pre-signature. Later collateral swap and repay-with-collateral flows can use CoW's hooks and flash-loan router, the base of Aave's own versions of those flows. Liquidations and Loop steps do not use CoW: they must settle in one transaction, so they keep their on-chain routes.
 
+How each router action takes the fee, in the same transaction as the action:
+
+| Action | Router call | How the fee is paid |
+|---|---|---|
+| Borrow | `AvanaBorrowRouter.borrow` | Taken from the borrowed tokens before they reach the wallet |
+| LP fee claim | `AvanaBorrowRouter.collectFees` | Taken from the claimed fees, in each pool token |
+| Lend withdraw | `AvanaActionRouter.withdraw` | Taken from the withdrawn tokens |
+| Umbrella unstake, reward claim | `AvanaActionRouter.unstake`, `claimRewards` | Taken from the tokens paid out |
+| Repay | `AvanaBorrowRouter.repay` | Pulled from the wallet with the repaid amount, under one allowance or signature |
+| Lend supply | `AvanaActionRouter.supply` | Pulled from the wallet with the supplied amount |
+| Umbrella stake | `AvanaActionRouter.stake` | Pulled from the wallet with the staked amount |
+| Add liquidity | `AvanaBorrowRouter.addLiquidity` | Pulled from the wallet with the two pool tokens |
+| Pledge, withdraw collateral | `AvanaBorrowRouter.pledge`, `withdrawCollateral` | Pulled from the wallet on its own, in a debt reserve token |
+| Loop, reduce leverage, close | `AvanaBorrowRouter.loop`, `deleverage`, `close` | Pulled from the wallet on its own |
+| Repay with collateral | `AvanaBorrowRouter.repayWithCollateral` | Pulled from the wallet on its own |
+
+A pulled fee needs the wallet's allowance or a Permit2 or ERC-2612 signature for the router. In every row the router sends the fee to the RiskModule's `feeRecipient`, emits `FeePaid`, and reverts a fee above 25 bps of the action's basis.
+
 ### Capacity
 
 Aave determines the launch caps and any later increase. Its risk service providers can assess demand, concentrations and liquidation performance as the loan book grows. The offset balance neither sets the cap nor gates a borrow when Aave changes the cap.

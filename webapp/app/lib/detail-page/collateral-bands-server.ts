@@ -1,6 +1,6 @@
 import "server-only"
 import { api } from "@/convex/_generated/api"
-import { publicConvexClient } from "@/app/lib/convex/server-client"
+import { publicConvexClient, type PublicReadClient } from "@/app/lib/convex/server-client"
 import { fetchBorrowPage } from "@/app/lib/data/providers/borrow"
 import type { BorrowPoolRow } from "@/app/lib/borrow-market-rows"
 import { bandFiguresFromRows, groupBorrowPoolRows, pairKeyOf } from "@/app/lib/borrow-system/pool-groups"
@@ -8,14 +8,15 @@ import { isSandboxRequest } from "@/app/lib/network-mode/server"
 import { fixtureLine } from "@/app/lib/market-fixtures"
 import {
   buildCollateralBands,
+  openingBand,
   type CollateralBand,
+  type CollateralBandFigures,
   type CollateralMarketDoc,
   type PoolBandsReport,
 } from "./collateral-bands"
 
 /** Every listed band market (`collateralMarkets.list`); empty when Convex cannot be read. */
-export async function fetchCollateralMarketDocs(): Promise<CollateralMarketDoc[]> {
-  const client = publicConvexClient()
+export async function fetchCollateralMarketDocs(client: PublicReadClient | null = publicConvexClient()): Promise<CollateralMarketDoc[]> {
   if (!client) return []
   try {
     return (await client.query(api.collateralMarkets.list, {})) as unknown as CollateralMarketDoc[]
@@ -25,8 +26,7 @@ export async function fetchCollateralMarketDocs(): Promise<CollateralMarketDoc[]
 }
 
 /** The LoopHook pools (`chainId:poolId`, lower case) of the Loop markets; empty when Convex cannot be read. */
-async function fetchLoopPoolKeys(): Promise<Set<string>> {
-  const client = publicConvexClient()
+async function fetchLoopPoolKeys(client: PublicReadClient | null = publicConvexClient()): Promise<Set<string>> {
   if (!client) return new Set()
   try {
     const rows = (await client.query(api.loop.markets, {})) as ReadonlyArray<{ chainId: number; poolId: string }>
@@ -40,8 +40,17 @@ async function fetchLoopPoolKeys(): Promise<Set<string>> {
  * The Borrow rows as one row per pair on its Spoke (every band of each of its pools, one pool per fee tier); the rows
  * as they are when the band markets cannot be read. A LoopHook pool's row is marked.
  */
-export async function groupBorrowRowsByPool(rows: readonly BorrowPoolRow[]): Promise<BorrowPoolRow[]> {
-  const [docs, loopPools] = await Promise.all([fetchCollateralMarketDocs(), fetchLoopPoolKeys()])
+export async function groupBorrowRowsByPool(
+  rows: readonly BorrowPoolRow[],
+  /** A reader with its network mode resolved, for a cross-request cache; the request's own by default. */
+  client: PublicReadClient | null = publicConvexClient(),
+  /** The band markets, when the caller already read them. */
+  preloadedDocs?: readonly CollateralMarketDoc[],
+): Promise<BorrowPoolRow[]> {
+  const [docs, loopPools] = await Promise.all([
+    preloadedDocs ? [...preloadedDocs] : fetchCollateralMarketDocs(client),
+    fetchLoopPoolKeys(client),
+  ])
   const grouped = groupBorrowPoolRows(rows, docs).map((row) =>
     // A test network's pool has no fee history: its trend is the stand-in line, ending at the row's Fee APR.
     row.fixture ? { ...row, trendValues: fixtureLine(row.id, row.aprMax, 0).values, trendUp: true } : row,
@@ -57,6 +66,60 @@ export async function groupBorrowRowsByPool(rows: readonly BorrowPoolRow[]): Pro
 const feeOrder = (bands: readonly CollateralBand[]) => {
   const fee = Number.parseFloat(bands[0]?.feeTier ?? "")
   return Number.isFinite(fee) ? fee : Number.POSITIVE_INFINITY
+}
+
+/** The pools of the pair the market `slug` belongs to (one per fee tier), each with a band market to read it through. */
+function pairPools(slug: string, docs: readonly CollateralMarketDoc[]): { chainId: number; pools: Map<string, string> } | null {
+  const market = docs.find((doc) => doc.slug === slug)
+  if (!market) return null
+  const key = pairKeyOf(market)
+  const pools = new Map<string, string>([[market.pool.toLowerCase(), slug]])
+  for (const doc of docs) {
+    const pool = doc.pool.toLowerCase()
+    if (doc.chainId === market.chainId && pairKeyOf(doc) === key && !pools.has(pool)) pools.set(pool, doc.slug)
+  }
+  return { chainId: market.chainId, pools }
+}
+
+/**
+ * The pair's bands, every pool's (the lowest fee tier first), as the pool page's Collateral section lists them.
+ * `reportFor` gives a pool's tick and positions report, when it was read.
+ */
+export function pairCollateralBands(
+  slug: string,
+  docs: readonly CollateralMarketDoc[],
+  figures: (slug: string) => CollateralBandFigures | null,
+  reportFor: (pool: string) => PoolBandsReport | null = () => null,
+): CollateralBand[] {
+  const pair = pairPools(slug, docs)
+  if (!pair) return []
+  return [...pair.pools.keys()]
+    .map((pool) => buildCollateralBands(docs, { chainId: pair.chainId, pool, report: reportFor(pool), figures }))
+    .sort((a, b) => feeOrder(a) - feeOrder(b))
+    .flat()
+}
+
+/**
+ * "Available to borrow" as the pool page opens on it (the Collateral section's band, `openingBand`, with no wallet
+ * LP): search quotes the pool with this figure, so the two never differ (22 Dec QA: search read the Spoke's borrow
+ * cap or pledged less borrowed, the page a far smaller figure). Null when the bands cannot say.
+ */
+export function pairAvailableToBorrowUsd(
+  slug: string,
+  docs: readonly CollateralMarketDoc[],
+  figures: (slug: string) => CollateralBandFigures | null,
+): number | null {
+  const remaining = openingBand(pairCollateralBands(slug, docs, figures))?.capacityRemainingUsd
+  return remaining != null && Number.isFinite(remaining) ? remaining : null
+}
+
+/** The Borrow figures each band reads (`bandFiguresFromRows`): the Sandbox's Custom band reads its pool's row. */
+export function collateralBandFigures(
+  rows: readonly BorrowPoolRow[],
+  docs: readonly CollateralMarketDoc[],
+  sandbox: boolean,
+): (slug: string) => CollateralBandFigures | null {
+  return bandFiguresFromRows(rows, docs, { poolRowFallback: sandbox })
 }
 
 /**
@@ -75,29 +138,25 @@ export async function fetchCollateralBands(
       preloaded?.borrow !== undefined ? preloaded.borrow : fetchBorrowPage().catch(() => null),
       isSandboxRequest(),
     ])
-    const market = docs.find((doc) => doc.slug === slug)
-    if (!market) return []
-    // The pair's pools, each read through one of its band markets (the page's own for its pool).
-    const key = pairKeyOf(market)
-    const pools = new Map<string, string>([[market.pool.toLowerCase(), slug]])
-    for (const doc of docs) {
-      const pool = doc.pool.toLowerCase()
-      if (doc.chainId === market.chainId && pairKeyOf(doc) === key && !pools.has(pool)) pools.set(pool, doc.slug)
-    }
+    const pair = pairPools(slug, docs)
+    if (!pair) return []
     // The Sandbox's Custom band has no Borrow row of its own: it reads its pool's (see `bandFiguresFromRows`).
-    const figures = bandFiguresFromRows(borrow?.poolCatalog ?? [], docs, { poolRowFallback: sandbox })
-    const perPool = await Promise.all(
-      [...pools].map(async ([pool, poolSlug]) => {
-        const report = client
-          ? await client
-              .query(api.detailHydration.getBorrowPoolDetail, { slug: poolSlug })
-              .then((detail) => (detail as { bands?: PoolBandsReport | null } | null)?.bands ?? null)
-              .catch(() => null)
-          : null
-        return buildCollateralBands(docs, { chainId: market.chainId, pool, report, figures })
-      }),
+    const figures = collateralBandFigures(borrow?.poolCatalog ?? [], docs, sandbox)
+    // Each pool read through one of its band markets (the page's own for its pool).
+    const reports = new Map(
+      await Promise.all(
+        [...pair.pools].map(async ([pool, poolSlug]) => {
+          const report = client
+            ? await client
+                .query(api.detailHydration.getBorrowPoolDetail, { slug: poolSlug })
+                .then((detail) => (detail as { bands?: PoolBandsReport | null } | null)?.bands ?? null)
+                .catch(() => null)
+            : null
+          return [pool, report] as const
+        }),
+      ),
     )
-    return perPool.sort((a, b) => feeOrder(a) - feeOrder(b)).flat()
+    return pairCollateralBands(slug, docs, figures, (pool) => reports.get(pool) ?? null)
   } catch {
     return []
   }

@@ -23,6 +23,7 @@ const state = vi.hoisted(() => ({
   loaded: true,
   points: 0,
   mode: null as string | null,
+  pricesLive: true,
 }))
 
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
@@ -50,6 +51,7 @@ vi.mock("@/app/lib/token-icons", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/lib/token-icons")>()),
   getTokenIconMeta: (symbol: string) => ({ symbol, iconUrl: symbol === "NOICON" ? undefined : `/icons/${symbol}.png` }),
 }))
+vi.mock("../use-live-prices", () => ({ usePricesLive: () => state.pricesLive }))
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
     <a href={href} {...rest}>
@@ -103,6 +105,7 @@ beforeEach(() => {
   state.loaded = true
   state.points = 0
   state.mode = null
+  state.pricesLive = true
 })
 
 afterEach(() => {
@@ -142,8 +145,8 @@ describe("For you", () => {
     expect(href("loop")).toBe("/actions/loop/loop?market=loop-weth-usdt&return=%2Fportfolio")
     // The card has no text button: its link names the action, the market and the rate.
     const names = cards().map((card) => card.querySelector("a")?.getAttribute("aria-label"))
-    expect(names[0]).toMatch(/^Deposit GHO, \d+\.\d+% Supply APY$/)
-    expect(names[1]).toMatch(/^Borrow GHO, \d+\.\d+% Borrow APR$/)
+    expect(names[0]).toMatch(/^Deposit GHO, \d+\.\d+% Deposit APY$/)
+    expect(names[1]).toMatch(/^Borrow GHO, \d+\.\d+% Borrow APY$/)
     expect(names[2]).toMatch(/^Loop WETH\/USDT, \d+\.\d+% Net APY$/)
     for (const card of cards()) expect(card.querySelector("button")).toBeNull()
   })
@@ -154,10 +157,26 @@ describe("For you", () => {
     state.borrow = borrowSession({ "pool-usdc-usdt": 1_000_000n })
     render(<ForYouSection />)
     expect(headline("lend")).toContain("USDC")
-    expect(cardOf("lend")).toHaveTextContent("You hold {amount} {symbol}".replace("{amount}", "12,000").replace("{symbol}", "USDC"))
-    expect(cardOf("borrow")).toHaveTextContent("4.40%")
+    expect(cardOf("lend")).toHaveTextContent("You hold {amount} {symbol}".replace("{amount}", "12,000.00").replace("{symbol}", "USDC"))
+    // The Borrow list's APY for a 4.40% APR (22 Dec review: the card quoted the APR beside Borrow's APY).
+    expect(cardOf("borrow")).toHaveTextContent("4.50%")
     expect(cardOf("borrow")).toHaveTextContent("Your {pair} LP".replace("{pair}", "USDC/USDT"))
     expect(headline("loop")).toContain("USDC/USDT")
+  })
+
+  // Review 22 Dec: the Deposit card promoted EURC 2.61% while the wallet held GHO at 5.18% and USDC at 4.80%.
+  it("offers the best deposit for a token the wallet holds, at the rate Earn quotes for it", () => {
+    state.markets = [...LEND, market({ id: "eurc", product: "lend", name: "EURC", apyPct: 2.61 })]
+    state.tokens = [
+      { marketId: "eurc", symbol: "EURC", balance: 5_000, valueUsd: 5_500, apyPct: 2.61 },
+      { marketId: "gho-core", symbol: "GHO", balance: 20_000, valueUsd: 20_000, apyPct: 5.18 },
+      { marketId: "usdc-core", symbol: "USDC", balance: 25_000, valueUsd: 25_000, apyPct: 4.8 },
+    ]
+    state.holdings = [{ symbol: "USDC", balance: 25_000, valueUsd: 25_000 }]
+    render(<ForYouSection />)
+    expect(headline("lend")).toBe("GHO")
+    expect(cardOf("lend")!.querySelector("[data-for-you-rate]")?.textContent).toBe("5.18%")
+    expect(cardOf("lend")?.querySelector("a")?.getAttribute("href")).toBe("/actions/lend/deposit?market=gho-core&return=%2Fportfolio")
   })
 
   it("says why a fallback is offered, and never offers a market without its icon", () => {
@@ -319,23 +338,70 @@ describe("For you", () => {
     }
   })
 
-  // S7-96 (Josue): every visit waited for the slowest read before a card showed.
-  // Portfolio's phone painted its largest picture at 5 s, after the in-tab engine started: a fresh Sandbox tab draws the
-  // starter wallet's cards from the first HTML, and a tab with its own session waits for its own.
-  it("draws a fresh Sandbox tab's starter cards before its data is in, and never over a tab's own session", async () => {
+  // Josue, 23 Dec ("it just keeps changing"): a refresh drew the Sandbox's starter picks (7.56% AAVE), then a half-read
+  // set ("Lowest borrow rate"), then the wallet's own. The cards draw once, with the hero, and never a stand-in.
+  it("shows the grey frame until the hero is ready, then the wallet's own cards, with no stand-in set before them", async () => {
     const { renderToString } = await import("react-dom/server")
     state.mode = "sandbox"
     state.loading = true
-    const html = renderToString(<ForYouSection />)
-    expect(html).not.toContain("for-you-card-skeleton")
-    expect(html).toContain('data-product="lend"')
-    render(<ForYouSection />)
-    expect(cards().map((card) => card.getAttribute("data-product"))).toEqual(["lend", "borrow", "loop"])
-    cleanup()
-    window.sessionStorage.setItem("avana.sandbox.session.v1", "{}")
+    expect(renderToString(<ForYouSection />)).toContain("for-you-card-skeleton")
     render(<ForYouSection />)
     expect(screen.getAllByTestId("for-you-card-skeleton")).toHaveLength(3)
-    window.sessionStorage.clear()
+    cleanup()
+    state.loading = false
+    render(<ForYouSection ready={false} />)
+    expect(screen.getAllByTestId("for-you-card-skeleton")).toHaveLength(3)
+    cleanup()
+    render(<ForYouSection ready />)
+    expect(screen.queryAllByTestId("for-you-card-skeleton")).toHaveLength(0)
+    expect(cards()).toHaveLength(3)
+  })
+
+  it("waits for the live prices before it draws a wallet's own cards", () => {
+    state.pricesLive = false
+    // A network no earlier case kept cards for on this device.
+    state.mode = "base-sepolia"
+    render(<ForYouSection />)
+    expect(screen.getAllByTestId("for-you-card-skeleton")).toHaveLength(3)
+  })
+
+  // The card keeps the Loop market's own name, as Hot markets, Loop and Ask AI call it (review, 22 Dec: titled
+  // "WETH/USDT" there), and its reason names that same pair: "Your WETH/USDT LP" under an "ETH/USDT" card read as a
+  // different pool (re-check 23 Dec, P2, which settles the 22 Dec audit's opposite wording).
+  it("names one pair on a Loop card: the market's own name, in the title and in the reason", () => {
+    state.markets = [...LEND, market({ id: "eth-usdt--usdt", product: "loop", name: "ETH/USDT", apyPct: 34.8 })]
+    const session = borrowSession({ "pool-weth-usdt": 1_000_000n })
+    state.borrow = {
+      ...session,
+      marketSummaries: [
+        ...session.marketSummaries,
+        { id: "pool-weth-usdt", tvlUsd: 1_000_000, visuals: [{ symbol: "WETH" }, { symbol: "USDT" }] },
+      ],
+    }
+    render(<ForYouSection />)
+    expect(headline("loop")).toBe("ETH/USDT")
+    expect(cardOf("loop")).toHaveTextContent("Your {pair} LP".replace("{pair}", "ETH/USDT"))
+    expect(cardOf("loop")?.querySelector("a")?.getAttribute("href")).toBe("/actions/loop/loop?market=eth-usdt--usdt&return=%2Fportfolio")
+    expect(cardOf("loop")).not.toHaveTextContent("WETH/USDT")
+  })
+
+  // Re-check 23 Dec (P2, a repeat): the Borrow card read "1.94% Borrow APY WETH" with no green "+X%". The card took its
+  // rate from the Borrow list's row for the asset, which carries a range over the Spoke's pools and no premium of its
+  // own, so the pool's premium was never read. It shows the base APY and the pool's own "+X%", as the Borrow action does.
+  it("shows the Borrow card's base APY with the pool's own green premium", () => {
+    const session = borrowSession({ "pool-weth-usdc": 1_000_000n })
+    state.borrow = {
+      ...session,
+      // The list's row for the asset: no premium of its own (what the card used to read).
+      borrowableAssets: [{ id: "gho", symbol: "GHO", borrowApr: 3 }],
+      // The pool's row: the base 3.00% APR × (1 + 30%), 0.90 of it the premium.
+      getBorrowableAssetsForMarket: () => [{ id: "gho", symbol: "GHO", borrowApr: 3.9, riskPremiumAprPct: 0.9 }],
+    }
+    render(<ForYouSection />)
+    const card = cardOf("borrow")!
+    // APY(3.00%) = 3.05%, APY(3.90%) = 3.98%: the base, and the 0.93 points the premium adds.
+    expect(card.querySelector("[data-for-you-rate]")?.textContent).toBe("3.05%")
+    expect(card.querySelector("[data-testid=risk-premium-label]")?.textContent).toContain("+0.93%")
   })
 
   it("shows this wallet's last cards at once on the next visit, then the live ones", () => {

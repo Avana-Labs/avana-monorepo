@@ -14,6 +14,7 @@ import { chainExplorerBase, explorerButtonLabel, explorerTxUrl, REAL_TX_HASH } f
 import { rememberIntentToken } from "@/app/lib/activity/intent-token-hints"
 import { rememberReceipt } from "@/app/lib/activity/receipt-snapshots"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { successGlowRef } from "@/app/lib/motion/distortion-wave"
 
 /** Sandbox receipts carry `sim-…` hashes: simulated in this tab, never sent to a chain. */
 export function isSimulatedHash(hash: string | null | undefined): hash is string {
@@ -100,7 +101,7 @@ export function ActionSuccessStage({
   const explorerBase = !sandbox && hash && REAL_TX_HASH.test(hash) ? chainExplorerBase(chainId ?? null, undefined) : null
   const explorerHref = explorerBase && hash ? explorerTxUrl(explorerBase, hash) : null
   // The hash opens the app's own transaction page (#30); the explorer stays one click away on its button.
-  const hashHref = hash ? `/transactions/${encodeURIComponent(hash)}` : null
+  const hashHref = hash ? `/activity/${encodeURIComponent(hash)}` : null
   const explorerLabel = explorerBase ? explorerButtonLabel(explorerBase) : null
 
   // The Activity list's in-flight row for this hash shows the same token until the indexer names it.
@@ -121,6 +122,7 @@ export function ActionSuccessStage({
     amountUsd: receipt?.amountUsd ?? null,
     rateLabel: receipt?.rateLabel ?? null,
     rateValue: receipt?.rateValue ?? null,
+    ratePremium: receipt?.ratePremium ?? null,
     marketValue: receipt?.marketValue ?? null,
     // The front-end fee the action's mapper computed (Q-409), the same figure as the review row.
     platformFeeUsd: hash ? (receipt?.platformFeeUsd ?? null) : null,
@@ -145,7 +147,7 @@ export function ActionSuccessStage({
     quoteId: success.quoteId,
   }
 
-  // The Activity row for this hash opens this same receipt (/transactions/[hash]).
+  // The Activity row for this hash opens this same receipt (/activity/[hash]).
   const remembered = hash ? JSON.stringify(data) : null
   useEffect(() => {
     if (!hash || !remembered) return
@@ -153,10 +155,13 @@ export function ActionSuccessStage({
   }, [hash, remembered])
 
   return (
-    <div data-testid="action-success-stage" className="space-y-4">
+    <div ref={successGlowRef} data-testid="action-success-stage" className="space-y-4">
       <TransactionReceipt data={data} />
 
+      {/* Pinned on a phone like the form's and the review's: a receipt taller than the sheet cut Done and View
+          portfolio off below the screen (23 Dec, Ask AI sheet at 375 px). */}
       <ActionFooter
+        sticky
         primaryLabel={success.primaryCtaLabel}
         secondaryLabel={secondaryLabel ?? success.secondaryCtaLabel ?? null}
         primaryHref={onPrimary ? undefined : success.primaryCtaHref}

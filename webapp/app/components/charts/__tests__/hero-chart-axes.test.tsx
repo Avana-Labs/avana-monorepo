@@ -99,7 +99,7 @@ describe("hero chart axes on the pages", () => {
 
   it("keeps them on every detail page's hero chart", () => {
     for (const hero of [
-      "app/lend/_detail/market-sections/LendHero.tsx",
+      "app/earn/_detail/market-sections/LendHero.tsx",
       "app/borrow/_detail/pool-sections/PoolHero.tsx",
       "app/borrow/_detail/asset-sections/AssetHero.tsx",
       "app/loop/_detail/market-sections/MarketHero.tsx",

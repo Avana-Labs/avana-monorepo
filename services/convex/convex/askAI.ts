@@ -12,26 +12,42 @@ import {
   updateThreadMetadata,
   vStreamArgs,
 } from "@convex-dev/agent"
-import { RateLimiter, isRateLimitError } from "@convex-dev/rate-limiter"
+import { RateLimiter, calculateRateLimit, isRateLimitError } from "@convex-dev/rate-limiter"
 import { paginationOptsValidator } from "convex/server"
 import { ConvexError, v, type GenericId } from "convex/values"
 import { components, internal } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
 import { internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
-import { ASK_AI_CONFIG } from "./lib/askAI/config"
-import { assertSandboxSnapshotBounds, sandboxSnapshotValidator } from "./lib/askAI/sandboxSnapshot"
+import { ASK_AI_CONFIG, ASK_AI_IMAGE_LIMITS, baseContentType, isAskAIFileType, isAskAIImageType } from "./lib/askAI/config"
+import { assertPageMarketsBounds, assertSandboxSnapshotBounds, pageMarketsValidator, sandboxSnapshotValidator } from "./lib/askAI/sandboxSnapshot"
+import { priceChartWidgetValidator } from "./lib/askAI/widgets"
 import { titleFromPrompt } from "./lib/askAI/threadTitle"
 import { getAuthedWallet, getSessionIdentity, getSessionWallet } from "./walletAuth"
 import { askAiModelValidator, askAiSettingsFor } from "./lib/preferences"
 import { recordTurnOutcome } from "./askAITelemetry"
 import { codedError } from "./codedError"
 import { hmacHex } from "./lib/keeperHealth"
+import { assertAskAINotPaused, askAIPausedUntil, networkHashOf, recordAskAIMessage, recordGuestOrigin } from "./lib/askAI/botGuard"
+import { countGlobalAskAITokens } from "./lib/askAI/globalTokenAlarm"
 import { normalizeWallet, tryNormalizeWallet } from "./lib/wallet"
 
 type AskAICtx = QueryCtx | MutationCtx
 
+/**
+ * The per-person daily message limiter's name (renamed from perSubjectDaily when the day went 20 → 50 on 22 Dec 2026,
+ * so that day's counts started at 50 at once: a fixed window keeps the count it stored).
+ */
+const MESSAGES_DAILY = "messagesDaily"
+
+/**
+ * Ask AI's one limit: 50 messages a day per person (a guest session or a wallet). Once they are used the person still
+ * reads every chat and sends again after the reset (Josue, 23 Dec 2026: "The only limit is if the 50 messages is
+ * done, they're done"). Nothing else refuses a message: no app-wide, per-IP, per-chat, voice, spacing or token cap.
+ * Only the bot guard (lib/askAI/botGuard.ts) pauses bot-speed use, and the day's tokens are counted for an alarm only
+ * (lib/askAI/globalTokenAlarm.ts).
+ */
 const askAIRateLimiter = new RateLimiter(components.rateLimiter, {
-  perSubjectDaily: {
+  [MESSAGES_DAILY]: {
     kind: "fixed window",
     rate: ASK_AI_CONFIG.limits.messagesPerDay,
     period: 24 * 60 * 60 * 1_000,
@@ -39,52 +55,150 @@ const askAIRateLimiter = new RateLimiter(components.rateLimiter, {
     // "Resets at" moved after the first message.
     start: 0,
   },
-  perSubjectBurst: {
-    kind: "token bucket",
-    rate: 1,
-    period: ASK_AI_CONFIG.limits.minimumMessageIntervalMs,
-    capacity: 1,
-  },
-  globalDailyTokens: {
-    kind: "fixed window",
-    rate: ASK_AI_CONFIG.limits.globalReservedTokensPerDay,
-    period: 24 * 60 * 60 * 1_000,
-  },
-  globalDaily: {
-    kind: "fixed window",
-    rate: ASK_AI_CONFIG.limits.globalMessagesPerDay,
-    period: 24 * 60 * 60 * 1_000,
-  },
-  // Cross-instance cap on minting NEW guest identities per client IP, so clearing the guest
-  // cookie cannot yield unlimited fresh quotas across serverless instances.
-  guestMintPerIp: { kind: "fixed window", rate: 30, period: 60 * 60 * 1_000 },
-  threadCreatePerSubject: { kind: "fixed window", rate: 30, period: 60 * 60 * 1_000 },
-  threadCreateGlobal: { kind: "fixed window", rate: 5_000, period: 60 * 60 * 1_000 },
-  // Voice transcription (the mic fallback where the browser has no speech recognition), per signed-in or guest session.
-  voicePerSubjectDaily: { kind: "fixed window", rate: 60, period: 24 * 60 * 60 * 1_000, start: 0 },
-  voiceGlobalDaily: { kind: "fixed window", rate: 20_000, period: 24 * 60 * 60 * 1_000 },
 })
 
-/** Takes one voice transcription from the session's daily allowance; false once it is used up. */
-export const takeVoiceQuota = internalMutation({
-  args: { subject: v.string() },
-  handler: async (ctx, { subject }) => {
-    const own = await askAIRateLimiter.limit(ctx, "voicePerSubjectDaily", { key: subject })
-    if (!own.ok) return false
-    return (await askAIRateLimiter.limit(ctx, "voiceGlobalDaily", {})).ok
+/**
+ * Generates a one-time upload URL for a file a question will carry (an image, a PDF, a document, a spreadsheet, text or
+ * code: lib/askAI/config.ts ASK_AI_FILE_TYPES). No count limit; each file is checked when the question is sent (50 MB
+ * a file and a message, Josue 23 Dec 2026), and an upload that is not one Ask AI takes is swept (sweepStrayUploads).
+ */
+export const generateImageUploadUrl = mutation({
+  args: {},
+  handler: async (ctx): Promise<string> => {
+    await requireOwnerSubject(ctx)
+    return await ctx.storage.generateUploadUrl()
+  },
+})
+
+/** The words a refused file gets: the webapp's own (ask-ai-attachments.tsx ASK_AI_IMAGE_ERRORS), translated there. */
+const FILE_TYPE_REFUSED = "File type not supported"
+const FILE_TOO_LARGE = "Files up to 50 MB each"
+const MESSAGE_FILES_TOO_LARGE = "Up to 50 MB of files per message"
+/** A file's name as the chat shows it: a read bound only, never a refusal. */
+const FILE_NAME_MAX_CHARACTERS = 200
+
+/**
+ * Checks the files a question carries (any number): each an upload of a type Ask AI takes (ASK_AI_FILE_TYPES), at
+ * most 50 MB, all of them 50 MB at most together (OpenAI's limits), and not claimed by another asker. Returns each
+ * one's type, size and name for its `askAIImages` row.
+ */
+async function checkTurnImages(
+  ctx: MutationCtx,
+  ownerSubject: string,
+  ids: readonly Id<"_storage">[],
+  names: readonly string[] = [],
+) {
+  const nameOf = new Map<Id<"_storage">, string>()
+  ids.forEach((id, index) => {
+    const name = names[index]?.trim()
+    if (name && !nameOf.has(id)) nameOf.set(id, name.slice(0, FILE_NAME_MAX_CHARACTERS))
+  })
+  const unique = [...new Set(ids)]
+  const checked: Array<{ storageId: Id<"_storage">; contentType: string; size: number; claimed: boolean; name?: string }> = []
+  let total = 0
+  for (const storageId of unique) {
+    const file = await ctx.db.system.get(storageId)
+    const contentType = baseContentType(file?.contentType)
+    if (!file) throw askAIError("ASK_AI_GENERATION_FAILED", "That file is no longer available. Attach it again.")
+    if (!isAskAIFileType(contentType)) throw askAIError("ASK_AI_ATTACHMENT_REFUSED", FILE_TYPE_REFUSED)
+    if (file.size > ASK_AI_IMAGE_LIMITS.maxBytes) throw askAIError("ASK_AI_ATTACHMENT_REFUSED", FILE_TOO_LARGE)
+    total += file.size
+    if (total > ASK_AI_IMAGE_LIMITS.maxMessageBytes) throw askAIError("ASK_AI_ATTACHMENT_REFUSED", MESSAGE_FILES_TOO_LARGE)
+    const claim = await ctx.db.query("askAIImages").withIndex("by_storage", (q) => q.eq("storageId", storageId)).first()
+    if (claim && claim.ownerSubject !== ownerSubject)
+      throw askAIError("ASK_AI_GENERATION_FAILED", "That file is no longer available. Attach it again.")
+    const name = nameOf.get(storageId)
+    checked.push({ storageId, contentType, size: file.size, claimed: Boolean(claim), ...(name ? { name } : {}) })
+  }
+  return checked
+}
+
+/** The question saved for files sent without words: about "this image" when every one is an image. */
+async function defaultFilesPrompt(ctx: MutationCtx, ids: readonly Id<"_storage">[]) {
+  for (const id of ids) {
+    const file = await ctx.db.system.get(id)
+    if (file && !isAskAIImageType(baseContentType(file.contentType))) return ASK_AI_IMAGE_LIMITS.defaultFilePrompt
+  }
+  return ASK_AI_IMAGE_LIMITS.defaultPrompt
+}
+
+/** How far back each hourly sweep looks (crons.ts runs it every hour, so each upload is seen about three times). */
+const STRAY_UPLOAD_WINDOW_MS = 3 * 60 * 60 * 1_000
+/** Uploads one sweep run reads; a full page schedules the next run from where it stopped. */
+const STRAY_UPLOAD_PAGE = 200
+
+/**
+ * Deletes uploads that bypassed the app and that Ask AI would never take: a file of a type not on ASK_AI_FILE_TYPES,
+ * or over 50 MB, that no question claimed (no `askAIImages` row). An allowed file is never deleted, sent or not, and
+ * neither is any file a question carries (Josue, 23 Dec 2026: records are kept). Ask AI is the app's only user of
+ * file storage; the agent component keeps its own files apart.
+ */
+export const sweepStrayUploads = internalMutation({
+  args: { after: v.optional(v.number()) },
+  handler: async (ctx, { after }) => {
+    const from = after ?? Date.now() - STRAY_UPLOAD_WINDOW_MS
+    const page = await ctx.db.system
+      .query("_storage")
+      .withIndex("by_creation_time", (q) => q.gt("_creationTime", from))
+      .take(STRAY_UPLOAD_PAGE)
+    let deleted = 0
+    for (const file of page) {
+      if (isAskAIFileType(file.contentType) && file.size <= ASK_AI_IMAGE_LIMITS.maxBytes) continue
+      const claim = await ctx.db.query("askAIImages").withIndex("by_storage", (q) => q.eq("storageId", file._id)).first()
+      if (claim) continue
+      await ctx.storage.delete(file._id)
+      deleted += 1
+    }
+    const last = page.at(-1)
+    if (page.length === STRAY_UPLOAD_PAGE && last)
+      await ctx.scheduler.runAfter(0, internal.askAI.sweepStrayUploads, { after: last._creationTime })
+    return { scanned: page.length, deleted }
+  },
+})
+
+/** The files sent in a chat, by the user message they came with; a URL is null once the file was deleted. */
+export const messageImages = query({
+  args: { threadId: v.string() },
+  handler: async (ctx, { threadId }) => {
+    await requireOwnedThread(ctx, threadId)
+    const rows = await ctx.db.query("askAIImages").withIndex("by_thread", (q) => q.eq("threadId", threadId)).collect()
+    const byMessage = new Map<
+      string,
+      Array<{ storageId: Id<"_storage">; url: string | null; contentType: string; name?: string }>
+    >()
+    for (const row of rows) {
+      const images = byMessage.get(row.promptMessageId) ?? []
+      images.push({
+        storageId: row.storageId,
+        url: await ctx.storage.getUrl(row.storageId),
+        contentType: row.contentType,
+        ...(row.name ? { name: row.name } : {}),
+      })
+      byMessage.set(row.promptMessageId, images)
+    }
+    return [...byMessage].map(([promptMessageId, images]) => ({ promptMessageId, images }))
   },
 })
 
 // User-facing throws MUST be ConvexError: the friendly message then survives Convex's
 // production error redaction and the client renders error.data.message.
-type AskAIErrorCode = "ASK_AI_GENERATION_FAILED" | "ASK_AI_RATE_LIMITED" | "ASK_AI_UNAVAILABLE"
+// ASK_AI_PAUSED (lib/askAI/botGuard.ts) carries `pausedUntil` too.
+// ASK_AI_ATTACHMENT_REFUSED: a file of a type Ask AI does not take, or over 50 MB (alone or with the message's others).
+type AskAIErrorCode = "ASK_AI_GENERATION_FAILED" | "ASK_AI_RATE_LIMITED" | "ASK_AI_UNAVAILABLE" | "ASK_AI_ATTACHMENT_REFUSED"
 
 const ASK_AI_RUNNING_TIMEOUT_MS = 90_000
-const MAX_THREADS_PER_SUBJECT = 1_000
-const MAX_TURNS_PER_THREAD = 500
+/** Read bounds only (how many saved rows one query returns), never a limit on what a person sends. */
+const MESSAGE_PARTS_READ_LIMIT = 500
 const MAX_FAILED_TURNS_IN_QUEUE = 50
-/** Global + per-subject caps on turns currently generating a model response. */
-const MAX_CONCURRENT_GENERATIONS_GLOBAL = 100
+/** A chat's waiting messages one read returns: a day's 50, so every queued message shows. */
+const QUEUED_TURNS_READ_LIMIT = ASK_AI_CONFIG.limits.messagesPerDay
+/**
+ * How many answers generate at once, overall and per person. Never a refusal: a turn over either waits in its queue
+ * and starts when a slot frees (claimQueuedTurn retries it with backoff), so OpenAI's rate limits are not hit by a
+ * burst. The global one is sized for 500,000 messages a day (10,000 people × 50): at ~15 s an answer that is ~90 at
+ * once on average, so 1,000 leaves room for launch peaks.
+ */
+const MAX_CONCURRENT_GENERATIONS_GLOBAL = 1_000
 const MAX_CONCURRENT_GENERATIONS_PER_SUBJECT = 2
 const ASK_AI_COST_BUCKET_MS = 60 * 60 * 1_000
 
@@ -99,59 +213,34 @@ function askAIError(code: AskAIErrorCode, message: string): ConvexError<{ code: 
   return new ConvexError({ code, message })
 }
 
-// The rate limiter throws its own ConvexError ({ kind: "RateLimited", … }); re-map it to the
-// shared Ask AI error shape so the client gets a friendly, redaction-safe message.
-async function enforceAskAIRateLimit<T>(run: () => Promise<T>): Promise<T> {
-  try {
-    return await run()
-  } catch (error) {
-    if (isRateLimitError(error))
-      throw askAIError(
-        "ASK_AI_RATE_LIMITED",
-        "Ask AI is handling a lot of requests right now. Please wait a moment and try again.",
-      )
-    throw error
-  }
-}
+/** The words a person sees once the day's messages are used: the only "limit reached" text Ask AI has. */
+const ASK_AI_DAILY_LIMIT_MESSAGE = `You've used today's ${ASK_AI_CONFIG.limits.messagesPerDay} Ask AI messages. Your chats stay open to read, and you can send again after the daily reset.`
 
 /**
- * The single atomic cost gate for EVERY turn submission entry point: daily subject/global
- * message caps, burst spacing, optional concurrent-generation caps and the daily token budget,
- * all enforced before any message or turn row is persisted.
+ * The single atomic gate for EVERY turn submission entry point (enqueue and Retry), before any message or turn row is
+ * persisted: the bot guard's pause, then the person's 50 messages a day. Nothing else refuses a turn. The turn's
+ * reserved tokens are still recorded (cost tracking and the app-wide alarm), never checked against a budget.
  */
 async function enforceAskAICostGate(
   ctx: MutationCtx,
   ownerSubject: string,
-  options: { enforceBurst: boolean; enforceConcurrent: boolean },
+  options: { message: { text: string; hasImages: boolean } },
 ) {
   const now = Date.now()
+  await assertAskAINotPaused(ctx, ownerSubject, now)
   await ensureAskAIQuotaState(ctx, ownerSubject, now)
-  const totals = await readAskAICostTotals(ctx, ownerSubject, now)
-  if (
-    totals.usedTokens + totals.reservedTokens + ASK_AI_CONFIG.limits.reservedTokensPerTurn >
-    ASK_AI_CONFIG.limits.dailyTokenBudget
-  ) {
-    throw askAIError("ASK_AI_RATE_LIMITED", "Ask AI daily token limit reached. Need help? Contact Avana Support.")
+  // The rate limiter throws its own ConvexError ({ kind: "RateLimited", … }); re-mapped to the shared Ask AI error
+  // shape so the client gets a friendly, redaction-safe message.
+  try {
+    await askAIRateLimiter.limit(ctx, MESSAGES_DAILY, { key: ownerSubject, throws: true })
+  } catch (error) {
+    if (isRateLimitError(error)) throw askAIError("ASK_AI_RATE_LIMITED", ASK_AI_DAILY_LIMIT_MESSAGE)
+    throw error
   }
-
-  if (options.enforceConcurrent) {
-    await assertConcurrentGenerationCapacity(ctx, ownerSubject)
-  }
-
-  await enforceAskAIRateLimit(() => askAIRateLimiter.limit(ctx, "perSubjectDaily", { key: ownerSubject, throws: true }))
-  if (options.enforceBurst) {
-    await enforceAskAIRateLimit(() =>
-      askAIRateLimiter.limit(ctx, "perSubjectBurst", { key: ownerSubject, throws: true }),
-    )
-  }
-  await enforceAskAIRateLimit(() => askAIRateLimiter.limit(ctx, "globalDaily", { throws: true }))
-  // Conservative: settled turns do NOT replenish this daily cap.
-  await enforceAskAIRateLimit(() =>
-    askAIRateLimiter.limit(ctx, "globalDailyTokens", {
-      count: ASK_AI_CONFIG.limits.reservedTokensPerTurn,
-      throws: true,
-    }),
-  )
+  // Counted only after every check passed; a bot-speed sender is paused from its next message on.
+  await recordAskAIMessage(ctx, ownerSubject, options.message, now)
+  // Alarm only, never a refusal. Conservative: settled turns do NOT take their reservation back off the day.
+  await countGlobalAskAITokens(ctx, ASK_AI_CONFIG.limits.reservedTokensPerTurn, now)
   const reservationCreatedAt = Date.now()
   const reservationId = await ctx.db.insert("askAIBudgetReservations", {
     ownerSubject,
@@ -161,6 +250,16 @@ async function enforceAskAICostGate(
   })
   await adjustAskAICostBucket(ctx, ownerSubject, reservationCreatedAt, 0, ASK_AI_CONFIG.limits.reservedTokensPerTurn)
   return reservationId
+}
+
+/**
+ * Today's daily-message window. The limiter stores the count as of its last message, so a count from yesterday's window
+ * read "1 message left" and "Resets at 7:00 PM" after that reset had passed, until the next send refilled it.
+ */
+async function currentMessagesWindow(ctx: AskAICtx, ownerSubject: string, now: number) {
+  const stored = await askAIRateLimiter.getValue(ctx, MESSAGES_DAILY, { key: ownerSubject })
+  const { value, ts } = calculateRateLimit(stored, stored.config, now)
+  return { value, ts }
 }
 
 function askAICostBucketStart(timestamp: number) {
@@ -285,29 +384,21 @@ async function releaseUnstartedReservation(ctx: MutationCtx, reservationId: Id<"
   await adjustAskAICostBucket(ctx, reservation.ownerSubject, reservation.createdAt, 0, -reservation.tokens)
 }
 
-async function assertConcurrentGenerationCapacity(ctx: MutationCtx, ownerSubject: string): Promise<void> {
+/** Whether a generation slot is free for this person; a turn without one waits in its queue (never an error). */
+async function hasGenerationSlot(ctx: MutationCtx, ownerSubject: string): Promise<boolean> {
   const [subjectRunning, globalRunning] = await Promise.all([
     ctx.db
       .query("askAITurns")
       .withIndex("by_owner_status_created", (q) => q.eq("ownerSubject", ownerSubject).eq("status", "running"))
-      .take(MAX_CONCURRENT_GENERATIONS_PER_SUBJECT + 1),
+      .take(MAX_CONCURRENT_GENERATIONS_PER_SUBJECT),
     ctx.db
       .query("askAITurns")
       .withIndex("by_status_created", (q) => q.eq("status", "running"))
-      .take(MAX_CONCURRENT_GENERATIONS_GLOBAL + 1),
+      .take(MAX_CONCURRENT_GENERATIONS_GLOBAL),
   ])
-  if (subjectRunning.length >= MAX_CONCURRENT_GENERATIONS_PER_SUBJECT) {
-    throw askAIError(
-      "ASK_AI_RATE_LIMITED",
-      "Ask AI is already generating a response. Wait for it to finish, or cancel it, then try again.",
-    )
-  }
-  if (globalRunning.length >= MAX_CONCURRENT_GENERATIONS_GLOBAL) {
-    throw askAIError(
-      "ASK_AI_RATE_LIMITED",
-      "Ask AI is handling a lot of requests right now. Please wait a moment and try again.",
-    )
-  }
+  return (
+    subjectRunning.length < MAX_CONCURRENT_GENERATIONS_PER_SUBJECT && globalRunning.length < MAX_CONCURRENT_GENERATIONS_GLOBAL
+  )
 }
 
 async function requireOwnerSubject(ctx: AskAICtx): Promise<string> {
@@ -322,25 +413,33 @@ async function requireOwnedThread(ctx: AskAICtx, threadId: string) {
     .query("askAIThreads")
     .withIndex("by_thread", (q) => q.eq("threadId", threadId))
     .unique()
-  if (!thread || thread.ownerSubject !== ownerSubject) throw new Error("Thread not found")
+  // A chat its owner deleted stays stored (every chat is kept as a record) but is gone for them.
+  if (!thread || thread.ownerSubject !== ownerSubject || thread.status === "deleted") throw new Error("Thread not found")
   return { ownerSubject, thread }
 }
 
+const askAINetworkValidator = v.union(v.literal("sandbox"), v.literal("sepolia"))
+type AskAINetwork = "sandbox" | "sepolia"
+
+/**
+ * Whether a chat belongs on this network's list. Chats started before chats carried a network go where they most
+ * likely began: a guest's on Sandbox (the default, and the guest session both networks share), a wallet's on Sepolia.
+ * Every chat stays stored; another network only leaves it off this list.
+ */
+function legacyNetworkOf(ownerSubject: string): AskAINetwork {
+  return ownerSubject.startsWith("ask-guest:") ? "sandbox" : "sepolia"
+}
+
+function threadOnNetwork(thread: { ownerSubject: string; network?: AskAINetwork }, network: AskAINetwork | undefined) {
+  if (!network) return true
+  return (thread.network ?? legacyNetworkOf(thread.ownerSubject)) === network
+}
+
 export const create = mutation({
-  args: {},
-  handler: async (ctx) => {
+  args: { network: v.optional(askAINetworkValidator) },
+  handler: async (ctx, { network }) => {
     const ownerSubject = await requireOwnerSubject(ctx)
-    const existing = await ctx.db
-      .query("askAIThreads")
-      .withIndex("by_owner_status_updated", (q) => q.eq("ownerSubject", ownerSubject))
-      .take(MAX_THREADS_PER_SUBJECT)
-    if (existing.length >= MAX_THREADS_PER_SUBJECT) {
-      throw askAIError("ASK_AI_RATE_LIMITED", "Ask AI thread limit reached. Archive and reuse an existing chat.")
-    }
-    await enforceAskAIRateLimit(() =>
-      askAIRateLimiter.limit(ctx, "threadCreatePerSubject", { key: ownerSubject, throws: true }),
-    )
-    await enforceAskAIRateLimit(() => askAIRateLimiter.limit(ctx, "threadCreateGlobal", { throws: true }))
+    // No cap on chats, per person or app-wide (Josue, 23 Dec 2026): only the 50 messages a day limit Ask AI.
     const title = "New Chat"
     const threadId = await createThread(ctx, components.agent, { userId: ownerSubject, title })
     const now = Date.now()
@@ -349,6 +448,7 @@ export const create = mutation({
       ownerSubject,
       title,
       status: "active",
+      ...(network ? { network } : {}),
       createdAt: now,
       updatedAt: now,
     })
@@ -366,7 +466,7 @@ export const list = query({
         .query("askAIThreads")
         .withIndex("by_owner_status_updated", (q) => q.eq("ownerSubject", ownerSubject))
         .take(500)
-      return rows.sort((a, b) => b.updatedAt - a.updatedAt)
+      return rows.filter((row) => row.status !== "deleted").sort((a, b) => b.updatedAt - a.updatedAt)
     }
     return await ctx.db
       .query("askAIThreads")
@@ -378,8 +478,8 @@ export const list = query({
 
 /** The Search pop-up: the caller's chats whose questions match, best match first, each once. Titles match client-side. */
 export const searchThreads = query({
-  args: { query: v.string() },
-  handler: async (ctx, { query: text }) => {
+  args: { query: v.string(), network: v.optional(askAINetworkValidator) },
+  handler: async (ctx, { query: text, network }) => {
     const needle = text.trim().slice(0, 200)
     if (!needle) return []
     const ownerSubject = await requireOwnerSubject(ctx)
@@ -392,6 +492,11 @@ export const searchThreads = query({
     for (const turn of turns) {
       if (seen.has(turn.threadId)) continue
       seen.add(turn.threadId)
+      const thread = await ctx.db
+        .query("askAIThreads")
+        .withIndex("by_thread", (q) => q.eq("threadId", turn.threadId))
+        .first()
+      if (!thread || thread.status === "deleted" || !threadOnNetwork(thread, network)) continue
       hits.push({ threadId: turn.threadId, snippet: turn.prompt.slice(0, 140) })
     }
     return hits.slice(0, 20)
@@ -402,13 +507,23 @@ export const listPage = query({
   args: {
     status: v.union(v.literal("active"), v.literal("archived")),
     paginationOpts: paginationOptsValidator,
+    network: v.optional(askAINetworkValidator),
   },
-  handler: async (ctx, { status, paginationOpts }) => {
+  handler: async (ctx, { status, paginationOpts, network }) => {
     const ownerSubject = await requireOwnerSubject(ctx)
-    return await ctx.db
+    const rows = ctx.db
       .query("askAIThreads")
       .withIndex("by_owner_status_updated", (q) => q.eq("ownerSubject", ownerSubject).eq("status", status))
       .order("desc")
+    if (!network) return await rows.paginate(paginationOpts)
+    // Sepolia listed the Sandbox's chats (both networks share the guest session): each network lists its own.
+    const legacyHere = legacyNetworkOf(ownerSubject) === network
+    return await rows
+      .filter((q) =>
+        legacyHere
+          ? q.or(q.eq(q.field("network"), network), q.eq(q.field("network"), undefined))
+          : q.eq(q.field("network"), network),
+      )
       .paginate(paginationOpts)
   },
 })
@@ -440,7 +555,7 @@ export const messageParts = query({
       .query("askAIMessageParts")
       .withIndex("by_thread", (q) => q.eq("threadId", threadId))
       .order("desc")
-      .take(MAX_TURNS_PER_THREAD)
+      .take(MESSAGE_PARTS_READ_LIMIT)
     return rows.map((row) => ({ messageId: row.messageId, parts: row.parts }))
   },
 })
@@ -449,35 +564,36 @@ export const quota = query({
   args: {},
   handler: async (ctx) => {
     const ownerSubject = await requireOwnerSubject(ctx)
-    const current = await askAIRateLimiter.getValue(ctx, "perSubjectDaily", { key: ownerSubject })
+    const now = Date.now()
+    const window = await currentMessagesWindow(ctx, ownerSubject, now)
     const limit = ASK_AI_CONFIG.limits.messagesPerDay
-    const remaining = Math.max(0, Math.min(limit, Math.floor(current.value)))
-    const { usedTokens, reservedTokens } = await readAskAICostTotals(ctx, ownerSubject, Date.now())
-    const tokensUsed = usedTokens + reservedTokens
+    const remaining = Math.max(0, Math.min(limit, Math.floor(window.value)))
+    const { usedTokens, reservedTokens } = await readAskAICostTotals(ctx, ownerSubject, now)
     return {
       used: limit - remaining,
       limit,
-      resetsAt: current.ts + 24 * 60 * 60 * 1_000,
-      tokensUsed,
-      tokenLimit: ASK_AI_CONFIG.limits.dailyTokenBudget,
-      tokensRemaining: Math.max(0, ASK_AI_CONFIG.limits.dailyTokenBudget - tokensUsed),
+      resetsAt: window.ts + 24 * 60 * 60 * 1_000,
+      // Tracked for cost only: no token budget refuses a message.
+      tokensUsed: usedTokens + reservedTokens,
+      // When the bot guard's pause on this session ends (the page shows a note until then), or null.
+      pausedUntil: await askAIPausedUntil(ctx, ownerSubject, now),
     }
   },
 })
 
-// Cross-instance guest-mint throttle for the pre-auth /api/ask-ai/session route, so no
-// identity is required. `ip` is derived server-side; a forged ip only spends that key's own
-// budget and cannot mint a JWT (minting stays in the route), so a public mutation is safe.
+// Called by the pre-auth /api/ask-ai/session route (server secret required) for each NEW guest session: files the
+// session under its network's salted hash (never the IP) for the bot guard (lib/askAI/botGuard.ts). It never refuses
+// a session: there is no per-IP limit (Josue, 23 Dec 2026), and BotID screens bots at the route. Always `ok: true`
+// (the shape the route reads).
 export const recordGuestMint = mutation({
-  args: { ip: v.string(), secret: v.string() },
-  handler: async (ctx, { ip, secret }) => {
+  args: { ip: v.string(), secret: v.string(), guestSubject: v.optional(v.string()) },
+  handler: async (ctx, { ip, secret, guestSubject }) => {
     const requiredSecret = process.env.CONVEX_RATE_LIMIT_SECRET
     if (!requiredSecret || !safeEqual(secret, requiredSecret)) {
       throw new Error("UNAUTHORIZED: guest-mint secret required")
     }
-    const key = (ip || "unknown").slice(0, 100)
-    const result = await askAIRateLimiter.limit(ctx, "guestMintPerIp", { key })
-    return { ok: result.ok, retryAfterMs: Math.max(0, Math.ceil(result.retryAfter ?? 0)) }
+    if (guestSubject) await recordGuestOrigin(ctx, guestSubject, await networkHashOf((ip || "unknown").slice(0, 100), requiredSecret))
+    return { ok: true, retryAfterMs: 0 }
   },
 })
 
@@ -495,13 +611,29 @@ export const enqueueTurn = mutation({
      * connected wallet's live read, the same one the Portfolio and the side panel show.
      */
     sandboxSnapshot: v.optional(sandboxSnapshotValidator),
+    /**
+     * A chain tab's market rows, built with its Borrow, Earn and Loop pages' own functions, so a market answer quotes
+     * each figure as those pages show it (test-network rates and premiums included). Bounded as a snapshot's markets.
+     */
+    pageMarkets: v.optional(pageMarketsValidator),
     /** The Memory switch: true lets this answer draw on the asker's earlier chats. Chats are kept either way. */
     memory: v.optional(v.boolean()),
+    /**
+     * Files uploaded through generateImageUploadUrl (any number; images, PDFs, documents, spreadsheets, text or code;
+     * 50 MB each and together).
+     */
+    imageStorageIds: v.optional(v.array(v.id("_storage"))),
+    /** Each file's name, in the order of imageStorageIds, for its chip in the chat. */
+    imageNames: v.optional(v.array(v.string())),
   },
-  handler: async (ctx, { threadId, prompt, clientRequestId, model, aaveData, sandboxSnapshot, memory }) => {
+  handler: async (
+    ctx,
+    { threadId, prompt, clientRequestId, model, aaveData, sandboxSnapshot, pageMarkets, memory, imageStorageIds, imageNames },
+  ) => {
     const { ownerSubject, thread } = await requireOwnedThread(ctx, threadId)
     if (thread.status !== "active") throw new Error("Thread is archived")
-    const text = prompt.trim()
+    // A file sent without words still asks something.
+    const text = prompt.trim() || (imageStorageIds?.length ? await defaultFilesPrompt(ctx, imageStorageIds) : "")
     const requestId = clientRequestId.trim()
     if (!requestId || requestId.length > 100)
       throw askAIError("ASK_AI_GENERATION_FAILED", "Message request ID is invalid")
@@ -526,26 +658,19 @@ export const enqueueTurn = mutation({
         throw askAIError("ASK_AI_GENERATION_FAILED", error instanceof Error ? error.message : "Sandbox snapshot is invalid")
       }
     }
-    const [queued, threadTurns] = await Promise.all([
-      ctx.db
-        .query("askAITurns")
-        .withIndex("by_thread_status_created", (q) => q.eq("threadId", threadId).eq("status", "queued"))
-        .take(10),
-      ctx.db
-        .query("askAITurns")
-        .withIndex("by_thread_status_created", (q) => q.eq("threadId", threadId))
-        .take(MAX_TURNS_PER_THREAD),
-    ])
-    if (queued.length >= 10) throw askAIError("ASK_AI_RATE_LIMITED", "Ask AI queue is full")
-    if (threadTurns.length >= MAX_TURNS_PER_THREAD) {
-      throw askAIError("ASK_AI_RATE_LIMITED", "This chat is full. Start a new chat to continue.")
+    if (pageMarkets) {
+      try {
+        assertPageMarketsBounds(pageMarkets)
+      } catch (error) {
+        throw askAIError("ASK_AI_GENERATION_FAILED", error instanceof Error ? error.message : "Market rows are invalid")
+      }
     }
-    // Atomic cost gate before any message/turn persistence. Concurrency is enforced at claim
-    // time so queued turns can stack safely; burst is enforced on retry only, and enqueue
-    // relies on queue depth plus the daily/global/token caps.
+    // Checked before the cost gate, so a refused file never spends a message.
+    const images = imageStorageIds?.length ? await checkTurnImages(ctx, ownerSubject, imageStorageIds, imageNames) : []
+    // The one gate before any message/turn persistence: the bot guard and the person's 50 a day. No cap on a chat's
+    // length or its queue; generation slots are taken at claim time, where a turn without one waits.
     const budgetReservationId = await enforceAskAICostGate(ctx, ownerSubject, {
-      enforceBurst: false,
-      enforceConcurrent: false,
+      message: { text, hasImages: images.length > 0 },
     })
     const saved = await saveMessage(ctx, components.agent, { threadId, userId: ownerSubject, prompt: text })
     const now = Date.now()
@@ -565,13 +690,32 @@ export const enqueueTurn = mutation({
       prompt: text,
       ...(turnModel !== "auto" ? { model: turnModel } : {}),
       ...(turnAaveData ? {} : { aaveData: false }),
-      ...(sandboxSnapshot ? { sandboxSnapshot } : {}),
+      // A connected wallet's live positions ("wallet") are taken only from a turn signed in with a wallet: a guest's
+      // tab could otherwise send any figures as a wallet's real ones (23 Dec review). The Sandbox's simulated
+      // positions need no wallet.
+      ...(sandboxSnapshot && (sandboxSnapshot.source !== "wallet" || wallet) ? { sandboxSnapshot } : {}),
+      ...(pageMarkets?.length ? { pageMarkets } : {}),
       ...(memory ? { memory: true } : {}),
+      ...(images.length ? { imageStorageIds: images.map((image) => image.storageId) } : {}),
       status: "queued",
       timeoutOutcome: "pending",
       createdAt: now,
       updatedAt: now,
     })
+    for (const image of images) {
+      if (image.claimed) continue
+      await ctx.db.insert("askAIImages", {
+        storageId: image.storageId,
+        ownerSubject,
+        threadId,
+        turnId,
+        promptMessageId: saved.messageId,
+        contentType: image.contentType,
+        size: image.size,
+        ...(image.name ? { name: image.name } : {}),
+        createdAt: now,
+      })
+    }
     if (thread.title === "New Chat") {
       const title = titleFromPrompt(text)
       await ctx.db.patch(thread._id, { title, updatedAt: now })
@@ -617,11 +761,11 @@ export const claimQueuedTurn = internalMutation({
       if (turn.budgetReservationId) await releaseUnstartedReservation(ctx, turn.budgetReservationId)
       await recordTurnOutcome(ctx, turn, "cancelled")
       await ctx.db.patch(turnId, { status: "cancelled", timeoutOutcome: "cancelled", updatedAt: Date.now() })
+      await refundAskAIMessage(ctx, turn.ownerSubject)
       return null
     }
-    try {
-      await assertConcurrentGenerationCapacity(ctx, turn.ownerSubject)
-    } catch {
+    // No free generation slot: the turn waits in its queue and tries again shortly (never an error to the person).
+    if (!(await hasGenerationSlot(ctx, turn.ownerSubject))) {
       const attempt = turn.capacityAttempts ?? 0
       const delay = queueRetryDelay(attempt, String(turnId))
       await ctx.db.patch(turnId, { capacityAttempts: attempt + 1, nextCapacityRetryAt: Date.now() + delay })
@@ -635,7 +779,18 @@ export const claimQueuedTurn = internalMutation({
       updatedAt: Date.now(),
     })
     await ctx.scheduler.runAfter(ASK_AI_RUNNING_TIMEOUT_MS, internal.askAI.timeoutRunningTurn, { turnId })
+    // The model reads each file from its storage URL, with the type it was stored under (an image goes as an image,
+    // any other file as a file); one deleted meanwhile is left out.
+    const attachments: Array<{ url: string; contentType: string; name?: string }> = []
+    for (const id of turn.imageStorageIds ?? []) {
+      const url = await ctx.storage.getUrl(id)
+      const file = await ctx.db.system.get(id)
+      if (!url || !file) continue
+      const row = await ctx.db.query("askAIImages").withIndex("by_storage", (q) => q.eq("storageId", id)).first()
+      attachments.push({ url, contentType: baseContentType(file.contentType), ...(row?.name ? { name: row.name } : {}) })
+    }
     return {
+      ...(attachments.length ? { attachments } : {}),
       turnId: turn._id,
       threadId: turn.threadId,
       ownerSubject: turn.ownerSubject,
@@ -646,6 +801,8 @@ export const claimQueuedTurn = internalMutation({
       ...(turn.model ? { model: turn.model } : {}),
       ...(turn.aaveData === false ? { aaveData: false } : {}),
       ...(turn.memory ? { memory: true } : {}),
+      // Asked in Sandbox: the chain's market rows are not the Sandbox's markets.
+      ...(turn.sandboxSnapshot && turn.sandboxSnapshot.source !== "wallet" ? { sandbox: true } : {}),
     }
   },
 })
@@ -658,6 +815,8 @@ export const timeoutRunningTurn = internalMutation({
     await recordTurnOutcome(ctx, turn, "timed_out")
     await ctx.db.patch(turnId, { status: "failed", timeoutOutcome: "timed_out", updatedAt: Date.now() })
     await discardStrayAssistantMessage(ctx, turn.threadId)
+    // A message that got no reply never counts against the day's allowance (23 Dec review: 2 of 7 used quota unanswered).
+    await refundAskAIMessage(ctx, turn.ownerSubject)
     await scheduleNextQueuedTurn(ctx, turn.threadId)
     return true
   },
@@ -682,7 +841,7 @@ export const turnQueue = query({
         ctx.db
           .query("askAITurns")
           .withIndex("by_thread_status_created", (q) => q.eq("threadId", threadId).eq("status", "queued"))
-          .take(10),
+          .take(QUEUED_TURNS_READ_LIMIT),
         ctx.db
           .query("askAITurns")
           .withIndex("by_thread_status_created", (q) => q.eq("threadId", threadId).eq("status", "running"))
@@ -718,6 +877,7 @@ export const cancelQueuedTurn = mutation({
     if (turn.budgetReservationId) await releaseUnstartedReservation(ctx, turn.budgetReservationId)
     await recordTurnOutcome(ctx, turn, "cancelled")
     await ctx.db.patch(turnId, { status: "cancelled", timeoutOutcome: "cancelled", updatedAt: Date.now() })
+    await refundAskAIMessage(ctx, turn.ownerSubject)
     await scheduleNextQueuedTurn(ctx, turn.threadId)
   },
 })
@@ -729,10 +889,10 @@ export const retryFailedTurn = mutation({
     if (!turn) throw new Error("Ask AI turn not found")
     const ownerSubject = await requireOwnerSubject(ctx)
     if (turn.ownerSubject !== ownerSubject || turn.status !== "failed") throw new Error("Ask AI turn cannot be retried")
-    // Same atomic cost gate as enqueue/begin — retries must not bypass daily/token/concurrent caps.
+    // Same gate as enqueue: a retry is a message (bot guard and the 50 a day), and waits for a slot like any turn.
     const budgetReservationId = await enforceAskAICostGate(ctx, ownerSubject, {
-      enforceBurst: true,
-      enforceConcurrent: true,
+      // A retry counts toward the bot guard's pace, never its repeated-text rule: Retry after a failure repeats the words.
+      message: { text: "", hasImages: false },
     })
     await ctx.db.patch(turnId, {
       status: "queued",
@@ -844,6 +1004,8 @@ export const completeGeneratedTurn = internalMutation({
             asOf: v.optional(v.number()),
           }),
         ),
+        // Typed widgets shown under the answer; today the CoinGecko price chart (lib/askAI/widgets.ts).
+        widgets: v.optional(v.array(priceChartWidgetValidator)),
         // Deterministic mode-run (Risk / Stress / Returns), stored structurally like
         // financialResults.payload. Only written when the mode-runs flag is on.
         modeRun: v.optional(v.any()),
@@ -871,7 +1033,8 @@ export const completeGeneratedTurn = internalMutation({
       await ctx.db.insert("askAIMessageParts", {
         threadId: turn.threadId,
         messageId: assistantMessageId,
-        parts: richParts,
+        // The model that wrote the answer: the input's status row names it (Josue, 23 Dec).
+        parts: { ...richParts, model },
         createdAt: Date.now(),
       })
     const existingUsage = await ctx.db
@@ -942,9 +1105,9 @@ export const failTurn = internalMutation({
 
 // A failed answer gives its daily message back (capped at the limit) so a broken reply never uses up quota.
 async function refundAskAIMessage(ctx: MutationCtx, ownerSubject: string) {
-  const current = await askAIRateLimiter.getValue(ctx, "perSubjectDaily", { key: ownerSubject })
+  const current = await currentMessagesWindow(ctx, ownerSubject, Date.now())
   if (current.value + 1 > ASK_AI_CONFIG.limits.messagesPerDay) return
-  await askAIRateLimiter.limit(ctx, "perSubjectDaily", { key: ownerSubject, count: -1 })
+  await askAIRateLimiter.limit(ctx, MESSAGES_DAILY, { key: ownerSubject, count: -1 })
 }
 
 const FEEDBACK_CATEGORIES = [
@@ -1049,9 +1212,9 @@ function cleanThreadTitle(value: string) {
 }
 
 /**
- * Deletes one chat when its owner asks for it: the thread row, its messages (the agent component), its rich parts and
- * its finished turns. Usage rows stay, as the quota is counted from them. The app never calls this by itself: chats
- * are kept whatever the Memory switch says (17 Dec 2026).
+ * Removes one chat for its owner: it disappears from their list, search and links, but nothing is erased. The thread,
+ * its messages, rich parts, turns and images all stay stored as a record (Josue, 22 Dec 2026: deleted and archived
+ * chats are kept to study from).
  */
 export const forget = mutation({
   args: { threadId: v.string() },
@@ -1062,12 +1225,8 @@ export const forget = mutation({
       .withIndex("by_thread_status_created", (q) => q.eq("threadId", threadId).eq("status", "running"))
       .first()
     if (busy) return { forgotten: false }
-    for (const part of await ctx.db.query("askAIMessageParts").withIndex("by_thread", (q) => q.eq("threadId", threadId)).take(500))
-      await ctx.db.delete(part._id)
-    for (const turn of await ctx.db.query("askAITurns").withIndex("by_thread_status_created", (q) => q.eq("threadId", threadId)).take(500))
-      await ctx.db.delete(turn._id)
-    await ctx.db.delete(thread._id)
-    await ctx.runMutation(components.agent.threads.deleteAllForThreadIdAsync, { threadId })
+    const now = Date.now()
+    await ctx.db.patch(thread._id, { status: "deleted", deletedAt: now, updatedAt: now })
     return { forgotten: true }
   },
 })
@@ -1130,6 +1289,37 @@ export const settleBudgetReservation = internalMutation({
   },
 })
 
+/**
+ * How many of a guest's messages today have already been counted on a wallet, so a repeated claim never counts one
+ * twice. A tally, not a limit: its rate only has to stay above any day's count. Same 00:00 UTC day as the daily count.
+ */
+const GUEST_CARRIED = "guestMessagesCarried"
+const GUEST_CARRY_TALLY = 1_000_000
+const guestCarryTally = new RateLimiter(components.rateLimiter, {
+  [GUEST_CARRIED]: { kind: "fixed window", rate: GUEST_CARRY_TALLY, period: 24 * 60 * 60 * 1_000, start: 0 },
+})
+
+/**
+ * A guest's messages today count toward the wallet's daily messages once the guest connects that wallet: asking as a
+ * guest and then connecting never gives a second day's worth (23 Dec review). Only what was not carried before is
+ * added, and never past the wallet's day. Returns how many were added.
+ */
+export async function carryGuestMessages(ctx: MutationCtx, guestSubject: string, wallet: string, now = Date.now()): Promise<number> {
+  const limit = ASK_AI_CONFIG.limits.messagesPerDay
+  const guest = await currentMessagesWindow(ctx, guestSubject, now)
+  const usedToday = Math.max(0, Math.min(limit, Math.round(limit - guest.value)))
+  if (usedToday === 0) return 0
+  const tally = await guestCarryTally.getValue(ctx, GUEST_CARRIED, { key: guestSubject })
+  const alreadyCarried = Math.max(0, Math.round(GUEST_CARRY_TALLY - calculateRateLimit(tally, tally.config, now).value))
+  const toCarry = usedToday - alreadyCarried
+  if (toCarry <= 0) return 0
+  await guestCarryTally.limit(ctx, GUEST_CARRIED, { key: guestSubject, count: toCarry })
+  const walletLeft = Math.max(0, Math.floor((await currentMessagesWindow(ctx, wallet, now)).value))
+  const count = Math.min(toCarry, walletLeft)
+  if (count > 0) await askAIRateLimiter.limit(ctx, MESSAGES_DAILY, { key: wallet, count })
+  return count
+}
+
 /** Prefix of the subject a guest Ask AI session carries (`ask-guest:<uuid>`). */
 const GUEST_SUBJECT_PREFIX = "ask-guest:"
 const GUEST_SUBJECT_MAX = 200
@@ -1162,6 +1352,8 @@ export const claimGuestThreads = mutation({
     }
     const expected = await hmacHex(secret, `${guestSubject}.${wallet}.${expiresAt}`)
     if (!safeEqual(proof.toLowerCase(), expected)) throw codedError("ASK_AI_CLAIM_INVALID: the claim proof does not match.")
+    // The guest's messages today now count on the wallet's day (only those not counted before: every call is safe).
+    await carryGuestMessages(ctx, guestSubject, wallet, now)
 
     let budget = CLAIM_BATCH
     let moved = 0

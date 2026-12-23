@@ -72,10 +72,12 @@ describe("loop markets from services/convex", () => {
     expect(market.collateralFactor).toBe(0.8)
     expect(market.maxLeverage).toBeCloseTo(5, 9)
     expect(market.minHealthFactor).toBe(LOOP_PROTOCOL_MIN_HEALTH_FACTOR)
-    // Quoted at the Smart Loop's target health factor 1.10: L = 1 / (1 − 0.8 / 1.1) = 3.667, so swap fees on 3.667x
-    // the equity minus interest on 2.667x: 0.08 × 3.667 − 0.05 × 2.667 = 0.16, above the pool's own 8%.
-    expect(market.targetLeverage).toBeCloseTo(1 / (1 - 0.8 / 1.1), 9)
-    expect(market.netApyAtMax).toBeCloseTo(0.16, 9)
+    // Quoted at the Smart Loop's target health factor 1.10: L = 1 / (1 − 0.8 / 1.1) = 3.667, floored to the 3.66× the
+    // row and the action's slider show (R2#20), so swap fees on 3.66x the equity minus interest on 2.66x:
+    // 0.08 × 3.66 − 0.05 × 2.66 = 0.1598, above the pool's own 8%.
+    expect(market.targetLeverage).toBe(3.66)
+    // The pool's 8% fee APR earns as an APY (8.33%); the borrow rate is already an APY.
+    expect(market.netApyAtMax).toBeCloseTo(Math.expm1(0.08) * 3.66 - 0.05 * 2.66, 9)
     expect(market.availableLiquidityUsd).toBeNull()
     expect(market.liquidationThreshold).toBeUndefined()
     expect(market.tickLower).toBe(-100)
@@ -258,7 +260,7 @@ describe("loop market detail", () => {
   it("builds the page from loop.market without inventing figures", () => {
     const detail = buildLoopMarketDetail(detailDoc, "usdc")!
     expect(detail.cashflow).toEqual({
-      swapFeeApr: 0.075,
+      swapFeeApr: expect.closeTo(Math.expm1(0.075), 10),
       borrowApr: 0.05,
       donationsUsd30d: 300,
       swapFeesUsd30d: null,
@@ -267,17 +269,17 @@ describe("loop market detail", () => {
     expect(detail.transactions).toEqual([
       expect.objectContaining({
         kind: "loop",
-        amountLabel: "2,500 USDC",
+        amountLabel: "2,500.00 USDC",
         amountUsd: 2_500,
         tokenSymbol: "USDC",
-        walletLabel: "0x0000…00a7",
+        walletLabel: "0x0000…00A7", // checksum case (T15)
         txHash: `0x${"ab".repeat(32)}`,
       }),
     ])
     // The GHO page covers the same pool: the USDC loop shows in USDC, from the server's debt token.
     const usdcLoop = { ...detailDoc.recentExecutions[0]!, debtSymbol: "USDC", debtDecimals: 6 }
     expect(buildLoopMarketDetail({ ...detailDoc, recentExecutions: [usdcLoop] }, "gho")!.transactions).toEqual([
-      expect.objectContaining({ amountLabel: "2,500 USDC", tokenSymbol: "USDC", amountUsd: 2_500 }),
+      expect.objectContaining({ amountLabel: "2,500.00 USDC", tokenSymbol: "USDC", amountUsd: 2_500 }),
     ])
     // A row stored before executions named their reserve has no known token: it is left out, not shown as GHO.
     const { reserveId: _reserveId, ...unnamed } = detailDoc.recentExecutions[0]!
@@ -286,15 +288,17 @@ describe("loop market detail", () => {
     const t = (key: string) => key
     expect(buildLoopQuickStats(detail, t, (usd) => `$${usd}`).map((stat) => stat.value)).toEqual([
       "$1000000",
-      "8.00%",
-      "7.50%",
+      "8.33%",
+      "7.79%",
       "$12",
     ])
     // L10: the market's size has the Lend pages' name, and Borrow APY is left to the debt asset group.
     expect(buildLoopQuickStats(detail, t, (usd) => `$${usd}`)[0]?.label).toBe("Total Deposits")
-    expect(buildLoopMarketRates(detail, t).map((stat) => stat.id)).toEqual(["maxLtv", "maxLeverage", "netApyAtMax", "feeType"])
-    // The fee mode reads as words; without a reported fee the mode stands alone.
-    expect(buildLoopMarketRates(detail, t).find((stat) => stat.id === "feeType")?.value).toBe("Stable fee")
+    // R2#11: without a reported fee the Swap fee row is left out, never the mode alone ("Volatile fee").
+    expect(buildLoopMarketRates(detail, t).map((stat) => stat.id)).toEqual(["maxLtv", "leverage", "netApyAtMax"])
+    expect(
+      buildLoopMarketRates({ ...detail, feeConfig: { optimalFeeE6: "100" } }, t).find((stat) => stat.id === "feeType")?.value,
+    ).toBe("Stable fee 0.01%")
     expect(loopFeeModeLabel("stable", t, { optimalFeeE6: "100" })).toBe("Stable fee 0.01%")
     expect(loopFeeModeLabel("volatile", t, { restingSpreadE6: "6000" })).toBe("Volatile fee 0.30%")
     expect(buildLoopQuickStats(detail, t, (usd) => `$${usd}`).find((stat) => stat.id === "donations24h")?.label).toBe(
@@ -311,7 +315,7 @@ describe("loop market detail", () => {
       { id: "utilization", label: "Utilization", value: "71.55%" },
       { id: "supplyApy", label: "Supply APY", value: "5.30%" },
       { id: "rewardsApy", label: "Rewards APY", value: "—" },
-      { id: "borrowApy", label: "Borrow APR", value: "—" },
+      { id: "borrowApy", label: "Borrow APY", value: "—" },
     ])
     expect(stats.map((stat) => stat.id)).toEqual(["price", "available", "totalSupplied"])
     expect(stats[1]).toMatchObject({ label: "Available to borrow", tooltip: expect.stringContaining("Spoke lends") })
@@ -333,8 +337,9 @@ describe("loopHeadline", () => {
     expect(blue.netApy).toBeCloseTo(0.9378, 4)
     // Fees below the borrow rate: the loop still offers its safe leverage, and its Net APY there reads negative.
     const thin = loopHeadline(0.03, 0.0531, 0.85, "blue-chip", 6.67)
-    const L = 1 / (1 - 0.85 / 1.2)
-    expect(thin.targetLeverage).toBeCloseTo(L, 9)
+    // The leverage the row and the slider show: two decimals, floored inside the target health factor (R2#20).
+    const L = Math.floor((1 / (1 - 0.85 / 1.2)) * 100) / 100
+    expect(thin.targetLeverage).toBe(L)
     expect(thin.netApy).toBeCloseTo(0.03 * L - 0.0531 * (L - 1), 9)
     expect(thin.netApy).toBeLessThan(0)
   })

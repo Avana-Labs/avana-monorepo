@@ -3,7 +3,7 @@ import { snapshotClient, type SnapshotClient } from "@sandbox/app/lib/sandbox-da
 import { api } from "@sandbox/app/lib/sandbox-engine/_generated/api"
 import type { MultiplyConvexSnapshot } from "@sandbox/app/lib/multiply-system/market-hydration"
 import type { MultiplyTokenParameterRow } from "@sandbox/app/lib/multiply-system/read-model"
-import { reportServerFetchFailure, reportServerFetchSuccess } from "@sandbox/app/lib/detail-page/report-server-fetch-failure"
+import { reportServerFetchFailure } from "@sandbox/app/lib/detail-page/report-server-fetch-failure"
 
 /**
  * Server-side Convex fetchers for the multiply detail page + list. Every fetcher degrades to
@@ -29,14 +29,8 @@ const convexClient = (): SnapshotClient | null => snapshotClient
 export async function fetchMultiplyDetailHydration(slug: string, route?: string) {
   const client = convexClient()
   if (!client) return null
-  const startedAt = Date.now()
   try {
     const result = await client.query(api.detailHydration.getMultiplyDetail, { slug })
-    reportServerFetchSuccess(
-      "fetchMultiplyDetailHydration",
-      { product: "multiply", route, slug, query: "detailHydration.getMultiplyDetail" },
-      Date.now() - startedAt,
-    )
     return result
   } catch (error) {
     reportServerFetchFailure("fetchMultiplyDetailHydration", error, {

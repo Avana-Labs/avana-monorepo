@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { formatNumber } from "@/app/lib/currency/format"
-import { fixedDigits } from "@/app/lib/format"
+import { formatPercent, localizeFigureLabel } from "@/app/lib/format"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { resolveBorrowDetailMetricHelp } from "@/app/lib/borrow-detail/metric-help"
 import { useCurrency } from "@/app/lib/currency/use-currency"
@@ -43,7 +43,15 @@ export function humanBandRange(
     : { lower, upper, quote: token1Symbol, base: token0Symbol }
 }
 
-const pct = (value: number) => `${fixedDigits(value * 100, value * 100 >= 10 ? 0 : 1)}%`
+/**
+ * The band's liquidation bonus as the page's Protocol Parameters say it ("3.50% – 7.00%") when that range tops at the
+ * band's max bonus, else the band's max bonus, 2 decimals (R5#9: "7.0%" here read "3.50%–7.00%" there).
+ */
+export function bandLiquidationBonus(maxBonus: number, pageRange?: string | null): string {
+  const top = pageRange?.match(/(\d+(?:[.,]\d+)?)\s*%\s*$/)?.[1]
+  if (pageRange && top != null && Math.abs(Number.parseFloat(top.replace(",", ".")) - maxBonus * 100) < 0.005) return localizeFigureLabel(pageRange)
+  return formatPercent(maxBonus * 100)
+}
 
 const PILL_CLASS =
   "tap-area-y relative inline-flex h-8 items-center justify-center whitespace-nowrap rounded-full px-3 text-[13px] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -59,12 +67,18 @@ export function CollateralBandsSection({
   token0Symbol,
   token1Symbol,
   ownSlug,
+  keyStatisticsAddBands = false,
+  liquidationBonusRange,
 }: {
   bands: readonly CollateralBand[]
   token0Symbol: string
   token1Symbol: string
   /** The market of the wallet's own LP in this pair, pledged or not. */
   ownSlug?: string | null
+  /** The page's Key Statistics add every band (Borrow's pool page): the section says its figures are one band's. */
+  keyStatisticsAddBands?: boolean
+  /** The page's Protocol Parameters liquidation bonus ("3.50% – 7.00%"), shown here when it is this band's. */
+  liquidationBonusRange?: string | null
 }) {
   const { t } = useTranslation()
   const { compact } = useCurrency()
@@ -107,9 +121,10 @@ export function CollateralBandsSection({
       note: priceNote || undefined,
       noteTone: isInside === false ? "text-warning" : undefined,
     },
-    { label: "Max LTV", value: pct(band.ltv) },
-    { label: "Liquidation threshold", value: pct(band.liquidationThreshold) },
-    { label: "Liquidation bonus", value: pct(band.liquidationBonus) },
+    // Protocol Parameters' precision, 2 decimals (R2#19: "73.5%" here read "76.50%" there).
+    { label: "Max LTV", value: formatPercent(band.ltv * 100) },
+    { label: "Liquidation threshold", value: formatPercent(band.liquidationThreshold * 100) },
+    { label: "Liquidation bonus", value: bandLiquidationBonus(band.liquidationBonus, liquidationBonusRange) },
   ]
   const named = tiers.filter((entry) => entry !== "")
 
@@ -134,7 +149,7 @@ export function CollateralBandsSection({
                   entry === tier ? "border-brand bg-brand/5 text-foreground ring-2 ring-brand/15" : "text-muted-foreground hover:bg-muted/60",
                 )}
               >
-                {entry}
+                {localizeFigureLabel(entry)}
               </button>
             ))}
           </div>
@@ -144,8 +159,12 @@ export function CollateralBandsSection({
         <p className={SECTION_COUNT_CLASS}>
           {named.length > 1
             ? t("Only these fee tiers can be pledged")
-            : t("Only the {tier} fee tier can be pledged").replace("{tier}", named[0]!)}
+            : t("Only the {tier} fee tier can be pledged").replace("{tier}", localizeFigureLabel(named[0]!))}
         </p>
+      ) : null}
+      {/* Key Statistics add every band; these figures are the one picked (crvUSD / USDC read $65.8M above $22.4M). */}
+      {keyStatisticsAddBands && bands.length > 1 ? (
+        <p className={SECTION_COUNT_CLASS}>{t("Figures for this range only. Key statistics add up every range and fee tier.")}</p>
       ) : null}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         {kinds.length > 1 ? (

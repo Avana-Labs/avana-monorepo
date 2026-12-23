@@ -1,5 +1,7 @@
 "use client"
 
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
+import { toolStepsFromParts } from "./components/ask-ai-tool-activity"
 import { AskAIProposalPanelCloseContext, AskAIProposalPanelContext, asProposal, type AskAIProposal } from "./components/ask-ai-action-proposal"
 import { AskAISidePanel } from "./components/ask-ai-side-panel"
 import { answerPendingProposal } from "./components/ask-ai-voice"
@@ -16,7 +18,10 @@ import {
 } from "@assistant-ui/react"
 import { useUIMessages } from "@convex-dev/agent/react"
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react"
+import type { FunctionArgs } from "convex/server"
 import type { Id } from "@/convex/_generated/dataModel"
+import type { AskAISentImage } from "./components/ask-ai-attachments"
+import { isPriceChartWidget } from "./components/ask-ai-price-chart-lazy"
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 import { AvanaIdentityContext } from "@/app/lib/avana-session/avana-sessions-context"
 import type { AskAIUsage } from "@/convex/lib/askAI/chatProtocol"
@@ -26,22 +31,82 @@ import { useIsSandbox } from "@/app/lib/network-mode/client"
 import {
   ASK_AI_SUGGESTIONS,
   AskAIThread,
+  type AskAIFileChip,
   type FriendlyAskAIError,
+  isOverAskAILimit,
   toFriendlyAskAIError,
 } from "./components/ask-ai-thread"
 import { AskAIThreadList } from "./components/ask-ai-thread-list"
-import { ASK_AI_HAS_CHATS_KEY, AskAILoadingBody } from "./components/ask-ai-skeleton"
+import { currentAskAIQuota } from "./components/ask-ai-quota-card"
+import { ASK_AI_HAS_CHATS_KEY, AskAILoadingBody, resetAskAILoadingClock } from "./components/ask-ai-skeleton"
 import { ASK_AI_MAIN_CLASS } from "./components/ask-ai-frame"
 import { buildAaveCard } from "./components/ask-ai-aave-card"
 import { formatActionUsd } from "@/app/lib/action-system/formatters"
+import { fixedDigits, formatMultiple, formatPercent, formatTokenAmount } from "@/app/lib/format"
 import { ASK_AI_AMOUNT_MASK, type AskAIFinancialResult } from "./components/ask-ai-financial-result-card"
 import { useOptionalDisplayPreferences } from "@/app/components/display-preferences"
-import { AskAIMessagePartsSubscriber, type AskAIMessagePartsRow } from "./message-parts-subscriber"
-import { askAiModeRunsEnabled } from "@/convex/lib/askAI/config"
+import {
+  AskAIMessageImagesSubscriber,
+  AskAIMessagePartsSubscriber,
+  type AskAIMessageImagesRow,
+  type AskAIMessagePartsRow,
+} from "./message-parts-subscriber"
+import { ASK_AI_CONFIG, askAiModeRunsEnabled } from "@/convex/lib/askAI/config"
 import { shouldBuildModeRunForTurn, type AskAiRun } from "@/convex/lib/askAI/modeRun"
 import { portfolioCardFor } from "@/convex/lib/askAI/cardPolicy"
 import type { SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
-import { SandboxPortfolioSnapshotSource, snapshotForOlderBackend, snapshotWhenRead } from "./sandbox-portfolio-snapshot"
+import {
+  SandboxPortfolioSnapshotSource,
+  positionsStillLoading,
+  snapshotBeforeMarkets,
+  snapshotForOlderBackend,
+  snapshotWhenRead,
+} from "./sandbox-portfolio-snapshot"
+import { chainMarketRows, sandboxMarketRows } from "./sandbox-market-rows"
+import { applySandboxCheckinChanges, sandboxCheckinRows } from "./ask-ai-sandbox-checkins"
+import { borrowApyPct, formatLtvPct, riskPremiumRangeLabel } from "@/app/lib/borrow-market-rows"
+
+// The send mutation's args, the question's images (`imageStorageIds`, any number) included.
+type EnqueueTurnArgs = FunctionArgs<typeof api.askAI.enqueueTurn>
+
+/** The reads the Borrow, Earn and Loop pages subscribe to, fetched once per question on Ask AI's own client. */
+const backendClient = async () => (await import("./ask-ai-convex-boundary")).askAIBackendClient()
+const CHAIN_MARKET_READS = {
+  list: async () => (await (await backendClient())?.query(api.markets.listMarketSnapshots, {})) ?? [],
+  loops: async () => (await (await backendClient())?.query(api.loop.markets, {})) ?? [],
+}
+
+/** What a backend from before a field says when it is sent one; production hides its validator behind "Server Error". */
+const OLDER_BACKEND = /sandboxSnapshot|activity|memory|source|umbrella|walletLps|walletLpTotals|markets|notReadYet|timeZone|marketId|assetId|ArgumentValidationError|Server Error/
+
+/**
+ * Whether a refused send is asked again with an older, plainer shape. The backend's own answer about the message
+ * (a ConvexError: too long, rate limited, an archived chat, the day's messages used) is the same for every shape, so it
+ * is never asked again (G1, 22 Dec: an over-long message failed six times). A snapshot over its bounds is the one such
+ * answer an older, smaller shape can still pass.
+ */
+export function retriesWithOlderShape(error: unknown): boolean {
+  const data = (error as { data?: unknown } | null | undefined)?.data
+  if (data !== undefined && data !== null) {
+    const message = typeof data === "object" ? (data as { message?: unknown }).message : data
+    return typeof message === "string" && message.startsWith("Sandbox snapshot is invalid")
+  }
+  return OLDER_BACKEND.test(String(error))
+}
+
+/** Whether this device has had chats (set by the page once its list loads); blocked storage reads as none. */
+function hasStoredChats(): boolean {
+  try {
+    return Boolean(window.localStorage.getItem(ASK_AI_HAS_CHATS_KEY))
+  } catch {
+    return false
+  }
+}
+
+/** The note a message over the server's limit gets instead of being sent. */
+function tooLongMessage(): string {
+  return `Messages can be up to ${ASK_AI_CONFIG.maxInputCharacters.toLocaleString("en-US")} characters. Shorten this one and send it again.`
+}
 
 type PendingTurn = {
   id: string
@@ -50,10 +115,73 @@ type PendingTurn = {
   prompt: string
   startedAt: number
   error?: FriendlyAskAIError
+  /** The images sent with the question, as local URLs, for its bubble until the saved message shows them. */
+  images?: string[]
+  /** Its other files (a PDF, a document…), as chips with local URLs, likewise. */
+  files?: AskAIFileChip[]
+}
+
+/** Whether a row of askAI.messageImages is an image (rows from before other files came carry an image type). */
+function isImageRow(image: Record<string, unknown>): boolean {
+  return typeof image.contentType !== "string" || image.contentType.startsWith("image/")
+}
+
+/**
+ * Each question's image URLs from askAI.messageImages, by its saved message id. A pruned file (url null) is left out;
+ * a row of another shape is ignored, and so is a file that is not an image (messageFileChips).
+ */
+export function messageImageUrls(rows: readonly unknown[]): Map<string, string[]> {
+  const byMessage = new Map<string, string[]>()
+  for (const row of rows) {
+    const r = asObject(row)
+    if (typeof r.promptMessageId !== "string" || !Array.isArray(r.images)) continue
+    const urls = r.images.flatMap((image) => {
+      const file = asObject(image)
+      const url = file.url
+      return isImageRow(file) && typeof url === "string" && /^https?:/.test(url) ? [url] : []
+    })
+    if (urls.length) byMessage.set(r.promptMessageId, urls)
+  }
+  return byMessage
+}
+
+/** Each question's other files (a PDF, a document, text…) from askAI.messageImages, as chips with their names. */
+export function messageFileChips(rows: readonly unknown[]): Map<string, AskAIFileChip[]> {
+  const byMessage = new Map<string, AskAIFileChip[]>()
+  for (const row of rows) {
+    const r = asObject(row)
+    if (typeof r.promptMessageId !== "string" || !Array.isArray(r.images)) continue
+    const files = r.images.flatMap((image) => {
+      const file = asObject(image)
+      const { url, name } = file
+      return !isImageRow(file) && typeof url === "string" && /^https?:/.test(url)
+        ? [{ url, name: typeof name === "string" && name ? name : "File" }]
+        : []
+    })
+    if (files.length) byMessage.set(r.promptMessageId, files)
+  }
+  return byMessage
+}
+
+/**
+ * A saved user message's images as `file` parts with an image type. askAI.enqueueTurn saves the question as text
+ * only, so today they come from askAI.messageImages (`messageImageUrls`); this reads them should a message carry any.
+ */
+export function userImageUrls(parts: unknown): string[] {
+  if (!Array.isArray(parts)) return []
+  return parts.flatMap((part) => {
+    const p = asObject(part)
+    const url = typeof p.url === "string" ? p.url : ""
+    const type = typeof p.mediaType === "string" ? p.mediaType : ""
+    return p.type === "file" && type.startsWith("image") && /^(https:|http:|blob:|data:image\/)/.test(url) ? [url] : []
+  })
 }
 
 // Lane B persists these; Lane C only reads them and never fabricates fields
 // that are absent.
+/** From this width both side panels start open; narrower, they wait for their toggles. */
+const ASK_AI_PANELS_OPEN_QUERY = "(min-width: 1440px)"
+
 type PersistedRichParts = {
   tool?: { name: string; query: string; request: string; result: string }
   retrievalChunks?: Array<{ title: string; locator: string; text: string; score?: number }>
@@ -61,9 +189,13 @@ type PersistedRichParts = {
   visual?: { kind?: "aave_apy"; label: string; value: string; points: number[]; delta?: string }
   financialResults?: Array<{ kind?: string; dataProvenance?: string; payload: unknown }>
   modeRun?: AskAiRun
+  /** Typed widgets under the answer; today CoinGecko price charts (askAI.completeGeneratedTurn `widgets`). */
+  widgets?: unknown[]
   /** Figures in the answer that the data it read does not account for. */
   unverifiedFigures?: string[]
   usage?: AskAIUsage
+  /** The model that wrote the answer (askAI.completeGeneratedTurn). */
+  model?: string
 }
 
 type AskAIMetric = AskAIFinancialResult["metrics"][number]
@@ -83,7 +215,7 @@ const maskAmount = (text: string | null, hidden: boolean): string | null =>
 
 const pct = (ratio: unknown): string | null =>
   typeof ratio === "number" && Number.isFinite(ratio)
-    ? `${(ratio * 100).toLocaleString("en-US", { maximumFractionDigits: 1 })}%`
+    ? formatPercent(ratio * 100)
     : null
 
 // Health factor: null means no debt (effectively infinite); undefined/NaN → omit the metric.
@@ -91,34 +223,84 @@ const healthFactor = (value: unknown): string | null =>
   value === null
     ? "∞"
     : typeof value === "number" && Number.isFinite(value)
-      ? value.toLocaleString("en-US", { maximumFractionDigits: 2 })
+      ? // Two decimals in the viewer's digits, as the Portfolio and the panel beside it write a health factor ("1.80").
+        fixedDigits(value, 2)
       : null
 
-/** $20.3M, $6.6K, $499.97: the short figures the app's market lists show. */
-/** Compact steps, largest first. Written out so every Node and browser prints the same text ($101M, $2.5B). */
-const COMPACT_STEPS = [
-  { divisor: 1e12, suffix: "T" },
-  { divisor: 1e9, suffix: "B" },
-  { divisor: 1e6, suffix: "M" },
-  { divisor: 1e3, suffix: "K" },
-] as const
 
-const formatCompactUsd = (value: unknown): string | null => {
+/** False until /ask first opens after a page load; true after, while the app stays loaded. */
+let askOpenedSinceLoad = false
+
+/**
+ * The chat this tab had open on a network, kept apart per network so a return to Ask AI on Sepolia never opens a
+ * Sandbox chat. A page load or reload that lands on /ask forgets them all, once, on both networks alike: the page
+ * mounting again during the same load (the loading frame, React's dev double run) found the chat still saved and
+ * reopened it in Sandbox only (23 Dec review: reloading /ask reopened the last chat, a finding fixed before).
+ */
+export function askActiveThreadKey(network: "sandbox" | "sepolia"): string {
+  return `${ACTIVE_THREAD_STORAGE_KEY}.${network}`
+}
+
+export function storedActiveThread(network: "sandbox" | "sepolia"): string | null {
+  try {
+    if (!askOpenedSinceLoad) {
+      askOpenedSinceLoad = true
+      if (landedOnAsk())
+        for (const key of [ACTIVE_THREAD_STORAGE_KEY, askActiveThreadKey("sandbox"), askActiveThreadKey("sepolia")])
+          window.sessionStorage.removeItem(key)
+    }
+    // A tab from before the per-network keys kept one; a chat of the other network is closed once the list loads.
+    return window.sessionStorage.getItem(askActiveThreadKey(network)) ?? window.sessionStorage.getItem(ACTIVE_THREAD_STORAGE_KEY)
+  } catch {
+    return null
+  }
+}
+
+/** For tests: the next mount reads as the first after a page load. */
+export function resetAskLandingForTests(): void {
+  askOpenedSinceLoad = false
+}
+
+/** Whether this page load (a visit or a reload, not Back) opened /ask itself. */
+function landedOnAsk(): boolean {
+  const entry = window.performance?.getEntriesByType?.("navigation")?.[0] as PerformanceNavigationTiming | undefined
+  if (!entry || entry.type === "back_forward") return false
+  try {
+    return new URL(entry.name).pathname.startsWith("/ask")
+  } catch {
+    return false
+  }
+}
+
+/** A table without the figure columns no row has ("—" all the way down); the name and the first figure always stay. */
+function withoutEmptyColumns<R extends { cells: string[] }>(columns: string[], rows: R[]): [string[], R[]] {
+  // A column no row has a figure for is left out ("No data" down a whole TVL column, 23 Dec review).
+  const kept = columns.map((_, index) => index < 2 || rows.some((row) => row.cells[index] !== "—" && row.cells[index] !== "No data"))
+  return [columns.filter((_, index) => kept[index]), rows.map((row) => ({ ...row, cells: row.cells.filter((_, index) => kept[index]) }))]
+}
+
+/**
+ * Two decimals in the viewer's digits and currency, as the market lists ("$32.00K → $29.90K" read alike, L7): to the cent
+ * under $10,000, compact from there. `_oneDecimal` is kept for callers; every compact figure has two decimals now.
+ */
+const formatCompactUsd = (value: unknown, _oneDecimal = false): string | null => {
   if (typeof value !== "number" || !Number.isFinite(value)) return null
-  const abs = Math.abs(value)
-  if (abs < 10_000) return formatActionUsd(value, { exact: true })
-  // 999,960 rounds to 1000.0K: read it as 1M, one step up.
-  let index = COMPACT_STEPS.findIndex((candidate) => abs >= candidate.divisor)
-  if (index > 0 && Number((abs / COMPACT_STEPS[index].divisor).toFixed(1)) >= 1000) index -= 1
-  const step = COMPACT_STEPS[index]
-  const digits = (abs / step.divisor).toFixed(1).replace(/\.0$/, "")
-  return `${value < 0 ? "-" : ""}$${digits}${step.suffix}`
+  if (Math.abs(value) < 10_000) return formatActionUsd(value, { exact: true })
+  return formatActionUsd(value, { compact: true })
+}
+
+/** A stress row's pair: it leads the name ("ETH / GHO · Blue-chip Loop"); a backend from before 23 Dec put it last. */
+function stressPairOf(where: string): string {
+  const parts = where.split("·")
+  return parts.find((part) => part.includes("/")) ?? parts[0] ?? ""
 }
 
 /** A market label's tokens for its icons: "USDC / WETH" → ["USDC", "WETH"], "GHO" → ["GHO"]. */
 export function marketIcons(label: string): string[] {
   return label
     .split("·")[0]!
+    // A weighted pool's weights are not tokens: "80/20 AURA/WETH" drew WETH alone (22 Dec localhost stress test).
+    .replace(/^\s*\d{1,2}\s*\/\s*\d{1,2}\s+/, "")
     .split(/[/-]/)
     .map((part) => part.trim().split(/\s+/)[0] ?? "")
     .filter((symbol) => /^[A-Za-z][A-Za-z0-9.]{1,11}$/.test(symbol))
@@ -129,8 +311,8 @@ export function marketIcons(label: string): string[] {
 function marketHref(market: Record<string, unknown>): string | undefined {
   const slug = typeof market.slug === "string" && /^[a-z0-9:_-]+$/i.test(market.slug) ? market.slug : null
   if (!slug) return undefined
-  if (market.scope === "lend") return `/lend/markets/${slug}`
-  if (market.scope === "pool") return `/borrow/markets/${slug}`
+  if (market.scope === "lend") return `/earn/assets/${slug}`
+  if (market.scope === "pool") return `/borrow/collateral/${slug}`
   if (market.scope === "asset") return `/borrow/assets/${slug}`
   return undefined
 }
@@ -191,7 +373,7 @@ export function buildFinancialCard(
   // Settings → Hide balances: the wallet's own amounts read as dots, as on Portfolio. Market figures (TVL, prices),
   // health factors and rates stay. Every wallet card below formats its money with these two.
   const usd = (value: unknown) => maskAmount(formatUsd(value), hideAmounts)
-  const compactUsd = (value: unknown) => maskAmount(formatCompactUsd(value), hideAmounts)
+  const compactUsd = (value: unknown, oneDecimal = false) => maskAmount(formatCompactUsd(value, oneDecimal), hideAmounts)
   const p = asObject(payload)
   if (p.walletRequired === true) return null
   const asOf = typeof p.asOf === "number" && p.asOf > 0 ? p.asOf : undefined
@@ -249,32 +431,41 @@ export function buildFinancialCard(
       }
       // Equity, not gross exposure, so these rows add up to the Net value headline.
       const productRows = [
-        ["Lend", usd(t.lendNetValueUsd ?? canonicalFromRows.lend ?? t.lendNetUsd ?? t.lendUsd)],
+        ["Earn", usd(t.lendNetValueUsd ?? canonicalFromRows.lend ?? t.lendNetUsd ?? t.lendUsd)],
         ["Borrow", usd(t.borrowNetValueUsd ?? canonicalFromRows.borrow ?? t.borrowNetUsd ?? t.borrowUsd)],
+        // A loop's equity is its own row, as on the Portfolio: never inside Borrow.
+        ["Loop", usd(t.loopNetValueUsd)],
         ["Umbrella", usd(t.umbrellaNetValueUsd)],
         ["Liquid", usd(t.liquidNetValueUsd ?? canonicalFromRows.liquid ?? t.liquidNetUsd ?? t.liquidUsd)],
       ].flatMap(([product, value], index) => (value ? [{ id: `product-${index}`, cells: [product ?? "", value] }] : []))
       // A payload that names its positions (the wallet's live read) lists them, each with its token icons, as the
       // Portfolio does (17 Dec: "Analyze my positions" answered in plain text only).
+      // Each position's own rate, as the Portfolio shows it: APY on deposits, stakes and Loops, APR on debt (23 Dec QA:
+      // the card had no rate at all).
+      const ratePct = (value: unknown, unit: "APY") =>
+        typeof value === "number" && Number.isFinite(value) ? `${formatPercent(value)} ${unit}` : null
+      const rateOf = (row: Record<string, unknown>) => ratePct(row.netApyPct ?? row.apyPct, "APY") ?? ratePct(typeof row.aprPct === "number" ? aprToApyPct(row.aprPct) : row.aprPct, "APY")
       const named = (rows: Record<string, unknown>[] | null, type: (row: Record<string, unknown>) => string, sign = 1) =>
         (rows ?? []).flatMap((row) => {
           const label = typeof row.symbol === "string" ? row.symbol : typeof row.pair === "string" ? row.pair : null
           const value = typeof row.valueUsd === "number" ? row.valueUsd : typeof row.collateralUsd === "number" ? row.collateralUsd - Number(row.debtUsd ?? 0) : null
-          return label && value != null && Number.isFinite(value) ? [{ label, type: type(row), value: sign * value }] : []
+          return label && value != null && Number.isFinite(value) ? [{ label, type: type(row), value: sign * value, rate: rateOf(row) }] : []
         })
-      const positions = [
-        ...named(rawLend, () => "Lend"),
+      const listed = [
+        ...named(rawLend, () => "Earn"),
         ...named((rawBorrow ?? []).filter((row) => row.state !== "debt"), (row) => (typeof row.venue === "string" ? `Collateral · ${row.venue}` : "Collateral")),
         ...named((rawBorrow ?? []).filter((row) => row.state === "debt"), () => "Debt", -1),
-        ...named(rowsFor("loops"), (row) => (typeof row.leverage === "number" ? `Loop · ${row.leverage.toFixed(2)}x` : "Loop")),
+        ...named(rowsFor("loops"), (row) => (typeof row.leverage === "number" ? `Loop · ${formatMultiple(row.leverage)}` : "Loop")),
         ...named(rowsFor("umbrella"), () => "Umbrella"),
         ...named(rawLiquid, () => "Wallet"),
-      ].map((row, index) => ({
+      ]
+      const withRates = listed.some((row) => row.rate)
+      const positions = listed.map((row, index) => ({
         id: `position-${index}`,
         icons: marketIcons(row.label.replace(/^.*·\s*/, "")),
-        cells: [row.label, row.type, usd(row.value) ?? ""],
+        cells: [row.label, row.type, ...(withRates ? [row.rate ?? "—"] : []), usd(row.value) ?? ""],
       }))
-      const health = typeof p.lowestHealthFactor === "number" && Number.isFinite(p.lowestHealthFactor) ? p.lowestHealthFactor.toFixed(2) : null
+      const health = typeof p.lowestHealthFactor === "number" && Number.isFinite(p.lowestHealthFactor) ? fixedDigits(p.lowestHealthFactor, 2) : null
       const metrics = [
         metricOf("Net value", usd(t.netValueUsd)),
         ...(positions.length ? [metricOf("Borrowed", usd(t.totalDebtUsd)), metricOf("Health factor", health)] : []),
@@ -283,7 +474,7 @@ export function buildFinancialCard(
         "portfolio",
         // Sandbox figures come from the tab's simulated positions (askAITools reads the turn's snapshot).
         p.simulated === true ? "Your Sandbox portfolio" : "Your Avana portfolio",
-        positions.length ? ["Position", "Type", "Value"] : ["Product", "Value"],
+        positions.length ? ["Position", "Type", ...(withRates ? ["Rate"] : []), "Value"] : ["Product", "Value"],
         positions.length ? positions : productRows,
         metrics,
       )
@@ -350,11 +541,11 @@ export function buildFinancialCard(
         const moved = positions.filter((row) => row.exposed === true)
         const rows = (moved.length ? moved : positions).map((row, index) => ({
           id: `stress-${index}`,
-          icons: marketIcons(String(row.where ?? "").split("·").pop() ?? ""),
+          icons: marketIcons(stressPairOf(String(row.where ?? ""))),
           cells: [
             String(row.where ?? "Position"),
             `${healthFactor(row.healthFactorBefore) ?? "∞"} → ${healthFactor(row.healthFactorAfter) ?? "∞"}`,
-            `${compactUsd(row.collateralUsd) ?? "$0.00"} → ${compactUsd(row.collateralAfterUsd) ?? "$0.00"}`,
+            `${compactUsd(row.collateralUsd, true) ?? "$0.00"} → ${compactUsd(row.collateralAfterUsd, true) ?? "$0.00"}`,
             row.liquidated === true
               ? "Liquidated"
               : typeof row.liquidationFallPct === "number"
@@ -397,15 +588,27 @@ export function buildFinancialCard(
       const markets = Array.isArray(p.markets) ? p.markets : []
       const pctApy = (value: unknown, suffix: string): string | null =>
         typeof value === "number" && Number.isFinite(value)
-          ? `${value.toLocaleString("en-US", { maximumFractionDigits: 2 })}%${suffix ? ` ${suffix}` : ""}`
+          ? `${formatPercent(value)}${suffix ? ` ${suffix}` : ""}`
           : null
+      // A rate with the green "+X%" its risk premium adds beside it, as the Borrow, Earn and Loop pages show it, or the
+      // range by collateral the Borrow list shows ("+0.51–2.54%", `riskPremiumRangeLabel`).
+      const withPremium = (rate: string | null, premium: unknown, range?: { min: unknown; max: unknown }): string | null => {
+        if (!rate) return rate
+        const rangeLabel =
+          range && typeof range.min === "number" && typeof range.max === "number"
+            ? riskPremiumRangeLabel({ minPct: range.min, maxPct: range.max })
+            : null
+        if (rangeLabel) return `${rate} ${rangeLabel}`
+        const added = typeof premium === "number" && premium >= 0.005 ? formatPercent(premium, { sign: true }) : null
+        return added ? `${rate} ${added}` : rate
+      }
       // Candidate rows come from BOTH the canonical Avana markets (which carry
       // supply/borrow APY + TVL) and the external provider snapshots/prices, so
       // an APY question isn't reduced to a lone token-price row when the lending
       // data lives in `markets`. Each row is scored so dedupe-by-symbol keeps the
       // most useful line: a rated market/pool beats an unrated one, which beats a
       // bare token-price row (price only, redundant with the chart).
-      type MarketRow = NonNullable<AskAIFinancialResult["rows"]>[number] & { symbol: string; score: number; isPrice: boolean }
+      type MarketRow = NonNullable<AskAIFinancialResult["rows"]>[number] & { symbol: string; score: number; isPrice: boolean; isEarn?: boolean }
       const candidates: MarketRow[] = []
       const NONE = "No data"
       const showRisk = providerData.some((entry) => {
@@ -419,8 +622,8 @@ export function buildFinancialCard(
           ? [
               pctApy(data.maxLtvPct, "") ?? NONE,
               pctApy(data.liquidationThresholdPct, "") ?? NONE,
-              typeof data.supplyCap === "number" ? data.supplyCap.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 1 }) : NONE,
-              typeof data.borrowCap === "number" ? data.borrowCap.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 1 }) : NONE,
+              typeof data.supplyCap === "number" ? formatTokenAmount(data.supplyCap, undefined, { compact: true }) : NONE,
+              typeof data.borrowCap === "number" ? formatTokenAmount(data.borrowCap, undefined, { compact: true }) : NONE,
               Array.isArray(data.eModes)
                 ? data.eModes
                     .map((mode) => String(asObject(mode).label ?? ""))
@@ -429,22 +632,105 @@ export function buildFinancialCard(
                 : NONE,
             ]
           : []
+      // The Sandbox's own markets (a Borrow row is one Spoke): each row's borrowed and draw cap, as the Hub asset page's
+      // Spoke distribution shows them. A single TVL column showed a Spoke's draw cap as its TVL (22 Dec localhost).
+      const spokeFigures = p.simulated === true && markets.some((entry) => typeof asObject(entry).kind === "string")
+      const NOT_APPLICABLE = "—"
+      // Two decimals, as the Spoke distribution table writes them ($4.97M borrowed of a $7.16M draw cap).
+      const spokeUsd = (value: unknown) =>
+        typeof value === "number" && Number.isFinite(value) ? formatActionUsd(value, { compact: true }) : NOT_APPLICABLE
+      // "What does Earn pay" listed Earn rows under Borrowed and Draw cap columns, every cell "—", with no deposits (23 Dec
+      // review): an Earn-only answer is its own table, Asset · Deposit APY · Deposits · Utilization.
+      const marketRows = markets.map(asObject)
+      const isEarnRow = (m: Record<string, unknown>) => m.kind === "earn" || m.scope === "lend"
+      const isLoopRow = (m: Record<string, unknown>) => m.kind === "loop" || m.scope === "multiply"
+      const otherRows = providerData.some((entry) => asObject(entry).kind !== "token_price")
+      const leverageOf = (m: Record<string, unknown>) =>
+        typeof m.targetLeverage === "number" && Number.isFinite(m.targetLeverage) ? formatMultiple(m.targetLeverage) : null
+      const marketRowBase = (m: Record<string, unknown>, index: number) => {
+        const label = String(m.symbol ?? m.name ?? m.slug ?? "Market")
+        return { id: `market-mkt-${index}`, icons: marketIcons(label), href: marketHref(m), label }
+      }
+      if (marketRows.length > 0 && !otherRows && marketRows.every(isEarnRow)) {
+        const earnRows = marketRows
+          .map((m, index) => {
+            const { label, ...base } = marketRowBase(m, index)
+            return {
+              ...base,
+              apy: typeof m.supplyApyPct === "number" ? m.supplyApyPct : Number.NEGATIVE_INFINITY,
+              cells: [
+                label,
+                withPremium(pctApy(m.supplyApyPct, ""), m.riskPremiumPct) ?? NOT_APPLICABLE,
+                formatCompactUsd(m.suppliedUsd ?? m.tvlUsd) ?? NOT_APPLICABLE,
+                pctApy(m.utilizationPct, "") ?? NOT_APPLICABLE,
+              ],
+            }
+          })
+          .sort((a, b) => b.apy - a.apy)
+          .map(({ apy: _apy, ...row }) => row)
+        return table("market", "Earn rates", ...withoutEmptyColumns(["Asset", "Deposit APY", "Deposits", "Utilization"], earnRows))
+      }
+      // "Which loop pays most" mixed leverage levels under one Rate column: each Net APY is the Loop list's, at the
+      // leverage it states beside it (ETH / GHO 71.23% at its own target, not Portfolio's 1.50×).
+      if (marketRows.length > 0 && !otherRows && marketRows.every(isLoopRow)) {
+        const loopRows = marketRows.map((m, index) => {
+          const { label, ...base } = marketRowBase(m, index)
+          return {
+            ...base,
+            cells: [
+              label,
+              pctApy(m.netApyPct ?? m.apyPct, "") ?? NOT_APPLICABLE,
+              leverageOf(m) ?? NOT_APPLICABLE,
+              withPremium(pctApy(m.borrowApyPct, ""), m.riskPremiumPct) ?? NOT_APPLICABLE,
+              // The Loop page's Max LTV, as it writes it (73.5%).
+              typeof m.maxLtvPct === "number" && Number.isFinite(m.maxLtvPct) ? formatLtvPct(m.maxLtvPct) : NOT_APPLICABLE,
+              String(m.venueLabel ?? m.hubLabel ?? "Avana"),
+            ],
+          }
+        })
+        return table("market", "Loop rates", ...withoutEmptyColumns(["Market", "Net APY", "Leverage", "Borrow APY", "Max LTV", "Venue"], loopRows))
+      }
       markets.forEach((entry, index) => {
         const m = asObject(entry)
         const label = String(m.symbol ?? m.name ?? m.slug ?? "Market")
+        const loopLeverage = isLoopRow(m) ? leverageOf(m) : null
+        const loopRate = loopLeverage ? pctApy(m.netApyPct ?? m.apyPct, `at ${loopLeverage}`) : null
+        // A Borrow Spoke's rate as the Borrow list shows it: the APY, then its risk premium's "+X%".
+        // A chain answer saved before rows carried the APY: its APR read as the APY the pages quote, never as "borrow".
+        // A Loop row without its Net APY quotes its borrow cost, named as such.
+        const borrowSuffix = isLoopRow(m) ? "borrow APY" : "APY"
+        const borrowApy =
+          pctApy(m.borrowApyPct, borrowSuffix) ??
+          (typeof m.borrowAprPct === "number" && Number.isFinite(m.borrowAprPct)
+            ? pctApy(borrowApyPct(m.borrowAprPct), borrowSuffix)
+            : null)
         const rate =
-          pctApy(m.supplyApyPct, "supply") ??
-          pctApy(m.borrowAprPct, "borrow") ??
+          loopRate ??
+          // A collateral market's yield is its LP fee APR, never a deposit APY.
+          pctApy(m.lpFeeApyPct ?? (typeof m.lpFeeAprPct === "number" ? aprToApyPct(m.lpFeeAprPct) : undefined), "fee APY") ??
+          withPremium(pctApy(m.supplyApyPct, "APY"), m.riskPremiumPct) ??
+          withPremium(borrowApy, m.riskPremiumPct, { min: m.riskPremiumMinPct, max: m.riskPremiumMaxPct }) ??
           pctApy(m.apyPct, "APY") ??
           NONE
+        const venue = String(m.venueLabel ?? m.hubLabel ?? "Avana")
         candidates.push({
           symbol: `${label.toLowerCase()}|${String(m.slug ?? index)}`,
           isPrice: false,
+          isEarn: isEarnRow(m),
           score: 2 + (rate === NONE ? 0 : 1),
           id: `market-mkt-${index}`,
           icons: marketIcons(label),
           href: marketHref(m),
-          cells: [label, rate, formatCompactUsd(m.tvlUsd) ?? NONE, String(m.venueLabel ?? m.hubLabel ?? "Avana"), ...riskCells(m)],
+          cells: spokeFigures
+            ? [
+                label,
+                rate,
+                spokeUsd(m.borrowedUsd),
+                spokeUsd(m.drawCapUsd),
+                venue,
+              ]
+            : // A Loop has no TVL of its own on a chain: its cell is not applicable, never "No data" (23 Dec review).
+              [label, rate, formatCompactUsd(m.tvlUsd) ?? (isLoopRow(m) ? NOT_APPLICABLE : NONE), venue, ...riskCells(m)],
         })
       })
       providerData.forEach((entry, index) => {
@@ -453,7 +739,8 @@ export function buildFinancialCard(
         const label = String(data.symbol ?? data.pool ?? data.name ?? result.key ?? "Market")
         const isPrice = result.kind === "token_price"
         const rate =
-          formatUsd(data.priceUsd) ?? pctApy(data.apyPct, "APY") ?? pctApy(data.supplyApyPct, "supply") ?? NONE
+          // An Aave reserve's supply rate is its deposit APY, in the app's own word (never "supply", 23 Dec review).
+          formatUsd(data.priceUsd) ?? pctApy(data.apyPct, "APY") ?? pctApy(data.supplyApyPct, "deposit APY") ?? NONE
         const size =
           formatCompactUsd(data.tvlUsd) ?? formatCompactUsd(data.sizeUsd) ?? formatCompactUsd(data.availableLiquidityUsd) ?? NONE
         candidates.push({
@@ -484,17 +771,33 @@ export function buildFinancialCard(
       // any richer market/pool row is present (removes the lone "aave $123.38
       // Unavailable" line users saw under an APY answer).
       if (rows.some((row) => !row.isPrice)) rows = rows.filter((row) => !row.isPrice)
+      if (spokeFigures) {
+        // A table of Spokes is Borrowed and Draw cap: a Hub's Earn row has neither, so it stays out of it (23 Dec deep dive:
+        // GHO borrow cards ended with "GHO 5.05% APY $61.46M Avana" under Borrowed). The answer still gives its APY.
+        const own = rows.filter((row) => row.id.startsWith("market-mkt-"))
+        const spokes = own.some((row) => !row.isEarn) ? own.filter((row) => !row.isEarn) : own
+        return table(
+          "market",
+          "Market results",
+          ...withoutEmptyColumns(
+            ["Market", "Rate", "Borrowed", "Draw cap", "Venue"],
+            spokes.map(({ symbol: _symbol, score: _score, isPrice: _isPrice, isEarn: _isEarn, ...row }) => row),
+          ),
+        )
+      }
       return table(
         "market",
         "Market results",
-        [
-          "Market",
-          rows.every((row) => row.isPrice) ? "Price" : "Rate",
-          "TVL",
-          "Venue",
-          ...(showRisk ? ["Max LTV", "Liq. threshold", "Supply cap", "Borrow cap", "eMode"] : []),
-        ],
-        rows.map(({ symbol: _symbol, score: _score, isPrice: _isPrice, ...row }) => row),
+        ...withoutEmptyColumns(
+          [
+            "Market",
+            rows.every((row) => row.isPrice) ? "Price" : "Rate",
+            "TVL",
+            "Venue",
+            ...(showRisk ? ["Max LTV", "Liq. threshold", "Deposit cap", "Borrow cap", "eMode"] : []),
+          ],
+          rows.map(({ symbol: _symbol, score: _score, isPrice: _isPrice, isEarn: _isEarn, ...row }) => row),
+        ),
       )
     }
     case "pool": {
@@ -507,7 +810,7 @@ export function buildFinancialCard(
           cells: [
             String(data.symbol ?? data.pool ?? asObject(p.market).symbol ?? "Pool"),
             formatCompactUsd(data.tvlUsd) ?? formatCompactUsd(data.liquidityUsd) ?? "No data",
-            typeof data.apyPct === "number" ? `${data.apyPct.toFixed(2)}%` : "No data",
+            typeof data.apyPct === "number" ? formatPercent(data.apyPct) : "No data",
             String(data.project ?? result.source ?? "Avana"),
           ],
           icons: marketIcons(String(data.symbol ?? data.pool ?? asObject(p.market).symbol ?? "")),
@@ -517,6 +820,25 @@ export function buildFinancialCard(
     }
     default:
       return null
+  }
+}
+
+/**
+ * Whether a chat belongs on this network's list (askAI.ts `threadOnNetwork`): its own network, or for a chat from before
+ * chats carried one, a guest's on Sandbox and a wallet's on Sepolia. Every chat stays stored.
+ */
+export function threadOnNetwork(thread: { ownerSubject?: string; network?: string }, network: "sandbox" | "sepolia") {
+  if (thread.network) return thread.network === network
+  return ((thread.ownerSubject ?? "").startsWith("ask-guest:") ? "sandbox" : "sepolia") === network
+}
+
+/** Starts a chat on this network; a backend from before chats carried a network refuses the argument, so it goes without. */
+async function createThreadOn<R>(create: (args: { network?: "sandbox" | "sepolia" }) => Promise<R>, network: "sandbox" | "sepolia") {
+  try {
+    return await create({ network })
+  } catch (error) {
+    if (!/ArgumentValidationError|extra field|Validator error/i.test(error instanceof Error ? error.message : String(error))) throw error
+    return await create({})
   }
 }
 
@@ -548,7 +870,12 @@ function persistedAssistantParts(
   streamedParts?: unknown,
   hideAmounts = false,
 ) {
-  const parts: ThreadAssistantMessagePart[] = [{ type: "text", text }]
+  // What Ask AI looked at comes first, above the words it wrote from it.
+  const steps = toolStepsFromParts(streamedParts)
+  const parts: ThreadAssistantMessagePart[] = [
+    ...(steps.length ? [{ type: "data" as const, name: "tool-activity", data: steps }] : []),
+    { type: "text", text },
+  ]
   if (rich?.unverifiedFigures?.length) parts.push({ type: "data", name: "unverified", data: rich.unverifiedFigures })
   const persistedProposal = rich?.financialResults?.some((e) => e.kind === "action" || e.kind === "swap")
   if (!persistedProposal) parts.push(...streamedProposals(streamedParts))
@@ -593,6 +920,9 @@ function persistedAssistantParts(
   // run can never surface in the default experience.
   if (rich?.modeRun && askAiModeRunsEnabled() && shouldBuildModeRunForTurn(rich.modeRun.queryText))
     parts.push({ type: "data", name: "mode-run", data: rich.modeRun })
+  // Price charts are market data, not mode-run cards: they show whatever the mode-run flag says.
+  for (const widget of rich?.widgets ?? [])
+    if (isPriceChartWidget(widget)) parts.push({ type: "data", name: "price-chart", data: widget })
   return parts
 }
 
@@ -606,43 +936,94 @@ export function AskAIPageClient({
   // This component mounts only after hydration, so initialize the desktop
   // sidebar from the real viewport immediately. Starting at false and opening it
   // in an effect shifted the body skeleton sideways during the final handoff.
+  // Both side panels start open only from 1440px: narrower, they left the chat a thin column (Josue, 23 Dec, at 1024
+  // and again at 1280). Below
+  // that each opens from its own toggle in the header, and pushes the chat over.
   const [threadsOpen, setThreadsOpen] = useState(() =>
     typeof window !== "undefined" && typeof window.matchMedia === "function"
-      ? window.matchMedia("(min-width: 1024px)").matches
+      ? window.matchMedia(ASK_AI_PANELS_OPEN_QUERY).matches
+      : false,
+  )
+  const [panelOpen, setPanelOpen] = useState(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia(ASK_AI_PANELS_OPEN_QUERY).matches
       : false,
   )
   // This component is mounted client-only (gated on useHydrated in ask-page-client), so reading
   // sessionStorage in the initializer is safe and restores the active thread on the first paint.
+  // Only on a return within the app (Borrow → Ask AI): a page load or reload opens a new chat (23 Dec review, repeat:
+  // reloading /ask reopened the last chat). The chat stays in the list.
+  const activeNetwork: "sandbox" | "sepolia" = useIsSandbox() ? "sandbox" : "sepolia"
   const [activeThreadId, setActiveThreadId] = useState<string | null>(() =>
-    typeof window === "undefined" ? null : window.sessionStorage.getItem(ACTIVE_THREAD_STORAGE_KEY),
+    typeof window === "undefined" ? null : storedActiveThread(activeNetwork),
   )
   // A newly created thread is returned before the paginated thread query can
   // include it. Keep that explicit selection stable during the subscription
   // gap instead of falling back to the previous first thread.
   const pendingActiveThreadRef = useRef<string | null>(null)
-  const [draftThread, setDraftThread] = useState(false)
+  // No chat open in this tab: a new one (the first send creates it).
+  const [draftThread, setDraftThread] = useState(() => activeThreadId === null)
   // The runtime can retain an older onNew callback for one render. Keep the
   // selected thread in a ref as well, so submitting immediately after New Thread
   // cannot enqueue into the previously selected conversation.
   const activeThreadIdRef = useRef<string | null>(activeThreadId)
   const [pendingTurn, setPendingTurn] = useState<PendingTurn | null>(null)
+  // The images sent this visit, by their question's saved message id: its bubble keeps them when the saved message
+  // carries no image URLs of its own. Released when the page closes.
+  const [localImages, setLocalImages] = useState<Record<string, string[]>>({})
+  const localImagesRef = useRef(localImages)
+  localImagesRef.current = localImages
+  // The other files sent this visit (a PDF, a document…), likewise, as chips.
+  const [localFiles, setLocalFiles] = useState<Record<string, AskAIFileChip[]>>({})
+  const localFilesRef = useRef(localFiles)
+  localFilesRef.current = localFiles
+  useEffect(
+    () => () => {
+      const urls = [
+        ...Object.values(localImagesRef.current).flat(),
+        ...Object.values(localFilesRef.current).flatMap((files) => files.map((file) => file.url)),
+      ]
+      for (const url of new Set(urls)) URL.revokeObjectURL(url)
+    },
+    [],
+  )
   // The right panel ("Your position") is inline from lg; phones get a chip that opens it in a sheet. A proposal slides over it.
   const [panelProposal, setPanelProposal] = useState<AskAIProposal | null>(null)
   const closePanelProposal = useCallback(() => setPanelProposal(null), [])
+  // Each network lists its own chats: Sepolia without a wallet listed the Sandbox's (they share the guest session).
+  // Read on this side, so a backend from before chats carried a network (no `network` argument) still answers.
+  const askNetwork: "sandbox" | "sepolia" = useIsSandbox() ? "sandbox" : "sepolia"
+  const askNetworkRef = useRef(askNetwork)
+  askNetworkRef.current = askNetwork
   const {
-    results: threads,
+    results: allThreads,
     status: threadPageStatus,
     loadMore: loadMoreThreads,
   } = usePaginatedQuery(api.askAI.listPage, { status: "active" }, { initialNumItems: 30 })
   const {
-    results: archivedThreads,
+    results: allArchivedThreads,
     status: archivedPageStatus,
     loadMore: loadMoreArchivedThreads,
   } = usePaginatedQuery(api.askAI.listPage, { status: "archived" }, { initialNumItems: 20 })
+  const threads = useMemo(() => allThreads.filter((thread) => threadOnNetwork(thread, askNetwork)), [allThreads, askNetwork])
+  const archivedThreads = useMemo(
+    () => allArchivedThreads.filter((thread) => threadOnNetwork(thread, askNetwork)),
+    [allArchivedThreads, askNetwork],
+  )
+  // A page of only the other network's chats shows none here: the next page is read until one shows or none are left,
+  // so "No threads yet" never sits over a "Load older threads" button (Sepolia guest, 22 Dec review).
+  useEffect(() => {
+    if (threads.length === 0 && threadPageStatus === "CanLoadMore") loadMoreThreads(30)
+  }, [threads.length, threadPageStatus, loadMoreThreads])
+  useEffect(() => {
+    if (archivedThreads.length === 0 && archivedPageStatus === "CanLoadMore") loadMoreArchivedThreads(20)
+  }, [archivedThreads.length, archivedPageStatus, loadMoreArchivedThreads])
   const resolvedActiveThreadId = threads.some((thread) => thread.threadId === activeThreadId) ? activeThreadId : null
   // Surface the active thread's subject only when the whole initial view is ready.
   const activeThreadTitle = threads.find((thread) => thread.threadId === resolvedActiveThreadId)?.title ?? null
-  const quota = useQuery(api.askAI.quota, {})
+  const liveQuota = useQuery(api.askAI.quota, {})
+  // A count read before today's reset is yesterday's: never "1 message left" with a reset already gone by.
+  const quota = liveQuota ? currentAskAIQuota(liveQuota) : liveQuota
   const siwe = useLiveSiweToken()
   const walletProfile = useQuery(api.wallet.profiles.getMine, siwe?.wallet ? {} : "skip") as
     { preferences?: { name?: string; askAiLastThreadId?: string } } | null | undefined
@@ -660,6 +1041,11 @@ export function AskAIPageClient({
   const walletConnectedRef = useRef(false)
   walletConnectedRef.current = Boolean(identity?.walletId) && (sandbox || Boolean(siwe?.wallet))
   const guest = !sandbox && !siwe?.wallet
+  // A guest with no chat on this device to reopen gets the live welcome at once, its composer ready, while the chat
+  // list loads: its session exists already (AskAIConvexBoundary), and a send waits for the connection by itself (A8,
+  // 22 Dec: on Sepolia a guest's list took 17-45 s behind a composer that could not be typed in). The device's own
+  // record says it has no chat, so the list that comes almost always agrees; either way the page lands on a new chat.
+  const [welcomeAtOnce] = useState(() => guest && !activeThreadId && !hasStoredChats())
   // Sandbox positions live only in this tab: its Portfolio figures go with each question (set in Sandbox alone).
   const sandboxSnapshotRef = useRef<SandboxSnapshot | null>(null)
   const createThread = useMutation(api.askAI.create)
@@ -678,6 +1064,11 @@ export function AskAIPageClient({
     initialNumItems: 50,
     stream: true,
   })
+  // A Sandbox check-in Ask AI set or changed is kept by the tab (ask-ai-sandbox-checkins.ts): applied once, here.
+  useEffect(() => {
+    if (!sandbox || !messageResults?.length) return
+    void applySandboxCheckinChanges(messageResults).catch(() => undefined)
+  }, [messageResults, sandbox])
   const turnQueue = useQuery(
     api.askAI.turnQueue,
     resolvedActiveThreadId ? { threadId: resolvedActiveThreadId } : "skip",
@@ -686,7 +1077,7 @@ export function AskAIPageClient({
   // viewed (the effect below picks it). The rest fills in place, so nobody waits for it to type (S7-88): the open
   // chat's messages over their skeleton, the archived chats, the quota.
   const selectionReady = draftThread || threads.length === 0 || Boolean(resolvedActiveThreadId)
-  const initialDataReady = threadPageStatus !== "LoadingFirstPage" && selectionReady
+  const initialDataReady = (threadPageStatus !== "LoadingFirstPage" || welcomeAtOnce) && selectionReady
   const [hasInitialized, setHasInitialized] = useState(false)
   const contentReady = hasInitialized || initialDataReady
 
@@ -696,6 +1087,7 @@ export function AskAIPageClient({
 
   useEffect(() => {
     if (!contentReady) return
+    resetAskAILoadingClock()
     onActiveTitleChange?.(activeThreadTitle && activeThreadTitle !== "New Chat" ? activeThreadTitle : null)
     onReadyChange?.(true)
   }, [activeThreadTitle, contentReady, onActiveTitleChange, onReadyChange])
@@ -710,11 +1102,18 @@ export function AskAIPageClient({
     () => new Map(messageParts.map((row) => [row.messageId, row.parts as PersistedRichParts | undefined])),
     [messageParts],
   )
+  // The images each question carried, from their own fail-soft query (askAI.messageImages).
+  const [messageImages, setMessageImages] = useState<AskAIMessageImagesRow[]>([])
+  const imagesByMessage = useMemo(() => messageImageUrls(messageImages), [messageImages])
+  const filesByMessage = useMemo(() => messageFileChips(messageImages), [messageImages])
 
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return
-    const desktop = window.matchMedia("(min-width: 1024px)")
-    const sync = () => setThreadsOpen(desktop.matches)
+    const desktop = window.matchMedia(ASK_AI_PANELS_OPEN_QUERY)
+    const sync = () => {
+      setThreadsOpen(desktop.matches)
+      setPanelOpen(desktop.matches)
+    }
     sync()
     desktop.addEventListener("change", sync)
     return () => desktop.removeEventListener("change", sync)
@@ -727,17 +1126,18 @@ export function AskAIPageClient({
     }
     if (draftThread && !activeThreadId) return
     if (activeThreadId && pendingActiveThreadRef.current === activeThreadId) return
-    // Wait for the profile (signed in) so the last-viewed thread wins over the most recent one.
-    if (siwe?.wallet && walletProfile === undefined) return
-    const lastViewed = lastViewedThreadId && threads.some((thread) => thread.threadId === lastViewedThreadId)
-    const fallbackThreadId = lastViewed ? lastViewedThreadId : (threads[0]?.threadId ?? null)
-    activeThreadIdRef.current = fallbackThreadId
-    setActiveThreadId(fallbackThreadId)
-  }, [activeThreadId, draftThread, lastViewedThreadId, resolvedActiveThreadId, siwe?.wallet, threadPageStatus, threads, walletProfile])
+    // Opening Ask AI lands on a new chat; the chat list reopens any earlier one, and every chat is kept (23 Dec deep
+    // dive: /ask reopened the most recent chat). Only the chat this tab already had open comes back (sessionStorage).
+    activeThreadIdRef.current = null
+    setActiveThreadId(null)
+    setDraftThread(true)
+  }, [activeThreadId, draftThread, resolvedActiveThreadId, threadPageStatus])
   useEffect(() => {
-    if (activeThreadId) window.sessionStorage.setItem(ACTIVE_THREAD_STORAGE_KEY, activeThreadId)
-    else window.sessionStorage.removeItem(ACTIVE_THREAD_STORAGE_KEY)
-  }, [activeThreadId])
+    const key = askActiveThreadKey(activeNetwork)
+    window.sessionStorage.removeItem(ACTIVE_THREAD_STORAGE_KEY)
+    if (activeThreadId) window.sessionStorage.setItem(key, activeThreadId)
+    else window.sessionStorage.removeItem(key)
+  }, [activeNetwork, activeThreadId])
   // The loading view reads this on the next visit: with chats it opens on the chat skeleton, without on the welcome.
   useEffect(() => {
     if (threadPageStatus === "LoadingFirstPage") return
@@ -770,7 +1170,18 @@ export function AskAIPageClient({
       }
       if (message.role === "user") {
         lastQuestion = message.text
-        return [{ ...common, role: "user", attachments: [], metadata: { custom: {} } }]
+        // The stored images first; this visit's local copies fill in until the query has them.
+        const stored = imagesByMessage.get(message.id) ?? userImageUrls(message.parts)
+        const images = stored.length ? stored : localImages[message.id]
+        const files = filesByMessage.get(message.id) ?? localFiles[message.id]
+        return [
+          {
+            ...common,
+            role: "user",
+            attachments: [],
+            metadata: { custom: { ...(images?.length ? { images } : {}), ...(files?.length ? { files } : {}) } },
+          },
+        ]
       }
       if (message.role === "assistant")
         return [
@@ -798,7 +1209,7 @@ export function AskAIPageClient({
         ]
       return []
     })
-  }, [hideAmounts, messageResults, richPartsByMessage])
+  }, [filesByMessage, hideAmounts, imagesByMessage, localFiles, localImages, messageResults, richPartsByMessage])
 
   // Chats are always kept (Josue, 17 Dec): leaving a chat, starting a new one or leaving Ask AI never deletes it,
   // whatever the Memory switch says. Memory only decides whether earlier chats are context for new answers.
@@ -824,17 +1235,36 @@ export function AskAIPageClient({
   }, [handleNewThread])
 
   const sendPrompt = useCallback(
-    async (prompt: string) => {
-      if (!prompt) return
-      // A typed "yes" runs the pending action card, "no" or "cancel" drops it: neither is a new question.
-      if (answerPendingProposal(prompt)) return
+    async (prompt: string, images: readonly AskAISentImage[] = []) => {
+      // An image may go alone: the backend saves its own question for it ("What can you tell me about this image?").
+      if (!prompt && images.length === 0) return
+      // A typed "yes" runs the pending action card, "no" or "cancel" drops it: neither is a new question. A message
+      // with an image is always a question.
+      if (images.length === 0 && answerPendingProposal(prompt)) return
       const clientRequestId = crypto.randomUUID()
       const startedAt = Date.now()
-      setPendingTurn({ id: clientRequestId, clientRequestId, prompt, startedAt })
+      // Over the server's limit: the composer keeps such a message; any other way in is told here, not by the server.
+      if (isOverAskAILimit(prompt)) {
+        setPendingTurn({ id: clientRequestId, clientRequestId, prompt, startedAt, error: { message: tooLongMessage() } })
+        return
+      }
+      // Images show as pictures; any other file (one that carries its name) as a chip.
+      const imageUrls = images.filter((image) => !image.name).map((image) => image.previewUrl)
+      const fileChips = images.flatMap((image) => (image.name ? [{ url: image.previewUrl, name: image.name }] : []))
+      if (imageUrls.length) setLocalImages((current) => ({ ...current, [clientRequestId]: imageUrls }))
+      if (fileChips.length) setLocalFiles((current) => ({ ...current, [clientRequestId]: fileChips }))
+      setPendingTurn({
+        id: clientRequestId,
+        clientRequestId,
+        prompt,
+        startedAt,
+        ...(imageUrls.length ? { images: imageUrls } : {}),
+        ...(fileChips.length ? { files: fileChips } : {}),
+      })
       try {
         let threadId = activeThreadIdRef.current
         if (!threadId) {
-          const created = await createThread({})
+          const created = await createThreadOn(createThread, askNetworkRef.current)
           threadId = created.threadId
           pendingActiveThreadRef.current = threadId
           activeThreadIdRef.current = threadId
@@ -843,20 +1273,55 @@ export function AskAIPageClient({
         }
         // Settings → Ask AI: the model tier and whether the Aave MCP tools join this turn.
         const { askAiModel, askAiAaveData, askAiMemory } = getAppSettings()
-        const base = { threadId, prompt, clientRequestId, model: askAiModel, aaveData: askAiAaveData }
+        // The uploaded images go on every attempt below: a backend without image support rejects the turn rather
+        // than answering as if no image was sent.
+        const imageStorageIds = images.map((image) => image.storageId as Id<"_storage">)
+        // Each file's name, for its chip in the chat (an image's is not shown); sent only with a file that has one.
+        const imageNames = fileChips.length ? images.map((image) => image.name ?? "") : []
+        const base = {
+          threadId,
+          prompt,
+          clientRequestId,
+          model: askAiModel,
+          aaveData: askAiAaveData,
+          ...(imageStorageIds.length ? { imageStorageIds } : {}),
+          ...(imageNames.length ? { imageNames } : {}),
+        }
         // Memory on: earlier chats are context for this answer. Sent only when on, so a backend from before the
         // field still takes every other turn.
         const turn = askAiMemory ? { ...base, memory: true } : base
-        const sandboxSnapshot = await snapshotWhenRead(() => sandboxSnapshotRef.current, prompt, {
+        // Every question waits for the positions (in any language): one sent while they load says so, never a part.
+        const positions = await snapshotWhenRead(() => sandboxSnapshotRef.current, {
           expected: walletConnectedRef.current,
         })
+        // The Sandbox's own markets go with its positions: Ask AI's backend holds only the chain's (22 Dec live check:
+        // "the cheapest place to borrow WBTC" had no WBTC figures). A failed read sends the positions alone.
+        const markets =
+          sandbox && positions && positions.source !== "wallet" ? await sandboxMarketRows(prompt).catch(() => []) : []
+        // The Sandbox's check-ins too: the tab keeps them, so Ask AI can list and change them.
+        const checkins =
+          sandbox && positions && positions.source !== "wallet"
+            ? (await sandboxCheckinRows().catch(() => [])).map(({ id, description, paused }) => ({ id, description, paused }))
+            : []
+        const withMarkets = positions && markets.length ? { ...positions, markets } : positions
+        const sandboxSnapshot = withMarkets && checkins.length ? { ...withMarkets, checkins } : withMarkets
         // From the fullest request to the plainest: a backend from before a field (Memory, the wallet snapshot's
         // newer rows, Sandbox Activity) rejects it, and a deployment hides the validator's message behind "Server
         // Error", so each is asked again without the newest field. The same clientRequestId keeps it one turn.
-        const attempts: Array<Parameters<typeof enqueueTurn>[0]> = []
-        if (sandboxSnapshot) {
+        const attempts: EnqueueTurnArgs[] = []
+        if (sandboxSnapshot && positionsStillLoading(sandboxSnapshot)) {
+          // "Still loading" with no figure: a backend from before it would read the empty snapshot as zeros, so it is
+          // asked without one, as before.
           attempts.push({ ...turn, sandboxSnapshot })
           if (askAiMemory) attempts.push({ ...base, sandboxSnapshot })
+          if (askAiMemory) attempts.push(turn)
+        } else if (sandboxSnapshot) {
+          attempts.push({ ...turn, sandboxSnapshot })
+          if (askAiMemory) attempts.push({ ...base, sandboxSnapshot })
+          // A backend from before the Sandbox markets and LP totals still gets the positions, LPs included.
+          const beforeMarkets = snapshotBeforeMarkets(sandboxSnapshot)
+          attempts.push({ ...turn, sandboxSnapshot: beforeMarkets })
+          if (askAiMemory) attempts.push({ ...base, sandboxSnapshot: beforeMarkets })
           // A backend from before the unpledged LPs still gets everything else.
           const beforeLps = snapshotForOlderBackend(sandboxSnapshot)
           attempts.push({ ...base, sandboxSnapshot: beforeLps })
@@ -876,18 +1341,26 @@ export function AskAIPageClient({
           }
         } else if (askAiMemory) attempts.push(turn)
         attempts.push(base)
+        // A chain tab's market rows as its pages show them (test-network rates and premiums the backend's own rows lack).
+        // Sent first; a backend from before the field gets the same turn without them.
+        const pageMarkets = sandbox ? [] : await chainMarketRows(prompt, CHAIN_MARKET_READS).catch(() => [])
+        if (pageMarkets.length) attempts.unshift({ ...attempts[0]!, pageMarkets })
         let queued: Awaited<ReturnType<typeof enqueueTurn>> | undefined
         for (const [index, args] of attempts.entries()) {
           try {
             queued = await enqueueTurn(args)
             break
           } catch (error) {
-            const older = /sandboxSnapshot|activity|memory|source|umbrella|walletLps|notReadYet|marketId|assetId|ArgumentValidationError|Server Error/.test(String(error))
-            if (!older || index === attempts.length - 1) throw error
+            if (!retriesWithOlderShape(error) || index === attempts.length - 1) throw error
           }
         }
         if (!queued) throw new Error("Ask AI could not queue this message")
         trackEvent("ask_ai_question")
+        const promptMessageId = queued.promptMessageId
+        if (imageUrls.length && typeof promptMessageId === "string")
+          setLocalImages((current) => ({ ...current, [promptMessageId]: imageUrls }))
+        if (fileChips.length && typeof promptMessageId === "string")
+          setLocalFiles((current) => ({ ...current, [promptMessageId]: fileChips }))
         setPendingTurn((current) =>
           current?.clientRequestId === clientRequestId
             ? { ...current, id: String(queued.turnId), promptMessageId: queued.promptMessageId }
@@ -899,7 +1372,7 @@ export function AskAIPageClient({
         )
       }
     },
-    [createThread, enqueueTurn],
+    [createThread, enqueueTurn, sandbox],
   )
 
   // Execution is claimed and scheduled by Convex. The browser only reflects the
@@ -928,6 +1401,9 @@ export function AskAIPageClient({
           promptMessageId: current.promptMessageId,
           prompt: current.prompt,
           startedAt: pending?.id === id ? pending.startedAt : Date.now(),
+          // The question's images stay on its bubble while the server's copy of the turn takes over.
+          ...(pending?.images?.length && pending.clientRequestId === clientRequestId ? { images: pending.images } : {}),
+          ...(pending?.files?.length && pending.clientRequestId === clientRequestId ? { files: pending.files } : {}),
           ...(failed
             ? {
                 // A turn the server failed for a missing setting carries its code; any other failure reads generic.
@@ -1007,7 +1483,12 @@ export function AskAIPageClient({
         content: [{ type: "text", text: pendingTurn.prompt }],
         attachments: [],
         createdAt: new Date(pendingTurn.startedAt),
-        metadata: { custom: {} },
+        metadata: {
+          custom: {
+            ...(pendingTurn.images?.length ? { images: pendingTurn.images } : {}),
+            ...(pendingTurn.files?.length ? { files: pendingTurn.files } : {}),
+          },
+        },
       })
     const promptIndex = pendingTurn.promptMessageId
       ? persistedMessages.findIndex((message) => message.id === pendingTurn.promptMessageId)
@@ -1060,6 +1541,7 @@ export function AskAIPageClient({
      <AskAIProposalPanelContext.Provider value={setPanelProposal}>
      <AskAIProposalPanelCloseContext.Provider value={closePanelProposal}>
       <AskAIMessagePartsSubscriber threadId={resolvedActiveThreadId} onData={setMessageParts} />
+      <AskAIMessageImagesSubscriber threadId={resolvedActiveThreadId} onData={setMessageImages} />
       {/* The positions each question carries: the Sandbox tab's own, and on a chain the same live wallet read the
           side panel and Portfolio show, so an answer never disagrees with the panel beside it (17 Dec). */}
       {hasSession && (sandbox || siwe?.wallet) ? (
@@ -1098,14 +1580,16 @@ export function AskAIPageClient({
             setActiveThreadId(threadId)
           }}
           quota={quota}
-          canLoadMore={threadPageStatus === "CanLoadMore"}
+          canLoadMore={threadPageStatus === "CanLoadMore" && threads.length > 0}
           onLoadMore={() => loadMoreThreads(30)}
-          canLoadMoreArchived={archivedPageStatus === "CanLoadMore"}
+          canLoadMoreArchived={archivedPageStatus === "CanLoadMore" && archivedThreads.length > 0}
           onLoadMoreArchived={() => loadMoreArchivedThreads(20)}
         />
         <AskAIThread
           threadsOpen={threadsOpen}
           onToggleThreads={() => setThreadsOpen((open) => !open)}
+          panelOpen={panelOpen}
+          onTogglePanel={() => setPanelOpen((open) => !open)}
           onNewThread={() => void handleNewThread()}
           onRenameThread={async (threadId, title) => {
             await renameThread({ threadId, title })
@@ -1122,6 +1606,7 @@ export function AskAIPageClient({
           displayName={displayName}
           guest={guest}
           messagesRemaining={quota ? Math.max(0, quota.limit - quota.used) : null}
+          quotaResetsAt={quota?.resetsAt ?? null}
           // The message skeleton only while a chat is opening: a new chat has nothing to load, so it shows the welcome.
           loading={
             (Boolean(activeThreadId) && threadPageStatus === "LoadingFirstPage") ||
@@ -1133,6 +1618,13 @@ export function AskAIPageClient({
                 (message) => message.role === "assistant" && Boolean(richPartsByMessage.get(message.id)?.usage),
               )?.id ?? "",
             )?.usage
+          }
+          model={
+            richPartsByMessage.get(
+              messageResults.findLast(
+                (message) => message.role === "assistant" && Boolean(richPartsByMessage.get(message.id)?.model),
+              )?.id ?? "",
+            )?.model ?? null
           }
           canLoadMoreMessages={messagePageStatus === "CanLoadMore"}
           onLoadMoreMessages={() => loadMoreMessages(50)}
@@ -1155,7 +1647,8 @@ export function AskAIPageClient({
           }}
         />
         <AskAISidePanel
-          className="max-lg:hidden"
+          className={panelOpen || panelProposal ? "max-lg:hidden" : "hidden"}
+          quota={quota}
           proposal={panelProposal}
           onCloseProposal={() => setPanelProposal(null)}
         />

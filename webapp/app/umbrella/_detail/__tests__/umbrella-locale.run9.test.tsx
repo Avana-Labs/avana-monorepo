@@ -65,17 +65,17 @@ function umbrellaText() {
 describe("Umbrella figures follow the viewer's language", () => {
   it("writes the stake and its dollars the English way for an English viewer", () => {
     const { hero, positions } = umbrellaText()
-    expect(positions).toContain("5,000 GHO")
-    expect(positions).toContain("$4,996")
-    expect(hero).toContain("$4,996")
+    expect(positions).toContain("5,000.00 GHO")
+    expect(positions).toContain("$4,996.00")
+    expect(hero).toContain("$4,996.00")
   })
 
   it("writes both the French way for a French viewer, never one of each", () => {
     setActiveLocale("FR")
     const { hero, positions } = umbrellaText()
-    expect(positions).toContain("5 000 GHO")
-    expect(positions).toContain("$4 996")
-    expect(hero).toContain("$4 996")
+    expect(positions).toContain("5 000,00 GHO")
+    expect(positions).toContain("$4 996,00")
+    expect(hero).toContain("$4 996,00")
     expect(positions).not.toContain("5,000")
     expect(positions).not.toContain("$4,996")
   })

@@ -98,6 +98,9 @@ export function PortfolioComboChart({
   const [measured, setWidth] = useState<number | null>(null)
   const width = measured ?? MIN_CHART_WIDTH
   const [hoverX, setHoverX] = useState<number | null>(null)
+  // T14: the line tabs and ranges laid over the foot wrap to a second row where the column is narrow (1024px), and the
+  // tab pill then sat on the Borrowed line: the plot keeps clear of the row's real height, not only its one-row inset.
+  const [footerHeight, setFooterHeight] = useState(0)
   const clipId = useId().replace(/:/g, "")
 
   useIsomorphicLayoutEffect(() => {
@@ -111,8 +114,20 @@ export function PortfolioComboChart({
     return () => observer.disconnect()
   }, [])
 
+  useIsomorphicLayoutEffect(() => {
+    const footer = footerInset > 0 ? ref.current?.parentElement?.querySelector<HTMLElement>('[data-hero-chart-footer="over"]') : null
+    if (!footer) return
+    const measure = () => setFooterHeight(footer.offsetHeight)
+    measure()
+    if (typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver(measure)
+    observer.observe(footer)
+    return () => observer.disconnect()
+  }, [footerInset])
+
   const visible = shown.filter((id) => series[id].length > 0)
-  const plotHeight = height - footerInset
+  // The one-row inset leaves 8px over the row; a taller (wrapped) row keeps the same gap.
+  const plotHeight = height - (footerInset > 0 ? Math.max(footerInset, footerHeight + 8) : footerInset)
   const plotWidth = width - COMBO_CHART_END_GAP
   const box = bands(plotWidth, plotHeight, visible)
 

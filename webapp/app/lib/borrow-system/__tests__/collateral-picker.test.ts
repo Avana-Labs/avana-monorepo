@@ -102,11 +102,13 @@ describe("C15 collateral picker, chain accounts", () => {
     expect(claim.holds(CHAIN_MARKETS.empty.slug)).toBe(false)
   })
 
-  it("Remove lists the pledges, Collect fees the accounts with fees, Repay the debts", () => {
+  it("Remove lists the pledges, Collect fees every pledge (fees first), Repay the debts", () => {
     expect(ids(pickerFor(state, "remove").picker.rows)).toEqual([CHAIN_MARKETS.large.slug, CHAIN_MARKETS.small.slug])
     const claim = pickerFor(state, "claim").picker
-    expect(ids(claim.rows)).toEqual([CHAIN_MARKETS.large.slug])
+    // Every pledged pool is listed; one without fees yet reads 0.
+    expect(ids(claim.rows)).toEqual([CHAIN_MARKETS.large.slug, CHAIN_MARKETS.small.slug])
     expect(claim.rows[0]!.valueUsd).toBeCloseTo(40)
+    expect(claim.rows[1]!.valueUsd).toBe(0)
     const repay = pickerFor(state, "repay").picker
     expect(ids(repay.rows)).toEqual([CHAIN_MARKETS.small.slug])
     expect(repay.rows[0]!.valueUsd).toBeCloseTo(2_000)

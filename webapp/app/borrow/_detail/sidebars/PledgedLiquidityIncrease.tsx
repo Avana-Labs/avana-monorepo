@@ -32,6 +32,7 @@ import { ActionConfigureStage } from "@/app/components/action-page/action-config
 import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
 import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
 import { ActionSuccessStage } from "@/app/components/action-page/action-success-stage"
+import { useFrozenMarket } from "@/app/lib/borrow-system/use-frozen-markets"
 
 /**
  * The pool's Increase: adds both tokens to a pledged LP position, on the same action card as Pledge, Remove and
@@ -79,7 +80,7 @@ export function increaseSummaryRows(
 ): ActionMetricRow[] {
   const symbol = (index: number) => symbols?.[index] ?? ""
   return [
-    { id: "summary-fee", label: "Avana Platform Fee", value: quote.feeLabel, tooltip: ACTION_INFO_TOOLTIPS.fee },
+    { id: "summary-fee", label: "Avana fee", value: quote.feeLabel, tooltip: ACTION_INFO_TOOLTIPS.fee },
     // The row waits for its estimate: no bare "—" before it (17 Dec).
     ...(networkCostLabel !== undefined && networkCostLabel !== NETWORK_COST_UNAVAILABLE
       ? [
@@ -147,6 +148,8 @@ export function PledgedLiquidityIncrease({
   const refs = chainBorrowRefs(wallet)
   // The NFT's own band market (its recorded market); the pool's canonical band until one is chosen.
   const bandSlug = position?.marketId ?? marketId
+  // Adding liquidity pledges more on the band: a frozen band refuses it, as it refuses a pledge.
+  const { reason: frozenReason, pending: frozenPending } = useFrozenMarket("borrow", "supply", bandSlug)
   const market = refs?.markets?.find((row) => row.poolSlug === bandSlug)
   const symbols = market?.tokenSymbols?.length === 2 ? market.tokenSymbols : pairSymbols
   const decimals = market?.tokenDecimals?.length === 2 ? market.tokenDecimals : undefined
@@ -449,7 +452,6 @@ export function PledgedLiquidityIncrease({
         approxUsdLabel={exact(typedUsd[index]!)}
         assetLabel={symbols[index]!}
         assetSymbol={symbols[index]}
-        hideAssetSelector
         readOnly={readOnly}
         balanceLabel={readOnly ? undefined : "Balance"}
         balanceValue={readOnly ? undefined : formatTokenAmount(balanceOf(index).amount)}
@@ -515,7 +517,8 @@ export function PledgedLiquidityIncrease({
           onAmountChange={(value) => setAmount(0, value)}
           inputLabel={symbols?.[0]}
           assetSymbol={symbols?.[0]}
-          hideAssetSelector
+          // The token's pill with its icon, as on every other amount card (Josue, 22 Dec): read-only, no picker.
+          hideAssetSelector={!symbols}
           amountUsdLabel={exact(typedUsd[0]!)}
           preview={preview}
           showBalance={Boolean(symbols)}
@@ -538,6 +541,8 @@ export function PledgedLiquidityIncrease({
                   ? { reason: "Price unavailable" }
                   : null
           }
+          unavailableReason={frozenReason}
+          unavailablePending={frozenPending}
         />
       ) : null}
     </div>

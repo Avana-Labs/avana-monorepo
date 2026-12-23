@@ -10,7 +10,7 @@ const Q96 = (2n ** 96n).toString();
 const stable = { decimals: [6, 6] as const, priceUsd: [1, 1] as const };
 const at0 = { sqrtPriceX96: Q96, tickLower: -10, tickUpper: 10 };
 
-describe("LP fee APR", () => {
+describe("LP fee APY", () => {
   it("values one unit of liquidity across the range from both token amounts", () => {
     const s = Math.pow(1.0001, 5);
     const expected = ((1 - 1 / s) + (1 - 1 / s)) / 1e6;

@@ -1,29 +1,26 @@
 import { describe, expect, it } from "vitest"
-import { summaryAtTime } from "../portfolio-hero"
+import { summaryAtTime, type PortfolioFigures } from "../portfolio-hero"
 
 const p = (time: number, value: number) => ({ time, value, label: String(time) })
 const series = {
   netValue: [p(0, 100), p(10, 150)],
   supplied: [p(0, 200), p(10, 300)],
   borrowed: [p(0, 100), p(10, 150)],
-  healthFactor: [],
+  healthFactor: [p(0, 2.4), p(10, 1.8)],
 }
-const live = { suppliedUsd: 300, borrowedUsd: 150, availableToBorrowUsd: 60 }
+const live = { suppliedUsd: 300, borrowedUsd: 150, lowestHealthFactor: 1.8 } as PortfolioFigures
 
+// The summary lists the chart's lines (Josue, 22 Dec 2026), so on hover each reads its own line at that time.
 describe("summaryAtTime", () => {
-  it("returns the live figures with no hovered time", () => {
-    expect(summaryAtTime(series, null, live)).toBe(live)
+  it("returns today's figures with no hovered time", () => {
+    expect(summaryAtTime(series, null, live)).toEqual({ suppliedUsd: 300, borrowedUsd: 150, healthFactor: 1.8 })
   })
 
-  it("reads the hovered points and derives available from today's capacity share", () => {
-    // share = (150 + 60) / 300 = 0.7; 200 * 0.7 - 100 = 40
-    const at = summaryAtTime(series, 5, live)
-    expect(at.suppliedUsd).toBe(200)
-    expect(at.borrowedUsd).toBe(100)
-    expect(at.availableToBorrowUsd).toBeCloseTo(40)
+  it("reads Supplied, Borrowed and Health at the hovered time", () => {
+    expect(summaryAtTime(series, 5, live)).toEqual({ suppliedUsd: 200, borrowedUsd: 100, healthFactor: 2.4 })
   })
 
-  it("never shows a negative available", () => {
-    expect(summaryAtTime(series, 5, { suppliedUsd: 300, borrowedUsd: 150, availableToBorrowUsd: 0 }).availableToBorrowUsd).toBe(0)
+  it("keeps today's health with no health line kept", () => {
+    expect(summaryAtTime({ ...series, healthFactor: [] }, 5, live).healthFactor).toBe(1.8)
   })
 })

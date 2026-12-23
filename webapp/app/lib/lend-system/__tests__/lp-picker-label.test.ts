@@ -35,7 +35,7 @@ describe("lpPickerLabel", () => {
 
   it("keeps what it knows when the kind or the fee is missing", () => {
     expect(text({ name: "WETH / USDC", venue: "Uniswap v2 LPs", feeTier: "" })[1]).toBe("v2")
-    expect(text({ name: "WETH / USDC", venue: "Some DEX", feeTier: "1%" })[1]).toBe("1%")
+    expect(text({ name: "WETH / USDC", venue: "Some DEX", feeTier: "1%" })[1]).toBe("1% fee")
     expect(text({ name: "WETH / USDC", venue: "Some DEX" })[1]).toBe("")
   })
 

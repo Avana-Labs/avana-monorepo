@@ -2,14 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { usePaginatedQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import type { RewardsPromoTabId } from "@/app/lib/data/rewards/catalog"
 import {
   questDialog,
   questHref,
   questsByTab as buildQuestsByTab,
-  questTitle,
   type QuestDialog,
 } from "@/app/lib/data/rewards/quests"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
@@ -19,7 +17,7 @@ import { pinMarket, recordClientQuest } from "@/app/lib/rewards/record-client-qu
 import { useReferralDialogData, type ReferralInvitee } from "@/app/lib/rewards/use-referral-dialog-data"
 import { useRewardsWallet } from "@/app/lib/rewards/use-rewards-wallet"
 import { maxRedeemSteps } from "@/app/lib/rewards/redeem-points"
-import { formatDisplayDate, formatPointsValue } from "@/app/lib/format"
+import { formatBpsValue, formatDisplayDate, formatPointsValue } from "@/app/lib/format"
 import { formatCompactUsd } from "@/app/lib/borrow-market-rows"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { useAvanaSessions } from "@/app/lib/avana-session/avana-sessions-provider"
@@ -45,7 +43,7 @@ import {
   TAB_FILL_LIST_CLASS,
   TAB_LIST_CLASS,
 } from "@/app/lib/ui/type-scale"
-import { PortfolioRewardsCards } from "@/app/dashboard/_rewards-components/rewards-balance-hero"
+import { PortfolioRewardsCards, RewardsPhoneBar } from "@/app/dashboard/_rewards-components/rewards-balance-hero"
 import { RewardsQuestSection } from "@/app/dashboard/_rewards-components/quests-tab"
 import {
   RewardsEducationDialog,
@@ -54,16 +52,16 @@ import {
 } from "@/app/dashboard/_rewards-components/rewards-task-dialogs"
 import { truncateAddress } from "@/app/components/wallet-control-shared"
 import { SECONDARY_BUTTON_LOOK_CLASS } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 
-const REWARDS_TABS = ["rewards", "referral", "leaderboard", "history"] as const
+const REWARDS_TABS = ["rewards", "referral", "leaderboard"] as const
 type RewardsTab = (typeof REWARDS_TABS)[number]
 const TAB_LABELS: Record<RewardsTab, string> = {
   // The quests and points of the current season; the tab id stays "rewards" so /rewards links keep working.
   rewards: "Season 1",
   referral: "Referral",
   leaderboard: "Leaderboard",
-  history: "History",
 }
 
 function resolveTab(value: string | null): RewardsTab {
@@ -71,27 +69,20 @@ function resolveTab(value: string | null): RewardsTab {
 }
 
 const QUEST_SECTIONS: ReadonlyArray<{ id: Extract<RewardsPromoTabId, "getting-started" | "lend" | "borrow">; title: string }> = [
-  { id: "getting-started", title: "Getting Started" },
-  { id: "lend", title: "Lend Rewards" },
+  { id: "getting-started", title: "Getting started" },
+  { id: "lend", title: "Earn Rewards" },
   { id: "borrow", title: "Borrow Rewards" },
 ]
 
-const HISTORY_KIND_LABELS: Record<string, string> = {
-  quest: "Quest",
-  fee: "Fees paid",
-  redemption: "Fee discount",
-}
-
 /** An invited friend's first action, by kind; a kind not listed shows its amount only. */
 const INVITEE_ACTION_LABELS: Record<string, string> = {
-  supply: "Supply",
+  supply: "Deposit",
   pledge: "Pledge",
   borrow: "Borrow",
   repay: "Repay",
 }
 
 type LeaderboardRow = { rank: number; owner: string; invited: number; active: number }
-type HistoryRow = { kind: "quest" | "fee" | "redemption"; key: string; points: number; at: number; bps?: number; endsAt?: number }
 
 /*
  * The page sets the app's type scale (@/app/lib/ui/type-scale, DS1): the claimable points are its one large figure,
@@ -368,68 +359,9 @@ function Leaderboard({ wallet }: { wallet: string | null }) {
   return useIsSandbox() ? <LeaderboardPanel wallet={wallet} /> : <PointsLeaderboardPanel wallet={wallet} />
 }
 
-/** A history row's name: the quest it was earned for ("Supply $500"), else its kind. */
-function historyLabel(row: HistoryRow, t: (key: string) => string): string {
-  const quest = row.kind === "quest" && row.key.startsWith("quest:") ? questTitle(row.key.slice("quest:".length)) : undefined
-  return t(quest ?? HISTORY_KIND_LABELS[row.kind] ?? HISTORY_KIND_LABELS.quest!)
-}
-
-function HistoryPanel({ wallet }: { wallet: string }) {
-  const { t } = useTranslation()
-  const { results, status, loadMore } = usePaginatedQuery(api.wallet.rewards.history, { wallet }, { initialNumItems: 25 })
-  const rows = results as HistoryRow[]
-
-  if (status === "LoadingFirstPage") return <p className={NOTE_CLASS}>{t("Loading…")}</p>
-  if (rows.length === 0) return <p className={NOTE_CLASS}>{t("No AVA yet.")}</p>
-
-  return (
-    <div className="space-y-4">
-      <table className={cn("w-full", TABLE_CLASS)}>
-        <thead>
-          <tr className={TABLE_HEADER_ROW_CLASS}>
-            <th className="px-3 text-start">{t("Date")}</th>
-            <th className="px-3 text-start">{t("Type")}</th>
-            <th className="px-3 text-end">{t("Amount")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={`${row.kind}:${row.key}:${row.at}`} className={BODY_ROW_CLASS}>
-              <td className={cn(CELL_CLASS, "whitespace-nowrap text-muted-foreground")}>{formatDate(row.at)}</td>
-              <td className={cn(CELL_CLASS, "text-foreground")}>
-                {historyLabel(row, t)}
-                {row.kind === "redemption" && row.bps
-                  ? ` · ${t("{bps} bps off until {date}")
-                      .replace("{bps}", String(row.bps))
-                      .replace("{date}", formatDate(row.endsAt ?? row.at))}`
-                  : null}
-              </td>
-              <td
-                className={cn(
-                  CELL_CLASS,
-                  "whitespace-nowrap text-end tabular-nums",
-                  row.kind === "redemption" ? "text-muted-foreground" : "text-foreground",
-                )}
-              >
-                {row.kind === "redemption" ? "−" : "+"}
-                {avaLabel(row.points)}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {status === "CanLoadMore" ? (
-        <button type="button" onClick={() => loadMore(25)} className={OUTLINE_BUTTON_CLASS}>
-          {t("Load more")}
-        </button>
-      ) : null}
-    </div>
-  )
-}
-
 /**
  * The Rewards page: points earned and claimable with the claim (a fee discount), then the Rewards (quests),
- * Referral, Leaderboard and History tabs. Replaces the Dashboard's former Rewards tab.
+ * Referral and Leaderboard tabs (the AVA history is on Activity's Rewards tab). Replaces the Dashboard's former Rewards tab.
  */
 export function RewardsPageClient() {
   const router = useRouter()
@@ -446,22 +378,45 @@ export function RewardsPageClient() {
   if (tapped && tapped.at !== address) setTapped(null)
   const tab = tapped && tapped.at === address ? tapped.tab : resolveTab(searchParams.get("tab"))
 
-  const rewards = useWalletRewards(walletId)
+  // The session's wallet, else the page's own (the Sandbox wallet), so the figures load for the wallet the page shows.
+  const rewards = useWalletRewards(walletId ?? wallet)
   useHistoryBackfill(walletId, rewards)
+  // Until the wallet's record arrives the quests and cards show skeletons: drawn from an empty record, every quest read
+  // not done and then flipped to Earned a moment later.
+  const rewardsLoading = Boolean(walletId ?? wallet) && rewards === undefined
   const questsByTab = useMemo(
     () => {
       // A connected wallet has done the connect quest, whether or not Convex has recorded it yet.
       const done = new Set(rewards?.completedQuests ?? [])
       if (wallet) done.add("connect-wallet")
+      // A wallet that invited a friend has shared its link: copying it is the only way to invite.
+      if (done.has("invite-first-wallet") || done.has("bring-3-active-users")) done.add("share-referral-link")
       return buildQuestsByTab({ earned: t("Earned") }, done)
     },
     [t, rewards, wallet],
+  )
+  // What the Referral tab's Earned quests add up to, so the points note splits them out (N11).
+  const referralQuestPoints = useMemo(
+    () =>
+      (questsByTab.referrals ?? [])
+        .filter((quest) => quest.status === "claimed")
+        .reduce((sum, quest) => sum + (Number.parseInt(quest.reward, 10) || 0), 0),
+    [questsByTab],
   )
   // The card shows a connected wallet as Earned, so credit it too: a wallet that never signed in had no record of it.
   const connectRecorded = rewards?.completedQuests.has("connect-wallet") ?? true
   useEffect(() => {
     if (wallet && !connectRecorded) void recordClientQuest("connect-wallet")
   }, [wallet, connectRecorded])
+  // Credit the link quest the card shows as Earned for an invite, so its points are counted too.
+  const linkOwed = Boolean(
+    rewards &&
+      !rewards.completedQuests.has("share-referral-link") &&
+      (rewards.completedQuests.has("invite-first-wallet") || rewards.completedQuests.has("bring-3-active-users")),
+  )
+  useEffect(() => {
+    if (wallet && linkOwed) void recordClientQuest("share-referral-link")
+  }, [wallet, linkOwed])
   const heldBps = rewards?.activeRedemptions.reduce((sum, r) => sum + r.bps, 0) ?? 0
   const canRedeem = rewards ? maxRedeemSteps(rewards.availablePoints, heldBps, rewards.redemption) > 0 : false
   // Redeeming is its own action page, like every other action; it comes back here.
@@ -527,9 +482,36 @@ export function RewardsPageClient() {
               claimableAmount={rewards?.availablePoints ?? 0}
               claimHref={redeemHref}
               redeemMinPoints={rewards?.redemption.pointsPerStep}
+              // What Redeem AVA gives: it said nothing of it (23 Dec review).
+              redeemNote={
+                rewards
+                  ? t("{points} AVA: {bps} bps off the Avana fee for {days} days")
+                      .replace("{points}", formatPointsValue(rewards.redemption.pointsPerStep))
+                      .replace("{bps}", formatBpsValue(rewards.redemption.bpsPerStep))
+                      .replace("{days}", String(rewards.redemption.days))
+                  : undefined
+              }
               variant="hero"
-              loading={Boolean(walletId) && rewards === undefined}
+              loading={rewardsLoading}
+              phoneBar
             />
+            {rewards && rewards.earnedPoints > 0 ? (
+              // What the total is made of, so it reads apart from the quests' own sum (fees paid earn AVA too). The
+              // Referral tab's quests are named apart (N11): "Quests 1,135" read beside 930 AVA of Earned cards, the
+              // other 205 being the three referral quests on their own tab.
+              <p className={NOTE_CLASS}>
+                {(referralQuestPoints > 0
+                  ? t("Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}").replace(
+                      "{referral}",
+                      formatPointsValue(referralQuestPoints),
+                    )
+                  : t("Quests {quests} · Fees paid {fees} · Membership {tenure}")
+                )
+                  .replace("{quests}", formatPointsValue(Math.max(0, rewards.questPoints - referralQuestPoints)))
+                  .replace("{fees}", formatPointsValue(rewards.feePoints))
+                  .replace("{tenure}", formatPointsValue(rewards.tenurePoints))}
+              </p>
+            ) : null}
             {rewards && rewards.activeRedemptions.length > 0 ? (
               <section className="rounded-md border border-border p-4">
                 <h2 className={STAT_LABEL_CLASS}>{t("Active fee discounts")}</h2>
@@ -537,7 +519,7 @@ export function RewardsPageClient() {
                   {rewards.activeRedemptions.map((redemption) => (
                     <li key={`${redemption.bps}:${redemption.endsAt}`}>
                       {t("{bps} bps off until {date}")
-                        .replace("{bps}", String(redemption.bps))
+                        .replace("{bps}", formatBpsValue(redemption.bps))
                         .replace("{date}", formatDate(redemption.endsAt))}
                     </li>
                   ))}
@@ -557,7 +539,18 @@ export function RewardsPageClient() {
               // Equal columns on a phone (C24), as Portfolio's.
               tabClassName={cn(TAB_CLASS, TAB_FILL_CLASS)}
             />
-            {tab === "rewards" ? (
+            {tab === "rewards" && rewardsLoading ? (
+              <div className={detailSectionStackClass} aria-busy="true" aria-label={t("Loading…")}>
+                {[0, 1].map((section) => (
+                  <div key={section} className="space-y-3">
+                    <Skeleton className="h-5 w-40" />
+                    {[0, 1, 2].map((row) => (
+                      <Skeleton key={row} className="h-14 w-full" />
+                    ))}
+                  </div>
+                ))}
+              </div>
+            ) : tab === "rewards" ? (
               <div className={detailSectionStackClass}>
                 {QUEST_SECTIONS.map(({ id, title }) => {
                   const quests = questsByTab[id] ?? []
@@ -577,9 +570,9 @@ export function RewardsPageClient() {
             {tab === "referral" ? (
               <div className={detailSectionStackClass}>
                 <ReferralPanel wallet={wallet} onCopied={() => recordClientQuest("share-referral-link")} />
-                {(questsByTab.referrals ?? []).length > 0 ? (
+                {!rewardsLoading && (questsByTab.referrals ?? []).length > 0 ? (
                   <RewardsQuestSection
-                    title={t("Referral Rewards")}
+                    title={t("Referral rewards")}
                     quests={questsByTab.referrals}
                     onTaskAction={openQuest}
                     variant="compact"
@@ -594,18 +587,15 @@ export function RewardsPageClient() {
                 <p className={NOTE_CLASS}>{t("The leaderboard is not available on this network.")}</p>
               )
             ) : null}
-            {tab === "history" ? (
-              !wallet ? (
-                <p className={NOTE_CLASS}>{t("Connect a wallet to see your AVA history.")}</p>
-              ) : hasConvexClient ? (
-                <HistoryPanel wallet={wallet} />
-              ) : (
-                <p className={NOTE_CLASS}>{t("Not available")}</p>
-              )
-            ) : null}
           </div>
         </div>
       </div>
+
+      <RewardsPhoneBar
+        redeemHref={redeemHref}
+        redeemMinPoints={rewards?.redemption.pointsPerStep}
+        claimableAmount={rewards?.availablePoints ?? 0}
+      />
 
       <RewardsEducationDialog
         open={dialog === "primer"}

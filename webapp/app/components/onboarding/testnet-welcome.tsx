@@ -2,6 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element -- small local token icons at fixed boxes: plain images keep this page,
    which the guest layout ships, free of the token-icon registry */
+import { playDistortionWave } from "@/app/lib/motion/distortion-wave"
 import Link from "next/link"
 import { type ComponentPropsWithoutRef, type ReactNode, useEffect, useRef, useState } from "react"
 import { Check, ExternalLink, LoaderCircle, X } from "@/app/components/icons"
@@ -407,9 +408,12 @@ export function TestnetWelcome({
   questions,
   sending = false,
   greeting = null,
+  enterLabel = "Enter the testnet",
 }: {
   mode: NetworkModeId | null
   onEnter: () => void
+  /** The intro button's words: a guest's click connects first, so it reads as every other connect button. */
+  enterLabel?: "Enter the testnet" | "Connect wallet"
   /** The click is being worked on: the funding screen shows. */
   busy?: boolean
   /** The last click's failure: the intro returns and its button retries (or signs in again). */
@@ -447,6 +451,11 @@ export function TestnetWelcome({
   const progress = rawProgress ? withGrantLines(rawProgress, liveLines) : rawProgress
   const allReceived = progress ? rows.every((row) => progress[row.id] === "done") : false
   const activeLine = liveLines.find((entry) => entry.phase === "sending" || entry.phase === "sent")
+  // The screen the card first paints is shown as served; only a later screen fades in. Its fade-in held the
+  // server-rendered card at the start of the animation until the page's first animation frame, so a guest's /umbrella
+  // or /portfolio sat faded for seconds while the page hydrated (8 s on the dev server).
+  const [firstScreen] = useState(screen)
+  const reveal = screen === firstScreen ? undefined : styles.reveal
 
   if (screen === "complete") {
     const missing = Boolean(onRetryMissing)
@@ -455,7 +464,7 @@ export function TestnetWelcome({
     return (
       <OnboardingCard data-testid="testnet-welcome" data-state="complete">
         <ProgressRail pct={100} />
-        <div key="complete" className={styles.reveal}>
+        <div key="complete" className={reveal}>
           <span
             className={cn("flex size-12 items-center justify-center rounded-full bg-emerald-500 text-white", allIn && styles.ring)}
             data-testid="onboarding-done-check"
@@ -502,7 +511,7 @@ export function TestnetWelcome({
           thick
         />
         {/* A question is a form, not a status: only the funding's own card is read out as it changes. */}
-        <div key="entering" className={styles.reveal} {...(asking ? {} : { role: "status", "aria-busy": true })}>
+        <div key="entering" className={reveal} {...(asking ? {} : { role: "status", "aria-busy": true })}>
           <div className="flex min-h-7 items-center gap-2">
             {network ? <NetworkPill mode={network} /> : null}
             {moving ? (
@@ -540,7 +549,7 @@ export function TestnetWelcome({
   return (
     <OnboardingCard data-testid="testnet-welcome" data-state="welcome">
       <ProgressRail pct={10} />
-      <div key="welcome" className={styles.reveal}>
+      <div key="welcome" className={reveal}>
         {network ? <NetworkPill mode={network} /> : null}
         <Headline
           title={failure ? t("Not finished yet") : t("Try Avana {network}").replace("{network}", networkName)}
@@ -565,7 +574,12 @@ export function TestnetWelcome({
           data-testid="onboarding-button"
           className={ONBOARDING_PRIMARY_CLASS}
           disabled={noFaucet || signing}
-          onClick={failure?.signIn && onSignIn ? onSignIn : onEnter}
+          onClick={(event) => {
+            // Entering sends the cyan distortion wave out from the button (Josue, 22 Dec). A guest's click opens the wallet
+            // modal instead, and the wave warped the page behind it (Josue, 23 Dec): it plays only when entering.
+            if (!failure && enterLabel === "Enter the testnet") void playDistortionWave(event.currentTarget)
+            ;(failure?.signIn && onSignIn ? onSignIn : onEnter)()
+          }}
         >
           {noFaucet
             ? t("No faucet here")
@@ -573,7 +587,7 @@ export function TestnetWelcome({
               ? t("Confirm in wallet")
               : failure
               ? t(failure.signIn ? "Sign in again" : "Try again")
-              : t("Enter the testnet")}
+              : t(enterLabel)}
         </button>
         {failure && progress ? <GrantProgressCard rows={progress} lines={liveLines} chainId={networkMode.chainId} /> : null}
         <p className={cn(TERMS_CLASS, "text-muted-foreground")}>

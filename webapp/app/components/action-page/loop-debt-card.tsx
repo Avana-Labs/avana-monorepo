@@ -42,7 +42,7 @@ export function LoopDebtCard({
   debtSymbol,
   debtUsd,
   debtPriceUsd,
-  leverage,
+  leverage: _leverage,
   currentDebt = false,
   footer,
   repay,
@@ -53,6 +53,8 @@ export function LoopDebtCard({
   debtPriceUsd: number | null
   /** The position's current leverage; omitted without a position. */
   leverage?: number
+  /** The leverage before the action: when it differs, the card reads "before → after". */
+  leverageBefore?: number
   /** The card shows the debt the position carries now (not a projection). */
   currentDebt?: boolean
   footer?: ReactNode
@@ -63,7 +65,6 @@ export function LoopDebtCard({
   const { t } = useTranslation()
   const tokenAmount = loopDebtTokenAmount(debtUsd, debtPriceUsd, debtSymbol)
   const priced = tokenAmount != null
-  const showLeverage = leverage != null && Number.isFinite(leverage)
   const usd = formatActionUsd(Math.max(0, debtUsd), { exact: true })
 
   if (repay) {
@@ -116,9 +117,8 @@ export function LoopDebtCard({
         assetLabel={debtSymbol}
         amountReadOnly
         amountVariant="inset"
-        showBalance={showLeverage}
-        balanceLabel={showLeverage ? "Leverage" : undefined}
-        balanceValue={showLeverage ? `${leverage.toFixed(2)}x` : undefined}
+        // No "Leverage: 1.50×" detail on the card: the slider below shows it (Josue, 23 Dec).
+        showBalance={false}
         amountFooter={footer}
       />
     </div>

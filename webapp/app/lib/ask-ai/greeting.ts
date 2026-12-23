@@ -1,7 +1,9 @@
 /**
- * Personalized empty-state greeting for Ask AI.
- * Uses the onboarding display name (`walletProfiles` display name) when present,
- * plus the user's local clock for time-of-day tone.
+ * Empty-state greeting for Ask AI: one fixed line per time of day, plus the onboarding display name
+ * (`walletProfiles` display name) when there is one.
+ *
+ * One line, never a pick from several (Josue, 22 Dec): the loading view greets before the wallet is known, and the
+ * live page must say the same words, so the heading never swaps from "Good morning!" to "Welcome back!".
  */
 
 type AskAIDayPart = "morning" | "afternoon" | "evening" | "late"
@@ -22,47 +24,29 @@ export function firstNameFromDisplayName(name: string | null | undefined): strin
   return first || null
 }
 
-const WITH_NAME: Record<AskAIDayPart, readonly string[]> = {
-  morning: ["Morning, {name}!", "Good morning, {name}.", "Hey, {name}!", "Welcome back, {name}!"],
-  afternoon: ["Afternoon, {name}!", "Good afternoon, {name}.", "Hey, {name}!", "Welcome back, {name}!"],
-  evening: ["Evening, {name}!", "Good evening, {name}.", "Hey, {name}!", "Welcome back, {name}!"],
-  late: ["Hey, {name}!", "Welcome back, {name}!"],
-}
-
-const WITHOUT_NAME: Record<AskAIDayPart, readonly string[]> = {
-  morning: ["Good morning!", "Welcome back!"],
-  afternoon: ["Good afternoon!", "Welcome back!"],
-  evening: ["Good evening!", "Welcome back!"],
-  late: ["Welcome back!", "Hey!"],
-}
-
-/** A guest has no wallet connected, so the greeting never assumes a returning visitor. */
-const GUEST: Record<AskAIDayPart, string> = {
-  morning: "Good morning!",
-  afternoon: "Good afternoon!",
-  evening: "Good evening!",
-  late: "Hello!",
-}
-
-function pickTemplate(pool: readonly string[], seed: number): string {
-  const index = ((seed % pool.length) + pool.length) % pool.length
-  return pool[index] ?? pool[0]!
+const LINE: Record<AskAIDayPart, string> = {
+  morning: "Good morning",
+  afternoon: "Good afternoon",
+  evening: "Good evening",
+  late: "Hello",
 }
 
 /**
- * Short warm greeting. Stable for a given calendar day + day-part so remounts
- * don't flicker; still varies across days. `guest` (no wallet connected) uses neutral copy.
+ * "Good morning!" or "Good morning, Josue!". The same words for a guest and a wallet, so the page reads the same
+ * before and after the wallet is known. `guest` is kept for callers; it only drops the name.
  */
 export function formatAskAIGreeting(
   name: string | null | undefined,
   now: Date = new Date(),
-  { guest = false }: { guest?: boolean } = {},
+  { guest = false, t = (key: string) => key }: { guest?: boolean; t?: (key: string) => string } = {},
 ): string {
-  const part = dayPartFromLocalHour(now.getHours())
-  if (guest) return GUEST[part]
-  const first = firstNameFromDisplayName(name)
-  const pool = first ? WITH_NAME[part] : WITHOUT_NAME[part]
-  const seed = now.getFullYear() * 400 + now.getMonth() * 40 + now.getDate() * 4 + part.length
-  const template = pickTemplate(pool, seed)
-  return first ? template.replaceAll("{name}", first) : template
+  const line = LINE[dayPartFromLocalHour(now.getHours())]
+  const first = guest ? null : firstNameFromDisplayName(name)
+  // Whole lines are the translation keys ("Good morning, {name}!"), so each language orders the name its own way.
+  return first ? t(`${line}, {name}!`).replace("{name}", first) : t(`${line}!`)
+}
+
+/** The four lines without a name, in `dayPartFromLocalHour`'s order (morning, afternoon, evening, late). */
+export function askAIGreetingLines(t: (key: string) => string = (key) => key): [string, string, string, string] {
+  return [t("Good morning!"), t("Good afternoon!"), t("Good evening!"), t("Hello!")]
 }

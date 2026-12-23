@@ -21,14 +21,15 @@ describe("performance route budgets", () => {
   })
 
   it("includes detail and action routes in the lighthouse manifest", () => {
-    expect(LIGHTHOUSE_ROUTES.some((route) => route.includes("/markets/"))).toBe(true)
+    expect(LIGHTHOUSE_ROUTES.some((route) => route.includes("/borrow/collateral/"))).toBe(true)
+    expect(LIGHTHOUSE_ROUTES.some((route) => route.includes("/hub/assets/"))).toBe(true)
     expect(LIGHTHOUSE_ROUTES.some((route) => route.includes("/assets/"))).toBe(true)
     expect(ACTION_LIGHTHOUSE_ROUTES.length).toBeGreaterThanOrEqual(10)
     expect(ALL_LIGHTHOUSE_ROUTE_PATHS.length).toBeGreaterThan(LIGHTHOUSE_ROUTES.length)
   })
 
   it("maps each primary route to an early-visible hero marker", () => {
-    const primaryRoutes = ["/", "/borrow", "/lend", "/portfolio", "/support-center"]
+    const primaryRoutes = ["/", "/borrow", "/earn", "/portfolio", "/support-center"]
 
     for (const route of primaryRoutes) {
       expect(ROUTE_HERO_SELECTORS.some((entry) => entry.route === route)).toBe(true)

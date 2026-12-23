@@ -29,32 +29,27 @@ afterEach(cleanup)
 
 // C23: Uniswap's collapsed quote row on the swap configure step.
 describe("SwapQuoteSummary", () => {
-  it("shows the rate and network cost on one closed line", () => {
+  it("shows the rate, the Avana fee and the network cost on one closed line", () => {
     render(<SwapQuoteSummary preview={preview()} />)
     const toggle = screen.getByTestId("swap-quote-summary-toggle")
-    expect(toggle).toHaveTextContent(/^1 ETH = 1,581\.84 USDC\s*\$0\.29$/)
+    expect(toggle).toHaveTextContent(/^1 ETH = 1,581\.84 USDC\s*·\s*Avana fee \$1\.58\s*·\s*\$0\.29$/)
     expect(toggle).toHaveAttribute("aria-expanded", "false")
     expect(screen.queryByTestId(/^metric-/)).toBeNull()
   })
 
-  it("opens to price impact, max slippage, Avana fee and provider, and closes again", () => {
+  it("opens to price impact, max slippage and provider (never the fee again), and closes again", () => {
     render(<SwapQuoteSummary preview={preview()} />)
     fireEvent.click(screen.getByTestId("swap-quote-summary-toggle"))
     const details = within(screen.getByTestId("swap-quote-summary-details"))
     const rows = details.getAllByTestId(/^metric-/)
-    expect(rows.map((row) => row.querySelector("span")?.textContent)).toEqual([
-      "Price impact",
-      "Max slippage",
-      "Avana Platform Fee",
-      "Provider",
-    ])
-    expect(rows.map((row) => row.lastElementChild?.textContent)).toEqual(["0.04%", "Auto · 0.5%", "$1.58", "Sandbox"])
+    expect(rows.map((row) => row.querySelector("span")?.textContent)).toEqual(["Price impact", "Max slippage", "Provider"])
+    expect(rows.map((row) => row.lastElementChild?.textContent)).toEqual(["0.04%", "Auto · 0.5%", "Sandbox"])
     fireEvent.click(screen.getByTestId("swap-quote-summary-toggle"))
     expect(screen.queryByTestId(/^metric-/)).toBeNull()
   })
 
   it("leaves an unstated network cost off the closed line", () => {
     render(<SwapQuoteSummary preview={preview({ networkCostLabel: "—" })} />)
-    expect(screen.getByTestId("swap-quote-summary-toggle")).toHaveTextContent(/^1 ETH = 1,581\.84 USDC$/)
+    expect(screen.getByTestId("swap-quote-summary-toggle")).toHaveTextContent(/^1 ETH = 1,581\.84 USDC\s*·\s*Avana fee \$1\.58$/)
   })
 })

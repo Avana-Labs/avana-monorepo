@@ -22,6 +22,9 @@ const TREND_HEIGHT = 28
  * its icon and a pair's two icons, the second one `pairOffset` in. "large" steps each up one (P31, Portfolio's rail
  * beside its chart): 72px rows and 36px icons, a pair's icons overlapping by the same 16px.
  */
+/** A list in the page's gray panel: the card's fill and corners, rows edge to edge so their hover fills the width. */
+export const PANEL_LIST_CLASS = "overflow-hidden rounded-radius-lg bg-card"
+
 const ROW_SIZES = {
   default: { row: "flex h-16 items-center gap-3 px-3", icon: "size-8", pair: "h-8 w-12", pairOffset: "left-4" },
   large: { row: "flex h-[72px] items-center gap-3 px-3", icon: "size-9", pair: "h-9 w-14", pairOffset: "left-5" },
@@ -35,6 +38,8 @@ type HotMarketsCardProps = {
   className?: string
   /** The rows' size (ROW_SIZES); the default keeps 64px rows with 32px icons. */
   rowSize?: keyof typeof ROW_SIZES
+  /** The rows sit in the gray panel the page's cards use (Portfolio's rail, Josue 22 Dec); the title stays outside. */
+  panel?: boolean
 }
 
 /**
@@ -70,12 +75,13 @@ function HotMarketsFrame({
   limit = HOT_MARKET_LIMIT,
   className,
   rowSize = "default",
+  panel = false,
   markets,
   loading,
 }: HotMarketsCardProps & { markets: readonly HotMarket[]; loading: boolean }) {
   const { t } = useTranslation()
   const size = ROW_SIZES[rowSize]
-  const listClass = "divide-y divide-border"
+  const listClass = cn("divide-y divide-border", panel && PANEL_LIST_CLASS)
   return (
     <section
       className={className}
@@ -142,6 +148,14 @@ function MarketIcon({ symbols, size }: { symbols: readonly string[]; size: RowSi
   )
 }
 
+/** The rate each kind of market ranks by, as its own page names it: the rows mix four kinds of rate. */
+const HOT_MARKET_RATE_LABELS: Readonly<Record<HotMarketProduct, string>> = {
+  loop: "Net APY",
+  borrow: "Fee APY",
+  umbrella: "Reward APY",
+  lend: "Deposit APY",
+}
+
 /**
  * One market: its icon, its name (the pair or token alone) over a muted caption (P34b: a Lend or Umbrella token's
  * price, a pool's or Loop's deposits), its trend, then its APY in brand cyan over the change across the trend (green up,
@@ -160,27 +174,31 @@ function HotMarketRow({ market, size }: { market: HotMarket; size: RowSize }) {
       className={cn(size.row, "transition-colors hover:bg-hover")}
     >
       <MarketIcon symbols={market.iconSymbols ?? []} size={size} />
-      {/* The words never shrink below their width: a long caption ("Récompense de staking") narrows the trend instead
-          of running into it (run 7, French at 1280). */}
-      <div className="min-w-max flex-1 whitespace-nowrap">
-        <div className="text-[14px] text-foreground" data-hot-market-name="">
+      {/* A long caption ("Récompense de staking") narrows the trend first (run 7, French at 1280); only once the trend
+          is gone does it end on an ellipsis, so the APY beside it always shows whole (T10: German "34,8…" was cut at
+          the card's edge when the words could never shrink). */}
+      <div className="min-w-0 flex-auto overflow-hidden whitespace-nowrap">
+        <div className="truncate text-[14px] text-foreground" data-hot-market-name="">
           {market.name}
         </div>
-        {caption ? (
-          <div className={LIST_CAPTION_CLASS} data-hot-market-caption={caption.kind}>
-            {caption.kind === "stake"
-              ? t("Staking reward")
-              : caption.kind === "product"
-                ? caption.product === "loop"
-                  ? t("Loop")
-                  : t("Borrow")
-                : caption.kind === "price"
-                  ? price(caption.usd)
-                  : t("{amount} deposits").replace("{amount}", compact(caption.usd))}
-          </div>
-        ) : null}
+        {/* What the rate is (a Loop's net APY, a pool's fee APR, Umbrella's reward APR, Earn's deposit APY), then the
+            market's figure under its own name: a pool's TVL is what is pledged in it (R5#17, R3#9). */}
+        <div className={cn("truncate", LIST_CAPTION_CLASS)} data-hot-market-caption={caption?.kind ?? "rate"}>
+          {[
+            t(HOT_MARKET_RATE_LABELS[market.product]),
+            caption?.kind === "price"
+              ? price(caption.usd)
+              : caption?.kind === "deposits"
+                ? market.product === "borrow"
+                  ? `${t("Pledged")} ${compact(caption.usd)}`
+                  : t("{amount} deposits").replace("{amount}", compact(caption.usd))
+                : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </div>
       </div>
-      <span className="flex min-w-0 shrink justify-end overflow-hidden" data-hot-market-trend-box="">
+      <span className="flex min-w-0 shrink-[1000] justify-end overflow-hidden" data-hot-market-trend-box="">
         <HotMarketTrend series={market.series} up={up} width={TREND_WIDTH} />
       </span>
       <div className="w-16 shrink-0 whitespace-nowrap text-right font-data">

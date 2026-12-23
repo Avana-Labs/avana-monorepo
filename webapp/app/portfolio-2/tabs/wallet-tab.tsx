@@ -14,6 +14,13 @@ import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-s
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { fillFeeRate } from "@/app/lib/fees/front-end-fee"
 import { formatTokenAmount } from "@/app/lib/format"
+import { formatNumber } from "@/app/lib/currency/format"
+
+/** A wallet balance to two decimals, as Earn's and every token amount reads ("3.65", never "3.6513"); dust keeps its digits. */
+const balanceFigure = (amount: number) =>
+  Number.isFinite(amount) && Math.abs(amount) >= 0.01
+    ? formatNumber(amount, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    : formatTokenAmount(amount, undefined, { display: true })
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useTransactAccess } from "@/app/lib/transact-access"
 import { isSandboxPage, useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
@@ -33,6 +40,7 @@ import {
   type DashboardWalletBalanceRow,
 } from "@/app/lib/swap-system/wallet-balances"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
+import { marketTokenName } from "@/app/lib/markets/token-names"
 import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { TABLE_CELL_NUMERIC_CLASS } from "@/app/lib/ui/type-scale"
 import { umbrellaTabPath } from "@/app/lib/umbrella/tab-param"
@@ -93,7 +101,16 @@ function tokenColumns(t: (key: string) => string): AccountTableColumn[] {
  * Portfolio 2's Wallet tab: four stats, the wallet's tokens, then its unpledged LPs. It reads the same balances, P/L
  * basis and membership as the current Portfolio's Wallet tab; `balances`, when given, replaces the live read.
  */
-export function WalletTab({ walletId, balances }: { walletId: string; balances?: UserAssetBalance[] }) {
+export function WalletTab({
+  walletId,
+  balances,
+  pending = false,
+}: {
+  walletId: string
+  balances?: UserAssetBalance[]
+  /** The page's figures are not all in yet (the hero's own signal): the loading frame, never "$0.00" or seed prices. */
+  pending?: boolean
+}) {
   const { t, language } = useTranslation()
   // Signed out: no dash, the figure reads None.
   const guest = useTransactAccess() === "guest"
@@ -118,20 +135,19 @@ export function WalletTab({ walletId, balances }: { walletId: string; balances?:
   const rows = selectDashboardWalletValueRows(
     buildDashboardWalletBalanceRows({ walletId, balances: effectiveBalances, priceFor }),
   )
-  // The wallet's Umbrella stake tokens sit with its other tokens, in Sandbox and on a chain (check 105). A token row
-  // the wallet read already lists under the stake's id is not repeated.
+  // Umbrella stake tokens are not listed here: the Umbrella page shows and unstakes them (Josue, 22 Dec). A stake token
+  // the wallet read lists like any other token is left out too.
   const stakes = useUmbrellaStakes()
-  const stakeRows = stakes.rows
-    .filter((stake) => stake.amount > 0)
-    .map((stake) => umbrellaStakeWalletRow({ ...stake, id: sandbox ? stake.id : `umbrella-stake:${stake.id}` }))
-    .filter((stake) => !rows.some((row) => row.assetId.toLowerCase() === stake.assetId))
-  const tokens = [...rows.filter((row) => !row.isLpToken), ...stakeRows]
+  const stakeIds = new Set(
+    stakes.rows.map((stake) => umbrellaStakeWalletRow({ ...stake, id: sandbox ? stake.id : `umbrella-stake:${stake.id}` }).assetId),
+  )
+  const tokens = rows.filter((row) => !row.isLpToken && !isStakeRow(row) && !stakeIds.has(row.assetId.toLowerCase()))
   // Pledged LPs are left out by `selectDashboardWalletValueRows`: they are on the Borrow tab.
   const pools = rows.filter((row) => row.isLpToken)
   const bands = useBandMarkets(pools.length > 0)
   const onboarding = useConvexWalletOnboardingSummary(live)
   const undeployed = useNetworkModeUndeployed()
-  if (walletId && effectiveBalances === undefined && !undeployed) {
+  if (walletId && (pending || effectiveBalances === undefined) && !undeployed) {
     // The placeholder draws the stats the loaded tab will: no P/L slot where the wallet has no cost basis (a chain
     // wallet with no recorded claim basis), so the row does not lose a figure when the balances land.
     const expectsPnl = sandbox || (claimBasis != null && Object.keys(claimBasis).length > 0)
@@ -233,7 +249,15 @@ function rowTicker(row: DashboardWalletBalanceRow) {
 }
 
 /**
- * The wallet's tokens in the Portfolio's one table (P32): #, ticker over name, balance, value over P/L, then Swap.
+ * The name a token row leads with: the catalog's (Aave's) name, the one Earn shows, so a wallet row never reads
+ * "stETH / stETH". An Umbrella stake row keeps its own ("Staked GHO"): its symbol is the staked asset's, for the icon.
+ */
+function rowName(row: DashboardWalletBalanceRow) {
+  return row.sourceLabel === "Umbrella" ? row.name : marketTokenName(row.symbol, row.name)
+}
+
+/**
+ * The wallet's tokens in the Portfolio's one table (P32): #, name over ticker, balance, value over P/L, then Swap.
  */
 function TokensTable({
   rows,
@@ -272,6 +296,8 @@ const TokenRow = memo(function TokenRow({
   const m = (value: string) => (showDollarAmounts ? value : MASK)
   const unitPrice = row.valueUsd > 0 && row.amount > 0 ? m(price(row.valueUsd / row.amount)) : undefined
   const action = tokenRowAction(row, t)
+  const ticker = rowTicker(row)
+  const name = rowName(row)
   return (
     <AccountTableRow
       testId="portfolio2-wallet-token"
@@ -279,15 +305,12 @@ const TokenRow = memo(function TokenRow({
       href={action.href}
       linkLabel={`${action.label} ${rowTicker(row)}`}
       icon={<TokenIcon symbol={row.symbol} size="md" />}
-      title={rowTicker(row)}
-      // The name, turning to the unit price while the row is hovered, as the ticker does today.
-      subtitle={
-        <span title={row.name}>
-          {unitPrice ? <HoverFlip front={row.name} back={unitPrice} touch={row.name} /> : row.name}
-        </span>
-      }
+      // The name big, the ticker small, as on Earn (Josue: name over ticker); the ticker turns to the unit price while
+      // the row is hovered.
+      title={<span title={name}>{name}</span>}
+      subtitle={unitPrice ? <HoverFlip front={ticker} back={unitPrice} touch={ticker} /> : ticker}
       cells={[
-        <AccountFigure key="balance" value={m(formatTokenAmount(row.amount, undefined, { display: true }))} />,
+        <AccountFigure key="balance" value={m(balanceFigure(row.amount))} />,
         <div key="value">
           {row.priceUnavailable ? (
             // A failed or zero feed: the token's value is unknown, never "$0.00".

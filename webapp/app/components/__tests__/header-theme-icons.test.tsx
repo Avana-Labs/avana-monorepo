@@ -61,16 +61,13 @@ describe("header theme icon follows the theme", () => {
     expect(dark.getAttribute("class")!.split(" ")).toEqual(expect.arrayContaining(["hidden", "dark:block"]))
   })
 
-  it("does the same in the phone menu, and uses the plain globe for Language", () => {
+  // The theme and Language left the phone menu for the header's "⋯" sheet (Josue, 23 Dec), which uses the plain globe.
+  it("leaves the theme and Language out of the phone menu", () => {
     const { container } = render(<MobileMenu initialOpen />)
-    const light = container.querySelector('[data-theme-icon="light"]')!
-    const dark = container.querySelector('[data-theme-icon="dark"]')!
-    expect(shapesOf(light)).toEqual(glyph(SunMedium))
-    expect(shapesOf(dark)).toEqual(glyph(Moon))
-    expect(light.getAttribute("class")).toMatch(/(^| )dark:hidden( |$)/)
-    expect(dark.getAttribute("class")).toMatch(/(^| )hidden( |$)/)
-    expect(dark.getAttribute("class")).toMatch(/(^| )dark:block( |$)/)
-    expect(shapesOf(container.querySelector("[data-language-icon]")!)).toEqual(glyph(GlobeOutline))
+    expect(container.querySelector("[data-theme-icon], [data-language-icon]")).toBeNull()
+    expect(readFileSync(resolve(__dirname, "../site-chrome/header-more-sheet.tsx"), "utf8")).toMatch(
+      /<GlobeOutline aria-hidden className=\{ICON_CLASS\} \/>/,
+    )
   })
 })
 

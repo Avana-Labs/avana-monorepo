@@ -6,7 +6,7 @@ const english = (key: string) => key
 describe("About templates", () => {
   it("fills each market type's template from the page's config", () => {
     expect(aboutTemplateText({ kind: "lend", name: "USD Coin", symbol: "USDC", chain: "Ethereum" }, english)).toMatch(
-      /^USD Coin \(USDC\) is lent through Avana's Hub on Ethereum\./,
+      /^USD Coin \(USDC\) is deposited in Avana's Hub on Ethereum\./,
     )
     expect(aboutTemplateText({ kind: "asset", name: "GHO", symbol: "GHO", chain: "Base" }, english)).toContain(
       "GHO (GHO) is a Hub asset you borrow on Avana on Base",

@@ -11,7 +11,7 @@ import { internalMutation, mutation, query } from "../_generated/server";
 import { codedError } from "../codedError";
 import { consumeWriteBudget } from "../writeRateLimit";
 import { requireWalletSession } from "../walletAuth";
-import { type Digest, type DigestItem, DIGEST_PERIOD_MS, STUCK_TX_MS, finishDigest, positionItems, rateMoveOf, supplyBrief } from "../lib/digest.ts";
+import { type Digest, type DigestItem, DIGEST_PERIOD_MS, STUCK_TX_MS, checkinItems, finishDigest, positionItems, rateMoveOf, supplyBrief } from "../lib/digest.ts";
 import { txReceiptHref } from "../lib/notifications.ts";
 import { alertSettingsFor, positionAlertBelow } from "../lib/preferences.ts";
 import { healthPositionKey } from "../alerts.ts";
@@ -172,7 +172,7 @@ export const digest = query({
       accounts.push({
         key,
         subject: market?.symbol ?? "Borrow",
-        href: market ? `/borrow/markets/${market.slug}` : "/borrow",
+        href: market ? `/borrow/collateral/${market.slug}` : "/borrow",
         healthFactor: seen?.hf ?? null,
         alertBelow: positionAlertBelow(alerts, key),
         at: seen?.at ?? p.updatedAt ?? now,
@@ -209,12 +209,19 @@ export const digest = query({
       const units = sharesToAddedAssets(BigInt(b.shares), asset.added, asset.addedShares);
       supplies.push({
         subject: reserve.slug.split("-").pop()!.toUpperCase(),
-        href: `/lend/markets/${asset.slug}`,
+        href: `/earn/assets/${asset.slug}`,
         valueUsd: usdOf(units, reserve.decimals, reserve.debtPrice),
         apyPct: rayToApyPct(asset.supplyRateRay),
       });
     }
     const { earnedUsd, best } = supplyBrief(supplies);
+    // Ask AI check-ins that fired and are still unread.
+    needs.push(
+      ...checkinItems(
+        recent.filter((n) => n.kind === "ask-checkin").map((n) => ({ id: String(n._id), title: n.title, body: n.body, at: n.createdAt, read: n.readAt !== undefined })),
+        since,
+      ),
+    );
 
     const latest = snapshots[0];
     const dayAgo = snapshots.find((s) => s.day <= since);

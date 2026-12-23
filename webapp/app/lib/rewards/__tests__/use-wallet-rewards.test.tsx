@@ -15,6 +15,9 @@ describe("wallet reward points", () => {
     const { result } = renderHook(() => useWalletRewards("guest-1"))
     expect(result.current).toEqual({
       earnedPoints: 0,
+      questPoints: 0,
+      feePoints: 0,
+      tenurePoints: 0,
       completedQuests: new Set(),
       historyChecked: true,
       availablePoints: 0,
@@ -30,6 +33,9 @@ describe("wallet reward points", () => {
     const redemption = { pointsPerStep: 500, bpsPerStep: 1, days: 7, maxBps: 2 }
     useQuery.mockReturnValue({
       earnedPoints: 257,
+      questPoints: 200,
+      feePoints: 57,
+      tenurePoints: 0,
       completedQuests: ["first-borrow"],
       historyChecked: false,
       availablePoints: 57,
@@ -38,6 +44,9 @@ describe("wallet reward points", () => {
     })
     expect(renderHook(() => useWalletRewards(wallet)).result.current).toEqual({
       earnedPoints: 257,
+      questPoints: 200,
+      feePoints: 57,
+      tenurePoints: 0,
       completedQuests: new Set(["first-borrow"]),
       historyChecked: false,
       availablePoints: 57,

@@ -4,6 +4,8 @@ import {
   formatChangelogDate,
   formatPlainAmount,
   isCapParameter,
+  collateralRiskPctOf,
+  rescaleCollateralRiskChanges,
   reserveStatusKeys,
 } from "@/app/lib/detail-page/governance-display"
 
@@ -58,5 +60,32 @@ describe("isUnlimitedCap", () => {
     expect(isUnlimitedCap("Supply cap", "1,099,511,627,775 GHO")).toBe(true)
     expect(isUnlimitedCap("Supply cap", "5000000")).toBe(false)
     expect(isUnlimitedCap("Liquidation bonus", "1099511627775")).toBe(false)
+  })
+
+  // 22 Dec QA: Governance Activity read "Collateral risk 5.00%" while the Risk Module's premium was 25%.
+  it("reads Collateral risk changes on the Risk Module's premium scale, the latest ending on it", () => {
+    const changes = [
+      { id: "a", parameter: "Collateral risk", previous: "5.69%", current: "5.00%", date: "2026-03-09" },
+      { id: "b", parameter: "Collateral factor", previous: "76.50%", current: "78.00%", date: "2026-03-27" },
+      { id: "c", parameter: "Collateral risk", previous: "6.34%", current: "5.69%", date: "2025-10-18" },
+    ]
+    const scaled = rescaleCollateralRiskChanges(changes, 25)
+    expect(scaled[0]).toMatchObject({ previous: "28.45%", current: "25.00%" })
+    expect(scaled[1]).toEqual(changes[1])
+    expect(scaled[2]).toMatchObject({ previous: "31.70%", current: "28.45%" })
+    expect(rescaleCollateralRiskChanges(changes, 0)).toEqual(changes)
+    expect(collateralRiskPctOf({ premiumBps: 2500 })).toBe(25)
+    expect(collateralRiskPctOf({ premiumBps: 1000, premiumMaxBps: 5000 })).toBeNull()
+  })
+
+  // 23 Dec: two changes on 22 Dec; the date alone picked either one as the latest.
+  it("takes the latest change by time when two share a date, else the list's newest-first order", () => {
+    const changes = [
+      { id: "old", parameter: "Collateral risk", previous: "4.00%", current: "5.00%", date: "2026-12-22", at: 1_000 },
+      { id: "new", parameter: "Collateral risk", previous: "5.00%", current: "10.00%", date: "2026-12-22", at: 2_000 },
+    ]
+    expect(rescaleCollateralRiskChanges(changes, 25).find((c) => c.id === "new")).toMatchObject({ current: "25.00%" })
+    const untimed = changes.map(({ at: _at, ...c }) => c).reverse()
+    expect(rescaleCollateralRiskChanges(untimed, 25)[0]).toMatchObject({ id: "new", current: "25.00%" })
   })
 })

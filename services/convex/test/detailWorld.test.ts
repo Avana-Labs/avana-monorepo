@@ -69,6 +69,9 @@ function database() {
           async unique() {
             return (await query.collect())[0] ?? null;
           },
+          async first() {
+            return (await query.collect())[0] ?? null;
+          },
         };
         return query;
       },

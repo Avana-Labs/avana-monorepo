@@ -99,29 +99,22 @@ const summaryLabels = () =>
 // Measured on the live Portfolio: the first paint's three rows grew to five while the figures were still loading, and
 // the chart, For you and the tabs moved 36px down a phone (a 0.02 layout shift on every first visit).
 describe("the Portfolio summary while the figures load", () => {
-  it("holds the starter wallet's five rows in the Sandbox, whatever has arrived so far", () => {
-    // The starter wallet as it settles: supplied, pledged, staked, borrowed and room to borrow.
-    const starter = { ...ZERO, suppliedUsd: 300_000, pledgedUsd: 31_899, stakedUsd: 12_995, borrowedUsd: 125_000, availableToBorrowUsd: 21_978 }
+  it("shows only the chart's lines, the same three rows from the first paint to the settled figures", () => {
+    // Josue, 22 Dec 2026: the summary lists what the chart draws (Net value is the balance above it), nothing more.
+    const starter = { ...ZERO, suppliedUsd: 300_000, borrowedUsd: 125_000, lowestHealthFactor: 1.74 }
     const settled = summaryRows(starter).map((row) => row.label)
-    expect(pendingSummaryRows(true).map((row) => row.label)).toEqual(settled)
+    expect(settled).toEqual(["Deposited", "Borrowed", "Health"])
+    expect(pendingSummaryRows().map((row) => row.label)).toEqual(settled)
 
-    // Nothing in yet, then half of it: the same five rows, each a grey bar.
     const view = render(hero("sandbox", ZERO, true))
     expect(summaryLabels()).toEqual(settled)
-    view.rerender(hero("sandbox", { ...ZERO, suppliedUsd: 300_000 }, true))
+    expect(screen.getAllByTestId("portfolio2-summary-pending")).toHaveLength(3)
+    view.rerender(hero("ethereum-sepolia", { ...ZERO, suppliedUsd: 10, pledgedUsd: 5, stakedUsd: 2 }, true))
     expect(summaryLabels()).toEqual(settled)
-    expect(screen.getAllByTestId("portfolio2-summary-pending")).toHaveLength(5)
-    // Settled: the same rows, now with their figures.
     view.rerender(hero("sandbox", starter, false))
     expect(summaryLabels()).toEqual(settled)
     expect(screen.queryByTestId("portfolio2-summary-pending")).toBeNull()
-  })
-
-  it("holds the three rows every wallet shows on a network, where most new wallets fill no other", () => {
-    const empty = summaryRows(ZERO).map((row) => row.label)
-    expect(pendingSummaryRows(false).map((row) => row.label)).toEqual(empty)
-    render(hero("ethereum-sepolia", { ...ZERO, suppliedUsd: 10, pledgedUsd: 5, stakedUsd: 2 }, true))
-    expect(summaryLabels()).toEqual(empty)
+    expect(screen.getByText("1.74")).toBeInTheDocument()
   })
 })
 

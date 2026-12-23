@@ -43,10 +43,10 @@ describe("transaction-display", () => {
     expect(resolveTransactionTokenDisplay(row)).toEqual({ amount: "378,041.33", symbol: "OP" })
 
     setCanonicalPrices({ OP: 1.46 })
-    expect(usdLabel(resolveTransactionUsdValue(row))).toBe("$551.9K")
+    expect(usdLabel(resolveTransactionUsdValue(row))).toBe("$551.94K")
 
     setCanonicalPrices({ OP: 0.73 })
-    expect(usdLabel(resolveTransactionUsdValue(row))).toBe("$276.0K")
+    expect(usdLabel(resolveTransactionUsdValue(row))).toBe("$275.97K")
     expect(resolveTransactionTokenDisplay(row)).toEqual({ amount: "378,041.33", symbol: "OP" })
 
     resetCanonicalPrices()
@@ -60,7 +60,7 @@ describe("transaction-display", () => {
       tokenSymbol: "GHO",
     })
     expect(resolveTransactionTokenDisplay(row)).toEqual({ amount: "37,500.00", symbol: "GHO" })
-    expect(usdLabel(resolveTransactionUsdValue(row))).toBe("$37.5K")
+    expect(usdLabel(resolveTransactionUsdValue(row))).toBe("$37.50K")
   })
 
   it("values pool USD from each constituent leg at live prices", () => {
@@ -72,14 +72,14 @@ describe("transaction-display", () => {
       tokenSymbolSecondary: "USDT",
     })
     setCanonicalPrices({ WETH: 1934, USDT: 1 })
-    expect(usdLabel(resolvePoolUsdValue(row, "WETH", "USDT"))).toBe("$44.0K")
+    expect(usdLabel(resolvePoolUsdValue(row, "WETH", "USDT"))).toBe("$43.97K")
     expect(resolvePoolTokenAmounts(row, "WETH", "USDT")).toEqual({
       token0Amount: "10.1831",
       token1Amount: "24,271.21",
     })
 
     setCanonicalPrices({ WETH: 1500, USDT: 1 })
-    expect(usdLabel(resolvePoolUsdValue(row, "WETH", "USDT"))).toBe("$39.5K")
+    expect(usdLabel(resolvePoolUsdValue(row, "WETH", "USDT"))).toBe("$39.55K")
     expect(resolvePoolTokenAmounts(row, "WETH", "USDT").token0Amount).toBe("10.1831")
 
     resetCanonicalPrices()
@@ -92,7 +92,7 @@ describe("transaction-display", () => {
       tokenSymbol: "GHO",
     })
     expect(resolveTransactionTokenDisplay(row)).toEqual({ amount: "1,200.00", symbol: "GHO" })
-    expect(usdLabel(resolveTransactionUsdValue(row))).toBe("$1.2K")
+    expect(usdLabel(resolveTransactionUsdValue(row))).toBe("$1.20K")
   })
 
   it("shows every amount of a token at one precision, from its price", () => {
@@ -101,7 +101,10 @@ describe("transaction-display", () => {
     expect(normalizeDetailTokenAmount("54.1252", 1)).toBe("54.13")
     expect(normalizeDetailTokenAmount("28.98213", 1)).toBe("28.98")
     // A dear token keeps four decimals.
-    expect(formatDetailTokenAmount(1.00857, 2450)).toBe("1.0086")
+    expect(formatDetailTokenAmount(1.00857, 2450)).toBe("1.01")
+    // 23 Dec: Top Depositors read "0.009999 USDC"; under the row's precision it reads as under it.
+    expect(formatDetailTokenAmount(0.009999, 1)).toBe("<0.01")
+    expect(formatDetailTokenAmount(0.00004, 2450)).toBe("<0.01")
   })
 
   it("does not treat a single-token row with a secondary symbol as pool legs", () => {
@@ -112,8 +115,8 @@ describe("transaction-display", () => {
       tokenSymbolSecondary: "USDC",
     })
     setCanonicalPrices({ WETH: 1934, USDC: 1 })
-    expect(usdLabel(resolveTransactionUsdValue(row))).toBe("$50.0K")
-    expect(resolveTransactionTokenDisplay(row)).toEqual({ amount: "25.8521", symbol: "WETH" })
+    expect(usdLabel(resolveTransactionUsdValue(row))).toBe("$50.00K")
+    expect(resolveTransactionTokenDisplay(row)).toEqual({ amount: "25.85", symbol: "WETH" })
     resetCanonicalPrices()
   })
 
@@ -131,14 +134,14 @@ describe("transaction-display", () => {
     setCanonicalPrices({ WETH: 2450 })
 
     // Default (pool/lend): frozen seed quantity, USD re-valued at live → over-values.
-    expect(resolveTransactionTokenDisplay(row)).toEqual({ amount: "1.2776", symbol: "WETH" })
+    expect(resolveTransactionTokenDisplay(row)).toEqual({ amount: "1.28", symbol: "WETH" })
     expect(resolveTransactionUsdValue(row)).toBeCloseTo(1.2776 * 2450, 0)
 
     // Reconciled (asset/debt feed): quantity = recorded USD / live price (~1.0086 WETH), and the
     // USD is the record ($2,471) — so token qty × price === recorded USD (~1.01 WETH, not 1.2776).
     const token = resolveTransactionTokenDisplay(row, undefined, true)
     expect(token?.symbol).toBe("WETH")
-    expect(Number(token?.amount)).toBeCloseTo(2471 / 2450, 3)
+    expect(Number(token?.amount)).toBeCloseTo(2471 / 2450, 2)
     expect(resolveTransactionUsdValue(row, undefined, true)).toBe(2471)
 
     resetCanonicalPrices()
@@ -159,6 +162,6 @@ describe("transaction-display", () => {
       tokenAmountLabel: "1,200",
       tokenSymbol: "GHO",
     })
-    expect(usdLabel(resolveTransactionUsdValue(row))).toBe("-$1.2K")
+    expect(usdLabel(resolveTransactionUsdValue(row))).toBe("-$1.20K")
   })
 })

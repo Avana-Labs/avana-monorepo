@@ -87,3 +87,6 @@ packages/*
 
 # Empty placeholder folders (tools create them when they first write results)
 **/.gitkeep
+
+.vercel
+.env*

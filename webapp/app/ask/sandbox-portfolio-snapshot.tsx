@@ -1,6 +1,6 @@
 "use client"
 
-import { Component, useEffect, useMemo, useState, type MutableRefObject, type ReactNode } from "react"
+import { Component, useCallback, useEffect, useMemo, useState, type MutableRefObject, type ReactNode } from "react"
 import type { DashboardLoopRow } from "@/app/dashboard/loop-collateral-table"
 import { ConvexProvider, type ConvexReactClient } from "convex/react"
 import { getSandboxConvexClient } from "@/app/lib/sandbox-mode/convex-client"
@@ -15,6 +15,7 @@ import type { BorrowSystemState } from "@/app/lib/borrow-system/model/types"
 import { SAFE_BORROW_HEALTH_FACTOR } from "@/app/lib/borrow-system/borrow-limits"
 import type { WalletHolding } from "@/app/portfolio-2/use-depositable-tokens"
 import { SANDBOX_SNAPSHOT_LIMITS, type SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
+import { marketRowsForOlderBackend } from "./sandbox-market-rows"
 
 /** An LP the wallet holds and has not pledged, with the most it could borrow at the app's safe maximum. */
 export type WalletLpRow = { pair: string; venue: string; marketId: string; valueUsd: number; canBorrowUsd?: number }
@@ -62,7 +63,19 @@ export type SandboxSnapshotInput = {
   umbrella?: ReadonlyArray<{ symbol: string; amount: number; valueUsd: number; inCooldown: boolean }>
   /** "wallet": a connected wallet's live positions on a chain (not simulated). Absent or "sandbox": the Sandbox tab's. */
   source?: "sandbox" | "wallet"
+  /** The asker's time zone, so Activity times are given as their app shows them (never UTC). */
+  timeZone?: string
+  /** The markets, so each Borrow account says which tokens it lends (a Borrow card opens only where the token is lent). */
+  borrowState?: Pick<BorrowSystemState, "markets" | "assets">
   now: number
+}
+
+/** The tokens an account's market lends ("USDC", "GHO"), or undefined when the market is not known here. */
+function lentBy(state: SandboxSnapshotInput["borrowState"], marketId: string): string[] | undefined {
+  const market = state?.markets[marketId]
+  if (!market) return undefined
+  const symbols = market.relations.supportedBorrowAssetIds.map((id) => state?.assets[id]?.symbol).filter((symbol): symbol is string => Boolean(symbol))
+  return [...new Set(symbols)].slice(0, SANDBOX_SNAPSHOT_LIMITS.rows).map(label)
 }
 
 const finite = (value: number | null | undefined) =>
@@ -81,6 +94,7 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
   return {
     asOf: input.now,
     ...(input.source === "wallet" ? { source: "wallet" as const } : {}),
+    ...(input.timeZone ? { timeZone: label(input.timeZone) } : {}),
     ...(input.umbrella?.length
       ? {
           umbrella: rows(input.umbrella.filter((row) => row.amount > 0)).map((row) => ({
@@ -110,6 +124,12 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
             valueUsd: money(row.valueUsd),
             ...(finite(row.canBorrowUsd) != null ? { canBorrowUsd: finite(row.canBorrowUsd) } : {}),
           })),
+          // Every LP's count and totals: the rows stop at the server's limit, a wallet can hold more (43, 22 Dec).
+          walletLpTotals: {
+            count: input.walletLps.length,
+            valueUsd: input.walletLps.reduce((total, row) => total + money(row.valueUsd), 0),
+            canBorrowUsd: input.walletLps.reduce((total, row) => total + (finite(row.canBorrowUsd) ?? 0), 0),
+          },
         }
       : {}),
     ...(input.notReadYet?.length ? { notReadYet: [...input.notReadYet] } : {}),
@@ -144,6 +164,7 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
             collateralUsd: money(block.collateralUsd),
             debtUsd: money(block.borrowedUsd),
             availableUsd: money(block.availableUsd),
+            ...(lentBy(input.borrowState, block.accountId) ? { lends: lentBy(input.borrowState, block.accountId) } : {}),
             healthFactor: finite(block.healthFactor),
             debts: block.debts
               .filter((debt) => debt.borrowedUsd > 0)
@@ -169,49 +190,103 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
   }
 }
 
-/** The snapshot with the fields a backend from before 21 Dec rejects left out. */
-export function snapshotForOlderBackend(snapshot: SandboxSnapshot): SandboxSnapshot {
-  const { walletLps: _walletLps, notReadYet: _notReadYet, ...older } = snapshot
-  return { ...older, loops: older.loops.map(({ marketId: _marketId, ...row }) => row) }
+/** The asker's own time zone ("America/New_York"), or none where the browser does not say. */
+export function askerTimeZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined
+  } catch {
+    return undefined
+  }
 }
 
-/** A question about the asker's own money: it waits for their positions; any other is sent at once. */
-const PERSONAL = /\b(?:i|i['\u2019]?(?:m|ve|d|ll)|my|mine|me|our|we|it|that|pledge|borrow|repay|withdraw|loops?|deleverage|unstake|lps?|portfolio|position|collateral)\b|[\u0370-\uffff]/i
+/**
+ * What a question carries while the Portfolio is still loading the positions: that they are loading, and no figure,
+ * so Ask AI says "still loading" instead of answering from a part of them (23 Dec review: "$55,777.62 deposited" 4 s
+ * after the page opened, while Portfolio read $301,234.00).
+ */
+export function positionsLoadingSnapshot({ now, source, timeZone }: { now: number; source?: "sandbox" | "wallet"; timeZone?: string }): SandboxSnapshot {
+  return {
+    asOf: now,
+    ...(source === "wallet" ? { source: "wallet" as const } : {}),
+    ...(timeZone ? { timeZone: label(timeZone) } : {}),
+    notReadYet: ["positions"],
+    netValueUsd: 0,
+    walletUsd: 0,
+    suppliedUsd: 0,
+    borrowedUsd: 0,
+    availableToBorrowUsd: 0,
+    wallet: [],
+    lend: [],
+    borrow: [],
+    loops: [],
+  }
+}
 
-/** How long a question about the wallet waits for positions that are still loading. */
-const SNAPSHOT_WAIT_MS = 6_000
+/** Whether the snapshot only says the positions are still loading (positionsLoadingSnapshot): it holds no figure. */
+export function positionsStillLoading(snapshot: SandboxSnapshot | null | undefined): boolean {
+  return Boolean(snapshot?.notReadYet?.some((part) => part === "positions"))
+}
 
 /**
- * The asker's positions for this question. Just after the page opens they are still being read: a question about them
- * waits a moment, so the answer is not "you have no loop" beside a loop. Whatever is there after the wait is sent.
+ * The snapshot for a backend from before 23 Dec: the Sandbox market rows in their first shape, without the Loop net
+ * APY, leverage and borrow APY its validator rejects, so its market answers keep every row until it is deployed. The
+ * time zone too, which it does not know.
+ */
+export function snapshotBeforeMarkets(snapshot: SandboxSnapshot): SandboxSnapshot {
+  const { timeZone: _timeZone, checkins: _checkins, ...older } = snapshot
+  return older.markets ? { ...older, markets: marketRowsForOlderBackend(older.markets) } : older
+}
+
+/** The snapshot with the fields a backend from before 21 Dec rejects left out (the markets and LP totals too). */
+export function snapshotForOlderBackend(snapshot: SandboxSnapshot): SandboxSnapshot {
+  const { walletLps: _walletLps, notReadYet: _notReadYet, markets: _markets, walletLpTotals: _walletLpTotals, timeZone: _timeZone, checkins: _checkins, ...older } = snapshot
+  return {
+    ...older,
+    loops: older.loops.map(({ marketId: _marketId, ...row }) => row),
+    borrow: older.borrow.map(({ lends: _lends, ...row }) => row),
+  }
+}
+
+/** How long a question waits for positions that are still loading. */
+const SNAPSHOT_WAIT_MS = 15_000
+
+/**
+ * The asker's positions for this question. Just after the page opens they are still being read: every question waits
+ * until they are (in any language, worded any way: "Combien j'ai emprunté ?" is as much about the wallet as "my debt"),
+ * so an answer never comes from a part of them. Still loading after the wait: the snapshot says so, never a part.
  */
 export async function snapshotWhenRead(
   read: () => SandboxSnapshot | null,
-  prompt: string,
   { expected, waitMs = SNAPSHOT_WAIT_MS, everyMs = 100 }: { expected: boolean; waitMs?: number; everyMs?: number },
 ): Promise<SandboxSnapshot | null> {
   const settled = () => {
     const snapshot = read()
     return Boolean(snapshot && !snapshot.notReadYet?.length)
   }
-  if (expected && PERSONAL.test(prompt)) {
+  if (expected) {
     const until = Date.now() + waitMs
     while (!settled() && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, everyMs))
   }
   return read()
 }
 
-/** Hands the Activity rows up; mounted inside its own boundary, so a failed read never takes down Ask AI. */
-function ActivityRowsReader({ onRows }: { onRows: (rows: readonly PortfolioActivityRow[]) => void }) {
-  const { rows } = useSessionActivityRows()
-  useEffect(() => onRows(rows), [onRows, rows])
+type ActivityRead = { rows: readonly PortfolioActivityRow[]; loading: boolean }
+
+/** Hands the Activity rows up, and whether they are still loading; mounted inside its own boundary, so a failed read never takes down Ask AI. */
+function ActivityRowsReader({ onRead }: { onRead: (read: ActivityRead) => void }) {
+  const { rows, loading } = useSessionActivityRows()
+  useEffect(() => onRead({ rows, loading }), [loading, onRead, rows])
   return null
 }
 
-class ActivityBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+class ActivityBoundary extends Component<{ children: ReactNode; onFailed: () => void }, { failed: boolean }> {
   state = { failed: false }
   static getDerivedStateFromError() {
     return { failed: true }
+  }
+  componentDidCatch() {
+    // A failed read is not a loading one: questions stop waiting for it.
+    this.props.onFailed()
   }
   render() {
     return this.state.failed ? null : this.props.children
@@ -220,7 +295,8 @@ class ActivityBoundary extends Component<{ children: ReactNode }, { failed: bool
 
 const sandboxClient = (): ConvexReactClient => getSandboxConvexClient()
 
-const NO_ACTIVITY: readonly PortfolioActivityRow[] = []
+const ACTIVITY_LOADING: ActivityRead = { rows: [], loading: true }
+const ACTIVITY_FAILED: ActivityRead = { rows: [], loading: false }
 
 /**
  * Keeps `snapshotRef` on the Portfolio's current figures (the Sandbox tab's, or a connected wallet's live read), so
@@ -237,7 +313,7 @@ export function SandboxPortfolioSnapshotSource({
   const { walletId } = useAvanaIdentity()
   // The hero's own figures, so Ask AI states the net value the Portfolio shows, to the cent (S7-124). While the hero
   // still shows its loading frame, the net value is named as not read yet.
-  const { summary, lend, borrow, loops, wallet, umbrella, heroFigures: figures, figuresPending } = usePortfolioFigures(walletId)
+  const { summary, lend, borrow, loops, wallet, umbrella, heroFigures: figures, figuresSettled } = usePortfolioFigures(walletId)
   // The wallet rows too: built before balances and prices load, the snapshot told Ask AI "0 GHO" beside 50,892 GHO
   // (14 Dec 2026). A funded wallet with no priced row yet is still loading.
   const walletReady = wallet.loaded && !(summary.walletBalanceUsd > 0 && wallet.holdings.length === 0)
@@ -246,10 +322,14 @@ export function SandboxPortfolioSnapshotSource({
   const borrowState = borrow.session.state
   const walletLps = useMemo(() => (lpsLoaded ? walletLpRows(borrowState, walletId) : undefined), [borrowState, lpsLoaded, walletId])
   const loopsLoading = loops.loading
-  // Without Activity (its read failed or has not answered), the snapshot still carries the positions.
-  const [activity, setActivity] = useState<readonly PortfolioActivityRow[]>(NO_ACTIVITY)
+  // Without Activity (its read failed), the snapshot still carries the positions; while it loads, it says so.
+  const [activity, setActivity] = useState<ActivityRead>(ACTIVITY_LOADING)
+  const activityFailed = useCallback(() => setActivity(ACTIVITY_FAILED), [])
+  const timeZone = useMemo(() => askerTimeZone(), [])
 
   useEffect(() => {
+    // Until the Portfolio has loaded, a question says the positions are loading, never a part of them. The figures are
+    // the hero's only once they are settled: a stored copy, or prices from the server's seed, are not yet the user's.
     snapshotRef.current = ready
       ? buildSandboxSnapshot({
           figures,
@@ -259,19 +339,26 @@ export function SandboxPortfolioSnapshotSource({
           groups: borrow.groups,
           loops: loops.rows,
           walletLps,
-          notReadYet: [...(figuresPending ? ["net value"] : []), ...(loopsLoading ? ["loops"] : []), ...(walletLps ? [] : ["wallet LPs"])],
-          activity,
+          borrowState,
+          notReadYet: [
+            ...(figuresSettled ? [] : ["net value"]),
+            ...(loopsLoading ? ["loops"] : []),
+            ...(walletLps ? [] : ["wallet LPs"]),
+            ...(activity.loading ? ["activity"] : []),
+          ],
+          activity: activity.rows,
           umbrella: umbrella.rows,
           source,
+          timeZone,
           now: Date.now(),
         })
-      : null
-  }, [activity, borrow.groups, figures, figuresPending, lend.data.investments, loops.rows, loopsLoading, ready, snapshotRef, source, summary.walletBalanceUsd, umbrella.rows, wallet.holdings, walletLps])
+      : positionsLoadingSnapshot({ now: Date.now(), source, timeZone })
+  }, [activity, borrow.groups, figures, figuresSettled, lend.data.investments, loops.rows, loopsLoading, ready, snapshotRef, source, summary.walletBalanceUsd, timeZone, umbrella.rows, wallet.holdings, walletLps, borrowState])
 
   useEffect(() => () => void (snapshotRef.current = null), [snapshotRef])
-  const reader = <ActivityRowsReader onRows={setActivity} />
+  const reader = <ActivityRowsReader onRead={setActivity} />
   return (
-    <ActivityBoundary>
+    <ActivityBoundary onFailed={activityFailed}>
       {/* Ask AI's own backend connection wraps this page, so in Sandbox the Activity read is sent to the tab's
           engine explicitly; sent to the backend it failed with a Server Error and Ask AI never saw Activity. */}
       {source === "sandbox" ? <ConvexProvider client={sandboxClient()}>{reader}</ConvexProvider> : reader}

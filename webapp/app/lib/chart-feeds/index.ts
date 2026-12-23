@@ -13,13 +13,15 @@ import {
   type ChartRangeOption,
   type ChartValueFormat,
 } from "@/app/components/charts"
+import { dayLabelTime } from "@/app/components/charts/format"
 
 // In the app's language (formatDate). A feed built on the server is in English until the page's client entry
 // re-labels it for the viewer (localizeChartFeed below).
 const TODAY = { month: "short", day: "numeric", year: "numeric" } as const
-const UTC_TIME = { hour: "numeric", minute: "2-digit", timeZone: "UTC" } as const
-const UTC_MONTH = { month: "short", year: "numeric", timeZone: "UTC" } as const
-const UTC_DAY = { month: "short", day: "numeric", timeZone: "UTC" } as const
+// In the viewer's time zone: a daily point (a UTC day) by `dayLabelTime`, an intraday one at its time.
+const LOCAL_TIME = { hour: "numeric", minute: "2-digit" } as const
+const LOCAL_MONTH = { month: "short", year: "numeric" } as const
+const LOCAL_DAY = { month: "short", day: "numeric" } as const
 
 function todayLabel(): string {
   return formatDate(Date.now(), TODAY)
@@ -40,10 +42,11 @@ export function heroPointLabel(time: number, range: ChartRangeOption, timed = fa
   // Full year ("Sep 2026") on 1Y and All, never "Sep 26": a 2-digit year reads as a day-of-month next to the
   // shorter ranges' "Sep 16" labels.
   const kind = range === "1D" && timed ? "time" : range === "1Y" || range === "All" ? "month" : "day"
-  const key = `${getActiveLocale()}:${kind}:${time}`
+  const at = kind === "time" || timed ? time : dayLabelTime(time)
+  const key = `${getActiveLocale()}:${kind}:${at}`
   const known = pointLabels.get(key)
   if (known !== undefined) return known
-  const label = formatDate(time, kind === "time" ? UTC_TIME : kind === "month" ? UTC_MONTH : UTC_DAY)
+  const label = formatDate(at, kind === "time" ? LOCAL_TIME : kind === "month" ? LOCAL_MONTH : LOCAL_DAY)
   if (pointLabels.size > 4000) pointLabels.clear()
   pointLabels.set(key, label)
   return label
@@ -61,13 +64,14 @@ const DAY_MS = 86_400_000
 /**
  * A hero feed built on the server, in the viewer's language: its point labels ("Dec 2026" to "déc. 2026") and its
  * headline figures. The server builds a feed before it knows who is reading, in English; a detail page's client entry
- * passes the feed through here once. English is returned as it came.
+ * passes the feed through here once. In English only the point labels change: to the viewer's time zone.
  *
  * Only for feeds from buildHeroFeedFromConvexSeries: the labels are rebuilt from each point's time by its rules (a
  * daily point sits on a UTC midnight, an intraday one does not).
  */
 export function localizeChartFeed(feed: ChartFeed): ChartFeed {
-  if (getActiveLocale().startsWith("en")) return feed
+  // English too: the server labelled its days in its own time zone, the viewer's may differ.
+  const english = getActiveLocale().startsWith("en")
   const rangeData = {} as ChartRangeData
   for (const range of Object.keys(feed.rangeData) as ChartRangeOption[]) {
     rangeData[range] = feed.rangeData[range].map((point) =>
@@ -76,6 +80,7 @@ export function localizeChartFeed(feed: ChartFeed): ChartFeed {
         : point,
     )
   }
+  if (english) return { ...feed, rangeData }
   const metaTime = feed.headlineMeta ? Date.parse(feed.headlineMeta) : Number.NaN
   return {
     ...feed,
@@ -166,7 +171,7 @@ type HeroFeeds = { heroFeed?: ChartFeed; heroBorrowedFeed?: ChartFeed; heroUtili
 
 /** A detail page's server-built hero feeds in the viewer's language (localizeChartFeed); the rest of it untouched. */
 export function localizeHeroFeeds<T extends HeroFeeds>(detail: T): T {
-  if (getActiveLocale().startsWith("en")) return detail
+  if (!detail.heroFeed && !detail.heroBorrowedFeed && !detail.heroUtilizationFeed) return detail
   return {
     ...detail,
     ...(detail.heroFeed ? { heroFeed: localizeChartFeed(detail.heroFeed) } : {}),

@@ -121,14 +121,37 @@ const nextConfig = {
       // The Audits & Proofs page was retired. Old links and search results land on the contract addresses on the
       // docs site, which the footer and the More menu link to.
       { source: "/audits", destination: "https://www.avana.cc/developers/reference/addresses", permanent: true },
-      // The nav says Earn, so /earn is a natural guess; Earn lives at /lend. Withdraw is the common word for taking
-      // collateral back, which the borrow actions call Remove.
-      { source: "/earn", destination: "/lend", permanent: false },
-      { source: "/earn/:path*", destination: "/lend/:path*", permanent: false },
+      // Earn lives at /earn and its asset pages at /earn/assets/<id>, as Borrow's are at /borrow/assets/<id> (Josue,
+      // 22 Dec 2026: "/hub is just confusing"). The old addresses (/lend, /lend/markets/<id>, /hub, /hub/assets/<id>:
+      // shared links, search results, notifications already sent) keep working, query string included. A Borrow
+      // market is a collateral at /borrow/collateral/<id>. Withdraw is the common word for taking collateral back,
+      // which the borrow actions call Remove.
+      { source: "/lend", destination: "/earn", permanent: true },
+      { source: "/lend/markets/:path*", destination: "/earn/assets/:path*", permanent: true },
+      { source: "/lend/assets/:path*", destination: "/earn/assets/:path*", permanent: true },
+      { source: "/hub", destination: "/earn", permanent: true },
+      { source: "/hub/assets", destination: "/earn", permanent: true },
+      { source: "/hub/assets/:path*", destination: "/earn/assets/:path*", permanent: true },
+      { source: "/earn/assets", destination: "/earn", permanent: false },
+      { source: "/borrow/markets/:path*", destination: "/borrow/collateral/:path*", permanent: true },
       { source: "/actions/borrow/withdraw", destination: "/actions/borrow/remove", permanent: false },
-      // The full Activity page is /transactions (check 108); the usual guesses land there instead of a 404.
-      { source: "/activity", destination: "/transactions", permanent: false },
-      { source: "/portfolio/activity", destination: "/transactions", permanent: false },
+      // The full Activity page and its receipts live at /activity (Josue, 22 Dec 2026). The old /transactions addresses
+      // (receipt links in sent notifications) and the usual guesses land there; the Rewards page's old History tab is
+      // Activity's Rewards tab now.
+      { source: "/transactions", destination: "/activity", permanent: true },
+      { source: "/transactions/:hash", destination: "/activity/:hash", permanent: true },
+      { source: "/portfolio/activity", destination: "/activity", permanent: false },
+      {
+        source: "/rewards",
+        has: [{ type: "query", key: "tab", value: "history" }],
+        destination: "/activity?tab=rewards",
+        permanent: false,
+      },
+      // Multiply was renamed Loop and its pages are gone. A market keeps its id; an id from before the debt was part
+      // of it ("eth-gho") is moved to today's ("eth-gho--gho") by the Loop page itself.
+      { source: "/multiply", destination: "/loop", permanent: true },
+      { source: "/multiply/markets/:marketId", destination: "/loop/markets/:marketId", permanent: true },
+      { source: "/multiply/:path*", destination: "/loop", permanent: true },
       // The nav says Trade (S7-49); swaps are on the home page.
       { source: "/trade", destination: "/", permanent: false },
     ]

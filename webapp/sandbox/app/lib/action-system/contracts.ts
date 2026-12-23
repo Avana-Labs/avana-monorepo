@@ -103,7 +103,7 @@ export type ActionSuccessUi = {
     /**
      * Real network fee (USD) for this receipt. Set by swaps to their quote fee so
      * the inline receipt matches the estimate and permalink. Left undefined for
-     * non-swap actions, which fall back to the 15 bps platform fee on the amount.
+     * non-swap actions, which fall back to the app's one Avana fee on the amount (`fees/front-end-fee`).
      */
     networkFeeUsd?: number
   }
@@ -272,7 +272,7 @@ export function actionPagePath(product: ActionProduct, kind: ActionKind, params?
 
 const ACTION_CLOSE_HREF: Record<ActionProduct, string> = {
   borrow: "/borrow",
-  lend: "/lend",
+  lend: "/earn",
   // The app's Loop pages list the Sandbox's Multiply markets.
   multiply: "/loop",
   rewards: "/portfolio",

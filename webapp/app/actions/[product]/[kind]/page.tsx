@@ -3,8 +3,11 @@ import { ActionPageClient } from "@/app/components/action-page/action-page-clien
 import type { ActionKind, ActionProduct } from "@/app/lib/action-system/contracts"
 import { isValidAction, normalizeActionKind, resolveActionCloseHref } from "@/app/lib/action-system/contracts"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
+import { localizedTitle } from "@/app/lib/i18n/server-title"
 import type { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
+import { fetchCollateralMarketDocs } from "@/app/lib/detail-page/collateral-bands-server"
+import { frozenMarketRedirect, frozenRefuses } from "@/app/lib/borrow-system/frozen-bands"
 import { PageTransition } from "@/app/components/page-transition"
 
 type PageProps = {
@@ -54,7 +57,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
   const title = ACTION_TITLES[product]?.[normalizeActionKind(product, kind)] ?? "Action"
   return buildSeoMetadata({
-    title,
+    // The tab in the viewer's language ("Einzahlung | Avana"); the description stays English for search engines.
+    title: await localizedTitle(title),
     description: `Complete your ${title.toLowerCase()} transaction on Avana.`,
     path: `/actions/${product}/${kind}`,
   })
@@ -69,6 +73,17 @@ export default async function ActionPage({ params, searchParams }: PageProps) {
     notFound()
   }
   const query = await searchParams
+  // A link to a new pledge or loop on a frozen old band (Sepolia, 22 Dec) opens on its pool's active band, as the band's
+  // detail page moves to the active one. Read only for the actions a frozen market refuses.
+  const market = readParam(query.market)
+  if (market && frozenRefuses(product, normalizeActionKind(product, kind))) {
+    const moved = frozenMarketRedirect(product, normalizeActionKind(product, kind), market, await fetchCollateralMarketDocs())
+    if (moved) {
+      const next = new URLSearchParams()
+      for (const [key, value] of Object.entries(query)) if (typeof value === "string") next.set(key, key === "market" ? moved : value)
+      redirect(`/actions/${product}/${kind}?${next.toString()}`)
+    }
+  }
 
   return (
     <PageTransition>

@@ -2,7 +2,7 @@ import "server-only"
 import { publicConvexClient as convexClient, isNoDeploymentError, type PublicReadClient } from "@/app/lib/convex/server-client"
 import { api } from "@/convex/_generated/api"
 import type { LendConvexSnapshot } from "@/app/lib/lend-system/market-hydration"
-import { reportServerFetchFailure, reportServerFetchSuccess } from "@/app/lib/detail-page/report-server-fetch-failure"
+import { reportServerFetchFailure } from "@/app/lib/detail-page/report-server-fetch-failure"
 import { isUsableConvexPrice } from "@/app/lib/prices/validated-convex-price"
 import { shareMarketRead } from "@/app/lib/detail-page/shared-market-read"
 import { readScopeKey } from "@/app/lib/convex/server-client"
@@ -30,15 +30,9 @@ type LendMarketSnapshot = {
 export async function fetchLendDetailHydration(slug: string, route?: string) {
   const client = convexClient()
   if (!client) throw new Error("Market data is unavailable. Please try again.")
-  const startedAt = Date.now()
   try {
     const result = await shareMarketRead(["live-lend", await readScopeKey(), slug], () =>
       client.query(api.detailHydration.getLendDetail, { slug }),
-    )
-    reportServerFetchSuccess(
-      "fetchLendDetailHydration",
-      { product: "lend", route, slug, query: "detailHydration.getLendDetail" },
-      Date.now() - startedAt,
     )
     return result
   } catch (error) {
@@ -99,6 +93,10 @@ export async function readLendMarketSnapshots(client: PublicReadClient): Promise
       availableUsd: row.availableUsd,
       utilizationPct: row.utilizationPct,
       supplyApyPct: row.supplyApyPct,
+      // The part of it borrowers' collateral risk premiums pay: the row's green "+X%" (only where the row states it).
+      ...(typeof (row as { riskPremiumApyPct?: unknown }).riskPremiumApyPct === "number"
+        ? { riskPremiumApyPct: (row as { riskPremiumApyPct: number }).riskPremiumApyPct }
+        : {}),
       // The rate a test network's supply APY is computed from: without it the list read 2.97% and the page 3.23%.
       borrowAprPct: row.borrowAprPct,
     }

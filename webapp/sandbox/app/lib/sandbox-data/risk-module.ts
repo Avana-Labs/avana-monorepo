@@ -10,6 +10,7 @@
  */
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { sandboxDeficitLabel, sandboxHubDeficitUsd } from "./hub-deficits"
 
 type Level = "low" | "moderate" | "high"
 type Factor = {
@@ -23,7 +24,8 @@ type Factor = {
 }
 
 const THRESHOLDS = {
-  collateralRiskPremium: { moderate: 200, high: 1_000 },
+  // On Aave's scale (`collateral-risk`): stable pairs and ETH LSTs Low, blue chips Moderate, governance and exotic High.
+  collateralRiskPremium: { moderate: 2_000, high: 4_000 },
   poolVsOracle: { moderate: 1, high: 3 },
   bandPosition: { moderate: 10, high: 3 },
   liquidationDepth: { moderate: 10, high: 3 },
@@ -98,8 +100,9 @@ function premium(snapshot: any): Factor {
 }
 
 function debtLiquidity(snapshot: any): Factor {
-  const u = num(snapshot.utilizationPct)
-  return factor("debtLiquidity", "Debt reserve utilization", up(u, THRESHOLDS.debtLiquidity), pctShort(u))
+  // A Spoke line reads its Hub market's utilization (`hub-spoke-ledger`): the row describes the Hub's liquidity.
+  const u = num(snapshot.hubUtilizationPct ?? snapshot.utilizationPct)
+  return factor("debtLiquidity", "Hub utilization", up(u, THRESHOLDS.debtLiquidity), pctShort(u))
 }
 
 /** A capacity label ("$781.0M", "$25K", "1,200,000") in USD; null when it is not a figure. */
@@ -120,10 +123,22 @@ export function depositCapacityUsd(riskParameters: any): number | null {
   return value != null && value > 0 ? value : null
 }
 
-/** Deposit capacity used: Total Pledged (supplied) over the market's Deposit capacity. */
+/** The market's Borrow capacity in USD, from its Protocol Parameters; null when not listed. */
+export function borrowCapacityUsd(riskParameters: any): number | null {
+  const rows: any[] = Array.isArray(riskParameters) ? riskParameters : (riskParameters?.parameters ?? [])
+  const row = rows.find((parameter) => parameter?.id === "borrowCapacity" || parameter?.id === "borrowCap")
+  const value = parseUsdLabel(row?.value)
+  return value != null && value > 0 ? value : null
+}
+
+/**
+ * Capacity used. A Spoke borrowable asset: borrowed over its Borrow capacity (its credit line). Any other market: Total
+ * Pledged (supplied) over its Deposit capacity.
+ */
 function capacityUsedPct(snapshot: any, capacityUsd: number | null): number | null {
   if (capacityUsd == null) return null
-  return (num(snapshot.suppliedUsd ?? snapshot.tvlUsd) / capacityUsd) * 100
+  const used = snapshot.scope === "asset" ? num(snapshot.borrowedUsd) : num(snapshot.suppliedUsd ?? snapshot.tvlUsd)
+  return (used / capacityUsd) * 100
 }
 
 function capacity(snapshot: any, capacityUsd: number | null): { pct: number | null; factor: Factor } {
@@ -142,7 +157,24 @@ function keepers(slug: string): Factor {
   return factor("keeperCoverage", "Keeper coverage", down(active, THRESHOLDS.keeperCoverage), String(active))
 }
 
-const deficit = () => factor("reportedDeficit", "Reported deficit", "low", "None", { translateValue: true })
+/**
+ * The recorded deficit behind a market (N6), from the one table Umbrella reads (`hub-deficits`): a Hub market shows its
+ * asset's whole deficit, a Spoke asset its share of it by what it borrowed (`hubBorrowedUsd`, from the ledger), so the
+ * Spokes' rows add up to the Hub's. A collateral pool reports none.
+ */
+function deficit(snapshot?: any): Factor {
+  const hub = sandboxHubDeficitUsd(snapshot?.scope === "lend" ? snapshot.slug : snapshot?.symbol)
+  const share =
+    snapshot?.scope === "lend"
+      ? 1
+      : num(snapshot?.hubBorrowedUsd) > 0
+        ? Math.min(1, num(snapshot?.borrowedUsd) / num(snapshot.hubBorrowedUsd))
+        : 0
+  const label = snapshot ? sandboxDeficitLabel(hub * share) : null
+  return label
+    ? factor("reportedDeficit", "Reported deficit", "low", label)
+    : factor("reportedDeficit", "Reported deficit", "low", "None", { translateValue: true })
+}
 
 /** The market's one fee APR (24h): the figure the Borrow table and the Trending cards show. */
 export function sandboxFeeApr24hPct(snapshot: any): number {
@@ -192,11 +224,11 @@ export function sandboxPoolFactors(snapshot: any, capacityUsd: number | null = n
 
 export function sandboxAssetFactors(snapshot: any, capacityUsd: number | null = null): Factor[] {
   const slug = String(snapshot.slug)
-  return [premium(snapshot), debtLiquidity(snapshot), capacity(snapshot, capacityUsd).factor, keepers(slug), deficit()]
+  return [premium(snapshot), debtLiquidity(snapshot), capacity(snapshot, capacityUsd).factor, keepers(slug), deficit(snapshot)]
 }
 
 export function sandboxLendFactors(snapshot: any, capacityUsd: number | null = null): Factor[] {
-  return [debtLiquidity(snapshot), capacity(snapshot, capacityUsd).factor, deficit()]
+  return [debtLiquidity(snapshot), capacity(snapshot, capacityUsd).factor, deficit(snapshot)]
 }
 
 /** `getBorrowPoolDetail.keyStats` (webapp `PoolKeyStatsSource`). */
@@ -225,7 +257,8 @@ export function withSandboxRiskModule(
   const snapshot = snapshotOf(value)
   if (!snapshot?.slug) return value
   const scope = snapshot.scope as string
-  const capacityUsd = depositCapacityUsd(riskParametersOf(value))
+  const capacityUsd =
+    scope === "asset" ? borrowCapacityUsd(riskParametersOf(value)) : depositCapacityUsd(riskParametersOf(value))
   const factors =
     scope === "pool"
       ? sandboxPoolFactors(snapshot, capacityUsd)

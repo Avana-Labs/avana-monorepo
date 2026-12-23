@@ -3,6 +3,7 @@
 import type { ReactNode } from "react"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { parseLocaleNumber } from "@/app/lib/currency/locale-digits"
 import { cn } from "@/lib/utils"
 
 /**
@@ -65,11 +66,9 @@ export function QuickPickIcons({
   )
 }
 
-/** "1,234.5 USDC" / "1234.5" → 1234.5; NaN when it is not a number. */
+/** A balance label in the viewer's digits → its number: "1,234.5 USDC" in English and "1.234,5 USDC" in German → 1234.5; NaN when it is not a number. */
 export function parseBalanceNumber(value: string | null | undefined): number {
-  if (!value) return Number.NaN
-  const match = value.replace(/,/g, "").match(/-?\d+(?:\.\d+)?/)
-  return match ? Number(match[0]) : Number.NaN
+  return parseLocaleNumber(value)
 }
 
 /** A fraction of a balance as a plain input string, rounded down so it never asks for more than the wallet holds. */

@@ -1,5 +1,6 @@
 import { parseFixed, repriceWalletLpBalances, type BorrowSystemState } from "@sandbox/app/lib/credit-engine"
 import { warnLiveFallback } from "@sandbox/app/lib/data/providers/hydration-telemetry"
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 
 /** One row from convex/markets.ts `listMarketSnapshots`. */
 export type ConvexMarketSnapshot = {
@@ -57,7 +58,7 @@ export function mergeConvexMarketSnapshots(
         availableUsd6: usd6(snap.availableUsd),
         volume24hUsd6: usd6(snap.volumeUsd),
         fees24hUsd6: usd6(snap.feesUsd),
-        feeApyWad: wadFromPct(snap.supplyApyPct),
+        feeApyWad: wadFromPct(aprToApyPct(snap.supplyApyPct)),
         // The server's live LP price; the catalog price is a build-time estimate.
         lpTokenPriceUsd6:
           snap.lpPriceUsd !== undefined && Number.isFinite(snap.lpPriceUsd) && snap.lpPriceUsd > 0

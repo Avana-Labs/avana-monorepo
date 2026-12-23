@@ -3,12 +3,9 @@
 import { Archive, ArchiveRestore, CalendarClock, Check, Pencil, Plus, Search, X } from "lucide-react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useEffect, useRef, useState } from "react"
-import { useRouter } from "next/navigation"
-import { triggerPageLoading } from "@/app/lib/page-loading"
-import { QuotaBanner } from "@/components/elements/quota-banner"
+import { AskAIBetaNote, saveAskAIQuota } from "./ask-ai-quota-card"
 import { AskAIChatSearchDialog, AskAICheckinsDialog } from "./ask-ai-popups"
 import { takeAskAIEarlyClick } from "./ask-ai-skeleton"
-import { formatDate } from "@/app/lib/format"
 
 type AskAIThreadSummary = {
   threadId: string
@@ -72,7 +69,10 @@ export function AskAIThreadList({
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [draftTitle, setDraftTitle] = useState("")
   const [showArchived, setShowArchived] = useState(false)
-  const router = useRouter()
+  // The right panel's usage card draws the last count this device saw until the live one arrives.
+  useEffect(() => {
+    if (quota) saveAskAIQuota(quota)
+  }, [quota])
   const asideRef = useRef<HTMLElement>(null)
   // When closed, the drawer is only translated/collapsed offscreen but stays in the DOM, so
   // without `inert` its New Thread / rename / archive controls remain focusable and exposed to
@@ -136,7 +136,7 @@ export function AskAIThreadList({
         <div className="mt-5 min-h-0 flex-1 overflow-y-auto">
           <p className="flex h-8 items-center px-2.5 text-[12px] font-medium leading-4 text-muted-foreground">{t("Recents")}</p>
           {shownThreads.length === 0 ? (
-            <p className="px-2.5 py-2 text-[14px] leading-5 text-muted-foreground">No threads yet</p>
+            <p className="px-2.5 py-2 text-[14px] leading-5 text-muted-foreground">{t("No threads yet")}</p>
           ) : (
             <div className="flex flex-col gap-px">
               {shownThreads.map((thread) =>
@@ -221,7 +221,7 @@ export function AskAIThreadList({
               onClick={onLoadMore}
               className="mt-1 flex h-8 items-center px-2.5 text-[13px] text-muted-foreground hover:text-foreground"
             >
-              Load older threads
+              {t("Load older threads")}
             </button>
           ) : null}
           {archivedThreads.length > 0 ? (
@@ -232,7 +232,7 @@ export function AskAIThreadList({
                 onClick={() => setShowArchived((current) => !current)}
                 className="flex h-8 items-center px-2.5 text-[12px] font-medium leading-4 text-muted-foreground hover:text-foreground"
               >
-                Archived ({archivedThreads.length})
+                {t("Archived ({count})").replace("{count}", String(archivedThreads.length))}
               </button>
               {showArchived ? (
                 <div className="flex flex-col gap-px">
@@ -260,7 +260,7 @@ export function AskAIThreadList({
                       onClick={onLoadMoreArchived}
                       className="px-2.5 py-1 text-left text-xs text-muted-foreground hover:text-foreground"
                     >
-                      Load older archived threads
+                      {t("Load older archived threads")}
                     </button>
                   ) : null}
                 </div>
@@ -268,26 +268,7 @@ export function AskAIThreadList({
             </div>
           ) : null}
         </div>
-        {quota ? (
-          <QuotaBanner
-            used={quota.used}
-            limit={quota.limit}
-            unit="messages"
-            resetsIn={formatDate(new Date(quota.resetsAt), {
-              hour: "numeric",
-              minute: "2-digit",
-              timeZoneName: "short",
-            })}
-            upgradeLabel="Need Help?"
-            onUpgrade={() => {
-              triggerPageLoading()
-              router.push("/support-center")
-            }}
-            // The footer card keeps its full height under a long thread list and clears the list above it; it was cut
-            // off at the sidebar's bottom edge (SQ24).
-            className="mt-3 max-w-none shrink-0"
-          />
-        ) : null}
+        <AskAIBetaNote />
       </aside>
     </>
   )

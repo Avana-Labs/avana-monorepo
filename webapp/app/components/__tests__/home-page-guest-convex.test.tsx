@@ -25,6 +25,6 @@ describe("guest home with a Convex deployment", () => {
 
   it("renders the guest swap workspace in the browser without a ConvexProvider", () => {
     expect(() => render(<HomePageClient />)).not.toThrow()
-    expect(screen.getByRole("heading", { name: "Avana workspace" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Trade" })).toBeInTheDocument()
   })
 })

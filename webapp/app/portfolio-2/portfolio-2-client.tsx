@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { useRouter, useSearchParams } from "next/navigation"
+import { useSearchParams } from "next/navigation"
 import { formatChartPointLabel } from "@/app/components/charts/format"
 import { TestnetFundingNotice } from "@/app/components/onboarding/testnet-funding-toast"
 import { UnderlineTabStrip } from "@/app/components/tab-primitives"
@@ -27,6 +27,7 @@ type TabId = "wallet" | "lend" | "borrow" | "loop"
 
 /** Same ids as the current Portfolio, so ?tab= links work on both pages. */
 function resolveTab(tab: string | null): TabId {
+  if (tab === "earn") return "lend"
   if (tab === "lend" || tab === "borrow" || tab === "loop") return tab
   if (tab === "multiply") return "loop"
   return "wallet"
@@ -36,18 +37,19 @@ const historyLabel = (time: number) => formatChartPointLabel(new Date(time).toIS
 
 export function Portfolio2Client() {
   const { t } = useTranslation()
-  const router = useRouter()
   const searchParams = useSearchParams()
   const searchTab = searchParams.get("tab")
   const [tab, setTab] = useState<TabId>(() => resolveTab(searchTab))
   useEffect(() => setTab(resolveTab(searchTab)), [searchTab])
-  const handleTab = useCallback(
-    (next: TabId) => {
-      setTab(next)
-      router.replace(`/portfolio?tab=${next}`, { scroll: false })
-    },
-    [router],
-  )
+  // P8: the tab lives in the address only, so it changes with `history.replaceState`, which Next folds into
+  // `useSearchParams` with no server round trip (`router.replace` re-rendered the page on the server, ~700 ms a click).
+  // A deep link and the back and forward buttons still read it through `searchTab` above.
+  const handleTab = useCallback((next: TabId) => {
+    setTab(next)
+    const params = new URLSearchParams(window.location.search)
+    params.set("tab", next)
+    window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`)
+  }, [])
 
   const { walletId } = useAvanaIdentity()
   const sandbox = useIsSandbox()
@@ -63,6 +65,9 @@ export function Portfolio2Client() {
       suppliedUsd: figures.suppliedUsd,
       borrowedUsd: figures.borrowedUsd,
       lowestHealthFactor: figures.lowestHealthFactor,
+      // Not drawn: the hero's Pledged and Staked read them at the chart's hovered time.
+      pledgedUsd: figures.pledgedUsd,
+      stakedUsd: figures.stakedUsd,
     },
     historyLabel,
     figuresSettled,
@@ -72,7 +77,11 @@ export function Portfolio2Client() {
   const pledgeable = useMemo(() => unpledged.pools.map((pool) => pool.marketId), [unpledged.pools])
   const loopable = useMemo(() => loops.available.map((row) => row.market.id), [loops.available])
   const depositable = useMemo(() => wallet.tokens.map((token) => token.marketId), [wallet.tokens])
-  const deposits = useMemo(() => openDeposits(lend.data.investments).map(depositMarketId), [lend.data.investments])
+  const lendMarkets = lend.lendSession.state.markets
+  const deposits = useMemo(
+    () => openDeposits(lend.data.investments).map((inv) => depositMarketId(inv, lendMarkets)),
+    [lend.data.investments, lendMarkets],
+  )
 
   // The tabs' names alone: no count badges beside them, and no summary line after them (each tab opens on its own
   // four figures).
@@ -95,15 +104,19 @@ export function Portfolio2Client() {
         page's sidebar sits beside its hero chart. As there (`lg:grid-rows-[auto_1fr]`), a rail taller than the main
         column leaves its extra height under Learn, never between the tabs and Learn.
       */}
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-12">
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_268px] lg:grid-rows-[auto_1fr] lg:gap-x-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-x-12">
         {/*
           P31: the detail page's vertical rhythm. The hero draws the detail heroes' chart, shorter (160px, the balance
           over it, the ranges and line tabs under it); For you (P26: in the slot the four figures had) and the tabs each
           start 48px after the section before, the gap a detail page leaves between its hero and About (`mb-12`).
         */}
-        <div className="min-w-0 space-y-12 lg:col-start-1 lg:row-start-1">
+        {/* Lines between the hero, For you and the tabs (Josue, 22 Dec); none beside the rail. */}
+        <div className="min-w-0 space-y-8 lg:col-start-1 lg:row-start-1">
           <PortfolioHero figures={figures} history={history} historyPending={historyPending} figuresPending={figuresPending} />
-          <ForYouSection />
+          <div aria-hidden className="border-t border-border/90" data-testid="portfolio2-divider" />
+          {/* The cards draw with the hero, from the same settled figures, never a set before it. */}
+          <ForYouSection ready={!figuresPending} />
+          <div aria-hidden className="border-t border-border/90" data-testid="portfolio2-divider" />
 
           <section>
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-border/90">
@@ -120,7 +133,9 @@ export function Portfolio2Client() {
             </div>
             <div className="mt-[18px] min-w-0">
               {tab === "wallet" ? (
-                <WalletTab walletId={walletId} />
+                // The hero's one ready signal: before the Sandbox's engine answers, its wallet read reads empty ("$0.00
+                // · 0 tokens · No wallet balances found"), and before the live prices its figures are the seed's.
+                <WalletTab walletId={walletId} pending={figuresPending} />
               ) : tab === "lend" ? (
                 <EarnTab lend={lend} depositable={wallet.tokens} />
               ) : tab === "borrow" ? (

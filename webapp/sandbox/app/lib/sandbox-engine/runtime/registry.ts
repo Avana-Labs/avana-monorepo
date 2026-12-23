@@ -12,6 +12,7 @@ import * as rewards from "../sandbox/rewards"
 import * as swap from "../sandbox/swap"
 import * as transactions from "../sandbox/transactions"
 import * as umbrella from "../sandbox/umbrella"
+import * as askCheckins from "../wallet/askCheckins"
 import * as claimPositions from "../wallet/claimPositions"
 import * as collateralPositions from "../wallet/collateralPositions"
 import * as debts from "../wallet/debts"
@@ -28,6 +29,7 @@ export const ENGINE_MODULES: Record<string, Record<string, unknown>> = {
   "sandbox/swap": swap,
   "sandbox/transactions": transactions,
   "sandbox/umbrella": umbrella,
+  "wallet/askCheckins": askCheckins,
   "wallet/claimPositions": claimPositions,
   "wallet/collateralPositions": collateralPositions,
   "wallet/debts": debts,

@@ -46,12 +46,12 @@ const PHONE_DESCRIPTION_CLAMP = 180
 
 function translateAboutDescription(description: string, t: (key: string) => string) {
   const lendMatch = description.match(
-    /^(.*?) \((.*?)\) is a single-asset supply market on Avana\. Suppliers earn the supply APY( plus active rewards)? from borrower interest, net of the reserve factor\. Yield tracks utilization, so the page focuses on the live supply rate, the supply\/utilization mix, and the latest risk posture for this (stablecoin|tier-[a-z]+) market\.$/,
+    /^(.*?) \((.*?)\) is a single-asset (?:supply|deposit) market on Avana\. (?:Suppliers|Depositors) earn the (?:supply|deposit) APY( plus active rewards)? from borrower interest, net of the reserve factor\. Yield tracks utilization, so the page focuses on the live (?:supply|deposit) rate, the (?:supply|deposit)\/utilization mix, and the latest risk posture for this (stablecoin|tier-[a-z]+) market\.$/,
   )
   if (lendMatch) {
     const [, name, symbol, rewardsClause = "", marketType] = lendMatch
     return t(
-      "{name} ({symbol}) is a single-asset supply market on Avana. Suppliers earn the supply APY{rewardsClause} from borrower interest, net of the reserve factor. Yield tracks utilization, so the page focuses on the live supply rate, the supply/utilization mix, and the latest risk posture for this {marketType} market.",
+      "{name} ({symbol}) is a single-asset deposit market on Avana. Depositors earn the deposit APY{rewardsClause} from borrower interest, net of the reserve factor. Yield tracks utilization, so the page focuses on the live deposit rate, the deposit/utilization mix, and the latest risk posture for this {marketType} market.",
     )
       .replace("{name}", name)
       .replace("{symbol}", symbol)
@@ -61,12 +61,12 @@ function translateAboutDescription(description: string, t: (key: string) => stri
 
   // The Earn page's own text when the listing has none (lend-detail/detail-base.ts).
   const lendBaseMatch = description.match(
-    /^(.*?) \((.*?)\) is a supply market on Avana\. Suppliers earn interest paid by borrowers, and the rate follows how much of the asset is borrowed\.$/,
+    /^(.*?) \((.*?)\) is a (?:supply|deposit) market on Avana\. (?:Suppliers|Depositors) earn interest paid by borrowers, and the rate follows how much of the asset is borrowed\.$/,
   )
   if (lendBaseMatch) {
     const [, name, symbol] = lendBaseMatch
     return t(
-      "{name} ({symbol}) is a supply market on Avana. Suppliers earn interest paid by borrowers, and the rate follows how much of the asset is borrowed.",
+      "{name} ({symbol}) is a deposit market on Avana. Depositors earn interest paid by borrowers, and the rate follows how much of the asset is borrowed.",
     )
       .replace("{name}", name)
       .replace("{symbol}", symbol)
@@ -276,7 +276,7 @@ export function AddressChip({
         href={explorerHref}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex items-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="tap-area relative inline-flex items-center text-muted-foreground transition-colors [--tap-min:28px] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-label={`${t("View on explorer")}${label ? ` ${label}` : ""}`}
       >
         <ArrowUpRight className={CHIP_ARROW_CLASS} aria-hidden />
@@ -307,8 +307,10 @@ function AboutLinkChips({
   const { t } = useTranslation()
   const mode = useNetworkMode()
 
+  // The Sandbox's contracts are simulated: their addresses are not on the network an explorer shows, so no link.
+  const sandbox = mode === "sandbox"
   const address = token ? statAddress(token) : null
-  const explorerHref = token && isSafeExternalUrl(token.href) ? token.href : null
+  const explorerHref = !sandbox && token && isSafeExternalUrl(token.href) ? token.href : null
   const websiteUrl = isSafeExternalUrl(links?.websiteUrl) ? links.websiteUrl : null
   const xUrl = isSafeExternalUrl(links?.xUrl) ? links.xUrl : null
 
@@ -343,7 +345,7 @@ function AboutLinkChips({
   }
   for (const stat of others) {
     const statAddr = statAddress(stat)
-    const href = isSafeExternalUrl(stat.href) ? stat.href : null
+    const href = !sandbox && isSafeExternalUrl(stat.href) ? stat.href : null
     if (statAddr) {
       chips.push(
         <AddressChip

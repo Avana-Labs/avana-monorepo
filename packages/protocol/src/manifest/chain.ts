@@ -30,7 +30,8 @@ export async function adminOf(client: PublicClient, proxy: Address): Promise<big
 }
 
 /** Largest block range of one `eth_getLogs` call: providers cap it (QuickNode at 10,000 blocks). */
-export const LOG_RANGE = 5_000n;
+// MANIFEST_LOG_RANGE lowers it for a public RPC that caps the range (Tenderly's public Sepolia: 1,400 blocks).
+export const LOG_RANGE = process.env.MANIFEST_LOG_RANGE ? BigInt(process.env.MANIFEST_LOG_RANGE) : 5_000n;
 
 /**
  * `getLogs` over [fromBlock, toBlock] in consecutive inclusive ranges of at most `step` blocks, the results concatenated

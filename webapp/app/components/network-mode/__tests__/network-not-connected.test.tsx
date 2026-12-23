@@ -3,7 +3,7 @@ import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const nav = vi.hoisted(() => ({
-  pathname: "/lend",
+  pathname: "/earn",
   router: { push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn(), back: vi.fn(), forward: vi.fn() },
 }))
 
@@ -45,7 +45,7 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_CONVEX_URL", "")
   sessionStorage.clear()
   document.cookie = "avana_network_mode=; max-age=0; path=/"
-  nav.pathname = "/lend"
+  nav.pathname = "/earn"
   nav.router.push.mockReset()
   nav.router.refresh.mockReset()
 })
@@ -71,7 +71,7 @@ describe("a chain mode with no deployment data", () => {
   })
 
   it("shows the same panel on detail and action routes, never their 404", () => {
-    for (const pathname of ["/", "/portfolio", "/lend/markets/weth-usdc", "/actions/borrow/weth", "/umbrella"]) {
+    for (const pathname of ["/", "/portfolio", "/earn/assets/weth-usdc", "/actions/borrow/weth", "/umbrella"]) {
       nav.pathname = pathname
       render(<App mode="ethereum-sepolia" />)
       expect(screen.getByTestId("network-not-connected")).toBeInTheDocument()

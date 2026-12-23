@@ -4,7 +4,7 @@
 import { register as registerAgent } from "@convex-dev/agent/test"
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test"
 import { convexTest } from "convex-test"
-import { describe, expect, test } from "vitest"
+import { describe, expect, test, vi } from "vitest"
 import { ASK_AI_CONFIG } from "../../convex/lib/askAI/config"
 import { api } from "../../convex/_generated/api"
 import * as askAIModule from "../../convex/askAI"
@@ -19,9 +19,8 @@ function askAITest() {
   return t
 }
 
-// Seed durable token usage so the daily-token budget is already exhausted for
-// this owner (the check reads askAIUsage summed over the trailing 24h window).
-async function exhaustDailyTokenBudget(t: ReturnType<typeof askAITest>, ownerSubject: string) {
+// Seed heavy durable token usage for this owner: tracked for cost only, it never refuses a message.
+async function seedHeavyTokenUse(t: ReturnType<typeof askAITest>, ownerSubject: string) {
   await t.run(async (ctx) => {
     await ctx.db.insert("askAIUsage", {
       ownerSubject,
@@ -29,9 +28,9 @@ async function exhaustDailyTokenBudget(t: ReturnType<typeof askAITest>, ownerSub
       messageId: "seed-message",
       model: ASK_AI_CONFIG.defaultModel,
       provider: "openai",
-      inputTokens: ASK_AI_CONFIG.limits.dailyTokenBudget,
+      inputTokens: 100_000_000,
       outputTokens: 0,
-      totalTokens: ASK_AI_CONFIG.limits.dailyTokenBudget,
+      totalTokens: 100_000_000,
       createdAt: Date.now(),
     })
   })
@@ -44,7 +43,7 @@ async function exhaustDailyTokenBudget(t: ReturnType<typeof askAITest>, ownerSub
 // ConvexError payload; a raw Error has no `data`.
 describe("Ask AI turn error contract", () => {
   describe("enqueueTurn", () => {
-    test("message too long -> ASK_AI_GENERATION_FAILED", async () => {
+    test("past the storage bound -> ASK_AI_GENERATION_FAILED", async () => {
       const t = askAITest()
       const owner = t.withIdentity({ subject: "ask-guest:enqueue-toolong" })
       const thread = await owner.mutation(api.askAI.create, {})
@@ -56,14 +55,14 @@ describe("Ask AI turn error contract", () => {
           clientRequestId: "too-long",
         }),
       ).rejects.toMatchObject({
-        data: { code: "ASK_AI_GENERATION_FAILED", message: expect.stringContaining("2000 characters") },
+        data: { code: "ASK_AI_GENERATION_FAILED", message: expect.stringContaining(`${ASK_AI_CONFIG.maxInputCharacters} characters`) },
       })
     })
 
-    test("daily token budget reached -> ASK_AI_RATE_LIMITED", async () => {
+    test("no token budget: heavy token use is never ASK_AI_RATE_LIMITED", async () => {
       const t = askAITest()
       const ownerSubject = "ask-guest:enqueue-tokenlimit"
-      await exhaustDailyTokenBudget(t, ownerSubject)
+      await seedHeavyTokenUse(t, ownerSubject)
       const owner = t.withIdentity({ subject: ownerSubject })
       const thread = await owner.mutation(api.askAI.create, {})
 
@@ -73,55 +72,65 @@ describe("Ask AI turn error contract", () => {
           prompt: "Any question",
           clientRequestId: "token-limit",
         }),
-      ).rejects.toMatchObject({
-        data: { code: "ASK_AI_RATE_LIMITED", message: expect.stringContaining("daily token limit") },
-      })
+      ).resolves.toMatchObject({ duplicate: false })
     })
 
     test("per-subject daily request limiter tripped -> ASK_AI_RATE_LIMITED", async () => {
       const t = askAITest()
       const owner = t.withIdentity({ subject: "ask-guest:enqueue-ratelimit" })
-      // perSubjectDaily allows 20 requests/day. Spread one enqueue across 20
-      // separate threads so the per-thread queue-full guard (>= 10 queued) is
-      // never the thing that trips — the 21st enqueue must fail on the limiter.
-      for (let i = 0; i < 20; i += 1) {
-        const thread = await owner.mutation(api.askAI.create, {})
-        await owner.mutation(api.askAI.enqueueTurn, {
-          threadId: thread.threadId,
-          prompt: `Q${i}`,
-          clientRequestId: `rate-${i}`,
-        })
-      }
-      const overflowThread = await owner.mutation(api.askAI.create, {})
+      // The daily limiter allows ASK_AI_CONFIG.limits.messagesPerDay (50) messages a day, the only Ask AI limit. One
+      // every 20 s so the bot guard's pause is not what trips: the next enqueue must fail on the daily limiter.
+      const daily = ASK_AI_CONFIG.limits.messagesPerDay
+      vi.useFakeTimers({ toFake: ["Date"] })
+      const start = Date.UTC(2026, 11, 23, 1, 0)
+      try {
+        vi.setSystemTime(start)
+        let thread = await owner.mutation(api.askAI.create, {})
+        for (let i = 0; i < daily; i += 1) {
+          vi.setSystemTime(start + i * 20_000)
+          if (i > 0 && i % 5 === 0) thread = await owner.mutation(api.askAI.create, {})
+          await owner.mutation(api.askAI.enqueueTurn, {
+            threadId: thread.threadId,
+            prompt: `Q${i}`,
+            clientRequestId: `rate-${i}`,
+          })
+        }
+        vi.setSystemTime(start + daily * 20_000)
+        const overflowThread = await owner.mutation(api.askAI.create, {})
 
-      await expect(
-        owner.mutation(api.askAI.enqueueTurn, {
-          threadId: overflowThread.threadId,
-          prompt: "One too many",
-          clientRequestId: "rate-overflow",
-        }),
-      ).rejects.toMatchObject({ data: { code: "ASK_AI_RATE_LIMITED", message: expect.any(String) } })
+        await expect(
+          owner.mutation(api.askAI.enqueueTurn, {
+            threadId: overflowThread.threadId,
+            prompt: "One too many",
+            clientRequestId: "rate-overflow",
+          }),
+        ).rejects.toMatchObject({
+          data: { code: "ASK_AI_RATE_LIMITED", message: expect.stringContaining(`today's ${daily} Ask AI messages`) },
+        })
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
-    test("queue-full guard also throws the typed ASK_AI_RATE_LIMITED code", async () => {
+    test("no queue cap: a chat takes an 11th queued message (Josue, 23 Dec 2026)", async () => {
       const t = askAITest()
       const owner = t.withIdentity({ subject: "ask-guest:enqueue-queuefull" })
       const thread = await owner.mutation(api.askAI.create, {})
-      // The queue caps at 10 queued turns per thread; the 11th is rejected.
-      for (let i = 0; i < 10; i += 1)
-        await owner.mutation(api.askAI.enqueueTurn, {
-          threadId: thread.threadId,
-          prompt: `Q${i}`,
-          clientRequestId: `queue-${i}`,
-        })
-
-      await expect(
-        owner.mutation(api.askAI.enqueueTurn, {
-          threadId: thread.threadId,
-          prompt: "Eleventh",
-          clientRequestId: "queue-eleventh",
-        }),
-      ).rejects.toMatchObject({ data: { code: "ASK_AI_RATE_LIMITED", message: expect.stringContaining("queue") } })
+      vi.useFakeTimers({ toFake: ["Date"] })
+      const start = Date.UTC(2026, 11, 23, 1, 0)
+      try {
+        for (let i = 0; i < 11; i += 1) {
+          vi.setSystemTime(start + i * 20_000)
+          await owner.mutation(api.askAI.enqueueTurn, {
+            threadId: thread.threadId,
+            prompt: `Q${i}`,
+            clientRequestId: `queue-${i}`,
+          })
+        }
+      } finally {
+        vi.useRealTimers()
+      }
+      expect(await owner.query(api.askAI.turnQueue, { threadId: thread.threadId })).toHaveLength(11)
     })
   })
 

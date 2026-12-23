@@ -10,7 +10,7 @@ export function HeaderBrand() {
   )
 }
 
-/** Phone header brand: the mark. */
+/** Phone header brand: the mark, black in light mode like the header's other icons (white in dark mode, as everywhere). */
 export function MobileHeaderBrand() {
-  return <BrandIcon />
+  return <BrandIcon mono />
 }

@@ -68,8 +68,12 @@ function IdentityChipBar({ kind, className }: { kind: FactChipBar["kind"]; class
   )
 }
 
-/** A short contract address as the address chip writes it (shortContractAddress): "0x1234...abcd". */
-const SHORT_ADDRESS_SHAPE = "0x0000...0000"
+/**
+ * A short contract address as the address chip writes it (shortContractAddress): "0x1234…abcd". The shape is drawn
+ * by CSS (`.short-address-shape::before`, globals.css), never written into the page: a shell whose text held a zero
+ * address read as the market's own, with nothing above it, until the data came in (Sepolia Loop, B3).
+ */
+export const SHORT_ADDRESS_SHAPE_CLASS = "short-address-shape"
 
 /**
  * The address chip before the address is known: its short address laid out but not shown (the text's own width), the
@@ -80,7 +84,7 @@ function AddressChipPlaceholder({ explorer }: { explorer: boolean }) {
   return (
     <span className={cn(IDENTITY_NEUTRAL_CHIP_CLASS, "pr-1")}>
       <span className="font-data tabular-nums">
-        <SkeletonText>{SHORT_ADDRESS_SHAPE}</SkeletonText>
+        <SkeletonText className={SHORT_ADDRESS_SHAPE_CLASS}>{null}</SkeletonText>
       </span>
       <span className="inline-flex size-5" />
       {explorer ? <span className="-ml-0.5 inline-flex size-5" /> : null}
@@ -252,10 +256,13 @@ export function HeroChartPlaceholder({
   figure,
   ranges,
   activeRange = "1M",
+  metricTabs,
 }: {
   figure?: ReactNode
   ranges: readonly ChartRangeOption[]
   activeRange?: ChartRangeOption
+  /** The page's own chart tabs (a Borrow asset page leads with its Spoke's borrows); Deposited / Borrowed / Utilization by default. */
+  metricTabs?: readonly string[]
 }) {
   const { t } = useTranslation()
   return (
@@ -280,7 +287,7 @@ export function HeroChartPlaceholder({
         <ChartFramePlaceholder />
       </div>
       <div className={cn("mt-3", CHART_CONTROLS_ROW_CLASS)}>
-        <MetricTabsCopy tabs={[t("Deposited"), t("Borrowed"), t("Utilization")]} />
+        <MetricTabsCopy tabs={(metricTabs ?? ["Deposited", "Borrowed", "Utilization"]).map((tab) => t(tab))} />
         <ChartRangeSelector activeRange={activeRange} onRangeChange={noop} ranges={ranges} compactOnPhone />
       </div>
     </div>
@@ -401,7 +408,7 @@ export function DetailAboutPlaceholder({ statistics, title }: { statistics?: Det
       </section>
       {statistics ? (
         <section className="space-y-6">
-          <h2 className={statistics.titleClassName}>{t("Key Statistics")}</h2>
+          <h2 className={statistics.titleClassName}>{t("Key statistics")}</h2>
           {statistics.cardGroups ? (
             <KeyStatsPanelPlaceholder count={statistics.count} cardGroups={statistics.cardGroups} />
           ) : (

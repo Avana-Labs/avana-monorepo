@@ -22,6 +22,10 @@ export function blockedCtaLabel(reason: string, options?: { symbol?: string }): 
   const r = reason.toLowerCase()
   const symbol = options?.symbol?.trim()
 
+  // An amount under a cent (DUST_AMOUNT) and an Earn withdrawal over the deposit (R1#9, 23 Dec 2026).
+  // Any amount too small to act on ("This withdrawal is too small.") reads one way (P11), never "Not available".
+  if (r === "amount too small" || r.includes("too small")) return { label: "Amount too small" }
+  if (r.includes("exceeds your deposit")) return { label: "Exceeds deposit" }
   if (r.includes("withdrawal window expired")) return { label: "Restart cooldown" }
   if (r.includes("start a new cooldown") || r.includes("complete cooldown before"))
     return { label: "Wait for cooldown" }
@@ -41,6 +45,10 @@ export function blockedCtaLabel(reason: string, options?: { symbol?: string }): 
     return { label: "Borrowing unavailable" }
   }
   if (r.includes("liquidity")) return { label: "Insufficient liquidity" }
+  // A withdrawal over what is deposited (Sepolia's lend preview) reads as every other amount over a balance.
+  if (r.includes("exceeds your available withdrawal")) {
+    return { label: symbol ? "Insufficient {symbol}" : "Insufficient balance" }
+  }
   if (/\blp\b/.test(r)) return { label: "Insufficient LP" }
   if (r.includes("balance") && (r.includes("insufficient") || r.includes("enough") || r.includes("exceed"))) {
     // Return a translation key with a {symbol} placeholder (interpolated at render)

@@ -10,6 +10,7 @@ import type { MultiplySandboxActionResult } from "@sandbox/app/lib/multiply-syst
 import { RAY, TOKEN_SCALE } from "@sandbox/app/lib/credit-engine/units"
 import { totalDebtValueUsd6 } from "@sandbox/app/lib/credit-engine/valuation"
 import { getSwapAsset } from "@sandbox/app/lib/swap-system/catalog"
+import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
 import type { SwapTransactionRecord } from "@sandbox/app/lib/swap-system/transaction-adapter"
 
 type RecordTransactionArgs = {
@@ -25,6 +26,8 @@ type RecordTransactionArgs = {
   executedAmountUsd6: string
   amountUsd: number
   tokenAmount?: number
+  /** The Avana fee the review showed (USD): the engine charges exactly it (N5). */
+  feeUsd?: number
   simulated: boolean
   /** Optimistic-concurrency token: the position revision this write was computed from.
    *  The server rejects the write (STALE_WRITE) if the stored position has advanced past it. */
@@ -94,6 +97,10 @@ export function lendResultToRecordArgs(result: LendSandboxActionResult, wallet: 
     amountUsd,
     // The typed token quantity; the server books it when its price agrees with the oracle.
     tokenAmount: item.kind === "claim" ? undefined : item.amount,
+    // The review's own fee (`lend-preview-mapper`): on top of a deposit, out of a withdrawal (F2).
+    ...(item.kind === "deposit" || item.kind === "withdraw"
+      ? { feeUsd: frontendFeeUsd(item.kind === "deposit" ? "supply" : "withdraw", amountUsd) }
+      : {}),
     simulated: item.simulated,
     position: position
       ? {
@@ -128,6 +135,15 @@ export function multiplyResultToRecordArgs(result: MultiplySandboxActionResult, 
         // with no equity books the debt it adds. Booking the debt added for every loop disagreed with the receipt.
         item.amountUsd
 
+  // The review's own fee (`sandboxLoopPlatformFee`): a loop's on the debt it borrows, a deleverage's or a close's on the
+  // debt it repays, so the engine takes the fee the review showed (F2).
+  const debtMovedUsd = result.preview ? result.preview.after.debtValueUsd - result.preview.before.debtValueUsd : 0
+  const feeAction = MULTIPLY_FEE_ACTION[item.kind]
+  const feeUsd =
+    feeAction && item.status !== "failed" && item.status !== "pending"
+      ? frontendFeeUsd(feeAction, Math.max(0, feeAction === "loop" ? debtMovedUsd : -debtMovedUsd))
+      : 0
+
   return {
     wallet,
     intentId: item.intentId,
@@ -140,6 +156,7 @@ export function multiplyResultToRecordArgs(result: MultiplySandboxActionResult, 
     requestedAmountUsd6: Math.round(amountUsd * 1_000_000).toString(),
     executedAmountUsd6: Math.round(amountUsd * 1_000_000).toString(),
     amountUsd,
+    ...(feeUsd > 0 ? { feeUsd } : {}),
     simulated: item.simulated,
     // Persist the leverage at THIS transaction so hydrated history shows the real before→after.
     multiplierBefore: item.multiplierBefore,
@@ -179,6 +196,9 @@ export function multiplyResultToRecordArgs(result: MultiplySandboxActionResult, 
   }
 }
 
+/** The fee action of a Multiply (Loop) history kind (`front-end-fee`). */
+const MULTIPLY_FEE_ACTION: Readonly<Record<string, string>> = { multiply: "loop", deleverage: "deleverage", close: "close" }
+
 /** usd6 bigint → human USD number (UI-edge conversion). */
 function usd6ToNumber(value: bigint): number {
   return Number(value) / 1_000_000
@@ -200,8 +220,20 @@ function borrowHistoryItemToRecordArgs(item: TransactionHistoryItem, wallet: str
     requestedAmountUsd6: item.requestedAmountUsd6.toString(),
     executedAmountUsd6: item.executedAmountUsd6.toString(),
     amountUsd: usd6ToNumber(item.executedAmountUsd6),
+    // The review's own fee (`borrow-preview-mapper`): borrow and repay on the amount, pledge and Remove on the LP value.
+    ...(BORROW_FEE_ACTION[item.kind]
+      ? { feeUsd: frontendFeeUsd(BORROW_FEE_ACTION[item.kind]!, usd6ToNumber(item.executedAmountUsd6)) }
+      : {}),
     simulated: item.simulated,
   }
+}
+
+/** The fee action of a Borrow history kind (`front-end-fee`); a claim's fee is taken from the claimed tokens elsewhere. */
+const BORROW_FEE_ACTION: Readonly<Record<string, string>> = {
+  borrow: "borrow",
+  repay: "repay",
+  deposit: "pledge",
+  withdraw: "withdrawCollateral",
 }
 
 export function borrowResultToRecordArgs(result: SandboxActionResult, wallet: string): RecordTransactionArgs {

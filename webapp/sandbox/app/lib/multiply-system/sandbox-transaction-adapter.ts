@@ -65,8 +65,13 @@ function recordedAmountUsd(action: MultiplyAction, preview: MultiplyTransactionP
     return Math.max(0, preview.after.debtValueUsd - preview.before.debtValueUsd)
   }
   if (actionType === "multiply") {
-    // The equity the wallet puts in (what the activity feed shows leaving the wallet), matching
-    // close, which records the equity returned. The exposure added read -$207 for $138 paid.
+    // The collateral the wallet puts in, at the price the action is valued at: what the activity feed shows leaving
+    // the wallet. The equity it adds is that less the swaps' cost, so a $1,000 loop read "$996.01" (F14).
+    const sentAmount = action.releverage ? (action.addCollateralAmount ?? 0) : action.collateralAmount
+    const priceUsd = action.collateralPriceUsd
+    if (priceUsd != null && Number.isFinite(priceUsd) && priceUsd > 0 && sentAmount > 0) return sentAmount * priceUsd
+    // The equity the wallet puts in, matching close, which records the equity returned. The exposure added read -$207
+    // for $138 paid.
     return Math.max(
       0,
       preview.after.collateralValueUsd -

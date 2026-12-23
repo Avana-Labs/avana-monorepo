@@ -5,16 +5,19 @@ import { fetchLoopPage } from "@/app/lib/loop-system/data-server"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { SITE_URL } from "@/app/lib/site-url"
 import { PageTransition } from "@/app/components/page-transition"
+import { localizedTitle } from "@/app/lib/i18n/server-title"
 
 const DESCRIPTION = "Lever pledged Uniswap v4 LP positions in one transaction."
 
-export const metadata: Metadata = buildSeoMetadata({
-  title: "Loop",
-  description: DESCRIPTION,
-  path: "/loop",
-  index: true,
-  keywords: ["loop LP positions", "leveraged liquidity", "Uniswap v4", "Aave v4"],
-})
+export async function generateMetadata(): Promise<Metadata> {
+  return buildSeoMetadata({
+    title: await localizedTitle("Loop"),
+    description: DESCRIPTION,
+    path: "/loop",
+    index: true,
+    keywords: ["loop LP positions", "leveraged liquidity", "Uniswap v4", "Aave v4"],
+  })
+}
 
 export default async function LoopPage() {
   // Render per request (see `instant` in app/layout.tsx).

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
+import { aaveChainsNamed, type AaveChain } from "./aaveMcp"
+
 export const AAVE_MODEL_TOOLS = [
   "get_apy_history",
   "get_reserve_details",
@@ -12,6 +14,7 @@ export const AAVE_MODEL_TOOLS = [
   "get_governance_proposal",
   "get_proposal_votes",
   "get_hubs",
+  "get_chains",
 ] as const
 export type AaveModelTool = (typeof AAVE_MODEL_TOOLS)[number]
 
@@ -19,9 +22,13 @@ export type AaveModelTool = (typeof AAVE_MODEL_TOOLS)[number]
 export function routeAaveTool(prompt: string): AaveModelTool | undefined {
   if (!/\baave\b/i.test(prompt)) return undefined
   if (/\b(token price|price|prices|worth)\b/i.test(prompt)) return undefined
+  if (CHAIN_COVERAGE_PATTERN.test(prompt)) return "get_chains"
   const personal = /\b(my|mine|me|i|our)\b/i.test(prompt)
   if (personal && /\b(simulate|preview|what if|cross.check)\b/i.test(prompt)) return "read_aave_preview"
   if (personal && /\b(rewards?|claimable|merit)\b/i.test(prompt)) return "get_user_rewards"
+  // "Compare my ETH / GHO loop to holding ETH on Aave": the user's Avana position against Aave's market for the token,
+  // never their Aave position ("holding" read as holdings, and Sandbox was told to connect a wallet, 23 Dec QA).
+  if (comparesAvanaToAave(prompt)) return "get_reserve_details"
   if (
     personal &&
     /\b(positions?|summary|balances?|holdings?|portfolio|activity|history|health factor|debt|supply|borrow|versus|vs)\b/i.test(
@@ -47,12 +54,14 @@ export function routeAaveTool(prompt: string): AaveModelTool | undefined {
   if (/\b(e.?mode)\b/i.test(prompt) && /\b(categories|parameters|reserves|assets|list)\b/i.test(prompt))
     return "get_emode_categories"
   // Aave V4 risk-configuration vocabulary: a question naming any concrete
-  // reserve parameter is a live parameter read, not an explanation.
+  // reserve parameter is a live parameter read, not an explanation. "What is the
+  // Aave WETH LTV" names a reserve, so it asks for the value, not the concept.
   if (
     /\b(ltv|liquidation (?:threshold|bonus|penalty|fee|config)|close factor|caps?|supply cap|borrow cap|debt ceiling|reserve factor|risk premium|collateral risk|price source|interest rate (?:strategy|data|model)|kink|isolation mode|e-?mode|decimals|risk parameters|reserve details|reserve config|borrowable|frozen|paused|halted)\b/i.test(
       prompt,
     ) &&
-    !/\b(what is|explain|how does)\b/i.test(prompt)
+    (!/\b(what is|explain|how does)\b/i.test(prompt) ||
+      (!/\b(explain|how does)\b/i.test(prompt) && /\b(?:w?eth|w?btc|usdc|usdt|dai|gho|wsteth|cbbtc|link|usde|aave)\b.{0,30}\b(?:ltv|liquidation|caps?|reserve factor|e-?mode)\b/i.test(prompt.replace(/\baave\s+(?=\w+\s)/i, ""))))
   )
     return "get_reserve_details"
   if (/\b(apy|apr|rate|rates|yield|yields)\b/i.test(prompt) && !/\b(how|explain|work|works)\b/i.test(prompt))
@@ -61,27 +70,57 @@ export function routeAaveTool(prompt: string): AaveModelTool | undefined {
   return undefined
 }
 
-/** Chains Aave serves. Resolved from the prompt so the server picks the market
- * rather than the model guessing — a model asked about "Ethereum" sends it as
- * `marketName`, which matches no real label (AaveV3Ethereum, ...AaveV3EthereumLido).
+/** "holding ETH on Aave", "supplying USDC to Aave": the token the question would keep on Aave instead. */
+const HELD_ON_AAVE = /\b(?:holding|hold|supplying|supply|lending|lend|depositing|deposit|keeping|keep)\s+(?:my\s+|the\s+)?([a-z][a-z0-9.]{1,9})\s+(?:on|in|at|to|with)\s+aave\b/i
+
+/** The user's own Avana position (a loop, LP, Earn deposit, loan or stake) set against keeping a token on Aave. */
+export function comparesAvanaToAave(prompt: string): boolean {
+  return (
+    /\b(?:my|our)\b[^.?!]{0,40}\b(?:loops?|lps?|earn|deposits?|borrows?|loans?|stakes?|avana)\b/i.test(prompt) &&
+    HELD_ON_AAVE.test(prompt)
+  )
+}
+
+/**
+ * Aave's chain list as its `get_chains` returned it (23 Dec 2026), the seed a question's chain is read from before the
+ * turn's own live `get_chains` call; each Aave read then resolves the chain again from that live list
+ * (lib/askAI/aaveTools.ts), so a chain Aave adds is found without a change here. Resolved from the prompt so the server
+ * picks the market rather than the model guessing: a model asked about "Ethereum" sends it as `marketName`, which matches
+ * no real label (AaveV3Ethereum, ...AaveV3EthereumLido).
  */
-const AAVE_CHAIN_IDS: ReadonlyArray<readonly [RegExp, number]> = [
-  [/\b(?:ethereum|mainnet)\b/i, 1],
-  [/\boptimism\b/i, 10],
-  [/\b(?:bnb|bsc|binance)\b/i, 56],
-  [/\bgnosis\b/i, 100],
-  [/\bpolygon\b/i, 137],
-  [/\bsonic\b/i, 146],
-  [/\bzk\s?sync\b/i, 324],
-  [/\bmetis\b/i, 1088],
-  [/\bsoneium\b/i, 1868],
-  [/\bbase\b/i, 8453],
-  [/\barbitrum\b/i, 42161],
-  [/\bcelo\b/i, 42220],
-  [/\b(?:avalanche|avax)\b/i, 43114],
-  [/\blinea\b/i, 59144],
-  [/\bscroll\b/i, 534352],
-]
+export const AAVE_SEED_CHAINS: readonly AaveChain[] = (
+  [
+    [1, "Ethereum", ["v3", "v4"]],
+    [10, "OP Mainnet", ["v3"]],
+    [56, "BNB", ["v3"]],
+    [100, "Gnosis", ["v3"]],
+    [137, "Polygon", ["v3"]],
+    [143, "Monad", ["v3"]],
+    [146, "Sonic", ["v3"]],
+    [196, "X Layer", ["v3"]],
+    [324, "zkSync Era", ["v3"]],
+    [1088, "Metis", ["v3"]],
+    [1868, "Soneium", ["v3"]],
+    [4326, "MegaETH", ["v3"]],
+    [5000, "Mantle", ["v3"]],
+    [5042, "Arc", ["v4"]],
+    [8453, "Base", ["v3", "v4"]],
+    [9745, "Plasma", ["v3"]],
+    [42161, "Arbitrum One", ["v3"]],
+    [42220, "Celo", ["v3"]],
+    [43114, "Avalanche", ["v3", "v4"]],
+    [57073, "Ink", ["v3"]],
+    [59144, "Linea", ["v3"]],
+    [534352, "Scroll", ["v3"]],
+  ] as const
+).map(([chainId, name, versions]) => ({ chainId, name, versions: [...versions], served: true }))
+
+/**
+ * "Does Aave cover Ethereum Sepolia", "which chains is Aave on", "is Aave live on Monad": a question about where Aave's
+ * data reaches, answered from its chain list.
+ */
+const CHAIN_COVERAGE_PATTERN =
+  /\b(?:which|what|list|all)\b.{0,30}\b(?:chains?|networks?)\b|\b(?:cover(?:s|ed|age)?|supports?|supported|serves?|served|available|live|deployed|exist)\b.{0,50}\b(?:chains?|networks?|testnets?|sepolia|holesky)\b|\b(?:chains?|networks?)\b.{0,30}\b(?:cover(?:s|ed|age)?|supports?|supported|serves?|served|available)\b|\bis aave (?:on|live on|available on|deployed on|in)\b|\baave\b.{0,30}\bon (?:sepolia|testnets?)\b/i
 
 // Upper-case words that read like tickers but are not reserve symbols. "AAVE"
 // is excluded because every routed prompt names the protocol.
@@ -173,7 +212,7 @@ function aaveSymbol(prompt: string): string | undefined {
   return undefined
 }
 
-const aaveChainId = (prompt: string) => AAVE_CHAIN_IDS.find(([pattern]) => pattern.test(prompt))?.[1]
+const aaveChainId = (prompt: string) => aaveChainsNamed(prompt, AAVE_SEED_CHAINS)[0]?.chainId
 const aaveVersion = (prompt: string) => (/\bv4\b/i.test(prompt) ? "v4" : /\bv3\b/i.test(prompt) ? "v3" : undefined)
 const aaveSide = (prompt: string) => (/\bborrow/i.test(prompt) && !/\bsupply/i.test(prompt) ? "borrow" : "supply")
 
@@ -223,6 +262,8 @@ export function aaveToolArgsFromPrompt(tool: AaveModelTool, prompt: string): Rec
     }
     case "get_hubs":
       return chainId ? { chainId } : {}
+    case "get_chains":
+      return {}
     case "get_emode_categories": {
       const symbol = aaveSymbol(prompt)
       return { ...(chainId ? { chainId } : {}), ...(symbol ? { symbols: [symbol] } : {}) }
@@ -231,7 +272,9 @@ export function aaveToolArgsFromPrompt(tool: AaveModelTool, prompt: string): Rec
     case "get_user_rewards":
       return { version: version ?? "all", ...(chainId ? { chainId } : {}) }
     case "get_reserve_details": {
-      const symbol = aaveSymbol(prompt)
+      // The token kept on Aave, not the first one named: "my USDC / GHO loop vs holding GHO on Aave" reads GHO.
+      const held = HELD_ON_AAVE.exec(prompt)?.[1]
+      const symbol = (held ? (AAVE_SYMBOL_WORDS.get(held.toLowerCase()) ?? held.toUpperCase()) : undefined) ?? aaveSymbol(prompt)
       return symbol ? { symbol, ...(version ? { version } : {}), ...(chainId ? { chainId } : {}) } : undefined
     }
     case "get_apy_history": {

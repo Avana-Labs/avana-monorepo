@@ -16,7 +16,9 @@ export function ChartSkeleton({ className }: { className?: string }) {
       <svg
         viewBox="0 0 720 200"
         preserveAspectRatio="none"
-        className="absolute left-0 top-[8%] h-[74%] w-[calc(100%-4rem)] overflow-hidden text-brand/35"
+        // Low in the plot, just above the date labels: never across the figure and its change line at the top
+        // (Josue, 22 Dec). A drawing, so the brand cyan itself, not text-brand's darker cyan for text.
+        className="absolute bottom-[12%] left-0 h-[26%] w-[calc(100%-4rem)] overflow-hidden text-[hsl(var(--brand)/0.35)]"
       >
         <path
           className="chart-skeleton-wave"

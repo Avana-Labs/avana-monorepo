@@ -11,6 +11,9 @@ import type { WalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
 const WALLET = "0x00000000000000000000000000000000000000Aa"
 const rewards = (historyChecked: boolean): WalletRewards => ({
   earnedPoints: 0,
+  questPoints: 0,
+  feePoints: 0,
+  tenurePoints: 0,
   completedQuests: new Set(),
   historyChecked,
   availablePoints: 0,

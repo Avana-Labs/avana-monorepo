@@ -68,7 +68,7 @@ function renderTable(onViewMarket = vi.fn(), shown: DexGroup[] = groups, connect
 // M1 (3 Dec 2026): on a phone the Collateral table cut "$65.8M" and its "Fee APR (24h)" header mid-word. C41 (7 Dec
 // 2026): a phone row is # · pair · one figure, picked in the header's menu; Total Pledged first, Utilization one pick away.
 describe("Collateral table on phones", () => {
-  it("shows one figure a header menu picks, Total Pledged first, and the fee APR from sm", () => {
+  it("shows one figure a header menu picks, Total Pledged first, and the fee APY from sm", () => {
     const { table } = renderTable()
     const cells = [...table.querySelectorAll("tbody tr:first-child td")]
     expect(cells).toHaveLength(8)
@@ -80,7 +80,7 @@ describe("Collateral table on phones", () => {
     openPickerMenu(menu)
     expect(pickerMenuLabels()).toEqual([
       "Total Pledged",
-      "Fee APR (24h)",
+      "Fee APY (24h)",
       "Max LTV",
       "Utilization",
     ])
@@ -96,19 +96,20 @@ describe("Collateral table on phones", () => {
       { ...groups[0], spokes: [{ ...groups[0]!.spokes[0], rows: [{ ...pool, fixture: true }] }] },
     ] as unknown as DexGroup[]
     const { table } = renderTable(vi.fn(), fixtureGroups)
-    pickFromMenu(table.querySelector("thead th:nth-child(4) [data-testid=phone-figure-menu]")!, "Fee APR (24h)")
+    pickFromMenu(table.querySelector("thead th:nth-child(4) [data-testid=phone-figure-menu]")!, "Fee APY (24h)")
     expect(table.textContent).not.toMatch(/preview/i)
   })
 
-  it("captions no zero premium: a Loop-type row without a fee tier has no caption, a premium still shows", () => {
+  it("captions no zero premium alone: a row without a fee tier has no caption; a tiered row flips to it on hover", () => {
     const zero = { ...pool, feeTier: undefined, riskPremiumBps: 0 } as unknown as BorrowPoolRow
     const zeroGroups = [{ ...groups[0], spokes: [{ ...groups[0].spokes[0], rows: [zero] }] }] as unknown as DexGroup[]
     expect(renderTable(vi.fn(), zeroGroups).table.textContent).not.toContain("Premium")
     cleanup()
     const zeroTier = [{ ...groups[0], spokes: [{ ...groups[0].spokes[0], rows: [{ ...zero, feeTier: "0.30%" }] }] }]
     const tiered = renderTable(vi.fn(), zeroTier as unknown as DexGroup[]).table.textContent
+    // Every tiered row flips on hover, as Earn's rows do (Josue, 22 Dec), a zero premium included.
     expect(tiered).toContain("0.30%")
-    expect(tiered).not.toContain("Premium")
+    expect(tiered).toContain("Premium: 0.00%")
     cleanup()
     const paid = [{ ...groups[0], spokes: [{ ...groups[0].spokes[0], rows: [{ ...zero, riskPremiumBps: 20 }] }] }]
     expect(renderTable(vi.fn(), paid as unknown as DexGroup[]).table.textContent).toContain("Premium: 0.20%")

@@ -9,14 +9,20 @@ export type RowMoreItem = {
   label: string
   icon: string
   href: string
-  /**
-   * Its group, in Aave's order: pages (View details, Swap, See all markets) first, then the row's actions, and "info"
-   * entries (About) go in the closing "More information ›" submenu beside the Docs link.
-   */
-  group?: "navigate" | "action" | "info"
-  /** A page off Avana (the pool on its venue): opens in a new tab. */
+  /** "action": the row's other actions, first, as the phone's Manage sheet lists them; "navigate": its pages. */
+  group?: "navigate" | "action"
+  /** A page off Avana (the pool on its venue): opens in a new tab, marked with ↗. */
   external?: boolean
 }
+
+/** The product's page on avana.cc, the menu's closing "More information" link (Josue, 22 Dec: straight to the site). */
+export const PRODUCT_INFO_LINKS = {
+  earn: "https://avana.cc/lend",
+  borrow: "https://avana.cc/borrow",
+  loop: "https://avana.cc/multiply",
+  home: "https://avana.cc",
+} as const
+export type RowMoreProduct = keyof typeof PRODUCT_INFO_LINKS
 
 export const ROW_MORE_TRIGGER =
   "ml-3 grid size-8 shrink-0 place-items-center rounded-md text-foreground transition-opacity hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:opacity-70"
@@ -28,6 +34,8 @@ type Props = {
   items: readonly RowMoreItem[]
   /** The button's name for screen readers. */
   label: string
+  /** Which avana.cc page "More information" opens. */
+  product?: RowMoreProduct
   className?: string
 }
 
@@ -52,8 +60,9 @@ function PlainTrigger({ label, className, onIntent }: Props & { onIntent?: (open
 }
 
 /**
- * A list row's other actions, as Aave's rows: a "⋯" button beside the row's main button, opening a menu of its pages
- * (View details, Swap, See all markets), then its actions, then "More information ›" (About, Docs). The one pattern on
+ * A list row's other actions: a "⋯" button beside the row's main button, opening a menu of the row's other actions
+ * (as the phone's Manage sheet), its pages (View details, Swap), and "More information ↗", the product's page on
+ * avana.cc in one click. The one pattern on
  * Earn, Borrow, Loop and Portfolio, at every width. Portalled (never cut by the table); Radix gives it Escape, outside
  * click and arrow keys. Radix loads on first hover, focus or click, like the header's menus.
  */

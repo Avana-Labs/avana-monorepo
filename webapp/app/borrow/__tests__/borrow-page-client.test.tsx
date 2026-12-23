@@ -5,6 +5,10 @@ import { BorrowPageHero } from "@/app/borrow/borrow-page-hero"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
 import type { BorrowPageData } from "@/app/lib/data/providers/borrow"
 
+// Hero figures roll their digits (one span per character): match the whole figure.
+const figures = (text: string) =>
+  screen.queryAllByText((_, el) => Boolean(el?.classList.contains("rolling-number") && el.textContent === text))
+
 // The hero reads display preferences (currency / hide-amounts), so renders need the provider.
 function renderWithPrefs(ui: ReactElement) {
   return render(<DisplayPreferencesProvider>{ui}</DisplayPreferencesProvider>)
@@ -72,19 +76,19 @@ describe("BorrowPageHero", () => {
   it("renders fetched hero metrics and market rows without recomputing them locally", () => {
     renderWithPrefs(<BorrowPageHero pageData={basePageData} />)
 
-    expect(screen.getByText("Total Pledged", { selector: "p" })).toBeInTheDocument()
-    expect(screen.getByText("$327.4M")).toBeInTheDocument()
+    expect(screen.getByText("Collaterals Pledged", { selector: "p" })).toBeInTheDocument()
+    expect(figures("$327.40M")).toHaveLength(1)
     // "Total Collateral" ($315.7M) was dropped in the one-stat-per-page hero refactor.
     // Available Credit / Outstanding Loans render twice (desktop inline + mobile condensed row).
-    expect(screen.getAllByText("$92.7M").length).toBeGreaterThan(0)
-    expect(screen.getAllByText("$159.8M").length).toBeGreaterThan(0)
-    // Each Trending pool reads on two lines (C9): the pair, then "<LTV> · <APR> APR", the fee APR's full name being the
-    // APR's tooltip.
+    expect(figures("$92.70M").length).toBeGreaterThan(0)
+    expect(figures("$159.80M").length).toBeGreaterThan(0)
+    // Each Trending pool reads on two lines (C9): the pair, then "<LTV> Max LTV · <APR> Fee APR" (the names every page
+    // gives them, 22 Dec QA), the fee APR's full name being the APR's tooltip.
     const pair = screen.getByText("WETH / USDC")
     const secondLine = pair.nextElementSibling as HTMLElement
-    expect(Array.from(secondLine.children).map((part) => part.textContent)).toEqual(["78% LTV", "·", "5.30% APR"])
-    expect(within(secondLine).getByText("5.30% APR")).toHaveAttribute("title", "Fee APR (24h)")
-    expect(screen.queryByText("5.30% Fee APR (24h)")).not.toBeInTheDocument()
+    expect(Array.from(secondLine.children).map((part) => part.textContent)).toEqual(["78% Max LTV", "·", "5.30% Fee APY"])
+    expect(within(secondLine).getByText("5.30% Fee APY")).toHaveAttribute("title", "Fee APY (24h)")
+    expect(screen.queryByText("5.30% Fee APY (24h)")).not.toBeInTheDocument()
   })
 
   it("formats billion-scale hero metrics with compact suffix", () => {
@@ -101,6 +105,6 @@ describe("BorrowPageHero", () => {
 
     renderWithPrefs(<BorrowPageHero pageData={pageData} />)
 
-    expect(screen.getByText("$6.9B")).toBeInTheDocument()
+    expect(figures("$6.89B")).toHaveLength(1)
   })
 })

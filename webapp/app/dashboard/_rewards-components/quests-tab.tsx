@@ -99,7 +99,7 @@ function AvanaQuestCard({
   const isDisabled = isClaimed || quest.status === "expired" || quest.cta === t("Waiting")
   const canAct =
     isClaimable || ((quest.status === "available" || quest.status === "in_progress") && quest.cta !== t("Waiting"))
-  const rewardValue = formatPointsValue(Number(quest.reward.replace(/[^\d.]/g, "")))
+  const rewardValue = formatPointsValue(Number(quest.reward.replace(/\D/g, "")))
   const metaLine = "progressLabel" in quest && quest.progressLabel ? quest.progressLabel : quest.description
 
   return (
@@ -123,7 +123,7 @@ function AvanaQuestCard({
         )}
       </div>
 
-      <Card className="flex flex-1 flex-col items-center rounded-radius-md border border-border/60 bg-card p-3 text-center shadow-none">
+      <Card className="relative flex flex-1 flex-col items-center rounded-radius-md border border-border/60 bg-card p-3 text-center shadow-none">
         <h3
           className={
             compact
@@ -133,7 +133,7 @@ function AvanaQuestCard({
         >
           {t(quest.title)}
         </h3>
-        {/* Two lines, so a description reads whole instead of stopping mid-sentence. */}
+        {/* Two lines at most (never three), and an earned quest's hint faded as designed (Josue, 23 Dec: revert T13). */}
         <p
           className={
             compact
@@ -177,16 +177,38 @@ function AvanaQuestCard({
               : isDisabled
                 ? "rounded-radius-sm bg-muted/60 text-muted-foreground"
                 : SECONDARY_BUTTON_LOOK_CLASS,
+            // Phones read the card's state as a line, not a button (the card is the button there).
+            "hidden sm:inline-flex",
           )}
         >
           {t(quest.cta)}
           {!isDisabled ? <ArrowRight /> : null}
         </button>
+        <span
+          aria-hidden
+          className={cn(
+            "mt-2 inline-flex items-center gap-1 text-[13px] sm:hidden [&_svg]:size-3.5",
+            isDisabled ? "text-muted-foreground" : "text-brand",
+          )}
+        >
+          {t(quest.cta)}
+          {!isDisabled ? <ArrowRight /> : null}
+        </span>
 
         {quest.expiration ? (
           <div className={compact ? cn(LIST_CAPTION_CLASS, "mt-2") : "mt-2 text-[10px] text-muted-foreground"}>
             {t("Expiration")} · {quest.expiration}
           </div>
+        ) : null}
+        {/* On a phone the card itself acts, with no button inside it (owner rule): a tap anywhere on it does what the
+            desktop button does. */}
+        {canAct ? (
+          <button
+            type="button"
+            onClick={() => void onTaskAction(quest.id)}
+            aria-label={`${t(quest.cta)}: ${t(quest.title)}`}
+            className="absolute inset-0 z-10 rounded-radius-md sm:hidden"
+          />
         ) : null}
       </Card>
     </div>
@@ -300,28 +322,31 @@ export function RewardsQuestSection({
         ) : (
           <span />
         )}
+        {/* From 1024px the cards wrap into a grid, so there is nothing to scroll (no sideways scroll or arrows on desktop). */}
         {canPrev || canNext ? (
-          <CarouselArrowButtons
-            canPrev={canPrev}
-            canNext={canNext}
-            onPrev={() => scrollByCard(-1)}
-            onNext={() => scrollByCard(1)}
-            prevLabel={t("Previous rewards")}
-            nextLabel={t("Next rewards")}
-          />
+          <div className="lg:hidden">
+            <CarouselArrowButtons
+              canPrev={canPrev}
+              canNext={canNext}
+              onPrev={() => scrollByCard(-1)}
+              onNext={() => scrollByCard(1)}
+              prevLabel={t("Previous rewards")}
+              nextLabel={t("Next rewards")}
+            />
+          </div>
         ) : null}
       </div>
       <div className="overflow-hidden">
         <div
           ref={scrollerRef}
-          className="overflow-x-auto pb-1 [scrollbar-width:none] snap-x snap-mandatory [&::-webkit-scrollbar]:hidden"
+          className="overflow-x-auto pb-1 [scrollbar-width:none] snap-x snap-mandatory [&::-webkit-scrollbar]:hidden lg:snap-none lg:overflow-visible"
         >
-          <ul className="flex w-full gap-3">
+          <ul className="flex w-full gap-3 lg:grid lg:grid-cols-2 xl:grid-cols-4">
             {quests.map((quest, index) => (
               <li
                 key={quest.id}
                 data-carousel-card
-                className="w-[min(220px,72%)] shrink-0 snap-start sm:w-[calc((100%-0.75rem)/2)] xl:w-[calc((100%-1.5rem)/3)]"
+                className="w-[min(220px,72%)] shrink-0 snap-start sm:w-[calc((100%-0.75rem)/2)] lg:w-auto lg:min-w-0"
               >
                 <AvanaQuestCard quest={quest} inView={index < CARDS_IN_VIEW} onTaskAction={onTaskAction} variant={variant} />
               </li>

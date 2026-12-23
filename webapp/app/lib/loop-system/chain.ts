@@ -765,7 +765,7 @@ const EMPTY_ACCOUNT: AccountRead = {
 
 function snapshot(
   side: { collateralValueUsd: number; debtValueUsd: number; healthFactor: number | null },
-  rates: { swapFeeApr: number; borrowApr: number },
+  rates: { swapFeeApr: number; borrowApy: number },
 ): LoopMetricsSnapshot {
   const value = side.collateralValueUsd
   const debt = side.debtValueUsd
@@ -776,7 +776,7 @@ function snapshot(
     leverage,
     ltv: value > 0 ? debt / value : 0,
     healthFactor: side.healthFactor == null ? "infinity" : side.healthFactor,
-    netApy: loopNetApy(rates.swapFeeApr, rates.borrowApr, Number.isFinite(leverage) ? leverage : 1),
+    netApy: loopNetApy(rates.swapFeeApr, rates.borrowApy, Number.isFinite(leverage) ? leverage : 1),
   }
 }
 
@@ -802,7 +802,7 @@ function blockedPreview(intent: LoopIntent, market: LoopMarket | null, reason: s
     stepCount: 0,
     collateralFactor: market?.collateralFactor ?? 0,
     amounts: { borrowedUsd: 0, repaidUsd: 0, liquidityValueChangeUsd: 0, returnedUsd: 0 },
-    rates: { swapFeeApr: market?.swapFeeApr ?? 0, borrowApr: market?.debt.borrowApy ?? 0 },
+    rates: { swapFeeApr: market?.swapFeeApr ?? 0, borrowApy: market?.debt.borrowApy ?? 0 },
     executionCostUsd: 0,
     otherSymbol: "",
     trade: null,
@@ -932,7 +932,7 @@ async function previewGrow(
 ): Promise<LoopTransactionPreview> {
   const { market } = ctx
   const slippageBps = intent.slippageBps ?? deps.slippageBps ?? LOOP_DEFAULT_SLIPPAGE_BPS
-  const rates = { swapFeeApr: market.swapFeeApr, borrowApr: market.debt.borrowApy }
+  const rates = { swapFeeApr: market.swapFeeApr, borrowApy: market.debt.borrowApy }
   const routing = ctx.routed ? await readRouting(ctx, "in") : null
   const quote = quoteLoop({
     position: ctx.position,
@@ -1041,6 +1041,7 @@ async function previewGrow(
     receives: loopReceives(ctx, simulated),
     ...(check.gasUsed ? { gasUnits: Number(check.gasUsed) } : {}),
     pledges: Boolean(ctx.pledge),
+    ...(ctx.pledge ? { pledgedUsd: Number(ctx.pledge.lp.valueUsd6) / 1e6 } : {}),
     reviewed: {
       chainId: market.chainId,
       router: ctx.router,
@@ -1161,7 +1162,7 @@ async function previewUnwind(
   const { market } = ctx
   const kind = intent.actionType === "close" ? "close" : "deleverage"
   const slippageBps = intent.slippageBps ?? deps.slippageBps ?? LOOP_DEFAULT_SLIPPAGE_BPS
-  const rates = { swapFeeApr: market.swapFeeApr, borrowApr: market.debt.borrowApy }
+  const rates = { swapFeeApr: market.swapFeeApr, borrowApy: market.debt.borrowApy }
   const flashPremiumBps = await readFlashPremiumBps(ctx.chain, market.hook)
   const routing = ctx.routed ? await readRouting(ctx, "out") : null
   const quote = quoteUnwind({

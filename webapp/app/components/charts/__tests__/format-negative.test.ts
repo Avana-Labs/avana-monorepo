@@ -17,6 +17,14 @@ describe("chart currency sign placement", () => {
     expect(formatChartAxis("usdCompact", -1_500)).toBe("-$1.5K")
     expect(formatChartAxis("usd", -42)).toBe("-$42")
   })
+
+  it("never shows a minus on a figure that rounds to zero (an axis read -$0)", () => {
+    expect(formatChartAxis("usdCompact", -0.2)).toBe("$0")
+    expect(formatChartAxis("usd", -1e-9)).toBe("$0")
+    expect(formatChartValue("usdCompact", -0.001)).toBe("$0.00")
+    expect(formatChartAxis("percent", -0.01)).toBe("0.0%")
+    expect(formatChartValue("percent", -0.0001)).toBe("0.00%")
+  })
 })
 
 describe("chart compact unit boundaries", () => {

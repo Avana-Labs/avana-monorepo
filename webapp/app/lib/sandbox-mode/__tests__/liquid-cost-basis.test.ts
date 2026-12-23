@@ -198,7 +198,8 @@ describe("Sandbox liquid cost basis: other inflows and outflows", () => {
     const paid = await liquid("gho")
     const received = paid.amount - gho.amount
     expect(received).toBeGreaterThan(10)
-    expect(paid.valueUsd).toBeCloseTo(gho.valueUsd + received * 1.05, 6)
+    // GHO is valued at its oracle's fixed $1.00 (23 Dec), whatever its market price: the payout comes in at $1.00.
+    expect(paid.valueUsd).toBeCloseTo(gho.valueUsd + received * 1, 6)
     // Not the whole balance re-priced at $1.05.
     expect(paid.valueUsd).toBeLessThan(paid.amount * 1.05 - 100)
 

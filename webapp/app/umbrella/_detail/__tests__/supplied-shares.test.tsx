@@ -25,7 +25,7 @@ describe("Umbrella's Supplied, not staked card", () => {
   it("renders in the page body when the wallet holds GHO supplied but not staked, with Withdraw and Stake", () => {
     render(<UmbrellaSuppliedShares entries={[gho(5n * 10n ** 18n)]} />)
     const card = screen.getByTestId("umbrella-supplied-shares")
-    expect(card).toHaveTextContent("Supplied, not staked")
+    expect(card).toHaveTextContent("Deposited, not staked")
     expect(card).toHaveTextContent("GHO")
     expect(screen.getByRole("button", { name: /Stake/ })).toBeEnabled()
     expect(screen.getByRole("button", { name: /Withdraw/ })).toBeEnabled()

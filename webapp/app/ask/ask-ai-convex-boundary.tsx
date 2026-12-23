@@ -19,12 +19,11 @@ import { AskAILoadingBody } from "./components/ask-ai-skeleton"
 import { CONVEX_CLIENT_OPTIONS } from "@/app/lib/convex/client-options"
 import { parkWhileHidden } from "@/app/lib/convex/park-hidden-socket"
 
-// Guest-session failures in plain words; the route's 429 is a real per-network budget, 503 means
-// the shared limiter is unavailable. Never surface the raw status code.
+// Guest-session failures in plain words; never the raw status code. There is no per-network limit on guest sessions
+// (Josue, 23 Dec 2026), so any failure, a BotID 403 included, reads as "unavailable" with a Retry.
 // "not_configured" is a server without the settings Ask AI needs (no Convex URL in this build, no signing key): it says
 // so instead of failing silently, and retrying cannot help.
 const GUEST_SESSION_ERRORS = {
-  limited: "Too many new Ask AI sessions from this network. Try again later.",
   unavailable: "Ask AI is temporarily unavailable. Try again in a moment.",
   not_configured: "Ask AI is not set up on this server yet. Contact Avana Support.",
 } as const
@@ -85,10 +84,6 @@ export function AskAIConvexBoundary({ children }: { children: ReactNode }) {
     const controller = new AbortController()
     void fetch("/api/ask-ai/session", { method: "POST", signal: controller.signal })
       .then(async (response) => {
-        if (response.status === 429) {
-          setError("limited")
-          return
-        }
         if (response.status === 503) {
           const body = (await response.json().catch(() => null)) as { code?: string } | null
           setError(body?.code === "not_configured" ? "not_configured" : "unavailable")

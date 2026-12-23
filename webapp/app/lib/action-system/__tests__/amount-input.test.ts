@@ -240,3 +240,146 @@ describe("grouped amount field", () => {
     expect(readGroupedDecimalInput("1,234,", "1,234")).toBe("1234.")
   })
 })
+
+// 23 Dec review: the amount field grouped and read figures in English whatever the language, so "1.234,56" typed in
+// German or Portuguese became 1.23456. It now groups and reads in the viewer's own separators.
+describe("amount field in the viewer's digits", () => {
+  const { groupDecimalInput, readGroupedDecimalInput, isAmountGroupChar } = amountInput
+
+  it.each(["de-DE", "pt-BR"])("reads %s input like 1.234,56 as 1234.56", (locale) => {
+    expect(readGroupedDecimalInput("1.234,56", "", locale)).toBe("1234.56")
+    expect(groupDecimalInput("1234.56", locale)).toBe("1.234,56")
+    expect(parsePositiveActionAmount(readGroupedDecimalInput("1.234,56", "", locale))).toBe(1234.56)
+    // Typing: the comma just typed is the decimal; the dots are the field's own grouping.
+    expect(readGroupedDecimalInput("1.234,", "1.234", locale)).toBe("1234.")
+    expect(readGroupedDecimalInput("22.2325", "22.232", locale)).toBe("222325")
+    // A figure pasted in English digits keeps its decimal point.
+    expect(readGroupedDecimalInput("1234.56", "", locale)).toBe("1234.56")
+    expect(isAmountGroupChar(".", locale)).toBe(true)
+    expect(isAmountGroupChar(",", locale)).toBe(false)
+  })
+
+  it("leaves English input as before", () => {
+    expect(readGroupedDecimalInput("1,234.56", "", "en-US")).toBe("1234.56")
+    expect(groupDecimalInput("1234.56", "en-US")).toBe("1,234.56")
+    expect(isAmountGroupChar(",", "en-US")).toBe(true)
+  })
+})
+
+// 23 Dec re-check (L6): the field read what a person put in by its own grouping rule, so a pasted "0.125" became 125
+// in Spanish, a select-all and "1.5" became 15 in Indonesian, and "1,000.50" became 1 in English. Every row here
+// fails on that reader.
+describe("amount field: typed key by key and pasted, in five languages", () => {
+  const { groupDecimalInput, localizeDecimalInput, readGroupedDecimalInput, sanitizeDecimalInput, typedAmount } = amountInput
+  const LOCALES = ["en-US", "de-DE", "es-ES", "id-ID", "ru-RU"]
+  const CASES: Array<[written: string, amount: string]> = [
+    ["1.5", "1.5"],
+    ["0.001", "0.001"],
+    ["0.125", "0.125"],
+    ["1,000.50", "1000.50"],
+    ["1.234,56", "1234.56"],
+    ["1234,56", "1234.56"],
+  ]
+
+  /** Types `written` one key at a time at the end of the field, as the amount card does (grouped display, caret known). */
+  function typeKeys(written: string, locale: string, withSelection: boolean): string {
+    let amount = ""
+    for (const key of written) {
+      const shown = groupDecimalInput(amount, locale)
+      const selection = withSelection ? { start: shown.length, end: shown.length } : null
+      amount = readGroupedDecimalInput(`${shown}${key}`, shown, locale, selection)
+    }
+    return amount
+  }
+
+  for (const locale of LOCALES) {
+    it.each(CASES)(`${locale}: "%s" typed key by key is %s`, (written, amount) => {
+      expect(typeKeys(written, locale, true)).toBe(amount)
+      expect(typeKeys(written, locale, false)).toBe(amount)
+    })
+
+    it.each(CASES)(`${locale}: "%s" pasted into the empty field is %s`, (written, amount) => {
+      expect(readGroupedDecimalInput(written, "", locale, { start: 0, end: 0 })).toBe(amount)
+      expect(readGroupedDecimalInput(written, "", locale)).toBe(amount)
+    })
+
+    it.each(CASES)(`${locale}: "%s" put over a selected older amount is %s`, (written, amount) => {
+      // The field shows 1,234 (in the language's digits); the person selects all of it and types or pastes.
+      const shown = groupDecimalInput("1234", locale)
+      expect(readGroupedDecimalInput(written, shown, locale, { start: 0, end: shown.length })).toBe(amount)
+      // With no selection known (a value set by a script) the result is the same.
+      expect(readGroupedDecimalInput(written, shown, locale)).toBe(amount)
+      // Over "1.5" too: "1.5" over German "1,5" shares its digits with the old text.
+      const small = groupDecimalInput("1.5", locale)
+      expect(readGroupedDecimalInput(written, small, locale, { start: 0, end: small.length })).toBe(amount)
+    })
+
+    it.each(CASES)(`${locale}: "%s" in a plain field (Swap) is %s, whole and key by key`, (written, amount) => {
+      expect(typedAmount(written, 18, locale)).toBe(amount)
+      // The Swap field shows the amount ungrouped with the language's decimal separator ("0,001" in German).
+      let field = ""
+      for (const key of written) field = typedAmount(`${localizeDecimalInput(field, locale)}${key}`, 18, locale)
+      expect(field).toBe(amount)
+      // What the field shows is read back as the same amount (a digit typed after it, then deleted).
+      expect(typedAmount(localizeDecimalInput(amount, locale), 18, locale)).toBe(amount)
+    })
+  }
+
+  it("writes the plain field's decimal separator in the viewer's digits and nothing else", () => {
+    expect(localizeDecimalInput("0.00001", "de-DE")).toBe("0,00001")
+    expect(localizeDecimalInput("1234.5", "de-DE")).toBe("1234,5")
+    expect(localizeDecimalInput("1234.5", "en-US")).toBe("1234.5")
+    expect(localizeDecimalInput("1.", "ru-RU")).toBe("1,")
+    // A figure a formatter already wrote is left alone.
+    expect(localizeDecimalInput("1.234,56", "de-DE")).toBe("1.234,56")
+    expect(typedAmount("1,234", 18, "de-DE")).toBe("1.234")
+  })
+
+  it("never reads a pasted wallet figure a thousand times too big", () => {
+    for (const locale of ["de-DE", "es-ES", "id-ID", "pt-BR", "nl-NL", "tr-TR", "it-IT"]) {
+      // One to three digits, a dot, three digits: a decimal, never a thousands group (R1 H7: "0.125 WBTC" pasted as 125).
+      expect(readGroupedDecimalInput("1.234", "", locale)).toBe("1.234")
+      expect(readGroupedDecimalInput("0.125", "", locale)).toBe("0.125")
+      expect(readGroupedDecimalInput("12.345", "", locale)).toBe("12.345")
+      // More than one group is unmistakable.
+      expect(readGroupedDecimalInput("1.234.567", "", locale)).toBe("1234567")
+      expect(readGroupedDecimalInput("1.234.567,89", "", locale)).toBe("1234567.89")
+    }
+    // English: a comma never writes a decimal, so "1,234" is one thousand two hundred and thirty-four.
+    expect(readGroupedDecimalInput("1,234", "", "en-US")).toBe("1234")
+    expect(readGroupedDecimalInput("1.234", "", "en-US")).toBe("1.234")
+    // French and Russian group with a space: either separator is the decimal.
+    expect(readGroupedDecimalInput("1,234", "", "fr-FR")).toBe("1.234")
+    expect(readGroupedDecimalInput("1\u202f234,56", "", "fr-FR")).toBe("1234.56")
+    expect(readGroupedDecimalInput("1\u00a0234,56", "", "ru-RU")).toBe("1234.56")
+  })
+
+  it("keeps the field's own grouping apart from what is typed", () => {
+    // German field shows 1.234 (one thousand): a digit typed at the end, a digit deleted, the dot deleted.
+    expect(readGroupedDecimalInput("1.2345", "1.234", "de-DE", { start: 5, end: 5 })).toBe("12345")
+    expect(readGroupedDecimalInput("1.23", "1.234", "de-DE", { start: 5, end: 5 })).toBe("123")
+    expect(readGroupedDecimalInput("1234", "1.234", "de-DE", { start: 2, end: 2 })).toBe("1234")
+    // "234" selected and replaced by "5": the dot left of it is the field's own, so the amount is 15.
+    expect(readGroupedDecimalInput("1.5", "1.234", "de-DE", { start: 2, end: 5 })).toBe("15")
+    // The whole field selected and "1.5" typed: nothing of the field is left, so it is 1.5.
+    expect(readGroupedDecimalInput("1.5", "1.234", "de-DE", { start: 0, end: 5 })).toBe("1.5")
+    // A second separator in the middle of an amount that has its decimal is ignored.
+    expect(readGroupedDecimalInput("1.2,5", "1.25", "en-US", { start: 3, end: 3 })).toBe("1.25")
+    // A paste into the middle of the field's text keeps the field's grouping and reads the pasted part by itself.
+    expect(readGroupedDecimalInput("1.2343,5", "1.234", "de-DE", { start: 5, end: 5 })).toBe("12343.5")
+    // A stale selection that does not fit the new text is ignored.
+    expect(readGroupedDecimalInput("22,2325", "22,232", "en-US", { start: 0, end: 0 })).toBe("222325")
+  })
+
+  it("reads whole text by the same rules where there is no grouped field", () => {
+    expect(sanitizeDecimalInput("1,000.50", "en-US")).toBe("1000.50")
+    expect(sanitizeDecimalInput("1.000,50", "en-US")).toBe("1000.50")
+    expect(sanitizeDecimalInput("1,234,567", "de-DE")).toBe("1234567")
+    expect(sanitizeDecimalInput("1,23,456.78", "hi-IN")).toBe("123456.78")
+    expect(sanitizeDecimalInput("1'234.5", "de-DE")).toBe("1234.5")
+    expect(sanitizeDecimalInput("1.5,2", "de-DE")).toBe("1.5")
+    expect(sanitizeDecimalInput("1,", "de-DE")).toBe("1.")
+    expect(sanitizeDecimalInput(",5", "de-DE")).toBe(".5")
+    expect(sanitizeDecimalInput("12 USDC", "en-US")).toBe("12")
+  })
+})

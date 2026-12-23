@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { memo, useEffect, useLayoutEffect, useMemo, useState } from "react"
+import { memo, useMemo, type ReactNode } from "react"
 import { isAddress } from "viem"
 import { HIGHLIGHT_CARD_CLASS, PANEL_SURFACE_CLASS, PANEL_TILE_CLASS } from "@/app/components/card-surface-tokens"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
@@ -14,7 +14,8 @@ import {
   useLendSessionContextOptional,
 } from "@/app/lib/avana-session/avana-sessions-context"
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
-import { formatApy, formatTokenAmount } from "@/app/lib/format"
+import { borrowApyFigures, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
+import { formatApy, formatPointsValue, formatTokenAmount } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMode, useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import type { NetworkModeId } from "@/app/lib/network-mode/modes"
@@ -22,6 +23,7 @@ import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import { STAT_VALUE_CLASS } from "@/app/lib/ui/stat-value-size"
 import { Skeleton } from "@/components/ui/skeleton"
+import { FitText } from "@/app/lib/ui/fit-text"
 import { cn } from "@/lib/utils"
 import {
   FOR_YOU_CARD_COUNT,
@@ -41,11 +43,8 @@ import {
   type ForYouWallet,
 } from "./for-you-model"
 import { useDepositableTokens } from "./use-depositable-tokens"
+import { usePricesLive } from "./use-live-prices"
 import { useSteadyFigures } from "./use-steady-figures"
-import { SANDBOX_STARTER_CARDS } from "./for-you-starter"
-import { hasSandboxSession } from "@/app/lib/sandbox-session-key"
-
-const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect
 
 const RETURN_HREF = "/portfolio"
 
@@ -78,14 +77,16 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean; wallet: F
   // positions or points to wait for.
   const ownWallet = mode === "sandbox" || isAddress(walletId ?? "", { strict: false })
   const positionsLoading = ownWallet && !undeployed && Boolean((borrow && !borrow.positionsLoaded) || (lend && !lend.positionsLoaded))
-  const loading = hot.loading || !loaded || positionsLoading || rewards === undefined
+  // And the live prices, as the hero waits for them: a card is drawn once, from the wallet's real figures.
+  const pricesLive = usePricesLive()
+  const loading = hot.loading || !loaded || positionsLoading || rewards === undefined || (ownWallet && !pricesLive)
 
   const offers = useMemo(() => {
     const out: ForYouOffer[] = []
     // Not shown yet: every asset of every pool (thousands) would be listed again for each part that arrives.
     if (loading) return out
     const tokens = new Map(holdings.map((holding) => [heldSymbolKey(holding.symbol), holding]))
-    const lpPairs = new Map<string, string>()
+    const lpPairs = new Map<string, { pair: string; symbols: string[] }>()
 
     if (borrow) {
       const account = borrow.state.accounts[walletId]
@@ -95,7 +96,7 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean; wallet: F
         const lpHeld =
           (account?.walletLpBalancesUsd6[pool.id] ?? 0n) > 0n ||
           (account?.collateralPositions.some((position) => position.marketId === pool.id) ?? false)
-        if (lpHeld) lpPairs.set(pairKey(symbols), pair)
+        if (lpHeld) lpPairs.set(pairKey(symbols), { pair, symbols })
         const held: ForYouHeld | undefined = lpHeld ? { kind: "lp", pair } : undefined
         let assets: ReturnType<typeof borrow.getBorrowableAssetsForMarket> = []
         try {
@@ -104,18 +105,42 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean; wallet: F
           // A market the wallet's account cannot be read for offers nothing.
         }
         for (const asset of assets) {
+          // The asset's base Borrow APY, as the Borrow list shows it (22 Dec review: the card read WETH "2.21% Borrow
+          // APR" beside Borrow's 1.94% APY), and the green "+X%" this pool's collateral adds, as its Borrow action
+          // quotes them. Read from the pool's own row: the list's row for the asset carries a range over its Spoke's
+          // pools and no premium of its own, so a card built from it never had a "+X%" (re-check 23 Dec, P2).
+          const rate = borrowApyFigures(asset.borrowApr, poolPremiumAprPct(asset, pool.riskPremiumBps))
           out.push({
             product: "borrow",
             marketId: pool.id,
             assetId: asset.id,
             name: asset.symbol,
             iconSymbols: [asset.symbol],
-            ratePct: asset.borrowApr,
+            ratePct: rate.baseApyPct,
+            ...(rate.premiumApyPct > 0 ? { premiumPct: rate.premiumApyPct } : {}),
             tvlUsd: pool.tvlUsd,
             ...(held ? { held } : {}),
           })
         }
       }
+    }
+
+    // Lend: each token the wallet holds at the rate Earn's "Available to deposit" quotes for it, so the card offers the
+    // best deposit for a held token (it promoted EURC 2.61% over the wallet's GHO 5.18% and USDC 4.80%: the rail's
+    // market for a symbol is not always the one Earn deposits into).
+    const heldLend = new Set<string>()
+    for (const token of depositable) {
+      heldLend.add(heldSymbolKey(token.symbol))
+      const hotMarket = hot.markets.find((market) => market.product === "lend" && market.id === token.marketId)
+      out.push({
+        product: "lend",
+        marketId: token.marketId,
+        name: token.symbol,
+        iconSymbols: [token.symbol],
+        ratePct: token.apyPct,
+        tvlUsd: hotMarket?.tvlUsd ?? 0,
+        held: { kind: "token", symbol: token.symbol, balance: token.balance },
+      })
     }
 
     for (const market of hot.markets) {
@@ -136,8 +161,9 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean; wallet: F
       const symbols = market.iconSymbols?.length ? market.iconSymbols : [market.name]
       let held: ForYouHeld | undefined
       if (product === "lend") {
-        const token =
-          depositable.find((entry) => entry.marketId === market.id) ?? tokens.get(heldSymbolKey(market.name))
+        // A token the wallet holds is offered above, at Earn's own market and rate.
+        if (heldLend.has(heldSymbolKey(market.name))) continue
+        const token = tokens.get(heldSymbolKey(market.name))
         if (token) held = { kind: "token", symbol: token.symbol, balance: token.balance }
       } else {
         // Loop: the pair's LP, held or pledged, else the larger of the pair's tokens the wallet holds.
@@ -148,6 +174,9 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean; wallet: F
             return holding ? [holding] : []
           })
           .sort((left, right) => right.valueUsd - left.valueUsd)[0]
+        // The card keeps the market's own name ("ETH/USDT", as Hot markets, Loop and Ask AI name it), and its reason
+        // line names that same pair ("Your ETH/USDT LP"): "Your WETH/USDT LP" under an "ETH/USDT" card read as another
+        // pool (re-check 23 Dec, P2).
         if (lp) held = { kind: "lp", pair: market.name }
         else if (token) held = { kind: "token", symbol: token.symbol, balance: token.balance }
       }
@@ -176,6 +205,17 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean; wallet: F
   return { offers, loading, wallet }
 }
 
+/**
+ * The part of a pool's borrow APR its collateral risk premium adds: the row's own figure where it carries one, else
+ * from the pool's premium (bps of the base rate, the "Premium: 30.00%" of the Borrow list), as the Borrow action reads
+ * it (`borrow-preview-mapper`): the rate is the base × (1 + premium), so the premium is rate × bps / (10,000 + bps).
+ */
+function poolPremiumAprPct(asset: { borrowApr: number; riskPremiumAprPct?: number }, premiumBps: number | undefined): number {
+  if (asset.riskPremiumAprPct != null && Number.isFinite(asset.riskPremiumAprPct)) return asset.riskPremiumAprPct
+  if (premiumBps == null || !Number.isFinite(premiumBps) || !(premiumBps > 0)) return 0
+  return (asset.borrowApr * premiumBps) / (10_000 + premiumBps)
+}
+
 /** The networks whose wallets the faucet funds: Sandbox and the testnets (onboarding opens Sandbox on Sepolia). */
 function isFaucetNetwork(mode: NetworkModeId | null): boolean {
   return mode !== null
@@ -185,7 +225,7 @@ function isFaucetNetwork(mode: NetworkModeId | null): boolean {
 // cards, for every wallet: one per product where it has a market worth offering, then filled from the fallbacks
 // (`forYouFallbacks`). Phones swipe them as Learn's cards; from md, three across.
 // Memoised, as the rail and Learn are: the page renders for every part of its figures that loads.
-export const ForYouSection = memo(function ForYouSection() {
+export const ForYouSection = memo(function ForYouSection({ ready = true }: { ready?: boolean }) {
   const { t } = useTranslation()
   const { offers, loading, wallet } = useForYouOffers()
   const live = useMemo(() => {
@@ -200,19 +240,16 @@ export const ForYouSection = memo(function ForYouSection() {
   const mode = useNetworkMode()
   const { walletId } = useAvanaIdentity()
   const latest = useMemo(() => ({ cards: live }), [live])
-  const shown = useSteadyFigures(`for-you:${mode ?? "none"}:${walletId}`, latest, !loading, {
+  // `ready`: the hero's own signal (usePortfolioFigures). The cards drew from their reads while the hero still waited,
+  // so a refresh showed one set, then another ("Lowest borrow rate", then "Your cbETH/ETH LP"; Josue, 23 Dec): they
+  // now draw once, with the hero, from the same settled figures.
+  const shown = useSteadyFigures(`for-you:${mode ?? "none"}:${walletId}`, latest, !loading && ready, {
     // The Sandbox's wallet is the tab's own: another tab's cards would name balances this one does not hold.
     keepCopy: mode !== null && mode !== "sandbox",
   })
-  // A fresh Sandbox tab's cards are known before its engine starts: the server draws the starter wallet's, so a phone's
-  // largest picture is in the first HTML. A tab that already holds a session drops them before the first paint and
-  // waits for its own.
-  const [ownSession, setOwnSession] = useState(false)
-  useIsomorphicLayoutEffect(() => {
-    if (mode === "sandbox" && hasSandboxSession()) setOwnSession(true)
-  }, [mode])
-  const starter = mode === "sandbox" && !ownSession ? SANDBOX_STARTER_CARDS : null
-  const cards = Array.isArray(shown?.cards) && shown.cards.length > 0 ? shown.cards : starter
+  // No stand-in cards: the Sandbox's starter picks were drawn first and then swapped for the wallet's own (7.56% AAVE,
+  // then 5.05% GHO; Josue, 23 Dec: "it just keeps changing"). The grey frame holds until the real three are in.
+  const cards = Array.isArray(shown?.cards) && shown.cards.length > 0 ? shown.cards : null
 
   return (
     // 21 Dec (Josue): no title and no "Show more"; the three cards sit in one gray panel, loading or not, so first paint
@@ -290,8 +327,15 @@ function OfferIcon({ symbols }: { symbols: readonly string[] }) {
   )
 }
 
-/** The card's words: the reason it suits the wallet, the rate's label, the action it opens and where it goes. */
-type OfferCopy = { reason: string; label: string; action: string; href: string }
+/**
+ * The card's words: the reason it suits the wallet (and its short form, read where the reason would wrap: "59.73 AAVE"
+ * for "You hold 59.73 AAVE"), the rate's label, the action it opens and where it goes.
+ */
+type OfferCopy = { reason: string; shortReason?: string; label: string; action: string; href: string }
+
+function heldAmount(symbol: string, balance: number, showAmounts: boolean): string {
+  return `${showAmounts ? formatTokenAmount(balance, undefined, { display: true }) : "••••"} ${symbol}`
+}
 
 function holdsText(t: (key: string) => string, symbol: string, balance: number, showAmounts: boolean): string {
   return t("You hold {amount} {symbol}")
@@ -309,14 +353,21 @@ function offerCopy(offer: ForYouOffer, t: (key: string) => string, showAmounts: 
         : offer.product === "borrow"
           ? t("Lowest borrow rate")
           : t("Highest APY")
+  // T14: one line at every width; where the sentence would wrap, the card reads the amount or the pair alone.
+  const shortReason =
+    held?.kind === "token"
+      ? heldAmount(held.symbol, held.balance, showAmounts)
+      : held?.kind === "lp"
+        ? `${held.pair} LP`
+        : undefined
   const copy: Record<ForYouProduct, () => Omit<OfferCopy, "reason">> = {
     lend: () => ({
-      label: t("Supply APY"),
+      label: t("Deposit APY"),
       action: t("Deposit"),
       href: actionPagePath("lend", "deposit", { market: offer.marketId, return: RETURN_HREF }),
     }),
     borrow: () => ({
-      label: t("Borrow APR"),
+      label: t("Borrow APY"),
       action: t("Borrow"),
       href: actionPagePath("borrow", "borrow", {
         market: offer.marketId,
@@ -336,13 +387,15 @@ function offerCopy(offer: ForYouOffer, t: (key: string) => string, showAmounts: 
       href: offer.href ?? "/umbrella",
     }),
   }
-  return { ...copy[offer.product](), reason }
+  return { ...copy[offer.product](), reason, ...(shortReason ? { shortReason } : {}) }
 }
 
 /** What a card shows: its figure (a rate, or the action's name) over its label, then the market or token at the foot. */
 type CardView = OfferCopy & {
   topic: string
   figure: string
+  /** The green "+X%" beside the rate's label: what the collateral risk premium adds to a borrow rate. */
+  premium?: string | null
   name: string
   iconSymbols: readonly string[]
 }
@@ -388,7 +441,7 @@ function actionView(action: ForYouAction, t: (key: string) => string, showAmount
     case "rewards":
       return {
         topic: "rewards",
-        figure: formatTokenAmount(action.points, undefined, { display: true }),
+        figure: formatPointsValue(action.points),
         label: t("AVA ready"),
         name: t("Rewards"),
         iconSymbols: ["AVA"],
@@ -406,6 +459,7 @@ function actionView(action: ForYouAction, t: (key: string) => string, showAmount
         reason: action.held
           ? holdsText(t, action.held.symbol, action.held.balance, showAmounts)
           : t("MEV protected"),
+        ...(action.held ? { shortReason: heldAmount(action.held.symbol, action.held.balance, showAmounts) } : {}),
         action: t("Swap"),
         href: "/swap",
       }
@@ -419,6 +473,7 @@ function cardView(card: ForYouCard, t: (key: string) => string, showAmounts: boo
     ...offerCopy(offer, t, showAmounts),
     topic: offer.product,
     figure: formatApy(offer.ratePct),
+    premium: riskPremiumLabel(offer.premiumPct),
     name: offer.name,
     iconSymbols: offer.iconSymbols,
   }
@@ -433,6 +488,7 @@ function ForYouCardView({ card }: { card: ForYouCard }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const view = cardView(card, t, showDollarAmounts)
+  const reason: ReactNode = view.shortReason ? <FitText text={view.reason} short={view.shortReason} /> : view.reason
   const ariaLabel =
     card.kind === "offer"
       ? `${view.action} ${view.name}, ${view.figure} ${view.label}`
@@ -444,12 +500,19 @@ function ForYouCardView({ card }: { card: ForYouCard }) {
         <div className={RATE_CLASS} data-for-you-rate="">
           {view.figure}
         </div>
-        <div className="mt-1.5 text-[12px] leading-4 text-muted-foreground">{view.label}</div>
+        <div className="mt-1.5 whitespace-nowrap text-[12px] leading-4 text-muted-foreground">
+          {view.label}
+          {view.premium ? (
+            <span className="ml-1.5 tabular-nums text-success" data-testid="risk-premium-label">
+              {view.premium}
+            </span>
+          ) : null}
+        </div>
         <div className="mt-auto flex min-w-0 items-center gap-2.5 pt-5">
           <OfferIcon symbols={view.iconSymbols} />
           <div className="min-w-0 flex-1">
             <h3 className="mb-0 break-words text-[14px] font-normal leading-5 text-foreground">{view.name}</h3>
-            <p className="mb-0 break-words text-[12px] leading-4 text-muted-foreground">{view.reason}</p>
+            <p className="mb-0 break-words text-[12px] leading-4 text-muted-foreground">{reason}</p>
           </div>
         </div>
       </Link>

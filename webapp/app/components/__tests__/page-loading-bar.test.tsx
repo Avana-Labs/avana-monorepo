@@ -40,7 +40,7 @@ describe("navigation progress", () => {
       triggerPageLoading()
       vi.advanceTimersByTime(50)
     })
-    route.pathname = "/lend"
+    route.pathname = "/earn"
     rerender(<PageLoadingBar />)
     act(() => vi.advanceTimersByTime(1000))
     expect(container.firstChild).toHaveClass("opacity-0")
@@ -54,7 +54,7 @@ describe("navigation progress", () => {
       vi.advanceTimersByTime(120)
     })
     expect(container.firstChild).toHaveClass("opacity-100")
-    route.pathname = "/lend"
+    route.pathname = "/earn"
     rerender(<PageLoadingBar />)
     expect(container.querySelector('[style*="scaleX(1)"]')).not.toBeNull()
     act(() => vi.advanceTimersByTime(180))
@@ -67,7 +67,7 @@ describe("navigation progress", () => {
       triggerPageLoading()
       vi.advanceTimersByTime(120)
     })
-    route.pathname = "/lend"
+    route.pathname = "/earn"
     rerender(<PageLoadingBar />)
     act(() => {
       triggerPageLoading()

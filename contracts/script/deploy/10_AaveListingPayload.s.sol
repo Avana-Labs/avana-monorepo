@@ -5,8 +5,11 @@ pragma solidity 0.8.28;
 
 import {IAaveV4Hub} from "../../src/dependencies/aave/IAaveV4Hub.sol";
 import {IAaveV4Spoke} from "../../src/dependencies/aave/IAaveV4Spoke.sol";
+import {ILPOracle} from "../../src/interfaces/ILPOracle.sol";
 import {AaveCalls} from "./lib/AaveCalls.sol";
+import {CollateralRiskMap} from "./lib/CollateralRiskMap.sol";
 import {CoreStack} from "./lib/DeployTypes.sol";
+import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 
 /// @notice The Aave V4 configurator calls and views of the markets AIP (aave-v4 a3ef63e).
 interface IAaveMarketsConfig {
@@ -92,7 +95,8 @@ interface IAaveMarketsConfig {
 ///   token's decimals, on its CDP Spoke with the market's `addCap` in whole tokens (`marketUsdCap`; a whole token was
 ///   worth at least $1 at listing) and no draw, and a collateral reserve priced by the market's LPOracle: collateral
 ///   factor the market's LTV, liquidation fee 0, not borrowable, no share transfers, as `RiskModule.activateMarket`
-///   checks.
+///   checks, and the collateral risk `CollateralRiskMap` gives the CDP Spoke's label and the pool's two tokens (a pair
+///   it does not know stops the run).
 /// @dev A Hub numbers its assets consecutively, so the AIP plans each new vault token's asset id from `getAssetCount`.
 /// Only what is not on chain yet; a rerun with nothing new proposes nothing.
 contract AaveListingPayload is AaveCalls {
@@ -185,7 +189,13 @@ contract AaveListingPayload is AaveCalls {
         string memory json,
         uint256 i
     ) private pure returns (Row memory r) {
-        r.id = vm.toString(vm.parseJsonUintArray(json, ".marketIds")[i]);
+        // The log label: market id, name and kind (`kinds`: 0 full range, 1 band), as one pool can have several.
+        r.id = string.concat(
+            vm.toString(vm.parseJsonUintArray(json, ".marketIds")[i]),
+            " ",
+            vm.parseJsonStringArray(json, ".names")[i],
+            vm.parseJsonUintArray(json, ".kinds")[i] == 0 ? " (full range)" : " (band)"
+        );
         r.token = vm.parseJsonAddressArray(json, ".vaultTokens")[i];
         r.oracle = vm.parseJsonAddressArray(json, ".lpOracles")[i];
         r.spoke = vm.parseJsonAddressArray(json, ".spokes")[i];
@@ -220,6 +230,16 @@ contract AaveListingPayload is AaveCalls {
             abi.encodeCall(IAaveMarketsConfig.addSpoke, (r.hub, r.spoke, assetId, sc)),
             string.concat("market ", r.id, ": CDP Spoke on the asset, no draw")
         );
+        _reserveCall(k, r, assetId);
+    }
+
+    /// @notice The market's collateral reserve on its CDP Spoke.
+    function _reserveCall(
+        Calls memory k,
+        Row memory r,
+        uint256 assetId
+    ) private view {
+        uint24 risk = _collateralRisk(r);
         _call(
             k,
             _configurator(),
@@ -230,12 +250,43 @@ contract AaveListingPayload is AaveCalls {
                     r.hub,
                     assetId,
                     r.oracle,
-                    IAaveMarketsConfig.ReserveConfig(0, false, false, false, false),
+                    IAaveMarketsConfig.ReserveConfig(risk, false, false, false, false),
                     IAaveMarketsConfig.DynamicReserveConfig(r.ltvBps, r.maxLiquidationBonus, 0)
                 )
             ),
-            string.concat("market ", r.id, ": collateral reserve priced by its LPOracle")
+            string.concat(
+                "market ",
+                r.id,
+                ": collateral reserve priced by its LPOracle, collateral risk ",
+                vm.toString(uint256(risk)),
+                " bps"
+            )
         );
+    }
+
+    /// @notice The market's collateral risk: `CollateralRiskMap` of its CDP Spoke's `listing.spokes` label and the
+    /// symbols of its LPOracle's two tokens.
+    function _collateralRisk(
+        Row memory r
+    ) private view returns (uint24) {
+        (address token0, address token1) = ILPOracle(r.oracle).tokens();
+        return CollateralRiskMap.riskBps(
+            _spokeLabel(r.spoke), IERC20Metadata(token0).symbol(), IERC20Metadata(token1).symbol()
+        );
+    }
+
+    /// @notice The `listing.spokes` label of `spoke`.
+    function _spokeLabel(
+        address spoke
+    ) private view returns (string memory) {
+        uint256 n = _count(cfg, ".listing.spokes");
+        for (uint256 i = 0; i < n; ++i) {
+            string memory sk = string.concat(".listing.spokes[", vm.toString(i), "]");
+            if (_addr(cfg, string.concat(sk, ".spoke")) == spoke) {
+                return vm.parseJsonString(cfg, string.concat(sk, ".label"));
+            }
+        }
+        revert(string.concat("no listing.spokes entry for ", vm.toString(spoke)));
     }
 
     /// @notice The id the Hub gives its next new asset in this AIP.

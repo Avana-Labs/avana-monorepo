@@ -75,10 +75,10 @@ describe("LoopCollateralTable", () => {
     expect(screen.getByRole("columnheader", { name: "#" })).toBeTruthy()
     // Loop identity is a compact "COLLATERAL / BORROW" pair with leverage on the caption line below it.
     expect(screen.getAllByText("ETH / USDT")).toHaveLength(1)
-    expect(screen.getAllByText(/2\.00x leverage/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/2\.00× leverage/).length).toBeGreaterThan(0)
     // Value cell = equity primary + exposure ("Exp.") subtitle.
-    expect(screen.getAllByText("$3.5K").length).toBeGreaterThan(0)
-    expect(screen.getAllByText(/\$7\.0K/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText("$3.50K").length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/\$7\.00K/).length).toBeGreaterThan(0)
   })
 
   it("gives each loop Loop more, Deleverage and Close links to its own action pages, and no Manage menu", () => {
@@ -156,7 +156,7 @@ describe("LoopCollateralTable", () => {
     showDollarAmounts = false
     render(<LoopCollateralTable rows={rows} />)
 
-    expect(screen.queryByText("$3.5K")).toBeNull()
+    expect(screen.queryByText("$3.50K")).toBeNull()
     expect(screen.getAllByText(/••••/).length).toBeGreaterThan(0)
   })
 

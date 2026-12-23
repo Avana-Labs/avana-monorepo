@@ -12,6 +12,16 @@ export const PANEL_SURFACE_CLASS = "rounded-radius-lg bg-card p-3.5"
 export const PANEL_TILE_CLASS = "bg-background dark:bg-surface-raised"
 
 /**
+ * The big full-width round link that ends a header panel (Josue, 23 Dec): View portfolio in the phone "⋯" sheet, View
+ * activity in the wallet's panel. One class so the two stay the same.
+ */
+export const PANEL_END_LINK_CLASS =
+  "inline-flex h-10 w-full items-center justify-center rounded-full border border-border text-[14px] font-medium text-foreground transition-colors hover:bg-hover"
+
+/** The thin line between a header panel's groups (the phone "⋯" sheet, the wallet's panel). */
+export const PANEL_SEPARATOR_CLASS = "my-2 border-t border-border"
+
+/**
  * The single scrim behind every popup and full-screen overlay (dialogs, the desktop mega-menu,
  * mobile sheets). A light tint and a slight blur keep the page readable behind the popup.
  */

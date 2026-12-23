@@ -35,6 +35,15 @@ export function resolveLoopMarketDisplayMaxLeverage(publicMaxMultiplier: number 
 }
 
 /**
+ * The leverage a Loop market is quoted at on every list: the Loop table's Leverage column, the detail page's Leverage
+ * figure and search (B4, 23 Dec: search read the public cap, "Max 10.00×", beside the list's 5.50×). It is the leverage
+ * the Net APY is quoted at; the action ruler's end is `loopRulerMax`.
+ */
+export function loopQuotedLeverage(market: { targetLeverage?: number | null; maxLeverage: number }) {
+  return market.targetLeverage ?? resolveLoopMarketDisplayMaxLeverage(market.maxLeverage)
+}
+
+/**
  * Default target for growing a loop: a conservative step above the position's current leverage, within the
  * market's caps.
  */

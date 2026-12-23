@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 import { BORROW_MARKET_OPTIONS, borrowMarketForSpoke } from "@/app/lib/markets/filters"
 import { resolveNotificationIcon, REWARDS_ICON_SYMBOL } from "@/app/lib/notifications/notification-icon"
-import { SWAP_ASSETS } from "@/app/lib/swap-system/catalog"
+import { BORROW_ASSET_SWAP_IDS, SWAP_ASSETS } from "@/app/lib/swap-system/catalog"
 import { BORROW_DEX_CHAIN, BORROW_DEXES, BORROW_SPOKES, type BorrowChain } from "@sandbox/app/lib/borrow-sim"
 import { buildBorrowCatalogBaselineState } from "@sandbox/app/lib/borrow-system/mock"
 import { LEND_ASSET_GROUPS } from "@sandbox/app/lib/data/catalog/lend/asset-groups"
@@ -63,7 +63,10 @@ describe("Sandbox seed: venues", () => {
 
 describe("Sandbox seed: assets", () => {
   it("keeps Avana's asset list to the tokens the app trades, plus cbBTC", () => {
-    const appTokens = SWAP_ASSETS.filter((asset) => !asset.isLpToken).map((asset) => asset.symbol.toUpperCase())
+    // The tokens swap lists only because Borrow lends them (DAI, crvUSD, EURC, cbBTC) are not Avana's own.
+    const appTokens = SWAP_ASSETS.filter((asset) => !asset.isLpToken && !BORROW_ASSET_SWAP_IDS.has(asset.id)).map((asset) =>
+      asset.symbol.toUpperCase(),
+    )
     expect([...AVANA_ASSET_SYMBOLS].sort()).toEqual([...new Set([...appTokens, "CBBTC"])].sort())
   })
 

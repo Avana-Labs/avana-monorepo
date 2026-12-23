@@ -9,6 +9,7 @@ import type { ExportRecord } from "@avana/services-common/export";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import type { LoopExecutionKind } from "./loop.ts";
+import { refreshNftPledge } from "./pledgeCounts.ts";
 import { tryNormalizeWallet, walletField } from "./wallet.ts";
 
 const lower = (x: unknown) => String(x).toLowerCase();
@@ -35,6 +36,8 @@ export async function recordLoopLog(ctx: MutationCtx, dep: Doc<"deployments">, r
     await ctx.db.insert("positionEvents", { chainId, lpVault, positionKey, kind, ...rest, ...(wallet ? { wallet } : {}), ...stamp });
     // Rows written before the wallet was known (the pledge and its `wallet` log can arrive in either order) take it now.
     if (wallet) for (const e of earlier) if (!e.wallet) await ctx.db.patch(e._id, { wallet });
+    // A pledge or a release moves the NFT between its markets' counts (lib/pledgeCounts.ts).
+    if (kind === "pledged" || kind === "released") await refreshNftPledge(ctx, { chainId, lpVault, positionKey });
   };
 
   switch (r.kind) {
@@ -199,8 +202,16 @@ export const executionKind = (close: boolean): LoopExecutionKind => (close ? "cl
 /** Deletes the Loop rows above `throughBlock` of one chain (ingest/apply.ts `rewind`). */
 export async function rewindLoopRows(ctx: MutationCtx, chainId: number, throughBlock: string): Promise<void> {
   const later = (b: string) => BigInt(b) > BigInt(throughBlock);
-  for (const table of ["positionEvents", "accountDebtEvents", "loopExecutions", "loopPools", "loopHookApprovals"] as const) {
+  const nfts = new Map<string, { chainId: number; lpVault: string; positionKey: string }>();
+  for (const row of await ctx.db.query("positionEvents").withIndex("by_chain_block", (q) => q.eq("chainId", chainId)).collect()) {
+    if (!later(row.blockNumber)) continue;
+    nfts.set(`${row.lpVault}:${row.positionKey}`, { chainId, lpVault: row.lpVault, positionKey: row.positionKey });
+    await ctx.db.delete(row._id);
+  }
+  for (const table of ["accountDebtEvents", "loopExecutions", "loopPools", "loopHookApprovals"] as const) {
     const rows = await ctx.db.query(table).withIndex("by_chain_block", (q) => q.eq("chainId", chainId)).collect();
     for (const row of rows) if (later(row.blockNumber)) await ctx.db.delete(row._id);
   }
+  // The NFTs whose logs went: counted again from the logs left.
+  for (const nft of nfts.values()) await refreshNftPledge(ctx, nft);
 }

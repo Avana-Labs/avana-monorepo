@@ -26,7 +26,7 @@ export function UmbrellaCooldown({ onAction }: { onAction: (id: string, action: 
     <section>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className={SECTION_TITLE_CLASS}>{t("Umbrella Cooldown")}</h2>
+          <h2 className={SECTION_TITLE_CLASS}>{t("Umbrella cooldown")}</h2>
           {cooling.length === 1 ? (
             <p className="mt-1 text-[13px] text-muted-foreground">
               {t("Cooldown period")}: {duration(cooling[0].market!.cooldown)} · {t("Unstake window")}:{" "}
@@ -66,10 +66,12 @@ export function UmbrellaCooldown({ onAction }: { onAction: (id: string, action: 
                     <div className={cn("mt-0.5", LIST_TEXT_NUMERIC_CLASS)}>{view.window}</div>
                   </div>
                 </div>
+                {/* Below lg the page's one pinned bar holds the actions (Manage: Cooldown, Unstake): no button in the
+                    card. The time left is the row's own figure, so the button is two words at most. */}
                 <Button
                   size="sm"
                   variant="brand"
-                  className={cn(ROW_BUTTON_CLASS, "w-full sm:w-auto")}
+                  className={cn(ROW_BUTTON_CLASS, "max-lg:hidden")}
                   disabled={view.status === "cooling"}
                   onClick={() => onAction(entry.id, view.action)}
                 >

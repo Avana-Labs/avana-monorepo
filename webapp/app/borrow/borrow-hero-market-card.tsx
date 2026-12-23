@@ -80,13 +80,15 @@ function HeroMarketRowLink({ row, eager }: { row: HeroMarketRow; eager: boolean 
         <TokenBubble visual={row.pool.visuals[1]} size="table" className="-ml-2.5" eager={eager} />
       </div>
 
-      {/* Two lines (C9): the pair, then one muted line "90% LTV · 4.40% APR" with the APR in its own color. The row is a
+      {/* Two lines (C9): the pair, then one muted line "90% Max LTV · 4.40% Fee APR" with the APR in its own color. The row is a
        * fixed 56px (the 48px icons), so every card is the same height and the route skeleton can match it. */}
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[15px] font-normal leading-tight tracking-normal text-foreground dark:text-white">
+        {/* dir=auto: a Latin pair in an Arabic page cuts at its end ("WETH / US…"), not its start; rtl:text-right keeps the card's alignment. */}
+        <div dir="auto" className="truncate text-[15px] font-normal leading-tight tracking-normal text-foreground rtl:text-right dark:text-white">
           {row.title}
         </div>
-        <div className="mt-1 flex min-w-0 items-center gap-1 font-data text-[12px] font-medium leading-tight text-muted-foreground">
+        {/* rtl:11px: at 1024 (three cards) "79.5% أقصى LTV · 28.53% عائد الرسوم" ran ~10px past the card at 12px (T1, 23 Dec). */}
+        <div className="mt-1 flex min-w-0 items-center gap-1 font-data text-[12px] font-medium leading-tight text-muted-foreground rtl:text-[11px]">
           <span className="shrink-0 tabular-nums">{row.value}</span>
           <span aria-hidden="true">·</span>
           <span className={cn("truncate tabular-nums", row.deltaClassName)} title={row.deltaTitle}>

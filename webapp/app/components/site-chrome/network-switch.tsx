@@ -13,6 +13,7 @@ import {
 import { useNetworkMenu } from "@/app/lib/network-mode/use-network-menu"
 import { leaveOpenWalletRequest } from "@/app/lib/routers/wallet-steps"
 import { cn } from "@/lib/utils"
+import { useSlidingIndicator } from "@/app/components/motion/use-sliding-indicator"
 import { networkIconSrc } from "./chrome-triggers"
 
 // The chain tab's mode lives in the network-mode list, shared with onboarding and the Sandbox notice (R7).
@@ -46,7 +47,7 @@ export function networkSwitchTabs(current: string | null = null): NetworkSwitchT
  * both tabs share one class list.
  */
 const TAB_CLASS =
-  "group inline-flex h-full shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-1.5 text-[13px] leading-none text-muted-foreground outline-none transition-[color,background-color] duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40 aria-checked:bg-brand aria-checked:text-white aria-checked:hover:text-white"
+  "group inline-flex h-full shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-1.5 text-[13px] leading-none text-muted-foreground outline-none transition-[color,background-color] duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40 aria-checked:bg-brand aria-checked:text-white aria-checked:hover:text-white group-data-[slide=ready]/switch:aria-checked:bg-transparent"
 
 /** The Ethereum mark alone, without the coin's circle, in the tab's text colour. */
 function EthereumGlyph() {
@@ -90,15 +91,25 @@ export function NetworkModeSwitch({ variant = "header" }: { variant?: "header" |
   const { t } = useTranslation()
   const mode = useNetworkMode()
   const network = useNetworkMenu()
+  // The cyan pill slides to the picked tab. Until it is placed (the server's page), the active tab paints its own pill.
+  const pill = useSlidingIndicator<HTMLDivElement>(network.current)
   if (!mode) return null
 
   return (
     <div
+      ref={pill.containerRef}
       role="radiogroup"
       aria-label={t("Network")}
       data-network-switch={variant}
-      className="inline-flex h-8 shrink-0 items-stretch self-center rounded-full border border-border bg-input p-px gap-1"
+      data-slide={pill.ready ? "ready" : undefined}
+      className="group/switch relative inline-flex h-8 shrink-0 items-stretch self-center rounded-full border border-border bg-input p-px gap-1"
     >
+      <span
+        aria-hidden
+        className="sliding-indicator rounded-full bg-brand"
+        data-instant={pill.instant || undefined}
+        style={pill.style}
+      />
       {networkSwitchTabs(network.current).map((tab) => {
         const active = tab.id === network.current
         return (

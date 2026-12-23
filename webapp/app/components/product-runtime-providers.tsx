@@ -24,11 +24,12 @@ const PublicMarketPrices = dynamic(() =>
   import("@/app/components/public-market-prices").then((mod) => mod.PublicMarketPrices),
 )
 
-// `/transactions`: the receipt page reads the Sandbox engine and the swap session in Sandbox.
+// `/activity`: the receipt page reads the Sandbox engine and the swap session in Sandbox.
 const PRODUCT_RUNTIME_ROUTES = [
   "/actions",
   "/borrow",
-  "/lend",
+  // Earn and its asset pages (/earn/assets/<id>).
+  "/earn",
   "/loop",
   "/swap",
   "/portfolio",
@@ -36,7 +37,7 @@ const PRODUCT_RUNTIME_ROUTES = [
   "/dashboard",
   "/rewards",
   "/ask",
-  "/transactions",
+  "/activity",
 ]
 
 /** Whether this tab's canonical store already took the server's prices. */
@@ -64,7 +65,7 @@ function needsProductRuntime(pathname: string) {
 }
 
 /** Routes where a chain-mode guest gets a lighter tree than the session (the two guest branches below). */
-const GUEST_VIEW_ROUTES = ["/borrow", "/lend", "/ask"]
+const GUEST_VIEW_ROUTES = ["/borrow", "/earn", "/ask"]
 
 /**
  * Whether the page this tab opened on mounts the session whoever the visitor is: every Sandbox page (its visitor is
@@ -91,12 +92,12 @@ export function ProductRuntimeProviders({
   seedCanonicalPrices(initialTokenPrices)
   const pathname = usePathname()
   const { isSignedIn } = useSiweAuth()
-  const isMarketRoute = isUnder(pathname, ["/borrow", "/lend"])
+  const isMarketRoute = isUnder(pathname, ["/borrow", "/earn"])
   if (!isSignedIn && !shouldUseOpenGateSession() && isMarketRoute) {
     return (
       <PublicMarketPrices
         initialTokenPrices={initialTokenPrices}
-        deferRealtime={pathname !== "/borrow" && pathname !== "/lend"}
+        deferRealtime={pathname !== "/borrow" && pathname !== "/earn"}
       >
         {children}
       </PublicMarketPrices>

@@ -8,7 +8,6 @@ vi.mock("@/app/lib/convex/server-client", () => ({
 }))
 vi.mock("@/app/lib/detail-page/report-server-fetch-failure", () => ({
   reportServerFetchFailure: vi.fn(),
-  reportServerFetchSuccess: vi.fn(),
 }))
 
 import {

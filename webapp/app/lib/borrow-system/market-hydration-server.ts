@@ -4,7 +4,7 @@ import { api } from "@/convex/_generated/api"
 import { publicConvexClient as convexClient, isNoDeploymentError } from "@/app/lib/convex/server-client"
 import type { ConvexMarketSnapshot } from "@/app/lib/borrow-system/market-hydration"
 import { withMarketVisuals } from "@/app/lib/markets/with-visuals"
-import { reportServerFetchFailure, reportServerFetchSuccess } from "@/app/lib/detail-page/report-server-fetch-failure"
+import { reportServerFetchFailure } from "@/app/lib/detail-page/report-server-fetch-failure"
 import { shareMarketRead } from "@/app/lib/detail-page/shared-market-read"
 import { readScopeKey, type PublicReadClient } from "@/app/lib/convex/server-client"
 
@@ -13,15 +13,9 @@ export { fetchTokenPrices } from "@/app/lib/prices/server-snapshot"
 export async function fetchBorrowPoolDetailHydration(slug: string, route?: string) {
   const client = convexClient()
   if (!client) throw new Error("Market data is unavailable. Please try again.")
-  const startedAt = Date.now()
   try {
     const result = await shareMarketRead(["live-pool", await readScopeKey(), slug], () =>
       client.query(api.detailHydration.getBorrowPoolDetail, { slug }),
-    )
-    reportServerFetchSuccess(
-      "fetchBorrowPoolDetailHydration",
-      { product: "borrow", route, slug, query: "detailHydration.getBorrowPoolDetail" },
-      Date.now() - startedAt,
     )
     return result
   } catch (error) {
@@ -39,15 +33,9 @@ export async function fetchBorrowPoolDetailHydration(slug: string, route?: strin
 export async function fetchBorrowAssetDetailHydration(slug: string, route?: string) {
   const client = convexClient()
   if (!client) throw new Error("Market data is unavailable. Please try again.")
-  const startedAt = Date.now()
   try {
     const result = await shareMarketRead(["live-asset", await readScopeKey(), slug], () =>
       client.query(api.detailHydration.getBorrowAssetDetail, { slug }),
-    )
-    reportServerFetchSuccess(
-      "fetchBorrowAssetDetailHydration",
-      { product: "borrow", route, slug, query: "detailHydration.getBorrowAssetDetail" },
-      Date.now() - startedAt,
     )
     return result
   } catch (error) {
@@ -71,16 +59,24 @@ export async function fetchConvexMarketSnapshots(): Promise<ConvexMarketSnapshot
   const client = convexClient()
   if (!client) return []
   try {
-    const [rows, visuals] = await Promise.all([
-      client.query(api.markets.listBorrowMarketSnapshots, {}),
-      // An older deployment without the icons query still serves rows that carry their icons.
-      client.query(api.markets.listMarketVisuals, {}).catch(() => null),
-    ])
-    return withMarketVisuals(rows as ConvexMarketSnapshot[], visuals)
+    return await readConvexMarketSnapshots(client)
   } catch (error) {
     reportServerFetchFailure("fetchConvexMarketSnapshots", error)
     return []
   }
+}
+
+/**
+ * The Borrow list's snapshots through a reader whose network mode is already resolved (`scopedPublicConvexClient`),
+ * for a cross-request cache. Throws on a failed read, so a failure is never cached.
+ */
+export async function readConvexMarketSnapshots(client: PublicReadClient): Promise<ConvexMarketSnapshot[]> {
+  const [rows, visuals] = await Promise.all([
+    client.query(api.markets.listBorrowMarketSnapshots, {}),
+    // An older deployment without the icons query still serves rows that carry their icons.
+    client.query(api.markets.listMarketVisuals, {}).catch(() => null),
+  ])
+  return withMarketVisuals(rows as ConvexMarketSnapshot[], visuals)
 }
 
 /** One slug-scoped borrow pool/asset snapshot for detail builders. */

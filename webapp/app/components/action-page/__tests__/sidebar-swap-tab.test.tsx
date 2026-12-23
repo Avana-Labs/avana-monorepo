@@ -43,7 +43,7 @@ function renderTab(symbols: string[], balances: Record<string, number>) {
   return render(
     <TokenPricesContext.Provider value={PRICES}>
       <SwapSessionContext.Provider value={sandboxSwapSession(balances)}>
-        <SidebarSwapAction symbols={symbols} returnHref="/lend/markets/test" />
+        <SidebarSwapAction symbols={symbols} returnHref="/earn/assets/test" />
       </SwapSessionContext.Provider>
     </TokenPricesContext.Provider>,
   )
@@ -72,24 +72,25 @@ describe("a detail page's Swap tab", () => {
     expect(sellAsset()).toHaveTextContent("WBTC")
   })
 
+  // PEPE: a token the Swap form never lists, so a market of none of its tokens.
   it("leaves Sell at 0 on a market whose token the Swap form does not trade", () => {
-    renderTab(["EURC"], { eth: 7.528554 })
+    renderTab(["PEPE"], { eth: 7.528554 })
     expect(buyAsset()).toHaveTextContent("Select token")
     expect(sellAsset()).toHaveTextContent("ETH")
     // The balance is a line under the field, never the field's value.
-    expect(screen.getByRole("button", { name: /^Balance:/ })).toHaveTextContent("7.5286")
+    expect(screen.getByRole("button", { name: /^Wallet balance:/ })).toHaveTextContent("7.53")
     expect(screen.getByLabelText("Sell")).toHaveValue("")
   })
 
   it("fills the balance less the gas reserve only when Balance is clicked, and never fills 0", () => {
-    renderTab(["EURC"], { eth: 7.528554 })
-    fireEvent.click(screen.getByRole("button", { name: /^Balance:/ }))
+    renderTab(["PEPE"], { eth: 7.528554 })
+    fireEvent.click(screen.getByRole("button", { name: /^Wallet balance:/ }))
     expect(screen.getByLabelText("Sell")).toHaveValue("7.526554")
     cleanup()
 
     // ETH under its gas reserve has nothing to fill: the field stays empty and states no error.
-    renderTab(["EURC"], { eth: 0.001 })
-    fireEvent.click(screen.getByRole("button", { name: /^Balance:/ }))
+    renderTab(["PEPE"], { eth: 0.001 })
+    fireEvent.click(screen.getByRole("button", { name: /^Wallet balance:/ }))
     expect(screen.getByLabelText("Sell")).toHaveValue("")
     expect(screen.queryByTestId("action-status-line")).toBeNull()
   })
@@ -118,23 +119,24 @@ describe("a detail page's Swap tab", () => {
       .getAllByTestId(/^metric-/)
       .map((row) => row.querySelector("span")?.textContent)
     expect(rows).toEqual(
-      expect.arrayContaining(["Rate", "Minimum received", "Price impact", "Provider", "Avana Platform Fee", "Network cost", "Max slippage"]),
+      expect.arrayContaining(["Exchange rate", "Minimum received", "Price impact", "Provider", "Avana fee", "Network cost", "Max slippage"]),
     )
     expect(within(stage).getByTestId("metric-provider")).toHaveTextContent("Sandbox")
   })
 
   // C23: once the quote is in, one collapsed row under the form; the review keeps its own summary.
-  it("shows the collapsed quote row only after a quote, opening to the four rows", async () => {
+  it("shows the collapsed quote row only after a quote, opening to the three rows", async () => {
     renderTab(["ETH"], { eth: 7.526554, usdc: 2_500 })
     expect(screen.queryByTestId("swap-quote-summary")).toBeNull()
     fireEvent.change(screen.getByLabelText("Sell"), { target: { value: "1000" } })
     const toggle = await screen.findByTestId("swap-quote-summary-toggle")
-    expect(toggle).toHaveTextContent(/^1 USDC = [\d.,]+ ETH(\s*\$[\d.,]+)?$/)
+    // One line: conversion · Avana fee · gas.
+    expect(toggle).toHaveTextContent(/^1 USDC = [\d.,]+ ETH\s*·\s*Avana fee \$[\d.,]+(\s*·\s*\$[\d.,]+)?$/)
     fireEvent.click(toggle)
     const rows = within(screen.getByTestId("swap-quote-summary-details"))
       .getAllByTestId(/^metric-/)
       .map((row) => row.querySelector("span")?.textContent)
-    expect(rows).toEqual(["Price impact", "Max slippage", "Avana Platform Fee", "Provider"])
+    expect(rows).toEqual(["Price impact", "Max slippage", "Provider"])
     expect(within(screen.getByTestId("swap-quote-summary-details")).getByTestId("metric-provider")).toHaveTextContent(
       "Sandbox",
     )
@@ -165,7 +167,8 @@ describe("a detail page's Swap tab", () => {
     fireEvent.change(screen.getByLabelText("Sell"), { target: { value: "1000" } })
     await waitFor(() => expect(screen.getByLabelText("Buy")).not.toHaveValue("0"))
     expect(Number((screen.getByLabelText("Buy") as HTMLInputElement).value)).toBeGreaterThan(0)
-    expect(screen.getByTestId("action-footer-primary")).toHaveAttribute("data-look", "ready")
+    // The button reads "refreshing" (ignores presses) until the firm quote lands, then turns ready by itself.
+    await waitFor(() => expect(screen.getByTestId("action-footer-primary")).toHaveAttribute("data-look", "ready"))
     expect(screen.queryByText("Try again")).toBeNull()
   })
 })

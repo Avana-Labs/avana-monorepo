@@ -91,10 +91,10 @@ function openPicker(title: string) {
 }
 
 const PICKER_TITLES: Record<Kind, string> = {
-  borrow: "Choose collateral",
-  claim: "Collect fees",
-  remove: "Select collateral position",
-  repay: "Select debt position",
+  borrow: "Select pool",
+  claim: "Select pool",
+  remove: "Select pool",
+  repay: "Select pool",
 }
 
 beforeEach(() => {
@@ -109,12 +109,12 @@ describe("C15 Borrow pickers, chain accounts", () => {
 
   it("Borrow lists the pledges largest first, then the LP in the wallet, and links to every market", async () => {
     await renderAction(borrowState, "borrow")
-    const { dialog, rows } = openPicker("Choose collateral")
+    const { dialog, rows } = openPicker("Select pool")
     const listed = rows.filter((text) => /\//.test(text))
     expect(listed).toHaveLength(3)
     expect(listed[0]).toContain(name(CHAIN_MARKETS.large.slug))
     expect(listed[1]).toContain(name(CHAIN_MARKETS.small.slug))
-    expect(listed[1]).toContain("HF 2.00")
+    expect(listed[1]).toContain("Health factor 2.00")
     expect(listed[2]).toContain(name(CHAIN_MARKETS.wallet.slug))
     expect(within(dialog).getByText("In your wallet")).toBeInTheDocument()
     expect(within(dialog).queryByText(name(CHAIN_MARKETS.empty.slug))).toBeNull()
@@ -142,14 +142,15 @@ describe("C15 Borrow pickers, chain accounts", () => {
 
   it("choosing LP in the wallet opens Pledge on its market", async () => {
     await renderAction(borrowState, "borrow")
-    const { dialog } = openPicker("Choose collateral")
+    const { dialog } = openPicker("Select pool")
     fireEvent.click(within(dialog).getByRole("button", { name: new RegExp(name(CHAIN_MARKETS.wallet.slug)) }))
     expect(state.push).toHaveBeenCalledWith(expect.stringContaining(`/actions/borrow/supply?market=${CHAIN_MARKETS.wallet.slug}`))
   })
 
   it.each([
     ["remove", [CHAIN_MARKETS.large.slug, CHAIN_MARKETS.small.slug], CHAIN_MARKETS.large.slug],
-    ["claim", [CHAIN_MARKETS.large.slug], CHAIN_MARKETS.large.slug],
+    // Collect lists every pledge, the one with fees first.
+    ["claim", [CHAIN_MARKETS.large.slug, CHAIN_MARKETS.small.slug], CHAIN_MARKETS.large.slug],
     ["repay", [CHAIN_MARKETS.small.slug], CHAIN_MARKETS.small.slug],
   ] as const)("%s lists only what the wallet holds there, largest first, and opens on the largest", async (kind, order, first) => {
     await renderAction(borrowState, kind)
@@ -164,11 +165,18 @@ describe("C15 Borrow pickers, chain accounts", () => {
   })
 
   it.each([
-    ["remove", CHAIN_MARKETS.empty.slug, CHAIN_MARKETS.large.slug],
     ["repay", CHAIN_MARKETS.large.slug, CHAIN_MARKETS.small.slug],
   ] as const)("%s gives up a linked market the wallet holds nothing in for its largest account", async (kind, linked, opened) => {
     await renderAction(borrowState, kind, linked)
     expect(card()).toHaveTextContent(name(opened))
+  })
+
+  // Remove opens the market its link names, pledged there or not, and says nothing is pledged there: it opened weETH /
+  // ETH for a crvUSD / USDC link and rewrote the address (22 Dec review).
+  it("remove keeps a linked market the wallet holds nothing in", async () => {
+    await renderAction(borrowState, "remove", CHAIN_MARKETS.empty.slug)
+    expect(card()).toHaveTextContent(name(CHAIN_MARKETS.empty.slug))
+    expect(card()).not.toHaveTextContent(name(CHAIN_MARKETS.large.slug))
   })
 
   it("a wallet with nothing pledged and no LP lists nothing, links to every market, and its picker says so", async () => {
@@ -188,7 +196,7 @@ describe("C15 Borrow pickers, chain accounts", () => {
     // The card names no market: its placeholder reads 0.
     expect(card().textContent).not.toMatch(/\//)
     expect(screen.queryByTestId("action-status-line")).toBeNull()
-    const { dialog } = openPicker("Choose collateral")
+    const { dialog } = openPicker("Select pool")
     expect(within(dialog).getByText("No LP yet")).toBeInTheDocument()
     expect(within(dialog).getByRole("link", { name: "Browse all markets" })).toBeInTheDocument()
   })
@@ -209,7 +217,7 @@ describe("C15 Borrow pickers, Sandbox accounts", () => {
 
   it("Borrow lists Portfolio's accounts largest first, then the LP in the wallet, and nothing else", async () => {
     await renderAction(borrowState, "borrow")
-    const { dialog, rows } = openPicker("Choose collateral")
+    const { dialog, rows } = openPicker("Select pool")
     expect(rows).toHaveLength(accounts.length + 1)
     accounts.forEach((supply, index) => expect(rows[index]).toContain(supply.pool.name))
     expect(rows.at(-1)).toContain(name(lpMarket))
@@ -232,7 +240,7 @@ describe("C15 Borrow pickers, Sandbox accounts", () => {
   it("Remove opens on the largest account and lists only the pledges", async () => {
     await renderAction(borrowState, "remove")
     expect(card()).toHaveTextContent(accounts[0]!.pool.name)
-    const { rows } = openPicker("Select collateral position")
+    const { rows } = openPicker("Select pool")
     expect(rows).toHaveLength(accounts.length)
     accounts.forEach((supply, index) => expect(rows[index]).toContain(supply.pool.name))
   })
@@ -243,7 +251,7 @@ describe("C15 Borrow pickers, Sandbox accounts", () => {
     const debts = [...owed].sort((a, b) => b[1] - a[1])
     await renderAction(borrowState, "repay")
     expect(card()).toHaveTextContent(name(debts[0]![0]))
-    const { rows } = openPicker("Select debt position")
+    const { rows } = openPicker("Select pool")
     expect(rows).toHaveLength(debts.length)
     debts.forEach(([id], index) => expect(rows[index]).toContain(name(id)))
   })

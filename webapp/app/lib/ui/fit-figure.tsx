@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import { fitFigure, type FittedFigure } from "./stat-value-size"
+import { RollingNumber } from "@/app/components/motion/rolling-number"
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect
 
@@ -45,10 +46,13 @@ export function FitFigure({
   value,
   className,
   render,
+  roll = false,
   ...rest
 }: {
   value: string
   className?: string
+  /** A headline figure: its digits roll when it changes (`RollingNumber`). Not for long lists of figures. */
+  roll?: boolean
   /** Colours parts of the figure (muted cents), given the form on screen. It must not change the text or its size. */
   render?: (text: string) => ReactNode
   "data-testid"?: string
@@ -117,7 +121,7 @@ export function FitFigure({
         className,
       )}
     >
-      {render ? render(shown.text) : shown.text}
+      {render ? render(shown.text) : roll ? <RollingNumber value={shown.text} /> : shown.text}
     </span>
   )
 }

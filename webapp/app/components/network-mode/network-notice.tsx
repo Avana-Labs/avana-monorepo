@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, useSyncExternalStore } from "react"
+import { useState, useSyncExternalStore } from "react"
 import { usePathname } from "next/navigation"
 import { ArrowRight, X } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -20,7 +20,8 @@ export function networkNoticeText(mode: NetworkModeId, t: (key: string) => strin
 }
 
 // Whether the notice is showing. It starts shown, so every page load (and the server render) carries it;
-// a network switch that lands shows it again, and its close button or Escape hides it. Only the browser
+// a network switch that lands shows it again, and its close button hides it (Escape never does: it only closes an
+// open panel). Only the browser
 // changes this value, so the server always renders the page-load state.
 let noticeVisible = true
 const noticeListeners = new Set<() => void>()
@@ -59,7 +60,7 @@ function useNetworkNoticeVisible(): boolean {
 /**
  * "You're in Sandbox. All activity is simulated." / "You're on Ethereum Sepolia. Testnet tokens have
  * no real value." A slim strip in the page flow under the header, so it takes its own space and never
- * covers a heading, breadcrumb or button. Its close button (or Escape) dismisses it; a tap elsewhere
+ * covers a heading, breadcrumb or button. Only its close button dismisses it; Escape and a tap elsewhere
  * does not, since the strip leaving would move the page under that tap.
  */
 export function NetworkNotice({
@@ -74,17 +75,6 @@ export function NetworkNotice({
 }) {
   const { t } = useTranslation()
   const text = networkNoticeText(mode, t)
-
-  useEffect(() => {
-    if (!text) return
-    const onKey = (event: KeyboardEvent) => {
-      // Escape closes an open dialog (search, the Sandbox invitation, a picker), not the strip under it.
-      if (event.key !== "Escape" || document.querySelector('[role="dialog"], [role="alertdialog"]')) return
-      onDismiss()
-    }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [onDismiss, text])
 
   if (!text) return null
   return (
@@ -185,7 +175,10 @@ export function NetworkNoticeSlot({
   // One slot per page carries the wallet warning (the one that also opens the connect).
   const leftOpen = useSyncExternalStore(subscribeWalletRequestLeftOpen, walletRequestLeftOpen, () => false)
   const walletNotice = leftOpen && connectAfterSwitch ? <OpenWalletRequestNotice /> : null
-  if (!shown || (!visible && !pending)) return walletNotice
+  if (!shown) return walletNotice
+  // A closed notice leaves its place empty from md up (Josue, 22 Dec): the strip fades out and the page stays where it
+  // was, so closing it never lifts everything under it. Phones give the room back.
+  const dismissed = !visible && !pending
   // Ask AI keeps its own full-height layout: the right panel's Environment section already names the network.
   if (isAskAIPath(pathname)) return walletNotice
   // Under the notice every page starts its first line at the same distance, Umbrella's (64px with the page's own top
@@ -193,7 +186,7 @@ export function NetworkNoticeSlot({
   const spaced = networkNoticeText(shown, t) !== null && pathname !== "/swap" && !pathname.startsWith("/ask")
   // MB3: below md the market lists (Earn, Borrow, Loop) open on their hero figures, which read as floating ~60px under
   // the strip; there the gap is 16px, and the page's own 24px top padding makes 40px. From md every page keeps 64px.
-  const listPage = /^\/(lend|borrow|loop)\/?$/.test(pathname)
+  const listPage = /^\/(earn|borrow|loop)\/?$/.test(pathname)
   return (
     <>
       {walletNotice}
@@ -201,10 +194,24 @@ export function NetworkNoticeSlot({
       key={shown}
       // An action flow is full screen below lg with its own "Step 2 of 4" header, which the strip sat above (MB6):
       // there the strip steps aside, and comes back from lg where the flow sits under the site header.
-      className={cn(fade && "network-notice-swap", spaced && (listPage ? "mb-4 md:mb-6" : "mb-10 md:mb-6"), fullScreenFlow && "max-lg:hidden")}
+      className={cn(
+        // From md the strip's place stays pinned under the header while the page scrolls, shown or closed (Josue, 22
+        // Dec): a closed strip leaves an invisible band there, so scrolled content stops short of the header.
+        "md:sticky md:top-14 md:z-30 md:bg-background lg:top-12",
+        fade && "network-notice-swap",
+        spaced && (listPage ? "mb-4 md:mb-6" : "mb-10 md:mb-6"),
+        fullScreenFlow && "max-lg:hidden",
+        dismissed && "max-md:hidden",
+      )}
       data-testid="network-notice-slot"
+      data-dismissed={dismissed || undefined}
     >
-      <NetworkNotice mode={shown} onDismiss={dismissNetworkNotice} onTryTestnet={pending ? null : tryRealTestnet} />
+      <div
+        aria-hidden={dismissed || undefined}
+        className={cn("transition-[opacity,visibility] duration-300", dismissed && "invisible opacity-0")}
+      >
+        <NetworkNotice mode={shown} onDismiss={dismissNetworkNotice} onTryTestnet={pending ? null : tryRealTestnet} />
+      </div>
       </div>
     </>
   )

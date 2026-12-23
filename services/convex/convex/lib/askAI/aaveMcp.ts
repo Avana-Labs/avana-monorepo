@@ -200,7 +200,14 @@ export function normalizeAaveMarkets(data: unknown, chains = new Map<number, str
         const pool = typeof market.market === "string" ? market.market : undefined
         const reserveId = typeof reserve.reserveId === "string" ? reserve.reserveId : undefined
         if (version === "v3" ? !token || !pool : !reserveId) continue
-        const label = aavePlainText(market.name ?? market.spoke, 100)
+        // A v4 reserve is one Spoke on one Hub, and one Spoke name can sit on two Hubs ("Ethena Ecosystem" on Core and
+        // on Plus, at 3.76% and 3.18%): the label names both, so two rows never read alike (23 Dec review).
+        const spoke = aavePlainText(market.spoke, 60)
+        const hub = aavePlainText(market.hub, 60)
+        const label =
+          version === "v4" && spoke
+            ? `${spoke} Spoke${hub ? ` · ${hub} Hub` : ""}`
+            : aavePlainText(market.name ?? market.spoke, 100)
         const marketName = `Aave ${version} · ${chains.get(chainId) ?? `Chain ${chainId}`} · ${label}`
         const payload: AaveObject = {
           market: marketName,
@@ -238,6 +245,89 @@ export function normalizeAaveMarkets(data: unknown, chains = new Map<number, str
     }
   }
   return out
+}
+
+/** One chain as Aave's `get_chains` lists it: whether its data is served, and on which versions. */
+export type AaveChain = { chainId: number; name: string; versions: Array<"v3" | "v4">; served: boolean }
+
+/**
+ * Aave's chain list from `get_chains` ({ v3: [...], v4: [...] }, or an older { chains: [...] }), one row per chain. A
+ * chain marked `notServed` is listed but has no data.
+ */
+export function aaveChainsFrom(data: unknown): AaveChain[] {
+  const envelope = aaveObject(data)
+  const byId = new Map<number, AaveChain>()
+  const add = (row: AaveObject, version?: "v3" | "v4") => {
+    const chainId = aaveNumber(row.chainId)
+    const name = aavePlainText(row.name, 60).trim()
+    if (!chainId || !name) return
+    const chain = byId.get(chainId) ?? { chainId, name, versions: [], served: false }
+    if (version && !chain.versions.includes(version)) chain.versions.push(version)
+    if (row.notServed !== true) chain.served = true
+    byId.set(chainId, chain)
+  }
+  for (const version of ["v3", "v4"] as const) for (const row of aaveRows(envelope[version])) add(row, version)
+  for (const row of aaveRows(envelope.chains)) add(row)
+  return [...byId.values()]
+}
+
+/** Test networks people name that Aave's data does not serve (its `get_chains` lists no testnet). */
+export const AAVE_TESTNETS: ReadonlyArray<{ chainId: number; name: string; aliases: readonly string[] }> = [
+  { chainId: 11155111, name: "Ethereum Sepolia", aliases: ["ethereum sepolia", "sepolia"] },
+  { chainId: 84532, name: "Base Sepolia", aliases: ["base sepolia"] },
+  { chainId: 421614, name: "Arbitrum Sepolia", aliases: ["arbitrum sepolia"] },
+  { chainId: 11155420, name: "OP Sepolia", aliases: ["op sepolia", "optimism sepolia"] },
+  { chainId: 17000, name: "Holesky", aliases: ["holesky"] },
+]
+
+/** Other words for a chain Aave lists under one name. */
+const AAVE_CHAIN_ALIASES: Record<string, readonly string[]> = {
+  ethereum: ["ethereum mainnet", "ethereum", "mainnet", "eth mainnet"],
+  "op mainnet": ["op mainnet", "optimism"],
+  bnb: ["bnb chain", "bnb", "bsc", "binance smart chain", "binance"],
+  avalanche: ["avalanche", "avax"],
+  "zksync era": ["zksync era", "zksync", "zk sync"],
+  "x layer": ["x layer", "xlayer"],
+  megaeth: ["megaeth", "mega eth"],
+  "arbitrum one": ["arbitrum one", "arbitrum"],
+}
+
+/** Chain names that are also everyday words. */
+const AMBIGUOUS_CHAIN_WORDS = new Set(["base", "ink", "arc", "plasma", "sonic", "scroll", "mantle", "tempo"])
+
+const words = (text: string) => ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `
+
+/**
+ * The chains a question names, from Aave's own chain list (names and their common other words) and the test networks
+ * Aave does not serve. The longest name wins where one holds another: "Ethereum Sepolia" is the testnet, not Ethereum.
+ */
+export function aaveChainsNamed(prompt: string, chains: readonly AaveChain[]): Array<{ chainId: number; name: string; served: boolean }> {
+  const candidates = [
+    ...chains.flatMap((chain) => {
+      const key = chain.name.toLowerCase()
+      const aliases = AAVE_CHAIN_ALIASES[key] ?? [key]
+      return [...new Set([key, ...aliases])].map((alias) => ({ alias, chainId: chain.chainId, name: chain.name, served: chain.served }))
+    }),
+    ...AAVE_TESTNETS.flatMap((net) =>
+      net.aliases.map((alias) => ({ alias, chainId: net.chainId, name: net.name, served: chains.some((chain) => chain.chainId === net.chainId && chain.served) })),
+    ),
+  ].sort((a, b) => b.alias.length - a.alias.length)
+  let text = words(prompt)
+  const found: Array<{ chainId: number; name: string; served: boolean }> = []
+  for (const candidate of candidates) {
+    const needle = ` ${candidate.alias} `
+    if (!text.includes(needle)) continue
+    // A chain named by an everyday word ("the base rate", "scroll down") counts only when it reads as a chain.
+    if (
+      AMBIGUOUS_CHAIN_WORDS.has(candidate.alias) &&
+      !new RegExp(` (?:on|in|at|for|from|to|across|via|and|or|vs|versus) ${candidate.alias} | ${candidate.alias} (?:chain|network|mainnet|l2)s? `).test(text)
+    )
+      continue
+    // A name is read once: "Ethereum Sepolia" leaves no "Ethereum" behind it.
+    text = text.split(needle).join(" ")
+    if (!found.some((row) => row.chainId === candidate.chainId)) found.push({ chainId: candidate.chainId, name: candidate.name, served: candidate.served })
+  }
+  return found
 }
 
 export type AaveApyVisual = {

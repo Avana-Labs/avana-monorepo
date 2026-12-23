@@ -16,7 +16,7 @@ describe("Ask AI operational telemetry", () => {
     const common = {
       ownerSubject: "ask-guest:telemetry",
       threadId: "thread-telemetry",
-      model: "gpt-5.6-luna",
+      model: "gpt-6-luna",
       provider: "openai",
     }
     await t.mutation(internal.askAITelemetry.record, {

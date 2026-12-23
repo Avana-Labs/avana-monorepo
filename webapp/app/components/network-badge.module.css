@@ -9,7 +9,8 @@
   background: rgb(1 170 207 / 9%);
   padding: 0.38rem 0.68rem;
   color: #00758a;
-  font-family: var(--font-sans, sans-serif);
+  /* Diatype, the app's only font: inherit it from the page, never a stand-in family. */
+  font-family: inherit;
   font-size: 0.75rem;
   /* F1: the semibold tier of the Diatype weight axis (520), not a weight outside the tiers. */
   font-weight: 520;
@@ -42,6 +43,12 @@
 .compact .icon {
   width: 12px;
   height: 12px;
+}
+
+@media (max-width: 639.98px) {
+  .noPhoneIcon .icon {
+    display: none;
+  }
 }
 
 :global(.dark) .badge {

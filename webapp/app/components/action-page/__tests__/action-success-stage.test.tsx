@@ -197,7 +197,7 @@ describe("ActionSuccessStage explorer link", () => {
     const hashLinks = screen.getAllByTitle(MINED).filter((node) => node.tagName === "A")
     expect(hashLinks.length).toBeGreaterThan(0)
     // #30: the hash opens Avana's own transaction page; the Explorer button still goes out to Etherscan.
-    for (const link of hashLinks) expect(link).toHaveAttribute("href", `/transactions/${MINED}`)
+    for (const link of hashLinks) expect(link).toHaveAttribute("href", `/activity/${MINED}`)
     const stored = JSON.parse(window.localStorage.getItem("avana:intent-token-hints") ?? "{}")
     expect(stored[MINED]).toMatchObject({ symbol: "GHO", amountLabel: "100 GHO" })
   })
@@ -231,7 +231,7 @@ describe("ActionSuccessStage explorer link", () => {
       receiptContext: {
         verb: "Debt added",
         amountLabel: "41.24 GHO",
-        rateLabel: "Borrow APR",
+        rateLabel: "Borrow APY",
         rateValue: "3.90%",
         marketValue: "",
         iconPair: "USDC / GHO",

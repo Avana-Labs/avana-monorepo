@@ -23,7 +23,9 @@ export type PersistedState = ReturnType<MemoryDatabase["dumpTables"]> & { versio
 // 5: the starter wallet holds an unpledged LP, the Umbrella lists GHO, USDC and USDT only, and GHO, ETH and AAVE
 //    carry the app's token names; sessions saved before then reset.
 // 6: the Aerodrome markets moved to Base (chain id 8453); sessions saved before then reset.
-export const PERSIST_VERSION = 6
+// 7: a starter pool is pledged in full or held in full, never half and half (it read as an LP counted twice); starter
+//    deposits and stakes store the tokens they moved, for their receipts; sessions saved before then reset.
+export const PERSIST_VERSION = 7
 
 /**
  * Repairs, in place, what an older build saved, so a returning tab keeps its progress (no PERSIST_VERSION bump): WETH

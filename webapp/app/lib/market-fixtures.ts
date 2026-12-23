@@ -1,9 +1,9 @@
 import { fixedDigits } from "@/app/lib/format"
 import type { ChartFeed, ChartPoint } from "@/app/components/charts/types"
 import { poolPairKey } from "@sandbox/app/lib/sandbox-data/pool-fee-aprs"
-import { sandboxTokenBorrowApy } from "@sandbox/app/lib/sandbox-data/token-borrow-apys"
 import { categorizeMarket } from "@/app/lib/markets/category"
 import { sandboxFeaturedReferenceSeries } from "@/app/lib/sandbox-mode/featured-reference-paths"
+import { aaveCurveOf, aprToApyPct, curveBorrowAprPct, curveSupplyApyPct, type AaveCurve } from "@/app/lib/rates/aave-reference"
 
 /**
  * Every invented market figure the web app shows on a test network, in one place.
@@ -11,14 +11,17 @@ import { sandboxFeaturedReferenceSeries } from "@/app/lib/sandbox-mode/featured-
  * A test network has no swap volume and almost no debt, so its real fee APR is 0% and its real utilization about 0%.
  * While this module is on, and only on a chain in `FIXTURE_CHAINS`, three primitives are replaced where a
  * services/convex row enters the app:
- *   1. a pool's fee APR (`FIXTURE_FEE_APR`, one figure per pair on Borrow, Loop and Portfolio);
- *   2. a Hub asset's utilization, until its real one reaches `REAL_UTILIZATION_PCT` (one figure per token on Earn,
- *      Borrow and Loop), with the liquidity, borrowed amount and supply APY that follow from it;
- *      (its page's charts and Risk Module row included);
+ *   1. a pool's fee APR (`FIXTURE_FEE_APR`, one figure per pair on Borrow, Loop and Portfolio; Uniswap's side);
+ *   2. a Hub asset whose real utilization is under `REAL_UTILIZATION_PCT` reads as Aave's own market of the same token
+ *      (lib/rates/aave-reference.ts, Josue, 22 Dec): Aave's usage, and Aave's rate curve priced at that usage, as the
+ *      chain prices a Hub asset (AssetInterestRateStrategy): one borrow rate per Hub asset, which every Spoke row, rate
+ *      card, Loop and pool debt of the token pays (× (1 + the market's collateral risk)), a supply APY of
+ *      usage × rate × (1 − Aave's fee) compounded, and the liquidity and borrowed amount that follow from the usage
+ *      (its page's charts and Risk Module row included). A Hub with real usage keeps the chain's figures;
  *   3. the line of a trend that has no history (`fixtureLine`).
- * Nothing else is invented: borrow rates, deposits, pledges, prices, limits, health factors and positions are the
- * chain's. Every other rate is computed from these by the app's own formulas (`loopNetApy` for a Loop), so a list and
- * the review of the same market cannot disagree. A replaced row carries `fixture: true`.
+ * Nothing else is invented: deposits, debts, pledges, prices, limits, health factors and positions are the chain's.
+ * Every other rate is computed from these by the app's own formulas (`loopNetApy` for a Loop), so a list and the
+ * review of the same market cannot disagree. A replaced row carries `fixture: true`.
  *
  * TO TURN IT OFF: build with NEXT_PUBLIC_MARKET_FIXTURES=off. The app then shows the chain's own figures everywhere.
  * TO TURN OFF THE STORED CHART HISTORY (services/convex): set the Convex variable MARKET_FIXTURES=off, then run
@@ -85,36 +88,99 @@ function seedOf(key: string): number {
   return hash
 }
 
-/** Utilization per token (percent), WETH read as ETH. */
-const FIXTURE_UTILIZATION: Readonly<Record<string, number>> = {
-  GHO: 71.4,
-  USDC: 66.2,
-  USDT: 61.8,
-  DAI: 57.3,
-  USDE: 53.1,
-  USDS: 49.6,
-  ETH: 58.9,
-  WBTC: 46.7,
-  TBTC: 44.2,
-}
-
 /**
- * A token's utilization on a test network (percent) while its real one is under `REAL_UTILIZATION_PCT`;
- * null where the real figure is shown.
+ * A Hub asset's utilization on a test network (percent) while its real one is under `REAL_UTILIZATION_PCT`: Aave's
+ * usage of the token (its nearest match's for a token Aave does not lend). Null where the real figure is shown.
  */
 export function fixtureUtilizationPct(
   chainId: number | undefined,
   symbol: string | undefined,
   realPct: number | undefined,
 ): number | null {
-  if (!marketFixturesOn(chainId) || !symbol || (realPct ?? 0) >= REAL_UTILIZATION_PCT) return null
-  const key = symbol.trim().toUpperCase()
-  const token = key === "WETH" ? "ETH" : key
-  return FIXTURE_UTILIZATION[token] ?? 48 + (seedOf(token) % 2_000) / 100
+  if (!marketFixturesOn(chainId) || !symbol?.trim() || (realPct ?? 0) >= REAL_UTILIZATION_PCT) return null
+  return aaveCurveOf(symbol).usagePct
 }
 
-/** Borrow APR (percent) of a token with neither a real rate nor a listed one. */
-const FALLBACK_BORROW_APR_PCT = 4.5
+/** A fixture Hub asset's figures: Aave's curve priced at Aave's usage. */
+export type FixtureHubRates = {
+  curve: AaveCurve
+  utilizationPct: number
+  /** The Hub's drawn rate (APR, percent): what every Spoke drawing it pays before a market's collateral risk. */
+  borrowAprPct: number
+  supplyApyPct: number
+  /** Aave's liquidity fee (percent). */
+  reserveFactorPct: number
+}
+
+/** The token's Hub figures on a test network while its real usage is under `REAL_UTILIZATION_PCT`; else null. */
+export function fixtureHubRates(
+  chainId: number | undefined,
+  symbol: string | undefined,
+  realHubUtilizationPct: number | undefined,
+): FixtureHubRates | null {
+  const utilizationPct = fixtureUtilizationPct(chainId, symbol, realHubUtilizationPct)
+  if (utilizationPct == null) return null
+  const curve = aaveCurveOf(symbol)
+  const borrowAprPct = curveBorrowAprPct(curve, utilizationPct)
+  return {
+    curve,
+    utilizationPct,
+    borrowAprPct,
+    supplyApyPct: curveSupplyApyPct(curve, utilizationPct, borrowAprPct),
+    reserveFactorPct: curve.feePct,
+  }
+}
+
+/**
+ * The Hub's utilization (percent) implied by a row's Hub rates, as the chain prices a Hub asset: supply APR =
+ * usage × drawn rate × (1 − fee), the APY compounded continuously. A Spoke row carries its own utilization (its share
+ * of its draw cap), not its Hub's; these three Hub figures it does carry. 0 when the Hub pays no rate.
+ */
+export function hubUtilizationFromRates(
+  borrowAprPct: number | undefined,
+  supplyApyPct: number | undefined,
+  reserveFactorPct: number | undefined,
+): number {
+  const keep = 1 - (reserveFactorPct ?? 0) / 100
+  if (!((borrowAprPct ?? 0) > 0) || !(keep > 0) || !Number.isFinite(supplyApyPct)) return 0
+  const supplyAprPct = Math.log1p((supplyApyPct ?? 0) / 100) * 100
+  return Math.min(100, Math.max(0, (supplyAprPct / (borrowAprPct! * keep)) * 100))
+}
+
+/**
+ * A market's borrow rate (APR, percent) for a debt on a fixture Hub: the Hub's rate × (1 + the market's collateral
+ * risk), the risk read off the chain's own two rates (`chainMarketAprPct` ÷ `chainHubAprPct`) when both are given.
+ */
+export function fixtureMarketBorrowAprPct(
+  rates: FixtureHubRates,
+  chain: { chainMarketAprPct?: number; chainHubAprPct?: number; premiumBps?: number } = {},
+): number {
+  const { chainMarketAprPct, chainHubAprPct, premiumBps } = chain
+  const risk =
+    premiumBps != null && Number.isFinite(premiumBps)
+      ? premiumBps / 10_000
+      : chainMarketAprPct != null && chainHubAprPct != null && chainHubAprPct > 0
+        ? Math.max(0, chainMarketAprPct / chainHubAprPct - 1)
+        : 0
+  return rates.borrowAprPct * (1 + risk)
+}
+
+/** As `fixtureMarketBorrowAprPct`, as an APY (percent), the unit a Loop quotes its borrow cost in. */
+export function fixtureMarketBorrowApyPct(...args: Parameters<typeof fixtureMarketBorrowAprPct>): number {
+  return aprToApyPct(fixtureMarketBorrowAprPct(...args))
+}
+
+/** The rate card of a fixture Hub asset: Aave's curve, its current point at the shown usage and rate. */
+export function fixtureInterestRateModel(rates: FixtureHubRates) {
+  return {
+    utilizationPct: rates.utilizationPct,
+    borrowAprPct: rates.borrowAprPct,
+    optimalUtilizationPct: rates.curve.optimalPct,
+    slopeBelowOptimalPct: rates.curve.slopeBelowPct,
+    slopeAboveOptimalPct: rates.curve.slopeAbovePct,
+    baseBorrowRatePct: rates.curve.basePct,
+  }
+}
 
 type PoolRow = {
   chainId?: number
@@ -150,42 +216,127 @@ type ReserveRow = {
   reserveFactorPct?: number
 }
 
+/** An Earn market row's (one Hub asset's) fixture figures, or null where the chain's are shown. */
+export function lendFixtureRates(row: Pick<ReserveRow, "chainId" | "slug" | "symbol" | "utilizationPct">): FixtureHubRates | null {
+  return fixtureHubRates(row.chainId, row.symbol?.trim() || row.slug, row.utilizationPct)
+}
+
 /**
- * An Earn market row (one Hub asset) at its token's utilization: borrowed and available split its real deposits, and
- * the supply APY is the real borrow APR on the borrowed share, less the reserve factor.
+ * The debt-weighted collateral risk premium a fixture Hub's borrowers pay, as a share of its drawn rate, by the token
+ * lent (Josue, 22 Dec: Aave-like, 10–50% of the rate, on both networks). What borrowers pledge against the token sets
+ * it: a stablecoin is borrowed against every kind of pool (stable pairs 10%, blue-chip 25–30%, volatile 30–35%), ETH
+ * and BTC mostly against their own correlated pairs (15–20%), a governance token or a stock against volatile ones.
+ * The Sepolia Hubs with real debt pay about this (GHO: +0.55% on 2.37%, 23%).
  */
-export function withLendFixture<Row extends ReserveRow>(row: Row): Row & { fixture?: true } {
-  const symbol = row.symbol?.trim() || row.slug
-  const utilizationPct = fixtureUtilizationPct(row.chainId, symbol, row.utilizationPct)
-  if (utilizationPct == null) return row
-  const listed = sandboxTokenBorrowApy(symbol)
-  const borrowAprPct =
-    (row.borrowAprPct ?? 0) > 0 ? row.borrowAprPct! : listed != null ? listed * 100 : FALLBACK_BORROW_APR_PCT
-  const share = utilizationPct / 100
-  const reserveShare = Math.min(1, Math.max(0, (row.reserveFactorPct ?? 10) / 100))
+const FIXTURE_PREMIUM_SHARE: Readonly<Record<ReturnType<typeof categorizeMarket>, number>> = {
+  forex: 0.2,
+  eth: 0.15,
+  btc: 0.15,
+  utility: 0.4,
+  smart: 0.3,
+}
+
+/** A fixture Hub's risk premium share of its drawn rate (0.10–0.50). */
+export function fixturePremiumShare(symbol: string | undefined): number {
+  return FIXTURE_PREMIUM_SHARE[categorizeMarket(symbol)]
+}
+
+/**
+ * A fixture Hub's deposit rate with its borrowers' risk premiums (B5, 23 Dec: 14 of Sepolia's 16 Earn rows had no green
+ * "+X%"): the drawn rate × (1 + the premium share) earned at the Hub's usage less its fee, as the Sandbox ledger prices
+ * a Hub (`hubFigures`). `supplyApyPct` is what a deposit earns, premium included; `riskPremiumApyPct` the premium's part.
+ */
+export function fixtureDepositRates(rates: FixtureHubRates, symbol: string | undefined): {
+  supplyApyPct: number
+  riskPremiumApyPct: number
+} {
+  const share = fixturePremiumShare(symbol)
+  const supplyApyPct = curveSupplyApyPct(rates.curve, rates.utilizationPct, rates.borrowAprPct * (1 + share))
+  return { supplyApyPct, riskPremiumApyPct: Math.max(0, supplyApyPct - rates.supplyApyPct) }
+}
+
+/**
+ * An Earn market row (one Hub asset) at Aave's usage of its token: borrowed and available split its real deposits, and
+ * the borrow rate and supply APY are Aave's curve at that usage, less Aave's fee (the reserve factor the row states).
+ * The supply APY carries its borrowers' risk premiums, the green "+X%" every Earn row shows (`fixtureDepositRates`).
+ */
+export function withLendFixture<Row extends ReserveRow>(row: Row): Row & { fixture?: true; riskPremiumApyPct?: number } {
+  const rates = lendFixtureRates(row)
+  if (!rates) return row
+  const share = rates.utilizationPct / 100
+  const deposit = fixtureDepositRates(rates, row.symbol?.trim() || row.slug)
   return {
     ...row,
-    utilizationPct,
+    utilizationPct: rates.utilizationPct,
     borrowedUsd: row.suppliedUsd * share,
     availableUsd: Math.min(row.availableUsd, row.suppliedUsd * (1 - share)),
-    supplyApyPct: borrowAprPct * share * (1 - reserveShare),
+    borrowAprPct: rates.borrowAprPct,
+    supplyApyPct: deposit.supplyApyPct,
+    riskPremiumApyPct: deposit.riskPremiumApyPct,
+    reserveFactorPct: rates.reserveFactorPct,
     fixture: true,
   }
 }
 
 /**
- * A Spoke's debt reserve row at its token's (Hub-wide) utilization: less of the Hub's liquidity is left to borrow. The
- * Spoke's own debt stays real.
+ * A fixture Earn page's Governance parameters with the reserve factor its APY is priced with (B6, 23 Dec: WETH read
+ * "Reserve factor 0%", the chain's, beside a Deposit APY that takes Aave's 15%). Other rows stay the chain's.
+ */
+export function withFixtureReserveFactor<P extends { id: string; value: string }>(
+  parameters: ReadonlyArray<P>,
+  rates: FixtureHubRates | null,
+): P[] {
+  if (!rates) return [...parameters]
+  return parameters.map((parameter) =>
+    parameter.id === "reserveFactor" ? { ...parameter, value: `${fixedDigits(rates.reserveFactorPct, 2)}%` } : parameter,
+  )
+}
+
+/**
+ * A fixture Earn page's Governance activity with the reserve factor its APY is priced with (B6): the chain's "Reserve
+ * factor — 0%" row read beside a Deposit APY that takes Aave's 15%. The row keeps its date and transaction; its
+ * Current is the factor used. Other rows stay the chain's.
+ */
+export function withFixtureReserveFactorChanges<E extends { parameter: string; current: string }>(
+  changelog: ReadonlyArray<E>,
+  rates: FixtureHubRates | null,
+): E[] {
+  if (!rates) return [...changelog]
+  const used = `${fixedDigits(rates.reserveFactorPct, 2)}%`
+  return changelog.map((entry) => (/^\s*reserve factor\s*$/i.test(entry.parameter) ? { ...entry, current: used } : entry))
+}
+
+/**
+ * A Spoke's debt reserve row's Hub fixture figures, or null where the chain's are shown. Decided on the Hub's usage
+ * (`hubUtilizationFromRates`), never the Spoke's own: a USDC Spoke owing 0.7% of its cap draws on a Hub lent 35% out.
+ */
+export function debtReserveFixtureRates(
+  row: Pick<ReserveRow, "chainId" | "slug" | "symbol" | "supplyApyPct" | "borrowAprPct" | "reserveFactorPct">,
+): FixtureHubRates | null {
+  const symbol = row.symbol?.trim() || row.slug.split(":").pop()
+  return fixtureHubRates(row.chainId, symbol, hubUtilizationFromRates(row.borrowAprPct, row.supplyApyPct, row.reserveFactorPct))
+}
+
+/**
+ * A Spoke's debt reserve row on a fixture Hub: the Hub's rates (`withLendFixture`'s), and less of the Hub's liquidity
+ * left to draw. The Spoke's own debt stays real; its utilization stays its owed share of its draw cap.
  */
 export function withDebtReserveFixture<Row extends ReserveRow & { hubLiquidityUsd?: number }>(row: Row): Row & { fixture?: true } {
-  const utilizationPct = fixtureUtilizationPct(row.chainId, row.symbol?.trim() || row.slug.split(":").pop(), row.utilizationPct)
-  if (utilizationPct == null) return row
-  const left = 1 - utilizationPct / 100
+  const rates = debtReserveFixtureRates(row)
+  if (!rates) return row
+  const left = 1 - rates.utilizationPct / 100
+  const hubLiquidityUsd = row.hubLiquidityUsd != null ? row.hubLiquidityUsd * left : undefined
+  const availableUsd = hubLiquidityUsd != null ? Math.min(row.availableUsd, hubLiquidityUsd) : row.availableUsd * left
+  const drawCapUsd = row.borrowedUsd + availableUsd
   return {
     ...row,
-    utilizationPct,
-    availableUsd: row.availableUsd * left,
-    ...(row.hubLiquidityUsd != null ? { hubLiquidityUsd: row.hubLiquidityUsd * left } : {}),
+    suppliedUsd: drawCapUsd,
+    availableUsd,
+    utilizationPct: drawCapUsd > 0 ? (row.borrowedUsd / drawCapUsd) * 100 : 0,
+    borrowAprPct: rates.borrowAprPct,
+    supplyApyPct: rates.supplyApyPct,
+    reserveFactorPct: rates.reserveFactorPct,
+    ...(hubLiquidityUsd != null ? { hubLiquidityUsd } : {}),
     fixture: true,
   }
 }
@@ -255,8 +406,33 @@ export function withRiskFixture<F extends { id: string; value: string | null }, 
   }
 }
 
+/**
+ * A fixture Hub asset's stored supply-APY line (the Earn cards' 24 h sparkline), which the chain drew at ~0% usage:
+ * the same slow wave as its utilization chart, ending at the APY its row shows, at the stored line's own times.
+ */
+export function withSupplyApyLineFixture<L extends { points: readonly number[]; timestamps?: readonly number[] }>(
+  line: L,
+  row: { fixture?: boolean; symbol: string; supplyApyPct: number },
+): L {
+  if (!row.fixture || line.points.length < 2) return line
+  const { timestamps } = line
+  const last = timestamps?.at(-1)
+  const daysBefore = (index: number) =>
+    timestamps && last != null && timestamps.length === line.points.length
+      ? (last - timestamps[index]!) / (last > 1e11 ? DAY_SECONDS * 1_000 : DAY_SECONDS)
+      : (line.points.length - 1 - index) / 24
+  return { ...line, points: line.points.map((_, index) => utilizationPctAt(row.symbol, row.supplyApyPct, daysBefore(index))) }
+}
+
 /** Convex `getQuickStats` ids that carry a figure this module replaces. */
-const FIXTURE_STAT_IDS: ReadonlySet<string> = new Set(["supplyApy", "utilization", "available", "borrowed"])
+const FIXTURE_STAT_IDS: ReadonlySet<string> = new Set([
+  "supplyApy",
+  "utilization",
+  "available",
+  "borrowed",
+  "borrowApy",
+  "reserveFactor",
+])
 
 /** The Convex stats that may overlay a page built from a replaced row: the ones this module leaves alone. */
 export function withoutFixtureStats<Stat extends { id: string }>(
@@ -274,8 +450,9 @@ export function fixtureLine(
   marketId: string,
   endValue: number,
   now: number,
+  options: { smooth?: boolean } = {},
 ): { values: number[]; timestamps: number[]; seeded: true } {
-  const values = sandboxFeaturedReferenceSeries(seedOf(marketId), endValue)
+  const values = sandboxFeaturedReferenceSeries(seedOf(marketId), endValue, options)
   const step = (LINE_DAYS * DAY_SECONDS) / Math.max(1, values.length - 1)
   return {
     values,

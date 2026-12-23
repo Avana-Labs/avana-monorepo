@@ -96,7 +96,7 @@ function preview(intent: Record<string, unknown>, after: { collateralValueUsd: n
     stepCount: 1,
     collateralFactor: 0.88,
     amounts: { borrowedUsd: after.debtValueUsd - held.debtValueUsd, repaidUsd: 0, liquidityValueChangeUsd: 0, returnedUsd: 0 },
-    rates: { swapFeeApr: 0.05, borrowApr: 0.039 },
+    rates: { swapFeeApr: 0.05, borrowApy: 0.039 },
     executionCostUsd: 0,
     otherSymbol: "USDC",
     trade: null,
@@ -140,7 +140,8 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
 
     const field = screen.getByRole("textbox", { name: "Add collateral amount" })
     expect(field).not.toHaveAttribute("readonly")
-    expect(screen.getByText("Total collateral: $40,201.50")).toBeInTheDocument()
+    // Like Borrow's field: the typed dollars under it, no "Total collateral" detail (Josue, 23 Dec).
+    expect(screen.queryByText(/Total collateral:/)).toBeNull()
     expect(screen.getByRole("button", { name: /Available/ })).toBeInTheDocument()
 
     fireEvent.change(field, { target: { value: "5000" } })
@@ -151,9 +152,9 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
     // The ruler holds the loop's own leverage: the top-up keeps it.
     expect(intent.targetLeverage).toBe(1.5)
 
-    // The quoted loop's collateral and leverage replace the position's own once the quote lands.
-    await waitFor(() => expect(screen.getByText("Total collateral: $101,158.55")).toBeInTheDocument())
-    expect(screen.getByTestId("loop-debt-card")).toHaveTextContent(/Leverage: 3\.80x/)
+    // Once the quote lands the field states the typed dollars only, and the Debt box carries no leverage line.
+    await waitFor(() => expect(screen.getByText("$5,000.00")).toBeInTheDocument())
+    expect(screen.getByTestId("loop-debt-card")).not.toHaveTextContent(/Leverage:/)
     expect(screen.getByTestId("action-footer-primary")).toBeEnabled()
   })
 
@@ -161,11 +162,19 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
     state.session = sessionWith([held])
     render(<LoopActionPageClient kind="loop" initialMarketId={market.id} />)
     fireEvent.change(screen.getByRole("textbox", { name: "Add collateral amount" }), { target: { value: "5000" } })
-    await waitFor(() => expect(screen.getByTestId("action-footer-primary")).toBeEnabled(), { timeout: 2_000 })
+    // The estimate shows at once with the button ignoring presses ("refreshing"); Review opens on the quote.
+    await waitFor(
+      () => {
+        const button = screen.getByTestId("action-footer-primary")
+        expect(button).toBeEnabled()
+        expect(button).not.toHaveAttribute("data-look", "refreshing")
+      },
+      { timeout: 2_000 },
+    )
     fireEvent.click(screen.getByTestId("action-footer-primary"))
 
     const row = (await screen.findByText("Total collateral")).closest("[data-testid], div")!.parentElement!
-    expect(row).toHaveTextContent("$40.20K")
-    expect(row).toHaveTextContent("$101.15K")
+    // Both sides in full, to the cent (F4): never "$40,201.50 → $101.16K".
+    expect(row).toHaveTextContent("$40,201.50→$101,158.55")
   })
 })

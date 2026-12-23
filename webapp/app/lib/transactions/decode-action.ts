@@ -6,14 +6,30 @@ import {
   flashloanRepayAbi,
   lpVaultAbi,
 } from "@avana/protocol/abis"
-import { parseAbi, parseEventLogs, toEventSelector, toFunctionSelector, type Abi, type AbiFunction, type Address, type Hex, type Log } from "viem"
+import {
+  parseAbi,
+  parseEventLogs,
+  toEventSelector,
+  toFunctionSelector,
+  zeroAddress,
+  type Abi,
+  type AbiEvent,
+  type AbiFunction,
+  type Address,
+  type Hex,
+  type Log,
+} from "viem"
 import { LOOP_EXECUTOR_ABI } from "@/app/lib/loop-system/abi"
 
 /**
  * Names the Avana action a mined transaction carried, from its logs, for the in-app receipt. Only logs the receipt
  * can trust are read: an Avana router's call (the transaction was sent to a router, or a router emitted `FeePaid`),
- * a CoW Protocol settlement or EthFlow order, or an Umbrella cooldown. Anything else stays a plain "transaction", so a
- * contract that copies Avana's event signatures cannot make a receipt show an Avana action.
+ * an AaveAdapter the routers list (a wallet batch that called it itself), a CoW Protocol settlement or EthFlow order,
+ * or an Umbrella cooldown. Anything else stays a plain "transaction", so a contract that copies Avana's event
+ * signatures cannot make a receipt show an Avana action.
+ *
+ * A transaction can carry several actions (a wallet batch that pledged and then borrowed or looped): each is decoded,
+ * the main one names the receipt (a Loop over its pledge, a borrow over its pledge) and the others are its `legs`.
  *
  * Pure: token symbols, decimals and market names are read afterwards (`resolve-action.ts`).
  */
@@ -41,13 +57,24 @@ export type ReceiptActionKind =
 /** Where a token's address comes from: named in the logs, or a Spoke reserve whose underlying is read on chain. */
 export type TokenSource = { token: Address } | { spoke: Address; reserveId: bigint }
 
-export type TokenAmount = { source: TokenSource; amount: bigint }
+/** `lp`: the amount is a market's vault-token credit (the LP collateral a pledge or a removal moved), read as LP. */
+export type TokenAmount = { source: TokenSource; amount: bigint; unit?: "lp" }
 
 export type ActionMarket =
   | { kind: "spoke"; spoke: Address; reserveId: bigint }
   | { kind: "lp-market"; adapter: Address; marketId: bigint }
+  /** An LP action whose events name no market id (a removal, added liquidity): the market's vault token names it. */
+  | { kind: "vault-token"; adapter: Address; vaultToken: Address }
   | { kind: "stake-token"; stakeToken: Address }
   | { kind: "venue"; name: string }
+
+/** One action of a transaction that carried several (a pledge and a borrow, a pledge and a loop). */
+export type ActionLeg = {
+  kind: ReceiptActionKind
+  amounts: TokenAmount[]
+  market: ActionMarket | null
+  nft: { collection: Address; tokenId: bigint } | null
+}
 
 export type DecodedAction = {
   kind: ReceiptActionKind
@@ -56,12 +83,14 @@ export type DecodedAction = {
   /** What the action moved, main amount first: a swap sells then buys; an LP moves token0 then token1. */
   amounts: TokenAmount[]
   market: ActionMarket | null
-  /** Avana's front-end fee paid inside the call (`FeePaid`), per token. */
+  /** Avana's front-end fee paid in the transaction (`FeePaid`, or paid straight to the fee recipient), per token. */
   fees: TokenAmount[]
   /** The LP position NFT a pledge or a removal moved. */
   nft: { collection: Address; tokenId: bigint } | null
   /** An EthFlow order placed on chain: it fills in a later transaction, so its buy amount is the minimum. */
   orderOnly?: boolean
+  /** The transaction's other actions, after the main one (`kind`): a Loop that pledged first also lists the pledge. */
+  legs?: ActionLeg[]
 }
 
 export type ReceiptTx = { from: Address; to: Address | null; input: Hex }
@@ -72,7 +101,24 @@ export type TrustedContracts = {
   routers: readonly Address[]
   /** Umbrella stake tokens whose direct `cooldown()` the receipt names; any stake token when empty. */
   stakeTokens?: readonly Address[]
+  /**
+   * The AaveAdapters the routers list (`targetKind` Adapter), read on chain for the transaction's emitters: their events
+   * name a wallet batch's pledge or removal that called the adapter itself, with no router event. Absent: a router's
+   * transaction reads the adapter events in it, and no other transaction does.
+   */
+  adapters?: readonly Address[]
+  /** The routers' `feeRecipient`: a wallet batch paid its Avana fee to it straight from the wallet. */
+  feeRecipients?: readonly Address[]
 }
+
+/** The AaveAdapter events that each name one wallet action. */
+const ADAPTER_ACTION_EVENTS = new Set(["Pledged", "Borrowed", "Repaid", "Withdrawn", "LiquidityAdded"])
+/** The topic0 of every AaveAdapter event that names a wallet action: which logs' emitters to check against the routers. */
+export const ADAPTER_ACTION_TOPICS: ReadonlySet<string> = new Set(
+  (aaveAdapterAbi as readonly { type: string; name?: string }[])
+    .filter((item) => item.type === "event" && ADAPTER_ACTION_EVENTS.has(item.name ?? ""))
+    .map((item) => toEventSelector(item as AbiEvent).toLowerCase()),
+)
 
 /** CoW Protocol's settlement and production EthFlow: one address on every chain CoW serves (@cowprotocol/sdk-config). */
 export const COW_SETTLEMENT: Address = "0x9008D19f58AAbD9eD0D60971565AA8510560ab41"
@@ -182,6 +228,31 @@ function plain(wallet: Address | null): DecodedAction {
   return { kind: "transaction", wallet, amounts: [], market: null, fees: [], nft: null }
 }
 
+/** Which of a transaction's actions names its receipt: a Loop over the pledge it opened with, a debt over collateral. */
+const LEG_RANK: Readonly<Partial<Record<ReceiptActionKind, number>>> = {
+  loop: 0,
+  deleverage: 0,
+  close: 0,
+  borrow: 1,
+  repay: 2,
+  remove: 3,
+  pledge: 4,
+  "add-liquidity": 5,
+}
+const rankOf = (kind: ReceiptActionKind) => LEG_RANK[kind] ?? 6
+
+/** The kinds a router call names that the AaveAdapter's own events also tell (`adapterLegs`). */
+const ADAPTER_KINDS: ReadonlySet<ReceiptActionKind> = new Set([
+  "pledge",
+  "borrow",
+  "repay",
+  "remove",
+  "add-liquidity",
+  "loop",
+  "deleverage",
+  "close",
+])
+
 export function decodeReceiptAction(input: {
   tx: ReceiptTx
   logs: readonly ReceiptLog[]
@@ -190,29 +261,268 @@ export function decodeReceiptAction(input: {
   viewer?: Address | null
 }): DecodedAction {
   const { tx, logs, trusted } = input
+  const viewer = input.viewer ?? null
   const fromRouter = logs.filter((log) => trusted.routers.some((router) => same(router, log.address)))
-  // Both routers emit the same `FeePaid`; its `action` is the router call's selector.
+  // Both routers emit the same `FeePaid`; its `action` is the router call's selector. A batch can call them twice.
   const feePaid = eventsOf(avanaActionRouterAbi, fromRouter).flatMap((event) =>
     event.eventName === "FeePaid" ? [event] : [],
   )
   const sentToRouter = tx.to !== null && trusted.routers.some((router) => same(router, tx.to))
-  const functionName =
-    feePaid.map((event) => ROUTER_FUNCTIONS.get(event.args.action.toLowerCase())).find(Boolean) ??
-    (sentToRouter ? ROUTER_FUNCTIONS.get(tx.input.slice(0, 10).toLowerCase()) : undefined)
-
-  if (functionName || sentToRouter) {
-    const kind = (functionName && ROUTER_KIND[functionName]) || "transaction"
-    const wallet = feePaid[0]?.args.wallet ?? tx.from
-    const fees: TokenAmount[] = []
-    for (const event of feePaid) addAmount(fees, { token: event.args.token }, event.args.amount)
-    return { ...routerAction(kind, functionName ?? "", wallet, logs), fees }
+  const names: string[] = []
+  const calldataName = sentToRouter ? ROUTER_FUNCTIONS.get(tx.input.slice(0, 10).toLowerCase()) : undefined
+  for (const name of [...feePaid.map((event) => ROUTER_FUNCTIONS.get(event.args.action.toLowerCase())), calldataName]) {
+    if (name && !names.includes(name)) names.push(name)
   }
-  return (
-    swapAction(tx, logs, input.viewer ?? null) ??
-    cooldownAction(tx, logs, trusted) ??
-    tokenSwapAction(tx, logs) ??
-    plain(tx.from)
+  const viaRouter = names.length > 0 || sentToRouter
+
+  // The adapter events the receipt trusts: from a listed adapter, or, before the adapters are known, any in a router's
+  // transaction (the router only calls the adapters it lists).
+  const adapterScope = trusted.adapters
+    ? logs.filter((log) => trusted.adapters!.some((adapter) => same(adapter, log.address)))
+    : viaRouter
+      ? logs
+      : []
+  const adapterEvents = eventsOf(aaveAdapterAbi, adapterScope)
+  const wallet: Address =
+    feePaid[0]?.args.wallet ??
+    (viaRouter ? tx.from : walletOfAdapterEvents(adapterEvents, tx.from, viewer)) ??
+    tx.from
+  const legs: ActionLeg[] = adapterLegs(wallet, logs, adapterEvents, viaRouter, names)
+  for (const name of names) {
+    const kind = ROUTER_KIND[name] ?? "transaction"
+    if (ADAPTER_KINDS.has(kind) && legs.some((leg) => leg.kind === kind)) continue
+    legs.push(routerAction(kind, name, wallet, logs))
+  }
+  if (legs.length === 0 && viaRouter) legs.push(routerAction("transaction", "", wallet, logs))
+  if (legs.length === 0) {
+    return swapAction(tx, logs, viewer) ?? cooldownAction(tx, logs, trusted) ?? tokenSwapAction(tx, logs) ?? plain(tx.from)
+  }
+  // Stable: actions of one rank keep the transaction's order.
+  const [main, ...rest] = legs
+    .map((leg, index) => ({ leg, index }))
+    .sort((a, b) => rankOf(a.leg.kind) - rankOf(b.leg.kind) || a.index - b.index)
+    .map(({ leg }) => leg)
+  return { ...main!, wallet, fees: feesOf(wallet, logs, feePaid, trusted.feeRecipients ?? []), ...(rest.length ? { legs: rest } : {}) }
+}
+
+/**
+ * The wallet a transaction with no router event acted for: the one its adapter events name, the sender's own first
+ * (a wallet batch is sent by the wallet), then the viewer's.
+ */
+function walletOfAdapterEvents(
+  events: ReturnType<typeof eventsOf<typeof aaveAdapterAbi>>,
+  sender: Address,
+  viewer: Address | null,
+): Address | null {
+  const wallets = events.flatMap((event) =>
+    ADAPTER_ACTION_EVENTS.has(event.eventName) ? [(event.args as { wallet: Address }).wallet] : [],
   )
+  return wallets.find((wallet) => same(wallet, sender)) ?? wallets.find((wallet) => same(wallet, viewer)) ?? wallets[0] ?? null
+}
+
+/**
+ * Avana's fee, per token: every `FeePaid`, and what the wallet paid the fee recipient straight (a wallet batch's pledge
+ * or removal pays its fee in a transfer of its own). A transfer a `FeePaid` already stands for is not counted twice.
+ */
+function feesOf(
+  wallet: Address,
+  logs: readonly ReceiptLog[],
+  feePaid: readonly { args: { token: Address; amount: bigint; recipient: Address } }[],
+  feeRecipients: readonly Address[],
+): TokenAmount[] {
+  const fees: TokenAmount[] = []
+  for (const event of feePaid) addAmount(fees, { token: event.args.token }, event.args.amount)
+  const recipients = [...feeRecipients, ...feePaid.map((event) => event.args.recipient)]
+  if (recipients.length === 0) return fees
+  const paid = transfersOf(logs).erc20.filter((transfer) => recipients.some((recipient) => same(recipient, transfer.to)))
+  const claimed = new Set<number>()
+  for (const event of feePaid) {
+    const index = paid.findIndex(
+      (transfer, at) =>
+        !claimed.has(at) && same(transfer.token, event.args.token) && transfer.value === event.args.amount,
+    )
+    if (index >= 0) claimed.add(index)
+  }
+  paid.forEach((transfer, at) => {
+    if (!claimed.has(at) && same(transfer.from, wallet)) addAmount(fees, { token: transfer.token }, transfer.value)
+  })
+  return fees
+}
+
+/**
+ * Every wallet action the AaveAdapter's events name, in the transaction's order: a loop, deleverage or close (its
+ * LoopExecutor event, which stands for the adapter steps it took), then each pledge, borrow, repayment, removal and
+ * liquidity added that is not one of those steps. `names` are the router calls, which name a deleverage or a close.
+ */
+function adapterLegs(
+  wallet: Address,
+  logs: readonly ReceiptLog[],
+  adapterEvents: ReturnType<typeof eventsOf<typeof aaveAdapterAbi>>,
+  viaRouter: boolean,
+  names: readonly string[],
+): ActionLeg[] {
+  const mine = adapterEvents.filter(
+    (event) => ADAPTER_ACTION_EVENTS.has(event.eventName) && same((event.args as { wallet: Address }).wallet, wallet),
+  )
+  if (mine.length === 0) return []
+  const { erc20, nfts } = transfersOf(logs)
+  const spoke = eventsOf(aaveV4SpokeAbi, logs)
+  const vault = eventsOf(lpVaultAbi, logs)
+  const reserveOf = (address: Address, reserveId: bigint): TokenSource => ({ spoke: address, reserveId })
+  const used = new Set<number>()
+  const legs: { at: number; leg: ActionLeg }[] = []
+
+  // The executor is the contract the adapter paid a loop's borrow to, or took an unwind's repayment from: only its
+  // event, outside a router's call, says the steps were a loop.
+  const executors = new Set(
+    mine.flatMap((event) =>
+      event.eventName === "Borrowed"
+        ? [event.args.recipient.toLowerCase()]
+        : event.eventName === "Repaid"
+          ? [event.args.payer.toLowerCase()]
+          : event.eventName === "Withdrawn"
+            ? [event.args.recipient.toLowerCase()]
+            : [],
+    ),
+  )
+  const executed = eventsOf(LOOP_EXECUTOR_ABI, logs).filter(
+    (event) =>
+      (event.eventName === "LoopExecuted" || event.eventName === "UnwindExecuted") &&
+      same(event.args.wallet, wallet) &&
+      (viaRouter || executors.has(event.address.toLowerCase())),
+  )
+  for (const event of executed) {
+    const { reserveId, marketId, positionKey } = event.args
+    const executor = event.address
+    let adapterAddress: Address | undefined
+    mine.forEach((step, index) => {
+      const ofLoop =
+        (step.eventName === "Borrowed" && same(step.args.recipient, executor) && step.args.marketId === marketId) ||
+        (step.eventName === "Repaid" && same(step.args.payer, executor) && step.args.marketId === marketId) ||
+        (step.eventName === "LiquidityAdded" && step.args.positionKey === positionKey) ||
+        (step.eventName === "Withdrawn" && same(step.args.recipient, executor) && step.args.positionKey === positionKey)
+      if (!ofLoop) return
+      used.add(index)
+      adapterAddress ??= step.address
+    })
+    adapterAddress ??= mine[0]!.address
+    const amounts: TokenAmount[] = []
+    let kind: ReceiptActionKind
+    if (event.eventName === "LoopExecuted") {
+      kind = "loop"
+      const draw = spoke
+        .flatMap((log) => (log.eventName === "Borrow" ? [log] : []))
+        .find((log) => log.args.reserveId === reserveId)
+      const source = draw ? sourceFor(erc20, draw.args.drawnAmount, reserveOf(draw.address, reserveId)) : null
+      addAmount(amounts, source, event.args.totals.borrowed)
+    } else {
+      const called = names.map((name) => ROUTER_KIND[name]).find((named) => named === "deleverage" || named === "close")
+      kind = called ?? (event.args.totals.closed ? "close" : "deleverage")
+      const restore = spoke
+        .flatMap((log) => (log.eventName === "Repay" ? [log] : []))
+        .find((log) => log.args.reserveId === reserveId)
+      const source = restore
+        ? sourceFor(erc20, restore.args.totalAmountRepaid, reserveOf(restore.address, reserveId))
+        : null
+      addAmount(amounts, source, event.args.totals.repaid)
+    }
+    // Ahead of the adapter's own actions: the steps it stands for come before its event.
+    legs.push({ at: -1, leg: { kind, amounts, market: { kind: "lp-market", adapter: adapterAddress, marketId }, nft: null } })
+  }
+
+  const withCollateral = eventsOf(flashloanRepayAbi, logs).filter(
+    (event) => event.eventName === "RepaidWithCollateral" && same(event.args.wallet, wallet),
+  )
+  const nftsTaken = new Set<number>()
+  const nftOf = (match: (transfer: NftTransfer) => boolean) => {
+    const index = nfts.findIndex((transfer, at) => !nftsTaken.has(at) && match(transfer))
+    if (index < 0) return null
+    nftsTaken.add(index)
+    return { collection: nfts[index]!.collection, tokenId: nfts[index]!.tokenId }
+  }
+  /** The market's vault token: what the adapter minted (`from` zero) or burned (`to` zero) for the credit. */
+  const vaultTokenOf = (adapter: Address, credit: bigint, minted: boolean) =>
+    erc20.find(
+      (transfer) =>
+        transfer.value === credit &&
+        (minted
+          ? same(transfer.from, zeroAddress) && same(transfer.to, adapter)
+          : same(transfer.from, adapter) && same(transfer.to, zeroAddress)),
+    )?.token ?? null
+
+  mine.forEach((event, index) => {
+    if (used.has(index)) return
+    const at = index
+    const amounts: TokenAmount[] = []
+    switch (event.eventName) {
+      case "Pledged": {
+        const { marketId, credit } = event.args
+        const vaultToken = vaultTokenOf(event.address, credit, true)
+        if (vaultToken) amounts.push({ source: { token: vaultToken }, amount: credit, unit: "lp" })
+        const nft = nftOf((transfer) => same(transfer.from, wallet))
+        legs.push({ at, leg: { kind: "pledge", amounts, market: { kind: "lp-market", adapter: event.address, marketId }, nft } })
+        return
+      }
+      case "Borrowed": {
+        const { amount, reserveId, marketId } = event.args
+        const draw = spoke
+          .flatMap((log) => (log.eventName === "Borrow" ? [log] : []))
+          .find((log) => log.args.reserveId === reserveId)
+        addAmount(amounts, sourceFor(erc20, amount, draw ? reserveOf(draw.address, reserveId) : null), amount)
+        legs.push({ at, leg: { kind: "borrow", amounts, market: { kind: "lp-market", adapter: event.address, marketId }, nft: null } })
+        return
+      }
+      case "Repaid": {
+        const { amount, reserveId, marketId } = event.args
+        const collateral = withCollateral[0]
+        if (collateral?.eventName === "RepaidWithCollateral") {
+          addAmount(amounts, { token: collateral.args.asset }, collateral.args.repaid)
+        } else {
+          const restore = spoke
+            .flatMap((log) => (log.eventName === "Repay" ? [log] : []))
+            .find((log) => log.args.reserveId === reserveId)
+          addAmount(amounts, sourceFor(erc20, amount, restore ? reserveOf(restore.address, reserveId) : null), amount)
+        }
+        legs.push({ at, leg: { kind: "repay", amounts, market: { kind: "lp-market", adapter: event.address, marketId }, nft: null } })
+        return
+      }
+      case "Withdrawn": {
+        const { positionKey, burned } = event.args
+        for (const removed of vault) {
+          if (removed.eventName !== "LiquidityRemoved" || removed.args.positionKey !== positionKey) continue
+          addAmount(amounts, sourceFor(erc20, removed.args.amount0, null), removed.args.amount0)
+          addAmount(amounts, sourceFor(erc20, removed.args.amount1, null), removed.args.amount1)
+        }
+        const released = vault.some(
+          (log) => log.eventName === "PositionReleased" && log.args.positionKey === positionKey,
+        )
+        const nft = released ? nftOf((transfer) => same(transfer.to, wallet)) : null
+        const vaultToken = vaultTokenOf(event.address, burned, false)
+        // The whole position back reads as its LP credit, as the pool's Activity row does.
+        if (amounts.length === 0 && vaultToken) amounts.push({ source: { token: vaultToken }, amount: burned, unit: "lp" })
+        const market: ActionMarket | null = vaultToken
+          ? { kind: "vault-token", adapter: event.address, vaultToken }
+          : null
+        legs.push({ at, leg: { kind: "remove", amounts, market, nft } })
+        return
+      }
+      case "LiquidityAdded": {
+        const { positionKey, credit } = event.args
+        for (const added of vault) {
+          if (added.eventName !== "LiquidityAdded" || added.args.positionKey !== positionKey) continue
+          addAmount(amounts, sourceFor(erc20, added.args.amount0, null), added.args.amount0)
+          addAmount(amounts, sourceFor(erc20, added.args.amount1, null), added.args.amount1)
+        }
+        const vaultToken = vaultTokenOf(event.address, credit, true)
+        const market: ActionMarket | null = vaultToken
+          ? { kind: "vault-token", adapter: event.address, vaultToken }
+          : null
+        legs.push({ at, leg: { kind: "add-liquidity", amounts, market, nft: null } })
+        return
+      }
+    }
+  })
+  return legs.sort((a, b) => a.at - b.at).map(({ leg }) => leg)
 }
 
 /**

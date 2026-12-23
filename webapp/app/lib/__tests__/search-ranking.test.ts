@@ -54,4 +54,18 @@ describe("search ranking", () => {
     const ranked = rankResults(results, "usdc")
     expect(ranked.map((r) => r.title)).toEqual(["usdc alpha", "usdc beta"])
   })
+
+  // Sandbox check 92: several words match in any order across the fields, and a pair reads with or without spaces.
+  it("finds results with every word of a several-word query, in any order", () => {
+    const loop = make({ title: "ETH / GHO", eyebrow: "Loop", keywords: "eth-gho ETH / GHO eth gho gho loop leverage multiply" })
+    const borrow = make({ title: "GHO", eyebrow: "Borrow", keywords: "gho GHO borrow debt credit asset" })
+    const deposit = make({ title: "USDC", eyebrow: "Earn", keywords: "usdc USDC USD Coin lend deposit supply yield apy" })
+    const results = [loop, borrow, deposit]
+    expect(rankResults(results, "borrow gho")).toEqual([borrow])
+    expect(rankResults(results, "deposit usdc")).toEqual([deposit])
+    expect(rankResults(results, "loop eth")).toEqual([loop])
+    expect(rankResults(results, "ETH/GHO")[0]).toBe(loop)
+    expect(rankResults(results, "gho borrow")).toEqual([borrow])
+    expect(rankResults(results, "borrow usdc")).toEqual([])
+  })
 })

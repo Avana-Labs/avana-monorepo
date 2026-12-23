@@ -36,4 +36,21 @@ describe("the Lend hero utilization", () => {
 
     expect(weightedUtilization).toBeCloseTo(0.175, 6)
   })
+
+  it("averages the Deposit APY the rows show, not the APY with rewards", () => {
+    // 3% on $10M and 4% on $30M (+1% rewards on the first): rows show 3% and 4%, so the average is 3.75%.
+    const a = lendMarketFromSnapshot({ ...snap("gho-a", 10_000_000, 0), supplyApyPct: 3, rewardsApyPct: 1 }, 1, 0)
+    const b = lendMarketFromSnapshot({ ...snap("gho-b", 30_000_000, 0), supplyApyPct: 4 }, 2, 0)
+    const state: LendSystemState = {
+      now: 0,
+      markets: { [a.marketId]: a, [b.marketId]: b },
+      positions: {},
+      walletBalances: {},
+      transactions: [],
+    }
+
+    const { weightedApy } = aggregateLendHeroFromMarkets(buildLendPageData("guest", state).markets)
+
+    expect(weightedApy).toBeCloseTo(3.75, 6)
+  })
 })

@@ -15,6 +15,8 @@ vi.mock("@/app/portfolio-2/use-portfolio-figures", () => ({
     figures: { netValueUsd: 4_128 },
     heroFigures: { netValueUsd: 218_025.4 },
     figuresPending: hero.pending,
+    // Settled once every part has read: the hero's figure is the whole one (23 Dec review: a part sent as the whole).
+    figuresSettled: !hero.pending,
   }),
 }))
 const read = vi.fn()

@@ -156,6 +156,26 @@ async function marketRow(ctx: QueryCtx, w: World, m: MarketDoc, pool: LoopPoolDo
   };
 }
 
+/**
+ * A Loop Spoke's name in a Hub asset's Spoke distribution: its listed name, else its venue's ("Uniswap v4 Loop"),
+ * else "Loop · " and a market's pair.
+ */
+export function loopSpokeName(listed: string | undefined, venue: string | undefined, pair: string): string {
+  return listed ?? (venue ? `${venue} Loop` : `Loop · ${pair}`);
+}
+
+/**
+ * Whether a market is a Loop market (its pool registered with a hook still approved on its LPVault, with a fee mode),
+ * for the markets of one chain, or of every chain.
+ */
+export async function loopMarketTest(ctx: QueryCtx, chainId?: number): Promise<(m: { readonly chainId: number; readonly pool: string }) => boolean> {
+  const [pools, approved] = await Promise.all([loopPools(ctx, chainId), approvedHooks(ctx)]);
+  return (m) => {
+    const pool = pools.get(`${m.chainId}:${m.pool.toLowerCase()}`);
+    return Boolean(pool?.lpVault && pool.feeType && approved.has(`${m.chainId}:${pool.lpVault}:${pool.hook}`));
+  };
+}
+
 /** `chainId:lpVault:hook` of every hook whose latest `HookApprovalSet` approves it. */
 async function approvedHooks(ctx: QueryCtx): Promise<Set<string>> {
   const latest = new Map<string, Doc<"loopHookApprovals">>();
@@ -410,7 +430,7 @@ function executionOf(e: Doc<"loopExecutions">, debt?: Pick<LoopExecution, "amoun
 
 /**
  * Fills the wallet and debt reserve of stored executions that lack them, from the stored log of the same transaction
- * and log index (the import keeps 30 days of logs), 200 rows per call; call again with the returned cursor until `done`.
+ * and log index, 200 rows per call; call again with the returned cursor until `done`.
  */
 export const backfillExecutionWallets = internalMutation({
   args: { chainId: v.number(), cursor: v.optional(v.union(v.string(), v.null())) },

@@ -28,7 +28,7 @@ const base: ActionSuccessUi = {
   receiptHash: "sim-xyz",
   metrics: [],
   primaryCtaLabel: "View",
-  primaryCtaHref: "/lend",
+  primaryCtaHref: "/earn",
   secondaryCtaLabel: "Done",
 }
 
@@ -47,26 +47,26 @@ describe("ActionSuccessStage platform fee", () => {
   it("shows the Q-409 front-end fee of the action (10 bps by default) on the receipt", () => {
     const success = mapBorrowSuccessToActionUi({
       ...base,
-      href: "/lend",
+      href: "/earn",
       preview,
       verb: "Deposit",
       feeAction: "supply",
     })
     expect(success.receiptContext?.platformFeeUsd).toBe(1)
-    render(<ActionSuccessStage closeHref="/lend" success={{ ...success, receiptHash: "sim-xyz" }} />)
+    render(<ActionSuccessStage closeHref="/earn" success={{ ...success, receiptHash: "sim-xyz" }} />)
     expect(screen.getByTestId("platform-fee").textContent).toBe("1")
   })
 
   // SQ24: the Lend receipt dropped the Network cost row Review showed; every action receipt now repeats it.
   it("repeats the review's Network cost on the receipt", () => {
-    const success = mapBorrowSuccessToActionUi({ ...base, href: "/lend", preview, verb: "Deposit", feeAction: "supply" })
-    render(<ActionSuccessStage closeHref="/lend" networkCost="lend-deposit" success={{ ...success, receiptHash: "sim-xyz" }} />)
+    const success = mapBorrowSuccessToActionUi({ ...base, href: "/earn", preview, verb: "Deposit", feeAction: "supply" })
+    render(<ActionSuccessStage closeHref="/earn" networkCost="lend-deposit" success={{ ...success, receiptHash: "sim-xyz" }} />)
     expect(screen.getByTestId("network-cost").textContent).toBe("~ $0.42 (lend-deposit)")
   })
 
   it("leaves the Network cost row out when the action states none", () => {
-    const success = mapBorrowSuccessToActionUi({ ...base, href: "/lend", preview, verb: "Deposit", feeAction: "supply" })
-    render(<ActionSuccessStage closeHref="/lend" success={{ ...success, receiptHash: "sim-xyz" }} />)
+    const success = mapBorrowSuccessToActionUi({ ...base, href: "/earn", preview, verb: "Deposit", feeAction: "supply" })
+    render(<ActionSuccessStage closeHref="/earn" success={{ ...success, receiptHash: "sim-xyz" }} />)
     expect(screen.getByTestId("network-cost").textContent).toBe("null")
   })
 

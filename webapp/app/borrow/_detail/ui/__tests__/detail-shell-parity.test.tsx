@@ -33,12 +33,11 @@ vi.mock("@/app/components/action-page/responsive-lend-action", () => ({ Responsi
 vi.mock("@/app/components/action-page/responsive-loop-action", () => ({ ResponsiveLoopAction: () => <div /> }))
 
 import { RouteContentSkeleton } from "@/app/components/loading-states"
-import { LendHeroIdentity } from "@/app/lend/_detail/market-sections/LendHero"
+import { LendHeroIdentity } from "@/app/earn/_detail/market-sections/LendHero"
 import { MarketHeroIdentity } from "@/app/loop/_detail/market-sections/MarketHero"
 import { PoolHeroIdentity } from "@/app/borrow/_detail/pool-sections/PoolHero"
 import { AssetHeroIdentity } from "@/app/borrow/_detail/asset-sections/AssetHero"
 import { HeroContractLine } from "@/app/components/hero-contract-line"
-import { shortContractAddress } from "@/app/lib/detail-page/contract-address"
 import type { DetailProduct } from "../DetailPageFrame"
 import { HERO_TITLE_CLASS, HERO_TITLE_PHONE_TAG_CLASS, HeroTitlePhoneTag, HeroTwoPartTitle } from "../DetailHeroLayout"
 import { MarketHeroChart } from "@/app/components/charts/market-hero-chart"
@@ -50,13 +49,14 @@ import { AboutNewsSection } from "@/app/borrow/_detail/ui/AboutNewsSection"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
 import { LoopLoadingPanel } from "@/app/components/action-page/action-session-loading"
 import { TransactAccessContext } from "@/app/lib/transact-access"
-import { LendSidebar } from "@/app/lend/_detail/sidebars/LendSidebar"
+import { LendSidebar } from "@/app/earn/_detail/sidebars/LendSidebar"
 import { MarketSidebar } from "@/app/loop/_detail/sidebars/MarketSidebar"
 import {
   chartGridlineYs,
   DetailAboutPlaceholder,
   HeroChartPlaceholder,
   HeroContractLinePlaceholder,
+  SHORT_ADDRESS_SHAPE_CLASS,
   StatsGridPlaceholder,
 } from "../DetailShellParts"
 import { LendSidebarShell, LoopSidebarShell, SidebarShellPanel } from "@/app/borrow/_detail/sidebars/SidebarShell"
@@ -153,7 +153,7 @@ function identityFrame(header: Element) {
       : "size-12",
     text: text.className,
     titleRow: titleRow.className,
-    title: titleRow.querySelector("h1")!.className,
+    title: titleRow.querySelector("h1, [data-shell-title]")!.className,
     subtitle: titleRow.children.length > 1 ? titleRow.children[1]!.className : null,
     contractLine: contractLine.className,
     lead: contractLine.firstElementChild!.className,
@@ -179,12 +179,12 @@ describe("detail shell identity row", () => {
       <MarketHeroIdentity key="loop" detail={loopDetail} className="pb-0" />,
     ],
     [
-      "/lend/markets/gho",
+      "/earn/assets/gho",
       "lend-market-detail-skeleton",
       <LendHeroIdentity key="lend" detail={lendDetail} className="pb-0" />,
     ],
     [
-      "/borrow/markets/weth-usdt",
+      "/borrow/collateral/weth-usdt",
       "borrow-pool-detail-skeleton",
       <PoolHeroIdentity key="pool" detail={poolDetail} className="pb-0" />,
     ],
@@ -258,7 +258,9 @@ describe("detail shell contract line", () => {
     ).toEqual(Array.from(address(page).children).map((part) => /\bsize-5\b/.test(part.getAttribute("class") ?? "")))
     // The short address is laid out in the chip's own font, so the chip is the page's width.
     expect(address(shell).firstElementChild!.className).toBe(address(page).firstElementChild!.className)
-    expect(address(shell).firstElementChild!.textContent).toHaveLength(shortContractAddress(contract.address).length)
+    // Its shape is drawn by CSS, never written as text: a shell's zero address read as the market's own (B3).
+    expect(address(shell).firstElementChild!.textContent).toBe("")
+    expect(address(shell).querySelector(`.${SHORT_ADDRESS_SHAPE_CLASS}`)).not.toBeNull()
   })
 })
 
@@ -440,7 +442,7 @@ describe("detail Loop Key Statistics (L10)", () => {
     const shell = render(
       <DetailAboutPlaceholder statistics={{ count: 4, titleClassName: "title", cardGroups: [4, 2, 3] }} />,
     ).container
-    expect(shell.querySelectorAll("h2")[1]?.textContent).toBe("Key Statistics")
+    expect(shell.querySelectorAll("h2")[1]?.textContent).toBe("Key statistics")
     const hero = shell.querySelector(`[class="${KEY_STATS_HERO_GRID_CLASS}"]`)!
     expect(hero.children).toHaveLength(4)
     const card = hero.nextElementSibling!
@@ -481,7 +483,7 @@ describe("detail Loop title (M24)", () => {
 
   it("draws one title bar in every shell before the title is known", () => {
     const shellTitle = (pathname: string, testId: string) => {
-      const title = shellHeader(pathname, testId).querySelector("h1")!
+      const title = shellHeader(pathname, testId).querySelector("[data-shell-title]")!
       const bars = Array.from(title.children).map((child) => child.className)
       cleanup()
       return bars
@@ -490,8 +492,8 @@ describe("detail Loop title (M24)", () => {
     expect(shellTitle("/loop/markets/btc-usdc--usdc", "loop-market-detail-skeleton")).toEqual([
       expect.stringContaining("w-48"),
     ])
-    expect(shellTitle("/lend/markets/usdt", "lend-market-detail-skeleton")).toEqual([expect.stringContaining("w-48")])
-    expect(shellTitle("/borrow/markets/wbtc-usdc", "borrow-pool-detail-skeleton")).toEqual([
+    expect(shellTitle("/earn/assets/usdt", "lend-market-detail-skeleton")).toEqual([expect.stringContaining("w-48")])
+    expect(shellTitle("/borrow/collateral/wbtc-usdc", "borrow-pool-detail-skeleton")).toEqual([
       expect.stringContaining("w-48"),
     ])
   })

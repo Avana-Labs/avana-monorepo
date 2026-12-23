@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest"
-import { buildSandboxSnapshot, snapshotForOlderBackend, snapshotWhenRead, walletLpRows, type SandboxSnapshotInput } from "../sandbox-portfolio-snapshot"
+import { assertSandboxSnapshotBounds } from "@/convex/lib/askAI/sandboxSnapshot"
+import {
+  buildSandboxSnapshot,
+  positionsLoadingSnapshot,
+  positionsStillLoading,
+  snapshotBeforeMarkets,
+  snapshotForOlderBackend,
+  snapshotWhenRead,
+  walletLpRows,
+  type SandboxSnapshotInput,
+} from "../sandbox-portfolio-snapshot"
 
 const FIGURES: SandboxSnapshotInput["figures"] = {
   netValueUsd: 12_500,
@@ -7,7 +17,7 @@ const FIGURES: SandboxSnapshotInput["figures"] = {
   suppliedUsd: 7_300,
   suppliedApyPct: 3.9,
   borrowedUsd: 4_000,
-  borrowedCaption: "GHO · 6.1% APR",
+  borrowedCaption: "GHO · 6.1% APY",
   lowestHealthFactor: 1.62,
   lowestHealthWhere: "Uniswap v3",
   availableToBorrowUsd: 1_500,
@@ -139,20 +149,85 @@ describe("the wallet's unpledged LPs", () => {
     expect("walletLps" in older).toBe(false)
     expect("marketId" in older.loops[0]!).toBe(false)
   })
+
+  it("counts every LP past the rows it sends, and leaves the totals and markets out for an older backend", () => {
+    const many = Array.from({ length: 43 }, (_, i) => ({ pair: "USDC / USDT", venue: "Uniswap v4", marketId: `m-${i}`, valueUsd: 100, canBorrowUsd: 50 }))
+    const snapshot = buildSandboxSnapshot(input({ walletLps: many }))
+    expect(snapshot.walletLps).toHaveLength(40)
+    expect(snapshot.walletLpTotals).toEqual({ count: 43, valueUsd: 4_300, canBorrowUsd: 2_150 })
+    const withMarkets = {
+      ...snapshot,
+      markets: [
+        { kind: "borrow" as const, name: "WBTC", slug: "uni-v2:wbtc", borrowAprPct: 3.1 },
+        { kind: "loop" as const, name: "ETH / USDT", slug: "eth-usdt--usdt", netApyPct: 83.1, targetLeverage: 2.55, borrowApyPct: 3.77 },
+      ],
+    }
+    // A backend from before the Loop figures keeps every market row, in the shape its validator takes.
+    const before = snapshotBeforeMarkets(withMarkets)
+    expect(before.markets).toEqual([
+      { kind: "borrow", name: "WBTC", slug: "uni-v2:wbtc", borrowAprPct: 3.1 },
+      { kind: "loop", name: "ETH / USDT", slug: "eth-usdt--usdt", borrowAprPct: 3.77 },
+    ])
+    expect(before.walletLpTotals).toEqual(snapshot.walletLpTotals)
+    const older = snapshotForOlderBackend(withMarkets)
+    expect("markets" in older || "walletLpTotals" in older || "walletLps" in older).toBe(false)
+  })
 })
 
 describe("a question sent before the positions have loaded", () => {
   const snapshot = buildSandboxSnapshot(input())
-  it("waits for them when it is about the asker's money, and sends any other question at once", async () => {
-    let ready: typeof snapshot | null = null
-    setTimeout(() => (ready = snapshot), 40)
-    expect(await snapshotWhenRead(() => ready, "Do I have a loop open?", { expected: true, waitMs: 1_000, everyMs: 5 })).toBe(snapshot)
-    ready = null
-    expect(await snapshotWhenRead(() => ready, "price of ETH", { expected: true, waitMs: 1_000, everyMs: 5 })).toBeNull()
-    expect(await snapshotWhenRead(() => ready, "my loops", { expected: false, waitMs: 1_000, everyMs: 5 })).toBeNull()
+  // 23 Dec review: a French question about the asker's debt was sent at once, without the positions ("Je n'ai pas accès à
+  // vos emprunts"); an English one sent 4 s after the page opened carried a part of them as the whole.
+  it.each(["Do I have a loop open?", "Quel taux je paie sur mes emprunts ?", "price of ETH", "¿Cuánto tengo depositado?"])(
+    "waits for them on every question, in any language: %s",
+    async (prompt) => {
+      let ready: typeof snapshot | null = null
+      setTimeout(() => (ready = snapshot), 40)
+      expect(prompt).toBeTruthy()
+      expect(await snapshotWhenRead(() => ready, { expected: true, waitMs: 1_000, everyMs: 5 })).toBe(snapshot)
+    },
+  )
+  it("sends at once when no positions are expected", async () => {
+    expect(await snapshotWhenRead(() => null, { expected: false, waitMs: 1_000, everyMs: 5 })).toBeNull()
   })
-  it("sends what there is once the wait is over", async () => {
-    const partial = { ...snapshot, notReadYet: ["loops"] }
-    expect(await snapshotWhenRead(() => partial, "my loops", { expected: true, waitMs: 20, everyMs: 5 })).toBe(partial)
+  it("never sends a part of them as the whole: still loading after the wait, the snapshot says so and holds no figure", async () => {
+    const loading = positionsLoadingSnapshot({ now: 1, source: "wallet", timeZone: "America/New_York" })
+    expect(await snapshotWhenRead(() => loading, { expected: true, waitMs: 20, everyMs: 5 })).toBe(loading)
+    expect(positionsStillLoading(loading)).toBe(true)
+    expect(loading).toMatchObject({ notReadYet: ["positions"], source: "wallet", timeZone: "America/New_York", wallet: [], lend: [], borrow: [], loops: [] })
+    expect(positionsStillLoading(snapshot)).toBe(false)
+    expect(() => assertSandboxSnapshotBounds(loading)).not.toThrow()
+  })
+  it("names what is still loading, figures not yet settled and Activity included", async () => {
+    const partial = buildSandboxSnapshot({ ...input(), notReadYet: ["net value", "activity"] })
+    expect(partial.notReadYet).toEqual(["net value", "activity"])
+    expect(await snapshotWhenRead(() => partial, { expected: true, waitMs: 20, everyMs: 5 })).toBe(partial)
+  })
+})
+
+describe("the asker's time zone", () => {
+  it("goes with the snapshot so Activity times are their own, and is left out for a backend from before it", () => {
+    const snapshot = buildSandboxSnapshot({ ...input(), timeZone: "America/New_York" })
+    expect(snapshot.timeZone).toBe("America/New_York")
+    expect("timeZone" in snapshotBeforeMarkets(snapshot)).toBe(false)
+    expect("timeZone" in snapshotForOlderBackend(snapshot)).toBe(false)
+  })
+})
+
+describe("each Borrow account says which tokens it lends", () => {
+  const borrowState = {
+    markets: { "weth-usdc": { relations: { supportedBorrowAssetIds: ["v3:gho", "v3:eth", "v3:gho-2"] } } },
+    assets: { "v3:gho": { symbol: "GHO" }, "v3:eth": { symbol: "ETH" }, "v3:gho-2": { symbol: "GHO" } },
+  } as unknown as SandboxSnapshotInput["borrowState"]
+
+  it("lists the market's tokens once each, so a Borrow card opens only where the token is lent", () => {
+    const snapshot = buildSandboxSnapshot(input({ borrowState }))
+    expect(snapshot.borrow[0]).toMatchObject({ marketId: "weth-usdc", lends: ["GHO", "ETH"] })
+    assertSandboxSnapshotBounds(snapshot)
+  })
+
+  it("leaves it out when the market is not known, and for a backend that does not read it", () => {
+    expect("lends" in buildSandboxSnapshot(input()).borrow[0]!).toBe(false)
+    expect("lends" in snapshotForOlderBackend(buildSandboxSnapshot(input({ borrowState }))).borrow[0]!).toBe(false)
   })
 })

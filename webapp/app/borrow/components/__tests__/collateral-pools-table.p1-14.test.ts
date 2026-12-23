@@ -13,7 +13,8 @@ describe("collateral pool label disambiguation", () => {
   // section header names it, and repeating it wrapped rows onto a third line.
   it("p1-14 / DS1: pool name cells render the fee tier / premium sub-label, without the venue", () => {
     const source = readFileSync(resolve(__dirname, "../collateral-pools-table.tsx"), "utf8")
-    expect(source).toMatch(/const venue = pool\.feeTier \|\| \(pool\.loopPool/)
+    // The fee tier in the viewer's digits ("0,30%" in Portuguese, 23 Dec).
+    expect(source).toMatch(/const venue = \(pool\.feeTier && localizeFigureLabel\(pool\.feeTier\)\) \|\| \(pool\.loopPool/)
     expect(source).not.toMatch(/\[pool\.venue, pool\.feeTier\]/)
     expect(source).toMatch(/<HoverFlip front=\{venue\} back=\{premium\}/)
     expect(source).not.toMatch(/formatPairRate\(/)
@@ -27,7 +28,7 @@ describe("collateral pool label disambiguation", () => {
       expect.arrayContaining(["sticky", "top-14", "lg:top-12", "bg-background"]),
     )
     expect(SECTION_STICKY_BAR_CLASS).not.toMatch(/rounded/)
-    for (const file of ["../collateral-pools-table.tsx", "../../../lend/components/lend-asset-spokes.tsx"]) {
+    for (const file of ["../collateral-pools-table.tsx", "../../../earn/components/lend-asset-spokes.tsx"]) {
       const source = readFileSync(resolve(__dirname, file), "utf8")
       expect(source, file).toContain("cn(SECTION_STICKY_BAR_CLASS,")
       expect(source, file).not.toMatch(/sticky top-16/)

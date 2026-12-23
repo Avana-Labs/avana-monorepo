@@ -122,7 +122,7 @@ describe("an open Borrow position on a phone", () => {
     const links = within(card).getAllByRole("link")
     expect(links).toHaveLength(1)
     expect(links[0]!.textContent).toBe("WETH / USDC")
-    expect(links[0]!.getAttribute("href")).toBe("/borrow/markets/a")
+    expect(links[0]!.getAttribute("href")).toBe("/borrow/collateral/a")
     expect(links[0]!.className).toContain("after:inset-0")
     // One account: the tab's totals would repeat the card.
     expect(screen.getByText("Total collateral").closest(".max-md\\:hidden")).not.toBeNull()
@@ -135,8 +135,8 @@ describe("an open Borrow position on a phone", () => {
     expect(within(free).getByTestId("portfolio2-phone-health").textContent).toBe("No debt")
     expect(screen.queryAllByRole("button")).toHaveLength(0)
     expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
-      "/borrow/markets/b",
-      "/borrow/markets/a",
+      "/borrow/collateral/b",
+      "/borrow/collateral/a",
     ])
   })
 })
@@ -151,11 +151,11 @@ describe("Available to pledge", () => {
     const rows = within(section).getAllByTestId("portfolio2-wallet-pool")
     expect(rows).toHaveLength(2)
     expect(rows[0]!.textContent).toContain("$7,272.73")
-    expect(rows[0]!.textContent).toContain("of $10,000")
+    expect(rows[0]!.textContent).toContain("of $10,000.00")
     const href = within(rows[0]!).getByRole("link").getAttribute("href")!
     expect(href).toContain("/actions/borrow/supply?market=p1")
     expect(decodeURIComponent(href)).toContain("return=/portfolio?tab=borrow")
-    expect(section.textContent).toContain("Borrow up to $11,573")
+    expect(section.textContent).toContain("Borrow up to $11,572.73")
     // The list says what to do next: no empty note over it.
     expect(screen.queryByText(/No borrow accounts yet/)).toBeNull()
   })
@@ -166,7 +166,7 @@ describe("Available to pledge", () => {
     const table = within(screen.getByTestId("portfolio2-available-to-pledge")).getByRole("table")
     expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
       "Pool",
-      "LTV",
+      "Max LTV",
       "Value",
       "Can borrow",
       "Quick actions",
@@ -219,7 +219,7 @@ describe("Available to loop on a phone", () => {
     const rows = screen.getAllByTestId("portfolio2-loop-available")
     expect(rows[0]!.textContent).toContain("USDC / WETH")
     expect(rows[0]!.textContent).not.toContain("GHO")
-    expect(rows[0]!.textContent).toContain("$13,022 available · at 5.1×")
+    expect(rows[0]!.textContent).toContain("$13,022.00 available · at 5.10×")
     expect(within(rows[0]!).getByText("+16.20%").className).toContain("text-success")
     const loss = within(rows[1]!).getByText("−11.38%")
     expect(loss.className).toContain("rose")
@@ -247,7 +247,7 @@ describe("Available to loop on a phone", () => {
     renderLoop([{ position, market, netApyPct: 11 }], [])
     const card = screen.getByTestId("portfolio2-phone-position")
     for (const text of ["$10,000.00", "$5,000.00", "+11.00%"]) expect(within(card).getAllByText(text)).toHaveLength(1)
-    expect(card.textContent).toContain("borrows GHO · 2.0×")
+    expect(card.textContent).toContain("borrows GHO · 2.00×")
     expect(within(card).queryAllByRole("button")).toHaveLength(0)
     const links = within(card).getAllByRole("link")
     expect(links).toHaveLength(1)
@@ -273,17 +273,9 @@ describe("the hero's summary rows", () => {
   })
   const labels = (overrides: Partial<PortfolioFigures>) => summaryRows(figures(overrides)).map((row) => row.label)
 
-  it("names the stake and what the wallet's LPs can borrow instead of zeros", () => {
-    expect(labels({ stakedUsd: 99.96, lpBorrowUsd: 15_204 })).toEqual(["Supplied", "Staked", "Your LPs can borrow"])
-  })
-  it("shows one available figure: the accounts' own once something is pledged", () => {
-    expect(labels({ pledgedUsd: 1_979, borrowedUsd: 500, availableToBorrowUsd: 1_083, lpBorrowUsd: 9_000 })).toEqual([
-      "Pledged",
-      "Borrowed",
-      "Available to borrow",
-    ])
-  })
-  it("keeps the three plain rows for an empty wallet", () => {
-    expect(labels({})).toEqual(["Supplied", "Borrowed", "Available to borrow"])
+  // Josue, 22 Dec 2026: only what the chart draws, whatever else the wallet holds.
+  it("lists only the chart's lines, whatever the wallet holds", () => {
+    expect(labels({ stakedUsd: 99.96, lpBorrowUsd: 15_204, pledgedUsd: 1_979 })).toEqual(["Deposited", "Borrowed", "Health"])
+    expect(labels({})).toEqual(["Deposited", "Borrowed", "Health"])
   })
 })

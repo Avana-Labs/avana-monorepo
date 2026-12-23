@@ -17,6 +17,7 @@ import type * as rewards from "../sandbox/rewards"
 import type * as swap from "../sandbox/swap"
 import type * as transactions from "../sandbox/transactions"
 import type * as umbrella from "../sandbox/umbrella"
+import type * as askCheckins from "../wallet/askCheckins"
 import type * as claimPositions from "../wallet/claimPositions"
 import type * as collateralPositions from "../wallet/collateralPositions"
 import type * as debts from "../wallet/debts"
@@ -77,6 +78,7 @@ export type SandboxApi = {
     umbrella: Refs<typeof umbrella>
   }
   wallet: {
+    askCheckins: Refs<typeof askCheckins>
     claimPositions: Refs<typeof claimPositions>
     collateralPositions: Refs<typeof collateralPositions>
     debts: Refs<typeof debts>

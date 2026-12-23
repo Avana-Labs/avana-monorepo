@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const nav = vi.hoisted(() => ({
-  pathname: "/lend",
+  pathname: "/earn",
   router: { push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn(), back: vi.fn(), forward: vi.fn() },
 }))
 
@@ -22,6 +22,7 @@ import type { NetworkModeId } from "@/app/lib/network-mode/modes"
 import {
   resetOnboardingAfterSwitchForTests,
   useOnboardingAfterSwitch,
+  useOnboardingSwitchHold,
   type OnboardingSwitchStatus,
 } from "@/app/lib/network-mode/onboarding-after-switch"
 import { useSwitchNetworkMode } from "@/app/lib/network-mode/use-switch-network-mode"
@@ -29,8 +30,9 @@ import { useSwitchNetworkMode } from "@/app/lib/network-mode/use-switch-network-
 function Gate({ status, target }: { status: OnboardingSwitchStatus | null; target: NetworkModeId }) {
   const { switchTo } = useSwitchNetworkMode()
   useOnboardingAfterSwitch(status)
+  const hold = useOnboardingSwitchHold()
   return (
-    <button type="button" onClick={() => switchTo(target)}>
+    <button type="button" data-hold={hold ? "true" : "false"} onClick={() => switchTo(target)}>
       switch
     </button>
   )
@@ -68,7 +70,7 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_CONVEX_URL", "https://example.convex.cloud")
   sessionStorage.clear()
   document.cookie = "avana_network_mode=; max-age=0; path=/"
-  nav.pathname = "/lend"
+  nav.pathname = "/earn"
   nav.router.push.mockReset()
   nav.router.refresh.mockReset()
   resetOnboardingAfterSwitchForTests()
@@ -95,6 +97,22 @@ describe("onboarding after a switch to a chain mode", () => {
 
     view.rerender(<Chrome mode="ethereum-sepolia" status="guest" />)
     expect(nav.router.push).toHaveBeenCalledTimes(1)
+  })
+
+  // 23 Dec review: Sepolia's figures painted, then the page jumped to /onboarding.
+  it("hides the new mode's page from the commit that lands a guest's switch until /onboarding is on screen", () => {
+    const button = () => screen.getByRole("button", { name: "switch" })
+    const view = render(<Chrome mode="sandbox" status={null} />)
+    expect(button()).toHaveAttribute("data-hold", "false")
+    fireEvent.click(button())
+    // The old mode's page stays (dimmed by the switch) until the new one lands.
+    expect(button()).toHaveAttribute("data-hold", "false")
+    view.rerender(<Chrome mode="ethereum-sepolia" status="guest" />)
+    act(() => finishNetworkSwitch())
+    expect(button()).toHaveAttribute("data-hold", "true")
+    nav.pathname = "/onboarding"
+    view.rerender(<Chrome mode="ethereum-sepolia" status="guest" />)
+    expect(button()).toHaveAttribute("data-hold", "false")
   })
 
   it("waits for a signed-in wallet's verdict and opens onboarding when it is still onboarding", () => {

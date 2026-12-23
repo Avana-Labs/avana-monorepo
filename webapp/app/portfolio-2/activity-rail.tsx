@@ -1,5 +1,6 @@
 "use client"
 
+import { PANEL_LIST_CLASS } from "@/app/components/hot-markets/hot-markets-card"
 import Link from "next/link"
 import { RecentActivity } from "@/app/dashboard/recent-activity"
 import { useSessionActivityRows } from "@/app/lib/activity/use-session-activity-rows"
@@ -31,11 +32,14 @@ export function ActivityRail() {
           {t("Activity")}
         </h2>
         {/* 21 Dec (Josue): no "⋯" menu to open first; Show more goes straight to the Activity page, as For you's did. */}
-        <Link href="/transactions" className="text-[13px] text-brand hover:underline">
+        <Link href="/activity" className="tap-area-y relative text-[13px] text-brand [--tap-min:32px] hover:underline">
           {t("Show more")}
         </Link>
       </div>
-      <RecentActivity rows={rows} loading={loading} walletId={avana.walletId} pageSize={RAIL_PAGE_ROWS} pager="plain" />
+      {/* In the same gray panel as Hot markets' rows above (Josue, 22 Dec); the title row stays outside. */}
+      <div className={PANEL_LIST_CLASS} data-testid="portfolio2-activity-panel">
+        <RecentActivity rows={rows} loading={loading} walletId={avana.walletId} pageSize={RAIL_PAGE_ROWS} pager="plain" />
+      </div>
     </section>
   )
 }

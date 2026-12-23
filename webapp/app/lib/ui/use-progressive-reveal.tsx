@@ -39,6 +39,8 @@ type ProgressiveReveal = {
  * the whole list at once. Data is expected to already be in memory — this only
  * controls how much of it is rendered.
  */
+const RENDER_ALL_BELOW = 120
+
 export function useProgressiveReveal({
   total,
   chunkSize = 12,
@@ -47,7 +49,10 @@ export function useProgressiveReveal({
   rootMargin = "200px 0px",
   resetKey,
 }: UseProgressiveRevealOptions): ProgressiveReveal {
-  const base = Math.max(1, initialCount ?? chunkSize)
+  // Market lists are small (tens of rows). Rendering them in full keeps totals,
+  // find-in-page, keyboard and scrollbar-drag reliable; the reveal only engages
+  // for genuinely long lists.
+  const base = total <= RENDER_ALL_BELOW ? Math.max(1, total) : Math.max(1, initialCount ?? chunkSize)
   const [visibleCount, setVisibleCount] = React.useState(base)
   const [isRevealing, setIsRevealing] = React.useState(false)
   const sentinelRef = React.useRef<HTMLDivElement>(null)

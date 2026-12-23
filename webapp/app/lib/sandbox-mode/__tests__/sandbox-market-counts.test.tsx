@@ -38,7 +38,8 @@ const BUILDS: Record<string, Record<string, string>> = {
 }
 
 const PINNED = {
-  lend: { all: 31, ethereum: 31, base: 0, solana: 0 },
+  // DAI and crvUSD Earn markets added (22 Dec).
+  lend: { all: 33, ethereum: 33, base: 0, solana: 0 },
   lendFeatured: 1,
   borrowPools: { all: 80, ethereum: 35, base: 21, solana: 24 },
   borrowAssets: { all: 73, ethereum: 42, base: 16, solana: 15 },
@@ -77,7 +78,7 @@ async function sandboxPageCounts() {
   // /borrow's Trending carousel, drawn from the page's own data.
   const hero = render(<BorrowPageHero pageData={{ ...borrow, poolCatalog: pools }} />)
   const trending = new Set(
-    Array.from(hero.container.querySelectorAll('a[href^="/borrow/markets/"]')).map((link) => link.getAttribute("href")),
+    Array.from(hero.container.querySelectorAll('a[href^="/borrow/collateral/"]')).map((link) => link.getAttribute("href")),
   ).size
   cleanup()
   return {

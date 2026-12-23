@@ -32,7 +32,14 @@ const lendPageSchema = z.object({
       .passthrough(),
   ),
   featuredGho: z
-    .object({ marketId: z.string(), supplyApyPct: z.number(), suppliedUsd: z.number() })
+    .object({
+      marketId: z.string(),
+      supplyApyPct: z.number(),
+      riskPremiumApyPct: z.number().optional(),
+      suppliedUsd: z.number(),
+      suppliedTokens: z.number().optional(),
+      unitPriceUsd: z.number().optional(),
+    })
     .nullable()
     .optional(),
   assetGroups: z.array(

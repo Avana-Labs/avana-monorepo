@@ -11,13 +11,13 @@ const rows: ActionMetricRow[] = [
   { id: "hf", label: "Health factor", value: "1.80", before: "∞", after: "1.80" },
   { id: "position-debt", label: "Position debt", value: "$0 → $15,000", before: "$0", after: "$15,000" },
   { id: "ltv", label: "LTV", value: "60%", priority: "detail" },
-  { id: "swap-fee-apr", label: "Swap fee APR", value: "8%", priority: "detail" },
+  { id: "swap-fee-apr", label: "Swap fee APY", value: "8%", priority: "detail" },
 ]
 
 /** A truly long list (eight longer rows past the two shown): only that earns "Show more" (#34). */
 const longRows: ActionMetricRow[] = [
   ...rows,
-  { id: "borrow-apr", label: "Borrow APR", value: "5%", priority: "detail" },
+  { id: "borrow-apr", label: "Borrow APY", value: "5%", priority: "detail" },
   { id: "net-apy", label: "Net APY", value: "4%", priority: "detail" },
   { id: "r1", label: "Row 1", value: "1", priority: "detail" },
   { id: "r2", label: "Row 2", value: "2", priority: "detail" },
@@ -33,7 +33,7 @@ describe("ActionMetricsBlock Show more", () => {
     expect(screen.getByTestId("metric-position-debt")).toBeInTheDocument()
     // Topped up to two shown lines from the longer rows.
     expect(screen.getByTestId("metric-ltv")).toBeInTheDocument()
-    expect(screen.queryByTestId("metric-swap-fee-apr")).toBeNull()
+    expect(screen.queryByTestId("metric-swap-fee-apy")).toBeNull()
     expect(screen.queryByTestId("extra")).toBeNull()
 
     const toggle = screen.getByTestId("action-metrics-more-toggle")
@@ -43,7 +43,7 @@ describe("ActionMetricsBlock Show more", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "true")
     expect(toggle).toHaveAccessibleName("Show less")
     expect(screen.getByTestId("metric-ltv")).toBeInTheDocument()
-    expect(screen.getByTestId("metric-swap-fee-apr")).toBeInTheDocument()
+    expect(screen.getByTestId("metric-swap-fee-apy")).toBeInTheDocument()
     expect(screen.getByTestId("extra")).toBeInTheDocument()
   })
 
@@ -67,7 +67,7 @@ describe("ActionMetricsBlock Show more", () => {
     render(<ActionMetricsBlock rows={rows} />)
     expect(screen.queryByTestId("action-metrics-more-toggle")).toBeNull()
     expect(screen.getByTestId("metric-ltv")).toBeInTheDocument()
-    expect(screen.getByTestId("metric-swap-fee-apr")).toBeInTheDocument()
+    expect(screen.getByTestId("metric-swap-fee-apy")).toBeInTheDocument()
   })
 })
 
@@ -98,7 +98,7 @@ describe("What the wallet moves", () => {
   it("lists it before the fee and the network cost", () => {
     const given = { ...preview(rows), walletSends: "1,001 USDC", walletReceives: "WETH / USDC LP", networkCostLabel: "~ $0.42" }
     render(<ActionReviewStage title="Review" preview={given} primaryLabel="Loop" />)
-    const ids = ["metric-you-send", "metric-you-receive", "metric-avana-platform-fee", "metric-network-cost"]
+    const ids = ["metric-you-send", "metric-you-receive", "metric-avana-fee", "metric-network-cost"]
     const found = ids.map((id) => screen.getByTestId(id))
     expect(found[0]).toHaveTextContent("1,001 USDC")
     expect(found[1]).toHaveTextContent("WETH / USDC LP")
@@ -108,28 +108,30 @@ describe("What the wallet moves", () => {
 })
 
 describe("ActionDetailsLine", () => {
-  it("states the headline, the health factor and the network cost on one closed line; the chevron opens the rest", () => {
+  // 22 Dec: the closed line is only the cost (Avana fee · gas); the chevron opens the rest, never the fee again.
+  it("states only the Avana fee and the network cost on the closed line; the chevron opens the rest", () => {
     render(
       <ActionDetailsLine
         rows={[
-          { id: "summary-rate", label: "Borrow APR", value: "4.20%", priority: "detail" },
+          { id: "summary-rate", label: "Borrow APY", value: "4.20%", priority: "detail" },
           { id: "health-factor", label: "Health factor", value: "1.85", before: "2.10", after: "1.85" },
-          { id: "summary-fee", label: "Avana Platform Fee", value: "$0.10", priority: "detail" },
+          { id: "summary-fee", label: "Avana fee", value: "$0.10", priority: "detail" },
           { id: "summary-network-cost", label: "Network cost", value: "$0.29", priority: "detail" },
         ]}
       />,
     )
     const closed = screen.getByTestId("action-details-closed")
-    expect(closed).toHaveTextContent("4.20%")
-    expect(closed).toHaveTextContent("HF 1.85")
+    expect(closed).toHaveTextContent("Avana fee $0.10")
     expect(closed).toHaveTextContent("$0.29")
-    expect(screen.queryByText("Avana Platform Fee")).toBeNull()
+    expect(closed).not.toHaveTextContent("4.20%")
+    expect(closed).not.toHaveTextContent("HF")
     fireEvent.click(screen.getByTestId("action-details-toggle"))
-    expect(screen.getByText("Avana Platform Fee")).toBeInTheDocument()
+    expect(screen.getByTestId("metric-borrow-apy")).toHaveTextContent("4.20%")
     expect(screen.getByTestId("action-health-factor-card")).toBeInTheDocument()
+    expect(screen.queryByTestId("metric-avana-fee")).toBeNull()
   })
 
-  it("shortens a long name instead of cutting it: \"Collateral fact…\" reads CF, on a line that wraps (S7-127)", () => {
+  it("keeps a non-conversion rate off the one closed line, whose fee and gas never truncate", () => {
     render(
       <ActionDetailsLine
         rows={[
@@ -140,9 +142,11 @@ describe("ActionDetailsLine", () => {
       />,
     )
     const closed = screen.getByTestId("action-details-closed")
-    expect(closed).toHaveTextContent("CF 90.00%")
-    expect(closed).not.toHaveTextContent("Collateral factor")
-    expect(closed.className).toContain("flex-wrap")
-    expect(closed.innerHTML).not.toMatch(/truncate|text-ellipsis|line-clamp/)
+    expect(closed).toHaveTextContent("~ $0.93 · 0.0006 ETH")
+    expect(closed).not.toHaveTextContent("90.00%")
+    expect(closed.className).toContain("flex-nowrap")
+    expect(closed.innerHTML).not.toMatch(/truncate/)
+    fireEvent.click(screen.getByTestId("action-details-toggle"))
+    expect(screen.getByTestId("metric-collateral-factor")).toHaveTextContent("90.00%")
   })
 })

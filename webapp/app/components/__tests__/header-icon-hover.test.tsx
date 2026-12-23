@@ -100,19 +100,17 @@ describe("header icon buttons", () => {
   })
 })
 
-describe("phone menu rows", () => {
-  it("keep their cyan icons boxless and move them only when motion is allowed", () => {
+// Josue, 23 Dec: the ☰ menu is the pages only, its lines and numbers black and white; the setting rows moved to "⋯".
+describe("phone menu", () => {
+  it("lists the pages with plain lines and numbers, and no setting rows", () => {
     const { container } = render(<MobileMenu initialOpen />)
-    const icons = [...container.querySelectorAll("ul button svg, ul div svg")]
-    expect(icons.length).toBeGreaterThan(4)
-    for (const icon of icons) {
-      const names = (icon.getAttribute("class") ?? "").split(" ")
-      expect(names.filter((name) => /(^|:)bg-/.test(name))).toEqual([])
-      expect(names.filter(isMotion).filter((name) => !name.startsWith("motion-safe:") && name !== "origin-top")).toEqual(
-        [],
-      )
+    const pages = [...container.querySelectorAll("ol > li")]
+    expect(pages.length).toBeGreaterThan(4)
+    for (const page of pages) {
+      expect(page.className.split(" ")).toContain("border-border")
+      expect(page.className).not.toMatch(/brand/)
+      expect(page.querySelector("[aria-hidden='true']")!.className.split(" ")).toContain("text-foreground")
     }
-    const bell = icons.find((icon) => icon.getAttribute("class")?.includes("animate-icon-wiggle"))
-    expect(bell?.getAttribute("class")).toContain("motion-safe:group-hover/row:animate-icon-wiggle")
+    expect(container.querySelector("ol button, [data-network-row], [data-theme-icon]")).toBeNull()
   })
 })

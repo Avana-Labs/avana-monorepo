@@ -9,7 +9,8 @@
 //   last Sync); `asOf` is that bucket's start and block. A v2 pair has no tick in its series: the tick is derived from
 //   the price, ⌊log₁.₀₀₀₁(P)⌋. Null before the pool's first swap.
 // - positions: the pledged NFTs still held in the market, counted from the LPVault logs the import stores
-//   (`positionEvents`: a pledge not followed by a release; an NFT pledged again counts in its latest market only).
+//   (`positionEvents`: a pledge not followed by a release; an NFT pledged again counts in its latest market only), as
+//   the import keeps the count (`marketPledges`, lib/pledgeCounts.ts).
 // - tvlUsd: the market's collateral value from the sampler (`markets.suppliedUsd8`).
 // - inRange: tickLower ≤ tick < tickUpper (the pool's own rule); null without a tick.
 
@@ -91,21 +92,14 @@ export async function readPoolBands(ctx: QueryCtx, m: { readonly chainId: number
     .order("desc")
     .take(48);
   const price = latestPrice(recent);
-  // Pledges of these markets, then every log of each NFT they name (a later release or a pledge elsewhere).
-  const pledges = (
-    await Promise.all(
-      markets.map((x) =>
-        ctx.db.query("positionEvents").withIndex("by_market", (q) => q.eq("chainId", m.chainId).eq("integrationId", x.integrationId).eq("marketId", x.marketId)).collect(),
-      ),
-    )
-  ).flat();
-  const nfts = [...new Map(pledges.map((e) => [`${e.lpVault}:${e.positionKey}`, e])).values()];
-  const events = (
-    await Promise.all(
-      nfts.map((e) => ctx.db.query("positionEvents").withIndex("by_position", (q) => q.eq("chainId", m.chainId).eq("lpVault", e.lpVault).eq("positionKey", e.positionKey)).collect()),
-    )
-  ).flat();
-  const held = heldPerMarket(events);
+  const held = new Map<string, number>();
+  for (const x of markets) {
+    const row = await ctx.db
+      .query("marketPledges")
+      .withIndex("by_market", (q) => q.eq("chainId", m.chainId).eq("integrationId", x.integrationId).eq("marketId", x.marketId))
+      .unique();
+    held.set(`${x.integrationId}:${x.marketId}`, row?.held ?? 0);
+  }
   const bands = markets
     .map((x): PoolBand => ({
       integrationId: x.integrationId,

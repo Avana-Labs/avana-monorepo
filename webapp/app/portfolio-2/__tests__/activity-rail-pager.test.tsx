@@ -44,7 +44,7 @@ const KINDS = [
   "interest",
   "rebalance",
 ] as const
-const TYPE_LABELS = ["Supply", "Withdraw", "Borrow", "Repay", "Stake", "Unstake", "Swap", "Loop", "Deleverage", "Close", "Open", "Reduce", "Interest", "Rebalance"]
+const TYPE_LABELS = ["Deposit", "Withdraw", "Borrow", "Repay", "Stake", "Unstake", "Swap", "Loop", "Deleverage", "Close", "Open", "Reduce", "Interest", "Rebalance"]
 
 function rows(count: number): PortfolioActivityRow[] {
   return Array.from({ length: count }, (_, index) => ({
@@ -162,7 +162,7 @@ describe("Activity rail rows as v4's compact list", () => {
     // P27: v4's compact rows, with no header row or type column: the action and its token, the age, the amount.
     expect(view.queryAllByRole("columnheader")).toHaveLength(0)
     const [supplyRow, pledgeRow, withdrawRow] = view.getAllByRole("link", { name: /View transaction/ })
-    expect(supplyRow).toHaveTextContent("Supply USDC")
+    expect(supplyRow).toHaveTextContent("Deposit USDC")
     expect(supplyRow).toHaveTextContent("$1")
     expect(withdrawRow).toHaveTextContent("Withdraw WBTC")
     expect(pledgeRow).toHaveTextContent("Pledge WETH/USDC")

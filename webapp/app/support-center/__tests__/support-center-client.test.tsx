@@ -87,6 +87,17 @@ describe("Support Center", () => {
     expect(screen.getByText("What it means for users")).toBeInTheDocument()
   })
 
+  it("shows Back only past step 1, keeps a question's own mark and leaves the page its natural height (23 Dec)", () => {
+    const { container } = render(<SupportCenterClient />)
+    expect(container.querySelector("main")?.className).not.toMatch(/min-h-/)
+    fireEvent.change(screen.getByLabelText("Category"), { target: { value: "health-liquidation" } })
+    expect(screen.queryByRole("button", { name: "Back" })).toBeNull()
+    fireEvent.change(screen.getByLabelText("Topic"), { target: { value: "health-factor" } })
+    expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }))
+    expect(screen.getByText(/Tell us more about/).textContent).toBe("Tell us more about What is the health factor?")
+  })
+
   it("sends a draft prefilled through ?message= and confirms once the backend has it", async () => {
     openAt(`?message=${encodeURIComponent(DRAFT)}`)
     render(<SupportCenterClient />)

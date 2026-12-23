@@ -20,9 +20,9 @@ const pages = [
   "/",
   "/borrow",
   "/lend",
-  "/lend/markets/usdc",
-  "/borrow/markets/uni-v3-bluechip-weth-usdc",
-  "/lend/markets/gho",
+  "/earn/assets/usdc",
+  "/borrow/collateral/uni-v3-bluechip-weth-usdc",
+  "/earn/assets/gho",
 ]
 
 const latencies = []

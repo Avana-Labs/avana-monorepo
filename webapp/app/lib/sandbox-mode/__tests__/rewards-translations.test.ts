@@ -50,10 +50,12 @@ describe("Rewards in a new Sandbox session", () => {
         "pledge-uniswap-v3-position",
         "invite-first-wallet",
         "bring-3-active-users",
+        // The starter wallet's loops borrow, and a loop counts as a first loan (23 Dec).
+        "first-borrow",
       ]),
     )
-    // Left for the visitor to do: the primer, the pins, the invite link, a loan and a repay.
-    for (const quest of ["review-risk-basics", "favorite-market", "favorite-lend-market", "share-referral-link", "first-borrow", "first-repay"]) {
+    // Left for the visitor to do: the primer, the pins, the invite link and a repay.
+    for (const quest of ["review-risk-basics", "favorite-market", "favorite-lend-market", "share-referral-link", "first-repay"]) {
       expect(summary.completedQuests).not.toContain(quest)
     }
   })

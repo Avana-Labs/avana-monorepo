@@ -31,7 +31,7 @@ export function TabsBar({ items, marketOptions, filters, onFiltersChange, assetO
         assetOptions={assetOptions}
         search={search}
         onSearchChange={onSearchChange}
-        searchPlaceholder={t("Filter markets")}
+        searchPlaceholder={t("Search markets")}
         trailing={<HowItWorks topic="borrow" />}
       />
     </div>

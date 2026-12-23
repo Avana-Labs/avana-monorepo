@@ -26,13 +26,14 @@ import {
   upsertLiquidWalletBalance,
 } from "../wallet/balances"
 import { requireSandboxWallet } from "./auth"
-import { computeSwapQuoteMath, getSwapEngineAsset, isSwapPairRoutable, SWAP_ENGINE_ASSETS } from "./swapQuoteEngine"
+import { computeSwapQuoteMath, getSwapEngineAsset, isWrapPair, isSwapPairRoutable, SWAP_ENGINE_ASSETS } from "./swapQuoteEngine"
 import { tokenNotionalToUsd } from "./collateralUsd"
 import { deriveClaimAmountUsd } from "./rewards_catalog"
 import type { Doc } from "../_generated/dataModel"
 import { validatedTokenPriceUsd } from "./oraclePrice"
 import { resolveWriteBackPriceUsd } from "./writeBackPrice"
 import { canonicalTokenSymbolOrUpper } from "@sandbox/app/lib/tokens/canonical-symbol"
+import { LP_VALUE_FEE_ASSETS } from "@/app/lib/fees/front-end-fee"
 import { catalogMultiplyNetApyPct } from "@sandbox/app/lib/multiply-system/catalog"
 import { requireSandboxWalletForWrite } from "../writeRateLimit"
 import {
@@ -892,11 +893,16 @@ async function multiplyCollateralPriceUsd(
   return liquid && liquid.amount > 0 && liquid.valueUsd > 0 ? liquid.valueUsd / liquid.amount : undefined
 }
 
-/** Resolve and validate the wallet-owned equity source for a Multiply increase. */
+/**
+ * Resolve and validate the wallet-owned equity source for a Multiply increase: the collateral the wallet puts in. That
+ * is the transaction's amount (the collateral sent, `recordedAmountUsd`), never less than the equity the position
+ * gains: the loop's swaps lose a little of what it borrows, so a $1,000 loop at 3x lands $996.01 of equity, and
+ * debiting only that gave $3.99 of collateral back to the wallet (F4, F14).
+ */
 async function multiplyLiquidDebit(
   ctx: MutationCtx,
   wallet: string,
-  args: { product: "borrow" | "lend" | "multiply"; position?: Infer<typeof positionPayload> },
+  args: { product: "borrow" | "lend" | "multiply"; kind: string; amountUsd: number; position?: Infer<typeof positionPayload> },
   existing: Doc<"positions"> | undefined,
   now: number,
 ): Promise<{ assetId: string; symbol: string; tokenAmount: number } | null> {
@@ -904,8 +910,18 @@ async function multiplyLiquidDebit(
   const collateralId = await canonicalMultiplyCollateralId(ctx, args.position.marketSlug, args.position.assetId)
   const previousEquityUsd = await priorMultiplyEquityUsd(ctx, existing, collateralId, now)
   const nextEquityUsd = Math.max(0, (args.position.collateralValueUsd ?? 0) - (args.position.debtValueUsd ?? 0))
-  const increaseUsd = nextEquityUsd - previousEquityUsd
-  if (increaseUsd <= 0.02) return null
+  const equityGainUsd = nextEquityUsd - previousEquityUsd
+  if (equityGainUsd <= 0.02) return null
+  // The wallet sends the collateral (`amountUsd`); the equity lands lower by what the swaps cost, which is bounded by
+  // the debt they move: an amount past that is not this loop's deposit, and only the equity gained is taken (F14).
+  const debtAddedUsd = Math.max(0, (args.position.debtValueUsd ?? 0) - (existing?.debtValueUsd ?? 0))
+  const sentUsd =
+    args.kind === "multiply" &&
+    Number.isFinite(args.amountUsd) &&
+    args.amountUsd <= equityGainUsd + debtAddedUsd * MAX_LOOP_SWAP_COST_SHARE + 0.02
+      ? args.amountUsd
+      : 0
+  const increaseUsd = Math.max(equityGainUsd, sentUsd)
   const assetId = liquidAssetIdFromArgs(args.position.assetId, args.position.marketSlug)
   const liquid = await readWalletLiquidBalance(ctx, wallet, assetId)
   if (!liquid || !(liquid.amount > 0)) {
@@ -922,7 +938,22 @@ async function multiplyLiquidDebit(
   return { assetId, symbol: liquid.symbol, tokenAmount: Math.min(liquid.amount, increaseUsd / priceUsd) }
 }
 
-function _canonicalLedgerDelta(
+/** The most a Loop's swaps can cost, of the debt they move: the engine's price impact stays well under it at 10x. */
+const MAX_LOOP_SWAP_COST_SHARE = 0.05
+
+/** The most an action's fee can be, of its amount: the routers' own cap. */
+export const MAX_ACTION_FEE_BPS = 25
+
+/** The stablecoins a pledge's or a Remove's fee is paid in, in order (`lpValueFeeToken` names the same one). */
+const LP_FEE_ASSETS = LP_VALUE_FEE_ASSETS
+
+/** The client's fee (USD) kept within the cap; 0 when absent or not a positive number. */
+export function boundedFeeUsd(feeUsd: number | undefined, amountUsd: number): number {
+  if (typeof feeUsd !== "number" || !Number.isFinite(feeUsd) || feeUsd <= 0 || !(amountUsd > 0)) return 0
+  return Math.min(feeUsd, (amountUsd * MAX_ACTION_FEE_BPS) / 10_000)
+}
+
+function canonicalLedgerDelta(
   args: {
     product: "borrow" | "lend" | "multiply"
     kind: string
@@ -1287,6 +1318,36 @@ async function syncHomeBorrowMirrors(
  * Persist one balance-changing sandbox action. Returns a synthetic receipt the UI
  * renders exactly like the in-browser adapter's (`{ id, hash, status, simulated }`).
  */
+/**
+ * Takes a Loop action's Avana fee (`feeUsd`, the review's own, within `MAX_ACTION_FEE_BPS` of the debt it moves) from
+ * the wallet: in the market's collateral token when it holds enough, else in the first stablecoin it holds enough of.
+ */
+async function chargeMultiplyFee(
+  ctx: MutationCtx,
+  wallet: string,
+  args: { feeUsd?: number; position?: Infer<typeof positionPayload>; assetId?: string },
+  marketSlug: string,
+  prior: Doc<"positions"> | undefined,
+  now: number,
+) {
+  const requested = args.feeUsd
+  if (typeof requested !== "number" || !Number.isFinite(requested) || requested <= 0) return
+  // The fee's basis is the debt the action moves: never more than the cap of the position's debt before or after.
+  const debtBasisUsd = Math.max(args.position?.debtValueUsd ?? 0, prior?.debtValueUsd ?? 0, 0)
+  const feeUsd = boundedFeeUsd(requested, debtBasisUsd)
+  if (!(feeUsd > 0)) return
+  const collateralAsset = liquidAssetIdFromArgs(args.position?.assetId ?? args.assetId, marketSlug)
+  for (const assetId of [collateralAsset, ...LP_FEE_ASSETS.filter((asset) => asset !== collateralAsset)]) {
+    const liquid = await readWalletLiquidBalance(ctx, wallet, assetId)
+    const priceUsd =
+      (await validatedTokenPriceUsd(ctx, assetId, now)) ??
+      (liquid && liquid.amount > 0 && liquid.valueUsd > 0 ? liquid.valueUsd / liquid.amount : undefined)
+    if (!liquid || !priceUsd || !(priceUsd > 0) || liquid.amount + 1e-12 < feeUsd / priceUsd) continue
+    await applyLiquidAssetDelta(ctx, wallet, assetId, canonicalTokenSymbolOrUpper(assetId), -feeUsd / priceUsd, now)
+    return
+  }
+}
+
 export const recordTransaction = mutation({
   args: {
     wallet: v.string(),
@@ -1309,6 +1370,13 @@ export const recordTransaction = mutation({
      *  before→after instead of a constant 1 × the position's current multiplier. */
     multiplierBefore: v.optional(v.number()),
     multiplierAfter: v.optional(v.number()),
+    /**
+     * The Avana fee the review showed for this action (USD), so the fee shown is the fee charged (N5, F2): out of what
+     * a borrow or an Earn withdrawal pays out, on top of a repayment or an Earn deposit, from the wallet's USDC (else
+     * another stablecoin) for a pledge or a Remove, and in the collateral token for a Loop, as the routers charge it on
+     * chain. Never more than `MAX_ACTION_FEE_BPS` of the amount (of the debt moved, for a Loop).
+     */
+    feeUsd: v.optional(v.number()),
     position: v.optional(positionPayload),
     /**
      * The `positions.revision` the client read before computing this write. If the stored
@@ -1570,6 +1638,9 @@ export const recordTransaction = mutation({
         multiplierBefore: args.multiplierBefore,
         multiplierAfter: args.multiplierAfter,
         tokenAmount: lendTokenMove?.tokens,
+        ...(args.product === "multiply" && args.feeUsd !== undefined
+          ? { feeUsd: boundedFeeUsd(args.feeUsd, Math.max(args.position?.debtValueUsd ?? 0, existingPosition?.debtValueUsd ?? 0, 0)) }
+          : {}),
         syntheticTxHash: hash,
         simulated,
         at: now,
@@ -1577,6 +1648,12 @@ export const recordTransaction = mutation({
 
       // Unify products on the shared aggregate ledger (auth-gated, attributed write).
       if (status === "success") {
+        // N3: the market's totals move with the visitor's own action. The delta is worked out here, never taken from
+        // the client; the row is written directly (no cache rebuild is scheduled: readers fold the rows themselves).
+        const ledgerDelta = canonicalLedgerDelta({ ...args, marketSlug }, existingPosition)
+        if (ledgerDelta && (ledgerDelta.borrowedDeltaUsd !== 0 || ledgerDelta.suppliedDeltaUsd !== 0)) {
+          await ctx.db.insert("marketLiquidityDeltas", { ...ledgerDelta, updatedAt: now })
+        }
         if (args.product === "borrow" && args.kind === "claim" && args.rewardClaims?.length) {
           await applyRewardClaims(ctx, wallet, args.rewardClaims, now)
         }
@@ -1611,7 +1688,13 @@ export const recordTransaction = mutation({
             clientTokens && clientPriceUsd && Math.abs(clientPriceUsd / priceUsd - 1) < 0.02
               ? clientTokens
               : args.amountUsd / priceUsd
-          const signed = args.kind === "deposit" || args.kind === "repay" ? -tokenAmount : tokenAmount
+          // The Avana fee, in the action's own token: a borrow or an Earn withdrawal lands net of it, a repayment or an
+          // Earn deposit pays it on top ("You send 1,001 USDC" for 1,000 deposited, F2). As a share of the tokens moved,
+          // so "borrow 100 USDC" at 10 bps lands 99.9 whatever USDC's quote is.
+          const feeTokens =
+            args.amountUsd > 0 ? (tokenAmount * boundedFeeUsd(args.feeUsd, args.amountUsd)) / args.amountUsd : 0
+          const signed =
+            args.kind === "deposit" || args.kind === "repay" ? -(tokenAmount + feeTokens) : tokenAmount - feeTokens
           // Affordability: a deposit/repay debit must be backed by an existing authenticated-wallet
           // liquid row holding the tokens it debits. Never fail open when the row is absent: clamping
           // that nonexistent source to zero while crediting the product bucket mints net worth. Tokens,
@@ -1619,14 +1702,14 @@ export const recordTransaction = mutation({
           if (
             args.product === "lend" &&
             args.kind === "deposit" &&
-            (!liquid || liquid.amount + 1e-9 < (lendTokenMove?.tokens ?? tokenAmount))
+            (!liquid || liquid.amount + 1e-9 < (lendTokenMove?.tokens ?? tokenAmount) + feeTokens)
           ) {
             throw codedError("INSUFFICIENT_BALANCE: not enough liquid tokens for this deposit.")
           }
           if (
             signed < 0 &&
             !(args.product === "lend" && args.kind === "deposit") &&
-            (!liquid || liquid.amount + 1e-9 < tokenAmount)
+            (!liquid || liquid.amount + 1e-9 < tokenAmount + feeTokens)
           ) {
             throw codedError("INSUFFICIENT_BALANCE: not enough liquid balance for this action.")
           }
@@ -1642,6 +1725,20 @@ export const recordTransaction = mutation({
             entryPriceUsd,
           )
         }
+        // A pledge or a Remove moves the LP, not a token: its fee leaves the wallet in USDC, else another stablecoin
+        // it holds, as on chain (`lpValueFee`).
+        if (args.product === "borrow" && args.kind !== "borrow" && args.kind !== "repay" && args.kind !== "claim") {
+          const feeUsd = boundedFeeUsd(args.feeUsd, args.amountUsd)
+          if (feeUsd > 0) {
+            for (const assetId of LP_FEE_ASSETS) {
+              const liquid = await readWalletLiquidBalance(ctx, wallet, assetId)
+              const priceUsd = (await validatedTokenPriceUsd(ctx, assetId, now)) ?? 1
+              if (!liquid || !(priceUsd > 0) || liquid.amount < feeUsd / priceUsd) continue
+              await applyLiquidAssetDelta(ctx, wallet, assetId, canonicalTokenSymbolOrUpper(assetId), -feeUsd / priceUsd, now)
+              break
+            }
+          }
+        }
         if (multiplyDebit) {
           await applyLiquidAssetDelta(
             ctx,
@@ -1653,6 +1750,11 @@ export const recordTransaction = mutation({
           )
         }
         await applyProductBucketDelta(ctx, wallet, args, marketSlug, now, existingPosition, lendTokenMove)
+        // A Loop's fee (on the debt it borrows or repays) leaves the wallet in the collateral token, the one the loop
+        // sends or a close hands back (credited just above), as the review names it; else in a stablecoin (F2).
+        if (args.product === "multiply" && marketSlug) {
+          await chargeMultiplyFee(ctx, wallet, args, marketSlug, existingPosition, now)
+        }
         await appendPortfolioSnapshot(ctx, wallet, now)
         if (args.product === "borrow") await appendServerRiskSnapshot(ctx, wallet, now, args.kind)
       }
@@ -2222,6 +2324,7 @@ export const recordSwap = mutation({
         throw codedError("INSUFFICIENT_BALANCE: not enough liquid input token for this swap.")
       }
       const math = computeSwapQuoteMath({
+        wrap: isWrapPair(inputSymbol, outputSymbol),
         inputAmount: args.inputAmount,
         inputPriceUsd: inputPrice,
         outputPriceUsd: outputPrice,
@@ -2431,11 +2534,32 @@ export const getWalletSwapTransactions = query({
 /** A demo fixture written as the session opens (`seed-…`): not the visitor's own action. */
 const isSeedFixture = (t: { intentId?: string }) => typeof t.intentId === "string" && t.intentId.startsWith("seed-")
 
+/** The Umbrella markets in the order a new wallet's stakes are dated, five hours apart. */
+const SEEDED_STAKE_ORDER = ["gho", "usdc", "usdt", "weth"]
+
+/**
+ * When a new wallet's starter Umbrella stake reads as made (`seed-umbrella-<market>`): two weeks before the session
+ * opened, before its seeded cooldown (11 days back), in the starter history's weeks. It is written as the session opens
+ * (`seedUmbrellaWallet`) and keeps that time, which dates the session (`sessionStart`); Activity, its receipt and Rewards
+ * read this one, so the stake no longer shows after its own cooldown, or as made today (review 23 Dec). Any other row:
+ * its own time.
+ */
+export function seededStakeAt(t: { intentId?: string; product?: string; kind?: string; at: number }): number {
+  const market = t.intentId?.startsWith("seed-umbrella-") ? t.intentId.slice("seed-umbrella-".length) : null
+  if (market === null || t.product !== "umbrella" || t.kind !== "stake") return t.at
+  const order = Math.max(0, SEEDED_STAKE_ORDER.indexOf(market))
+  return t.at - 14 * 24 * 3_600_000 + order * 5 * 3_600_000
+}
+
+/** A starter Umbrella stake (`seededStakeAt`): the one fixture Activity lists, as the wallet's own history. */
+const isSeededStake = (t: { intentId?: string; product?: string; kind?: string; at: number }) =>
+  isSeedFixture(t) && seededStakeAt(t) !== t.at
+
 /**
  * When the session opened, as the notifications date it (wallet/notifications.ts `sessionStartAt`): its fixtures, else
  * its last starter row. `seededAt` is 0 without fixtures.
  */
-function sessionStart(transactions: ReadonlyArray<{ intentId?: string; at?: number }>) {
+export function sessionStart(transactions: ReadonlyArray<{ intentId?: string; at?: number }>) {
   const seededAt = transactions.filter(isSeedFixture).reduce((latest, t) => Math.max(latest, t.at ?? 0), 0)
   const startAt =
     seededAt ||
@@ -2454,7 +2578,7 @@ const REDEMPTION_HASH_PREFIX = "sim-redeem-"
  * The filled swap a new wallet opens with (notifications `starterHistory`: "2,500 USDC → 2,497.10 USDT", nine hours
  * before the session opened), as a stored swap row, so its Activity row opens the same receipt a swap does.
  */
-function starterSwapRow(startAt: number) {
+export function starterSwapRow(startAt: number) {
   return {
     syntheticTxHash: `${STARTER_SWAP_HASH_PREFIX}${startAt.toString(36)}`,
     at: startAt - 9 * 60 * 60 * 1000,
@@ -2528,8 +2652,9 @@ export const getActivity = query({
           },
         ]
       : []
+    // The starter Umbrella stakes are the wallet's history, as its seeded cooldown is: listed, at their own date.
     const transactionItems = txs
-      .filter((t) => !isSeedFixture(t) && !(t.product === "umbrella" && t.kind === "startCooldown"))
+      .filter((t) => (!isSeedFixture(t) || isSeededStake(t)) && !(t.product === "umbrella" && t.kind === "startCooldown"))
       .map((t) => ({
       source: "transaction" as const,
       id: t._id as string,
@@ -2541,7 +2666,7 @@ export const getActivity = query({
       marketSlug: t.product === "swap" && t.swapInputSymbol ? t.swapInputSymbol.toLowerCase() : (t.marketSlug ?? null),
       claimedTaskIds: t.claimedTaskIds ?? null,
       hash: t.syntheticTxHash,
-      at: t.at,
+      at: seededStakeAt(t),
     }))
     const activityItems = acts
       .filter((a) => a.kind !== "umbrella_startCooldown" && (a.at ?? 0) > seededAt)
@@ -2634,7 +2759,8 @@ export const getTransactionByHash = query({
         const assetId = inferDebtAssetIdFromMarketSlug(transaction.marketSlug, debtRows)
         if (assetId) return { ...transaction, assetId }
       }
-      return transaction
+      // A starter Umbrella stake's receipt is dated as its Activity row (`seededStakeAt`).
+      return isSeededStake(transaction) ? { ...transaction, at: seededStakeAt(transaction) } : transaction
     }
 
     // The feed's rows with no transaction row (getActivity): each is read from its own record.

@@ -1,4 +1,5 @@
 import { useMemo, useRef, type MutableRefObject } from "react"
+import { anyOverlayOpen } from "./one-overlay"
 
 /**
  * Where a right-anchored header panel's corner sits (Settings, the wallet panels): the header's right edge (its last
@@ -48,10 +49,11 @@ export function useHeaderEndAnchor(): {
       onInteractOutside: (event: Event) => {
         if (event.target instanceof Node && trigger.current?.contains(event.target)) event.preventDefault()
       },
-      // Focus goes back to the trigger on close, as Popover.Trigger would do.
+      // Focus goes back to the trigger on close, as Popover.Trigger would do, unless another popup took over: the focus
+      // move would close that one (one-overlay.ts).
       onCloseAutoFocus: (event: Event) => {
         event.preventDefault()
-        trigger.current?.focus()
+        if (!anyOverlayOpen()) trigger.current?.focus()
       },
     }),
     [],

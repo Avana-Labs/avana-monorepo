@@ -1,14 +1,16 @@
 "use client"
 
+import { shortAddress } from "@/app/lib/short-address"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useEffect, useId, useRef, useState } from "react"
 import { ActionIcon } from "@/app/components/action-icon"
-import { ArrowRight, Check, Copy, Globe2, Power } from "@/app/components/icons"
+import { Check, Copy, Globe2, Power } from "@/app/components/icons"
+import { PANEL_END_LINK_CLASS, PANEL_SEPARATOR_CLASS } from "@/app/components/card-surface-tokens"
 import { NetworkBadge } from "@/app/components/network-badge"
 import { AccountTrigger } from "@/app/components/wallet-account-trigger"
-import { truncateAddress, walletGradient, type WalletControlSize } from "@/app/components/wallet-control-shared"
-import { Button } from "@/components/ui/button"
+import { truncateAddress, type WalletControlSize } from "@/app/components/wallet-control-shared"
+import { WalletAvatar } from "@/app/components/wallet-avatar"
 import { chainIds } from "@/app/lib/chains"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useDisplayedNetworkMode } from "@/app/lib/network-mode/client"
@@ -23,15 +25,13 @@ import { QUICK_ACTIONS } from "./header-actions"
 import { HeaderPanel, HeaderPanelClose, type HeaderPanelVariant } from "./header-panel"
 import { networkSwitchTabs } from "./network-switch"
 
-/** The panel's short address: its first and last four characters ("0x00…0a11"), a little shorter than the header's. */
+/** The panel's short address: its first and last four characters ("0x00…0a11"), a little shorter than the header's, checksummed. */
 export function panelAddress(address: string): string {
-  return address.length > 10 ? `${address.slice(0, 4)}…${address.slice(-4)}` : address
+  return shortAddress(address, 4)
 }
 
-/** Recent activity's full list: Portfolio's Activity rail. */
-export const ACCOUNT_ACTIVITY_HREF = "/portfolio#portfolio2-activity-title"
-/** View portfolio. */
-export const ACCOUNT_PORTFOLIO_HREF = "/portfolio"
+/** View activity: the full Activity page (Josue, 22 Dec 2026). */
+export const ACCOUNT_ACTIVITY_HREF = "/activity"
 /** Ethereum and Base mainnet: every other chain the app is built for is a test network. */
 const MAINNET_CHAIN_IDS: ReadonlySet<number> = new Set([1, 8453])
 
@@ -86,7 +86,7 @@ function useLeaveSandbox(): () => void {
 /**
  * The account panel (H18), opened by the wallet's header control: the mode banner (Sandbox or testnet), the avatar,
  * short address (with copy) and Log out; the portfolio value with its 24h change; the nine Quick actions as soft tiles,
- * three across; View portfolio; then the last eight rows of Activity and View all activity. The value and the rows read
+ * three across; a line, the last eight rows of Activity, then View activity. The value and the rows read
  * the page's providers, so the page tree draws them into the panel's slots (`account-panel-slots.ts`). The header's
  * panel on desktop, scrolling inside its max height; a full-screen sheet on phones; a page change or a pick closes it.
  */
@@ -191,11 +191,7 @@ function AccountPanelBody({
           its end, then the net value. */}
       <div className={cn("flex items-center justify-between gap-2 pe-2 ps-4", sheet ? "pt-2" : "pt-3")}>
         <div className="flex min-w-0 items-center gap-2.5">
-          <span
-            aria-hidden
-            className="block size-8 shrink-0 rounded-full ring-1 ring-border"
-            style={{ background: walletGradient(address) }}
-          />
+          <WalletAvatar address={address} className="size-9" />
           <div className="flex min-w-0 items-center gap-0.5">
             {/* The address short and small (Josue, 5 Dec): its first and last four characters at 13px. Hovering shows it
                 whole and the copy button copies it whole; its accessible name stays the account's usual short form. */}
@@ -254,29 +250,21 @@ function AccountPanelBody({
           </li>
         ))}
       </ul>
-      <div className="px-4 pt-2">
-        <Button asChild variant="secondary" className="h-8 w-full gap-1.5 text-[13px]">
-          <Link href={ACCOUNT_PORTFOLIO_HREF} prefetch={false} onClick={onClose}>
-            <span>{t("View portfolio")}</span>
-            <ArrowRight aria-hidden />
-          </Link>
-        </Button>
-      </div>
 
-      <section className="pt-5" aria-labelledby={activityTitleId}>
+      {/* The wallet's groups split by the "⋯" sheet's line, and the panel ends on the same big View activity link as
+          that sheet's View portfolio (Josue, 23 Dec). */}
+      <div aria-hidden className={cn(PANEL_SEPARATOR_CLASS, "mx-4 mt-4")} />
+      <section className="pt-2" aria-labelledby={activityTitleId}>
         <h3 id={activityTitleId} className={cn(SECTION_TITLE_CLASS, "px-4 pb-1")}>
           {t("Recent activity")}
         </h3>
         <div ref={activitySlot} data-account-slot="activity" />
-        <div className="px-4 pt-2.5">
-          <Button asChild variant="secondary" size="sm" className="gap-1.5 px-3">
-            <Link href={ACCOUNT_ACTIVITY_HREF} prefetch={false} onClick={onClose}>
-              <span>{t("View all activity")}</span>
-              <ArrowRight aria-hidden />
-            </Link>
-          </Button>
-        </div>
       </section>
+      <div className="px-4 pt-3">
+        <Link href={ACCOUNT_ACTIVITY_HREF} prefetch={false} onClick={onClose} className={PANEL_END_LINK_CLASS}>
+          {t("View activity")}
+        </Link>
+      </div>
     </div>
   )
 }

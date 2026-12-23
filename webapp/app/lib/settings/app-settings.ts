@@ -61,7 +61,8 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   deadlineMinutes: 30,
   oneApprovalPerToken: false,
   alerts: {
-    healthFactorBelow: 1.5,
+    // Josue, 22 Dec: alert at health below 2 by default, so a position shows up well before it is at risk.
+    healthFactorBelow: 2,
     liquidationRisk: true,
     rewardsReady: true,
     rateChanges: false,

@@ -1,6 +1,7 @@
 "use client"
 
-import { fixedDigits } from "@/app/lib/format"
+import { shortAddress } from "@/app/lib/short-address"
+import { fixedDigits, formatMultiple } from "@/app/lib/format"
 import { useMemo, useState } from "react"
 import { TablePager, useTablePagination } from "@/app/components/table-pager"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -108,13 +109,14 @@ const PHONE_FIGURE_COL = "w-[48%] sm:hidden"
 /** The figures a phone's menu can show for a holder. */
 type HolderPhoneFigure = "share" | "amount" | "value" | "activity"
 
-function shortAddress(address: string): string {
-  return address.length > 12 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address
-}
-
 /** The holder's latest activity as a relative time in the viewer's language ("3d ago"), like the Activity table. */
 function ago(seconds: number, nowMs: number, language: LanguageCode): string {
   return formatRelativeTime(new Date(seconds * 1000).toISOString(), language, nowMs)
+}
+
+/** A holder's share at 2 decimals; a positive share under 0.01% reads "<0.01%", not "0.00%" (23 Dec). */
+function shareLabel(share: number): string {
+  return share > 0 && share < 0.005 ? "<0.01%" : `${fixedDigits(share, 2)}%`
 }
 
 /** The same precision as the Activity table's amounts ("163.10 DAI", "54.13 DAI"). */
@@ -232,7 +234,7 @@ export function TopHoldersSection({
                     </span>
                     {holder.leverage != null ? (
                       <span className="shrink-0 rounded-full bg-muted px-2 font-data text-[12px] leading-5 tabular-nums text-muted-foreground">
-                        {fixedDigits(holder.leverage, 2)}x
+                        {formatMultiple(holder.leverage)}
                       </span>
                     ) : null}
                   </div>
@@ -270,7 +272,7 @@ export function TopHoldersSection({
                           {activity}
                         </span>
                       ) : (
-                        <span className={DETAIL_FIGURE_CLASS}>{fixedDigits(share, 2)}%</span>
+                        <span className={DETAIL_FIGURE_CLASS}>{shareLabel(share)}</span>
                       )}
                     </PhoneFigureColumnCell>
                     <td className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_CLASS, "px-2", columns.share.hide)}>
@@ -278,7 +280,7 @@ export function TopHoldersSection({
                         <div className="h-1.5 w-full max-w-[160px] overflow-hidden rounded-full bg-muted">
                           <div className="h-full rounded-full bg-brand" style={{ width: `${Math.max(2, share)}%` }} />
                         </div>
-                        <span className={cn(DETAIL_FIGURE_CLASS, "w-16 shrink-0")}>{fixedDigits(share, 2)}%</span>
+                        <span className={cn(DETAIL_FIGURE_CLASS, "w-16 shrink-0")}>{shareLabel(share)}</span>
                       </div>
                     </td>
                     <td

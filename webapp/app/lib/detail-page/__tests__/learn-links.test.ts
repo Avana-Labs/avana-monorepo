@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { poolLearnLinks, tokenLearnLinks } from "../learn-links"
+import { versionedVenue } from "../dex-links"
 
 describe("the detail pages' learn-more links (C36)", () => {
   it("gives a pool page its DEX pool, X on the pair and the DEX on DeFiLlama, in that order", () => {
@@ -31,6 +32,27 @@ describe("the detail pages' learn-more links (C36)", () => {
     expect(slug("Aerodrome Slipstream Blue-Chip LPs")).toBe("https://defillama.com/protocol/aerodrome-slipstream")
     expect(slug("Aerodrome Basic Stable LPs")).toBe("https://defillama.com/protocol/aerodrome-v1")
     expect(slug("Curve Stable LPs")).toBe("https://defillama.com/protocol/curve-dex")
+  })
+
+  // B8 (23 Dec): a Sepolia Uniswap v4 pool linked DeFiLlama's Uniswap V3 and Uniswap's Ethereum (mainnet) pools list.
+  it("names the DEX's version on DeFiLlama and gives a testnet pool no DEX pool link", () => {
+    const slug = (venue: string) =>
+      poolLearnLinks({ venue, chainLabel: "Ethereum", realNetwork: false, symbols: ["A", "B"] }).find((link) => link.kind === "defillama")?.href
+    expect(slug("Uniswap v2 Volatile LPs")).toBe("https://defillama.com/protocol/uniswap-v2")
+    expect(slug("Uniswap v3 Stable LPs")).toBe("https://defillama.com/protocol/uniswap-v3")
+    expect(slug("Uniswap v4 Stable LPs")).toBe("https://defillama.com/protocol/uniswap-v4")
+    // A Borrow pool's DEX label is "Uniswap" alone: the page names the venue that carries the version.
+    expect(slug(versionedVenue("Uniswap", "Uniswap v4 Stable LPs")!)).toBe("https://defillama.com/protocol/uniswap-v4")
+    const testnet = poolLearnLinks({
+      venue: "Uniswap v4 Stable LPs",
+      chainLabel: "Ethereum",
+      poolKey: `0x${"ab".repeat(32)}`,
+      realNetwork: false,
+      testnet: true,
+      symbols: ["USDC", "USDT"],
+    })
+    expect(testnet.map((link) => link.kind)).toEqual(["x", "defillama"])
+    expect(testnet.some((link) => link.href.includes("app.uniswap.org"))).toBe(false)
   })
 
   it("keeps X and Google News for a pool on a venue without a DEX", () => {

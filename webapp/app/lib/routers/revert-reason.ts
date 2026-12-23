@@ -13,6 +13,7 @@ export const REVERT_REASONS = {
   borrowCap: "This market has reached its borrow limit. Try a smaller amount.",
   depositCap: "This market has reached its deposit limit. Try a smaller amount.",
   paused: "This market is paused right now.",
+  frozen: "This market is frozen: it takes no new pledges or borrows. Repay and withdraw still work.",
   price: "The price moved too far for this size. Try a smaller amount.",
   priceFeed: "This market's price feed is not answering right now. Try again shortly.",
   notOwner: "This position is no longer yours to change here. Reload the page.",
@@ -37,7 +38,7 @@ const BY_SELECTOR: Record<string, keyof typeof REVERT_REASONS> = {
   "0x3ad30dd0": "borrowCap", // DrawCapExceeded(uint256)
   "0xde3fc6ae": "depositCap", // AddCapExceeded(uint256)
   "0xd37f5f1c": "paused", // ReservePaused()
-  "0x6d305815": "paused", // ReserveFrozen()
+  "0x6d305815": "frozen", // ReserveFrozen()
   "0xaac43c92": "paused", // ReserveNotBorrowable()
   "0xe86fa032": "paused", // SpokeNotActive()
   "0x9db9b355": "paused", // SpokeHalted()
@@ -130,6 +131,7 @@ const REVERT_CTAS: Record<keyof typeof REVERT_REASONS, string> = {
   borrowCap: "Borrow limit reached",
   depositCap: "Deposit limit reached",
   paused: "Market paused",
+  frozen: "Market frozen",
   price: "Price moved",
   priceFeed: "Price unavailable",
   notOwner: "Position changed",

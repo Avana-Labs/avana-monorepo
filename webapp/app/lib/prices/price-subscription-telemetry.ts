@@ -39,8 +39,4 @@ export function getActivePriceSubscriptionCount() {
 function emitPriceSubscriptionEvent(detail: PriceSubscriptionSnapshot) {
   if (typeof window === "undefined") return
   window.dispatchEvent(new CustomEvent("avana:price-subscription", { detail }))
-  if (process.env.NODE_ENV !== "production") {
-    // eslint-disable-next-line no-console
-    console.debug("[prices] Convex price subscription", detail)
-  }
 }

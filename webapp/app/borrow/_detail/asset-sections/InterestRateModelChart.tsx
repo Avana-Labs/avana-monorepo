@@ -16,12 +16,30 @@ const LABEL_PX = 12
 /** Approximate width of one label character at LABEL_PX, to keep marker labels inside the chart. */
 const LABEL_CHAR_PX = 6.8
 
+/** A marker chip's height and inner padding (CSS pixels). */
+const CHIP_H = 20
+const CHIP_PAD = 8
+/** Gap between two chip rows, and between the chips and the plot. */
+const CHIP_GAP = 6
+
+/** An axis tick as text: "0%", "2.5%", "300%"; never "166.67%". */
+function tickLabel(value: number): string {
+  return `${Number(value.toFixed(1))}%`
+}
+
+function textWidth(text: string): number {
+  return text.length * LABEL_CHAR_PX
+}
+
 /**
- * The plot's frame inside a chart of `width` × `height` pixels: room on the left for the APR ticks ("100%"), two label
- * rows above the plot ("Optimal", then "Current 0.00%") and the utilization ticks below, so no label overlaps another.
+ * The plot's frame inside a chart of `width` × `height` pixels: a left gutter as wide as the longest APR tick, the
+ * marker chips' rows above the plot and the utilization ticks below, so no label overlaps another or leaves the chart.
  */
-function plotFrame(width: number, height: number) {
-  return { left: 48, right: Math.max(96, width - 20), top: 46, bottom: Math.max(96, height - 28) }
+function plotFrame(width: number, height: number, yLabels: readonly string[], chipRows: number) {
+  const gutter = Math.ceil(Math.max(...yLabels.map(textWidth), textWidth("0%"))) + 10
+  // + half a label's height, so the top APR tick never touches the chips' last row.
+  const top = chipRows * (CHIP_H + CHIP_GAP) + CHIP_GAP + LABEL_PX / 2 + 4
+  return { left: gutter, right: Math.max(gutter + 48, width - 10), top, bottom: Math.max(top + 48, height - 26) }
 }
 
 type PlotFrame = ReturnType<typeof plotFrame>
@@ -34,12 +52,11 @@ function plotY(apr: number, maxApr: number, frame: PlotFrame) {
   return frame.bottom - (apr / Math.max(maxApr, 1e-9)) * (frame.bottom - frame.top)
 }
 
-/** A marker label's anchor: centred on its line, or pinned to the line's side where centring would leave the chart. */
-function labelAnchor(x: number, text: string, width: number): "start" | "middle" | "end" {
-  const half = (text.length * LABEL_CHAR_PX) / 2
-  if (x - half < 4) return "start"
-  if (x + half > width - 4) return "end"
-  return "middle"
+/** A marker chip centred on its line's x, kept inside the chart's width. */
+function chipBox(x: number, text: string, width: number) {
+  const w = textWidth(text) + CHIP_PAD * 2
+  const left = Math.min(Math.max(0, x - w / 2), Math.max(0, width - w))
+  return { left, w }
 }
 
 function snapUtilization(raw: number) {
@@ -64,6 +81,7 @@ type Props = {
   className?: string
 }
 
+/** `curve` and `probe.borrowApyPct` are APYs (`buildBorrowApyCurve`), the unit every rate on the page quotes. */
 export function InterestRateModelChart({ curve, currentUtilization, probe, onProbeUtilization, className }: Props) {
   const { t } = useTranslation()
   const shellRef = React.useRef<HTMLDivElement | null>(null)
@@ -89,7 +107,22 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
     observer.observe(node)
     return () => observer.disconnect()
   }, [])
-  const frame = React.useMemo(() => plotFrame(size.width, size.height), [size.height, size.width])
+  const yLabels = React.useMemo(() => curve.yTicks.map(tickLabel), [curve.yTicks])
+  const optimalLabel = `${t("Optimal")} ${tickLabel(curve.optimalUtilization)}`
+  const currentLabel = t("Current {value}%").replace(
+    "{value}",
+    formatPercent(currentUtilization, { dp: 2 }).replace("%", ""),
+  )
+  // One chip row when "Optimal" and "Current" sit apart; a second row for "Current" when they would touch.
+  const frame = React.useMemo(() => {
+    const oneRow = plotFrame(size.width, size.height, yLabels, 1)
+    const optimal = chipBox(plotX(curve.optimalUtilization, oneRow), optimalLabel, size.width)
+    const current = chipBox(plotX(curve.currentUtilization, oneRow), currentLabel, size.width)
+    const apart =
+      optimal.left + optimal.w + CHIP_GAP <= current.left || current.left + current.w + CHIP_GAP <= optimal.left
+    return apart ? oneRow : plotFrame(size.width, size.height, yLabels, 2)
+  }, [currentLabel, curve.currentUtilization, curve.optimalUtilization, optimalLabel, size.height, size.width, yLabels])
+  const chipRows = frame.top > 2 * (CHIP_H + CHIP_GAP) ? 2 : 1
 
   const pathD = React.useMemo(
     () =>
@@ -103,18 +136,19 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
     [curve, frame],
   )
 
+  const areaD = `${pathD} L${frame.right.toFixed(2)} ${frame.bottom.toFixed(2)} L${frame.left.toFixed(2)} ${frame.bottom.toFixed(2)} Z`
+  const gradientId = React.useId().replace(/:/g, "")
+
   const currentX = plotX(curve.currentUtilization, frame)
   const currentY = plotY(aprAlongCurve(curve, curve.currentUtilization), curve.maxApr, frame)
   const optimalX = plotX(curve.optimalUtilization, frame)
-  const optimalLabel = t("Optimal")
-  const currentLabel = t("Current {value}%").replace(
-    "{value}",
-    formatPercent(currentUtilization, { dp: 2 }).replace("%", ""),
-  )
+  const optimalChip = chipBox(optimalX, optimalLabel, size.width)
+  const currentChip = chipBox(currentX, currentLabel, size.width)
+  const chipY = (row: number) => CHIP_GAP / 2 + row * (CHIP_H + CHIP_GAP)
 
   const hoverUtil = probe?.utilizationPct ?? null
   const hoverX = hoverUtil == null ? null : plotX(hoverUtil, frame)
-  const hoverY = hoverUtil == null || probe == null ? null : plotY(probe.borrowAprPct, curve.maxApr, frame)
+  const hoverY = hoverUtil == null || probe == null ? null : plotY(probe.borrowApyPct, curve.maxApr, frame)
 
   const setPointerUtilization = (event: React.PointerEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect()
@@ -133,7 +167,8 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
   return (
     <div
       ref={shellRef}
-      className={cn("relative min-w-0 rounded-radius-md bg-muted/30 dark:bg-white/[0.03]", className)}
+      // No grey box: the plot sits on the card itself, as Aave draws it (Josue, 22 Dec 2026).
+      className={cn("relative min-w-0", className)}
       data-testid="interest-rate-model-chart"
     >
       <div
@@ -145,11 +180,19 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
       >
         <svg
           viewBox={`0 0 ${size.width} ${size.height}`}
-          className="pointer-events-none absolute inset-0 h-full w-full select-none"
+          // Left to right in an Arabic page too, so the axis labels stay inside the chart.
+          className="pointer-events-none absolute inset-0 h-full w-full select-none [direction:ltr]"
           role="img"
-          aria-label={t("Borrow APR versus utilization")}
+          aria-label={t("Borrow APY versus utilization")}
         >
-          {curve.yTicks.map((tick) => {
+          <defs>
+            <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="hsl(var(--brand))" stopOpacity={0.18} />
+              <stop offset="100%" stopColor="hsl(var(--brand))" stopOpacity={0} />
+            </linearGradient>
+          </defs>
+
+          {curve.yTicks.map((tick, index) => {
             const y = plotY(tick, curve.maxApr, frame)
             return (
               <g key={`y-${tick}`}>
@@ -159,19 +202,18 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
                   y1={y}
                   y2={y}
                   stroke="currentColor"
-                  strokeOpacity={0.12}
-                  strokeDasharray="1 5"
+                  strokeOpacity={tick === 0 ? 0.2 : 0.07}
                   className="text-foreground"
                 />
                 <text
-                  x={frame.left - 10}
+                  x={frame.left - 8}
                   y={y}
                   textAnchor="end"
                   dominantBaseline="middle"
                   fontSize={LABEL_PX}
-                  className="fill-muted-foreground"
+                  className="fill-muted-foreground tabular-nums"
                 >
-                  {tick}%
+                  {yLabels[index]}
                 </text>
               </g>
             )
@@ -181,21 +223,22 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
             <text
               key={`x-${tick}`}
               x={plotX(tick, frame)}
-              y={size.height - 8}
+              y={size.height - 6}
               textAnchor={tick === 100 ? "end" : tick === 0 ? "start" : "middle"}
               fontSize={LABEL_PX}
-              className="fill-muted-foreground"
+              className="fill-muted-foreground tabular-nums"
             >
               {tick}%
             </text>
           ))}
 
+          <path d={areaD} fill={`url(#${gradientId})`} stroke="none" />
           <path
             d={pathD}
             fill="none"
             className="text-[hsl(var(--brand))]"
             stroke="currentColor"
-            strokeWidth={3.5}
+            strokeWidth={2.5}
             strokeLinejoin="round"
             strokeLinecap="round"
           />
@@ -203,22 +246,30 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
           <line
             x1={optimalX}
             x2={optimalX}
-            y1={frame.top - 10}
+            y1={chipY(0) + CHIP_H}
             y2={frame.bottom}
-            stroke="rgba(1, 170, 207, 0.55)"
-            strokeWidth={1.5}
-            strokeDasharray="5 5"
+            stroke="currentColor"
+            strokeOpacity={0.3}
+            strokeWidth={1}
+            strokeDasharray="4 4"
+            className="text-foreground"
           />
           <line
             x1={currentX}
             x2={currentX}
-            y1={frame.top - 10}
+            y1={chipY(chipRows - 1) + CHIP_H}
             y2={frame.bottom}
-            stroke="rgba(1, 170, 207, 0.95)"
-            strokeWidth={1.5}
-            strokeDasharray="5 5"
+            stroke="hsl(var(--brand))"
+            strokeWidth={1}
+            strokeDasharray="4 4"
           />
-          <circle cx={currentX} cy={currentY} r={4.5} className="fill-[hsl(var(--brand))]" />
+          <circle
+            cx={currentX}
+            cy={currentY}
+            r={4.5}
+            className="fill-[hsl(var(--brand))] stroke-background"
+            strokeWidth={2}
+          />
 
           {hoverX != null && hoverY != null ? (
             <>
@@ -242,32 +293,56 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
             </>
           ) : null}
 
-          {/* Two label rows above the plot: "Optimal" on the first, "Current" on the second, so they never overlap
-              each other or the top APR tick. */}
-          <text
-            x={optimalX}
-            y={LABEL_PX + 2}
-            textAnchor={labelAnchor(optimalX, optimalLabel, size.width)}
-            fontSize={LABEL_PX}
-            className="fill-muted-foreground font-medium"
-          >
-            {optimalLabel}
-          </text>
-          <text
-            x={currentX}
-            y={LABEL_PX * 2 + 6}
-            textAnchor={labelAnchor(currentX, currentLabel, size.width)}
-            fontSize={LABEL_PX}
-            className="fill-muted-foreground font-medium"
-          >
-            {currentLabel}
-          </text>
+          {/* The markers' chips above the plot, each over its line and inside the chart: "Optimal 45%" in grey,
+              "Current 1.33%" in the brand colour, on a second row only when the two would touch. */}
+          <g data-testid="irm-chip-optimal">
+            <rect
+              x={optimalChip.left}
+              y={chipY(0)}
+              width={optimalChip.w}
+              height={CHIP_H}
+              rx={CHIP_H / 2}
+              className="fill-background stroke-border"
+              strokeWidth={1}
+            />
+            <text
+              x={optimalChip.left + optimalChip.w / 2}
+              y={chipY(0) + CHIP_H / 2}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fontSize={LABEL_PX}
+              className="fill-muted-foreground font-medium tabular-nums"
+            >
+              {optimalLabel}
+            </text>
+          </g>
+          <g data-testid="irm-chip-current">
+            <rect
+              x={currentChip.left}
+              y={chipY(chipRows - 1)}
+              width={currentChip.w}
+              height={CHIP_H}
+              rx={CHIP_H / 2}
+              className="fill-[hsl(var(--brand))]"
+            />
+            <text
+              x={currentChip.left + currentChip.w / 2}
+              y={chipY(chipRows - 1) + CHIP_H / 2}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fontSize={LABEL_PX}
+              className="fill-white font-medium tabular-nums"
+            >
+              {currentLabel}
+            </text>
+          </g>
         </svg>
 
         {probe && hoverX != null ? (
           <div
-            className="pointer-events-none absolute top-3 z-10 min-w-[168px] -translate-x-1/2 rounded-radius-md border border-border bg-background/95 px-3 py-2.5 shadow-sm backdrop-blur-sm dark:border-white/10 dark:bg-background/90"
-            style={{ left: `${tooltipLeftPct}%` }}
+            className="pointer-events-none absolute z-10 min-w-[168px] -translate-x-1/2 rounded-radius-md border border-border bg-background/95 px-3 py-2.5 shadow-sm backdrop-blur-sm dark:border-white/10 dark:bg-background/90"
+            // Under the chips, so a hover never covers "Optimal" or "Current".
+            style={{ left: `${tooltipLeftPct}%`, top: frame.top + 4 }}
             data-testid="interest-rate-model-tooltip"
           >
             <div className="text-[12px] text-muted-foreground">{t("Utilization Rate")}</div>
@@ -279,7 +354,7 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
               {t("Borrow APY")}
             </div>
             <div className="mt-0.5 font-data text-[14px] font-medium tabular-nums text-foreground">
-              {formatPercent(probe.borrowAprPct)}
+              {formatPercent(probe.borrowApyPct)}
             </div>
             <div className="mt-2 text-[11px] leading-snug text-muted-foreground">
               {t("Borrow amount to reach {value} Util.").replace(

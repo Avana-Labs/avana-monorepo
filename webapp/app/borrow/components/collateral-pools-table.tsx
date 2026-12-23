@@ -1,6 +1,6 @@
 "use client"
 
-import { memo, useMemo, useState } from "react"
+import { memo, useMemo, useState, useSyncExternalStore } from "react"
 import { MarketDetailLink } from "@/app/components/market-detail-link"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -24,7 +24,7 @@ import { formatBorrowPairLabel, formatLtvPct } from "@/app/lib/borrow-market-row
 import { liquidationThresholdPctFromMaxLtvPct } from "@/app/lib/borrow-system/liquidation-threshold"
 import { BorrowableAssetsPanel } from "./borrowable-assets-table"
 import { TokenBubble } from "./atoms"
-import { formatApy, fixedDigits } from "@/app/lib/format"
+import { formatApy, fixedDigits, localizeFigureLabel } from "@/app/lib/format"
 import { cn } from "@/lib/utils"
 import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { Button } from "@/components/ui/button"
@@ -59,7 +59,6 @@ import { MorphPart, useMorphSource, type MorphIcon } from "@/app/components/morp
 import { heroVenueLabel } from "@/app/components/hero-contract-line"
 import { AssetCell, AssetPairIcons } from "@/app/components/asset-cell"
 import { ASSET_ICON_CLASS, SECTION_TITLE_CLASS, TAB_CLASS } from "@/app/lib/ui/type-scale"
-import { isSandboxOnlyVenue } from "@/app/lib/markets/filters"
 import { VenueIcon } from "@/app/portfolio-2/tabs/group-primitives"
 
 type CollateralPoolsTableProps = {
@@ -123,16 +122,16 @@ function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { o
   // its Spoke's section, whose header names it ("Uniswap v3 Stable LPs"), so each row keeps to two lines. The pledged
   // total has its own column (Total Pledged; the phone figure's sub-line).
   // A pool whose hook sets its fee has no tier: its caption says so, next to a plain pool of the same pair.
-  const venue = pool.feeTier || (pool.loopPool ? t("Dynamic fee") : "")
-  // A zero premium is not captioned ("Premium: 0.00%" says nothing): the row keeps its fee tier alone, or no caption.
+  const venue = (pool.feeTier && localizeFigureLabel(pool.feeTier)) || (pool.loopPool ? t("Dynamic fee") : "")
+  // Every row with a fee tier flips on hover, as Earn's rows do: a zero premium shows as "Premium: 0.00%" (Sepolia's
+  // pools all have one), never a row that stays still beside rows that move (Josue, 22 Dec).
   const premium =
-    pool.riskPremiumBps === 0
-      ? ""
-      : Number.isFinite(pool.riskPremiumBps)
+    Number.isFinite(pool.riskPremiumBps)
         ? `${t("Premium")}: ${fixedDigits((pool.riskPremiumBps / 100), 2)}%`
         : `${t("Premium")}: —`
   const icon = (visual: BorrowPoolRow["visuals"][number]) => (
-    <TokenBubble visual={visual} size="lg" ring={false} className={cn("bg-transparent", ASSET_ICON_CLASS)} />
+    // Only a real logo sits bare: a token with none (MOG) keeps its letter avatar's colored circle.
+    <TokenBubble visual={visual} size="lg" ring={false} className={cn(visual.iconUrl && "bg-transparent", ASSET_ICON_CLASS)} />
   )
   return (
     <AssetCell
@@ -152,10 +151,17 @@ function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { o
       }
       name={
         <MorphPart morphKey={morph?.morphKey ?? ""} part="title" on={morph?.on ?? false}>
-          <span className="min-w-0 break-words">{formatBorrowPairLabel(pool)}</span>
+          <span className="block min-w-0 truncate">{formatBorrowPairLabel(pool)}</span>
         </MorphPart>
       }
-      caption={venue && premium ? <HoverFlip front={venue} back={premium} touch={venue} /> : venue || premium}
+      // A zero premium is only ever the back of the flip: alone it would caption a row with nothing worth saying.
+      caption={
+        venue && premium ? (
+          <HoverFlip front={venue} back={premium} touch={venue} />
+        ) : (
+          venue || (pool.riskPremiumBps === 0 ? "" : premium)
+        )
+      }
       // DS1: a long pair's name is never cut ("crvUSD / US…"): it wraps.
       wrap
     />
@@ -299,15 +305,17 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
       ) : null}
       <RowMoreMenu
         label={t("More actions")}
+        product="borrow"
         items={[
-          { label: t("View details"), icon: "view", href: borrowMarketDetailPath(pool.id), group: "navigate" as const },
+          // Remove and Collect only where the wallet has pledged: on a row with nothing pledged they led nowhere.
           ...(pledgedMarket
             ? [
                 { label: t("Remove"), icon: "remove", href: actionPagePath("borrow", "remove", { market: pledgedMarket, return: "/borrow" }) },
                 { label: t("Collect"), icon: "collect", href: actionPagePath("borrow", "claim", { market: pledgedMarket, return: "/borrow" }) },
               ]
             : []),
-          ...(venueHref ? [{ label: t("Get LP"), icon: "get lp", href: venueHref, external: true }] : []),
+          { label: t("View details"), icon: "view", href: borrowMarketDetailPath(pool.id), group: "navigate" as const },
+          ...(venueHref ? [{ label: t("Get LP"), icon: "get lp", href: venueHref, external: true, group: "navigate" as const }] : []),
         ]}
       />
       </HoverActionGroup>
@@ -319,17 +327,19 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
 /**
  * The Collateral table's columns (M1): the full table from xl, and below it only what fits whole. Phones keep the pair
  * and its fee APR, with the max LTV under it; sm adds Max LTV, md the Pledge action, lg Total pledged and
- * Utilization, xl the # column. A phone reaches Pledge on the market's page, which the row opens.
+ * Utilization, xl the # column. A phone reaches Pledge on the market's page, which the row opens. Fee APY (24h) is the
+ * wider `feeRate` so its heading stays on one line in every language at 1440, and Utilization (its ring and a short
+ * figure) a plain rate, so Wallet balance keeps its English heading whole beside them (T10, 23 Dec).
  */
 const COLLATERAL_LAYOUTS = fittedTableLayouts(
   {
     index: { kind: "index", phonePx: 28 },
     asset: { kind: "identity" },
     wallet: { kind: "rate", from: "xl" },
-    apr: { kind: "rate", phonePx: 116 },
+    apr: { kind: "feeRate", phonePx: 116 },
     pledged: { kind: "rate", from: "lg" },
     ltv: { kind: "rate", from: "sm" },
-    utilization: { kind: "ring", from: "lg" },
+    utilization: { kind: "rate", from: "lg" },
     action: { kind: "actionMore", from: "md" },
   },
   // Wallet balance shows only to a connected wallet; a guest's table shares its room among the rest.
@@ -358,7 +368,7 @@ function CollateralDesktopTable({
   const layout = connected ? COLLATERAL_LAYOUTS.full : COLLATERAL_LAYOUTS.without
   const phoneFigures = [
     { id: "pledged", label: t("Total Pledged") },
-    { id: "apr", label: t("Fee APR (24h)") },
+    { id: "apr", label: t("Fee APY (24h)") },
     { id: "ltv", label: t("Max LTV") },
     { id: "utilization", label: t("Utilization") },
   ] as const
@@ -437,7 +447,7 @@ function CollateralDesktopTable({
               onChange={setPhoneFigure}
               desktop={sortHeader(
                 "apy",
-                t("Fee APR (24h)"),
+                t("Fee APY (24h)"),
                 t("Annual trading-fee yield earned by this liquidity pool."),
                 true,
               )}
@@ -516,12 +526,29 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
   onBorrowAsset,
 }: CollateralPoolsTableProps) {
   const spokes = groups.flatMap((group) => group.spokes)
+  // Phones: one Collateral / Borrowable switch for the page, over every Spoke (22 Dec review). Desktop: each Spoke has
+  // its own Collateral / Borrowable tabs on its bar, as before (Josue, 23 Dec: "on desktop, put it back").
+  // The tab lives in the address (?tab=borrowable), so back, forward and a reload keep it.
+  const addressTab = useSyncExternalStore(onAddressChange, readAddressTab, () => "collateral" as SectionTabId)
+  const [picked, setPicked] = useState<SectionTabId | null>(null)
+  const activeTab = picked ?? addressTab
+  const setActiveTab = (tab: SectionTabId) => {
+    setPicked(tab)
+    const url = new URL(window.location.href)
+    if (tab === "borrow") url.searchParams.set("tab", "borrowable")
+    else url.searchParams.delete("tab")
+    window.history.replaceState(window.history.state, "", url)
+  }
 
   return (
     <div className="space-y-10">
+      <div className="md:hidden">
+        <SectionTabs activeTab={activeTab} onTabChange={setActiveTab} />
+      </div>
       {spokes.map((entry) => (
         <SpokeDesktopSection
           key={entry.spoke.id}
+          activeTab={activeTab}
           spoke={entry.spoke}
           rows={entry.rows}
           borrowAssets={borrowAssetsBySpoke[entry.spoke.id] ?? []}
@@ -535,11 +562,29 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
   )
 })
 
-/** A Spoke's bar: phones stack its name over its tabs (C38); from md the tabs and the name share one row. */
+const DESKTOP_QUERY = "(min-width: 768px)"
+const readDesktop = () => (typeof window.matchMedia === "function" ? window.matchMedia(DESKTOP_QUERY).matches : true)
+function onViewportChange(listener: () => void) {
+  if (typeof window.matchMedia !== "function") return () => undefined
+  const query = window.matchMedia(DESKTOP_QUERY)
+  query.addEventListener("change", listener)
+  return () => query.removeEventListener("change", listener)
+}
+
+const readAddressTab = (): SectionTabId =>
+  new URLSearchParams(window.location.search).get("tab") === "borrowable" ? "borrow" : "collateral"
+
+function onAddressChange(listener: () => void) {
+  window.addEventListener("popstate", listener)
+  return () => window.removeEventListener("popstate", listener)
+}
+
+/** A Spoke's bar: its logo and name (C38); on desktop its own Collateral / Borrowable tabs beside the name. */
 const SPOKE_BAR_LAYOUT_CLASS =
   "flex flex-col gap-2 py-2 md:flex-row md:items-center md:justify-between md:gap-3 md:py-3"
 
 function SpokeDesktopSection({
+  activeTab,
   spoke,
   rows,
   borrowAssets,
@@ -548,6 +593,7 @@ function SpokeDesktopSection({
   onUseAsCollateral,
   onBorrowAsset,
 }: {
+  activeTab: SectionTabId
   spoke: BorrowSpoke
   rows: BorrowPoolRow[]
   borrowAssets: BorrowableAsset[]
@@ -556,41 +602,39 @@ function SpokeDesktopSection({
   onUseAsCollateral: (pool: BorrowPoolRow) => void
   onBorrowAsset: (asset: BorrowableAsset) => void
 }) {
-  // Each spoke/category owns its own Collateral/Borrowable toggle. Every section renders its rows
-  // right away: the page reveal already limits how many rows mount, and a lazily mounted section
-  // left a tall blank placeholder (heading and tabs over empty space) until it was scrolled to.
-  const { t } = useTranslation()
-  const [activeTab, setActiveTab] = useState<SectionTabId>("collateral")
+  // Desktop: the Spoke's own tabs pick what it lists; phones: the page's one switch. Every section renders its rows right
+  // away: the page reveal already limits how many rows mount, and a lazily mounted section left a tall blank
+  // placeholder (heading over empty space) until it was scrolled to.
   // NOTE: no `overflow-hidden` / `cv-section` here — both would trap the sticky
   // section header. The header below (SECTION_STICKY_BAR_CLASS) hangs flush under the
-  // site header, its spoke title and Collateral/Borrowable tabs on an opaque square
-  // bar, while its own table scrolls under it; then the next spoke's header takes over.
+  // site header, its spoke title on an opaque square bar, while its own table scrolls
+  // under it; then the next spoke's header takes over.
+  const desktop = useSyncExternalStore(onViewportChange, readDesktop, () => true)
+  const [ownTab, setOwnTab] = useState<SectionTabId>("collateral")
+  const shownTab = desktop ? ownTab : activeTab
   return (
     // C41 (Josue, 7 Dec 2026): on a phone each spoke is a card: its logo, name and market count, two equal tabs, then
     // its rows. From md the section is open, as before.
     <section className="mb-2" data-testid="borrow-spoke-section">
       <div className="mt-4 rounded-radius-xl bg-transparent max-md:overflow-clip md:shadow-none">
         <div className={cn(SECTION_STICKY_BAR_CLASS, SPOKE_BAR_LAYOUT_CLASS, "max-md:px-3 max-md:pt-3")}>
-          <SectionTabs activeTab={activeTab} onTabChange={setActiveTab} />
+          <div className="max-md:hidden">
+            <SectionTabs activeTab={ownTab} onTabChange={setOwnTab} />
+          </div>
           {/* C38 (Josue, 7 Dec 2026): the DEX's logo before the Spoke's full name, as Portfolio's groups draw it.
-              Phones: the name on its own line, the tabs under it; desktop: tabs left, name right. */}
+              Desktop: tabs left, name right; phones: the page's one switch above every Spoke. */}
           <h3
             className={cn("flex min-w-0 items-center gap-2 max-md:order-first", SECTION_TITLE_CLASS)}
             data-testid="borrow-spoke-title"
           >
             <VenueIcon venue={spoke.label} />
             <span className="min-w-0 break-words">{spoke.label}</span>
-            {/* SM-7: a venue only the Sandbox simulates; the contracts do not integrate it. */}
-            {isSandboxOnlyVenue(spoke.label) ? (
-              <span className="shrink-0 rounded-full border border-border px-2 text-[12px] leading-5 text-muted-foreground">
-                {t("Sandbox only")}
-              </span>
-            ) : null}
+            {/* No "Sandbox only" chip: the banner on top already says Sandbox (Josue, 22 Dec 2026). */}
             <span className="shrink-0 text-[13px] text-muted-foreground md:hidden">· {rows.length}</span>
           </h3>
         </div>
         <div className="bg-transparent">
-          {activeTab === "collateral" ? (
+          {shownTab === "collateral" ? (
             <CollateralDesktopTable
               rows={rows}
               pending={pending}

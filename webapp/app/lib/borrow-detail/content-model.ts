@@ -42,24 +42,24 @@ export function buildAssetFaqs(symbol: string, name: string): FaqContent[] {
 export function buildLendFaqs(symbol: string, name: string): FaqContent[] {
   return [
     {
-      question: `What is supplying ${symbol}?`,
-      answer: `Supplying ${name} deposits it into the Avana lending market to earn yield. You earn the supply APY plus any active rewards, and you can withdraw available liquidity at any time.`,
+      question: `What is depositing ${symbol}?`,
+      answer: `Depositing ${name} adds it to the Avana lending market to earn yield. You earn the deposit APY plus any active rewards, and you can withdraw available liquidity at any time.`,
     },
     {
-      question: `How is the ${symbol} supply APY determined?`,
-      answer: `Supply APY tracks borrow demand. As utilization rises, borrowers pay more and a larger share goes to suppliers. Rewards APY, when present, is an extra incentive on top of that base rate.`,
+      question: `How is the ${symbol} deposit APY determined?`,
+      answer: `Deposit APY tracks borrow demand. As utilization rises, borrowers pay more and a larger share goes to depositors. Rewards APY, when present, is an extra incentive on top of that base rate.`,
     },
     {
       question: `Can I withdraw my ${symbol} anytime?`,
-      answer: `You can withdraw up to the market's available liquidity. When utilization is very high, withdrawable cash can be limited until borrowers repay or new supply arrives.`,
+      answer: `You can withdraw up to the market's available liquidity. When utilization is very high, withdrawable cash can be limited until borrowers repay or new deposits arrive.`,
     },
     {
       question: "What is the reserve factor?",
       answer:
-        "The reserve factor is the share of borrower interest the protocol keeps as a safety buffer instead of paying suppliers. Lower-risk markets use a smaller reserve factor.",
+        "The reserve factor is the share of borrower interest the protocol keeps as a safety buffer instead of paying depositors. Lower-risk markets use a smaller reserve factor.",
     },
     {
-      question: `What risks should I watch when supplying ${symbol}?`,
+      question: `What risks should I watch when depositing ${symbol}?`,
       answer: `Watch smart-contract risk, ${name}'s own volatility or de-peg risk, and utilization spikes that can delay withdrawals. Higher-risk-tier markets keep a larger reserve and can move more when demand shifts.`,
     },
   ]

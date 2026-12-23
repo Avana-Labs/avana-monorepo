@@ -1,5 +1,5 @@
 import { cleanup, render, screen, within } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 // Rich parts now come from the separate `messageParts` query, not embedded in
 // the streamed messages. partsMock feeds that query (and harmlessly also the
@@ -26,8 +26,11 @@ vi.mock("@convex-dev/agent/react", () => ({
 
 import { AskAIPageClient } from "../ask-ai-page-client"
 
+// The chat this tab had open: /ask itself lands on a new chat (23 Dec deep dive), so these tests reopen it.
+beforeEach(() => window.sessionStorage.setItem("avana.ask-ai.active-thread", "thread-test"))
 afterEach(() => {
   cleanup()
+  window.sessionStorage.clear()
   messagesMock.mockReset()
   partsMock.mockReset()
   partsMock.mockReturnValue([])
@@ -257,8 +260,8 @@ describe("AskAIPageClient rich parts", () => {
 
     render(<AskAIPageClient />)
     expect(screen.getByRole("columnheader", { name: "Market" })).toBeInTheDocument()
-    expect(screen.getByText("7.56% supply")).toBeInTheDocument()
-    expect(screen.getByText("$101M")).toBeInTheDocument()
+    expect(screen.getByText("7.56% APY")).toBeInTheDocument()
+    expect(screen.getByText("$101.01M")).toBeInTheDocument()
     // The lone token-price row is dropped once a richer market row exists.
     expect(screen.queryByText("$123.38")).not.toBeInTheDocument()
   })
@@ -325,12 +328,14 @@ describe("AskAIPageClient rich parts", () => {
   })
 
   it("keeps thinking visible while a streaming assistant message has no renderable answer", () => {
+    // Asked just now: the line counts from the question and says "Still thinking…" after 9 s.
+    const now = Date.now()
     messagesMock.mockReturnValue({
       status: "Exhausted",
       loadMore: vi.fn(),
       results: [
-        { id: "u1", role: "user", text: "How much can I borrow?", _creationTime: 1, status: "success" },
-        { id: "a1", role: "assistant", text: "", _creationTime: 2, status: "streaming" },
+        { id: "u1", role: "user", text: "How much can I borrow?", _creationTime: now, status: "success" },
+        { id: "a1", role: "assistant", text: "", _creationTime: now + 1, status: "streaming" },
       ],
     })
 

@@ -3,6 +3,8 @@
 import { useEffect, useSyncExternalStore } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { onboardingPath } from "@/app/lib/route-access"
+import { getSiweSession } from "@/app/lib/siwe/auth-store"
+import { IS_DEV_SHORTCUT_MODE } from "@/app/lib/test-mode"
 import { isNetworkModeConnected, useNetworkMode, useNetworkSwitch } from "./client"
 import type { NetworkModeId } from "./modes"
 
@@ -16,7 +18,15 @@ import type { NetworkModeId } from "./modes"
 export type OnboardingSwitchStatus = "guest" | "blocked" | "done" | "unknown"
 
 let request: NetworkModeId | null = null
+/** The onboarding page is on its way after a switch: the new mode's page stays hidden until it lands. */
+let redirecting = false
 const listeners = new Set<() => void>()
+
+function setRedirecting(next: boolean) {
+  if (redirecting === next) return
+  redirecting = next
+  for (const listener of [...listeners]) listener()
+}
 
 function setRequest(next: NetworkModeId | null) {
   if (request === next) return
@@ -61,8 +71,28 @@ export function useOnboardingAfterSwitch(status: OnboardingSwitchStatus | null) 
     const path = onboardingPath()
     if (pathname === path) return
     rememberPageBeforeOnboarding(`${pathname}${typeof window === "undefined" ? "" : window.location.search}`)
+    setRedirecting(true)
     router.push(path)
+    // Never hidden for good: a navigation that does not land shows the page again.
+    window.setTimeout(() => setRedirecting(false), 8_000)
   }, [mode, pathname, pending, requested, router, status])
+  useEffect(() => {
+    if (pathname === onboardingPath()) setRedirecting(false)
+  }, [pathname])
+}
+
+/**
+ * Whether the page under the header waits for the onboarding page a switch opens, for ConditionalSiteChrome: a guest's
+ * switch to a chain mode painted that mode's figures before the jump to /onboarding (23 Dec review). True from the
+ * commit that lands the switch, for a guest (who is always sent to onboarding), until the onboarding page is on screen.
+ */
+export function useOnboardingSwitchHold(): boolean {
+  const mode = useNetworkMode()
+  const requested = useSyncExternalStore(subscribe, () => request, () => null)
+  const holding = useSyncExternalStore(subscribe, () => redirecting, () => false)
+  if (holding) return true
+  if (!requested || mode !== requested || IS_DEV_SHORTCUT_MODE || getSiweSession() != null) return false
+  return isNetworkModeConnected(requested)
 }
 
 const RETURN_KEY = "avana.onboarding.return.v1"
@@ -91,4 +121,5 @@ export function takePageBeforeOnboarding(): string {
 /** Test reset. */
 export function resetOnboardingAfterSwitchForTests() {
   request = null
+  redirecting = false
 }

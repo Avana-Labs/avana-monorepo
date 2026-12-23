@@ -18,7 +18,7 @@ export function estimateLoopPreview(
   const { actionType, targetLeverage } = intent
   const equity = position.collateralValueUsd - position.debtValueUsd
   if (actionType === "close" || !targetLeverage || targetLeverage < 1 || !(equity > 0)) return null
-  const rates = { swapFeeApr: market.swapFeeApr, borrowApr: market.debt.borrowApy }
+  const rates = { swapFeeApr: market.swapFeeApr, borrowApy: market.debt.borrowApy }
   const side = (collateralValueUsd: number, debtValueUsd: number): LoopMetricsSnapshot => {
     const leverage = collateralValueUsd / (collateralValueUsd - debtValueUsd)
     return {
@@ -27,7 +27,7 @@ export function estimateLoopPreview(
       leverage,
       ltv: debtValueUsd / collateralValueUsd,
       healthFactor: healthFactorOf(collateralValueUsd, position.collateralFactor, debtValueUsd) ?? "infinity",
-      netApy: loopNetApy(rates.swapFeeApr, rates.borrowApr, leverage),
+      netApy: loopNetApy(rates.swapFeeApr, rates.borrowApy, leverage),
     }
   }
   const before = side(position.collateralValueUsd, position.debtValueUsd)

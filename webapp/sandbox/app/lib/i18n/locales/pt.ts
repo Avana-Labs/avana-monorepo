@@ -118,8 +118,8 @@ const dict: TranslationDictionary = {
   Pool: "Pool",
   "Borrow APY": "APY de empréstimo",
   "Interest rate model": "Modelo de taxa de juros",
-  "Borrow APR rises as utilization increases and steepens past the optimal threshold.":
-    "O APR de empréstimo sobe conforme a utilização aumenta e acelera após o limite ideal.",
+  "Borrow APY rises as utilization increases and steepens past the optimal threshold.":
+    "O APY de empréstimo sobe conforme a utilização aumenta e acelera após o limite ideal.",
   "Current {value}%": "Atual {value}%",
   "Optimal {value}%": "Ideal {value}%",
   "Protocol-wide supplied vs borrowed for this asset.":
@@ -406,7 +406,6 @@ const dict: TranslationDictionary = {
   "available to borrow": "disponível para empréstimo",
   "Backed by": "Lastreado por",
   "BASE APY": "APY BASE",
-  "Borrow APR": "APR de empréstimo",
   "Borrowing Power": "Poder de Empréstimo",
   Caution: "Cuidado",
   "Change asset, current {asset}": "Alterar ativo, atual {asset}",
@@ -1031,7 +1030,7 @@ const dict: TranslationDictionary = {
   "ERC-20 wrapped ETH": "ETH wrapped ERC-20",
   "Native asset": "Ativo nativo",
   "ERC-20 wrapped BTC": "BTC wrapped ERC-20",
-  "Coinbase wrapped BTC": "BTC wrapped da Coinbase",
+  "Coinbase BTC": "Coinbase BTC",
   "Liquid staking receipt": "Recibo de liquid staking",
   "Rebase-less stETH wrapper": "Wrapper de stETH sem rebase",
   "rETH liquid staking": "liquid staking rETH",
@@ -1407,7 +1406,7 @@ const dict: TranslationDictionary = {
   "Assets You Can Borrow": "Ativos que você pode pegar emprestado",
   "Avg APY at max leverage": "APY médio na alavancagem máx.",
   borrow: "pegar emprestado",
-  "Borrow APR versus utilization": "APR de empréstimo em relação à utilização",
+  "Borrow APY versus utilization": "APY de empréstimo em relação à utilização",
   "BORROW APY": "APY DE EMPRÉSTIMO",
   "Borrow Balance": "Saldo de empréstimo",
   "Borrow Health": "Saúde do empréstimo",
@@ -1458,8 +1457,8 @@ const dict: TranslationDictionary = {
     "Comprado, vendido e líquido em USD por token em todos os produtos.",
   "LOOP APY": "APY DO LOOP",
   "Loop market": "Mercado loop",
-  "LP APR": "APR LP",
-  "Pool APR": "APR do pool",
+  "LP APY": "APY LP",
+  "Pool APY": "APY do pool",
   "Live value of this collateral, and the LP trading fees it earns.":
     "Valor ao vivo deste colateral e as taxas de negociação LP que ele rende.",
   "Market-wide liquidation activity and near-liquidation exposure over the last 24 hours.":

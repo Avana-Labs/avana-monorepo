@@ -8,6 +8,7 @@ vi.mock("@/app/lib/network-mode/client", async (importOriginal) => ({
 }))
 
 import { HeroContractLine } from "@/app/components/hero-contract-line"
+import { shortAddress } from "@/app/lib/short-address"
 
 const ADDRESS = "0x1640A7C3d4B3E9b1fB0e7B4f8F3aD2c1E0b93adf"
 const contract = { address: ADDRESS, explorerHref: `https://sepolia.etherscan.io/address/${ADDRESS}` }
@@ -29,7 +30,7 @@ describe("detail identity row (C13)", () => {
     // C21 (Josue, 7 Dec 2026): a phone has no room for it under the title; desktop keeps it.
     expect(networkChip.className.split(" ")).toContain("max-sm:hidden")
     expect(chipTexts()).toEqual(["Uniswap v3", "0.05%"])
-    expect(screen.getByTestId("identity-address-chip")).toHaveTextContent("0x1640...3adf")
+    expect(screen.getByTestId("identity-address-chip")).toHaveTextContent(shortAddress(contract.address))
   })
 
   // UX19 (Josue, 5 Dec): Sandbox, Anvil and Sepolia all run Ethereum, so their chip wears the real Ethereum token.
@@ -65,7 +66,7 @@ describe("detail identity row (C13)", () => {
     const simulated = { address: "0xF3B9317EF3B9317EF3B9317EF3B9317EF3B9317E", explorerHref: null }
     render(<HeroContractLine chainLabel="Base" meta={["Aerodrome Slipstream", "0.05%"]} contract={simulated} />)
     expect(screen.getByTestId("identity-network-chip")).toHaveTextContent("Sandbox")
-    expect(screen.getByTestId("identity-address-chip")).toHaveTextContent("0xF3B9...317E")
+    expect(screen.getByTestId("identity-address-chip")).toHaveTextContent(shortAddress(simulated.address))
     expect(screen.getByRole("button", { name: `Copy address ${simulated.address}` })).toBeInTheDocument()
     expect(screen.queryByRole("link", { name: "View on explorer" })).toBeNull()
   })

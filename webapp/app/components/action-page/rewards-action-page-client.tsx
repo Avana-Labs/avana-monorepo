@@ -15,13 +15,13 @@ import { ActionSuccessStage } from "@/app/components/action-page/action-success-
 import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
 import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
 import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runtime"
-import { isSandboxPage } from "@/app/lib/network-mode/client"
+import { isSandboxPage, useIsSandbox } from "@/app/lib/network-mode/client"
 import { dashboardHrefForProduct, successDashboardCtaLabel } from "@/app/lib/action-system/dashboard-routing"
 import { isConfigureVisibleStage, isSubmittingStage } from "@/app/lib/action-system/stage-machine"
 import { maxRedeemSteps, redeemPoints } from "@/app/lib/rewards/redeem-points"
 import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { formatDisplayDate, formatPointsValue } from "@/app/lib/format"
+import { formatBpsValue, formatDisplayDate, formatPointsValue } from "@/app/lib/format"
 import { reportActionFailure } from "@/app/lib/routers/wallet-steps"
 import { parsePositiveActionAmount } from "@/app/lib/action-system/amount-input"
 // A rate in the fee's own unit, a tenth of a bps: three 0.2 bps blocks are 0.6, not 0.6000000000000001.
@@ -42,8 +42,14 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
   const { t } = useTranslation()
   const router = useRouter()
   const closeAction = useActionClose(closeHref)
-  const { walletId } = useAvanaSessions()
-  const rewards = useWalletRewards(walletId)
+  const avana = useAvanaSessions()
+  const { walletId } = avana
+  const sandbox = useIsSandbox()
+  // A Sandbox wallet's points follow its history: read before the session has restored it, the balance showed an
+  // older figure and then moved (1,624, then 1,639 AVA, 23 Dec review), so it stays a skeleton until the session is in.
+  const sessionReady = !sandbox || (avana.lend.positionsLoaded && avana.borrow.positionsLoaded)
+  const loadedRewards = useWalletRewards(walletId)
+  const rewards = sessionReady ? loadedRewards : undefined
   const [stage, setStage] = useActionStage<ActionStage>("configure")
   const [successUi, setSuccessUi] = useState<ActionSuccessUi | null>(null)
   const [reviewQuote, setReviewQuote] = useState<{ preview: ActionPreviewUi; steps: number } | null>(null)
@@ -71,11 +77,11 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
       atCap === 0
         ? "You already hold the largest discount allowed."
         : typed > availablePoints
-          ? "Not enough AVA."
+          ? t("Not enough AVA")
           : steps < 1
-            ? `Min ${formatPointsValue(rules.pointsPerStep)} AVA`
+            ? t("Min {n} AVA").replace("{n}", formatPointsValue(rules.pointsPerStep))
             : steps > atCap
-              ? `Max ${formatPointsValue(atCap * rules.pointsPerStep)} AVA`
+              ? t("Max {value}").replace("{value}", `${formatPointsValue(atCap * rules.pointsPerStep)} AVA`)
               : null
     return {
       steps,
@@ -85,8 +91,10 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
       pointsLeft: Math.max(0, availablePoints - points),
       availablePoints,
       reason,
+      // Between two blocks: said, not done silently ("150.5" became 100 with no word, 23 Dec review).
+      rounded: reason == null && typed !== points,
     }
-  }, [amount, limits])
+  }, [amount, limits, t])
 
   const fillSteps = useCallback(
     (steps: number) => setAmount(limits && steps > 0 ? String(steps * limits.rules.pointsPerStep) : ""),
@@ -105,7 +113,7 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
   }, [amount, quote])
 
   const formatPoints = useCallback((n: number) => `${formatPointsValue(n)} AVA`, [])
-  const formatBps = useCallback((n: number) => t("{bps} bps off").replace("{bps}", String(roundBps(n))), [t])
+  const formatBps = useCallback((n: number) => t("{bps} bps off").replace("{bps}", formatBpsValue(roundBps(n))), [t])
   // The app's one date format, as the receipt and the Rewards page show dates.
   const formatDate = formatDisplayDate
 
@@ -121,8 +129,15 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
         pointsLeft: formatPoints(quote.pointsLeft),
       },
       blockedReason: quote.reason,
+      ...(quote.rounded && limits
+        ? {
+            warning: t("AVA redeems in blocks of {n}: {points} AVA")
+              .replace("{n}", formatPointsValue(limits.rules.pointsPerStep))
+              .replace("{points}", formatPointsValue(quote.points)),
+          }
+        : {}),
     })
-  }, [quote, formatPoints, formatBps, formatDate])
+  }, [quote, formatPoints, formatBps, formatDate, limits, t])
 
   const handleBack = useCallback(() => {
     if (stage === "review") {
@@ -172,7 +187,7 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
           // The discount as it was granted, which may differ from the quote's.
           preview: {
             ...reviewQuote.preview,
-            rateValue: t("{bps} bps off").replace("{bps}", String(roundBps(done.result.bps))),
+            rateValue: t("{bps} bps off").replace("{bps}", formatBpsValue(roundBps(done.result.bps))),
           },
           verb: descriptor.primaryVerb,
         }),
@@ -230,7 +245,7 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
             // Points have no dollar value; the line keeps its height for the balance.
             amountUsdLabel={NO_USD}
             showBalance
-            balanceLabel="Balance"
+            balanceLabel="Redeemable"
             balanceValue={limits ? formatPointsValue(limits.availablePoints) : undefined}
             onMax={limits && limits.maxSteps > 0 ? () => fillSteps(limits.maxSteps) : undefined}
             onPercent={(fraction) => fillSteps(Math.floor((limits?.maxSteps ?? 0) * fraction))}

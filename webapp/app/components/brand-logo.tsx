@@ -48,9 +48,11 @@ export function BrandLogo({ mobileOnly = false, className, visibleFrom }: BrandL
 
 type BrandIconProps = {
   className?: string
+  /** One colour like the icons beside it: black in light mode (dark mode always turns the mark white). */
+  mono?: boolean
 }
 
-export function BrandIcon({ className }: BrandIconProps) {
+export function BrandIcon({ className, mono = false }: BrandIconProps) {
   return (
     <span className={cn("inline-flex items-center overflow-hidden", className)}>
       {/* Plain img avoids next/image SSR markup drift in the mobile header. */}
@@ -62,7 +64,7 @@ export function BrandIcon({ className }: BrandIconProps) {
         height={32}
         loading="eager"
         fetchPriority="high"
-        className="h-8 w-8 dark:brightness-0 dark:invert"
+        className={cn("h-8 w-8 dark:brightness-0 dark:invert", mono && "brightness-0")}
       />
     </span>
   )

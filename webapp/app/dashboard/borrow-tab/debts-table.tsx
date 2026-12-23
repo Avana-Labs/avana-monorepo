@@ -44,6 +44,7 @@ import {
 } from "@/app/lib/ui/table-row-hover"
 import { NAV_FORWARD } from "@/app/components/page-transition"
 import { MorphPart, MorphSource, morphIcon } from "@/app/components/morph"
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 
 type DebtsTableProps = {
   rows: DebtRowContext[]
@@ -101,7 +102,7 @@ const DEBTS_LAYOUT = tableColumnLayout(
     "indexCompact",
     "identityCompactIndexed", // Debt asset + collateral pool
     "metric", // Borrowed
-    "metric", // Borrow APR + owed
+    "metric", // Borrow APY + owed
     "actionCompact", // Repay
   ],
   { referenceWidth: DASHBOARD_TABLE_REFERENCE_PX },
@@ -163,7 +164,7 @@ export function DebtsPanel({
                   </th>
                   <th className={cn(TABLE_HEADER_CELL, "px-4")}>
                     <DebtsMetricHeader
-                      label={t("Borrow APR")}
+                      label={t("Borrow APY")}
                       help={t(
                         "The current annual borrow rate on this debt. Below, the interest accrued so far, ticking live.",
                       )}
@@ -180,7 +181,7 @@ export function DebtsPanel({
                   // collateral pool market); fall back to the pool only when the asset id is absent.
                   const detailHref = row.debtAssetId
                     ? borrowAssetDetailPath(row.debtAssetId)
-                    : `/borrow/markets/${row.pool.id}`
+                    : `/borrow/collateral/${row.pool.id}`
                   const debtSymbol = row.debtAssetSymbol
                   // `borrowedUsd` is a USD amount (currentDebtValueUsd6). The primary line is the
                   // token quantity owed — USD ÷ live price — and the secondary line is that USD
@@ -239,7 +240,7 @@ export function DebtsPanel({
                         </div>
                       </td>
                       <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-                        <div className={TABLE_CELL_NUMERIC}>{fixedDigits(row.borrowApr, 2)}%</div>
+                        <div className={TABLE_CELL_NUMERIC}>{fixedDigits(aprToApyPct(row.borrowApr), 2)}%</div>
                         <OwedCell row={row} show={showBalance} className={cn(TABLE_CELL_SECONDARY, "text-rose-500")} />
                       </td>
                       <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>

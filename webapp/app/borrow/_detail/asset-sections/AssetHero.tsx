@@ -49,7 +49,8 @@ export function AssetHeroIdentity({
     detail.hero.symbol.trim().toLowerCase() !== detail.hero.name.trim().toLowerCase()
   const { visual } = detail.hero
   // The identity row's chips, also handed to this page's next loading shell (T4). The Spoke the asset is borrowed
-  // from ("Uniswap v4 · Stable"); a raw Spoke id is not a name.
+  // from ("Uniswap v4 · Stable"); a raw Spoke id is not a name, nor is a slug (heroVenueLabel skips Sepolia's Hub
+  // label "ethereum", so the Spoke's name from its markets shows).
   const identity = {
     venueLabel: heroVenueLabel(
       detail.row?.contextLabel,
@@ -107,7 +108,10 @@ export function AssetHero(props: Props) {
 
 function AssetHeroView({ detail, leading, actions, className, hideIdentity = false }: Props) {
   const { t } = useTranslation()
-  const metricTabs = React.useMemo(() => [t("Deposited"), t("Borrowed"), t("Utilization")], [t])
+  // One Spoke's page, its own three figures (Josue, 22 Dec): what its users borrowed, its draw cap (what the Hub lets it
+  // borrow: borrowed + what it can still draw) and its utilization (borrowed ÷ draw cap). They equal its row in the Hub
+  // asset's Spoke distribution. The Hub's totals are on the Hub asset's own page.
+  const metricTabs = React.useMemo(() => [t("Borrowed"), t("Draw cap"), t("Utilization")], [t])
   const [activeMetricTab, setActiveMetricTab] = React.useState(metricTabs[0])
   React.useEffect(() => {
     setActiveMetricTab(metricTabs[0])
@@ -117,9 +121,12 @@ function AssetHeroView({ detail, leading, actions, className, hideIdentity = fal
   // unseeded, so all three tabs agree with the live market size.
   const feed = React.useMemo(() => {
     const fallback = detail.heroFeed ?? getAssetHeroFeed(detail.id)
-    if (activeMetricTab === metricTabs[1]) {
+    if (activeMetricTab === metricTabs[0]) {
       return (
-        detail.heroBorrowedFeed ?? buildFeedFromRangeSeries(detail.heroMetric.series.borrow, "usdCompact", fallback)
+        detail.heroBorrowedFeed ??
+        (detail.heroMetric.series.borrow
+          ? buildFeedFromRangeSeries(detail.heroMetric.series.borrow, "usdCompact", fallback)
+          : fallback)
       )
     }
     if (activeMetricTab === metricTabs[2]) {
@@ -128,6 +135,7 @@ function AssetHeroView({ detail, leading, actions, className, hideIdentity = fal
         buildFeedFromRangeSeries(detail.heroMetric.series.utilization, "percent", fallback)
       )
     }
+    // metricTabs[1]: this Spoke's draw cap.
     return (
       detail.heroFeed ??
       buildFeedFromRangeSeries(detail.heroMetric.series.supply, "usdCompact", getAssetHeroFeed(detail.id))

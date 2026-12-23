@@ -33,7 +33,8 @@ describe("critical-path import guardrails", () => {
     // F1, V1: the preloaded variable font paints once at its weight, never swapped in late: an inline @font-face from
     // the stable /fonts path (lib/fonts/diatype.ts), with no next/font chunk a deploy race can leave missing.
     expect(layout).toContain("diatypeFontFaceCss")
-    expect(layout).toMatch(/rel="preload"\s+as="font"/)
+    expect(layout).toContain("<DiatypePreload />")
+    expect(read("app/lib/fonts/diatype-preload.tsx")).toMatch(/preload\(DIATYPE_FONT_URL, \{ as: "font"/)
     expect(read("app/lib/fonts/diatype.ts")).toMatch(/font-display:block/)
   })
 

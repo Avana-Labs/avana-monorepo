@@ -36,9 +36,24 @@ export const SWAP_ENGINE_ASSETS: readonly SwapEngineAsset[] = [
   { id: "aave", symbol: "AAVE", isLpToken: false, isSwapEnabled: true },
   { id: "usdt", symbol: "USDT", isLpToken: false, isSwapEnabled: true },
   { id: "weth", symbol: "WETH", isLpToken: false, isSwapEnabled: true },
-  // Metadata-only (dashboard / multiply collateral); not swap-routed — mirrors client catalog.
-  { id: "crvusd", symbol: "crvUSD", isLpToken: false, isSwapEnabled: false },
-  { id: "wsteth", symbol: "WSTETH", isLpToken: false, isSwapEnabled: false },
+  // The Borrow assets the tokens above do not cover (R2#15).
+  { id: "dai", symbol: "DAI", isLpToken: false, isSwapEnabled: true },
+  { id: "crvusd", symbol: "crvUSD", isLpToken: false, isSwapEnabled: true },
+  { id: "eurc", symbol: "EURC", isLpToken: false, isSwapEnabled: true },
+  { id: "cbbtc", symbol: "cbBTC", isLpToken: false, isSwapEnabled: true },
+  // The wallet's other tokens and Sepolia's routed ones (23 Dec).
+  { id: "uni", symbol: "UNI", isLpToken: false, isSwapEnabled: true },
+  { id: "cbeth", symbol: "cbETH", isLpToken: false, isSwapEnabled: true },
+  { id: "reth", symbol: "rETH", isLpToken: false, isSwapEnabled: true },
+  { id: "tbtc", symbol: "tBTC", isLpToken: false, isSwapEnabled: true },
+  { id: "usde", symbol: "USDe", isLpToken: false, isSwapEnabled: true },
+  { id: "usds", symbol: "USDS", isLpToken: false, isSwapEnabled: true },
+  { id: "arb", symbol: "ARB", isLpToken: false, isSwapEnabled: true },
+  { id: "steth", symbol: "stETH", isLpToken: false, isSwapEnabled: true },
+  { id: "frxusd", symbol: "frxUSD", isLpToken: false, isSwapEnabled: true },
+  { id: "aapl", symbol: "AAPL", isLpToken: false, isSwapEnabled: true },
+  { id: "nvda", symbol: "NVDA", isLpToken: false, isSwapEnabled: true },
+  { id: "wsteth", symbol: "wstETH", isLpToken: false, isSwapEnabled: true },
   { id: "eth-usdc-lp", symbol: "ETH/USDC LP", isLpToken: true, isSwapEnabled: false },
 ]
 
@@ -68,7 +83,15 @@ export function swapPriceImpactPct(amountUsd: number, multiplier = 1): number {
   return 0.5 * multiplier
 }
 
+/** ETH and WETH are the same asset: a swap between them is a 1:1 wrap or unwrap, never a pool trade. */
+export function isWrapPair(inputSymbol: string, outputSymbol: string): boolean {
+  const pair = [inputSymbol.toUpperCase(), outputSymbol.toUpperCase()].sort().join("/")
+  return pair === "ETH/WETH"
+}
+
 export type SwapQuoteMathInput = {
+  /** A wrap or unwrap (ETH <-> WETH): 1:1, no fee, no price impact. */
+  wrap?: boolean
   inputAmount: number
   inputPriceUsd: number
   outputPriceUsd: number
@@ -92,6 +115,20 @@ export type SwapQuoteMath = {
 
 /** The authoritative swap computation. Callers supply the resolved leg prices. */
 export function computeSwapQuoteMath(input: SwapQuoteMathInput): SwapQuoteMath {
+  if (input.wrap) {
+    const amount = Math.max(0, input.inputAmount)
+    return {
+      amountUsd: amount * input.inputPriceUsd,
+      grossOutputAmount: amount,
+      feeAmount: 0,
+      feeBps: 0,
+      priceImpactPct: 0,
+      estimatedOutputAmount: amount,
+      minimumOutputAmount: amount,
+      exchangeRate: amount > 0 ? 1 : 0,
+      networkFeeUsd: input.networkFeeUsd ?? SWAP_NETWORK_FEE_USD,
+    }
+  }
   const feeBps = input.feeBps ?? SWAP_FEE_BPS
   const networkFeeUsd = input.networkFeeUsd ?? SWAP_NETWORK_FEE_USD
   const amountUsd = input.inputAmount * input.inputPriceUsd

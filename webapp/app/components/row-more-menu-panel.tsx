@@ -1,29 +1,34 @@
 "use client"
 
-import { Fragment } from "react"
+import { Fragment, useEffect, useState } from "react"
+import { usePathname } from "next/navigation"
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
 import { ActionSheetLink } from "@/app/components/action-page/action-sheet-link"
 import { ActionIcon } from "@/app/components/action-icon"
-import { BookOpen, ChevronRight, MoreHorizontal } from "@/app/components/icons"
-import { SITE_LINKS } from "@/app/components/site-chrome/site-links"
+import { ArrowUpRight, Info, MoreHorizontal } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 
-import { ROW_MORE_TRIGGER, type RowMoreItem } from "@/app/components/row-more-menu"
+import { PRODUCT_INFO_LINKS, ROW_MORE_TRIGGER, type RowMoreItem, type RowMoreProduct } from "@/app/components/row-more-menu"
 
-/** Aave's menu panel: an opaque surface one step above the page, a hairline border, no fade. */
+/**
+ * The header language menu's look (Josue: "looks beautiful"): the page's own surface, a hairline border, no gray slab;
+ * it grows out of the ⋯ button.
+ */
 const PANEL =
-  "z-50 w-[248px] overflow-hidden rounded-xl border border-border/60 bg-popover py-1.5 text-popover-foreground shadow-[0_8px_24px_-6px_rgba(16,24,40,0.12),0_2px_6px_-2px_rgba(16,24,40,0.06)] dark:shadow-[0_8px_24px_-6px_rgba(0,0,0,0.5)]"
-/** Aave's menu row: 32px, plain weight, a thin outline icon 10px before the label, a soft hover fill. */
+  "menu-morph z-50 min-w-[208px] overflow-hidden rounded-xl border border-border bg-background p-1 text-foreground shadow-elev-2 dark:border-white/10"
+/** A row as the phone's Manage sheet: the action's icon, its name, a soft hover fill. */
 const ITEM =
-  "mx-1.5 flex min-h-8 cursor-pointer select-none items-center gap-2.5 rounded-md px-2.5 text-[14px] font-normal text-foreground/80 outline-none data-[highlighted]:bg-muted/60 data-[highlighted]:text-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground [&_svg]:[stroke-width:1.75]"
-const DIVIDER = "my-1.5 h-px bg-border/60"
+  "flex min-h-9 cursor-pointer select-none items-center gap-2.5 rounded-lg px-2.5 text-[14px] text-foreground outline-none transition-colors data-[highlighted]:bg-hover [&_svg]:size-4 [&_svg]:shrink-0"
+const ICON = "text-muted-foreground"
+const DIVIDER = "mx-1 my-1 h-px bg-border dark:bg-white/[0.07]"
 
 function ItemLink({ item }: { item: RowMoreItem }) {
   const body = (
     <>
-      <ActionIcon label={item.icon} />
+      <ActionIcon label={item.icon} className={ICON} />
       <span className="min-w-0 flex-1">{item.label}</span>
+      {item.external ? <ArrowUpRight aria-hidden="true" className={ICON} /> : null}
     </>
   )
   return (
@@ -43,21 +48,29 @@ function ItemLink({ item }: { item: RowMoreItem }) {
 export function RowMoreMenuPanel({
   items,
   label,
+  product = "home",
   className,
   defaultOpen,
 }: {
   items: readonly RowMoreItem[]
   label: string
+  product?: RowMoreProduct
   className?: string
   defaultOpen?: boolean
 }) {
   const { t } = useTranslation()
-  const pages = items.filter((item) => item.group === "navigate")
+  // Closed on any navigation: the page keeps its hidden previous route, and its open menu with it.
+  const [open, setOpen] = useState(Boolean(defaultOpen))
+  const pathname = usePathname()
+  const [openedOn] = useState(pathname)
+  useEffect(() => {
+    if (pathname !== openedOn) setOpen(false)
+  }, [pathname, openedOn])
   const actions = items.filter((item) => (item.group ?? "action") === "action")
-  const info = items.filter((item) => item.group === "info")
-  const sections = [pages, actions].filter((section) => section.length > 0)
+  const pages = items.filter((item) => item.group === "navigate")
+  const sections = [actions, pages].filter((section) => section.length > 0)
   return (
-    <DropdownMenuPrimitive.Root modal={false} defaultOpen={defaultOpen}>
+    <DropdownMenuPrimitive.Root modal={false} open={open} onOpenChange={setOpen}>
       <DropdownMenuPrimitive.Trigger asChild>
         <button
           type="button"
@@ -86,25 +99,13 @@ export function RowMoreMenuPanel({
             </Fragment>
           ))}
           <DropdownMenuPrimitive.Separator className={DIVIDER} />
-          <DropdownMenuPrimitive.Sub>
-            <DropdownMenuPrimitive.SubTrigger className={ITEM}>
+          <DropdownMenuPrimitive.Item asChild className={ITEM}>
+            <a href={PRODUCT_INFO_LINKS[product]} target="_blank" rel="noopener noreferrer" data-testid="row-more-info">
+              <Info aria-hidden="true" className={ICON} />
               <span className="flex-1">{t("More information")}</span>
-              <ChevronRight aria-hidden="true" />
-            </DropdownMenuPrimitive.SubTrigger>
-            <DropdownMenuPrimitive.Portal>
-              <DropdownMenuPrimitive.SubContent sideOffset={6} collisionPadding={12} className={cn(PANEL, "w-[208px]")}>
-                {info.map((item) => (
-                  <ItemLink key={`${item.icon}:${item.href}`} item={item} />
-                ))}
-                <DropdownMenuPrimitive.Item asChild className={ITEM}>
-                  <a href={SITE_LINKS.docs} target="_blank" rel="noopener noreferrer">
-                    <BookOpen aria-hidden="true" />
-                    <span className="flex-1">{t("Docs")}</span>
-                  </a>
-                </DropdownMenuPrimitive.Item>
-              </DropdownMenuPrimitive.SubContent>
-            </DropdownMenuPrimitive.Portal>
-          </DropdownMenuPrimitive.Sub>
+              <ArrowUpRight aria-hidden="true" className={ICON} />
+            </a>
+          </DropdownMenuPrimitive.Item>
         </DropdownMenuPrimitive.Content>
       </DropdownMenuPrimitive.Portal>
     </DropdownMenuPrimitive.Root>

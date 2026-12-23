@@ -19,6 +19,8 @@ export type LendMarket = {
   asset: LendAsset
   assetPriceUsd: number
   supplyApy: number
+  /** What borrowers' collateral risk premiums add to `supplyApy` (0..1): the Earn row's green "+X%" (ledger). */
+  riskPremiumApy?: number
   rewardsApy: number
   totalApy: number
   totalSupplied: number

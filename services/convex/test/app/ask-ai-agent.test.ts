@@ -3,11 +3,10 @@
 // Copyright (c) 2026 Avana Labs
 import { register as registerAgent } from "@convex-dev/agent/test"
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test"
-import { describe, expect, test } from "vitest"
+import { describe, expect, test, vi } from "vitest"
 import { api, internal } from "../../convex/_generated/api"
 import { convexTest } from "convex-test"
 import schema from "../../convex/schema"
-import { ASK_AI_CONFIG } from "../../convex/lib/askAI/config"
 
 const modules = import.meta.glob("../../convex/**/*.*s")
 
@@ -84,7 +83,7 @@ describe("Ask AI generated-turn lifecycle", () => {
     await t.mutation(internal.askAI.completeGeneratedTurn, {
       turnId: turn.turnId,
       assistantMessageId: "message:late-timeout",
-      model: "gpt-5.6-luna",
+      model: "gpt-6-luna",
       usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
     })
 
@@ -167,7 +166,7 @@ describe("Ask AI generated-turn lifecycle", () => {
     await t.mutation(internal.askAI.completeGeneratedTurn, {
       turnId: turn.turnId,
       assistantMessageId: "message:rich",
-      model: "gpt-5.6-luna",
+      model: "gpt-6-luna",
       usage: { inputTokens: 5, outputTokens: 7, totalTokens: 12 },
       richParts: {
         sources: [{ domain: "avana", title: "Docs", locator: "L1" }],
@@ -197,7 +196,7 @@ describe("Ask AI generated-turn lifecycle", () => {
         ownerSubject,
         threadId: "thread-usage",
         messageId: "message-usage",
-        model: "gpt-5.6-luna",
+        model: "gpt-6-luna",
         provider: "openai",
         inputTokens: 120,
         outputTokens: 30,
@@ -206,10 +205,49 @@ describe("Ask AI generated-turn lifecycle", () => {
       })
     })
 
-    await expect(t.withIdentity({ subject: ownerSubject }).query(api.askAI.quota, {})).resolves.toMatchObject({
-      tokensUsed: 150,
-      tokenLimit: ASK_AI_CONFIG.limits.dailyTokenBudget,
-      tokensRemaining: ASK_AI_CONFIG.limits.dailyTokenBudget - 150,
+    // Tokens are tracked for cost only: no token limit is reported or enforced (Josue, 23 Dec 2026).
+    const quota = await t.withIdentity({ subject: ownerSubject }).query(api.askAI.quota, {})
+    expect(quota).toMatchObject({ tokensUsed: 150 })
+    expect(quota).not.toHaveProperty("tokenLimit")
+    expect(quota).not.toHaveProperty("tokensRemaining")
+  })
+
+  test("reads yesterday's message count as a full day, its reset the next one ahead (23 Dec: '1 left' after the reset)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    try {
+      const t = askAITest()
+      const owner = t.withIdentity({ subject: "ask-guest:quota-window" })
+      vi.setSystemTime(Date.UTC(2026, 11, 22, 20, 0))
+      const thread = await owner.mutation(api.askAI.create, {})
+      await owner.mutation(api.askAI.enqueueTurn, { threadId: thread.threadId, prompt: "Yesterday", clientRequestId: "quota-y" })
+      expect((await owner.query(api.askAI.quota, {})).used).toBe(1)
+      const now = Date.UTC(2026, 11, 23, 1, 33)
+      vi.setSystemTime(now)
+      const quota = await owner.query(api.askAI.quota, {})
+      expect(quota.used).toBe(0)
+      expect(quota.resetsAt).toBe(Date.UTC(2026, 11, 24, 0, 0))
+      expect(quota.resetsAt).toBeGreaterThan(now)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  test("lists each network's own chats, and never drops one", async () => {
+    const t = askAITest()
+    const owner = t.withIdentity({ subject: "ask-guest:networks" })
+    const sandbox = await owner.mutation(api.askAI.create, { network: "sandbox" })
+    const sepolia = await owner.mutation(api.askAI.create, { network: "sepolia" })
+    // A chat from before chats carried a network: a guest's stays on Sandbox.
+    await t.run(async (ctx) => {
+      await ctx.db.insert("askAIThreads", { threadId: "legacy", ownerSubject: "ask-guest:networks", title: "Old", status: "active", createdAt: 1, updatedAt: 1 })
     })
+    const page = { numItems: 10, cursor: null }
+    const ids = async (network?: "sandbox" | "sepolia") =>
+      (await owner.query(api.askAI.listPage, { status: "active", paginationOpts: page, ...(network ? { network } : {}) })).page
+        .map((row) => row.threadId)
+        .sort()
+    expect(await ids("sandbox")).toEqual([sandbox.threadId, "legacy"].sort())
+    expect(await ids("sepolia")).toEqual([sepolia.threadId])
+    expect(await ids()).toEqual([sandbox.threadId, sepolia.threadId, "legacy"].sort())
   })
 })

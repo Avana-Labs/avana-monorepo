@@ -18,6 +18,8 @@ export const STATUS_LINES = {
   // The market can't act (state 6): the button is disabled.
   depositsPaused: "Deposits paused",
   withdrawalsPaused: "Withdrawals paused",
+  // A frozen band (no new pledge, borrow or loop; exits still work).
+  marketFrozen: "Market frozen",
   noPrice: "No {symbol} price",
 
   // Nothing eligible (state 7): the button does the next step. Since C29 no action card shows one of these over a
@@ -49,6 +51,10 @@ export const STATUS_LINES = {
   aboveMaximum: "Maximum {amount}",
   keepGasReserve: "Keep {amount} ETH",
   insufficient: "Insufficient {symbol}",
+  // An Earn withdrawal over what is deposited, and an amount under a cent (R1#9, 23 Dec 2026).
+  exceedsDeposit: "Exceeds deposit",
+  // One wording on every action (P11: "Below minimum", "Too small" and "Unavailable" for the same dust amount).
+  amountBelowMinimum: "Amount too small",
   unpledgedLp: "Unpledged LP · {value}",
   sameToken: "Same token",
   depositedInLend: "Deposited in Lend",

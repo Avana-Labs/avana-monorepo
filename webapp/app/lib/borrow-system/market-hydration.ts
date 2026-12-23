@@ -12,6 +12,9 @@ import { getTokenIconMeta } from "@/app/lib/token-icons"
 import { chainName } from "@/app/lib/chains"
 import { withDebtReserveFixture, withPoolFixture } from "@/app/lib/market-fixtures"
 import { assetIdSymbol, titleIconUrl } from "@/app/lib/detail-page/title-icon"
+import { marketTokenName } from "@/app/lib/markets/token-names"
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
+import { borrowSpokeName } from "@/app/lib/borrow-market-rows"
 
 /**
  * One Borrow row from services/convex `markets.listMarketSnapshots`: a collateral market
@@ -117,12 +120,8 @@ function category(value: string | undefined, symbol: string): BorrowAssetRecord[
   return "crypto"
 }
 
-/**
- * A CDP Spoke's name as Borrow writes it. The listing names the Spokes of the pools whose hook sets their fee after the
- * Loop product ("Uniswap v4 Loop Stable"), which says nothing on Borrow; what tells such a pool from the plain pool of
- * the same pair is its fee: "Uniswap v4 Dynamic Stable".
- */
-export const borrowSpokeName = (name: string): string => name.trim().replace(/\bLoop\b/, "Dynamic")
+/** A CDP Spoke's name as Borrow writes it (`borrowSpokeName`, kept beside the Borrow section titles). */
+export { borrowSpokeName }
 
 /** A collateral market as services/convex reports it. Fields it does not report stay empty. */
 export function borrowMarketFromSnapshot(
@@ -165,7 +164,7 @@ export function borrowMarketFromSnapshot(
     },
     snapshot: {
       lpTokenPriceUsd6: usd6(snap.lpPriceUsd),
-      feeApyWad: wadFromPct(snap.supplyApyPct),
+      feeApyWad: wadFromPct(aprToApyPct(snap.supplyApyPct)),
       totalLiquidityUsd6: usd6(snap.tvlUsd),
       totalBorrowedUsd6: usd6(snap.borrowedUsd),
       availableUsd6: usd6(snap.availableUsd),
@@ -209,7 +208,7 @@ export function borrowAssetFromSnapshot(
     contextLabel: snap.hubLabel ?? snap.venueLabel ?? "",
     symbol,
     display: {
-      name: snap.name?.trim() || symbol,
+      name: marketTokenName(symbol, snap.name),
       subtitle: snap.hubLabel ?? "",
       chain: chainLabel(snap.chainId),
       category: category(snap.category, symbol),

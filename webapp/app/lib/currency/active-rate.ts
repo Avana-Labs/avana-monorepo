@@ -76,8 +76,11 @@ export function toActive(usdValue: number): number {
  * "$-0.00"). Shared by every USD formatter so negative handling is uniform.
  */
 export function withCurrencySymbol(value: number, formattedAbs: string): string {
-  const negative = value < 0 && Number(formattedAbs) !== 0
-  return `${negative ? "-" : ""}${active.symbol}${formattedAbs}`
+  // Any non-zero digit, in any locale's separators ("0,00" in German is zero; Number() would read NaN).
+  const negative = value < 0 && /[1-9]/.test(formattedAbs)
+  const text = `${negative ? "-" : ""}${active.symbol}${formattedAbs}`
+  // Arabic: held left to right, never "$5-" or "7.4M$" (locale-digits bidiFigure; inlined, as that module reads this one).
+  return getActiveLocale().startsWith("ar") ? `\u2066${text}\u2069` : text
 }
 
 /**

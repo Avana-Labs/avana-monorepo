@@ -27,10 +27,10 @@ export function HomeWorkspaceCard({
 
   return (
     <section className="flex min-h-[calc(100dvh-4rem)] justify-center px-4 pb-12 pt-14 md:pb-16 md:pt-14 lg:min-h-[calc(100dvh-5rem)] lg:pt-[128px]">
-      <div className="w-full max-w-[480px] lg:max-w-[460px]" data-testid="home-workspace-card">
-        <div className="relative flex items-center justify-between gap-2">
+      <div className="w-full max-w-[480px] lg:max-w-[460px]" data-testid="home-workspace-card" data-wave-surface="">
+        <div className="flex items-center justify-between gap-3">
           <ActionWorkspaceTabs
-            className="flex-1"
+            className="min-w-0 flex-1"
             items={HOME_MODE_ITEMS.map((item) => ({ id: item.value, label: item.label }))}
             value={mode}
             onChange={(value) => onModeChange(value as HomeMode)}
@@ -38,9 +38,10 @@ export function HomeWorkspaceCard({
             withIcons
             revealLabels
           />
-          {/* Above the row on a phone: beside it, it covered the fifth tab at 375 px (SM-1). */}
-          <div className="absolute bottom-full right-0 mb-2 sm:static sm:mb-0">
-            <NetworkBadge size="compact" />
+          {/* On the tab row at every width; the tabs take what is left (SM-1: it must not cover the fifth tab).
+              On a phone it drops its icon so the five tabs and the badge fit with a clear gap. */}
+          <div className="shrink-0">
+            <NetworkBadge size="compact" iconOnPhone={false} />
           </div>
         </div>
 

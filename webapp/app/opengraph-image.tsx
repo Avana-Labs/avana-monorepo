@@ -57,6 +57,7 @@ export default async function OpengraphImage() {
       />
 
       {/* Real mark as a large atmospheric anchor (matches header BrandIcon). */}
+      {/* eslint-disable-next-line @next/next/no-img-element -- the share image renders through next/og, which takes <img> only. */}
       <img
         src={icon}
         width={620}
@@ -83,6 +84,7 @@ export default async function OpengraphImage() {
         }}
       >
         {/* Real wordmark — same asset as the product header. */}
+        {/* eslint-disable-next-line @next/next/no-img-element -- next/og takes <img> only. */}
         <img src={wordmark} width={200} height={78} alt="Avana" style={{ objectFit: "contain" }} />
 
         <div style={{ display: "flex", flexDirection: "column", gap: 22, maxWidth: 760 }}>

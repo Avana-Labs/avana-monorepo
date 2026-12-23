@@ -20,12 +20,15 @@ vi.mock("@/app/components/action-page/responsive-lend-action", () => ({
 vi.mock("@/app/components/action-page/responsive-borrow-action", () => ({
   ResponsiveBorrowAction: ({ kind }: { kind: string }) => <div data-testid={`borrow-${kind}`} />,
 }))
-vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({ useBorrowSessionContextOptional: () => null }))
+vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({
+  useBorrowSessionContextOptional: () => null,
+  useOptionalAvanaSessions: () => null,
+}))
 vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useSiweAuth: () => ({ authedWallet: null, isSignedIn: false }) }))
 vi.mock("@/app/lib/currency/use-currency", () => ({ useCurrency: () => ({ compact: (v: number) => `$${v}` }) }))
 
 import { MarketSidebar } from "@/app/loop/_detail/sidebars/MarketSidebar"
-import { LendSidebar } from "@/app/lend/_detail/sidebars/LendSidebar"
+import { LendSidebar } from "@/app/earn/_detail/sidebars/LendSidebar"
 import { PoolBorrowSidebar } from "@/app/borrow/_detail/sidebars/PoolBorrowSidebar"
 import { AssetTokenSidebar } from "@/app/borrow/_detail/sidebars/AssetTokenSidebar"
 
@@ -113,8 +116,10 @@ describe("Swap tab prefill", () => {
 
   it("buys a single asset, and leaves a token the Swap form does not trade to its default", () => {
     expect(swapPrefill(["GHO"])).toEqual({ to: "gho" })
-    expect(swapPrefill(["cbBTC"])).toEqual({})
-    expect(swapPrefill(["cbBTC", "USDC"])).toEqual({ to: "usdc" })
+    // cbBTC trades since R2#15 (23 Dec: every borrowable token is on the Buy list); a token it never lists (PEPE) still does not.
+    expect(swapPrefill(["cbBTC"])).toEqual({ to: "cbbtc" })
+    expect(swapPrefill(["PEPE"])).toEqual({})
+    expect(swapPrefill(["PEPE", "USDC"])).toEqual({ to: "usdc" })
     expect(swapAssetIdForSymbol("ETH-USDC-LP")).toBeUndefined()
   })
 })
@@ -124,7 +129,7 @@ describe("Swap tab bundle", () => {
   it("loads the Swap form only when the tab opens", () => {
     for (const file of [
       "app/loop/_detail/sidebars/MarketSidebar.tsx",
-      "app/lend/_detail/sidebars/LendSidebar.tsx",
+      "app/earn/_detail/sidebars/LendSidebar.tsx",
       "app/borrow/_detail/sidebars/AssetTokenSidebar.tsx",
     ]) {
       const source = readFileSync(resolve(__dirname, "../../../..", file), "utf8")

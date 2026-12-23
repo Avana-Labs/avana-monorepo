@@ -92,13 +92,13 @@ function renderLoopTab() {
 
 // lp-row-final: the Loop tab's loops in the Portfolio's LP table, sharing Borrow's row, card, bar and sentence.
 describe("Portfolio 2 Loop tab", () => {
-  it("lists every loop under Asset, Collateral and Net APY, riskiest first, with no group card", () => {
+  it("lists every loop under Asset, Collateral, Net APY and Health, riskiest first, with no group card", () => {
     renderLoopTab()
     const tables = screen.getAllByRole("table")
     expect(tables).toHaveLength(1)
     expect(screen.queryByRole("button", { name: "Collapse" })).toBeNull()
     const headers = within(tables[0]!).getAllByRole("columnheader").map((cell) => cell.textContent)
-    expect(headers).toEqual(["Asset", "Collateral", "Net APY", "Quick actions"])
+    expect(headers).toEqual(["Asset", "Collateral", "Net APY", "Health", "Quick actions"])
     const rows = screen.getAllByTestId("portfolio2-account-row")
     expect(rows).toHaveLength(2)
     // Riskiest first: health 1.80 before 2.70.
@@ -110,10 +110,14 @@ describe("Portfolio 2 Loop tab", () => {
     expect(asset.textContent).toContain("Loop")
     expect(within(asset).getByTestId("portfolio2-venue-icon")).toBeTruthy()
     expect(within(rows[0]!).getByText("$10,000.00")).toBeTruthy()
-    expect(within(rows[0]!).getByText("Debt $5,000")).toBeTruthy()
+    expect(within(rows[0]!).getByText("Debt $5,000.00")).toBeTruthy()
     expect(within(rows[0]!).getByText("18.40%")).toBeTruthy()
-    expect(within(rows[0]!).getByText("at 2.0×")).toBeTruthy()
-    expect(rows[0]).not.toHaveTextContent("Fee APR")
+    expect(within(rows[0]!).getByText("at 2.00×")).toBeTruthy()
+    // Review 22 Dec: the row's health, so the tab's Lowest health factor can be traced to it (it gives way at lg).
+    expect(within(rows[0]!).getByText("1.80")).toBeTruthy()
+    const healthHeader = within(tables[0]!).getByRole("columnheader", { name: "Health" })
+    expect(healthHeader.className).toContain("lg:max-xl:hidden")
+    expect(rows[0]).not.toHaveTextContent("Fee APY")
   })
 
   it("ends each loop row on one Loop button and its menu; its card repeats no action", () => {
@@ -147,11 +151,11 @@ describe("Portfolio 2 Loop tab", () => {
     const card = screen.getByTestId("portfolio2-lp-card")
     const cell = (label: string) => within(card).getByText(label).closest("div")!.querySelector("dd")!
     expect(cell("Health").textContent).toBe("1.80Moderate")
-    expect(cell("Leverage").textContent).toBe("2.0×")
+    expect(cell("Leverage").textContent).toBe("2.00×")
     // $5,000 of the $9,000 limit.
-    expect(cell("Used").textContent).toBe("$5,00055.6%")
-    expect(cell("Fee APR").textContent).toBe("+0.79%")
-    expect(cell("Borrow APR").textContent).toBe("\u22125.00%")
+    expect(cell("Used").textContent).toBe("$5,000.0055.6%")
+    expect(cell("Fee APY").textContent).toBe("+0.79%")
+    expect(cell("Borrow APY").textContent).toBe("\u22125.00%")
     // No threshold reported: the bar draws no tick, and the legend says so with a dash.
     expect(within(card).queryByTestId("portfolio2-lp-bar-tick")).toBeNull()
     expect(card).toHaveTextContent("Liquidation at —")

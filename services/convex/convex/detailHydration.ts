@@ -14,7 +14,7 @@ import { readRiskModuleFactors, withRiskModule } from "./lib/riskModule.ts";
 
 const args = { slug: v.string() };
 
-/** `/lend/markets/[slug]`: one Hub asset. */
+/** `/earn/assets/[slug]`: one Hub asset. */
 export const getLendDetail = query({
   args,
   handler: async (ctx, { slug }) => {
@@ -33,12 +33,13 @@ export const getLendDetail = query({
   },
 });
 
-/** `/borrow/pool/[slug]`: one collateral market. */
+/** `/borrow/collateral/[slug]`: one collateral market. */
 export const getBorrowPoolDetail = query({
   args,
   handler: async (ctx, { slug }) => {
     const w = await loadDetailWorld(ctx, "pool", slug);
-    const market = await ctx.db.query("markets").withIndex("by_slug", (q) => q.eq("slug", slug)).unique();
+    // The same row loadDetailWorld opened: the oldest of a slug two chains share.
+    const market = await ctx.db.query("markets").withIndex("by_slug", (q) => q.eq("slug", slug)).first();
     const pairStats = w.markets[0] ? await readPoolKeyStats(ctx, w, w.markets[0]) : null;
     // The grid is the pair's; the Risk Module's depth row reads the opened pool's own debt against its own liquidity.
     const { poolBorrowedUsd, ...keyStats } = pairStats ?? { poolBorrowedUsd: 0 };

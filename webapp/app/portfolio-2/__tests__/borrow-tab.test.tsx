@@ -1,9 +1,9 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
 import type { DebtRowContext, SupplyRowContext } from "@/app/lib/data/borrow-position-types"
 import { groupBorrowAccountsBySpoke, type MarketPlacement } from "../borrow-groups"
-import { BorrowTab } from "../tabs/borrow-tab"
+import { BorrowTab, borrowTabTotals } from "../tabs/borrow-tab"
 import { GroupTitle } from "../tabs/group-primitives"
 
 afterEach(cleanup)
@@ -113,7 +113,7 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(rows).toHaveLength(3)
     expect(rows[0]).toHaveTextContent("WETH / USDC")
     // Fee APR moved into the card.
-    expect(rows[0]).not.toHaveTextContent("Fee APR")
+    expect(rows[0]).not.toHaveTextContent("Fee APY")
   })
 
   // Exactly two lines, never cut: the pair alone, then the venue's logo and the pool's kind.
@@ -127,8 +127,9 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(lines[1]!.textContent).toBe("v3 · 0.30%")
     expect(within(lines[1] as HTMLElement).getByTestId("portfolio2-venue-icon")).toBeTruthy()
     for (const line of lines) {
-      expect(line.className).toContain("whitespace-nowrap")
-      expect(line.className).not.toMatch(/truncate|break-words/)
+      // One line each: never wrapped; cut with an ellipsis only where the rail leaves too little room (22 Dec review).
+      expect(line.className).toMatch(/whitespace-nowrap|truncate/)
+      expect(line.className).not.toMatch(/break-words/)
     }
   })
 
@@ -136,7 +137,7 @@ describe("Portfolio 2 Borrow tab", () => {
   it("captions the collateral with what is left to borrow under its collateral factor", () => {
     renderBorrowTab()
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
-    const caption = within(row).getByText("$3,868 available")
+    const caption = within(row).getByText("$3,868.00 available")
     expect(caption.className).not.toContain("truncate")
     expect(within(row).getByText("$18,240.00")).toBeTruthy()
     expect(within(row).getByText("$8,900.00")).toBeTruthy()
@@ -185,17 +186,18 @@ describe("Portfolio 2 Borrow tab", () => {
   })
 
   // $18,240 collateral, 70% collateral factor, 80% liquidation threshold, $8,900 GHO debt at 5%, 10% fee APR.
-  it("fills the card: health, collateral factor, used, fee and borrow APR, the bar and the year's sentence", () => {
+  it("fills the card: health, collateral factor, used, fee and borrow APY, the bar and the year's sentence", () => {
     renderBorrowTab()
     fireEvent.click(screen.getAllByTestId("portfolio2-account-row")[0]!)
     const card = screen.getByTestId("portfolio2-lp-card")
     const cell = (label: string) => within(card).getByText(label).closest("div")!.querySelector("dd")!
     expect(cell("Health").textContent).toBe("1.74Watch")
-    expect(cell("Collateral factor").textContent).toBe("70%")
+    expect(cell("Max LTV").textContent).toBe("70%")
     // $8,900 of the $12,768 limit: 69.7%.
-    expect(cell("Used").textContent).toBe("$8,90069.7%")
-    expect(cell("Fee APR").textContent).toBe("+10.00%")
-    expect(cell("Borrow APR").textContent).toBe("\u22125.00%")
+    expect(cell("Used").textContent).toBe("$8,900.0069.7%")
+    expect(cell("Fee APY").textContent).toBe("+10.00%")
+    // The rate as the APY every page quotes (22 Dec QA): 5% APR compounds to 5.13%; the sentence stays on the APR.
+    expect(cell("Borrow APY").textContent).toBe("\u22125.13%")
     // The bar runs to the 80% threshold: debt is 48.8% of the collateral, 60.99% of the scale; the tick at 70/80.
     expect((within(card).getByTestId("portfolio2-lp-bar-fill") as HTMLElement).style.width).toBe("60.99%")
     expect((within(card).getByTestId("portfolio2-lp-bar-tick") as HTMLElement).style.left).toBe("87.5%")
@@ -205,11 +207,33 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(card).toHaveTextContent("Liquidation at 80%")
     // $18,240 × 10% = $1,824 earned, $8,900 × 5% = $445 paid: net 7.56% of the collateral.
     expect(within(card).getByTestId("portfolio2-lp-summary").textContent).toBe(
-      "Each year you earn $1,824 in fees and pay $445.00 in interest: net +7.56% on your collateral.",
+      "Each year you earn $1,824.00 in fees and pay $445.00 in interest: net +7.56% on your collateral.",
     )
   })
 
-  it("greys an account's quoted borrow APR and drops the interest from its sentence when it owes nothing", () => {
+  // $8,900 at 5% is $445 a year, $1.22 a day; the three debts ($15,900) add $795 a year, $2.18 a day.
+  it("counts each debt and the total up live at the borrow APY, with today's interest under the debt as a cost", () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 22, 12, 0, 0), toFake: ["Date", "requestAnimationFrame", "cancelAnimationFrame"] })
+    try {
+      renderBorrowTab()
+      const row = screen.getAllByTestId("portfolio2-account-row")[0]!
+      expect(within(row).getByText("$8,900.00")).toBeTruthy()
+      expect(screen.getByText("$15,900.00")).toBeTruthy()
+      const today = within(row).getByText(/today$/)
+      expect(today.textContent).toMatch(/^\+\$\d\.\d{2} today$/)
+      expect(today.querySelector("span")!.className).toContain("text-orange-600")
+      act(() => {
+        vi.setSystemTime(new Date(2026, 11, 23, 12, 0, 0))
+        vi.advanceTimersByTime(100)
+      })
+      expect(within(row).getByText("$8,901.22")).toBeTruthy()
+      expect(screen.getByText("$15,902.18")).toBeTruthy()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("greys an account's quoted borrow APY and drops the interest from its sentence when it owes nothing", () => {
     const groups = groupBorrowAccountsBySpoke([supply("c", 18_240, Infinity, 0)], [], (id) => placements[id])
     groups[0]!.accounts[0]!.quoteBorrowAprPct = 4.85
     render(
@@ -219,16 +243,37 @@ describe("Portfolio 2 Borrow tab", () => {
     )
     fireEvent.click(screen.getAllByTestId("portfolio2-account-row")[0]!)
     const card = screen.getByTestId("portfolio2-lp-card")
-    const borrowApr = within(card).getByText("Borrow APR").closest("div")!.querySelector("dd")!
-    expect(borrowApr.textContent).toBe("4.85%")
+    const borrowApr = within(card).getByText("Borrow APY").closest("div")!.querySelector("dd")!
+    expect(borrowApr.textContent).toBe("4.97%")
     expect(borrowApr.querySelector("span")!.className).toContain("text-muted-foreground")
     expect(within(card).getByText("Health").closest("div")!.textContent).toContain("Safe")
     expect(within(card).getByTestId("portfolio2-lp-summary").textContent).toBe(
-      "Each year you earn $1,824 in fees, with no interest to pay.",
+      "Each year you earn $1,824.00 in fees, with no interest to pay.",
     )
     expect(within(card).queryByRole("link", { name: "Repay" })).toBeNull()
   })
 
+})
+
+// Review 22 Dec: "Total debt $125,000" and Health 1.80 beside rows that owed nothing were the Loop tab's loop.
+describe("borrowTabTotals", () => {
+  const groups = () => groupBorrowAccountsBySpoke([supply("c", 18_240, Infinity, 0)], [], (id) => placements[id])
+
+  it("counts the Borrow accounts only: no debt and no health factor without a Borrow loan", () => {
+    const totals = borrowTabTotals(groups())
+    expect(totals.borrowedUsd).toBe(0)
+    expect(totals.lowestHealthFactor).toBeNull()
+    expect(totals.collateralUsd).toBe(18_240)
+  })
+
+  it("shows no second line under Total debt (Josue, 22 Dec)", () => {
+    render(
+      <DisplayPreferencesProvider>
+        <BorrowTab groups={groups()} loaded />
+      </DisplayPreferencesProvider>,
+    )
+    expect(screen.queryByTestId("tab-stat-caption")).toBeNull()
+  })
 })
 
 describe("GroupTitle", () => {

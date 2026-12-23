@@ -24,7 +24,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
-  usePathname: () => "/borrow/markets/uni-v3-weth-usdc",
+  usePathname: () => "/borrow/collateral/uni-v3-weth-usdc",
   useSearchParams: () => new URLSearchParams(),
 }))
 vi.mock("@/app/lib/avana-session/avana-sessions-provider", () => ({
@@ -136,7 +136,7 @@ const listing = vi.fn(async (query: unknown) =>
 
 function renderPledge() {
   return render(
-    <BorrowActionPageClient kind="supply" embedded sidebar initialMarketId={SLUG} closeHref={`/borrow/markets/${SLUG}`} />,
+    <BorrowActionPageClient kind="supply" embedded sidebar initialMarketId={SLUG} closeHref={`/borrow/collateral/${SLUG}`} />,
   )
 }
 
@@ -273,7 +273,7 @@ describe("Pledge before the wallet's LP is read", () => {
 describe("Remove collateral", () => {
   it("starts at 0%, not the whole pledged position", async () => {
     state.session = sessionWith({ pledged: true })
-    render(<BorrowActionPageClient kind="remove" embedded sidebar initialMarketId={SLUG} closeHref={`/borrow/markets/${SLUG}`} />)
+    render(<BorrowActionPageClient kind="remove" embedded sidebar initialMarketId={SLUG} closeHref={`/borrow/collateral/${SLUG}`} />)
     await act(async () => undefined)
 
     expect(screen.getByTestId("action-leverage-thumb")).toHaveTextContent("0%")
@@ -287,13 +287,13 @@ describe("Remove collateral", () => {
     const first = account.collateralPositions[0]!
     account.collateralPositions = [first, { ...first, id: "position-2", positionKey: `0x${"0".repeat(63)}2` }]
     state.session = session
-    render(<BorrowActionPageClient kind="remove" embedded sidebar initialMarketId={SLUG} closeHref={`/borrow/markets/${SLUG}`} />)
+    render(<BorrowActionPageClient kind="remove" embedded sidebar initialMarketId={SLUG} closeHref={`/borrow/collateral/${SLUG}`} />)
     await act(async () => undefined)
 
     expect(screen.queryByText("Multiple positions")).toBeNull()
     expect(screen.getByRole("link", { name: "Remove LP" })).toHaveAttribute(
       "href",
-      `/actions/borrow/remove?market=${SLUG}&return=${encodeURIComponent(`/borrow/markets/${SLUG}`)}`,
+      `/actions/borrow/remove?market=${SLUG}&return=${encodeURIComponent(`/borrow/collateral/${SLUG}`)}`,
     )
   })
 })
@@ -376,11 +376,37 @@ describe("Borrow in an Ask AI card with nothing pledged", () => {
 
     const button = await screen.findByTestId("action-footer-primary")
     await waitFor(() => expect(button).toHaveAttribute("data-look", "ready"))
-    expect(screen.queryByText("Select a pool")).toBeNull()
+    expect(button).not.toHaveTextContent("Select pool")
     expect(screen.queryByRole("link", { name: "Pledge LP" })).toBeNull()
     expect(within(screen.getByTestId("action-amount-card")).getByRole("textbox")).toHaveValue("10")
     expect(createIntent).toHaveBeenLastCalledWith(
       expect.objectContaining({ type: "borrow", marketId, pledgeLpUsd6: 2_000_000_000n }),
+    )
+  })
+
+  it("pledges the LP the question named in the borrow's batch, even with other LPs pledged (22 Dec localhost)", async () => {
+    state.mode = "sandbox"
+    const borrowState = sandboxBorrowState()
+    const account = borrowState.accounts[state.wallet]!
+    expect(account.collateralPositions.length).toBeGreaterThan(0)
+    const pledgedIds = new Set(account.collateralPositions.map((position) => position.marketId))
+    const named = Object.keys(borrowState.markets).find(
+      (id) => !pledgedIds.has(id) && borrowState.markets[id]!.relations.supportedBorrowAssetIds.length > 0,
+    )!
+    const assetId = borrowState.markets[named]!.relations.supportedBorrowAssetIds[0]!
+    borrowState.accounts[state.wallet] = { ...account, debtPositions: [], walletLpBalancesUsd6: { [named]: 2_000_000_000n } }
+    const session = sandboxSession(borrowState)
+    const createIntent = vi.spyOn(session, "createIntent")
+    state.session = session
+    render(
+      <BorrowActionPageClient kind="borrow" embedded pledgeInPlace closeHref="/ask" initialMarketId={named} initialAssetId={assetId} initialAmount="10" />,
+    )
+
+    const button = await screen.findByTestId("action-footer-primary")
+    await waitFor(() => expect(button).toHaveAttribute("data-look", "ready"))
+    expect(screen.queryByRole("link", { name: "Pledge LP" })).toBeNull()
+    expect(createIntent).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: "borrow", marketId: named, pledgeLpUsd6: 2_000_000_000n }),
     )
   })
 })
@@ -425,7 +451,7 @@ describe("Borrow asset picker (M22)", () => {
     await act(async () => undefined)
 
     // The same rows in the same order; the rate and liquidity on each row update once the wallet's accounts land.
-    const asset = (row: string) => row.replace(/\d+\.\d+% APR.*$/, "")
+    const asset = (row: string) => row.replace(/\d+\.\d+% APY.*$/, "")
     expect(pickerRows().map(asset)).toEqual(before.map(asset))
   })
 

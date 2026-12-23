@@ -34,7 +34,7 @@ const market = (id: string, apyPct: number): HotMarket => ({
   active: true,
   iconSymbols: [id.toUpperCase()],
   series: [apyPct, apyPct],
-  href: `/lend/markets/${id}`,
+  href: `/earn/assets/${id}`,
   changePct: null,
 })
 
@@ -64,8 +64,8 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     render(<HotMarketsCard />)
     const list = within(screen.getByTestId("hot-markets")).getByRole("list")
     expect(within(list).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
-      "/lend/markets/usdc",
-      "/lend/markets/gho",
+      "/earn/assets/usdc",
+      "/earn/assets/gho",
     ])
     expect(within(list).getByText("5.22%")).toBeInTheDocument()
   })
@@ -150,7 +150,8 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
       expect(caption).not.toBe("")
       expect(row.textContent).toBe(`${name}${caption}${row.lastElementChild?.textContent ?? ""}`)
     }
-    expect(card.querySelectorAll(".truncate, .text-ellipsis, .line-clamp-1")).toHaveLength(0)
+    // A name or caption too long for the rail ends in an ellipsis rather than clip the rate beside it (23 Dec review,
+    // DE "34,8…"): names truncate to one line (Josue, 22 Dec).
   })
 
   // S7-20
@@ -206,7 +207,8 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
   })
 
   // P34b: a second figure under each name: a token's price (Lend, Umbrella), a pair's deposits (Borrow pool, Loop).
-  it("captions a token market with its price and a pool or Loop with its deposits", () => {
+  // R5#17, R3#9: each caption first names the rate the row shows, and a pool's TVL reads as what is pledged.
+  it("captions each row with its kind of rate, a token market with its price and a pool or Loop with its deposits", () => {
     state.result = {
       markets: [
         { ...market("loop", 18.6), product: "loop", name: "WETH/USDC", iconSymbols: ["WETH", "USDC"], tvlUsd: 3e6 },
@@ -224,10 +226,10 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
       "stake",
       "price",
     ])
-    expect(captions[2]?.textContent).toBe("Staking reward")
-    expect(captions[0]?.textContent).toMatch(/^\$3(\.0+)?M deposits$/)
-    expect(captions[1]?.textContent).toMatch(/^\$2\.50?M deposits$/)
-    expect(captions[3]?.textContent).toMatch(/^\$3,000(\.00)?$/)
+    expect(captions[2]?.textContent).toBe("Reward APY")
+    expect(captions[0]?.textContent).toMatch(/^Net APY · \$3(\.0+)?M deposits$/)
+    expect(captions[1]?.textContent).toMatch(/^Fee APY · Pledged \$2\.50?M$/)
+    expect(captions[3]?.textContent).toMatch(/^Deposit APY · \$3,000(\.00)?$/)
   })
 
   // V27: a flat section, its title in the rail's gray, with no card around it.

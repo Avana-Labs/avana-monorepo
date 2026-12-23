@@ -4,13 +4,16 @@ import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { safeInternalHref } from "@/app/lib/safe-links"
 import { SwapPageClient } from "./swap-page-client"
 import { PageTransition } from "@/app/components/page-transition"
+import { localizedTitle } from "@/app/lib/i18n/server-title"
 
-export const metadata: Metadata = buildSeoMetadata({
-  title: "Swap",
-  description: "Swap assets on Avana.",
-  path: "/swap",
-  keywords: ["swap crypto", "token swap", "exchange assets", "Avana swap"],
-})
+export async function generateMetadata(): Promise<Metadata> {
+  return buildSeoMetadata({
+    title: await localizedTitle("Swap"),
+    description: "Swap assets on Avana.",
+    path: "/swap",
+    keywords: ["swap crypto", "token swap", "exchange assets", "Avana swap"],
+  })
+}
 
 type SwapPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>

@@ -23,7 +23,7 @@ describe("in-flight intents in Activity (QA F-050)", () => {
       [],
     )
     expect(intentRows.map(({ txHash, status, label, kind }) => ({ txHash, status, label, kind }))).toEqual([
-      { txHash: H1, status: "pending", label: "Supply", kind: "supply" },
+      { txHash: H1, status: "pending", label: "Deposit", kind: "supply" },
       { txHash: H2, status: "included", label: "Approve", kind: "approve" },
     ])
     expect([...pendingHashes]).toEqual([H1])

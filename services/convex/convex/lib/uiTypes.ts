@@ -103,6 +103,8 @@ export interface MarketSnapshotRow {
   readonly availableUsd: number;
   readonly utilizationPct: number;
   readonly supplyApyPct: number;
+  /** Lend rows: the part of `supplyApyPct` paid by borrowers' risk premiums (the Earn page's green "+X%"). */
+  readonly riskPremiumApyPct?: number;
   readonly borrowAprPct: number;
   readonly tvlUsd: number;
   readonly volumeUsd: number;
@@ -215,6 +217,8 @@ export interface AllocationRow {
   readonly valueUsd: number;
   readonly utilizationPct: number;
   readonly borrowAprPct: number;
+  /** The pool's two token symbols, so the page shows one row per pair (its bands and fee tiers folded together). */
+  readonly tokenSymbols?: readonly string[];
 }
 
 export interface PoolBorrowable {
@@ -248,6 +252,10 @@ export interface ChangelogRow {
   readonly previous: string;
   readonly current: string;
   readonly date: string;
+  /** The change's time, ms: orders two changes of one day. */
+  readonly at?: number;
+  /** A band status row's pool fee tier ("0.01%") when the page's pair has bands in several pools. */
+  readonly band?: string;
   readonly source: string;
   readonly executor: string;
   readonly category: string;

@@ -4,6 +4,7 @@ import type { AssetDetail } from "@/app/lib/borrow-detail"
 const state = vi.hoisted(() => ({ session: null as null | { marketSummaries: never[]; collateralPools: never[] } }))
 vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({
   useBorrowSessionContextOptional: () => state.session,
+  useOptionalAvanaSessions: () => null,
 }))
 vi.mock("@/app/lib/avana-session/use-markets-load-state", () => ({ useMarketsLoadState: () => "loading" }))
 vi.mock("@/app/components/action-page/responsive-borrow-action", () => ({
@@ -12,7 +13,7 @@ vi.mock("@/app/components/action-page/responsive-borrow-action", () => ({
   ),
 }))
 import { AssetTokenSidebar } from "../AssetTokenSidebar"
-const detail = { id: "gho", row: { id: "gho", marketIds: [] } } as unknown as AssetDetail
+const detail = { id: "gho", row: { id: "gho", marketIds: [] }, hero: { symbol: "GHO" } } as unknown as AssetDetail
 afterEach(() => {
   cleanup()
   state.session = null

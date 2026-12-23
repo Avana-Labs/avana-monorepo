@@ -1,6 +1,7 @@
 "use client"
 
 import { useMemo } from "react"
+import { borrowSectionTitle } from "@/app/lib/borrow-market-rows"
 import type { BorrowSystemState } from "@/app/lib/borrow-system/model/types"
 import { selectBorrowableAssets } from "@/app/lib/borrow-system/selectors"
 import { useWalletBorrowAccounts } from "@/app/lib/borrow-system/use-wallet-borrow-accounts"
@@ -12,7 +13,8 @@ export function marketPlacement(state: Pick<BorrowSystemState, "markets">, marke
   if (!market) return undefined
   return {
     spokeId: market.spokeId,
-    venue: market.spokeName ?? market.display.venue,
+    // The /borrow list's section name: "Aerodrome Slipstream LPs", never the raw "Aerodrome Concentrated 10".
+    venue: borrowSectionTitle(market.spokeName ?? market.display.venue),
     hub: market.hubLabel ?? (market.display.chain ? `${market.display.chain} Hub` : ""),
     dex: market.display.venue,
   }

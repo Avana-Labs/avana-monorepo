@@ -16,11 +16,15 @@ import {
 } from "@/app/components/action-page/action-session-loading"
 import { ActionSuccessStage } from "@/app/components/action-page/action-success-stage"
 import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
-import { walletFlowUi, type TokenFigure, type WalletFlow } from "@/app/lib/action-system/wallet-flow"
+import {
+  tokenFigure as walletTokenFigure,
+  walletFlowUi,
+  type TokenFigure,
+  type WalletFlow,
+} from "@/app/lib/action-system/wallet-flow"
 import type { NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { formatDisplayDate, formatTokenAmount } from "@/app/lib/format"
-import { isStableSymbol } from "@/app/lib/tokens/stable-symbols"
 import { amountBeforeFee, frontendFeeBps } from "@/app/lib/fees/front-end-fee"
 import { UMBRELLA_FEE_ACTIONS, type UmbrellaAction } from "@/app/lib/umbrella/fees"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -65,10 +69,12 @@ export function umbrellaFlow(action: UmbrellaAction, moved: readonly TokenFigure
   return action === "stake" ? { sends: moved, fees } : { receives: moved, fees }
 }
 
-/** A reward amount as the form shows it: cents for a stablecoin ("11.43"), the app's token precision otherwise. */
-export function rewardAmountText(value: number, symbol: string) {
-  if (!isStableSymbol(symbol)) return formatTokenAmount(value)
-  return (Number.isFinite(value) ? value : 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+/**
+ * A reward amount as the form shows it, at the precision of the "You receive" and fee rows (`tokenFigure`): the claim
+ * read "11.41 GHO" in cents while 11.4137 less its 0.0114 fee arrived as "11.4023 GHO", which did not add up.
+ */
+export function rewardAmountText(value: number) {
+  return walletTokenFigure(Number.isFinite(value) ? value : 0, "").trim()
 }
 
 export function enteredAmount(value: string, decimals: number) {
@@ -331,12 +337,12 @@ export function UmbrellaSidebar({
         : formatTokenAmount(assetAmount(plan.limit, decimals))
       : tab === "claim"
         ? underlyingRewards
-          ? rewardAmountText(assetAmount(rewardTotal, decimals), symbol)
+          ? rewardAmountText(assetAmount(rewardTotal, decimals))
           : "—"
         : input
   const claimLabel =
     position?.rewards
-      .map((reward) => `${rewardAmountText(assetAmount(reward.amount, reward.decimals), reward.symbol)} ${reward.symbol}`)
+      .map((reward) => `${rewardAmountText(assetAmount(reward.amount, reward.decimals))} ${reward.symbol}`)
       .join(", ") || "—"
   const amountLabel = tab === "claim" ? claimLabel : tokenAmount(amount, decimals, market.symbol)
   const movedFigures: TokenFigure[] =
@@ -353,6 +359,9 @@ export function UmbrellaSidebar({
         : []
   // A cooldown started while one runs starts the clock again for the whole stake: say from when to when (SM-9).
   const restarts = tab === "cooldown" && canCooldown && status === "cooling" && position
+  // A cooldown that replaces a running one says so on its button: "Cooldown 5,000 GHO" read as a second cooldown
+  // beside the 2,500 already cooling (23 Dec review).
+  const actionVerb = restarts ? "Restart cooldown" : title
   const cooldownEnds = restarts
     ? {
         before: chainDate(BigInt(position.cooldown.endOfCooldown)),
@@ -367,8 +376,9 @@ export function UmbrellaSidebar({
     assetSymbol: market.symbol,
     amountUsd: amountUsd ?? undefined,
     amountUsdLabel: formatUsd(amountUsd),
-    rateLabel: tab === "claim" ? "Claim total" : "Reward APR",
-    rateValue: tab === "claim" ? formatUsd(claimValue) : formatPct(market.rewardApr),
+    // A cooldown moves nothing and earns nothing new: no rate line on its tab.
+    rateLabel: tab === "claim" ? "Claim total" : tab === "cooldown" ? "" : "Reward APY",
+    rateValue: tab === "claim" ? formatUsd(claimValue) : tab === "cooldown" ? "" : formatPct(market.rewardApr),
     marketLabel: "Covered reserve",
     marketValue: `${market.symbol} Hub Reserve`,
     // Claim's balance line is what it claims, not the stake.
@@ -392,6 +402,17 @@ export function UmbrellaSidebar({
             // one's (the review read 9d · 2,500 while the confirmed cooldown was 20d for all 5,005).
             ...(tab === "cooldown" && canCooldown && amount > 0n
               ? [
+                  // The running cooldown first, so a restart is never a surprise: what it covers and when it ends.
+                  ...(cooldownEnds
+                    ? [
+                        {
+                          id: "active-cooldown",
+                          label: "Active cooldown",
+                          value: `${tokenAmount(plan.cooling, decimals, symbol)} · ${cooldown.cooldown}`,
+                          tooltip: "A new cooldown replaces this one and restarts the timer for your whole stake.",
+                        },
+                      ]
+                    : []),
                   { id: "cooled-stake", label: "Cooled stake", value: tokenAmount(plan.partial ? plan.cooling + amount : amount, decimals, symbol) },
                   ...(cooldownEnds
                     ? [{ id: "cooldown", label: "Cooldown ends", value: cooldownEnds.after, ...cooldownEnds }]
@@ -406,7 +427,10 @@ export function UmbrellaSidebar({
             { id: "withdrawal-window", label: cooldown.windowLabel, value: cooldown.window, priority: "detail" as const },
           ]
         : [
-            { id: "cooldown", label: "Cooldown period", value: duration(market.cooldown), priority: "detail" as const },
+            // A stake is locked for the cooldown before it can leave: its review shows the period up front (U10).
+            tab === "stake"
+              ? { id: "cooldown", label: "Cooldown period", value: duration(market.cooldown) }
+              : { id: "cooldown", label: "Cooldown period", value: duration(market.cooldown), priority: "detail" as const },
             { id: "withdrawal-window", label: "Unstake window", value: duration(market.window), priority: "detail" as const },
           ]),
       // The slashing risk is a row with its explanation, not a note box over the buttons (no note boxes; #86).
@@ -415,7 +439,8 @@ export function UmbrellaSidebar({
             {
               id: "umbrella-slashing",
               label: "Slashing risk",
-              value: "Covers deficits",
+              // A value, not a figure: metric rows translate labels only.
+              value: t("Covers deficits"),
               tooltip: "Your stake can lose value when Umbrella covers eligible deficits, including during cooldown.",
             },
           ]
@@ -532,20 +557,18 @@ export function UmbrellaSidebar({
         title={`Review ${title.toLowerCase()}`}
         hideHeader
         preview={preview}
-        primaryLabel={title}
+        primaryLabel={actionVerb}
         onPrimary={() => void submit()}
         onSecondary={() => setReview(false)}
         // A wallet that moved to another chain after opening the review can't sign here.
         blockedReason={blockedReason}
         primaryPending={session.busy}
         networkCost={UMBRELLA_NETWORK_COST[tab]}
-        // A claim's review has no amount card: the rewards it takes lead the summary.
-        leadRows={tab === "claim" ? [{ id: "claim-amount", label: "Claimable rewards", value: claimLabel }] : undefined}
       />
     ) : (
       <ActionConfigureStage
         stage="configure"
-        verb={title}
+        verb={actionVerb}
         inputLabel={title}
         amount={displayAmount}
         onAmountChange={(value) => {

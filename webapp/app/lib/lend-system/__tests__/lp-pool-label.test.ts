@@ -41,13 +41,18 @@ describe("lpPoolLabel", () => {
       "Slipstream · 0.05%",
     )
     expect(text({ name: "WETH / USDC", venue: "Balancer reCLAMM LPs" })).toEqual(["WETH / USDC", "reCLAMM"])
-    expect(text({ name: "WETH / USDC", venue: "Some DEX", feeTier: "1%" })[1]).toBe("1%")
+    expect(text({ name: "WETH / USDC", venue: "Some DEX", feeTier: "1%" })[1]).toBe("1% fee")
     expect(text({ name: "WETH / USDC", venue: "Some DEX" })[1]).toBe("")
   })
 
   it("reads the same as the pickers", () => {
     const input = { name: "WETH / USDC", venue: "Uniswap v3 Blue-Chip LPs", feeTier: "Uniswap v3 Blue-Chip LPs 0.30%" }
     expect(text(input)).toEqual(["WETH / USDC", "v3 · 0.30%"])
+  })
+
+  // R2#18: a Portfolio row or picker names the pool as the Borrow list, its page and search do.
+  it("names native ETH as WETH, as the Borrow list does", () => {
+    expect(lpPoolLabel({ name: "weETH/ETH LP", venue: "Uniswap v3" }).pair).toBe("weETH / WETH")
   })
 
   it("translates the key and each value in it", () => {

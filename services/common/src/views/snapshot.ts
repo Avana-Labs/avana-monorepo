@@ -16,7 +16,7 @@ import {
 } from "./abi.ts";
 import { type ContractCall, type ViewClient, ZERO, all, lower, s, some, uniq } from "./client.ts";
 import { type HubAssetInfo, discover } from "./discovery.ts";
-import { deficitFromRay, marketBorrowRateRay, supplyRateRay, utilizationBps } from "./math.ts";
+import { deficitFromRay, marketBorrowRateRay, premiumEarningAssets, supplyRateRay, utilizationBps } from "./math.ts";
 import type {
   Address,
   ChainDeployment,
@@ -212,6 +212,10 @@ export async function readChainSnapshot(client: ViewClient, dep: ChainDeployment
   const hubAssets: HubAssetRow[] = totals.map((t, i) => {
     const a = t.info;
     const owed = t.drawn + t.premium;
+    // The Hub's premium shares are its Spokes' (the Hub keeps the two in step); they earn the drawn rate, not the
+    // accrued premium (23 Dec: Sepolia's 232 refreshed borrowers paid suppliers a premium the rate left out).
+    const premiumShares = a.spokes.reduce((sum, x) => sum + BigInt(x.data.premiumShares), 0n);
+    const earning = t.drawn + premiumEarningAssets(premiumShares, t.drawnIndex);
     const curve = curves[i] as { optimalUsageRatio: number; baseDrawnRate: number; rateGrowthBeforeOptimal: number; rateGrowthAfterOptimal: number } | null;
     return {
       chainId: dep.chainId,
@@ -231,7 +235,7 @@ export async function readChainSnapshot(client: ViewClient, dep: ChainDeployment
       accruedFees: s(t.accruedFees),
       drawnIndexRay: s(t.drawnIndex),
       drawnRateRay: s(t.drawnRate),
-      supplyRateRay: s(supplyRateRay(t.drawnRate, owed, t.added, a.liquidityFeeBps)),
+      supplyRateRay: s(supplyRateRay(t.drawnRate, earning, t.added, a.liquidityFeeBps)),
       utilizationBps: utilizationBps(owed, t.added),
       liquidityFeeBps: a.liquidityFeeBps,
       feeReceiver: a.feeReceiver,

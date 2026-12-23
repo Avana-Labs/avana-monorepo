@@ -227,6 +227,7 @@ const TOKEN_MAP: Record<string, TokenIconMeta> = {
   },
   MOG: {
     symbol: "MOG",
+    iconUrl: getLocalAssetIcon("MOG"),
     bgClass: "bg-yellow-100",
     textClass: "text-yellow-700",
   },

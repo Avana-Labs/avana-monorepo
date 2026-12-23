@@ -2,6 +2,7 @@
 // services/convex reports (see borrow-system/snapshot-state.ts); there is no static catalog.
 import { fixedDigits } from "@/app/lib/format"
 import { formatNumber } from "@/app/lib/currency/format"
+import { bidiFigure } from "@/app/lib/currency/locale-digits"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import { compactUnit } from "@/app/lib/compact-unit"
 import { getActiveCurrency, getCompactNumbers, withCurrencySymbol } from "@/app/lib/currency/active-rate"
@@ -9,6 +10,7 @@ import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
 import { lpTokenPriceUsd, type WeightedConstituent } from "@/app/lib/prices/lp-token-price"
 import { canonicalPriceUsd } from "@/app/lib/prices/canonical"
 import { compareBorrowSections } from "@/app/lib/borrow-system/section-order"
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 
 /** A DEX (AMM protocol) whose LP positions a CDP Spoke accepts, keyed by its listing slug. */
 export type BorrowDexId = string
@@ -187,6 +189,14 @@ export type BorrowableAsset = {
   contextLabel?: string
   /** Its rate or utilization is the test network's stand-in (lib/market-fixtures). */
   fixture?: boolean
+  /** What the collateral risk premium adds to `borrowApr` (percentage points): the row's green "+X%". */
+  riskPremiumAprPct?: number
+  /**
+   * With no market picked: the "+X%" range across the Spoke's collaterals (APY points), shown in place of one figure
+   * (`borrowablePremiumLabel`), null when no collateral adds a premium; `borrowApr` is then the base rate. Absent on a
+   * row for one market, and on a row whose range is not known.
+   */
+  riskPremiumRange?: PremiumApyRange | null
 }
 
 export const BORROWABLE_CATEGORIES: { id: BorrowableAssetCategory; label: string; dotClass: string }[] = [
@@ -220,6 +230,94 @@ export function formatRiskPremium(bps: number): string {
   return `${fixedDigits(value, 2)}% of base rate`
 }
 
+/**
+ * The small green "+0.47%" under a rate: what the collateral risk premium adds to it, in percentage points. Null when it
+ * rounds to +0.00% (no premium: Sepolia until its collateral risk is set), so the label hides.
+ */
+export function riskPremiumLabel(addedPct: number | null | undefined): string | null {
+  if (addedPct == null || !Number.isFinite(addedPct) || addedPct < 0.005) return null
+  return bidiFigure(`+${fixedDigits(addedPct, 2)}%`)
+}
+
+const toCents = (pct: number) => Math.round(pct * 100) / 100
+
+/**
+ * A borrow rate as the app quotes it: an APY, compounded from the on-chain APR (`aprToApyPct`), as Loop quotes the same
+ * debt's borrow cost. `premiumAprPct` is the part of `totalAprPct` the collateral risk premium adds. Each rate is rounded
+ * once, to the cent shown, and the premium is the difference of the two rounded rates, so the base rate and the green
+ * "+X%" add up to the total on screen (4.69% + 0.47% read as 5.15%, 22 Dec review).
+ */
+export function borrowApyFigures(
+  totalAprPct: number,
+  premiumAprPct = 0,
+): { apyPct: number; baseApyPct: number; premiumApyPct: number } {
+  if (!Number.isFinite(totalAprPct)) return { apyPct: Number.NaN, baseApyPct: Number.NaN, premiumApyPct: 0 }
+  const premium = Number.isFinite(premiumAprPct) ? Math.max(0, premiumAprPct) : 0
+  const apyPct = toCents(aprToApyPct(totalAprPct))
+  const baseApyPct = toCents(aprToApyPct(totalAprPct - premium))
+  return { apyPct, baseApyPct, premiumApyPct: toCents(apyPct - baseApyPct) }
+}
+
+/**
+ * The one source of a collateral's green "+X%": the APY points its risk premium (`premiumBps`, a share of the base
+ * rate) adds to a borrow at the Hub's base APR, APY(base × (1 + premium)) less APY(base), each rounded to the cent shown.
+ * The collateral page, the action, Loop and Ask AI name a known collateral's premium through this.
+ */
+export function collateralPremiumApyPct(baseAprPct: number, premiumBps: number): number {
+  if (!Number.isFinite(baseAprPct) || !(baseAprPct > 0) || !Number.isFinite(premiumBps) || !(premiumBps > 0)) return 0
+  return borrowApyFigures(baseAprPct * (1 + premiumBps / 10_000), (baseAprPct * premiumBps) / 10_000).premiumApyPct
+}
+
+/** The lowest and highest "+X%" a borrow pays across the collaterals it can be borrowed against (APY points). */
+export type PremiumApyRange = { minPct: number; maxPct: number }
+
+/**
+ * Where no collateral is picked (the Borrowable list, an asset page, search, Ask AI), the premium a borrow pays depends
+ * on the collateral: the range of `collateralPremiumApyPct` across the premiums (bps) of the Spoke's collaterals, never
+ * a weighted mean nobody pays (22 Dec QA: +1.37% on the list, +1.38% on the asset page, +1.48% on the action). Null
+ * when no collateral adds a premium.
+ */
+export function premiumApyRange(baseAprPct: number, premiumsBps: readonly (number | null | undefined)[]): PremiumApyRange | null {
+  const figures = premiumsBps
+    .filter((bps): bps is number => bps != null && Number.isFinite(bps) && bps > 0)
+    .map((bps) => collateralPremiumApyPct(baseAprPct, bps))
+  if (figures.length === 0) return null
+  const range = { minPct: Math.min(...figures), maxPct: Math.max(...figures) }
+  return range.maxPct < 0.005 ? null : range
+}
+
+/** A premium range as the green label under a rate: "+0.51–2.54%", or "+1.48%" when every collateral pays the same. */
+export function riskPremiumRangeLabel(range: PremiumApyRange | null | undefined): string | null {
+  if (!range || !Number.isFinite(range.maxPct) || range.maxPct < 0.005) return null
+  if (range.maxPct - range.minPct < 0.005) return riskPremiumLabel(range.maxPct)
+  return bidiFigure(`+${fixedDigits(range.minPct, 2)}–${fixedDigits(range.maxPct, 2)}%`)
+}
+
+/**
+ * A Borrowable row's green label: its collateral's exact "+X%" when the row is for one market, else the range across
+ * its Spoke's collaterals. The list, search and Ask AI read a borrowable's premium through this.
+ */
+export function borrowablePremiumLabel(asset: Pick<BorrowableAsset, "borrowApr" | "riskPremiumAprPct" | "riskPremiumRange">): string | null {
+  if (asset.riskPremiumRange !== undefined) return riskPremiumRangeLabel(asset.riskPremiumRange)
+  return riskPremiumLabel(borrowApyFigures(asset.borrowApr, asset.riskPremiumAprPct).premiumApyPct)
+}
+
+/**
+ * The green label of a row on the Borrowable list, where no collateral is picked: the range across the Spoke's
+ * collaterals, null when none adds a premium, and `undefined` while the range is not known. The list then shows a
+ * placeholder, never one weighted figure: a list row cached by an older build carried a debt-weighted premium and no
+ * range, and Sepolia's first load read "+1.97%" where the asset page read "+1.83–2.20%" (R1#H1, 23 Dec).
+ */
+export function borrowableListPremiumLabel(asset: Pick<BorrowableAsset, "riskPremiumRange">): string | null | undefined {
+  if (asset.riskPremiumRange === undefined) return undefined
+  return riskPremiumRangeLabel(asset.riskPremiumRange)
+}
+
+/** A borrow rate (an on-chain APR) as the APY the app quotes, rounded to the cent shown. */
+export function borrowApyPct(aprPct: number): number {
+  return borrowApyFigures(aprPct).apyPct
+}
+
 export function formatCompactUsd(usdValue: number): string {
   if (!Number.isFinite(usdValue)) return "—"
   const { rate } = getActiveCurrency()
@@ -227,8 +325,9 @@ export function formatCompactUsd(usdValue: number): string {
   // Compact on magnitude; the sign is reattached (outside the symbol) by withCurrencySymbol.
   const abs = Math.abs(value)
   if (!getCompactNumbers()) return formatUsdExact(usdValue)
-  const unit = compactUnit(abs, 1)
-  if (unit) return withCurrencySymbol(value, `${formatNumber(abs / unit.divisor, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}${unit.suffix}`)
+  // Two decimals, as every compact figure on the app ("$47.82M", "$7.40M"; F3, 23 Dec review).
+  const unit = compactUnit(abs, 2)
+  if (unit) return withCurrencySymbol(value, `${formatNumber(abs / unit.divisor, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${unit.suffix}`)
   return formatUsdExact(usdValue)
 }
 
@@ -237,10 +336,11 @@ export function formatUsdExact(usdValue: number): string {
   const { rate, zeroDecimal } = getActiveCurrency()
   const value = usdValue * rate
   const abs = Math.abs(value)
-  // One rule app-wide: below 1,000 an amount shows its cents ("$910.34", "$5.00"); from 1,000 up it
-  // shows whole units ("$1,234"). A value that rounds to zero reads "$0".
-  const fractionDigits = zeroDecimal || abs >= 1_000 ? 0 : 2
-  if (Number(abs.toFixed(fractionDigits)) === 0) return withCurrencySymbol(0, "0")
+  // One rule app-wide (owner, 23 Dec): every amount shows its cents ("$910.34", "$12,998.00", "$0.00"), as the action
+  // summary and the receipts do; a zero-decimal currency (JPY, KRW) shows whole units.
+  const fractionDigits = zeroDecimal ? 0 : 2
+  if (Number(abs.toFixed(fractionDigits)) === 0)
+    return withCurrencySymbol(0, formatNumber(0, { minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits }))
   return withCurrencySymbol(
     value,
     // The viewer's digits, as every other figure: "$476 553" never sat beside "$1,058,761" again (run 7, French).
@@ -291,12 +391,33 @@ export function dexForRow(row: Pick<BorrowPoolRow, "dexId" | "dexLabel">): Borro
   return { id: row.dexId, label: row.dexLabel, tvlUsd: 0, ...NEUTRAL_PILL }
 }
 
+/**
+ * One readable name for every DEX section: a venue's raw tick-spacing name ("Aerodrome Concentrated 10") reads as the
+ * DEX's product name ("Aerodrome Slipstream"), and every section ends in "LPs" ("Raydium Concentrated LPs").
+ */
+export function borrowSectionTitle(label: string): string {
+  const name = label
+    .trim()
+    .replace(/^Aerodrome Concentrated\b/i, "Aerodrome Slipstream")
+    .replace(/\b(Concentrated|Slipstream|CL)\s+\d+$/i, "$1")
+    .trim()
+  if (!name) return label
+  return /\bLPs?$/i.test(name) ? name : `${name} LPs`
+}
+
+/**
+ * A CDP Spoke's name as Borrow writes it. The listing names the Spokes of the pools whose hook sets their fee after the
+ * Loop product ("Uniswap v4 Loop Stable"), which says nothing on Borrow; what tells such a pool from the plain pool of
+ * the same pair is its fee: "Uniswap v4 Dynamic Stable". Every surface that names such a Spoke reads it so (B13).
+ */
+export const borrowSpokeName = (name: string): string => name.trim().replace(/\bLoop\b/, "Dynamic")
+
 /** The Spoke descriptor of a row. Only the fields the list renders are known; the rest stay neutral. */
 export function spokeForRow(row: Pick<BorrowPoolRow, "spoke" | "spokeLabel" | "dexId" | "ltv">): BorrowSpoke {
   return {
     id: row.spoke,
     dex: row.dexId,
-    label: row.spokeLabel,
+    label: borrowSectionTitle(row.spokeLabel),
     description: "",
     eMode: false,
     borrowableTokens: [],

@@ -193,14 +193,16 @@ function ProviderValue({ provider }: { provider: string }) {
 
 /** The feed's name, linked to its contract on the explorer when it has one. */
 function FeedName({ feed }: { feed: OracleFeed }) {
-  if (feed.address && feed.href) {
+  // The Sandbox's oracle is simulated: no explorer link there (its reads are not the network the explorer shows).
+  const sandbox = useNetworkMode() === "sandbox"
+  if (feed.address && feed.href && !sandbox) {
     return (
       <a
         href={feed.href}
         target="_blank"
         rel="noopener noreferrer"
         title={feed.address}
-        className="inline-flex max-w-full items-center gap-1 text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground"
+        className="tap-area-y relative inline-flex max-w-full items-center gap-1 text-foreground underline decoration-border underline-offset-4 transition-colors [--tap-min:24px] hover:decoration-foreground"
         data-testid="oracle-feed-link"
       >
         <span className="min-w-0 break-words">{feed.pair}</span>
@@ -379,18 +381,18 @@ export function OracleConfigurationSection({
   const contract = oracle.oracleContract
 
   return (
-    <section aria-label={t("Oracle Configuration")} className="space-y-6" data-testid="oracle-configuration">
+    <section aria-label={t("Oracle configuration")} className="space-y-6" data-testid="oracle-configuration">
       {/* The detail pages' shared section title, as every other section on the page, the contract at its end. */}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h2 className={SECTION_TITLE_CLASS}>{t("Oracle Configuration")}</h2>
+        <h2 className={SECTION_TITLE_CLASS}>{t("Oracle configuration")}</h2>
         {contract ? (
           <div className="relative flex min-w-0" data-testid="oracle-contract">
             <AddressChip
               address={contract.address}
               label={t("Oracle Contract")}
               help={lp ? HELP.lpSource : HELP.assetSource}
-              explorerHref={contract.href ?? null}
-              iconSrc={aboutChipIconSrc(contract.href ?? null, mode, contract.address)}
+              explorerHref={mode === "sandbox" ? null : (contract.href ?? null)}
+              iconSrc={aboutChipIconSrc(mode === "sandbox" ? null : (contract.href ?? null), mode, contract.address)}
               testId="oracle-address-chip"
             />
           </div>

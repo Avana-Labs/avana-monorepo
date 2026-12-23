@@ -1,15 +1,18 @@
 "use client"
 
 import { useEffect, useState, type ReactNode } from "react"
+import { canFocusTypingOnOpen } from "@/app/lib/ui/typing-focus"
 import { CalendarClock, MessageSquare, Plus, Search } from "lucide-react"
 import { api } from "@/convex/_generated/api"
 import { SEARCH_MODAL_CLASS } from "@/app/components/search-modal-class"
-import { sharedMutation, useSharedQuery } from "@/app/lib/convex/shared-client-query"
+import { useMutation, useQuery } from "convex/react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { composeAskAI } from "./ask-ai-side-panel"
 import { formatDate } from "@/app/lib/format"
+import { useIsSandbox } from "@/app/lib/network-mode/client"
+import { updateSandboxCheckin, useSandboxCheckinList } from "../ask-ai-sandbox-checkins"
 
 type ThreadSummary = { threadId: string; title: string; updatedAt: number }
 
@@ -46,7 +49,7 @@ function PopupShell({
         <div className="flex items-center gap-3 border-b border-border px-4 py-3">
           <Search className="h-[18px] w-[18px] shrink-0 text-muted-foreground" />
           <input
-            autoFocus
+            autoFocus={canFocusTypingOnOpen()}
             value={query}
             onChange={(event) => onQuery(event.target.value)}
             placeholder={placeholder}
@@ -54,7 +57,7 @@ function PopupShell({
             className="h-8 min-w-0 flex-1 bg-transparent text-[16px] font-normal text-foreground outline-none placeholder:text-muted-foreground"
           />
         </div>
-        <div className="max-h-[430px] min-h-[300px] overflow-y-auto px-2 py-2.5">{children}</div>
+        <div className="max-h-[430px] min-h-[300px] overflow-y-auto px-2 py-2.5 max-md:min-h-0 max-md:max-h-none max-md:flex-1">{children}</div>
         {footer ? <div className="border-t border-border px-3 py-2.5">{footer}</div> : null}
       </DialogContent>
     </Dialog>
@@ -91,7 +94,7 @@ export function AskAIChatSearchDialog({
   useEffect(() => {
     if (!open) setQuery("")
   }, [open])
-  const contentHits = useSharedQuery(api.askAI.searchThreads, open && debounced ? { query: debounced } : "skip") ?? []
+  const contentHits = useQuery(api.askAI.searchThreads, open && debounced ? { query: debounced } : "skip") ?? []
   const needle = query.trim().toLowerCase()
   const byId = new Map(threads.map((thread) => [thread.threadId, thread]))
   const rows: { thread: ThreadSummary; snippet?: string }[] = []
@@ -147,16 +150,26 @@ export function AskAIChatSearchDialog({
 /** Check-ins: the wallet's watches (askAICheckins), searchable, each paused, resumed or deleted here; new ones start in the chat. */
 export function AskAICheckinsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { t } = useTranslation()
-  const { isSignedIn } = useSiweAuth()
+  const sandbox = useIsSandbox()
+  const { isSignedIn: signedIn } = useSiweAuth()
+  // The Sandbox needs no sign-in: its tab keeps its own check-ins (ask-ai-sandbox-checkins.ts).
+  const isSignedIn = sandbox || signedIn
   const [query, setQuery] = useState("")
   useEffect(() => {
     if (!open) setQuery("")
   }, [open])
-  const checkins = useSharedQuery(api.askAICheckins.mine, open && isSignedIn ? {} : "skip") ?? []
+  // On a chain, Ask AI's own client (its Convex provider), where Ask AI writes them; in the Sandbox, the tab's engine.
+  const walletCheckins = useQuery(api.askAICheckins.mine, open && !sandbox ? {} : "skip") ?? []
+  const sandboxCheckins = useSandboxCheckinList(open && sandbox)
+  const checkins: Array<{ id: string; description: string; paused: boolean }> = sandbox ? sandboxCheckins : walletCheckins
+  const updateCheckin = useMutation(api.askAICheckins.update)
   const needle = query.trim().toLowerCase()
   const shown = needle ? checkins.filter((row) => row.description.toLowerCase().includes(needle)) : checkins
-  const update = (id: (typeof checkins)[number]["id"], change: "pause" | "resume" | "delete") =>
-    void sharedMutation(api.askAICheckins.update, { id, change })
+  const update = (id: string, change: "pause" | "resume" | "delete") =>
+    void (sandbox
+      ? updateSandboxCheckin(id, change)
+      : updateCheckin({ id: id as (typeof walletCheckins)[number]["id"], change })
+    ).catch(() => undefined)
   const startNew = () => {
     composeAskAI("Tell me when ")
     onOpenChange(false)

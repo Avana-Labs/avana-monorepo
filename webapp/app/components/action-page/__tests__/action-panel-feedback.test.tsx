@@ -18,7 +18,7 @@ const preview: ActionPreviewUi = {
   allowed: true,
   amountLabel: "100 USDC",
   amountUsdLabel: "≈ $100.00",
-  rateLabel: "Borrow APR",
+  rateLabel: "Borrow APY",
   rateValue: "5.20%",
   marketLabel: "Market",
   marketValue: "USDC · Core",
@@ -129,10 +129,12 @@ describe("configure stage while typing", () => {
 
     // The same node: the card was never unmounted, so the bar moves from its last value instead of jumping.
     expect(screen.getByTestId("action-health-factor-card")).toBe(healthCard)
-    expect(screen.getByText("Avana Platform Fee")).toBeInTheDocument()
-    // The button waits for the new quote, and says so.
+    // The fee stays on the closed cost line (never repeated in the open rows).
+    expect(screen.getByTestId("action-details-closed")).toHaveTextContent("Avana fee")
+    // The button keeps the action while the new quote loads (never "Getting quote…") and ignores presses meanwhile.
     const cta = screen.getByTestId("action-footer-primary")
-    expect(cta).toHaveTextContent("Getting quote…")
+    expect(cta).not.toHaveTextContent("Getting quote")
+    expect(cta).toHaveTextContent("Borrow")
     expect(cta).toHaveAttribute("aria-busy", "true")
   })
 

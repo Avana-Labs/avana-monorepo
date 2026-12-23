@@ -1,9 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, expect, it } from "vitest"
 import { resolveSnapshotQuery } from "@sandbox/app/lib/sandbox-data/snapshot-resolver"
-import { poolPairKey, sandboxPoolFeeApr } from "@sandbox/app/lib/sandbox-data/pool-fee-aprs"
+import { poolFeeAprShare, poolPairKey, sandboxPoolFeeApr } from "@sandbox/app/lib/sandbox-data/pool-fee-aprs"
 import { MULTIPLY_MARKET_CATALOG } from "@sandbox/app/lib/multiply-system/catalog"
-import { loopMarketToRow } from "@/app/lib/loop-system/read-model"
+import { loopHeadline, loopMarketToRow, loopNetApy } from "@/app/lib/loop-system/read-model"
+import { formatMultiple } from "@/app/lib/format"
 import { sandboxLoopMarkets } from "../loop-markets"
 
 /** Sandbox pool fee APRs: one 30-day figure per pair, read by the Loop markets and the Borrow pools alike. */
@@ -18,55 +19,46 @@ describe("Sandbox pool fee APRs", () => {
     expect(sandboxPoolFeeApr("PEPE", "USDC")).toBeNull()
   })
 
-  it("quotes the design record's Loop fee APRs", () => {
-    expect(loop("eth-usdt").swapFeeApr).toBeCloseTo(0.348, 6)
+  it("quotes the design record's Loop fee APRs as APYs", () => {
+    expect(loop("eth-usdt").swapFeeApr).toBeCloseTo(Math.expm1(0.348), 6)
     // Stable and Smart bands earn twice the pool's average.
-    expect(loop("usdc-usdt").swapFeeApr).toBeCloseTo(0.084, 6)
-    expect(loop("cbbtc-wbtc").swapFeeApr).toBeCloseTo(0.066, 6)
+    expect(loop("usdc-usdt").swapFeeApr).toBeCloseTo(Math.expm1(0.084), 6)
+    expect(loop("cbbtc-wbtc").swapFeeApr).toBeCloseTo(Math.expm1(0.066), 6)
     expect(loop("wbtc-usdt").swapFeeApr).toBeGreaterThan(0.2)
   })
 
-  it("keeps every Loop market's shown Net APY within 25% or at its fee APR, each market still listed", () => {
+  it("quotes every Loop market's Net APY at its stated leverage, with no display cap (N2)", () => {
     const markets = sandboxLoopMarkets()
     expect(markets.length).toBe(MULTIPLY_MARKET_CATALOG.length)
     for (const market of markets) {
-      // Leverage never lifts a Net APY above 25%; a fee APR that alone passes it is quoted at 1x.
-      expect(market.netApyAtMax, market.id).toBeLessThanOrEqual(Math.max(0.25, market.swapFeeApr) + 1e-9)
-      if (market.swapFeeApr > 0.25) expect(market.targetLeverage, market.id).toBe(1)
-      expect(market.netApyAtMax, market.id).toBeGreaterThan(0)
+      const quote = loopHeadline(market.swapFeeApr, market.debt.borrowApy, market.collateralFactor, market.category, market.maxLeverage)
+      expect(market.targetLeverage, market.id).toBeCloseTo(quote.targetLeverage, 9)
+      expect(market.netApyAtMax, market.id).toBeCloseTo(loopNetApy(market.swapFeeApr, market.debt.borrowApy, market.targetLeverage!), 9)
       expect(market.targetLeverage, market.id).toBeGreaterThanOrEqual(1)
       expect(market.targetLeverage, market.id).toBeLessThanOrEqual(market.maxLeverage + 1e-9)
+      // The list states the leverage beside the figure.
+      expect(loopMarketToRow(market).apyLeverage, market.id).toBe(formatMultiple(market.targetLeverage!))
     }
-    // The two that read 70.74% and 69.24% before the cap: quoted at 1x, the Net APY is the fee APR.
-    expect(loop("eth-usdt").netApyAtMax).toBeCloseTo(0.348, 6)
-    expect(loop("eth-gho").targetLeverage).toBe(1)
-    // The four rows whose fee APR alone passes the cap read the Borrow pool page's Fee APR, and add up.
-    for (const slug of ["eth-usdt", "eth-gho", "cbbtc-usdt", "wbtc-usdt"]) {
-      const market = loop(slug)
-      const row = loopMarketToRow(market)
-      expect(row.swapFeeApr, slug).toBe(`${(market.swapFeeApr * 100).toFixed(2)}%`)
-      expect(row.apy, slug).toBe(row.swapFeeApr)
-      // The Max multiple column shows the market's achievable multiple, not the 1x the Net APY is quoted at.
-      expect(Number.parseFloat(row.partnerRewards ?? "0"), slug).toBeGreaterThan(1)
-    }
-    expect(loopMarketToRow(loop("eth-usdt")).swapFeeApr).toBe("34.80%")
-    expect(loopMarketToRow(loop("usdc-usdt")).swapFeeApr).toBe("8.40%")
-    // Capped markets do not all read one figure.
-    expect(new Set(markets.map((market) => market.netApyAtMax.toFixed(4))).size).toBeGreaterThan(3)
+    // ETH / GHO read 31.20% at 1x under the old cap, below what a position at its leverage earns.
+    expect(loop("eth-gho").targetLeverage).toBeGreaterThan(1)
+    expect(loop("eth-gho").netApyAtMax).toBeGreaterThan(loop("eth-gho").swapFeeApr)
+    expect(loopMarketToRow(loop("eth-usdt")).swapFeeApr).toBe("41.62%")
+    expect(loopMarketToRow(loop("usdc-usdt")).swapFeeApr).toBe("8.76%")
   })
 
-  it("lists the Borrow pools of the same pair at the same fee APR", async () => {
+  it("gives each Borrow pool of a pair its own fee APY, the Uniswap v3 pool the pair's (N8)", async () => {
     const rows = (await resolveSnapshotQuery("markets:listBorrowMarketSnapshots", {})) as any[]
     const apr = (slug: string) => rows.find((row) => row.slug === slug)?.supplyApyPct
     expect(apr("uni-v3-bluechip-weth-usdt")).toBe(34.8)
-    expect(apr("uni-v2-weth-usdt")).toBe(34.8)
     expect(apr("uni-v3-stable-usdc-usdt")).toBe(4.2)
     expect(apr("uni-v3-bluechip-wbtc-usdc")).toBe(25.1)
-    // The Loop pool's average is the Borrow pool's figure.
+    expect(apr("uni-v2-weth-usdt")).not.toBe(34.8)
+    expect(apr("uni-v2-weth-usdt")).toBe(Math.round(0.348 * poolFeeAprShare("uni-v2-weth-usdt") * 10_000) / 100)
+    // The Loop pool's average is the v3 Borrow pool's figure.
     expect(sandboxPoolFeeApr("ETH", "USDT")! * 100).toBeCloseTo(apr("uni-v3-bluechip-weth-usdt"), 6)
   })
 
-  it("keeps the venue pool's TVL by scaling fees and volume with the fee APR", async () => {
+  it("keeps the venue pool's TVL by scaling fees and volume with the fee APY", async () => {
     const row = await resolveSnapshotQuery("markets:getMarketSnapshot", { scope: "pool", slug: "uni-v3-bluechip-weth-usdt" })
     expect(row.supplyApyPct).toBe(34.8)
     expect((row.feesUsd * 365) / (row.supplyApyPct / 100)).toBeCloseTo((7331 * 365) / 0.0243, -3)
@@ -77,7 +69,7 @@ describe("Sandbox pool fee APRs", () => {
     expect(detail.keyStats.poolTvlUsd).toBeLessThan(detail.keyStats.pledgedUsd * 2)
   })
 
-  it("shows the same figure in the pool's Key Statistics and fee APR history", async () => {
+  it("shows the same figure in the pool's Key Statistics and fee APY history", async () => {
     const stats = (await resolveSnapshotQuery("markets:getQuickStats", { scope: "pool", slug: "uni-v3-bluechip-weth-usdt" })) as any[]
     expect(stats.find((stat) => stat.id === "supplyApy")?.value).toBe("34.80%")
     const series = await resolveSnapshotQuery("markets:getPoolHeroSeries", {

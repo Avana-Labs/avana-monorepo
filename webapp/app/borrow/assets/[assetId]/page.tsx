@@ -26,9 +26,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { assetId } = await params
   const detail = await getAssetDetailFromConvex(assetId)
   if (!detail)
-    return { title: "Asset · Avana", description: "View asset details, borrow rates, and supply data on Avana." }
+    return { title: "Asset", description: "View asset details, borrow rates, and deposit data on Avana." }
   return buildSeoMetadata({
-    title: `${detail.hero.symbol} · Avana Borrow`,
+    title: `${detail.hero.symbol} · Borrow`,
     description: detail.about.description,
     path: `/borrow/assets/${assetId}`,
     index: true,

@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-const nav = vi.hoisted(() => ({ pathname: "/lend" }))
+const nav = vi.hoisted(() => ({ pathname: "/earn" }))
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
@@ -13,7 +13,7 @@ vi.mock("@/app/lib/web3/get-started-intent", () => ({ useGetStarted: () => vi.fn
 vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useSiweToken: () => null }))
 vi.mock("@/app/lib/web3/wallet-gate", () => ({ useOptionalWalletGate: () => ({ modalOpen: false }) }))
 
-import { NetworkNoticeSlot } from "../network-notice"
+import { NetworkNotice, NetworkNoticeSlot } from "../network-notice"
 import { NetworkModeProvider } from "@/app/lib/network-mode/client"
 import type { NetworkModeId } from "@/app/lib/network-mode/modes"
 
@@ -30,7 +30,7 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "")
   sessionStorage.clear()
   localStorage.clear()
-  nav.pathname = "/lend"
+  nav.pathname = "/earn"
 })
 
 afterEach(() => {
@@ -51,7 +51,7 @@ describe("the gap under the network notice", () => {
   )
 
   // MB3: on a phone the market lists' hero figures sat ~60px under the strip.
-  it.each(["/lend", "/borrow", "/loop"])("%s: a tighter gap below md only", (pathname) => {
+  it.each(["/earn", "/borrow", "/loop"])("%s: a tighter gap below md only", (pathname) => {
     nav.pathname = pathname
     renderSlot("sandbox")
     const names = screen.getByTestId("network-notice-slot").className.split(/\s+/)
@@ -97,5 +97,16 @@ describe("the gap under the network notice", () => {
     nav.pathname = "/ask"
     renderSlot("sandbox")
     expect(screen.queryByTestId("network-notice-slot")).toBeNull()
+  })
+})
+
+// Escape only closes an open panel: it never dismisses the strip, with or without a panel open.
+describe("Escape on the notice", () => {
+  it("never closes the strip", () => {
+    const onDismiss = vi.fn()
+    render(<NetworkNotice mode="sandbox" onDismiss={onDismiss} />)
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))
+    expect(onDismiss).not.toHaveBeenCalled()
+    expect(screen.getByTestId("network-notice")).toBeTruthy()
   })
 })

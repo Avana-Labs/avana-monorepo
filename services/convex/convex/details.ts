@@ -6,14 +6,17 @@
 import type { QueryCtx } from "./_generated/server";
 import { aboutContractRows } from "./lib/aboutContracts.ts";
 import { explorerLinks } from "./lib/explorer.ts";
-import { chainMarketKey, chainSlug, liquidationBonusBps, marketKey } from "./lib/format.ts";
+import { chainMarketKey, chainSlug, feeTierLabel, liquidationBonusBps, marketKey } from "./lib/format.ts";
 import { hubAssetKey, interestRateModel, marketAllocation, poolBorrowables, headlineReserve } from "./lib/pages.ts";
 import { marketScorer } from "./lib/riskInputs.ts";
 import { RISK_MODEL } from "./lib/riskScore.ts";
-import { assetRiskParameters, atRisk, contentRiskAssessment, debtPremiumRange, debtRiskAssessment, lendRiskAssessment, lendRiskParameters, liquidationRisk, poolRiskAssessment, poolRiskParameters, type LiquidationWindow } from "./lib/riskViews.ts";
+import { marketRisk } from "./lib/riskTotals.ts";
+import { assetRiskParameters, contentRiskAssessment, debtRiskAssessment, lendRiskAssessment, lendRiskParameters, liquidationRisk, poolRiskAssessment, poolRiskParameters, spokePremiumRange, type LiquidationWindow } from "./lib/riskViews.ts";
 import type { ChangelogRow, ContractAddressRow, PageScope } from "./lib/uiTypes.ts";
 import { type World, bySlug, contentOf, hubLabelOf, lendKey, marketVenue, reserveKey, seriesNow, sliceOf, symbolOf } from "./model.ts";
 import { liquidationTotals } from "./lib/rollups.ts";
+import { reserveFlags } from "./lib/activity.ts";
+import { pairBands } from "./holders.ts";
 import { liquidationPricing } from "./rollups.ts";
 import type { HubAssetDoc, MarketDoc, SpokeReserveDoc } from "./model.ts";
 
@@ -46,6 +49,12 @@ export function changeSourceLabel(kind: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+/** A pool's fee tier from its market's name ("univ4-USDC-GHO-100" → "0.01%"), null when the name carries none. */
+export function feeTierOfName(name: string): string | null {
+  const pips = /-(\d{2,7})$/.exec(name.trim());
+  return pips ? feeTierLabel(Number(pips[1])) : null;
+}
+
 export async function readChangelog(ctx: QueryCtx, w: World, scope: PageScope, slug: string): Promise<ChangelogRow[]> {
   const page = pageKey(w, scope, slug);
   if (!page) return [];
@@ -59,18 +68,25 @@ export async function readChangelog(ctx: QueryCtx, w: World, scope: PageScope, s
   // Through explorerLinks, like every other link: a local chain's row (anvil's RPC URL) gets no link, not a 404.
   const explorer = explorerLinks(deployment?.explorerUrl);
   const market = scope === "pool" ? bySlug(w, scope, slug) as MarketDoc : null;
-  const observations = rows.map((r) => ({
-    id: String(r._id), parameter: r.parameter, current: r.current, previous: r.previous,
-    at: r.at, txHash: r.txHash, source: r.source, order: r._creationTime,
-  }));
+  // A band's "Reserve status" rows come below, with the pair's other bands, each named by its band.
+  const observations: { id: string; parameter: string; current: string; previous: string; at: number; txHash: string; source: string; order: number; track?: string; band?: string }[] = rows
+    .filter((r) => !(market && r.parameter === "Reserve status"))
+    .map((r) => ({
+      // A row recorded before 23 Dec names a Lend Spoke's add cap "Supply cap"; the pages say Deposit.
+      id: String(r._id), parameter: r.parameter === "Supply cap" ? "Deposit cap" : r.parameter, current: r.current, previous: r.previous,
+      at: r.at, txHash: r.txHash, source: r.source, order: r._creationTime,
+    }));
   // Older imports could see the config event before their first market snapshot. Recover the actual event
   // values and timestamps from the retained logs, without using today's configuration as history.
   if (market) {
     const events = (address: string, kind: string) => ctx.db.query("ingestedLogs")
       .withIndex("by_contract_event", (q) => q.eq("chainId", page.chainId).eq("address", address).eq("kind", kind));
-    const dynamic = await Promise.all(["AaveSpoke.AddDynamicReserveConfig", "AaveSpoke.UpdateDynamicReserveConfig"].map((kind) =>
-      events(market.spoke, kind).filter((q) => q.eq(q.field("args.reserveId"), market.reserveId)).order("desc").take(50),
-    ));
+    // One reserve's events of a kind, by index: never the Spoke's other reserves' logs (23 Dec: 1,000 read per page).
+    const reserveEvents = (kind: string, reserveId: string, n: number) => ctx.db.query("ingestedLogs")
+      .withIndex("by_contract_event_reserve", (q) => q.eq("chainId", page.chainId).eq("address", market.spoke).eq("kind", kind).eq("args.reserveId", reserveId))
+      .order("desc")
+      .take(n);
+    const dynamic = await Promise.all(["AaveSpoke.AddDynamicReserveConfig", "AaveSpoke.UpdateDynamicReserveConfig"].map((kind) => reserveEvents(kind, market.reserveId, 50)));
     const current = new Set(observations.map((r) => `${r.txHash}:${r.parameter}:${r.current}`));
     const add = (r: (typeof dynamic)[number][number], parameter: string, value: number) => {
       if (!Number.isFinite(value)) return;
@@ -93,12 +109,45 @@ export async function readChangelog(ctx: QueryCtx, w: World, scope: PageScope, s
       const listing = await events(manager, "RiskModule.PoolListed").filter((q) => q.eq(q.field(field), market.marketId)).first();
       if (listing) add(listing, "Max LTV", Number(listing.args.ltvBps));
     }
+    // Freezes and unfreezes of every band of the pair's pools on the Spoke (the page covers them all; 22 Dec: the old
+    // wide bands frozen after the relist), named by band ("Custom range": Active → Frozen). From the stored status
+    // changes and, for those imported before they were recorded, the retained `UpdateReserveConfig` logs. When the pair
+    // has bands in several pools (two fee tiers), each row names its pool's fee tier: two "Custom range: Active →
+    // Frozen" rows read the same (23 Dec).
+    const bands = await pairBands(ctx, market);
+    const severalPools = new Set(bands.map((b) => b.pool.toLowerCase())).size > 1;
+    for (const band of bands) {
+      const track = `${page.chainId}:${marketKey(band)}`;
+      const configLogs = await reserveEvents("AaveSpoke.UpdateReserveConfig", band.reserveId, 100);
+      const fee = severalPools ? feeTierOfName(band.name) : null;
+      const stored = await ctx.db
+        .query("parameterChanges")
+        .withIndex("by_parameter", (q) => q.eq("chainId", page.chainId).eq("scope", "pool").eq("key", track).eq("parameter", "Reserve status"))
+        .collect();
+      const seen = new Set(stored.map((s) => s.txHash));
+      const statuses = [
+        ...stored.map((s) => ({ id: String(s._id), at: s.at, txHash: s.txHash, current: s.current, order: s._creationTime })),
+        ...configLogs
+          .filter((l) => !seen.has(l.txHash))
+          .map((l) => ({ id: `${l.key}:status`, at: l.at, txHash: l.txHash, current: reserveFlags((l.args.config ?? {}) as Record<string, unknown>), order: l._creationTime })),
+      ].sort((x, y) => x.at - y.at || x.order - y.order);
+      let previous = "active";
+      for (const s of statuses) {
+        if (s.current === previous) continue;
+        // A pool relisted with a new band of the same kind: the older band is the previous one, so its freeze never
+        // reads as the band the page shows (23 Dec: "Custom range · 0.01% Active → Frozen" beside an active one).
+        const replaced = bands.some((b) => b !== band && b.kind === band.kind && b.pool.toLowerCase() === band.pool.toLowerCase() && BigInt(b.marketId) > BigInt(band.marketId));
+        const parameter = band.kind === "full-range" ? (replaced ? "Previous full range" : "Full range") : replaced ? "Previous custom range" : "Custom range";
+        observations.push({ ...s, parameter, previous, source: "AaveSpoke.UpdateReserveConfig", track, ...(fee ? { band: fee } : {}) });
+        previous = s.current;
+      }
+    }
   }
   observations.sort((a, b) => a.at - b.at || a.order - b.order);
   const lastByParameter = new Map<string, string>();
   return observations.map((r) => {
-    const previous = lastByParameter.get(r.parameter) ?? r.previous;
-    lastByParameter.set(r.parameter, r.current);
+    const previous = lastByParameter.get(r.track ?? r.parameter) ?? r.previous;
+    lastByParameter.set(r.track ?? r.parameter, r.current);
     const href = explorer?.tx(r.txHash);
     return {
       id: r.id,
@@ -106,6 +155,9 @@ export async function readChangelog(ctx: QueryCtx, w: World, scope: PageScope, s
       previous,
       current: r.current,
       date: new Date(r.at).toISOString().slice(0, 10),
+      // The change's time (ms), so two changes of one day keep their order on the page.
+      at: r.at,
+      ...(r.band ? { band: r.band } : {}),
       source: changeSourceLabel(r.source),
       executor: "Governance",
       category: "Risk",
@@ -129,7 +181,7 @@ export async function readContent(ctx: QueryCtx, w: World, scope: PageScope, slu
     const asset = bySlug(w, scope, slug) as HubAssetDoc;
     const symbol = symbolOf(w, asset.chainId, asset.underlying);
     const hub = hubLabelOf(w, asset.chainId, asset.hub);
-    description = `Supply ${symbol} through the Lend Spoke of ${hub}. Deposits share one liquidity pool. Borrowing Spokes on the same Hub can draw from it within their credit limits. Suppliers earn the variable Hub supply rate, funded by borrower interest after the reserve factor. You can withdraw up to your balance when the Hub has idle liquidity. A deficit the Umbrella does not cover can reduce liquidity available to withdraw.`;
+    description = `Deposit ${symbol} through the Lend Spoke of ${hub}. Deposits share one liquidity pool. Borrowing Spokes on the same Hub can draw from it within their credit limits. Depositors earn the variable Hub deposit rate, funded by borrower interest after the reserve factor. You can withdraw up to your balance when the Hub has idle liquidity. A deficit the Umbrella does not cover can reduce liquidity available to withdraw.`;
   }
   if (!description && market) {
     const venue = await marketVenue(ctx, market);
@@ -196,7 +248,8 @@ export function readRisk(w: World, scope: PageScope, slug: string) {
   }
   if (scope === "asset") {
     const r = bySlug(w, "asset", slug) as SpokeReserveDoc | null;
-    const range = r ? debtPremiumRange(r, w.reserves, w.markets) : null;
+    // The Spoke's own markets, as its Risk Module's premium row reads them: one source for the card.
+    const range = r ? spokePremiumRange(r, w.markets) : null;
     if (r && range) return debtRiskAssessment(range, c?.symbol ?? symbolOf(w, r.chainId, r.asset), c?.risk);
   }
   if (scope === "lend") {
@@ -248,7 +301,7 @@ export function readAllocationForAsset(w: World, slug: string) {
   return marketAllocation(r, a, w.markets.filter((m) => m.chainId === r.chainId && m.spoke === r.spoke), w.debts, (s) => {
     const m = w.markets.find((x) => x.slug === s);
     return m ? contentOf(w, "pool", m.chainId, marketKey(m)) : null;
-  });
+  }, (token) => symbolOf(w, r.chainId, token));
 }
 
 /** Liquidation activity of one market over the last 24 h and the 24 h before, and accounts below 1.10. */
@@ -263,11 +316,9 @@ export async function readLiquidationRisk(ctx: QueryCtx, w: World, slug: string)
   // Each event is valued at the price of its hour (rollups.ts), not today's price.
   const pricing = await liquidationPricing(ctx, w, m, now - 2 * 86_400_000);
   const window = (from: number, to: number): LiquidationWindow => liquidationTotals(logs as never, from, to, pricing);
-  const positions = await ctx.db
-    .query("positions")
-    .withIndex("by_market", (q) => q.eq("chainId", m.chainId).eq("integrationId", m.integrationId).eq("marketId", m.marketId))
-    .collect();
-  const risk = atRisk(positions, m.collateralFactorBps);
+  // The market's stored sums, not every position (lib/riskTotals.ts).
+  const { walletsAtRisk, collateralAtRiskUsd } = await marketRisk(ctx, m);
+  const risk = { walletsAtRisk, collateralAtRiskUsd };
   const day = new Date(now).toISOString().slice(0, 10);
   return liquidationRisk(slug, day, { ...window(now - 86_400_000, now), ...risk }, { ...window(now - 2 * 86_400_000, now - 86_400_000), ...risk });
 }

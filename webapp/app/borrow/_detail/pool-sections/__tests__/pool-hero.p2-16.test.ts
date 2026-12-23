@@ -9,7 +9,7 @@ describe("PoolHero share actions", () => {
     // C40 (Josue, 7 Dec 2026, replacing C20's desktop-only rule): below lg the page puts the same links at the end of
     // its back row; from lg the identity row shows them.
     expect(source).not.toMatch(/linksFrom/)
-    const page = readFileSync(resolve(__dirname, "../../../markets/[marketId]/pool-detail-client.tsx"), "utf8")
+    const page = readFileSync(resolve(__dirname, "../../../collateral/[marketId]/pool-detail-client.tsx"), "utf8")
     expect(page).toMatch(/crumbLinks=\{<PoolHeroLinks detail=\{detail\} \/>\}/)
     expect(source).not.toMatch(/google\.com\/search/)
     expect(source).not.toMatch(/x\.com\/search/)

@@ -44,7 +44,7 @@ export type IntentActivityRow = {
   token?: IntentToken
 }
 
-/** The token an in-flight row names ("Supply GHO") and its amount as the receipt showed it. */
+/** The token an in-flight row names ("Deposit GHO") and its amount as the receipt showed it. */
 export type IntentToken = { symbol: string; pairSymbol?: string; amountLabel?: string }
 
 /** Intent kinds (the app's fee actions) named as the Activity rows name the same action. */
@@ -89,7 +89,7 @@ const KEPT_INTENTS: ReadonlySet<string> = new Set(["stake", "unstake", "cooldown
 
 const LABEL: Readonly<Record<string, string>> = {
   approve: "Approve",
-  supply: "Supply",
+  supply: "Deposit",
   withdraw: "Withdraw",
   pledge: "Pledge",
   addCollateral: "Increase",

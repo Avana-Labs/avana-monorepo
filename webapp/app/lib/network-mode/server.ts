@@ -1,4 +1,5 @@
 import "server-only"
+import { AsyncLocalStorage } from "node:async_hooks"
 import { cookies } from "next/headers"
 import {
   DEFAULT_NETWORK_MODE,
@@ -10,12 +11,26 @@ import {
   type NetworkModeId,
 } from "./modes"
 
+/** A mode a route handler names for its own reads (`withNetworkMode`), ahead of the shared cookie. */
+const namedMode = new AsyncLocalStorage<NetworkModeId>()
+
 /**
- * The mode of the tab that sent this request, from the session cookie the tab keeps current.
- * Null when the rollout flag is off (the build's chain list applies as before).
+ * Runs `read` with every `readNetworkMode` inside it answering `mode`. The session cookie is shared by the browser's
+ * tabs (each tab writes its own mode on load and focus), so a background tab's fetch can carry another tab's mode: a
+ * route the client tells its tab's mode (the search index) reads that network, not the last-focused tab's.
+ */
+export function withNetworkMode<T>(mode: NetworkModeId, read: () => Promise<T>): Promise<T> {
+  return namedMode.run(mode, read)
+}
+
+/**
+ * The mode of the tab that sent this request, from the session cookie the tab keeps current (or the mode a route
+ * named, `withNetworkMode`). Null when the rollout flag is off (the build's chain list applies as before).
  */
 export async function readNetworkMode(): Promise<NetworkModeId | null> {
   if (!isNetworkModeRolloutEnabled()) return null
+  const named = namedMode.getStore()
+  if (named) return named
   try {
     const jar = await cookies()
     return parseNetworkMode(jar.get(NETWORK_MODE_COOKIE)?.value) ?? DEFAULT_NETWORK_MODE

@@ -1,12 +1,23 @@
 "use client"
 
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 import { useEffect, useMemo, useState } from "react"
 import { useOptionalAvanaSessions as useSandboxSessions } from "@sandbox/app/lib/avana-session/avana-sessions-context"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { networkModeFor } from "@/app/lib/network-mode/modes"
 
 /** One Umbrella stake market as Hot markets ranks it: its reward APR and the USD value staked in it. */
-export type UmbrellaMarketFigures = { id: string; symbol: string; apyPct: number; tvlUsd: number; active: boolean }
+export type UmbrellaMarketFigures = {
+  id: string
+  symbol: string
+  apyPct: number
+  tvlUsd: number
+  active: boolean
+  /** On a chain: the Hub asset the stake covers, so a Hub asset page can find its own cover. */
+  chainId?: number
+  hub?: string
+  assetId?: number
+}
 
 const NONE: UmbrellaMarketFigures[] = []
 
@@ -23,7 +34,7 @@ function useSandboxUmbrellaMarkets(): UmbrellaMarketsState {
     const rows = umbrella.marketOrder.flatMap((id) => {
       const market = markets[id]
       return market
-        ? [{ id, symbol: market.symbol, apyPct: market.apy, tvlUsd: market.totalStakedUsd, active: true }]
+        ? [{ id, symbol: market.symbol, apyPct: aprToApyPct(market.apy), tvlUsd: market.totalStakedUsd, active: true }]
         : []
     })
     return { markets: rows, loading }

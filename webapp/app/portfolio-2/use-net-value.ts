@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect, useSyncExternalStore } from "react"
+import { createElement, useEffect, useSyncExternalStore } from "react"
+import dynamic from "next/dynamic"
 import { useDashboardPortfolioSummary } from "@/app/dashboard/use-dashboard-portfolio-summary"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { useUmbrellaStakes } from "@/app/lib/umbrella/use-umbrella-stakes"
@@ -46,6 +47,12 @@ function subscribe(listener: () => void) {
   }
 }
 
+/**
+ * The notifications brief's figures from the Portfolio's own positions (portfolio-brief-publisher.tsx), loaded apart:
+ * it reads the Earn and Loop tabs' data, which no other page needs at first paint.
+ */
+const PortfolioBriefPublisher = dynamic(() => import("./portfolio-brief-publisher"), { ssr: false })
+
 /** Mounted inside the Sandbox's sessions: hands the header the parts it cannot read itself. */
 export function SandboxNetValuePublisher({ walletId }: { walletId: string }) {
   const { usd, loaded } = useBesideSummaryUsd(walletId)
@@ -53,5 +60,5 @@ export function SandboxNetValuePublisher({ walletId }: { walletId: string }) {
     published = { usd, loaded }
     for (const listener of [...listeners]) listener()
   }, [loaded, usd])
-  return null
+  return createElement(PortfolioBriefPublisher)
 }

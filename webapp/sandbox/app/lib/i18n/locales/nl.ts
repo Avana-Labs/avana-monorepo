@@ -119,8 +119,8 @@ const dict: TranslationDictionary = {
   Pool: "Pool",
   "Borrow APY": "Leen-APY",
   "Interest rate model": "Rentemodel",
-  "Borrow APR rises as utilization increases and steepens past the optimal threshold.":
-    "De leen-APR stijgt naarmate de benutting toeneemt en wordt steiler voorbij de optimale drempel.",
+  "Borrow APY rises as utilization increases and steepens past the optimal threshold.":
+    "De leen-APY stijgt naarmate de benutting toeneemt en wordt steiler voorbij de optimale drempel.",
   "Current {value}%": "Huidig {value}%",
   "Optimal {value}%": "Optimaal {value}%",
   "Protocol-wide supplied vs borrowed for this asset.": "Protocolbreed gestort versus geleend voor dit activum.",
@@ -405,7 +405,6 @@ const dict: TranslationDictionary = {
   "available to borrow": "beschikbaar om te lenen",
   "Backed by": "Gedekt door",
   "BASE APY": "BASIS-APY",
-  "Borrow APR": "Leen-APR",
   "Borrowing Power": "Leencapaciteit",
   Caution: "Let op",
   "Change asset, current {asset}": "Wijzig asset, huidige {asset}",
@@ -1028,7 +1027,7 @@ const dict: TranslationDictionary = {
   "ERC-20 wrapped ETH": "ERC-20 wrapped ETH",
   "Native asset": "Native asset",
   "ERC-20 wrapped BTC": "ERC-20 wrapped BTC",
-  "Coinbase wrapped BTC": "Coinbase wrapped BTC",
+  "Coinbase BTC": "Coinbase BTC",
   "Liquid staking receipt": "Liquid-staking-bewijs",
   "Rebase-less stETH wrapper": "Rebase-loze stETH-wrapper",
   "rETH liquid staking": "rETH liquid staking",
@@ -1355,7 +1354,7 @@ const dict: TranslationDictionary = {
   "Assets You Can Borrow": "Activa die je kunt lenen",
   "Avg APY at max leverage": "Gem. APY bij max. hefboom",
   borrow: "lenen",
-  "Borrow APR versus utilization": "Leen-APR versus benutting",
+  "Borrow APY versus utilization": "Leen-APY versus benutting",
   "BORROW APY": "LEEN-APY",
   "Borrow Balance": "Leensaldo",
   "Borrow Health": "Leengezondheid",
@@ -1405,8 +1404,8 @@ const dict: TranslationDictionary = {
     "Long, short en netto in USD per token over alle producten.",
   "LOOP APY": "LOOP-APY",
   "Loop market": "Loop-markt",
-  "LP APR": "LP-APR",
-  "Pool APR": "Pool-APR",
+  "LP APY": "LP-APY",
+  "Pool APY": "Pool-APY",
   "Live value of this collateral, and the LP trading fees it earns.":
     "Actuele waarde van dit onderpand en de LP-handelskosten die het oplevert.",
   "Market-wide liquidation activity and near-liquidation exposure over the last 24 hours.":

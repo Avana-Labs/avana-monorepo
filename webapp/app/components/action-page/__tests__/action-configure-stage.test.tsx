@@ -219,8 +219,9 @@ describe("ActionConfigureStage", () => {
       />,
     )
 
-    // The health factor reads on the closed line under the button; its bar opens with the chevron.
-    expect(screen.getByTestId("action-details-closed")).toHaveTextContent("HF")
+    // The closed line is only the cost; the health factor's bar opens with the chevron.
+    expect(screen.getByTestId("action-details-closed")).toHaveTextContent("Avana fee")
+    expect(screen.getByTestId("action-details-closed")).not.toHaveTextContent("HF")
     fireEvent.click(screen.getByTestId("action-details-toggle"))
     const card = screen.getByTestId("action-health-factor-card")
     expect(within(card).getByTestId("action-health-factor-bar")).toBeInTheDocument()
@@ -321,7 +322,11 @@ describe("ActionConfigureStage", () => {
     expect(screen.queryByTestId("action-status-line")).toBeNull()
     expect(screen.queryByText("Action unavailable")).toBeNull()
     expect(screen.queryByTestId("action-empty-link")).toBeNull()
-    expect(container.lastElementChild).toBe(cta)
+    // Only the cost line's held, empty 20px slot follows the button.
+    const tail = container.lastElementChild
+    expect(tail).toHaveClass("min-h-5")
+    expect(tail).toBeEmptyDOMElement()
+    expect(tail?.previousElementSibling).toBe(cta)
   })
 
   // Spec decision 5: a wallet on another chain sees the switch first, on every card, from the first screen.
@@ -450,11 +455,11 @@ describe("ActionConfigureStage without a transacting wallet", () => {
   it.each([
     ["footer", {}],
     ["home", { homeLayout: true }],
-  ])("starts Enter the testnet for a guest from the %s CTA", (_layout, props) => {
+  ])("starts Connect wallet for a guest from the %s CTA", (_layout, props) => {
     window.sessionStorage.clear()
     const onPrimary = renderWith("guest", props)
     const cta = screen.getByTestId("action-footer-primary")
-    expect(cta).toHaveTextContent("Enter the testnet")
+    expect(cta).toHaveTextContent("Connect wallet")
     fireEvent.click(cta)
     // Records the intent (connect, then onboarding only if needed) instead of submitting.
     expect(window.sessionStorage.getItem("avana_get_started_intent")).not.toBeNull()
@@ -469,11 +474,22 @@ describe("ActionConfigureStage without a transacting wallet", () => {
     })
     // A guest has no wallet: no balance line, never "Balance: 0".
     expect(screen.queryByText("0 USDC")).toBeNull()
-    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Enter the testnet")
+    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Connect wallet")
   })
 
   it("keeps the normal action CTA for a ready wallet", () => {
     renderWith("ready")
     expect(screen.getByRole("button", { name: "Borrow 100 USDC" })).toBeEnabled()
+  })
+
+  // Reviewer, 22 Dec: a frozen band's Pledge form looked normal. Connecting would not make it possible, so the reason
+  // comes before Connect wallet, and a ready wallet cannot press it either.
+  it.each([["guest"], ["ready"]] as const)("says Market frozen on a frozen band, disabled, for a %s wallet", (access) => {
+    const onPrimary = renderWith(access, { unavailableReason: "Market frozen" })
+    const cta = screen.getByTestId("action-footer-primary")
+    expect(cta).toHaveTextContent("Market frozen")
+    expect(cta).toBeDisabled()
+    fireEvent.click(cta)
+    expect(onPrimary).not.toHaveBeenCalled()
   })
 })

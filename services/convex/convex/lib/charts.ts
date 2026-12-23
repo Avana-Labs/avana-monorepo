@@ -41,6 +41,32 @@ export function combineSources(kind: SeriesScopeKind, points: readonly StoredPoi
   return out;
 }
 
+/**
+ * The day a scope's made-up history (seed/sepoliaHistory.ts, rows marked `seeded`) joins its real day buckets, when
+ * that day's stored bucket is real: the bucket after the last seeded one. A daily bucket keeps the day's first sample,
+ * so on a scope that became active during that day it holds the amount from before (a $1.5K pool that took $750K at
+ * noon), and the line fell to near $0 for that one day between the seeded days and today (Fable, 22 Dec). The first
+ * real bucket need not follow the last seeded day: the 53 band markets listed on 21 Dec were seeded up to the chain's
+ * cutoff (2 Dec) and their first real day is 22 Dec, read at a block before their pledges ($0), so the join is the
+ * first real bucket after the last seeded one, however many days later (Opus deep dive, 23 Dec). Null when no day is
+ * seeded or no real bucket follows the seeded ones.
+ */
+export function seededJoinDay(points: readonly (StoredPoint & { readonly seeded?: boolean })[]): number | null {
+  let lastSeeded: number | null = null;
+  for (const p of points) if (p.seeded === true && (lastSeeded === null || p.bucketStart > lastSeeded)) lastSeeded = p.bucketStart;
+  if (lastSeeded === null) return null;
+  let join: number | null = null;
+  for (const p of points) if (p.seeded !== true && p.bucketStart > lastSeeded && (join === null || p.bucketStart < join)) join = p.bucketStart;
+  return join;
+}
+
+/** The values of the earliest bucket, or undefined when there is none. */
+export function firstBucket(byBucket: ReadonlyMap<number, Values>): Values | undefined {
+  let first: number | undefined;
+  for (const t of byBucket.keys()) if (first === undefined || t < first) first = t;
+  return first === undefined ? undefined : byBucket.get(first);
+}
+
 /** Every bucket from the first known one (or `from`, if later) to `to`, with gaps filled per metric rule. */
 export function filledBuckets(kind: SeriesScopeKind, byBucket: ReadonlyMap<number, Values>, from: number, to: number, resolution: Resolution): { t: number; values: Values }[] {
   const starts = [...byBucket.keys()].sort((a, b) => a - b);
@@ -106,19 +132,23 @@ const delta = (curr: number, prev: number | undefined): QuickStat["delta"] => {
  */
 export function quickStats(current: MarketSnapshotRow, previous: MarketSnapshotRow | null): QuickStat[] {
   const isPool = current.scope === "pool";
+  const isSpoke = current.scope === "asset";
   const stats: QuickStat[] = [
-    { id: "supplied", label: isPool ? "Collateral" : "Total Supplied", value: compactUsd(current.suppliedUsd), delta: delta(current.suppliedUsd, previous?.suppliedUsd) },
+    { id: "supplied", label: isPool ? "Collateral" : isSpoke ? "Draw cap" : "Total Deposited", value: compactUsd(current.suppliedUsd), delta: delta(current.suppliedUsd, previous?.suppliedUsd) },
     {
       id: "borrowed",
       label: isPool ? "Debt Backed" : current.scope === "asset" ? "Borrowed via this Spoke" : "Total Borrowed",
       value: compactUsd(current.borrowedUsd),
       delta: delta(current.borrowedUsd, previous?.borrowedUsd),
     },
-    { id: "available", label: isPool ? "Cap Headroom" : "Available Liquidity", value: compactUsd(current.availableUsd), delta: delta(current.availableUsd, previous?.availableUsd) },
+    { id: "available", label: isPool ? "Cap Headroom" : isSpoke ? "Can still draw" : "Available Liquidity", value: compactUsd(current.availableUsd), delta: delta(current.availableUsd, previous?.availableUsd) },
     { id: "utilization", label: isPool ? "LTV" : "Utilization", value: pct(current.utilizationPct), delta: delta(current.utilizationPct, previous?.utilizationPct) },
   ];
-  if (!isPool) stats.push({ id: "supplyApy", label: "Supply APY", value: pct(current.supplyApyPct), delta: delta(current.supplyApyPct, previous?.supplyApyPct) });
-  stats.push({ id: "borrowApy", label: isPool ? "Borrow APR" : "Borrow APR (base)", value: pct(current.borrowAprPct), delta: delta(current.borrowAprPct, previous?.borrowAprPct) });
+  if (!isPool) stats.push({ id: "supplyApy", label: "Deposit APY", value: pct(current.supplyApyPct), delta: delta(current.supplyApyPct, previous?.supplyApyPct) });
+  // The pages show rates as APY (23 Dec): the stored linear rate, compounded continuously like rayToApyPct.
+  const apy = (aprPct: number | undefined) => (aprPct === undefined ? undefined : Math.expm1(aprPct / 100) * 100);
+  const borrowApyPct = apy(current.borrowAprPct) as number;
+  stats.push({ id: "borrowApy", label: "Borrow APY", value: pct(borrowApyPct), delta: delta(borrowApyPct, apy(previous?.borrowAprPct)) });
   if (current.reserveFactorPct !== undefined) stats.push({ id: "reserveFactor", label: "Reserve Factor", value: `${Math.round(current.reserveFactorPct)}%`, delta: delta(0, undefined) });
   return stats;
 }

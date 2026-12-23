@@ -1,15 +1,17 @@
 "use client"
 
 import { useEffect, useId, useState, type ReactNode } from "react"
-import { ChevronRight } from "@/app/components/icons"
+import { Check, ChevronDown, ChevronRight } from "@/app/components/icons"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import { CURRENCY_OPTIONS, useDisplayPreferences, type CurrencyCode } from "@/app/components/display-preferences"
-import { useTheme, type Theme } from "@/app/components/theme-provider"
+import { CurrencyFlag } from "@/app/components/currency-flag"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { PriceFreshnessNotice } from "@/app/components/prices/price-freshness-notice"
 import { api } from "@/convex/_generated/api"
 import { useTabRead } from "@/app/lib/convex/tab-state"
-import { sharedMutation, useSharedQuery } from "@/app/lib/convex/shared-client-query"
+import { useMutation, useQuery } from "convex/react"
+import { sharedMutation } from "@/app/lib/convex/shared-client-query"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMenu, networkMenuLabel } from "@/app/lib/network-mode/use-network-menu"
 import {
@@ -23,14 +25,14 @@ import {
   type AskAiModel,
   type HealthFactorAlert,
 } from "@/app/lib/settings/app-settings"
-import { useHydrated, useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
+import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
+import { fixedDigits } from "@/app/lib/format"
 import { cn } from "@/lib/utils"
 import type { Address } from "viem"
 import { ResourceLinkRows } from "./resource-links"
 import { RouterApprovals } from "./router-approvals"
 
 /** Labels picked by lookup, so every key handed to `t()` is a literal. */
-const THEME_LABELS: Record<Theme, string> = { light: "Light", dark: "Dark", system: "System" }
 export const MODEL_LABELS: Record<AskAiModel, string> = { auto: "Auto", fast: "Fast", thorough: "Thorough" }
 /** An existing key whose form is "Auto" in several locales by design; looked up as is. */
 const AUTO_LABEL = MODEL_LABELS.auto
@@ -38,11 +40,12 @@ const AUTO_LABEL = MODEL_LABELS.auto
 /** The wallet's Ask AI check-ins, each with Pause/Resume and Delete; they are created by asking Ask AI. */
 export function AskAiCheckinRows() {
   const { t } = useTranslation()
-  const { isSignedIn } = useSiweAuth()
-  const checkins = useSharedQuery(api.askAICheckins.mine, isSignedIn ? {} : "skip")
-  if (!isSignedIn || !checkins?.length) return null
+  // Read through Ask AI's own Convex provider (this list sits inside Ask AI), where Ask AI writes them.
+  const checkins = useQuery(api.askAICheckins.mine, {})
+  const updateCheckin = useMutation(api.askAICheckins.update)
+  if (!checkins?.length) return null
   const update = (id: (typeof checkins)[number]["id"], change: "pause" | "resume" | "delete") =>
-    void sharedMutation(api.askAICheckins.update, { id, change })
+    void updateCheckin({ id, change }).catch(() => undefined)
   return (
     <div data-testid="ask-ai-checkins">
       {checkins.map((checkin) => (
@@ -74,14 +77,19 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
+/** A label and at most one short hint line, each cut to one line: a row never stacks 3 lines (Josue's rule). */
 function Row({ label, hint, htmlFor, children }: { label: string; hint?: string; htmlFor?: string; children: ReactNode }) {
   return (
     <div className="flex min-h-9 items-center justify-between gap-3 px-3 py-1">
       <div className="min-w-0">
-        <label htmlFor={htmlFor} className="block text-[13px] text-muted-foreground">
+        <label htmlFor={htmlFor} title={label} className="block truncate text-[13px] text-muted-foreground">
           {label}
         </label>
-        {hint ? <p className="mb-0 mt-0.5 text-[11px] leading-snug text-muted-foreground/80">{hint}</p> : null}
+        {hint ? (
+          <p title={hint} className="mb-0 mt-0.5 truncate text-[11px] leading-snug text-muted-foreground/80">
+            {hint}
+          </p>
+        ) : null}
       </div>
       <div className="flex shrink-0 items-center">{children}</div>
     </div>
@@ -115,42 +123,6 @@ function SwitchRow({
   )
 }
 
-export function Segmented<T extends string>({
-  value,
-  options,
-  labelOf,
-  onChange,
-  ariaLabel,
-}: {
-  value: T
-  options: readonly T[]
-  labelOf: (option: T) => string
-  onChange: (option: T) => void
-  ariaLabel: string
-}) {
-  return (
-    <div role="radiogroup" aria-label={ariaLabel} className="flex rounded-md border border-border p-0.5">
-      {options.map((option) => (
-        <button
-          key={option}
-          type="button"
-          role="radio"
-          aria-checked={option === value}
-          onClick={() => onChange(option)}
-          className={cn(
-            "rounded-[5px] px-2 py-0.5 text-[12px] transition-colors",
-            option === value ? "bg-hover text-foreground" : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {labelOf(option)}
-        </button>
-      ))}
-    </div>
-  )
-}
-
-const SELECT_CLASS =
-  "h-7 rounded-md border border-border bg-background px-2 text-[12px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
 const NUMBER_INPUT_CLASS =
   "h-7 w-16 rounded-md border border-border bg-background px-2 text-end text-[12px] tabular-nums text-foreground outline-none focus-visible:ring-2 focus-visible:ring-brand/40 aria-[invalid=true]:border-destructive"
 
@@ -351,46 +323,38 @@ function VersionLine() {
 }
 
 /**
- * The Settings sections (Account, Transactions, Alerts, Resources; Ask AI keeps its own in its page's panel) and the version line. The desktop gear
- * panel and the mobile menu's Settings sheet render the same sections.
+ * The Settings sections (Account, Transactions, Alerts, Resources; Ask AI keeps its own in its page's panel) and the
+ * version line, as the desktop gear panel shows them. `slim` is the phone "⋯" sheet's Settings (Josue, 23 Dec):
+ * Currency sits on the sheet itself and Resources under the ☰ menu's pages.
  */
-export function SettingsSections() {
+export function SettingsSections({ slim = false }: { slim?: boolean }) {
   const { t } = useTranslation()
-  const hydrated = useHydrated()
   const settings = useAppSettings()
-  const { theme, setTheme } = useTheme()
   const { currency, setCurrency, showDollarAmounts, setShowDollarAmounts } = useDisplayPreferences()
   const currencyId = useId()
-  const thresholdId = useId()
 
   return (
     <div className="divide-y divide-border">
       <PriceFreshnessNotice className="px-3 py-2" />
       <Section title={t("Account")}>
         <DisplayNameRow />
-        <Row label={t("Currency")} htmlFor={currencyId}>
-          <select
-            id={currencyId}
-            value={currency}
-            onChange={(event) => setCurrency(event.target.value as CurrencyCode)}
-            className={SELECT_CLASS}
-          >
-            {CURRENCY_OPTIONS.map((option) => (
-              <option key={option.code} value={option.code}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </Row>
-        <Row label={t("Appearance")}>
-          <Segmented
-            ariaLabel={t("Appearance")}
-            value={hydrated ? theme : "light"}
-            options={["light", "dark", "system"] as const}
-            labelOf={(option) => t(THEME_LABELS[option])}
-            onChange={setTheme}
-          />
-        </Row>
+        {/* The header's own dropdown, with each currency's flag (Josue, 22 Dec: not a browser select). Appearance is gone:
+            the header's theme button already does it. */}
+        {slim ? null : (
+          <Row label={t("Currency")} htmlFor={currencyId}>
+            <SettingsPicker
+              id={currencyId}
+              label={t("Currency")}
+              value={currency}
+              options={CURRENCY_OPTIONS.map((option) => ({
+                value: option.code,
+                label: option.label,
+                icon: <CurrencyFlag code={option.code} className="size-4 shrink-0" />,
+              }))}
+              onSelect={(code) => setCurrency(code as CurrencyCode)}
+            />
+          </Row>
+        )}
         <SwitchRow label={t("Hide balances")} checked={!showDollarAmounts} onChange={(hide) => setShowDollarAmounts(!hide)} />
         <SwitchRow
           label={t("Compact numbers")}
@@ -403,60 +367,123 @@ export function SettingsSections() {
         <SlippageRow />
         <DeadlineRow />
         <SwitchRow
-          label={t("One approval per token")}
-          hint={t(
-            "Approve each action's exact amount in a transaction instead of signing a permit. Never an unlimited approval. Off: sign a permit for each action.",
-          )}
+          label={t("Exact approvals")}
+          hint={t("Exact amount, no permit")}
           checked={settings.oneApprovalPerToken}
           onChange={(oneApprovalPerToken) => setAppSettings({ oneApprovalPerToken })}
         />
         {settings.oneApprovalPerToken ? null : <SignedInRouterApprovals />}
       </Section>
 
-      <Section title={t("Alerts")}>
-        <Row label={t("Health factor below")} htmlFor={thresholdId}>
-          <select
-            id={thresholdId}
-            value={String(settings.alerts.healthFactorBelow)}
-            onChange={(event) =>
-              setAppSettings({ alerts: { healthFactorBelow: Number(event.target.value) as HealthFactorAlert } })
-            }
-            className={SELECT_CLASS}
-          >
-            {HEALTH_FACTOR_ALERT_OPTIONS.map((option) => (
-              <option key={option} value={String(option)}>
-                {option}
-              </option>
-            ))}
-          </select>
-        </Row>
-        <SwitchRow
-          label={t("Liquidation risk")}
-          checked={settings.alerts.liquidationRisk}
-          onChange={(liquidationRisk) => setAppSettings({ alerts: { liquidationRisk } })}
-        />
-        <SwitchRow
-          label={t("Rewards ready to claim")}
-          checked={settings.alerts.rewardsReady}
-          onChange={(rewardsReady) => setAppSettings({ alerts: { rewardsReady } })}
-        />
-        <SwitchRow
-          label={t("Rate changes on my positions")}
-          checked={settings.alerts.rateChanges}
-          onChange={(rateChanges) => setAppSettings({ alerts: { rateChanges } })}
-        />
-        <SwitchRow
-          label={t("Transaction updates")}
-          checked={settings.alerts.transactionUpdates}
-          onChange={(transactionUpdates) => setAppSettings({ alerts: { transactionUpdates } })}
-        />
-      </Section>
+      <AlertSettings />
 
-      <Section title={t("Resources")}>
-        <ResourceLinkRows />
-      </Section>
+      {slim ? null : (
+        <Section title={t("Resources")}>
+          <ResourceLinkRows />
+        </Section>
+      )}
 
       <VersionLine />
     </div>
+  )
+}
+
+/** The Alerts section (health factor and the notification switches). */
+function AlertSettings() {
+  const { t } = useTranslation()
+  const settings = useAppSettings()
+  const thresholdId = useId()
+  return (
+    <Section title={t("Alerts")}>
+      <Row label={t("Health factor below")} htmlFor={thresholdId}>
+        <SettingsPicker
+          id={thresholdId}
+          label={t("Health factor below")}
+          value={String(settings.alerts.healthFactorBelow)}
+          options={HEALTH_FACTOR_ALERT_OPTIONS.map((option) => ({ value: String(option), label: fixedDigits(option, 2) }))}
+          onSelect={(value) => setAppSettings({ alerts: { healthFactorBelow: Number(value) as HealthFactorAlert } })}
+        />
+      </Row>
+      <SwitchRow
+        label={t("Liquidation risk")}
+        checked={settings.alerts.liquidationRisk}
+        onChange={(liquidationRisk) => setAppSettings({ alerts: { liquidationRisk } })}
+      />
+      <SwitchRow
+        label={t("Rewards ready to redeem")}
+        checked={settings.alerts.rewardsReady}
+        onChange={(rewardsReady) => setAppSettings({ alerts: { rewardsReady } })}
+      />
+      <SwitchRow
+        label={t("Rate changes on my positions")}
+        checked={settings.alerts.rateChanges}
+        onChange={(rateChanges) => setAppSettings({ alerts: { rateChanges } })}
+      />
+      <SwitchRow
+        label={t("Transaction updates")}
+        checked={settings.alerts.transactionUpdates}
+        onChange={(transactionUpdates) => setAppSettings({ alerts: { transactionUpdates } })}
+      />
+    </Section>
+  )
+}
+
+/**
+ * A settings value picked from the header's own dropdown (rounded panel, hover rows, a ✓ on the current one), not a
+ * browser select. The trigger is a small pill with the current value and its icon.
+ */
+function SettingsPicker({
+  id,
+  label,
+  value,
+  options,
+  onSelect,
+}: {
+  id: string
+  label: string
+  value: string
+  options: ReadonlyArray<{ value: string; label: string; icon?: ReactNode }>
+  onSelect: (value: string) => void
+}) {
+  const { t } = useTranslation()
+  const current = options.find((option) => option.value === value) ?? options[0]
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <button
+          id={id}
+          type="button"
+          aria-label={`${label}: ${current?.label ?? ""}`}
+          className="group/picker inline-flex h-8 min-w-[84px] items-center justify-between gap-2 rounded-full border border-border bg-background pl-2.5 pr-2 text-[13px] text-foreground transition-colors hover:bg-hover data-[state=open]:bg-hover"
+        >
+          <span className="flex items-center gap-1.5">
+            {current?.icon}
+            <span className="tabular-nums">{current?.label}</span>
+          </span>
+          {/* Turned by this trigger's own open state only: the open Settings drawer around it carries data-state=open too,
+              which kept the closed chevron pointing up. */}
+          <ChevronDown className="size-3.5 text-muted-foreground transition-transform duration-200 group-data-[state=open]/picker:rotate-180" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        sideOffset={6}
+        className="max-h-[min(360px,var(--radix-dropdown-menu-content-available-height))] w-40 overflow-y-auto rounded-lg border border-border bg-background p-1 text-foreground shadow-lg"
+      >
+        {options.map((option) => (
+          <DropdownMenuItem
+            key={option.value}
+            onSelect={() => onSelect(option.value)}
+            className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2 text-[14px] text-foreground outline-none data-[highlighted]:bg-hover focus:bg-hover"
+          >
+            <span className="flex items-center gap-2">
+              {option.icon}
+              <span className="tabular-nums">{option.label}</span>
+            </span>
+            {option.value === value ? <Check className="size-4 text-brand" aria-label={t("Selected")} /> : null}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

@@ -10,7 +10,7 @@ const markGetStartedIntent = vi.hoisted(() => vi.fn())
 
 vi.mock("next/navigation", () => ({
   useRouter: () => nav.router,
-  usePathname: () => "/lend",
+  usePathname: () => "/earn",
   useSearchParams: () => new URLSearchParams(),
 }))
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (key: string) => key }) }))

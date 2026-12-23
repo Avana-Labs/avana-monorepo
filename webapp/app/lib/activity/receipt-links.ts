@@ -23,7 +23,7 @@ export function isSimulatedTxHash(txHash: string) {
  * chain mode reads the network's RPC. A simulated hash is encoded so it stays one path segment.
  */
 export function transactionReceiptPath(txHash: string) {
-  return `/transactions/${encodeURIComponent(txHash)}`
+  return `/activity/${encodeURIComponent(txHash)}`
 }
 
 export type ReceiptLink = { href: string; external: boolean }

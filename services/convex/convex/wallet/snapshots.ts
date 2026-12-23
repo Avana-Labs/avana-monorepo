@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The signed-in wallet's Portfolio figures (`wallet.snapshots.record`): net value, supplied, borrowed and the lowest
-// health factor as the app showed them, a point after every change and once an hour (#27, Josue 16 Dec: the 1D chart
+// The signed-in wallet's Portfolio figures (`wallet.snapshots.record`): net value, supplied, borrowed, pledged, staked
+// and the lowest health factor as the app showed them, a point after every change and once an hour (#27, Josue 16 Dec: the 1D chart
 // moves the same day). Points older than a week fold down to the day's last one. `list` feeds Portfolio 2's chart.
 // Only the wallet's own session writes or reads its rows.
 
@@ -47,19 +47,37 @@ export const record = mutation({
     suppliedUsd: v.number(),
     borrowedUsd: v.number(),
     lowestHealthFactor: v.union(v.number(), v.null()),
+    /** The LPs pledged on Borrow and the Umbrella stake; an older app sends neither. */
+    pledgedUsd: v.optional(v.number()),
+    stakedUsd: v.optional(v.number()),
   },
-  handler: async (ctx, { wallet, netValueUsd, suppliedUsd, borrowedUsd, lowestHealthFactor }): Promise<{ day: number }> => {
+  handler: async (
+    ctx,
+    { wallet, netValueUsd, suppliedUsd, borrowedUsd, lowestHealthFactor, pledgedUsd, stakedUsd },
+  ): Promise<{ day: number }> => {
     const w = await requireWalletSession(ctx, wallet);
     await consumeWriteBudget(ctx, `wallet:${w}`);
-    // Net value can be below zero (debt above everything held); supplied and borrowed cannot.
+    // Net value can be below zero (debt above everything held); supplied, borrowed, pledged and staked cannot.
     checkUsd(netValueUsd, "net value", true);
     checkUsd(suppliedUsd, "supplied");
     checkUsd(borrowedUsd, "borrowed");
+    if (pledgedUsd !== undefined) checkUsd(pledgedUsd, "pledged");
+    if (stakedUsd !== undefined) checkUsd(stakedUsd, "staked");
     if (lowestHealthFactor !== null && !(Number.isFinite(lowestHealthFactor) && lowestHealthFactor > 0 && lowestHealthFactor <= MAX_HEALTH_FACTOR)) {
       throw codedError("INVALID_SNAPSHOT: health factor");
     }
     const now = Date.now();
-    const row = { wallet: w, day: now, netValueUsd, suppliedUsd, borrowedUsd, lowestHealthFactor, recordedAt: now };
+    const row = {
+      wallet: w,
+      day: now,
+      netValueUsd,
+      suppliedUsd,
+      borrowedUsd,
+      lowestHealthFactor,
+      ...(pledgedUsd !== undefined ? { pledgedUsd } : {}),
+      ...(stakedUsd !== undefined ? { stakedUsd } : {}),
+      recordedAt: now,
+    };
     const last = await ctx.db
       .query("walletSnapshots")
       .withIndex("by_wallet_day", (q) => q.eq("wallet", w))
@@ -117,6 +135,8 @@ export const list = query({
       suppliedUsd: r.suppliedUsd,
       borrowedUsd: r.borrowedUsd,
       lowestHealthFactor: r.lowestHealthFactor,
+      ...(r.pledgedUsd !== undefined ? { pledgedUsd: r.pledgedUsd } : {}),
+      ...(r.stakedUsd !== undefined ? { stakedUsd: r.stakedUsd } : {}),
     }));
   },
 });

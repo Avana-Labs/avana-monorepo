@@ -11,7 +11,7 @@ import {
 
 describe("action formatters", () => {
   it("formats billion-scale TVL with compact suffix", () => {
-    expect(formatActionUsd(6_885_000_000, { compact: true })).toBe("$6.9B")
+    expect(formatActionUsd(6_885_000_000, { compact: true })).toBe("$6.89B")
   })
 
   it("avoids million-scale billion bug seen on borrow hero", () => {
@@ -19,11 +19,11 @@ describe("action formatters", () => {
   })
 
   it("moves to the next unit when the rounded figure reaches 1,000 ($1.0M, never $1000.0K)", () => {
-    expect(formatActionUsd(999_940, { compact: true })).toBe("$999.9K")
-    expect(formatActionUsd(999_950, { compact: true })).toBe("$1.0M")
-    expect(formatActionUsd(999_999, { compact: true })).toBe("$1.0M")
-    expect(formatActionUsd(1_000_000, { compact: true })).toBe("$1.0M")
-    expect(formatActionUsd(999_950_000, { compact: true })).toBe("$1.0B")
+    expect(formatActionUsd(999_940, { compact: true })).toBe("$999.94K")
+    expect(formatActionUsd(999_995, { compact: true })).toBe("$1.00M")
+    expect(formatActionUsd(999_999, { compact: true })).toBe("$1.00M")
+    expect(formatActionUsd(1_000_000, { compact: true })).toBe("$1.00M")
+    expect(formatActionUsd(999_995_000, { compact: true })).toBe("$1.00B")
   })
 
   it("formats health factor without long tails", () => {

@@ -25,7 +25,20 @@ export function utilizationBps(owed: bigint, added: bigint): number {
   return added === 0n ? 0 : Number((owed * 10_000n) / added);
 }
 
-/** Supply rate, RAY: ⌊drawnRate × owed × (10⁴ − liquidityFee) / (added × 10⁴)⌋, as the Hub accrues it. */
+/**
+ * What a Hub asset's premium shares earn on, base units: `premiumShares × drawnIndex`. Aave V4 grows what is owed by
+ * (drawnShares + premiumShares) × Δindex, so premium shares earn suppliers the drawn rate from the moment a borrower's
+ * risk premium is set; the accrued premium (`getAssetOwed`'s second value) is only the interest they have paid so far,
+ * near 0 right after a refresh.
+ */
+export function premiumEarningAssets(premiumShares: bigint, drawnIndexRay: bigint): bigint {
+  return (premiumShares * drawnIndexRay) / RAY;
+}
+
+/**
+ * Supply rate, RAY: ⌊drawnRate × earning × (10⁴ − liquidityFee) / (added × 10⁴)⌋, as the Hub accrues it, where
+ * `earning` is what accrues interest: drawn plus `premiumEarningAssets`.
+ */
 export function supplyRateRay(drawnRateRay: bigint, owed: bigint, added: bigint, liquidityFeeBps: number): bigint {
   if (added === 0n) return 0n;
   return (drawnRateRay * owed * (10_000n - BigInt(liquidityFeeBps))) / (added * 10_000n);

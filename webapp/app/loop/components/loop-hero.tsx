@@ -1,6 +1,6 @@
 "use client"
 
-import { fixedDigits } from "@/app/lib/format"
+import { fixedDigits, formatMultiple } from "@/app/lib/format"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { NetworkBadge } from "@/app/components/network-badge"
 import { useCurrency } from "@/app/lib/currency/use-currency"
@@ -25,7 +25,7 @@ export function LoopHero({ metrics }: { metrics: LoopHeroMetrics }) {
       value: `${fixedDigits((metrics.averageMaxApy * 100), 2)}%`,
       sensitive: false,
     },
-    { label: t("Avg Leverage"), value: `${fixedDigits(metrics.averageMaxLeverage, 2)}x`, sensitive: false },
+    { label: t("Avg Leverage"), value: formatMultiple(metrics.averageMaxLeverage), sensitive: false },
   ]
 
   return (
@@ -34,7 +34,7 @@ export function LoopHero({ metrics }: { metrics: LoopHeroMetrics }) {
         <div className="min-w-0 space-y-1.5">
           <p className={STAT_LABEL_CLASS}>{t("Total Deposits")}</p>
           <p className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
-            <FitFigure value={showDollarAmounts ? fc.compact(metrics.totalLiquidityUsd) : HIDDEN} />
+            <FitFigure roll value={showDollarAmounts ? fc.compact(metrics.totalLiquidityUsd) : HIDDEN} />
             <NetworkBadge />
           </p>
         </div>

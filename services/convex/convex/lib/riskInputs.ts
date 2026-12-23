@@ -13,7 +13,8 @@ import { chainMarketKey, poolSeriesKey } from "./format.ts";
 import { latestPrice } from "./poolBands.ts";
 import { poolTvlUsd } from "./poolKeyStats.ts";
 import { bandHeadroomPct } from "./riskModule.ts";
-import { type RiskScore, atRiskDebtShare, pairKindOf, scoreMarket } from "./riskScore.ts";
+import { type RiskScore, pairKindOf, scoreMarket } from "./riskScore.ts";
+import { marketRisk } from "./riskTotals.ts";
 
 const WEEK_MS = 7 * 86_400_000;
 /** Newest hourly buckets that carry a pool's latest price and amounts. */
@@ -75,14 +76,12 @@ export function marketScorer(ctx: QueryCtx, w: World, now: number): (m: MarketDo
   };
 
   return async (m) => {
-    const [{ kinds, heartbeats }, buckets, round, positions, rollups] = await Promise.all([
+    const [{ kinds, heartbeats }, buckets, round, risk, rollups] = await Promise.all([
       chainFacts(m.chainId),
       poolBuckets(m),
       ctx.db.query("oracleRounds").withIndex("by_key", (q) => q.eq("chainId", m.chainId).eq("address", m.lpOracle)).unique(),
-      ctx.db
-        .query("positions")
-        .withIndex("by_market", (q) => q.eq("chainId", m.chainId).eq("integrationId", m.integrationId).eq("marketId", m.marketId))
-        .collect(),
+      // The market's stored sums, not every position (lib/riskTotals.ts).
+      marketRisk(ctx, m),
       ctx.db
         .query("dailyRollups")
         .withIndex("by_scope", (q) => q.eq("scopeKind", "market").eq("scopeKey", chainMarketKey(m)).gte("day", since))
@@ -102,7 +101,7 @@ export function marketScorer(ctx: QueryCtx, w: World, now: number): (m: MarketDo
       collateralRiskBps: m.collateralRiskBps,
       // A frozen or paused reserve is what the old Hub pause was.
       pauseState: m.paused ? 2 : m.frozen ? 1 : 0,
-      atRiskDebtShare: atRiskDebtShare(positions, m.collateralFactorBps),
+      atRiskDebtShare: risk.atRiskDebtShare,
       badDebtUsd7d: rollups.reduce((acc, r) => acc + (r.values.badDebtUsd ?? 0), 0),
     });
   };

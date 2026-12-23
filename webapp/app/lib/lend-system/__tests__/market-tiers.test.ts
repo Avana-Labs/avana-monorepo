@@ -5,9 +5,10 @@ import { LEND_MARKET_TIERS, formatLendMarketValueLabel } from "@/app/lib/lend-sy
 describe("Lend market labels", () => {
   // A12 (Josue, 3 Dec 2026): the ETH deposit's Market row read "ETH · Volatile · Core"; it said "Native" before.
   it("names ETH's market Native, as the Lend catalog does", () => {
-    expect(formatLendMarketValueLabel("ETH")).toBe("ETH · Volatile · Native")
-    expect(formatLendMarketValueLabel("USDC")).toBe("USDC · Stable · Core")
-    expect(formatLendMarketValueLabel("GHO")).toBe("GHO · Stable · Prime")
+    expect(formatLendMarketValueLabel("ETH")).toBe("ETH · ETH Based · Native")
+    expect(formatLendMarketValueLabel("USDC")).toBe("USDC · Forex Based · Core")
+    // One category source: GHO is grouped as Earn's list groups it, "Forex Based", never "Stable" (Fable, 22 Dec).
+    expect(formatLendMarketValueLabel("GHO")).toBe("GHO · Forex Based · Prime")
   })
 
   it("names every asset the Lend catalog lists with the catalog's market", () => {

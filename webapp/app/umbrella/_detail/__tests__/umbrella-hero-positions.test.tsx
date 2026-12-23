@@ -79,7 +79,7 @@ describe("Umbrella values", () => {
       "guest",
     )
     expect(hero).toHaveTextContent("Connect a wallet to see your positions.")
-    expect(within(hero).queryByText("Net Value")).not.toBeInTheDocument()
+    expect(within(hero).queryByText("Net value")).not.toBeInTheDocument()
     expect(hero).not.toHaveTextContent("$0.00")
     expect(positions).not.toHaveTextContent("Connect a wallet to see your positions.")
     expect(positions).not.toHaveTextContent("You have no Umbrella positions yet.")
@@ -152,7 +152,7 @@ describe("Umbrella values", () => {
 })
 
 // AN-14: anvil showed $1,000 under the table's "In cooldown" while the summary counted it as Ready to unstake.
-describe("Umbrella weighted APR", () => {
+describe("Umbrella weighted APY", () => {
   const tree = (entries: UmbrellaEntry[]) => (
     <TransactAccessContext.Provider value="ready">
       <UmbrellaContext.Provider
@@ -185,7 +185,7 @@ describe("Umbrella weighted APR", () => {
   })
 })
 
-describe("Umbrella cooldown column", () => {
+describe("Umbrella cooldown tag", () => {
   const staked = 1_000n * 10n ** 18n
   const inCooldown = (chainTime: bigint) => ({
     ...emptyPosition,
@@ -201,13 +201,11 @@ describe("Umbrella cooldown column", () => {
     expect(within(positions).getAllByText("Ready to unstake").length).toBeGreaterThan(0)
   })
 
-  it("names it in cooldown while the cooldown runs", () => {
-    const ready = renderUmbrella([entry({ position: inCooldown(2_100n) })])
-    const readyCount = within(ready.positions).queryAllByText("In cooldown").length
-    cleanup()
+  it("tags the reserve Cooldown while the cooldown runs, with no In cooldown column (Josue, 23 Dec)", () => {
     const { positions } = renderUmbrella([entry({ position: inCooldown(1_500n) })])
     expect(within(positions).queryAllByText("Ready to unstake")).toHaveLength(0)
-    // The header, plus the row's own caption.
-    expect(within(positions).queryAllByText("In cooldown").length).toBe(readyCount + 1)
+    // The table row's tag and the phone card's tag.
+    expect(within(positions).getAllByText("Cooldown")).toHaveLength(2)
+    expect(within(positions).queryAllByText("In cooldown")).toHaveLength(0)
   })
 })

@@ -206,18 +206,22 @@ export function sandboxOracleConfiguration({
   // The simulated oracle is kept current: its last update lands 15 s to 2 min before the clock.
   const updatedAt = nowSeconds - (15 + Math.floor(next() * 105))
   // The spot price sits a fraction of a percent from the oracle's (stables closer).
-  const marketPriceUsd = priceUsd * (1 + (next() - 0.5) * (stable ? 0.0008 : 0.004))
+  const jitter = 1 + (next() - 0.5) * (stable ? 0.0008 : 0.004)
+  const feeds =
+    lp && pairSymbol
+      ? [mainnetFeedFor(symbol, chain, feedPrices[0]), mainnetFeedFor(pairSymbol, chain, feedPrices[1])]
+      : [mainnetFeedFor(symbol, chain, feedPrices[0])]
+  // A token on a fixed price source (GHO at $1) is priced at that source's answer, the price Aave uses: the page's
+  // $0.998825 is its market price beside it, not the oracle's (22 Dec QA: "Fixed 1:1" under a $0.998825 oracle price).
+  const fixed = !lp && feeds[0]?.source === "fixed" && feeds[0].priceUsd != null ? feeds[0].priceUsd : null
   return {
     kind: lp ? "lp" : "asset",
     symbol: unitLabel ?? symbol,
-    oraclePriceUsd: priceUsd,
+    oraclePriceUsd: fixed ?? priceUsd,
     oracleUpdatedAt: updatedAt,
-    marketPriceUsd,
+    marketPriceUsd: fixed != null ? priceUsd : priceUsd * jitter,
     oracleContract: null,
     sandbox: true,
-    feeds:
-      lp && pairSymbol
-        ? [mainnetFeedFor(symbol, chain, feedPrices[0]), mainnetFeedFor(pairSymbol, chain, feedPrices[1])]
-        : [mainnetFeedFor(symbol, chain, feedPrices[0])],
+    feeds,
   }
 }

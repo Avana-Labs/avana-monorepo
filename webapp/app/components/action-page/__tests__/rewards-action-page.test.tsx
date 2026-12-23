@@ -78,12 +78,12 @@ describe("the redeem page", () => {
     view.rerender(<RewardsActionPageClient />)
     expect(amount().value).toBe("")
     expect(primary()).toHaveTextContent("Enter amount")
-    expect(screen.getByRole("button", { name: /Balance: 1,300/ })).toBeTruthy()
+    expect(screen.getByRole("button", { name: /Redeemable: 1,300/ })).toBeTruthy()
   })
 
   it("fills the largest amount it can redeem from the balance, in whole blocks", async () => {
     render(<RewardsActionPageClient />)
-    fireEvent.click(screen.getByRole("button", { name: /Balance: 1,300/ }))
+    fireEvent.click(screen.getByRole("button", { name: /Redeemable: 1,300/ }))
     expect(amount().value).toBe("1,000")
     expect(primary().disabled).toBe(false)
   })
@@ -107,9 +107,11 @@ describe("the redeem page", () => {
     expect(screen.getByTestId("metric-valid-until").textContent).toMatch(/[A-Z][a-z]{2} \d{1,2}, \d{4}/)
     expect(screen.getByTestId("metric-ava-left").textContent).toContain("300 AVA")
     // Nothing goes on chain, so no fee and no network cost.
-    expect(screen.queryByTestId("metric-avana-platform-fee")).toBeNull()
+    expect(screen.queryByTestId("metric-avana-fee")).toBeNull()
     expect(screen.queryByTestId("metric-network-cost")).toBeNull()
-    await user.click(screen.getByRole("button", { name: "Redeem" }))
+    // The review's send button is hold-to-confirm for a pointer; the keyboard's Enter sends at once.
+    screen.getByRole("button", { name: "Redeem" }).focus()
+    await user.keyboard("{Enter}")
 
     await waitFor(() => expect(screen.getByTestId("action-success-stage")).toBeTruthy())
     expect(state.redeem).toHaveBeenCalledWith(1)
@@ -136,7 +138,9 @@ describe("the redeem page", () => {
     render(<RewardsActionPageClient />)
     type("1000")
     await user.click(primary())
-    await user.click(screen.getByRole("button", { name: "Redeem" }))
+    // The review's send button is hold-to-confirm for a pointer; the keyboard's Enter sends at once.
+    screen.getByRole("button", { name: "Redeem" }).focus()
+    await user.keyboard("{Enter}")
     await waitFor(() => expect(state.redeem).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(screen.getByTestId("action-review-stage")).toBeTruthy())
     expect(screen.queryByTestId("action-success-stage")).toBeNull()

@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { fixedDigits } from "@/app/lib/format"
+import { fixedDigits, formatMultiple } from "@/app/lib/format"
 import { liquidationBonusRange } from "@sandbox/app/lib/borrow-detail/risk-parameters"
 import { depositCapacityUsd, sandboxAssetFactors } from "@sandbox/app/lib/sandbox-data/risk-module"
 import type { PoolDetail, RiskAssessment } from "@/app/lib/borrow-detail/types"
@@ -76,7 +76,7 @@ export function catalogLoopParameters(market: LoopMarket): SandboxParameter[] {
   return [
     {
       id: "collateralFactor",
-      label: "Collateral factor",
+      label: "Max LTV",
       value: pct(market.collateralFactor),
       description: "Maximum percentage of an asset's value that can be borrowed against",
     },
@@ -216,7 +216,7 @@ export function sandboxLoopRisk(
   parameters: readonly SandboxParameter[],
 ): RiskAssessment {
   const listed: Record<string, string | undefined> = {
-    leverage: `${market.maxLeverage.toFixed(2)}x`,
+    leverage: formatMultiple(market.maxLeverage),
     collateralFactor: pct(market.collateralFactor, 0),
     lt: market.liquidationThreshold != null ? pct(market.liquidationThreshold, 0) : undefined,
   }
@@ -230,7 +230,7 @@ export function sandboxLoopRisk(
     breakdown: [],
     metrics: [
       { id: "leverage", label: "Max leverage", value: listed.leverage! },
-      { id: "collateralFactor", label: "Collateral factor", value: listed.collateralFactor! },
+      { id: "collateralFactor", label: "Max LTV", value: listed.collateralFactor! },
       ...(listed.lt ? [{ id: "lt", label: "Liquidation threshold", value: listed.lt }] : []),
     ],
   }
@@ -345,8 +345,10 @@ export function sandboxLoopCollateralBands(market: LoopMarket, liquidationBonus:
   const full = market.bands[0]
   const tvl = market.tvlUsd ?? 0
   const borrowed = Math.max(0, tvl - (market.availableLiquidityUsd ?? tvl))
-  const band = (kind: "full" | "custom", share: number, ltvStep: number, positions: number): CollateralBand => {
-    const ltv = Math.max(0, market.collateralFactor - ltvStep)
+  // Both bands carry the market's own Max LTV and liquidation threshold, the figures Key Statistics, the Loop list and
+  // the max leverage read: a Custom range 3 points lower read "Max LTV 70%" under a 73% market (22 Dec QA).
+  const band = (kind: "full" | "custom", share: number, positions: number): CollateralBand => {
+    const ltv = Math.max(0, market.collateralFactor)
     const bandTvl = tvl * share
     const used = Math.min(bandTvl * ltv, borrowed * share)
     const lower = kind === "custom" && price != null ? price * range.lower : null
@@ -361,7 +363,7 @@ export function sandboxLoopCollateralBands(market: LoopMarket, liquidationBonus:
       priceUpper: upper,
       tvlUsd: bandTvl,
       ltv,
-      liquidationThreshold: Math.max(ltv, (market.liquidationThreshold ?? market.collateralFactor) - ltvStep),
+      liquidationThreshold: Math.max(ltv, market.liquidationThreshold ?? market.collateralFactor),
       liquidationBonus,
       capacityUsedUsd: used,
       capacityRemainingUsd: Math.max(0, bandTvl * ltv - used),
@@ -372,5 +374,5 @@ export function sandboxLoopCollateralBands(market: LoopMarket, liquidationBonus:
     }
   }
   const seed = [...market.poolSlug].reduce((sum, ch) => sum + ch.charCodeAt(0), 0)
-  return [band("full", 0.38, 0, 6 + (seed % 9)), band("custom", 0.62, 0.03, 14 + (seed % 17))]
+  return [band("full", 0.38, 6 + (seed % 9)), band("custom", 0.62, 14 + (seed % 17))]
 }

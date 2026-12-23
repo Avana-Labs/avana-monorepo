@@ -19,6 +19,7 @@ import type {
   TimeRangeId,
 } from "./types"
 import { ALL_ASSET_CHART_METRICS, ALL_CHART_METRICS, ALL_PERF_PERIODS, ALL_TIME_RANGES } from "./types"
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 
 // The empty shape of a Borrow detail page, built from the market's services/convex row. Every
 // section keeps its place in the layout; values without a source are "—" or empty series, and
@@ -62,9 +63,9 @@ export function buildPoolDetail(row: BorrowPoolRow): PoolDetail {
     { id: "price", label: "Price", value: UNAVAILABLE },
     { id: "available", label: "Available Liquidity", value: formatCompactUsd(row.availableUsd) },
     // The LP's trading-fee APR needs pool-wide in-range liquidity, which no source serves yet.
-    { id: "supplyApy", label: "Fee APR (24h)", value: pctOrUnavailable(row.aprMin) },
+    { id: "supplyApy", label: "Fee APY (24h)", value: pctOrUnavailable(row.aprMin) },
     { id: "rewardsApy", label: "Rewards APY", value: UNAVAILABLE },
-    { id: "borrowApy", label: "Borrow APR", value: UNAVAILABLE },
+    { id: "borrowApy", label: "Borrow APY", value: UNAVAILABLE },
     { id: "reserveFactor", label: "Reserve Factor", value: UNAVAILABLE },
   ]
   return {
@@ -96,7 +97,7 @@ export function buildPoolDetail(row: BorrowPoolRow): PoolDetail {
 
 const ASSET_METRIC_LABELS: Record<AssetChartMetricId, string> = {
   price: "Price",
-  supply: "Total Supplied",
+  supply: "Total Deposited",
   borrow: "Total Borrowed",
   utilization: "Utilization",
   apy: "Borrow APY",
@@ -124,7 +125,7 @@ export function buildAssetDetail(asset: SpokeBorrowableRecord, chain?: string): 
     { id: "available", label: "Available Liquidity", value: formatCompactUsd(asset.availableUsd) },
     { id: "supplyApy", label: "Supply APY", value: UNAVAILABLE },
     { id: "rewardsApy", label: "Rewards APY", value: UNAVAILABLE },
-    { id: "borrowApy", label: "Borrow APR", value: pctOrUnavailable(asset.borrowApr) },
+    { id: "borrowApy", label: "Borrow APY", value: pctOrUnavailable(aprToApyPct(asset.borrowApr)) },
     { id: "reserveFactor", label: "Reserve Factor", value: UNAVAILABLE },
   ]
   return {

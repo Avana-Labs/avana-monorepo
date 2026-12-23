@@ -7,6 +7,7 @@ import { requireSandboxWallet } from "./auth"
 import { liquidCostAfterMove, readWalletLiquidBalance, upsertLiquidWalletBalance } from "../wallet/balances"
 import { priceSourceSymbol } from "../priceAliases"
 import { validatedTokenPriceUsd } from "./oraclePrice"
+import { SANDBOX_HUB_DEFICIT_USD } from "@sandbox/app/lib/sandbox-data/hub-deficits"
 
 const SECONDS_PER_YEAR = 365 * 24 * 60 * 60
 const COOLDOWN_MS = 20 * 24 * 60 * 60 * 1000
@@ -40,7 +41,7 @@ const UMBRELLA_MARKETS = {
     localDeductibleUsd: 250_000,
     hubTailTargetUsd: 30_000_000,
     coverageMode: "Live Umbrella",
-    currentDeficitUsd: 146,
+    currentDeficitUsd: SANDBOX_HUB_DEFICIT_USD.gho!,
     deficitOffsetUsd: 1_000_000,
     amountInCooldownUsd: 2_500_000,
   },
@@ -61,7 +62,7 @@ const UMBRELLA_MARKETS = {
     localDeductibleUsd: 100_000,
     hubTailTargetUsd: 15_000_000,
     coverageMode: "Live Umbrella",
-    currentDeficitUsd: 51_371,
+    currentDeficitUsd: SANDBOX_HUB_DEFICIT_USD.usdc!,
     deficitOffsetUsd: 500_000,
     amountInCooldownUsd: 1_150_000,
   },
@@ -82,7 +83,7 @@ const UMBRELLA_MARKETS = {
     localDeductibleUsd: 100_000,
     hubTailTargetUsd: 14_000_000,
     coverageMode: "Live Umbrella",
-    currentDeficitUsd: 32_420,
+    currentDeficitUsd: SANDBOX_HUB_DEFICIT_USD.usdt!,
     deficitOffsetUsd: 400_000,
     amountInCooldownUsd: 980_000,
   },
@@ -106,7 +107,7 @@ const UMBRELLA_MARKETS = {
     localDeductibleUsd: 150_000,
     hubTailTargetUsd: 10_000_000,
     coverageMode: "Live Umbrella",
-    currentDeficitUsd: 52_973,
+    currentDeficitUsd: SANDBOX_HUB_DEFICIT_USD.eth!,
     deficitOffsetUsd: 250_000,
     amountInCooldownUsd: 520_000,
   },
@@ -653,6 +654,15 @@ export const getSessionState = query({
   },
 })
 
+/** The most an Umbrella action's fee can be (bps): the routers' own cap (`MAX_ACTION_FEE_BPS`). */
+const MAX_UMBRELLA_FEE_BPS = 25
+
+/** The client's fee rate (bps) as a fraction, kept within the cap; 0 when absent or not a positive number. */
+export function umbrellaFeeRate(feeBps: number | undefined): number {
+  if (typeof feeBps !== "number" || !Number.isFinite(feeBps) || feeBps <= 0) return 0
+  return Math.min(feeBps, MAX_UMBRELLA_FEE_BPS) / 10_000
+}
+
 export const recordAction = mutation({
   args: {
     wallet: v.string(),
@@ -660,6 +670,12 @@ export const recordAction = mutation({
     kind: umbrellaActionKind,
     marketId: umbrellaMarketId,
     amount: v.number(),
+    /**
+     * The Avana fee rate the review showed (bps; `frontendFeeBps` of the action), so the fee shown is the fee charged
+     * (F2): on top of a stake, out of what an unstake or a claim pays, in the token moved. At most
+     * `MAX_UMBRELLA_FEE_BPS`; absent for a cooldown, which moves nothing.
+     */
+    feeBps: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const wallet = await requireSandboxWallet(ctx, args.wallet)
@@ -695,6 +711,7 @@ export const recordAction = mutation({
     const cooldownUsd = position ? numberFromUsd6(position.cooldownAmountUsd6) : 0
     // `amountUsd` moves the token ledger; the receipt and activity rows carry the live USD value.
     const amountUsd = ledgerUsdFromTokens(args.marketId, amount)
+    const feeRate = umbrellaFeeRate(args.feeBps)
     let nextPositionId: Id<"positions"> | undefined = position?._id
     let txAmountUsd = amount * (livePriceUsd ?? market.priceUsd)
     const amountsBefore: UmbrellaAmounts = position
@@ -702,8 +719,10 @@ export const recordAction = mutation({
       : null
 
     if (args.kind === "stake") {
-      if (amount > liquid) throw codedError("INSUFFICIENT_BALANCE")
-      await moveLiquidBalance(ctx, wallet, args.marketId, -amount, now, livePriceUsd)
+      // The fee goes on top of the stake, so the wallet must hold both (the form's Max leaves room for it).
+      const fee = amount * feeRate
+      if (amount + fee > liquid + 1e-9) throw codedError("INSUFFICIENT_BALANCE")
+      await moveLiquidBalance(ctx, wallet, args.marketId, -(amount + fee), now, livePriceUsd)
       const nextSuppliedUsd = suppliedUsd + amountUsd
       const payload = {
         wallet,
@@ -741,7 +760,7 @@ export const recordAction = mutation({
       // "Claim N GHO"); before, the rewards were zeroed but never credited anywhere.
       const claimedTokens = tokensFromLedgerUsd(args.marketId, earnedUsd)
       const payoutPriceUsd = (await validatedTokenPriceUsd(ctx, market.symbol, now)) ?? market.priceUsd
-      await moveLiquidBalance(ctx, wallet, args.marketId, claimedTokens, now, payoutPriceUsd)
+      await moveLiquidBalance(ctx, wallet, args.marketId, claimedTokens * (1 - feeRate), now, payoutPriceUsd)
     } else if (args.kind === "startCooldown") {
       if (!position) throw codedError("INVALID_COOLDOWN_AMOUNT")
       // The stake token's rule (aave-umbrella `_cooldown`, kept by Avana's fork): a cooldown snapshots the whole
@@ -808,7 +827,7 @@ export const recordAction = mutation({
           })
         }
       }
-      await moveLiquidBalance(ctx, wallet, args.marketId, amount, now, livePriceUsd)
+      await moveLiquidBalance(ctx, wallet, args.marketId, amount * (1 - feeRate), now, livePriceUsd)
       const nextSuppliedUsd = Math.max(0, suppliedUsd - amountUsd)
       await ctx.db.patch(position._id, {
         status: nextSuppliedUsd > 0 ? "open" : "closed",
@@ -837,6 +856,8 @@ export const recordAction = mutation({
       requestedAmountUsd6: usd6(txAmountUsd),
       executedAmountUsd6: usd6(txAmountUsd),
       amountUsd: txAmountUsd,
+      // The tokens the action moved, for its receipt (a claim pays its dollars out at the live price, below).
+      ...(args.kind !== "claim" && amount > 0 ? { tokenAmount: amount } : {}),
       syntheticTxHash,
       simulated: true,
       at: now,
@@ -975,6 +996,9 @@ export async function seedUmbrellaWallet(ctx: MutationCtx, wallet: string, now: 
       requestedAmountUsd6: usd6(position.suppliedUsd),
       executedAmountUsd6: usd6(position.suppliedUsd),
       amountUsd: position.suppliedUsd,
+      // The tokens staked (the ledger's dollars at its reference price), so the receipt reads the position's own
+      // 8,000.00 USDC, never its dollars at today's price (8,001.89, re-check 23 Dec, P5).
+      tokenAmount: tokensFromLedgerUsd(position.marketId, position.suppliedUsd),
       syntheticTxHash: hash,
       simulated: true,
       at: now,

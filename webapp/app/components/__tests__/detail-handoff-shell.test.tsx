@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-const navigation = vi.hoisted(() => ({ pathname: "/lend" }))
+const navigation = vi.hoisted(() => ({ pathname: "/earn" }))
 
 vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname }))
 vi.mock("@/app/lib/i18n/use-translation", () => ({
@@ -31,7 +31,7 @@ function Row({ target, testId }: { target: MorphTarget; testId: string }) {
 }
 
 const GHO: MorphTarget = {
-  href: "/lend/markets/handoff-gho",
+  href: "/earn/assets/handoff-gho",
   title: "Gho Token",
   subtitle: "GHO",
   icons: [{ label: "GHO", url: "/icons/gho.png" }],
@@ -39,7 +39,7 @@ const GHO: MorphTarget = {
 }
 
 const USDC: MorphTarget = {
-  href: "/lend/markets/handoff-usdc",
+  href: "/earn/assets/handoff-usdc",
   title: "USD Coin",
   subtitle: "USDC",
   icons: [{ label: "USDC", url: "/icons/usdc.png" }],
@@ -59,7 +59,7 @@ function frameClasses(container: HTMLElement) {
 // T3 (3 Dec 2026): the detail page's first paint holds its final layout, filled from what the pressed row showed.
 describe("detail hand-over from a list row", () => {
   it("is written when a row is clicked, with no press before the click", () => {
-    navigation.pathname = "/lend"
+    navigation.pathname = "/earn"
     render(<Row target={GHO} testId="row" />)
     fireEvent.click(screen.getByTestId("row"))
     expect(readDetailHandoff(morphKey(GHO.href))).toEqual({
@@ -82,10 +82,10 @@ describe("detail hand-over from a list row", () => {
     const original = globalThis.Image
     Object.defineProperty(globalThis, "Image", { configurable: true, writable: true, value: RecordingImage })
     try {
-      navigation.pathname = "/lend"
+      navigation.pathname = "/earn"
       render(
         <Row
-          target={{ ...GHO, href: "/lend/markets/handoff-icons", icons: [{ label: "WRM", url: "/icons/warm-test.png" }] }}
+          target={{ ...GHO, href: "/earn/assets/handoff-icons", icons: [{ label: "WRM", url: "/icons/warm-test.png" }] }}
           testId="row"
         />,
       )
@@ -98,7 +98,7 @@ describe("detail hand-over from a list row", () => {
   })
 
   it("fills the shell of a page whose row was pressed before another one", () => {
-    navigation.pathname = "/lend"
+    navigation.pathname = "/earn"
     const rows = render(
       <>
         <Row target={GHO} testId="gho" />
@@ -120,7 +120,7 @@ describe("detail hand-over from a list row", () => {
   })
 
   it("draws the handed-over values in the same boxes the shell keeps for a direct visit", () => {
-    navigation.pathname = "/lend"
+    navigation.pathname = "/earn"
     const row = render(<Row target={USDC} testId="row" />)
     fireEvent.pointerDown(screen.getByTestId("row"))
     row.unmount()
@@ -135,12 +135,14 @@ describe("detail hand-over from a list row", () => {
     filled.unmount()
 
     // A direct visit: no row left an entry for this page.
-    navigation.pathname = "/lend/markets/handoff-direct-visit"
+    navigation.pathname = "/earn/assets/handoff-direct-visit"
     const empty = render(<RouteContentSkeleton />)
     expect(frameClasses(empty.container)).toEqual(filledClasses)
     expect(filledClasses.every(([, className]) => className !== null)).toBe(true)
     expect(filledTitle).toBe(HERO_TITLE_CLASS)
-    expect(empty.container.querySelector("h1")?.className).toBe(HERO_TITLE_CLASS)
+    // Before the title is known the bar's box is not a heading (one h1 per page), but it is the same box.
+    expect(empty.container.querySelector("h1")).toBeNull()
+    expect(empty.container.querySelector("[data-shell-title]")?.className).toBe(HERO_TITLE_CLASS)
     // The figure's text box is the same span with or without the figure in it, so its line is the same height.
     expect(filledFigure).toBe(HERO_FIGURE_CLASS)
     expect(empty.container.querySelector(`[data-frame="chart-card"] span[class="${HERO_FIGURE_CLASS}"]`)).not.toBeNull()
@@ -161,7 +163,7 @@ function HereHero({ target }: { target: Omit<MorphTarget, "href"> }) {
 // T4 (3 Dec 2026): the shell draws the page's own chips, which the page hands over on its visit (a row has none).
 describe("the identity chips in the hand-over", () => {
   it("draws the page's chips in the shell of a later visit, after a row press", () => {
-    const href = "/lend/markets/handoff-chips"
+    const href = "/earn/assets/handoff-chips"
     navigation.pathname = href
     const page = render(
       <HereHero
@@ -175,7 +177,7 @@ describe("the identity chips in the hand-over", () => {
     )
     page.unmount()
 
-    navigation.pathname = "/lend"
+    navigation.pathname = "/earn"
     const row = render(<Row target={{ ...GHO, href, title: "Euro Coin", subtitle: "EURC" }} testId="row" />)
     fireEvent.pointerDown(screen.getByTestId("row"))
     row.unmount()
@@ -208,9 +210,9 @@ function ListRow({ href }: { href: string }) {
 // click capture) must leave that as it was.
 describe("the morph back into the list row", () => {
   it("names the detail hero and the pressed row once the arrival has landed", () => {
-    const href = "/lend/markets/morph-back"
+    const href = "/earn/assets/morph-back"
     const key = morphKey(href)
-    navigation.pathname = "/lend"
+    navigation.pathname = "/earn"
     const list = render(<ListRow href={href} />)
     fireEvent.pointerDown(screen.getByTestId("list-row"))
     fireEvent.click(screen.getByTestId("list-row"))
@@ -224,7 +226,7 @@ describe("the morph back into the list row", () => {
     detail.rerender(<NameProbe partKey={key} testId="hero-title" />)
     expect(screen.getByTestId("hero-title").dataset.name).toBe(`morph-title-${key}`)
 
-    navigation.pathname = "/lend"
+    navigation.pathname = "/earn"
     list.rerender(<ListRow href={href} />)
     expect(screen.getByTestId("row-title").dataset.name).toBe(`morph-title-${key}`)
   })
@@ -233,8 +235,8 @@ describe("the morph back into the list row", () => {
 // T4 part 2: a first visit's shell holds the page's chips and figure format, and the symbol flies with the title.
 describe("a first visit's shell from the row's data", () => {
   it("draws the row's chips without placeholder bars, keeps the address chip's box, and formats the figure as the page", () => {
-    const href = "/lend/markets/handoff-first-visit"
-    navigation.pathname = "/lend"
+    const href = "/earn/assets/handoff-first-visit"
+    navigation.pathname = "/earn"
     const row = render(
       <Row
         target={{
@@ -264,8 +266,8 @@ describe("a first visit's shell from the row's data", () => {
   })
 
   it("makes the whole title row, title and symbol, the one title part", () => {
-    navigation.pathname = "/lend"
-    const href = "/lend/markets/handoff-title-row"
+    navigation.pathname = "/earn"
+    const href = "/earn/assets/handoff-title-row"
     const row = render(<Row target={{ ...GHO, href }} testId="row" />)
     fireEvent.pointerDown(screen.getByTestId("row"))
     row.unmount()
@@ -282,7 +284,7 @@ describe("a first visit's shell from the row's data", () => {
 // so the button never reads one thing then another), or the brand access button for a viewer who can't transact yet.
 describe("the shell's main button", () => {
   const shellButton = (access: TransactAccess) => {
-    navigation.pathname = "/lend/markets/handoff-button"
+    navigation.pathname = "/earn/assets/handoff-button"
     const { getByTestId } = render(
       <TransactAccessContext.Provider value={access}>
         <RouteContentSkeleton />
@@ -302,6 +304,6 @@ describe("the shell's main button", () => {
   it("is the brand access button for a guest, as the panel's", () => {
     const button = shellButton("guest")
     expect(button.className).not.toMatch(/(^|\s)bg-field-bottom(\s|$)/)
-    expect(button).toHaveTextContent("Enter the testnet")
+    expect(button).toHaveTextContent("Connect wallet")
   })
 })

@@ -14,4 +14,14 @@ describe("splitBeforeAfterRows", () => {
     expect(lead.every((row) => row.priority === undefined)).toBe(true)
     expect(rest.map((row) => row.id)).toEqual(["liquidation-threshold"])
   })
+
+  // R2#20: a pledge with no debt leaves the health factor as it was ("∞ → ∞"); Review still shows it, as configure did.
+  it("keeps the health factor even when the action leaves it unchanged", () => {
+    const { lead } = splitBeforeAfterRows([
+      { id: "collateral", label: "Collateral", value: "", before: "$0", after: "$1,000" },
+      { id: "hf", label: "Health factor", value: "", before: "∞", after: "∞" },
+      { id: "net-collateral", label: "Net collateral", value: "", before: "$1,000", after: "$1,000" },
+    ])
+    expect(lead.map((row) => row.id)).toEqual(["collateral", "hf"])
+  })
 })

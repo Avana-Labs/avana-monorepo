@@ -9,7 +9,7 @@ const METRIC_TOOLTIPS_BY_ID: Record<string, string> = {
   "collateral-risk": "What this collateral adds to the borrow rate.",
   "borrowable-assets": "Assets you can borrow against this collateral pool.",
   "borrow-power": "Additional borrowing capacity unlocked after pledging this collateral.",
-  "supplied-value": "Total value you have supplied to this market.",
+  "supplied-value": "Total value you have deposited in this market.",
   "position-apy": "Blended supply APY for your position after this transaction.",
   "rewards-earned": "Rewards accrued on your supplied balance.",
   "interest-earned": "Interest earned on your supplied balance.",
@@ -24,19 +24,22 @@ const METRIC_TOOLTIPS_BY_LABEL: Record<string, string> = {
   "Net APY": METRIC_TOOLTIPS_BY_ID["net-apy"]!,
   "Liquidation price": METRIC_TOOLTIPS_BY_ID["liq-price"]!,
   "Borrow APY": "Annualized cost to borrow this asset from the pool.",
-  "Supply APY": "Annualized yield earned for supplying this asset to the pool.",
+  "Supply APY": "Annualized yield earned for depositing this asset in the pool.",
+  "Deposit APY": "Annualized yield earned for depositing this asset in the pool.",
   "Borrow power": METRIC_TOOLTIPS_BY_ID["borrow-power"]!,
   "Remaining debt": "Outstanding debt for this position that still needs to be repaid.",
   "Available to borrow": "Maximum additional borrow capacity based on your collateral and market limits.",
   "Collateral factor": METRIC_TOOLTIPS_BY_ID["collateral-factor"]!,
+  "Max LTV": METRIC_TOOLTIPS_BY_ID["collateral-factor"]!,
   "Collateral risk premium": METRIC_TOOLTIPS_BY_ID["collateral-risk"]!,
   "Borrowable assets": METRIC_TOOLTIPS_BY_ID["borrowable-assets"]!,
   "Borrowing power": METRIC_TOOLTIPS_BY_ID["borrow-power"]!,
   "Supplied value": METRIC_TOOLTIPS_BY_ID["supplied-value"]!,
+  Deposited: METRIC_TOOLTIPS_BY_ID["supplied-value"]!,
   "Position APY": METRIC_TOOLTIPS_BY_ID["position-apy"]!,
   "Rewards earned": METRIC_TOOLTIPS_BY_ID["rewards-earned"]!,
   "Interest earned": METRIC_TOOLTIPS_BY_ID["interest-earned"]!,
-  "Avana Platform Fee":
+  "Avana fee":
     "A {bps} bps ({pct}%) upfront Avana interface fee applies to transactions initiated through the Avana platform. Interest rates, returns, and other transaction costs may vary depending on the market, position, and execution route.",
 }
 

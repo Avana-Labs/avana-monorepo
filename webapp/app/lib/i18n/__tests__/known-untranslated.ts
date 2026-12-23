@@ -14,12 +14,18 @@
  * keys still awaiting a locale. Regenerated from actual coverage; it may only get shorter.
  */
 export const KNOWN_UNTRANSLATED: readonly string[] = [
+  // Ask AI's beta tag: Spanish, German, Turkish, Indonesian and Portuguese use the same word.
+  "Beta",
+  // The testnet's name, as the network switch and pill show it in every language.
+  "Ethereum Sepolia",
   // The practice mode's name; several locales use the English word.
   "Sandbox",
   // The hover chip that fills the whole balance (Uniswap's "Max"); German, Dutch and French use the same word.
   "Max",
   // The Lend Spoke's name, English in every locale (as in "{count} assets · Lend Spoke").
   "Lend Spoke",
+  // The Hub-distribution table's column: Aave v4's term; Latin-script locales keep "Spoke", as they keep "Hub".
+  "Spoke",
   // Settings → Ask AI's toggle for the Aave MCP server: a product name, English in every locale (C8).
   "Aave MCP",
   // Aave's safety module: a product name, English in every locale.
@@ -39,7 +45,6 @@ export const KNOWN_UNTRANSLATED: readonly string[] = [
   // Per-collateral borrow-power utilization caption.
   "used",
   // Position column headers/captions.
-  "Equity",
   "leverage",
   "debt",
   // Borrow "My Debts" table — column (i) help text.
@@ -48,7 +53,6 @@ export const KNOWN_UNTRANSLATED: readonly string[] = [
   // Borrow "My Collaterals" table — column (i) help text.
   "Exp.",
   // Dashboard loading status — new copy awaiting the locale backfill.
-  "Loading dashboard…",
   "This is taking longer than usual.",
   // Merkl rewards — coming-soon copy awaiting the locale backfill.
   "Merkl reward campaigns will appear here once they go live.",
@@ -64,8 +68,8 @@ export const KNOWN_UNTRANSLATED: readonly string[] = [
   "6 Months",
   "Action",
   "ALLOCATION",
-  "APR",
   "APY",
+  "{pct} APY",
   "Asset",
   "ASSET",
   "Assets",
@@ -81,10 +85,8 @@ export const KNOWN_UNTRANSLATED: readonly string[] = [
   "Explorer",
   "Exposure",
   "Exposure · Net APY",
-  "Health Factor",
   "Help",
   "HF",
-  "In cooldown",
   "Lending",
   "Leverage",
   "Liq.",
@@ -96,7 +98,6 @@ export const KNOWN_UNTRANSLATED: readonly string[] = [
   "Loop Positions",
   "LT",
   "LTV",
-  "Manage",
   "Net",
   "No",
   "Optimal",
@@ -118,9 +119,7 @@ export const KNOWN_UNTRANSLATED: readonly string[] = [
   "Status",
   "Target",
   "Tokens",
-  "Transaction receipt",
   "Transactions",
-  "Trending",
   "TVL",
   "Txn",
   "Type",

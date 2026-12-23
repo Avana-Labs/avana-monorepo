@@ -1,3 +1,4 @@
+import { shortAddress } from "@/app/lib/short-address"
 import { LANGUAGE_HTML_LANG } from "@/app/lib/i18n/language-html-lang"
 import type { LanguageCode } from "@/app/components/display-preferences"
 import { formatCompactUsd } from "@/app/lib/format"
@@ -14,6 +15,7 @@ import type { TransactionHistoryItem } from "@/app/lib/borrow-system/contracts"
 import type { LoopTransactionHistoryItem } from "@/app/lib/loop-system/contracts"
 import type { LoopTxHistoryRow } from "@/app/lib/loop-system/types"
 import { withoutIndexedSessionRows } from "@/app/lib/activity/indexed-session-rows"
+import { plainFigure } from "@/app/lib/currency/locale-digits"
 
 /** Shared row shape for detail-page transaction tables. */
 export type DetailTransactionRow = {
@@ -42,8 +44,7 @@ export type DetailTransactionRow = {
 export function formatWalletLabel(walletAddress?: string): string | undefined {
   const normalized = walletAddress?.trim()
   if (!normalized) return undefined
-  if (normalized.length <= 12) return normalized
-  return `${normalized.slice(0, 6)}…${normalized.slice(-4)}`
+  return shortAddress(normalized)
 }
 
 export function normalizeDetailMarketKey(value: string): string {
@@ -206,6 +207,153 @@ export function mapLendSessionRows(
         txHash: item.hash,
       }
     })
+}
+
+/** An Umbrella action as the Earn page's Activity History names it. */
+export type UmbrellaRowKind = "stake" | "unstake" | "cooldown" | "claim"
+
+/** Umbrella's kinds as each source names them: the Sandbox engine's (`startCooldown`) and the app's intents' (`claimRewards`). */
+const UMBRELLA_ROW_KIND: Readonly<Record<string, UmbrellaRowKind>> = {
+  stake: "stake",
+  unstake: "unstake",
+  startCooldown: "cooldown",
+  cooldown: "cooldown",
+  claim: "claim",
+  claimRewards: "claim",
+}
+
+/** One row of the Sandbox engine's `sandbox/transactions:getActivity` (the fields read here). */
+export type UmbrellaSandboxItem = {
+  id: string
+  product: string
+  kind: string
+  status: string
+  amountUsd: number
+  marketSlug: string | null
+  hash: string
+  at: number
+}
+
+/** A transaction services/convex follows for the wallet (`intents.listForWallet`, the fields read here). */
+export type UmbrellaIntentItem = { chainId: number; txHash: string; kind: string; status: string; submittedAt: number }
+
+/** The token and amount this browser's receipt showed for a hash (intent-token-hints). */
+export type UmbrellaTokenHint = { symbol: string; amountLabel?: string }
+
+/**
+ * The Sandbox engine's Umbrella reference prices (sandbox/umbrella.ts `UMBRELLA_MARKETS[m].priceUsd`): $1 for the
+ * stables, the app-wide baseline for the rest (WETH 1934, which the engine keeps equal to it).
+ */
+const UMBRELLA_SANDBOX_STABLES: ReadonlySet<string> = new Set(["gho", "usdc", "usdt"])
+
+function umbrellaSandboxReferencePrice(slug: string): number | undefined {
+  const id = slug.slice(slug.lastIndexOf(":") + 1).toLowerCase()
+  if (UMBRELLA_SANDBOX_STABLES.has(id)) return 1
+  const baseline = seedPriceUsdForSymbol(id.toUpperCase())
+  return Number.isFinite(baseline) && baseline > 0 ? baseline : undefined
+}
+
+/** "1,000 GHO" → 1000; null for an amount the receipt did not spell out ("—", "<0.000001 GHO"). */
+function hintTokenAmount(label: string | undefined): number | null {
+  const match = (label ? plainFigure(label.trim()) : undefined)?.match(/^([\d,]+(?:\.\d+)?)\s+\S+$/)
+  if (!match) return null
+  const amount = Number(match[1]!.replace(/,/g, ""))
+  return Number.isFinite(amount) ? amount : null
+}
+
+/**
+ * The wallet's Umbrella actions on this asset (stake, cooldown, unstake, claim) as Activity History rows, newest first,
+ * beside its Supply and Withdraw. The indexer does not export Umbrella's events, so they come from:
+ * - Sandbox: the engine's own activity (`product: "umbrella"`, USD at the engine's price, its market slug the asset);
+ * - chain: the intents services/convex keeps for Umbrella actions, named by the token their receipt showed in this
+ *   browser (an intent has no token of its own, so one this browser did not send cannot be tied to an asset).
+ */
+export function mapUmbrellaActivityRows({
+  sandboxItems = [],
+  intents = [],
+  hints = {},
+  marketId,
+  assetSymbol,
+  priceUsd,
+  walletAddress,
+  language = "EN",
+  nowMs = Date.now(),
+}: {
+  sandboxItems?: readonly UmbrellaSandboxItem[]
+  intents?: readonly UmbrellaIntentItem[]
+  hints?: Readonly<Record<string, UmbrellaTokenHint>>
+  marketId: string
+  assetSymbol: string
+  priceUsd?: number
+  walletAddress?: string
+  language?: LanguageCode
+  nowMs?: number
+}): DetailTransactionRow[] {
+  // Aged on the wall clock, the clock both sources write ("11d ago", as the indexed rows beside them read).
+  const age = (at: number) => formatRelativeTime(new Date(at).toISOString(), language, nowMs)
+  const symbol = assetSymbol.trim().toLowerCase()
+  const livePrice = priceUsd != null && Number.isFinite(priceUsd) && priceUsd > 0 ? priceUsd : undefined
+  const walletLabel = formatWalletLabel(walletAddress)
+  const rows: DetailTransactionRow[] = []
+  const seen = new Set<string>()
+  const push = (row: DetailTransactionRow) => {
+    const key = (row.txHash ?? row.id).toLowerCase()
+    if (seen.has(key)) return
+    seen.add(key)
+    rows.push(row)
+  }
+
+  for (const item of sandboxItems) {
+    const kind = UMBRELLA_ROW_KIND[item.kind]
+    if (item.product !== "umbrella" || item.status !== "success" || !kind) continue
+    const slug = item.marketSlug ?? ""
+    if (!scopedAssetKeysMatch(slug, marketId) && slug.toLowerCase() !== symbol) continue
+    const ledgerUsd = Math.abs(item.amountUsd)
+    // The engine keeps Umbrella amounts in USD at each market's fixed reference price (its tokens are USD / that), as
+    // the Umbrella page reads them; the dollars are the tokens at the page's live price, as the Supply rows beside them.
+    const referencePrice = umbrellaSandboxReferencePrice(slug || symbol)
+    const tokens = referencePrice ? ledgerUsd / referencePrice : null
+    const usd = tokens != null && livePrice ? tokens * livePrice : ledgerUsd
+    push({
+      id: `umbrella:${item.id}`,
+      at: new Date(item.at).toISOString(),
+      timeLabel: age(item.at),
+      kind,
+      amountLabel: formatCompactUsd(usd),
+      amountUsd: usd,
+      ...(tokens != null ? { tokenAmountLabel: formatDetailTokenAmount(tokens) } : {}),
+      tokenSymbol: assetSymbol,
+      walletLabel,
+      txHashShort: item.hash.slice(0, 10),
+      txHash: item.hash,
+    })
+  }
+
+  for (const intent of intents) {
+    const kind = UMBRELLA_ROW_KIND[intent.kind]
+    // Mined only: a pending stake is the receipt's, a reverted one did not move anything. An intent named `claim` is a
+    // Lend rewards claim (above); Umbrella's own claim is `claimRewards`.
+    if (!kind || intent.kind === "claim" || !["included", "confirmed", "indexed"].includes(intent.status)) continue
+    const hint = hints[intent.txHash.toLowerCase()]
+    if (!hint || hint.symbol.trim().toLowerCase() !== symbol) continue
+    const tokens = hintTokenAmount(hint.amountLabel)
+    const usd = tokens != null && livePrice ? tokens * livePrice : undefined
+    push({
+      id: `umbrella:${intent.chainId}:${intent.txHash.toLowerCase()}`,
+      at: new Date(intent.submittedAt).toISOString(),
+      timeLabel: age(intent.submittedAt),
+      kind,
+      amountLabel: usd != null ? formatCompactUsd(usd) : "—",
+      ...(usd != null ? { amountUsd: usd } : {}),
+      ...(tokens != null ? { tokenAmountLabel: formatDetailTokenAmount(tokens) } : {}),
+      tokenSymbol: assetSymbol,
+      walletLabel,
+      txHashShort: intent.txHash.slice(0, 10),
+      txHash: intent.txHash,
+    })
+  }
+
+  return rows.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
 }
 
 /**

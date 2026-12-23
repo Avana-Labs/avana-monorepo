@@ -68,8 +68,24 @@ async function readSandboxTokenPrices(snapshot: () => Promise<Record<string, num
  * takes the registry baseline the Sandbox engine values them at. Without it the Lend list priced them NaN.
  */
 async function withSandboxStockPrices(prices: Record<string, number> | null): Promise<Record<string, number> | null> {
-  const { registryBaselinePrices } = await import("@sandbox/app/lib/tokens/registry")
+  const { registryBaselinePrices, registryStockPriceIds } = await import("@sandbox/app/lib/tokens/registry")
   const out: Record<string, number> = { ...(prices ?? {}) }
+  // The live quotes the browser overlays (/api/stock-prices), so the first paint already reads them.
+  let live: Record<string, number> = {}
+  try {
+    const { fetchStockTickerPrices } = await import("@/app/api/stock-prices/fetch-stock-prices")
+    // Never holds the page: past 1.5 s the registry baseline stands and the browser's overlay takes over.
+    live = await Promise.race([
+      fetchStockTickerPrices(),
+      new Promise<Record<string, number>>((resolve) => setTimeout(() => resolve({}), 1_500)),
+    ])
+  } catch (error) {
+    reportServerFetchFailure("withSandboxStockPrices", error)
+  }
+  for (const [symbol, ticker] of Object.entries(registryStockPriceIds())) {
+    const price = live[ticker.toUpperCase()]
+    if (typeof price === "number" && Number.isFinite(price) && price > 0) out[symbol.toLowerCase()] = price
+  }
   for (const [symbol, price] of Object.entries(registryBaselinePrices())) {
     const key = symbol.toLowerCase()
     if (!(key in out) && Number.isFinite(price) && price > 0) out[key] = price

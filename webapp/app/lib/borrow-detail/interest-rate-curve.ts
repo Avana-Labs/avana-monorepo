@@ -1,4 +1,5 @@
 import type { InterestRateModelParams } from "@/app/lib/borrow-detail/protocol-parameters"
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 
 export type InterestRateCurvePoint = { utilization: number; apr: number }
 
@@ -12,21 +13,23 @@ export type InterestRateCurve = {
   yTicks: number[]
 }
 
-/** Round up to a 1–2–5×10^n ceiling so axis labels stay readable. */
-export function niceCeil(value: number): number {
-  if (!Number.isFinite(value) || value <= 0) return 10
+/** A round axis step (1, 2, 2.5 or 5 × 10^n) at least `value`. */
+function niceStep(value: number): number {
+  if (!Number.isFinite(value) || value <= 0) return 1
   const magnitude = 10 ** Math.floor(Math.log10(value))
   const normalized = value / magnitude
-  const nice = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10
+  const nice = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 2.5 ? 2.5 : normalized <= 5 ? 5 : 10
   return nice * magnitude
 }
 
-/** Evenly spaced Y ticks from 0 to a nice ceiling covering `maxApr`. */
-export function buildPercentAxisTicks(maxApr: number, tickCount = 4): number[] {
-  const top = niceCeil(maxApr)
-  const steps = Math.max(2, tickCount) - 1
-  const step = top / steps
-  return Array.from({ length: steps + 1 }, (_, index) => Math.round(step * index * 100) / 100)
+/**
+ * Y ticks from 0 in round steps, the last one just covering `maxApr`: 307% reads 0 / 100 / 200 / 300 / 400%, never
+ * 166.67% or 333.33%, and the curve fills most of the plot instead of its lower half.
+ */
+export function buildPercentAxisTicks(maxApr: number, divisions = 4): number[] {
+  const step = niceStep(Math.max(maxApr, 1e-9) / Math.max(1, divisions))
+  const count = Math.max(1, Math.ceil(maxApr / step - 1e-9))
+  return Array.from({ length: count + 1 }, (_, index) => Math.round(step * index * 1e6) / 1e6)
 }
 
 const clampUtil = (utilization: number) => Math.min(100, Math.max(0, utilization))
@@ -86,15 +89,74 @@ export function buildBorrowInterestRateCurve(
 
   const baseApr = borrowAprAtUtilization(0, irm, anchor)
   const rawMax = Math.max(...points.map((point) => point.apr), anchor.apr + 2, 1)
-  const maxApr = niceCeil(rawMax)
+  const yTicks = buildPercentAxisTicks(rawMax)
 
   return {
     points,
     currentUtilization: clampedCurrent,
     optimalUtilization,
-    maxApr,
+    maxApr: yTicks.at(-1)!,
     baseApr,
-    yTicks: buildPercentAxisTicks(maxApr),
+    yTicks,
+  }
+}
+
+/**
+ * The rate model as the card quotes it, every figure an APY (B7: a 5.36% APY base beside 4.00% / 60.00% APR slopes did
+ * not add up to the 7.02% current rate). The slopes are the APY each segment of the on-chain APR curve adds, compounded
+ * with `aprToApyPct`; the base is then solved so the current point is the APY the page quotes. The line is straight
+ * between the kinks, so base + slope below × U / optimal reads the current Borrow APY to the cent.
+ */
+export type BorrowApyModel = {
+  optimalUtilizationPct: number
+  baseApyPct: number
+  slopeBelowOptimalApyPct: number
+  slopeAboveOptimalApyPct: number
+}
+
+function apyShapeAboveBase(utilization: number, model: BorrowApyModel): number {
+  return shapeAprAboveBase(utilization, {
+    optimalUtilizationPct: model.optimalUtilizationPct,
+    slopeBelowOptimalPct: model.slopeBelowOptimalApyPct,
+    slopeAboveOptimalPct: model.slopeAboveOptimalApyPct,
+    baseBorrowRatePct: model.baseApyPct,
+  })
+}
+
+export function borrowApyModel(irm: InterestRateModelParams, anchor: { utilization: number; apr: number }): BorrowApyModel {
+  const optimal = clampUtil(irm.optimalUtilizationPct)
+  const baseApy = aprToApyPct(borrowAprAtUtilization(0, irm, anchor))
+  const optimalApy = aprToApyPct(borrowAprAtUtilization(optimal, irm, anchor))
+  const maxApy = aprToApyPct(borrowAprAtUtilization(100, irm, anchor))
+  // To the cent the card prints, so its figures add up as printed.
+  const cents = (value: number) => Math.round(value * 100) / 100
+  const shape = {
+    optimalUtilizationPct: optimal,
+    baseApyPct: 0,
+    slopeBelowOptimalApyPct: cents(optimalApy - baseApy),
+    slopeAboveOptimalApyPct: cents(maxApy - optimalApy),
+  }
+  const currentApy = cents(aprToApyPct(Math.max(0, anchor.apr)))
+  return { ...shape, baseApyPct: currentApy - apyShapeAboveBase(clampUtil(anchor.utilization), shape) }
+}
+
+/** Borrow APY on the card's line at `utilization`. */
+export function borrowApyAtUtilization(utilization: number, model: BorrowApyModel): number {
+  return Math.max(0, model.baseApyPct + apyShapeAboveBase(clampUtil(utilization), model))
+}
+
+/** The card's curve in APY (the fields keep their `apr` names; their values are APYs). */
+export function buildBorrowApyCurve(currentUtilization: number, model: BorrowApyModel): InterestRateCurve {
+  const points: InterestRateCurvePoint[] = []
+  for (let util = 0; util <= 100; util += 1) points.push({ utilization: util, apr: borrowApyAtUtilization(util, model) })
+  const yTicks = buildPercentAxisTicks(Math.max(...points.map((point) => point.apr), 1))
+  return {
+    points,
+    currentUtilization: clampUtil(currentUtilization),
+    optimalUtilization: model.optimalUtilizationPct,
+    maxApr: yTicks.at(-1)!,
+    baseApr: borrowApyAtUtilization(0, model),
+    yTicks,
   }
 }
 
@@ -117,6 +179,8 @@ export function borrowDeltaUsdToUtilization(
 export type InterestRateModelProbe = {
   utilizationPct: number
   borrowAprPct: number
+  /** The Borrow APY the card's line reads at this utilization. */
+  borrowApyPct: number
   borrowDeltaUsd: number
 }
 
@@ -135,6 +199,7 @@ export function probeInterestRateModel(args: {
   return {
     utilizationPct,
     borrowAprPct: borrowAprAtUtilization(utilizationPct, args.irm, args.anchor),
+    borrowApyPct: borrowApyAtUtilization(utilizationPct, borrowApyModel(args.irm, args.anchor)),
     borrowDeltaUsd: borrowDeltaUsdToUtilization(utilizationPct, args.borrowedUsd, args.suppliedUsd),
   }
 }

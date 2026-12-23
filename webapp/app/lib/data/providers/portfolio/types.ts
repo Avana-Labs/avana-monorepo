@@ -86,11 +86,17 @@ export type PortfolioSupplyPosition = {
   principalUsd?: number
   earnedUsd: number
   dailyEarnedUsd: number
+  /** What the deposit earns, a percent: the base Deposit APY plus the risk premium on top. Earnings use this. */
   apyPct: number
+  /** The rate as Earn prints it (`earnApyFigures`): the base Deposit APY headline and the green "+X%" on top. */
+  baseApyPct?: number
+  riskPremiumApyPct?: number
   principalAmount?: number
   interestEarned?: number
   interestKnown?: boolean
   interestUsd?: number
+  /** When `interestUsd` was right (ms); a live counter adds what accrued since. Absent: as of the read. */
+  interestAsOfMs?: number
   rewardsEarnedUsd?: number
   availableToWithdraw?: number
   walletBalance?: number

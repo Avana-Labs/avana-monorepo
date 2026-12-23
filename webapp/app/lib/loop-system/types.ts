@@ -74,7 +74,8 @@ export type LoopMarket = {
   pairLabel: string
   token0: LoopToken
   token1: LoopToken
-  debt: LoopToken & { reserveId: string; borrowApy: number }
+  /** `riskPremiumBps`: the market's collateral risk inside `borrowApy` (the Hub rate × (1 + it)), for its green "+X%". */
+  debt: LoopToken & { reserveId: string; borrowApy: number; riskPremiumBps?: number }
   /** The debt is not one of the pool's tokens (GHO): each step swaps it into both tokens through routed swaps. */
   debtRouted?: boolean
   /** Stable, Blue-chip or Smart Loop; null when the market fits none. */
@@ -152,7 +153,12 @@ export type LoopMarketRow = {
   kind: "Loop"
   apy: string
   apyLabel: string
+  /** The leverage `apy` is quoted at ("2.61×"). */
+  apyLeverage?: string
+  /** The Leverage column's text ("2.61×"). */
   partnerRewards?: string
+  /** The Leverage column's figure as a number (2.61), what the column sorts on. */
+  leverage?: number
   points?: string
   availablePrimary?: string
   availableSecondary?: string
@@ -197,6 +203,8 @@ export type LoopFeaturedMarket = {
   debtSymbol: string
   /** Net APY at max leverage, percent: the table's figure. */
   netApyPct: number
+  /** The leverage `netApyPct` is quoted at. */
+  netApyLeverage?: number
   series: LoopNetApySeries
 }
 

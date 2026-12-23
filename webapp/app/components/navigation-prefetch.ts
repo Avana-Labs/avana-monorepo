@@ -15,7 +15,7 @@ export function useIntentPrefetch() {
   }
 }
 
-const HEAVY_PRODUCT_ROUTES = new Set(["/borrow", "/lend", "/loop"])
+const HEAVY_PRODUCT_ROUTES = new Set(["/borrow", "/earn", "/loop"])
 
 /**
  * Avoid eager RSC/Convex hydration for product catalogs. In the App Router `prefetch={false}`

@@ -6,7 +6,7 @@ import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio"
 import type { WalletIntent } from "@/app/lib/activity/intent-rows"
 import { rememberIntentToken, resetIntentTokenHintsForTests } from "@/app/lib/activity/intent-token-hints"
 import { rememberReceipt, resetRememberedReceiptsForTests } from "@/app/lib/activity/receipt-snapshots"
-import { activityRowMatches } from "@/app/transactions/activity-page-client"
+import { activityRowMatches } from "@/app/activity/activity-page-client"
 
 const state = vi.hoisted(() => ({
   intents: undefined as WalletIntent[] | undefined,
@@ -87,7 +87,7 @@ function renderActivity(seedRows: PortfolioActivityRow[] = []) {
 
 const activityRegion = () => within(screen.getByRole("region", { name: "Activity" }))
 const rowsWithHash = (hash: string) =>
-  screen.queryAllByText(`${hash.slice(0, 6)}...${hash.slice(-4)}`).length +
+  screen.queryAllByText(`${hash.slice(0, 6)}…${hash.slice(-4)}`).length +
   screen.queryAllByRole("link", { name: /View transaction/ }).filter((link) => link.textContent?.includes("USDC"))
     .length
 
@@ -139,13 +139,13 @@ describe("Activity: in-flight transactions are rows (QA F-050)", () => {
 
     const intentRow = screen.getByTestId("activity-intent-row")
     expect(intentRow).toHaveAttribute("data-status", "pending")
-    expect(intentRow).toHaveTextContent("Supply")
+    expect(intentRow).toHaveTextContent("Deposit")
     expect(intentRow).toHaveTextContent("Pending")
-    expect(intentRow).toHaveTextContent(`${H1.slice(0, 6)}...${H1.slice(-4)}`)
-    expect(document.querySelector('[aria-live="polite"]')).toHaveTextContent("Supply: Pending")
+    expect(intentRow).toHaveTextContent(`${H1.slice(0, 6)}…${H1.slice(-4)}`)
+    expect(document.querySelector('[aria-live="polite"]')).toHaveTextContent("Deposit: Pending")
 
     fireEvent.click(intentRow)
-    expect(push).toHaveBeenCalledWith(`/transactions/${H1}`)
+    expect(push).toHaveBeenCalledWith(`/activity/${H1}`)
     expect(openSpy).not.toHaveBeenCalled()
     openSpy.mockRestore()
   })
@@ -216,7 +216,7 @@ describe("Activity: in-flight transactions are rows (QA F-050)", () => {
     expect(failed).toHaveAttribute("data-status", "failed")
     expect(failed).toHaveTextContent("Swap")
     expect(failed).toHaveTextContent("Failed")
-    expect(failed).toHaveTextContent(`${H1.slice(0, 6)}...${H1.slice(-4)}`)
+    expect(failed).toHaveTextContent(`${H1.slice(0, 6)}…${H1.slice(-4)}`)
     expect(swapped).toHaveAttribute("data-status", "confirmed")
     expect(swapped).toHaveTextContent("Swap")
     expect(swapped).not.toHaveTextContent("Failed")
@@ -243,12 +243,12 @@ describe("Activity: in-flight transactions are rows (QA F-050)", () => {
     )
     const rows = screen.getAllByTestId("activity-rail-row")
     expect(rows).toHaveLength(2)
-    expect(rows[0]).toHaveTextContent("Supply GHO")
+    expect(rows[0]).toHaveTextContent("Deposit GHO")
     expect(rows[0]).toHaveTextContent("100 GHO")
     expect(rows[0]!.querySelector("img, [data-token-icon], svg")).not.toBeNull()
     expect(rows[1]).toHaveTextContent("Approve GHO")
     fireEvent.click(rows[0]!)
-    expect(push).toHaveBeenCalledWith(`/transactions/${H2}`)
+    expect(push).toHaveBeenCalledWith(`/activity/${H2}`)
   })
 })
 

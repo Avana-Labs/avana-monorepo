@@ -10,6 +10,7 @@ import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { mainButtonLook, MAIN_BUTTON_LABELS, type MainButtonState } from "@/app/lib/action-system/main-button"
 import type { GasRefillPhase } from "@/app/lib/onboarding/gas-refill"
+import { actionWaveSurface, playDistortionWave, WAVE_REST_CLASS } from "@/app/lib/motion/distortion-wave"
 
 // The gas read and refill load on demand, so the wallet-balance code stays out of every page's first load.
 const GasRefillProbe = dynamic(() => import("./gas-refill-probe").then((mod) => mod.GasRefillProbe), { ssr: false })
@@ -75,6 +76,8 @@ export function ActionMainButton({
   secondary = null,
   sticky = false,
   framed = false,
+  hold = false,
+  pinPhone = false,
   className,
 }: {
   state: MainButtonState
@@ -84,24 +87,52 @@ export function ActionMainButton({
   sticky?: boolean
   /** Keep the footer row around a lone button (the review and success footers). */
   framed?: boolean
+  /** The button that sends the transaction: one click sends it and plays the wave (hold to confirm removed, Josue, 22 Dec). */
+  hold?: boolean
+  /**
+   * With `sticky`: on a phone the bar is pinned to the screen's bottom at all times (the one pinned bottom bar of the
+   * phone pages), not only once the form runs under it. The form keeps its own end clear of it.
+   */
+  pinPhone?: boolean
   className?: string
 }) {
   const { t } = useTranslation()
-  const { footerRef, pinned } = usePinnedFooter(sticky)
+  const { footerRef, pinned } = usePinnedFooter(sticky && !pinPhone)
   const [gas, setGas] = useState<{ low: boolean; phase: GasRefillPhase }>({ low: false, phase: "idle" })
   state = withGasStep(state, gas.low, gas.phase)
   const look = mainButtonLook(state)
   const fill = (key: string) =>
     Object.entries(vars ?? {}).reduce((text, [name, value]) => text.replace(`{${name}}`, value === undefined ? "" : String(value)), t(key))
   const label = look.risk ? `${fill(look.label)} · ${fill(look.risk)}` : fill(look.label)
+  // A quote loading for the new amount: the button looks as it did and ignores presses until the quote is in.
+  const refreshing = state.kind === "ready" && Boolean(state.refreshing)
   const href = state.kind === "ready" || state.kind === "step" || state.kind === "warning" ? state.href : undefined
-  const onClick = state.kind === "ready" || state.kind === "step" || state.kind === "warning" || state.kind === "retry" ? state.onClick : undefined
+  const onClick = refreshing
+    ? undefined
+    : state.kind === "ready" || state.kind === "step" || state.kind === "warning" || state.kind === "retry"
+      ? state.onClick
+      : undefined
+  // A send sends the cyan wave out from the button (Josue, 22 Dec): through its card on desktop, through the whole page
+  // on a phone. One click; no hold.
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const sendable = hold && !href && !look.disabled && !look.spinner && (state.kind === "ready" || state.kind === "warning")
+  const pressed =
+    sendable && onClick
+      ? () => {
+          void playDistortionWave(buttonRef.current, actionWaveSurface(buttonRef.current))
+          onClick()
+        }
+      : onClick
   const primaryClassName = cn(
     primaryCtaClass({ disabled: look.disabled && !look.spinner, pending: look.spinner, className: "gap-2" }),
     look.tone === "amber" && AMBER_CLASS,
     // A gray step: the neutral look, still pressable.
     look.tone === "muted" && !look.disabled && "bg-field-bottom text-foreground hover:bg-hover active:bg-hover",
     !secondary && !sticky && !framed && className,
+    // While the wallet confirms or the transaction lands, a light runs round the button (the Ask AI box's beam).
+    look.spinner && "beam-border",
+    // The send button rests on a still cyan light that its wave lifts (effect only, globals.css).
+    sendable && onClick && WAVE_REST_CLASS,
   )
   const content = (
     <>
@@ -113,13 +144,13 @@ export function ActionMainButton({
   // A state with an href is a link, its click handler on it (a guest's Enter the testnet cancels the navigation and
   // opens the wallet connect instead: `useTransactAccessCta`).
   const primary =
-    href && !look.disabled ? (
+    href && !look.disabled && !refreshing ? (
       <Link
         href={href}
         onClick={onClick}
         className={primaryClassName}
         data-testid="action-footer-primary"
-        data-look={state.kind}
+        data-look={refreshing ? "refreshing" : state.kind}
         {...(state.kind === "step" && state.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
       >
         {content}
@@ -127,14 +158,16 @@ export function ActionMainButton({
     ) : (
       // A working button stays cyan: it ignores presses instead of taking the gray `disabled` look.
       <button
+        ref={buttonRef}
         type="button"
-        onClick={look.spinner ? undefined : onClick}
+        onClick={look.spinner ? undefined : pressed}
         disabled={look.disabled && !look.spinner}
-        aria-disabled={look.spinner || undefined}
-        aria-busy={look.spinner || undefined}
+        aria-disabled={look.spinner || refreshing || undefined}
+        aria-busy={look.spinner || refreshing || undefined}
+        data-beam={look.spinner ? "on" : undefined}
         className={primaryClassName}
         data-testid="action-footer-primary"
-        data-look={state.kind}
+        data-look={refreshing ? "refreshing" : state.kind}
       >
         {content}
       </button>
@@ -147,10 +180,11 @@ export function ActionMainButton({
         {primary}
       </>
     )
+  const pinnedToScreen = sticky && pinPhone
   return (
     <div
       ref={footerRef}
-      data-pinned={pinned || undefined}
+      data-pinned={pinned || pinnedToScreen || undefined}
       className={cn(
         "grid gap-3",
         secondary ? "grid-cols-2" : "grid-cols-1",
@@ -161,6 +195,7 @@ export function ActionMainButton({
         sticky &&
           pinned &&
           "before:absolute before:inset-x-0 before:-top-3 before:h-3 before:border-t before:border-border before:bg-background md:before:hidden",
+        pinnedToScreen && "max-md:fixed max-md:inset-x-0 max-md:mx-0 max-md:border-t max-md:border-border max-md:pt-3",
         className,
       )}
       data-testid="action-footer"

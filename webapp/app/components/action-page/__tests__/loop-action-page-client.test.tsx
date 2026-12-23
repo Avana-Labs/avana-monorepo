@@ -296,17 +296,17 @@ describe("Loop action page", () => {
   describe("on a loop the wallet already holds", () => {
     const at150: LoopPosition = { ...position, debtValueUsd: 10_000 / 3, leverage: 1.5, healthFactor: 2.7 }
 
-    it("starts the ruler at its start after a pick on the market picker, the position's leverage read-only", () => {
+    it("starts the ruler at the position's leverage after a pick on the market picker", () => {
       state.session = sessionWith([at150])
       render(<LoopActionPageClient kind="loop" />)
       const picker = within(screen.getByTestId("action-select-stage"))
       // The held market's line leads with its debt, so a pool's markets (one per debt) still tell apart (M7).
-      expect(picker.getByText("GHO · Position · $10,000")).toBeInTheDocument()
+      expect(picker.getByText("GHO · Position · $10,000.00")).toBeInTheDocument()
       fireEvent.click(picker.getByText("USDC / USDT"))
 
-      // Neutral until the user acts: the ruler at its start and the Debt empty; the 1.50x shows under the card.
-      expect(screen.getByTestId("action-leverage-thumb").textContent).toMatch(/^1(\.0+)?x$/)
-      expect(screen.getByText("1.50x")).toBeInTheDocument()
+      // Neutral until the user acts: the ruler at the loop's own 1.50x and the Debt empty.
+      expect(screen.getByTestId("action-leverage-thumb").textContent).toBe("1.50×")
+      expect(screen.getAllByText("1.50×").length).toBeGreaterThan(0)
       expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Adjust leverage")
       expect(state.previewTransaction).not.toHaveBeenCalled()
     })
@@ -320,7 +320,7 @@ describe("Loop action page", () => {
       expect(shown("$10,000.00")).toHaveLength(1)
       expect(shown("10,000")).toHaveLength(0)
       expect(screen.queryByText(/^Position/)).toBeNull()
-      expect(screen.getByTestId("action-leverage-thumb").textContent).toMatch(/^1(\.0+)?x$/)
+      expect(screen.getByTestId("action-leverage-thumb").textContent).toBe("1.50×")
     })
   })
 })
@@ -368,7 +368,7 @@ function quoteFor(intent: LoopIntent, base: LoopPosition): LoopTransactionPrevie
       liquidityValueChangeUsd: 0,
       returnedUsd: 0,
     },
-    rates: { swapFeeApr: 0.0079, borrowApr: 0.05 },
+    rates: { swapFeeApr: 0.0079, borrowApy: 0.05 },
     executionCostUsd: 0.1,
     otherSymbol: "USDT",
     trade: null,
@@ -438,7 +438,7 @@ describe("Loop quotes answer the inputs on screen (stale-quote P0)", () => {
     expect(execute.mock.calls[0]![0]).toMatchObject({ targetLeverage: second.intent.targetLeverage })
     // The receipt states what was executed: the fresh quote's leverage, in a row (S7-50).
     await screen.findByTestId("action-success-stage")
-    expect(screen.getByTestId("action-success-stage")).toHaveTextContent(`Leverage${fresh.after.leverage.toFixed(2)}x`)
+    expect(screen.getByTestId("action-success-stage")).toHaveTextContent(`Leverage${fresh.after.leverage.toFixed(2)}×`)
   })
 
   it("Loop: moving the ruler after a quote disables Review until the new target's quote lands", async () => {
@@ -484,28 +484,28 @@ describe("Loop Review states the debt and the leverage", () => {
     // $10,000 at 3x leaves $6,666.67 of GHO debt: two decimals, a stablecoin.
     const debt = within(review).getByTestId("metric-debt")
     expect(debt).toHaveTextContent("6,666.67 GHO")
-    expect(within(review).getByTestId("metric-leverage")).toHaveTextContent("3.00x")
+    expect(within(review).getByTestId("metric-leverage")).toHaveTextContent("3.00×")
     // Each row reads before → after (pro.aave.com's position preview): the debt, the leverage and the net equity.
     // One line: the symbol once, no dollars (Josue, 18 Dec).
-    expect(debt).toHaveTextContent("5,000→6,666.67 GHO")
+    expect(debt).toHaveTextContent("5,000.00→6,666.67 GHO")
     // One Debt row (token and dollars): the older "Position debt" dollar row is not in the review.
     expect(within(review).queryByTestId("metric-position-debt")).toBeNull()
-    expect(within(review).getByTestId("metric-leverage")).toHaveTextContent("2.00x")
+    expect(within(review).getByTestId("metric-leverage")).toHaveTextContent("2.00×")
     const rows = loopReviewLeadRows(quoteFor(first.intent, levered), market)
     expect(rows.map((row) => row.id)).toEqual(["review-collateral", "review-debt", "review-leverage", "review-equity"])
-    expect(rows[1]!.before).toBe("5,000 GHO")
-    expect(rows[1]!.after).toMatch(/^6,666\.67 GHO \(\$6[.,]\d+K?\)$/)
+    expect(rows[1]!.before).toBe("5,000.00 GHO")
+    expect(rows[1]!.after).toBe("6,666.67 GHO ($6,666.67)")
     // Deleverage and Close reviews lead with the same rows: the debt and leverage fall, a close leaves no debt.
     const down = loopReviewLeadRows(quoteFor({ ...first.intent, actionType: "deleverage", targetLeverage: 1.5 }, levered), market)
     expect(down.map((row) => row.id)).toEqual(["review-collateral", "review-debt", "review-leverage", "review-equity"])
-    expect(down[1]!.before).toBe("5,000 GHO")
+    expect(down[1]!.before).toBe("5,000.00 GHO")
     expect(down[1]!.after).toMatch(/^3,333\.33 GHO \(\$/)
-    expect(down[2]).toMatchObject({ before: "2.00x", after: "1.50x" })
+    expect(down[2]).toMatchObject({ before: "2.00×", after: "1.50×" })
     const closed = loopReviewLeadRows(quoteFor({ ...first.intent, actionType: "close", targetLeverage: 1 }, levered), market)
-    expect(closed[1]!.after).toMatch(/^0 GHO \(\$0/)
+    expect(closed[1]!.after).toMatch(/^0\.00 GHO \(\$0/)
     // A closed loop has no leverage and no equity left to state (S7-32).
     expect(closed.map((row) => row.id)).toEqual(["review-collateral", "review-debt"])
-    expect(rows[2]).toMatchObject({ before: "2.00x", after: "3.00x" })
+    expect(rows[2]).toMatchObject({ before: "2.00×", after: "3.00×" })
     expect(rows[3]!.before).toContain("5,000")
     expect(rows[3]!.after).toContain("3,333.33")
     const healthFactor = within(review).getByTestId("action-health-factor-card")

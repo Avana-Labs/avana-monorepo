@@ -57,7 +57,7 @@ function HeroDeltaText({
     <div className="flex items-center gap-2">
       <div
         className={
-          tone === "positive" ? "flex items-center gap-1 text-[#01AACF]" : "flex items-center gap-1 text-rose-500"
+          tone === "positive" ? "flex items-center gap-1 text-brand" : "flex items-center gap-1 text-rose-500"
         }
       >
         <span

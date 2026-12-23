@@ -15,7 +15,10 @@ import { AAVE_MODEL_TOOLS } from "../../convex/lib/askAI/aaveRouting"
 import { applyAskAITurnPreferences, routeAskAITurn } from "../../convex/lib/askAI/domainGate"
 import { hmacHex } from "../../convex/lib/keeperHealth"
 import { noteFirstSeen } from "../../convex/lib/membership"
-import { notifyForLog } from "../../convex/lib/notifications"
+import { intentNotice, notificationInLanguage, notifyForLog } from "../../convex/lib/notifications"
+import { NOTIFICATION_ACTIONS, NOTIFICATION_BODIES, NOTIFICATION_FIGURE_KEYS, NOTIFICATION_OUTCOMES, NOTIFICATION_TITLES, notificationPhrase } from "../../convex/lib/notificationText"
+import { NOTIFICATION_TRANSLATIONS } from "../../convex/lib/notificationTranslations"
+import { pushPayload } from "../../convex/wallet/push"
 import { alertSettingsFor, DEFAULT_ALERTS } from "../../convex/lib/preferences"
 import { activateReferral, attribute, codeOf } from "../../convex/lib/referrals"
 import { checkRewardsReady } from "../../convex/lib/redemption"
@@ -50,7 +53,7 @@ describe("preferences", () => {
     p = (await asUser.query(api.wallet.profiles.getMine, {}))!.preferences!
     expect(p.slippageBps).toBeUndefined()
     expect(p.deadlineMinutes).toBe(180)
-    expect(alertSettingsFor(null)).toEqual({ healthFactorBelow: 1.5, liquidationRisk: true, rewardsReady: true, rateChanges: false, transactionUpdates: true })
+    expect(alertSettingsFor(null)).toEqual({ healthFactorBelow: 2, liquidationRisk: true, rewardsReady: true, rateChanges: false, transactionUpdates: true })
   })
 })
 
@@ -104,11 +107,95 @@ describe("transaction notifications", () => {
       await notifyForLog(ctx, { kind: "LiquidationModule.Liquidated", chainId: 1, txHash: `0x${"44".repeat(32)}`, at: now, wallet: WALLET, args: {} })
       await notifyForLog(ctx, { kind: "AaveSpoke.LiquidationCall", chainId: 1, txHash: `0x${"44".repeat(32)}`, at: now, wallet: WALLET, args: {} })
     })
-    expect((await notes(t)).map((r) => [r.title, r.category]).sort()).toEqual([
-      ["Position liquidated", "positions"],
-      ["Position withdrawn", "borrow"],
-      ["Supply confirmed", "earn"],
+    expect((await notes(t)).map((r) => [r.title, r.body, r.category]).sort()).toEqual([
+      ["Deposit confirmed", "Your deposit to Earn is confirmed on chain.", "earn"],
+      ["Position liquidated", "One of your borrow positions was liquidated. Open your positions to see what remains.", "positions"],
+      ["Position withdrawn", "Your pledged position was withdrawn to your wallet.", "borrow"],
     ])
+  })
+})
+
+// Fable 23 Dec, row 3: bodies were English only ("Supply is confirmed on chain.", "Your supply to Lend …") and the
+// Web Push sent the stored English. Bodies are now fixed sentences in the app's words that every reader's language has.
+describe("notification text in the reader's language", () => {
+  test("an intent's outcome names the action as the app does, never Supply", () => {
+    const at = { wallet: WALLET, txHash: HASH }
+    expect(intentNotice({ ...at, kind: "supply" }, "confirmed")?.body).toBe("Deposit: confirmed on chain.")
+    expect(intentNotice({ ...at, kind: "withdrawCollateral" }, "failed")?.body).toBe("Remove: reverted on chain. No funds moved except the gas fee.")
+    expect(intentNotice({ ...at, kind: "repay" }, "dropped")?.body).toBe("Repay: not included on chain and dropped. You can submit it again.")
+    expect(intentNotice({ ...at, kind: "something-new" }, "indexed")?.body).toBe("Transaction: confirmed on chain.")
+  })
+
+  test("every sentence and action the backend writes is a key every language has, but Loop", () => {
+    for (const key of [...NOTIFICATION_TITLES, ...NOTIFICATION_BODIES, ...Object.values(NOTIFICATION_OUTCOMES), ...NOTIFICATION_FIGURE_KEYS]) {
+      expect([key, Object.keys(NOTIFICATION_TRANSLATIONS[key] ?? {}).length]).toEqual([key, 13])
+    }
+    // "Loop" is the product's name in every language, so no dictionary lists it.
+    expect(NOTIFICATION_ACTIONS.filter((action) => Object.keys(NOTIFICATION_TRANSLATIONS[action] ?? {}).length < 13)).toEqual(["Loop"])
+  })
+
+  test("the push says a notification in the wallet's language, an older row's English too, and figures as written", () => {
+    expect(notificationInLanguage({ title: "Deposit confirmed", body: "Your deposit to Earn is confirmed on chain." }, "FR")).toEqual({
+      title: "Dépôt confirmé",
+      body: NOTIFICATION_TRANSLATIONS["Your deposit to Earn is confirmed on chain."]!.FR,
+    })
+    // Rows stored before 23 Dec read as today's sentence, in English and in the reader's language.
+    expect(notificationInLanguage({ title: "Supply confirmed", body: "Your supply to Lend is confirmed on chain." }, "EN")).toEqual({
+      title: "Deposit confirmed",
+      body: "Your deposit to Earn is confirmed on chain.",
+    })
+    expect(notificationInLanguage({ title: "Transaction confirmed", body: "Supply is confirmed on chain." }, undefined).body).toBe("Deposit: confirmed on chain.")
+    const es = notificationInLanguage({ title: "Transaction failed", body: "Collateral withdrawal reverted on chain. No funds moved except the gas fee." }, "es")
+    expect(es.body).toBe(NOTIFICATION_TRANSLATIONS["{action}: reverted on chain. No funds moved except the gas fee."]!.ES!.replace("{action}", NOTIFICATION_TRANSLATIONS.Remove!.ES!))
+    expect(es.body).not.toMatch(/Remove|reverted/)
+    expect(notificationInLanguage({ title: "Loop confirmed", body: "Loop: confirmed on chain." }, "DE").body).toBe(
+      NOTIFICATION_TRANSLATIONS["{action}: confirmed on chain."]!.DE!.replace("{action}", "Loop"),
+    )
+    // Sentences with figures translate around them, a rate alert in the app's "deposit rate" words.
+    const fr = (key: string) => NOTIFICATION_TRANSLATIONS[key]!.FR!
+    expect(notificationInLanguage({ title: "USDC supply rate rose", body: "USDC supply rate rose from 1.62% to 3.00%." }, "FR")).toEqual({
+      title: fr("{subject} deposit rate rose").replace("{subject}", "USDC"),
+      body: fr("{subject} deposit rate is up to {rate} (was {prev}).").replace("{subject}", "USDC").replace("{rate}", "3.00%").replace("{prev}", "1.62%"),
+    })
+    expect(notificationInLanguage({ title: "GHO borrow rate fell", body: "GHO borrow rate fell from 5.00% to 4.10%." }, "EN")).toEqual({
+      title: "GHO borrow rate fell",
+      body: "GHO borrow rate is down to 4.10% (was 5.00%).",
+    })
+    expect(
+      notificationInLanguage(
+        { title: "Health factor is low", body: "A borrow position's health factor fell to 1.40, below your alert level of 1.50. Repay or add collateral to lower the risk of liquidation." },
+        "DE",
+      ).body,
+    ).toBe(NOTIFICATION_TRANSLATIONS["A borrow position's health factor fell to {hf}, below your alert level of {level}. Repay or add collateral to lower the risk of liquidation."]!.DE!.replace("{hf}", "1.40").replace("{level}", "1.50"))
+    expect(notificationInLanguage({ title: "Liquidation risk", body: "A borrow position's health factor is 1.02. At 1.00 it can be liquidated. Repay or add collateral now." }, "ZH")).toEqual({
+      title: "清算风险",
+      body: NOTIFICATION_TRANSLATIONS["A borrow position's health factor is {hf}. At 1.00 it can be liquidated. Repay or add collateral now."]!.ZH!.replace("{hf}", "1.02"),
+    })
+    expect(notificationInLanguage({ title: "Rewards ready to redeem", body: "You have 12,500 AVA. Each 5,000 AVA takes 2 bps off your fees for 30 days." }, "ES").body).toBe(
+      "Tienes 12,500 AVA. Cada 5,000 AVA reduce tus comisiones en 2 bps durante 30 días.",
+    )
+    // Other text, and a language the app does not have, show as written.
+    expect(notificationInLanguage({ title: "Liquidation risk", body: "USDT · $1,000.00" }, "XX")).toEqual({ title: "Liquidation risk", body: "USDT · $1,000.00" })
+    expect(notificationPhrase("Unknown thing is confirmed on chain.")).toBeNull()
+  })
+
+  test("the push reads the wallet's saved language", async () => {
+    const t = convexTest(schema, modules)
+    const id = await t.run(async (ctx) => {
+      await ctx.db.insert("pushSubscriptions", { wallet: WALLET, endpoint: "https://push.example/1", p256dh: "k", auth: "a", createdAt: 1 })
+      return ctx.db.insert("notifications", { wallet: WALLET, category: "earn", kind: "tx", title: "Transaction confirmed", body: "Deposit: confirmed on chain.", href: "/transactions/0x1", dedupeKey: "k", createdAt: 1 })
+    })
+    await t.withIdentity({ subject: WALLET }).mutation(api.wallet.profiles.savePreferences, { preferences: { language: "JA" } })
+    const found = await t.query(internal.wallet.push.target, { notificationId: id })
+    expect(found?.language).toBe("JA")
+    const payload = JSON.parse(pushPayload(found!.notification, found!.language))
+    expect(payload).toMatchObject({
+      title: NOTIFICATION_TRANSLATIONS["Transaction confirmed"]!.JA,
+      body: NOTIFICATION_TRANSLATIONS["{action}: confirmed on chain."]!.JA!.replace("{action}", NOTIFICATION_TRANSLATIONS.Deposit!.JA!),
+      category: "earn",
+      href: "/transactions/0x1",
+      id,
+    })
   })
 })
 
@@ -165,8 +252,8 @@ describe("rate changes", () => {
     expect(await notes(t)).toHaveLength(0)
     await t.run((ctx) => ctx.db.patch(assetId, { supplyRateRay: (30n * 10n ** 24n).toString() }))
     vi.useFakeTimers()
-    // Both holders are scheduled; the batch writes only for the wallet with rate alerts on.
-    expect(await t.mutation(internal.alerts.scanRates, {})).toMatchObject({ moved: 1, scheduled: 2 })
+    // The moved side's holders are paged through; the page writes only for the wallet with rate alerts on.
+    expect(await t.mutation(internal.alerts.scanRates, {})).toMatchObject({ moved: 1, scheduled: 1 })
     await t.finishAllScheduledFunctions(vi.runAllTimers)
     vi.useRealTimers()
     const [row] = await notes(t)

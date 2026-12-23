@@ -40,4 +40,13 @@ describe("Umbrella cooldown row", () => {
     )
     expect(screen.getByText("9d 0h")).toBeTruthy()
   })
+
+  // Phone rule: no button inside a card below lg (the pinned bar's Manage holds Unstake), and two words at most.
+  it("keeps its button out of the card below lg, labelled without the countdown", () => {
+    state.entries = [coolingEntry(END - 9n * DAY)]
+    render(<UmbrellaCooldown onAction={vi.fn()} />)
+    const button = screen.getByRole("button", { name: "Unstake" })
+    expect(button.className).toContain("max-lg:hidden")
+    expect(button).toBeDisabled()
+  })
 })

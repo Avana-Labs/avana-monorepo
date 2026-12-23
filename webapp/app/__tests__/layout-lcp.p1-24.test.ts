@@ -9,7 +9,11 @@ describe("root layout LCP", () => {
     const font = readFileSync(resolve(__dirname, "../lib/fonts/diatype.ts"), "utf8")
     // preload puts the font on the critical path so it is fetched before first paint; display:block
     // waits for it instead of painting another font and swapping widths (T3).
-    expect(layout).toMatch(/<link rel="preload" as="font" type="font\/woff2" href=\{DIATYPE_FONT_URL\} crossOrigin="" \/>/)
+    // Through React's preload (written once into the server HTML), not a <link> React writes again on hydration.
+    const preloader = readFileSync(resolve(__dirname, "../lib/fonts/diatype-preload.tsx"), "utf8")
+    expect(layout).toContain("<DiatypePreload />")
+    expect(layout).not.toMatch(/<link rel="preload" as="font"/)
+    expect(preloader).toContain('preload(DIATYPE_FONT_URL, { as: "font", type: "font/woff2", crossOrigin: "" })')
     expect(layout).toMatch(/<style nonce=\{nonce\} dangerouslySetInnerHTML=\{\{ __html: diatypeFontFaceCss \}\} \/>/)
     expect(font).toContain('"/fonts/diatype/core/ABCDiatypeVariable-Trial-latin.woff2"')
     expect(font).toContain("font-weight:100 900")

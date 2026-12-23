@@ -1,6 +1,7 @@
 import { formatCompactUsd } from "@/app/lib/borrow-market-rows"
 import { formatPct } from "./allocation"
 import type { QuickStat } from "./types"
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 
 /**
  * The Key Statistics grid of a Borrow pool page, in this order. services/convex `getBorrowPoolDetail.keyStats` serves
@@ -39,7 +40,7 @@ export const POOL_KEY_STAT_TOOLTIPS: Readonly<Record<Exclude<PoolKeyStatId, "pri
     "Annualized swap fees a full-range position in this pool earned over the last 24 hours, from the pool's indexed swaps.",
   totalPledged: "USD value of the LP collateral pledged in this market, across its bands.",
   totalBorrowed: "USD value of the debt drawn against this market's collateral.",
-  capacityUsed: "Total Pledged as a share of the market's Deposit capacity (its supply cap).",
+  capacityUsed: "Total Pledged as a share of the market's pledge capacity (its supply cap).",
 }
 
 /**
@@ -47,7 +48,7 @@ export const POOL_KEY_STAT_TOOLTIPS: Readonly<Record<Exclude<PoolKeyStatId, "pri
  * lib/poolKeyStats.ts). The tables' ring is the market's utilization and the bands show their debt and borrow
  * room, each under its own name.
  */
-const CAPACITY_LABEL = "Deposit capacity used"
+const CAPACITY_LABEL = "Pledge capacity used"
 
 const usdOrUnavailable = (value: number | null | undefined) =>
   value != null && Number.isFinite(value) ? formatCompactUsd(value) : UNAVAILABLE
@@ -74,7 +75,7 @@ export function buildPoolKeyStatistics(price: QuickStat | undefined, source: Poo
   return [
     price ?? { id: "price", label: "Price", value: UNAVAILABLE },
     { id: "poolTvl", label: "Total Liquidity", value: usdOrUnavailable(source?.poolTvlUsd) },
-    { id: "feeApr24h", label: "Fee APR (24h)", value: pctOrUnavailable(source?.feeApr24hPct) },
+    { id: "feeApr24h", label: "Fee APY (24h)", value: pctOrUnavailable(source?.feeApr24hPct == null ? source?.feeApr24hPct : aprToApyPct(source.feeApr24hPct)) },
     { id: "totalPledged", label: "Total Pledged", value: usdOrUnavailable(source?.pledgedUsd) },
     { id: "totalBorrowed", label: "Total Borrowed", value: usdOrUnavailable(source?.borrowedUsd) },
     { ...capacity, tooltip: POOL_KEY_STAT_TOOLTIPS.capacityUsed },

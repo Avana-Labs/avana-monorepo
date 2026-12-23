@@ -1,7 +1,7 @@
 "use client"
 
 import type * as React from "react"
-import { Fragment, useState } from "react"
+import { Fragment, useEffect, useRef, useState } from "react"
 import { PhoneFigureColumnCell, PhoneFigureColumnHeader } from "@/app/components/market-table-primitives"
 import { TablePager, useTablePagination } from "@/app/components/table-pager"
 import type { DetailTransactionRow } from "@/app/lib/detail-page/transaction-history"
@@ -51,6 +51,10 @@ type Props = {
   reconcileTokenToLiveUsd?: boolean
   /** "Now" for the ages of rows without a `timeLabel` (indexed rows: the chain's clock); the wall clock when omitted. */
   nowMs?: number
+  /** Older rows are stored under the ones listed: a "Show more" under the table reads the next page of them. */
+  onShowMore?: () => void
+  /** The "Show more" read is running. */
+  loadingMore?: boolean
 }
 
 /** Data column widths; with the 48px `#` column they fill the table from about 600px up. */
@@ -58,6 +62,9 @@ const COLUMN_WIDTHS: Record<DetailTransactionPreset, string[]> = {
   standard: ["12%", "13%", "26%", "16%", "25%"],
   pool: ["11%", "11%", "15%", "18%", "18%", "19%"],
 }
+
+/** Rows a page of the Activity History lists. */
+const ACTIVITY_PAGE_SIZE = 10
 
 /** What a For or USD cell shows while amounts are hidden. */
 const MASK = "••••"
@@ -138,9 +145,19 @@ export function DetailTransactionTable({
   title = "Activity History",
   reconcileTokenToLiveUsd = false,
   nowMs,
+  onShowMore,
+  loadingMore = false,
 }: Props) {
   const { t } = useTranslation()
-  const { page, pageCount, pageItems: pageRows, pageStart, setPage } = useTablePagination(transactions)
+  const { page, pageCount, pageItems: pageRows, pageStart, setPage } = useTablePagination(transactions, ACTIVITY_PAGE_SIZE)
+  // A "Show more" turns to the page of the first row it read, so the press shows them.
+  const awaitingMore = useRef<number | null>(null)
+  useEffect(() => {
+    const listed = awaitingMore.current
+    if (listed === null || loadingMore) return
+    awaitingMore.current = null
+    if (transactions.length > listed) setPage(Math.floor(listed / ACTIVITY_PAGE_SIZE))
+  }, [loadingMore, setPage, transactions.length])
 
   return (
     <section className="min-w-0">
@@ -168,6 +185,22 @@ export function DetailTransactionTable({
             fit
           />
           <TablePager page={page} pageCount={pageCount} onPageChange={setPage} label={t("Transactions pagination")} />
+          {onShowMore ? (
+            <div className="mt-3 flex justify-center">
+              <button
+                type="button"
+                disabled={loadingMore}
+                aria-busy={loadingMore || undefined}
+                onClick={() => {
+                  awaitingMore.current = transactions.length
+                  onShowMore()
+                }}
+                className="inline-flex h-9 items-center justify-center rounded-radius-md border border-border bg-muted px-4 text-[13px] font-medium text-foreground transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-60"
+              >
+                {t("Show more")}
+              </button>
+            </div>
+          ) : null}
         </>
       )}
     </section>

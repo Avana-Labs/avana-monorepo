@@ -112,14 +112,14 @@ export function buildCollateralPicker({
   }
 
   if (kind === "claim") {
+    // Every pledged pool is listed, its fees as its figure (0 until they accrue): "No fees yet" over a wallet with
+    // pledged LP read as if it held none. Pools with fees lead.
     const rows = pledgedRows
-      .filter((row) => (feesUsd[row.pool.id] ?? 0) > 0)
       .map((row) => ({ ...row, valueUsd: feesUsd[row.pool.id] ?? 0 }))
       .sort(byValue)
-    // Without fees anywhere, the largest account: its card then says there are no fees yet.
     return {
       rows,
-      defaultId: rows[0]?.pool.id ?? largestPledged,
+      defaultId: rows.find((row) => (row.valueUsd ?? 0) > 0)?.pool.id ?? largestPledged,
       holds: (id) => pledged.has(id) || (inScope(id) && (feesUsd[id] ?? 0) > 0),
     }
   }
