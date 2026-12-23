@@ -5,6 +5,7 @@ import { mintSiweSession, resolveIssuer } from "@/app/lib/siwe/jwt"
 import { allowsStorelessSession, consumeSiweNonce, openSiweSession, sessionIdOf } from "@/app/lib/siwe/session-store"
 import { verifySiweSignature } from "@/app/lib/siwe/signature"
 import { APP_CHAIN_IDS } from "@/app/lib/web3/target-chain"
+import { rejectBots } from "../../_lib/bot-check"
 import { assertSameOrigin, clientKey, rateLimitShared } from "../../_lib/request-guards"
 
 /**
@@ -13,6 +14,8 @@ import { assertSameOrigin, clientKey, rateLimitShared } from "../../_lib/request
  */
 export async function POST(req: Request) {
   if (!assertSameOrigin(req)) return Response.json({ error: "origin not allowed" }, { status: 403 })
+  const bot = await rejectBots("/api/siwe/verify")
+  if (bot) return bot
   if (!(await rateLimitShared(`siwe-verify:${clientKey(req)}`, 20, 60_000))) {
     return Response.json({ error: "too many verification attempts" }, { status: 429 })
   }

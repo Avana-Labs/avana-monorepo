@@ -2,6 +2,7 @@ import { cookies } from "next/headers"
 import type { ChainKey } from "@/app/lib/chains"
 import { faucetFromEnv } from "@/app/lib/faucet/server"
 import { readActiveSiweSession } from "@/app/lib/siwe/session-store"
+import { rejectBots } from "../../_lib/bot-check"
 import { assertSameOrigin, assertSameOriginRead, clientKey, rateLimitShared } from "../../_lib/request-guards"
 
 /**
@@ -40,6 +41,8 @@ const json = (body: unknown, status = 200) => Response.json(body, { status, head
 
 export async function POST(req: Request) {
   if (!assertSameOrigin(req)) return Response.json({ error: "origin not allowed" }, { status: 403 })
+  const bot = await rejectBots("/api/faucet/grant")
+  if (bot) return bot
   const faucet = faucetFromEnv()
   if (!faucet) return json({ error: "no faucet in this deployment" }, 404)
   if (!(await rateLimitShared(`faucet-grant:${clientKey(req)}`, 10, 60_000))) return json({ error: "too many grant requests" }, 429)
