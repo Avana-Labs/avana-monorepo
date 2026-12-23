@@ -270,7 +270,8 @@ describe("5: if ETH drops 30%, the health factor and the loop liquidated first",
     const eth = stress.positions.find((row) => row.where.includes("ETH / GHO"))!
     expect(eth.exposed).toBe(true)
     expect(eth.healthFactorAfter).toBeCloseTo(1.8 * Math.sqrt(0.7), 2)
-    expect(stress.liquidationOrder[0]).toBe("Blue-chip Loop · ETH / GHO")
+    // The pair leads, so a phone that cuts the name keeps it.
+    expect(stress.liquidationOrder[0]).toBe("ETH / GHO · Blue-chip Loop")
   })
 
   it("values an 80/20 pool by its weights and gives no liquidation fall when the debt falls too (22 Dec localhost)", () => {

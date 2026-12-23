@@ -91,7 +91,8 @@ export function ActionTokenPairIcon({
   const { container, offset } = ICON_SIZES[size]
 
   return (
-    <span className={cn("relative inline-flex shrink-0 items-center", container, className)} aria-hidden>
+    // `isolate` keeps the front icon's z-10 inside the pair, so it never draws over a sticky bar (Ask AI's composer).
+    <span className={cn("relative isolate inline-flex shrink-0 items-center", container, className)} aria-hidden>
       <ActionTokenIconBase symbol={collateralSymbol} size={size} className="absolute left-0 top-0 z-10" />
       <ActionTokenIconBase symbol={borrowSymbol} size={size} className={cn("absolute top-0", offset)} />
     </span>

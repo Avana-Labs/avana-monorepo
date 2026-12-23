@@ -30,7 +30,7 @@ const RATE_COLUMN = /rate|apy|apr/i
 
 type ResultRow = NonNullable<AskAIFinancialResult["rows"]>[number]
 
-function RowName({ row }: { row: ResultRow }) {
+function RowName({ row, label = row.cells[0] }: { row: ResultRow; label?: string }) {
   const [first, second] = row.icons ?? []
   const name = (
     <span className="flex min-w-0 items-center gap-2.5">
@@ -40,8 +40,8 @@ function RowName({ row }: { row: ResultRow }) {
         <ActionTokenIcon symbol={first} size="sm" />
       ) : null}
       {/* One line, cut with an ellipsis: a long name never stacks (the full name is the tooltip). */}
-      <span className="min-w-0 truncate font-medium text-foreground" title={row.cells[0]}>
-        {row.cells[0]}
+      <span className="min-w-0 truncate font-medium text-foreground" title={label}>
+        {label}
       </span>
       {row.tag ? (
         <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[11px] leading-none text-muted-foreground">{row.tag}</span>
@@ -64,17 +64,24 @@ function defaultFigureOf(columns: string[]): number {
 }
 
 function ResultTable({ columns, rows }: { columns: string[]; rows: ResultRow[] }) {
+  // Rows that share a name and differ only by venue (one asset on several Spokes) read the same in the one-figure
+  // table ("USDC · 4.69% borrow" on every row, 22 Dec QA): there the venue joins the name and leaves the menu.
+  const venue = columns.findIndex((column) => /^venue$/i.test(column))
+  const names = rows.map((row) => row.cells[0])
+  const venueInName = venue > 0 && names.some((name, index) => names.indexOf(name) !== index)
   return (
     <AskAIFitTable
       className="mt-3"
       columns={columns}
       contentKey={JSON.stringify([columns, rows.map((row) => [row.cells, row.tag ?? ""])])}
       defaultFigure={defaultFigureOf(columns)}
+      oneFigureHidden={venueInName ? [venue - 1] : undefined}
       rows={rows.map((row) => ({
         id: row.id,
         testId: "ask-ai-result-row",
         className: cn(row.href && "relative transition-colors hover:bg-muted/50"),
         name: <RowName row={row} />,
+        oneFigureName: venueInName && row.cells[venue] ? <RowName row={row} label={`${row.cells[0]} · ${row.cells[venue]}`} /> : undefined,
         figures: row.cells.slice(1).map((cell, index) =>
           RATE_COLUMN.test(columns[index + 1] ?? "") && cell !== "—" ? (
             <span className="font-medium text-brand">{cell}</span>

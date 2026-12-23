@@ -64,6 +64,8 @@ export type AskAiWidget =
         tradingViewSymbol: string | null
         /** `t` in ms, `v` in USD, oldest first. */
         points: { t: number; v: number }[]
+        /** Who served the points ("CoinGecko", "DefiLlama", "Avana"), as priceChartWidgetValidator stores it. */
+        source?: string
       }[]
       /** When the oldest series was read from CoinGecko, in ms. */
       asOf: number

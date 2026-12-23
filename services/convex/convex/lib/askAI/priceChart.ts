@@ -184,11 +184,26 @@ const PRICE_OVER_TIME = words(
 /** Rates, yields and pools have their own charts and tables: those questions are never a price chart. */
 const NOT_A_PRICE = /\b(apy|apr|apys|aprs|yields?|rates?|interest|tvl|pools?|liquidity|utili[sz]ation|health factor|portfolio|net value|my)\b/i
 
-/** "Chart ETH", "ETH price last 30 days", "compare WBTC and cbBTC", "gráfico de BTC": a price chart. */
+/**
+ * A past time window with no price word: "Show me ETH over 30 days", "BTC last week", "ETH ytd". "Next 30 days",
+ * "today" and "this week" are not one (projections and news).
+ */
+const PAST_WINDOW = words(
+  "(?:over|last|past|for|during)\\s+(?:(?:the|a)\\s+)?(?:(?:last|past)\\s+)?(?:\\d{1,4}\\s*-?\\s*)?(?:days?|weeks?|months?|years?|quarters?)|\\d{1,4}\\s*-?\\s*(?:days?|weeks?|months?|years?)|\\d{1,4}[dwmy]|ytd",
+)
+/**
+ * What a wallet would earn, pay or do over a window is a projection or an action, a move ("if ETH drops 20% in 1 day")
+ * is a stress test, and "why did ETH fall last week" is news: none of them is a price chart.
+ */
+const NOT_A_HISTORY =
+  /\b(earn|earns|earning|make|supply|supplying|lend|lending|borrow|borrowing|loop|looping|deposit|stake|staking|cost|costs|pay|pays|fees?|next|will|would|if|why|news|drops?|dropped|falls?|fell|crash(?:es|ed)?|dumps?|dumped|tanks?|depegs?)\b|\d ?%/i
+
+/** "Chart ETH", "ETH price last 30 days", "Show me ETH over 30 days", "compare WBTC and cbBTC": a price chart. */
 export function isPriceChartRequest(prompt: string): boolean {
   const symbols = chartSymbolsFromPrompt(prompt)
   if (symbols.length === 0 || NOT_A_PRICE.test(prompt)) return false
   if (CHART_WORDS.test(prompt) || PRICE_OVER_TIME.test(prompt)) return true
+  if (PAST_WINDOW.test(prompt) && !NOT_A_HISTORY.test(prompt)) return true
   // "Compare WBTC and cbBTC", "ETH vs BTC": two tokens set side by side read best as one chart.
   return symbols.length >= 2 && COMPARE_WORDS.test(prompt)
 }

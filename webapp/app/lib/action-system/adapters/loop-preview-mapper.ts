@@ -12,6 +12,7 @@ import {
 } from "@/app/lib/action-system/formatters"
 import { feeUsdLabel, walletFlowUi } from "@/app/lib/action-system/wallet-flow"
 import { HEALTH_BANDS } from "@/app/lib/health/health-factor-bands"
+import { riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { formatTokenAmount, fixedDigits, formatMultiple } from "@/app/lib/format"
 
 type Translate = (key: string) => string
@@ -43,6 +44,16 @@ function metricValue(id: string, label: string, value: string, tone?: ActionMetr
 /** Moves a row behind the "Show more" toggle. */
 function detail(row: ActionMetricRow): ActionMetricRow {
   return { ...row, priority: "detail" }
+}
+
+/**
+ * A Loop's green "+X%": what its collateral risk adds to its borrow APY (0..1), the APY of the Hub's APR × (1 + risk)
+ * less the APY of the Hub's APR alone (APYs compound continuously, `aprToApyPct`). Null without a premium.
+ */
+export function loopRiskPremiumLabel(borrowApy: number, riskPremiumBps: number | undefined): string | null {
+  if (!(riskPremiumBps != null && riskPremiumBps > 0) || !(borrowApy > 0)) return null
+  const hubApr = Math.log1p(borrowApy) / (1 + riskPremiumBps / 10_000)
+  return riskPremiumLabel((borrowApy - Math.expm1(hubApr)) * 100)
 }
 
 
@@ -234,12 +245,15 @@ export function mapLoopPreviewToActionUi(
     marketLabel: string
     leverage: number
     cashflow?: LoopPositionCashflow | null
+    /** The market's collateral risk (bps) inside the borrow APY (`LoopMarket.debt.riskPremiumBps`). */
+    riskPremiumBps?: number
     t: Translate
   },
 ): ActionPreviewUi {
   const { t } = options
   const messages = translatedMessages(preview, t)
   const healthAfter = hfNumber(preview.after.healthFactor)
+  const premiumLabel = loopRiskPremiumLabel(preview.rates.borrowApy, options.riskPremiumBps)
   const maxBorrowUsd = preview.after.collateralValueUsd * preview.collateralFactor
   const borrowCapacityUsd = Math.max(0, maxBorrowUsd - preview.after.debtValueUsd)
   const borrowCapacityRatio = maxBorrowUsd > 0 ? borrowCapacityUsd / maxBorrowUsd : 1
@@ -309,6 +323,8 @@ export function mapLoopPreviewToActionUi(
       metricValue("swap-fee-apr", t("Swap fee APR"), formatActionRatioPercent(preview.rates.swapFeeApr)),
       // The Loop's borrow cost is an APY (`LoopMarket.debt.borrowApy`), the rate its Net APY is built on (F5).
       metricValue("borrow-apy", t("Borrow APY"), formatActionRatioPercent(preview.rates.borrowApy)),
+      // Right under it, in green: what the market's collateral risk adds to that APY (the Hub's APR × (1 + risk)).
+      ...(premiumLabel ? [metricValue("loop-risk-premium", t("Risk premium"), premiumLabel, "positive")] : []),
     ].map(detail),
     ...tradeMetrics(preview, t),
     ...loopCashflowMetrics(options.cashflow, t),

@@ -187,6 +187,8 @@ export type BorrowableAsset = {
   contextLabel?: string
   /** Its rate or utilization is the test network's stand-in (lib/market-fixtures). */
   fixture?: boolean
+  /** What the collateral risk premium adds to `borrowApr` (percentage points): the row's green "+X%". */
+  riskPremiumAprPct?: number
 }
 
 export const BORROWABLE_CATEGORIES: { id: BorrowableAssetCategory; label: string; dotClass: string }[] = [
@@ -218,6 +220,15 @@ export function formatRiskPremium(bps: number): string {
   if (!Number.isFinite(bps)) return "—"
   const value = bps / 100
   return `${fixedDigits(value, 2)}% of base rate`
+}
+
+/**
+ * The small green "+0.47%" under a rate: what the collateral risk premium adds to it, in percentage points. Null when it
+ * rounds to +0.00% (no premium: Sepolia until its collateral risk is set), so the label hides.
+ */
+export function riskPremiumLabel(addedPct: number | null | undefined): string | null {
+  if (addedPct == null || !Number.isFinite(addedPct) || addedPct < 0.005) return null
+  return `+${fixedDigits(addedPct, 2)}%`
 }
 
 export function formatCompactUsd(usdValue: number): string {

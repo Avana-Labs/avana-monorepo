@@ -113,7 +113,8 @@ export function poolRiskParameters(slug: string, market: MarketRow, headRateRay:
   };
 }
 
-const level = (bps: number): RiskLevel => (bps < 200 ? "low" : bps < 500 ? "moderate" : bps < 1_000 ? "elevated" : "high");
+// Aave's scale (collateral risk as % of the base rate): stables and ETH LSTs low, blue chips moderate, governance high.
+const level = (bps: number): RiskLevel => (bps < 2_000 ? "low" : bps < 3_000 ? "moderate" : bps < 4_000 ? "elevated" : "high");
 
 const LEVEL_RANK: Readonly<Record<RiskLevel, number>> = { low: 0, moderate: 1, elevated: 2, high: 3 };
 const worst = (levels: readonly RiskLevel[]): RiskLevel => levels.reduce<RiskLevel>((acc, l) => (LEVEL_RANK[l] > LEVEL_RANK[acc] ? l : acc), "low");

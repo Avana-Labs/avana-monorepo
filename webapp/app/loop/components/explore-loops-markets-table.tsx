@@ -240,7 +240,9 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
 
   return (
     <section id="markets" className="mt-10 scroll-mt-24">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* From md the tabs, "How it works" and the search share one line, as the Earn and Borrow filter rows do; the
+          search gives up width (down to 120px) before anything wraps. */}
+      <div className="flex flex-wrap items-center justify-between gap-3 md:flex-nowrap">
         {/* Phones: the tabs stay on one line and scroll sideways, edge to edge of the screen, instead of wrapping;
             each edge with more tabs past it fades, and the selected tab scrolls into view (M2). From sm they wrap. */}
         {/* MB5: the mask's fade alone read as tabs cut off at the screen edge, so the edge with more tabs past it also
@@ -250,7 +252,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
           ref={tabRail.ref}
           data-fade={tabRail.fade}
           className={cn(
-            "flex w-full min-w-0 flex-nowrap items-center gap-1 overflow-x-auto [scrollbar-width:none] sm:w-auto sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden",
+            "flex w-full min-w-0 flex-nowrap items-center gap-1 overflow-x-auto [scrollbar-width:none] sm:w-auto sm:flex-wrap sm:overflow-visible md:flex-nowrap [&::-webkit-scrollbar]:hidden",
             "max-sm:-mx-3 max-sm:w-[calc(100%+24px)] max-sm:overscroll-x-contain max-sm:px-3",
             RAIL_FADE_CLASS.sm,
           )}
@@ -287,9 +289,9 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
         </div>
         {/* "How it works" just before the search, as Lend's and Borrow's filter rows have it; on phones the row takes
             the full width and the search the room left. */}
-        <div className="flex w-full items-center gap-2 sm:w-auto">
+        <div className="flex w-full items-center gap-2 sm:w-auto md:min-w-0 md:flex-1 md:justify-end">
           <HowItWorks topic="loop" />
-          <label className="relative flex h-9 min-w-0 flex-1 items-center sm:flex-none">
+          <label className="relative flex h-9 min-w-0 flex-1 items-center sm:flex-none md:min-w-[120px] md:max-w-[200px] md:flex-1">
             <span className="sr-only">{t("Search loops")}</span>
             <Search aria-hidden className="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
             <input
@@ -297,7 +299,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder={t("Search loops")}
-              className="h-9 w-full rounded-full border border-border bg-transparent pl-9 pr-3 text-[14px] outline-none placeholder:text-muted-foreground focus:border-foreground/40 sm:w-[200px]"
+              className="h-9 w-full rounded-full border border-border bg-transparent pl-9 pr-3 text-[14px] outline-none placeholder:text-muted-foreground focus:border-foreground/40 sm:w-[200px] md:w-full"
             />
           </label>
           {chainOptions.length > 1 ? (

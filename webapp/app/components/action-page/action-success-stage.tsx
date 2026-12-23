@@ -14,6 +14,7 @@ import { chainExplorerBase, explorerButtonLabel, explorerTxUrl, REAL_TX_HASH } f
 import { rememberIntentToken } from "@/app/lib/activity/intent-token-hints"
 import { rememberReceipt } from "@/app/lib/activity/receipt-snapshots"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { successGlowRef } from "@/app/lib/motion/distortion-wave"
 
 /** Sandbox receipts carry `sim-…` hashes: simulated in this tab, never sent to a chain. */
 export function isSimulatedHash(hash: string | null | undefined): hash is string {
@@ -153,7 +154,7 @@ export function ActionSuccessStage({
   }, [hash, remembered])
 
   return (
-    <div data-testid="action-success-stage" className="space-y-4">
+    <div ref={successGlowRef} data-testid="action-success-stage" className="space-y-4">
       <TransactionReceipt data={data} />
 
       <ActionFooter

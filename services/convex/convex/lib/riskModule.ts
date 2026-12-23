@@ -72,7 +72,7 @@ export interface RiskModuleFactor {
  */
 export const THRESHOLDS = {
   /** Premium in bps: the card's buckets (riskViews `level`), "elevated" folded into Moderate. */
-  collateralRiskPremium: { moderate: 200, high: 1_000 },
+  collateralRiskPremium: { moderate: 2_000, high: 4_000 },
   /** |pool ÷ fair − 1| in percent. */
   poolVsOracle: { moderate: 1, high: 3 },
   /** Smallest price move to a band edge, percent: below these it is Moderate / High. */

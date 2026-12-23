@@ -1,4 +1,4 @@
-import { formatCompactUsd } from "@/app/lib/borrow-market-rows"
+import { formatCompactUsd, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import type { QuickStat, RiskAssessment } from "@/app/lib/borrow-detail"
 import { formatPct } from "@/app/lib/borrow-detail/allocation"
 import { buildLendFaqs } from "@/app/lib/borrow-detail/content-model"
@@ -38,10 +38,17 @@ function pct(value: number | undefined, digits = 2) {
 
 /** Lend market page shape from its market and services/convex reference values. */
 export function buildLendMarketDetail(market: LendMarket, ref: LendDetailReference): LendMarketDetail {
+  const premiumLabel = riskPremiumLabel(market.riskPremiumApy != null ? market.riskPremiumApy * 100 : null)
   const quickStats: QuickStat[] = [
     { id: "price", label: "Price", value: UNAVAILABLE },
     { id: "available", label: "Available Liquidity", value: formatCompactUsd(ref.availableUsd) },
-    { id: "supplyApy", label: "Supply APY", value: pct(ref.supplyApyPct) },
+    {
+      id: "supplyApy",
+      label: "Supply APY",
+      value: pct(ref.supplyApyPct),
+      // The Earn row's green "+X%": what borrowers' risk premiums add to it.
+      ...(premiumLabel ? { riskPremiumLabel: premiumLabel } : {}),
+    },
     {
       id: "rewardsApy",
       label: "Rewards APY",

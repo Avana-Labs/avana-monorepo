@@ -27,6 +27,7 @@ import {
 } from "@/app/components/market-table-primitives"
 import { TokenIcon } from "@/app/components/token-icon"
 import type { LendPageData } from "@/app/lib/data/providers/lend"
+import { riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { cn } from "@/lib/utils"
 import {
   TABLE_ACTION_BUTTON,
@@ -37,6 +38,7 @@ import {
   TABLE_CELL_PADDING_LEADING,
   TABLE_CELL_PADDING_TRAILING,
   TABLE_CELL_SECONDARY,
+  TABLE_CELL_SECONDARY_UNCOLORED,
   TABLE_HEADER_CELL,
   TABLE_HEADER_ROW,
   TABLE_PHONE_FIGURE_CELL,
@@ -80,6 +82,8 @@ type AssetRow = LendPageData["assetGroups"][number]["rows"][number] & {
   rewardsApyLabel?: string
   totalApyLabel?: string
   supplyApyValue?: number
+  /** What borrowers' collateral risk premiums add to the APY (percentage points): the green "+X%" under it. */
+  riskPremiumApyPct?: number
   rewardsApyValue?: number
   totalDepositsLabel?: string
   totalDepositsSecondaryLabel?: string
@@ -226,6 +230,13 @@ function AssetRowView({
   const detailHref = row.href ?? `/earn/assets/${marketId}`
   const depositsUsd = serverCompactUsd(row.totalDepositsSecondaryLabel ?? row.totalDepositsSecondary, ctx)
   const amounts = useRowTokenAmounts(row)
+  // The green "+X%" under the APY: the part of it borrowers' collateral risk premiums pay (hidden at none).
+  const premiumLabel = riskPremiumLabel(row.riskPremiumApyPct)
+  const premium = premiumLabel ? (
+    <div className={cn(TABLE_CELL_SECONDARY_UNCOLORED, "tabular-nums text-success")} data-testid="risk-premium-label">
+      {premiumLabel}
+    </div>
+  ) : null
   const morph = useMorphSource({
     href: detailHref,
     title: row.name,
@@ -300,14 +311,22 @@ function AssetRowView({
               size="sm"
             />
           ) : phoneFigure === "apy" ? (
-            localizeFigureLabel(row.supplyApyLabel ?? row.apy)
+            <>
+              {localizeFigureLabel(row.supplyApyLabel ?? row.apy)}
+              {premium}
+            </>
           ) : phoneFigure === "available" ? (
             serverCompactUsd(row.availableLiquiditySecondaryLabel ?? row.availableLiquiditySecondary, ctx)
           ) : (
             depositsUsd
           )
         }
-        desktop={localizeFigureLabel(row.supplyApyLabel ?? row.apy)}
+        desktop={
+          <>
+            {localizeFigureLabel(row.supplyApyLabel ?? row.apy)}
+            {premium}
+          </>
+        }
       />
     </td>
 

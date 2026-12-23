@@ -17,6 +17,7 @@ import {
   SortHeaderButton,
 } from "@/app/components/market-table-primitives"
 import type { BorrowableAsset } from "@/app/lib/data/borrow-domain"
+import { riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { borrowAssetDetailPath } from "@/app/lib/borrow-routes"
 import { TokenBubble } from "./atoms"
 import { AssetCell } from "@/app/components/asset-cell"
@@ -39,6 +40,7 @@ import {
   TABLE_CELL_PADDING_LEADING,
   TABLE_CELL_PADDING_TRAILING,
   TABLE_CELL_SECONDARY,
+  TABLE_CELL_SECONDARY_UNCOLORED,
   TABLE_HEADER_CELL,
   TABLE_HEADER_ROW,
   TABLE_PHONE_FIGURE_CELL,
@@ -106,6 +108,13 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
   const { t } = useTranslation()
   const wallet = useDetailWalletBalances()
   const debt = wallet.debtIn(asset.id) ?? wallet.debtIn(asset.symbol)
+  // The green "+X%" under the rate: what the collateral risk premium adds to it (hidden at none, Sepolia today).
+  const premiumLabel = riskPremiumLabel(asset.riskPremiumAprPct)
+  const premium = premiumLabel ? (
+    <div className={cn(TABLE_CELL_SECONDARY_UNCOLORED, "tabular-nums text-success")} data-testid="risk-premium-label">
+      {premiumLabel}
+    </div>
+  ) : null
   const morph = useMorphSource({
     href: borrowAssetDetailPath(asset.id),
     title: asset.name,
@@ -187,14 +196,22 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
           phoneFigure === "utilization" ? (
             <CapacityFilled value={drawCapUsePct(asset)} metricLabel={t("Utilization")} size="sm" />
           ) : phoneFigure === "apr" ? (
-            `${fixedDigits(asset.borrowApr, 2)}%`
+            <>
+              {`${fixedDigits(asset.borrowApr, 2)}%`}
+              {premium}
+            </>
           ) : phoneFigure === "available" ? (
             compact(asset.availableUsd)
           ) : (
             compact(asset.totalBorrowedUsd)
           )
         }
-        desktop={`${fixedDigits(asset.borrowApr, 2)}%`}
+        desktop={
+          <>
+            {`${fixedDigits(asset.borrowApr, 2)}%`}
+            {premium}
+          </>
+        }
       />
     </td>
     <td className={cn(TABLE_CELL_PADDING, LOAN_TABLE_LAYOUT.cell.borrows, TABLE_ROW_HOVER_BG)}>

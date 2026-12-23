@@ -259,6 +259,8 @@ export type QuickStat = {
   progressPct?: number
   /** The value is a copy key (e.g. "No cap") shown through t(). */
   translateValue?: boolean
+  /** A rate's green "+X%" under it: what the collateral risk premium adds (`riskPremiumLabel`). */
+  riskPremiumLabel?: string
 }
 
 export type AboutCard = {

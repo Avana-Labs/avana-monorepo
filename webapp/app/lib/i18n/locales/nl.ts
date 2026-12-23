@@ -36,6 +36,8 @@ const dict: TranslationDictionary = {
   "{count} left today": "Nog {count} vandaag",
   "None left today": "Vandaag geen meer",
   "{count} messages left today": "Nog {count} berichten vandaag",
+  "{count} message left": "Nog {count} bericht",
+  "{count} messages left": "Nog {count} berichten",
   "Messages reset at {time}": "Berichten resetten om {time}",
   "Only PNG, JPEG, WebP or GIF images": "Alleen PNG-, JPEG-, WebP- of GIF-afbeeldingen",
   "Upload failed. Remove it and try again.": "Uploaden mislukt. Verwijder het en probeer het opnieuw.",
@@ -2829,6 +2831,13 @@ const dict: TranslationDictionary = {
   "What this market's Loop Spoke can still draw: its draw cap minus its borrowed.": "Wat de Loop Spoke van deze markt nog kan opnemen: zijn opnamelimiet min zijn geleende bedrag.",
   "Looped": "Geloopt",
   "Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}": "Quests {quests} · Verwijzingen {referral} · Betaalde kosten {fees} · Lidmaatschap {tenure}",
+  "Summary": "Samenvatting",
+  "Today": "Vandaag",
+  "Watching": "In de gaten",
+  "Earned, 24h": "Verdiend, 24 u",
+  "Best position": "Beste positie",
+  "You earned {amount} today.": "Je hebt vandaag {amount} verdiend.",
+  "{subject} is closest to your alert at {hf}.": "{subject} zit met {hf} het dichtst bij je waarschuwing.",
 }
 
 export default dict

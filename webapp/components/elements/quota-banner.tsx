@@ -12,12 +12,15 @@ export function QuotaBanner({
   resetsIn,
   upgradeLabel,
   onUpgrade,
+  leftLabel,
   className,
   ...props
 }: Omit<ComponentProps<"div">, "children" | "used" | "limit" | "unit" | "resetsIn" | "upgradeLabel" | "onUpgrade"> & {
   used: number
   limit: number
   unit: string
+  /** The count line as the caller words it (translated, singular or plural); "{left} {unit} left" without it. */
+  leftLabel?: (left: number) => string
   resetsIn: string
   upgradeLabel: string
   onUpgrade?: () => void
@@ -37,7 +40,7 @@ export function QuotaBanner({
       <span
         className={cn("text-[13px] font-medium leading-5 tabular-nums", tight && "text-amber-700 dark:text-amber-400")}
       >
-        {left} {unit} left
+        {leftLabel ? leftLabel(left) : `${left} ${unit} left`}
       </span>
 
       <span className="bg-foreground/[0.06] h-1 w-full overflow-hidden rounded-full">

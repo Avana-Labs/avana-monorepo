@@ -22,7 +22,7 @@ import { type ChainSnapshot, readChainSnapshot, reconcileHubAsset } from "@avana
 import { readPoolBorrowables } from "../convex/details.ts";
 import { defaultSlug, hubLabel } from "../convex/lib/format.ts";
 import { hubSummary, lendTotals } from "../convex/lib/hubViews.ts";
-import { assetSnapshot, hubAssetKey, lendSnapshot } from "../convex/lib/pages.ts";
+import { assetSnapshot, hubAssetKey, lendSnapshot, riskPremiumApyPct } from "../convex/lib/pages.ts";
 import { lendRiskParameters } from "../convex/lib/riskViews.ts";
 import { type World, hubLabelOf, priceAsset, symbolOf } from "../convex/model.ts";
 
@@ -101,6 +101,26 @@ describe("Lend views across Hubs", () => {
     const w = worldOf(await read(fixtureHubsChain.start));
     expect(priceAsset(w, 1, USDC)!.hub).toBe(HUB_A);
     expect(priceAsset(w, 1, USDC, HUB_B)!.hub).toBe(HUB_B);
+  });
+});
+
+describe("the Lend row's risk premium share", () => {
+  const RAY = 10n ** 27n;
+  const supply = (owed: bigint, added: bigint, rate: bigint, feeBps: number) => (rate * owed * BigInt(10_000 - feeBps)) / (added * 10_000n);
+  const asset = (drawn: bigint, premium: bigint) => {
+    const rate = (5n * RAY) / 100n;
+    return { drawnRateRay: rate.toString(), drawn: drawn.toString(), added: "1000000", liquidityFeeBps: 1_000, supplyRateRay: supply(drawn + premium, 1_000_000n, rate, 1_000).toString() };
+  };
+
+  it("is the supply APY on drawn + premium minus the supply APY on drawn alone", () => {
+    const withPremium = asset(500_000n, 125_000n);
+    const pct = riskPremiumApyPct(withPremium);
+    expect(pct).toBeGreaterThan(0.5);
+    expect(pct).toBeLessThan(0.6);
+  });
+
+  it("is 0 when no borrower carries a premium yet", () => {
+    expect(riskPremiumApyPct(asset(500_000n, 0n))).toBe(0);
   });
 });
 

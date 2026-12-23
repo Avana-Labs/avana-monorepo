@@ -167,7 +167,12 @@ export function loopMarketsFromRow(row: ServerLoopMarketRow, borrow: LoopBorrowD
         ...(borrow.pool?.feeTier ? { poolFeeTier: borrow.pool.feeTier } : {}),
         token0: token(0),
         token1: token(1),
-        debt: { ...debtToken, reserveId: reserve.reserveId, borrowApy },
+        debt: {
+          ...debtToken,
+          reserveId: reserve.reserveId,
+          borrowApy,
+          ...(borrow.pool?.riskPremiumBps != null ? { riskPremiumBps: borrow.pool.riskPremiumBps } : {}),
+        },
         debtRouted: routed,
         category,
         feeMode: loopFeeModeOf(row.feeType),

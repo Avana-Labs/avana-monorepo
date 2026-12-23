@@ -1,8 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, expect, it } from "vitest"
 import { resolveSnapshotQuery } from "@sandbox/app/lib/sandbox-data/snapshot-resolver"
-import { hubSlugOf, MIN_HUB_COVER } from "@sandbox/app/lib/sandbox-data/hub-spoke-ledger"
-import { aaveCurveOf } from "@/app/lib/rates/aave-reference"
+import { buildLedger, hubSlugOf, MIN_HUB_COVER } from "@sandbox/app/lib/sandbox-data/hub-spoke-ledger"
+import globals from "@sandbox/app/lib/sandbox-data/snapshot/globals.json"
+import { aaveCurveOf, curveSupplyApyPct } from "@/app/lib/rates/aave-reference"
 import { MULTIPLY_MARKET_CATALOG } from "@sandbox/app/lib/multiply-system/catalog"
 
 /** The Sandbox Hub (Earn) and its Spokes (Borrow) tell one story: Spokes borrow what the Hub lends. */
@@ -86,6 +87,21 @@ describe("Sandbox Hub / Spoke ledger", () => {
     const used = detail.risk.factors.find((factor: any) => factor.id === "capacityUsed")
     // Borrowed over the Borrow capacity as Protocol Parameters write it ("$12.5M"): the line's utilization, near enough.
     expect(Math.abs(Number.parseFloat(used.value) - row.utilizationPct)).toBeLessThan(1)
+  })
+
+  it("pays a Hub's suppliers its borrowers' collateral risk premiums, weighted by what each owes (Aave V4)", async () => {
+    const ledger = buildLedger((globals as any)["markets.listMarketSnapshots"])
+    const usdc = ledger.hubs.get("usdc")!
+    expect(usdc.premiumBps).toBeGreaterThan(1_000)
+    expect(usdc.riskPremiumApyPct).toBeGreaterThan(0)
+    const curve = aaveCurveOf("USDC")
+    const util = (usdc.borrowedUsd / usdc.suppliedUsd) * 100
+    const withRisk = curveSupplyApyPct(curve, util, usdc.borrowAprPct * (1 + usdc.premiumBps / 10_000))
+    expect(usdc.supplyApyPct).toBeCloseTo(withRisk, 2)
+    expect(usdc.supplyApyPct - usdc.riskPremiumApyPct).toBeCloseTo(curveSupplyApyPct(curve, util, usdc.borrowAprPct), 2)
+    // The Earn list reads the same part.
+    const row = (await listRows()).find((entry) => entry.scope === "lend" && entry.slug === "usdc")
+    expect(row.riskPremiumApyPct).toBeCloseTo(usdc.riskPremiumApyPct, 4)
   })
 })
 

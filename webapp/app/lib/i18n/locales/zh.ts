@@ -36,6 +36,8 @@ const dict: TranslationDictionary = {
   "{count} left today": "今日剩余 {count}",
   "None left today": "今日已用完",
   "{count} messages left today": "今日剩余 {count} 条消息",
+  "{count} message left": "剩余 {count} 条消息",
+  "{count} messages left": "剩余 {count} 条消息",
   "Messages reset at {time}": "消息将于 {time} 重置",
   "Only PNG, JPEG, WebP or GIF images": "仅支持 PNG、JPEG、WebP 或 GIF 图片",
   "Upload failed. Remove it and try again.": "上传失败。请移除后重试。",
@@ -2830,6 +2832,13 @@ const dict: TranslationDictionary = {
   "What this market's Loop Spoke can still draw: its draw cap minus its borrowed.": "此市场的 Loop Spoke 仍可提取的额度：其提取上限减去已借款。",
   "Looped": "循环中",
   "Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}": "任务 {quests} · 推荐 {referral} · 已付费用 {fees} · 会员时长 {tenure}",
+  "Summary": "摘要",
+  "Today": "今日",
+  "Watching": "关注中",
+  "Earned, 24h": "24 小时收益",
+  "Best position": "最佳仓位",
+  "You earned {amount} today.": "你今天赚了 {amount}。",
+  "{subject} is closest to your alert at {hf}.": "{subject} 最接近你的提醒，健康度为 {hf}。",
 }
 
 export default dict

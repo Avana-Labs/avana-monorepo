@@ -56,14 +56,19 @@ describe("Hub ↔ Spokes", () => {
       const usage = (hub.borrowedUsd / hub.suppliedUsd) * 100
       expect(hub.utilizationPct, hub.slug).toBeCloseTo(usage, 6)
       expect(hub.borrowAprPct, hub.slug).toBeCloseTo(curveBorrowAprPct(curve, usage), 3)
-      expect(hub.supplyApyPct, hub.slug).toBeCloseTo(aprToApyPct((usage / 100) * hub.borrowAprPct * (1 - curve.feePct / 100)), 3)
+      // Suppliers also earn what borrowers' collateral risk premiums pay (Aave V4): the row names that part, its "+X%".
+      const base = aprToApyPct((usage / 100) * hub.borrowAprPct * (1 - curve.feePct / 100))
+      expect(hub.riskPremiumApyPct, hub.slug).toBeGreaterThanOrEqual(0)
+      expect(hub.supplyApyPct - hub.riskPremiumApyPct, hub.slug).toBeCloseTo(base, 3)
       expect(hub.reserveFactorPct, hub.slug).toBe(curve.feePct)
     }
-    // USDC as Aave's V4 Core Hub reads it today: 84.52% used, 4.69% APR (4.80% APY), 3.63% supply APY.
+    // USDC as Aave's V4 Core Hub reads it today: 84.52% used, 4.69% APR (4.80% APY), 3.63% supply APY before the
+    // premiums; its borrowers' collateral risk (debt-weighted, on Aave's scale) adds 1.17%.
     const usdc = rows.find((row) => row.slug === "usdc")
     expect(usdc.utilizationPct).toBeCloseTo(84.52, 2)
     expect(aprToApyPct(usdc.borrowAprPct)).toBeCloseTo(4.797, 2)
-    expect(usdc.supplyApyPct).toBeCloseTo(3.63, 2)
+    expect(usdc.supplyApyPct - usdc.riskPremiumApyPct).toBeCloseTo(3.63, 2)
+    expect(usdc.riskPremiumApyPct).toBeCloseTo(1.17, 2)
   })
 
   it("charges every Spoke drawing an asset its Hub's one rate", async () => {
@@ -202,10 +207,10 @@ describe("one rate per token: Earn, Borrow and Loop", () => {
       const borrowables = borrowList.filter((row) => row.scope === "asset" && hubSlugOf(row.symbol) === hub.slug)
       for (const row of borrowables) expect(row.borrowAprPct, `${hub.slug} ${row.slug}`).toBe(hub.borrowAprPct)
       for (const market of loops.filter((entry) => hubSlugOf(entry.debt.symbol) === hub.slug)) {
-        // Base rate × (1 + premium): the Loop never reads under the Hub's base, nor above it by more than its premium.
-        const base = aprToApyPct(hub.borrowAprPct)
-        expect(market.debt.borrowApy * 100, market.id).toBeGreaterThanOrEqual(base - 1e-9)
-        expect(market.debt.borrowApy * 100, market.id).toBeLessThan(aprToApyPct(hub.borrowAprPct * 1.02))
+        // Base rate × (1 + its collateral risk), as an APY.
+        expect(market.debt.riskPremiumBps, market.id).toBeGreaterThan(0)
+        const withRisk = aprToApyPct(hub.borrowAprPct * (1 + market.debt.riskPremiumBps! / 10_000))
+        expect(market.debt.borrowApy * 100, market.id).toBeCloseTo(withRisk, 3)
       }
     }
     // The token table the Loop previews read (Sandbox `token-borrow-apys`): the Hub's base rate as an APY.

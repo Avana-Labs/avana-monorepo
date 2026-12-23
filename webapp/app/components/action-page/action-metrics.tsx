@@ -513,7 +513,9 @@ export function actionSummaryRows(
           },
         ]
       : []
-  return [...rows, ...rate, ...market, ...more]
+  // A rate's "Risk premium" row (the green "+X%" it adds) sits right under the rate.
+  const premium = more.filter((row) => row.id === "risk-premium")
+  return [...rows, ...rate, ...premium, ...market, ...more.filter((row) => row.id !== "risk-premium")]
 }
 
 function MetricRows({ rows }: { rows: ActionMetricRow[] }) {

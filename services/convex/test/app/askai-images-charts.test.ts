@@ -138,6 +138,23 @@ describe("price charts", () => {
     expect(isPriceChartRequest("what's the ETH price")).toBe(false)
   })
 
+  it("reads a token with a past window as a price chart, never a rate, projection or move", () => {
+    for (const prompt of ["Show me ETH over 30 days", "BTC last week", "ETH over the past year", "SOL for 3 months", "ETH ytd", "WBTC 90d"])
+      expect(isPriceChartRequest(prompt), prompt).toBe(true)
+    expect(chartRangeFromPrompt("Show me ETH over 30 days")).toBe("30D")
+    for (const prompt of [
+      "USDC APY over 30 days",
+      "ETH borrow rate last week",
+      "what will I earn on USDC over 30 days",
+      "supply 1000 USDC for 1 year",
+      "if ETH drops 20% in 1 day",
+      "why did ETH fall last week",
+      "ETH next 30 days",
+      "ETH today",
+    ])
+      expect(isPriceChartRequest(prompt), prompt).toBe(false)
+  })
+
   it("sends the CoinGecko key in its header, never in the URL", async () => {
     const seen: Array<{ url: string; headers: Record<string, string> }> = []
     const fetcher = async (url: string, init?: RequestInit) => {

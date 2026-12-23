@@ -10,7 +10,7 @@ import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { mainButtonLook, MAIN_BUTTON_LABELS, type MainButtonState } from "@/app/lib/action-system/main-button"
 import type { GasRefillPhase } from "@/app/lib/onboarding/gas-refill"
-import { actionWaveSurface, playDistortionWave } from "@/app/lib/motion/distortion-wave"
+import { actionWaveSurface, playDistortionWave, WAVE_REST_CLASS } from "@/app/lib/motion/distortion-wave"
 
 // The gas read and refill load on demand, so the wallet-balance code stays out of every page's first load.
 const GasRefillProbe = dynamic(() => import("./gas-refill-probe").then((mod) => mod.GasRefillProbe), { ssr: false })
@@ -125,6 +125,8 @@ export function ActionMainButton({
     !secondary && !sticky && !framed && className,
     // While the wallet confirms or the transaction lands, a light runs round the button (the Ask AI box's beam).
     look.spinner && "beam-border",
+    // The send button rests on a still cyan light that its wave lifts (effect only, globals.css).
+    sendable && onClick && WAVE_REST_CLASS,
   )
   const content = (
     <>

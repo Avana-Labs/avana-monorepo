@@ -629,9 +629,14 @@ export function stressedValueFactor(
  */
 export function sandboxStress(snapshot: SandboxSnapshot, changes: ReadonlyArray<{ symbol: string; change: number }>) {
   const shocks = changes.slice(0, 8).map((c) => ({ symbol: c.symbol.toUpperCase(), changePct: Math.round(c.change * 10_000) / 100 }))
+  // The pair leads a row's name, so a phone that cuts it keeps the pair ("Smart Loop · ETH / w…" hid it, 22 Dec QA).
+  const pairFirst = (label: string) => {
+    const at = label.lastIndexOf("·")
+    return at < 0 ? label : `${label.slice(at + 1).trim()} · ${label.slice(0, at).trim()}`
+  }
   const rows = [
     ...snapshot.borrow.map((row) => ({
-      where: `${row.venue} · ${row.pair}`,
+      where: pairFirst(`${row.venue} · ${row.pair}`),
       pair: row.pair,
       collateralUsd: row.collateralUsd,
       debts: row.debts.map((d) => ({ symbol: d.symbol.toLowerCase(), usd: d.usd })),
@@ -639,7 +644,7 @@ export function sandboxStress(snapshot: SandboxSnapshot, changes: ReadonlyArray<
       healthFactor: row.healthFactor,
     })),
     ...loopsBesideBorrow(snapshot).map((row) => ({
-      where: row.pair,
+      where: pairFirst(row.pair),
       pair: row.pair,
       collateralUsd: row.collateralUsd,
       debts: [{ symbol: row.debtSymbol.toLowerCase(), usd: row.debtUsd }],

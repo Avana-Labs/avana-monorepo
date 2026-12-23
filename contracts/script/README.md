@@ -74,7 +74,7 @@ Every listed pool gets two ERC-20 markets with the same LTV (the lower of the tw
 1. `09-listing-setup`, executed after the governance delay: CDP Spokes (each with its `referenceSpoke`), debt reserves, fee and keepers. No coverage contract, coverage ratio or funding step is required.
 2. `09-listing-markets`, executed after the governance delay: `listPool` for each new pool (the listing tick is read at scheduling time; the RiskModule checks again at execution that Aave's price lies in the Custom band).
 3. `09-vault-tokens`: each market's VaultToken (decimals the RiskModule chose) and LPOracle (the reference Spoke and token reserves the market recorded), and their roles, sent by the DAO at once.
-4. `10-aave-markets-aip`: Aave lists each vault token with its LPOracle as price source.
+4. `10-aave-markets-aip`: Aave lists each vault token with its LPOracle as price source and the collateral risk of `deploy/lib/CollateralRiskMap.sol` (by CDP Spoke label and pool pair; an unknown pair stops the step). On a test network, `14-collateral-risk` gives markets listed before that their risk: one executor transaction per CDP Spoke, signed by the executor's owner, with `AVANA_DEPLOYMENT` naming the deployment folder.
 5. `09-listing-activate`, executed after the governance delay: `activateMarket` checks the vault token and the Aave reserve against the listing.
 
 `test/integration/DeployScripts.integration.t.sol` runs every step in this order on the real local Aave V4 and real Uniswap v3 pools.

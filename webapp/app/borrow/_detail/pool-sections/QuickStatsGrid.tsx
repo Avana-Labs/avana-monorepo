@@ -22,6 +22,8 @@ type QuickStatLike = {
   progressPct?: number
   /** The value is a copy key shown through t() (e.g. "No cap"). */
   translateValue?: boolean
+  /** A rate's green "+X%" under it: what the collateral risk premium adds, as the market's table row shows it. */
+  riskPremiumLabel?: string
 }
 
 type Props = {
@@ -95,6 +97,11 @@ function StatsGrid({ stats, columns = 3 }: { stats: QuickStatLike[]; columns?: 3
             <div className="mt-1.5 font-data text-[20px] font-normal leading-none tracking-[-0.01em] text-foreground md:text-[22px]">
               {stat.translateValue ? t(stat.value) : redenominateCompactUsd(stat.value, ctx)}
             </div>
+            {stat.riskPremiumLabel ? (
+              <div className="mt-1 font-data text-[13px] tabular-nums text-success" data-testid="risk-premium-label">
+                {stat.riskPremiumLabel}
+              </div>
+            ) : null}
             {stat.progressPct !== undefined ? (
               <div
                 role="progressbar"

@@ -36,6 +36,8 @@ const dict: TranslationDictionary = {
   "{count} left today": "आज {count} बाकी",
   "None left today": "आज कोई बाकी नहीं",
   "{count} messages left today": "आज {count} संदेश बाकी",
+  "{count} message left": "{count} संदेश बाकी",
+  "{count} messages left": "{count} संदेश बाकी",
   "Messages reset at {time}": "संदेश {time} पर रीसेट होंगे",
   "Only PNG, JPEG, WebP or GIF images": "केवल PNG, JPEG, WebP या GIF छवियाँ",
   "Upload failed. Remove it and try again.": "अपलोड विफल रहा। इसे हटाकर फिर से कोशिश करें।",
@@ -2814,6 +2816,13 @@ const dict: TranslationDictionary = {
   "What this market's Loop Spoke can still draw: its draw cap minus its borrowed.": "इस मार्केट का Loop Spoke अभी कितना ले सकता है: उसकी ड्रॉ सीमा घटा उसका उधार।",
   "Looped": "लूप में",
   "Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}": "क्वेस्ट {quests} · रेफ़रल {referral} · चुकाया शुल्क {fees} · सदस्यता {tenure}",
+  "Summary": "सारांश",
+  "Today": "आज",
+  "Watching": "नज़र में",
+  "Earned, 24h": "कमाई, 24 घं.",
+  "Best position": "सबसे अच्छी पोज़िशन",
+  "You earned {amount} today.": "आज आपने {amount} कमाए।",
+  "{subject} is closest to your alert at {hf}.": "{subject} {hf} पर आपके अलर्ट के सबसे करीब है।",
 }
 
 export default dict

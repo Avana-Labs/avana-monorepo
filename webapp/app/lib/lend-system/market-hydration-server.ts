@@ -99,6 +99,10 @@ export async function readLendMarketSnapshots(client: PublicReadClient): Promise
       availableUsd: row.availableUsd,
       utilizationPct: row.utilizationPct,
       supplyApyPct: row.supplyApyPct,
+      // The part of it borrowers' collateral risk premiums pay: the row's green "+X%" (only where the row states it).
+      ...(typeof (row as { riskPremiumApyPct?: unknown }).riskPremiumApyPct === "number"
+        ? { riskPremiumApyPct: (row as { riskPremiumApyPct: number }).riskPremiumApyPct }
+        : {}),
       // The rate a test network's supply APY is computed from: without it the list read 2.97% and the page 3.23%.
       borrowAprPct: row.borrowAprPct,
     }

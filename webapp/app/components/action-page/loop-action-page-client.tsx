@@ -481,6 +481,7 @@ export function LoopActionPageClient({
         marketLabel,
         leverage: target,
         cashflow,
+        riskPremiumBps: market.debt.riskPremiumBps,
         t,
       })
     },

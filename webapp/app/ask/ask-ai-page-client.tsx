@@ -188,7 +188,8 @@ const COMPACT_STEPS = [
 
 const SPOKE_USD = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 2 })
 
-const formatCompactUsd = (value: unknown): string | null => {
+/** `oneDecimal` keeps "$32.0K", so two figures set side by side ("$32.0K → $29.9K") read alike. */
+const formatCompactUsd = (value: unknown, oneDecimal = false): string | null => {
   if (typeof value !== "number" || !Number.isFinite(value)) return null
   const abs = Math.abs(value)
   if (abs < 10_000) return formatActionUsd(value, { exact: true })
@@ -196,8 +197,15 @@ const formatCompactUsd = (value: unknown): string | null => {
   let index = COMPACT_STEPS.findIndex((candidate) => abs >= candidate.divisor)
   if (index > 0 && Number((abs / COMPACT_STEPS[index].divisor).toFixed(1)) >= 1000) index -= 1
   const step = COMPACT_STEPS[index]
-  const digits = (abs / step.divisor).toFixed(1).replace(/\.0$/, "")
+  const fixed = (abs / step.divisor).toFixed(1)
+  const digits = oneDecimal ? fixed : fixed.replace(/\.0$/, "")
   return `${value < 0 ? "-" : ""}$${digits}${step.suffix}`
+}
+
+/** A stress row's pair: it leads the name ("ETH / GHO · Blue-chip Loop"); a backend from before 23 Dec put it last. */
+function stressPairOf(where: string): string {
+  const parts = where.split("·")
+  return parts.find((part) => part.includes("/")) ?? parts[0] ?? ""
 }
 
 /** A market label's tokens for its icons: "USDC / WETH" → ["USDC", "WETH"], "GHO" → ["GHO"]. */
@@ -278,7 +286,7 @@ export function buildFinancialCard(
   // Settings → Hide balances: the wallet's own amounts read as dots, as on Portfolio. Market figures (TVL, prices),
   // health factors and rates stay. Every wallet card below formats its money with these two.
   const usd = (value: unknown) => maskAmount(formatUsd(value), hideAmounts)
-  const compactUsd = (value: unknown) => maskAmount(formatCompactUsd(value), hideAmounts)
+  const compactUsd = (value: unknown, oneDecimal = false) => maskAmount(formatCompactUsd(value, oneDecimal), hideAmounts)
   const p = asObject(payload)
   if (p.walletRequired === true) return null
   const asOf = typeof p.asOf === "number" && p.asOf > 0 ? p.asOf : undefined
@@ -444,11 +452,11 @@ export function buildFinancialCard(
         const moved = positions.filter((row) => row.exposed === true)
         const rows = (moved.length ? moved : positions).map((row, index) => ({
           id: `stress-${index}`,
-          icons: marketIcons(String(row.where ?? "").split("·").pop() ?? ""),
+          icons: marketIcons(stressPairOf(String(row.where ?? ""))),
           cells: [
             String(row.where ?? "Position"),
             `${healthFactor(row.healthFactorBefore) ?? "∞"} → ${healthFactor(row.healthFactorAfter) ?? "∞"}`,
-            `${compactUsd(row.collateralUsd) ?? "$0.00"} → ${compactUsd(row.collateralAfterUsd) ?? "$0.00"}`,
+            `${compactUsd(row.collateralUsd, true) ?? "$0.00"} → ${compactUsd(row.collateralAfterUsd, true) ?? "$0.00"}`,
             row.liquidated === true
               ? "Liquidated"
               : typeof row.liquidationFallPct === "number"
@@ -491,7 +499,7 @@ export function buildFinancialCard(
       const markets = Array.isArray(p.markets) ? p.markets : []
       const pctApy = (value: unknown, suffix: string): string | null =>
         typeof value === "number" && Number.isFinite(value)
-          ? `${value.toLocaleString("en-US", { maximumFractionDigits: 2 })}%${suffix ? ` ${suffix}` : ""}`
+          ? `${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%${suffix ? ` ${suffix}` : ""}`
           : null
       // Candidate rows come from BOTH the canonical Avana markets (which carry
       // supply/borrow APY + TVL) and the external provider snapshots/prices, so

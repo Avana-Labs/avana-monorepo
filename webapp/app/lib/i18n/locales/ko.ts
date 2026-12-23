@@ -36,6 +36,8 @@ const dict: TranslationDictionary = {
   "{count} left today": "오늘 {count}개 남음",
   "None left today": "오늘은 모두 사용함",
   "{count} messages left today": "오늘 남은 메시지 {count}개",
+  "{count} message left": "남은 메시지 {count}개",
+  "{count} messages left": "남은 메시지 {count}개",
   "Messages reset at {time}": "메시지는 {time}에 초기화됩니다",
   "Only PNG, JPEG, WebP or GIF images": "PNG, JPEG, WebP, GIF 이미지만 가능",
   "Upload failed. Remove it and try again.": "업로드에 실패했습니다. 제거한 후 다시 시도하세요.",
@@ -2785,6 +2787,13 @@ const dict: TranslationDictionary = {
   "What this market's Loop Spoke can still draw: its draw cap minus its borrowed.": "이 마켓의 Loop Spoke가 아직 인출할 수 있는 금액: 인출 한도에서 차입액을 뺀 값.",
   "Looped": "루프 중",
   "Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}": "퀘스트 {quests} · 추천 {referral} · 지불 수수료 {fees} · 멤버십 {tenure}",
+  "Summary": "요약",
+  "Today": "오늘",
+  "Watching": "지켜보는 중",
+  "Earned, 24h": "수익, 24시간",
+  "Best position": "최고 포지션",
+  "You earned {amount} today.": "오늘 {amount}을(를) 벌었어요.",
+  "{subject} is closest to your alert at {hf}.": "{subject}이(가) {hf}로 알림에 가장 가까워요.",
 }
 
 export default dict

@@ -18,6 +18,7 @@ import {
   rayToAprPct,
   rayToApyPct,
   spokeHeadroom,
+  supplyRateRay,
   tokens,
   usd,
 } from "@avana/services-common/views";
@@ -67,6 +68,15 @@ function servedPrice(asset: HubAssetRow & { readonly priceStaleSince?: number },
   return { assetPriceUsd: Number(BigInt(price)) / 1e8, priceUpdatedAt: asset.timestamp * 1000 };
 }
 
+/**
+ * The part of a Hub asset's supply APY that borrowers' risk premiums pay: the supply APY on everything owed (drawn +
+ * premium) minus the supply APY on the drawn part alone, as the Sandbox ledger defines it. 0 with no premium debt.
+ */
+export function riskPremiumApyPct(asset: Pick<HubAssetRow, "drawnRateRay" | "drawn" | "added" | "liquidityFeeBps" | "supplyRateRay">): number {
+  const withoutPremium = supplyRateRay(BigInt(asset.drawnRateRay), BigInt(asset.drawn), BigInt(asset.added), asset.liquidityFeeBps);
+  return Math.max(0, rayToApyPct(asset.supplyRateRay) - rayToApyPct(withoutPremium));
+}
+
 /** Lend list row and Lend page header: one Hub asset. */
 export function lendSnapshot(asset: WithSlug<HubAssetRow>, content: PageContent | null, symbol: string, hubLabel?: string): MarketSnapshotRow {
   const price = asset.priceUsd8;
@@ -87,6 +97,7 @@ export function lendSnapshot(asset: WithSlug<HubAssetRow>, content: PageContent 
     availableUsd: usd(asset.liquidity, asset.decimals, price),
     utilizationPct: bpsToPct(asset.utilizationBps),
     supplyApyPct: rayToApyPct(asset.supplyRateRay),
+    riskPremiumApyPct: riskPremiumApyPct(asset),
     borrowAprPct: rayToAprPct(asset.drawnRateRay),
     tvlUsd: suppliedUsd,
     volumeUsd: 0,

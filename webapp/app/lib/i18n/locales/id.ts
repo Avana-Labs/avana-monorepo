@@ -36,6 +36,8 @@ const dict: TranslationDictionary = {
   "{count} left today": "Sisa {count} hari ini",
   "None left today": "Habis untuk hari ini",
   "{count} messages left today": "Sisa {count} pesan hari ini",
+  "{count} message left": "Sisa {count} pesan",
+  "{count} messages left": "Sisa {count} pesan",
   "Messages reset at {time}": "Pesan direset pukul {time}",
   "Only PNG, JPEG, WebP or GIF images": "Hanya gambar PNG, JPEG, WebP, atau GIF",
   "Upload failed. Remove it and try again.": "Unggahan gagal. Hapus lalu coba lagi.",
@@ -2824,6 +2826,13 @@ const dict: TranslationDictionary = {
   "What this market's Loop Spoke can still draw: its draw cap minus its borrowed.": "Yang masih bisa ditarik Loop Spoke pasar ini: batas tariknya dikurangi pinjamannya.",
   "Looped": "Di-loop",
   "Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}": "Misi {quests} · Referral {referral} · Biaya dibayar {fees} · Keanggotaan {tenure}",
+  "Summary": "Ringkasan",
+  "Today": "Hari ini",
+  "Watching": "Dipantau",
+  "Earned, 24h": "Hasil, 24 jam",
+  "Best position": "Posisi terbaik",
+  "You earned {amount} today.": "Hari ini kamu menghasilkan {amount}.",
+  "{subject} is closest to your alert at {hf}.": "{subject} paling dekat dengan peringatanmu, di {hf}.",
 }
 
 export default dict

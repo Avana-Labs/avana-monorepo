@@ -263,6 +263,7 @@ const QUESTIONS: Array<[question: string, tool: string]> = [
   // Charts.
   ["chart ETH", "price_chart"],
   ["ETH price last 30 days", "price_chart"],
+  ["Show me ETH over 30 days", "price_chart"],
   ["compare WBTC and cbBTC", "price_chart"],
   ["show me a BTC chart for 1 year", "price_chart"],
   ["ETH 7 day chart", "price_chart"],

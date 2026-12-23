@@ -103,6 +103,8 @@ export interface MarketSnapshotRow {
   readonly availableUsd: number;
   readonly utilizationPct: number;
   readonly supplyApyPct: number;
+  /** Lend rows: the part of `supplyApyPct` paid by borrowers' risk premiums (the Earn page's green "+X%"). */
+  readonly riskPremiumApyPct?: number;
   readonly borrowAprPct: number;
   readonly tvlUsd: number;
   readonly volumeUsd: number;

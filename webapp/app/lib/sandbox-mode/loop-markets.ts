@@ -36,6 +36,8 @@ export type SandboxMultiplySnapshotRow = {
   spokeUtilizationPct?: number
   supplyApyPct?: number
   borrowAprPct?: number
+  /** Its collateral risk (bps), inside `borrowAprPct`. */
+  premiumBps?: number
 }
 
 const NO_ADDRESS = "0x0000000000000000000000000000000000000000" as Address
@@ -111,7 +113,12 @@ export function sandboxLoopMarket(record: MultiplyMarketRecord, row?: SandboxMul
     pairLabel: `${collateral} / ${debtSymbol}`,
     token0: token(collateral, record.collateralAsset.priceUsd),
     token1: token(debtSymbol, record.borrowAsset.priceUsd),
-    debt: { ...token(debtSymbol, record.borrowAsset.priceUsd), reserveId: `${record.id}:${debtSymbol}`, borrowApy },
+    debt: {
+      ...token(debtSymbol, record.borrowAsset.priceUsd),
+      reserveId: `${record.id}:${debtSymbol}`,
+      borrowApy,
+      ...(row?.borrowAprPct != null && row.premiumBps != null ? { riskPremiumBps: row.premiumBps } : {}),
+    },
     debtRouted: false,
     category,
     feeMode: category === "stable" ? "stable" : "volatile",

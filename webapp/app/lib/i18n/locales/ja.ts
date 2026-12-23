@@ -36,6 +36,8 @@ const dict: TranslationDictionary = {
   "{count} left today": "本日残り{count}",
   "None left today": "本日分は終了",
   "{count} messages left today": "本日残り{count}件のメッセージ",
+  "{count} message left": "残り{count}件のメッセージ",
+  "{count} messages left": "残り{count}件のメッセージ",
   "Messages reset at {time}": "メッセージは{time}にリセット",
   "Only PNG, JPEG, WebP or GIF images": "PNG・JPEG・WebP・GIF画像のみ",
   "Upload failed. Remove it and try again.": "アップロードに失敗しました。削除してもう一度お試しください。",
@@ -2848,6 +2850,13 @@ const dict: TranslationDictionary = {
   "What this market's Loop Spoke can still draw: its draw cap minus its borrowed.": "このマーケットのLoop Spokeがまだ引き出せる額：引き出し上限から借入額を引いたもの。",
   "Looped": "ループ中",
   "Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}": "クエスト {quests} · 紹介 {referral} · 支払手数料 {fees} · メンバー期間 {tenure}",
+  "Summary": "概要",
+  "Today": "今日",
+  "Watching": "ウォッチ中",
+  "Earned, 24h": "収益（24時間）",
+  "Best position": "最良のポジション",
+  "You earned {amount} today.": "今日は{amount}を稼ぎました。",
+  "{subject} is closest to your alert at {hf}.": "{subject}が{hf}で最もアラートに近い状態です。",
 }
 
 export default dict

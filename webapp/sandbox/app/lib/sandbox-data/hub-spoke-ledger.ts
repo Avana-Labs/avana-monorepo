@@ -16,7 +16,8 @@
  * - each Hub asset runs at Aave's usage of the token (`aaveCurveOf(symbol).usagePct`): a Hub its Spokes borrow from
  *   keeps what they borrow and is sized to it (supplied = borrowed ÷ usage); any other keeps its supplied and lends
  *   that share of it. The visitor's own deposits and debt then move it;
- * - its one rate is Aave's curve at its utilization: borrow APR = curve, supply APY = usage × APR × (1 − fee);
+ * - its one rate is Aave's curve at its utilization: borrow APR = curve, supply APY = usage × APR × (1 + the
+ *   debt-weighted premium its borrowers pay) × (1 − fee), as Aave V4 pays the premium interest to suppliers;
  * - every Spoke drawing the asset pays that same rate (a Spoke has no curve of its own);
  * - a borrower in a market (a collateral pool, a Loop) pays it × (1 + that market's `premiumBps` ÷ 10,000).
  */
@@ -71,8 +72,15 @@ export type HubFigures = {
   utilizationPct: number
   /** Its curve at its utilization (APR, percent): what every Spoke drawing it pays before a market's premium. */
   borrowAprPct: number
-  /** usage × borrow APR × (1 − fee), compounded (percent). */
+  /**
+   * usage × borrow APR × (1 + the debt-weighted premium of what its Spokes and Loops owe) × (1 − fee), compounded
+   * (percent): in Aave V4 the premium interest borrowers pay goes to the Hub's suppliers.
+   */
   supplyApyPct: number
+  /** The debt-weighted collateral risk premium (bps) of everything drawn on it. */
+  premiumBps: number
+  /** What that premium adds to `supplyApyPct` (percentage points): Earn's green "+X%". */
+  riskPremiumApyPct: number
   /** Aave's liquidity fee on the token (percent). */
   reserveFactorPct: number
   /** The captured row's figures (a derived market's template's): what its series and amounts are scaled from. */
@@ -201,13 +209,24 @@ const num = (value: unknown, fallback = 0) => (typeof value === "number" && Numb
 const round2 = (value: number) => Math.round(value * 100) / 100
 const round4 = (value: number) => Math.round(value * 10_000) / 10_000
 
-/** A Hub asset's figures at `suppliedUsd` / `borrowedUsd`: its utilization and its curve's rates there. */
-function hubFigures(slug: string, symbol: string, captured: Row, suppliedUsd: number, borrowedUsd: number): HubFigures {
+/**
+ * A Hub asset's figures at `suppliedUsd` / `borrowedUsd`: its utilization and its curve's rates there, its suppliers
+ * earning the premium (`premiumBps`, debt-weighted) its borrowers pay on top of the drawn rate.
+ */
+function hubFigures(
+  slug: string,
+  symbol: string,
+  captured: Row,
+  suppliedUsd: number,
+  borrowedUsd: number,
+  premiumBps = 0,
+): HubFigures {
   const curve = aaveCurveOf(symbol)
   const supplied = Math.max(0, suppliedUsd)
   const borrowed = Math.max(0, Math.min(supplied, borrowedUsd))
   const utilizationPct = supplied > 0 ? (borrowed / supplied) * 100 : 0
   const exactApr = curveBorrowAprPct(curve, utilizationPct)
+  const supplyApyPct = round4(curveSupplyApyPct(curve, utilizationPct, exactApr * (1 + premiumBps / 10_000)))
   return {
     slug,
     symbol,
@@ -217,7 +236,9 @@ function hubFigures(slug: string, symbol: string, captured: Row, suppliedUsd: nu
     availableUsd: supplied - borrowed,
     utilizationPct,
     borrowAprPct: round4(exactApr),
-    supplyApyPct: round4(curveSupplyApyPct(curve, utilizationPct, exactApr)),
+    supplyApyPct,
+    premiumBps,
+    riskPremiumApyPct: round4(supplyApyPct - curveSupplyApyPct(curve, utilizationPct, exactApr)),
     reserveFactorPct: curve.feePct,
     captured: {
       suppliedUsd: num(captured.suppliedUsd),
@@ -303,6 +324,12 @@ export function buildLedger(rows: readonly Row[], deltas: LedgerDeltas = NO_DELT
 
   /** Spoke lines waiting for their Hub's rate, which the visitor's deltas on the whole Hub settle. */
   const pending: { slug: string; row: Row; hubSlug: string; borrowedUsd: number; availableUsd: number }[] = []
+  /** Hub slug → its lines' debt and their debt × premium (bps): the premium its suppliers earn, debt-weighted. */
+  const premiumDebt = new Map<string, { debt: number; weighted: number }>()
+  const addPremiumDebt = (hubSlug: string, borrowedUsd: number, premiumBps: unknown) => {
+    const at = premiumDebt.get(hubSlug) ?? { debt: 0, weighted: 0 }
+    premiumDebt.set(hubSlug, { debt: at.debt + borrowedUsd, weighted: at.weighted + borrowedUsd * Math.max(0, num(premiumBps)) })
+  }
 
   for (const hubSlug of new Set([...byHub.keys(), ...loopsByHub.keys()])) {
     const derived = DERIVED_LEND_MARKETS[hubSlug]
@@ -352,6 +379,7 @@ export function buildLedger(rows: readonly Row[], deltas: LedgerDeltas = NO_DELT
       baseBorrowed += loopDraft.borrowed
       const own = moved(loopDraft.borrowed, Math.round(loopDraft.available * fit), loopDraft.row.slug)
       addHub(hubSlug, 0, own.shift)
+      addPremiumDebt(hubSlug, own.borrowed, loopDraft.row.premiumBps)
       const draft = { ...loopDraft, borrowed: own.borrowed }
       const availableUsd = own.available
       const spokeKey = `loop-${draft.family}`
@@ -391,6 +419,8 @@ export function buildLedger(rows: readonly Row[], deltas: LedgerDeltas = NO_DELT
       baseBorrowed += borrowed
       const own = moved(borrowed, Math.round(draft.available * fit), draft.row.slug)
       addHub(hubSlug, 0, own.shift)
+      // A Spoke asset's premium is its Spoke's pools' debt-weighted mean (`collateral-risk`).
+      addPremiumDebt(hubSlug, own.borrowed, draft.row.premiumBps)
       pending.push({ slug: draft.row.slug, row: draft.row, hubSlug, borrowedUsd: own.borrowed, availableUsd: own.available })
     }
     // Its whole-dollar lines add up to its borrowed; its supplied is that at Aave's usage.
@@ -414,9 +444,17 @@ export function buildLedger(rows: readonly Row[], deltas: LedgerDeltas = NO_DELT
   const hubs = new Map<string, HubFigures>()
   for (const [slug, base] of hubBase) {
     const delta = hubDelta.get(slug)
+    const owed = premiumDebt.get(slug)
     hubs.set(
       slug,
-      hubFigures(slug, base.symbol, base.row, base.suppliedUsd + (delta?.suppliedUsd ?? 0), base.borrowedUsd + (delta?.borrowedUsd ?? 0)),
+      hubFigures(
+        slug,
+        base.symbol,
+        base.row,
+        base.suppliedUsd + (delta?.suppliedUsd ?? 0),
+        base.borrowedUsd + (delta?.borrowedUsd ?? 0),
+        owed && owed.debt > 0 ? owed.weighted / owed.debt : 0,
+      ),
     )
   }
   // Every Spoke line pays its Hub's rate.
@@ -547,6 +585,7 @@ export function hubLedgerRow(row: Row, hub: HubFigures | undefined): Row {
     utilizationPct: hub.utilizationPct,
     borrowAprPct: hub.borrowAprPct,
     supplyApyPct: hub.supplyApyPct,
+    riskPremiumApyPct: hub.riskPremiumApyPct,
     reserveFactorPct: hub.reserveFactorPct,
     ...(typeof row.feesUsd === "number" ? { feesUsd: round2(row.feesUsd * borrowedScale) } : {}),
   }
@@ -845,6 +884,7 @@ export function ledgerLendFile(file: Row, hub: HubFigures | undefined): Row {
       ...(detail.supplyBorrow ? { supplyBorrow: sb(detail.supplyBorrow) } : {}),
       ...(detail.interestRateModel ? { interestRateModel: hubRateModel(detail.interestRateModel, hub) } : {}),
       ...(detail.riskParameters ? { riskParameters: capacities(detail.riskParameters) } : {}),
+      ...(detail.risk ? { risk: lendRiskAt(detail.risk, hub) } : {}),
     }
   }
   const model = file["lend.interestRateModel.getInterestRateModel"]
@@ -862,6 +902,20 @@ export function ledgerLendFile(file: Row, hub: HubFigures | undefined): Row {
     }
   }
   return out
+}
+
+/** An Earn page's Risk section at the ledger: its premium and Supply APY match the row's green "+X%" and APY. */
+function lendRiskAt(risk: any, hub: HubFigures): any {
+  const premiumBps = Math.round(hub.riskPremiumApyPct * 100)
+  const label = `+${(premiumBps / 100).toFixed(2)}% premium`
+  return {
+    ...risk,
+    premiumBps,
+    ...(typeof risk.headline === "string" ? { headline: risk.headline.replace(/\+[\d.]+% premium/, label) } : {}),
+    ...(Array.isArray(risk.metrics)
+      ? { metrics: risk.metrics.map((m: any) => (m?.id === "supplyApy" ? { ...m, value: `${hub.supplyApyPct.toFixed(2)}%` } : m)) }
+      : {}),
+  }
 }
 
 /** A borrowable's rate in a collateral pool: its Hub's rate × the pool's premium. */

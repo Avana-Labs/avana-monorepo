@@ -97,6 +97,30 @@ describe("Ask AI card table (A4)", () => {
     expect(screen.getByText("$1,000.00")).toBeInTheDocument()
   })
 
+  it("names the venue in a one-figure row when rows differ only by Spoke, and keeps it out of the menu (22 Dec QA)", () => {
+    const spokes: AskAIFinancialResult = {
+      kind: "market",
+      title: "Market results",
+      metrics: [],
+      columns: ["Market", "Rate", "Borrowed", "Draw cap", "Venue"],
+      rows: [
+        { id: "m0", cells: ["USDC", "4.69% borrow", "$4.97M", "$7.16M", "Blue-chip Spoke"] },
+        { id: "m1", cells: ["USDC", "4.69% borrow", "$1.20M", "$3.00M", "Stable Spoke"] },
+      ],
+    }
+    Object.assign(layout, { box: 291, table: 753, name: 100 })
+    render(<AskAIFinancialResultCard result={spokes} />)
+    const names = screen.getAllByTestId("ask-ai-result-row").map((row) => within(row).getAllByRole("cell")[0]!.textContent)
+    expect(names).toEqual(["USDC · Blue-chip Spoke", "USDC · Stable Spoke"])
+    expect(screen.getByText("USDC · Stable Spoke")).toHaveClass("truncate")
+    cleanup()
+    // The full table keeps the plain name and its own Venue column.
+    Object.assign(layout, { box: 900, table: 700, name: 300 })
+    render(<AskAIFinancialResultCard result={spokes} />)
+    expect(headers()).toContain("Venue")
+    expect(screen.getAllByText("USDC")).toHaveLength(2)
+  })
+
   it("goes back to every column once the box is wide enough again", () => {
     const resized: Array<() => void> = []
     const original = globalThis.ResizeObserver

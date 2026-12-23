@@ -297,6 +297,10 @@ export function buildLendPageData(_walletId: string, state?: LendSystemState): L
         rewardsApyLabel: rowMarket?.rewardsApyLabel ?? "No rewards",
         totalApyLabel: rowMarket?.totalApyLabel ?? row.apy,
         supplyApyValue: rowMarket?.supplyApy ?? row.apyValue / 100,
+        // The green "+X%" under the APY: what borrowers' risk premiums add to it (only where the snapshot states it).
+        ...(market?.riskPremiumApy != null && !rowMarket?.supplyApyLabel.includes("Illiquid")
+          ? { riskPremiumApyPct: market.riskPremiumApy * 100 }
+          : {}),
         rewardsApyValue: rowMarket?.rewardsApy ?? 0,
         totalDepositsLabel: market ? formatTokenQuantity(market.totalSupplied, market.asset.symbol) : undefined,
         totalDepositsSecondaryLabel: market ? formatPositiveUsd(suppliedUsdOf(market)) : undefined,

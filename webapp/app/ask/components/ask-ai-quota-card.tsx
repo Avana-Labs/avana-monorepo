@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation"
 import { formatDate } from "@/app/lib/format"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { triggerPageLoading } from "@/app/lib/page-loading"
 import { QuotaBanner } from "@/components/elements/quota-banner"
 
@@ -35,11 +36,14 @@ export function saveAskAIQuota(quota: AskAIQuota) {
 /** The sidebar's footer card: messages left, when they reset, and the way to the Support Center. */
 export function AskAIQuotaCard({ quota }: { quota: AskAIQuota }) {
   const router = useRouter()
+  const { t } = useTranslation()
   return (
     <QuotaBanner
       used={quota.used}
       limit={quota.limit}
       unit="messages"
+      // "1 message left", never "1 messages left".
+      leftLabel={(left) => (left === 1 ? t("{count} message left") : t("{count} messages left")).replace("{count}", String(left))}
       resetsIn={formatDate(new Date(quota.resetsAt), { hour: "numeric", minute: "2-digit", timeZoneName: "short" })}
       upgradeLabel="Need Help?"
       onUpgrade={() => {

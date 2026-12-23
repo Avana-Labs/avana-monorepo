@@ -24,7 +24,8 @@ type Factor = {
 }
 
 const THRESHOLDS = {
-  collateralRiskPremium: { moderate: 200, high: 1_000 },
+  // On Aave's scale (`collateral-risk`): stable pairs and ETH LSTs Low, blue chips Moderate, governance and exotic High.
+  collateralRiskPremium: { moderate: 2_000, high: 4_000 },
   poolVsOracle: { moderate: 1, high: 3 },
   bandPosition: { moderate: 10, high: 3 },
   liquidationDepth: { moderate: 10, high: 3 },

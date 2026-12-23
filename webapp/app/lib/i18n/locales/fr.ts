@@ -36,6 +36,8 @@ const dict: TranslationDictionary = {
   "{count} left today": "Encore {count} aujourd'hui",
   "None left today": "Plus aucun aujourd'hui",
   "{count} messages left today": "Encore {count} messages aujourd'hui",
+  "{count} message left": "Encore {count} message",
+  "{count} messages left": "Encore {count} messages",
   "Messages reset at {time}": "Messages renouvelés à {time}",
   "Only PNG, JPEG, WebP or GIF images": "Images PNG, JPEG, WebP ou GIF uniquement",
   "Upload failed. Remove it and try again.": "Échec de l'envoi. Retirez-la et réessayez.",
@@ -2879,6 +2881,13 @@ const dict: TranslationDictionary = {
   "What this market's Loop Spoke can still draw: its draw cap minus its borrowed.": "Ce que le Loop Spoke de ce marché peut encore tirer : son plafond de tirage moins son emprunté.",
   "Looped": "En loops",
   "Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}": "Quêtes {quests} · Parrainage {referral} · Frais payés {fees} · Ancienneté {tenure}",
+  "Summary": "Résumé",
+  "Today": "Aujourd'hui",
+  "Watching": "Suivi",
+  "Earned, 24h": "Gagné, 24 h",
+  "Best position": "Meilleure position",
+  "You earned {amount} today.": "Tu as gagné {amount} aujourd'hui.",
+  "{subject} is closest to your alert at {hf}.": "{subject} est la plus proche de ton alerte, à {hf}.",
 }
 
 export default dict

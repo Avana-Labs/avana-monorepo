@@ -36,6 +36,8 @@ const dict: TranslationDictionary = {
   "{count} left today": "Осталось {count} сегодня",
   "None left today": "На сегодня всё",
   "{count} messages left today": "Сегодня осталось сообщений: {count}",
+  "{count} message left": "Осталось сообщений: {count}",
+  "{count} messages left": "Осталось сообщений: {count}",
   "Messages reset at {time}": "Сообщения обновятся в {time}",
   "Only PNG, JPEG, WebP or GIF images": "Только изображения PNG, JPEG, WebP или GIF",
   "Upload failed. Remove it and try again.": "Не удалось загрузить. Уберите фото и попробуйте снова.",
@@ -2829,6 +2831,13 @@ const dict: TranslationDictionary = {
   "What this market's Loop Spoke can still draw: its draw cap minus its borrowed.": "Сколько Loop Spoke этого рынка ещё может взять: его лимит заимствования минус уже взятое.",
   "Looped": "В лупах",
   "Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}": "Задания {quests} · Рефералы {referral} · Уплаченные комиссии {fees} · Стаж {tenure}",
+  "Summary": "Сводка",
+  "Today": "Сегодня",
+  "Watching": "Под наблюдением",
+  "Earned, 24h": "Доход за 24 ч",
+  "Best position": "Лучшая позиция",
+  "You earned {amount} today.": "Сегодня ты заработал {amount}.",
+  "{subject} is closest to your alert at {hf}.": "{subject} ближе всех к твоему оповещению: {hf}.",
 }
 
 export default dict

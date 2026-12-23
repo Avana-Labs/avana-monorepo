@@ -1,8 +1,11 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { cleanup, render } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { QuotaBanner } from "@/components/elements/quota-banner"
+import { AskAIQuotaCard } from "../components/ask-ai-quota-card"
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }))
 
 afterEach(cleanup)
 
@@ -23,5 +26,13 @@ describe("Ask AI sidebar footer card", () => {
     )
     const button = container.querySelector("button")!
     expect(button.parentElement?.className).toContain("flex-wrap")
+  })
+
+  it("says 1 message left, never 1 messages left (22 Dec QA)", () => {
+    const { container } = render(<AskAIQuotaCard quota={{ used: 49, limit: 50, resetsAt: Date.now() + 3_600_000 }} />)
+    expect(container.textContent).toContain("1 message left")
+    cleanup()
+    const many = render(<AskAIQuotaCard quota={{ used: 47, limit: 50, resetsAt: Date.now() + 3_600_000 }} />)
+    expect(many.container.textContent).toContain("3 messages left")
   })
 })

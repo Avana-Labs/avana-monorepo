@@ -1196,6 +1196,7 @@ export function BorrowActionPageClient({
               priceUsd,
               marketLabel,
               ratePct: token?.borrowApr ?? 0,
+              riskPremiumBps: borrowMarket?.listPremiumBps,
               balanceLabel: "Available to borrow",
               balanceUsd: maxBorrowUsd,
               liquidationThresholdPct,
@@ -1591,6 +1592,7 @@ export function BorrowActionPageClient({
           priceUsd,
           marketLabel,
           ratePct: token?.borrowApr ?? 0,
+          riskPremiumBps: borrowMarket?.listPremiumBps,
           balanceLabel: "Available to borrow",
           balanceUsd: maxBorrowUsd,
           liquidationThresholdPct: borrowMarket

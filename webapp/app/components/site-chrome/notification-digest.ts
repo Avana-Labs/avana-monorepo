@@ -57,6 +57,46 @@ export function briefLines(d: Digest, t: T, f: Formatters): string[] {
   return lines
 }
 
+/** A pair as the drawer shows it: "CRV / crvUSD". */
+export const pairLabel = (subject: string) => subject.replace(/\s*\/\s*/g, " / ")
+
+const isPositionItem = (item: DigestItem) =>
+  (item.kind === "liquidation-risk" || item.kind === "health-low" || item.kind === "position") && typeof item.healthFactor === "number"
+
+/** The wallet's lowest-health position across Needs you and Things to watch; null with none. */
+export function lowestHealth(d: Digest): DigestItem | null {
+  let lowest: DigestItem | null = null
+  for (const item of [...d.needs, ...d.watch]) {
+    if (isPositionItem(item) && (lowest === null || (item.healthFactor as number) < (lowest.healthFactor as number))) lowest = item
+  }
+  return lowest
+}
+
+/**
+ * The Summary card's template sentence, from the same numbers the cards show: what the day earned (or how the value
+ * moved), the position nearest its alert (or that nothing needs the wallet), and the first rate move.
+ */
+export function summaryLine(d: Digest, t: T, f: Formatters, lead: string | null = null): string {
+  const parts: string[] = lead ? [`${lead}.`] : []
+  const { brief } = d
+  if (brief.earnedUsd !== null && brief.earnedUsd >= 0.01) {
+    parts.push(fill(t("You earned {amount} today."), { amount: f.money(brief.earnedUsd) }))
+  } else if (brief.netValueUsd !== null && brief.changeUsd !== null && Math.abs(brief.changeUsd) >= 0.01) {
+    const key = brief.changeUsd >= 0 ? "Your positions are worth {value}, up {change} in the last 24 hours." : "Your positions are worth {value}, down {change} in the last 24 hours."
+    parts.push(fill(t(key), { value: f.money(brief.netValueUsd), change: f.money(Math.abs(brief.changeUsd)) }))
+  }
+  const urgent = d.needs.find(isPositionItem)
+  const near = watchItems(d.watch).find(isPositionItem)
+  const first = d.needs[0]
+  if (urgent) parts.push(itemCopy({ ...urgent, subject: pairLabel(urgent.subject) }, t, f).body)
+  else if (near) parts.push(fill(t("{subject} is closest to your alert at {hf}."), { subject: pairLabel(near.subject), hf: hf(near.healthFactor as number) }))
+  else if (first) parts.push(itemCopy({ ...first, subject: pairLabel(first.subject) }, t, f).body)
+  else parts.push(t("Nothing needs you right now."))
+  const move = brief.rateMoves[0]
+  if (move) parts.push(rateMoveLine(move, t))
+  return parts.join(" ")
+}
+
 export function rateMoveLine(move: DigestItem, t: T): string {
   const up = (move.ratePct ?? 0) > (move.prevRatePct ?? 0)
   const key =
@@ -219,6 +259,14 @@ export const DIGEST_PHRASES = [
   "Connect a wallet to see what needs you.",
   "Liquidation {hf}",
   "Your alert",
+  "Summary",
+  "Today",
+  "Watching",
+  "Earned, 24h",
+  "Best position",
+  "Lowest health",
+  "You earned {amount} today.",
+  "{subject} is closest to your alert at {hf}.",
 ] as const
 
 /** How close above its alert level a healthy position still shows in Things to watch (health under alert × 1.1). */

@@ -14,6 +14,8 @@ export type AskAIFitTableRow = {
   id: string
   /** The first column: the row's name, cut to one line with an ellipsis. */
   name: ReactNode
+  /** The name in the one-figure table, when it must carry a figure the menu leaves out (`oneFigureHidden`). */
+  oneFigureName?: ReactNode
   /** One cell per figure column, in the order of `columns.slice(1)`. */
   figures: ReactNode[]
   className?: string
@@ -32,6 +34,7 @@ export function AskAIFitTable({
   contentKey,
   defaultFigure = 0,
   numbered = false,
+  oneFigureHidden,
   className,
 }: {
   /** Header labels: the name column first, then one per figure. */
@@ -43,6 +46,8 @@ export function AskAIFitTable({
   defaultFigure?: number
   /** A `#` column before the name, in the full table only. */
   numbered?: boolean
+  /** Figures (indices into `columns.slice(1)`) the one-figure menu leaves out because the rows' names carry them. */
+  oneFigureHidden?: number[]
   className?: string
 }) {
   const { t } = useTranslation()
@@ -79,7 +84,9 @@ export function AskAIFitTable({
     setFit((current) => (current?.key === contentKey && Math.abs(current.needPx - next) < 1 ? current : { key: contentKey, needPx: next }))
   }, [oneFigure, width, contentKey])
 
-  const options = figureLabels.map((label, index) => ({ id: String(index), label }))
+  const options = figureLabels
+    .map((label, index) => ({ id: String(index), label }))
+    .filter((option) => !oneFigureHidden?.includes(Number(option.id)))
   return (
     <div ref={boxRef} className={cn("overflow-hidden rounded-xl border border-border/50", className)} data-testid="ask-ai-fit-table" data-one-figure={oneFigure ? "" : undefined}>
       <table ref={tableRef} className="w-full border-separate border-spacing-0 text-left text-sm">
@@ -126,7 +133,7 @@ export function AskAIFitTable({
           {rows.map((row, rowIndex) => (
             <tr key={row.id} className={cn("[&>td]:border-t [&>td]:border-border/50", row.className)} data-testid={row.testId}>
               {numbered && !oneFigure ? <td className="w-0 py-2.5 pl-3 pr-1 tabular-nums text-muted-foreground">{rowIndex + 1}</td> : null}
-              <td className="w-full max-w-0 px-3 py-2.5 text-foreground">{row.name}</td>
+              <td className="w-full max-w-0 px-3 py-2.5 text-foreground">{oneFigure ? (row.oneFigureName ?? row.name) : row.name}</td>
               {(oneFigure ? [figure] : row.figures.map((_, index) => index)).map((index) => (
                 <td
                   key={`${row.id}-${index}`}

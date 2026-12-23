@@ -4,6 +4,7 @@ import { formatFixed } from "@/app/lib/borrow-system/model"
 import type { TransactionPreview } from "@/app/lib/borrow-system/contracts"
 import type { ActionMetricRow, ActionPreviewUi, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { humanizeBlockedReason } from "@/app/lib/action-system/blocked-reason"
+import { riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
 import {
   BORROW_RISK_ACKNOWLEDGEMENT,
@@ -120,6 +121,8 @@ export function mapBorrowTransactionPreviewToActionUi(
     amountUsd: number
     marketLabel: string
     ratePct: number
+    /** The market's collateral risk (bps) inside `ratePct`: the review names what it adds, as the Borrow list's "+X%". */
+    riskPremiumBps?: number | null
     balanceLabel: string
     balanceUsd: number
     rateLabel?: string
@@ -192,6 +195,12 @@ export function mapBorrowTransactionPreviewToActionUi(
         message: `Maximum safe borrow is ${formatActionUsd(maxBorrowUsd, { exact: true })}. This amount takes the health factor to ${formatActionHealthFactor(healthAfter)}, and Review asks you to accept the liquidation risk.`,
       }
     : riskFromPreview(preview, healthAfter)
+  // The rate is the Hub's × (1 + the market's collateral risk): the green row under it is the part the risk adds.
+  const premiumBps = options.riskPremiumBps
+  const premiumLabel =
+    premiumBps != null && Number.isFinite(premiumBps) && premiumBps > 0
+      ? riskPremiumLabel((options.ratePct * premiumBps) / (10_000 + premiumBps))
+      : null
 
   return {
     quoteId: preview.intent.id,
@@ -214,6 +223,9 @@ export function mapBorrowTransactionPreviewToActionUi(
     // the debt before → after and the fees, with the health factor's bar; the borrowing power and the rest open under
     // "Show more".
     metrics: [
+      ...(premiumLabel
+        ? [{ id: "risk-premium", label: "Risk premium", value: premiumLabel, tone: "positive" as const, priority: "detail" as const }]
+        : []),
       {
         id: "total-debt",
         label: "Total debt",

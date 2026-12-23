@@ -74,7 +74,8 @@ export type LoopMarket = {
   pairLabel: string
   token0: LoopToken
   token1: LoopToken
-  debt: LoopToken & { reserveId: string; borrowApy: number }
+  /** `riskPremiumBps`: the market's collateral risk inside `borrowApy` (the Hub rate × (1 + it)), for its green "+X%". */
+  debt: LoopToken & { reserveId: string; borrowApy: number; riskPremiumBps?: number }
   /** The debt is not one of the pool's tokens (GHO): each step swaps it into both tokens through routed swaps. */
   debtRouted?: boolean
   /** Stable, Blue-chip or Smart Loop; null when the market fits none. */

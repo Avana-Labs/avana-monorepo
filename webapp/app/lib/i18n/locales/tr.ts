@@ -36,6 +36,8 @@ const dict: TranslationDictionary = {
   "{count} left today": "Bugün {count} kaldı",
   "None left today": "Bugün hakkınız kalmadı",
   "{count} messages left today": "Bugün {count} mesajınız kaldı",
+  "{count} message left": "{count} mesajınız kaldı",
+  "{count} messages left": "{count} mesajınız kaldı",
   "Messages reset at {time}": "Mesajlar {time} itibarıyla yenilenir",
   "Only PNG, JPEG, WebP or GIF images": "Yalnızca PNG, JPEG, WebP veya GIF görseller",
   "Upload failed. Remove it and try again.": "Yükleme başarısız. Kaldırıp tekrar deneyin.",
@@ -2822,6 +2824,13 @@ const dict: TranslationDictionary = {
   "What this market's Loop Spoke can still draw: its draw cap minus its borrowed.": "Bu piyasanın Loop Spoke'unun hâlâ çekebileceği: çekim limiti eksi borcu.",
   "Looped": "Döngüde",
   "Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}": "Görevler {quests} · Davet {referral} · Ödenen ücretler {fees} · Üyelik {tenure}",
+  "Summary": "Özet",
+  "Today": "Bugün",
+  "Watching": "İzleniyor",
+  "Earned, 24h": "Kazanç, 24 sa",
+  "Best position": "En iyi pozisyon",
+  "You earned {amount} today.": "Bugün {amount} kazandın.",
+  "{subject} is closest to your alert at {hf}.": "{subject}, {hf} ile uyarına en yakın pozisyon.",
 }
 
 export default dict

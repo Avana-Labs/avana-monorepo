@@ -878,10 +878,10 @@ export function MarketFiltersBar({
   )
 
   return (
-    // One render for every width: phones and tablets stack a full-width search over a
-    // horizontally scrolling rail of pills; lg+ puts the pills left and the search right.
+    // One render for every width: phones show the search and a Filters button; from sm up it is one line, the pills
+    // left and How it works + the search right, the search taking only the room left (Josue, 22 Dec: never two rows).
     <div
-      className={cn("flex w-full flex-col gap-3 lg:flex-row lg:items-center", className)}
+      className={cn("flex w-full flex-col gap-3 sm:flex-row sm:items-center", className)}
       data-testid="market-filters"
     >
       {/* Below lg the pills stay on one line, whole, and scroll sideways (edge to edge of a phone's screen); each
@@ -890,7 +890,7 @@ export function MarketFiltersBar({
         ref={rail.ref}
         data-fade={rail.fade}
         className={cn(
-          "flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1 max-sm:hidden [scrollbar-width:none] md:gap-2.5 lg:flex-wrap lg:overflow-visible lg:pb-0 [&::-webkit-scrollbar]:hidden",
+          "flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1 max-sm:hidden sm:flex-none lg:flex-1 [scrollbar-width:none] md:gap-2.5 lg:flex-wrap lg:overflow-visible lg:pb-0 [&::-webkit-scrollbar]:hidden",
           FILTER_RAIL_BLEED_CLASS,
           PHONE_HIDDEN_PILLS_CLASS,
           RAIL_FADE_CLASS.lg,
@@ -914,13 +914,13 @@ export function MarketFiltersBar({
         onChainsChange={set("chains")}
         footer={trailing}
       />
-      <div className="order-first flex w-full items-center gap-2 lg:order-none lg:w-auto lg:shrink-0">
+      <div className="order-first flex w-full items-center gap-2 sm:order-none sm:w-auto sm:min-w-0 sm:flex-1 sm:justify-end lg:flex-none lg:shrink-0">
         {trailing ? <span className="contents max-sm:hidden">{trailing}</span> : null}
         <PageSearch
           value={search}
           onChange={onSearchChange}
           placeholder={searchPlaceholder}
-          className="w-full min-w-0 lg:w-[260px] xl:w-[300px]"
+          className="w-full min-w-0 sm:max-w-[260px] lg:w-[260px] xl:w-[300px] xl:max-w-[300px]"
         />
         {/* Phones: one row, the search and this toggle; network, Markets, Assets and How it works sit in its sheet. */}
         <button

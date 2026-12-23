@@ -24,6 +24,7 @@ import {
   type AskAISentImage,
 } from "./ask-ai-attachments"
 import { formatDate } from "@/app/lib/format"
+import { playDistortionWave } from "@/app/lib/motion/distortion-wave"
 import { ASK_AI_CONFIG } from "@/convex/lib/askAI/config"
 import { Chart } from "@/components/elements/chart"
 import { ErrorState } from "@/components/elements/error-state"
@@ -521,6 +522,7 @@ export function Composer({
       images = attachments.takeReady()
     })
     submittingRef.current = false
+    void playDistortionWave(textareaRef.current?.form?.querySelector('button[type="submit"]') ?? textareaRef.current)
     void (images.length ? onSend(prompt, images) : onSend(prompt))
   }
   const attachDisabled = disabled

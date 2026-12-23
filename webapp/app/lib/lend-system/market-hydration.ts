@@ -33,6 +33,8 @@ export type LendConvexSnapshot = {
   availableUsd: number
   utilizationPct: number
   supplyApyPct: number
+  /** The part of `supplyApyPct` borrowers' collateral risk premiums pay (the Sandbox ledger states it; a chain row does not). */
+  riskPremiumApyPct?: number
   borrowAprPct?: number
 }
 
@@ -64,6 +66,7 @@ export function lendMarketFromSnapshot(row: LendConvexSnapshot, rank: number, no
     asset: { symbol, name: marketTokenName(symbol, snap.name), priceUsd: price },
     assetPriceUsd: price,
     supplyApy,
+    ...(finite(snap.riskPremiumApyPct) !== undefined ? { riskPremiumApy: snap.riskPremiumApyPct! / 100 } : {}),
     rewardsApy,
     totalApy: supplyApy + rewardsApy,
     totalSupplied: snap.suppliedUsd / price,

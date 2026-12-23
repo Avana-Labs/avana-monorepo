@@ -593,7 +593,9 @@ export const generateTurn = internalAction({
         const args = priceChartArgsFromPrompt(turn.prompt)
         if (args) {
           const chart = await loadPriceChart(ctx, args)
-          const first = chart.widget?.series[0]
+          // One pill per provider that actually served a series, as the chart footer names them (a DefiLlama or
+          // stored-close chart never reads "CoinGecko price history").
+          const chartSources = [...new Map((chart.widget?.series ?? []).map((series) => [series.source || "CoinGecko", series])).entries()]
           prefetched = {
             toolName: "price_chart",
             payload: chart.widget,
@@ -601,9 +603,13 @@ export const generateTurn = internalAction({
               ? { ...chart.summary, ...(chart.unavailable.length ? { unavailable: chart.unavailable } : {}) }
               : { unavailable: chart.unavailable, message: "No price history could be read right now." },
             widgets: chart.widget ? [chart.widget] : [],
-            sources: first
-              ? [{ domain: "coingecko.com", title: "CoinGecko price history", locator: "", url: `https://www.coingecko.com/en/coins/${first.coingeckoId}`, kind: "market" }]
-              : [],
+            sources: chartSources.map(([source, series]) =>
+              source === "DefiLlama"
+                ? { domain: "defillama.com", title: "DefiLlama price history", locator: "", url: "https://defillama.com/", kind: "market" }
+                : source === "Avana"
+                  ? { domain: "avana", title: "Avana price history", locator: "", kind: "market" }
+                  : { domain: "coingecko.com", title: `${source} price history`, locator: "", url: `https://www.coingecko.com/en/coins/${series.coingeckoId}`, kind: "market" },
+            ),
             guidance: chart.widget
               ? "The price chart is shown under the reply. In one or two sentences give each token's move over the range: the last price, the change in percent, and the low and high. Never list the points. If unavailable names a token, say its history could not be read right now."
               : "No chart could be drawn: say in one sentence that the price history is not available right now and that they can try again in a minute.",

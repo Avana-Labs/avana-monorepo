@@ -23,6 +23,8 @@ export type LendMarket = {
   /** The asset's USD price; NaN when the price snapshot has none (USD values derived from it then read "—"). */
   assetPriceUsd: number
   supplyApy: number
+  /** What borrowers' collateral risk premiums add to `supplyApy` (0..1), where the snapshot states it (the Sandbox). */
+  riskPremiumApy?: number
   rewardsApy: number
   totalApy: number
   totalSupplied: number

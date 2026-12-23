@@ -139,10 +139,18 @@ describe("the stress test card (22 Dec localhost)", () => {
         shocks: [{ symbol: "ETH", changePct: -20 }],
         lowestHealthFactorBefore: 1.8,
         lowestHealthFactorAfter: 1.8,
-        positions: [{ where: "Blue-chip Loop · ETH / GHO", exposed: true, healthFactorBefore: 2.43, healthFactorAfter: 2.2, collateralUsd: 30_000, collateralAfterUsd: 26_900 }],
+        positions: [{ where: "ETH / GHO · Blue-chip Loop", exposed: true, healthFactorBefore: 2.43, healthFactorAfter: 2.2, collateralUsd: 32_000, collateralAfterUsd: 29_900 }],
       },
     })!
     expect(card.metrics?.find((metric) => metric.label === "Lowest health factor")).toMatchObject({ value: "1.80" })
     expect(card.rows?.[0]?.cells[1]).toBe("2.43 → 2.20")
+    // The pair leads and draws its icons; both collateral figures keep one decimal ("$32K" beside "$29.9K", 22 Dec QA).
+    expect(card.rows?.[0]?.icons).toEqual(["ETH", "GHO"])
+    expect(card.rows?.[0]?.cells[2]).toBe("$32.0K → $29.9K")
+  })
+
+  it("writes every rate with two decimals, as the pages do", () => {
+    const card = buildFinancialCard("market", { markets: [{ symbol: "USDC", supplyApyPct: 4.8, tvlUsd: 1_000_000 }], providerData: [] })!
+    expect(card.rows?.[0]?.cells[1]).toBe("4.80% supply")
   })
 })

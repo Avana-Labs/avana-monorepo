@@ -36,6 +36,8 @@ const dict: TranslationDictionary = {
   "{count} left today": "متبقٍ اليوم: {count}",
   "None left today": "لم يتبقَّ شيء اليوم",
   "{count} messages left today": "الرسائل المتبقية اليوم: {count}",
+  "{count} message left": "الرسائل المتبقية: {count}",
+  "{count} messages left": "الرسائل المتبقية: {count}",
   "Messages reset at {time}": "تتجدد الرسائل في {time}",
   "Only PNG, JPEG, WebP or GIF images": "صور PNG أو JPEG أو WebP أو GIF فقط",
   "Upload failed. Remove it and try again.": "فشل الرفع. أزلها وحاول مرة أخرى.",
@@ -2790,6 +2792,13 @@ const dict: TranslationDictionary = {
   "What this market's Loop Spoke can still draw: its draw cap minus its borrowed.": "ما يمكن لـ Loop Spoke الخاص بهذا السوق سحبه بعد: حد السحب ناقص ما اقترضه.",
   "Looped": "في الحلقات",
   "Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}": "المهام {quests} · الإحالة {referral} · الرسوم المدفوعة {fees} · العضوية {tenure}",
+  "Summary": "الملخص",
+  "Today": "اليوم",
+  "Watching": "قيد المتابعة",
+  "Earned, 24h": "الأرباح، 24 س",
+  "Best position": "أفضل مركز",
+  "You earned {amount} today.": "ربحت {amount} اليوم.",
+  "{subject} is closest to your alert at {hf}.": "{subject} هو الأقرب إلى تنبيهك عند {hf}.",
 }
 
 export default dict
