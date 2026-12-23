@@ -1,7 +1,6 @@
 "use client"
 
 import { formatPercent } from "@/app/lib/format"
-import { riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import Image from "next/image"
 import Link from "next/link"
 import { TokenIcon } from "@/app/components/token-icon"
@@ -44,7 +43,6 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
         )
       : shown.suppliedUsd
   const apy = Number.isFinite(shown.supplyApyPct) ? formatPercent(shown.supplyApyPct) : "—"
-  const premium = riskPremiumLabel(shown.riskPremiumApyPct)
   const depositHref = actionPagePath("lend", "deposit", { market: gho.marketId })
 
   return (
@@ -94,13 +92,9 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
             <div>
               <dt className={STAT_LABEL_CLASS}>{t("APY")}</dt>
               <dd className={cn("mt-1 text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
+                {/* The APY alone: the green risk-premium "+X%" stays on the table's rows and the detail page (Josue,
+                    23 Dec 2026). */}
                 {apy}
-                {/* The Earn row's green "+X%": what borrowers' risk premiums add on top of the APY. */}
-                {premium ? (
-                  <span className="ms-1.5 text-[13px] tabular-nums text-success" data-testid="risk-premium-label">
-                    {premium}
-                  </span>
-                ) : null}
               </dd>
             </div>
             <div className="min-w-0">

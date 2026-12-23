@@ -28,11 +28,14 @@ describe("Featured GHO card", () => {
   })
 
   it("shows the APY, the GHO deposited and a Deposit link to the GHO supply action", () => {
-    const { getByText, getAllByRole, getByLabelText } = render(
-      <FeaturedGhoCard gho={{ marketId: "gho-b", supplyApyPct: 4, suppliedUsd: 2_500_000 }} />,
+    const { getByText, getAllByRole, getByLabelText, queryByTestId, queryByText } = render(
+      <FeaturedGhoCard gho={{ marketId: "gho-b", supplyApyPct: 4, suppliedUsd: 2_500_000, riskPremiumApyPct: 0.55 }} />,
     )
     expect(getByLabelText("GHO Savings")).toBeTruthy()
     expect(getByText("4.00%")).toBeTruthy()
+    // The APY alone: the green premium stays on the table's rows and the detail page (Josue, 23 Dec 2026).
+    expect(queryByTestId("risk-premium-label")).toBeNull()
+    expect(queryByText("+0.55%")).toBeNull()
     // The card's own button from lg; below it the pinned bottom bar's (the phone rule: no buttons in cards).
     const links = getAllByRole("link", { name: "Deposit" })
     expect(links).toHaveLength(2)
