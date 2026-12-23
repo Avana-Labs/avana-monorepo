@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { memo, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react"
+import { memo, useMemo, type ReactNode } from "react"
 import { isAddress } from "viem"
 import { HIGHLIGHT_CARD_CLASS, PANEL_SURFACE_CLASS, PANEL_TILE_CLASS } from "@/app/components/card-surface-tokens"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
@@ -45,10 +45,6 @@ import {
 import { useDepositableTokens } from "./use-depositable-tokens"
 import { usePricesLive } from "./use-live-prices"
 import { useSteadyFigures } from "./use-steady-figures"
-import { SANDBOX_STARTER_CARDS } from "./for-you-starter"
-import { hasSandboxSession } from "@/app/lib/sandbox-session-key"
-
-const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect
 
 const RETURN_HREF = "/portfolio"
 
@@ -229,7 +225,7 @@ function isFaucetNetwork(mode: NetworkModeId | null): boolean {
 // cards, for every wallet: one per product where it has a market worth offering, then filled from the fallbacks
 // (`forYouFallbacks`). Phones swipe them as Learn's cards; from md, three across.
 // Memoised, as the rail and Learn are: the page renders for every part of its figures that loads.
-export const ForYouSection = memo(function ForYouSection() {
+export const ForYouSection = memo(function ForYouSection({ ready = true }: { ready?: boolean }) {
   const { t } = useTranslation()
   const { offers, loading, wallet } = useForYouOffers()
   const live = useMemo(() => {
@@ -244,23 +240,16 @@ export const ForYouSection = memo(function ForYouSection() {
   const mode = useNetworkMode()
   const { walletId } = useAvanaIdentity()
   const latest = useMemo(() => ({ cards: live }), [live])
-  const shown = useSteadyFigures(`for-you:${mode ?? "none"}:${walletId}`, latest, !loading, {
+  // `ready`: the hero's own signal (usePortfolioFigures). The cards drew from their reads while the hero still waited,
+  // so a refresh showed one set, then another ("Lowest borrow rate", then "Your cbETH/ETH LP"; Josue, 23 Dec): they
+  // now draw once, with the hero, from the same settled figures.
+  const shown = useSteadyFigures(`for-you:${mode ?? "none"}:${walletId}`, latest, !loading && ready, {
     // The Sandbox's wallet is the tab's own: another tab's cards would name balances this one does not hold.
     keepCopy: mode !== null && mode !== "sandbox",
   })
-  // A fresh Sandbox tab's cards are known before its engine starts: the server draws the starter wallet's, so a phone's
-  // largest picture is in the first HTML. A tab that already holds a session drops them before the first paint and
-  // waits for its own.
-  const [ownSession, setOwnSession] = useState(false)
-  useIsomorphicLayoutEffect(() => {
-    if (mode === "sandbox" && hasSandboxSession()) setOwnSession(true)
-  }, [mode])
-  const starter = mode === "sandbox" && !ownSession ? SANDBOX_STARTER_CARDS : null
-  const liveCards = Array.isArray(shown?.cards) && shown.cards.length > 0 ? shown.cards : null
-  const cards = liveCards ?? starter
-  // The starter cards know which token the wallet holds but not how much: its amount follows the price at the claim
-  // ("59.7349 AAVE" read, then "61.1915 AAVE"), so it is a bar until the wallet's own cards are in.
-  const provisional = liveCards === null
+  // No stand-in cards: the Sandbox's starter picks were drawn first and then swapped for the wallet's own (7.56% AAVE,
+  // then 5.05% GHO; Josue, 23 Dec: "it just keeps changing"). The grey frame holds until the real three are in.
+  const cards = Array.isArray(shown?.cards) && shown.cards.length > 0 ? shown.cards : null
 
   return (
     // 21 Dec (Josue): no title and no "Show more"; the three cards sit in one gray panel, loading or not, so first paint
@@ -275,7 +264,7 @@ export const ForYouSection = memo(function ForYouSection() {
             ))
           : cards.map((card) => (
               <li key={forYouCardTopic(card)} className={SLOT_CLASS}>
-                <ForYouCardView card={card} provisional={provisional} />
+                <ForYouCardView card={card} />
               </li>
             ))}
       </ul>
@@ -495,19 +484,11 @@ function cardView(card: ForYouCard, t: (key: string) => string, showAmounts: boo
  * faded into the top-right corner, then at the foot the market's 32px logo beside its name over why it suits the
  * wallet, whole (they wrap, never cut: S7-75). The whole card opens the action, and its link says which ("Deposit AAVE, 7.60% Supply APY").
  */
-function ForYouCardView({ card, provisional = false }: { card: ForYouCard; provisional?: boolean }) {
+function ForYouCardView({ card }: { card: ForYouCard }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const view = cardView(card, t, showDollarAmounts)
-  const heldToken = card.kind === "offer" && card.offer.held?.kind === "token" ? card.offer.held : null
-  const reason: ReactNode =
-    provisional && heldToken ? (
-      <PendingHoldsText t={t} symbol={heldToken.symbol} />
-    ) : view.shortReason ? (
-      <FitText text={view.reason} short={view.shortReason} />
-    ) : (
-      view.reason
-    )
+  const reason: ReactNode = view.shortReason ? <FitText text={view.reason} short={view.shortReason} /> : view.reason
   const ariaLabel =
     card.kind === "offer"
       ? `${view.action} ${view.name}, ${view.figure} ${view.label}`
@@ -536,23 +517,6 @@ function ForYouCardView({ card, provisional = false }: { card: ForYouCard; provi
         </div>
       </Link>
     </article>
-  )
-}
-
-/** "You hold ▭ AAVE": the sentence with a bar where the amount goes, until the wallet's own balance is read. */
-function PendingHoldsText({ t, symbol }: { t: (key: string) => string; symbol: string }) {
-  const [before, after = ""] = t("You hold {amount} {symbol}").split("{amount}")
-  return (
-    <>
-      {before.replace("{symbol}", symbol)}
-      {/* A span, not Skeleton's div: it sits inside the reason's paragraph. */}
-      <span
-        aria-hidden
-        data-testid="for-you-amount-pending"
-        className="skeleton-shimmer inline-block h-3 w-10 rounded-xs align-[-1px]"
-      />
-      {after.replace("{symbol}", symbol)}
-    </>
   )
 }
 

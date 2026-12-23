@@ -338,33 +338,23 @@ describe("For you", () => {
     }
   })
 
-  // S7-96 (Josue): every visit waited for the slowest read before a card showed.
-  // Portfolio's phone painted its largest picture at 5 s, after the in-tab engine started: a fresh Sandbox tab draws the
-  // starter wallet's cards from the first HTML, and a tab with its own session waits for its own.
-  it("draws a fresh Sandbox tab's starter cards before its data is in, and never over a tab's own session", async () => {
+  // Josue, 23 Dec ("it just keeps changing"): a refresh drew the Sandbox's starter picks (7.56% AAVE), then a half-read
+  // set ("Lowest borrow rate"), then the wallet's own. The cards draw once, with the hero, and never a stand-in.
+  it("shows the grey frame until the hero is ready, then the wallet's own cards, with no stand-in set before them", async () => {
     const { renderToString } = await import("react-dom/server")
     state.mode = "sandbox"
     state.loading = true
-    const html = renderToString(<ForYouSection />)
-    expect(html).not.toContain("for-you-card-skeleton")
-    expect(html).toContain('data-product="lend"')
-    render(<ForYouSection />)
-    expect(cards().map((card) => card.getAttribute("data-product"))).toEqual(["lend", "borrow", "loop"])
-    cleanup()
-    window.sessionStorage.setItem("avana.sandbox.session.v1", "{}")
+    expect(renderToString(<ForYouSection />)).toContain("for-you-card-skeleton")
     render(<ForYouSection />)
     expect(screen.getAllByTestId("for-you-card-skeleton")).toHaveLength(3)
-    window.sessionStorage.clear()
-  })
-
-  // Audit 22 Dec: the starter card read "You hold 59.7349 AAVE", then the wallet's own "61.1915 AAVE".
-  it("draws the starter card's held amount as a bar, never the seed's number", () => {
-    state.mode = "sandbox"
-    state.loading = true
-    render(<ForYouSection />)
-    expect(cardOf("lend")).toHaveTextContent(/^.*You hold\s+AAVE/)
-    expect(cardOf("lend")!.textContent).not.toMatch(/\d+\.\d{3,} AAVE/)
-    expect(cardOf("lend")!.querySelector("[data-testid=for-you-amount-pending]")).not.toBeNull()
+    cleanup()
+    state.loading = false
+    render(<ForYouSection ready={false} />)
+    expect(screen.getAllByTestId("for-you-card-skeleton")).toHaveLength(3)
+    cleanup()
+    render(<ForYouSection ready />)
+    expect(screen.queryAllByTestId("for-you-card-skeleton")).toHaveLength(0)
+    expect(cards()).toHaveLength(3)
   })
 
   it("waits for the live prices before it draws a wallet's own cards", () => {

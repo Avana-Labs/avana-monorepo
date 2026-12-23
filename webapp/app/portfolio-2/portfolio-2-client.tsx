@@ -114,7 +114,8 @@ export function Portfolio2Client() {
         <div className="min-w-0 space-y-8 lg:col-start-1 lg:row-start-1">
           <PortfolioHero figures={figures} history={history} historyPending={historyPending} figuresPending={figuresPending} />
           <div aria-hidden className="border-t border-border/90" data-testid="portfolio2-divider" />
-          <ForYouSection />
+          {/* The cards draw with the hero, from the same settled figures, never a set before it. */}
+          <ForYouSection ready={!figuresPending} />
           <div aria-hidden className="border-t border-border/90" data-testid="portfolio2-divider" />
 
           <section>
