@@ -120,7 +120,7 @@ export function AskAILoadingBody() {
   return (
     <main data-testid="ask-ai-loading-body" aria-label="Loading Ask AI" aria-busy className={ASK_AI_MAIN_CLASS}>
       {/* From lg the chat list sits on the left, as the live page draws it: its rows, then the recent chats in grey (B1d). */}
-      <aside aria-hidden className="hidden w-[260px] shrink-0 flex-col gap-0.5 bg-muted/20 p-3 xl:flex">
+      <aside aria-hidden className="hidden w-[260px] shrink-0 flex-col gap-0.5 bg-muted/20 p-3 min-[1440px]:flex">
         <div className={SKELETON_NAV_ROW}>
           <Plus className={SKELETON_NAV_ICON} />
           New chat
@@ -220,7 +220,7 @@ export function AskAILoadingBody() {
         </div>
       </section>
       {/* The right panel's place and sections (Environment, Settings, Your positions), in grey until they load. */}
-      <aside aria-hidden className="relative flex w-[320px] shrink-0 flex-col gap-5 border-l border-border/40 px-5 pt-6 max-xl:hidden">
+      <aside aria-hidden className="relative flex w-[320px] shrink-0 flex-col gap-5 border-l border-border/40 px-5 pt-6 max-[1439px]:hidden">
         {[4, 3, 5].map((rows, section) => (
           <div key={section} className="space-y-4">
             <Skeleton className="h-3.5 w-24" />

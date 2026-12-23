@@ -24,7 +24,15 @@ import {
   type AskAIModelTier,
 } from "./lib/askAI/domainGate"
 import { loopProposal, pledgeAnswer, type PledgedLp, type UnpledgedLp } from "./lib/askAI/pledge"
-import { actionAskFromPrompt, actionAskInClauses, normalizeAskAIPrompt, resolveActionAsk, withAutoRun } from "./lib/askAI/actionIntent"
+import {
+  actionAskFromPrompt,
+  actionAskInClauses,
+  isChoiceReply,
+  normalizeAskAIPrompt,
+  pickChoice,
+  resolveActionAsk,
+  type ActionAsk,
+} from "./lib/askAI/actionIntent"
 import { loadPriceChart, priceChartArgsFromPrompt } from "./lib/askAI/priceChart"
 import { isValidPriceChartWidget, type AskAiWidget } from "./lib/askAI/widgets"
 import type { AskAiRun } from "./lib/askAI/modeRun"
@@ -649,7 +657,23 @@ export const generateTurn = internalAction({
     // SERVER-SIDE from the prompt, never a client arg, so a simple price question cannot be
     // coerced into loading every tool.
     // The wallet's own choices then pin the tier or drop the Aave tools; they never add tools.
-    const route = applyAskAITurnPreferences(routeAskAITurn(turn.prompt), { model: turn.model, aaveData: turn.aaveData })
+    // "The EURC one" right after a card asked "which one?": the same request, on the position they picked (23 Dec).
+    let pickedAsk: ActionAsk | null = null
+    let pickedFrom: string | null = null
+    if (isChoiceReply(turn.prompt) && !actionAskFromPrompt(normalizeAskAIPrompt(turn.prompt))) {
+      const previous = await ctx.runQuery(internal.askAITools.previousPromptForTurn, { turnId: turn.turnId })
+      const previousAsk = previous ? actionAskFromPrompt(normalizeAskAIPrompt(previous)) : null
+      if (previous && previousAsk) {
+        const targets = await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId })
+        const before = resolveActionAsk(previousAsk, targets.snapshot)
+        const pick = before.kind === "card" && before.choices ? pickChoice(turn.prompt, before.choices) : null
+        if (pick) {
+          pickedAsk = { ...previousAsk, pick }
+          pickedFrom = previous
+        }
+      }
+    }
+    const route = applyAskAITurnPreferences(routeAskAITurn(pickedFrom ?? turn.prompt), { model: turn.model, aaveData: turn.aaveData })
     const { model: turnModel } = ASK_AI_AGENTS[route.modelTier]
     let prefetched: PrefetchedTurnData | undefined
     // Data for a turn whose tool still runs (a pledge that points back at the chat).
@@ -709,7 +733,8 @@ export const generateTurn = internalAction({
         : undefined
     // The question as it was routed (common typos fixed), so a card is found for the request the route saw.
     const asked = normalizeAskAIPrompt(turn.prompt)
-    const actionAsk = route.tools.includes("propose_action") || route.tools.includes("propose_swap") ? actionAskFromPrompt(asked) : null
+    const actionAsk =
+      pickedAsk ?? (route.tools.includes("propose_action") || route.tools.includes("propose_swap") ? actionAskFromPrompt(asked) : null)
     try {
       if (route.tools.includes("price_chart")) {
         // The tokens and range are read from the question, so the chart costs one model call. A question naming no
@@ -933,13 +958,21 @@ export const generateTurn = internalAction({
           prefetched = {
             toolName: resolved.proposal.type === "swap" ? "propose_swap" : "propose_action",
             financialKind: resolved.proposal.type === "swap" ? "swap" : "action",
-            payload: withAutoRun(resolved.proposal, turn.turnId),
+            // Never runs by itself (Josue, 23 Dec): the card waits for the asker's "yes".
+            payload: resolved.proposal,
             modelContext: resolved.shown,
-            guidance: !resolved.proposal.amount
-              ? "The card below is prefilled from this data. Say in one short sentence what it does (the action, the token, and the position or market it acts on), that they enter the amount on the card and that their wallet confirms it."
-              : turn.sandbox
-                ? "The card below is prefilled from this data, in the Sandbox: simulated, with no wallet. Say in one short sentence what it does: the action, the amount and token, and the position or market it acts on. Never mention a wallet, reviewing or confirming: the Sandbox has no wallet and the card carries it out."
-                : "The card below is filled in and opens their wallet now. Say in one short sentence what it does (the action, the amount and token, and the position or market it acts on), and that their wallet asks them to confirm: on a real network Ask AI never confirms for them.",
+            guidance: [
+              "The card below is prefilled from this data and has not run. In one or two short sentences say what it is set to do: the action, the token and amount, and the position, market or pool it acts on.",
+              resolved.choices
+                ? `More than one of their positions fits (choices): ask which one they mean, naming each choice, and say the card is set to ${resolved.choices[0]} for now and that they can switch it on the card.`
+                : "",
+              !resolved.proposal.amount ? "Ask how much: they say it or enter it on the card." : "",
+              turn.sandbox
+                ? "End with: once it looks right, they say or type yes and it runs. It is the Sandbox: simulated, no wallet, so never mention a wallet."
+                : "End with: once it looks right, they say yes and their wallet asks them to confirm; on a real network Ask AI never confirms for them.",
+            ]
+              .filter(Boolean)
+              .join(" "),
           }
         else if (resolved.kind === "none")
           prefetched = {

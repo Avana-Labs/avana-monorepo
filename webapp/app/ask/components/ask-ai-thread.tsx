@@ -938,6 +938,14 @@ export function AskAIThread({
     setShowScrollToLatest(false)
   }, [])
 
+  // Sending always brings the thread back to the bottom: an action card that scrolled itself into view had left the
+  // thread unstuck, and the next answer arrived below the fold (23 Dec).
+  const send = (prompt: string, images?: AskAISentImage[]) => {
+    stickToBottomRef.current = true
+    setShowScrollToLatest(false)
+    return images ? onSend(prompt, images) : onSend(prompt)
+  }
+
   useLayoutEffect(() => {
     if (!stickToBottomRef.current) return
     const frame = requestAnimationFrame(() => scrollToLatest(false))
@@ -1108,7 +1116,7 @@ export function AskAIThread({
                         thinkingSince={messages[index - 1]?.createdAt?.getTime()}
                         onFollowUp={
                           message === messages.at(-1) && !runningPrompt && messagesRemaining !== 0
-                            ? (prompt) => void onSend(prompt)
+                            ? (prompt) => void send(prompt)
                             : undefined
                         }
                       />
@@ -1151,7 +1159,7 @@ export function AskAIThread({
                   setHoveredPrompt(null)
                   setDraft(next)
                 }}
-                onSend={onSend}
+                onSend={send}
                 onCancel={onCancelRunning}
                 resetsAt={quotaResetsAt}
                 compact={!isEmpty}

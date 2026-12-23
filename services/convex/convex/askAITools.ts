@@ -548,6 +548,23 @@ export const actionTargetsForTurn = internalQuery({
   },
 })
 
+/**
+ * The question asked just before this one in the same chat, when it was answered in the last 15 minutes: a short reply
+ * ("the EURC one") may be the answer to that answer's "which one?" (lib/askAI/actionIntent.ts pickChoice).
+ */
+export const previousPromptForTurn = internalQuery({
+  args: { turnId: v.id("askAITurns") },
+  handler: async (ctx, { turnId }): Promise<string | null> => {
+    const turn = await readRunningTurn(ctx, turnId)
+    const previous = await ctx.db
+      .query("askAITurns")
+      .withIndex("by_thread_status_created", (q) => q.eq("threadId", turn.threadId).eq("status", "complete").lt("createdAt", turn.createdAt))
+      .order("desc")
+      .first()
+    return previous && turn.createdAt - previous.createdAt < 15 * 60 * 1000 ? previous.prompt : null
+  },
+})
+
 const chartRange = v.union(v.literal("1D"), v.literal("7D"), v.literal("30D"), v.literal("90D"), v.literal("1Y"))
 const chartPoints = v.array(v.object({ t: v.number(), v: v.number() }))
 

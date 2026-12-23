@@ -179,7 +179,7 @@ export function userImageUrls(parts: unknown): string[] {
 // Lane B persists these; Lane C only reads them and never fabricates fields
 // that are absent.
 /** From this width both side panels start open; narrower, they wait for their toggles. */
-const ASK_AI_PANELS_OPEN_QUERY = "(min-width: 1280px)"
+const ASK_AI_PANELS_OPEN_QUERY = "(min-width: 1440px)"
 
 type PersistedRichParts = {
   tool?: { name: string; query: string; request: string; result: string }
@@ -935,7 +935,8 @@ export function AskAIPageClient({
   // This component mounts only after hydration, so initialize the desktop
   // sidebar from the real viewport immediately. Starting at false and opening it
   // in an effect shifted the body skeleton sideways during the final handoff.
-  // Both side panels start open only from 1280px: narrower, they left the chat a thin column (Josue, 23 Dec). Below
+  // Both side panels start open only from 1440px: narrower, they left the chat a thin column (Josue, 23 Dec, at 1024
+  // and again at 1280). Below
   // that each opens from its own toggle in the header, and pushes the chat over.
   const [threadsOpen, setThreadsOpen] = useState(() =>
     typeof window !== "undefined" && typeof window.matchMedia === "function"
