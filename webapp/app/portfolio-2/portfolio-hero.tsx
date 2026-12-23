@@ -221,9 +221,14 @@ export function PortfolioHero({
           controlsOverChart
           asideTitle={
             <h1 className={`mb-1.5 ${SECTION_TITLE_CLASS}`} data-testid="portfolio2-greeting">
-              {/* The greeting's own words laid out under the bar, so it takes their exact size. */}
-              {greetingPending ? (
-                <SkeletonText>{t("Good afternoon")}</SkeletonText>
+              {/* The server does not know the visitor's clock, so until hydration the bar holds no words at all (Josue, 23 Dec:
+                  never "Good afternoon" in the page then "Good morning"); after it, the visitor's own greeting sizes it. */}
+              {greetingPending || !hydrated ? (
+                hydrated ? (
+                  <SkeletonText>{greeting}</SkeletonText>
+                ) : (
+                  <Skeleton className="inline-block h-[0.9em] w-[8em] rounded-xs align-[-0.1em]" />
+                )
               ) : (
                 <FitText text={greeting} short={(guest ? null : shortGreeting(displayName.name, t)) ?? greeting} />
               )}
