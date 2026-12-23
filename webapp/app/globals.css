@@ -1143,8 +1143,17 @@ button,
 /*
  * The app's one bottom sheet (components/ui/sheet.tsx, sheet-drag.tsx): Dialogs, the header's wallet and settings
  * sheets and the phone menu's sheets all use it below md. Rounded top, grey grabber, content 12px in, safe-area
- * padding, and the same spring in and out everywhere; the backdrop fades with it.
+ * padding, and the same spring in and out everywhere; the backdrop fades with it. The motion is set once here (Josue,
+ * 23 Dec: the sheets should "come up nicely", one animation for every sheet): a soft spring curve, 420ms in, 260ms
+ * out, and the drag snaps on the same curve (sheet-drag.tsx SNAP_MS follows --sheet-snap).
  */
+:root {
+  --sheet-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --sheet-enter: 420ms;
+  --sheet-exit: 260ms;
+  --sheet-snap: 320ms;
+}
+
 .app-sheet-handle {
   display: flex;
   height: 1.375rem;
@@ -1174,9 +1183,10 @@ button,
   }
 }
 
+/* A sheet dragged down and let go leaves from where the finger left it (sheet-drag.tsx sets the offset), not from rest. */
 @keyframes app-sheet-out {
   from {
-    transform: translateY(0);
+    transform: translateY(var(--app-sheet-exit-from, 0px));
   }
   to {
     transform: translateY(100%);
@@ -1189,6 +1199,24 @@ button,
   }
   to {
     opacity: 1;
+  }
+}
+
+@keyframes app-sheet-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes app-sheet-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
   }
 }
 
@@ -1255,10 +1283,11 @@ body:has([data-search-dialog][data-state="open"]) [data-site-header] {
     box-shadow: 0 -12px 40px rgba(15, 23, 42, 0.16) !important;
     padding-top: 1.375rem !important;
     padding-bottom: calc(env(safe-area-inset-bottom) + 0.75rem) !important;
+    /* Drag-release snaps (rest and full) and a view's new height (sheet-drag.tsx) ease on the sheets' one curve. */
     transition:
-      transform 320ms cubic-bezier(0.32, 0.72, 0, 1),
-      height 320ms cubic-bezier(0.32, 0.72, 0, 1),
-      max-height 320ms cubic-bezier(0.32, 0.72, 0, 1);
+      transform var(--sheet-snap) var(--sheet-ease),
+      height var(--sheet-snap) var(--sheet-ease),
+      max-height var(--sheet-snap) var(--sheet-ease);
   }
 
   /* A framed sheet (the phone menu's sub-sheets, the wallet sheets) never scrolls itself: its body scrolls in the room
@@ -1278,11 +1307,11 @@ body:has([data-search-dialog][data-state="open"]) [data-site-header] {
   }
 
   .app-sheet[data-state="open"] {
-    animation: app-sheet-in 480ms cubic-bezier(0.32, 0.72, 0, 1);
+    animation: app-sheet-in var(--sheet-enter) var(--sheet-ease);
   }
 
   .app-sheet[data-state="closed"] {
-    animation: app-sheet-out 260ms cubic-bezier(0.4, 0, 1, 1) forwards;
+    animation: app-sheet-out var(--sheet-exit) var(--sheet-ease) forwards;
   }
 
   .app-sheet.app-sheet-dragging {
@@ -1290,17 +1319,41 @@ body:has([data-search-dialog][data-state="open"]) [data-site-header] {
     transition: none;
   }
 
-  /* The wallet sheet is a summary: its last four Activity rows, then "View all activity". */
+  /* The wallet sheet is a summary: its last four Activity rows, then "View activity". */
   .app-sheet [data-account-slot="activity"] ul > li:nth-child(n + 5) {
     display: none;
   }
 
+  /* The backdrop fades in alongside the sheet and out with it. */
   .app-sheet-scrim[data-state="open"] {
-    animation: app-sheet-scrim-in 300ms ease-out;
+    animation: app-sheet-scrim-in var(--sheet-enter) var(--sheet-ease);
   }
 
   .app-sheet-scrim[data-state="closed"] {
-    animation: app-sheet-scrim-out 260ms ease-in forwards;
+    animation: app-sheet-scrim-out var(--sheet-exit) ease-out forwards;
+  }
+}
+
+/* Reduced motion: a sheet does not slide or ease its height; it fades in and out briefly and snaps at once. */
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) {
+  .app-sheet {
+    transition: none;
+  }
+
+  .app-sheet[data-state="open"] {
+    animation: app-sheet-fade-in 160ms ease-out;
+  }
+
+  .app-sheet[data-state="closed"] {
+    animation: app-sheet-fade-out 140ms ease-in forwards;
+  }
+
+  .app-sheet-scrim[data-state="open"] {
+    animation: app-sheet-scrim-in 160ms ease-out;
+  }
+
+  .app-sheet-scrim[data-state="closed"] {
+    animation: app-sheet-scrim-out 140ms ease-in forwards;
   }
 }
 
@@ -1583,9 +1636,9 @@ body:has([data-search-dialog][data-state="open"]) [data-site-header] {
   pointer-events: none;
   background: radial-gradient(
     ellipse closest-side,
-    hsl(var(--brand) / 0.26),
-    hsl(var(--brand) / 0.11) 45%,
-    hsl(var(--brand) / 0.03) 75%,
+    hsl(var(--brand) / 0.19),
+    hsl(var(--brand) / 0.08) 45%,
+    hsl(var(--brand) / 0.025) 75%,
     transparent
   );
   animation: wave-rest-in 500ms ease-out backwards;

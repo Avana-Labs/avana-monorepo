@@ -43,6 +43,7 @@ export function HeaderPanel({
   title,
   labelledBy,
   testId,
+  restMax,
   children,
 }: {
   variant: HeaderPanelVariant
@@ -54,10 +55,12 @@ export function HeaderPanel({
   /** The id of the heading that names the desktop panel. */
   labelledBy: string
   testId: string
+  /** A phone sheet's height cap at rest, over the 60% every sheet has (the "⋯" sheet is taller). */
+  restMax?: string
   children: ReactNode
 }) {
   const { trigger: anchorTrigger, anchor, contentProps } = useHeaderEndAnchor()
-  const sheet = useSheetDrag(() => onOpenChange(false), { open })
+  const sheet = useSheetDrag(() => onOpenChange(false), { open, restMax })
   const sheetTrigger = useRef<HTMLButtonElement | null>(null)
 
   // Another popup opening hides this one in the same frame (globals.css `[data-instant-close]`), and focus stays on the
