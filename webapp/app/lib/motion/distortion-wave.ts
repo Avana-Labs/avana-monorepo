@@ -106,14 +106,15 @@ function overlayHolder(box: Frame): HTMLElement {
 function ringGradient(): string {
   return isDark()
     ? "radial-gradient(circle, transparent 52%, hsl(var(--brand) / 0.26) 60%, hsl(var(--brand) / 0.58) 64%, hsl(var(--brand) / 0.22) 68%, transparent 74%)"
-    : "radial-gradient(circle, hsl(var(--brand) / 0.1) 30%, hsl(var(--brand) / 0.22) 52%, hsl(var(--brand) / 0.6) 59%, hsl(var(--brand) / 1) 64%, hsl(var(--brand) / 0.5) 69%, transparent 76%)"
+    : // Only a little over the 22 Dec ring (Josue, 23 Dec: "just a bit"; the wash inside it had flooded the white page).
+      "radial-gradient(circle, hsl(var(--brand) / 0.06) 30%, hsl(var(--brand) / 0.14) 52%, hsl(var(--brand) / 0.5) 60%, hsl(var(--brand) / 0.92) 64%, hsl(var(--brand) / 0.4) 68%, transparent 74%)"
 }
 
-/** The light pool, pre-blurred in its gradient (no live blur): as strong on white as on dark, where it reads easier. */
+/** The light pool, pre-blurred in its gradient (no live blur): a touch stronger on white than before 23 Dec, never a flood. */
 function poolGradient(): string {
   return isDark()
     ? "radial-gradient(ellipse closest-side, hsl(var(--brand) / 0.38), hsl(var(--brand) / 0.16) 45%, hsl(var(--brand) / 0.05) 75%, transparent)"
-    : "radial-gradient(ellipse closest-side, hsl(var(--brand) / 0.4), hsl(var(--brand) / 0.18) 45%, hsl(var(--brand) / 0.05) 75%, transparent)"
+    : "radial-gradient(ellipse closest-side, hsl(var(--brand) / 0.26), hsl(var(--brand) / 0.11) 45%, hsl(var(--brand) / 0.03) 75%, transparent)"
 }
 
 function poolElement(holder: HTMLElement, x: number, y: number, box: Frame): { el: HTMLElement; width: number; height: number } {
@@ -286,7 +287,7 @@ function edgeGradient(): string {
 function edgeHalo(): string {
   return isDark()
     ? "inset 0 0 28px 3px hsl(var(--brand) / 0.36), inset 0 0 0 1px hsl(var(--brand) / 0.4)"
-    : "inset 0 0 36px 4px hsl(var(--brand) / 0.38), inset 0 0 0 1px hsl(var(--brand) / 0.55)"
+    : "inset 0 0 24px 2px hsl(var(--brand) / 0.26), inset 0 0 0 1px hsl(var(--brand) / 0.4)"
 }
 
 let successRunning: Promise<void> | null = null
@@ -322,8 +323,8 @@ export function playSuccessGlow(surface?: HTMLElement | null): Promise<void> {
       if (!reduced) {
         // A 2px band round the edge (the beam-border mask); the turning light inside it shows only there.
         const band = document.createElement("div")
-        // Thicker on white, where a 2px cyan line was lost (Josue, 23 Dec).
-        const thickness = surface ? 1.5 : isDark() ? 2.5 : 3
+        // A touch thicker than 2px on white, where a 2px cyan line was lost (Josue, 23 Dec), never a heavy frame.
+        const thickness = surface ? 1.5 : 2.5
         band.style.cssText =
           `position:absolute;inset:0;border-radius:inherit;padding:${thickness}px;pointer-events:none;` +
           "-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);" +

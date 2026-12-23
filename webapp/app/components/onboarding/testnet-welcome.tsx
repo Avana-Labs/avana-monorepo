@@ -575,8 +575,9 @@ export function TestnetWelcome({
           className={ONBOARDING_PRIMARY_CLASS}
           disabled={noFaucet || signing}
           onClick={(event) => {
-            // Entering sends the cyan distortion wave out from the button (Josue, 22 Dec).
-            if (!failure) void playDistortionWave(event.currentTarget)
+            // Entering sends the cyan distortion wave out from the button (Josue, 22 Dec). A guest's click opens the wallet
+            // modal instead, and the wave warped the page behind it (Josue, 23 Dec): it plays only when entering.
+            if (!failure && enterLabel === "Enter the testnet") void playDistortionWave(event.currentTarget)
             ;(failure?.signIn && onSignIn ? onSignIn : onEnter)()
           }}
         >
