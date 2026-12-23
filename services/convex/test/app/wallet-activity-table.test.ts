@@ -83,11 +83,10 @@ describe("walletActivity", () => {
     expect(page.filter((row) => row.txHash === tx)).toMatchObject([{ kind: "close", page: { scope: "pool", slug: market.slug } }])
   })
 
-  test("the daily prune removes activity older than 30 days with its logs", async () => {
+  test("activity older than 30 days stays listed: nothing prunes it", async () => {
     const t = harness()
     await seed(t, Date.now() - 31 * 86_400_000)
     await t.mutation(internal.migrations.perWallet.walletActivity, {})
-    expect(await t.mutation(internal.ingest.apply.prune, {})).toMatchObject({ deleted: 1, activityDeleted: 1 })
-    expect((await list(t)).page).toHaveLength(0)
+    expect((await list(t)).page).toHaveLength(1)
   })
 })

@@ -119,7 +119,7 @@ The app builds the transfer with the same function (`lib/fees.ts`), so the amoun
 |---|---|---|
 | `ingestCheckpoints` | `chainId` | `throughBlock`, `throughBlockHash`, `schemaVersion`, `lastPageHash`, `seriesThroughTime`, `updatedAt` |
 | `ingestCheckpointHistory` | `chainId + throughBlock` | One verified checkpoint every 1,000 blocks, with its block hash; the rebuild starting points |
-| `ingestedLogs` | `key` (`chainId:txHash:logIndex`) | The last 30 days of decoded logs with the scope keys each page's feed reads (`hubAssetKey`, `spokeReserveKey`, `marketKey`, `wallet`); older activity is fetched from the export's history endpoint on request |
+| `ingestedLogs` | `key` (`chainId:txHash:logIndex`) | Every decoded log (nothing is pruned) with the scope keys each page's feed reads (`hubAssetKey`, `spokeReserveKey`, `marketKey`, `wallet`) |
 | `accounts` | `chainId + Spoke + proxy` | Wallet ↔ proxy from `UserProxyCreated` |
 | `parameterChanges` | scope, chain, key, time | Changelog rows with previous and current values, from configuration events |
 | `listingOperations`, `poolBackfills` | operation; pool | Listing metadata state; pool-history progress |
@@ -154,7 +154,7 @@ The export serves only finalized blocks, so a rebuild means something outside no
 
 1. Ingestion of that chain stops and an error is logged for engineering.
 2. Convex walks `ingestCheckpointHistory` back to the newest checkpoint whose block hash still matches its own RPC.
-3. In bounded mutations (`ingest/apply.rewind`) it deletes `ingestedLogs`, changelog and account rows above that checkpoint, then sets the checkpoint to it.
+3. In bounded mutations (`ingest/apply.rewind`) it deletes `ingestedLogs`, changelog and account rows above that checkpoint, and undoes what the import derived from each log (its notification, quest and fee points, supply volume, first sign and referral activation: `lib/rewindDerived.ts`), then sets the checkpoint to it.
 4. The pull resumes from there and rebuilds the rows from the export.
 
 <a id="rebuild"></a>A new `schemaVersion` rebuilds from block 0 into fresh tables and switches the views when the new tables reach the old checkpoint. A new series schema version (`SERIES_SCHEMA_VERSION`, recorded as `ingestCheckpoints.seriesSchemaVersion`) resets the series cursor: the next pull re-imports every closed bucket and replaces each stored live row.
@@ -186,7 +186,7 @@ The web app's faucet (`webapp/app/lib/faucet`) keeps its grants in `faucetGrants
 
 `wallet.live.accounts` reads the signed-in wallet's accounts at the head over Convex's RPC: each market's account from its integration's `AaveAdapter.accountOf` (one per wallet and market), then the market Spoke's `getUserAccountData` and each debt reserve's `getUserTotalDebt`. Live reads allow 30 requests per minute per wallet and history allows 20. `wallet.backfill.run` requires the same wallet session and has a separate budget of one run per minute. These three actions check the authenticated wallet before charging its budget.
 
-`wallet.activity.listForWallet` pages through the wallet's logs of the last 30 days (`ingestedLogs.by_wallet`, exact cursor) as dashboard rows, each with the page it belongs to and an explorer link; `wallet/history:older` serves anything older, and with `rows` also returns that page as dashboard rows: decoded as the import decodes logs, without the events Convex still holds, dated by their block's time (read from Convex's RPC by block hash once and kept in `blockTimestamps`) and with the token amount but no USD value. `deployments.explorers` returns each chain's explorer for links the app builds itself.
+`wallet.activity.listForWallet` pages through the wallet's logs (`ingestedLogs.by_wallet`, exact cursor) as dashboard rows, each with the page it belongs to and an explorer link; `wallet/history:older` serves anything older, and with `rows` also returns that page as dashboard rows: decoded as the import decodes logs, without the events Convex still holds, dated by their block's time (read from Convex's RPC by block hash once and kept in `blockTimestamps`) and with the token amount but no USD value. `deployments.explorers` returns each chain's explorer for links the app builds itself.
 
 ## Configuration
 

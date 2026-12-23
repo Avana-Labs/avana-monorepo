@@ -58,7 +58,7 @@ export const ALSO_QUESTS_OF_INTENT_KIND: Readonly<Record<string, readonly string
 
 /** Lend supply that completes the volume quest, in USD. */
 export const SUPPLY_QUEST_USD = 500;
-const SUPPLY_QUEST_ID = "supply-500-lend";
+export const SUPPLY_QUEST_ID = "supply-500-lend";
 
 export const TENURE_POINTS_PER_PERIOD = 100;
 export const TENURE_PERIOD_DAYS = 30;

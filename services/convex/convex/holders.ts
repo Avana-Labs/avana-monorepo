@@ -16,7 +16,7 @@
 //   reserve's `shareTotals`, never every holder. A scope over several reserves (Lend reserves, Loop bands) counts a
 //   wallet in two of them once while they hold `COUNT_SCAN` holders or fewer together, and once per reserve past that.
 //
-//   holders.rebuildFromLogs({ chainId, cursor? })  internal: replays the stored logs (30 days) into the ledger, for a
+//   holders.rebuildFromLogs({ chainId, cursor? })  internal: replays the stored logs into the ledger, for a
 //                                                  deployment that adds it; each log is applied once.
 
 import { v } from "convex/values";
@@ -295,7 +295,6 @@ export const top = query({
 /**
  * Replays stored logs into the share ledger, 400 per call in import order; call again with the returned cursor until
  * `done`. A log already in the ledger is skipped, so a run that overlaps the scheduled import changes nothing twice.
- * The import keeps 30 days of logs: an older deployment needs the import rebuild (README, "Rebuild") instead.
  */
 export const rebuildFromLogs = internalMutation({
   args: { chainId: v.number(), cursor: v.optional(v.union(v.string(), v.null())) },

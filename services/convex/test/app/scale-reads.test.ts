@@ -66,26 +66,6 @@ const marketRow = (m: (typeof fixtureMarkets)[number], slug: string, extra: Reco
   return { ...rest, tokens: [...m.tokens], tokenDecimals: [...m.tokenDecimals], borrow: [...m.borrow], tickLower: m.bandLower, tickUpper: m.bandUpper, ammProtocol: ammProtocolOf("uniswap-v3"), slug, updatedAt: 0, ...extra } as never
 }
 
-describe("P1: the daily log prune", () => {
-  test("deletes every log and activity row past 30 days, a batch at a time, and keeps the rest", async () => {
-    const t = newT()
-    const old = Date.now() - 31 * DAY
-    await t.run(async (ctx) => {
-      for (let i = 0; i < 1_100; i++) {
-        const key = `old-${i}`
-        await ctx.db.insert("ingestedLogs", { key, chainId: 1, kind: "AaveSpoke.Supply", blockNumber: "1", blockHash: "0x", txHash: "0x", logIndex: i, address: FIXTURE_LEND, at: old, args: {} })
-        await ctx.db.insert("walletActivity", { wallet: addr(1), chainId: 1, key, txHash: "0x", at: old, kind: "supply", amountLabel: "1", walletLabel: "w", txHashShort: "0x" })
-      }
-      await ctx.db.insert("ingestedLogs", { key: "new", chainId: 1, kind: "AaveSpoke.Supply", blockNumber: "2", blockHash: "0x", txHash: "0x", logIndex: 0, address: FIXTURE_LEND, at: Date.now(), args: {} })
-    })
-    await t.mutation(internal.ingest.apply.prune, {})
-    await settle(t)
-    const left = await t.run(async (ctx) => ({ logs: await ctx.db.query("ingestedLogs").collect(), activity: await ctx.db.query("walletActivity").collect() }))
-    expect(left.logs.map((l) => l.key)).toEqual(["new"])
-    expect(left.activity).toHaveLength(0)
-  })
-})
-
 // Each test writes 2,200-2,500 rows one by one, which takes about 20 s here and over 30 s on CI's runners. The read
 // count below is the speed check; the longer limit only covers the setup.
 describe("P2: top holders", { timeout: 90_000 }, () => {

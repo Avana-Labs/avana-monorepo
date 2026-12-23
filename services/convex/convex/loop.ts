@@ -430,7 +430,7 @@ function executionOf(e: Doc<"loopExecutions">, debt?: Pick<LoopExecution, "amoun
 
 /**
  * Fills the wallet and debt reserve of stored executions that lack them, from the stored log of the same transaction
- * and log index (the import keeps 30 days of logs), 200 rows per call; call again with the returned cursor until `done`.
+ * and log index, 200 rows per call; call again with the returned cursor until `done`.
  */
 export const backfillExecutionWallets = internalMutation({
   args: { chainId: v.number(), cursor: v.optional(v.union(v.string(), v.null())) },
