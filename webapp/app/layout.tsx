@@ -89,12 +89,11 @@ export const metadata: Metadata = {
     title: "Avana - Borrow Against LP Positions",
     description: "Unlock liquidity from your LP tokens on Aave v4",
   },
-  // S7-34: square icons, the white mark on brand cyan, the same two app/manifest.ts names.
+  // The tab's icon is the bare mark, filling its square: black, or white when the browser is dark (Josue, 23 Dec
+  // 2026); the SVG's own prefers-color-scheme picks. The home-screen icon keeps the white mark on brand cyan (S7-34),
+  // as app/manifest.ts does.
   icons: {
-    icon: [
-      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
-      { url: "/icon-512.png", type: "image/png", sizes: "512x512" },
-    ],
+    icon: [{ url: "/favicon.svg", type: "image/svg+xml", sizes: "any" }],
     apple: [{ url: "/icon-192.png", sizes: "192x192" }],
   },
 }
