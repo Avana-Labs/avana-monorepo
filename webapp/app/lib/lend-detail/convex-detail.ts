@@ -3,6 +3,8 @@ import {
   fixtureInterestRateModel,
   lendFixtureRates,
   withLendFixture,
+  withFixtureReserveFactor,
+  withFixtureReserveFactorChanges,
   withLendHistoryFixture,
   withRiskFixture,
   withoutFixtureStats,
@@ -73,14 +75,16 @@ function applyRiskParametersToAbout(
     | { parameters: ReadonlyArray<{ id: string; label: string; value: string; description?: string }> }
     | null
     | undefined,
+  fixtureRates: ReturnType<typeof lendFixtureRates> = null,
 ): LendMarketDetail {
-  if (!riskParameters?.parameters.length) return detail
-  return {
+  if (!riskParameters?.parameters.length) return withFixtureChangelog(detail, fixtureRates)
+  return withFixtureChangelog({
     ...detail,
     about: {
       ...detail.about,
       governanceParameters: {
-        parameters: riskParameters.parameters.map((parameter) => ({
+        // A fixture Hub's reserve factor is the one its Deposit APY is priced with, as Key Statistics states it (B6).
+        parameters: withFixtureReserveFactor(riskParameters.parameters, fixtureRates).map((parameter) => ({
           id: parameter.id,
           label: parameter.label,
           value: parameter.value,
@@ -88,6 +92,22 @@ function applyRiskParametersToAbout(
         })),
         changelog: detail.about.governanceParameters?.changelog ?? [],
       },
+    },
+  }, fixtureRates)
+}
+
+/** A fixture Hub's Governance activity names the reserve factor its Deposit APY is priced with (B6). */
+function withFixtureChangelog(
+  detail: LendMarketDetail,
+  fixtureRates: ReturnType<typeof lendFixtureRates>,
+): LendMarketDetail {
+  const governance = detail.about.governanceParameters
+  if (!fixtureRates || !governance?.changelog.length) return detail
+  return {
+    ...detail,
+    about: {
+      ...detail.about,
+      governanceParameters: { ...governance, changelog: withFixtureReserveFactorChanges(governance.changelog, fixtureRates) },
     },
   }
 }
@@ -201,6 +221,7 @@ async function getLendMarketDetailFromConvexUncached(id: string): Promise<LendMa
       contractAddresses ?? [],
     ),
     riskParameters,
+    fixtureRates,
   )
 }
 

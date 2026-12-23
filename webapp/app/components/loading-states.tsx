@@ -39,6 +39,8 @@ import {
   PoolSidebarShell,
 } from "@/app/borrow/_detail/sidebars/SidebarShell"
 import { poolLearnLinks, tokenLearnLinks, type LearnLink } from "@/app/lib/detail-page/learn-links"
+import { isTestnetMode } from "@/app/lib/detail-page/dex-links"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
 /**
@@ -371,7 +373,7 @@ function ShellHeroIcons({
  * and DeFiLlama; a Borrow pool's follow its venue when a row or visit named it. Only then are the slots left empty.
  * The shell is inert, so the links can't be followed yet.
  */
-function shellLearnLinks(product: DetailProduct, hero: ArmedMorph | null): LearnLink[] | null {
+function shellLearnLinks(product: DetailProduct, hero: ArmedMorph | null, testnet: boolean): LearnLink[] | null {
   if (product === "lend" || product === "asset") {
     return tokenLearnLinks({ symbol: hero?.icons[0]?.label ?? hero?.subtitle ?? "", name: hero?.title })
   }
@@ -381,6 +383,8 @@ function shellLearnLinks(product: DetailProduct, hero: ArmedMorph | null): Learn
     venue,
     chainLabel: hero?.identity?.chainLabel ?? "",
     realNetwork: false,
+    // As the page: a testnet's pools are on no DEX list, so the shell draws no pool slot either (B8).
+    testnet,
     symbols: hero?.icons.map((icon) => icon.label) ?? [],
   })
 }
@@ -413,10 +417,11 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
   const { t } = useTranslation()
   const pathname = usePathname() ?? ""
   const { key, hero } = useHereArmedMorph()
+  const networkMode = useNetworkMode()
   const spec = DETAIL_SHELLS[product]
   const shortLabelClassName = product === "asset" ? ASSET_SHORT_LABEL_CLASS : undefined
   // The page's three round links as empty slots of their size, in the identity row on desktop as the page draws them.
-  const links = <HeroLinks links={shellLearnLinks(product, hero)} />
+  const links = <HeroLinks links={shellLearnLinks(product, hero, isTestnetMode(networkMode))} />
   const subtitle = !spec.subtitle ? null : hero ? (
     hero.subtitle ? (
       <span className={HERO_SUBTITLE_CLASS}>{hero.subtitle}</span>

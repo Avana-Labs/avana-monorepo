@@ -12,6 +12,7 @@ import { formatNumber } from "@/app/lib/currency/format"
 import { formatLtvPct, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { formatWalletLabel } from "@/app/lib/detail-page/transaction-history"
 import { loopMarketToRow } from "./read-model"
+import { loopQuotedLeverage } from "./leverage-limits"
 import type { LoopMarket, LoopMarketCashflow, LoopMarketRow, LoopTxHistoryRow } from "./types"
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 
@@ -391,7 +392,7 @@ export function buildLoopMarketRates(detail: LoopMarketDetail, t: Translate): Qu
     { id: "maxLtv", label: t("Max LTV"), value: formatLtvPct(market.collateralFactor * 100) },
     // The leverage Net APY is quoted at, as the Loop list's column, so the two figures describe one loop (a max
     // leverage beside an APY at the target read as that APY at max). The max is the action slider's end.
-    { id: "leverage", label: t("Leverage"), value: formatMultiple(market.targetLeverage ?? market.maxLeverage) },
+    { id: "leverage", label: t("Leverage"), value: formatMultiple(loopQuotedLeverage(market)) },
     // Without swap fees yet (a new testnet pool) the Net APY is only the borrow cost: say so, not a bare negative (B1p).
     // Just "Net APY": no "at 2.61×" beside it (Josue, 22 Dec).
     {

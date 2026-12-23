@@ -121,7 +121,8 @@ export function tokenLearnLinks({ symbol, name }: { symbol: string; name?: strin
 
 /**
  * A pool page's links: the pool on its DEX (its own page on a real chain when the pool's id is known, else the DEX's
- * pools list), X's search for the pair, and the DEX on DeFiLlama. A pool on a venue the app has no DEX for keeps X and
+ * pools list), X's search for the pair, and the DEX on DeFiLlama, at the venue's version (Uniswap v2, v3, v4). A
+ * testnet pool is on no DEX list: its pool link is left out (B8). A pool on a venue the app has no DEX for keeps X and
  * swaps the other two for Google News.
  */
 export function poolLearnLinks({
@@ -129,21 +130,24 @@ export function poolLearnLinks({
   chainLabel,
   poolKey,
   realNetwork,
+  testnet = false,
   symbols,
 }: {
   venue: string | null | undefined
   chainLabel: string
   poolKey?: string | null
   realNetwork: boolean
+  /** Sepolia, Anvil (`isTestnetMode`): the DEX lists none of their pools. */
+  testnet?: boolean
   /** The pair's tokens ("WBTC", "USDC"). */
   symbols: readonly string[]
 }): LearnLink[] {
   const pair = symbols.map((symbol) => symbol.trim()).filter(Boolean)
   const x: LearnLink = { kind: "x", label: "X", href: xSearch(pair.map(cashtag).join(" ")) }
-  const dex = dexLinksFor({ venue, chainLabel, poolKey, realNetwork })
+  const dex = dexLinksFor({ venue, chainLabel, poolKey, realNetwork, testnet })
   if (!dex) return [x, { kind: "news", label: "News", href: googleNews(pair.join(" ")), logoSrc: LOGO.news }]
   return [
-    { kind: "dex", label: `${dex.name} pool`, href: dex.poolHref, logoSrc: dex.logoSrc },
+    ...(dex.poolHref ? [{ kind: "dex" as const, label: `${dex.name} pool`, href: dex.poolHref, logoSrc: dex.logoSrc }] : []),
     x,
     {
       kind: "defillama",

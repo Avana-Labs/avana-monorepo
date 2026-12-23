@@ -222,23 +222,88 @@ export function lendFixtureRates(row: Pick<ReserveRow, "chainId" | "slug" | "sym
 }
 
 /**
- * An Earn market row (one Hub asset) at Aave's usage of its token: borrowed and available split its real deposits, and
- * the borrow rate and supply APY are Aave's curve at that usage, less Aave's fee.
+ * The debt-weighted collateral risk premium a fixture Hub's borrowers pay, as a share of its drawn rate, by the token
+ * lent (Josue, 22 Dec: Aave-like, 10–50% of the rate, on both networks). What borrowers pledge against the token sets
+ * it: a stablecoin is borrowed against every kind of pool (stable pairs 10%, blue-chip 25–30%, volatile 30–35%), ETH
+ * and BTC mostly against their own correlated pairs (15–20%), a governance token or a stock against volatile ones.
+ * The Sepolia Hubs with real debt pay about this (GHO: +0.55% on 2.37%, 23%).
  */
-export function withLendFixture<Row extends ReserveRow>(row: Row): Row & { fixture?: true } {
+const FIXTURE_PREMIUM_SHARE: Readonly<Record<ReturnType<typeof categorizeMarket>, number>> = {
+  forex: 0.2,
+  eth: 0.15,
+  btc: 0.15,
+  utility: 0.4,
+  smart: 0.3,
+}
+
+/** A fixture Hub's risk premium share of its drawn rate (0.10–0.50). */
+export function fixturePremiumShare(symbol: string | undefined): number {
+  return FIXTURE_PREMIUM_SHARE[categorizeMarket(symbol)]
+}
+
+/**
+ * A fixture Hub's deposit rate with its borrowers' risk premiums (B5, 23 Dec: 14 of Sepolia's 16 Earn rows had no green
+ * "+X%"): the drawn rate × (1 + the premium share) earned at the Hub's usage less its fee, as the Sandbox ledger prices
+ * a Hub (`hubFigures`). `supplyApyPct` is what a deposit earns, premium included; `riskPremiumApyPct` the premium's part.
+ */
+export function fixtureDepositRates(rates: FixtureHubRates, symbol: string | undefined): {
+  supplyApyPct: number
+  riskPremiumApyPct: number
+} {
+  const share = fixturePremiumShare(symbol)
+  const supplyApyPct = curveSupplyApyPct(rates.curve, rates.utilizationPct, rates.borrowAprPct * (1 + share))
+  return { supplyApyPct, riskPremiumApyPct: Math.max(0, supplyApyPct - rates.supplyApyPct) }
+}
+
+/**
+ * An Earn market row (one Hub asset) at Aave's usage of its token: borrowed and available split its real deposits, and
+ * the borrow rate and supply APY are Aave's curve at that usage, less Aave's fee (the reserve factor the row states).
+ * The supply APY carries its borrowers' risk premiums, the green "+X%" every Earn row shows (`fixtureDepositRates`).
+ */
+export function withLendFixture<Row extends ReserveRow>(row: Row): Row & { fixture?: true; riskPremiumApyPct?: number } {
   const rates = lendFixtureRates(row)
   if (!rates) return row
   const share = rates.utilizationPct / 100
+  const deposit = fixtureDepositRates(rates, row.symbol?.trim() || row.slug)
   return {
     ...row,
     utilizationPct: rates.utilizationPct,
     borrowedUsd: row.suppliedUsd * share,
     availableUsd: Math.min(row.availableUsd, row.suppliedUsd * (1 - share)),
     borrowAprPct: rates.borrowAprPct,
-    supplyApyPct: rates.supplyApyPct,
+    supplyApyPct: deposit.supplyApyPct,
+    riskPremiumApyPct: deposit.riskPremiumApyPct,
     reserveFactorPct: rates.reserveFactorPct,
     fixture: true,
   }
+}
+
+/**
+ * A fixture Earn page's Governance parameters with the reserve factor its APY is priced with (B6, 23 Dec: WETH read
+ * "Reserve factor 0%", the chain's, beside a Deposit APY that takes Aave's 15%). Other rows stay the chain's.
+ */
+export function withFixtureReserveFactor<P extends { id: string; value: string }>(
+  parameters: ReadonlyArray<P>,
+  rates: FixtureHubRates | null,
+): P[] {
+  if (!rates) return [...parameters]
+  return parameters.map((parameter) =>
+    parameter.id === "reserveFactor" ? { ...parameter, value: `${fixedDigits(rates.reserveFactorPct, 2)}%` } : parameter,
+  )
+}
+
+/**
+ * A fixture Earn page's Governance activity with the reserve factor its APY is priced with (B6): the chain's "Reserve
+ * factor — 0%" row read beside a Deposit APY that takes Aave's 15%. The row keeps its date and transaction; its
+ * Current is the factor used. Other rows stay the chain's.
+ */
+export function withFixtureReserveFactorChanges<E extends { parameter: string; current: string }>(
+  changelog: ReadonlyArray<E>,
+  rates: FixtureHubRates | null,
+): E[] {
+  if (!rates) return [...changelog]
+  const used = `${fixedDigits(rates.reserveFactorPct, 2)}%`
+  return changelog.map((entry) => (/^\s*reserve factor\s*$/i.test(entry.parameter) ? { ...entry, current: used } : entry))
 }
 
 /**

@@ -441,11 +441,32 @@ export function pricing(w: World, log: IngestedLog, token: "asset" | "collateral
   return a ? { symbol: symbolOf(w, a.chainId, a.underlying), decimals: a.decimals, priceUsd8: BigInt(a.priceUsd8) } : null;
 }
 
-export async function readRecentTransactions(ctx: QueryCtx, w: World, scope: PageScope, slug: string, limit = 12): Promise<DetailTxRow[]> {
+/** At most this many rows a call (the pages ask for 12 or 25): a call reads 4 logs per row it can show, never 400 (23 Dec). */
+const MAX_FEED_ROWS = 50;
+
+/** One page of a detail page's Activity History: its rows, newest first, and the cursor of the next page (null at the end). */
+export interface TransactionsPage {
+  readonly rows: DetailTxRow[];
+  /** The key of the last log this page read; the next page starts after it. Null once the market's stored logs ran out. */
+  readonly next: string | null;
+}
+
+/**
+ * The market's activity rows after the log `after` (a row's `id`, or a page's `next`), newest first. The feed reads the
+ * stored logs of the 30 days `ingest/apply.ts` keeps (B7, 23 Dec: the page stopped at its newest 25 rows, so a deposit
+ * of two weeks ago could not be reached). A page reads at most 4 logs per row it may show and says where it stopped,
+ * so a market whose logs the page does not show never reads its whole history in one call.
+ */
+export async function readTransactionsPage(
+  ctx: QueryCtx,
+  w: World,
+  scope: PageScope,
+  slug: string,
+  { after, limit = 12 }: { after?: string; limit?: number } = {},
+): Promise<TransactionsPage> {
   const row = bySlug(w, scope, slug);
-  if (!row) return [];
-  // At most 50 rows (the pages ask for 12): a page reads 4 logs per row it can show, never 400 (23 Dec).
-  const take = Math.min(Math.max(limit, 1), 50);
+  if (!row) return { rows: [], next: null };
+  const take = Math.min(Math.max(Math.floor(limit), 1), MAX_FEED_ROWS);
   const index = scope === "lend" ? "by_hub_asset" : scope === "asset" ? "by_spoke_reserve" : "by_market";
   const field = scope === "lend" ? "hubAssetKey" : scope === "asset" ? "spokeReserveKey" : "marketKey";
   const key =
@@ -454,17 +475,19 @@ export async function readRecentTransactions(ctx: QueryCtx, w: World, scope: Pag
       : scope === "asset"
         ? `${row.chainId}:${reserveKey(row as SpokeReserveDoc)}`
         : chainMarketKey(row as MarketDoc);
-  const logs = await ctx.db
+  // The cursor's own log: the page goes on below it in the index's order (time, then storage order within one time).
+  const cursor = after ? await ctx.db.query("ingestedLogs").withIndex("by_key", (q) => q.eq("key", after)).unique() : null;
+  if (after && (!cursor || (cursor as unknown as Record<string, unknown>)[field] !== key)) return { rows: [], next: null };
+  const logs = ctx.db
     .query("ingestedLogs")
-    .withIndex(index as "by_market", (q) => q.eq(field as "marketKey", key))
-    .order("desc")
-    .take(take * 4);
+    .withIndex(index as "by_market", (q) => (cursor ? q.eq(field as "marketKey", key).lte("at", cursor.at) : q.eq(field as "marketKey", key)))
+    .order("desc");
   const links = explorerLinks((await ctx.db.query("deployments").withIndex("by_chain", (q) => q.eq("chainId", row.chainId)).unique())?.explorerUrl);
   // A Spoke event names the position's proxy (`user`); its wallet was filled in at import only when the proxy's account
   // was already stored. The wallet is looked up only for the rows the page shows (lib/proxyWallets.ts, the rule the
   // top-holder lists use too): the stored account's, else the wallet the same transaction's adapter events name.
   const proxyWallets = new Map<string, string | null>();
-  const walletOf = async (log: (typeof logs)[number]): Promise<string | undefined> => {
+  const walletOf = async (log: { wallet?: string; args?: unknown; kind: string; txHash: string }): Promise<string | undefined> => {
     const args = log.args as Record<string, unknown> | undefined;
     if (log.wallet || typeof args?.user !== "string" || !log.kind.startsWith("AaveSpoke.")) return log.wallet;
     const proxy = args.user.toLowerCase();
@@ -474,21 +497,40 @@ export async function readRecentTransactions(ctx: QueryCtx, w: World, scope: Pag
   };
   const priced = (l: IngestedLog, t: "asset" | "collateral") => pricing(w, l, t);
   const out: DetailTxRow[] = [];
-  for (const stored of logs) {
+  let read = 0;
+  for await (const stored of logs) {
+    // The cursor's time is shared by its block's other logs: the ones stored after it were on the page before.
+    if (cursor && stored.at === cursor.at && stored._creationTime >= cursor._creationTime) continue;
+    read += 1;
     // Rows the page does not show are dropped before any wallet lookup.
-    if (!feedRow(stored as unknown as IngestedLog, scope, priced)) continue;
-    const wallet = await walletOf(stored);
-    const log = wallet === stored.wallet ? stored : { ...stored, wallet };
-    const r = feedRow(log as unknown as IngestedLog, scope, priced);
-    const href = links?.tx(log.txHash);
-    if (r) out.push({ ...r, txHash: log.txHash, ...(href ? { href } : {}) });
-    if (out.length >= take) break;
+    if (feedRow(stored as unknown as IngestedLog, scope, priced)) {
+      const wallet = await walletOf(stored);
+      const log = wallet === stored.wallet ? stored : { ...stored, wallet };
+      const r = feedRow(log as unknown as IngestedLog, scope, priced);
+      const href = links?.tx(log.txHash);
+      if (r) out.push({ ...r, txHash: log.txHash, ...(href ? { href } : {}) });
+    }
+    if (out.length >= take || read >= take * 4) return { rows: out, next: stored.key };
   }
-  return out;
+  return { rows: out, next: null };
+}
+
+export async function readRecentTransactions(ctx: QueryCtx, w: World, scope: PageScope, slug: string, limit = 12): Promise<DetailTxRow[]> {
+  return (await readTransactionsPage(ctx, w, scope, slug, { limit })).rows;
 }
 
 export const getRecentTransactions = query({
   args: { scope: scopeArg, slug: v.string(), limit: v.optional(v.number()) },
   handler: async (ctx, { scope, slug, limit }) => readRecentTransactions(ctx, await loadDetailWorld(ctx, scope, slug), scope, slug, limit),
+});
+
+/**
+ * The Activity History's next page ("Show more"): the rows after `after` (the last row shown, or the last page's
+ * `next`), with the cursor of the page after.
+ */
+export const getTransactionsPage = query({
+  args: { scope: scopeArg, slug: v.string(), after: v.optional(v.string()), limit: v.optional(v.number()) },
+  handler: async (ctx, { scope, slug, after, limit }) =>
+    readTransactionsPage(ctx, await loadDetailWorld(ctx, scope, slug), scope, slug, { ...(after ? { after } : {}), ...(limit !== undefined ? { limit } : {}) }),
 });
 

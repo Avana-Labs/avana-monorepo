@@ -64,7 +64,7 @@ function MarketTransactions({
     const hashes = new Set(sessionRows.flatMap((row) => (row.txHash ? [row.txHash.toLowerCase()] : [])))
     return [...sessionRows, ...umbrellaRows.filter((row) => !row.txHash || !hashes.has(row.txHash.toLowerCase()))]
   }, [sessionRows, umbrellaRows])
-  const transactions = useDetailMarketTransactions({
+  const { rows: transactions, hasMore, loadingMore, showMore } = useDetailMarketTransactions({
     scope,
     slug,
     seedRows,
@@ -111,6 +111,9 @@ function MarketTransactions({
       // reconcile the token quantity to that USD at the live price. Pool/lend carry real
       // recorded amounts and keep the frozen-of-record display.
       reconcileTokenToLiveUsd={scope === "asset"}
+      // Older rows than the first page, a page at a time (B7, 23 Dec: the page stopped at its newest 25).
+      {...(hasMore ? { onShowMore: showMore } : {})}
+      loadingMore={loadingMore}
     />
   )
 }

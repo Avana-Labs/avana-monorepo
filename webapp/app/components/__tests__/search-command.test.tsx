@@ -201,6 +201,37 @@ describe("SearchCommand keyboard navigation", () => {
     expect(screen.getByRole("listbox").textContent).not.toContain("ethereum")
   })
 
+  it("quotes a Loop market at the leverage the Loop list shows, never the public cap (B4)", async () => {
+    const token = (symbol: string) => ({ symbol, address: `0x${symbol}`, decimals: 6 })
+    const loopMarket = (id: string, targetLeverage: number | undefined) => ({
+      id,
+      pairLabel: `USDC / USDT ${id}`,
+      token0: token("USDC"),
+      token1: token("USDT"),
+      debt: { ...token("USDT"), reserveId: "1", borrowApy: 0.03 },
+      maxLeverage: 10,
+      netApyAtMax: 0.05,
+      ...(targetLeverage != null ? { targetLeverage } : {}),
+    })
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({ pools: [], assets: [], lendMarkets: [], loopMarkets: [loopMarket("a", 5.5), loopMarket("b", undefined)] }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          ),
+      ),
+    )
+    vi.resetModules()
+    const { SearchCommand: FreshSearchCommand } = await import("@/app/components/search-command")
+    render(<FreshSearchCommand initialOpen />)
+    expect(await screen.findByText("Debt USDT / Leverage 5.50×")).toBeInTheDocument()
+    // Without a target the list falls back to the market's max, and so does search.
+    expect(screen.getByText("Debt USDT / Leverage 10.00×")).toBeInTheDocument()
+    expect(screen.getByRole("listbox").textContent).not.toContain("Max")
+  })
+
   // R5#4: globals.css keeps the header live under the scrim of `[data-search-dialog]`; a search trigger is told from the
   // rest of the header by its wrapper. (jsdom does not run Radix's press-outside listener: checked in the browser.)
   it("marks its dialog and its trigger for the header's one-press rule", () => {

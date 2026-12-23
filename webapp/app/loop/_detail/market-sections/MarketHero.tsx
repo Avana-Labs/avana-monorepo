@@ -8,6 +8,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
 import { HeroContractLine } from "@/app/components/hero-contract-line"
 import { poolLearnLinks } from "@/app/lib/detail-page/learn-links"
+import { isTestnetMode, versionedVenue } from "@/app/lib/detail-page/dex-links"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { MorphPart, useHereMorphKey, useHereMorphTarget } from "@/app/components/morph"
 import {
@@ -36,11 +37,14 @@ type MarketHeroProps = {
  */
 export function MarketHeroLinks({ detail }: { detail: LoopMarketDetail }) {
   const [first, second] = detail.hero.visuals
+  const mode = useNetworkMode()
   const links = poolLearnLinks({
-    venue: detail.hero.venue ?? detail.market.poolVenue ?? "Uniswap v4",
+    venue: versionedVenue(detail.hero.venue, detail.market.poolVenue, "Uniswap v4"),
     chainLabel: detail.hero.chain,
     poolKey: detail.market.poolId,
-    realNetwork: useNetworkMode() === null,
+    realNetwork: mode === null,
+    // A testnet's pools are on no DEX list (B8).
+    testnet: isTestnetMode(mode),
     symbols: [first?.symbol ?? "", second?.symbol ?? ""],
   })
   return <HeroLinks links={links} />

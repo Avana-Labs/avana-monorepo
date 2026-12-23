@@ -7,6 +7,7 @@ import {
 } from "@/app/lib/borrow-system/market-hydration"
 import { selectBorrowableAssets, selectBorrowMarketSummaries } from "@/app/lib/borrow-system/selectors"
 import { lendMarketFromSnapshot } from "@/app/lib/lend-system/market-hydration"
+import { earnMarketApyFigures } from "@/app/lib/lend-system/earn-apy"
 import { borrowAprAtUtilization, buildBorrowInterestRateCurve } from "@/app/lib/borrow-detail/interest-rate-curve"
 import { loopMarketsFromRows, type ServerLoopMarketRow } from "@/app/lib/loop-system/data"
 import {
@@ -14,6 +15,7 @@ import {
   fixtureHubRates,
   fixtureInterestRateModel,
   fixtureMarketBorrowAprPct,
+  fixturePremiumShare,
   hubUtilizationFromRates,
   lendFixtureRates,
   withLendFixture,
@@ -156,11 +158,25 @@ describe("Sepolia's fixture Hubs reconcile on Aave's curve", () => {
         expect(hub.fixture).toBe(true)
         expect(hub.utilizationPct).toBe(usage)
         expect(hub.borrowAprPct).toBeCloseTo(rate, 12)
-        expect(hub.supplyApyPct).toBeCloseTo(supply, 12)
-        expect(hub.supplyApyPct).toBeCloseTo(Math.expm1(((usage / 100) * rate * (1 - curve.feePct / 100)) / 100) * 100, 12)
+        // The base Deposit APY (the headline) is the curve's at that usage, less the fee; the risk premiums borrowers pay
+        // on top come in on the drawn rate × (1 + the premium share), Aave-like 10–50% (B5).
+        const share = fixturePremiumShare(symbol)
+        expect(share).toBeGreaterThanOrEqual(0.1)
+        expect(share).toBeLessThanOrEqual(0.5)
+        expect(hub.supplyApyPct - hub.riskPremiumApyPct!).toBeCloseTo(supply, 12)
+        expect(hub.supplyApyPct - hub.riskPremiumApyPct!).toBeCloseTo(
+          Math.expm1(((usage / 100) * rate * (1 - curve.feePct / 100)) / 100) * 100,
+          12,
+        )
+        expect(hub.supplyApyPct).toBeCloseTo(curveSupplyApyPct(curve, usage, rate * (1 + share)), 12)
         expect(hub.borrowedUsd + hub.availableUsd).toBeCloseTo(hub.suppliedUsd, 6)
         const market = lendMarketFromSnapshot(lendRow(symbol, { borrowAprPct: chainRate }), 1, 0)
-        expect(market.supplyApy * 100).toBeCloseTo(supply, 12)
+        expect(market.supplyApy * 100).toBeCloseTo(hub.supplyApyPct, 12)
+        expect(market.riskPremiumApy! * 100).toBeCloseTo(hub.riskPremiumApyPct!, 12)
+        // Every row shows its green "+X%" (at least a cent), and its headline is the base.
+        const figures = earnMarketApyFigures(market)
+        expect(figures.premiumApyPct).toBeGreaterThanOrEqual(0.01)
+        expect(figures.baseApyPct).toBeCloseTo(supply, 1)
         expect(market.utilization * 100).toBeCloseTo(usage, 12)
         expect(market.reserveFactor * 100).toBeCloseTo(curve.feePct, 12)
       })
@@ -171,7 +187,11 @@ describe("Sepolia's fixture Hubs reconcile on Aave's curve", () => {
         expect(record.fixture).toBe(true)
         expect(fixedToNumber(record.borrowConfig.baseBorrowAprWad, 18) * 100).toBeCloseTo(hub.borrowAprPct!, 9)
         expect(fixedToNumber(record.snapshot.totalBorrowedUsd6, 6)).toBe(1_234)
-        expect(debtReserveFixtureRates(spokeRow(symbol, { borrowAprPct: chainRate }))!.supplyApyPct).toBeCloseTo(hub.supplyApyPct, 12)
+        // The Hub's drawn-only supply APY: the Earn row's base, its premium apart.
+        expect(debtReserveFixtureRates(spokeRow(symbol, { borrowAprPct: chainRate }))!.supplyApyPct).toBeCloseTo(
+          hub.supplyApyPct - hub.riskPremiumApyPct!,
+          12,
+        )
       })
 
       it("rate card: Aave's curve, its current point on the row's usage and rate", () => {
@@ -231,12 +251,15 @@ describe("Sepolia's fixture Hubs reconcile on Aave's curve", () => {
     })
   }
 
-  it("USDT reads as on Aave: 70.92% usage, 3.62% borrow APY (3.69% APY), 2.34% supply APY", () => {
+  it("USDT reads as on Aave: 70.92% usage, 3.62% borrow APY (3.69% APY), 2.34% supply APY +0.47% premium", () => {
     const hub = withLendFixture(lendRow("USDT", { borrowAprPct: 5.22 }))
     expect(hub.utilizationPct).toBe(70.92)
     expect(hub.borrowAprPct!.toFixed(2)).toBe("3.62")
     expect((Math.expm1(hub.borrowAprPct! / 100) * 100).toFixed(2)).toBe("3.69")
-    expect(hub.supplyApyPct.toFixed(2)).toBe("2.34")
+    // The headline is the base Deposit APY; the green "+X%" is what borrowers' risk premiums add (B5).
+    const figures = earnMarketApyFigures(lendMarketFromSnapshot(lendRow("USDT", { borrowAprPct: 5.22 }), 1, 0))
+    expect(figures.baseApyPct.toFixed(2)).toBe("2.34")
+    expect(figures.premiumApyPct.toFixed(2)).toBe("0.47")
   })
 })
 

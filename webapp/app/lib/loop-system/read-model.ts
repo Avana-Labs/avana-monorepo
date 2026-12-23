@@ -2,7 +2,7 @@ import { fixedDigits, formatMultiple } from "@/app/lib/format"
 import { compactUnit } from "@/app/lib/compact-unit"
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
-import { maxLeverageAtHealthFactor, resolveLoopMarketDisplayMaxLeverage } from "./leverage-limits"
+import { loopQuotedLeverage, maxLeverageAtHealthFactor, resolveLoopMarketDisplayMaxLeverage } from "./leverage-limits"
 import type { LoopRateHistory } from "@/convex/lib/loop"
 import { LOOP_CATEGORIES, type LoopCategory } from "./categories"
 import type {
@@ -37,7 +37,7 @@ export function loopMarketHref(market: Pick<LoopMarket, "id">) {
 }
 
 export function loopMarketToRow(market: LoopMarket): LoopMarketRow {
-  const maxLeverage = resolveLoopMarketDisplayMaxLeverage(market.maxLeverage)
+  const leverage = loopQuotedLeverage(market)
   return {
     href: loopMarketHref(market),
     category: market.category ?? null,
@@ -59,8 +59,8 @@ export function loopMarketToRow(market: LoopMarket): LoopMarketRow {
     ...(market.targetLeverage != null ? { apyLeverage: formatMultiple(market.targetLeverage) } : {}),
     // The leverage column: the multiple the row's Net APY is quoted at, so the two figures describe one loop (a max
     // multiple beside an APY at the target read as that APY at max). The max stays the slider's end on the action page.
-    partnerRewards: formatMultiple(market.targetLeverage ?? maxLeverage),
-    leverage: market.targetLeverage ?? maxLeverage,
+    partnerRewards: formatMultiple(leverage),
+    leverage,
     ...(market.availableLiquidityUsd != null ? { points: compactUsd(market.availableLiquidityUsd) } : {}),
     collateralFactor: market.collateralFactor,
     ...(market.liquidationThreshold != null ? { liquidationThreshold: market.liquidationThreshold } : {}),

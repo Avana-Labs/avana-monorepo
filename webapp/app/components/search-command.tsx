@@ -34,6 +34,7 @@ import {
 } from "@/app/lib/avana-session/avana-sessions-context"
 import type { LendMarket } from "@/app/lib/lend-system/model"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
+import { loopQuotedLeverage } from "@/app/lib/loop-system/leverage-limits"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import type { BorrowableAsset } from "@/app/lib/borrow-market-rows"
 import { earnMarketApyFigures } from "@/app/lib/lend-system/earn-apy"
@@ -182,10 +183,11 @@ function getSearchResults(
     id: `loop-${market.id}`,
     tab: "loops" as const,
     title: market.pairLabel,
-    subtitle: [
-      `${t("Debt")} ${market.debt.symbol}`,
-      t("Max {value}").replace("{value}", formatMultiple(market.maxLeverage)),
-    ].join(" / "),
+    // The leverage the Loop list and the market page show beside this Net APY (`loopQuotedLeverage`), never the public
+    // cap: search read "Max 10.00×" beside the list's 5.50× (B4, 23 Dec).
+    subtitle: [`${t("Debt")} ${market.debt.symbol}`, `${t("Leverage")} ${formatMultiple(loopQuotedLeverage(market))}`].join(
+      " / ",
+    ),
     eyebrow: "Loop",
     metric: `${formatApy(market.netApyAtMax * 100)} ${t("Net APY")}`,
     href: `/loop/markets/${market.id}`,

@@ -4,6 +4,9 @@ import { buildLendPageData } from "@/app/lib/lend-system/read-model"
 import { buildHeroFeedFromConvexSeries } from "@/app/lib/chart-feeds"
 import {
   fixtureUtilizationPct,
+  lendFixtureRates,
+  withFixtureReserveFactor,
+  withFixtureReserveFactorChanges,
   withLendFixture,
   withLendHistoryFixture,
   withoutFixtureStats,
@@ -42,9 +45,12 @@ describe("Earn markets on a test network (S7-09)", () => {
     expect(gho.utilization).toBeCloseTo(share, 12)
     expect(gho.totalSuppliedUsd).toBe(1_000_000)
     expect(gho.totalBorrowedUsd! + gho.availableLiquidityUsd!).toBeCloseTo(1_000_000, 3)
-    // Not the chain's 5.2% at ~0% usage: Aave's curve at 90.3%, less Aave's 10% fee, compounded.
-    expect(gho.supplyApy * 100).toBeCloseTo(curveSupplyApyPct(curve, curve.usagePct), 12)
-    expect(gho.supplyApy * 100).toBeCloseTo(Math.expm1(share * curveBorrowAprPct(curve, curve.usagePct) * 0.9 / 100) * 100, 12)
+    // Not the chain's 5.2% at ~0% usage: Aave's curve at 90.3%, less Aave's 10% fee, compounded; the borrowers' risk
+    // premiums on top (B5), so the base is what the curve gives.
+    const base = (gho.supplyApy - gho.riskPremiumApy!) * 100
+    expect(base).toBeCloseTo(curveSupplyApyPct(curve, curve.usagePct), 12)
+    expect(base).toBeCloseTo(Math.expm1(share * curveBorrowAprPct(curve, curve.usagePct) * 0.9 / 100) * 100, 12)
+    expect(gho.riskPremiumApy!).toBeGreaterThan(0)
     expect(gho.reserveFactor).toBeCloseTo(0.1, 12)
     expect(gho.totalApy).toBeCloseTo(gho.supplyApy + gho.rewardsApy, 12)
   })
@@ -59,9 +65,11 @@ describe("Earn markets on a test network (S7-09)", () => {
       const curve = aaveCurveOf(symbol)
       const market = state.markets[symbol.toLowerCase()]!
       expect(market.utilization * 100).toBeCloseTo(curve.usagePct, 9)
-      expect(market.supplyApy * 100).toBeCloseTo(curveSupplyApyPct(curve, curve.usagePct), 9)
+      expect((market.supplyApy - market.riskPremiumApy!) * 100).toBeCloseTo(curveSupplyApyPct(curve, curve.usagePct), 9)
     }
     for (const row of rows) expect(row.supplyApyValue).toBeGreaterThan(0)
+    // B5: every row carries the green "+X%" (14 of Sepolia's 16 rows had none).
+    for (const row of rows) expect((row as { riskPremiumApyPct?: number }).riskPremiumApyPct).toBeGreaterThanOrEqual(0.01)
     expect(page.featuredGho!.supplyApyPct).toBeGreaterThan(1)
   })
 
@@ -70,6 +78,34 @@ describe("Earn markets on a test network (S7-09)", () => {
     expect(marketsOf(snap("USDC", 0, 0, 1)).markets.usdc!.supplyApy).toBe(0)
     vi.stubEnv("NEXT_PUBLIC_MARKET_FIXTURES", "off")
     expect(marketsOf(snap("USDC", 0, 0)).markets.usdc!.supplyApy).toBe(0)
+  })
+
+  // B6: WETH's Governance card read the chain's "Reserve factor 0%" beside a Deposit APY priced with Aave's 15%.
+  it("state the reserve factor their Deposit APY is priced with, on the Governance card too", () => {
+    const row = snap("WETH", 0, 0)
+    const rates = lendFixtureRates(row)!
+    expect(rates.reserveFactorPct).toBe(15)
+    const parameters = [
+      { id: "reserveFactor", label: "Reserve factor", value: "0.00%" },
+      { id: "oracle", label: "Oracle source", value: "Aave oracle" },
+    ]
+    expect(withFixtureReserveFactor(parameters, rates).map((parameter) => parameter.value)).toEqual(["15.00%", "Aave oracle"])
+    expect(withFixtureReserveFactor(parameters, null)).toEqual(parameters)
+    // Governance activity: the chain's "Reserve factor — 0%" row reads the factor used; other rows stay the chain's.
+    const changes = [
+      { id: "a", parameter: "Reserve factor", previous: "—", current: "0%", date: "2026-12-03" },
+      { id: "b", parameter: "Deposit cap", previous: "—", current: "Unlimited", date: "2026-12-03" },
+    ]
+    expect(withFixtureReserveFactorChanges(changes, rates)).toEqual([
+      { ...changes[0], current: "15.00%" },
+      changes[1],
+    ])
+    expect(withFixtureReserveFactorChanges(changes, null)).toEqual(changes)
+    // The card's figures give the headline: usage × borrow rate × (1 − that factor), compounded.
+    const market = marketsOf(row).markets.weth!
+    const base = (market.supplyApy - market.riskPremiumApy!) * 100
+    expect(base).toBeCloseTo(Math.expm1((rates.utilizationPct / 100) * rates.borrowAprPct * (1 - 0.15) / 100) * 100, 12)
+    expect(market.reserveFactor).toBeCloseTo(0.15, 12)
   })
 
   it("keep a page's stored stats from overwriting the figures it shows", () => {

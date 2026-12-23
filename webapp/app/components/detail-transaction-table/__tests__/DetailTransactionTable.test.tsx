@@ -275,4 +275,29 @@ describe("DetailTransactionTable on phones and narrow columns (M23)", () => {
     pickFromMenu(trigger, "WETH")
     expect(screen.getAllByRole("row")[1]!.children[3]!.textContent).toBe(cells[5]!.textContent)
   })
+
+  // B7: older rows than the first page are a "Show more" away, and the press turns to the first of them.
+  it("reads older rows with Show more and turns to the page of the first one read", () => {
+    const onShowMore = vi.fn()
+    const { rerender } = render(
+      <DetailTransactionTable transactions={makeRows(25)} kindConfig={LEND_KIND_CONFIG} context={{ assetSymbol: "USDC" }} onShowMore={onShowMore} />,
+    )
+    const button = screen.getByRole("button", { name: "Show more" })
+    fireEvent.click(button)
+    expect(onShowMore).toHaveBeenCalledTimes(1)
+    rerender(
+      <DetailTransactionTable transactions={makeRows(25)} kindConfig={LEND_KIND_CONFIG} context={{ assetSymbol: "USDC" }} onShowMore={onShowMore} loadingMore />,
+    )
+    expect(screen.getByRole("button", { name: "Show more" })).toBeDisabled()
+    rerender(
+      <DetailTransactionTable transactions={makeRows(50)} kindConfig={LEND_KIND_CONFIG} context={{ assetSymbol: "USDC" }} onShowMore={onShowMore} />,
+    )
+    // Row 26 is the first of page 3 (rows 21 to 30).
+    expect(screen.getByText("26")).toBeInTheDocument()
+    expect(screen.getByText("21")).toBeInTheDocument()
+    expect(screen.queryByText("31")).toBeNull()
+    // At the end of the stored rows there is no more to read.
+    rerender(<DetailTransactionTable transactions={makeRows(50)} kindConfig={LEND_KIND_CONFIG} context={{ assetSymbol: "USDC" }} />)
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull()
+  })
 })
