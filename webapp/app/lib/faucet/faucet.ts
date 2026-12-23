@@ -4,6 +4,7 @@ import { CHAIN_KEYS, type ChainKey } from "@/app/lib/chains"
 import { isGrantLine, plainGrantReason } from "@/app/lib/onboarding/grant-lines"
 import { failedLines, marketLpLine, mergeSteps, runGrant, StepFailed, topUpGas, type ChainGrantOptions, type GrantProgress, type GrantStep } from "./grant"
 import { GAS_REFILL_BELOW_ETH, GAS_REFILL_EVERY_MS } from "./grants"
+import { readStock, type FaucetStock } from "./stock"
 
 /**
  * One grant per (chain, wallet): the first request claims the grant in Convex, runs it and records the result; a later
@@ -143,6 +144,12 @@ export class Faucet {
   /** The chains this faucet grants on, in a fixed order. */
   chains(): ChainKey[] {
     return CHAIN_KEYS.filter((c) => this.options[c] !== undefined)
+  }
+
+  /** What the faucet wallet can still pay on one chain (the low-balance alert), or null when it has no faucet there. */
+  async stock(chain: ChainKey): Promise<FaucetStock | null> {
+    const options = this.options[chain]
+    return options ? readStock(options) : null
   }
 
   /** The recorded grant of a wallet on one chain, or null. */
