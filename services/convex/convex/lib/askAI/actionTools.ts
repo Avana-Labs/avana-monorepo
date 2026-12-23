@@ -52,9 +52,37 @@ export function proposeSwap(input: z.infer<typeof proposeSwapInput>) {
   return { proposed: true as const, type: "swap" as const, ...input, confirm: "wallet" as const }
 }
 
+const checkinInput = z.object({
+  kind: z.enum(["price", "health", "rate"]),
+  symbol: z.string().min(1).max(16).optional(),
+  direction: z.enum(["above", "below"]),
+  threshold: z.number().finite(),
+})
+
+const upper = (symbol?: string) => (symbol ?? "").toUpperCase()
+
+/**
+ * A Sandbox check-in: the Sandbox tab keeps it (its engine checks it each time prices refresh and its bell shows the
+ * alert), so the tool hands it back and the tab sets it from this answer (webapp ask-ai-sandbox-checkins.ts).
+ */
+export function sandboxCheckin(input: z.infer<typeof checkinInput>) {
+  if (input.kind !== "health" && !input.symbol) return { ok: false as const, message: "Name the token to watch." }
+  const symbol = input.symbol?.toLowerCase().slice(0, 16)
+  const what = input.kind === "health" ? "Health factor" : input.kind === "price" ? `${upper(symbol)} price` : `${upper(symbol)} rate`
+  const value = input.kind === "price" ? `$${input.threshold}` : input.kind === "rate" ? `${input.threshold}%` : `${input.threshold}`
+  return {
+    ok: true as const,
+    sandbox: true as const,
+    checkin: { kind: input.kind, ...(symbol ? { symbol } : {}), direction: input.direction, threshold: input.threshold },
+    description: `${what} ${input.direction} ${value}`,
+    note: "Set in this Sandbox: the alert shows in the bell, and the check-in is listed under Check-ins in the sidebar.",
+  }
+}
+
 export function createAskAIActionTools(turnId: Id<"askAITurns">) {
-  const walletOf = async (ctx: { runQuery: (q: typeof internal.askAITools.aaveWalletForTurn, a: { turnId: Id<"askAITurns"> }) => Promise<string | null> }) =>
-    ctx.runQuery(internal.askAITools.aaveWalletForTurn, { turnId })
+  type Owner = { sandbox: true; checkins: { id: string; description: string; paused: boolean }[] } | { sandbox: false; wallet: string | null }
+  const ownerOf = (ctx: { runQuery: (q: typeof internal.askAITools.checkinOwnerForTurn, a: { turnId: Id<"askAITurns"> }) => Promise<Owner> }) =>
+    ctx.runQuery(internal.askAITools.checkinOwnerForTurn, { turnId })
   return {
     propose_action: createTool({
       description:
@@ -71,34 +99,37 @@ export function createAskAIActionTools(turnId: Id<"askAITurns">) {
     create_checkin: createTool({
       description:
         "Create a read-only check-in that alerts the user in the app: a token price above/below a USD value, their lowest health factor below a value, or a token's lending rate (percent) above/below a value. Never trades.",
-      inputSchema: z.object({
-        kind: z.enum(["price", "health", "rate"]),
-        symbol: z.string().min(1).max(16).optional(),
-        direction: z.enum(["above", "below"]),
-        threshold: z.number().finite(),
-      }),
+      inputSchema: checkinInput,
       execute: async (ctx, input): Promise<unknown> => {
-        const wallet = await walletOf(ctx)
-        if (!wallet) return { walletRequired: true, message: "Connect a wallet to set check-ins." }
-        return ctx.runMutation(internal.askAICheckins.createForWallet, { wallet, ...input })
+        const owner = await ownerOf(ctx)
+        if (owner.sandbox) return sandboxCheckin(input)
+        if (!owner.wallet) return { walletRequired: true, message: "Connect a wallet to set check-ins." }
+        return ctx.runMutation(internal.askAICheckins.createForWallet, { wallet: owner.wallet, ...input })
       },
     }),
     list_checkins: createTool({
       description: "List the user's check-ins with their ids and whether each is paused.",
       inputSchema: z.object({}),
       execute: async (ctx): Promise<unknown> => {
-        const wallet = await walletOf(ctx)
-        if (!wallet) return { walletRequired: true, message: "Connect a wallet to see check-ins." }
-        return { checkins: await ctx.runQuery(internal.askAICheckins.listForWallet, { wallet }) }
+        const owner = await ownerOf(ctx)
+        if (owner.sandbox) return { checkins: owner.checkins, simulated: true }
+        if (!owner.wallet) return { walletRequired: true, message: "Connect a wallet to see check-ins." }
+        return { checkins: await ctx.runQuery(internal.askAICheckins.listForWallet, { wallet: owner.wallet }) }
       },
     }),
     update_checkin: createTool({
       description: "Pause, resume or delete one of the user's check-ins by id (from list_checkins).",
       inputSchema: z.object({ id: z.string().min(1).max(64), change: z.enum(["pause", "resume", "delete"]) }),
       execute: async (ctx, input): Promise<unknown> => {
-        const wallet = await walletOf(ctx)
-        if (!wallet) return { walletRequired: true, message: "Connect a wallet to manage check-ins." }
-        return ctx.runMutation(internal.askAICheckins.updateForWallet, { wallet, ...input })
+        const owner = await ownerOf(ctx)
+        if (owner.sandbox) {
+          const row = owner.checkins.find((c) => c.id === input.id)
+          if (!row) return { ok: false, message: "That check-in was not found." }
+          // The tab applies it to its own check-ins (webapp ask-ai-sandbox-checkins.ts).
+          return { ok: true, sandbox: true, id: input.id, change: input.change, description: row.description }
+        }
+        if (!owner.wallet) return { walletRequired: true, message: "Connect a wallet to manage check-ins." }
+        return ctx.runMutation(internal.askAICheckins.updateForWallet, { wallet: owner.wallet, ...input })
       },
     }),
   }

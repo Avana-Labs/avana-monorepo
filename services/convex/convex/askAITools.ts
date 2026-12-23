@@ -69,6 +69,20 @@ async function readRunningTurnWallet(ctx: Pick<QueryCtx, "db">, turnId: Id<"askA
 
 // Scheduled actions have no client auth: the queue stamped this wallet from the authenticated
 // identity, and a model can only supply the running turn ID internally.
+/**
+ * Where a turn's check-ins live: a Sandbox tab keeps its own (the tab sends them with its positions, and Ask AI hands a
+ * new one back to the tab), a chain turn's are the wallet's on the backend.
+ */
+export const checkinOwnerForTurn = internalQuery({
+  args: { turnId: v.id("askAITurns") },
+  handler: async (ctx, { turnId }) => {
+    const turn = await readRunningTurn(ctx, turnId)
+    const shot = turn.sandboxSnapshot
+    if (shot && shot.source !== "wallet") return { sandbox: true as const, checkins: shot.checkins ?? [] }
+    return { sandbox: false as const, wallet: turn.wallet ?? null }
+  },
+})
+
 export const aaveWalletForTurn = internalQuery({
   args: { turnId: v.id("askAITurns") },
   handler: async (ctx, { turnId }) => (await readRunningTurnWallet(ctx, turnId)) ?? null,

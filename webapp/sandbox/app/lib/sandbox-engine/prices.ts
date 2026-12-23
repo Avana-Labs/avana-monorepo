@@ -4,6 +4,7 @@
  * (mutation) → getPrices (query).
  */
 
+import { evaluateCheckins } from "./wallet/askCheckins"
 import { v, type Infer } from "./values"
 import { internalAction, internalMutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
 import { internal } from "./_generated/api"
@@ -328,6 +329,8 @@ export const upsertPrices = internalMutation({
       written,
       unchanged,
     })
+    // Ask AI check-ins are checked against the prices just stored (wallet/askCheckins.ts).
+    if (written > 0) await evaluateCheckins(ctx)
     return { written, unchanged }
   },
 })

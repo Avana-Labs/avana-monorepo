@@ -86,3 +86,17 @@ describe("Ask AI check-ins: made in the chat, fired by the cron", () => {
     expect((await notes(t))[0]).toMatchObject({ title: "USDC rate above 5%", body: "Now 5.10." })
   })
 })
+
+describe("Ask AI check-ins in the Sandbox", () => {
+  test("the tool hands the check-in to the Sandbox tab instead of asking for a wallet", async () => {
+    const { sandboxCheckin } = await import("../../convex/lib/askAI/actionTools")
+    expect(sandboxCheckin({ kind: "price", symbol: "ETH", direction: "above", threshold: 1 })).toMatchObject({
+      ok: true,
+      sandbox: true,
+      checkin: { kind: "price", symbol: "eth", direction: "above", threshold: 1 },
+      description: "ETH price above $1",
+    })
+    expect(sandboxCheckin({ kind: "price", direction: "above", threshold: 1 })).toMatchObject({ ok: false })
+    expect(sandboxCheckin({ kind: "health", direction: "below", threshold: 1.5 })).toMatchObject({ ok: true, description: "Health factor below 1.5" })
+  })
+})

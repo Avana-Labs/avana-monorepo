@@ -63,6 +63,7 @@ import {
   snapshotWhenRead,
 } from "./sandbox-portfolio-snapshot"
 import { chainMarketRows, sandboxMarketRows } from "./sandbox-market-rows"
+import { applySandboxCheckinChanges, sandboxCheckinRows } from "./ask-ai-sandbox-checkins"
 import { borrowApyPct, formatLtvPct, riskPremiumRangeLabel } from "@/app/lib/borrow-market-rows"
 
 // The send mutation's args, the question's images (`imageStorageIds`, any number) included.
@@ -1063,6 +1064,11 @@ export function AskAIPageClient({
     initialNumItems: 50,
     stream: true,
   })
+  // A Sandbox check-in Ask AI set or changed is kept by the tab (ask-ai-sandbox-checkins.ts): applied once, here.
+  useEffect(() => {
+    if (!sandbox || !messageResults?.length) return
+    void applySandboxCheckinChanges(messageResults).catch(() => undefined)
+  }, [messageResults, sandbox])
   const turnQueue = useQuery(
     api.askAI.turnQueue,
     resolvedActiveThreadId ? { threadId: resolvedActiveThreadId } : "skip",
@@ -1292,7 +1298,13 @@ export function AskAIPageClient({
         // "the cheapest place to borrow WBTC" had no WBTC figures). A failed read sends the positions alone.
         const markets =
           sandbox && positions && positions.source !== "wallet" ? await sandboxMarketRows(prompt).catch(() => []) : []
-        const sandboxSnapshot = positions && markets.length ? { ...positions, markets } : positions
+        // The Sandbox's check-ins too: the tab keeps them, so Ask AI can list and change them.
+        const checkins =
+          sandbox && positions && positions.source !== "wallet"
+            ? (await sandboxCheckinRows().catch(() => [])).map(({ id, description, paused }) => ({ id, description, paused }))
+            : []
+        const withMarkets = positions && markets.length ? { ...positions, markets } : positions
+        const sandboxSnapshot = withMarkets && checkins.length ? { ...withMarkets, checkins } : withMarkets
         // From the fullest request to the plainest: a backend from before a field (Memory, the wallet snapshot's
         // newer rows, Sandbox Activity) rejects it, and a deployment hides the validator's message behind "Server
         // Error", so each is asked again without the newest field. The same clientRequestId keeps it one turn.

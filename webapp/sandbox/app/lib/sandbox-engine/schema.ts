@@ -1434,6 +1434,23 @@ export default defineSchema({
    * the engine's records on each read; `readThrough` and `clearedThrough` are the times of the last "Mark all read"
    * and "Clear All", and `readIds` the notifications read one at a time since.
    */
+  /** Ask AI check-ins set in the Sandbox (wallet/askCheckins.ts); `fires` are the crossings the bell shows. */
+  askCheckins: defineTable({
+    wallet: v.string(),
+    /** The Ask AI tool call that set it, so reading the same answer again sets nothing new. */
+    key: v.string(),
+    kind: v.union(v.literal("price"), v.literal("health"), v.literal("rate")),
+    symbol: v.optional(v.string()),
+    direction: v.union(v.literal("above"), v.literal("below")),
+    threshold: v.number(),
+    paused: v.boolean(),
+    createdAt: v.number(),
+    firedAt: v.optional(v.number()),
+    fires: v.optional(v.array(v.object({ at: v.number(), value: v.number() }))),
+  })
+    .index("by_wallet", ["wallet"])
+    .index("by_key", ["key"]),
+
   notificationState: defineTable({
     wallet: v.string(),
     readIds: v.array(v.string()),

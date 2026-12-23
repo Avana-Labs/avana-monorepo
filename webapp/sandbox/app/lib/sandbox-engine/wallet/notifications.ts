@@ -16,6 +16,7 @@
 import { v } from "../values"
 import { mutation, query, type MutationCtx, type QueryCtx } from "../_generated/server"
 import { requireSandboxWallet } from "../sandbox/auth"
+import { nowLine, readCheckinFires } from "./askCheckins"
 import { readPointsLedger } from "../sandbox/rewards"
 import { redeemableSteps } from "@/convex/lib/redemptionRules"
 import { SANDBOX_REDEMPTION } from "../sandbox/rewardsPoints"
@@ -106,7 +107,12 @@ export type FeedNames = {
   spoke(spokeId: string): string | undefined
 }
 
+/** One crossing of an Ask AI check-in (wallet/askCheckins.ts). */
+export type FeedCheckinFire = { id: string; title: string; kind: "price" | "health" | "rate"; at: number; value: number }
+
 export type FeedRecords = {
+  /** Absent from callers before check-ins. */
+  checkinFires?: readonly FeedCheckinFire[]
   transactions: readonly FeedTransaction[]
   tranches: readonly FeedTranche[]
   riskSnapshots: readonly FeedRiskSnapshot[]
@@ -504,6 +510,10 @@ export function buildFeed(records: FeedRecords, now: number, alerts: FeedAlerts 
     ...borrowHealthItems(records.riskSnapshots, records.names, alerts.healthFactorBelow),
     ...loopHealthItems(records.loops, records.names, alerts),
     ...(startAt === null ? [] : starterHistory(startAt)),
+    // The backend writes the same row (askAICheckins.ts run): kind "ask-checkin", the check-in as its title.
+    ...(records.checkinFires ?? []).map(
+      (fire): FeedItem => ({ id: fire.id, category: "positions", kind: "ask-checkin", title: fire.title, body: nowLine(fire.kind, fire.value), href: "/ask", createdAt: fire.at }),
+    ),
   ]
   return items
     .filter((item) => item.createdAt <= now && alertAllowed(item.kind, alerts))
@@ -565,7 +575,7 @@ async function liveLoops(ctx: Ctx, loops: readonly StoredLoop[]): Promise<FeedLo
 }
 
 async function readRecords(ctx: Ctx, wallet: string): Promise<FeedRecords> {
-  const [transactions, tranches, riskSnapshots, loops, markets] = await Promise.all([
+  const [transactions, tranches, riskSnapshots, loops, markets, checkinFires] = await Promise.all([
     ctx.db
       .query("transactions")
       .withIndex("by_wallet_at", (q) => q.eq("wallet", wallet))
@@ -583,6 +593,7 @@ async function readRecords(ctx: Ctx, wallet: string): Promise<FeedRecords> {
       .withIndex("by_wallet_product", (q) => q.eq("wallet", wallet).eq("product", "multiply"))
       .collect(),
     ctx.db.query("markets").collect(),
+    readCheckinFires(ctx, wallet),
   ])
   const marketNames = new Map<string, string>()
   const venues = new Map<string, string>()
@@ -593,6 +604,7 @@ async function readRecords(ctx: Ctx, wallet: string): Promise<FeedRecords> {
     }
   }
   return {
+    checkinFires,
     transactions: transactions.map((row) => ({ ...row, id: String(row._id) })),
     tranches: tranches.map((row) => ({ ...row, id: String(row._id) })),
     riskSnapshots,

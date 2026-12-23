@@ -233,13 +233,13 @@ export function positionsStillLoading(snapshot: SandboxSnapshot | null | undefin
  * time zone too, which it does not know.
  */
 export function snapshotBeforeMarkets(snapshot: SandboxSnapshot): SandboxSnapshot {
-  const { timeZone: _timeZone, ...older } = snapshot
+  const { timeZone: _timeZone, checkins: _checkins, ...older } = snapshot
   return older.markets ? { ...older, markets: marketRowsForOlderBackend(older.markets) } : older
 }
 
 /** The snapshot with the fields a backend from before 21 Dec rejects left out (the markets and LP totals too). */
 export function snapshotForOlderBackend(snapshot: SandboxSnapshot): SandboxSnapshot {
-  const { walletLps: _walletLps, notReadYet: _notReadYet, markets: _markets, walletLpTotals: _walletLpTotals, timeZone: _timeZone, ...older } = snapshot
+  const { walletLps: _walletLps, notReadYet: _notReadYet, markets: _markets, walletLpTotals: _walletLpTotals, timeZone: _timeZone, checkins: _checkins, ...older } = snapshot
   return {
     ...older,
     loops: older.loops.map(({ marketId: _marketId, ...row }) => row),

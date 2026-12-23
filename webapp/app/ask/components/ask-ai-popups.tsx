@@ -11,6 +11,8 @@ import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { composeAskAI } from "./ask-ai-side-panel"
 import { formatDate } from "@/app/lib/format"
+import { useIsSandbox } from "@/app/lib/network-mode/client"
+import { updateSandboxCheckin, useSandboxCheckinList } from "../ask-ai-sandbox-checkins"
 
 type ThreadSummary = { threadId: string; title: string; updatedAt: number }
 
@@ -148,18 +150,26 @@ export function AskAIChatSearchDialog({
 /** Check-ins: the wallet's watches (askAICheckins), searchable, each paused, resumed or deleted here; new ones start in the chat. */
 export function AskAICheckinsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { t } = useTranslation()
-  const { isSignedIn } = useSiweAuth()
+  const sandbox = useIsSandbox()
+  const { isSignedIn: signedIn } = useSiweAuth()
+  // The Sandbox needs no sign-in: its tab keeps its own check-ins (ask-ai-sandbox-checkins.ts).
+  const isSignedIn = sandbox || signedIn
   const [query, setQuery] = useState("")
   useEffect(() => {
     if (!open) setQuery("")
   }, [open])
-  // Ask AI's own client (its Convex provider), where Ask AI writes them: in Sandbox the page's client is Sandbox's.
-  const checkins = useQuery(api.askAICheckins.mine, open ? {} : "skip") ?? []
+  // On a chain, Ask AI's own client (its Convex provider), where Ask AI writes them; in the Sandbox, the tab's engine.
+  const walletCheckins = useQuery(api.askAICheckins.mine, open && !sandbox ? {} : "skip") ?? []
+  const sandboxCheckins = useSandboxCheckinList(open && sandbox)
+  const checkins: Array<{ id: string; description: string; paused: boolean }> = sandbox ? sandboxCheckins : walletCheckins
   const updateCheckin = useMutation(api.askAICheckins.update)
   const needle = query.trim().toLowerCase()
   const shown = needle ? checkins.filter((row) => row.description.toLowerCase().includes(needle)) : checkins
-  const update = (id: (typeof checkins)[number]["id"], change: "pause" | "resume" | "delete") =>
-    void updateCheckin({ id, change }).catch(() => undefined)
+  const update = (id: string, change: "pause" | "resume" | "delete") =>
+    void (sandbox
+      ? updateSandboxCheckin(id, change)
+      : updateCheckin({ id: id as (typeof walletCheckins)[number]["id"], change })
+    ).catch(() => undefined)
   const startNew = () => {
     composeAskAI("Tell me when ")
     onOpenChange(false)

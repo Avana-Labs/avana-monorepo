@@ -107,6 +107,11 @@ export const sandboxSnapshotValidator = v.object({
   notReadYet: v.optional(v.array(v.string())),
   /** The asker's time zone (IANA, "America/New_York"): Activity times are given in it, as the app shows them. */
   timeZone: v.optional(v.string()),
+  /**
+   * The Sandbox tab's Ask AI check-ins (its engine keeps them: a Sandbox has no wallet for the backend to key them to).
+   * Sandbox tabs only; absent from tabs before this field.
+   */
+  checkins: v.optional(v.array(v.object({ id: v.string(), description: v.string(), paused: v.boolean() }))),
   netValueUsd: v.number(),
   walletUsd: v.number(),
   suppliedUsd: v.number(),
