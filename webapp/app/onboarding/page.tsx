@@ -4,13 +4,16 @@ import { OnboardingPageClient } from "./onboarding-page-client"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { SITE_URL } from "@/app/lib/site-url"
 import { PageTransition } from "@/app/components/page-transition"
+import { localizedTitle } from "@/app/lib/i18n/server-title"
 
-export const metadata: Metadata = buildSeoMetadata({
-  title: "Onboarding",
-  description: "Connect a wallet and enter the Avana testnet: real transactions with test tokens.",
-  path: "/onboarding",
-  keywords: ["Avana onboarding", "wallet connect", "Avana testnet", "Sepolia testnet"],
-})
+export async function generateMetadata(): Promise<Metadata> {
+  return buildSeoMetadata({
+    title: await localizedTitle("Onboarding"),
+    description: "Connect a wallet and enter the Avana testnet: real transactions with test tokens.",
+    path: "/onboarding",
+    keywords: ["Avana onboarding", "wallet connect", "Avana testnet", "Sepolia testnet"],
+  })
+}
 
 /**
  * Live onboarding entry: the testnet's one card (`TestnetWelcome`, app/components/onboarding/), where the home Swap

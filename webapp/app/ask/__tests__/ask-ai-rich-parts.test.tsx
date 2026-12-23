@@ -261,7 +261,7 @@ describe("AskAIPageClient rich parts", () => {
     render(<AskAIPageClient />)
     expect(screen.getByRole("columnheader", { name: "Market" })).toBeInTheDocument()
     expect(screen.getByText("7.56% APY")).toBeInTheDocument()
-    expect(screen.getByText("$101M")).toBeInTheDocument()
+    expect(screen.getByText("$101.01M")).toBeInTheDocument()
     // The lone token-price row is dropped once a richer market row exists.
     expect(screen.queryByText("$123.38")).not.toBeInTheDocument()
   })

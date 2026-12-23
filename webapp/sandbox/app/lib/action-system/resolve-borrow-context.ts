@@ -11,6 +11,7 @@ import { formatBorrowMarketContext } from "@sandbox/app/lib/borrow-system/market
 import { getWalletLpBalanceUsd } from "@sandbox/app/lib/borrow-system/wallet-lp-balances"
 import { HOME_POOL_TO_MARKET_ID } from "@sandbox/app/lib/borrow-system/mock"
 import { getBorrowSpoke } from "@sandbox/app/lib/borrow-system/registry"
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 
 function normalizeBorrowAssetKey(value: string) {
   return value.trim().toLowerCase()
@@ -251,7 +252,7 @@ export function borrowSelectItemsForMarket(
       trailingLabel:
         liquidityUsd != null
           ? `${formatActionUsd(liquidityUsd, { compact: true })} liquidity`
-          : `${asset.borrowApr.toFixed(2)}% APR`,
+          : `${aprToApyPct(asset.borrowApr).toFixed(2)}% APY`,
     }
   })
 }

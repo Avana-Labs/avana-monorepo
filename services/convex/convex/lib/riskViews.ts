@@ -231,7 +231,7 @@ export function collateralRiskDescription(bps: number, baseRateRay?: string | nu
   if (!baseRateRay) return `Aave V4 collateral risk of the market's vault-token reserve: borrowers pay the base rate ${factor}.`;
   const basePct = rayToAprPct(baseRateRay);
   const extra = rayToAprPct(marketBorrowRateRay(baseRateRay, bps)) - basePct;
-  return `Aave V4 collateral risk of the market's vault-token reserve: borrowers pay the base rate ${factor}, ${extra.toFixed(2)} extra APR points at today's ${pct(basePct)} base rate.`;
+  return `Aave V4 collateral risk of the market's vault-token reserve: borrowers pay the base rate ${factor}, ${extra.toFixed(2)} extra APY points at today's ${pct(basePct)} base rate.`;
 }
 
 /** The pool page's premium card: the market's `collateralRisk`, the one premium every borrower of it pays. */

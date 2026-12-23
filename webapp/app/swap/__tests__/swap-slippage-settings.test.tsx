@@ -92,7 +92,7 @@ describe("Swap slippage comes from Settings only", () => {
     expect(within(review).getByTestId("metric-minimum-received")).toHaveTextContent(`${formatTokenAmount(expected)} USDC`)
     const more = within(review).queryByTestId("action-summary-more-toggle")
     if (more) fireEvent.click(more)
-    expect(within(review).getByTestId("metric-max-slippage")).toHaveTextContent("1.5%")
+    expect(within(review).getByTestId("metric-max-slippage")).toHaveTextContent("1.50%")
   })
 
   it("quotes again at Auto when Settings goes back to Auto, and the review follows", async () => {
@@ -111,6 +111,6 @@ describe("Swap slippage comes from Settings only", () => {
     expect(within(review).getByTestId("metric-minimum-received")).toHaveTextContent(`${formatTokenAmount(expected)} USDC`)
     const more = within(review).queryByTestId("action-summary-more-toggle")
     if (more) fireEvent.click(more)
-    expect(within(review).getByTestId("metric-max-slippage")).toHaveTextContent("Auto · 0.5%")
+    expect(within(review).getByTestId("metric-max-slippage")).toHaveTextContent("Auto · 0.50%")
   })
 })

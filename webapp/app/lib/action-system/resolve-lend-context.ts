@@ -1,6 +1,7 @@
 import type { LendSystemState } from "@/app/lib/lend-system/model"
 import { formatActionAmount, formatActionApproxUsd, formatActionRatioPercent } from "@/app/lib/action-system/formatters"
 import { formatLendMarketDropdownSublabel } from "@/app/lib/lend-system/market-labels"
+import { earnMarketApyFigures } from "@/app/lib/lend-system/earn-apy"
 import { getWalletBalanceForLendMarket } from "@/app/lib/lend-system/wallet-balances"
 import { canonicalPriceUsd } from "@/app/lib/prices/canonical"
 
@@ -28,7 +29,8 @@ export function lendDepositSelectItems(session: LendContextSession, walletId: st
         symbol: market.asset.symbol,
         sublabel: formatLendMarketDropdownSublabel(market.asset.symbol),
         trailingLabel: formatActionApproxUsd(balanceUsd),
-        trailingSublabel: `${formatActionRatioPercent(market.supplyApy)} APY`,
+        // The base Deposit APY, the Earn row's headline (`earnApyFigures`).
+        trailingSublabel: `${formatActionRatioPercent(earnMarketApyFigures(market).baseApyPct / 100)} APY`,
         walletBalance,
       }
     })

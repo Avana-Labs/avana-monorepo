@@ -155,6 +155,8 @@ export function buildCollateralBands(
   const pool = options.pool.toLowerCase()
   return docs
     .filter((doc) => doc.chainId === options.chainId && doc.pool.toLowerCase() === pool)
+    // A Uniswap v2 LP is full range only, so no LP can sit in a Custom range band of its pool (B17).
+    .filter((doc) => !(doc.integrationKind === "uniswap-v2" && doc.kind === "custom-range"))
     .sort(
       (a, b) =>
         Number(b.kind === "full-range") - Number(a.kind === "full-range") || Number(a.marketId) - Number(b.marketId),
@@ -239,19 +241,15 @@ export function tierBand(
 }
 
 /**
- * The market the section opens on: the wallet's own LP's, else the largest tier's Full range, on every pool, so the
- * section opens the same way everywhere (R2#19: WETH/USDC opened on Custom range and WBTC/WETH on Full range, by which
- * held more). The Custom range when the tier lists none.
+ * The market the section opens on: the wallet's own LP's, else the lowest fee tier's (the first pill) Full range, on
+ * every pool, so the section opens the same way everywhere (R2#19: WETH/USDC opened on Custom range and WBTC/WETH on
+ * Full range, by which held more; B17: one Sepolia pool opened on 0.01%, another on 0.05%, by which tier held more).
+ * The Custom range when the tier lists none.
  */
 export function openingBand(bands: readonly CollateralBand[], ownSlug?: string | null): CollateralBand | null {
   const own = bands.find((band) => band.slug === ownSlug)
   if (own) return own
-  const size = (list: readonly CollateralBand[]) => list.reduce((sum, band) => sum + (band.tvlUsd ?? 0), 0)
-  const ofTier = (tier: string) => bands.filter((band) => (band.feeTier ?? "") === tier)
-  const tier = bandTiers(bands).reduce<string | null>(
-    (best, entry) => (best === null || size(ofTier(entry)) > size(ofTier(best)) ? entry : best),
-    null,
-  )
-  if (tier === null) return null
+  const tier = bandTiers(bands)[0]
+  if (tier === undefined) return null
   return tierBand(bands, tier, "full")
 }

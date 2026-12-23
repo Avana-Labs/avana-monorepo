@@ -11,20 +11,29 @@ import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { SITE_URL } from "@/app/lib/site-url"
 import { BorrowPageClient } from "./borrow-page-client"
 import { PageTransition } from "@/app/components/page-transition"
+import { localizedTitle } from "@/app/lib/i18n/server-title"
 
-export const metadata: Metadata = buildSeoMetadata({
-  title: "Borrow",
-  description: "Unlock liquidity from LP positions and borrow against your collateral.",
-  path: "/borrow",
-  index: true,
-  keywords: ["borrow LP tokens", "liquidity provider collateral", "Aave v4", "DeFi borrowing"],
-})
+export async function generateMetadata(): Promise<Metadata> {
+  return buildSeoMetadata({
+    title: await localizedTitle("Borrow"),
+    description: "Unlock liquidity from LP positions and borrow against your collateral.",
+    path: "/borrow",
+    index: true,
+    keywords: ["borrow LP tokens", "liquidity provider collateral", "Aave v4", "DeFi borrowing"],
+  })
+}
 
 /**
  * The list's public data (its markets, one row per pool) shared across requests for as long as Lend's (P7: every
  * request made four Convex reads). The network mode is read outside the cache, which cannot read cookies; a failed
  * read is never cached: the request reads again on its own.
+ *
+ * The key carries the rows' version: the cache outlives a deploy, so rows built by an older build are served on the
+ * first load after it. Bump `BORROW_LIST_ROWS_VERSION` whenever a row's fields or their meaning change (v1 rows held a
+ * debt-weighted premium and no range: Sepolia's first load read "+1.97%" for "+1.83–2.20%", 23 Dec).
  */
+const BORROW_LIST_ROWS_VERSION = "borrow-page-v2"
+
 async function readBorrowList() {
   const read = async (client?: Parameters<typeof borrowPageSourceFor>[0] | null) => {
     const pageData = await fetchBorrowPage(client ? borrowPageSourceFor(client) : undefined)
@@ -34,7 +43,7 @@ async function readBorrowList() {
   try {
     const { client, scopeKey } = await scopedPublicConvexClient()
     if (client) {
-      return await unstable_cache(() => read(client), ["borrow-page-v1", scopeKey], { revalidate: LEND_PAGE_FRESH_SECONDS })()
+      return await unstable_cache(() => read(client), [BORROW_LIST_ROWS_VERSION, scopeKey], { revalidate: LEND_PAGE_FRESH_SECONDS })()
     }
   } catch {
     // Read uncached below.

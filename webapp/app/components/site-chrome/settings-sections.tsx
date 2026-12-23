@@ -389,7 +389,7 @@ export function SettingsSections() {
           onChange={(liquidationRisk) => setAppSettings({ alerts: { liquidationRisk } })}
         />
         <SwitchRow
-          label={t("Rewards ready to claim")}
+          label={t("Rewards ready to redeem")}
           checked={settings.alerts.rewardsReady}
           onChange={(rewardsReady) => setAppSettings({ alerts: { rewardsReady } })}
         />

@@ -79,10 +79,10 @@ export function sandboxLoopPoolFeeApr(record: FeeAprRecord, row?: SandboxMultipl
   return row?.supplyApyPct != null ? row.supplyApyPct / 100 : record.economics.supplyApy
 }
 
-/** The Avana band's fee APR (0..1): the pool's average times the category's band multiplier. */
+/** The Avana band's fee APY (0..1): the pool's average APR times the category's band multiplier, as an APY. */
 export function sandboxLoopBandFeeApr(record: FeeAprRecord, row?: SandboxMultiplySnapshotRow): number {
   const category = sandboxLoopCategory(record.collateralAsset.symbol, record.borrowAsset.symbol)
-  return sandboxLoopPoolFeeApr(record, row) * LOOP_BAND_FEE_MULTIPLIER[category]
+  return aprToApyPct(sandboxLoopPoolFeeApr(record, row) * LOOP_BAND_FEE_MULTIPLIER[category] * 100) / 100
 }
 
 export function sandboxLoopMarket(record: MultiplyMarketRecord, row?: SandboxMultiplySnapshotRow): LoopMarket {

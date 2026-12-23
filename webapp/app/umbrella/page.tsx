@@ -15,11 +15,14 @@ import { isSandboxRequest } from "@/app/lib/network-mode/server"
 import { PageTransition } from "@/app/components/page-transition"
 import { SandboxUmbrellaBoundary } from "./sandbox-umbrella-boundary"
 import { PAGE_TITLE_CLASS } from "@/app/lib/ui/type-scale"
+import { localizedTitle } from "@/app/lib/i18n/server-title"
 
-export const metadata: Metadata = {
-  title: "Umbrella",
-  description: "Review Aave V4 deficit coverage and Avana Umbrella staking.",
-  robots: { index: false },
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: await localizedTitle("Umbrella"),
+    description: "Review Aave V4 deficit coverage and Avana Umbrella staking.",
+    robots: { index: false },
+  }
 }
 
 export default async function UmbrellaPage({

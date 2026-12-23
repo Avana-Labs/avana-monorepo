@@ -129,8 +129,8 @@ const dict: TranslationDictionary = {
   Pool: "Havuz",
   "Borrow APY": "Borç APY",
   "Interest rate model": "Faiz oranı modeli",
-  "Borrow APR rises as utilization increases and steepens past the optimal threshold.":
-    "Borç APR'si kullanım arttıkça yükselir ve optimum eşiği aştıktan sonra dikleşir.",
+  "Borrow APY rises as utilization increases and steepens past the optimal threshold.":
+    "Borç APY'si kullanım arttıkça yükselir ve optimum eşiği aştıktan sonra dikleşir.",
   "Current {value}%": "Mevcut %{value}",
   "Optimal {value}%": "Optimum %{value}",
   "Protocol-wide supplied vs borrowed for this asset.":
@@ -415,7 +415,6 @@ const dict: TranslationDictionary = {
   "available to borrow": "borçlanmaya uygun",
   "Backed by": "Destekleyen",
   "BASE APY": "TEMEL APY",
-  "Borrow APR": "Borçlanma APR",
   "Borrowing Power": "Borçlanma Gücü",
   Caution: "Dikkat",
   "Change asset, current {asset}": "Varlığı değiştir, mevcut {asset}",
@@ -1354,7 +1353,7 @@ const dict: TranslationDictionary = {
   "Assets You Can Borrow": "Ödünç Alabileceğiniz Varlıklar",
   "Avg APY at max leverage": "Maks. kaldıraçta ort. APY",
   borrow: "borç al",
-  "Borrow APR versus utilization": "Kullanıma karşı borç alma APR'si",
+  "Borrow APY versus utilization": "Kullanıma karşı borç alma APY'si",
   "BORROW APY": "BORÇ ALMA APY",
   "Borrow Balance": "Borç Bakiyesi",
   "Borrow Health": "Borç Sağlığı",
@@ -1409,8 +1408,8 @@ const dict: TranslationDictionary = {
   "Long, short, and net USD per token across every product.": "Tüm ürünlerde token başına long, short ve net USD.",
   "LOOP APY": "LOOP APY",
   "Loop market": "Loop pazarı",
-  "LP APR": "LP APR",
-  "Pool APR": "Havuz APR",
+  "LP APY": "LP APY",
+  "Pool APY": "Havuz APY",
   "Live value of this collateral, and the LP trading fees it earns.":
     "Bu teminatın canlı değeri ve kazandırdığı LP işlem ücretleri.",
   LT: "LT",

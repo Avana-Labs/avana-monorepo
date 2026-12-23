@@ -52,6 +52,7 @@ import {
 } from "@/app/lib/detail-page/about-contract-addresses"
 import type { AllocationRow, AssetDetail, PoolDetail, QuickStat } from "./types"
 import { buildPoolKeyStatistics } from "./pool-key-stats"
+import { plainFigure } from "@/app/lib/currency/locale-digits"
 
 /**
  * Server-only detail builders. The borrow detail pages call these so their numbers come from
@@ -183,7 +184,7 @@ function collateralFactorFromRiskParameters(
 ): number | undefined {
   const raw = parameters?.find((parameter) => parameter.id === "collateralFactor")?.value
   if (!raw) return undefined
-  const numeric = Number.parseFloat(raw.replace(/[^0-9.-]/g, ""))
+  const numeric = Number.parseFloat(plainFigure(raw).replace(/[^0-9.-]/g, ""))
   return Number.isFinite(numeric) ? numeric : undefined
 }
 
@@ -500,9 +501,10 @@ async function getAssetDetailFromConvexUncached(id: string): Promise<AssetDetail
       allocation: (allocationWithCf as typeof detail.allocation | null) ?? [],
       risk: withRiskFixture((risk as typeof detail.risk | null) ?? EMPTY_RISK_ASSESSMENT, snap.chainId, record.symbol),
       interestRateModel: fixtureRates
-        ? fixtureInterestRateModel(fixtureRates)
+        ? { ...fixtureInterestRateModel(fixtureRates), hubLiquidityUsd: snap.hubLiquidityUsd }
         : interestRateModel
         ? {
+            hubLiquidityUsd: snap.hubLiquidityUsd,
             utilizationPct: interestRateModel.utilizationPct,
             borrowAprPct: interestRateModel.borrowAprPct,
             optimalUtilizationPct: interestRateModel.optimalUtilizationPct,

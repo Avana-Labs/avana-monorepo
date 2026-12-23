@@ -1,4 +1,5 @@
 import { formatNumber } from "@/app/lib/currency/format"
+import { plainFigure } from "@/app/lib/currency/locale-digits"
 
 /**
  * How Governance Activity shows the values services/convex records: reserve flags as words ("borrowable" reads
@@ -31,7 +32,7 @@ const MAX_SPOKE_CAP = "1099511627775"
 
 /** A cap at Aave V4's maximum: shown as "Unlimited", as the Deposit capacity row reads, never the raw 2^40 − 1. */
 export function isUnlimitedCap(parameter: string | undefined, value: string): boolean {
-  return !!parameter && isCapParameter(parameter) && value.trim().replace(/,/g, "").split(/\s/)[0] === MAX_SPOKE_CAP
+  return !!parameter && isCapParameter(parameter) && plainFigure(value.trim()).split(/\s/)[0] === MAX_SPOKE_CAP
 }
 
 /**
@@ -77,6 +78,24 @@ export function formatChangelogDate(date: string, locale: string, nowMs: number 
   } catch {
     return day
   }
+}
+
+const COLLATERAL_ONLY_PARAMETER = /^(max ltv|collateral risk|collateral factor|liquidation (bonus|penalty|threshold)|pledge capacity)$/i
+
+/** An asset page's changes: its own, without a collateral's Max LTV, collateral risk or liquidation terms (23 Dec review). */
+export function ownChanges<T extends { parameter: string }>(changelog: readonly T[]): T[] {
+  return changelog.filter((entry) => !COLLATERAL_ONLY_PARAMETER.test(entry.parameter.trim()))
+}
+
+/** One row per change: two bands' reserves of one token state the same change twice ("Max LTV — → 85%, 3 Dec"). */
+export function uniqueChanges<T extends { parameter: string; previous: string; current: string; date: string }>(changelog: readonly T[]): T[] {
+  const seen = new Set<string>()
+  return changelog.filter((entry) => {
+    const key = [entry.parameter, entry.previous, entry.current, entry.date].join("|")
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
 }
 
 /**

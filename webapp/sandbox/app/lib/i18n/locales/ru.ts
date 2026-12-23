@@ -119,8 +119,8 @@ const dict: TranslationDictionary = {
   Pool: "Пул",
   "Borrow APY": "APY по займу",
   "Interest rate model": "Модель процентной ставки",
-  "Borrow APR rises as utilization increases and steepens past the optimal threshold.":
-    "APR по займу растёт с увеличением загрузки и резко ускоряется после оптимального порога.",
+  "Borrow APY rises as utilization increases and steepens past the optimal threshold.":
+    "APY по займу растёт с увеличением загрузки и резко ускоряется после оптимального порога.",
   "Current {value}%": "Сейчас {value}%",
   "Optimal {value}%": "Оптимум {value}%",
   "Protocol-wide supplied vs borrowed for this asset.": "Депозиты и займы по этому активу в рамках всего протокола.",
@@ -407,7 +407,6 @@ const dict: TranslationDictionary = {
   "available to borrow": "доступно для займа",
   "Backed by": "Обеспечено",
   "BASE APY": "БАЗОВЫЙ APY",
-  "Borrow APR": "Заёмная APR",
   "Borrowing Power": "Заёмная способность",
   Caution: "Внимание",
   "Change asset, current {asset}": "Сменить актив, текущий {asset}",
@@ -1360,7 +1359,7 @@ const dict: TranslationDictionary = {
   "Assets You Can Borrow": "Активы, доступные для займа",
   "Avg APY at max leverage": "Средний APY при макс. плече",
   borrow: "заём",
-  "Borrow APR versus utilization": "APR по займу в зависимости от загрузки",
+  "Borrow APY versus utilization": "APY по займу в зависимости от загрузки",
   "BORROW APY": "APY ПО ЗАЙМУ",
   "Borrow Balance": "Баланс займа",
   "Borrow Health": "Здоровье займа",
@@ -1415,8 +1414,8 @@ const dict: TranslationDictionary = {
     "Лонг, шорт и чистая позиция в USD по каждому токену во всех продуктах.",
   "LOOP APY": "APY ЦИКЛА",
   "Loop market": "Циклический рынок",
-  "LP APR": "LP APR",
-  "Pool APR": "APR пула",
+  "LP APY": "LP APY",
+  "Pool APY": "APY пула",
   "Live value of this collateral, and the LP trading fees it earns.":
     "Текущая стоимость этого залога и торговые комиссии LP, которые он приносит.",
   LT: "LT",

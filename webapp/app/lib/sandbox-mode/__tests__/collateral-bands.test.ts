@@ -20,11 +20,17 @@ const list = (args: Record<string, unknown> = {}) =>
 const SLUG = "uni-v3-bluechip-weth-usdt"
 
 describe("Sandbox collateralMarkets:list", () => {
-  it("lists a Full range and a Custom range market for each pool", async () => {
+  it("lists a Full range and a Custom range market for each pool, Full range only on a full-range venue", async () => {
     const docs = await list()
     const rows = (await resolveSnapshotQuery("markets:listBorrowMarketSnapshots", {})) as any[]
     const pools = rows.filter((row) => row.scope === "pool")
-    expect(docs).toHaveLength(pools.length * 2)
+    // B17: Uniswap v2 and Aerodrome Basic LPs are full range only, so their pools list no Custom range.
+    const fullRangeOnly = pools.filter((row) => /^(uniswap v2|aerodrome basic)\b/i.test(String(row.venueLabel ?? "")))
+    expect(fullRangeOnly.length).toBeGreaterThan(0)
+    expect(docs).toHaveLength(pools.length * 2 - fullRangeOnly.length)
+    for (const row of fullRangeOnly) {
+      expect(docs.filter((doc) => doc.slug === row.slug || doc.slug === `${row.slug}-custom`).map((doc) => doc.kind)).toEqual(["full-range"])
+    }
     expect(poolBandSlugs(SLUG, docs)).toEqual([SLUG, `${SLUG}-custom`])
     expect(canonicalBandSlug(`${SLUG}-custom`, docs)).toBe(SLUG)
   })

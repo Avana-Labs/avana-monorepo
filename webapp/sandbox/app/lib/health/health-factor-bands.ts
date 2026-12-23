@@ -109,10 +109,8 @@ export function healthFactorLabel(hf: number | null | undefined): string {
   return healthFactorBand(hf).label
 }
 
-/** Parse a formatted HF string ("1.60", "∞", "—") back to a number for banding. */
-export function parseHealthFactorValue(value: string | undefined | null): number | null {
-  if (!value || value === "—") return null
-  if (value.includes("∞")) return Number.POSITIVE_INFINITY
-  const parsed = Number.parseFloat(value.replace(/[^\d.]/g, ""))
-  return Number.isFinite(parsed) ? parsed : null
-}
+/**
+ * A health-factor label ("1.60", "1,60" in German, "3.5K", "∞", "—") back to a number, read in the viewer's digits:
+ * the app's parser, so the Sandbox twin cannot read a German "3,15" as 315 (23 Dec review).
+ */
+export { parseHealthFactorValue } from "@/app/lib/health/health-factor-bands"

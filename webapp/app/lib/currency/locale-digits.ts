@@ -51,3 +51,29 @@ export function bidiFigure(text: string, locale: string = getActiveLocale()): st
   if (!locale.startsWith("ar") || !/^[+\-−<>~≈]|[×x]$/.test(text)) return text
   return `\u2066${text}\u2069`
 }
+
+/**
+ * A figure's numbers in plain digits ("1,234.56", "1.234,56", "1\u202f234,56" → "1234.56"; "315,00" → "315.00"), however
+ * it was written: in English (a server's label) or in the viewer's language. Signs, units and letters stay. With both marks
+ * the last one is the decimal point; a lone dot is one too, and a lone comma groups only before exactly three digits
+ * ("1,234"; "0,125" and "3,15" are decimals): the app writes amounts and rates to 2 decimals, so a label read back is
+ * never 100× off again (23 Dec: German health factor "3,15" read as 315).
+ */
+export function plainFigure(text: string): string {
+  return text.replace(/\d[\d.,\u00a0\u202f]*\d|\d/g, (body) => {
+    const compact = body.replace(/[\u00a0\u202f]/g, "")
+    const commas = compact.split(",").length - 1
+    const dots = compact.split(".").length - 1
+    let decimal: "," | "." | null = null
+    if (commas > 0 && dots > 0) decimal = compact.lastIndexOf(",") > compact.lastIndexOf(".") ? "," : "."
+    else if (commas + dots === 1) {
+      const mark = commas ? "," : "."
+      const [whole, fraction] = compact.split(mark) as [string, string]
+      // A lone dot is a decimal point (English, and a feed's raw "18.339"); a lone comma before three digits groups.
+      decimal = mark === "," && fraction.length === 3 && whole !== "0" && whole.length <= 3 ? null : mark
+    }
+    const grouped = decimal === "," ? /\./g : decimal === "." ? /,/g : /[.,]/g
+    const plain = compact.replace(grouped, "")
+    return decimal === "," ? plain.replace(",", ".") : plain
+  })
+}

@@ -114,7 +114,7 @@ describe("C15 Borrow pickers, chain accounts", () => {
     expect(listed).toHaveLength(3)
     expect(listed[0]).toContain(name(CHAIN_MARKETS.large.slug))
     expect(listed[1]).toContain(name(CHAIN_MARKETS.small.slug))
-    expect(listed[1]).toContain("HF 2.00")
+    expect(listed[1]).toContain("Health factor 2.00")
     expect(listed[2]).toContain(name(CHAIN_MARKETS.wallet.slug))
     expect(within(dialog).getByText("In your wallet")).toBeInTheDocument()
     expect(within(dialog).queryByText(name(CHAIN_MARKETS.empty.slug))).toBeNull()

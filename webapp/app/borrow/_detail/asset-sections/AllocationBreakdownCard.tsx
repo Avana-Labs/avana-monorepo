@@ -213,12 +213,12 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
   }
 
   return (
-    <section id={id} aria-label={t("Supported Collateral")} className="space-y-5">
+    <section id={id} aria-label={t("Supported collateral")} className="space-y-5">
       <div className="flex items-center gap-1.5">
         <h2 className={SECTION_TITLE_CLASS}>
-          {t("Supported Collateral")}
+          {t("Supported collateral")}
         </h2>
-        <ActionMetricHelp text={helpText} topic="Supported Collateral" />
+        <ActionMetricHelp text={helpText} topic="Supported collateral" />
       </div>
 
       {rows.length === 0 ? (

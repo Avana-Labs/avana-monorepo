@@ -38,7 +38,7 @@ describe("SwapPageClient", () => {
     )
     expect(screen.getByRole("link", { name: "Connect wallet" })).toHaveAttribute("data-look", "step")
     // A guest has no wallet: no balance line, never "Balance: 0".
-    expect(screen.queryByText(/Balance:/)).toBeNull()
+    expect(screen.queryByText(/balance:/i)).toBeNull()
   })
 
   it("starts Sell on ETH like the homepage, with Buy empty, on the standalone swap route", () => {

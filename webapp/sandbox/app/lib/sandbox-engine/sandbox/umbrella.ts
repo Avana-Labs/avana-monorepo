@@ -856,6 +856,8 @@ export const recordAction = mutation({
       requestedAmountUsd6: usd6(txAmountUsd),
       executedAmountUsd6: usd6(txAmountUsd),
       amountUsd: txAmountUsd,
+      // The tokens the action moved, for its receipt (a claim pays its dollars out at the live price, below).
+      ...(args.kind !== "claim" && amount > 0 ? { tokenAmount: amount } : {}),
       syntheticTxHash,
       simulated: true,
       at: now,
@@ -994,6 +996,9 @@ export async function seedUmbrellaWallet(ctx: MutationCtx, wallet: string, now: 
       requestedAmountUsd6: usd6(position.suppliedUsd),
       executedAmountUsd6: usd6(position.suppliedUsd),
       amountUsd: position.suppliedUsd,
+      // The tokens staked (the ledger's dollars at its reference price), so the receipt reads the position's own
+      // 8,000.00 USDC, never its dollars at today's price (8,001.89, re-check 23 Dec, P5).
+      tokenAmount: tokensFromLedgerUsd(position.marketId, position.suppliedUsd),
       syntheticTxHash: hash,
       simulated: true,
       at: now,

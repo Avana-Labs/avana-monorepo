@@ -100,12 +100,12 @@ describe("the reply's words", () => {
   })
 
   it("shows lines written with • as a list, not one run-on paragraph", () => {
-    const text = "Borrow:\n• Meteora DAMM V2: 2.32% APR.\n• Uniswap v2: 3.55% APR.\n\n```\n• kept\n```"
-    expect(bulletsAsList(text)).toBe("Borrow:\n- Meteora DAMM V2: 2.32% APR.\n- Uniswap v2: 3.55% APR.\n\n```\n• kept\n```")
+    const text = "Borrow:\n• Meteora DAMM V2: 2.32% APY.\n• Uniswap v2: 3.55% APY.\n\n```\n• kept\n```"
+    expect(bulletsAsList(text)).toBe("Borrow:\n- Meteora DAMM V2: 2.32% APY.\n- Uniswap v2: 3.55% APY.\n\n```\n• kept\n```")
     const { container } = render(<AskAIMarkdown text={text} />)
     expect([...container.querySelectorAll("li")].map((li) => li.textContent)).toEqual([
-      "Meteora DAMM V2: 2.32% APR.",
-      "Uniswap v2: 3.55% APR.",
+      "Meteora DAMM V2: 2.32% APY.",
+      "Uniswap v2: 3.55% APY.",
     ])
   })
 })

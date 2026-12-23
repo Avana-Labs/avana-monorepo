@@ -20,7 +20,7 @@ describe("withPageRates (Sepolia's market rows)", () => {
   ]
   const rated = withPageRates(rows, rows) as Array<Record<string, unknown>>
 
-  test("a Spoke row carries the base APY and the range of its collaterals' premiums, never its APR", () => {
+  test("a Spoke row carries the base APY and the range of its collaterals' premiums, never its APY", () => {
     const usdc = rated.find((row) => row.slug === "s:usdc")!
     expect(usdc).not.toHaveProperty("borrowAprPct")
     expect(usdc.borrowApyPct).toBe(apy(4.9))
@@ -39,10 +39,10 @@ describe("withPageRates (Sepolia's market rows)", () => {
     expect(none).not.toHaveProperty("riskPremiumPct")
   })
 
-  test("a collateral row names each asset it can borrow at its own premium, and its fee APR as a fee APR", () => {
+  test("a collateral row names each asset it can borrow at its own premium, and its fee APY as a fee APY", () => {
     const pool = rated.find((row) => row.slug === "cbbtc-weth")!
     expect(pool.borrowRates).toEqual([{ symbol: "USDC", borrowApyPct: apy(4.9), riskPremiumPct: collateralPremiumApyPct(4.9, 1_000) }])
-    expect(pool.lpFeeAprPct).toBe(12.3)
+    expect(pool.lpFeeApyPct).toBeCloseTo(Math.expm1(0.123) * 100, 10)
     expect(pool).not.toHaveProperty("supplyApyPct")
     expect(pool).not.toHaveProperty("borrowAprPct")
   })
@@ -57,13 +57,13 @@ describe("withPageRates (Sepolia's market rows)", () => {
     expect(Math.round((parts.apyPct - parts.premiumApyPct) * 100) / 100).toBe(apy(4.9))
   })
 
-  test("the model is told the APY, the premium and the fee APR, and how to say them", () => {
+  test("the model is told the APY, the premium and the fee APY, and how to say them", () => {
     const context = compactMarketContext({ markets: rated, providerData: [] }) as { markets: Array<Record<string, unknown>> }
     const usdc = context.markets.find((row) => row.slug === "s:usdc")!
     expect(usdc).toMatchObject({ borrowApyPct: apy(4.9), riskPremiumMaxPct: collateralPremiumApyPct(4.9, 5_000) })
     expect(usdc.borrowAprPct).toBeUndefined()
-    expect(context.markets.find((row) => row.slug === "cbbtc-weth")).toMatchObject({ lpFeeAprPct: 12.3, borrowRates: expect.any(Array) })
-    expect(MARKET_RATES_NOTE).toMatch(/never an APR/)
+    expect(context.markets.find((row) => row.slug === "cbbtc-weth")).toMatchObject({ lpFeeApyPct: expect.closeTo(Math.expm1(0.123) * 100, 10), borrowRates: expect.any(Array) })
+    expect(MARKET_RATES_NOTE).toMatch(/never an APY/)
     expect(MARKET_RATES_NOTE).toMatch(/deposit APY/)
     expect(MARKET_RATES_NOTE).toMatch(/riskPremiumMinPct/)
   })
@@ -109,7 +109,7 @@ describe("sandboxMarkets: the Sandbox's own figures", () => {
     expect(result.markets.find((row) => row.kind === "earn")).toMatchObject({ supplyApyPct: 2.84, riskPremiumPct: 0.5 })
     const loops = sandboxMarkets(shot, "which loop pays most")!
     expect(loops.markets.find((row) => row.kind === "loop")).toMatchObject({ borrowApyPct: 5.02, riskPremiumPct: 1.3 })
-    expect(loops.note).toMatch(/never an APR/)
+    expect(loops.note).toMatch(/never an APY/)
   })
 })
 

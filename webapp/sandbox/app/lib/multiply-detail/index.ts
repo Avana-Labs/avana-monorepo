@@ -272,7 +272,7 @@ function buildRisk(row: MultiplyMarketRow): RiskAssessment {
       },
       {
         id: "borrow",
-        label: "Borrow APR",
+        label: "Borrow APY",
         bps: Math.round(premiumBps * 0.2),
         level: "low",
         description: "Borrow cost moves with utilization and market stress.",

@@ -26,7 +26,7 @@ export function UmbrellaCooldown({ onAction }: { onAction: (id: string, action: 
     <section>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className={SECTION_TITLE_CLASS}>{t("Umbrella Cooldown")}</h2>
+          <h2 className={SECTION_TITLE_CLASS}>{t("Umbrella cooldown")}</h2>
           {cooling.length === 1 ? (
             <p className="mt-1 text-[13px] text-muted-foreground">
               {t("Cooldown period")}: {duration(cooling[0].market!.cooldown)} · {t("Unstake window")}:{" "}

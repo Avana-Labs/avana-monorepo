@@ -19,11 +19,11 @@ describe("Sandbox pool fee APRs", () => {
     expect(sandboxPoolFeeApr("PEPE", "USDC")).toBeNull()
   })
 
-  it("quotes the design record's Loop fee APRs", () => {
-    expect(loop("eth-usdt").swapFeeApr).toBeCloseTo(0.348, 6)
+  it("quotes the design record's Loop fee APRs as APYs", () => {
+    expect(loop("eth-usdt").swapFeeApr).toBeCloseTo(Math.expm1(0.348), 6)
     // Stable and Smart bands earn twice the pool's average.
-    expect(loop("usdc-usdt").swapFeeApr).toBeCloseTo(0.084, 6)
-    expect(loop("cbbtc-wbtc").swapFeeApr).toBeCloseTo(0.066, 6)
+    expect(loop("usdc-usdt").swapFeeApr).toBeCloseTo(Math.expm1(0.084), 6)
+    expect(loop("cbbtc-wbtc").swapFeeApr).toBeCloseTo(Math.expm1(0.066), 6)
     expect(loop("wbtc-usdt").swapFeeApr).toBeGreaterThan(0.2)
   })
 
@@ -42,11 +42,11 @@ describe("Sandbox pool fee APRs", () => {
     // ETH / GHO read 31.20% at 1x under the old cap, below what a position at its leverage earns.
     expect(loop("eth-gho").targetLeverage).toBeGreaterThan(1)
     expect(loop("eth-gho").netApyAtMax).toBeGreaterThan(loop("eth-gho").swapFeeApr)
-    expect(loopMarketToRow(loop("eth-usdt")).swapFeeApr).toBe("34.80%")
-    expect(loopMarketToRow(loop("usdc-usdt")).swapFeeApr).toBe("8.40%")
+    expect(loopMarketToRow(loop("eth-usdt")).swapFeeApr).toBe("41.62%")
+    expect(loopMarketToRow(loop("usdc-usdt")).swapFeeApr).toBe("8.76%")
   })
 
-  it("gives each Borrow pool of a pair its own fee APR, the Uniswap v3 pool the pair's (N8)", async () => {
+  it("gives each Borrow pool of a pair its own fee APY, the Uniswap v3 pool the pair's (N8)", async () => {
     const rows = (await resolveSnapshotQuery("markets:listBorrowMarketSnapshots", {})) as any[]
     const apr = (slug: string) => rows.find((row) => row.slug === slug)?.supplyApyPct
     expect(apr("uni-v3-bluechip-weth-usdt")).toBe(34.8)
@@ -58,7 +58,7 @@ describe("Sandbox pool fee APRs", () => {
     expect(sandboxPoolFeeApr("ETH", "USDT")! * 100).toBeCloseTo(apr("uni-v3-bluechip-weth-usdt"), 6)
   })
 
-  it("keeps the venue pool's TVL by scaling fees and volume with the fee APR", async () => {
+  it("keeps the venue pool's TVL by scaling fees and volume with the fee APY", async () => {
     const row = await resolveSnapshotQuery("markets:getMarketSnapshot", { scope: "pool", slug: "uni-v3-bluechip-weth-usdt" })
     expect(row.supplyApyPct).toBe(34.8)
     expect((row.feesUsd * 365) / (row.supplyApyPct / 100)).toBeCloseTo((7331 * 365) / 0.0243, -3)
@@ -69,7 +69,7 @@ describe("Sandbox pool fee APRs", () => {
     expect(detail.keyStats.poolTvlUsd).toBeLessThan(detail.keyStats.pledgedUsd * 2)
   })
 
-  it("shows the same figure in the pool's Key Statistics and fee APR history", async () => {
+  it("shows the same figure in the pool's Key Statistics and fee APY history", async () => {
     const stats = (await resolveSnapshotQuery("markets:getQuickStats", { scope: "pool", slug: "uni-v3-bluechip-weth-usdt" })) as any[]
     expect(stats.find((stat) => stat.id === "supplyApy")?.value).toBe("34.80%")
     const series = await resolveSnapshotQuery("markets:getPoolHeroSeries", {

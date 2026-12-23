@@ -1638,6 +1638,9 @@ export const recordTransaction = mutation({
         multiplierBefore: args.multiplierBefore,
         multiplierAfter: args.multiplierAfter,
         tokenAmount: lendTokenMove?.tokens,
+        ...(args.product === "multiply" && args.feeUsd !== undefined
+          ? { feeUsd: boundedFeeUsd(args.feeUsd, Math.max(args.position?.debtValueUsd ?? 0, existingPosition?.debtValueUsd ?? 0, 0)) }
+          : {}),
         syntheticTxHash: hash,
         simulated,
         at: now,

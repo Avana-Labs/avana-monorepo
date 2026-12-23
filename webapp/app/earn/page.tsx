@@ -6,14 +6,17 @@ import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { SITE_URL } from "@/app/lib/site-url"
 import { LendClient } from "./lend-client"
 import { PageTransition } from "@/app/components/page-transition"
+import { localizedTitle } from "@/app/lib/i18n/server-title"
 
-export const metadata: Metadata = buildSeoMetadata({
-  title: "Earn",
-  description: "Deposit assets to the protocol and earn yield.",
-  path: "/earn",
-  index: true,
-  keywords: ["lend crypto", "supply assets", "earn yield", "DeFi lending"],
-})
+export async function generateMetadata(): Promise<Metadata> {
+  return buildSeoMetadata({
+    title: await localizedTitle("Earn"),
+    description: "Deposit assets to the protocol and earn yield.",
+    path: "/earn",
+    index: true,
+    keywords: ["lend crypto", "supply assets", "earn yield", "DeFi lending"],
+  })
+}
 
 export default async function LendPage() {
   // Render per request (see `instant` in app/layout.tsx).

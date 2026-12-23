@@ -13,6 +13,7 @@ import { formatLtvPct, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { formatWalletLabel } from "@/app/lib/detail-page/transaction-history"
 import { loopMarketToRow } from "./read-model"
 import type { LoopMarket, LoopMarketCashflow, LoopMarketRow, LoopTxHistoryRow } from "./types"
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 
 type Translate = (key: string) => string
 
@@ -156,7 +157,7 @@ export function buildLoopMarketDetail(
   // The pool's own figures (swap fees, donations, fee policy) are read once, from the canonical band.
   const doc = bandDocs.find((entry) => entry.slug === market.poolSlug) ?? bandDocs[0]!
   const pool = borrow.pool ?? null
-  const swapFeeApr30d = market.fixture ? market.swapFeeApr : doc.swapFeeApr30dPct / 100
+  const swapFeeApr30d = market.fixture ? market.swapFeeApr : aprToApyPct(doc.swapFeeApr30dPct) / 100
   return {
     id: market.id,
     market,
@@ -368,13 +369,13 @@ export function buildLoopQuickStats(
     { id: "tvl", label: t("Total Deposits"), value: formatUsd(market.tvlUsd) },
     // "Fee APR": the one name of the LP fee APR on Borrow, Lend and Loop pages; the window is in the label. The 24 h
     // figure is the one the Loop table and Net APY quote.
-    { id: "swapFeeApr", label: t("Fee APR (24h)"), value: pct(market.swapFeeApr) },
-    { id: "swapFeeApr30d", label: t("Fee APR (30d)"), value: pct(detail.swapFeeApr30d) },
+    { id: "swapFeeApr", label: t("Fee APY (24h)"), value: pct(market.swapFeeApr) },
+    { id: "swapFeeApr30d", label: t("Fee APY (30d)"), value: pct(detail.swapFeeApr30d) },
     {
       id: "donations24h",
       label: t("Donations (24h)"),
       value: formatUsd(market.donations24hUsd),
-      tooltip: "One-off donations to the pool in the last 24 hours. They are not part of the Fee APR.",
+      tooltip: "One-off donations to the pool in the last 24 hours. They are not part of the Fee APY.",
     },
   ]
 }

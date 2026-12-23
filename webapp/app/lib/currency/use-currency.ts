@@ -8,7 +8,6 @@ import {
   currencyContext,
   formatCompactCurrency,
   formatExactCurrency,
-  formatFixedCurrency,
   formatPriceCurrency,
   type CurrencyContext,
 } from "@/app/lib/currency/format"
@@ -19,10 +18,7 @@ type CurrencyFormatter = {
   compact: (usd: number) => string
   /** USD → active currency, exact with decimals. */
   exact: (usd: number) => string
-  /**
-   * USD → active currency for a headline stat: whole units from 1,000 up ("$299,448"), cents below
-   * ("$12.34"), so a stat never needs more room than the summary cards give it.
-   */
+  /** USD → active currency for a headline stat, with cents ("$299,448.12"). */
   summary: (usd: number) => string
   /** USD → active currency, per-unit price with adaptive precision (amount × price reconciles). */
   price: (usd: number) => string
@@ -48,8 +44,8 @@ export function useCurrency(): CurrencyFormatter {
       ctx,
       compact: (usd: number) => formatCompactCurrency(usd, ctx),
       exact: (usd: number) => formatExactCurrency(usd, ctx),
-      summary: (usd: number) =>
-        Math.abs(convertFromUsd(usd, ctx)) >= 1_000 ? formatFixedCurrency(usd, ctx, 0) : formatExactCurrency(usd, ctx),
+      // Cents at every size, as the hero and every other dollar figure ("$300,106.80", never "$300,107"; 23 Dec review).
+      summary: (usd: number) => formatExactCurrency(usd, ctx),
       price: (usd: number) => formatPriceCurrency(usd, ctx),
       convert: (usd: number) => convertFromUsd(usd, ctx),
       isUsd: currency === "USD",

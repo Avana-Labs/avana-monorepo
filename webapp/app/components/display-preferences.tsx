@@ -1,5 +1,6 @@
 "use client"
 
+import { DirectionProvider } from "@radix-ui/react-direction"
 import type { ReactNode } from "react"
 import * as ReactRuntime from "react"
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
@@ -331,7 +332,8 @@ export function DisplayPreferencesProvider({
     <ServerLocaleContext.Provider value={LANGUAGE_HTML_LANG[language] ?? "en-US"}>
       <AmountDisplayPreferencesContext.Provider value={amountValue}>
         <LocaleDisplayPreferencesContext.Provider value={localeValue}>
-          {children}
+          {/* Popovers, sheets and menus open from the side their trigger is on in Arabic. */}
+          <DirectionProvider dir={isRtlLanguage(language) ? "rtl" : "ltr"}>{children}</DirectionProvider>
         </LocaleDisplayPreferencesContext.Provider>
       </AmountDisplayPreferencesContext.Provider>
     </ServerLocaleContext.Provider>

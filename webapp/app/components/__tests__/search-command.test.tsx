@@ -84,7 +84,7 @@ describe("SearchCommand keyboard navigation", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/search-index", expect.anything())
   })
 
-  it("searches every row, leaves Solana Spokes out and quotes a borrow rate as the Borrow rows do", async () => {
+  it("searches every row, Solana Spokes included, and quotes a borrow rate as the Borrow rows do", async () => {
     const visual = { symbol: "USDC", shortLabel: "US", bgClass: "", textClass: "" }
     const asset = (spokeId: string, availableUsd: number) => ({
       id: `${spokeId}:usdc`,
@@ -122,10 +122,11 @@ describe("SearchCommand keyboard navigation", () => {
     const { SearchCommand: FreshSearchCommand } = await import("@/app/components/search-command")
     render(<FreshSearchCommand initialOpen />)
     expect(await screen.findByText("USD Coin uni-v2")).toBeInTheDocument()
-    expect(screen.queryByText("USD Coin raydium-clmm")).toBeNull()
+    // A Solana Spoke's row is a Borrow → Borrowable row like any other (E1, 23 Dec: 5 of Sandbox's 17 GHO rows were hidden).
+    expect(screen.getByText("USD Coin raydium-clmm")).toBeInTheDocument()
     // 5.31% APR is 5.45% APY, the premium's 0.53% APR its "+0.55%".
-    expect(screen.getByText("5.45% APY")).toBeInTheDocument()
-    expect(screen.getByText("+0.55%")).toBeInTheDocument()
+    expect(screen.getAllByText("5.45% APY")).toHaveLength(2)
+    expect(screen.getAllByText("+0.55%")).toHaveLength(2)
     const { fireEvent } = await import("@testing-library/react")
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "Token 15" } })
     // The 16th Earn market is searchable: no cap before the ranking.
@@ -187,7 +188,7 @@ describe("SearchCommand keyboard navigation", () => {
     render(<FreshSearchCommand initialOpen />)
     // The pool page's figure, and none where the bands could not say (never the Spoke's $9M cap).
     const subtitles = (await screen.findAllByText(/0\.05% pool fee/)).map((node) => node.textContent)
-    expect(subtitles[0]).toMatch(/^\$1(,234|\.2K)\S* available \/ 0\.05% pool fee/)
+    expect(subtitles[0]).toMatch(/^\$1(,234|\.23K)\S* available \/ 0\.05% pool fee/)
     expect(subtitles[1]).toBe("0.05% pool fee / Uniswap v3")
     expect(screen.getAllByText("80% Max LTV")).toHaveLength(2)
     const { fireEvent } = await import("@testing-library/react")

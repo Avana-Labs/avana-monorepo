@@ -201,14 +201,14 @@ describe("3: Borrow and Loop cards", () => {
 })
 
 describe("4: the cheapest place to borrow WBTC, from the Sandbox's own markets", () => {
-  const question = "What is the cheapest place to borrow WBTC right now? Give the Spoke, its borrow APR, how much is borrowed and its draw cap."
+  const question = "What is the cheapest place to borrow WBTC right now? Give the Spoke, its borrow APY, how much is borrowed and its draw cap."
 
   it("is a market question, not an explanation", () => {
     expect(routeAskAITurn(question)).toMatchObject({ intent: "market", tools: ["search_markets"] })
     expect(routeAskAITurn("What is a draw cap on a Spoke?").tools).toEqual(["search_avana_knowledge"])
   })
 
-  it("ranks the WBTC Spokes by borrow APR, with borrowed and draw cap", () => {
+  it("ranks the WBTC Spokes by borrow APY, with borrowed and draw cap", () => {
     const answer = sandboxMarkets(STARTER, question)!
     expect(answer.simulated).toBe(true)
     expect(answer.markets[0]).toMatchObject({

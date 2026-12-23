@@ -112,17 +112,19 @@ const DAY_MS = 24 * HOUR_MS
  * dated over the previous weeks (tokens first, then pledges, deposits and loops, a few hours
  * apart), so the Activity feed shows a history like a chain wallet's instead of one burst.
  */
-/** How many starter pools also have part of their LP pledged as collateral, so Borrow works from the start. */
+/** How many starter pools have their LP pledged as collateral, so Borrow works from the start. */
 export const STARTER_PLEDGED_POOLS = 8
 
 /**
- * The USD of starter collateral leg `index` that is pledged; the rest stays in the wallet as LP, ready to Pledge, so
- * every starter pool shows a Wallet balance on Borrow. The first STARTER_PLEDGED_POOLS legs pledge half; a lone leg
- * pledges all of it.
+ * The USD of starter collateral leg `index` that is pledged. The first STARTER_PLEDGED_POOLS legs (and a lone leg) are
+ * pledged in full; every other leg stays in the wallet in full, ready to Pledge. A pool is never split: with half of a
+ * pool pledged and half in the wallet, the same pool stood in both lists at the same value, which read as one LP
+ * counted twice in Net value (re-check 23 Dec, P1; the owner chose pledged in full). The starter LPs still total the
+ * collateral bucket.
  */
 export function starterPledgedUsd(index: number, collateralLegCount: number, amountUsd: number): number {
   if (collateralLegCount < 2) return amountUsd
-  return index < STARTER_PLEDGED_POOLS ? Math.round(amountUsd * 50) / 100 : 0
+  return index < STARTER_PLEDGED_POOLS ? amountUsd : 0
 }
 
 /**
@@ -686,7 +688,7 @@ export const claim = mutation({
       const pledgedUsd6 = Math.round(pledgedUsd * 1_000_000).toString()
       receiptHashes.push(hash)
       if (walletUsd > 0) {
-        // The starter LP held in the wallet, not pledged, so a new wallet can try Pledge (and then Borrow) on it.
+        // A starter LP held in the wallet, not pledged, so a new wallet can try Pledge (and then Borrow) on it.
         productBorrowRows.push({
           marketId: leg.marketSlug,
           poolId: leg.marketSlug,
@@ -759,11 +761,13 @@ export const claim = mutation({
       const hash = `${syntheticTxHash}-lend-${index}`
       const market = marketBySlug.get(leg.marketSlug)
       const priceUsd = await liveLegPriceUsd("lend", leg.marketSlug, market?.symbol)
+      // The tokens the deposit put in, at the claim's price: the position holds them and the receipt states them.
+      const depositedTokens = priceUsd > 0 ? leg.amountUsd / priceUsd : leg.amountUsd
       productLendRows.push({
         marketId: leg.marketSlug,
         assetId: leg.marketSlug,
         symbol: market?.symbol ?? leg.marketSlug.toUpperCase(),
-        amount: priceUsd > 0 ? leg.amountUsd / priceUsd : leg.amountUsd,
+        amount: depositedTokens,
         valueUsd: leg.amountUsd,
         state: "deposited",
       })
@@ -790,6 +794,9 @@ export const claim = mutation({
         requestedAmountUsd6: amountUsd6,
         executedAmountUsd6: amountUsd6,
         amountUsd: leg.amountUsd,
+        // Stored, as every later deposit stores its own: a receipt that turned the dollars back into tokens at today's
+        // price read 54,610.79 USDT for a position of 54,612.43 (re-check 23 Dec, P5).
+        tokenAmount: depositedTokens,
         syntheticTxHash: hash,
         simulated: true,
         at: starterHistoryAt(now, "lend", index),

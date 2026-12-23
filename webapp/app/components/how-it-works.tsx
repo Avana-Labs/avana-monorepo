@@ -52,7 +52,7 @@ const HOW_IT_WORKS: Record<HowItWorksTopic, HowItWorksContent> = {
       },
       {
         heading: "Rewards",
-        body: "Reward emissions and the current staking target determine the estimated reward APR. Rewards vary with stake and configuration, and can be claimed separately.",
+        body: "Reward emissions and the current staking target determine the estimated reward APY. Rewards vary with stake and configuration, and can be claimed separately.",
       },
       {
         heading: "Cooldown and withdrawal",

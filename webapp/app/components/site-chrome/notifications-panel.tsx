@@ -78,12 +78,12 @@ export function HealthBar({ value, alertBelow, t }: { value: number | null; aler
   const at = value === null ? 1 : healthBarPosition(value)
   return (
     <div className="mt-2">
-      <div className="relative h-1.5 rounded-full bg-surface-inset" role="img" aria-label={fill(t("Health {hf}"), { hf: value === null ? "2.00+" : hf(value) })}>
+      <div className="relative h-1.5 rounded-full bg-surface-inset" role="img" aria-label={fill(t("Health {hf}"), { hf: value === null ? `${hf(2)}+` : hf(value) })}>
         <div className={cn("absolute inset-y-0 left-0 rounded-full", TONE_BAR[healthTone(value, alertBelow)])} style={{ width: `${Math.max(4, at * 100)}%` }} />
         <span aria-hidden className="absolute -top-0.5 h-2.5 w-0.5 rounded-full bg-foreground/60" style={{ left: `${healthBarPosition(alertBelow) * 100}%` }} />
       </div>
       <div className="mt-1 flex justify-between gap-2 text-[11px] text-muted-foreground">
-        <span className="truncate">{fill(t("Liquidation {hf}"), { hf: "1.00" })}</span>
+        <span className="truncate">{fill(t("Liquidation {hf}"), { hf: hf(1) })}</span>
         <span className="shrink-0">
           {t("Your alert")} {hf(alertBelow)}
         </span>

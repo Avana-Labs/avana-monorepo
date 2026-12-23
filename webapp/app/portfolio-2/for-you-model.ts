@@ -61,8 +61,10 @@ export function pickForYouOffer(
       offer.iconSymbols.every(hasIcon),
   )
   const lowestFirst = LOWEST_RATE_FIRST[product]
+  // A borrow is ranked by what it costs: its base rate and the premium its collateral adds.
+  const cost = (offer: ForYouOffer) => offer.ratePct + (offer.premiumPct ?? 0)
   const better = (left: ForYouOffer, right: ForYouOffer) =>
-    (lowestFirst ? left.ratePct - right.ratePct : right.ratePct - left.ratePct) || right.tvlUsd - left.tvlUsd
+    (lowestFirst ? cost(left) - cost(right) : right.ratePct - left.ratePct) || right.tvlUsd - left.tvlUsd
   const tiers = [usable.filter((offer) => offer.held), usable.filter((offer) => offer.tvlUsd >= minTvlUsd), usable]
   for (const tier of tiers) {
     const best = [...tier].sort(better)[0]

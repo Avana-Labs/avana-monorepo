@@ -1,6 +1,8 @@
 import { STATUS_LINES, type StatusLineKey } from "@/app/lib/action-system/status-lines"
 import { mainButtonState, MAIN_BUTTON_LABELS, type MainButtonState, type MainButtonStep } from "@/app/lib/action-system/main-button"
 import type { SwapRestrictionReason } from "@/app/lib/swap-system/contracts"
+import { formatNumber } from "@/app/lib/currency/format"
+import { formatPercent } from "@/app/lib/format"
 
 /**
  * The main button of every swap form (the home Swap card, /swap and every Swap tab), as one state for
@@ -67,7 +69,8 @@ export const HIGH_PRICE_IMPACT_PCT = 3
 
 /** The impact the amber button names, rounded for a 2–3 word label ("6% impact", "3.4% impact"). */
 export function impactPctLabel(pct: number): string {
-  return pct >= 10 ? pct.toFixed(0) : String(Number(pct.toFixed(1)))
+  // The viewer's digits ("3,4" in German), as every figure beside it.
+  return formatNumber(pct, { maximumFractionDigits: pct >= 10 ? 0 : 1 })
 }
 
 /**
@@ -83,7 +86,7 @@ export function swapRestrictionLabel(
 ): string {
   const limit =
     reason === "below_minimum"
-      ? `${asset.minimumSwapAmount.toLocaleString(undefined, { maximumFractionDigits: 8 })} ${asset.symbol}`
+      ? `${formatNumber(asset.minimumSwapAmount, { maximumFractionDigits: 8 })} ${asset.symbol}`
       : reason === "above_maximum"
         ? `${formatAmount(asset.maximumSwapAmount)} ${asset.symbol}`
         : reason === "insufficient_native_gas"
@@ -110,7 +113,8 @@ const AUTO_LABEL = "Auto"
  * left on Auto (the gear in the form is gone, so the review is where the user sees which value applies).
  */
 export function slippageValueLabel(bps: number, auto: boolean, t: (key: string) => string): string {
-  const pct = `${Number((bps / 100).toFixed(2))}%`
+  // Two decimals in the viewer's digits, as every percentage ("Auto · 0.50%", "0,50 %" never beside "0.5%").
+  const pct = formatPercent(bps / 100)
   return auto ? `${t(AUTO_LABEL)} · ${pct}` : pct
 }
 

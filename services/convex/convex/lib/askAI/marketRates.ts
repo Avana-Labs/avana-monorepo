@@ -91,11 +91,11 @@ export function withPageRates<R extends RatedRow>(rows: readonly R[], all: reado
           ...shownPremium(collateralPremiumApyPct(asset.borrowAprPct!, premiumBps)),
         }))
       // A pool's own borrowAprPct is its headline reserve's total rate: the per-asset rates take its place. Its
-      // supplyApyPct is the LP's fee APR (24 h), named as such so it is never read as a deposit APY.
+      // supplyApyPct is the LP's fee APR (24 h), quoted as an APY and named as such so it is never read as a deposit APY.
       const { borrowAprPct: _apr, supplyApyPct, ...rest } = row as R & { supplyApyPct?: number }
       return {
         ...rest,
-        ...(finite(supplyApyPct) ? { lpFeeAprPct: supplyApyPct } : {}),
+        ...(finite(supplyApyPct) ? { lpFeeApyPct: Math.expm1(supplyApyPct / 100) * 100 } : {}),
         ...(borrowRates.length ? { borrowRates } : {}),
       } as unknown as R
     }

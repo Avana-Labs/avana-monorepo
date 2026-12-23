@@ -144,7 +144,8 @@ export function lpPoolLabel({
   if (kind && fee) return { pair, detail: { key: "{kind} · {fee}", vars: { kind, fee } } }
   if (kind) return { pair, detail: { key: kind } }
   if (range) return { pair, detail: { key: range } }
-  if (fee) return { pair, detail: { key: fee } }
+  // A fee alone is named (T12: "USDC / MSFTc" read a bare "0.05%").
+  if (fee) return { pair, detail: { key: "{fee} fee", vars: { fee } } }
   return { pair, detail: null }
 }
 

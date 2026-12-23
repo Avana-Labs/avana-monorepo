@@ -84,12 +84,12 @@ describe("A2: Loop rows carry the net APY, its leverage and the borrow APY", () 
     { kind: "loop" as const, name: "ETH / GHO", slug: "eth-gho--gho", netApyPct: 70.2, targetLeverage: 2.61, borrowApyPct: 5.17 },
   ]
 
-  it("ranks Loops by net APY and never names their borrow cost an APR", () => {
+  it("ranks Loops by net APY and never names their borrow cost an APY", () => {
     const answer = sandboxMarkets({ ...BASE, markets: loops }, "Which Loop market has the highest net APY, at what leverage, and what does it cost to borrow?")!
     expect(answer.markets.map((row) => row.name)).toEqual(["ETH / USDT", "ETH / GHO", "WBTC / cbBTC"])
     expect(answer.markets[0]).toMatchObject({ netApyPct: 83.1, apyPct: 83.1, targetLeverage: 2.55, borrowApyPct: 3.77 })
     for (const row of answer.markets) expect(row).not.toHaveProperty("borrowAprPct")
-    expect(answer.note).toMatch(/borrow APY, never an APR/)
+    expect(answer.note).toMatch(/borrow APY, never an APY/)
     // "The cheapest loop" ranks by what it costs to borrow.
     expect(sandboxMarkets({ ...BASE, markets: loops }, "What is the cheapest loop to borrow on?")!.markets[0]!.name).toBe("WBTC / cbBTC")
   })
@@ -101,13 +101,13 @@ describe("A2: Loop rows carry the net APY, its leverage and the borrow APY", () 
   })
 })
 
-describe("A2b: Borrow rows carry the Borrow page's APY and risk premium (22 Dec review: 4.90% APR on every GHO Spoke)", () => {
+describe("A2b: Borrow rows carry the Borrow page's APY and risk premium (22 Dec review: 4.90% APY on every GHO Spoke)", () => {
   const spokes = [
     { kind: "borrow" as const, name: "GHO", slug: "a:gho", spoke: "Aerodrome Slipstream", borrowApyPct: 5.02, riskPremiumPct: 2.54 },
     { kind: "borrow" as const, name: "GHO", slug: "b:gho", spoke: "Uniswap v3 Stable", borrowApyPct: 4.98, riskPremiumPct: 0.51 },
   ]
 
-  it("sends each Spoke's borrow APY and premium, never an APR, cheapest APY first", () => {
+  it("sends each Spoke's borrow APY and premium, never an APY, cheapest APY first", () => {
     const answer = sandboxMarkets({ ...BASE, markets: spokes }, "What does it cost to borrow GHO?")!
     expect(answer.markets.map((row) => row.slug)).toEqual(["b:gho", "a:gho"])
     expect(answer.markets[1]).toMatchObject({ borrowApyPct: 5.02, riskPremiumPct: 2.54, venueLabel: "Aerodrome Slipstream" })
@@ -184,7 +184,7 @@ describe("A7: Umbrella unstake and comparing with Aave", () => {
 
 describe("A9: chain market rows are named by Hub or Spoke and network", () => {
   const world = { content: [] } as unknown as Parameters<typeof labelledMarketRow>[0]
-  it("names a Sepolia Earn row by its Hub and a Spoke row as a Spoke, at its borrow APR only", () => {
+  it("names a Sepolia Earn row by its Hub and a Spoke row as a Spoke, at its borrow APY only", () => {
     expect(labelledMarketRow(world, { scope: "lend", chainId: 11155111, hubLabel: "ethereum", supplyApyPct: 2.42 })).toMatchObject({
       venueLabel: "Earn · Ethereum Sepolia Hub",
       supplyApyPct: 2.42,

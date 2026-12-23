@@ -3,7 +3,7 @@
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import type { LiquidationRiskStat } from "@/app/lib/detail-page/liquidation-risk"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { redenominateCompactUsd } from "@/app/lib/currency/format"
+import { localizeFigureLabel, serverCompactUsd } from "@/app/lib/currency/format"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { cn } from "@/lib/utils"
 import { SECTION_TITLE_CLASS, STAT_LABEL_CLASS, STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/type-scale"
@@ -47,18 +47,18 @@ export function LiquidationRiskSection({ stats, className }: Props) {
   const { ctx } = useCurrency()
   // USD stats arrive as compact USD strings (services/convex `compactUsd`).
   const money = (stat: LiquidationRiskStat, label: string) =>
-    stat.format === "usd" ? redenominateCompactUsd(label, ctx) : label
+    stat.format === "usd" ? serverCompactUsd(label, ctx) : localizeFigureLabel(label)
   if (stats.length === 0) return null
 
   return (
-    <section aria-label={t("Risk Monitor")} className={cn("min-w-0", className)}>
+    <section aria-label={t("Risk monitor")} className={cn("min-w-0", className)}>
       <div className="mb-6 flex items-center gap-1.5">
         <h2 className={SECTION_TITLE_CLASS}>
-          {t("Risk Monitor")}
+          {t("Risk monitor")}
         </h2>
         <ActionMetricHelp
           text={t("Market-wide liquidation activity and near-liquidation exposure over the last 24 hours.")}
-          topic="Risk Monitor"
+          topic="Risk monitor"
         />
       </div>
 

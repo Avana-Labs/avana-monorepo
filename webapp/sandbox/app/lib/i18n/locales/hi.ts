@@ -128,8 +128,8 @@ const dict: TranslationDictionary = {
   Pool: "पूल",
   "Borrow APY": "उधार APY",
   "Interest rate model": "ब्याज दर मॉडल",
-  "Borrow APR rises as utilization increases and steepens past the optimal threshold.":
-    "उपयोग बढ़ने के साथ उधार APR बढ़ता है और इष्टतम सीमा पार करने पर तेज़ हो जाता है।",
+  "Borrow APY rises as utilization increases and steepens past the optimal threshold.":
+    "उपयोग बढ़ने के साथ उधार APY बढ़ता है और इष्टतम सीमा पार करने पर तेज़ हो जाता है।",
   "Current {value}%": "वर्तमान {value}%",
   "Optimal {value}%": "इष्टतम {value}%",
   "Protocol-wide supplied vs borrowed for this asset.": "इस संपत्ति के लिए संपूर्ण प्रोटोकॉल में सप्लाई बनाम उधार।",
@@ -413,7 +413,6 @@ const dict: TranslationDictionary = {
   "available to borrow": "उधार के लिए उपलब्ध",
   "Backed by": "समर्थित",
   "BASE APY": "बेस APY",
-  "Borrow APR": "उधार APR",
   "Borrowing Power": "उधार क्षमता",
   Caution: "सावधानी",
   "Change asset, current {asset}": "एसेट बदलें, वर्तमान {asset}",
@@ -1348,7 +1347,7 @@ const dict: TranslationDictionary = {
   "Assets You Can Borrow": "वे एसेट जो आप उधार ले सकते हैं",
   "Avg APY at max leverage": "अधिकतम लीवरेज पर औसत APY",
   borrow: "उधार",
-  "Borrow APR versus utilization": "उपयोग की तुलना में उधार APR",
+  "Borrow APY versus utilization": "उपयोग की तुलना में उधार APY",
   "BORROW APY": "उधार APY",
   "Borrow Balance": "उधार बैलेंस",
   "Borrow Health": "उधार हेल्थ",
@@ -1403,8 +1402,8 @@ const dict: TranslationDictionary = {
   "Long, short, and net USD per token across every product.": "हर उत्पाद में प्रति टोकन लॉन्ग, शॉर्ट और नेट USD।",
   "LOOP APY": "लूप APY",
   "Loop market": "लूप मार्केट",
-  "LP APR": "LP APR",
-  "Pool APR": "पूल APR",
+  "LP APY": "LP APY",
+  "Pool APY": "पूल APY",
   "Live value of this collateral, and the LP trading fees it earns.":
     "इस संपार्श्विक का लाइव मूल्य, और इससे मिलने वाली LP ट्रेडिंग फीस।",
   LT: "LT",

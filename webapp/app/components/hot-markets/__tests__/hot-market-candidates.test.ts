@@ -44,7 +44,7 @@ describe("snapshotCandidates", () => {
     expect(pool).toMatchObject({
       product: "borrow",
       name: "WETH/USDC",
-      apyPct: 14.2,
+      apyPct: expect.closeTo(Math.expm1(0.142) * 100, 10),
       tvlUsd: 2_000_000,
       href: "/borrow/collateral/weth-usdc-slipstream",
     })

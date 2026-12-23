@@ -1,5 +1,6 @@
 "use client"
 
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 import { toolStepsFromParts } from "./components/ask-ai-tool-activity"
 import { AskAIProposalPanelCloseContext, AskAIProposalPanelContext, asProposal, type AskAIProposal } from "./components/ask-ai-action-proposal"
 import { AskAISidePanel } from "./components/ask-ai-side-panel"
@@ -40,6 +41,7 @@ import { ASK_AI_HAS_CHATS_KEY, AskAILoadingBody, resetAskAILoadingClock } from "
 import { ASK_AI_MAIN_CLASS } from "./components/ask-ai-frame"
 import { buildAaveCard } from "./components/ask-ai-aave-card"
 import { formatActionUsd } from "@/app/lib/action-system/formatters"
+import { fixedDigits, formatMultiple, formatPercent, formatTokenAmount } from "@/app/lib/format"
 import { ASK_AI_AMOUNT_MASK, type AskAIFinancialResult } from "./components/ask-ai-financial-result-card"
 import { useOptionalDisplayPreferences } from "@/app/components/display-preferences"
 import {
@@ -174,7 +176,7 @@ const maskAmount = (text: string | null, hidden: boolean): string | null =>
 
 const pct = (ratio: unknown): string | null =>
   typeof ratio === "number" && Number.isFinite(ratio)
-    ? `${(ratio * 100).toLocaleString("en-US", { maximumFractionDigits: 1 })}%`
+    ? formatPercent(ratio * 100)
     : null
 
 // Health factor: null means no debt (effectively infinite); undefined/NaN → omit the metric.
@@ -182,39 +184,40 @@ const healthFactor = (value: unknown): string | null =>
   value === null
     ? "∞"
     : typeof value === "number" && Number.isFinite(value)
-      ? // Two decimals, as the Portfolio and the panel beside it write a health factor ("1.80", not "1.8").
-        value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      ? // Two decimals in the viewer's digits, as the Portfolio and the panel beside it write a health factor ("1.80").
+        fixedDigits(value, 2)
       : null
 
-/** $20.3M, $6.6K, $499.97: the short figures the app's market lists show. */
-/** Compact steps, largest first. Written out so every Node and browser prints the same text ($101M, $2.5B). */
-const COMPACT_STEPS = [
-  { divisor: 1e12, suffix: "T" },
-  { divisor: 1e9, suffix: "B" },
-  { divisor: 1e6, suffix: "M" },
-  { divisor: 1e3, suffix: "K" },
-] as const
-
-const SPOKE_USD = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 2 })
 
 /** A table without the figure columns no row has ("—" all the way down); the name and the first figure always stay. */
+/** False until /ask first opens after a page load; true after, while the app stays loaded. */
+let askOpenedSinceLoad = false
+
+/** Whether this page load (a visit or a reload, not Back) opened /ask itself. */
+function landedOnAsk(): boolean {
+  const entry = window.performance?.getEntriesByType?.("navigation")?.[0] as PerformanceNavigationTiming | undefined
+  if (!entry || entry.type === "back_forward") return false
+  try {
+    return new URL(entry.name).pathname.startsWith("/ask")
+  } catch {
+    return false
+  }
+}
+
 function withoutEmptyColumns<R extends { cells: string[] }>(columns: string[], rows: R[]): [string[], R[]] {
-  const kept = columns.map((_, index) => index < 2 || rows.some((row) => row.cells[index] !== "—"))
+  // A column no row has a figure for is left out ("No data" down a whole TVL column, 23 Dec review).
+  const kept = columns.map((_, index) => index < 2 || rows.some((row) => row.cells[index] !== "—" && row.cells[index] !== "No data"))
   return [columns.filter((_, index) => kept[index]), rows.map((row) => ({ ...row, cells: row.cells.filter((_, index) => kept[index]) }))]
 }
 
-/** `oneDecimal` keeps "$32.0K", so two figures set side by side ("$32.0K → $29.9K") read alike. */
-const formatCompactUsd = (value: unknown, oneDecimal = false): string | null => {
+/**
+ * Two decimals in the viewer's digits and currency, as the market lists ("$32.00K → $29.90K" read alike, L7): to the cent
+ * under $10,000, compact from there. `_oneDecimal` is kept for callers; every compact figure has two decimals now.
+ */
+const formatCompactUsd = (value: unknown, _oneDecimal = false): string | null => {
   if (typeof value !== "number" || !Number.isFinite(value)) return null
-  const abs = Math.abs(value)
-  if (abs < 10_000) return formatActionUsd(value, { exact: true })
-  // 999,960 rounds to 1000.0K: read it as 1M, one step up.
-  let index = COMPACT_STEPS.findIndex((candidate) => abs >= candidate.divisor)
-  if (index > 0 && Number((abs / COMPACT_STEPS[index].divisor).toFixed(1)) >= 1000) index -= 1
-  const step = COMPACT_STEPS[index]
-  const fixed = (abs / step.divisor).toFixed(1)
-  const digits = oneDecimal ? fixed : fixed.replace(/\.0$/, "")
-  return `${value < 0 ? "-" : ""}$${digits}${step.suffix}`
+  if (Math.abs(value) < 10_000) return formatActionUsd(value, { exact: true })
+  return formatActionUsd(value, { compact: true })
 }
 
 /** A stress row's pair: it leads the name ("ETH / GHO · Blue-chip Loop"); a backend from before 23 Dec put it last. */
@@ -370,9 +373,9 @@ export function buildFinancialCard(
       // Portfolio does (17 Dec: "Analyze my positions" answered in plain text only).
       // Each position's own rate, as the Portfolio shows it: APY on deposits, stakes and Loops, APR on debt (23 Dec QA:
       // the card had no rate at all).
-      const ratePct = (value: unknown, unit: "APY" | "APR") =>
-        typeof value === "number" && Number.isFinite(value) ? `${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}% ${unit}` : null
-      const rateOf = (row: Record<string, unknown>) => ratePct(row.netApyPct ?? row.apyPct, "APY") ?? ratePct(row.aprPct, "APR")
+      const ratePct = (value: unknown, unit: "APY") =>
+        typeof value === "number" && Number.isFinite(value) ? `${formatPercent(value)} ${unit}` : null
+      const rateOf = (row: Record<string, unknown>) => ratePct(row.netApyPct ?? row.apyPct, "APY") ?? ratePct(typeof row.aprPct === "number" ? aprToApyPct(row.aprPct) : row.aprPct, "APY")
       const named = (rows: Record<string, unknown>[] | null, type: (row: Record<string, unknown>) => string, sign = 1) =>
         (rows ?? []).flatMap((row) => {
           const label = typeof row.symbol === "string" ? row.symbol : typeof row.pair === "string" ? row.pair : null
@@ -383,7 +386,7 @@ export function buildFinancialCard(
         ...named(rawLend, () => "Earn"),
         ...named((rawBorrow ?? []).filter((row) => row.state !== "debt"), (row) => (typeof row.venue === "string" ? `Collateral · ${row.venue}` : "Collateral")),
         ...named((rawBorrow ?? []).filter((row) => row.state === "debt"), () => "Debt", -1),
-        ...named(rowsFor("loops"), (row) => (typeof row.leverage === "number" ? `Loop · ${row.leverage.toFixed(2)}×` : "Loop")),
+        ...named(rowsFor("loops"), (row) => (typeof row.leverage === "number" ? `Loop · ${formatMultiple(row.leverage)}` : "Loop")),
         ...named(rowsFor("umbrella"), () => "Umbrella"),
         ...named(rawLiquid, () => "Wallet"),
       ]
@@ -393,7 +396,7 @@ export function buildFinancialCard(
         icons: marketIcons(row.label.replace(/^.*·\s*/, "")),
         cells: [row.label, row.type, ...(withRates ? [row.rate ?? "—"] : []), usd(row.value) ?? ""],
       }))
-      const health = typeof p.lowestHealthFactor === "number" && Number.isFinite(p.lowestHealthFactor) ? p.lowestHealthFactor.toFixed(2) : null
+      const health = typeof p.lowestHealthFactor === "number" && Number.isFinite(p.lowestHealthFactor) ? fixedDigits(p.lowestHealthFactor, 2) : null
       const metrics = [
         metricOf("Net value", usd(t.netValueUsd)),
         ...(positions.length ? [metricOf("Borrowed", usd(t.totalDebtUsd)), metricOf("Health factor", health)] : []),
@@ -516,7 +519,7 @@ export function buildFinancialCard(
       const markets = Array.isArray(p.markets) ? p.markets : []
       const pctApy = (value: unknown, suffix: string): string | null =>
         typeof value === "number" && Number.isFinite(value)
-          ? `${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%${suffix ? ` ${suffix}` : ""}`
+          ? `${formatPercent(value)}${suffix ? ` ${suffix}` : ""}`
           : null
       // A rate with the green "+X%" its risk premium adds beside it, as the Borrow, Earn and Loop pages show it, or the
       // range by collateral the Borrow list shows ("+0.51–2.54%", `riskPremiumRangeLabel`).
@@ -527,8 +530,8 @@ export function buildFinancialCard(
             ? riskPremiumRangeLabel({ minPct: range.min, maxPct: range.max })
             : null
         if (rangeLabel) return `${rate} ${rangeLabel}`
-        const added = typeof premium === "number" && premium >= 0.005 ? pctApy(premium, "") : null
-        return added ? `${rate} +${added}` : rate
+        const added = typeof premium === "number" && premium >= 0.005 ? formatPercent(premium, { sign: true }) : null
+        return added ? `${rate} ${added}` : rate
       }
       // Candidate rows come from BOTH the canonical Avana markets (which carry
       // supply/borrow APY + TVL) and the external provider snapshots/prices, so
@@ -550,8 +553,8 @@ export function buildFinancialCard(
           ? [
               pctApy(data.maxLtvPct, "") ?? NONE,
               pctApy(data.liquidationThresholdPct, "") ?? NONE,
-              typeof data.supplyCap === "number" ? data.supplyCap.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 1 }) : NONE,
-              typeof data.borrowCap === "number" ? data.borrowCap.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 1 }) : NONE,
+              typeof data.supplyCap === "number" ? formatTokenAmount(data.supplyCap, undefined, { compact: true }) : NONE,
+              typeof data.borrowCap === "number" ? formatTokenAmount(data.borrowCap, undefined, { compact: true }) : NONE,
               Array.isArray(data.eModes)
                 ? data.eModes
                     .map((mode) => String(asObject(mode).label ?? ""))
@@ -566,7 +569,7 @@ export function buildFinancialCard(
       const NOT_APPLICABLE = "—"
       // Two decimals, as the Spoke distribution table writes them ($4.97M borrowed of a $7.16M draw cap).
       const spokeUsd = (value: unknown) =>
-        typeof value === "number" && Number.isFinite(value) ? SPOKE_USD.format(value) : NOT_APPLICABLE
+        typeof value === "number" && Number.isFinite(value) ? formatActionUsd(value, { compact: true }) : NOT_APPLICABLE
       // "What does Earn pay" listed Earn rows under Borrowed and Draw cap columns, every cell "—", with no deposits (23 Dec
       // review): an Earn-only answer is its own table, Asset · Deposit APY · Deposits · Utilization.
       const marketRows = markets.map(asObject)
@@ -574,7 +577,7 @@ export function buildFinancialCard(
       const isLoopRow = (m: Record<string, unknown>) => m.kind === "loop" || m.scope === "multiply"
       const otherRows = providerData.some((entry) => asObject(entry).kind !== "token_price")
       const leverageOf = (m: Record<string, unknown>) =>
-        typeof m.targetLeverage === "number" && Number.isFinite(m.targetLeverage) ? `${m.targetLeverage.toFixed(2)}×` : null
+        typeof m.targetLeverage === "number" && Number.isFinite(m.targetLeverage) ? formatMultiple(m.targetLeverage) : null
       const marketRowBase = (m: Record<string, unknown>, index: number) => {
         const label = String(m.symbol ?? m.name ?? m.slug ?? "Market")
         return { id: `market-mkt-${index}`, icons: marketIcons(label), href: marketHref(m), label }
@@ -633,7 +636,7 @@ export function buildFinancialCard(
         const rate =
           loopRate ??
           // A collateral market's yield is its LP fee APR, never a deposit APY.
-          pctApy(m.lpFeeAprPct, "fee APR") ??
+          pctApy(m.lpFeeApyPct ?? (typeof m.lpFeeAprPct === "number" ? aprToApyPct(m.lpFeeAprPct) : undefined), "fee APY") ??
           withPremium(pctApy(m.supplyApyPct, "APY"), m.riskPremiumPct) ??
           withPremium(borrowApy, m.riskPremiumPct, { min: m.riskPremiumMinPct, max: m.riskPremiumMaxPct }) ??
           pctApy(m.apyPct, "APY") ??
@@ -712,14 +715,16 @@ export function buildFinancialCard(
       return table(
         "market",
         "Market results",
-        [
-          "Market",
-          rows.every((row) => row.isPrice) ? "Price" : "Rate",
-          "TVL",
-          "Venue",
-          ...(showRisk ? ["Max LTV", "Liq. threshold", "Supply cap", "Borrow cap", "eMode"] : []),
-        ],
-        rows.map(({ symbol: _symbol, score: _score, isPrice: _isPrice, isEarn: _isEarn, ...row }) => row),
+        ...withoutEmptyColumns(
+          [
+            "Market",
+            rows.every((row) => row.isPrice) ? "Price" : "Rate",
+            "TVL",
+            "Venue",
+            ...(showRisk ? ["Max LTV", "Liq. threshold", "Deposit cap", "Borrow cap", "eMode"] : []),
+          ],
+          rows.map(({ symbol: _symbol, score: _score, isPrice: _isPrice, isEarn: _isEarn, ...row }) => row),
+        ),
       )
     }
     case "pool": {
@@ -732,7 +737,7 @@ export function buildFinancialCard(
           cells: [
             String(data.symbol ?? data.pool ?? asObject(p.market).symbol ?? "Pool"),
             formatCompactUsd(data.tvlUsd) ?? formatCompactUsd(data.liquidityUsd) ?? "No data",
-            typeof data.apyPct === "number" ? `${data.apyPct.toFixed(2)}%` : "No data",
+            typeof data.apyPct === "number" ? formatPercent(data.apyPct) : "No data",
             String(data.project ?? result.source ?? "Avana"),
           ],
           icons: marketIcons(String(data.symbol ?? data.pool ?? asObject(p.market).symbol ?? "")),
@@ -865,9 +870,14 @@ export function AskAIPageClient({
   )
   // This component is mounted client-only (gated on useHydrated in ask-page-client), so reading
   // sessionStorage in the initializer is safe and restores the active thread on the first paint.
-  const [activeThreadId, setActiveThreadId] = useState<string | null>(() =>
-    typeof window === "undefined" ? null : window.sessionStorage.getItem(ACTIVE_THREAD_STORAGE_KEY),
-  )
+  // Only on a return within the app (Borrow → Ask AI): a page load or reload opens a new chat (23 Dec review, repeat:
+  // reloading /ask reopened the last chat). The chat stays in the list.
+  const [activeThreadId, setActiveThreadId] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null
+    const landed = !askOpenedSinceLoad && landedOnAsk()
+    askOpenedSinceLoad = true
+    return landed ? null : window.sessionStorage.getItem(ACTIVE_THREAD_STORAGE_KEY)
+  })
   // A newly created thread is returned before the paginated thread query can
   // include it. Keep that explicit selection stable during the subscription
   // gap instead of falling back to the previous first thread.

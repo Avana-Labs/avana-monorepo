@@ -121,13 +121,14 @@ export function DetailPageNotice({
   className?: string
   product?: DetailPageNoticeProduct
 }) {
+  const { t } = useTranslation()
   return (
     <section role="note" aria-labelledby="risk-disclosures-heading" className={className}>
       {/* D6: the closing section's title on the shared 16px section title, like every other detail section. */}
       <h2 id="risk-disclosures-heading" className={SECTION_TITLE_CLASS}>
-        Risk Disclosures
+        {t("Risk disclosures")}
       </h2>
-      <p className="mt-3 text-sm leading-6 text-muted-foreground">{DETAIL_PAGE_NOTICES[product]}</p>
+      <p className="mt-3 text-sm leading-6 text-muted-foreground">{t(DETAIL_PAGE_NOTICES[product])}</p>
     </section>
   )
 }

@@ -72,8 +72,8 @@ describe("app settings", () => {
 describe("compact numbers", () => {
   it("shows exact grouped values when off", () => {
     const usd = currencyContext("USD", 1)
-    expect(formatCompactCurrency(1_234_567, usd)).toBe("$1.2M")
-    expect(formatCompactUsd(1_234_567)).toBe("$1.2M")
+    expect(formatCompactCurrency(1_234_567, usd)).toBe("$1.23M")
+    expect(formatCompactUsd(1_234_567)).toBe("$1.23M")
     expect(formatTokenQuantity(29_460_000, "USDC")).toBe("29.46M USDC")
     setCompactNumbers(false)
     expect(formatCompactCurrency(1_234_567, usd)).toBe("$1,234,567.00")

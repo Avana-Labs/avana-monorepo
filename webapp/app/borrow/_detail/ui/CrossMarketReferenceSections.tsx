@@ -101,12 +101,12 @@ export function AssetsYouCanBorrowSection({
   const helpText = t("What assets can be borrowed with {name} as collateral.").replace("{name}", collateralLabel)
 
   return (
-    <section aria-label={t("Assets You Can Borrow")} className="space-y-5">
+    <section aria-label={t("Assets you can borrow")} className="space-y-5">
       <div className="flex items-center gap-1.5">
         <h2 className={SECTION_TITLE_CLASS}>
-          {t("Assets You Can Borrow")}
+          {t("Assets you can borrow")}
         </h2>
-        <ActionMetricHelp text={helpText} topic="Assets You Can Borrow" />
+        <ActionMetricHelp text={helpText} topic="Assets you can borrow" />
       </div>
 
       <DesktopTableSurface className="!rounded-none">

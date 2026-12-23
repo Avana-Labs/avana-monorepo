@@ -241,7 +241,7 @@ const QUESTIONS: Array<[question: string, tool: string]> = [
   ["best USDC supply rate", "search_markets"],
   ["cheapest place to borrow WBTC", "search_markets"],
   ["What is the best borrow rate right now?", "search_markets"],
-  ["GHO borrow APR", "search_markets"],
+  ["GHO borrow APY", "search_markets"],
   // Uniswap pools and DefiLlama yields.
   ["best Uniswap pools for ETH/USDC", "search_markets"],
   ["WETH/USDC pool TVL", "search_markets"],

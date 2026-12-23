@@ -745,6 +745,7 @@ export const claimQueuedTurn = internalMutation({
       if (turn.budgetReservationId) await releaseUnstartedReservation(ctx, turn.budgetReservationId)
       await recordTurnOutcome(ctx, turn, "cancelled")
       await ctx.db.patch(turnId, { status: "cancelled", timeoutOutcome: "cancelled", updatedAt: Date.now() })
+      await refundAskAIMessage(ctx, turn.ownerSubject)
       return null
     }
     try {
@@ -793,6 +794,8 @@ export const timeoutRunningTurn = internalMutation({
     await recordTurnOutcome(ctx, turn, "timed_out")
     await ctx.db.patch(turnId, { status: "failed", timeoutOutcome: "timed_out", updatedAt: Date.now() })
     await discardStrayAssistantMessage(ctx, turn.threadId)
+    // A message that got no reply never counts against the day's 50 (23 Dec review: 2 of 7 used quota unanswered).
+    await refundAskAIMessage(ctx, turn.ownerSubject)
     await scheduleNextQueuedTurn(ctx, turn.threadId)
     return true
   },
@@ -853,6 +856,7 @@ export const cancelQueuedTurn = mutation({
     if (turn.budgetReservationId) await releaseUnstartedReservation(ctx, turn.budgetReservationId)
     await recordTurnOutcome(ctx, turn, "cancelled")
     await ctx.db.patch(turnId, { status: "cancelled", timeoutOutcome: "cancelled", updatedAt: Date.now() })
+    await refundAskAIMessage(ctx, turn.ownerSubject)
     await scheduleNextQueuedTurn(ctx, turn.threadId)
   },
 })

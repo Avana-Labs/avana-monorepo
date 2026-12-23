@@ -1,4 +1,5 @@
 import type { ActionMetricTone } from "@/app/lib/action-system/contracts"
+import { parseLocaleNumber } from "@/app/lib/currency/locale-digits"
 
 /**
  * Single source of truth for health-factor band, label, tone and colour. EVERY surface must
@@ -109,14 +110,31 @@ export function healthFactorLabel(hf: number | null | undefined): string {
   return healthFactorBand(hf).label
 }
 
-/** Parse a formatted HF string ("1.60", "∞", "—") back to a number for banding. */
-export function parseHealthFactorValue(value: string | undefined | null): number | null {
+/**
+ * A health-factor label ("1.60", "1,60" in German, "3.5K", "∞", "—") back to a number, for a row that carries no number
+ * of its own (a stored receipt). Read in the viewer's digits: the label was written by formatHealthFactor in the same
+ * language. A reader that has the number (ActionMetricRow.rawAfter) uses healthFactorOfRow and never comes here:
+ * stripping everything but digits and "." read the German "3,15" as 315 and banded every position "Safe" (23 Dec review).
+ */
+export function parseHealthFactorValue(value: string | undefined | null, locale?: string): number | null {
   if (!value || value === "—") return null
   if (value.includes("∞")) return Number.POSITIVE_INFINITY
-  const parsed = Number.parseFloat(value.replace(/[^\d.]/g, ""))
+  const parsed = parseLocaleNumber(value, locale)
   if (!Number.isFinite(parsed)) return null
   // formatHealthFactor writes a large factor compact ("3.5K"); read the suffix back.
   const suffix = /([KMB])\s*$/i.exec(value.trim())?.[1]?.toUpperCase()
   const scale = suffix === "K" ? 1e3 : suffix === "M" ? 1e6 : suffix === "B" ? 1e9 : 1
   return parsed * scale
+}
+
+/**
+ * The health factor a metric row stands for: the number the row carries (`rawAfter`), else its label read in the
+ * viewer's digits. Infinity is "no debt"; null is unknown.
+ */
+export function healthFactorOfRow(
+  row: { value: string; after?: string; rawAfter?: number | null } | null | undefined,
+): number | null {
+  if (!row) return null
+  if (typeof row.rawAfter === "number" && !Number.isNaN(row.rawAfter)) return row.rawAfter
+  return parseHealthFactorValue(row.after ?? row.value)
 }

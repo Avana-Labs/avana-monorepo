@@ -1,5 +1,6 @@
 "use client"
 
+import { shortAddress } from "@/app/lib/short-address"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useEffect, useId, useRef, useState } from "react"
@@ -24,9 +25,9 @@ import { QUICK_ACTIONS } from "./header-actions"
 import { HeaderPanel, HeaderPanelClose, type HeaderPanelVariant } from "./header-panel"
 import { networkSwitchTabs } from "./network-switch"
 
-/** The panel's short address: its first and last four characters ("0x00…0a11"), a little shorter than the header's. */
+/** The panel's short address: its first and last four characters ("0x00…0a11"), a little shorter than the header's, checksummed. */
 export function panelAddress(address: string): string {
-  return address.length > 10 ? `${address.slice(0, 4)}…${address.slice(-4)}` : address
+  return shortAddress(address, 4)
 }
 
 /** View activity: the full Activity page (Josue, 22 Dec 2026). */

@@ -3,7 +3,7 @@
 import type { ReactNode } from "react"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { resolveBorrowDetailMetricHelp } from "@/app/lib/borrow-detail/metric-help"
-import { redenominateCompactUsd } from "@/app/lib/currency/format"
+import { serverCompactUsd } from "@/app/lib/currency/format"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
@@ -64,7 +64,7 @@ export const KEY_STATS_CARD_CLASS = "grid gap-x-8 gap-y-5 rounded-radius-card bo
 export const KEY_STATS_ROW_CLASS = "flex min-h-8 items-center justify-between gap-3 border-b py-1 border-border/60 last:border-b-0"
 
 /** A detail page's Key Statistics section title (the one name on every detail page). */
-export const KEY_STATISTICS_TITLE = "Key Statistics"
+export const KEY_STATISTICS_TITLE = "Key statistics"
 
 /** The four figures of the top row, as the Protocol Parameters row draws its figures. */
 export function KeyStatsHeroRow({ stats }: { stats: readonly KeyStat[] }) {
@@ -79,7 +79,7 @@ export function KeyStatsHeroRow({ stats }: { stats: readonly KeyStat[] }) {
     >
       {stats.map((stat) => {
         const tooltip = stat.tooltip ?? resolveBorrowDetailMetricHelp(stat.label)
-        const value = stat.translateValue ? t(stat.value) : redenominateCompactUsd(stat.value, ctx)
+        const value = stat.translateValue ? t(stat.value) : serverCompactUsd(stat.value, ctx)
         return (
           <article key={stat.id} className="min-w-0">
             <div className={cn("flex items-center gap-1", HERO_LABEL_CLASS)}>
@@ -136,7 +136,7 @@ export function KeyStatsCard({ groups }: { groups: readonly KeyStatGroup[] }) {
                     {tooltip ? <ActionMetricHelp text={tooltip} topic={stat.label} /> : null}
                   </dt>
                   <dd className={cn("shrink-0 text-right", LIST_TEXT_NUMERIC_CLASS)}>
-                    {stat.translateValue ? t(stat.value) : redenominateCompactUsd(stat.value, ctx)}
+                    {stat.translateValue ? t(stat.value) : serverCompactUsd(stat.value, ctx)}
                   </dd>
                 </div>
               )

@@ -17,7 +17,7 @@ import {
   SortHeaderButton,
 } from "@/app/components/market-table-primitives"
 import type { BorrowableAsset } from "@/app/lib/data/borrow-domain"
-import { borrowApyFigures, borrowablePremiumLabel } from "@/app/lib/borrow-market-rows"
+import { borrowApyPct, borrowableListPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { borrowAssetDetailPath } from "@/app/lib/borrow-routes"
 import { TokenBubble } from "./atoms"
 import { AssetCell } from "@/app/components/asset-cell"
@@ -110,14 +110,22 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
   const debt = wallet.debtIn(asset.id) ?? wallet.debtIn(asset.symbol)
   // The rate as an APY, as Loop quotes it, and the green "+X%" under it: what the collateral risk premium adds (hidden
   // at none, Sepolia today), so the base rate and the premium add up to the figure shown.
-  const rate = borrowApyFigures(asset.borrowApr, asset.riskPremiumAprPct)
-  // One collateral's exact "+X%" in a market, else the range across the Spoke's collaterals (`borrowablePremiumLabel`).
-  const premiumLabel = borrowablePremiumLabel(asset)
-  const premium = premiumLabel ? (
-    <div className={cn(TABLE_CELL_SECONDARY_UNCOLORED, "tabular-nums text-success")} data-testid="risk-premium-label">
-      {premiumLabel}
-    </div>
-  ) : null
+  const rate = { apyPct: borrowApyPct(asset.borrowApr) }
+  // The range across the Spoke's collaterals (`borrowableListPremiumLabel`): no collateral is picked on this list, so
+  // one figure would be a premium nobody pays. While the range is not known the line holds its place, empty (B2).
+  const premiumLabel = borrowableListPremiumLabel(asset)
+  const premium =
+    premiumLabel === undefined ? (
+      <div
+        aria-hidden
+        data-testid="risk-premium-pending"
+        className={cn(TABLE_CELL_SECONDARY_UNCOLORED, "ml-auto h-[14px] w-[72px] animate-pulse rounded-full bg-muted")}
+      />
+    ) : premiumLabel ? (
+      <div className={cn(TABLE_CELL_SECONDARY_UNCOLORED, "tabular-nums text-success")} data-testid="risk-premium-label">
+        {premiumLabel}
+      </div>
+    ) : null
   const morph = useMorphSource({
     href: borrowAssetDetailPath(asset.id),
     title: asset.name,

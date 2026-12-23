@@ -64,9 +64,16 @@ export function reserveCaption(assetName: string | null | undefined): string | n
  * "WETH reserve"; Deposited's "99,999.99 USDC"; In cooldown's and Rewards' headers with their help icons; the h-8 Claim
  * button. The table takes them as shares of its width, so its columns never add up to more than the section. The reserve
  * column has the room the figures' columns spare (R1#20, 23 Dec 2026: "USDC rese…" cut by 5px at 1440, where the
- * section is the table's 680px): In cooldown's header may wrap to two lines inside its strip.
+ * section is the table's 680px). The cells inset 12px rather than the lists' 16px (CELL_X below), and In cooldown has the
+ * room "In cooldown ⓘ" needs on one line (P9, 23 Dec: it wrapped at 1440), as do the German, French, Portuguese,
+ * Russian and Turkish headings; a longer translation still wraps to two lines at most inside its strip. T10 (23 Dec):
+ * with the shorter reserve words ("WETH Reserve", the longest at ~101px) the reserve column gives 4px and In cooldown
+ * 1px to Rewards, so "Recompensas" and "Récompenses" (~82px) stay inside their column instead of running into Claim's.
  */
-export const POSITION_COLUMN_MIN_PX = [40, 172, 128, 118, 108, 108] as const
+export const POSITION_COLUMN_MIN_PX = [40, 170, 124, 125, 107, 108] as const
+
+/** The cells' side padding: 12px, so the six columns' headings and figures fit the 680px section (T10, P9). */
+const CELL_X = "px-3"
 
 /**
  * The narrowest section the table draws whole in, the sum of those columns. A narrower section (a phone, and the main
@@ -160,16 +167,16 @@ export function UmbrellaPositions({
               {/* A longer translation of a heading wraps inside the 40px strip rather than running into the next. */}
               <tr className={HEADER_ROW_CLASS}>
                 <th className={TABLE_INDEX_HEADER}>#</th>
-                <th className={cn(TABLE_HEADER_CELL_CLASS, "px-4")}>
+                <th className={cn(TABLE_HEADER_CELL_CLASS, CELL_X)}>
                   {header("Covered reserve", "The Hub asset and eligible Spokes this stake protects.")}
                 </th>
-                <th className={cn(TABLE_HEADER_CELL_CLASS, "px-4 text-right")}>
+                <th className={cn(TABLE_HEADER_CELL_CLASS, CELL_X, "text-right")}>
                   {header("Staked", "Your staked assets, including any stake in cooldown.")}
                 </th>
-                <th className={cn(TABLE_HEADER_CELL_CLASS, "px-4 text-right")}>
+                <th className={cn(TABLE_HEADER_CELL_CLASS, CELL_X, "text-right")}>
                   {header("In cooldown", "Your stake in an active cooldown or unstake window. It remains slashable.")}
                 </th>
-                <th className={cn(TABLE_HEADER_CELL_CLASS, "px-4 text-right")}>
+                <th className={cn(TABLE_HEADER_CELL_CLASS, CELL_X, "text-right")}>
                   {header("Rewards", "Rewards you can claim now, read from the contracts.")}
                 </th>
                 <SilentActionHeader className="pr-5" />
@@ -250,7 +257,7 @@ function UmbrellaPositionCard({
         metric={
           <>
             <div className={TABLE_CELL_NUMERIC_CLASS}>{masked(formatPct(market.rewardApr))}</div>
-            <div className={TABLE_CAPTION_CLASS}>{t("Reward APR")}</div>
+            <div className={TABLE_CAPTION_CLASS}>{t("Reward APY")}</div>
           </>
         }
       />
@@ -318,18 +325,18 @@ function UmbrellaPositionRow({
       onClick={() => onSelectMarket(entry.id)}
     >
       <td className={cn(TABLE_INDEX_BODY, TABLE_CELL_INDEX_CLASS, TABLE_ROW_HOVER_LEFT)}>{index + 1}</td>
-      <td className={cn(TABLE_CELL_PADDING_CLASS, TABLE_ROW_HOVER_BG)}>
+      <td className={cn(TABLE_CELL_PADDING_CLASS, CELL_X, TABLE_ROW_HOVER_BG)}>
         {/* As wide as its column, so a long name ("GHO fundo de reserva") truncates instead of running under Staked. */}
         <button type="button" className="flex w-full min-w-0 max-w-full text-left" onClick={() => onSelectMarket(entry.id)}>
           {/* The reserve's reward APR under its name: the Rewards column holds dollars only, one unit per column. */}
           <AssetCell
             icon={<TokenIcon symbol={market.symbol} size="md" />}
             name={`${market.symbol} ${t("reserve")}`}
-            caption={masked(t("{pct} APR").replace("{pct}", formatPct(market.rewardApr)))}
+            caption={masked(t("{pct} APY").replace("{pct}", formatPct(market.rewardApr)))}
           />
         </button>
       </td>
-      <td className={cn(TABLE_CELL_PADDING_CLASS, "text-right", TABLE_ROW_HOVER_BG)}>
+      <td className={cn(TABLE_CELL_PADDING_CLASS, CELL_X, "text-right", TABLE_ROW_HOVER_BG)}>
         <div className="flex flex-col items-end">
           <span className={TABLE_CELL_NUMERIC_CLASS}>
             {masked(tokenFigure(position.staked, market.decimals, market.symbol))}
@@ -349,7 +356,7 @@ function UmbrellaPositionRow({
           ) : null}
         </div>
       </td>
-      <td className={cn(TABLE_CELL_PADDING_CLASS, "text-right", TABLE_ROW_HOVER_BG)}>
+      <td className={cn(TABLE_CELL_PADDING_CLASS, CELL_X, "text-right", TABLE_ROW_HOVER_BG)}>
         <div className="flex flex-col items-end">
           <span className={TABLE_CELL_NUMERIC_CLASS}>
             <Toned tone={status === "cooling" ? "text-warning" : undefined}>
@@ -367,7 +374,7 @@ function UmbrellaPositionRow({
           ) : null}
         </div>
       </td>
-      <td className={cn(TABLE_CELL_PADDING_CLASS, "text-right", TABLE_ROW_HOVER_BG)}>
+      <td className={cn(TABLE_CELL_PADDING_CLASS, CELL_X, "text-right", TABLE_ROW_HOVER_BG)}>
         <span className={TABLE_CELL_NUMERIC_CLASS}>
           <Toned tone="text-success">{masked(formatUsd(claimable))}</Toned>
         </span>

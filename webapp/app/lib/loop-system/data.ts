@@ -116,7 +116,7 @@ export function loopMarketsFromRow(row: ServerLoopMarketRow, borrow: LoopBorrowD
   const collateralFactor = row.maxLtvPct / 100
   const maxLeverage = loopMaxLeverageFromLtv(collateralFactor)
   const fixtureFeeApr = fixtureFeeAprPct(row.chainId, row.pair.symbols[0], row.pair.symbols[1])
-  const swapFeeApr = (fixtureFeeApr ?? row.swapFeeAprPct) / 100
+  const swapFeeApr = aprToApyPct(fixtureFeeApr ?? row.swapFeeAprPct) / 100
   const seen = new Set<number>()
   return row.borrow.flatMap((reserve): LoopMarket[] => {
     const index = reserve.asset ? tokens.indexOf(lower(reserve.asset)) : -1

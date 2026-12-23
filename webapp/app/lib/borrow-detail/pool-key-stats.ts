@@ -1,6 +1,7 @@
 import { formatCompactUsd } from "@/app/lib/borrow-market-rows"
 import { formatPct } from "./allocation"
 import type { QuickStat } from "./types"
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 
 /**
  * The Key Statistics grid of a Borrow pool page, in this order. services/convex `getBorrowPoolDetail.keyStats` serves
@@ -74,7 +75,7 @@ export function buildPoolKeyStatistics(price: QuickStat | undefined, source: Poo
   return [
     price ?? { id: "price", label: "Price", value: UNAVAILABLE },
     { id: "poolTvl", label: "Total Liquidity", value: usdOrUnavailable(source?.poolTvlUsd) },
-    { id: "feeApr24h", label: "Fee APR (24h)", value: pctOrUnavailable(source?.feeApr24hPct) },
+    { id: "feeApr24h", label: "Fee APY (24h)", value: pctOrUnavailable(source?.feeApr24hPct == null ? source?.feeApr24hPct : aprToApyPct(source.feeApr24hPct)) },
     { id: "totalPledged", label: "Total Pledged", value: usdOrUnavailable(source?.pledgedUsd) },
     { id: "totalBorrowed", label: "Total Borrowed", value: usdOrUnavailable(source?.borrowedUsd) },
     { ...capacity, tooltip: POOL_KEY_STAT_TOOLTIPS.capacityUsed },

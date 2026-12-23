@@ -1,3 +1,4 @@
+import { shortAddress } from "@/app/lib/short-address"
 import { LANGUAGE_HTML_LANG } from "@/app/lib/i18n/language-html-lang"
 import type { LanguageCode } from "@/app/components/display-preferences"
 import { formatCompactUsd } from "@/app/lib/format"
@@ -14,6 +15,7 @@ import type { TransactionHistoryItem } from "@/app/lib/borrow-system/contracts"
 import type { LoopTransactionHistoryItem } from "@/app/lib/loop-system/contracts"
 import type { LoopTxHistoryRow } from "@/app/lib/loop-system/types"
 import { withoutIndexedSessionRows } from "@/app/lib/activity/indexed-session-rows"
+import { plainFigure } from "@/app/lib/currency/locale-digits"
 
 /** Shared row shape for detail-page transaction tables. */
 export type DetailTransactionRow = {
@@ -42,8 +44,7 @@ export type DetailTransactionRow = {
 export function formatWalletLabel(walletAddress?: string): string | undefined {
   const normalized = walletAddress?.trim()
   if (!normalized) return undefined
-  if (normalized.length <= 12) return normalized
-  return `${normalized.slice(0, 6)}…${normalized.slice(-4)}`
+  return shortAddress(normalized)
 }
 
 export function normalizeDetailMarketKey(value: string): string {
@@ -254,7 +255,7 @@ function umbrellaSandboxReferencePrice(slug: string): number | undefined {
 
 /** "1,000 GHO" → 1000; null for an amount the receipt did not spell out ("—", "<0.000001 GHO"). */
 function hintTokenAmount(label: string | undefined): number | null {
-  const match = label?.trim().match(/^([\d,]+(?:\.\d+)?)\s+\S+$/)
+  const match = (label ? plainFigure(label.trim()) : undefined)?.match(/^([\d,]+(?:\.\d+)?)\s+\S+$/)
   if (!match) return null
   const amount = Number(match[1]!.replace(/,/g, ""))
   return Number.isFinite(amount) ? amount : null

@@ -56,7 +56,7 @@ describe("Ask AI with Hide balances", () => {
     expect(valueOf(card, "Collateral")).toBe(ASK_AI_AMOUNT_MASK)
     expect(valueOf(card, "Available to borrow")).toBe(ASK_AI_AMOUNT_MASK)
     expect(valueOf(card, "Health factor")).toBe("1.87")
-    expect(valueOf(card, "Current LTV")).toBe("0.2%")
+    expect(valueOf(card, "Current LTV")).toBe("0.19%")
   })
 
   it("shows the amounts when Hide balances is off", () => {

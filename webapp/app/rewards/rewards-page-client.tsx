@@ -17,7 +17,7 @@ import { pinMarket, recordClientQuest } from "@/app/lib/rewards/record-client-qu
 import { useReferralDialogData, type ReferralInvitee } from "@/app/lib/rewards/use-referral-dialog-data"
 import { useRewardsWallet } from "@/app/lib/rewards/use-rewards-wallet"
 import { maxRedeemSteps } from "@/app/lib/rewards/redeem-points"
-import { formatDisplayDate, formatPointsValue } from "@/app/lib/format"
+import { formatBpsValue, formatDisplayDate, formatPointsValue } from "@/app/lib/format"
 import { formatCompactUsd } from "@/app/lib/borrow-market-rows"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { useAvanaSessions } from "@/app/lib/avana-session/avana-sessions-provider"
@@ -485,9 +485,9 @@ export function RewardsPageClient() {
               // What Redeem AVA gives: it said nothing of it (23 Dec review).
               redeemNote={
                 rewards
-                  ? t("{points} AVA: {bps} bps off fees for {days} days")
+                  ? t("{points} AVA: {bps} bps off the Avana fee for {days} days")
                       .replace("{points}", formatPointsValue(rewards.redemption.pointsPerStep))
-                      .replace("{bps}", String(rewards.redemption.bpsPerStep))
+                      .replace("{bps}", formatBpsValue(rewards.redemption.bpsPerStep))
                       .replace("{days}", String(rewards.redemption.days))
                   : undefined
               }
@@ -519,7 +519,7 @@ export function RewardsPageClient() {
                   {rewards.activeRedemptions.map((redemption) => (
                     <li key={`${redemption.bps}:${redemption.endsAt}`}>
                       {t("{bps} bps off until {date}")
-                        .replace("{bps}", String(redemption.bps))
+                        .replace("{bps}", formatBpsValue(redemption.bps))
                         .replace("{date}", formatDate(redemption.endsAt))}
                     </li>
                   ))}

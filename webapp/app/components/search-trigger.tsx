@@ -14,7 +14,7 @@ import { HEADER_ICON_BUTTON_CLASS } from "./site-chrome/chrome-styles"
  * input that searches by itself. No hover change: the darker border and text it took on hover read as a dark flash.
  */
 export const HEADER_SEARCH_FIELD_CLASS =
-  "hidden h-8 w-[140px] shrink-0 items-center gap-2 rounded-full border border-border bg-input pe-1.5 ps-3 text-[14px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40 min-[1440px]:inline-flex min-[1600px]:w-[180px] [-webkit-tap-highlight-color:transparent]"
+  "hidden h-8 min-w-[140px] max-w-[180px] shrink-0 items-center gap-2 rounded-full border border-border bg-input pe-1.5 ps-3 text-[14px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40 min-[1440px]:inline-flex min-[1600px]:w-[180px] [-webkit-tap-highlight-color:transparent]"
 
 // The single source of truth for the header search trigger's markup. Both the
 // real SearchCommand and the pre-hydration placeholder (search-command is a
@@ -50,7 +50,8 @@ export function SearchTrigger({
   if (tone === "header" && !iconOnly) {
     // The desktop header's search: a field from 1440px as beUI's header has (Josue, 22 Dec), the icon button below it.
     // At 1440px the English header leaves ~317px between the menu and the icons; Portuguese, Spanish and French menus
-    // are up to ~190px longer, so the field is 140px there (108px more than the icon) and 180px from 1600px. Both open
+    // are up to ~190px longer, so the field is at least 140px there (108px more than the icon), as wide as its label up
+    // to 180px (French "Rechercher" whole beside Ctrl K: ~163px, T10), and 180px from 1600px. Both open
     // the same palette; CSS shows one, so only one is ever focusable.
     return (
       <>

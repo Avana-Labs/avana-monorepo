@@ -77,18 +77,18 @@ describe("BorrowPageHero", () => {
     renderWithPrefs(<BorrowPageHero pageData={basePageData} />)
 
     expect(screen.getByText("Total Pledged", { selector: "p" })).toBeInTheDocument()
-    expect(figures("$327.4M")).toHaveLength(1)
+    expect(figures("$327.40M")).toHaveLength(1)
     // "Total Collateral" ($315.7M) was dropped in the one-stat-per-page hero refactor.
     // Available Credit / Outstanding Loans render twice (desktop inline + mobile condensed row).
-    expect(figures("$92.7M").length).toBeGreaterThan(0)
-    expect(figures("$159.8M").length).toBeGreaterThan(0)
+    expect(figures("$92.70M").length).toBeGreaterThan(0)
+    expect(figures("$159.80M").length).toBeGreaterThan(0)
     // Each Trending pool reads on two lines (C9): the pair, then "<LTV> Max LTV · <APR> Fee APR" (the names every page
     // gives them, 22 Dec QA), the fee APR's full name being the APR's tooltip.
     const pair = screen.getByText("WETH / USDC")
     const secondLine = pair.nextElementSibling as HTMLElement
-    expect(Array.from(secondLine.children).map((part) => part.textContent)).toEqual(["78% Max LTV", "·", "5.30% Fee APR"])
-    expect(within(secondLine).getByText("5.30% Fee APR")).toHaveAttribute("title", "Fee APR (24h)")
-    expect(screen.queryByText("5.30% Fee APR (24h)")).not.toBeInTheDocument()
+    expect(Array.from(secondLine.children).map((part) => part.textContent)).toEqual(["78% Max LTV", "·", "5.30% Fee APY"])
+    expect(within(secondLine).getByText("5.30% Fee APY")).toHaveAttribute("title", "Fee APY (24h)")
+    expect(screen.queryByText("5.30% Fee APY (24h)")).not.toBeInTheDocument()
   })
 
   it("formats billion-scale hero metrics with compact suffix", () => {
@@ -105,6 +105,6 @@ describe("BorrowPageHero", () => {
 
     renderWithPrefs(<BorrowPageHero pageData={pageData} />)
 
-    expect(figures("$6.9B")).toHaveLength(1)
+    expect(figures("$6.89B")).toHaveLength(1)
   })
 })

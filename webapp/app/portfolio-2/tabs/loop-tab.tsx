@@ -458,7 +458,7 @@ function LoopAccountRow({ row, phone = false }: { row: DashboardLoopRow; phone?:
                   <UsageTag pct={shortPct(figures.usedPct)} level={usageLevel(figures.usedPct)} />
                 ) : null}
               </LpCardCell>
-              <LpCardCell label={t("Fee APR")}>
+              <LpCardCell label={t("Fee APY")}>
                 <span className="text-success">{signedPct(feeAprPct)}</span>
               </LpCardCell>
               {/* The loop's borrow cost is an APY (`LoopMarket.debt.borrowApy`): "Borrow APY" on every Loop surface. */}

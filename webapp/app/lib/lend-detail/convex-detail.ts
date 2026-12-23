@@ -26,7 +26,7 @@ import {
 } from "@/app/lib/detail-page/about-contract-addresses"
 import { resolveLendHeadlineRates } from "./headline-rates"
 import type { ProtocolParameterRow } from "@/app/lib/borrow-detail/protocol-parameters"
-import { alignRiskSupplyApyMetric, buildLendMarketDetail } from "./detail-base"
+import { alignRiskSupplyApyMetric, buildLendMarketDetail, withBaseDepositApy } from "./detail-base"
 import { lendMarketFromSnapshot } from "@/app/lib/lend-system/market-hydration"
 import type { LendMarketDetail } from "./types"
 import type { QuickStat } from "@/app/lib/borrow-detail"
@@ -219,7 +219,10 @@ export function applyLendPreloadedOverlays(
   const quickStats =
     overlays.quickStats != null
       ? injectBaselinePrice(
-          mergeConvexQuickStats(detail.quickStats, withoutFixtureStats(overlays.quickStats, detail.row)),
+          withBaseDepositApy(
+            mergeConvexQuickStats(detail.quickStats, withoutFixtureStats(overlays.quickStats, detail.row)),
+            detail.row,
+          ),
           overlays.baselinePriceSymbol,
         )
       : detail.quickStats

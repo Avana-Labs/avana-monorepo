@@ -67,9 +67,9 @@ describe("the server's formatters on pages rendered at the same time", () => {
     releaseFrench()
     const frenchHtml = await french
 
-    expect(figure(frenchHtml, "now")).toBe("$435,3M")
-    expect(figure(frenchHtml, "late")).toBe("$435,3M 4,74%")
-    expect(figure(english, "now")).toBe("$435.3M")
-    expect(figure(english, "late")).toBe("$435.3M 4.74%")
+    expect(figure(frenchHtml, "now")).toBe("$435,30M")
+    expect(figure(frenchHtml, "late")).toBe("$435,30M 4,74%")
+    expect(figure(english, "now")).toBe("$435.30M")
+    expect(figure(english, "late")).toBe("$435.30M 4.74%")
   })
 })

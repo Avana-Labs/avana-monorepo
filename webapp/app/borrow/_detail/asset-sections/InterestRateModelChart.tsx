@@ -1,10 +1,9 @@
 "use client"
 
 import * as React from "react"
-import { apyCurve, type InterestRateCurve, type InterestRateModelProbe } from "@/app/lib/borrow-detail/interest-rate-curve"
-import { aprToApyPct } from "@/app/lib/rates/aave-reference"
+import type { InterestRateCurve, InterestRateModelProbe } from "@/app/lib/borrow-detail/interest-rate-curve"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { borrowApyPct, formatCompactUsd } from "@/app/lib/borrow-market-rows"
+import { formatCompactUsd } from "@/app/lib/borrow-market-rows"
 import { cn } from "@/lib/utils"
 import { formatPercent } from "@/app/lib/format"
 
@@ -82,10 +81,9 @@ type Props = {
   className?: string
 }
 
-export function InterestRateModelChart({ curve: aprCurve, currentUtilization, probe, onProbeUtilization, className }: Props) {
+/** `curve` and `probe.borrowApyPct` are APYs (`buildBorrowApyCurve`), the unit every rate on the page quotes. */
+export function InterestRateModelChart({ curve, currentUtilization, probe, onProbeUtilization, className }: Props) {
   const { t } = useTranslation()
-  // The line, the axis and the hover in one unit, the APY the page's rates quote (the curve is the on-chain APR).
-  const curve = React.useMemo(() => apyCurve(aprCurve), [aprCurve])
   const shellRef = React.useRef<HTMLDivElement | null>(null)
   const plotRef = React.useRef<HTMLDivElement | null>(null)
   // The SVG is drawn at the plot's own pixel size, so its labels keep their CSS size on a phone instead of shrinking
@@ -150,7 +148,7 @@ export function InterestRateModelChart({ curve: aprCurve, currentUtilization, pr
 
   const hoverUtil = probe?.utilizationPct ?? null
   const hoverX = hoverUtil == null ? null : plotX(hoverUtil, frame)
-  const hoverY = hoverUtil == null || probe == null ? null : plotY(aprToApyPct(probe.borrowAprPct), curve.maxApr, frame)
+  const hoverY = hoverUtil == null || probe == null ? null : plotY(probe.borrowApyPct, curve.maxApr, frame)
 
   const setPointerUtilization = (event: React.PointerEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect()
@@ -356,8 +354,7 @@ export function InterestRateModelChart({ curve: aprCurve, currentUtilization, pr
               {t("Borrow APY")}
             </div>
             <div className="mt-0.5 font-data text-[14px] font-medium tabular-nums text-foreground">
-              {/* The curve is the on-chain APR; the hover quotes it as the APY every other figure on the page shows. */}
-              {formatPercent(borrowApyPct(probe.borrowAprPct))}
+              {formatPercent(probe.borrowApyPct)}
             </div>
             <div className="mt-2 text-[11px] leading-snug text-muted-foreground">
               {t("Borrow amount to reach {value} Util.").replace(

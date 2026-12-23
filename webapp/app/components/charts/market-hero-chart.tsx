@@ -4,6 +4,7 @@ import { fixedDigits } from "@/app/lib/format"
 import dynamic from "next/dynamic"
 import { useCallback, useMemo, useState, type ReactNode } from "react"
 import { useCurrency } from "@/app/lib/currency/use-currency"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 import { useMediaQuery } from "@/app/lib/use-media-query"
 import { resolveAvailableRanges, resolveOpeningRange, resolveSeriesChange, resolveSeriesTone, distinctPointCount } from "./chart-data"
@@ -189,8 +190,13 @@ export function MarketHeroChart({
   const [scrub, setScrub] = useState<HeroScrubSample | null>(null)
   // Subscribe so headline / delta / axis re-render when the active currency changes.
   useCurrency()
+  const { t } = useTranslation()
 
-  const points = emptyMessage ? NO_POINTS : feed.rangeData[activeRange]
+  const rangePoints = feed.rangeData[activeRange]
+  // A line that is zero all along (a Spoke nothing was ever borrowed from) is the empty state, not a flat $0 line on a
+  // made-up $0–$6 axis under "$0.00 ▲ $0.00" (B18).
+  const allZero = !renderPlot && rangePoints.length > 0 && rangePoints.every((point) => point.value === 0)
+  const points = emptyMessage || allZero ? NO_POINTS : rangePoints
   const tipValue = points[points.length - 1]?.value ?? feed.rangeData.All.at(-1)?.value ?? 0
 
   // The chart color and the headline delta both follow the active range's
@@ -213,7 +219,9 @@ export function MarketHeroChart({
   const deltaPct = scrub ? scrubPct : rangeChange.pct
   // A rate's change is its points ("45.20% → 47.30%" reads +2.10%), never also a % of a % (R1#18, 23 Dec 2026).
   const pointsDelta = feed.valueFormat === "percent"
-  const deltaText = deltaPct == null || pointsDelta
+  const deltaText = pointsDelta
+    ? `${fixedDigits(Math.abs(deltaAbs), 2)} pp`
+    : deltaPct == null
     ? formatDeltaAbs(deltaAbs)
     : `${formatDeltaAbs(deltaAbs)} (${formatDeltaPct(deltaPct)})`
 
@@ -229,7 +237,7 @@ export function MarketHeroChart({
   const balance = (
     <HeroBalanceDisplay
       value={hideValue ? "••••••••" : valueText}
-      delta={loading ? undefined : deltaText}
+      delta={loading || allZero ? undefined : deltaText}
       deltaPending={loading && loadingLook === "skeleton"}
       deltaTone={tone}
       meta={meta}
@@ -313,7 +321,7 @@ export function MarketHeroChart({
       )}
       {!loading && !renderPlot && (emptyMessage || points.length < 2) ? (
         <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-muted-foreground">
-          {emptyMessage ?? "Not enough history for this range"}
+          {emptyMessage ?? (allZero ? t("No data available yet.") : "Not enough history for this range")}
         </p>
       ) : null}
       {footerOverChart ? footer : null}

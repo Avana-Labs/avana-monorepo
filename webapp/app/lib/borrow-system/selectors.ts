@@ -1,7 +1,6 @@
 import {
   calculateCreditMetrics,
   calculateMarketCreditMetrics,
-  calculateSpokeCreditMetrics,
   currentCollateralValueUsd6,
   currentDebtValueUsd6,
   formatFixed,
@@ -192,10 +191,6 @@ export function selectBorrowableAssets(
   return Object.values(state.assets)
     .filter((asset) => !supported || supported.has(asset.id))
     .map((asset) => {
-      // In a market, that market's own account; otherwise the asset's Spoke.
-      const scopedMetrics = market
-        ? calculateMarketCreditMetrics(state, walletId, market.id)
-        : calculateSpokeCreditMetrics(state, walletId, asset.spokeId)
       const totalLiquidityUsd = fixedToNumber(
         asset.snapshot.availableLiquidityUsd6 + asset.snapshot.totalBorrowedUsd6,
         6,
@@ -205,7 +200,6 @@ export function selectBorrowableAssets(
       // The premium the row's "+X%" names: in a market, that market's collateral risk; otherwise the range across its
       // Spoke's collaterals (`premiumApyRange`), as Aave V4 charges each borrower their own collateral's. A weighted
       // mean (+1.37%) was a premium nobody pays beside the action's +1.48% (22 Dec QA).
-      const premiumBps = market?.listPremiumBps
       const baseAprPct = fixedToNumber(asset.borrowConfig.baseBorrowAprWad, 18) * 100
       const spokeRange = market
         ? null
@@ -213,6 +207,18 @@ export function selectBorrowableAssets(
             baseAprPct,
             asset.marketIds.map((id) => state.markets[id]?.listPremiumBps),
           )
+      // In a market, the rate the borrow will pay: that market's premium, not another position's. With no market
+      // picked, the base rate alone: the wallet's own weighted premium made the picker read 5.13% for the 4.80% every
+      // other page shows, with no green "+X%" (R2#2, 23 Dec).
+      const borrowApr = market
+        ? debtBorrowAprPct(
+            asset.borrowConfig.baseBorrowAprWad,
+            market,
+            // That market's own account.
+            () => calculateMarketCreditMetrics(state, walletId, market.id).riskPremiumWad,
+          )
+        : baseAprPct
+      const marketPremiumAprPct = market ? borrowApr - baseAprPct : Number.NaN
 
       return {
         id: asset.id,
@@ -220,8 +226,7 @@ export function selectBorrowableAssets(
         symbol: asset.symbol,
         name: asset.display.name,
         subtitle: asset.display.subtitle,
-        // In a market, the rate the borrow will pay: that market's premium, not another position's.
-        borrowApr: debtBorrowAprPct(asset.borrowConfig.baseBorrowAprWad, market, () => scopedMetrics.riskPremiumWad),
+        borrowApr,
         totalBorrowedUsd: fixedToNumber(asset.snapshot.totalBorrowedUsd6, 6),
         utilization,
         availableUsd: fixedToNumber(asset.snapshot.availableLiquidityUsd6, 6),
@@ -233,8 +238,10 @@ export function selectBorrowableAssets(
         chain: asset.display.chain,
         contextLabel: asset.contextLabel,
         ...(asset.fixture ? { fixture: true } : {}),
-        ...(premiumBps != null && Number.isFinite(premiumBps) ? { riskPremiumAprPct: (baseAprPct * premiumBps) / 10_000 } : {}),
-        ...(spokeRange ? { riskPremiumRange: spokeRange } : {}),
+        ...(Number.isFinite(marketPremiumAprPct) && marketPremiumAprPct >= 0 ? { riskPremiumAprPct: marketPremiumAprPct } : {}),
+        // With no market picked the range is always stated, null when no collateral adds a premium: a row without the
+        // field is one whose range is not known (`borrowableListPremiumLabel`).
+        ...(market ? {} : { riskPremiumRange: spokeRange }),
       }
     })
 }

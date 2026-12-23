@@ -1,5 +1,6 @@
 import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { formatActionAmount, formatActionUsd } from "@/app/lib/action-system/formatters"
+import { formatNumber } from "@/app/lib/currency/format"
 
 /** An amount of one token and what it is worth. */
 export type TokenFigure = { symbol: string; amount: number; usd: number }
@@ -27,6 +28,21 @@ export type WalletFlow = {
 export function tokenFigure(amount: number, symbol: string): string {
   // One token formatter for the whole app: formatActionAmount (two decimals in the viewer's digits, dust kept).
   return formatActionAmount(amount, symbol, 6)
+}
+
+/**
+ * A small amount (under 1 token) to 4 significant digits, a larger one as `tokenFigure`: two fees of 0.0028 and 0.0066
+ * ETH both read "0.01 ETH" beside $8.59 and $19.93 (23 Dec review).
+ */
+export function smallTokenFigure(amount: number, symbol: string): string {
+  const abs = Math.abs(amount)
+  if (!(abs > 0 && abs < 1)) return tokenFigure(amount, symbol)
+  // Never fewer than 2 decimals ("0.50 ETH", "0.002834 ETH").
+  const significant = Number(abs.toPrecision(4))
+  const body = significant >= 0.01 && (String(significant).split(".")[1]?.length ?? 0) <= 2
+    ? formatNumber(significant, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    : formatNumber(significant, { maximumFractionDigits: 6 })
+  return `${amount < 0 ? "-" : ""}${body} ${symbol}`
 }
 
 /** A cost in dollars to the cent; "<$0.01" for one under a cent, so a fee paid never reads as none. */
@@ -64,7 +80,7 @@ export function walletFlowUi(
     ...[...(flow.sends ?? []), ...fees].map((out) => ({ ...out, amount: -out.amount, usd: -out.usd })),
   ])
   const incoming = net.filter((figure) => figure.amount > NOTHING).map((figure) => tokenFigure(figure.amount, figure.symbol))
-  const outgoing = net.filter((figure) => figure.amount < -NOTHING).map((figure) => tokenFigure(-figure.amount, figure.symbol))
+  const outgoing = net.filter((figure) => figure.amount < -NOTHING).map((figure) => smallTokenFigure(-figure.amount, figure.symbol))
   const lp = (pair: string | null | undefined, usd?: number | null) => {
     if (!pair) return []
     const name = /\bLP$/.test(pair) ? pair : `${pair} LP`
@@ -74,7 +90,7 @@ export function walletFlowUi(
   const receives = [...lp(flow.lpReceived, flow.lpReceivedUsd), ...incoming]
   const usd = fees.reduce((sum, fee) => sum + fee.usd, 0) + (flow.feesUsd ?? 0)
   // A fee known only in dollars beside one known in tokens: the tokens alone would understate it.
-  const tokens = flow.feesUsd ? "" : fees.map((fee) => tokenFigure(fee.amount, fee.symbol)).join(" + ")
+  const tokens = flow.feesUsd ? "" : fees.map((fee) => smallTokenFigure(fee.amount, fee.symbol)).join(" + ")
   return {
     ...(sends ? { walletSends: [...lp(flow.lpSent, flow.lpSentUsd), ...outgoing].join(" + ") } : {}),
     ...(receives.length > 0 ? { walletReceives: receives.join(" + ") } : {}),

@@ -93,7 +93,7 @@ describe("Portfolio 2's type scale", () => {
   it("draws an account table's figures at 15px and its row buttons at h-7 and 13px", () => {
     render(
       <>
-        <AccountFigure value="$1,000" caption="USDC · 4.10% APR" />
+        <AccountFigure value="$1,000" caption="USDC · 4.10% APY" />
         <AccountFigure value="12.5%" toneClassName="text-success" />
         <AccountHealthFigure value={1.74} />
         <AccountHealthFigure value={null} />
@@ -101,7 +101,7 @@ describe("Portfolio 2's type scale", () => {
       </>,
     )
     expect(screen.getByText("$1,000").parentElement!.className).toContain("text-[15px]")
-    expect(screen.getByText("USDC · 4.10% APR").className).toContain("text-[13px]")
+    expect(screen.getByText("USDC · 4.10% APY").className).toContain("text-[13px]")
     // A tone colours the figure itself, so the cell's white text in dark mode does not cover it.
     expect(screen.getByText("12.5%").className).toContain("text-success")
     expect(screen.getByText("12.5%").parentElement!.className).toContain("text-[15px]")

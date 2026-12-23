@@ -13,6 +13,7 @@ import {
 import type { UmbrellaAction } from "@/app/lib/umbrella/chain"
 import type { UmbrellaDeployment } from "@/app/lib/umbrella/deployment"
 import { SANDBOX_WALLET_ADDRESS } from "./identity"
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 
 /**
  * Umbrella on Sandbox pages: the Sandbox's Umbrella markets (GHO, USDC, USDT) and the
@@ -92,7 +93,7 @@ export function entryOf(session: any, marketId: string, index: number, nowSecond
       offsetBalance: tokens(market.deficitOffsetUsd),
       deficit: tokens(market.currentDeficitUsd),
       active: true,
-      rewardApr: market.apy,
+      rewardApr: aprToApyPct(market.apy),
     } as any,
     // Until the Sandbox state loads its balances are placeholder zeros: no position yet, so the card shows its
     // loading state instead of "Wallet balance 0".

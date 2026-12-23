@@ -27,6 +27,7 @@ import { DetailOracle } from "@/app/components/detail-page/detail-market-insight
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { borrowApyPct, premiumApyRange, riskPremiumRangeLabel } from "@/app/lib/borrow-market-rows"
 import { fixedDigits } from "@/app/lib/format"
+import { plainFigure } from "@/app/lib/currency/locale-digits"
 
 /**
  * The asset's borrow rate as the APY the app quotes everywhere (Loop's borrow cost included), from the base APR read:
@@ -43,7 +44,7 @@ function borrowApyStat<T extends { label: string; value: string; riskPremiumLabe
   const aprPct =
     exactAprPct != null && Number.isFinite(exactAprPct) && exactAprPct > 0
       ? exactAprPct
-      : Number.parseFloat(stat.value.replace(/[^0-9.-]/g, ""))
+      : Number.parseFloat(plainFigure(stat.value).replace(/[^0-9.-]/g, ""))
   if (!Number.isFinite(aprPct)) return { ...stat, label: "Borrow APY" }
   const premium = risk ? riskPremiumRangeLabel(premiumApyRange(aprPct, [risk.premiumBps, risk.premiumMaxBps])) : null
   return {
@@ -169,9 +170,9 @@ export function AssetDetailClient({ detail: serverDetail }: Props) {
         mediaVariant="icon"
         afterAbout={
           <>
-            <section aria-label={t("Key Statistics")} className="space-y-6">
+            <section aria-label={t("Key statistics")} className="space-y-6">
               <h2 className={SECTION_TITLE_CLASS}>
-                {t("Key Statistics")}
+                {t("Key statistics")}
               </h2>
               <QuickStatsGrid detail={borrowerDetail} product="borrow" hideRisk />
             </section>

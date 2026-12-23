@@ -18,11 +18,11 @@ const ABOUT_CONTRACT_ADDRESS_LABEL_BY_SALT: Record<AboutContractAddressSalt, str
 /** Lending-market explanations for the About (i) affordance — Aave-style roles. */
 export const ABOUT_CONTRACT_ADDRESS_HELP: Record<string, string> = {
   "Vault Contract Address":
-    "The market vault that holds deposits and handles supply, withdraw, and position accounting for this lending market.",
+    "The market vault that holds deposits and handles deposits, withdrawals, and position accounting for this lending market.",
   "Token Contract Address":
-    "The underlying ERC20 asset for this market, the token suppliers deposit and borrowers draw against.",
+    "The underlying ERC20 asset for this market, the token depositors put in and borrowers draw against.",
   "Risk Manager Address":
-    "The risk configuration contract that sets and enforces parameters such as collateral factors, liquidation thresholds, and supply and borrow caps, similar to Aave’s risk stewardship.",
+    "The risk configuration contract that sets and enforces parameters such as collateral factors, liquidation thresholds, and deposit and borrow caps, similar to Aave’s risk stewardship.",
   "Oracle Router Address":
     "The price oracle router that feeds asset prices used for collateral valuation, borrowing power, and liquidations, similar to Aave’s price oracle.",
 }

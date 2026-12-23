@@ -680,14 +680,14 @@ export function BorrowActionPageClient({
     if (kind === "supply") return supplySelectItemsForWallet(session, walletId)
     if (kind === "remove") return removeSelectItemsForWallet(session, walletId)
     const listedMarketId = pickerOpenedBeforeWallet ? undefined : selectMarketId || undefined
-    const items = borrowSelectItemsForMarket(session, listedMarketId, walletId)
+    const items = borrowSelectItemsForMarket(session, listedMarketId, walletId, t)
     // The full list keeps its rows, but a link that names a pool puts that pool's assets first: the order comes from
     // the link and the catalog, so nothing moves when the wallet lands (v2 GHO led for a v3 pool's link, 17 Dec run).
     const linkedMarketId = !initialAssetId && resolvedInitialMarket ? resolvedInitialMarket : undefined
     if (listedMarketId || !linkedMarketId) return items
     const linkedIds = new Set(session.getBorrowableAssetsForMarket(linkedMarketId).map((asset) => asset.id))
     return [...items.filter((item) => linkedIds.has(item.id)), ...items.filter((item) => !linkedIds.has(item.id))]
-  }, [initialAssetId, kind, pickerOpenedBeforeWallet, resolvedInitialMarket, selectMarketId, session, walletId])
+  }, [initialAssetId, kind, pickerOpenedBeforeWallet, resolvedInitialMarket, selectMarketId, session, t, walletId])
 
   const borrowAssetOptions = useMemo(() => {
     if (kind !== "borrow") return undefined
@@ -758,7 +758,9 @@ export function BorrowActionPageClient({
       assetAvailableUsd(session.state, resolvedBorrowAssetId) ?? Number.POSITIVE_INFINITY,
     )
     const maxTokens = Math.max(0, capUsd) / priceUsd
-    return { maxTokens, valueLabel: formatActionAmount(maxTokens, asset.symbol, 4) }
+    // Floored as Max fills the field (P12): "1,581.65" read beside a Max of 1,581.64.
+    const shownTokens = maxTokens >= 0.01 ? Number(maxFillAmount(maxTokens, 2)) : maxTokens
+    return { maxTokens, valueLabel: formatActionAmount(shownTokens, asset.symbol, 4) }
   }, [kind, resolvedBorrowAssetId, activeMarketId, pledgeFor, session.state, walletId])
 
   const claimAssetOptions = useMemo(() => {
@@ -1928,7 +1930,7 @@ export function BorrowActionPageClient({
           assetPickerDisabled={borrowNeedsCollateral}
           showBalance={showActionMax}
           balanceLabel={
-            repayDebtHint ? "Outstanding debt" : kind === "supply" ? "Balance" : borrowHintSettled ? "Available to borrow" : undefined
+            repayDebtHint ? "Current debt" : kind === "supply" ? "Wallet balance" : borrowHintSettled ? "Available to borrow" : undefined
           }
           balanceValue={
             kind === "supply"
@@ -2335,7 +2337,7 @@ export function BorrowActionPageClient({
           multiplierValueSuffix={kind === "remove" ? "%" : undefined}
           showBalance={showActionMax}
           balanceLabel={
-            repayDebtHint ? "Outstanding debt" : kind === "supply" ? "Balance" : borrowHintSettled ? "Available to borrow" : undefined
+            repayDebtHint ? "Current debt" : kind === "supply" ? "Wallet balance" : borrowHintSettled ? "Available to borrow" : undefined
           }
           balanceValue={
             kind === "supply"

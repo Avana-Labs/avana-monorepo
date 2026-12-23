@@ -153,7 +153,7 @@ describe("lend APY rows", () => {
 
   it("shows an unchanged withdraw APY once", () => {
     const result = mapLendWithdrawPreviewToActionUi(lendPreview(0.0458, 0.0458), lendOptions)
-    expect(result.rateLabel).toBe("APY")
+    expect(result.rateLabel).toBe("Deposit APY")
     expect(result.rateValue).toBe("4.58%")
     expect(result.metrics.map((row) => row.label)).not.toContain("APY")
   })

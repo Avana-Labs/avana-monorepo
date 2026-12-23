@@ -29,6 +29,8 @@ import {
   type LedgerDeltas,
 } from "./hub-spoke-ledger"
 import { canonicalPriceUsd as liveTokenPriceUsd } from "@/app/lib/prices/canonical"
+import { formatDetailTokenAmount } from "@sandbox/app/lib/detail-page/transaction-display"
+import { canonicalTokenSymbolOrUpper } from "@sandbox/app/lib/tokens/canonical-symbol"
 import {
   scalePoolHeroSeries,
   withSandboxPoolFeeApr,
@@ -242,12 +244,112 @@ async function ledgerMarket(scope: MarketScope, slug: string): Promise<Record<st
   return ledgerAssetFile(raw, line, ledger)
 }
 
+/** The activity lists of a per-market file: its own and its detail read's. */
+const DETAIL_READS_WITH_ACTIVITY = [
+  "detailHydration.getBorrowPoolDetail",
+  "detailHydration.getBorrowAssetDetail",
+  "detailHydration.getLendDetail",
+  "detailHydration.getMultiplyDetail",
+] as const
+
+const tokenAmount = (label: unknown) => {
+  const value = typeof label === "string" ? Number(label.replace(/[,\s]/g, "")) : Number.NaN
+  return Number.isFinite(value) && value > 0 ? value : null
+}
+
+/**
+ * A market's activity at its tokens' prices. The captured rows priced cbBTC, cbETH, rETH, weETH and GNO at $1: a
+ * $14.57K cbBTC / WETH withdrawal read "7,285.33 CBBTC", $344.5M at cbBTC's price on a $66.1M pool (B12, 23 Dec QA).
+ * A token amount whose value at the token's price is out of scale with the row's USD is redone from that USD (the
+ * pair's other token keeps its share); every symbol is spelt as the market spells it ("CBBTC" → "cbBTC").
+ */
+function activityAtPrices(rows: unknown, spell: (symbol: string) => string, priceOf: (symbol: string) => number | undefined): unknown {
+  if (!Array.isArray(rows)) return rows
+  const spellAll = (symbol: unknown) =>
+    typeof symbol === "string" ? symbol.split("/").map((part) => spell(part.trim())).join("/") : symbol
+  return rows.map((row: any) => {
+    if (!row || typeof row !== "object") return row
+    const out = {
+      ...row,
+      ...(typeof row.tokenSymbol === "string" ? { tokenSymbol: spellAll(row.tokenSymbol) } : {}),
+      ...(typeof row.tokenSymbolSecondary === "string" ? { tokenSymbolSecondary: spellAll(row.tokenSymbolSecondary) } : {}),
+    }
+    const usd = typeof row.amountUsd === "number" && row.amountUsd > 0 ? row.amountUsd : null
+    if (usd == null) return out
+    const pair = row.token0AmountLabel != null && row.token1AmountLabel != null && typeof row.tokenSymbolSecondary === "string"
+    if (!pair) {
+      const amount = tokenAmount(row.tokenAmountLabel)
+      const price = typeof row.tokenSymbol === "string" ? priceOf(row.tokenSymbol) : undefined
+      if (amount == null || price == null) return out
+      const share = (amount * price) / usd
+      if (share >= 0.1 && share <= 10) return out
+      return { ...out, tokenAmountLabel: formatDetailTokenAmount(usd / price) }
+    }
+    const amounts = [tokenAmount(row.token0AmountLabel), tokenAmount(row.token1AmountLabel)]
+    const prices = [priceOf(String(row.tokenSymbol)), priceOf(String(row.tokenSymbolSecondary))]
+    const values = amounts.map((amount, i) => (amount != null && prices[i] != null ? amount * prices[i]! : null))
+    // A side is in scale when it is worth some share of the row, never far more than all of it.
+    const fits = values.map((value) => value != null && value >= usd * 0.05 && value <= usd * 1.5)
+    if (fits[0] && fits[1]) return out
+    const captured = [row.token0AmountLabel, row.token1AmountLabel]
+    const labels = captured.map((label, i) => {
+      if (fits[i] || prices[i] == null) return label
+      // The rest of the row's USD when the other side is in scale, else half of it.
+      const sideUsd = fits[1 - i] ? Math.max(0, usd - values[1 - i]!) : usd / 2
+      return formatDetailTokenAmount(sideUsd / prices[i]!)
+    })
+    return {
+      ...out,
+      token0AmountLabel: labels[0],
+      token1AmountLabel: labels[1],
+      ...(typeof row.tokenAmountLabel === "string" ? { tokenAmountLabel: `${labels[0]} / ${labels[1]}` } : {}),
+    }
+  })
+}
+
+/** A per-market file's activity lists at its tokens' prices and spellings (`activityAtPrices`). */
+async function withActivityAtPrices(file: Record<string, any> | null): Promise<Record<string, any> | null> {
+  if (!file) return file
+  const hasActivity =
+    Array.isArray(file["markets.getRecentTransactions"]) ||
+    DETAIL_READS_WITH_ACTIVITY.some((key) => Array.isArray(file[key]?.transactions))
+  if (!hasActivity) return file
+  const captured = new Map<string, number>()
+  for (const row of (await loadRawGlobals())["prices.getPriceSnapshot"]?.prices ?? []) {
+    if (typeof row?.symbol === "string" && typeof row.priceUsd === "number" && row.priceUsd > 0) {
+      captured.set(row.symbol.toUpperCase(), row.priceUsd)
+    }
+  }
+  const priceOf = (symbol: string) => {
+    const live = liveTokenPriceUsd(symbol)
+    return live !== undefined && Number.isFinite(live) && live > 0 ? live : captured.get(symbol.toUpperCase())
+  }
+  // The market's own spelling of its tokens: its name's ("cbBTC / WETH", "USDC / NVDAc") and its symbol.
+  const market = file["markets.getMarketSnapshot"] ?? DETAIL_READS_WITH_ACTIVITY.map((key) => file[key]?.snapshot).find(Boolean)
+  const spellings = new Map<string, string>()
+  for (const part of [market?.name, market?.symbol].flatMap((text) => (typeof text === "string" ? text.split("/") : []))) {
+    const token = part.trim()
+    if (token && !spellings.has(token.toUpperCase())) spellings.set(token.toUpperCase(), token)
+  }
+  const spell = (symbol: string) => spellings.get(symbol.toUpperCase()) ?? canonicalTokenSymbolOrUpper(symbol)
+  const out: Record<string, any> = { ...file }
+  if (Array.isArray(file["markets.getRecentTransactions"])) {
+    out["markets.getRecentTransactions"] = activityAtPrices(file["markets.getRecentTransactions"], spell, priceOf)
+  }
+  for (const key of DETAIL_READS_WITH_ACTIVITY) {
+    if (Array.isArray(file[key]?.transactions)) {
+      out[key] = { ...file[key], transactions: activityAtPrices(file[key].transactions, spell, priceOf) }
+    }
+  }
+  return out
+}
+
 const marketCache = new Map<string, Promise<Record<string, any> | null>>()
 function loadMarket(scope: MarketScope, slug: string): Promise<Record<string, any> | null> {
   const key = `${scope}/${slug}`
   let hit = marketCache.get(key)
   if (!hit) {
-    hit = ledgerMarket(scope, slug).catch(() => null)
+    hit = ledgerMarket(scope, slug).then(withActivityAtPrices).catch(() => null)
     marketCache.set(key, hit)
   }
   return hit
@@ -354,6 +456,8 @@ type AllocationRow = {
   loop?: boolean
   loopMarkets?: string[]
   stakedUsd?: number
+  /** The Hub's borrowing through Spokes no Borrow page lists (a Hub no Spoke asset row draws). */
+  other?: boolean
 }
 
 /**
@@ -402,15 +506,15 @@ async function sandboxHubAllocation(slug: unknown) {
     })
   }
   if (rows.length === 0) {
-    // A Hub no Spoke asset row draws still lends (BAL, TSLA): its borrowed reads through the one Spoke that fits it.
+    // A Hub no Spoke asset row draws still lends (BAL, TSLA). No Borrow Spoke lists the asset, so its borrowed is not
+    // named after one ("borrowed through Balancer Weighted", whose Borrow page offers no BAL: E5, 23 Dec QA): it reads
+    // as the Hub's other Spokes, off the Borrow list.
     const hubFigures = ledger.hubs.get(slug)
-    const lendRow = raw.find((row: any) => row?.scope === "lend" && row.slug === slug)
-    const line = hubFigures ? standaloneSpokeLine(hubFigures, lendRow?.category) : null
+    const line = hubFigures ? standaloneSpokeLine(hubFigures) : null
     if (line) {
-      const name = spokeNames.get(line.spokeId)
       rows.push({
-        spoke: line.spokeId,
-        ...(name ? { name } : {}),
+        spoke: `other:${slug}`,
+        other: true,
         kind: "cdp",
         owedUsd: line.borrowedUsd,
         headroomUsd: line.availableUsd,

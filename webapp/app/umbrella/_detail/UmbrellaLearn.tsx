@@ -31,7 +31,7 @@ export function UmbrellaLearn() {
     {
       title: t("Earning rewards"),
       body: t(
-        "Your stake keeps earning Aave's interest on the asset, and staking rewards come on top. Rewards rise as total stake nears the reserve's staking target and ease off above it, so the Reward APR changes with stake. Claim your rewards at any time.",
+        "Your stake keeps earning Aave's interest on the asset, and staking rewards come on top. Rewards rise as total stake nears the reserve's staking target and ease off above it, so the Reward APY changes with stake. Claim your rewards at any time.",
       ),
       icon: Coins,
     },

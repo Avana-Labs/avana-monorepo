@@ -189,8 +189,9 @@ export function ActionLeverageRuler({
       >
         <span>
           {t(label)}
+          {/* No value while the ruler waits for its market: a shell's "1.00×" is not the market's leverage (B3). */}
           <span className="sr-only" aria-live="polite" aria-atomic="true" data-testid="action-leverage-value">
-            {formatRulerValue(currentValue, valueSuffix)}
+            {pending ? null : formatRulerValue(currentValue, valueSuffix)}
           </span>
         </span>
         {showMax && !pending ? (
@@ -243,7 +244,7 @@ export function ActionLeverageRuler({
           onValueChange={(values) => publishValue(values[0] ?? min)}
           onKeyDown={onKeyDown}
           aria-label={t(label)}
-          aria-valuetext={thumbLabel}
+          aria-valuetext={pending ? undefined : thumbLabel}
           className="peer relative z-20 h-7 w-full touch-none appearance-none bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 [&::-webkit-slider-runnable-track]:h-7 [&::-webkit-slider-runnable-track]:bg-transparent [&::-webkit-slider-thumb]:-mt-2 [&::-webkit-slider-thumb]:h-11 [&::-webkit-slider-thumb]:w-11 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:border-0 [&::-webkit-slider-thumb]:bg-transparent [&::-webkit-slider-thumb]:opacity-0 [&::-moz-range-track]:h-7 [&::-moz-range-track]:bg-transparent [&::-moz-range-thumb]:h-11 [&::-moz-range-thumb]:w-11 [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-transparent [&::-moz-range-thumb]:opacity-0"
         />
         {/* Where the native thumb sits (its centre runs from half a thumb in at each end), so drag and display agree. */}

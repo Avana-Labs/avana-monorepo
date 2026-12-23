@@ -38,7 +38,7 @@ export function UmbrellaOverview() {
   return (
     <section>
       <div className="mb-3">
-        <h2 className={SECTION_TITLE_CLASS}>{t("Umbrella Overview")}</h2>
+        <h2 className={SECTION_TITLE_CLASS}>{t("Umbrella overview")}</h2>
       </div>
       <div className="rounded-radius-md bg-card px-4 py-4">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -182,7 +182,7 @@ export function UmbrellaSurfaceDetails({
       "",
     ],
     [
-      "Reward APR",
+      "Reward APY",
       formatPct(market.rewardApr),
       "Current reward emission annualized against total stake. Rewards can change.",
       "",

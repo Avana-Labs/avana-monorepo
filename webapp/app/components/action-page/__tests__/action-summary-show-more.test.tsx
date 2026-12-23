@@ -155,7 +155,7 @@ describe("Lend summaries", () => {
       balanceAmount: 1.5,
     })
     expectSummary(actionSummaryRows(withNetwork(preview)), {
-      always: ["Deposited", "APY", "Avana fee", "Network cost"],
+      always: ["Deposited", "Deposit APY", "Avana fee", "Network cost"],
       more: ["Market", "Interest earned", "You receive"],
     })
   })
@@ -286,11 +286,11 @@ describe("Loop summaries", () => {
         "LTV",
         "Borrowing power",
         "Annual projected earnings",
-        "Swap fee APR",
+        "Swap fee APY",
         "Borrow APY",
         "Selling",
         "Buying",
-        "Rate",
+        "Exchange rate",
         "Price difference",
       ],
     })
@@ -305,7 +305,7 @@ describe("Loop summaries", () => {
     })
     expectSummary(actionSummaryRows(withNetwork(preview)), {
       always: ["Estimated debt", "Net APY", "Avana fee", "Execution cost (one-time)", "Network cost"],
-      more: ["Leverage", "Exposure", "LTV", "Selling", "Buying", "Rate", "Price difference"],
+      more: ["Leverage", "Exposure", "LTV", "Selling", "Buying", "Exchange rate", "Price difference"],
     })
   })
 
@@ -408,14 +408,14 @@ describe("summary surface", () => {
 describe("the summary before an amount (A14)", () => {
   it("shows its first key lines only, with no Show more", () => {
     const rows: ActionMetricRow[] = [
-      { id: "summary-rate", label: "Reward APR", value: "4.2%" },
+      { id: "summary-rate", label: "Reward APY", value: "4.2%" },
       { id: "summary-market", label: "Covered reserve", value: "GHO", priority: "detail" },
       { id: "a", label: "A", value: "1", priority: "detail" },
       { id: "b", label: "B", value: "2", priority: "detail" },
       { id: "c", label: "C", value: "3", priority: "detail" },
     ]
     render(<ActionSummary rows={rows} hasAmount={false} />)
-    expect(labelsIn(screen.getByTestId("action-summary-rows"))).toEqual(["Reward APR", "Covered reserve"])
+    expect(labelsIn(screen.getByTestId("action-summary-rows"))).toEqual(["Reward APY", "Covered reserve"])
     expect(screen.queryByTestId("action-summary-more-toggle")).toBeNull()
   })
 })

@@ -702,6 +702,14 @@
   }
 }
 
+/*
+ * The width of a short contract address ("0x1234…abcd") in a loading shell's address chip. Drawn here, not written
+ * in the markup: the page's text never holds a zero address while its data loads.
+ */
+.short-address-shape::before {
+  content: "0x0000…0000";
+}
+
 .skeleton-shimmer {
   background-color: hsl(var(--muted));
   background-image: linear-gradient(
@@ -1700,4 +1708,12 @@ body:has([data-search-dialog][data-state="open"]) [data-site-header] {
   .toast-in {
     animation: none;
   }
+}
+
+/*
+ * Arabic: a figure keeps its own direction ("-$22.74", "999.78 → 0.00"), while a cell holding Arabic words stays
+ * right to left (its first letter decides).
+ */
+[dir="rtl"] :is(.tabular-nums, .font-data) {
+  unicode-bidi: plaintext;
 }

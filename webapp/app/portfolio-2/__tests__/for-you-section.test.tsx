@@ -375,9 +375,10 @@ describe("For you", () => {
     expect(screen.getAllByTestId("for-you-card-skeleton")).toHaveLength(3)
   })
 
-  // Audit 22 Dec: "Your ETH/USDT LP" for a wallet that holds only WETH/USDT LPs. The card keeps the market's own name,
-  // as Hot markets, Loop and Ask AI call it (review, 22 Dec: titled "WETH/USDT" there); the LP is named in the reason.
-  it("names the LP the wallet holds in the reason, and the card by the Loop market's own name", () => {
+  // The card keeps the Loop market's own name, as Hot markets, Loop and Ask AI call it (review, 22 Dec: titled
+  // "WETH/USDT" there), and its reason names that same pair: "Your WETH/USDT LP" under an "ETH/USDT" card read as a
+  // different pool (re-check 23 Dec, P2, which settles the 22 Dec audit's opposite wording).
+  it("names one pair on a Loop card: the market's own name, in the title and in the reason", () => {
     state.markets = [...LEND, market({ id: "eth-usdt--usdt", product: "loop", name: "ETH/USDT", apyPct: 34.8 })]
     const session = borrowSession({ "pool-weth-usdt": 1_000_000n })
     state.borrow = {
@@ -389,9 +390,28 @@ describe("For you", () => {
     }
     render(<ForYouSection />)
     expect(headline("loop")).toBe("ETH/USDT")
-    expect(cardOf("loop")).toHaveTextContent("Your {pair} LP".replace("{pair}", "WETH/USDT"))
+    expect(cardOf("loop")).toHaveTextContent("Your {pair} LP".replace("{pair}", "ETH/USDT"))
     expect(cardOf("loop")?.querySelector("a")?.getAttribute("href")).toBe("/actions/loop/loop?market=eth-usdt--usdt&return=%2Fportfolio")
-    expect(cardOf("loop")).not.toHaveTextContent("Your ETH/USDT LP")
+    expect(cardOf("loop")).not.toHaveTextContent("WETH/USDT")
+  })
+
+  // Re-check 23 Dec (P2, a repeat): the Borrow card read "1.94% Borrow APY WETH" with no green "+X%". The card took its
+  // rate from the Borrow list's row for the asset, which carries a range over the Spoke's pools and no premium of its
+  // own, so the pool's premium was never read. It shows the base APY and the pool's own "+X%", as the Borrow action does.
+  it("shows the Borrow card's base APY with the pool's own green premium", () => {
+    const session = borrowSession({ "pool-weth-usdc": 1_000_000n })
+    state.borrow = {
+      ...session,
+      // The list's row for the asset: no premium of its own (what the card used to read).
+      borrowableAssets: [{ id: "gho", symbol: "GHO", borrowApr: 3 }],
+      // The pool's row: the base 3.00% APR × (1 + 30%), 0.90 of it the premium.
+      getBorrowableAssetsForMarket: () => [{ id: "gho", symbol: "GHO", borrowApr: 3.9, riskPremiumAprPct: 0.9 }],
+    }
+    render(<ForYouSection />)
+    const card = cardOf("borrow")!
+    // APY(3.00%) = 3.05%, APY(3.90%) = 3.98%: the base, and the 0.93 points the premium adds.
+    expect(card.querySelector("[data-for-you-rate]")?.textContent).toBe("3.05%")
+    expect(card.querySelector("[data-testid=risk-premium-label]")?.textContent).toContain("+0.93%")
   })
 
   it("shows this wallet's last cards at once on the next visit, then the live ones", () => {

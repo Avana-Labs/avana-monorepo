@@ -125,7 +125,8 @@ export function PoolPickerDialog({
               )}
             >
               {known ? <span className={cn("inline-block size-1.5 rounded-full", status.dotClass)} /> : null}
-              {t("HF")} {!known ? "—" : Number.isFinite(hf) ? hf.toFixed(2) : "∞"}
+              {/* The full name, as the action's review rows say it (T12: "HF ∞"). */}
+              {t("Health factor")} {!known ? "—" : Number.isFinite(hf) ? hf.toFixed(2) : "∞"}
             </span>
           )}
         </div>

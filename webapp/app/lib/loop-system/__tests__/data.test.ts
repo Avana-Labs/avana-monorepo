@@ -76,7 +76,8 @@ describe("loop markets from services/convex", () => {
     // row and the action's slider show (R2#20), so swap fees on 3.66x the equity minus interest on 2.66x:
     // 0.08 × 3.66 − 0.05 × 2.66 = 0.1598, above the pool's own 8%.
     expect(market.targetLeverage).toBe(3.66)
-    expect(market.netApyAtMax).toBeCloseTo(0.08 * 3.66 - 0.05 * 2.66, 9)
+    // The pool's 8% fee APR earns as an APY (8.33%); the borrow rate is already an APY.
+    expect(market.netApyAtMax).toBeCloseTo(Math.expm1(0.08) * 3.66 - 0.05 * 2.66, 9)
     expect(market.availableLiquidityUsd).toBeNull()
     expect(market.liquidationThreshold).toBeUndefined()
     expect(market.tickLower).toBe(-100)
@@ -259,7 +260,7 @@ describe("loop market detail", () => {
   it("builds the page from loop.market without inventing figures", () => {
     const detail = buildLoopMarketDetail(detailDoc, "usdc")!
     expect(detail.cashflow).toEqual({
-      swapFeeApr: 0.075,
+      swapFeeApr: expect.closeTo(Math.expm1(0.075), 10),
       borrowApr: 0.05,
       donationsUsd30d: 300,
       swapFeesUsd30d: null,
@@ -271,7 +272,7 @@ describe("loop market detail", () => {
         amountLabel: "2,500.00 USDC",
         amountUsd: 2_500,
         tokenSymbol: "USDC",
-        walletLabel: "0x0000…00a7",
+        walletLabel: "0x0000…00A7", // checksum case (T15)
         txHash: `0x${"ab".repeat(32)}`,
       }),
     ])
@@ -287,8 +288,8 @@ describe("loop market detail", () => {
     const t = (key: string) => key
     expect(buildLoopQuickStats(detail, t, (usd) => `$${usd}`).map((stat) => stat.value)).toEqual([
       "$1000000",
-      "8.00%",
-      "7.50%",
+      "8.33%",
+      "7.79%",
       "$12",
     ])
     // L10: the market's size has the Lend pages' name, and Borrow APY is left to the debt asset group.
@@ -314,7 +315,7 @@ describe("loop market detail", () => {
       { id: "utilization", label: "Utilization", value: "71.55%" },
       { id: "supplyApy", label: "Supply APY", value: "5.30%" },
       { id: "rewardsApy", label: "Rewards APY", value: "—" },
-      { id: "borrowApy", label: "Borrow APR", value: "—" },
+      { id: "borrowApy", label: "Borrow APY", value: "—" },
     ])
     expect(stats.map((stat) => stat.id)).toEqual(["price", "available", "totalSupplied"])
     expect(stats[1]).toMatchObject({ label: "Available to borrow", tooltip: expect.stringContaining("Spoke lends") })

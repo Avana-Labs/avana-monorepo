@@ -1,6 +1,6 @@
 "use client"
 
-import { createContext, createElement, useContext, useLayoutEffect, useSyncExternalStore, type ReactNode } from "react"
+import { createContext, createElement, useContext, useEffect, useLayoutEffect, useSyncExternalStore, type ReactNode } from "react"
 import {
   isNetworkModeDeployed,
   isNetworkModeRolloutEnabled,
@@ -53,6 +53,21 @@ export function NetworkModeProvider({ mode, children }: { mode: NetworkModeId | 
     if (!mode) return
     document.documentElement.setAttribute(MODE_ATTRIBUTE, mode)
     for (const listener of [...modeListeners]) listener()
+  }, [mode])
+  // The cookie is shared by every tab: the tab being used writes its own mode back before it fetches, or a switch in
+  // another tab would hand this one the other network's page (a search result opening a 404).
+  useEffect(() => {
+    if (!mode) return
+    const claim = () => {
+      if (!networkSwitchState() && document.visibilityState === "visible") document.cookie = `${NETWORK_MODE_COOKIE}=${mode}; path=/; SameSite=Lax`
+    }
+    const events = ["focus", "pointerdown", "keydown"] as const
+    for (const name of events) window.addEventListener(name, claim, true)
+    document.addEventListener("visibilitychange", claim)
+    return () => {
+      for (const name of events) window.removeEventListener(name, claim, true)
+      document.removeEventListener("visibilitychange", claim)
+    }
   }, [mode])
   return createElement(NetworkModeContext.Provider, { value: mode }, children)
 }

@@ -2,6 +2,7 @@ import type { LendTransactionPreview } from "@/app/lib/lend-system/contracts"
 import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { frontendFeeBps, frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
 import { riskPremiumLabel } from "@/app/lib/borrow-market-rows"
+import { earnApyFigures } from "@/app/lib/lend-system/earn-apy"
 import { tokenFigure, walletFlowUi } from "@/app/lib/action-system/wallet-flow"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import {
@@ -98,10 +99,11 @@ function basePreviewFields(
   }
   const allowed = preview.allowed && !dust
   // A blocked amount moves nothing: no "You send" or "You receive" beside the reason ("You receive 59,940.00" over a
-  // 54,605.87 deposit). The fee row stays, as the amount's own.
-  const { walletSends, walletReceives, ...feeFields } = walletFlowUi(
+  // 54,605.87 deposit), and no fee either: "Avana fee $59.92" stood under an amount over the deposit (P12).
+  const { walletSends, walletReceives, ...flowFee } = walletFlowUi(
     options.feeAction === "supply" ? { sends: [moved], fees: [fee] } : { receives: [moved], fees: [fee] },
   )
+  const feeFields = allowed ? flowFee : { platformFeeLabel: "" }
   return {
     quoteId: preview.intent.id,
     allowed,
@@ -154,6 +156,15 @@ export function lendDepositMax(balance: number, priceUsd: number): number {
   return Math.max(0, fits ? Math.max(proportional, capped) : proportional)
 }
 
+/**
+ * A deposit's rate as the Earn row prints it (`earnApyFigures`): the base Deposit APY, and the green "+X%" borrowers'
+ * risk premiums add on top. `totalApy` is what the deposit earns, premium included (a fraction).
+ */
+function depositRate(totalApy: number, riskPremiumApy: number | undefined) {
+  const rate = earnApyFigures(totalApy * 100, riskPremiumApy != null ? riskPremiumApy * 100 : null)
+  return { base: formatActionRatioPercent(rate.baseApyPct / 100), premiumLabel: riskPremiumLabel(rate.premiumApyPct) }
+}
+
 export function mapLendDepositPreviewToActionUi(
   preview: LendTransactionPreview,
   options: {
@@ -162,7 +173,7 @@ export function mapLendDepositPreviewToActionUi(
     marketLabel: string
     balanceAmount: number
     rewardsApy: number
-    /** What borrowers' collateral risk premiums add to the APY (a fraction), as the Earn row's green "+X%" states it. */
+    /** What borrowers' collateral risk premiums add on top of the APY (a fraction), as the Earn row's green "+X%" states it. */
     riskPremiumApy?: number
     assetPriceUsd?: number
     /** Preview (M34): the market's preview total APY (a fraction) while nobody borrows its token; shown as the rate. */
@@ -186,7 +197,8 @@ export function mapLendDepositPreviewToActionUi(
   const total = options.amount + (amountUsd > 0 ? (frontendFeeUsd("supply", amountUsd) * options.amount) / amountUsd : 0)
   const allowed = preview.allowed && total <= options.balanceAmount * (1 + 1e-9)
   const walletLeft = tokenFigure(Math.max(0, options.balanceAmount - total), options.symbol)
-  const premiumLabel = riskPremiumLabel(options.riskPremiumApy != null ? options.riskPremiumApy * 100 : null)
+  // The Earn row's two figures: "Deposit APY 3.63%" and, under it, "Risk premium +0.89%" (4.52% earned).
+  const { base: baseApyLabel, premiumLabel } = depositRate(afterApy, options.riskPremiumApy)
 
   return {
     ...basePreviewFields(allowed || !preview.allowed ? preview : { ...preview, allowed, validationErrors: [OVER_BALANCE] }, {
@@ -194,10 +206,10 @@ export function mapLendDepositPreviewToActionUi(
       symbol: options.symbol,
       amount: options.amount,
       marketLabel: options.marketLabel,
-      balanceLabel: "Balance",
+      balanceLabel: "Wallet balance",
       balanceAmount: options.balanceAmount,
       rateLabel: "Deposit APY",
-      rateValue: formatActionRatioPercent(afterApy),
+      rateValue: baseApyLabel,
       amountUsd,
       maxAmount: lendDepositMax(options.balanceAmount, options.assetPriceUsd ?? 0),
     }),
@@ -218,7 +230,7 @@ export function mapLendDepositPreviewToActionUi(
           ]
         : []),
       ...details([
-        // The green "+X%" the Earn row and Key Statistics show under the APY, right under the Deposit APY row.
+        // The green "+X%" the Earn row and Key Statistics show on top of the APY, right under the Deposit APY row.
         ...(premiumLabel
           ? [{ id: "risk-premium", label: "Risk premium", value: premiumLabel, tone: "positive" as const }]
           : []),
@@ -258,6 +270,8 @@ export function mapLendWithdrawPreviewToActionUi(
     liveAccrual?: boolean
     /** The market's Deposit APY (a fraction, rewards apart): what the interest earned grows at, as on Portfolio. */
     supplyApy?: number
+    /** What borrowers' collateral risk premiums add on top of the APY (a fraction): the deposit page's "Risk premium" row. */
+    riskPremiumApy?: number
   },
 ): ActionPreviewUi {
   const beforeSupplied = preview.before.suppliedValueUsd
@@ -265,7 +279,10 @@ export function mapLendWithdrawPreviewToActionUi(
   const beforeApy = preview.before.currentApy
   // Nothing left supplied earns nothing: the row keeps the APY the supply had.
   const afterApy = afterSupplied > 0 ? preview.after.currentApy : beforeApy
-  const apyChanges = formatActionRatioPercent(beforeApy) !== formatActionRatioPercent(afterApy)
+  // As the deposit page: the base Deposit APY, with the premium on its own row (it read "APY 2.84%", premium in).
+  const beforeRate = depositRate(beforeApy, options.riskPremiumApy)
+  const afterRate = depositRate(afterApy, options.riskPremiumApy)
+  const apyChanges = beforeRate.base !== afterRate.base
   const maxWithdrawable = preview.maxWithdrawable ?? options.balanceAmount
   // Portfolio's Earned figure (R1#8, 23 Dec 2026): the interest the deposit has earned, rewards apart, in dollars, growing
   // at the Deposit APY. The review read "$10.8249 → $10.8249" (interest and rewards, 4 decimals) beside Portfolio's $6.42.
@@ -299,11 +316,9 @@ export function mapLendWithdrawPreviewToActionUi(
       marketLabel: options.marketLabel,
       balanceLabel: "Deposited",
       balanceAmount: options.balanceAmount,
-      rateLabel: "APY",
+      rateLabel: "Deposit APY",
       // An unchanged APY reads once ("4.58%"), not "4.58% -> 4.58%".
-      rateValue: apyChanges
-        ? formatActionBeforeAfter(formatActionRatioPercent(beforeApy), formatActionRatioPercent(afterApy))
-        : formatActionRatioPercent(afterApy),
+      rateValue: apyChanges ? formatActionBeforeAfter(beforeRate.base, afterRate.base) : afterRate.base,
       // A blocked withdrawal (more than is deposited) leaves the position as is: the typed amount keeps its value, so
       // "Withdraw 5,000" read "$999.78" beside "Insufficient USDC" (F13).
       amountUsd:
@@ -316,11 +331,14 @@ export function mapLendWithdrawPreviewToActionUi(
     // withdrawable balance and "interest included" said nothing the Supplied row does not.
     metrics: [
       suppliedRow("supplied-remaining", preview, options.symbol),
-      ...(accruedUsd >= A_CENT
-        ? details([
-            { id: "earnings", label: "Interest earned", value: formatActionUsd(accruedUsd), liveUsd },
-          ])
-        : []),
+      ...details([
+        ...(afterRate.premiumLabel
+          ? [{ id: "risk-premium", label: "Risk premium", value: afterRate.premiumLabel, tone: "positive" as const }]
+          : []),
+        ...(accruedUsd >= A_CENT
+          ? [{ id: "earnings", label: "Interest earned", value: formatActionUsd(accruedUsd), liveUsd }]
+          : []),
+      ]),
     ],
     risk: null,
   }

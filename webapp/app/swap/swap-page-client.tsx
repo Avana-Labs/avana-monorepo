@@ -5,7 +5,7 @@ import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import type { ReactNode } from "react"
 
 import { usePreloadActionStages } from "@/app/lib/action-system/preload-action-stages"
-import { maxFillAmount, tokenInputDecimals, typedAmount } from "@/app/lib/action-system/amount-input"
+import { localizeDecimalInput, maxFillAmount, tokenInputDecimals, typedAmount } from "@/app/lib/action-system/amount-input"
 import { effectiveSlippageBps, useAppSettings } from "@/app/lib/settings/app-settings"
 import { DEFAULT_SELL_ASSET_ID, defaultSellAssetId } from "@/app/lib/swap-system/default-sell-asset"
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
@@ -274,12 +274,12 @@ export function SwapPageClient({
       // represented by the separate received/minimum-received quote values.
       amountUsd: validation.amount * inputPriceUsd,
       amountUsdLabel: exact(validation.amount * inputPriceUsd),
-      rateLabel: t("Rate"),
+      rateLabel: t("Exchange rate"),
       rateValue: `1 ${inputAsset.symbol} = ${formatAmount(quote.exchangeRate)} ${outputAsset.symbol}`,
       // No Buy row: the review shows the Buy field just above.
       marketLabel: "",
       marketValue: "",
-      balanceLabel: t("Balance"),
+      balanceLabel: t("Wallet balance"),
       balanceValue: `${formatAmount(walletBalanceAmount)} ${inputAsset.symbol}`,
       maxAmount,
       // The review's key rows (Josue, 2 Dec 2026): Rate, Minimum received, Price impact, Provider and the fees; the
@@ -755,7 +755,8 @@ function SwapAssetField({
       <div className="mt-1.5 flex min-h-10 items-center justify-between gap-3 max-[360px]:flex-col max-[360px]:items-stretch">
         <div className="min-w-0 flex-1">
           <input
-            value={amount}
+            // The typed amount with the viewer's decimal separator ("0,5" in German); the quote is already written out.
+            value={readOnly ? amount : localizeDecimalInput(amount)}
             readOnly={readOnly}
             onChange={(event) => onAmountChange?.(typedAmount(event.target.value, asset?.decimals))}
             inputMode="decimal"
@@ -792,7 +793,7 @@ function SwapAssetField({
             onClick={onBalanceClick}
             className="max-w-[12rem] shrink-0 truncate text-[13px] text-muted-foreground transition-colors hover:text-foreground"
           >
-            Balance: <span className="text-foreground">{showDollarAmounts ? balanceLabel : BALANCE_MASK}</span>
+            {t("Wallet balance")}: <span className="text-foreground">{showDollarAmounts ? balanceLabel : BALANCE_MASK}</span>
           </button>
         ) : null}
       </div>

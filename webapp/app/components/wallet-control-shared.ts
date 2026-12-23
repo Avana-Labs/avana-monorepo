@@ -1,3 +1,4 @@
+import { shortAddress } from "@/app/lib/short-address"
 import { cn } from "@/lib/utils"
 
 /**
@@ -87,7 +88,7 @@ export function walletAvatarPixels(address: string): AvatarPixel[] {
 
 /** 0x1234…abcd — matches ConnectKit's truncatedAddress so the idle/mounted pills align. */
 export function truncateAddress(address: string): string {
-  return address.length > 10 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address
+  return shortAddress(address)
 }
 
 /** The pre-connect CTA's shared Button: the secondary (outline) variant at sm, which the button tokens style (B1). */

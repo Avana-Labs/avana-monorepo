@@ -197,7 +197,7 @@ function receiptMetrics(t: (key: string) => string, result: LoopTransactionResul
       : Number(totals.healthFactor) / 1e18
   // The receipt reads like Swap, Deposit and Borrow: the reviewed rows with the executed health factor, no raw NFT
   // liquidity units or extra detail rows (Sepolia run S8 follow-up).
-  return [{ id: "hf", label: t("Health factor"), value: formatActionHealthFactor(healthFactor) }]
+  return [{ id: "hf", label: t("Health factor"), value: formatActionHealthFactor(healthFactor), rawAfter: healthFactor }]
 }
 
 export function LoopActionPageClient({
@@ -801,12 +801,15 @@ export function LoopActionPageClient({
     (value: string) => {
       if (!position) return
       const parsed = parsePositiveActionAmount(value)
-      // More than is owed repays all of it: the field stops at the debt.
-      const text =
-        parsed != null && parsed > debtInRepayUnit ? deleverageRepayInput(debtInRepayUnit, repayDecimals) : value
       setHasUserInput(true)
-      setRepayInput(text)
-      const amount = parsePositiveActionAmount(text)
+      setRepayInput(value)
+      // More than is owed keeps what was typed and the button says "Exceeds debt": it was changed to the whole debt
+      // without a word (23 Dec review, 20,000 over a 10,025.79 debt).
+      if (parsed != null && parsed > debtInRepayUnit + 1e-9) {
+        setLeverage("")
+        return
+      }
+      const amount = parsed
       const target = amount == null ? null : deleverageTargetForRepayUsd(position, amount * (debtPriceUsd ?? 1))
       // Twelve figures, so the target repays what was typed: cut to four decimals, 1,000 GHO typed repaid 999.95 (F14).
       setLeverage(target == null ? "" : String(Number(target.toPrecision(12))))
@@ -1098,7 +1101,10 @@ export function LoopActionPageClient({
       }
       leverageBefore={kind === "loop" && realPosition && !openingNew ? realPosition.leverage : undefined}
       currentDebt={kind !== "loop" || !quote?.allowed}
-      empty={loopNeutral}
+      // A loop on a held position reads its debt now, then now → after once a quote lands: the box read "0 GHO $0.00"
+      // at the current leverage while the position owed 10,025.80 GHO (23 Dec review).
+      empty={loopNeutral && !((position?.debtValueUsd ?? 0) > 0)}
+      debtBeforeUsd={kind === "loop" && !openingNew && quote?.allowed ? position?.debtValueUsd : undefined}
       footer={debtFooter}
       repay={
         kind === "deleverage"
@@ -1210,8 +1216,14 @@ export function LoopActionPageClient({
             }
           : null
       : null
+  const repayOverDebt =
+    kind === "deleverage" &&
+    position != null &&
+    (parsePositiveActionAmount(repayInput) ?? 0) > debtInRepayUnit + 1e-9
   const nextStep: ActionNextStep | null = fundingStep
     ? fundingStep
+    : repayOverDebt
+    ? { reason: t("Exceeds debt") }
     : overBudget
     ? { reason: t("Insufficient balance") }
     : openingNew || position != null || !session.positionsLoaded
@@ -1402,7 +1414,7 @@ export function LoopActionPageClient({
           outcome={outcome}
           // Only a Sandbox loop being opened or topped up has a balance to state: an open position's value is the field.
           showBalance={takesAmount}
-          balanceLabel={takesAmount ? t("Available") : undefined}
+          balanceLabel={takesAmount ? t("Wallet balance") : undefined}
           // No figure until the wallet is read: it said "$0.00" for a wallet that holds thousands.
           balanceValue={takesAmount && openBudget != null ? formatActionUsd(openBudget) : undefined}
           amountReadOnly={!takesAmount}

@@ -2,10 +2,11 @@ import { aaveNumber, aaveObject, aavePlainText, aaveRows, type AaveObject } from
 import { ASK_AI_AMOUNT_MASK, type AskAIFinancialResult } from "./ask-ai-financial-result-card"
 import { formatActionUsd } from "@/app/lib/action-system/formatters"
 import { formatPercent, formatTokenAmount } from "@/app/lib/format"
+import { formatNumber } from "@/app/lib/currency/format"
 
 const number = (value: unknown, suffix = "") => {
   const n = aaveNumber(value)
-  return n === undefined ? "Unavailable" : `${n.toLocaleString("en-US", { maximumFractionDigits: 4 })}${suffix}`
+  return n === undefined ? "Unavailable" : `${formatNumber(n, { maximumFractionDigits: 4 })}${suffix}`
 }
 const dollars = (value: unknown) => {
   const n = aaveNumber(value)

@@ -131,11 +131,11 @@ describe("Portfolio table columns at 1440 and 1280", () => {
           subtitle="Uniswap v3 · 0.05% · Full range"
           href="/loop"
           linkLabel="Open WBTC / cbBTC / GHO"
-          cells={[<AccountFigure key="value" value="$1,000" caption="USDC · 5.21% APR" />]}
+          cells={[<AccountFigure key="value" value="$1,000" caption="USDC · 5.21% APY" />]}
         />
       </AccountTable>,
     )
-    for (const text of ["WBTC / cbBTC / GHO", "Uniswap v3 · 0.05% · Full range", "USDC · 5.21% APR"]) {
+    for (const text of ["WBTC / cbBTC / GHO", "Uniswap v3 · 0.05% · Full range", "USDC · 5.21% APY"]) {
       const line = screen.getByText(text)
       expect(classesOf(line), text).toContain("truncate")
       expect(classesOf(line), text).not.toContain("break-words")

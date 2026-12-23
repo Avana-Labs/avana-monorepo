@@ -21,8 +21,8 @@ export function formatActionUsd(usdValue: number, options?: { compact?: boolean;
   // Compact thresholds/negatives are handled on the magnitude; the sign is
   // reattached (outside the symbol) by withCurrencySymbol.
   const abs = Math.abs(value)
-  const unit = options?.compact ? compactUnit(abs, 1) : null
-  if (unit) return withCurrencySymbol(value, `${fixed(abs / unit.divisor, 1)}${unit.suffix}`)
+  const unit = options?.compact ? compactUnit(abs, 2) : null
+  if (unit) return withCurrencySymbol(value, `${fixed(abs / unit.divisor, 2)}${unit.suffix}`)
   // Every dollar amount to the cent, in the viewer's digits ("$12,998.00", "12.998,00 $" grouping in German), as the
   // token amounts beside it (22 Dec review: "$12,998" beside "$0.00"). `exact` is kept for callers; it is the default.
   return withCurrencySymbol(value, fixed(abs, zeroDecimal ? 0 : 2))

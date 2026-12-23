@@ -67,7 +67,7 @@ describe("OracleConfigurationSection", () => {
     render(<OracleConfigurationSection oracle={asset} nowMs={NOW_MS} />)
     const section = screen.getByTestId("oracle-configuration")
     // The section title matches every other section title on the detail page.
-    expect(within(section).getByRole("heading", { name: "Oracle Configuration" })).toHaveClass(
+    expect(within(section).getByRole("heading", { name: "Oracle configuration" })).toHaveClass(
       "text-[17px]",
       "md:text-[18px]",
       "font-normal",
@@ -83,7 +83,7 @@ describe("OracleConfigurationSection", () => {
     // C29 (Josue, 7 Dec 2026, version C): no paragraph on how the price is built, and the contract at the end of the
     // section's title row, named in its copy button.
     expect(within(section).queryByText(/Aave V4's oracle reads this asset's price/)).toBeNull()
-    const title = within(section).getByRole("heading", { name: "Oracle Configuration" })
+    const title = within(section).getByRole("heading", { name: "Oracle configuration" })
     expect(title.nextElementSibling).toBe(screen.getByTestId("oracle-contract"))
     expect(within(screen.getByTestId("oracle-contract")).getByTestId("oracle-address-chip")).toBeInTheDocument()
     expect(within(section).getByRole("button", { name: /^Copy address Oracle Contract/ })).toBeInTheDocument()

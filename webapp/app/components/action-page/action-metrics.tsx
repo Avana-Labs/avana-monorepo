@@ -22,8 +22,8 @@ import { NETWORK_COST_UNAVAILABLE } from "@/app/lib/action-system/network-cost"
 import { ACTION_INFO_TOOLTIPS, resolveMetricTooltip } from "@/app/lib/action-system/metric-tooltips"
 import { CLAIM_FEES_TOTAL_LABEL } from "@/app/lib/action-system/adapters/claim-fees-preview-mapper"
 import {
+  healthFactorOfRow,
   isHealthFactorMetric,
-  parseHealthFactorValue,
   resolveMetricTone,
 } from "@/app/lib/action-system/health-factor-ui"
 
@@ -106,6 +106,7 @@ function MetricValue({
   value,
   before,
   after,
+  rawAfter,
   tone = "default",
   id,
   tokenSymbols,
@@ -115,6 +116,7 @@ function MetricValue({
   value: string
   before?: string
   after?: string
+  rawAfter?: number | null
   tone?: ActionMetricTone
   id?: string
   tokenSymbols?: string[]
@@ -124,7 +126,7 @@ function MetricValue({
     return <TokenSymbolRow symbols={tokenSymbols} />
   }
 
-  const resolvedTone = resolveMetricTone(label, tone, after, id)
+  const resolvedTone = resolveMetricTone(label, tone, after, id, rawAfter)
   const showHeart = isHealthFactorMetric(label, id)
   // A figure the action leaves unchanged reads once ("$1,000"), not "$1,000 → $1,000".
   const unchanged = Boolean(before && after && before === after && !liveUsd)
@@ -148,6 +150,8 @@ function MetricValue({
     if (!liveUsd) ({ before, after } = compactBeforeAfter(before, after))
     return (
       <div
+        // "before → after" reads left to right in Arabic too.
+        dir="ltr"
         className={cn("inline-flex items-center gap-1.5 whitespace-nowrap font-medium tabular-nums", toneClassName(resolvedTone))}
       >
         <span className="text-muted-foreground">
@@ -197,6 +201,7 @@ export function ActionMetricRow({
   value,
   before,
   after,
+  rawAfter,
   tone = "default",
   tooltip,
   id,
@@ -218,6 +223,7 @@ export function ActionMetricRow({
             value={value}
             before={before}
             after={after}
+            rawAfter={rawAfter}
             tone={tone}
             id={id}
             tokenSymbols={tokenSymbols}
@@ -230,7 +236,7 @@ export function ActionMetricRow({
 }
 
 /** One row of an action's summary: the label muted on the left, the value on the right, in small text, no fill. */
-function SummaryRow({ label, value, before, after, tone = "default", tooltip, id, tokenSymbols, liveUsd }: ActionMetricRow) {
+function SummaryRow({ label, value, before, after, rawAfter, tone = "default", tooltip, id, tokenSymbols, liveUsd }: ActionMetricRow) {
   const { t } = useTranslation()
   const tip = resolveMetricTooltip(id, label, tooltip)
   return (
@@ -248,6 +254,7 @@ function SummaryRow({ label, value, before, after, tone = "default", tooltip, id
           value={value}
           before={before}
           after={after}
+          rawAfter={rawAfter}
           tone={tone}
           id={id}
           tokenSymbols={tokenSymbols}
@@ -284,7 +291,7 @@ export function ActionSummary({
   if (rows.length === 0 && !more) return null
 
   const hfRow = rows.find((row) => isHealthFactorMetric(row.label, row.id))
-  const hfValue = parseHealthFactorValue(hfRow?.after ?? hfRow?.value)
+  const hfValue = healthFactorOfRow(hfRow)
   const listedRows = rows.filter((row) => !isHealthFactorMetric(row.label, row.id))
   const visibility = summaryVisibility(listedRows, { hasAmount, extraHidden: more ? 1 : 0 })
   const shownRows = visibility.shown
@@ -567,7 +574,7 @@ export function ActionMetricsBlock({ rows, more }: { rows: ActionMetricRow[]; mo
   if (rows.length === 0 && !more) return null
 
   const hfRow = rows.find((row) => isHealthFactorMetric(row.label, row.id))
-  const hfValue = parseHealthFactorValue(hfRow?.after ?? hfRow?.value)
+  const hfValue = healthFactorOfRow(hfRow)
   const listedRows = rows.filter((row) => !isHealthFactorMetric(row.label, row.id))
   // The same rule as the action summary (A14): "Show more" only over three hidden lines or more.
   const visibility = summaryVisibility(listedRows, { hasAmount: true, extraHidden: more ? 1 : 0 })
@@ -640,7 +647,6 @@ export function ActionDetailsLine({ rows, more }: { rows: ActionMetricRow[]; mor
   if (rows.length === 0 && !more) return null
 
   const hfRow = rows.find((row) => isHealthFactorMetric(row.label, row.id))
-  const hfText = hfRow ? (hfRow.after ?? hfRow.value) : undefined
   const conversion = conversionOf(rows)
   const feeRow = rows.find((row) => row.id === "summary-fee")
   const costRow = rows.find((row) => row.id === "summary-network-cost")
@@ -680,7 +686,7 @@ export function ActionDetailsLine({ rows, more }: { rows: ActionMetricRow[]; mor
         {open ? (
           <div className="space-y-2 pb-1">
             {hfRow ? (
-              <ActionHealthFactorCard value={parseHealthFactorValue(hfText)} label={hfRow.label} />
+              <ActionHealthFactorCard value={healthFactorOfRow(hfRow)} label={hfRow.label} />
             ) : null}
             {openRows.length > 0 ? (
               <div>

@@ -285,7 +285,7 @@ export function LendSidebarShell({ symbol }: { symbol?: string }) {
         items={LEND_TAB_ITEMS}
         tab="deposit"
         onTabChange={noop}
-        ariaLabel="Lend actions"
+        ariaLabel="Earn actions"
         className={LEND_RAIL_TOP}
       >
         <SidebarShellPanel>

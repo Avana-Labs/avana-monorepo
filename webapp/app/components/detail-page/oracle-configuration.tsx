@@ -381,10 +381,10 @@ export function OracleConfigurationSection({
   const contract = oracle.oracleContract
 
   return (
-    <section aria-label={t("Oracle Configuration")} className="space-y-6" data-testid="oracle-configuration">
+    <section aria-label={t("Oracle configuration")} className="space-y-6" data-testid="oracle-configuration">
       {/* The detail pages' shared section title, as every other section on the page, the contract at its end. */}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h2 className={SECTION_TITLE_CLASS}>{t("Oracle Configuration")}</h2>
+        <h2 className={SECTION_TITLE_CLASS}>{t("Oracle configuration")}</h2>
         {contract ? (
           <div className="relative flex min-w-0" data-testid="oracle-contract">
             <AddressChip

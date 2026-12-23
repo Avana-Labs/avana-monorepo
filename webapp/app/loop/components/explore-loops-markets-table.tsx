@@ -53,6 +53,7 @@ import {
   TABLE_HEADER_ROW,
   tableAriaSort,
 } from "@/app/lib/ui/table-row-hover"
+import { plainFigure } from "@/app/lib/currency/locale-digits"
 
 type LoopRow = LoopPageData["rows"][number]
 type LoopSortKey = "protocol" | "asset" | "leverage" | "apy" | "swapFeeApr" | "collateralFactor" | "capacityFilled"
@@ -79,13 +80,13 @@ function loopCategoryLabel(t: Translate, category: LoopCategory) {
 
 export function isNegativeLoopApy(apy?: string) {
   if (!apy) return false
-  const value = Number.parseFloat(apy.replace(/[^0-9.-]/g, ""))
+  const value = Number.parseFloat(plainFigure(apy).replace(/[^0-9.-]/g, ""))
   return Number.isFinite(value) && value < 0
 }
 
 const numeric = (value?: string) => {
   if (!value) return Number.NEGATIVE_INFINITY
-  const parsed = Number.parseFloat(value.replace(/[^0-9.-]/g, ""))
+  const parsed = Number.parseFloat(plainFigure(value).replace(/[^0-9.-]/g, ""))
   return Number.isFinite(parsed) ? parsed : Number.NEGATIVE_INFINITY
 }
 
@@ -292,7 +293,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
               <col className={LOOP_INDEX_COL} />
               {/* Collateral and Debt keep fixed widths side by side, and from lg the row ends on its Loop button
                   (C28); the figure columns between share the rest evenly, so no empty band is left at the right
-                  edge (Utilization's ring used to end the row well short of it). Fee APR keeps room for its
+                  edge (Utilization's ring used to end the row well short of it). Fee APY keeps room for its
                   longer header. Phones drop the Debt and Leverage columns: the debt token moves under the pair
                   name and the leverage under the Net APY, whose column is sized to its "Net APY · Leverage"
                   header (M1). */}
@@ -480,12 +481,15 @@ const LoopTableRow = React.memo(function LoopTableRow({
     <td className="hidden p-0 sm:table-cell">
       {cell(
         // The token's name, and under it the ticker flipping to the live price on hover, as on the Earn table (Josue:
-        // name big, ticker small). A long name is cut on its one line.
+        // name big, ticker small). A long name is cut on its one line, inside the column: "Wrapped stETH" and its
+        // "wstETH" / price line ran 11-14px past it at 1024 and 768 (T15).
         <AssetCell
+          className="w-full overflow-hidden"
           icon={<TokenIcon symbol={row.asset} size="md" eager={index < 4} />}
           name={<span className="block truncate">{tokenDisplayName(row.asset) ?? formatTokenDisplaySymbol(row.asset)}</span>}
           caption={<TokenTickerPriceLabel symbol={row.asset} />}
         />,
+        "min-w-0 overflow-hidden",
       )}
     </td>
     <td className="hidden p-0 text-right tabular-nums sm:table-cell lg:text-left">

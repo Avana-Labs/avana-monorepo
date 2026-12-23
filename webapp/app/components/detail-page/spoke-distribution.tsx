@@ -1,5 +1,6 @@
 "use client"
 
+import { shortAddress } from "@/app/lib/short-address"
 import Link from "next/link"
 import { Umbrella } from "lucide-react"
 import { useMemo, useState } from "react"
@@ -10,6 +11,7 @@ import { SiweConvexProvider } from "@/app/lib/convex/siwe-convex-provider"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useExactCompact } from "@/app/lib/currency/use-exact-compact"
 import { borrowAssetDetailPath } from "@/app/lib/borrow-routes"
+import { borrowSpokeName } from "@/app/lib/borrow-market-rows"
 import { fixedDigits } from "@/app/lib/format"
 import { PHONE_INDEX_COL, PHONE_INDEX_HEADER, TABLE_HEADER_ROW } from "@/app/lib/ui/table-row-hover"
 import {
@@ -51,6 +53,8 @@ export type SpokeDistributionRow = {
   loopMarkets?: readonly string[]
   /** Umbrella: the cover staked on this asset. */
   stakedUsd?: number
+  /** The Hub's borrowing through Spokes no Borrow page lists: named as such, never after a Borrow Spoke (E5). */
+  other?: boolean
 }
 
 /**
@@ -133,7 +137,7 @@ export function SpokeDistributionSection({
         <tbody>
           {borrowers.map((row, index) => {
             const share = borrowed > 0 ? (Math.max(0, row.owedUsd) / borrowed) * 100 : 0
-            const name = row.name ?? `${row.spoke.slice(0, 6)}…${row.spoke.slice(-4)}`
+            const name = row.other ? t("Other Spokes") : (row.name ?? shortAddress(row.spoke))
             const drawCap = row.drawCapUsd ?? row.owedUsd + row.headroomUsd
             const utilization = row.utilizationPct ?? (drawCap > 0 ? (row.owedUsd / drawCap) * 100 : 0)
             return (
@@ -161,6 +165,8 @@ export function SpokeDistributionSection({
                         <span className={CAPTION_LINE} title={row.loopMarkets.join(", ")}>
                           {row.loopMarkets.join(", ")}
                         </span>
+                      ) : row.other ? (
+                        <span className={CAPTION_LINE}>{t("Not listed on Borrow")}</span>
                       ) : null}
                     </div>
                   </div>
@@ -281,10 +287,19 @@ function ChainSpokeDistribution({ slug, symbol }: { slug: string; symbol: string
             ((row.kind as string) === "umbrella" && ((row as { stakedUsd?: number }).stakedUsd ?? 0) > 0),
         )
         .map((row) => {
-          const extra = row as { drawCapUsd?: number; utilizationPct?: number; loop?: boolean; loopMarkets?: string[]; stakedUsd?: number }
+          const extra = row as {
+            drawCapUsd?: number
+            utilizationPct?: number
+            loop?: boolean
+            loopMarkets?: string[]
+            stakedUsd?: number
+            other?: boolean
+          }
           return {
             spoke: row.spoke,
-            ...(row.name ? { name: row.name } : {}),
+            // A Spoke with a Borrow page reads the name Borrow gives it ("Uniswap v4 Dynamic Blue-chip", never the
+            // listing's "Uniswap v4 Loop Blue-chip" beside it: one Spoke, one name, B13).
+            ...(row.name ? { name: row.slug ? borrowSpokeName(row.name) : row.name } : {}),
             ...(row.slug ? { slug: row.slug } : {}),
             kind: (row.kind as string) === "umbrella" ? ("umbrella" as const) : ("cdp" as const),
             owedUsd: row.owedUsd,
@@ -293,6 +308,7 @@ function ChainSpokeDistribution({ slug, symbol }: { slug: string; symbol: string
             ...(extra.utilizationPct != null ? { utilizationPct: extra.utilizationPct } : {}),
             ...(extra.loop ? { loop: true, loopMarkets: extra.loopMarkets ?? [] } : {}),
             ...(extra.stakedUsd != null ? { stakedUsd: extra.stakedUsd } : {}),
+            ...(extra.other ? { other: true } : {}),
           }
         })
       const hasUmbrella = indexed.some((row) => row.kind === "umbrella")

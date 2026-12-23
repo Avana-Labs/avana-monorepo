@@ -116,7 +116,12 @@ export function formatDisplayDate(ms: number): string {
   return formatDate(ms, { dateStyle: "medium" })
 }
 
-/** Reward points: whole points with thousands separators, the same in every locale ("1,000"). */
+/** A fee discount in basis points, in the viewer's digits: "10", "0.2" ("0,2" in German), up to a tenth of a tenth. */
+export function formatBpsValue(value: number): string {
+  return formatNumber(Number.isFinite(value) ? value : 0, { maximumFractionDigits: 2 })
+}
+
+/** Reward points: whole points with the viewer's thousands separators ("1,000"; German "1.000"). */
 export function formatPointsValue(value: number): string {
-  return (Number.isFinite(value) ? Math.round(value) : 0).toLocaleString("en-US", { maximumFractionDigits: 0 })
+  return formatNumber(Number.isFinite(value) ? Math.round(value) : 0, { maximumFractionDigits: 0 })
 }

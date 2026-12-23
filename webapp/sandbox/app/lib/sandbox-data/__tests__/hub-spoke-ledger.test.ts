@@ -130,7 +130,7 @@ describe("Sandbox Hub / Spoke ledger", () => {
     }
   })
 
-  it("reads a Spoke line's Borrow capacity as its credit line, its APR its Hub's, the same on every section", async () => {
+  it("reads a Spoke line's Borrow capacity as its credit line, its APY its Hub's, the same on every section", async () => {
     const slug = "uni-v3-bluechip:usdc"
     const rows = await listRows()
     const row = rows.find((entry) => entry.slug === slug)

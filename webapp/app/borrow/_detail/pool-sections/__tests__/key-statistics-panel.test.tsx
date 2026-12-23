@@ -38,13 +38,13 @@ describe("KeyStatisticsPanel", () => {
       <KeyStatisticsPanel
         hero={[stat("Net APY", "8.00%"), stat("Max leverage", "5.00x")]}
         groups={[
-          { id: "fees", label: "Fees", rows: [stat("Fee APR (24h)", "4.00%"), stat("Swap fee", "Stable fee")] },
+          { id: "fees", label: "Fees", rows: [stat("Fee APY (24h)", "4.00%"), stat("Swap fee", "Stable fee")] },
           { id: "pool", label: "Collateral pool", rows: [] },
           { id: "debt", label: "Debt asset · GHO", rows: [stat("Borrow APY", "3.00%")] },
         ]}
       />,
     )
-    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Key Statistics")
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Key statistics")
     expect(within(screen.getByTestId("key-stats-hero")).getAllByRole("article")).toHaveLength(2)
     const card = screen.getByTestId("key-stats-card")
     expect(card.className).toContain("md:grid-cols-2")

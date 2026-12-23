@@ -47,14 +47,15 @@ export function convertFromUsd(usd: number, ctx: CurrencyContext): number {
   return usd * ctx.rate
 }
 
-/** Compact currency formatting (e.g. $1.6M / ¥11.5M / €1.5M) from a USD value. */
+/** Compact currency formatting (e.g. $1.60M / ¥11.50M / €1.50M) from a USD value. */
 export function formatCompactCurrency(usd: number, ctx: CurrencyContext): string {
   if (!Number.isFinite(usd)) return "—"
   const value = convertFromUsd(usd, ctx)
   const abs = Math.abs(value)
   const sign = value < 0 ? "-" : ""
-  const mantissa = (n: number) => formatNumber(n, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-  const unit = getCompactNumbers() ? compactUnit(abs, 1) : null
+  // Two decimals, as compact token amounts ("68.06M GHO / $68.06M", never "$68.1M" beside it; 23 Dec review).
+  const mantissa = (n: number) => formatNumber(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  const unit = getCompactNumbers() ? compactUnit(abs, 2) : null
   if (unit) return `${sign}${ctx.symbol}${mantissa(abs / unit.divisor)}${unit.suffix}`
   // An amount that is not shortened always shows cents for decimal currencies ("$910.34", "$1,234,567.00"; JPY/KRW/etc.
   // drop them), the same rule as formatCompactUsd/formatUsdExact.
@@ -102,19 +103,14 @@ export function formatTokenQuantityShort(value: number, symbol: string): string 
  * ("100 USDC", "1 GHO") while a genuinely fractional balance stays legible ("0.4932 cbBTC").
  */
 export function formatActivityTokenAmount(amount: number, symbol: string): string {
-  if (!Number.isFinite(amount)) return `0 ${symbol}`
+  if (!Number.isFinite(amount)) return `0.00 ${symbol}`
+  // Two decimals, as every token amount ("12,513.00 GHO", "7.04 ETH"); a dust amount keeps 4 significant digits.
   const abs = Math.abs(amount)
-  // The executed token amount is reconstructed from the transaction's USD value, so its low-order
-  // digits are oracle-drift noise (~1% relative), not real precision. Below 1,000 units round to 3
-  // significant figures — enough to hide that noise, so a round-number action reads cleanly
-  // ("100.0135 USDC" → "100", "50.01 USDC" → "50", "1.0004 GHO" → "1") while a fractional balance
-  // stays legible ("0.492 cbBTC"). At/above 1,000 units keep the integer so a large deposit still
-  // reads naturally ("12,513 GHO") instead of collapsing to 3 figures.
-  const rounded =
-    abs >= 1_000
-      ? formatNumber(amount, { maximumFractionDigits: 0 })
-      : formatNumber(amount, { maximumSignificantDigits: 3 })
-  return `${rounded} ${symbol}`
+  // The amount is rebuilt from the transaction's USD value, so its low digits are price-drift noise: below 1,000
+  // units it keeps 3 significant figures, above it the whole units ("100.0135 USDC" reads "100.00 USDC").
+  const clean = abs >= 1_000 ? Math.round(abs) : Number(abs.toPrecision(3))
+  const body = abs > 0 && abs < 0.005 ? formatNumber(Number(abs.toPrecision(4)), { maximumFractionDigits: 6 }) : formatNumber(clean, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  return `${amount < 0 ? "-" : ""}${body} ${symbol}`
 }
 
 /** Exact currency formatting from a USD value, with currency-appropriate decimals. */
@@ -177,8 +173,12 @@ const EN_US_NUMBER =
  * reading "1.234" (German for 1,234) as English would change its value.
  */
 export function localizeFigureLabel(label: string): string {
-  if (getActiveLocale().startsWith("en")) return label
+  const locale = getActiveLocale()
+  if (locale.startsWith("en")) return label
+  // "1.689" in a language that groups with a dot is already its digits (1,689 points), never 1.689: left as written.
+  const dotGroups = formatNumber(1_000_000, { useGrouping: true }).includes(".")
   return label.replace(EN_US_NUMBER, (token: string, whole: string, fraction: string | undefined) => {
+    if (dotGroups && fraction?.length === 3 && !whole.includes(",") && whole !== "0" && whole.length <= 3) return token
     const digits = whole.replace(/,/g, "")
     const decimals = fraction?.length ?? 0
     // Past what a double holds exactly, or what Intl accepts, the token is left as written.
@@ -227,5 +227,8 @@ export function redenominateCompactUsd(value: string, ctx: CurrencyContext): str
  * ("$78,1K"). Only for labels straight from the server, as localizeFigureLabel.
  */
 export function serverCompactUsd(value: string, ctx: CurrencyContext): string {
-  return ctx.currency === "USD" ? localizeFigureLabel(value) : redenominateCompactUsd(value, ctx)
+  if (ctx.currency === "USD") return localizeFigureLabel(value)
+  // A figure that is no dollar amount ("44.10%", "1.50×") still takes the viewer's digits.
+  const money = redenominateCompactUsd(value, ctx)
+  return money !== value ? money : localizeFigureLabel(value)
 }

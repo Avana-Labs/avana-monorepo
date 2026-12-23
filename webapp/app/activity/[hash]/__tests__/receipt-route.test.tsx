@@ -185,7 +185,7 @@ describe("/activity/[hash] in Sandbox", () => {
       symbol: "GHO",
       amountRowLabel: "Debt added",
       amountLabel: "1,234.5 GHO",
-      rateLabel: "Borrow APR",
+      rateLabel: "Borrow APY",
       rateValue: "5.20%",
       hash: "sim-multiply-multiply-abc",
       hashHref: "/activity/sim-multiply-multiply-abc",
@@ -194,7 +194,7 @@ describe("/activity/[hash] in Sandbox", () => {
     await renderPage("sim-multiply-multiply-abc")
     expect(screen.getByText("Loop successful")).toBeInTheDocument()
     expect(screen.getByText("Debt added")).toBeInTheDocument()
-    expect(screen.getByText("Borrow APR")).toBeInTheDocument()
+    expect(screen.getByText("Borrow APY")).toBeInTheDocument()
     expect(screen.queryByTestId("receipt-loading")).toBeNull()
   })
 

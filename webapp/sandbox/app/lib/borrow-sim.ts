@@ -177,6 +177,10 @@ export type BorrowableAsset = {
   trendUp: boolean
   trendValues?: number[]
   category: BorrowableAssetCategory
+  /** As app/lib/borrow-market-rows `BorrowableAsset`: what the collateral's premium adds to `borrowApr` on a market. */
+  riskPremiumAprPct?: number
+  /** With no market picked: the "+X%" range across the Spoke's collaterals (APY points), null when none adds one. */
+  riskPremiumRange?: { minPct: number; maxPct: number } | null
 }
 
 export const BORROWABLE_CATEGORIES: { id: BorrowableAssetCategory; label: string; dotClass: string }[] = [
@@ -1055,7 +1059,7 @@ export const BORROW_SPOKES: BorrowSpoke[] = [
   {
     id: "aero-concentrated-stocks",
     dex: "aerodrome",
-    label: "Aerodrome Concentrated 10",
+    label: "Aerodrome Slipstream LPs",
     description: "Tokenized-equity concentrated LP positions",
     eMode: false,
     borrowableTokens: [v("GHO"), v("USDC"), v("USDT")],

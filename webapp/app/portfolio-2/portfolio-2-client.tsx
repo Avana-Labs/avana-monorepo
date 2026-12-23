@@ -104,7 +104,7 @@ export function Portfolio2Client() {
         page's sidebar sits beside its hero chart. As there (`lg:grid-rows-[auto_1fr]`), a rail taller than the main
         column leaves its extra height under Learn, never between the tabs and Learn.
       */}
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-12">
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_268px] lg:grid-rows-[auto_1fr] lg:gap-x-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-x-12">
         {/*
           P31: the detail page's vertical rhythm. The hero draws the detail heroes' chart, shorter (160px, the balance
           over it, the ranges and line tabs under it); For you (P26: in the slot the four figures had) and the tabs each

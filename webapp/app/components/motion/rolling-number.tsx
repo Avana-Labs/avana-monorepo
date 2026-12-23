@@ -2,12 +2,13 @@
 
 import { useState } from "react"
 import { cn } from "@/lib/utils"
+import { plainFigure } from "@/app/lib/currency/locale-digits"
 
 const SCALE: Record<string, number> = { K: 1e3, M: 1e6, B: 1e9, T: 1e12 }
 
 /** A figure's number ("$137.3M" → 137_300_000, "25.35%" → 25.35); null when it has none. */
 function figureNumber(text: string): number | null {
-  const match = /(-?[\d,]*\.?\d+)\s*([KMBT])?/i.exec(text)
+  const match = /(-?[\d,]*\.?\d+)\s*([KMBT])?/i.exec(plainFigure(text))
   if (!match) return null
   const value = Number.parseFloat(match[1].replaceAll(",", ""))
   return Number.isFinite(value) ? value * (match[2] ? SCALE[match[2].toUpperCase()] : 1) : null

@@ -14,6 +14,7 @@ import {
   resolveTransactionUsdValue,
   type TransactionPriceContext,
 } from "@/app/lib/detail-page/transaction-display"
+import { plainFigure } from "@/app/lib/currency/locale-digits"
 
 const AMOUNT_CLASS = "min-w-0 font-data text-[14px] font-normal tabular-nums tracking-normal text-foreground"
 
@@ -54,7 +55,7 @@ function TokenAmountWithIcon({ symbol, amount }: { symbol: string; amount: strin
 
 /** A compact amount, then the whole symbol: where room runs short the amount gives way, never the symbol. */
 function CompactTokenAmountWithIcon({ symbol, amount }: { symbol: string; amount: string }) {
-  const quantity = Number(amount.replace(/,/g, ""))
+  const quantity = Number(plainFigure(amount))
   return (
     <div className="flex w-full min-w-0 items-center justify-start gap-1.5">
       <TokenIcon symbol={symbol} size="sm" className="size-5 shrink-0" />

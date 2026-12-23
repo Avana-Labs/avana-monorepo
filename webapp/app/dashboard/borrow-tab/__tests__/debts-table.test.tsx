@@ -125,11 +125,11 @@ describe("DebtsPanel", () => {
       />,
     )
 
-    // The borrow rate is a simple-interest APR, so the column reads APR (not APY): big borrow rate on
-    // top, the interest owed accruing (from the recorded base) beneath it.
-    expect(container.textContent).toMatch(/APR/)
-    expect(container.textContent).not.toMatch(/APY/)
-    expect(container.textContent).toMatch(/5\.50%/)
+    // The 5.50% borrow APR reads as its APY (5.65%), as everywhere in the app: big borrow rate on top, the interest owed
+    // accruing (from the recorded base) beneath it.
+    expect(container.textContent).toMatch(/Borrow APY/)
+    expect(container.textContent).not.toMatch(/APR/)
+    expect(container.textContent).toMatch(/5\.65%/)
     expect(container.textContent).toMatch(/33\.60/)
   })
 

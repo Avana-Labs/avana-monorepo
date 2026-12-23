@@ -154,7 +154,7 @@ function IdentityAddressChip({ contract }: { contract: HeroContract }) {
   }, [copied])
   return (
     <span className={cn(IDENTITY_NEUTRAL_CHIP_CLASS, "pr-1")} data-testid="identity-address-chip">
-      {/* The same short form as the About chips: "0x7573...abcd", or "7xKX…9fQa" for a Solana address. */}
+      {/* The same short form as the About chips: "0x7573…abcd", or "7xKX…9fQa" for a Solana address. */}
       <span className="font-data tabular-nums" title={contract.address}>
         {shortContractAddress(contract.address)}
       </span>
@@ -236,7 +236,8 @@ export function HeroContractLine({
         <IdentityAddressChip contract={contract} />
       ) : addressPending && contract === undefined ? (
         <span className={`${IDENTITY_NEUTRAL_CHIP_CLASS} pr-1`} aria-hidden data-testid="identity-address-pending">
-          <span className="invisible font-data tabular-nums">0x0000...0000</span>
+          {/* The short address's width, drawn by CSS (`.short-address-shape`): no zero address in the page's text. */}
+          <span className="short-address-shape invisible font-data tabular-nums" />
           <span className="inline-flex size-5" />
         </span>
       ) : null}

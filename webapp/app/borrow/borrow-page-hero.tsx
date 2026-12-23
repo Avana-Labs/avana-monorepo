@@ -116,9 +116,9 @@ export function BorrowPageHero({ pageData, chains = [] }: { pageData: BorrowCata
   // them every render churned the scroller's children and reflowed it (a flicker)
   // whenever live data swapped in or any parent re-rendered.
   const { t } = useTranslation()
-  const feeAprTitle = t("Fee APR (24h)")
+  const feeAprTitle = t("Fee APY (24h)")
   const maxLtv = t("Max LTV")
-  const feeApr = t("Fee APR")
+  const feeApr = t("Fee APY")
   const heroCards = useMemo(
     () => buildHeroCards(pageData, { feeAprTitle, maxLtv, feeApr }, chains),
     [chains, feeAprTitle, maxLtv, feeApr, pageData],
@@ -132,8 +132,9 @@ export function BorrowPageHero({ pageData, chains = [] }: { pageData: BorrowCata
       <div className="mt-6 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className={SECTION_TITLE_CLASS}>{t("Trending")}</h2>
-          {/* From 1024 up the cards fit the row whole: no arrows, no sideways scroll (R5#5). */}
-          <div className="flex items-center gap-2.5 lg:hidden">
+          {/* From 768 up the cards fit the row whole: no arrows, no sideways scroll (R5#5; T11, 23 Dec: at 768 the rail
+              scrolled with arrows and cut "4.18% Fee A…"). */}
+          <div className="flex items-center gap-2.5 md:hidden">
             <CarouselArrowButtons
               canPrev={canPrev}
               canNext={canNext}
@@ -148,20 +149,20 @@ export function BorrowPageHero({ pageData, chains = [] }: { pageData: BorrowCata
         <div
           ref={scrollerRef}
           className={cn(
-            "overflow-x-auto scroll-smooth pb-1 [scrollbar-width:none] snap-x snap-mandatory [&::-webkit-scrollbar]:hidden lg:overflow-visible lg:snap-none",
+            "overflow-x-auto scroll-smooth pb-1 [scrollbar-width:none] snap-x snap-mandatory [&::-webkit-scrollbar]:hidden md:overflow-visible md:snap-none",
             MOBILE_EDGE_RAIL_CLASS,
           )}
         >
-          {/* A rail below 1024; three whole cards above it (the page is 1,120px wide at most), each wide enough for
-              "90% Max LTV · 25.10% Fee APR" (a fixed 296px card cut the 4th card and the fee APR, R5#5). */}
-          <div className="flex min-w-max gap-3 lg:grid lg:min-w-0 lg:grid-cols-3">
+          {/* A rail on phones; two whole cards from 768 and three from 1024 (the page is 1,120px wide at most), each wide
+              enough for "90% Max LTV · 25.10% Fee APY" (a fixed 296px card cut the 4th card and the fee APY, R5#5). */}
+          <div className="flex min-w-max gap-3 md:grid md:min-w-0 md:grid-cols-2 lg:grid-cols-3">
             {heroCards.map((card, index) => (
               <HeroMarketCard
                 key={card.id}
                 rows={card.rows}
                 className={cn(
-                  "snap-start lg:min-w-0 lg:max-w-none",
-                  index > 2 ? "lg:hidden" : undefined,
+                  "snap-start md:min-w-0 md:max-w-none",
+                  index > 2 ? "md:hidden" : index === 2 ? "md:max-lg:hidden" : undefined,
                 )}
                 eagerFirstRow={index === 0}
               />

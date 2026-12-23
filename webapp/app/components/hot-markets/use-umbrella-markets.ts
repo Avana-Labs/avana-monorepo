@@ -1,5 +1,6 @@
 "use client"
 
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 import { useEffect, useMemo, useState } from "react"
 import { useOptionalAvanaSessions as useSandboxSessions } from "@sandbox/app/lib/avana-session/avana-sessions-context"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
@@ -33,7 +34,7 @@ function useSandboxUmbrellaMarkets(): UmbrellaMarketsState {
     const rows = umbrella.marketOrder.flatMap((id) => {
       const market = markets[id]
       return market
-        ? [{ id, symbol: market.symbol, apyPct: market.apy, tvlUsd: market.totalStakedUsd, active: true }]
+        ? [{ id, symbol: market.symbol, apyPct: aprToApyPct(market.apy), tvlUsd: market.totalStakedUsd, active: true }]
         : []
     })
     return { markets: rows, loading }

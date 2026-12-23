@@ -11,13 +11,13 @@ const rows: ActionMetricRow[] = [
   { id: "hf", label: "Health factor", value: "1.80", before: "∞", after: "1.80" },
   { id: "position-debt", label: "Position debt", value: "$0 → $15,000", before: "$0", after: "$15,000" },
   { id: "ltv", label: "LTV", value: "60%", priority: "detail" },
-  { id: "swap-fee-apr", label: "Swap fee APR", value: "8%", priority: "detail" },
+  { id: "swap-fee-apr", label: "Swap fee APY", value: "8%", priority: "detail" },
 ]
 
 /** A truly long list (eight longer rows past the two shown): only that earns "Show more" (#34). */
 const longRows: ActionMetricRow[] = [
   ...rows,
-  { id: "borrow-apr", label: "Borrow APR", value: "5%", priority: "detail" },
+  { id: "borrow-apr", label: "Borrow APY", value: "5%", priority: "detail" },
   { id: "net-apy", label: "Net APY", value: "4%", priority: "detail" },
   { id: "r1", label: "Row 1", value: "1", priority: "detail" },
   { id: "r2", label: "Row 2", value: "2", priority: "detail" },
@@ -33,7 +33,7 @@ describe("ActionMetricsBlock Show more", () => {
     expect(screen.getByTestId("metric-position-debt")).toBeInTheDocument()
     // Topped up to two shown lines from the longer rows.
     expect(screen.getByTestId("metric-ltv")).toBeInTheDocument()
-    expect(screen.queryByTestId("metric-swap-fee-apr")).toBeNull()
+    expect(screen.queryByTestId("metric-swap-fee-apy")).toBeNull()
     expect(screen.queryByTestId("extra")).toBeNull()
 
     const toggle = screen.getByTestId("action-metrics-more-toggle")
@@ -43,7 +43,7 @@ describe("ActionMetricsBlock Show more", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "true")
     expect(toggle).toHaveAccessibleName("Show less")
     expect(screen.getByTestId("metric-ltv")).toBeInTheDocument()
-    expect(screen.getByTestId("metric-swap-fee-apr")).toBeInTheDocument()
+    expect(screen.getByTestId("metric-swap-fee-apy")).toBeInTheDocument()
     expect(screen.getByTestId("extra")).toBeInTheDocument()
   })
 
@@ -67,7 +67,7 @@ describe("ActionMetricsBlock Show more", () => {
     render(<ActionMetricsBlock rows={rows} />)
     expect(screen.queryByTestId("action-metrics-more-toggle")).toBeNull()
     expect(screen.getByTestId("metric-ltv")).toBeInTheDocument()
-    expect(screen.getByTestId("metric-swap-fee-apr")).toBeInTheDocument()
+    expect(screen.getByTestId("metric-swap-fee-apy")).toBeInTheDocument()
   })
 })
 
@@ -113,7 +113,7 @@ describe("ActionDetailsLine", () => {
     render(
       <ActionDetailsLine
         rows={[
-          { id: "summary-rate", label: "Borrow APR", value: "4.20%", priority: "detail" },
+          { id: "summary-rate", label: "Borrow APY", value: "4.20%", priority: "detail" },
           { id: "health-factor", label: "Health factor", value: "1.85", before: "2.10", after: "1.85" },
           { id: "summary-fee", label: "Avana fee", value: "$0.10", priority: "detail" },
           { id: "summary-network-cost", label: "Network cost", value: "$0.29", priority: "detail" },
@@ -126,7 +126,7 @@ describe("ActionDetailsLine", () => {
     expect(closed).not.toHaveTextContent("4.20%")
     expect(closed).not.toHaveTextContent("HF")
     fireEvent.click(screen.getByTestId("action-details-toggle"))
-    expect(screen.getByTestId("metric-borrow-apr")).toHaveTextContent("4.20%")
+    expect(screen.getByTestId("metric-borrow-apy")).toHaveTextContent("4.20%")
     expect(screen.getByTestId("action-health-factor-card")).toBeInTheDocument()
     expect(screen.queryByTestId("metric-avana-fee")).toBeNull()
   })

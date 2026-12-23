@@ -38,7 +38,6 @@ import { MarketHeroIdentity } from "@/app/loop/_detail/market-sections/MarketHer
 import { PoolHeroIdentity } from "@/app/borrow/_detail/pool-sections/PoolHero"
 import { AssetHeroIdentity } from "@/app/borrow/_detail/asset-sections/AssetHero"
 import { HeroContractLine } from "@/app/components/hero-contract-line"
-import { shortContractAddress } from "@/app/lib/detail-page/contract-address"
 import type { DetailProduct } from "../DetailPageFrame"
 import { HERO_TITLE_CLASS, HERO_TITLE_PHONE_TAG_CLASS, HeroTitlePhoneTag, HeroTwoPartTitle } from "../DetailHeroLayout"
 import { MarketHeroChart } from "@/app/components/charts/market-hero-chart"
@@ -57,6 +56,7 @@ import {
   DetailAboutPlaceholder,
   HeroChartPlaceholder,
   HeroContractLinePlaceholder,
+  SHORT_ADDRESS_SHAPE_CLASS,
   StatsGridPlaceholder,
 } from "../DetailShellParts"
 import { LendSidebarShell, LoopSidebarShell, SidebarShellPanel } from "@/app/borrow/_detail/sidebars/SidebarShell"
@@ -258,7 +258,9 @@ describe("detail shell contract line", () => {
     ).toEqual(Array.from(address(page).children).map((part) => /\bsize-5\b/.test(part.getAttribute("class") ?? "")))
     // The short address is laid out in the chip's own font, so the chip is the page's width.
     expect(address(shell).firstElementChild!.className).toBe(address(page).firstElementChild!.className)
-    expect(address(shell).firstElementChild!.textContent).toHaveLength(shortContractAddress(contract.address).length)
+    // Its shape is drawn by CSS, never written as text: a shell's zero address read as the market's own (B3).
+    expect(address(shell).firstElementChild!.textContent).toBe("")
+    expect(address(shell).querySelector(`.${SHORT_ADDRESS_SHAPE_CLASS}`)).not.toBeNull()
   })
 })
 
@@ -440,7 +442,7 @@ describe("detail Loop Key Statistics (L10)", () => {
     const shell = render(
       <DetailAboutPlaceholder statistics={{ count: 4, titleClassName: "title", cardGroups: [4, 2, 3] }} />,
     ).container
-    expect(shell.querySelectorAll("h2")[1]?.textContent).toBe("Key Statistics")
+    expect(shell.querySelectorAll("h2")[1]?.textContent).toBe("Key statistics")
     const hero = shell.querySelector(`[class="${KEY_STATS_HERO_GRID_CLASS}"]`)!
     expect(hero.children).toHaveLength(4)
     const card = hero.nextElementSibling!

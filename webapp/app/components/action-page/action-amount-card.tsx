@@ -210,6 +210,22 @@ export function ActionAmountCard({
     }
     input.setSelectionRange(position, position)
   }, [displayAmount])
+  // Where the caret or the selection sat just before each edit, so the reader knows which characters are the field's
+  // own grouping and which the person put in (a select-all and "1.5" in German is 1.5, not 15; 23 Dec review).
+  const editSelection = useRef<{ start: number; end: number; text: string } | null>(null)
+  useEffect(() => {
+    const input = inputRef.current
+    if (!input) return
+    const remember = () => {
+      editSelection.current = {
+        start: input.selectionStart ?? input.value.length,
+        end: input.selectionEnd ?? input.value.length,
+        text: input.value,
+      }
+    }
+    input.addEventListener("beforeinput", remember)
+    return () => input.removeEventListener("beforeinput", remember)
+  })
   usePendingAmountHandover({ label, amount, onAmountChange, inputRef, source: pendingSource, editable: !readOnly && !loading })
   const fit = useFitAmountFontSize(displayAmount || "0")
   // No asset picked yet: the default label is the literal word "Asset". Show a clear
@@ -368,11 +384,11 @@ export function ActionAmountCard({
           title={t("Use max")}
           className="max-w-full shrink-0 truncate text-[13px] text-muted-foreground transition-colors hover:text-foreground"
         >
-          {t(balanceLabel ?? "Balance")}: <span className="text-foreground">{balanceDisplay}</span>
+          {t(balanceLabel ?? "Wallet balance")}: <span className="text-foreground">{balanceDisplay}</span>
         </button>
       ) : (
         <div className="max-w-full shrink-0 truncate text-[13px] text-muted-foreground">
-          {t(balanceLabel ?? "Balance")}: <span className="text-foreground">{balanceDisplay}</span>
+          {t(balanceLabel ?? "Wallet balance")}: <span className="text-foreground">{balanceDisplay}</span>
         </div>
       )
     ) : null
@@ -445,7 +461,11 @@ export function ActionAmountCard({
                 const { value, selectionStart } = event.target
                 const beforeCaret = value.slice(0, selectionStart ?? value.length)
                 caretDigits.current = [...beforeCaret].filter((char) => !isAmountGroupChar(char)).length
-                onAmountChange(readGroupedDecimalInput(value, displayAmount))
+                const edit = editSelection.current
+                editSelection.current = null
+                onAmountChange(
+                  readGroupedDecimalInput(value, displayAmount, undefined, edit && edit.text === displayAmount ? edit : null),
+                )
               }}
               style={{ fontSize: `${fit.fontPx}px` }}
               className={cn(

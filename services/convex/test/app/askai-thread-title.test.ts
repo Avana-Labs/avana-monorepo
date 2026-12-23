@@ -19,8 +19,15 @@ describe("chat titles", () => {
     ["How can I lower the liquidation risk of my USDC/USDT position and by how much?", "Lower the liquidation risk"],
     ["Hi", "Hi"],
     ["Quelles positions ai-je ouvertes en ce moment sur Avana ?", "Quelles positions ai-je"],
+    ["what is the cbBTC price?", "cbBTC price"],
+    ["wstETH borrow rate", "wstETH borrow rate"],
   ])("%s", (prompt, title) => {
     expect(titleFromPrompt(prompt)).toBe(title);
+  });
+
+  test("T15: a model title keeps a token symbol's own casing as its first word", () => {
+    expect(titleFromModel("cbBTC collateral")).toBe("cbBTC collateral");
+    expect(titleFromModel("open positions")).toBe("Open positions");
   });
 
   test("a title always fits, in whole words, whatever the message", () => {

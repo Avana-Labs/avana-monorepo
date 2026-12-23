@@ -1,18 +1,22 @@
 import { formatNumber } from "@/app/lib/currency/format"
 import { toPlainDigits } from "@/app/lib/currency/locale-digits"
 
-const FIGURE = /^(\$)?(-?[\d,]+(?:\.\d+)?)([KMB])?(?:\s+([A-Za-z][\w.]*))?(?:\s*\(.*\))?$/
+const FIGURE = /^(\$)?(-?[\d,]+(?:\.(\d+))?)([KMB])?(?:\s+([A-Za-z][\w.]*))?(?:\s*\(.*\))?$/
 const SCALE: Record<string, number> = { K: 1e3, M: 1e6, B: 1e9 }
+/** A token figure keeps the decimals it was written with, 2 to 6: "0.0123 WBTC" must not read "0.01". */
+const MAX_TOKEN_DECIMALS = 6
 
-type Figure = { usd: boolean; amount: number; symbol: string | null }
+type Figure = { usd: boolean; amount: number; symbol: string | null; decimals: number }
 
 function parseFigure(text: string): Figure | null {
   // The figures are written in the viewer's digits ("25.990,00 GHO" in German): read them back as plain digits first.
   const match = FIGURE.exec(toPlainDigits(text.trim()))
   if (!match) return null
-  const amount = Number(match[2].replace(/,/g, "")) * (match[3] ? SCALE[match[3]] : 1)
+  const amount = Number(match[2].replace(/,/g, "")) * (match[4] ? SCALE[match[4]] : 1)
   if (!Number.isFinite(amount)) return null
-  return { usd: Boolean(match[1]), amount, symbol: match[4] ?? null }
+  // A compact figure ("24.98K") says nothing of the token's decimals.
+  const decimals = match[4] ? 2 : (match[3]?.length ?? 0)
+  return { usd: Boolean(match[1]), amount, symbol: match[5] ?? null, decimals }
 }
 
 /**
@@ -33,20 +37,18 @@ export function compactFigure(amount: number): string {
 }
 
 /**
- * A before → after pair on one line, even at 375 px with 8-figure values (Josue, 18 Dec): every figure compact, a token
- * row's symbol once at the end ("25.99K → 26.99K GHO") with no "($…)", a dollar row in dollars ("$35.69K → $30.71K").
- * Anything else (a health factor, a percent, a leverage) is left as it reads.
+ * A before → after pair, both sides in one full format (F4, 23 Dec): "Position exposure $5,555.56 → $14.13K" and
+ * "Deposited 0.00 → 24.98K USDC" beside "Deposit 24,975.02 USDC" mixed full and compact figures. Dollars to the cent,
+ * a token in its decimals (2 to 6, the more precise side's), grouped in the viewer's locale; a token row's symbol once
+ * at the end ("25,997.04 → 26,997.04 GHO") with no "($…)". Anything else (a health factor, a percent, a leverage) is
+ * left as it reads.
  */
 export function compactBeforeAfter(before: string, after: string): { before: string; after: string } {
   const a = parseFigure(before)
   const b = parseFigure(after)
   if (!a || !b || a.usd !== b.usd || a.symbol !== b.symbol || (!a.usd && !a.symbol)) return { before, after }
-  // Compact figures that misstate the change ("20.00K → 19.99K GHO" for a 1 GHO deposit) give way to whole ones
-  // ("20,000 → 19,998.99 GHO"): the change is what the row is for.
-  const compactChange = Math.abs(parseFigure(compactFigure(a.amount))!.amount - parseFigure(compactFigure(b.amount))!.amount)
-  const change = Math.abs(a.amount - b.amount)
-  const misstated = Math.abs(compactChange - change) > change * 0.5
-  const whole = (amount: number) => formatNumber(Math.round(amount * 100) / 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-  const show = (figure: Figure) => `${figure.usd ? "$" : ""}${misstated ? whole(figure.amount) : compactFigure(figure.amount)}`
-  return { before: show(a), after: `${show(b)}${b.symbol ? ` ${b.symbol}` : ""}` }
+  const decimals = a.usd ? 2 : Math.min(MAX_TOKEN_DECIMALS, Math.max(2, a.decimals, b.decimals))
+  const full = (figure: Figure) =>
+    `${figure.usd ? "$" : ""}${formatNumber(figure.amount, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`
+  return { before: full(a), after: `${full(b)}${b.symbol ? ` ${b.symbol}` : ""}` }
 }

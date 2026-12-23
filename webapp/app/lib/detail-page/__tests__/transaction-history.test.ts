@@ -73,7 +73,7 @@ describe("transaction-history helpers", () => {
     )
     expect(rows[0]?.tokenSymbol).toBe("GHO")
     expect(rows[0]?.tokenAmountLabel).toBe("1,200.00")
-    expect(rows[0]?.amountLabel).toBe("$1.2K")
+    expect(rows[0]?.amountLabel).toBe("$1.20K")
     expect(rows[0]?.walletLabel).toBe("0x1234…5678")
   })
 
@@ -147,7 +147,7 @@ describe("transaction-history helpers", () => {
     })
     expect(rows.map((row) => [row.kind, row.tokenAmountLabel, row.amountLabel])).toEqual([
       ["claim", "0.50", "$0.50"],
-      ["stake", "1,000.00", "$1.0K"],
+      ["stake", "1,000.00", "$1.00K"],
     ])
   })
 

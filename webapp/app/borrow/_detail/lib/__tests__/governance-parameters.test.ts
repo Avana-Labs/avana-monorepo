@@ -101,7 +101,7 @@ describe("risk parameter normalization", () => {
 
     // Rich changelog wins over about.history, and is not capped at 3.
     expect(about.changelog).toHaveLength(14)
-    expect(about.changelog[0]?.parameter).toBe("Supply cap")
+    expect(about.changelog[0]?.parameter).toBe("Pledge capacity")
     expect(about.changelog[0]?.category).toBe("Risk Management")
   })
 

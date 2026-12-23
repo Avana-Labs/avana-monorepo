@@ -38,6 +38,7 @@ import {
   activityKindLabelKey,
   PORTFOLIO_ACTIVITY_KIND_CONFIG,
 } from "@/app/components/detail-transaction-table/kind-configs"
+import { plainFigure } from "@/app/lib/currency/locale-digits"
 
 const MASK = "••••"
 const ACTIVITY_PAGE_SIZE = 10
@@ -195,7 +196,7 @@ export function usdFromTokenAmountLabel(label: string | undefined, priceFor: Pri
   // A removed LP pays two tokens ("990.21 USDC + 990.9 USDT"): one amount, their sum.
   for (const part of label.split(" + ")) {
     const [first, ...rest] = part.trim().split(/\s+/)
-    const amount = first ? Number(first.replace(/,/g, "")) : Number.NaN
+    const amount = first ? Number(plainFigure(first)) : Number.NaN
     const symbol = rest.join(" ")
     if (!Number.isFinite(amount) || !symbol) return null
     const price = priceFor(symbol)
@@ -280,7 +281,7 @@ function useWalletIntents(walletId: string | null | undefined, sandbox: boolean)
 
 type FeedItem = { type: "activity"; row: PortfolioActivityRow } | { type: "intent"; row: IntentActivityRow }
 
-const shortHash = (hash: string) => `${hash.slice(0, 6)}...${hash.slice(-4)}`
+const shortHash = (hash: string) => `${hash.slice(0, 6)}…${hash.slice(-4)}`
 const isHash = (value: string) => /^0x[0-9a-fA-F]{64}$/.test(value)
 
 /** An in-flight row's title: its action and token ("Supply GHO", "Supply WETH/USDC"), or the action alone. */

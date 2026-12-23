@@ -4,7 +4,7 @@
  * change per language; names, pairs and amounts fill the slots and are never translated.
  */
 
-import { fixedDigits } from "@/app/lib/format"
+import { fixedDigits, localizeFigureLabel } from "@/app/lib/format"
 import type { Digest, DigestItem } from "@/convex/lib/digest"
 import { dayPartFromLocalHour } from "@/app/lib/ask-ai/greeting"
 
@@ -137,7 +137,7 @@ export function itemCopy(item: DigestItem, t: T, f: Formatters): ItemCopy {
     case "liquidation-risk":
       return {
         title: t("Close to liquidation"),
-        body: fill(t("{subject} is at {hf} health. Liquidation starts at 1.00."), { subject: item.subject, hf: health }),
+        body: fill(localizeFigureLabel(t("{subject} is at {hf} health. Liquidation starts at 1.00.")), { subject: item.subject, hf: health }),
         button: t(isLoop(item) ? "Deleverage" : "Repay now"),
         tone: "danger",
       }

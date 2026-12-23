@@ -3,6 +3,7 @@ import { compactUnit } from "@/app/lib/compact-unit"
 import type { DetailTransactionRow } from "@/app/lib/detail-page/transaction-history"
 import { canonicalPriceUsd } from "@/app/lib/prices/canonical"
 import { formatTokenAmount } from "@/app/lib/format"
+import { plainFigure } from "@/app/lib/currency/locale-digits"
 
 /**
  * Format a token quantity for transaction and holder tables. With the token's USD price, every amount of that token
@@ -24,24 +25,19 @@ export function formatCompactTokenAmount(value: number): string {
   return formatNumber(abs, { maximumSignificantDigits: 3 })
 }
 
-export function formatDetailTokenAmount(value: number, priceUsd?: number): string {
+export function formatDetailTokenAmount(value: number, _priceUsd?: number): string {
   // An amount with no price to derive it from is unknown, not 0.
   if (!Number.isFinite(value)) return "—"
+  // Two decimals, as every token amount on the app ("11,714.10", "21.54 ETH"); under a hundredth it reads as under it
+  // ("<0.01"), never at six places ("0.009999 USDC" in Top Depositors, 23 Dec).
   const abs = Math.abs(value)
-  if (priceUsd != null && Number.isFinite(priceUsd) && priceUsd > 0) {
-    const decimals = Math.min(4, Math.max(2, Math.floor(Math.log10(priceUsd)) + 2))
-    if (abs === 0 || abs >= 10 ** -decimals) {
-      return formatNumber(abs, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
-    }
-    // Under the row's precision it reads as under it ("<0.01"), never at six places ("0.009999 USDC", 23 Dec).
-    return `<${formatNumber(10 ** -decimals, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`
-  }
+  if (abs > 0 && abs < 0.01) return `<${formatNumber(0.01, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
   return formatTokenAmount(abs)
 }
 
 /** A plain amount a feed sends ("28.98213", "+1200.0000") at the tables' precision; any other label unchanged. */
 export function normalizeDetailTokenAmount(label: string, priceUsd?: number): string {
-  const match = label.trim().match(/^[+-]?([\d,]+(?:\.\d+)?)$/)
+  const match = plainFigure(label.trim()).match(/^[+-]?([\d,]+(?:\.\d+)?)$/)
   if (!match) return label
   const amount = Number(match[1]!.replace(/,/g, ""))
   return Number.isFinite(amount) ? formatDetailTokenAmount(amount, priceUsd) : label
@@ -51,7 +47,7 @@ const COMPACT_USD_RE = /^(<?)([+-]?)\$([\d,]+(?:\.\d+)?)([BMK]?)$/
 
 /** Parse a compact USD label (e.g. "$37.50K", "-$1.2K") back to a USD number. */
 export function parseCompactUsdLabel(label: string): number | null {
-  const trimmed = label.trim().replace(/^\+/, "")
+  const trimmed = plainFigure(label.trim()).replace(/^\+/, "")
   const match = COMPACT_USD_RE.exec(trimmed)
   if (!match) return null
   const [, lessThan, sign, digits, suffix] = match
@@ -63,13 +59,13 @@ export function parseCompactUsdLabel(label: string): number | null {
 }
 
 function compactUsdDigits(label: string): string {
-  return label.replace(/^\$/, "").replace(/,/g, "").trim()
+  return plainFigure(label).replace(/^\$/, "").replace(/,/g, "").trim()
 }
 
 /** True when tokenAmountLabel is just the USD compact string without "$". */
 export function isUsdMirroredTokenLabel(row: DetailTransactionRow): boolean {
   if (!row.tokenAmountLabel || !row.amountLabel.startsWith("$")) return false
-  return compactUsdDigits(row.amountLabel) === row.tokenAmountLabel.replace(/,/g, "").trim()
+  return compactUsdDigits(row.amountLabel) === plainFigure(row.tokenAmountLabel).replace(/,/g, "").trim()
 }
 
 export type TransactionPriceContext = {
@@ -98,7 +94,7 @@ function livePriceUsdForSymbol(symbol: string, ctx?: TransactionPriceContext): n
 }
 
 function parseTokenQuantity(label: string): number | null {
-  const trimmed = label.replace(/,/g, "").trim()
+  const trimmed = plainFigure(label).replace(/,/g, "").trim()
   if (!trimmed || trimmed === "—") return null
   const match = /^(-?)(\d+(?:\.\d+)?)([KMB])?$/i.exec(trimmed)
   if (!match) {
@@ -268,7 +264,10 @@ export function resolveTransactionUsdValue(
 
   const token = resolveTransactionTokenDisplay(row, opts)
   if (token?.amount && row.tokenSymbol && !token.amount.endsWith("x") && !token.amount.endsWith("×")) {
-    const usd = usdValueFromTokenAmount(token.amount, row.tokenSymbol, opts)
+    // The row's own amount when the cell shows it rounded ("25.8521" shown "25.85"): its value is not rounded with it.
+    const raw = row.tokenAmountLabel?.trim().replace(/^[+-]/, "")
+    const exact = raw && normalizeDetailTokenAmount(raw) === token.amount ? raw : token.amount
+    const usd = usdValueFromTokenAmount(exact, row.tokenSymbol, opts)
     if (usd != null) return signedUsdValue(usd, row)
   }
 

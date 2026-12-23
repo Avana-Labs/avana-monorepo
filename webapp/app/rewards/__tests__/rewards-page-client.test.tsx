@@ -180,13 +180,13 @@ describe("Rewards in Sandbox", () => {
     )
   })
 
-  it("gives each quest card's description two lines", () => {
+  // T10/T13 (23 Dec): Dutch and Korean hints were cut at two lines, and an earned quest's hint faded to 2.1:1.
+  it("shows each quest card's description whole and unfaded", () => {
     const { container } = renderPage()
     const descriptions = [...container.querySelectorAll("[data-carousel-card] p")]
     expect(descriptions.length).toBeGreaterThan(0)
     for (const description of descriptions) {
-      expect(description.className).toContain("line-clamp-2")
-      expect(description.className).not.toContain("line-clamp-1")
+      expect(description.className).not.toMatch(/line-clamp|truncate|opacity-/)
     }
   })
 
@@ -199,7 +199,7 @@ describe("Rewards in Sandbox", () => {
     expect(rows).toHaveLength(2)
     expect(rows[0]).toHaveTextContent("—")
     expect(rows[0]).toHaveTextContent("Invited")
-    expect(rows[1]).toHaveTextContent("Borrow · $1.5K")
+    expect(rows[1]).toHaveTextContent("Borrow · $1.50K")
     expect(rows[1]).toHaveTextContent("Active")
   })
 
@@ -272,7 +272,7 @@ describe("Rewards on Portfolio 2's type scale", () => {
     expect(others).toHaveLength(0)
     expect(classesOf(figure)).toEqual(expect.arrayContaining(["text-[26px]", "md:text-[30px]", "font-normal"]))
     expect(figure).toHaveTextContent("1,287 AVA")
-    const label = screen.getByText("Claimable rewards")
+    const label = screen.getByText("Redeemable AVA")
     expect(classesOf(label)).toEqual(expect.arrayContaining(["text-[14px]", "text-muted-foreground"]))
     const card = label.parentElement
     const claim = cardClaim()
@@ -287,7 +287,7 @@ describe("Rewards on Portfolio 2's type scale", () => {
     const label = screen.getByText("Total earned")
     expect(classesOf(label)).toEqual(expect.arrayContaining(["text-[12px]", "text-muted-foreground"]))
     expect(classesOf(label.parentElement?.querySelector("span.truncate"))).toContain("text-[20px]")
-    const balance = screen.getByText("Claimable rewards")
+    const balance = screen.getByText("Redeemable AVA")
     expect(balance.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
@@ -320,7 +320,7 @@ describe("Rewards on Portfolio 2's type scale", () => {
     expect(cards.length).toBeGreaterThan(0)
     for (const card of cards) {
       expect(classesOf(card.querySelector("h3"))).toContain("text-[13px]")
-      expect(classesOf(card.querySelector("p"))).toEqual(expect.arrayContaining(["text-[12px]", "line-clamp-2"]))
+      expect(classesOf(card.querySelector("p"))).toEqual(expect.arrayContaining(["text-[12px]"]))
       expect(classesOf(card.querySelector(".font-data"))).toContain("text-[13px]")
       expect(classesOf(card.querySelector("button"))).toEqual(expect.arrayContaining(["h-7", "text-[13px]"]))
     }
@@ -367,7 +367,7 @@ describe("The rewards components' default look", () => {
       </DisplayPreferencesProvider>,
     )
     const earned = screen.getByText("Total earned")
-    const claimable = screen.getByText("Claimable rewards")
+    const claimable = screen.getByText("Redeemable AVA")
     expect(earned.compareDocumentPosition(claimable) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     for (const label of [earned, claimable]) expect(classesOf(label)).toContain("text-[13px]")
     expect(largeFigures(container)).toHaveLength(0)
@@ -386,7 +386,7 @@ describe("The rewards components' default look", () => {
       expect.arrayContaining(["text-[16px]", "md:text-[18px]", "font-normal"]),
     )
     const card = container.querySelector("[data-carousel-card]")
-    expect(classesOf(card?.querySelector("p"))).toEqual(expect.arrayContaining(["text-[13px]", "line-clamp-2"]))
+    expect(classesOf(card?.querySelector("p"))).toEqual(expect.arrayContaining(["text-[13px]"]))
     expect(classesOf(card?.querySelector(".font-data"))).toContain("text-[20px]")
     expect(classesOf(card?.querySelector("button"))).toEqual(expect.arrayContaining(["h-9", "[&_svg]:size-4"]))
   })

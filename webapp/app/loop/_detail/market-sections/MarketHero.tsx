@@ -144,7 +144,10 @@ function MarketHeroView({ detail, leading, actions, className, hideIdentity = fa
         <MarketHeroChart
           feed={feed}
           defaultRange="1M"
-          hideIntradayRange
+          // The ranges Borrow's pool page offers, 1D included, on the pool's own lines (B18); the Draw cap and
+          // Utilization lines are the Spoke's, read as the Borrow asset page reads them, without 1D.
+          showEmptyRanges
+          hideIntradayRange={activeMetricTab === metricTabs[2] || activeMetricTab === metricTabs[3]}
           gradientId={`loopHeroFill-${detail.id}`}
           height={310}
           showMeta={false}

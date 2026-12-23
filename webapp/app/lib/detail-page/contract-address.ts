@@ -3,6 +3,8 @@
  * from the Bitcoin alphabet, which has no 0, O, I or l).
  */
 
+import { shortAddress } from "@/app/lib/short-address"
+
 const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/
 const BASE58_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/
 
@@ -42,10 +44,10 @@ export function solscanAccountAddress(href: string | null | undefined): string |
 }
 
 /**
- * The short form a chip or hero line shows: EVM keeps "0x23e6...4020"; a base58 address reads "7xKX…9fQa" (first
- * four, last four).
+ * The short form a chip or hero line shows: EVM reads "0x23e6…4020" in checksum case (shortAddress); a base58
+ * address reads "7xKX…9fQa" (first four, last four).
  */
 export function shortContractAddress(address: string): string {
   if (isBase58Address(address) && !isEvmAddress(address)) return `${address.slice(0, 4)}…${address.slice(-4)}`
-  return `${address.slice(0, 6)}...${address.slice(-4)}`
+  return shortAddress(address)
 }

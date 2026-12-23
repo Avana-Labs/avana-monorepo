@@ -141,7 +141,7 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
     const field = screen.getByRole("textbox", { name: "Add collateral amount" })
     expect(field).not.toHaveAttribute("readonly")
     expect(screen.getByText("Total collateral: $40,201.50")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: /Available/ })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /Wallet balance/ })).toBeInTheDocument()
 
     fireEvent.change(field, { target: { value: "5000" } })
     await waitFor(() => expect(state.previewTransaction).toHaveBeenCalled(), { timeout: 2_000 })
@@ -152,7 +152,7 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
     expect(intent.targetLeverage).toBe(1.5)
 
     // Once the quote lands both read "current → quoted": short collateral figures, the leverage from the loop's own.
-    await waitFor(() => expect(screen.getByText("Total collateral: $40.2K → $101.2K")).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText("Total collateral: $40.20K → $101.16K")).toBeInTheDocument())
     expect(screen.getByTestId("loop-debt-card")).toHaveTextContent(/Leverage: 1\.50× → 3\.80×/)
     expect(screen.getByTestId("action-footer-primary")).toBeEnabled()
   })
@@ -173,8 +173,7 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
     fireEvent.click(screen.getByTestId("action-footer-primary"))
 
     const row = (await screen.findByText("Total collateral")).closest("[data-testid], div")!.parentElement!
-    expect(row).toHaveTextContent("$40.20K")
-    // Rounded, not cut (R1#10): $101,155-odd reads $101.16K.
-    expect(row).toHaveTextContent("$101.16K")
+    // Both sides in full, to the cent (F4): never "$40,201.50 → $101.16K".
+    expect(row).toHaveTextContent("$40,201.50→$101,158.55")
   })
 })

@@ -601,11 +601,14 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
         symbolScore(row.kind === "loop" ? pairSymbols(row.name) : [row.name.toLowerCase()], words) +
         (row.collateral ? symbolScore(pairSymbols(row.collateral), words) : 0)
       const kind = kindWanted && row.kind === kindWanted ? 1 : 0
+      // The Spoke the question names leads its token's rows ("USDC on the Uniswap v3 Blue-Chip LPs Spoke", 23 Dec review).
+      const spokeWords = (row.spoke ?? "").toLowerCase().split(/[^a-z0-9.]+/).filter(Boolean)
+      const spokeNamed = spokeWords.length > 0 && spokeWords.every((word) => words.has(word)) ? 1 : 0
       // A row of another kind that names the token ("cbBTC / WBTC" Loop, the WBTC Earn row) never outranks the kind
       // asked for: "the cheapest place to borrow WBTC" listed two Loop pairs above the WBTC Spokes (22 Dec localhost).
-      return { row, index, named: kindWanted && !kind ? Math.min(named, 1) : named, exact: named, kind }
+      return { row, index, named: kindWanted && !kind ? Math.min(named, 1) : named, exact: named, kind, spokeNamed }
     })
-    .sort((a, b) => b.named - a.named || b.kind - a.kind || rate(a.row) - rate(b.row) || a.index - b.index)
+    .sort((a, b) => b.named - a.named || b.kind - a.kind || b.spokeNamed - a.spokeNamed || rate(a.row) - rate(b.row) || a.index - b.index)
   // Every row the question names (of the kind it asks, if any) is listed: "USDC rates" showed 7 of the 16 USDC Spokes
   // under an 8-row cut (22 Dec Sandbox QA). "All Spokes" / "every loop" lists the whole kind. Otherwise the best 8.
   const wantsAll = kindWanted !== null && /\b(?:all|every|each|spokes|loops|markets)\b/.test(text)
@@ -616,15 +619,18 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
   const shown = (relevant.length > 0 ? relevant : scored).slice(0, cap)
   // The named token's Earn row is always kept: "USDC borrow and supply rates" ranked 16 USDC Spokes first and dropped
   // the Earn row, so the answer had no supply APY (23 Dec Sandbox QA).
-  const earn = scored.find((entry) => entry.row.kind === "earn" && entry.exact >= 2)
+  // Only when the question asks about deposits too: a borrow or loop answer carried a stray "USDC 2.97% APY +0.55%" Earn
+  // row (23 Dec Sepolia review).
+  const asksDeposit = !kindWanted || kindWanted === "earn" || /\b(?:earn\w*|yields?|supply|supplying|deposit\w*|lend\w*)\b/.test(text)
+  const earn = asksDeposit ? scored.find((entry) => entry.row.kind === "earn" && entry.exact >= 2) : undefined
   const ranked = earn && !shown.includes(earn) ? [...shown.slice(0, cap - 1), earn] : shown
   const scopeOf = { borrow: "asset", earn: "lend", loop: "multiply" } as const
   const usd = (key: string, value: number | undefined) => (value === undefined ? {} : { [key]: cents(value) })
   const loops = ranked.some(({ row }) => row.kind === "loop")
   return {
-    note: `${source} drawCapUsd is a Spoke's draw cap: call it the draw cap. A Borrow row's borrowApyPct is the borrow APY the Borrow page shows (call it the borrow APY, never an APR) and riskPremiumPct the collateral risk premium it shows beside it as "+X%", or riskPremiumMinPct and riskPremiumMaxPct the range it shows when the premium depends on the collateral ("+0.51–2.54%"). An Earn row's supplyApyPct is its deposit APY (say "deposit APY", never "supply APY") and riskPremiumPct the part of it borrowers' risk premiums pay, shown beside it as "+X%".${
+    note: `${source} drawCapUsd is a Spoke's draw cap: call it the draw cap. A Borrow row's borrowApyPct is the borrow APY the Borrow page shows (call it the borrow APY, never an APY) and riskPremiumPct the collateral risk premium it shows beside it as "+X%", or riskPremiumMinPct and riskPremiumMaxPct the range it shows when the premium depends on the collateral ("+0.51–2.54%"). An Earn row's supplyApyPct is its deposit APY (say "deposit APY", never "supply APY") and riskPremiumPct the part of it borrowers' risk premiums pay, shown beside it as "+X%".${
       loops
-        ? " A Loop row's netApyPct is the Net APY the Loop list shows, at its targetLeverage (say both). Its borrowApyPct is the base borrow APY the Loop page shows and riskPremiumPct the \"+X%\" its risk premium adds beside it (\"5.02% APY + 1.30% risk premium\"): call it the borrow APY, never an APR."
+        ? " A Loop row's netApyPct is the Net APY the Loop list shows, at its targetLeverage (say both). Its borrowApyPct is the base borrow APY the Loop page shows and riskPremiumPct the \"+X%\" its risk premium adds beside it (\"5.02% APY + 1.30% risk premium\"): call it the borrow APY, never an APY."
         : ""
     }`,
     markets: ranked.map(({ row }) => ({

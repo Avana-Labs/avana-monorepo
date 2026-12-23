@@ -13,9 +13,15 @@ import { triggerPageLoading } from "@/app/lib/page-loading"
 import { borrowAssetDetailPath } from "@/app/lib/borrow-routes"
 import { heroVenueLabel } from "@/app/components/hero-contract-line"
 import type { BorrowAssetVisual } from "@/app/lib/borrow-market-rows"
-import { borrowApyFigures, borrowablePremiumLabel, formatBorrowPairLabel, formatLtvPct, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
-import { isSolanaSpoke } from "@sandbox/app/lib/solana-spokes"
-import { fixedDigits, formatApy } from "@/app/lib/format"
+import {
+  borrowApyFigures,
+  borrowablePremiumLabel,
+  borrowSpokeName,
+  formatBorrowPairLabel,
+  formatLtvPct,
+  riskPremiumLabel,
+} from "@/app/lib/borrow-market-rows"
+import { formatApy, formatMultiple, formatPercent, localizeFigureLabel } from "@/app/lib/format"
 import { TOKEN_ICON_TABLE_PX } from "@/app/lib/token-icon-sizes"
 import { cn } from "@/lib/utils"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -29,6 +35,7 @@ import type { LendMarket } from "@/app/lib/lend-system/model"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import type { BorrowableAsset } from "@/app/lib/borrow-market-rows"
+import { earnMarketApyFigures } from "@/app/lib/lend-system/earn-apy"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 import { fetchSearchIndex, readyClientSearchIndex, searchIndexNetworkKey } from "@/app/lib/search/search-index-client"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
@@ -114,7 +121,7 @@ function getSearchResults(
     // first: a phone's one-line sub-line cut off before it ("Uniswap v2 LPs / 0.30% pool fee / …").
     subtitle: [
       poolAvailableLabel(pool, formatCompactCurrency, t),
-      pool.feeTier.includes("%") ? `${pool.feeTier} ${t("pool fee")}` : pool.feeTier,
+      pool.feeTier.includes("%") ? `${localizeFigureLabel(pool.feeTier)} ${t("pool fee")}` : pool.feeTier,
       pool.venue,
     ]
       .filter((part) => part && part.trim())
@@ -136,17 +143,10 @@ function getSearchResults(
   const venueBySpoke = new Map(
     hydratedPools.map((pool) => [String(pool.spoke).toLowerCase(), pool.spokeName || pool.spokeLabel || pool.venue]),
   )
+  // Named as Borrow names the Spoke (B13: "Uniswap v4 Dynamic Blue-chip", never the listing's "Loop" beside it).
   const spokeName = (asset: BorrowableAsset) =>
-    heroVenueLabel(asset.contextLabel, venueBySpoke.get(asset.spokeId.toLowerCase())) ?? ""
-  const seenBorrow = new Set<string>()
-  const borrowResults = hydratedAssets.filter((asset) => {
-    // A Solana Spoke draws on no Ethereum Hub: its Hub page leaves it out (isOffHubSpokeRow), and so does search.
-    if (isSolanaSpoke(asset.spokeId)) return false
-    const key = `${asset.symbol}|${asset.subtitle}|${Math.round(asset.availableUsd)}|${asset.borrowApr}`
-    if (seenBorrow.has(key)) return false
-    seenBorrow.add(key)
-    return true
-  }).map((asset) => ({
+    borrowSpokeName(heroVenueLabel(asset.contextLabel, venueBySpoke.get(asset.spokeId.toLowerCase())) ?? "")
+  const borrowResults = searchBorrowAssets(hydratedAssets).map((asset) => ({
     id: `borrow-${asset.id}`,
     tab: "borrow" as const,
     title: asset.name,
@@ -167,11 +167,11 @@ function getSearchResults(
     id: `lend-${market.marketId}`,
     tab: "lend" as const,
     title: market.asset.name,
-    subtitle: `${Math.round(market.utilization * 100)}% ${t("utilization")} / ${t("{symbol} Earn market").replace("{symbol}", market.asset.symbol)}`,
+    subtitle: `${formatPercent(market.utilization * 100)} ${t("utilization")} / ${t("{symbol} Earn market").replace("{symbol}", market.asset.symbol)}`,
     eyebrow: "Deposit asset",
-    metric: `${formatApy(market.supplyApy * 100)} APY`,
-    // The Earn rows' green "+X%" under the APY: what borrowers' risk premiums add.
-    ...premiumNote(market.riskPremiumApy != null ? market.riskPremiumApy * 100 : null),
+    // The Earn row's two figures (`earnApyFigures`): the base Deposit APY, and the green "+X%" risk premiums add on top.
+    metric: `${formatApy(earnMarketApyFigures(market).baseApyPct)} APY`,
+    ...premiumNote(earnMarketApyFigures(market).premiumApyPct),
     href: `/earn/assets/${market.marketId}`,
     keywords: `${market.marketId} ${market.asset.symbol} ${market.asset.name} lend deposit supply yield apy`,
     visual: tokenVisual(market.asset.symbol),
@@ -183,7 +183,7 @@ function getSearchResults(
     title: market.pairLabel,
     subtitle: [
       `${t("Debt")} ${market.debt.symbol}`,
-      t("Max {value}x").replace("{value}", fixedDigits(market.maxLeverage, market.maxLeverage % 1 === 0 ? 0 : 1)),
+      t("Max {value}").replace("{value}", formatMultiple(market.maxLeverage)),
     ].join(" / "),
     eyebrow: "Loop",
     metric: `${formatApy(market.netApyAtMax * 100)} ${t("Net APY")}`,
@@ -193,6 +193,22 @@ function getSearchResults(
   }))
 
   return [...poolResults, ...borrowResults, ...lendResults, ...loopResults]
+}
+
+/**
+ * The borrow rows search lists: every row of Borrow → Borrowable, one per asset per Spoke (its Spoke's name is on the
+ * row). Nothing is left out: a filter that hid the Solana Spokes, and a key built from the row's figures, listed 12 of
+ * Sandbox's 17 GHO rows (Meteora DAMM V2, Meteora DLMM, Orca Stablecoins, PumpSwap and Raydium Concentrated missing,
+ * 23 Dec). Only a repeat of the same asset id is dropped.
+ */
+export function searchBorrowAssets(assets: readonly BorrowableAsset[]): BorrowableAsset[] {
+  const seen = new Set<string>()
+  return assets.filter((asset) => {
+    const key = asset.id.toLowerCase()
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
 }
 
 /**
@@ -564,6 +580,8 @@ export function SearchCommand({
             <Search className="h-[18px] w-[18px] shrink-0 text-muted-foreground" />
             <input
               autoFocus
+              // A query left from the last open is selected, so typing replaces it ("GHO" + "GHO" read "GHOGHO").
+              onFocus={(event) => event.currentTarget.select()}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={handleInputKeyDown}

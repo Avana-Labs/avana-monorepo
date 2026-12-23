@@ -3,7 +3,7 @@
 import * as React from "react"
 import type { RiskAssessment, RiskModuleFactor } from "@/app/lib/borrow-detail"
 import { riskLevelFromBps, riskLevelLabel, riskPremiumBpsOf, riskScoreFromBps } from "@/app/lib/borrow-detail"
-import { fixedDigits } from "@/app/lib/format"
+import { fixedDigits, localizeFigureLabel } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import {
@@ -17,7 +17,15 @@ import {
 import { DeltaPill } from "@/app/components/ui/live/delta-pill"
 import { cn } from "@/lib/utils"
 
-type Props = { detail: { risk: RiskAssessment } }
+type Props = {
+  detail: { risk: RiskAssessment }
+  /**
+   * What the card's premium is. A Borrow page's is a share of the base rate ("12.00% of base rate"). An Earn page's
+   * (`depositYield`) is the APY points borrowers' risk premiums add to the Deposit APY, the row's green "+0.89%": it
+   * read "0.89% of base rate", which it is not (E2, 23 Dec).
+   */
+  premiumKind?: "baseRateShare" | "depositYield"
+}
 
 /** Breakdown rows the Risk Module rows replace: the premium itself is the `collateralRiskPremium` row. */
 const PREMIUM_ROW_IDS = new Set(["collateralRisk"])
@@ -103,6 +111,8 @@ function RiskRow({
 
 const PREMIUM_HELP =
   "The extra borrow rate this collateral adds. 100 bps (basis points) = 1%. The components below add up to it."
+const DEPOSIT_YIELD_HELP =
+  "What borrowers' collateral risk premiums add to the Deposit APY, in APY points on top of the base rate. 100 bps (basis points) = 1%."
 const SCORE_HELP =
   "A 0–100 score for the collateral risk premium: 0 is the lowest risk. Market checks are rated on their own and do not change the borrow rate."
 
@@ -136,7 +146,7 @@ function RiskSubRow({ label, level, value }: { label: string; level: React.React
   )
 }
 
-export function RiskSection({ detail }: Props) {
+export function RiskSection({ detail, premiumKind = "baseRateShare" }: Props) {
   const { risk } = detail
   const { t } = useTranslation()
   const [expanded, setExpanded] = React.useState<Set<string>>(new Set())
@@ -165,7 +175,7 @@ export function RiskSection({ detail }: Props) {
     (factor): factor is RiskModuleFactor => factor != null && (factor.level != null || factor.value != null),
   )
   const factorValue = (factor: RiskModuleFactor) =>
-    factor.value == null ? "—" : factor.translateValue ? t(factor.value) : factor.value
+    factor.value == null ? "—" : factor.translateValue ? t(factor.value) : localizeFigureLabel(factor.value)
   // Listed risk text stays as accordion rows; the premium row is replaced by the Risk Module's premium row. Without
   // factors the rows are the premium's components, restated so they add up to the headline premium.
   const breakdown = hasFactors
@@ -185,7 +195,7 @@ export function RiskSection({ detail }: Props) {
   // The premium as a share of the base rate, the same words on both networks and on the premium row: "30.00% of base
   // rate". Not green: a green "+X%" is the APY points a premium adds elsewhere (R4#10, R2#21).
   const premiumPct = (bps: number) => fixedDigits(bps / 100, 2)
-  const premiumText = t("{value} of base rate").replace(
+  const premiumText = t(premiumKind === "depositYield" ? "{value} added to Deposit APY" : "{value} of base rate").replace(
     "{value}",
     risk.premiumMaxBps != null
       ? `${premiumPct(risk.premiumBps)}–${premiumPct(risk.premiumMaxBps)}%`
@@ -194,7 +204,7 @@ export function RiskSection({ detail }: Props) {
 
   return (
     <SectionCard
-      title={t("Risk Module")}
+      title={t("Risk module")}
       rightSlot={showPremium ? <RiskLevelPill level={headlineLevel} size="md" /> : null}
       chrome="plain"
       bodyClassName="p-0"
@@ -210,7 +220,10 @@ export function RiskSection({ detail }: Props) {
                 <SectionCardSupportingLabel>
                   ({risk.premiumMaxBps != null ? `${risk.premiumBps}–${risk.premiumMaxBps}` : risk.premiumBps} bps)
                 </SectionCardSupportingLabel>
-                <ActionMetricHelp text={PREMIUM_HELP} topic="Collateral risk premium" />
+                <ActionMetricHelp
+                  text={premiumKind === "depositYield" ? DEPOSIT_YIELD_HELP : PREMIUM_HELP}
+                  topic={premiumKind === "depositYield" ? "Risk premium" : "Collateral risk premium"}
+                />
               </div>
               {/* The premium row below already carries the name; the headline only names it when there is no row. */}
               {risk.premiumBasis === "baseRate" && !premiumFactor ? (
@@ -243,7 +256,7 @@ export function RiskSection({ detail }: Props) {
         {hasFactors ? (
           // A few rows, each opening to its explanation: the premium (what sets the borrow rate, with its
           // components), then the key market checks.
-          <ul className="space-y-2" aria-label={t("Risk Module checks")}>
+          <ul className="space-y-2" aria-label={t("Risk module checks")}>
             {/* One score per card: the gauge's. A market's composite "Risk score" row read a second score beside it
                 ("24/100 Low" over "Moderate 52/100", R4#7, R2#9). */}
             {premiumFactor ? (
@@ -301,7 +314,7 @@ export function RiskSection({ detail }: Props) {
                     <>
                       {relatedMetric ? (
                         <span className="hidden font-data text-[12px] tabular-nums text-muted-foreground sm:inline">
-                          {relatedMetric}
+                          {localizeFigureLabel(relatedMetric)}
                         </span>
                       ) : null}
                       <DeltaPill value={item.bps / 100} format="percent" digits={2} hideZero={false} />

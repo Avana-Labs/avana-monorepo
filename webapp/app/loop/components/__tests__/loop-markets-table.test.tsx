@@ -288,7 +288,7 @@ describe("Loop markets table on phones", () => {
     expect(phone().textContent).toBe("5.00x")
   })
 
-  it("offers Net APY, Leverage, Borrow APY, Fee APR (24h) and Utilization in the phone menu, # kept", () => {
+  it("offers Net APY, Leverage, Borrow APY, Fee APY (24h) and Utilization in the phone menu, # kept", () => {
     const { container } = renderTable([row({ capacityFilledPct: 40 })])
     const menu = container.querySelector("thead th:nth-child(6) [data-testid=phone-figure-menu]")!
     openPickerMenu(menu)

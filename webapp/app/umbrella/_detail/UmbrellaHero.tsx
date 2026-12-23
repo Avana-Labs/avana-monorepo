@@ -89,7 +89,7 @@ export function UmbrellaHero() {
   const stats: Tile[] = [
     { label: "Net value", hint: "Includes your stake during cooldown.", value: formatUsd(value) },
     {
-      label: "Weighted APR",
+      label: "Weighted APY",
       hint: "Current reward emissions, weighted by the value of your stake. Rates can change.",
       value: formatPct(weightedApr),
     },
@@ -174,8 +174,12 @@ export function UmbrellaHero() {
             <div className={cn("relative max-sm:hidden", STAT_GRID_CLASS)} data-testid="umbrella-hero-stats">
               {stats.map((item) => (
                 <div key={item.label} className={STAT_CELL_CLASS}>
-                  <div className={cn("flex items-center gap-1", STAT_LABEL_CLASS)}>
-                    <span>{t(item.label)}</span>
+                  {/* T14: one line, so the four values share one baseline (at 1024 "Weighted APY" wrapped and its value
+                      sat lower than its neighbours'). */}
+                  <div className={cn("flex min-w-0 items-center gap-1 whitespace-nowrap", STAT_LABEL_CLASS)}>
+                    <span className="min-w-0 truncate" title={t(item.label)}>
+                      {t(item.label)}
+                    </span>
                     <ActionMetricHelp text={t(item.hint)} topic={t(item.label)} />
                   </div>
                   <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">{figure(item)}</div>

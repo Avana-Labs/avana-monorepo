@@ -231,7 +231,7 @@ describe("Sepolia's fixture Hubs reconcile on Aave's curve", () => {
     })
   }
 
-  it("USDT reads as on Aave: 70.92% usage, 3.62% borrow APR (3.69% APY), 2.34% supply APY", () => {
+  it("USDT reads as on Aave: 70.92% usage, 3.62% borrow APY (3.69% APY), 2.34% supply APY", () => {
     const hub = withLendFixture(lendRow("USDT", { borrowAprPct: 5.22 }))
     expect(hub.utilizationPct).toBe(70.92)
     expect(hub.borrowAprPct!.toFixed(2)).toBe("3.62")

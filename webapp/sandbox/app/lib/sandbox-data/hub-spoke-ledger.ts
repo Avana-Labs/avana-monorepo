@@ -28,6 +28,7 @@ import { MULTIPLY_MARKET_CATALOG } from "@sandbox/app/lib/multiply-system/catalo
 import { sandboxLoopCategory } from "@/app/lib/sandbox-mode/loop-markets"
 import { aaveCurveOf, curveBorrowAprPct, curveSupplyApyPct, type AaveCurve } from "@/app/lib/rates/aave-reference"
 import { parseUsdLabel } from "./risk-module"
+import { earnApyFigures } from "@/app/lib/lend-system/earn-apy"
 
 type Row = Record<string, any>
 
@@ -592,40 +593,23 @@ export function buildLedger(rows: readonly Row[], deltas: LedgerDeltas = NO_DELT
   return ledger
 }
 
-/** Hubs no Spoke asset row draws, by token: the Spoke whose pools fit the token best (stocks, Balancer, Aerodrome). */
-const STANDALONE_SPOKE_BY_SLUG: Readonly<Record<string, string>> = {
-  nvda: "aero-concentrated-stocks",
-  spcx: "aero-concentrated-stocks",
-  aapl: "aero-concentrated-stocks",
-  meta: "aero-concentrated-stocks",
-  googl: "aero-concentrated-stocks",
-  tsla: "aero-concentrated-stocks",
-  bal: "bal-weighted",
-  aero: "aero-basic-volatile",
-  cbeth: "curve-correlated",
-  weeth: "curve-correlated",
-  btc: "uni-v3-bluechip",
-}
-
 /**
- * The one Spoke line of a Hub no Spoke asset row draws (BAL, TSLA, frxUSD…): its whole borrowed, through the Spoke
- * that fits the token (stablecoins Curve Stable, the rest Uniswap v2), at 55-85% of its draw cap, its room never past
- * the Hub's idle liquidity. The Spoke distribution showed nothing for these Hubs (R1#6, 23 Dec 2026).
+ * The one line of a Hub no Spoke asset row draws (BAL, TSLA, frxUSD…): its whole borrowed, at 55-85% of its draw cap,
+ * its room never past the Hub's idle liquidity. The Spoke distribution showed nothing for these Hubs (R1#6, 23 Dec
+ * 2026); no Borrow Spoke lists the asset, so the line is named after none of them (E5).
  */
-export function standaloneSpokeLine(hub: HubFigures, category: unknown): {
-  spokeId: string
+export function standaloneSpokeLine(hub: HubFigures): {
   borrowedUsd: number
   availableUsd: number
   drawCapUsd: number
   utilizationPct: number
 } | null {
   if (!(hub.borrowedUsd > 0)) return null
-  const spokeId = STANDALONE_SPOKE_BY_SLUG[hub.slug] ?? (category === "stable" ? "curve-stable" : "uni-v2")
   const util = 0.55 + 0.3 * unit(hub.slug, "standalone-util")
   const borrowedUsd = Math.round(hub.borrowedUsd)
   const availableUsd = Math.max(0, Math.min(Math.round(hub.availableUsd), Math.round((borrowedUsd * (1 - util)) / util)))
   const drawCapUsd = borrowedUsd + availableUsd
-  return { spokeId, borrowedUsd, availableUsd, drawCapUsd, utilizationPct: drawCapUsd > 0 ? (borrowedUsd / drawCapUsd) * 100 : 0 }
+  return { borrowedUsd, availableUsd, drawCapUsd, utilizationPct: drawCapUsd > 0 ? (borrowedUsd / drawCapUsd) * 100 : 0 }
 }
 
 /** A Spoke asset row (list row or `markets.getMarketSnapshot`) at its ledger line, at its Hub's rate. */
@@ -719,13 +703,53 @@ export function ledgerMultiplyRow(row: Row, ledger: Ledger, delta: LedgerDelta |
   }
 }
 
-/** A collateral pool row on the ledger: its borrow rate is its main debt asset's Hub rate × its premium. */
+/**
+ * A collateral pool's debt never passes this share of what its Max LTV lets its pledged LPs borrow. The captured seed
+ * had 12 pools owing more than their Max LTV allows and 5 past their liquidation threshold (SOL / USDC 66% against
+ * 53.5%), so "Available to borrow" read $0.00 (B10, B11, 23 Dec QA).
+ */
+export const POOL_MAX_LTV_USE = 0.9
+
+/**
+ * A pool's seeded debt within its Max LTV: its captured borrowed ÷ pledged where that stays under `POOL_MAX_LTV_USE` of
+ * its Max LTV, else 70-88% of its Max LTV, by pool. `scale` is the factor on its borrowed, `ceilingPct` the highest
+ * borrowed ÷ pledged (percent) its history may read.
+ */
+export function poolDebtWithinLtv(row: Row | null | undefined): { scale: number; utilizationPct: number; ceilingPct: number } {
+  const supplied = num(row?.suppliedUsd)
+  const borrowed = num(row?.borrowedUsd)
+  const maxLtvPct = num(row?.maxLtvPct)
+  const utilizationPct = supplied > 0 ? (borrowed / supplied) * 100 : 0
+  if (!(maxLtvPct > 0) || !(utilizationPct > 0)) return { scale: 1, utilizationPct, ceilingPct: 100 }
+  const ceilingPct = maxLtvPct * POOL_MAX_LTV_USE
+  if (utilizationPct <= ceilingPct) return { scale: 1, utilizationPct, ceilingPct }
+  const target = maxLtvPct * (0.7 + 0.18 * unit(String(row?.slug ?? ""), "ltv-use"))
+  return { scale: target / utilizationPct, utilizationPct: target, ceilingPct }
+}
+
+/** A collateral pool's debt figures within its Max LTV; its room is what that Max LTV lets its pledged LPs still borrow. */
+function poolRowWithinLtv(row: Row): Row {
+  if (!row || row.scope !== "pool") return row
+  const debt = poolDebtWithinLtv(row)
+  const supplied = num(row.suppliedUsd)
+  const borrowedUsd = Math.round(num(row.borrowedUsd) * debt.scale)
+  return {
+    ...row,
+    borrowedUsd,
+    utilizationPct: debt.utilizationPct,
+    // One "available" on a pool: pledged × Max LTV − borrowed, as its Collateral section and search read it (B11).
+    availableUsd: Math.max(0, Math.round((supplied * num(row.maxLtvPct)) / 100 - borrowedUsd)),
+  }
+}
+
+/** A collateral pool row on the ledger: its debt within its Max LTV, its borrow rate its main debt asset's Hub rate × its premium. */
 export function ledgerPoolRow(row: Row, ledger: Ledger): Row {
   const rate = ledger.poolBorrowAprPct.get(row?.slug)
   const hubUtilizationPct = ledger.poolHubUtilizationPct.get(row?.slug)
-  if (!row || (rate == null && hubUtilizationPct == null)) return row
+  const own = poolRowWithinLtv(row)
+  if (!own || (rate == null && hubUtilizationPct == null)) return own
   return {
-    ...row,
+    ...own,
     ...(rate != null ? { borrowAprPct: rate } : {}),
     ...(hubUtilizationPct != null ? { hubUtilizationPct } : {}),
   }
@@ -770,15 +794,90 @@ function scaleSeries(series: any, scale: number, digits = 0, cap = Number.POSITI
   }
 }
 
-/** A supply / borrow / utilization series set (`markets.getSupplyBorrow` and its Lend twin). */
-function scaleSupplyBorrow(value: any, supplied: number, borrowed: number, utilization: number): any {
+/** The highest utilization a Hub's or a Spoke line's history reads, unless its own figure today is higher. */
+const HISTORY_UTILIZATION_CEILING_PCT = 95
+
+/**
+ * How a utilization history moves to end on `target` (the captured series ended on `captured`): every point times the
+ * end's factor, as before, unless that passes `ceiling`; then the points move about the end with the slope that keeps
+ * the peak on the ceiling. A Hub sized up from a captured 20% to 80% read 100% for months, its borrowed above its
+ * deposits (E3, 23 Dec QA).
+ */
+function utilizationPath(series: any, captured: number, target: number, ceiling: number): (value: number) => number {
+  const top = Math.max(ceiling, target)
+  if (!(captured > 0) || !Number.isFinite(target)) return (value) => Math.min(top, Math.max(0, value))
+  const scale = target / captured
+  const values: number[] = Array.isArray(series?.points)
+    ? series.points.map((point: any) => point?.v).filter((v: unknown): v is number => typeof v === "number" && Number.isFinite(v))
+    : []
+  const peak = values.length > 0 ? Math.max(...values) : captured
+  const slope = peak > captured && target + (peak - captured) * scale > top ? (top - target) / (peak - captured) : scale
+  return (value) => Math.min(top, Math.max(0, target + (value - captured) * slope))
+}
+
+/**
+ * A supplied / borrowed / utilization series set that agrees with itself: supplied times its scale, utilization along
+ * `path`, and borrowed their product on each day (borrowed times its scale, never above supplied, on a day with no
+ * utilization point). Keys name each series in `value` (`markets.getSupplyBorrow` and its Lend twin, the hero series).
+ */
+function alignedSeries(
+  value: any,
+  keys: { supplied: string; borrowed: string; utilization: string },
+  suppliedScale: number,
+  borrowedScale: number,
+  pathFor: (utilization: any) => (value: number) => number,
+): any {
   if (!value || typeof value !== "object") return value
+  const path = pathFor(value[keys.utilization])
+  const supplied = value[keys.supplied] ? scaleSeries(value[keys.supplied], suppliedScale) : undefined
+  const utilization =
+    value[keys.utilization] && Array.isArray(value[keys.utilization].points)
+      ? {
+          ...value[keys.utilization],
+          points: value[keys.utilization].points.map((point: any) =>
+            typeof point?.v === "number" ? { ...point, v: Math.round(path(point.v) * 100) / 100 } : point,
+          ),
+        }
+      : value[keys.utilization]
+  const suppliedOn = new Map<string, number>(
+    (supplied?.points ?? []).filter((point: any) => typeof point?.v === "number").map((point: any) => [point.t, point.v]),
+  )
+  const utilizationOn = new Map<string, number>(
+    (utilization?.points ?? []).filter((point: any) => typeof point?.v === "number").map((point: any) => [point.t, point.v]),
+  )
+  const borrowedSource = value[keys.borrowed]
+  const borrowed =
+    borrowedSource && Array.isArray(borrowedSource.points)
+      ? {
+          ...borrowedSource,
+          points: borrowedSource.points.map((point: any) => {
+            if (typeof point?.v !== "number") return point
+            const day = suppliedOn.get(point.t)
+            const used = utilizationOn.get(point.t)
+            if (day != null && used != null) return { ...point, v: Math.round((day * used) / 100) }
+            const scaled = Math.round(point.v * borrowedScale)
+            return { ...point, v: day != null ? Math.min(day, scaled) : scaled }
+          }),
+        }
+      : borrowedSource
   return {
     ...value,
-    ...(value.supplied ? { supplied: scaleSeries(value.supplied, supplied) } : {}),
-    ...(value.borrowed ? { borrowed: scaleSeries(value.borrowed, borrowed) } : {}),
-    ...(value.utilization ? { utilization: scaleSeries(value.utilization, utilization, 2, 100) } : {}),
+    ...(supplied ? { [keys.supplied]: supplied } : {}),
+    ...(borrowed ? { [keys.borrowed]: borrowed } : {}),
+    ...(utilization ? { [keys.utilization]: utilization } : {}),
   }
+}
+
+const SUPPLY_BORROW_KEYS = { supplied: "supplied", borrowed: "borrowed", utilization: "utilization" } as const
+
+/** A supply / borrow / utilization series set (`markets.getSupplyBorrow` and its Lend twin). */
+function scaleSupplyBorrow(
+  value: any,
+  supplied: number,
+  borrowed: number,
+  pathFor: (utilization: any) => (value: number) => number,
+): any {
+  return alignedSeries(value, SUPPLY_BORROW_KEYS, supplied, borrowed, pathFor)
 }
 
 function compactUsd(value: number): string {
@@ -976,7 +1075,10 @@ export function ledgerAssetFile(file: Row, line: SpokeLine | undefined, ledger?:
   const out: Row = { ...file }
   const snapshotKey = "markets.getMarketSnapshot"
   if (file[snapshotKey]) out[snapshotKey] = ledgerAssetRow(file[snapshotKey], line)
-  const sb = (value: any) => scaleSupplyBorrow(value, line.suppliedScale, line.borrowedScale, line.utilizationScale)
+  const capturedUtilization = line.utilizationScale > 0 ? line.utilizationPct / line.utilizationScale : 0
+  const pathFor = (series: any) =>
+    utilizationPath(series, capturedUtilization, line.utilizationPct, HISTORY_UTILIZATION_CEILING_PCT)
+  const sb = (value: any) => scaleSupplyBorrow(value, line.suppliedScale, line.borrowedScale, pathFor)
   if (file["markets.getSupplyBorrow"]) out["markets.getSupplyBorrow"] = sb(file["markets.getSupplyBorrow"])
   if (file["markets.getQuickStats"]) out["markets.getQuickStats"] = quickStatsFrom(file["markets.getQuickStats"], out[snapshotKey] ?? {})
   const rateModel = (value: any) =>
@@ -1010,14 +1112,11 @@ export function ledgerAssetFile(file: Row, line: SpokeLine | undefined, ledger?:
   }
   if (file.hero && typeof file.hero === "object") {
     out.hero = {
-      ...file.hero,
-      ...(file.hero.borrow ? { borrow: scaleSeries(file.hero.borrow, line.borrowedScale) } : {}),
+      // "Draw cap" and "Utilization": this Spoke's own line from the Hub (borrowed + what it can still draw) and its
+      // borrowed share of it, never the Hub's totals (Josue, 22 Dec); its borrowed never above its draw cap.
+      ...alignedSeries(file.hero, { supplied: "supply", borrowed: "borrow", utilization: "utilization" }, line.suppliedScale, line.borrowedScale, pathFor),
       // The borrow rate history ends on the Hub's rate.
       ...(file.hero.apy ? { apy: endOn(file.hero.apy, line.borrowAprPct) } : {}),
-      // "Draw cap" and "Utilization": this Spoke's own line from the Hub (borrowed + what it can still draw) and its
-      // borrowed share of it, never the Hub's totals (Josue, 22 Dec).
-      ...(file.hero.supply ? { supply: scaleSeries(file.hero.supply, line.suppliedScale) } : {}),
-      ...(file.hero.utilization ? { utilization: scaleSeries(file.hero.utilization, line.utilizationScale, 2, 100) } : {}),
     }
   }
   return out
@@ -1037,8 +1136,9 @@ export function ledgerLendFile(file: Row, hub: HubFigures | undefined): Row {
   const ratio = (now: number, was: number) => (was > 0 ? now / was : 1)
   const suppliedScale = ratio(hub.suppliedUsd, hub.captured.suppliedUsd)
   const borrowedScale = ratio(hub.borrowedUsd, hub.captured.borrowedUsd)
-  const utilizationScale = ratio(hub.utilizationPct, hub.captured.utilizationPct)
-  const sb = (value: any) => scaleSupplyBorrow(value, suppliedScale, borrowedScale, utilizationScale)
+  const pathFor = (series: any) =>
+    utilizationPath(series, hub.captured.utilizationPct, hub.utilizationPct, HISTORY_UTILIZATION_CEILING_PCT)
+  const sb = (value: any) => scaleSupplyBorrow(value, suppliedScale, borrowedScale, pathFor)
   if (file["markets.getLendSupplyBorrow"]) out["markets.getLendSupplyBorrow"] = sb(file["markets.getLendSupplyBorrow"])
   if (file["markets.getQuickStats"]) out["markets.getQuickStats"] = quickStatsFrom(file["markets.getQuickStats"], snapshot)
   const capacities = (params: any) =>
@@ -1066,9 +1166,7 @@ export function ledgerLendFile(file: Row, hub: HubFigures | undefined): Row {
   }
   if (file.hero && typeof file.hero === "object") {
     out.hero = {
-      ...file.hero,
-      ...(file.hero.supply ? { supply: scaleSeries(file.hero.supply, suppliedScale) } : {}),
-      ...(file.hero.utilization ? { utilization: scaleSeries(file.hero.utilization, utilizationScale, 2, 100) } : {}),
+      ...alignedSeries(file.hero, { supplied: "supply", borrowed: "borrow", utilization: "utilization" }, suppliedScale, borrowedScale, pathFor),
       // The supply APY history ends on the figure the list shows.
       ...(file.hero.apy ? { apy: endOn(file.hero.apy, hub.supplyApyPct) } : {}),
     }
@@ -1085,7 +1183,7 @@ function lendRiskAt(risk: any, hub: HubFigures): any {
     premiumBps,
     ...(typeof risk.headline === "string" ? { headline: risk.headline.replace(/\+[\d.]+% premium/, label) } : {}),
     ...(Array.isArray(risk.metrics)
-      ? { metrics: risk.metrics.map((m: any) => (m?.id === "supplyApy" ? { ...m, value: `${hub.supplyApyPct.toFixed(2)}%` } : m)) }
+      ? { metrics: risk.metrics.map((m: any) => (m?.id === "supplyApy" ? { ...m, label: "Deposit APY", value: `${earnApyFigures(hub.supplyApyPct, hub.riskPremiumApyPct).baseApyPct.toFixed(2)}%` } : m)) }
       : {}),
   }
 }
@@ -1109,7 +1207,26 @@ export function ledgerPoolFile(file: Row, ledger: Ledger): Row {
   const snapshotKey = "markets.getMarketSnapshot"
   if (file[snapshotKey]) out[snapshotKey] = ledgerPoolRow(file[snapshotKey], ledger)
   if (Array.isArray(file["markets.getQuickStats"]) && out[snapshotKey]) {
-    out["markets.getQuickStats"] = quickStatsFrom(file["markets.getQuickStats"], out[snapshotKey], ["borrowApy"])
+    // Its debt within its Max LTV, and its one "available": what its pledged LPs can still borrow (B11).
+    out["markets.getQuickStats"] = quickStatsFrom(file["markets.getQuickStats"], out[snapshotKey], [
+      "borrowApy",
+      "borrowed",
+      "available",
+      "utilization",
+    ]).map((stat: any) => (stat?.id === "available" ? { ...stat, label: "Available to borrow" } : stat))
+  }
+  const captured = file[snapshotKey] ?? file["detailHydration.getBorrowPoolDetail"]?.snapshot
+  if (captured && file.hero && typeof file.hero === "object") {
+    // Its borrowed and utilization history within its Max LTV, ending on its row's figures.
+    const debt = poolDebtWithinLtv(captured)
+    const capturedPct = num(captured.suppliedUsd) > 0 ? (num(captured.borrowedUsd) / num(captured.suppliedUsd)) * 100 : 0
+    out.hero = alignedSeries(
+      file.hero,
+      { supplied: "tvl", borrowed: "borrowed", utilization: "utilization" },
+      1,
+      debt.scale,
+      (series) => utilizationPath(series, capturedPct, debt.utilizationPct, debt.ceilingPct),
+    )
   }
   const borrowablesKey = "borrow.poolBorrowables.getPoolBorrowables"
   if (file[borrowablesKey]) out[borrowablesKey] = poolBorrowables(file[borrowablesKey], premiumBps, ledger)

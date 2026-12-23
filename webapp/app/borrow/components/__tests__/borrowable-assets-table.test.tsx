@@ -31,8 +31,8 @@ describe("BorrowableAssetsPanel loan variant", () => {
     const { container, getAllByText } = render(asViewer(<BorrowableAssetsPanel rows={[wbtc]} onBorrow={vi.fn()} />))
 
     // USD figures render as currency, not as a bare number with a token symbol.
-    expect(getAllByText("$9.6M").length).toBeGreaterThan(0)
-    expect(getAllByText("$4.2M").length).toBeGreaterThan(0)
+    expect(getAllByText("$9.60M").length).toBeGreaterThan(0)
+    expect(getAllByText("$4.20M").length).toBeGreaterThan(0)
 
     // No cell mixes a USD magnitude with a token symbol (e.g. "9.6M WBTC").
     expect(container.textContent).not.toMatch(/9\.6M\s+WBTC/)
@@ -49,7 +49,7 @@ describe("BorrowableAssetsPanel loan variant", () => {
     const borrowableRow = container.querySelector("tbody tr")
     expect(borrowableRow).not.toBeNull()
     const cells = within(borrowableRow as HTMLElement).getAllByRole("cell")
-    expect(cells[4]).toHaveTextContent("$9.6M")
+    expect(cells[4]).toHaveTextContent("$9.60M")
     expect(within(cells[4]).queryByRole("img")).not.toBeInTheDocument()
     // The Spoke's own draw cap use: $9.6M of $9.6M + $4.2M is 69.6%, not the Hub's 62% the row carries.
     expect(within(cells[5]).getByRole("img", { name: "Utilization 70%" })).toBeInTheDocument()
@@ -87,7 +87,7 @@ describe("BorrowableAssetsPanel loan variant", () => {
       "Utilization",
     ])
     pickFromMenu(menu, "Available")
-    expect(phone()).toHaveTextContent("$4.2M")
+    expect(phone()).toHaveTextContent("$4.20M")
     pickFromMenu(menu, "Borrow APY")
     // The 3.40% APR quoted as its APY, as Loop quotes a borrow cost.
     expect(phone()).toHaveTextContent("3.46%")

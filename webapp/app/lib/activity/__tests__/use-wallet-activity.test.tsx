@@ -76,7 +76,7 @@ describe("useWalletActivity", () => {
     expect(older).toHaveBeenCalledWith({ chainId: 1, wallet: WALLET, before: undefined, rows: true })
     expect(older).toHaveBeenCalledWith({ chainId: 8453, wallet: WALLET, before: undefined, rows: true })
     // The event both sources hold is shown once; the older one has its token amount and no USD value.
-    expect(result.current.rows[1]).toMatchObject({ id: "1:0xold:0", tokenAmountLabel: "7 USDC" })
+    expect(result.current.rows[1]).toMatchObject({ id: "1:0xold:0", tokenAmountLabel: "7.00 USDC" })
     expect(result.current.rows[1]!.amountUsd).toBeUndefined()
     expect(result.current.isLoadingMore).toBe(false)
     expect(result.current.hasMore).toBe(true)

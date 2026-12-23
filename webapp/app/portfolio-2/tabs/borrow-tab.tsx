@@ -410,7 +410,7 @@ function BorrowAccountRow({
                   <UsageTag pct={shortPct(figures.usedPct)} level={usageLevel(figures.usedPct)} />
                 ) : null}
               </LpCardCell>
-              <LpCardCell label={t("Fee APR")}>
+              <LpCardCell label={t("Fee APY")}>
                 <span className="text-success">{signedPct(feeAprPct)}</span>
               </LpCardCell>
               {/* The rate as the APY every other page quotes; the cash flow above stays on the APR it accrues at. */}

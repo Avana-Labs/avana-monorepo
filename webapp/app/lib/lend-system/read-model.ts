@@ -8,6 +8,7 @@ import type { PortfolioLendTabData, PortfolioStrategyBucket } from "@/app/lib/da
 import { LEND_GROUP_TITLES, type LendAssetGroup, type LendFeaturedAsset } from "@/app/lib/data/lend-rows"
 import { getLocalAssetIcon } from "@/app/lib/local-asset-icons"
 import { formatReliableLendApyLabel } from "./illiquid-apy"
+import { earnMarketApyFigures } from "./earn-apy"
 import type { LendTransactionHistoryItem, LendWalletReadSnapshot, LendYieldSnapshot } from "./contracts"
 import { formatPercent, fixedDigits } from "@/app/lib/format"
 import { categorizeMarket, type MarketCategory } from "@/app/lib/markets/category"
@@ -98,14 +99,24 @@ function displayName(market: LendMarket) {
   return name.toUpperCase() === symbol.toUpperCase() ? (tokenDisplayName(symbol) ?? name) : name
 }
 
-/** The Lend page's featured GHO card: GHO's market (the one with the most supplied), its supply APY and supply. */
-export type LendFeaturedGho = { marketId: string; supplyApyPct: number; suppliedUsd: number }
+/**
+ * The Lend page's featured GHO card: GHO's market (the one with the most supplied), its base Deposit APY, the green
+ * "+X%" risk premiums add on top (`earnApyFigures`) and its supply.
+ */
+export type LendFeaturedGho = { marketId: string; supplyApyPct: number; riskPremiumApyPct?: number; suppliedUsd: number }
 
 export function buildLendFeaturedGho(markets: readonly LendMarket[]): LendFeaturedGho | null {
   const gho = markets
     .filter((market) => market.asset.symbol.toUpperCase() === "GHO")
     .sort((a, b) => (suppliedUsdOf(b) || 0) - (suppliedUsdOf(a) || 0))[0]
-  return gho ? { marketId: gho.marketId, supplyApyPct: gho.supplyApy * 100, suppliedUsd: suppliedUsdOf(gho) } : null
+  if (!gho) return null
+  const rate = earnMarketApyFigures(gho)
+  return {
+    marketId: gho.marketId,
+    supplyApyPct: rate.baseApyPct,
+    ...(rate.premiumApyPct > 0 ? { riskPremiumApyPct: rate.premiumApyPct } : {}),
+    suppliedUsd: suppliedUsdOf(gho),
+  }
 }
 
 export function buildLendFeaturedSnapshots(markets: LendMarket[]): LendFeaturedSnapshot[] {
@@ -251,13 +262,15 @@ function formatTotalApyLabel(totalApy: number, tvlUsd: number) {
 
 export function catalogMarketToRow(market: LendMarket): LendMarketRow {
   const tvlUsd = suppliedUsdOf(market)
+  // The row's headline is the base Deposit APY; the green "+X%" under it is the premium on top (`earnApyFigures`).
+  const baseApy = earnMarketApyFigures(market).baseApyPct / 100
   return {
     marketId: market.marketId,
     href: `/earn/assets/${market.marketId}`,
     asset: market.asset.symbol,
     assetName: market.asset.name,
     logoSrc: getLocalAssetIcon(market.asset.symbol),
-    supplyApyLabel: formatSupplyApyLabel(market.supplyApy, tvlUsd),
+    supplyApyLabel: formatSupplyApyLabel(baseApy, tvlUsd),
     rewardsApyLabel: market.rewardsApy > 0 ? formatPercent(market.rewardsApy * 100) : "No rewards",
     totalApyLabel: formatTotalApyLabel(market.totalApy, tvlUsd),
     totalSuppliedLabel: formatCompactUsd(suppliedUsdOf(market)),
@@ -265,7 +278,7 @@ export function catalogMarketToRow(market: LendMarket): LendMarketRow {
     utilizationLabel: formatPercent(market.utilization * 100),
     reserveFactorLabel: formatPercent(market.reserveFactor * 100),
     status: market.status,
-    supplyApy: market.supplyApy,
+    supplyApy: baseApy,
     rewardsApy: market.rewardsApy,
     totalApy: market.totalApy,
     totalSupplied: market.totalSupplied,
@@ -297,14 +310,17 @@ export function buildLendPageData(_walletId: string, state?: LendSystemState): L
         rewardsApyLabel: rowMarket?.rewardsApyLabel ?? "No rewards",
         totalApyLabel: rowMarket?.totalApyLabel ?? row.apy,
         supplyApyValue: rowMarket?.supplyApy ?? row.apyValue / 100,
-        // The green "+X%" under the APY: what borrowers' risk premiums add to it (only where the snapshot states it).
+        // The green "+X%" under the APY: what borrowers' risk premiums add on top of it (only where the snapshot states it).
         ...(market?.riskPremiumApy != null && !rowMarket?.supplyApyLabel.includes("Illiquid")
-          ? { riskPremiumApyPct: market.riskPremiumApy * 100 }
+          ? { riskPremiumApyPct: earnMarketApyFigures(market).premiumApyPct }
           : {}),
         rewardsApyValue: rowMarket?.rewardsApy ?? 0,
         totalDepositsLabel: market ? formatTokenQuantity(market.totalSupplied, market.asset.symbol) : undefined,
         totalDepositsSecondaryLabel: market ? formatPositiveUsd(suppliedUsdOf(market)) : undefined,
         totalDepositsSortValue: market ? suppliedUsdOf(market) : undefined,
+        // The token amounts themselves: the list values them at the price the detail page uses (one figure on both).
+        totalDepositsTokens: market?.totalSupplied,
+        availableLiquidityTokens: market?.availableLiquidity,
         utilizationLabel: rowMarket?.utilizationLabel ?? "—",
         utilizationValue: rowMarket?.utilization ?? 0,
         availableLiquidityLabel: market
@@ -323,8 +339,9 @@ export function buildLendPageData(_walletId: string, state?: LendSystemState): L
     markets: markets.map((market) => ({
       symbol: market.asset.symbol,
       name: market.asset.name,
-      // The Deposit APY the rows show (supplyApy), not totalApy: the hero's Avg APY is their TVL-weighted mean.
-      apy: market.supplyApy * 100,
+      // The base Deposit APY the rows' APY column shows (the green "+X%" is on top of it, not in it): the hero's
+      // Avg APY is its deposit-weighted mean, so it can be recomputed from the rows.
+      apy: earnMarketApyFigures(market).baseApyPct,
       apyChange24h: 0,
       tvl: formatCompactUsd(suppliedUsdOf(market)),
       tvlUsd: suppliedUsdOf(market),
@@ -433,10 +450,12 @@ export function buildPortfolioLendData(
       earnedUsd: position.interestEarned * market.assetPriceUsd + position.rewardsEarnedUsd,
       interestUsd: position.interestEarned * market.assetPriceUsd,
       rewardsEarnedUsd: position.rewardsEarnedUsd,
-      // Supply APY, not totalApy, is the canonical lend rate — the same number /lend and the
-      // deposit action show. Rewards are surfaced separately.
+      // What the deposit earns: the base Deposit APY plus the risk premium on top. Rewards are surfaced separately.
       dailyEarnedUsd: (position.suppliedValueUsd * market.supplyApy) / 365,
       apyPct: market.supplyApy * 100,
+      // The same rate as the Earn row prints it: the base as the headline, the green "+X%" on top (`earnApyFigures`).
+      baseApyPct: earnMarketApyFigures(market).baseApyPct,
+      riskPremiumApyPct: earnMarketApyFigures(market).premiumApyPct,
       principalAmount: position.principalAmount,
       interestEarned: position.interestEarned,
       interestKnown: position.interestKnown,

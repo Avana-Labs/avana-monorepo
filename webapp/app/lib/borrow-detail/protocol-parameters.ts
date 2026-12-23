@@ -1,4 +1,5 @@
 import { fixedDigits } from "@/app/lib/format"
+import { plainFigure } from "@/app/lib/currency/locale-digits"
 
 export type ProtocolParameterRow = {
   id: string
@@ -32,7 +33,7 @@ export function resolveInterestRateModelParams(parameters: ProtocolParameterRow[
   const readPct = (id: string) => {
     const raw = byId[id]
     if (!raw) return null
-    const numeric = Number.parseFloat(raw.replace(/[^0-9.-]/g, ""))
+    const numeric = Number.parseFloat(plainFigure(raw).replace(/[^0-9.-]/g, ""))
     return Number.isFinite(numeric) ? numeric : null
   }
   const optimalUtilizationPct = readPct("optimalUtilization")

@@ -15,7 +15,7 @@ import { buildNewsItems } from "@/app/borrow/_detail/lib/news"
 import { normalizeGovernanceParameters } from "@/app/borrow/_detail/lib/governance-parameters"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { LANGUAGE_HTML_LANG } from "@/app/lib/i18n/language-html-lang"
-import { redenominateCompactUsd } from "@/app/lib/currency/format"
+import { localizeFigureLabel, redenominateCompactUsd } from "@/app/lib/currency/format"
 import { useExactCompact } from "@/app/lib/currency/use-exact-compact"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
@@ -26,11 +26,12 @@ import {
   formatPlainAmount,
   isCapParameter,
   isUnlimitedCap,
-  rescaleCollateralRiskChanges,
+  ownChanges, rescaleCollateralRiskChanges, uniqueChanges,
   reserveStatusKeys,
 } from "@/app/lib/detail-page/governance-display"
 import { PHONE_INDEX_BODY, PHONE_INDEX_COL, PHONE_INDEX_HEADER, TABLE_HEADER_ROW } from "@/app/lib/ui/table-row-hover"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
+import { plainFigure } from "@/app/lib/currency/locale-digits"
 
 /** Trim role suffixes ("executor"/"multisig") so the changelog second line fits on one line. */
 function shortExecutor(executor: string): string {
@@ -70,7 +71,7 @@ const SUFFIX_MULTIPLIER = { K: 1e3, M: 1e6, B: 1e9 } as const
 
 /** A suffixed compact USD label ("$21M", "-$1.5K") as dollars; null for any other value. */
 export function compactUsdAmount(value: string): number | null {
-  const match = /^(-?)\$([\d,]+(?:\.\d+)?)([KMB])$/.exec(value.trim())
+  const match = /^(-?)\$([\d,]+(?:\.\d+)?)([KMB])$/.exec(plainFigure(value.trim()))
   if (!match) return null
   const usd = Number(match[2]!.replace(/,/g, "")) * SUFFIX_MULTIPLIER[match[3] as keyof typeof SUFFIX_MULTIPLIER]
   if (!Number.isFinite(usd)) return null
@@ -114,14 +115,16 @@ export function AboutNewsSection({
     if (status) return status.map((key) => t(key)).join(", ")
     if (isUnlimitedCap(parameter, value)) return t("Unlimited")
     const amount = formatPlainAmount(value, parameter && isCapParameter(parameter) ? capUnit : undefined)
-    return amount !== value ? amount : t(value)
+    return amount !== value ? amount : localizeFigureLabel(t(value))
   }
   const newsItems = buildNewsItems(about, newsImageUrl, newsImageLabel)
+  // An asset page (Borrow or Earn) lists the asset's own changes, never a collateral's Max LTV or liquidation terms.
+  const assetPage = aboutTemplate?.kind === "asset" || aboutTemplate?.kind === "lend" || aboutTemplate?.kind === "lendOffChain"
   // A Borrow asset page lists the asset's own parameters (borrow cap, reserve factor), not a collateral's.
   const governanceParameters = normalizeGovernanceParameters(about, aboutTemplate?.kind === "asset" ? "asset" : "collateral")
   const changelog = useTablePagination(
     // Only the Sandbox's captured figures are rescaled: a test network's changes are the chain's own (23 Dec).
-    rescaleCollateralRiskChanges(governanceParameters?.changelog ?? [], sandbox ? collateralRiskPct : null),
+    rescaleCollateralRiskChanges(uniqueChanges(assetPage ? ownChanges(governanceParameters?.changelog ?? []) : (governanceParameters?.changelog ?? [])), sandbox ? collateralRiskPct : null),
     5,
   )
   // C49: a phone shows #, the parameter and one figure its header's menu picks (the list tables' phone look).
@@ -205,9 +208,9 @@ export function AboutNewsSection({
 
           {beforeGovernance}
 
-          <section aria-label={t("Governance Activity")} className="space-y-5">
+          <section aria-label={t("Governance activity")} className="space-y-5">
             <h2 className={SECTION_TITLE_CLASS}>
-              {t("Governance Activity")}
+              {t("Governance activity")}
             </h2>
             {/* Phones fit the table to the screen: #, the parameter and one figure its header's menu picks (Current,
                 Previous or Date; C49). From `sm` up it keeps its four columns. */}

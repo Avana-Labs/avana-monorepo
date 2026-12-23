@@ -14,6 +14,7 @@ import type { BorrowAssetVisual, BorrowPoolRow, BorrowableAsset } from "@sandbox
 import { normalizeWeights } from "@sandbox/app/lib/prices/lp-token-price"
 import type { HomeCollateralPool } from "@sandbox/app/lib/borrow-system/home-contracts"
 import { getLocalAssetIcon } from "@sandbox/app/lib/local-asset-icons"
+import { premiumApyRange } from "@/app/lib/borrow-market-rows"
 
 /** Intrinsic per-market risk premium (bps) from the catalog — the same value the pool detail renders. */
 const CATALOG_RISK_PREMIUM_BPS = new Map(BORROW_POOL_CATALOG.map((row) => [row.id, row.riskPremiumBps]))
@@ -170,15 +171,31 @@ export function selectBorrowableAssets(
       )
       const utilization =
         totalLiquidityUsd > 0 ? (fixedToNumber(asset.snapshot.totalBorrowedUsd6, 6) / totalLiquidityUsd) * 100 : 0
+      // As app/lib/borrow-system/selectors.ts (the live networks' twin): on a market, the rate the engine charges a
+      // debt of this asset there (borrowRateWadFor: base × (1 + the market's listed premium), the rate Portfolio's
+      // debt row and the repay receipt read), with the premium named apart; with no market picked, the base rate and
+      // the "+X%" range across the Spoke's collaterals. The wallet's own weighted premium folded into one figure made
+      // the Borrow picker read "5.13% APY" where every other page read 4.80% +1.48% (R2#2, 23 Dec).
+      const baseAprPct = fixedToNumber(asset.borrowConfig.baseBorrowAprWad, 18) * 100
+      const borrowApr = market
+        ? fixedToNumber(borrowRateWadFor(state, walletId, asset.id, marketId, asset.spokeId), 18) * 100
+        : baseAprPct
+      const premium = market
+        ? { riskPremiumAprPct: Math.max(0, borrowApr - baseAprPct) }
+        : {
+            riskPremiumRange: premiumApyRange(
+              baseAprPct,
+              asset.marketIds.map((id) => state.markets[id]?.listPremiumBps),
+            ),
+          }
 
       return {
         id: asset.id,
         symbol: asset.symbol,
         name: asset.display.name,
         subtitle: asset.display.subtitle,
-        // The rate the engine charges a debt of this asset on this market (borrowRateWadFor): base × (1 + the
-        // market's listed premium), the same rate Portfolio's debt row and the repay receipt read.
-        borrowApr: fixedToNumber(borrowRateWadFor(state, walletId, asset.id, marketId, asset.spokeId), 18) * 100,
+        borrowApr,
+        ...premium,
         totalBorrowedUsd: fixedToNumber(asset.snapshot.totalBorrowedUsd6, 6),
         utilization,
         availableUsd: fixedToNumber(asset.snapshot.availableLiquidityUsd6, 6),

@@ -1,6 +1,6 @@
 "use client"
 
-import { memo, useMemo, useState } from "react"
+import { memo, useMemo, useState, useSyncExternalStore } from "react"
 import { MarketDetailLink } from "@/app/components/market-detail-link"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -327,17 +327,19 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
 /**
  * The Collateral table's columns (M1): the full table from xl, and below it only what fits whole. Phones keep the pair
  * and its fee APR, with the max LTV under it; sm adds Max LTV, md the Pledge action, lg Total pledged and
- * Utilization, xl the # column. A phone reaches Pledge on the market's page, which the row opens.
+ * Utilization, xl the # column. A phone reaches Pledge on the market's page, which the row opens. Fee APY (24h) is the
+ * wider `feeRate` so its heading stays on one line in every language at 1440, and Utilization (its ring and a short
+ * figure) a plain rate, so Wallet balance keeps its English heading whole beside them (T10, 23 Dec).
  */
 const COLLATERAL_LAYOUTS = fittedTableLayouts(
   {
     index: { kind: "index", phonePx: 28 },
     asset: { kind: "identity" },
     wallet: { kind: "rate", from: "xl" },
-    apr: { kind: "rate", phonePx: 116 },
+    apr: { kind: "feeRate", phonePx: 116 },
     pledged: { kind: "rate", from: "lg" },
     ltv: { kind: "rate", from: "sm" },
-    utilization: { kind: "ring", from: "lg" },
+    utilization: { kind: "rate", from: "lg" },
     action: { kind: "actionMore", from: "md" },
   },
   // Wallet balance shows only to a connected wallet; a guest's table shares its room among the rest.
@@ -366,7 +368,7 @@ function CollateralDesktopTable({
   const layout = connected ? COLLATERAL_LAYOUTS.full : COLLATERAL_LAYOUTS.without
   const phoneFigures = [
     { id: "pledged", label: t("Total Pledged") },
-    { id: "apr", label: t("Fee APR (24h)") },
+    { id: "apr", label: t("Fee APY (24h)") },
     { id: "ltv", label: t("Max LTV") },
     { id: "utilization", label: t("Utilization") },
   ] as const
@@ -445,7 +447,7 @@ function CollateralDesktopTable({
               onChange={setPhoneFigure}
               desktop={sortHeader(
                 "apy",
-                t("Fee APR (24h)"),
+                t("Fee APY (24h)"),
                 t("Annual trading-fee yield earned by this liquidity pool."),
                 true,
               )}
@@ -526,7 +528,17 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
   const spokes = groups.flatMap((group) => group.spokes)
   // One Collateral / Borrowable switch for the page, over every Spoke: a pair of tabs above each of the 17 groups
   // switched only its own (22 Dec review).
-  const [activeTab, setActiveTab] = useState<SectionTabId>("collateral")
+  // The tab lives in the address (?tab=borrowable), so back, forward and a reload keep it.
+  const addressTab = useSyncExternalStore(onAddressChange, readAddressTab, () => "collateral" as SectionTabId)
+  const [picked, setPicked] = useState<SectionTabId | null>(null)
+  const activeTab = picked ?? addressTab
+  const setActiveTab = (tab: SectionTabId) => {
+    setPicked(tab)
+    const url = new URL(window.location.href)
+    if (tab === "borrow") url.searchParams.set("tab", "borrowable")
+    else url.searchParams.delete("tab")
+    window.history.replaceState(window.history.state, "", url)
+  }
 
   return (
     <div className="space-y-10">
@@ -547,6 +559,14 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
     </div>
   )
 })
+
+const readAddressTab = (): SectionTabId =>
+  new URLSearchParams(window.location.search).get("tab") === "borrowable" ? "borrow" : "collateral"
+
+function onAddressChange(listener: () => void) {
+  window.addEventListener("popstate", listener)
+  return () => window.removeEventListener("popstate", listener)
+}
 
 /** A Spoke's bar: its logo and name (C38); the page's one Collateral / Borrowable switch sits above every Spoke. */
 const SPOKE_BAR_LAYOUT_CLASS =

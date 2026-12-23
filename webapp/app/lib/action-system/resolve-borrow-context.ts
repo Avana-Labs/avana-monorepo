@@ -6,7 +6,7 @@ import { formatActionUsd } from "@/app/lib/action-system/formatters"
 import { formatLendMarketDropdownSublabel } from "@/app/lib/lend-system/market-labels"
 import { selectRewardClaimableTotals } from "@/app/lib/borrow-system/home-runtime"
 import { formatBorrowMarketContext } from "@/app/lib/borrow-system/market-labels"
-import { borrowApyPct } from "@/app/lib/borrow-market-rows"
+import { borrowApyFigures, borrowablePremiumLabel, type PremiumApyRange } from "@/app/lib/borrow-market-rows"
 import { getWalletLpBalanceUsd } from "@/app/lib/borrow-system/wallet-lp-balances"
 
 function normalizeBorrowAssetKey(value: string) {
@@ -113,18 +113,18 @@ type BorrowContextSession = {
     feeTier: string
   }>
   collateralPools: Array<{ id: string }>
-  getBorrowableAssetsForMarket: (marketId?: string) => Array<{
-    id: string
-    name: string
-    symbol: string
-    borrowApr: number
-  }>
-  borrowableAssets: Array<{
-    id: string
-    name: string
-    symbol: string
-    borrowApr: number
-  }>
+  getBorrowableAssetsForMarket: (marketId?: string) => Array<BorrowContextAsset>
+  borrowableAssets: Array<BorrowContextAsset>
+}
+
+/** A borrowable as the picker reads it: its rate with the premium fields the Borrow list reads (`BorrowableAsset`). */
+type BorrowContextAsset = {
+  id: string
+  name: string
+  symbol: string
+  borrowApr: number
+  riskPremiumAprPct?: number
+  riskPremiumRange?: PremiumApyRange | null
 }
 
 /** A borrow asset's available market liquidity in USD: the picker's "liquidity" figure and the cap on Max borrow. */
@@ -308,6 +308,7 @@ export function borrowSelectItemsForMarket(
   session: BorrowContextSession,
   marketId: string | undefined,
   walletId: string,
+  t: (key: string) => string = (key) => key,
 ) {
   const assets = marketId ? session.getBorrowableAssetsForMarket(marketId) : session.borrowableAssets
   // What this position can still borrow (#33): the market's liquidity alone read as the wallet's limit ("$10.0M" on
@@ -344,9 +345,24 @@ export function borrowSelectItemsForMarket(
               spokeName,
             )
           : formatLendMarketDropdownSublabel(asset.symbol) || spokeName || undefined,
-      // The APY every borrow figure quotes (the summary's Borrow APY, Loop's borrow cost), from the chain's APR.
-      trailingLabel: `${fixedDigits(borrowApyPct(asset.borrowApr), 2)}% APY`,
-      ...(liquidityUsd != null ? { trailingSublabel: `${formatActionUsd(liquidityUsd, { compact: true })} available` } : {}),
+      // The base Borrow APY and the green "+X%" beside it, as the Borrow list, the pool page and the action's own
+      // summary quote them (`borrowApyFigures`, `borrowablePremiumLabel`): the collateral's exact premium once a
+      // market is picked, else the range across the Spoke's collaterals. One figure with the wallet's weighted premium
+      // folded in ("5.13% APY" for 4.80% +1.48%) matched no other page (R2#2, 23 Dec).
+      trailingLabel: `${fixedDigits(borrowApyFigures(asset.borrowApr, asset.riskPremiumAprPct).baseApyPct, 2)}% APY`,
+      ...(borrowablePremiumLabel(asset) ? { trailingAccent: borrowablePremiumLabel(asset)! } : {}),
+      // These are the market's own figures: a guest sees them too.
+      marketFigures: true,
+      // With a position on the market: what it can still borrow. Without one, the asset's liquidity on its Spoke, under
+      // that name, so it never reads as the pool page's or the action's "Available to borrow" (B11).
+      ...(liquidityUsd != null
+        ? {
+            trailingSublabel: t(positionRoomUsd == null ? "{amount} liquidity" : "{amount} available").replace(
+              "{amount}",
+              formatActionUsd(liquidityUsd, { compact: true }),
+            ),
+          }
+        : {}),
     }
   })
 }

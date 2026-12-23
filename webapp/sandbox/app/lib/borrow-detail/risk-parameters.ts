@@ -1,6 +1,7 @@
 import type { AboutCard, QuickStat } from "@sandbox/app/lib/borrow-detail"
 import type { ProtocolParameterRow } from "@sandbox/app/lib/borrow-detail/protocol-parameters"
 import { liquidationThresholdPctFromMaxLtvPct } from "@sandbox/app/lib/borrow-system/liquidation-threshold"
+import { plainFigure } from "@/app/lib/currency/locale-digits"
 
 type ParameterInput = Pick<ProtocolParameterRow, "id" | "label" | "value"> | Pick<QuickStat, "id" | "label" | "value">
 type GovernanceParameters = NonNullable<AboutCard["governanceParameters"]>
@@ -103,7 +104,7 @@ function isIrmLabel(label: string) {
 }
 
 function parsePct(value: string) {
-  const numeric = Number.parseFloat(value.replace(/[^0-9.-]/g, ""))
+  const numeric = Number.parseFloat(plainFigure(value).replace(/[^0-9.-]/g, ""))
   return Number.isFinite(numeric) ? numeric : null
 }
 

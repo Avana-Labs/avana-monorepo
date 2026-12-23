@@ -78,12 +78,12 @@ describe("the redeem page", () => {
     view.rerender(<RewardsActionPageClient />)
     expect(amount().value).toBe("")
     expect(primary()).toHaveTextContent("Enter amount")
-    expect(screen.getByRole("button", { name: /Balance: 1,300/ })).toBeTruthy()
+    expect(screen.getByRole("button", { name: /Redeemable: 1,300/ })).toBeTruthy()
   })
 
   it("fills the largest amount it can redeem from the balance, in whole blocks", async () => {
     render(<RewardsActionPageClient />)
-    fireEvent.click(screen.getByRole("button", { name: /Balance: 1,300/ }))
+    fireEvent.click(screen.getByRole("button", { name: /Redeemable: 1,300/ }))
     expect(amount().value).toBe("1,000")
     expect(primary().disabled).toBe(false)
   })

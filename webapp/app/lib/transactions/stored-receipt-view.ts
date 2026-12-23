@@ -129,13 +129,18 @@ function receiptIcons(row: SandboxReceiptRow, product: string, kind: string): { 
   return { symbol: logoSymbol(row.marketSlug) ?? "" }
 }
 
-/** "1,000.00 USDC" when the token amount is known (stored, or at today's price), else the dollars ("$1,000.00"). */
-function tokenAmountLabel(row: SandboxReceiptRow, symbol: string, priceOf: PriceOf | undefined) {
-  const usd = Math.abs(row.amountUsd)
-  if (symbol && typeof row.tokenAmount === "number" && row.tokenAmount > 0) return tokenFigure(row.tokenAmount, symbol)
-  const price = symbol ? priceOf?.(symbol) : undefined
-  if (symbol && price && Number.isFinite(price) && price > 0) return tokenFigure(usd / price, symbol)
-  return formatActionUsd(usd, { exact: true })
+/**
+ * The tokens a stored row moved: the amount the action stored, else its dollars at today's price (an older row). Null
+ * when neither is known. The number itself, never read back from a printed label: a label is written in the reader's
+ * language ("54.610,79 USDT" in German), and reading it as English made a receipt's sent amount and fee 1,000× off
+ * (re-check 23 Dec, L2).
+ */
+function storedTokenAmount(row: SandboxReceiptRow, symbol: string, priceOf: PriceOf | undefined): number | null {
+  if (!symbol) return null
+  if (typeof row.tokenAmount === "number" && row.tokenAmount > 0) return row.tokenAmount
+  const price = priceOf?.(symbol)
+  if (price && Number.isFinite(price) && price > 0) return Math.abs(row.amountUsd) / price
+  return null
 }
 
 /**
@@ -168,7 +173,16 @@ const WALLET_DIRECTION: Readonly<Record<string, Readonly<Record<string, "sends" 
 }
 
 /** The wallet and fee rows of a stored action, as its action's own receipt read them. */
-function storedFlow(product: string, kind: string, symbol: string, amountLabel: string, usd: number, pairLabel: string | null) {
+function storedFlow(
+  product: string,
+  kind: string,
+  symbol: string,
+  amountLabel: string,
+  /** The token amount behind `amountLabel`, when the label states tokens. */
+  tokenAmount: number | null,
+  usd: number,
+  pairLabel: string | null,
+) {
   const action = storedFeeAction(product, kind)
   const feeUsd = action && usd > 0 ? frontendFeeUsd(action, usd) : 0
   const fee = { platformFeeUsd: feeUsd }
@@ -188,8 +202,8 @@ function storedFlow(product: string, kind: string, symbol: string, amountLabel: 
   }
   // Points come in as counted, no fee on them.
   if (product === "rewards") return { ...fee, walletReceives: amountLabel }
-  const amount = Number(amountLabel.split(" ")[0]?.replaceAll(",", ""))
-  if (!symbol || !amountLabel.endsWith(` ${symbol}`) || !(amount > 0) || !(usd > 0)) return fee
+  const amount = tokenAmount ?? 0
+  if (!symbol || !(amount > 0) || !(usd > 0)) return fee
   const moved = { symbol, amount, usd }
   const fees = [{ symbol, amount: (feeUsd * amount) / usd, usd: feeUsd }]
   const { walletSends, walletReceives, platformFeeTokens } = walletFlowUi(
@@ -344,14 +358,15 @@ export function storedReceiptData(
   }
 
   // Rewards pay out AVA, which the feed counts as such.
+  // An LP moves in dollars (its pool is the market row and the two icons); a token in tokens when the amount is known.
+  const tokenAmount = product === "rewards" || pairSymbol ? null : storedTokenAmount(receipt, symbol, priceOf)
   const amountLabel =
     product === "rewards"
       ? `${formatPointsValue(usd)} AVA`
-      : pairSymbol
-        ? // An LP moved in dollars: its pool is the market row and the two icons.
-          formatActionUsd(usd, { exact: true })
-        : tokenAmountLabel(receipt, symbol, priceOf)
-  return { ...common, amountLabel, ...storedFlow(product, kind, symbol, amountLabel, usd, pairLabel) }
+      : tokenAmount != null
+        ? tokenFigure(tokenAmount, symbol)
+        : formatActionUsd(usd, { exact: true })
+  return { ...common, amountLabel, ...storedFlow(product, kind, symbol, amountLabel, tokenAmount, usd, pairLabel) }
 }
 
 export function swapTransactionToReceiptData(transaction: SwapTransactionRecord): TransactionReceiptData {

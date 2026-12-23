@@ -127,7 +127,7 @@ describe("RecentActivity whole-row navigation", () => {
     expect(view.getByText("Supplied WETH")).toBeInTheDocument()
     expect(view.getByText(/Deposit · 3\.4747 WETH ·/)).toBeInTheDocument()
     // A supply shows an unsigned amount with an out-of-wallet arrow, not a negative figure.
-    expect(view.getByText("$6.7K")).toBeInTheDocument()
+    expect(view.getByText("$6.70K")).toBeInTheDocument()
     expect(view.getByRole("img", { name: "Out of your wallet" })).toHaveAttribute("data-direction", "out")
     expect(view.queryByText("Lend")).not.toBeInTheDocument()
     expect(view.queryByText("Confirmed")).not.toBeInTheDocument()
@@ -330,7 +330,7 @@ describe("RecentActivity rows older than the indexed window", () => {
       </DisplayPreferencesProvider>,
     )
     const view = within(container)
-    expect(view.getByText("$1.0K")).toBeInTheDocument()
+    expect(view.getByText("$1.00K")).toBeInTheDocument()
     expect(view.getByText(/· 2d$/)).toBeInTheDocument()
     expect(view.getByText("1,500 USDC")).toBeInTheDocument()
     expect(view.getByText("Deposit · Oct 3")).toBeInTheDocument()
@@ -435,7 +435,7 @@ describe("RecentActivity amount sign convention (#F2)", () => {
       </DisplayPreferencesProvider>,
     )
     const view = within(container)
-    expect(view.getByText("$1.0M")).toBeInTheDocument()
+    expect(view.getByText("$1.00M")).toBeInTheDocument()
     expect(view.getByRole("img", { name: "Into your wallet" })).toBeInTheDocument()
     expect(view.queryByText(/AVA/)).not.toBeInTheDocument()
   })

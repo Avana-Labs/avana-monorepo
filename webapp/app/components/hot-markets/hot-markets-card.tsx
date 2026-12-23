@@ -151,8 +151,8 @@ function MarketIcon({ symbols, size }: { symbols: readonly string[]; size: RowSi
 /** The rate each kind of market ranks by, as its own page names it: the rows mix four kinds of rate. */
 const HOT_MARKET_RATE_LABELS: Readonly<Record<HotMarketProduct, string>> = {
   loop: "Net APY",
-  borrow: "Fee APR",
-  umbrella: "Reward APR",
+  borrow: "Fee APY",
+  umbrella: "Reward APY",
   lend: "Deposit APY",
 }
 
@@ -174,15 +174,16 @@ function HotMarketRow({ market, size }: { market: HotMarket; size: RowSize }) {
       className={cn(size.row, "transition-colors hover:bg-hover")}
     >
       <MarketIcon symbols={market.iconSymbols ?? []} size={size} />
-      {/* The words never shrink below their width: a long caption ("Récompense de staking") narrows the trend instead
-          of running into it (run 7, French at 1280). */}
-      <div className="min-w-max flex-1 whitespace-nowrap">
-        <div className="text-[14px] text-foreground" data-hot-market-name="">
+      {/* A long caption ("Récompense de staking") narrows the trend first (run 7, French at 1280); only once the trend
+          is gone does it end on an ellipsis, so the APY beside it always shows whole (T10: German "34,8…" was cut at
+          the card's edge when the words could never shrink). */}
+      <div className="min-w-0 flex-auto overflow-hidden whitespace-nowrap">
+        <div className="truncate text-[14px] text-foreground" data-hot-market-name="">
           {market.name}
         </div>
         {/* What the rate is (a Loop's net APY, a pool's fee APR, Umbrella's reward APR, Earn's deposit APY), then the
             market's figure under its own name: a pool's TVL is what is pledged in it (R5#17, R3#9). */}
-        <div className={LIST_CAPTION_CLASS} data-hot-market-caption={caption?.kind ?? "rate"}>
+        <div className={cn("truncate", LIST_CAPTION_CLASS)} data-hot-market-caption={caption?.kind ?? "rate"}>
           {[
             t(HOT_MARKET_RATE_LABELS[market.product]),
             caption?.kind === "price"
@@ -197,7 +198,7 @@ function HotMarketRow({ market, size }: { market: HotMarket; size: RowSize }) {
             .join(" · ")}
         </div>
       </div>
-      <span className="flex min-w-0 shrink justify-end overflow-hidden" data-hot-market-trend-box="">
+      <span className="flex min-w-0 shrink-[1000] justify-end overflow-hidden" data-hot-market-trend-box="">
         <HotMarketTrend series={market.series} up={up} width={TREND_WIDTH} />
       </span>
       <div className="w-16 shrink-0 whitespace-nowrap text-right font-data">

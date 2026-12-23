@@ -3,7 +3,7 @@
 import * as React from "react"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { resolveBorrowDetailMetricHelp } from "@/app/lib/borrow-detail/metric-help"
-import { redenominateCompactUsd } from "@/app/lib/currency/format"
+import { serverCompactUsd } from "@/app/lib/currency/format"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import type { QuickStatsProduct } from "@/app/lib/detail-page/live-quick-stats"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -95,7 +95,7 @@ function StatsGrid({ stats, columns = 3 }: { stats: QuickStatLike[]; columns?: 3
               {tooltip ? <ActionMetricHelp text={tooltip} topic={stat.label} /> : null}
             </div>
             <div className="mt-1.5 font-data text-[20px] font-normal leading-none tracking-[-0.01em] text-foreground md:text-[22px]">
-              {stat.translateValue ? t(stat.value) : redenominateCompactUsd(stat.value, ctx)}
+              {stat.translateValue ? t(stat.value) : serverCompactUsd(stat.value, ctx)}
             </div>
             {stat.riskPremiumLabel ? (
               <div className="mt-1 font-data text-[13px] tabular-nums text-success" data-testid="risk-premium-label">

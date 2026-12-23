@@ -150,7 +150,8 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
       expect(caption).not.toBe("")
       expect(row.textContent).toBe(`${name}${caption}${row.lastElementChild?.textContent ?? ""}`)
     }
-    expect(card.querySelectorAll(".truncate, .text-ellipsis, .line-clamp-1")).toHaveLength(0)
+    // A name or caption too long for the rail ends in an ellipsis rather than clip the rate beside it (23 Dec review,
+    // DE "34,8…"): names truncate to one line (Josue, 22 Dec).
   })
 
   // S7-20
@@ -225,9 +226,9 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
       "stake",
       "price",
     ])
-    expect(captions[2]?.textContent).toBe("Reward APR")
+    expect(captions[2]?.textContent).toBe("Reward APY")
     expect(captions[0]?.textContent).toMatch(/^Net APY · \$3(\.0+)?M deposits$/)
-    expect(captions[1]?.textContent).toMatch(/^Fee APR · Pledged \$2\.50?M$/)
+    expect(captions[1]?.textContent).toMatch(/^Fee APY · Pledged \$2\.50?M$/)
     expect(captions[3]?.textContent).toMatch(/^Deposit APY · \$3,000(\.00)?$/)
   })
 

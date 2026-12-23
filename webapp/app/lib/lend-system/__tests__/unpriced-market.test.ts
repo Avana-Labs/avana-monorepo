@@ -20,12 +20,12 @@ describe("a Lend market without a price", () => {
     expect(market.assetPriceUsd).toBeNaN()
     expect(market.totalSupplied).toBeNaN()
     expect(market.totalSuppliedUsd).toBe(3_000_000)
-    expect(catalogMarketToRow(market).totalSuppliedLabel).toBe("$3.0M")
+    expect(catalogMarketToRow(market).totalSuppliedLabel).toBe("$3.00M")
   })
 
   it("derives token amounts from the price when there is one", () => {
     const market = lendMarketFromSnapshot(snap(3000), 1, 0)
     expect(market.totalSupplied).toBe(1000)
-    expect(catalogMarketToRow(market).availableLiquidityLabel).toBe("$2.0M")
+    expect(catalogMarketToRow(market).availableLiquidityLabel).toBe("$2.00M")
   })
 })

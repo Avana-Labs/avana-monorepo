@@ -70,6 +70,8 @@ export type PointsTransaction = {
   kind: string
   status: string
   amountUsd: number
+  /** The fee the action charged, when its row recorded it. */
+  feeUsd?: number
   at: number
   syntheticTxHash: string
 }
@@ -162,7 +164,8 @@ export function sandboxPointAwards(input: {
     const action = FEE_ACTION_OF[`${tx.product}:${tx.kind}`]
     if (!action) continue
     const rules = { ...DEFAULT_FEE_RULES, memberDiscountBps: discountBpsAt(tx.at, input.sinceMs, input.redemptions) }
-    const feeUsd = (amountUsd * feeBpsFor(rules, action)) / 10_000
+    const feeUsd =
+      typeof tx.feeUsd === "number" && Number.isFinite(tx.feeUsd) ? Math.max(0, tx.feeUsd) : (amountUsd * feeBpsFor(rules, action)) / 10_000
     const entry = feeUsdByHash.get(tx.syntheticTxHash)
     feeUsdByHash.set(tx.syntheticTxHash, { usd: (entry?.usd ?? 0) + feeUsd, at: Math.min(entry?.at ?? tx.at, tx.at) })
   }

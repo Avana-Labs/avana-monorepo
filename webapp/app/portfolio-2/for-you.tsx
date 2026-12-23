@@ -23,6 +23,7 @@ import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import { STAT_VALUE_CLASS } from "@/app/lib/ui/stat-value-size"
 import { Skeleton } from "@/components/ui/skeleton"
+import { FitText } from "@/app/lib/ui/fit-text"
 import { cn } from "@/lib/utils"
 import {
   FOR_YOU_CARD_COUNT,
@@ -93,11 +94,6 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean; wallet: F
 
     if (borrow) {
       const account = borrow.state.accounts[walletId]
-      // Each asset at the APY the Borrow list shows for it (22 Dec review: the card read WETH "2.21% Borrow APR" while
-      // Borrow showed 1.94% APY), from the list's own rows and `borrowApyFigures`.
-      const listApy = new Map(
-        (borrow.borrowableAssets ?? []).map((asset) => [asset.id, borrowApyFigures(asset.borrowApr, asset.riskPremiumAprPct)]),
-      )
       for (const pool of borrow.marketSummaries) {
         const symbols = pool.visuals.map((visual) => visual.symbol)
         const pair = pairName(symbols)
@@ -113,15 +109,18 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean; wallet: F
           // A market the wallet's account cannot be read for offers nothing.
         }
         for (const asset of assets) {
-          // The rate and its green premium, as the Borrow list shows them (review 23 Dec: the card had no "+X%").
-          const rate = listApy.get(asset.id) ?? borrowApyFigures(asset.borrowApr, asset.riskPremiumAprPct)
+          // The asset's base Borrow APY, as the Borrow list shows it (22 Dec review: the card read WETH "2.21% Borrow
+          // APR" beside Borrow's 1.94% APY), and the green "+X%" this pool's collateral adds, as its Borrow action
+          // quotes them. Read from the pool's own row: the list's row for the asset carries a range over its Spoke's
+          // pools and no premium of its own, so a card built from it never had a "+X%" (re-check 23 Dec, P2).
+          const rate = borrowApyFigures(asset.borrowApr, poolPremiumAprPct(asset, pool.riskPremiumBps))
           out.push({
             product: "borrow",
             marketId: pool.id,
             assetId: asset.id,
             name: asset.symbol,
             iconSymbols: [asset.symbol],
-            ratePct: rate.apyPct,
+            ratePct: rate.baseApyPct,
             ...(rate.premiumApyPct > 0 ? { premiumPct: rate.premiumApyPct } : {}),
             tvlUsd: pool.tvlUsd,
             ...(held ? { held } : {}),
@@ -179,9 +178,10 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean; wallet: F
             return holding ? [holding] : []
           })
           .sort((left, right) => right.valueUsd - left.valueUsd)[0]
-        // The card keeps the market's own name ("ETH / USDT", as Hot markets, Loop and Ask AI name it); the wallet's LP
-        // is named only in the reason line ("Your WETH/USDT LP"), 22 Dec review.
-        if (lp) held = { kind: "lp", pair: lp.pair }
+        // The card keeps the market's own name ("ETH/USDT", as Hot markets, Loop and Ask AI name it), and its reason
+        // line names that same pair ("Your ETH/USDT LP"): "Your WETH/USDT LP" under an "ETH/USDT" card read as another
+        // pool (re-check 23 Dec, P2).
+        if (lp) held = { kind: "lp", pair: market.name }
         else if (token) held = { kind: "token", symbol: token.symbol, balance: token.balance }
       }
       out.push({
@@ -207,6 +207,17 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean; wallet: F
   )
 
   return { offers, loading, wallet }
+}
+
+/**
+ * The part of a pool's borrow APR its collateral risk premium adds: the row's own figure where it carries one, else
+ * from the pool's premium (bps of the base rate, the "Premium: 30.00%" of the Borrow list), as the Borrow action reads
+ * it (`borrow-preview-mapper`): the rate is the base × (1 + premium), so the premium is rate × bps / (10,000 + bps).
+ */
+function poolPremiumAprPct(asset: { borrowApr: number; riskPremiumAprPct?: number }, premiumBps: number | undefined): number {
+  if (asset.riskPremiumAprPct != null && Number.isFinite(asset.riskPremiumAprPct)) return asset.riskPremiumAprPct
+  if (premiumBps == null || !Number.isFinite(premiumBps) || !(premiumBps > 0)) return 0
+  return (asset.borrowApr * premiumBps) / (10_000 + premiumBps)
 }
 
 /** The networks whose wallets the faucet funds: Sandbox and the testnets (onboarding opens Sandbox on Sepolia). */
@@ -327,8 +338,15 @@ function OfferIcon({ symbols }: { symbols: readonly string[] }) {
   )
 }
 
-/** The card's words: the reason it suits the wallet, the rate's label, the action it opens and where it goes. */
-type OfferCopy = { reason: string; label: string; action: string; href: string }
+/**
+ * The card's words: the reason it suits the wallet (and its short form, read where the reason would wrap: "59.73 AAVE"
+ * for "You hold 59.73 AAVE"), the rate's label, the action it opens and where it goes.
+ */
+type OfferCopy = { reason: string; shortReason?: string; label: string; action: string; href: string }
+
+function heldAmount(symbol: string, balance: number, showAmounts: boolean): string {
+  return `${showAmounts ? formatTokenAmount(balance, undefined, { display: true }) : "••••"} ${symbol}`
+}
 
 function holdsText(t: (key: string) => string, symbol: string, balance: number, showAmounts: boolean): string {
   return t("You hold {amount} {symbol}")
@@ -346,6 +364,13 @@ function offerCopy(offer: ForYouOffer, t: (key: string) => string, showAmounts: 
         : offer.product === "borrow"
           ? t("Lowest borrow rate")
           : t("Highest APY")
+  // T14: one line at every width; where the sentence would wrap, the card reads the amount or the pair alone.
+  const shortReason =
+    held?.kind === "token"
+      ? heldAmount(held.symbol, held.balance, showAmounts)
+      : held?.kind === "lp"
+        ? `${held.pair} LP`
+        : undefined
   const copy: Record<ForYouProduct, () => Omit<OfferCopy, "reason">> = {
     lend: () => ({
       label: t("Deposit APY"),
@@ -373,7 +398,7 @@ function offerCopy(offer: ForYouOffer, t: (key: string) => string, showAmounts: 
       href: offer.href ?? "/umbrella",
     }),
   }
-  return { ...copy[offer.product](), reason }
+  return { ...copy[offer.product](), reason, ...(shortReason ? { shortReason } : {}) }
 }
 
 /** What a card shows: its figure (a rate, or the action's name) over its label, then the market or token at the foot. */
@@ -445,6 +470,7 @@ function actionView(action: ForYouAction, t: (key: string) => string, showAmount
         reason: action.held
           ? holdsText(t, action.held.symbol, action.held.balance, showAmounts)
           : t("MEV protected"),
+        ...(action.held ? { shortReason: heldAmount(action.held.symbol, action.held.balance, showAmounts) } : {}),
         action: t("Swap"),
         href: "/swap",
       }
@@ -475,7 +501,13 @@ function ForYouCardView({ card, provisional = false }: { card: ForYouCard; provi
   const view = cardView(card, t, showDollarAmounts)
   const heldToken = card.kind === "offer" && card.offer.held?.kind === "token" ? card.offer.held : null
   const reason: ReactNode =
-    provisional && heldToken ? <PendingHoldsText t={t} symbol={heldToken.symbol} /> : view.reason
+    provisional && heldToken ? (
+      <PendingHoldsText t={t} symbol={heldToken.symbol} />
+    ) : view.shortReason ? (
+      <FitText text={view.reason} short={view.shortReason} />
+    ) : (
+      view.reason
+    )
   const ariaLabel =
     card.kind === "offer"
       ? `${view.action} ${view.name}, ${view.figure} ${view.label}`
@@ -487,7 +519,7 @@ function ForYouCardView({ card, provisional = false }: { card: ForYouCard; provi
         <div className={RATE_CLASS} data-for-you-rate="">
           {view.figure}
         </div>
-        <div className="mt-1.5 text-[12px] leading-4 text-muted-foreground">
+        <div className="mt-1.5 whitespace-nowrap text-[12px] leading-4 text-muted-foreground">
           {view.label}
           {view.premium ? (
             <span className="ml-1.5 tabular-nums text-success" data-testid="risk-premium-label">

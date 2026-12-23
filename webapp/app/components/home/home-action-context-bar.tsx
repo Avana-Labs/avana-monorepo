@@ -8,6 +8,7 @@ import { ActionContextSelectorCard } from "@/app/components/action-page/action-c
 import { ActionTokenPairIcon } from "@/app/components/action-page/action-token-icon"
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { lpPickerLabel } from "@/app/lib/lend-system/lp-picker-label"
 import { cn } from "@/lib/utils"
 import { PillChevron, assetPillClass } from "@/app/components/action-page/asset-pill"
 
@@ -38,7 +39,8 @@ export function HomeActionContextBar({
   // is selected yet, show a clear placeholder + $0 instead of a different card.
   const [collateralSymbol, borrowSymbol] = pool ? pool.visuals.map((visual) => visual.symbol) : []
   // A card with no figure (Pledge, whose amount card states the LP) shows no "0" placeholder either, only "Select pool".
-  const valueLabel = pool ? pool.name : showValue ? "0" : ""
+  // The pair as the picker names it (T12: "weETH / WETH" in the picker read "weETH / ETH" here once picked).
+  const valueLabel = pool ? lpPickerLabel({ name: pool.name, venue: pool.venue }).pair : showValue ? "0" : ""
   // A pool with nothing pledged shows no figure: not "$0.00", and no "Nothing pledged yet" line (#18).
   const approxUsdLabel =
     (!showValue && !pool) || (pool && !(pool.collateralUsd > 0)) ? "" : formatActionApproxUsd(pool?.collateralUsd ?? 0)

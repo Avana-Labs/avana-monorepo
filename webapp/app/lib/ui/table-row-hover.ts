@@ -153,6 +153,12 @@ export const TABLE_COLUMN_MIN_PX = {
    */
   amount: 156,
   rate: 100,
+  /**
+   * A rate whose heading is long: Borrow's "Fee APY (24h)", which reads "Gebühren-APY (24 Std.)" or "手续费 APY（24 小时）"
+   * (169px at 13px with its padding). Weighted so it gets that at 1120 while its neighbours keep their English headings
+   * on one line (T10, 23 Dec: it wrapped to two lines in 11 languages).
+   */
+  feeRate: 146,
   ring: 120,
   /** Value over a long sub-line (e.g. wallet value over its P/L). */
   metricWide: 176,
@@ -491,6 +497,7 @@ export const TABLE_COLUMN_PHONE_CLASS: Record<TableColumnKind, string> = {
   identityMarket: "max-md:!w-[204px]",
   amount: "max-md:!w-[136px]",
   rate: "max-md:!w-[104px]",
+  feeRate: "max-md:!w-[116px]",
   ring: "max-md:!w-[124px]",
   actionMore: "max-md:!w-[156px]",
   compact: "max-md:!w-[104px]",

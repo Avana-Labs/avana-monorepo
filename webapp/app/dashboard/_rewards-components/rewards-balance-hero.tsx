@@ -169,7 +169,7 @@ export function PortfolioRewardsCards({
   )
   const claimableCard = (
     <FeeCard
-      label={t("Claimable rewards")}
+      label={t("Redeemable AVA")}
       value={formatPoints(claimableAmount, t("{points} AVA"))}
       hidden={!showDollarAmounts}
       help={t("AVA you can redeem for a temporary fee discount.")}

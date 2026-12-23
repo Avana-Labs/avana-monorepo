@@ -194,7 +194,10 @@ export const SANDBOX_REFERENCE_NOTE =
  * Sepolia's Spokes were quoted as "4.90% APR" while Borrow showed 5.02% APY with a green "+X%" (23 Dec deep dive).
  */
 export const MARKET_RATES_NOTE =
-  "Quote every rate exactly as given, with two decimals and the unit named here. Borrow rows are one Spoke each: name the Spoke, give its borrowApyPct as the borrow APY (never an APR) and, when riskPremiumPct is there, the risk premium beside it (\"5.02% APY + 0.51% risk premium\"); riskPremiumMinPct and riskPremiumMaxPct are the premium's range when it depends on the collateral pledged (\"5.02% APY plus a risk premium of 0.51% to 2.54%, depending on the collateral\"); borrowedUsd is how much is borrowed and drawCapUsd its draw cap (say \"draw cap\"). For the cheapest place to borrow, give the row with the lowest borrow APY. Earn rows give supplyApyPct as the deposit APY (say \"deposit APY\", never \"supply APY\"), with riskPremiumPct, when there, as the risk premium share of it (\"2.84% deposit APY, of which +0.50% is risk premium\"). Loop rows give netApyPct, the Net APY at targetLeverage (state both, as \"83.10% at 2.55×\"), and borrowApyPct, the base borrow APY, with riskPremiumPct as the risk premium beside it: call it the borrow APY, never an APR. A collateral row (an LP market, or a Borrow row with a collateral field) is borrowing against that LP: maxLtvPct is its Max LTV, liquidationThresholdPct its liquidation threshold, lpFeeAprPct the LP's fee APR, and each borrowRates entry (or the row itself) is what borrowing that asset against it costs, borrowApyPct with riskPremiumPct beside it. Never say a premium or rate is missing when its field is there."
+  "Quote every rate exactly as given, with two decimals and the unit named here. Borrow rows are one Spoke each: name the Spoke, give its borrowApyPct as the borrow APY (never an APY) and, when riskPremiumPct is there, the risk premium beside it (\"5.02% APY + 0.51% risk premium\"); riskPremiumMinPct and riskPremiumMaxPct are the premium's range when it depends on the collateral pledged (\"5.02% APY plus a risk premium of 0.51% to 2.54%, depending on the collateral\"); borrowedUsd is how much is borrowed and drawCapUsd its draw cap (say \"draw cap\"). For the cheapest place to borrow, give the row with the lowest borrow APY. Earn rows give supplyApyPct as the deposit APY (say \"deposit APY\", never \"supply APY\"), with riskPremiumPct, when there, as the risk premium added on top of it (\"2.37% deposit APY plus a +0.55% risk premium\"). Always open the reply with at least one sentence that answers the question, even when a card or table is shown. Loop rows give netApyPct, the Net APY at targetLeverage (state both, as \"83.10% at 2.55×\"), and borrowApyPct, the base borrow APY, with riskPremiumPct as the risk premium beside it: call it the borrow APY, never an APY. A collateral row (an LP market, or a Borrow row with a collateral field) is borrowing against that LP: maxLtvPct is its Max LTV, liquidationThresholdPct its liquidation threshold, lpFeeApyPct the LP's fee APY, and each borrowRates entry (or the row itself) is what borrowing that asset against it costs, borrowApyPct with riskPremiumPct beside it. Never say a premium or rate is missing when its field is there."
+
+/** Whether a question asks what something pays or costs. */
+export const asksRates = (prompt: string): boolean => /\b(apy|apr|rates?|cost|premium|yield|earns?)\b/i.test(prompt)
 
 export function scopeMarketReference<T>(payload: T, prompt: string): T {
   if (!payload || typeof payload !== "object") return payload
@@ -227,7 +230,7 @@ export function compactMarketContext(payload: unknown) {
         const { slug, name, symbol, venueLabel, supplyApyPct, borrowAprPct, tvlUsd, utilizationPct, maxLtvPct } =
           entry as Record<string, unknown>
         // A collateral row's Max LTV and liquidation threshold, its premium and each asset it borrows at its own rate.
-        const { liquidationThresholdPct, borrowRates, collateral, lpFeeAprPct } = entry as Record<string, unknown>
+        const { liquidationThresholdPct, borrowRates, collateral, lpFeeApyPct } = entry as Record<string, unknown>
         const { kind, borrowedUsd, drawCapUsd, availableUsd, suppliedUsd, maxLeverage } = entry as Record<string, unknown>
         // A Loop row's net APY, the leverage it is quoted at and its borrow APY; a Borrow row's borrow APY and risk
         // premium, the Borrow page's figures (lib/askAI/sandboxSnapshot.ts).
@@ -249,7 +252,7 @@ export function compactMarketContext(payload: unknown) {
           utilizationPct,
           maxLtvPct,
           liquidationThresholdPct,
-          ...(sandbox ? { collateral } : { borrowRates, lpFeeAprPct }),
+          ...(sandbox ? { collateral } : { borrowRates, lpFeeApyPct }),
         }
       })
     : []
@@ -948,6 +951,17 @@ export const generateTurn = internalAction({
             modelContext: { data: prefetched.modelContext, avanaDocs: docs.text.slice(0, 4_000) },
             sources: [...(prefetched.sources ?? []), ...(docs.sources as AskAISource[])],
           }
+      }
+      // A question about the wallet's position that also asks a rate ("what does borrowing against my LP cost?") was
+      // answered "I don't have a Borrow APY": the markets' own rows ride along (a named token's rate from the docs too).
+      if (prefetched && prefetched.toolName !== "search_markets" && (["position", "risk", "borrow_simulation"].includes(route.intent) || (prefetched.toolName === "search_avana_knowledge" && /\b(usdc|usdt|gho|dai|weth|eth|wbtc|cbbtc)\b/i.test(turn.prompt))) && asksRates(turn.prompt)) {
+        const markets = await ctx.runQuery(internal.askAITools.searchMarketsForTurn, { turnId: turn.turnId, query: turn.prompt, limit: 5 })
+        prefetched = {
+          ...prefetched,
+          modelContext: { data: prefetched.modelContext, markets: compactMarketContext(markets) },
+          extraResults: [...(prefetched.extraResults ?? []), { kind: "market" as const, payload: markets }],
+          guidance: [prefetched.guidance, `markets holds Avana's rows. ${MARKET_RATES_NOTE}`].filter(Boolean).join(" "),
+        }
       }
       const result = await turnAgent.streamText<typeof turnTools>(
         ctx,

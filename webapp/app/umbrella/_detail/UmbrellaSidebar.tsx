@@ -359,6 +359,9 @@ export function UmbrellaSidebar({
         : []
   // A cooldown started while one runs starts the clock again for the whole stake: say from when to when (SM-9).
   const restarts = tab === "cooldown" && canCooldown && status === "cooling" && position
+  // A cooldown that replaces a running one says so on its button: "Cooldown 5,000 GHO" read as a second cooldown
+  // beside the 2,500 already cooling (23 Dec review).
+  const actionVerb = restarts ? "Restart cooldown" : title
   const cooldownEnds = restarts
     ? {
         before: chainDate(BigInt(position.cooldown.endOfCooldown)),
@@ -374,7 +377,7 @@ export function UmbrellaSidebar({
     amountUsd: amountUsd ?? undefined,
     amountUsdLabel: formatUsd(amountUsd),
     // A cooldown moves nothing and earns nothing new: no rate line on its tab.
-    rateLabel: tab === "claim" ? "Claim total" : tab === "cooldown" ? "" : "Reward APR",
+    rateLabel: tab === "claim" ? "Claim total" : tab === "cooldown" ? "" : "Reward APY",
     rateValue: tab === "claim" ? formatUsd(claimValue) : tab === "cooldown" ? "" : formatPct(market.rewardApr),
     marketLabel: "Covered reserve",
     marketValue: `${market.symbol} Hub Reserve`,
@@ -554,7 +557,7 @@ export function UmbrellaSidebar({
         title={`Review ${title.toLowerCase()}`}
         hideHeader
         preview={preview}
-        primaryLabel={title}
+        primaryLabel={actionVerb}
         onPrimary={() => void submit()}
         onSecondary={() => setReview(false)}
         // A wallet that moved to another chain after opening the review can't sign here.
@@ -567,7 +570,7 @@ export function UmbrellaSidebar({
     ) : (
       <ActionConfigureStage
         stage="configure"
-        verb={title}
+        verb={actionVerb}
         inputLabel={title}
         amount={displayAmount}
         onAmountChange={(value) => {

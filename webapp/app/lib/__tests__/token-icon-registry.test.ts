@@ -20,7 +20,7 @@ describe("token icon registry guardrail", () => {
 
   it("every registered icon points at an /asset-icons png", () => {
     for (const meta of allTokenIconMetas()) {
-      if (meta.iconUrl === undefined) continue // intentional letter-fallback entry (e.g. MOG)
+      if (meta.iconUrl === undefined) continue // intentional letter-fallback entry (none today)
       expect(meta.iconUrl).toMatch(/^\/asset-icons\/[a-z0-9-]+\.png$/)
     }
   })

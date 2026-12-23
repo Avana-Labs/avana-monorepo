@@ -3,7 +3,7 @@
 import { cn } from "@/lib/utils"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useCurrency } from "@/app/lib/currency/use-currency"
-import { formatDate, formatPercent } from "@/app/lib/format"
+import { fixedDigits, formatDate, formatPercent } from "@/app/lib/format"
 import { formatHealthFactor } from "@/app/lib/data/borrow-domain"
 import { RiskLevelPill, SectionCard } from "@/app/borrow/_detail/ui"
 import { ActionCard, ActionMetricsBlock } from "@/app/components/action-page/action-metrics"
@@ -54,7 +54,7 @@ const COPY = {
   asset: "Asset",
   weight: "Weight",
   value: "Value",
-  feeApr: "7d fee APR",
+  feeApr: "7d fee APY",
   range: "Range",
   inRange: "in range",
   outOfRange: "out of range",
@@ -152,7 +152,7 @@ function Widget({ widget, ...fmt }: { widget: AskAiWidget } & Fmt) {
         { id: "max-borrow", label: COPY.maxBorrow, value: money(c.maxDebtUsd) },
         ...c.atHfTargets.map((target) => ({
           id: `hf-target-${target.healthFactor}`,
-          label: `${t(COPY.borrowableAtHf)} ${target.healthFactor.toFixed(1)}`,
+          label: `${t(COPY.borrowableAtHf)} ${fixedDigits(target.healthFactor, 2)}`,
           value: money(target.borrowableUsd),
         })),
       ]

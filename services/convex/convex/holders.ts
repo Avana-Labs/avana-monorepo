@@ -33,6 +33,8 @@ export type HolderScope = (typeof HOLDER_SCOPES)[number];
 const MAX_LIMIT = 100;
 /** Holders a scope over several reserves reads in full, to count a wallet in two of them once. */
 export const COUNT_SCAN = 2_000;
+/** The most candidate accounts looked up for their wallet on one read. */
+const MAX_NAMED = 200;
 /** Most holders one reserve gives a ranking over several reserves. */
 const MERGE_SCAN = 1_000;
 
@@ -187,7 +189,8 @@ export async function topHolders(ctx: QueryCtx, a: { chainId: number; scope: Hol
     const amount = (_: number, shares: bigint) => sharesToDrawn(shares, index);
     const { rows, complete } = await candidates(ctx, a.chainId, [r], totals, need, (i, s) => Number(amount(i, s)));
     const totalAmount = totals[0] ? amount(0, BigInt(totals[0].shares)) : 0n;
-    return withWallets(ctx, a.chainId, [r], rankHolders(heldInputs(rows, amount), { decimals: reserve.decimals, priceUsd8: reserve.debtPrice, ...page, leverage: false, totals: { holders: holderCount(rows, complete, totals), amount: totalAmount } }));
+    const by = await walletNames(ctx, a.chainId, [r], rows);
+    return rankHolders(heldInputs(rows, amount).map((x) => ({ ...x, holder: by.name(x.holder) })), { decimals: reserve.decimals, priceUsd8: reserve.debtPrice, ...page, leverage: false, totals: { holders: -by.merged + holderCount(rows, complete, totals), amount: totalAmount } });
   }
 
   const market = own(await ctx.db.query("markets").withIndex("by_slug", (q) => q.eq("slug", a.slug)).collect());
@@ -201,15 +204,16 @@ export async function topHolders(ctx: QueryCtx, a: { chainId: number; scope: Hol
     const units = bands.map((b, i) => collateralUnits(totals[i]!, b));
     const usd = (i: number, shares: bigint) => usdOf(units[i]!(shares), bands[i]!.vaultDecimals, bands[i]!.acceptedPrice);
     const { rows, complete } = await candidates(ctx, a.chainId, reserves, totals, need, usd);
+    const by = await walletNames(ctx, a.chainId, reserves, rows);
     const pledgers: LoopHolderInput[] = [...rows.entries()].map(([holder, at]) => ({
-      holder,
+      holder: by.name(holder),
       collateralUsd: at.reduce((s, h, i) => s + (h ? usd(i, BigInt(h.shares)) : 0), 0),
       debtUsd: 0,
       lastActivityAt: Math.max(0, ...at.map((h) => h?.lastActivityAt ?? 0)),
     }));
     const totalUsd = totals.reduce((s, t, i) => s + (t ? usd(i, BigInt(t.shares)) : 0), 0);
-    const ranked = rankLoopers(pledgers, { ...page, totals: { holders: holderCount(rows, complete, totals), usd: totalUsd } });
-    return withWallets(ctx, a.chainId, reserves, { ...ranked, rows: ranked.rows.map((r) => ({ ...r, leverage: null, debtUsd: null })) });
+    const ranked = rankLoopers(pledgers, { ...page, totals: { holders: holderCount(rows, complete, totals) - by.merged, usd: totalUsd } });
+    return { ...ranked, rows: ranked.rows.map((r) => ({ ...r, leverage: null, debtUsd: null })) };
   }
 
   // A Loop page covers its pool's band markets (Full range and Custom range), each with its own vault token: every
@@ -230,18 +234,21 @@ export async function topHolders(ctx: QueryCtx, a: { chainId: number; scope: Hol
     at,
   }));
   // Debt and leverage only for the page's wallets: each of their accounts on a band, by its own debt.
+  const by = await walletNames(ctx, a.chainId, reserves, rows);
+  const walletUsd = new Map<string, number>();
+  for (const x of inputs) walletUsd.set(by.name(x.holder), (walletUsd.get(by.name(x.holder)) ?? 0) + x.usd);
   const shown = new Set(
-    inputs
-      .filter((x) => x.usd > 0)
-      .sort((x, y) => y.usd - x.usd || x.holder.localeCompare(y.holder))
+    [...walletUsd.entries()]
+      .filter(([, total]) => total > 0)
+      .sort(([x, a1], [y, b1]) => b1 - a1 || x.localeCompare(y))
       .slice(page.offset, need)
-      .map((x) => x.holder),
+      .map(([wallet]) => wallet),
   );
   const loopers: LoopHolderInput[] = [];
   for (const x of inputs) {
     let debtUsd = 0;
     let lastActivityAt = Math.max(0, ...x.at.map((h) => h?.lastActivityAt ?? 0));
-    if (shown.has(x.holder)) {
+    if (shown.has(by.name(x.holder))) {
       for (let i = 0; i < bands.length; i++) {
         if (!x.at[i]) continue;
         const band = bands[i]!;
@@ -257,16 +264,21 @@ export async function topHolders(ctx: QueryCtx, a: { chainId: number; scope: Hol
         }
       }
     }
-    loopers.push({ holder: x.holder, collateralUsd: x.usd, debtUsd, lastActivityAt });
+    loopers.push({ holder: by.name(x.holder), collateralUsd: x.usd, debtUsd, lastActivityAt });
   }
   const totalUsd = totals.reduce((s, t, i) => s + (t ? usd(i, BigInt(t.shares)) : 0), 0);
-  return withWallets(ctx, a.chainId, reserves, rankLoopers(loopers, { ...page, totals: { holders: holderCount(rows, complete, totals), usd: totalUsd } }));
+  return rankLoopers(loopers, { ...page, totals: { holders: holderCount(rows, complete, totals) - by.merged, usd: totalUsd } });
 }
 
-/** A CDP page's rows by wallet, as its Activity names them (lib/proxyWallets.ts): a proxy with no stored account too. */
-async function withWallets(ctx: QueryCtx, chainId: number, reserves: readonly ReserveSide[], result: TopHolders): Promise<TopHolders> {
-  const wallets = await holderWallets(ctx, chainId, reserves, result.rows.map((r) => r.address));
-  return wallets.size === 0 ? result : { ...result, rows: result.rows.map((r) => ({ ...r, address: wallets.get(r.address) ?? r.address })) };
+/**
+ * The wallet behind each candidate account of a CDP page, as its Activity names it (lib/proxyWallets.ts). Applied
+ * before ranking, so a wallet with an account per band is one row; `merged` is how many accounts that folded away.
+ */
+async function walletNames(ctx: QueryCtx, chainId: number, reserves: readonly ReserveSide[], rows: Map<string, unknown>): Promise<{ name: (holder: string) => string; merged: number }> {
+  const holders = [...rows.keys()];
+  const wallets = await holderWallets(ctx, chainId, reserves, holders.slice(0, MAX_NAMED));
+  const name = (holder: string) => wallets.get(holder) ?? holder;
+  return { name, merged: holders.length - new Set(holders.map(name)).size };
 }
 
 export const top = query({

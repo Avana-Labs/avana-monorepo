@@ -3,9 +3,11 @@ import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 import {
-  apyCurve,
   borrowAprAtUtilization,
+  borrowApyAtUtilization,
+  borrowApyModel,
   borrowDeltaUsdToUtilization,
+  buildBorrowApyCurve,
   buildBorrowInterestRateCurve,
   buildPercentAxisTicks,
   probeInterestRateModel,
@@ -48,21 +50,28 @@ describe("interest-rate-curve", () => {
     expect(curve.yTicks.at(-1)).toBe(curve.maxApr)
   })
 
-  // R2#3: the chart draws, labels and hovers one unit, APY, as the rates beside it.
-  it("apyCurve turns the whole curve and its axis into APY", () => {
-    const curve = buildBorrowInterestRateCurve(70, 4, {
-      optimalUtilizationPct: 80,
-      slopeBelowOptimalPct: 4,
-      slopeAboveOptimalPct: 60,
-      baseBorrowRatePct: 0.5,
-    })
-    const apy = apyCurve(curve)
-    expect(apy.points).toHaveLength(curve.points.length)
-    apy.points.forEach((point, index) => expect(point.apr).toBeCloseTo(aprToApyPct(curve.points[index]!.apr), 10))
-    expect(apy.baseApr).toBeCloseTo(aprToApyPct(curve.baseApr), 10)
-    // 64.5% APR is 90.5% APY: the axis grows to hold it.
-    expect(apy.maxApr).toBeGreaterThanOrEqual(aprToApyPct(64.5))
-    expect(apy.yTicks.at(-1)).toBe(apy.maxApr)
+  // R2#3 / B7: the chart, the hover and the card's four figures in one unit, APY, and the figures add up.
+  it("borrowApyModel quotes base and slopes in APY that add up to the current Borrow APY", () => {
+    const irm90 = { optimalUtilizationPct: 90, slopeBelowOptimalPct: 4, slopeAboveOptimalPct: 60, baseBorrowRatePct: 0 }
+    // The reviewed GHO card: Hub at 35.24%, paying 6.787% APR = 7.02% APY.
+    const currentApr = Math.log(1.0536) * 100 + 4 * (35.24 / 90)
+    const anchor = { utilization: 35.24, apr: currentApr }
+    const model = borrowApyModel(irm90, anchor)
+    const currentApy = Math.round(aprToApyPct(currentApr) * 100) / 100
+    expect(currentApy).toBeCloseTo(7.02, 2)
+    expect(model.baseApyPct + model.slopeBelowOptimalApyPct * (35.24 / 90)).toBeCloseTo(currentApy, 9)
+    // The slopes are APY, not the 4% / 60% APR.
+    expect(model.slopeBelowOptimalApyPct).toBeGreaterThan(4)
+    expect(model.slopeAboveOptimalApyPct).toBeGreaterThan(60)
+    const curve = buildBorrowApyCurve(35.24, model)
+    expect(curve.baseApr).toBeCloseTo(model.baseApyPct, 9)
+    expect(curve.points.find((p) => p.utilization === 90)!.apr).toBeCloseTo(model.baseApyPct + model.slopeBelowOptimalApyPct, 9)
+    expect(curve.points.find((p) => p.utilization === 100)!.apr).toBeCloseTo(
+      model.baseApyPct + model.slopeBelowOptimalApyPct + model.slopeAboveOptimalApyPct,
+      9,
+    )
+    expect(borrowApyAtUtilization(35.24, model)).toBeCloseTo(currentApy, 9)
+    expect(curve.yTicks.at(-1)).toBe(curve.maxApr)
   })
 
   // C1: the curve must be anchored to the rate actually paid — the curve value AT the
@@ -76,7 +85,7 @@ describe("interest-rate-curve", () => {
     baseBorrowRatePct: 0.5,
   }
 
-  it("anchors the curve so curve(currentUtilization) === paid APR even when base param disagrees", () => {
+  it("anchors the curve so curve(currentUtilization) === paid APY even when base param disagrees", () => {
     // Unanchored, apr(50) would be 0.5 + 4·(50/80) = 3.0 — but the engine charges 8.0.
     const paidApr = 8
     const curve = buildBorrowInterestRateCurve(50, paidApr, irm)
@@ -87,7 +96,7 @@ describe("interest-rate-curve", () => {
     expect(curve.points.find((p) => p.utilization === 100)!.apr).toBeGreaterThan(paidApr)
   })
 
-  it("holds the anchor for a flat, utilization-independent paid APR at any utilization", () => {
+  it("holds the anchor for a flat, utilization-independent paid APY at any utilization", () => {
     for (const [util, paidApr] of [
       [20, 6.2],
       [64, 8],
@@ -98,14 +107,14 @@ describe("interest-rate-curve", () => {
     }
   })
 
-  it("exposes the anchored base APR (curve value at 0% util) for the displayed base-rate row", () => {
+  it("exposes the anchored base APY (curve value at 0% util) for the displayed base-rate row", () => {
     const paidApr = 8
     const curve = buildBorrowInterestRateCurve(50, paidApr, irm)
     expect(curve.baseApr).toBeCloseTo(curve.points.find((p) => p.utilization === 0)!.apr, 6)
     expect(curve.baseApr).toBeGreaterThanOrEqual(0)
   })
 
-  it("matches Aave two-slope APR at a known point when base is not re-anchored", () => {
+  it("matches Aave two-slope APY at a known point when base is not re-anchored", () => {
     // Base 0.25, U*=80, S1=4, S2=60 → at 45.5%: 0.25 + 4*(45.5/80) = 2.525
     expect(
       borrowAprAtUtilization(45.5, {
@@ -125,7 +134,7 @@ describe("interest-rate-curve", () => {
     expect(borrowDeltaUsdToUtilization(50, borrowedUsd, suppliedUsd)).toBeLessThan(0)
   })
 
-  it("probeInterestRateModel returns anchored APR and matching borrow delta", () => {
+  it("probeInterestRateModel returns anchored APY and matching borrow delta", () => {
     const anchor = { utilization: 50, apr: 8 }
     const { borrowedUsd, suppliedUsd } = resolveMarketLiquidityUsd({
       utilizationPct: 50,
@@ -139,6 +148,7 @@ describe("interest-rate-curve", () => {
       suppliedUsd,
     })
     expect(probe.borrowAprPct).toBeCloseTo(8, 6)
+    expect(probe.borrowApyPct).toBeCloseTo(Math.round(aprToApyPct(8) * 100) / 100, 9)
     expect(probe.borrowDeltaUsd).toBeCloseTo(0, 4)
   })
 })
@@ -150,7 +160,7 @@ describe("InterestRateModelCard SVG IRM", () => {
       "utf8",
     )
     expect(source).toMatch(/InterestRateModelChart/)
-    expect(source).toMatch(/buildBorrowInterestRateCurve/)
+    expect(source).toMatch(/buildBorrowApyCurve/)
     expect(source).toMatch(/probeInterestRateModel/)
     expect(source).not.toMatch(/const Y_TICKS = \[0, 5, 10\]/)
     expect(source).not.toMatch(/HTMLCanvasElement/)

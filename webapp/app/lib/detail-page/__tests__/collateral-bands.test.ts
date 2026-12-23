@@ -97,6 +97,18 @@ describe("collateral bands", () => {
     expect(band).toMatchObject({ positions: 3, tvlUsd: 42, priceInside: false })
   })
 
+  // B17: a Uniswap v2 LP is full range only, so its pool shows no Custom range.
+  it("lists only the Full range of a Uniswap v2 pool", () => {
+    const bands = buildCollateralBands(
+      [
+        doc({ integrationKind: "uniswap-v2" }),
+        doc({ marketId: "8", slug: "v2-full", kind: "full-range", bandLower: -887272, bandUpper: 887272, integrationKind: "uniswap-v2" }),
+      ],
+      { chainId: 1, pool: POOL },
+    )
+    expect(bands.map((band) => band.kind)).toEqual(["full"])
+  })
+
   it("puts the price inside a full range even when the pool's tick is not reported", () => {
     const [full, custom] = buildCollateralBands(
       [doc({ marketId: "8", kind: "full-range", bandLower: -887272, bandUpper: 887272 }), doc({})],

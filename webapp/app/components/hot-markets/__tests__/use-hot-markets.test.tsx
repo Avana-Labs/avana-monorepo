@@ -140,14 +140,14 @@ describe("useHotMarkets on a chain", () => {
   })
 
   // S7-93: on a test network the rail shows the lists' own figures (lib/market-fixtures), with a line that ends on them.
-  it("shows the test network's fee APR and a line that ends on it, in APY order", async () => {
+  it("shows the test network's fee APY and a line that ends on it, in APY order", async () => {
     vi.stubEnv("NEXT_PUBLIC_MARKET_FIXTURES", "on")
     try {
       const { result } = renderHook(() => useHotMarkets())
       await act(async () => {})
       await act(async () => {})
       const borrow = result.current.markets.find((entry) => entry.product === "borrow")
-      expect(borrow?.apyPct).toBeCloseTo(fixtureFeeAprPct(11155111, "WETH", "USDC")!, 9)
+      expect(borrow?.apyPct).toBeCloseTo(Math.expm1(fixtureFeeAprPct(11155111, "WETH", "USDC")! / 100) * 100, 9)
       expect(borrow?.series?.at(-1)).toBeCloseTo(borrow!.apyPct, 9)
       const apys = result.current.markets.map((entry) => entry.apyPct)
       expect([...apys].sort((a, b) => b - a)).toEqual(apys)
@@ -156,11 +156,11 @@ describe("useHotMarkets on a chain", () => {
     }
   })
 
-  it("shows the chain's own fee APR with the switch off", async () => {
+  it("shows the chain's own fee APY with the switch off", async () => {
     const { result } = renderHook(() => useHotMarkets())
     await act(async () => {})
     await act(async () => {})
-    expect(result.current.markets.find((entry) => entry.product === "borrow")?.apyPct).toBe(14.2)
+    expect(result.current.markets.find((entry) => entry.product === "borrow")?.apyPct).toBeCloseTo(Math.expm1(0.142) * 100, 10)
   })
 })
 

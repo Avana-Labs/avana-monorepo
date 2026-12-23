@@ -151,7 +151,7 @@ function tradeMetrics(preview: LoopTransactionPreview, t: Translate): ActionMetr
     metricValue("buying", t("Buying"), formatActionAmount(trade.bought, trade.boughtSymbol, 6)),
     metricValue(
       "rate",
-      t("Rate"),
+      t("Exchange rate"),
       `1 ${trade.soldSymbol} = ${formatTokenAmount(trade.rate, trade.boughtSymbol)}`,
     ),
     metricValue(
@@ -286,7 +286,8 @@ export function mapLoopPreviewToActionUi(
       formatActionRatioPercent(preview.before.netApy),
       formatActionRatioPercent(preview.after.netApy),
     ),
-    metricValue("hf", t("Projected health factor"), formatActionHealthFactor(healthAfter), hfTone(healthAfter)),
+    // The number itself rides with the label: the bar never reads "3,15" (German) back as 315 (23 Dec review).
+    { ...metricValue("hf", t("Projected health factor"), formatActionHealthFactor(healthAfter), hfTone(healthAfter)), rawAfter: healthAfter },
     ...loopSwapCostRows(preview, t),
     ...[
       metricBeforeAfter(
@@ -328,7 +329,7 @@ export function mapLoopPreviewToActionUi(
         formatActionUsd(equity(preview.before) * preview.before.netApy),
         formatActionUsd(equity(preview.after) * preview.after.netApy),
       ),
-      metricValue("swap-fee-apr", t("Swap fee APR"), formatActionRatioPercent(preview.rates.swapFeeApr)),
+      metricValue("swap-fee-apr", t("Swap fee APY"), formatActionRatioPercent(preview.rates.swapFeeApr)),
       // The Loop's borrow cost is an APY (`LoopMarket.debt.borrowApy`), the rate its Net APY is built on (F5). Shown as
       // every Borrow APY is: the base rate, and right under it, in green, what the market's collateral risk adds (the
       // Hub's APR × (1 + risk)); the two add up to the rate Net APY uses (22 Dec QA).
@@ -476,13 +477,16 @@ export function mapLoopDeleveragePreviewToActionUi(
         formatActionRatioPercent(preview.before.netApy),
         formatActionRatioPercent(preview.after.netApy),
       ),
-      metricBeforeAfter(
-        "hf",
-        t("Health factor"),
-        formatActionHealthFactor(hfNumber(preview.before.healthFactor)),
-        formatActionHealthFactor(healthAfter),
-        hfTone(healthAfter),
-      ),
+      {
+        ...metricBeforeAfter(
+          "hf",
+          t("Health factor"),
+          formatActionHealthFactor(hfNumber(preview.before.healthFactor)),
+          formatActionHealthFactor(healthAfter),
+          hfTone(healthAfter),
+        ),
+        rawAfter: healthAfter,
+      },
       ...loopSwapCostRows(preview, t),
       ...[
         metricBeforeAfter(
@@ -517,7 +521,13 @@ export function mapLoopDeleveragePreviewToActionUi(
           }
         : null,
     blockedReason: preview.allowed ? null : (messages.validationErrors[0] ?? t("Action unavailable")),
-    blockedCta: preview.allowed ? null : loopBlockedCta(t, preview.validationErrors[0]),
+    // A repay too small to move the leverage is a small amount: "Select new leverage" named a control the
+    // deleverage card does not show (23 Dec review).
+    blockedCta: preview.allowed
+      ? null
+      : /leverage (above|below) the position/i.test(preview.validationErrors[0] ?? "")
+        ? t("Amount too small")
+        : loopBlockedCta(t, preview.validationErrors[0]),
     validationErrors: messages.validationErrors,
     ...(preview.walletSteps ? { walletSteps: preview.walletSteps } : {}),
     warnings: messages.warnings,

@@ -193,9 +193,10 @@ export type BorrowableAsset = {
   riskPremiumAprPct?: number
   /**
    * With no market picked: the "+X%" range across the Spoke's collaterals (APY points), shown in place of one figure
-   * (`borrowablePremiumLabel`); `borrowApr` is then the base rate.
+   * (`borrowablePremiumLabel`), null when no collateral adds a premium; `borrowApr` is then the base rate. Absent on a
+   * row for one market, and on a row whose range is not known.
    */
-  riskPremiumRange?: PremiumApyRange
+  riskPremiumRange?: PremiumApyRange | null
 }
 
 export const BORROWABLE_CATEGORIES: { id: BorrowableAssetCategory; label: string; dotClass: string }[] = [
@@ -297,8 +298,19 @@ export function riskPremiumRangeLabel(range: PremiumApyRange | null | undefined)
  * its Spoke's collaterals. The list, search and Ask AI read a borrowable's premium through this.
  */
 export function borrowablePremiumLabel(asset: Pick<BorrowableAsset, "borrowApr" | "riskPremiumAprPct" | "riskPremiumRange">): string | null {
-  if (asset.riskPremiumRange) return riskPremiumRangeLabel(asset.riskPremiumRange)
+  if (asset.riskPremiumRange !== undefined) return riskPremiumRangeLabel(asset.riskPremiumRange)
   return riskPremiumLabel(borrowApyFigures(asset.borrowApr, asset.riskPremiumAprPct).premiumApyPct)
+}
+
+/**
+ * The green label of a row on the Borrowable list, where no collateral is picked: the range across the Spoke's
+ * collaterals, null when none adds a premium, and `undefined` while the range is not known. The list then shows a
+ * placeholder, never one weighted figure: a list row cached by an older build carried a debt-weighted premium and no
+ * range, and Sepolia's first load read "+1.97%" where the asset page read "+1.83–2.20%" (R1#H1, 23 Dec).
+ */
+export function borrowableListPremiumLabel(asset: Pick<BorrowableAsset, "riskPremiumRange">): string | null | undefined {
+  if (asset.riskPremiumRange === undefined) return undefined
+  return riskPremiumRangeLabel(asset.riskPremiumRange)
 }
 
 /** A borrow rate (an on-chain APR) as the APY the app quotes, rounded to the cent shown. */
@@ -313,8 +325,9 @@ export function formatCompactUsd(usdValue: number): string {
   // Compact on magnitude; the sign is reattached (outside the symbol) by withCurrencySymbol.
   const abs = Math.abs(value)
   if (!getCompactNumbers()) return formatUsdExact(usdValue)
-  const unit = compactUnit(abs, 1)
-  if (unit) return withCurrencySymbol(value, `${formatNumber(abs / unit.divisor, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}${unit.suffix}`)
+  // Two decimals, as every compact figure on the app ("$47.82M", "$7.40M"; F3, 23 Dec review).
+  const unit = compactUnit(abs, 2)
+  if (unit) return withCurrencySymbol(value, `${formatNumber(abs / unit.divisor, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${unit.suffix}`)
   return formatUsdExact(usdValue)
 }
 
@@ -391,6 +404,13 @@ export function borrowSectionTitle(label: string): string {
   if (!name) return label
   return /\bLPs?$/i.test(name) ? name : `${name} LPs`
 }
+
+/**
+ * A CDP Spoke's name as Borrow writes it. The listing names the Spokes of the pools whose hook sets their fee after the
+ * Loop product ("Uniswap v4 Loop Stable"), which says nothing on Borrow; what tells such a pool from the plain pool of
+ * the same pair is its fee: "Uniswap v4 Dynamic Stable". Every surface that names such a Spoke reads it so (B13).
+ */
+export const borrowSpokeName = (name: string): string => name.trim().replace(/\bLoop\b/, "Dynamic")
 
 /** The Spoke descriptor of a row. Only the fields the list renders are known; the rest stay neutral. */
 export function spokeForRow(row: Pick<BorrowPoolRow, "spoke" | "spokeLabel" | "dexId" | "ltv">): BorrowSpoke {

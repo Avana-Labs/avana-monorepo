@@ -2,6 +2,7 @@ import type { ActionMetricTone } from "./contracts"
 import {
   HEALTH_BANDS,
   healthFactorBand,
+  healthFactorOfRow as healthFactorOfRowImpl,
   parseHealthFactorValue as parseHealthFactorValueImpl,
 } from "@/app/lib/health/health-factor-bands"
 
@@ -11,11 +12,14 @@ export function isHealthFactorMetric(label: string, id?: string) {
 }
 
 /**
- * Tone for a formatted "after" HF string. No value / ∞ / — read as positive
- * (nothing to warn about yet); otherwise defer to the shared band scale so the
- * thresholds match every other surface.
+ * Tone for a health factor after the action. No value / ∞ / — read as positive (nothing to warn about yet); otherwise
+ * defer to the shared band scale so the thresholds match every other surface. `rawAfter` is the number the label was
+ * written from (ActionMetricRow.rawAfter): with it the label is not read back at all.
  */
-export function healthFactorToneFromAfter(after: string | undefined): ActionMetricTone {
+export function healthFactorToneFromAfter(after: string | undefined, rawAfter?: number | null): ActionMetricTone {
+  if (typeof rawAfter === "number" && !Number.isNaN(rawAfter)) {
+    return Number.isFinite(rawAfter) ? healthFactorBand(rawAfter).tone : "positive"
+  }
   if (!after || after === "∞" || after === "—") return "positive"
   const value = parseHealthFactorValueImpl(after)
   if (value == null) return "default"
@@ -27,9 +31,10 @@ export function resolveMetricTone(
   tone: ActionMetricTone | undefined,
   after?: string,
   id?: string,
+  rawAfter?: number | null,
 ): ActionMetricTone {
   if (isHealthFactorMetric(label, id)) {
-    return healthFactorToneFromAfter(after) ?? tone ?? "default"
+    return healthFactorToneFromAfter(after, rawAfter) ?? tone ?? "default"
   }
   return tone ?? "default"
 }
@@ -45,6 +50,7 @@ export const HF_ZONES = HEALTH_BANDS.map((band) => ({
 }))
 
 export const parseHealthFactorValue = parseHealthFactorValueImpl
+export const healthFactorOfRow = healthFactorOfRowImpl
 
 export function healthFactorStatusLabel(value: number | null) {
   const band = healthFactorBand(value)

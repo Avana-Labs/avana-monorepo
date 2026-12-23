@@ -113,7 +113,7 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(rows).toHaveLength(3)
     expect(rows[0]).toHaveTextContent("WETH / USDC")
     // Fee APR moved into the card.
-    expect(rows[0]).not.toHaveTextContent("Fee APR")
+    expect(rows[0]).not.toHaveTextContent("Fee APY")
   })
 
   // Exactly two lines, never cut: the pair alone, then the venue's logo and the pool's kind.
@@ -137,7 +137,7 @@ describe("Portfolio 2 Borrow tab", () => {
   it("captions the collateral with what is left to borrow under its collateral factor", () => {
     renderBorrowTab()
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
-    const caption = within(row).getByText("$3,868 available")
+    const caption = within(row).getByText("$3,868.00 available")
     expect(caption.className).not.toContain("truncate")
     expect(within(row).getByText("$18,240.00")).toBeTruthy()
     expect(within(row).getByText("$8,900.00")).toBeTruthy()
@@ -186,7 +186,7 @@ describe("Portfolio 2 Borrow tab", () => {
   })
 
   // $18,240 collateral, 70% collateral factor, 80% liquidation threshold, $8,900 GHO debt at 5%, 10% fee APR.
-  it("fills the card: health, collateral factor, used, fee and borrow APR, the bar and the year's sentence", () => {
+  it("fills the card: health, collateral factor, used, fee and borrow APY, the bar and the year's sentence", () => {
     renderBorrowTab()
     fireEvent.click(screen.getAllByTestId("portfolio2-account-row")[0]!)
     const card = screen.getByTestId("portfolio2-lp-card")
@@ -194,8 +194,8 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(cell("Health").textContent).toBe("1.74Watch")
     expect(cell("Max LTV").textContent).toBe("70%")
     // $8,900 of the $12,768 limit: 69.7%.
-    expect(cell("Used").textContent).toBe("$8,90069.7%")
-    expect(cell("Fee APR").textContent).toBe("+10.00%")
+    expect(cell("Used").textContent).toBe("$8,900.0069.7%")
+    expect(cell("Fee APY").textContent).toBe("+10.00%")
     // The rate as the APY every page quotes (22 Dec QA): 5% APR compounds to 5.13%; the sentence stays on the APR.
     expect(cell("Borrow APY").textContent).toBe("\u22125.13%")
     // The bar runs to the 80% threshold: debt is 48.8% of the collateral, 60.99% of the scale; the tick at 70/80.
@@ -207,12 +207,12 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(card).toHaveTextContent("Liquidation at 80%")
     // $18,240 × 10% = $1,824 earned, $8,900 × 5% = $445 paid: net 7.56% of the collateral.
     expect(within(card).getByTestId("portfolio2-lp-summary").textContent).toBe(
-      "Each year you earn $1,824 in fees and pay $445.00 in interest: net +7.56% on your collateral.",
+      "Each year you earn $1,824.00 in fees and pay $445.00 in interest: net +7.56% on your collateral.",
     )
   })
 
   // $8,900 at 5% is $445 a year, $1.22 a day; the three debts ($15,900) add $795 a year, $2.18 a day.
-  it("counts each debt and the total up live at the borrow APR, with today's interest under the debt as a cost", () => {
+  it("counts each debt and the total up live at the borrow APY, with today's interest under the debt as a cost", () => {
     vi.useFakeTimers({ now: new Date(2026, 11, 22, 12, 0, 0), toFake: ["Date", "requestAnimationFrame", "cancelAnimationFrame"] })
     try {
       renderBorrowTab()
@@ -233,7 +233,7 @@ describe("Portfolio 2 Borrow tab", () => {
     }
   })
 
-  it("greys an account's quoted borrow APR and drops the interest from its sentence when it owes nothing", () => {
+  it("greys an account's quoted borrow APY and drops the interest from its sentence when it owes nothing", () => {
     const groups = groupBorrowAccountsBySpoke([supply("c", 18_240, Infinity, 0)], [], (id) => placements[id])
     groups[0]!.accounts[0]!.quoteBorrowAprPct = 4.85
     render(
@@ -248,7 +248,7 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(borrowApr.querySelector("span")!.className).toContain("text-muted-foreground")
     expect(within(card).getByText("Health").closest("div")!.textContent).toContain("Safe")
     expect(within(card).getByTestId("portfolio2-lp-summary").textContent).toBe(
-      "Each year you earn $1,824 in fees, with no interest to pay.",
+      "Each year you earn $1,824.00 in fees, with no interest to pay.",
     )
     expect(within(card).queryByRole("link", { name: "Repay" })).toBeNull()
   })

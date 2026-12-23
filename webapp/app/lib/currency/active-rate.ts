@@ -79,8 +79,8 @@ export function withCurrencySymbol(value: number, formattedAbs: string): string 
   // Any non-zero digit, in any locale's separators ("0,00" in German is zero; Number() would read NaN).
   const negative = value < 0 && /[1-9]/.test(formattedAbs)
   const text = `${negative ? "-" : ""}${active.symbol}${formattedAbs}`
-  // Arabic: "-$5" held left to right, never "$5-" (locale-digits bidiFigure; inlined, as that module reads this one).
-  return negative && getActiveLocale().startsWith("ar") ? `\u2066${text}\u2069` : text
+  // Arabic: held left to right, never "$5-" or "7.4M$" (locale-digits bidiFigure; inlined, as that module reads this one).
+  return getActiveLocale().startsWith("ar") ? `\u2066${text}\u2069` : text
 }
 
 /**

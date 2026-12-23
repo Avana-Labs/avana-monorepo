@@ -17,6 +17,11 @@ const MAX_LTV_ALIASES = new Set(["collateral factor", "max ltv", "ltv", "cf"])
  * A parameter name as the page shows it: the liquidation bonus and the Max LTV under their one names, any other name as
  * reported.
  */
+/** A pool page's name for its cap. */
+function pledgeName(name: string, set: GovernanceParameterSet): string {
+  return set === "collateral" && /^(deposit capacity|supply cap)$/i.test(name.trim()) ? "Pledge capacity" : name
+}
+
 export function canonicalParameterName(name: string): string {
   const key = name.trim().toLowerCase()
   if (LIQUIDATION_BONUS_ALIASES.has(key)) return LIQUIDATION_BONUS_LABEL
@@ -62,7 +67,8 @@ const LEND_RISK_PARAMETERS = [
   },
 ] as const
 
-export const RISK_PARAMETER_LABELS = LEND_RISK_PARAMETERS.map((spec) => spec.label)
+/** The labels a pool page shows: its cap is what can be pledged. */
+export const RISK_PARAMETER_LABELS = LEND_RISK_PARAMETERS.map((spec) => (spec.label === "Deposit capacity" ? "Pledge capacity" : spec.label))
 
 /**
  * A Borrow asset page's own parameters: what borrowing the asset is bound by (its borrow cap and the Hub's reserve
@@ -161,7 +167,11 @@ export function normalizeGovernanceParameters(
   }
 
   const specs: readonly ParameterSpec[] = set === "asset" ? ASSET_RISK_PARAMETERS : LEND_RISK_PARAMETERS
-  const parameters = specs.map((spec) => pickParameter(spec, byId, byLabel))
+  // A pool page's cap is what can be pledged: "Pledge capacity", never "Deposit capacity" (23 Dec review, repeat).
+  const pledge = set === "collateral"
+  const parameters = specs
+    .map((spec) => pickParameter(spec, byId, byLabel))
+    .map((parameter) => (pledge && parameter.label === "Deposit capacity" ? { ...parameter, label: "Pledge capacity", description: "Maximum total pledged collateral allowed before the cap is reached" } : parameter))
 
   // The rich governance changelog (services/convex `parameterChanges`):
   // real previous → current transitions with source/executor/category. This is the
@@ -169,7 +179,7 @@ export function normalizeGovernanceParameters(
   const fromGovernance =
     about.governanceParameters?.changelog
       .filter((entry) => !isIrmLabel(entry.parameter))
-      .map((entry) => ({ ...entry, parameter: canonicalParameterName(entry.parameter) })) ?? []
+      .map((entry) => ({ ...entry, parameter: pledgeName(canonicalParameterName(entry.parameter), set) })) ?? []
 
   // Last-resort fallback: the thin `about.history` timeline (title + description only,
   // no real transitions). Used when no rich changelog was seeded.

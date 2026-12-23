@@ -18,7 +18,7 @@ const preview: ActionPreviewUi = {
   allowed: true,
   amountLabel: "100 USDC",
   amountUsdLabel: "≈ $100.00",
-  rateLabel: "Borrow APR",
+  rateLabel: "Borrow APY",
   rateValue: "5.20%",
   marketLabel: "Market",
   marketValue: "USDC · Core",

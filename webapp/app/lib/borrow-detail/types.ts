@@ -458,6 +458,8 @@ export type AssetDetail = {
     slopeBelowOptimalPct: number
     slopeAboveOptimalPct: number
     baseBorrowRatePct: number
+    /** The Hub's idle liquidity (USD), so the card's "Borrow amount to reach" reads the Hub's figures, as its axis does. */
+    hubLiquidityUsd?: number
   }
   /** Convex-backed hero chart feed (Supplied). Set only by the Convex detail builder;
    * the hero falls back to the local feed when absent. */

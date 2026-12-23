@@ -67,7 +67,7 @@ import {
 const isLendCategory = (value: string) => LEND_MARKET_OPTIONS.some((option) => option.id === value)
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { RevealSentinel, useProgressiveReveal } from "@/app/lib/ui/use-progressive-reveal"
-import { localizeFigureLabel, serverCompactUsd } from "@/app/lib/currency/format"
+import { formatCompactCurrency, localizeFigureLabel, serverCompactUsd } from "@/app/lib/currency/format"
 import { iconPassThroughLoader, sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 import { NAV_FORWARD } from "@/app/components/page-transition"
 import { MorphPart, morphIcon, useMorphSource } from "@/app/components/morph"
@@ -88,6 +88,8 @@ type AssetRow = LendPageData["assetGroups"][number]["rows"][number] & {
   totalDepositsLabel?: string
   totalDepositsSecondaryLabel?: string
   totalDepositsSortValue?: number
+  totalDepositsTokens?: number
+  availableLiquidityTokens?: number
   utilizationLabel?: string
   utilizationValue?: number
   availableLiquidityLabel?: string
@@ -179,9 +181,11 @@ export function rowTokenAmounts(
     | "availableLiquidityPrimary"
     | "availableLiquidityValue"
     | "availableLiquiditySortValue"
+    | "totalDepositsTokens"
+    | "availableLiquidityTokens"
   >,
   shownPriceUsd: number | undefined,
-): { deposits: string; available: string } {
+): { deposits: string; available: string; depositsUsd?: number; availableUsd?: number } {
   const deposits = row.totalDepositsLabel ?? row.totalDepositsPrimary
   const available = row.availableLiquidityLabel ?? row.availableLiquidityPrimary
   const repriced =
@@ -191,6 +195,15 @@ export function rowTokenAmounts(
     row.unitPriceUsd !== undefined &&
     shownPriceUsd !== row.unitPriceUsd
   if (!repriced) return { deposits, available }
+  // The chain's token amounts, valued at the shown price: the detail page's figure (23 Dec: list $898.3K, page $896.63K).
+  if (Number.isFinite(row.totalDepositsTokens) && Number.isFinite(row.availableLiquidityTokens)) {
+    return {
+      deposits,
+      available,
+      depositsUsd: row.totalDepositsTokens! * shownPriceUsd,
+      availableUsd: row.availableLiquidityTokens! * shownPriceUsd,
+    }
+  }
   const depositsUsd = row.totalDepositsSortValue ?? row.totalDepositsValue
   const availableUsd = row.availableLiquiditySortValue ?? row.availableLiquidityValue
   return {
@@ -228,8 +241,13 @@ function AssetRowView({
   const wallet = useDetailWalletBalances()
   const marketId = "marketId" in row && typeof row.marketId === "string" ? row.marketId : row.symbol.toLowerCase()
   const detailHref = row.href ?? `/earn/assets/${marketId}`
-  const depositsUsd = serverCompactUsd(row.totalDepositsSecondaryLabel ?? row.totalDepositsSecondary, ctx)
   const amounts = useRowTokenAmounts(row)
+  const depositsUsd =
+    amounts.depositsUsd !== undefined ? formatCompactCurrency(amounts.depositsUsd, ctx) : serverCompactUsd(row.totalDepositsSecondaryLabel ?? row.totalDepositsSecondary, ctx)
+  const availableUsdLabel =
+    amounts.availableUsd !== undefined
+      ? formatCompactCurrency(amounts.availableUsd, ctx)
+      : serverCompactUsd(row.availableLiquiditySecondaryLabel ?? row.availableLiquiditySecondary, ctx)
   // The green "+X%" under the APY: the part of it borrowers' collateral risk premiums pay (hidden at none).
   const premiumLabel = riskPremiumLabel(row.riskPremiumApyPct)
   const premium = premiumLabel ? (
@@ -316,7 +334,7 @@ function AssetRowView({
               {premium}
             </>
           ) : phoneFigure === "available" ? (
-            serverCompactUsd(row.availableLiquiditySecondaryLabel ?? row.availableLiquiditySecondary, ctx)
+            availableUsdLabel
           ) : (
             depositsUsd
           )
@@ -347,7 +365,7 @@ function AssetRowView({
     <td className={cn(TABLE_CELL_PADDING, LEND_TABLE_LAYOUT.cell.available, TABLE_ROW_HOVER_BG)}>
       <div className={TABLE_CELL_NUMERIC}>{localizeFigureLabel(amounts.available)}</div>
       <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>
-        {serverCompactUsd(row.availableLiquiditySecondaryLabel ?? row.availableLiquiditySecondary, ctx)}
+        {availableUsdLabel}
       </div>
     </td>
 

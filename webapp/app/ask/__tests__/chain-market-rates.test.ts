@@ -3,6 +3,7 @@ import { emptyBorrowSystemState, mergeConvexMarketSnapshots, type ConvexMarketSn
 import { selectBorrowableAssets } from "@/app/lib/borrow-system/selectors"
 import { borrowApyFigures } from "@/app/lib/borrow-market-rows"
 import { lendMarketFromSnapshot } from "@/app/lib/lend-system/market-hydration"
+import { earnMarketApyFigures } from "@/app/lib/lend-system/earn-apy"
 import { withPageRates } from "@/convex/lib/askAI/marketRates"
 import { chainMarketRows } from "../sandbox-market-rows"
 
@@ -95,7 +96,7 @@ describe("the market rows a Sepolia tab sends Ask AI", () => {
   beforeEach(() => vi.stubEnv("NEXT_PUBLIC_MARKET_FIXTURES", "on"))
   afterEach(() => vi.unstubAllEnvs())
 
-  it("quote each Spoke at the Borrow list's APY and premium range, and each Hub at the Earn page's APY, never an APR", async () => {
+  it("quote each Spoke at the Borrow list's APY and premium range, and each Hub at the Earn page's APY, never an APY", async () => {
     const list = listFor(SEPOLIA)
     const rows = await chainMarketRows("What does it cost to borrow USDT?", { list: async () => list, loops: async () => [] })
     const { assets } = borrowList(list)
@@ -110,7 +111,8 @@ describe("the market rows a Sepolia tab sends Ask AI", () => {
 
     const earn = rows.find((row) => row.kind === "earn")!
     const page = lendMarketFromSnapshot(lendRow(SEPOLIA, "USDT") as never, 0, 0)
-    expect(earn.supplyApyPct).toBeCloseTo(page.supplyApy * 100, 10)
+    // The Earn headline: the base Deposit APY, the premium on top (owner, 23 Dec).
+    expect(earn.supplyApyPct).toBe(earnMarketApyFigures(page).baseApyPct)
     expect(earn.utilizationPct).toBeCloseTo(page.utilization * 100, 10)
   })
 

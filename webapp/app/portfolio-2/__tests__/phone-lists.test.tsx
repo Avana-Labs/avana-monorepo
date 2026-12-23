@@ -151,11 +151,11 @@ describe("Available to pledge", () => {
     const rows = within(section).getAllByTestId("portfolio2-wallet-pool")
     expect(rows).toHaveLength(2)
     expect(rows[0]!.textContent).toContain("$7,272.73")
-    expect(rows[0]!.textContent).toContain("of $10,000")
+    expect(rows[0]!.textContent).toContain("of $10,000.00")
     const href = within(rows[0]!).getByRole("link").getAttribute("href")!
     expect(href).toContain("/actions/borrow/supply?market=p1")
     expect(decodeURIComponent(href)).toContain("return=/portfolio?tab=borrow")
-    expect(section.textContent).toContain("Borrow up to $11,573")
+    expect(section.textContent).toContain("Borrow up to $11,572.73")
     // The list says what to do next: no empty note over it.
     expect(screen.queryByText(/No borrow accounts yet/)).toBeNull()
   })
@@ -219,7 +219,7 @@ describe("Available to loop on a phone", () => {
     const rows = screen.getAllByTestId("portfolio2-loop-available")
     expect(rows[0]!.textContent).toContain("USDC / WETH")
     expect(rows[0]!.textContent).not.toContain("GHO")
-    expect(rows[0]!.textContent).toContain("$13,022 available · at 5.10×")
+    expect(rows[0]!.textContent).toContain("$13,022.00 available · at 5.10×")
     expect(within(rows[0]!).getByText("+16.20%").className).toContain("text-success")
     const loss = within(rows[1]!).getByText("−11.38%")
     expect(loss.className).toContain("rose")

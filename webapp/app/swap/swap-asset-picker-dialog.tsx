@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { Wallet, X } from "@/app/components/icons"
 import { SwapAssetIcon } from "@/app/swap/swap-asset-icon"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
@@ -46,6 +46,8 @@ export function SwapAssetPickerDialog({
     return { amount, usd: Number.isFinite(usd) ? usd : 0 }
   }
   const [query, setQuery] = useState("")
+  const search = useRef<HTMLInputElement>(null)
+  const opener = useRef<HTMLElement | null>(null)
   const needle = query.trim().toLowerCase()
   // A chain lists the tokens its swap contracts can route; the Sandbox swaps every one.
   const contracts = useSwapContracts()
@@ -100,7 +102,18 @@ export function SwapAssetPickerDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* Josue (21 Dec): 380 px, so the value column sits near the names; the list fits its rows up to the cap. */}
-      <DialogContent className="flex max-h-[min(700px,calc(100dvh-64px))] w-[calc(100vw-24px)] max-w-[380px] flex-col gap-0 overflow-hidden rounded-radius-xl border-border bg-background p-0 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:rounded-radius-xl">
+      <DialogContent
+        // The search field takes the keyboard on open; closing gives it back to the token pill that opened the list.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          opener.current = document.activeElement as HTMLElement | null
+          search.current?.focus()
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          opener.current?.focus()
+        }}
+        className="flex max-h-[min(700px,calc(100dvh-64px))] w-[calc(100vw-24px)] max-w-[380px] flex-col gap-0 overflow-hidden rounded-radius-xl border-border bg-background p-0 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:rounded-radius-xl">
         <div className="flex items-center justify-between px-4 pb-3 pt-4">
           <DialogTitle className="text-[17px] font-medium leading-6 text-foreground">{t("Select a token")}</DialogTitle>
           <button
@@ -115,6 +128,7 @@ export function SwapAssetPickerDialog({
         <DialogDescription className="sr-only">{t(title)}</DialogDescription>
         <div className="px-4 pb-2">
           <input
+            ref={search}
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}

@@ -100,7 +100,7 @@ describe("mapWalletActivityRows", () => {
         status: "confirmed",
         amountUsd: 1500,
         primaryLabel: "USDC",
-        secondaryLabel: "1,500 USDC",
+        secondaryLabel: "1,500.00 USDC",
         txHash: "0xabc",
         marketId: "usdc-core",
       },
@@ -122,8 +122,8 @@ describe("mapWalletActivityRows", () => {
       MARKETS,
     )
     expect(rows.map((r) => [r.kind, r.amountUsd, r.tokenAmountLabel])).toEqual([
-      ["supply", undefined, "1,500 USDC"],
-      ["borrow", undefined, "250 USDC"],
+      ["supply", undefined, "1,500.00 USDC"],
+      ["borrow", undefined, "250.00 USDC"],
       ["repay", undefined, undefined],
     ])
     expect(rows.every((r) => !("amountUsd" in r))).toBe(true)

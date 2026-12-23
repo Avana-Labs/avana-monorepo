@@ -1,6 +1,7 @@
 import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio/types"
 import { formatBorrowLpSymbolLabel } from "@/app/lib/borrow-system/market-labels"
 import { formatActivityTokenAmount } from "@/app/lib/currency/format"
+import { plainFigure } from "@/app/lib/currency/locale-digits"
 
 /**
  * The wallet's indexed activity (services/convex `wallet.activity.listForWallet`, the last 30 days, then the older
@@ -48,7 +49,7 @@ const LEND_KINDS: Record<string, PortfolioActivityRow["kind"]> = { supply: "supp
 
 /** "1,234.5 USDC" → 1234.5. */
 function tokenAmount(label: string | undefined): number {
-  const value = Number((label ?? "").split(" ")[0]?.replace(/,/g, ""))
+  const value = Number(plainFigure((label ?? "").split(" ")[0] ?? ""))
   return Number.isFinite(value) ? value : 0
 }
 

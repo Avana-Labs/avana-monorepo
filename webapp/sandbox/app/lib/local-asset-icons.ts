@@ -36,6 +36,7 @@ const LOCAL_ASSET_ICON_SLUGS: Record<string, string> = {
   DEGEN: "degen",
   BRETT: "brett",
   WELL: "well",
+  MOG: "mog",
   "USD+": "usd-plus",
   POLYGON: "polygon",
   MATIC: "polygon",

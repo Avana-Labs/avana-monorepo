@@ -7,7 +7,7 @@ const FIGURES: SandboxSnapshotInput["figures"] = {
   suppliedUsd: 7_300,
   suppliedApyPct: 3.9,
   borrowedUsd: 4_000,
-  borrowedCaption: "GHO · 6.1% APR",
+  borrowedCaption: "GHO · 6.1% APY",
   lowestHealthFactor: 1.62,
   lowestHealthWhere: "Uniswap v3",
   availableToBorrowUsd: 1_500,

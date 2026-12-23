@@ -18,6 +18,7 @@ import { usePricesLive } from "./use-live-prices"
 import { usePortfolioBorrow } from "./use-portfolio-borrow"
 import { useSteadyFigures } from "./use-steady-figures"
 import { useUnpledgedPools } from "./unpledged-pools"
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 
 /**
  * The Portfolio's data and its hero figures (net value, supplied, borrowed, lowest health factor...), read once so the
@@ -71,7 +72,7 @@ export function usePortfolioFigures(walletId: string | null | undefined) {
       suppliedApyPct: lendMetrics.totalSuppliedUsd > 0 ? lendMetrics.netApyPct : null,
       borrowedUsd,
       borrowedCaption:
-        symbols.length > 0 ? `${symbols.slice(0, 2).join(", ")} · ${formatApy(weightedApr)} APR` : null,
+        symbols.length > 0 ? `${symbols.slice(0, 2).join(", ")} · ${formatApy(aprToApyPct(weightedApr))} APY` : null,
       lowestHealthFactor: loopIsLowest ? loopHf : borrowHf,
       lowestHealthWhere: loopIsLowest
         ? `${loopKindLabel(riskyLoop!.market)} · ${riskyLoop!.market.pairLabel}`

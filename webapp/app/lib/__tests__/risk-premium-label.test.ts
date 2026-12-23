@@ -40,7 +40,7 @@ describe("riskPremiumLabel", () => {
     expect(riskPremiumLabel(null)).toBeNull()
   })
 
-  it("a Loop's is the APY of the Hub APR × (1 + risk) less the APY of the Hub APR", () => {
+  it("a Loop's is the APY of the Hub APY × (1 + risk) less the APY of the Hub APY", () => {
     const hubAprPct = 4.6853
     const borrowApy = aprToApyPct(hubAprPct * 1.12) / 100
     expect(loopRiskPremiumLabel(borrowApy, 1_200)).toBe(riskPremiumLabel(aprToApyPct(hubAprPct * 1.12) - aprToApyPct(hubAprPct)))

@@ -1,6 +1,7 @@
 import { aaveAdapterAbi, aaveV4SpokeAbi, lpVaultAbi } from "@avana/protocol/abis"
 import { erc20Abi, type Address, type PublicClient } from "viem"
 import { NATIVE_TOKEN, type ActionMarket, type DecodedAction, type TokenSource } from "./decode-action"
+import { shortAddress } from "@/app/lib/short-address"
 
 /**
  * Turns a decoded action's addresses into what the receipt shows: each token's symbol and decimals, and the market's
@@ -27,9 +28,7 @@ export type ReceiptReader = Pick<PublicClient, "readContract">
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
-export function shortAddress(address: string) {
-  return `${address.slice(0, 6)}…${address.slice(-4)}`
-}
+export { shortAddress }
 
 export async function resolveAction(
   action: DecodedAction,

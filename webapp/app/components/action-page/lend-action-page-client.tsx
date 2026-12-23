@@ -44,7 +44,6 @@ import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { formatLendMarketDropdownSublabel, formatLendMarketValueLabel } from "@/app/lib/lend-system/market-labels"
 import {
   formatActionAmount,
-  formatActionFeeSummary,
   formatActionUsd,
 } from "@/app/lib/action-system/formatters"
 import { isConfigureVisibleStage, isSubmittingStage, reviewStageTitle } from "@/app/lib/action-system/stage-machine"
@@ -271,7 +270,8 @@ export function LendActionPageClient({
         balanceValue: "0",
         maxAmount: 0,
         metrics: [],
-        platformFeeLabel: formatActionFeeSummary("withdraw", 0),
+        // Nothing to withdraw: no fee line (P12).
+        platformFeeLabel: "",
         risk: null,
         blockedReason: t("No deposited position found for this market."),
         validationErrors: [t("No deposited position found for this market.")],
@@ -317,6 +317,7 @@ export function LendActionPageClient({
             accrualSinceMs,
             liveAccrual: true,
             supplyApy: market.supplyApy,
+            riskPremiumApy: market.riskPremiumApy,
           })
     const intent = session.createIntent(action)
     const spendable =
@@ -382,7 +383,7 @@ export function LendActionPageClient({
       ? getWalletBalanceForLendMarket(session.state, walletId, market)
       : (position?.currentSuppliedAmount ?? 0)
   }, [kind, market, position, session.state, walletId])
-  const spendableBalanceLabel = kind === "deposit" ? "Balance" : "Deposited"
+  const spendableBalanceLabel = kind === "deposit" ? "Wallet balance" : "Deposited"
   const spendableBalanceValue = market ? formatActionAmount(spendableBalanceAmount, market.asset.symbol, 4) : undefined
 
   // Max fills the relevant balance: wallet balance for deposit, max withdrawable
@@ -467,6 +468,7 @@ export function LendActionPageClient({
               accrualSinceMs,
               liveAccrual: true,
               supplyApy: market.supplyApy,
+              riskPremiumApy: market.riskPremiumApy,
             })
 
       // Sandbox actions are simulated in this tab and keep the paced wallet and processing stages.

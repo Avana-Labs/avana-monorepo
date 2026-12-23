@@ -6,7 +6,7 @@ import { describe, expect, test } from "vitest"
 import { marketRowScore, marketsForQuestion } from "../../convex/askAITools"
 
 describe("marketRowScore", () => {
-  test("puts a USDC row with a borrow APR ahead of supply-only USDC rows for a borrow question", () => {
+  test("puts a USDC row with a borrow APY ahead of supply-only USDC rows for a borrow question", () => {
     const supplyOnly = { symbol: "USDC" }
     const withBorrow = { symbol: "USDC", borrowAprPct: 5.22 }
     const pool = { symbol: "USDC / USDT" }

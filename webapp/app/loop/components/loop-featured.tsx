@@ -88,6 +88,7 @@ function FeaturedLoopCard({
   eager,
   index,
   interactive,
+  layout = "rail",
 }: {
   market: LoopFeaturedMarket
   hover: HoverState | null
@@ -97,6 +98,8 @@ function FeaturedLoopCard({
   index: number
   /** False on the carousel's hidden second copy: its card stays clickable but leaves the tab order. */
   interactive: boolean
+  /** The desktop grid's card fills its column; the rail's card keeps the carousel's own width. */
+  layout?: "rail" | "grid"
 }) {
   const { t } = useTranslation()
   const graph = useMemo(() => graphOf(market.series.values), [market.series.values])
@@ -124,7 +127,11 @@ function FeaturedLoopCard({
           tooltipLeft: Math.max(84, Math.min(bounds.width - 84, event.clientX - bounds.left)),
         })
       }}
-      className={cn(HIGHLIGHT_CARD_CLASS, "h-[176px] w-[var(--whole-card-w,min(372px,calc(100vw-2rem)))] snap-start")}
+      className={cn(
+        HIGHLIGHT_CARD_CLASS,
+        "h-[176px]",
+        layout === "grid" ? "w-full min-w-0" : "w-[var(--whole-card-w,min(372px,calc(100vw-2rem)))] snap-start",
+      )}
     >
       <div className="absolute left-6 right-6 top-6 z-10 flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
@@ -191,6 +198,9 @@ export function featuredCarouselSeconds(cardCount: number): number {
   return Math.max(38, cardCount * (38 / 3))
 }
 
+/** The desktop grid shows this many featured loops, the count of Borrow's Trending cards. */
+export const LOOP_FEATURED_GRID_CARDS = 3
+
 export function LoopFeatured({ markets }: { markets: readonly LoopFeaturedMarket[] }) {
   const { t } = useTranslation()
   const [hover, setHover] = useState<HoverState | null>(null)
@@ -203,7 +213,8 @@ export function LoopFeatured({ markets }: { markets: readonly LoopFeaturedMarket
         <h2 className={SECTION_TITLE_CLASS}>
           {t("Featured")}
         </h2>
-        <div className="flex items-center gap-2.5">
+        {/* From 1024 up the cards sit in a grid, whole: no arrows and no sideways movement (Borrow's Trending rule). */}
+        <div className="flex items-center gap-2.5 lg:hidden">
           <CarouselArrowButtons
             canPrev
             canNext
@@ -214,7 +225,30 @@ export function LoopFeatured({ markets }: { markets: readonly LoopFeaturedMarket
           />
         </div>
       </div>
-      <div data-testid="loop-featured-rail" className={MOBILE_EDGE_RAIL_CLASS} onMouseLeave={() => setHover(null)}>
+      <div
+        data-testid="loop-featured-grid"
+        className="hidden gap-3 lg:grid lg:grid-cols-3"
+        onMouseLeave={() => setHover(null)}
+      >
+        {markets.slice(0, LOOP_FEATURED_GRID_CARDS).map((market, index) => (
+          <FeaturedLoopCard
+            key={market.marketId}
+            market={market}
+            hover={hover}
+            onHover={setHover}
+            onLeave={() => setHover(null)}
+            eager
+            index={index}
+            interactive
+            layout="grid"
+          />
+        ))}
+      </div>
+      <div
+        data-testid="loop-featured-rail"
+        className={cn(MOBILE_EDGE_RAIL_CLASS, "lg:hidden")}
+        onMouseLeave={() => setHover(null)}
+      >
         <HighlightCarousel
           ref={carouselRef}
           syncKey="loop-featured"

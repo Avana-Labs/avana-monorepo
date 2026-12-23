@@ -63,7 +63,7 @@ describe("DetailTransactionTable", () => {
     expect(screen.getAllByRole("columnheader", { name: "USD" })).toHaveLength(2)
     expect(screen.getByText("1,200.00 USDC")).toBeInTheDocument()
     // The USD column's figure, and the phone figure column's (C49), which shows the value first.
-    expect(screen.getAllByText("$1.2K")).toHaveLength(2)
+    expect(screen.getAllByText("$1.20K")).toHaveLength(2)
     expect(screen.getAllByRole("img", { name: "USDC" }).length).toBeGreaterThanOrEqual(1)
   })
 
@@ -186,7 +186,7 @@ describe("DetailTransactionTable on phones and narrow columns (M23)", () => {
     expect(classesOf(phoneHeader)).toEqual(expect.arrayContaining(["sm:hidden", "max-sm:rounded-r-lg", "text-right"]))
 
     // The value first, right-aligned; the menu switches every row to the time, the amount or the wallet.
-    expect(phone!.textContent).toBe("$1.2K")
+    expect(phone!.textContent).toBe("$1.20K")
     const trigger = phoneHeader!.querySelector("[data-testid=phone-figure-menu]")!
     expect(trigger.textContent).toBe("USD")
     openPickerMenu(trigger)

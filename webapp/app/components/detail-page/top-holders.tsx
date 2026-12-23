@@ -1,5 +1,6 @@
 "use client"
 
+import { shortAddress } from "@/app/lib/short-address"
 import { fixedDigits, formatMultiple } from "@/app/lib/format"
 import { useMemo, useState } from "react"
 import { TablePager, useTablePagination } from "@/app/components/table-pager"
@@ -107,10 +108,6 @@ const PHONE_FIGURE_COL = "w-[48%] sm:hidden"
 
 /** The figures a phone's menu can show for a holder. */
 type HolderPhoneFigure = "share" | "amount" | "value" | "activity"
-
-function shortAddress(address: string): string {
-  return address.length > 12 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address
-}
 
 /** The holder's latest activity as a relative time in the viewer's language ("3d ago"), like the Activity table. */
 function ago(seconds: number, nowMs: number, language: LanguageCode): string {

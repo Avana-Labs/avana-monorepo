@@ -92,7 +92,7 @@ const options = {
 describe("loop preview mappers", () => {
   const preview = loopPreviewFixture()
 
-  it("warns when looping lowers Net APY below the unlevered fee APR", () => {
+  it("warns when looping lowers Net APY below the unlevered fee APY", () => {
     // USDC / USDT at 1.1x: 0.79% at 1x falls to 0.34% because the borrow APR is above the fee APR.
     const lowering = loopPreviewFixture({
       rates: { swapFeeApr: 0.0079, borrowApy: 0.0529 },
@@ -344,7 +344,7 @@ describe("loop preview mappers", () => {
       "LTV",
       "Selling",
       "Buying",
-      "Rate",
+      "Exchange rate",
       "Price difference",
     ])
     expect(ui.amountLabel).toBe("1.50× USDC / USDT")

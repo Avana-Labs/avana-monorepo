@@ -88,7 +88,7 @@ it("previews a guest swap at oracle prices without loading a wallet session", as
   const cta = screen.getByTestId("action-footer-primary")
   expect(cta).toHaveTextContent("Connect wallet")
   // A guest has no wallet: no balance line, never "Balance: 0".
-  expect(screen.queryByText(/Balance:/)).toBeNull()
+  expect(screen.queryByText(/balance:/i)).toBeNull()
   expect(cta).toHaveAttribute("href", "/portfolio")
   fireEvent.click(screen.getByRole("button", { name: /^Buy asset/ }))
   const picker = await screen.findByRole("dialog")
@@ -161,7 +161,7 @@ it("fills Max with the ETH balance less the gas reserve, as /swap does", () => {
       </SwapSessionContext.Provider>
     </TokenPricesContext.Provider>,
   )
-  fireEvent.click(screen.getByRole("button", { name: /^Balance:/ }))
+  fireEvent.click(screen.getByRole("button", { name: /^Wallet balance:/ }))
   expect(screen.getByRole("textbox", { name: "Sell" })).toHaveValue("0.007")
 })
 

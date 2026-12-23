@@ -37,6 +37,10 @@ type SandboxDebtSpoke = {
 
 // The Sandbox snapshot's reads of one Multiply market (`snapshot/multiply/<slug>.json`).
 type SnapshotContent = NonNullable<Parameters<typeof applyDetailContentOverlay>[1]>
+/** Stored snapshots still carry the old label; the app says "Deposit", never "Supply". */
+const depositWording = <T extends { label: string }>(stat: T): T =>
+  stat.label === "Total Supplied" ? { ...stat, label: "Total Deposited" } : stat
+
 type SnapshotQuickStat = { id: string; label: string; value: string; delta?: QuickStat["delta"] }
 
 /**
@@ -84,7 +88,7 @@ async function sandboxLoopPool(market: LoopMarket): Promise<{ pool: PoolDetail; 
   const base = buildPoolDetail(row)
   // The pair price (filled live on the page), then the snapshot's market stats (the same supply APY,
   // TVL and liquidity the Loop row reads from the market list).
-  const stats: QuickStat[] = [...base.quickStats.filter((stat) => stat.id === "price"), ...(quickStats ?? [])]
+  const stats: QuickStat[] = [...base.quickStats.filter((stat) => stat.id === "price"), ...(quickStats ?? []).map(depositWording)]
   const withContent = applyDetailContentOverlay(
     { ...base, quickStats: stats, risk: sandboxLoopRisk(risk, market, snapshot, parameters) },
     content,

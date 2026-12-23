@@ -71,7 +71,7 @@ describe("a label the server built, in the viewer's digits", () => {
     setActiveCurrency("EUR")
     const euros = serverCompactUsd("$312.4M", currencyContext("EUR"))
     expect(euros.startsWith("€")).toBe(true)
-    expect(euros).toMatch(/^€\d+,\dM$/)
+    expect(euros).toMatch(/^€\d+,\d{2}M$/)
   })
 })
 

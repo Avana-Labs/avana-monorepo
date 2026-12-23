@@ -251,7 +251,7 @@ describe("Portfolio 2's vertical rhythm", () => {
   it("puts the rail beside the chart from the top, its extra height under Learn as a detail page's sidebar", () => {
     expect(read("../../borrow/_detail/ui/DetailPageFrame.tsx")).toContain("lg:grid-rows-[auto_1fr]")
     expect(read("../portfolio-2-client.tsx")).toContain(
-      '<div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-12">',
+      '<div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_268px] lg:grid-rows-[auto_1fr] lg:gap-x-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-x-12">',
     )
   })
 })

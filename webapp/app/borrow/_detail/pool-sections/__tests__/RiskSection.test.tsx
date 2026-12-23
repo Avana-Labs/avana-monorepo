@@ -45,7 +45,7 @@ describe("RiskSection (Risk Module)", () => {
         }}
       />,
     )
-    expect(screen.getByText("Risk Module")).toBeInTheDocument()
+    expect(screen.getByText("Risk module")).toBeInTheDocument()
     // One level for the card, the gauge's: a "Moderate" check keeps its own pill, the card reads its score's "Low". The
     // premium is a share of the base rate ("1.50% of base rate"), not an APY to add, so it is not green (R2#4).
     const figure = screen.getByTestId("risk-premium-figure")
@@ -96,7 +96,7 @@ describe("RiskSection (Risk Module)", () => {
 
   it("keeps the premium card without factors", () => {
     render(<RiskSection detail={{ risk: base }} />)
-    expect(screen.getByText("Risk Module")).toBeInTheDocument()
+    expect(screen.getByText("Risk module")).toBeInTheDocument()
     expect(screen.getByText("Collateral risk (% of base rate)")).toBeInTheDocument()
   })
 

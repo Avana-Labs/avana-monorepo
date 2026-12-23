@@ -102,15 +102,62 @@ export function buildBorrowInterestRateCurve(
 }
 
 /**
- * The curve in the unit every rate on the page quotes, the APY: each point, the base rate and the axis compounded from
- * the on-chain APR (`aprToApyPct`), so the line, its gridlines and the hover read one figure (R6#4: the 75% APR
- * gridline hovered at 111.70% APY). The fields keep their names; their values are APYs.
+ * The rate model as the card quotes it, every figure an APY (B7: a 5.36% APY base beside 4.00% / 60.00% APR slopes did
+ * not add up to the 7.02% current rate). The slopes are the APY each segment of the on-chain APR curve adds, compounded
+ * with `aprToApyPct`; the base is then solved so the current point is the APY the page quotes. The line is straight
+ * between the kinks, so base + slope below × U / optimal reads the current Borrow APY to the cent.
  */
-export function apyCurve(curve: InterestRateCurve): InterestRateCurve {
-  const points = curve.points.map((point) => ({ utilization: point.utilization, apr: aprToApyPct(point.apr) }))
-  const rawMax = Math.max(...points.map((point) => point.apr), 1)
-  const yTicks = buildPercentAxisTicks(rawMax)
-  return { ...curve, points, baseApr: aprToApyPct(curve.baseApr), maxApr: yTicks.at(-1)!, yTicks }
+export type BorrowApyModel = {
+  optimalUtilizationPct: number
+  baseApyPct: number
+  slopeBelowOptimalApyPct: number
+  slopeAboveOptimalApyPct: number
+}
+
+function apyShapeAboveBase(utilization: number, model: BorrowApyModel): number {
+  return shapeAprAboveBase(utilization, {
+    optimalUtilizationPct: model.optimalUtilizationPct,
+    slopeBelowOptimalPct: model.slopeBelowOptimalApyPct,
+    slopeAboveOptimalPct: model.slopeAboveOptimalApyPct,
+    baseBorrowRatePct: model.baseApyPct,
+  })
+}
+
+export function borrowApyModel(irm: InterestRateModelParams, anchor: { utilization: number; apr: number }): BorrowApyModel {
+  const optimal = clampUtil(irm.optimalUtilizationPct)
+  const baseApy = aprToApyPct(borrowAprAtUtilization(0, irm, anchor))
+  const optimalApy = aprToApyPct(borrowAprAtUtilization(optimal, irm, anchor))
+  const maxApy = aprToApyPct(borrowAprAtUtilization(100, irm, anchor))
+  // To the cent the card prints, so its figures add up as printed.
+  const cents = (value: number) => Math.round(value * 100) / 100
+  const shape = {
+    optimalUtilizationPct: optimal,
+    baseApyPct: 0,
+    slopeBelowOptimalApyPct: cents(optimalApy - baseApy),
+    slopeAboveOptimalApyPct: cents(maxApy - optimalApy),
+  }
+  const currentApy = cents(aprToApyPct(Math.max(0, anchor.apr)))
+  return { ...shape, baseApyPct: currentApy - apyShapeAboveBase(clampUtil(anchor.utilization), shape) }
+}
+
+/** Borrow APY on the card's line at `utilization`. */
+export function borrowApyAtUtilization(utilization: number, model: BorrowApyModel): number {
+  return Math.max(0, model.baseApyPct + apyShapeAboveBase(clampUtil(utilization), model))
+}
+
+/** The card's curve in APY (the fields keep their `apr` names; their values are APYs). */
+export function buildBorrowApyCurve(currentUtilization: number, model: BorrowApyModel): InterestRateCurve {
+  const points: InterestRateCurvePoint[] = []
+  for (let util = 0; util <= 100; util += 1) points.push({ utilization: util, apr: borrowApyAtUtilization(util, model) })
+  const yTicks = buildPercentAxisTicks(Math.max(...points.map((point) => point.apr), 1))
+  return {
+    points,
+    currentUtilization: clampUtil(currentUtilization),
+    optimalUtilization: model.optimalUtilizationPct,
+    maxApr: yTicks.at(-1)!,
+    baseApr: borrowApyAtUtilization(0, model),
+    yTicks,
+  }
 }
 
 /**
@@ -132,6 +179,8 @@ export function borrowDeltaUsdToUtilization(
 export type InterestRateModelProbe = {
   utilizationPct: number
   borrowAprPct: number
+  /** The Borrow APY the card's line reads at this utilization. */
+  borrowApyPct: number
   borrowDeltaUsd: number
 }
 
@@ -150,6 +199,7 @@ export function probeInterestRateModel(args: {
   return {
     utilizationPct,
     borrowAprPct: borrowAprAtUtilization(utilizationPct, args.irm, args.anchor),
+    borrowApyPct: borrowApyAtUtilization(utilizationPct, borrowApyModel(args.irm, args.anchor)),
     borrowDeltaUsd: borrowDeltaUsdToUtilization(utilizationPct, args.borrowedUsd, args.suppliedUsd),
   }
 }

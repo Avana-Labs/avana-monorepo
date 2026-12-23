@@ -22,6 +22,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import { formatChartValue } from "@/app/components/charts/format"
+import { fixedDigits, formatPointsValue, formatTokenAmount } from "@/app/lib/format"
 import { HealthFactorPositionBar } from "@/app/components/action-page/action-health-factor-bar"
 import { AskAiCheckinRows } from "@/app/components/site-chrome/settings-sections"
 import { healthFactorBarTone } from "@/app/lib/action-system/health-factor-ui"
@@ -62,7 +63,7 @@ const ROW_ICON_CLASS = "size-4 shrink-0 text-muted-foreground"
 const ROW_VALUE_CLASS = "ml-auto min-w-0 text-right text-[13px] tabular-nums text-muted-foreground"
 
 const usd = (value: number) => formatChartValue("usd", value)
-const hfText = (hf: number | null) => (hf != null && Number.isFinite(hf) ? hf.toFixed(2) : "∞")
+const hfText = (hf: number | null) => (hf != null && Number.isFinite(hf) ? fixedDigits(hf, 2) : "∞")
 
 /** The panel's wallet figures under Settings → Hide balances: dots, as on Portfolio. Health factors stay. */
 function useWalletAmount() {
@@ -216,7 +217,7 @@ const SOURCES = [
  */
 /** "12.3K" tokens: the Context row reads real use, which rounds to "0%" for most chats. */
 function compactTokens(n: number) {
-  return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(n)
+  return n >= 1_000 ? formatTokenAmount(n, undefined, { compact: true }) : formatPointsValue(n)
 }
 
 function EnvironmentSection() {

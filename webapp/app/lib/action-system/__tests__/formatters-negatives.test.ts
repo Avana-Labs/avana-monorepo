@@ -12,9 +12,9 @@ describe("USD formatter negative handling (#130)", () => {
   })
 
   it("compacts negative magnitudes the same way as positives", () => {
-    expect(formatActionUsd(-5000, { compact: true })).toBe("-$5.0K")
-    expect(formatCompactUsd(-5000)).toBe("-$5.0K")
-    expect(formatCompactUsd(-2_500_000)).toBe("-$2.5M")
+    expect(formatActionUsd(-5000, { compact: true })).toBe("-$5.00K")
+    expect(formatCompactUsd(-5000)).toBe("-$5.00K")
+    expect(formatCompactUsd(-2_500_000)).toBe("-$2.50M")
   })
 
   it("never renders a negative sign for a value that rounds to zero (no $-0.00)", () => {
@@ -31,8 +31,8 @@ describe("USD formatter negative handling (#130)", () => {
     expect(formatUsdExact(910)).toBe("$910.00")
     expect(formatActionUsd(1_234.5)).toBe("$1,234.50")
     expect(formatActionUsd(1)).toBe("$1.00")
-    expect(formatActionUsd(6_885_000_000, { compact: true })).toBe("$6.9B")
+    expect(formatActionUsd(6_885_000_000, { compact: true })).toBe("$6.89B")
     expect(formatUsdExact(1234)).toBe("$1,234.00")
-    expect(formatCompactUsd(5000)).toBe("$5.0K")
+    expect(formatCompactUsd(5000)).toBe("$5.00K")
   })
 })

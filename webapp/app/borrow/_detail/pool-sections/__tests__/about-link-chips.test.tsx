@@ -13,6 +13,7 @@ vi.mock("@/app/lib/network-mode/client", async (importOriginal) => ({
 const mode = vi.hoisted(() => ({ current: "ethereum-sepolia" as string }))
 
 import { AboutCard } from "../AboutCard"
+import { shortAddress } from "@/app/lib/short-address"
 
 afterEach(() => {
   cleanup()
@@ -47,10 +48,11 @@ it("M5: wraps the About link chips onto more lines, each chip whole with its ful
   // The token's address, the explorer, then two contracts: four chips at most, in that order.
   const chips = Array.from(row.children)
   expect(chips.map((chip) => chip.textContent?.replace(/\s+/g, " ").trim())).toEqual([
-    "0xE84C...2938",
+    // T15: every address in one form, checksum case and one "…" ("0xe84c…2938").
+    shortAddress(TOKEN),
     "Etherscan",
-    "Vault0x0E12...4020",
-    "Staking0xA01E...A736",
+    `Vault${shortAddress(VAULT)}`,
+    `Staking${shortAddress(STAKING)}`,
   ])
   // A chip never shrinks or breaks: a row too narrow for the next chip starts a new line instead.
   for (const chip of chips) expect(chip.className.split(" ")).toEqual(expect.arrayContaining(["shrink-0", "whitespace-nowrap"]))
@@ -63,5 +65,5 @@ it("QA 22 Dec (F16): a Sandbox page links no explorer, its contracts being simul
   expect(queryByTestId("about-explorer-chip")).toBeNull()
   expect(row.querySelector("a[href*='etherscan']")).toBeNull()
   // The addresses stay, to copy.
-  expect(row.textContent).toContain("0xE84C...2938")
+  expect(row.textContent).toContain(shortAddress(TOKEN))
 })

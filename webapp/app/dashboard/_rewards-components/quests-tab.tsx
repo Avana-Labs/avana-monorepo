@@ -99,7 +99,7 @@ function AvanaQuestCard({
   const isDisabled = isClaimed || quest.status === "expired" || quest.cta === t("Waiting")
   const canAct =
     isClaimable || ((quest.status === "available" || quest.status === "in_progress") && quest.cta !== t("Waiting"))
-  const rewardValue = formatPointsValue(Number(quest.reward.replace(/[^\d.]/g, "")))
+  const rewardValue = formatPointsValue(Number(quest.reward.replace(/\D/g, "")))
   const metaLine = "progressLabel" in quest && quest.progressLabel ? quest.progressLabel : quest.description
 
   return (
@@ -133,14 +133,10 @@ function AvanaQuestCard({
         >
           {t(quest.title)}
         </h3>
-        {/* Two lines, so a description reads whole instead of stopping mid-sentence. */}
-        <p
-          className={
-            compact
-              ? cn("line-clamp-2", LIST_CAPTION_CLASS, isClaimed && "opacity-55")
-              : `mt-1 line-clamp-2 text-[13px] leading-4 text-muted-foreground ${isClaimed ? "opacity-55" : ""}`
-          }
-        >
+        {/* Whole, never cut: a longer translation takes the lines it needs (T10: Dutch and Korean hints stopped
+            mid-sentence at two), and the prize below stays pinned to the card's foot. Never faded either: an earned
+            quest's muted hint at 55% read 2.1:1 in light mode (T13); the grey picture, prize and button mark it done. */}
+        <p className={compact ? LIST_CAPTION_CLASS : "mt-1 text-[13px] leading-4 text-muted-foreground"}>
           {t(metaLine)}
         </p>
 

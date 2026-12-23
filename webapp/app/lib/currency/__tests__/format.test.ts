@@ -14,21 +14,21 @@ describe("formatActivityTokenAmount", () => {
   it("de-fuzzes reconstructed round-number amounts to a clean value (no false precision)", () => {
     // A 100 USDC supply reconstructs from USD to 100.0135; a 50 USDC withdraw to 50.01; a 1 GHO
     // withdraw to 1.0004 — all must read clean, not with a trailing cent of drift.
-    expect(formatActivityTokenAmount(100.0135, "USDC")).toBe("100 USDC")
-    expect(formatActivityTokenAmount(50.01, "USDC")).toBe("50 USDC")
-    expect(formatActivityTokenAmount(1.0004, "GHO")).toBe("1 GHO")
-    expect(formatActivityTokenAmount(37_503.9557, "USDG")).toBe("37,504 USDG")
+    expect(formatActivityTokenAmount(100.0135, "USDC")).toBe("100.00 USDC")
+    expect(formatActivityTokenAmount(50.01, "USDC")).toBe("50.00 USDC")
+    expect(formatActivityTokenAmount(1.0004, "GHO")).toBe("1.00 GHO")
+    expect(formatActivityTokenAmount(37_503.9557, "USDG")).toBe("37,504.00 USDG")
   })
 
   it("keeps genuinely fractional balances legible (3 significant figures under 1,000)", () => {
-    expect(formatActivityTokenAmount(0.493175, "cbBTC")).toBe("0.493 cbBTC")
-    expect(formatActivityTokenAmount(15.5215, "ETH")).toBe("15.5 ETH")
+    expect(formatActivityTokenAmount(0.493175, "cbBTC")).toBe("0.49 cbBTC")
+    expect(formatActivityTokenAmount(15.5215, "ETH")).toBe("15.50 ETH")
     // A large deposit keeps its full integer part rather than collapsing to 3 figures.
-    expect(formatActivityTokenAmount(229_254.31, "ARB")).toBe("229,254 ARB")
+    expect(formatActivityTokenAmount(229_254.31, "ARB")).toBe("229,254.00 ARB")
   })
 
   it("handles non-finite input", () => {
-    expect(formatActivityTokenAmount(Number.NaN, "ETH")).toBe("0 ETH")
+    expect(formatActivityTokenAmount(Number.NaN, "ETH")).toBe("0.00 ETH")
   })
 })
 
@@ -37,7 +37,7 @@ describe("currency formatting", () => {
     const ctx = currencyContext("USD")
     expect(ctx.rate).toBe(1)
     expect(convertFromUsd(1_600_000, ctx)).toBe(1_600_000)
-    expect(formatCompactCurrency(1_600_000, ctx)).toBe("$1.6M")
+    expect(formatCompactCurrency(1_600_000, ctx)).toBe("$1.60M")
   })
 
   it("converts USD to the selected currency using its rate + symbol", () => {
@@ -45,7 +45,7 @@ describe("currency formatting", () => {
     expect(ctx.symbol).toBe("CN¥")
     expect(convertFromUsd(100, ctx)).toBeCloseTo(718, 0)
     // $1.6M * 7.18 ≈ CN¥11.5M
-    expect(formatCompactCurrency(1_600_000, ctx)).toBe("CN¥11.5M")
+    expect(formatCompactCurrency(1_600_000, ctx)).toBe("CN¥11.49M")
   })
 
   it("honors an explicit rate override (e.g. live FX)", () => {
@@ -59,17 +59,17 @@ describe("currency formatting", () => {
   })
 
   it("handles negative values with a leading sign", () => {
-    expect(formatCompactCurrency(-2_000_000, currencyContext("USD"))).toBe("-$2.0M")
+    expect(formatCompactCurrency(-2_000_000, currencyContext("USD"))).toBe("-$2.00M")
   })
 
-  it("moves to the next unit when the rounded figure reaches 1,000 ($1.0M, never $1000.0K)", () => {
+  it("moves to the next unit when the rounded figure reaches 1,000 ($1.00M, never $1000.00K)", () => {
     const usd = currencyContext("USD")
-    expect(formatCompactCurrency(999_940, usd)).toBe("$999.9K")
-    expect(formatCompactCurrency(999_950, usd)).toBe("$1.0M")
-    expect(formatCompactCurrency(999_999, usd)).toBe("$1.0M")
-    expect(formatCompactCurrency(1_000_000, usd)).toBe("$1.0M")
-    expect(formatCompactCurrency(999_950_000, usd)).toBe("$1.0B")
-    expect(formatCompactCurrency(-999_950, usd)).toBe("-$1.0M")
+    expect(formatCompactCurrency(999_940, usd)).toBe("$999.94K")
+    expect(formatCompactCurrency(999_995, usd)).toBe("$1.00M")
+    expect(formatCompactCurrency(999_999, usd)).toBe("$1.00M")
+    expect(formatCompactCurrency(1_000_000, usd)).toBe("$1.00M")
+    expect(formatCompactCurrency(999_995_000, usd)).toBe("$1.00B")
+    expect(formatCompactCurrency(-999_995, usd)).toBe("-$1.00M")
   })
 })
 
@@ -91,11 +91,11 @@ describe("redenominateCompactUsd", () => {
 
   it("re-denominates a compact USD magnitude into the active currency", () => {
     // $312.4M * 0.92 ≈ €287.4M
-    expect(redenominateCompactUsd("$312.4M", currencyContext("EUR"))).toBe("€287.4M")
+    expect(redenominateCompactUsd("$312.4M", currencyContext("EUR"))).toBe("€287.41M")
   })
 
   it("handles B / K suffixes and thousands separators", () => {
-    expect(redenominateCompactUsd("$1.6B", currencyContext("CNY"))).toBe("CN¥11.5B")
+    expect(redenominateCompactUsd("$1.6B", currencyContext("CNY"))).toBe("CN¥11.49B")
     expect(redenominateCompactUsd("$4,050", currencyContext("EUR"))).toBe("€3,726.00")
   })
 
@@ -110,7 +110,7 @@ describe("redenominateCompactUsd", () => {
   })
 
   it("re-signs negative magnitudes", () => {
-    expect(redenominateCompactUsd("-$2.0M", currencyContext("EUR"))).toBe("-€1.8M")
+    expect(redenominateCompactUsd("-$2.0M", currencyContext("EUR"))).toBe("-€1.84M")
   })
 
   it("leaves non-money strings (percentages, plain text) untouched", () => {

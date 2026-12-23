@@ -69,11 +69,11 @@ export function LendMarketDetailClient({ detail }: Props) {
   const livePriceUsd = priceFor(detail.hero.symbol)
   const priceUsd = React.useMemo(() => {
     if (livePriceUsd !== undefined && Number.isFinite(livePriceUsd) && livePriceUsd > 0) return livePriceUsd
-    const priceStat = detail.quickStats.find((stat) => stat.id === "price")
-    if (!priceStat?.value) return undefined
-    const parsed = Number(priceStat.value.replace(/[^0-9.]/g, ""))
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined
-  }, [detail.quickStats, livePriceUsd])
+    // Else the market's own price, a number: the Price stat is a printed label, and reading it back as English made
+    // a comma-decimal language's "$0,999809" 999,809 (L5, 23 Dec).
+    const rowPriceUsd = detail.row.assetPriceUsd
+    return Number.isFinite(rowPriceUsd) && rowPriceUsd > 0 ? rowPriceUsd : undefined
+  }, [detail.row.assetPriceUsd, livePriceUsd])
 
   // A Lend page is for suppliers: Price, Available Liquidity, Supply APY and Deposit capacity. Borrow APY, rewards,
   // reserve factor and the collateral parameters belong to the Borrow side, so they are not shown here.
@@ -148,14 +148,15 @@ export function LendMarketDetailClient({ detail }: Props) {
         mediaVariant="icon"
         afterAbout={
           <>
-            <section aria-label={t("Key Statistics")} className="space-y-6">
+            <section aria-label={t("Key statistics")} className="space-y-6">
               <h2 className={SECTION_TITLE_CLASS}>
-                {t("Key Statistics")}
+                {t("Key statistics")}
               </h2>
               <QuickStatsGrid detail={supplierDetail} product="lend" />
             </section>
             <DeferredDetailContent>
-              <RiskSection detail={detail} />
+              {/* The Earn premium is APY points on top of the Deposit APY, not a share of the base rate (E2). */}
+              <RiskSection detail={detail} premiumKind="depositYield" />
             </DeferredDetailContent>
           </>
         }
@@ -163,7 +164,7 @@ export function LendMarketDetailClient({ detail }: Props) {
         className="pt-0"
       />
 
-      <section aria-label={t("Lend market analytics")} className={detailAnalyticsSectionClass}>
+      <section aria-label={t("Earn market analytics")} className={detailAnalyticsSectionClass}>
         <DeferredDetailContent className={detailAnalyticsStackClass}>
           <LendAnalyticsStack
             detail={detail}

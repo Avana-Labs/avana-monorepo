@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { earnApyFigures } from "@/app/lib/lend-system/earn-apy"
 import { marketRowsForOlderBackend, sandboxMarketRows, sandboxMarketRowsFor } from "../sandbox-market-rows"
 import { buildFinancialCard, marketIcons } from "../ask-ai-page-client"
 import { SANDBOX_SNAPSHOT_LIMITS, assertSandboxSnapshotBounds, type SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
@@ -57,8 +58,10 @@ describe("the Sandbox markets Ask AI is sent", () => {
     const earn = rows.find((row) => row.kind === "earn" && row.name === "USDC")
     // The Earn list row's own APY (3.63% on 23 Dec), the figure the Earn page shows.
     const { resolveSnapshotQuery } = await import("@sandbox/app/lib/sandbox-data/snapshot-resolver")
-    const list = (await resolveSnapshotQuery("markets:listMarketSnapshots")) as Array<{ scope: string; slug: string; supplyApyPct: number }>
-    expect(earn?.supplyApyPct).toBe(list.find((row) => row.scope === "lend" && row.slug === "usdc")!.supplyApyPct)
+    const list = (await resolveSnapshotQuery("markets:listMarketSnapshots")) as Array<{ scope: string; slug: string; supplyApyPct: number; riskPremiumApyPct?: number }>
+    const usdc = list.find((row) => row.scope === "lend" && row.slug === "usdc")!
+    // The Earn headline: the base Deposit APY, the premium on top (owner, 23 Dec).
+    expect(earn?.supplyApyPct).toBe(earnApyFigures(usdc.supplyApyPct, usdc.riskPremiumApyPct).baseApyPct)
     expect(earn?.supplyApyPct).toBeGreaterThan(0)
   })
 
@@ -169,8 +172,8 @@ describe("the Market results card for Sandbox markets", () => {
     })!
     expect(card.columns).toEqual(["Asset", "Deposit APY", "Deposits", "Utilization"])
     expect(card.rows!.map((row) => row.cells)).toEqual([
-      ["GHO", "5.18%", "$9M", "—"],
-      ["USDC", "3.63%", "$20M", "71.20%"],
+      ["GHO", "5.18%", "$9.00M", "—"],
+      ["USDC", "3.63%", "$20.00M", "71.20%"],
     ])
   })
 
@@ -230,7 +233,7 @@ describe("the stress test card (22 Dec localhost)", () => {
     expect(card.rows?.[0]?.cells[1]).toBe("2.43 → 2.20")
     // The pair leads and draws its icons; both collateral figures keep one decimal ("$32K" beside "$29.9K", 22 Dec QA).
     expect(card.rows?.[0]?.icons).toEqual(["ETH", "GHO"])
-    expect(card.rows?.[0]?.cells[2]).toBe("$32.0K → $29.9K")
+    expect(card.rows?.[0]?.cells[2]).toBe("$32.00K → $29.90K")
   })
 
   it("writes every rate with two decimals, as the pages do", () => {

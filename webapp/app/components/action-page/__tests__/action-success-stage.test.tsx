@@ -231,7 +231,7 @@ describe("ActionSuccessStage explorer link", () => {
       receiptContext: {
         verb: "Debt added",
         amountLabel: "41.24 GHO",
-        rateLabel: "Borrow APR",
+        rateLabel: "Borrow APY",
         rateValue: "3.90%",
         marketValue: "",
         iconPair: "USDC / GHO",

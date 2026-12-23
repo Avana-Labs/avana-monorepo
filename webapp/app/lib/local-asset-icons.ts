@@ -39,6 +39,7 @@ const LOCAL_ASSET_ICON_SLUGS: Record<string, string> = {
   DEGEN: "degen",
   BRETT: "brett",
   WELL: "well",
+  MOG: "mog",
   "USD+": "usd-plus",
   POLYGON: "polygon",
   MATIC: "polygon",
@@ -125,7 +126,7 @@ export function sizedLocalIconSrc(src: string, cssPx: number): string {
 }
 
 /** Bump when any icon file changes: icons are served immutable, so this query is their cache key. */
-export const LOCAL_ICON_VERSION = "3"
+export const LOCAL_ICON_VERSION = "4"
 
 /**
  * next/image loader for icons that render as-is. Unlike `unoptimized`, a custom loader keeps Next from

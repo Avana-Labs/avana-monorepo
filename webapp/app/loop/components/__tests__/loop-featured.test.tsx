@@ -22,7 +22,8 @@ describe("Loop Featured carousel", () => {
     )
     expect(getByText("Featured")).toBeTruthy()
     // The marquee repeats its cards in an aria-hidden copy; the assertions read the visible set.
-    const cards = [...container.querySelectorAll("[data-featured-card]")].filter(
+    // The phone rail's cards (the desktop grid repeats the first three).
+    const cards = [...container.querySelectorAll('[data-testid="loop-featured-rail"] [data-featured-card]')].filter(
       (node) => !node.closest('[aria-hidden="true"]'),
     )
     expect(cards.map((node) => node.textContent).join(" ")).toContain("31.50%")

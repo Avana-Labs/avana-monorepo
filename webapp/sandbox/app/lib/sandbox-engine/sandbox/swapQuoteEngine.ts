@@ -41,8 +41,19 @@ export const SWAP_ENGINE_ASSETS: readonly SwapEngineAsset[] = [
   { id: "crvusd", symbol: "crvUSD", isLpToken: false, isSwapEnabled: true },
   { id: "eurc", symbol: "EURC", isLpToken: false, isSwapEnabled: true },
   { id: "cbbtc", symbol: "cbBTC", isLpToken: false, isSwapEnabled: true },
-  // Metadata-only (dashboard / multiply collateral); not swap-routed — mirrors client catalog.
-  { id: "wsteth", symbol: "WSTETH", isLpToken: false, isSwapEnabled: false },
+  // The wallet's other tokens and Sepolia's routed ones (23 Dec).
+  { id: "uni", symbol: "UNI", isLpToken: false, isSwapEnabled: true },
+  { id: "cbeth", symbol: "cbETH", isLpToken: false, isSwapEnabled: true },
+  { id: "reth", symbol: "rETH", isLpToken: false, isSwapEnabled: true },
+  { id: "tbtc", symbol: "tBTC", isLpToken: false, isSwapEnabled: true },
+  { id: "usde", symbol: "USDe", isLpToken: false, isSwapEnabled: true },
+  { id: "usds", symbol: "USDS", isLpToken: false, isSwapEnabled: true },
+  { id: "arb", symbol: "ARB", isLpToken: false, isSwapEnabled: true },
+  { id: "steth", symbol: "stETH", isLpToken: false, isSwapEnabled: true },
+  { id: "frxusd", symbol: "frxUSD", isLpToken: false, isSwapEnabled: true },
+  { id: "aapl", symbol: "AAPL", isLpToken: false, isSwapEnabled: true },
+  { id: "nvda", symbol: "NVDA", isLpToken: false, isSwapEnabled: true },
+  { id: "wsteth", symbol: "wstETH", isLpToken: false, isSwapEnabled: true },
   { id: "eth-usdc-lp", symbol: "ETH/USDC LP", isLpToken: true, isSwapEnabled: false },
 ]
 

@@ -245,6 +245,8 @@ export function mapBorrowTransactionPreviewToActionUi(
         value: formatActionBeforeAfter(formatActionHealthFactor(healthBefore), formatActionHealthFactor(healthAfter)),
         before: formatActionHealthFactor(healthBefore),
         after: formatActionHealthFactor(healthAfter),
+        // The number itself: the bar and the tone never read the label back (German "3,15" read 315; 23 Dec review).
+        rawAfter: healthAfter,
         tone: hfTone(healthAfter),
       },
       // On the basis of "Available to borrow" and Max: the safe maximum (a health factor of 1.10), not the collateral
@@ -350,7 +352,7 @@ export function mapBorrowRepayPreviewToActionUi(
     rateValue: formatActionAmount(amountTokens, options.symbol, 4),
     marketLabel: "Market",
     marketValue: options.marketLabel,
-    balanceLabel: "Outstanding debt",
+    balanceLabel: "Current debt",
     balanceValue: price
       ? formatActionAmount(beforeDebt / price, options.symbol, 4)
       : formatActionUsd(beforeDebt, { exact: true }),
@@ -370,6 +372,8 @@ export function mapBorrowRepayPreviewToActionUi(
         value: formatActionBeforeAfter(formatActionHealthFactor(healthBefore), formatActionHealthFactor(healthAfter)),
         before: formatActionHealthFactor(healthBefore),
         after: formatActionHealthFactor(healthAfter),
+        // The number itself: the bar and the tone never read the label back (German "3,15" read 315; 23 Dec review).
+        rawAfter: healthAfter,
         tone: hfTone(healthAfter),
       },
       ...creditScopeMetric(options.creditScopeLabel),
@@ -484,6 +488,8 @@ export function mapBorrowSupplyPreviewToActionUi(
         value: formatActionBeforeAfter(formatActionHealthFactor(healthBefore), formatActionHealthFactor(healthAfter)),
         before: formatActionHealthFactor(healthBefore),
         after: formatActionHealthFactor(healthAfter),
+        // The number itself: the bar and the tone never read the label back (German "3,15" read 315; 23 Dec review).
+        rawAfter: healthAfter,
         tone: hfTone(healthAfter),
       },
       ...details([
@@ -592,6 +598,8 @@ export function mapBorrowRemovePreviewToActionUi(
         value: formatActionBeforeAfter(formatActionHealthFactor(healthBefore), formatActionHealthFactor(healthAfter)),
         before: formatActionHealthFactor(healthBefore),
         after: formatActionHealthFactor(healthAfter),
+        // The number itself: the bar and the tone never read the label back (German "3,15" read 315; 23 Dec review).
+        rawAfter: healthAfter,
         tone: hfTone(healthAfter),
       },
       ...creditScopeMetric(options.creditScopeLabel),

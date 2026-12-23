@@ -60,6 +60,9 @@ export function useWalletConnected(): boolean {
  * The connected wallet's balances for a detail page's tables (D7), from the session data the detail sidebars already
  * read: the Lend session's token balances and the Borrow session's LP balances. No query of its own.
  */
+/** A native token and its wrapped form, held as one balance. */
+const WRAPPED_ALIASES: Readonly<Record<string, readonly string[]>> = { weth: ["eth"], eth: ["weth"] }
+
 export function useDetailWalletBalances(): DetailWalletBalances {
   const identity = useContext(AvanaIdentityContext)
   const lend = useContext(LendSessionContext)
@@ -73,13 +76,15 @@ export function useDetailWalletBalances(): DetailWalletBalances {
     (symbol: string): DetailWalletTokenBalance => {
       const balances = walletId ? lendState?.walletBalances[walletId] : undefined
       let amount = 0
+      // WETH and ETH are one balance: Earn lists ETH, so a Borrow row for WETH read "—" while the wallet held
+      // 5.00 WETH (23 Dec review).
+      const wanted = new Set([symbol.toLowerCase(), ...(WRAPPED_ALIASES[symbol.toLowerCase()] ?? [])])
       if (balances && lendState) {
-        const wanted = symbol.toLowerCase()
         for (const market of Object.values(lendState.markets)) {
-          if (market.asset.symbol.toLowerCase() !== wanted) continue
+          if (!wanted.has(market.asset.symbol.toLowerCase())) continue
           amount = Math.max(amount, balances[market.marketId] ?? 0)
         }
-        amount = Math.max(amount, balances[resolveLendMarketId(symbol)] ?? 0)
+        for (const name of wanted) amount = Math.max(amount, balances[resolveLendMarketId(name)] ?? 0)
       }
       const price = priceFor(symbol)
       return { amount, usd: price === undefined ? undefined : amount * price }

@@ -134,7 +134,10 @@ export async function readChangelog(ctx: QueryCtx, w: World, scope: PageScope, s
       let previous = "active";
       for (const s of statuses) {
         if (s.current === previous) continue;
-        const parameter = band.kind === "full-range" ? "Full range" : "Custom range";
+        // A pool relisted with a new band of the same kind: the older band is the previous one, so its freeze never
+        // reads as the band the page shows (23 Dec: "Custom range · 0.01% Active → Frozen" beside an active one).
+        const replaced = bands.some((b) => b !== band && b.kind === band.kind && b.pool.toLowerCase() === band.pool.toLowerCase() && BigInt(b.marketId) > BigInt(band.marketId));
+        const parameter = band.kind === "full-range" ? (replaced ? "Previous full range" : "Full range") : replaced ? "Previous custom range" : "Custom range";
         observations.push({ ...s, parameter, previous, source: "AaveSpoke.UpdateReserveConfig", track, ...(fee ? { band: fee } : {}) });
         previous = s.current;
       }

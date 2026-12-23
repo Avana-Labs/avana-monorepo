@@ -163,7 +163,7 @@ describe("Umbrella action card states", () => {
     fireEvent.click(mainButton())
     // SM-9: the review says the running cooldown starts again, for the whole stake.
     expect(screen.getByText("Your cooldown starts over")).toBeInTheDocument()
-    fireEvent.click(screen.getByRole("button", { name: "Cooldown" }))
+    fireEvent.click(screen.getByRole("button", { name: "Restart cooldown" }))
     expect(value.act).toHaveBeenCalledWith(expect.objectContaining({ id: "umbrella-gho" }), "cooldown", units(6_000))
   })
 

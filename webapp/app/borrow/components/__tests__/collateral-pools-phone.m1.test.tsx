@@ -68,7 +68,7 @@ function renderTable(onViewMarket = vi.fn(), shown: DexGroup[] = groups, connect
 // M1 (3 Dec 2026): on a phone the Collateral table cut "$65.8M" and its "Fee APR (24h)" header mid-word. C41 (7 Dec
 // 2026): a phone row is # · pair · one figure, picked in the header's menu; Total Pledged first, Utilization one pick away.
 describe("Collateral table on phones", () => {
-  it("shows one figure a header menu picks, Total Pledged first, and the fee APR from sm", () => {
+  it("shows one figure a header menu picks, Total Pledged first, and the fee APY from sm", () => {
     const { table } = renderTable()
     const cells = [...table.querySelectorAll("tbody tr:first-child td")]
     expect(cells).toHaveLength(8)
@@ -80,7 +80,7 @@ describe("Collateral table on phones", () => {
     openPickerMenu(menu)
     expect(pickerMenuLabels()).toEqual([
       "Total Pledged",
-      "Fee APR (24h)",
+      "Fee APY (24h)",
       "Max LTV",
       "Utilization",
     ])
@@ -96,7 +96,7 @@ describe("Collateral table on phones", () => {
       { ...groups[0], spokes: [{ ...groups[0]!.spokes[0], rows: [{ ...pool, fixture: true }] }] },
     ] as unknown as DexGroup[]
     const { table } = renderTable(vi.fn(), fixtureGroups)
-    pickFromMenu(table.querySelector("thead th:nth-child(4) [data-testid=phone-figure-menu]")!, "Fee APR (24h)")
+    pickFromMenu(table.querySelector("thead th:nth-child(4) [data-testid=phone-figure-menu]")!, "Fee APY (24h)")
     expect(table.textContent).not.toMatch(/preview/i)
   })
 

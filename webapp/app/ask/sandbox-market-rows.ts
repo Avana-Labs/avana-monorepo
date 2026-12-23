@@ -1,3 +1,4 @@
+import { earnApyFigures } from "@/app/lib/lend-system/earn-apy"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
 import { borrowApyFigures } from "@/app/lib/borrow-market-rows"
 import { loopBorrowApyParts } from "@/app/lib/loop-system/detail"
@@ -200,8 +201,8 @@ export function sandboxMarketRowsFor(
         name: text(symbol),
         slug: text(slug),
         ...optional({
-          supplyApyPct: num(row.supplyApyPct),
-          // The Earn list's green "+X%" under the APY: hidden below +0.01%, as `riskPremiumLabel` hides it.
+          // The Earn list's figures: the base Deposit APY, and the green "+X%" on top (hidden below +0.01%).
+          supplyApyPct: row.supplyApyPct != null && Number.isFinite(row.supplyApyPct) ? earnApyFigures(row.supplyApyPct, row.riskPremiumApyPct).baseApyPct : undefined,
           riskPremiumPct: earnPremiumPct(row.riskPremiumApyPct),
           suppliedUsd: num(row.suppliedUsd),
           borrowedUsd: num(row.borrowedUsd),
@@ -253,15 +254,28 @@ export function sandboxMarketRowsFor(
   const rate = (row: SandboxMarketRow) =>
     row.kind === "earn" ? -(row.supplyApyPct ?? 0) : row.kind === "loop" ? -(row.netApyPct ?? -Infinity) : (row.borrowApyPct ?? row.borrowAprPct ?? Infinity)
   const best = (a: SandboxMarketRow, b: SandboxMarketRow) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || rate(a) - rate(b)
+  // The kind the question asks about leads: "the Earn APY of USDC, WETH and GHO" sent 34 Spokes and lost WETH's Earn
+  // row (ETH on Earn) under the 40-row cut (23 Dec review).
+  const asked = prompt.toLowerCase()
+  const wanted: SandboxMarketRow["kind"] | null = /\b(?:loops?|looping|leverage)\b/.test(asked)
+    ? "loop"
+    : /\b(?:borrow\w*|debt|loans?|spokes?)\b/.test(asked)
+      ? "borrow"
+      : /\b(?:earn\w*|yields?|supply|supplying|deposit\w*|lend\w*)\b/.test(asked)
+        ? "earn"
+        : null
+  const lead = (row: SandboxMarketRow) => (wanted && row.kind === wanted ? 1 : 0)
   const scored = rows
     .map((row) => ({ row, score: score(row.kind === "loop" ? symbolsOf(row.name) : [row.name.toLowerCase()], words) }))
     .filter((entry) => entry.score > 0)
-    .sort((a, b) => b.score - a.score || best(a.row, b.row))
+    .sort((a, b) => lead(b.row) - lead(a.row) || b.score - a.score || best(a.row, b.row))
   if (scored.length) {
     const room = SANDBOX_SNAPSHOT_LIMITS.rows - collateral.length
     const kept = scored.slice(0, room).map((entry) => entry.row)
     // A token's Earn row always goes: "the USDC supply APY" must never lose it behind 16 USDC Spokes and 3 Loops.
-    const earn = scored.filter((entry) => entry.row.kind === "earn" && entry.score >= 2 && !kept.includes(entry.row)).map((entry) => entry.row)
+    const earn = scored
+      .filter((entry) => entry.row.kind === "earn" && entry.score >= (wanted === "earn" ? 1 : 2) && !kept.includes(entry.row))
+      .map((entry) => entry.row)
     return [...collateral, ...(earn.length ? [...kept.slice(0, kept.length - earn.length), ...earn] : kept)]
   }
   const top = (kind: SandboxMarketRow["kind"], count: number) => rows.filter((row) => row.kind === kind).sort(best).slice(0, count)

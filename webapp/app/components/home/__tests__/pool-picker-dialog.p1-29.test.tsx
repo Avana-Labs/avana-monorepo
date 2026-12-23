@@ -64,12 +64,12 @@ describe("PoolPickerDialog", () => {
     const names = screen.getAllByRole("button", { name: /USDC/ }).map((button) => button.textContent ?? "")
     expect(names).toHaveLength(3)
     expect(names[0]).toContain("WBTC / USDC")
-    expect(names[0]).toContain("HF ∞")
+    expect(names[0]).toContain("Health factor ∞")
     expect(names[1]).toContain("WETH / USDC")
-    expect(names[1]).toContain("HF 2.00")
+    expect(names[1]).toContain("Health factor 2.00")
     // An account whose price is unavailable: its figures unknown, never $0.
     expect(names[2]).toContain("DAI / USDC")
-    expect(names[2]).toContain("HF —")
+    expect(names[2]).toContain("Health factor —")
     // One kind of row: no group headers.
     expect(screen.queryByText("Pledged positions")).toBeNull()
   })

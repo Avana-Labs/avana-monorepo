@@ -49,7 +49,7 @@ export function humanBandRange(
  */
 export function bandLiquidationBonus(maxBonus: number, pageRange?: string | null): string {
   const top = pageRange?.match(/(\d+(?:[.,]\d+)?)\s*%\s*$/)?.[1]
-  if (pageRange && top != null && Math.abs(Number.parseFloat(top.replace(",", ".")) - maxBonus * 100) < 0.005) return pageRange
+  if (pageRange && top != null && Math.abs(Number.parseFloat(top.replace(",", ".")) - maxBonus * 100) < 0.005) return localizeFigureLabel(pageRange)
   return formatPercent(maxBonus * 100)
 }
 
@@ -164,7 +164,7 @@ export function CollateralBandsSection({
       ) : null}
       {/* Key Statistics add every band; these figures are the one picked (crvUSD / USDC read $65.8M above $22.4M). */}
       {keyStatisticsAddBands && bands.length > 1 ? (
-        <p className={SECTION_COUNT_CLASS}>{t("Figures for this range only. Key Statistics add up every range and fee tier.")}</p>
+        <p className={SECTION_COUNT_CLASS}>{t("Figures for this range only. Key statistics add up every range and fee tier.")}</p>
       ) : null}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         {kinds.length > 1 ? (

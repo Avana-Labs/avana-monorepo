@@ -11,7 +11,7 @@ describe("one number format per locale", () => {
     setActiveLocale("FR")
     expect(formatTokenQuantityShort(5_198, "EURC")).toBe("5,20K EURC")
     expect(formatTokenAmount(71_450, "EURC", { compact: true })).toBe("71,45K EURC")
-    expect(formatCompactCurrency(435_300_000, currencyContext("USD"))).toBe("$435,3M")
+    expect(formatCompactCurrency(435_300_000, currencyContext("USD"))).toBe("$435,30M")
     expect(formatApy(4.74)).toBe("4,74%")
     expect(formatPercent(0.001)).toBe("<0,01%")
   })

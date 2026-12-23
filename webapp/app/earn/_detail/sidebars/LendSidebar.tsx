@@ -46,7 +46,7 @@ function LendActionRail({ detail, className }: Props) {
 
   return (
     <ActionLoadingSymbolsContext.Provider value={loadingSymbols}>
-    <DetailRailFrame items={LEND_TAB_ITEMS} tab={tab} onTabChange={setTab} ariaLabel="Lend actions" className={className}>
+    <DetailRailFrame items={LEND_TAB_ITEMS} tab={tab} onTabChange={setTab} ariaLabel="Earn actions" className={className}>
       {/* Keyed per tab so each form mounts fresh. Unkeyed, React reused one instance: after a
           failed deposit the Withdraw tab inherited the amount and the "error" stage, whose
           in-place retry submitted the withdraw without a review step. */}

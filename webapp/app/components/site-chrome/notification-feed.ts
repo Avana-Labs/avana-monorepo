@@ -7,6 +7,7 @@ import {
   TrendingUp,
   type IconComponent,
 } from "@/app/components/icons"
+import { localizeFigureLabel } from "@/app/lib/currency/format"
 
 /*
  * The wallet's notification feed as the header bell, its panel and Portfolio 2's For you show it: the row shape, the
@@ -152,10 +153,15 @@ const HIDDEN = "••••"
  * on both read as dots. Health factors and percentages are not balances and stay.
  */
 export function displayNotificationBody(body: string, options: { exact: (usd: number) => string; hide: boolean }): string {
-  const priced = body.replace(USD_AMOUNT, (_match, digits: string) =>
-    options.hide ? HIDDEN : options.exact(Number(digits.replace(/,/g, ""))),
-  )
-  return options.hide ? priced.replace(TOKEN_AMOUNT, HIDDEN) : priced
+  // Each dollar figure is held by a private-use mark while the rest of the body (health factors, token amounts,
+  // percentages, written in English) takes the viewer's digits: "WBTC · 1,85" beside "2,00", never "1.85" (L7).
+  const amounts: string[] = []
+  const held = body.replace(USD_AMOUNT, (_match, digits: string) => {
+    amounts.push(options.hide ? HIDDEN : options.exact(Number(digits.replace(/,/g, ""))))
+    return String.fromCharCode(0xe000 + amounts.length - 1)
+  })
+  const shown = localizeFigureLabel(options.hide ? held.replace(TOKEN_AMOUNT, HIDDEN) : held)
+  return shown.replace(/[\ue000-\uf8ff]/g, (mark) => amounts[mark.charCodeAt(0) - 0xe000] ?? "")
 }
 
 /** The rows with the reads made in this tab applied, ahead of the backend's answer (see use-notification-feed.ts). */

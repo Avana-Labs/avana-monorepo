@@ -49,6 +49,7 @@ export function LoopDebtCard({
   footer,
   repay,
   empty = false,
+  debtBeforeUsd,
 }: {
   debtSymbol: string
   debtUsd: number
@@ -63,6 +64,8 @@ export function LoopDebtCard({
   repay?: LoopDebtRepayInput
   /** The neutral state: nothing picked yet, so the field is empty (placeholder 0) like every other amount. */
   empty?: boolean
+  /** The debt the position carries now, for a "now → after" line under a quoted change. */
+  debtBeforeUsd?: number
 }) {
   const { t } = useTranslation()
   const tokenAmount = loopDebtTokenAmount(debtUsd, debtPriceUsd, debtSymbol)
@@ -101,11 +104,14 @@ export function LoopDebtCard({
   // Without the token's price the quantity is unknown: the field says so instead of a misleading "0", and the
   // line under it names the USD figure it states.
   const fieldAmount = empty ? "" : (tokenAmount ?? (debtUsd > 0 ? "—" : "0"))
+  const before = debtBeforeUsd != null && debtBeforeUsd > 0 ? formatActionUsd(debtBeforeUsd, { exact: true }) : null
   const usdLabel = empty
     ? formatActionUsd(0, { exact: true })
     : !priced && currentDebt && debtUsd > 0
       ? `${t("Current debt")}: ${usd}`
-      : usd
+      : before && before !== usd
+        ? `${before} → ${usd}`
+        : usd
   return (
     <div data-testid="loop-debt-card">
       <ActionConfigureAmountSection

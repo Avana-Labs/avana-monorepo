@@ -41,7 +41,7 @@ describe("lpPoolLabel", () => {
       "Slipstream · 0.05%",
     )
     expect(text({ name: "WETH / USDC", venue: "Balancer reCLAMM LPs" })).toEqual(["WETH / USDC", "reCLAMM"])
-    expect(text({ name: "WETH / USDC", venue: "Some DEX", feeTier: "1%" })[1]).toBe("1%")
+    expect(text({ name: "WETH / USDC", venue: "Some DEX", feeTier: "1%" })[1]).toBe("1% fee")
     expect(text({ name: "WETH / USDC", venue: "Some DEX" })[1]).toBe("")
   })
 

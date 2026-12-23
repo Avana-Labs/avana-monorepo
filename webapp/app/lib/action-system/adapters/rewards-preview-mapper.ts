@@ -22,6 +22,8 @@ export function mapRewardsRedeemPreviewToActionUi(options: {
   points: number
   labels: RewardsRedeemLabels
   blockedReason?: string | null
+  /** A note the review shows, such as the amount settling on whole blocks. */
+  warning?: string
 }): ActionPreviewUi {
   const { labels } = options
   return {
@@ -50,8 +52,8 @@ export function mapRewardsRedeemPreviewToActionUi(options: {
     // Recorded off chain: no transaction, so neither a fee nor a network cost, and no row that says "$0.00".
     platformFeeLabel: "",
     risk: null,
-    blockedReason: options.allowed ? null : (options.blockedReason ?? "Not enough AVA."),
+    blockedReason: options.allowed ? null : (options.blockedReason ?? "Not enough AVA"),
     validationErrors: options.blockedReason ? [options.blockedReason] : [],
-    warnings: [],
+    warnings: options.warning ? [options.warning] : [],
   }
 }

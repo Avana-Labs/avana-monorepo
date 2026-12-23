@@ -87,7 +87,7 @@ function renderActivity(seedRows: PortfolioActivityRow[] = []) {
 
 const activityRegion = () => within(screen.getByRole("region", { name: "Activity" }))
 const rowsWithHash = (hash: string) =>
-  screen.queryAllByText(`${hash.slice(0, 6)}...${hash.slice(-4)}`).length +
+  screen.queryAllByText(`${hash.slice(0, 6)}…${hash.slice(-4)}`).length +
   screen.queryAllByRole("link", { name: /View transaction/ }).filter((link) => link.textContent?.includes("USDC"))
     .length
 
@@ -141,7 +141,7 @@ describe("Activity: in-flight transactions are rows (QA F-050)", () => {
     expect(intentRow).toHaveAttribute("data-status", "pending")
     expect(intentRow).toHaveTextContent("Deposit")
     expect(intentRow).toHaveTextContent("Pending")
-    expect(intentRow).toHaveTextContent(`${H1.slice(0, 6)}...${H1.slice(-4)}`)
+    expect(intentRow).toHaveTextContent(`${H1.slice(0, 6)}…${H1.slice(-4)}`)
     expect(document.querySelector('[aria-live="polite"]')).toHaveTextContent("Deposit: Pending")
 
     fireEvent.click(intentRow)
@@ -216,7 +216,7 @@ describe("Activity: in-flight transactions are rows (QA F-050)", () => {
     expect(failed).toHaveAttribute("data-status", "failed")
     expect(failed).toHaveTextContent("Swap")
     expect(failed).toHaveTextContent("Failed")
-    expect(failed).toHaveTextContent(`${H1.slice(0, 6)}...${H1.slice(-4)}`)
+    expect(failed).toHaveTextContent(`${H1.slice(0, 6)}…${H1.slice(-4)}`)
     expect(swapped).toHaveAttribute("data-status", "confirmed")
     expect(swapped).toHaveTextContent("Swap")
     expect(swapped).not.toHaveTextContent("Failed")

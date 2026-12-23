@@ -118,8 +118,8 @@ const dict: TranslationDictionary = {
   Pool: "Pool",
   "Borrow APY": "APY d'emprunt",
   "Interest rate model": "Modèle de taux d'intérêt",
-  "Borrow APR rises as utilization increases and steepens past the optimal threshold.":
-    "L'APR d'emprunt augmente avec l'utilisation et s'accentue au-delà du seuil optimal.",
+  "Borrow APY rises as utilization increases and steepens past the optimal threshold.":
+    "L'APY d'emprunt augmente avec l'utilisation et s'accentue au-delà du seuil optimal.",
   "Current {value}%": "Actuel {value}%",
   "Optimal {value}%": "Optimal {value}%",
   "Protocol-wide supplied vs borrowed for this asset.":
@@ -405,7 +405,6 @@ const dict: TranslationDictionary = {
   "available to borrow": "disponible à emprunter",
   "Backed by": "Adossé à",
   "BASE APY": "APY DE BASE",
-  "Borrow APR": "APR d'emprunt",
   "Borrowing Power": "Capacité d'emprunt",
   Caution: "Attention",
   "Change asset, current {asset}": "Changer d'actif, actuel {asset}",
@@ -1407,7 +1406,7 @@ const dict: TranslationDictionary = {
   "Assets You Can Borrow": "Actifs que vous pouvez emprunter",
   "Avg APY at max leverage": "APY moyen au levier max",
   borrow: "emprunter",
-  "Borrow APR versus utilization": "APR d'emprunt selon l'utilisation",
+  "Borrow APY versus utilization": "APY d'emprunt selon l'utilisation",
   "BORROW APY": "APY D'EMPRUNT",
   "Borrow Balance": "Solde d'emprunt",
   "Borrow Health": "Santé de l'emprunt",
@@ -1456,8 +1455,8 @@ const dict: TranslationDictionary = {
     "Long, short et net en USD par token sur tous les produits.",
   "LOOP APY": "APY DU LOOP",
   "Loop market": "Marché loop",
-  "LP APR": "APR LP",
-  "Pool APR": "APR du pool",
+  "LP APY": "APY LP",
+  "Pool APY": "APY du pool",
   "Live value of this collateral, and the LP trading fees it earns.":
     "Valeur en direct de ce collatéral et les frais de trading LP qu'il rapporte.",
   "Market-wide liquidation activity and near-liquidation exposure over the last 24 hours.":

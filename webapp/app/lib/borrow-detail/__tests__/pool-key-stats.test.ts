@@ -17,13 +17,13 @@ describe("Borrow pool Key Statistics", () => {
     expect(stats.map((s) => s.label)).toEqual([
       "Price",
       "Total Liquidity",
-      "Fee APR (24h)",
+      "Fee APY (24h)",
       "Total Pledged",
       "Total Borrowed",
       "Pledge capacity used",
     ])
     expect(stats.slice(1).every((s) => Boolean(s.tooltip))).toBe(true)
-    expect(stats.map((s) => s.value)).toEqual(["1.0001 USDC", "$2.4M", "12.35%", "$850.0K", "$310.0K", "42.50%"])
+    expect(stats.map((s) => s.value)).toEqual(["1.0001 USDC", "$2.40M", "13.14%", "$850.00K", "$310.00K", "42.50%"])
     expect(stats[5].progressPct).toBe(42.5)
   })
 
@@ -33,7 +33,7 @@ describe("Borrow pool Key Statistics", () => {
     expect(capacity.progressPct).toBeUndefined()
   })
 
-  it("shows — only for a figure without data, and 0 % fee APR as a value", () => {
+  it("shows — only for a figure without data, and 0 % fee APY as a value", () => {
     const stats = buildPoolKeyStatistics(undefined, { ...source, poolTvlUsd: null, feeApr24hPct: 0, capacityUsedPct: null })
     expect(stats[0].value).toBe("—")
     expect(stats[1].value).toBe("—")
@@ -65,8 +65,8 @@ describe("Borrow pool Key Statistics", () => {
       "capacityUsed",
       "borrowCapacity",
     ])
-    expect(stats.find((s) => s.id === "totalPledged")?.value).toBe("$900.0K")
-    expect(stats.find((s) => s.id === "totalBorrowed")?.value).toBe("$320.0K")
+    expect(stats.find((s) => s.id === "totalPledged")?.value).toBe("$900.00K")
+    expect(stats.find((s) => s.id === "totalBorrowed")?.value).toBe("$320.00K")
     // SQ12: the governance cap is named a cap and explained, since it can exceed Total Pledged ($564M vs $108.8M).
     const cap = stats.find((s) => s.id === "borrowCapacity")
     expect(cap?.label).toBe("Borrow cap")
@@ -77,11 +77,11 @@ describe("Borrow pool Key Statistics", () => {
     )
   })
 
-  it("on the page: a test network's fee APR replaces the 24h figure, a missing one leaves it alone", () => {
+  it("on the page: a test network's fee APY replaces the 24h figure, a missing one leaves it alone", () => {
     const stats = poolPageKeyStatistics(buildPoolKeyStatistics(undefined, { ...source, feeApr24hPct: 0 }), { feeAprPct: 8 })
     expect(stats.find((s) => s.id === "feeApr24h")).toMatchObject({ value: "8.00%" })
     const real = poolPageKeyStatistics(buildPoolKeyStatistics(undefined, source), { feeAprPct: null })
-    expect(real.find((s) => s.id === "feeApr24h")).toMatchObject({ value: "12.35%" })
+    expect(real.find((s) => s.id === "feeApr24h")).toMatchObject({ value: "13.14%" })
   })
 })
 

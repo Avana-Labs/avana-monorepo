@@ -6,6 +6,7 @@ import { EMPTY_RISK_ASSESSMENT } from "@/app/lib/detail-page/empty-risk-assessme
 import { localAssetIconOrUndefined } from "@/app/lib/local-asset-icons"
 import { chainLabel } from "@/app/lib/borrow-system/market-hydration"
 import type { LendMarket } from "@/app/lib/lend-system/model/types"
+import { earnApyFigures } from "@/app/lib/lend-system/earn-apy"
 import type { LendMarketDetail, LendTokenVisual } from "./types"
 
 // The empty shape of a Lend detail page, built from its services/convex row. Values without a
@@ -38,15 +39,17 @@ function pct(value: number | undefined, digits = 2) {
 
 /** Lend market page shape from its market and services/convex reference values. */
 export function buildLendMarketDetail(market: LendMarket, ref: LendDetailReference): LendMarketDetail {
-  const premiumLabel = riskPremiumLabel(market.riskPremiumApy != null ? market.riskPremiumApy * 100 : null)
+  // The row's rate: the base Deposit APY as the headline, the green "+X%" on top (`earnApyFigures`).
+  const rate = earnApyFigures(ref.supplyApyPct, market.riskPremiumApy != null ? market.riskPremiumApy * 100 : null)
+  const premiumLabel = riskPremiumLabel(rate.premiumApyPct)
   const quickStats: QuickStat[] = [
     { id: "price", label: "Price", value: UNAVAILABLE },
     { id: "available", label: "Available Liquidity", value: formatCompactUsd(ref.availableUsd) },
     {
       id: "supplyApy",
       label: "Deposit APY",
-      value: pct(ref.supplyApyPct),
-      // The Earn row's green "+X%": what borrowers' risk premiums add to it.
+      value: pct(rate.baseApyPct),
+      // The Earn row's green "+X%": what borrowers' risk premiums add on top of it.
       ...(premiumLabel ? { riskPremiumLabel: premiumLabel } : {}),
     },
     {
@@ -68,7 +71,7 @@ export function buildLendMarketDetail(market: LendMarket, ref: LendDetailReferen
       visual: getVisual(market.asset.symbol),
       name: market.asset.name,
       symbol: market.asset.symbol,
-      subtitle: `${market.asset.name} (${market.asset.symbol}) is a single-asset supply market on Avana.`,
+      subtitle: `${market.asset.name} (${market.asset.symbol}) is a single-asset deposit market on Avana.`,
       chain: chainLabel(market.chainId || undefined),
       category: isStable ? "stable" : "crypto",
       venue: "Avana Earn",
@@ -85,7 +88,7 @@ export function buildLendMarketDetail(market: LendMarket, ref: LendDetailReferen
     risk: EMPTY_RISK_ASSESSMENT,
     // The About text when the listing has none (the About card translates it).
     about: {
-      description: `${market.asset.name} (${market.asset.symbol}) is a supply market on Avana. Suppliers earn interest paid by borrowers, and the rate follows how much of the asset is borrowed.`,
+      description: `${market.asset.name} (${market.asset.symbol}) is a deposit market on Avana. Depositors earn interest paid by borrowers, and the rate follows how much of the asset is borrowed.`,
       stats: [],
       history: [],
     },
@@ -105,4 +108,14 @@ export function alignRiskSupplyApyMetric(risk: RiskAssessment, quickStats: Quick
     ...risk,
     metrics: risk.metrics.map((metric) => (metric.id === "supplyApy" ? { ...metric, value: headline } : metric)),
   }
+}
+
+/**
+ * Key Statistics' Deposit APY kept on the market's own base rate: a quick-stat overlay (services/convex `getQuickStats`)
+ * states the rate a deposit earns, premium included, which would print the total above the green "+X%" again.
+ */
+export function withBaseDepositApy<T extends { id: string; value: string }>(quickStats: T[], market: LendMarket): T[] {
+  const rate = earnApyFigures(market.supplyApy * 100, market.riskPremiumApy != null ? market.riskPremiumApy * 100 : null)
+  if (!Number.isFinite(rate.baseApyPct)) return quickStats
+  return quickStats.map((stat) => (stat.id === "supplyApy" ? { ...stat, value: pct(rate.baseApyPct) } : stat))
 }

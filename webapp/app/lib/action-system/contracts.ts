@@ -41,6 +41,13 @@ export type ActionMetricRow = {
   value: string
   before?: string
   after?: string
+  /**
+   * The number `after` (or `value`, when the row has no before → after) was written from: a health factor, a rate.
+   * A reader that needs the number takes this one; the label is in the viewer's digits ("3,15" in German) and is
+   * never parsed back (23 Dec review: German read 3.15 as 315 and every position "Safe"). Infinity for "∞"; null or
+   * absent when the row was stored as text (a saved receipt), where the reader falls back to the label.
+   */
+  rawAfter?: number | null
   tone?: ActionMetricTone
   tooltip?: string
   tokenSymbols?: string[]
