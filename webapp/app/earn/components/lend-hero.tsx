@@ -27,14 +27,12 @@ export function LendHero({ markets }: { markets: ReadonlyArray<LendPageData["mar
   const { t } = useTranslation()
 
   const metrics = useMemo(() => aggregateLendHeroFromMarkets(markets), [markets])
-  const figure = (key: (typeof LEND_METRICS)[number]["key"]) =>
-    showDollarAmounts ? (
-      <RollingNumber
-        value={key === "averageApy" ? `${fixedDigits(metrics.weightedApy, 2)}%` : `${fixedDigits(metrics.weightedUtilization, 2)}%`}
-      />
-    ) : (
-      "••••••••"
-    )
+  // Rates are the markets', not the visitor's money: Hide balances leaves them showing, as the Loop and Borrow heroes do.
+  const figure = (key: (typeof LEND_METRICS)[number]["key"]) => (
+    <RollingNumber
+      value={key === "averageApy" ? `${fixedDigits(metrics.weightedApy, 2)}%` : `${fixedDigits(metrics.weightedUtilization, 2)}%`}
+    />
+  )
 
   return (
     <section className="mb-4">

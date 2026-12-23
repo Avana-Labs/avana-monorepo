@@ -29,6 +29,7 @@ import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { tokenDisplayName } from "@/app/lib/markets/token-names"
 import { HoverFlip, TokenTickerPriceLabel } from "@/app/lib/ui/token-ticker-price-label"
 import { useCurrency } from "@/app/lib/currency/use-currency"
+import { useShowDollarAmounts } from "@/app/components/display-preferences"
 import { localizeFigureLabel } from "@/app/lib/currency/format"
 import { loopFeeModeLabel } from "@/app/lib/loop-system/detail"
 import { LOOP_CATEGORIES, type LoopCategory } from "@/app/lib/loop-system/categories"
@@ -585,7 +586,10 @@ function LoopDepositCell({
   debtSymbol?: string
 }) {
   const { t } = useTranslation()
-  const { compact } = useCurrency()
+  const { compact: compactUsd } = useCurrency()
+  // Hide balances (Settings) masks the wallet's own LP here as everywhere else (Sandbox check 52).
+  const showDollarAmounts = useShowDollarAmounts()
+  const compact = (value: number) => (showDollarAmounts ? compactUsd(value) : "••••")
   const session = useLoopSessionContextOptional()
   const loading = session != null && !session.positionsLoaded
   const held = (session?.positions ?? []).filter((position) => poolSlug && position.marketSlug === poolSlug)

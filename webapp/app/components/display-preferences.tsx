@@ -362,6 +362,11 @@ export function useAmountDisplayPreferences() {
   return context
 }
 
+/** Whether Hide balances is off, for shared cells that may render outside the provider (tests, isolated trees): true there. */
+export function useShowDollarAmounts(): boolean {
+  return useContext(AmountDisplayPreferencesContext)?.showDollarAmounts ?? true
+}
+
 export function useLocaleDisplayPreferences() {
   const context = useContext(LocaleDisplayPreferencesContext)
   if (!context) throw new Error("useLocaleDisplayPreferences must be used within a DisplayPreferencesProvider")

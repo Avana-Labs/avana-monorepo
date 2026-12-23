@@ -2,6 +2,7 @@
 
 import { useCallback, useContext } from "react"
 import { useCurrency } from "@/app/lib/currency/use-currency"
+import { useShowDollarAmounts } from "@/app/components/display-preferences"
 import { formatTokenAmount } from "@/app/lib/format"
 import { formatTokenQuantityShort } from "@/app/lib/currency/format"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -153,6 +154,9 @@ export function useDetailWalletBalances(): DetailWalletBalances {
   return { connected, loading, lpLoading, token, lpUsd, lpMarketIn, hasDeposit, pledgedIn, debtIn }
 }
 
+/** What a hidden balance reads, as the Portfolio's Wallet tab masks it. */
+const HIDDEN_BALANCE = "••••"
+
 /**
  * A Wallet balance cell in the detail tables' look (lib/ui/detail-table.ts), on one line and right-aligned: the amount,
  * then its USD value muted (a token held at zero reads "0 DAI $0.00"). An LP's balance is read in USD only, so it shows
@@ -160,8 +164,17 @@ export function useDetailWalletBalances(): DetailWalletBalances {
  */
 export function WalletBalanceCell({ amount, symbol, usd }: { amount?: number; symbol?: string; usd: number | undefined }) {
   const { exact } = useCurrency()
+  const showDollarAmounts = useShowDollarAmounts()
   // A token the wallet holds none of reads "0 DAI $0.00" like its neighbours; only an empty LP, read in USD alone, is a dash.
   const held = amount !== undefined || (usd ?? 0) > 0
+  // Hide balances (Settings) masks the wallet's own holdings here as everywhere else (Sandbox check 52).
+  if (held && !showDollarAmounts) {
+    return (
+      <div className="flex items-center justify-end">
+        <span className={DETAIL_FIGURE_CLASS}>{HIDDEN_BALANCE}</span>
+      </div>
+    )
+  }
   return (
     // On a phone the amount and its value stack, so the column stays narrow enough for the screen.
     <div className="flex items-center justify-end gap-2 max-sm:flex-col max-sm:items-end max-sm:gap-0">
@@ -196,6 +209,7 @@ export function TableWalletBalanceCell({
   lpMarketIds?: readonly string[]
 }) {
   const { compact } = useCurrency()
+  const showDollarAmounts = useShowDollarAmounts()
   if (lpMarketIds === undefined ? wallet.loading : wallet.lpLoading) {
     return (
       <div className="space-y-1.5" aria-hidden>
@@ -208,13 +222,15 @@ export function TableWalletBalanceCell({
   if (lpMarketIds !== undefined) {
     const usd = wallet.lpUsd(lpMarketIds)
     return usd > 0 ? (
-      <div className={TABLE_CELL_NUMERIC}>{compact(usd)}</div>
+      <div className={TABLE_CELL_NUMERIC}>{showDollarAmounts ? compact(usd) : HIDDEN_BALANCE}</div>
     ) : (
       <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>—</div>
     )
   }
   const held = symbol ? wallet.token(symbol) : { amount: 0, usd: undefined }
   if (!symbol || held.amount <= 0) return <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>—</div>
+  // Hide balances (Settings) masks what the wallet holds, as the Portfolio does (Sandbox check 52).
+  if (!showDollarAmounts) return <div className={TABLE_CELL_NUMERIC}>{HIDDEN_BALANCE}</div>
   return (
     <>
       <div className={TABLE_CELL_NUMERIC}>{formatTokenQuantityShort(held.amount, symbol)}</div>
