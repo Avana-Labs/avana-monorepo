@@ -1,5 +1,6 @@
 "use client"
 
+import { PHONE_PAGE_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { useRouter } from "next/navigation"
 import type { LendPageData } from "@/app/lib/data/providers/lend"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
@@ -21,9 +22,10 @@ export function LendClient({ pageData }: { pageData: LendPageData }) {
     <div className="bg-background">
       {/* Below lg the pinned Deposit bar covers the page's foot: room for it. */}
       <main className="pb-28 pt-6 md:pt-10 lg:pb-8">
-        <h1 className="sr-only">{t("Earn")}</h1>
         <div className="container mx-auto px-4">
           <div className="mx-auto max-w-[1120px]">
+            {/* The page's name: a phone shows it above the figures, as Umbrella and Rewards do (Josue, 23 Dec 2026). */}
+            <h1 className={PHONE_PAGE_TITLE_CLASS}>{t("Earn")}</h1>
             <LendHero markets={markets} />
 
             <div className="mt-7">

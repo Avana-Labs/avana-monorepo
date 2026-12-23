@@ -77,11 +77,20 @@ describe("BorrowPageHero", () => {
     renderWithPrefs(<BorrowPageHero pageData={basePageData} />)
 
     expect(screen.getByText("Collaterals Pledged", { selector: "p" })).toBeInTheDocument()
-    expect(figures("$327.40M")).toHaveLength(1)
+    // Each figure renders twice: the desktop layout and the phone's one row of three (23 Dec 2026).
+    expect(figures("$327.40M")).toHaveLength(2)
     // "Total Collateral" ($315.7M) was dropped in the one-stat-per-page hero refactor.
-    // Available Credit / Outstanding Loans render twice (desktop inline + mobile condensed row).
-    expect(figures("$92.70M").length).toBeGreaterThan(0)
-    expect(figures("$159.80M").length).toBeGreaterThan(0)
+    expect(figures("$92.70M")).toHaveLength(2)
+    expect(figures("$159.80M")).toHaveLength(2)
+    const phone = screen.getByTestId("borrow-hero-phone-stats")
+    expect(phone.className).toContain("grid-cols-3")
+    expect(Array.from(phone.children).map((cell) => cell.firstElementChild?.textContent)).toEqual([
+      "Pledged",
+      "Available",
+      "Borrowed",
+    ])
+    // No network tag and no "pledged through Loop" line: the header's strip names the network.
+    expect(screen.queryByText(/pledged through Loop/)).not.toBeInTheDocument()
     // Each Trending pool reads on two lines (C9): the pair, then "<LTV> Max LTV · <APR> Fee APR" (the names every page
     // gives them, 22 Dec QA), the fee APR's full name being the APR's tooltip.
     const pair = screen.getByText("WETH / USDC")
@@ -105,6 +114,6 @@ describe("BorrowPageHero", () => {
 
     renderWithPrefs(<BorrowPageHero pageData={pageData} />)
 
-    expect(figures("$6.89B")).toHaveLength(1)
+    expect(figures("$6.89B")).toHaveLength(2)
   })
 })

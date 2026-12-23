@@ -7,6 +7,7 @@ import {
   PAGE_TITLE_CLASS,
   ROW_BUTTON_CLASS,
   SECTION_TITLE_CLASS,
+  STAT_CARD_CLASS,
   STAT_LABEL_CLASS,
   TABLE_HEADER_ROW_CLASS,
 } from "@/app/lib/ui/type-scale"
@@ -143,32 +144,35 @@ describe("Umbrella's type scale", () => {
     expect(cell).toEqual(expect.arrayContaining(["border-border", "[&:nth-child(n+2)]:border-l", "first:pl-0"]))
   })
 
-  // C27 (Josue, 7 Dec 2026): a phone has no grey card; Net value is the large figure, the weighted APR under it in
-  // brand, then In cooldown and Ready to unstake as label and value rows.
-  it("gives a phone Net value as the large figure, the APY under it and two rows, with no card", () => {
+  // Josue, 23 Dec 2026: a phone's three figures sit on one line under short labels, centred in three columns, inside
+  // Rewards' grey card (C27 had left the phone without one), as the Earn, Borrow and Loop heroes do; the weighted APY is
+  // on each position.
+  it("gives a phone Net value, Cooldown and Ready on one line, in the grey card", () => {
     renderUmbrella(<UmbrellaHero />)
     const hero = screen.getByRole("region", { name: "Umbrella portfolio summary" })
-    for (const name of ["sm:bg-card", "sm:rounded-radius-md"]) expect(classes(hero)).toContain(name)
-    expect(classes(hero)).not.toContain("bg-card")
+    expect(classes(hero)).toEqual(expect.arrayContaining(STAT_CARD_CLASS.split(" ")))
     const phone = screen.getByTestId("umbrella-hero-phone")
-    expect(classes(phone)).toContain("sm:hidden")
-    // The same four figures as the desktop row, in its order.
+    expect(classes(phone)).toEqual(expect.arrayContaining(["grid", "grid-cols-3", "sm:hidden"]))
+    // The summary is the card: no second card inside it.
+    expect(classes(phone)).not.toContain("bg-card")
     const desktop = Array.from(screen.getByTestId("umbrella-hero-stats").children).map(
       (cell) => cell.lastElementChild?.textContent,
     )
-    expect(
-      [...phone.querySelectorAll("span")].find((element) => element.classList.contains("text-[26px]"))?.textContent,
-    ).toBe(desktop[0])
-    expect(phone.querySelector(".text-brand")?.textContent).toBe(desktop[1])
-    const rows = Array.from(phone.querySelectorAll("dl > div"))
-    expect(rows.map((row) => row.querySelector("dt")?.textContent)).toEqual(["In cooldown", "Ready to unstake"])
-    expect(rows.map((row) => row.querySelector("dd")?.textContent)).toEqual(desktop.slice(2))
+    const cells = Array.from(phone.children)
+    expect(cells.map((cell) => cell.firstElementChild?.textContent)).toEqual(["Net value", "Cooldown", "Ready"])
+    // Net value, In cooldown and Ready to unstake: the desktop row's figures, without Weighted APY.
+    expect(cells.map((cell) => cell.lastElementChild?.textContent)).toEqual([desktop[0], desktop[2], desktop[3]])
+    for (const cell of cells) {
+      expect(classes(cell)).toContain("text-center")
+      expect(classes(cell.firstElementChild)).toEqual(expect.arrayContaining(STAT_LABEL_CLASS.split(" ")))
+      expect(classes(cell.lastElementChild)).toContain("text-[20px]")
+    }
   })
 
   it("draws no large figure anywhere on the page", () => {
     const { container } = renderUmbrella(<MainColumn />)
-    // Only the page's title (DS1) is 22/24px; no figure keeps the older 18px and 34/40px sizes, and only a phone's Net
-    // value (C27) takes the hero's 26/30px.
+    // Only the page's title (DS1) is 22/24px; no figure keeps the older 18px and 34/40px sizes, and none takes the
+    // hero's 26/30px (a phone's Net value did until 23 Dec).
     for (const size of ["text-[22px]", "md:text-[24px]"]) {
       expect([...container.querySelectorAll(`[class*="${size}"]`)].map((element) => element.tagName)).toEqual(["H1"])
     }
@@ -177,11 +181,8 @@ describe("Umbrella's type scale", () => {
     for (const size of ["text-[18px]", "text-[34px]", "text-[40px]"]) {
       expect(all.filter((element) => element.classList.contains(size))).toHaveLength(0)
     }
-    const phone = screen.getByTestId("umbrella-hero-phone")
     for (const size of ["text-[26px]", "md:text-[30px]"]) {
-      for (const element of all.filter((element) => element.classList.contains(size))) {
-        expect(phone.contains(element)).toBe(true)
-      }
+      expect(all.filter((element) => element.classList.contains(size))).toHaveLength(0)
     }
   })
 
