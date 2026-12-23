@@ -2711,6 +2711,8 @@ const dict: TranslationDictionary = {
   "Switch": "切替",
   "Prices": "価格",
   "Show panel": "パネル表示",
+  "Check-in reached": "チェックイン到達",
+  "Open chat": "チャットを開く",
   "Hide panel": "パネルを隠す",
   "Guest": "ゲスト",
   "{count} left": "残り {count}",

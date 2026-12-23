@@ -2687,6 +2687,8 @@ const dict: TranslationDictionary = {
   "Switch": "Ganti",
   "Prices": "Harga",
   "Show panel": "Tampilkan panel",
+  "Check-in reached": "Pengingat tercapai",
+  "Open chat": "Buka obrolan",
   "Hide panel": "Sembunyikan panel",
   "Guest": "Tamu",
   "{count} left": "Sisa {count}",

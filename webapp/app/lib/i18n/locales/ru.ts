@@ -2692,6 +2692,8 @@ const dict: TranslationDictionary = {
   "Switch": "Сменить",
   "Prices": "Цены",
   "Show panel": "Показать панель",
+  "Check-in reached": "Условие сработало",
+  "Open chat": "Открыть чат",
   "Hide panel": "Скрыть панель",
   "Guest": "Гость",
   "{count} left": "Осталось {count}",

@@ -73,3 +73,17 @@ describe("Sandbox check-ins", () => {
     expect(await engine.runQuery("wallet/askCheckins:mine", { wallet: WALLET })).toEqual([])
   })
 })
+
+describe("a fired check-in in the bell's digest", () => {
+  it("shows under Needs you until read", async () => {
+    vi.spyOn(Date, "now").mockImplementation(() => NOW)
+    const engine = engineWith({ tokenPrices: [ethQuote(3_400, NOW - 60_000)] })
+    await engine.runMutation("wallet/askCheckins:create", { wallet: WALLET, key: "d", kind: "price", symbol: "eth", direction: "above", threshold: 1 })
+    const digest = () => engine.runQuery("wallet/notifications:digest", { wallet: WALLET }) as Promise<{ needs: Array<{ kind: string; subject: string; detail?: string }> }>
+    expect((await digest()).needs.filter((item) => item.kind === "checkin")).toEqual([
+      expect.objectContaining({ subject: "ETH price above $1", detail: "Now $3,400.00." }),
+    ])
+    await engine.runMutation("wallet/notifications:markAllRead", { wallet: WALLET })
+    expect((await digest()).needs.filter((item) => item.kind === "checkin")).toEqual([])
+  })
+})

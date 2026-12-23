@@ -16,7 +16,8 @@ export type DigestKind =
   | "position"
   | "earn-idle"
   | "loop-fit"
-  | "rate-move";
+  | "rate-move"
+  | "checkin";
 
 export interface DigestItem {
   /** Stable while the situation lasts, so a dismissal or a toast keys on it. */
@@ -39,6 +40,8 @@ export interface DigestItem {
   readonly endsAt?: number;
   /** A transaction's kind, such as "borrow". */
   readonly action?: string;
+  /** A check-in's reading when it fired ("Now $3,412.50."). */
+  readonly detail?: string;
   /** Sandbox only: a critical moment shown on demand, on a real simulated position. */
   readonly preview?: boolean;
 }
@@ -162,4 +165,17 @@ export function rateMoveOf(n: { _id: string; body: string; href?: string; create
     prevRatePct,
     side,
   };
+}
+
+/**
+ * Ask AI check-ins that fired in the window (a backend "ask-checkin" notification, or a Sandbox crossing), newest per
+ * check-in: the check-in is the subject ("ETH price above $1"), its reading the detail. Read ones are left out.
+ */
+export function checkinItems(fires: ReadonlyArray<{ id: string; title: string; body: string; at: number; read?: boolean }>, since: number): DigestItem[] {
+  const newest = new Map<string, DigestItem>();
+  for (const fire of [...fires].sort((a, b) => b.at - a.at)) {
+    if (fire.read || fire.at <= since || newest.has(fire.title)) continue;
+    newest.set(fire.title, { id: `checkin:${fire.id}`, kind: "checkin", urgency: 40, subject: fire.title, detail: fire.body, href: "/ask", at: fire.at });
+  }
+  return [...newest.values()];
 }

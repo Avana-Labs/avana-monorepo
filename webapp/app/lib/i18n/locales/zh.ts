@@ -2694,6 +2694,8 @@ const dict: TranslationDictionary = {
   "Switch": "切换",
   "Prices": "价格",
   "Show panel": "显示面板",
+  "Check-in reached": "提醒已触发",
+  "Open chat": "打开对话",
   "Hide panel": "隐藏面板",
   "Guest": "访客",
   "{count} left": "剩余 {count}",

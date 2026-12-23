@@ -180,6 +180,9 @@ export function itemCopy(item: DigestItem, t: T, f: Formatters): ItemCopy {
       }
     case "rate-move":
       return { title: item.subject, body: rateMoveLine(item, t), button: t("View market"), tone: "neutral" }
+    case "checkin":
+      // The check-in as Ask AI set it ("ETH price above $1"), and its reading when it fired.
+      return { title: t("Check-in reached"), body: [item.subject, item.detail].filter(Boolean).join(". "), button: t("Open chat"), tone: "neutral" }
     case "position":
     default:
       return { title: item.subject, body: fill(t("Health {hf}"), { hf: health }), button: t("View position"), tone: "neutral" }
@@ -204,7 +207,7 @@ export function iconRowOf(item: DigestItem): { kind: string; category: "earn" | 
   const category =
     item.kind === "rewards-ready"
       ? "rewards"
-      : item.kind === "liquidation-risk" || item.kind === "health-low" || item.kind === "position"
+      : item.kind === "liquidation-risk" || item.kind === "health-low" || item.kind === "position" || item.kind === "checkin"
         ? "positions"
         : item.kind === "loop-fit"
           ? "loop"
@@ -217,6 +220,8 @@ export function iconRowOf(item: DigestItem): { kind: string; category: "earn" | 
 
 /** Every key this module translates, for the locale files. */
 export const DIGEST_PHRASES = [
+  "Check-in reached",
+  "Open chat",
   "Good morning",
   "Good afternoon",
   "Good evening",

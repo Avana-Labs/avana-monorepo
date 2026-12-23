@@ -2684,6 +2684,8 @@ const dict: TranslationDictionary = {
   "Switch": "Değiştir",
   "Prices": "Fiyatlar",
   "Show panel": "Paneli göster",
+  "Check-in reached": "Kontrol tetiklendi",
+  "Open chat": "Sohbeti aç",
   "Hide panel": "Paneli gizle",
   "Guest": "Misafir",
   "{count} left": "{count} kaldı",

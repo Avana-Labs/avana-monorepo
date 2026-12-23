@@ -27,6 +27,7 @@ import {
 } from "@sandbox/app/lib/multiply-system/catalog"
 import { sandboxLoopMarketHref } from "@sandbox/app/lib/multiply-system/loop-links"
 import {
+  checkinItems,
   criticalOf,
   DIGEST_PERIOD_MS,
   finishDigest,
@@ -784,6 +785,11 @@ export type DigestInputs = {
    * `checkRewardsReady`). Unset: the item follows the history alone, as before.
    */
   rewardsRedeemable?: boolean
+  /** Ask AI check-in crossings (wallet/askCheckins.ts); unset before check-ins. */
+  checkinFires?: readonly FeedCheckinFire[]
+  /** Feed ids the visitor read one at a time, and the time of the last "Mark all read". */
+  readIds?: ReadonlySet<string>
+  readThrough?: number
 }
 
 const positionAlertLevel = (alerts: FeedAlerts, key: string) =>
@@ -822,6 +828,19 @@ export function buildDigest(input: DigestInputs): Digest {
   if (alerts.rewardsReady && ready && input.transactions.length > 0) {
     needs.push({ id: "rewards-ready", kind: "rewards-ready", urgency: 35, subject: "", href: "/rewards", at: since })
   }
+
+  needs.push(
+    ...checkinItems(
+      (input.checkinFires ?? []).map((fire) => ({
+        id: fire.id,
+        title: fire.title,
+        body: nowLine(fire.kind, fire.value),
+        at: fire.at,
+        read: Boolean(input.readIds?.has(fire.id)) || fire.at <= (input.readThrough ?? 0),
+      })),
+      since,
+    ),
+  )
 
   for (const tx of input.transactions) {
     if (tx.intentId?.startsWith("seed-")) continue
@@ -1037,6 +1056,9 @@ async function readDigestInputs(ctx: Ctx, wallet: string, alerts: FeedAlerts): P
     lendRates,
     previewUntil: (state as { previewUntil?: number } | null)?.previewUntil ?? 0,
     loopNetApyPct,
+    checkinFires: records.checkinFires,
+    readIds: new Set(state?.readIds ?? []),
+    readThrough: state?.readThrough ?? 0,
     rewardsRedeemable:
       points.sinceMs !== null &&
       redeemableSteps(points.summary.availablePoints, points.summary.activeRedemptions.reduce((sum, r) => sum + r.bps, 0), SANDBOX_REDEMPTION) > 0,

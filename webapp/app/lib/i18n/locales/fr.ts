@@ -2740,6 +2740,8 @@ const dict: TranslationDictionary = {
   "Switch": "Changer",
   "Prices": "Prix",
   "Show panel": "Afficher panneau",
+  "Check-in reached": "Alerte atteinte",
+  "Open chat": "Ouvrir le chat",
   "Hide panel": "Masquer panneau",
   "Guest": "Invité",
   "{count} left": "{count} restants",

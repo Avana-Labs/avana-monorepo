@@ -2653,6 +2653,8 @@ const dict: TranslationDictionary = {
   "Switch": "تبديل",
   "Prices": "الأسعار",
   "Show panel": "إظهار اللوحة",
+  "Check-in reached": "تم بلوغ التنبيه",
+  "Open chat": "فتح المحادثة",
   "Hide panel": "إخفاء اللوحة",
   "Guest": "ضيف",
   "{count} left": "{count} متبقية",

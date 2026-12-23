@@ -2677,6 +2677,8 @@ const dict: TranslationDictionary = {
   "Switch": "बदलें",
   "Prices": "कीमतें",
   "Show panel": "पैनल दिखाएँ",
+  "Check-in reached": "चेक-इन पूरा हुआ",
+  "Open chat": "चैट खोलें",
   "Hide panel": "पैनल छिपाएँ",
   "Guest": "अतिथि",
   "{count} left": "{count} बाकी",

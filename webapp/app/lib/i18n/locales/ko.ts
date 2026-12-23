@@ -2649,6 +2649,8 @@ const dict: TranslationDictionary = {
   "Switch": "전환",
   "Prices": "가격",
   "Show panel": "패널 보기",
+  "Check-in reached": "체크인 도달",
+  "Open chat": "채팅 열기",
   "Hide panel": "패널 숨기기",
   "Guest": "게스트",
   "{count} left": "{count}개 남음",
