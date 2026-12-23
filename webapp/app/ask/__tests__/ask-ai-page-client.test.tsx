@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react"
+import { cleanup, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { AskAIPageClient, askActiveThreadKey, resetAskLandingForTests, storedActiveThread } from "../ask-ai-page-client"
@@ -32,14 +32,15 @@ afterEach(() => {
 })
 
 describe("AskAIPageClient", () => {
-  it("renders the public empty state and scoped suggestions", () => {
+  it("renders the public empty state, with the model named under the input", () => {
     render(<AskAIPageClient />)
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
       /^(Good morning!|Good afternoon!|Good evening!|Hello!)$/,
     )
-    expect(screen.getByRole("button", { name: /Positions: Analyze my positions/i })).toBeInTheDocument()
-    expect(screen.queryByText(/Luna/i)).not.toBeInTheDocument()
+    // No starter chips; the status row names the model (Josue, 23 Dec: "it's important for me that we see that").
+    expect(screen.queryByRole("button", { name: /Positions: Analyze my positions/i })).not.toBeInTheDocument()
+    expect(screen.getByTestId("ask-ai-status-row")).toHaveTextContent(/gpt-6-luna/i)
     // The + for files sits in the composer; voice shows only where the browser can listen (not in jsdom).
     expect(screen.getByRole("button", { name: "Attach file" })).toBeEnabled()
     // No messages-left count by Send (Josue, 22 Dec).
@@ -87,38 +88,20 @@ describe("AskAIPageClient", () => {
     expect(screen.getByRole("textbox", { name: "Ask Avana a question" }).closest(".mt-auto")).not.toBeNull()
   })
 
-  it("previews the suggestion prompt in the composer on hover", async () => {
-    const user = userEvent.setup()
+  it("shows no starter chips under the input, and the status row with the model (Josue, 23 Dec)", () => {
     render(<AskAIPageClient />)
-
-    const composer = screen.getByRole("textbox", { name: "Ask Avana a question" })
-    expect(composer).toHaveValue("")
-
-    const borrow = screen.getByRole("button", { name: /Borrow: How much can I borrow/i })
-    const stress = screen.getByRole("button", { name: /Stress test: What if ETH falls 20%/i })
-
-    await user.hover(borrow)
-    expect(composer).toHaveValue("How much can I borrow?")
-
-    // Crossing the gap to another chip should keep a preview (no placeholder flash).
-    await user.hover(stress)
-    expect(composer).toHaveValue("What if ETH falls 20%?")
-
-    await user.unhover(stress)
-    expect(composer).toHaveValue("")
+    expect(screen.queryByTestId("ask-ai-starters")).toBeNull()
+    const status = screen.getByTestId("ask-ai-status-row")
+    expect(status).toHaveTextContent("gpt-6-luna")
   })
 
-  it("shows one row of five labelled starters", () => {
+  it("hides and shows the right panel from its own toggle", async () => {
+    const user = userEvent.setup()
     render(<AskAIPageClient />)
-    const row = screen.getByTestId("ask-ai-starters")
-    expect(within(row).getAllByRole("button").map((chip) => chip.textContent)).toEqual([
-      "Markets",
-      "Positions",
-      "Borrow",
-      "Charts",
-      "Stress test",
-    ])
-    expect(screen.getByRole("button", { name: "Charts: Chart ETH, 30 days" })).toBeInTheDocument()
+    const toggle = screen.getByTestId("ask-ai-panel-toggle")
+    const pressed = toggle.getAttribute("aria-pressed")
+    await user.click(toggle)
+    expect(toggle.getAttribute("aria-pressed")).not.toBe(pressed)
   })
 
   it("hides and opens the thread sidebar", async () => {

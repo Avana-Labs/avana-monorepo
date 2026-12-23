@@ -11,8 +11,8 @@ afterEach(() => {
 })
 
 describe("Ask AI server configuration", () => {
-  it("uses the configured GPT-5.6 Luna context window", () => {
-    expect(ASK_AI_CONFIG.contextWindowTokens).toBe(1_050_000)
+  it("budgets each turn at 50,000 tokens, the figure the meter shows (Josue, 23 Dec)", () => {
+    expect(ASK_AI_CONFIG.contextWindowTokens).toBe(50_000)
   })
 
   it("defaults to the production model", () => {

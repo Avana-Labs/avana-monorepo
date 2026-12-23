@@ -232,8 +232,19 @@ export type ActionCard = {
   leverage?: string
   label?: string
   confirm: "wallet"
+  autoRun?: string
 }
-export type SwapCard = { proposed: true; type: "swap"; from: string; to: string; amount?: string; confirm: "wallet" }
+export type SwapCard = { proposed: true; type: "swap"; from: string; to: string; amount?: string; confirm: "wallet"; autoRun?: string }
+
+/**
+ * A card read straight from the asker's own command with an amount ("deposit 100 USDC", "swap 0.5 ETH to USDC") runs
+ * itself once: in the Sandbox the whole action, to its receipt; on a chain up to the wallet prompt the user signs.
+ * `autoRun` is the turn's id, so the page runs each card once, never again on a reload. A card with no amount, or one
+ * the model proposed from a question, waits for the user as before.
+ */
+export function withAutoRun<T extends ActionCard | SwapCard>(proposal: T, turnId: string): T & { autoRun?: string } {
+  return proposal.amount ? { ...proposal, autoRun: turnId } : proposal
+}
 
 export type ResolvedAction =
   /** The card is clear: it opens on this proposal. `shown` is what the reply may say about it. */
@@ -309,8 +320,19 @@ export function resolveActionAsk(ask: ActionAsk, snapshot: SandboxSnapshot | nul
     case "borrow": {
       if (ask.kind === "borrow") {
         if (!snapshot) return { kind: "card", proposal: card({ product: "borrow", kind: "borrow", assetId: ask.symbol, amount: ask.amount }), shown: { cardShown: "Borrow", token: ask.symbol?.toUpperCase() } }
-        const accounts = byPair(snapshot.borrow.filter((row) => row.marketId && row.collateralUsd > 0), ask.named.filter((s) => s !== ask.symbol), (row) => row.availableUsd)
+        // Only an account whose market lends the token: weETH / WETH lends ETH and GHO, not USDC, so "borrow 100 USDC"
+        // opened there would switch to another market while the reply named weETH / ETH (23 Dec live Sandbox). A row
+        // from a tab that does not say what it lends stays a candidate.
+        const lendsIt = (row: { lends?: string[] }) => !ask.symbol || !row.lends || row.lends.some((symbol) => sameSymbol(symbol, ask.symbol))
+        const pledged = snapshot.borrow.filter((row) => row.marketId && row.collateralUsd > 0)
+        const accounts = byPair(pledged.filter(lendsIt), ask.named.filter((s) => s !== ask.symbol), (row) => row.availableUsd)
         const account = accounts.find((row) => row.availableUsd > 0) ?? accounts[0]
+        if (!account && pledged.length > 0 && ask.symbol)
+          return {
+            kind: "none",
+            missing: `a Borrow account that lends ${ask.symbol.toUpperCase()}`,
+            shown: { borrowAccounts: pledged.map((row) => ({ pair: row.pair, ...(row.lends ? { lends: row.lends } : {}) })) },
+          }
         if (account)
           return {
             kind: "card",

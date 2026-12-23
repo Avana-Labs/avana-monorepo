@@ -13,10 +13,12 @@ import { useMutation } from "convex/react"
 import Link from "next/link"
 import { Archive, ArrowUp, Check, ChevronDown, Copy, FileText, MoreHorizontal, Pencil, Square, ThumbsDown, ThumbsUp } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
-import type { MouseEvent as ReactMouseEvent } from "react"
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import type { MouseEvent as ReactMouseEvent, ReactNode } from "react"
+import { AvanaIdentityContext } from "@/app/lib/avana-session/avana-sessions-context"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { networkModeFor } from "@/app/lib/network-mode/modes"
 import { flushSync } from "react-dom"
-import { AskAIStarterChips } from "./ask-ai-starter-chips"
 import {
   AskAIAttachButton,
   AskAIImageTray,
@@ -338,6 +340,19 @@ function messageRenderKey(message: ThreadMessage): string {
   return typeof renderKey === "string" && renderKey ? renderKey : message.id
 }
 
+/**
+ * An answer's last line "→ <what the person would ask next>" (agentInstructions): taken off the text and shown as a
+ * one-tap reply, so a chat goes back and forth (Josue, 23 Dec). While it streams, a started "→" line is hidden too.
+ */
+const FOLLOW_UP_LINE = /\n[ \t]*(?:→|->)[ \t]*([^\n]*)\s*$/
+export function splitAskAIFollowUp(text: string): { text: string; followUp: string | null } {
+  const match = FOLLOW_UP_LINE.exec(`\n${text}`)
+  if (!match) return { text, followUp: null }
+  const body = `\n${text}`.slice(0, match.index).replace(/^\n/, "").trimEnd()
+  const followUp = (match[1] ?? "").replace(/^["“]|["”]$/g, "").trim()
+  return { text: body, followUp: followUp && followUp.length <= 120 ? followUp : null }
+}
+
 /** A card older than this no longer answers a "yes": the request it came from is stale. */
 const LIVE_CARD_MS = 15 * 60 * 1000
 
@@ -347,10 +362,13 @@ function DirectAssistantMessage({
   onRetry,
   latest = false,
   thinkingSince,
+  onFollowUp,
 }: {
   message: ThreadMessage
   threadId: string | null
   onRetry: () => void | Promise<void>
+  /** Sends the answer's suggested next question; only the latest answer gets it. */
+  onFollowUp?: (prompt: string) => void
   /** The last message in the thread. */
   latest?: boolean
   /** When the question was sent: the thinking clock counts from it. */
@@ -369,7 +387,16 @@ function DirectAssistantMessage({
   const [playing, setPlaying] = useState(false)
   const copyResetRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => () => void (copyResetRef.current && clearTimeout(copyResetRef.current)), [])
-  const responseText = message.content
+  // The suggested next question comes off the last text part; everything else renders as written.
+  const lastTextIndex = message.content.findLastIndex((part) => part.type === "text")
+  const lastText = message.content[lastTextIndex]
+  const split = lastText?.type === "text" ? splitAskAIFollowUp(lastText.text) : null
+  const followUp = split?.followUp ?? null
+  const content =
+    split && lastText?.type === "text" && split.text !== lastText.text
+      ? message.content.map((part, index) => (index === lastTextIndex ? { ...lastText, text: split.text } : part))
+      : message.content
+  const responseText = content
     .filter((part) => part.type === "text")
     .map((part) => part.text)
     .join("\n")
@@ -380,7 +407,7 @@ function DirectAssistantMessage({
   // Ask AI's bot guard paused this session: a calm note with the time it ends, no Retry.
   const pausedUntil = askAIPausedUntil(errorValue)
   const persisted = !message.id.endsWith("-assistant")
-  const renderableContent = message.content.filter(isRenderableAssistantPart)
+  const renderableContent = content.filter(isRenderableAssistantPart)
   return (
     <div className="group/msg px-2 text-[15px] leading-6 tracking-normal text-foreground">
       <div className="flex flex-col gap-3" aria-live="polite" aria-atomic="false">
@@ -476,6 +503,17 @@ function DirectAssistantMessage({
                 }}
               />
             ) : null}
+            {followUp && onFollowUp ? (
+              <button
+                type="button"
+                onClick={() => onFollowUp(followUp)}
+                data-testid="ask-ai-follow-up"
+                className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border/60 bg-card px-3.5 py-1.5 text-left text-[14px] leading-5 text-foreground transition-colors hover:bg-muted"
+              >
+                <ArrowUp className="size-4 shrink-0 rotate-45 text-muted-foreground" aria-hidden />
+                <span className="truncate">{followUp}</span>
+              </button>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -516,8 +554,14 @@ export function Composer({
   onSend,
   onCancel,
   resetsAt = null,
+  compact = false,
+  footer = null,
 }: {
   usage?: AskAIUsage
+  /** A chat with messages: the input is one thin line while the user reads, and opens up to type. */
+  compact?: boolean
+  /** The status row under the input. */
+  footer?: ReactNode
   disabled?: boolean
   running: boolean
   value: string
@@ -583,6 +627,10 @@ export function Composer({
     void (images.length ? onSend(prompt, images) : onSend(prompt))
   }
   const attachDisabled = disabled
+  // One thin line while reading a chat (Josue, 23 Dec, as the Claude app does): it opens up on a tap, on typing, on
+  // dictation and with a file in it, and goes back once it is empty and left.
+  const [focused, setFocused] = useState(false)
+  const thin = compact && !focused && !value && attachments.drafts.length === 0 && !voice.recording && !tooLong && !dragging
   const focusComposer = (event: ReactMouseEvent<HTMLElement>) => {
     const target = event.target as HTMLElement
     // Keep send/stop/context controls clickable; everything else focuses typing.
@@ -594,16 +642,39 @@ export function Composer({
     <form
       className="relative flex w-full flex-col"
       aria-disabled={disabled}
+      data-thin={thin || undefined}
+      onFocusCapture={() => setFocused(true)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false)
+      }}
       onSubmit={(event) => {
         event.preventDefault()
         void submit()
       }}
     >
+      {running ? (
+        // A small dot on the input's top edge while Ask AI works, seen even with the thread scrolled up.
+        <div
+          aria-hidden
+          data-testid="ask-ai-working"
+          className="pointer-events-none absolute -top-3.5 left-1/2 z-10 -translate-x-1/2"
+        >
+          <span className="flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-2 shadow-sm">
+            {[0, 1, 2].map((dot) => (
+              <span
+                key={dot}
+                className="size-1.5 animate-pulse rounded-full bg-brand"
+                style={{ animationDelay: `${dot * 180}ms` }}
+              />
+            ))}
+          </span>
+        </div>
+      ) : null}
       <ElementComposer className="max-w-none">
         {/* While an answer is being written, a soft cyan light runs round the box (globals.css `.beam-border`). */}
         {/* Images can be dropped anywhere on the box. */}
         <ComposerBar
-          className="beam-border relative cursor-text bg-card focus-within:border-border"
+          className={`beam-border relative cursor-text bg-card focus-within:border-border ${thin ? "py-1.5" : ""}`}
           data-beam={running ? "on" : undefined}
           dragActive={dragging}
           onClick={focusComposer}
@@ -659,16 +730,24 @@ export function Composer({
                   ? t("Ask about your file…")
                   : attachments.drafts.length
                   ? t("Ask about your image…")
-                  : t("Ask Avana about markets, your positions, or how it works…")
+                  : thin
+                    ? t("Ask Avana a question")
+                    : t("Ask Avana about markets, your positions, or how it works…")
             }
             rows={1}
             disabled={disabled}
             enterKeyHint="send"
             // Textarea fills the card; bottom padding clears the overlaid toolbar so
             // nearly the whole composer is a real typing hit-target (not just one row).
-            className="max-h-48 min-h-[5.25rem] w-full resize-none [field-sizing:content] bg-transparent px-2.5 pb-11 pt-1 text-base leading-6 outline-none placeholder:text-muted-foreground/60"
+            className={
+              thin
+                ? "h-9 min-h-9 w-full resize-none overflow-hidden whitespace-nowrap bg-transparent py-1.5 pl-11 pr-24 text-base leading-6 outline-none placeholder:text-muted-foreground/60"
+                : "max-h-48 min-h-[5.25rem] w-full resize-none [field-sizing:content] bg-transparent px-2.5 pb-11 pt-1 text-base leading-6 outline-none placeholder:text-muted-foreground/60"
+            }
           />
-          <ComposerToolbar className="pointer-events-none absolute inset-x-2.5 bottom-2.5">
+          <ComposerToolbar
+            className={`pointer-events-none absolute inset-x-2.5 ${thin ? "top-1/2 -translate-y-1/2" : "bottom-2.5"}`}
+          >
             <div className="pointer-events-auto">
               <AskAIAttachButton disabled={attachDisabled} onFiles={attachments.add} />
             </div>
@@ -721,13 +800,41 @@ export function Composer({
           ).replace("{count}", ASK_AI_CONFIG.maxInputCharacters.toLocaleString("en-US"))}`}
         </p>
       ) : null}
+      {footer}
     </form>
+  )
+}
+
+/**
+ * Under the input, as the Claude app shows its folder and model: where the chat runs and who asks on the left, the
+ * model that writes the answers and the day's messages left on the right (Josue, 23 Dec: the model name matters).
+ */
+export function AskAIStatusRow({ model, messagesRemaining }: { model: string | null; messagesRemaining: number | null }) {
+  const { t } = useTranslation()
+  const mode = useNetworkMode()
+  const address = useContext(AvanaIdentityContext)?.walletAddress ?? null
+  const network = mode ? (networkModeFor(mode).shortLabel ?? networkModeFor(mode).label) : null
+  const who = address && /^0x[0-9a-fA-F]{40}$/.test(address) ? `${address.slice(0, 6)}…${address.slice(-4)}` : t("Guest")
+  return (
+    <div
+      className="mt-2 flex items-center justify-between gap-3 px-3 text-[12px] leading-4 text-muted-foreground"
+      data-testid="ask-ai-status-row"
+    >
+      <span className="min-w-0 truncate">{[network ? t(network) : null, who].filter(Boolean).join(" · ")}</span>
+      <span className="shrink-0 tabular-nums">
+        {[model, messagesRemaining != null ? t("{count} left").replace("{count}", String(messagesRemaining)) : null]
+          .filter(Boolean)
+          .join(" · ")}
+      </span>
+    </div>
   )
 }
 
 export function AskAIThread({
   threadsOpen,
   onToggleThreads,
+  panelOpen = true,
+  onTogglePanel,
   onNewThread: _onNewThread,
   onRenameThread,
   onArchiveThread,
@@ -748,9 +855,15 @@ export function AskAIThread({
   displayName = null,
   guest = false,
   title = null,
+  model = null,
 }: {
+  /** The model that wrote the latest answer (its stored parts), else the configured one. */
+  model?: string | null
   threadsOpen: boolean
   onToggleThreads: () => void
+  /** The right panel (messages left, positions), from 1024px; its toggle sits at the header's right end. */
+  panelOpen?: boolean
+  onTogglePanel?: () => void
   /** Starts a fresh chat from the header (B1z15). */
   onNewThread?: () => void
   onRenameThread?: (threadId: string, title: string) => Promise<void>
@@ -927,6 +1040,22 @@ export function AskAIThread({
           <AskAISettingsMenu hiddenTrigger />
         </div>
         <AskAIPositionChip className="ml-auto shrink-0 lg:hidden" />
+        {onTogglePanel ? (
+          <button
+            type="button"
+            aria-label={panelOpen ? t("Hide panel") : t("Show panel")}
+            title={panelOpen ? t("Hide panel") : t("Show panel")}
+            aria-pressed={panelOpen}
+            onClick={onTogglePanel}
+            data-testid="ask-ai-panel-toggle"
+            className="ml-auto inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground max-lg:hidden"
+          >
+            {/* The left toggle's icon, mirrored: the bar on the right. */}
+            <span aria-hidden className="relative block h-4 w-[18px] rounded-[3px] border border-current">
+              <span className="absolute bottom-0 right-[5px] top-0 border-l border-current" />
+            </span>
+          </button>
+        ) : null}
       </div>
 
       <ThreadPrimitive.Root className="flex min-h-0 flex-1 flex-col [--thread-max-width:48rem]">
@@ -977,6 +1106,11 @@ export function AskAIThread({
                         onRetry={onRetry}
                         latest={message === messages.at(-1)}
                         thinkingSince={messages[index - 1]?.createdAt?.getTime()}
+                        onFollowUp={
+                          message === messages.at(-1) && !runningPrompt && messagesRemaining !== 0
+                            ? (prompt) => void onSend(prompt)
+                            : undefined
+                        }
                       />
                     ) : null,
                   )}
@@ -1020,16 +1154,9 @@ export function AskAIThread({
                 onSend={onSend}
                 onCancel={onCancelRunning}
                 resetsAt={quotaResetsAt}
+                compact={!isEmpty}
+                footer={<AskAIStatusRow model={model ?? ASK_AI_CONFIG.defaultModel} messagesRemaining={messagesRemaining} />}
               />
-              {isEmpty && !loading && messagesRemaining !== 0 ? (
-                <AskAIStarterChips
-                  onPreview={setHoveredPrompt}
-                  onPick={() => {
-                    setHoveredPrompt(null)
-                    setDraft("")
-                  }}
-                />
-              ) : null}
             </div>
           </div>
         </div>

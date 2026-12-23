@@ -14,6 +14,7 @@ import { SheetContent } from "@/components/ui/sheet"
 import { ActionInSheetContext } from "@/app/components/action-page/action-page-shell"
 import { primaryCtaClass } from "@/app/components/action-page/action-cta"
 import { useTransactAccessCta } from "@/app/lib/transact-access"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { parseUmbrellaAsset, umbrellaProposalHref, umbrellaProposalTarget } from "@/app/lib/umbrella/tab-param"
 import { UmbrellaStakeCard, umbrellaCardAvailable } from "@/app/umbrella/umbrella-stake-card"
 import {
@@ -36,8 +37,10 @@ export type AskAIProposal =
       leverage?: string
       /** The LP a Pledge card opens on ("USDC / USDT"), for its button. */
       label?: string
+      /** Set on a card read from the user's own command with an amount: it runs itself once (see AUTO_RUN_KEY). */
+      autoRun?: string
     }
-  | { proposed: true; type: "swap"; from: string; to: string; amount?: string }
+  | { proposed: true; type: "swap"; from: string; to: string; amount?: string; autoRun?: string }
 
 export function asProposal(payload: unknown): AskAIProposal | null {
   const p = payload as Partial<AskAIProposal> | null
@@ -127,6 +130,34 @@ export function proposalButtonLabel(proposal: AskAIProposal, title: string) {
 
 const SENT = '[data-testid="action-processing-stage"], [data-testid="action-success-stage"]'
 
+/** The turns whose card already ran itself, in this browser: a reload, a second tab or a revisit never runs one again. */
+const AUTO_RUN_KEY = "avana.askai.auto-run"
+
+/**
+ * This page's self-runs: "running" until the action is sent. The card remounts when its streamed reply is saved, and the
+ * new one picks a running run back up; a sent one never runs again.
+ */
+const autoRunsHere = new Map<string, "running" | "sent">()
+
+/**
+ * Claims a card's one self-run. False when it already ran (in this page, sent; in an earlier page or another tab) or
+ * storage is off: then the card waits for the user.
+ */
+export function claimAutoRun(turnId: string): boolean {
+  const here = autoRunsHere.get(turnId)
+  if (here) return here === "running"
+  try {
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(AUTO_RUN_KEY) ?? "[]")
+    const seen = Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : []
+    if (seen.includes(turnId)) return false
+    window.localStorage.setItem(AUTO_RUN_KEY, JSON.stringify([turnId, ...seen].slice(0, 50)))
+    autoRunsHere.set(turnId, "running")
+    return true
+  } catch {
+    return false
+  }
+}
+
 /**
  * A spoken or typed "yes" runs the card to its ONE wallet prompt: it presses the form's main button (form → review)
  * and then the review's (review → wallet), each once, as soon as it is ready. Only this card's own buttons, and only a
@@ -134,20 +165,35 @@ const SENT = '[data-testid="action-processing-stage"], [data-testid="action-succ
  * receipt's "View in portfolio". Stops once the action is sent, or after `tries` looks (~20 s) with nothing to press.
  * Returns a function that stops it.
  */
-export function confirmThroughCard(scope: () => Element | null, { tries = 80, everyMs = 250 } = {}) {
+export function confirmThroughCard(
+  scope: () => Element | null,
+  {
+    tries = 80,
+    everyMs = 250,
+    // A card that runs itself on a chain (no "yes" yet) never presses a `warning` button: the user reads the risk and
+    // presses it, then signs.
+    allowWarning = true,
+    onSent,
+  }: { tries?: number; everyMs?: number; allowWarning?: boolean; onSent?: () => void } = {},
+) {
   let pressedForm = false
   let pressedReview = false
   let timer: ReturnType<typeof setTimeout> | undefined
   const tick = () => {
     const root = scope()
-    if (root?.querySelector(SENT)) return
+    if (root?.querySelector(SENT)) {
+      onSent?.()
+      return
+    }
     const review = root?.querySelector('[data-testid="action-review-stage"]')
     const button = root?.querySelector<HTMLButtonElement>('button[data-testid="action-footer-primary"]')
     const look = button?.dataset.look
-    const ready = Boolean(button) && !button!.disabled && button!.getAttribute("aria-busy") !== "true" && (look === "ready" || look === "warning")
+    const ready = Boolean(button) && !button!.disabled && button!.getAttribute("aria-busy") !== "true" && (look === "ready" || (allowWarning && look === "warning"))
     if (ready && review && !pressedReview) {
       pressedReview = true
       button!.click()
+      // Sent from here on: a remount must never press it again.
+      onSent?.()
       return
     }
     if (ready && !review && !pressedForm) {
@@ -215,6 +261,24 @@ export function AskAIActionProposal({
   // A card answers one yes or no: once run or dropped, a later "yes" belongs to the next proposal.
   const [answered, setAnswered] = useState(false)
   const closePanel = useContext(AskAIProposalPanelCloseContext)
+  const networkMode = useNetworkMode()
+  // "Borrow 100 USDC": the card opens and runs by itself, once (option A, 23 Dec). In the Sandbox it runs the whole
+  // action to its receipt, as the demo shows it; on a chain it stops at the wallet prompt, which the user signs.
+  useEffect(() => {
+    const turnId = proposal.autoRun
+    if (!turnId || answered || linkOnly || !live || done) return
+    const cards = document.querySelectorAll("[data-ask-ai-proposal-anchor]")
+    if (cards[cards.length - 1] !== anchorRef.current || !claimAutoRun(turnId)) return
+    setAnswered(true)
+    delete (window as unknown as Record<string, unknown>)[ASK_AI_PENDING_PROPOSAL]
+    setOpen(true)
+    const onChain = networkMode !== null && networkMode !== "sandbox"
+    return confirmThroughCard(() => (inline ? inlineRef.current : document.querySelector("[data-ask-ai-proposal-dialog]")), {
+      allowWarning: !onChain,
+      onSent: () => autoRunsHere.set(turnId, "sent"),
+    })
+    // Runs when the card first shows; `answered` then keeps it from running twice.
+  }, [proposal.autoRun, live, inline])
   useEffect(() => {
     // A finished card (its receipt shows) has had its answer: "ok thanks" after it is a message, not a second run.
     if (answered || linkOnly || !live || done) return

@@ -126,6 +126,8 @@ export const sandboxSnapshotValidator = v.object({
       collateralUsd: v.number(),
       debtUsd: v.number(),
       availableUsd: v.number(),
+      /** The tokens this account's market lends ("USDC", "GHO"); absent from tabs before this field. */
+      lends: v.optional(v.array(v.string())),
       healthFactor: optionalNumber,
       debts: v.array(v.object({ symbol: v.string(), assetId: v.optional(v.string()), usd: v.number(), aprPct: optionalNumber })),
     }),

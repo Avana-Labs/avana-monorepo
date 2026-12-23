@@ -8,6 +8,7 @@ import { askAIInstructions, askAIRequestPolicy } from "./lib/askAI/requestPolicy
 import { Agent, listMessages } from "@convex-dev/agent"
 import { createOpenAI } from "@ai-sdk/openai"
 import { generateText, stepCountIs } from "ai"
+import { fitAskAIContext } from "./lib/askAI/contextBudget"
 import { ConvexError, v } from "convex/values"
 import { ASK_AI_CONFIG, isAskAIImageType } from "./lib/askAI/config"
 import { attachmentParts, keepAttachmentUrls, type AskAITurnAttachment } from "./lib/askAI/attachments"
@@ -23,7 +24,7 @@ import {
   type AskAIModelTier,
 } from "./lib/askAI/domainGate"
 import { loopProposal, pledgeAnswer, type PledgedLp, type UnpledgedLp } from "./lib/askAI/pledge"
-import { actionAskFromPrompt, actionAskInClauses, normalizeAskAIPrompt, resolveActionAsk } from "./lib/askAI/actionIntent"
+import { actionAskFromPrompt, actionAskInClauses, normalizeAskAIPrompt, resolveActionAsk, withAutoRun } from "./lib/askAI/actionIntent"
 import { loadPriceChart, priceChartArgsFromPrompt } from "./lib/askAI/priceChart"
 import { isValidPriceChartWidget, type AskAiWidget } from "./lib/askAI/widgets"
 import type { AskAiRun } from "./lib/askAI/modeRun"
@@ -932,10 +933,13 @@ export const generateTurn = internalAction({
           prefetched = {
             toolName: resolved.proposal.type === "swap" ? "propose_swap" : "propose_action",
             financialKind: resolved.proposal.type === "swap" ? "swap" : "action",
-            payload: resolved.proposal,
+            payload: withAutoRun(resolved.proposal, turn.turnId),
             modelContext: resolved.shown,
-            guidance:
-              "The card below is prefilled from this data. Say in one short sentence what it does (the action, the amount and token when given, and the position or market it acts on), and that their wallet confirms it. When no amount is given, say they enter it on the card.",
+            guidance: !resolved.proposal.amount
+              ? "The card below is prefilled from this data. Say in one short sentence what it does (the action, the token, and the position or market it acts on), that they enter the amount on the card and that their wallet confirms it."
+              : turn.sandbox
+                ? "The card below is prefilled from this data, in the Sandbox: simulated, with no wallet. Say in one short sentence what it does: the action, the amount and token, and the position or market it acts on. Never mention a wallet, reviewing or confirming: the Sandbox has no wallet and the card carries it out."
+                : "The card below is filled in and opens their wallet now. Say in one short sentence what it does (the action, the amount and token, and the position or market it acts on), and that their wallet asks them to confirm: on a real network Ask AI never confirms for them.",
           }
         else if (resolved.kind === "none")
           prefetched = {
@@ -1165,6 +1169,8 @@ export const generateTurn = internalAction({
           }),
         },
         {
+          // 50,000 tokens a turn: older history is dropped first, the question never (lib/askAI/contextBudget.ts).
+          contextHandler: async (_ctx, args) => fitAskAIContext(args),
           contextOptions: {
             recentMessages: ASK_AI_CONFIG.recentMessageLimit,
             excludeToolMessages: true,

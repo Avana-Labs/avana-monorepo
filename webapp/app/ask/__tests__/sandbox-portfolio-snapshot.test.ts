@@ -213,3 +213,21 @@ describe("the asker's time zone", () => {
     expect("timeZone" in snapshotForOlderBackend(snapshot)).toBe(false)
   })
 })
+
+describe("each Borrow account says which tokens it lends", () => {
+  const borrowState = {
+    markets: { "weth-usdc": { relations: { supportedBorrowAssetIds: ["v3:gho", "v3:eth", "v3:gho-2"] } } },
+    assets: { "v3:gho": { symbol: "GHO" }, "v3:eth": { symbol: "ETH" }, "v3:gho-2": { symbol: "GHO" } },
+  } as unknown as SandboxSnapshotInput["borrowState"]
+
+  it("lists the market's tokens once each, so a Borrow card opens only where the token is lent", () => {
+    const snapshot = buildSandboxSnapshot(input({ borrowState }))
+    expect(snapshot.borrow[0]).toMatchObject({ marketId: "weth-usdc", lends: ["GHO", "ETH"] })
+    assertSandboxSnapshotBounds(snapshot)
+  })
+
+  it("leaves it out when the market is not known, and for a backend that does not read it", () => {
+    expect("lends" in buildSandboxSnapshot(input()).borrow[0]!).toBe(false)
+    expect("lends" in snapshotForOlderBackend(buildSandboxSnapshot(input({ borrowState }))).borrow[0]!).toBe(false)
+  })
+})

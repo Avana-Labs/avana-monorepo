@@ -65,7 +65,17 @@ export type SandboxSnapshotInput = {
   source?: "sandbox" | "wallet"
   /** The asker's time zone, so Activity times are given as their app shows them (never UTC). */
   timeZone?: string
+  /** The markets, so each Borrow account says which tokens it lends (a Borrow card opens only where the token is lent). */
+  borrowState?: Pick<BorrowSystemState, "markets" | "assets">
   now: number
+}
+
+/** The tokens an account's market lends ("USDC", "GHO"), or undefined when the market is not known here. */
+function lentBy(state: SandboxSnapshotInput["borrowState"], marketId: string): string[] | undefined {
+  const market = state?.markets[marketId]
+  if (!market) return undefined
+  const symbols = market.relations.supportedBorrowAssetIds.map((id) => state?.assets[id]?.symbol).filter((symbol): symbol is string => Boolean(symbol))
+  return [...new Set(symbols)].slice(0, SANDBOX_SNAPSHOT_LIMITS.rows).map(label)
 }
 
 const finite = (value: number | null | undefined) =>
@@ -154,6 +164,7 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
             collateralUsd: money(block.collateralUsd),
             debtUsd: money(block.borrowedUsd),
             availableUsd: money(block.availableUsd),
+            ...(lentBy(input.borrowState, block.accountId) ? { lends: lentBy(input.borrowState, block.accountId) } : {}),
             healthFactor: finite(block.healthFactor),
             debts: block.debts
               .filter((debt) => debt.borrowedUsd > 0)
@@ -229,7 +240,11 @@ export function snapshotBeforeMarkets(snapshot: SandboxSnapshot): SandboxSnapsho
 /** The snapshot with the fields a backend from before 21 Dec rejects left out (the markets and LP totals too). */
 export function snapshotForOlderBackend(snapshot: SandboxSnapshot): SandboxSnapshot {
   const { walletLps: _walletLps, notReadYet: _notReadYet, markets: _markets, walletLpTotals: _walletLpTotals, timeZone: _timeZone, ...older } = snapshot
-  return { ...older, loops: older.loops.map(({ marketId: _marketId, ...row }) => row) }
+  return {
+    ...older,
+    loops: older.loops.map(({ marketId: _marketId, ...row }) => row),
+    borrow: older.borrow.map(({ lends: _lends, ...row }) => row),
+  }
 }
 
 /** How long a question waits for positions that are still loading. */
@@ -324,6 +339,7 @@ export function SandboxPortfolioSnapshotSource({
           groups: borrow.groups,
           loops: loops.rows,
           walletLps,
+          borrowState,
           notReadYet: [
             ...(figuresSettled ? [] : ["net value"]),
             ...(loopsLoading ? ["loops"] : []),
@@ -337,7 +353,7 @@ export function SandboxPortfolioSnapshotSource({
           now: Date.now(),
         })
       : positionsLoadingSnapshot({ now: Date.now(), source, timeZone })
-  }, [activity, borrow.groups, figures, figuresSettled, lend.data.investments, loops.rows, loopsLoading, ready, snapshotRef, source, summary.walletBalanceUsd, timeZone, umbrella.rows, wallet.holdings, walletLps])
+  }, [activity, borrow.groups, figures, figuresSettled, lend.data.investments, loops.rows, loopsLoading, ready, snapshotRef, source, summary.walletBalanceUsd, timeZone, umbrella.rows, wallet.holdings, walletLps, borrowState])
 
   useEffect(() => () => void (snapshotRef.current = null), [snapshotRef])
   const reader = <ActivityRowsReader onRead={setActivity} />

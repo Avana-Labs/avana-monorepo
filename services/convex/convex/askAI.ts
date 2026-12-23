@@ -1033,7 +1033,8 @@ export const completeGeneratedTurn = internalMutation({
       await ctx.db.insert("askAIMessageParts", {
         threadId: turn.threadId,
         messageId: assistantMessageId,
-        parts: richParts,
+        // The model that wrote the answer: the input's status row names it (Josue, 23 Dec).
+        parts: { ...richParts, model },
         createdAt: Date.now(),
       })
     const existingUsage = await ctx.db

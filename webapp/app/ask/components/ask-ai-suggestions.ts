@@ -16,10 +16,3 @@ export const ASK_AI_SUGGESTIONS: readonly AskAISuggestion[] = [
   { icon: TrendingUp, label: "Charts", prompt: "Chart ETH, 30 days" },
   { icon: Shield, label: "Stress test", prompt: "What if ETH falls 20%?" },
 ]
-
-/** The starter pill (the loading view copies it so nothing shifts). */
-export const ASK_AI_CHIP_CLASS =
-  "flex h-auto shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-border/60 px-3.5 py-1.5 text-[14px] font-normal leading-5 text-foreground transition-colors hover:bg-muted"
-/** The starter row: one line that scrolls sideways on a phone (its ends fade), wrapped and centred from sm. */
-export const ASK_AI_STARTER_ROW_CLASS =
-  "flex w-full gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-sm:[mask-image:linear-gradient(to_right,transparent,black_16px,black_calc(100%-16px),transparent)] sm:flex-wrap sm:justify-center"

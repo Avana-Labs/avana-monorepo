@@ -178,6 +178,9 @@ export function userImageUrls(parts: unknown): string[] {
 
 // Lane B persists these; Lane C only reads them and never fabricates fields
 // that are absent.
+/** From this width both side panels start open; narrower, they wait for their toggles. */
+const ASK_AI_PANELS_OPEN_QUERY = "(min-width: 1280px)"
+
 type PersistedRichParts = {
   tool?: { name: string; query: string; request: string; result: string }
   retrievalChunks?: Array<{ title: string; locator: string; text: string; score?: number }>
@@ -190,6 +193,8 @@ type PersistedRichParts = {
   /** Figures in the answer that the data it read does not account for. */
   unverifiedFigures?: string[]
   usage?: AskAIUsage
+  /** The model that wrote the answer (askAI.completeGeneratedTurn). */
+  model?: string
 }
 
 type AskAIMetric = AskAIFinancialResult["metrics"][number]
@@ -930,9 +935,16 @@ export function AskAIPageClient({
   // This component mounts only after hydration, so initialize the desktop
   // sidebar from the real viewport immediately. Starting at false and opening it
   // in an effect shifted the body skeleton sideways during the final handoff.
+  // Both side panels start open only from 1280px: narrower, they left the chat a thin column (Josue, 23 Dec). Below
+  // that each opens from its own toggle in the header, and pushes the chat over.
   const [threadsOpen, setThreadsOpen] = useState(() =>
     typeof window !== "undefined" && typeof window.matchMedia === "function"
-      ? window.matchMedia("(min-width: 1024px)").matches
+      ? window.matchMedia(ASK_AI_PANELS_OPEN_QUERY).matches
+      : false,
+  )
+  const [panelOpen, setPanelOpen] = useState(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia(ASK_AI_PANELS_OPEN_QUERY).matches
       : false,
   )
   // This component is mounted client-only (gated on useHydrated in ask-page-client), so reading
@@ -1090,8 +1102,11 @@ export function AskAIPageClient({
 
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return
-    const desktop = window.matchMedia("(min-width: 1024px)")
-    const sync = () => setThreadsOpen(desktop.matches)
+    const desktop = window.matchMedia(ASK_AI_PANELS_OPEN_QUERY)
+    const sync = () => {
+      setThreadsOpen(desktop.matches)
+      setPanelOpen(desktop.matches)
+    }
     sync()
     desktop.addEventListener("change", sync)
     return () => desktop.removeEventListener("change", sync)
@@ -1560,6 +1575,8 @@ export function AskAIPageClient({
         <AskAIThread
           threadsOpen={threadsOpen}
           onToggleThreads={() => setThreadsOpen((open) => !open)}
+          panelOpen={panelOpen}
+          onTogglePanel={() => setPanelOpen((open) => !open)}
           onNewThread={() => void handleNewThread()}
           onRenameThread={async (threadId, title) => {
             await renameThread({ threadId, title })
@@ -1589,6 +1606,13 @@ export function AskAIPageClient({
               )?.id ?? "",
             )?.usage
           }
+          model={
+            richPartsByMessage.get(
+              messageResults.findLast(
+                (message) => message.role === "assistant" && Boolean(richPartsByMessage.get(message.id)?.model),
+              )?.id ?? "",
+            )?.model ?? null
+          }
           canLoadMoreMessages={messagePageStatus === "CanLoadMore"}
           onLoadMoreMessages={() => loadMoreMessages(50)}
           queue={(turnQueue ?? []).filter((turn) => turn.status === "queued" && String(turn.id) !== pendingTurn?.id)}
@@ -1610,7 +1634,7 @@ export function AskAIPageClient({
           }}
         />
         <AskAISidePanel
-          className="max-lg:hidden"
+          className={panelOpen || panelProposal ? "max-lg:hidden" : "hidden"}
           quota={quota}
           proposal={panelProposal}
           onCloseProposal={() => setPanelProposal(null)}

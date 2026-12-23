@@ -91,7 +91,11 @@ export function AskAIQuotaCard({ quota: given, className }: { quota: AskAIQuota;
 export function AskAIBetaNote({ className = "mt-3" }: { className?: string }) {
   const { t } = useTranslation()
   return (
-    <p data-testid="ask-ai-beta-note" className={`mb-0 shrink-0 px-2.5 text-[12px] leading-[18px] text-muted-foreground ${className}`}>
+    // Its own white card at the foot of the sidebar (Josue, 23 Dec), so it reads apart from the chats above it.
+    <p
+      data-testid="ask-ai-beta-note"
+      className={`mb-0 shrink-0 rounded-xl border border-border/60 bg-card p-3 text-[12px] leading-[18px] text-muted-foreground shadow-sm ${className}`}
+    >
       <span className="mr-1.5 inline-flex h-[18px] items-center rounded-full bg-brand/10 px-1.5 text-[11px] font-medium text-brand">
         {t("Beta")}
       </span>

@@ -14,7 +14,8 @@ export const ASK_AI_CONFIG = {
   defaultModel: "gpt-6-luna",
   fastModel: "gpt-6-luna",
   openAIServiceTier: "default",
-  contextWindowTokens: 1_050_000,
+  // The turn's budget, not the model's window: history is trimmed to fit it (contextBudget.ts, Josue 23 Dec 2026).
+  contextWindowTokens: 50_000,
   // Not a product limit (the 2,000 cap went, Josue 23 Dec 2026): a storage bound, the most one message can hold and
   // still fit the stored message (Convex's 1 MiB document, at up to 4 bytes a character) beside its parts. ~25 pages.
   maxInputCharacters: 100_000,
