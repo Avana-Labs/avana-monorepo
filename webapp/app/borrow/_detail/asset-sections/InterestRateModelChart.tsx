@@ -1,5 +1,6 @@
 "use client"
 
+import { CHART_DOT_GRID_CLASS } from "@/app/components/charts/dot-grid"
 import * as React from "react"
 import type { InterestRateCurve, InterestRateModelProbe } from "@/app/lib/borrow-detail/interest-rate-curve"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -173,7 +174,7 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
     >
       <div
         ref={plotRef}
-        className="relative h-[260px] w-full cursor-crosshair touch-none sm:h-[300px] lg:h-full lg:min-h-[300px]"
+        className={cn("relative h-[260px] w-full cursor-crosshair touch-none sm:h-[300px] lg:h-full lg:min-h-[300px]", CHART_DOT_GRID_CLASS)}
         onPointerMove={setPointerUtilization}
         onPointerLeave={clearPointer}
         onPointerDown={setPointerUtilization}
