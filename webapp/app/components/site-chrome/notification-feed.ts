@@ -8,6 +8,7 @@ import {
   type IconComponent,
 } from "@/app/components/icons"
 import { localizeFigureLabel } from "@/app/lib/currency/format"
+import { notificationPhrase, renderNotificationText } from "@/convex/lib/notificationText"
 
 /*
  * The wallet's notification feed as the header bell, its panel and Portfolio 2's For you show it: the row shape, the
@@ -84,11 +85,13 @@ export function categoryLabel(category: NotificationCategory, t: (key: string) =
 }
 
 /**
- * A notification title (or fixed sentence) in the visitor's language. The backend and the Sandbox write English; the
- * phrases below are the ones the app knows, and anything else (sentences with figures in them, names, amounts)
- * shows as written.
+ * A notification title or body in the visitor's language. The backend and the Sandbox write English: the backend's
+ * fixed sentences are keys (services/convex lib/notificationText.ts; an older row's "Supply is confirmed on chain."
+ * reads as today's "Deposit: confirmed on chain."), the phrases below are the Sandbox's, and anything else (sentences
+ * with figures in them, names, amounts) shows as written.
  */
 export function translateNotificationText(text: string, t: (key: string) => string): string {
+  if (notificationPhrase(text)) return renderNotificationText(text, t)
   switch (text) {
     case "Supply confirmed":
     case "Deposit confirmed":

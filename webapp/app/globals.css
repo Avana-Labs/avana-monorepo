@@ -1310,6 +1310,12 @@ body:has([data-search-dialog][data-state="open"]) [data-site-header] {
     animation: app-sheet-in var(--sheet-enter) var(--sheet-ease);
   }
 
+  /* Once slid in (sheet-drag.tsx sets the mark), the slide-in is off for good: a drag turns animations off while the
+     finger moves, and turning it back on at release replayed the slide-in from the bottom. */
+  .app-sheet[data-state="open"][data-sheet-entered] {
+    animation: none;
+  }
+
   .app-sheet[data-state="closed"] {
     animation: app-sheet-out var(--sheet-exit) var(--sheet-ease) forwards;
   }

@@ -113,6 +113,10 @@ export function HomeSwapAction() {
   // The failed quote's status ("unsupported", "expired", "error"), for the status line's reason.
   const [quoteRetry, setQuoteRetry] = useState(0)
   const [pickerSide, setPickerSide] = useState<"input" | "output" | null>(null)
+  // The side the picker last opened for, kept while it closes: unmounted with `pickerSide`, the sheet vanished at once
+  // instead of sliding down.
+  const [shownSide, setShownSide] = useState<"input" | "output" | null>(null)
+  if (pickerSide !== null && pickerSide !== shownSide) setShownSide(pickerSide)
   // The click that picks a token closes the pop-up and could land on "Select token" under it, opening the picker
   // again by itself (B1z4): the button ignores clicks just after the pop-up closes.
   const pickerClosedAt = useRef(0)
@@ -672,7 +676,7 @@ export function HomeSwapAction() {
         </>
       ) : null}
 
-      {(stage === "configure" || stage === "error") && pickerSide !== null && (
+      {(stage === "configure" || stage === "error") && shownSide !== null && (
         <SwapAssetPickerDialog
           open={pickerSide !== null}
           onOpenChange={(open) => {
@@ -681,17 +685,17 @@ export function HomeSwapAction() {
               setPickerSide(null)
             }
           }}
-          title={pickerSide === "input" ? "Sell" : "Buy"}
+          title={shownSide === "input" ? "Sell" : "Buy"}
           assets={sellableAssets}
           balances={swap?.walletBalances ?? []}
-          selectedAssetId={pickerSide === "input" ? inputAssetId : outputAssetId}
-          excludedAssetId={pickerSide === "input" ? outputAssetId : inputAssetId}
+          selectedAssetId={shownSide === "input" ? inputAssetId : outputAssetId}
+          excludedAssetId={shownSide === "input" ? outputAssetId : inputAssetId}
           onSelect={(assetId) => {
-            if (pickerSide === "input") {
+            if (shownSide === "input") {
               setInputAssetId(assetId)
               if (assetId === outputAssetId) setOutputAssetId("")
             }
-            if (pickerSide === "output") setOutputAssetId(assetId)
+            if (shownSide === "output") setOutputAssetId(assetId)
           }}
         />
       )}

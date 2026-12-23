@@ -25,28 +25,47 @@ const ROUND_BUTTON_CLASS =
 
 /**
  * The phone header's "⋯" (network, theme, Settings). Its sheet's code (Radix) stays off the header's critical path: it
- * downloads when the page is idle or on intent, and the first tap opens it.
+ * downloads when the page is idle or on intent. Once downloaded the sheet takes this button's place, closed, and reads
+ * its notifications from then on, so a tap opens it at its full layout in one motion (Josue, 23 Dec: it opened on four
+ * rows, then grew). A tap before then opens it as soon as its code lands.
  */
 export function LazyHeaderMore() {
   const { t } = useTranslation()
   const hydrated = useHydrated()
   const [requested, setRequested] = useState(false)
-  const [Loaded, setLoaded] = useState<HeaderMoreComponent | null>(null)
+  const [Loaded, setLoaded] = useState<{ Component: HeaderMoreComponent; open: boolean } | null>(null)
 
-  useEffect(() => whenPageIdle(() => void loadMoreSheet().catch(() => undefined), 4000), [])
+  useEffect(() => {
+    let active = true
+    const stop = whenPageIdle(
+      () =>
+        void loadMoreSheet().then(
+          (Component) => {
+            if (active) setLoaded((current) => current ?? { Component, open: false })
+          },
+          () => undefined,
+        ),
+      4000,
+    )
+    return () => {
+      active = false
+      stop()
+    }
+  }, [])
 
   useEffect(() => {
     if (!requested) return
     let active = true
     void loadMoreSheet().then((Component) => {
-      if (active) setLoaded(() => Component)
+      if (active) setLoaded({ Component, open: true })
     })
     return () => {
       active = false
     }
   }, [requested])
 
-  if (Loaded) return <Loaded initialOpen />
+  // Keyed on `open`: a tap that lands as the idle download finishes still opens the sheet.
+  if (Loaded) return <Loaded.Component key={Loaded.open ? "open" : "closed"} initialOpen={Loaded.open} />
   const intent = () => void loadMoreSheet().catch(() => undefined)
   return (
     <button

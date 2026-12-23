@@ -1,6 +1,6 @@
 "use client"
 
-import { lazy, Suspense, useState, type ReactNode } from "react"
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react"
 import {
   Check,
   ChevronLeft,
@@ -23,11 +23,12 @@ import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { cn } from "@/lib/utils"
 import { HeaderPanel } from "./header-panel"
 import { NetworkModeSwitch } from "./network-switch"
+// In this sheet's own chunk, not lazy: a lazy part opened the sheet on its four rows, then grew it to the full layout
+// mid-slide (Josue, 23 Dec: "it gives you a different version first"). The chunk loads when the page is idle.
+import { NotificationsSheetSections, useWarmNotificationsSheet } from "./notifications-panel"
 
-const NotificationsSheetSections = lazy(() =>
-  import("./notifications-panel").then((mod) => ({ default: mod.NotificationsSheetSections })),
-)
-const SettingsSections = lazy(() => import("./settings-sections").then((mod) => ({ default: mod.SettingsSections })))
+const loadSettingsSections = () => import("./settings-sections")
+const SettingsSections = lazy(() => loadSettingsSections().then((mod) => ({ default: mod.SettingsSections })))
 
 /** The phone header's round buttons: a 36px circle with the hairline border, the icon in the text colour. */
 export const HEADER_ROUND_BUTTON_CLASS =
@@ -72,10 +73,18 @@ export function HeaderMoreSheet({ initialOpen = false }: { initialOpen?: boolean
   const { theme, setTheme } = useTheme()
   const { language, setLanguage, currency, setCurrency } = useLocaleDisplayPreferences()
   const networkMode = useNetworkMode()
+  // Mounted (closed) from the page's idle moment: the notifications' numbers are read now, so the first open shows them.
+  useWarmNotificationsSheet()
+  // Settings' list too, so opening it never shows an empty block first.
+  useEffect(() => {
+    void loadSettingsSections().catch(() => undefined)
+  }, [])
 
+  // Back to the root view as the sheet opens, not as it closes: a view swapped during the exit slide resized the sheet
+  // on its way down.
   const onOpenChange = (next: boolean) => {
     setOpen(next)
-    if (!next) setView("root")
+    if (next) setView("root")
   }
   const close = () => onOpenChange(false)
   const currentLanguage = LANGUAGE_OPTIONS.find((option) => option.code === language) ?? LANGUAGE_OPTIONS[0]
@@ -184,9 +193,7 @@ export function HeaderMoreSheet({ initialOpen = false }: { initialOpen?: boolean
                 <div aria-hidden className={PANEL_SEPARATOR_CLASS} />
               </>
             ) : null}
-            <Suspense fallback={settingRows}>
-              <NotificationsSheetSections onClose={close} middle={settingRows} />
-            </Suspense>
+            <NotificationsSheetSections onClose={close} middle={settingRows} />
           </div>
         )
     }
@@ -201,6 +208,8 @@ export function HeaderMoreSheet({ initialOpen = false }: { initialOpen?: boolean
       labelledBy="header-more-title"
       testId="header-more-sheet"
       restMax={MORE_SHEET_REST_MAX}
+      // A view the visitor opens, or a network switched from the sheet, eases it to its new height; nothing else does.
+      view={`${view}:${networkMode ?? ""}`}
       trigger={
         <button type="button" aria-label={t("More")} title={t("More")} className={HEADER_ROUND_BUTTON_CLASS}>
           <MoreHorizontal aria-hidden className="size-[18px]" />

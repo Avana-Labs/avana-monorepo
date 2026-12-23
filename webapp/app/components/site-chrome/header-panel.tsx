@@ -44,6 +44,7 @@ export function HeaderPanel({
   labelledBy,
   testId,
   restMax,
+  view,
   children,
 }: {
   variant: HeaderPanelVariant
@@ -57,10 +58,15 @@ export function HeaderPanel({
   testId: string
   /** A phone sheet's height cap at rest, over the 60% every sheet has (the "⋯" sheet is taller). */
   restMax?: string
+  /**
+   * The view the sheet shows, for a sheet with views inside it (the "⋯" sheet's Theme list): a change eases the sheet
+   * to the new view's height. Nothing else eases it, so it opens and closes in one motion at its final size.
+   */
+  view?: string
   children: ReactNode
 }) {
   const { trigger: anchorTrigger, anchor, contentProps } = useHeaderEndAnchor()
-  const sheet = useSheetDrag(() => onOpenChange(false), { open, restMax })
+  const sheet = useSheetDrag(() => onOpenChange(false), { restMax, view })
   const sheetTrigger = useRef<HTMLButtonElement | null>(null)
 
   // Another popup opening hides this one in the same frame (globals.css `[data-instant-close]`), and focus stays on the

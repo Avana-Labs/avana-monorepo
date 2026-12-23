@@ -47,6 +47,12 @@ export function SwapAssetPickerDialog({
     return { amount, usd: Number.isFinite(usd) ? usd : 0 }
   }
   const [query, setQuery] = useState("")
+  // The picker stays mounted while it slides out, so each opening starts on an empty search.
+  const [shownOpen, setShownOpen] = useState(open)
+  if (open !== shownOpen) {
+    setShownOpen(open)
+    if (open) setQuery("")
+  }
   const search = useRef<HTMLInputElement>(null)
   const opener = useRef<HTMLElement | null>(null)
   const needle = query.trim().toLowerCase()

@@ -22,12 +22,20 @@ function fullHeight(): number {
 const SNAP_MS = 340
 
 /**
- * A framed sheet (globals.css `.app-sheet-framed`) eases to its content's new height when a view inside it changes
- * (the "⋯" sheet's Theme list and back) instead of jumping: the sheet is held at its old height for one frame, then
- * set to the new one, and the `height` transition runs between them. Only at rest (`idle`), on phones, and never for
- * reduced motion. Returns the cleanup.
+ * How long after the visitor changes a sheet's view (`view` in `useSheetDrag`) its new content may still arrive and be
+ * eased to: the view's own rows render at once, a lazily loaded part a moment later.
  */
-function easeContentHeight(sheet: HTMLElement, idle: () => boolean): () => void {
+const VIEW_EASE_WINDOW_MS = 500
+
+/**
+ * A framed sheet (globals.css `.app-sheet-framed`) eases to its content's new height when the visitor changes the view
+ * inside it (the "⋯" sheet's Theme list and back) instead of jumping: the sheet is held at its old height for one
+ * frame, then set to the new one, and the `height` transition runs between them. Only right after such a change
+ * (`armed`), at rest (`idle`), on phones, and never for reduced motion. Content that arrives on its own (data, a
+ * lazily loaded part) never eases: during the open slide a second, slower growth read as the sheet hesitating (Josue,
+ * 23 Dec). Returns the cleanup.
+ */
+function easeContentHeight(sheet: HTMLElement, idle: () => boolean, armed: () => boolean): () => void {
   const body = sheet.querySelector<HTMLElement>(":scope > .app-sheet-body")
   if (!body || typeof ResizeObserver === "undefined") return () => {}
   const reduced = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-reduced-motion: reduce)") : null
@@ -41,11 +49,16 @@ function easeContentHeight(sheet: HTMLElement, idle: () => boolean): () => void 
     last = sheet.offsetHeight
   }
   const measure = () => {
+    if (sheet.getAttribute("data-state") === "closed") return
     if (!idle() || window.innerWidth >= SHEET_MAX_WIDTH || reduced?.matches) {
       last = 0
       return
     }
     const easing = timer !== undefined
+    if (!easing && !armed()) {
+      last = sheet.offsetHeight
+      return
+    }
     const from = easing ? sheet.getBoundingClientRect().height : last
     window.clearTimeout(timer)
     timer = undefined
@@ -77,6 +90,61 @@ function easeContentHeight(sheet: HTMLElement, idle: () => boolean): () => void 
   }
 }
 
+/** The custom properties `holdWhileClosing` sets, so it only ever removes its own. */
+const HELD_PROPS = ["--app-sheet-height", "--app-sheet-max"] as const
+
+/**
+ * Keeps a sheet at the height it had when it began to close, until it is gone: content that changes during the exit
+ * slide (a view reset, a page change, data arriving) never resizes it on the way down. A sheet opened again before its
+ * exit ended lets go and calls `reopened`. Returns the cleanup.
+ */
+function holdWhileClosing(sheet: HTMLElement, reopened: () => void): () => void {
+  if (typeof MutationObserver === "undefined") return () => {}
+  let held = ""
+  // The values the sheet's owner had set (its rest cap), put back if it opens again: React only writes a style
+  // property when its own value changes, so a removed one would stay gone.
+  const before = new Map<string, string>()
+  const onState = () => {
+    const state = sheet.getAttribute("data-state")
+    if (state === "closed" && !held) {
+      held = `${sheet.getBoundingClientRect().height}px`
+      for (const prop of HELD_PROPS) {
+        before.set(prop, sheet.style.getPropertyValue(prop))
+        sheet.style.setProperty(prop, held)
+      }
+      // Opened again before it is gone, it slides in again.
+      sheet.removeAttribute(ENTERED_ATTR)
+    } else if (state === "open" && held) {
+      for (const prop of HELD_PROPS) {
+        if (sheet.style.getPropertyValue(prop) !== held) continue
+        const value = before.get(prop)
+        if (value) sheet.style.setProperty(prop, value)
+        else sheet.style.removeProperty(prop)
+      }
+      sheet.style.removeProperty("--app-sheet-exit-from")
+      held = ""
+      reopened()
+    }
+  }
+  const observer = new MutationObserver(onState)
+  observer.observe(sheet, { attributes: true, attributeFilter: ["data-state"] })
+  return () => observer.disconnect()
+}
+
+/**
+ * Set once a sheet's slide-in has played (globals.css): its open animation is then off for good, so a drag, which
+ * turns animations off while the finger moves, does not replay the slide-in from the bottom when it lets go.
+ */
+const ENTERED_ATTR = "data-sheet-entered"
+
+function markEntered(sheet: HTMLElement): () => void {
+  const onEnd = (event: AnimationEvent) => {
+    if (event.target === sheet && sheet.getAttribute("data-state") === "open") sheet.setAttribute(ENTERED_ATTR, "")
+  }
+  sheet.addEventListener("animationend", onEnd)
+  return () => sheet.removeEventListener("animationend", onEnd)
+}
+
 type Snap = "rest" | "full"
 type DragState = { id: number; startY: number; startT: number; startH: number; startSnap: Snap; lastY: number; lastT: number; v: number }
 
@@ -84,12 +152,16 @@ type DragState = { id: number; startY: number; startT: number; startH: number; s
  * A bottom sheet's drag (Josue, 23 Dec, after Claude's own sheets): it opens at its rest height (60% of the screen at
  * most), the grabber drags it up to the full screen and back down, and down past its rest height it closes. A flick
  * counts as well as a long drag; a release in between snaps to the nearer height. Spread `handleProps` on the grabber
- * and `style` on the sheet; `open` false puts it back at rest for its next opening. `expandable: false` keeps drag-down
+ * and `style` on the sheet; set `sheetRef.current` to the sheet element. `expandable: false` keeps drag-down
  * to close only (the phone menu, a short list that always fits). `restMax` sets a taller cap at rest than 60%.
+ *
+ * Every opening is one motion straight to the sheet's final size: each new sheet element starts at rest, and nothing
+ * eases its height during the open, the close or content arriving. Only a change of `view` (a key the owner changes
+ * when the visitor opens another view inside the sheet) eases the sheet to its new content's height.
  */
 export function useSheetDrag(
   onClose: () => void,
-  { open = true, expandable = true, restMax }: { open?: boolean; expandable?: boolean; restMax?: string } = {},
+  { expandable = true, restMax, view }: { expandable?: boolean; restMax?: string; view?: string } = {},
 ) {
   const [snap, setSnap] = React.useState<Snap>("rest")
   const [live, setLive] = React.useState<number | null>(null)
@@ -104,6 +176,25 @@ export function useSheetDrag(
   React.useLayoutEffect(() => {
     idle.current = live === null && snap === "rest" && settle === null
   })
+  // Until when a content resize eases: set when `view` changes, never by the first render or an opening.
+  const armedUntil = React.useRef(0)
+  const shownView = React.useRef(view)
+  React.useLayoutEffect(() => {
+    if (shownView.current === view) return
+    shownView.current = view
+    armedUntil.current = performance.now() + VIEW_EASE_WINDOW_MS
+  }, [view])
+  // A new sheet element (each opening mounts one) starts at rest, whatever the last one was left at; the reset runs
+  // in the commit that attaches it, so its first frame is already at rest.
+  const resetForOpen = React.useRef(() => {
+    window.clearTimeout(settleTimer.current)
+    drag.current = null
+    armedUntil.current = 0
+    setSnap("rest")
+    setLive(null)
+    setSettle(null)
+    setDragFrom(null)
+  })
   // The sheet element, set by its owner (`sheetRef.current = node`); attaching it starts the content-height easing.
   const [sheetRef] = React.useState(() => {
     let node: HTMLElement | null = null
@@ -113,7 +204,26 @@ export function useSheetDrag(
       if (next === watched) return
       stop()
       watched = next
-      stop = next ? easeContentHeight(next, () => idle.current) : () => {}
+      if (!next) {
+        stop = () => {}
+        // Gone (its exit has played): back to rest now, so the next opening's first style is already the rest one.
+        // Reset only as that opening mounted, a sheet left expanded eased its cap down from full during the slide-in.
+        resetForOpen.current()
+        return
+      }
+      resetForOpen.current()
+      const stopEase = easeContentHeight(
+        next,
+        () => idle.current,
+        () => performance.now() < armedUntil.current,
+      )
+      const stopHold = holdWhileClosing(next, () => resetForOpen.current())
+      const stopEntered = markEntered(next)
+      stop = () => {
+        stopEase()
+        stopHold()
+        stopEntered()
+      }
     }
     return {
       get current() {
@@ -132,17 +242,13 @@ export function useSheetDrag(
     }
   })
 
-  React.useEffect(() => {
-    if (open) return
-    setSnap("rest")
-    setLive(null)
-    setSettle(null)
-  }, [open])
   React.useEffect(() => () => window.clearTimeout(settleTimer.current), [])
 
   const onPointerDown = React.useCallback(
     (event: React.PointerEvent<HTMLElement>) => {
       if (window.innerWidth >= SHEET_MAX_WIDTH) return
+      // A drag during the slide-in ends it where the finger took the sheet; it never plays again on release.
+      sheetRef.current?.setAttribute(ENTERED_ATTR, "")
       const height = sheetRef.current?.offsetHeight ?? 0
       if (snap === "rest" && settle === null) restHeight.current = height
       const now = performance.now()

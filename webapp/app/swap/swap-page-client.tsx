@@ -162,6 +162,10 @@ export function SwapPageClient({
   const [isPending, setIsPending] = useState(false)
   const [successUi, setSuccessUi] = useState<ActionSuccessUi | null>(null)
   const [pickerSide, setPickerSide] = useState<"input" | "output" | null>(null)
+  // The side the picker last opened for, kept while it closes: unmounted with `pickerSide`, the sheet vanished at once
+  // instead of sliding down.
+  const [shownSide, setShownSide] = useState<"input" | "output" | null>(null)
+  if (pickerSide !== null && pickerSide !== shownSide) setShownSide(pickerSide)
   // The click that picks a token closes the pop-up and could land on "Select token" under it, opening the picker
   // again by itself (B1z4): the button ignores clicks just after the pop-up closes.
   const pickerClosedAt = useRef(0)
@@ -694,7 +698,7 @@ export function SwapPageClient({
         </div>
       ) : null}
 
-      {pickerSide !== null ? (
+      {shownSide !== null ? (
         <SwapAssetPickerDialog
           open={pickerSide !== null}
           onOpenChange={(open) => {
@@ -703,14 +707,14 @@ export function SwapPageClient({
               setPickerSide(null)
             }
           }}
-          title={pickerSide === "input" ? "Sell" : "Buy"}
+          title={shownSide === "input" ? "Sell" : "Buy"}
           assets={sellableAssets}
           balances={swap.walletBalances}
-          selectedAssetId={pickerSide === "input" ? inputAssetId : outputAssetId}
-          excludedAssetId={pickerSide === "input" ? outputAssetId : inputAssetId}
+          selectedAssetId={shownSide === "input" ? inputAssetId : outputAssetId}
+          excludedAssetId={shownSide === "input" ? outputAssetId : inputAssetId}
           onSelect={(assetId) => {
-            if (pickerSide === "input") setPickedInputAssetId(assetId)
-            if (pickerSide === "output") setOutputAssetId(assetId)
+            if (shownSide === "input") setPickedInputAssetId(assetId)
+            if (shownSide === "output") setOutputAssetId(assetId)
           }}
         />
       ) : null}

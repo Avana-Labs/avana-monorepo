@@ -26,6 +26,7 @@ import { usePublishedPortfolioBrief, withPortfolioBrief } from "@/app/portfolio-
 import { usePushNotifications } from "./push-notifications"
 import { useNotificationDigest } from "./use-notification-digest"
 import { useAccountPanelSlotRef } from "./account-panel-slots"
+import { Skeleton, SkeletonText } from "@/components/ui/skeleton"
 
 /** Where the page tree draws the health card; empty (no height) until it does. */
 function HealthSlot() {
@@ -277,10 +278,13 @@ function useNotificationsState(onClose: () => void) {
   const push = usePushNotifications(wallet)
   const formatters = useDigestFormatters()
 
+  // The engine's digest while only the Portfolio's brief is still on its way: its Needs you and Things to watch are
+  // already the final ones (the brief changes the Summary's earnings alone), so the "⋯" sheet lays them out at once.
+  const briefPending = digest === undefined && readDigest ? readDigest : null
   const [openAlert, setOpenAlert] = useState<string | null>(null)
   const toggle = (id: string) => setOpenAlert((current) => (current === id ? null : id))
-  const needs = digest?.needs ?? []
-  const watch = thingsToWatch(digest?.watch ?? [])
+  const needs = (digest ?? briefPending)?.needs ?? []
+  const watch = thingsToWatch((digest ?? briefPending)?.watch ?? [])
   // When the numbers last arrived, for the Summary's "now" or "2m ago", and a clock that moves it on.
   const [stamp, setStamp] = useState<number | null>(null)
   const [now, setNow] = useState(0)
@@ -294,7 +298,7 @@ function useNotificationsState(onClose: () => void) {
   }, [])
   const summary = digest ? summaryLine(digest, t, formatters) : ""
   const rowProps = { t, formatters, onNavigate: onClose, onSetAlert: setPositionAlert }
-  return { t, wallet, digest, quota, push, formatters, openAlert, toggle, needs, watch, stamp, now, summary, rowProps }
+  return { t, wallet, digest, briefPending, quota, push, formatters, openAlert, toggle, needs, watch, stamp, now, summary, rowProps }
 }
 
 type NotificationsState = ReturnType<typeof useNotificationsState>
@@ -359,8 +363,8 @@ const SHEET_SEPARATOR = <div aria-hidden className={PANEL_SEPARATOR_CLASS} />
  */
 export function NotificationsSheetSections({ onClose, middle }: { onClose: () => void; middle: React.ReactNode }) {
   const state = useNotificationsState(onClose)
-  const { t, wallet, digest } = state
-  if (!wallet || digest === undefined) return <>{middle}</>
+  const { t, wallet, digest, briefPending, formatters } = state
+  if (!wallet) return <>{middle}</>
   if (digest === null) {
     return (
       <>
@@ -372,24 +376,93 @@ export function NotificationsSheetSections({ onClose, middle }: { onClose: () =>
       </>
     )
   }
+  // Still on its way (the Sandbox's Portfolio figures load after the page): the same layout, with placeholders of the
+  // same size for what is not known yet, so the sheet opens at its full height and nothing grows mid-slide (Josue,
+  // 23 Dec). With only the brief missing, Needs you and Things to watch are already the final rows.
+  const loading = digest === undefined
+  const rowsKnown = !loading || briefPending !== null
   return (
     <>
-      <div className="flex flex-col gap-2 px-1" data-sheet-notifications="">
-        <SummaryCard state={state} />
-        <NeedsCard state={state} />
+      <div className="flex flex-col gap-2 px-1" data-sheet-notifications="" aria-busy={loading || undefined}>
+        {!loading ? (
+          <SummaryCard state={state} />
+        ) : briefPending ? (
+          <SummaryPlaceholder t={t} sentence={summaryLine(briefPending, t, formatters)} />
+        ) : (
+          <SummaryPlaceholder t={t} />
+        )}
+        {rowsKnown ? <NeedsCard state={state} /> : null}
       </div>
       {SHEET_SEPARATOR}
       {middle}
       {SHEET_SEPARATOR}
-      <div className="flex flex-col gap-2 px-1" data-sheet-watch="">
+      <div className="flex flex-col gap-2 px-1" data-sheet-watch="" aria-busy={loading || undefined}>
         <HealthSlot />
-        <WatchList state={state} limit={2} />
+        {rowsKnown ? <WatchList state={state} limit={2} /> : <WatchPlaceholder t={t} />}
         <Link href="/portfolio" onClick={onClose} className={cn(PANEL_END_LINK_CLASS, "mt-1")}>
           {t("View portfolio")}
         </Link>
       </div>
     </>
   )
+}
+
+/**
+ * The Summary card while its sentence is on its way: the card and its title, then bars where the sentence goes. With
+ * the engine's own sentence known (only the Portfolio's earnings missing), the bars are its line boxes, so the final
+ * sentence lands on as many lines; otherwise two lines' room.
+ */
+function SummaryPlaceholder({ t, sentence }: { t: T; sentence?: string }) {
+  return (
+    <Card icon={Sparkles} title={t("Summary")} testId="notifications-brief-placeholder">
+      {sentence ? (
+        <p className="mb-0 text-[13px] leading-snug">
+          <SkeletonText>{sentence}</SkeletonText>
+        </p>
+      ) : (
+        <div className="flex h-11 flex-col justify-center gap-1.5">
+          <Skeleton className="h-3 w-full" />
+          <Skeleton className="h-3 w-2/3" />
+        </div>
+      )}
+    </Card>
+  )
+}
+
+/**
+ * Things to watch while on its way: the heading and two position rows' room. A row's body is 82px, as a position
+ * row's: the 32px name line, a 16px line under it, and the health bar with its labels.
+ */
+function WatchPlaceholder({ t }: { t: T }) {
+  return (
+    <section data-testid="notifications-watch-placeholder">
+      <h3 className="mb-0 px-1 pb-1 pt-3 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{t("Things to watch")}</h3>
+      <ul className="mb-0 divide-y divide-border">
+        {[0, 1].map((row) => (
+          <li key={row} className="px-1 py-3">
+            <div className="flex gap-3">
+              <Skeleton className="mt-0.5 size-7 shrink-0 rounded-full" />
+              <div className="h-[82px] min-w-0 flex-1">
+                <div className="flex h-8 items-center justify-between gap-3">
+                  <Skeleton className="h-3.5 w-28" />
+                  <Skeleton className="h-8 w-16 rounded-full" />
+                </div>
+                <Skeleton className="mt-1 h-3 w-40" />
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/**
+ * Keeps the "⋯" sheet's numbers read while the sheet is closed (it mounts when the page is idle): the digest is one
+ * shared read with the bell and the banner, so the first open finds it and shows the full layout at once.
+ */
+export function useWarmNotificationsSheet(): void {
+  useNotificationDigest()
 }
 
 export function NotificationsPanel({

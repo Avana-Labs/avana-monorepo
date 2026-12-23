@@ -2,17 +2,28 @@
 
 import { useState, type ComponentProps, type MouseEvent } from "react"
 import Link from "next/link"
-import dynamic from "next/dynamic"
+import { useRouter } from "next/navigation"
 import { isValidAction, resolveActionCloseHref, type ActionKind, type ActionProduct } from "@/app/lib/action-system/contracts"
 import { ActionInSheetContext } from "@/app/components/action-page/action-page-shell"
 import { Dialog } from "@/components/ui/dialog"
 import { SheetContent } from "@/components/ui/sheet"
 
+type ActionPageClientType = typeof import("@/app/components/action-page/action-page-client").ActionPageClient
 
-// Loaded on the first tap, so the portfolio's bundle does not carry every action form.
-const ActionPageClient = dynamic(() => import("@/app/components/action-page/action-page-client").then((mod) => mod.ActionPageClient), {
-  ssr: false,
-})
+// Loaded on the first touch of an action link, so the portfolio's bundle does not carry every action form. The sheet
+// opens only once the form is here: opened before it, the sheet slid up empty and then grew to the form (Josue, 23 Dec).
+let loadedClient: ActionPageClientType | null = null
+let loadingClient: Promise<ActionPageClientType> | null = null
+function loadActionPageClient(): Promise<ActionPageClientType> {
+  loadingClient ??= import("@/app/components/action-page/action-page-client").then(
+    (mod) => (loadedClient = mod.ActionPageClient),
+    (error: unknown) => {
+      loadingClient = null
+      throw error
+    },
+  )
+  return loadingClient
+}
 
 type ParsedAction = { product: ActionProduct; kind: ActionKind; query: URLSearchParams }
 
@@ -26,43 +37,86 @@ export function parseActionHref(href: string): ParsedAction | null {
   return { product: product as ActionProduct, kind: kind as ActionKind, query: url.searchParams }
 }
 
+const isPhone = () => typeof window.matchMedia === "function" && !window.matchMedia("(min-width: 768px)").matches
+
 /**
  * A link to an action page. On phones (below md) a tap opens the action's own form in the app's bottom sheet instead
- * of leaving the page; on desktop, and for any other link, it navigates as usual.
+ * of leaving the page; on desktop, and for any other link, it navigates as usual. The form's code starts loading at the
+ * first touch, and the sheet opens with the form in it, in one motion at its final height.
  */
-export function ActionSheetLink({ href, onClick, ...props }: ComponentProps<typeof Link> & { href: string }) {
+export function ActionSheetLink({
+  href,
+  onClick,
+  onTouchStart,
+  onPointerEnter,
+  onFocus,
+  ...props
+}: ComponentProps<typeof Link> & { href: string }) {
+  const router = useRouter()
   const [open, setOpen] = useState<ParsedAction | null>(null)
   // Kept after close so the sheet plays its slide-out before it unmounts.
   const [visible, setVisible] = useState(false)
+  const [Client, setClient] = useState<ActionPageClientType | null>(() => loadedClient)
+  const warm = () => {
+    if (!loadedClient && isPhone() && parseActionHref(href)) void loadActionPageClient().catch(() => undefined)
+  }
+  const show = (action: ParsedAction, client: ActionPageClientType) => {
+    setClient(() => client)
+    setOpen(action)
+    setVisible(true)
+  }
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
     onClick?.(event)
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
-    if (typeof window.matchMedia !== "function" || window.matchMedia("(min-width: 768px)").matches) return
+    if (!isPhone()) return
     const action = parseActionHref(href)
     if (!action) return
     event.preventDefault()
-    setOpen(action)
-    setVisible(true)
+    if (loadedClient) {
+      show(action, loadedClient)
+      return
+    }
+    // The form could not load: go to its page instead.
+    loadActionPageClient().then(
+      (client) => show(action, client),
+      () => router.push(href),
+    )
   }
   const get = (key: string) => open?.query.get(key) ?? undefined
   return (
     <>
-      <Link href={href} onClick={handleClick} {...props} />
-      {open ? (
+      <Link
+        href={href}
+        onClick={handleClick}
+        onTouchStart={(event) => {
+          onTouchStart?.(event)
+          warm()
+        }}
+        onPointerEnter={(event) => {
+          onPointerEnter?.(event)
+          warm()
+        }}
+        onFocus={(event) => {
+          onFocus?.(event)
+          warm()
+        }}
+        {...props}
+      />
+      {open && Client ? (
         <Dialog open={visible} onOpenChange={setVisible}>
           <SheetContent title={open.kind} data-testid="action-sheet">
             <ActionInSheetContext.Provider value>
-            <ActionPageClient
-              product={open.product}
-              kind={open.kind}
-              closeHref={resolveActionCloseHref(open.product, get("return"))}
-              initialAssetId={get("asset")}
-              initialMarketId={get("market")}
-              initialAmount={get("amount")}
-              initialPositionId={get("position")}
-              initialDebtId={get("debt")}
-              initialLeverage={get("leverage")}
-            />
+              <Client
+                product={open.product}
+                kind={open.kind}
+                closeHref={resolveActionCloseHref(open.product, get("return"))}
+                initialAssetId={get("asset")}
+                initialMarketId={get("market")}
+                initialAmount={get("amount")}
+                initialPositionId={get("position")}
+                initialDebtId={get("debt")}
+                initialLeverage={get("leverage")}
+              />
             </ActionInSheetContext.Provider>
           </SheetContent>
         </Dialog>
