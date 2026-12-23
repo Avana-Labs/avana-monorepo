@@ -521,25 +521,41 @@ function DirectAssistantMessage({
   )
 }
 
-// Warm, in-voice quota nudge above the composer: a gentle heads-up as messages run
-// low, and — once they're used up — an offer to hand off to the Avana team.
-export function QuotaNudge({ remaining }: { remaining: number }) {
+/** When the day's messages reset: "Messages reset at 7:00 PM", or tomorrow when the time is not known. */
+function resetLine(t: (key: string) => string, resetsAt: number | null | undefined): string {
+  return resetsAt != null && Number.isFinite(resetsAt)
+    ? t("Messages reset at {time}").replace("{time}", formatDate(new Date(resetsAt), { hour: "numeric", minute: "2-digit" }))
+    : t("Your messages reset tomorrow")
+}
+
+// Warm, in-voice quota nudge above the composer: a gentle heads-up as messages run low, and, once they're used up, the
+// one card in place of the composer (Josue, 23 Dec: the greyed-out box beside it said the same thing twice).
+export function QuotaNudge({ remaining, resetsAt }: { remaining: number; resetsAt?: number | null }) {
+  const { t } = useTranslation()
   if (remaining > 4) return null
   if (remaining > 0) {
     return (
       <div className="mx-auto w-full max-w-[var(--thread-max-width)] rounded-2xl border border-border/60 bg-muted/40 px-4 py-2.5 text-center text-sm text-foreground">
-        {`Just a heads up, you have ${remaining} ${remaining === 1 ? "message" : "messages"} left today. Let’s make them count.`}
+        {t(
+          remaining === 1
+            ? "Just a heads up, you have {count} message left today. Let’s make them count."
+            : "Just a heads up, you have {count} messages left today. Let’s make them count.",
+        ).replace("{count}", String(remaining))}
       </div>
     )
   }
   return (
-    <div className="mx-auto flex w-full max-w-[var(--thread-max-width)] flex-col items-center gap-2.5 rounded-2xl border border-border/60 bg-muted/40 px-4 py-3 text-center text-sm text-foreground">
-      <span>That&apos;s all your messages for today. The Avana team can keep helping in the Support Center.</span>
+    <div
+      className="mx-auto flex w-full max-w-[var(--thread-max-width)] flex-col items-center gap-2.5 rounded-2xl border border-border/60 bg-muted/40 px-4 py-3 text-center text-sm text-foreground"
+      data-testid="ask-ai-quota-out"
+    >
+      <span>{t("That’s all your messages for today. The Avana team can keep helping in the Support Center.")}</span>
+      <span className="text-muted-foreground">{resetLine(t, resetsAt)}</span>
       <Link
         href="/support-center"
         className="inline-flex items-center rounded-full bg-foreground px-4 py-1.5 text-[14px] font-normal leading-5 text-background transition hover:opacity-90"
       >
-        Open Support Center
+        {t("Open Support Center")}
       </Link>
     </div>
   )
@@ -720,12 +736,7 @@ export function Composer({
             aria-label={t("Ask Avana a question")}
             placeholder={
               disabled
-                ? resetsAt != null && Number.isFinite(resetsAt)
-                  ? t("Messages reset at {time}").replace(
-                      "{time}",
-                      formatDate(new Date(resetsAt), { hour: "numeric", minute: "2-digit" }),
-                    )
-                  : t("Your chats reset tomorrow")
+                ? resetLine(t, resetsAt)
                 : attachments.drafts.some((draft) => draft.kind === "file")
                   ? t("Ask about your file…")
                   : attachments.drafts.length
@@ -1149,7 +1160,8 @@ export function AskAIThread({
                   className="mx-auto max-w-full"
                 />
               ) : null}
-              {messagesRemaining !== null ? <QuotaNudge remaining={messagesRemaining} /> : null}
+              {messagesRemaining !== null ? <QuotaNudge remaining={messagesRemaining} resetsAt={quotaResetsAt} /> : null}
+              {messagesRemaining === 0 ? null : (
               <Composer
                 usage={usage}
                 disabled={messagesRemaining === 0}
@@ -1165,6 +1177,7 @@ export function AskAIThread({
                 compact={!isEmpty}
                 footer={<AskAIStatusRow model={model ?? ASK_AI_CONFIG.defaultModel} messagesRemaining={messagesRemaining} />}
               />
+              )}
             </div>
           </div>
         </div>
