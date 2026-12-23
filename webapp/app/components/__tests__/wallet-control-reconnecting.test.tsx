@@ -11,6 +11,7 @@ vi.mock("wagmi", () => ({
 }))
 vi.mock("connectkit", () => ({
   useSIWE: () => ({ isSignedIn: false, isLoading: false }),
+  useModal: () => ({ open: false, setOpen: vi.fn() }),
   ConnectKitButton: {
     Custom: ({ children }: { children: (props: { isConnected: boolean }) => ReactNode }) => children({ isConnected: false }),
   },
@@ -21,9 +22,6 @@ vi.mock("@/app/lib/web3/wallet-gate", () => ({ useWalletGate: () => ({ consumeAu
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 vi.mock("@/app/components/site-chrome/account-panel", () => ({
   AccountPanelMenu: ({ address }: { address: string }) => <button>{address}</button>,
-}))
-vi.mock("@/app/components/site-chrome/connect-wallet-panel", () => ({
-  ConnectWalletPanel: ({ children }: { children: ReactNode }) => children,
 }))
 
 import { ConnectedWalletControl } from "../wallet-control-connected"

@@ -18,6 +18,7 @@ vi.mock("wagmi", () => ({
 }))
 vi.mock("connectkit", () => ({
   useSIWE: () => ({ isSignedIn: state.isSignedIn, isLoading: state.isLoading, signIn: state.signIn, reset: state.reset }),
+  useModal: () => ({ open: false, setOpen: vi.fn() }),
   ConnectKitButton: { Custom: () => null },
 }))
 vi.mock("@/app/lib/web3/use-wrong-network", () => ({
