@@ -182,7 +182,7 @@ export function itemCopy(item: DigestItem, t: T, f: Formatters): ItemCopy {
       return { title: item.subject, body: rateMoveLine(item, t), button: t("View market"), tone: "neutral" }
     case "checkin":
       // The check-in as Ask AI set it ("ETH price above $1"), and its reading when it fired.
-      return { title: t("Check-in reached"), body: [item.subject, item.detail].filter(Boolean).join(". "), button: t("Open chat"), tone: "neutral" }
+      return { title: item.subject, body: item.detail ?? t("Check-in reached"), button: t("Open chat"), tone: "neutral" }
     case "position":
     default:
       return { title: item.subject, body: fill(t("Health {hf}"), { hf: health }), button: t("View position"), tone: "neutral" }
