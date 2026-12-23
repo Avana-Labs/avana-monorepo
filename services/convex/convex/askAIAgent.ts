@@ -1006,7 +1006,7 @@ export const generateTurn = internalAction({
             : null
         // The nearest position counts Borrow accounts and Loops alike (lib/askAI/sandboxSnapshot.ts closestToLiquidation).
         const nearest =
-          "The position closest to liquidation is closestToLiquidation (Borrow accounts and Loops both counted): name it, say whether it is a Borrow or a Loop position, and give its health factor exactly. Never name another position as the closest. The portfolio's lowest health factor is the same figure."
+          "The position closest to liquidation is closestToLiquidation (Borrow accounts and Loops both counted): name it, say whether it is a Borrow or a Loop position, and give its health factor as given (two decimals). Never name another position as the closest. The portfolio's lowest health factor is the same figure."
         prefetched = {
           toolName: "read_position_risk",
           financialKind: "position_risk",

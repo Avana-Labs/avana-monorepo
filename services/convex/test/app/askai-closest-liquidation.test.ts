@@ -47,6 +47,11 @@ describe("the position closest to liquidation", () => {
     })
   })
 
+  it("gives the health factor to two decimals, as the card shows it", () => {
+    const loops = [{ pair: "Loop · CRV / crvUSD", collateralUsd: 1, debtUsd: 1, debtSymbol: "crvUSD", leverage: 3, healthFactor: 1.7878012296701364 }]
+    expect(closestToLiquidation(snapshot({ loops, lowestHealthFactor: 1.7878012296701364 }))?.healthFactor).toBe(1.79)
+  })
+
   it("is null with no debt anywhere", () => {
     expect(closestToLiquidation(snapshot({ borrow: [], loops: [], lowestHealthFactor: undefined, lowestHealthWhere: undefined }))).toBeNull()
   })

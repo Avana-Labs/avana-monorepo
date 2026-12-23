@@ -548,10 +548,12 @@ export function closestToLiquidation(snapshot: SandboxSnapshot): { product: "bor
   ].flatMap((row) => (typeof row.healthFactor === "number" && Number.isFinite(row.healthFactor) ? [{ ...row, healthFactor: row.healthFactor }] : []))
   const lowest = rows.reduce<(typeof rows)[number] | null>((best, row) => (best === null || row.healthFactor < best.healthFactor ? row : best), null)
   const hero = snapshot.lowestHealthFactor
+  // Two decimals, as the card and the Portfolio show it (an answer read "1.7878012296701364" beside the card's 1.79).
+  const shown = (value: number) => Math.round(value * 100) / 100
   if (typeof hero === "number" && Number.isFinite(hero) && snapshot.lowestHealthWhere && (lowest === null || hero < lowest.healthFactor - 0.005)) {
-    return { product: null, pair: snapshot.lowestHealthWhere, healthFactor: hero }
+    return { product: null, pair: snapshot.lowestHealthWhere, healthFactor: shown(hero) }
   }
-  return lowest
+  return lowest && { ...lowest, healthFactor: shown(lowest.healthFactor) }
 }
 
 export function sandboxPositionRisk(snapshot: SandboxSnapshot) {
