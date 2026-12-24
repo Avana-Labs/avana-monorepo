@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 const WALLET = "0x00000000000000000000000000000000000A11cE"
 let session: string | undefined = "session-jwt"
 let allowed = true
+const NETWORK = "203.0.113.7"
 
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => (session ? { value: session } : undefined) }) }))
 vi.mock("@/app/lib/siwe/session-store", () => ({ readActiveSiweSession: async (t?: string) => (t === "session-jwt" ? { wallet: WALLET } : null) }))
@@ -11,6 +12,7 @@ vi.mock("../../_lib/request-guards", () => ({
   assertSameOrigin: () => true,
   assertSameOriginRead: () => true,
   clientKey: () => "203.0.113.7",
+  clientNetwork: () => NETWORK,
   rateLimitShared,
 }))
 
@@ -44,7 +46,7 @@ describe("faucet grant route", () => {
     const res = await POST(post({ chain: "ethereum", wallet: "0x0000000000000000000000000000000000000bad" }))
     expect(res.status).toBe(201)
     expect(await res.json()).toEqual(record)
-    expect(faucet.grant).toHaveBeenCalledWith("ethereum", WALLET)
+    expect(faucet.grant).toHaveBeenCalledWith("ethereum", WALLET, undefined, NETWORK)
     expect(res.headers.get("cache-control")).toBe("no-store")
   })
 
@@ -62,7 +64,7 @@ describe("faucet grant route", () => {
   it("grants every chain the faucet serves when no chain is named (the onboarding button)", async () => {
     const res = await POST(post({}))
     expect(res.status).toBe(201)
-    expect(faucet.grantAll).toHaveBeenCalledWith(WALLET)
+    expect(faucet.grantAll).toHaveBeenCalledWith(WALLET, NETWORK)
     // An empty body is the same request.
     await POST(new Request("http://localhost:3000/api/faucet/grant", { method: "POST" }))
     expect(faucet.grantAll).toHaveBeenCalledTimes(2)

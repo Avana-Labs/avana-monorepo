@@ -14,9 +14,13 @@ import { v } from "convex/values";
 import { codedError } from "./codedError";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { recordGrantActivity } from "./lib/grantActivity.ts";
+import { hmacHex } from "./lib/keeperHealth";
 
 /** How long a claim holds the lock: longer than the server function may run (its maxDuration is 300 s). */
 export const LOCK_MS = 6 * 60 * 1000;
+/** New wallets one network gets test funds for in a day (Josue, 24 Dec 2026): a script cannot empty the faucet. */
+export const MAX_NEW_WALLETS_PER_NETWORK_PER_DAY = 10;
+const DAY_MS = 24 * 60 * 60 * 1000;
 const WALLET = /^0x[0-9a-f]{40}$/;
 const CHAIN = /^[a-z]{1,16}$/;
 const CLAIM_ID = /^[0-9a-f-]{16,64}$/;
@@ -59,11 +63,12 @@ const recordOf = (row: Row) => ({ chainId: row.chainId, chain: row.chain, wallet
 /**
  * Claims the wallet's grant on the chain. "done": the wallet has its grant (the record); "busy": a grant for this wallet
  * or another on the same chain is running, ask again shortly; "claimed": the caller holds the lock under `claimId` and
- * runs the grant, then calls `finish`.
+ * runs the grant, then calls `finish`; "full": the wallet is new and its `network` (the caller's IP, kept only as a
+ * salted hash) had its new wallets of the day. A wallet the faucet knows is never "full": a failed grant is retried.
  */
 export const claim = mutation({
-  args: { secret: v.string(), chainId: v.number(), chain: v.string(), wallet: v.string(), claimId: v.string() },
-  handler: async (ctx, { secret, chainId, chain, wallet, claimId }) => {
+  args: { secret: v.string(), chainId: v.number(), chain: v.string(), wallet: v.string(), claimId: v.string(), network: v.optional(v.string()) },
+  handler: async (ctx, { secret, chainId, chain, wallet, claimId, network }) => {
     checkSecret(secret);
     checkChainId(chainId);
     const w = checkWallet(wallet);
@@ -81,9 +86,20 @@ export const claim = mutation({
     }
     const running = await ctx.db.query("faucetGrants").withIndex("by_chain_status", (q) => q.eq("chainId", chainId).eq("status", "pending")).collect();
     if (running.some((r) => r.lockedUntil > now)) return { state: "busy" as const };
+    const networkHash = network ? (await hmacHex(secret, `faucet-network:${network.slice(0, 100)}`)).slice(0, 32) : undefined;
+    if (!row && networkHash) {
+      const known = await ctx.db.query("faucetGrants").withIndex("by_wallet", (q) => q.eq("wallet", w)).first();
+      if (!known) {
+        const today = await ctx.db
+          .query("faucetGrants")
+          .withIndex("by_network", (q) => q.eq("networkHash", networkHash).gte("_creationTime", now - DAY_MS))
+          .collect();
+        if (new Set(today.map((r) => r.wallet)).size >= MAX_NEW_WALLETS_PER_NETWORK_PER_DAY) return { state: "full" as const };
+      }
+    }
     const claimed = { status: "pending" as const, chain, claimId, claimedAt: now, lockedUntil: now + LOCK_MS };
     if (row) await ctx.db.patch(row._id, { ...claimed, error: undefined, failedStep: undefined, steps: undefined, grantedAt: undefined });
-    else await ctx.db.insert("faucetGrants", { chainId, wallet: w, ...claimed });
+    else await ctx.db.insert("faucetGrants", { chainId, wallet: w, ...claimed, ...(networkHash ? { networkHash } : {}) });
     return { state: "claimed" as const };
   },
 });

@@ -3,7 +3,7 @@ import type { ChainKey } from "@/app/lib/chains"
 import { faucetFromEnv } from "@/app/lib/faucet/server"
 import { readActiveSiweSession } from "@/app/lib/siwe/session-store"
 import { rejectBots } from "../../_lib/bot-check"
-import { assertSameOrigin, assertSameOriginRead, clientKey, rateLimitShared } from "../../_lib/request-guards"
+import { assertSameOrigin, assertSameOriginRead, clientKey, clientNetwork, rateLimitShared } from "../../_lib/request-guards"
 
 /**
  * Test funds for the signed-in wallet, granted here on the server (app/lib/faucet): the faucet wallet mints the test
@@ -16,7 +16,8 @@ import { assertSameOrigin, assertSameOriginRead, clientKey, rateLimitShared } fr
  *                                            a chain, 200 when all were granted already, 500 when one failed (the others
  *                                            are kept; the next call retries only the failed one)
  *   POST { "chain": "ethereum" | "base" }   one chain: grants once per wallet and chain; a repeat returns the record,
- *                                            after re-running the token and LP lines that failed (a busy RPC)
+ *                                            after re-running the token and LP lines that failed (a busy RPC); 429 with
+ *                                            failedStep "network" once this network funded its new wallets of the day
  *   POST { "chain", "gas": true }            "Get gas": a granted wallet below 0.01 ETH is topped back up to the chain's
  *                                            gas amount, once a day: { refilled, txHash? }; 409 before a grant, 429
  *                                            with retryAt while the day's refill is used
@@ -60,9 +61,10 @@ export async function POST(req: Request) {
     body = {}
   }
   const { chain } = body
+  const network = clientNetwork(req)
   // No chain: every chain the faucet serves. A named chain must be one this deployment's faucet serves.
   if (chain === undefined) {
-    const all = await faucet.grantAll(wallet)
+    const all = await faucet.grantAll(wallet, network)
     return json(all, all.status)
   }
   if (typeof chain !== "string" || !(faucet.chains() as string[]).includes(chain)) return json({ error: "unknown chain" }, 400)
@@ -91,14 +93,14 @@ export async function POST(req: Request) {
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {
         const write = (line: unknown) => controller.enqueue(encoder.encode(`${JSON.stringify(line)}\n`))
-        const result = await faucet.grant(chain, wallet, (event) => write({ type: "progress", ...event }))
+        const result = await faucet.grant(chain, wallet, (event) => write({ type: "progress", ...event }), network)
         write({ type: "result", ...answer(result) })
         controller.close()
       },
     })
     return new Response(stream, { status: 200, headers: { ...NO_STORE, "content-type": "application/x-ndjson" } })
   }
-  const { status, body: answered } = answer(await faucet.grant(chain, wallet))
+  const { status, body: answered } = answer(await faucet.grant(chain, wallet, undefined, network))
   return json(answered, status)
 }
 

@@ -117,6 +117,7 @@ const CONNECTION_LOST = "The connection dropped before your test funds arrived."
 
 function failureOf(status: number, failedStep: unknown): { reason: string; signIn?: true } {
   if (status === 401) return { reason: "Your sign-in expired.", signIn: true }
+  if (status === 429 && failedStep === "network") return { reason: "Your network got its test funds for today. Try again tomorrow." }
   if (status === 429) return { reason: "Too many tries. Wait a minute, then try again." }
   if (status === 503) return { reason: "The faucet is busy with other wallets. Try again in a minute." }
   if (failedStep === "gas") return { reason: "The test ETH could not be sent." }

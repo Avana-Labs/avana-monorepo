@@ -35,7 +35,7 @@ export interface StoredGrant {
   readonly steps: readonly { readonly step: string; readonly detail: string; readonly txHash?: string; readonly failed?: boolean }[]
 }
 
-export type ClaimResult = { readonly state: "done"; readonly record: StoredGrant } | { readonly state: "busy" } | { readonly state: "claimed" }
+export type ClaimResult = { readonly state: "done"; readonly record: StoredGrant } | { readonly state: "busy" } | { readonly state: "full" } | { readonly state: "claimed" }
 
 /** A recorded grant claimed again: to re-run its failed lines, or to refill its gas. */
 export type ReclaimResult =
@@ -58,7 +58,8 @@ export type GrantOutcome =
 
 /** The grant records and the chain lock (Convex's faucetGrants; store.ts). */
 export interface GrantStore {
-  claim(chainId: number, chain: ChainKey, wallet: Address, claimId: string): Promise<ClaimResult>
+  /** "full": the wallet is new and `network` (the caller's) had its new wallets of the day. */
+  claim(chainId: number, chain: ChainKey, wallet: Address, claimId: string, network?: string): Promise<ClaimResult>
   finish(chainId: number, wallet: Address, claimId: string, outcome: GrantOutcome): Promise<void>
   recorded(wallet: Address, chainId?: number): Promise<StoredGrant[]>
   /**
@@ -72,7 +73,7 @@ export interface GrantStore {
 
 export type GrantResult =
   | { readonly ok: true; readonly record: GrantRecord; readonly existing: boolean }
-  | { readonly ok: false; readonly status: 400 | 409 | 500 | 503; readonly error: string; readonly failedStep?: string }
+  | { readonly ok: false; readonly status: 400 | 409 | 429 | 500 | 503; readonly error: string; readonly failedStep?: string }
 
 /** The answer of a grant on every configured chain: 201 when one chain granted now, 200 when every chain had its
  * grant already, 500 when a chain failed (its grant is retried by the next call), 400 for a bad wallet. */
@@ -171,10 +172,10 @@ export class Faucet {
   }
 
   /** Grants `wallet` on every configured chain, each chain once; the chains run side by side. */
-  async grantAll(wallet: string): Promise<AllGrantsResult> {
+  async grantAll(wallet: string, network?: string): Promise<AllGrantsResult> {
     if (!isAddress(wallet)) return { status: 400, wallet, grants: [], failed: [], error: "wallet is not an address" }
     const address = getAddress(wallet)
-    const results = await Promise.all(this.chains().map(async (chain) => ({ chain, result: await this.grant(chain, address) })))
+    const results = await Promise.all(this.chains().map(async (chain) => ({ chain, result: await this.grant(chain, address, undefined, network) })))
     const grants = results.flatMap(({ result }) => (result.ok ? [result.record] : []))
     const failed = results.flatMap(({ chain, result }) =>
       result.ok ? [] : [{ chain, status: result.status, error: result.error, ...(result.failedStep ? { failedStep: result.failedStep } : {}) }],
@@ -183,7 +184,7 @@ export class Faucet {
     return { status, wallet: address, grants, failed }
   }
 
-  async grant(chain: string, wallet: string, onProgress?: (event: GrantProgress) => void): Promise<GrantResult> {
+  async grant(chain: string, wallet: string, onProgress?: (event: GrantProgress) => void, network?: string): Promise<GrantResult> {
     if (!(CHAIN_KEYS as readonly string[]).includes(chain)) return { ok: false, status: 400, error: `unknown chain ${chain}` }
     const key = chain as ChainKey
     if (!isAddress(wallet)) return { ok: false, status: 400, error: "wallet is not an address" }
@@ -197,7 +198,7 @@ export class Faucet {
     for (;;) {
       let claim: ClaimResult
       try {
-        claim = await this.store.claim(options.chainId, key, address, claimId)
+        claim = await this.store.claim(options.chainId, key, address, claimId, network)
       } catch (error) {
         this.log(`faucet: claim ${chain} ${address} failed: ${error instanceof Error ? error.message : String(error)}`)
         return { ok: false, status: 503, error: "the grant store is unavailable" }
@@ -207,6 +208,7 @@ export class Faucet {
         return { ok: true, record: recordOf(key, record), existing: true }
       }
       if (claim.state === "claimed") break
+      if (claim.state === "full") return { ok: false, status: 429, error: "this network has had its test funds for today", failedStep: "network" }
       if (this.now() >= deadline) return { ok: false, status: 503, error: "the faucet is busy: try again shortly" }
       await this.sleep(this.pollMs)
     }

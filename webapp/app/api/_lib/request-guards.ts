@@ -11,6 +11,23 @@ export function clientKey(request: Request) {
   return forwardedFor || realIp || "unknown"
 }
 
+/**
+ * The visitor's internet connection, for limits a day long, or undefined when it is not known. An IPv6 connection is its
+ * first four groups: a home has 2^64 addresses in them, so counting single ones would count nothing.
+ */
+export function clientNetwork(request: Request): string | undefined {
+  const ip = clientKey(request).toLowerCase()
+  if (ip === "unknown") return undefined
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(ip)
+  if (mapped) return mapped[1]
+  if (!ip.includes(":")) return ip
+  const [head = "", tail] = ip.split("%")[0]!.split("::")
+  const left = head ? head.split(":") : []
+  const right = tail ? tail.split(":") : []
+  const groups = tail === undefined ? left : [...left, ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right]
+  return groups.slice(0, 4).map((group) => group.replace(/^0+(?=.)/, "")).join(":")
+}
+
 export function assertSameOrigin(request: Request) {
   const origin = request.headers.get("origin")
   const host = request.headers.get("host")

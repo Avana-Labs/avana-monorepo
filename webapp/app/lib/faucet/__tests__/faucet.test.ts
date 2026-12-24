@@ -268,3 +268,11 @@ describe("Faucet", () => {
   })
 })
 
+it("tells a new wallet its network had today's funds, naming what refused it, and sends nothing", async () => {
+  const { store } = memoryStore()
+  const claim = vi.fn(async () => ({ state: "full" }) as const)
+  const faucet = new Faucet({ ethereum: CHAINS.ethereum }, { ...store, claim }, settings)
+  expect(await faucet.grant("ethereum", WALLET, undefined, "203.0.113.7")).toMatchObject({ ok: false, status: 429, failedStep: "network" })
+  expect(claim).toHaveBeenCalledWith(999, "ethereum", expect.any(String), expect.any(String), "203.0.113.7")
+  expect(runGrant).not.toHaveBeenCalled()
+})
