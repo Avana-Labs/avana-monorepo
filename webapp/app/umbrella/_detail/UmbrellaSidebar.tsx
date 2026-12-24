@@ -288,9 +288,10 @@ export function UmbrellaSidebar({
                   : null
   // Cooldown and Unstake act on the stake, not the wallet: over it reads "Exceeds stake" (#25). A stake below a
   // millionth of a token was enabled as "Stake <0.000001 GHO" (#27).
+  // While a stake cools none of it can leave: any amount keeps "Wait for cooldown", never "Exceeds stake".
   const dustLimit = decimals > 6 ? 10n ** BigInt(decimals - 6) : 1n
   const amountReason =
-    position && (tab === "cooldown" || tab === "unstake") && amount > limit && !(tab === "cooldown" && !canCooldown)
+    position && (tab === "cooldown" || tab === "unstake") && amount > limit && (tab === "cooldown" ? canCooldown : status === "ready")
       ? t("Exceeds stake")
       : position && tab === "stake" && amount > 0n && amount < dustLimit
         ? t("Amount too small")

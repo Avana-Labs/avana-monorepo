@@ -142,6 +142,9 @@ describe("Umbrella action card states", () => {
     )
     expect(screen.queryByTestId("action-status-line")).not.toBeInTheDocument()
     expect(mainButton()).toHaveTextContent("Wait for cooldown")
+    // An amount well under the stake is not over it.
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "1" } })
+    expect(mainButton()).toHaveTextContent("Wait for cooldown")
   })
 
   // #22: the stake token's rule, in the Sandbox too: a cooldown covers the whole stake and restarts the timer. While one
