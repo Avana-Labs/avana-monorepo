@@ -229,17 +229,25 @@ function gridline(y: number) {
 
 /** MarketHeroChart's metric switch (Deposited, Borrowed, Utilization), the first one selected. */
 function MetricTabsCopy({ tabs }: { tabs: readonly string[] }) {
+  // As ChartMetricSelector: four or more (Loop's) never wrap a label, and scroll on a phone.
+  const tight = tabs.length >= 4
   return (
-    <div className="inline-flex w-fit items-center gap-0.5 rounded-full border border-border bg-background p-0.5">
+    <div
+      className={cn(
+        "inline-flex w-fit items-center gap-0.5 rounded-full border border-border bg-background p-0.5",
+        tight && "min-w-0 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden",
+      )}
+    >
       {tabs.map((tab, index) => (
         <button
           key={tab}
           type="button"
           tabIndex={-1}
-          className={[
+          className={cn(
             CHART_TAB_CLASS,
+            tight && "shrink-0 gap-1 whitespace-nowrap px-1.5 max-sm:px-[5px] max-sm:text-[11px]",
             index === 0 ? "bg-muted text-foreground" : "text-foreground/75 hover:text-foreground",
-          ].join(" ")}
+          )}
         >
           {tab}
         </button>

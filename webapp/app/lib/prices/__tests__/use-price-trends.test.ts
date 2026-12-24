@@ -3,10 +3,10 @@ import { FIXED_PRICES_USD } from "@sandbox/app/lib/prices/price-aliases"
 import { priceTrendOf } from "@/app/lib/prices/use-price-trends"
 
 describe("priceTrendOf", () => {
-  it("ends the day's line on the live price and gives the change from its first point", () => {
+  it("ends the day's line on the live price and gives the change of the market's own series", () => {
     const trend = priceTrendOf({ eth: [2_000, 2_050] }, "ETH", 2_100)!
     expect(trend.points).toEqual([2_000, 2_050, 2_100])
-    expect(trend.changePct).toBeCloseTo(5)
+    expect(trend.changePct).toBeCloseTo(2.5)
   })
 
   it("draws nothing without two real prices, rather than a made-up line", () => {

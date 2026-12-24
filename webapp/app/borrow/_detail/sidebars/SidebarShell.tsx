@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { preloadProductSessionRuntime } from "@/app/components/action-page/product-session-runtime-loader"
 import { cn } from "@/lib/utils"
+import { useCurrency } from "@/app/lib/currency/use-currency"
 import { ActionAmountCard } from "@/app/components/action-page/action-amount-card"
 import { DetailSidebarActionCard } from "@/app/components/action-page/detail-sidebar-action-card"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
@@ -238,12 +239,13 @@ export function SidebarShellAmountCard({
   variant?: "raised" | "inset"
 }) {
   const [first, second] = symbols
+  const { exact } = useCurrency()
   return (
     <ActionAmountCard
       label={label}
       amount=""
       onAmountChange={noop}
-      approxUsdLabel="$0.00"
+      approxUsdLabel={exact(0)}
       assetLabel={first && second ? `${first} / ${second}` : (first ?? "Asset")}
       assetSymbol={first}
       borrowSymbol={second}

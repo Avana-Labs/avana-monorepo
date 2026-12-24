@@ -1,6 +1,6 @@
 import { formatCompactUsd } from "@/app/lib/borrow-market-rows"
 import { compactUnit } from "@/app/lib/compact-unit"
-import { formatActivityTokenAmount, formatNumber } from "@/app/lib/currency/format"
+import { formatActivityTokenAmount } from "@/app/lib/currency/format"
 import { calculateMaxWithdrawable, calculateTotalApy } from "@/app/lib/lend-system/model/formulas"
 import type { LendMarket, LendSystemState } from "@/app/lib/lend-system/model"
 import type { LendPageData } from "@/app/lib/data/providers/lend/types"
@@ -19,7 +19,7 @@ export function formatTokenQuantity(value: number, symbol: string) {
   if (value > 0 && value < 0.01) return `<0.01 ${symbol}`
   const unit = compactUnit(value, 2)
   if (unit) return `${fixedDigits(value / unit.divisor, 2)}${unit.suffix} ${symbol}`
-  return `${formatNumber(value, { maximumFractionDigits: 2 })} ${symbol}`
+  return `${fixedDigits(value, 2)} ${symbol}`
 }
 
 function formatPositiveUsd(value: number) {

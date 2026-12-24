@@ -11,6 +11,7 @@ import {
   solscanAccountAddress,
 } from "@/app/lib/detail-page/contract-address"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { networkLabel } from "@/app/lib/chains"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { isSafeExternalUrl } from "@/app/lib/safe-links"
 import { cn } from "@/lib/utils"
@@ -389,7 +390,10 @@ export function AboutCard({ about, title = "About", plain = false, links, templa
   const { t } = useTranslation()
   const [expanded, setExpanded] = React.useState(false)
 
-  const description = template ? aboutTemplateText(template, t) : translateAboutDescription(about.description, t)
+  // On the testnet the chain reads by its own name ("on Avana on Ethereum Sepolia"); the Sandbox shows mainnet's markets.
+  const sandbox = useNetworkMode() === "sandbox"
+  const named = template && "chain" in template && !sandbox ? { ...template, chain: networkLabel(template.chain.toLowerCase()) } : template
+  const description = named ? aboutTemplateText(named, t) : translateAboutDescription(about.description, t)
   // A template is written to its full four lines; only a listing's own longer text folds.
   const isLong = !template && typeof description === "string" && description.length > DESCRIPTION_CLAMP
   const shownDescription = !isLong || expanded ? description : `${description.slice(0, DESCRIPTION_CLAMP).trimEnd()}… `

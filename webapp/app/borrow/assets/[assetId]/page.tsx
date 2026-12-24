@@ -3,6 +3,7 @@ import { OpenInNetwork } from "@/app/components/network-mode/open-in-network"
 import { networkOfMissingMarket } from "@/app/lib/network-mode/server"
 import { notFound } from "next/navigation"
 import type { Metadata } from "next"
+import { localizedTitle } from "@/app/lib/i18n/server-title"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
 import { applyAssetPreloadedOverlays, getAssetDetailFromConvex } from "@/app/lib/borrow-detail/convex-detail"
 import { normalizeBorrowAssetRouteId } from "@/app/lib/borrow-routes"
@@ -26,7 +27,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { assetId } = await params
   const detail = await getAssetDetailFromConvex(assetId)
   if (!detail)
-    return { title: "Asset", description: "View asset details, borrow rates, and deposit data on Avana." }
+    return { title: await localizedTitle("Page not found"), description: "View asset details, borrow rates, and deposit data on Avana." }
   return buildSeoMetadata({
     title: `${detail.hero.symbol} · Borrow`,
     description: detail.about.description,

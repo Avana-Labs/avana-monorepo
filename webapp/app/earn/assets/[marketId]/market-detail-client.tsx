@@ -101,7 +101,7 @@ export function LendMarketDetailClient({ detail: served }: Props) {
     const stats = detail.quickStats.filter((stat) => keep.has(stat.id))
     const capacity = normalizeGovernanceParameters(detail.about)?.parameters.find((p) => p.id === "depositCapacity")
     if (capacity?.value && capacity.value !== "—") {
-      stats.push({ id: "depositCapacity", label: "Deposit capacity", value: capacity.value })
+      stats.push({ id: "depositCapacity", label: "Deposit capacity", value: capacity.value.replace(/^Unlimited .+$/, "Unlimited") })
     }
     return { ...detail, quickStats: stats }
   }, [detail])

@@ -75,9 +75,10 @@ function withFixtureLines(page: LoopPageData, now: number, { allCards = false }:
   if (replaced.size === 0) return page
   return {
     ...page,
-    featured: page.featured.map((card) =>
+    // Each card its own shape, by its place, as the Sandbox's: picked by id, two cards drew the same line.
+    featured: page.featured.map((card, shape) =>
       replaced.has(card.marketId)
-        ? { ...card, series: fixtureLine(card.marketId, card.netApyPct, now, { smooth: false }) }
+        ? { ...card, series: fixtureLine(card.marketId, card.netApyPct, now, { smooth: false, shape }) }
         : card,
     ),
   }

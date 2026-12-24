@@ -297,9 +297,9 @@ function ChainSpokeDistribution({ slug, symbol }: { slug: string; symbol: string
           }
           return {
             spoke: row.spoke,
-            // A Spoke with a Borrow page reads the name Borrow gives it ("Uniswap v4 Dynamic Blue-chip", never the
+            // Every Spoke reads the name Borrow gives it ("Uniswap v4 Dynamic Blue-chip", never the
             // listing's "Uniswap v4 Loop Blue-chip" beside it: one Spoke, one name, B13).
-            ...(row.name ? { name: row.slug ? borrowSpokeName(row.name) : row.name } : {}),
+            ...(row.name ? { name: borrowSpokeName(row.name) } : {}),
             ...(row.slug ? { slug: row.slug } : {}),
             kind: (row.kind as string) === "umbrella" ? ("umbrella" as const) : ("cdp" as const),
             owedUsd: row.owedUsd,

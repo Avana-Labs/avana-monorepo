@@ -58,6 +58,7 @@ export function priceTrendOf(
   if (series.length < 2) return null
   const fixed = FIXED_PRICES_USD.has(priceKey(symbol))
   const live = !fixed && livePrice !== undefined && Number.isFinite(livePrice) && livePrice > 0 ? [livePrice] : []
-  const points = [...series, ...live]
-  return { points, changePct: (points[points.length - 1]! / points[0]! - 1) * 100 }
+  // The day's change is the market series' own: Avana's oracle price against a market price of 24 hours ago measured
+  // the gap between two sources (WBTC read +5.01% on a day of +4.37%).
+  return { points: [...series, ...live], changePct: (series[series.length - 1]! / series[0]! - 1) * 100 }
 }

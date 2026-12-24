@@ -3,6 +3,7 @@ import { OpenInNetwork } from "@/app/components/network-mode/open-in-network"
 import { networkOfMissingMarket } from "@/app/lib/network-mode/server"
 import { notFound, permanentRedirect } from "next/navigation"
 import type { Metadata } from "next"
+import { localizedTitle } from "@/app/lib/i18n/server-title"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
 import { applyPoolPreloadedOverlays, getPoolDetailFromConvex } from "@/app/lib/borrow-detail/convex-detail"
 import { loadPoolBandsHeroHistory } from "@/app/lib/detail-page/market-hero-history"
@@ -29,7 +30,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const detail = await getPoolDetailFromConvex(marketId)
   if (!detail)
     return {
-      title: "Market",
+      title: await localizedTitle("Page not found"),
       description: "Explore borrow market details, supported collateral, and available liquidity on Avana.",
     }
   return buildSeoMetadata({

@@ -1,5 +1,6 @@
 import { CATEGORY_CHIPS, categorizeMarket } from "@/app/lib/markets/category"
 import { formatBorrowPairLabel } from "@/app/lib/borrow-market-rows"
+import { localizeFigureLabel } from "@/app/lib/currency/format"
 
 type LendMarketMeta = {
   /** The asset's group as Earn's list files it ("Forex Based"), from the list's own chips. */
@@ -69,15 +70,25 @@ export function getLendMarketMeta(symbol: string): LendMarketMeta {
 }
 
 /** Dropdown sublabel: the Earn list's group and the market tier ("Forex Based · Prime"). */
-export function formatLendMarketDropdownSublabel(symbol: string) {
+export function formatLendMarketDropdownSublabel(symbol: string, t: Translate = asWritten) {
   const meta = getLendMarketMeta(symbol)
-  return `${meta.category} · ${meta.marketTier}`
+  return `${t(meta.category)} · ${t(meta.marketTier)}`
+}
+
+type Translate = (key: string) => string
+const asWritten: Translate = (key) => key
+
+/** A detail line's parts ("ETH Based · Liquid Staking", "v3 · 0.30%") in the viewer's language and digits. */
+export function translateDetailLine(line: string, t: Translate): string {
+  return line
+    .split(" · ")
+    .map((part) => localizeFigureLabel(t(part)))
+    .join(" · ")
 }
 
 /** Position / review market line (e.g. "GHO · Forex Based · Prime"). */
-export function formatLendMarketValueLabel(symbol: string) {
-  const meta = getLendMarketMeta(symbol)
-  return `${symbol} · ${meta.category} · ${meta.marketTier}`
+export function formatLendMarketValueLabel(symbol: string, t: Translate = asWritten) {
+  return `${symbol} · ${formatLendMarketDropdownSublabel(symbol, t)}`
 }
 
 /** A translation key and the values its placeholders take (each value translated in turn: "Full range"). */
@@ -156,6 +167,6 @@ export function formatLpPoolDetail(detail: LpDetailText | null, t: (key: string)
   if (!detail) return ""
   return t(detail.key).replace(/\{(\w+)\}/g, (match, name: string) => {
     const value = detail.vars?.[name]
-    return value == null ? match : t(value)
+    return value == null ? match : localizeFigureLabel(t(value))
   })
 }

@@ -2,6 +2,7 @@ import { connection } from "next/server"
 import { OpenInNetwork } from "@/app/components/network-mode/open-in-network"
 import { networkOfMissingMarket } from "@/app/lib/network-mode/server"
 import type { Metadata } from "next"
+import { localizedTitle } from "@/app/lib/i18n/server-title"
 import { notFound, redirect } from "next/navigation"
 import { networkModeOfMarketSlug } from "@/app/lib/network-mode/modes"
 import { fetchLendMarketSnapshots } from "@/app/lib/lend-system/market-hydration-server"
@@ -50,7 +51,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const detail = await getLendMarketDetailFromConvex(marketId)
   if (!detail)
     return {
-      title: "Earn market",
+      title: await localizedTitle("Page not found"),
       description: "Explore lend market details, supply APY, and available liquidity on Avana.",
     }
   return buildSeoMetadata({

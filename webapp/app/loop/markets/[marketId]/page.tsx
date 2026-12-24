@@ -2,6 +2,7 @@ import { connection } from "next/server"
 import { OpenInNetwork } from "@/app/components/network-mode/open-in-network"
 import { isSandboxRequest, networkOfMissingMarket } from "@/app/lib/network-mode/server"
 import type { Metadata } from "next"
+import { localizedTitle } from "@/app/lib/i18n/server-title"
 import { notFound, permanentRedirect } from "next/navigation"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
 import { fetchLoopMarketDetail } from "@/app/lib/loop-system/data-server"
@@ -18,7 +19,6 @@ type PageProps = {
 }
 
 // The root layout's title template adds " | Avana".
-const FALLBACK_TITLE = "Loop market"
 
 /** "USDC / USDT · Borrow USDC": the pool and the debt it borrows (English, for SEO). */
 function loopPageTitle(detail: LoopMarketDetail) {
@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   await connection()
   const { marketId } = await params
   const detail = await fetchLoopMarketDetail(marketId).catch(() => null)
-  if (!detail) return { title: FALLBACK_TITLE, description: FALLBACK_DESCRIPTION }
+  if (!detail) return { title: await localizedTitle("Page not found"), description: FALLBACK_DESCRIPTION }
   return buildSeoMetadata({
     title: `${loopPageTitle(detail)} · Loop`,
     description: loopAboutDescription(detail.market),

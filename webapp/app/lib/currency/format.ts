@@ -6,6 +6,11 @@ import { currencySymbolFor, exchangeRateFor, ZERO_DECIMAL_CURRENCIES } from "@/a
 const numberFormatters = new Map<string, Intl.NumberFormat>()
 const MAX_NUMBER_FORMATTERS = 64
 
+/** A span of time in one short unit, in the viewer's language: "57m", "1h", "9d"; "57min", "9j" in French. */
+export function formatShortUnit(value: number, unit: "second" | "minute" | "hour" | "day" | "week"): string {
+  return formatNumber(value, { style: "unit", unit, unitDisplay: "narrow" })
+}
+
 /**
  * Format the NUMBER part with the viewer's active locale (grouping + decimal separators) via
  * Intl.NumberFormat, instead of a hardcoded "en-US". The custom currency symbol is applied
@@ -177,8 +182,10 @@ export function localizeFigureLabel(label: string): string {
   if (locale.startsWith("en")) return label
   // "1.689" in a language that groups with a dot is already its digits (1,689 points), never 1.689: left as written.
   const dotGroups = formatNumber(1_000_000, { useGrouping: true }).includes(".")
-  return label.replace(EN_US_NUMBER, (token: string, whole: string, fraction: string | undefined) => {
-    if (dotGroups && fraction?.length === 3 && !whole.includes(",") && whole !== "0" && whole.length <= 3) return token
+  return label.replace(EN_US_NUMBER, (token: string, whole: string, fraction: string | undefined, at: number) => {
+    // A dollar price is always the server's own ("$7.911"): left as written, German read it as 7,911 dollars.
+    const price = label[at - 1] === "$"
+    if (dotGroups && !price && fraction?.length === 3 && !whole.includes(",") && whole !== "0" && whole.length <= 3) return token
     const digits = whole.replace(/,/g, "")
     const decimals = fraction?.length ?? 0
     // Past what a double holds exactly, or what Intl accepts, the token is left as written.
@@ -218,7 +225,9 @@ export function redenominateCompactUsd(value: string, ctx: CurrencyContext): str
   const signed = sign === "-" ? -usd : usd
   // Suffixed magnitudes stay compact; a plain sub-thousand amount (e.g. a token
   // price "$883.74") keeps its decimals so it matches the live tooltip/axis.
-  return suffix ? formatCompactCurrency(signed, ctx) : formatExactCurrency(signed, ctx)
+  if (suffix) return formatCompactCurrency(signed, ctx)
+  // A price quoted past the cents keeps that precision in every currency, as the oracle card and the lists.
+  return (digits.split(".")[1]?.length ?? 0) > 2 ? formatPriceCurrency(signed, ctx) : formatExactCurrency(signed, ctx)
 }
 
 /**

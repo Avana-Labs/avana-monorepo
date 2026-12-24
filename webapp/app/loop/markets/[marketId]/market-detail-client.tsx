@@ -152,8 +152,8 @@ export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetai
           kind: "loop",
           pair: detail.hero.name,
           // A Loop market runs on a Uniswap v4 pool with its LoopHook; the pool row names the venue once read.
-          // The band ("Full range") is services/convex's English word: translated as the About's sentence is (23 Dec QA).
-          venue: [detail.hero.venue ?? "Uniswap v4", detail.hero.feeTier ? t(detail.hero.feeTier) : null].filter(Boolean).join(" · "),
+          // The band ("Full range") is left out: the market takes both bands, and the text goes on to name the price range.
+          venue: [detail.hero.venue ?? "Uniswap v4", detail.hero.feeTier && detail.hero.feeTier !== "Full range" ? t(detail.hero.feeTier) : null].filter(Boolean).join(" · "),
           debt: detail.market.debt.symbol,
         }}
         // The app's price for each token and the market's own chain, as the Borrow pages pass them: one ETH price and

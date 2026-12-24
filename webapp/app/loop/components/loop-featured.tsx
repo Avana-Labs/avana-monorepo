@@ -58,8 +58,9 @@ function HoverTooltip({ market, pointIndex, left }: { market: LoopFeaturedMarket
   const timestamp = market.series.timestamps[pointIndex]
   if (value === undefined) return null
   return (
+    // Under the pair and its rate, which it covered from the card's top.
     <div
-      className="pointer-events-none absolute top-[10px] z-30 w-[168px] -translate-x-1/2 rounded-radius-sm border border-border bg-card/95 px-2.5 py-2 text-foreground shadow-md backdrop-blur-sm dark:border-white/15 dark:bg-[#1b1b1c]/95"
+      className="pointer-events-none absolute top-[82px] z-30 w-[168px] -translate-x-1/2 rounded-radius-sm border border-border bg-card/95 px-2.5 py-2 text-foreground shadow-md backdrop-blur-sm dark:border-white/15 dark:bg-[#1b1b1c]/95"
       style={{ left }}
     >
       {/* A seeded line repeats today's value, so it carries no date. */}

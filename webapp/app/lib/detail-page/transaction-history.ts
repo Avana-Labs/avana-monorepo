@@ -2,6 +2,7 @@ import { shortAddress } from "@/app/lib/short-address"
 import { LANGUAGE_HTML_LANG } from "@/app/lib/i18n/language-html-lang"
 import type { LanguageCode } from "@/app/components/display-preferences"
 import { formatCompactUsd } from "@/app/lib/format"
+import { formatShortUnit } from "@/app/lib/currency/format"
 import {
   formatDetailTokenAmount,
   isUsdMirroredTokenLabel,
@@ -71,7 +72,11 @@ export function formatRelativeTime(iso: string, language: LanguageCode = "EN", n
   const locale = LANGUAGE_HTML_LANG[language] ?? "en"
   const elapsedMs = Math.max(0, nowMs - new Date(iso).getTime())
   const totalSeconds = Math.max(1, Math.floor(elapsedMs / 1000))
-  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "always", style: "narrow" })
+  // French and Russian write the narrow style as "-38 s", which reads as a negative number: they take the short one.
+  const narrow = new Intl.RelativeTimeFormat(locale, { numeric: "always", style: "narrow" })
+  const rtf = /^[-−]/.test(narrow.format(-1, "second"))
+    ? new Intl.RelativeTimeFormat(locale, { numeric: "always", style: "short" })
+    : narrow
 
   if (totalSeconds < 60) return rtf.format(-totalSeconds, "second")
   const totalMinutes = Math.floor(totalSeconds / 60)
@@ -83,12 +88,12 @@ export function formatRelativeTime(iso: string, language: LanguageCode = "EN", n
 
 function formatRelativeAge(elapsedMs: number) {
   const s = Math.max(1, Math.floor(elapsedMs / 1000))
-  if (s < 60) return `${s}s`
+  if (s < 60) return formatShortUnit(s, "second")
   const m = Math.floor(s / 60)
-  if (m < 60) return `${m}m`
+  if (m < 60) return formatShortUnit(m, "minute")
   const h = Math.floor(m / 60)
-  if (h < 24) return `${h}h`
-  return `${Math.floor(h / 24)}d`
+  if (h < 24) return formatShortUnit(h, "hour")
+  return formatShortUnit(Math.floor(h / 24), "day")
 }
 
 export function mergeTransactionRows(

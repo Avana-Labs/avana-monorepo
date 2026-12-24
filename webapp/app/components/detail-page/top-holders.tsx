@@ -147,7 +147,9 @@ export function TopHoldersSection({
   nowMs?: number
 }) {
   const { t, language } = useTranslation()
-  const { compact } = useCurrency()
+  const { compact: compactUsd, exact } = useCurrency()
+  // A holding worth less than a cent is never worth "$0.00" beside "<0.01 GHO".
+  const compact = (usd: number) => (usd > 0 && usd < 0.005 ? `<${exact(0.01)}` : compactUsd(usd))
   const copy = COPY[variant]
   const [ascending, setAscending] = useState(false)
   const [phoneFigure, setPhoneFigure] = useState<HolderPhoneFigure>("share")
