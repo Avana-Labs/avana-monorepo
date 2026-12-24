@@ -395,14 +395,6 @@ export function RewardsPageClient() {
     },
     [t, rewards, wallet],
   )
-  // What the Referral tab's Earned quests add up to, so the points note splits them out (N11).
-  const referralQuestPoints = useMemo(
-    () =>
-      (questsByTab.referrals ?? [])
-        .filter((quest) => quest.status === "claimed")
-        .reduce((sum, quest) => sum + (Number.parseInt(quest.reward, 10) || 0), 0),
-    [questsByTab],
-  )
   // The card shows a connected wallet as Earned, so credit it too: a wallet that never signed in had no record of it.
   const connectRecorded = rewards?.completedQuests.has("connect-wallet") ?? true
   useEffect(() => {
@@ -486,23 +478,6 @@ export function RewardsPageClient() {
               loading={rewardsLoading}
               phoneBar
             />
-            {rewards && rewards.earnedPoints > 0 ? (
-              // What the total is made of, so it reads apart from the quests' own sum (fees paid earn AVA too). The
-              // Referral tab's quests are named apart (N11): "Quests 1,135" read beside 930 AVA of Earned cards, the
-              // other 205 being the three referral quests on their own tab.
-              <p className={NOTE_CLASS}>
-                {(referralQuestPoints > 0
-                  ? t("Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}").replace(
-                      "{referral}",
-                      formatPointsValue(referralQuestPoints),
-                    )
-                  : t("Quests {quests} · Fees paid {fees} · Membership {tenure}")
-                )
-                  .replace("{quests}", formatPointsValue(Math.max(0, rewards.questPoints - referralQuestPoints)))
-                  .replace("{fees}", formatPointsValue(rewards.feePoints))
-                  .replace("{tenure}", formatPointsValue(rewards.tenurePoints))}
-              </p>
-            ) : null}
             {rewards && rewards.activeRedemptions.length > 0 ? (
               <section className="rounded-md border border-border p-4">
                 <h2 className={STAT_LABEL_CLASS}>{t("Active fee discounts")}</h2>

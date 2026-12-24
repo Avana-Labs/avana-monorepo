@@ -146,6 +146,21 @@ describe("Rewards in Sandbox", () => {
     expect(screen.getAllByText("Earned").length).toBeGreaterThanOrEqual(3)
   })
 
+  it("shows no points-by-source line under the cards (Quests · Referral · Fees paid · Membership)", () => {
+    state.reads = {
+      ...SANDBOX_READS,
+      "wallet/rewards:summary": {
+        ...(SANDBOX_READS["wallet/rewards:summary"] as object),
+        questPoints: 900,
+        feePoints: 617,
+        tenurePoints: 0,
+      },
+    }
+    const { container } = renderPage()
+    expect(screen.getAllByText("1,287 AVA").length).toBeGreaterThan(0)
+    expect(container.textContent).not.toMatch(/Fees paid|Membership/)
+  })
+
   // 23 Dec review: on a phone the card's button moves to the page's pinned bar (no buttons inside cards); from md the
   // Claimable card keeps it. One Redeem AVA shows at each width.
   it("has one Claim button per width: the Claimable card's from md, the pinned phone bar's below, both in brand style", () => {
