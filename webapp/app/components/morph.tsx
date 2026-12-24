@@ -5,7 +5,7 @@ import type { ReactNode } from "react"
 import { usePathname } from "next/navigation"
 import { useOptionalRouter } from "@/app/lib/navigation/use-optional-router"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
-import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { localIconSrc } from "@/app/lib/local-asset-icons"
 import {
   readDetailHandoff,
   writeDetailHandoff,
@@ -102,9 +102,6 @@ export function morphKey(href: string): string {
   return path.replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "")
 }
 
-/** The source size the detail hero draws its 48px token icons from (HeroTokenAvatar, DetailHeroLayout.tsx). */
-const HERO_ICON_SOURCE_PX = 64
-
 /** Hero icon files already asked for in this tab. */
 const warmedIcons = new Set<string>()
 
@@ -116,7 +113,7 @@ function warmHeroIcons(icons: readonly MorphIcon[]) {
   if (typeof window === "undefined" || typeof Image === "undefined") return
   for (const icon of icons) {
     if (!icon.url) continue
-    const src = sizedLocalIconSrc(icon.url, HERO_ICON_SOURCE_PX)
+    const src = localIconSrc(icon.url)
     if (warmedIcons.has(src)) continue
     warmedIcons.add(src)
     const image = new Image()
@@ -208,10 +205,10 @@ export function useMorphSource(target: MorphTarget) {
         if (element) sourceElements.set(instance, element)
         else if (!sourceElements.get(instance)?.isConnected) sourceElements.delete(instance)
       },
-      // Intent prefetch: a hover or press starts the detail page's loading shell and code before the click lands.
-      onPointerEnter: () => router?.prefetch(targetRef.current.href),
+      // Intent prefetch: a hover or press fetches the whole detail page, its data included, before the click lands.
+      onPointerEnter: () => router?.prefetch(targetRef.current.href, { kind: "full" }),
       onPointerDown: () => {
-        router?.prefetch(targetRef.current.href)
+        router?.prefetch(targetRef.current.href, { kind: "full" })
         // Not armed yet: arming remounts the row's parts, and a browser drops the click when the piece under the
         // mouse is replaced between its press and its release.
         prepare(targetRef.current)

@@ -69,7 +69,7 @@ export function AskPageClient() {
   }, [router, searchParams])
 
   useEffect(() => {
-    if (allowPrefetch) router.prefetch(resolveAskAICloseHref(searchParams.get("return")))
+    if (allowPrefetch) router.prefetch(resolveAskAICloseHref(searchParams.get("return")), { kind: "full" })
   }, [allowPrefetch, router, searchParams])
 
   // Keyboard shortcuts: Esc closes /ask, "/" focuses the composer — but only when

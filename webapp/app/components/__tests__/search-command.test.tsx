@@ -327,7 +327,7 @@ describe("SearchCommand keyboard navigation", () => {
         fireEvent.change(input, { target: { value: page.name.toLowerCase() } })
         const first = (await screen.findAllByRole("option"))[0]!
         expect(first).toHaveTextContent(page.name)
-        expect(prefetch).toHaveBeenCalledWith(page.href)
+        expect(prefetch).toHaveBeenCalledWith(page.href, { kind: "full" })
         if (how === "enter") fireEvent.keyDown(input, { key: "Enter" })
         else fireEvent.click(first)
         expect(push).toHaveBeenCalledWith(page.href)

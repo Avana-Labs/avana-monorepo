@@ -4,13 +4,13 @@ import { useOptionalRouter } from "@/app/lib/navigation/use-optional-router"
 import { useSpeculativeLoading } from "@/app/lib/performance/speculative-loading"
 
 /**
- * Intent prefetch for a link whose viewport prefetch is off: a hover, focus or touch starts the route's shell and
- * code loading 100-300ms before the click lands. One request per intent, never for links merely on screen.
+ * Intent prefetch for a link whose viewport prefetch is off: a hover, focus or touch fetches the whole page, its data
+ * included, 100-300ms before the click lands. One request per intent, never for links merely on screen.
  */
 export function useIntentPrefetch() {
   const router = useOptionalRouter()
   return (href: string) => {
-    const start = () => router?.prefetch(href)
+    const start = () => router?.prefetch(href, { kind: "full" })
     return { onPointerEnter: start, onFocus: start, onTouchStart: start }
   }
 }

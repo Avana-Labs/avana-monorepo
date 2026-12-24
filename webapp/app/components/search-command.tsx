@@ -38,7 +38,7 @@ import { loopQuotedLeverage } from "@/app/lib/loop-system/leverage-limits"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import type { BorrowableAsset } from "@/app/lib/borrow-market-rows"
 import { earnMarketApyFigures } from "@/app/lib/lend-system/earn-apy"
-import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { localIconSrc } from "@/app/lib/local-asset-icons"
 import { fetchSearchIndex, readyClientSearchIndex, searchIndexNetworkKey } from "@/app/lib/search/search-index-client"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import type { SearchIndex, SearchPoolRow } from "@/app/lib/search/search-index-server"
@@ -112,15 +112,13 @@ const TABS: Array<{ id: SearchTab; label: string }> = [
 
 function SearchResultImage({ src }: { src: string }) {
   return (
-    // Results stay usable even while icons are loading on a slow connection.
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={sizedLocalIconSrc(src, 32)}
+      src={localIconSrc(src)}
       alt=""
       width={TOKEN_ICON_TABLE_PX}
       height={TOKEN_ICON_TABLE_PX}
-      loading="lazy"
-      decoding="async"
+      decoding="sync"
       className="size-full object-contain"
     />
   )
@@ -604,7 +602,7 @@ export function SearchCommand({
   // palette closed on the old page while the new one loaded (Enter on "umbrella", 23 Dec).
   const activeHref = open ? flatResults[activeIndex]?.href : undefined
   useEffect(() => {
-    if (activeHref) router.prefetch(activeHref)
+    if (activeHref) router.prefetch(activeHref, { kind: "full" })
   }, [activeHref, router])
 
   // On a phone, while the field has the caret, the sheet sits on top of the keyboard.
