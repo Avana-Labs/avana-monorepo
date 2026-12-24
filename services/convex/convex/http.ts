@@ -7,7 +7,7 @@
 import { httpRouter } from "convex/server";
 import { internal } from "./_generated/api";
 import { httpAction } from "./_generated/server";
-import { MAX_HEALTH_ACCOUNTS } from "./alerts";
+import { MAX_HEALTH_ACCOUNTS, healthPages } from "./alerts";
 import { MAX_BODY_BYTES, SIGNATURE_HEADER, TIMESTAMP_HEADER, parseHealthReport, verifyHealthRequest } from "./lib/keeperHealth.ts";
 
 const http = httpRouter();
@@ -29,8 +29,11 @@ http.route({
     const report = parseHealthReport(body);
     if (!report) return answer(400, { error: "malformed report" });
     if (report.accounts.length > MAX_HEALTH_ACCOUNTS) return answer(413, { error: "too many accounts" });
-    const result = await ctx.runMutation(internal.alerts.applyHealth, report);
-    return answer(200, result);
+    // A page at a time: one mutation cannot read enough for 2,000 accounts. A page that fails fails the post, and the
+    // keeper's next report covers it again.
+    let notified = 0;
+    for (const page of healthPages(report)) notified += (await ctx.runMutation(internal.alerts.applyHealth, page)).notified;
+    return answer(200, { accounts: report.accounts.length, notified });
   }),
 });
 

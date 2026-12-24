@@ -35,6 +35,12 @@ describe("onboarding", () => {
     expect(seats.economy).toEqual({ userCount: 1, perUserTargetUsd: 1_000_000 })
   })
 
+  test("claims only on a network the app has", async () => {
+    const t = convexTest(schema, modules)
+    const me = t.withIdentity({ subject: WALLET })
+    await expect(me.mutation(api.onboarding.claim, { wallet: WALLET, network: "x".repeat(100_000) as never })).rejects.toThrow(/[Vv]alidat/)
+  })
+
   test("refuses another wallet or no sign-in", async () => {
     const t = convexTest(schema, modules)
     await expect(t.query(api.onboarding.getOnboardingGateState, { wallet: WALLET })).rejects.toThrow(/UNAUTHENTICATED/)

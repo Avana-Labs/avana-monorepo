@@ -11,6 +11,7 @@ import { codedError } from "./codedError";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import { getSessionWallet } from "./walletAuth";
+import { consumeWriteBudget } from "./writeRateLimit";
 import { normalizeWallet } from "./lib/wallet.ts";
 
 /** The starting equity the reference grant gives each wallet (USD). */
@@ -64,6 +65,16 @@ async function requireWallet(ctx: QueryCtx | MutationCtx, wallet: string): Promi
   if (!authed || authed !== wallet.toLowerCase()) throw codedError("UNAUTHENTICATED: connect this wallet and sign in to continue.");
   return normalizeWallet(authed);
 }
+
+/** `requireWallet` for a step the wallet writes: held to the shared write budget. */
+async function requireWritingWallet(ctx: MutationCtx, requested: string): Promise<string> {
+  const wallet = await requireWallet(ctx, requested);
+  await consumeWriteBudget(ctx, `wallet:${wallet}`);
+  return wallet;
+}
+
+/** The networks the app onboards on (webapp/app/lib/network-mode/modes.ts NetworkModeId). */
+const onboardingNetwork = v.union(v.literal("sandbox"), v.literal("ethereum-sepolia"), v.literal("base-sepolia"), v.literal("anvil"));
 
 function profileForWallet(ctx: QueryCtx | MutationCtx, wallet: string) {
   return ctx.db
@@ -163,14 +174,14 @@ async function requireProfile(ctx: MutationCtx, wallet: string, what: string): P
 /** Step 1: the analysis loading state. */
 export const beginAnalysis = mutation({
   args: { wallet: v.string() },
-  handler: async (ctx, args) => advance(ctx, await requireWallet(ctx, args.wallet), "analyzing"),
+  handler: async (ctx, args) => advance(ctx, await requireWritingWallet(ctx, args.wallet), "analyzing"),
 });
 
 /** Step 2: the eligibility tier, and on to "eligible". */
 export const startAnalysis = mutation({
   args: { wallet: v.string() },
   handler: async (ctx, args) => {
-    const wallet = await requireWallet(ctx, args.wallet);
+    const wallet = await requireWritingWallet(ctx, args.wallet);
     const { tier, seed } = deriveTier(wallet, DEFAULT_ECONOMY.minMultiplier, DEFAULT_ECONOMY.maxMultiplier);
     return advance(ctx, wallet, "eligible", { eligibilityTier: tier, tierSeed: seed });
   },
@@ -180,7 +191,7 @@ export const startAnalysis = mutation({
 export const startTweet = mutation({
   args: { wallet: v.string() },
   handler: async (ctx, args) => {
-    const wallet = await requireWallet(ctx, args.wallet);
+    const wallet = await requireWritingWallet(ctx, args.wallet);
     const profile = await requireProfile(ctx, wallet, "sharing");
     if (profile.onboardingStep === "xConfirmed") return "xConfirmed" as const;
     return advance(ctx, wallet, "xPending");
@@ -191,7 +202,7 @@ export const startTweet = mutation({
 export const confirmTweet = mutation({
   args: { wallet: v.string(), xHandle: v.optional(v.string()), tweetUrl: v.optional(v.string()) },
   handler: async (ctx, args) => {
-    const wallet = await requireWallet(ctx, args.wallet);
+    const wallet = await requireWritingWallet(ctx, args.wallet);
     await requireProfile(ctx, wallet, "sharing");
     const xHandle = args.xHandle?.trim().replace(/^@/, "").slice(0, 32) || undefined;
     const tweetUrl = args.tweetUrl?.trim().slice(0, 280) || undefined;
@@ -203,7 +214,7 @@ export const confirmTweet = mutation({
 export const skipTweet = mutation({
   args: { wallet: v.string() },
   handler: async (ctx, args) => {
-    const wallet = await requireWallet(ctx, args.wallet);
+    const wallet = await requireWritingWallet(ctx, args.wallet);
     await requireProfile(ctx, wallet, "continuing");
     return advance(ctx, wallet, "xConfirmed");
   },
@@ -213,7 +224,7 @@ export const skipTweet = mutation({
 export const beginClaim = mutation({
   args: { wallet: v.string() },
   handler: async (ctx, args) => {
-    const wallet = await requireWallet(ctx, args.wallet);
+    const wallet = await requireWritingWallet(ctx, args.wallet);
     await requireProfile(ctx, wallet, "claiming");
     return advance(ctx, wallet, "claimPending");
   },
@@ -225,9 +236,9 @@ export const beginClaim = mutation({
  * per-network limits.
  */
 export const claim = mutation({
-  args: { wallet: v.string(), useExistingFunds: v.optional(v.boolean()), network: v.optional(v.string()) },
+  args: { wallet: v.string(), useExistingFunds: v.optional(v.boolean()), network: v.optional(onboardingNetwork) },
   handler: async (ctx, args) => {
-    const wallet = await requireWallet(ctx, args.wallet);
+    const wallet = await requireWritingWallet(ctx, args.wallet);
     const profile = await requireProfile(ctx, wallet, "entering");
     if (profile.onboardingStep === "done") {
       // Done elsewhere: this network is added; the wallet takes no second seat.
