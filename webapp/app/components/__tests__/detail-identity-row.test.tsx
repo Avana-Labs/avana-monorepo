@@ -34,11 +34,14 @@ describe("detail identity row (C13)", () => {
     expect(screen.getByTestId("identity-address-chip")).toHaveTextContent(shortAddress(contract.address))
   })
 
-  // Josue, 23 Dec 2026: beside the address alone (the Lend and Borrow asset pages) the row has room, so a phone shows it.
-  it("shows the network chip on a phone when the address is the only other chip", () => {
+  // Josue, 23 Dec 2026: "no tag on mobile, tags on desktop": hidden on a phone even beside the address alone (the Lend
+  // and Borrow asset pages), shown from sm.
+  it("hides the network chip on a phone when the address is the only other chip, and shows it from sm", () => {
     network.mode = "ethereum-sepolia"
     render(<HeroContractLine chainLabel="Ethereum" contract={contract} />)
-    expect(screen.getByTestId("identity-network-chip").className).not.toMatch(/hidden/)
+    const classes = screen.getByTestId("identity-network-chip").className.split(" ")
+    expect(classes).toContain("max-sm:hidden")
+    expect(classes.filter((name) => /(^|:)hidden$/.test(name))).toEqual(["max-sm:hidden"])
   })
 
   it("hides it on a phone beside the Loop title's phone tag", () => {

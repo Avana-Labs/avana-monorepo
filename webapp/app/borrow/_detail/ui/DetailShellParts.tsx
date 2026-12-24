@@ -9,7 +9,6 @@ import {
   IDENTITY_NEUTRAL_CHIP_CLASS,
   IDENTITY_ROW_CLASS,
   IDENTITY_NETWORK_CHIP_CLASS,
-  IDENTITY_NETWORK_CHIP_PHONE_HIDDEN_CLASS,
   IDENTITY_TONED_CHIP_CLASS,
   useIdentityNetworkName,
   useIdentityNetworkTone,
@@ -138,13 +137,8 @@ export function HeroContractLinePlaceholder({ product }: { product: DetailProduc
           <Skeleton className="h-3 w-[72px] rounded-xs" />
         </span>
       ) : null}
-      {/* Hidden on a phone where the page hides it: a row with a venue or the Loop's "Borrow GHO" (pool and Loop). */}
-      <span
-        className={
-          product === "pool" || product === "loop" ? IDENTITY_NETWORK_CHIP_PHONE_HIDDEN_CLASS : IDENTITY_NETWORK_CHIP_CLASS
-        }
-        style={identityToneStyle(tone)}
-      >
+      {/* Hidden on a phone, as on every detail page; from sm it shows. */}
+      <span className={IDENTITY_NETWORK_CHIP_CLASS} style={identityToneStyle(tone)}>
         {/* eslint-disable-next-line @next/next/no-img-element -- a tiny local network mark at a fixed box */}
         <img src={chainIconSrc("")} alt="" aria-hidden="true" width={14} height={14} className={IDENTITY_LOGO_CLASS} />
         {network ? <span>{network}</span> : <Skeleton className="h-3 w-12 rounded-xs" />}
