@@ -18,7 +18,7 @@ import { type HubAssetRow, type HubAssetSpokeRow } from "@avana/services-common/
 import { drawCapUnits, hubAssetKey, lendSnapshot, assetSnapshot, poolSnapshot } from "./lib/pages.ts";
 import type { DaySeries, DetailTxRow, MarketSnapshotRow, PageScope, Visual } from "./lib/uiTypes.ts";
 import { lendTotals } from "./lib/hubViews.ts";
-import { type World, bySlug, contentOf, pairVisuals, lendKey, chainOfScopeKey, hubLabelOf, loadValues, loadWorld, priceAsset, reserveKey, scopePoints, seriesNow, sliceOf, snapshotRows, symbolOf } from "./model.ts";
+import { type World, bySlug, contentOf, pairVisuals, lendKey, chainOfScopeKey, hubLabelOf, loadValues, loadWorld, loadWorldOf, priceAsset, reserveKey, scopePoints, seriesNow, sliceOf, snapshotRows, symbolOf } from "./model.ts";
 import type { HubAssetDoc, MarketDoc, SpokeReserveDoc } from "./model.ts";
 import { pairBands } from "./holders.ts";
 
@@ -80,7 +80,7 @@ export const listLendMarketSnapshots = query({ args: {}, handler: async (ctx) =>
 export const getLendTotals = query({
   args: { chainId: v.optional(v.number()) },
   handler: async (ctx, { chainId }) => {
-    const w = await loadWorld(ctx);
+    const w = await loadWorldOf(ctx, chainId === undefined ? {} : { chainId });
     const keep = <T extends { chainId: number }>(x: T) => chainId === undefined || x.chainId === chainId;
     return lendTotals(w.hubs.filter(keep), w.hubAssets.filter(keep), (h) => hubLabelOf(w, h.chainId, h.hub), (c, t) => symbolOf(w, c, t));
   },
@@ -289,7 +289,7 @@ export const getLendHeroSeries = query({
 export const getLendSparklines = query({
   args: { slugs: v.array(v.string()) },
   handler: async (ctx, { slugs }) => {
-    const w = await loadWorld(ctx);
+    const w = await loadWorldOf(ctx, { slugs });
     const out: { slug: string; points: number[]; timestamps: number[] }[] = [];
     for (const slug of slugs.slice(0, 12)) {
       const a = w.hubAssets.find((x) => x.slug === slug);

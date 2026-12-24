@@ -43,7 +43,7 @@ import { walletAndReserve } from "./lib/loopIngest.ts";
 import { hubAssetKey } from "./lib/pages.ts";
 import { readPoolBands } from "./lib/poolBands.ts";
 import { lpFeeAprPct } from "./lib/windows.ts";
-import { type MarketDoc, type World, lastPoolState, loadValues, loadWorld, pool24h, poolPricing, scopePoints, seriesNow, symbolOf } from "./model.ts";
+import { type MarketDoc, type World, lastPoolState, loadValues, loadWorldOf, pool24h, poolPricing, scopePoints, seriesNow, symbolOf } from "./model.ts";
 
 export type { LoopCashflow, LoopExecution, LoopLedger, LoopMarketDetail, LoopMarketRow, LoopRateHistory, LoopRatePoint } from "./lib/loop.ts";
 export type { PoolBand, PoolBands } from "./lib/poolBands.ts";
@@ -198,7 +198,7 @@ async function loopMarkets(ctx: QueryCtx, w: World, chainId?: number): Promise<{
 }
 
 export async function readLoopMarkets(ctx: QueryCtx, chainId?: number): Promise<LoopMarketRow[]> {
-  const w = await loadWorld(ctx);
+  const w = await loadWorldOf(ctx, chainId === undefined ? {} : { chainId });
   const hits = await loopMarkets(ctx, w, chainId);
   // Each row reads its own chain's series clock, as `market` does, so the list and the detail page quote the same window.
   const chains = [...new Set(hits.map(({ m }) => m.chainId))];
@@ -211,7 +211,7 @@ export const markets = query({ args: { chainId: v.optional(v.number()) }, handle
 export const market = query({
   args: { slug: v.string() },
   handler: async (ctx, { slug }): Promise<LoopMarketDetail | null> => {
-    const w = await loadWorld(ctx);
+    const w = await loadWorldOf(ctx, { slugs: [slug] });
     const hit = (await loopMarkets(ctx, w)).find(({ m }) => m.slug === slug);
     if (!hit) return null;
     const { m, pool } = hit;

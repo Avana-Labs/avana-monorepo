@@ -4,14 +4,14 @@
 
 import { v } from "convex/values";
 import { query } from "../_generated/server";
-import { loadWorld } from "../model.ts";
+import { loadWorldOf } from "../model.ts";
 import { readRiskParameters } from "../details.ts";
 import { borrowScope } from "./scope.ts";
 
 export const getRiskParameters = query({
   args: { slug: v.string() },
   handler: async (ctx, { slug }) => {
-    const w = await loadWorld(ctx);
+    const w = await loadWorldOf(ctx, { slugs: [slug] });
     const scope = borrowScope(w, slug);
     return scope ? readRiskParameters(w, scope, slug) : null;
   },
@@ -20,7 +20,7 @@ export const getRiskParameters = query({
 export const getRiskParametersForSlugs = query({
   args: { slugs: v.array(v.string()) },
   handler: async (ctx, { slugs }) => {
-    const w = await loadWorld(ctx);
+    const w = await loadWorldOf(ctx, { slugs });
     return slugs.flatMap((slug) => {
       const scope = borrowScope(w, slug);
       const p = scope ? readRiskParameters(w, scope, slug) : null;

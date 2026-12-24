@@ -79,6 +79,36 @@ export async function loadWorld(ctx: QueryCtx): Promise<World> {
   return { ...w, hubAssets, markets: checkedRows(w.markets, samples), assetsByKey: new Map(hubAssets.map((a) => [hubAssetKey(a), a])) };
 }
 
+export const EMPTY_WORLD: World = {
+  hubs: [], hubAssets: [], slices: [], reserves: [], markets: [], debts: [], content: [], assetsByKey: new Map(), hubsByKey: new Map(),
+};
+
+/** Names of one query looked up before it counts as unknown. */
+const MAX_NAMED = 50;
+
+/** Whether a page (a pool, a Borrow asset or a Lend market) has this slug: one row read per table at most. */
+async function isPage(ctx: QueryCtx, slug: string): Promise<boolean> {
+  return (
+    (await ctx.db.query("markets").withIndex("by_slug", (q) => q.eq("slug", slug)).first()) !== null ||
+    (await ctx.db.query("spokeReserves").withIndex("by_slug", (q) => q.eq("slug", slug)).first()) !== null ||
+    (await ctx.db.query("hubAssets").withIndex("by_slug", (q) => q.eq("slug", slug)).first()) !== null
+  );
+}
+
+/**
+ * `loadWorld` for a query that names a page or a chain: a name nothing has opens an empty world. Anyone may call these
+ * queries, and each made-up name is a new one to Convex's cache, so it must not read every table.
+ */
+export async function loadWorldOf(ctx: QueryCtx, named: { slugs?: readonly string[]; chainId?: number }): Promise<World> {
+  if (named.chainId !== undefined && !(await allDeployments(ctx)).some((d) => d.chainId === named.chainId)) return EMPTY_WORLD;
+  if (named.slugs) {
+    let known = false;
+    for (const slug of named.slugs.slice(0, MAX_NAMED)) if ((known = await isPage(ctx, slug))) break;
+    if (!known) return EMPTY_WORLD;
+  }
+  return loadWorld(ctx);
+}
+
 export function loadValues(ctx: QueryCtx): Promise<World> {
   return once(ctx, "world", () => readWorld(ctx));
 }

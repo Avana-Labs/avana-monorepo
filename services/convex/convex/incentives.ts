@@ -10,7 +10,7 @@ import { optionalEnv } from "@avana/services-common/env";
 import { internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery, query } from "./_generated/server";
 import { type IncentiveTarget, type MerklOpportunity, incentiveStatus, matchIncentives } from "./lib/incentives.ts";
-import { bySlug, loadWorld } from "./model.ts";
+import { bySlug, loadWorld, loadWorldOf } from "./model.ts";
 
 const PAGE_SIZE = 100;
 const MAX_PAGES = 10;
@@ -77,7 +77,7 @@ export const refresh = internalAction({
 export const forPage = query({
   args: { scope: scopeArg, slug: v.string() },
   handler: async (ctx, { scope, slug }) => {
-    const row = bySlug(await loadWorld(ctx), scope, slug);
+    const row = bySlug(await loadWorldOf(ctx, { slugs: [slug] }), scope, slug);
     if (!row) return null;
     const run = await ctx.db.query("incentiveRuns").withIndex("by_chain", (q) => q.eq("chainId", row.chainId)).unique();
     const match = await ctx.db.query("incentives").withIndex("by_page", (q) => q.eq("chainId", row.chainId).eq("scope", scope).eq("slug", slug)).unique();

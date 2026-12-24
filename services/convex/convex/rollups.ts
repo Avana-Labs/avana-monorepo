@@ -11,7 +11,7 @@ import { type Values, combineSources } from "./lib/charts.ts";
 import { chainMarketKey } from "./lib/format.ts";
 import { hubAssetKey } from "./lib/pages.ts";
 import { type LiquidationPricing, hourValue, liquidationTotals, previousUtcDay, revenueDay } from "./lib/rollups.ts";
-import { type HubAssetDoc, type MarketDoc, type World, bySlug, loadWorld, scopePoints } from "./model.ts";
+import { type HubAssetDoc, type MarketDoc, type World, bySlug, loadWorld, loadWorldOf, scopePoints } from "./model.ts";
 
 async function hours(ctx: QueryCtx, kind: string, key: string, fromMs: number): Promise<Map<number, Values>> {
   return combineSources(kind as never, await scopePoints(ctx, kind, key, "hour", Math.floor(fromMs / 1000 / 3_600) * 3_600));
@@ -81,7 +81,7 @@ export const rollUp = internalMutation({
 export const history = query({
   args: { scope: v.union(v.literal("lend"), v.literal("asset"), v.literal("pool")), slug: v.string(), days: v.optional(v.number()) },
   handler: async (ctx, { scope, slug, days }) => {
-    const w = await loadWorld(ctx);
+    const w = await loadWorldOf(ctx, { slugs: [slug] });
     const row = bySlug(w, scope, slug);
     if (!row) return null;
     const n = Math.min(Math.max(Math.floor(days ?? 90), 1), 365);
