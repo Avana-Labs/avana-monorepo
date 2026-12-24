@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { canFocusTypingOnOpen } from "@/app/lib/ui/typing-focus"
 import { useRouter } from "next/navigation"
 import { ArrowUpRight, BadgeDollarSign, Compass, Layers3, Repeat, Search, Sparkles, TrendingUp } from "@/app/components/icons"
@@ -401,6 +401,40 @@ function SectionIcon({ tab }: { tab: SearchResult["tab"] }) {
   return <Sparkles className="h-3.5 w-3.5" />
 }
 
+/**
+ * The phone keyboard's height over the page, with the visible screen's height ("" when no keyboard covers it). A
+ * phone's keyboard covers the bottom of the screen without resizing the page, so the bottom sheet's results sat under
+ * it; the sheet rides on top of it instead (globals.css `[data-search-dialog]`). A browser that resizes the page for
+ * its keyboard reads 0, and the sheet stays where it is.
+ */
+export function searchKeyboardInset(): string {
+  const viewport = window.visualViewport
+  if (!viewport) return ""
+  const covered = Math.round(window.innerHeight - viewport.height - viewport.offsetTop)
+  return covered > 0 ? `${covered}:${Math.round(viewport.height)}` : ""
+}
+
+function subscribeVisualViewport(onChange: () => void): () => void {
+  const viewport = window.visualViewport
+  if (!viewport) return () => {}
+  viewport.addEventListener("resize", onChange)
+  viewport.addEventListener("scroll", onChange)
+  return () => {
+    viewport.removeEventListener("resize", onChange)
+    viewport.removeEventListener("scroll", onChange)
+  }
+}
+
+/** The sheet's lift while its field has the caret: the keyboard's height under it, the visible screen over it. */
+function keyboardSheetStyle(inset: string): React.CSSProperties | undefined {
+  if (!inset) return undefined
+  const [covered, visible] = inset.split(":")
+  return {
+    ["--search-keyboard" as string]: `${covered}px`,
+    ["--search-visible-height" as string]: `${visible}px`,
+  } as React.CSSProperties
+}
+
 /** A key in the palette's footer hints. */
 const SEARCH_KEY_CLASS =
   "inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] border border-border bg-background px-1 font-sans text-[11px] leading-none text-muted-foreground"
@@ -544,6 +578,19 @@ export function SearchCommand({
     activeItemRef.current?.scrollIntoView?.({ block: "nearest" })
   }, [activeIndex])
 
+  // The highlighted result is fetched ahead, so Enter or a press opens it at once: a page not yet loaded left the
+  // palette closed on the old page while the new one loaded (Enter on "umbrella", 23 Dec).
+  const activeHref = open ? flatResults[activeIndex]?.href : undefined
+  useEffect(() => {
+    if (activeHref) router.prefetch(activeHref)
+  }, [activeHref, router])
+
+  // On a phone, while the field has the caret, the sheet sits on top of the keyboard.
+  const [typing, setTyping] = useState(false)
+  if (!open && typing) setTyping(false)
+  const keyboardInset = useSyncExternalStore(subscribeVisualViewport, searchKeyboardInset, () => "")
+  const sheetStyle = open && typing ? keyboardSheetStyle(keyboardInset) : undefined
+
   const recentResults = useMemo(
     () =>
       recentIds
@@ -611,6 +658,7 @@ export function SearchCommand({
           // The header stays live under the scrim (globals.css `[data-search-dialog]`): one press on the bell, Settings
           // or the menu closes search and opens that panel (R5#4: the scrim took the press and only closed search).
           data-search-dialog=""
+          style={sheetStyle}
           onPointerDownOutside={(event) => {
             const target = event.target
             if (!(target instanceof Element)) return
@@ -643,7 +691,11 @@ export function SearchCommand({
               // With a mouse the caret is in the field at once; on a phone the keyboard waits for a tap (typing-focus.ts).
               autoFocus={canFocusTypingOnOpen()}
               // A query left from the last open is selected, so typing replaces it ("GHO" + "GHO" read "GHOGHO").
-              onFocus={(event) => event.currentTarget.select()}
+              onFocus={(event) => {
+                event.currentTarget.select()
+                setTyping(true)
+              }}
+              onBlur={() => setTyping(false)}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={handleInputKeyDown}

@@ -1320,6 +1320,13 @@ body:has([data-search-dialog][data-state="open"]) [data-site-header] {
     animation: app-sheet-out var(--sheet-exit) var(--sheet-ease) forwards;
   }
 
+  /* Search's sheet rides on top of a phone keyboard that covers the page without resizing it, and is never taller than
+     the screen left above the keyboard, so its results stay in sight (search-command.tsx sets both while typing). */
+  .app-sheet[data-search-dialog] {
+    bottom: var(--search-keyboard, 0px) !important;
+    max-height: min(var(--app-sheet-max, 60dvh), calc(var(--search-visible-height, 100dvh) - 8px)) !important;
+  }
+
   .app-sheet.app-sheet-dragging {
     animation: none;
     transition: none;
