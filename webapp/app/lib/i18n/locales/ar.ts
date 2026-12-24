@@ -2913,6 +2913,8 @@ const dict: TranslationDictionary = {
   "What are we looking at today?": "ماذا سنتفقد اليوم؟",
   "What are we looking at today, {name}?": "ماذا سنتفقد اليوم يا {name}؟",
   "Ask Avana": "اسأل Avana",
+  "Quote": "اقتباس",
+  "Remove quote": "إزالة الاقتباس",
   "Knowledge": "المعرفة",
   "Lend principal": "أصل الإيداع",
   "Liq. threshold": "حد التصفية",

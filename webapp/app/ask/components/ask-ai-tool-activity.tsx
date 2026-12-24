@@ -1,8 +1,8 @@
 "use client"
 
 import { useState } from "react"
-import { LoaderCircle, X } from "lucide-react"
-import { DrawnCheck, MenuChevron } from "@/app/components/motion/drawn-check"
+import { ChevronRight, LoaderCircle, X } from "lucide-react"
+import { DrawnCheck } from "@/app/components/motion/drawn-check"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 
@@ -88,8 +88,9 @@ function StepMark({ state }: { state: AskAIToolStep["state"] }) {
 }
 
 /**
- * What Ask AI looked at for this answer: each tool it called on Avana, Aave or Uniswap, a spinner while it runs and a
- * tick once it has answered. Open while the answer is being written; a finished answer folds it to one line.
+ * What Ask AI looked at for this answer, as one quiet line between the paragraphs ("Used 2 tools ›", as the Claude app
+ * writes "Ran 2 commands ›", Josue 23 Dec F22): a spinner while a tool runs, and a tap opens the steps, each with a
+ * tick and where it read from. Open while the answer is being written; a finished answer folds it to the line.
  */
 export function AskAIToolActivity({ steps, streaming }: { steps: readonly AskAIToolStep[]; streaming: boolean }) {
   const { t } = useTranslation()
@@ -97,7 +98,6 @@ export function AskAIToolActivity({ steps, streaming }: { steps: readonly AskAIT
   const working = steps.some((step) => step.state === "running")
   const open = opened ?? (streaming || working)
   if (steps.length === 0) return null
-  const sources = [...new Set(steps.map((step) => TOOLS[step.name]?.source ?? "avana"))]
   const title = working
     ? t("Using tools…")
     : steps.length === 1
@@ -105,48 +105,33 @@ export function AskAIToolActivity({ steps, streaming }: { steps: readonly AskAIT
       : t("Used {count} tools").replace("{count}", String(steps.length))
 
   return (
-    <div
-      data-testid="ask-ai-tool-activity"
-      className="max-w-md overflow-hidden rounded-radius-md border border-border/70 bg-card text-[13px]"
-    >
+    <div data-testid="ask-ai-tool-activity" className="text-[14px] leading-5">
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpened(!open)}
-        className="flex w-full items-center gap-2 px-3 py-2 text-left text-muted-foreground transition-colors hover:text-foreground"
+        className="inline-flex max-w-full items-center gap-1.5 py-0.5 text-left text-muted-foreground transition-colors hover:text-foreground"
       >
-        {working ? (
-          <LoaderCircle aria-hidden className="size-3.5 animate-spin text-brand" />
-        ) : (
-          <DrawnCheck drawn drawIn className="size-3.5 text-brand" strokeWidth={2.6} />
-        )}
-        <span key={title} className="text-swap-in min-w-0 flex-1 truncate">
+        {working ? <LoaderCircle aria-hidden className="size-3.5 shrink-0 animate-spin text-brand" /> : null}
+        <span key={title} className="text-swap-in min-w-0 truncate">
           {title}
         </span>
-        <span className="flex items-center gap-1 max-sm:hidden">
-          {sources.map((source) => (
-            <SourceChip key={source} source={source} />
-          ))}
-        </span>
-        <MenuChevron className="size-3.5" />
+        <ChevronRight aria-hidden className={cn("size-3.5 shrink-0 transition-transform duration-200", open && "rotate-90")} />
       </button>
-      {/* Rows fold with a grid-rows transition, so the card's height moves smoothly. */}
+      {/* Rows fold with a grid-rows transition, so the line's height moves smoothly. */}
       <div
         className={cn(
           "grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none",
           open ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
         )}
       >
-        <ol className="min-h-0 overflow-hidden">
+        <ol className="ml-1.5 min-h-0 overflow-hidden border-l border-border/70 pl-3">
           {steps.map((step) => {
             const tool = TOOLS[step.name]
             return (
-              <li
-                key={step.id}
-                className="text-swap-in flex items-center gap-2.5 border-t border-border/50 px-3 py-2"
-              >
+              <li key={step.id} className="text-swap-in flex items-center gap-2 py-1 first:mt-1.5 last:mb-0.5">
                 <StepMark state={step.state} />
-                <span className="min-w-0 flex-1 truncate text-foreground/85">{t(tool?.label ?? "Used a tool")}</span>
+                <span className="min-w-0 truncate text-muted-foreground">{t(tool?.label ?? "Used a tool")}</span>
                 <SourceChip source={tool?.source ?? "avana"} />
               </li>
             )

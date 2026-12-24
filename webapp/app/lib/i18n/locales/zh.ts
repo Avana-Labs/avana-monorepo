@@ -2950,6 +2950,8 @@ const dict: TranslationDictionary = {
   "What are we looking at today?": "今天我们看点什么？",
   "What are we looking at today, {name}?": "{name}，今天我们看点什么？",
   "Ask Avana": "问问 Avana",
+  "Quote": "引用",
+  "Remove quote": "移除引用",
   "Knowledge": "知识库",
   "Lend principal": "存款本金",
   "Liq. threshold": "清算阈值",

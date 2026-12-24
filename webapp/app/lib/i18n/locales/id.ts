@@ -2947,6 +2947,8 @@ const dict: TranslationDictionary = {
   "What are we looking at today?": "Apa yang kita lihat hari ini?",
   "What are we looking at today, {name}?": "Apa yang kita lihat hari ini, {name}?",
   "Ask Avana": "Tanya Avana",
+  "Quote": "Kutip",
+  "Remove quote": "Hapus kutipan",
   "Knowledge": "Pengetahuan",
   "Lend principal": "Pokok deposit",
   "Liq. threshold": "Ambang lik.",

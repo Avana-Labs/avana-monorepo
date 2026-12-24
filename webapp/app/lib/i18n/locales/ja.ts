@@ -2969,6 +2969,8 @@ const dict: TranslationDictionary = {
   "What are we looking at today?": "今日は何を見ましょうか？",
   "What are we looking at today, {name}?": "{name} さん、今日は何を見ましょうか？",
   "Ask Avana": "Avana に質問",
+  "Quote": "引用",
+  "Remove quote": "引用を削除",
   "Knowledge": "ナレッジ",
   "Lend principal": "預入元本",
   "Liq. threshold": "清算しきい値",

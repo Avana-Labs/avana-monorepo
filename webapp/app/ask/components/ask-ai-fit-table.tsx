@@ -35,6 +35,8 @@ export function AskAIFitTable({
   defaultFigure = 0,
   numbered = false,
   oneFigureHidden,
+  variant = "card",
+  rightFigures,
   className,
 }: {
   /** Header labels: the name column first, then one per figure. */
@@ -48,8 +50,14 @@ export function AskAIFitTable({
   numbered?: boolean
   /** Figures (indices into `columns.slice(1)`) the one-figure menu leaves out because the rows' names carry them. */
   oneFigureHidden?: number[]
+  /** "prose": a table written in an answer, as the Claude app shows one: no box, a plain header row, thin lines. */
+  variant?: "card" | "prose"
+  /** Figures (indices into `columns.slice(1)`) set right, as numbers are. */
+  rightFigures?: number[]
   className?: string
 }) {
+  const prose = variant === "prose"
+  const right = (index: number) => rightFigures?.includes(index) ?? false
   const { t } = useTranslation()
   const boxRef = useRef<HTMLDivElement | null>(null)
   const tableRef = useRef<HTMLTableElement | null>(null)
@@ -89,10 +97,16 @@ export function AskAIFitTable({
     .map((label, index) => ({ id: String(index), label }))
     .filter((option) => !oneFigureHidden?.includes(Number(option.id)))
   return (
-    <div ref={boxRef} className={cn("overflow-hidden rounded-xl border border-border/50", className)} data-testid="ask-ai-fit-table" data-one-figure={oneFigure ? "" : undefined}>
+    <div ref={boxRef} className={cn(prose ? "overflow-hidden" : "overflow-hidden rounded-xl border border-border/50", className)} data-testid="ask-ai-fit-table" data-one-figure={oneFigure ? "" : undefined}>
       <table ref={tableRef} className="w-full border-separate border-spacing-0 text-left text-sm">
         <thead>
-          <tr className={TABLE_HEADER_ROW}>
+          <tr
+            className={
+              prose
+                ? "text-left text-[14px] [&>th]:whitespace-nowrap [&>th]:border-b [&>th]:border-border [&>th]:pb-2 [&>th]:pt-1 [&>th]:font-semibold [&>th]:text-foreground [&>th:first-child]:pl-0"
+                : TABLE_HEADER_ROW
+            }
+          >
             {numbered && !oneFigure ? (
               <th scope="col" className="w-0 pl-3 pr-1">
                 #
@@ -122,8 +136,8 @@ export function AskAIFitTable({
                 </span>
               </th>
             ) : (
-              figureLabels.map((label) => (
-                <th key={label} scope="col" className="px-3">
+              figureLabels.map((label, index) => (
+                <th key={label} scope="col" className={cn("px-3", right(index) && "text-right", prose && "last:pr-0")}>
                   {label}
                 </th>
               ))
@@ -132,13 +146,21 @@ export function AskAIFitTable({
         </thead>
         <tbody>
           {rows.map((row, rowIndex) => (
-            <tr key={row.id} className={cn("[&>td]:border-t [&>td]:border-border/50", row.className)} data-testid={row.testId}>
+            <tr
+              key={row.id}
+              className={cn(
+                "[&>td]:border-t [&>td]:border-border/50",
+                prose && "[&>td:first-child]:pl-0 [&>td:last-child]:pr-0 [&>td]:align-top [&>td]:py-3 first:[&>td]:border-t-0",
+                row.className,
+              )}
+              data-testid={row.testId}
+            >
               {numbered && !oneFigure ? <td className="w-0 py-2.5 pl-3 pr-1 tabular-nums text-muted-foreground">{rowIndex + 1}</td> : null}
               <td className="w-full max-w-0 px-3 py-2.5 text-foreground">{oneFigure ? (row.oneFigureName ?? row.name) : row.name}</td>
               {(oneFigure ? [figure] : row.figures.map((_, index) => index)).map((index) => (
                 <td
                   key={`${row.id}-${index}`}
-                  className={cn("whitespace-nowrap px-3 py-2.5 tabular-nums text-foreground", oneFigure && "text-right")}
+                  className={cn("whitespace-nowrap px-3 py-2.5 tabular-nums text-foreground", (oneFigure || right(index)) && "text-right")}
                 >
                   {row.figures[index]}
                 </td>

@@ -2944,6 +2944,8 @@ const dict: TranslationDictionary = {
   "What are we looking at today?": "Bugün neye bakıyoruz?",
   "What are we looking at today, {name}?": "Bugün neye bakıyoruz, {name}?",
   "Ask Avana": "Avana'ya sor",
+  "Quote": "Alıntıla",
+  "Remove quote": "Alıntıyı kaldır",
   "Knowledge": "Bilgi",
   "Lend principal": "Yatırılan anapara",
   "Liq. threshold": "Lik. eşiği",

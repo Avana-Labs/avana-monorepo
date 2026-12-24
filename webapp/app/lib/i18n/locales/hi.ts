@@ -2937,6 +2937,8 @@ const dict: TranslationDictionary = {
   "What are we looking at today?": "आज हम क्या देखें?",
   "What are we looking at today, {name}?": "आज हम क्या देखें, {name}?",
   "Ask Avana": "Avana से पूछें",
+  "Quote": "उद्धरण",
+  "Remove quote": "उद्धरण हटाएँ",
   "Knowledge": "ज्ञान",
   "Lend principal": "जमा मूलधन",
   "Liq. threshold": "लिक. सीमा",

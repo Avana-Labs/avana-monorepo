@@ -11,7 +11,7 @@ import { ASK_AI_COMPOSE_EVENT, AskAIPositionChip, AskAISettingsMenu } from "./as
 import { type ThreadMessage, ThreadPrimitive } from "@assistant-ui/react"
 import { useMutation } from "convex/react"
 import Link from "next/link"
-import { Archive, ArrowUp, Check, ChevronDown, Copy, FileText, MoreHorizontal, Pencil, Square, ThumbsDown, ThumbsUp } from "lucide-react"
+import { Archive, ArrowUp, Check, ChevronDown, Copy, FileText, MoreHorizontal, Pencil, Square, ThumbsDown, ThumbsUp, X } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react"
@@ -56,6 +56,7 @@ import { formatAskAIMessageTimestamp } from "@/app/lib/ask-ai/message-timestamp"
 import { askAIGreetingPick, forgetAskAIGreetingPick, formatAskAIGreeting, nextAskAIGreetingPick } from "@/app/lib/ask-ai/greeting"
 import { cn } from "@/lib/utils"
 import { AskAIStarterRows } from "./ask-ai-starter-rows"
+import { ASK_AI_ANSWER_ATTR, ASK_AI_QUOTE_EVENT, AskAIQuoteBlock, AskAIQuoteButton, formatAskAIQuotes, splitAskAIQuotes } from "./ask-ai-quote"
 import { AskAISidebarGlyph } from "./ask-ai-rail"
 import { AskAIFinancialResultCard, type AskAIFinancialResult } from "./ask-ai-financial-result-card"
 import { AskAiRunCards } from "./ask-ai-run-cards"
@@ -192,18 +193,72 @@ export function userMessageFiles(message: ThreadMessage): AskAIFileChip[] {
   })
 }
 
-function DirectUserMessage({ message }: { message: ThreadMessage }) {
+/** A question taller than this (about nine lines) folds, with a fade and "Show more", as the Claude app's do. */
+const USER_CLAMP_PX = 216
+
+/** The person's words in the bubble: a long question folds under a fade until "Show more" opens it. */
+function UserBubbleText({ text }: { text: string }) {
+  const { t } = useTranslation()
+  const ref = useRef<HTMLDivElement>(null)
+  const [long, setLong] = useState(false)
+  const [open, setOpen] = useState(false)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const measure = () => setLong(el.scrollHeight > USER_CLAMP_PX + 24)
+    measure()
+    if (typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [text])
+  const folded = long && !open
+  return (
+    <>
+      <div
+        ref={ref}
+        className={cn(
+          "whitespace-pre-wrap break-words",
+          folded && "overflow-hidden [mask-image:linear-gradient(to_bottom,black_55%,transparent)]",
+        )}
+        style={folded ? { maxHeight: USER_CLAMP_PX } : undefined}
+        data-testid="ask-ai-user-text"
+      >
+        {text}
+      </div>
+      {long ? (
+        <button
+          type="button"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          data-testid="ask-ai-show-more"
+          className="mt-2 self-start text-[14px] leading-5 text-foreground underline-offset-2 hover:underline"
+        >
+          {open ? t("Show less") : t("Show more")}
+        </button>
+      ) : null}
+    </>
+  )
+}
+
+/**
+ * The person's message, as the Claude app shows it (Josue, 23 Dec F22): its images first, a row of rounded
+ * thumbnails on the right that wraps, then a soft grey bubble with no border, its quotes first (muted, behind a rule)
+ * and then the words, a long one folded under "Show more".
+ */
+export function DirectUserMessage({ message }: { message: ThreadMessage }) {
   const { t } = useTranslation()
   const text = message.content
     .filter((part) => part.type === "text")
     .map((part) => part.text)
     .join("\n")
+  const { quotes, body } = splitAskAIQuotes(text)
   const images = userMessageImages(message)
   const files = userMessageFiles(message)
   return (
-    <div className="group/msg relative mx-auto flex w-full max-w-[var(--thread-max-width)] flex-col px-2 py-2 text-[15px] leading-6 tracking-normal">
+    <div className="group/msg relative mx-auto flex w-full max-w-[var(--thread-max-width)] flex-col items-end gap-2 px-2 py-2 text-[15px] leading-6 tracking-normal md:text-[16px] md:leading-[26px]">
       {files.length ? (
-        <div className="mb-1.5 ml-auto flex max-w-[min(80%,32rem)] flex-wrap justify-end gap-1.5" data-testid="ask-ai-user-files">
+        <div className="flex max-w-[92%] flex-wrap justify-end gap-2 md:max-w-[85%]" data-testid="ask-ai-user-files">
           {files.map((file, index) => (
             <a
               key={`${index}-${file.url}`}
@@ -222,7 +277,8 @@ function DirectUserMessage({ message }: { message: ThreadMessage }) {
         </div>
       ) : null}
       {images.length ? (
-        <div className="mb-1.5 ml-auto flex max-w-[min(80%,32rem)] flex-wrap justify-end gap-1.5" data-testid="ask-ai-user-images">
+        // Three to a row across the column, as the Claude app sets them; more wrap to the next row.
+        <div className="flex w-full flex-wrap justify-end gap-2" data-testid="ask-ai-user-images">
           {images.map((url, index) => (
             <a
               key={`${index}-${url}`}
@@ -230,18 +286,24 @@ function DirectUserMessage({ message }: { message: ThreadMessage }) {
               target="_blank"
               rel="noopener noreferrer"
               aria-label={t("Open image")}
-              className="block overflow-hidden rounded-2xl border border-border/60 bg-muted"
+              className="block aspect-[16/9] w-[calc((100%-1rem)/3)] max-w-64 overflow-hidden rounded-xl border border-border/50 bg-muted transition hover:opacity-90"
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- storage and local object URLs: next/image cannot load them. */}
-              <img src={url} alt="" loading="lazy" className="max-h-48 w-auto max-w-[min(15rem,38vw)] object-cover" />
+              <img src={url} alt="" loading="lazy" className="size-full object-cover" />
             </a>
           ))}
         </div>
       ) : null}
       {/* An image sent without words has no bubble until the saved question (the backend's own words) arrives. */}
       {text.trim() ? (
-        <div className="ml-auto max-w-[min(80%,32rem)] break-words rounded-3xl bg-muted px-5 py-2.5 text-foreground [&_p]:mb-0">
-          {text}
+        <div
+          className="flex max-w-[85%] flex-col gap-2 rounded-2xl bg-muted px-4 py-3 text-foreground md:max-w-[75%] md:px-[18px] md:py-3.5"
+          data-testid="ask-ai-user-bubble"
+        >
+          {quotes.map((quote, index) => (
+            <AskAIQuoteBlock key={index} text={quote} />
+          ))}
+          {body ? <UserBubbleText text={body} /> : null}
         </div>
       ) : null}
       <DirectMessageTimestamp createdAt={message.createdAt} align="right" />
@@ -412,8 +474,9 @@ function DirectAssistantMessage({
   const persisted = !message.id.endsWith("-assistant")
   const renderableContent = content.filter(isRenderableAssistantPart)
   return (
-    <div className="group/msg px-2 text-[15px] leading-6 tracking-normal text-foreground">
-      <div className="flex flex-col gap-3" aria-live="polite" aria-atomic="false">
+    // No bubble: the answer reads across the column (Josue, 23 Dec F22, as the Claude app's do); its words can be quoted.
+    <div className="group/msg px-2 text-[15px] leading-[25px] tracking-normal text-foreground md:text-[16px] md:leading-[26px]" {...{ [ASK_AI_ANSWER_ATTR]: "" }}>
+      <div className="flex flex-col gap-4" aria-live="polite" aria-atomic="false">
         {renderableContent.length === 0 && !failed ? (
           // An assistant bubble with no content and no error is always still
           // working: the transient running turn, a streaming turn before its
@@ -611,6 +674,18 @@ export function Composer({
   const sentByVoiceRef = useRef(false)
   const submittingRef = useRef(false)
   const voice = useVoiceInput({ value, onChange })
+  // Words quoted from an answer (Quote over a selection): they go first in the message, as "> " lines.
+  const [quotes, setQuotes] = useState<string[]>([])
+  useEffect(() => {
+    const onQuote = (event: Event) => {
+      const text = (event as CustomEvent<unknown>).detail
+      if (typeof text !== "string" || !text.trim()) return
+      setQuotes((current) => [...current, text.trim()])
+      textareaRef.current?.focus()
+    }
+    window.addEventListener(ASK_AI_QUOTE_EVENT, onQuote)
+    return () => window.removeEventListener(ASK_AI_QUOTE_EVENT, onQuote)
+  }, [])
   const voiceRef = useRef(voice)
   voiceRef.current = voice
   useEffect(() => {
@@ -632,11 +707,12 @@ export function Composer({
     if (submittingRef.current) return
     const spoken = voice.recording
     submittingRef.current = true
-    const prompt = (spoken ? await voice.stop() : value).trim()
+    const typed = (spoken ? await voice.stop() : value).trim()
+    const prompt = quotes.length ? formatAskAIQuotes(quotes, typed).trim() : typed
     // An uploaded image may go without words.
     if ((!prompt && !hasReadyImage) || disabled || running || imagesBlock || isOverAskAILimit(prompt)) {
       // Dictation's last words land in the box, so a message it took past the limit stays there with the note.
-      if (spoken && isOverAskAILimit(prompt)) onChange(prompt)
+      if (spoken && isOverAskAILimit(prompt)) onChange(typed)
       submittingRef.current = false
       return
     }
@@ -645,6 +721,7 @@ export function Composer({
     let images: AskAISentImage[] = []
     flushSync(() => {
       onChange("")
+      setQuotes([])
       images = attachments.takeReady()
     })
     submittingRef.current = false
@@ -656,8 +733,9 @@ export function Composer({
   // One thin line while reading a chat (Josue, 23 Dec, as the Claude app does): it opens up on a tap, on typing, on
   // dictation and with a file in it, and goes back once it is empty and left.
   const [focused, setFocused] = useState(false)
-  const thin = compact && !focused && !value && attachments.drafts.length === 0 && !voice.recording && !tooLong && !dragging
-  const line = pill && !thin && attachments.drafts.length === 0 && !voice.recording && !dragging
+  const thin =
+    compact && !focused && !value && quotes.length === 0 && attachments.drafts.length === 0 && !voice.recording && !tooLong && !dragging
+  const line = pill && !thin && quotes.length === 0 && attachments.drafts.length === 0 && !voice.recording && !dragging
   const focusComposer = (event: ReactMouseEvent<HTMLElement>) => {
     const target = event.target as HTMLElement
     // Keep send/stop/context controls clickable; everything else focuses typing.
@@ -721,6 +799,24 @@ export function Composer({
             attachments.add(files)
           }}
         >
+          {quotes.length ? (
+            <ul className="flex flex-col gap-1.5 px-1 pb-1 pt-0.5 text-[14px] leading-5" data-testid="ask-ai-quote-tray">
+              {quotes.map((quote, index) => (
+                <li key={`${index}-${quote.slice(0, 24)}`} className="relative rounded-xl bg-muted py-2 pl-2.5 pr-9">
+                  <AskAIQuoteBlock text={quote} clamp />
+                  <button
+                    type="button"
+                    aria-label={t("Remove quote")}
+                    title={t("Remove quote")}
+                    onClick={() => setQuotes((current) => current.filter((_, at) => at !== index))}
+                    className="absolute right-2 top-2 inline-flex size-5 items-center justify-center rounded-full bg-foreground/75 text-background transition hover:bg-foreground"
+                  >
+                    <X className="size-3" aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           <AskAIImageTray attachments={attachments} />
           <textarea
             ref={textareaRef}
@@ -805,7 +901,7 @@ export function Composer({
                   <button
                     type="submit"
                     aria-label="Send message"
-                    disabled={disabled || (!value.trim() && !hasReadyImage) || imagesBlock || tooLong}
+                    disabled={disabled || (!value.trim() && !hasReadyImage && quotes.length === 0) || imagesBlock || tooLong}
                     className="inline-flex size-9 items-center justify-center rounded-full bg-brand text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-foreground/15 disabled:text-foreground/40"
                   >
                     <ArrowUp className="size-[18px]" />
@@ -1140,7 +1236,8 @@ export function AskAIThread({
               </>
             ) : (
               <>
-                <div className="mb-14 flex flex-col gap-y-6 empty:hidden">
+                <AskAIQuoteButton />
+                <div className="mb-14 flex flex-col gap-y-8 empty:hidden">
                   {canLoadMoreMessages ? (
                     <button
                       type="button"

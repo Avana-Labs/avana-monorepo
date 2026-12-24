@@ -2909,6 +2909,8 @@ const dict: TranslationDictionary = {
   "What are we looking at today?": "오늘은 무엇을 살펴볼까요?",
   "What are we looking at today, {name}?": "{name}님, 오늘은 무엇을 살펴볼까요?",
   "Ask Avana": "Avana에 질문",
+  "Quote": "인용",
+  "Remove quote": "인용 삭제",
   "Knowledge": "지식",
   "Lend principal": "예치 원금",
   "Liq. threshold": "청산 임계값",

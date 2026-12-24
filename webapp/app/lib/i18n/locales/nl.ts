@@ -2952,6 +2952,8 @@ const dict: TranslationDictionary = {
   "What are we looking at today?": "Waar kijken we vandaag naar?",
   "What are we looking at today, {name}?": "Waar kijken we vandaag naar, {name}?",
   "Ask Avana": "Vraag het Avana",
+  "Quote": "Citeren",
+  "Remove quote": "Citaat verwijderen",
   "Knowledge": "Kennis",
   "Lend principal": "Gestorte hoofdsom",
   "Liq. threshold": "Liq.-drempel",
