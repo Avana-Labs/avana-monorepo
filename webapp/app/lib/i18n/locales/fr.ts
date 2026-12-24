@@ -32,6 +32,9 @@ const dict: TranslationDictionary = {
   "Remove image": "Retirer l'image",
   "Uploading image": "Envoi de l'image",
   "Open image": "Ouvrir l'image",
+  "Close image": "Fermer l'image",
+  "Previous image": "Image précédente",
+  "Next image": "Image suivante",
   "Ask about your image…": "Posez une question sur votre image…",
   "Attach file": "Joindre un fichier",
   "Remove file": "Retirer le fichier",
@@ -2419,7 +2422,6 @@ const dict: TranslationDictionary = {
   "Referral Rewards": "Récompenses de parrainage",
   "Total earned": "Total gagné",
   "Referral rewards": "Récompenses de parrainage",
-  "Quests {quests} · Fees paid {fees} · Membership {tenure}": "Quêtes {quests} · Frais payés {fees} · Ancienneté {tenure}",
   "Referrers ranked by active invited wallets, then by wallets invited.": "Parrains classés par portefeuilles invités actifs, puis par portefeuilles invités.",
   "Rewards ready to claim": "Récompenses prêtes à réclamer",
   "Rewards tabs": "Onglets des récompenses",
@@ -2953,7 +2955,6 @@ const dict: TranslationDictionary = {
   "at {leverage}": "à {leverage}",
   "What this market's Loop Spoke can still draw: its draw cap minus its borrowed.": "Ce que le Loop Spoke de ce marché peut encore tirer : son plafond de tirage moins son emprunté.",
   "Looped": "En loops",
-  "Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}": "Quêtes {quests} · Parrainage {referral} · Frais payés {fees} · Ancienneté {tenure}",
   "Summary": "Résumé",
   "Watching": "Suivi",
   "Earned, 24h": "Gagné, 24 h",
@@ -3171,6 +3172,9 @@ const dict: TranslationDictionary = {
   // Search: the app's pages as results.
   "Pages": "Pages",
   "Support Center": "Centre d’assistance",
+  // Portfolio's For you on phones: the arrows that move one card.
+  "Previous card": "Carte précédente",
+  "Next card": "Carte suivante",
 }
 
 export default dict

@@ -32,6 +32,9 @@ const dict: TranslationDictionary = {
   "Remove image": "Afbeelding verwijderen",
   "Uploading image": "Afbeelding uploaden",
   "Open image": "Afbeelding openen",
+  "Close image": "Afbeelding sluiten",
+  "Previous image": "Vorige afbeelding",
+  "Next image": "Volgende afbeelding",
   "Ask about your image…": "Stel een vraag over je afbeelding…",
   "Attach file": "Bestand toevoegen",
   "Remove file": "Bestand verwijderen",
@@ -2372,7 +2375,6 @@ const dict: TranslationDictionary = {
   "Referral Rewards": "Verwijzingsbeloningen",
   "Total earned": "Totaal verdiend",
   "Referral rewards": "Verwijzingsbeloningen",
-  "Quests {quests} · Fees paid {fees} · Membership {tenure}": "Quests {quests} · Betaalde kosten {fees} · Lidmaatschap {tenure}",
   "Referrers ranked by active invited wallets, then by wallets invited.": "Verwijzers gerangschikt op actieve uitgenodigde wallets, daarna op uitgenodigde wallets.",
   "Rewards ready to claim": "Beloningen klaar om te claimen",
   "Rewards tabs": "Beloningstabbladen",
@@ -2906,7 +2908,6 @@ const dict: TranslationDictionary = {
   "at {leverage}": "bij {leverage}",
   "What this market's Loop Spoke can still draw: its draw cap minus its borrowed.": "Wat de Loop Spoke van deze markt nog kan opnemen: zijn opnamelimiet min zijn geleende bedrag.",
   "Looped": "Geloopt",
-  "Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}": "Quests {quests} · Verwijzingen {referral} · Betaalde kosten {fees} · Lidmaatschap {tenure}",
   "Summary": "Samenvatting",
   "Watching": "In de gaten",
   "Earned, 24h": "Verdiend, 24 u",
@@ -3153,6 +3154,9 @@ const dict: TranslationDictionary = {
   // Search: the app's pages as results.
   "Pages": "Pagina's",
   "Support Center": "Supportcentrum",
+  // Portfolio's For you on phones: the arrows that move one card.
+  "Previous card": "Vorige kaart",
+  "Next card": "Volgende kaart",
 }
 
 export default dict

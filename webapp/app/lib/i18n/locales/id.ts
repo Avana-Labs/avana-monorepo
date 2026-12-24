@@ -32,6 +32,9 @@ const dict: TranslationDictionary = {
   "Remove image": "Hapus gambar",
   "Uploading image": "Mengunggah gambar",
   "Open image": "Buka gambar",
+  "Close image": "Tutup gambar",
+  "Previous image": "Gambar sebelumnya",
+  "Next image": "Gambar berikutnya",
   "Ask about your image…": "Tanyakan tentang gambar Anda…",
   "Attach file": "Lampirkan file",
   "Remove file": "Hapus file",
@@ -2367,7 +2370,6 @@ const dict: TranslationDictionary = {
   "Referral Rewards": "Hadiah referral",
   "Total earned": "Total diperoleh",
   "Referral rewards": "Hadiah referral",
-  "Quests {quests} · Fees paid {fees} · Membership {tenure}": "Misi {quests} · Biaya dibayar {fees} · Keanggotaan {tenure}",
   "Referrers ranked by active invited wallets, then by wallets invited.": "Perujuk diurutkan menurut dompet undangan yang aktif, lalu menurut dompet yang diundang.",
   "Rewards ready to claim": "Hadiah siap diklaim",
   "Rewards tabs": "Tab hadiah",
@@ -2901,7 +2903,6 @@ const dict: TranslationDictionary = {
   "at {leverage}": "pada {leverage}",
   "What this market's Loop Spoke can still draw: its draw cap minus its borrowed.": "Yang masih bisa ditarik Loop Spoke pasar ini: batas tariknya dikurangi pinjamannya.",
   "Looped": "Di-loop",
-  "Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}": "Misi {quests} · Referral {referral} · Biaya dibayar {fees} · Keanggotaan {tenure}",
   "Summary": "Ringkasan",
   "Watching": "Dipantau",
   "Earned, 24h": "Hasil, 24 jam",
@@ -3148,6 +3149,9 @@ const dict: TranslationDictionary = {
   // Search: the app's pages as results.
   "Pages": "Halaman",
   "Support Center": "Pusat Dukungan",
+  // Portfolio's For you on phones: the arrows that move one card.
+  "Previous card": "Kartu sebelumnya",
+  "Next card": "Kartu berikutnya",
 }
 
 export default dict

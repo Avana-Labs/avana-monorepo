@@ -32,6 +32,9 @@ const dict: TranslationDictionary = {
   "Remove image": "画像を削除",
   "Uploading image": "画像をアップロード中",
   "Open image": "画像を開く",
+  "Close image": "画像を閉じる",
+  "Previous image": "前の画像",
+  "Next image": "次の画像",
   "Ask about your image…": "画像について質問…",
   "Attach file": "ファイルを添付",
   "Remove file": "ファイルを削除",
@@ -2391,7 +2394,6 @@ const dict: TranslationDictionary = {
   "Referral Rewards": "紹介リワード",
   "Total earned": "獲得合計",
   "Referral rewards": "紹介リワード",
-  "Quests {quests} · Fees paid {fees} · Membership {tenure}": "クエスト {quests} · 支払手数料 {fees} · メンバー期間 {tenure}",
   "Referrers ranked by active invited wallets, then by wallets invited.": "紹介者は、アクティブな招待ウォレット数、次に招待ウォレット数の順に並びます。",
   "Rewards ready to claim": "受け取り可能なリワード",
   "Rewards tabs": "リワードのタブ",
@@ -2924,7 +2926,6 @@ const dict: TranslationDictionary = {
   "at {leverage}": "{leverage}時",
   "What this market's Loop Spoke can still draw: its draw cap minus its borrowed.": "このマーケットのLoop Spokeがまだ引き出せる額：引き出し上限から借入額を引いたもの。",
   "Looped": "ループ中",
-  "Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}": "クエスト {quests} · 紹介 {referral} · 支払手数料 {fees} · メンバー期間 {tenure}",
   "Summary": "概要",
   "Watching": "ウォッチ中",
   "Earned, 24h": "収益（24時間）",
@@ -3142,6 +3143,9 @@ const dict: TranslationDictionary = {
   // Search: the app's pages as results.
   "Pages": "ページ",
   "Support Center": "サポートセンター",
+  // Portfolio's For you on phones: the arrows that move one card.
+  "Previous card": "前のカード",
+  "Next card": "次のカード",
 }
 
 export default dict

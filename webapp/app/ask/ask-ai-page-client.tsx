@@ -289,6 +289,17 @@ const formatCompactUsd = (value: unknown, _oneDecimal = false): string | null =>
   return formatActionUsd(value, { compact: true })
 }
 
+/**
+ * A before → after pair in one format: "$10.55K → $6,327.34" mixed the two in one cell (24 Dec); when either side is
+ * $10,000 or more both are compact ("$10.55K → $6.33K"), else both to the cent.
+ */
+export function formatUsdPair(before: unknown, after: unknown): [string | null, string | null] {
+  const big = [before, after].some((value) => typeof value === "number" && Number.isFinite(value) && Math.abs(value) >= 10_000)
+  const one = (value: unknown) =>
+    typeof value !== "number" || !Number.isFinite(value) ? null : formatActionUsd(value, big ? { compact: true } : { exact: true })
+  return [one(before), one(after)]
+}
+
 /** A stress row's pair: it leads the name ("ETH / GHO · Blue-chip Loop"); a backend from before 23 Dec put it last. */
 function stressPairOf(where: string): string {
   const parts = where.split("·")
@@ -371,9 +382,8 @@ export function buildFinancialCard(
         }
       : shaped
   // Settings → Hide balances: the wallet's own amounts read as dots, as on Portfolio. Market figures (TVL, prices),
-  // health factors and rates stay. Every wallet card below formats its money with these two.
+  // health factors and rates stay. Every wallet card below formats its money with it (a before → after pair with formatUsdPair).
   const usd = (value: unknown) => maskAmount(formatUsd(value), hideAmounts)
-  const compactUsd = (value: unknown, oneDecimal = false) => maskAmount(formatCompactUsd(value, oneDecimal), hideAmounts)
   const p = asObject(payload)
   if (p.walletRequired === true) return null
   const asOf = typeof p.asOf === "number" && p.asOf > 0 ? p.asOf : undefined
@@ -545,7 +555,9 @@ export function buildFinancialCard(
           cells: [
             String(row.where ?? "Position"),
             `${healthFactor(row.healthFactorBefore) ?? "∞"} → ${healthFactor(row.healthFactorAfter) ?? "∞"}`,
-            `${compactUsd(row.collateralUsd, true) ?? "$0.00"} → ${compactUsd(row.collateralAfterUsd, true) ?? "$0.00"}`,
+            formatUsdPair(row.collateralUsd, row.collateralAfterUsd)
+              .map((figure) => maskAmount(figure, hideAmounts) ?? "$0.00")
+              .join(" → "),
             row.liquidated === true
               ? "Liquidated"
               : typeof row.liquidationFallPct === "number"
@@ -862,6 +874,11 @@ function streamedProposals(parts: unknown): ThreadAssistantMessagePart[] {
   })
 }
 
+/** A GitHub-style table in the answer's words: a header row of cells over its |---| rule. */
+export function hasMarkdownTable(text: string): boolean {
+  return /^\s*\|?[^\n|]*\|[^\n]*\n\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/m.test(text)
+}
+
 function persistedAssistantParts(
   messageId: string,
   text: string,
@@ -898,6 +915,7 @@ function persistedAssistantParts(
   if (rich?.sources?.length) parts.push({ type: "data", name: "sources", data: rich.sources })
   if (rich?.visual)
     parts.push({ type: "data", name: rich.visual.kind === "aave_apy" ? "aave-apy" : "chart", data: rich.visual })
+  const wroteOwnTable = hasMarkdownTable(text)
   for (const entry of rich?.financialResults ?? []) {
     const payload = asObject(entry.payload)
     const providerData = Array.isArray(payload.providerData) ? payload.providerData : []
@@ -914,6 +932,9 @@ function persistedAssistantParts(
       continue
     }
     const card = buildFinancialCard(entry.kind, entry.payload, question, { hideAmounts })
+    // One table per answer: when the words already hold the table asked for, its data card repeated the same rows
+    // under it, with more of them ("top 5 Earn markets in a table": 5 rows, then a card of 8, 24 Dec).
+    if (card?.rows?.length && wroteOwnTable) continue
     if (card) parts.push({ type: "data", name: "financial-result", data: card })
   }
   // Deterministic mode-run cards render only when the flag is on, so a stray persisted

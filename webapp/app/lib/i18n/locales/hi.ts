@@ -32,6 +32,9 @@ const dict: TranslationDictionary = {
   "Remove image": "छवि हटाएँ",
   "Uploading image": "छवि अपलोड हो रही है",
   "Open image": "छवि खोलें",
+  "Close image": "छवि बंद करें",
+  "Previous image": "पिछली छवि",
+  "Next image": "अगली छवि",
   "Ask about your image…": "अपनी छवि के बारे में पूछें…",
   "Attach file": "फ़ाइल जोड़ें",
   "Remove file": "फ़ाइल हटाएँ",
@@ -2357,7 +2360,6 @@ const dict: TranslationDictionary = {
   "Referral Rewards": "रेफ़रल रिवॉर्ड",
   "Total earned": "कुल अर्जित",
   "Referral rewards": "रेफ़रल रिवॉर्ड",
-  "Quests {quests} · Fees paid {fees} · Membership {tenure}": "क्वेस्ट {quests} · चुकाया शुल्क {fees} · सदस्यता {tenure}",
   "Referrers ranked by active invited wallets, then by wallets invited.": "रेफ़रर सक्रिय आमंत्रित वॉलेट के आधार पर, फिर आमंत्रित वॉलेट के आधार पर रैंक किए जाते हैं।",
   "Rewards ready to claim": "क्लेम के लिए तैयार रिवॉर्ड",
   "Rewards tabs": "रिवॉर्ड टैब",
@@ -2891,7 +2893,6 @@ const dict: TranslationDictionary = {
   "at {leverage}": "{leverage} पर",
   "What this market's Loop Spoke can still draw: its draw cap minus its borrowed.": "इस मार्केट का Loop Spoke अभी कितना ले सकता है: उसकी ड्रॉ सीमा घटा उसका उधार।",
   "Looped": "लूप में",
-  "Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}": "क्वेस्ट {quests} · रेफ़रल {referral} · चुकाया शुल्क {fees} · सदस्यता {tenure}",
   "Summary": "सारांश",
   "Watching": "नज़र में",
   "Earned, 24h": "कमाई, 24 घं.",
@@ -3138,6 +3139,9 @@ const dict: TranslationDictionary = {
   // Search: the app's pages as results.
   "Pages": "पेज",
   "Support Center": "सहायता केंद्र",
+  // Portfolio's For you on phones: the arrows that move one card.
+  "Previous card": "पिछला कार्ड",
+  "Next card": "अगला कार्ड",
 }
 
 export default dict

@@ -32,6 +32,9 @@ const dict: TranslationDictionary = {
   "Remove image": "Görseli kaldır",
   "Uploading image": "Görsel yükleniyor",
   "Open image": "Görseli aç",
+  "Close image": "Görseli kapat",
+  "Previous image": "Önceki görsel",
+  "Next image": "Sonraki görsel",
   "Ask about your image…": "Görseliniz hakkında sorun…",
   "Attach file": "Dosya ekle",
   "Remove file": "Dosyayı kaldır",
@@ -2364,7 +2367,6 @@ const dict: TranslationDictionary = {
   "Referral Rewards": "Davet ödülleri",
   "Total earned": "Toplam kazanılan",
   "Referral rewards": "Davet ödülleri",
-  "Quests {quests} · Fees paid {fees} · Membership {tenure}": "Görevler {quests} · Ödenen ücretler {fees} · Üyelik {tenure}",
   "Referrers ranked by active invited wallets, then by wallets invited.": "Davet edenler önce aktif davet edilen cüzdanlara, sonra davet edilen cüzdanlara göre sıralanır.",
   "Rewards ready to claim": "Talep edilmeye hazır ödüller",
   "Rewards tabs": "Ödül sekmeleri",
@@ -2898,7 +2900,6 @@ const dict: TranslationDictionary = {
   "at {leverage}": "{leverage} ile",
   "What this market's Loop Spoke can still draw: its draw cap minus its borrowed.": "Bu piyasanın Loop Spoke'unun hâlâ çekebileceği: çekim limiti eksi borcu.",
   "Looped": "Döngüde",
-  "Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}": "Görevler {quests} · Davet {referral} · Ödenen ücretler {fees} · Üyelik {tenure}",
   "Summary": "Özet",
   "Watching": "İzleniyor",
   "Earned, 24h": "Kazanç, 24 sa",
@@ -3145,6 +3146,9 @@ const dict: TranslationDictionary = {
   // Search: the app's pages as results.
   "Pages": "Sayfalar",
   "Support Center": "Destek Merkezi",
+  // Portfolio's For you on phones: the arrows that move one card.
+  "Previous card": "Önceki kart",
+  "Next card": "Sonraki kart",
 }
 
 export default dict

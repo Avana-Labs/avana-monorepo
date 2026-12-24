@@ -4,6 +4,7 @@ export { ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { canFocusTypingOnOpen } from "@/app/lib/ui/typing-focus"
 import { AskAIToolActivity, type AskAIToolStep } from "./ask-ai-tool-activity"
+import { AskAIImageViewer, useImageViewer } from "./ask-ai-image-viewer"
 import { publishAskAIContextUsage } from "./ask-ai-environment-store"
 import { AskAIActionProposal, type AskAIProposal } from "./ask-ai-action-proposal"
 import { ASK_AI_PROPOSAL_PENDING_EVENT, AskAIVoiceBar, AskAIVoiceButton, useVoiceInput } from "./ask-ai-voice"
@@ -255,6 +256,7 @@ export function DirectUserMessage({ message }: { message: ThreadMessage }) {
   const { quotes, body } = splitAskAIQuotes(text)
   const images = userMessageImages(message)
   const files = userMessageFiles(message)
+  const viewer = useImageViewer()
   return (
     <div className="group/msg relative mx-auto flex w-full max-w-[var(--thread-max-width)] flex-col items-end gap-2 px-2 py-2 text-[15px] leading-6 tracking-normal md:text-[16px] md:leading-[26px]">
       {files.length ? (
@@ -280,18 +282,18 @@ export function DirectUserMessage({ message }: { message: ThreadMessage }) {
         // Three to a row across the column, as the Claude app sets them; more wrap to the next row.
         <div className="flex w-full flex-wrap justify-end gap-2" data-testid="ask-ai-user-images">
           {images.map((url, index) => (
-            <a
+            <button
               key={`${index}-${url}`}
-              href={url}
-              target="_blank"
-              rel="noopener noreferrer"
+              type="button"
+              onClick={() => viewer.open(index)}
               aria-label={t("Open image")}
-              className="block aspect-[16/9] w-[calc((100%-1rem)/3)] max-w-64 overflow-hidden rounded-xl border border-border/50 bg-muted transition hover:opacity-90"
+              className="block aspect-[16/9] w-[calc((100%-1rem)/3)] max-w-64 overflow-hidden rounded-xl border border-border/50 bg-muted transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- storage and local object URLs: next/image cannot load them. */}
               <img src={url} alt="" loading="lazy" className="size-full object-cover" />
-            </a>
+            </button>
           ))}
+          <AskAIImageViewer images={images} index={viewer.index} onIndexChange={viewer.open} onClose={viewer.close} />
         </div>
       ) : null}
       {/* An image sent without words has no bubble until the saved question (the backend's own words) arrives. */}

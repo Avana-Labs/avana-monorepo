@@ -32,6 +32,9 @@ const dict: TranslationDictionary = {
   "Remove image": "移除图片",
   "Uploading image": "正在上传图片",
   "Open image": "打开图片",
+  "Close image": "关闭图片",
+  "Previous image": "上一张图片",
+  "Next image": "下一张图片",
   "Ask about your image…": "就你的图片提问…",
   "Attach file": "附加文件",
   "Remove file": "移除文件",
@@ -2375,7 +2378,6 @@ const dict: TranslationDictionary = {
   "Referral Rewards": "邀请奖励",
   "Total earned": "累计获得",
   "Referral rewards": "邀请奖励",
-  "Quests {quests} · Fees paid {fees} · Membership {tenure}": "任务 {quests} · 已付费用 {fees} · 会员时长 {tenure}",
   "Referrers ranked by active invited wallets, then by wallets invited.": "邀请人先按活跃的受邀钱包数排名，再按受邀钱包数排名。",
   "Rewards ready to claim": "可领取的奖励",
   "Rewards tabs": "奖励标签页",
@@ -2905,7 +2907,6 @@ const dict: TranslationDictionary = {
   "at {leverage}": "{leverage} 时",
   "What this market's Loop Spoke can still draw: its draw cap minus its borrowed.": "此市场的 Loop Spoke 仍可提取的额度：其提取上限减去已借款。",
   "Looped": "循环中",
-  "Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}": "任务 {quests} · 推荐 {referral} · 已付费用 {fees} · 会员时长 {tenure}",
   "Summary": "摘要",
   "Watching": "关注中",
   "Earned, 24h": "24 小时收益",
@@ -3122,6 +3123,9 @@ const dict: TranslationDictionary = {
   // Search: the app's pages as results.
   "Pages": "页面",
   "Support Center": "支持中心",
+  // Portfolio's For you on phones: the arrows that move one card.
+  "Previous card": "上一张卡片",
+  "Next card": "下一张卡片",
 }
 
 export default dict

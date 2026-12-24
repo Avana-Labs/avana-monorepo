@@ -32,6 +32,9 @@ const dict: TranslationDictionary = {
   "Remove image": "Убрать фото",
   "Uploading image": "Загрузка фото",
   "Open image": "Открыть фото",
+  "Close image": "Закрыть фото",
+  "Previous image": "Предыдущее фото",
+  "Next image": "Следующее фото",
   "Ask about your image…": "Спросите о своём фото…",
   "Attach file": "Прикрепить файл",
   "Remove file": "Удалить файл",
@@ -2372,7 +2375,6 @@ const dict: TranslationDictionary = {
   "Referral Rewards": "Награды за рефералов",
   "Total earned": "Всего заработано",
   "Referral rewards": "Награды за рефералов",
-  "Quests {quests} · Fees paid {fees} · Membership {tenure}": "Задания {quests} · Уплаченные комиссии {fees} · Стаж {tenure}",
   "Referrers ranked by active invited wallets, then by wallets invited.": "Рефереры упорядочены по числу активных приглашённых кошельков, затем по числу приглашённых.",
   "Rewards ready to claim": "Награды готовы к получению",
   "Rewards tabs": "Вкладки наград",
@@ -2906,7 +2908,6 @@ const dict: TranslationDictionary = {
   "at {leverage}": "при {leverage}",
   "What this market's Loop Spoke can still draw: its draw cap minus its borrowed.": "Сколько Loop Spoke этого рынка ещё может взять: его лимит заимствования минус уже взятое.",
   "Looped": "В лупах",
-  "Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}": "Задания {quests} · Рефералы {referral} · Уплаченные комиссии {fees} · Стаж {tenure}",
   "Summary": "Сводка",
   "Watching": "Под наблюдением",
   "Earned, 24h": "Доход за 24 ч",
@@ -3153,6 +3154,9 @@ const dict: TranslationDictionary = {
   // Search: the app's pages as results.
   "Pages": "Страницы",
   "Support Center": "Центр поддержки",
+  // Portfolio's For you on phones: the arrows that move one card.
+  "Previous card": "Предыдущая карточка",
+  "Next card": "Следующая карточка",
 }
 
 export default dict

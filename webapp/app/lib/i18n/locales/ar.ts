@@ -32,6 +32,9 @@ const dict: TranslationDictionary = {
   "Remove image": "إزالة الصورة",
   "Uploading image": "جارٍ رفع الصورة",
   "Open image": "فتح الصورة",
+  "Close image": "إغلاق الصورة",
+  "Previous image": "الصورة السابقة",
+  "Next image": "الصورة التالية",
   "Ask about your image…": "اسأل عن صورتك…",
   "Attach file": "إرفاق ملف",
   "Remove file": "إزالة الملف",
@@ -2333,7 +2336,6 @@ const dict: TranslationDictionary = {
   "Referral Rewards": "مكافآت الإحالة",
   "Total earned": "إجمالي المكتسب",
   "Referral rewards": "مكافآت الإحالة",
-  "Quests {quests} · Fees paid {fees} · Membership {tenure}": "المهام {quests} · الرسوم المدفوعة {fees} · العضوية {tenure}",
   "Referrers ranked by active invited wallets, then by wallets invited.": "يُرتَّب المُحيلون حسب المحافظ المدعوة النشطة، ثم حسب المحافظ المدعوة.",
   "Rewards ready to claim": "مكافآت جاهزة للمطالبة",
   "Rewards tabs": "علامات تبويب المكافآت",
@@ -2867,7 +2869,6 @@ const dict: TranslationDictionary = {
   "at {leverage}": "عند {leverage}",
   "What this market's Loop Spoke can still draw: its draw cap minus its borrowed.": "ما يمكن لـ Loop Spoke الخاص بهذا السوق سحبه بعد: حد السحب ناقص ما اقترضه.",
   "Looped": "في الحلقات",
-  "Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}": "المهام {quests} · الإحالة {referral} · الرسوم المدفوعة {fees} · العضوية {tenure}",
   "Summary": "الملخص",
   "Watching": "قيد المتابعة",
   "Earned, 24h": "الأرباح، 24 س",
@@ -3114,6 +3115,9 @@ const dict: TranslationDictionary = {
   // Search: the app's pages as results.
   "Pages": "الصفحات",
   "Support Center": "مركز الدعم",
+  // Portfolio's For you on phones: the arrows that move one card.
+  "Previous card": "البطاقة السابقة",
+  "Next card": "البطاقة التالية",
 }
 
 export default dict

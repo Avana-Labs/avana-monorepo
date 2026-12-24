@@ -32,6 +32,9 @@ const dict: TranslationDictionary = {
   "Remove image": "이미지 제거",
   "Uploading image": "이미지 업로드 중",
   "Open image": "이미지 열기",
+  "Close image": "이미지 닫기",
+  "Previous image": "이전 이미지",
+  "Next image": "다음 이미지",
   "Ask about your image…": "이미지에 대해 질문하세요…",
   "Attach file": "파일 첨부",
   "Remove file": "파일 제거",
@@ -2329,7 +2332,6 @@ const dict: TranslationDictionary = {
   "Referral Rewards": "추천 보상",
   "Total earned": "총 획득",
   "Referral rewards": "추천 보상",
-  "Quests {quests} · Fees paid {fees} · Membership {tenure}": "퀘스트 {quests} · 지불 수수료 {fees} · 멤버십 {tenure}",
   "Referrers ranked by active invited wallets, then by wallets invited.": "추천인은 활성 초대 지갑 수, 그다음 초대한 지갑 수 순으로 정렬됩니다.",
   "Rewards ready to claim": "수령 가능한 보상",
   "Rewards tabs": "보상 탭",
@@ -2863,7 +2865,6 @@ const dict: TranslationDictionary = {
   "at {leverage}": "{leverage} 기준",
   "What this market's Loop Spoke can still draw: its draw cap minus its borrowed.": "이 마켓의 Loop Spoke가 아직 인출할 수 있는 금액: 인출 한도에서 차입액을 뺀 값.",
   "Looped": "루프 중",
-  "Quests {quests} · Referral {referral} · Fees paid {fees} · Membership {tenure}": "퀘스트 {quests} · 추천 {referral} · 지불 수수료 {fees} · 멤버십 {tenure}",
   "Summary": "요약",
   "Watching": "지켜보는 중",
   "Earned, 24h": "수익, 24시간",
@@ -3110,6 +3111,9 @@ const dict: TranslationDictionary = {
   // Search: the app's pages as results.
   "Pages": "페이지",
   "Support Center": "지원 센터",
+  // Portfolio's For you on phones: the arrows that move one card.
+  "Previous card": "이전 카드",
+  "Next card": "다음 카드",
 }
 
 export default dict
