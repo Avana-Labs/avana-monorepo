@@ -31,7 +31,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-// List <-> detail morph (Josue, 2 Dec 2026): the pressed row flies into the loading shell's hero, the page replaces
+// List <-> detail morph: the pressed row flies into the loading shell's hero, the page replaces
 // the shell in place, and the page's hero holds the names so going back shrinks it into its row.
 describe("detail hero morph handoff", () => {
   it("names the page's hero at once when the page arrives without a loading shell", () => {

@@ -19,7 +19,7 @@ function askAITest() {
 }
 
 describe("Ask AI atomic cost gate", () => {
-  test("no token budget: heavy token use never refuses a message (Josue, 23 Dec 2026)", async () => {
+  test("no token budget: heavy token use never refuses a message", async () => {
     const t = askAITest()
     const owner = t.withIdentity({ subject: "ask-guest:heavy-tokens" })
     const thread = await owner.mutation(api.askAI.create, {})

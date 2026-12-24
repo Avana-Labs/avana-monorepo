@@ -333,7 +333,7 @@ export const getAssetHeroSeries = query({
       const intraday = await intradaySeries(ctx, "hubAssetSpoke", sliceKey, id, metric, now, borrowed, live.borrowedUsd);
       return { ...daily, intradayPoints: intraday.points };
     }
-    // "supply" is this Spoke's draw cap and "utilization" its owed share of it (Josue, 22 Dec: the Spoke's own line,
+    // "supply" is this Spoke's draw cap and "utilization" its owed share of it (the Spoke's own line,
     // never the Hub's deposits), from its slice series joined with the Hub's liquidity and price; the tip is the
     // header's figure. Price and rate stay the Hub's.
     if (metric === "supply" || metric === "utilization") {

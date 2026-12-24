@@ -3,7 +3,7 @@ import { dexLinksFor, isTestnetMode, versionedVenue } from "../dex-links"
 
 const POOL_ID = `0x${"ab".repeat(32)}`
 
-// UX21 (Josue, 5 Dec): an LP page's globe menu opens the pool on its DEX, the DEX's website and the explorer.
+// UX21: an LP page's globe menu opens the pool on its DEX, the DEX's website and the explorer.
 describe("dexLinksFor", () => {
   it("opens a Uniswap v4 pool's own explore page on a real chain", () => {
     expect(dexLinksFor({ venue: "Uniswap v4", chainLabel: "Base", poolKey: POOL_ID, realNetwork: true })).toEqual({

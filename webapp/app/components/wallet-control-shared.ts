@@ -10,8 +10,7 @@ import { cn } from "@/lib/utils"
 export type WalletControlSize = "mobile" | "desktop"
 
 /**
- * The pre-connect label, one for the connect step everywhere (header, onboarding, forms, empty states): "Get Started"
- * (Josue, 24 Dec 2026). Looked up, then translated.
+ * The pre-connect label, one for the connect step everywhere (header, onboarding, forms, empty states): "Get Started". Looked up, then translated.
  */
 export const WALLET_CTA_LABEL: Record<WalletControlSize, string> = { mobile: "Get Started", desktop: "Get Started" }
 
@@ -58,7 +57,7 @@ function towardWhite(hex: string, share: number): string {
 export type AvatarPixel = { x: number; y: number; light: string; dark: string }
 
 /**
- * The wallet's avatar, as Josue picked it (22 Dec, "Pixel"): a mirrored 5×5 figure of square pixels drawn from the
+ * The wallet's avatar ("Pixel"): a mirrored 5×5 figure of square pixels drawn from the
  * address, with no tile, card or circle round it, so the figure itself is the avatar. Light theme: one of Avana's
  * cyans; dark theme: the same colour turned whitish. Now and then an accent pixel. The shape (15 free cells), its
  * colour, its accent and how many accent pixels it has all come from the address, so every wallet draws its own and
@@ -104,16 +103,16 @@ export function walletButtonClasses(size: WalletControlSize) {
     width,
   )
   // The pre-connect CTA ("Get Started" / "Sign in"): the shared Button's own gray secondary look (WALLET_CTA_BUTTON),
-  // made fuller (Josue, 23 Dec: "ours was better, just needed to get beefy"): 36px tall, 14px medium words, on phones
+  // made fuller: 36px tall, 14px medium words, on phones
   // and desktop alike. Its colour and border stay the button tokens'; its shape is the Sandbox | Sepolia switch's full
-  // round pill (Josue, 23 Dec), which beats the outline variant's own radius.
+  // round pill, which beats the outline variant's own radius.
   const cta = cn(
     "h-9 shrink-0 truncate !rounded-full px-4 text-[14px] font-medium",
     size === "mobile" && "max-[359px]:px-3 max-[359px]:text-[13px]",
     width,
   )
   // On a phone a signed-in wallet (and the Sandbox's) is its avatar alone in a round frame, like the header's other
-  // round buttons (Josue, 23 Dec, header B); the account panel names it.
+  // round buttons (header B); the account panel names it.
   const avatarOnly =
     "group/account inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border text-foreground outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-brand/40 data-[state=open]:bg-hover"
   // A connected wallet (H16): its avatar, short address and a small chevron, with no box or border, turning Avana

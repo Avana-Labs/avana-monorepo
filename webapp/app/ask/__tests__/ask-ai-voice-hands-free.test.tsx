@@ -260,7 +260,7 @@ describe("voice, hands-free: say the request, say yes, one wallet prompt", () =>
     expect(input().value).toBe("can you check if Aave has the best rate")
   })
 
-  // Josue, 24 Dec: the box opened with the mic and went back to one line when it stopped, its words between the buttons.
+  // The box opened with the mic and went back to one line when it stopped, its words between the buttons.
   it("opens a new chat's box with the mic and keeps that one shape until the message is gone", async () => {
     function NewChat() {
       const [value, setValue] = useState("")
@@ -315,7 +315,7 @@ describe("voice, hands-free: say the request, say yes, one wallet prompt", () =>
     expect(pending()).toBe(true)
     expect(FakeRecognition.all).toHaveLength(2)
     expect(FakeRecognition.last.started).toBe(true)
-    // 3. Josue's own words on 17 Dec, which the model answered with "I can't confirm transactions for you".
+    // 3. A person's own words on 17 Dec, which the model answered with "I can't confirm transactions for you".
     await act(async () => FakeRecognition.last.hear("go ahead and confirm this we want to make sure that this works"))
     // The settle first, then the card's own steps (each act lets the card draw its next step).
     await act(async () => void (await vi.advanceTimersByTimeAsync(ANSWER_SETTLE_MS)))

@@ -222,7 +222,7 @@ type Row = { feed: OracleFeed; provider: string; cadence: string; latest: string
 /**
  * The feed table: Feed | Provider | Updates (the heartbeat and the deviation that make the feed update) | Latest price;
  * the price's age is the price column's (C29). No group row naming the market's side: the price's unit above says it
- * (C34, Josue 7 Dec 2026). From `sm` a table in 32px rows; on a phone each feed is a stacked block, its name then its
+ * (C34). From `sm` a table in 32px rows; on a phone each feed is a stacked block, its name then its
  * values in pairs.
  */
 function FeedTable({ oracle, loading }: { oracle: OracleConfiguration; loading: boolean }) {
@@ -353,7 +353,7 @@ function LiveDot({ pulse }: { pulse: number }) {
 
 /**
  * Oracle Configuration: the title with the contract the protocol reads at its end, then, in two columns from `lg`, the
- * oracle price (on one line, its unit and its age under it) and the feed table. C29 (Josue, 7 Dec 2026, version C): no
+ * oracle price (on one line, its unit and its age under it) and the feed table. C29 (version C): no
  * paragraph on how the price is built (the contract's help says it) and no "Last updated · Reported by" line under the
  * table (the price's age says it), so both columns are short and the section reads as one block. One column below `lg`,
  * the table under the price. While the oracle loads every row keeps its place with bars, so the height holds.

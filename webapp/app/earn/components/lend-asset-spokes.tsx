@@ -219,7 +219,7 @@ function useRowTokenAmounts(row: AssetRow) {
   return rowTokenAmounts(row, priceFor(row.symbol) ?? row.unitPriceUsd)
 }
 
-/** The one figure a phone row shows, picked in the column header's menu (C42, Josue 7 Dec 2026). */
+/** The one figure a phone row shows, picked in the column header's menu (C42). */
 type EarnPhoneFigure = "deposits" | "apy" | "available" | "utilization"
 
 function AssetRowView({
@@ -318,7 +318,7 @@ function AssetRowView({
       </td>
     ) : null}
 
-    {/* The APY; a phone shows the one figure its header's menu picks instead (C42, Josue 7 Dec 2026). */}
+    {/* The APY; a phone shows the one figure its header's menu picks instead (C42). */}
     <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_PHONE_FIGURE_CELL, TABLE_ROW_HOVER_BG)}>
       <PhoneFigureCell
         phone={

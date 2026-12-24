@@ -8,7 +8,7 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({
 
 afterEach(cleanup)
 
-// Josue (2 Dec 2026), P13: the numbered form is Portfolio 2's Activity rail only; every other pager stays as it was.
+// P13: the numbered form is Portfolio 2's Activity rail only; every other pager stays as it was.
 describe("TablePager forms", () => {
   it("keeps the default form: previous, the current page, next, and no range", () => {
     render(<TablePager page={1} pageCount={4} onPageChange={() => {}} label="Transactions pagination" />)

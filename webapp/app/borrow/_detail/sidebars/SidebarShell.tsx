@@ -32,7 +32,7 @@ export function noop() {}
 export const SIDEBAR_CLASS = "flex w-full flex-col gap-12"
 
 /**
- * Where the tab row starts: on the title's divider line, every detail page alike (UX18, Josue 5 Dec: the sidebar card
+ * Where the tab row starts: on the title's divider line, every detail page alike (UX18: the sidebar card
  * starts where the identity row's line is, as tokens.xyz's). Lend keeps its own name for the same top.
  */
 export const LEND_RAIL_TOP = "mt-0"
@@ -61,7 +61,7 @@ export const ASSET_TAB_ITEMS = [
 ] as const
 
 /**
- * The pool's tab row: four one-word tabs, always the same (B11, Josue 8 Dec 2026: at most four tabs, one word each; no
+ * The pool's tab row: four one-word tabs, always the same (B11: at most four tabs, one word each; no
  * Swap tab on a pool). With nothing pledged, Remove, Increase and Collect still show their card: its button pledges.
  */
 export const POOL_TAB_ITEMS = [
@@ -238,7 +238,7 @@ export function SidebarShellAmountCard({
 /**
  * The main button as the panel draws it while its data loads (WaitingButton in action-session-loading.tsx, S7-103): the
  * words the form opens on ("Enter amount", or `button`) on the grey disabled button, or, for a viewer who can't transact
- * yet, the brand access button ("Enter the testnet", as ActionAccessPanel). C33 (Josue, 7 Dec 2026): the shell drew an empty brand bar that then turned grey or gained its
+ * yet, the brand access button ("Enter the testnet", as ActionAccessPanel). C33: the shell drew an empty brand bar that then turned grey or gained its
  * text; it is now the panel's own first frame. Nothing in the shell can be clicked (aria-disabled, no pointer events).
  */
 function SidebarShellButton({ button }: { button?: string }) {
@@ -317,7 +317,7 @@ const noSubscribe = () => () => {}
 /**
  * The pool a Borrow asset sidebar's form opened on for a wallet (the pool it has pledged), per detail page, in this tab:
  * its name and two tokens. Until the wallet is read on the next visit, the waiting card names that pool instead of
- * "Select Pool", and the form only fills in its figure (Josue, 22 Dec: no pool step, no pool jumping).
+ * "Select Pool", and the form only fills in its figure (no pool step, no pool jumping).
  */
 export type AssetShellPool = { wallet: string; name: string; symbols: readonly [string, string] }
 

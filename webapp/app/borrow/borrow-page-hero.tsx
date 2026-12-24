@@ -21,7 +21,7 @@ const averageApr = (pool: ExplorePool) => (pool.aprMin + pool.aprMax) / 2
 type HeroCardLabels = {
   /** The fee APR's full name, the figure's tooltip ("Fee APR (24h)"). */
   feeAprTitle: string
-  /** "LTV" and "APY": the card's short names for the Max LTV and the fee APY (Josue, 24 Dec). */
+  /** "LTV" and "APY": the card's short names for the Max LTV and the fee APY. */
   maxLtv: string
   feeApr: string
 }
@@ -117,7 +117,7 @@ export function BorrowPageHero({ pageData, chains = [] }: { pageData: BorrowCata
   // whenever live data swapped in or any parent re-rendered.
   const { t } = useTranslation()
   const feeAprTitle = t("Fee APY")
-  // "90% LTV · 4.27% APY" on every size (Josue, 24 Dec): the card is a liquidity pool, so "Fee" and "Max" go; the
+  // "90% LTV · 4.27% APY" on every size: the card is a liquidity pool, so "Fee" and "Max" go; the
   // figure's tooltip keeps its full name, "Fee APY".
   const maxLtv = t("LTV")
   const feeApr = t("APY")

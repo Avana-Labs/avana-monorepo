@@ -166,7 +166,7 @@ describe("loop preview mappers", () => {
     expect(ui.marketValue).toBe("")
     expect(ui.rateLabel).toBe("")
     // One row per fact: the debt and the Net APY (Loop's amount and rate), the health factor and the costs up front;
-    // the rest under "Show more" (Josue, 2 Dec 2026).
+    // the rest under "Show more".
     const primary = ui.metrics.filter((row) => row.priority !== "detail").map((row) => row.id)
     const details = ui.metrics.filter((row) => row.priority === "detail").map((row) => row.id)
     expect(primary).toEqual(["position-debt", "net-apy", "hf", "execution-cost"])

@@ -93,8 +93,7 @@ type MarketHeroChartProps = {
   asideLabel?: ReactNode
   /**
    * The history is still loading: the plot shows the detail pages' loading wave (ChartSkeleton) and the balance no
-   * change, instead of a flat line at today's figure whose color then flips once the history lands (C43, Josue 7 Dec
-   * 2026: one loading look).
+   * change, instead of a flat line at today's figure whose color then flips once the history lands (C43: one loading look).
    */
   loading?: boolean
   /**
@@ -243,7 +242,7 @@ export function MarketHeroChart({
     />
   ) : null
   const footer = showFooter ? (
-    // C26 (Josue, 7 Dec 2026): every chart, phones and desktop, puts its line tabs on the left of the row and its ranges
+    // C26: every chart, phones and desktop, puts its line tabs on the left of the row and its ranges
     // on the right, so the two never trade sides between pages.
     <div
       className={cn("mt-3", CHART_CONTROLS_ROW_CLASS)}
@@ -308,8 +307,8 @@ export function MarketHeroChart({
 
   if (aside) {
     return (
-      // A phone reads the balance, the chart, then the panel (Josue, 24 Dec 2026); from md the balance and the panel
-      // stack on the chart's left. The chart sits on the detail pages' dots, with no fill (Josue), its range menu inside.
+      // A phone reads the balance, the chart, then the panel; from md the balance and the panel
+      // stack on the chart's left. The chart sits on the detail pages' dots, with no fill, its range menu inside.
       <div
         className="grid gap-y-6 max-md:gap-y-4 md:grid-cols-[minmax(0,13rem)_minmax(0,1fr)] md:grid-rows-[auto_1fr] md:gap-x-10 md:gap-y-0"
         data-hero-chart-split=""

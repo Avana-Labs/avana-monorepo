@@ -92,8 +92,7 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
             <div>
               <dt className={STAT_LABEL_CLASS}>{t("APY")}</dt>
               <dd className={cn("mt-1 text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
-                {/* The APY alone: the green risk-premium "+X%" stays on the table's rows and the detail page (Josue,
-                    23 Dec 2026). */}
+                {/* The APY alone: the green risk-premium "+X%" stays on the table's rows and the detail page. */}
                 {apy}
               </dd>
             </div>

@@ -12,7 +12,7 @@
  *   demand (GHO, WBTC, EURC);
  * - a Spoke line's credit line is its Borrow capacity.
  *
- * Rates, as Aave V4 prices them (Josue, 22 Dec: "we go with the hub rate", on Aave's own curves):
+ * Rates, as Aave V4 prices them ("we go with the hub rate", on Aave's own curves):
  * - each Hub asset runs at Aave's usage of the token (`aaveCurveOf(symbol).usagePct`): a Hub its Spokes borrow from
  *   keeps what they borrow and is sized to it (supplied = borrowed ÷ usage); any other keeps its supplied and lends
  *   that share of it. The visitor's own deposits and debt then move it;
@@ -329,7 +329,7 @@ export function buildLedger(rows: readonly Row[], deltas: LedgerDeltas = NO_DELT
     return template ? derivedRow(template, hubSlug) : undefined
   }
 
-  // Loop markets' debt, by the Hub asset it is drawn from (Josue, 22 Dec: cbBTC / WBTC's $3.3M was missing from the
+  // Loop markets' debt, by the Hub asset it is drawn from (cbBTC / WBTC's $3.3M was missing from the
   // WBTC Hub). The market's own figure is kept, so its Loop page and the Hub agree.
   const loopsByHub = new Map<string, { row: Row; debt: string; pair: string; family: keyof typeof LOOP_SPOKE_NAMES }[]>()
   for (const row of rows) {
@@ -470,7 +470,7 @@ export function buildLedger(rows: readonly Row[], deltas: LedgerDeltas = NO_DELT
     const borrowedUsd = Math.round((suppliedUsd * aaveCurveOf(String(row.symbol)).usagePct) / 100)
     hubBase.set(slug, { row, symbol: String(row.symbol), suppliedUsd, borrowedUsd })
     // Its borrowers are off the ledger, so they pay a premium by the row's risk tier, on Aave's 10-50% scale: every
-    // Earn row shows its green "+X%" (Josue, 22 Dec), not only those a collateral pool or a Loop draws.
+    // Earn row shows its green "+X%", not only those a collateral pool or a Loop draws.
     addPremiumDebt(slug, borrowedUsd, standalonePremiumBps(slug, row.premiumBps))
   }
   // Earn deposits and withdrawals: the Hub market's own supplied.
@@ -1113,7 +1113,7 @@ export function ledgerAssetFile(file: Row, line: SpokeLine | undefined, ledger?:
   if (file.hero && typeof file.hero === "object") {
     out.hero = {
       // "Draw cap" and "Utilization": this Spoke's own line from the Hub (borrowed + what it can still draw) and its
-      // borrowed share of it, never the Hub's totals (Josue, 22 Dec); its borrowed never above its draw cap.
+      // borrowed share of it, never the Hub's totals; its borrowed never above its draw cap.
       ...alignedSeries(file.hero, { supplied: "supply", borrowed: "borrow", utilization: "utilization" }, line.suppliedScale, line.borrowedScale, pathFor),
       // The borrow rate history ends on the Hub's rate.
       ...(file.hero.apy ? { apy: endOn(file.hero.apy, line.borrowAprPct) } : {}),

@@ -70,7 +70,7 @@ export function ActionContextSelectorCard({
             ) : (
               <ActionTokenIcon symbol={collateralSymbol} size="pill" />
             )}
-            {/* A pool is its two icons only (Josue, 24 Dec); a single asset shows its ticker. */}
+            {/* A pool is its two icons only; a single asset shows its ticker. */}
             {borrowSymbol ? null : <span>{collateralSymbol}</span>}
             {switchable ? <PillChevron /> : null}
           </div>

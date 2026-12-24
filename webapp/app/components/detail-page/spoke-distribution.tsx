@@ -31,7 +31,7 @@ import { umbrellaCoverUsd } from "./umbrella-hub-supply"
 
 type PhoneFigure = "borrowed" | "share" | "drawCap" | "utilization"
 
-/** A Spoke's name and caption: each on its one line, never wrapped to a third (Josue, 22 Dec 2026). */
+/** A Spoke's name and caption: each on its one line, never wrapped to a third. */
 const NAME_LINE = "block min-w-0 truncate"
 const NAME_LINK = cn(NAME_LINE, "tap-area-y relative text-foreground underline-offset-4 [--tap-min:24px] hover:underline")
 const CAPTION_LINE = cn(NAME_LINE, "mt-0.5 text-[12px] leading-4 text-muted-foreground")
@@ -59,7 +59,7 @@ export type SpokeDistributionRow = {
 }
 
 /**
- * Where a Hub asset's money goes (Josue, 22 Dec): every Spoke that borrows it — the Borrow Spokes and the Loop Spokes,
+ * Where a Hub asset's money goes: every Spoke that borrows it — the Borrow Spokes and the Loop Spokes,
  * each with its draw cap (Aave V4's word: what the Hub lets that Spoke take, here borrowed + what it can still draw) and
  * its own utilization (borrowed ÷ draw cap) — then Umbrella, which borrows nothing and holds staked cover. The Borrowed
  * column adds up to the Hub's borrowed figure; the Hub's idle liquidity is stated once under the title. A row's

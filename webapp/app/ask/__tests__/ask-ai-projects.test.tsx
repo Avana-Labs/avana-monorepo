@@ -13,7 +13,7 @@ import { AskAIThreadList, recentThreads } from "../components/ask-ai-thread-list
 
 afterEach(cleanup)
 
-// F25 (Josue, 23 Dec): "group all their Uniswap in one place and all their balancer in another".
+// F25: "group all their Uniswap in one place and all their balancer in another".
 const UNISWAP = { projectId: "p-uni", name: "Uniswap" }
 const BALANCER = { projectId: "p-bal", name: "Balancer" }
 const THREADS = [
@@ -208,7 +208,7 @@ describe("Ask AI projects in the chat list", () => {
   })
 })
 
-// F27 (Josue, 24 Dec): "Is this draggable on desktop at least? So you can drag to a specific project."
+// F27: "Is this draggable on desktop at least? So you can drag to a specific project."
 describe("dragging a chat into a project on desktop", () => {
   const desktop = (matches: boolean) =>
     vi.stubGlobal("matchMedia", (query: string) => ({ matches, media: query, addEventListener() {}, removeEventListener() {} }))

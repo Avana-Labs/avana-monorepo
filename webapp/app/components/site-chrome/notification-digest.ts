@@ -314,7 +314,7 @@ export const WATCH_MARGIN = 1.1
 export const WATCH_LIMIT = 3
 
 /**
- * Things to watch, quiet (Josue, 22 Dec: it listed every pool): only positions drifting toward their own alert level,
+ * Things to watch, quiet (it listed every pool): only positions drifting toward their own alert level,
  * nearest first, then any offer or rate move, three rows at most. A position comfortably above its alert says nothing.
  */
 export function watchItems(watch: readonly DigestItem[], settingsBelow?: number): DigestItem[] {

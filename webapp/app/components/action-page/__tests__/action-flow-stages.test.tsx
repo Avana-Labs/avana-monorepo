@@ -142,7 +142,7 @@ describe("action stage flow UI", () => {
     expect(screen.getAllByText(message)).toHaveLength(1)
   })
 
-  // #18, #32 (Josue 12-15): no "Note" box on a review, whatever the warning says.
+  // #18, #32: no "Note" box on a review, whatever the warning says.
   it("shows every failure as one notice under the review's buttons, a cancel in the wallet too", () => {
     const { unmount } = render(
       <ActionReviewStage title="Review deposit" preview={preview} primaryLabel="Deposit" onPrimary={() => undefined} onSecondary={() => undefined} />,

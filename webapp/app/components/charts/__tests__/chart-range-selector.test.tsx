@@ -10,7 +10,7 @@ afterEach(cleanup)
 
 const classes = (element: Element | null) => element?.className.split(" ") ?? []
 
-describe("ChartRangeSelector on phones (C19, Josue 7 Dec 2026)", () => {
+describe("ChartRangeSelector on phones (C19)", () => {
   it("keeps only the pills when the chart has no metric tabs beside them", () => {
     const { container, getByRole } = render(<ChartRangeSelector activeRange="1M" onRangeChange={() => {}} />)
     expect(container.querySelector("[data-testid=chart-range-menu]")).toBeNull()
@@ -39,7 +39,7 @@ describe("ChartRangeSelector on phones (C19, Josue 7 Dec 2026)", () => {
     expect(onRangeChange).toHaveBeenCalledWith("3M")
   })
 
-  // Josue, 24 Dec: Portfolio's chart keeps the one pill at every width, over its top right corner.
+  // Portfolio's chart keeps the one pill at every width, over its top right corner.
   it("shows only the pill and its menu when asked for the menu", () => {
     const { container, queryByRole } = render(<ChartRangeSelector activeRange="1D" onRangeChange={vi.fn()} menu />)
     expect(queryByRole("tablist")).toBeNull()

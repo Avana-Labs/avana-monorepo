@@ -538,7 +538,7 @@ function AssetFacet({
  * Phones' filters (M13): below sm the filter row is the search, How it works and one Filters button, which opens this
  * bottom sheet (the shared dialog, a bottom sheet on phones). Choices apply as they are made, as in the pills' panels;
  * Done closes it. On Lend, Borrow and Loop the sheet holds Assets alone, its search and tabs pinned over the scrolling
- * list (F29, Josue 23 Dec: the network and Markets lists add nothing there); the Activity page keeps every section.
+ * list (F29: the network and Markets lists add nothing there); the Activity page keeps every section.
  */
 function FiltersSheet({
   open,
@@ -670,7 +670,7 @@ function PageSearch({
   className?: string
 }) {
   const { t } = useTranslation()
-  // As tall as the pills beside it, on phones and desktop (Josue, 24 Dec 2026).
+  // As tall as the pills beside it, on phones and desktop.
   // The words just cleared: they dissolve, one after another, where they were typed.
   const [cleared, setCleared] = useState<string | null>(null)
   const clear = () => {
@@ -895,7 +895,7 @@ export function MarketFiltersBar({
 
   return (
     // One render for every width: phones show the search and a Filters button; from sm up it is one line, the pills
-    // left and How it works + the search right, the search taking only the room left (Josue, 22 Dec: never two rows).
+    // left and How it works + the search right, the search taking only the room left (never two rows).
     <div
       className={cn("flex w-full flex-col gap-3 sm:flex-row sm:items-center", className)}
       data-testid="market-filters"
@@ -940,7 +940,7 @@ export function MarketFiltersBar({
           value={search}
           onChange={onSearchChange}
           placeholder={searchPlaceholder}
-          // Phones: the search first, then How it works and Filters (F29, Josue 23 Dec); from sm How it works leads.
+          // Phones: the search first, then How it works and Filters (F29); from sm How it works leads.
           className="w-full min-w-0 max-sm:order-first sm:max-w-[260px] lg:w-[260px] xl:w-[300px] xl:max-w-[300px]"
         />
         {/* Phones: one row, the search, How it works and this toggle, which opens the filters sheet. */}

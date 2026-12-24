@@ -456,7 +456,7 @@ describe("detail Loop Key Statistics (L10)", () => {
 
 describe("detail Loop title (M24)", () => {
   it("keeps only the pair on a phone's title line and the debt on its chip row, in the shell as on the page", () => {
-    // QA, 3 Dec 2026: at 390px "USDC / GHO · Borrow GHO" was cut on its one 24px line. C25 (Josue, 7 Dec 2026): one
+    // QA, 3 Dec 2026: at 390px "USDC / GHO · Borrow GHO" was cut on its one 24px line. C25: one
     // title line on a phone, the debt muted on the chip row.
     navigation.pathname = "/loop/markets/eth-usdt--usdt"
     const page = render(<MarketHeroIdentity detail={loopDetail} className="pb-0" />)

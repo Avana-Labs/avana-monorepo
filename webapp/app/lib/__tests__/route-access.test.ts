@@ -47,7 +47,7 @@ describe("requiresOnboarding", () => {
   })
 })
 
-// Josue (22 Dec 2026): Portfolio and Umbrella have nothing to show without a wallet; every market page stays open.
+// Portfolio and Umbrella have nothing to show without a wallet; every market page stays open.
 describe("requiresWallet", () => {
   it.each(["/portfolio", "/portfolio/history", "/dashboard", "/umbrella", "/umbrella/stake"])("needs a wallet on %s", (pathname) => {
     expect(requiresWallet(pathname)).toBe(true)

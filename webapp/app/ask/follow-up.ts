@@ -1,6 +1,6 @@
 /**
  * An answer's last line "→ <what the person would ask next>" (agentInstructions): taken off the text and shown as a
- * one-tap reply, so a chat goes back and forth (Josue, 23 Dec). While it streams, a started "→" line is hidden too.
+ * one-tap reply, so a chat goes back and forth. While it streams, a started "→" line is hidden too.
  */
 // Sometimes it follows the last sentence on the same line ("…are separate. → How much …?").
 const FOLLOW_UP_LINE = /(?:\n|(?<=[.!?。！？)*])[ \t]*)[ \t]*(?:→|->)[ \t]*([^\n]*)\s*$/

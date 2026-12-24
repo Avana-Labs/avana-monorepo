@@ -95,7 +95,7 @@ describe("Lend table on phones", () => {
 })
 
 // The list tables' row buttons read as one split button: the action's icon, then its label.
-// Josue (22 Dec 2026): a guest's table has no Wallet balance column; the rest share its room.
+// A guest's table has no Wallet balance column; the rest share its room.
 describe("Lend table without a wallet", () => {
   it("drops the Wallet balance column, header and cells, and spans the rest", () => {
     const { table } = renderTable(false)

@@ -90,14 +90,14 @@ describe("detail pages: Swap is a tab, the action stays alone", () => {
     expectActionAlone("swap-action")
   })
 
-  // B11 (Josue, 8 Dec 2026): four one-word tabs, no Swap tab on a pool.
+  // B11: four one-word tabs, no Swap tab on a pool.
   it("Borrow pool: Pledge | Remove | Increase | Collect, with no Swap tab", () => {
     render(<PoolBorrowSidebar detail={poolDetail} />)
     expect(tabLabels()).toEqual(["Pledge", "Remove", "Increase", "Collect"])
     expectActionAlone("borrow-supply")
   })
 
-  // Empty-states spec, decision 9 (Josue, 2 Dec 2026): the Borrow asset panel gets the same Swap tab.
+  // Empty-states spec, decision 9: the Borrow asset panel gets the same Swap tab.
   it("Borrow asset: Borrow | Repay | Swap, the Swap tab buying the asset", async () => {
     render(<AssetTokenSidebar detail={{ id: "usdc", hero: { symbol: "USDC" }, row: { id: "usdc", marketIds: [] } } as never} />)
     expect(tabLabels()).toEqual(["Borrow", "Repay", "Swap"])
@@ -139,7 +139,7 @@ describe("Swap tab bundle", () => {
     }
   })
 
-  // C16 (Josue, 3 Dec 2026): full-page actions have no Swap tab, so their client loads no Swap form at all.
+  // C16: full-page actions have no Swap tab, so their client loads no Swap form at all.
   it("keeps every Swap form out of the full-page actions' client", () => {
     const source = readFileSync(resolve(__dirname, "../../../..", "app/components/action-page/action-page-client.tsx"), "utf8")
     expect(source).not.toMatch(/swap-action|swap-page-client/)

@@ -1,6 +1,5 @@
 /**
- * The names and the order pro.aave.com gives a position's figures (Josue, 24 Dec: "use their exact wordings and
- * ordering"), on every form, review and receipt: its rows first, then Avana's own rows in their product's order, then
+ * The names and the order pro.aave.com gives a position's figures, on every form, review and receipt: its rows first, then Avana's own rows in their product's order, then
  * what the action costs, the network's fee last.
  */
 const POSITION_ROWS: ReadonlyArray<readonly [label: string, ids: readonly string[]]> = [

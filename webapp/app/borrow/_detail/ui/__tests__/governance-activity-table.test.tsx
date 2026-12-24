@@ -56,7 +56,7 @@ describe("Governance Activity's rows", () => {
     expect(classesOf(within(parameter).getByText("Risk parameter review · Governance"))).toContain("text-[12px]")
   })
 
-  // C49 (Josue 7 Dec 2026): a phone row is #, the parameter and one figure its header's menu picks, Current first.
+  // C49: a phone row is #, the parameter and one figure its header's menu picks, Current first.
   it("fit a phone: #, the parameter and one figure its header's menu picks", () => {
     render(<AboutNewsSection about={about} hideParameters />)
     const table = within(screen.getByRole("region", { name: "Governance activity" })).getByRole("table")

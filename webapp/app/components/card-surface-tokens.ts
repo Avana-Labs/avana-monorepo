@@ -3,13 +3,13 @@ export const DASHBOARD_SNAPSHOT_SURFACE_CLASS = "rounded-radius-card border-0 bg
 export const HIGHLIGHT_CARD_CLASS = `relative block shrink-0 overflow-hidden text-left ${DASHBOARD_SNAPSHOT_SURFACE_CLASS}`
 
 /**
- * Portfolio's gray panels (21 Dec, Josue: each in its own gray card): the card fill
+ * Portfolio's gray panels (21 Dec, Each in its own gray card): the card fill
  * at a 16px corner, 14px in. What sits in one is a tile.
  */
 export const PANEL_SURFACE_CLASS = "rounded-radius-lg bg-card p-3.5"
 
 /**
- * The big full-width round link that ends a header panel (Josue, 23 Dec): View portfolio in the phone "⋯" sheet, View
+ * The big full-width round link that ends a header panel: View portfolio in the phone "⋯" sheet, View
  * activity in the wallet's panel. One class so the two stay the same.
  */
 export const PANEL_END_LINK_CLASS =

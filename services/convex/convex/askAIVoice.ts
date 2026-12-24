@@ -34,7 +34,7 @@ export const transcribe = action({
     if (!identity || !(await ctx.runQuery(internal.askAI.voiceSession, {})).ok) return { error: "Sign in to use voice." }
     if (audioBase64.length > MAX_VOICE_BASE64) return { error: "That recording is too long." }
     if (!/^audio\/[a-z0-9.+-]+(;.*)?$/i.test(mimeType)) return { error: "Unsupported audio." }
-    // No daily or app-wide voice cap (Josue, 23 Dec 2026): only the 50 messages a day limit Ask AI.
+    // No daily or app-wide voice cap: only the 50 messages a day limit Ask AI.
     const key = process.env.OPENAI_API_KEY
     if (!key) return { error: "Voice is not set up on this server." }
     // Bot-speed recordings pause Ask AI (lib/askAI/botGuard.ts), as bot-speed messages do.

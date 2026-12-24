@@ -2,7 +2,7 @@ import { dexLinksFor } from "@/app/lib/detail-page/dex-links"
 import type { BorrowMarketId } from "@/app/lib/markets/filters"
 
 /**
- * A detail page's three "learn more" links, one click each and no menu (C36, Josue 7 Dec 2026):
+ * A detail page's three "learn more" links, one click each and no menu (C36):
  * - a pool page (Borrow pool, Loop): the pool on its DEX, X's search for the pair, the DEX on DeFiLlama;
  * - a token page (Lend, Borrow asset): the token on CoinGecko, X's search for it, Google News on it.
  */

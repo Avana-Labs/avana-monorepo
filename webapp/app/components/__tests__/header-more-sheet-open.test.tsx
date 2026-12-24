@@ -3,7 +3,7 @@ import { cleanup, render } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { Digest } from "@/app/components/site-chrome/notification-digest"
 
-// Josue, 23 Dec: the phone "⋯" sheet opened on its four setting rows, then grew to the full Sandbox layout mid-slide
+// The phone "⋯" sheet opened on its four setting rows, then grew to the full Sandbox layout mid-slide
 // ("it gives you a different version first"). Its first render must already be the full layout: the notifications'
 // sections around the rows, with placeholders of the same size while the numbers are on their way.
 

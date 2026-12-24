@@ -18,7 +18,7 @@ describe("summaryVisibility", () => {
     expect(withAmount.toggle).toBe(true)
   })
 
-  // #34 (Josue 12-15): no "Show more" unless the list is truly long.
+  // #34: no "Show more" unless the list is truly long.
   it.each([1, 3, SUMMARY_MIN_COLLAPSED - 1])("shows %i extra line(s) flat, with no toggle", (extra) => {
     const extras = many(extra)
     const result = summaryVisibility([key("apr"), key("fee"), ...extras])

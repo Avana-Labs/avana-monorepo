@@ -2612,7 +2612,7 @@ export const LP_MINT_TARGET_USD = 10_000
 const LP_MINT_FALLBACK_ASSETS = ["usdc", "usdt"] as const
 
 /**
- * Sandbox "Get LP" (C44, Josue 7 Dec 2026): turns the wallet's tokens into this pool's LP, held unpledged, so the
+ * Sandbox "Get LP" (C44): turns the wallet's tokens into this pool's LP, held unpledged, so the
  * Pledge card that had no LP to pledge now has some. Half of the target comes from each of the pool's two tokens the
  * wallet holds (when the Sandbox's swap catalog lists them), the rest from USDC then USDT, as a zap would. Every leg is
  * priced at the server oracle and debited at that price; the LP is credited at the same USD, at the pool's LP price,
@@ -2850,7 +2850,7 @@ export const getActivity = query({
       .withIndex("by_wallet_at", (q) => q.eq("wallet", wallet))
       .order("desc")
       .take(limit)
-    // SW3 (Josue, 5 Dec): the feed lists what the notifications list. The starter portfolio (`onboarding-…`) is the
+    // SW3: the feed lists what the notifications list. The starter portfolio (`onboarding-…`) is the
     // wallet's history there (its loops, pledges and supplies), so it is here too; only the demo fixtures written as
     // the session opens (`seed-…`) are not the visitor's. A cooldown is listed from its tranche, as the notifications
     // do, which covers the seeded one and the visitor's own alike, so its transaction row is not listed twice.

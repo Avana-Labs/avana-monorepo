@@ -2951,7 +2951,7 @@ const dict: TranslationDictionary = {
   "Good morning, {name}!": "सुप्रभात, {name}!",
   "Hello!": "नमस्ते!",
   "Hello, {name}!": "नमस्ते, {name}!",
-  // Ask AI's new-chat greetings and its input (Josue, 23 Dec).
+  // Ask AI's new-chat greetings and its input.
   "What’s on your mind today?": "आज आपके मन में क्या है?",
   "What’s on your mind today, {name}?": "आज आपके मन में क्या है, {name}?",
   "Good to see you!": "आपको देखकर अच्छा लगा!",

@@ -13,7 +13,7 @@ const row = (overrides: Partial<MarketSnapshotRowLike>): MarketSnapshotRowLike =
   ...overrides,
 })
 
-// Josue (2 Dec 2026), R9: list pages rank every kind from the public rows, without hydrating other products' sessions.
+// R9: list pages rank every kind from the public rows, without hydrating other products' sessions.
 describe("snapshotCandidates", () => {
   it("reads a Lend market as its supply APY over its deposits, the figure Earn shows (rewards not added)", () => {
     const [lend] = snapshotCandidates([row({ symbol: "USDC", hubLabel: "Ethereum Hub", rewardsApyPct: 0.22 })], noPrice)

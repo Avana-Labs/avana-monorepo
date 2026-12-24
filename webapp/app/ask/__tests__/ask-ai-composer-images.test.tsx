@@ -276,7 +276,7 @@ describe("Ask AI composer images", () => {
 })
 
 describe("Ask AI composer message count", () => {
-  // No "N left today" by Send (Josue, 22 Dec): the sidebar keeps the count, and the nudge above the box speaks up
+  // No "N left today" by Send: the sidebar keeps the count, and the nudge above the box speaks up
   // only when few are left.
   it("shows no count by Send", () => {
     render(<Chat onSend={vi.fn()} remaining={12} />)

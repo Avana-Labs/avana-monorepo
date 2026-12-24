@@ -16,7 +16,7 @@ function figureNumber(text: string): number | null {
 
 /**
  * A drift, not news: the figure moved by under 1% (a market's deposits ticking, a price wobbling). It changes in place
- * without rolling; rolling on every tick was fun at first and tiring after a while (Josue, 22 Dec 2026).
+ * without rolling; rolling on every tick was fun at first and tiring after a while.
  */
 export function isSmallChange(from: string, to: string): boolean {
   const a = figureNumber(from)
@@ -30,8 +30,7 @@ export function isSmallChange(from: string, to: string): boolean {
 /**
  * A number whose digits sit on a drum: when the value changes, only the digits that changed roll to their new place,
  * with a small bounce, and the rest stay still. A number shows at once when it first appears, never rolling in from 0
- * on every page visit, and a change of under 1% swaps in place (`isSmallChange`): the motion is kept for real news
- * (Josue, 22 Dec 2026: "fun but they get annoying after some time"). The digits are drawn by CSS, so the text in the page is the value alone (screen readers, copy and
+ * on every page visit, and a change of under 1% swaps in place (`isSmallChange`): the motion is kept for real news. The digits are drawn by CSS, so the text in the page is the value alone (screen readers, copy and
  * search read it as written). Reduced motion shows the value at once.
  */
 export function RollingNumber({ value, className }: { value: string; className?: string }) {

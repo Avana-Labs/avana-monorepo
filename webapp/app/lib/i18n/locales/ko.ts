@@ -2923,7 +2923,7 @@ const dict: TranslationDictionary = {
   "Good morning, {name}!": "좋은 아침입니다, {name}님!",
   "Hello!": "안녕하세요!",
   "Hello, {name}!": "안녕하세요, {name}님!",
-  // Ask AI's new-chat greetings and its input (Josue, 23 Dec).
+  // Ask AI's new-chat greetings and its input.
   "What’s on your mind today?": "오늘은 무엇이 궁금하세요?",
   "What’s on your mind today, {name}?": "{name}님, 오늘은 무엇이 궁금하세요?",
   "Good to see you!": "반가워요!",

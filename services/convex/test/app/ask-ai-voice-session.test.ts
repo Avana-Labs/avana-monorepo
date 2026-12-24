@@ -81,7 +81,7 @@ describe("Ask AI voice needs the session a message needs", () => {
   })
 })
 
-// Josue, 24 Dec: voice keeps no cap for people; only recordings faster than a person speaks pause Ask AI.
+// Voice keeps no cap for people; only recordings faster than a person speaks pause Ask AI.
 describe("Ask AI voice pauses scripts only", () => {
   const GUARD = ASK_AI_CONFIG.limits.botGuard
   const SUBJECT = "ask-guest:talker"

@@ -56,7 +56,7 @@ describe("testnet funding (Enter the testnet)", () => {
     expect(saved()).toEqual({ wallet: KEY, status: "funding" })
     expect(await done).toEqual({ status: "funded", wallet: KEY })
     expect(request).toHaveBeenCalledTimes(1)
-    // Only the testnet's network: Base Sepolia's grant is no longer requested (Josue, 2 Dec 2026).
+    // Only the testnet's network: Base Sepolia's grant is no longer requested.
     expect(request).toHaveBeenCalledTimes(1)
     expect(request).toHaveBeenCalledWith(
       "/api/faucet/grant",
@@ -243,7 +243,7 @@ describe("the grant's lines", () => {
     expect(await settled(() => fundTestnetWallet(WALLET, faucet(500, { failedStep: "gas" })))).toMatchObject({ reason: "The test ETH could not be sent." })
   })
 
-  // Josue, 24 Dec 2026: what did not arrive is asked for again at once, in the background.
+  // What did not arrive is asked for again at once, in the background.
   it("asks for a missing LP again by itself, and says meanwhile that the wallet can go in", async () => {
     let release: (r: Response) => void = () => undefined
     const request = vi

@@ -70,7 +70,7 @@ export function reserveCaption(assetName: string | null | undefined): string | n
  * with the shorter reserve words ("WETH Reserve", the longest at ~101px) the reserve column gives 4px and In cooldown
  * 1px to Rewards, so "Recompensas" and "Récompenses" (~82px) stay inside their column instead of running into Claim's.
  */
-// No In cooldown column (Josue, 23 Dec: redundant): a tag beside the reserve's name says "Cooldown", and the reserve
+// No In cooldown column (redundant): a tag beside the reserve's name says "Cooldown", and the reserve
 // column takes its room.
 export const POSITION_COLUMN_MIN_PX = [40, 295, 124, 107, 108] as const
 
@@ -121,7 +121,7 @@ export function UmbrellaPositions({
       <ActionMetricHelp text={t(hint)} topic={t(label)} />
     </span>
   )
-  // Empty-states spec, section 5 (Josue, 2 Dec 2026): a guest gets one line, a read in flight or one that failed says
+  // Empty-states spec, section 5: a guest gets one line, a read in flight or one that failed says
   // so, and only a wallet whose reserves all read with nothing in them has "no positions yet", with Stake.
   const loading = !loaded || entries.some((entry) => entry.market && !entry.position && !entry.walletError)
   // A guest's one connect line is in the hero above; the table stays empty rather than repeating it.

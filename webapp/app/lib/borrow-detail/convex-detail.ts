@@ -253,7 +253,7 @@ async function withPoolBorrowablesFixture<Row extends { id: string; symbol: stri
 }
 
 /**
- * One row per pair (Josue, 22 Dec: "USDC / GHO" twice and raw "univ4-USDC-USDe-100" rows): a pair's bands and fee tiers
+ * One row per pair ("USDC / GHO" twice and raw "univ4-USDC-USDe-100" rows): a pair's bands and fee tiers
  * on this Spoke fold into one row, as the Borrow list folds them. Its value and share add up; its utilization and rate
  * are value-weighted; it links to the pair's largest pool. Rows without their symbols keep their own pool.
  */

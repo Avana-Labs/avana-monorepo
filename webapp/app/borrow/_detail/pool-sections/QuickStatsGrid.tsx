@@ -57,7 +57,7 @@ function splitQuickStats(stats: QuickStatLike[]) {
 }
 
 /**
- * The desktop column count that leaves the fewest gaps in the last row (Josue, 22 Dec: rows of 3, 3, 3 or 4, 4, 4):
+ * The desktop column count that leaves the fewest gaps in the last row (rows of 3, 3, 3 or 4, 4, 4):
  * 6 or 9 figures go in threes, 4 or 8 in fours, and a count neither divides takes whichever ends nearer full.
  */
 export function evenColumns(count: number, preferred: 3 | 4 = 3): 3 | 4 {

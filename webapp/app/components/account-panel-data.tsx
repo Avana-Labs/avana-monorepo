@@ -263,7 +263,7 @@ function AccountPanelValue({ walletId, walletAddress }: { walletId: string; wall
   const totalText = formatChartValue("usd", total)
   return (
     <div data-testid="account-panel-value" className="flex items-end justify-between gap-3">
-      {/* No "Net value" label (Josue, 5 Dec): the figure under the account speaks for itself; screen readers get it. */}
+      {/* No "Net value" label: the figure under the account speaks for itself; screen readers get it. */}
       <div className="min-w-0">
         <p
           className="mb-0 text-[22px] font-normal leading-7 tracking-[-0.01em] text-foreground"

@@ -3,7 +3,7 @@ import { join, relative } from "node:path"
 import { describe, expect, it } from "vitest"
 import { viemRouterWallet } from "@/app/lib/borrow-system/chain-execution-viem"
 
-// Josue (S7-54, S7-58): zero wallet warnings on every action. Every multi-call wallet batch (EIP-5792
+// S7-54, S7-58: zero wallet warnings on every action. Every multi-call wallet batch (EIP-5792
 // `wallet_sendCalls`) made Uniswap Wallet warn "multiple transactions … could transfer assets", so no action may
 // ever build one: each action is its signatures plus one transaction, as Uniswap's own app does.
 const ROOTS = ["app", "sandbox", "lib"].map((dir) => join(__dirname, "..", "..", "..", "..", dir))

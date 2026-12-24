@@ -19,7 +19,7 @@ export function ListHeading({ title, note }: { title: string; note?: ReactNode }
   return (
     <div className="mb-3 flex items-baseline justify-between gap-3">
       <h3 className={SECTION_TITLE_CLASS}>{title}</h3>
-      {/* UX28 (Josue, 5 Dec): a quiet note in the caption's grey. */}
+      {/* UX28: a quiet note in the caption's grey. */}
       {note ? <span className="text-right text-[13px] text-muted-foreground">{note}</span> : null}
     </div>
   )

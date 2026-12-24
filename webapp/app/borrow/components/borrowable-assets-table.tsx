@@ -79,7 +79,7 @@ export function BorrowableAssetsPanel({ rows, onBorrow }: BorrowableAssetsTableP
 /**
  * The share of this Spoke's draw cap it has borrowed: borrowed ÷ (borrowed + still drawable), the same two figures
  * as the row's "Draw cap" caption and services/convex `assetSnapshot`. Never the Hub-wide utilization a Spoke row
- * used to carry (Josue, 22 Dec: "$10.0M Credit line · 1.26M GHO borrowed · 44%", its asset page 12.6%).
+ * used to carry ("$10.0M Credit line · 1.26M GHO borrowed · 44%", its asset page 12.6%).
  */
 export function drawCapUsePct(asset: Pick<BorrowableAsset, "totalBorrowedUsd" | "availableUsd" | "utilization">): number {
   const borrowed = Math.max(0, asset.totalBorrowedUsd)
@@ -200,7 +200,7 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
         <TableWalletBalanceCell wallet={wallet} symbol={asset.symbol} />
       </td>
     ) : null}
-    {/* The borrow APY; a phone shows the one figure its header's menu picks instead (C41, Josue 7 Dec 2026). */}
+    {/* The borrow APY; a phone shows the one figure its header's menu picks instead (C41). */}
     <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_PHONE_FIGURE_CELL, TABLE_ROW_HOVER_BG)}>
       <PhoneFigureCell
         phone={

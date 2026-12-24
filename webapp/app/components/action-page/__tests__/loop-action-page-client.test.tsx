@@ -252,7 +252,7 @@ describe("Loop action page", () => {
     expect(screen.queryByTestId("action-footer-primary")).toBeNull()
   })
 
-  // Loop must work by itself (Josue, 17 Dec): an LP still in the wallet is a position Loop can act on at once. The
+  // Loop must work by itself: an LP still in the wallet is a position Loop can act on at once. The
   // loop pledges it in the same wallet confirmation, so the card never sends the user to a Pledge page.
   it("loops an LP still in the wallet from this page, with no Pledge detour", () => {
     const band = { slug: "uni-v4-stable-usdc-usdt-1", marketId: market.marketId, integrationId: market.integrationId }
@@ -488,7 +488,7 @@ describe("Loop Review states the debt and the leverage", () => {
     expect(debt).toHaveTextContent("6,666.67 GHO")
     expect(within(review).getByTestId("metric-leverage")).toHaveTextContent("3.00×")
     // Each row reads before → after (pro.aave.com's position preview): the debt, the leverage and the net equity.
-    // One line: the symbol once, no dollars (Josue, 18 Dec).
+    // One line: the symbol once, no dollars.
     expect(debt).toHaveTextContent("5,000.00→6,666.67 GHO")
     // One Debt row (token and dollars): the older "Position debt" dollar row is not in the review.
     expect(within(review).queryByTestId("metric-position-debt")).toBeNull()

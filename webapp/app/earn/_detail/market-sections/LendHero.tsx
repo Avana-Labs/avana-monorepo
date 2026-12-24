@@ -44,7 +44,7 @@ export function LendHeroIdentity({
   const heroMorphKey = useHereMorphKey()
   const contract = detail.hero.contract ?? null
   const { visual } = detail.hero
-  // The identity row's chips, also handed to this page's next loading shell (T4). UX19 (Josue, 5 Dec): two, the
+  // The identity row's chips, also handed to this page's next loading shell (T4). UX19: two, the
   // network and the market's address.
   const identity = {
     chainLabel: detail.hero.chain,

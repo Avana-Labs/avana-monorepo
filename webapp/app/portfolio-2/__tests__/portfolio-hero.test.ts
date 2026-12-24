@@ -9,7 +9,7 @@ const label = (time: number) => String(time)
 const point = (time: number, value: number) => ({ time, value, label: label(time) })
 const timesAndValues = (points: readonly { time: number; value: number }[]) => points.map((entry) => [entry.time, entry.value])
 
-// Josue (2 Dec 2026): the chart always draws; a line without history is flat at today's value across the range.
+// The chart always draws; a line without history is flat at today's value across the range.
 describe("rangeLine", () => {
   it("draws a line with nothing recorded flat at today's value from the range's start", () => {
     const start = rangeStart("1M", NOW, [[]])

@@ -27,7 +27,7 @@ import { usageLevel, type LpAccountFigures, type UsageLevel } from "../lp-accoun
 import { BAND_FILL, HealthChip, StatusPill, VenueIcon } from "./group-primitives"
 
 /*
- * The Portfolio's LP tables (Borrow's accounts, Loop's loops and markets, Wallet's pools), Josue's final wireframe
+ * The Portfolio's LP tables (Borrow's accounts, Loop's loops and markets, Wallet's pools)
  * (lp-row-final, 21 Dec 2026): a # column only where asked (`numbered`: Wallet's pools); an asset cell of exactly two lines, never cut (the pair, then the venue's
  * logo and the pool's kind); figures sized so the longest real names and numbers ("WETH / WBTC / USDC",
  * "$17,482,961.37") fit whole in the page's 732px main column; one row button, and a chevron that opens the account's
@@ -360,7 +360,7 @@ export function LpTableRow({
       {expandable && open ? (
         <tr id={cardId} className="max-md:block">
           <td colSpan={cells.length + (numbered ? 3 : 2)} className="pb-3 pt-0.5 max-md:block max-md:pt-3">
-            {/* The card grows out of the row's chevron as the menus grow out of their buttons (Josue: morph everywhere,
+            {/* The card grows out of the row's chevron as the menus grow out of their buttons (morph everywhere,
                 the Portfolio spoke arrow too). */}
             <div className="menu-morph" data-state="open" style={{ "--menu-origin": "top right" } as CSSProperties}>
               {card}

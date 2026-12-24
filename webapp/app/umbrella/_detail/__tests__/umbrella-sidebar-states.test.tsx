@@ -94,7 +94,7 @@ function renderSidebar(
 
 const mainButton = () => screen.getByTestId("action-footer-primary")
 
-// Empty-states spec (Josue, 2 Dec 2026), sections 3 and 4, on Umbrella's action card.
+// Empty-states spec, sections 3 and 4, on Umbrella's action card.
 describe("Umbrella action card states", () => {
   it("Stake with no GHO in the wallet buys GHO on /swap, with no line over the button and at most the details line under it", () => {
     renderSidebar(session([entry({ position: position({ balance: 0n }) })]))
@@ -220,7 +220,7 @@ describe("Umbrella action card states", () => {
     expect(screen.queryByText(/Staked balance/)).not.toBeInTheDocument()
     expect(screen.getByText(/Claimable rewards:/)).toHaveTextContent("Claimable rewards: 11.43")
     fireEvent.click(mainButton())
-    // The review keeps the form's amount card (Josue, 23 Dec), not a "Claimable rewards" row under it.
+    // The review keeps the form's amount card, not a "Claimable rewards" row under it.
     const review = screen.getByTestId("action-review-stage")
     expect(within(review).getByTestId("action-amount-card")).toHaveTextContent("Claim")
     expect(within(review).getByTitle("11.43")).toBeInTheDocument()

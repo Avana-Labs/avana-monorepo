@@ -18,7 +18,7 @@ type MobileMenuProps = {
 }
 
 /**
- * Phone / tablet site menu: the pages only (Josue, 23 Dec). Notifications, network, theme, language, currency and
+ * Phone / tablet site menu: the pages only. Notifications, network, theme, language, currency and
  * Settings live in the header's "⋯" sheet. It opens as a full page BELOW the real header (which stays visible and
  * live: search, Ask AI and the wallet control keep working), and its own toggle morphs from three bars to an X in
  * place — there is no second header or separate close button.
@@ -146,7 +146,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
             isVisible ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"
           }`}
         >
-          {/* The full-page menu under the live header (Josue, 23 Dec): it fades in and its list settles from just above. */}
+          {/* The full-page menu under the live header: it fades in and its list settles from just above. */}
           <div
             ref={menuPageRef}
             data-mobile-menu-page=""
@@ -196,7 +196,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
                 })}
               </ol>
 
-              {/* Lines and numbers in black and white, no cyan (Josue, 23 Dec). The reference links, small and muted under the pages (they were in Settings › Resources). */}
+              {/* Lines and numbers in black and white, no cyan. The reference links, small and muted under the pages (they were in Settings › Resources). */}
               <div
                 data-mobile-menu-resources=""
                 className={`-mx-3 mt-8 transition-opacity duration-300 ease-out [&_ul]:grid [&_ul]:grid-cols-2 ${

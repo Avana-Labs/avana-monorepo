@@ -10,7 +10,7 @@ import { networkCostText } from "./network-cost-text"
 import { everyWhileVisible } from "@/app/lib/chain/visible-interval"
 
 /**
- * The "Network cost" row of an action's summary (A12, Josue 3 Dec 2026): what the network charges to settle the
+ * The "Network cost" row of an action's summary (A12): what the network charges to settle the
  * action's transaction, in USD, shown with the platform fee on every card and review.
  *
  * On a chain it is the action's gas times the chain's live gas price, valued at the ETH price. The gas is what the

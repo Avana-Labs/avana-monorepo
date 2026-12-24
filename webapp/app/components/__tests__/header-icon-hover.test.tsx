@@ -100,7 +100,7 @@ describe("header icon buttons", () => {
   })
 })
 
-// Josue, 23 Dec: the ☰ menu is the pages only, its lines and numbers black and white; the setting rows moved to "⋯".
+// The ☰ menu is the pages only, its lines and numbers black and white; the setting rows moved to "⋯".
 describe("phone menu", () => {
   it("lists the pages with plain lines and numbers, and no setting rows", () => {
     const { container } = render(<MobileMenu initialOpen />)

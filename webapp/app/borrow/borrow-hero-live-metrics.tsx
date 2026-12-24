@@ -25,7 +25,7 @@ function MetricsView({ metrics }: { metrics: BorrowHeroMetrics }) {
   return (
     <div className="pb-4">
       {/* From md: Collaterals Pledged on the left, the two other figures on the right. No network tag: the header's
-          strip names the network (Josue, 23 Dec 2026). */}
+          strip names the network. */}
       <div className="hidden w-full items-start justify-between gap-4 md:flex">
         <div className="min-w-0 space-y-1.5">
           <p className={STAT_LABEL_CLASS}>{t("Collaterals Pledged")}</p>
@@ -57,7 +57,7 @@ function MetricsView({ metrics }: { metrics: BorrowHeroMetrics }) {
         </div>
       </div>
 
-      {/* Phones: the three figures on one line, each under a one-word label (Josue, 23 Dec 2026). */}
+      {/* Phones: the three figures on one line, each under a one-word label. */}
       <PhoneHeroStats
         testId="borrow-hero-phone-stats"
         stats={[

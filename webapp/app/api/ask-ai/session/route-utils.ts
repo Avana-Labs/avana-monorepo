@@ -60,7 +60,7 @@ export function readClientIp(request: Request) {
  * session (never the IP), so bot-speed use from that network's new guests can be paused. With the browser and
  * language it also keeps a salted hash of the device, so a person who clears cookies keeps the same day's 50 messages
  * (never a second limit). Best effort, and never a reason to refuse the session: there is no per-IP limit on guest
- * sessions (Josue, 23 Dec 2026), and BotID screens bots at the route. Without the backend URL or secret (local dev) it
+ * sessions, and BotID screens bots at the route. Without the backend URL or secret (local dev) it
  * records nothing.
  */
 export async function recordGuestOrigin(

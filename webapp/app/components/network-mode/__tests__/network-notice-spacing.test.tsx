@@ -38,7 +38,7 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-// Josue, 2 Dec 2026: every page's first line sits Umbrella's distance under the header. The notice strip carries the
+// Every page's first line sits Umbrella's distance under the header. The notice strip carries the
 // gap Umbrella used to add by hand, so pages need no offset of their own.
 describe("the gap under the network notice", () => {
   it("/: Home keeps the wider gap at every width", () => {
@@ -86,7 +86,7 @@ describe("the gap under the network notice", () => {
     expect(screen.getByTestId("network-notice-slot").className).not.toContain("hidden")
   })
 
-  // S7-126 (Josue): at 375 the × dropped onto a third line of its own.
+  // S7-126: at 375 the × dropped onto a third line of its own.
   it("keeps the close button beside the words, outside the part that wraps", () => {
     renderSlot("sandbox")
     const close = screen.getByRole("button", { name: "Dismiss" })

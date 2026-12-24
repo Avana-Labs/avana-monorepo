@@ -43,7 +43,7 @@ import { RowMoreMenu, type RowMoreItem } from "@/app/components/row-more-menu"
 
 /**
  * Where a table's value column shows (M1). "phone": the figure a phone shows first; "sm": from 640px. A phone keeps
- * #, the asset and one value column, which its header's menu switches for every row (C49, Josue 7 Dec 2026: the list
+ * #, the asset and one value column, which its header's menu switches for every row (C49: the list
  * tables' phone look); "phone" names the one shown first. A table shows only columns that fit whole and never scrolls
  * inside itself: from sm to xl the # and below xl the actions column give way too, the row's tap opening its action
  * (or, for an account, all its actions).
@@ -280,7 +280,7 @@ export function AccountTable({
 /**
  * A figure in a table's cell, over its caption. A tone colours the figure itself, so it holds in dark mode, where the
  * cell's text is white. A phone shows one figure, its row's other figures a pick away in the header's menu (C49), with
- * its caption under it as at every width (the green "+X%", "+$4.11 today": Josue, 23 Dec).
+ * its caption under it as at every width (the green "+X%", "+$4.11 today").
  */
 export function AccountFigure({
   value,
@@ -304,8 +304,8 @@ export function AccountFigure({
       </div>
       {caption != null ? (
         <div
-          // One line, never a third (Josue, 22 Dec 2026): a caption longer than its column ends in an ellipsis. Phones
-          // show it too (Josue, 23 Dec).
+          // One line, never a third: a caption longer than its column ends in an ellipsis. Phones
+          // show it too.
           className={cn(TABLE_CAPTION_CLASS, "truncate")}
         >
           {caption}

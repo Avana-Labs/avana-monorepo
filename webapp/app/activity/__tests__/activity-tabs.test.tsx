@@ -27,7 +27,7 @@ afterEach(cleanup)
 
 const words = (element: Element | null | undefined) => (element?.getAttribute("class") ?? "").split(/\s+/).filter(Boolean)
 
-// Josue, 23 Dec 2026: the Activity tabs take the Rewards page's tabs (Season 1, Referral, Leaderboard) at every width;
+// The Activity tabs take the Rewards page's tabs (Season 1, Referral, Leaderboard) at every width;
 // the 14px tabs squeezed to fit a phone were too small. On a phone the seven tabs run past the screen and their row
 // scrolls sideways inside itself.
 describe("the Activity page's tabs", () => {

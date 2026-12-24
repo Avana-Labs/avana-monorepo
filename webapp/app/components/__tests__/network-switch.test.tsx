@@ -174,7 +174,7 @@ describe("desktop header across a switch", () => {
   })
 })
 
-// Josue, 23 Dec (after pro.aave.com): the phone's network switch lives in the header's "⋯" sheet, not the menu.
+// The phone's network switch lives in the header's "⋯" sheet, not the menu.
 describe("phone ⋯ sheet", () => {
   it("shows the same two tabs in the Network row, with no list of networks", () => {
     render(inMode("sandbox", <HeaderMoreSheet initialOpen />))

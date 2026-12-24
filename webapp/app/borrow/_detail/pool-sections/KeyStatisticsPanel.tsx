@@ -39,7 +39,7 @@ export type KeyStatGroup = {
 }
 
 /**
- * The card's columns, as even as the figures allow (Josue, 22 Dec: "3, 3, 3 or 4, 4, 4", never a column with a gap
+ * The card's columns, as even as the figures allow ("3, 3, 3 or 4, 4, 4", never a column with a gap
  * under it): a group shorter than the longest takes figures from its own spares until it is as long.
  */
 export function evenKeyStatGroups(groups: readonly KeyStatGroup[]): KeyStatGroup[] {

@@ -2966,7 +2966,7 @@ const dict: TranslationDictionary = {
   "Good morning, {name}!": "Доброе утро, {name}!",
   "Hello!": "Здравствуйте!",
   "Hello, {name}!": "Здравствуйте, {name}!",
-  // Ask AI's new-chat greetings and its input (Josue, 23 Dec).
+  // Ask AI's new-chat greetings and its input.
   "What’s on your mind today?": "О чём думаете сегодня?",
   "What’s on your mind today, {name}?": "О чём думаете сегодня, {name}?",
   "Good to see you!": "Рады вас видеть!",

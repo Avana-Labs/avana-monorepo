@@ -13,7 +13,7 @@ const SMOOTH_RADIUS = 10
 
 /**
  * The reference line `index` as values ending at `endValue`: the line's shape, a third of a point tall at most.
- * `smooth: false` keeps the recorded line as drawn, steps included (the Loop Featured cards, Josue 22 Dec).
+ * `smooth: false` keeps the recorded line as drawn, steps included (the Loop Featured cards).
  */
 export function sandboxFeaturedReferenceSeries(
   index: number,

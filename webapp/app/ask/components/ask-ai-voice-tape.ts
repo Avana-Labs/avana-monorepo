@@ -1,7 +1,7 @@
 /**
  * The recording side of Ask AI's dictation: how loud the mic is, and the recording itself in parts the server's speech
  * model takes. None of it belongs to a component, so the mic goes on while the tab is in the background or the person
- * is on another page of the app (Josue, 24 Dec 2026: "can the mic survive while you're switching tab?").
+ * is on another page of the app.
  */
 
 const SAMPLE_MS = 70

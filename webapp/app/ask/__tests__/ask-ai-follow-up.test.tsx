@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 /**
  * A saved chat, rendered by the page from fixture data: the answer's last "→" line becomes a one-tap reply, and the
- * status row names the model that wrote it (Josue, 23 Dec).
+ * status row names the model that wrote it.
  */
 // One stable array: a fresh [] on every read would look like new data each render.
 const NO_PARTS: Array<{ messageId: string; parts: unknown }> = []

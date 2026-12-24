@@ -6,7 +6,7 @@ import { FIT_ROOT_ATTRIBUTE } from "@/app/components/action-page/use-fits-screen
 import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
 
 /**
- * Josue, 24 Dec: a review on a phone shows only what fits above the buttons held at the bottom of the screen, and
+ * A review on a phone shows only what fits above the buttons held at the bottom of the screen, and
  * "Show more" opens the rest. The health factor and the costs are the last rows to go.
  */
 const rows: ActionMetricRow[] = [

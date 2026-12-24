@@ -10,7 +10,7 @@ import type { NetworkModeId } from "./modes"
 
 /**
  * Switching to a chain mode opens its onboarding page for a viewer who has not entered it yet: a guest, or a signed-in
- * wallet the gate finds still onboarding (Josue, 4 Dec 2026). Only the switch itself asks for it (the header switch,
+ * wallet the gate finds still onboarding. Only the switch itself asks for it (the header switch,
  * the mobile menu, the Sandbox notice), never a page load, so a link to a Sepolia market still opens that market.
  */
 

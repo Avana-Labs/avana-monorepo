@@ -12,7 +12,7 @@ function textOf(data: Partial<TransactionReceiptData>) {
   return screen.getByTestId("transaction-receipt")
 }
 
-// Josue, 24 Dec: receipts repeated the same figure in two rows.
+// Receipts repeated the same figure in two rows.
 describe("a receipt states each figure once", () => {
   it("merges the amount with what the wallet sent when they are the same", () => {
     const receipt = textOf({ amountRowLabel: "Pledge", amountLabel: "$5,158.10", walletSends: "FRAX / USDC LP ($5,158.10)" })

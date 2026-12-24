@@ -23,7 +23,7 @@ import { RAIL_FADE_PX } from "@/app/lib/ui/use-rail-fade"
 
 const PANEL_CLASS =
   "z-[60] flex w-[min(var(--panel-width),calc(100vw-24px))] data-[fit=content]:w-max data-[fit=content]:min-w-[216px] data-[fit=content]:max-w-[min(var(--panel-width),calc(100vw-24px))] flex-col overflow-hidden outline-none " +
-  // The row menu's surface (the tables' ⋯ button): the page's own, a hairline, a faint shadow (Josue, 24 Dec).
+  // The row menu's surface (the tables' ⋯ button): the page's own, a hairline, a faint shadow.
   MENU_SURFACE +
   " max-h-[min(380px,var(--radix-popover-content-available-height))] " +
   // The panel grows out of its pill and its rows settle in (globals.css, the motion kit).

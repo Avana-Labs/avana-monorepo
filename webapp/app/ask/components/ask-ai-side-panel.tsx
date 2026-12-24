@@ -55,7 +55,7 @@ export const ASK_AI_OPEN_SETTINGS_EVENT = "ask-ai:open-settings"
 const SWITCH_CLASS = "data-[state=checked]:bg-brand data-[state=unchecked]:bg-muted-foreground/30"
 // Side-panel rows (S42): a 16px muted icon, a 14px label, the value right-aligned and muted, 36px tall.
 const ROW_BASE = "flex w-full min-w-0 items-center gap-2.5 rounded-lg px-2 text-left text-[14px] leading-5 text-foreground"
-// On a short desktop window the rows and gaps tighten so the whole column fits without scrolling (Josue, 21 Dec).
+// On a short desktop window the rows and gaps tighten so the whole column fits without scrolling.
 const STATIC_ROW_CLASS = `${ROW_BASE} min-h-9 lg:[@media(max-height:900px)]:min-h-7`
 const ROW_ICON_CLASS = "size-4 shrink-0 text-muted-foreground"
 const ROW_VALUE_CLASS = "ml-auto min-w-0 text-right text-[13px] tabular-nums text-muted-foreground"
@@ -126,7 +126,7 @@ const SOURCES = [
 ] as const
 
 /**
- * The right panel's first section (B1z15, Josue 15 Dec 2026): the connectors Ask AI uses, the voice input switch and
+ * The right panel's first section (B1z15): the connectors Ask AI uses, the voice input switch and
  * the chat's context use, which moved here from the input box. The chat-settings menu no longer repeats the header's
  * network switch or offers a model choice.
  */
@@ -143,7 +143,7 @@ function EnvironmentSection() {
   const usage = useAskAIContextUsage()
   const positionSource = useIsSandbox()
     ? { name: "Sandbox engine", note: "Your positions", icon: FlaskConical }
-    : // The network the positions are read on, as "Sandbox engine" names Sandbox's (Josue, 23 Dec; was "Wallet").
+    : // The network the positions are read on, as "Sandbox engine" names Sandbox's (was "Wallet").
       { name: "Ethereum Sepolia", note: "Your positions", icon: Wallet }
   const used = usage ? usage.input + usage.output : 0
   const pctUsed = usage && usage.total > 0 ? Math.min(100, Math.round((used / usage.total) * 100)) : 0
@@ -208,7 +208,7 @@ function EnvironmentSection() {
 
 /**
  * The day's messages left, when they reset and Need Help?, at the top of the right panel so the limit is in plain
- * sight (Josue, 23 Dec). The live count when the page has it, else the last one this device saw.
+ * sight. The live count when the page has it, else the last one this device saw.
  */
 function UsageSection({ quota }: { quota?: AskAIQuota | null }) {
   const [saved, setSaved] = useState<AskAIQuota | null>(null)
@@ -257,7 +257,7 @@ function SessionPositionContent({ quota }: { quota?: AskAIQuota | null }) {
   const amount = useWalletAmount()
   return (
     <div className="flex flex-col pb-3" data-testid="ask-ai-position">
-      {/* Usage first, where the health card was (it moved to Notifications, Josue 23 Dec); then Environment, Settings
+      {/* Usage first, where the health card was (it moved to Notifications); then Environment, Settings
           and every position. */}
       <UsageSection quota={quota} />
       <EnvironmentSection />

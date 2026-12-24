@@ -7,7 +7,7 @@ import type { SwapQuoteProvider } from "./types"
 import { encodeV3Path, type OutputFee, type V4PathKey } from "./universal-router"
 
 /**
- * Swap quotes on Ethereum Sepolia from Uniswap (A11, Josue): CoW's Sepolia solvers do not quote the tokens minted for
+ * Swap quotes on Ethereum Sepolia from Uniswap (A11): CoW's Sepolia solvers do not quote the tokens minted for
  * the testnet, so there the swap form routes through the Universal Router and the pools Avana deployed. Mainnet stays
  * on CoW (`cow-swap.ts`), and Sandbox keeps its own engine.
  *
@@ -16,7 +16,7 @@ import { encodeV3Path, type OutputFee, type V4PathKey } from "./universal-router
  * output less the Settings slippage (A1), and Avana's front-end fee is a portion of the output taken by the router.
  */
 
-/** What runs the swap: Uniswap's Universal Router on chain (not UniswapX), named so on the review (Josue, 17 Dec). */
+/** What runs the swap: Uniswap's Universal Router on chain (not UniswapX), named so on the review. */
 export const UNISWAP_PROVIDER_NAME = "Uniswap Router"
 /** Seconds a quote is shown before it is quoted again. */
 export const UNISWAP_QUOTE_DISPLAY_SECONDS = 60

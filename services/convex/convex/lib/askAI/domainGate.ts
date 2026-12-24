@@ -241,7 +241,7 @@ function matchesAny(message: string, patterns: RegExp[]) {
 export function classifyAskAIDomain(message: string): DomainResult {
   const normalized = message.trim().replace(/\s+/g, " ")
   // Only the storage bound the send already enforces: a 2,000 here routed every longer question (a long quote-reply
-  // included) to "unsupported", with no tools, after the 2,000 cap went (Josue, 23 Dec 2026).
+  // included) to "unsupported", with no tools, after the 2,000 cap went.
   if (!normalized || normalized.length > ASK_AI_CONFIG.maxInputCharacters) {
     return { allowed: false, category: "unsupported", intent: "unsupported", confidence: 1 }
   }

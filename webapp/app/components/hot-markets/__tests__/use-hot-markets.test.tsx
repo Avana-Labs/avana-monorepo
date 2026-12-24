@@ -101,7 +101,7 @@ beforeEach(() => {
 })
 afterEach(() => cleanup())
 
-// Josue (2 Dec 2026), R9: a list page ranks every kind without hydrating the other products' sessions.
+// R9: a list page ranks every kind without hydrating the other products' sessions.
 describe("useHotMarkets on a chain", () => {
   it("ranks the rows of the pages' CDN copies, asking Convex only for the stored trends", async () => {
     copies.answer = "loading"
@@ -175,7 +175,7 @@ const sandboxSessions = (loaded: boolean) => ({
 })
 
 describe("useHotMarkets in Sandbox", () => {
-  // Josue (21 Dec 2026): a refresh listed the seed catalog's markets, then swapped to the hydrated ones.
+  // A refresh listed the seed catalog's markets, then swapped to the hydrated ones.
   it("holds its rows until the Sandbox's sessions have hydrated", async () => {
     state.mode = "sandbox"
     state.sessions = sandboxSessions(false)

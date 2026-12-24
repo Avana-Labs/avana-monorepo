@@ -73,7 +73,7 @@ export const DIGEST_REFRESH_MS = 5 * 60_000
 
 /*
  * The chain digest's last answer per wallet and alert levels, kept for the tab: the bell, the banner and the drawer read
- * the same answer, so the drawer opens on its numbers (Josue, 22 Dec: no "Loading…"), and callers mounting together
+ * the same answer, so the drawer opens on its numbers (no "Loading…"), and callers mounting together
  * share one request.
  */
 const digestAnswers = new Map<string, Digest | null>()

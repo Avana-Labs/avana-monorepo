@@ -45,7 +45,7 @@ export function OnboardingCard({ className, children, ...props }: ComponentProps
 }
 
 const RAIL_CLASS = "mb-6 h-1 w-full overflow-hidden rounded-full bg-muted sm:mb-7"
-/** Every screen's title, one size (Josue, 24 Dec 2026): 20px on a phone and 22px from 768px. */
+/** Every screen's title, one size: 20px on a phone and 22px from 768px. */
 const TITLE_CLASS = "text-[20px] font-medium leading-[1.2] md:text-[22px] tracking-[-0.02em] text-foreground"
 const SUBTITLE_CLASS = "mt-2 max-w-[560px] text-[16px] font-normal leading-6 text-muted-foreground"
 export const ONBOARDING_PRIMARY_CLASS =
@@ -340,11 +340,11 @@ function fundingPct(progress: GrantRows | null, lines: readonly GrantLine[]): nu
 const NOTHING_YET: GrantRows = { gas: "waiting", tokens: "pending", positions: "pending" }
 
 /**
- * The testnet's onboarding, three screens in one place (Josue, 8 Dec 2026): the intro with one button; once clicked, a
+ * The testnet's onboarding, three screens in one place: the intro with one button; once clicked, a
  * live screen that follows the funds into the wallet row by row while the rail fills and sweeps; then the done screen
  * that opens the app. A failure says why in plain words, keeps the list of what did arrive, and its button names the fix.
  *
- * The done screen (Josue, 24 Dec 2026): the logo unfolds once and the app opens, with nothing to press. It never speaks
+ * The done screen: the logo unfolds once and the app opens, with nothing to press. It never speaks
  * of LPs still on their way or missing: they are sent, and sent again, in the background.
  */
 export function TestnetWelcome({
@@ -373,7 +373,7 @@ export function TestnetWelcome({
   onSignIn?: () => void
   /** A sign-in signature waits in the wallet: the button says so. */
   signing?: boolean
-  /** A guest's click is opening the wallet modal, or it is open: "Connecting…", as the header says (Josue, 24 Dec). */
+  /** A guest's click is opening the wallet modal, or it is open: "Connecting…", as the header says. */
   connecting?: boolean
   /** Each row's state after the click, from the wallet's balances; null before it. */
   progress?: GrantRows | null
@@ -427,7 +427,7 @@ export function TestnetWelcome({
     const pct = fundingPct(progress, liveLines)
     // Under a question the screen moves only while the faucet still sends; its parts then stand still in their places.
     const moving = !asking || sending
-    // One title that says what is happening now (Josue, 24 Dec 2026): the setup, each token and LP as it is sent, or the
+    // One title that says what is happening now: the setup, each token and LP as it is sent, or the
     // question being asked. Between two lines it names the next one, so it never falls back or names one already in.
     const next = activeLine ?? (liveLines.some((entry) => entry.phase === "confirmed") ? liveLines.find((entry) => entry.phase === "queued") : undefined)
     const title = asking
@@ -483,8 +483,8 @@ export function TestnetWelcome({
           className={ONBOARDING_PRIMARY_CLASS}
           disabled={noFaucet || signing}
           onClick={(event) => {
-            // Entering sends the cyan distortion wave out from the button (Josue, 22 Dec). A guest's click opens the wallet
-            // modal instead, and the wave warped the page behind it (Josue, 23 Dec): it plays only when entering.
+            // Entering sends the cyan distortion wave out from the button. A guest's click opens the wallet
+            // modal instead, and the wave warped the page behind it: it plays only when entering.
             if (!failure && enterLabel === "Enter the testnet") void playDistortionWave(event.currentTarget)
             ;(failure?.signIn && onSignIn ? onSignIn : onEnter)()
           }}

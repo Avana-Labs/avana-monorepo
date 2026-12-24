@@ -11,7 +11,7 @@ import { SheetContent } from "@/components/ui/sheet"
 type ActionPageClientType = typeof import("@/app/components/action-page/action-page-client").ActionPageClient
 
 // Loaded on the first touch of an action link, so the portfolio's bundle does not carry every action form. The sheet
-// opens only once the form is here: opened before it, the sheet slid up empty and then grew to the form (Josue, 23 Dec).
+// opens only once the form is here: opened before it, the sheet slid up empty and then grew to the form.
 let loadedClient: ActionPageClientType | null = null
 let loadingClient: Promise<ActionPageClientType> | null = null
 function loadActionPageClient(): Promise<ActionPageClientType> {

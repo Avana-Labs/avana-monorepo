@@ -89,7 +89,7 @@ export function lendSnapshot(asset: WithSlug<HubAssetRow>, content: PageContent 
     ...identity(content, { name: symbol, symbol }),
     hubId: asset.hub,
     // A price whose oracle read keeps failing is the last good one, kept for the totals; the pages read the asset's
-    // price as unavailable (F-052: partial pricing, Josue's call).
+    // price as unavailable (F-052: partial pricing).
     ...servedPrice(asset, price),
     ...(hubLabel ? { hubLabel } : {}),
     reserveFactorPct: bpsToPct(asset.liquidityFeeBps),
@@ -120,7 +120,7 @@ export function assetSnapshot(
   hubLabel?: string,
 ): MarketSnapshotRow {
   const price = asset.priceUsd8;
-  // One Spoke's figures, not the Hub's (Josue, 22 Dec: a Spoke page showed the Hub's $20M and 44% as its own). Its
+  // One Spoke's figures, not the Hub's (a Spoke page showed the Hub's $20M and 44% as its own). Its
   // draw cap is what it owes the Hub plus what it can still draw (cap room, never past the Hub's idle liquidity,
   // which every Spoke shares); its utilization is its owed share of that cap.
   const owedUsd = usd(slice.owed, asset.decimals, price);
@@ -137,7 +137,7 @@ export function assetSnapshot(
     hubAssetKey: hubAssetKey(asset),
     hubLiquidityUsd: usd(asset.liquidity, asset.decimals, price),
     // A price whose oracle read keeps failing is the last good one, kept for the totals; the pages read the asset's
-    // price as unavailable (F-052: partial pricing, Josue's call).
+    // price as unavailable (F-052: partial pricing).
     ...servedPrice(asset, price),
     ...(hubLabel ? { hubLabel } : {}),
     reserveFactorPct: bpsToPct(asset.liquidityFeeBps),
@@ -294,7 +294,7 @@ export function marketAllocation(
       const collateralUsd = Number(BigInt(m.suppliedUsd8)) / 1e8;
       const content = contentOf(m.slug);
       // The pair's own symbols ("USDC / USDe"), never the manifest id ("univ4-USDC-USDe-100") a market without its
-      // listing text carried, with icons that could not be split from it (Josue, 22 Dec).
+      // listing text carried, with icons that could not be split from it.
       const tokenSymbols = symbolOf ? m.tokens.map((token) => symbolOf(token)) : undefined;
       const pairName = tokenSymbols && tokenSymbols.length === 2 ? tokenSymbols.join(" / ") : undefined;
       return [

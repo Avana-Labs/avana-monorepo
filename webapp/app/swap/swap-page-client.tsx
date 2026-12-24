@@ -125,7 +125,7 @@ export function SwapPageClient({
   const networkGuard = useActionNetworkGuard()
   const canonicalPriceFor = useCanonicalPriceFor()
   const swappableAssets = SWAP_ASSETS.filter((asset) => asset.isSwapEnabled && !asset.isLpToken)
-  // Josue: no ETH on Sepolia, sell or buy (its WETH cannot be wrapped or unwrapped); Sandbox keeps ETH.
+  // No ETH on Sepolia, sell or buy (its WETH cannot be wrapped or unwrapped); Sandbox keeps ETH.
   const networkMode = useNetworkMode()
   const noEthSells = networkMode === "ethereum-sepolia"
   const sellableAssets = !noEthSells ? swappableAssets : swappableAssets.filter((asset) => !asset.isNative)
@@ -154,7 +154,7 @@ export function SwapPageClient({
   const [amount, setAmount] = useKeptDraft(`swap:${initialFrom ?? ""}:${initialTo ?? ""}:amount`, () => (initialAmount && /^\d*\.?\d+$/.test(initialAmount) ? initialAmount : ""))
   // Once the user acts on the form, the Sell token stays what they see, even if the wallet's balances move.
   const keepSellAsset = () => setPickedInputAssetId((current) => current ?? inputAssetId)
-  // Max slippage comes from Settings in the header only (Josue, 2 Dec 2026: no gear in the form): the value set there,
+  // Max slippage comes from Settings in the header only (no gear in the form): the value set there,
   // or Auto. A change there quotes again, since it is part of the quote's key.
   const appSettings = useAppSettings()
   const slippageBps = effectiveSlippageBps(appSettings)
@@ -302,7 +302,7 @@ export function SwapPageClient({
       balanceLabel: t("Wallet balance"),
       balanceValue: `${formatAmount(walletBalanceAmount)} ${inputAsset.symbol}`,
       maxAmount,
-      // The review's key rows (Josue, 2 Dec 2026): Rate, Minimum received, Price impact, Provider and the fees; the
+      // The review's key rows: Rate, Minimum received, Price impact, Provider and the fees; the
       // market and the rest open under "Show more".
       metrics: [
         {
@@ -507,7 +507,7 @@ export function SwapPageClient({
   const unpricedForGuest =
     guest && Boolean(inputAssetId && outputAssetId) && Number(amount) > 0 && !(inputPriceUsd > 0 && outputPriceUsd > 0)
   const quoteFailed = quoteState === "error" || quoteState === "unsupported" || unpricedForGuest
-  // Buy and the quote line hold steady while the next quote loads: never "0", never a vanishing row (Josue, 22 Dec).
+  // Buy and the quote line hold steady while the next quote loads: never "0", never a vanishing row.
   const steady = useSteadySwapDisplay({
     pairKey: inputAssetId && outputAssetId ? `${inputAssetId}>${outputAssetId}` : null,
     quoteAmount,

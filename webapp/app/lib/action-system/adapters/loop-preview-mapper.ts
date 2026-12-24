@@ -339,7 +339,7 @@ export function mapLoopPreviewToActionUi(
   const borrowCapacityRatio = maxBorrowUsd > 0 ? borrowCapacityUsd / maxBorrowUsd : 1
   const borrowCapacityTone = borrowCapacityRatio < 0.1 ? "danger" : borrowCapacityRatio < 0.25 ? "warning" : "default"
   const stepCount = Math.max(0, preview.stepCount)
-  // The summary's key rows (Josue, 2 Dec 2026): Loop has no rate row, so the debt (the amount it borrows) and the
+  // The summary's key rows: Loop has no rate row, so the debt (the amount it borrows) and the
   // Net APY stand in for the amount and the rate, with the health factor's bar and the costs. Every other fact once,
   // under "Show more".
   const metrics: ActionMetricRow[] = [

@@ -147,13 +147,13 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-/** The words the testnet's onboarding must never show (Josue, 2 Dec 2026). */
+/** The words the testnet's onboarding must never show. */
 const FORBIDDEN = [/claim/i, /allocation/i, /\bseats?\b/i, /share on x/i, /waitlist/i, /\bspot\b/i]
 
 describe("testnet onboarding: one card", () => {
   it("shows the network, the welcome, one line, the three things a wallet gets and one button", () => {
     const { container } = render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
-    // Josue, 24 Dec 2026: the title names the network, with no tag over it.
+    // The title names the network, with no tag over it.
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Try Avana on Ethereum Sepolia")
     expect(screen.queryByTestId("testnet-network-pill")).toBeNull()
     expect(screen.getByRole("heading", { level: 1 }).className).toContain("md:text-[22px]")
@@ -430,7 +430,7 @@ describe("testnet onboarding when some LPs do not arrive (S7-03)", () => {
   const missing = { step: V2, detail: "The pool refused it", failed: true }
   const record = (steps: object[]) => new Response(JSON.stringify({ steps }), { status: 200 })
 
-  // Josue, 24 Dec 2026: never a page about missing LPs. They are asked for again in the background.
+  // Never a page about missing LPs. They are asked for again in the background.
   it.each([
     ["an LP", [...received, { step: V4, detail: "minted" }, missing]],
     ["a token", [...received, { step: "token GHO", detail: "Network is busy", failed: true }, { step: V4, detail: "minted" }]],
@@ -507,7 +507,7 @@ describe("testnet onboarding when some LPs do not arrive (S7-03)", () => {
   })
 })
 
-// Josue, 21 Dec 2026: the first onboarding's two questions fill the wait for the LP positions.
+// The first onboarding's two questions fill the wait for the LP positions.
 describe("testnet onboarding: the questions while the LPs arrive", () => {
   const rail = () => screen.getByTestId("onboarding-rail")
   const card = () => screen.getByTestId("testnet-welcome")
@@ -544,7 +544,7 @@ describe("testnet onboarding: the questions while the LPs arrive", () => {
     await act(async () => releaseGrant())
   })
 
-  // S7-04 (Josue, 21 Dec 2026): the block sits high on every step. The test page has no layout, so the proof is that
+  // S7-04: the block sits high on every step. The test page has no layout, so the proof is that
   // everything above the card (the rail, the pills, the title, its line, the moving line) is the same elements with the
   // same classes on the three steps, and the card is the same box in the same place among them.
   it("keeps the card at the same top position from the funding step through the name and DEX questions", async () => {
@@ -678,7 +678,7 @@ describe("testnet onboarding: the questions while the LPs arrive", () => {
   })
 })
 
-// Josue, 21 Dec 2026: the done screen opens the app by itself, with or without the last LPs.
+// The done screen opens the app by itself, with or without the last LPs.
 describe("testnet onboarding: the done screen opens the app", () => {
   const line = () => screen.getByRole("heading", { level: 1 }).nextElementSibling
 
@@ -710,7 +710,7 @@ describe("testnet onboarding: the done screen opens the app", () => {
     expect(push).toHaveBeenCalledWith("/portfolio")
   })
 
-  // Josue, 24 Dec 2026: the last screen never says the LPs are what it waits for.
+  // The last screen never says the LPs are what it waits for.
   it("with LPs still coming: says one more second, lists none of them, and opens the app without waiting", async () => {
     const releaseGrant = await untilDone({ preferences: { name: "Ada", dexSources: ["curve", "uniswap"] } })
     expect(line()).toHaveTextContent("One more second…")

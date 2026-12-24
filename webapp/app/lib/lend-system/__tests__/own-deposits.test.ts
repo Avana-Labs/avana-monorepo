@@ -56,7 +56,7 @@ describe("the Earn list with the visitor's own Sandbox deposits", () => {
   })
 })
 
-// The Sandbox's market page carries USD figures only (no token totals, no price): Josue's rule, detail = list.
+// The Sandbox's market page carries USD figures only (no token totals, no price): detail = list.
 describe("a market's Earn page with the visitor's own Sandbox deposit", () => {
   const feedPoint = (value: number) => ({ time: 0, value })
   const detail = {

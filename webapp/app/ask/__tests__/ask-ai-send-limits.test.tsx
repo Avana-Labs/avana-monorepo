@@ -20,7 +20,7 @@ function Harness({ initial, onSend }: { initial: string; onSend: (prompt: string
   return <Composer running={false} value={value} onChange={setValue} onSend={onSend} onCancel={() => {}} />
 }
 
-describe("a message past the storage bound (G1); no 2,000 cap (Josue, 23 Dec 2026)", () => {
+describe("a message past the storage bound (G1); no 2,000 cap", () => {
   const bound = ASK_AI_CONFIG.maxInputCharacters
   const shown = bound.toLocaleString("en-US")
 

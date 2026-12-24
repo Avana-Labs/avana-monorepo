@@ -128,7 +128,7 @@ function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { o
   // A pool whose hook sets its fee has no tier: its caption says so, next to a plain pool of the same pair.
   const venue = (pool.feeTier && localizeFigureLabel(t(pool.feeTier))) || (pool.loopPool ? t("Dynamic fee") : "")
   // Every row with a fee tier flips on hover, as Earn's rows do: a zero premium shows as "Premium: 0.00%" (Sepolia's
-  // pools all have one), never a row that stays still beside rows that move (Josue, 22 Dec).
+  // pools all have one), never a row that stays still beside rows that move.
   const premium =
     Number.isFinite(pool.riskPremiumBps)
         ? `${t("Premium")}: ${fixedDigits((pool.riskPremiumBps / 100), 2)}%`
@@ -255,7 +255,7 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
         <TableWalletBalanceCell wallet={wallet} lpMarketIds={bandIds} />
       </td>
     ) : null}
-    {/* The fee APR; a phone shows the one figure its header's menu picks instead (C41, Josue 7 Dec 2026). */}
+    {/* The fee APR; a phone shows the one figure its header's menu picks instead (C41). */}
     <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_PHONE_FIGURE_CELL, TABLE_ROW_HOVER_BG)}>
       <PhoneFigureCell
         phone={
@@ -540,7 +540,7 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
     spokes.length,
   )
   // Phones: one Collateral / Borrowable switch for the page, over every Spoke (22 Dec review). Desktop: each Spoke has
-  // its own Collateral / Borrowable tabs on its bar, as before (Josue, 23 Dec: "on desktop, put it back").
+  // its own Collateral / Borrowable tabs on its bar, as before.
   // The tab lives in the address (?tab=borrowable), so back, forward and a reload keep it.
   const addressTab = useSyncExternalStore(onAddressChange, readAddressTab, () => "collateral" as SectionTabId)
   const [picked, setPicked] = useState<SectionTabId | null>(null)
@@ -652,7 +652,7 @@ function SpokeDesktopSection({
   const [ownTab, setOwnTab] = useState<SectionTabId | null>(null)
   const shownTab = desktop ? (ownTab ?? activeTab) : activeTab
   return (
-    // C41 (Josue, 7 Dec 2026): on a phone each spoke is a card: its logo, name and market count, two equal tabs, then
+    // C41: on a phone each spoke is a card: its logo, name and market count, two equal tabs, then
     // its rows. From md the section is open, as before.
     <section className="mb-2" data-testid="borrow-spoke-section">
       <div className="mt-4 rounded-radius-xl bg-transparent max-md:overflow-clip md:shadow-none">
@@ -660,7 +660,7 @@ function SpokeDesktopSection({
           <div className="max-md:hidden">
             <SectionTabs activeTab={ownTab ?? activeTab} onTabChange={setOwnTab} />
           </div>
-          {/* C38 (Josue, 7 Dec 2026): the DEX's logo before the Spoke's full name, as Portfolio's groups draw it.
+          {/* C38: the DEX's logo before the Spoke's full name, as Portfolio's groups draw it.
               Desktop: tabs left, name right; phones: the page's one switch above every Spoke. */}
           <h3
             className={cn("flex min-w-0 items-center gap-2 max-md:order-first", SECTION_TITLE_CLASS)}
@@ -668,7 +668,7 @@ function SpokeDesktopSection({
           >
             <VenueIcon venue={spoke.label} />
             <span className="min-w-0 break-words">{spoke.label}</span>
-            {/* No "Sandbox only" chip: the banner on top already says Sandbox (Josue, 22 Dec 2026). */}
+            {/* No "Sandbox only" chip: the banner on top already says Sandbox. */}
             <span className="shrink-0 text-[13px] text-muted-foreground md:hidden">· {rows.length}</span>
           </h3>
         </div>

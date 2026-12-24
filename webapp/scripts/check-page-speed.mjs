@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Pages open without waiting for the network (Josue, 24 Dec 2026: "every page just loads instantly"). Runs against the
+ * Pages open without waiting for the network. Runs against the
  * build in this folder, with 100 ms put on every request: a page fetched ahead shows at once, one that is not takes
  * at least the 100. Prints every page's time from click to content, and fails when a main page waited for its data.
  *

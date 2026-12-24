@@ -147,7 +147,7 @@ export function AskAIThreadList({
 } & AskAIProjectListProps &
   AskAIChatListProps) {
   const { t } = useTranslation()
-  // Search and Check-ins open the header Search's pop-up (Josue, 16 Dec), not an inline box.
+  // Search and Check-ins open the header Search's pop-up, not an inline box.
   const [searchOpen, setSearchOpen] = useState(false)
   const [checkinsOpen, setCheckinsOpen] = useState(false)
   // A click made on the loading view's row, before this list existed, opens its pop-up now.

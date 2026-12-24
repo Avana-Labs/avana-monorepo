@@ -78,7 +78,7 @@ export const DETAIL_HERO_CHART_HEIGHT = 310
 
 /**
  * The Portfolio chart's height. Its box (the range menu's 36px line, the plot, 8px under it) is as tall as the balance
- * and the summary on its left, and no taller (Josue, 24 Dec 2026).
+ * and the summary on its left, and no taller.
  */
 export const PORTFOLIO_HERO_CHART_HEIGHT = 152
 
@@ -86,7 +86,7 @@ export const PORTFOLIO_HERO_CHART_HEIGHT = 152
 export const DETAIL_HERO_BALANCE_CLASS = "absolute left-0 top-0 z-10 -translate-y-0.5"
 
 /**
- * The greeting, alone on the page's first line (Josue, 24 Dec 2026): the balance, the chart and the rail all start under
+ * The greeting, alone on the page's first line: the balance, the chart and the rail all start under
  * it. It waits for the figures as the hero does, so the page renders at once.
  */
 export function PortfolioGreeting({ pending = false, className }: { pending?: boolean; className?: string }) {
@@ -108,8 +108,7 @@ export function PortfolioGreeting({ pending = false, className }: { pending?: bo
       className={cn("text-[20px] font-normal leading-7 text-foreground md:text-[22px]", className)}
       data-testid="portfolio2-greeting"
     >
-      {/* The server does not know the visitor's clock, so until hydration the bar holds no words at all (Josue, 23 Dec:
-          never "Good afternoon" in the page then "Good morning"); after it, the visitor's own greeting sizes it. */}
+      {/* The server does not know the visitor's clock, so until hydration the bar holds no words at all (never "Good afternoon" in the page then "Good morning"); after it, the visitor's own greeting sizes it. */}
       {waiting || !hydrated ? (
         hydrated ? (
           <SkeletonText>{greeting}</SkeletonText>
@@ -139,7 +138,7 @@ export function PortfolioHero({
 }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
-  // One ready signal for the whole hero (21 Dec, Josue: no $0.00, no fake wave, then a swap): until the wallet's figures
+  // One ready signal for the whole hero (21 Dec, No $0.00, no fake wave, then a swap): until the wallet's figures
   // and its chart's history are both in, the balance, summary and chart are skeletons of their own size.
   const pending = figuresPending || historyPending
   const [nowMs] = useState(() => Date.now())
@@ -160,7 +159,7 @@ export function PortfolioHero({
   // The balance always follows the net value; the plot draws every line.
   const feed = useMemo(() => {
     const valueFormat: ChartValueFormat = "usd"
-    // UX26 (Josue, 5 Dec): no Net APY tag beside the change.
+    // UX26: no Net APY tag beside the change.
     return portfolioChartFeed({ history: history.netValue, today: today.netValue, valueFormat, nowMs })
   }, [history, nowMs, today])
   const seriesFor = (range: ChartRangeOption): { series: PortfolioSeries; domain: { min: number; max: number } } => {
@@ -240,7 +239,7 @@ export function summaryAtTime(series: PortfolioSeries, time: number | null, live
 type SummaryRowId = keyof SummaryFigures
 
 /**
- * The summary's rows: only the chart's own lines (Josue, 22 Dec 2026: "i asked for what only the graphs had"). Net
+ * The summary's rows: only the chart's own lines. Net
  * value is the balance above them; Supplied, Borrowed and Health follow, always all three, so the frame never grows
  * as the figures load. Health reads "—" with no debt (the chart draws no health line then).
  */
@@ -287,7 +286,7 @@ function SummaryRow({ line, label, value, pending = false }: { line: ComboLineId
       </dt>
       <dd className="mb-0 min-w-0 text-right text-foreground">
         {/* These follow the chart's pointer, so they swap at once as the detail page's hero figure does; rolling digits
-            scrambled mid-hover (Josue, 22 Dec). */}
+            scrambled mid-hover. */}
         {pending ? <Skeleton data-testid="portfolio2-summary-pending" className="h-3.5 w-16" /> : <FitFigure value={value} />}
       </dd>
     </div>

@@ -124,7 +124,7 @@ export function EarnTab({
         <TabStat label={t("Net APY")} value={formatApy(metrics.netApyPct)} />
         <TabStat
           label={t("Interest earned")}
-          // Right after a deposit nothing has accrued yet: $0.00, never a dash (Josue, 17 Dec).
+          // Right after a deposit nothing has accrued yet: $0.00, never a dash.
           // Counts up live at the deposits' blended rate, from the recorded figure.
           value={
             showDollarAmounts ? (
@@ -161,7 +161,7 @@ export function EarnTab({
               const earned = inv.interestKnown === false ? null : (inv.interestUsd ?? inv.earnedUsd)
               const href = actionPagePath("lend", "withdraw", { market: marketId, return: RETURN_HREF })
               const rate = depositApyFigures(lendSession.state.markets[marketId], inv.apyPct)
-              // What today has earned so far, counting up live (Josue, 22 Dec), to the cent and named, as Borrow's Debt
+              // What today has earned so far, counting up live, to the cent and named, as Borrow's Debt
               // line ("+$4.11 today").
               const today =
                 showDollarAmounts && inv.suppliedUsd * inv.apyPct > 0 ? (

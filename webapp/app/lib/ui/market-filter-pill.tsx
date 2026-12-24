@@ -17,9 +17,9 @@ export function CloseIcon({ className }: { className?: string }) {
 }
 
 export const PILL_BASE =
-  // The size of "How it works" beside them: 32px tall, 13px text (Josue, 22 Dec).
+  // The size of "How it works" beside them: 32px tall, 13px text.
   "group/pill inline-flex h-8 shrink-0 items-center rounded-full border text-[13px] font-medium transition-colors " +
-  // The page's own surface and a hairline, as the header's menus: no gray slab (Josue, 22 Dec).
+  // The page's own surface and a hairline, as the header's menus: no gray slab.
   "border-border bg-background text-foreground hover:bg-hover " +
   "dark:border-white/10 dark:text-white"
 

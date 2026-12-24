@@ -84,7 +84,7 @@ function displayLabel(label: string | undefined): string {
 type FoldableRow = AssetDetail["allocation"][number]
 
 /**
- * One row per pair (Josue, 22 Dec: 42 rows, "USDC / GHO" six times, raw "univ4-USDC-USDe-100"): a pair's bands and
+ * One row per pair (42 rows, "USDC / GHO" six times, raw "univ4-USDC-USDe-100"): a pair's bands and
  * fee tiers on this Spoke fold into one row, as the Borrow list folds them. Its share and value add up; its collateral
  * factor is its best band's, as the list's LTV; it opens its largest pool; its fee tiers read lowest first.
  */

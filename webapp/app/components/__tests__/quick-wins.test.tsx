@@ -61,7 +61,7 @@ describe("header Settings panel", () => {
   })
 })
 
-describe("labels (Josue, 2 Dec 2026)", () => {
+describe("labels", () => {
   it("names the Lend averages without '(deposit-weighted)'", () => {
     const { container } = render(<LendHero markets={[]} />)
     expect(screen.getAllByText("Avg APY").length).toBeGreaterThan(0)

@@ -209,7 +209,7 @@ describe("faucetGrants", () => {
   });
 });
 
-// Josue, 24 Dec: ten new wallets a day from one network, so one person cannot empty the faucet.
+// Ten new wallets a day from one network, so one person cannot empty the faucet.
 describe("new wallets per network", () => {
   const walletOf = (n: number) => `0x${n.toString(16).padStart(40, "0")}`;
   const HOME = "203.0.113.7";

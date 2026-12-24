@@ -39,7 +39,7 @@ export function UmbrellaHero() {
   const { showDollarAmounts } = useDisplayPreferences()
   const { entries, loaded } = useUmbrella()
   const readable = entries.filter((entry) => entry.market && entry.position)
-  // Empty-states spec, section 5 (Josue, 2 Dec 2026): grey bars while the reserves and the wallet's stake in them are
+  // Empty-states spec, section 5: grey bars while the reserves and the wallet's stake in them are
   // read; "Not available" when a read failed or there is no reserve to read, never a total that leaves one out; a real
   // zero reads "$0.00". A guest has no wallet values: one line replaces them. A guest by access, which is right from
   // the first render: a Sandbox or signed-in wallet still being read gets the grey bars, not the shorter guest line
@@ -136,7 +136,7 @@ export function UmbrellaHero() {
         <h1 className={PAGE_TITLE_CLASS}>Umbrella</h1>
       </div>
       {/* The grey card at every width: on a phone it holds the three figures, as Rewards' Redeemable AVA card does
-          (Josue, 23 Dec 2026; C27 had left the phone without one). */}
+          (C27 had left the phone without one). */}
       <section
         className={cn(STAT_CARD_CLASS, "relative sm:px-5 sm:py-5")}
         aria-label={t("Umbrella portfolio summary")}
@@ -150,7 +150,7 @@ export function UmbrellaHero() {
         ) : (
           <>
             {/* A phone: Net value, In cooldown and Ready to unstake on one line under short labels, as the Earn, Borrow
-                and Loop heroes (Josue, 23 Dec 2026); each position's card below has its reward APY. */}
+                and Loop heroes; each position's card below has its reward APY. */}
             <PhoneHeroStats
               testId="umbrella-hero-phone"
               className="relative sm:hidden"

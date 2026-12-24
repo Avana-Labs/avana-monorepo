@@ -22,7 +22,7 @@ describe("TestnetWelcome while a sign-in waits", () => {
     expect(screen.getByTestId("onboarding-button").textContent).toBe("Enter the testnet")
   })
 
-  // Josue, 24 Dec: the guest's button said "Get Started" while the header said "Connecting…", and flashed grey.
+  // The guest's button said "Get Started" while the header said "Connecting…", and flashed grey.
   it("says Connecting… for a guest whose click is opening the wallet modal, still cyan and clickable", () => {
     render(<TestnetWelcome mode="anvil" onEnter={() => undefined} enterLabel="Get Started" connecting />)
     const button = screen.getByTestId("onboarding-button") as HTMLButtonElement

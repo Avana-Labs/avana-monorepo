@@ -41,12 +41,12 @@ describe("AskAIPageClient", () => {
     render(<AskAIPageClient />)
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(GREETING)
-    // No starter chips; the status row names the model (Josue, 23 Dec: "it's important for me that we see that").
+    // No starter chips; the status row names the model.
     expect(screen.queryByRole("button", { name: /Positions: Analyze my positions/i })).not.toBeInTheDocument()
     expect(screen.getByTestId("ask-ai-status-row")).toHaveTextContent(/gpt-6-luna/i)
     // The + for files sits in the composer; voice shows only where the browser can listen (not in jsdom).
     expect(screen.getByRole("button", { name: "Attach file" })).toBeEnabled()
-    // No messages-left count by Send (Josue, 22 Dec).
+    // No messages-left count by Send.
     expect(screen.queryByText(/left today/)).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /voice input/i })).not.toBeInTheDocument()
     // No length cap on the box (owner, 23 Dec: no limits but the day's messages).
@@ -91,7 +91,7 @@ describe("AskAIPageClient", () => {
     expect(screen.getByRole("textbox", { name: "Ask Avana a question" }).closest(".mt-auto")).not.toBeNull()
   })
 
-  it("offers three plain starters above a one-line input, the status row with the model under it (Josue, 23 Dec)", async () => {
+  it("offers three plain starters above a one-line input, the status row with the model under it", async () => {
     const user = userEvent.setup()
     render(<AskAIPageClient />)
     const starters = screen.getByTestId("ask-ai-starters")

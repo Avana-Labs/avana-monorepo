@@ -3012,7 +3012,7 @@ const dict: TranslationDictionary = {
   "Good morning, {name}!": "Bonjour, {name} !",
   "Hello!": "Salut !",
   "Hello, {name}!": "Salut, {name} !",
-  // Ask AI's new-chat greetings and its input (Josue, 23 Dec).
+  // Ask AI's new-chat greetings and its input.
   "What’s on your mind today?": "À quoi pensez-vous aujourd’hui ?",
   "What’s on your mind today, {name}?": "À quoi pensez-vous aujourd’hui, {name} ?",
   "Good to see you!": "Ravi de vous voir !",

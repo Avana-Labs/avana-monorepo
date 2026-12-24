@@ -28,7 +28,7 @@ import { localIconSrc } from "@/app/lib/local-asset-icons"
  * LP positions arrive): the wallet's name, language, currency and theme, then the DEXs it uses.
  *
  * Each is a card in the funding screen's card box, where the grant's rows were, with the buttons under it, so the block
- * stays as high as on every other step (S7-04). The question itself is the page's title (Josue, 24 Dec 2026).
+ * stays as high as on every other step (S7-04). The question itself is the page's title.
  */
 export const PERSONALIZE_TITLE = "Let's make Avana yours"
 export const DEX_SOURCES_TITLE = "Which DEXs do you use the most?"
@@ -115,7 +115,7 @@ function StepActions({
   return (
     <div className="mt-5 flex flex-wrap items-center gap-3">
       <button className={cn(ONBOARDING_PRIMARY_CLASS, "mt-0")} disabled={saving || disabled} onClick={(event) => {
-          // Each step hands over to the next inside the cyan wave (Josue, 22 Dec).
+          // Each step hands over to the next inside the cyan wave.
           void playDistortionWave(event.currentTarget)
           onContinue()
         }} type="button">

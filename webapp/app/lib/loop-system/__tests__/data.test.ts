@@ -327,8 +327,7 @@ describe("loop market detail", () => {
     )
   })
 
-  // LoopHook.getHookPermissions: before and after add liquidity, and before swap; nothing on removal (Josue, 24 Dec:
-  // the page said nothing about the hook).
+  // LoopHook.getHookPermissions: before and after add liquidity, and before swap; nothing on removal (the page said nothing about the hook).
   it("says what the pool's hook does at each of its three points", () => {
     const contract = readFileSync(resolve(__dirname, "../../../../../contracts/src/hooks/LoopHook.sol"), "utf8")
     const permissions = contract.slice(contract.indexOf("function getHookPermissions"))

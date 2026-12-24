@@ -26,7 +26,7 @@ function dayGroup(at: number, t: (key: string) => string, nowMs: number = Date.n
 }
 
 /**
- * The Activity page's Rewards tab: the wallet's AVA history (it was the Rewards page's History tab, Josue 22 Dec) in the
+ * The Activity page's Rewards tab: the wallet's AVA history (it was the Rewards page's History tab) in the
  * Activity feed's rows: the day in a left column, then the Avana mark, what the AVA was for over its time, and the
  * amount, twenty a page with the same pager.
  */

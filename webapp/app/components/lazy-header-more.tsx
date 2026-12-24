@@ -26,7 +26,7 @@ const ROUND_BUTTON_CLASS =
 /**
  * The phone header's "⋯" (network, theme, Settings). Its sheet's code (Radix) stays off the header's critical path: it
  * downloads when the page is idle or on intent. Once downloaded the sheet takes this button's place, closed, and reads
- * its notifications from then on, so a tap opens it at its full layout in one motion (Josue, 23 Dec: it opened on four
+ * its notifications from then on, so a tap opens it at its full layout in one motion (it opened on four
  * rows, then grew). A tap before then opens it as soon as its code lands.
  */
 export function LazyHeaderMore() {

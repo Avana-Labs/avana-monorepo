@@ -247,7 +247,7 @@ function UserBubbleText({ text }: { text: string }) {
 }
 
 /**
- * The person's message, as the Claude app shows it (Josue, 23 Dec F22): its images first, a row of rounded
+ * The person's message, as the Claude app shows it: its images first, a row of rounded
  * thumbnails on the right that wraps, then a soft grey bubble with no border, its quotes first (muted, behind a rule)
  * and then the words, a long one folded under "Show more".
  */
@@ -501,7 +501,7 @@ function DirectAssistantMessage({
   const persisted = !message.id.endsWith("-assistant")
   const renderableContent = content.filter(isRenderableAssistantPart)
   return (
-    // No bubble: the answer reads across the column (Josue, 23 Dec F22, as the Claude app's do); its words can be quoted.
+    // No bubble: the answer reads across the column (as the Claude app's do); its words can be quoted.
     <div className="group/msg px-2 text-[15px] leading-[25px] tracking-normal text-foreground md:text-[16px] md:leading-[26px]" {...{ [ASK_AI_ANSWER_ATTR]: "" }}>
       <div className="flex flex-col gap-4" aria-live="polite" aria-atomic="false">
         {renderableContent.length === 0 && !failed ? (
@@ -630,7 +630,7 @@ function resetLine(t: (key: string) => string, resetsAt: number | null | undefin
 }
 
 // Warm, in-voice quota nudge above the composer: a gentle heads-up as messages run low, and, once they're used up, the
-// one card in place of the composer (Josue, 23 Dec: the greyed-out box beside it said the same thing twice).
+// one card in place of the composer (the greyed-out box beside it said the same thing twice).
 export function QuotaNudge({ remaining, resetsAt }: { remaining: number; resetsAt?: number | null }) {
   const { t } = useTranslation()
   if (remaining > 4) return null
@@ -679,7 +679,7 @@ export function Composer({
   /** A chat with messages: the input is one thin line while the user reads, and opens up to type. */
   compact?: boolean
   /**
-   * A new chat: one thin line with its buttons inside it (Josue, 23 Dec, as ChatGPT's). Words that wrap, a file, a drop
+   * A new chat: one thin line with its buttons inside it (as ChatGPT's). Words that wrap, a file, a drop
    * or dictation open the full box, which then only grows with the text and stays open until the message is gone.
    */
   pill?: boolean
@@ -702,11 +702,11 @@ export function Composer({
   // Send waits for the images still uploading, and for a failed one to be taken out.
   const imagesBlock = attachments.busy || attachments.failed
   const hasReadyImage = attachments.drafts.some((draft) => draft.status === "ready")
-  // No length limit a person meets (the 2,000 cap went, Josue 23 Dec 2026). Past the storage bound (100,000 characters,
+  // No length limit a person meets (the 2,000 cap went). Past the storage bound (100,000 characters,
   // ~25 pages) a message stays in the box with a note rather than being sent to fail (G1, 22 Dec: "Server Error" lines).
   const tooLong = isOverAskAILimit(value)
   // When a spoken message's answer shows an action card, the mic opens again by itself to hear "yes" or "no". The
-  // message itself waits for Send (Josue, 21 Dec: a pause was sending half a sentence). Typing at any point takes over.
+  // message itself waits for Send (a pause was sending half a sentence). Typing at any point takes over.
   const sentByVoiceRef = useRef(false)
   const submittingRef = useRef(false)
   const voice = useVoiceInput({ value, onChange })
@@ -767,19 +767,19 @@ export function Composer({
       images = attachments.takeReady()
     })
     submittingRef.current = false
-    // No wave for a message (Josue, 23 Dec: "deposit 50 USD into earn" waved before anything ran). The wave plays when
+    // No wave for a message ("deposit 50 USD into earn" waved before anything ran). The wave plays when
     // an action is sent: its card's send button plays it (ActionMainButton `hold`), also when a typed "yes" presses it.
     void (images.length ? onSend(prompt, images) : onSend(prompt))
   }
   const attachDisabled = disabled
-  // One thin line while reading a chat (Josue, 23 Dec, as the Claude app does): it opens up on a tap, on typing, on
+  // One thin line while reading a chat (as the Claude app does): it opens up on a tap, on typing, on
   // dictation and with a file in it, and goes back once it is empty and left.
   const [focused, setFocused] = useState(false)
   // The mic's error label is long in some languages: the box opens to its two rows, so it never covers the placeholder.
   const thin =
     compact && !focused && !value && quotes.length === 0 && attachments.drafts.length === 0 && !voice.recording && !voice.error && !tooLong && !dragging
   // Once open the box stays open: it was going back to the line, with its words beside the buttons, each time the mic
-  // stopped (Josue, 24 Dec). It closes when the message is sent or cleared, or when it is left empty.
+  // stopped. It closes when the message is sent or cleared, or when it is left empty.
   const [opened, setOpened] = useState(false)
   const hadWordsRef = useRef(false)
   const mustOpen = quotes.length > 0 || attachments.drafts.length > 0 || voice.recording || Boolean(voice.error)
@@ -987,7 +987,7 @@ export function Composer({
 
 /**
  * Under the input, as the Claude app shows its folder and model: where the chat runs and who asks on the left, the
- * model that writes the answers and the day's messages left on the right (Josue, 23 Dec: the model name matters).
+ * model that writes the answers and the day's messages left on the right (the model name matters).
  */
 export function AskAIStatusRow({
   model,
@@ -1282,7 +1282,7 @@ export function AskAIThread({
           {/* Check-ins: opened from the sidebar's Check-ins row; its menu anchors here without a visible button. */}
           <AskAISettingsMenu hiddenTrigger />
         </div>
-        {/* Not on a phone, where it took the title's room (Josue, 24 Dec 2026). */}
+        {/* Not on a phone, where it took the title's room. */}
         <AskAIPositionChip className="ml-auto hidden shrink-0 md:inline-flex lg:hidden" />
         {onTogglePanel ? (
           <button
@@ -1341,7 +1341,7 @@ export function AskAIThread({
         >
           <div
             ref={contentRef}
-            // A new chat (Josue, 23 Dec, as ChatGPT's): on a phone the greeting sits in the middle of the room above
+            // A new chat (as ChatGPT's): on a phone the greeting sits in the middle of the room above
             // three starters and the input at the bottom; from 768px the greeting and the input sit together in the
             // middle of the page (its bottom padding matches the top row's 48px, so the pair centres on the page).
             className={cn("mx-auto flex w-full max-w-[48rem] flex-1 flex-col px-4", welcome ? "md:pb-12" : "pt-4")}

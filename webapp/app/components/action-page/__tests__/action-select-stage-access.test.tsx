@@ -62,7 +62,7 @@ describe("ActionSelectStage empty state access", () => {
 describe("ActionSelectStage before onboarding is finished", () => {
   afterEach(() => cleanup())
 
-  // Empty-states spec, state 3 (Josue, 2 Dec 2026): no notice above the list; one "Enter the testnet" main button.
+  // Empty-states spec, state 3: no notice above the list; one "Enter the testnet" main button.
   it("gives an unfinished setup one Enter the testnet button under the list, and still lists the wallet's assets", () => {
     renderPicker("needs-onboarding")
     expect(screen.queryByTestId("action-select-setup-notice")).toBeNull()

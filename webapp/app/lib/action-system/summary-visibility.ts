@@ -9,7 +9,7 @@
 
 /** The fewest lines shown. */
 export const SUMMARY_MIN_SHOWN = 2
-/** The fewest hidden lines worth a "Show more" toggle: only a truly long list folds (Josue 12-15, #34). */
+/** The fewest hidden lines worth a "Show more" toggle: only a truly long list folds (#34). */
 export const SUMMARY_MIN_COLLAPSED = 8
 
 export type SummaryVisibility<T> = { shown: T[]; hidden: T[]; toggle: boolean }

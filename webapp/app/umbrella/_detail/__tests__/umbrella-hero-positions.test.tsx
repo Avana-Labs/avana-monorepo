@@ -70,7 +70,7 @@ function renderUmbrella(
   }
 }
 
-// Empty-states spec, section 5 (Josue, 2 Dec 2026): Umbrella's "Your Umbrella" stats and positions table.
+// Empty-states spec, section 5: Umbrella's "Your Umbrella" stats and positions table.
 describe("Umbrella values", () => {
   it("replaces a guest's stats and positions with one line, never $0.00 or no positions yet", () => {
     const { hero, positions } = renderUmbrella(
@@ -202,7 +202,7 @@ describe("Umbrella cooldown tag", () => {
     expect(within(positions).getAllByText("Ready to unstake").length).toBeGreaterThan(0)
   })
 
-  it("tags the reserve Cooldown while the cooldown runs, with no In cooldown column (Josue, 23 Dec)", () => {
+  it("tags the reserve Cooldown while the cooldown runs, with no In cooldown column", () => {
     const { positions } = renderUmbrella([entry({ position: inCooldown(1_500n) })])
     expect(within(positions).queryAllByText("Ready to unstake")).toHaveLength(0)
     // The table row's tag and the phone card's tag.

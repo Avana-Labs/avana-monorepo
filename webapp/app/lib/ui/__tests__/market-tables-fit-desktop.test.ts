@@ -10,7 +10,7 @@ import {
 } from "@/app/lib/ui/table-row-hover"
 
 /**
- * Desktop has room: a market list never scrolls sideways or shows scroll arrows there (Josue, 22 Dec 2026). Reads each
+ * Desktop has room: a market list never scrolls sideways or shows scroll arrows there. Reads each
  * table's real column list from its file, so widening a column (say, for a long asset name) can't quietly push the
  * table past its row.
  */
@@ -53,7 +53,7 @@ describe("market tables on desktop", () => {
       expect(layout.fit.minWidths.lg).toBeLessThanOrEqual(MARKET_TABLE_TIER_PX.lg)
     })
 
-    // Measured from the page, the columns moved each time a number arrived (Josue, 24 Dec): they are known up front.
+    // Measured from the page, the columns moved each time a number arrived: they are known up front.
     it(`${name} states each column's widest content, so its columns never move while it loads`, () => {
       const columns = columnsOf(table)
       const figures = Object.entries(columns).filter(([, column]) => !["index", "action", "actionMore"].includes(column.kind))

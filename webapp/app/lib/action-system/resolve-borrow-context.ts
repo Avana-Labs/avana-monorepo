@@ -317,7 +317,7 @@ export function borrowSelectItemsForMarket(
   for (const asset of assets) symbolCount.set(asset.symbol, (symbolCount.get(asset.symbol) ?? 0) + 1)
   return assets.map((asset) => {
     // The asset's OWN available liquidity, under the rate. Every action's picker reads the same two lines: the APY,
-    // then the liquidity (Josue, 23 Dec): no green premium, no position room in its place.
+    // then the liquidity: no green premium, no position room in its place.
     const liquidityUsd = assetAvailableUsd(session.state, asset.id)
     const spokeId = session.state.assets[asset.id]?.spokeId ?? asset.id.split(":")[0]
     const spokeName =
@@ -375,7 +375,7 @@ export function claimSelectItemsForWallet(session: BorrowContextSession, walletI
         // Both tokens and the venue, as every other LP list: one token's logo and name read as a single-token position.
         sublabel: market ? formatBorrowMarketContext({ venue: market.display.venue, feeTier: market.display.feeTier }) : undefined,
         pairSymbols: visuals.length >= 2 ? ([visuals[0]!.symbol, visuals[1]!.symbol] as [string, string]) : undefined,
-        // The figure alone, as Pledge's list (Josue, 24 Dec 2026): the page's title already says what it is.
+        // The figure alone, as Pledge's list: the page's title already says what it is.
         trailingLabel: formatActionUsd(claimableUsd),
         claimableUsd,
         marketId: position.marketId,

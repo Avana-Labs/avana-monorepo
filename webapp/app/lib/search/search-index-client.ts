@@ -4,8 +4,7 @@ import type { SearchIndex } from "./search-index-server"
 
 /**
  * One read of the search index per network, shared: it starts when the pointer or the focus reaches the search trigger
- * (`prefetchSearchIndex`), so the search box opens on its results with no "Loading results" step (Josue, 23 Dec: "this
- * should never happen. ever").
+ * (`prefetchSearchIndex`), so the search box opens on its results with no "Loading results" step.
  */
 let cache: { key: string; promise: Promise<SearchIndex | null>; value?: SearchIndex } | null = null
 

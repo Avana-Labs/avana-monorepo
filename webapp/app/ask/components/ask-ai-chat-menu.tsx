@@ -83,7 +83,7 @@ function Entry({
 }
 
 /**
- * A chat's "…" menu (Josue, 24 Dec, after ChatGPT's): the same one on the chat's row in the list and beside the open
+ * A chat's "…" menu (after ChatGPT's): the same one on the chat's row in the list and beside the open
  * chat's title. P, R and A pick Pin, Rename and Archive while it is open.
  */
 export function AskAIChatMenu({

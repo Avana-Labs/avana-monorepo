@@ -103,7 +103,7 @@ export function needsWrite(existing: { readonly updatedAt: number }, row: { read
 }
 
 /**
- * The price fields of a row whose sample may have failed to read the price (F-052, Josue's call: partial pricing). A
+ * The price fields of a row whose sample may have failed to read the price (F-052, partial pricing). A
  * good read writes the new price and drops any stale mark. A failed read keeps the row's last price, marked stale since
  * the first failure, so the pages show "Price unavailable" for that asset only; a row seen for the first time has no last
  * price and is written at 0, stale.

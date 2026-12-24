@@ -175,7 +175,7 @@ describe("ActionAmountCard", () => {
     expect(screen.queryByRole("status")).toBeNull()
   })
 
-  // Josue, 24 Dec: no letters on a pool's chip, switchable or not.
+  // No letters on a pool's chip, switchable or not.
   it("shows a pool as its two icons only", () => {
     const pool = { ...baseProps, assetLabel: "WETH / USDC", assetSymbol: "WETH", borrowSymbol: "USDC" }
     const { container, rerender } = render(<ActionAmountCard {...pool} />)

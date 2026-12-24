@@ -249,7 +249,7 @@ describe("Ask AI generated-turn lifecycle", () => {
       })
     })
 
-    // Tokens are tracked for cost only: no token limit is reported or enforced (Josue, 23 Dec 2026).
+    // Tokens are tracked for cost only: no token limit is reported or enforced.
     const quota = await t.withIdentity({ subject: ownerSubject }).query(api.askAI.quota, {})
     expect(quota).toMatchObject({ tokensUsed: 150 })
     expect(quota).not.toHaveProperty("tokenLimit")

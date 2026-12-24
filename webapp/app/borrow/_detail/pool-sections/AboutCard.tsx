@@ -41,7 +41,7 @@ const ORACLE_ROW_LABEL = "Oracle Router Address"
 const DESCRIPTION_CLAMP = 280
 
 /**
- * C28 (Josue, 7 Dec 2026): a phone folds any description longer than about four of its lines (15px on a 375px screen,
+ * C28: a phone folds any description longer than about four of its lines (15px on a 375px screen,
  * ~45 characters a line), templates included, behind the same Show more as desktop.
  */
 const PHONE_DESCRIPTION_CLAMP = 180

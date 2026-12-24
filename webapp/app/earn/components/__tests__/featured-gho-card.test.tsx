@@ -33,7 +33,7 @@ describe("Featured GHO card", () => {
     )
     expect(getByLabelText("GHO Savings")).toBeTruthy()
     expect(getByText("4.00%")).toBeTruthy()
-    // The APY alone: the green premium stays on the table's rows and the detail page (Josue, 23 Dec 2026).
+    // The APY alone: the green premium stays on the table's rows and the detail page.
     expect(queryByTestId("risk-premium-label")).toBeNull()
     expect(queryByText("+0.55%")).toBeNull()
     // The card's own button from lg; below it the pinned bottom bar's (the phone rule: no buttons in cards).

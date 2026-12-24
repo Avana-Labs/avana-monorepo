@@ -91,7 +91,7 @@ describe("BorrowPageHero", () => {
     ])
     // No network tag and no "pledged through Loop" line: the header's strip names the network.
     expect(screen.queryByText(/pledged through Loop/)).not.toBeInTheDocument()
-    // Each Trending pool reads on two lines (C9): the pair, then "<LTV> LTV · <APY> APY" (Josue, 24 Dec: no "Max", no
+    // Each Trending pool reads on two lines (C9): the pair, then "<LTV> LTV · <APY> APY" (no "Max", no
     // "Fee"; it is a liquidity pool), the fee APY's full name being the APY's tooltip.
     const pair = screen.getByText("WETH / USDC")
     const secondLine = pair.nextElementSibling as HTMLElement

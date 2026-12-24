@@ -109,7 +109,7 @@ export function PhoneFigureHeader({ primary, secondary }: { primary: ReactNode; 
 export type PhoneFigureOption<K extends string> = { id: K; label: string }
 
 /**
- * A phone table's switchable figure (C41/C42, Josue 7 Dec 2026): on a phone each list keeps `#`, the asset and one
+ * A phone table's switchable figure (C41/C42): on a phone each list keeps `#`, the asset and one
  * figure, and the figure's header is a small menu (the app's dropdown, C47) that switches the figure for every row at once.
  * From sm the table's own header shows instead (`desktop`). Labels are passed translated: one wider than its figures
  * ("Gebühren-APY") reads whole over the free end of the asset's header beside it, up to 11rem.
@@ -153,7 +153,7 @@ export function PhoneFigureMenu<K extends string>({
 }
 
 /**
- * The header of a detail or Portfolio table's phone figure column (C49, Josue 7 Dec 2026): phones only, the figure
+ * The header of a detail or Portfolio table's phone figure column (C49): phones only, the figure
  * menu right-aligned at the strip's end. Put it right after the name's header; `PhoneFigureColumnCell` fills the rows.
  */
 export function PhoneFigureColumnHeader<K extends string>({
@@ -356,7 +356,7 @@ export function HoverActionGroup({
 }) {
   // Always visible on desktop, but faded at rest (both chips share the muted
   // fill) so the row stays calm; hovering (or keyboard focus) fades them to full
-  // opacity while the primary chip morphs to the brand fill. Kept as designed (Josue, 23 Dec: revert the T13 change).
+  // opacity while the primary chip morphs to the brand fill. Kept as designed (revert the T13 change).
   return (
     <div
       className={cn(

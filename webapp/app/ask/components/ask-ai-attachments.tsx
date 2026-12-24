@@ -22,7 +22,7 @@ const ENCODE_QUALITY = 0.85
 /** The words shown for each problem: plain, and translated (all 13 locales). The server refuses with the same words. */
 export const ASK_AI_IMAGE_ERRORS = {
   type: "File type not supported",
-  // OpenAI's limits (Josue, 23 Dec 2026): 50 MB a file, and 50 MB for all of one message's files.
+  // OpenAI's limits: 50 MB a file, and 50 MB for all of one message's files.
   size: "Files up to 50 MB each",
   total: "Up to 50 MB of files per message",
   upload: "Upload failed. Remove it and try again.",
@@ -290,7 +290,7 @@ export function useAskAIImageAttachments() {
 
 export type AskAIImageAttachments = ReturnType<typeof useAskAIImageAttachments>
 
-/** The + at the composer's left, larger than the mic on its right (Josue, 24 Dec); it opens the file picker. */
+/** The + at the composer's left, larger than the mic on its right; it opens the file picker. */
 export function AskAIAttachButton({ onFiles, disabled }: { onFiles: (files: File[]) => void; disabled?: boolean }) {
   const { t } = useTranslation()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -344,7 +344,7 @@ export function AskAIImageTray({ attachments }: { attachments: AskAIImageAttachm
               <li
                 key={draft.id}
                 className={cn(
-                  // Thumbnails in a row over the text, as the Claude app's input shows them (Josue, 23 Dec F22).
+                  // Thumbnails in a row over the text, as the Claude app's input shows them.
                   "relative h-16 shrink-0 overflow-hidden rounded-xl border bg-muted",
                   draft.kind === "file" ? "flex w-44 items-center gap-2 pl-3 pr-7" : "w-24 md:w-28",
                   draft.status === "failed" ? "border-destructive" : "border-border/60",

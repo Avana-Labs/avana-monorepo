@@ -49,7 +49,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-// Josue (2 Dec 2026): a daily wallet snapshot in Convex feeds Portfolio 2's chart on a chain.
+// A daily wallet snapshot in Convex feeds Portfolio 2's chart on a chain.
 describe("usePortfolioHistory on a chain", () => {
   it("records today's figures once every one has loaded and settled, and once a day only", async () => {
     const { unmount } = renderHook(() => usePortfolioHistory(WALLET, figures, label))
@@ -69,7 +69,7 @@ describe("usePortfolioHistory on a chain", () => {
     expect(state.record).toHaveBeenCalledTimes(1)
   })
 
-  // Josue (22 Dec): the hero's Pledged and Staked follow the hover, so each point keeps them; the stored rows carry them back.
+  // The hero's Pledged and Staked follow the hover, so each point keeps them; the stored rows carry them back.
   it("sends pledged and staked with the point, and reads them back as the summary's extras", async () => {
     const day = Date.UTC(2026, 11, 1)
     state.rows = [{ day, netValueUsd: 900, suppliedUsd: 300, borrowedUsd: 50, lowestHealthFactor: 2, pledgedUsd: 70, stakedUsd: 20 }]
@@ -128,7 +128,7 @@ describe("usePortfolioHistory on a chain", () => {
   })
 })
 
-// Josue (2 Dec 2026): Portfolio 2 in Sandbox is fully filled; never the "History appears here" note.
+// Portfolio 2 in Sandbox is fully filled; never the "History appears here" note.
 describe("usePortfolioHistory in Sandbox", () => {
   it("waits for the figures, then draws a seeded year ending on them and keeps it for the session", async () => {
     state.sandbox = true

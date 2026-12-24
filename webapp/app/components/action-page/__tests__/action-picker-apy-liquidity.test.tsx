@@ -71,7 +71,7 @@ function trailing(container: HTMLElement) {
   })
 }
 
-// Josue, 24 Dec 2026: Deposit lists what the wallet holds (its amount over its value, the largest first), as pro.aave.com
+// Deposit lists what the wallet holds (its amount over its value, the largest first), as pro.aave.com
 // does; Borrow, where nothing is held yet, keeps the APY over "$X liquidity" (23 Dec), with no green premium beside it.
 describe("action pickers: what you hold, or the APY over the liquidity", () => {
   it("Deposit lists only what the wallet holds, its amount over its value, the largest first", () => {

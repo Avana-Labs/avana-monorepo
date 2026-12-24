@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils"
 
 // The ⋯ menu's look, shared by the tables' rows (row-more-menu-panel.tsx) and Ask AI's chats (ask-ai-chat-menu.tsx).
 
-/** Aave's row menu (Josue): the page's own surface, a hairline border, a faint shadow; it grows out of the ⋯ button. */
+/** Aave's row menu: the page's own surface, a hairline border, a faint shadow; it grows out of the ⋯ button. */
 export const ROW_MENU_PANEL = cn(MENU_SURFACE, "menu-morph z-50 min-w-[200px] overflow-hidden p-1")
 /** A quiet row: a thin grey icon and a grey name, both darker on a soft fill when pointed at. */
 export const ROW_MENU_ITEM =

@@ -151,7 +151,7 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
       expect(row.textContent).toBe(`${name}${caption}${row.lastElementChild?.textContent ?? ""}`)
     }
     // A name or caption too long for the rail ends in an ellipsis rather than clip the rate beside it (23 Dec review,
-    // DE "34,8…"): names truncate to one line (Josue, 22 Dec).
+    // DE "34,8…"): names truncate to one line.
   })
 
   // S7-20
@@ -171,7 +171,7 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     expect(rows.map((row) => row.querySelector("[data-hot-market-change]") !== null)).toEqual([false, true])
   })
 
-  // Josue, 24 Dec: the same columns as Activity beside it: the icon (a pair's stacked), the words, the graph, the figure.
+  // The same columns as Activity beside it: the icon (a pair's stacked), the words, the graph, the figure.
   it("lays its rows out in Activity's columns, loading or loaded", () => {
     const classes = (element: Element | null | undefined) => element?.getAttribute("class")?.split(/\s+/) ?? []
     state.result = {
@@ -221,7 +221,7 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     expect(captions[3]?.textContent).toMatch(/^Deposit APY · \$3,000(\.00)?$/)
   })
 
-  // Josue, 24 Dec: the only green in a row is its change; no "+X%" after a Deposit APY, so the trend is longer.
+  // The only green in a row is its change; no "+X%" after a Deposit APY, so the trend is longer.
   it("names a Deposit APY with no green premium after it", () => {
     state.result = { markets: [{ ...market("usdg", 2.78), name: "USDG", priceUsd: 1 }], loading: false }
     render(<HotMarketsCard />)
@@ -230,7 +230,7 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     expect(row.querySelector("[data-hot-market-caption]")?.textContent).toMatch(/^Deposit APY/)
   })
 
-  // UX22 (Josue, 5 Dec): titled For you, in the foreground colour.
+  // UX22: titled For you, in the foreground colour.
   it("is a flat section: a section title over its rows, with no card or border around it", () => {
     state.result = { markets: [market("usdc", 5.22)], loading: false }
     render(<HotMarketsCard />)
@@ -242,7 +242,7 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     expect(title.className).toContain("md:text-[18px]") // C22: the section title, a notch over its rows
   })
 
-  // 23 Dec (Josue): on a phone a small title with Loop Featured's arrows sits over the rows and they go one at a time,
+  // 23 Dec: on a phone a small title with Loop Featured's arrows sits over the rows and they go one at a time,
   // one at a time; from md the arrows go and the rows stack in the gray panel as before.
   it("gives the title phone-only arrows over one row at a time, loading or not, and stacks the rows from md", () => {
     const classes = (element: Element | null | undefined) => element?.getAttribute("class")?.split(/\s+/) ?? []

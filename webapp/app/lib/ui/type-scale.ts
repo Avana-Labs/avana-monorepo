@@ -28,13 +28,13 @@ export const PAGE_TITLE_CLASS = "text-[22px] font-medium leading-none tracking-[
 
 /**
  * Earn's, Borrow's and Loop's title: shown on a phone above the hero's three figures, as Umbrella's and Rewards' titles
- * are (Josue, 23 Dec 2026); from md the hero's own layout names the page, so the title is for screen readers only.
+ * are; from md the hero's own layout names the page, so the title is for screen readers only.
  */
 export const PHONE_PAGE_TITLE_CLASS = `${PAGE_TITLE_CLASS} mb-4 md:sr-only`
 
 /**
  * The grey card a figure sits in: Rewards' Redeemable AVA and Total earned cards, and the Earn, Borrow, Loop and
- * Umbrella heroes' three figures on a phone (Josue, 23 Dec 2026). No border, the card fill, 16px inside.
+ * Umbrella heroes' three figures on a phone. No border, the card fill, 16px inside.
  */
 export const STAT_CARD_CLASS = "rounded-radius-md border-0 bg-card px-4 py-4 dark:bg-white/[0.04]"
 
@@ -46,13 +46,13 @@ export const HERO_LABEL_CLASS = "text-[14px] font-normal leading-5 text-muted-fo
 
 /**
  * A section's title (About, Protocol parameters, Transactions, Trending, For you, Tokens, Pools): 17px, 18px from md,
- * normal weight, in the foreground colour. C22 (Josue, 7 Dec 2026): one notch over the 15/16px paragraphs under it, so
+ * normal weight, in the foreground colour. C22: one notch over the 15/16px paragraphs under it, so
  * a title reads as a title on every page (detail pages, Portfolio, Umbrella, Rewards), phones and desktop alike.
  */
 export const SECTION_TITLE_CLASS = "text-[17px] font-normal text-foreground md:text-[18px]"
 
 /**
- * A Portfolio rail section's title (For you, Recent activities): the section title itself (UX22, Josue 5 Dec:
+ * A Portfolio rail section's title (For you, Recent activities): the section title itself (UX22:
  * no title of their own; V27's gray is gone).
  */
 export const RAIL_TITLE_CLASS = SECTION_TITLE_CLASS
@@ -70,7 +70,7 @@ export const TAB_CLASS = "text-[17px] font-normal md:text-[18px]"
 export const TAB_LIST_CLASS = "w-max min-w-full gap-6 px-2 sm:gap-7 sm:px-0"
 
 /**
- * C24 (Josue, 7 Dec 2026): on a phone a page's section tab strip (Portfolio's Wallet / Earn / Borrow / Loop, Rewards')
+ * C24: on a phone a page's section tab strip (Portfolio's Wallet / Earn / Borrow / Loop, Rewards')
  * fills its row: equal columns with centred labels, the chosen tab's underline across its whole column. Added to the
  * strip's own classes; from sm up the tabs keep their own widths.
  */

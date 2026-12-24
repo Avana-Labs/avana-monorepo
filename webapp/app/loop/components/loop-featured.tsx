@@ -45,7 +45,7 @@ function graphOf(values: readonly number[]) {
   return { path, points: scaled }
 }
 
-/** Every Featured card's line is Avana cyan (Josue, 23 Dec). */
+/** Every Featured card's line is Avana cyan. */
 function strokeOf(_index: number, _netApyPct: number) {
   return "hsl(var(--brand))"
 }

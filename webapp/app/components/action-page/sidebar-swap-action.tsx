@@ -26,7 +26,7 @@ export function swapPrefill(symbols: readonly (string | null | undefined)[]): { 
 }
 
 /**
- * The Swap tab of a detail page's action panel (Josue: the action stays alone, so a swap is a tab, never a link under
+ * The Swap tab of a detail page's action panel (the action stays alone, so a swap is a tab, never a link under
  * the card): the Swap page's form, prefilled with the page's tokens.
  */
 export function SidebarSwapAction({

@@ -31,7 +31,7 @@ export type TestnetFunding =
 export const TESTNET_FUNDING_STORAGE_KEY = "avana.testnet-funding"
 export const TESTNET_GRANT_URL = "/api/faucet/grant"
 /**
- * The faucet networks onboarding asks for: the testnet is Sandbox and Ethereum Sepolia (Josue, 2 Dec 2026). The faucet
+ * The faucet networks onboarding asks for: the testnet is Sandbox and Ethereum Sepolia. The faucet
  * may still serve Base Sepolia, whose grant the app no longer requests.
  */
 export const TESTNET_GRANT_CHAINS: readonly string[] = ["ethereum"]
@@ -176,8 +176,7 @@ const BUSY_ASKS = 4
 const BUSY_WAIT_MS = 5_000
 
 /**
- * The waits before a grant that stopped short is asked again: at once, then further and further apart (Josue, 24 Dec
- * 2026: missing LPs are retried in the background, never a page about them). About five minutes in all; the faucet
+ * The waits before a grant that stopped short is asked again: at once, then further and further apart (missing LPs are retried in the background, never a page about them). About five minutes in all; the faucet
  * sends only what has not arrived, and takes five asks a minute from a wallet.
  */
 export const RETRY_WAITS_MS: readonly number[] = [0, 10_000, 20_000, 40_000, 60_000, 60_000, 60_000, 60_000]

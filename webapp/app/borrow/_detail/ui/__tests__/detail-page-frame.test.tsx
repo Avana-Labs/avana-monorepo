@@ -240,7 +240,7 @@ describe("detail round links on phones", () => {
   }
   const classes = (element: Element | null) => element?.className.split(" ") ?? []
 
-  // C20 (Josue, 7 Dec 2026): website, X and share are a desktop thing; phones and tablets show none, on any detail page.
+  // C20: website, X and share are a desktop thing; phones and tablets show none, on any detail page.
   it.each([
     ["/borrow/collateral/weth-usdt", "borrow-pool-detail-skeleton"],
     ["/earn/assets/gho", "lend-market-detail-skeleton"],
@@ -302,7 +302,7 @@ describe("detail phone action bar", () => {
     expect(shell.innerHTML).toBe(page.innerHTML)
   })
 
-  // C23 (Josue, 7 Dec 2026): never three or four buttons on a phone. The main action stays in brand on the left; two or
+  // C23: never three or four buttons on a phone. The main action stays in brand on the left; two or
   // more other actions (Loop's Deleverage and Close, the pool's Remove, Collect and Increase) go behind Manage.
   it("keeps two buttons, the rest in the Manage sheet, the pool's Increase among them", async () => {
     const onIncrease = vi.fn()

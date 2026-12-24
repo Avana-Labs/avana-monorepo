@@ -167,7 +167,7 @@ describe("Ask AI turn lifecycle", () => {
     expect(queue.at(-1)?.promptMessageId).toBe("failed-74")
   })
 
-  test("a chat has no length cap: a 501st message is taken (Josue, 23 Dec 2026)", async () => {
+  test("a chat has no length cap: a 501st message is taken", async () => {
     const t = askAITest()
     const owner = t.withIdentity({ subject: "ask-guest:owner" })
     const thread = await owner.mutation(api.askAI.create, {})

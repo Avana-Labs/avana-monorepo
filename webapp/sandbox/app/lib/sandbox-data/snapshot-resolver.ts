@@ -172,8 +172,7 @@ function loadGlobals() {
     return {
       ...raw,
       "markets.listMarketSnapshots": ledgerListRows(raw["markets.listMarketSnapshots"] ?? [], deltas),
-      // Each Loop market carries its Loop Spoke's utilization (borrowed ÷ draw cap), the Loop list's Utilization column
-      // (Josue, 22 Dec), the same figure as its Spoke's row in the Hub asset's Spoke distribution.
+      // Each Loop market carries its Loop Spoke's utilization (borrowed ÷ draw cap), the Loop list's Utilization column, the same figure as its Spoke's row in the Hub asset's Spoke distribution.
       "markets.listMultiplyMarketSnapshots": (raw["markets.listMultiplyMarketSnapshots"] ?? []).map((row: any) => {
         const loop = ledger.loops.get(row?.slug)
         const spoke = loop && ledger.loopSpokes.get(loop.hubSlug)?.find((line) => line.spokeKey === loop.spokeKey)

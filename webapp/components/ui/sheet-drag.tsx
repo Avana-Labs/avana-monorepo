@@ -8,7 +8,7 @@ const SHEET_MAX_WIDTH = 768
 
 /**
  * The expanded sheet's height: the screen below the site header, with a small gap so its rounded top still shows
- * (Josue, 23 Dec: dragged all the way up, a sheet stops under the phone header instead of covering it).
+ * (dragged all the way up, a sheet stops under the phone header instead of covering it).
  */
 function fullHeight(): number {
   const header = document.querySelector("[data-site-header]")
@@ -32,8 +32,7 @@ const VIEW_EASE_WINDOW_MS = 500
  * inside it (the "⋯" sheet's Theme list and back) instead of jumping: the sheet is held at its old height for one
  * frame, then set to the new one, and the `height` transition runs between them. Only right after such a change
  * (`armed`), at rest (`idle`), on phones, and never for reduced motion. Content that arrives on its own (data, a
- * lazily loaded part) never eases: during the open slide a second, slower growth read as the sheet hesitating (Josue,
- * 23 Dec). Returns the cleanup.
+ * lazily loaded part) never eases: during the open slide a second, slower growth read as the sheet hesitating. Returns the cleanup.
  */
 function easeContentHeight(sheet: HTMLElement, idle: () => boolean, armed: () => boolean): () => void {
   const body = sheet.querySelector<HTMLElement>(":scope > .app-sheet-body")
@@ -149,7 +148,7 @@ type Snap = "rest" | "full"
 type DragState = { id: number; startY: number; startT: number; startH: number; startSnap: Snap; lastY: number; lastT: number; v: number }
 
 /**
- * A bottom sheet's drag (Josue, 23 Dec, after Claude's own sheets): it opens at its rest height (60% of the screen at
+ * A bottom sheet's drag (after Claude's own sheets): it opens at its rest height (60% of the screen at
  * most), the grabber drags it up to the full screen and back down, and down past its rest height it closes. A flick
  * counts as well as a long drag; a release in between snaps to the nearer height. Spread `handleProps` on the grabber
  * and `style` on the sheet; set `sheetRef.current` to the sheet element. `expandable: false` keeps drag-down

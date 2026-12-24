@@ -100,7 +100,7 @@ const summaryLabels = () =>
 // the chart, For you and the tabs moved 36px down a phone (a 0.02 layout shift on every first visit).
 describe("the Portfolio summary while the figures load", () => {
   it("shows only the chart's lines, the same three rows from the first paint to the settled figures", () => {
-    // Josue, 22 Dec 2026: the summary lists what the chart draws (Net value is the balance above it), nothing more.
+    // The summary lists what the chart draws (Net value is the balance above it), nothing more.
     const starter = { ...ZERO, suppliedUsd: 300_000, borrowedUsd: 125_000, lowestHealthFactor: 1.74 }
     const settled = summaryRows(starter).map((row) => row.label)
     expect(settled).toEqual(["Deposited", "Borrowed", "Health"])

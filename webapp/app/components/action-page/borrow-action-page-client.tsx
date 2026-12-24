@@ -218,7 +218,7 @@ export function BorrowActionPageClient({
   layout?: "default" | "home"
   /**
    * An Ask AI card: a Borrow with nothing pledged opens on an LP from the wallet and pledges it in the borrow's own
-   * batch, as Trade does, instead of an empty card whose picker leaves the chat for the Pledge page (Josue, 21 Dec).
+   * batch, as Trade does, instead of an empty card whose picker leaves the chat for the Pledge page.
    */
   pledgeInPlace?: boolean
   initialAssetId?: string
@@ -878,7 +878,7 @@ export function BorrowActionPageClient({
   const poolHref = usePoolVenueHref(marketId, lpSource === "venue" && lpMissing)
   const venueHref =
     lpSource === "venue-pools" ? venuePoolsPageHref(session.state.markets[marketId]?.display.venue) : poolHref
-  // C44 (Josue 7 Dec 2026): the mainnet button names its DEX and carries its logo ("Add on Uniswap"); the Sandbox's
+  // C44: the mainnet button names its DEX and carries its logo ("Add on Uniswap"); the Sandbox's
   // turns the wallet's tokens into this pool's LP in place (`session.getLp`, the engine's recordLpMint).
   const lpDex = useMemo(
     () => dexLinksFor({ venue: session.state.markets[marketId]?.display.venue, chainLabel: "", realNetwork: false }),
@@ -1958,7 +1958,7 @@ export function BorrowActionPageClient({
       ? (activePool.collateralUsd ?? 0) <= 0 && (activePool.borrowPowerUsd ?? 0) <= 0
       : borrowAccounts.loaded && !isHomeZeroState && picker?.defaultId == null)
   // Uniswap's two boxes: the collateral card is the first (bordered) box, so the amount under it is the gray one.
-  // Repay reads "what you repay, then from which collateral" (Josue, 22 Dec): its amount leads and the collateral sits
+  // Repay reads "what you repay, then from which collateral": its amount leads and the collateral sits
   // under it, so Borrow and Repay no longer look the same with only the words changed.
   const amountVariantUnderCollateral = showCollateralContextBar && kind !== "repay" ? "inset" : "raised"
   const useSupplyWorkspace =

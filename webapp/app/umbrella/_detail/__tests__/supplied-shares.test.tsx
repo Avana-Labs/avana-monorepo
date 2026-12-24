@@ -20,7 +20,7 @@ const gho = (idle: bigint) =>
     position: { idle, maxDeposit: 10n ** 24n },
   }) as never
 
-// Josue, 2 Dec 2026: the "Supplied, not staked" card leaves the action column for the page body, by the stake summary.
+// The "Supplied, not staked" card leaves the action column for the page body, by the stake summary.
 describe("Umbrella's Supplied, not staked card", () => {
   it("renders in the page body when the wallet holds GHO supplied but not staked, with Withdraw and Stake", () => {
     render(<UmbrellaSuppliedShares entries={[gho(5n * 10n ** 18n)]} />)

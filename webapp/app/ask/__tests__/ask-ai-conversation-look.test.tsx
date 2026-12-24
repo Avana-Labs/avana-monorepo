@@ -4,7 +4,7 @@ import { useState } from "react"
 import type { ThreadMessage } from "@assistant-ui/react"
 
 /**
- * The conversation as the Claude app shows one (Josue, 23 Dec F22): quotes picked from an answer go first in the
+ * The conversation as the Claude app shows one: quotes picked from an answer go first in the
  * question, the bubble shows them muted behind a rule, a long question folds under "Show more", and images sit in a
  * row over the bubble.
  */

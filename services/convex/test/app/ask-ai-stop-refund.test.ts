@@ -128,7 +128,7 @@ test("a chat reads its own streams only, whatever stream id it is asked for", as
   expect(JSON.stringify(await read(other, theirs))).toContain("Private")
 })
 
-// Josue, 24 Dec: Stop must stop the spending too. The run asks this twice a second until its first word.
+// Stop must stop the spending too. The run asks this twice a second until its first word.
 test("a run learns within one question that it was stopped, replaced, or may go on", async () => {
   const { t, owner, turnId, stop } = await runningTurn()
   const running = (attempt: number) => t.query(internal.askAI.turnIsRunning, { turnId, attempt })

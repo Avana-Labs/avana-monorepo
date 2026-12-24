@@ -144,7 +144,7 @@ describe("Umbrella's type scale", () => {
     expect(cell).toEqual(expect.arrayContaining(["border-border", "[&:nth-child(n+2)]:border-l", "first:pl-0"]))
   })
 
-  // Josue, 23 Dec 2026: a phone's three figures sit on one line under short labels, centred in three columns, inside
+  // A phone's three figures sit on one line under short labels, centred in three columns, inside
   // Rewards' grey card (C27 had left the phone without one), as the Earn, Borrow and Loop heroes do; the weighted APY is
   // on each position.
   it("gives a phone Net value, Cooldown and Ready on one line, in the grey card", () => {
@@ -310,7 +310,7 @@ describe("Umbrella's type scale", () => {
   })
 })
 
-// Josue, 24 Dec 2026: only the switch in the header names the network on Umbrella, so its title has no network chip; and
+// Only the switch in the header names the network on Umbrella, so its title has no network chip; and
 // at 1024 its four stat labels show whole ("Ready to unst…" was cut with 16px cell padding).
 describe("Umbrella's title row and stat labels on desktop", () => {
   it("shows no network chip beside the title", () => {

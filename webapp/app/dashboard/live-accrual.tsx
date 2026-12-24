@@ -180,7 +180,7 @@ const TODAY_DIGITS = 2
 
 /**
  * What a position has earned since midnight, counting up live: the line under Portfolio's Earned figure, as the 24h
- * change sits under a token's Value (Josue, 22 Dec). `ratePerYearUsd` = supplied × APY. Never more than the position's
+ * change sits under a token's Value. `ratePerYearUsd` = supplied × APY. Never more than the position's
  * whole interest (`totalUsd`, as of when it arrived): a deposit made this morning has earned only since then.
  */
 export function LiveEarnedTodayUsd({

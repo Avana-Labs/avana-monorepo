@@ -304,7 +304,7 @@ describe("borrowTabTotals", () => {
     expect(totals.collateralUsd).toBe(18_240)
   })
 
-  it("shows no second line under Total debt (Josue, 22 Dec)", () => {
+  it("shows no second line under Total debt", () => {
     render(
       <DisplayPreferencesProvider>
         <BorrowTab groups={groups()} loaded />

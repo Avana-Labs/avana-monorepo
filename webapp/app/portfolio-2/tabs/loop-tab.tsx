@@ -190,7 +190,7 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
           </section>
         ) : (
           // One table per kind of loop, in the Loop page's order (Stable, Blue-chip, Smart), so a wallet sees at a
-          // glance which kind it holds little of (Josue, 22 Dec).
+          // glance which kind it holds little of.
           loopKindGroups(rows).map((group) => (
             <section key={group.category} data-testid={`portfolio2-loop-group-${group.category}`}>
               <ListHeading

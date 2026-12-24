@@ -227,7 +227,7 @@ function AvailableToPledge({ pools }: { pools: readonly UnpledgedPool[] }) {
 
 function BorrowSpokeGroup({ group }: { group: BorrowSpokeGroup }) {
   const { t } = useTranslation()
-  // Always open, no status pill or fold chevron (Josue, 21 Dec): only each row's chevron opens its card.
+  // Always open, no status pill or fold chevron: only each row's chevron opens its card.
   const phone = useIsPhone()
   // Each row's range, so a pool reads as the Wallet tab's Pools name it ("v3 · Full range").
   const bands = useBandMarkets(group.accounts.length > 0)
@@ -296,7 +296,7 @@ function BorrowAccountRow({
   })
   const hasDebt = block.borrowedUsd > 0
   const interest = debtInterest(block.debts)
-  // The debt counts up live at its borrow APR, and under it what today has added (Josue, 22 Dec: as Earn's Earned).
+  // The debt counts up live at its borrow APR, and under it what today has added (as Earn's Earned).
   const liveDebt = hasDebt && showDollarAmounts && interest.perYearUsd > 0
   const debtValue = liveDebt ? <LiveDebtUsd debtUsd={block.borrowedUsd} perYearUsd={interest.perYearUsd} /> : null
   const debtCaption = liveDebt ? <DebtToday perYearUsd={interest.perYearUsd} accruedUsd={interest.accruedUsd} /> : undefined

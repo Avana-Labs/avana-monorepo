@@ -77,7 +77,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-/** A label and at most one short hint line, each cut to one line: a row never stacks 3 lines (Josue's rule). */
+/** A label and at most one short hint line, each cut to one line: a row never stacks 3 lines . */
 function Row({ label, hint, htmlFor, children }: { label: string; hint?: string; htmlFor?: string; children: ReactNode }) {
   return (
     <div className="flex min-h-9 items-center justify-between gap-3 px-3 py-1">
@@ -324,7 +324,7 @@ function VersionLine() {
 
 /**
  * The Settings sections (Account, Transactions, Alerts, Resources; Ask AI keeps its own in its page's panel) and the
- * version line, as the desktop gear panel shows them. `slim` is the phone "⋯" sheet's Settings (Josue, 23 Dec):
+ * version line, as the desktop gear panel shows them. `slim` is the phone "⋯" sheet's Settings:
  * Currency sits on the sheet itself and Resources under the ☰ menu's pages.
  */
 export function SettingsSections({ slim = false }: { slim?: boolean }) {
@@ -338,7 +338,7 @@ export function SettingsSections({ slim = false }: { slim?: boolean }) {
       <PriceFreshnessNotice className="px-3 py-2" />
       <Section title={t("Account")}>
         <DisplayNameRow />
-        {/* The header's own dropdown, with each currency's flag (Josue, 22 Dec: not a browser select). Appearance is gone:
+        {/* The header's own dropdown, with each currency's flag (not a browser select). Appearance is gone:
             the header's theme button already does it. */}
         {slim ? null : (
           <Row label={t("Currency")} htmlFor={currencyId}>

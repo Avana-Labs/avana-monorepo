@@ -673,7 +673,7 @@ export function SearchCommand({
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
-          // Opens as a plain dialog (Josue, 22 Dec: no growing-from-the-button animation on search).
+          // Opens as a plain dialog (no growing-from-the-button animation on search).
           className={SEARCH_MODAL_CLASS}
           // The header stays live under the scrim (globals.css `[data-search-dialog]`): one press on the bell, Settings
           // or the menu closes search and opens that panel (R5#4: the scrim took the press and only closed search).

@@ -22,7 +22,7 @@ export function useSlidingIndicator<T extends HTMLElement>(activeKey: unknown) {
   // The first placement lands without sliding; every move after it slides.
   const [settled, setSettled] = useState(false)
   // A move from a resize (the window, a breakpoint, a language) jumps; only a new active tab slides. Dragging the window
-  // narrower made the header's pill glide and bounce behind its tab (Josue, 23 Dec 2026).
+  // narrower made the header's pill glide and bounce behind its tab.
   const [jump, setJump] = useState(false)
 
   const measure = useCallback((fromResize: boolean) => {

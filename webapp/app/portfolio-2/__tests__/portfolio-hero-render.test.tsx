@@ -71,7 +71,7 @@ afterEach(() => {
 
 describe("Portfolio 2 hero", () => {
   // P18: the detail pages' hero chart (hover readout, axis labels, range pills), fed with the portfolio's lines.
-  // UX26 (Josue, 5 Dec): no Net APY tag beside the change.
+  // UX26: no Net APY tag beside the change.
   it("feeds the detail pages' chart the net value, ending on today's figure, with no Net APY beside its change", () => {
     const now = Date.now()
     renderHero({ ...EMPTY, netValue: [{ time: now - 2 * DAY, value: 1_000, label: "" }] })
@@ -84,7 +84,7 @@ describe("Portfolio 2 hero", () => {
   })
 
   // P24: this chart drops the value axis, the dates and the value pill; the ranges and the hover readout stay.
-  // Josue, 24 Dec: no line tabs under it; the summary beside it names the lines.
+  // No line tabs under it; the summary beside it names the lines.
   it("draws its chart without the value axis, the dates, the value pill or line tabs", () => {
     renderHero(EMPTY, { lowestHealthFactor: 1.95 })
     expect(chart.props?.showAxes).toBe(false)
@@ -114,7 +114,7 @@ describe("Portfolio 2 hero", () => {
     expect(feed.rangeData["1M"].map((entry) => entry.value)).toEqual([1_100, 1_100])
   })
 
-  // Josue (21 Dec 2026): a refresh painted $0.00, no greeting and a fake wave, then the wallet's figures. Until the
+  // A refresh painted $0.00, no greeting and a fake wave, then the wallet's figures. Until the
   // figures and the history are both in, every part of the hero is a calm skeleton; then all of it renders at once.
   it("shows one loading frame of calm skeletons until both the figures and the history are in", () => {
     for (const pending of [{ figuresPending: true }, { historyPending: true }]) {
@@ -137,7 +137,7 @@ describe("Portfolio 2 hero", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Good (morning|afternoon|evening)$/)
   })
 
-  // The greeting heads the page on its own line, over the named net value (Josue, 24 Dec). The balance under it is the stat figure, one notch over
+  // The greeting heads the page on its own line, over the named net value. The balance under it is the stat figure, one notch over
   // the tab figures' 20px (24px, C30).
   it("heads the page with the greeting, over the named balance at a stat figure's size", () => {
     renderHero(EMPTY)
@@ -148,7 +148,7 @@ describe("Portfolio 2 hero", () => {
   })
 
   // P31: the detail heroes' chart, read from the Borrow pool hero. With no axis it stays shorter than their 310px.
-  // UX13 (Josue, 5 Dec): a little taller than V33's 160px, now that it has the right of the column to itself.
+  // UX13: a little taller than V33's 160px, now that it has the right of the column to itself.
   it("draws a chart shorter than the detail heroes', a little taller than V33's", () => {
     const poolHero = readFileSync(resolve(__dirname, "../../borrow/_detail/pool-sections/PoolHero.tsx"), "utf8")
     expect(poolHero).toContain(`height={${DETAIL_HERO_CHART_HEIGHT}}`)
@@ -175,7 +175,7 @@ describe("Portfolio 2 hero", () => {
     return render(<DisplayPreferencesProvider>{aside}</DisplayPreferencesProvider>)
   }
 
-  // Josue, 22 Dec 2026: only the chart's lines (Supplied, Borrowed, Health); Net value is the balance above them.
+  // Only the chart's lines (Supplied, Borrowed, Health); Net value is the balance above them.
   it("lists only the chart's lines: Supplied, Borrowed and Health", () => {
     const view = renderSummary()
     const summary = view.getByTestId("portfolio2-hero-summary")
@@ -185,7 +185,7 @@ describe("Portfolio 2 hero", () => {
     expect(summary).not.toHaveTextContent("Available to borrow")
   })
 
-  // Josue, 24 Dec: the summary is the chart's legend, a dot in each line's colour before its name.
+  // The summary is the chart's legend, a dot in each line's colour before its name.
   it("marks each row with its line's colour", () => {
     const marks = [...renderSummary().container.querySelectorAll<HTMLElement>("dt [data-line-mark]")]
     expect(marks.map((mark) => mark.dataset.lineMark)).toEqual(["supplied", "borrowed", "healthFactor"])
@@ -208,16 +208,16 @@ describe("Portfolio 2's vertical rhythm", () => {
       '<PoolHero detail={detail} hideIdentity className="mb-12" />',
     )
     const client = read("../portfolio-2-client.tsx")
-    // Outside the grid, so nothing sits beside it and the hero and the rail start on the next line (Josue, 24 Dec).
+    // Outside the grid, so nothing sits beside it and the hero and the rail start on the next line.
     expect(client.indexOf("<PortfolioGreeting")).toBeLessThan(client.indexOf('<div className="grid gap-10'))
-    // 56px between the hero and the tabs, and no line (Josue, 24 Dec 2026).
+    // 56px between the hero and the tabs, and no line.
     expect(client).toContain('<div className="min-w-0 space-y-14 lg:col-start-1 lg:row-start-1">')
     expect(client).not.toContain("portfolio2-divider")
     // P14 retired the switch link: the page ends on Learn.
     expect(client).not.toContain("PortfolioSwitchLink")
   })
 
-  // Hot markets takes Activity's columns and icon size (Josue, 24 Dec).
+  // Hot markets takes Activity's columns and icon size.
   it("draws the rail beside the compact chart: Hot markets and Activity in the same rows", () => {
     expect(read("../portfolio-rail.tsx")).toContain('<HotMarketsCard panel />')
     expect(read("../activity-rail.tsx")).not.toContain("PANEL_SURFACE_CLASS")

@@ -65,7 +65,7 @@ const squareBox = (element: Element) => {
 
 afterEach(() => cleanup())
 
-// Josue, 3 Dec 2026 (C10): the Loop table's second pair icon drew a thin vertical line over the first.
+// C10: the Loop table's second pair icon drew a thin vertical line over the first.
 describe("overlapped pair icons", () => {
   it("draws the Loop table's second icon bare, with no ring, background or border", () => {
     const { container } = render(<ExploreLoopsMarketsTable rows={[row()]} pageSize={12} />)
@@ -94,7 +94,7 @@ describe("overlapped pair icons", () => {
   })
 })
 
-// Josue, 3 Dec 2026 (C11): CF leaves the table for the Collateral sub-line, which flips to the loop type on hover.
+// C11: CF leaves the table for the Collateral sub-line, which flips to the loop type on hover.
 describe("Loop markets table without a CF column", () => {
   const renderTable = (rows: LoopMarketRow[]) =>
     render(asViewer(<ExploreLoopsMarketsTable rows={rows} pageSize={12} />))

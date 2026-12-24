@@ -33,7 +33,7 @@ export function LoopHero({ metrics }: { metrics: LoopHeroMetrics }) {
   return (
     <section className="mb-4">
       {/* From md: Total Deposits on the left, the two averages on the right. No network tag: the header's strip names
-          the network (Josue, 23 Dec 2026). */}
+          the network. */}
       <div className="hidden w-full items-start justify-between gap-4 pb-4 md:flex">
         <div className="min-w-0 space-y-1.5">
           <p className={STAT_LABEL_CLASS}>{t("Total Deposits")}</p>
@@ -56,7 +56,7 @@ export function LoopHero({ metrics }: { metrics: LoopHeroMetrics }) {
 
       </div>
 
-      {/* Phones: the three figures on one line, each under a one-word label (Josue, 23 Dec 2026). */}
+      {/* Phones: the three figures on one line, each under a one-word label. */}
       <div className="pb-4 md:hidden">
         <PhoneHeroStats
           testId="loop-hero-phone-stats"

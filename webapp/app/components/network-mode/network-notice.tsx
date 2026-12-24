@@ -176,7 +176,7 @@ export function NetworkNoticeSlot({
   const leftOpen = useSyncExternalStore(subscribeWalletRequestLeftOpen, walletRequestLeftOpen, () => false)
   const walletNotice = leftOpen && connectAfterSwitch ? <OpenWalletRequestNotice /> : null
   if (!shown) return walletNotice
-  // A closed notice leaves its place empty from md up (Josue, 22 Dec): the strip fades out and the page stays where it
+  // A closed notice leaves its place empty from md up: the strip fades out and the page stays where it
   // was, so closing it never lifts everything under it. Phones give the room back.
   const dismissed = !visible && !pending
   // Ask AI keeps its own full-height layout: the right panel's Environment section already names the network.
@@ -185,7 +185,7 @@ export function NetworkNoticeSlot({
   // padding). Ask's chat fills the screen.
   const spaced = networkNoticeText(shown, t) !== null && !pathname.startsWith("/ask")
   // MB3: below md every page but Home opens 16px under the strip, which with the page's own 24px top padding puts each
-  // first line at one height as a phone moves between pages, detail pages too (Josue, 23 Dec 2026: they sat 24px lower,
+  // first line at one height as a phone moves between pages, detail pages too (they sat 24px lower,
   // "everything's down"). Home keeps its 40px. From md every page keeps 64px.
   const listPage = pathname !== "/"
   return (
@@ -196,8 +196,7 @@ export function NetworkNoticeSlot({
       // An action flow is full screen below lg with its own "Step 2 of 4" header, which the strip sat above (MB6):
       // there the strip steps aside, and comes back from lg where the flow sits under the site header.
       className={cn(
-        // From md the strip's place stays pinned under the header while the page scrolls, shown or closed (Josue, 22
-        // Dec): a closed strip leaves an invisible band there, so scrolled content stops short of the header.
+        // From md the strip's place stays pinned under the header while the page scrolls, shown or closed: a closed strip leaves an invisible band there, so scrolled content stops short of the header.
         "md:sticky md:top-14 md:z-30 md:bg-background lg:top-12",
         fade && "network-notice-swap",
         spaced && (listPage ? "mb-4 md:mb-6" : "mb-10 md:mb-6"),
@@ -209,7 +208,7 @@ export function NetworkNoticeSlot({
     >
       <div
         aria-hidden={dismissed || undefined}
-        // From lg the header's own switch names the network, so the strip shows only below it (Josue, 24 Dec 2026).
+        // From lg the header's own switch names the network, so the strip shows only below it.
         className={cn("transition-[opacity,visibility] duration-300 lg:hidden", dismissed && "invisible opacity-0")}
       >
         <NetworkNotice mode={shown} onDismiss={dismissNetworkNotice} onTryTestnet={pending ? null : tryRealTestnet} />

@@ -119,7 +119,7 @@ describe("position leverage", () => {
   })
 })
 
-// Josue, 23 Dec: the Loop page opened on a leverage its button marked "Risky" (Sandbox USDC/GHO at 5.00×).
+// The Loop page opened on a leverage its button marked "Risky" (Sandbox USDC/GHO at 5.00×).
 describe("loopSafeOpeningLeverage", () => {
   it("is the highest leverage whose health factor stays over the Risky line, with room for the swaps", () => {
     // LT 0.95, Risky under 1.2: 1.26 / (1.26 − 0.95) = 4.06×, floored to the ruler's step.

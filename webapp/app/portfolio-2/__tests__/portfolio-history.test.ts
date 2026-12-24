@@ -20,7 +20,7 @@ const label = (time: number) => new Date(time).toISOString()
 
 const figures: HistoryFigures = { netValueUsd: 1_000_000, suppliedUsd: 250_000, borrowedUsd: 120_000, lowestHealthFactor: 1.62 }
 
-// Josue (2 Dec 2026): on a chain, Portfolio 2's lines come from the wallet's daily snapshot; the note shows only until
+// On a chain, Portfolio 2's lines come from the wallet's daily snapshot; the note shows only until
 // real history exists.
 describe("snapshotHistory", () => {
   const row = (daysAgo: number, net: number, hf: number | null = 1.5) => ({
@@ -31,7 +31,7 @@ describe("snapshotHistory", () => {
     lowestHealthFactor: hf,
   })
 
-  // #27 (Josue, 16 Dec): the chart moves the same day, so today's earlier points draw too; only a future one does not.
+  // #27: the chart moves the same day, so today's earlier points draw too; only a future one does not.
   it("draws every point before now, oldest first, today's included", () => {
     const history = snapshotHistory([row(0, 99), row(1, 30), row(3, 10), { ...row(0, 1), day: NOW + 1 }], [], NOW, label)
     expect(history.netValue.map((point) => point.value)).toEqual([10, 30, 99])
@@ -46,7 +46,7 @@ describe("snapshotHistory", () => {
     expect(history.healthFactor.map((point) => point.value)).toEqual([1.5, 1.5])
   })
 
-  // Josue (22 Dec): the hero's Pledged and Staked follow the hover; rows recorded before they were kept have none.
+  // The hero's Pledged and Staked follow the hover; rows recorded before they were kept have none.
   it("keeps pledged and staked from the rows that have them, not drawn lines", () => {
     const history = snapshotHistory([row(2, 20), { ...row(1, 30), pledgedUsd: 800, stakedUsd: 5_000 }], [], NOW, label)
     expect(history.pledged!.map((point) => [point.time, point.value])).toEqual([[utcDayStart(NOW) - DAY, 800]])
@@ -87,7 +87,7 @@ describe("withPoints and figuresMoved", () => {
   })
 })
 
-// Josue (2 Dec 2026): Portfolio 2 in Sandbox is fully filled, every range, never the "History appears here" note.
+// Portfolio 2 in Sandbox is fully filled, every range, never the "History appears here" note.
 describe("seededSandboxHistory", () => {
   const anchor = { at: NOW, figures }
 

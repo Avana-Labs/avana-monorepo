@@ -53,7 +53,7 @@ export function DetailPageFrame({
   name: ReactNode
   identity: ReactNode
   /**
-   * The page's three round links on the back row's right end, below lg (C40, Josue 7 Dec 2026: phones and tablets have
+   * The page's three round links on the back row's right end, below lg (C40: phones and tablets have
    * room there); from lg they sit in the identity row instead.
    */
   crumbLinks?: ReactNode
@@ -119,7 +119,7 @@ export function DetailPageFrame({
                 className={cn(
                   "hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start",
                   // Below the pinned header (48px) and the network strip's band under it (to 89px, kept when the strip is
-                  // closed), with room to spare: at 80px the band hid the top of the Borrow / Repay / Swap tabs (Josue, 23 Dec).
+                  // closed), with room to spare: at 80px the band hid the top of the Borrow / Repay / Swap tabs.
                   stickySidebar && "lg:sticky lg:top-[112px]",
                   // Never taller than the screen under it and above the 48px footer bar: a Remove review at 1024×768 ran
                   // 75px past the window with its button out of reach (24 Dec). The review folds to fit this box first
@@ -146,7 +146,7 @@ type MobileAction = {
 }
 
 /**
- * Each page's phone action bar (C23, Josue 7 Dec 2026): its main action, then its other actions, which PhoneActionPair
+ * Each page's phone action bar (C23): its main action, then its other actions, which PhoneActionPair
  * shows as one button when there is one and behind Manage when there are more. The desktop sidebar keeps them all.
  */
 export const DETAIL_MOBILE_BARS = {

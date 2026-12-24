@@ -82,7 +82,7 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-// Josue, 4 Dec 2026: switching to Sepolia opens the onboarding page for a viewer who has not entered the testnet.
+// Switching to Sepolia opens the onboarding page for a viewer who has not entered the testnet.
 describe("onboarding after a switch to a chain mode", () => {
   it("opens /onboarding for a guest once the switch to Sepolia lands, and only once", () => {
     const view = render(<Chrome mode="sandbox" status={null} />)

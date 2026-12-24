@@ -1,21 +1,20 @@
 "use client"
 
 /**
- * The distortion wave (Josue, 22 Dec, the first thing he asked for): a click sends a ripple through the page in Avana
+ * The distortion wave (the first thing he asked for): a click sends a ripple through the page in Avana
  * cyan. The surface bends (an SVG turbulence + displacement filter whose strength swells then settles) while a cyan
  * ring runs out from the click and a light pool rises up the surface with it. It takes the whole page
- * everywhere, desktop included (Josue, 23 Dec; it used to stay in the action's card on desktop). A confirmed
+ * everywhere, desktop included (it used to stay in the action's card on desktop). A confirmed
  * transaction runs a thin cyan light once round the screen's edge (`playSuccessGlow`). Light mode gets more cyan than
- * dark, where the same light already shows (Josue, 23 Dec: on white the wave and the edge light barely read). People
+ * dark, where the same light already shows (on white the wave and the edge light barely read). People
  * who turn motion off get a plain short fade.
  *
- * An effect layer only: it never changes a card, a label or a button, and a button at rest has no light (Josue, 24 Dec
- * 2026). The press and success lights are pre-blurred gradients that animate only transform and opacity. Self-cleaning: one shared hidden <svg> filter, one pointer-events:none overlay per run, nothing left behind.
+ * An effect layer only: it never changes a card, a label or a button, and a button at rest has no light. The press and success lights are pre-blurred gradients that animate only transform and opacity. Self-cleaning: one shared hidden <svg> filter, one pointer-events:none overlay per run, nothing left behind.
  */
 
 const FILTER_ID = "avana-distortion-wave"
 const DURATION_MS = 1200
-/** Peak bend in px: strong enough to read as a wave, never enough to lose the page (56 → 64, Josue 23 Dec). */
+/** Peak bend in px: strong enough to read as a wave, never enough to lose the page (56 → 64). */
 const PEAK_SCALE = 64
 const REDUCED_MS = 280
 const SUCCESS_MS = 1400
@@ -68,7 +67,7 @@ function originOf(source?: Element | Origin | null): Origin {
 }
 
 /**
- * Where an action's wave runs: the whole page, on a phone and on desktop alike (Josue, 23 Dec: desktop full screen
+ * Where an action's wave runs: the whole page, on a phone and on desktop alike (desktop full screen
  * too). Kept as the one place that decides it; `null` means the page.
  */
 export function actionWaveSurface(_control: Element | null): HTMLElement | null {
@@ -95,13 +94,12 @@ function overlayHolder(box: Frame): HTMLElement {
 }
 
 /**
- * The ring's colour. On a light page a faint cyan line vanishes into the white and rippling white shows nothing (Josue,
- * 22 Dec: no wave in light mode), so light mode gets a stronger ring with a soft cyan wash inside it.
+ * The ring's colour. On a light page a faint cyan line vanishes into the white and rippling white shows nothing (no wave in light mode), so light mode gets a stronger ring with a soft cyan wash inside it.
  */
 function ringGradient(): string {
   return isDark()
     ? "radial-gradient(circle, transparent 52%, hsl(var(--brand) / 0.26) 60%, hsl(var(--brand) / 0.58) 64%, hsl(var(--brand) / 0.22) 68%, transparent 74%)"
-    : // Only a little over the 22 Dec ring (Josue, 23 Dec: "just a bit"; the wash inside it had flooded the white page).
+    : // Only a little over the 22 Dec ring ("just a bit"; the wash inside it had flooded the white page).
       "radial-gradient(circle, hsl(var(--brand) / 0.06) 30%, hsl(var(--brand) / 0.14) 52%, hsl(var(--brand) / 0.5) 60%, hsl(var(--brand) / 0.92) 64%, hsl(var(--brand) / 0.4) 68%, transparent 74%)"
 }
 
@@ -227,7 +225,7 @@ export function playDistortionWave(source?: Element | Origin | null, target?: HT
   const run: Promise<void> = new Promise<void>((resolve) => {
     let done = false
     // Wall-clock time, not the frame clock: a phone pauses the page while the wallet asks to confirm, and the frame
-    // clock pauses with it, so the wave came back half-played (a frozen ring over "Processing…", Josue 23 Dec). By
+    // clock pauses with it, so the wave came back half-played (a frozen ring over "Processing…"). By
     // the clock the wave is long over then, so the first frame back clears it.
     const start = Date.now()
     const tick = () => {
@@ -315,7 +313,7 @@ export function playSuccessGlow(surface?: HTMLElement | null): Promise<void> {
       if (!reduced) {
         // A 2px band round the edge (the beam-border mask); the turning light inside it shows only there.
         const band = document.createElement("div")
-        // A touch thicker than 2px on white, where a 2px cyan line was lost (Josue, 23 Dec), never a heavy frame.
+        // A touch thicker than 2px on white, where a 2px cyan line was lost, never a heavy frame.
         const thickness = surface ? 1.5 : 2.5
         band.style.cssText =
           `position:absolute;inset:0;border-radius:inherit;padding:${thickness}px;pointer-events:none;` +
@@ -358,7 +356,7 @@ export function playSuccessGlow(surface?: HTMLElement | null): Promise<void> {
 
 /**
  * A callback ref for the receipt every action ends on: when it shows, the success light runs round the whole screen,
- * on a phone and on desktop alike (Josue, 23 Dec).
+ * on a phone and on desktop alike.
  */
 export function successGlowRef(node: HTMLElement | null): void {
   if (!node) return

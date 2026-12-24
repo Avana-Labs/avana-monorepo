@@ -28,7 +28,7 @@ export function TokenPickerDialog({
 }) {
   const { t } = useTranslation()
   const pickerPrice = usePickerPrices(open, tokens.map((token) => token.symbol))
-  // Josue (21 Dec): no search, as on the Swap picker; the list is a few tokens.
+  // No search, as on the Swap picker; the list is a few tokens.
   const emptyLabel = t(STATUS_LINES.nothingToBorrow)
 
   return (

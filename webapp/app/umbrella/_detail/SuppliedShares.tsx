@@ -14,7 +14,7 @@ const BUTTON_CLASS = cn(ROW_BUTTON_CLASS, "w-full")
 
 /**
  * Aave V4 supply sitting in the wallet unstaked, with its Withdraw and Stake actions. It lives in the page body next to
- * the stake summary, not in the action column: the action card stands alone (Josue, 2 Dec 2026).
+ * the stake summary, not in the action column: the action card stands alone.
  */
 export function UmbrellaSuppliedShares({ entries }: { entries: readonly UmbrellaEntry[] }) {
   const idle = entries.filter((entry) => entry.market && (entry.position?.idle ?? 0n) > 0n)

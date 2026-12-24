@@ -34,7 +34,7 @@ const HOUR_MS = 60 * 60 * 1000
 /** Hourly support-request cap of one wallet (anti-abuse). Exported for tests. */
 export const MAX_REQUESTS_PER_HOUR = 20
 
-/** Hourly cap of one visitor without a wallet (Josue, 24 Dec), by the network they write from. Exported for tests. */
+/** Hourly cap of one visitor without a wallet, by the network they write from. Exported for tests. */
 export const MAX_VISITOR_REQUESTS_PER_HOUR = 5
 
 /**
@@ -43,7 +43,7 @@ export const MAX_VISITOR_REQUESTS_PER_HOUR = 5
  */
 export const MAX_ANONYMOUS_REQUESTS_PER_HOUR = 100
 
-/** Hourly cap shared by every signed-in wallet (Josue, 24 Dec): a script with many wallets stops here. Exported for tests. */
+/** Hourly cap shared by every signed-in wallet: a script with many wallets stops here. Exported for tests. */
 export const MAX_SIGNED_IN_REQUESTS_PER_HOUR = 200
 
 function clamp(value: string, max: number) {

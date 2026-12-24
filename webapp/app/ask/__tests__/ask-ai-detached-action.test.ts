@@ -25,7 +25,7 @@ vi.mock("@/app/lib/ask-ai/guest-auth-store", () => ({
 const action = "askAIVoice:transcribe" as never
 const load = async () => (await import("../ask-ai-convex-boundary")).askAIDetachedAction
 
-// Josue, 24 Dec 2026: the mic goes on while the person is on another page. There Ask AI's own connection is signed out
+// The mic goes on while the person is on another page. There Ask AI's own connection is signed out
 // (its provider is gone with the page), so what was said there was never written: the call signs itself in.
 describe("Ask AI's calls made from another page", () => {
   beforeEach(() => {

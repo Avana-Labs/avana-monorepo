@@ -363,7 +363,7 @@ describe("MarketFiltersBar on phones", () => {
     expect(onChange).toHaveBeenLastCalledWith(EMPTY_MARKET_FILTERS)
   })
 
-  // F29 (Josue, 23 Dec): on Lend, Borrow and Loop the phone sheet is Assets alone, its search and tabs pinned.
+  // F29: on Lend, Borrow and Loop the phone sheet is Assets alone, its search and tabs pinned.
   it("shows only Assets in the Lend, Borrow and Loop sheet, without Network or Markets", async () => {
     const onChange = vi.fn()
     render(<Harness onChange={onChange} />)

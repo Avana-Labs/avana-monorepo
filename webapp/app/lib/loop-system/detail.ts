@@ -177,7 +177,7 @@ export function buildLoopMarketDetail(
     ...(pool?.heroBorrowedFeed ? { heroBorrowedFeed: pool.heroBorrowedFeed } : {}),
     ...(pool?.heroUtilizationFeed ? { heroUtilizationFeed: pool.heroUtilizationFeed } : {}),
     // The debt side: the debt asset on this market's own Loop Spoke, whose page series are that Spoke's draw cap and
-    // utilization (Josue, 22 Dec).
+    // utilization.
     ...(borrow.asset?.heroFeed ? { heroDrawCapFeed: borrow.asset.heroFeed } : {}),
     ...(borrow.asset?.heroUtilizationFeed ? { heroSpokeUtilizationFeed: borrow.asset.heroUtilizationFeed } : {}),
     debtSpoke: borrow.asset ? loopDebtSpokeFromAsset(borrow.asset, pool?.heroBorrowedFeed) : null,
@@ -247,7 +247,7 @@ export function buildLoopDebtStats(
       ? [{ id: "utilization", label: t("Utilization"), value: `${fixedDigits(market.utilizationPct, 2)}%` }]
       : []),
   ]
-  // The debt is drawn through this market's Loop Spoke (Josue, 22 Dec): the figures of its row in the Hub asset's Spoke
+  // The debt is drawn through this market's Loop Spoke: the figures of its row in the Hub asset's Spoke
   // distribution take the place of the reserve's own liquidity and utilization.
   const spoke = detail.debtSpoke
   if (spoke) {
@@ -374,7 +374,7 @@ export function buildLoopMarketRates(detail: LoopMarketDetail, t: Translate): Qu
       tooltip: "The leverage the Net APY is worked out at. Your own loop runs at the leverage you set on the slider.",
     },
     // Without swap fees yet (a new testnet pool) the Net APY is only the borrow cost: say so, not a bare negative (B1p).
-    // Just "Net APY": no "at 2.61×" beside it (Josue, 22 Dec).
+    // Just "Net APY": no "at 2.61×" beside it.
     {
       id: "netApyAtMax",
       label: t("Net APY"),
@@ -399,7 +399,7 @@ export function buildLoopMarketRates(detail: LoopMarketDetail, t: Translate): Qu
 }
 
 /**
- * What the pool's Uniswap v4 hook does (Josue, 24 Dec), one row for each callback `LoopHook.getHookPermissions` turns on:
+ * What the pool's Uniswap v4 hook does, one row for each callback `LoopHook.getHookPermissions` turns on:
  * before and after add liquidity, and before swap. It has no remove-liquidity callback and holds no tokens.
  */
 export function buildLoopHookStats(t: Translate): QuickStat[] {

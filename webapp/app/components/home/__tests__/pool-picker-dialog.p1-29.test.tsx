@@ -146,7 +146,7 @@ describe("PoolPickerDialog", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
-  // Josue (21 Dec): two short lines, never cut: the pair alone, then the venue's logo and "v3 · 0.30%" or the weights;
+  // Two short lines, never cut: the pair alone, then the venue's logo and "v3 · 0.30%" or the weights;
   // no Max LTV, and the box as tall as its rows.
   it("names each row by its pair, then a short pool line with the venue's logo", () => {
     render(

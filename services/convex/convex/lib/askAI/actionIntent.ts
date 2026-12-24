@@ -448,7 +448,7 @@ export type ActionCard = {
 export type SwapCard = { proposed: true; type: "swap"; from: string; to: string; amount?: string; confirm: "wallet" }
 
 /**
- * No card runs by itself (Josue, 23 Dec: "it's every action"): the first message opens the card filled in, the reply
+ * No card runs by itself: the first message opens the card filled in, the reply
  * asks about anything still open (`choices`), and the card runs only on the asker's typed or spoken "yes".
  */
 const ORDINALS: Readonly<Record<string, number>> = { first: 0, "1st": 0, one: 0, second: 1, "2nd": 1, two: 1, third: 2, "3rd": 2, three: 2, fourth: 3, "4th": 3, four: 3 }

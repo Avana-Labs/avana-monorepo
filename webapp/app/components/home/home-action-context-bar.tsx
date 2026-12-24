@@ -85,7 +85,7 @@ export function HomeActionContextBar({
   }
 
   // No pool known yet while the form still reads its markets: the waiting card's empty boxes, never "0" with a bare
-  // "LP" badge that then turns into the pool's name (Josue, 22 Dec).
+  // "LP" badge that then turns into the pool's name.
   if (!pool && waiting) return <WaitingCollateralCard />
 
   // No wrapper margin: the card stack (ActionPageShell) already spaces this card

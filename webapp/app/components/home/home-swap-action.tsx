@@ -56,7 +56,7 @@ import { reportActionFailure, reportWalletCancelled } from "@/app/lib/routers/wa
 
 // Each piece downloads once the page is idle and then draws in place (`preloadedComponent`). A `next/dynamic` piece
 // first drawn mid-form (the quote summary when the Buy token is picked) suspended to the page's loading boundary, whose
-// stand-in is an empty Swap form: the card flashed to 0 and back (Josue, 22 Dec).
+// stand-in is an empty Swap form: the card flashed to 0 and back.
 const ActionReviewStage = preloadedComponent(
   () => import("@/app/components/action-page/action-review-stage").then((mod) => mod.ActionReviewStage),
   () => null,
@@ -100,7 +100,7 @@ export function HomeSwapAction() {
   // ETH balance). Buy still starts empty so the user picks the destination.
   const [outputAssetId, setOutputAssetId] = useKeptDraft("home-swap:buy", "")
   const [pickedInputAssetId, setInputAssetId] = useKeptDraft("home-swap:sell", DEFAULT_SELL_ASSET_ID)
-  // Josue: no ETH on Sepolia, on either side (test WETH cannot unwrap, so a buy reads "Pair unavailable"); Sandbox keeps ETH.
+  // No ETH on Sepolia, on either side (test WETH cannot unwrap, so a buy reads "Pair unavailable"); Sandbox keeps ETH.
   const networkMode = useNetworkMode()
   const noEthSells = networkMode === "ethereum-sepolia"
   const sellableAssets = !noEthSells ? swappableAssets : swappableAssets.filter((asset) => !asset.isNative)
@@ -480,7 +480,7 @@ export function HomeSwapAction() {
     Number.isFinite(inputPriceUsd) && inputPriceUsd > 0 && Number.isFinite(outputPriceUsd) && outputPriceUsd > 0
     ? (inputAmount * inputPriceUsd) / outputPriceUsd
     : null
-  // Buy and the quote line hold steady while the next quote loads: never "0", never a vanishing row (Josue, 22 Dec).
+  // Buy and the quote line hold steady while the next quote loads: never "0", never a vanishing row.
   const steady = useSteadySwapDisplay({
     pairKey: inputAssetId && outputAssetId ? `${inputAssetId}>${outputAssetId}` : null,
     quoteAmount,
@@ -695,7 +695,7 @@ export function HomeSwapAction() {
               />
             </div>
           ) : (
-            // Before a buy token or an amount: the fee and the gas still show, as on every other action (Josue, 22 Dec).
+            // Before a buy token or an amount: the fee and the gas still show, as on every other action.
             <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
               <ActionCostLine fee={exact(0)} cost={gasCostLabel} />
             </div>

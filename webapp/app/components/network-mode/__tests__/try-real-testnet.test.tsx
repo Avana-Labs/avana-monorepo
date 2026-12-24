@@ -53,8 +53,7 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-// Visitors switch to the real testnet themselves, from the Sandbox notice: nothing prompts them on a timer (Josue,
-// 2 Dec 2026, which removed the 90-second invitation).
+// Visitors switch to the real testnet themselves, from the Sandbox notice: nothing prompts them on a timer (which removed the 90-second invitation).
 describe("Sandbox notice: try the real testnet", () => {
   it("offers Sepolia from the Sandbox notice, switches to Ethereum Sepolia and opens connect once it lands", () => {
     const view = render(<Chrome mode="sandbox" />)

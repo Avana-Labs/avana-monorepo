@@ -517,7 +517,7 @@ export function PledgedLiquidityIncrease({
           onAmountChange={(value) => setAmount(0, value)}
           inputLabel={symbols?.[0]}
           assetSymbol={symbols?.[0]}
-          // The token's pill with its icon, as on every other amount card (Josue, 22 Dec): read-only, no picker.
+          // The token's pill with its icon, as on every other amount card: read-only, no picker.
           hideAssetSelector={!symbols}
           amountUsdLabel={exact(typedUsd[0]!)}
           preview={preview}

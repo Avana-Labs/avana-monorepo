@@ -15,7 +15,7 @@ import { consumeWriteBudget } from "./writeRateLimit"
  * lowest health factor or a market rate and writes an in-app notification when a watch crosses its line. They never
  * sign or send anything.
  */
-// No cap on how many check-ins a wallet keeps (Josue, 23 Dec 2026: Ask AI's only limit is 50 messages a day); the cron
+// No cap on how many check-ins a wallet keeps (Ask AI's only limit is 50 messages a day); the cron
 // pages through them.
 const REFIRE_MS = 6 * 60 * 60 * 1000
 

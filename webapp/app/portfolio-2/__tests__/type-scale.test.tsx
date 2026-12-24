@@ -32,7 +32,7 @@ const read = (file: string) => readFileSync(resolve(__dirname, "..", file), "utf
 // sub-headings. DS1: tables take the Loop table's size, 15px text over 13px captions in 66px rows, with h-7 13px row
 // buttons.
 describe("Portfolio 2's type scale", () => {
-  // UX4, C22 (Josue, 7 Dec 2026): section titles at 17px, 18px from md, normal weight: a notch over the 15/16px text.
+  // UX4, C22: section titles at 17px, 18px from md, normal weight: a notch over the 15/16px text.
   it("titles a list's section at 17/18px regular, a notch over the body text (C22)", () => {
     render(<ListHeading title="Tokens" note="3 assets" />)
     const heading = screen.getByRole("heading", { level: 3, name: "Tokens" })

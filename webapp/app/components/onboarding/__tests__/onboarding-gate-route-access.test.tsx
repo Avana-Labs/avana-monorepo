@@ -64,7 +64,7 @@ describe("OnboardingGate for guests", () => {
     },
   )
 
-  // Josue (22 Dec 2026): Portfolio and Umbrella show nothing without a wallet, so a guest gets the onboarding card.
+  // Portfolio and Umbrella show nothing without a wallet, so a guest gets the onboarding card.
   it.each(["/portfolio", "/dashboard", "/umbrella", "/portfolio/history"])("shows the onboarding flow on %s", async (pathname) => {
     state.pathname = pathname
     // The guest page is a lazy import, as in the app.

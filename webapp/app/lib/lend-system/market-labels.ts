@@ -13,7 +13,7 @@ type LendMarketMeta = {
  * Each Lend asset's market, as the Lend catalog names it (sandbox/app/lib/data/catalog/lend: ETH and BTC "Native",
  * stETH "Liquid Staking", GHO "Prime", …). Kept here, not imported, so the Lend card does not load the Sandbox catalog;
  * market-tiers.test.ts checks every catalog asset against it. Since becd753 ran Sandbox's Lend on this card, every
- * market read "Core" (A12, Josue 3 Dec 2026: ETH said "Native" before).
+ * market read "Core" (A12: ETH said "Native" before).
  */
 export const LEND_MARKET_TIERS: Readonly<Record<string, string>> = {
   USDC: "Core",

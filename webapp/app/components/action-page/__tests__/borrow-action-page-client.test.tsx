@@ -152,7 +152,7 @@ afterEach(() => {
 })
 
 describe("Borrow pool card with no LP in the wallet", () => {
-  // C44 (Josue 7 Dec 2026): the button names the DEX and carries its logo.
+  // C44: the button names the DEX and carries its logo.
   it("on mainnet, opens the pool on its venue: Add on Uniswap, with the DEX's logo", async () => {
     vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "1")
     vi.stubEnv("NEXT_PUBLIC_AVANA_BASE_CHAIN_ID", "8453")
@@ -183,7 +183,7 @@ describe("Borrow pool card with no LP in the wallet", () => {
     expect(listing).not.toHaveBeenCalled()
   })
 
-  // C44 (Josue 7 Dec 2026): in Sandbox, Get LP turns the wallet's tokens into this pool's LP in place.
+  // C44: in Sandbox, Get LP turns the wallet's tokens into this pool's LP in place.
   it("in Sandbox, Get LP mints the pool's LP through the session, then the button waits", async () => {
     state.mode = "sandbox"
     const open = vi.spyOn(window, "open").mockReturnValue(null)

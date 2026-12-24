@@ -50,7 +50,7 @@ afterEach(async () => {
 })
 
 describe("surface choice", () => {
-  // Josue, 23 Dec: an action's wave takes the whole page on desktop too, as on a phone.
+  // An action's wave takes the whole page on desktop too, as on a phone.
   it("an action takes the whole page on a phone and on desktop", () => {
     const { button } = card()
     setMedia({ desktop: false })

@@ -87,12 +87,12 @@ export function ActionMainButton({
   sticky?: boolean
   /** Keep the footer row around a lone button (the review and success footers). */
   framed?: boolean
-  /** The button that sends the transaction: one click sends it and plays the wave (hold to confirm removed, Josue, 22 Dec). */
+  /** The button that sends the transaction: one click sends it and plays the wave (hold to confirm removed). */
   hold?: boolean
   className?: string
 }) {
   const { t } = useTranslation()
-  // On a full-screen action page the phone's bar is fixed to the screen's bottom at all times (Josue, 24 Dec); in a
+  // On a full-screen action page the phone's bar is fixed to the screen's bottom at all times; in a
   // sheet it sticks only once the form runs under it.
   const pinnedToScreen = useContext(PhonePinnedButtonContext)
   const sticky = stickyProp || pinnedToScreen
@@ -111,7 +111,7 @@ export function ActionMainButton({
     : state.kind === "ready" || state.kind === "step" || state.kind === "warning" || state.kind === "retry"
       ? state.onClick
       : undefined
-  // A send sends the cyan wave out from the button (Josue, 22 Dec): through its card on desktop, through the whole page
+  // A send sends the cyan wave out from the button: through its card on desktop, through the whole page
   // on a phone. One click; no hold.
   const buttonRef = useRef<HTMLButtonElement>(null)
   const sendable = hold && !href && !look.disabled && !look.spinner && (state.kind === "ready" || state.kind === "warning")

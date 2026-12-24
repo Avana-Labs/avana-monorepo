@@ -56,8 +56,8 @@ export async function fetchLoopPage(): Promise<LoopPageData> {
     const [rows, borrow] = await Promise.all([client.query(api.loop.markets, {}), fetchBorrowPage().catch(() => null)])
     const markets = loopMarketsFromRows(rows, borrowFigures(borrow))
     const now = Math.floor(Date.now() / 1000)
-    // FEATURED FIXTURE (Josue, 22 Dec): with too little rate history yet, every Featured card draws the stand-in line,
-    // as it did before. When Josue says so, delete the next line and uncomment the one after it.
+    // FEATURED FIXTURE: with too little rate history yet, every Featured card draws the stand-in line,
+    // as it did before. To switch it, delete the next line and uncomment the one after it.
     return withFixtureLines(buildLoopPageData(markets, new Map(), now), now, { allCards: true })
     // return withFixtureLines(buildLoopPageData(markets, await _fetchFeaturedRates(client, markets), now), now)
   } catch (error) {
@@ -205,7 +205,7 @@ export async function fetchLoopMarketDetail(slug: string): Promise<LoopMarketDet
 }
 
 /**
- * FEATURED FIXTURE (Josue, 22 Dec), Sandbox half: the Sepolia half is in `fetchLoopPage`.
+ * FEATURED FIXTURE, Sandbox half: the Sepolia half is in `fetchLoopPage`.
  * Sandbox: each Featured card draws one of the Lend Featured cards' reference lines (in turn), ending at the card's
  * Net APY, over the last 24 hours, as the Lend Featured carousel did.
  */

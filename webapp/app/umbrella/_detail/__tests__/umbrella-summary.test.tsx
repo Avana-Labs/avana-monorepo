@@ -92,7 +92,7 @@ const expectAll = (text: string, labels: string[]) => {
 
 const RISK = ["Staked", "Staking target", "Avana Deficits Offset", "GHO reserve deficit"]
 
-// A12 (Josue, 3 Dec 2026): Umbrella's tabs use the same plain summary. 22 Dec: the closed line is only the cost
+// A12: Umbrella's tabs use the same plain summary. 22 Dec: the closed line is only the cost
 // (Avana fee · gas); the headline and the reserve's risk figures open from the chevron, never the fee again.
 describe("Umbrella summaries", () => {
   it("Stake: the fee on the line, Reward APY behind the chevron once an amount is typed", () => {

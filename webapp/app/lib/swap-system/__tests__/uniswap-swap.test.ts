@@ -86,7 +86,7 @@ function quoters(out: { v4: bigint | null; v3: bigint | null }, wraps = true) {
 
 const request = { walletId: WALLET, chainId: SEPOLIA, inputAssetId: "usdc", outputAssetId: "gho", inputAmount: 100, slippageBps: 50 }
 
-// A11 (Josue): Ethereum Sepolia swaps go through Uniswap, mainnet stays on CoW, and Sandbox keeps its own engine.
+// A11: Ethereum Sepolia swaps go through Uniswap, mainnet stays on CoW, and Sandbox keeps its own engine.
 describe("swap provider by network", () => {
   it("is Uniswap on Ethereum Sepolia, CoW on mainnet and none on a local chain", () => {
     expect(swapProviderFor(SEPOLIA)).toBe("uniswap")

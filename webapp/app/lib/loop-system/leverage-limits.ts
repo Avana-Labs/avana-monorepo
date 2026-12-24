@@ -161,7 +161,7 @@ const LOOP_RISKY_HEALTH_FACTOR = HEALTH_BANDS.find((band) => band.id === "danger
 const LOOP_SAFE_HEALTH_MARGIN = 1.05
 
 /**
- * The highest leverage a new loop on a market opens at without reading "Risky" (Josue, 23 Dec: the Loop page opened on
+ * The highest leverage a new loop on a market opens at without reading "Risky" (the Loop page opened on
  * a leverage the button marked Risky): the leverage that keeps the health factor over the Risky line, valued with the
  * liquidation threshold where the market states one, floored to the ruler's step. The ruler still reaches the max.
  */
@@ -178,7 +178,7 @@ export function loopSafeOpeningLeverage(market: {
 
 /**
  * The leverage a new loop on a market opens at: the one the Loop list and the market page quote it at (its target),
- * unless that reads "Risky", then the highest that does not (Josue, 23 Dec); within what the ruler reaches.
+ * unless that reads "Risky", then the highest that does not; within what the ruler reaches.
  */
 export function loopOpeningLeverage(
   market: Parameters<typeof loopLeverageCap>[0] & { targetLeverage?: number | null },

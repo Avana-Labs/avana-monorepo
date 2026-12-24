@@ -174,8 +174,7 @@ export function ActivityPageClient() {
           onChange={setTab}
           ariaLabel={t("Activity filters")}
           // The Rewards page's tabs (Season 1, Referral, Leaderboard): the same size and gaps at every width. On a phone the
-          // seven tabs run past the screen and the row scrolls sideways inside itself, with no scrollbar (Josue, 23 Dec
-          // 2026: the 14px tabs squeezed to fit were too small).
+          // seven tabs run past the screen and the row scrolls sideways inside itself, with no scrollbar (the 14px tabs squeezed to fit were too small).
           listClassName={cn(TAB_LIST_CLASS, "max-sm:px-0")}
           tabClassName={TAB_CLASS}
         />

@@ -15,7 +15,7 @@ export type RowMoreItem = {
   external?: boolean
 }
 
-/** The product's page on avana.cc, the menu's closing "More information" link (Josue, 22 Dec: straight to the site). */
+/** The product's page on avana.cc, the menu's closing "More information" link (straight to the site). */
 export const PRODUCT_INFO_LINKS = {
   earn: "https://avana.cc/lend",
   borrow: "https://avana.cc/borrow",

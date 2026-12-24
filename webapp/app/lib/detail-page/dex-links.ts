@@ -1,7 +1,7 @@
 import { BORROW_MARKET_OPTIONS, borrowMarketForSpoke, type BorrowMarketId } from "@/app/lib/markets/filters"
 
 /**
- * Where an LP detail page's globe menu sends people (UX21, Josue 5 Dec): the pool on its DEX, the DEX's own website,
+ * Where an LP detail page's globe menu sends people (UX21): the pool on its DEX, the DEX's own website,
  * and the pool contract on the explorer (the page's contract chip has that link). The pool page is exact only on a
  * real chain with the pool's own id; a Sandbox pool is not on the real DEX, so its row opens the DEX's pools list
  * instead. A testnet pool (Sepolia, Anvil) has no DEX page at all: the DEX lists mainnet pools only, so no pool link is

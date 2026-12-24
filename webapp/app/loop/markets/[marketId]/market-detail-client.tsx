@@ -95,7 +95,7 @@ export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetai
         : {}),
     }
   }, [detail.debtSpoke, detail.market, detail.pool?.about, t])
-  // Key Statistics read the page's own figures: "$3.33M", never "$3.3M" (Josue, 22 Dec).
+  // Key Statistics read the page's own figures: "$3.33M", never "$3.3M".
   const exact = useExactCompact()
   const keyStatistics = React.useMemo(() => buildLoopKeyStatistics(detail, t, exact), [exact, detail, t])
   const hookUrl = explorerAddressUrl(useActiveChainExplorerBase(), detail.market.hook)
@@ -175,11 +175,11 @@ export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetai
               hero={keyStatistics.hero}
               groups={[
                 { id: "fees", label: t("Fees"), rows: keyStatistics.fees },
-                // What the pool's hook is and does (Josue, 24 Dec); on a chain its name opens the contract.
+                // What the pool's hook is and does; on a chain its name opens the contract.
                 { id: "hook", label: t("Uniswap v4 hook"), rows: hookRows },
               ]}
             />
-            {/* The debt in its own section, like the Collateral one under it, its figures drawn big (Josue, 22 Dec 2026):
+            {/* The debt in its own section, like the Collateral one under it, its figures drawn big:
                 this market's borrowed, then its Loop Spoke's borrowed, draw cap, utilization and room, and the borrow
                 APY. Borrow APY shows only here. */}
             {keyStatistics.debt.length > 0 ? (

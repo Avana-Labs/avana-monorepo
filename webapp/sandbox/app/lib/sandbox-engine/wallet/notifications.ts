@@ -135,7 +135,7 @@ const HOUR_MS = 3_600_000
 /**
  * The backend's alert levels (services/convex lib/preferences.ts and alerts.ts): the default health alert, the
  * liquidation-risk alert, and how far health must recover before an alert can fire again. The default is the one
- * Settings → Alerts shows for a wallet that never set one (app-settings.ts, Josue 22 Dec: below 2), so an engine read
+ * Settings → Alerts shows for a wallet that never set one (app-settings.ts: below 2), so an engine read
  * without the app's alerts never fires at another level.
  */
 export const HEALTH_ALERT_BELOW = 2

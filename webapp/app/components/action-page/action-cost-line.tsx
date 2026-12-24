@@ -10,7 +10,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 
 /**
- * The one line under every action's button, on its page and in its sidebar (Josue, 22 Dec): ONE line, and only what
+ * The one line under every action's button, on its page and in its sidebar: ONE line, and only what
  * it costs. A swap-like action with a conversion leads with it ("1 ETH = 1,464.26 USDC"), then the Avana fee and
  * a gas pump before the network cost; every other action is the Avana fee and the gas. Where the three do not fit (a
  * phone, a sidebar), the fee and the gas go under the conversion: cut to "1 U…" it told nobody the rate (24 Dec). Only

@@ -17,8 +17,7 @@ const hfText = (hf: number | null) => (hf != null && Number.isFinite(hf) ? fixed
 
 /**
  * The wallet's health at a glance: the lowest health factor large over its bar (only with debt), then Net value,
- * Deposited and Borrowed. It sat at the top of Ask AI's right panel and moved to Notifications, under Needs you
- * (Josue, 23 Dec). Settings → Hide balances turns the amounts to dots; the health factor stays.
+ * Deposited and Borrowed. It sat at the top of Ask AI's right panel and moved to Notifications, under Needs you. Settings → Hide balances turns the amounts to dots; the health factor stays.
  */
 export function PositionHealthCard({ className }: { className?: string }) {
   const { t } = useTranslation()

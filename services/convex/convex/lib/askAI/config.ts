@@ -14,9 +14,9 @@ export const ASK_AI_CONFIG = {
   defaultModel: "gpt-6-luna",
   fastModel: "gpt-6-luna",
   openAIServiceTier: "default",
-  // The turn's budget, not the model's window: history is trimmed to fit it (contextBudget.ts, Josue 23 Dec 2026).
+  // The turn's budget, not the model's window: history is trimmed to fit it (contextBudget.ts).
   contextWindowTokens: 50_000,
-  // Not a product limit (the 2,000 cap went, Josue 23 Dec 2026): a storage bound, the most one message can hold and
+  // Not a product limit (the 2,000 cap went): a storage bound, the most one message can hold and
   // still fit the stored message (Convex's 1 MiB document, at up to 4 bytes a character) beside its parts. ~25 pages.
   maxInputCharacters: 100_000,
   // Counts the reasoning tokens too (medium effort): 900 cut long answers mid-sentence ("which range from 2.").
@@ -39,7 +39,7 @@ export const ASK_AI_CONFIG = {
   streamThrottleMs: 300,
   limits: {
     // Ask AI's ONLY limit: 50 messages a day per person (a guest session or a wallet), never per IP. Used up, the
-    // person still reads every chat and sends again after the reset (Josue, 23 Dec 2026). No token budget, spacing,
+    // person still reads every chat and sends again after the reset. No token budget, spacing,
     // chat, voice or app-wide cap.
     messagesPerDay: ASK_AI_MESSAGES_PER_DAY,
     // What each turn records for cost tracking and the alarm below; never checked against a budget.
@@ -66,7 +66,7 @@ export const ASK_AI_CONFIG = {
       // Every guest session minted from one network (its hashed IP) together: 200 inside 2 minutes. A mobile carrier
       // can put hundreds of real people behind one IP, so this sits far above a busy shared network.
       networkBurstMessages: 200,
-      // Voice has no cap (Josue, 23 Dec); only recordings arriving faster than a person speaks pause (24 Dec): 20
+      // Voice has no cap; only recordings arriving faster than a person speaks pause (24 Dec): 20
       // inside 2 minutes, or half again more speech inside 10 minutes than 10 minutes hold.
       voiceBurstRecordings: 20,
       voiceWindowMs: 10 * 60 * 1_000,
@@ -88,7 +88,7 @@ export const ASK_AI_CONFIG = {
 
 /**
  * Every file Ask AI takes, as one list shared by the server's checks (askAI.enqueueTurn), the cleanup of stray
- * uploads (askAI.sweepStrayUploads) and the webapp's picker (ask-ai-attachments.tsx). Josue, 23 Dec 2026: every type
+ * uploads (askAI.sweepStrayUploads) and the webapp's picker (ask-ai-attachments.tsx). Every type
  * OpenAI's Responses API reads (developers.openai.com/api/docs/guides/file-inputs, "Full list of accepted file types",
  * and images-vision for the four image types). Adding a type is one row.
  *
@@ -214,7 +214,7 @@ const FIFTY_MB = 50 * 1024 * 1024
 export const ASK_AI_IMAGE_LIMITS = {
   /** The types a stored file may have: each row's `mime`. */
   contentTypes: ASK_AI_FILE_TYPES.map((row) => row.mime),
-  /** Per file (Josue, 23 Dec 2026: OpenAI's limit). */
+  /** Per file (OpenAI's limit). */
   maxBytes: FIFTY_MB,
   /** All of one message's files together (OpenAI refuses a request with more). */
   maxMessageBytes: FIFTY_MB,

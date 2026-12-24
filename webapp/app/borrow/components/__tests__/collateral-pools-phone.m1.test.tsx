@@ -110,7 +110,7 @@ describe("Collateral table on phones", () => {
     cleanup()
     const zeroTier = [{ ...groups[0], spokes: [{ ...groups[0].spokes[0], rows: [{ ...zero, feeTier: "0.30%" }] }] }]
     const tiered = renderTable(vi.fn(), zeroTier as unknown as DexGroup[]).table.textContent
-    // Every tiered row flips on hover, as Earn's rows do (Josue, 22 Dec), a zero premium included.
+    // Every tiered row flips on hover, as Earn's rows do, a zero premium included.
     expect(tiered).toContain("0.30%")
     expect(tiered).toContain("Premium: 0.00%")
     cleanup()
@@ -142,7 +142,7 @@ describe("Collateral table on phones", () => {
 })
 
 // The list tables' row buttons read as one split button: the action's icon, then its label.
-// Josue (22 Dec 2026): a guest's table has no Wallet balance column; the rest share its room.
+// A guest's table has no Wallet balance column; the rest share its room.
 describe("Collateral table without a wallet", () => {
   it("drops the Wallet balance column, header and cells, and spans the rest", () => {
     const { table } = renderTable(vi.fn(), groups, false)

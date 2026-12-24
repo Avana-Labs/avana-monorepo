@@ -96,7 +96,7 @@ function useConvexChainRows(enabled: boolean): ChainRows {
 /**
  * Every market the page can rank, as hot-market candidates. Sandbox: its product sessions, which it seeds on every page.
  * A chain network: the public rows (`useChainRows`). Both add the network's Umbrella stake markets. Loading until every
- * source is in: in the Sandbox, until its sessions have hydrated, never their seed catalog's markets (21 Dec, Josue: a
+ * source is in: in the Sandbox, until its sessions have hydrated, never their seed catalog's markets (21 Dec, A
  * refresh listed other markets, then swapped).
  */
 function useHotMarketCandidates(): {

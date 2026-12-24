@@ -140,7 +140,7 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
 
     const field = screen.getByRole("textbox", { name: "Add collateral amount" })
     expect(field).not.toHaveAttribute("readonly")
-    // Like Borrow's field: the typed dollars under it, no "Total collateral" detail (Josue, 23 Dec).
+    // Like Borrow's field: the typed dollars under it, no "Total collateral" detail.
     expect(screen.queryByText(/Total collateral:/)).toBeNull()
     expect(screen.getByRole("button", { name: /Available/ })).toBeInTheDocument()
 
@@ -174,11 +174,11 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
     state.session = sessionWith([])
     render(<LoopActionPageClient kind="loop" initialMarketId={market.id} />)
     expect(screen.getByText("Your leverage")).toBeInTheDocument()
-    // Josue, 23 Dec: no "Max" at the slider's end.
+    // No "Max" at the slider's end.
     expect(screen.queryByTestId("action-leverage-max")).toBeNull()
   })
 
-  // Josue, 24 Dec: the pool's chip is its two icons only, on the full page, the market's sidebar and Ask AI's card.
+  // The pool's chip is its two icons only, on the full page, the market's sidebar and Ask AI's card.
   it("shows the pool as its two icons, with no letters", () => {
     state.session = sessionWith([])
     const { rerender } = render(<LoopActionPageClient kind="loop" initialMarketId={market.id} />)
@@ -216,7 +216,7 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
     expect(row).toHaveTextContent("$40,201.50→$101,158.55")
   })
 
-  // Josue, 24 Dec: the card names the pool's LP as the form does; "You receive" names the token the Sandbox pays out.
+  // The card names the pool's LP as the form does; "You receive" names the token the Sandbox pays out.
   it("keeps the form's LP on a Sandbox close and names the token it pays out, each figure once", async () => {
     state.session = sessionWith([held])
     state.previewTransaction.mockImplementation(async (intent: Record<string, unknown>) => ({

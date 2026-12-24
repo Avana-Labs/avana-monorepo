@@ -175,7 +175,7 @@ describe("Rewards in Sandbox", () => {
     expect(container.textContent).not.toMatch(/Fees paid|Membership/)
   })
 
-  // Josue, 23 Dec 2026: the "100 AVA: 0.2 bps off the Avana fee for 30 days" line under Redeem AVA is gone; the
+  // The "100 AVA: 0.2 bps off the Avana fee for 30 days" line under Redeem AVA is gone; the
   // Claimable card is its label, figure and button only.
   it("has no redeem note under the Redeemable AVA card, on any tab", () => {
     for (const tab of [undefined, "referral", "leaderboard"]) {
@@ -222,7 +222,7 @@ describe("Rewards in Sandbox", () => {
     )
   })
 
-  // Two lines at most, never three (Josue, 22 Dec); the earned quest's faded hint stays as designed (23 Dec).
+  // Two lines at most, never three; the earned quest's faded hint stays as designed (23 Dec).
   it("keeps each quest card's description to two lines", () => {
     const { container } = renderPage()
     const descriptions = [...container.querySelectorAll("[data-carousel-card] p")]
@@ -243,7 +243,7 @@ describe("Rewards in Sandbox", () => {
     expect(rows[1]).toHaveTextContent("Active")
   })
 
-  // F32 (Josue, 23 Dec): at 393px the wallet, date and action wrapped to two lines in 15px. On a phone every cell is one
+  // F32: at 393px the wallet, date and action wrapped to two lines in 15px. On a phone every cell is one
   // line at 14px, with the short address and a short date; the Action cell gives way with an ellipsis. Desktop as before.
   it("keeps every invited friend's cell to one line on a phone: 14px, the short address and date, cut never wrapped", async () => {
     vi.useFakeTimers({ toFake: ["Date"] })

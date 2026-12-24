@@ -25,7 +25,7 @@ function IntentLoadedSearch({ iconOnly = false, tone = "nav" }: { iconOnly?: boo
   }
 
   // Once the page is idle, the palette's code and its results load, so a press opens it on its results (never on
-  // "Loading results", Josue 23 Dec). Idle only: it never competes with the page's own first load. The CDN answers the
+  // "Loading results"). Idle only: it never competes with the page's own first load. The CDN answers the
   // read, and a pointer or the focus reaching the trigger first asks for it at once.
   useEffect(() => {
     const warm = () => {

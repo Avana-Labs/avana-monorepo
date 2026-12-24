@@ -120,8 +120,8 @@ describe("Portfolio table columns at 1440 and 1280", () => {
     expect(numbers).toEqual(["1", "2"])
   })
 
-  // SW6 (Josue, 5 Dec): never cut; a name or caption too long for its column wraps onto a further line.
-  it("keeps a row's name and captions to one line each, never a third line (Josue, 22 Dec 2026)", () => {
+  // SW6: never cut; a name or caption too long for its column wraps onto a further line.
+  it("keeps a row's name and captions to one line each, never a third line", () => {
     render(
       <AccountTable columns={[{ id: "value", label: "Value", kind: "metric", showFrom: "phone" }]}>
         <AccountTableRow
@@ -200,7 +200,7 @@ describe("the table between md and xl", () => {
   })
 })
 
-// C49 (Josue 7 Dec 2026): the Portfolio's tables take the list tables' phone look: #, the asset and one figure its
+// C49: the Portfolio's tables take the list tables' phone look: #, the asset and one figure its
 // header's menu picks, the column marked "phone" first.
 describe("a Portfolio table on a phone", () => {
   it("keeps #, the asset and one value column, which its header's menu switches for every row", () => {
@@ -245,7 +245,7 @@ describe("a Portfolio table on a phone", () => {
     expect([0, 1, 2].map(shown)).toEqual([false, true, false])
     expect(classesOf(cells[3])).toContain("max-sm:text-right")
     expect(classesOf(headers[3])).toContain("max-sm:rounded-e-lg")
-    // F30 (Josue, 23 Dec): a phone keeps the caption under its figure, as every width does: one line, cut, never hidden.
+    // F30: a phone keeps the caption under its figure, as every width does: one line, cut, never hidden.
     const caption = classesOf(screen.getByText("$600 available"))
     expect(caption).toContain("truncate")
     expect(caption.some((name) => /^max-(sm|md):hidden$/.test(name) || name === "hidden")).toBe(false)

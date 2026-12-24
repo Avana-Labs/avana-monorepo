@@ -33,14 +33,13 @@ export const KeepTokenPillContext = createContext(true)
 
 /**
  * Where a Borrow form's collateral card sits: above the amount (Borrow) or under it (Repay). The waiting form draws the
- * same two boxes in the same order, so the sidebar never shows one card and then two (Josue, 22 Dec: no flicker).
+ * same two boxes in the same order, so the sidebar never shows one card and then two (no flicker).
  */
 export const ActionLoadingCollateralContext = createContext<"above" | "below" | null>(null)
 
 /**
  * The token(s) the loaded form's amount card shows, when the page already knows them (a detail page's asset, or its
- * pool's two tokens). The waiting card shows them from the first paint instead of an empty pill that fills in later
- * (Josue, 22 Dec: "Why can you not have it already there?").
+ * pool's two tokens). The waiting card shows them from the first paint instead of an empty pill that fills in later.
  */
 export const ActionLoadingSymbolsContext = createContext<readonly string[] | null>(null)
 
@@ -55,7 +54,7 @@ export const ActionLoadingDebtSymbolContext = createContext<string | null>(null)
 
 /**
  * The gas the waiting form's action costs ("borrow", "loop-open"): the form then draws the fee and gas line under its
- * button as the loaded form does, instead of the line arriving with the form (Josue, 22 Dec).
+ * button as the loaded form does, instead of the line arriving with the form.
  */
 export const ActionLoadingCostContext = createContext<NetworkCostAction | null>(null)
 
@@ -306,7 +305,7 @@ export function WaitingCollateralCard({ inset = false }: { inset?: boolean }) {
     )
   }
   // The card as it stands with no pool picked: "0" and the cyan "Select pool" pill, never grey circles and a bare
-  // "LP" that fill in later (Josue, 22 Dec: no skeleton look).
+  // "LP" that fill in later (no skeleton look).
   const row = (
     <div className="mt-1.5 flex items-center justify-between gap-3">
       <div className="min-w-0 flex-1 text-[24px] font-normal leading-none tracking-[-0.02em] text-muted-foreground/60">0</div>

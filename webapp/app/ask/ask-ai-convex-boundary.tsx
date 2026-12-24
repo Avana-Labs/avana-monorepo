@@ -20,8 +20,7 @@ import { AskAILoadingBody } from "./components/ask-ai-skeleton"
 import { CONVEX_CLIENT_OPTIONS } from "@/app/lib/convex/client-options"
 import { parkWhileHidden } from "@/app/lib/convex/park-hidden-socket"
 
-// Guest-session failures in plain words; never the raw status code. There is no per-network limit on guest sessions
-// (Josue, 23 Dec 2026), so any failure, a BotID 403 included, reads as "unavailable" with a Retry.
+// Guest-session failures in plain words; never the raw status code. There is no per-network limit on guest sessions, so any failure, a BotID 403 included, reads as "unavailable" with a Retry.
 // "not_configured" is a server without the settings Ask AI needs (no Convex URL in this build, no signing key): it says
 // so instead of failing silently, and retrying cannot help.
 const GUEST_SESSION_ERRORS = {

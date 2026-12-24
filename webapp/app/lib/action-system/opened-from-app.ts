@@ -1,5 +1,5 @@
 /**
- * Whether a request for an action page was started inside Avana (Josue, 24 Dec: an action's link works only when we
+ * Whether a request for an action page was started inside Avana (an action's link works only when we
  * open it, so a link in a message or on another site can never put a prefilled deposit in front of someone).
  *
  * Browsers set `Sec-Fetch-Site` themselves and no page can change it: `same-origin` covers a click in the app, a link

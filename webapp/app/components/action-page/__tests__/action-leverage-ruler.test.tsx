@@ -79,7 +79,7 @@ describe("ActionLeverageRuler", () => {
   })
 })
 
-// C25 (Josue, 3 Dec 2026): the Robinhood pattern.
+// C25: the Robinhood pattern.
 describe("ActionLeverageRuler as a segmented track", () => {
   it("draws a segment between each pair of marks of the market's range, filled up to the value", () => {
     render(<ActionLeverageRuler value="2" onChange={() => {}} min={1} max={3} />)

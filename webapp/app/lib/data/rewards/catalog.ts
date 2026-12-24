@@ -54,7 +54,7 @@ const REWARDS_IMAGE_BY_TASK_ID: Record<string, string> = {
   "share-referral-link": "/asset-rewards/w288/12.webp",
   "invite-first-wallet": "/asset-rewards/w288/4.webp",
   "bring-3-active-users": "/asset-rewards/w288/8.webp",
-  // The set's last three, so no quest falls back to a line icon (Josue, 23 Dec): an arrow looping up around coins,
+  // The set's last three, so no quest falls back to a line icon: an arrow looping up around coins,
   // a hand passing a coin, and the hourglass of Umbrella's cooldown.
   "first-loop": "/asset-rewards/w288/7.webp",
   "first-swap": "/asset-rewards/w288/9.webp",

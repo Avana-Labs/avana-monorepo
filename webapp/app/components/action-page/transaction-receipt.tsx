@@ -280,7 +280,7 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
             </div>
           </div>
 
-          {/* A long receipt folds under "Show more" (Josue, 24 Dec): the health factor and the costs always show. */}
+          {/* A long receipt folds under "Show more": the health factor and the costs always show. */}
           <div className="border-t border-border">
             <LongRows keep={KEPT_ROWS}>
               {rows.map((row) => (

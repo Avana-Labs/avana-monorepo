@@ -15,7 +15,7 @@ async function sandboxHas(scope: SandboxMarketScope, slug: string): Promise<bool
 }
 
 /**
- * The chain network a tab is on when the address it asks for is a market only the Sandbox has (Josue, 24 Dec: it was a
+ * The chain network a tab is on when the address it asks for is a market only the Sandbox has (it was a
  * bare 404); null in the Sandbox and for any address the Sandbox does not have either.
  */
 export async function networkWithoutSandboxMarket(scope: SandboxMarketScope, routeId: string): Promise<string | null> {

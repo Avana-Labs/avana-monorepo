@@ -115,7 +115,7 @@ describe("SwapAssetPickerDialog with Hide balances", () => {
   })
 })
 
-// Josue (24 Dec): the tokens you can sell show what you hold; the Buy list shows each token's price instead.
+// The tokens you can sell show what you hold; the Buy list shows each token's price instead.
 describe("SwapAssetPickerDialog on the Buy side", () => {
   it("shows the token's price, not what the wallet holds", () => {
     renderPicker([asset("usdc", "USDC", "USD Coin")], [{ assetId: "usdc", amount: 5 }], "Buy")
@@ -125,7 +125,7 @@ describe("SwapAssetPickerDialog on the Buy side", () => {
   })
 })
 
-// Josue (21 Dec): the five quick picks spread across the width, each name on one line.
+// The five quick picks spread across the width, each name on one line.
 describe("SwapAssetPickerDialog layout", () => {
   it("spreads the quick picks and keeps each name on one line", () => {
     const assets = [

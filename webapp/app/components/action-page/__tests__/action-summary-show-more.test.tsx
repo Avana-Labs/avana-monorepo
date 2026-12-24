@@ -38,7 +38,7 @@ const labelsIn = (container: HTMLElement) =>
 
 /**
  * Every review lists the position's figures, the action's own rows, then the costs; past nine rows the last of them go
- * under a closed "Show more" (Josue, 24 Dec), never the health factor or the costs.
+ * under a closed "Show more", never the health factor or the costs.
  */
 function expectSummary(rows: ActionMetricRow[], given: { rows: string[]; more?: string[] }) {
   const { unmount } = render(<PositionPreview rows={rows} />)

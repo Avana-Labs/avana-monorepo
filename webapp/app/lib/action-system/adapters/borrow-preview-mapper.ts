@@ -311,7 +311,7 @@ export function mapBorrowTransactionPreviewToActionUi(
     balanceValue: formatActionUsd(Math.min(options.balanceUsd, maxBorrowUsd)),
     // Max is the safe maximum expressed in the same TOKEN unit the user types.
     maxAmount: price ? maxBorrowUsd / price : maxBorrowUsd,
-    // The summary's key rows (A12, Josue 3 Dec 2026): the Borrow APY (the position's rate, so no "Position APY" row),
+    // The summary's key rows (A12): the Borrow APY (the position's rate, so no "Position APY" row),
     // the debt before → after and the fees, with the health factor's bar; the borrowing power and the rest open under
     // "Show more".
     metrics: [

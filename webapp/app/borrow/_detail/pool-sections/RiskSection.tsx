@@ -165,7 +165,7 @@ export function RiskSection({ detail, premiumKind = "baseRateShare" }: Props) {
   }, [risk.metrics])
 
   // The debt reserve's utilization is the Hub's, shared by every Spoke: it says so, so a Spoke page never reads it as
-  // its own (Josue, 22 Dec).
+  // its own.
   const factors = (risk.factors ?? []).map((factor) =>
     factor.id === "debtLiquidity" && factor.label === "Debt reserve utilization" ? { ...factor, label: "Hub utilization" } : factor,
   )
@@ -199,7 +199,7 @@ export function RiskSection({ detail, premiumKind = "baseRateShare" }: Props) {
     risk.premiumMaxBps != null
       ? `${premiumPct(risk.premiumBps)}–${premiumPct(risk.premiumMaxBps)}%`
       : `${noPremium ? "0.00" : premiumPct(risk.premiumBps)}%`
-  // The bps is the headline and the share sits small beside it (Josue, 23 Dec: "2500 bps (25.00% of base rate)").
+  // The bps is the headline and the share sits small beside it.
   // Earn's needs no words: "(0.89%)".
   const premiumText = `${risk.premiumMaxBps != null ? `${risk.premiumBps}–${risk.premiumMaxBps}` : risk.premiumBps} bps`
   const premiumShare =

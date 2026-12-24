@@ -2983,7 +2983,7 @@ const dict: TranslationDictionary = {
   "Good morning, {name}!": "おはようございます、{name} さん！",
   "Hello!": "こんにちは！",
   "Hello, {name}!": "こんにちは、{name} さん！",
-  // Ask AI's new-chat greetings and its input (Josue, 23 Dec).
+  // Ask AI's new-chat greetings and its input.
   "What’s on your mind today?": "今日は何を考えていますか？",
   "What’s on your mind today, {name}?": "{name} さん、今日は何を考えていますか？",
   "Good to see you!": "お会いできてうれしいです！",

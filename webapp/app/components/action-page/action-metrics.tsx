@@ -48,7 +48,7 @@ export function ActionCard({
   )
 }
 
-/** A review's and a receipt's row: 13px in the regular weight, 36px tall, so a card reads quiet and close (Josue, 24 Dec). */
+/** A review's and a receipt's row: 13px in the regular weight, 36px tall, so a card reads quiet and close. */
 const ROW_CLASS =
   "flex items-center justify-between gap-4 px-4 py-2 text-[13px] leading-5 max-[360px]:flex-col max-[360px]:items-start max-[360px]:gap-1"
 
@@ -290,7 +290,7 @@ function PreviewDivider() {
 const KEPT_ROW_IDS: readonly string[] = ["hf", "health-factor", "summary-claim-total", "summary-fee", "summary-network-cost"]
 
 /**
- * A review's facts as pro.aave.com shows them (Josue, 24 Dec): a "Position preview" line, then one bordered card of
+ * A review's facts as pro.aave.com shows them: a "Position preview" line, then one bordered card of
  * before → after rows in its names and order (`orderPreviewRows`), the health factor a row among them and the fees last.
  * A long list folds under "Show more".
  */
@@ -320,7 +320,7 @@ export function SwapQuoteSummary({ preview }: { preview: ActionPreviewUi }) {
   const [open, setOpen] = useState(false)
   const detailsId = useId()
   const metric = (id: string) => preview.metrics.find((row) => row.id === id)
-  // The line states the conversion, the Avana fee and the gas (Josue, 22 Dec); the details never repeat them.
+  // The line states the conversion, the Avana fee and the gas; the details never repeat them.
   const rows = [metric("price-impact"), metric("max-slippage"), metric("provider")].filter(
     (row): row is ActionMetricRow => row !== undefined,
   )
@@ -582,7 +582,7 @@ export function ActionMetricsBlock({ rows, more }: { rows: ActionMetricRow[]; mo
   )
 }
 
-/** The cost rows the closed line states; the open rows never repeat them (Josue, 22 Dec: no second Avana fee). */
+/** The cost rows the closed line states; the open rows never repeat them (no second Avana fee). */
 const LINE_COST_IDS = new Set(["summary-fee", "summary-network-cost"])
 
 // The line lives in its own module, so a waiting form can draw it without this one (RestingCostLine).

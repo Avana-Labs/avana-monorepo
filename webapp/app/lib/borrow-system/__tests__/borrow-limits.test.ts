@@ -14,7 +14,7 @@ import { emptyBorrowSystemState } from "@/app/lib/borrow-system/market-hydration
 import { DEFAULT_FEE_RULES } from "@/convex/lib/fees"
 
 // F-055 (anvil QA, 2 Dec 2026): $9,950.61 of collateral at a 90% collateral factor showed a Max of $8,955.55, which
-// leaves a health factor of exactly 1.00. Josue's rule: Max and "Maximum safe borrow" stop at 1.10; between 1.10 and
+// leaves a health factor of exactly 1.00. Max and "Maximum safe borrow" stop at 1.10; between 1.10 and
 // 1.00 the borrow needs the liquidation-risk checkbox; below 1.00 it stays blocked.
 const COLLATERAL = 9_950.61
 const LIQUIDATION_VALUE = 8_955.549 // 90%

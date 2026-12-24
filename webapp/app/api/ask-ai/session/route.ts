@@ -4,7 +4,7 @@ import { rejectBots } from "../../_lib/bot-check"
 import { ASK_AI_GUEST_COOKIE, readAskGuestId, readClientIp, recordGuestOrigin, signGuestId } from "./route-utils"
 
 /**
- * A guest Ask AI session. BotID screens bots; nothing else refuses one (no per-IP limit, Josue 23 Dec 2026). A new
+ * A guest Ask AI session. BotID screens bots; nothing else refuses one (no per-IP limit). A new
  * session's network is filed (as a salted hash) for Ask AI's bot guard.
  */
 export async function POST(request: Request) {

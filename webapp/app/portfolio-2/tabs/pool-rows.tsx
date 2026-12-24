@@ -97,7 +97,7 @@ const PoolRow = memo(function PoolRow({
   const venue = facts.venue ?? ""
   // The range in plain words (#40): two "USDC / USDT" rows read apart by it. The Borrow tab's rows name it alike.
   const label = lpPoolLabel({ name: facts.marketName ?? name, venue, feeTier: facts.feeTier, range: lpRangeKey(facts.range) })
-  // The pair alone (Josue, 5 Dec); screen readers still hear "LP" in the row's link.
+  // The pair alone; screen readers still hear "LP" in the row's link.
   const linkName = `${label.pair} LP`
   const testId = "portfolio2-wallet-pool"
 
@@ -183,7 +183,7 @@ const PoolRow = memo(function PoolRow({
               <LpFigure key="borrow" label={t("Can borrow")} value={borrow} caption={borrowUsd == null ? undefined : t("Safe max")} />,
             ]
           : [
-              // The premium in basis points of the borrow rate, green under the LTV (Josue, 24 Dec: never "10%").
+              // The premium in basis points of the borrow rate, green under the LTV (never "10%").
               <LpFigure
                 key="ltv"
                 label={t("LTV / Risk")}

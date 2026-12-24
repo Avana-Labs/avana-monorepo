@@ -71,7 +71,7 @@ const DASH = "—"
 /** The value over its P/L at the shared table size (DS1): 15px over 13px. */
 const WALLET_VALUE_CLASS = "text-[15px] md:text-[15px]"
 /**
- * The P/L under the value at every width, phones included (Josue, 23 Dec): one line, cut with an ellipsis rather than
+ * The P/L under the value at every width, phones included: one line, cut with an ellipsis rather than
  * wrapped. A phone's balance is a pick away in the header's menu (C49).
  */
 const WALLET_PNL_CLASS = "mt-0 max-w-full truncate text-[13px]"
@@ -138,7 +138,7 @@ export function WalletTab({
   const rows = selectDashboardWalletValueRows(
     buildDashboardWalletBalanceRows({ walletId, balances: effectiveBalances, priceFor }),
   )
-  // Umbrella stake tokens are not listed here: the Umbrella page shows and unstakes them (Josue, 22 Dec). A stake token
+  // Umbrella stake tokens are not listed here: the Umbrella page shows and unstakes them. A stake token
   // the wallet read lists like any other token is left out too.
   const stakes = useUmbrellaStakes()
   const stakeIds = new Set(
@@ -180,7 +180,7 @@ export function WalletTab({
   return (
     <section className="space-y-8" aria-label={t("Wallet balances")} data-testid="portfolio2-wallet-tab">
       {/* A wallet with no recorded cost basis has no P/L to show: the stat is left out, never "$0.00" or a bare dash.
-          One with no discount reads "None" (Josue, 17 Dec). */}
+          One with no discount reads "None". */}
       <div className={TAB_STATS_GRID_CLASS}>
         <TabStat label={t("Tokens + LPs")} value={m(summary(figures.balanceUsd))} />
         {walletPnl ? (
@@ -308,7 +308,7 @@ const TokenRow = memo(function TokenRow({
       href={action.href}
       linkLabel={`${action.label} ${rowTicker(row)}`}
       icon={<TokenIcon symbol={row.symbol} size="md" />}
-      // The name big, the ticker small, as on Earn (Josue: name over ticker); the ticker turns to the unit price while
+      // The name big, the ticker small, as on Earn (name over ticker); the ticker turns to the unit price while
       // the row is hovered.
       title={<span title={name}>{name}</span>}
       subtitle={unitPrice ? <HoverFlip front={ticker} back={unitPrice} touch={ticker} /> : ticker}

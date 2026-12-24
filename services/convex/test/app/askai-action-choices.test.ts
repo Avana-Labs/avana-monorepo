@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import { actionAskFromPrompt, isChoiceReply, pickChoice, resolveActionAsk } from "../../convex/lib/askAI/actionIntent"
 
 /**
- * Every action (Josue, 23 Dec): a command opens its card filled in and never runs it. When more than one position fits,
+ * Every action: a command opens its card filled in and never runs it. When more than one position fits,
  * the reply asks which one (`choices`), a short answer picks it, and only a typed or spoken "yes" runs the card.
  */
 describe("a command opens its card and never runs it", () => {

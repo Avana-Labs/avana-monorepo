@@ -265,7 +265,7 @@ function thingsToWatch(watch: readonly DigestItem[]): DigestItem[] {
 }
 
 /**
- * The notifications drawer's content, top to bottom (the mock Josue approved, 22 Dec): the title, the Summary card (one
+ * The notifications drawer's content, top to bottom (the approved mock): the title, the Summary card (one
  * sentence from the wallet's numbers), the Needs you card (one line and one action each, most urgent first) and Things
  * to watch (every other position with its health bar and the visitor's own alert level, then the offers). Transaction
  * receipts stay in Activity. The desktop drawer and the mobile menu's sheet render it; the digest is read before it
@@ -364,7 +364,7 @@ function WatchList({ state, limit }: { state: NotificationsState; limit?: number
 const SHEET_SEPARATOR = <div aria-hidden className={PANEL_SEPARATOR_CLASS} />
 
 /**
- * The phone "⋯" sheet's notifications (Josue, 23 Dec), around the sheet's own setting rows (`middle`): with a wallet
+ * The phone "⋯" sheet's notifications, around the sheet's own setting rows (`middle`): with a wallet
  * (the Sandbox always has one), the Summary and Needs you, a line, the setting rows, a line, then the health card and
  * two Things to watch with a link to the Portfolio. Without a wallet, the setting rows alone.
  */
@@ -384,8 +384,7 @@ export function NotificationsSheetSections({ onClose, middle }: { onClose: () =>
     )
   }
   // Still on its way (the Sandbox's Portfolio figures load after the page): the same layout, with placeholders of the
-  // same size for what is not known yet, so the sheet opens at its full height and nothing grows mid-slide (Josue,
-  // 23 Dec). With only the brief missing, Needs you and Things to watch are already the final rows.
+  // same size for what is not known yet, so the sheet opens at its full height and nothing grows mid-slide. With only the brief missing, Needs you and Things to watch are already the final rows.
   const loading = digest === undefined
   const rowsKnown = !loading || briefPending !== null
   return (
@@ -485,7 +484,7 @@ export function NotificationsPanel({
 
   return (
     <div className="flex h-full flex-col">
-      {/* The title only: no gear or close icon (Josue, 22 Dec). The drawer closes on Escape, a click outside and the
+      {/* The title only: no gear or close icon. The drawer closes on Escape, a click outside and the
           bell; the phone's sheet has its own title and back button. */}
       <div className={cn("px-4 pb-2 pt-5", !showHeader && "hidden")}>
         <h2 data-testid="notifications-title" className="mb-0 truncate text-[16px] font-medium leading-tight text-foreground">
@@ -508,7 +507,7 @@ export function NotificationsPanel({
           <div className={cn("flex flex-col gap-2 px-3 pb-3", showHeader ? "pt-1" : "pt-2")}>
             <SummaryCard state={state} />
             <NeedsCard state={state} />
-            {/* The wallet's health card, under Needs you (moved from Ask AI, Josue 23 Dec). It reads the page's Portfolio
+            {/* The wallet's health card, under Needs you (moved from Ask AI). It reads the page's Portfolio
                 figures, which sit below the header, so the page tree draws it into this slot (account-panel-slots.ts). */}
             <HealthSlot />
             <WatchList state={state} />

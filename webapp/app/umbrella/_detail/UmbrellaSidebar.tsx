@@ -106,7 +106,7 @@ const RECEIPT_KIND: Readonly<Record<UmbrellaAction, UmbrellaActionKind>> = {
 
 /**
  * The reserve's risk figures, the ones the Coverage panel shows, as summary rows under "Show more": the same plain rows
- * as the rest of the summary, so nothing below the input is a filled box (A12, Josue 3 Dec 2026).
+ * as the rest of the summary, so nothing below the input is a filled box (A12).
  */
 export function umbrellaRiskRows(t: (key: string) => string, entry: UmbrellaEntry): ActionMetricRow[] {
   const market = entry.market
@@ -225,7 +225,7 @@ export function UmbrellaSidebar({
     </div>
   )
 
-  // Empty-states spec, states 4 and 5 (Josue, 2 Dec 2026): grey bars and a disabled "Loading…" until the reserve and
+  // Empty-states spec, states 4 and 5: grey bars and a disabled "Loading…" until the reserve and
   // the wallet's position in it are read; a reserve that could not be read is the card's own state, "Can't load market
   // data right now." with "Try again", which reads again (reads also retry on their own).
   const walletPending = !!session.account && !!market && !position && !entry?.walletError
@@ -396,8 +396,7 @@ export function UmbrellaSidebar({
       : "—",
     maxAmount: assetAmount(limit, decimals),
     // The summary shows the Reward APR and the fees; on Cooldown and Unstake the cooldown's state too, since those
-    // tabs act on it. The rest opens under "Show more" as the same plain rows, the reserve's risk figures last
-    // (Josue, 2 and 3 Dec 2026).
+    // tabs act on it. The rest opens under "Show more" as the same plain rows, the reserve's risk figures last.
     metrics: [
       ...(tab === "cooldown" || tab === "unstake"
         ? [

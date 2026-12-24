@@ -92,7 +92,7 @@ describe("loading look", () => {
     expect(queryByTestId("hero-chart-pending")).toBeNull()
   })
 
-  // Josue (21 Dec 2026): the Portfolio's refresh showed a fake wave, then the wallet's chart.
+  // The Portfolio's refresh showed a fake wave, then the wallet's chart.
   it("draws calm skeleton bars for the plot and the change line with the skeleton look", () => {
     const { getByTestId, queryByTestId } = render(<MarketHeroChart feed={feed} loading loadingLook="skeleton" />)
     expect(queryByTestId("chart-skeleton")).toBeNull()

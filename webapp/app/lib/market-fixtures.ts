@@ -14,7 +14,7 @@ import { aaveCurveOf, aprToApyPct, curveBorrowAprPct, curveSupplyApyPct, type Aa
  *   1. a pool's fee APR (`FIXTURE_FEE_APR` per pair, moved by the pool's venue on Borrow, Hot markets and Portfolio;
  *      Loop's pools read the pair's own figure);
  *   2. a Hub asset whose real utilization is under `REAL_UTILIZATION_PCT` reads as Aave's own market of the same token
- *      (lib/rates/aave-reference.ts, Josue, 22 Dec): Aave's usage, and Aave's rate curve priced at that usage, as the
+ *      (lib/rates/aave-reference.ts): Aave's usage, and Aave's rate curve priced at that usage, as the
  *      chain prices a Hub asset (AssetInterestRateStrategy): one borrow rate per Hub asset, which every Spoke row, rate
  *      card, Loop and pool debt of the token pays (× (1 + the market's collateral risk)), a supply APY of
  *      usage × rate × (1 − Aave's fee) compounded, and the liquidity and borrowed amount that follow from the usage
@@ -74,7 +74,7 @@ function pairKind(a: string, b: string): keyof typeof FIXTURE_FEE_APR_BY_KIND {
 }
 
 /**
- * What a venue's pools earn beside the pair's own figure (Josue, 24 Dec: v2, v3 and v4 all read the same). v2 spreads
+ * What a venue's pools earn beside the pair's own figure (v2, v3 and v4 all read the same). v2 spreads
  * its liquidity over every price, so it earns least; v4's pools earn a little more than v3's. A pair's fee tiers share
  * one row, so they share one figure.
  */
@@ -253,7 +253,7 @@ export function lendFixtureRates(row: Pick<ReserveRow, "chainId" | "slug" | "sym
 
 /**
  * The debt-weighted collateral risk premium a fixture Hub's borrowers pay, as a share of its drawn rate, by the token
- * lent (Josue, 22 Dec: Aave-like, 10–50% of the rate, on both networks). What borrowers pledge against the token sets
+ * lent (Aave-like, 10–50% of the rate, on both networks). What borrowers pledge against the token sets
  * it: a stablecoin is borrowed against every kind of pool (stable pairs 10%, blue-chip 25–30%, volatile 30–35%), ETH
  * and BTC mostly against their own correlated pairs (15–20%), a governance token or a stock against volatile ones.
  * The Sepolia Hubs with real debt pay about this (GHO: +0.55% on 2.37%, 23%).

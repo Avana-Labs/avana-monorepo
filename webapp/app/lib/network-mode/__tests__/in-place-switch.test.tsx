@@ -122,7 +122,7 @@ describe("in-place network switch", () => {
     expect(assign).not.toHaveBeenCalled()
   })
 
-  // UX9 (Josue, 5 Dec): the testnet's onboarding waited for the switch to land before it began to load.
+  // UX9: the testnet's onboarding waited for the switch to land before it began to load.
   it("fetches the onboarding page alongside a switch to a chain, and not on a switch to Sandbox", () => {
     const { result, rerender } = renderHook(() => useSwitchNetworkMode(), {
       wrapper: ({ children }) => <NetworkModeProvider mode="sandbox">{children}</NetworkModeProvider>,

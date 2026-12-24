@@ -32,8 +32,7 @@ export function BorrowPageClient({
 
   return (
     <>
-      {/* The page's name in the reader's language (P7): a phone shows it above the figures, as Umbrella and Rewards do
-          (Josue, 23 Dec 2026); from md it is for screen readers. */}
+      {/* The page's name in the reader's language (P7): a phone shows it above the figures, as Umbrella and Rewards do; from md it is for screen readers. */}
       <h1 className={PHONE_PAGE_TITLE_CLASS}>{t("Borrow")}</h1>
       <BorrowPageHero pageData={pageData} chains={chains} />
       <BorrowWorkspaceShell pageData={workspaceData} initialIsDesktop={initialIsDesktop} onChainsChange={setChains} />

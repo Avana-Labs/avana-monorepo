@@ -10,7 +10,7 @@ const series = {
 }
 const live = { suppliedUsd: 300, borrowedUsd: 150, lowestHealthFactor: 1.8 } as PortfolioFigures
 
-// The summary lists the chart's lines (Josue, 22 Dec 2026), so on hover each reads its own line at that time.
+// The summary lists the chart's lines, so on hover each reads its own line at that time.
 describe("summaryAtTime", () => {
   it("returns today's figures with no hovered time", () => {
     expect(summaryAtTime(series, null, live)).toEqual({ suppliedUsd: 300, borrowedUsd: 150, healthFactor: 1.8 })

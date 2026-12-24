@@ -187,7 +187,7 @@ export function valueAt(points: readonly ChartPoint[], time: number): number | n
 /**
  * The value on a straight polyline (`linePath`) at a time: interpolated between the two points around it, so a
  * crosshair dot sits on the drawn line. `valueAt` holds the previous point's value, right for step lines only; on the
- * net value line the dot left the line and jumped at each point (Josue, 21 Dec: "shaky, not following").
+ * net value line the dot left the line and jumped at each point.
  */
 export function valueOnLine(points: readonly ChartPoint[], time: number): number | null {
   if (points.length === 0) return null

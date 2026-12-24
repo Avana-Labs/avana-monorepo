@@ -20,7 +20,7 @@ import { useHotMarkets } from "./use-hot-markets"
 export const PANEL_LIST_CLASS = "overflow-hidden rounded-radius-lg bg-card"
 
 /**
- * One row, in Activity's columns (Josue, 24 Dec 2026): the icon, the words, the trend and the figures each keep their own
+ * One row, in Activity's columns: the icon, the words, the trend and the figures each keep their own
  * column, so the four line up down the list and the trend is never pushed out by a long caption. Its height is fixed,
  * loaded or not. Beside a narrow rail (1024 to 1279) the trend and the gaps give way first.
  */
@@ -31,12 +31,12 @@ type HotMarketsCardProps = {
   products?: readonly HotMarketProduct[]
   limit?: number
   className?: string
-  /** The rows sit in the gray panel the page's cards use (Portfolio's rail, Josue 22 Dec); the title stays outside. */
+  /** The rows sit in the gray panel the page's cards use (Portfolio's rail); the title stays outside. */
   panel?: boolean
 }
 
 /**
- * Hot markets, titled For you on Portfolio's rail (Josue, 24 Dec 2026): the top active markets by APY, each with its icon, its trend and its APY. By
+ * Hot markets, titled For you on Portfolio's rail: the top active markets by APY, each with its icon, its trend and its APY. By
  * default it ranks every product (Loop, Borrow pools, Umbrella and Lend; each product's best first) and lists the top
  * four (P34b). `products` narrows the ranking (`products={["lend"]}`), `limit` changes the count. A flat section (V27): its
  * title, then rows split by hairlines, with no card around it. A failing read leaves it empty, never the page broken.
@@ -81,7 +81,7 @@ function HotMarketsFrame({
       aria-busy={loading || undefined}
       data-testid="hot-markets"
     >
-      {/* 23 Dec (Josue): on a phone the title takes Loop Featured's arrows and the rows go one at a time;
+      {/* 23 Dec: on a phone the title takes Loop Featured's arrows and the rows go one at a time;
           from md the arrows go and the rows stack as before. */}
       <div className="flex h-10 items-center justify-between gap-2 px-3 max-md:mb-5" data-testid="hot-markets-header">
         <h2 id="hot-markets-title" className={cn(RAIL_TITLE_CLASS, "mb-0")}>

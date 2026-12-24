@@ -18,7 +18,7 @@ import { hmacHex } from "./lib/keeperHealth";
 
 /** How long a claim holds the lock: longer than the server function may run (its maxDuration is 300 s). */
 export const LOCK_MS = 6 * 60 * 1000;
-/** New wallets one network gets test funds for in a day (Josue, 24 Dec 2026): a script cannot empty the faucet. */
+/** New wallets one network gets test funds for in a day: a script cannot empty the faucet. */
 export const MAX_NEW_WALLETS_PER_NETWORK_PER_DAY = 10;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WALLET = /^0x[0-9a-f]{40}$/;

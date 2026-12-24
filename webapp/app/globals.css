@@ -1156,8 +1156,7 @@ button,
 /*
  * The app's one bottom sheet (components/ui/sheet.tsx, sheet-drag.tsx): Dialogs, the header's wallet and settings
  * sheets and the phone menu's sheets all use it below md. Rounded top, grey grabber, content 12px in, safe-area
- * padding, and the same spring in and out everywhere; the backdrop fades with it. The motion is set once here (Josue,
- * 23 Dec: the sheets should "come up nicely", one animation for every sheet): a soft spring curve, 420ms in, 260ms
+ * padding, and the same spring in and out everywhere; the backdrop fades with it. The motion is set once here (the sheets should "come up nicely", one animation for every sheet): a soft spring curve, 420ms in, 260ms
  * out, and the drag snaps on the same curve (sheet-drag.tsx SNAP_MS follows --sheet-snap).
  */
 :root {
@@ -1436,7 +1435,7 @@ body:has([data-search-dialog][data-state="open"]) [data-site-header] {
   );
 }
 
-/* Menus open light (Josue, 22 Dec: the morph felt heavy): a short fade and a small grow from their button, no blur
+/* Menus open light (the morph felt heavy): a short fade and a small grow from their button, no blur
    and no row-by-row stagger. */
 .menu-morph[data-state="open"] {
   animation: menu-morph-in 160ms var(--ease-out-quint) both;

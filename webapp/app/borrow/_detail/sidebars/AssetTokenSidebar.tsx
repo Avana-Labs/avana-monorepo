@@ -101,7 +101,7 @@ function TokenRail({
   }, [detail.row.marketIds, fallbackMarket, session?.collateralPools])
 
   // A wallet's own pledged pool is the form's collateral; until its positions are read the form waits, rather than
-  // opening on another pool of the asset and then switching to the wallet's (Josue, 22 Dec: "USDC / USDT" became
+  // opening on another pool of the asset and then switching to the wallet's ("USDC / USDT" became
   // "EURC / USDC"). A guest has no positions to wait for; a read that never answers stops the wait after 5 s.
   const sessions = useOptionalAvanaSessions()
   const walletAddress = sessions?.walletAddress ?? ""

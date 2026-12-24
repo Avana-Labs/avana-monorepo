@@ -73,7 +73,7 @@ export const TABLE_INDEX_HEADER = "hidden pl-4 pr-2 sm:table-cell"
 export const TABLE_INDEX_BODY = `hidden pl-4 pr-2 sm:table-cell ${TABLE_CELL_INDEX}`
 
 /**
- * The `#` column of a detail or Portfolio table, phones included (C49, Josue 7 Dec 2026: those tables take the list
+ * The `#` column of a detail or Portfolio table, phones included (C49: those tables take the list
  * tables' phone look, `#` · name · one figure): 28px hugging the table's left edge on a phone, 48px from sm.
  */
 export const PHONE_INDEX_COL = "w-7 sm:w-12"
@@ -96,7 +96,7 @@ export const TABLE_CELL_PADDING = "py-2 px-4"
 export const TABLE_CELL_PADDING_LEADING = "py-2 pl-6 pr-3"
 
 /**
- * The `#` cell and header on a phone (C41, Josue 7 Dec 2026: phones number their rows): a narrow column hugging the
+ * The `#` cell and header on a phone (C41: phones number their rows): a narrow column hugging the
  * table's left edge, the asset right after it.
  */
 export const TABLE_PHONE_INDEX_CELL = "max-sm:pl-1 max-sm:pr-0"
@@ -106,7 +106,7 @@ export const TABLE_CELL_PADDING_TRAILING = "py-2 px-4 pr-5"
 
 /**
  * Shared table row hover for lend, borrow, and dashboard tables: a band 7px shorter than the row at top and bottom
- * (52px in a 66px row), not the whole row (Josue, 22 Dec: the hover was far taller than the row's content). The row's
+ * (52px in a 66px row), not the whole row (the hover was far taller than the row's content). The row's
  * height and spacing stay; only the painted band is inset. Painted as a background image so an opaque cell (the pinned
  * column) keeps its own fill under it.
  */
@@ -288,7 +288,7 @@ export function tableColumnLayout(
 }
 
 /**
- * Every figure column of a desktop data table, at one width (Josue, 23 Dec: "the spacing is uneven"). Wide enough for
+ * Every figure column of a desktop data table, at one width. Wide enough for
  * a token amount over its USD line ("52.49K EURC") and an English heading on one line with its sort arrow; the market
  * lists' longest row (Borrow's collateral pools, five figures beside the pair at its floor) still fits whole in the
  * 1120px column at xl and the 983px row at lg.
@@ -574,7 +574,7 @@ export const TABLE_DASHBOARD_INDEX_PADDING = "pl-6 pr-1"
 export const SECTION_STICKY_BAR_CLASS = "sticky top-14 z-20 bg-background lg:top-12"
 
 /**
- * Row action pill: one minimum width so Pledge / Deposit / Borrow line up; Portfolio's 88px on every page (Josue, 23 Dec).
+ * Row action pill: one minimum width so Pledge / Deposit / Borrow line up; Portfolio's 88px on every page.
  * A longer label ("Verpfänden") widens it into the gap before it and keeps its padding: it was squeezed back to 88px.
  */
 export const TABLE_ACTION_BUTTON = "w-auto min-w-[88px] shrink-0 justify-center"

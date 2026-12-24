@@ -84,7 +84,7 @@ export function ActionReviewStage({
   const failure = useSyncExternalStore(subscribeActionFailure, actionFailure, () => null)
   // The notice belongs to this review only: leaving it clears it.
   useEffect(() => () => reportActionFailure(null), [])
-  // The title never moves when Next opens the review (Josue, 23 Dec: "the title is cut off, it scrolls by itself"): the
+  // The title never moves when Next opens the review: the
   // preview folds a long list under "Show more", so the buttons show where they are. Only a detail page's sidebar whose buttons are still under the fixed desktop footer once folded
   // brings them into view (U5); a full action page never scrolls itself. A phone's buttons are a sticky bar, in view.
   const stageRef = useRef<HTMLDivElement>(null)
@@ -156,7 +156,7 @@ export function ActionReviewStage({
     />
   )
   // A fee claim's card is its collateral (`contextCard`); a claim with no such card (Umbrella's rewards) keeps the amount
-  // card its form showed, as every other review does (Josue, 23 Dec: "where is the claim card?").
+  // card its form showed, as every other review does.
   const amountCards = isClaimReview && contextCard ? null : buy ? (
     // A swap's two sides, Sell then Buy with the arrow between, as Uniswap's "You're swapping" (C14).
     <SwapStyleFieldStack>

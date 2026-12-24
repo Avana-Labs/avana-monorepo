@@ -152,7 +152,7 @@ export async function fetchSandboxLoopMarketDetail(slug: string): Promise<LoopMa
   const heroFeed = buildHeroFeedFromConvexSeries(supply?.points ?? [], "usdCompact") ?? undefined
   const heroBorrowedFeed = buildHeroFeedFromConvexSeries(supplyBorrow?.borrowed?.points ?? [], "usdCompact") ?? undefined
   const heroUtilizationFeed = buildHeroFeedFromConvexSeries(utilization?.points ?? [], "percent") ?? undefined
-  // The debt side (Josue, 22 Dec): its Loop Spoke's draw cap and utilization. The market's own supply and utilization
+  // The debt side: its Loop Spoke's draw cap and utilization. The market's own supply and utilization
   // history, each scaled so it ends on the Spoke's figure today.
   const endOn = (points: Points, target: number) => {
     const last = points.at(-1)?.v

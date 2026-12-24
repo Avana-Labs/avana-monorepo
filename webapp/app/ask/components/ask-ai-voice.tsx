@@ -37,7 +37,7 @@ export function yesNoAnswer(text: string, htmlLang?: string | null): "confirm" |
 export const ASK_AI_VOICE_CANCEL_EVENT = "avana:ask-ai-voice-cancel"
 /** Fired when the newest answer's action card starts waiting for a yes or no (a voice turn then listens for it). */
 export const ASK_AI_PROPOSAL_PENDING_EVENT = "avana:ask-ai-proposal-pending"
-/** Nobody has talked for this long: the mic stops by itself and keeps the words (Josue, 24 Dec 2026: "maybe after 3 minutes"). */
+/** Nobody has talked for this long: the mic stops by itself and keeps the words. */
 export const IDLE_STOP_MS = 180_000
 /** The browser ends its speech session on its own in every pause, and it is reopened; one that ends this soon did not work. */
 const SHORT_SESSION_MS = 2500
@@ -104,7 +104,7 @@ async function toBase64(blob: Blob): Promise<string> {
 /** A ticker as the browser hears it: whole ("usdc") or letter by letter ("u s d c", "U.S.D.C."). */
 const spelled = (word: string) => `\\b(?:${word}|${[...word].join("(?:\\. ?| )")}\\.?)(?!\\w)`
 
-/** Avana's words as a general speech service writes them, and how they are written (Josue, 21 Dec: "ave" for Aave). */
+/** Avana's words as a general speech service writes them, and how they are written ("ave" for Aave). */
 const SPOKEN_WORDS: Array<[RegExp, string]> = [
   [/\b(?:aave|a(?:\. ?| )a(?:\. ?| )v(?:\. ?| )e\.?|ave|ah ?vay|ah ?veh)(?!\w)/gi, "Aave"],
   [/\b(?:avana|havana|avanna|a vana)(?!\w)/gi, "Avana"],
@@ -222,7 +222,7 @@ export function useVoiceInput({
       const words = left.end()
       if (words) onChangeRef.current(joinText(valueRef.current, words))
     }
-    // Leaving the page does not stop the mic: the person looks something up and comes back to the words (Josue, 24 Dec).
+    // Leaving the page does not stop the mic: the person looks something up and comes back to the words.
     return () => {
       mounted.current = false
     }
@@ -391,7 +391,7 @@ export function useVoiceInput({
     mic.getTracks().forEach((track) => track.addEventListener?.("ended", () => void session.current?.stop()))
 
     // The browser's words are a live preview only: it mishears names and drops words. The recording is what gets
-    // written, by the server's speech model (Josue, 21 Dec).
+    // written, by the server's speech model.
     if (typeof MediaRecorder !== "undefined" && (!Speech || (!quiet && askAIBackendClient()))) {
       try {
         tape = recordTape(mic, {
@@ -438,7 +438,7 @@ export function useVoiceInput({
         answerTimer = setTimeout(() => void session.current?.stop(), ANSWER_SETTLE_MS)
         return
       }
-      // Never sent by itself: a pause cut people off mid-sentence (Josue, 21 Dec). Send is always the user's.
+      // Never sent by itself: a pause cut people off mid-sentence. Send is always the user's.
       write(joinText(base, spoken))
     }
     engine.onerror = (event) => {
@@ -492,7 +492,7 @@ export function useVoiceInput({
 /**
  * A bar's height in px for a loudness of 0..1: a 2 px dot in silence, rising to the row's full 20 px. A square-root
  * curve, so normal speech fills most of the row. Thin bars on a steady row of dots, like a dictation
- * (Josue, 21 Dec: the thick bars flickered and came and went).
+ * (the thick bars flickered and came and went).
  */
 export function waveBarHeight(level: number) {
   if (level < SILENCE) return 2
@@ -532,7 +532,7 @@ export function AskAIVoiceButton({ voice, disabled }: { voice: VoiceInput; disab
 }
 
 /**
- * While recording: a light wave from the + to the stop square, as wide as the row (Josue, 24 Dec, as Claude's), under
+ * While recording: a light wave from the + to the stop square, as wide as the row (as Claude's), under
  * the words, which stay in the input, so there is no cancel.
  */
 export function AskAIVoiceBar({ voice }: { voice: VoiceInput }) {

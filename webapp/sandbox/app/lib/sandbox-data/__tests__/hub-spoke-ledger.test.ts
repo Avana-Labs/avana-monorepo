@@ -46,7 +46,7 @@ describe("Sandbox Hub / Spoke ledger", () => {
     const lend = new Map(rows.filter((row) => row.scope === "lend").map((row) => [row.slug, row]))
     const spokes = rows.filter((row) => row.scope === "asset")
     const byHub = new Map<string, { borrowed: number; available: number }>()
-    // The Hub also lends to the Loop Spokes (Josue, 22 Dec): their debt counts toward its borrowed figure.
+    // The Hub also lends to the Loop Spokes: their debt counts toward its borrowed figure.
     const allocations = await Promise.all(
       [...lend.keys()].map(async (slug) => [slug, await resolveSnapshotQuery("hubAssets:allocationBySlug", { slug })] as const),
     )

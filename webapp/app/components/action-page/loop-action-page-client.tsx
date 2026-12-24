@@ -570,7 +570,7 @@ export function LoopActionPageClient({
   }, [adding, expiredUi, kind, mapQuote, market, marketLabel, quote, sandbox, shownQuote, stage, t])
   // Every Loop review (Loop, Deleverage, Close) names its collateral as the configure card does: the LP pair, with
   // both tokens' icons, never one token or the debt.
-  // The Sandbox's too, though it pays from the wallet's token: "You send" names that token (Josue, 24 Dec).
+  // The Sandbox's too, though it pays from the wallet's token: "You send" names that token.
   const previewUi = useMemo<LoopReviewUi | null>(
     () =>
       mappedPreviewUi && market && !mappedPreviewUi.leadsWithDebt
@@ -1030,7 +1030,7 @@ export function LoopActionPageClient({
       ? market != null
       : kind === "deleverage" && (reading || (position != null && deleverageRoom > leverageMin + 1e-9))
   // The detail page's next loading shell draws what this sidebar shows before any input: an open loop's card label
-  // and ruler, so the form does not grow under the shell (Josue, 17 Dec: the Loop skeleton jumped).
+  // and ruler, so the form does not grow under the shell (the Loop skeleton jumped).
   const detailPath = usePathname() ?? ""
   const neutralShape = sidebar && kind === "loop" && session.positionsLoaded && !openAmount.trim()
   useEffect(() => {
@@ -1043,7 +1043,7 @@ export function LoopActionPageClient({
   // Every hook is above this line: the loading view below returns early, and a hook after it ran on some renders
   // only (React #310 on the Loop page, 17 Dec).
   // The testnet's Get LP: a funded wallet with no LP in this pool gets one from the faucet, then pledges and loops it in
-  // one batch, instead of a "No {pair} LP" dead end (Josue, 20 Dec 2026: every Loop row must open).
+  // one batch, instead of a "No {pair} LP" dead end (every Loop row must open).
   const networkMode = useNetworkMode()
   const faucetBand = !sandbox && isTestNetwork(networkMode) && walletId
     ? market?.bands.map((band) => chainBorrowRefs(walletId)?.markets?.find((m) => m.poolSlug === band.slug)).find(Boolean)
@@ -1168,7 +1168,7 @@ export function LoopActionPageClient({
     />
   ) : null
   const openUsdLabel = openingNew ? formatActionUsd(position?.collateralValueUsd ?? 0, { exact: true }) : undefined
-  // A top-up's field reads like Borrow's: the typed amount's dollars under it, nothing more (Josue, 23 Dec: no
+  // A top-up's field reads like Borrow's: the typed amount's dollars under it, nothing more (no
   // "Total collateral → …" detail on the card).
   const addingUsdLabel = adding ? formatActionUsd(parsePositiveActionAmount(openAmount) ?? 0, { exact: true }) : undefined
   // Until the ruler moves, Loop stands at the position's leverage: a pick on the picker or a new position clears the
@@ -1184,7 +1184,7 @@ export function LoopActionPageClient({
           ? defaultLoopLeverage
           : leverage
   // What the wallet lacks, as the CTA states it. Getting the pair's tokens is the detail page's Swap tab: nothing sits
-  // under the action card (Josue, 2 Dec 2026).
+  // under the action card.
   const emptyReason =
     openingNew
       ? undefined
@@ -1394,7 +1394,7 @@ export function LoopActionPageClient({
           amountRequired={openingNew || repaying || (reading && kind === "deleverage") ? true : adding ? false : undefined}
           displayAmount={takesAmount ? undefined : collateralValue || "0"}
           amountUsdLabel={
-            // With no loop held, Close keeps the "$0.00" line Deleverage shows, so switching tabs moves nothing (Josue, 22 Dec).
+            // With no loop held, Close keeps the "$0.00" line Deleverage shows, so switching tabs moves nothing.
             openingNew ? openUsdLabel : adding ? addingUsdLabel : position ? "" : formatActionUsd(0, { exact: true })
           }
           onAmountChange={(value) => {

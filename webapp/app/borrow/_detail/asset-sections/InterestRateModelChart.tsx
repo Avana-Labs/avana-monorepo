@@ -168,7 +168,7 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
   return (
     <div
       ref={shellRef}
-      // No grey box: the plot sits on the card itself, as Aave draws it (Josue, 22 Dec 2026).
+      // No grey box: the plot sits on the card itself, as Aave draws it.
       className={cn("relative min-w-0", className)}
       data-testid="interest-rate-model-chart"
     >

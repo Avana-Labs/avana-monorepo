@@ -111,7 +111,7 @@ export function AskAILoadingBody() {
   const nonce = useCspNonce()
   // The same words the live page says (no name yet), so the heading never swaps. Written on the first paint: the
   // server cannot know the visitor's clock, so the HTML carries a one-line script that writes the local greeting
-  // before the page shows, and the client renders take it from their own clock (Josue, 22 Dec: the empty heading).
+  // before the page shows, and the client renders take it from their own clock (the empty heading).
   // The first copy hydrates the server's HTML, so it starts as the server drew it and reads the device in its effect;
   // the copies after it (the page draws this view up to five times as it boots) start from the device at once, so
   // none of them blinks an empty heading or moves the box.

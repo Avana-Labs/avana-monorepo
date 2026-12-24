@@ -13,7 +13,7 @@ const BUTTON =
 
 /**
  * The read-only Portfolio's call to action on a chain network: "Enter the testnet" for a wallet still onboarding (the
- * one-click setup, empty-states spec, Josue 2 Dec 2026), and a note when this build has no deployment of the selected
+ * one-click setup, empty-states spec), and a note when this build has no deployment of the selected
  * network. Nothing for a ready wallet or in Sandbox; a guest never reaches the Portfolio (the gate shows onboarding).
  */
 export function DashboardAccessNotice() {

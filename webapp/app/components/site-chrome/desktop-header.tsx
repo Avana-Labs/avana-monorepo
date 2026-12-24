@@ -61,7 +61,7 @@ type Bar = { left: number; width: number; jump: boolean }
 
 /**
  * The menu's brand underline as one bar under the current page. It moves only when a link is clicked (it glides to
- * the new page); hovering a link only darkens its text (Josue, 22 Dec). Until it has measured, the current link keeps
+ * the new page); hovering a link only darkens its text. Until it has measured, the current link keeps
  * its own underline, so the first frame already shows it.
  */
 function useSlidingUnderline(pathname: string) {
@@ -84,7 +84,7 @@ function useSlidingUnderline(pathname: string) {
   )
   useLayoutEffect(() => {
     toCurrent(false)
-    // A resize moves the bar at once: it glided behind the links while the window was dragged (Josue, 23 Dec 2026).
+    // A resize moves the bar at once: it glided behind the links while the window was dragged.
     const onResize = () => toCurrent(true)
     window.addEventListener("resize", onResize)
     // The menu also moves when something before it changes width (the network switch shows its words from 1440px).

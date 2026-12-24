@@ -155,7 +155,7 @@ export function SwapAssetPickerDialog({
 
         <div role="listbox" aria-label={t("Tokens")} className="min-h-0 overflow-y-auto px-2 pb-2 pt-1">
           {quickPicks.length > 0 && !needle ? (
-            // Josue (17 Dec, 21 Dec): five bare token icons, bigger, spread evenly across the width; no gray card.
+            // Five bare token icons, bigger, spread evenly across the width; no gray card.
             <div className="flex justify-evenly px-1 pb-3">
               {quickPicks.map((asset) => (
                 <button

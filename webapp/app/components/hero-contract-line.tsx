@@ -38,7 +38,7 @@ export const IDENTITY_CHIP_CLASS =
 export const IDENTITY_TONED_CHIP_CLASS = `${IDENTITY_CHIP_CLASS} bg-[color:var(--identity-tint)] text-[color:var(--identity-text)] dark:bg-[color:var(--identity-tint-dark)] dark:text-[color:var(--identity-text-dark)]`
 
 /**
- * The network chip's box: toned, and hidden on a phone on every detail page (C21; Josue, 23 Dec 2026: "no tag on
+ * The network chip's box: toned, and hidden on a phone on every detail page (C21: "no tag on
  * mobile, tags on desktop"), so a phone's row is the name's chips and the address on one line, never stacked. The
  * header's network switch names the network there. From sm it shows on every detail page.
  */
@@ -95,7 +95,7 @@ export function heroVenueLabel(...labels: readonly (string | null | undefined)[]
 }
 
 /**
- * The network chip's icon. UX19 (Josue, 5 Dec): a network mode wears the real Ethereum token, since Sandbox, Anvil and
+ * The network chip's icon. UX19: a network mode wears the real Ethereum token, since Sandbox, Anvil and
  * Sepolia all run Ethereum (Base Sepolia, Base's); with modes off, the market's chain icon.
  */
 export function useIdentityNetworkIcon(chainLabel: string): string {

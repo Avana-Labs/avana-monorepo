@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { useState } from "react"
 
 /**
- * The cyan wave plays when an action is sent, never for a message (Josue, 23 Dec: "deposit 50 USD into earn" waved
+ * The cyan wave plays when an action is sent, never for a message ("deposit 50 USD into earn" waved
  * before anything ran). A typed "yes" presses the card's send button, which plays it once.
  */
 const wave = vi.fn(async () => undefined)

@@ -42,7 +42,7 @@ describe("TopHoldersSection", () => {
 const classesOf = (element: Element | null | undefined) => element?.getAttribute("class")?.split(" ") ?? []
 
 describe("TopHoldersSection on phones and narrow columns (M12)", () => {
-  // C49 (Josue 7 Dec 2026): a phone row is #, the holder and one figure its header's menu picks, as the list tables.
+  // C49: a phone row is #, the holder and one figure its header's menu picks, as the list tables.
   it("fits a phone: #, the holder, then one figure its header's menu picks (the share first)", () => {
     // QA, 3 Dec 2026: at 390px the 640px-wide Top Addresses table was cut on the right ("Collatera…").
     render(<TopHoldersSection variant="collateral" holders={holders.slice(0, 3)} nowMs={NOW_MS} />)

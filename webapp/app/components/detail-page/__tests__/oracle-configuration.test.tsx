@@ -80,7 +80,7 @@ describe("OracleConfigurationSection", () => {
     // The oracle price alone: no market price beside it.
     expect(within(section).queryByText("$60,256.59")).toBeNull()
     expect(within(section).queryByText("Market Price")).toBeNull()
-    // C29 (Josue, 7 Dec 2026, version C): no paragraph on how the price is built, and the contract at the end of the
+    // C29 (version C): no paragraph on how the price is built, and the contract at the end of the
     // section's title row, named in its copy button.
     expect(within(section).queryByText(/Aave V4's oracle reads this asset's price/)).toBeNull()
     const title = within(section).getByRole("heading", { name: "Oracle configuration" })

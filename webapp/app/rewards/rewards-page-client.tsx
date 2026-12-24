@@ -167,7 +167,7 @@ function ReferralPanel({ wallet, onCopied }: { wallet: string | null; onCopied: 
 }
 
 /**
- * The invited friends' table on a phone (Josue, 23 Dec): every cell on one line, at the Activity rows' 14px with
+ * The invited friends' table on a phone: every cell on one line, at the Activity rows' 14px with
  * tighter cells; the Action cell takes the room left and ends in an ellipsis rather than wrapping. From sm, as before.
  */
 const INVITEES_TABLE_CLASS = "max-sm:text-[14px]"

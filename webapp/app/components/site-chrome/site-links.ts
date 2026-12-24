@@ -58,9 +58,9 @@ export type ResourceLink = {
  * Settings sheet both render it from this one list, so they always show the same links.
  */
 export const RESOURCE_LINKS: readonly ResourceLink[] = [
-  // First: Avana's own site (Josue, 21 Dec 2026). It replaced the block-explorer row, which every receipt links already.
+  // First: Avana's own site. It replaced the block-explorer row, which every receipt links already.
   { label: "Explore", href: SITE_LINKS.home, external: true },
-  // "Read the ARFC" comes back here once the post has an address (Josue, 24 Dec): it opened the forum's front page.
+  // "Read the ARFC" comes back here once the post has an address: it opened the forum's front page.
   { label: "Contract addresses", href: SITE_LINKS.contractAddresses, external: true },
   { label: "Developers", href: SITE_LINKS.developers, external: true },
   { label: "GitHub", href: SITE_LINKS.github, external: true },

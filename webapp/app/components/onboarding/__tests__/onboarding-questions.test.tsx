@@ -37,7 +37,7 @@ afterEach(() => {
 describe("onboarding: make Avana yours", () => {
   it("asks the name, language, currency and appearance, and says nothing else", () => {
     render(<PersonalizeStep existing={null} onContinue={vi.fn()} />)
-    // The question is the page's title (Josue, 24 Dec 2026): the card holds the fields alone.
+    // The question is the page's title: the card holds the fields alone.
     expect(screen.queryByRole("heading")).toBeNull()
     expect(screen.getByLabelText("What should we call you?")).toHaveAttribute("placeholder", "Your name")
     for (const label of ["Language", "Currency", "Appearance"]) expect(screen.getByText(label)).toBeInTheDocument()
@@ -82,7 +82,7 @@ describe("onboarding: make Avana yours", () => {
   })
 })
 
-// The first onboarding's second question, word for word; each DEX now shows its logo (Josue, 21 Dec 2026).
+// The first onboarding's second question, word for word; each DEX now shows its logo.
 describe("onboarding: which DEXs", () => {
   const chip = (name: string) => screen.getByRole("button", { name })
 
@@ -120,7 +120,7 @@ describe("onboarding: which DEXs", () => {
     expect(savePreferences).toHaveBeenCalledWith({ preferences: { dexSources: ["uniswap", "sushiswap"] } })
   })
 
-  // S7-04 (Josue, 21 Dec 2026): only the old steps' contents came back. Their page layout would push the block down.
+  // S7-04: only the old steps' contents came back. Their page layout would push the block down.
   it.each([
     ["the name question", () => <PersonalizeStep existing={null} onContinue={vi.fn()} />, "onboarding-personalize"],
     ["the DEX question", () => <LiquiditySourceStep existing={null} onBack={vi.fn()} onContinue={vi.fn()} />, "onboarding-dex-sources"],

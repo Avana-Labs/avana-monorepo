@@ -280,7 +280,7 @@ describe("a first visit's shell from the row's data", () => {
   })
 })
 
-// C33 (Josue, 7 Dec 2026): the shell's main button is the loading panel's first frame (A13), never an empty brand bar:
+// C33: the shell's main button is the loading panel's first frame (A13), never an empty brand bar:
 // the grey disabled button with the words the form opens on ("Enter amount", S7-103: the waiting form shows them too,
 // so the button never reads one thing then another), or the brand access button for a viewer who can't transact yet.
 describe("the shell's main button", () => {

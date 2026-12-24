@@ -57,8 +57,7 @@ const MESSAGES_DAILY = "messagesDaily"
 
 /**
  * Ask AI's one limit: 50 messages a day per person (a guest session or a wallet). Once they are used the person still
- * reads every chat and sends again after the reset (Josue, 23 Dec 2026: "The only limit is if the 50 messages is
- * done, they're done"). Nothing else refuses a message: no app-wide, per-IP, per-chat, voice, spacing or token cap.
+ * reads every chat and sends again after the reset. Nothing else refuses a message: no app-wide, per-IP, per-chat, voice, spacing or token cap.
  * Only the bot guard (lib/askAI/botGuard.ts) pauses bot-speed use, and the day's tokens are counted for an alarm only
  * (lib/askAI/globalTokenAlarm.ts).
  */
@@ -76,7 +75,7 @@ const askAIRateLimiter = new RateLimiter(components.rateLimiter, {
 /**
  * Generates a one-time upload URL for a file a question will carry (an image, a PDF, a document, a spreadsheet, text or
  * code: lib/askAI/config.ts ASK_AI_FILE_TYPES). No count limit; each file is checked when the question is sent (50 MB
- * a file and a message, Josue 23 Dec 2026), and an upload that is not one Ask AI takes is swept (sweepStrayUploads).
+ * a file and a message), and an upload that is not one Ask AI takes is swept (sweepStrayUploads).
  */
 export const generateImageUploadUrl = mutation({
   args: {},
@@ -146,7 +145,7 @@ const STRAY_UPLOAD_PAGE = 200
 /**
  * Deletes uploads that bypassed the app and that Ask AI would never take: a file of a type not on ASK_AI_FILE_TYPES,
  * or over 50 MB, that no question claimed (no `askAIImages` row). An allowed file is never deleted, sent or not, and
- * neither is any file a question carries (Josue, 23 Dec 2026: records are kept). Ask AI is the app's only user of
+ * neither is any file a question carries (records are kept). Ask AI is the app's only user of
  * file storage; the agent component keeps its own files apart.
  */
 export const sweepStrayUploads = internalMutation({
@@ -512,7 +511,7 @@ async function openThread(ctx: MutationCtx, ownerSubject: string, { network, pro
     const project = await requireOwnedProject(ctx, ownerSubject, projectId)
     if (project.network !== (network ?? legacyNetworkOf(ownerSubject))) throw new Error(PROJECT_OTHER_NETWORK)
   }
-  // No cap on chats, per person or app-wide (Josue, 23 Dec 2026): only the 50 messages a day limit Ask AI.
+  // No cap on chats, per person or app-wide: only the 50 messages a day limit Ask AI.
   const title = "New Chat"
   const threadId = await createThread(ctx, components.agent, { userId: ownerSubject, title })
   const now = Date.now()
@@ -719,7 +718,7 @@ export const recordVoice = internalMutation({
 
 // Called by the pre-auth /api/ask-ai/session route (server secret required) for each NEW guest session: files the
 // session under its network's salted hash (never the IP) for the bot guard (lib/askAI/botGuard.ts). It never refuses
-// a session: there is no per-IP limit (Josue, 23 Dec 2026), and BotID screens bots at the route. Always `ok: true`
+// a session: there is no per-IP limit, and BotID screens bots at the route. Always `ok: true`
 // (the shape the route reads). With the browser and language (userAgent, language) it files the session's device too,
 // so the 50 a day holds when cookies are cleared (lib/askAI/botGuard.ts guestDeviceKey); only salted hashes are kept.
 export const recordGuestMint = mutation({
@@ -1389,7 +1388,7 @@ export const completeGeneratedTurn = internalMutation({
       await ctx.db.insert("askAIMessageParts", {
         threadId: turn.threadId,
         messageId: assistantMessageId,
-        // The model that wrote the answer: the input's status row names it (Josue, 23 Dec).
+        // The model that wrote the answer: the input's status row names it.
         parts: { ...richParts, model },
         createdAt: Date.now(),
       })
@@ -1609,7 +1608,7 @@ function cleanThreadTitle(value: string) {
 
 /**
  * Removes one chat for its owner: it disappears from their list, search and links, but nothing is erased. The thread,
- * its messages, rich parts, turns and images all stay stored as a record (Josue, 22 Dec 2026: deleted and archived
+ * its messages, rich parts, turns and images all stay stored as a record (deleted and archived
  * chats are kept to study from).
  */
 export const forget = mutation({
@@ -1647,8 +1646,7 @@ export const unarchive = mutation({
   },
 })
 
-// Projects: a person's named groups of chats, one network each (Josue, 23 Dec 2026: "all their Uniswap in one place
-// and all their balancer in another"). No cap on projects or on the chats in one; a deleted project is only hidden and
+// Projects: a person's named groups of chats, one network each. No cap on projects or on the chats in one; a deleted project is only hidden and
 // its chats go back to Recents. No chat or image is ever deleted here.
 
 const PROJECT_NOT_FOUND = "Project not found"

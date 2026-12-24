@@ -19,7 +19,7 @@ import { bootEngine } from "@sandbox/app/lib/sandbox-engine/runtime/boot"
 import { SANDBOX_WALLET } from "@sandbox/app/lib/sandbox-runtime/client"
 
 /**
- * Keeps the Sandbox to Avana's own assets, venues and Hubs (C3). Josue found an Aerodrome group under the Ethereum
+ * Keeps the Sandbox to Avana's own assets, venues and Hubs (C3). An Aerodrome group stood under the Ethereum
  * Hub, a placeholder letter for Balancer's logo, and TSLA, LDO, frxUSD and crvUSD/USDT in the starter wallet's
  * Activity and notifications.
  */
@@ -70,7 +70,7 @@ describe("Sandbox seed: assets", () => {
     expect([...AVANA_ASSET_SYMBOLS].sort()).toEqual([...new Set([...appTokens, "CBBTC"])].sort())
   })
 
-  // Every Sandbox market stays listed (Josue, 3 Dec 2026); removing one needs his explicit say-so. Only the starter
+  // Every Sandbox market stays listed; removing one needs his explicit say-so. Only the starter
   // wallet's own history keeps to Avana's assets (the starter wallet test below).
   it("keeps every Sandbox Lend market and Loop listed, in the seed, its snapshots and the catalogs", async () => {
     const g = globals as unknown as Record<string, SeedMarket[]>

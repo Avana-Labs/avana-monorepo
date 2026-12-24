@@ -47,9 +47,9 @@ export function usePositionSummary() {
     .map((item) => ({ key: `s:${item.id}`, symbol: item.symbol, usd: item.suppliedUsd, side: "supply" as const }))
   // Debts first (what the health factor hangs on), then the largest supplies.
   const byUsd = (rows: PositionRow[]) => [...rows].sort((a, b) => b.usd - a.usd)
-  // Every position (Josue): debts first, then supplies, each by size.
+  // Every position: debts first, then supplies, each by size.
   const positions = [...byUsd(debts), ...byUsd(supplies)]
-  // Josue (16 Dec): four plain rows, not every position. Borrow is the Borrow accounts' value, pledged LPs less their
+  // Four plain rows, not every position. Borrow is the Borrow accounts' value, pledged LPs less their
   // debt, as the Portfolio counts it; Loop is each loop's equity. So the rows add up to Net value: "Borrow · 8 $0.00"
   // summed the debt alone (23 Dec deep dive).
   // Borrow counts the pledged positions, as Portfolio's Borrow tab does: 8 pledged LPs with no Borrow debt read "Borrow · 0".

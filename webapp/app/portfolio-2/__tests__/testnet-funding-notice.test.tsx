@@ -30,7 +30,7 @@ afterEach(() => {
   cleanup()
 })
 
-// Josue (2 Dec 2026): the funding toast must never cover Portfolio 2's rail or page; it sits in the page's flow.
+// The funding toast must never cover Portfolio 2's rail or page; it sits in the page's flow.
 describe("testnet funding notice in the page's flow", () => {
   it("shows the grant's status in the page and hides the floating toast meanwhile", () => {
     render(
@@ -61,7 +61,7 @@ describe("testnet funding notice in the page's flow", () => {
   })
 })
 
-// Josue (2 Dec 2026), P9: the onboarding page's own card shows the grant; the floating toast covered it on phones.
+// P9: the onboarding page's own card shows the grant; the floating toast covered it on phones.
 describe("testnet funding toast on the onboarding page", () => {
   it("stays hidden on /onboarding and shows again elsewhere", () => {
     route.pathname = "/onboarding"

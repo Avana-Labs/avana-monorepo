@@ -120,7 +120,7 @@ describe("Portfolio 2's rail", () => {
     expect(within(pager).getByRole("button", { name: "Next page" })).toBeDisabled()
   })
 
-  // Josue, 24 Dec: Recent activities, with More and an arrow opening the full Activity page. The rail still pages six rows.
+  // Recent activities, with More and an arrow opening the full Activity page. The rail still pages six rows.
   it("pages Recent activities, with More and its arrow opening the full page", () => {
     const rail = readFileSync(resolve(__dirname, "../activity-rail.tsx"), "utf8")
     expect(rail).toContain("pageSize={RAIL_PAGE_ROWS}")

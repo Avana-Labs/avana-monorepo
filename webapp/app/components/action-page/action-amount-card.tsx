@@ -231,7 +231,7 @@ export function ActionAmountCard({
   // No asset picked yet: the default label is the literal word "Asset". Show a clear
   // "Select token" call-to-action (and drop the neutral "?" glyph) instead.
   const isAssetPlaceholder = /^asset$/i.test(assetLabel.trim())
-  // A pool's pill is its two icons only, never "LP" or the pair's name (Josue, 24 Dec); screen readers hear the pair.
+  // A pool's pill is its two icons only, never "LP" or the pair's name; screen readers hear the pair.
   const borrowSymbol = secondSymbol ?? pairOfLabel?.[2]
   const iconsOnly = Boolean(borrowSymbol)
   const displayAssetLabel = isAssetPlaceholder ? t("Select token") : assetLabel

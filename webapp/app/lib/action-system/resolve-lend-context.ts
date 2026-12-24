@@ -17,7 +17,7 @@ function livePriceUsd(market: LendSystemState["markets"][string]) {
   return canonicalPriceUsd(market.asset.symbol) ?? market.assetPriceUsd
 }
 
-/** What the wallet holds, as pro.aave.com's Deposit list: the balance, then its value (Josue, 24 Dec). Largest first. */
+/** What the wallet holds, as pro.aave.com's Deposit list: the balance, then its value. Largest first. */
 export function lendDepositSelectItems(session: LendContextSession, walletId: string) {
   return Object.values(session.state.markets)
     .map((market) => {

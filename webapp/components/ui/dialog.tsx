@@ -51,14 +51,14 @@ const DialogContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.C
             // A dialog that sets its own p-0 lays out edge to edge on every size: md:p-5 used to survive it on desktop.
             !/(^|\s)p-0(\s|$)/.test(className ?? "") && "p-3 md:p-5",
             // Below md: the app's one bottom sheet (globals.css `.app-sheet`). It opens at 60% of the screen at most; the
-            // grabber drags it up to the full screen and back (Josue, 23 Dec, replacing S7-117's 60% cap).
+            // grabber drags it up to the full screen and back (replacing S7-117's 60% cap).
             "app-sheet",
             sheet.dragging && "app-sheet-dragging",
             className,
           )}
           style={{ ...style, ...sheet.style }}
           // On a touch screen nothing takes the caret as a pop-up opens: focusing its first field raised the keyboard
-          // and pushed the sheet up (Josue, 23 Dec). The pop-up itself takes focus; a field waits for the visitor's tap.
+          // and pushed the sheet up. The pop-up itself takes focus; a field waits for the visitor's tap.
           onOpenAutoFocus={(event) => {
             onOpenAutoFocus?.(event)
             if (event.defaultPrevented || canFocusTypingOnOpen()) return

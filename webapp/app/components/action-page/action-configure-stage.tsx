@@ -433,8 +433,7 @@ export function ActionConfigureStage({
   const previewBlocked = Boolean(shownPreview && !shownPreview.allowed && shownPreview.blockedReason)
   // Rows for the details line: a claim's own rows, a blocked action's rate and fee only (no projection), or the
   // action's summary rows. A product's detail content (Umbrella's risk figures) opens with them.
-  // Before any amount or wallet the line still states the fee and the gas, so every action shows both, always (Josue,
-  // 22 Dec): the fee is $0.00 until there is an amount to take it from.
+  // Before any amount or wallet the line still states the fee and the gas, so every action shows both, always: the fee is $0.00 until there is an amount to take it from.
   const restingCostRows: ActionMetricRow[] = [
     { id: "summary-fee", label: "Avana fee", value: formatActionUsd(0, { exact: true }), tooltip: ACTION_INFO_TOOLTIPS.fee },
     ...(networkCostLabel && networkCostLabel !== NETWORK_COST_UNAVAILABLE

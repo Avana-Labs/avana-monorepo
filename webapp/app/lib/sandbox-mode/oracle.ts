@@ -107,7 +107,7 @@ export const MAINNET_FEEDS: Readonly<Record<"ethereum" | "base", Readonly<Record
  * Ethereum's Chainlink BTC feeds, which the fork tests do not list: each proxy's `description()` and `decimals()` read
  * on mainnet (7 Dec 2026), and its heartbeat and deviation from Chainlink's feed directory
  * (reference-data-directory feeds-mainnet.json). WBTC reads BTC / USD, the leg Aave's WBTC price source ends on
- * (C34, Josue 7 Dec 2026: the WBTC row links its feed like USDC / USD).
+ * (C34: the WBTC row links its feed like USDC / USD).
  */
 export const DIRECTORY_FEEDS: Readonly<Record<string, MainnetFeed>> = {
   BTC: {

@@ -57,7 +57,7 @@ export function LendAnalyticsStack({
 }) {
   const { t } = useTranslation()
   const assetSymbol = detail.hero.symbol
-  // The wallet's Umbrella stakes of this asset sit in its Activity History beside its supplies (Josue, 22 Dec).
+  // The wallet's Umbrella stakes of this asset sit in its Activity History beside its supplies.
   const umbrella = useMemo(
     () => ({ marketId, assetSymbol, priceUsd, walletAddress }),
     [assetSymbol, marketId, priceUsd, walletAddress],
@@ -65,7 +65,7 @@ export function LendAnalyticsStack({
   return (
     <>
       <DetailTopHolders scope="lend" slug={marketId} symbol={detail.hero.symbol} totalUsd={detail.supplyBorrow.supplied.aggregate ?? detail.supplyBorrow.supplied.points.at(-1)?.v} />
-      {/* Where the Hub's borrowed money is: every Spoke drawing this asset, with a link to its page (Josue, 22 Dec). */}
+      {/* Where the Hub's borrowed money is: every Spoke drawing this asset, with a link to its page. */}
       <OptionalSectionBoundary>
         <DetailSpokeDistribution slug={marketId} symbol={detail.hero.symbol} />
       </OptionalSectionBoundary>

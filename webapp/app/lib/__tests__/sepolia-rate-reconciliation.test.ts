@@ -25,7 +25,7 @@ import {
 import { aaveCurveOf, curveBorrowAprPct, curveSupplyApyPct } from "@/app/lib/rates/aave-reference"
 
 /**
- * Sepolia's numbers reconcile as Aave V4 prices them (Josue, 22 Dec): one rate per Hub asset, from its curve at the
+ * Sepolia's numbers reconcile as Aave V4 prices them: one rate per Hub asset, from its curve at the
  * Hub's usage; every Spoke row, rate card, pool and Loop debt of the token pays it (× (1 + collateral risk)); supply
  * APY = usage × rate × (1 − fee), compounded. A Hub under 5% real usage reads as Aave's own market of the token: Aave's
  * usage on Aave's curve. The figures below are live Sepolia's on 22 Dec (`markets.listMarketSnapshots`).

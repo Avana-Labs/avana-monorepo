@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
- * The green "+X%" under a rate: what the collateral risk premium adds (Josue, 22 Dec). One figure on the list row, its
+ * The green "+X%" under a rate: what the collateral risk premium adds. One figure on the list row, its
  * detail page and its action review, read from the Sandbox snapshot the pages read.
  */
 import { describe, expect, it } from "vitest"

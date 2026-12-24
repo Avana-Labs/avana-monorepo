@@ -62,7 +62,7 @@ import { plainFigure } from "@/app/lib/currency/locale-digits"
 
 type LoopRow = LoopPageData["rows"][number]
 type LoopSortKey = "protocol" | "asset" | "leverage" | "apy" | "swapFeeApr" | "collateralFactor" | "capacityFilled"
-/** The one figure a phone row shows, picked in the column header's menu (C42, Josue 7 Dec 2026). Loop has no size
+/** The one figure a phone row shows, picked in the column header's menu (C42). Loop has no size
  * column, so it starts on Net APY. */
 type LoopPhoneFigure = "apy" | "leverage" | "utilization"
 
@@ -288,8 +288,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
         trailing={<HowItWorks topic="loop" />}
       />
 
-      {/* The same room under the filters as Borrow's first Spoke table (88px from the search), not jammed under them
-          (Josue, 23 Dec). */}
+      {/* The same room under the filters as Borrow's first Spoke table (88px from the search), not jammed under them. */}
       <div className="mt-20 min-h-[60svh] max-md:mt-5">
         {rows.length === 0 ? (
           // Nothing listed on this network (a deployment without Loop pools yet), not a filter that hid every row.
@@ -452,7 +451,7 @@ const LoopTableRow = React.memo(function LoopTableRow({
   const positionItems = useLoopPositionItems(row)
   return (
     // The hover band every market table draws (Borrow's, Earn's): on the cells, inset from the row's edges; a full-row
-    // muted fill made Loop's hover taller than the rest (Josue, 23 Dec).
+    // muted fill made Loop's hover taller than the rest.
     <tr className="group cursor-pointer transition-colors">
     <td className={cn("p-0", TABLE_CELL_INDEX, TABLE_ROW_HOVER_BG)}>{cell(index + 1, LOOP_INDEX_PAD)}</td>
     <td className={cn("p-0", TABLE_ROW_HOVER_BG)}>
@@ -504,8 +503,7 @@ const LoopTableRow = React.memo(function LoopTableRow({
     {connected ? <td className={cn("hidden p-0 lg:table-cell", TABLE_ROW_HOVER_BG)}>{cell(<LoopDepositCell poolSlug={row.poolSlug} />)}</td> : null}
     <td className={cn("hidden p-0 sm:table-cell", TABLE_ROW_HOVER_BG)}>
       {cell(
-        // The token's name, and under it the ticker flipping to the live price on hover, as on the Earn table (Josue:
-        // name big, ticker small). A long name is cut on its one line, inside the column: "Wrapped stETH" and its
+        // The token's name, and under it the ticker flipping to the live price on hover, as on the Earn table (name big, ticker small). A long name is cut on its one line, inside the column: "Wrapped stETH" and its
         // "wstETH" / price line ran 11-14px past it at 1024 and 768 (T15).
         <AssetCell
           className="w-full overflow-hidden"

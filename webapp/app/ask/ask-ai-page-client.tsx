@@ -1097,7 +1097,7 @@ export function AskAIPageClient({
   // This component mounts only after hydration, so initialize the desktop
   // sidebar from the real viewport immediately. Starting at false and opening it
   // in an effect shifted the body skeleton sideways during the final handoff.
-  // Both side panels start open only from 1440px: narrower, they left the chat a thin column (Josue, 23 Dec, at 1024
+  // Both side panels start open only from 1440px: narrower, they left the chat a thin column (at 1024
   // and again at 1280). Below
   // that each opens from its own toggle in the header, and pushes the chat over.
   const [threadsOpen, setThreadsOpen] = useState(() =>
@@ -1448,7 +1448,7 @@ export function AskAIPageClient({
     })
   }, [filesByMessage, hideAmounts, imagesByMessage, localFiles, localImages, messageResults, richPartsByMessage])
 
-  // Chats are always kept (Josue, 17 Dec): leaving a chat, starting a new one or leaving Ask AI never deletes it,
+  // Chats are always kept: leaving a chat, starting a new one or leaving Ask AI never deletes it,
   // whatever the Memory switch says. Memory only decides whether earlier chats are context for new answers.
 
   const handleNewThread = useCallback(() => {

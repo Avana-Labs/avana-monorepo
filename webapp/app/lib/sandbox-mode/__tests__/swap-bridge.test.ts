@@ -17,7 +17,7 @@ const request = { chainId: APP_CHAIN_ID, inputAssetId: "usdc", outputAssetId: "e
 
 describe("Sandbox swap quotes on a local or test stack", () => {
   // The detail pages' Swap tab asked on the app's chain id and the Sandbox engine found no pair: "Try again" never
-  // resolved (Josue, 2 Dec 2026).
+  // resolved.
   it("answers a quote the app asks on its own chain id", async () => {
     const session = sandboxSession()
     expect((await session.getQuote({ ...request, chainId: APP_CHAIN_ID })).status).toBe("unsupported")

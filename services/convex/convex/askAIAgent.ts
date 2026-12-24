@@ -677,7 +677,7 @@ function toClientAskAIError(error: unknown): ConvexError<{ code: AskAIErrorCode;
   if (isCodedAskAIError(error)) return error
   const raw = (error instanceof Error ? error.message : String(error)).toLowerCase()
   // The AI provider's own rate limit is a busy moment, not a limit on the person: ASK_AI_RATE_LIMITED is kept for the
-  // 50 messages a day alone (Josue, 23 Dec 2026).
+  // 50 messages a day alone.
   if (/rate.?limit|too many|429|quota/.test(raw))
     return new ConvexError({
       code: "ASK_AI_UNAVAILABLE",
@@ -1304,7 +1304,7 @@ const turnRun = {
           prefetched = {
             toolName: resolved.proposal.type === "swap" ? "propose_swap" : "propose_action",
             financialKind: resolved.proposal.type === "swap" ? "swap" : "action",
-            // Never runs by itself (Josue, 23 Dec): the card waits for the asker's "yes".
+            // Never runs by itself: the card waits for the asker's "yes".
             payload: resolved.proposal,
             modelContext: { ...resolved.shown, ...(!cardNeedsAmount(resolved.proposal) ? cardFacts(facts) : facts.blockers.length ? { blockers: facts.blockers } : {}) },
             guidance: [
