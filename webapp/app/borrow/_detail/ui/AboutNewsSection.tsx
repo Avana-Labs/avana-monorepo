@@ -114,6 +114,8 @@ export function AboutNewsSection({
     const status = reserveStatusKeys(value)
     if (status) return status.map((key) => t(key)).join(", ")
     if (isUnlimitedCap(parameter, value)) return t("Unlimited")
+    // "Unlimited USDS", as the risk parameters record a cap at its maximum: the word translates, the token stays.
+    if (/^Unlimited \S+$/.test(value)) return value.replace("Unlimited", t("Unlimited"))
     const amount = formatPlainAmount(value, parameter && isCapParameter(parameter) ? capUnit : undefined)
     return amount !== value ? amount : localizeFigureLabel(t(value))
   }
@@ -265,7 +267,7 @@ export function AboutNewsSection({
                           {parameterLabel}
                         </span>
                         <span className="mt-0.5 block truncate text-[12px] font-normal leading-snug text-muted-foreground">
-                          {t(entry.source)} · {shortExecutor(t(entry.executor))}
+                          {t(entry.source)} · {t(shortExecutor(entry.executor))}
                         </span>
                       </th>
                       <PhoneFigureColumnCell className="py-2.5 align-top">

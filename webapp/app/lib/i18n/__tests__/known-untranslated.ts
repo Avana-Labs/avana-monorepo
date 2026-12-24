@@ -118,6 +118,8 @@ export const KNOWN_UNTRANSLATED: readonly string[] = [
   "See on Etherscan",
   "Short",
   "Source",
+  // Uniswap v4's own word for the contract; eight languages keep it.
+  "Hook",
   "Status",
   "Target",
   "Tokens",
