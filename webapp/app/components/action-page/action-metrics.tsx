@@ -11,7 +11,8 @@ import {
   ACTION_SECONDARY_SURFACE_CLASS,
 } from "@/app/components/action-page/action-surface-tokens"
 import { ActionHealthFactorCard } from "@/app/components/action-page/action-health-factor-bar"
-import { summaryVisibility } from "@/app/lib/action-system/summary-visibility"
+import { fitMaxLevel, fitVisibility, summaryVisibility } from "@/app/lib/action-system/summary-visibility"
+import { useFitsScreen } from "@/app/components/action-page/use-fits-screen"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { AnimatedTextValue } from "@/app/components/action-page/action-live-value"
@@ -271,12 +272,18 @@ function SummaryRow({ label, value, before, after, rawAfter, tone = "default", t
  * small text. The health factor's bar comes first, then the rows `summaryVisibility` shows (A14): before an amount the
  * first key lines only; with one the key rows, and a centered "Show more" between two thin lines only when three or
  * more longer rows (`priority: "detail"`, and any `more` content) would go under it. Fewer show flat.
+ *
+ * With `fitScreen` (a review, Josue 23 Dec) the toggle follows the room on screen instead: every row shows when the
+ * whole stage around it (its `[data-action-fit]` ancestor, title to buttons) fits above the screen's usable bottom; when
+ * it does not, its detail rows fold under "Show more", then its other key rows from the bottom up, one at a time, until
+ * it fits; the wallet and cost rows never fold (`fitVisibility`, measured by `useFitsScreen`).
  */
 export function ActionSummary({
   rows,
   more,
   className,
   hasAmount = true,
+  fitScreen = false,
 }: {
   rows: ActionMetricRow[]
   more?: ReactNode
@@ -284,16 +291,27 @@ export function ActionSummary({
   className?: string
   /** False while the card's amount is empty: the summary then shows its first key lines only, with no toggle. */
   hasAmount?: boolean
+  /** Fold by the room on screen (the stage marked `data-action-fit` must fit), not by a row count. */
+  fitScreen?: boolean
 }) {
   const { t } = useTranslation()
   const [moreOpen, setMoreOpen] = useState(false)
   const moreId = useId()
+  const listedRows = rows.filter((row) => !isHealthFactorMetric(row.label, row.id))
+  const hfRow = rows.find((row) => isHealthFactorMetric(row.label, row.id))
+  const { ref: fitRef, level } = useFitsScreen<HTMLDivElement>(
+    fitScreen,
+    `${rows.map((row) => row.id ?? row.label).join("|")}|${more ? 1 : 0}`,
+    { maxLevel: fitMaxLevel(listedRows, { healthCard: Boolean(hfRow) }), paused: moreOpen },
+  )
   if (rows.length === 0 && !more) return null
 
-  const hfRow = rows.find((row) => isHealthFactorMetric(row.label, row.id))
   const hfValue = healthFactorOfRow(hfRow)
-  const listedRows = rows.filter((row) => !isHealthFactorMetric(row.label, row.id))
-  const visibility = summaryVisibility(listedRows, { hasAmount, extraHidden: more ? 1 : 0 })
+  const visibility = fitScreen
+    ? fitVisibility(listedRows, { level, healthCard: Boolean(hfRow) })
+    : { ...summaryVisibility(listedRows, { hasAmount, extraHidden: more ? 1 : 0 }), healthAsRow: false }
+  // On a short screen a review draws the health factor as its plain row, figure and colour kept (`fitVisibility`).
+  const hfAsRow = visibility.healthAsRow
   const shownRows = visibility.shown
   const moreRows = visibility.hidden
   const hasMore = visibility.toggle
@@ -302,14 +320,14 @@ export function ActionSummary({
   if (!hfRow && shownRows.length === 0 && !hasMore && !flatMore) return null
 
   return (
-    <div className="space-y-3" data-testid="action-summary">
+    <div ref={fitRef} className="space-y-3" data-testid="action-summary">
       {/* The health factor in its own bordered card, full width as the cards above it (A16). */}
-      {hfRow ? <ActionHealthFactorCard value={hfValue} label={hfRow.label} /> : null}
+      {hfRow && !hfAsRow ? <ActionHealthFactorCard value={hfValue} label={hfRow.label} /> : null}
       {/* The rows line up with the input card's text (its padding at each density). */}
       <div className={cn("space-y-2 empty:hidden", ACTION_INSET_CLASS, className)} data-testid="action-summary-body">
-      {shownRows.length > 0 ? (
+      {shownRows.length > 0 || hfAsRow ? (
         <div data-testid="action-summary-rows">
-          {shownRows.map((row) => (
+          {(hfAsRow && hfRow ? [hfRow, ...shownRows] : shownRows).map((row) => (
             <SummaryRow key={row.id ?? row.label} {...row} />
           ))}
         </div>

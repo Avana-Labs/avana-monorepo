@@ -15,6 +15,7 @@ import {
 } from "@/app/components/action-page/action-metrics"
 import { ActionFooter } from "@/app/components/action-page/action-amount-card"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { FIT_ROOT_ATTRIBUTE, overflowPastScreen } from "@/app/components/action-page/use-fits-screen"
 import { useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { CLAIM_FEES_TOTAL_LABEL } from "@/app/lib/action-system/adapters/claim-fees-preview-mapper"
 
@@ -82,13 +83,20 @@ export function ActionReviewStage({
   const failure = useSyncExternalStore(subscribeActionFailure, actionFailure, () => null)
   // The notice belongs to this review only: leaving it clears it.
   useEffect(() => () => reportActionFailure(null), [])
-  // A review is taller than the form it replaces, and in a detail page's sidebar its buttons opened below the window,
-  // under the fixed desktop footer (U5). Bring them into view as it opens; globals.css's scroll-padding keeps them
-  // clear of the footer. A phone's buttons are a sticky bar already, in view.
+  // The title never moves when Next opens the review (Josue, 23 Dec: "the title is cut off, it scrolls by itself"): the
+  // summary folds its longer rows under "Show more" when the stage would run past the screen (`fitScreen`), so the buttons
+  // show where they are. Only a detail page's sidebar whose buttons are still under the fixed desktop footer once folded
+  // brings them into view (U5); a full action page never scrolls itself. A phone's buttons are a sticky bar, in view.
   const stageRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (typeof window.matchMedia !== "function" || !window.matchMedia("(min-width: 768px)").matches) return
-    stageRef.current?.querySelector('[data-testid="action-footer"]')?.scrollIntoView?.({ block: "nearest" })
+    if (typeof window.matchMedia !== "function" || !window.matchMedia("(min-width: 768px)").matches) return undefined
+    const frame = window.requestAnimationFrame(() => {
+      const stage = stageRef.current
+      if (!stage || stage.closest('[data-testid="action-page-shell"][data-mode="page"]')) return
+      const footer = stage.querySelector<HTMLElement>('[data-testid="action-footer"]')
+      if (footer && overflowPastScreen(footer) > 0.5) footer.scrollIntoView?.({ block: "nearest" })
+    })
+    return () => window.cancelAnimationFrame(frame)
   }, [])
   const networkCostLabel = useNetworkCostLabel(networkCost, { gasUnits: preview.gasUnits })
   // A preview that carries its own network cost (a swap quote's) keeps it.
@@ -144,7 +152,7 @@ export function ActionReviewStage({
   )
 
   return (
-    <div ref={stageRef} className="space-y-4" data-testid="action-review-stage">
+    <div ref={stageRef} className="space-y-4" data-testid="action-review-stage" {...{ [FIT_ROOT_ATTRIBUTE]: "" }}>
       {/* The heading alone: no description line under it (C24). */}
       {!hideHeader ? (
         <div className="pb-1">
@@ -165,6 +173,7 @@ export function ActionReviewStage({
       {/* One list, the changed facts first: two lists left a gap between them that read as something missing (S7-45). */}
       <ActionSummary
         rows={[...(leadRows ?? []), ...(isClaimReview ? claimSummaryRows(summaryPreview) : actionSummaryRows(summaryPreview))]}
+        fitScreen
       />
 
       {riskShown ? (
