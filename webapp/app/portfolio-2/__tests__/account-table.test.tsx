@@ -72,9 +72,9 @@ describe("Portfolio table columns at 1440 and 1280", () => {
           icon={<span />}
           title="WBTC"
           subtitle="1.05 WBTC"
-          href="/actions/lend/withdraw"
+          href="/actions/withdraw"
           cells={[<AccountFigure key="value" value="$1,000" />]}
-          action={<AccountAction href="/actions/lend/withdraw" icon="withdraw" label="Withdraw" />}
+          action={<AccountAction href="/actions/withdraw" icon="withdraw" label="Withdraw" />}
         />
       </AccountTable>,
     )
@@ -149,9 +149,9 @@ describe("Portfolio table columns at 1440 and 1280", () => {
 // tables' split button: the action's icon, then its label.
 describe("AccountAction", () => {
   it("leads with its action's icon, named by its label alone", () => {
-    render(<AccountAction href="/actions/lend/withdraw" icon="withdraw" label="Withdraw" />)
+    render(<AccountAction href="/actions/withdraw" icon="withdraw" label="Withdraw" />)
     const link = screen.getByRole("link", { name: "Withdraw" })
-    expect(link.getAttribute("href")).toBe("/actions/lend/withdraw")
+    expect(link.getAttribute("href")).toBe("/actions/withdraw")
     expect(link.textContent).toBe("Withdraw")
     expect(link.querySelector("[data-row-action]")?.firstElementChild?.tagName.toLowerCase()).toBe("svg")
     const { container } = render(<ActionIcon label="withdraw" className="size-3.5 shrink-0" />)
@@ -161,14 +161,14 @@ describe("AccountAction", () => {
   it("opens the row's other actions, each with its icon, from the more button beside it", async () => {
     render(
       <AccountAction
-        href="/actions/loop/loop"
+        href="/actions/loop"
         icon="loop"
         label="Loop"
         primary
         menuLabel="Manage WETH / USDC"
         menu={[
-          { label: "Deleverage", icon: "deleverage", href: "/actions/loop/deleverage" },
-          { label: "Close", icon: "close", href: "/actions/loop/close" },
+          { label: "Deleverage", icon: "deleverage", href: "/actions/deleverage" },
+          { label: "Close", icon: "close", href: "/actions/close" },
         ]}
       />,
     )
@@ -177,7 +177,7 @@ describe("AccountAction", () => {
     fireEvent.click(more)
     const items = await screen.findAllByRole("menuitem")
     expect(items.map((item) => item.textContent)).toEqual(["Deleverage", "Close", "More information"])
-    expect(items[1]!.getAttribute("href")).toBe("/actions/loop/close")
+    expect(items[1]!.getAttribute("href")).toBe("/actions/close")
     for (const item of items) expect(item.querySelector("svg")).not.toBeNull()
   })
 

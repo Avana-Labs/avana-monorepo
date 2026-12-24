@@ -308,21 +308,21 @@ describe("Portfolio 2 WalletTab", () => {
     expect(within(asset).getByText("v3 · Full range")).toBeTruthy()
     expect(within(asset).getByTestId("portfolio2-venue-icon").getAttribute("src")).toContain("uni")
     expect(within(row).getByText("75%")).toBeTruthy()
-    expect(within(row).getByText("0.35%")).toBeTruthy()
+    expect(within(row).getByText("35 bps")).toBeTruthy()
     expect(within(row).getByText("$700.00")).toBeTruthy()
     expect(within(row).getByText("In range")).toBeTruthy()
     expect(within(row).getByRole("link", { name: "Pledge" }).getAttribute("href")).toBe(
-      "/actions/borrow/supply?market=weth-usdc-full&return=%2Fportfolio%3Ftab%3Dwallet",
+      "/actions/pledge?market=weth-usdc-full&return=%2Fportfolio%3Ftab%3Dwallet",
     )
     // The pledged LP belongs to the Borrow tab.
     expect(screen.queryByText("$900.00")).toBeNull()
     const tables = screen.getAllByRole("table")
     expect(tables).toHaveLength(2)
-    // The LP table: no # column.
+    // The LP table numbers its rows as every table does, and reads the premium under the LTV (Josue, 24 Dec).
     expect(within(tables[1]!).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
+      "#",
       "Pool",
-      "Max LTV",
-      "Risk premium",
+      "LTV / Risk",
       "Value",
       "Quick actions",
     ])

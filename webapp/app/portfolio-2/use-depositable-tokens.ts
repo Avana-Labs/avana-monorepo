@@ -67,7 +67,7 @@ export function joinDepositableTokens(
 /** A liquid token the wallet holds (no LP tokens), its balances summed. */
 export type WalletHolding = { symbol: string; balance: number; valueUsd: number }
 
-/** The wallet's liquid priced tokens, largest value first (For you's Loop card reads which tokens it holds). */
+/** The wallet's liquid priced tokens, largest value first. */
 export function walletHoldings(rows: readonly DashboardWalletBalanceRow[]): WalletHolding[] {
   const bySymbol = new Map<string, WalletHolding>()
   for (const row of rows) {

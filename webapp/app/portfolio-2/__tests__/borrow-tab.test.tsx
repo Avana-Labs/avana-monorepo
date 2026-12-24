@@ -172,7 +172,7 @@ describe("Portfolio 2 Borrow tab", () => {
     renderBorrowTab()
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
     expect(within(row).getAllByRole("link")).toHaveLength(1)
-    expect(within(row).getByRole("link", { name: "Borrow" }).getAttribute("href")).toContain("/actions/borrow/borrow?market=c")
+    expect(within(row).getByRole("link", { name: "Borrow" }).getAttribute("href")).toContain("/actions/borrow?market=c")
     // The account's other actions open from the "more" button beside Borrow, never as buttons in the card.
     expect(within(row).getByRole("button", { name: "Manage WETH / USDC" })).toBeTruthy()
     // No chevron in the row: it ends on Borrow and ⋯; the row itself opens its card, and the header's chevron all.

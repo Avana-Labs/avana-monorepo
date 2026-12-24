@@ -20,7 +20,6 @@ import { requestLendPositionsRefresh } from "@/app/lib/lend-system/use-chain-len
 import { useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { ListHeading, TAB_STATS_GRID_CLASS, TabStat } from "../list-primitives"
-import { yearlyEarningsUsd } from "../for-you-model"
 import type { DepositableToken } from "../use-depositable-tokens"
 import { AccountAction, AccountFigure, AccountTable, AccountTableRow, type AccountTableColumn } from "./account-table"
 import { ListTabLoading } from "./tab-loading"
@@ -84,6 +83,11 @@ export const depositMarketId = (
   inv: LendInvestment,
   markets?: Readonly<Record<string, { asset: { symbol: string } }>>,
 ) => inv.marketId ?? (markets && resolveRequestedLendMarketId(markets, inv.symbol)) ?? inv.symbol.toLowerCase()
+
+/** Yearly earnings of `amountUsd` at `apyPct`. */
+export function yearlyEarningsUsd(amountUsd: number, apyPct: number): number {
+  return amountUsd > 0 && apyPct > 0 ? (amountUsd * apyPct) / 100 : 0
+}
 
 /** Earn: four figures, the wallet's deposits, then what it can deposit from its wallet. */
 export function EarnTab({

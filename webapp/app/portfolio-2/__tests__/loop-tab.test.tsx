@@ -124,7 +124,7 @@ describe("Portfolio 2 Loop tab", () => {
     renderLoopTab()
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
     expect(within(row).getAllByRole("link")).toHaveLength(1)
-    expect(within(row).getByRole("link", { name: "Loop" }).getAttribute("href")).toContain("/actions/loop/loop")
+    expect(within(row).getByRole("link", { name: "Loop" }).getAttribute("href")).toContain("/actions/loop")
     fireEvent.click(row)
     const card = screen.getByTestId("portfolio2-lp-card")
     expect(screen.queryByText("Credit Health")).toBeNull()

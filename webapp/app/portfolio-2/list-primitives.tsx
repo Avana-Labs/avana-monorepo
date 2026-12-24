@@ -4,6 +4,7 @@ import type { ReactNode } from "react"
 import { TokenBubble } from "@/app/borrow/components/atoms"
 import type { BorrowAssetVisual } from "@/app/lib/data/borrow-domain"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
+import { LIST_ROW_ICON } from "@/app/lib/ui/list-row"
 import { ASSET_ICON_CLASS, SECTION_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
 import { AssetPairIcons } from "@/app/components/asset-cell"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -31,6 +32,16 @@ export function PairIcon({ visuals }: { visuals: readonly [BorrowAssetVisual, Bo
         first={<TokenBubble visual={visuals[0]} size="lg" className={ASSET_ICON_CLASS} />}
         second={<TokenBubble visual={visuals[1]} size="lg" className={ASSET_ICON_CLASS} />}
       />
+    </span>
+  )
+}
+
+/** A pool's two icons stacked corner to corner in one 32px square, as Activity's rows draw them. */
+export function StackedPairIcon({ visuals }: { visuals: readonly [BorrowAssetVisual, BorrowAssetVisual] }) {
+  return (
+    <span className={cn("relative shrink-0", LIST_ROW_ICON.icon)} aria-hidden>
+      <TokenBubble visual={visuals[0]} size="lg" className={cn("absolute left-0 top-0", LIST_ROW_ICON.pairIcon)} />
+      <TokenBubble visual={visuals[1]} size="lg" className={cn("absolute bottom-0 right-0", LIST_ROW_ICON.pairIcon)} />
     </span>
   )
 }

@@ -6,7 +6,7 @@ import { Portfolio2Content } from "@/app/portfolio-2/portfolio-2-content"
 import { localizedTitle } from "@/app/lib/i18n/server-title"
 
 /**
- * The Portfolio (the redesign first reviewed at /portfolio-2, which now redirects here). Its components stay in
+ * The Portfolio (the redesign first reviewed at /portfolio-2). Its components stay in
  * app/portfolio-2. The old address /dashboard is rewritten to this page (next.config.mjs). Like every account page it
  * stays out of the index (the root layout's noindex default).
  */

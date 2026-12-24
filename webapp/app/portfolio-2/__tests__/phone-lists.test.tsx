@@ -168,7 +168,7 @@ describe("Available to pledge", () => {
     expect(caption).toHaveClass("block", "truncate")
     expect(caption.className).not.toMatch(/(^|\s)(max-(sm|md):)?hidden(\s|$)/)
     const href = within(rows[0]!).getByRole("link").getAttribute("href")!
-    expect(href).toContain("/actions/borrow/supply?market=p1")
+    expect(href).toContain("/actions/pledge?market=p1")
     expect(decodeURIComponent(href)).toContain("return=/portfolio?tab=borrow")
     expect(section.textContent).toContain("Borrow up to $11,572.73")
     // The list says what to do next: no empty note over it.
@@ -240,7 +240,7 @@ describe("Available to loop on a phone", () => {
     expect(loss.className).toContain("rose")
     expect(loss.className).not.toContain("success")
     const href = within(rows[0]!).getByRole("link").getAttribute("href")!
-    expect(href).toContain("/actions/loop/loop?market=m0.162")
+    expect(href).toContain("/actions/loop?market=m0.162")
     expect(decodeURIComponent(href)).toContain("return=/portfolio?tab=loop")
     expect(screen.queryAllByRole("button")).toHaveLength(0)
     expect(screen.queryByRole("table")).toBeNull()
