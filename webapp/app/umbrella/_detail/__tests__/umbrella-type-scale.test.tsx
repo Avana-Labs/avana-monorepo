@@ -310,24 +310,13 @@ describe("Umbrella's type scale", () => {
   })
 })
 
-// Josue, 23 Dec 2026: Umbrella's title carries the network chip every detail page has, from sm up (a phone's header strip
-// names the network); and at 1024 its four stat labels show whole ("Ready to unst…" was cut with 16px cell padding).
+// Josue, 24 Dec 2026: only the switch in the header names the network on Umbrella, so its title has no network chip; and
+// at 1024 its four stat labels show whole ("Ready to unst…" was cut with 16px cell padding).
 describe("Umbrella's title row and stat labels on desktop", () => {
-  it("shows the network chip beside the title from sm up", () => {
+  it("shows no network chip beside the title", () => {
     renderUmbrella(<UmbrellaHero />)
-    const title = screen.getByRole("heading", { level: 1, name: "Umbrella" })
-    const chip = screen.getByTestId("identity-network-chip")
-    // On the title's row, right after it.
-    expect(title.parentElement?.contains(chip)).toBe(true)
-    expect(title.compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(chip.textContent).not.toBe("")
-    expect(chip.querySelector("img")).not.toBeNull()
-    // Hidden on a phone only: nothing between the chip and the row hides it from sm up.
-    const wrapper = chip.parentElement!
-    expect(classes(wrapper)).toContain("max-sm:hidden")
-    for (let node: Element | null = chip; node && node !== title.parentElement; node = node.parentElement) {
-      expect(classes(node).filter((name) => /^(hidden|(sm|md|lg|xl):hidden)$/.test(name))).toEqual([])
-    }
+    expect(screen.getByRole("heading", { level: 1, name: "Umbrella" })).toBeInTheDocument()
+    expect(screen.queryByTestId("identity-network-chip")).toBeNull()
   })
 
   it("pads the stat cells 12px below xl, so every label fits whole at 1024", () => {

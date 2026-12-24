@@ -1,5 +1,7 @@
 "use client"
 
+import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
+import { useKeptDraft } from "@/app/lib/action-system/use-kept-draft"
 import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import { feeActionForKind } from "@/app/lib/fees/front-end-fee"
 import { useFrontendFeeRules } from "@/app/lib/fees/use-frontend-fee-rules"
@@ -33,6 +35,8 @@ import {
   mapBorrowRepayPreviewToActionUi,
   mapBorrowSupplyPreviewToActionUi,
   mapBorrowTransactionPreviewToActionUi,
+  repayMaxTokens,
+  reviewReceiptRows,
   type LpFeeHoldings,
 } from "@/app/lib/action-system/adapters/borrow-preview-mapper"
 import { mapBorrowRewardsClaimPreviewToActionUi } from "@/app/lib/action-system/adapters/claim-fees-preview-mapper"
@@ -58,7 +62,7 @@ import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { humanizeBlockedReason } from "@/app/lib/action-system/blocked-reason"
 import { dashboardHrefForProduct, successDashboardCtaLabel } from "@/app/lib/action-system/dashboard-routing"
 import { formatBorrowLpSymbolLabel, formatBorrowMarketLabel } from "@/app/lib/borrow-system/market-labels"
-import { availableToBorrowUsd } from "@/app/lib/borrow-system/dashboard-selectors"
+import { availableToBorrowUsd, positionYield } from "@/app/lib/borrow-system/dashboard-selectors"
 import {
   assetAvailableUsd,
   borrowAssetForPool,
@@ -133,6 +137,7 @@ function supplyPreviewUi(
   const assets = session.getBorrowableAssetsForMarket(marketId)
   const pledgeUsd6 = preview.after.collateralValueUsd6 - preview.before.collateralValueUsd6
   return mapBorrowSupplyPreviewToActionUi(preview, {
+    position: positionYield(session.state, walletId, marketId),
     symbol: formatBorrowLpSymbolLabel(market),
     amountUsd,
     marketLabel,
@@ -349,7 +354,7 @@ export function BorrowActionPageClient({
     setStage,
     fallbackMessage: "Transaction was cancelled",
   })
-  const [assetId, setAssetId] = useState(resolvedInitialAsset)
+  const [assetId, setAssetId] = useKeptDraft(`borrow:${kind}:${initialMarketId ?? initialPositionId ?? ""}:asset`, resolvedInitialAsset)
   /**
    * The asset the user chose that the current collateral cannot lend (anvil-qa F-056): the page asks for another one
    * instead of switching it silently (USDC became GHO, and the GHO borrow was executed).
@@ -395,12 +400,12 @@ export function BorrowActionPageClient({
     if (kind === "remove" || kind === "claim") return
     setStage((current) => (current === "configure" ? "select" : current))
   }, [catalogRead, embedded, hasInvalidInitialMarket, initialAssetId, kind, resolvedInitialAsset, walletReading])
-  const [amount, setAmount] = useState(initialAmount)
+  const [amount, setAmount] = useKeptDraft(`borrow:${kind}:${initialMarketId ?? initialPositionId ?? ""}:amount`, initialAmount)
   // The input stays bound to `amount` for instant typing feedback, but the expensive
   // engine preview (previewTransaction) below keys off this deferred value so it runs
   // on the settled value instead of once per keystroke — the main INP lever here.
   const deferredAmount = useDeferredValue(amount)
-  const [percent, setPercent] = useState(() => (kind === "remove" ? initialAmount : "25"))
+  const [percent, setPercent] = useKeptDraft(`borrow:${kind}:${initialMarketId ?? initialPositionId ?? ""}:percent`, () => (kind === "remove" ? initialAmount : "25"))
   // Same rationale as deferredAmount: the remove-collateral slider feeds the engine
   // preview, so defer it too and drag stays smooth without an engine call per pointer move.
   const deferredPercent = useDeferredValue(percent)
@@ -845,7 +850,28 @@ export function BorrowActionPageClient({
     networkMode === "sandbox" && (kind === "supply" || kind === "remove" || kind === "borrow") ? walletId : null,
   )
   const lpFeeHoldingsRef = useRef<NonNullable<LpFeeHoldings>["rows"] | null>(null)
-  lpFeeHoldingsRef.current = sandboxFeeHoldings?.filter((row) => row.sourceType === "wallet") ?? null
+  // At today's price, as the ledger charges it: a stored row's value is what the token cost.
+  const feePriceFor = useCanonicalPriceFor()
+  lpFeeHoldingsRef.current =
+    sandboxFeeHoldings
+      ?.filter((row) => row.sourceType === "wallet")
+      .map((row) => {
+        const price = feePriceFor(row.assetId)
+        return price ? { ...row, valueUsd: row.amount * price } : row
+      }) ?? null
+  // What the wallet holds of the debt token, so Repay's Max never asks for more than it can pay. Null until it is read.
+  const repayHoldings = useConvexProductWalletBalances(kind === "repay" && isAddress(walletId) ? walletId : null)
+  const repayAssetId = debtPosition?.assetId.toLowerCase()
+  const repaySymbol = debtPosition ? session.state.assets[debtPosition.assetId]?.symbol.toLowerCase() : undefined
+  const repayWalletBalance = useMemo(() => {
+    if (kind !== "repay" || !repayAssetId || !repayHoldings || !isAddress(walletId)) return null
+    const held = repayHoldings.filter((row) => row.sourceType === "wallet")
+    // The Sandbox pays from the token the debt's id names ("uni-v2:usdc" from "usdc"), and its wallet rows carry no
+    // symbol; a chain wallet's rows are found by the debt token's symbol.
+    const byId = held.filter((row) => [repayAssetId, repayAssetId.split(":").pop()].includes(row.assetId.toLowerCase()))
+    const rows = byId.length > 0 ? byId : held.filter((row) => repaySymbol !== undefined && row.symbol?.toLowerCase() === repaySymbol)
+    return rows.reduce((sum, row) => sum + row.amount, 0)
+  }, [kind, repayAssetId, repayHoldings, repaySymbol, walletId])
   // Whether the wallet holds tokens decides between "Get LP" and "Get test funds": neither shows before it is known.
   const lpStepReading = lpSource === "faucet" && lpMissing && walletTokens === undefined
   const walletFunded = Boolean(walletTokens?.some((balance) => balance.sourceType === "wallet" && balance.amount > 0))
@@ -1217,6 +1243,7 @@ export function BorrowActionPageClient({
           const maxBorrowUsd = maxBorrowAfterPledge(preview, Boolean(pledgeFor(activeMarketId).pledgeLpUsd6))
           setPreviewUi(
             mapBorrowTransactionPreviewToActionUi(preview, {
+              position: positionYield(session.state, walletId, activeMarketId, resolvedBorrowAssetId),
               symbol: token?.symbol ?? "Asset",
               amountUsd: usdValue,
               priceUsd,
@@ -1309,6 +1336,9 @@ export function BorrowActionPageClient({
           const token = session.state.assets[debtPosition.assetId]
           setPreviewUi(
             mapBorrowRepayPreviewToActionUi(preview, {
+              position: debtPosition.marketId
+                ? positionYield(session.state, walletId, debtPosition.marketId, debtPosition.assetId)
+                : undefined,
               symbol: token?.symbol ?? "Asset",
               amountUsd: repayAmountUsd,
               priceUsd: repayPriceUsd,
@@ -1317,6 +1347,7 @@ export function BorrowActionPageClient({
               yearlyInterestSavedUsd: repayPreview.yearlyInterestSavedUsd,
               creditScopeLabel: creditScopeLabel ?? undefined,
               exceedsDebt: repayPreview.exceedsDebt,
+              walletBalance: repayWalletBalance,
             }),
           )
         })
@@ -1350,6 +1381,7 @@ export function BorrowActionPageClient({
           if (cancelled) return
           setPreviewUi(
             mapBorrowRemovePreviewToActionUi(preview, {
+              position: positionYield(session.state, walletId, marketId),
               percent: pct,
               safePercent: removePreview.safePercent,
               removeUsd: removePreview.removeUsd,
@@ -1417,6 +1449,7 @@ export function BorrowActionPageClient({
     session,
     stage,
     walletId,
+    repayWalletBalance,
     walletLpKey,
     lpSyncing,
   ])
@@ -1489,8 +1522,8 @@ export function BorrowActionPageClient({
 
     if (!matchingHistory) return
 
-    setSuccessUi(
-      mapBorrowSuccessToActionUi({
+    setSuccessUi({
+      ...mapBorrowSuccessToActionUi({
         title: `${descriptor.primaryVerb} successful`,
         receiptHash: matchingHistory.hash ?? null,
         metrics: previewUi.metrics,
@@ -1500,7 +1533,8 @@ export function BorrowActionPageClient({
         verb: descriptor.primaryVerb,
         feeAction: feeActionForKind(kind),
       }),
-    )
+      ...(kind === "claim" ? {} : { receiptRows: reviewReceiptRows(previewUi) }),
+    })
     setStage("success")
   }, [
     activeMarketId,
@@ -1618,6 +1652,7 @@ export function BorrowActionPageClient({
         const maxBorrowUsd = maxBorrowAfterPledge(preview, Boolean(pledgeFor(activeMarketId).pledgeLpUsd6))
         const priceUsd = usd6ToNumber(session.state.assets[resolvedBorrowAssetId ?? ""]?.snapshot.priceUsd6 ?? 0n)
         executionPreviewUi = mapBorrowTransactionPreviewToActionUi(preview, {
+          position: positionYield(session.state, walletId, activeMarketId, resolvedBorrowAssetId),
           symbol: token?.symbol ?? "Asset",
           amountUsd: priceUsd > 0 ? safeAmount * priceUsd : safeAmount,
           priceUsd,
@@ -1655,6 +1690,9 @@ export function BorrowActionPageClient({
         const { priceUsd: repayPriceUsd, amountUsd: repayAmountUsd } = repay
         const repayModel = buildRepayPreviewModel(session.state, walletId, debtPosition.id, repayAmountUsd)
         executionPreviewUi = mapBorrowRepayPreviewToActionUi(preview, {
+          position: debtPosition.marketId
+            ? positionYield(session.state, walletId, debtPosition.marketId, debtPosition.assetId)
+            : undefined,
           symbol: session.state.assets[debtPosition.assetId]?.symbol ?? "Asset",
           amountUsd: repayAmountUsd,
           priceUsd: repayPriceUsd,
@@ -1663,11 +1701,13 @@ export function BorrowActionPageClient({
           yearlyInterestSavedUsd: repayModel.yearlyInterestSavedUsd,
           creditScopeLabel: creditScopeLabel ?? undefined,
           exceedsDebt: repayModel.exceedsDebt,
+          walletBalance: repayWalletBalance,
         })
       } else if (kind === "remove") {
         const pct = (parseActionPercentBps(percent) ?? 0) / 100
         const removeModel = buildWithdrawPreviewModel(session.state, walletId, marketId, pct)
         executionPreviewUi = mapBorrowRemovePreviewToActionUi(preview, {
+          position: positionYield(session.state, walletId, marketId),
           percent: pct,
           safePercent: removeModel.safePercent,
           removeUsd: removeModel.removeUsd,
@@ -1750,6 +1790,8 @@ export function BorrowActionPageClient({
           feeAction: feeActionForKind(kind),
           feeIncluded: result.receipt.feeIncluded,
         }),
+        // The review's own rows, as Earn's receipt keeps them.
+        ...(kind === "claim" ? {} : { receiptRows: reviewReceiptRows(executionPreviewUi) }),
       })
       setStage("success")
     })
@@ -1797,7 +1839,14 @@ export function BorrowActionPageClient({
     if (kind === "repay" && debtPosition) {
       const debtUsd6 = currentDebtValueUsd6(debtPosition)
       if (debtUsd6 <= 0n) return
-      setAmount(repayMaxFillAmount(debtUsd6, debtUnitPriceUsd6(session.state, debtPosition)))
+      const priceUsd6 = debtUnitPriceUsd6(session.state, debtPosition)
+      const priceUsd = priceUsd6 > 0n ? usd6ToNumber(priceUsd6) : 1
+      const debtTokens = usd6ToNumber(debtUsd6) / priceUsd
+      // Less in the wallet than is owed: what it holds, less the fee on top.
+      const max = repayMaxTokens(debtTokens, priceUsd, repayWalletBalance)
+      setAmount(
+        max < debtTokens ? maxFillAmount(max, tokenInputDecimals(priceUsd)) : repayMaxFillAmount(debtUsd6, priceUsd6),
+      )
       return
     }
     if (kind === "supply") {
@@ -1815,6 +1864,7 @@ export function BorrowActionPageClient({
     debtPosition,
     kind,
     pledgeAvailableUsd6,
+    repayWalletBalance,
     previewUi?.maxAmount,
     repayDebtHint?.maxTokens,
     borrowHint?.maxTokens,
@@ -2264,7 +2314,6 @@ export function BorrowActionPageClient({
       {isConfigureVisibleStage(stage) ? (
         <ActionConfigureStage
           // A full page on a phone: the action in the one bar pinned to the screen's bottom, as Loop's.
-          pinPhoneButton={!embedded && !sidebar}
           // The whole position or nothing: its figure is filled by a tap, never typed.
           amountReadOnly={wholePositionPledge}
           networkCost={networkCost}

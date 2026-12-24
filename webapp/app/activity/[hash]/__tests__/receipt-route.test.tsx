@@ -226,8 +226,9 @@ describe("/activity/[hash] on a chain", () => {
     await waitFor(() => expect(screen.getByText("Deposit successful")).toBeInTheDocument())
     const receipt = screen.getByTestId("transaction-receipt")
     expect(receipt).toHaveAttribute("data-status", "confirmed")
-    // S7-46: the rows say what happened once; no sentence under the title repeats the amount.
-    expect(receipt).toHaveTextContent("You sent1,000.00 USDC")
+    // S7-46: the rows say what happened once; no sentence or second row repeats the amount.
+    expect(receipt).toHaveTextContent("Deposit1,000.00 USDC")
+    expect(receipt).not.toHaveTextContent("You sent")
     // Every receipt names when it happened, as the Loop receipt does (22 Dec review).
     expect(receipt).toHaveTextContent("Transaction date")
     expect(receipt).not.toHaveTextContent("processed.")
@@ -331,20 +332,29 @@ describe("/activity/[hash] on a chain", () => {
     expectEtherscanButton()
   })
 
-  it("says Not found as soon as the network has no such transaction, and shows it once the node has it", async () => {
+  it("says Not found only once the wait is over, and shows the receipt once a node has it", async () => {
+    vi.useFakeTimers()
     state.mode = "ethereum-sepolia"
     let known = false
     state.client = chainClient({ minedAt: () => 100n, known: () => known })
     await renderPage(HASH)
 
-    await waitFor(() => expect(screen.getByTestId("action-status-line")).toHaveTextContent("Not found"))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(RECEIPT_TIMEOUT_MS - 100)
+    })
+    expect(screen.queryByTestId("action-status-line")).toBeNull()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200)
+    })
+    expect(screen.getByTestId("action-status-line")).toHaveTextContent("Not found")
     expectEtherscanButton()
 
     known = true
     await act(async () => {
       document.dispatchEvent(new Event("visibilitychange"))
+      await vi.advanceTimersByTimeAsync(100)
     })
-    await waitFor(() => expect(screen.getByText("Deposit successful")).toBeInTheDocument())
+    expect(screen.getByText("Deposit successful")).toBeInTheDocument()
     expect(screen.queryByTestId("action-status-line")).toBeNull()
     expectEtherscanButton()
   })

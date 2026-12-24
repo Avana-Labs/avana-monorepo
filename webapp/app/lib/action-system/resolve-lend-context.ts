@@ -1,7 +1,6 @@
 import type { LendSystemState } from "@/app/lib/lend-system/model"
-import { formatActionAmount, formatActionApproxUsd, formatActionRatioPercent, formatActionUsd } from "@/app/lib/action-system/formatters"
+import { formatActionAmount, formatActionUsd } from "@/app/lib/action-system/formatters"
 import { formatLendMarketDropdownSublabel } from "@/app/lib/lend-system/market-labels"
-import { earnMarketApyFigures } from "@/app/lib/lend-system/earn-apy"
 import { getWalletBalanceForLendMarket } from "@/app/lib/lend-system/wallet-balances"
 import { canonicalPriceUsd } from "@/app/lib/prices/canonical"
 
@@ -18,31 +17,26 @@ function livePriceUsd(market: LendSystemState["markets"][string]) {
   return canonicalPriceUsd(market.asset.symbol) ?? market.assetPriceUsd
 }
 
-export function lendDepositSelectItems(
-  session: LendContextSession,
-  walletId: string,
-  t: (key: string) => string = (key) => key,
-) {
+/** What the wallet holds, as pro.aave.com's Deposit list: the balance, then its value (Josue, 24 Dec). Largest first. */
+export function lendDepositSelectItems(session: LendContextSession, walletId: string) {
   return Object.values(session.state.markets)
     .map((market) => {
       const walletBalance = getWalletBalanceForLendMarket(session.state, walletId, market)
-      // The market's liquidity, as services/convex reports it, else tokens × price.
-      const liquidityUsd = market.availableLiquidityUsd ?? market.availableLiquidity * livePriceUsd(market)
+      const valueUsd = walletBalance * livePriceUsd(market)
       return {
         id: market.marketId,
         name: market.asset.name,
         symbol: market.asset.symbol,
         sublabel: formatLendMarketDropdownSublabel(market.asset.symbol),
-        // Every action's picker reads the same two lines: the APY, then the liquidity (Josue, 23 Dec). The base Deposit
-        // APY is the Earn row's headline (`earnApyFigures`); the wallet's balance shows on the form once picked.
-        trailingLabel: `${formatActionRatioPercent(earnMarketApyFigures(market).baseApyPct / 100)} APY`,
-        ...(Number.isFinite(liquidityUsd) ? { trailingSublabel: t("{amount} liquidity").replace("{amount}", formatActionUsd(liquidityUsd, { compact: true })) } : {}),
-        marketFigures: true,
+        trailingLabel: formatActionAmount(walletBalance, market.asset.symbol, 4).trim(),
+        trailingSublabel: formatActionUsd(valueUsd, { exact: true }),
         walletBalance,
+        valueUsd,
       }
     })
     .filter((item) => item.walletBalance > 0)
-    .map(({ walletBalance: _walletBalance, ...item }) => item)
+    .sort((a, b) => b.valueUsd - a.valueUsd)
+    .map(({ walletBalance: _walletBalance, valueUsd: _valueUsd, ...item }) => item)
 }
 
 export function lendWithdrawSelectItems(session: LendContextSession, walletId: string) {
@@ -56,8 +50,8 @@ export function lendWithdrawSelectItems(session: LendContextSession, walletId: s
         name: market?.asset.name ?? position.marketId,
         symbol: market?.asset.symbol ?? "Asset",
         sublabel: market ? formatLendMarketDropdownSublabel(market.asset.symbol) : undefined,
-        trailingLabel: formatActionApproxUsd(suppliedUsd),
-        trailingSublabel: `${formatActionAmount(position.currentSuppliedAmount, market?.asset.symbol ?? "", 4).trim()} supplied`,
+        trailingLabel: formatActionAmount(position.currentSuppliedAmount, market?.asset.symbol ?? "", 4).trim(),
+        trailingSublabel: formatActionUsd(suppliedUsd, { exact: true }),
       }
     })
 }

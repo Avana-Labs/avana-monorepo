@@ -1,7 +1,6 @@
 "use client"
 
-import dynamic from "next/dynamic"
-import { createContext, useContext } from "react"
+import { createContext, lazy, Suspense, useContext } from "react"
 import type { ActionKind, ActionProduct } from "@/app/lib/action-system/contracts"
 import { isValidAction, normalizeActionKind } from "@/app/lib/action-system/contracts"
 import { ActionNotFound } from "@/app/components/action-page/action-not-found"
@@ -38,9 +37,9 @@ export function LoopActionLoading() {
 }
 
 // The actions route is close to its bundle budget: Loop's client loads only on a Loop action.
-const LoopActionPageClient = dynamic(
-  () => import("@/app/components/action-page/loop-action-page-client").then((mod) => mod.LoopActionPageClient),
-  { loading: () => <LoopActionLoading /> },
+// React.lazy, not next/dynamic, which preloads files the page never runs (`product-runtime-providers.tsx`).
+const LoopActionPageClient = lazy(() =>
+  import("@/app/components/action-page/loop-action-page-client").then((mod) => ({ default: mod.LoopActionPageClient })),
 )
 
 export function ActionPageClient({
@@ -108,15 +107,17 @@ export function ActionPageClient({
       <LoopLoadingContext.Provider
         value={{ kind: loopKind, closeHref: closeHref ?? "/loop", picker: !initialMarketId && !initialPositionId }}
       >
-        <LoopActionPageClient
-          kind={loopKind}
-          closeHref={closeHref ?? "/loop"}
-          initialMarketId={initialMarketId}
-          initialPositionId={initialPositionId}
-          initialLeverage={initialLeverage}
-          initialAmount={initialAmount}
-          embedded={embedded}
-        />
+        <Suspense fallback={<LoopActionLoading />}>
+          <LoopActionPageClient
+            kind={loopKind}
+            closeHref={closeHref ?? "/loop"}
+            initialMarketId={initialMarketId}
+            initialPositionId={initialPositionId}
+            initialLeverage={initialLeverage}
+            initialAmount={initialAmount}
+            embedded={embedded}
+          />
+        </Suspense>
       </LoopLoadingContext.Provider>
     )
   }

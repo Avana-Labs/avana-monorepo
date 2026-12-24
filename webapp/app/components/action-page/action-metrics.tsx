@@ -11,8 +11,9 @@ import {
   ACTION_SECONDARY_SURFACE_CLASS,
 } from "@/app/components/action-page/action-surface-tokens"
 import { ActionHealthFactorCard } from "@/app/components/action-page/action-health-factor-bar"
-import { fitMaxLevel, fitVisibility, summaryVisibility } from "@/app/lib/action-system/summary-visibility"
-import { useFitsScreen } from "@/app/components/action-page/use-fits-screen"
+import { summaryVisibility } from "@/app/lib/action-system/summary-visibility"
+import { orderPreviewRows } from "@/app/lib/action-system/preview-rows"
+import { LongRows } from "@/app/components/action-page/long-rows"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { AnimatedTextValue } from "@/app/components/action-page/action-live-value"
@@ -266,107 +267,28 @@ function SummaryRow({ label, value, before, after, rawAfter, tone = "default", t
   )
 }
 
+/** A review's rows that stay longest, the first named last to go: the health factor and what the action costs. */
+const KEPT_ROW_IDS: readonly string[] = ["hf", "health-factor", "summary-claim-total", "summary-fee", "summary-network-cost"]
+
 /**
- * An action's summary under its input, in Uniswap's "You're swapping" pattern (Josue, 3 Dec 2026): plain rows on the
- * card's own background, with no fill and no band per row, the label muted on the left and the value on the right in
- * small text. The health factor's bar comes first, then the rows `summaryVisibility` shows (A14): before an amount the
- * first key lines only; with one the key rows, and a centered "Show more" between two thin lines only when three or
- * more longer rows (`priority: "detail"`, and any `more` content) would go under it. Fewer show flat.
- *
- * With `fitScreen` (a review, Josue 23 Dec) the toggle follows the room on screen instead: every row shows when the
- * whole stage around it (its `[data-action-fit]` ancestor, title to buttons) fits above the screen's usable bottom; when
- * it does not, its detail rows fold under "Show more", then its other key rows from the bottom up, one at a time, until
- * it fits; the wallet and cost rows never fold (`fitVisibility`, measured by `useFitsScreen`).
+ * A review's facts as pro.aave.com shows them (Josue, 24 Dec): a "Position preview" line, then one bordered card of
+ * before → after rows in its names and order (`orderPreviewRows`), the health factor a row among them and the fees last.
+ * A long list folds under "Show more".
  */
-export function ActionSummary({
-  rows,
-  more,
-  className,
-  hasAmount = true,
-  fitScreen = false,
-}: {
-  rows: ActionMetricRow[]
-  more?: ReactNode
-  /** For a summary inside a panel that pads its own content (Borrow's Increase form). */
-  className?: string
-  /** False while the card's amount is empty: the summary then shows its first key lines only, with no toggle. */
-  hasAmount?: boolean
-  /** Fold by the room on screen (the stage marked `data-action-fit` must fit), not by a row count. */
-  fitScreen?: boolean
-}) {
+export function PositionPreview({ rows }: { rows: ActionMetricRow[] }) {
   const { t } = useTranslation()
-  const [moreOpen, setMoreOpen] = useState(false)
-  const moreId = useId()
-  const listedRows = rows.filter((row) => !isHealthFactorMetric(row.label, row.id))
-  const hfRow = rows.find((row) => isHealthFactorMetric(row.label, row.id))
-  const { ref: fitRef, level } = useFitsScreen<HTMLDivElement>(
-    fitScreen,
-    `${rows.map((row) => row.id ?? row.label).join("|")}|${more ? 1 : 0}`,
-    { maxLevel: fitMaxLevel(listedRows, { healthCard: Boolean(hfRow) }), paused: moreOpen },
-  )
-  if (rows.length === 0 && !more) return null
-
-  const hfValue = healthFactorOfRow(hfRow)
-  const visibility = fitScreen
-    ? fitVisibility(listedRows, { level, healthCard: Boolean(hfRow) })
-    : { ...summaryVisibility(listedRows, { hasAmount, extraHidden: more ? 1 : 0 }), healthAsRow: false }
-  // On a short screen a review draws the health factor as its plain row, figure and colour kept (`fitVisibility`).
-  const hfAsRow = visibility.healthAsRow
-  const shownRows = visibility.shown
-  const moreRows = visibility.hidden
-  const hasMore = visibility.toggle
-  // Content beside the rows shows flat when there is no toggle to put it under (and only once there is an amount).
-  const flatMore = !hasMore && hasAmount ? more : null
-  if (!hfRow && shownRows.length === 0 && !hasMore && !flatMore) return null
-
+  if (rows.length === 0) return null
   return (
-    <div ref={fitRef} className="space-y-3" data-testid="action-summary">
-      {/* The health factor in its own bordered card, full width as the cards above it (A16). */}
-      {hfRow && !hfAsRow ? <ActionHealthFactorCard value={hfValue} label={hfRow.label} /> : null}
-      {/* The rows line up with the input card's text (its padding at each density). */}
-      <div className={cn("space-y-2 empty:hidden", ACTION_INSET_CLASS, className)} data-testid="action-summary-body">
-      {shownRows.length > 0 || hfAsRow ? (
-        <div data-testid="action-summary-rows">
-          {(hfAsRow && hfRow ? [hfRow, ...shownRows] : shownRows).map((row) => (
-            <SummaryRow key={row.id ?? row.label} {...row} />
+    <section data-testid="action-summary">
+      <h3 className="mb-2 text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">{t("Position preview")}</h3>
+      <div className={cn(ACTION_FIELD_RADIUS_CLASS, "border border-border")} data-testid="action-summary-rows">
+        <LongRows keep={KEPT_ROW_IDS}>
+          {orderPreviewRows(rows).map((row) => (
+            <ActionMetricRow key={row.id ?? row.label} {...row} />
           ))}
-        </div>
-      ) : null}
-      {flatMore ? <div>{flatMore}</div> : null}
-      {hasMore ? (
-        <div>
-          <button
-            type="button"
-            className="flex w-full items-center gap-3 py-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            aria-expanded={moreOpen}
-            aria-controls={moreId}
-            onClick={() => setMoreOpen((open) => !open)}
-            data-testid="action-summary-more-toggle"
-          >
-            <span aria-hidden className="h-px flex-1 bg-border" />
-            <span className="inline-flex items-center gap-1">
-              {moreOpen ? t("Show less") : t("Show more")}
-              <ChevronDown
-                className={cn("size-3.5 transition-transform duration-200", moreOpen && "rotate-180")}
-                aria-hidden
-              />
-            </span>
-            <span aria-hidden className="h-px flex-1 bg-border" />
-          </button>
-          <div id={moreId} hidden={!moreOpen} data-testid="action-summary-more">
-            {moreOpen ? (
-              <>
-                {moreRows.map((row) => (
-                  <SummaryRow key={row.id ?? row.label} {...row} />
-                ))}
-                {more ? <div className="pt-2">{more}</div> : null}
-              </>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
+        </LongRows>
       </div>
-    </div>
+    </section>
   )
 }
 
@@ -595,7 +517,7 @@ export function ActionMetricsBlock({ rows, more }: { rows: ActionMetricRow[]; mo
   const hfValue = healthFactorOfRow(hfRow)
   const listedRows = rows.filter((row) => !isHealthFactorMetric(row.label, row.id))
   // The same rule as the action summary (A14): "Show more" only over three hidden lines or more.
-  const visibility = summaryVisibility(listedRows, { hasAmount: true, extraHidden: more ? 1 : 0 })
+  const visibility = summaryVisibility(listedRows, { extraHidden: more ? 1 : 0 })
   const shownRows = visibility.shown
   const moreRows = visibility.hidden
   const hasMore = visibility.toggle
@@ -668,7 +590,9 @@ export function ActionDetailsLine({ rows, more }: { rows: ActionMetricRow[]; mor
   const conversion = conversionOf(rows)
   const feeRow = rows.find((row) => row.id === "summary-fee")
   const costRow = rows.find((row) => row.id === "summary-network-cost")
-  const openRows = rows.filter((row) => row !== hfRow && row !== conversion && !LINE_COST_IDS.has(row.id ?? ""))
+  const openRows = orderPreviewRows(
+    rows.filter((row) => row !== hfRow && row !== conversion && !LINE_COST_IDS.has(row.id ?? "")),
+  )
   const hasDetails = openRows.length > 0 || Boolean(hfRow) || Boolean(more)
   const closedLine = (
     <ActionCostLine

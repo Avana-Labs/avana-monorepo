@@ -195,9 +195,9 @@ describe("loop preview mappers", () => {
     expect(ui.balanceLabel).toBe("Selected leverage")
     expect(ui.balanceValue).toBe("2.50×")
     expect(ui.metrics.find((row) => row.id === "liquidity-added")?.value).toBe("$14,998.00")
-    // Capacity left = value × CF − debt = 22,500 − 15,000, a third of the 22,500 ceiling: borrowing power after.
+    // What can still be borrowed safely, as Borrow's Max and Portfolio count it (`borrowLimits`), not the whole ceiling.
     const power = ui.metrics.find((row) => row.id === "borrowing-power")
-    expect(power?.value).toBe("$9,000.00 → $7,500.00")
+    expect(power?.value).toBe("$9,000.00 → $5,454.55")
     // Less left to borrow is never green.
     expect(power?.tone).toBe("default")
     expect(ui.metrics.find((row) => row.id === "position-leverage")?.value).toBe("1.00× → 2.50×")
@@ -340,6 +340,8 @@ describe("loop preview mappers", () => {
     ])
     expect(ui.metrics.filter((row) => row.priority === "detail").map((row) => row.label)).toEqual([
       "Leverage",
+      "Annual projected earnings",
+      "Borrowing power",
       "Exposure",
       "LTV",
       "Selling",

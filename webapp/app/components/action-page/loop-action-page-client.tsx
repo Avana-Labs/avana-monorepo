@@ -1,6 +1,7 @@
 "use client"
 
 import { fixedDigits, formatMultiple } from "@/app/lib/format"
+import { useKeptDraft } from "@/app/lib/action-system/use-kept-draft"
 import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import { defaultLoopDebtMarket } from "@/app/lib/loop-system/data"
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react"
@@ -12,6 +13,7 @@ import { actionPagePath, getActionDescriptor } from "@/app/lib/action-system/con
 import {
   mapLoopClosePreviewToActionUi,
   mapLoopDeleveragePreviewToActionUi,
+  withChargedFeeToken,
   mapLoopPreviewToActionUi,
   LOOP_LARGE_PRICE_DIFFERENCE_PCT,
   loopBaseBorrowApy,
@@ -19,7 +21,7 @@ import {
   withLoopExistingPositionAmount,
 } from "@/app/lib/action-system/adapters/loop-preview-mapper"
 import { formatLoopPairLabel } from "@/app/lib/loop-system/market-labels"
-import { mapBorrowSuccessToActionUi } from "@/app/lib/action-system/adapters/borrow-preview-mapper"
+import { mapBorrowSuccessToActionUi, reviewReceiptRows } from "@/app/lib/action-system/adapters/borrow-preview-mapper"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
 import { actionReturnParams, useActionClose } from "@/app/components/action-page/action-close"
 import { ActionConfigureStage } from "@/app/components/action-page/action-configure-stage"
@@ -31,6 +33,7 @@ import {
   shouldShowActionSessionLoading,
 } from "@/app/components/action-page/action-session-loading"
 import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runtime"
+import { useConvexProductWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
 import { isSandboxPage } from "@/app/lib/network-mode/client"
 import { dashboardHrefForProduct, successDashboardCtaLabel } from "@/app/lib/action-system/dashboard-routing"
 import { isConfigureVisibleStage, isSubmittingStage, reviewStageTitle } from "@/app/lib/action-system/stage-machine"
@@ -185,7 +188,12 @@ const LEAD_ROW_RESTATED_METRICS = new Set([
   "net-equity",
   "position-exposure",
   "exposure",
+  // A Close: "Total collateral $3,538 → $0" and "Debt 1,546 → 0" say what was unwound and repaid.
+  "debt-repaid",
+  "collateral-sold",
 ])
+/** Rows of a Close's receipt that its headline (the pair) and "You received" already say. */
+const CLOSE_RECEIPT_SKIPS = ["minimum-received"]
 
 /** Reviewed rows the receipt's on-chain rows replace. */
 const RECEIPT_REPLACED_METRICS = new Set(["hf", "liquidity-added"])
@@ -261,9 +269,9 @@ export function LoopActionPageClient({
     [embedded, initialPool, isExitKind, poolsWithMarkets, session.positions],
   )
   const [selectedPositionId, setSelectedPositionId] = useState<string | undefined>(initialPositionId)
-  const [selectedMarketId, setSelectedMarketId] = useState<string | undefined>(validInitialMarketId)
+  const [selectedMarketId, setSelectedMarketId] = useKeptDraft<string | undefined>(`loop:${kind}:${initialMarketId ?? initialPositionId ?? ""}:market`, validInitialMarketId)
   const sandbox = useIsSandbox()
-  const [openAmount, setOpenAmount] = useState(() => (kind === "loop" && initialAmount && Number(initialAmount) > 0 ? initialAmount : ""))
+  const [openAmount, setOpenAmount] = useKeptDraft(`loop:${kind}:${initialMarketId ?? initialPositionId ?? ""}:amount`, () => (kind === "loop" && initialAmount && Number(initialAmount) > 0 ? initialAmount : ""))
   // The market picked on the picker (or in the link) pins its pool: a position elsewhere never stands in for it.
   const pinnedPool = (selectedMarketId ? marketsById.get(selectedMarketId)?.poolSlug : undefined) ?? initialPool
   const realPosition = useMemo(() => {
@@ -390,7 +398,7 @@ export function LoopActionPageClient({
     setStage,
     fallbackMessage: "Transaction was cancelled",
   })
-  const [leverage, setLeverage] = useState(() =>
+  const [leverage, setLeverage] = useKeptDraft(`loop:${kind}:${initialMarketId ?? initialPositionId ?? ""}:leverage`, () =>
     kind === "close" ? "1" : (initialLeverage ?? (kind === "deleverage" ? "" : defaultLoopLeverage)),
   )
   useLayoutEffect(() => {
@@ -399,7 +407,7 @@ export function LoopActionPageClient({
     setStage((current) => (current === "configure" ? "select" : current))
   }, [embedded, initialMarketId, initialPositionId, session.marketsLoaded, validInitialMarketId])
   const deferredLeverage = useDeferredValue(leverage)
-  const [hasUserInput, setHasUserInput] = useState(() => Boolean(initialLeverage))
+  const [hasUserInput, setHasUserInput] = useKeptDraft(`loop:${kind}:${initialMarketId ?? initialPositionId ?? ""}:touched`, () => Boolean(initialLeverage))
   /** Deleverage: the debt to repay, in the debt token (USD when the token has no price). */
   const [repayInput, setRepayInput] = useState("")
   /** The latest quote and the key of the inputs it answers (`loopQuoteKey`). */
@@ -472,9 +480,17 @@ export function LoopActionPageClient({
 
   // The pair, as the picker names it (M7): the debt is the Review's own Debt row (M18).
   const marketLabel = market ? formatLoopPairLabel(market.token0.symbol, market.token1.symbol) : ""
+  // The Sandbox takes a loop's fee in the collateral token or, short of it, a stablecoin: the review names the same one.
+  const { walletId } = useAvanaIdentity()
+  const feeBalances = useConvexProductWalletBalances(sandbox ? walletId : null)
+  const feeHoldings = useMemo(
+    () => (sandbox ? (feeBalances?.filter((row) => row.sourceType === "wallet") ?? null) : null),
+    [feeBalances, sandbox],
+  )
   const mapQuote = useCallback(
-    (preview: LoopTransactionPreview, target: number) => {
+    (quoted: LoopTransactionPreview, target: number) => {
       if (!market) return null
+      const preview = withChargedFeeToken(quoted, feeHoldings)
       const action = preview.intent.actionType
       if (action === "close")
         return mapLoopClosePreviewToActionUi(preview, { marketLabel, collateralSymbol: market.pairLabel, cashflow, t })
@@ -498,7 +514,7 @@ export function LoopActionPageClient({
         t,
       })
     },
-    [cashflow, market, marketLabel, t],
+    [cashflow, feeHoldings, market, marketLabel, t],
   )
 
   // Display only: the mapped review of the quote. Cash flow arriving later re-maps it, never re-quotes it.
@@ -544,22 +560,18 @@ export function LoopActionPageClient({
   }, [adding, expiredUi, kind, mapQuote, market, marketLabel, quote, sandbox, shownQuote, stage, t])
   // Every Loop review (Loop, Deleverage, Close) names its collateral as the configure card does: the LP pair, with
   // both tokens' icons, never one token or the debt.
-  // A Sandbox loop's collateral is its token, not an LP: its card names that token (QA #15, #50: Close read "LP $5.01").
-  const reviewedQuote = stage === "review" ? quote : shownQuote
-  const collateralToken = reviewedQuote?.tokenCollateral ? reviewedQuote.otherSymbol : null
+  // The Sandbox's too, though it pays from the wallet's token: "You send" names that token (Josue, 24 Dec).
   const previewUi = useMemo<LoopReviewUi | null>(
     () =>
       mappedPreviewUi && market && !mappedPreviewUi.leadsWithDebt
-        ? collateralToken
-          ? { ...mappedPreviewUi, assetLabel: collateralToken, assetSymbol: collateralToken, borrowSymbol: undefined }
-          : {
-              ...mappedPreviewUi,
-              assetLabel: market.pairLabel,
-              assetSymbol: market.token0.symbol,
-              borrowSymbol: market.token1.symbol,
-            }
+        ? {
+            ...mappedPreviewUi,
+            assetLabel: market.pairLabel,
+            assetSymbol: market.token0.symbol,
+            borrowSymbol: market.token1.symbol,
+          }
         : mappedPreviewUi,
-    [collateralToken, mappedPreviewUi, market],
+    [mappedPreviewUi, market],
   )
 
   const largePriceDifference = Boolean(quote?.trade && quote.trade.priceDifferencePct > LOOP_LARGE_PRICE_DIFFERENCE_PCT)
@@ -721,15 +733,16 @@ export function LoopActionPageClient({
       const debtDeltaUsd = quote.after.debtValueUsd - quote.before.debtValueUsd
       const debtMovedUsd = kind !== "close" && Number.isFinite(debtDeltaUsd) && debtDeltaUsd !== 0 ? Math.abs(debtDeltaUsd) : null
       const debtAdded = debtDeltaUsd > 0
+      const executedMetrics = receiptMetrics(t, result)
       const success = mapBorrowSuccessToActionUi({
         // Short headline for every Loop receipt: "Loop successful", never "Increase leverage successful" (Sepolia run S8).
         title: kind === "close" ? t("Close successful") : t(`${receiptVerb} successful`),
         receiptHash: result.hash || null,
         receiptChainId: result.chainId,
         metrics: [
-          ...receiptMetrics(t, result),
-          // The on-chain rows replace the reviewed health factor and liquidity added.
-          ...reviewedUi.metrics.filter((row) => !RECEIPT_REPLACED_METRICS.has(row.id)),
+          ...executedMetrics,
+          // The on-chain rows replace the reviewed health factor; a Sandbox loop has none and keeps the reviewed one.
+          ...reviewedUi.metrics.filter((row) => executedMetrics.length === 0 || !RECEIPT_REPLACED_METRICS.has(row.id)),
         ],
         href: dashboardHrefForProduct("loop"),
         primaryCtaLabel: successDashboardCtaLabel("loop"),
@@ -759,14 +772,24 @@ export function LoopActionPageClient({
         success.receiptContext
           ? {
               ...success,
-              ...(kind === "close"
-                ? {}
-                : {
-                    receiptRows: [
+              // The review's own rows in its words ("Total collateral", "Debt"), with the executed health factor; the
+              // rate has its own row above them.
+              receiptRows:
+                kind === "close"
+                  ? reviewReceiptRows({ metrics: success.metrics, marketValue: "" }, CLOSE_RECEIPT_SKIPS)
+                  : [
                       { id: "leverage", label: "Leverage", value: formatMultiple(target) },
-                      ...(success.receiptRows ?? []),
+                      ...reviewReceiptRows(
+                        {
+                          metrics: [
+                            ...success.metrics.filter((row) => !LEAD_ROW_RESTATED_METRICS.has(row.id)),
+                            ...(reviewedUi.leadRows ?? []).filter((row) => row.id !== "review-leverage"),
+                          ],
+                          marketValue: reviewedUi.marketValue || market.pairLabel,
+                        },
+                        debtMovedUsd != null ? ["borrow-apy"] : [],
+                      ),
                     ],
-                  }),
               receiptContext: {
                 ...success.receiptContext,
                 ...(debtMovedUsd != null && loopRiskPremiumLabel(quote.rates.borrowApy, market.debt.riskPremiumBps)
@@ -960,7 +983,6 @@ export function LoopActionPageClient({
           : t("Close position")
 
   const step = useActionStep()
-  const { walletId } = useAvanaIdentity()
   // The wallet's unpledged LP, by Borrow market: a Loop acts on pledged LP only, so LP the wallet holds in one of this
   // pool's bands is pledged first, instead of the card saying the wallet has none (empty-states capture, 2 Dec 2026).
   const walletLpByMarket = useBorrowSessionContextOptional()?.state.accounts[walletId]?.walletLpBalancesUsd6
@@ -1426,7 +1448,6 @@ export function LoopActionPageClient({
           multiplierLabel={leverageLabel}
           // The list's Leverage is where the slider opens; the market's max is stated at its end.
           // A full page on a phone: the action in the one bar pinned to the screen's bottom.
-          pinPhoneButton={!embedded && !sidebar}
           onPrimary={() => void handlePrimary()}
           onSecondary={handleBack}
           secondaryHref={closeHref}

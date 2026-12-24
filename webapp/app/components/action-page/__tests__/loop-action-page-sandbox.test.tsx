@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { LoopMarket, LoopPosition } from "@/app/lib/loop-system/types"
 import type { LoopTransactionPreview } from "@/app/lib/loop-system/contracts"
@@ -184,13 +184,14 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
     )
     fireEvent.click(screen.getByTestId("action-footer-primary"))
 
+    fireEvent.click(await screen.findByTestId("action-summary-more-toggle"))
     const row = (await screen.findByText("Total collateral")).closest("[data-testid], div")!.parentElement!
     // Both sides in full, to the cent (F4): never "$40,201.50 → $101.16K".
     expect(row).toHaveTextContent("$40,201.50→$101,158.55")
   })
 
-  // QA #15, #50 (23 Dec): a Sandbox loop holds its token, not an LP; the close card read "Full close · LP $5.01".
-  it("names the collateral token on a Sandbox close, never an LP", async () => {
+  // Josue, 24 Dec: the card names the pool's LP as the form does; "You receive" names the token the Sandbox pays out.
+  it("keeps the form's LP on a Sandbox close and names the token it pays out, each figure once", async () => {
     state.session = sessionWith([held])
     state.previewTransaction.mockImplementation(async (intent: Record<string, unknown>) => ({
       ...preview(intent, { collateralValueUsd: 0, debtValueUsd: 0 }),
@@ -209,9 +210,13 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
     )
     fireEvent.click(screen.getByTestId("action-footer-primary"))
 
-    await screen.findByText("Debt repaid")
-    expect(screen.queryByText("LP")).toBeNull()
-    expect(screen.queryByText("USDC / GHO LP")).toBeNull()
-    expect(screen.getAllByText("USDC").length).toBeGreaterThan(0)
+    const review = await screen.findByTestId("action-review-stage")
+    // What was unwound and repaid reads once, as the collateral and the debt going to nothing.
+    expect(within(review).getByText("Total collateral")).toBeInTheDocument()
+    expect(within(review).getByText("Debt")).toBeInTheDocument()
+    expect(within(review).queryByText("Debt repaid")).toBeNull()
+    expect(within(review).getByText("LP")).toBeInTheDocument()
+    expect(within(review).getByTestId("metric-you-receive")).toHaveTextContent("26,800.00 USDC")
+    expect(within(review).queryByText("Minimum received")).toBeNull()
   })
 })

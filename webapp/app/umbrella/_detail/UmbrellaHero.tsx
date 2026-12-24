@@ -14,7 +14,6 @@ import {
 } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { PhoneHeroStats } from "@/app/components/phone-hero-stats"
-import { IdentityNetworkChip } from "@/app/components/hero-contract-line"
 import { cooldownStatus, withdrawableAssets } from "./cooldown"
 import { formatPct, formatUsd } from "./format"
 
@@ -135,11 +134,6 @@ export function UmbrellaHero() {
       <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 lg:mb-3 lg:min-h-9">
         {/* DS1: the page's title at Rewards' size; the Learn section below explains how Umbrella works. */}
         <h1 className={PAGE_TITLE_CLASS}>Umbrella</h1>
-        {/* The network chip every detail page carries, from sm up only (a phone's header strip names the network). Its
-            8px under-margin matches the title's, so the two share one centre line. */}
-        <span className="mb-2 flex max-sm:hidden">
-          <IdentityNetworkChip chainLabel="Ethereum" />
-        </span>
       </div>
       {/* The grey card at every width: on a phone it holds the three figures, as Rewards' Redeemable AVA card does
           (Josue, 23 Dec 2026; C27 had left the phone without one). */}

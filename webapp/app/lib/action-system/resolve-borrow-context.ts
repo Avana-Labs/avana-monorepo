@@ -3,6 +3,7 @@ import type { BorrowSystemState } from "@/app/lib/borrow-system/model"
 import { networkLabel } from "@/app/lib/chains"
 import { currentCollateralValueUsd6, currentDebtValueUsd6, formatFixed } from "@/app/lib/borrow-system/model"
 import { formatActionUsd } from "@/app/lib/action-system/formatters"
+import { maxFillAmount } from "@/app/lib/action-system/amount-input"
 import { formatLendMarketDropdownSublabel } from "@/app/lib/lend-system/market-labels"
 import { selectRewardClaimableTotals } from "@/app/lib/borrow-system/home-runtime"
 import { formatBorrowMarketContext } from "@/app/lib/borrow-system/market-labels"
@@ -261,7 +262,8 @@ export function supplySelectItemsForWallet(session: BorrowContextSession, wallet
         symbol: visuals[0]?.symbol ?? pool.name.split("/")[0]?.trim() ?? "LP",
         pairSymbols: visuals.length >= 2 ? ([visuals[0]!.symbol, visuals[1]!.symbol] as [string, string]) : undefined,
         sublabel: formatBorrowMarketContext({ venue: pool.venue, feeTier: pool.feeTier }),
-        trailingLabel: formatActionUsd(walletLpUsd),
+        // Cut to the cent, as the form's balance and Max: rounded up, the list read one cent more than could be pledged.
+        trailingLabel: formatActionUsd(Number(maxFillAmount(walletLpUsd, 2)), { exact: true }),
         walletLpUsd,
       }
     })

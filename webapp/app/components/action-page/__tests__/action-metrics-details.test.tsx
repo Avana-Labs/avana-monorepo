@@ -98,7 +98,7 @@ describe("What the wallet moves", () => {
   it("lists it before the fee and the network cost", () => {
     const given = { ...preview(rows), walletSends: "1,001 USDC", walletReceives: "WETH / USDC LP", networkCostLabel: "~ $0.42" }
     render(<ActionReviewStage title="Review" preview={given} primaryLabel="Loop" />)
-    const ids = ["metric-you-send", "metric-you-receive", "metric-avana-fee", "metric-network-cost"]
+    const ids = ["metric-you-send", "metric-you-receive", "metric-avana-fee", "metric-network-fee"]
     const found = ids.map((id) => screen.getByTestId(id))
     expect(found[0]).toHaveTextContent("1,001 USDC")
     expect(found[1]).toHaveTextContent("WETH / USDC LP")

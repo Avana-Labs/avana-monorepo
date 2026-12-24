@@ -1,18 +1,13 @@
 /**
- * Which lines of an action's summary show, and whether "Show more" is earned (A14). One rule for every summary:
+ * Which lines of a form's details show, and whether "Show more" is earned (A14): the key lines (the rows not marked
+ * `priority: "detail"`), topped up to two from the detail rows when there are fewer. The rest collapse under "Show
+ * more" only when the list is truly long; a few extra lines show flat, since a toggle costs as much room as a line.
  *
- * - With no amount entered, only the first key lines show (two at most), flat, with no toggle.
- * - With an amount, the key lines show (the rows not marked `priority: "detail"`: the rate or result and the costs),
- *   topped up to two from the detail rows when there are fewer. The rest collapse under "Show more" only when there
- *   are three or more of them; one or two extra lines show flat instead, since a toggle that opens one line costs as
- *   much room as the line.
- *
- * A review (`ActionReviewStage`) uses `fitVisibility` instead: it folds by the room on screen, not by a count.
+ * A review and a receipt use `foldLongList` instead: the first rows the screen has room for, the health factor and the
+ * costs always among them.
  */
 
-/** Lines shown before an amount is entered. */
-export const SUMMARY_IDLE_LINES = 2
-/** The fewest lines shown once there is an amount. */
+/** The fewest lines shown. */
 export const SUMMARY_MIN_SHOWN = 2
 /** The fewest hidden lines worth a "Show more" toggle: only a truly long list folds (Josue 12-15, #34). */
 export const SUMMARY_MIN_COLLAPSED = 8
@@ -21,12 +16,11 @@ export type SummaryVisibility<T> = { shown: T[]; hidden: T[]; toggle: boolean }
 
 export function summaryVisibility<T extends { priority?: string }>(
   lines: readonly T[],
-  { hasAmount, extraHidden = 0 }: { hasAmount: boolean; extraHidden?: number },
+  { extraHidden = 0 }: { extraHidden?: number } = {},
 ): SummaryVisibility<T> {
   const key = lines.filter((line) => line.priority !== "detail")
   const detail = lines.filter((line) => line.priority === "detail")
   const ordered = [...key, ...detail]
-  if (!hasAmount) return { shown: ordered.slice(0, SUMMARY_IDLE_LINES), hidden: [], toggle: false }
 
   const shownCount = Math.max(key.length, Math.min(SUMMARY_MIN_SHOWN, ordered.length))
   const shown = ordered.slice(0, shownCount)
@@ -36,70 +30,34 @@ export function summaryVisibility<T extends { priority?: string }>(
   return { shown, hidden, toggle: true }
 }
 
-/**
- * Rows a review folds with its detail rows when it does not fit, though its product lists them with the key rows (Josue,
- * 23 Dec: "Execution cost and all of that below can be squeezed into Show more").
- */
-export const FIT_FOLD_IDS: ReadonlySet<string> = new Set(["execution-cost"])
-/** What leaves and reaches the wallet and what the action costs: a review never folds these. */
-export const FIT_CORE_IDS: ReadonlySet<string> = new Set([
-  "wallet-sends",
-  "wallet-receives",
-  "summary-fee",
-  "summary-network-cost",
-  "summary-claim-total",
-])
+/** The most rows a review or a receipt shows before "Show more", with room for them all. */
+export const LONG_LIST_ROWS = 8
 
-type FitLine = { id?: string; priority?: string }
-const isDetail = (line: FitLine) => line.priority === "detail" || FIT_FOLD_IDS.has(line.id ?? "")
-const isCore = (line: FitLine) => FIT_CORE_IDS.has(line.id ?? "")
+/** Rows shown at a fold step: 0 is the full list up to one over the cap; each step after it takes one more row away. */
+function rowsAtStep(count: number, step: number): number {
+  if (step === 0) return count <= LONG_LIST_ROWS + 1 ? count : LONG_LIST_ROWS
+  // The toggle takes a row's place, so the first step drops two.
+  return Math.min(count, LONG_LIST_ROWS + 1) - 1 - step
+}
 
-/** The rows a review folds, first to last: its detail rows together, then its other key rows from the bottom up. */
-function foldSteps<T extends FitLine>(lines: readonly T[]): T[][] {
-  const detail = lines.filter(isDetail)
-  const key = lines.filter((line) => !isDetail(line) && !isCore(line)).reverse()
-  const steps: T[][] = []
-  let folded: T[] = [...detail]
-  if (folded.length > 0) steps.push(folded)
-  for (const line of key) {
-    folded = [...folded, line]
-    steps.push(folded)
-  }
-  return steps
+/** The fold steps a list has before only its kept rows (and one more) are left; over `pinned` buttons, before two are. */
+export function longListSteps(rows: readonly { id: string }[], keep: readonly string[], pinned = false): number {
+  const least = pinned ? 2 : rows.filter((row) => keep.includes(row.id)).length + 1
+  return Math.max(0, Math.min(rows.length, LONG_LIST_ROWS + 1) - 1 - least)
 }
 
 /**
- * How many fold levels a review has past level 0 (everything flat): one per fold step with its health factor's card,
- * then, when it has one, every step again from flat with the card drawn as a plain row.
+ * A review's or a receipt's list at a fold step: the kept rows (the health factor and the costs) and the first of the
+ * others while there is room, in their own order. With less room than the kept rows need, the last named in `keep` go first.
  */
-export function fitMaxLevel(lines: readonly FitLine[], { healthCard = false }: { healthCard?: boolean } = {}): number {
-  const steps = foldSteps(lines).length
-  return healthCard ? steps * 2 + 1 : steps
-}
-
-/**
- * A review's rows against the room on screen (Josue, 23 Dec: "the title is here, everything stops here; if it doesn't
- * fit, Show more"). Level 0 (it fits) shows every row flat, in order. Each level up folds more under "Show more": first
- * its detail rows (`priority: "detail"`, and `FIT_FOLD_IDS`), then one more key row at a time from the bottom up. What
- * leaves and reaches the wallet and the costs (`FIT_CORE_IDS`) never fold. When even that does not fit (a short laptop
- * screen), the health factor's card becomes a plain row (`healthAsRow`), which takes far less room, and the rows come
- * back flat and fold again one step at a time, so as many show as fit. Shown and folded rows keep their order. The
- * caller measures and raises the level until the review fits (`useFitsScreen`); this only decides.
- */
-export function fitVisibility<T extends FitLine>(
-  lines: readonly T[],
-  { level, healthCard = false }: { level: number; healthCard?: boolean },
-): SummaryVisibility<T> & { healthAsRow: boolean } {
-  const steps = foldSteps(lines)
-  const healthAsRow = healthCard && level > steps.length
-  const step = healthAsRow ? level - steps.length - 1 : level
-  const folded = step <= 0 ? [] : (steps[Math.min(step, steps.length) - 1] ?? [])
-  if (folded.length === 0) return { shown: [...lines], hidden: [], toggle: false, healthAsRow }
-  const hiddenSet = new Set<T>(folded)
-  return {
-    shown: lines.filter((line) => !hiddenSet.has(line)),
-    hidden: lines.filter((line) => hiddenSet.has(line)),
-    toggle: true,
-    healthAsRow,
-  }
+export function foldLongList<T extends { id: string }>(
+  rows: readonly T[],
+  keep: readonly string[],
+  step = 0,
+): { shown: T[]; folded: boolean } {
+  const count = rowsAtStep(rows.length, step)
+  if (count >= rows.length) return { shown: [...rows], folded: false }
+  const kept = keep.filter((id) => rows.some((row) => row.id === id)).slice(0, count - 1)
+  let room = count - kept.length
+  return { shown: rows.filter((row) => kept.includes(row.id) || (!keep.includes(row.id) && room-- > 0)), folded: true }
 }

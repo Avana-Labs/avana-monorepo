@@ -1,5 +1,6 @@
 "use client"
 
+import { FIT_ROOT_ATTRIBUTE } from "@/app/components/action-page/use-fits-screen"
 import { useEffect, useState } from "react"
 import type { Hex } from "viem"
 import type { ActionSuccessUi } from "@/app/lib/action-system/contracts"
@@ -160,8 +161,10 @@ export function ActionSuccessStage({
     <div
       ref={successGlowRef}
       data-testid="action-success-stage"
+      {...{ [FIT_ROOT_ATTRIBUTE]: "" }}
       // What ran, for the Ask AI card's own "Done" line and what the chat is told (its amount can be changed before it runs).
       data-receipt={receipt?.amountLabel ? `${t(receipt.verb)} ${receipt.amountLabel}` : undefined}
+      data-receipt-fee={data.platformFeeUsd ? (data.platformFeeUsd < 0.01 ? "<$0.01" : `$${data.platformFeeUsd.toFixed(2)}`) : undefined}
       className="space-y-4"
     >
       <TransactionReceipt data={data} />

@@ -18,7 +18,9 @@ const plain = (className: string) => className.replace(TONE_CLASSES, "").replace
 function receiptBoxes(root: Element) {
   const card = root.firstElementChild!
   const inner = card.firstElementChild!
-  const [pillRow, centre, rows, barcode] = Array.from(inner.children)
+  const [pillRow, centre, list, barcode] = Array.from(inner.children)
+  // The rows, whether or not a box around them holds the line above and "Show more".
+  const rows = list!.matches(".divide-y") ? list! : list!.querySelector(".divide-y")!
   const text = centre!.children[1]!
   return {
     root: root.className,
@@ -30,8 +32,9 @@ function receiptBoxes(root: Element) {
     text: text.className,
     title: text.children[0]!.className,
     receiptLine: text.children[1]!.className,
-    rows: rows!.className,
-    row: rows!.firstElementChild!.className,
+    lineAboveRows: list!.classList.contains("border-t"),
+    linesBetweenRows: rows.classList.contains("divide-border"),
+    row: rows.firstElementChild!.className,
     barcode: barcode!.className,
     barcodeText: barcode!.lastElementChild!.className.replace(/\btext-muted-foreground\b/, "").replace(/\s+/g, " ").trim(),
   }

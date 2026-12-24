@@ -112,15 +112,10 @@ describe("a detail page's Swap tab", () => {
     expect(within(stage).getByText("Sell")).toBeInTheDocument()
     expect(within(stage).getByTestId("action-review-buy")).toHaveTextContent("Buy")
     expect(within(stage).getByTestId("action-review-buy")).toHaveTextContent("ETH")
-    // The plain summary: its key rows first; the rate, the fees and the rest under "Show more" (B1y).
-    const toggle = within(stage).queryByTestId("action-summary-more-toggle")
-    if (toggle) fireEvent.click(toggle)
     const rows = within(stage)
       .getAllByTestId(/^metric-/)
       .map((row) => row.querySelector("span")?.textContent)
-    expect(rows).toEqual(
-      expect.arrayContaining(["Exchange rate", "Minimum received", "Price impact", "Provider", "Avana fee", "Network cost", "Max slippage"]),
-    )
+    expect(rows).toEqual(["Minimum received", "Price impact", "Provider", "Exchange rate", "Max slippage", "Avana fee", "Network Fee"])
     expect(within(stage).getByTestId("metric-provider")).toHaveTextContent("Sandbox")
   })
 

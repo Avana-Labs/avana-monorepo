@@ -1,5 +1,6 @@
 "use client"
 
+import type { ReactNode } from "react"
 import Link from "next/link"
 import { AlertCircle, CheckCircle2, ExternalLink, LoaderCircle } from "@/app/components/icons"
 import type { ActionMetricRow } from "@/app/lib/action-system/contracts"
@@ -10,6 +11,9 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 import { formatDate } from "@/app/lib/format"
+import { feeText } from "@/app/lib/action-system/wallet-flow"
+import { orderPreviewRows } from "@/app/lib/action-system/preview-rows"
+import { LongRows } from "@/app/components/action-page/long-rows"
 
 /**
  * The single receipt design, shared by the inline success stage and the standalone
@@ -132,6 +136,11 @@ const TONES = {
   },
 } as const
 
+type ReceiptRow = { id: string; label: string; value: ReactNode; tooltip?: string }
+
+/** The rows a folded receipt keeps longest, the first named last to go. */
+const KEPT_ROWS: readonly string[] = ["amount", "hf", "health-factor", "fee", "network"]
+
 export function TransactionReceipt({ data, className }: { data: TransactionReceiptData; className?: string }) {
   const { t } = useTranslation()
   const { exact } = useCurrency()
@@ -139,8 +148,7 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
   const tone = TONES[data.tone ?? "confirmed"]
   const StatusIcon = tone.icon
   const spin = data.tone === "pending" && "animate-spin motion-reduce:animate-none"
-  // Key rows only; the rest open under Details so the receipt fits without scrolling (B1g).
-  // Every row shows: no Show more on a receipt (#34).
+  // The long form (`compactReceipt: false`) also lists the value, block and date.
   const details = !data.compact
   // A fee under a cent reads "<$0.01", never "$0.00" (a fee was paid).
   const fee = (usd: number) => (usd > 0 && usd < 0.01 ? `<${exact(0.01)}` : exact(usd))
@@ -168,13 +176,47 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
     )
   ) : null
 
-  // The review's green "Risk premium +X%" row under the rate, the same on the receipt (Sandbox run 23 Dec, 18 and 29).
-  const premiumRow = data.ratePremium ? (
-    <ActionInfoRow
-      label="Risk premium"
-      value={<span className="text-emerald-500">{data.ratePremium}</span>}
-    />
-  ) : null
+  // The review's rows, in its names and order (`orderPreviewRows`), what the action did first and its costs last.
+  // A rate row that repeats the amount (Repay's "Repay amount") would list the same figure twice.
+  const rate =
+    data.rateLabel && data.rateValue && data.rateValue.trim() !== data.amountLabel?.trim()
+      ? [{ id: "rate", label: data.rateLabel, value: data.rateValue, tooltip: "rate" }]
+      : []
+  // What a swap bought reads right under what it sold; a position's own APY among its figures.
+  const bought = data.rateLabel === "Received" || data.rateLabel === "Minimum received"
+  const positionRate = data.rateLabel === "Position APY"
+  // "Pledge $5,158.10" over "You sent FRAX / USDC LP ($5,158.10)" says it twice: one row, with what was sent.
+  const amount = data.amountLabel?.trim()
+  // The whole figure, not its last digits: "1 ETH" is not in "1.001 ETH" or "0.1 ETH".
+  const states = (flow: string | null | undefined) => Boolean(flow && amount) && ` ${flow}`.replace("(", " ").includes(` ${amount}`)
+  const moved = amount ? [data.walletSends, data.walletReceives].find((flow) => states(flow)) : undefined
+  const rows: ReceiptRow[] = [
+    ...(data.amountLabel
+      ? [{ id: "amount", label: data.amountRowLabel ?? "Amount", value: moved ?? data.amountLabel, tooltip: "amount" }]
+      : []),
+    ...(bought ? rate : []),
+    ...(data.walletSends && data.walletSends !== moved ? [{ id: "sent", label: "You sent", value: data.walletSends }] : []),
+    ...(data.walletReceives && data.walletReceives !== moved ? [{ id: "received", label: "You received", value: data.walletReceives }] : []),
+    // An amount already in dollars needs no separate Value row.
+    ...(details && typeof data.amountUsd === "number" && !data.amountLabel?.trim().startsWith("$")
+      ? [{ id: "value", label: "Value", value: exact(data.amountUsd) }]
+      : []),
+    ...(bought || positionRate ? [] : rate),
+    // The review's green "Risk premium +X%" beside its rate, the same on the receipt (Sandbox run 23 Dec, 18 and 29).
+    ...(data.ratePremium
+      ? [{ id: "risk-premium", label: "Risk premium", value: <span className="text-emerald-500">{data.ratePremium}</span> }]
+      : []),
+    ...orderPreviewRows<ReceiptRow>([...(positionRate ? rate : []), ...(data.compact ? (data.receiptRows ?? []) : [])]),
+    ...(details && data.marketValue ? [{ id: "market", label: "Market", value: data.marketValue, tooltip: "market" }] : []),
+    ...(details && data.block != null ? [{ id: "block", label: "Block", value: String(data.block) }] : []),
+    ...(details && data.dateMs != null ? [{ id: "date", label: "Transaction date", value: formatReceiptDate(data.dateMs) }] : []),
+    ...(typeof data.platformFeeUsd === "number" && (data.platformFeeUsd > 0 || details)
+      ? [{ id: "fee", label: "Avana fee", value: feeText(data.platformFeeTokens, fee(data.platformFeeUsd)), tooltip: "fee" }]
+      : []),
+    ...(data.networkCostLabel
+      ? [{ id: "network", label: "Network Fee", value: data.networkCostLabel, tooltip: "networkCost" }]
+      : []),
+  ]
 
   return (
     <div data-testid="transaction-receipt" data-status={data.tone ?? "confirmed"} className={cn("space-y-4", className)}>
@@ -238,54 +280,13 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
             </div>
           </div>
 
-          <div className="divide-y divide-border border-t border-border">
-            {data.amountLabel ? (
-              <ActionInfoRow label={data.amountRowLabel ?? "Amount"} value={data.amountLabel} tooltip="amount" />
-            ) : null}
-            {data.walletSends ? <ActionInfoRow label="You sent" value={data.walletSends} /> : null}
-            {data.walletReceives ? <ActionInfoRow label="You received" value={data.walletReceives} /> : null}
-            {/* An amount already in dollars needs no separate Value row. */}
-            {!data.compact && typeof data.amountUsd === "number" && !data.amountLabel?.trim().startsWith("$") ? (
-              <ActionInfoRow label="Value" value={exact(data.amountUsd)} />
-            ) : null}
-            {typeof data.platformFeeUsd === "number" && (data.platformFeeUsd > 0 || !data.compact) ? (
-              <ActionInfoRow
-                label="Avana fee"
-                value={data.platformFeeTokens ? `${data.platformFeeTokens} (${fee(data.platformFeeUsd)})` : fee(data.platformFeeUsd)}
-                tooltip="fee"
-              />
-            ) : null}
-            {data.compact && data.networkCostLabel ? (
-              <ActionInfoRow label="Network cost" value={data.networkCostLabel} tooltip="networkCost" />
-            ) : null}
-            {data.compact && data.rateLabel && data.rateValue && data.rateValue.trim() !== data.amountLabel?.trim() ? (
-              <>
-                <ActionInfoRow label={data.rateLabel} value={data.rateValue} tooltip="rate" />
-                {premiumRow}
-              </>
-            ) : null}
-            {data.compact
-              ? data.receiptRows?.map((row) => <ActionInfoRow key={row.id} label={row.label} value={row.value} />)
-              : null}
-            {details ? (
-              <>
-            {/* A rate row that repeats the amount (Repay's "Repay amount") would list the same figure twice. */}
-            {data.rateLabel && data.rateValue && data.rateValue.trim() !== data.amountLabel?.trim() ? (
-              <>
-                <ActionInfoRow label={data.rateLabel} value={data.rateValue} tooltip="rate" />
-                {premiumRow}
-              </>
-            ) : null}
-            {data.marketValue ? <ActionInfoRow label="Market" value={data.marketValue} tooltip="market" /> : null}
-            {data.networkCostLabel ? (
-              <ActionInfoRow label="Network cost" value={data.networkCostLabel} tooltip="networkCost" />
-            ) : null}
-            {data.block != null ? <ActionInfoRow label="Block" value={String(data.block)} /> : null}
-            {data.dateMs != null ? (
-              <ActionInfoRow label="Transaction date" value={formatReceiptDate(data.dateMs)} />
-            ) : null}
-              </>
-            ) : null}
+          {/* A long receipt folds under "Show more" (Josue, 24 Dec): the health factor and the costs always show. */}
+          <div className="border-t border-border">
+            <LongRows keep={KEPT_ROWS}>
+              {rows.map((row) => (
+                <ActionInfoRow key={row.id} label={row.label} value={row.value} tooltip={row.tooltip} />
+              ))}
+            </LongRows>
           </div>
 
           {data.hash && !data.compact ? (

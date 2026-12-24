@@ -1,5 +1,6 @@
 "use client"
 
+import { useKeptDraft } from "@/app/lib/action-system/use-kept-draft"
 import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import { isAddress } from "viem"
 import { feeActionForKind } from "@/app/lib/fees/front-end-fee"
@@ -76,7 +77,8 @@ export function withdrawEarnedRows(metrics: ActionPreviewUi["metrics"], now = Da
 export function lendReceiptRows(preview: Pick<ActionPreviewUi, "metrics" | "marketValue">, now = Date.now()) {
   const row = (metric: ActionPreviewUi["metrics"][number]) => {
     if (metric.id === "earnings") return withdrawEarnedRows([metric], now)
-    const value = (metric.after ?? metric.value)?.trim()
+    // The tokens left, not "4,775.98 USDC ($4,774.71)": the same figure twice.
+    const value = (metric.after ?? metric.value)?.trim().replace(/\s*\([^)]*\)$/, "")
     return value ? [{ id: metric.id, label: metric.label, value }] : []
   }
   // The premium already reads under the Deposit APY.
@@ -122,8 +124,8 @@ export function LendActionPageClient({
   const isSandbox = useIsSandbox()
   const priceFor = useCanonicalPriceFor()
   const depositItems = useMemo(
-    () => (kind === "deposit" ? lendDepositSelectItems(session, walletId, t) : []),
-    [kind, session, walletId, t],
+    () => (kind === "deposit" ? lendDepositSelectItems(session, walletId) : []),
+    [kind, session, walletId],
   )
   const withdrawItems = useMemo(
     () => (kind === "withdraw" ? lendWithdrawSelectItems(session, walletId) : []),
@@ -141,7 +143,10 @@ export function LendActionPageClient({
   const marketsKnown = Object.keys(session.state.markets).length > 0
   const hasInvalidInitialMarket = Boolean(requestedMarketId) && !validInitialMarketId && marketsKnown
   const awaitingRequestedMarket = Boolean(requestedMarketId) && !validInitialMarketId && !marketsKnown
-  const [marketId, setMarketId] = useState(() => validInitialMarketId ?? (kind === "deposit" ? "gho" : ""))
+  const [marketId, setMarketId] = useKeptDraft(`lend:${kind}:${initialMarketId ?? initialAssetId ?? ""}:market`, 
+    // GHO only when no market was asked for: a requested one that is not found never becomes another token.
+    () => validInitialMarketId ?? (kind === "deposit" && !requestedMarketId ? "gho" : ""),
+  )
   const [stage, setStage] = useActionStage<ActionStage>(() => {
     if (embedded) return "configure"
     if (hasInvalidInitialMarket) return "select"
@@ -171,7 +176,7 @@ export function LendActionPageClient({
     setStage,
     fallbackMessage: "Unable to sign the transaction",
   })
-  const [amount, setAmount] = useState(initialAmount)
+  const [amount, setAmount] = useKeptDraft(`lend:${kind}:${initialMarketId ?? initialAssetId ?? ""}:amount`, initialAmount)
   // Input stays bound to `amount`; the engine preview below keys off the deferred value so
   // it runs on the settled input, not once per keystroke (the INP lever). See borrow client.
   const deferredAmount = useDeferredValue(amount)

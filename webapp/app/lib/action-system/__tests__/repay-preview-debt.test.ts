@@ -4,8 +4,8 @@ import { mapBorrowRepayPreviewToActionUi } from "../adapters/borrow-preview-mapp
 
 const preview = {
   intent: { id: "repay-one-reserve" }, allowed: true,
-  before: { totalBorrowedUsd6: 2001_500_000n, healthFactorWad: 2n * 10n ** 18n },
-  after: { totalBorrowedUsd6: 2000_500_000n, healthFactorWad: 3n * 10n ** 18n },
+  before: { totalBorrowedUsd6: 2001_500_000n, collateralValueUsd6: 5000_000_000n, availableBorrowCapacityUsd6: 1000_000_000n, healthFactorWad: 2n * 10n ** 18n },
+  after: { totalBorrowedUsd6: 2000_500_000n, collateralValueUsd6: 5000_000_000n, availableBorrowCapacityUsd6: 1001_000_000n, healthFactorWad: 3n * 10n ** 18n },
   validationErrors: [], warnings: [],
 } as unknown as TransactionPreview
 

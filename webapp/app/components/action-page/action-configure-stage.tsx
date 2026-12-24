@@ -73,8 +73,6 @@ type ActionConfigureStageProps = {
   multiplierLabel?: string
   /** "Max N×" at the ruler's end (`ActionLeverageRuler` showMax). */
   multiplierShowMax?: boolean
-  /** Phones: the main button sits in the one bar pinned to the screen's bottom, not under the form. */
-  pinPhoneButton?: boolean
   multiplierValueSuffix?: string
   multiplierSubvalue?: string
   /** The range is not read yet: the slider holds its place, at rest. */
@@ -293,7 +291,6 @@ export function ActionConfigureStage({
   multiplierStep = 0.1,
   multiplierLabel = "Multiplier",
   multiplierShowMax = false,
-  pinPhoneButton = false,
   multiplierValueSuffix,
   multiplierSubvalue,
   multiplierPending = false,
@@ -521,7 +518,6 @@ export function ActionConfigureStage({
             secondaryLabel && !(homeLayout || singlePrimaryCta) ? { label: secondaryLabel, onClick: onSecondary, href: secondaryHref } : null
           }
           sticky={!(homeLayout || singlePrimaryCta)}
-          pinPhone={pinPhoneButton && !(homeLayout || singlePrimaryCta)}
         />
       ) : null}
 
@@ -531,10 +527,6 @@ export function ActionConfigureStage({
         <div className="min-h-5">
           {detailRows.length + (detailsMore ? 1 : 0) > 0 ? <ActionDetailsLine rows={detailRows} more={detailsMore} /> : null}
         </div>
-      ) : null}
-      {/* The phone's pinned bar covers the screen's last strip: the form ends above it. */}
-      {pinPhoneButton && !(homeLayout || singlePrimaryCta) && isConfigureVisibleStage(stage) ? (
-        <div aria-hidden className="h-[calc(4.5rem+env(safe-area-inset-bottom))] md:hidden" />
       ) : null}
 
       {preview && walletStage && shouldShowWalletToast(walletStage) ? (

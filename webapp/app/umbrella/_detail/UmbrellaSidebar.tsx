@@ -14,6 +14,7 @@ import {
   ActionLoadingPanel,
   ActionSessionUnavailable,
 } from "@/app/components/action-page/action-session-loading"
+import { reviewReceiptRows } from "@/app/lib/action-system/adapters/borrow-preview-mapper"
 import { ActionSuccessStage } from "@/app/components/action-page/action-success-stage"
 import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import {
@@ -179,6 +180,7 @@ export function UmbrellaSidebar({
   const [maxFilled, setMaxFilled] = useState<{ text: string; amount: bigint } | null>(null)
   const [review, setReview] = useState(false)
   // What a claim took, as its review showed it: the receipt leads with it, since the transaction carries no amount.
+  const [reviewedRows, setReviewedRows] = useState<{ tab: string; rows: ReturnType<typeof reviewReceiptRows> } | null>(null)
   const [claimedSummary, setClaimedSummary] = useState<{
     label: string
     usd: number | null
@@ -206,7 +208,10 @@ export function UmbrellaSidebar({
   // The tabs and the card stay on screen in every state: the tabs are part of the card.
   const card = (body: ReactNode) => (
     <div className="flex w-full flex-col" aria-label={t("Umbrella actions")}>
+      {/* On a phone the review and the receipt take the tabs' room: the sheet is 60% of the screen, and "Show more" sat
+          half under the buttons. Back and Done lead to the tabs again. */}
       <DetailActionTabs
+        className={review || currentTransaction ? "max-md:hidden" : undefined}
         items={tabs}
         value={tab}
         onChange={chooseTab}
@@ -472,6 +477,8 @@ export function UmbrellaSidebar({
     // On another chain the same click asks the wallet to switch first; a rejected switch stops like a cancel.
     if (network.isWrongNetwork && !(await network.switchToTarget())) return
     resetWalletStepProgress()
+    // The review's rows, kept for the receipt: once mined, the stake and its cooldown read as they are after it.
+    setReviewedRows({ tab, rows: reviewReceiptRows(preview) })
     // The rewards a claim takes, kept for its receipt: once claimed, the position no longer holds them.
     if (tab === "claim") {
       setClaimedSummary({ label: claimLabel, usd: claimValue ?? null, flow: walletFlowUi(umbrellaFlow("claim", movedFigures)) })
@@ -515,6 +522,7 @@ export function UmbrellaSidebar({
           title: confirmedTitle(currentTransaction),
           receiptHash: currentTransaction.hash ?? null,
           receiptChainId: entry.deployments[0].chainId,
+          ...(reviewedRows?.tab === tab ? { receiptRows: reviewedRows.rows } : {}),
           receiptContext: claimReceipt
             ? {
                 verb: activeTitle,
@@ -557,6 +565,7 @@ export function UmbrellaSidebar({
         title={`Review ${title.toLowerCase()}`}
         hideHeader
         preview={preview}
+        amountLabel={title}
         primaryLabel={actionVerb}
         onPrimary={() => void submit()}
         onSecondary={() => setReview(false)}

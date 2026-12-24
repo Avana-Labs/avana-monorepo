@@ -1,16 +1,17 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useContext, useEffect, useRef, useState } from "react"
 import dynamic from "next/dynamic"
 import Link from "next/link"
 import { LoaderCircle } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { PhonePinnedButtonContext } from "@/app/components/action-page/phone-pinned-button"
 import { primaryCtaClass, SECONDARY_CTA_CLASS } from "@/app/components/action-page/action-cta"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { mainButtonLook, MAIN_BUTTON_LABELS, type MainButtonState } from "@/app/lib/action-system/main-button"
 import type { GasRefillPhase } from "@/app/lib/onboarding/gas-refill"
-import { actionWaveSurface, playDistortionWave, WAVE_REST_CLASS } from "@/app/lib/motion/distortion-wave"
+import { actionWaveSurface, playDistortionWave } from "@/app/lib/motion/distortion-wave"
 
 // The gas read and refill load on demand, so the wallet-balance code stays out of every page's first load.
 const GasRefillProbe = dynamic(() => import("./gas-refill-probe").then((mod) => mod.GasRefillProbe), { ssr: false })
@@ -74,10 +75,9 @@ export function ActionMainButton({
   state,
   vars,
   secondary = null,
-  sticky = false,
+  sticky: stickyProp = false,
   framed = false,
   hold = false,
-  pinPhone = false,
   className,
 }: {
   state: MainButtonState
@@ -89,15 +89,14 @@ export function ActionMainButton({
   framed?: boolean
   /** The button that sends the transaction: one click sends it and plays the wave (hold to confirm removed, Josue, 22 Dec). */
   hold?: boolean
-  /**
-   * With `sticky`: on a phone the bar is pinned to the screen's bottom at all times (the one pinned bottom bar of the
-   * phone pages), not only once the form runs under it. The form keeps its own end clear of it.
-   */
-  pinPhone?: boolean
   className?: string
 }) {
   const { t } = useTranslation()
-  const { footerRef, pinned } = usePinnedFooter(sticky && !pinPhone)
+  // On a full-screen action page the phone's bar is fixed to the screen's bottom at all times (Josue, 24 Dec); in a
+  // sheet it sticks only once the form runs under it.
+  const pinnedToScreen = useContext(PhonePinnedButtonContext)
+  const sticky = stickyProp || pinnedToScreen
+  const { footerRef, pinned } = usePinnedFooter(sticky && !pinnedToScreen)
   const [gas, setGas] = useState<{ low: boolean; phase: GasRefillPhase }>({ low: false, phase: "idle" })
   state = withGasStep(state, gas.low, gas.phase)
   const look = mainButtonLook(state)
@@ -131,8 +130,6 @@ export function ActionMainButton({
     !secondary && !sticky && !framed && className,
     // While the wallet confirms or the transaction lands, a light runs round the button (the Ask AI box's beam).
     look.spinner && "beam-border",
-    // The send button rests on a still cyan light that its wave lifts (effect only, globals.css).
-    sendable && onClick && WAVE_REST_CLASS,
   )
   const content = (
     <>
@@ -180,7 +177,6 @@ export function ActionMainButton({
         {primary}
       </>
     )
-  const pinnedToScreen = sticky && pinPhone
   return (
     <div
       ref={footerRef}

@@ -5,6 +5,7 @@ import { PageCloseButton } from "@/app/components/page-close-button"
 import { cn } from "@/lib/utils"
 import type { ActionPageMode, ActionStage } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { PhonePinnedButtonContext } from "@/app/components/action-page/phone-pinned-button"
 import { ActionFlowHeader } from "@/app/components/action-page/action-flow-header"
 import { useActionClose } from "@/app/components/action-page/action-close"
 import { MorphScope } from "@/app/components/morph"
@@ -48,6 +49,7 @@ export function ActionPageShell({
   const { t } = useTranslation()
   const closeAction = useActionClose(closeHref, mode === "embedded")
   const inSheet = useContext(ActionInSheetContext)
+  const pinPhoneButton = mode === "page" && density === "default" && !inSheet
   const showChrome = !inSheet
   const showTitleBlock = showChrome && !hideTitle
   const showFlowHeader = showChrome && !hideClose && flowHeaderStage != null
@@ -111,6 +113,8 @@ export function ActionPageShell({
           // Desktop standalone pages match the home Swap box (460px of content); phones and the sidebar keep theirs.
           mode === "page" && density === "default" && !inSheet && "lg:max-w-[460px] lg:px-0",
           showFlowHeader && density === "default" && "pt-12 lg:pt-0",
+          // The phone's pinned button covers the screen's last strip: the content ends above it.
+          pinPhoneButton && "max-md:pb-[calc(env(safe-area-inset-bottom)+6rem)]",
         )}
       >
         {/* No step row on desktop: the stepper is phone-only and its Close shows below lg (ActionFlowHeader). */}
@@ -126,7 +130,9 @@ export function ActionPageShell({
         {/* One gap between every stacked card and the button, on every surface: Swap's thin 4px Sell/Buy gap. On desktop
             an action's distortion wave stays in here (`actionWaveSurface`); the nearest card around it wins. */}
         <div className={cn("flex min-h-0 flex-1 flex-col gap-1")} data-wave-surface="">
-          <MorphScope fromHref={mode === "page" ? closeHref : undefined}>{children}</MorphScope>
+          <PhonePinnedButtonContext.Provider value={pinPhoneButton}>
+            <MorphScope fromHref={mode === "page" ? closeHref : undefined}>{children}</MorphScope>
+          </PhonePinnedButtonContext.Provider>
         </div>
 
         {footer ? <div className="mt-4">{footer}</div> : null}

@@ -196,7 +196,7 @@ describe("Umbrella action card states", () => {
     fireEvent.click(mainButton())
     // The review keeps the form's amount card (Josue, 23 Dec), not a "Claimable rewards" row under it.
     const review = screen.getByTestId("action-review-stage")
-    expect(within(review).getByText("Amount")).toBeInTheDocument()
+    expect(within(review).getByTestId("action-amount-card")).toHaveTextContent("Claim")
     expect(within(review).getByTitle("11.43")).toBeInTheDocument()
     expect(within(review).queryByText("Claimable rewards")).not.toBeInTheDocument()
   })

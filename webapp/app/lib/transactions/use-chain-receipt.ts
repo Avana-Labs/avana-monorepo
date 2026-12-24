@@ -43,7 +43,7 @@ export type ChainReceiptState =
   | { phase: "loading" }
   /** No RPC for the network in this build. */
   | { phase: "unavailable" }
-  /** The network answered that it has no such transaction. */
+  /** The network still had no such transaction when `RECEIPT_TIMEOUT_MS` passed. */
   | { phase: "not-found" }
   /** The network has not answered the first read in time. */
   | { phase: "timeout" }
@@ -174,7 +174,7 @@ export async function readChainReceipt(
 /**
  * The receipt of `hash` on `chainId`, read from the network's RPC and kept live while the page is visible: a pending
  * transaction becomes its receipt as soon as it is mined, and the reads stop once it is. A hash the network
- * does not know shows as not found at once, and a network that does not answer shows as timed out; the reads go on in
+ * does not know shows as not found once the wait is over (a node may not have seen it yet), and a network that does not answer shows as timed out; the reads go on in
  * both, so a transaction that reaches the node later still replaces them.
  */
 export function useChainReceipt(
@@ -202,6 +202,8 @@ export function useChainReceipt(
     let misses = 0
     // Whether the last read failed, and whether the timeout has passed: a failed read shows "Can't load" only then.
     let failed = false
+    // Whether the last read answered that the network has no such transaction.
+    let missed = false
     let timedOut = false
     let retry: ReturnType<typeof setTimeout> | undefined
     setState({ phase: "loading" })
@@ -209,9 +211,14 @@ export function useChainReceipt(
     const timeout = setTimeout(() => {
       timedOut = true
       if (!cancelled) {
-        setState((previous) => (previous.phase === "loading" ? { phase: failed ? "error" : "timeout" } : previous))
+        setState((previous) => (previous.phase === "loading" ? { phase: failed ? "error" : missed ? "not-found" : "timeout" } : previous))
       }
     }, RECEIPT_TIMEOUT_MS)
+
+    const retrySoon = () => {
+      clearTimeout(retry)
+      retry = setTimeout(() => void tick(), RECEIPT_RETRY_MS)
+    }
 
     const tick = async () => {
       if (busy || cancelled || stopped) return
@@ -224,14 +231,20 @@ export function useChainReceipt(
           // few reads in a row.
           misses += 1
           failed = false
+          missed = true
           const gone = misses >= MISSES_BEFORE_DROPPED
-          setState((previous) =>
-            previous.phase === "not-found" || (previous.phase === "found" && !gone) ? previous : { phase: "not-found" },
-          )
+          setState((previous) => {
+            if (previous.phase === "not-found") return previous
+            if (previous.phase === "found") return gone ? { phase: "not-found" } : previous
+            // Before the timeout the skeleton stays: a node may not have seen the transaction yet.
+            return timedOut ? { phase: "not-found" } : previous
+          })
+          if (!timedOut) retrySoon()
           return
         }
         misses = 0
         failed = false
+        missed = false
         setState({ phase: "found", ...read })
         // COST: a mined transaction is final for this page (it shows no confirmation count), so the reads stop: a
         // receipt left open in a tab read the chain head every 6 s for as long as it stayed open.
@@ -240,12 +253,12 @@ export function useChainReceipt(
         // A failed read keeps what is on screen. Before the timeout the skeleton stays and the read is tried again
         // soon; once the timeout has passed with no receipt, the page says it can't load (the reads go on).
         failed = true
+        missed = false
         if (cancelled) return
         if (timedOut) {
           setState((previous) => (previous.phase === "loading" || previous.phase === "timeout" ? { phase: "error" } : previous))
         } else {
-          clearTimeout(retry)
-          retry = setTimeout(() => void tick(), RECEIPT_RETRY_MS)
+          retrySoon()
         }
       } finally {
         busy = false

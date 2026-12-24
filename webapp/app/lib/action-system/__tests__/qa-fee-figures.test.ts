@@ -60,8 +60,10 @@ describe("F3: an LP's value and the fee's token", () => {
       amount: 0.003,
       usd: 6,
     })
-    // Neither pool token held: no token is named (dollars only), never another stablecoin.
-    expect(lpValueFeeToken([{ assetId: "usdc", amount: 50 }], 4, ["WETH", "USDT"])).toBeNull()
+    // Neither pool token held: USDC, then GHO; none of them: no token is named (dollars only).
+    expect(lpValueFeeToken([{ assetId: "usdc", amount: 50 }], 4, ["WETH", "USDT"])).toEqual({ symbol: "USDC", amount: 4, usd: 4 })
+    expect(lpValueFeeToken([{ assetId: "gho", amount: 50 }], 4, ["WETH", "USDT"])).toEqual({ symbol: "GHO", amount: 4, usd: 4 })
+    expect(lpValueFeeToken([{ assetId: "dai", amount: 50 }], 4, ["WETH", "USDT"])).toBeNull()
     expect(lpValueFeeToken(null, 4, ["WETH", "USDT"])).toBeNull()
   })
 
@@ -71,12 +73,12 @@ describe("F3: an LP's value and the fee's token", () => {
       { intent: { id: "p" }, allowed: true, before: snapshot(0n), after: snapshot(4_000_000_000n), validationErrors: [], warnings: [] } as never,
       { ...supplyOptions, marketLabel: "WETH / USDT", poolLabel: "WETH / USDT", collateralSymbol: "WETH", amountUsd: 4_000, lpFeeHoldings: holdings },
     )
-    expect(pledge.platformFeeLabel).toBe("4.00 USDT ($4.00)")
+    expect(pledge.platformFeeLabel).toBe("4.00 USDT")
     const remove = mapBorrowRemovePreviewToActionUi(
       { intent: { id: "r" }, allowed: true, before: snapshot(4_000_000_000n), after: snapshot(0n), validationErrors: [], warnings: [] } as never,
       { percent: 100, safePercent: 100, removeUsd: 4_000, marketLabel: "WETH / USDT", poolLabel: "WETH / USDT", lpFeeHoldings: holdings },
     )
-    expect(remove.platformFeeLabel).toBe("4.00 USDT ($4.00)")
+    expect(remove.platformFeeLabel).toBe("4.00 USDT")
   })
 
   it("a pledge review names the fee's token and the LP's value", () => {
@@ -86,7 +88,7 @@ describe("F3: an LP's value and the fee's token", () => {
     )
     // The LP alone: the fee's 4 USDC is on its own row, never said twice.
     expect(ui.walletSends).toBe("crvUSD / USDC LP ($4,000.00)")
-    expect(ui.platformFeeLabel).toBe("4.00 USDC ($4.00)")
+    expect(ui.platformFeeLabel).toBe("4.00 USDC")
   })
 
   it("a Remove of the whole position states the LP's value it returns", () => {
@@ -95,7 +97,7 @@ describe("F3: an LP's value and the fee's token", () => {
       { percent: 100, safePercent: 100, removeUsd: 4_000, marketLabel: "crvUSD / USDC", poolLabel: "crvUSD / USDC", lpFeeHoldings: { rows: [{ assetId: "usdc", amount: 10 }], poolSymbols: ["crvUSD", "USDC"] } },
     )
     expect(ui.walletReceives).toBe("crvUSD / USDC LP ($4,000.00)")
-    expect(ui.platformFeeLabel).toBe("4.00 USDC ($4.00)")
+    expect(ui.platformFeeLabel).toBe("4.00 USDC")
   })
 
   // QA #15, #50: a Sandbox Remove of 25% read "You receive WBTC + WETH" with no amounts; the wallet got the LP back.
@@ -129,7 +131,7 @@ describe("F3: an LP's value and the fee's token", () => {
     )
     expect(ui.walletSends).toBe("crvUSD / USDC LP ($4,000.00)")
     expect(ui.walletReceives).toBe("1,994.00 USDC")
-    expect(ui.platformFeeLabel).toBe("6.00 USDC ($6.00)")
+    expect(ui.platformFeeLabel).toBe("6.00 USDC")
   })
 })
 

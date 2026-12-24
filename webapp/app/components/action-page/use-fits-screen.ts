@@ -44,46 +44,61 @@ function subscribeViewport(onChange: () => void) {
   return () => window.removeEventListener("resize", onChange)
 }
 
-/** The attribute that marks the whole of what must fit on screen (a review stage, title to buttons). */
+/** The attribute that marks the whole of what must fit on screen (a review or a receipt, title to buttons). */
 export const FIT_ROOT_ATTRIBUTE = "data-action-fit"
 
 /**
- * The fold level that makes the content around the returned `ref` (its closest `[data-action-fit]` ancestor, else the
- * element itself) fit between where it starts and the usable bottom of the screen: measured, never guessed. Whenever
- * `key` (what the content lists) or the window's size changes, it starts again at level 0 (everything flat); a layout
- * effect measures each render before it paints and raises the level one step while the content still runs past the
- * screen, up to `maxLevel`. Content that grows past the screen afterwards (a card that loads its figures) raises it the
- * same way. While `paused` (the reader opened "Show more", which grows it on purpose) it holds its level. Disabled, 0.
+ * How far a stage's content runs past its room, in px: on a phone, past the top of the buttons held at the bottom of
+ * the screen; on a computer, how far the buttons themselves run past the bottom of the screen.
  */
-export function useFitsScreen<T extends HTMLElement>(
-  enabled: boolean,
+function overflowPastButtons(root: HTMLElement): { over: number; pinned: boolean } {
+  const buttons = root.querySelector<HTMLElement>('[data-testid="action-footer"]')
+  if (!buttons) return { over: overflowPastScreen(root), pinned: false }
+  const { position } = getComputedStyle(buttons)
+  const content = buttons.previousElementSibling
+  if (!content || (position !== "fixed" && position !== "sticky")) return { over: overflowPastScreen(buttons), pinned: false }
+  // The page's own scroll does not make room: the content is measured where it starts.
+  const scrolled = position === "fixed" ? window.scrollY : 0
+  return { over: content.getBoundingClientRect().bottom + scrolled - buttons.getBoundingClientRect().top, pinned: true }
+}
+
+/**
+ * The fold step (`foldLongList`) at which the stage around the returned `ref` (its `[data-action-fit]` ancestor) fits
+ * above its buttons: measured, never guessed. A new list (`key`) or window size starts again at 0; a layout effect
+ * measures each render before it paints and takes one row away while the stage still runs over. While `paused` (the
+ * reader opened "Show more") it holds. Over buttons held at the bottom of the screen it may fold further, to
+ * `pinnedMaxStep`: there a row past them is a hidden row. A list outside such a stage never folds by room.
+ */
+export function useRoomForRows<T extends HTMLElement>(
   key: string,
-  { maxLevel, paused = false }: { maxLevel: number; paused?: boolean },
+  { maxStep, pinnedMaxStep = maxStep, paused = false }: { maxStep: number; pinnedMaxStep?: number; paused?: boolean },
 ) {
   const ref = useRef<T>(null)
   const viewport = useSyncExternalStore(subscribeViewport, viewportSnapshot, () => "")
   const measureKey = `${viewport}#${key}`
-  const [fit, setFit] = useState<{ key: string; level: number; settled: boolean } | null>(null)
-  // A change of content or window starts again flat, unless the reader holds "Show more" open.
-  const current = fit && (fit.key === measureKey || paused) ? fit : { key: measureKey, level: 0, settled: false }
-  // The root is found from this component's own element, attached before its layout effects run (a parent's ref is not).
-  const root = () => (ref.current?.closest<HTMLElement>(`[${FIT_ROOT_ATTRIBUTE}]`) ?? ref.current) || null
+  const [fit, setFit] = useState<{ key: string; step: number; settled: boolean } | null>(null)
+  const current = fit && (fit.key === measureKey || paused) ? fit : { key: measureKey, step: 0, settled: false }
+  const needsFold = (element: HTMLElement) => {
+    const { over, pinned } = overflowPastButtons(element)
+    return over > 0.5 && current.step < (pinned ? pinnedMaxStep : maxStep)
+  }
+  const root = () => ref.current?.closest<HTMLElement>(`[${FIT_ROOT_ATTRIBUTE}]`) ?? null
   useLayoutEffect(() => {
     const element = root()
-    if (!enabled || current.settled || paused || !element) return
-    const raise = overflowPastScreen(element) > 0.5 && current.level < maxLevel
-    setFit({ key: measureKey, level: raise ? current.level + 1 : current.level, settled: !raise })
+    if (current.settled || paused || !element) return
+    const over = needsFold(element)
+    setFit({ key: measureKey, step: over ? current.step + 1 : current.step, settled: !over })
   })
-  const watching = enabled && current.settled && !paused && current.level < maxLevel
+  const watching = current.settled && !paused && current.step < pinnedMaxStep
   useLayoutEffect(() => {
     const element = root()
     if (!watching || !element || typeof ResizeObserver === "undefined") return undefined
     const observer = new ResizeObserver(() => {
-      if (overflowPastScreen(element) > 0.5) setFit({ key: measureKey, level: current.level, settled: false })
+      if (needsFold(element)) setFit({ key: measureKey, step: current.step, settled: false })
     })
     observer.observe(element)
     return () => observer.disconnect()
-    // `root` reads the ref only; `current.level` is part of the state that `watching` and `measureKey` follow.
-  }, [watching, measureKey, current.level])
-  return { ref, level: enabled ? current.level : 0 }
+    // `root` reads the ref only; `current.step` is part of the state that `watching` and `measureKey` follow.
+  }, [watching, measureKey, current.step])
+  return { ref, step: Math.min(current.step, pinnedMaxStep) }
 }

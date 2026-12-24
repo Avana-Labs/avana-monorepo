@@ -342,8 +342,8 @@ describe("Borrow Review (M21)", () => {
     fireEvent.click(reviewButton)
 
     const review = await screen.findByTestId("action-review-stage")
-    // The page title stays above the review, in the same place as on the form (B1t); the review draws no heading.
-    expect(within(review).queryByRole("heading")).toBeNull()
+    // The page title stays above the review, in the same place as on the form (B1t); the review's one heading names its rows.
+    expect(within(review).getAllByRole("heading").map((heading) => heading.textContent)).toEqual(["Position preview"])
     const collateral = within(review).getByTestId("action-context-selector-card")
     const amount = within(review).getByTestId("action-amount-card")
     expect(follows(collateral, amount)).toBe(true)

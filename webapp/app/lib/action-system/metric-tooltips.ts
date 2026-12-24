@@ -27,7 +27,7 @@ const METRIC_TOOLTIPS_BY_LABEL: Record<string, string> = {
   "Supply APY": "Annualized yield earned for depositing this asset in the pool.",
   "Deposit APY": "Annualized yield earned for depositing this asset in the pool.",
   "Borrow power": METRIC_TOOLTIPS_BY_ID["borrow-power"]!,
-  "Remaining debt": "Outstanding debt for this position that still needs to be repaid.",
+  "Remaining Loan": "Outstanding debt for this position that still needs to be repaid.",
   "Available to borrow": "Maximum additional borrow capacity based on your collateral and market limits.",
   "Collateral factor": METRIC_TOOLTIPS_BY_ID["collateral-factor"]!,
   "Max LTV": METRIC_TOOLTIPS_BY_ID["collateral-factor"]!,

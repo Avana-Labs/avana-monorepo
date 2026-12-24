@@ -301,7 +301,7 @@ describe("Loop action page", () => {
       render(<LoopActionPageClient kind="loop" />)
       const picker = within(screen.getByTestId("action-select-stage"))
       // The held market's line leads with its debt, so a pool's markets (one per debt) still tell apart (M7).
-      expect(picker.getByText("GHO · Position · $10,000.00")).toBeInTheDocument()
+      expect(picker.getByTitle("GHO · Position · $10,000.00")).toBeInTheDocument()
       fireEvent.click(picker.getByText("USDC / USDT"))
 
       // Neutral until the user acts: the ruler at the loop's own 1.50x and the Debt empty.
@@ -481,6 +481,8 @@ describe("Loop Review states the debt and the leverage", () => {
     fireEvent.click(primary)
 
     const review = await screen.findByTestId("action-review-stage")
+    // The debt card is above; its row is with the rest of the long list, under "Show more".
+    fireEvent.click(within(review).getByTestId("action-summary-more-toggle"))
     // $10,000 at 3x leaves $6,666.67 of GHO debt: two decimals, a stablecoin.
     const debt = within(review).getByTestId("metric-debt")
     expect(debt).toHaveTextContent("6,666.67 GHO")
@@ -508,7 +510,7 @@ describe("Loop Review states the debt and the leverage", () => {
     expect(rows[2]).toMatchObject({ before: "2.00×", after: "3.00×" })
     expect(rows[3]!.before).toContain("5,000")
     expect(rows[3]!.after).toContain("3,333.33")
-    const healthFactor = within(review).getByTestId("action-health-factor-card")
+    const healthFactor = within(review).getByText("Health factor")
     expect(debt.compareDocumentPosition(healthFactor) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
   })
 })

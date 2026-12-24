@@ -62,7 +62,7 @@ export function UmbrellaOverview() {
         </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
-            <div className={cn("text-brand", STAT_FIGURE_CLASS)}>{ofTarget}</div>
+            <div className={cn("text-foreground", STAT_FIGURE_CLASS)}>{ofTarget}</div>
             <div className={cn("mt-2 leading-4", STAT_LABEL_CLASS)}>
               {display(formatCompactUsd(staked))} {t("staked")}
               <br />
@@ -149,7 +149,7 @@ export function UmbrellaSurfaceDetails({
       "Avana Deficits Offset",
       formatCompactUsd(usd(entry, market.offset)),
       "Amount paid first for the eligible Spokes from the funded escrow, in the liquidation that records a loss.",
-      "text-brand",
+      "text-foreground",
     ],
     [
       "Funded offset escrow",
