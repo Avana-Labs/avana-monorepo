@@ -33,7 +33,7 @@ import type { Doc } from "../_generated/dataModel"
 import { validatedTokenPriceUsd } from "./oraclePrice"
 import { resolveWriteBackPriceUsd } from "./writeBackPrice"
 import { canonicalTokenSymbolOrUpper } from "@sandbox/app/lib/tokens/canonical-symbol"
-import { LP_VALUE_FEE_ASSETS, lpValueFeeSymbols, lpValueFeeToken } from "@/app/lib/fees/front-end-fee"
+import { feeTokenInOrder, LP_VALUE_FEE_ASSETS, lpValueFeeToken } from "@/app/lib/fees/front-end-fee"
 import { accruedLpFeesUsd } from "@sandbox/app/lib/borrow-system/accrued-lp-fees"
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 import { sandboxSwapFeeBps } from "./swapFee"
@@ -571,8 +571,30 @@ async function serverCollateralValueUsd(
   if (!(valueUsd > 0)) {
     throw codedError(`INVALID_TRANSITION: collateral ${row.marketSlug} has no server-verifiable value.`)
   }
-  return { valueUsd, pool }
+  return { valueUsd, pool, limits: poolRiskLimits(pool, market) }
 }
+
+/**
+ * A pool's max LTV and liquidation threshold (percent). The Sandbox seeds `markets` and no `pools` row, so the market's
+ * own max LTV stands in: a flat fallback refused a Max borrow the form had just offered.
+ */
+function poolRiskLimits(
+  pool: { maxLtvPct?: number; liquidationThresholdPct?: number } | null,
+  market: { maxLtvPct?: number } | null,
+): { maxLtvPct?: number; liquidationThresholdPct?: number } {
+  const maxLtvPct = pool?.maxLtvPct ?? market?.maxLtvPct
+  return {
+    maxLtvPct,
+    liquidationThresholdPct:
+      pool?.liquidationThresholdPct ?? (maxLtvPct != null ? liquidationThresholdFromMaxLtv(maxLtvPct) : undefined),
+  }
+}
+
+const poolMarketBySlug = (ctx: QueryCtx | MutationCtx, slug: string) =>
+  ctx.db
+    .query("markets")
+    .withIndex("by_scope_slug", (q) => q.eq("scope", "pool").eq("slug", slug))
+    .unique()
 
 /**
  * Rethrows a coded business error (`CODE: detail`) as a ConvexError. Convex replaces a plain
@@ -613,12 +635,10 @@ async function assertBorrowSolvent(
 
   let liquidationValueUsd = 0
   for (const row of collateralRows) {
-    const { valueUsd, pool } = await serverCollateralValueUsd(ctx, row)
+    const { valueUsd, limits } = await serverCollateralValueUsd(ctx, row)
     // Must match the client engine's HF basis: explicit LT, else maxLtv + 10pp (capped 95%).
     // The raw maxLtv is the borrow-capacity collateral factor and understates liquidation value.
-    const thresholdPct =
-      pool?.liquidationThresholdPct ??
-      (pool?.maxLtvPct != null ? liquidationThresholdFromMaxLtv(pool.maxLtvPct) : BORROW_FALLBACK_LIQUIDATION_PCT)
+    const thresholdPct = limits.liquidationThresholdPct ?? BORROW_FALLBACK_LIQUIDATION_PCT
     liquidationValueUsd += valueUsd * (thresholdPct / 100)
   }
 
@@ -662,21 +682,22 @@ export async function appendServerRiskSnapshot(ctx: MutationCtx, wallet: string,
     for (const collateral of collateralRows) {
       if (collateral.collateralEnabled === false) continue
       let valueUsd: number
-      let pool: Awaited<ReturnType<typeof serverCollateralValueUsd>>["pool"]
+      let limits: ReturnType<typeof poolRiskLimits>
       if (BigInt(collateral.principalTokenAmount) > 0n || BigInt(collateral.collateralShares) > 0n) {
         const valued = await serverCollateralValueUsd(ctx, collateral)
         valueUsd = valued.valueUsd
-        pool = valued.pool
+        limits = valued.limits
       } else {
         valueUsd = usd6Number(collateral.collateralValueUsd6)
-        pool = await ctx.db
+        const pool = await ctx.db
           .query("pools")
           .withIndex("by_slug", (q) => q.eq("slug", collateral.marketSlug))
           .unique()
+        limits = poolRiskLimits(pool, await poolMarketBySlug(ctx, collateral.marketSlug))
       }
-      const collateralFactorPct = pool?.maxLtvPct ?? 75
+      const collateralFactorPct = limits.maxLtvPct ?? 75
       const liquidationThresholdPct =
-        pool?.liquidationThresholdPct ?? liquidationThresholdFromMaxLtv(collateralFactorPct)
+        limits.liquidationThresholdPct ?? liquidationThresholdFromMaxLtv(collateralFactorPct)
       collateralValueUsd += valueUsd
       borrowCapacityUsd += valueUsd * (collateralFactorPct / 100)
       liquidationValueUsd += valueUsd * (liquidationThresholdPct / 100)
@@ -984,6 +1005,9 @@ async function multiplyLiquidDebit(
 /** The most a Loop's swaps can cost, of the debt they move: the engine's price impact stays well under it at 10x. */
 const MAX_LOOP_SWAP_COST_SHARE = 0.05
 
+/** A balance a deposit leaves worth less than this is the fee's rounding, not a balance. */
+const MAX_DEPOSIT_DUST_USD = 0.00001
+
 /** The most an action's fee can be, of its amount: the routers' own cap. */
 export const MAX_ACTION_FEE_BPS = 25
 
@@ -1172,6 +1196,11 @@ export async function appendPortfolioSnapshot(ctx: MutationCtx, wallet: string, 
       .filter((pool): pool is NonNullable<typeof pool> => pool !== null)
       .map((pool) => [pool.slug, pool.maxLtvPct / 100] as const),
   )
+  for (const slug of borrowSlugs) {
+    if (maxLtvBySlug.has(slug)) continue
+    const maxLtvPct = (await poolMarketBySlug(ctx, slug))?.maxLtvPct
+    if (maxLtvPct != null) maxLtvBySlug.set(slug, maxLtvPct / 100)
+  }
   for (const row of walletCollateral) {
     if (marketsWithLiveBorrow.has(row.marketId) || maxLtvBySlug.has(row.marketId)) continue
     maxLtvBySlug.set(row.marketId, row.maxLtvPct / 100)
@@ -1476,7 +1505,8 @@ async function syncHomeBorrowMirrors(
  */
 /**
  * Takes a Loop action's Avana fee (`feeUsd`, the review's own, within `MAX_ACTION_FEE_BPS` of the debt it moves) from
- * the wallet: in the market's collateral token when it holds enough, else in the first stablecoin it holds enough of.
+ * the wallet: in the market's collateral token when it holds enough, else in the first stablecoin it holds enough of,
+ * else in its largest other token (`feeTokenInOrder`, as the review names it).
  */
 async function chargeMultiplyFee(
   ctx: MutationCtx,
@@ -1493,15 +1523,48 @@ async function chargeMultiplyFee(
   const feeUsd = boundedFeeUsd(requested, debtBasisUsd)
   if (!(feeUsd > 0)) return
   const collateralAsset = liquidAssetIdFromArgs(args.position?.assetId ?? args.assetId, marketSlug)
-  for (const assetId of [collateralAsset, ...LP_FEE_ASSETS.filter((asset) => asset !== collateralAsset)]) {
-    const liquid = await readWalletLiquidBalance(ctx, wallet, assetId)
-    const priceUsd =
-      (await validatedTokenPriceUsd(ctx, assetId, now)) ??
-      (liquid && liquid.amount > 0 && liquid.valueUsd > 0 ? liquid.valueUsd / liquid.amount : undefined)
-    if (!liquid || !priceUsd || !(priceUsd > 0) || liquid.amount + 1e-12 < feeUsd / priceUsd) continue
-    await applyLiquidAssetDelta(ctx, wallet, assetId, canonicalTokenSymbolOrUpper(assetId), -feeUsd / priceUsd, now)
+  const holdings = await walletFeeHoldings(ctx, wallet, now)
+  const collateral = holdings.find((row) => row.assetId === collateralAsset)
+  const collateralTokens = collateral ? (feeUsd * collateral.amount) / collateral.valueUsd : Infinity
+  if (collateral && collateral.amount + 1e-12 >= collateralTokens) {
+    await applyLiquidAssetDelta(ctx, wallet, collateralAsset, canonicalTokenSymbolOrUpper(collateralAsset), -collateralTokens, now)
     return
   }
+  const others = holdings.filter((row) => row.assetId !== collateralAsset)
+  await debitFeeToken(ctx, wallet, others, feeTokenInOrder(others, feeUsd, LP_FEE_ASSETS), now)
+}
+
+type WalletFeeHolding = { assetId: string; amount: number; valueUsd: number }
+
+/** The wallet's tokens a fee can be paid in, at today's price as its balances show them, not what the rows cost. */
+async function walletFeeHoldings(ctx: MutationCtx, wallet: string, now: number): Promise<WalletFeeHolding[]> {
+  const rows = await ctx.db
+    .query("walletLiquidBalances")
+    .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
+    .collect()
+  const holdings: WalletFeeHolding[] = []
+  for (const row of rows) {
+    if (!(row.amount > 0) || getSwapEngineAsset(row.assetId)?.isLpToken) continue
+    const priceUsd = (await validatedTokenPriceUsd(ctx, row.assetId, now)) ?? row.valueUsd / row.amount
+    if (priceUsd > 0) holdings.push({ assetId: row.assetId, amount: row.amount, valueUsd: row.amount * priceUsd })
+  }
+  return holdings
+}
+
+/** Takes the fee the review names (`feeTokenInOrder`) out of the balance it names. */
+async function debitFeeToken(
+  ctx: MutationCtx,
+  wallet: string,
+  holdings: readonly WalletFeeHolding[],
+  fee: { symbol: string; amount: number } | null,
+  now: number,
+) {
+  const key = fee?.symbol.toUpperCase()
+  const assetId = holdings.find(
+    (row) => row.assetId.toUpperCase() === key || canonicalTokenSymbolOrUpper(row.assetId).toUpperCase() === key,
+  )?.assetId
+  if (!fee || !assetId) return
+  await applyLiquidAssetDelta(ctx, wallet, assetId, canonicalTokenSymbolOrUpper(assetId), -fee.amount, now)
 }
 
 export const recordTransaction = mutation({
@@ -1854,8 +1917,13 @@ export const recordTransaction = mutation({
           // so "borrow 100 USDC" at 10 bps lands 99.9 whatever USDC's quote is.
           const feeTokens =
             args.amountUsd > 0 ? (tokenAmount * boundedFeeUsd(args.feeUsd, args.amountUsd)) / args.amountUsd : 0
-          const signed =
+          const moved =
             args.kind === "deposit" || args.kind === "repay" ? -(tokenAmount + feeTokens) : tokenAmount - feeTokens
+          // A Max deposit and its fee, rounded down to a millionth of a dollar, spend the whole balance: no dust row.
+          const signed =
+            args.product === "lend" && args.kind === "deposit" && liquid && (liquid.amount + moved) * priceUsd < MAX_DEPOSIT_DUST_USD
+              ? -liquid.amount
+              : moved
           // Affordability: a deposit/repay debit must be backed by an existing authenticated-wallet
           // liquid row holding the tokens it debits. Never fail open when the row is absent: clamping
           // that nonexistent source to zero while crediting the product bucket mints net worth. Tokens,
@@ -1892,20 +1960,8 @@ export const recordTransaction = mutation({
           const feeUsd = boundedFeeUsd(args.feeUsd, args.amountUsd)
           if (feeUsd > 0 && marketSlug) {
             const poolSymbols = await poolTokenSymbols(ctx, marketSlug)
-            const holdings: Array<{ assetId: string; symbol: string; amount: number; valueUsd: number }> = []
-            for (const symbol of lpValueFeeSymbols(poolSymbols)) {
-              const assetId = SWAP_ENGINE_ASSETS.find((asset) => !asset.isLpToken && asset.symbol.toUpperCase() === symbol.toUpperCase())?.id
-              const liquid = assetId ? await readWalletLiquidBalance(ctx, wallet, assetId) : null
-              if (!assetId || !liquid || !(liquid.amount > 0)) continue
-              // Today's price, as the wallet's balances show it, not what the row cost.
-              const priceUsd = (await validatedTokenPriceUsd(ctx, assetId, now)) ?? liquid.valueUsd / liquid.amount
-              holdings.push({ assetId, symbol, amount: liquid.amount, valueUsd: liquid.amount * priceUsd })
-            }
-            const fee = lpValueFeeToken(holdings, feeUsd, poolSymbols)
-            const assetId = fee ? holdings.find((row) => row.symbol === fee.symbol)?.assetId : undefined
-            if (fee && assetId) {
-              await applyLiquidAssetDelta(ctx, wallet, assetId, canonicalTokenSymbolOrUpper(assetId), -fee.amount, now)
-            }
+            const holdings = await walletFeeHoldings(ctx, wallet, now)
+            await debitFeeToken(ctx, wallet, holdings, lpValueFeeToken(holdings, feeUsd, poolSymbols), now)
           }
         }
         if (multiplyDebit) {

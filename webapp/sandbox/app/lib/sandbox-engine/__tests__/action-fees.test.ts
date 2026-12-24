@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { lendDepositMax } from "@/app/lib/action-system/adapters/lend-preview-mapper"
+import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
 import schema from "../schema"
 import { MemoryDatabase, type IndexMap } from "../runtime/db"
 import { SandboxEngine } from "../runtime/engine"
@@ -70,6 +72,18 @@ describe("F2: Earn deposit and withdraw pay the fee the review shows", () => {
     expect(await held(engine, "usdc")).toBeCloseTo(24_398.6, 6)
   })
 
+  it("a Max deposit leaves nothing of the token", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(NOW)
+    const balance = 5_000.123456
+    const engine = engineWith({ tokenPrices: [price("usdc", 1)], walletLiquidBalances: [liquidRow("usdc", balance)] })
+    const max = lendDepositMax(balance, 1)
+    await engine.runMutation("sandbox/transactions:recordTransaction", {
+      ...lendArgs("dep-max", "deposit", max, max),
+      feeUsd: frontendFeeUsd("supply", max),
+    })
+    expect(await held(engine, "usdc")).toBe(0)
+  })
+
   it("refuses a deposit the wallet cannot pay the fee on", async () => {
     vi.spyOn(Date, "now").mockReturnValue(NOW)
     const engine = engineWith({ tokenPrices: [price("usdc", 1)], walletLiquidBalances: [liquidRow("usdc", 1_000)] })
@@ -128,6 +142,20 @@ describe("F2, F4, F14: a Loop open takes the collateral sent and its fee, once",
     const engine = ethWallet()
     await engine.runMutation("sandbox/transactions:recordTransaction", openArgs(1.99))
     expect((await held(engine, "eth")) * ETH).toBeCloseTo(25_000 - 1_000 - 1.99, 4)
+  })
+
+  it("takes the fee in another token when the loop spends all of its own, never nothing", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(NOW)
+    for (const [assetId, amount, unit] of [["usdt", 50, 1], ["link", 40, 20]] as const) {
+      const engine = engineWith({
+        tokenPrices: [price("eth", ETH), price("usdt", 1), price("link", 20)],
+        markets: [{ scope: "multiply", slug: "eth-usdt", symbol: "ETH", name: "ETH / USDT", chainId: 1, createdAt: 0, priceUsd: ETH }],
+        walletLiquidBalances: [liquidRow("eth", 0.5, ETH), liquidRow(assetId, amount, unit)],
+      })
+      await engine.runMutation("sandbox/transactions:recordTransaction", openArgs(1.99))
+      expect(await held(engine, "eth")).toBeCloseTo(0, 9)
+      expect(await held(engine, assetId)).toBeCloseTo(amount - 1.99 / unit, 9)
+    }
   })
 
   it("keeps a forged fee within the routers' 25 bps of the debt", async () => {

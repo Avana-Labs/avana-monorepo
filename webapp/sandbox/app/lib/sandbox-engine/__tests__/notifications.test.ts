@@ -484,7 +484,7 @@ describe("buildDigest", () => {
     supplies: [{ subject: "USDC", slug: "usdc", valueUsd: 10_000, apyPct: 3.65 }],
     loops: [],
     positions: [
-      { key: "market:wbtc-usdc", subject: "WBTC/USDC", href: "/borrow/collateral/wbtc-usdc", healthFactor: 1.07, at: NOW },
+      { key: "market:wbtc-usdc", subject: "WBTC/USDC", href: "/actions/repay?market=wbtc-usdc", healthFactor: 1.07, at: NOW },
       { key: "loop:x", subject: "X", href: "/loop/markets/x", healthFactor: 2.4, at: NOW },
     ],
     tranches: [{ id: "t1", marketId: "umbrella:gho", amountUsd6: "500000000", startedAt: NOW - 9e8, endsAt: NOW - 1000, status: "ready", updatedAt: NOW }],

@@ -636,15 +636,18 @@ export async function withLiveBorrowHealth<T extends FeedRiskSnapshot>(ctx: Ctx,
       ])
       for (const row of collateral) {
         if (row.collateralEnabled === false) continue
+        // The Sandbox lists no `pools` row: its market's own price and max LTV, as the ledger checks a borrow by.
         const pool = await ctx.db.query("pools").withIndex("by_slug", (q) => q.eq("slug", row.marketSlug)).unique()
+        const market = await ctx.db.query("markets").withIndex("by_scope_slug", (q) => q.eq("scope", "pool").eq("slug", row.marketSlug)).unique()
         const pledged = balances.find((b) => b.state === "collateral" && b.marketId === row.marketSlug)
         const shares = Number(row.collateralShares) / 1e18
         const tokens = shares > 0 ? shares : (pledged?.amount ?? 0)
-        const price = pool?.lpTokenPriceUsd ?? 0
+        const price = pool?.lpTokenPriceUsd ?? market?.priceUsd ?? 0
         // A balance row that still counts USD (about $1 a token) is no token count.
         const countsUsd = !(shares > 0) && pledged && Math.abs(pledged.valueUsd / pledged.amount - 1) < 1e-3 && price > 2
-        if (!pool || !(tokens > 0) || !(price > 0) || countsUsd) return null
-        const thresholdPct = pool.liquidationThresholdPct ?? liquidationThresholdPctFromMaxLtvPct(pool.maxLtvPct ?? 75)
+        const maxLtvPct = pool?.maxLtvPct ?? market?.maxLtvPct
+        if ((!pool && maxLtvPct == null) || !(tokens > 0) || !(price > 0) || countsUsd) return null
+        const thresholdPct = pool?.liquidationThresholdPct ?? liquidationThresholdPctFromMaxLtvPct(maxLtvPct ?? 75)
         liquidationUsd += (tokens * price * thresholdPct) / 100
       }
       for (const debt of debts) {
@@ -1111,7 +1114,8 @@ async function readDigestInputs(ctx: Ctx, wallet: string, alerts: FeedAlerts): P
     digestPositions.push({
       key: `market:${m.marketSlug}`,
       subject: records.names.market("pool", m.marketSlug) ?? m.marketSlug,
-      href: `/borrow/collateral/${m.marketSlug}`,
+      // Its button is "Repay now": the Repay form on this market, the pool page has none.
+      href: `/actions/repay?market=${encodeURIComponent(m.marketSlug)}`,
       healthFactor: healthOf(m.healthFactorWad),
       at: latest!.at,
     })

@@ -18,6 +18,8 @@ type SimulationMetrics = {
   totalBorrowedUsd6: bigint
   currentLtvWad: bigint
   healthFactorWad: bigint | null
+  /** Collateral × liquidation threshold: what the safe borrowing power is read from, with or without a debt. */
+  liquidationValueUsd6: bigint
 }
 
 export type SimulationSnapshot = {
@@ -58,6 +60,7 @@ function snapshot(state: BorrowSystemState, walletId: string, scope?: CreditScop
       totalBorrowedUsd6: metrics.totalBorrowedUsd6,
       currentLtvWad: calculateCurrentLtvWad(state, walletId, scope),
       healthFactorWad: calculateHealthFactorWad(state, walletId, scope),
+      liquidationValueUsd6: metrics.liquidationValueUsd6,
     },
   }
 }

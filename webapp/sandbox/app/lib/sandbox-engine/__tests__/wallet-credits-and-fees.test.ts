@@ -193,10 +193,13 @@ describe("A pledge's fee", () => {
     ["weth", [liquidRow("weth", 1, 1_000), liquidRow("usdc", 50)]],
     ["usdc", [liquidRow("usdc", 50), liquidRow("gho", 50)]],
     ["gho", [liquidRow("gho", 50)]],
+    // None of the pool's tokens, USDC or GHO covers it: another token does, never nothing.
+    ["usdt", [liquidRow("usdc", 1), liquidRow("usdt", 50)]],
+    ["link", [liquidRow("usdc", 1), liquidRow("link", 40, 20)]],
   ])("leaves the wallet in %s, as the review shows", async (assetId, rows) => {
     vi.spyOn(Date, "now").mockReturnValue(NOW)
     const sandbox = engineWith({ ...base, walletBorrowBalances: [lpRow("poolAvailable", 10)], walletLiquidBalances: rows })
-    const live = rows.map((row) => ({ ...row, valueUsd: row.amount * (row.assetId === "weth" ? 2_000 : 1) }))
+    const live = rows.map((row) => ({ ...row, valueUsd: row.amount * (row.assetId === "weth" ? 2_000 : row.assetId === "link" ? 20 : 1) }))
     const shown = lpValueFeeToken(live, 8, ["WETH", "USDT"])!
     expect(shown.symbol.toLowerCase()).toBe(assetId)
     await record(sandbox, { ...moveLp("pledge", "deposit", 8_000, 10), feeUsd: 8 })
@@ -241,5 +244,47 @@ describe("A Sandbox swap's fee", () => {
 describe("Earn's DAI and crvUSD markets", () => {
   it.each(["dai", "crvusd"])("%s can be deposited in the Sandbox", (slug) => {
     expect(getLendMarketById(slug)).toMatchObject({ marketId: slug, status: "active", category: "stable" })
+  })
+})
+
+describe("A Max borrow", () => {
+  // The Sandbox lists no `pools` row: the market's own max LTV (85%, liquidated at 95%) says what its LP can owe.
+  const borrow = async (debtUsd: number) => {
+    vi.spyOn(Date, "now").mockReturnValue(NOW)
+    const sandbox = engineWith({
+      ...base,
+      pools: [],
+      markets: base.markets.map((row) => ({ ...row, maxLtvPct: 85 })),
+      walletBorrowBalances: [lpRow("poolAvailable", 10)],
+    })
+    await record(sandbox, moveLp("pledge", "deposit", 8_000, 10))
+    return record(sandbox, {
+      intentId: "borrow-max",
+      product: "borrow",
+      kind: "borrow",
+      marketSlug: SLUG,
+      requestedAmountUsd6: usd6(debtUsd),
+      executedAmountUsd6: usd6(debtUsd),
+      amountUsd: debtUsd,
+      expectedRevision: 0,
+      position: {
+        status: "open",
+        marketSlug: SLUG,
+        spokeId: "uni-v2",
+        collateralValueUsd6: usd6(8_000),
+        debtValueUsd6: usd6(debtUsd),
+        collateral: [lpLeg(10)],
+        debt: [{ assetId: "usdc", baseAssetId: "usdc", debtSharesUsd6: usd6(debtUsd), debtIndexRay: String(10n ** 27n), borrowRateWad: "0", principalBorrowedUsd6: usd6(debtUsd) }],
+      },
+    })
+  }
+
+  it("goes through up to the market's own liquidation threshold", async () => {
+    // 90% of the pledge: over the flat 85% fallback, under this market's 95%.
+    await expect(borrow(7_200)).resolves.toBeTruthy()
+  })
+
+  it("is refused past it", async () => {
+    await expect(borrow(7_700)).rejects.toThrow(/undercollateralized/)
   })
 })
