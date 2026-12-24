@@ -2050,7 +2050,7 @@ const dict: TranslationDictionary = {
   "Loop actions": "Действия Loop",
   "BTC Loops": "Loop на BTC",
   "ETH Loops": "Loop на ETH",
-  "Forex Loops": "Loop на Forex",
+  "Forex Loops": "Loop на форекс",
   "Utility Loops": "Utility-loop",
   "Smart Loops": "Умные loop",
   "Acknowledge the price difference to continue.": "Подтвердите разницу в цене, чтобы продолжить.",
@@ -3171,6 +3171,16 @@ const dict: TranslationDictionary = {
   // Portfolio's For you on phones: the arrows that move one card.
   "Previous card": "Предыдущая карточка",
   "Next card": "Следующая карточка",
+  // Governance activity rows services/convex names in English (details.ts CHANGE_SOURCES, lib/activity.ts).
+  "Reserve configuration update": "Обновление настроек резерва",
+  "Risk configuration added": "Добавлены настройки риска",
+  "Risk configuration update": "Обновление настроек риска",
+  "Asset configuration update": "Обновление настроек актива",
+  "Spoke configuration update": "Обновление настроек Spoke",
+  "Market offboarding": "Снятие рынка с листинга",
+  "Collateral risk": "Риск залога",
+  "Reserve status": "Статус резерва",
+  "Max liquidation bonus": "Макс. бонус ликвидации",
 }
 
 export default dict

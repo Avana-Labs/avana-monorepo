@@ -275,7 +275,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
               </thead>
               <tbody>
                 {rows.map((row, index) => {
-                  const caption = [row.venueLabel, row.feeTier].filter(Boolean).join(" · ")
+                  const caption = [row.venueLabel, row.feeTier ? t(row.feeTier) : null].filter(Boolean).join(" · ")
                   return (
                     <tr
                       key={row.id}

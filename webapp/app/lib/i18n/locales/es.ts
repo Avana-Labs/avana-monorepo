@@ -3229,6 +3229,16 @@ const dict: TranslationDictionary = {
   // Portfolio's For you on phones: the arrows that move one card.
   "Previous card": "Tarjeta anterior",
   "Next card": "Tarjeta siguiente",
+  // Governance activity rows services/convex names in English (details.ts CHANGE_SOURCES, lib/activity.ts).
+  "Reserve configuration update": "Actualización de la configuración de reserva",
+  "Risk configuration added": "Configuración de riesgo añadida",
+  "Risk configuration update": "Actualización de la configuración de riesgo",
+  "Asset configuration update": "Actualización de la configuración del activo",
+  "Spoke configuration update": "Actualización de la configuración del Spoke",
+  "Market offboarding": "Retirada del mercado",
+  "Collateral risk": "Riesgo del colateral",
+  "Reserve status": "Estado de la reserva",
+  "Max liquidation bonus": "Bono de liquidación máx.",
 }
 
 export default dict

@@ -142,8 +142,8 @@ export function BorrowPageHero({ pageData, chains = [] }: { pageData: BorrowCata
               canNext={canNext}
               onPrev={() => scrollByCard(-1)}
               onNext={() => scrollByCard(1)}
-              prevLabel="Previous explore"
-              nextLabel="Next explore"
+              prevLabel={t("Previous explore")}
+              nextLabel={t("Next explore")}
             />
           </div>
         </div>

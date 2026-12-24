@@ -755,12 +755,12 @@ const dict: TranslationDictionary = {
   "General FAQs": "一般的なFAQ",
   "BTC Pools": "BTCプール",
   "ETH Pools": "ETHプール",
-  "Forex Pools": "Forexプール",
+  "Forex Pools": "為替プール",
   "Utility Pools": "ユーティリティプール",
   "Smart Pools": "スマートプール",
   "BTC Based": "BTCベース",
   "ETH Based": "ETHベース",
-  "Forex Based": "Forexベース",
+  "Forex Based": "為替ベース",
   "Utility Based": "ユーティリティベース",
   "Smart Lend": "スマートレンド",
   Watch: "ウォッチ",
@@ -2069,7 +2069,7 @@ const dict: TranslationDictionary = {
   "Loop actions": "Loop の操作",
   "BTC Loops": "BTC ループ",
   "ETH Loops": "ETH ループ",
-  "Forex Loops": "Forex ループ",
+  "Forex Loops": "為替ループ",
   "Utility Loops": "ユーティリティ ループ",
   "Smart Loops": "スマート ループ",
   "Acknowledge the price difference to continue.": "続行するには価格差を確認してください。",
@@ -3160,6 +3160,16 @@ const dict: TranslationDictionary = {
   // Portfolio's For you on phones: the arrows that move one card.
   "Previous card": "前のカード",
   "Next card": "次のカード",
+  // Governance activity rows services/convex names in English (details.ts CHANGE_SOURCES, lib/activity.ts).
+  "Reserve configuration update": "リザーブ設定の更新",
+  "Risk configuration added": "リスク設定の追加",
+  "Risk configuration update": "リスク設定の更新",
+  "Asset configuration update": "資産設定の更新",
+  "Spoke configuration update": "Spoke 設定の更新",
+  "Market offboarding": "マーケットの上場廃止",
+  "Collateral risk": "担保リスク",
+  "Reserve status": "リザーブの状態",
+  "Max liquidation bonus": "最大清算ボーナス",
 }
 
 export default dict

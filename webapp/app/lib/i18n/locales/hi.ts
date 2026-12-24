@@ -762,12 +762,12 @@ const dict: TranslationDictionary = {
   "General FAQs": "सामान्य FAQ",
   "BTC Pools": "BTC पूल",
   "ETH Pools": "ETH पूल",
-  "Forex Pools": "Forex पूल",
+  "Forex Pools": "फ़ॉरेक्स पूल",
   "Utility Pools": "यूटिलिटी पूल",
   "Smart Pools": "स्मार्ट पूल",
   "BTC Based": "BTC आधारित",
   "ETH Based": "ETH आधारित",
-  "Forex Based": "Forex आधारित",
+  "Forex Based": "फ़ॉरेक्स आधारित",
   "Utility Based": "यूटिलिटी आधारित",
   "Smart Lend": "स्मार्ट लेंड",
   Watch: "देखें",
@@ -3156,6 +3156,16 @@ const dict: TranslationDictionary = {
   // Portfolio's For you on phones: the arrows that move one card.
   "Previous card": "पिछला कार्ड",
   "Next card": "अगला कार्ड",
+  // Governance activity rows services/convex names in English (details.ts CHANGE_SOURCES, lib/activity.ts).
+  "Reserve configuration update": "रिज़र्व कॉन्फ़िगरेशन अपडेट",
+  "Risk configuration added": "रिस्क कॉन्फ़िगरेशन जोड़ा गया",
+  "Risk configuration update": "रिस्क कॉन्फ़िगरेशन अपडेट",
+  "Asset configuration update": "एसेट कॉन्फ़िगरेशन अपडेट",
+  "Spoke configuration update": "Spoke कॉन्फ़िगरेशन अपडेट",
+  "Market offboarding": "मार्केट की डीलिस्टिंग",
+  "Collateral risk": "कोलैटरल रिस्क",
+  "Reserve status": "रिज़र्व स्थिति",
+  "Max liquidation bonus": "अधिकतम लिक्विडेशन बोनस",
 }
 
 export default dict

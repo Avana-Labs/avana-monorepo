@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { ChevronLeft, ChevronRight } from "@/app/components/icons"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
 
 const ARROW_CLASS =
   "inline-flex size-10 items-center justify-center rounded-full border border-border bg-muted text-foreground transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-40"
@@ -11,22 +12,24 @@ export function CarouselArrowButtons({
   canNext,
   onPrev,
   onNext,
-  prevLabel = "Previous",
-  nextLabel = "Next",
+  prevLabel,
+  nextLabel,
 }: {
   canPrev: boolean
   canNext: boolean
   onPrev: () => void
   onNext: () => void
+  /** Already translated by the caller; without one the arrows read the viewer's "Previous" / "Next". */
   prevLabel?: string
   nextLabel?: string
 }) {
+  const { t } = useTranslation()
   return (
     <div className="flex items-center gap-2">
-      <button type="button" aria-label={prevLabel} disabled={!canPrev} onClick={onPrev} className={ARROW_CLASS}>
+      <button type="button" aria-label={prevLabel ?? t("Previous")} disabled={!canPrev} onClick={onPrev} className={ARROW_CLASS}>
         <ChevronLeft className="h-5 w-5" />
       </button>
-      <button type="button" aria-label={nextLabel} disabled={!canNext} onClick={onNext} className={ARROW_CLASS}>
+      <button type="button" aria-label={nextLabel ?? t("Next")} disabled={!canNext} onClick={onNext} className={ARROW_CLASS}>
         <ChevronRight className="h-5 w-5" />
       </button>
     </div>

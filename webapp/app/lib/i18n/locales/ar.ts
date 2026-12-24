@@ -757,12 +757,12 @@ const dict: TranslationDictionary = {
   "General FAQs": "الأسئلة الشائعة العامة",
   "BTC Pools": "مجمّعات BTC",
   "ETH Pools": "مجمّعات ETH",
-  "Forex Pools": "مجمّعات Forex",
+  "Forex Pools": "مجمّعات الفوركس",
   "Utility Pools": "مجمّعات المرافق",
   "Smart Pools": "المجمّعات الذكية",
   "BTC Based": "قائمة على BTC",
   "ETH Based": "قائمة على ETH",
-  "Forex Based": "قائمة على Forex",
+  "Forex Based": "قائمة على الفوركس",
   "Utility Based": "قائمة على المرافق",
   "Smart Lend": "الإقراض الذكي",
   Watch: "المراقبة",
@@ -3132,6 +3132,16 @@ const dict: TranslationDictionary = {
   // Portfolio's For you on phones: the arrows that move one card.
   "Previous card": "البطاقة السابقة",
   "Next card": "البطاقة التالية",
+  // Governance activity rows services/convex names in English (details.ts CHANGE_SOURCES, lib/activity.ts).
+  "Reserve configuration update": "تحديث إعدادات الاحتياطي",
+  "Risk configuration added": "إضافة إعدادات المخاطر",
+  "Risk configuration update": "تحديث إعدادات المخاطر",
+  "Asset configuration update": "تحديث إعدادات الأصل",
+  "Spoke configuration update": "تحديث إعدادات Spoke",
+  "Market offboarding": "إيقاف إدراج السوق",
+  "Collateral risk": "مخاطر الضمان",
+  "Reserve status": "حالة الاحتياطي",
+  "Max liquidation bonus": "أقصى مكافأة تصفية",
 }
 
 export default dict

@@ -752,12 +752,12 @@ const dict: TranslationDictionary = {
   "General FAQs": "일반 FAQ",
   "BTC Pools": "BTC 풀",
   "ETH Pools": "ETH 풀",
-  "Forex Pools": "Forex 풀",
+  "Forex Pools": "외환 풀",
   "Utility Pools": "유틸리티 풀",
   "Smart Pools": "스마트 풀",
   "BTC Based": "BTC 기반",
   "ETH Based": "ETH 기반",
-  "Forex Based": "Forex 기반",
+  "Forex Based": "외환 기반",
   "Utility Based": "유틸리티 기반",
   "Smart Lend": "스마트 렌딩",
   Watch: "주의",
@@ -2007,7 +2007,7 @@ const dict: TranslationDictionary = {
   "Loop actions": "Loop 작업",
   "BTC Loops": "BTC 루프",
   "ETH Loops": "ETH 루프",
-  "Forex Loops": "Forex 루프",
+  "Forex Loops": "외환 루프",
   "Utility Loops": "유틸리티 루프",
   "Smart Loops": "스마트 루프",
   "Acknowledge the price difference to continue.": "계속하려면 가격 차이를 확인하세요.",
@@ -3128,6 +3128,16 @@ const dict: TranslationDictionary = {
   // Portfolio's For you on phones: the arrows that move one card.
   "Previous card": "이전 카드",
   "Next card": "다음 카드",
+  // Governance activity rows services/convex names in English (details.ts CHANGE_SOURCES, lib/activity.ts).
+  "Reserve configuration update": "리저브 설정 업데이트",
+  "Risk configuration added": "리스크 설정 추가",
+  "Risk configuration update": "리스크 설정 업데이트",
+  "Asset configuration update": "자산 설정 업데이트",
+  "Spoke configuration update": "Spoke 설정 업데이트",
+  "Market offboarding": "마켓 상장 폐지",
+  "Collateral risk": "담보 리스크",
+  "Reserve status": "리저브 상태",
+  "Max liquidation bonus": "최대 청산 보너스",
 }
 
 export default dict
