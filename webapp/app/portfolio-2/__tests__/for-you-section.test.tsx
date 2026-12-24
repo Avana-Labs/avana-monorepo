@@ -323,18 +323,40 @@ describe("For you", () => {
     expect(cardOf("rewards")!.querySelector("[data-for-you-rate]")?.textContent).toBe("1,250")
   })
 
-  // 21 Dec (Josue): no "For you" title or "Show more"; the cards sit in one gray panel, the same while they load.
-  it("draws its cards in one gray panel with no title or Show more, loading or not", () => {
+  // 21 Dec (Josue): no "Show more"; the cards sit in one gray panel, loading or not. 23 Dec (Josue): on a phone a small
+  // "For you" title and Loop Featured's arrows sit above it and the panel shows one card at a time; from md neither shows.
+  it("draws its cards in one gray panel, with a phone-only title and arrows, loading or not", () => {
     for (const loading of [true, false]) {
       state.loading = loading
       render(<ForYouSection />)
       const section = screen.getByTestId("portfolio2-for-you")
       expect(section.getAttribute("aria-label")).toBe("For you")
-      expect(section.className.split(" ")).toEqual(expect.arrayContaining(["bg-card", "rounded-radius-lg", "p-3.5"]))
-      expect(screen.queryByRole("heading", { level: 2 })).toBeNull()
+      const panel = screen.getByTestId("portfolio2-for-you-panel")
+      expect(panel.className.split(" ")).toEqual(expect.arrayContaining(["bg-card", "rounded-radius-lg", "p-3.5"]))
+      const header = screen.getByTestId("portfolio2-for-you-header")
+      expect(header.className.split(" ")).toContain("md:hidden")
+      expect(screen.getByRole("heading", { level: 2, name: "For you" }).closest('[data-testid="portfolio2-for-you-header"]')).toBe(header)
+      expect(screen.getByRole("button", { name: "Previous card" })).toBeDisabled()
+      expect(screen.getByRole("button", { name: "Next card" })).toBeInTheDocument()
       expect(screen.queryByRole("button", { name: "Show more" })).toBeNull()
-      expect(section.querySelectorAll("li")).toHaveLength(3)
+      expect(panel.querySelectorAll("li")).toHaveLength(3)
       cleanup()
+    }
+  })
+
+  it("shows one card at a time on a phone, stopping on each, and three across from md", () => {
+    render(<ForYouSection />)
+    const scroller = screen.getByTestId("portfolio2-for-you-scroller")
+    expect(scroller.className.split(" ")).toEqual(
+      expect.arrayContaining(["max-md:overflow-x-auto", "max-md:snap-x", "max-md:snap-mandatory"]),
+    )
+    expect(scroller.querySelector("ul")!.className.split(" ")).toEqual(
+      expect.arrayContaining(["flex", "md:grid", "md:grid-cols-3"]),
+    )
+    for (const slot of scroller.querySelectorAll("li")) {
+      expect(slot.className.split(" ")).toEqual(
+        expect.arrayContaining(["w-full", "shrink-0", "snap-start", "snap-always", "md:w-auto"]),
+      )
     }
   })
 

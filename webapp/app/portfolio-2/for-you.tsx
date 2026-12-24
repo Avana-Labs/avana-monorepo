@@ -4,6 +4,7 @@ import Link from "next/link"
 import { memo, useMemo, type ReactNode } from "react"
 import { isAddress } from "viem"
 import { HIGHLIGHT_CARD_CLASS, PANEL_SURFACE_CLASS, PANEL_TILE_CLASS } from "@/app/components/card-surface-tokens"
+import { CarouselArrowButtons, useOverflowCarousel } from "@/app/components/carousel-arrow-buttons"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { HOT_MARKET_MIN_TVL_USD, pairName, type HotMarketProduct } from "@/app/components/hot-markets/hot-markets-model"
 import { useHotMarkets } from "@/app/components/hot-markets/use-hot-markets"
@@ -22,6 +23,7 @@ import type { NetworkModeId } from "@/app/lib/network-mode/modes"
 import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import { STAT_VALUE_CLASS } from "@/app/lib/ui/stat-value-size"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { Skeleton } from "@/components/ui/skeleton"
 import { FitText } from "@/app/lib/ui/fit-text"
 import { cn } from "@/lib/utils"
@@ -250,32 +252,53 @@ export const ForYouSection = memo(function ForYouSection({ ready = true }: { rea
   // No stand-in cards: the Sandbox's starter picks were drawn first and then swapped for the wallet's own (7.56% AAVE,
   // then 5.05% GHO; Josue, 23 Dec: "it just keeps changing"). The grey frame holds until the real three are in.
   const cards = Array.isArray(shown?.cards) && shown.cards.length > 0 ? shown.cards : null
+  const carousel = useOverflowCarousel()
 
   return (
-    // 21 Dec (Josue): no title and no "Show more"; the three cards sit in one gray panel, loading or not, so first paint
-    // keeps the panel's size.
-    <section aria-label={t("For you")} data-testid="portfolio2-for-you" className={PANEL_SURFACE_CLASS}>
-      <ul className={STRIP_CLASS}>
-        {!cards
-          ? Array.from({ length: FOR_YOU_CARD_COUNT }, (_, index) => (
-              <li key={index} className={SLOT_CLASS}>
-                <ForYouCardSkeleton />
-              </li>
-            ))
-          : cards.map((card) => (
-              <li key={forYouCardTopic(card)} className={SLOT_CLASS}>
-                <ForYouCardView card={card} />
-              </li>
-            ))}
-      </ul>
+    // 21 Dec (Josue): no "Show more"; the three cards sit in one gray panel, loading or not, so first paint keeps the
+    // panel's size. 23 Dec (Josue): on a phone the panel shows one card at a time under a small "For you" title with
+    // Loop Featured's arrows, so it reads as a row to swipe; from md the title and arrows go and the three sit across.
+    <section aria-label={t("For you")} data-testid="portfolio2-for-you">
+      <div className="mb-5 flex items-center justify-between gap-3 md:hidden" data-testid="portfolio2-for-you-header">
+        <h2 className={SECTION_TITLE_CLASS}>{t("For you")}</h2>
+        <CarouselArrowButtons
+          canPrev={carousel.canPrev}
+          canNext={carousel.canNext}
+          onPrev={() => carousel.scrollByCard(-1)}
+          onNext={() => carousel.scrollByCard(1)}
+          prevLabel={t("Previous card")}
+          nextLabel={t("Next card")}
+        />
+      </div>
+      <div className={PANEL_SURFACE_CLASS} data-testid="portfolio2-for-you-panel">
+        <div ref={carousel.scrollerRef} className={SCROLLER_CLASS} data-testid="portfolio2-for-you-scroller">
+          <ul className={STRIP_CLASS}>
+            {!cards
+              ? Array.from({ length: FOR_YOU_CARD_COUNT }, (_, index) => (
+                  <li key={index} className={SLOT_CLASS}>
+                    <ForYouCardSkeleton />
+                  </li>
+                ))
+              : cards.map((card) => (
+                  <li key={forYouCardTopic(card)} className={SLOT_CLASS}>
+                    <ForYouCardView card={card} />
+                  </li>
+                ))}
+          </ul>
+        </div>
+      </div>
     </section>
   )
 })
 
-/** Learn's phone row (a swipe row of 260px cards out to the panel's edges), then three across from md. */
-const STRIP_CLASS =
-  "-mx-3.5 flex snap-x snap-mandatory scroll-px-3.5 gap-3 overflow-x-auto overscroll-x-contain px-3.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:grid md:snap-none md:grid-cols-3 md:overflow-visible md:px-0"
-const SLOT_CLASS = "w-[260px] shrink-0 snap-start md:w-auto md:min-w-0"
+/**
+ * Phones: one card fills the panel and a swipe (or an arrow) moves one card, stopping on each; the panel's edge hides
+ * the next card. From md the scroller does nothing and the strip is three across, as before.
+ */
+const SCROLLER_CLASS =
+  "max-md:snap-x max-md:snap-mandatory max-md:overflow-x-auto max-md:overscroll-x-contain max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden"
+const STRIP_CLASS = "flex gap-3 md:grid md:grid-cols-3"
+const SLOT_CLASS = "w-full shrink-0 snap-start snap-always md:w-auto md:min-w-0"
 
 /**
  * The card (V26, option A, rate first): Loop Featured's highlight surface (the card fill, no border) at a 12px corner

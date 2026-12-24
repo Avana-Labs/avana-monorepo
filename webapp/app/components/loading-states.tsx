@@ -113,19 +113,22 @@ function PortfolioPageSkeleton() {
         </section>
 
         {/*
-          For you (P33): the title row, then three 174px cards, as the strip draws them: a swipe row of 260px cards
-          through the gutter on phones, three across from md. Each card: the icon and its button, two text lines, the figure.
+          For you (P33): on phones the small title with its two arrows, then one card filling the width; from md no
+          title and three cards across. Each card: the icon and its button, two text lines, the figure.
         */}
         <section>
-          <div className="mb-2 flex h-6 items-center justify-between gap-3">
+          <div className="mb-5 flex items-center justify-between gap-3 md:hidden">
             <Skeleton className="h-5 w-20 rounded-xs" />
-            <Skeleton className="h-4 w-16 rounded-xs" />
+            <div className="flex items-center gap-2">
+              <Skeleton className="size-10 rounded-full" />
+              <Skeleton className="size-10 rounded-full" />
+            </div>
           </div>
-          <div className="-mx-3 flex gap-3 overflow-hidden px-3 md:mx-0 md:grid md:grid-cols-3 md:px-0">
+          <div className="flex gap-3 overflow-hidden md:grid md:grid-cols-3">
             {Array.from({ length: 3 }).map((_, index) => (
               <div
                 key={`portfolio-for-you-${index}`}
-                className="flex h-[174px] w-[260px] shrink-0 flex-col rounded-radius-card bg-card p-4 md:w-auto md:min-w-0"
+                className="flex h-[174px] w-full shrink-0 flex-col rounded-radius-card bg-card p-4 md:w-auto md:min-w-0"
               >
                 <div className="flex items-center justify-between gap-3">
                   <Skeleton className="size-8 rounded-full" />
