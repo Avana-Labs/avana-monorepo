@@ -13,14 +13,12 @@ type BorrowHeroMetrics = {
   availableCreditUsd: number
   outstandingLoansUsd: number
   totalTvlChangePct: number
-  loopPledgedUsd?: number
 }
 
 function MetricsView({ metrics }: { metrics: BorrowHeroMetrics }) {
   const fc = useCurrency()
   const { t } = useTranslation()
-  // Σ of the markets' pledged collateral, less what sits in Loop pools: that is Loop's Total Deposits, so the two pages
-  // never count one pledge twice. Credit and loans are the Hub's, Loop's draws included.
+  // Pledged and loans leave Loop's pools out (`borrowOnlyTotals`): Loop's own page counts those. Credit is the Hub's.
   const pledged = fc.compact(metrics.totalTvlUsd)
   const available = fc.compact(metrics.availableCreditUsd)
   const loans = fc.compact(metrics.outstandingLoansUsd)
