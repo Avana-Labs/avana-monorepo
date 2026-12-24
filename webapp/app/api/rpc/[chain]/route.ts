@@ -119,7 +119,7 @@ type RpcRequest = { jsonrpc?: string; id?: unknown; method?: unknown; params?: u
 type Reply = { result?: unknown; error?: unknown }
 const shared = new Map<string, { until: number; answer: Promise<Reply> }>()
 const visitors = new Map<string, { windowStart: number; calls: number; paid: number }>()
-/** The last visitor whose own call ran out of time on a node. */
+/** The last visitor whose own call went wrong on a node, in a way the call itself can cause. */
 const slow = new Map<string, { visitor: string; at: number }>()
 const cooling = new Map<string, number>()
 const paid = { windowStart: 0, calls: 0 }
@@ -163,11 +163,15 @@ function isExecutionError(reply: Reply): boolean {
   return code === 3 || /revert|gas required exceeds|insufficient funds/i.test(JSON.stringify(reply.error ?? ""))
 }
 
-/** The node itself is down or refusing everyone, not this one request: only that sends it to cool down. */
-function nodeInTrouble(status: number, reply: Reply | null): boolean {
-  if (status === 429 || status >= 500 || reply === null) return true
+/**
+ * The node itself is down or refusing everyone, not this one request: only that sends it to cool down. "maybe" where the
+ * caller's own request can bring it about: a call of theirs that breaks the answer, or their words back in an error.
+ */
+function nodeInTrouble(method: string, status: number, reply: Reply | null): boolean | "maybe" {
+  if (status === 429) return true
+  if (status >= 500 || reply === null) return CALLER_WRITTEN.has(method) ? "maybe" : true
   if (reply.error === undefined) return status === 401 || status === 403
-  return !isExecutionError(reply) && /rate limit|too many requests|capacity/i.test(JSON.stringify(reply.error).slice(0, 300))
+  return !isExecutionError(reply) && /rate limit|too many requests|capacity/i.test(JSON.stringify(reply.error).slice(0, 300)) && "maybe"
 }
 
 /** An upstream answer to try the next node for: a rate limit, a server error, or a refusal by plan limits. */
@@ -181,12 +185,16 @@ function unusable(status: number, reply: Reply | null): boolean {
   return /rate limit|too many requests|capacity|exceed|limit reached|pruned|method not found|not supported|does not exist/i.test(message)
 }
 
+/** Whether a call that got no answer says the node is down: "maybe" when the caller wrote one that never ends. */
+const noAnswer = (method: string, error: unknown): true | "maybe" =>
+  (error as { name?: unknown } | null)?.name === "TimeoutError" && CALLER_WRITTEN.has(method) ? "maybe" : true
+
 /**
- * Whether a call that got no answer sends its node to cool down. A crafted call that never ends did that to every free
- * node, for everyone: now one the caller writes counts only when a second visitor's ran out of time there too.
+ * Whether the node is passed over from now. One visitor's crafted calls must not do that to a node for everyone, so a
+ * "maybe" counts only when a second visitor met the same there.
  */
-function nodeIsDown(url: string, method: string, visitor: string, error: unknown, now = Date.now()): boolean {
-  if ((error as { name?: unknown } | null)?.name !== "TimeoutError" || !CALLER_WRITTEN.has(method)) return true
+function coolsDown(url: string, trouble: boolean | "maybe", visitor: string, now = Date.now()): boolean {
+  if (trouble !== "maybe") return trouble
   const before = slow.get(url)
   slow.set(url, { visitor, at: now })
   return before !== undefined && before.visitor !== visitor && now - before.at < NODE_COOLDOWN_MS
@@ -199,6 +207,7 @@ async function ask(urls: readonly string[], free: ReadonlySet<string>, call: Rpc
   const paidAllowed = paidMayAnswer(String(call.method))
   const open = urls.filter((u) => (cooling.get(u) ?? 0) <= now && (paidAllowed || free.has(u)))
   // Every node that may answer this call is cooling down: try them anyway rather than fail outright.
+  const method = String(call.method)
   for (const url of open.length > 0 ? open : urls) {
     if (!free.has(url) && (!paidAllowed || !spendPaid(visitor))) continue
     try {
@@ -209,16 +218,19 @@ async function ask(urls: readonly string[], free: ReadonlySet<string>, call: Rpc
         cache: "no-store",
         signal: AbortSignal.timeout(NODE_TIMEOUT_MS),
       })
-      const reply = (await r.json().catch(() => null)) as Reply | null
+      const reply = (await r.json().catch((error: unknown) => {
+        if ((error as { name?: unknown } | null)?.name === "TimeoutError") throw error
+        return null
+      })) as Reply | null
       if (!unusable(r.status, reply)) {
         cooling.delete(url)
         return reply!
       }
-      if (nodeInTrouble(r.status, reply)) cooling.set(url, Date.now() + NODE_COOLDOWN_MS)
+      if (coolsDown(url, nodeInTrouble(method, r.status, reply), visitor)) cooling.set(url, Date.now() + NODE_COOLDOWN_MS)
       if (reply) last = reply
     } catch (error) {
       // This node is down or slow: passed over for a while, and the next one asked.
-      if (nodeIsDown(url, String(call.method), visitor, error)) cooling.set(url, Date.now() + NODE_COOLDOWN_MS)
+      if (coolsDown(url, noAnswer(method, error), visitor)) cooling.set(url, Date.now() + NODE_COOLDOWN_MS)
     }
   }
   return last

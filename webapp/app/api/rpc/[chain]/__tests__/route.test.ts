@@ -99,11 +99,11 @@ describe("browser RPC relay", () => {
     upstream.mockImplementation(async (url: string) =>
       url.startsWith("https://free.test") ? new Response("", { status: 503 }) : new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: "0x1" })),
     )
-    await POST(call({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: "0x1" }, "latest"] }), ctx)
-    await POST(call({ jsonrpc: "2.0", id: 2, method: "eth_call", params: [{ to: "0x2" }, "latest"] }), ctx)
+    await POST(call({ jsonrpc: "2.0", id: 1, method: "eth_getBlockByNumber", params: ["0x1", false] }), ctx)
+    await POST(call({ jsonrpc: "2.0", id: 2, method: "eth_getBlockByNumber", params: ["0x2", false] }), ctx)
     expect(upstream.mock.calls.map((c) => String(c[0]))).toEqual(["https://free.test/", "https://node.test/key", "https://node.test/key"])
     vi.setSystemTime(Date.now() + 31_000)
-    await POST(call({ jsonrpc: "2.0", id: 3, method: "eth_call", params: [{ to: "0x3" }, "latest"] }), ctx)
+    await POST(call({ jsonrpc: "2.0", id: 3, method: "eth_getBlockByNumber", params: ["0x3", false] }), ctx)
     expect(String(upstream.mock.calls[3][0])).toBe("https://free.test/")
   })
 
@@ -121,6 +121,24 @@ describe("browser RPC relay", () => {
     await heavy(6, "7.7.7.7")
     expect(freeAsked()).toBe(6)
     await heavy(7, "8.8.8.8")
+    expect(freeAsked()).toBe(6)
+  })
+
+  it.each([
+    ["breaks the node's answer", () => new Response("not json")],
+    ["never finishes its answer", () => ({ status: 200, json: () => Promise.reject(new DOMException("took too long", "TimeoutError")) }) as unknown as Response],
+    ["makes the node fail", () => new Response("", { status: 503 })],
+    ["puts its own words in an error", () => new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, error: { code: -32602, message: "invalid argument: rate limit" } }))],
+  ])("one visitor whose call %s sets no node aside; a second one's does", async (_what, answer) => {
+    vi.stubEnv("RPC_PAID_USER_READS", "1")
+    const { POST } = await import("../route")
+    upstream.mockImplementation(async (url: string) => (url.startsWith("https://free.test") ? answer() : new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: "0x10" }))))
+    const freeAsked = () => upstream.mock.calls.filter((c) => String(c[0]).startsWith("https://free.test")).length
+    const crafted = (n: number, ip: string) => POST(call({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ data: `0x0${n}` }, "latest"] }, ip), ctx)
+    for (let n = 0; n < 5; n++) await crafted(n, "6.6.6.6")
+    expect(freeAsked()).toBe(5)
+    await crafted(6, "7.7.7.7")
+    await crafted(7, "8.8.8.8")
     expect(freeAsked()).toBe(6)
   })
 
