@@ -14,9 +14,9 @@ import { chainSchedule } from "./lib/cronChains.ts";
 import { codedError } from "./codedError";
 import { INTENT_KINDS, type IntentState, type IntentStatus, isFinal, nextIntentState } from "./lib/intents.ts";
 import { explorerLinks } from "./lib/explorer.ts";
-import { awardFeePoints, feeTransfers, type ReceiptLog } from "./lib/feePoints.ts";
+import { awardFeePoints, feesPaid, type ReceiptLog } from "./lib/feePoints.ts";
 import { FEE_ACTIONS } from "./lib/fees.ts";
-import { isAppCall, isQuestCall } from "./lib/questCalls.ts";
+import { isQuestCall } from "./lib/questCalls.ts";
 import { QUEST_OF_INTENT_KIND, awardQuestForIntent } from "./lib/rewards.ts";
 import { intentNotice, notify } from "./lib/notifications.ts";
 import { rpcClient } from "./lib/rpc.ts";
@@ -239,9 +239,9 @@ export const apply = internalMutation({
 
 
 /**
- * Awards fee points for a confirmed transaction: the ERC-20 transfers from the wallet to the ParameterStore's
- * `feeRecipient` in its receipt, priced by Convex (lib/feePoints.ts). Internal: only the tracker calls it, with logs it
- * read itself, so a client never sets an amount.
+ * Awards fee points for a confirmed transaction: the fees the Avana routers' events in its receipt state, priced by
+ * Convex (lib/feePoints.ts). Internal: only the tracker calls it, with logs it read itself, so a client never sets an
+ * amount.
  */
 export const awardFee = internalMutation({
   args: { wallet: v.string(), chainId: v.number(), txHash: v.string(), transfers: v.array(v.object({ token: v.string(), amount: v.string() })) },
@@ -327,7 +327,6 @@ async function trackOnce(ctx: ActionCtx, chainId: number, intents: readonly Open
   const client = rpcClient(chainId);
   const finalized = await client.getBlock({ blockTag: "finalized" }).then((b) => b.number.toString(), () => null);
   const { deployment } = await ctx.runQuery(internal.ingest.apply.state, { chainId });
-  const feeRecipient = deployment?.feeRecipient ?? null;
   // Many intents sit in the same few blocks: each block is read once a run.
   const blockHashes = new Map<string, Promise<string | null>>();
   const hashOfBlock = (blockNumber: string) => {
@@ -338,12 +337,10 @@ async function trackOnce(ctx: ActionCtx, chainId: number, intents: readonly Open
   const trackIntent = async (i: OpenIntent) => {
     let logs: readonly ReceiptLog[] = [];
     let sender: string | undefined;
-    let target: string | null = null;
     const receipt = await client.getTransactionReceipt({ hash: i.txHash as `0x${string}` }).then(
       (r) => {
         logs = r.logs;
         sender = r.from.toLowerCase();
-        target = r.to;
         return { success: r.status === "success", blockNumber: r.blockNumber.toString(), blockHash: r.blockHash.toLowerCase() };
       },
       () => null,
@@ -369,17 +366,16 @@ async function trackOnce(ctx: ActionCtx, chainId: number, intents: readonly Open
     if (credit && deployment && Object.hasOwn(QUEST_OF_INTENT_KIND, i.kind)) {
       try {
         const call = sender === i.wallet ? await client.getTransaction({ hash: i.txHash as `0x${string}` }) : null;
-        if (!call || isQuestCall(deployment, i.kind, call)) await ctx.runMutation(internal.intents.awardQuest, { wallet: i.wallet, kind: i.kind });
+        if (!call || isQuestCall(deployment, i.kind, call, logs)) await ctx.runMutation(internal.intents.awardQuest, { wallet: i.wallet, kind: i.kind });
       } catch (e) {
         console.error(`quest ${chainId} ${i.txHash}: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
-    // Its fee transfer earns points, when an action of the app paid it: anyone can send the fee wallet a token. A smart
-    // wallet's bundler calls a contract of its own, and its finalized protocol event vouches (`indexed`). A failure here
-    // never stops tracking.
-    if (credit && deployment && (sender === i.wallet ? isAppCall(deployment, target) : indexed) && (FEE_ACTIONS as readonly string[]).includes(i.kind)) {
+    // The fee its action paid earns points, as the Avana routers' own events state it: anyone can send the fee wallet a
+    // token. A failure here never stops tracking.
+    if (credit && deployment?.routers && (FEE_ACTIONS as readonly string[]).includes(i.kind)) {
       try {
-        const transfers = feeRecipient ? feeTransfers(logs, i.wallet, feeRecipient) : [];
+        const transfers = feesPaid(logs, i.wallet, [deployment.routers.actionRouter, deployment.routers.borrowRouter]);
         if (transfers.length > 0) await ctx.runMutation(internal.intents.awardFee, { wallet: i.wallet, chainId, txHash: i.txHash, transfers });
       } catch (e) {
         console.error(`fee points ${chainId} ${i.txHash}: ${e instanceof Error ? e.message : String(e)}`);

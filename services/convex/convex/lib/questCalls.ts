@@ -7,6 +7,7 @@
 import { avanaActionRouterAbi, avanaBorrowRouterAbi } from "@avana/protocol/abis";
 import { type Abi, type AbiFunction, toFunctionSelector } from "viem";
 import type { Doc } from "../_generated/dataModel";
+import type { ReceiptLog } from "./feePoints.ts";
 import { swapContracts } from "./swapContracts.ts";
 
 /** The router functions that carry out each kind that earns a quest (lib/rewards.ts QUEST_OF_INTENT_KIND), but swap. */
@@ -26,22 +27,25 @@ const selectorsOf = (abi: Abi, functions: readonly string[]) =>
 
 type Manifest = Pick<Doc<"deployments">, "chainId" | "nativeUsdFeed" | "external" | "routers">;
 
-/** Whether the transaction went to a contract the app sends actions to: a plain transfer to the fee wallet is no fee. */
-export function isAppCall(manifest: Manifest, to: string | null | undefined): boolean {
-  if (!to) return false;
-  const target = to.toLowerCase();
-  return (
-    [manifest.routers?.actionRouter, manifest.routers?.borrowRouter].some((router) => router?.toLowerCase() === target) ||
-    swapContracts(manifest.chainId, manifest.nativeUsdFeed, manifest.external ?? []).venues.some((venue) => venue.router.toLowerCase() === target)
-  );
-}
+/** keccak256 of the pools' `Swap` events, and the topic that names the router that called: v3 (and Slipstream), v4. */
+const SWAP_SENDER_TOPIC: Readonly<Record<string, number>> = {
+  "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67": 1,
+  "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f": 2,
+};
+
+/** Whether `router` swapped in a pool: its other commands (a plain transfer, a wrap) are no swap. */
+const swapped = (logs: readonly ReceiptLog[], router: string) =>
+  logs.some((log) => {
+    const sender = SWAP_SENDER_TOPIC[log.topics[0]?.toLowerCase() ?? ""];
+    return sender !== undefined && log.topics[sender]?.toLowerCase().endsWith(router.slice(2)) === true;
+  });
 
 /** Whether the call is the one the app sends for `kind` on this deployment. */
-export function isQuestCall(manifest: Manifest, kind: string, call: { to?: string | null; input: string }): boolean {
+export function isQuestCall(manifest: Manifest, kind: string, call: { to?: string | null; input: string }, logs: readonly ReceiptLog[]): boolean {
   const to = call.to?.toLowerCase();
   if (!to) return false;
   if (kind === "swap")
-    return swapContracts(manifest.chainId, manifest.nativeUsdFeed, manifest.external ?? []).venues.some((venue) => venue.router.toLowerCase() === to);
+    return swapContracts(manifest.chainId, manifest.nativeUsdFeed, manifest.external ?? []).venues.some((venue) => venue.router.toLowerCase() === to) && swapped(logs, to);
   const action = ROUTER_CALLS[kind];
   if (!action || manifest.routers?.[action.router].toLowerCase() !== to) return false;
   const abi: Abi = action.router === "actionRouter" ? avanaActionRouterAbi : avanaBorrowRouterAbi;

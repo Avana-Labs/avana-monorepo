@@ -6,10 +6,10 @@
 // word, so the transaction itself must be that call: a transfer to oneself named "swap" earns nothing.
 import { avanaActionRouterAbi, avanaBorrowRouterAbi } from "@avana/protocol/abis";
 import { convexTest } from "convex-test";
-import { type Abi, type AbiFunction, toFunctionSelector } from "viem";
+import { type Abi, type AbiFunction, toEventSelector, toFunctionSelector } from "viem";
 import { beforeEach, expect, test, vi } from "vitest";
 import { fixtureHubAsset } from "@avana/services-common/fixtures";
-import { TRANSFER_TOPIC } from "../../convex/lib/feePoints";
+import { FEE_PAID_TOPIC } from "../../convex/lib/feePoints";
 import { internal } from "../../convex/_generated/api";
 import schema from "../../convex/schema";
 
@@ -21,6 +21,10 @@ const WALLET = `0x${"1".repeat(40)}`;
 const HASH = `0x${"2".repeat(64)}`;
 const BLOCK = `0x${"3".repeat(64)}`;
 const [ACTION, BORROW, SWAP, QUOTER] = ["a", "b", "c", "d"].map((c) => `0x${c.repeat(40)}`) as [string, string, string, string];
+
+const pad = (a: string) => `0x${"0".repeat(24)}${a.slice(2)}`;
+/** A v4 pool's Swap event, called by `router`. */
+const swapLog = (router: string) => ({ address: QUOTER, topics: ["0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f", HASH, pad(router)], data: "0x" });
 
 const callOf = (abi: Abi, name: string) => `${toFunctionSelector(abi.find((i): i is AbiFunction => i.type === "function" && i.name === name)!)}${"0".repeat(64)}`;
 const CALLS: Record<string, { to: string; input: string }> = {
@@ -45,7 +49,7 @@ async function submitted(kind: string) {
 beforeEach(() => {
   // Mined in block 10 while the chain has finalized block 5: included, not settled.
   rpc.getBlock.mockResolvedValue({ number: 5n, hash: BLOCK });
-  rpc.getTransactionReceipt.mockResolvedValue({ status: "success", from: WALLET, blockNumber: 10n, blockHash: BLOCK, logs: [] });
+  rpc.getTransactionReceipt.mockResolvedValue({ status: "success", from: WALLET, blockNumber: 10n, blockHash: BLOCK, logs: [swapLog(SWAP)] });
 });
 
 test.each([["swap", "first-swap", 125], ["stake", "stake-umbrella", 200]])("a mined %s earns its quest before it is final, once", async (kind, questId, points) => {
@@ -78,23 +82,36 @@ test("another wallet's transaction and a reverted one earn nothing", async () =>
   expect(await reverted.totals()).toBeNull();
 });
 
-// Anyone can send the fee wallet a token and name the transaction "borrow": only an action of the app earns points.
-test("a fee paid by an action of the app earns points, a bare transfer to the fee wallet earns none", async () => {
+// The swap router also moves tokens without swapping: only a pool it called makes the transaction a swap.
+test("a call to the swap router that swaps nothing earns no swap quest", async () => {
+  rpc.getTransaction.mockResolvedValue(CALLS.swap);
+  for (const logs of [[], [swapLog(ACTION)]]) {
+    rpc.getTransactionReceipt.mockResolvedValue({ status: "success", from: WALLET, to: SWAP, blockNumber: 10n, blockHash: BLOCK, logs });
+    const { t, totals } = await submitted("swap");
+    await t.action(internal.intents.track, { chainId: 1 });
+    expect(await totals()).toBeNull();
+  }
+});
+
+// Anyone can send the fee wallet a token, through any contract: only a fee an Avana router states earns points.
+test("a fee an Avana router states earns points, and tokens sent to the fee wallet earn none", async () => {
   const FEE_WALLET = `0x${"f".repeat(40)}`;
-  const pad = (a: string) => `0x${"0".repeat(24)}${a.slice(2)}`;
-  const logs = [{ address: fixtureHubAsset.underlying, topics: [TRANSFER_TOPIC, pad(WALLET), pad(FEE_WALLET)], data: `0x${(12_500_000n).toString(16).padStart(64, "0")}` }];
-  const pointsFor = async (to: string) => {
+  const amount = (12_500_000n).toString(16).padStart(64, "0");
+  const token = fixtureHubAsset.underlying;
+  const stated = (router: string) => ({ address: router, topics: [FEE_PAID_TOPIC, pad(WALLET), `0x${"0".repeat(64)}`, pad(token)], data: `0x${amount}${pad(FEE_WALLET).slice(2)}` });
+  const sent = { address: token, topics: [toEventSelector("event Transfer(address indexed from, address indexed to, uint256 value)"), pad(WALLET), pad(FEE_WALLET)], data: `0x${amount}` };
+  const pointsFor = async (kind: string, to: string, logs: unknown[]) => {
     rpc.getTransactionReceipt.mockResolvedValue({ status: "success", from: WALLET, to, blockNumber: 10n, blockHash: BLOCK, logs });
     rpc.getTransaction.mockResolvedValue({ to, input: "0x" });
-    const { t } = await submitted("borrow");
+    const { t } = await submitted(kind);
     await t.run(async (ctx) => {
-      const deployment = await ctx.db.query("deployments").first();
-      await ctx.db.patch(deployment!._id, { feeRecipient: FEE_WALLET });
       await ctx.db.insert("hubAssets", { ...fixtureHubAsset, chainId: 1, slug: "usdc", updatedAt: 0, decimals: 6, priceUsd8: "100000000", lendReserves: [...fixtureHubAsset.lendReserves] });
     });
     await t.action(internal.intents.track, { chainId: 1 });
     return (await t.run((ctx) => ctx.db.query("rewardTotals").collect())).reduce((sum, row) => sum + (row.feePoints ?? 0), 0);
   };
-  expect(await pointsFor(BORROW)).toBe(12);
-  expect(await pointsFor(fixtureHubAsset.underlying)).toBe(0);
+  expect(await pointsFor("borrow", BORROW, [sent, stated(BORROW)])).toBe(12);
+  expect(await pointsFor("borrow", token, [sent])).toBe(0);
+  expect(await pointsFor("swap", SWAP, [sent, swapLog(SWAP)])).toBe(0);
+  expect(await pointsFor("swap", SWAP, [stated(SWAP)])).toBe(0);
 });
