@@ -5,6 +5,7 @@ import {
   DEFAULT_NETWORK_MODE,
   isNetworkModeDeployed,
   isNetworkModeRolloutEnabled,
+  LAST_CHAIN_MODE_COOKIE,
   NETWORK_MODE_COOKIE,
   networkModeOfMarketSlug,
   parseNetworkMode,
@@ -23,6 +24,12 @@ export function withNetworkMode<T>(mode: NetworkModeId, read: () => Promise<T>):
   return namedMode.run(mode, read)
 }
 
+/** The mode a tab with none of its own opens on, by the head script's rule (`networkModeBootstrapScript`, `first`). */
+function newTabMode(lastChainMode: string | undefined): NetworkModeId {
+  const last = parseNetworkMode(lastChainMode)
+  return last && isNetworkModeDeployed(last) ? last : DEFAULT_NETWORK_MODE
+}
+
 /**
  * The mode of the tab that sent this request, from the session cookie the tab keeps current (or the mode a route
  * named, `withNetworkMode`). Null when the rollout flag is off (the build's chain list applies as before).
@@ -33,7 +40,7 @@ export async function readNetworkMode(): Promise<NetworkModeId | null> {
   if (named) return named
   try {
     const jar = await cookies()
-    return parseNetworkMode(jar.get(NETWORK_MODE_COOKIE)?.value) ?? DEFAULT_NETWORK_MODE
+    return parseNetworkMode(jar.get(NETWORK_MODE_COOKIE)?.value) ?? newTabMode(jar.get(LAST_CHAIN_MODE_COOKIE)?.value)
   } catch {
     // Outside a request (build-time prerender): the default mode.
     return DEFAULT_NETWORK_MODE

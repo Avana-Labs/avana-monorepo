@@ -4,6 +4,8 @@ import { createContext, createElement, useContext, useEffect, useLayoutEffect, u
 import {
   isNetworkModeDeployed,
   isNetworkModeRolloutEnabled,
+  LAST_CHAIN_MODE_COOKIE,
+  LAST_CHAIN_MODE_COOKIE_SECONDS,
   LAST_CHAIN_MODE_STORAGE_KEY,
   NETWORK_MODE_COOKIE,
   NETWORK_MODE_STORAGE_KEY,
@@ -18,7 +20,9 @@ import {
 export function rememberChainMode(mode: NetworkModeId) {
   if (mode === "sandbox") return
   try {
+    if (window.localStorage.getItem(LAST_CHAIN_MODE_STORAGE_KEY) === mode) return
     window.localStorage.setItem(LAST_CHAIN_MODE_STORAGE_KEY, mode)
+    document.cookie = `${LAST_CHAIN_MODE_COOKIE}=${mode}; path=/; max-age=${LAST_CHAIN_MODE_COOKIE_SECONDS}; SameSite=Lax`
   } catch {
     // Storage blocked: new tabs open on the default.
   }

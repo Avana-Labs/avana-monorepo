@@ -52,6 +52,22 @@ describe("network mode bootstrap", () => {
     expect(replace).toHaveBeenCalledTimes(1)
   })
 
+  // Speed audit, 24 Dec: every new browser session loaded its first page twice, Sandbox and then Sepolia.
+  it("leaves the server the remembered chain mode for the next session, and nothing on a first visit", () => {
+    vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "11155111")
+    document.cookie = "avana_last_chain_mode=; max-age=0; path=/"
+    run("sandbox")
+    expect(document.cookie).not.toContain("avana_last_chain_mode")
+
+    // A browser that remembered the mode before the cookie existed gets it from its next new tab.
+    sessionStorage.clear()
+    localStorage.setItem(LAST_CHAIN_MODE_STORAGE_KEY, "ethereum-sepolia")
+    run("ethereum-sepolia")
+    expect(document.cookie).toContain("avana_last_chain_mode=ethereum-sepolia")
+    expect(replace).not.toHaveBeenCalled()
+    document.cookie = "avana_last_chain_mode=; max-age=0; path=/"
+  })
+
   it("never remembers Sandbox, and ignores a remembered mode this build does not list", () => {
     rememberChainMode("sandbox")
     expect(localStorage.getItem(LAST_CHAIN_MODE_STORAGE_KEY)).toBeNull()

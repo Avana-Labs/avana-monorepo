@@ -92,6 +92,18 @@ describe("network switch", () => {
     expect(switchTo).toHaveBeenCalledWith("ethereum-sepolia")
   })
 
+  it("is one Tab stop: the arrows move between the two networks", () => {
+    render(inMode("sandbox", <NetworkModeSwitch />))
+    const [sandbox, sepolia] = screen.getAllByRole("radio")
+    expect([sandbox!.tabIndex, sepolia!.tabIndex]).toEqual([0, -1])
+    sandbox!.focus()
+    fireEvent.keyDown(sandbox!, { key: "ArrowRight" })
+    expect(sepolia).toHaveFocus()
+    fireEvent.keyDown(sepolia!, { key: "ArrowRight" })
+    expect(sandbox).toHaveFocus()
+    expect(switchTo).not.toHaveBeenCalled()
+  })
+
   // H14: the black active block looked heavy. The track takes the search field's grey, the active tab a raised pill.
   it("fills the active tab with an Avana-cyan pill and white text on the search field's round grey track", () => {
     render(inMode("ethereum-sepolia", <NetworkModeSwitch />))

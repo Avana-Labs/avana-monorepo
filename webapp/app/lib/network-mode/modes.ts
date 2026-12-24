@@ -30,6 +30,12 @@ export const NETWORK_MODE_COOKIE = "avana_network_mode"
 export const DEFAULT_NETWORK_MODE: NetworkModeId = "sandbox"
 /** localStorage: the chain mode an onboarded wallet last used in this browser; a new tab opens there. */
 export const LAST_CHAIN_MODE_STORAGE_KEY = "avana.network-mode.last-chain"
+/**
+ * The same mode for the server: a year's copy of `LAST_CHAIN_MODE_STORAGE_KEY`. The tab's own cookie ends with the
+ * browser session, so without it the first page of the next visit was rendered in Sandbox and then loaded again.
+ */
+export const LAST_CHAIN_MODE_COOKIE = "avana_last_chain_mode"
+export const LAST_CHAIN_MODE_COOKIE_SECONDS = 31_536_000
 
 export const ETHEREUM_SEPOLIA_CHAIN_ID = 11155111
 export const BASE_SEPOLIA_CHAIN_ID = 84532
