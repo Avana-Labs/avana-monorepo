@@ -3,9 +3,9 @@
 import { PHONE_PAGE_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { useMemo } from "react"
 import { useRouter } from "next/navigation"
-import { withOwnDeposits } from "@/app/lib/lend-system/own-deposits"
+import { withLendRates, withOwnDeposits } from "@/app/lib/lend-system/own-deposits"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
-import { useSandboxOwnDeposits } from "@/app/lib/sandbox-mode/sandbox-own-deposits"
+import { useSandboxLendRates, useSandboxOwnDeposits } from "@/app/lib/sandbox-mode/sandbox-own-deposits"
 import type { LendPageData } from "@/app/lib/data/providers/lend"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -20,8 +20,11 @@ export function LendClient({ pageData }: { pageData: LendPageData }) {
   // Sandbox #24: the Sandbox's market totals are the server's fixed snapshot; the tab's own simulated deposits are
   // added on top, so a deposit moves its row and Hub deposits. A chain's totals already hold the wallet's deposits.
   // The engine's own figure, as the market's page reads it: the two pages state the same numbers.
-  const own = useSandboxOwnDeposits(useIsSandbox())
-  const shown = useMemo(() => withOwnDeposits(pageData, own), [own, pageData])
+  const sandbox = useIsSandbox()
+  const own = useSandboxOwnDeposits(sandbox)
+  // The rates too (X54): the tab's market list, which the visitor's own actions move, as Portfolio and the forms read.
+  const rates = useSandboxLendRates(sandbox)
+  const shown = useMemo(() => withLendRates(withOwnDeposits(pageData, own), rates), [own, pageData, rates])
   const { markets, assetGroups, featuredGho } = shown
 
   // Token prices come from the global TokenPricesProvider in ProductRuntimeProviders (seeded

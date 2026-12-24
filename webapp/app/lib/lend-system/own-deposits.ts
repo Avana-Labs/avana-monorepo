@@ -1,9 +1,11 @@
-import { formatCompactUsd } from "@/app/lib/borrow-market-rows"
+import { formatCompactUsd, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import type { Series } from "@/app/lib/borrow-detail"
 import { formatChartValue, type ChartFeed } from "@/app/components/charts"
 import type { LendPageData } from "@/app/lib/data/providers/lend/types"
 import type { LendMarketDetail } from "@/app/lib/lend-detail/types"
 import { formatPercent } from "@/app/lib/format"
+import { alignRiskSupplyApyMetric, withBaseDepositApy } from "@/app/lib/lend-detail/detail-base"
+import { earnMarketApyFigures } from "./earn-apy"
 import { formatTokenQuantity } from "./read-model"
 
 /** A deposit of the visitor's own, in its market's tokens. */
@@ -167,4 +169,77 @@ export function withOwnDepositDetail(detail: LendMarketDetail, amount: number, p
       utilization: withLatest(detail.supplyBorrow.utilization, utilizationPct),
     },
   }
+}
+
+/** A Lend market's rate as a session holds it (`market-hydration`): fractions, the premium's part inside `supplyApy`. */
+export type LendRate = { supplyApy: number; riskPremiumApy?: number }
+
+/**
+ * The Lend rows of a market list (`markets.listMarketSnapshots`) by market id, converted as the sessions convert them
+ * (`mergeConvexLendSnapshots`), so a figure built from either is the same number.
+ */
+export function lendRatesOf(
+  rows: ReadonlyArray<{ scope?: string; slug?: string; supplyApyPct?: number; riskPremiumApyPct?: number }>,
+): ReadonlyMap<string, LendRate> {
+  const rates = new Map<string, LendRate>()
+  for (const row of rows) {
+    if (row.scope !== "lend" || !row.slug || typeof row.supplyApyPct !== "number" || !Number.isFinite(row.supplyApyPct)) continue
+    const premium = row.riskPremiumApyPct
+    rates.set(row.slug.toLowerCase(), {
+      supplyApy: row.supplyApyPct / 100,
+      ...(typeof premium === "number" && Number.isFinite(premium) ? { riskPremiumApy: premium / 100 } : {}),
+    })
+  }
+  return rates
+}
+
+/**
+ * The Earn list at the tab's own rates (X54): each row's headline and green "+X%" from `earnMarketApyFigures`, the one
+ * function Portfolio's Earn tab and the deposit form use, on the same market row. Rows without a rate stay as served.
+ */
+export function withLendRates(page: LendPageData, rates: ReadonlyMap<string, LendRate>): LendPageData {
+  if (rates.size === 0) return page
+  const assetGroups = page.assetGroups.map((group) => ({
+    ...group,
+    rows: group.rows.map((plain) => {
+      const row = plain as Row & { supplyApyLabel?: string; supplyApyValue?: number; riskPremiumApyPct?: number }
+      const rate = row.marketId ? rates.get(row.marketId.toLowerCase()) : undefined
+      if (!rate || row.supplyApyLabel?.includes("Illiquid")) return plain
+      const figures = earnMarketApyFigures(rate)
+      const baseApy = figures.baseApyPct / 100
+      const { riskPremiumApyPct: _served, ...rest } = row
+      return {
+        ...rest,
+        supplyApyLabel: formatPercent(baseApy * 100),
+        supplyApyValue: baseApy,
+        ...(rate.riskPremiumApy != null ? { riskPremiumApyPct: figures.premiumApyPct } : {}),
+      }
+    }),
+  }))
+  const gho = page.featuredGho
+  const ghoRate = gho ? rates.get(gho.marketId.toLowerCase()) : undefined
+  const featuredGho =
+    gho && ghoRate
+      ? (() => {
+          const figures = earnMarketApyFigures(ghoRate)
+          const { riskPremiumApyPct: _served, ...rest } = gho
+          return { ...rest, supplyApyPct: figures.baseApyPct, ...(figures.premiumApyPct > 0 ? { riskPremiumApyPct: figures.premiumApyPct } : {}) }
+        })()
+      : gho
+  return { ...page, assetGroups, ...(featuredGho !== undefined ? { featuredGho } : {}) }
+}
+
+/** A market's Earn page at the tab's own rate (X54): Key Statistics' Deposit APY and its "+X%", and the risk card's. */
+export function withLendRateDetail(detail: LendMarketDetail, rate: LendRate | undefined): LendMarketDetail {
+  if (!rate) return detail
+  const row = { ...detail.row, supplyApy: rate.supplyApy, totalApy: rate.supplyApy + detail.row.rewardsApy }
+  if (rate.riskPremiumApy != null) row.riskPremiumApy = rate.riskPremiumApy
+  else delete row.riskPremiumApy
+  const premium = riskPremiumLabel(earnMarketApyFigures(row).premiumApyPct)
+  const quickStats = withBaseDepositApy(detail.quickStats, row).map((stat) => {
+    if (stat.id !== "supplyApy") return stat
+    const { riskPremiumLabel: _served, ...rest } = stat
+    return premium ? { ...rest, riskPremiumLabel: premium } : rest
+  })
+  return { ...detail, row, quickStats, risk: alignRiskSupplyApyMetric(detail.risk, quickStats) }
 }

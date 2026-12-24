@@ -23,8 +23,8 @@ import {
 } from "@/app/components/detail-page-primitives"
 import { DetailOracle } from "@/app/components/detail-page/detail-market-insights"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
-import { withOwnDepositDetail } from "@/app/lib/lend-system/own-deposits"
-import { useSandboxOwnDeposits } from "@/app/lib/sandbox-mode/sandbox-own-deposits"
+import { withLendRateDetail, withOwnDepositDetail } from "@/app/lib/lend-system/own-deposits"
+import { useSandboxLendRates, useSandboxOwnDeposits } from "@/app/lib/sandbox-mode/sandbox-own-deposits"
 import { mainnetFeedFor } from "@/app/lib/sandbox-mode/oracle"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
@@ -77,7 +77,12 @@ export function LendMarketDetailClient({ detail: served }: Props) {
   // formatted Price stat would hand the oracle section a rounded figure).
   const priceFor = useCanonicalPriceFor()
   const livePriceUsd = priceFor(served.hero.symbol)
-  const detail = React.useMemo(() => withOwnDepositDetail(served, ownDeposit, livePriceUsd), [livePriceUsd, ownDeposit, served])
+  // Its Deposit APY at the tab's own rate, as the Earn list and Portfolio state it (X54).
+  const rate = useSandboxLendRates(isSandbox).get(marketId.toLowerCase())
+  const detail = React.useMemo(
+    () => withLendRateDetail(withOwnDepositDetail(served, ownDeposit, livePriceUsd), rate),
+    [livePriceUsd, ownDeposit, rate, served],
+  )
   const offChainPrice = isSandbox && mainnetFeedFor(detail.hero.symbol, detail.hero.chain).source === "sandbox"
   const priceUsd = React.useMemo(() => {
     if (livePriceUsd !== undefined && Number.isFinite(livePriceUsd) && livePriceUsd > 0) return livePriceUsd
