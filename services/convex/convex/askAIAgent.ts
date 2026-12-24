@@ -122,6 +122,8 @@ export function offeredRequest(reply: string): { ask: ActionAsk; words: string }
 }
 /** How often a running turn tells its watchdog it is still answering (well inside the watchdog's 90 s). */
 export const ASK_AI_PROGRESS_INTERVAL_MS = 15_000
+/** How often a turn with no word out yet asks whether it was stopped, so a Stop ends the paid call at once. */
+export const ASK_AI_STOP_CHECK_MS = 500
 const openai = createOpenAI({ apiKey: process.env.OPENAI_API_KEY })
 
 // Model tiers: fast serves greetings, prices, pools and education; reasoning is reserved for
@@ -892,6 +894,19 @@ const turnRun = {
           .catch(() => undefined),
       )
     }
+    // Until its first word nothing else tells the run it was stopped (from then on the stream's own writes do): the model
+    // kept thinking, at our cost, up to 15 s after a Stop. A failed check changes nothing; the next follows.
+    let watching = true
+    const watchStop = async () => {
+      while (watching && !stopped.signal.aborted) {
+        await new Promise((resolve) => setTimeout(resolve, ASK_AI_STOP_CHECK_MS))
+        if (!watching) return
+        const current = await ctx
+          .runQuery(internal.askAI.turnIsRunning, { turnId: turn.turnId, budgetReservationId: turn.budgetReservationId, attempt: turn.attempt })
+          .catch(() => true)
+        if (!current) stopped.abort("stopped")
+      }
+    }
     // Without the model key the stream aborts inside the agent before this action's catch runs, which left the
     // turn "running" until the 90 s timeout. Fail it at once with the not-configured code instead.
     if (!process.env.OPENAI_API_KEY) {
@@ -904,6 +919,7 @@ const turnRun = {
       })
       return null
     }
+    void watchStop()
     const aaveTool = route.tools.find(isAaveModelTool)
     const turnTools = {
       web_search: ASK_AI_TOOLS.web_search,
@@ -1554,7 +1570,8 @@ const turnRun = {
             : {}),
           instructions: turnInstructions,
           // Every streamed word, tool call and result is a sign of life (sent at most every 15 s).
-          onChunk: () => {
+          onChunk: ({ chunk }) => {
+            if (chunk.type === "text-delta") watching = false
             // The first asks at once: a Stop between the check above and the stream's own row found nothing to abort.
             markProgress(firstChunk)
             firstChunk = false
@@ -1780,6 +1797,7 @@ const turnRun = {
           prompt: emptyAnswerRetryPrompt(turn.prompt, reads),
           maxOutputTokens: ASK_AI_CONFIG.maxOutputTokens,
           maxRetries: 0,
+          abortSignal: stopped.signal,
           providerOptions: { openai: { ...askAIRequestPolicy(process.env, "fast"), ...askAIPromptCache("one call") } },
         })
         usage.inputTokens += retried.usage.inputTokens ?? 0
@@ -1887,6 +1905,7 @@ const turnRun = {
       // ...but only surface a sanitized, typed ConvexError to the client.
       throw toClientAskAIError(error)
     } finally {
+      watching = false
       await progressSent
       // A stopped run's tokens were still spent (settling twice changes nothing).
       if (stopped.signal.aborted) await settleBudget().catch(() => undefined)

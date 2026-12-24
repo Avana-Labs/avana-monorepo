@@ -1392,8 +1392,11 @@ export default defineSchema({
     failedStep: v.optional(v.string()),
     /** The last "Get gas" refill (faucetGrants.reclaim): one a day per wallet and chain. */
     gasRefilledAt: v.optional(v.number()),
+    /** Salted hash of the network the wallet's first grant was asked from (faucetGrants.claim); never the IP. */
+    networkHash: v.optional(v.string()),
   })
     .index("by_wallet", ["wallet", "chainId"])
+    .index("by_network", ["networkHash"])
     .index("by_chain_status", ["chainId", "status"]),
 
   /**
@@ -1494,10 +1497,11 @@ export default defineSchema({
    */
   askAIBotGuard: defineTable({
     key: v.string(),
-    recent: v.array(v.object({ at: v.number(), text: v.optional(v.string()) })),
+    /** `seconds`: a voice row's recordings (`v:` keys), how long each was. */
+    recent: v.array(v.object({ at: v.number(), text: v.optional(v.string()), seconds: v.optional(v.number()) })),
     pausedUntil: v.optional(v.number()),
     pausedAt: v.optional(v.number()),
-    pauseReason: v.optional(v.union(v.literal("burst"), v.literal("repeat"), v.literal("network"))),
+    pauseReason: v.optional(v.union(v.literal("burst"), v.literal("repeat"), v.literal("network"), v.literal("voice"), v.literal("stops"))),
     /** A network pause covers the guest sessions minted from it at or after this time (0: all of them). */
     pauseCoversMintsFrom: v.optional(v.number()),
     updatedAt: v.number(),

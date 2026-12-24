@@ -33,6 +33,8 @@ import { claimGuestShares, stopSharesOf } from "./lib/askAI/chatShares"
 import {
   assertAskAINotPaused,
   askAIPausedUntil,
+  recordAskAIEarlyStop,
+  recordAskAIVoice,
   deviceHashOf,
   guestDeviceKey,
   networkHashOf,
@@ -705,6 +707,16 @@ export const voiceSession = internalQuery({
   },
 })
 
+/** Counts a recording of the caller's for the bot guard (lib/askAI/botGuard.ts recordAskAIVoice); false once paused. */
+export const recordVoice = internalMutation({
+  args: { seconds: v.optional(v.number()) },
+  handler: async (ctx, { seconds }): Promise<{ ok: boolean }> => {
+    const identity = await getSessionIdentity(ctx).catch(() => null)
+    if (!identity?.subject) return { ok: false }
+    return { ok: await recordAskAIVoice(ctx, identity.subject, seconds) }
+  },
+})
+
 // Called by the pre-auth /api/ask-ai/session route (server secret required) for each NEW guest session: files the
 // session under its network's salted hash (never the IP) for the bot guard (lib/askAI/botGuard.ts). It never refuses
 // a session: there is no per-IP limit (Josue, 23 Dec 2026), and BotID screens bots at the route. Always `ok: true`
@@ -1054,6 +1066,15 @@ export const touchRunningTurn = internalMutation({
   },
 })
 
+/** Whether the run may go on (isCurrentRun), read often while it has no word out: a Stop then ends its model call. */
+export const turnIsRunning = internalQuery({
+  args: { turnId: v.id("askAITurns"), budgetReservationId: v.optional(v.id("askAIBudgetReservations")), attempt: v.optional(v.number()) },
+  handler: async (ctx, { turnId, ...run }) => {
+    const turn = await ctx.db.get(turnId)
+    return turn !== null && isCurrentRun(turn, run)
+  },
+})
+
 async function scheduleNextQueuedTurn(ctx: MutationCtx, threadId: string) {
   const next = await ctx.db
     .query("askAITurns")
@@ -1246,7 +1267,10 @@ export const cancelRunningTurn = mutation({
     await ctx.db.patch(running._id, { status: "cancelled", timeoutOutcome: "cancelled", ...(answered ? {} : { refundedAttempt: running.attempt }), updatedAt: Date.now() })
     // Stopped before its first word, the message is given back (QA: Stop took 20 → 19). Once words arrived it counts:
     // a script read each answer, stopped it and never used up its day.
-    if (!answered) await refundAskAIMessage(ctx, running.ownerSubject)
+    if (!answered) {
+      await refundAskAIMessage(ctx, running.ownerSubject)
+      await recordAskAIEarlyStop(ctx, running.ownerSubject)
+    }
     await scheduleNextQueuedTurn(ctx, threadId)
     return true
   },

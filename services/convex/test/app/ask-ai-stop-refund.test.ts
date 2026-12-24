@@ -10,6 +10,8 @@ import { convexTest } from "convex-test"
 import { expect, test } from "vitest"
 import { api, components, internal } from "../../convex/_generated/api"
 import schema from "../../convex/schema"
+import { askAIPausedUntil, recordAskAIEarlyStop } from "../../convex/lib/askAI/botGuard"
+import { ASK_AI_CONFIG } from "../../convex/lib/askAI/config"
 
 const modules = import.meta.glob("../../convex/**/*.*s")
 const SUBJECT = "ask-guest:stop"
@@ -124,4 +126,28 @@ test("a chat reads its own streams only, whatever stream id it is asked for", as
     who.query(api.askAI.messages, { threadId: chat, paginationOpts: { cursor: null, numItems: 5 }, streamArgs: { kind: "deltas", cursors: [{ streamId, cursor: 0 }] } })
   expect(JSON.stringify(await read(owner, threadId))).not.toContain("Private")
   expect(JSON.stringify(await read(other, theirs))).toContain("Private")
+})
+
+// Josue, 24 Dec: Stop must stop the spending too. The run asks this twice a second until its first word.
+test("a run learns within one question that it was stopped, replaced, or may go on", async () => {
+  const { t, owner, turnId, stop } = await runningTurn()
+  const running = (attempt: number) => t.query(internal.askAI.turnIsRunning, { turnId, attempt })
+  expect(await running(1)).toBe(true)
+  await stop()
+  expect(await running(1)).toBe(false)
+  await owner.mutation(api.askAI.retryFailedTurn, { turnId })
+  await t.mutation(internal.askAI.claimQueuedTurn, { turnId })
+  expect([await running(1), await running(2)]).toEqual([false, true])
+})
+
+test("only a script's number of early stops pauses, never a person's day of them", async () => {
+  const { t } = await runningTurn()
+  const { earlyStops, earlyStopWindowMs } = ASK_AI_CONFIG.limits.botGuard
+  const start = Date.now()
+  const paused = (subject: string, at: number) => t.run((ctx) => askAIPausedUntil(ctx, subject, at))
+  const gap = Math.ceil(earlyStopWindowMs / (earlyStops - 2))
+  for (let i = 0; i < 50; i++) await t.run((ctx) => recordAskAIEarlyStop(ctx, "ask-guest:person", start + i * gap))
+  expect(await paused("ask-guest:person", start + 50 * gap)).toBeNull()
+  for (let i = 0; i < earlyStops; i++) await t.run((ctx) => recordAskAIEarlyStop(ctx, "ask-guest:script", start + i * 1_000))
+  expect(await paused("ask-guest:script", start + earlyStops * 1_000)).not.toBeNull()
 })

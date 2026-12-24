@@ -66,6 +66,14 @@ export const ASK_AI_CONFIG = {
       // Every guest session minted from one network (its hashed IP) together: 200 inside 2 minutes. A mobile carrier
       // can put hundreds of real people behind one IP, so this sits far above a busy shared network.
       networkBurstMessages: 200,
+      // Voice has no cap (Josue, 23 Dec); only recordings arriving faster than a person speaks pause (24 Dec): 20
+      // inside 2 minutes, or half again more speech inside 10 minutes than 10 minutes hold.
+      voiceBurstRecordings: 20,
+      voiceWindowMs: 10 * 60 * 1_000,
+      voiceSpeechPerWindow: 1.5,
+      // Stops before the first word, each of which gives its message back: 20 inside an hour is a script's.
+      earlyStops: 20,
+      earlyStopWindowMs: 60 * 60 * 1_000,
       pauseMs: 3 * 60 * 60 * 1_000,
     },
   },

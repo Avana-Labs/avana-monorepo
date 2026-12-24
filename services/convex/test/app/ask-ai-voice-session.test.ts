@@ -6,6 +6,9 @@ import { convexTest } from "convex-test"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { api } from "../../convex/_generated/api"
 import schema from "../../convex/schema"
+import { spokenSeconds } from "../../convex/askAIVoice"
+import { ASK_AI_PAUSED_MESSAGE, recordAskAIVoice } from "../../convex/lib/askAI/botGuard"
+import { ASK_AI_CONFIG } from "../../convex/lib/askAI/config"
 
 const modules = import.meta.glob("../../convex/**/*.*s")
 const WALLET = "0x1111111111111111111111111111111111111111"
@@ -75,5 +78,49 @@ describe("Ask AI voice needs the session a message needs", () => {
       }),
     )
     await expect(t.withIdentity({ subject: "ask-guest:paused" }).action(api.askAIVoice.transcribe, AUDIO)).resolves.toEqual(SIGNED_OUT)
+  })
+})
+
+// Josue, 24 Dec: voice keeps no cap for people; only recordings faster than a person speaks pause Ask AI.
+describe("Ask AI voice pauses scripts only", () => {
+  const GUARD = ASK_AI_CONFIG.limits.botGuard
+  const SUBJECT = "ask-guest:talker"
+
+  test("a person who talks for an hour, one recording after another, is never paused", async () => {
+    const t = voiceTest()
+    const start = Date.now()
+    for (let i = 0; i < 180; i++) {
+      const at = start + i * 20_000
+      expect(await t.run((ctx) => recordAskAIVoice(ctx, SUBJECT, undefined, at))).toBe(true)
+      expect(await t.run((ctx) => recordAskAIVoice(ctx, SUBJECT, 18, at + 19_000))).toBe(true)
+    }
+  })
+
+  test("recordings at a script's pace pause, and so does more speech than the time holds", async () => {
+    const t = voiceTest()
+    const now = Date.now()
+    const answers = []
+    for (let i = 0; i < GUARD.voiceBurstRecordings; i++) answers.push(await t.run((ctx) => recordAskAIVoice(ctx, SUBJECT, undefined, now + i * 1_000)))
+    expect(answers.indexOf(false)).toBe(GUARD.voiceBurstRecordings - 1)
+    const spoken = (GUARD.voiceWindowMs / 1_000) * GUARD.voiceSpeechPerWindow
+    expect(await t.run((ctx) => recordAskAIVoice(ctx, "ask-guest:long", spoken, now))).toBe(true)
+    expect(await t.run((ctx) => recordAskAIVoice(ctx, "ask-guest:long", 1, now + 1))).toBe(false)
+  })
+
+  test("a paused script's next recording is never sent to OpenAI", async () => {
+    process.env.OPENAI_API_KEY = "test"
+    const send = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({ text: "hello", usage: { seconds: 2 } }))
+    const owner = voiceTest().withIdentity({ subject: SUBJECT })
+    const answers = []
+    for (let i = 0; i < GUARD.voiceBurstRecordings + 3; i++) answers.push(await owner.action(api.askAIVoice.transcribe, AUDIO))
+    expect(answers[0]).toEqual({ text: "hello" })
+    expect(send).toHaveBeenCalledTimes(GUARD.voiceBurstRecordings - 1)
+    expect(answers[GUARD.voiceBurstRecordings - 1]).toEqual({ error: ASK_AI_PAUSED_MESSAGE })
+  })
+
+  test("reads how long a recording was from either kind of bill", () => {
+    expect(spokenSeconds({ seconds: 12 })).toBe(12)
+    expect(spokenSeconds({ input_token_details: { audio_tokens: 200 } })).toBe(10)
+    for (const none of [undefined, null, {}, { seconds: -1 }, { seconds: Number.NaN }]) expect(spokenSeconds(none)).toBe(0)
   })
 })
