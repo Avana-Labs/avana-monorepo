@@ -6,7 +6,7 @@ import { aaveChainsFrom, aaveChainsNamed, normalizeAaveMarkets } from "../../con
 import { actionAskInClauses } from "../../convex/lib/askAI/actionIntent"
 import { classifyAskAIDomain, isNonEnglishPrompt, routeAskAITurn } from "../../convex/lib/askAI/domainGate"
 import { ASK_AI_AGENT_INSTRUCTIONS } from "../../convex/lib/askAI/agentInstructions"
-import { localTimeLabel, pageMarketsAnswer, sandboxMarkets, type SandboxSnapshot } from "../../convex/lib/askAI/sandboxSnapshot"
+import { activityTimeNote, localTimeLabel, pageMarketsAnswer, userTimeNote, sandboxMarkets, type SandboxSnapshot } from "../../convex/lib/askAI/sandboxSnapshot"
 import {
   answersWithoutCard,
   compactPortfolioContext,
@@ -176,6 +176,17 @@ describe("13: figures and words as the app writes them", () => {
   it("gives times in the asker's zone, never UTC", () => {
     expect(localTimeLabel("2026-12-23T06:27:00.000Z", "America/New_York")).toBe("Dec 23, 2026, 1:27 AM")
     expect(localTimeLabel("2026-12-23T06:27:00.000Z")).toBe("Dec 23, 2026, 6:27 AM UTC")
+  })
+  it("tells the model the asker's zone and clock, and lets it convert (24 Dec: 'Time in Congo')", () => {
+    const note = userTimeNote("America/New_York", Date.parse("2026-12-24T02:17:00.000Z"))!
+    expect(note).toContain("America/New_York")
+    expect(note).toContain("Dec 23, 2026, 9:17 PM")
+    expect(note).toMatch(/convert to it/)
+    expect(userTimeNote(undefined, Date.parse("2026-12-24T02:17:00.000Z"))).toContain("Dec 24, 2026, 2:17 AM UTC")
+    expect(userTimeNote("Not/AZone", 0)).toContain("not known")
+    expect(activityTimeNote("America/New_York")).toContain("convert from America/New_York")
+    expect(activityTimeNote()).toContain("convert from UTC")
+    expect(activityTimeNote("Not/AZone")).toContain("in UTC")
   })
   it("says deposit, never supply or lend, in what the model is told", () => {
     expect(ASK_AI_AGENT_INSTRUCTIONS).not.toMatch(/\byou can lend\b|\(lend, withdraw|swap tokens on this network, lend\b/)

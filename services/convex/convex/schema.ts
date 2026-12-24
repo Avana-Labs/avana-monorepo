@@ -1531,6 +1531,8 @@ export default defineSchema({
     memory: v.optional(v.boolean()),
     /** Files sent with the question (checked in askAI.enqueueTurn); the model sees them on this turn only. */
     imageStorageIds: v.optional(v.array(v.id("_storage"))),
+    /** The asker's IANA time zone, from their browser; Ask AI answers times in it. */
+    timeZone: v.optional(v.string()),
     /** Why a failed turn failed, when the reason is a server setting the asker should hear about (no model key). */
     failureCode: v.optional(v.literal("ASK_AI_NOT_CONFIGURED")),
     status: v.union(

@@ -58,6 +58,7 @@ import { portfolioCardFor } from "@/convex/lib/askAI/cardPolicy"
 import type { SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
 import {
   SandboxPortfolioSnapshotSource,
+  askerTimeZone,
   positionsStillLoading,
   snapshotBeforeMarkets,
   snapshotForOlderBackend,
@@ -1382,6 +1383,11 @@ export function AskAIPageClient({
         // Sent first; a backend from before the field gets the same turn without them.
         const pageMarkets = sandbox ? [] : await chainMarketRows(prompt, CHAIN_MARKET_READS).catch(() => [])
         if (pageMarkets.length) attempts.unshift({ ...attempts[0]!, pageMarkets })
+        // The asker's zone rides on every question, a Sepolia guest's too, so Ask AI answers times in it and converts
+        // when asked (24 Dec: "Time in Congo" got "I don't have the source timezone"). A backend from before it gets
+        // the same turn without.
+        const timeZone = askerTimeZone()
+        if (timeZone) attempts.unshift({ ...attempts[0]!, timeZone })
         let queued: Awaited<ReturnType<typeof enqueueTurn>> | undefined
         for (const [index, args] of attempts.entries()) {
           try {

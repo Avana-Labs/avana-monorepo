@@ -67,6 +67,27 @@ describe("Ask AI generated-turn lifecycle", () => {
     expect(claims.filter((claim) => claim === null)).toHaveLength(1)
   })
 
+  test("carries the asker's time zone to the model, and drops one that is not a zone", async () => {
+    const t = askAITest()
+    const owner = t.withIdentity({ subject: "ask-guest:zone-owner" })
+    const thread = await owner.mutation(api.askAI.create, {})
+    const turn = await owner.mutation(api.askAI.enqueueTurn, {
+      threadId: thread.threadId,
+      prompt: "What time is it in Congo?",
+      clientRequestId: "zone-turn",
+      timeZone: "America/New_York",
+    })
+    await expect(t.mutation(internal.askAI.claimQueuedTurn, { turnId: turn.turnId })).resolves.toMatchObject({ timeZone: "America/New_York" })
+    const bogus = await owner.mutation(api.askAI.enqueueTurn, {
+      threadId: thread.threadId,
+      prompt: "And now?",
+      clientRequestId: "zone-bogus",
+      timeZone: "Not/AZone",
+    })
+    const stored = await t.run((ctx) => ctx.db.get(bogus.turnId))
+    expect(stored?.timeZone).toBeUndefined()
+  })
+
   test("fails a stale running turn and ignores a late completion", async () => {
     const t = askAITest()
     const owner = t.withIdentity({ subject: "ask-guest:timeout-owner" })

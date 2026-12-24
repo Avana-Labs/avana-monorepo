@@ -23,7 +23,7 @@ import {
   positionsLoadingAnswer,
   positionsStillLoading,
   localTimeLabel,
-  ACTIVITY_TIME_NOTE,
+  activityTimeNote,
   MARKET_ROWS_MAX,
   type SandboxSnapshot,
 } from "./lib/askAI/sandboxSnapshot"
@@ -143,7 +143,7 @@ export const activityForTurn = internalQuery({
     // Times as the user's app shows them, in their own zone (23 Dec review: "6:27 AM UTC" where the app read 1:27 AM).
     return {
       dataSource: "onchain",
-      timeNote: ACTIVITY_TIME_NOTE,
+      timeNote: activityTimeNote(shot?.timeZone),
       rows: rows.map((row) => ({ ...row, at: localTimeLabel(row.at, shot?.timeZone) ?? row.at })),
     }
   },

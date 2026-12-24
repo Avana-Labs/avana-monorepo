@@ -19,7 +19,7 @@ import { components, internal } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
 import { internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
 import { ASK_AI_CONFIG, ASK_AI_IMAGE_LIMITS, baseContentType, isAskAIFileType, isAskAIImageType } from "./lib/askAI/config"
-import { assertPageMarketsBounds, assertSandboxSnapshotBounds, pageMarketsValidator, sandboxSnapshotValidator } from "./lib/askAI/sandboxSnapshot"
+import { assertPageMarketsBounds, assertSandboxSnapshotBounds, knownTimeZone, pageMarketsValidator, sandboxSnapshotValidator } from "./lib/askAI/sandboxSnapshot"
 import { priceChartWidgetValidator } from "./lib/askAI/widgets"
 import { titleFromPrompt } from "./lib/askAI/threadTitle"
 import { getAuthedWallet, getSessionIdentity, getSessionWallet } from "./walletAuth"
@@ -632,10 +632,12 @@ export const enqueueTurn = mutation({
     imageStorageIds: v.optional(v.array(v.id("_storage"))),
     /** Each file's name, in the order of imageStorageIds, for its chip in the chat. */
     imageNames: v.optional(v.array(v.string())),
+    /** The asker's IANA time zone ("America/New_York"): times are answered in it, and converted from it when asked. */
+    timeZone: v.optional(v.string()),
   },
   handler: async (
     ctx,
-    { threadId, prompt, clientRequestId, model, aaveData, sandboxSnapshot, pageMarkets, memory, imageStorageIds, imageNames },
+    { threadId, prompt, clientRequestId, model, aaveData, sandboxSnapshot, pageMarkets, memory, imageStorageIds, imageNames, timeZone },
   ) => {
     const { ownerSubject, thread } = await requireOwnedThread(ctx, threadId)
     if (thread.status !== "active") throw new Error("Thread is archived")
@@ -704,6 +706,7 @@ export const enqueueTurn = mutation({
       ...(pageMarkets?.length ? { pageMarkets } : {}),
       ...(memory ? { memory: true } : {}),
       ...(images.length ? { imageStorageIds: images.map((image) => image.storageId) } : {}),
+      ...(knownTimeZone(timeZone?.slice(0, 64)) ? { timeZone: timeZone!.slice(0, 64) } : {}),
       status: "queued",
       timeoutOutcome: "pending",
       createdAt: now,
@@ -810,6 +813,8 @@ export const claimQueuedTurn = internalMutation({
       ...(turn.memory ? { memory: true } : {}),
       // Asked in Sandbox: the chain's market rows are not the Sandbox's markets.
       ...(turn.sandboxSnapshot && turn.sandboxSnapshot.source !== "wallet" ? { sandbox: true } : {}),
+      // The asker's own zone, so "what time is it" and "that time in Congo" answer from it (24 Dec review).
+      ...(knownTimeZone(turn.timeZone ?? turn.sandboxSnapshot?.timeZone) ? { timeZone: (turn.timeZone ?? turn.sandboxSnapshot?.timeZone)! } : {}),
     }
   },
 })
