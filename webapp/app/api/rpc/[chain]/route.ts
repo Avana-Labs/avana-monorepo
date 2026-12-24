@@ -112,8 +112,8 @@ function paidBudget(): number {
 /** One visitor's share of it: one script asking for history used the whole minute and left everyone else without. */
 const PAID_CALLS_PER_VISITOR = 60
 
-/** Reads whose work the caller writes. One of these running out of time says nothing about the node. */
-const CALLER_WRITTEN = new Set(["eth_call", "eth_estimateGas", "eth_getLogs", "eth_simulateV1"])
+/** Whether the caller wrote any of the request: one with parameters that goes wrong says nothing sure about the node. */
+const callerWrote = (call: RpcRequest) => (Array.isArray(call.params) ? call.params.length > 0 : call.params != null)
 
 type RpcRequest = { jsonrpc?: string; id?: unknown; method?: unknown; params?: unknown }
 type Reply = { result?: unknown; error?: unknown }
@@ -167,10 +167,11 @@ function isExecutionError(reply: Reply): boolean {
  * The node itself is down or refusing everyone, not this one request: only that sends it to cool down. "maybe" where the
  * caller's own request can bring it about: a call of theirs that breaks the answer, or their words back in an error.
  */
-function nodeInTrouble(method: string, status: number, reply: Reply | null): boolean | "maybe" {
+function nodeInTrouble(call: RpcRequest, status: number, reply: Reply | null): boolean | "maybe" {
   if (status === 429) return true
-  if (status >= 500 || reply === null) return CALLER_WRITTEN.has(method) ? "maybe" : true
-  if (reply.error === undefined) return status === 401 || status === 403
+  const refused = status === 401 || status === 403
+  if (status >= 500 || reply === null || refused) return callerWrote(call) ? "maybe" : true
+  if (reply.error === undefined) return false
   return !isExecutionError(reply) && /rate limit|too many requests|capacity/i.test(JSON.stringify(reply.error).slice(0, 300)) && "maybe"
 }
 
@@ -185,9 +186,9 @@ function unusable(status: number, reply: Reply | null): boolean {
   return /rate limit|too many requests|capacity|exceed|limit reached|pruned|method not found|not supported|does not exist/i.test(message)
 }
 
-/** Whether a call that got no answer says the node is down: "maybe" when the caller wrote one that never ends. */
-const noAnswer = (method: string, error: unknown): true | "maybe" =>
-  (error as { name?: unknown } | null)?.name === "TimeoutError" && CALLER_WRITTEN.has(method) ? "maybe" : true
+/** Whether a call that got no answer says the node is down: "maybe" when the caller could write one that never ends. */
+const noAnswer = (call: RpcRequest, error: unknown): true | "maybe" =>
+  (error as { name?: unknown } | null)?.name === "TimeoutError" && callerWrote(call) ? "maybe" : true
 
 /**
  * Whether the node is passed over from now. One visitor's crafted calls must not do that to a node for everyone, so a
@@ -206,9 +207,9 @@ async function ask(urls: readonly string[], free: ReadonlySet<string>, call: Rpc
   const now = Date.now()
   const paidAllowed = paidMayAnswer(String(call.method))
   const open = urls.filter((u) => (cooling.get(u) ?? 0) <= now && (paidAllowed || free.has(u)))
-  // Every node that may answer this call is cooling down: try them anyway rather than fail outright.
-  const method = String(call.method)
-  for (const url of open.length > 0 ? open : urls) {
+  // The nodes cooling down come last, tried anyway rather than fail outright: one may be back, and the paid node may
+  // have spent its minute.
+  for (const url of [...open, ...urls.filter((u) => !open.includes(u))]) {
     if (!free.has(url) && (!paidAllowed || !spendPaid(visitor))) continue
     try {
       const r = await fetch(url, {
@@ -226,11 +227,11 @@ async function ask(urls: readonly string[], free: ReadonlySet<string>, call: Rpc
         cooling.delete(url)
         return reply!
       }
-      if (coolsDown(url, nodeInTrouble(method, r.status, reply), visitor)) cooling.set(url, Date.now() + NODE_COOLDOWN_MS)
+      if (coolsDown(url, nodeInTrouble(call, r.status, reply), visitor)) cooling.set(url, Date.now() + NODE_COOLDOWN_MS)
       if (reply) last = reply
     } catch (error) {
       // This node is down or slow: passed over for a while, and the next one asked.
-      if (coolsDown(url, noAnswer(method, error), visitor)) cooling.set(url, Date.now() + NODE_COOLDOWN_MS)
+      if (coolsDown(url, noAnswer(call, error), visitor)) cooling.set(url, Date.now() + NODE_COOLDOWN_MS)
     }
   }
   return last

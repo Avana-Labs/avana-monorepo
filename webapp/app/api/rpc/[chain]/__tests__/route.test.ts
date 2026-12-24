@@ -99,11 +99,11 @@ describe("browser RPC relay", () => {
     upstream.mockImplementation(async (url: string) =>
       url.startsWith("https://free.test") ? new Response("", { status: 503 }) : new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: "0x1" })),
     )
-    await POST(call({ jsonrpc: "2.0", id: 1, method: "eth_getBlockByNumber", params: ["0x1", false] }), ctx)
-    await POST(call({ jsonrpc: "2.0", id: 2, method: "eth_getBlockByNumber", params: ["0x2", false] }), ctx)
+    await POST(call({ jsonrpc: "2.0", id: 1, method: "eth_blockNumber", params: [] }), ctx)
+    await POST(call({ jsonrpc: "2.0", id: 2, method: "eth_gasPrice", params: [] }), ctx)
     expect(upstream.mock.calls.map((c) => String(c[0]))).toEqual(["https://free.test/", "https://node.test/key", "https://node.test/key"])
     vi.setSystemTime(Date.now() + 31_000)
-    await POST(call({ jsonrpc: "2.0", id: 3, method: "eth_getBlockByNumber", params: ["0x3", false] }), ctx)
+    await POST(call({ jsonrpc: "2.0", id: 3, method: "eth_chainId", params: [] }), ctx)
     expect(String(upstream.mock.calls[3][0])).toBe("https://free.test/")
   })
 
@@ -127,6 +127,7 @@ describe("browser RPC relay", () => {
   it.each([
     ["breaks the node's answer", () => new Response("not json")],
     ["never finishes its answer", () => ({ status: 200, json: () => Promise.reject(new DOMException("took too long", "TimeoutError")) }) as unknown as Response],
+    ["is refused", () => new Response("{}", { status: 403 })],
     ["makes the node fail", () => new Response("", { status: 503 })],
     ["puts its own words in an error", () => new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, error: { code: -32602, message: "invalid argument: rate limit" } }))],
   ])("one visitor whose call %s sets no node aside; a second one's does", async (_what, answer) => {
@@ -134,12 +135,25 @@ describe("browser RPC relay", () => {
     const { POST } = await import("../route")
     upstream.mockImplementation(async (url: string) => (url.startsWith("https://free.test") ? answer() : new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: "0x10" }))))
     const freeAsked = () => upstream.mock.calls.filter((c) => String(c[0]).startsWith("https://free.test")).length
-    const crafted = (n: number, ip: string) => POST(call({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ data: `0x0${n}` }, "latest"] }, ip), ctx)
+    const methods = ["eth_call", "eth_getBalance", "eth_feeHistory", "eth_getStorageAt"]
+    const crafted = (n: number, ip: string) => POST(call({ jsonrpc: "2.0", id: 1, method: methods[n % 4], params: [`0x0${n}`, "latest"] }, ip), ctx)
     for (let n = 0; n < 5; n++) await crafted(n, "6.6.6.6")
     expect(freeAsked()).toBe(5)
     await crafted(6, "7.7.7.7")
     await crafted(7, "8.8.8.8")
     expect(freeAsked()).toBe(6)
+  })
+
+  it("asks a node cooling down again once the paid node has spent its minute", async () => {
+    vi.stubEnv("RPC_PAID_CALLS_PER_MINUTE", "1")
+    const { POST } = await import("../route")
+    let down = true
+    upstream.mockImplementation(async (url: string) => (down && url.startsWith("https://free.test") ? new Response("", { status: 503 }) : new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: "0x10" }))))
+    await POST(call({ jsonrpc: "2.0", id: 1, method: "eth_blockNumber", params: [] }), ctx)
+    down = false
+    const res = await POST(call({ jsonrpc: "2.0", id: 2, method: "eth_gasPrice", params: [] }), ctx)
+    expect(await res.json()).toMatchObject({ id: 2, result: "0x10" })
+    expect(String(upstream.mock.calls.at(-1)![0])).toBe("https://free.test/")
   })
 
   it("answers a call that fails on the chain, whatever its words, and never sets the node aside for it", async () => {
