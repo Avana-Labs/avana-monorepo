@@ -238,7 +238,7 @@ describe("submitSupportRequest: visitors without a wallet", () => {
   })
 })
 
-test("signed-in wallets share an hourly cap, apart from the visitors'", async () => {
+test("past the cap signed-in wallets share, each wallet's first request of the hour is kept and its next refused", async () => {
   const t = harness()
   await t.run(async (ctx) => {
     for (let i = 0; i < MAX_SIGNED_IN_REQUESTS_PER_HOUR; i++) {
@@ -252,6 +252,9 @@ test("signed-in wallets share an hourly cap, apart from the visitors'", async ()
       })
     }
   })
-  await expect(t.withIdentity({ subject: WALLET }).mutation(api.support.submitSupportRequest, request())).rejects.toThrow()
+  const wallet = t.withIdentity({ subject: WALLET })
+  await wallet.mutation(api.support.submitSupportRequest, request())
+  await expect(wallet.mutation(api.support.submitSupportRequest, request())).rejects.toThrow()
+  // The visitors' caps are their own.
   await t.mutation(api.support.submitSupportRequest, request())
 })

@@ -43,7 +43,10 @@ export const MAX_VISITOR_REQUESTS_PER_HOUR = 5
  */
 export const MAX_ANONYMOUS_REQUESTS_PER_HOUR = 100
 
-/** Hourly cap shared by every signed-in wallet: a script with many wallets stops here. Exported for tests. */
+/**
+ * Hourly cap shared by every signed-in wallet: past it, each wallet's first request of the hour is stored without an
+ * email and its others are refused. Exported for tests.
+ */
 export const MAX_SIGNED_IN_REQUESTS_PER_HOUR = 200
 
 function clamp(value: string, max: number) {
@@ -97,6 +100,7 @@ export const submitSupportRequest = mutation({
     const assertUnder = (count: number, cap: number) => {
       if (count >= cap) throw codedError(`RATE_LIMITED: more than ${cap} support requests in the last hour.`)
     }
+    let crowded = false
     if (wallet) {
       assertUnder(recent.length, MAX_REQUESTS_PER_HOUR)
       // The hour holds at most a full cap of wallets and the two of visitors, so the read stays bounded.
@@ -104,7 +108,10 @@ export const submitSupportRequest = mutation({
         .query("supportRequests")
         .withIndex("by_created_at", (q) => q.gte("createdAt", now - HOUR_MS))
         .take(MAX_SIGNED_IN_REQUESTS_PER_HOUR + MAX_ANONYMOUS_REQUESTS_PER_HOUR * 2)
-      assertUnder(hour.filter((row) => row.wallet !== undefined).length, MAX_SIGNED_IN_REQUESTS_PER_HOUR)
+      // A script's wallets can fill the shared cap, so a wallet's first request of the hour is still kept, unmailed.
+      const signedIn = hour.filter((row) => row.wallet !== undefined).length
+      crowded = signedIn >= MAX_SIGNED_IN_REQUESTS_PER_HOUR
+      if (recent.length > 0) assertUnder(signedIn, MAX_SIGNED_IN_REQUESTS_PER_HOUR)
     } else {
       if (visitorHash) {
         assertUnder(recent.filter((row) => row.visitorHash === visitorHash).length, MAX_VISITOR_REQUESTS_PER_HOUR)
@@ -128,7 +135,9 @@ export const submitSupportRequest = mutation({
 
     // One action per request, and none at all when email is not set up. It runs after this mutation commits, so a
     // failed send never loses the stored request.
-    if (emailSettings()) {
+    if (crowded) {
+      console.warn("[support] request stored; no email: the hour's shared cap is full")
+    } else if (emailSettings()) {
       await ctx.scheduler.runAfter(0, internal.support.notifySupportRequest, fields)
     } else {
       console.warn("[support] request stored; no email: RESEND_API_KEY or SUPPORT_NOTIFY_EMAIL is not set")
