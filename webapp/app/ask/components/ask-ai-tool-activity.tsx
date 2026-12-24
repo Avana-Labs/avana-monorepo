@@ -116,7 +116,7 @@ export function AskAIToolActivity({ steps, streaming }: { steps: readonly AskAIT
         <span key={title} className="text-swap-in min-w-0 truncate">
           {title}
         </span>
-        <ChevronRight aria-hidden className={cn("size-3.5 shrink-0 transition-transform duration-200", open && "rotate-90")} />
+        <ChevronRight aria-hidden className={cn("size-3.5 shrink-0 transition-transform duration-200 rtl:-scale-x-100", open && "rotate-90 rtl:-rotate-90")} />
       </button>
       {/* Rows fold with a grid-rows transition, so the line's height moves smoothly. */}
       <div

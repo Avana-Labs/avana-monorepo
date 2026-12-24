@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Mic, MicOff, Square } from "lucide-react"
+import { LoaderCircle, Mic, MicOff, Square } from "lucide-react"
 import { api } from "@/convex/_generated/api"
 import { yesNoAnyLanguage as readYesNo } from "@/convex/lib/askAI/yesNo"
 import { askAIBackendClient } from "../ask-ai-convex-boundary"
@@ -41,9 +41,11 @@ const MAX_EMPTY_SESSIONS = 3
 export const ANSWER_SETTLE_MS = 700
 /** The longest a stop or a send waits for the server's transcript before keeping the browser's words. */
 export const POLISH_TIMEOUT_MS = 6000
-/** The samples the small waveform shows, about a second: it moves right to left, newest on the right. */
-export const WAVE_SAMPLES = 16
+/** The samples the waveform keeps, enough to fill the widest box: it moves right to left, newest on the right. */
+export const WAVE_SAMPLES = 128
 const SAMPLE_MS = 70
+/** One part of a long recording, under the server's size limit (askAIVoice.ts MAX_VOICE_BASE64). */
+const PART_MS = 50_000
 const SILENCE = 0.06
 
 export function isVoiceConfirm(text: string): boolean {
@@ -118,15 +120,26 @@ export function avanaWords(heard: string): string {
   return SPOKEN_WORDS.reduce((text, [said, written]) => text.replace(said, written), heard)
 }
 
+/**
+ * What was heard before, then the newest words. After a pause some browsers hand back the earlier words with the new
+ * ones, so a repeat of the whole, or of its last two words or more, is written once.
+ */
+export function mergeSpoken(earlier: string, next: string): string {
+  const before = earlier.split(/\s+/).filter(Boolean)
+  const after = next.split(/\s+/).filter(Boolean)
+  const key = (word: string) => word.toLowerCase().replace(/[.,!?;:]+$/, "")
+  for (let size = Math.min(before.length, after.length); size > 0; size--) {
+    // One repeated word may be meant ("very very"); one word grown into a phrase ("borrow", "borrow 5") is a repeat.
+    if (size === 1 && (before.length > 1 || after.length === 1)) break
+    const tail = before.slice(-size)
+    if (tail.every((word, index) => key(word) === key(after[index]!))) return [...before.slice(0, -size), ...after].join(" ")
+  }
+  return [...before, ...after].join(" ")
+}
+
 /** All transcript text so far, finals and the live interim tail, in order. */
 export function transcriptOf(results: ArrayLike<RecognitionResult>): string {
-  return avanaWords(
-    Array.from(results)
-      .map((r) => r[0]?.transcript ?? "")
-      .join(" ")
-      .replace(/\s+/g, " ")
-      .trim(),
-  )
+  return avanaWords(Array.from(results).reduce((text, r) => mergeSpoken(text, r[0]?.transcript ?? ""), ""))
 }
 
 /** Speech to text on the server, which is given Avana's words (Aave, GHO, Umbrella). Null on any failure. */
@@ -178,8 +191,8 @@ function useWave(stream: MediaStream | null): number[] {
       let sum = 0
       for (const v of data) sum += ((v - 128) / 128) ** 2
       const raw = Math.min(1, Math.sqrt(sum / data.length) * 4)
-      // Rises fast and falls slowly, so the bars grow with the voice instead of flickering between samples.
-      smooth = raw > smooth ? smooth + (raw - smooth) * 0.6 : smooth + (raw - smooth) * 0.25
+      // Lightly smoothed: each bar keeps its own height, so a word reads as a word and a pause as dots.
+      smooth += (raw - smooth) * (raw > smooth ? 0.8 : 0.5)
       const level = smooth
       setWave((prev) => [...prev.slice(-(WAVE_SAMPLES - 1)), level])
     }, SAMPLE_MS)
@@ -194,6 +207,8 @@ function useWave(stream: MediaStream | null): number[] {
 export type VoiceInput = {
   supported: boolean
   recording: boolean
+  /** Stopped, and the last words are still being written. */
+  finishing: boolean
   error: VoiceError | null
   wave: number[]
   /** `quiet`: opened by the app to hear a yes or no, so silence is not an error. */
@@ -219,6 +234,7 @@ export function useVoiceInput({
   onChange: (text: string) => void
 }): VoiceInput {
   const [recording, setRecording] = useState(false)
+  const [finishing, setFinishing] = useState(false)
   const [error, setError] = useState<VoiceError | null>(null)
   const [stream, setStream] = useState<MediaStream | null>(null)
   const [capable, setCapable] = useState(false)
@@ -229,22 +245,51 @@ export function useVoiceInput({
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
   const session = useRef<{ stop: () => Promise<string>; cancel: () => void; takeOver: () => void } | null>(null)
+  // The browser is asking for the mic: a second tap must not open another one.
+  const opening = useRef(false)
+  const mounted = useRef(true)
   const wave = useWave(stream)
 
   useEffect(() => {
+    mounted.current = true
     setCapable(Boolean(navigator.mediaDevices?.getUserMedia) && (Boolean(speechRecognition()) || typeof MediaRecorder !== "undefined"))
-    return () => session.current?.cancel()
+    return () => {
+      mounted.current = false
+      session.current?.cancel()
+    }
   }, [])
 
+  // Esc while recording stops the mic and keeps the words; it does not leave Ask AI (ask-page-client.tsx).
+  useEffect(() => {
+    if (!recording) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return
+      event.preventDefault()
+      void session.current?.stop()
+    }
+    window.addEventListener("keydown", onKeyDown, true)
+    return () => window.removeEventListener("keydown", onKeyDown, true)
+  }, [recording])
+
   const start = useCallback(async (options?: { quiet?: boolean }) => {
-    if (session.current) return
+    if (session.current || opening.current) return
+    opening.current = true
     const quiet = Boolean(options?.quiet)
     setError(null)
     let mic: MediaStream
     try {
       mic = await navigator.mediaDevices.getUserMedia({ audio: true })
-    } catch {
-      setError("blocked")
+    } catch (error) {
+      // No microphone at all is not one the browser blocked.
+      const missing = (error as { name?: string } | null)?.name === "NotFoundError"
+      if (mounted.current) setError(missing ? "failed" : "blocked")
+      return
+    } finally {
+      opening.current = false
+    }
+    // Allowed after the page was left: the mic closes at once.
+    if (!mounted.current) {
+      mic.getTracks().forEach((track) => track.stop())
       return
     }
     const base = valueRef.current
@@ -269,10 +314,13 @@ export function useVoiceInput({
       mic.getTracks().forEach((track) => track.stop())
       setStream(null)
       setRecording(false)
+      setFinishing(false)
       session.current = null
     }
     setStream(mic)
     setRecording(true)
+    // Unplugged while recording: it stops as if Stop was pressed, and the words so far stay.
+    mic.getTracks().forEach((track) => track.addEventListener?.("ended", () => void session.current?.stop()))
 
     const Speech = speechServiceDown ? null : speechRecognition()
     if (Speech) {
@@ -318,7 +366,7 @@ export function useVoiceInput({
       let recordingOnly = false
       recognition.onresult = (event) => {
         if (cancelled || stopping) return
-        spoken = joinText(earlier, transcriptOf(event.results))
+        spoken = mergeSpoken(earlier, transcriptOf(event.results))
         emptySessions = 0
         const settled = Boolean(event.results[event.results.length - 1]?.isFinal)
         // A spoken yes or no to the pending card acts on its own (no Stop, no Send) once nothing more is said.
@@ -386,6 +434,7 @@ export function useVoiceInput({
         stop: () => {
           if (!stopping) {
             stopping = true
+            setFinishing(true)
             if (recordingOnly) recognition.onend?.()
             else recognition.stop()
           }
@@ -410,25 +459,61 @@ export function useVoiceInput({
       return
     }
 
-    const recorder = new MediaRecorder(mic)
-    const chunks: Blob[] = []
-    recorder.ondataavailable = (event) => chunks.push(event.data)
-    recorder.onstop = async () => {
-      release()
-      if (cancelled) return done(base)
-      const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" })
-      const text = await serverTranscript(blob)
-      if (text) return done(finish(text))
-      setError(text === null ? "failed" : "silent")
-      done(valueRef.current)
+    // The server takes about a minute of sound at a time: a longer recording goes in parts, each written as it comes.
+    let stopping = false
+    let partFailed = false
+    let spoken = ""
+    let parts: Promise<void> = Promise.resolve()
+    let recorder: MediaRecorder
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const recordPart = () => {
+      const part = new MediaRecorder(mic)
+      const chunks: Blob[] = []
+      part.ondataavailable = (event) => chunks.push(event.data)
+      part.onstop = () => {
+        const last = cancelled || stopping
+        if (cancelled) {
+          release()
+          return done(base)
+        }
+        // The mic closes at once; the row stays, with a spinner, until the last words are written.
+        if (last) {
+          mic.getTracks().forEach((track) => track.stop())
+          setStream(null)
+        } else recordPart()
+        const text = serverTranscript(new Blob(chunks, { type: part.mimeType || "audio/webm" }))
+        parts = parts.then(async () => {
+          const heard = await text
+          if (cancelled) return
+          if (heard === null) partFailed = true
+          spoken = joinText(spoken, heard ?? "")
+          if (!last) {
+            if (spoken) write(joinText(base, spoken))
+            return
+          }
+          release()
+          if (partFailed || !spoken) setError(partFailed ? "failed" : "silent")
+          done(spoken ? finish(spoken) : valueRef.current)
+        })
+      }
+      recorder = part
+      part.start()
+      timer = setTimeout(() => part.state === "recording" && part.stop(), PART_MS)
     }
-    const timer = setTimeout(() => recorder.state === "recording" && recorder.stop(), 60_000)
     const halt = () => {
+      const wasStopping = stopping
+      stopping = true
       clearTimeout(timer)
       if (recorder.state === "recording") recorder.stop()
+      // Cancelled while the last words were still on their way.
+      else if (cancelled && wasStopping) {
+        release()
+        done(valueRef.current)
+      }
     }
     session.current = {
       stop: () => {
+        setFinishing(true)
         halt()
         return ended
       },
@@ -442,13 +527,18 @@ export function useVoiceInput({
         halt()
       },
     }
-    recorder.start()
+    try {
+      recordPart()
+    } catch {
+      release()
+      setError("failed")
+    }
   }, [])
 
   const stop = useCallback(() => session.current?.stop() ?? Promise.resolve(valueRef.current), [])
   const cancel = useCallback(() => session.current?.cancel(), [])
   const takeOver = useCallback(() => session.current?.takeOver(), [])
-  return { supported, recording, error, wave, start, stop, cancel, takeOver }
+  return { supported, recording, finishing, error, wave, start, stop, cancel, takeOver }
 }
 
 /**
@@ -471,6 +561,8 @@ export function AskAIVoiceButton({ voice, disabled }: { voice: VoiceInput; disab
   const { error } = voice
   const errorLabel = error === "blocked" ? t("Mic blocked") : error === "silent" ? t("No speech") : error === "failed" ? t("Voice failed") : null
   return (
+    <>
+    <span role="status" className="sr-only">{errorLabel}</span>
     <button
       type="button"
       aria-label={errorLabel ?? t("Voice input")}
@@ -487,34 +579,42 @@ export function AskAIVoiceButton({ voice, disabled }: { voice: VoiceInput; disab
       {error ? <MicOff className={ICON} /> : <Mic className={ICON} />}
       {errorLabel ? <span>{errorLabel}</span> : null}
     </button>
+    </>
   )
 }
 
 /**
- * While recording, beside Send: a short row of dots whose newest ones rise with the voice, then the stop square
- * (Josue, 21 Dec: the wave across the whole box was too much). The words stay in the input, so there is no cancel.
+ * While recording: a light wave from the + to the stop square, as wide as the row (Josue, 24 Dec, as Claude's), under
+ * the words, which stay in the input, so there is no cancel.
  */
 export function AskAIVoiceBar({ voice }: { voice: VoiceInput }) {
   const { t } = useTranslation()
   // The row is always full: dots where there is no sound yet. It never starts empty or shrinks when the mic restarts.
+  const stopRef = useRef<HTMLButtonElement>(null)
+  // The mic button that had the focus is gone: the keyboard goes on from Stop.
+  useEffect(() => {
+    if (document.activeElement === document.body) stopRef.current?.focus({ preventScroll: true })
+  }, [])
   const bars = [...Array<number>(Math.max(0, WAVE_SAMPLES - voice.wave.length)).fill(0), ...voice.wave.slice(-WAVE_SAMPLES)]
   return (
     <>
       <div
         aria-hidden
         data-testid="ask-ai-voice-wave"
-        className="flex h-8 shrink-0 items-center gap-1 px-1.5 text-foreground"
+        className="flex h-8 min-w-0 flex-1 items-center justify-end gap-1 overflow-hidden px-1 text-muted-foreground"
       >
         {bars.map((level, i) => (
           <span
             key={i}
-            className="w-[2px] shrink-0 rounded-full bg-current transition-[height,opacity] duration-100 ease-out"
-            style={{ height: `${waveBarHeight(level)}px`, opacity: level < SILENCE ? 0.35 : 0.9 }}
+            className="w-[2px] shrink-0 rounded-full bg-current"
+            style={{ height: `${waveBarHeight(level)}px`, opacity: level < SILENCE ? 0.5 : 1 }}
           />
         ))}
       </div>
       <button
+        ref={stopRef}
         type="button"
+        aria-busy={voice.finishing || undefined}
         aria-label={t("Stop listening")}
         title={t("Stop listening")}
         aria-pressed
@@ -522,7 +622,7 @@ export function AskAIVoiceBar({ voice }: { voice: VoiceInput }) {
         onClick={() => void voice.stop()}
         className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground transition hover:bg-muted-foreground/20"
       >
-        <Square className="size-3 fill-current" />
+        {voice.finishing ? <LoaderCircle aria-hidden className="size-4 animate-spin" /> : <Square className="size-3 fill-current" />}
       </button>
     </>
   )

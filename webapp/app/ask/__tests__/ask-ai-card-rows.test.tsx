@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
-import { buildFinancialCard, chatFromUrl, rowsTheQuestionNeeds, withChatInUrl } from "../ask-ai-page-client"
+import { askHistoryDepth, writeChatAddress } from "../chat-history"
+import { buildFinancialCard, chatFromUrl, isUnrelatedLoopCard, rowsTheQuestionNeeds, withChatInUrl } from "../ask-ai-page-client"
 import { sandboxMarketRowsFor } from "../sandbox-market-rows"
 import { buildAaveCard } from "../components/ask-ai-aave-card"
 import { AskAIFinancialResultCard } from "../components/ask-ai-financial-result-card"
@@ -97,5 +98,31 @@ describe("each chat's own address", () => {
     expect(chatFromUrl("")).toBeNull()
     expect(withChatInUrl("https://app.example/ask?x=1#h", "abc")).toBe("/ask?x=1&chat=abc#h")
     expect(withChatInUrl("https://app.example/ask?chat=abc", null)).toBe("/ask")
+  })
+})
+
+describe("a card beside the answer it belongs to", () => {
+  const loop = { title: "Loop rates", rows: [{ id: "a", cells: ["WETH / USDC", "12.40%"] }, { id: "b", cells: ["WETH / GHO", "9.10%"] }] }
+  it("drops Loop's table when the answer states other rates", () => {
+    expect(isUnrelatedLoopCard(loop, "Le taux de dépôt USDC est de 4,21 %.")).toBe(true)
+    expect(isUnrelatedLoopCard(loop, "WETH / USDC pays 12,4 %.")).toBe(false)
+    expect(isUnrelatedLoopCard(loop, "Here are the loops.")).toBe(false)
+  })
+  it("keeps the rows whose rates the answer states, and all when all are asked for", () => {
+    const columns = ["Market", "Net APY"]
+    expect(rowsTheQuestionNeeds(columns, loop.rows, "WETH loop rate?", "It is 9.1%.").map((r) => r.id)).toEqual(["b"])
+    expect(rowsTheQuestionNeeds(columns, loop.rows, "List WETH loops", "The best is 9.1%.")).toHaveLength(2)
+  })
+})
+
+describe("chat views in the tab's history", () => {
+  it("counts the views pushed, and a rewrite keeps the count", () => {
+    window.history.replaceState(null, "", "/ask")
+    writeChatAddress("/ask?chat=a", false)
+    expect(askHistoryDepth()).toBe(0)
+    writeChatAddress("/ask?chat=b", true)
+    writeChatAddress("/ask?chat=c", false)
+    expect(askHistoryDepth()).toBe(1)
+    window.history.replaceState(null, "", "/")
   })
 })

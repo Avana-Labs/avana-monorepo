@@ -229,8 +229,8 @@ export function AskAILoadingBody() {
                         {t("Connecting…")}
                       </span>
                     ) : null}
-                    <span className="pointer-events-none absolute left-2.5 top-1/2 inline-flex size-9 -translate-y-1/2 items-center justify-center text-muted-foreground">
-                      <Plus className="size-[18px]" aria-hidden />
+                    <span className="pointer-events-none absolute left-2.5 top-1/2 inline-flex size-9 -translate-y-1/2 items-center justify-center text-foreground">
+                      <Plus className="size-6" strokeWidth={1.5} aria-hidden />
                     </span>
                     <div className="pointer-events-none absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
                       <span className="inline-flex size-9 items-center justify-center text-muted-foreground">

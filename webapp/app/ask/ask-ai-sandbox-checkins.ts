@@ -30,7 +30,7 @@ export async function updateSandboxCheckin(id: string, change: "pause" | "resume
 }
 
 type ToolPart = { type?: unknown; toolCallId?: unknown; state?: unknown; output?: unknown }
-type SandboxCreate = { sandbox: true; checkin: { kind: "price" | "health" | "rate"; symbol?: string; direction: "above" | "below"; threshold: number } }
+type SandboxCreate = { sandbox: true; checkin: { kind: "price" | "health" | "rate"; symbol?: string; direction: "above" | "below"; threshold: number; position?: { product: "loop" | "borrow"; marketId: string; label: string } } }
 type SandboxUpdate = { sandbox: true; id: string; change: "pause" | "resume" | "delete" }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null

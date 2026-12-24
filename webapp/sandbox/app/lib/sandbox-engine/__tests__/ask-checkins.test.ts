@@ -10,6 +10,7 @@ import { getMultiplyMarketById } from "@sandbox/app/lib/multiply-system/catalog"
  */
 const WALLET = "0x0000000000000000000000000000000000000a11"
 const NOW = Date.UTC(2026, 11, 23, 12)
+const OTHER_LOOP = "eth-gho"
 
 function engineWith(tables: Record<string, Record<string, unknown>[]> = {}) {
   const indexes: IndexMap = {}
@@ -75,7 +76,27 @@ describe("Sandbox check-ins", () => {
     const engine = engineWith({ positions: [loop] })
     await engine.runMutation("wallet/askCheckins:create", { wallet: WALLET, key: "hf", kind: "health", direction: "below", threshold: 1.9 })
     const feed = (await engine.runQuery("wallet/notifications:list", { wallet: WALLET })) as Array<{ kind: string; title: string; body: string }>
-    expect(feed.filter((row) => row.kind === "ask-checkin")).toEqual([expect.objectContaining({ title: "Health factor below 1.9", body: "Now 1.81." })])
+    expect(feed.filter((row) => row.kind === "ask-checkin")).toEqual([expect.objectContaining({ title: "Lowest health factor of all positions below 1.9", body: "Now 1.81." })])
+  })
+
+  it("follows the one loop it names, not the lowest of all positions", async () => {
+    vi.spyOn(Date, "now").mockImplementation(() => NOW)
+    const loopAt = (id: string, health: number) => {
+      const market = getMultiplyMarketById(id)!
+      const collateralAmount = (health * 10_000) / (market.collateralAsset.priceUsd * market.risk.liquidationThreshold)
+      return { wallet: WALLET, product: "multiply", marketSlug: id, status: "open", collateralAmount, debtValueUsd: 10_000, healthFactor: 3, openedAt: NOW - 1, lastUpdatedAt: NOW - 1 }
+    }
+    // Priced by the catalogue, as the loop above: no quote row is stored.
+    const engine = engineWith({ positions: [loopAt("crv-crvusd", 1.2), loopAt(OTHER_LOOP, 2.4)] })
+    const set = (key: string, marketId: string, threshold: number) =>
+      engine.runMutation("wallet/askCheckins:create", { wallet: WALLET, key, kind: "health", direction: "below", threshold, position: { product: "loop", marketId, label: `${marketId} loop` } })
+    await set("a", OTHER_LOOP, 2)
+    await set("b", OTHER_LOOP, 2.5)
+    await set("c", "closed-loop", 5)
+    const feed = (await engine.runQuery("wallet/notifications:list", { wallet: WALLET })) as Array<{ kind: string; title: string; body: string }>
+    expect(feed.filter((row) => row.kind === "ask-checkin")).toEqual([
+      expect.objectContaining({ title: `${OTHER_LOOP} loop health factor below 2.5`, body: "Now 2.40." }),
+    ])
   })
 
   it("deletes one", async () => {
@@ -83,7 +104,7 @@ describe("Sandbox check-ins", () => {
     const engine = engineWith()
     await engine.runMutation("wallet/askCheckins:create", { wallet: WALLET, key: "h", kind: "health", direction: "below", threshold: 1.5 })
     const [row] = (await engine.runQuery("wallet/askCheckins:mine", { wallet: WALLET })) as Array<{ id: string; description: string }>
-    expect(row!.description).toBe("Health factor below 1.5")
+    expect(row!.description).toBe("Lowest health factor of all positions below 1.5")
     expect(await engine.runMutation("wallet/askCheckins:update", { wallet: WALLET, id: row!.id, change: "delete" })).toMatchObject({ ok: true })
     expect(await engine.runQuery("wallet/askCheckins:mine", { wallet: WALLET })).toEqual([])
   })

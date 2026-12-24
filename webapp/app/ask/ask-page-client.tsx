@@ -9,6 +9,7 @@ import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
 import { ASK_AI_ROOT_CLASS, AskAIMobileNotice } from "./components/ask-ai-frame"
 import { AskAILoadingBody } from "./components/ask-ai-skeleton"
 import { askAIKeyboardRootStyle, useAskAIKeyboardHeight } from "./components/ask-ai-phone-scroll"
+import { askHistoryDepth } from "./chat-history"
 import { AskAIConvexBoundary } from "./ask-ai-convex-boundary"
 
 const loadAskAIPage = () => import("./ask-ai-page-client").then((mod) => mod.AskAIPageClient)
@@ -34,6 +35,12 @@ export function AskPageClient() {
 
   const handleClose = useCallback(() => {
     const returnHref = resolveAskAICloseHref(searchParams.get("return"))
+    // Past every chat view opened here, to the page Ask AI was opened from.
+    const leaveChats = () => {
+      const views = askHistoryDepth()
+      if (views) window.history.go(-(views + 1))
+      else router.back()
+    }
     // Soft dismiss: prefer history back when Ask was pushed on top of the return
     // page so Next can restore the prior tree instead of cold-remounting it.
     if (typeof window !== "undefined" && window.history.length > 1) {
@@ -41,7 +48,7 @@ export function AskPageClient() {
       const openedFromReturn = sessionStorage.getItem("avana:ask-ai-opened-from") === returnHref
       if (openedFromReturn) {
         sessionStorage.removeItem("avana:ask-ai-opened-from")
-        router.back()
+        leaveChats()
         return
       }
       // Fallback when the marker is missing but the referrer path still matches.
@@ -49,7 +56,7 @@ export function AskPageClient() {
         try {
           const ref = new URL(document.referrer)
           if (ref.origin === window.location.origin && ref.pathname === returnPath) {
-            router.back()
+            leaveChats()
             return
           }
         } catch {
@@ -80,7 +87,7 @@ export function AskPageClient() {
         handleClose()
       } else if (event.key === "/" && !typing) {
         event.preventDefault()
-        document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Ask Avana a question"]')?.focus()
+        document.querySelector<HTMLTextAreaElement>("textarea[data-ask-ai-composer]")?.focus()
       }
     }
     window.addEventListener("keydown", onKeyDown)

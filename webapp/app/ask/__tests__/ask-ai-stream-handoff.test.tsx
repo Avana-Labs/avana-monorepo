@@ -65,6 +65,7 @@ describe("Ask AI streamed reply hand-off", () => {
         { id: "stream:s1", key: "thread-test-1-1", role: "assistant", text: "Avana lends against", _creationTime: 2, status: "streaming" },
       ],
     })
+    window.history.replaceState(null, "", "/ask?chat=thread-test")
     const { rerender } = render(<AskAIPageClient />)
     // The reply being written holds each word in its own node, so it is read as the text of the page.
     expect(document.body).toHaveTextContent("Avana lends against")

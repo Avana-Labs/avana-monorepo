@@ -10,6 +10,7 @@ import {
   type AskAIProposalOutcome,
 } from "./components/ask-ai-action-proposal"
 import { AskAISidePanel } from "./components/ask-ai-side-panel"
+import { writeChatAddress } from "./chat-history"
 import { answerPendingProposal } from "./components/ask-ai-voice"
 import { useClaimGuestThreads } from "@/app/ask/claim-guest-threads"
 import { getAppSettings } from "@/app/lib/settings/app-settings"
@@ -240,6 +241,8 @@ const healthFactor = (value: unknown): string | null =>
       : null
 
 
+const NO_MESSAGES: never[] = []
+
 /** False until /ask first opens after a page load; true after, while the app stays loaded. */
 let askOpenedSinceLoad = false
 
@@ -322,9 +325,30 @@ export function rowsTheQuestionNeeds<R extends { cells: string[] }>(columns: rea
     return rows.filter((row) => [row.cells[0], venue > 0 ? row.cells[venue] : undefined].some((cell) => cell && tokenWords(cell).some(said)))
   }
   const asked = named(question)
-  if (asked.length) return asked
   const answered = named(answer)
-  return answered.length ? answered : rows
+  const about = asked.length ? asked : answered.length ? answered : rows
+  // Asked for all of them, the card keeps them all.
+  if (!answer || /\b(all|every|each|list|compare|tous|toutes|todos|todas|alle)\b/i.test(question ?? "")) return about
+  const quoted = about.filter((row) => quotesRow(answer, row))
+  return quoted.length ? quoted : about
+}
+
+/** The rates a text states to a decimal ("4.21%", "4,21 %"), as written: value and decimals. */
+const ratesIn = (text: string) =>
+  Array.from(text.matchAll(/(\d+)[.,](\d+)\s?%/g), ([, whole, part]) => ({ value: Number(`${whole}.${part}`), decimals: part!.length }))
+
+/** Whether an answer states one of a row's rates, at the answer's own precision. */
+function quotesRow(answer: string, row: { cells: string[] }): boolean {
+  const own = ratesIn(row.cells.join(" "))
+  return ratesIn(answer).some(({ value, decimals }) => own.some((rate) => rate.value.toFixed(decimals) === value.toFixed(decimals)))
+}
+
+/**
+ * Loop's table beside an answer about another rate (a deposit or borrow rate asked in French, Chinese, Spanish or
+ * Arabic): the answer states rates and none of them is in the table.
+ */
+export function isUnrelatedLoopCard(card: { title: string; rows?: Array<{ cells: string[] }> }, answer: string): boolean {
+  return card.title === "Loop rates" && ratesIn(answer).length > 0 && !(card.rows ?? []).some((row) => quotesRow(answer, row))
 }
 
 /** A table without the figure columns no row has ("—" all the way down); the name and the first figure always stay. */
@@ -1021,6 +1045,7 @@ export function persistedAssistantParts(
       continue
     }
     const built = buildFinancialCard(entry.kind, entry.payload, question, { hideAmounts })
+    if (built && entry.kind === "market" && isUnrelatedLoopCard(built, text)) continue
     const card =
       built && entry.kind === "market" && built.columns && built.rows
         ? { ...built, rows: rowsTheQuestionNeeds(built.columns, built.rows, question, text) }
@@ -1085,6 +1110,10 @@ export function AskAIPageClient({
   // selected thread in a ref as well, so submitting immediately after New Thread
   // cannot enqueue into the previously selected conversation.
   const activeThreadIdRef = useRef<string | null>(activeThreadId)
+  // The person moved to another chat view: its address is a new history entry, so Back returns to this one.
+  const pushAddressRef = useRef(false)
+  // Counts those moves: a chat created for a question sent before one does not take the screen back.
+  const viewRef = useRef(0)
   const [pendingTurn, setPendingTurn] = useState<PendingTurn | null>(null)
   // The images sent this visit, by their question's saved message id: its bubble keeps them when the saved message
   // carries no image URLs of its own. Released when the page closes.
@@ -1180,13 +1209,15 @@ export function AskAIPageClient({
   const retryFailedTurn = useMutation(api.askAI.retryFailedTurn)
   const cancelRunningTurn = useMutation(api.askAI.cancelRunningTurn)
   const {
-    results: messageResults,
+    results: loadedMessages,
     status: messagePageStatus,
     loadMore: loadMoreMessages,
   } = useUIMessages(api.askAI.messages, resolvedActiveThreadId ? { threadId: resolvedActiveThreadId } : "skip", {
     initialNumItems: 50,
     stream: true,
   })
+  // A reply still streaming stays in the hook after its chat is left: a new chat showed it, stuck on "Still thinking…".
+  const messageResults = resolvedActiveThreadId ? loadedMessages : NO_MESSAGES
   // A Sandbox check-in Ask AI set or changed is kept by the tab (ask-ai-sandbox-checkins.ts): applied once, here.
   useEffect(() => {
     if (!sandbox || !messageResults?.length) return
@@ -1265,8 +1296,27 @@ export function AskAIPageClient({
   useEffect(() => {
     if (!contentReady || (activeThreadId && !resolvedActiveThreadId)) return
     if (chatFromUrl(window.location.search) === resolvedActiveThreadId) return
-    window.history.replaceState(null, "", withChatInUrl(window.location.href, resolvedActiveThreadId))
+    writeChatAddress(withChatInUrl(window.location.href, resolvedActiveThreadId), pushAddressRef.current)
+    pushAddressRef.current = false
   }, [activeThreadId, contentReady, resolvedActiveThreadId])
+  // Back and Forward: the chat view that entry held, a new chat where it had none.
+  useEffect(() => {
+    const onPopState = () => {
+      if (!window.location.pathname.startsWith("/ask")) return
+      const chat = chatFromUrl(window.location.search)
+      if (chat === activeThreadIdRef.current) return
+      viewRef.current += 1
+      pushAddressRef.current = false
+      pendingActiveThreadRef.current = null
+      setPendingTurn(null)
+      if (chat) setUrlChat(chat)
+      setDraftThread(!chat)
+      activeThreadIdRef.current = chat
+      setActiveThreadId(chat)
+    }
+    window.addEventListener("popstate", onPopState)
+    return () => window.removeEventListener("popstate", onPopState)
+  }, [])
   // A link to another chat while Ask AI is open (the bell's "Open chat"): that chat opens.
   const chatParam = chatFromUrl(useSearchParams()?.toString() ?? "")
   const lastChatParamRef = useRef(chatParam)
@@ -1363,6 +1413,8 @@ export function AskAIPageClient({
   // whatever the Memory switch says. Memory only decides whether earlier chats are context for new answers.
 
   const handleNewThread = useCallback(() => {
+    viewRef.current += 1
+    if (activeThreadIdRef.current) pushAddressRef.current = true
     setPendingTurn(null)
     setDraftProject(null)
     pendingActiveThreadRef.current = null
@@ -1413,13 +1465,16 @@ export function AskAIPageClient({
       try {
         let threadId = activeThreadIdRef.current
         if (!threadId) {
+          const view = viewRef.current
           const created = await createThreadOn(createThread, askNetworkRef.current, askProjects.draftProjectIdRef.current)
           setDraftProject(null)
           threadId = created.threadId
-          pendingActiveThreadRef.current = threadId
-          activeThreadIdRef.current = threadId
-          setActiveThreadId(threadId)
-          setDraftThread(false)
+          if (view === viewRef.current) {
+            pendingActiveThreadRef.current = threadId
+            activeThreadIdRef.current = threadId
+            setActiveThreadId(threadId)
+            setDraftThread(false)
+          }
         }
         // Settings → Ask AI: the model tier and whether the Aave MCP tools join this turn.
         const { askAiModel, askAiAaveData, askAiMemory } = getAppSettings()
@@ -1746,6 +1801,8 @@ export function AskAIPageClient({
           onOpen={() => setThreadsOpen(true)}
           onNewThread={handleNewThread}
           onSelectThread={(threadId) => {
+            viewRef.current += 1
+            if (threadId !== activeThreadIdRef.current) pushAddressRef.current = true
             setPendingTurn(null)
             setDraftThread(false)
             activeThreadIdRef.current = threadId

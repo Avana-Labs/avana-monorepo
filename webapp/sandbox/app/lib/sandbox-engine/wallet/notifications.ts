@@ -25,6 +25,7 @@ import {
   getMultiplyMarketById,
   MULTIPLY_MARKET_CATALOG,
 } from "@sandbox/app/lib/multiply-system/catalog"
+import { liquidationThresholdPctFromMaxLtvPct } from "@sandbox/app/lib/borrow-system/liquidation-threshold"
 import { sandboxLoopMarketHref } from "@sandbox/app/lib/multiply-system/loop-links"
 import {
   checkinItems,
@@ -90,6 +91,8 @@ export type FeedRiskSnapshot = {
   spokes: ReadonlyArray<{ spokeId: string; healthFactorWad: string | null }>
   /** Health per Borrow market with debt; snapshots written before it carry only `spokes`. */
   markets?: ReadonlyArray<{ marketSlug: string; healthFactorWad: string | null }>
+  /** The latest entry, valued at today's prices (`withLiveBorrowHealth`). */
+  live?: boolean
 }
 
 export type FeedLoop = {
@@ -458,6 +461,15 @@ function borrowHealthItems(snapshots: readonly FeedRiskSnapshot[], names: FeedNa
         items.push(healthItem(`liquidation-risk:${account.key}:${snapshot.at}`, "liquidation-risk", body, "/portfolio", snapshot.at))
       }
     }
+    // An alert still on reads the account's latest health, the figure Portfolio shows, not the one it fired at.
+    for (const account of snapshot.live ? accounts : []) {
+      const on = notified.get(account.key)
+      for (const kind of ["health", "liquidation-risk"] as const) {
+        if (!(kind === "health" ? on?.health : on?.risk)) continue
+        const item = items.findLast((entry) => entry.id.startsWith(`${kind}:${account.key}:`))
+        if (item) item.body = line(account.name, healthOf(account.healthFactorWad).toFixed(2))
+      }
+    }
     // An account missing from a snapshot holds no debt any more, so its alerts can fire again.
     for (const key of [...notified.keys()]) if (!seen.has(key)) notified.delete(key)
   }
@@ -587,13 +599,71 @@ async function liveLoops(ctx: Ctx, loops: readonly StoredLoop[]): Promise<FeedLo
 
 /** The wallet's open loops' health at today's prices, as Loop and Portfolio show it (Ask AI's health check-ins). */
 export async function liveLoopHealthFactors(ctx: Ctx, wallet: string): Promise<number[]> {
+  return (await liveLoopHealth(ctx, wallet)).map((row) => row.health)
+}
+
+/** Each open loop's market and health at today's prices. */
+export async function liveLoopHealth(ctx: Ctx, wallet: string): Promise<Array<{ market: string; health: number }>> {
   const loops = await ctx.db
     .query("positions")
     .withIndex("by_wallet_product", (q) => q.eq("wallet", wallet).eq("product", "multiply"))
     .collect()
   return (await liveLoops(ctx, loops)).flatMap((loop) =>
-    loop.status === "open" && typeof loop.healthFactor === "number" && Number.isFinite(loop.healthFactor) ? [loop.healthFactor] : [],
+    loop.status === "open" && typeof loop.healthFactor === "number" && Number.isFinite(loop.healthFactor) ? [{ market: loop.marketSlug, health: loop.healthFactor }] : [],
   )
+}
+
+/**
+ * The risk history with its latest entry at today's prices, as Portfolio values each Borrow market: LP tokens x the
+ * pool's price x its liquidation threshold / the debt owed. The stored entry values a starter pledge at its seeded USD,
+ * so an alert read 1.36 beside Portfolio's 1.41. A market without a price or a token count keeps its stored figure.
+ */
+export async function withLiveBorrowHealth<T extends FeedRiskSnapshot>(ctx: Ctx, wallet: string, snapshots: readonly T[]): Promise<T[]> {
+  const latest = snapshots.reduce<T | undefined>((last, row) => (!last || row.at >= last.at ? row : last), undefined)
+  if (!latest?.markets?.length) return [...snapshots]
+  const [positions, balances] = await Promise.all([
+    ctx.db.query("positions").withIndex("by_wallet_product", (q) => q.eq("wallet", wallet).eq("product", "borrow")).collect(),
+    ctx.db.query("walletBorrowBalances").withIndex("by_wallet", (q) => q.eq("wallet", wallet)).collect(),
+  ])
+  const live = async (marketSlug: string): Promise<number | null> => {
+    let liquidationUsd = 0
+    let debtUsd = 0
+    for (const position of positions) {
+      if (position.status !== "open" || position.marketSlug !== marketSlug) continue
+      const [collateral, debts] = await Promise.all([
+        ctx.db.query("positionCollateral").withIndex("by_position", (q) => q.eq("positionId", position._id)).collect(),
+        ctx.db.query("positionDebt").withIndex("by_position", (q) => q.eq("positionId", position._id)).collect(),
+      ])
+      for (const row of collateral) {
+        if (row.collateralEnabled === false) continue
+        const pool = await ctx.db.query("pools").withIndex("by_slug", (q) => q.eq("slug", row.marketSlug)).unique()
+        const pledged = balances.find((b) => b.state === "collateral" && b.marketId === row.marketSlug)
+        const shares = Number(row.collateralShares) / 1e18
+        const tokens = shares > 0 ? shares : (pledged?.amount ?? 0)
+        const price = pool?.lpTokenPriceUsd ?? 0
+        // A balance row that still counts USD (about $1 a token) is no token count.
+        const countsUsd = !(shares > 0) && pledged && Math.abs(pledged.valueUsd / pledged.amount - 1) < 1e-3 && price > 2
+        if (!pool || !(tokens > 0) || !(price > 0) || countsUsd) return null
+        const thresholdPct = pool.liquidationThresholdPct ?? liquidationThresholdPctFromMaxLtvPct(pool.maxLtvPct ?? 75)
+        liquidationUsd += (tokens * price * thresholdPct) / 100
+      }
+      for (const debt of debts) {
+        const owed = (Number(debt.debtSharesUsd6) * Number(debt.debtIndexRay)) / 1e33
+        const atBorrow = Number(debt.priceAtBorrowUsd6 ?? 0) / 1e6
+        const now = atBorrow > 0 && debt.baseAssetId ? await loopOraclePriceUsd(ctx, debt.baseAssetId) : null
+        const usd = owed > 0 ? owed : Number(debt.principalBorrowedUsd6) / 1e6
+        debtUsd += now ? (usd * now) / atBorrow : usd
+      }
+    }
+    return debtUsd > 0 && liquidationUsd > 0 ? liquidationUsd / debtUsd : null
+  }
+  const markets = await Promise.all(
+    latest.markets.map(async (market) => {
+      const health = await live(market.marketSlug)
+      return health === null ? market : { ...market, healthFactorWad: String(BigInt(Math.round(health * 1e9)) * 1_000_000_000n) }
+    }),
+  )
+  return snapshots.map((row) => (row === latest ? { ...row, markets, live: true } : row))
 }
 
 async function readRecords(ctx: Ctx, wallet: string): Promise<FeedRecords> {
@@ -629,7 +699,7 @@ async function readRecords(ctx: Ctx, wallet: string): Promise<FeedRecords> {
     checkinFires,
     transactions: transactions.map((row) => ({ ...row, id: String(row._id) })),
     tranches: tranches.map((row) => ({ ...row, id: String(row._id) })),
-    riskSnapshots,
+    riskSnapshots: await withLiveBorrowHealth(ctx, wallet, riskSnapshots),
     loops: await liveLoops(ctx, loops),
     names: {
       market: (scope, slug) => (slug ? marketNames.get(`${scope}:${slug}`) : undefined),

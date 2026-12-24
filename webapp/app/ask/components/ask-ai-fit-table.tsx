@@ -137,8 +137,9 @@ export function AskAIFitTable({
               {columns[0] ? t(columns[0]) : null}
             </th>
             {oneFigure ? (
-              <th scope="col" className="px-3 text-right">
-                <span className="inline-flex min-w-0 max-w-full justify-end">
+              // The header gives way to the names: a long label is cut before a pair is.
+              <th scope="col" className="pl-1 pr-3 text-right">
+                <span className="inline-flex min-w-0 max-w-[6.5rem] justify-end">
                   <PickerMenu
                     options={options}
                     value={String(figure)}
@@ -183,7 +184,7 @@ export function AskAIFitTable({
               {(oneFigure ? [figure] : row.figures.map((_, index) => index)).map((index) => (
                 <td
                   key={`${row.id}-${index}`}
-                  className={cn("whitespace-nowrap px-3 py-2.5 tabular-nums text-foreground", (oneFigure || right(index)) && "text-right")}
+                  className={cn("whitespace-nowrap px-3 py-2.5 tabular-nums text-foreground", (oneFigure || right(index)) && "text-right", oneFigure && "pl-1")}
                 >
                   {row.figures[index]}
                 </td>

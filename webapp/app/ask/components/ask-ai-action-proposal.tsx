@@ -24,13 +24,14 @@ import {
   ASK_AI_VOICE_CANCEL_EVENT,
   ASK_AI_VOICE_CONFIRM_EVENT,
 } from "./ask-ai-voice"
+import { cn } from "@/lib/utils"
 
 /**
  * What became of a card, saved with its answer (askAI.recordProposalOutcome): every device shows the same. "pending"
  * is a card waiting again: its yes could not run it, or it was opened again after a no. "replaced" is a card shown
  * again further down the chat: this copy is gone, so one action never has two live buttons.
  */
-export type AskAIProposalOutcome = { status: "running" | "done" | "cancelled" | "pending" | "replaced"; at?: number; label?: string }
+export type AskAIProposalOutcome = { status: "running" | "done" | "cancelled" | "pending" | "replaced"; at?: number; label?: string; fee?: string }
 
 /** A saved answer's card: where its outcome is kept (the answer and the card's place in it) and that outcome. */
 export type AskAISavedCard = { messageId: string; index: number; outcome?: AskAIProposalOutcome }
@@ -61,6 +62,7 @@ export async function saveProposalOutcome(
   saved: AskAISavedCard | undefined,
   status: Exclude<AskAIProposalOutcome["status"], "replaced">,
   label?: string,
+  fee?: string,
 ): Promise<{ ok: boolean; outcome?: AskAIProposalOutcome } | null> {
   if (!saved) return null
   const client = askAIBackendClient()
@@ -71,6 +73,7 @@ export async function saveProposalOutcome(
       index: saved.index,
       status,
       ...(label ? { label } : {}),
+      ...(fee ? { fee } : {}),
     })
   } catch {
     return null
@@ -174,7 +177,7 @@ const SENT = '[data-testid="action-processing-stage"], [data-testid="action-succ
  * real action button (`ready`, or `warning` for an action with a stated risk): never a link, a "Get gas" step or a
  * receipt's "View in portfolio". Stops once the action is sent, or after `tries` looks (~20 s) with nothing to press.
  *
- * A yes answers the card as it stood. A card that cannot run ("Insufficient EURC") gives the yes up after
+ * A yes answers the card as it stood. A card that cannot run ("Insufficient EURC", "Enter amount") gives the yes up after
  * BLOCKED_LOOKS, and the user touching the card gives it up at once: it stayed armed for 20 s, and typing a smaller
  * amount ran the action with no button pressed. `onGivenUp` gets the blocked button's words, or null for the rest.
  * Returns a function that stops it.
@@ -224,7 +227,7 @@ export function confirmThroughCard(
       pressedForm = true
       button!.click()
     }
-    blockedLooks = look === "blocked" || look === "step" ? blockedLooks + 1 : 0
+    blockedLooks = look === "blocked" || look === "step" || look === "input" ? blockedLooks + 1 : 0
     if (blockedLooks >= BLOCKED_LOOKS) return giveUp(button?.textContent?.trim() || null)
     if (--tries > 0) timer = setTimeout(tick, everyMs)
     else giveUp(null)
@@ -269,6 +272,8 @@ export function AskAIActionProposal({
   // button opens it again.
   const [reopened, setReopened] = useState(false)
   const dropped = savedOutcome?.status === "cancelled" && !reopened
+  /** Dropped with a no in this visit, before the saved outcome is read back. */
+  const [droppedHere, setDroppedHere] = useState(false)
   const showInline = inlineOpen && !dropped
   const replaced = savedOutcome?.status === "replaced" && !doneHere
   /** Why a yes could not run the card: its button's words. */
@@ -299,13 +304,27 @@ export function AskAIActionProposal({
       const ran = receipt.dataset.receipt || label
       setRanLabel(ran)
       setDoneHere(true)
-      void saveProposalOutcome(proposal.saved, "done", ran)
+      void saveProposalOutcome(proposal.saved, "done", ran, receipt.dataset.receiptFee)
     }
     check()
     const observer = new MutationObserver(check)
     observer.observe(root, { childList: true, subtree: true })
     return () => observer.disconnect()
   }, [inline, showInline, dialogOpen, done])
+  // Its receipt's Done leaves an empty form behind: the card is finished, so it closes and only the "Done" line stays.
+  useEffect(() => {
+    if (!doneHere) return
+    const root = inline ? inlineRef.current : document.body
+    if (!root) return
+    const observer = new MutationObserver(() => {
+      const scope = inline ? root : document.querySelector("[data-ask-ai-proposal-dialog]")
+      if (!scope || scope.querySelector("[data-testid=action-success-stage]")) return
+      setInlineOpen(false)
+      setDialogOpen(false)
+    })
+    observer.observe(root, { childList: true, subtree: true })
+    return () => observer.disconnect()
+  }, [doneHere, inline])
   // The inline card grows as it moves form → review → receipt: bring its bottom (the buttons) back above the composer.
   useEffect(() => {
     const box = inlineRef.current
@@ -331,6 +350,7 @@ export function AskAIActionProposal({
     if (dropped || answered) {
       setReopened(true)
       setAnswered(false)
+      setDroppedHere(false)
       void saveProposalOutcome(proposal.saved, "pending")
     }
     setOpen(true)
@@ -377,6 +397,7 @@ export function AskAIActionProposal({
       if (!isNewest()) return
       setAnswered(true)
       setReopened(false)
+      setDroppedHere(true)
       setBlockedBy(null)
       delete w[ASK_AI_PENDING_PROPOSAL]
       setDialogOpen(false)
@@ -393,8 +414,12 @@ export function AskAIActionProposal({
     }
   }, [answered, proposal, inline, live, done, dropped, replaced])
 
-  const buttonClass =
-    "inline-flex h-10 items-center justify-center rounded-full bg-brand px-5 text-[14px] font-medium text-white transition hover:opacity-90"
+  const cancelled = (dropped || droppedHere) && !done
+  const buttonClass = cn(
+    "inline-flex h-10 items-center justify-center rounded-full px-5 text-[14px] font-medium transition",
+    // Dropped with a no, the button is quiet: on a phone nothing showed that the no was heard.
+    cancelled ? "border border-border bg-background text-foreground hover:bg-hover" : "bg-brand text-white hover:opacity-90",
+  )
 
   if (linkOnly && proposal.type === "action") {
     return (
@@ -408,6 +433,10 @@ export function AskAIActionProposal({
     <p className="mt-2 flex items-center gap-1.5 text-[14px] text-foreground" data-testid="ask-ai-proposal-done">
       <Check aria-hidden className="size-4 text-brand" />
       {t("Done")}: {ranLabel ?? savedOutcome?.label ?? label}
+    </p>
+  ) : cancelled ? (
+    <p className="mt-2 text-[14px] text-muted-foreground" role="status" data-testid="ask-ai-proposal-cancelled">
+      {t("Cancelled")}
     </p>
   ) : blockedBy ? (
     <p className="mt-2 text-[14px] text-muted-foreground" role="status" data-testid="ask-ai-proposal-blocked">

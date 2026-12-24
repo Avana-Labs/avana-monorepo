@@ -10,7 +10,6 @@ const wave = vi.fn(async () => undefined)
 vi.mock("@/app/lib/motion/distortion-wave", () => ({
   playDistortionWave: (...args: unknown[]) => wave(...(args as [])),
   actionWaveSurface: () => null,
-  WAVE_REST_CLASS: "wave-rest",
 }))
 vi.mock("convex/react", () => ({ useMutation: () => vi.fn() }))
 vi.mock("next/dynamic", () => ({ default: () => () => null }))

@@ -82,17 +82,17 @@ export function AskAIImageViewer({
                 type="button"
                 aria-label={t("Previous image")}
                 onClick={() => step(-1)}
-                className={cn(ROUND_BUTTON, "absolute left-3 top-1/2 -translate-y-1/2 md:left-6")}
+                className={cn(ROUND_BUTTON, "absolute start-3 top-1/2 -translate-y-1/2 md:start-6")}
               >
-                <ChevronLeft className="size-5" aria-hidden />
+                <ChevronLeft className="size-5 rtl:-scale-x-100" aria-hidden />
               </button>
               <button
                 type="button"
                 aria-label={t("Next image")}
                 onClick={() => step(1)}
-                className={cn(ROUND_BUTTON, "absolute right-3 top-1/2 -translate-y-1/2 md:right-6")}
+                className={cn(ROUND_BUTTON, "absolute end-3 top-1/2 -translate-y-1/2 md:end-6")}
               >
-                <ChevronRight className="size-5" aria-hidden />
+                <ChevronRight className="size-5 rtl:-scale-x-100" aria-hidden />
               </button>
               <div className="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-black/55 px-3 py-1 text-[13px] tabular-nums text-white">
                 {(index ?? 0) + 1} / {images.length}

@@ -12,8 +12,8 @@ vi.mock("@/app/components/action-page/action-page-client", () => ({
   ActionPageClient: () => (
     <>
       <input aria-label="Amount" />
-      <button data-testid="action-footer-primary" data-look={look} disabled={look === "blocked"} onClick={() => submitted()}>
-        {look === "blocked" ? "Insufficient USDC" : "Borrow USDC"}
+      <button data-testid="action-footer-primary" data-look={look} disabled={look !== "ready"} onClick={() => submitted()}>
+        {look === "blocked" ? "Insufficient USDC" : look === "input" ? "Enter amount" : "Borrow USDC"}
       </button>
     </>
   ),
@@ -113,13 +113,24 @@ describe("a card dropped with a no stays dropped after a reload", () => {
     mutation.mockResolvedValue({ ok: true })
     render(<AskAIActionProposal proposal={saved({ status: "cancelled" })} />)
     expect(screen.queryByTestId("ask-ai-proposal-inline")).toBeNull()
+    expect(screen.getByTestId("ask-ai-proposal-cancelled")).toHaveTextContent("Cancelled")
     expect(pending()).toBe(false)
     expect(answerPendingProposal("yes")).toBeNull()
     expect(submitted).not.toHaveBeenCalled()
     await act(async () => void screen.getByTestId("ask-ai-proposal").click())
     expect(screen.getByTestId("ask-ai-proposal-inline")).toBeTruthy()
+    expect(screen.queryByTestId("ask-ai-proposal-cancelled")).toBeNull()
     expect(pending()).toBe(true)
     expect(mutation).toHaveBeenCalledWith(expect.anything(), { messageId: "m1", index: 0, status: "pending" })
+  })
+
+  it("says so on a phone, where the card's button is all that shows", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }))
+    mutation.mockResolvedValue({ ok: true })
+    render(<AskAIActionProposal proposal={saved()} />)
+    expect(screen.queryByTestId("ask-ai-proposal-cancelled")).toBeNull()
+    await act(async () => void answerPendingProposal("no"))
+    expect(screen.getByTestId("ask-ai-proposal-cancelled")).toHaveTextContent("Cancelled")
   })
 })
 
@@ -138,6 +149,17 @@ describe("a yes on a card that cannot run is given up, never kept for later", ()
     rerender(<AskAIActionProposal proposal={{ ...borrow }} />)
     await act(async () => void (await vi.advanceTimersByTimeAsync(20_000)))
     expect(submitted).not.toHaveBeenCalled()
+    expect(pending()).toBe(true)
+  })
+
+  it("says so when the card has no amount yet (its yes did nothing and said nothing)", async () => {
+    wide()
+    vi.useFakeTimers()
+    look = "input"
+    render(<AskAIActionProposal proposal={borrow} />)
+    act(() => void answerPendingProposal("yes"))
+    await act(async () => void (await vi.advanceTimersByTimeAsync(4_000)))
+    expect(screen.getByTestId("ask-ai-proposal-blocked").textContent).toBe("Action unavailable: Enter amount")
     expect(pending()).toBe(true)
   })
 

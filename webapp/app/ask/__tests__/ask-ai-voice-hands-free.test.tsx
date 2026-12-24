@@ -253,6 +253,46 @@ describe("voice, hands-free: say the request, say yes, one wallet prompt", () =>
     expect(input().value).toBe("can you check if Aave has the best rate")
   })
 
+  // Josue, 24 Dec: the box opened with the mic and went back to one line when it stopped, its words between the buttons.
+  it("opens a new chat's box with the mic and keeps that one shape until the message is gone", async () => {
+    function NewChat() {
+      const [value, setValue] = useState("")
+      return <Composer pill running={false} value={value} onChange={setValue} onSend={() => {}} onCancel={() => {}} />
+    }
+    render(<NewChat />)
+    const line = input().className
+    await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+    const open = input().className
+    expect(open).not.toBe(line)
+    act(() => FakeRecognition.last.hear("hello"))
+    await act(async () => fireEvent.click(screen.getByTestId("ask-ai-voice-stop")))
+    await act(async () => void vi.advanceTimersByTime(10_000))
+    expect(screen.queryByTestId("ask-ai-voice-wave")).toBeNull()
+    expect(input().value).toBe("hello")
+    expect(input().className).toBe(open)
+    fireEvent.change(input(), { target: { value: "" } })
+    expect(input().className).toBe(line)
+  })
+
+  it("opens for words past one line, and never for a short one", () => {
+    function NewChat() {
+      const [value, setValue] = useState("")
+      return <Composer pill running={false} value={value} onChange={setValue} onSend={() => {}} onCancel={() => {}} />
+    }
+    render(<NewChat />)
+    const line = input().className
+    fireEvent.change(input(), { target: { value: "short" } })
+    expect(input().className).toBe(line)
+    Object.defineProperty(input(), "scrollHeight", { configurable: true, get: () => 60 })
+    fireEvent.change(input(), { target: { value: "long enough to wrap" } })
+    const open = input().className
+    expect(open).not.toBe(line)
+    // Back under one line while editing, it does not jump shut.
+    Object.defineProperty(input(), "scrollHeight", { configurable: true, get: () => 36 })
+    fireEvent.change(input(), { target: { value: "long" } })
+    expect(input().className).toBe(open)
+  })
+
   it("the mic reopens by itself for the card, and a spoken go-ahead opens the one wallet prompt", async () => {
     const onSend = vi.fn()
     const { rerender } = render(<Chat onSend={onSend} />)

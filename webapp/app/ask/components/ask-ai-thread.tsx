@@ -197,6 +197,8 @@ export function userMessageFiles(message: ThreadMessage): AskAIFileChip[] {
 
 /** A question taller than this (about nine lines) folds, with a fade and "Show more", as the Claude app's do. */
 const USER_CLAMP_PX = 216
+/** The input at one line of text (24 px and its padding), with a little room for zoom. */
+const ONE_LINE_PX = 44
 
 /** The person's words in the bubble: a long question folds under a fade until "Show more" opens it. */
 function UserBubbleText({ text }: { text: string }) {
@@ -690,8 +692,8 @@ export function Composer({
   /** A chat with messages: the input is one thin line while the user reads, and opens up to type. */
   compact?: boolean
   /**
-   * A new chat: one thin line that stays a line, its buttons inside it, and grows as the words wrap (Josue, 23 Dec, as
-   * ChatGPT's). A file, a drop or dictation opens the full box.
+   * A new chat: one thin line with its buttons inside it (Josue, 23 Dec, as ChatGPT's). Words that wrap, a file, a drop
+   * or dictation open the full box, which then only grows with the text and stays open until the message is gone.
    */
   pill?: boolean
   /** The status row under the input. */
@@ -743,6 +745,12 @@ export function Composer({
     window.addEventListener(ASK_AI_PROPOSAL_PENDING_EVENT, onPending)
     return () => window.removeEventListener(ASK_AI_PROPOSAL_PENDING_EVENT, onPending)
   }, [])
+  // Stop took the focus with it: with a mouse, the caret goes back to the words (on a touch screen it raises the keyboard).
+  const wasRecordingRef = useRef(false)
+  useEffect(() => {
+    if (wasRecordingRef.current && !voice.recording && document.activeElement === document.body && canFocusTypingOnOpen()) textareaRef.current?.focus()
+    wasRecordingRef.current = voice.recording
+  }, [voice.recording])
   // While dictating, keep the newest words in view as the input grows.
   useEffect(() => {
     const el = textareaRef.current
@@ -779,9 +787,24 @@ export function Composer({
   // One thin line while reading a chat (Josue, 23 Dec, as the Claude app does): it opens up on a tap, on typing, on
   // dictation and with a file in it, and goes back once it is empty and left.
   const [focused, setFocused] = useState(false)
+  // The mic's error label is long in some languages: the box opens to its two rows, so it never covers the placeholder.
   const thin =
-    compact && !focused && !value && quotes.length === 0 && attachments.drafts.length === 0 && !voice.recording && !tooLong && !dragging
-  const line = pill && !thin && quotes.length === 0 && attachments.drafts.length === 0 && !voice.recording && !dragging
+    compact && !focused && !value && quotes.length === 0 && attachments.drafts.length === 0 && !voice.recording && !voice.error && !tooLong && !dragging
+  // Once open the box stays open: it was going back to the line, with its words beside the buttons, each time the mic
+  // stopped (Josue, 24 Dec). It closes when the message is sent or cleared, or when it is left empty.
+  const [opened, setOpened] = useState(false)
+  const hadWordsRef = useRef(false)
+  const mustOpen = quotes.length > 0 || attachments.drafts.length > 0 || voice.recording || Boolean(voice.error)
+  const line = pill && !thin && !opened && !mustOpen && !dragging
+  useLayoutEffect(() => {
+    const cleared = hadWordsRef.current && !value
+    hadWordsRef.current = Boolean(value)
+    if (mustOpen) return setOpened(true)
+    if (cleared) return setOpened(false)
+    // Words past one line open it before the browser paints them between the buttons.
+    const el = textareaRef.current
+    if (line && el && value && el.scrollHeight > ONE_LINE_PX) setOpened(true)
+  }, [line, mustOpen, value])
   const focusComposer = (event: ReactMouseEvent<HTMLElement>) => {
     const target = event.target as HTMLElement
     // Keep send/stop/context controls clickable; everything else focuses typing.
@@ -796,7 +819,9 @@ export function Composer({
       data-thin={thin || undefined}
       onFocusCapture={() => setFocused(true)}
       onBlurCapture={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false)
+        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
+        setFocused(false)
+        if (!value && !mustOpen) setOpened(false)
       }}
       onSubmit={(event) => {
         event.preventDefault()
@@ -848,14 +873,14 @@ export function Composer({
           {quotes.length ? (
             <ul className="flex flex-col gap-1.5 px-1 pb-1 pt-0.5 text-[14px] leading-5" data-testid="ask-ai-quote-tray">
               {quotes.map((quote, index) => (
-                <li key={`${index}-${quote.slice(0, 24)}`} className="relative rounded-xl bg-muted py-2 pl-2.5 pr-9">
+                <li key={`${index}-${quote.slice(0, 24)}`} className="relative rounded-xl bg-muted py-2 ps-2.5 pe-9">
                   <AskAIQuoteBlock text={quote} clamp />
                   <button
                     type="button"
                     aria-label={t("Remove quote")}
                     title={t("Remove quote")}
                     onClick={() => setQuotes((current) => current.filter((_, at) => at !== index))}
-                    className="absolute right-2 top-2 inline-flex size-5 items-center justify-center rounded-full bg-foreground/75 text-background transition hover:bg-foreground"
+                    className="absolute end-2 top-2 inline-flex size-5 items-center justify-center rounded-full bg-foreground/75 text-background transition hover:bg-foreground"
                   >
                     <X className="size-3" aria-hidden />
                   </button>
@@ -866,6 +891,7 @@ export function Composer({
           <AskAIImageTray attachments={attachments} />
           <textarea
             ref={textareaRef}
+            data-ask-ai-composer
             value={value}
             onChange={(event) => {
               // Typing wins over dictation: the mic stops and the typed text stays (a typed "yes" was being
@@ -905,9 +931,9 @@ export function Composer({
             // nearly the whole composer is a real typing hit-target (not just one row).
             className={
               thin
-                ? "h-9 min-h-9 w-full resize-none overflow-hidden whitespace-nowrap bg-transparent py-1.5 pl-11 pr-24 text-base leading-6 outline-none placeholder:text-muted-foreground/60"
+                ? "h-9 min-h-9 w-full resize-none overflow-hidden whitespace-nowrap bg-transparent py-1.5 ps-11 pe-24 text-base leading-6 outline-none placeholder:text-muted-foreground/60"
                 : line
-                  ? "max-h-48 min-h-9 w-full resize-none [field-sizing:content] bg-transparent py-1.5 pl-11 pr-24 text-base leading-6 outline-none placeholder:text-muted-foreground/60"
+                  ? "max-h-48 min-h-9 w-full resize-none [field-sizing:content] bg-transparent py-1.5 ps-11 pe-24 text-base leading-6 outline-none placeholder:text-muted-foreground/60"
                   : "max-h-48 min-h-[5.25rem] w-full resize-none [field-sizing:content] bg-transparent px-2.5 pb-11 pt-1 text-base leading-6 outline-none placeholder:text-muted-foreground/60"
             }
           />
@@ -918,7 +944,7 @@ export function Composer({
               <AskAIAttachButton disabled={attachDisabled} onFiles={attachments.add} />
             </div>
             {voice.recording ? (
-              <div className="pointer-events-auto ml-auto flex items-center gap-1.5" data-testid="ask-ai-voice-bar">
+              <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-1.5" data-testid="ask-ai-voice-bar">
                 <AskAIVoiceBar voice={voice} />
                 <button
                   type="submit"
@@ -929,7 +955,7 @@ export function Composer({
                 </button>
               </div>
             ) : (
-              <ComposerActions className="pointer-events-auto ml-auto">
+              <ComposerActions className="pointer-events-auto ms-auto">
                 {/* The context meter lives in the right panel's Environment (B1z15). */}
                 <PublishContextUsage usage={usage} />
                 {running ? (

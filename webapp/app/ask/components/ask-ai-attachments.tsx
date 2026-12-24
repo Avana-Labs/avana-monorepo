@@ -290,7 +290,7 @@ export function useAskAIImageAttachments() {
 
 export type AskAIImageAttachments = ReturnType<typeof useAskAIImageAttachments>
 
-/** The + at the composer's left, styled as the mic on its right; it opens the file picker. */
+/** The + at the composer's left, larger than the mic on its right (Josue, 24 Dec); it opens the file picker. */
 export function AskAIAttachButton({ onFiles, disabled }: { onFiles: (files: File[]) => void; disabled?: boolean }) {
   const { t } = useTranslation()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -303,9 +303,9 @@ export function AskAIAttachButton({ onFiles, disabled }: { onFiles: (files: File
         data-testid="ask-ai-attach"
         disabled={disabled}
         onClick={() => inputRef.current?.click()}
-        className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+        className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-foreground transition hover:bg-muted disabled:pointer-events-none disabled:opacity-40"
       >
-        <Plus className="size-[18px]" aria-hidden />
+        <Plus className="size-6" strokeWidth={1.5} aria-hidden />
       </button>
       <input
         ref={inputRef}

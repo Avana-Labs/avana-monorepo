@@ -38,11 +38,20 @@ describe("an Ask AI card's receipt says what ran", () => {
     const stage = document.createElement("div")
     stage.dataset.testid = "action-success-stage"
     stage.dataset.receipt = "Deposit 11.00 USDC"
+    stage.dataset.receiptFee = "$0.01"
     await act(async () => {
       ;(document.querySelector("[data-ask-ai-proposal-dialog]") ?? document.body).append(stage)
       await new Promise((resolve) => setTimeout(resolve, 50))
     })
-    expect(mutation).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ status: "done", label: "Deposit 11.00 USDC" }))
+    expect(mutation).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ status: "done", label: "Deposit 11.00 USDC", fee: "$0.01" }))
+    // The receipt's Done brings back an empty form: the card closes and only its "Done" line stays.
+    await act(async () => {
+      stage.remove()
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+    expect(document.querySelector("[data-ask-ai-proposal-dialog]")).toBeNull()
+    expect(screen.queryByTestId("action-footer-primary")).toBeNull()
+    expect(screen.getByTestId("ask-ai-proposal-done").textContent).toContain("Deposit 11.00 USDC")
   })
 
   it("a card shown again further down the chat leaves no live button in its first place", () => {

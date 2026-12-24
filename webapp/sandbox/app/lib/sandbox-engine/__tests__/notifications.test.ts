@@ -398,6 +398,22 @@ describe("Sandbox notification functions", () => {
     expect(await healthAlerts(200)).toEqual([])
   })
 
+  it("reads a Borrow alert's health at today's LP price and debt, as Portfolio does, not the stored figure", async () => {
+    vi.spyOn(Date, "now").mockImplementation(() => NOW)
+    const engine = engineWith({
+      pools: [{ slug: "pool-a", maxLtvPct: 70, liquidationThresholdPct: 80, lpTokenPriceUsd: 110 }],
+      riskSnapshots: [{ wallet: WALLET, at: NOW - 1000, spokes: [], markets: [{ marketSlug: "pool-a", healthFactorWad: "1200000000000000000" }] }],
+      walletBorrowBalances: [{ wallet: WALLET, marketId: "pool-a", symbol: "A", amount: 100, valueUsd: 10_000, state: "collateral", updatedAt: NOW }],
+    })
+    const positionId = engine.db.insertRaw("positions", { wallet: WALLET, product: "borrow", marketSlug: "pool-a", status: "open", openedAt: NOW, lastUpdatedAt: NOW })
+    const row = { wallet: WALLET, positionId, marketSlug: "pool-a", updatedAt: NOW }
+    engine.db.insertRaw("positionCollateral", { ...row, collateralShares: "0", principalTokenAmount: "0", collateralEnabled: true, collateralValueUsd6: "10000000000" })
+    engine.db.insertRaw("positionDebt", { ...row, assetId: "gho", debtSharesUsd6: "6600000000", debtIndexRay: `1${"0".repeat(27)}`, borrowRateWad: "0", principalBorrowedUsd6: "6600000000" })
+    const rows = await engine.runQuery("wallet/notifications:list", { wallet: WALLET })
+    // 100 LP x $110 x 80% / $6,600.
+    expect(rows.filter((item: { kind: string }) => item.kind === "health").map((item: { body: string }) => item.body)).toEqual(["pool-a · 1.33"])
+  })
+
   it("records each Borrow market's own health in the risk history", async () => {
     const engine = engineWith({
       pools: [

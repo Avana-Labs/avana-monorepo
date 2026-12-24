@@ -79,6 +79,10 @@ function defaultFigureOf(columns: string[]): number {
 }
 
 function ResultTable({ columns, rows }: { columns: string[]; rows: ResultRow[] }) {
+  const { t } = useTranslation()
+  // "71.23% at 4.78×": the figures stay, the words between them are the viewer's.
+  const figureText = (cell: string) =>
+    cell.replace(/ at ([\d.,]+\s?[x×])$/, (_, leverage: string) => ` ${t("at {leverage}").replace("{leverage}", leverage)}`)
   // Rows that share a name and differ only by venue (one asset on several Spokes) read the same in the one-figure
   // table ("USDC · 4.69% borrow" on every row, 22 Dec QA): there the venue joins the name and leaves the menu.
   const venue = columns.findIndex((column) => /^venue$/i.test(column))
@@ -98,12 +102,12 @@ function ResultTable({ columns, rows }: { columns: string[]; rows: ResultRow[] }
         name: <RowName row={row} />,
         oneFigureName: venueInName && row.cells[venue] ? <RowName row={row} sub={row.cells[venue]} /> : undefined,
         figures: row.cells.slice(1).map((cell, index) => {
-          if (!RATE_COLUMN.test(columns[index + 1] ?? "") || cell === "—") return cell
+          if (!RATE_COLUMN.test(columns[index + 1] ?? "") || cell === "—") return figureText(cell)
           // The base APY with the green "+X%" of its risk premium under it, as Portfolio's For you cards show it.
           const premium = riskPremiumLabel(row.premiums?.[index + 1])
           return (
             <>
-              <span className="font-medium text-brand">{cell}</span>
+              <span className="font-medium text-foreground">{figureText(cell)}</span>
               {premium ? (
                 <span className="block text-[12px] leading-4 tabular-nums text-success" data-testid="risk-premium-label">
                   {premium}

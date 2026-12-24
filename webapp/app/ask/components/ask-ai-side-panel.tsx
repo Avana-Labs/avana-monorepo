@@ -316,7 +316,7 @@ function SessionPositionChip({ className }: { className?: string }) {
           </>
         ) : null}
         {pending ? <Skeleton className="h-4 w-16" /> : <span className="tabular-nums">{amount(figures.netValueUsd)}</span>}
-        <ChevronRight aria-hidden className="size-3.5 text-muted-foreground" />
+        <ChevronRight aria-hidden className="size-3.5 text-muted-foreground rtl:-scale-x-100" />
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <SheetContent title={t("Your position")}>
