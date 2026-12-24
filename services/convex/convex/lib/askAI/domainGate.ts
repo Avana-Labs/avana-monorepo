@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Avana Labs
 import { routeAaveTool, AAVE_MODEL_TOOLS, type AaveModelTool } from "./aaveRouting"
 import { HELD_ACTION_KINDS, actionAskFromPrompt, normalizeAskAIPrompt } from "./actionIntent"
+import { ASK_AI_CONFIG } from "./config"
+import { splitQuotedPrompt } from "./quotes"
 import { isPriceChartRequest } from "./priceChart"
 import { shocksFromPrompt } from "./sandboxSnapshot"
 export const ASK_AI_DOMAIN_CATEGORIES = [
@@ -236,7 +238,9 @@ function matchesAny(message: string, patterns: RegExp[]) {
  */
 export function classifyAskAIDomain(message: string): DomainResult {
   const normalized = message.trim().replace(/\s+/g, " ")
-  if (!normalized || normalized.length > 2_000) {
+  // Only the storage bound the send already enforces: a 2,000 here routed every longer question (a long quote-reply
+  // included) to "unsupported", with no tools, after the 2,000 cap went (Josue, 23 Dec 2026).
+  if (!normalized || normalized.length > ASK_AI_CONFIG.maxInputCharacters) {
     return { allowed: false, category: "unsupported", intent: "unsupported", confidence: 1 }
   }
 
@@ -579,7 +583,19 @@ const HELD_ACTION_PATTERN = new RegExp(
 export const UNSUPPORTED_ACTION_PATTERN =
   /\b(bridge|bridging|cross[- ]chain)\b|\b(send|transfer|wire)\b.{0,40}\b(to (?:0x[0-9a-f]{4,}|\S+\.eth|my (?:friend|other wallet|exchange|bank)|an address|another wallet|someone))\b|\b(perps?|perpetuals?|futures|options? trad\w*|short(?:ing)?|long(?:ing)? with leverage)\b.{0,30}\b(open|trade|buy|sell|on avana|here)\b|\b(open|trade|buy|sell)\b.{0,30}\b(perps?|perpetuals?|futures)\b|\b(buy|sell|mint|trade)\b.{0,20}\bnfts?\b/i
 
+/**
+ * A quote-reply is routed on the person's own words; only when they alone need no tools ("what does this mean?") are
+ * the quotes read too, after the words, so a request still opens the text the patterns read.
+ */
 export function routeAskAITurn(message: string): AskAITurnRoute {
+  const { quotes, body } = splitQuotedPrompt(message)
+  if (!quotes.length) return routeQuestion(message)
+  if (!body) return routeQuestion(quotes.join("\n\n"))
+  const own = routeQuestion(body)
+  return own.tools.length > 0 || own.intent !== "unsupported" ? own : routeQuestion(`${body}\n\n${quotes.join("\n\n")}`)
+}
+
+function routeQuestion(message: string): AskAITurnRoute {
   // Routing reads the question with its common typos fixed ("borow 100 usdc"); the model still sees what was typed.
   const normalized = normalizeAskAIPrompt(message.trim())
   const { category, intent, confidence } = classifyAskAIDomain(normalized)

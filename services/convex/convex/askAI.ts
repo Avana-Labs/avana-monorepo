@@ -186,7 +186,12 @@ export const messageImages = query({
 // ASK_AI_ATTACHMENT_REFUSED: a file of a type Ask AI does not take, or over 50 MB (alone or with the message's others).
 type AskAIErrorCode = "ASK_AI_GENERATION_FAILED" | "ASK_AI_RATE_LIMITED" | "ASK_AI_UNAVAILABLE" | "ASK_AI_ATTACHMENT_REFUSED"
 
-const ASK_AI_RUNNING_TIMEOUT_MS = 90_000
+/**
+ * How long a running turn may go without a sign of life (touchRunningTurn) before it is failed. Counted from its last
+ * one, not from the claim: a long answer still streaming at 90 s was failed mid-word and its reply deleted ("The
+ * response stopped" on a long quoted question, 23 Dec).
+ */
+export const ASK_AI_RUNNING_TIMEOUT_MS = 90_000
 /** Read bounds only (how many saved rows one query returns), never a limit on what a person sends. */
 const MESSAGE_PARTS_READ_LIMIT = 500
 const MAX_FAILED_TURNS_IN_QUEUE = 50
@@ -823,13 +828,30 @@ export const timeoutRunningTurn = internalMutation({
   args: { turnId: v.id("askAITurns") },
   handler: async (ctx, { turnId }) => {
     const turn = await ctx.db.get(turnId)
-    if (!turn || turn.status !== "running" || Date.now() - turn.updatedAt < ASK_AI_RUNNING_TIMEOUT_MS) return false
+    if (!turn || turn.status !== "running") return false
+    // Still answering (a sign of life since): look again once it could have gone quiet for the whole window.
+    const quietFor = Date.now() - Math.max(turn.updatedAt, turn.lastProgressAt ?? 0)
+    if (quietFor < ASK_AI_RUNNING_TIMEOUT_MS) {
+      await ctx.scheduler.runAfter(ASK_AI_RUNNING_TIMEOUT_MS - quietFor, internal.askAI.timeoutRunningTurn, { turnId })
+      return false
+    }
     await recordTurnOutcome(ctx, turn, "timed_out")
     await ctx.db.patch(turnId, { status: "failed", timeoutOutcome: "timed_out", updatedAt: Date.now() })
     await discardStrayAssistantMessage(ctx, turn.threadId)
     // A message that got no reply never counts against the day's allowance (23 Dec review: 2 of 7 used quota unanswered).
     await refundAskAIMessage(ctx, turn.ownerSubject)
     await scheduleNextQueuedTurn(ctx, turn.threadId)
+    return true
+  },
+})
+
+/** A running turn's sign of life, sent by generateTurn while it reads and streams: the watchdog counts from the last. */
+export const touchRunningTurn = internalMutation({
+  args: { turnId: v.id("askAITurns"), budgetReservationId: v.optional(v.id("askAIBudgetReservations")) },
+  handler: async (ctx, { turnId, budgetReservationId }) => {
+    const turn = await ctx.db.get(turnId)
+    if (!turn || turn.status !== "running" || (budgetReservationId && turn.budgetReservationId !== budgetReservationId)) return false
+    await ctx.db.patch(turnId, { lastProgressAt: Date.now() })
     return true
   },
 })

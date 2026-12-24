@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Avana Labs
 import { describe, expect, it } from "vitest"
 import { classifyAskAIDomain, routeAskAITurn, toolChoiceForAskAIStep } from "../../convex/lib/askAI/domainGate"
+import { ASK_AI_CONFIG } from "../../convex/lib/askAI/config"
 
 const ALLOWED = [
   "Morning",
@@ -101,7 +102,7 @@ describe("Ask AI deterministic domain gate", () => {
 
   it("rejects invalid input but allows ambiguous follow-ups", () => {
     expect(classifyAskAIDomain("   ").allowed).toBe(false)
-    expect(classifyAskAIDomain("x".repeat(2_001)).allowed).toBe(false)
+    expect(classifyAskAIDomain("x".repeat(ASK_AI_CONFIG.maxInputCharacters + 1)).allowed).toBe(false)
     expect(classifyAskAIDomain("Reconcile the blue ideas")).toMatchObject({
       allowed: true,
       confidence: 0.5,
