@@ -300,6 +300,25 @@ describe("the wallet's LPs (21 Dec run: Ask AI said there were none)", () => {
     expect(routeAskAITurn(prompt).tools).toEqual(tools)
   })
 
+  // #67 (23 Dec Sandbox QA): "my last 3 activities" said it could not see Activity, while "Can you show my recent
+  // activity?" listed it. Every plain way of asking reads the Activity.
+  it.each([
+    "my last 3 activities",
+    "Can you show my recent activity?",
+    "show my last 5 transactions",
+    "my recent activities",
+    "what are my latest activities",
+    "list my past transactions",
+    "show my transaction history",
+    "what did I do yesterday",
+    "what have I done today",
+    "what were my last moves",
+    "last 3 transactions",
+    "recent activity",
+  ])("reads the Activity for '%s'", (prompt) => {
+    expect(routeAskAITurn(prompt).tools).toEqual(["read_activity"])
+  })
+
   it("gives the model the loop, the stake and the LPs, and never reads 'still loading' as none", () => {
     const context = compactPortfolioContext(sandboxPortfolio(holder)) as Record<string, unknown>
     expect(context.loops).toEqual([expect.objectContaining({ pair: "Stable Loop · USDC / USDT", debtUsd: 1_979 })])

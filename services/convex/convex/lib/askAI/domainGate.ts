@@ -556,9 +556,20 @@ const BEST_MARKET_PATTERN =
   /\b(?:best|top|highest|lowest|cheapest)\s+(?!way\b|practice\b|time\b)(?:[a-z0-9./-]{2,12}\s+){0,2}(?:loops?|earn(?:\s+markets?)?|borrow\s+markets?|lend(?:ing)?\s+markets?|markets?|spokes?)\b/i
 /** "What is an LP", "how does pledging work": answered from the docs, never from the wallet. */
 const EXPLAINS_PATTERN = /\b(?:what does|how does|how do(?:es)? \w+ work|explain|what(?:'s| is) an?|what are (?:lps?|liquidity))\b/i
-/** "What was my last transaction", "what did I do today", "show my activity". */
-const ACTIVITY_PATTERN =
-  /\b(?:my|our)\b.{0,20}\b(?:last|latest|recent|previous)\b.{0,20}\b(?:transactions?|actions?|trades?|swaps?|activity|moves?)\b|\b(?:my|our)\b.{0,12}\b(?:activity|transactions?|(?:transaction|swap) history)\b|\bwhat did (?:i|we) (?:just )?do\b/i
+/**
+ * "What was my last transaction", "my last 3 activities", "what did I do today", "show my activity", "recent activity".
+ * Plurals count ("activities" fell through to no tool and the answer said it could not see Activity, #67, 23 Dec).
+ */
+const ACTIVITY_NOUN = "(?:transactions?|txs?|actions?|trades?|swaps?|activit(?:y|ies)|moves?)"
+const ACTIVITY_PATTERN = new RegExp(
+  [
+    `\\b(?:my|our)\\b.{0,20}\\b(?:last|latest|recent|previous|past)\\b.{0,20}\\b${ACTIVITY_NOUN}\\b`,
+    `\\b(?:my|our)\\b.{0,12}\\b(?:activit(?:y|ies)|transactions?|txs|(?:transaction|swap|activity) history)\\b`,
+    `\\bwhat (?:did|have) (?:i|we) (?:just |recently )?(?:do|done)\\b`,
+    `^(?:show |list |see )?(?:the |my )?(?:last|latest|recent)\\s+(?:\\d{1,2}\\s+)?(?:transactions?|activit(?:y|ies))\\b`,
+  ].join("|"),
+  "i",
+)
 /** "Close my loop", "collect my fees", "remove the LP I pledged": acts on what the wallet holds, so it is read first. */
 const HELD_ACTION_PATTERN = new RegExp(
   `^${REQUEST_OPENING}(?:close|unwind|exit|remove|unpledge|collect|claim|pay (?:back|off|down))\\s.{0,60}\\b(?:loops?|lps?|liquidity|collateral|position|fees|debts?|loans?|borrow)\\b`,
