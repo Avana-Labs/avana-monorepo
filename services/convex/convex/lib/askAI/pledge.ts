@@ -162,7 +162,7 @@ export function loopAmountUsd(request: string): string | undefined {
   const prompt = withPlainAmounts(request).text
   const match =
     /\bloop\s+(\$)?(\d[\d,]*(?:\.\d+)?)(k)?\s*([a-z][a-z0-9.]{1,9})?/i.exec(prompt) ??
-    /\b(?:with|using|of|for|put(?:ting)? in)\s+(\$)?(\d[\d,]*(?:\.\d+)?)(k)?\s*([a-z][a-z0-9.]{1,9})?/i.exec(prompt)
+    /\b(?:with|using|of|for|add|put(?:ting)?(?: in)?)\s+(?:another\s+)?(\$)?(\d[\d,]*(?:\.\d+)?)(k)?\s*([a-z][a-z0-9.]{1,9})?/i.exec(prompt)
   if (!match) return undefined
   const [, dollar, figure, thousand, token] = match
   if (!dollar && !(token && DOLLAR_TOKENS.has(token.toLowerCase()))) return undefined
@@ -183,7 +183,11 @@ export function loopProposal(prompt: string, markets: readonly LoopMarketRow[]):
   const joined = [...prompt.matchAll(JOINED_PAIR)].map((match) => [match[1]!, match[2]!].map((word) => word.toLowerCase())).find((pair) => pair.every(isToken))
   const pairText = /\bloop\s+(?:on\s+|in\s+)?(?:my\s+)?(.{1,40}?)(?=\s+(?:at|using|with|for|of|x)\b|\s+\d|$)/i.exec(prompt)?.[1] ?? ""
   const named = joined ? [...new Set(joined.map(wrapped))] : tokensIn(pairText)
-  if (named.length < 2) return null
+  if (named.length < 2) {
+    // "Add $500 to my ETH loop": the one loop they hold with that token.
+    const held = markets.filter((row) => row.held && tokensIn(prompt.replace(/\$?\d[\d,.]*\s*[a-z]{2,10}\b/i, "")).some((symbol) => pairSymbols(row.pair).map(wrapped).includes(symbol)))
+    return /\b(?:add|put)\b/i.test(prompt) && held.length === 1 ? { pair: held[0]!.pair, proposal: loopCard(held[0]!, prompt) } : null
+  }
   const matches = markets.filter((row) => {
     const pair = pairSymbols(row.pair).map(wrapped)
     return pair.length === named.length && named.every((symbol) => pair.includes(symbol))
@@ -192,20 +196,22 @@ export function loopProposal(prompt: string, markets: readonly LoopMarketRow[]):
   const inOrder = (row: LoopMarketRow) => (pairSymbols(row.pair).map(wrapped)[0] === named[0] ? 1 : 0)
   const market = [...matches].sort((a, b) => inOrder(b) - inOrder(a) || Number(Boolean(b.held)) - Number(Boolean(a.held)))[0]
   if (!market) return null
+  return { pair: market.pair, proposal: loopCard(market, prompt) }
+}
+
+/** The Loop card on a market, with the multiple and the dollars the request names. */
+function loopCard(market: LoopMarketRow, prompt: string): LoopProposal {
   const leverage = /\b(\d+(?:\.\d+)?)\s*x\b/i.exec(withPlainAmounts(prompt).text)?.[1]
   const amount = loopAmountUsd(prompt)
   return {
-    pair: market.pair,
-    proposal: {
-      proposed: true,
-      type: "action",
-      product: "loop",
-      kind: "loop",
-      marketId: market.marketId,
-      ...(leverage ? { leverage } : {}),
-      ...(amount ? { amount } : {}),
-      label: market.pair,
-      confirm: "wallet",
-    },
+    proposed: true,
+    type: "action",
+    product: "loop",
+    kind: "loop",
+    marketId: market.marketId,
+    ...(leverage ? { leverage } : {}),
+    ...(amount ? { amount } : {}),
+    label: market.pair,
+    confirm: "wallet",
   }
 }

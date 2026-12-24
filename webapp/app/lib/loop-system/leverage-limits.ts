@@ -176,6 +176,18 @@ export function loopSafeOpeningLeverage(market: {
   return Number(Math.max(LOOP_ACTION_MIN_LEVERAGE, floored).toFixed(2))
 }
 
+/**
+ * The leverage a new loop on a market opens at: the one the Loop list and the market page quote it at (its target),
+ * unless that reads "Risky", then the highest that does not (Josue, 23 Dec); within what the ruler reaches.
+ */
+export function loopOpeningLeverage(
+  market: Parameters<typeof loopLeverageCap>[0] & { targetLeverage?: number | null },
+) {
+  const target = market.targetLeverage ?? resolveDefaultLoopLeverage(market.maxLeverage, undefined, 1)
+  const opening = Math.min(target, loopSafeOpeningLeverage(market), loopRulerMax(market))
+  return Number(Math.max(LOOP_ACTION_MIN_LEVERAGE, opening).toFixed(2))
+}
+
 /** The Loop ruler's right end on a market: its cap, at least one step past 1x. */
 export function loopRulerMax(market: Parameters<typeof loopLeverageCap>[0]) {
   return Math.max(LOOP_ACTION_MIN_LEVERAGE + LOOP_ACTION_SLIDER_STEP, Math.min(LOOP_ACTION_SLIDER_MAX, loopLeverageCap(market)))

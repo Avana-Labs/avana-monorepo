@@ -48,8 +48,7 @@ import {
   getDeleverageLeverageMax,
   getLoopLeverageMin,
   loopRulerMax,
-  loopSafeOpeningLeverage,
-  resolveDefaultLoopLeverage,
+  loopOpeningLeverage,
   snapLeverageToStep,
 } from "@/app/lib/loop-system/leverage-limits"
 import { estimateLoopPreview } from "@/app/lib/action-system/loop-estimate"
@@ -373,15 +372,11 @@ export function LoopActionPageClient({
     if (kind !== "loop") return ""
     // An existing position opens at its own leverage: nothing changes until the user moves the ruler.
     const leverageBase = openingNew ? null : adding ? realPosition : position
-    // A new loop opens at the leverage the Loop list and the market page quote it at (its target), unless that reads
-    // "Risky": then at the highest leverage that does not (Josue, 23 Dec). The max stays the slider's end.
+    // A new loop opens at `loopOpeningLeverage`. The max stays the slider's end.
     const safeDefault = leverageBase
       ? leverageBase.leverage
       : market
-        ? Math.min(
-            market.targetLeverage ?? resolveDefaultLoopLeverage(market.maxLeverage, undefined, 1),
-            loopSafeOpeningLeverage(market),
-          )
+        ? loopOpeningLeverage(market)
         : 1.1
     return String(Number(Math.max(leverageMin, Math.min(loopLeverageMax, safeDefault)).toFixed(2)))
   }, [adding, kind, leverageMin, loopLeverageMax, market, openingNew, position?.leverage, realPosition?.leverage])

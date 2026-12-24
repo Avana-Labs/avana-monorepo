@@ -13,10 +13,14 @@ type Phrases = {
   /** A clear yes. */
   yes: string[]
   no: string[]
-  /** A yes only on its own ("ok"): with thanks it closes the talk ("ok thanks"). */
+  /** Agreement that is a yes only on its own ("ok", "passt"): with thanks it closes the talk ("ok thanks"). */
   soft?: string[]
   /** Words an answer may hold without changing it. */
   filler?: string[]
+  /** Politeness, which leaves even a soft yes as it was ("ok please"). */
+  please?: string[]
+  /** "Then", "now": after a lone yes the sentence is still going on ("ok, now"); after a whole one it is over ("do it now"). */
+  pause?: string[]
   /** Words a sentence goes on from: ending on one, it was cut short ("yes and"), so it is no answer yet. */
   open?: string[]
   thanks?: string[]
@@ -26,128 +30,161 @@ type Phrases = {
 
 const PHRASES: Record<string, Phrases> = {
   en: {
-    yes: [
-      "yes", "yeah", "yep", "yup", "yes sir", "confirm", "confirmed", "i confirm", "proceed", "approve", "approved", "execute", "submit", "do it", "do that", "do this",
-      "go ahead", "go for it", "go on", "send it", "run it", "sign it", "make it happen", "let's do it", "lets do it", "let's do this", "let's go", "lets go", "please do",
-      "sounds good", "looks good", "that's right", "that's correct", "correct", "absolutely", "definitely", "of course", "sure thing", "good to go", "i agree", "agreed",
-    ],
-    soft: ["ok", "okay", "alright", "all right", "sure", "fine", "that's fine", "no problem", "send", "run"],
-    no: [
-      "no", "nope", "nah", "cancel", "cancelled", "stop", "abort", "never mind", "nevermind", "don't", "dont", "do not", "forget it", "forget that", "drop it", "not now",
-      "no way", "leave it", "scrap it", "skip it", "i changed my mind", "changed my mind",
-    ],
-    filler: [
-      "please", "now", "it", "this", "that", "them", "card", "action", "transaction", "then", "for me", "right now", "right away", "you can", "you may",
-      "make sure", "it works", "that this works", "this works", "that it works", "well", "um", "uh", "oh", "hey", "all", "yes", "avana", "i'm sure", "i am sure", "do", "with it",
-    ],
-    open: ["and", "so", "to", "i", "we", "you", "the", "just", "can you", "could you", "will you", "would you", "i want to", "i'd like to", "we want to", "i want", "we want"],
+    yes: ["yes", "yeah", "yep", "yup", "yes sir", "confirm", "i confirm", "proceed", "approve", "execute", "submit", "do it", "do that", "do this", "go ahead", "go for it", "go on", "send it", "run it", "sign it", "make it happen", "let's do it", "lets do it", "let's do this", "let's go", "lets go", "please do", "absolutely", "definitely", "i agree", "yea", "y", "ok go", "go", "continue", "yes i do", "i do", "i want to", "i want it", "yes i want to", "approve it", "confirm it", "do it now"],
+    soft: ["ok", "okay", "alright", "all right", "sure", "fine", "that's fine", "no problem", "send", "run", "sounds good", "looks good", "that's right", "that's correct", "correct", "agreed", "good to go", "sure thing", "of course", "approved", "confirmed", "perfect", "great", "cool", "ok cool", "that is fine", "that's ok", "that is ok", "all good", "👍", "👌", "✅"],
+    no: ["no", "nope", "nah", "cancel", "cancelled", "stop", "abort", "never mind", "nevermind", "don't", "dont", "do not", "forget it", "forget that", "drop it", "not now", "no way", "leave it", "scrap it", "skip it", "i changed my mind", "changed my mind", "stop it", "cancel it", "wait no", "👎", "❌", "i don't want it", "i don't want to", "i do not want it", "i do not want to", "forget about it", "don't want it"],
+    filler: ["it", "this", "them", "card", "action", "transaction", "for me", "right now", "right away", "you can", "you may", "make sure", "it works", "that this works", "this works", "that it works", "avana", "i'm sure", "i am sure"],
+    please: ["please"],
+    pause: ["then", "now", "that"],
+    open: ["and", "so", "to", "i", "we", "you", "the", "just", "can you", "could you", "will you", "would you", "i want to", "i'd like to", "we want to", "i want", "we want", "um", "uh", "erm", "er", "hmm", "hm", "well", "oh", "hey", "like", "but"],
     thanks: ["thanks", "thank you", "thx", "cheers"],
-    neither: ["don't stop", "dont stop", "do not stop", "don't cancel", "dont cancel", "do not cancel", "no no", "not yet"],
+    neither: ["don't stop", "dont stop", "do not stop", "don't cancel", "dont cancel", "do not cancel", "not yet", "no rush", "no idea", "not sure", "no fee"],
   },
   zh: {
-    yes: ["是", "是的", "好", "好的", "好啊", "好吧", "确认", "確認", "确定", "確定", "可以", "可以的", "行", "对", "對", "没问题", "沒問題", "同意", "执行", "執行", "继续", "繼續", "开始吧", "开始", "没错", "就这样", "照做", "来吧", "嗯", "要"],
-    no: ["不", "不要", "不是", "不行", "不用", "不用了", "取消", "算了", "停", "停止", "别", "別", "先不要", "不要了", "不了"],
-    filler: ["请", "請", "吧", "了", "啊", "哦", "呀", "它", "这个", "這個", "这笔", "帮我", "幫我", "现在", "就", "那", "那就", "我", "操作", "交易", "执行它"],
+    yes: ["是", "是的", "确认", "確認", "确定", "確定", "同意", "执行", "執行", "继续", "繼續", "开始吧", "开始", "就这样", "照做", "来吧", "要"],
+    soft: ["好", "好的", "好啊", "好吧", "可以", "可以的", "行", "没问题", "沒問題", "没错", "嗯", "对", "對"],
+    no: ["不", "不要", "不是", "不行", "不用", "不用了", "取消", "算了", "停", "停止", "别", "別", "先不要", "不要了", "不了", "不想"],
+    filler: ["了", "它", "这个", "這個", "这笔", "帮我", "幫我", "现在", "我", "操作", "交易", "执行它"],
+    please: ["请", "請", "吧", "啊", "哦", "呀"],
+    pause: ["那", "那就", "就"],
     thanks: ["谢谢", "謝謝", "多谢"],
-    neither: ["不要停", "别停", "不要取消", "别取消", "还没"],
+    neither: ["没问题吧", "沒問題吧", "不要停", "别停", "不要取消", "别取消", "还没", "好不好", "行不行", "是不是", "对不对", "對不對", "要不要", "能不能", "可不可以", "可不可", "对了", "對了", "行了", "好了", "不确定", "不確定", "不知道", "不好说", "不急"],
   },
   es: {
-    yes: ["sí", "si", "vale", "claro", "claro que sí", "confirmar", "confirmo", "confirma", "confírmalo", "confirmado", "hazlo", "adelante", "de acuerdo", "perfecto", "dale", "correcto", "procede", "ejecútalo", "envíalo", "por supuesto", "está bien", "sin problema"],
-    no: ["no", "cancelar", "cancela", "cancélalo", "para", "detente", "olvídalo", "déjalo", "no lo hagas", "mejor no"],
-    filler: ["por favor", "ahora", "ya", "lo", "la", "esto", "eso", "pues", "entonces", "señor", "todo", "ahora mismo", "la operación", "la acción"],
-    open: ["y", "que", "el"],
+    yes: ["sí", "si", "claro que sí", "confirmar", "confirmo", "confirma", "confírmalo", "confirmado", "hazlo", "adelante", "dale", "procede", "ejecútalo", "envíalo", "por supuesto", "continúa", "continua", "continuar", "venga", "hazlo ya", "hazlo ahora", "sí quiero", "ejecuta"],
+    soft: ["vale", "de acuerdo", "perfecto", "correcto", "está bien", "sin problema", "claro"],
+    no: ["no", "cancelar", "cancela", "cancélalo", "para", "detente", "olvídalo", "déjalo", "no lo hagas", "mejor no", "no quiero", "no lo quiero", "no sigas", "no gracias", "claro que no"],
+    filler: ["lo", "la", "esto", "eso", "señor", "todo", "ahora mismo", "la operación", "la acción"],
+    please: ["por favor"],
+    pause: ["pues", "entonces", "ya", "ahora"],
+    open: ["y", "que", "el", "pero"],
     thanks: ["gracias", "muchas gracias"],
-    neither: ["no pares", "no canceles", "no lo canceles", "todavía no", "aún no"],
+    neither: ["si no", "no pares", "no canceles", "no lo canceles", "todavía no", "aún no", "no estoy seguro", "no estoy segura", "no sé"],
   },
   ar: {
-    yes: ["نعم", "أجل", "اجل", "حسنا", "حسناً", "حسنًا", "تأكيد", "أكد", "اكد", "أؤكد", "موافق", "تمام", "أوافق", "نفذ", "نفّذ", "تفضل", "طبعا", "طبعاً", "بالتأكيد", "صحيح", "ماشي", "لا مشكلة", "افعل ذلك", "افعلها"],
-    no: ["لا", "إلغاء", "الغاء", "ألغ", "ألغها", "توقف", "كلا", "انس الأمر", "لا تفعل"],
-    filler: ["من فضلك", "لو سمحت", "الآن", "الان", "ذلك", "هذا", "هذه", "العملية", "يا", "إذن"],
-    open: ["و", "أن"],
+    yes: ["نعم", "أجل", "اجل", "تأكيد", "أكد", "اكد", "أؤكد", "موافق", "أوافق", "نفذ", "نفّذ", "تفضل", "طبعا", "طبعاً", "بالتأكيد", "افعل ذلك", "افعلها", "استمر", "تابع"],
+    soft: ["حسنا", "حسناً", "حسنًا", "تمام", "صحيح", "ماشي", "لا مشكلة"],
+    no: ["لا", "إلغاء", "الغاء", "ألغ", "ألغها", "توقف", "كلا", "انس الأمر", "لا تفعل", "لا أريد", "لا اريد"],
+    filler: ["الآن", "الان", "ذلك", "هذا", "هذه", "العملية"],
+    please: ["من فضلك", "لو سمحت"],
+    pause: ["إذن", "يا"],
+    open: ["و", "أن", "لكن"],
     thanks: ["شكرا", "شكراً", "شكرًا"],
-    neither: ["لا تتوقف", "ليس بعد", "لا تلغ"],
+    neither: ["لا تتوقف", "ليس بعد", "لا تلغ", "ليس الآن", "لست متأكدا", "لست متأكدًا", "لا بأس", "لا أعرف"],
   },
   de: {
-    yes: ["ja", "jawohl", "ja genau", "genau", "bestätigen", "bestätige", "bestätigt", "ich bestätige", "mach es", "mach das", "mach mal", "los", "los geht's", "leg los", "einverstanden", "in ordnung", "passt", "klar", "na klar", "gerne", "gern", "ausführen", "führ es aus", "führe es aus", "weiter", "richtig", "natürlich", "kein problem", "perfekt", "sicher"],
-    no: ["nein", "nee", "abbrechen", "brich ab", "stopp", "stop", "lass es", "lass das", "vergiss es", "lieber nicht", "nicht", "nicht jetzt"],
-    filler: ["bitte", "jetzt", "es", "das", "dann", "mal", "sofort", "die aktion", "die transaktion", "doch", "so", "einfach"],
-    open: ["und", "ich", "die"],
+    yes: ["ja", "jawohl", "ja genau", "bestätigen", "bestätige", "bestätigt", "ich bestätige", "mach es", "mach das", "mach mal", "los", "los geht's", "leg los", "gerne", "gern", "ausführen", "führ es aus", "führe es aus", "weiter", "natürlich", "jo", "fortfahren", "weitermachen", "mach weiter"],
+    soft: ["in ordnung", "passt", "klar", "na klar", "richtig", "kein problem", "perfekt", "sicher", "genau", "einverstanden"],
+    no: ["nein", "nee", "abbrechen", "brich ab", "stopp", "stop", "lass es", "lass das", "vergiss es", "lieber nicht", "nicht", "nicht jetzt", "ich will nicht", "will ich nicht"],
+    filler: ["es", "das", "sofort", "die aktion", "die transaktion", "einfach"],
+    please: ["bitte"],
+    pause: ["dann", "mal", "jetzt", "also"],
+    open: ["und", "ich", "die", "so", "doch", "aber"],
     thanks: ["danke", "danke schön", "vielen dank"],
-    neither: ["noch nicht", "nicht abbrechen", "nicht stoppen"],
+    neither: ["noch nicht", "nicht abbrechen", "nicht stoppen", "nicht sicher", "ich bin nicht sicher", "nicht richtig", "weiß nicht"],
   },
   hi: {
-    yes: ["हाँ", "हां", "हा", "जी हाँ", "जी हां", "जी", "ठीक है", "ठीक", "पुष्टि करें", "पुष्टि करो", "पुष्टि", "करो", "कर दो", "कर दीजिए", "करें", "आगे बढ़ो", "आगे बढ़ें", "बिल्कुल", "सही है", "सही", "अच्छा", "कोई बात नहीं"],
-    no: ["नहीं", "नही", "ना", "रद्द करें", "रद्द करो", "रद्द कर दो", "रद्द", "रुको", "रुकें", "मत करो", "रहने दो", "मत"],
-    filler: ["कृपया", "अभी", "इसे", "यह", "ये", "तो", "अब", "प्लीज"],
-    open: ["और"],
+    yes: ["हाँ", "हां", "हा", "जी हाँ", "जी हां", "जी", "पुष्टि करें", "पुष्टि करो", "पुष्टि", "करो", "कर दो", "कर दीजिए", "करें", "आगे बढ़ो", "आगे बढ़ें", "बिल्कुल", "करो ना", "कर दो ना", "कर दीजिए ना", "करें ना", "हाँ ना", "जारी रखो", "जारी रखें"],
+    soft: ["ठीक है", "ठीक", "सही है", "सही", "अच्छा", "कोई बात नहीं"],
+    no: ["नहीं", "नही", "ना", "रद्द करें", "रद्द करो", "रद्द कर दो", "रद्द", "रुको", "रुकें", "मत करो", "रहने दो", "मत", "नहीं चाहिए"],
+    filler: ["अभी", "इसे", "यह", "ये"],
+    please: ["कृपया", "प्लीज"],
+    pause: ["तो", "अब"],
+    open: ["और", "लेकिन"],
     thanks: ["धन्यवाद", "शुक्रिया"],
-    neither: ["मत रुको", "अभी नहीं"],
+    neither: ["मत रुको", "अभी नहीं", "पता नहीं"],
   },
   tr: {
-    yes: ["evet", "tamam", "olur", "onayla", "onaylıyorum", "onaylıyorum bunu", "yap", "yapalım", "devam et", "devam", "hadi", "tabii", "tabii ki", "elbette", "kabul", "kabul ediyorum", "gönder", "sorun değil", "doğru", "peki"],
+    yes: ["evet", "onayla", "onaylıyorum", "onaylıyorum bunu", "yap", "yapalım", "devam et", "devam", "hadi", "tabii", "tabii ki", "elbette", "kabul", "kabul ediyorum", "gönder"],
+    soft: ["tamam", "olur", "sorun değil", "doğru", "peki"],
     no: ["hayır", "hayir", "yok", "iptal", "iptal et", "vazgeç", "vazgeçtim", "dur", "durdur", "yapma", "boş ver", "gerek yok", "istemiyorum"],
-    filler: ["lütfen", "şimdi", "bunu", "onu", "hemen", "o zaman", "işlemi"],
-    open: ["ve"],
+    filler: ["bunu", "onu", "hemen", "işlemi"],
+    please: ["lütfen"],
+    pause: ["o zaman", "şimdi"],
+    open: ["ve", "ama"],
     thanks: ["teşekkürler", "teşekkür ederim", "sağ ol"],
-    neither: ["durma", "iptal etme", "henüz değil"],
+    neither: ["durma", "iptal etme", "henüz değil", "emin değilim"],
   },
   nl: {
-    yes: ["ja", "jazeker", "oké", "oke", "prima", "bevestig", "bevestigen", "ik bevestig", "doe maar", "doe het", "doe dat", "ga door", "ga je gang", "ga maar", "akkoord", "is goed", "goed", "zeker", "natuurlijk", "klopt", "geen probleem", "voer uit", "voer het uit"],
-    no: ["nee", "annuleer", "annuleren", "stop", "laat maar", "niet doen", "niet", "toch niet", "vergeet het"],
-    filler: ["alsjeblieft", "graag", "nu", "het", "dat", "dit", "dan", "maar", "meteen", "even", "de actie", "de transactie"],
-    open: ["en", "ik", "de"],
+    yes: ["ja", "jazeker", "bevestig", "bevestigen", "ik bevestig", "doe maar", "doe het", "doe dat", "ga door", "ga je gang", "ga maar", "natuurlijk", "voer uit", "voer het uit", "doe het maar", "doe maar even", "doorgaan", "ga verder"],
+    soft: ["oké", "oke", "prima", "is goed", "goed", "klopt", "geen probleem", "akkoord", "zeker"],
+    no: ["nee", "annuleer", "annuleren", "stop", "laat maar", "niet doen", "niet", "toch niet", "vergeet het", "ik wil niet", "wil ik niet"],
+    filler: ["het", "dat", "dit", "meteen", "de actie", "de transactie"],
+    please: ["alsjeblieft", "graag"],
+    pause: ["dan", "nu"],
+    open: ["en", "ik", "de", "maar", "even"],
     thanks: ["bedankt", "dank je", "dank je wel", "dankjewel"],
-    neither: ["nog niet", "niet stoppen", "niet annuleren"],
+    neither: ["nog niet", "niet stoppen", "niet annuleren", "niet zeker", "ik weet het niet zeker", "niet goed"],
   },
   fr: {
-    yes: ["oui", "ouais", "d'accord", "daccord", "confirmer", "confirme", "confirmez", "je confirme", "vas-y", "vas y", "allez-y", "allez y", "allons-y", "bien sûr", "c'est bon", "c'est parti", "parfait", "fais-le", "fais le", "faites-le", "exécute", "envoie", "exact", "correct", "pas de problème", "pas de souci", "ça marche", "ça me va", "entendu", "volontiers"],
-    no: ["non", "annuler", "annule", "annulez", "arrête", "arrêtez", "stop", "laisse tomber", "ne fais pas ça", "pas maintenant", "oublie", "oublie ça"],
-    filler: ["s'il te plaît", "s'il vous plaît", "stp", "svp", "maintenant", "ça", "cela", "le", "la", "tout de suite", "alors", "bon", "l'action", "la transaction", "donc"],
-    open: ["et", "que", "je"],
+    yes: ["oui", "ouais", "confirmer", "confirme", "confirmez", "je confirme", "vas-y", "vas y", "allez-y", "allez y", "allons-y", "bien sûr", "c'est parti", "fais-le", "fais le", "faites-le", "exécute", "envoie", "volontiers", "continue", "continuez", "continuer", "je veux bien", "oui je veux bien"],
+    soft: ["d'accord", "daccord", "c'est bon", "parfait", "exact", "correct", "pas de problème", "pas de souci", "ça marche", "ça me va", "entendu"],
+    no: ["non", "annuler", "annule", "annulez", "arrête", "arrêtez", "stop", "laisse tomber", "ne fais pas ça", "pas maintenant", "oublie", "oublie ça", "je ne veux pas", "je veux pas", "n'en veux pas"],
+    filler: ["ça", "cela", "le", "la", "tout de suite", "l'action", "la transaction"],
+    please: ["s'il te plaît", "s'il vous plaît", "s'il te plait", "s'il vous plait", "stp", "svp"],
+    pause: ["alors", "bon", "donc", "maintenant"],
+    open: ["et", "que", "je", "mais"],
     thanks: ["merci", "merci beaucoup"],
-    neither: ["pas encore", "n'arrête pas", "n'annule pas", "ne t'arrête pas"],
+    neither: ["pas encore", "n'arrête pas", "n'annule pas", "ne t'arrête pas", "pas sûr", "pas sûre", "je ne suis pas sûr"],
   },
   id: {
-    yes: ["ya", "iya", "oke", "baik", "baiklah", "konfirmasi", "saya konfirmasi", "lakukan", "setuju", "lanjut", "lanjutkan", "silakan", "tentu", "betul", "benar", "boleh", "jalankan", "kirim", "tidak masalah"],
-    no: ["tidak", "nggak", "enggak", "gak", "ga", "batal", "batalkan", "berhenti", "jangan", "tidak jadi", "nggak jadi", "lupakan", "tidak usah"],
-    filler: ["tolong", "sekarang", "itu", "ini", "saja", "dong", "deh", "kalau begitu", "aja"],
-    open: ["dan", "saya"],
+    yes: ["ya", "iya", "konfirmasi", "saya konfirmasi", "lakukan", "setuju", "lanjut", "lanjutkan", "silakan", "tentu", "jalankan", "kirim"],
+    soft: ["oke", "baik", "baiklah", "betul", "benar", "boleh", "tidak masalah"],
+    no: ["tidak", "nggak", "enggak", "gak", "ga", "batal", "batalkan", "berhenti", "jangan", "tidak jadi", "nggak jadi", "lupakan", "tidak usah", "tidak mau", "nggak mau", "gak mau"],
+    filler: ["itu", "ini", "saja", "dong", "deh", "aja"],
+    please: ["tolong"],
+    pause: ["kalau begitu", "sekarang"],
+    open: ["dan", "saya", "tapi"],
     thanks: ["terima kasih", "makasih"],
-    neither: ["jangan berhenti", "jangan batalkan", "belum"],
+    neither: ["jangan berhenti", "jangan batalkan", "belum", "tidak yakin", "tidak tahu"],
   },
   ja: {
-    yes: ["はい", "うん", "ええ", "お願いします", "お願い", "確認", "確認します", "確定", "実行", "実行して", "実行してください", "オーケー", "進めて", "進めてください", "続けて", "いいよ", "いいです", "いいですよ", "大丈夫", "大丈夫です", "了解", "了解です", "もちろん", "やって", "やってください", "その通り", "問題ない", "問題ありません", "問題ないです"],
-    no: ["いいえ", "いや", "キャンセル", "キャンセルして", "キャンセルしてください", "やめて", "やめてください", "やめる", "やめます", "中止", "中止して", "だめ", "やっぱりやめる", "結構です", "ストップ", "止めて"],
-    filler: ["それ", "それで", "これ", "これで", "じゃあ", "では", "今", "すぐ", "を", "で", "ね", "よ"],
+    yes: ["はい", "うん", "ええ", "お願いします", "お願い", "確認", "確認しました", "確認します", "確定", "実行", "実行して", "実行してください", "進めて", "進めてください", "続けて", "もちろん", "やって", "やってください"],
+    soft: ["オーケー", "いいよ", "いいですよ", "了解", "了解です", "その通り", "問題ない", "問題ありません", "問題ないです"],
+    no: ["いいえ", "いや", "キャンセル", "キャンセルして", "キャンセルしてください", "やめて", "やめてください", "やめる", "やめます", "中止", "中止して", "だめ", "やっぱりやめる", "結構です", "ストップ", "止めて", "いらない", "いりません", "やらない"],
+    filler: ["それ", "これ", "今", "すぐ", "を", "大丈夫", "大丈夫です", "いいです"],
+    please: ["ね", "よ"],
+    pause: ["で", "それで", "これで", "じゃあ", "では"],
+    open: ["でも"],
     thanks: ["ありがとう", "ありがとうございます"],
-    neither: ["やめないで", "まだ", "止めないで"],
+    neither: ["やめないで", "まだ", "止めないで", "わからない", "わかりません"],
   },
   ko: {
-    yes: ["네", "예", "응", "좋아", "좋아요", "좋습니다", "확인", "확인해", "확인해줘", "확인해주세요", "진행", "진행해", "진행해줘", "진행해주세요", "해줘", "해주세요", "해", "하세요", "실행", "실행해", "실행해줘", "실행해주세요", "그래", "그래요", "맞아", "맞아요", "물론", "물론이죠", "계속", "계속해", "계속해줘", "문제없어", "문제 없어요", "승인", "오케이", "알겠어"],
-    no: ["아니", "아니요", "아니오", "아뇨", "취소", "취소해", "취소해줘", "취소해주세요", "그만", "그만해", "됐어", "됐어요", "하지 마", "하지마", "하지 마세요", "멈춰", "안 해", "안할래", "필요 없어"],
-    filler: ["그거", "이거", "지금", "바로", "그럼", "좀", "제발", "부탁해", "부탁해요", "부탁합니다"],
+    yes: ["네", "예", "응", "확인", "확인해", "확인해줘", "확인해주세요", "진행", "진행해", "진행해줘", "진행해주세요", "해줘", "해주세요", "해", "하세요", "실행", "실행해", "실행해줘", "실행해주세요", "물론", "물론이죠", "계속", "계속해", "계속해줘", "승인"],
+    soft: ["좋아", "좋아요", "좋습니다", "맞아", "맞아요", "문제없어", "문제 없어요", "오케이", "알겠어", "그래", "그래요", "알겠어요", "알겠습니다"],
+    no: ["아니", "아니요", "아니오", "아뇨", "취소", "취소해", "취소해줘", "취소해주세요", "그만", "그만해", "됐어", "됐어요", "하지 마", "하지마", "하지 마세요", "멈춰", "안 해", "안할래", "필요 없어", "싫어", "싫어요", "원하지 않아요", "안 할래요"],
+    filler: ["이거", "지금", "바로", "괜찮아", "괜찮아요", "괜찮습니다"],
+    please: ["좀", "제발", "부탁해", "부탁해요", "부탁합니다"],
+    pause: ["그럼", "그거"],
+    open: ["근데", "그런데", "하지만"],
     thanks: ["고마워", "고마워요", "감사합니다"],
-    neither: ["멈추지 마", "취소하지 마", "아직"],
+    neither: ["멈추지 마", "취소하지 마", "아직", "모르겠어", "모르겠어요"],
   },
   pt: {
-    yes: ["sim", "claro", "claro que sim", "confirmar", "confirmo", "confirma", "confirme", "pode", "pode ser", "pode fazer", "faça", "faz", "faz isso", "faça isso", "vai", "vai em frente", "vá em frente", "perfeito", "certo", "está bem", "tá bom", "beleza", "de acordo", "com certeza", "isso mesmo", "prossiga", "envia", "execute", "sem problema", "manda ver"],
-    no: ["não", "nao", "cancelar", "cancela", "cancele", "para", "pare", "deixa", "deixa pra lá", "esquece", "não faça isso", "melhor não"],
-    filler: ["por favor", "agora", "isso", "isto", "então", "já", "agora mesmo", "a ação", "a transação", "tudo"],
-    open: ["e", "que", "a", "o"],
+    yes: ["sim", "claro que sim", "confirmar", "confirmo", "confirma", "confirme", "pode", "pode ser", "pode fazer", "faça", "faz", "faz isso", "faça isso", "vai", "vai em frente", "vá em frente", "com certeza", "prossiga", "envia", "execute", "manda ver", "continue", "continua", "continuar", "pode confirmar", "pode ir", "sim quero"],
+    soft: ["perfeito", "certo", "está bem", "tá bom", "beleza", "de acordo", "isso mesmo", "sem problema", "claro"],
+    no: ["não", "nao", "cancelar", "cancela", "cancele", "para", "pare", "deixa", "deixa pra lá", "esquece", "não faça isso", "melhor não", "não quero", "claro que não"],
+    filler: ["isso", "isto", "agora mesmo", "a ação", "a transação", "tudo"],
+    please: ["por favor"],
+    pause: ["então", "já", "agora"],
+    open: ["e", "que", "a", "o", "mas"],
     thanks: ["obrigado", "obrigada", "valeu"],
-    neither: ["ainda não", "não pare", "não cancele"],
+    neither: ["ainda não", "não pare", "não cancele", "não tenho certeza", "não sei"],
   },
   ru: {
-    yes: ["да", "ага", "хорошо", "ладно", "подтверждаю", "подтвердить", "подтверди", "давай", "давайте", "делай", "сделай", "сделай это", "выполняй", "выполни", "вперёд", "вперед", "конечно", "согласен", "согласна", "верно", "правильно", "продолжай", "отправляй", "поехали", "окей", "ок", "без проблем"],
-    no: ["нет", "отмена", "отмени", "отменить", "отмените", "стоп", "не надо", "не нужно", "остановись", "не делай", "не делай этого", "передумал", "передумала", "забудь", "хватит"],
-    filler: ["пожалуйста", "сейчас", "это", "тогда", "прямо сейчас", "ну", "операцию", "действие"],
-    open: ["и", "я"],
+    yes: ["да", "ага", "подтверждаю", "подтвердить", "подтверди", "давай", "давайте", "делай", "сделай", "сделай это", "выполняй", "выполни", "вперёд", "вперед", "конечно", "согласен", "согласна", "продолжай", "отправляй", "поехали"],
+    soft: ["хорошо", "ладно", "верно", "правильно", "окей", "ок", "без проблем"],
+    no: ["нет", "отмена", "отмени", "отменить", "отмените", "стоп", "не надо", "не нужно", "остановись", "не делай", "не делай этого", "передумал", "передумала", "забудь", "хватит", "не хочу"],
+    filler: ["это", "прямо сейчас", "операцию", "действие"],
+    please: ["пожалуйста"],
+    pause: ["тогда", "ну", "сейчас"],
+    open: ["и", "я", "но"],
     thanks: ["спасибо"],
-    neither: ["ещё нет", "еще нет", "не отменяй", "не останавливайся", "пока нет"],
+    neither: ["ещё нет", "еще нет", "не отменяй", "не останавливайся", "пока нет", "да ладно", "не уверен", "не уверена", "не сейчас", "не знаю"],
   },
 }
 
-type Kind = "yes" | "soft" | "no" | "filler" | "open" | "thanks" | "neither"
+type Kind = keyof Phrases
 type Entry = { text: string; kind: Kind }
 
 /** One spelling for the same words: lower case, one apostrophe, no punctuation, single spaces. */
@@ -156,6 +193,7 @@ function clean(text: string): string {
     .normalize("NFC")
     .toLowerCase()
     .replace(/[\u2018\u2019\u02bc`´]/g, "'")
+    .replace(/[\uFE0F\u{1F3FB}-\u{1F3FF}]/gu, "")
     .replace(/[.!,;:¡¿。！，、；：…،؛।"“”„«»()\u2013\u2014]+/gu, " ")
     .replace(/\s+/g, " ")
     .trim()
@@ -166,68 +204,95 @@ const JOINED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=H
 const WORD_CHAR = /[\p{L}\p{M}\p{N}']/u
 
 const cached = new Map<string, Entry[]>()
-/** A language's phrases and English's, longest first ("не надо" before "не"); the language's own meaning wins. */
-function entriesFor(base: string): Entry[] {
-  const known = cached.get(base)
+/**
+ * A language's phrases, longest first ("не надо" before "не"), with English's beside them for the app's own language
+ * ("ok, mach es"); the language's own meaning wins.
+ */
+function entriesFor(base: string, withEnglish: boolean): Entry[] {
+  const key = `${base}${withEnglish ? "+en" : ""}`
+  const known = cached.get(key)
   if (known) return known
   const byText = new Map<string, Kind>()
-  for (const lists of base === "en" ? [PHRASES.en!] : [PHRASES[base], PHRASES.en]) {
+  for (const lists of base === "en" || !withEnglish ? [PHRASES[base]] : [PHRASES[base], PHRASES.en]) {
     if (!lists) continue
-    for (const kind of ["neither", "yes", "soft", "no", "thanks", "filler", "open"] as const)
+    for (const kind of ["neither", "yes", "soft", "no", "thanks", "please", "filler", "pause", "open"] as const)
       for (const phrase of lists[kind] ?? []) {
         const text = clean(phrase)
         if (text && !byText.has(text)) byText.set(text, kind)
       }
   }
   const entries = [...byText].map(([text, kind]) => ({ text, kind })).sort((a, b) => b.text.length - a.text.length)
-  cached.set(base, entries)
+  cached.set(key, entries)
   return entries
 }
 
 /** A reply's words as a run of known phrases, or null when any part of it is not one. */
-function phrasesOf(said: string, base: string): Kind[] | null {
-  const kinds: Kind[] = []
+function phrasesOf(said: string, base: string, withEnglish: boolean): Entry[] | null {
+  const phrases: Entry[] = []
   let rest = said
   while (rest) {
-    const hit = entriesFor(base).find(({ text }) => {
+    const hit = entriesFor(base, withEnglish).find(({ text }) => {
       if (!rest.startsWith(text)) return false
       const next = rest[text.length]
       return next === undefined || !WORD_CHAR.test(next) || (JOINED.test(text[text.length - 1]!) && JOINED.test(next))
     })
     if (!hit) return null
-    kinds.push(hit.kind)
+    phrases.push(hit)
     rest = rest.slice(hit.text.length).trimStart()
   }
-  return kinds
+  return phrases
 }
 
 /** The longest answer: past it a run of yes words is someone talking, not answering. */
 const MAX_PHRASES = 14
+
+type Reading = "confirm" | "cancel" | "neither" | null
+
+/** What a reply says in one language: a yes, a no, words of it that are neither, or null when it is not all its words. */
+function readingOf(text: string, base: string, withEnglish: boolean): Reading {
+  if (/[?？؟\p{N}$€£¥%]/u.test(text)) return null
+  const phrases = phrasesOf(clean(text), base, withEnglish)
+  if (!phrases?.length) return null
+  const kinds = phrases.map(({ kind }) => kind)
+  const last = kinds[kinds.length - 1]
+  if (kinds.length > MAX_PHRASES || kinds.includes("neither") || last === "open") return "neither"
+  // A "no" anywhere wins over a "yes" ("no, don't confirm").
+  if (kinds.includes("no")) return "cancel"
+  const yes = phrases.filter(({ kind }) => kind === "yes")
+  if (yes.length) {
+    // "yes, now" may go on; "do it now" and "yes, do it then" are whole.
+    const whole = yes.length > 1 || /\s/.test(yes[0]!.text)
+    return last === "pause" && !whole ? "neither" : "confirm"
+  }
+  // "ok", "ok please": nothing after the agreement but politeness. "ok thanks" and "ok, now" are not a yes.
+  const spoken = kinds.filter((kind) => kind !== "please")
+  return spoken[spoken.length - 1] === "soft" && !kinds.includes("thanks") ? "confirm" : "neither"
+}
+
+const answerOf = (reading: Reading) => (reading === "confirm" || reading === "cancel" ? reading : null)
 
 /**
  * "confirm", "cancel" or null for a typed or spoken reply, in the app's language or English. Null is a message for the
  * model: a question, a change ("yes but make it 5"), a request beside the yes, or a sentence cut short.
  */
 export function yesNoAnswer(text: string, htmlLang?: string | null): "confirm" | "cancel" | null {
-  if (/[?？؟\p{N}$€£¥%]/u.test(text)) return null
-  const base = (htmlLang ?? "en").toLowerCase().split("-")[0]!
-  const kinds = phrasesOf(clean(text), base)
-  if (!kinds?.length || kinds.length > MAX_PHRASES || kinds.includes("neither") || kinds[kinds.length - 1] === "open") return null
-  // A "no" anywhere wins over a "yes" ("no, don't confirm").
-  if (kinds.includes("no")) return "cancel"
-  if (kinds.includes("yes")) return "confirm"
-  return kinds.includes("soft") && !kinds.includes("thanks") ? "confirm" : null
+  return answerOf(readingOf(text, (htmlLang ?? "en").toLowerCase().split("-")[0]!, true))
 }
 
 /**
  * A yes or no in any of the app's languages, the app's own (`htmlLang`) read first. A chat is not always in the app's
  * language: "sí, hazlo" to a card explained in Spanish, with the app in English, ran nothing (24 Dec live check).
+ * Words the app's language or English knows are read there alone, and languages that disagree give no answer: "ok so"
+ * confirmed because "so" is a small word in German, and the Spanish "ya" because it is the Indonesian yes.
  */
 export function yesNoAnyLanguage(text: string, htmlLang?: string | null): "confirm" | "cancel" | null {
   const own = (htmlLang ?? "en").toLowerCase().split("-")[0]!
-  for (const base of [own, "en", ...Object.keys(PHRASES)]) {
-    const answer = yesNoAnswer(text, base)
-    if (answer) return answer
+  for (const base of new Set([own, "en"])) {
+    const reading = readingOf(text, base, true)
+    if (reading) return answerOf(reading)
   }
-  return null
+  // Another language, with an English "ok" allowed only at its start ("ok mach es").
+  const rest = text.replace(/^\s*(?:ok|okay)\b[\s,.!]*/i, "") || text
+  const readings = Object.keys(PHRASES).filter((base) => base !== own && base !== "en").map((base) => readingOf(rest, base, false)).filter((reading) => reading !== null)
+  return readings.length > 0 && readings.every((reading) => reading === readings[0]) ? answerOf(readings[0]!) : null
 }

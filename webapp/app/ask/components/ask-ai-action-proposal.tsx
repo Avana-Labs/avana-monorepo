@@ -27,9 +27,10 @@ import {
 
 /**
  * What became of a card, saved with its answer (askAI.recordProposalOutcome): every device shows the same. "pending"
- * is a card waiting again: its yes could not run it, or it was opened again after a no.
+ * is a card waiting again: its yes could not run it, or it was opened again after a no. "replaced" is a card shown
+ * again further down the chat: this copy is gone, so one action never has two live buttons.
  */
-export type AskAIProposalOutcome = { status: "running" | "done" | "cancelled" | "pending"; at?: number; label?: string }
+export type AskAIProposalOutcome = { status: "running" | "done" | "cancelled" | "pending" | "replaced"; at?: number; label?: string }
 
 /** A saved answer's card: where its outcome is kept (the answer and the card's place in it) and that outcome. */
 export type AskAISavedCard = { messageId: string; index: number; outcome?: AskAIProposalOutcome }
@@ -58,7 +59,7 @@ export type AskAIProposal = (
  */
 export async function saveProposalOutcome(
   saved: AskAISavedCard | undefined,
-  status: AskAIProposalOutcome["status"],
+  status: Exclude<AskAIProposalOutcome["status"], "replaced">,
   label?: string,
 ): Promise<{ ok: boolean; outcome?: AskAIProposalOutcome } | null> {
   if (!saved) return null
@@ -261,24 +262,44 @@ export function AskAIActionProposal({
   const savedDone = savedOutcome?.status === "done"
   // "Done" line once the action's receipt shows, as a finished task ends with a summary (B1z15).
   const [doneHere, setDoneHere] = useState(false)
+  // What the receipt says ran: the amount can be changed on the card, and the line kept the one it opened with.
+  const [ranLabel, setRanLabel] = useState<string | null>(null)
   const done = doneHere || savedDone
   // Dropped with a no before this visit: it stays dropped (a reload brought the card back, and a yes ran it). Its
   // button opens it again.
   const [reopened, setReopened] = useState(false)
   const dropped = savedOutcome?.status === "cancelled" && !reopened
   const showInline = inlineOpen && !dropped
+  const replaced = savedOutcome?.status === "replaced" && !doneHere
   /** Why a yes could not run the card: its button's words. */
   const [blockedBy, setBlockedBy] = useState<string | null>(null)
   const inlineRef = useRef<HTMLDivElement>(null)
+  // The reason goes once the user changes the card: it stayed under a card that was ready again.
+  useEffect(() => {
+    if (!blockedBy) return
+    const touched = (event: Event) => {
+      const card = inline ? inlineRef.current : document.querySelector("[data-ask-ai-proposal-dialog]")
+      if (event.target instanceof Node && card?.contains(event.target)) setBlockedBy(null)
+    }
+    document.addEventListener("input", touched, true)
+    document.addEventListener("click", touched, true)
+    return () => {
+      document.removeEventListener("input", touched, true)
+      document.removeEventListener("click", touched, true)
+    }
+  }, [blockedBy, inline])
   useEffect(() => {
     if (done) return
     const root = inline ? inlineRef.current : dialogOpen ? document.body : null
     if (!root) return
     const check = () => {
       const scope = inline ? root : document.querySelector("[data-ask-ai-proposal-dialog]")
-      if (!scope?.querySelector("[data-testid=action-success-stage]")) return
+      const receipt = scope?.querySelector<HTMLElement>("[data-testid=action-success-stage]")
+      if (!receipt) return
+      const ran = receipt.dataset.receipt || label
+      setRanLabel(ran)
       setDoneHere(true)
-      void saveProposalOutcome(proposal.saved, "done", label)
+      void saveProposalOutcome(proposal.saved, "done", ran)
     }
     check()
     const observer = new MutationObserver(check)
@@ -317,7 +338,7 @@ export function AskAIActionProposal({
   const closePanel = useContext(AskAIProposalPanelCloseContext)
   useEffect(() => {
     // A finished card (its receipt shows) has had its answer: "ok thanks" after it is a message, not a second run.
-    if (answered || linkOnly || !live || done || dropped) return
+    if (answered || linkOnly || !live || done || dropped || replaced) return
     const w = window as unknown as Record<string, unknown>
     const isNewest = () => {
       const cards = document.querySelectorAll("[data-ask-ai-proposal-anchor]")
@@ -370,7 +391,7 @@ export function AskAIActionProposal({
       window.removeEventListener(ASK_AI_VOICE_CANCEL_EVENT, onCancel)
       if (isNewest() || !document.contains(anchorRef.current)) delete w[ASK_AI_PENDING_PROPOSAL]
     }
-  }, [answered, proposal, inline, live, done, dropped])
+  }, [answered, proposal, inline, live, done, dropped, replaced])
 
   const buttonClass =
     "inline-flex h-10 items-center justify-center rounded-full bg-brand px-5 text-[14px] font-medium text-white transition hover:opacity-90"
@@ -386,7 +407,7 @@ export function AskAIActionProposal({
   const doneLine = done ? (
     <p className="mt-2 flex items-center gap-1.5 text-[14px] text-foreground" data-testid="ask-ai-proposal-done">
       <Check aria-hidden className="size-4 text-brand" />
-      {t("Done")}: {label}
+      {t("Done")}: {ranLabel ?? savedOutcome?.label ?? label}
     </p>
   ) : blockedBy ? (
     <p className="mt-2 text-[14px] text-muted-foreground" role="status" data-testid="ask-ai-proposal-blocked">
@@ -400,6 +421,8 @@ export function AskAIActionProposal({
     </button>
   )
 
+  // Shown again further down: the newer copy is the card.
+  if (replaced) return <span ref={anchorRef} data-ask-ai-proposal-anchor="" hidden />
   // A card that ran before this visit: its receipt line alone. The anchor stays, so an older card never takes the "yes".
   if (savedDone && !doneHere) {
     return (

@@ -35,6 +35,23 @@ describe("anything else goes to the model, and never runs a card", () => {
     ["ja", "はい、でも待って"], ["ja", "はい、金利を教えて"], ["ko", "네 그런데 잠깐만요"], ["ko", "네트워크 알려줘"], ["ko", "예치해줘"],
   ])
 
+  // The 24 Dec recheck: each of these ran a card, or was read the wrong way.
+  each(null, [
+    ["en", "Okay, um"], ["en", "ok so"], ["en", "yes so"], ["en", "okay hey"], ["en", "ok well"], ["en", "ok now"], ["en", "sounds good thanks"], ["en", "sure thing, thanks"], ["en", "yes later"], ["en", "yes just half"],
+    ["es", "vale, gracias"], ["es", "ya"], ["es", "vale, entonces"], ["fr", "d'accord merci"], ["fr", "parfait merci"], ["fr", "bon alors"], ["de", "in Ordnung, danke"], ["de", "Passt, danke!"], ["de", "nicht sicher"], ["de", "ja aber"],
+    ["nl", "ja, maar"], ["nl", "oké bedankt"], ["nl", "niet zeker"], ["tr", "tamam teşekkürler"], ["ru", "хорошо, спасибо"], ["ru", "да ладно"], ["zh", "好的，谢谢"], ["zh", "对了"], ["zh", "行了"], ["zh", "好了"],
+    ["zh", "好不好"], ["zh", "行不行"], ["zh", "是不是"], ["zh", "不确定"], ["ko", "알겠어 고마워"], ["pt", "tá bom obrigado"], ["id", "baik terima kasih"], ["hi", "ठीक है धन्यवाद"], ["ar", "حسنا شكرا"], ["ja", "了解です、ありがとう"],
+  ])
+  each("confirm", [
+    ["en", "ok go"], ["en", "yes continue"], ["en", "yea"], ["en", "perfect"], ["en", "yes 👍"], ["en", "do it now"], ["en", "ok please"], ["es", "sí, continúa"], ["fr", "oui, continuez"], ["hi", "करो ना"], ["hi", "कर दो ना"], ["de", "ok, mach es"], ["nl", "ja, doe het maar"], ["ko", "네 감사합니다"],
+  ])
+  each("cancel", [["en", "No, no, cancel it"], ["es", "no quiero"], ["ko", "아니요 괜찮아요"], ["ja", "いいえ、大丈夫です"], ["en", "no I don't want it"], ["pt", "claro que não"]])
+
+  it("never takes a small word of one language for a yes in another", () => {
+    for (const said of ["ok so", "yes so", "Okay, um", "ja, maar", "Passt, danke!", "对了", "vale, gracias", "хорошо, спасибо", "nicht sicher", "ya"]) expect(yesNoAnyLanguage(said, "en")).toBeNull()
+    for (const said of ["ok mach es", "ja, bevestig", "oui, continuez", "да, подтверждаю", "はい、実行してください", "네 진행해주세요"]) expect(yesNoAnyLanguage(said, "en")).toBe("confirm")
+  })
+
   it("reads a yes in any language when the app's is not known", () => {
     expect(yesNoAnyLanguage("sí, hazlo")).toBe("confirm")
     expect(yesNoAnyLanguage("はい")).toBe("confirm")

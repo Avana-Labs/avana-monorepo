@@ -31,7 +31,7 @@ import {
 import { chainActivity, chainSnapshot } from "./lib/askAI/chainSnapshot"
 import { ASK_AI_PRICE_SYMBOLS } from "./lib/askAI/symbols"
 import { withPageRates } from "./lib/askAI/marketRates"
-import { cardsOfParts, type RecentCard } from "./lib/askAI/cardPolicy"
+import { cardsOfParts, nextProposalOutcome, type ProposalOutcome, type RecentCard } from "./lib/askAI/cardPolicy"
 
 /** Money is shown to the cent, so the model is handed cents (not 962728.1321171904). */
 const toCents = (usd: number) => Math.round(usd * 100) / 100
@@ -607,7 +607,28 @@ export const recentCardsForTurn = internalQuery({
       .order("desc")
       .take(10)
     const now = Date.now()
-    return rows.flatMap((row) => cardsOfParts(row.parts, row.createdAt, now).reverse()).slice(0, 5)
+    return rows.flatMap((row) => cardsOfParts(row.parts, row.createdAt, now).map((card) => ({ ...card, messageId: row.messageId })).reverse()).slice(0, 5)
+  },
+})
+
+/**
+ * What a yes or no answered on the backend does to its card: a no drops it for good (the reply said it was dropped and
+ * its button stayed live, 24 Dec recheck), and a yes that shows the card again retires the earlier copy.
+ */
+export const settleCardForTurn = internalMutation({
+  args: { turnId: v.id("askAITurns"), messageId: v.string(), index: v.number(), status: v.union(v.literal("cancelled"), v.literal("replaced")) },
+  handler: async (ctx, { turnId, messageId, index, status }) => {
+    const turn = await readRunningTurn(ctx, turnId)
+    const row = await ctx.db
+      .query("askAIMessageParts")
+      .withIndex("by_message", (q) => q.eq("messageId", messageId))
+      .unique()
+    if (!row || row.threadId !== turn.threadId) return null
+    const parts = (row.parts && typeof row.parts === "object" ? row.parts : {}) as Record<string, unknown>
+    const outcomes = { ...((parts.proposalOutcomes ?? {}) as Record<string, ProposalOutcome>) }
+    const result = nextProposalOutcome(outcomes[String(index)], { status }, Date.now())
+    if (result.ok) await ctx.db.patch(row._id, { parts: { ...parts, proposalOutcomes: { ...outcomes, [String(index)]: result.outcome } } })
+    return null
   },
 })
 

@@ -2,6 +2,7 @@ import { earnApyFigures } from "@/app/lib/lend-system/earn-apy"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
 import { borrowApyFigures, borrowSpokeName } from "@/app/lib/borrow-market-rows"
 import { loopBorrowApyParts } from "@/app/lib/loop-system/detail"
+import { loopOpeningLeverage } from "@/app/lib/loop-system/leverage-limits"
 import { emptyBorrowSystemState, mergeConvexMarketSnapshots, type ConvexMarketSnapshot } from "@/app/lib/borrow-system/market-hydration"
 import { selectBorrowableAssets } from "@/app/lib/borrow-system/selectors"
 import { loopMarketsFromRows, type ServerLoopMarketRow } from "@/app/lib/loop-system/data"
@@ -224,6 +225,8 @@ export function sandboxMarketRowsFor(
         // The Loop list's own headline: the Net APY at the leverage it states beside it (ETH / USDT 83.10% at 2.55×).
         netApyPct: pct(market.netApyAtMax),
         targetLeverage: num(market.targetLeverage) !== undefined ? Math.round(market.targetLeverage! * 100) / 100 : undefined,
+        openingLeverage: num(loopOpeningLeverage(market)),
+        debtPriceUsd: num(market.debt.priceUsd),
         // A Loop quotes its borrow cost as an APY (loop-markets.ts converts the Spoke's APR), so it is sent as one.
         borrowApyPct: baseApyPct,
         riskPremiumPct: loopPremiumPct,
@@ -409,6 +412,8 @@ export function marketRowsForOlderBackend(rows: readonly SandboxMarketRow[]): Sa
     const {
       netApyPct: _net,
       targetLeverage: _leverage,
+      openingLeverage: _opening,
+      debtPriceUsd: _debtPrice,
       borrowApyPct,
       riskPremiumPct,
       riskPremiumMinPct: _min,

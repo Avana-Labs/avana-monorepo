@@ -26,9 +26,10 @@ export type PortfolioCardDecision = {
 
 /**
  * What became of an answer's action card (askAI.recordProposalOutcome), kept with the answer's rich parts. "pending" is
- * a card waiting again: its yes could not run it, or it was opened again after a no.
+ * a card waiting again: its yes could not run it, or it was opened again after a no. "replaced" is a card shown again
+ * further down: the newer copy is the one that runs, so one yes never leaves two live cards.
  */
-export type ProposalOutcome = { status: "running" | "done" | "cancelled" | "pending"; at: number; label?: string }
+export type ProposalOutcome = { status: "running" | "done" | "cancelled" | "pending" | "replaced"; at: number; label?: string }
 
 /** A "yes" holds its card this long: a second device's "yes" meanwhile is refused, not run beside it. */
 export const PROPOSAL_RUN_HOLD_MS = 120_000
@@ -42,7 +43,7 @@ export function nextProposalOutcome(
   next: { status: ProposalOutcome["status"]; label?: string },
   now: number,
 ): { ok: true; outcome: ProposalOutcome } | { ok: false; outcome: ProposalOutcome } {
-  if (current?.status === "done") return { ok: false, outcome: current }
+  if (current?.status === "done" || (current?.status === "replaced" && next.status !== "done")) return { ok: false, outcome: current }
   if (next.status === "running" && current?.status === "running" && now - current.at < PROPOSAL_RUN_HOLD_MS) return { ok: false, outcome: current }
   return { ok: true, outcome: { status: next.status, at: now, ...(next.label ? { label: next.label } : {}) } }
 }
@@ -66,6 +67,11 @@ export type RecentCard = {
   payload: Record<string, unknown>
   status: "waiting" | "running" | "done" | "cancelled"
   ageMs: number
+  /** Its place among its answer's cards, which its outcome is saved under. */
+  index?: number
+  messageId?: string
+  /** What a card that ran did, from its receipt: the amount can be changed on the card before it runs. */
+  ran?: string
 }
 
 /** The action cards of an answer's rich parts, with their saved outcomes, in the order shown. */
@@ -80,12 +86,13 @@ export function cardsOfParts(parts: unknown, createdAt: number, now: number): Re
     .flatMap((entry, index) => {
       if (!entry.payload || typeof entry.payload !== "object") return []
       const outcome = record.proposalOutcomes?.[String(index)]
+      if (outcome?.status === "replaced") return []
       const status = (): RecentCard["status"] => {
         if (outcome?.status === "done" || outcome?.status === "cancelled") return outcome.status
         // A run that never came back within its hold did not finish: the card is waiting again.
         return outcome?.status === "running" && now - outcome.at < PROPOSAL_RUN_HOLD_MS ? "running" : "waiting"
       }
-      return [{ kind: entry.kind as RecentCard["kind"], payload: entry.payload as Record<string, unknown>, status: status(), ageMs: Math.max(0, now - createdAt) }]
+      return [{ kind: entry.kind as RecentCard["kind"], payload: entry.payload as Record<string, unknown>, status: status(), ageMs: Math.max(0, now - createdAt), index, ...(outcome?.status === "done" && outcome.label ? { ran: outcome.label } : {}) }]
     })
 }
 
@@ -94,7 +101,7 @@ export function cardsOfParts(parts: unknown, createdAt: number, now: number): Re
  * ("→ What would my rate be?") is a button under the answer, not a question to the user.
  */
 export function asksSomething(reply: string): boolean {
-  const body = `\n${reply}`.replace(/\n[ \t]*(?:\u2192|->)[^\n]*\s*$/, "")
+  const body = `\n${reply}`.replace(/(?:\n|(?<=[.!?\u3002\uff01\uff1f)*])[ \t]*)[ \t]*(?:\u2192|->)[^\n]*\s*$/, "")
   return /[?\uff1f\u061f]\s*$/.test(body)
 }
 
@@ -114,6 +121,13 @@ export function cardInWords({ payload }: Pick<RecentCard, "payload">): string {
   return [action, amount, leverage, where].filter(Boolean).join(" ")
 }
 
+/** What a card did or is set to do: once it ran, its receipt's words, not the amount it first opened with. */
+export function cardAsRun(card: RecentCard): string {
+  const loop = card.payload.product === "loop"
+  if (card.status !== "done" || !card.ran) return cardInWords(card)
+  return `${card.ran}${loop ? ` (${[card.payload.kind, card.payload.label].filter((part) => typeof part === "string").join(" ")}; a token amount here is the debt it moved)` : ""}`
+}
+
 const STATUS_WORDS: Record<RecentCard["status"], string> = {
   waiting: "NOT run: it is still waiting, and nothing was sent",
   running: "confirmed and running now, not finished",
@@ -127,7 +141,7 @@ const STATUS_WORDS: Record<RecentCard["status"], string> = {
  */
 export function cardOutcomesNote(cards: readonly RecentCard[]): string | undefined {
   if (!cards.length) return undefined
-  const rows = cards.slice(0, 5).map((card) => `- ${cardInWords(card)}: ${STATUS_WORDS[card.status]}.`)
+  const rows = cards.slice(0, 5).map((card) => `- ${cardAsRun(card)}: ${STATUS_WORDS[card.status]}.`)
   return [
     "The action cards shown earlier in this chat, newest first, and what became of each (this is the truth, whatever earlier replies say):",
     ...rows,

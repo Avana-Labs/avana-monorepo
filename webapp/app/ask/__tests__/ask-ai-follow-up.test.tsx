@@ -52,6 +52,7 @@ describe("Ask AI follow-up reply", () => {
       followUp: "What if ETH falls 30%?",
     })
     expect(splitAskAIFollowUp("You can borrow $1,200.\n-> \"Borrow 500 USDC\"").followUp).toBe("Borrow 500 USDC")
+    expect(splitAskAIFollowUp("Gas is separate. → How much would a $1,000 swap cost?")).toEqual({ text: "Gas is separate.", followUp: "How much would a $1,000 swap cost?" })
     expect(splitAskAIFollowUp("A → B is the route.")).toEqual({ text: "A → B is the route.", followUp: null })
     // Mid-stream, a started arrow line is already hidden.
     expect(splitAskAIFollowUp("You can borrow $1,200.\n→").text).toBe("You can borrow $1,200.")

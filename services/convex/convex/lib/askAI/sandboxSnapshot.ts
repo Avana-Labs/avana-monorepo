@@ -36,6 +36,10 @@ export const marketRowValidator = v.object({
   /** Loop: the Loop list's Net APY (percent) at `targetLeverage`, the leverage it states beside it. */
   netApyPct: optionalNumber,
   targetLeverage: optionalNumber,
+  /** Loop: the leverage a new loop's card opens at, when the asker names none. */
+  openingLeverage: optionalNumber,
+  /** Loop: the debt token's price on the Loop card, which counts its debt in tokens by it. */
+  debtPriceUsd: optionalNumber,
   /**
    * Loop and Borrow: the borrow cost as an APY (percent), the unit the Loop and Borrow pages quote it in. A Borrow
    * row's is the Borrow list's own figure (`borrowApyFigures`), so Ask AI never names a Spoke's rate as an APR.
@@ -417,8 +421,8 @@ export function snapshotPriceUsd(snapshot: SandboxSnapshot, symbol: string): num
  * A debt in its own token ("owed": "250 USDT"), beside its dollars. With the dollars and the token's name alone, the
  * answer joined them: a loop's "13,861.42 GHO" was its dollars, 13,869.74 GHO on the Portfolio (24 Dec re-audit).
  */
-export function owedInToken(snapshot: SandboxSnapshot, symbol: string, usd: number): { owed?: string } {
-  const price = snapshotPriceUsd(snapshot, symbol)
+export function owedInToken(snapshot: SandboxSnapshot, symbol: string, usd: number, cardPriceUsd?: number): { owed?: string } {
+  const price = cardPriceUsd && cardPriceUsd > 0 ? cardPriceUsd : snapshotPriceUsd(snapshot, symbol)
   if (!price || !(usd > 0)) return {}
   const amount = usd / price
   const digits = amount >= 1 ? 2 : 6
@@ -1139,56 +1143,111 @@ export function sandboxStress(snapshot: SandboxSnapshot, changes: ReadonlyArray<
 
 /** A coin's name as people write it, and its ticker. */
 const COIN_NAMES: Readonly<Record<string, string>> = {
-  bitcoin: "BTC", bitcoins: "BTC", ether: "ETH", ethers: "ETH", ethereum: "ETH", tether: "USDT", chainlink: "LINK", uniswap: "UNI", curve: "CRV", arbitrum: "ARB", optimism: "OP", lido: "LDO", balancer: "BAL", gnosis: "GNO",
+  bitcoin: "BTC", bitcoins: "BTC", ether: "ETH", ethers: "ETH", ethereum: "ETH", tether: "USDT", chainlink: "LINK", uniswap: "UNI", curve: "CRV", arbitrum: "ARB", optimism: "OP", lido: "LDO", balancer: "BAL", gnosis: "GNO", solana: "SOL",
 }
+/** Tokens of Avana's pools Ask AI has no price for, as people type them in lower case ("what if sol drops 25%"). */
+const MORE_COINS = new Set(["sol", "brett", "pepe", "degen", "mog", "aura", "wlfi", "trump", "pengu", "cate", "troll", "jup", "ray", "frax", "pyusd", "usds", "tbtc", "jitosol", "jupsol", "msol", "bsol", "jupusd", "sdai", "wsteth"])
 /** Words in capitals that are not tokens ("IF BOTH FALL 30%"). */
 const NOT_TICKERS = new Set(["IF", "IT", "BOTH", "ALL", "AND", "OR", "THE", "BY", "TO", "IN", "ON", "OF", "MY", "LP", "LPS", "WHAT", "HAPPENS", "THEY", "EACH", "PRICE", "PRICES", "MARKET", "MARKETS", "FALL", "FALLS", "DROP", "DROPS", "EVERYTHING", "CRYPTO", "APY", "HF", "USD", "THEN", "EVERY", "TOKEN", "TOKENS", "COIN", "COINS"])
 
-/** The tokens a phrase names, in order: "Bitcoin and ether both" → ["BTC", "ETH"]; a word that is no token is none. */
+/** The token a word names, or null. */
+function coinOf(raw: string): string | null {
+  const word = raw.replace(/['’]s?$/i, "")
+  const lower = word.toLowerCase()
+  if (Object.hasOwn(COIN_NAMES, lower)) return COIN_NAMES[lower]!
+  if (ASK_AI_PRICE_SYMBOLS.has(lower) || MORE_COINS.has(lower)) return word.toUpperCase()
+  // A ticker Ask AI has no price for, written as one: "TROLL", "wstUSR".
+  return /^(?=.*[A-Z].*[A-Z])[A-Za-z][A-Za-z0-9.]{1,11}$/.test(word) && !NOT_TICKERS.has(word.toUpperCase()) ? word.toUpperCase() : null
+}
+
+/** The tokens a phrase names, in order: "Bitcoin and ether" → ["BTC", "ETH"]; a word that is no token is none. */
 function coinsNamed(phrase: string): string[] {
-  const words = phrase.split(/[^A-Za-z0-9.]+/).filter(Boolean)
-  const symbols = words.flatMap((word) => {
-    const known = COIN_NAMES[word.toLowerCase()]
-    if (known) return [known]
-    if (ASK_AI_PRICE_SYMBOLS.has(word.toLowerCase()) && !(word.toLowerCase() === "op" && word !== "OP") && word !== "link") return [word.toUpperCase()]
-    // A ticker Ask AI has no price for, written as one: "BRETT", "wstUSR".
-    return /^(?=.*[A-Z].*[A-Z])[A-Za-z][A-Za-z0-9.]{1,11}$/.test(word) && !NOT_TICKERS.has(word.toUpperCase()) ? [word.toUpperCase()] : []
-  })
-  return [...new Set(symbols)]
+  return [...new Set(phrase.split(/[^A-Za-z0-9.'’]+/).filter(Boolean).flatMap((word) => coinOf(word.replace(/\.$/, "")) ?? []))]
+}
+
+/** Words that join the tokens that move ("ETH, BTC and LINK"), and words that may stand between them and the move. */
+const JOINS_COINS = new Set([",", "and", "&", "or", "plus", "both", "all", "either", "/"])
+const BEFORE_MOVE = new Set([
+  "both", "all", "each", "just", "then", "also", "suddenly", "quickly", "slowly", "really", "only", "even", "ever", "together", "now", "again", "still", "would", "will", "could", "should", "might", "may", "can", "were", "was", "is", "are", "to", "has", "have", "had", "from", "price", "prices", "price's", "value", "values", "collateral", "token", "tokens", "coin", "coins", ",",
+  "fall", "falls", "drop", "drops", "go", "goes", "went", "move", "moves", "each",
+])
+
+/**
+ * The tokens a move applies to: its subject, read back from the verb ("my ETH/USDT loop if ETH falls" moves ETH alone,
+ * not the pair the loop is named by; 24 Dec recheck: the debt token took the fall too, and a loop that would be
+ * liquidated read as unchanged). "It" is the one token named before it.
+ */
+function subjectOf(before: string): string[] {
+  const words = before.replace(/\s*\/\s*/g, "/").match(/[A-Za-z0-9.+'’/]+|[,&;:?!]/g) ?? []
+  const found: string[] = []
+  let together = false
+  for (let index = words.length - 1; index >= 0; index -= 1) {
+    const word = words[index]!.replace(/\.$/, "")
+    const lower = word.toLowerCase()
+    if (lower === "both") together = true
+    if (/^(?:not|never)$|n['’]t$/.test(lower)) return found
+    const parts = word.split("/").map(coinOf)
+    if (parts.every((part): part is string => part !== null)) {
+      // "ETH/USDT falls" is the pair's first token against its second; "ETH/USDT both fall" is both.
+      found.unshift(...(parts.length > 1 && !together ? parts.slice(0, 1) : parts))
+      continue
+    }
+    if (JOINS_COINS.has(lower) || (!found.length && (BEFORE_MOVE.has(lower) || /^\d/.test(lower)))) continue
+    if (!found.length && /^(?:it|they|them|those|these)$/.test(lower)) {
+      const named = coinsNamed(words.slice(0, index).join(" "))
+      return lower === "it" ? (named.length === 1 ? named : []) : named
+    }
+    break
+  }
+  return [...new Set(found)]
 }
 
 /**
- * The price changes a stress question names: "What if ETH falls 20%?" → [{ symbol: "ETH", change: -0.2 }]. Every token
- * before the move takes it: "Bitcoin and ether both lose 35%" was read as one token called BOTH, and the answer said no
- * position was affected (24 Dec re-audit).
+ * The price changes a stress question names: "What if ETH falls 20%?" → [{ symbol: "ETH", change: -0.2 }], and every
+ * token of the move takes it: "Bitcoin and ether both lose 35%" was read as one token called BOTH, and the answer said
+ * no position was affected (24 Dec re-audit).
  */
 export function shocksFromPrompt(prompt: string): Array<{ symbol: string; change: number }> {
   const out: Array<{ symbol: string; change: number }> = []
   const add = (symbols: readonly string[], change: number) => {
+    if (!(Math.abs(change) > 0 && change >= -0.95 && change <= 0.95)) return
     for (const symbol of symbols) if (!out.some((shock) => shock.symbol === symbol)) out.push({ symbol, change })
   }
   const text = prompt.replace(/(\d),(?=\d)/g, "$1.").replace(/\s+/g, " ")
-  const down = "falls?|fell|falling|drops?|dropped|dropping|crash(?:es|ed|ing)?|dumps?|dumped|tanks?|tanked|declines?|declined|slides?|slid|sinks?|sank|plunges?|plunged|(?:goes|go|went|is|are|were) down|loses?|lost|losing|down"
-  const up = "rises?|rose|rising|pumps?|pumped|gains?|gained|rall(?:y|ies|ied)|climbs?|climbed|jumps?|jumped|(?:goes|go|went|is|are|were) up|up"
+  const down = "falls?|fell|falling|drops?|dropped|dropping|crash(?:es|ed|ing)?|dumps?|dumped|tanks?|tanked|tumbles?|tumbled|slips?|slipped|sheds?|shedding|decreases?|decreased|declines?|declined|slides?|slid|sinks?|sank|plunges?|plunged|(?:goes|go|went|is|are|were) down|loses?|lost|losing|down"
+  const up = "rises?|rose|rising|pumps?|pumped|gains?|gained|increases?|increased|rall(?:y|ies|ied)|climbs?|climbed|jumps?|jumped|(?:goes|go|went|is|are|were) up|up"
   const pct = "(\\d{1,3}(?:\\.\\d+)?)\\s*(?:%|percent)"
-  // A move and its size; the tokens it moves stand before it, back to the move before.
+  // A move and its size; the tokens it moves stand right before it.
   const move = new RegExp(`\\b(?:(${down})|(${up}))\\s+(?:by\\s+|another\\s+|a\\s+further\\s+|about\\s+|around\\s+)*${pct}`, "gi")
   let from = 0
   for (const match of text.matchAll(move)) {
-    const value = Number(match[3])
-    const before = text.slice(from, match.index)
+    const symbols = subjectOf(text.slice(from, match.index))
+    const sign = match[1] ? -1 : 1
     from = match.index + match[0].length
-    if (Number.isFinite(value) && value > 0 && value <= 95) add(coinsNamed(before), ((match[1] ? -1 : 1) * value) / 100)
+    // "ETH and BTC drop 20% and 30%": a size each. "ETH falls 20% and BTC 30%": the same way, its own size.
+    const sizes = [Number(match[3]), ...[...(new RegExp(`^(?:\\s*(?:,|and|&)+\\s*${pct})+`, "i").exec(text.slice(from))?.[0] ?? "").matchAll(new RegExp(pct, "gi"))].map((size) => Number(size[1]))]
+    if (sizes.length === symbols.length) symbols.forEach((symbol, index) => add([symbol], (sign * sizes[index]!) / 100))
+    else add(symbols, (sign * sizes[0]!) / 100)
+    if (symbols.length)
+      for (const next of text.slice(from).matchAll(new RegExp(`(?:,|\\band\\b|&)\\s*([A-Za-z.]{2,12})\\s+(?:by\\s+)?${pct}`, "gi"))) {
+        const coin = coinOf(next[1]!)
+        if (coin) add([coin], (sign * Number(next[2])) / 100)
+      }
+  }
+  if (out.length > 0) return out.slice(0, 8)
+  // "ETH -20%, BTC -30%", "ETH 20% down".
+  for (const match of text.matchAll(new RegExp(`([A-Za-z.]{2,12})\\s*:?\\s*([-+\\u2212])\\s*${pct}|([A-Za-z.]{2,12})\\s+${pct}\\s+(?:(down|lower)|up|higher)\\b`, "gi"))) {
+    const coin = coinOf(match[1] ?? match[4]!)
+    if (coin) add([coin], ((match[1] ? (match[2] === "+" ? 1 : -1) : match[6] ? -1 : 1) * Number(match[3] ?? match[5])) / 100)
   }
   if (out.length > 0) return out.slice(0, 8)
   // "a 20% drop in ETH and BTC", "-20% ETH": the tokens stand after it.
-  const reversed = new RegExp(`(-)?${pct}\\s+(?:(?:${down}|${up}|lower|higher|decline|increase|decrease)\\s+)?(?:in|on|for|of|to)?\\s*(.{2,80})`, "i").exec(text)
+  const reversed = new RegExp(`(-)?${pct}\\s+(?:(?:${down}|${up}|lower|higher)\\s+)?(?:in|on|for|of|to)?\\s*(.{2,80})`, "i").exec(text)
   if (reversed) {
-    const value = Number(reversed[2])
-    const rising = new RegExp(`\\b(?:${up}|higher|increase)\\b`, "i").test(text) && !new RegExp(`\\b(?:${down}|lower|decrease)\\b`, "i").test(text) && !reversed[1]
-    // One move, one size: past a comma, a stop or "and what" the sentence is about something else.
-    const named = reversed[3]!.split(/[?!;]|\.\s|,\s*(?:what|how|would|will|do|does|am|is)\b|\b(?:what|how|would|will|do|does)\b/i)[0]!
-    if (Number.isFinite(value) && value > 0 && value <= 95) add(coinsNamed(named), ((rising ? 1 : -1) * value) / 100)
+    const rising = new RegExp(`\\b(?:${up}|higher)\\b`, "i").test(text) && !new RegExp(`\\b(?:${down}|lower)\\b`, "i").test(text) && !reversed[1]
+    // One move, one size: past a comma, a stop, "and what" or "on my loop" the sentence is about something else.
+    const named = reversed[3]!.split(/[?!;]|\.\s|,\s*(?:what|how|would|will|do|does|am|is)\b|\b(?:what|how|would|will|do|does|affect\w*|hit|hurt)\b|\b(?:on|for|to|with|against)\s+(?:my|the)\b/i)[0]!
+    add(coinsNamed(named), ((rising ? 1 : -1) * Number(reversed[2])) / 100)
   }
   return out.slice(0, 8)
 }

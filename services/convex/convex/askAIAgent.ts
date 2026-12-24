@@ -31,11 +31,13 @@ import {
   actionAskInClauses,
   actionCardFacts,
   actionCardGuidance,
+  cardNeedsAmount,
   isChoiceReply,
   normalizeAskAIPrompt,
   pickChoice,
   resolveActionAsk,
   type ActionAsk,
+  withLoopLeverage,
 } from "./lib/askAI/actionIntent"
 import { questionWords } from "./lib/askAI/quotes"
 import { loadPriceChart, priceChartArgsFromPrompt } from "./lib/askAI/priceChart"
@@ -68,7 +70,7 @@ import {
   stressPositionTool,
   createAskAITurnTools,
 } from "./askAIAgentTools"
-import { asksSomething, cardInWords, cardOutcomesNote, CARD_REPLY_MS } from "./lib/askAI/cardPolicy"
+import { asksSomething, cardAsRun, cardOutcomesNote, CARD_REPLY_MS } from "./lib/askAI/cardPolicy"
 import { yesNoAnyLanguage } from "./lib/askAI/yesNo"
 
 // Re-exported for existing importers (tests); the source of truth now lives in agent-instructions.ts.
@@ -204,6 +206,10 @@ export type PrefetchedTurnData = {
   /** More cards read with it (the portfolio beside a risk read). */
   extraResults?: Array<{ kind: (typeof FINANCIAL_TOOL_KINDS)[FinancialToolName]; payload: unknown }>
 }
+
+/** Said with every answer that does show one: "I don't have a new Loop card" stood above a live card (24 Dec). */
+export const CARD_SHOWN_NOTE =
+  "This answer's action card is on screen right below it. Never say there is no card, that you have no card or cannot make one, or that they should do it on a page instead. It has not run: never say anything was added, sent or changed yet."
 
 /**
  * Said with every answer that shows no action card. Replies said "ready in the action card below" when no card was
@@ -833,15 +839,20 @@ export const generateTurn = internalAction({
           cardReply === "cancel"
             ? lastCard.status === "done"
               ? "Say in one short sentence that this action already ran, so it cannot be cancelled, and what would undo it."
+              : lastCard.status === "running"
+                ? "Say in one short sentence that it is already running, so it cannot be stopped from here, and its card shows when it is done."
               : "Say in one short sentence that it is dropped and nothing was sent."
             : lastCard.status === "done"
               ? "Say in one short sentence that this action already ran, once. To do it again they ask for it again."
               : "Say in one short sentence that it is still running, and its card shows when it is done."
+        const settles = showAgain ? "replaced" : cardReply === "cancel" && lastCard.status !== "done" && lastCard.status !== "running" ? "cancelled" : null
+        if (settles && lastCard.messageId !== undefined && lastCard.index !== undefined)
+          await ctx.runMutation(internal.askAITools.settleCardForTurn, { turnId: turn.turnId, messageId: lastCard.messageId, index: lastCard.index, status: settles })
         prefetched = {
           toolName: lastCard.kind === "swap" ? "propose_swap" : "propose_action",
           ...(showAgain ? { financialKind: lastCard.kind } : {}),
           payload: showAgain ? lastCard.payload : null,
-          modelContext: { card: cardInWords(lastCard), status: lastCard.status, ...(facts ? cardFacts(facts) : {}) },
+          modelContext: { card: cardAsRun(lastCard), status: lastCard.status, ...(facts ? cardFacts(facts) : {}) },
           guidance: facts
             ? [
                 "Their yes reached no waiting card, so nothing has run and nothing was sent. The same card is shown again below. Say in one short sentence that it has not run yet and what it does.",
@@ -1045,10 +1056,11 @@ export const generateTurn = internalAction({
         // "Loop ETH / GHO at 2x using 1 ETH": the market is found here from the wallet's loops and the Sandbox's Loop
         // markets, so the card opens on a real market. With no list to look in (a chain turn), the model proposes it.
         const { markets, listed } = await ctx.runQuery(internal.askAITools.loopMarketsForTurn, { turnId: turn.turnId })
-        const found = loopProposal(asked, markets)
-        if (found) {
+        const pick = loopProposal(asked, markets)
+        if (pick) {
           // The wallet and the loop itself, so the reply states the card's own debt, health factor and fee.
           const targets = await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId })
+          const found = { ...pick, proposal: withLoopLeverage(pick.proposal, targets.snapshot) }
           const facts = actionCardFacts(found.proposal, targets.snapshot, await feeRules())
           prefetched = {
             toolName: "propose_action",
@@ -1064,7 +1076,7 @@ export const generateTurn = internalAction({
             },
             guidance: [
               found.proposal.amount
-                ? "Say in one short sentence that the Loop card below opens on this pair with amountUsd in dollars put in, at the multiple asked when there is one."
+                ? "Say in one short sentence that the Loop card below opens on this pair with amountUsd in dollars put in, at leverage when it is given."
                 : "Say in one short sentence that the Loop card below opens on this pair, at the multiple asked when there is one, and that they enter the amount there.",
               "If alreadyLooped is true, add that it adds to their existing loop on this pair.",
               actionCardGuidance(facts, sandboxTurn),
@@ -1114,7 +1126,7 @@ export const generateTurn = internalAction({
               resolved.choices
                 ? `More than one of their positions fits (choices): ask which one they mean, naming each choice, and say the card is set to ${resolved.choices[0]} for now and that they can switch it on the card.`
                 : "",
-              !resolved.proposal.amount ? "Ask how much: they say it or enter it on the card." : "",
+              cardNeedsAmount(resolved.proposal) ? "Ask how much: they say it or enter it on the card." : "",
               actionCardGuidance(facts, sandboxTurn),
             ]
               .filter(Boolean)
@@ -1306,6 +1318,14 @@ export const generateTurn = internalAction({
       // Positions still loading in the asker's tab: the answer says so, with no card and no figure from a part of them.
       prefetched = loadingPrefetchedData(prefetched)
       const standingRead = await standing
+      // The notes above the chat lost to the chat itself: "nope" to a card was answered about the question before it,
+      // and "I can't prepare a new Loop card" stood over the card (24 Dec). What the turn is about goes with the question.
+      const cardShown = Boolean(prefetched?.payload) && (prefetched?.financialKind === "action" || prefetched?.financialKind === "swap")
+      const promptNote = [
+        answersCard && lastCard ? `(This answers the action card "${cardAsRun(lastCard)}", nothing else in this chat. ${prefetched?.guidance ?? ""})` : "",
+        cardShown && !answersCard ? "(The action card for this request is ready and shown right below your reply: say what it does, as the instructions give it.)" : "",
+        answerInEnglish ? "(Answer in English.)" : "",
+      ].filter(Boolean).join("\n")
       const turnInstructions = askAIInstructions(
         ASK_AI_AGENT_INSTRUCTIONS,
         [
@@ -1314,9 +1334,12 @@ export const generateTurn = internalAction({
           route.intent === "news" && !prefetched ? NEWS_NOTE : undefined,
           ...attachmentNotes(turn.attachments),
           mixedNote,
-          cardOutcomesNote(recentCards),
+          // A turn that opens a new card is about that card alone: beside this list the reply described an older one
+          // ("still set to 15 USDC" over a 1,500 USDC card, 24 Dec recheck).
+          !answersCard && (prefetched?.financialKind === "action" || prefetched?.financialKind === "swap") ? undefined : cardOutcomesNote(recentCards),
           userTimeNote(turn.timeZone, Date.now()),
           !mixedCard && answersWithoutCard(prefetched, route.tools) ? NO_CARD_NOTE : undefined,
+          cardShown ? CARD_SHOWN_NOTE : undefined,
           // Last, so nothing said above outweighs it.
           cardReply ? undefined : languageNote(ownWords),
         ]
@@ -1332,13 +1355,13 @@ export const generateTurn = internalAction({
           promptMessageId: turn.promptMessageId,
           // Files go to the model with this turn's question only; the saved message stays text, so a later turn never
           // re-sends them. Each stays a URL (keepAttachmentUrls): OpenAI fetches it as an image or an input_file.
-          ...(turn.attachments?.length || answerInEnglish
+          ...(turn.attachments?.length || promptNote
             ? {
                 prompt: [
                   {
                     role: "user" as const,
                     content: [
-                      { type: "text" as const, text: answerInEnglish ? `${turn.prompt}\n\n(Answer in English.)` : turn.prompt },
+                      { type: "text" as const, text: promptNote ? `${turn.prompt}\n\n${promptNote}` : turn.prompt },
                       ...attachmentParts(turn.attachments ?? []),
                     ],
                   },

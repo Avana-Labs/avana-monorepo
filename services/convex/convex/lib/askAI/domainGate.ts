@@ -501,8 +501,11 @@ const LOOP_ACTION_PATTERN =
  */
 const LOOP_MULTIPLE_FIRST_PATTERN =
   /^(?:please\s+|i want to\s+|let'?s\s+|can you\s+|now\s+|ok(?:ay)?,?\s+|then\s+|and\s+)?(?:open|start)\s+an?\s+\d+(?:\.\d+)?\s*x\s+loop\s+(?:on\s+|in\s+)?(?:my\s+)?[a-z][a-z0-9.]{1,9}\s*(?:\/|-|and)\s*[a-z][a-z0-9.]{1,9}\b/i
+/** "Add $500 to my ETH/USDT loop". */
+const LOOP_ADD_PATTERN =
+  /^(?:please\s+|i want to\s+|let'?s\s+|can you\s+|now\s+|ok(?:ay)?,?\s+|then\s+|and\s+)?(?:add|put)\s+(?:another\s+)?\$?\d[\d.,]*\s*[a-z]{0,10}\s.{0,20}\b(?:to|into|in)\b.{0,40}\bloop\b/i
 export const isLoopRequest = (message: string) =>
-  LOOP_ACTION_PATTERN.test(message.trim()) || LOOP_MULTIPLE_FIRST_PATTERN.test(message.trim())
+  LOOP_ACTION_PATTERN.test(message.trim()) || LOOP_MULTIPLE_FIRST_PATTERN.test(message.trim()) || LOOP_ADD_PATTERN.test(message.trim())
 
 /**
  * A risk question that also asks for the whole portfolio ("my net value, health factor and total borrowed? List each

@@ -148,6 +148,9 @@ export function actionAskFromPrompt(prompt: string): ActionAsk | null {
     return { type: "action", product: "loop", kind: "deleverage", named: loopNamed, ...(leverage ? { leverage } : {}) }
   if (loop && !howTo && /^(?:adjust|change|set|increase|raise|bump|lever up|move|update|rebalance)\b/i.test(text))
     return { type: "action", product: "loop", kind: "loop", named: loopNamed, adjust: true, ...(leverage ? { leverage } : {}) }
+  // "Add $500 to my ETH/USDT loop": dollars into a loop, by the pair it names.
+  if (loop && !howTo && /^(?:add|put)\b.*\b(?:to|into|in)\b.*\bloop\b/i.test(text))
+    return { type: "action", product: "loop", kind: "loop", named: loopNamed, ...(leverage ? { leverage } : {}) }
   if (!howTo && /^(?:open (?:an? )?|start (?:an? )?|create (?:an? )?)?loop\b/i.test(text))
     return { type: "action", product: "loop", kind: "loop", named: tokensNamed(text.replace(/\b(?:using|with|of)\b.*$/i, "")), ...(leverage ? { leverage } : {}) }
 
@@ -521,6 +524,9 @@ export type ActionCardFacts = {
     debtRepaidUsd?: number
     debtAfterUsd: number
     debtToken?: string
+    /** The debt added or repaid, and the debt after, in the debt token as the card states them ("1,595.22 USDT"). */
+    debtChange?: string
+    debtAfter?: string
     healthFactorBefore?: number
     healthFactorAfter?: number
     /** The multiple asked is over the market's: the card stops at this one. */
@@ -562,8 +568,8 @@ const heldOf = (symbol: string, snapshot: SandboxSnapshot) =>
 /** A token's dollar price: $1 for a dollar stablecoin, else the wallet row's value over its amount. */
 function priceOf(symbol: string | undefined, snapshot: SandboxSnapshot | null): number | null {
   if (!symbol) return null
-  if (DOLLAR_TOKENS.has(symbol)) return 1
-  return (snapshot && snapshotPriceUsd(snapshot, symbol)) ?? null
+  // Its own price first, as the card has it: 25 USDC at $1 rounded the fee to $0.03 where the card said $0.02.
+  return (snapshot && snapshotPriceUsd(snapshot, symbol)) ?? (DOLLAR_TOKENS.has(symbol) ? 1 : null)
 }
 
 const twoDecimals = (value: number) => Math.round(value * 100) / 100
@@ -590,7 +596,8 @@ function loopCardEffect(proposal: CardLike, snapshot: SandboxSnapshot | null, am
   // the card's debt is a little under the plain figure: $1,593.62 on $800 at 3x, not $1,600.
   const impact = snapshot.source === "wallet" || proposal.kind === "close" ? 0 : 0.001 + (leverage - 1) * 0.0005
   const plainChange = equity * (leverage - 1) - debtBefore
-  const change = plainChange > 0 ? plainChange / (1 + impact * (leverage - 1)) : plainChange
+  // Raising a held loop re-runs its whole borrow through that loss, as the engine's card counts it ($0.22, not $0.23).
+  const change = plainChange > 0 ? Math.max(0, (equity * (leverage - 1)) / (1 + impact * (leverage - 1)) - debtBefore) : plainChange
   const debtAfter = debtBefore + change
   // The liquidation threshold: the market's, else the one the held loop's own health factor implies.
   const threshold = market?.liquidationThresholdPct ? market.liquidationThresholdPct / 100 : held?.healthFactor && collateralBefore > 0 ? (held.healthFactor * debtBefore) / collateralBefore : null
@@ -603,11 +610,38 @@ function loopCardEffect(proposal: CardLike, snapshot: SandboxSnapshot | null, am
       ...(change > 0.005 ? { debtAddedUsd: twoDecimals(change) } : change < -0.005 ? { debtRepaidUsd: twoDecimals(-change) } : {}),
       debtAfterUsd: twoDecimals(debtAfter),
       ...(debtToken ? { debtToken } : {}),
+      ...(debtToken && Math.abs(change) > 0.005 ? { debtChange: owedInToken(snapshot, debtToken, Math.abs(change), market?.debtPriceUsd).owed } : {}),
+      ...(debtToken && debtAfter > 0.005 ? { debtAfter: owedInToken(snapshot, debtToken, debtAfter, market?.debtPriceUsd).owed } : {}),
       ...(held?.healthFactor !== undefined ? { healthFactorBefore: twoDecimals(held.healthFactor) } : {}),
       ...(threshold && debtAfter > 0 ? { healthFactorAfter: twoDecimals((equity * leverage * threshold) / debtAfter) } : {}),
       ...(asked > leverage + 1e-9 ? { cappedAtMax: true as const } : {}),
     },
   }
+}
+
+/**
+ * A Loop card with dollars to put in and no multiple named opens at one: the held loop's own, or the one a new loop's
+ * card opens at. A card on a held loop waited for its slider ("Adjust leverage") while the reply said a yes runs it,
+ * and a new loop's reply had no debt, health factor or fee to give (24 Dec recheck).
+ */
+export function withLoopLeverage<T extends CardLike>(proposal: T, snapshot: SandboxSnapshot | null): T {
+  if (proposal.product !== "loop" || proposal.kind !== "loop" || proposal.leverage || !proposal.amount || !snapshot || unread(snapshot, "loop")) return proposal
+  const held = snapshot.loops.find((row) => row.marketId === proposal.marketId && row.collateralUsd > row.debtUsd)
+  const market = snapshot.markets?.find((row) => row.kind === "loop" && row.slug === proposal.marketId)
+  const opening = held ? held.collateralUsd / (held.collateralUsd - held.debtUsd) : market?.openingLeverage
+  if (!opening || !(opening > 1)) return proposal
+  // Rounded up on a held loop: a hundredth under its own multiple would read as reducing it.
+  const leverage = Math.min(held ? Math.ceil(opening * 100 - 1e-6) / 100 : opening, market?.maxLeverage ?? Infinity)
+  return { ...proposal, leverage: String(Number(leverage.toFixed(2))) }
+}
+
+/** Whether a card still waits for its amount: closing a loop, collecting fees and a loop's new multiple need none. */
+export function cardNeedsAmount(proposal: CardLike): boolean {
+  if (proposal.amount) return false
+  if (proposal.type === "swap" || proposal.product === "lend") return true
+  if (proposal.product === "borrow") return proposal.kind === "borrow" || proposal.kind === "repay"
+  if (proposal.product === "umbrella") return proposal.kind === "stake" || proposal.kind === "unstake"
+  return proposal.kind === "deleverage" && !proposal.leverage
 }
 
 /** The fee in dollars on a dollar amount, through the same quoteFee the card's fee row uses (rounded down). */
@@ -653,8 +687,11 @@ export function actionCardFacts(
     const pledge = lp && action === "borrow" && lp.valueUsd > 0 ? feeUsd(rules, "pledge", lp.valueUsd) : null
     const bps = feeUsd(rules, action, 1).bps
     if (bps > 0) facts.avanaFeeRate = ratePct(bps)
-    if (charged && charged.bps + (pledge?.bps ?? 0) > 0)
-      facts.avanaFeeUsd = Math.round((charged.usd + (pledge?.usd ?? 0)) * 100) / 100
+    if (charged && charged.bps + (pledge?.bps ?? 0) > 0) {
+      const fee = charged.usd + (pledge?.usd ?? 0)
+      // Under a cent stays as it is: the card reads "<$0.01" there.
+      facts.avanaFeeUsd = fee < 0.01 ? fee : Math.round(fee * 100) / 100
+    }
   }
   // What the card refuses: an amount over what the wallet holds of the token it pays in.
   const paysFromWallet = proposal.type === "swap" || ["lend:deposit", "umbrella:stake", "borrow:repay"].includes(`${proposal.product}:${proposal.kind}`)
@@ -685,10 +722,12 @@ export function actionCardGuidance(facts: ActionCardFacts, sandbox: boolean): st
     facts.pledgesWholeLp
       ? `Say that the card pledges their whole ${facts.pledgesWholeLp.pair} LP (${usd(facts.pledgesWholeLp.valueUsd)}) as collateral: an LP is pledged whole, never a part of it.`
       : "",
-    facts.loop
+    facts.loop && !(facts.loop.debtAfterUsd > 0) && facts.loop.debtRepaidUsd
+      ? `It repays ${facts.loop.debtChange ? `${facts.loop.debtChange} (${usd(facts.loop.debtRepaidUsd)})` : usd(facts.loop.debtRepaidUsd)}, all the loop owes, and returns the rest of the collateral. Say so in one sentence.`
+      : facts.loop
       ? [
-          `It ends at ${facts.loop.leverage}x${facts.loop.cappedAtMax ? ", this market's highest, below what they asked: say so" : ""}, with about ${usd(facts.loop.debtAfterUsd)} of ${facts.loop.debtToken ? `${facts.loop.debtToken} ` : ""}debt in all`,
-          facts.loop.debtAddedUsd ? ` (${usd(facts.loop.debtAddedUsd)} of it new)` : facts.loop.debtRepaidUsd ? ` (${usd(facts.loop.debtRepaidUsd)} repaid)` : "",
+          `It ends at ${facts.loop.leverage}x${facts.loop.cappedAtMax ? ", this market's highest, below what they asked: say so" : ""}, with about ${facts.loop.debtAfter ? `${facts.loop.debtAfter} (${usd(facts.loop.debtAfterUsd)})` : `${usd(facts.loop.debtAfterUsd)}${facts.loop.debtToken ? ` of ${facts.loop.debtToken}` : ""}`} of debt in all`,
+          facts.loop.debtAddedUsd ? `, ${facts.loop.debtChange ?? usd(facts.loop.debtAddedUsd)} of it new` : facts.loop.debtRepaidUsd ? `, after repaying ${facts.loop.debtChange ? `${facts.loop.debtChange} (${usd(facts.loop.debtRepaidUsd)})` : usd(facts.loop.debtRepaidUsd)}` : "",
           facts.loop.healthFactorAfter
             ? `, and a health factor of about ${facts.loop.healthFactorAfter}${facts.loop.healthFactorBefore ? ` (now ${facts.loop.healthFactorBefore})` : ""}`
             : "",
@@ -696,7 +735,7 @@ export function actionCardGuidance(facts: ActionCardFacts, sandbox: boolean): st
         ].join("")
       : "",
     facts.avanaFeeUsd != null
-      ? `Give the Avana fee: ${facts.loop ? "about " : ""}${usd(facts.avanaFeeUsd)}${facts.avanaFeeRate ? ` (${facts.avanaFeeRate}${feeBase ? ` of the ${feeBase}` : ""})` : ""}.`
+      ? `Give the Avana fee: ${facts.avanaFeeUsd > 0 && facts.avanaFeeUsd < 0.01 ? "under $0.01" : `${facts.loop ? "about " : ""}${usd(facts.avanaFeeUsd)}`}${facts.avanaFeeRate ? ` (${facts.avanaFeeRate}${feeBase ? ` of the ${feeBase}` : ""})` : ""}.`
       : facts.avanaFeeRate
         ? `Give the Avana fee's rate: ${facts.avanaFeeRate} of the ${feeBase || "amount"}, which the card shows in dollars.`
         : "",

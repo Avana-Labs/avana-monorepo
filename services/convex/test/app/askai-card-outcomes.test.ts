@@ -40,8 +40,25 @@ describe("what became of a chat's cards (the reply said an action had run with n
     expect(cardOutcomesNote([])).toBeUndefined()
   })
 
+  it("says what ran from the receipt, not the amount the card opened with", () => {
+    const cards = cardsOfParts(parts({ "0": { status: "done", at: 1, label: "Borrow 11.00 USDC" } }), 0, 10)
+    const note = cardOutcomesNote(cards)!
+    expect(note).toContain("Borrow 11.00 USDC: done")
+    expect(note).not.toContain("borrow 100 USDC")
+  })
+
+  it("a card shown again retires its first copy, which can never run", () => {
+    const replaced = nextProposalOutcome(undefined, { status: "replaced" }, 1)
+    expect(nextProposalOutcome(replaced.outcome, { status: "running" }, 2)).toMatchObject({ ok: false, outcome: { status: "replaced" } })
+    const cards = cardsOfParts(parts({ "0": { status: "replaced", at: 1 } }), 0, 10)
+    // The swap keeps its own place: its outcome is saved under it.
+    expect(cards.map((card) => [card.kind, card.index])).toEqual([["swap", 1]])
+  })
+
   it("a yes answers the reply's own question, never its suggested next one", () => {
     expect(asksSomething("USDC's borrow APY is 4.80%.\n\n→ What would my rate be for a specific LP?")).toBe(false)
+    // The model sometimes ends the sentence and the suggestion on one line.
+    expect(asksSomething("Avana charges 0.10%. → How much would a $1,000 swap cost?")).toBe(false)
     expect(asksSomething("Do you want the list of LPs?\n→ Which LP pays most?")).toBe(true)
     expect(asksSomething("要我列出来吗？")).toBe(true)
     expect(asksSomething("Done.")).toBe(false)

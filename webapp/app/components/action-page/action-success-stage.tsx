@@ -14,6 +14,7 @@ import { chainExplorerBase, explorerButtonLabel, explorerTxUrl, REAL_TX_HASH } f
 import { rememberIntentToken } from "@/app/lib/activity/intent-token-hints"
 import { rememberReceipt } from "@/app/lib/activity/receipt-snapshots"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { successGlowRef } from "@/app/lib/motion/distortion-wave"
 
 /** Sandbox receipts carry `sim-…` hashes: simulated in this tab, never sent to a chain. */
@@ -38,6 +39,7 @@ export function ActionSuccessStage({
   networkCost?: NetworkCostAction
 }) {
   const receipt = success.receiptContext
+  const { t } = useTranslation()
   const networkCostLabel = useNetworkCostLabel(networkCost)
   const hash = success.receiptHash
   const [confirmed, setConfirmed] = useState<{
@@ -155,7 +157,13 @@ export function ActionSuccessStage({
   }, [hash, remembered])
 
   return (
-    <div ref={successGlowRef} data-testid="action-success-stage" className="space-y-4">
+    <div
+      ref={successGlowRef}
+      data-testid="action-success-stage"
+      // What ran, for the Ask AI card's own "Done" line and what the chat is told (its amount can be changed before it runs).
+      data-receipt={receipt?.amountLabel ? `${t(receipt.verb)} ${receipt.amountLabel}` : undefined}
+      className="space-y-4"
+    >
       <TransactionReceipt data={data} />
 
       {/* Pinned on a phone like the form's and the review's: a receipt taller than the sheet cut Done and View

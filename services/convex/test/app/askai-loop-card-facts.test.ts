@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 import { describe, expect, it } from "vitest"
-import { actionCardFacts, actionCardGuidance } from "../../convex/lib/askAI/actionIntent"
+import { actionCardFacts, actionCardGuidance, cardNeedsAmount, withLoopLeverage } from "../../convex/lib/askAI/actionIntent"
+import { isLoopRequest } from "../../convex/lib/askAI/domainGate"
+import { loopProposal } from "../../convex/lib/askAI/pledge"
 import { ungroundedNumbers } from "../../convex/lib/askAI/grounding"
 import { owedInToken, shocksFromPrompt, standingContext, type SandboxSnapshot } from "../../convex/lib/askAI/sandboxSnapshot"
 
@@ -24,7 +26,7 @@ const SNAPSHOT: SandboxSnapshot = {
   loops: [{ pair: "Blue-chip Loop · ETH / GHO", marketId: "eth-gho", collateralUsd: 15_000, debtUsd: 5_000, debtSymbol: "GHO", leverage: 1.5, healthFactor: 2.4 }],
   markets: [
     { kind: "loop", name: "ETH / GHO", slug: "eth-gho", maxLeverage: 4, liquidationThresholdPct: 80 },
-    { kind: "loop", name: "ETH / USDT", slug: "eth-usdt", maxLeverage: 3, liquidationThresholdPct: 80 },
+    { kind: "loop", name: "ETH / USDT", slug: "eth-usdt", maxLeverage: 3, openingLeverage: 2.55, liquidationThresholdPct: 80 },
     { kind: "loop", name: "CRV / crvUSD", slug: "crv-crvusd", maxLeverage: 3, liquidationThresholdPct: 70 },
   ],
 }
@@ -40,11 +42,41 @@ describe("a Loop reply states the card's own fee, debt and health factor", () =>
   it("adding to a held loop counts its own equity and debt", () => {
     const facts = actionCardFacts(loop({ marketId: "eth-gho", amount: "1000", leverage: "2" }), SNAPSHOT)
     // Equity 10,000 + 1,000 at 2x owes about 11,000: about 6,000 more than now.
-    expect(facts).toMatchObject({ avanaFeeUsd: 5.99, loop: { debtAddedUsd: 5_991.01, debtAfterUsd: 10_991.01, healthFactorBefore: 2.4, healthFactorAfter: 1.6 } })
+    expect(facts).toMatchObject({ avanaFeeUsd: 5.98, loop: { debtAddedUsd: 5_983.52, debtAfterUsd: 10_983.52, healthFactorBefore: 2.4, healthFactorAfter: 1.6 } })
   })
 
-  it("a held loop with no multiple named keeps its own", () => {
-    expect(actionCardFacts(loop({ marketId: "eth-gho", amount: "1000" }), SNAPSHOT).loop).toMatchObject({ leverage: 1.5, debtAfterUsd: 5_499.69 })
+  it("a loop with no multiple named opens at one, so a yes can run it", () => {
+    // The card waits for its slider on a held loop: the multiple is named, a hundredth over its own at most.
+    expect(withLoopLeverage(loop({ marketId: "eth-gho", amount: "1000" }), SNAPSHOT)).toMatchObject({ leverage: "1.5" })
+    expect(withLoopLeverage(loop({ marketId: "eth-usdt", amount: "250" }), SNAPSHOT)).toMatchObject({ leverage: "2.55" })
+    expect(actionCardFacts(withLoopLeverage(loop({ marketId: "eth-usdt", amount: "250" }), SNAPSHOT), SNAPSHOT)).toMatchObject({ avanaFeeUsd: 0.39, loop: { leverage: 2.55 } })
+    // Nothing to put in, or a market whose opening multiple is not known: left to the card.
+    expect(withLoopLeverage(loop({ marketId: "eth-gho" }), SNAPSHOT)).not.toHaveProperty("leverage")
+    expect(withLoopLeverage(loop({ marketId: "crv-crvusd", amount: "5" }), SNAPSHOT)).not.toHaveProperty("leverage")
+  })
+
+  it("reads dollars added to a held loop as a Loop request on that loop", () => {
+    const held = [{ pair: "ETH / GHO", marketId: "eth-gho", held: true }, { pair: "ETH / USDT", marketId: "eth-usdt" }]
+    expect(isLoopRequest("Add $500 to my ETH/GHO loop")).toBe(true)
+    expect(isLoopRequest("Add 500 USDC to Earn")).toBe(false)
+    expect(loopProposal("Add $500 to my ETH/GHO loop", held)?.proposal).toMatchObject({ marketId: "eth-gho", amount: "500" })
+    expect(loopProposal("Add $500 to my ETH loop", held)?.proposal).toMatchObject({ marketId: "eth-gho", amount: "500" })
+  })
+
+  it("asks how much only where the card still waits for it", () => {
+    expect(cardNeedsAmount({ ...loop({ marketId: "eth-gho", leverage: "1.2" }), kind: "deleverage" })).toBe(false)
+    expect(cardNeedsAmount({ ...loop({ marketId: "eth-gho" }), kind: "close" })).toBe(false)
+    expect(cardNeedsAmount({ type: "action", product: "borrow", kind: "repay" })).toBe(true)
+  })
+
+  it("states a debt in its own token, as the card does", () => {
+    const close = actionCardFacts({ ...loop({ marketId: "eth-gho" }), kind: "close" }, SNAPSHOT)
+    expect(close.loop?.debtChange).toBe("5,003 GHO")
+    expect(actionCardGuidance(close, true)).toContain("5,003 GHO ($5,000.00)")
+  })
+
+  it("a held loop with no multiple at all keeps its own", () => {
+    expect(actionCardFacts(loop({ marketId: "eth-gho", amount: "1000" }), SNAPSHOT).loop).toMatchObject({ leverage: 1.5, debtAfterUsd: 5_496.56 })
   })
 
   it("a new loop with no multiple named states the rate and what it is charged on", () => {
@@ -86,6 +118,24 @@ describe("a stress question moves every token it names", () => {
     ["If ETH falls 20% and BTC rises 10%, am I safe?", [["ETH", -0.2], ["BTC", 0.1]]],
     ["What would a 25% drop in ETH, WBTC and CRV do to my loops?", [["ETH", -0.25], ["WBTC", -0.25], ["CRV", -0.25]]],
     ["If the price of ethereum crashes by 40%", [["ETH", -0.4]]],
+  ] as const)("%s", (prompt, shocks) => {
+    expect(shocksFromPrompt(prompt)).toEqual(shocks.map(([symbol, change]) => ({ symbol, change })))
+  })
+
+  // The debt token of a loop named in the question took the fall too, so a loop that would be liquidated read as safe.
+  it.each([
+    ["What happens to my ETH/USDT loop if ETH falls 30%?", [["ETH", -0.3]]],
+    ["How would my WBTC/USDT loop do if sol dropped 25%?", [["SOL", -0.25]]],
+    ["My GHO debt: what if ETH falls 20%?", [["ETH", -0.2]]],
+    ["ETH doesn't fall but BTC falls 10%", [["BTC", -0.1]]],
+    ["What would a 30% drop in ETH do to my ETH/USDT loop?", [["ETH", -0.3]]],
+    ["If ETH falls 20% and BTC 30%", [["ETH", -0.2], ["BTC", -0.3]]],
+    ["What if ETH and BTC drop 20% and 30%", [["ETH", -0.2], ["BTC", -0.3]]],
+    ["what if link drops 20%", [["LINK", -0.2]]],
+    ["What if op drops 20%", [["OP", -0.2]]],
+    ["what if pepe falls 20%", [["PEPE", -0.2]]],
+    ["I supplied WBTC, what if it falls 20%", [["WBTC", -0.2]]],
+    ["How is my ETH loop if the market falls 20%", []],
   ] as const)("%s", (prompt, shocks) => {
     expect(shocksFromPrompt(prompt)).toEqual(shocks.map(([symbol, change]) => ({ symbol, change })))
   })
