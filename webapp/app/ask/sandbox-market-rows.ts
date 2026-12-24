@@ -8,7 +8,7 @@ import { selectBorrowableAssets } from "@/app/lib/borrow-system/selectors"
 import { loopMarketsFromRows, type ServerLoopMarketRow } from "@/app/lib/loop-system/data"
 import { withDebtReserveFixture, withLendFixture } from "@/app/lib/market-fixtures"
 import { BORROW_WORDS, DEPOSIT_WORDS, RATE_WORDS } from "@/convex/lib/askAI/moneyWords"
-import { SANDBOX_SNAPSHOT_LIMITS, asksDepositRate, type SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
+import { SANDBOX_SNAPSHOT_LIMITS, asksDepositRate, asksUmbrellaRates, type SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
 
 /** One Sandbox market as Ask AI is sent it: a Borrow Spoke's asset, an Earn Hub asset or a Loop market. */
 export type SandboxMarketRow = NonNullable<SandboxSnapshot["markets"]>[number]
@@ -295,7 +295,7 @@ export function sandboxMarketRowsFor(
   const collateral = collateralRowsFor(prompt, list, words, spokeNames)
   // Within a kind, the best rate first (the lowest borrow APY, the highest supply APY, the highest Loop net APY); the
   // server ranks kinds itself.
-  const KIND_ORDER = { borrow: 0, earn: 1, loop: 2 } as const
+  const KIND_ORDER = { borrow: 0, earn: 1, loop: 2, umbrella: 3 } as const
   const rate = (row: SandboxMarketRow) =>
     // An Earn market pays its base APY and its premium: "best deposit APY" named USDC at 2.42% + 0.55% over 2.41% + 0.98%.
     row.kind === "earn" ? -((row.supplyApyPct ?? 0) + (row.riskPremiumPct ?? 0)) : row.kind === "loop" ? -(row.netApyPct ?? -Infinity) : (row.borrowApyPct ?? row.borrowAprPct ?? Infinity)
@@ -545,6 +545,26 @@ const MARKET_QUESTION =
  * no market.
  */
 export async function chainMarketRows(
+  prompt: string,
+  read: { list: () => Promise<unknown>; loops: () => Promise<unknown>; umbrella?: () => Promise<readonly UmbrellaStakeRate[]> },
+): Promise<SandboxMarketRow[]> {
+  // The backend stores no Umbrella figure, so a Sepolia question about them had none to answer with.
+  const stakes = /\bumbrella\b/i.test(prompt) && read.umbrella ? umbrellaRows(await read.umbrella().catch(() => [])) : []
+  if (asksUmbrellaRates(prompt)) return stakes
+  return [...(await productMarketRows(prompt, read)), ...stakes]
+}
+
+type UmbrellaStakeRate = { symbol: string; apyPct: number; active: boolean }
+
+/** Umbrella's stake markets as its page lists them, for the tokens that pay a reward APY. */
+const umbrellaRows = (markets: readonly UmbrellaStakeRate[]): SandboxMarketRow[] =>
+  markets.flatMap((market) =>
+    market.active && Number.isFinite(market.apyPct)
+      ? [{ kind: "umbrella" as const, name: market.symbol, slug: `umbrella-${market.symbol.toLowerCase()}`, supplyApyPct: market.apyPct }]
+      : [],
+  )
+
+async function productMarketRows(
   prompt: string,
   read: { list: () => Promise<unknown>; loops: () => Promise<unknown> },
 ): Promise<SandboxMarketRow[]> {

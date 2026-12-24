@@ -100,7 +100,7 @@ export function AskAIBetaNote({ className = "mt-3" }: { className?: string }) {
         {t("Beta")}
       </span>
       {t("Ask AI can make mistakes, so check important figures.")}{" "}
-      <a href={SITE_LINKS.x} target="_blank" rel="noopener noreferrer" className="whitespace-nowrap text-foreground underline-offset-2 hover:underline">
+      <a href={SITE_LINKS.x} target="_blank" rel="noopener noreferrer" className="tap-area-y relative whitespace-nowrap text-foreground underline-offset-2 [--tap-min:32px] hover:underline">
         {t("Share feedback on X")}
       </a>
     </p>

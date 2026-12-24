@@ -25,6 +25,10 @@ vi.mock("@convex-dev/agent/react", () => ({
 }))
 
 import { AskAIPageClient } from "../ask-ai-page-client"
+import { preloadAskAIAnswerParts } from "../components/ask-ai-lazy"
+
+// Fetched ahead in the app; the tests draw the loaded parts.
+await preloadAskAIAnswerParts()
 
 // The chat this tab had open: /ask itself lands on a new chat (23 Dec deep dive), so these tests reopen it.
 beforeEach(() => window.sessionStorage.setItem("avana.ask-ai.active-thread", "thread-test"))

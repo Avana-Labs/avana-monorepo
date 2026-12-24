@@ -103,6 +103,15 @@ export function bulletsAsList(text: string): string {
     .join("")
 }
 
+/** A dollar amount of $1,000 or more with no cents reads without its ".00" ("$20,275,371"); real cents stay. */
+export function withoutEmptyCents(text: string): string {
+  if (!text.includes(".00")) return text
+  return text
+    .split(/(^```[\s\S]*?^```)/m)
+    .map((part, index) => (index % 2 === 1 ? part : part.replace(/(\$\d{1,3}(?:,\d{3})+)\.00(?!\d)/g, "$1")))
+    .join("")
+}
+
 /** Streamed prose is also an untrusted surface. Links belong in Sources; only
  * official protocol/app destinations are actionable inline. Never load images.
  * Memoised: every streamed word re-renders the thread, and earlier answers must not re-parse.
@@ -136,7 +145,7 @@ export const AskAIMarkdown = memo(function AskAIMarkdown({ text, fade = false }:
           table: ({ node }) => <MarkdownTable node={node as HastNode | undefined} />,
         }}
       >
-        {bulletsAsList(text)}
+        {withoutEmptyCents(bulletsAsList(text))}
       </ReactMarkdown>
     </div>
   )

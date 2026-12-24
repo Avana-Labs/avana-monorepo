@@ -20,7 +20,8 @@ vi.mock("@/app/lib/convex/siwe-convex-provider", () => ({ getSiweConvexClient: (
 vi.mock("@/convex/_generated/api", () => ({ api: { askAIVoice: { transcribe: "transcribe" }, askAI: {} } }))
 vi.mock("convex/react", () => ({ useMutation: () => vi.fn() }))
 vi.mock("@/app/swap/swap-page-client", () => ({ SwapPageClient: () => null }))
-vi.mock("@/app/umbrella/umbrella-stake-card", () => ({ UmbrellaStakeCard: () => null, umbrellaCardAvailable: () => true }))
+vi.mock("@/app/umbrella/umbrella-stake-card", () => ({ UmbrellaStakeCard: () => null }))
+vi.mock("@/app/umbrella/umbrella-card-available", () => ({ umbrellaCardAvailable: () => true }))
 vi.mock("../components/ask-ai-side-panel", () => ({
   ASK_AI_COMPOSE_EVENT: "ask-ai:compose",
   AskAIPositionChip: () => null,
@@ -54,8 +55,12 @@ function FakeCard() {
 vi.mock("@/app/components/action-page/action-page-client", () => ({ ActionPageClient: () => <FakeCard /> }))
 
 import { AskAIActionProposal, confirmThroughCard } from "../components/ask-ai-action-proposal"
+import { preloadAskAIActionForms } from "../components/ask-ai-lazy"
 import { Composer } from "../components/ask-ai-thread"
 import { ANSWER_SETTLE_MS, ASK_AI_PENDING_PROPOSAL, answerPendingProposal, waveBarHeight, yesNoAnswer } from "../components/ask-ai-voice"
+
+// Fetched ahead in the app; the tests draw the loaded parts.
+await preloadAskAIActionForms()
 
 class FakeRecognition {
   static all: FakeRecognition[] = []

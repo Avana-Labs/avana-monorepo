@@ -5,6 +5,7 @@ import { borrowApyFigures } from "@/app/lib/borrow-market-rows"
 import { lendMarketFromSnapshot } from "@/app/lib/lend-system/market-hydration"
 import { earnMarketApyFigures } from "@/app/lib/lend-system/earn-apy"
 import { withPageRates } from "@/convex/lib/askAI/marketRates"
+import { pageMarketsAnswer } from "@/convex/lib/askAI/sandboxSnapshot"
 import { chainMarketRows } from "../sandbox-market-rows"
 
 /**
@@ -174,5 +175,33 @@ describe("the backend's own rows (withPageRates) read as the Borrow list does", 
       expect(rate.borrowApyPct + (rate.riskPremiumPct ?? 0)).toBeCloseTo(page.apyPct, 2)
       expect(rate.riskPremiumPct).toBeCloseTo(page.premiumApyPct, 2)
     }
+  })
+})
+
+describe("Umbrella's rates on a chain", () => {
+  const umbrella = async () => [
+    { symbol: "GHO", apyPct: 5.13, active: true },
+    { symbol: "USDC", apyPct: Number.NaN, active: true },
+    { symbol: "WETH", apyPct: 3, active: false },
+  ]
+  const list = [spokeRow(BASE_CHAIN, "USDT", 5)]
+  const read = { list: async () => list, loops: async () => [], umbrella }
+
+  it("are the stake markets' own, sent and answered without an Earn row", async () => {
+    const question = "What are Umbrella's rates?"
+    const rows = await chainMarketRows(question, read)
+    expect(rows).toEqual([{ kind: "umbrella", name: "GHO", slug: "umbrella-gho", supplyApyPct: 5.13 }])
+    const answer = pageMarketsAnswer(rows, question)
+    expect(answer.markets).toEqual([])
+    expect(String(answer.note)).toContain("GHO 5.13%")
+  })
+
+  it("stand beside the markets when the question asks for both, and are read for no other question", async () => {
+    const question = "Umbrella APY or the borrow APY for USDT?"
+    const answer = pageMarketsAnswer(await chainMarketRows(question, read), question)
+    expect(answer.markets.every((row) => row.kind !== "umbrella")).toBe(true)
+    expect(answer.markets.length).toBeGreaterThan(0)
+    expect(String(answer.note)).toContain("GHO 5.13%")
+    expect((await chainMarketRows("What does it cost to borrow USDT?", read)).some((row) => row.kind === "umbrella")).toBe(false)
   })
 })

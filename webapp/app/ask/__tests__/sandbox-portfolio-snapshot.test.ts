@@ -168,6 +168,9 @@ describe("the wallet's unpledged LPs", () => {
     expect(rows[0]!.canBorrowUsd).toBeCloseTo(2_500 * 0.775, 5)
     expect(buildSandboxSnapshot(input({ walletLps: rows })).walletLpTotals!.canBorrowUsd).toBeCloseTo(2_500 * 0.775 + (1_979.715 * 0.9) / 1.1, 5)
     expect(walletLpRows(state, null)).toEqual([])
+    // Sent rounded as the pages show it: the server's cut of the raw value read a cent low in a reply.
+    const sent = buildSandboxSnapshot(input({ walletLps: [{ ...rows[1]!, valueUsd: 10_316.2064 }] })).walletLps!
+    expect(sent[0]!.valueUsd).toBe(10_316.21)
   })
 
   it("sends an empty list for none, nothing while they load, and drops the field for an older backend", () => {

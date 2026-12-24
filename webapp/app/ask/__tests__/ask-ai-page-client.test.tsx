@@ -2,6 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { AskAIPageClient, askActiveThreadKey, resetAskLandingForTests, storedActiveThread } from "../ask-ai-page-client"
+import { AskAILoadingBody } from "../components/ask-ai-skeleton"
 
 vi.mock("../components/ask-ai-side-panel", () => ({ AskAISidePanel: () => null, AskAIPositionChip: () => null, AskAISettingsMenu: () => null, ASK_AI_COMPOSE_EVENT: "ask-ai:compose", ASK_AI_OPEN_SETTINGS_EVENT: "ask-ai:open-settings" }))
 const threadListStatus = vi.hoisted(() => ({ value: "Exhausted" }))
@@ -149,6 +150,35 @@ describe("AskAIPageClient", () => {
     await user.click(screen.getByRole("button", { name: "New chat" }))
     expect(screen.getByRole("button", { name: "Hide sidebar" })).toBeInTheDocument()
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(GREETING)
+  })
+
+  it("takes words while it loads and hands them over with the caret", async () => {
+    const user = userEvent.setup()
+    window.localStorage.setItem("avana.ask-ai.has-chats", "1")
+    threadListStatus.value = "LoadingFirstPage"
+    // The view is drawn afresh several times as the page boots: the words go from one copy to the next.
+    const booting = render(<AskAILoadingBody />)
+    await user.type(screen.getByRole("textbox", { name: "Ask Avana a question" }), "Which LP{enter}")
+    booting.unmount()
+    const page = render(<AskAIPageClient />)
+    const loading = screen.getByTestId<HTMLTextAreaElement>("ask-ai-loading-input")
+    expect(loading).toHaveFocus()
+    await user.type(loading, " pays most?")
+    loading.setSelectionRange(5, 5)
+
+    threadListStatus.value = "Exhausted"
+    page.rerender(<AskAIPageClient />)
+    expect(screen.queryByTestId("ask-ai-loading-input")).toBeNull()
+    const live = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Ask Avana a question" })
+    expect(live).toHaveValue("Which LP pays most?")
+    expect(live).toHaveFocus()
+    expect(live.selectionStart).toBe(5)
+
+    // Handed over once: the next visit starts empty.
+    page.unmount()
+    window.localStorage.removeItem("avana.ask-ai.has-chats")
+    render(<AskAIPageClient />)
+    expect(screen.getByRole("textbox", { name: "Ask Avana a question" })).toHaveValue("")
   })
 
   it("does not expose voice when the browser cannot record audio", () => {

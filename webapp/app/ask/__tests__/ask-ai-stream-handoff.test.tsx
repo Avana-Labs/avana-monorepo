@@ -42,6 +42,10 @@ vi.mock("../components/ask-ai-reveal", async () => {
 })
 
 import { AskAIPageClient } from "../ask-ai-page-client"
+import { preloadAskAIAnswerParts } from "../components/ask-ai-lazy"
+
+// Fetched ahead in the app; the tests draw the loaded parts.
+await preloadAskAIAnswerParts()
 
 beforeAll(() => {
   Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: vi.fn() })

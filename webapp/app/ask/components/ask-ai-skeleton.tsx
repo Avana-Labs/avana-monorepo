@@ -1,7 +1,7 @@
 "use client"
 
 import { ArrowUp, CalendarClock, Mic, Plus, Search } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Composer, ComposerBar } from "@/components/elements/composer"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
@@ -17,6 +17,7 @@ import { AskAIBetaNote } from "./ask-ai-quota-card"
 import { ASK_AI_GREETING_CLASS, ASK_AI_MAIN_CLASS, ASK_AI_WELCOME_CLASS } from "./ask-ai-frame"
 import { AskAIRail, AskAISidebarGlyph } from "./ask-ai-rail"
 import { AskAIStarterRows } from "./ask-ai-starter-rows"
+import { leaveAskAIEarlyInput, readAskAIEarlyText, resumeAskAIEarlyInput, writeAskAIEarlyText } from "./ask-ai-early-text"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
 import { useCspNonce } from "@/app/lib/csp-nonce"
@@ -120,6 +121,17 @@ export function AskAILoadingBody() {
   // A wait past SLOW_LOAD_MS (A8, 22 Dec: a guest's session and chat list took 17-45 s on Sepolia, behind a box that
   // could not be typed in and said nothing) says so in the box itself, so nothing on the page moves.
   const [slow, setSlow] = useState(() => loadingSince !== null && Date.now() - loadingSince >= SLOW_LOAD_MS)
+  // The box takes words from the first paint: what is typed goes to the next copy, then to the live composer.
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  const [typed, setTyped] = useState(() => (loadingViewReady ? readAskAIEarlyText() : ""))
+  useLayoutEffect(() => {
+    const el = inputRef.current
+    // Words typed in the server's HTML before React took it over are only in the box itself.
+    if (el?.value && !readAskAIEarlyText()) writeAskAIEarlyText(el.value)
+    setTyped(readAskAIEarlyText())
+    resumeAskAIEarlyInput(el)
+    return () => leaveAskAIEarlyInput(el)
+  }, [])
   useEffect(() => {
     loadingViewReady = true
     setGreetingAt(new Date())
@@ -211,8 +223,19 @@ export function AskAILoadingBody() {
                   {/* One line either way: a reopened chat's thin input, or a new chat's (ask-ai-thread `thin`, `line`). */}
                   <ComposerBar className="relative bg-card py-1.5">
                     <textarea
-                      disabled
+                      ref={inputRef}
+                      data-ask-ai-composer
+                      value={typed}
+                      onChange={(event) => {
+                        writeAskAIEarlyText(event.currentTarget.value)
+                        setTyped(event.currentTarget.value)
+                      }}
+                      // Nothing can be sent yet: Enter keeps the words as they are rather than breaking the line.
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" && !event.shiftKey) event.preventDefault()
+                      }}
                       rows={1}
+                      enterKeyHint="send"
                       aria-label={t("Ask Avana a question")}
                       placeholder={resuming ? t("Ask Avana a question") : t("Ask Avana")}
                       data-testid="ask-ai-loading-input"
@@ -221,7 +244,7 @@ export function AskAILoadingBody() {
                         slow ? "placeholder:text-transparent" : "placeholder:text-muted-foreground/60",
                       )}
                     />
-                    {slow ? (
+                    {slow && !typed ? (
                       <span
                         data-testid="ask-ai-loading-connecting"
                         className="pointer-events-none absolute left-[3.4rem] top-1/2 -translate-y-1/2 text-base leading-6 text-muted-foreground/60"

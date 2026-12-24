@@ -19,7 +19,7 @@ describe("Ask AI loading body", () => {
       /^(Good morning!|Good afternoon!|Good evening!|Hello!|What’s on your mind today\?|Good to see you!|Back at it again\?|What are we looking at today\?)$/,
     )
     expect(screen.queryByText(/welcome back/i)).not.toBeInTheDocument()
-    expect(screen.getByPlaceholderText("Ask Avana")).toBeDisabled()
+    expect(screen.getByPlaceholderText("Ask Avana")).toBeEnabled()
     // The live page's starters, drawn in place (phones only) so nothing moves when it takes over.
     expect(screen.getByTestId("ask-ai-starters")).toHaveClass("md:hidden")
     expect(screen.getByTestId("ask-ai-starters").querySelectorAll("button")).toHaveLength(3)

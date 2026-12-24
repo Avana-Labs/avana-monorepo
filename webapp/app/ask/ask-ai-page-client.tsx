@@ -35,7 +35,10 @@ import { AvanaIdentityContext } from "@/app/lib/avana-session/avana-sessions-con
 import type { AskAIUsage } from "@/convex/lib/askAI/chatProtocol"
 import { api } from "@/convex/_generated/api"
 import { useLiveSiweToken } from "@/app/lib/siwe/use-siwe-auth"
-import { useIsSandbox } from "@/app/lib/network-mode/client"
+import { readPublicOnce } from "@/app/lib/convex/public-reads"
+import { preloadAskAIAnswerParts } from "./components/ask-ai-lazy"
+import { currentNetworkMode, useIsSandbox } from "@/app/lib/network-mode/client"
+import { networkModeFor } from "@/app/lib/network-mode/modes"
 import {
   ASK_AI_SUGGESTIONS,
   AskAIThread,
@@ -84,11 +87,21 @@ import { borrowApyPct, formatLtvPct, riskPremiumRangeLabel } from "@/app/lib/bor
 // The send mutation's args, the question's images (`imageStorageIds`, any number) included.
 type EnqueueTurnArgs = FunctionArgs<typeof api.askAI.enqueueTurn>
 
-/** The reads the Borrow, Earn and Loop pages subscribe to, fetched once per question on Ask AI's own client. */
+/**
+ * The reads the Borrow, Earn and Loop pages show, from the same CDN copies (public-reads.ts): about 210 KB a question
+ * from Convex before. Convex answers only when no copy does.
+ */
 const backendClient = async () => (await import("./ask-ai-convex-boundary")).askAIBackendClient()
 const CHAIN_MARKET_READS = {
-  list: async () => (await (await backendClient())?.query(api.markets.listMarketSnapshots, {})) ?? [],
-  loops: async () => (await (await backendClient())?.query(api.loop.markets, {})) ?? [],
+  list: async () => (await readPublicOnce("markets:listMarketSnapshots")) ?? (await (await backendClient())?.query(api.markets.listMarketSnapshots, {})) ?? [],
+  loops: async () => (await readPublicOnce("loop:markets")) ?? (await (await backendClient())?.query(api.loop.markets, {})) ?? [],
+  // Umbrella's stake markets, read from the chain as Hot markets reads them; the backend has none.
+  umbrella: async () => {
+    const mode = currentNetworkMode()
+    const chainId = mode ? networkModeFor(mode).chainId : null
+    if (!chainId) return []
+    return (await import("@/app/components/hot-markets/umbrella-chain-markets")).readUmbrellaChainMarkets(chainId)
+  },
 }
 
 /** What a backend from before a field says when it is sent one; production hides its validator behind "Server Error". */
@@ -98,15 +111,18 @@ const OLDER_BACKEND = /sandboxSnapshot|activity|memory|source|umbrella|walletLps
  * Whether a refused send is asked again with an older, plainer shape. The backend's own answer about the message
  * (a ConvexError: too long, rate limited, an archived chat, the day's messages used) is the same for every shape, so it
  * is never asked again (G1, 22 Dec: an over-long message failed six times). A snapshot over its bounds is the one such
- * answer an older, smaller shape can still pass.
+ * answer an older, smaller shape can still pass. A current backend (`quota.sendShape`) knows every field, so its plain
+ * error is about something else and up to nine more sends would only add to its load; before the quota says which it is,
+ * only an error that names a field is.
  */
-export function retriesWithOlderShape(error: unknown): boolean {
+export function retriesWithOlderShape(error: unknown, backend: "older" | "current" | "unknown" = "older"): boolean {
   const data = (error as { data?: unknown } | null | undefined)?.data
   if (data !== undefined && data !== null) {
     const message = typeof data === "object" ? (data as { message?: unknown }).message : data
     return typeof message === "string" && message.startsWith("Sandbox snapshot is invalid")
   }
-  return OLDER_BACKEND.test(String(error))
+  if (backend === "current") return false
+  return OLDER_BACKEND.test(backend === "unknown" ? String(error).replace(/Server Error/g, "") : String(error))
 }
 
 /** Whether this device has had chats (set by the page once its list loads); blocked storage reads as none. */
@@ -134,6 +150,8 @@ type PendingTurn = {
   images?: string[]
   /** Its other files (a PDF, a document…), as chips with local URLs, likewise. */
   files?: AskAIFileChip[]
+  /** What was attached, to send again if the message never reached the server. */
+  sent?: readonly AskAISentImage[]
 }
 
 /** Whether a row of askAI.messageImages is an image (rows from before other files came carry an image type). */
@@ -1191,6 +1209,11 @@ export function AskAIPageClient({
   const liveQuota = useQuery(api.askAI.quota, {})
   // A count read before today's reset is yesterday's: never "1 message left" with a reset already gone by.
   const quota = liveQuota ? currentAskAIQuota(liveQuota) : liveQuota
+  // Whether the backend opens a chat with its first message and knows every field sent; unknown until it answers.
+  const backendRef = useRef<"older" | "current" | "unknown">("unknown")
+  backendRef.current = !liveQuota ? "unknown" : (liveQuota.sendShape ?? 0) >= 2 ? "current" : "older"
+  /** The new chat a message is opening, so a second one sent meanwhile goes to it. */
+  const openingChatRef = useRef<{ view: number; threadId: Promise<string | null> } | null>(null)
   const siwe = useLiveSiweToken()
   const walletProfile = useQuery(api.wallet.profiles.getMine, siwe?.wallet ? {} : "skip") as
     { preferences?: { name?: string; askAiLastThreadId?: string } } | null | undefined
@@ -1477,20 +1500,38 @@ export function AskAIPageClient({
         startedAt,
         ...(imageUrls.length ? { images: imageUrls } : {}),
         ...(fileChips.length ? { files: fileChips } : {}),
+        ...(images.length ? { sent: images } : {}),
       })
+      // The code an answer may draw comes while it is being written.
+      void preloadAskAIAnswerParts()
+      let opened: (threadId: string | null) => void = () => undefined
       try {
+        const view = viewRef.current
+        const network = askNetworkRef.current
+        const projectId = askProjects.draftProjectIdRef.current as Id<"askAIProjects"> | null
         let threadId = activeThreadIdRef.current
-        if (!threadId) {
-          const view = viewRef.current
-          const created = await createThreadOn(createThread, askNetworkRef.current, askProjects.draftProjectIdRef.current)
+        // Another message is opening this new chat: this one goes to it, or opens its own if that one failed.
+        while (!threadId && openingChatRef.current?.view === view) threadId = await openingChatRef.current.threadId
+        const showThread = (threadId: string) => {
+          if (view !== viewRef.current) return
           setDraftProject(null)
-          threadId = created.threadId
-          if (view === viewRef.current) {
-            pendingActiveThreadRef.current = threadId
-            activeThreadIdRef.current = threadId
-            setActiveThreadId(threadId)
-            setDraftThread(false)
-          }
+          pendingActiveThreadRef.current = threadId
+          activeThreadIdRef.current = threadId
+          setActiveThreadId(threadId)
+          setDraftThread(false)
+        }
+        if (!threadId) {
+          const opening = { view, threadId: new Promise<string | null>((resolve) => (opened = resolve)) }
+          openingChatRef.current = opening
+          void opening.threadId.then(() => {
+            if (openingChatRef.current === opening) openingChatRef.current = null
+          })
+        }
+        // A backend from before `newThread` has the chat opened first.
+        if (!threadId && backendRef.current !== "current") {
+          threadId = (await createThreadOn(createThread, network, projectId)).threadId
+          showThread(threadId)
+          opened(threadId)
         }
         // Settings → Ask AI: the model tier and whether the Aave MCP tools join this turn.
         const { askAiModel, askAiAaveData, askAiMemory } = getAppSettings()
@@ -1500,7 +1541,7 @@ export function AskAIPageClient({
         // Each file's name, for its chip in the chat (an image's is not shown); sent only with a file that has one.
         const imageNames = fileChips.length ? images.map((image) => image.name ?? "") : []
         const base = {
-          threadId,
+          ...(threadId ? { threadId } : { newThread: { network, ...(projectId ? { projectId } : {}) } }),
           prompt,
           clientRequestId,
           model: askAiModel,
@@ -1588,10 +1629,14 @@ export function AskAIPageClient({
             queued = await enqueueTurn(args)
             break
           } catch (error) {
-            if (!retriesWithOlderShape(error) || index === attempts.length - 1) throw error
+            if (!retriesWithOlderShape(error, backendRef.current) || index === attempts.length - 1) throw error
           }
         }
         if (!queued) throw new Error("Ask AI could not queue this message")
+        if (!threadId) {
+          showThread(queued.threadId)
+          opened(queued.threadId)
+        }
         trackEvent("ask_ai_question")
         const promptMessageId = queued.promptMessageId
         if (imageUrls.length && typeof promptMessageId === "string")
@@ -1607,6 +1652,8 @@ export function AskAIPageClient({
         setPendingTurn((current) =>
           current?.clientRequestId === clientRequestId ? { ...current, error: toFriendlyAskAIError(error) } : current,
         )
+      } finally {
+        opened(null)
       }
     },
     [createThread, enqueueTurn, sandbox],
@@ -1724,6 +1771,14 @@ export function AskAIPageClient({
     }
   }, [retryFailedTurn, sendPrompt, stoppedTurn])
 
+  /** Retry under a failed message: its turn runs again, or, when it never reached the server, the message is sent again. */
+  const retryPending = useCallback(async () => {
+    if (!pendingTurn?.error) return
+    if (!pendingTurn.promptMessageId) return sendPrompt(pendingTurn.prompt, pendingTurn.sent)
+    await retryFailedTurn({ turnId: pendingTurn.id as Id<"askAITurns"> })
+    setPendingTurn(null)
+  }, [pendingTurn, retryFailedTurn, sendPrompt])
+
   const messages = useMemo<readonly ThreadMessage[]>(() => {
     const persistedMessages = shownMessages
     if (!pendingTurn) return persistedMessages
@@ -1775,11 +1830,7 @@ export function AskAIPageClient({
     messages,
     isRunning: Boolean(pendingTurn && !pendingTurn.error),
     onNew: handleNewMessage,
-    onReload: async () => {
-      if (!pendingTurn?.error) return
-      await retryFailedTurn({ turnId: pendingTurn.id as Id<"askAITurns"> })
-      setPendingTurn(null)
-    },
+    onReload: retryPending,
     onCancel: async () => {
       if (!resolvedActiveThreadId) return
       await cancelRunningTurn({ threadId: resolvedActiveThreadId })
@@ -1962,11 +2013,7 @@ export function AskAIPageClient({
           queue={(turnQueue ?? []).filter((turn) => turn.status === "queued" && String(turn.id) !== pendingTurn?.id)}
           runningPrompt={pendingTurn?.error ? undefined : pendingTurn?.prompt}
           messages={messages}
-          onRetry={async () => {
-            if (!pendingTurn?.error) return
-            await retryFailedTurn({ turnId: pendingTurn.id as Id<"askAITurns"> })
-            setPendingTurn(null)
-          }}
+          onRetry={retryPending}
           onRetryStopped={stoppedTurn ? retryStopped : undefined}
           onSend={sendPrompt}
           onCancelRunning={async () => {

@@ -42,11 +42,12 @@ import {
 } from "@/components/elements/composer"
 import { ThinkingIndicator } from "@/components/elements/thinking-indicator"
 import { AskAIThreadSkeleton } from "./ask-ai-skeleton"
+import { readAskAIEarlyText, resumeAskAIEarlyInput, takenAskAIEarlyText } from "./ask-ai-early-text"
 import { ASK_AI_GREETING_CLASS, ASK_AI_WELCOME_CLASS } from "./ask-ai-frame"
 import { MessageQueue } from "@/components/elements/message-queue"
 import { RetrievalChunks, type RetrievalChunk } from "@/components/elements/retrieval-chunks"
 import { Sources, type Source } from "@/components/elements/sources"
-import { AskAIMarkdown } from "./ask-ai-markdown"
+import { LazyAskAIMarkdown, LazyAskAiRunCards, preloadAskAIMarkdown, useAskAIMarkdownReady } from "./ask-ai-lazy"
 import { settleMarkdown, useRevealedText } from "./ask-ai-reveal"
 import { AskAIAaveChart } from "./ask-ai-aave-chart"
 import { isPriceChartWidget, LazyAskAIPriceChart } from "./ask-ai-price-chart-lazy"
@@ -61,7 +62,6 @@ import { AskAIStarterRows } from "./ask-ai-starter-rows"
 import { ASK_AI_ANSWER_ATTR, ASK_AI_QUOTE_EVENT, AskAIQuoteBlock, AskAIQuoteButton, formatAskAIQuotes, splitAskAIQuotes } from "./ask-ai-quote"
 import { AskAISidebarGlyph } from "./ask-ai-rail"
 import { AskAIFinancialResultCard, type AskAIFinancialResult } from "./ask-ai-financial-result-card"
-import { AskAiRunCards } from "./ask-ai-run-cards"
 import type { AskAiRun } from "@/convex/lib/askAI/modeRun"
 import { askAIQuestionTops, askAITableUnderPill, isAskAIThreadAtBottom, previousAskAIQuestionTop } from "./ask-ai-phone-scroll"
 
@@ -352,7 +352,7 @@ function StreamingText({
   useEffect(() => {
     onPlayingChange?.(playing)
   }, [playing, onPlayingChange])
-  return <AskAIMarkdown text={playing ? settleMarkdown(visible) : visible} fade={written} />
+  return <LazyAskAIMarkdown text={playing ? settleMarkdown(visible) : visible} fade={written} />
 }
 
 function DirectAssistantPart({
@@ -373,7 +373,7 @@ function DirectAssistantPart({
   if (part.name === "tool-activity")
     return <AskAIToolActivity steps={part.data as AskAIToolStep[]} streaming={Boolean(streaming)} />
   if (part.name === "financial-result") return <AskAIFinancialResultCard result={part.data as AskAIFinancialResult} />
-  if (part.name === "mode-run") return <AskAiRunCards run={part.data as AskAiRun} />
+  if (part.name === "mode-run") return <LazyAskAiRunCards run={part.data as AskAiRun} />
   if (part.name === "aave-apy") return <AskAIAaveChart visual={part.data as AaveApyVisual} />
   if (part.name === "price-chart")
     return isPriceChartWidget(part.data) ? <LazyAskAIPriceChart widget={part.data} /> : null
@@ -413,7 +413,7 @@ function messageRenderKey(message: ThreadMessage): string {
 
 /**
  * An answer stopped with Stop: a neutral "Stopped" with the error's Retry control (24 Dec QA: a red "The response
- * stopped" read as a fault). The stopped message is given back, so it never counts toward the day's 50.
+ * stopped" read as a fault). Stopped before its first word, the message is given back; with words on screen it counts.
  */
 export function AskAIStoppedNote({ onRetry }: { onRetry?: () => void | Promise<void> }) {
   const { t } = useTranslation()
@@ -696,6 +696,7 @@ export function Composer({
 }) {
   const { t } = useTranslation()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  useLayoutEffect(() => resumeAskAIEarlyInput(textareaRef.current), [])
   const attachments = useAskAIImageAttachments()
   const [dragging, setDragging] = useState(false)
   // Send waits for the images still uploading, and for a failed one to be taken out.
@@ -1094,9 +1095,19 @@ export function AskAIThread({
 }) {
   const { t } = useTranslation()
   const isEmpty = messages.length === 0
+  // An opened chat keeps its skeleton until its answers can be drawn; a new chat fetches that code once the page rests.
+  const textReady = useAskAIMarkdownReady()
+  const opening = loading ? isEmpty : !textReady && messages.some((message) => message.role === "assistant" && message.status?.type === "complete")
+  useEffect(() => {
+    if (threadId) return void preloadAskAIMarkdown()
+    const timer = setTimeout(() => void preloadAskAIMarkdown(), 3_000)
+    return () => clearTimeout(timer)
+  }, [threadId])
   // A new chat's welcome: the greeting, the starters on a phone, the one-line input.
   const welcome = isEmpty && !loading
-  const [draft, setDraft] = useState("")
+  // Words typed while the page loaded are already in the box (ask-ai-early-text).
+  const [draft, setDraft] = useState(readAskAIEarlyText)
+  useEffect(() => takenAskAIEarlyText(), [])
   const [hoveredPrompt, setHoveredPrompt] = useState<string | null>(null)
   const composerValue = hoveredPrompt ?? draft
   // The position panel's rows and suggestions put their question in the composer, unsent.
@@ -1335,7 +1346,7 @@ export function AskAIThread({
             // middle of the page (its bottom padding matches the top row's 48px, so the pair centres on the page).
             className={cn("mx-auto flex w-full max-w-[48rem] flex-1 flex-col px-4", welcome ? "md:pb-12" : "pt-4")}
           >
-            {loading && isEmpty ? (
+            {opening ? (
               <AskAIThreadSkeleton />
             ) : welcome ? (
               <>

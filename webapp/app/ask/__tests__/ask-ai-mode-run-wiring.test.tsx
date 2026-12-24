@@ -22,6 +22,10 @@ vi.mock("@convex-dev/agent/react", () => ({
 }))
 
 import { AskAIPageClient } from "../ask-ai-page-client"
+import { preloadAskAIAnswerParts } from "../components/ask-ai-lazy"
+
+// Fetched ahead in the app; the tests draw the loaded parts.
+await preloadAskAIAnswerParts()
 
 const run = buildRiskRun(
   buildPositionContext(

@@ -201,7 +201,8 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
             pair: label(row.pair),
             venue: label(row.venue),
             marketId: label(row.marketId),
-            valueUsd: money(row.valueUsd),
+            // The cents the pages show: the server cuts the value to cents, and a raw one read a cent low in a reply.
+            valueUsd: Math.round(money(row.valueUsd) * 100) / 100,
             ...(finite(row.canBorrowUsd) != null ? { canBorrowUsd: finite(row.canBorrowUsd) } : {}),
           })),
           // Every LP's count and totals: the rows stop at the server's limit, a wallet can hold more (43, 22 Dec).
