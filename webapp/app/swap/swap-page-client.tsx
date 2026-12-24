@@ -46,7 +46,7 @@ import { PillChevron, assetPillClass } from "@/app/components/action-page/asset-
 import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runtime"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
-import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
+import { actionOfHref, type ActionPreviewUi, type ActionStage, type ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import type { SwapQuote } from "@/app/lib/swap-system"
 import { swapQuoteKey } from "@/app/lib/swap-system/quote-types"
 import {
@@ -429,7 +429,7 @@ export function SwapPageClient({
         // One small swap receipt: Sold, Received and the hash; no second rows card or barcode (S7, S46).
         compactReceipt: true,
         // A swap a Loop sent the user to ("Swap for AAVE") goes back to that loop (#73).
-        ...(returnHref.startsWith("/actions/loop/")
+        ...(actionOfHref(returnHref)?.product === "loop"
           ? { primaryCtaLabel: t("Back to loop"), primaryCtaHref: returnHref }
           : { primaryCtaLabel: t("View wallet"), primaryCtaHref: "/portfolio?tab=wallet" }),
         secondaryCtaLabel: t("Swap again"),

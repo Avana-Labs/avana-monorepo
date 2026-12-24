@@ -2,7 +2,7 @@
 
 import { compactBeforeAfter } from "@/app/lib/action-system/compact-before-after"
 import { useId, useState, type ComponentPropsWithoutRef, type ReactNode } from "react"
-import { ChevronDown, Heart } from "@/app/components/icons"
+import { ChevronDown, Eye, Heart } from "@/app/components/icons"
 import { ActionCostLine } from "@/app/components/action-page/action-cost-line"
 import { cn } from "@/lib/utils"
 import {
@@ -48,6 +48,10 @@ export function ActionCard({
   )
 }
 
+/** A review's and a receipt's row: 13px in the regular weight, 36px tall, so a card reads quiet and close (Josue, 24 Dec). */
+const ROW_CLASS =
+  "flex items-center justify-between gap-4 px-4 py-2 text-[13px] leading-5 max-[360px]:flex-col max-[360px]:items-start max-[360px]:gap-1"
+
 export function ActionInfoRow({
   label,
   value,
@@ -64,15 +68,15 @@ export function ActionInfoRow({
   return (
     <div
       className={cn(
-        "flex items-center justify-between gap-4 px-4 py-3.5 text-[14px] max-[360px]:flex-col max-[360px]:items-start max-[360px]:gap-1.5",
+        ROW_CLASS,
         className,
       )}
     >
-      <div className="flex items-center gap-1.5 text-[14px] text-muted-foreground">
+      <div className="flex items-center gap-1.5 text-muted-foreground">
         <span>{t(label)}</span>
         {tip ? <ActionMetricHelp text={tip} topic={label} /> : null}
       </div>
-      <div className="font-medium tabular-nums text-foreground max-[360px]:w-full">
+      <div className="tabular-nums text-foreground max-[360px]:w-full">
         {typeof value === "string" || typeof value === "number" ? (
           <AnimatedTextValue text={String(value)} animateOnMount={false} />
         ) : (
@@ -136,7 +140,7 @@ function MetricValue({
   // A live figure the action leaves as it is (a withdrawal's interest earned so far) reads once, counting up.
   if (liveUsd && !(before && after)) {
     return (
-      <div className={cn("inline-flex items-center gap-1 font-medium tabular-nums", toneClassName(resolvedTone))}>
+      <div className={cn("inline-flex items-center gap-1 tabular-nums", toneClassName(resolvedTone))}>
         <LiveInterestEarnedUsd
           anchorMs={liveUsd.anchorMs}
           ratePerYearUsd={liveUsd.before.ratePerYearUsd}
@@ -154,7 +158,7 @@ function MetricValue({
       <div
         // "before → after" reads left to right in Arabic too.
         dir="ltr"
-        className={cn("inline-flex items-center gap-1.5 whitespace-nowrap font-medium tabular-nums", toneClassName(resolvedTone))}
+        className={cn("inline-flex items-center gap-1.5 whitespace-nowrap tabular-nums", toneClassName(resolvedTone))}
       >
         <span className="text-muted-foreground">
           {liveUsd ? (
@@ -189,7 +193,7 @@ function MetricValue({
   }
 
   return (
-    <div className={cn("inline-flex items-center gap-1 font-medium tabular-nums", toneClassName(resolvedTone))}>
+    <div className={cn("inline-flex items-center gap-1 tabular-nums", toneClassName(resolvedTone))}>
       {showHeart ? (
         <Heart className={cn("size-3.5", resolvedTone === "positive" && "fill-emerald-500")} aria-hidden />
       ) : null}
@@ -214,8 +218,8 @@ export function ActionMetricRow({
   const tip = resolveMetricTooltip(id, label, tooltip)
   return (
     <div data-testid={`metric-${label.toLowerCase().replace(/\s+/g, "-")}`}>
-      <div className="flex items-center justify-between gap-4 px-4 py-3.5 text-[14px] max-[360px]:flex-col max-[360px]:items-start max-[360px]:gap-1.5">
-        <div className="flex items-center gap-1.5 text-[14px] text-muted-foreground">
+      <div className={ROW_CLASS}>
+        <div className="flex items-center gap-1.5 text-muted-foreground">
           <span>{t(label)}</span>
           {tip ? <ActionMetricHelp text={tip} topic={label} /> : null}
         </div>
@@ -267,6 +271,21 @@ function SummaryRow({ label, value, before, after, rawAfter, tone = "default", t
   )
 }
 
+/** "── eye Position preview ──": the review's preview named in the middle of its own line, the eye blinking now and then. */
+function PreviewDivider() {
+  const { t } = useTranslation()
+  return (
+    <div className="mb-3 flex items-center gap-3" data-testid="position-preview-title">
+      <span aria-hidden className="h-px flex-1 bg-border" />
+      <h3 className="mb-0 flex items-center gap-1.5 text-[12px] font-normal leading-4 text-muted-foreground">
+        <Eye aria-hidden className="eye-blink size-4 text-brand" strokeWidth={1.5} />
+        {t("Position preview")}
+      </h3>
+      <span aria-hidden className="h-px flex-1 bg-border" />
+    </div>
+  )
+}
+
 /** A review's rows that stay longest, the first named last to go: the health factor and what the action costs. */
 const KEPT_ROW_IDS: readonly string[] = ["hf", "health-factor", "summary-claim-total", "summary-fee", "summary-network-cost"]
 
@@ -276,11 +295,10 @@ const KEPT_ROW_IDS: readonly string[] = ["hf", "health-factor", "summary-claim-t
  * A long list folds under "Show more".
  */
 export function PositionPreview({ rows }: { rows: ActionMetricRow[] }) {
-  const { t } = useTranslation()
   if (rows.length === 0) return null
   return (
     <section data-testid="action-summary">
-      <h3 className="mb-2 text-[11px] font-medium uppercase tracking-[0.04em] text-muted-foreground">{t("Position preview")}</h3>
+      <PreviewDivider />
       <div className={cn(ACTION_FIELD_RADIUS_CLASS, "border border-border")} data-testid="action-summary-rows">
         <LongRows keep={KEPT_ROW_IDS}>
           {orderPreviewRows(rows).map((row) => (

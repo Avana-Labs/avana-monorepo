@@ -6,7 +6,7 @@ vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({ useOptionalAv
 vi.mock("@/app/components/action-page/action-page-launch-cta", () => ({
   // A plain anchor stands in for the launch CTA in this mock.
   // eslint-disable-next-line @next/next/no-html-link-for-pages
-  ActionPageLaunchCta: () => <a href="/actions/borrow/borrow">Borrow</a>,
+  ActionPageLaunchCta: () => <a href="/actions/borrow">Borrow</a>,
 }))
 import { ResponsiveDetailAction } from "../responsive-detail-action"
 const rail = () => (
@@ -41,7 +41,7 @@ describe("desktop detail action hydration", () => {
   it("keeps the mobile full-screen action entry", () => {
     state.desktop = false
     render(rail())
-    expect(screen.getByRole("link", { name: "Borrow" })).toHaveAttribute("href", "/actions/borrow/borrow")
+    expect(screen.getByRole("link", { name: "Borrow" })).toHaveAttribute("href", "/actions/borrow")
     expect(screen.queryByRole("textbox")).toBeNull()
   })
 })

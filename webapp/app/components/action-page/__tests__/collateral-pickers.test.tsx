@@ -19,7 +19,7 @@ const state = vi.hoisted(() => ({ session: null as unknown, push: vi.fn(), repla
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push, replace: state.replace, back: vi.fn() }),
-  usePathname: () => "/actions/borrow/borrow",
+  usePathname: () => "/actions/borrow",
   useSearchParams: () => new URLSearchParams(),
 }))
 vi.mock("@/app/lib/avana-session/avana-sessions-provider", () => ({
@@ -144,7 +144,7 @@ describe("C15 Borrow pickers, chain accounts", () => {
     await renderAction(borrowState, "borrow")
     const { dialog } = openPicker("Select pool")
     fireEvent.click(within(dialog).getByRole("button", { name: new RegExp(name(CHAIN_MARKETS.wallet.slug)) }))
-    expect(state.push).toHaveBeenCalledWith(expect.stringContaining(`/actions/borrow/supply?market=${CHAIN_MARKETS.wallet.slug}`))
+    expect(state.push).toHaveBeenCalledWith(expect.stringContaining(`/actions/pledge?market=${CHAIN_MARKETS.wallet.slug}`))
   })
 
   it.each([

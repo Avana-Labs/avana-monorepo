@@ -267,7 +267,7 @@ describe("Umbrella action card states", () => {
     "gives a %s the access button even when the reserve can't be read",
     (access) => {
       renderSidebar(session([entry({ market: undefined, marketError: true })], { account: undefined }), { access })
-      expect(mainButton()).toHaveTextContent(access === "guest" ? "Connect wallet" : "Enter the testnet")
+      expect(mainButton()).toHaveTextContent(access === "guest" ? "Get Started" : "Enter the testnet")
       expect(screen.queryByText("Can't load")).not.toBeInTheDocument()
       expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument()
     },
@@ -275,7 +275,7 @@ describe("Umbrella action card states", () => {
 
   it("gives a guest the access button instead of the action", () => {
     renderSidebar(session([entry({ wallet: null, position: undefined })], { account: null }), { access: "guest" })
-    expect(mainButton()).toHaveTextContent("Connect wallet")
+    expect(mainButton()).toHaveTextContent("Get Started")
     expect(screen.queryByTestId("action-status-line")).not.toBeInTheDocument()
     expect(screen.queryByText("Can't load")).not.toBeInTheDocument()
   })

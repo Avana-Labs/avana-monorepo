@@ -3,7 +3,7 @@
 import { useState, type ComponentProps, type MouseEvent } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { isValidAction, resolveActionCloseHref, type ActionKind, type ActionProduct } from "@/app/lib/action-system/contracts"
+import { actionOfHref, resolveActionCloseHref, type ActionRef } from "@/app/lib/action-system/contracts"
 import { ActionInSheetContext } from "@/app/components/action-page/action-page-shell"
 import { Dialog } from "@/components/ui/dialog"
 import { SheetContent } from "@/components/ui/sheet"
@@ -25,16 +25,12 @@ function loadActionPageClient(): Promise<ActionPageClientType> {
   return loadingClient
 }
 
-type ParsedAction = { product: ActionProduct; kind: ActionKind; query: URLSearchParams }
+type ParsedAction = ActionRef & { query: URLSearchParams }
 
-/** `/actions/{product}/{kind}?…` → the action and its query; anything else → null. */
+/** `/actions/{word}?…` → the action and its query; anything else → null. */
 export function parseActionHref(href: string): ParsedAction | null {
-  const url = new URL(href, "https://avana.local")
-  const match = /^\/actions\/([^/]+)\/([^/]+)\/?$/.exec(url.pathname)
-  if (!match) return null
-  const [, product, kind] = match
-  if (!isValidAction(product as ActionProduct, kind as ActionKind)) return null
-  return { product: product as ActionProduct, kind: kind as ActionKind, query: url.searchParams }
+  const action = actionOfHref(href)
+  return action && { ...action, query: new URL(href, "https://avana.local").searchParams }
 }
 
 const isPhone = () => typeof window.matchMedia === "function" && !window.matchMedia("(min-width: 768px)").matches

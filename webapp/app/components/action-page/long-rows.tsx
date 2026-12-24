@@ -34,7 +34,7 @@ export function LongRows({ children, keep }: { children: ReactNode; keep: readon
       {folded ? (
         <button
           type="button"
-          className="flex w-full items-center justify-center gap-1 border-t border-border px-4 py-3 text-[13px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex w-full items-center justify-center gap-1 border-t border-border px-4 py-2 text-[13px] leading-5 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-expanded={open}
           aria-controls={listId}
           onClick={() => setOpen((current) => !current)}

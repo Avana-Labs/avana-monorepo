@@ -33,7 +33,7 @@ const NO_USD = "\u00a0"
 const REDEEM_SNAP_MS = 800
 
 /**
- * The page where points are spent on the temporary fee discount (`/actions/rewards/claim`), on the same stages as every
+ * The page where points are spent on the temporary fee discount (`/actions/redeem`), on the same stages as every
  * other action: configure, review, processing and the receipt. The amount is typed, in whole blocks of AVA, within the
  * wallet's points and the cap on the discount it may hold at once; Convex checks both again (S7-73).
  */

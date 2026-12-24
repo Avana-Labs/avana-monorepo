@@ -15,7 +15,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push }),
-  usePathname: () => "/actions/rewards/claim",
+  usePathname: () => "/actions/redeem",
 }))
 vi.mock("@/app/lib/avana-session/avana-sessions-provider", () => ({
   useAvanaSessions: () => ({ walletId: "0x00000000000000000000000000000000000000aa" }),

@@ -293,7 +293,7 @@ describe("Remove collateral", () => {
     expect(screen.queryByText("Multiple positions")).toBeNull()
     expect(screen.getByRole("link", { name: "Remove LP" })).toHaveAttribute(
       "href",
-      `/actions/borrow/remove?market=${SLUG}&return=${encodeURIComponent(`/borrow/collateral/${SLUG}`)}`,
+      `/actions/remove?market=${SLUG}&return=${encodeURIComponent(`/borrow/collateral/${SLUG}`)}`,
     )
   })
 })

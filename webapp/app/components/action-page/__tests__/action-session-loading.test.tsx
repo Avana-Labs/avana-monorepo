@@ -28,7 +28,7 @@ describe("ActionSessionLoading", () => {
     )
     expect(screen.queryByText("Loading wallet position")).not.toBeInTheDocument()
     expect(screen.queryByRole("status")).not.toBeInTheDocument()
-    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Connect wallet")
+    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Get Started")
   })
 
   // A13 (3 Dec 2026): the form waiting on its data is the form itself: its label, the amount at "0", "$0.00" and the

@@ -157,7 +157,7 @@ export function ActionAccessPanel({ label }: { label?: string }) {
     <div className="flex flex-col gap-1" data-testid="action-access-panel">
       <StaticAmountCard label={label ?? contextLabel ?? "Amount"} />
       <ActionMainButton
-        state={{ kind: "step", label: access.label ?? "Connect wallet", href: access.href, onClick: access.onClick }}
+        state={{ kind: "step", label: access.label ?? "Get Started", href: access.href, onClick: access.onClick }}
         framed
       />
     </div>

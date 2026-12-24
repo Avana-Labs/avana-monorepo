@@ -28,7 +28,7 @@ import { useWalletBorrowAccounts } from "@/app/lib/borrow-system/use-wallet-borr
 import { borrowMarketDetailPath } from "@/app/lib/borrow-routes"
 import { useAvanaIdentity, useBorrowSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
 import type { ActionKind, ActionPreviewUi, ActionStage } from "@/app/lib/action-system/contracts"
-import { getActionDescriptor, actionPagePath } from "@/app/lib/action-system/contracts"
+import { actionOfHref, getActionDescriptor, actionPagePath } from "@/app/lib/action-system/contracts"
 import {
   mapBorrowSuccessToActionUi,
   mapBorrowRemovePreviewToActionUi,
@@ -1782,7 +1782,7 @@ export function BorrowActionPageClient({
           receiptChainId: result.receipt.chainId,
           metrics: executionPreviewUi.metrics,
           // A pledge reached from Loop goes back to the loop it was opened for (B1r).
-          ...(kind === "supply" && closeHref.startsWith("/actions/loop/")
+          ...(kind === "supply" && actionOfHref(closeHref)?.product === "loop"
             ? { href: closeHref, primaryCtaLabel: "Back to loop" }
             : { href: dashboardHrefForProduct("borrow"), primaryCtaLabel: successDashboardCtaLabel("borrow") }),
           preview: executedPreview,
@@ -2172,7 +2172,7 @@ export function BorrowActionPageClient({
           sectionLabel={
             kind === "supply" ? "Supported pools" : kind === "remove" ? "Your collateral" : "Available assets"
           }
-          searchPlaceholder={kind === "supply" || kind === "remove" ? "Search pools" : "Search tokens"}
+          searchPlaceholder={kind === "supply" || kind === "remove" || kind === "claim" ? "Search pools" : "Search tokens"}
           emptyTitle={
             kind === "claim"
                 ? STATUS_LINES.noFees

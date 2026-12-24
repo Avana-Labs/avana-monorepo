@@ -80,7 +80,7 @@ export function ActionSelectStage({
   const nextStep = accessLabel ? null : filtered.length === 0 && !searching ? emptyAction : null
 
   // A guest with an empty list (Repay, Withdraw, Remove: the list is the wallet's own positions) sees one clear state,
-  // not "No debt yet · Borrow first" over a setup button (B1z9): a line and Connect wallet, no search.
+  // not "No debt yet · Borrow first" over a setup button (B1z9): a line and Get Started, no search.
   if (guest && items.length === 0 && !loading) {
     return (
       <div data-testid="action-select-stage">
@@ -89,7 +89,7 @@ export function ActionSelectStage({
           <div className="mt-1 text-[13px] text-muted-foreground">{t("See your positions here")}</div>
         </div>
         <ActionMainButton
-          state={{ kind: "step", label: t("Connect wallet"), href: TRANSACT_ACCESS_HREF, onClick: accessCta.onClick }}
+          state={{ kind: "step", label: t("Get Started"), href: TRANSACT_ACCESS_HREF, onClick: accessCta.onClick }}
           className="mt-4"
         />
       </div>

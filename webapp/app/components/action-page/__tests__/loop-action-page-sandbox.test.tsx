@@ -12,7 +12,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push, replace: state.replace }),
-  usePathname: () => "/actions/loop/loop",
+  usePathname: () => "/actions/loop",
 }))
 vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({
   useLoopSessionContext: () => state.session,

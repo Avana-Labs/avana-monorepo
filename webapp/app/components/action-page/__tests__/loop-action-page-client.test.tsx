@@ -13,7 +13,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push, replace: state.replace }),
-  usePathname: () => "/actions/loop/deleverage",
+  usePathname: () => "/actions/deleverage",
 }))
 vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({
   useLoopSessionContext: () => state.session,
@@ -219,7 +219,7 @@ describe("Loop action page", () => {
       expect(screen.queryByTestId("action-status-line")).toBeNull()
       const cta = screen.getByRole("link", { name: "Pledge LP" })
       const href = new URL(cta.getAttribute("href") ?? "", "https://avana.test")
-      expect(href.pathname).toBe("/actions/borrow/supply")
+      expect(href.pathname).toBe("/actions/pledge")
       expect(href.searchParams.get("market")).toBe(band.slug)
       expect(href.searchParams.get("return")).toBe(`/loop/markets/${market.id}`)
     } finally {
@@ -284,7 +284,7 @@ describe("Loop action page", () => {
       expect(screen.queryByTestId("action-status-line")).toBeNull()
       const href = new URL(screen.getByRole("link", { name: "Pledge LP" }).getAttribute("href") ?? "", "https://avana.test")
       const back = new URL(href.searchParams.get("return") ?? "", "https://avana.test")
-      expect(back.pathname).toBe("/actions/loop/loop")
+      expect(back.pathname).toBe("/actions/loop")
       expect(back.searchParams.get("market")).toBe(market.id)
       expect(back.searchParams.get("return")).toBe(`/loop/markets/${market.id}`)
     } finally {
