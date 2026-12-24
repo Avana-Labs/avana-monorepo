@@ -610,8 +610,10 @@ function SpokeDesktopSection({
   // site header, its spoke title on an opaque square bar, while its own table scrolls
   // under it; then the next spoke's header takes over.
   const desktop = useSyncExternalStore(onViewportChange, readDesktop, () => true)
-  const [ownTab, setOwnTab] = useState<SectionTabId>("collateral")
-  const shownTab = desktop ? ownTab : activeTab
+  // Until its own tabs are used, a Spoke opens on the address's tab (?tab=borrowable), as the phone switch does: on
+  // desktop every Spoke opened on Collateral, whatever the link said (24 Dec).
+  const [ownTab, setOwnTab] = useState<SectionTabId | null>(null)
+  const shownTab = desktop ? (ownTab ?? activeTab) : activeTab
   return (
     // C41 (Josue, 7 Dec 2026): on a phone each spoke is a card: its logo, name and market count, two equal tabs, then
     // its rows. From md the section is open, as before.
@@ -619,7 +621,7 @@ function SpokeDesktopSection({
       <div className="mt-4 rounded-radius-xl bg-transparent max-md:overflow-clip md:shadow-none">
         <div className={cn(SECTION_STICKY_BAR_CLASS, SPOKE_BAR_LAYOUT_CLASS, "max-md:px-3 max-md:pt-3")}>
           <div className="max-md:hidden">
-            <SectionTabs activeTab={ownTab} onTabChange={setOwnTab} />
+            <SectionTabs activeTab={ownTab ?? activeTab} onTabChange={setOwnTab} />
           </div>
           {/* C38 (Josue, 7 Dec 2026): the DEX's logo before the Spoke's full name, as Portfolio's groups draw it.
               Desktop: tabs left, name right; phones: the page's one switch above every Spoke. */}
