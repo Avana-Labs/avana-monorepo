@@ -19,7 +19,7 @@ const row = (over: Partial<WalletActivityRowLike>): WalletActivityRowLike => ({
 })
 
 describe("mapWalletActivityRows", () => {
-  // Fable 23 Dec, row 9: Sepolia's 0x0cf3222c… borrowed 1 unit of USDC ($0.000000999) and showed as "Borrow <0.01 USDC
+  // QA 23 Dec, row 9: Sepolia's 0x0cf3222c… borrowed 1 unit of USDC ($0.000000999) and showed as "Borrow <0.01 USDC
   // $0.00"; a loop's 1-unit refund read "repay 0.000001 USDC $0.00". Stored rows carry the USD figure the import set.
   it("leaves out a row worth more than nothing and less than a cent, and keeps a cent, a grant and an older row", () => {
     const rows = mapWalletActivityRows(

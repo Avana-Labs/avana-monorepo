@@ -36,7 +36,7 @@ it("keeps products separate and retries a failed history read", async () => {
   expect(query.mock.calls.map(([, args]) => args.metric)).toEqual(["supply", "supply", "supply", "borrow", "utilization"])
 })
 
-// Fable round 3 (22 Dec 2026): USDC/WETH on Sepolia showed a $0.00 headline and a flat chart from two days earlier.
+// QA (22 Dec 2026): USDC/WETH on Sepolia showed a $0.00 headline and a flat chart from two days earlier.
 // The cache answers with what it holds, however old, and refreshes behind the answer.
 it("reads the history again when the cached copy is older than the limit, and keeps a recent copy", async () => {
   const old = { points: [{ t: "2026-12-19", v: 0 }, { t: "2026-12-20", v: 0 }] }

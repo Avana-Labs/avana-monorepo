@@ -536,14 +536,14 @@ const PLEDGEABLE_PATTERN =
   /\b(?:which|what|any|list|show)\b.{0,60}\b(?:can|could|should|may|do|have) (?:i|we)\b.{0,30}\b(?:pledge|collateral|borrow against)\b|\b(?:can|could) be pledged\b|\b(?:unpledged|not pledged|pledgeable)\b|\b(?:my|our|i have|i own|i hold)\b.{0,30}\b(?:lps?|liquidity|pool positions?)\b|\b(?:which|what|any|how many)\b.{0,20}\b(?:lps?|liquidity positions?|pool positions?)\b.{0,20}\b(?:do|have|can) (?:i|we)\b|\b(?:lps?|liquidity positions?|pool positions?)\b.{0,20}\b(?:i|we) (?:can|could|have|own|hold)\b/i
 /**
  * "Which LPs and stakes do I hold", "what do I have here": a list of what the wallet holds, answered from the
- * portfolio read even when the same question goes on to ask about borrowing (Fable round 3: routed to a borrow
+ * portfolio read even when the same question goes on to ask about borrowing (QA: routed to a borrow
  * simulation, it said the wallet had no Umbrella stakes).
  */
 const HELD_LIST_PATTERN =
   /\b(?:which|what)\b.{0,40}\b(?:do|did) (?:i|we) (?:hold|have|own)\b|\b(?:list|show)\b.{0,20}\b(?:my|our)\b.{0,30}\b(?:lps?|stakes?|positions?|holdings?)\b/i
 /**
  * "What is the best borrow rate right now?", "today's highest supply APY": a live rate, read from the markets. The
- * "what is" made it an explanation, answered from the docs, which carry no rates (Fable round 3).
+ * "what is" made it an explanation, answered from the docs, which carry no rates (QA).
  */
 const LIVE_RATE_PATTERN =
   /\b(?:best|lowest|cheapest|highest|top|current|latest|today['\u2019]?s)\b.{0,40}\b(?:rates?|aprs?|apys?|yields?|borrow(?:ing)? costs?)\b|\bwhat(?:['\u2019]s| is| are)\s+the\s+(?:[a-z0-9.]{2,10}\s+){0,2}(?:supply|supplying|borrow(?:ing)?|lending|deposit|earn|savings)\s+(?:rates?|aprs?|apys?|yields?)\b|\b(?:rates?|aprs?|apys?|yields?)\s+(?:on|in|for)\s+(?:avana\s+)?(?:earn|borrow|loops?)\b|\b(?:rates?|aprs?|apys?|yields?)\b.{0,24}\b(?:right now|today|currently|at the moment)\b|\b(?:cheapest|best|lowest[- ]cost)\s+(?:place|spot|spoke|market|venue|way)s?\s+to\s+(?:borrow|lend|earn|supply|deposit)\b|\bwhat\s+(?:does|do|would|will)\s+(?:avana\s+)?(?:earn|savings|a\s+loop|loops?|lending|deposits?|[a-z0-9.]{2,10}\s+deposits?)\s+pay\b|\b(?:earn|savings|loops?)\s+pays?\b.{0,24}\b(?:on|for)\b|\bwhich\s+(?:loops?|markets?|assets?|spokes?|pools?)\b.{0,30}\b(?:pays?|earns?|yields?|cheapest|lowest|highest|most|best)\b|\b(?:costs?|price)\s+(?:of|to)\s+borrow(?:ing)?\b|\b(?:draw caps?|utili[sz]ation)\b.{0,40}\b(?:spokes?|borrow\w*)\b|\b(?:spokes?|borrow\w*)\b.{0,40}\b(?:draw caps?|utili[sz]ation)\b/i

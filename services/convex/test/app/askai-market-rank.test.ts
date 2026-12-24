@@ -17,7 +17,7 @@ describe("marketRowScore", () => {
   })
 })
 
-// Fable round 3 (22 Dec 2026): "What's the best borrow rate?" names no market, matched no row, and the answer said
+// QA (22 Dec 2026): "What's the best borrow rate?" names no market, matched no row, and the answer said
 // the rate "isn't included in the available market data".
 describe("marketsForQuestion", () => {
   const rows = [

@@ -115,7 +115,7 @@ describe("transaction notifications", () => {
   })
 })
 
-// Fable 23 Dec, row 3: bodies were English only ("Supply is confirmed on chain.", "Your supply to Lend …") and the
+// QA 23 Dec, row 3: bodies were English only ("Supply is confirmed on chain.", "Your supply to Lend …") and the
 // Web Push sent the stored English. Bodies are now fixed sentences in the app's words that every reader's language has.
 describe("notification text in the reader's language", () => {
   test("an intent's outcome names the action as the app does, never Supply", () => {

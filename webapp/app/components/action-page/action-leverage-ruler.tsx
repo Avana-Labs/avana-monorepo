@@ -23,7 +23,7 @@ const THUMB_PX = 44
 
 /**
  * Pill / live value: the app's one multiple style, 2 decimals ("5.50×"), as the Loop list shows the same leverage
- * (it read "5.50×" there and "5.5×" on the slider, Fable 22 Dec).
+ * (it read "5.50×" there and "5.5×" on the slider, QA 22 Dec).
  */
 function formatMultiplier(value: number) {
   return Number.isFinite(value) ? formatMultiple(value) : "—×"

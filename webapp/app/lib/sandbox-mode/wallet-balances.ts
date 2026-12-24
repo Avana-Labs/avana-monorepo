@@ -12,7 +12,7 @@ const productBalancesRef = makeFunctionReference<"query">("wallet/productBalance
 /**
  * The wallet's buckets, asked of the tab's Sandbox engine itself and not of the nearest Convex provider. Ask AI's
  * page sits under its own backend connection, so `useQuery` there asked the backend, got nothing, and the panel
- * read "Wallet · 0, $0.00" with a net value $464K under the Portfolio's (Fable round 3, 22 Dec 2026).
+ * read "Wallet · 0, $0.00" with a net value $464K under the Portfolio's (QA, 22 Dec 2026).
  */
 function useSandboxBuckets(walletId: string | null | undefined): Buckets | null | undefined {
   return useSharedQuery(productBalancesRef, walletId ? { wallet: walletId } : "skip") as Buckets | null | undefined

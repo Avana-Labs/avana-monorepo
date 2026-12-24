@@ -288,7 +288,7 @@ describe("a market nobody used at first (S7-100)", () => {
     expect(await allRows(t)).toEqual(real)
   })
 
-  // Fable, 22 Dec: the day the seeded days join the real ones keeps that day's first sample, from before the market was
+  // QA, 22 Dec: the day the seeded days join the real ones keeps that day's first sample, from before the market was
   // used, so every chart fell to about $0 for that one day. The day reads its first hour, seeded like the days before.
   test("the day it joins the real samples runs on from the seeded days, never near zero", async () => {
     const { t } = await withEmptyStart()

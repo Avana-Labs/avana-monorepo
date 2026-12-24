@@ -42,7 +42,7 @@ export function GuestOnboardingFlow() {
         mode={mode}
         signing={signing}
         connecting={asked || modalOpen}
-        // The guest's click connects first: one label for that step everywhere (Fable, 22 Dec).
+        // The guest's click connects first: one label for that step everywhere (QA, 22 Dec).
         enterLabel="Connect wallet"
         onEnter={() => {
           markEnterTestnetIntent()

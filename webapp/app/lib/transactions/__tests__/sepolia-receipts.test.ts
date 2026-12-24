@@ -9,7 +9,7 @@ import receipts from "./fixtures/sepolia-receipts.json"
 
 /*
  * Real Sepolia receipts (eth_getTransactionReceipt, logs kept as address/topics/data; the calldata cut to its selector)
- * of the transactions the 23 Dec Fable review found mislabelled (rows 1, 2 and 9): a wallet batch that pledged and
+ * of the transactions the 23 Dec QA review found mislabelled (rows 1, 2 and 9): a wallet batch that pledged and
  * looped, one that pledged and borrowed, batches that pledged or took the position back without any router event,
  * and a 1-unit borrow made through a delegation. The chain's own figures are in each expectation.
  */
@@ -97,7 +97,7 @@ const receiptOf = async (prefix: string) =>
     priceOf: (symbol) => prices[symbol],
   })
 
-describe("Sepolia receipts: a batch of several actions (Fable 23 Dec, row 1)", () => {
+describe("Sepolia receipts: a batch of several actions (QA 23 Dec, row 1)", () => {
   it("reads the Loop that pledged first as the Loop: its debt, the pledge as a second action, both fees", () => {
     // 0x7127bb66…e525: pledge (router FeePaid 1.584104 USDC), then loop (FeePaid 1.583853 USDC); LoopExecuted
     // totals.borrowed 1,979.817422 USDC (draws of 1,773.206685 and 206.610737, 1 unit refunded).
@@ -153,7 +153,7 @@ describe("Sepolia receipts: a batch of several actions (Fable 23 Dec, row 1)", (
   })
 })
 
-describe("Sepolia receipts: wallet batches with no router event (Fable 23 Dec, row 2)", () => {
+describe("Sepolia receipts: wallet batches with no router event (QA 23 Dec, row 2)", () => {
   it.each(["0x45fea106", "0x8024ed51"])("reads %s as a pledge of 240.07 LP with its fee", async (prefix) => {
     const fee = prefix === "0x45fea106" ? "1980130" : "1584104"
     expect(plainOf(decode(prefix))).toMatchObject({
@@ -208,7 +208,7 @@ describe("Sepolia receipts: wallet batches with no router event (Fable 23 Dec, r
   })
 })
 
-describe("Sepolia receipts: a 1-unit borrow through a delegation (Fable 23 Dec, row 9)", () => {
+describe("Sepolia receipts: a 1-unit borrow through a delegation (QA 23 Dec, row 9)", () => {
   it("names the borrow and its 0.000001 USDC", async () => {
     // 0x0cf3222c…: sent to the delegation manager, which called the router; a zero fee emits no FeePaid.
     expect(plainOf(decode("0x0cf3222c"))).toMatchObject({

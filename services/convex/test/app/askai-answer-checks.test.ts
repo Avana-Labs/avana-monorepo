@@ -17,7 +17,7 @@ import {
   shownTokenAmount,
 } from "../../convex/askAIAgent"
 
-/** The Fable review of 23 Dec, Ask AI list: each item checked the way the reviewer found it. */
+/** The QA review of 23 Dec, Ask AI list: each item checked the way the reviewer found it. */
 
 type Row = NonNullable<SandboxSnapshot["markets"]>[number]
 const BASE: SandboxSnapshot = { asOf: 1, netValueUsd: 0, walletUsd: 0, suppliedUsd: 0, borrowedUsd: 0, availableToBorrowUsd: 0, wallet: [], lend: [], borrow: [], loops: [] }

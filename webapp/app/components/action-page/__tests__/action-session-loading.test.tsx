@@ -18,7 +18,7 @@ describe("ActionSessionLoading", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Loading wallet position")
   })
 
-  // Fable, 22 Dec: on Sepolia with no wallet the sidebar still said "Loading wallet position". A guest has none to wait
+  // QA, 22 Dec: on Sepolia with no wallet the sidebar still said "Loading wallet position". A guest has none to wait
   // for: the form at rest with its connect button.
   it("waits on no wallet position for a guest", () => {
     render(
