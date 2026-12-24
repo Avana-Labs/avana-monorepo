@@ -9,7 +9,7 @@ vi.mock("@/app/lib/activity/use-session-activity-rows", () => ({
 }))
 vi.mock("@/app/lib/transact-access", () => ({
   useTransactAccess: () => "wallet",
-  useTransactAccessCta: () => ({ href: "/", label: "Connect wallet" }),
+  useTransactAccessCta: () => ({ href: "/", label: "Get Started" }),
 }))
 vi.mock("@/app/lib/rewards/use-rewards-wallet", () => ({ useRewardsWallet: () => null }))
 vi.mock("@/app/lib/ui/market-filters", () => ({ MarketFiltersBar: () => null, MarketFiltersEmptyState: () => null }))

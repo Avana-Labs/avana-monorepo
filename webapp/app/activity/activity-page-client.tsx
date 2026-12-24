@@ -84,7 +84,7 @@ export function activityRowSearchMatches(row: PortfolioActivityRow, query: strin
 
 const NO_ROWS: readonly PortfolioActivityRow[] = []
 
-/** A guest's Activity: what a wallet shows here, and the app's one connect step ("Connect wallet"). */
+/** A guest's Activity: what a wallet shows here, and the app's one connect step ("Get Started"). */
 function ConnectToSeeActivity() {
   const { t } = useTranslation()
   const cta = useTransactAccessCta()
@@ -92,7 +92,7 @@ function ConnectToSeeActivity() {
     <div className="flex flex-col items-center gap-4 px-4 py-10 text-center" data-testid="activity-connect">
       <p className="mb-0 text-[13px] text-muted-foreground">{t("Connect a wallet to see your activity.")}</p>
       <Link href={cta.href} onClick={cta.onClick} className={primaryCtaClass({ size: "compact", className: "px-5" })}>
-        {t(cta.label ?? "Connect wallet")}
+        {t(cta.label ?? "Get Started")}
       </Link>
     </div>
   )
@@ -110,7 +110,7 @@ export function ActivityPageClient() {
   // No wallet on a network: the app's connect step, never "No recent activity." (review, 22 Dec).
   const guest = useTransactAccess() === "guest"
   const rewardsWallet = useRewardsWallet()
-  // The address can open a tab (/activity?tab=rewards, where the Rewards page's old History tab lands); a tap keeps
+  // The address can open a tab (/activity?tab=rewards); a tap keeps
   // the address in step without a server round trip.
   const searchParams = useSearchParams()
   const [tab, setTabState] = useState<ActivityFilterId>(
