@@ -104,7 +104,9 @@ function ConnectToSeeActivity() {
  */
 export function ActivityPageClient() {
   const { t } = useTranslation()
-  const { rows, walletId } = useSessionActivityRows()
+  // `loading`: the Sandbox engine's rows on their way draw the skeleton rows, as Portfolio's rail does; without it the
+  // page read "No recent activity." for a moment before the rows (QA, 23 Dec).
+  const { rows, walletId, loading } = useSessionActivityRows()
   // No wallet on a network: the app's connect step, never "No recent activity." (review, 22 Dec).
   const guest = useTransactAccess() === "guest"
   const rewardsWallet = useRewardsWallet()
@@ -209,6 +211,7 @@ export function ActivityPageClient() {
         <div className="overflow-hidden rounded-radius-md border border-border">
           <RecentActivity
             rows={rows}
+            loading={loading}
             walletId={walletId}
             pageSize={ACTIVITY_PAGE_ROWS}
             filter={rowFilter}
