@@ -21,7 +21,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import type { BorrowAccountBlock, BorrowSpokeGroup } from "../borrow-groups"
 import { lpAccountFigures, usageLevel, weightedBorrowAprPct, yearlyCashflow } from "../lp-account-model"
-import { ListHeading, TAB_STATS_GRID_CLASS, TabStat } from "../list-primitives"
+import { ListHeading, TAB_STATS_GRID_CLASS, TabStat, noteFigure } from "../list-primitives"
 import type { UnpledgedPool } from "../unpledged-pools"
 import { useBandMarkets } from "../use-band-markets"
 import { EmptyList } from "./earn-tab"
@@ -214,7 +214,7 @@ function AvailableToPledge({ pools }: { pools: readonly UnpledgedPool[] }) {
     <section data-testid="portfolio2-available-to-pledge">
       <ListHeading
         title={t("Available to pledge")}
-        note={t("Borrow up to {amount}").replace("{amount}", showDollarAmounts ? summary(total) : MASK)}
+        note={t("Borrow up to {amount}").replace("{amount}", showDollarAmounts ? noteFigure(summary(total)) : MASK)}
       />
       <PoolsTable
         entries={pools.map(({ row, borrowUsd }) => ({ row, borrowUsd, facts: walletPoolFacts(row, { markets, bands }) }))}

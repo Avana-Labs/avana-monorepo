@@ -22,6 +22,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio"
 import { formatCompactUsd } from "@/app/lib/borrow-market-rows"
+import { formatShortUnit } from "@/app/lib/currency/format"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { openExternal } from "@/app/lib/safe-links"
@@ -357,12 +358,12 @@ function formatRelativeTime(iso: string, nowMs: number = Date.now()) {
   }
   const totalSeconds = Math.max(1, Math.floor(elapsedMs / 1000))
 
-  if (totalSeconds < 60) return `${totalSeconds}s`
+  if (totalSeconds < 60) return formatShortUnit(totalSeconds, "second")
   const totalMinutes = Math.floor(totalSeconds / 60)
-  if (totalMinutes < 60) return `${totalMinutes}m`
+  if (totalMinutes < 60) return formatShortUnit(totalMinutes, "minute")
   const totalHours = Math.floor(totalMinutes / 60)
-  if (totalHours < 24) return `${totalHours}h`
-  return `${Math.floor(totalHours / 24)}d`
+  if (totalHours < 24) return formatShortUnit(totalHours, "hour")
+  return formatShortUnit(Math.floor(totalHours / 24), "day")
 }
 
 /** A day's key and heading for the grouped feed: "Today", "Yesterday", else its date ("Dec 18, 2026"). */

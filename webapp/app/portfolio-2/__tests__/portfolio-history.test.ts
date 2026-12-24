@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
+  DRAWN_POINT_MS,
+  drawnPoints,
   SEEDED_DAYS,
   SEEDED_HOURLY_DAYS,
   seededSandboxHistory,
@@ -59,6 +61,14 @@ describe("withPoints and figuresMoved", () => {
     const next = withPoints(base, [{ at: 5, figures }, { at: 20, figures }], label)
     expect(next.netValue.map((point) => point.time)).toEqual([10, 20])
     expect(next.supplied.map((point) => point.time)).toEqual([5, 20])
+  })
+
+  it("draws several actions within minutes as their latest point, not a scribble", () => {
+    const start = Math.floor(NOW / DRAWN_POINT_MS) * DRAWN_POINT_MS
+    const point = (at: number, lowestHealthFactor: number) => ({ at, figures: { ...figures, lowestHealthFactor } })
+    const kept = drawnPoints([point(start, 1.6), point(start + 20_000, 9), point(start + 70_000, 1.4), point(start + DRAWN_POINT_MS, 1.5)])
+    expect(kept.map(({ at, figures: f }) => [at, f.lowestHealthFactor])).toEqual([[start + 70_000, 1.4], [start + DRAWN_POINT_MS, 1.5]])
+    expect(drawnPoints([])).toEqual([])
   })
 
   it("counts a transaction as a move, not price noise", () => {

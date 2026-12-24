@@ -3,6 +3,7 @@
 import type { ReactNode } from "react"
 import { TokenBubble } from "@/app/borrow/components/atoms"
 import type { BorrowAssetVisual } from "@/app/lib/data/borrow-domain"
+import { getActiveLocale } from "@/app/lib/currency/active-rate"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { LIST_ROW_ICON } from "@/app/lib/ui/list-row"
 import { ASSET_ICON_CLASS, SECTION_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
@@ -22,6 +23,11 @@ export function ListHeading({ title, note }: { title: string; note?: ReactNode }
       {note ? <span className="text-right text-[13px] text-muted-foreground">{note}</span> : null}
     </div>
   )
+}
+
+/** A money figure inside a note's sentence, held left to right in Arabic: "€136,283.26" read "136,283.26€". */
+export function noteFigure(figure: string): string {
+  return getActiveLocale().startsWith("ar") ? `\u2066${figure}\u2069` : figure
 }
 
 /** A pool's two token icons: the shared asset cell's 32px overlapped pair (DS1). */
@@ -90,8 +96,9 @@ export function TabStat({
 /** The row of four figures under a tab: two columns on a phone, four in a line from `sm`. */
 export const TAB_STATS_GRID_CLASS = "grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-0"
 
-const TAB_STAT_CLASS = "min-w-0 border-border px-0 py-1 sm:border-l sm:px-5 sm:first:border-l-0 sm:first:pl-0"
-const TAB_STAT_VALUE_CLASS = "mt-1 min-w-0 font-data text-[20px] text-foreground"
+// A column with the value at its foot: a label on two lines never drops its value below its neighbours'.
+const TAB_STAT_CLASS = "flex min-w-0 flex-col border-border px-0 py-1 sm:border-l sm:px-5 sm:first:border-l-0 sm:first:pl-0"
+const TAB_STAT_VALUE_CLASS = "mt-auto min-w-0 pt-1 font-data text-[20px] text-foreground"
 
 /** A tab stat before its value is known: the same cell and label, a bar on the value's line. */
 export function TabStatLoading({ label }: { label: string }) {

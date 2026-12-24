@@ -71,6 +71,16 @@ export function snapshotHistory(
 /** A recorded point of the figures: a Sandbox session's own moves after its seeded history (#27). */
 export type FigurePoint = { at: number; figures: HistoryFigures }
 
+/** Points closer together than this are one point on the chart: several actions in a row drew a scribble at its edge. */
+export const DRAWN_POINT_MS = 5 * 60 * 1000
+
+/** The latest point of each `DRAWN_POINT_MS` bucket, in order. */
+export function drawnPoints(points: readonly FigurePoint[]): FigurePoint[] {
+  const latest = new Map<number, FigurePoint>()
+  for (const point of [...points].sort((a, b) => a.at - b.at)) latest.set(Math.floor(point.at / DRAWN_POINT_MS), point)
+  return [...latest.values()]
+}
+
 /** Appends recorded points to a history, each after the line's last point. */
 export function withPoints(history: PortfolioSeries, points: readonly FigurePoint[], label: (time: number) => string): PortfolioSeries {
   const add = (line: readonly ChartPoint[], pick: (f: HistoryFigures) => number | null | undefined): ChartPoint[] => {

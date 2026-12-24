@@ -34,7 +34,7 @@ import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { cn } from "@/lib/utils"
 import { groupLoopsBySpoke, loopEquityUsd, loopsNetApyPct } from "../loop-groups"
-import { ListHeading, TAB_STATS_GRID_CLASS, TabStat } from "../list-primitives"
+import { ListHeading, TAB_STATS_GRID_CLASS, TabStat, noteFigure } from "../list-primitives"
 import { loopKindKey, lpAccountFigures, usageLevel, yearlyCashflow } from "../lp-account-model"
 import { marketPlacement } from "../use-portfolio-borrow"
 import { EmptyList } from "./earn-tab"
@@ -196,7 +196,7 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
               <ListHeading
                 title={t(group.title)}
                 // The group's equity, named: its rows show each loop's collateral, so a bare sum read as theirs.
-                note={`${group.rows.length === 1 ? t("1 loop") : t("{count} loops").replace("{count}", String(group.rows.length))} · ${t("Equity")} ${m(summary(group.equityUsd))}`}
+                note={`${group.rows.length === 1 ? t("1 loop") : t("{count} loops").replace("{count}", String(group.rows.length))} · ${t("Equity")} ${noteFigure(m(summary(group.equityUsd)))}`}
               />
               {phone ? (
                 <ul className="divide-y divide-border">

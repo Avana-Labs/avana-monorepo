@@ -13,6 +13,7 @@ import { useSandboxPage } from "@/app/lib/network-mode/client"
 import { useConvexProductWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
 import type { ComboSeries } from "./combo-chart-model"
 import {
+  drawnPoints,
   EMPTY_HISTORY,
   figuresMoved,
   POINT_EVERY_MS,
@@ -148,7 +149,7 @@ function useSandboxHistory(
               `${walletId}:portfolio`,
               label,
             ),
-            points,
+            drawnPoints(points),
             label,
           ),
     [borrowedUsd, drawnAt, label, lowestHealthFactor, netValueUsd, pledgedUsd, points, stakedUsd, suppliedUsd, walletId],

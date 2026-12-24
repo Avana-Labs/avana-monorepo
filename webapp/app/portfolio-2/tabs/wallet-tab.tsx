@@ -46,7 +46,7 @@ import { TABLE_CELL_NUMERIC_CLASS } from "@/app/lib/ui/type-scale"
 import { umbrellaTabPath } from "@/app/lib/umbrella/tab-param"
 import { useUmbrellaStakes } from "@/app/lib/umbrella/use-umbrella-stakes"
 import { cn } from "@/lib/utils"
-import { ListHeading, TAB_STATS_GRID_CLASS, TabStat } from "../list-primitives"
+import { ListHeading, TAB_STATS_GRID_CLASS, TabStat, noteFigure } from "../list-primitives"
 import { useBandMarkets } from "../use-band-markets"
 import {
   AccountAction,
@@ -198,7 +198,7 @@ export function WalletTab({
       </div>
 
       <section>
-        <ListHeading title={t("Tokens")} note={`${tokenCount} · ${m(summary(figures.tokensUsd))}`} />
+        <ListHeading title={t("Tokens")} note={`${tokenCount} · ${noteFigure(m(summary(figures.tokensUsd)))}`} />
         {tokens.length === 0 ? (
           <EmptyList text={t("No wallet balances found.")} />
         ) : (
@@ -209,7 +209,7 @@ export function WalletTab({
       <section>
         <ListHeading
           title={t("Pools")}
-          note={t("Unpledged LP · {value}").replace("{value}", m(summary(figures.poolsUsd)))}
+          note={t("Unpledged LP · {value}").replace("{value}", noteFigure(m(summary(figures.poolsUsd))))}
         />
         {pools.length === 0 ? (
           <EmptyList text={t("No LP positions in this wallet.")} />
