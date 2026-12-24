@@ -256,6 +256,7 @@ const dict: TranslationDictionary = {
   "Use {pool}": "Usar {pool}",
   "available to borrow": "disponible para pedir prestado",
   "Select token": "Seleccionar token",
+  "Switch tokens": "Intercambiar tokens",
   "Taking longer than expected? Continue": "¿Está tardando más de lo esperado? Continuar",
   "wallets onboarded.": "billeteras registradas.",
   "Tell your network about Avana.": "Cuéntale a tu red sobre Avana.",

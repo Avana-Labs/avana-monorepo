@@ -661,6 +661,7 @@ const dict: TranslationDictionary = {
   "Select collateral position": "اختر مركز ضمان",
   "Select debt": "اختر الدين",
   "Select token": "اختر رمزًا",
+  "Switch tokens": "تبديل الرموز",
   "Share on X": "المشاركة على X",
   "Sign in with the wallet that created this transaction.": "سجّل الدخول بالمحفظة التي أنشأت هذه المعاملة.",
   "SUPPLY APY": "APY التزويد",

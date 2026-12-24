@@ -659,6 +659,7 @@ const dict: TranslationDictionary = {
   "Select collateral position": "担保ポジションを選択",
   "Select debt": "負債を選択",
   "Select token": "トークンを選択",
+  "Switch tokens": "トークンを入れ替え",
   "Share on X": "X で共有",
   "Sign in with the wallet that created this transaction.": "この取引を作成したウォレットでサインインしてください。",
   "SUPPLY APY": "供給 APY",

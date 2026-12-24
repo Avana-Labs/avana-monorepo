@@ -657,6 +657,7 @@ const dict: TranslationDictionary = {
   "Select collateral position": "담보 포지션 선택",
   "Select debt": "부채 선택",
   "Select token": "토큰 선택",
+  "Switch tokens": "토큰 전환",
   "Share on X": "X에 공유",
   "Sign in with the wallet that created this transaction.": "이 트랜잭션을 생성한 지갑으로 로그인하세요.",
   "SUPPLY APY": "공급 APY",

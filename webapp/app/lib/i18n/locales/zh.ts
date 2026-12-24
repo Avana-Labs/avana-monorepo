@@ -252,6 +252,7 @@ const dict: TranslationDictionary = {
   "Use {pool}": "使用 {pool}",
   "available to borrow": "可借额度",
   "Select token": "选择代币",
+  "Switch tokens": "切换代币",
   "Taking longer than expected? Continue": "比预期更久？继续",
   "wallets onboarded.": "个钱包已完成引导。",
   "Tell your network about Avana.": "告诉你的圈子 Avana。",

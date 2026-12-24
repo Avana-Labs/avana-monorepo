@@ -3,6 +3,7 @@ import { HugeiconsIcon, type HugeiconsIconProps } from "@hugeicons/react"
 import {
   AlertTriangle as _AlertTriangle,
   ArrowDown as _ArrowDown,
+  ArrowDown02Icon as _ArrowDownLong,
   ArrowLeft as _ArrowLeft,
   ArrowRight as _ArrowRight,
   ArrowShrinkIcon as _ArrowShrink,
@@ -124,6 +125,8 @@ export const ArrowShrink: IconComponent = /*#__PURE__*/ makeIcon(_ArrowShrink)
 export const ArrowUpRight: IconComponent = /*#__PURE__*/ makeIcon(_ArrowUpRight)
 /** Same diagonal as ArrowUpRight with a longer shaft — reads clearly at small sizes. */
 export const ArrowUpRightLong: IconComponent = /*#__PURE__*/ makeIcon(_ArrowUpRightLong)
+/** A down arrow with its shaft (ArrowDown is a chevron): the Swap form's switch between Sell and Buy. */
+export const ArrowDownLong: IconComponent = /*#__PURE__*/ makeIcon(_ArrowDownLong)
 export const ArrowUpRightStack: IconComponent = /*#__PURE__*/ makeIcon(_ArrowUpRightStack)
 export const BadgeDollarSign: IconComponent = /*#__PURE__*/ makeIcon(_DollarCircleIcon)
 export const BookOpen: IconComponent = /*#__PURE__*/ makeIcon(_BookOpen)

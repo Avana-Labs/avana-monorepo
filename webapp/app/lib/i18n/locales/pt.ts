@@ -666,6 +666,7 @@ const dict: TranslationDictionary = {
   "Select collateral position": "Selecionar posição de garantia",
   "Select debt": "Escolher dívida",
   "Select token": "Selecionar token",
+  "Switch tokens": "Trocar tokens",
   "Share on X": "Compartilhar no X",
   "Sign in with the wallet that created this transaction.": "Entre com a carteira que criou esta transação.",
   "SUPPLY APY": "APY DE OFERTA",

@@ -62,6 +62,8 @@ import { ACTION_INSET_CLASS } from "@/app/components/action-page/action-surface-
 import { useSteadySwapDisplay } from "@/app/lib/swap-system/use-steady-swap-display"
 import { formatTokenAmount, fixedDigits } from "@/app/lib/format"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { ArrowDownLong } from "@/app/components/icons"
+import { flippedSwapAmount } from "@/app/lib/swap-system/flip"
 import { reportActionFailure, reportWalletCancelled } from "@/app/lib/routers/wallet-steps"
 
 
@@ -509,6 +511,17 @@ export function SwapPageClient({
     swap.balancesLoaded && !validation.valid && inputAsset && validation.reason && validation.reason !== "invalid_amount"
       ? swapRestrictionLabel(validation.reason, inputAsset, t, formatAmount, NATIVE_GAS_RESERVE_ETH)
       : null
+  // The switch between Sell and Buy (QA #12): the tokens trade places and what Buy showed becomes the Sell amount. Not
+  // with Buy empty, nor onto ETH on Sepolia (no ETH sells there).
+  const canFlip = Boolean(inputAssetId && outputAssetId) && !(noEthSells && outputAsset?.isNative)
+  const flipTokens = () => {
+    if (!canFlip || !inputAssetId || !outputAssetId) return
+    setAmount(
+      flippedSwapAmount(steady.outputAmount, amount, tokenInputDecimals(outputPriceUsd, outputAsset?.decimals)),
+    )
+    setPickedInputAssetId(outputAssetId)
+    setOutputAssetId(inputAssetId)
+  }
   // The form's only text is its main button (`swapButtonState`, shared with the home Swap card).
   const buttonState = swapButtonState({
     access: accessLabel ? { label: accessLabel, href: TRANSACT_ACCESS_HREF, onClick: accessCta.onClick } : null,
@@ -632,6 +645,21 @@ export function SwapPageClient({
               }
               tone="raised"
             />
+
+            {/* Centred on the gap between the two cards, as on Uniswap; the row itself takes no height. */}
+            <div className="relative z-10 -my-0.5 h-0">
+              <button
+                type="button"
+                onClick={flipTokens}
+                disabled={!canFlip}
+                aria-label={t("Switch tokens")}
+                title={t("Switch tokens")}
+                data-testid="swap-flip"
+                className="absolute left-1/2 top-1/2 flex size-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-field-top text-foreground transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-default disabled:text-muted-foreground disabled:hover:bg-field-top"
+              >
+                <ArrowDownLong aria-hidden className="size-4" />
+              </button>
+            </div>
 
             <SwapAssetField
               label={t("Buy")}

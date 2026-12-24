@@ -670,6 +670,7 @@ const dict: TranslationDictionary = {
   "Select collateral position": "Teminat pozisyonu seç",
   "Select debt": "Borç seç",
   "Select token": "Token seç",
+  "Switch tokens": "Tokenları değiştir",
   "Share on X": "X'te paylaş",
   "Sign in with the wallet that created this transaction.": "Bu işlemi oluşturan cüzdanla oturum açın.",
   "SUPPLY APY": "ARZ APY'Sİ",

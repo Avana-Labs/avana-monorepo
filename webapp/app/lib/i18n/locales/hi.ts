@@ -666,6 +666,7 @@ const dict: TranslationDictionary = {
   "Select collateral position": "कोलैटरल पोज़िशन चुनें",
   "Select debt": "ऋण चुनें",
   "Select token": "टोकन चुनें",
+  "Switch tokens": "टोकन बदलें",
   "Share on X": "X पर साझा करें",
   "Sign in with the wallet that created this transaction.": "उस वॉलेट से साइन इन करें जिसने यह लेन-देन बनाया था।",
   "SUPPLY APY": "सप्लाई APY",
