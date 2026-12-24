@@ -80,6 +80,6 @@ describe("fee points", () => {
     expect([first, again]).toEqual([12, 0])
     const small = await t.run((ctx) => awardFeePoints(ctx, { wallet: WALLET, chainId, txHash: `0x${"cd".repeat(32)}`, transfers: [{ token: TOKEN, amount: "900000" }], at: 1 }))
     expect(small).toBe(0)
-    expect(await t.query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({ feePoints: 12, questPoints: 0 })
+    expect(await t.withIdentity({ subject: WALLET }).query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({ feePoints: 12, questPoints: 0 })
   })
 })

@@ -146,6 +146,20 @@ describe("Rewards in Sandbox", () => {
     expect(screen.getAllByText("Earned").length).toBeGreaterThanOrEqual(3)
   })
 
+  // Speed audit, 24 Dec: the quests waited for the wallet's record, so the first picture (the page's largest paint)
+  // started seconds late and the footer moved when they came.
+  it("has the quest cards in place before the wallet's record arrives, the first picture first, no state claimed yet", () => {
+    state.reads = { ...SANDBOX_READS, "wallet/rewards:summary": undefined }
+    const { container } = renderPage()
+    expect(screen.getByText("Make your first deposit")).toBeInTheDocument()
+    const pictures = [...container.querySelectorAll<HTMLImageElement>("[data-carousel-card] img.h-24")]
+    expect(pictures).toHaveLength(12)
+    expect(pictures[0]).toHaveAttribute("fetchpriority", "high")
+    expect(pictures.filter((picture) => picture.getAttribute("fetchpriority") === "high")).toHaveLength(1)
+    for (const button of container.querySelectorAll("[data-carousel-card] button")) expect(button).toBeDisabled()
+    expect(screen.queryByRole("button", { name: "Deposit" })).toBeNull()
+  })
+
   it("shows no points-by-source line under the cards (Quests · Referral · Fees paid · Membership)", () => {
     state.reads = {
       ...SANDBOX_READS,
@@ -317,6 +331,19 @@ describe("Rewards leaderboard on a chain", () => {
     expect(rows[1]).toHaveTextContent("#1")
     expect(rows[1]).toHaveTextContent("325")
     expect(screen.queryByText(/No referrals yet/)).toBeNull()
+  })
+
+  // The board leaves the server with shortened addresses: the wallet still finds itself, once.
+  it("marks the connected wallet's own row on a board of shortened addresses", () => {
+    state.sandbox = false
+    const rows = [
+      { rank: 1, wallet: "0x0000…00a1", points: 325, quests: 2, invited: 1 },
+      { rank: 2, wallet: "0xabcd…00B2", points: 150, quests: 1, invited: 0 },
+    ]
+    state.reads = { ...state.reads, "wallet/rewards:leaderboard": { rows, me: { rank: 2, points: 150, quests: 1, invited: 0 } } }
+    render(<PointsLeaderboardPanel wallet="0xABCD0000000000000000000000000000000000b2" />)
+    const shown = within(screen.getByTestId("points-leaderboard")).getAllByRole("row").slice(1)
+    expect(shown.map((row) => [row.getAttribute("data-mine"), row.children[1]!.textContent])).toEqual([[null, "0x0000…00a1"], ["true", "0xabcd…00B2(You)"]])
   })
 })
 

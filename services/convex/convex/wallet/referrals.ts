@@ -5,9 +5,11 @@
 // owner is awarded in lib/referrals.ts. `leaderboard` ranks owners by active invited wallets, then invited wallets.
 
 import { v } from "convex/values";
+import { getAddress } from "viem";
 import { internal } from "../_generated/api";
 import { internalMutation, mutation, query, type QueryCtx } from "../_generated/server";
 import { codedError } from "../codedError";
+import { shortWallet } from "../lib/format.ts";
 import { attribute as attributeWallet, codeOf, isReferralCode, recountReferralTotals, type AttributionResult } from "../lib/referrals.ts";
 import { consumeWriteBudget } from "../writeRateLimit";
 import { getSessionWallet, requireWalletSession } from "../walletAuth";
@@ -68,7 +70,8 @@ async function sessionWalletOrNull(ctx: QueryCtx): Promise<string | null> {
 
 /**
  * The top 50 invite-code owners, by active invited wallets and then invited wallets; ties share a rank. `me` is the
- * signed-in wallet's own place, given only when `wallet` is the session's wallet and it has invited someone.
+ * signed-in wallet's own place, given only when `wallet` is the session's wallet and it has invited someone. Owners
+ * leave shortened (`0x1234…abcd`): the board is public, and full addresses made it a list of our users.
  */
 export const leaderboard = query({
   args: { wallet: v.optional(v.string()) },
@@ -80,16 +83,17 @@ export const leaderboard = query({
       return { rank: first + 1, owner: r.owner, invited: r.invited, active: r.active };
     });
     const session = wallet ? await sessionWalletOrNull(ctx) : null;
-    if (!wallet || !session || session !== wallet.toLowerCase()) return { rows, me: null };
+    const shown = rows.map((r) => ({ ...r, owner: shortWallet(getAddress(r.owner)) }));
+    if (!wallet || !session || session !== wallet.toLowerCase()) return { rows: shown, me: null };
     const mine = await ctx.db.query("referralTotals").withIndex("by_owner", (q) => q.eq("owner", session)).unique();
-    if (!mine || mine.invited === 0) return { rows, me: null };
+    if (!mine || mine.invited === 0) return { rows: shown, me: null };
     const listed = rows.find((r) => r.owner === session);
-    if (listed) return { rows, me: { rank: listed.rank, invited: mine.invited, active: mine.active } };
+    if (listed) return { rows: shown, me: { rank: listed.rank, invited: mine.invited, active: mine.active } };
     const [moreActive, sameActiveMoreInvited] = await Promise.all([
       ctx.db.query("referralTotals").withIndex("by_active", (q) => q.gt("active", mine.active)).take(RANK_SCAN_LIMIT),
       ctx.db.query("referralTotals").withIndex("by_active", (q) => q.eq("active", mine.active).gt("invited", mine.invited)).take(RANK_SCAN_LIMIT),
     ]);
-    return { rows, me: { rank: moreActive.length + sameActiveMoreInvited.length + 1, invited: mine.invited, active: mine.active } };
+    return { rows: shown, me: { rank: moreActive.length + sameActiveMoreInvited.length + 1, invited: mine.invited, active: mine.active } };
   },
 });
 

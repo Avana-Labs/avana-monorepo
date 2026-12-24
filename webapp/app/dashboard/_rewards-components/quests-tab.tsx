@@ -83,12 +83,18 @@ function AvanaQuestCard({
   quest,
   onTaskAction,
   inView,
+  lead = false,
+  loading = false,
   variant = "default",
 }: {
   quest: RewardsQuest & { status?: string; progressLabel?: string }
   onTaskAction: (taskId: string) => Promise<unknown>
-  /** One of the cards the carousel opens on: its picture is the page's largest first paint, so it is not left for later. */
+  /** One of the cards the carousel opens on: its picture is not left for later. */
   inView: boolean
+  /** The page's first card: its picture is the largest first paint, so it is asked for ahead of everything else. */
+  lead?: boolean
+  /** The wallet's record is still on its way: the card is whole but its button, which would say a wrong state. */
+  loading?: boolean
   variant?: QuestCardsVariant
 }) {
   const { t } = useTranslation()
@@ -98,7 +104,8 @@ function AvanaQuestCard({
   const isClaimed = quest.status === "claimed"
   const isDisabled = isClaimed || quest.status === "expired" || quest.cta === t("Waiting")
   const canAct =
-    isClaimable || ((quest.status === "available" || quest.status === "in_progress") && quest.cta !== t("Waiting"))
+    !loading &&
+    (isClaimable || ((quest.status === "available" || quest.status === "in_progress") && quest.cta !== t("Waiting")))
   const rewardValue = formatPointsValue(Number(quest.reward.replace(/\D/g, "")))
   const metaLine = "progressLabel" in quest && quest.progressLabel ? quest.progressLabel : quest.description
 
@@ -113,7 +120,7 @@ function AvanaQuestCard({
             width={192}
             height={192}
             sizes="96px"
-            loading={inView ? "eager" : "lazy"}
+            {...(lead ? { preload: true, fetchPriority: "high" as const } : { loading: inView ? ("eager" as const) : ("lazy" as const) })}
             className={`h-24 w-24 object-contain drop-shadow-md transition duration-300 ${isClaimed ? "opacity-40 grayscale" : ""}`}
           />
         ) : (
@@ -166,33 +173,36 @@ function AvanaQuestCard({
               void onTaskAction(quest.id)
             }
           }}
-          disabled={isDisabled}
+          disabled={isDisabled || loading}
+          aria-label={loading ? t("Loading…") : undefined}
           className={cn(
             "mt-3 inline-flex h-9 w-full items-center justify-center gap-1.5 px-3 text-[13px] font-normal transition-colors [&_svg]:size-4",
             // The row buttons' h-8 and 13px, across the card.
             compact && cn(ROW_BUTTON_CLASS, "w-full"),
             // B2: an open quest's button is the shared gray secondary look, never a cyan tint; only Claim is brand.
-            isClaimable
-              ? "rounded-radius-sm bg-brand text-white shadow-sm hover:bg-brand/90"
-              : isDisabled
-                ? "rounded-radius-sm bg-muted/60 text-muted-foreground"
-                : SECONDARY_BUTTON_LOOK_CLASS,
+            loading
+              ? "animate-pulse rounded-radius-sm bg-muted/60 text-transparent"
+              : isClaimable
+                ? "rounded-radius-sm bg-brand text-white shadow-sm hover:bg-brand/90"
+                : isDisabled
+                  ? "rounded-radius-sm bg-muted/60 text-muted-foreground"
+                  : SECONDARY_BUTTON_LOOK_CLASS,
             // Phones read the card's state as a line, not a button (the card is the button there).
             "hidden sm:inline-flex",
           )}
         >
           {t(quest.cta)}
-          {!isDisabled ? <ArrowRight /> : null}
+          {!isDisabled && !loading ? <ArrowRight /> : null}
         </button>
         <span
           aria-hidden
           className={cn(
             "mt-2 inline-flex items-center gap-1 text-[13px] sm:hidden [&_svg]:size-3.5",
-            isDisabled ? "text-muted-foreground" : "text-brand",
+            loading ? "animate-pulse rounded-xs bg-muted text-transparent" : isDisabled ? "text-muted-foreground" : "text-brand",
           )}
         >
           {t(quest.cta)}
-          {!isDisabled ? <ArrowRight /> : null}
+          {!isDisabled && !loading ? <ArrowRight /> : null}
         </span>
 
         {quest.expiration ? (
@@ -290,8 +300,14 @@ export function RewardsQuestSection({
   title,
   quests,
   onTaskAction,
+  lead = false,
+  loading = false,
   variant = "default",
 }: {
+  /** The page's first section: its first picture loads ahead of the rest. */
+  lead?: boolean
+  /** The wallet's record is still on its way: the cards stand in place, each with its button still a placeholder. */
+  loading?: boolean
   title?: string | null
   quests: Array<RewardsQuest & { status?: string; progressLabel?: string }>
   onTaskAction: (taskId: string) => Promise<unknown>
@@ -348,7 +364,14 @@ export function RewardsQuestSection({
                 data-carousel-card
                 className="w-[min(220px,72%)] shrink-0 snap-start sm:w-[calc((100%-0.75rem)/2)] lg:w-auto lg:min-w-0"
               >
-                <AvanaQuestCard quest={quest} inView={index < CARDS_IN_VIEW} onTaskAction={onTaskAction} variant={variant} />
+                <AvanaQuestCard
+                  quest={quest}
+                  inView={index < CARDS_IN_VIEW}
+                  lead={lead && index === 0}
+                  loading={loading}
+                  onTaskAction={onTaskAction}
+                  variant={variant}
+                />
               </li>
             ))}
           </ul>

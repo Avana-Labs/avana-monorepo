@@ -45,7 +45,7 @@ describe("redeeming points", () => {
     const r = await asUser.mutation(api.wallet.redemptions.redeem, { wallet: WALLET, steps: 10 })
     expect(r).toMatchObject({ points: 1000, bps: 2 })
     expect(r.endsAt).toBeGreaterThanOrEqual(before + 30 * DAY)
-    const summary = await t.query(api.wallet.rewards.summary, { wallet: WALLET })
+    const summary = await t.withIdentity({ subject: WALLET }).query(api.wallet.rewards.summary, { wallet: WALLET })
     expect(summary).toMatchObject({ earnedPoints: 1300, redeemedPoints: 1000, availablePoints: 300, activeRedemptions: [{ bps: 2, endsAt: r.endsAt }] })
     expect(summary.redemption).toEqual(DEFAULT_REDEMPTION)
     expect(await asUser.query(api.wallet.membership.get, { wallet: WALLET })).toMatchObject({ discountBps: 3 + 2 })
@@ -60,7 +60,7 @@ describe("redeeming points", () => {
     }
     expect(bps).toEqual([3.2, 3.4, 3.6, 3.8, 4, 4.2, 4.4, 4.6, 4.8, 5])
     await expect(asUser.mutation(api.wallet.redemptions.redeem, { wallet: WALLET, steps: 1 })).rejects.toThrow(/REDEMPTION_CAP/)
-    expect(await t.query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({ redeemedPoints: 1000, availablePoints: 300 })
+    expect(await t.withIdentity({ subject: WALLET }).query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({ redeemedPoints: 1000, availablePoints: 300 })
   })
 
   test("a redemption made under the 1,000 point rule keeps its 2 bps to its end, and fills the cap until then", async () => {
@@ -81,7 +81,7 @@ describe("redeeming points", () => {
     for (const steps of [0, 101, 1.5]) await expect(asUser.mutation(api.wallet.redemptions.redeem, { wallet: WALLET, steps })).rejects.toThrow(/INVALID_REDEMPTION/)
     await t.run((ctx) => awardPoints(ctx, { wallet: OTHER, kind: "quest", key: "quest:y", points: 5_000, at: 1 }))
     await expect(t.withIdentity({ subject: OTHER }).mutation(api.wallet.redemptions.redeem, { wallet: OTHER, steps: 1 })).rejects.toThrow(/NO_MEMBERSHIP/)
-    expect(await t.query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({ redeemedPoints: 1000 })
+    expect(await t.withIdentity({ subject: WALLET }).query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({ redeemedPoints: 1000 })
   })
 
   test("needs the signed-in wallet", async () => {

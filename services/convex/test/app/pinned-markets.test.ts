@@ -30,7 +30,7 @@ describe("pinned markets", () => {
     expect(await asUser.mutation(api.wallet.pinnedMarkets.pin, { wallet: WALLET, scope: "pool", slug: "ethereum-usdc-usdt" })).toEqual({ pinned: false, awarded: false })
     expect(await asUser.mutation(api.wallet.pinnedMarkets.pin, { wallet: WALLET, scope: "lend", slug: "ethereum-usdc" })).toEqual({ pinned: true, awarded: true })
     expect((await asUser.query(api.wallet.pinnedMarkets.list, { wallet: WALLET })).map((p) => p.slug).sort()).toEqual(["ethereum-usdc", "ethereum-usdc-usdt"])
-    expect(await t.query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({ questPoints: 40, completedQuests: ["favorite-market", "favorite-lend-market"] })
+    expect(await t.withIdentity({ subject: WALLET }).query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({ questPoints: 40, completedQuests: ["favorite-market", "favorite-lend-market"] })
   })
 
   test("refuses an unknown market, a bad slug, another wallet or no session", async () => {

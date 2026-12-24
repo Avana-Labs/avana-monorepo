@@ -11,6 +11,7 @@ import { v } from "convex/values";
 import { internalMutation, query, type QueryCtx } from "./_generated/server";
 import { checkFeeRules, DEFAULT_FEE_RULES, type FeeAction, type FeeRules, LP_VALUE_ACTIONS, MAX_FEE_BPS, quoteFee } from "./lib/fees.ts";
 import { checkRedemptionRules, discountBpsOf } from "./lib/redemption.ts";
+import { isSessionWallet } from "./walletAuth";
 
 const action = v.union(
   v.literal("supply"),
@@ -57,7 +58,7 @@ export const quote = query({
     gasUnits: v.string(),
     /** L1 data fee of the batch on an L2, wei. */
     l1FeeWei: v.optional(v.string()),
-    /** The wallet paying: its membership discount (`tenureDiscountBps`) comes off the rate; none without a wallet or a membership. */
+    /** The wallet paying: its membership discount (`tenureDiscountBps`) comes off the rate; none unless it is the signed-in wallet, or without a membership. */
     wallet: v.optional(v.string()),
   },
   handler: async (ctx, a) => {
@@ -69,7 +70,7 @@ export const quote = query({
     const gas = await ctx.db.query("chainGas").withIndex("by_chain", (q) => q.eq("chainId", a.chainId)).unique();
     if (!gas) return null;
     const base = await rules(ctx);
-    const discountBps = a.wallet && /^0x[0-9a-fA-F]{40}$/.test(a.wallet) ? await discountBpsOf(ctx, a.wallet, Date.now()) : 0;
+    const discountBps = a.wallet && (await isSessionWallet(ctx, a.wallet)) ? await discountBpsOf(ctx, a.wallet, Date.now()) : 0;
     const q = quoteFee(discountBps > 0 ? { ...base, memberDiscountBps: discountBps } : base, {
       action: a.action as FeeAction,
       basis: lp

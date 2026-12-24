@@ -63,21 +63,21 @@ describe("recording the history", () => {
     expect(await t.mutation(internal.wallet.backfillStore.finish, finishArgs())).toBe(true)
     expect(await t.mutation(internal.wallet.backfillStore.finish, finishArgs({ quests: [{ questId: "first-repay", atMs: 1 }] }))).toBe(false)
     expect(await t.withIdentity({ subject: WALLET }).query(api.wallet.membership.get, { wallet: WALLET })).toMatchObject({ sinceMs: 1_000_000, source: "onchain" })
-    expect(await t.query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({ questPoints: 75, completedQuests: ["connect-wallet", "first-borrow"] })
+    expect(await t.withIdentity({ subject: WALLET }).query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({ questPoints: 75, completedQuests: ["connect-wallet", "first-borrow"] })
   })
 
   test("a quest a live log already awarded is not awarded again", async () => {
     const t = convexTest(schema, modules)
     await t.run((ctx) => awardQuestForLog(ctx, WALLET, "AaveAdapter.Borrowed", 5_000))
     await t.mutation(internal.wallet.backfillStore.finish, finishArgs())
-    expect(await t.query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({ questPoints: 75 })
+    expect(await t.withIdentity({ subject: WALLET }).query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({ questPoints: 75 })
   })
 
   test("a truncated walk dates nothing and ignores an unknown quest, but still awards what it saw", async () => {
     const t = convexTest(schema, modules)
     await t.mutation(internal.wallet.backfillStore.finish, finishArgs({ truncated: true, quests: [{ questId: "first-borrow", atMs: 9 }, { questId: "nope", atMs: 9 }] }))
     expect(await t.query(api.wallet.membership.get, { wallet: WALLET })).toBeNull()
-    expect(await t.query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({ questPoints: 75, completedQuests: ["connect-wallet", "first-borrow"] })
+    expect(await t.withIdentity({ subject: WALLET }).query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({ questPoints: 75, completedQuests: ["connect-wallet", "first-borrow"] })
   })
 
   test("the supply total rises to the history's and never counts the live supply twice", async () => {
@@ -86,7 +86,7 @@ describe("recording the history", () => {
       await ctx.db.insert("rewardTotals", { wallet: WALLET.toLowerCase(), questPoints: 0, feePoints: 0, questIds: [], supplyUsd: 300, updatedAt: 0 })
       await raiseSupplyVolume(ctx, WALLET, 300, 1)
     })
-    expect((await t.query(api.wallet.rewards.summary, { wallet: WALLET })).completedQuests).toEqual([])
+    expect((await t.withIdentity({ subject: WALLET }).query(api.wallet.rewards.summary, { wallet: WALLET })).completedQuests).toEqual([])
     await t.mutation(internal.wallet.backfillStore.finish, finishArgs({ quests: [], supplyUsd: 650 }))
     const totals = await t.run((ctx) => ctx.db.query("rewardTotals").collect())
     expect(totals[0]).toMatchObject({ supplyUsd: 650, questIds: ["supply-500-lend"] })
@@ -94,12 +94,12 @@ describe("recording the history", () => {
 
   test("the summary says the history is checked only once every served chain was read", async () => {
     const t = convexTest(schema, modules)
-    expect((await t.query(api.wallet.rewards.summary, { wallet: WALLET })).historyChecked).toBe(true)
+    expect((await t.withIdentity({ subject: WALLET }).query(api.wallet.rewards.summary, { wallet: WALLET })).historyChecked).toBe(true)
     await t.run(async (ctx) => {
       await ctx.db.insert("deployments", { chainId: 1, chainSlug: "ethereum", hubs: [], lendSpokes: [], cdpSpokes: [], explorerUrl: "", nativeUsdFeed: SPOKE, release: "r" })
     })
-    expect((await t.query(api.wallet.rewards.summary, { wallet: WALLET })).historyChecked).toBe(false)
+    expect((await t.withIdentity({ subject: WALLET }).query(api.wallet.rewards.summary, { wallet: WALLET })).historyChecked).toBe(false)
     await t.mutation(internal.wallet.backfillStore.finish, finishArgs({ quests: [] }))
-    expect((await t.query(api.wallet.rewards.summary, { wallet: WALLET })).historyChecked).toBe(true)
+    expect((await t.withIdentity({ subject: WALLET }).query(api.wallet.rewards.summary, { wallet: WALLET })).historyChecked).toBe(true)
   })
 })
