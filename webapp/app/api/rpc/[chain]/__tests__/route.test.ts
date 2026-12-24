@@ -127,6 +127,7 @@ describe("browser RPC relay", () => {
   it.each([
     ["breaks the node's answer", () => new Response("not json")],
     ["never finishes its answer", () => ({ status: 200, json: () => Promise.reject(new DOMException("took too long", "TimeoutError")) }) as unknown as Response],
+    ["cuts the connection", () => Promise.reject(new TypeError("fetch failed"))],
     ["is refused", () => new Response("{}", { status: 403 })],
     ["makes the node fail", () => new Response("", { status: 503 })],
     ["puts its own words in an error", () => new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, error: { code: -32602, message: "invalid argument: rate limit" } }))],

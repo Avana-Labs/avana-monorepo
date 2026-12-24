@@ -112,8 +112,9 @@ function paidBudget(): number {
 /** One visitor's share of it: one script asking for history used the whole minute and left everyone else without. */
 const PAID_CALLS_PER_VISITOR = 60
 
-/** Whether the caller wrote any of the request: one with parameters that goes wrong says nothing sure about the node. */
-const callerWrote = (call: RpcRequest) => (Array.isArray(call.params) ? call.params.length > 0 : call.params != null)
+/** Reads that take no words of the caller's: only one of these going wrong says for sure that the node is in trouble. */
+const FIXED_READS = new Set(["eth_blockNumber", "eth_chainId", "eth_gasPrice", "eth_maxPriorityFeePerGas", "net_version"])
+const callerWrote = (call: RpcRequest) => !FIXED_READS.has(String(call.method)) || (Array.isArray(call.params) ? call.params.length > 0 : call.params != null)
 
 type RpcRequest = { jsonrpc?: string; id?: unknown; method?: unknown; params?: unknown }
 type Reply = { result?: unknown; error?: unknown }
@@ -186,10 +187,6 @@ function unusable(status: number, reply: Reply | null): boolean {
   return /rate limit|too many requests|capacity|exceed|limit reached|pruned|method not found|not supported|does not exist/i.test(message)
 }
 
-/** Whether a call that got no answer says the node is down: "maybe" when the caller could write one that never ends. */
-const noAnswer = (call: RpcRequest, error: unknown): true | "maybe" =>
-  (error as { name?: unknown } | null)?.name === "TimeoutError" && callerWrote(call) ? "maybe" : true
-
 /**
  * Whether the node is passed over from now. One visitor's crafted calls must not do that to a node for everyone, so a
  * "maybe" counts only when a second visitor met the same there.
@@ -229,9 +226,9 @@ async function ask(urls: readonly string[], free: ReadonlySet<string>, call: Rpc
       }
       if (coolsDown(url, nodeInTrouble(call, r.status, reply), visitor)) cooling.set(url, Date.now() + NODE_COOLDOWN_MS)
       if (reply) last = reply
-    } catch (error) {
-      // This node is down or slow: passed over for a while, and the next one asked.
-      if (coolsDown(url, noAnswer(call, error), visitor)) cooling.set(url, Date.now() + NODE_COOLDOWN_MS)
+    } catch {
+      // This node is down or slow, or the caller's request made it so: the next one is asked.
+      if (coolsDown(url, callerWrote(call) ? "maybe" : true, visitor)) cooling.set(url, Date.now() + NODE_COOLDOWN_MS)
     }
   }
   return last
