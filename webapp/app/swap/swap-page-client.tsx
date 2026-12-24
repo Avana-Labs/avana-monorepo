@@ -705,7 +705,14 @@ export function SwapPageClient({
             sticky={!embedded}
           />
           {/* Below the button, so the quote landing never moves it (as on Uniswap): rate and network cost on one line. */}
-          {steady.preview ? (
+          {restriction ? (
+            // An amount the button refuses ("Insufficient ETH") sends nothing, so it charges nothing: the resting $0.00
+            // fee, as a refused Earn or Borrow amount, never the refused amount's fee, before or after its quote lands
+            // (QA, 23 Dec: "Insufficient ETH · 1 ETH = 4.44 AAPL · Avana fee $15.25").
+            <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
+              <ActionCostLine conversion={fallbackConversion} fee={exact(0)} cost={gasCostLabel} />
+            </div>
+          ) : steady.preview ? (
             <div className={cn("transition-opacity duration-200", steady.previewStale && "opacity-60")}>
               <SwapQuoteSummary preview={steady.preview} />
             </div>
@@ -714,8 +721,7 @@ export function SwapPageClient({
             <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
               <ActionCostLine
                 conversion={fallbackConversion}
-                // An amount the button refuses ("Insufficient ETH") charges nothing: no fee, as Earn (QA, 23 Dec).
-                fee={quote && !restriction ? exact(quote.feeAmount * inputPriceUsd) : null}
+                fee={quote ? exact(quote.feeAmount * inputPriceUsd) : null}
                 cost={gasCostLabel}
               />
             </div>

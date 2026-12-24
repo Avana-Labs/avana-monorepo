@@ -482,6 +482,11 @@ export function HomeSwapAction() {
       : null
   const outputAmount = steady.outputAmount ?? oracleEstimate
 
+  const restriction =
+    !validation.valid && inputAsset && validation.reason !== "invalid_amount" && validation.reason !== "unsupported_asset"
+      ? swapRestrictionLabel(validation.reason, inputAsset, t, formatAmount, NATIVE_GAS_RESERVE_ETH)
+      : null
+
   // The card's only text is its main button (`swapButtonState`, shared with /swap and the Swap tabs). With Sell
   // prefilled it asks for the Buy token first: a wallet without ETH sees "Select token" before "Insufficient ETH".
   const buttonState = swapButtonState({
@@ -494,10 +499,7 @@ export function HomeSwapAction() {
     onSelectToken: () => setPickerSide(outputAssetId ? "input" : "output"),
     hasBalance: Boolean(inputBalance),
     amountMissing: quoteAmount === null,
-    restriction:
-      !validation.valid && inputAsset && validation.reason !== "invalid_amount" && validation.reason !== "unsupported_asset"
-        ? swapRestrictionLabel(validation.reason, inputAsset, t, formatAmount, NATIVE_GAS_RESERVE_ETH)
-        : null,
+    restriction,
     quoteState,
     quoteReady: quoteReviewable && validation.valid,
     priceImpactPct: quoteReviewable ? priceImpactPct : 0,
@@ -654,7 +656,14 @@ export function HomeSwapAction() {
           />
 
           {/* Below the button, so the quote landing never moves it (as on Uniswap). */}
-          {steady.preview ? (
+          {restriction ? (
+            // An amount the button refuses ("Insufficient ETH") sends nothing, so it charges nothing: the resting $0.00
+            // fee, as on /swap and a refused Earn or Borrow amount, never the refused amount's fee once its quote lands
+            // (QA, 23 Dec, Trade: "Insufficient ETH · 1 ETH = 4.44 AAPL · Avana fee $15.25").
+            <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
+              <ActionCostLine conversion={fallbackConversion} fee={exact(0)} cost={gasCostLabel} />
+            </div>
+          ) : steady.preview ? (
             <div className={cn("transition-opacity duration-200", steady.previewStale && "opacity-60")}>
               <SwapQuoteSummary preview={steady.preview} />
             </div>
