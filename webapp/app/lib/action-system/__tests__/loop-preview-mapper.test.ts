@@ -390,6 +390,50 @@ describe("loop preview mappers", () => {
     expect(ui.balanceValue).toBe("$0.00")
   })
 
+  // QA #40, #85: 0.001 GHO of repay opened a review with ~$1.85 of network cost; Earn and Borrow refuse under a cent.
+  it("refuses a deleverage repay under a cent, as Earn and Borrow do, but never a close", () => {
+    const tiny = (actionType: "deleverage" | "close", repaidUsd: number) =>
+      loopPreviewFixture({
+        intent: { ...preview.intent, actionType },
+        before: { ...preview.before, collateralValueUsd: 30, debtValueUsd: 10, leverage: 1.5 },
+        after: { ...preview.after, collateralValueUsd: 29.999, debtValueUsd: 9.999, leverage: 1.49995 },
+        amounts: { borrowedUsd: 0, repaidUsd, liquidityValueChangeUsd: -repaidUsd, returnedUsd: 0 },
+      })
+    const deleverage = { marketLabel: "DAI / GHO · GHO", targetLeverage: 1.49995, collateralSymbol: "DAI / GHO", t: identity }
+    const dust = mapLoopDeleveragePreviewToActionUi(tiny("deleverage", 0.001), deleverage)
+    expect(dust.allowed).toBe(false)
+    expect(dust.blockedReason).toBe("Amount too small")
+    expect(dust.blockedCta).toBe("Amount too small")
+    expect(mapLoopDeleveragePreviewToActionUi(tiny("deleverage", 0.01), deleverage).allowed).toBe(true)
+    const close = mapLoopClosePreviewToActionUi(tiny("close", 0.001), { marketLabel: "DAI / GHO · GHO", collateralSymbol: "DAI / GHO", t: identity })
+    expect(close.allowed).toBe(true)
+  })
+
+  // QA #15, #50: a Sandbox loop takes USDC and gives it back; "You send USDC / GHO LP ($1,000.00)" named an LP that never moved.
+  it("names the collateral token a Sandbox loop sends and a close returns, never an LP", () => {
+    const usdc = (usd: number) => ({ symbol: "USDC", amount: usd, usd })
+    const open = mapLoopPreviewToActionUi(
+      loopPreviewFixture({ tokenCollateral: true, sends: [usdc(1_000)], fees: [usdc(1)] }),
+      { ...options, collateralSymbol: "USDC / GHO" },
+    )
+    expect(open.walletSends).toBe("1,001.00 USDC")
+    expect(open.walletSends).not.toContain("LP")
+    const close = mapLoopClosePreviewToActionUi(
+      loopPreviewFixture({
+        intent: { ...preview.intent, actionType: "close" },
+        tokenCollateral: true,
+        receives: [usdc(990)],
+        fees: [usdc(0.99)],
+        amounts: { borrowedUsd: 0, repaidUsd: 1_000, liquidityValueChangeUsd: -2_000, returnedUsd: 989.01 },
+      }),
+      { marketLabel: "USDC / GHO · GHO", collateralSymbol: "USDC / GHO", t: identity },
+    )
+    expect(close.walletReceives).toBe("989.01 USDC")
+    // Sepolia's loop still pledges the LP and names it.
+    const pledged = mapLoopPreviewToActionUi(loopPreviewFixture({ pledges: true, pledgedUsd: 1_000 }), options)
+    expect(pledged.walletSends).toBe("USDC / USDT LP ($1,000.00)")
+  })
+
   it("translates labels, steps and the quote's messages through t()", () => {
     const t = (key: string) => `«${key}»`
     const blocked = loopPreviewFixture({

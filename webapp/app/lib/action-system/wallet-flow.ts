@@ -79,7 +79,8 @@ export function walletFlowUi(
     ...(flow.receives ?? []),
     ...[...(flow.sends ?? []), ...fees].map((out) => ({ ...out, amount: -out.amount, usd: -out.usd })),
   ])
-  const incoming = net.filter((figure) => figure.amount > NOTHING).map((figure) => tokenFigure(figure.amount, figure.symbol))
+  // Under one token to four significant digits, as "You send" reads: a Remove's 0.0051 WBTC read "0.01 WBTC".
+  const incoming = net.filter((figure) => figure.amount > NOTHING).map((figure) => smallTokenFigure(figure.amount, figure.symbol))
   // A fee in a token the action does not otherwise send (a pledge's 8.08 USDC beside its LP) stays on the fee's own row:
   // in "You send" too it made the line run long and said the fee twice (Josue, 23 Dec).
   const sentSymbols = new Set((flow.sends ?? []).filter((figure) => figure.amount > 0).map((figure) => figure.symbol))

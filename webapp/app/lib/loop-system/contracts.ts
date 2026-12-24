@@ -121,6 +121,13 @@ export type LoopTransactionPreview = {
   pledges?: boolean
   /** What that LP is worth (USD), so "You send" states it beside the pair; absent when not known. */
   pledgedUsd?: number
+  /**
+   * Sandbox: the loop's collateral is a token the wallet holds (the Multiply engine's model), not an LP NFT. The wallet
+   * sends that token in (`sends`) and a close hands it back (`receives`), so no LP is named (QA #15, #50).
+   */
+  tokenCollateral?: boolean
+  /** The tokens the action takes from the wallet (Sandbox's token collateral). */
+  sends?: TokenFigure[]
   reviewed: LoopReviewedCall | null
   /** The wallet prompts sending the reviewed call asks for, in order (`planLoopWalletSteps`); absent when not predicted. */
   walletSteps?: WalletStep[]

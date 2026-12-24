@@ -11,6 +11,7 @@ import {
   formatActionUsd,
 } from "@/app/lib/action-system/formatters"
 import { feeUsdLabel, walletFlowUi } from "@/app/lib/action-system/wallet-flow"
+import { A_CENT, DUST_AMOUNT } from "@/app/lib/action-system/adapters/lend-preview-mapper"
 import { HEALTH_BANDS } from "@/app/lib/health/health-factor-bands"
 import { riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { formatTokenAmount, fixedDigits, formatMultiple } from "@/app/lib/format"
@@ -90,6 +91,18 @@ export function loopSwapCostRows(
  * pledge's fee too; a Close returns the LP and the tokens left over (S7-33).
  */
 function loopFlow(preview: LoopTransactionPreview, pairLabel: string) {
+  // Sandbox loops take and return the collateral token itself: "You send USDC / GHO LP ($1,000.00)" named an LP that
+  // never moved while USDC left the wallet (QA #15, #50).
+  if (preview.tokenCollateral) {
+    return {
+      ...walletFlowUi({
+        sends: preview.sends,
+        receives: preview.receives,
+        ...(preview.fees ? { fees: preview.fees } : { feesUsd: preview.platformFee.usd }),
+      }),
+      ...(preview.gasUnits ? { gasUnits: preview.gasUnits } : {}),
+    }
+  }
   return {
     ...walletFlowUi({
       receives: preview.receives,
@@ -440,6 +453,14 @@ export function mapLoopDeleveragePreviewToActionUi(
   const { t } = options
   const messages = translatedMessages(preview, t)
   const healthAfter = hfNumber(preview.after.healthFactor)
+  // A repay under a cent is dust, as Earn and Borrow refuse it (DUST_AMOUNT): 0.001 GHO opened a review that paid
+  // ~$1.85 of network cost to move nothing (QA #40, #85). A close repays the whole debt, however small.
+  const dust =
+    preview.allowed &&
+    preview.intent.actionType === "deleverage" &&
+    preview.amounts.repaidUsd > 0 &&
+    preview.amounts.repaidUsd < A_CENT
+  const allowed = preview.allowed && !dust
 
   return {
     quoteId: preview.intent.id,
@@ -448,7 +469,7 @@ export function mapLoopDeleveragePreviewToActionUi(
       { id: "swap", label: fill(t("Swap {symbol} for the debt asset"), { symbol: preview.otherSymbol }) },
       { id: "repay", label: t("Repay debt") },
     ],
-    allowed: preview.allowed,
+    allowed,
     amountLabel: `${formatMultiple(options.targetLeverage)} ${options.collateralSymbol}`,
     // The Collateral card shows the collateral left in dollars, beside the pair's pill; the target leverage has its own
     // row. It read "1.11x LP" (AN-13), then a bare figure under a "USD" pill (SQ19).
@@ -520,15 +541,17 @@ export function mapLoopDeleveragePreviewToActionUi(
             message: messages.validationErrors[0] ?? t("Health factor remains too low."),
           }
         : null,
-    blockedReason: preview.allowed ? null : (messages.validationErrors[0] ?? t("Action unavailable")),
+    blockedReason: dust ? t(DUST_AMOUNT) : allowed ? null : (messages.validationErrors[0] ?? t("Action unavailable")),
     // A repay too small to move the leverage is a small amount: "Select new leverage" named a control the
     // deleverage card does not show (23 Dec review).
-    blockedCta: preview.allowed
-      ? null
-      : /leverage (above|below) the position/i.test(preview.validationErrors[0] ?? "")
-        ? t("Amount too small")
-        : loopBlockedCta(t, preview.validationErrors[0]),
-    validationErrors: messages.validationErrors,
+    blockedCta: dust
+      ? t("Amount too small")
+      : allowed
+        ? null
+        : /leverage (above|below) the position/i.test(preview.validationErrors[0] ?? "")
+          ? t("Amount too small")
+          : loopBlockedCta(t, preview.validationErrors[0]),
+    validationErrors: dust ? [t(DUST_AMOUNT)] : messages.validationErrors,
     ...(preview.walletSteps ? { walletSteps: preview.walletSteps } : {}),
     warnings: messages.warnings,
   }

@@ -619,17 +619,14 @@ export function mapBorrowRemovePreviewToActionUi(
       ),
     ],
     ...walletFlowUi({
-      // The whole position comes back as the LP it was; a part of it as the pool's tokens.
-      ...(options.percent >= 100
+      // The whole position comes back as the LP it was. A part of it comes back as the pool's tokens on chain (the
+      // quote's `receives`), and as that share of the LP, unpledged, in Sandbox, which quotes no tokens: it read
+      // "You receive WBTC + WETH" with no amounts while the wallet got $1,360.54 of LP and no token moved (QA #15, #50).
+      ...(options.percent >= 100 || !preview.receives
         ? { lpReceived: options.poolLabel ?? "LP", lpReceivedUsd: removeUsd }
-        : preview.receives
-          ? { receives: preview.receives }
-          : {}),
+        : { receives: preview.receives }),
       ...(preview.fees ? { fees: preview.fees } : lpValueFeeFlow("withdrawCollateral", removeUsd, options.lpFeeHoldings)),
     }),
-    ...(options.percent < 100 && !preview.receives && removeUsd > 0
-      ? { walletReceives: (options.poolLabel ?? "LP").replace(" / ", " + ") }
-      : {}),
     risk: riskFromPreview(preview, hfToNumber(preview.after.healthFactorWad)),
     blockedReason: preview.allowed
       ? null
