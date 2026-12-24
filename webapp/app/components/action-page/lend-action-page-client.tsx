@@ -62,7 +62,31 @@ export function withdrawEarnedRows(metrics: ActionPreviewUi["metrics"], now = Da
   const live = earnings.liveUsd
   const years = live?.anchorMs != null ? Math.max(0, now - live.anchorMs) / (365 * 24 * 3600 * 1000) : 0
   const value = live ? formatActionUsd(live.before.baseUsd + years * live.before.ratePerYearUsd) : (earnings.before ?? earnings.value)
-  return value ? [{ id: "earned", label: "Earned", value }] : []
+  // The review's own label ("Interest earned"), so the two rows read alike.
+  return value ? [{ id: "earned", label: earnings.label, value }] : []
+}
+
+/**
+ * A Deposit's or a Withdraw's receipt rows, after the amount, the costs and the review's Deposit APY with its "Risk
+ * premium": the review's other rows in its order, so review rows = receipt rows (QA 23 Dec: the withdraw receipt dropped
+ * Deposited, the APY, the premium and Market; the deposit receipt Deposited, Wallet balance, Market and Lifetime
+ * earnings). A before → after row reads where it ended, as a receipt names the health factor after a borrow; the
+ * interest earned is the review's live figure, frozen at `now`.
+ */
+export function lendReceiptRows(preview: Pick<ActionPreviewUi, "metrics" | "marketValue">, now = Date.now()) {
+  const row = (metric: ActionPreviewUi["metrics"][number]) => {
+    if (metric.id === "earnings") return withdrawEarnedRows([metric], now)
+    const value = (metric.after ?? metric.value)?.trim()
+    return value ? [{ id: metric.id, label: metric.label, value }] : []
+  }
+  // The premium already reads under the Deposit APY.
+  const shown = preview.metrics.filter((metric) => metric.id !== "risk-premium")
+  const market = preview.marketValue?.trim()
+  return [
+    ...shown.filter((metric) => metric.priority !== "detail").flatMap(row),
+    ...(market ? [{ id: "market", label: "Market", value: market }] : []),
+    ...shown.filter((metric) => metric.priority === "detail").flatMap(row),
+  ]
 }
 
 export function LendActionPageClient({
@@ -485,7 +509,7 @@ export function LendActionPageClient({
       setSuccessUi({
         // The Swap's one small receipt: the amount, its rate and the hash; no barcode or rows card (#34, #37).
         compactReceipt: true,
-        receiptRows: kind === "withdraw" ? withdrawEarnedRows(executionPreviewUi.metrics) : [],
+        receiptRows: lendReceiptRows(executionPreviewUi),
         ...mapBorrowSuccessToActionUi({
           title: `${descriptor.primaryVerb} successful`,
           receiptHash: result.receipt.hash ?? null,
@@ -493,8 +517,8 @@ export function LendActionPageClient({
           metrics: executionPreviewUi.metrics,
           href: dashboardHrefForProduct("lend"),
           primaryCtaLabel: successDashboardCtaLabel("lend"),
-          // The APY of a supply on its way out says nothing on its receipt.
-          preview: kind === "withdraw" ? { ...executionPreviewUi, rateLabel: "", rateValue: "" } : executionPreviewUi,
+          // The review's Deposit APY and its green "Risk premium" row, kept on the receipt as Deposit's are.
+          preview: executionPreviewUi,
           verb: descriptor.primaryVerb,
           feeAction: feeActionForKind(kind),
           feeIncluded: result.receipt.feeIncluded,

@@ -72,7 +72,7 @@ export type TransactionReceiptData = {
   metrics?: ActionMetricRow[]
   /** The action's own small receipt: no market, block, date or barcode (S46). */
   compact?: boolean
-  /** Result rows the small receipt keeps, after the costs (Withdraw's "Earned", a health factor). */
+  /** Result rows the small receipt keeps, after the costs (Withdraw's Deposited, Market and interest earned; a health factor). */
   receiptRows?: Array<{ id: string; label: string; value: string }>
   /** Play the reveal animation on mount (default true). */
   animate?: boolean

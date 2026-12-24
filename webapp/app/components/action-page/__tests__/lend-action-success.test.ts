@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest"
 import { lendDepositMax } from "@/app/lib/action-system/adapters/lend-preview-mapper"
-import { withdrawEarnedRows } from "@/app/components/action-page/lend-action-page-client"
+import { lendReceiptRows, withdrawEarnedRows } from "@/app/components/action-page/lend-action-page-client"
+import { mapBorrowSuccessToActionUi } from "@/app/lib/action-system/adapters/borrow-preview-mapper"
+import { mapLendDepositPreviewToActionUi, mapLendWithdrawPreviewToActionUi } from "@/app/lib/action-system/adapters/lend-preview-mapper"
+import type { LendTransactionPreview } from "@/app/lib/lend-system/contracts"
 import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
 
 // The receipt says what the wallet received, the fee and what the deposit earned; the review's other rows stay there.
@@ -22,11 +25,88 @@ describe("withdrawEarnedRows", () => {
       ],
       year / 12,
     )
-    expect(rows).toEqual([{ id: "earned", label: "Earned", value: "$0.30" }])
+    // The review's own label: the receipt row reads as the review's.
+    expect(rows).toEqual([{ id: "earned", label: "Accrued earnings", value: "$0.30" }])
   })
 
   it("has no row without earnings (S7-46)", () => {
     expect(withdrawEarnedRows([{ id: "supplied-remaining", label: "Supplied", value: "25,896.1 GHO" }])).toEqual([])
+  })
+})
+
+// QA 23 Dec: the withdraw review listed Deposited, Deposit APY 4.05%, Risk premium +0.99% and Market; the receipt only
+// the amount and its costs. Review rows = receipt rows.
+describe("the withdraw receipt", () => {
+  const preview = {
+    intent: { id: "withdraw" },
+    allowed: true,
+    before: { suppliedAmount: 20_000, suppliedValueUsd: 20_000, currentApy: 0.0504, interestEarned: 0 },
+    after: { suppliedAmount: 19_990, suppliedValueUsd: 19_990, currentApy: 0.0504, interestEarned: 0 },
+    validationErrors: [],
+    warnings: [],
+  } as unknown as LendTransactionPreview
+  const review = mapLendWithdrawPreviewToActionUi(preview, {
+    symbol: "GHO",
+    amount: 10,
+    marketLabel: "GHO · Core",
+    balanceAmount: 20_000,
+    assetPriceUsd: 1,
+    supplyApy: 0.0504,
+    riskPremiumApy: 0.0099,
+  })
+
+  it("keeps the review's Deposit APY and its green risk premium, as the deposit receipt does", () => {
+    expect(review.rateLabel).toBe("Deposit APY")
+    expect(review.rateValue).toBe("4.05%")
+    const success = mapBorrowSuccessToActionUi({
+      title: "Withdraw successful",
+      receiptHash: "sim-1",
+      metrics: review.metrics,
+      href: "/portfolio",
+      preview: review,
+    })
+    expect(success.receiptContext).toMatchObject({ rateLabel: "Deposit APY", rateValue: "4.05%", ratePremium: "+0.99%" })
+  })
+
+  it("keeps the review's Deposited and Market rows", () => {
+    const rows = lendReceiptRows(review)
+    expect(rows.map((row) => row.label)).toEqual(["Deposited", "Market"])
+    expect(rows[0]!.value).toContain("19,990")
+    expect(rows[0]!.value).toContain("GHO")
+    expect(rows[1]!.value).toBe("GHO · Core")
+  })
+})
+
+// The same rule for a deposit: its receipt dropped Deposited, Wallet balance, Market and Lifetime earnings.
+describe("the deposit receipt", () => {
+  const preview = {
+    intent: { id: "deposit" },
+    allowed: true,
+    before: { suppliedAmount: 54_597.51, suppliedValueUsd: 54_597.51, currentApy: 0.0284, totalEarnedUsd: 10.84, rewardsEarnedUsd: 0 },
+    after: { suppliedAmount: 54_607.51, suppliedValueUsd: 54_607.51, currentApy: 0.0284, totalEarnedUsd: 10.84, rewardsEarnedUsd: 0 },
+    validationErrors: [],
+    warnings: [],
+  } as unknown as LendTransactionPreview
+  const review = mapLendDepositPreviewToActionUi(preview, {
+    symbol: "USDT",
+    amount: 10,
+    marketLabel: "USDT · Core",
+    balanceAmount: 15_009.99,
+    rewardsApy: 0,
+    riskPremiumApy: 0.005,
+    assetPriceUsd: 1,
+  })
+
+  it("keeps the review's rows in its order, each where it ended, the premium under the APY only", () => {
+    const rows = lendReceiptRows(review)
+    expect(rows.map((row) => row.label)).toEqual(["Deposited", "Wallet balance", "Market", "Lifetime earnings"])
+    expect(rows[0]!.value).toContain("54,607.51 USDT")
+    expect(rows[1]!.value).toContain("USDT")
+    expect(rows[1]!.value).not.toContain("→")
+    expect(rows[2]!.value).toBe("USDT · Core")
+    expect(rows[3]!.value).toBe("$10.84")
+    const success = mapBorrowSuccessToActionUi({ title: "Deposit successful", receiptHash: "sim-2", metrics: review.metrics, href: "/portfolio", preview: review })
+    expect(success.receiptContext).toMatchObject({ rateLabel: "Deposit APY", ratePremium: "+0.50%" })
   })
 })
 
