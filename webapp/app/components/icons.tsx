@@ -6,6 +6,7 @@ import {
   ArrowDown02Icon as _ArrowDownLong,
   ArrowLeft as _ArrowLeft,
   ArrowRight as _ArrowRight,
+  ArrowRight02Icon as _ArrowRightLong,
   ArrowShrinkIcon as _ArrowShrink,
   ArrowUpRight as _ArrowUpRight,
   ArrowUpRight03Icon as _ArrowUpRightLong,
@@ -132,6 +133,8 @@ export const ArrowUpRight: IconComponent = /*#__PURE__*/ makeIcon(_ArrowUpRight)
 export const ArrowUpRightLong: IconComponent = /*#__PURE__*/ makeIcon(_ArrowUpRightLong)
 /** A down arrow with its shaft (ArrowDown is a chevron): the Swap form's switch between Sell and Buy. */
 export const ArrowDownLong: IconComponent = /*#__PURE__*/ makeIcon(_ArrowDownLong)
+/** A right arrow with its shaft (ArrowRight is a chevron): Recent activities' More. */
+export const ArrowRightLong: IconComponent = /*#__PURE__*/ makeIcon(_ArrowRightLong, READING_ARROW)
 export const ArrowUpRightStack: IconComponent = /*#__PURE__*/ makeIcon(_ArrowUpRightStack)
 export const BadgeDollarSign: IconComponent = /*#__PURE__*/ makeIcon(_DollarCircleIcon)
 export const BookOpen: IconComponent = /*#__PURE__*/ makeIcon(_BookOpen)

@@ -52,7 +52,7 @@ export const HERO_LABEL_CLASS = "text-[14px] font-normal leading-5 text-muted-fo
 export const SECTION_TITLE_CLASS = "text-[17px] font-normal text-foreground md:text-[18px]"
 
 /**
- * A Portfolio rail section's title (Hot markets, Activity): the section title itself, For you's (UX22, Josue 5 Dec:
+ * A Portfolio rail section's title (For you, Recent activities): the section title itself (UX22, Josue 5 Dec:
  * no title of their own; V27's gray is gone).
  */
 export const RAIL_TITLE_CLASS = SECTION_TITLE_CLASS

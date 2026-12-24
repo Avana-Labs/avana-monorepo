@@ -117,7 +117,7 @@ export function HowItWorks({ topic, className }: { topic: HowItWorksTopic; class
         onClick={() => setOpen(true)}
         disabled={!hydrated}
         className={cn(
-          "inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:bg-hover",
+          "inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border px-3 text-[13px] h-9 sm:h-8 font-medium text-foreground transition-colors hover:bg-hover",
           className,
         )}
       >

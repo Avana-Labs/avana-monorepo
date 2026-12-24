@@ -1498,6 +1498,22 @@ body:has([data-search-dialog][data-state="open"]) [data-site-header] {
   }
 }
 
+/* The review's "Position preview" eye: a quick blink every few seconds. */
+.eye-blink {
+  animation: eye-blink 5s ease-in-out infinite;
+}
+
+@keyframes eye-blink {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  97% {
+    transform: scaleY(0.1);
+  }
+}
+
 /* A pill that slides under the active tab (use-sliding-indicator.ts). */
 .sliding-indicator {
   position: absolute;
@@ -1539,6 +1555,7 @@ body:has([data-search-dialog][data-state="open"]) [data-site-header] {
   .menu-morph[data-state],
   .menu-morph[data-state] [role],
   .check-pop[data-checked="true"],
+  .eye-blink,
   .drawn-check path,
   .text-swap-in {
     animation: none !important;

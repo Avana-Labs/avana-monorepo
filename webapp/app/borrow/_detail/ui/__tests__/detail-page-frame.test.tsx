@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { TransactAccessContext } from "@/app/lib/transact-access"
 import { primaryCtaClass, secondaryCtaClass } from "@/app/components/action-page/action-cta"
 
@@ -290,13 +291,13 @@ describe("detail phone action bar", () => {
           <DetailMobileActions product="loop" href={href} />
         </TransactAccessContext.Provider>,
       ).container.firstElementChild!
-    const page = bar((kind) => `/actions/loop/${kind}`)
+    const page = bar((kind) => actionPagePath("loop", kind as "loop"))
     const shell = bar()
     expect(
       within(shell as HTMLElement)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Connect wallet"])
+    ).toEqual(["Get Started"])
     expect(shell.className).toBe(page.className)
     expect(shell.innerHTML).toBe(page.innerHTML)
   })
@@ -308,7 +309,7 @@ describe("detail phone action bar", () => {
     const bar = render(
       <DetailMobileActions
         product="pool"
-        href={(kind) => `/actions/borrow/${kind}`}
+        href={(kind) => actionPagePath("borrow", kind)}
         more={[{ key: "increase", label: "Increase", onSelect: onIncrease }]}
       />,
     ).container.firstElementChild!
@@ -329,15 +330,15 @@ describe("detail phone action bar", () => {
         .getAllByRole("link")
         .map((link) => [link.textContent, link.getAttribute("href")]),
     ).toEqual([
-      ["Remove", "/actions/borrow/remove"],
-      ["Collect", "/actions/borrow/claim"],
+      ["Remove", "/actions/remove"],
+      ["Collect", "/actions/collect"],
     ])
     fireEvent.click(within(sheet).getByRole("button", { name: "Increase" }))
     expect(onIncrease).toHaveBeenCalledTimes(1)
   })
 
   it("shows a page's one other action directly, without Manage", () => {
-    const bar = render(<DetailMobileActions product="lend" href={(kind) => `/actions/lend/${kind}`} />).container
+    const bar = render(<DetailMobileActions product="lend" href={(kind) => actionPagePath("lend", kind)} />).container
       .firstElementChild!
     expect(Array.from(bar.children).map((button) => button.textContent)).toEqual(["Deposit", "Withdraw"])
   })

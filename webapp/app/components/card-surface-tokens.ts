@@ -3,13 +3,10 @@ export const DASHBOARD_SNAPSHOT_SURFACE_CLASS = "rounded-radius-card border-0 bg
 export const HIGHLIGHT_CARD_CLASS = `relative block shrink-0 overflow-hidden text-left ${DASHBOARD_SNAPSHOT_SURFACE_CLASS}`
 
 /**
- * Portfolio's gray panels (21 Dec, Josue: For you, Hot markets and Activity each in their own gray card): the card fill
+ * Portfolio's gray panels (21 Dec, Josue: each in its own gray card): the card fill
  * at a 16px corner, 14px in. What sits in one is a tile.
  */
 export const PANEL_SURFACE_CLASS = "rounded-radius-lg bg-card p-3.5"
-
-/** A tile in a gray panel: the page's white in light, one step above the panel in dark. */
-export const PANEL_TILE_CLASS = "bg-background dark:bg-surface-raised"
 
 /**
  * The big full-width round link that ends a header panel (Josue, 23 Dec): View portfolio in the phone "⋯" sheet, View

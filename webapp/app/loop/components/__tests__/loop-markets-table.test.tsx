@@ -219,7 +219,7 @@ describe("Loop markets table columns and row action", () => {
       render(<ActionIcon label="loop" className="size-3.5 shrink-0" />).container.innerHTML,
     )
     fireEvent.click(button)
-    expect(router.push).toHaveBeenCalledWith("/actions/loop/loop?market=usdc-usdt--gho")
+    expect(router.push).toHaveBeenCalledWith("/actions/loop?market=usdc-usdt--gho")
   })
 
   it("reads the market's id from its page link", () => {

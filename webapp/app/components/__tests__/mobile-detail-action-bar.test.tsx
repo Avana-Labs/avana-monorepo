@@ -10,18 +10,18 @@ const renderBar = (access: TransactAccess) =>
   render(
     <TransactAccessContext.Provider value={access}>
       <MobileDetailActionBar className="grid grid-cols-2 gap-3">
-        <Link href="/actions/lend/deposit">Deposit</Link>
-        <Link href="/actions/lend/withdraw">Withdraw</Link>
+        <Link href="/actions/deposit">Deposit</Link>
+        <Link href="/actions/withdraw">Withdraw</Link>
       </MobileDetailActionBar>
     </TransactAccessContext.Provider>,
   )
 
 describe("MobileDetailActionBar", () => {
-  it("collapses to one Connect wallet button for a guest", () => {
+  it("collapses to one Get Started button for a guest", () => {
     renderBar("guest")
     const links = screen.getAllByRole("link")
     expect(links).toHaveLength(1)
-    expect(links[0]).toHaveTextContent("Connect wallet")
+    expect(links[0]).toHaveTextContent("Get Started")
     expect(links[0]).toHaveAttribute("href", "/portfolio")
   })
 
