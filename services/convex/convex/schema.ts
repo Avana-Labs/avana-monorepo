@@ -1407,11 +1407,28 @@ export default defineSchema({
     deletedAt: v.optional(v.number()),
     /** The network the chat was started on: each network lists only its own chats. Older chats have none (askAI.ts). */
     network: v.optional(v.union(v.literal("sandbox"), v.literal("sepolia"))),
+    /** The project the chat sits in (askAIProjects); none: it lists under Recents. */
+    projectId: v.optional(v.id("askAIProjects")),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_thread", ["threadId"])
-    .index("by_owner_status_updated", ["ownerSubject", "status", "updatedAt"]),
+    .index("by_owner_status_updated", ["ownerSubject", "status", "updatedAt"])
+    .index("by_project_status_updated", ["projectId", "status", "updatedAt"]),
+
+  /**
+   * Ask AI projects: a person's named group of chats on one network ("Uniswap", "Balancer"). Deleting one only hides it
+   * ("deleted"); its chats go back to Recents and are never deleted (askAI.deleteProject).
+   */
+  askAIProjects: defineTable({
+    ownerSubject: v.string(),
+    name: v.string(),
+    network: v.union(v.literal("sandbox"), v.literal("sepolia")),
+    status: v.union(v.literal("active"), v.literal("deleted")),
+    deletedAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_owner_network_status_updated", ["ownerSubject", "network", "status", "updatedAt"]),
 
   /** Rich assistant-ui parts persisted alongside the Agent message text. */
   askAIMessageParts: defineTable({

@@ -436,9 +436,14 @@ function threadOnNetwork(thread: { ownerSubject: string; network?: AskAINetwork 
 }
 
 export const create = mutation({
-  args: { network: v.optional(askAINetworkValidator) },
-  handler: async (ctx, { network }) => {
+  args: { network: v.optional(askAINetworkValidator), projectId: v.optional(v.id("askAIProjects")) },
+  handler: async (ctx, { network, projectId }) => {
     const ownerSubject = await requireOwnerSubject(ctx)
+    // A chat started inside a project opens there: the project is the caller's, live, and on the chat's network.
+    if (projectId) {
+      const project = await requireOwnedProject(ctx, ownerSubject, projectId)
+      if (project.network !== (network ?? legacyNetworkOf(ownerSubject))) throw new Error(PROJECT_OTHER_NETWORK)
+    }
     // No cap on chats, per person or app-wide (Josue, 23 Dec 2026): only the 50 messages a day limit Ask AI.
     const title = "New Chat"
     const threadId = await createThread(ctx, components.agent, { userId: ownerSubject, title })
@@ -449,10 +454,12 @@ export const create = mutation({
       title,
       status: "active",
       ...(network ? { network } : {}),
+      ...(projectId ? { projectId } : {}),
       createdAt: now,
       updatedAt: now,
     })
-    return { threadId, title, createdAt: now, updatedAt: now }
+    if (projectId) await ctx.db.patch(projectId, { updatedAt: now })
+    return { threadId, title, createdAt: now, updatedAt: now, ...(projectId ? { projectId } : {}) }
   },
 })
 
@@ -1249,6 +1256,152 @@ export const unarchive = mutation({
   },
 })
 
+// Projects: a person's named groups of chats, one network each (Josue, 23 Dec 2026: "all their Uniswap in one place
+// and all their balancer in another"). No cap on projects or on the chats in one; a deleted project is only hidden and
+// its chats go back to Recents. No chat or image is ever deleted here.
+
+const PROJECT_NOT_FOUND = "Project not found"
+const PROJECT_OTHER_NETWORK = "That project is on another network"
+/** Chats one delete call moves back to Recents; a larger project continues in a scheduled run. */
+const PROJECT_RELEASE_BATCH = 200
+
+/** A project's name: one line, 1 to 80 characters, as a chat's title (cleanThreadTitle). */
+function cleanProjectName(value: string) {
+  const name = value
+    .replace(/[\r\n]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+  if (!name || name.length > 80) throw new Error("Project name must contain 1 to 80 characters")
+  return name
+}
+
+/** The caller's live project, or "Project not found" (another person's, a deleted one, or none). */
+async function requireOwnedProject(ctx: AskAICtx, ownerSubject: string, projectId: Id<"askAIProjects">) {
+  const project = await ctx.db.get(projectId)
+  if (!project || project.ownerSubject !== ownerSubject || project.status !== "active") throw new Error(PROJECT_NOT_FOUND)
+  return project
+}
+
+/** The network a chat lists on: its own, or for a chat from before chats carried one, its owner's likely one. */
+function threadNetworkOf(thread: { ownerSubject: string; network?: AskAINetwork }): AskAINetwork {
+  return thread.network ?? legacyNetworkOf(thread.ownerSubject)
+}
+
+/** The caller's projects on this network, the most recently used first. */
+export const listProjects = query({
+  args: { network: askAINetworkValidator },
+  handler: async (ctx, { network }) => {
+    const ownerSubject = await requireOwnerSubject(ctx)
+    const rows = await ctx.db
+      .query("askAIProjects")
+      .withIndex("by_owner_network_status_updated", (q) =>
+        q.eq("ownerSubject", ownerSubject).eq("network", network).eq("status", "active"),
+      )
+      .order("desc")
+      .collect()
+    return rows.map((row) => ({ projectId: row._id, name: row.name, createdAt: row.createdAt, updatedAt: row.updatedAt }))
+  },
+})
+
+/** A project's open chats, the most recent first (its archived ones stay under Archived). */
+export const projectThreads = query({
+  args: { projectId: v.id("askAIProjects"), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { projectId, paginationOpts }) => {
+    const ownerSubject = await requireOwnerSubject(ctx)
+    await requireOwnedProject(ctx, ownerSubject, projectId)
+    return await ctx.db
+      .query("askAIThreads")
+      .withIndex("by_project_status_updated", (q) => q.eq("projectId", projectId).eq("status", "active"))
+      .order("desc")
+      .filter((q) => q.eq(q.field("ownerSubject"), ownerSubject))
+      .paginate(paginationOpts)
+  },
+})
+
+export const createProject = mutation({
+  args: { name: v.string(), network: askAINetworkValidator },
+  handler: async (ctx, { name, network }) => {
+    const ownerSubject = await requireOwnerSubject(ctx)
+    const cleaned = cleanProjectName(name)
+    const now = Date.now()
+    const projectId = await ctx.db.insert("askAIProjects", {
+      ownerSubject,
+      name: cleaned,
+      network,
+      status: "active",
+      createdAt: now,
+      updatedAt: now,
+    })
+    return { projectId, name: cleaned }
+  },
+})
+
+export const renameProject = mutation({
+  args: { projectId: v.id("askAIProjects"), name: v.string() },
+  handler: async (ctx, { projectId, name }) => {
+    const ownerSubject = await requireOwnerSubject(ctx)
+    await requireOwnedProject(ctx, ownerSubject, projectId)
+    const cleaned = cleanProjectName(name)
+    await ctx.db.patch(projectId, { name: cleaned, updatedAt: Date.now() })
+    return { projectId, name: cleaned }
+  },
+})
+
+/** Moves up to one batch of a deleted project's chats back to Recents; schedules itself for the rest. */
+async function releaseProjectChatsBatch(ctx: MutationCtx, projectId: Id<"askAIProjects">): Promise<number> {
+  const rows = await ctx.db
+    .query("askAIThreads")
+    .withIndex("by_project_status_updated", (q) => q.eq("projectId", projectId))
+    .take(PROJECT_RELEASE_BATCH)
+  for (const row of rows) await ctx.db.patch(row._id, { projectId: undefined })
+  if (rows.length === PROJECT_RELEASE_BATCH)
+    await ctx.scheduler.runAfter(0, internal.askAI.releaseProjectChats, { projectId })
+  return rows.length
+}
+
+/**
+ * Deletes a project for its owner: the project is only hidden ("deleted", kept as a record) and every chat in it goes
+ * back to Recents. No chat, message or image is deleted.
+ */
+export const deleteProject = mutation({
+  args: { projectId: v.id("askAIProjects") },
+  handler: async (ctx, { projectId }) => {
+    const ownerSubject = await requireOwnerSubject(ctx)
+    await requireOwnedProject(ctx, ownerSubject, projectId)
+    const now = Date.now()
+    await ctx.db.patch(projectId, { status: "deleted", deletedAt: now, updatedAt: now })
+    const released = await releaseProjectChatsBatch(ctx, projectId)
+    return { deleted: true, released }
+  },
+})
+
+export const releaseProjectChats = internalMutation({
+  args: { projectId: v.id("askAIProjects") },
+  handler: async (ctx, { projectId }): Promise<number> => {
+    const project = await ctx.db.get(projectId)
+    // Only a deleted project's chats move: a live one keeps them.
+    if (!project || project.status !== "deleted") return 0
+    return await releaseProjectChatsBatch(ctx, projectId)
+  },
+})
+
+/** Moves one of the caller's chats into one of their projects on the same network, or (null) back to Recents. */
+export const moveThreadToProject = mutation({
+  args: { threadId: v.string(), projectId: v.union(v.id("askAIProjects"), v.null()) },
+  handler: async (ctx, { threadId, projectId }) => {
+    const { ownerSubject, thread } = await requireOwnedThread(ctx, threadId)
+    if (projectId === null) {
+      if (thread.projectId) await ctx.db.patch(thread._id, { projectId: undefined })
+      return { threadId, projectId: null }
+    }
+    const project = await requireOwnedProject(ctx, ownerSubject, projectId)
+    if (project.network !== threadNetworkOf(thread)) throw new Error(PROJECT_OTHER_NETWORK)
+    await ctx.db.patch(thread._id, { projectId })
+    await ctx.db.patch(projectId, { updatedAt: Date.now() })
+    return { threadId, projectId }
+  },
+})
+
 /** Settle the specific attempt, even when its turn was cancelled or retried. */
 export const settleBudgetReservation = internalMutation({
   args: {
@@ -1332,7 +1485,7 @@ const CLAIM_BATCH = 200
  * Moves a guest's Ask AI history to the signed-in wallet, so threads started before sign-in stay with the wallet.
  * The web app holds the guest session and signs `proof` = hex HMAC-SHA256(ASK_AI_CLAIM_SECRET,
  * `${guestSubject}.${wallet}.${expiresAt}`), wallet lower-cased, `expiresAt` in ms at most 10 minutes ahead. Threads
- * (with the message store's thread owner), turns, feedback and usage rows move, at most 200 per call: call again until `done`.
+ * (with the message store's thread owner), projects, turns, feedback and usage rows move, at most 200 per call: call again until `done`.
  * A repeated call moves nothing more.
  */
 export const claimGuestThreads = mutation({
@@ -1367,6 +1520,16 @@ export const claimGuestThreads = mutation({
     }
     moved += threads.length
     budget -= threads.length
+    if (budget === 0) return { moved, done: false }
+
+    // The guest's projects go with their chats, so a moved chat stays in its project.
+    const projects = await ctx.db
+      .query("askAIProjects")
+      .withIndex("by_owner_network_status_updated", (q) => q.eq("ownerSubject", guestSubject))
+      .take(budget)
+    for (const project of projects) await ctx.db.patch(project._id, { ownerSubject: wallet })
+    moved += projects.length
+    budget -= projects.length
     if (budget === 0) return { moved, done: false }
 
     const turns = await ctx.db
