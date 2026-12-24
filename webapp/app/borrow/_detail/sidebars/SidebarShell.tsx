@@ -2,7 +2,7 @@
 
 import { ActionLoadingPoolContext, WaitingCollateralCard } from "@/app/components/action-page/action-session-loading"
 import { RestingCostLine } from "@/app/components/action-page/action-cost-line"
-import { getTokenIconMeta } from "@/app/lib/token-icons"
+import { knownTokenSymbol, loopTokensOfId } from "@/app/components/action-page/link-tokens"
 import { useCallback, useContext, useEffect, useLayoutEffect, useSyncExternalStore, type ReactNode } from "react"
 import { usePathname } from "next/navigation"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
@@ -166,27 +166,6 @@ function lastPathPart(path: string): string {
   } catch {
     return part
   }
-}
-
-/** A token's display symbol ("crvusd" → "crvUSD") when the app knows the token, else undefined: never a guess. */
-function knownTokenSymbol(slug: string): string | undefined {
-  if (!slug) return undefined
-  const meta = getTokenIconMeta(slug)
-  return meta.iconUrl ? meta.symbol : undefined
-}
-
-/**
- * A Loop market's pair and debt from its address ("eth-gho--gho"), each when its tokens are known. A Sepolia market's
- * address names its debt only ("sepolia-market-3-105--usdc"): its debt pill still fills in (22 Dec QA: blank pills).
- */
-function loopTokensFromPath(path: string): { pair: [string, string] | null; debt: string | undefined } {
-  const slug = lastPathPart(path)
-  const at = slug.lastIndexOf("--")
-  if (at <= 0) return { pair: null, debt: undefined }
-  const parts = slug.slice(0, at).split("-").map(knownTokenSymbol)
-  const debt = knownTokenSymbol(slug.slice(at + 2))
-  const [first, second] = parts
-  return { pair: parts.length === 2 && first && second ? [first, second] : null, debt }
 }
 
 /** A pill with no token in it, the height of the loaded pill, for a shell that does not know the token yet. */
@@ -414,7 +393,7 @@ export function LoopSidebarShell({ pair: givenPair = [], debt: givenDebt }: { pa
   const shape = useLoopShellShape(path)
   const sandbox = useIsSandbox()
   // A reload has no row that named the tokens: the page's address does ("eth-gho--gho" is ETH / GHO, borrowing GHO).
-  const fromPath = loopTokensFromPath(path)
+  const fromPath = loopTokensOfId(lastPathPart(path))
   const pair = givenPair.length > 0 ? givenPair : (fromPath.pair ?? [])
   const debt = givenDebt ?? fromPath.debt
   return (

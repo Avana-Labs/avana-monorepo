@@ -8,7 +8,13 @@ import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
 import { BorrowActionPageClient } from "@/app/components/action-page/borrow-action-page-client"
 import { LendActionPageClient } from "@/app/components/action-page/lend-action-page-client"
 import { RewardsActionPageClient } from "@/app/components/action-page/rewards-action-page-client"
-import { ActionSessionLoading, LoopLoadingPanel } from "@/app/components/action-page/action-session-loading"
+import {
+  ActionLoadingDebtSymbolContext,
+  ActionLoadingSymbolsContext,
+  ActionSessionLoading,
+  LoopLoadingPanel,
+} from "@/app/components/action-page/action-session-loading"
+import { knownTokenSymbol, loopTokensOfId } from "@/app/components/action-page/link-tokens"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 
 /** The Loop page being loaded, so its placeholder is drawn in the page's own frame. */
@@ -103,33 +109,42 @@ export function ActionPageClient({
 
   if (product === "loop") {
     const loopKind = resolvedKind as "loop" | "deleverage" | "close"
+    // The link names the pool and its debt: the waiting form shows them at once.
+    const { pair, debt } = loopTokensOfId(initialMarketId ?? "")
     return (
       <LoopLoadingContext.Provider
         value={{ kind: loopKind, closeHref: closeHref ?? "/loop", picker: !initialMarketId && !initialPositionId }}
       >
-        <Suspense fallback={<LoopActionLoading />}>
-          <LoopActionPageClient
-            kind={loopKind}
-            closeHref={closeHref ?? "/loop"}
-            initialMarketId={initialMarketId}
-            initialPositionId={initialPositionId}
-            initialLeverage={initialLeverage}
-            initialAmount={initialAmount}
-            embedded={embedded}
-          />
-        </Suspense>
+        <ActionLoadingSymbolsContext.Provider value={pair}>
+          <ActionLoadingDebtSymbolContext.Provider value={debt ?? null}>
+            <Suspense fallback={<LoopActionLoading />}>
+              <LoopActionPageClient
+                kind={loopKind}
+                closeHref={closeHref ?? "/loop"}
+                initialMarketId={initialMarketId}
+                initialPositionId={initialPositionId}
+                initialLeverage={initialLeverage}
+                initialAmount={initialAmount}
+                embedded={embedded}
+              />
+            </Suspense>
+          </ActionLoadingDebtSymbolContext.Provider>
+        </ActionLoadingSymbolsContext.Provider>
       </LoopLoadingContext.Provider>
     )
   }
 
+  const symbol = knownTokenSymbol((initialMarketId ?? initialAssetId ?? "").split(/[:-]/).at(-1) ?? "")
   return (
-    <LendActionPageClient
-      kind={kind as "deposit" | "withdraw"}
-      closeHref={closeHref ?? "/earn"}
-      initialAssetId={initialAssetId}
-      initialMarketId={initialMarketId}
-      initialAmount={initialAmount}
-      embedded={embedded}
-    />
+    <ActionLoadingSymbolsContext.Provider value={symbol ? [symbol] : null}>
+      <LendActionPageClient
+        kind={kind as "deposit" | "withdraw"}
+        closeHref={closeHref ?? "/earn"}
+        initialAssetId={initialAssetId}
+        initialMarketId={initialMarketId}
+        initialAmount={initialAmount}
+        embedded={embedded}
+      />
+    </ActionLoadingSymbolsContext.Provider>
   )
 }

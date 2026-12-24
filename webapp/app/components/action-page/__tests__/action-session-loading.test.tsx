@@ -7,6 +7,7 @@ import {
   ActionSessionUnavailable,
   shouldShowActionSessionLoading,
 } from "@/app/components/action-page/action-session-loading"
+import { loopTokensOfId } from "@/app/components/action-page/link-tokens"
 import { DetailSidebarActionCard } from "@/app/components/action-page/detail-sidebar-action-card"
 import { TransactAccessContext } from "@/app/lib/transact-access"
 
@@ -74,11 +75,17 @@ describe("ActionSessionLoading", () => {
   })
 
   // B1t: every loaded card shows a pill, so the loading card keeps its box on full pages too.
-  it("keeps the empty pill box on a full page too, with the card first", () => {
+  it("keeps the pill's place on a full page too, drawing no empty chip", () => {
     render(<ActionSessionLoading />)
     const panel = screen.getByTestId("action-session-loading")
     expect(panel.firstElementChild).toBe(screen.getByTestId("action-amount-card"))
-    expect(panel.querySelector(".h-9.rounded-full")).not.toBeNull()
+    expect(panel.querySelector(".h-9.rounded-full")).toHaveClass("invisible")
+  })
+
+  it("names a loop's pool and debt from its link before the markets are read", () => {
+    expect(loopTokensOfId("eth-gho--gho")).toEqual({ pair: ["ETH", "GHO"], debt: "GHO" })
+    expect(loopTokensOfId("sepolia-market-3-105--usdc")).toEqual({ pair: null, debt: "USDC" })
+    expect(loopTokensOfId("")).toEqual({ pair: null, debt: undefined })
   })
 
   // State 5: a failed read is the card's own state: no status line, the button says Try again.

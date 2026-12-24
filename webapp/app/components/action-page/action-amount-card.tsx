@@ -479,7 +479,8 @@ export function ActionAmountCard({
       {!hideAssetSelector ? (
         <div className="relative shrink-0 max-[360px]:self-end" ref={switchable ? menuRef : undefined}>
           {unitLabel ? (
-            <div className={cn(ASSET_PILL_CLASS, "cursor-default")}>
+            // A blank label holds the pill's place while the token is not known: nothing is drawn, so no empty chip shows.
+            <div className={cn(ASSET_PILL_CLASS, "cursor-default", !unitLabel.trim() && "invisible")}>
               <span>{unitLabel}</span>
             </div>
           ) : switchable || gated ? (
