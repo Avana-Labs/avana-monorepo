@@ -96,6 +96,17 @@ describe("the redeem page", () => {
     await waitFor(() => expect(amount().value).toBe("1,000"), { timeout: 2000 })
   })
 
+  // QA #57: the note went away the moment the field snapped, so 150 → 100 read as a silent change.
+  it("keeps the blocks note after the field snaps, until the next key", async () => {
+    render(<RewardsActionPageClient />)
+    type("1250")
+    expect(screen.getByText("AVA redeems in blocks of 1,000: 1,000 AVA")).toBeTruthy()
+    await waitFor(() => expect(amount().value).toBe("1,000"), { timeout: 2000 })
+    expect(screen.getByText("AVA redeems in blocks of 1,000: 1,000 AVA")).toBeTruthy()
+    type("1000")
+    expect(screen.queryByText("AVA redeems in blocks of 1,000: 1,000 AVA")).toBeNull()
+  })
+
   it("goes configure → review → receipt and redeems the typed AVA", async () => {
     const user = userEvent.setup()
     render(<RewardsActionPageClient closeHref="/portfolio?tab=wallet" />)

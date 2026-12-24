@@ -56,6 +56,13 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
   const [outcome, setOutcome] = useState<{ tone: "error" | "success"; title: string; message: string } | null>(null)
   const [isPending, setIsPending] = useState(false)
   const [amount, setAmount] = useState("")
+  // The figure the field was settled from (150 typed, 100 kept): the note stays until the next key, or the change read
+  // as silent once the field snapped (QA #57).
+  const [snappedFrom, setSnappedFrom] = useState<number | null>(null)
+  const typeAmount = useCallback((value: string) => {
+    setSnappedFrom(null)
+    setAmount(value)
+  }, [])
 
   // What the wallet may redeem now: whole blocks, within its points and the cap on the discount it may hold at once.
   const limits = useMemo(() => {
@@ -97,25 +104,39 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
   }, [amount, limits, t])
 
   const fillSteps = useCallback(
-    (steps: number) => setAmount(limits && steps > 0 ? String(steps * limits.rules.pointsPerStep) : ""),
-    [limits],
+    (steps: number) => typeAmount(limits && steps > 0 ? String(steps * limits.rules.pointsPerStep) : ""),
+    [limits, typeAmount],
   )
+  const snapToBlocks = useCallback(() => {
+    if (!quote || quote.reason) return
+    const typed = parsePositiveActionAmount(amount)
+    if (typed == null || typed === quote.points) return
+    setSnappedFrom(typed)
+    setAmount(String(quote.points))
+  }, [amount, quote])
   // Leaving the field settles it on the whole blocks the button redeems.
-  const settleAmount = useCallback(() => {
-    if (quote && !quote.reason) setAmount(String(quote.points))
-  }, [quote])
+  const settleAmount = snapToBlocks
   // A pause in typing settles it too, so the field never reads 250 while the button redeems 200 (run 7): leaving the
   // field was the only trigger, and Enter or a click on the button kept the typed figure.
   useEffect(() => {
     if (!quote || quote.reason || parsePositiveActionAmount(amount) === quote.points) return
-    const timer = setTimeout(() => setAmount(String(quote.points)), REDEEM_SNAP_MS)
+    const timer = setTimeout(snapToBlocks, REDEEM_SNAP_MS)
     return () => clearTimeout(timer)
-  }, [amount, quote])
+  }, [amount, quote, snapToBlocks])
 
   const formatPoints = useCallback((n: number) => `${formatPointsValue(n)} AVA`, [])
   const formatBps = useCallback((n: number) => t("{bps} bps off").replace("{bps}", formatBpsValue(roundBps(n))), [t])
   // The app's one date format, as the receipt and the Rewards page show dates.
   const formatDate = formatDisplayDate
+
+  // Said under the field, at its full width: the preview's warning is not drawn on the form, so 150 became 100 with no
+  // word at all (QA #57). The dollar line beside the balance cut it off on a phone.
+  const blocksNote =
+    quote && limits && (quote.rounded || (quote.reason == null && snappedFrom != null))
+      ? t("AVA redeems in blocks of {n}: {points} AVA")
+          .replace("{n}", formatPointsValue(limits.rules.pointsPerStep))
+          .replace("{points}", formatPointsValue(quote.points))
+      : null
 
   const previewUi: ActionPreviewUi | null = useMemo(() => {
     if (!quote) return null
@@ -129,15 +150,9 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
         pointsLeft: formatPoints(quote.pointsLeft),
       },
       blockedReason: quote.reason,
-      ...(quote.rounded && limits
-        ? {
-            warning: t("AVA redeems in blocks of {n}: {points} AVA")
-              .replace("{n}", formatPointsValue(limits.rules.pointsPerStep))
-              .replace("{points}", formatPointsValue(quote.points)),
-          }
-        : {}),
+      ...(blocksNote ? { warning: blocksNote } : {}),
     })
-  }, [quote, formatPoints, formatBps, formatDate, limits, t])
+  }, [quote, formatPoints, formatBps, formatDate, blocksNote])
 
   const handleBack = useCallback(() => {
     if (stage === "review") {
@@ -239,11 +254,18 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
             stage={stage === "error" ? "configure" : stage}
             verb={descriptor.primaryVerb}
             amount={amount}
-            onAmountChange={setAmount}
+            onAmountChange={typeAmount}
             preview={previewUi}
             assetSymbol="AVA"
             // Points have no dollar value; the line keeps its height for the balance.
             amountUsdLabel={NO_USD}
+            belowAmountSlot={
+              blocksNote ? (
+                <p data-testid="redeem-blocks-note" className="px-1 text-[13px] text-muted-foreground">
+                  {blocksNote}
+                </p>
+              ) : undefined
+            }
             showBalance
             balanceLabel="Redeemable"
             balanceValue={limits ? formatPointsValue(limits.availablePoints) : undefined}
