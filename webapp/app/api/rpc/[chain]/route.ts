@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { NextResponse } from "next/server"
 import { serverFreeRpcUrls, serverRpcUrl, serverRpcUrls } from "@/app/lib/web3/server-rpc"
 import { assertSameOrigin, clientKey } from "../../_lib/request-guards"
@@ -108,21 +109,31 @@ function paidBudget(): number {
   return Number.isFinite(n) && n >= 0 && process.env.RPC_PAID_CALLS_PER_MINUTE?.trim() ? n : PAID_CALLS_PER_MINUTE
 }
 
+/** One visitor's share of it: one script asking for history used the whole minute and left everyone else without. */
+const PAID_CALLS_PER_VISITOR = 60
+
+/** Reads whose work the caller writes. One of these running out of time says nothing about the node. */
+const CALLER_WRITTEN = new Set(["eth_call", "eth_estimateGas", "eth_getLogs", "eth_simulateV1"])
+
 type RpcRequest = { jsonrpc?: string; id?: unknown; method?: unknown; params?: unknown }
 type Reply = { result?: unknown; error?: unknown }
 const shared = new Map<string, { until: number; answer: Promise<Reply> }>()
-const visitors = new Map<string, { windowStart: number; calls: number }>()
+const visitors = new Map<string, { windowStart: number; calls: number; paid: number }>()
+/** The last visitor whose own call ran out of time on a node. */
+const slow = new Map<string, { visitor: string; at: number }>()
 const cooling = new Map<string, number>()
 const paid = { windowStart: 0, calls: 0 }
 
-/** Counts one call to a paid node; false once this minute's budget is spent. */
-function spendPaid(now = Date.now()): boolean {
+/** Counts one call to a paid node; false once this minute's budget, or this visitor's share of it, is spent. */
+function spendPaid(visitor: string, now = Date.now()): boolean {
   if (now - paid.windowStart >= 60_000) {
     paid.windowStart = now
     paid.calls = 0
   }
-  if (paid.calls >= paidBudget()) return false
+  const own = visitors.get(visitor)
+  if (paid.calls >= paidBudget() || (own && own.paid >= PAID_CALLS_PER_VISITOR)) return false
   paid.calls++
+  if (own) own.paid++
   return true
 }
 
@@ -130,7 +141,7 @@ function allowed(visitor: string, calls: number, now = Date.now()): boolean {
   const v = visitors.get(visitor)
   if (!v || now - v.windowStart >= 60_000) {
     if (visitors.size > 10_000) visitors.clear()
-    visitors.set(visitor, { windowStart: now, calls })
+    visitors.set(visitor, { windowStart: now, calls, paid: 0 })
     return calls <= CALLS_PER_MINUTE
   }
   v.calls += calls
@@ -170,15 +181,26 @@ function unusable(status: number, reply: Reply | null): boolean {
   return /rate limit|too many requests|capacity|exceed|limit reached|pruned|method not found|not supported|does not exist/i.test(message)
 }
 
+/**
+ * Whether a call that got no answer sends its node to cool down. A crafted call that never ends did that to every free
+ * node, for everyone: now one the caller writes counts only when a second visitor's ran out of time there too.
+ */
+function nodeIsDown(url: string, method: string, visitor: string, error: unknown, now = Date.now()): boolean {
+  if ((error as { name?: unknown } | null)?.name !== "TimeoutError" || !CALLER_WRITTEN.has(method)) return true
+  const before = slow.get(url)
+  slow.set(url, { visitor, at: now })
+  return before !== undefined && before.visitor !== visitor && now - before.at < NODE_COOLDOWN_MS
+}
+
 /** Asks each node in order until one gives a usable answer; the last node's answer otherwise. */
-async function ask(urls: readonly string[], free: ReadonlySet<string>, call: RpcRequest): Promise<Reply> {
+async function ask(urls: readonly string[], free: ReadonlySet<string>, call: RpcRequest, visitor: string): Promise<Reply> {
   let last: Reply = { error: { code: -32603, message: "Upstream RPC unavailable" } }
   const now = Date.now()
   const paidAllowed = paidMayAnswer(String(call.method))
   const open = urls.filter((u) => (cooling.get(u) ?? 0) <= now && (paidAllowed || free.has(u)))
   // Every node that may answer this call is cooling down: try them anyway rather than fail outright.
   for (const url of open.length > 0 ? open : urls) {
-    if (!free.has(url) && (!paidAllowed || !spendPaid())) continue
+    if (!free.has(url) && (!paidAllowed || !spendPaid(visitor))) continue
     try {
       const r = await fetch(url, {
         method: "POST",
@@ -194,18 +216,18 @@ async function ask(urls: readonly string[], free: ReadonlySet<string>, call: Rpc
       }
       if (nodeInTrouble(r.status, reply)) cooling.set(url, Date.now() + NODE_COOLDOWN_MS)
       if (reply) last = reply
-    } catch {
+    } catch (error) {
       // This node is down or slow: passed over for a while, and the next one asked.
-      cooling.set(url, Date.now() + NODE_COOLDOWN_MS)
+      if (nodeIsDown(url, String(call.method), visitor, error)) cooling.set(url, Date.now() + NODE_COOLDOWN_MS)
     }
   }
   return last
 }
 
-function forward(urls: readonly string[], free: ReadonlySet<string>, call: RpcRequest): Promise<Reply> {
-  const url = urls.join(",")
+function forward(urls: readonly string[], free: ReadonlySet<string>, call: RpcRequest, visitor: string): Promise<Reply> {
   const method = String(call.method)
-  const key = `${url}|${method}|${JSON.stringify(call.params ?? [])}`
+  // Hashed: a key as long as the largest request, 2,000 times over, would fill this instance's memory.
+  const key = createHash("sha256").update(`${urls.join(",")}|${method}|${JSON.stringify(call.params ?? [])}`).digest("base64")
   // The pending nonce changes with every send: always asked fresh.
   const pendingNonce = method === "eth_getTransactionCount" && Array.isArray(call.params) && call.params[1] === "pending"
   const now = Date.now()
@@ -216,7 +238,7 @@ function forward(urls: readonly string[], free: ReadonlySet<string>, call: RpcRe
     shared.set(key, hit)
     return hit.answer
   }
-  const answer = ask(urls, free, call)
+  const answer = ask(urls, free, call, visitor)
   if (pendingNonce) return answer
   const entry = { until: now + HEAD_MS, answer }
   shared.set(key, entry)
@@ -241,13 +263,13 @@ function forward(urls: readonly string[], free: ReadonlySet<string>, call: RpcRe
   return answer
 }
 
-async function answerOne(url: readonly string[], free: ReadonlySet<string>, call: RpcRequest) {
+async function answerOne(url: readonly string[], free: ReadonlySet<string>, call: RpcRequest, visitor: string) {
   const id = call.id ?? null
   if (typeof call.method !== "string" || !READ_METHODS.has(call.method)) {
     return { jsonrpc: "2.0", id, error: { code: -32601, message: "Method not available on this RPC" } }
   }
   try {
-    const reply = await forward(url, free, call)
+    const reply = await forward(url, free, call, visitor)
     return reply.error !== undefined ? { jsonrpc: "2.0", id, error: reply.error } : { jsonrpc: "2.0", id, result: reply.result }
   } catch {
     return { jsonrpc: "2.0", id, error: { code: -32603, message: "Upstream RPC unavailable" } }
@@ -279,7 +301,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ chain: 
     return NextResponse.json({ jsonrpc: "2.0", id: null, error: { code: -32005, message: "Too many requests" } }, { status: 429 })
   }
   if (Array.isArray(body)) {
-    return NextResponse.json(await Promise.all(body.map((call) => answerOne(url, free, call))))
+    return NextResponse.json(await Promise.all(body.map((call) => answerOne(url, free, call, visitor))))
   }
-  return NextResponse.json(await answerOne(url, free, body))
+  return NextResponse.json(await answerOne(url, free, body, visitor))
 }

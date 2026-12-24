@@ -107,6 +107,23 @@ describe("browser RPC relay", () => {
     expect(String(upstream.mock.calls[3][0])).toBe("https://free.test/")
   })
 
+  it("keeps asking a node one visitor's heavy call ran out of time on; a second visitor's sets it aside", async () => {
+    vi.stubEnv("RPC_PAID_USER_READS", "1")
+    const { POST } = await import("../route")
+    upstream.mockImplementation(async (url: string, init: { body: string }) => {
+      if (url.startsWith("https://free.test") && init.body.includes("eth_call")) throw new DOMException("took too long", "TimeoutError")
+      return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: "0x10" }))
+    })
+    const freeAsked = () => upstream.mock.calls.filter((c) => String(c[0]).startsWith("https://free.test")).length
+    const heavy = (n: number, ip: string) => POST(call({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ data: `0x0${n}` }, "latest"] }, ip), ctx)
+    for (let n = 0; n < 5; n++) await heavy(n, "6.6.6.6")
+    expect(freeAsked()).toBe(5)
+    await heavy(6, "7.7.7.7")
+    expect(freeAsked()).toBe(6)
+    await heavy(7, "8.8.8.8")
+    expect(freeAsked()).toBe(6)
+  })
+
   it("answers a call that fails on the chain, whatever its words, and never sets the node aside for it", async () => {
     const { POST } = await import("../route")
     for (const error of [
@@ -270,4 +287,23 @@ describe("the paid node's bill with 10,000 visitors and the free node down", () 
     expect(answers.every((a) => a.result !== undefined)).toBe(true)
     expect(paidCalls).toHaveLength(6)
   })
+})
+
+it("one visitor cannot spend the paid node's whole minute", async () => {
+  vi.resetModules()
+  const paid = vi.fn()
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (url.startsWith("https://free.test")) return new Response("busy", { status: 429 })
+    paid()
+    return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: [] }))
+  })
+  const { POST } = await import("../route")
+  const history = (n: number, ip: string) =>
+    POST(call({ jsonrpc: "2.0", id: 1, method: "eth_getLogs", params: [{ fromBlock: "0x0", toBlock: `0x${(n + 1).toString(16)}` }] }, ip), ctx)
+  for (let n = 0; n < 100; n++) await history(n, "6.6.6.6")
+  const taken = paid.mock.calls.length
+  expect(taken).toBeLessThanOrEqual(60)
+  await history(500, "7.7.7.7")
+  expect(paid.mock.calls.length).toBe(taken + 1)
+  vi.unstubAllGlobals()
 })
