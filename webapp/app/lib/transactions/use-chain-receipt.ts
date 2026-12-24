@@ -21,6 +21,12 @@ export const RECEIPT_POLL_MS = 6_000
 /** How long the first read may take before the page says the network is not answering; the reads go on after it. */
 export const RECEIPT_TIMEOUT_MS = 10_000
 /**
+ * Before `RECEIPT_TIMEOUT_MS` passes, a failed read is tried again this soon instead of at the next poll: Sepolia's RPC
+ * answered HTTP 200 yet a first read failed on 3 of 6 opens, and the page read "Can't load" for 4–30 s before the
+ * receipt (23 Dec QA).
+ */
+export const RECEIPT_RETRY_MS = 2_000
+/**
  * Reads in a row that miss a pending transaction already on screen before the page calls it gone (dropped or
  * replaced). One miss is not enough: a node behind a load balancer may not have seen it yet.
  */
@@ -41,7 +47,7 @@ export type ChainReceiptState =
   | { phase: "not-found" }
   /** The network has not answered the first read in time. */
   | { phase: "timeout" }
-  /** The first read failed. */
+  /** Every read failed until `RECEIPT_TIMEOUT_MS` passed. */
   | { phase: "error" }
   | ({ phase: "found" } & ChainReceiptRead)
 
@@ -194,14 +200,21 @@ export function useChainReceipt(
     let cancelled = false
     let busy = false
     let misses = 0
+    // Whether the last read failed, and whether the timeout has passed: a failed read shows "Can't load" only then.
+    let failed = false
+    let timedOut = false
+    let retry: ReturnType<typeof setTimeout> | undefined
     setState({ phase: "loading" })
     // A node that never answers would leave the skeleton up for good: after a while the page says so instead.
     const timeout = setTimeout(() => {
-      if (!cancelled) setState((previous) => (previous.phase === "loading" ? { phase: "timeout" } : previous))
+      timedOut = true
+      if (!cancelled) {
+        setState((previous) => (previous.phase === "loading" ? { phase: failed ? "error" : "timeout" } : previous))
+      }
     }, RECEIPT_TIMEOUT_MS)
 
     const tick = async () => {
-      if (busy || cancelled) return
+      if (busy || cancelled || stopped) return
       busy = true
       try {
         const read = await readChainReceipt(client, hash as Hex, trusted, viewer)
@@ -210,6 +223,7 @@ export function useChainReceipt(
           // The network has no such transaction. A pending one already on screen keeps showing until it has missed a
           // few reads in a row.
           misses += 1
+          failed = false
           const gone = misses >= MISSES_BEFORE_DROPPED
           setState((previous) =>
             previous.phase === "not-found" || (previous.phase === "found" && !gone) ? previous : { phase: "not-found" },
@@ -217,13 +231,22 @@ export function useChainReceipt(
           return
         }
         misses = 0
+        failed = false
         setState({ phase: "found", ...read })
         // COST: a mined transaction is final for this page (it shows no confirmation count), so the reads stop: a
         // receipt left open in a tab read the chain head every 6 s for as long as it stayed open.
         if (read.facts.status !== "pending") stop()
       } catch {
-        // A failed read keeps what is on screen; only a first read that fails shows the error.
-        if (!cancelled) setState((previous) => (previous.phase === "loading" ? { phase: "error" } : previous))
+        // A failed read keeps what is on screen. Before the timeout the skeleton stays and the read is tried again
+        // soon; once the timeout has passed with no receipt, the page says it can't load (the reads go on).
+        failed = true
+        if (cancelled) return
+        if (timedOut) {
+          setState((previous) => (previous.phase === "loading" || previous.phase === "timeout" ? { phase: "error" } : previous))
+        } else {
+          clearTimeout(retry)
+          retry = setTimeout(() => void tick(), RECEIPT_RETRY_MS)
+        }
       } finally {
         busy = false
       }
@@ -240,6 +263,7 @@ export function useChainReceipt(
     return () => {
       cancelled = true
       clearTimeout(timeout)
+      clearTimeout(retry)
       stop()
     }
     // `trusted` is read through `trustKey`, so an equal list from a new render does not restart the reads.

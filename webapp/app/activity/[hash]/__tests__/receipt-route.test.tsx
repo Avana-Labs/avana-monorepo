@@ -11,7 +11,7 @@ import {
   type Hex,
 } from "viem"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { RECEIPT_TIMEOUT_MS } from "@/app/lib/transactions/use-chain-receipt"
+import { RECEIPT_RETRY_MS, RECEIPT_TIMEOUT_MS } from "@/app/lib/transactions/use-chain-receipt"
 import TransactionPage from "../page"
 import { SANDBOX_RECEIPT_TIMEOUT_MS } from "../synthetic-transaction-client"
 import { rememberReceipt, resetRememberedReceiptsForTests } from "@/app/lib/activity/receipt-snapshots"
@@ -349,7 +349,8 @@ describe("/activity/[hash] on a chain", () => {
     expectEtherscanButton()
   })
 
-  it("says Can't load when the first read fails, and keeps the Etherscan button", async () => {
+  it("says Can't load only once every read has failed until the timeout, and keeps the Etherscan button", async () => {
+    vi.useFakeTimers()
     state.mode = "ethereum-sepolia"
     state.client = {
       ...chainClient({ minedAt: () => 100n }),
@@ -358,8 +359,42 @@ describe("/activity/[hash] on a chain", () => {
       }),
     }
     await renderPage(HASH)
-    await waitFor(() => expect(screen.getByTestId("action-status-line")).toHaveTextContent("Can't load"))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(RECEIPT_TIMEOUT_MS - 100)
+    })
+    expect(screen.getByTestId("receipt-loading")).toBeInTheDocument()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100)
+    })
+    expect(screen.getByTestId("action-status-line")).toHaveTextContent("Can't load")
     expectEtherscanButton()
+  })
+
+  // 23 Dec QA: 3 of 6 Sepolia receipts read "Can't load", then the receipt 4–30 s later, from one failed first read.
+  it("keeps the skeleton through a failed first read and shows the receipt from the retry", async () => {
+    vi.useFakeTimers()
+    state.mode = "ethereum-sepolia"
+    const mined = chainClient({ minedAt: () => 100n })
+    let reads = 0
+    state.client = {
+      ...mined,
+      getTransactionReceipt: vi.fn(async () => {
+        reads += 1
+        if (reads === 1) throw new Error("receipt not on this node yet")
+        return mined.getTransactionReceipt()
+      }),
+    }
+    await renderPage(HASH)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100)
+    })
+    expect(screen.getByTestId("receipt-loading")).toBeInTheDocument()
+    expect(screen.queryByTestId("action-status-line")).toBeNull()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(RECEIPT_RETRY_MS)
+    })
+    expect(screen.getByTestId("transaction-receipt")).toHaveAttribute("data-status", "confirmed")
+    expect(screen.queryByTestId("action-status-line")).toBeNull()
   })
 
   it("says Not found for a hash no chain can have, with no explorer button", async () => {
