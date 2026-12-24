@@ -55,7 +55,7 @@ function StaticGraph({ isPositive, className = "", points = 12, height = 40, see
         </defs>
 
         <path d={areaPath} fill={`url(#${gradientId})`} opacity="0.9" />
-        <path d={linePath} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" />
+        <path d={linePath} fill="none" stroke={color} strokeWidth="1.25" vectorEffect="non-scaling-stroke" strokeLinecap="round" />
       </svg>
     </div>
   )

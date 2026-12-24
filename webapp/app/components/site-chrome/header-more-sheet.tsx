@@ -136,7 +136,7 @@ export function HeaderMoreSheet({ initialOpen = false }: { initialOpen?: boolean
   const settingRows = (
     <div data-sheet-rows="">
       {openRow("theme", <currentTheme.Icon aria-hidden className={ICON_CLASS} />, t(currentTheme.label))}
-      {openRow("language", <GlobeOutline aria-hidden className={ICON_CLASS} />, currentLanguage.label)}
+      {openRow("language", <GlobeOutline aria-hidden className={ICON_CLASS} />, LANGUAGE_NATIVE_NAMES[currentLanguage.code])}
       {openRow("currency", <Coins aria-hidden className={ICON_CLASS} />, currency)}
       {openRow("settings", <Settings aria-hidden className={ICON_CLASS} />)}
     </div>

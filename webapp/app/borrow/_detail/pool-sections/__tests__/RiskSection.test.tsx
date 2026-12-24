@@ -70,7 +70,7 @@ describe("RiskSection (Risk Module)", () => {
     // The "moderate" check shows on its own row only; the header pill and the gauge agree on "Low". The gauge reads the
     // premium on the one 10–50% band scale (riskScoreFromBps): 150 bps is 3/100 (22 Dec QA).
     expect(screen.getAllByText("Moderate")).toHaveLength(1)
-    expect(screen.getByRole("img", { name: /Risk gauge: 3 out of 100 \(low\)/ })).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: /Risk gauge: 3 out of 100 \(Low\)/ })).toBeInTheDocument()
     expect(screen.queryByText("Cap use.")).toBeNull()
     fireEvent.click(screen.getByRole("button", { name: /Capacity used/ }))
     expect(screen.getByText("Cap use.")).toBeInTheDocument()

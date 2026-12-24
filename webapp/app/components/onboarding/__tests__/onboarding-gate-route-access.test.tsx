@@ -1,4 +1,5 @@
-import { cleanup, render, screen } from "@testing-library/react"
+import { act, cleanup, render, screen } from "@testing-library/react"
+import { Suspense } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const state = vi.hoisted(() => ({
@@ -11,11 +12,9 @@ const state = vi.hoisted(() => ({
 // The tab's personal reads (tab-state.ts) through the mocked reads below.
 vi.mock("@/app/lib/convex/tab-state", async () => ({ useTabRead: (await import("convex/react")).useQuery, tabPartOf: () => null }))
 vi.mock("next/navigation", () => ({ usePathname: () => state.pathname, useRouter: () => ({ push: vi.fn() }) }))
-vi.mock("next/dynamic", () => ({
-  default: (load: () => Promise<unknown>) => {
-    const testId = /GuestOnboarding(Flow|Page)/.test(String(load)) ? "guest-onboarding" : "signed-in-host"
-    return () => <div data-testid={testId} />
-  },
+vi.mock("../guest-onboarding-flow", () => ({
+  GuestOnboardingFlow: () => <div data-testid="guest-onboarding" />,
+  GuestOnboardingPage: () => <div data-testid="guest-onboarding" />,
 }))
 vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useSiweAuth: () => state.auth }))
 vi.mock("@/app/lib/convex/has-convex-client", () => ({
@@ -66,9 +65,17 @@ describe("OnboardingGate for guests", () => {
   )
 
   // Josue (22 Dec 2026): Portfolio and Umbrella show nothing without a wallet, so a guest gets the onboarding card.
-  it.each(["/portfolio", "/dashboard", "/umbrella", "/portfolio/history"])("shows the onboarding flow on %s", (pathname) => {
+  it.each(["/portfolio", "/dashboard", "/umbrella", "/portfolio/history"])("shows the onboarding flow on %s", async (pathname) => {
     state.pathname = pathname
-    render(<OnboardingGate>{page}</OnboardingGate>)
+    // The guest page is a lazy import, as in the app.
+    await act(async () => {
+      render(
+        <Suspense fallback={null}>
+          <OnboardingGate>{page}</OnboardingGate>
+        </Suspense>,
+      )
+    })
+    await screen.findByTestId("guest-onboarding")
     expect(screen.getByTestId("guest-onboarding")).toBeTruthy()
     expect(screen.queryByTestId("page")).toBeNull()
   })

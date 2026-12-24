@@ -113,7 +113,10 @@ function LendHeroView({ detail, leading, actions, className, hideIdentity = fals
           { totalSupplied: row.totalSupplied!, totalSuppliedUsd: row.totalSuppliedUsd, assetPriceUsd: row.assetPriceUsd! },
           priceFor(detail.hero.symbol) ?? row.assetPriceUsd,
         )
-      : undefined
+      : // The Sandbox states the market's USD total and no price of its own.
+        row && Number.isFinite(row.totalSuppliedUsd)
+        ? row.totalSuppliedUsd
+        : undefined
   const feed = React.useMemo(() => {
     const sampledFeed = detail.heroFeed ?? getLendMarketHeroFeed(detail.id)
     const suppliedFeed =

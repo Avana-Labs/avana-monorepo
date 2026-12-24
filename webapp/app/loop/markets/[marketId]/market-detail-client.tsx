@@ -29,6 +29,8 @@ import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
 import { CollateralBandsSection } from "@/app/components/detail-page/collateral-bands-section"
 import { DetailOracle } from "@/app/components/detail-page/detail-market-insights"
 import { chainName } from "@/app/lib/chains"
+import { useActiveChainExplorerBase } from "@/app/lib/activity/receipt-links"
+import { explorerAddressUrl } from "@/app/lib/detail-page/oracle-view"
 import type { AboutCard } from "@/app/lib/borrow-detail/types"
 
 const RiskSection = dynamic(
@@ -96,6 +98,8 @@ export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetai
   // Key Statistics read the page's own figures: "$3.33M", never "$3.3M" (Josue, 22 Dec).
   const exact = useExactCompact()
   const keyStatistics = React.useMemo(() => buildLoopKeyStatistics(detail, t, exact), [exact, detail, t])
+  const hookUrl = explorerAddressUrl(useActiveChainExplorerBase(), detail.market.hook)
+  const hookRows = keyStatistics.hook.map((row) => (row.id === "hook" && hookUrl ? { ...row, href: hookUrl } : row))
 
   React.useEffect(() => {
     // The detail's market lets the sidebar actions quote before the markets list arrives.
@@ -164,16 +168,15 @@ export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetai
         newsImageLabel={detail.hero.name}
         afterAbout={
           <>
-            {/* One Key Statistics, as on Lend and Borrow (L10): four top-row figures, then the fees and the collateral
-                pool in one card. The debt asset has its own section under it. */}
+            {/* One Key Statistics, as on Lend and Borrow (L10): four top-row figures, then the fees and the pool's
+                hook in one card. The debt asset has its own section under it. */}
             <KeyStatisticsPanel
               testId="loop-key-statistics"
               hero={keyStatistics.hero}
               groups={[
                 { id: "fees", label: t("Fees"), rows: keyStatistics.fees },
-                ...(detail.pool
-                  ? [{ id: "pool", label: t("Collateral pool"), rows: keyStatistics.pool, spare: keyStatistics.poolSpare }]
-                  : []),
+                // What the pool's hook is and does (Josue, 24 Dec); on a chain its name opens the contract.
+                { id: "hook", label: t("Uniswap v4 hook"), rows: hookRows },
               ]}
             />
             {/* The debt in its own section, like the Collateral one under it, its figures drawn big (Josue, 22 Dec 2026):

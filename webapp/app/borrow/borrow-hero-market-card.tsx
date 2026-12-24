@@ -88,7 +88,7 @@ function HeroMarketRowLink({ row, eager }: { row: HeroMarketRow; eager: boolean 
           {row.title}
         </div>
         {/* rtl:11px: at 1024 (three cards) "79.5% أقصى LTV · 28.53% عائد الرسوم" ran ~10px past the card at 12px (T1, 23 Dec). */}
-        <div className="mt-1 flex min-w-0 items-center gap-1 font-data text-[12px] font-medium leading-tight text-muted-foreground rtl:text-[11px]">
+        <div className="mt-1 flex min-w-0 items-center gap-1 font-data text-[12px] leading-tight text-muted-foreground rtl:text-[11px]">
           <span className="shrink-0 tabular-nums">{row.value}</span>
           <span aria-hidden="true">·</span>
           <span className={cn("truncate tabular-nums", row.deltaClassName)} title={row.deltaTitle}>

@@ -1,7 +1,8 @@
 "use client"
 
 import { cn } from "@/lib/utils"
-import type { RiskLevel } from "@/app/lib/borrow-detail"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { riskLevelLabel, type RiskLevel } from "@/app/lib/borrow-detail"
 
 type RiskGaugeProps = {
   /** Score 0..100 (higher = riskier). */
@@ -35,6 +36,7 @@ const LEVEL_STROKE: Record<RiskLevel, string> = {
  * fills those up to `score` with the level color; remaining ticks are muted.
  */
 export function RiskGauge({ score, level, label, size = 220, ticks = 44, className }: RiskGaugeProps) {
+  const { t } = useTranslation()
   const clamped = Number.isFinite(score) ? Math.max(0, Math.min(100, score)) : 0
 
   // SVG coordinate system
@@ -55,7 +57,9 @@ export function RiskGauge({ score, level, label, size = 220, ticks = 44, classNa
   return (
     <figure
       role="img"
-      aria-label={`Risk gauge: ${clamped} out of 100 (${level})`}
+      aria-label={t("Risk gauge: {score} out of 100 ({level})")
+        .replace("{score}", String(clamped))
+        .replace("{level}", t(riskLevelLabel(level)))}
       className={cn("flex flex-col items-center", className)}
       data-risk-score={clamped}
       data-risk-level={level}

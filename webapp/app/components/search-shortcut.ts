@@ -15,7 +15,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return target.isContentEditable || tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT"
 }
 
-/** The Ask AI page keeps Ctrl/Cmd+K for a new chat (ask-ai-page-client.tsx), so the palette leaves it to that page. */
+/** The Ask AI page keeps Ctrl/Cmd+K for a new chat and "/" for its message box, so the palette leaves both to it. */
 function onAskPage(): boolean {
   const path = window.location.pathname
   return path === "/ask" || path.startsWith("/ask/")
@@ -29,7 +29,7 @@ export function isSearchShortcut(event: KeyboardEvent): boolean {
   }
   // Inside another dialog the keys stay that dialog's, and a palette would stack on top of it.
   if (event.target instanceof Element && event.target.closest('[role="dialog"], [role="alertdialog"]')) return false
-  if (event.key === "/") return !event.metaKey && !event.ctrlKey && !isTypingTarget(event.target)
+  if (event.key === "/") return !event.metaKey && !event.ctrlKey && !isTypingTarget(event.target) && !onAskPage()
   if (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey) && !event.shiftKey) return !onAskPage()
   return false
 }

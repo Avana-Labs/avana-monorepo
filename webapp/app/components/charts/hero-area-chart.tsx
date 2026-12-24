@@ -2,6 +2,7 @@
 
 import { CHART_DOT_GRID_CLASS } from "@/app/components/charts/dot-grid"
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { CHART_RANGE_LABELS, getChartTickIndexes } from "./chart-data"
 import { formatChartAxis, formatChartValue } from "./format"
 import { HERO_CHART_FILL_OPACITY, HERO_CHART_TONES } from "./hero-chart-style"
@@ -253,6 +254,7 @@ export function HeroAreaChart({
   footerInset = 0,
   showAxes = true,
 }: HeroAreaChartProps) {
+  const { t } = useTranslation()
   const shellRef = useRef<HTMLDivElement | null>(null)
   const [dimensions, setDimensions] = useState({ width: 1_000, height })
   const [scrub, setScrub] = useState<HeroScrubSample | null>(null)
@@ -354,7 +356,7 @@ export function HeroAreaChart({
       data-testid="hero-area-chart"
     >
       <svg
-        aria-label="Market value trend"
+        aria-label={t("Market value trend")}
         role="img"
         // Left to right in an Arabic page too: an RTL "end" anchor drew the value axis past the right edge and the first
         // date past the left one (23 Dec review). Time runs left to right on every chart.
@@ -421,7 +423,7 @@ export function HeroAreaChart({
                 d={geometry.linePath}
                 fill="none"
                 stroke={color.stroke}
-                strokeWidth="2.5"
+                strokeWidth="1.25"
                 vectorEffect="non-scaling-stroke"
               />
             ) : null}
@@ -455,10 +457,10 @@ export function HeroAreaChart({
               <circle
                 cx={scrub.x}
                 cy={scrub.y}
-                r="5"
+                r="4"
                 fill={color.stroke}
                 stroke="hsl(var(--background))"
-                strokeWidth="2.5"
+                strokeWidth="1.5"
               />
             </>
           ) : lastPoint ? (
@@ -472,10 +474,10 @@ export function HeroAreaChart({
               <circle
                 cx={lastPoint.x}
                 cy={lastPoint.y}
-                r="5.5"
+                r="4"
                 fill={color.stroke}
                 stroke="hsl(var(--background))"
-                strokeWidth="2.5"
+                strokeWidth="1.5"
               />
             </>
           ) : null}
@@ -496,7 +498,7 @@ export function HeroAreaChart({
                     y1={y}
                     y2={y}
                     stroke={stroke}
-                    strokeWidth="1.5"
+                    strokeWidth="1"
                     strokeDasharray="5 4"
                     vectorEffect="non-scaling-stroke"
                   />

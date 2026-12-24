@@ -3,15 +3,14 @@
 /**
  * The distortion wave (Josue, 22 Dec, the first thing he asked for): a click sends a ripple through the page in Avana
  * cyan. The surface bends (an SVG turbulence + displacement filter whose strength swells then settles) while a cyan
- * ring runs out from the click and the send button's light pool rises up the surface with it. It takes the whole page
+ * ring runs out from the click and a light pool rises up the surface with it. It takes the whole page
  * everywhere, desktop included (Josue, 23 Dec; it used to stay in the action's card on desktop). A confirmed
  * transaction runs a thin cyan light once round the screen's edge (`playSuccessGlow`). Light mode gets more cyan than
  * dark, where the same light already shows (Josue, 23 Dec: on white the wave and the edge light barely read). People
  * who turn motion off get a plain short fade.
  *
- * An effect layer only: it never changes a card, a label or a button. The rest light is a pseudo-element
- * (globals.css `.wave-rest`); the press and success lights are pre-blurred gradients that animate only transform and
- * opacity. Self-cleaning: one shared hidden <svg> filter, one pointer-events:none overlay per run, nothing left behind.
+ * An effect layer only: it never changes a card, a label or a button, and a button at rest has no light (Josue, 24 Dec
+ * 2026). The press and success lights are pre-blurred gradients that animate only transform and opacity. Self-cleaning: one shared hidden <svg> filter, one pointer-events:none overlay per run, nothing left behind.
  */
 
 const FILTER_ID = "avana-distortion-wave"
@@ -23,10 +22,6 @@ const SUCCESS_MS = 1400
 /** A confirmed transaction that lands while the press wave still runs (Sandbox) lets the wave settle this long at most. */
 const SUCCESS_WAIT_MS = 700
 const OVERLAY_Z = "2147483000"
-
-/** The send button's still light at rest (globals.css): fades out while its wave runs (`data-wave-lift`). */
-export const WAVE_REST_CLASS = "wave-rest"
-const LIFT_ATTR = "data-wave-lift"
 
 type Origin = { x: number; y: number }
 type Frame = { left: number; top: number; width: number; height: number; radius: string }
@@ -195,7 +190,6 @@ export function playDistortionWave(source?: Element | Origin | null, target?: HT
   if (typeof window === "undefined" || typeof document === "undefined") return Promise.resolve()
   if (running) return running
   const surface = target ?? (document.querySelector("main") as HTMLElement | null) ?? document.body
-  const lifted = source instanceof Element ? source : null
   const origin = originOf(source)
   const box = frameOf(target)
   const x = origin.x - box.left
@@ -227,7 +221,6 @@ export function playDistortionWave(source?: Element | Origin | null, target?: HT
   const holder = overlayHolder(box)
   risingPool(holder, x, y, box, DURATION_MS)
   ring(holder, x, y, box, DURATION_MS)
-  lifted?.setAttribute(LIFT_ATTR, "")
   const previousFilter = surface.style.filter
   if (filter) surface.style.filter = `url(#${FILTER_ID})`
 
@@ -263,7 +256,6 @@ export function playDistortionWave(source?: Element | Origin | null, target?: HT
       surface.style.filter = previousFilter
       filter?.displacement.setAttribute("scale", "0")
       holder.remove()
-      lifted?.removeAttribute(LIFT_ATTR)
       if (running === run) running = null
       resolve()
     })

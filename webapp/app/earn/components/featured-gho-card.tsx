@@ -38,7 +38,7 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
   const supplied =
     shown.suppliedTokens !== undefined && shown.unitPriceUsd !== undefined
       ? shownSuppliedUsd(
-          { totalSupplied: shown.suppliedTokens, totalSuppliedUsd: shown.suppliedUsd, assetPriceUsd: shown.unitPriceUsd },
+          { totalSupplied: shown.suppliedTokens, totalSuppliedUsd: shown.suppliedUsd, assetPriceUsd: shown.unitPriceUsd, usdTotals: shown.usdTotals },
           priceFor("GHO") ?? shown.unitPriceUsd,
         )
       : shown.suppliedUsd
@@ -54,8 +54,8 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
     >
       {/* The card's art: someone saving GHO in a piggy bank. The whole scene beside the text on wide screens, a
           cropped banner above it on narrow ones. */}
-      <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-2/3 md:w-1/2">
-        <div className="absolute inset-0 bg-gradient-to-l from-[#2EBA4A]/15 via-[#2EBA4A]/5 to-transparent" />
+      <div aria-hidden className="pointer-events-none absolute inset-y-0 end-0 w-2/3 md:w-1/2">
+        <div className="absolute inset-0 bg-gradient-to-l rtl:bg-gradient-to-r from-[#2EBA4A]/15 via-[#2EBA4A]/5 to-transparent" />
       </div>
       <Image
         src="/illustrations/gho-savings.svg"
@@ -65,7 +65,7 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
         height={232}
         unoptimized
         loading="eager"
-        className="pointer-events-none absolute inset-y-0 right-0 hidden h-full w-auto lg:block"
+        className="pointer-events-none absolute inset-y-0 end-0 hidden h-full w-auto lg:block"
         data-testid="lend-featured-gho-art"
       />
       <Image

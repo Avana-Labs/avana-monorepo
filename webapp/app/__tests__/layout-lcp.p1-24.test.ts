@@ -55,9 +55,9 @@ describe("root layout LCP", () => {
     expect(tailwind.theme.extend.fontWeight).toMatchObject({
       light: "360",
       normal: "360",
-      medium: "450",
-      semibold: "520",
-      bold: "620",
+      medium: "420",
+      semibold: "480",
+      bold: "540",
     })
   })
 })

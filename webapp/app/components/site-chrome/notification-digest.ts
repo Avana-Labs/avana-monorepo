@@ -41,6 +41,7 @@ export const POSITION_ALERT_PRESETS = [
   { below: 2, label: "Safe" },
   { below: 1.5, label: "Balanced" },
   { below: 1.25, label: "Tight" },
+  { below: 1.1, label: "Risky" },
 ] as const
 
 /** The same day parts as the Portfolio headline (the visitor's own clock), so the two never disagree. */

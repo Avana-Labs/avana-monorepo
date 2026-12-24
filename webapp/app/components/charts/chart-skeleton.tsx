@@ -25,7 +25,7 @@ export function ChartSkeleton({ className }: { className?: string }) {
           d={WAVE}
           fill="none"
           stroke="currentColor"
-          strokeWidth="3"
+          strokeWidth="1.25"
           vectorEffect="non-scaling-stroke"
           strokeLinecap="round"
         />

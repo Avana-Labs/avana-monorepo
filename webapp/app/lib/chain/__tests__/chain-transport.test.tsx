@@ -115,3 +115,21 @@ it("costs the relay nothing with 10,000 tabs reading", async () => {
   // Every read was answered by the public node (one process batches what separate browsers would send apart).
   expect(sent.flatMap((entry) => entry.slice("node:".length).split("+"))).toHaveLength(20_000)
 }, 60_000)
+
+// Sepolia's public node answers null for transactions it does not know, and that null used to be the final answer.
+it("asks the relay when the public node answers null for a transaction or a receipt", async () => {
+  node = () => ({ result: null })
+  const reads = await client()
+  const hash = `0x${"1".repeat(64)}` as const
+  expect(await reads.request({ method: "eth_getTransactionByHash", params: [hash] })).toBe("0x9")
+  expect(await reads.request({ method: "eth_getTransactionReceipt", params: [hash] })).toBe("0x9")
+  // A null for anything else is an answer.
+  expect(await reads.request({ method: "eth_getBlockByNumber", params: ["0x1", false] })).toBeNull()
+  expect(sent).toEqual([
+    "node:eth_getTransactionByHash",
+    "relay:eth_getTransactionByHash",
+    "node:eth_getTransactionReceipt",
+    "relay:eth_getTransactionReceipt",
+    "node:eth_getBlockByNumber",
+  ])
+})

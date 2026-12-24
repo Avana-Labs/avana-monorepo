@@ -324,7 +324,7 @@ export function StatsGridPlaceholder({
             <TextBar flush className="h-[1em] w-16" />
           </div>
           {index === premiumAt ? (
-            <div className="mt-1 font-data text-[13px] tabular-nums">
+            <div className="mt-1 font-data text-[13px] tabular-nums rtl:text-right">
               <TextBar className="h-[0.85em] w-20" />
             </div>
           ) : null}

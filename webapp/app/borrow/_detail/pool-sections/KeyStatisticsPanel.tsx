@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
+import { ArrowUpRight } from "@/app/components/icons"
 import { resolveBorrowDetailMetricHelp } from "@/app/lib/borrow-detail/metric-help"
 import { serverCompactUsd } from "@/app/lib/currency/format"
 import { useCurrency } from "@/app/lib/currency/use-currency"
@@ -25,6 +26,8 @@ export type KeyStat = {
   translateValue?: boolean
   /** A rate's green "+X%" under it: what the collateral risk premium adds, as QuickStatsGrid shows it. */
   riskPremiumLabel?: string
+  /** The value opens this page in a new tab (a contract on its explorer). */
+  href?: string
 }
 
 export type KeyStatGroup = {
@@ -88,7 +91,7 @@ export function KeyStatsHeroRow({ stats }: { stats: readonly KeyStat[] }) {
             </div>
             <div className={cn("mt-2 text-foreground", STAT_VALUE_CLASS, statValueSizeClass(value))}>{value}</div>
             {stat.riskPremiumLabel ? (
-              <div className="mt-1 font-data text-[13px] tabular-nums text-success" data-testid="risk-premium-label">
+              <div className="mt-1 font-data text-[13px] tabular-nums text-success rtl:text-right" data-testid="risk-premium-label">
                 {stat.riskPremiumLabel}
               </div>
             ) : null}
@@ -136,7 +139,22 @@ export function KeyStatsCard({ groups }: { groups: readonly KeyStatGroup[] }) {
                     {tooltip ? <ActionMetricHelp text={tooltip} topic={stat.label} /> : null}
                   </dt>
                   <dd className={cn("shrink-0 text-right", LIST_TEXT_NUMERIC_CLASS)}>
-                    {stat.translateValue ? t(stat.value) : serverCompactUsd(stat.value, ctx)}
+                    {stat.href ? (
+                      <a
+                        href={stat.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`${t("View on explorer")} ${stat.value}`}
+                        className="tap-area relative inline-flex items-center gap-1 [--tap-min:28px] hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {stat.value}
+                        <ArrowUpRight className="size-3.5 text-muted-foreground" aria-hidden />
+                      </a>
+                    ) : stat.translateValue ? (
+                      t(stat.value)
+                    ) : (
+                      serverCompactUsd(stat.value, ctx)
+                    )}
                   </dd>
                 </div>
               )

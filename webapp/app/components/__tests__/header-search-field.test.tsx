@@ -92,13 +92,13 @@ describe("desktop header search field", () => {
     expect(screen.getAllByRole("dialog")).toHaveLength(1)
   })
 
-  it("leaves Ctrl/Cmd+K to the Ask AI page, where it starts a new chat", async () => {
+  it("leaves Ctrl/Cmd+K and / to the Ask AI page, where they start a new chat and focus its box", () => {
     window.history.replaceState({}, "", "/ask")
     render(<SearchCommand tone="header" />)
     fireEvent.keyDown(document.body, { key: "k", ctrlKey: true })
     expect(screen.queryByRole("dialog")).toBeNull()
     fireEvent.keyDown(document.body, { key: "/" })
-    expect(await screen.findByRole("dialog", { name: "Explore Avana" })).toBeInTheDocument()
+    expect(screen.queryByRole("dialog")).toBeNull()
   })
 
   it("ignores / typed in a field", () => {

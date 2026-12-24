@@ -86,7 +86,9 @@ export function formatChartValue(format: ChartValueFormat, value: number): strin
       const active = toActive(value)
       const { symbol, zeroDecimal } = getActiveCurrency()
       // A currency without cents shows none (S7-98: "Rp1,234,567.00"); a unit price keeps them.
-      const digits = zeroDecimal && format !== "price" ? 0 : 2
+      // A price under a cent keeps its first three figures ("$0.00000812"): with two decimals every point read "$0.00".
+      const small = format === "price" && active !== 0 && Math.abs(active) < 0.01 ? Math.min(12, 2 - Math.floor(Math.log10(Math.abs(active)))) : null
+      const digits = small ?? (zeroDecimal && format !== "price" ? 0 : 2)
       const body = formatNumber(Math.abs(active), { minimumFractionDigits: digits, maximumFractionDigits: digits })
       return `${signOf(active, body)}${symbol}${body}`
     }

@@ -1,6 +1,5 @@
 "use client"
 
-import dynamic from "next/dynamic"
 import { usePathname } from "next/navigation"
 import { lazy, type ReactNode } from "react"
 import {
@@ -20,8 +19,8 @@ import { shouldUseOpenGateSession } from "@/app/lib/test-mode"
 const ProductSessionRuntime = lazy(() =>
   loadProductSessionRuntime().then((mod) => ({ default: mod.ProductSessionRuntime })),
 )
-const PublicMarketPrices = dynamic(() =>
-  import("@/app/components/public-market-prices").then((mod) => mod.PublicMarketPrices),
+const PublicMarketPrices = lazy(() =>
+  import("@/app/components/public-market-prices").then((mod) => ({ default: mod.PublicMarketPrices })),
 )
 
 // `/activity`: the receipt page reads the Sandbox engine and the swap session in Sandbox.

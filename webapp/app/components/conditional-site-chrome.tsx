@@ -74,9 +74,9 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
       <NetworkSwitchBanner />
       <CriticalMomentBanner />
       {/* In the flow under the header, so the Sandbox / testnet notice never covers page content. An action page's
-          full-screen flow on phones (and Ask AI) has its own header, which the strip would sit above: it shows from lg
+          full-screen flow on phones (Swap too, and Ask AI) has its own header, which the strip would sit above: it shows from lg
           only, and Ask AI draws it under its own phone header. */}
-      <NetworkNoticeSlot fullScreenFlow={pathname.startsWith("/actions/") || pathname.startsWith("/ask")} />
+      <NetworkNoticeSlot fullScreenFlow={pathname.startsWith("/actions/") || pathname === "/swap" || pathname.startsWith("/ask")} />
       <div
         key={treeKey}
         className={cn(

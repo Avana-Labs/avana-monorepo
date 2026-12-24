@@ -68,7 +68,7 @@ export function hasActionIcon(label: string): boolean {
 
 /** Renders the directional icon for an action label, or nothing if unmapped.
  * Sizing/color come from the parent Button (`[&_svg]:size-3.5`, text color). */
-export function ActionIcon({ label, className }: { label: string; className?: string }) {
+export function ActionIcon({ label, className, strokeWidth = 2.1 }: { label: string; className?: string; strokeWidth?: number }) {
   const Icon = actionIconFor(label)
-  return Icon ? <Icon className={className} strokeWidth={2.1} aria-hidden="true" /> : null
+  return Icon ? <Icon className={className} strokeWidth={strokeWidth} aria-hidden="true" /> : null
 }

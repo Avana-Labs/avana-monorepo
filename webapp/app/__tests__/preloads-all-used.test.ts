@@ -11,8 +11,16 @@ import { resolve } from "node:path"
 const source = (path: string) => readFileSync(resolve(__dirname, "..", path), "utf8")
 
 describe("every preload the server writes is used", () => {
-  it("the page contents and the chain session tree load through React.lazy, not a server-rendered next/dynamic", () => {
-    for (const path of ["portfolio-2/portfolio-2-content.tsx", "activity/activity-page-content.tsx", "components/avana-session-providers.tsx"]) {
+  it("server-rendered split components load through React.lazy, not a server-rendered next/dynamic", () => {
+    for (const path of [
+      "portfolio-2/portfolio-2-content.tsx",
+      "activity/activity-page-content.tsx",
+      "components/avana-session-providers.tsx",
+      "components/product-runtime-providers.tsx",
+      "components/onboarding/onboarding-gate.tsx",
+      "components/action-page/action-page-client.tsx",
+      "umbrella/sandbox-umbrella-boundary.tsx",
+    ]) {
       const file = source(path)
       expect(file, path).not.toMatch(/from "next\/dynamic"/)
       expect(file, path).toMatch(/\blazy\(/)

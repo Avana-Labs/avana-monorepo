@@ -98,7 +98,7 @@ function StatsGrid({ stats, columns = 3 }: { stats: QuickStatLike[]; columns?: 3
               {stat.translateValue ? t(stat.value) : serverCompactUsd(stat.value, ctx)}
             </div>
             {stat.riskPremiumLabel ? (
-              <div className="mt-1 font-data text-[13px] tabular-nums text-success" data-testid="risk-premium-label">
+              <div className="mt-1 font-data text-[13px] tabular-nums text-success rtl:text-right" data-testid="risk-premium-label">
                 {stat.riskPremiumLabel}
               </div>
             ) : null}

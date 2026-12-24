@@ -173,6 +173,7 @@ export function rowTokenAmounts(
     AssetRow,
     | "symbol"
     | "unitPriceUsd"
+    | "usdTotals"
     | "totalDepositsLabel"
     | "totalDepositsPrimary"
     | "totalDepositsValue"
@@ -196,7 +197,7 @@ export function rowTokenAmounts(
     shownPriceUsd !== row.unitPriceUsd
   if (!repriced) return { deposits, available }
   // The chain's token amounts, valued at the shown price: the detail page's figure (23 Dec: list $898.3K, page $896.63K).
-  if (Number.isFinite(row.totalDepositsTokens) && Number.isFinite(row.availableLiquidityTokens)) {
+  if (!row.usdTotals && Number.isFinite(row.totalDepositsTokens) && Number.isFinite(row.availableLiquidityTokens)) {
     return {
       deposits,
       available,
@@ -251,7 +252,7 @@ function AssetRowView({
   // The green "+X%" under the APY: the part of it borrowers' collateral risk premiums pay (hidden at none).
   const premiumLabel = riskPremiumLabel(row.riskPremiumApyPct)
   const premium = premiumLabel ? (
-    <div className={cn(TABLE_CELL_SECONDARY_UNCOLORED, "tabular-nums text-success")} data-testid="risk-premium-label">
+    <div className={cn(TABLE_CELL_SECONDARY_UNCOLORED, "tabular-nums text-success rtl:text-right")} data-testid="risk-premium-label">
       {premiumLabel}
     </div>
   ) : null
@@ -424,12 +425,12 @@ function lendRowMenu(
 const LEND_LAYOUTS = fittedTableLayouts(
   {
     index: { kind: "index", phonePx: 28 },
-    asset: { kind: "identityMarket" },
-    wallet: { kind: "metric", from: "xl" },
-    apy: { kind: "rate", phonePx: 116 },
-    deposits: { kind: "amount", from: "sm" },
-    utilization: { kind: "ring", from: "lg" },
-    available: { kind: "amount", from: "lg" },
+    asset: { kind: "identityMarket", contentPx: 221 },
+    wallet: { kind: "metric", from: "xl", contentPx: 122 },
+    apy: { kind: "rate", phonePx: 116, contentPx: 76 },
+    deposits: { kind: "amount", from: "sm", contentPx: 140 },
+    utilization: { kind: "ring", from: "lg", contentPx: 104 },
+    available: { kind: "amount", from: "lg", contentPx: 133 },
     action: { kind: "actionMore", from: "md" },
   },
   // Wallet balance shows only to a connected wallet; a guest's table shares its room among the rest.
@@ -527,7 +528,7 @@ function AssetSection({
 
       <DesktopTableSurface className="!rounded-none">
         {/* One set of column positions for every group's table (23 Dec QA: APY at 681/714/674/689px at 1920). */}
-        <ScrollableTable layout={layout} gapGroup="earn-assets">
+        <ScrollableTable layout={layout}>
           <thead>
             <tr className={TABLE_HEADER_ROW}>
               <th className={cn(TABLE_HEADER_CELL, "pl-6 pr-3", TABLE_PHONE_INDEX_CELL, LEND_TABLE_LAYOUT.header.index)}>

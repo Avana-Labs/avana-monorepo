@@ -70,7 +70,7 @@ function buildHeroCards(
       value: `${formatLtvPct(pool.ltv)} ${labels.maxLtv}`,
       delta: `${formatApy(averageApr(pool))} ${labels.feeApr}`,
       deltaTitle: labels.feeAprTitle,
-      deltaClassName: "text-apy-positive",
+      deltaClassName: "text-foreground",
     }))
 
   // Hand-curated Explore carousel: these exact markets, in this order, two per card.

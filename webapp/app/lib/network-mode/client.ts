@@ -1,6 +1,6 @@
 "use client"
 
-import { createContext, createElement, useContext, useEffect, useLayoutEffect, useSyncExternalStore, type ReactNode } from "react"
+import { createContext, createElement, useContext, useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react"
 import {
   isNetworkModeDeployed,
   isNetworkModeRolloutEnabled,
@@ -89,6 +89,16 @@ export function currentNetworkMode(): NetworkModeId | null {
 
 export function isSandboxPage(): boolean {
   return currentNetworkMode() === "sandbox"
+}
+
+/**
+ * `isSandboxPage` as it was when the component mounted, for a hook that branches on it. During a switch the outgoing
+ * tree can render once more after `<html data-network-mode>` has changed: reading the page then took the other branch,
+ * so React saw the hooks change order and the session crashed on its way out (24 Dec).
+ */
+export function useSandboxPage(): boolean {
+  const [sandbox] = useState(isSandboxPage)
+  return sandbox
 }
 
 /**

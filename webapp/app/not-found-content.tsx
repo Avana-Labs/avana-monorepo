@@ -10,15 +10,15 @@ export function NotFoundContent() {
     <main className="flex min-h-[calc(100vh-5rem)] items-center bg-background px-6 py-16 text-foreground sm:px-8 sm:py-20">
       <section className="mx-auto w-full max-w-[760px]">
         <div className="py-14 text-center sm:py-18">
-          <p className="mt-5 text-[4.5rem] font-semibold leading-none tracking-[-0.06em] text-brand-readable sm:text-[5.75rem]">
+          <p className="text-[13px] leading-5 text-muted-foreground">
             404
           </p>
 
-          <h1 className="mx-auto mt-6 max-w-[620px] text-[1.05rem] font-semibold leading-7 tracking-[-0.02em] text-foreground">
+          <h1 className="mx-auto mt-2 max-w-[620px] text-[1.05rem] font-semibold leading-7 tracking-[-0.02em] text-foreground">
             {t("This page isn't available.")}
           </h1>
 
-          <p className="mx-auto mt-5 max-w-[440px] text-[1rem] leading-7 text-muted-foreground sm:text-[1.05rem]">
+          <p className="mx-auto mt-2 max-w-[440px] text-[14px] leading-6 text-muted-foreground">
             {t("The address may be wrong or the page may have moved.")}
           </p>
 

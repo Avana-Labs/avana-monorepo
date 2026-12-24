@@ -6,6 +6,7 @@ import {
   APP_SETTINGS_STORAGE_KEY,
   DEFAULT_APP_SETTINGS,
   getAppSettings,
+  HEALTH_FACTOR_ALERT_OPTIONS,
   resetAppSettingsForTests,
 } from "@/app/lib/settings/app-settings"
 import {
@@ -15,7 +16,7 @@ import {
   type FeedAlerts,
   type FeedRecords,
 } from "@sandbox/app/lib/sandbox-engine/wallet/notifications"
-import { alertLevelOf, hf, itemCopy, summaryLine, watchItems, type Digest, type DigestItem } from "../notification-digest"
+import { alertLevelOf, hf, itemCopy, POSITION_ALERT_PRESETS, summaryLine, watchItems, type Digest, type DigestItem } from "../notification-digest"
 import { resetSandboxPositionAlertsForTests, setSandboxPositionAlert, useSandboxAlertArgs } from "../use-notification-feed"
 
 vi.mock("@/app/lib/network-mode/client", () => ({ useIsSandbox: () => true }))
@@ -183,5 +184,11 @@ describe("a fresh wallet names one alert level: Summary, rows, Settings and the 
     expect(hf(alertLevelOf(crv, 1.5))).toBe("2.00")
     expect(summaryLine(d, t, { ...f, alertBelow: 1.5 })).toContain("under your 2.00 alert")
     expect(buildFeed(records(1.8), NOW, sent).some((item) => item.kind === "health")).toBe(true)
+  })
+})
+
+describe("every alert level Settings offers", () => {
+  it("has its chip in Things to watch, 1.10 included", () => {
+    expect(POSITION_ALERT_PRESETS.map((preset) => preset.below).sort()).toEqual([...HEALTH_FACTOR_ALERT_OPTIONS].sort())
   })
 })

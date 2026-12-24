@@ -29,6 +29,9 @@ const PUBLIC_NODE_TIMEOUT_MS = 4_000
 const PUBLIC_NODE_COOLDOWN_MS = 30_000
 const coolingUntil = new Map<string, number>()
 
+/** Reads a public node answers null for a transaction it has not seen or no longer keeps: the relay may know it. */
+const NULL_WHEN_UNSEEN = new Set(["eth_getTransactionByHash", "eth_getTransactionReceipt"])
+
 /** A public node's transport, skipped for a while after it is down, slow or over its limit. */
 function publicNode(url: string): Transport {
   const direct = http(url, { batch: { wait: READ_BATCH_WAIT_MS, batchSize: 40 }, timeout: PUBLIC_NODE_TIMEOUT_MS, retryCount: 0 })
@@ -39,7 +42,12 @@ function publicNode(url: string): Transport {
       request: (async (args: never, requestOptions: never) => {
         if ((coolingUntil.get(url) ?? 0) > Date.now()) throw new Error("Public node cooling down")
         try {
-          return await transport.request(args, requestOptions)
+          const answer: unknown = await transport.request(args, requestOptions)
+          // `fallback` takes any answer as final, so a null is thrown to ask the next node (24 Dec: "Can't load").
+          if (answer == null && NULL_WHEN_UNSEEN.has((args as { method: string }).method)) {
+            throw new Error("Public node does not know the transaction")
+          }
+          return answer
         } catch (error) {
           // Only a node that did not serve the request rests: a refused call (a revert, an old block) is an answer.
           const { name, code } = error as { name?: string; code?: number }

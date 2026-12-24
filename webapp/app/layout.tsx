@@ -140,9 +140,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       lang={LANGUAGE_HTML_LANG[initialLanguage]}
       dir={isRtlLanguage(initialLanguage) ? "rtl" : undefined}
       data-network-mode={networkMode ?? undefined}
+      // The app has its own 14 languages: a browser's auto-translate rewrites the text before React hydrates it.
+      translate="no"
       suppressHydrationWarning
     >
       <head>
+        <meta name="google" content="notranslate" />
         {/* The body font (lib/fonts/diatype.ts): preloaded from its fixed public address and declared
             inline, so it never waits on, or loses, a separately served CSS chunk. */}
         <DiatypePreload />

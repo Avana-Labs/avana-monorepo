@@ -416,7 +416,7 @@
 @layer base {
   /* Body font: the Diatype variable font (preloaded, display: block; see layout.tsx) on every
      screen, 1x, Retina and phones alike (F1). Weights go through font-weight on its 100-900 axis:
-     body text 360, and tailwind.config.js maps font-medium 450, font-semibold 520, font-bold 620, so
+     body text 360, and tailwind.config.js maps font-medium 420, font-semibold 480, font-bold 540, so
      headings, active tabs and button labels styled heavier keep a visible step above body text. */
   :root {
     --font-body: var(--font-diatype-variable);
@@ -1631,61 +1631,6 @@ body:has([data-search-dialog][data-state="open"]) [data-site-header] {
 }
 
 /*
- * The send button's rest light (lib/motion/distortion-wave.ts `WAVE_REST_CLASS`): a still, faint pool of Avana cyan
- * behind it, pre-blurred in its gradient. On a phone it glows from the pinned bottom bar; on desktop inside the card.
- * It fades out while the button's wave lifts it up the surface (`data-wave-lift`), and back in when the button is
- * ready again (a rejected wallet request).
- */
-.wave-rest {
-  position: relative;
-  isolation: isolate;
-}
-
-.wave-rest::after {
-  content: "";
-  position: absolute;
-  inset: -110% -8% -55%;
-  z-index: -1;
-  pointer-events: none;
-  background: radial-gradient(
-    ellipse closest-side,
-    hsl(var(--brand) / 0.19),
-    hsl(var(--brand) / 0.08) 45%,
-    hsl(var(--brand) / 0.025) 75%,
-    transparent
-  );
-  animation: wave-rest-in 500ms ease-out backwards;
-  transition: opacity 260ms ease-out;
-}
-
-.dark .wave-rest::after {
-  background: radial-gradient(
-    ellipse closest-side,
-    hsl(var(--brand) / 0.3),
-    hsl(var(--brand) / 0.12) 45%,
-    hsl(var(--brand) / 0.035) 75%,
-    transparent
-  );
-}
-
-.wave-rest[data-wave-lift]::after {
-  opacity: 0;
-}
-
-@keyframes wave-rest-in {
-  from {
-    opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .wave-rest::after {
-    animation: none;
-    transition: none;
-  }
-}
-
-/*
  * Border beam: a soft light in Avana's cyan that runs round a box while it works (Ask AI's box while it answers, a
  * main button while the wallet confirms). Set data-beam="on" to run it; the box keeps its own radius.
  */
@@ -1811,7 +1756,7 @@ body:has([data-search-dialog][data-state="open"]) [data-site-header] {
   font-family: inherit;
   font-size: 0.75rem;
   /* F1: the semibold tier of the Diatype weight axis (520), not a weight outside the tiers. */
-  font-weight: 520;
+  font-weight: 480;
   line-height: 1;
   letter-spacing: 0.04em;
   text-transform: uppercase;

@@ -91,7 +91,7 @@ describe("NotificationsPanel", () => {
     expect(within(rows[3]!).getByText("You already hold the collateral for this loop.")).toBeTruthy()
     expect(within(rows[3]!).getByRole("link", { name: "View loop" }).getAttribute("href")).toBe("/loop/usdc-gho")
     fireEvent.click(within(rows[0]!).getByRole("button", { name: "Alert me below" }))
-    expect(within(rows[0]!).getAllByRole("radio")).toHaveLength(3)
+    expect(within(rows[0]!).getAllByRole("radio")).toHaveLength(4)
   })
 
   it("opens blank, never on Loading…, in the moment before the digest arrives", () => {

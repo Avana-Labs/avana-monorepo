@@ -128,7 +128,7 @@ function FeaturedLoopCard({
       }}
       className={cn(
         HIGHLIGHT_CARD_CLASS,
-        "h-[176px]",
+        "h-[176px] rtl:[direction:rtl]",
         layout === "grid" ? "w-full min-w-0" : "w-[var(--whole-card-w,min(372px,calc(100vw-2rem)))] snap-start",
       )}
     >
@@ -136,7 +136,7 @@ function FeaturedLoopCard({
         <div className="flex min-w-0 items-center gap-3">
           <span className="flex shrink-0 items-center">
               <TokenIcon symbol={market.token0Symbol} size="lg" eager={eager} />
-              <TokenIcon symbol={market.token1Symbol} size="lg" eager={eager} className="-ml-3" />
+              <TokenIcon symbol={market.token1Symbol} size="lg" eager={eager} className="-ms-3" />
           </span>
           <div className="min-w-0">
               <div className="truncate text-[16px] font-normal tracking-normal">{market.pairLabel}</div>
