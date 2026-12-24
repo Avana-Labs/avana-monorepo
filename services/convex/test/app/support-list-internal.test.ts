@@ -1,6 +1,7 @@
 // @vitest-environment edge-runtime
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
+import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test"
 import { convexTest } from "convex-test"
 import { describe, expect, test } from "vitest"
 import schema from "../../convex/schema"
@@ -20,6 +21,7 @@ describe("listRecentSupportRequests is internal-only", () => {
 
   test("internal triage view returns rows via the internal reference", async () => {
     const t = convexTest(schema, modules)
+    registerRateLimiter(t)
     const asUser = t.withIdentity({ subject: "0xAbC0000000000000000000000000000000000001" })
     await asUser.mutation(api.support.submitSupportRequest, {
       category: "account",

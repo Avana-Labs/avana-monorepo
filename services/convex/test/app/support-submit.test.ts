@@ -7,7 +7,7 @@
 import { register as registerAgent } from "@convex-dev/agent/test"
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test"
 import { convexTest } from "convex-test"
-import { afterEach, describe, expect, test, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { api, internal } from "../../convex/_generated/api"
 import schema from "../../convex/schema"
 import {
@@ -43,21 +43,16 @@ async function rows(t: ReturnType<typeof harness>) {
   return await t.query(internal.support.listRecentSupportRequests, {})
 }
 
-/** Rows as earlier submissions would have left them, `ageMs` ago. */
-async function seed(t: ReturnType<typeof harness>, count: number, ageMs: number, wallet?: string) {
-  await t.run(async (ctx) => {
-    for (let i = 0; i < count; i++) {
-      await ctx.db.insert("supportRequests", {
-        wallet,
-        category: "account",
-        topic: "login",
-        message: `earlier request ${i}`,
-        status: "new",
-        createdAt: Date.now() - ageMs,
-      })
-    }
-  })
+/** `count` requests sent now, by `sender`. */
+async function send(sender: Pick<ReturnType<typeof harness>, "mutation">, count: number, body = request()) {
+  for (let i = 0; i < count; i++) await sender.mutation(api.support.submitSupportRequest, body)
 }
+
+const walletOf = (n: number) => ({ subject: `0x${n.toString(16).padStart(40, "0")}` })
+
+/** The hour of a cap stands still while a test fills it. */
+beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"] }))
+afterEach(() => void vi.useRealTimers())
 
 describe("submitSupportRequest: who the request is recorded under", () => {
   test("records a signed-in sender under the wallet from ctx.auth, in its stored form", async () => {
@@ -149,8 +144,9 @@ describe("submitSupportRequest: hourly caps", () => {
   test("caps each wallet per hour; requests older than an hour do not count", async () => {
     const t = harness()
     const asUser = t.withIdentity({ subject: WALLET })
-    await seed(t, MAX_REQUESTS_PER_HOUR, HOUR_MS + 1_000, WALLET.toLowerCase())
-    await seed(t, MAX_REQUESTS_PER_HOUR - 1, 60_000, WALLET.toLowerCase())
+    await send(asUser, MAX_REQUESTS_PER_HOUR)
+    vi.setSystemTime(Date.now() + HOUR_MS + 1_000)
+    await send(asUser, MAX_REQUESTS_PER_HOUR - 1)
 
     await asUser.mutation(api.support.submitSupportRequest, request())
     await expect(asUser.mutation(api.support.submitSupportRequest, request())).rejects.toThrow(/RATE_LIMITED/)
@@ -163,8 +159,9 @@ describe("submitSupportRequest: hourly caps", () => {
 
   test("caps senders without a wallet together; a full shared cap leaves wallets free to send", async () => {
     const t = harness()
-    await seed(t, MAX_ANONYMOUS_REQUESTS_PER_HOUR, HOUR_MS + 1_000)
-    await seed(t, MAX_ANONYMOUS_REQUESTS_PER_HOUR - 1, 60_000)
+    await send(t, MAX_ANONYMOUS_REQUESTS_PER_HOUR)
+    vi.setSystemTime(Date.now() + HOUR_MS + 1_000)
+    await send(t, MAX_ANONYMOUS_REQUESTS_PER_HOUR - 1)
 
     await t.mutation(api.support.submitSupportRequest, request())
     await expect(t.mutation(api.support.submitSupportRequest, request())).rejects.toThrow(/RATE_LIMITED/)
@@ -206,7 +203,7 @@ describe("submitSupportRequest: visitors without a wallet", () => {
   test("calls that name no visitor cannot use up the visitors' shared cap", async () => {
     vi.stubEnv("CONVEX_RATE_LIMIT_SECRET", SECRET)
     const t = harness()
-    await seed(t, MAX_ANONYMOUS_REQUESTS_PER_HOUR, 60_000)
+    await send(t, MAX_ANONYMOUS_REQUESTS_PER_HOUR)
     await expect(t.mutation(api.support.submitSupportRequest, request())).rejects.toThrow(/RATE_LIMITED/)
     await t.mutation(api.support.submitSupportRequest, from("203.0.113.7"))
   })
@@ -214,18 +211,7 @@ describe("submitSupportRequest: visitors without a wallet", () => {
   test("the shared cap still bounds all named visitors together", async () => {
     vi.stubEnv("CONVEX_RATE_LIMIT_SECRET", SECRET)
     const t = harness()
-    await t.run(async (ctx) => {
-      for (let i = 0; i < MAX_ANONYMOUS_REQUESTS_PER_HOUR; i++) {
-        await ctx.db.insert("supportRequests", {
-          category: "account",
-          topic: "login",
-          message: `visitor request ${i}`,
-          status: "new",
-          visitorHash: `visitor-${i}`,
-          createdAt: Date.now() - 60_000,
-        })
-      }
-    })
+    for (let i = 0; i < MAX_ANONYMOUS_REQUESTS_PER_HOUR; i++) await send(t, 1, from(`198.51.100.${i}`))
     await expect(t.mutation(api.support.submitSupportRequest, from("203.0.113.7"))).rejects.toThrow(/RATE_LIMITED/)
   })
 
@@ -240,18 +226,7 @@ describe("submitSupportRequest: visitors without a wallet", () => {
 
 test("past the cap signed-in wallets share, each wallet's first request of the hour is kept and its next refused", async () => {
   const t = harness()
-  await t.run(async (ctx) => {
-    for (let i = 0; i < MAX_SIGNED_IN_REQUESTS_PER_HOUR; i++) {
-      await ctx.db.insert("supportRequests", {
-        wallet: `0x${i.toString(16).padStart(40, "0")}`,
-        category: "account",
-        topic: "login",
-        message: `request ${i}`,
-        status: "new",
-        createdAt: Date.now() - 1_000,
-      })
-    }
-  })
+  for (let i = 0; i < MAX_SIGNED_IN_REQUESTS_PER_HOUR; i++) await send(t.withIdentity(walletOf(i + 1)), 1)
   const wallet = t.withIdentity({ subject: WALLET })
   await wallet.mutation(api.support.submitSupportRequest, request())
   await expect(wallet.mutation(api.support.submitSupportRequest, request())).rejects.toThrow()
