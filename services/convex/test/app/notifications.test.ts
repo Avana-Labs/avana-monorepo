@@ -6,10 +6,12 @@
 // step), plus the referral leaderboard, the rewards history and the Ask AI turn choices.
 
 import { convexTest } from "convex-test"
+import { getAddress } from "viem"
 import { afterEach, describe, expect, test, vi } from "vitest"
 import { fixtureHubAsset } from "@avana/services-common/fixtures"
 import { api, internal } from "../../convex/_generated/api"
 import schema from "../../convex/schema"
+import { shortWallet } from "../../convex/lib/format"
 import { nextHealthState, rateMoved } from "../../convex/alerts"
 import { AAVE_MODEL_TOOLS } from "../../convex/lib/askAI/aaveRouting"
 import { applyAskAITurnPreferences, routeAskAITurn } from "../../convex/lib/askAI/domainGate"
@@ -310,8 +312,8 @@ describe("referral leaderboard and rewards history", () => {
     })
     const board = await t.withIdentity({ subject: WALLET }).query(api.wallet.referrals.leaderboard, { wallet: WALLET })
     expect(board.rows).toEqual([
-      { rank: 1, owner: OTHER, invited: 1, active: 1 },
-      { rank: 2, owner: WALLET, invited: 2, active: 0 },
+      { rank: 1, owner: shortWallet(getAddress(OTHER)), invited: 1, active: 1 },
+      { rank: 2, owner: shortWallet(getAddress(WALLET)), invited: 2, active: 0 },
     ])
     expect(board.me).toEqual({ rank: 2, invited: 2, active: 0 })
     expect((await t.query(api.wallet.referrals.leaderboard, { wallet: WALLET })).me).toBeNull()
@@ -333,7 +335,7 @@ describe("referral leaderboard and rewards history", () => {
     const seen: unknown[] = []
     let cursor: string | null = null
     for (;;) {
-      const page: { page: { kind: string; at: number }[]; isDone: boolean; continueCursor: string } = await t.query(api.wallet.rewards.history, { wallet: WALLET, paginationOpts: { numItems: 1, cursor } })
+      const page: { page: { kind: string; at: number }[]; isDone: boolean; continueCursor: string } = await t.withIdentity({ subject: WALLET }).query(api.wallet.rewards.history, { wallet: WALLET, paginationOpts: { numItems: 1, cursor } })
       seen.push(...page.page.map((r) => [r.kind, r.at]))
       if (page.isDone) break
       cursor = page.continueCursor

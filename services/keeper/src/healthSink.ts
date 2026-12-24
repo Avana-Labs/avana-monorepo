@@ -4,7 +4,8 @@
 // LiquidationBots already read every account's health factor each pass (`getUserAccountData` on the market's Spoke);
 // `recordingChain` notes each answer, and after the pass the runner posts the accounts below a health factor of 2:
 // `{ chainId, block, accounts: [{ spoke, proxy, healthFactorWad }] }`. The request is signed with the shared secret:
-// `x-avana-timestamp` is Unix seconds and `x-avana-signature` the hex HMAC-SHA256 of `<timestamp>.<body>`.
+// `x-avana-timestamp` is Unix seconds and `x-avana-signature` the hex HMAC-SHA256 of `<timestamp>.<body>`. More than
+// HEALTH_REPORT_PAGE accounts go as several posts, in the order of `spoke:proxy`, each with the `range` it covers.
 //
 // A report is never retried and never blocks the pass: a failure is logged and the next pass sends a fresh one.
 
@@ -17,6 +18,10 @@ export const HEALTH_REPORT_BELOW_WAD = 2n * 10n ** 18n;
 export const HEALTH_REPORT_MIN_INTERVAL_MS = 30_000;
 /** A report that would repeat the last one is sent only this often, so Convex still re-arms accounts that left. */
 export const HEALTH_REPORT_HEARTBEAT_MS = 10 * 60_000;
+
+/** Accounts per post: Convex takes at most 2,000, and applies them within the post's timeout. */
+export const HEALTH_REPORT_PAGE = 1_000;
+const POST_TIMEOUT_MS = 15_000;
 
 export interface HealthTarget {
   readonly url: string;
@@ -61,12 +66,28 @@ export function recordingChain(chain: Chain, book: HealthBook): Chain {
   };
 }
 
-/** The report body: the readings below a health factor of 2, every number as a decimal string. */
-export function healthReportBody(chainId: number, block: bigint, readings: readonly { spoke: string; proxy: string; healthFactor: bigint }[]): string {
+/**
+ * The report's bodies: the readings below a health factor of 2, every number as a decimal string. A report that fits
+ * one post has no `range` (it speaks for the whole chain); the posts of a longer one name the accounts each speaks for,
+ * after `after` and through `through`, the first and last left open.
+ */
+export function healthReportBodies(chainId: number, block: bigint, readings: readonly { spoke: string; proxy: string; healthFactor: bigint }[]): string[] {
   const accounts = readings
     .filter((r) => r.healthFactor < HEALTH_REPORT_BELOW_WAD)
     .map((r) => ({ spoke: r.spoke.toLowerCase(), proxy: r.proxy.toLowerCase(), healthFactorWad: r.healthFactor.toString(10) }));
-  return JSON.stringify({ chainId, block: block.toString(10), accounts });
+  const report = { chainId, block: block.toString(10) };
+  if (accounts.length <= HEALTH_REPORT_PAGE) return [JSON.stringify({ ...report, accounts })];
+  const key = (a: { spoke: string; proxy: string }) => `${a.spoke}:${a.proxy}`;
+  accounts.sort((a, b) => (key(a) < key(b) ? -1 : 1));
+  const bodies: string[] = [];
+  let after: string | undefined;
+  for (let at = 0; at < accounts.length; at += HEALTH_REPORT_PAGE) {
+    const page = accounts.slice(at, at + HEALTH_REPORT_PAGE);
+    const through = at + HEALTH_REPORT_PAGE < accounts.length ? key(page.at(-1)!) : undefined;
+    bodies.push(JSON.stringify({ ...report, accounts: page, range: { after, through } }));
+    after = through;
+  }
+  return bodies;
 }
 
 /** The hex HMAC-SHA256 of `<timestamp>.<body>`. */
@@ -115,16 +136,22 @@ export function healthPoster(target: HealthTarget, deps: HealthPosterDeps): Heal
       busy = true;
       last = at;
       try {
-        const body = healthReportBody(chainId, block, readings);
-        const timestamp = String(Math.floor(at / 1000));
-        const res = await doFetch(target.url, {
-          method: "POST",
-          headers: { "content-type": "application/json", "x-avana-timestamp": timestamp, "x-avana-signature": signHealthReport(target.secret, timestamp, body) },
-          body,
-          signal: AbortSignal.timeout(5_000),
-        });
-        if (res.status === 200) sent.set(chainId, fingerprint);
-        else deps.log({ type: "keeper.healthSink", event: "refused", status: res.status, body: (await res.text()).slice(0, 200) });
+        let refused = false;
+        for (const body of healthReportBodies(chainId, block, readings)) {
+          // Signed as it leaves: a long report's last page would otherwise carry the first one's time.
+          const timestamp = String(Math.floor(now() / 1000));
+          const res = await doFetch(target.url, {
+            method: "POST",
+            headers: { "content-type": "application/json", "x-avana-timestamp": timestamp, "x-avana-signature": signHealthReport(target.secret, timestamp, body) },
+            body,
+            signal: AbortSignal.timeout(POST_TIMEOUT_MS),
+          });
+          if (res.status === 200) continue;
+          // The other pages still go: each stands on its own.
+          refused = true;
+          deps.log({ type: "keeper.healthSink", event: "refused", status: res.status, body: (await res.text()).slice(0, 200) });
+        }
+        if (!refused) sent.set(chainId, fingerprint);
       } catch (err) {
         deps.log({ type: "keeper.healthSink", event: "failed", error: String(err) });
       } finally {

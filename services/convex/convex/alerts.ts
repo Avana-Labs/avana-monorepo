@@ -5,7 +5,9 @@
 // - Health: the keeper posts, after each pass, the accounts below a health factor of 2 (`POST /keeper/v1/health`,
 //   http.ts). An account crossing below the wallet's `healthFactorBelow` notifies once (`health`), and once more below
 //   1.05 (`liquidation-risk`); each re-arms only after the account recovers 0.1 above its threshold. An account the
-//   keeper no longer reports is at 2 or more and re-arms.
+//   keeper no longer reports is at 2 or more and re-arms. A long report comes in pages, each covering a stretch of the
+//   accounts in order (`HealthRange`), so a page alone says which of its accounts recovered and a lost page changes
+//   nothing outside its own stretch.
 // - Rate changes: every 10 minutes, a Hub asset whose supply or borrow rate moved at least 1 percentage point, or 20%
 //   of itself, since the last notification about it notifies the wallets supplying or borrowing it, at most once per
 //   asset side every 6 hours.
@@ -19,14 +21,17 @@ import { internalMutation, type MutationCtx } from "./_generated/server";
 import { notify } from "./lib/notifications.ts";
 import { checkRewardsReady } from "./lib/redemption.ts";
 import { type AlertSettings, alertSettingsFor, positionAlertBelow } from "./lib/preferences.ts";
+import { type HealthRange, type HealthReport, healthAccountKey } from "./lib/keeperHealth.ts";
 import { tryNormalizeWallet } from "./lib/wallet.ts";
 
 /** Below this health factor a liquidation is near. */
 export const LIQUIDATION_RISK_HF = 1.05;
 /** How far above its threshold an account must recover before the alert re-arms. */
 export const HEALTH_REARM_MARGIN = 0.1;
-/** Accounts one keeper post may carry. */
+/** Accounts one keeper post may carry; a longer report comes as several posts. */
 export const MAX_HEALTH_ACCOUNTS = 2_000;
+/** Accounts one mutation applies: each costs a handful of reads, and a mutation may do 4,096. */
+export const HEALTH_PAGE = 200;
 
 const WAD = 10n ** 18n;
 const ADDRESS = /^0x[0-9a-f]{40}$/;
@@ -66,11 +71,49 @@ const fmt = (hf: number) => hf.toFixed(2);
 
 export const healthAccount = v.object({ spoke: v.string(), proxy: v.string(), healthFactorWad: v.string() });
 
-/** Applies one keeper report: the accounts of `chainId` below 2 at `block`. */
+/** A report as the mutations that apply it: the accounts in order, `HEALTH_PAGE` each, their ranges covering its own. */
+export function healthPages(report: HealthReport): HealthReport[] {
+  const accounts = [...report.accounts].sort((a, b) => (healthAccountKey(a) < healthAccountKey(b) ? -1 : 1));
+  const pages: HealthReport[] = [];
+  let after = report.range?.after;
+  for (let at = 0; at === 0 || at < accounts.length; at += HEALTH_PAGE) {
+    const page = accounts.slice(at, at + HEALTH_PAGE);
+    const through = at + HEALTH_PAGE < accounts.length ? healthAccountKey(page.at(-1)!) : report.range?.through;
+    pages.push({ chainId: report.chainId, block: report.block, accounts: page, range: { ...(after ? { after } : {}), ...(through ? { through } : {}) } });
+    after = through;
+  }
+  return pages;
+}
+
+/** The chain's watched accounts after `range.after` and up to `range.through`, in the order of `healthAccountKey`. */
+async function watchedIn(ctx: MutationCtx, chainId: number, range: HealthRange): Promise<Doc<"healthWatch">[]> {
+  const [fromSpoke, fromProxy] = (range.after ?? ":").split(":") as [string, string];
+  const [toSpoke, toProxy] = range.through ? (range.through.split(":") as [string, string]) : [null, null];
+  const rows = ctx.db.query("healthWatch");
+  // An index range moves in one field: the first Spoke's end, the Spokes between, then the last Spoke's start.
+  if (fromSpoke === toSpoke)
+    return await rows.withIndex("by_account", (q) => q.eq("chainId", chainId).eq("spoke", fromSpoke).gt("proxy", fromProxy).lte("proxy", toProxy!)).collect();
+  const first = await rows.withIndex("by_account", (q) => q.eq("chainId", chainId).eq("spoke", fromSpoke).gt("proxy", fromProxy)).collect();
+  const between = await ctx.db
+    .query("healthWatch")
+    .withIndex("by_account", (q) => (toSpoke === null ? q.eq("chainId", chainId).gt("spoke", fromSpoke) : q.eq("chainId", chainId).gt("spoke", fromSpoke).lt("spoke", toSpoke)))
+    .collect();
+  if (toSpoke === null) return [...first, ...between];
+  const last = await ctx.db.query("healthWatch").withIndex("by_account", (q) => q.eq("chainId", chainId).eq("spoke", toSpoke).lte("proxy", toProxy)).collect();
+  return [...first, ...between, ...last];
+}
+
+/** Applies one page of a keeper report: the accounts of `chainId` below 2 at `block`, every one there is in `range`. */
 export const applyHealth = internalMutation({
-  args: { chainId: v.number(), block: v.string(), accounts: v.array(healthAccount) },
-  handler: async (ctx, { chainId, block, accounts }): Promise<{ accounts: number; notified: number }> => {
-    if (accounts.length > MAX_HEALTH_ACCOUNTS) throw new Error("too many accounts");
+  args: {
+    chainId: v.number(),
+    block: v.string(),
+    accounts: v.array(healthAccount),
+    /** The stretch of accounts the page covers; absent, all of the chain's. */
+    range: v.optional(v.object({ after: v.optional(v.string()), through: v.optional(v.string()) })),
+  },
+  handler: async (ctx, { chainId, block, accounts, range }): Promise<{ accounts: number; notified: number }> => {
+    if (accounts.length > HEALTH_PAGE) throw new Error("too many accounts");
     const now = Date.now();
     const settings = new Map<string, AlertSettings>();
     // The account's own alert level when the wallet set one in the drawer, else the wallet's.
@@ -125,7 +168,7 @@ export const applyHealth = internalMutation({
       await saveHealthRow(ctx, row, { chainId, spoke, proxy, wallet, healthFactor: hf, healthNotified: next.healthNotified, riskNotified: next.riskNotified, block, updatedAt: now });
     }
     // Accounts left out of the report are at a health factor of 2 or more: both alerts re-arm.
-    for (const row of await ctx.db.query("healthWatch").withIndex("by_chain", (q) => q.eq("chainId", chainId)).collect()) {
+    for (const row of await watchedIn(ctx, chainId, range ?? {})) {
       if (!reported.has(`${row.spoke}:${row.proxy}`)) await ctx.db.delete(row._id);
     }
     return { accounts: accounts.length, notified };
