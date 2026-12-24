@@ -169,7 +169,7 @@ describe("detail page frame", () => {
       grid: "grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-20",
       identity: "min-w-0 border-b border-border pb-5 lg:col-start-1 lg:row-start-1",
       content: "min-w-0 lg:col-start-1 lg:row-start-2",
-      sidebar: ["ASIDE", "hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start lg:sticky lg:top-[112px]"],
+      sidebar: ["ASIDE", "hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start lg:sticky lg:top-[112px] lg:max-h-[calc(100dvh-176px)] lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:thin]"],
       sidebarWrapper: "",
       sticky: true,
       bar: null,
