@@ -18,8 +18,6 @@ export type HotMarketCandidate = {
   name: string
   /** Current APY (fee APR for a Borrow pool, reward APR for Umbrella), percent. */
   apyPct: number
-  /** Lend: the green "+X%" borrowers' risk premiums add on top of `apyPct`, the base Deposit APY (percentage points). */
-  premiumPct?: number
   tvlUsd: number
   /**
    * The token's price in USD (Lend, Umbrella), as the market pages read it: the session's asset price, else the app's

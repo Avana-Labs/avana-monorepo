@@ -102,7 +102,7 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
       ],
       loading: false,
     }
-    render(<HotMarketsCard rowSize="large" />)
+    render(<HotMarketsCard />)
     const [up, down] = within(screen.getByTestId("hot-markets")).getAllByRole("link")
     for (const [row, tone] of [
       [up!, HERO_CHART_TONES.positive],
@@ -171,9 +171,8 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     expect(rows.map((row) => row.querySelector("[data-hot-market-change]") !== null)).toEqual([false, true])
   })
 
-  // P31: Portfolio's rail asks for large rows beside its compact chart, one step up each: the market tables' 72px rows
-  // and 36px icons, a pair's icons overlapping by the same 16px. Without the prop the card keeps 64px rows, 32px icons.
-  it("steps its rows and icons up one when asked for large rows, loading or loaded, and keeps them otherwise", () => {
+  // Josue, 24 Dec: the same columns as Activity beside it: the icon (a pair's stacked), the words, the graph, the figure.
+  it("lays its rows out in Activity's columns, loading or loaded", () => {
     const classes = (element: Element | null | undefined) => element?.getAttribute("class")?.split(/\s+/) ?? []
     state.result = {
       markets: [
@@ -182,28 +181,18 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
       ],
       loading: false,
     }
-    render(<HotMarketsCard rowSize="large" />)
-    const [pair, single] = within(screen.getByTestId("hot-markets")).getAllByRole("link")
-    expect(classes(pair)).toContain("h-[72px]")
-    expect(classes(pair?.firstElementChild)).toEqual(expect.arrayContaining(["h-9", "w-14"]))
-    expect(classes(pair?.firstElementChild?.lastElementChild)).toEqual(expect.arrayContaining(["left-5", "size-9"]))
-    expect(classes(single?.firstElementChild)).toContain("size-9")
-    cleanup()
-
     render(<HotMarketsCard />)
-    const [defaultPair, defaultSingle] = within(screen.getByTestId("hot-markets")).getAllByRole("link")
-    expect(classes(defaultPair)).toContain("h-16")
-    expect(classes(defaultPair?.firstElementChild)).toEqual(expect.arrayContaining(["h-8", "w-12"]))
-    expect(classes(defaultPair?.firstElementChild?.lastElementChild)).toEqual(expect.arrayContaining(["left-4", "size-8"]))
-    expect(classes(defaultSingle?.firstElementChild)).toContain("size-8")
+    const [pair, single] = within(screen.getByTestId("hot-markets")).getAllByRole("link")
+    for (const row of [pair, single]) {
+      expect(classes(row)).toEqual(expect.arrayContaining(["grid", "h-[62px]"]))
+      expect(classes(row?.firstElementChild)).toContain("size-8")
+    }
     cleanup()
-
-    // The placeholders hold the large rows' height, so the rail does not move when the markets arrive.
+    // The placeholders hold the rows' height, so the rail does not move when the markets arrive.
     state.result = { markets: [], loading: true }
-    render(<HotMarketsCard rowSize="large" />)
+    render(<HotMarketsCard />)
     const placeholder = screen.getByTestId("hot-markets").querySelector("li > div")
-    expect(classes(placeholder)).toContain("h-[72px]")
-    expect(classes(placeholder?.firstElementChild)).toContain("size-9")
+    expect(classes(placeholder)).toContain("h-[62px]")
   })
 
   // P34b: a second figure under each name: a token's price (Lend, Umbrella), a pair's deposits (Borrow pool, Loop).
@@ -232,43 +221,29 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     expect(captions[3]?.textContent).toMatch(/^Deposit APY · \$3,000(\.00)?$/)
   })
 
-  // Owner's rule: Earn's premium is shown like Borrow's. The rail read "USDG 2.78%" with no "+X%" while For you's
-  // card and the Earn list showed it: a Lend row's caption now carries it, green, beside its rate's label.
-  it("shows a Lend row's base APY with the green risk premium beside its label, the row's height unchanged", () => {
-    state.result = {
-      markets: [
-        { ...market("usdg", 2.78), name: "USDG", priceUsd: 1, premiumPct: 0.42 },
-        { ...market("usdc", 4.06), name: "USDC", priceUsd: 1 },
-      ],
-      loading: false,
-    }
-    render(<HotMarketsCard rowSize="large" />)
-    const [premiumRow, plainRow] = [...screen.getByTestId("hot-markets").querySelectorAll("a")]
-    expect(premiumRow?.querySelector("[data-hot-market-apy]")?.textContent).toBe("2.78%")
-    const premium = premiumRow?.querySelector("[data-hot-market-caption] [data-testid='risk-premium-label']")
-    expect(premium?.textContent).toBe("+0.42%")
-    expect(premium?.className).toContain("text-success")
-    expect(premiumRow?.querySelector("[data-hot-market-caption]")?.textContent).toMatch(/^Deposit APY\+0\.42% · \$1(\.00)?$/)
-    // One caption line, in the same fixed-height row as before.
-    expect(premiumRow?.getAttribute("class")).toContain("h-[72px]")
-    expect(plainRow?.querySelector("[data-testid='risk-premium-label']")).toBeNull()
+  // Josue, 24 Dec: the only green in a row is its change; no "+X%" after a Deposit APY, so the trend is longer.
+  it("names a Deposit APY with no green premium after it", () => {
+    state.result = { markets: [{ ...market("usdg", 2.78), name: "USDG", priceUsd: 1 }], loading: false }
+    render(<HotMarketsCard />)
+    const row = screen.getByTestId("hot-markets").querySelector("a")!
+    expect(row.querySelector("[data-testid='risk-premium-label']")).toBeNull()
+    expect(row.querySelector("[data-hot-market-caption]")?.textContent).toMatch(/^Deposit APY/)
   })
 
-  // V27: a flat section, its title in the rail's gray, with no card around it.
-  // UX22 (Josue, 5 Dec): titled as For you is, in the foreground colour.
+  // UX22 (Josue, 5 Dec): titled For you, in the foreground colour.
   it("is a flat section: a section title over its rows, with no card or border around it", () => {
     state.result = { markets: [market("usdc", 5.22)], loading: false }
-    render(<HotMarketsCard rowSize="large" />)
+    render(<HotMarketsCard />)
     const section = screen.getByTestId("hot-markets")
     expect(section.className).not.toMatch(/rounded-radius-card|(^|\s)border(\s|$)/)
-    const title = screen.getByRole("heading", { name: "Hot markets" })
+    const title = screen.getByRole("heading", { name: "For you" })
     expect(title.className).toContain("text-foreground")
     expect(title.className).toContain("font-normal")
     expect(title.className).toContain("md:text-[18px]") // C22: the section title, a notch over its rows
   })
 
   // 23 Dec (Josue): on a phone a small title with Loop Featured's arrows sits over the rows and they go one at a time,
-  // as For you's cards do; from md the arrows go and the rows stack in the gray panel as before.
+  // one at a time; from md the arrows go and the rows stack in the gray panel as before.
   it("gives the title phone-only arrows over one row at a time, loading or not, and stacks the rows from md", () => {
     const classes = (element: Element | null | undefined) => element?.getAttribute("class")?.split(/\s+/) ?? []
     for (const loading of [true, false]) {
@@ -278,7 +253,7 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
       render(<HotMarketsCard rowSize="large" panel />)
       const header = screen.getByTestId("hot-markets-header")
       expect(classes(header)).toEqual(expect.arrayContaining(["h-10", "justify-between", "max-md:mb-5"]))
-      expect(screen.getByRole("heading", { level: 2, name: "Hot markets" }).parentElement).toBe(header)
+      expect(screen.getByRole("heading", { level: 2, name: "For you" }).parentElement).toBe(header)
       const previous = screen.getByRole("button", { name: "Previous card" })
       expect(previous).toBeDisabled()
       expect(screen.getByRole("button", { name: "Next card" })).toBeInTheDocument()
@@ -310,7 +285,7 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     render(<HotMarketsCard panel />)
     expect(screen.getByText("No markets to show yet.")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Next card" })).toBeNull()
-    expect(screen.getByRole("heading", { level: 2, name: "Hot markets" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { level: 2, name: "For you" })).toBeInTheDocument()
   })
 
   it("shows its empty state, not a broken page, when a read fails", () => {

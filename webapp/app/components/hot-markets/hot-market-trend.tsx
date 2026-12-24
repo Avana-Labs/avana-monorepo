@@ -18,21 +18,25 @@ export function HotMarketTrend({
   up,
   width = TREND_WIDTH,
   height = TREND_HEIGHT,
+  fill = false,
 }: {
   series: readonly number[] | undefined
   up: boolean
   width?: number
   height?: number
+  /** Drawn across its column instead of at `width` (Hot markets, whose trend column narrows with the rail). */
+  fill?: boolean
 }) {
   const gradientId = `hot-trend-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
   const line = sparklinePath(series, width, height)
-  if (!line) return <span className="shrink-0" style={{ width }} aria-hidden />
+  if (!line) return <span className="shrink-0" style={{ width: fill ? undefined : width }} aria-hidden />
   const tone = HERO_CHART_TONES[up ? "positive" : "negative"]
   return (
     <svg
       aria-hidden
-      width={width}
+      width={fill ? "100%" : width}
       height={height}
+      preserveAspectRatio={fill ? "none" : undefined}
       viewBox={`0 0 ${width} ${height}`}
       className="block shrink-0 overflow-visible"
       data-hot-market-trend=""
@@ -44,7 +48,7 @@ export function HotMarketTrend({
         </linearGradient>
       </defs>
       <path d={`${line}L${width},${height}L0,${height}Z`} fill={`url(#${gradientId})`} />
-      <path d={line} fill="none" stroke={tone.stroke} strokeWidth="1" strokeLinejoin="round" strokeLinecap="round" />
+      <path d={line} fill="none" stroke={tone.stroke} strokeWidth="1" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   )
 }

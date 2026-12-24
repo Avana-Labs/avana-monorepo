@@ -197,6 +197,7 @@ describe("Activity rail's large rows", () => {
     expect(panel.icon).toContain("size-8")
     const rail = readFileSync(resolve(__dirname, "../activity-rail.tsx"), "utf8")
     expect(rail).not.toContain('rowSize="large"')
-    expect(rail).toContain('pageSize={RAIL_PAGE_ROWS} pager="plain"')
+    expect(rail).toContain("pageSize={RAIL_PAGE_ROWS}")
+    expect(rail).toContain('pager="plain"')
   })
 })

@@ -65,9 +65,8 @@ export function snapshotCandidates(rows: readonly MarketSnapshotRowLike[], price
           id: row.slug,
           product: "lend",
           name: formatTokenDisplaySymbol(symbol),
-          // The Earn row's headline: the base Deposit APY, the premium's green "+X%" not in it (`earnApyFigures`).
+          // The Earn row's headline: the base Deposit APY, the risk premium not in it (`earnApyFigures`).
           apyPct: rate.baseApyPct,
-          premiumPct: rate.premiumApyPct,
           tvlUsd: row.suppliedUsd,
           priceUsd: finite(priceFor(symbol)),
           active: true,
@@ -124,7 +123,6 @@ export function lendSessionCandidate(slug: string, market: LendMarketLike, price
     // The Earn list's headline, the base Deposit APY (`earnApyFigures`): with the rewards added, frxUSD read 3.51%
     // here and 2.51% on Earn.
     apyPct: rate.baseApyPct,
-    premiumPct: rate.premiumApyPct,
     tvlUsd: market.totalSuppliedUsd ?? market.totalSupplied * (market.assetPriceUsd || 0),
     // The Lend page's price: the session's asset price, else the canonical one.
     priceUsd: market.assetPriceUsd > 0 ? market.assetPriceUsd : finite(priceFor(market.asset.symbol)),
