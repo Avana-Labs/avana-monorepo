@@ -1488,6 +1488,13 @@ export function BorrowActionPageClient({
     walletId,
   ])
 
+  // The history as it stood before this submit: a success already in it belongs to an earlier action. The same borrow
+  // twice within seconds showed the first one's receipt and hash as the second's.
+  const earlierHistory = useRef<ReadonlySet<string>>(new Set())
+  useLayoutEffect(() => {
+    if (!isProcessingStage(stage)) earlierHistory.current = new Set(session.transactionHistory.map((item) => item.id))
+  }, [session.transactionHistory, stage])
+
   useLayoutEffect(() => {
     if (previewUi == null || successUi != null) return
     // Only recover the success screen while a submit is in flight. Matching on the
@@ -1498,7 +1505,7 @@ export function BorrowActionPageClient({
     const minTimestamp = Date.now() - 15_000
 
     const matchingHistory = session.transactionHistory.find((item) => {
-      if (item.status !== "success" || item.timestamp < minTimestamp) return false
+      if (item.status !== "success" || item.timestamp < minTimestamp || earlierHistory.current.has(item.id)) return false
       switch (kind) {
         case "borrow":
           if (item.kind !== "borrow") return false

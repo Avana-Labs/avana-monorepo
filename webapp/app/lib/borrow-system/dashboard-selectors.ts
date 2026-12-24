@@ -19,6 +19,7 @@ import {
   selectWalletBorrowSnapshot,
 } from "@/app/lib/borrow-system/selectors"
 import { formatUsdExact } from "@/app/lib/borrow-market-rows"
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 import { borrowLimits } from "@/app/lib/borrow-system/borrow-limits"
 import type { BorrowSnapshot } from "@/app/dashboard/borrow-hero-state"
 
@@ -285,9 +286,12 @@ export function positionYield(
   const rateOf = (id: string) => {
     const asset = state.assets[id]
     if (!asset) return 0
+    // As an APY, the rate the review and Portfolio quote: charged at its APR, the position's net rate read too high.
     return (
-      debtBorrowAprPct(asset.borrowConfig.baseBorrowAprWad, market, () =>
-        market && account ? calculateMarketCreditMetrics(state, walletId, marketId).riskPremiumWad : 0n,
+      aprToApyPct(
+        debtBorrowAprPct(asset.borrowConfig.baseBorrowAprWad, market, () =>
+          market && account ? calculateMarketCreditMetrics(state, walletId, marketId).riskPremiumWad : 0n,
+        ),
       ) / 100
     )
   }

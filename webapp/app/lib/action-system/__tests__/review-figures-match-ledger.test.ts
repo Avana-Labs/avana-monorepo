@@ -73,6 +73,21 @@ describe("a Sandbox loop's fee", () => {
     expect(withChargedFeeToken(preview, null)).toBe(preview)
   })
 
+  it("never names a token the action spends whole: a Max loop's fee leaves in another one", () => {
+    const max = {
+      ...preview,
+      platformFee: { action: "loop", usd: 149.69 },
+      fees: [{ symbol: "USDC", amount: 149.69, usd: 149.69 }],
+      sends: [{ symbol: "USDC", amount: 26_410.93, usd: 26_410.93 }],
+    }
+    const usdc = { assetId: "usdc", amount: 26_410.93, valueUsd: 26_410.93 }
+    const usdt = { assetId: "usdt", amount: 5_000, valueUsd: 5_000 }
+    expect(withChargedFeeToken(max, [usdc, usdt]).fees).toEqual([{ symbol: "USDT", amount: 149.69, usd: 149.69 }])
+    // No stablecoin left: its largest other token.
+    expect(withChargedFeeToken(max, [usdc, { assetId: "eth", amount: 1, valueUsd: 2_000 }]).fees?.[0]?.symbol).toBe("ETH")
+    expect(withChargedFeeToken(max, [usdc]).fees).toBeUndefined()
+  })
+
   it("counts what the action sends first", () => {
     const sending = { ...preview, sends: [{ symbol: "CRV", amount: 80, usd: 10 }] }
     expect(withChargedFeeToken(sending, [{ assetId: "crv", amount: 100 }, { assetId: "gho", amount: 50 }]).fees?.[0]?.symbol).toBe("GHO")

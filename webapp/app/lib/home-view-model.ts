@@ -157,7 +157,9 @@ export function formatHealthFactor(value: number | null) {
   }
 
   // In the viewer's digits ("1,85" in German), as every figure beside it (22 Dec review: toFixed wrote "1.85").
-  return formatNumber(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  // Never rounded up onto a line it is under: 1.0957 read "1.10" beside "below 1.10", and 0.996 would read as safe.
+  const line = [1, 1.1].find((limit) => value < limit && Number(value.toFixed(2)) >= limit)
+  return formatNumber(line ? line - 0.01 : value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 export function getRiskTone(healthFactor: number | null): HomeRiskTone {

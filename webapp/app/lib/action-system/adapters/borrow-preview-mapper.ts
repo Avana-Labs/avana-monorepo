@@ -43,6 +43,8 @@ function hfTone(value: number | null): "default" | "positive" | "warning" | "dan
 }
 
 function riskFromPreview(preview: TransactionPreview, healthAfter: number) {
+  // A repay, or any action that lifts the health factor, is no risk: it warned "Borrowing gets tighter" at 1.20 → 1.36.
+  if (healthAfter > hfToNumber(preview.before.healthFactorWad)) return null
   const band = healthFactorBand(healthAfter)
   if (preview.riskLabel === "danger" || band.id === "danger") {
     return {
