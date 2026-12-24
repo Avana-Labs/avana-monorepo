@@ -157,6 +157,19 @@ export function EarnTab({
               const earned = inv.interestKnown === false ? null : (inv.interestUsd ?? inv.earnedUsd)
               const href = actionPagePath("lend", "withdraw", { market: marketId, return: RETURN_HREF })
               const rate = depositApyFigures(lendSession.state.markets[marketId], inv.apyPct)
+              // What today has earned so far, counting up live (Josue, 22 Dec), to the cent and named, as Borrow's Debt
+              // line ("+$4.11 today").
+              const today =
+                showDollarAmounts && inv.suppliedUsd * inv.apyPct > 0 ? (
+                  <>
+                    <LiveEarnedTodayUsd
+                      ratePerYearUsd={inv.suppliedUsd * (inv.apyPct / 100)}
+                      totalUsd={earned ?? 0}
+                      asOfMs={inv.interestAsOfMs}
+                    />{" "}
+                    {t("today")}
+                  </>
+                ) : undefined
               return (
                 <AccountTableRow
                   key={inv.id}
@@ -168,15 +181,20 @@ export function EarnTab({
                   title={inv.symbol}
                   subtitle={m(formatTokenQuantity(inv.balance, inv.symbol))}
                   cells={[
-                    <AccountFigure key="supplied" value={m(exact(inv.suppliedUsd))} />,
+                    // A phone has no Earned column: the green "today" line sits under Deposited there, one line
+                    // (QA 23 Dec: the small green lines show on phones too). From sm it stays under Earned.
+                    <AccountFigure
+                      key="supplied"
+                      value={m(exact(inv.suppliedUsd))}
+                      caption={today ? <span className="sm:hidden" data-testid="earn-deposit-today-phone">{today}</span> : undefined}
+                    />,
                     // Earn's own APY cell: the rate, and under it the green "+X%" borrowers' risk premiums add to it.
                     <AccountFigure
                       key="apy"
                       value={formatApy(rate.baseApyPct)}
                       caption={depositPremium(rate.premiumApyPct)}
                     />,
-                    // As Value on the Wallet tab: the figure to the cent, and under it what today has earned so far,
-                    // counting up live (Josue, 22 Dec), to the cent and named, as Borrow's Debt line ("+$4.11 today").
+                    // As Value on the Wallet tab: the figure to the cent, and under it today's line.
                     <AccountFigure
                       key="earned"
                       value={
@@ -192,18 +210,7 @@ export function EarnTab({
                           MASK
                         )
                       }
-                      caption={
-                        showDollarAmounts && inv.suppliedUsd * inv.apyPct > 0 ? (
-                          <>
-                            <LiveEarnedTodayUsd
-                              ratePerYearUsd={inv.suppliedUsd * (inv.apyPct / 100)}
-                              totalUsd={earned ?? 0}
-                              asOfMs={inv.interestAsOfMs}
-                            />{" "}
-                            {t("today")}
-                          </>
-                        ) : undefined
-                      }
+                      caption={today}
                     />,
                   ]}
                   action={<AccountAction href={href} icon="withdraw" label={t("Withdraw")} />}
