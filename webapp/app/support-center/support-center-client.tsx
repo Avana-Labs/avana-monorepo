@@ -609,12 +609,12 @@ export function SupportCenterClient() {
                     <h3 className="text-[15px] font-semibold text-foreground">{t("Recommended articles")}</h3>
                     <div className="mt-3 divide-y divide-border">
                       {selectedTopic?.articles.map((article) => (
-                        <button key={article.title} type="button" className="block w-full py-3 text-left">
-                          <div className="text-[15px] font-medium text-brand">{article.title}</div>
+                        <div key={article.title} className="py-3">
+                          <div className="text-[15px] font-medium text-foreground">{article.title}</div>
                           <p className="mt-1 max-w-[56ch] text-[13px] leading-5 text-muted-foreground">
                             {article.body}
                           </p>
-                        </button>
+                        </div>
                       ))}
                     </div>
                   </div>
@@ -627,7 +627,9 @@ export function SupportCenterClient() {
                     {t("Contact support")}
                   </h2>
                   <p className="mt-2 text-[15px] leading-6 text-muted-foreground">
-                    {t("Tell us more about")}{" "}
+                    {/* A question reads after a colon ("Tell us more about: What is Avana?"). */}
+                    {t("Tell us more about")}
+                    {/\?$/.test(selectedTopic?.label ?? "") ? ":" : null}{" "}
                     <span className="font-medium text-foreground">{selectedTopic?.label}</span>
                     {/* A topic asked as a question keeps its own mark: "…the health factor?." had a stray period. */}
                     {/[.?!]$/.test(selectedTopic?.label ?? "") ? null : "."}

@@ -6,7 +6,7 @@ import { PillChevron, assetPillClass } from "@/app/components/action-page/asset-
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-page/action-token-icon"
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
-import { PercentChips, QuickPickIcons, fractionAmount, parseBalanceNumber } from "@/app/components/action-page/field-quick-chips"
+import { FIELD_LABEL_BESIDE_ASIDE_CLASS, PercentChips, QuickPickIcons, fractionAmount, parseBalanceNumber } from "@/app/components/action-page/field-quick-chips"
 import {
   ACTION_FIELD_RADIUS_CLASS,
   ACTION_SECONDARY_SURFACE_CLASS,
@@ -28,6 +28,7 @@ import {
   usePendingAmountKey,
   type PendingSelection,
 } from "@/app/components/action-page/pending-amount"
+import { translateDetailLine } from "@/app/lib/lend-system/market-labels"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useMediaQuery } from "@/app/lib/use-media-query"
 import type { HomeBorrowToken } from "@/app/lib/borrow-system/home-contracts"
@@ -253,7 +254,7 @@ export function ActionAmountCard({
           id: option.id,
           name: option.label,
           symbol: option.symbol,
-          subtitle: option.sublabel ?? "",
+          subtitle: option.sublabel ? translateDetailLine(option.sublabel, t) : "",
           borrowApr: 0,
           balanceLabel: option.balanceLabel,
           balanceUsdLabel: option.balanceUsdLabel,
@@ -362,7 +363,7 @@ export function ActionAmountCard({
         </span>
         {option.sublabel ? (
           <span className="min-w-0 truncate text-[13px] text-muted-foreground" title={option.sublabel}>
-            {option.sublabel}
+            {translateDetailLine(option.sublabel, t)}
           </span>
         ) : null}
       </span>
@@ -627,7 +628,7 @@ export function ActionAmountCard({
                 <span
                   className={cn(
                     "inline-block size-5 rounded-full bg-background transition-transform",
-                    receiveWeth ? "translate-x-5" : "translate-x-0.5",
+                    receiveWeth ? "translate-x-5 rtl:-translate-x-5" : "translate-x-0.5 rtl:-translate-x-0.5",
                   )}
                 />
               </button>
@@ -652,8 +653,8 @@ export function ActionAmountCard({
         data-testid="action-amount-card"
       >
         <div className="px-4 pb-4 pt-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="text-[14px] font-medium text-muted-foreground">{t(label)}</div>
+          <div className="relative flex items-center justify-between gap-2">
+            <div className={cn("text-[14px] font-medium text-muted-foreground", FIELD_LABEL_BESIDE_ASIDE_CLASS)}>{t(label)}</div>
             {aside}
           </div>
           {amountRow}
@@ -683,7 +684,7 @@ export function ActionAmountCard({
               <span
                 className={cn(
                   "inline-block size-5 rounded-full bg-background transition-transform",
-                  receiveWeth ? "translate-x-5" : "translate-x-0.5",
+                  receiveWeth ? "translate-x-5 rtl:-translate-x-5" : "translate-x-0.5 rtl:-translate-x-0.5",
                 )}
               />
             </button>

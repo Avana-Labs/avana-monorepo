@@ -449,7 +449,8 @@ export function ActionConfigureStage({
       ? claimSummaryRows(summaryPreview)
       : // A blocked action sends nothing, so it charges nothing: its line reads the resting $0.00 fee, never the fee of
         // an amount it refuses (Sandbox run 23 Dec, item 32: "Repay debt first" over "Avana fee $8.08"). Both networks.
-        withCostRows(actionSummaryRows(summaryPreview, previewBlocked ? { showMetrics: false, showFee: false } : {}), restingCostRows)
+        // A guest is refused only for having no wallet: the line states the fee of the amount typed, as Support says.
+        withCostRows(actionSummaryRows(summaryPreview, previewBlocked ? { showMetrics: false, showFee: guest } : {}), restingCostRows)
   const detailsMore = previewBlocked ? undefined : detailsSlot
 
   return (

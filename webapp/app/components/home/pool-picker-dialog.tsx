@@ -15,6 +15,7 @@ import type { PoolDialogMode } from "./types"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useTransactAccess } from "@/app/lib/transact-access"
 // The Swap "Select a token" picker's shape (Josue, 17 Dec): its 380 px width, on every Home pool picker. The box fits
 // its rows up to its cap, then the list scrolls (Josue, 21 Dec: no empty block under the last row).
 const PICKER_CONTENT_CLASS =
@@ -50,6 +51,7 @@ export function PoolPickerDialog({
 }) {
   const { exact } = useCurrency()
   const { t } = useTranslation()
+  const guest = useTransactAccess() === "guest"
 
   // One label from the card's pill to the dialog it opens, whatever the action.
   const title = t("Select pool")
@@ -152,7 +154,10 @@ export function PoolPickerDialog({
 
         {/* The list is as tall as its rows, up to the box's cap; then it scrolls. */}
         <div className="min-h-0 overflow-y-auto px-2 pb-2 pt-1">
-          {rows.length === 0 && mode === "repay" ? (
+          {rows.length === 0 && guest ? (
+            // Nobody's debt or pledges were read: never "No debt to repay here" to a visitor.
+            <p className="px-4 py-10 text-center text-[14px] text-muted-foreground">{t("Connect your wallet")}</p>
+          ) : rows.length === 0 && mode === "repay" ? (
             // Nothing borrowed here to repay. Debt held inside a loop is never listed: Loop's Deleverage or Close repays
             // it, so the empty list says so and leads there (Josue, 22 Dec: the bare note read as broken).
             <div className="flex flex-col items-center px-4 pb-6 pt-8 text-center">

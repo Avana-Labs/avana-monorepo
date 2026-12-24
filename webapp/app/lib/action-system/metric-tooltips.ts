@@ -10,7 +10,7 @@ const METRIC_TOOLTIPS_BY_ID: Record<string, string> = {
   "borrowable-assets": "Assets you can borrow against this collateral pool.",
   "borrow-power": "Additional borrowing capacity unlocked after pledging this collateral.",
   "supplied-value": "Total value you have deposited in this market.",
-  "position-apy": "Blended supply APY for your position after this transaction.",
+  "position-apy": "What your position earns in a year, after its borrow cost.",
   "rewards-earned": "Rewards accrued on your supplied balance.",
   "interest-earned": "Interest earned on your supplied balance.",
 }

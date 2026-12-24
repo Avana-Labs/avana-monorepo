@@ -85,12 +85,12 @@ export function activityRowSearchMatches(row: PortfolioActivityRow, query: strin
 const NO_ROWS: readonly PortfolioActivityRow[] = []
 
 /** A guest's Activity: what a wallet shows here, and the app's one connect step ("Get Started"). */
-function ConnectToSeeActivity() {
+function ConnectToSeeActivity({ note = "Connect a wallet to see your activity." }: { note?: string }) {
   const { t } = useTranslation()
   const cta = useTransactAccessCta()
   return (
     <div className="flex flex-col items-center gap-4 px-4 py-10 text-center" data-testid="activity-connect">
-      <p className="mb-0 text-[13px] text-muted-foreground">{t("Connect a wallet to see your activity.")}</p>
+      <p className="mb-0 text-[13px] text-muted-foreground">{t(note)}</p>
       <Link href={cta.href} onClick={cta.onClick} className={primaryCtaClass({ size: "compact", className: "px-5" })}>
         {t(cta.label ?? "Get Started")}
       </Link>
@@ -185,9 +185,7 @@ export function ActivityPageClient() {
         // transactions, so they stay off.
         <div className="overflow-hidden rounded-radius-md border border-border">
           {!rewardsWallet ? (
-            <p className="px-4 py-10 text-center text-[13px] text-muted-foreground">
-              {t("Connect a wallet to see your AVA history.")}
-            </p>
+            <ConnectToSeeActivity note="Connect a wallet to see your AVA history." />
           ) : hasConvexClient ? (
             <RewardsHistoryList wallet={rewardsWallet} pageSize={ACTIVITY_PAGE_ROWS} />
           ) : (

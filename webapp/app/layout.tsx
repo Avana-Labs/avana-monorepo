@@ -206,8 +206,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 </Web3ProviderBoundary>
               </WalletGateProvider>
             </SiweServerSessionProvider>
+            {/* Inside the preferences: it reads in the viewer's language. */}
+            {networkMode ? <NetworkSwitchStatus /> : null}
           </DisplayPreferencesProvider>
-          {networkMode ? <NetworkSwitchStatus /> : null}
         </ThemeProvider>
         </NetworkModeProvider>
         </CspNonceProvider>

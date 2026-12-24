@@ -15,6 +15,7 @@ import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
 import { useHistoryBackfill } from "@/app/lib/rewards/use-history-backfill"
 import { pinMarket, recordClientQuest } from "@/app/lib/rewards/record-client-quest"
 import { useReferralDialogData, type ReferralInvitee } from "@/app/lib/rewards/use-referral-dialog-data"
+import { useTransactAccessCta } from "@/app/lib/transact-access"
 import { useRewardsWallet } from "@/app/lib/rewards/use-rewards-wallet"
 import { maxRedeemSteps } from "@/app/lib/rewards/redeem-points"
 import { formatBpsValue, formatDate as formatDateWith, formatDisplayDate, formatPointsValue } from "@/app/lib/format"
@@ -436,10 +437,20 @@ export function RewardsPageClient() {
   // Redeeming is its own action page, like every other action; it comes back here.
   const redeemHref = canRedeem ? actionPagePath("rewards", "claim", { return: `/rewards?tab=${tab}` }) : undefined
 
+  const { onClick: getStarted } = useTransactAccessCta()
   const [dialog, setDialog] = useState<QuestDialog | null>(null)
+  // The pin list stays through the dialog's closing fade: emptied at once, it read "No markets to pin yet.".
+  const [pinKind, setPinKind] = useState<QuestDialog | null>(null)
+  if ((dialog === "pin-pool" || dialog === "pin-lend") && pinKind !== dialog) setPinKind(dialog)
   const openQuest = useCallback(
     async (questId: string) => {
       const target = questDialog(questId)
+      // A visitor's pin or invite has no wallet to belong to: the quest opens the connect step, not a dialog that
+      // closes with nothing done.
+      if (target && target !== "primer" && !wallet && getStarted) {
+        getStarted()
+        return
+      }
       if (target) {
         setDialog(target)
         return
@@ -447,12 +458,12 @@ export function RewardsPageClient() {
       const href = questHref(questId)
       if (href) router.push(href)
     },
-    [router],
+    [router, wallet, getStarted],
   )
   const referral = useReferralDialogData(dialog === "referral")
   const pinOptions = useMemo(
     () =>
-      dialog === "pin-pool"
+      pinKind === "pin-pool"
         ? Object.values(avana.borrow.state.markets).map((market) => ({
             id: market.id,
             label: market.display.name,
@@ -460,14 +471,14 @@ export function RewardsPageClient() {
             // Same-pair pools read apart: the venue, the fee tier and the Spoke ("Uniswap v4 · 0.01% · Loop").
             detail: [market.display.venue, market.display.feeTier, market.spokeName].filter(Boolean).join(" · "),
           }))
-        : dialog === "pin-lend"
+        : pinKind === "pin-lend"
           ? Object.values(avana.lend.state.markets).map((market) => ({
               id: market.marketId,
               label: market.asset.symbol,
               symbols: [market.asset.symbol],
             }))
           : [],
-    [dialog, avana.borrow.state.markets, avana.lend.state.markets],
+    [pinKind, avana.borrow.state.markets, avana.lend.state.markets],
   )
 
   const changeTab = useCallback(
@@ -588,7 +599,11 @@ export function RewardsPageClient() {
       <RewardsEducationDialog
         open={dialog === "primer"}
         onOpenChange={(open) => !open && setDialog(null)}
-        onComplete={() => recordClientQuest("review-risk-basics")}
+        onComplete={async () => {
+          // Read without a wallet: the AVA needs one, so the next step is to connect.
+          if (!wallet) getStarted?.()
+          else await recordClientQuest("review-risk-basics")
+        }}
       />
       <RewardsReferralDialog
         open={dialog === "referral"}

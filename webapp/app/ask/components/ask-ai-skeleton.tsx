@@ -139,15 +139,15 @@ export function AskAILoadingBody() {
       <aside aria-hidden className="hidden w-[260px] shrink-0 flex-col gap-0.5 bg-muted/20 p-3 min-[1440px]:flex">
         <div className={SKELETON_NAV_ROW}>
           <Plus className={SKELETON_NAV_ICON} />
-          New chat
+          {t("New chat")}
         </div>
         <button type="button" tabIndex={-1} onClick={() => (earlyClick = "search")} className={SKELETON_NAV_ROW} data-testid="ask-ai-loading-search">
           <Search className={SKELETON_NAV_ICON} />
-          Search
+          {t("Search")}
         </button>
         <button type="button" tabIndex={-1} onClick={() => (earlyClick = "checkins")} className={SKELETON_NAV_ROW} data-testid="ask-ai-loading-checkins">
           <CalendarClock className={SKELETON_NAV_ICON} />
-          Check-ins
+          {t("Check-ins")}
         </button>
         <div className="mt-7 space-y-3 px-2.5">
           <Skeleton className="h-3 w-16" />

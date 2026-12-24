@@ -95,7 +95,7 @@ describe("Support Center", () => {
     fireEvent.change(screen.getByLabelText("Topic"), { target: { value: "health-factor" } })
     expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "Continue" }))
-    expect(screen.getByText(/Tell us more about/).textContent).toBe("Tell us more about What is the health factor?")
+    expect(screen.getByText(/Tell us more about/).textContent).toBe("Tell us more about: What is the health factor?")
   })
 
   it("sends a draft prefilled through ?message= and confirms once the backend has it", async () => {

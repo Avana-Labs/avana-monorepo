@@ -2,6 +2,7 @@
 
 import { createContext, useContext, type ReactNode } from "react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useCurrency } from "@/app/lib/currency/use-currency"
 import { ActionAmountCard } from "@/app/components/action-page/action-amount-card"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
 import { LOOP_DEFAULT_LEVERAGE } from "@/app/lib/loop-system/leverage-limits"
@@ -84,15 +85,16 @@ export function shouldShowActionSessionLoading(isHydrated: boolean | undefined) 
 /** A token pill with no token in it: the loaded pill's box (44px tall) before the token is known. */
 const EMPTY_PILL = " "
 
-/** The dollar line before any amount: the loaded card's own text, so nothing moves when values come in. */
-const ZERO_USD = "$0.00"
+/** The dollar line before any amount: the loaded card's own text and currency, so nothing moves when values come in. */
+const useZeroUsd = () => useCurrency().exact(0)
 
 /**
  * The amount card before its market and wallet data are there (A13: no skeletons on action forms): the card itself,
  * with its label, the amount at "0" and "$0.00", read-only until the form takes over. In a detail sidebar it keeps the
  * token pill's box, empty, as the loaded card shows a pill (T3); elsewhere the pill is left out, as before.
  */
-function StaticAmountCard({ label, usd = ZERO_USD }: { label: string; usd?: string }) {
+function StaticAmountCard({ label, usd }: { label: string; usd?: string }) {
+  const zeroUsd = useZeroUsd()
   const keepPill = useContext(KeepTokenPillContext)
   const pill = usePillProps(keepPill)
   return (
@@ -100,7 +102,7 @@ function StaticAmountCard({ label, usd = ZERO_USD }: { label: string; usd?: stri
       label={label}
       amount=""
       onAmountChange={noop}
-      approxUsdLabel={usd}
+      approxUsdLabel={usd ?? zeroUsd}
       {...pill}
       readOnly
       variant="raised"
@@ -117,12 +119,13 @@ function WaitingAmountCard({ label, variant = "raised" }: { label: string; varia
   const pill = usePillProps(keepPill)
   const key = usePendingAmountKey(label)
   const amount = usePendingAmount(key)
+  const zeroUsd = useZeroUsd()
   return (
     <ActionAmountCard
       label={label}
       amount={amount}
       onAmountChange={(value) => writePendingAmount(key, value)}
-      approxUsdLabel={ZERO_USD}
+      approxUsdLabel={zeroUsd}
       {...pill}
       // The loaded form's own card: the flat one was 2px shorter, so the button moved when the data came in (S7-103).
       variant={variant}
@@ -247,6 +250,7 @@ export function LoopLoadingPanel({ kind, page = false }: { kind: "loop" | "delev
   // A Sandbox loop is opened with a typed amount, at the default leverage; a real one moves the leverage of pledged LP.
   const typed = useIsSandbox() && kind === "loop"
   const debt = useContext(ActionLoadingDebtSymbolContext)
+  const zeroUsd = useZeroUsd()
   return (
     <ActionLoadingPanel
       label="Collateral"
@@ -258,7 +262,7 @@ export function LoopLoadingPanel({ kind, page = false }: { kind: "loop" | "delev
         label={kind === "deleverage" ? "Debt to repay" : "Debt"}
         amount=""
         onAmountChange={noop}
-        approxUsdLabel={ZERO_USD}
+        approxUsdLabel={zeroUsd}
         // The page's debt token when it is known, as the loaded Debt card shows it; else the empty pill's box.
         assetLabel={debt ?? "Asset"}
         assetSymbol={debt ?? undefined}

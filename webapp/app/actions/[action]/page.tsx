@@ -19,6 +19,14 @@ function readParam(value: string | string[] | undefined) {
   return typeof value === "string" ? value : undefined
 }
 
+/** A link's amount, when it is one the field could hold: digits with at most 18 decimals ("?amount=-5" opened on "-5"). */
+function readAmount(value: string | string[] | undefined) {
+  const amount = readParam(value)?.trim()
+  if (!amount || !/^\d{1,30}(\.\d*)?$|^\.\d+$/.test(amount)) return undefined
+  const [whole, fraction] = amount.split(".")
+  return fraction === undefined ? whole : `${whole || "0"}.${fraction.slice(0, 18)}`
+}
+
 const ACTION_TITLES: Record<ActionProduct, Partial<Record<ActionKind, string>>> = {
   borrow: {
     borrow: "Borrow",
@@ -94,7 +102,7 @@ export default async function ActionPage({ params, searchParams }: PageProps) {
           closeHref={resolveActionCloseHref(product, readParam(query.return))}
           initialAssetId={readParam(query.asset)}
           initialMarketId={readParam(query.market)}
-          initialAmount={readParam(query.amount)}
+          initialAmount={readAmount(query.amount)}
           initialPositionId={readParam(query.position)}
           initialDebtId={readParam(query.debt)}
           initialLeverage={readParam(query.leverage)}
