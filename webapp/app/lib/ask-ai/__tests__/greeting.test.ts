@@ -1,5 +1,18 @@
-import { describe, expect, it } from "vitest"
-import { dayPartFromLocalHour, firstNameFromDisplayName, formatAskAIGreeting } from "../greeting"
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from "vitest"
+import {
+  ASK_AI_GREETING_COUNT,
+  ASK_AI_GREETING_PICK_KEY,
+  askAIAnytimeGreetingLines,
+  askAIGreetingPick,
+  dayPartFromLocalHour,
+  firstNameFromDisplayName,
+  forgetAskAIGreetingPick,
+  formatAskAIGreeting,
+  nextAskAIGreetingPick,
+} from "../greeting"
+
+afterEach(() => forgetAskAIGreetingPick())
 
 describe("dayPartFromLocalHour", () => {
   it("maps local hours to greeting buckets", () => {
@@ -69,5 +82,56 @@ describe("formatAskAIGreeting", () => {
     const a = formatAskAIGreeting("Alex", new Date(2026, 7, 23, 10, 15, 0))
     const b = formatAskAIGreeting("Alex", new Date(2026, 7, 23, 10, 45, 0))
     expect(a).toBe(b)
+  })
+})
+
+describe("the greeting a new chat picks (Josue, 23 Dec)", () => {
+  const evening = new Date(2026, 11, 23, 19, 0, 0)
+
+  it("has a time-of-day line and four for any time, each with the name only joining the same words", () => {
+    expect(ASK_AI_GREETING_COUNT).toBe(5)
+    expect(askAIAnytimeGreetingLines()).toEqual([
+      "What’s on your mind today?",
+      "Good to see you!",
+      "Back at it again?",
+      "What are we looking at today?",
+    ])
+    expect(formatAskAIGreeting(null, evening, { pick: 0 })).toBe("Good evening!")
+    expect(formatAskAIGreeting("Josue", evening, { pick: 0 })).toBe("Good evening, Josue!")
+    expect(formatAskAIGreeting("Josue", evening, { pick: 1 })).toBe("What’s on your mind today, Josue?")
+    expect(formatAskAIGreeting("Josue", evening, { pick: 2 })).toBe("Good to see you, Josue!")
+    expect(formatAskAIGreeting("Josue", evening, { pick: 3 })).toBe("Back at it again, Josue?")
+    expect(formatAskAIGreeting(null, evening, { pick: 4 })).toBe("What are we looking at today?")
+    // A guest is never named; a pick out of range is the time of day.
+    expect(formatAskAIGreeting("Josue", evening, { pick: 2, guest: true })).toBe("Good to see you!")
+    expect(formatAskAIGreeting(null, evening, { pick: 9 })).toBe("Good evening!")
+  })
+
+  it("cuts a long first name, so the line never runs past two on a phone", () => {
+    expect(formatAskAIGreeting("Maximilianwolfgang Smith", evening, { pick: 2 })).toBe("Good to see you, Maximilianwol…!")
+  })
+
+  it("keeps the first-paint script's pick, so the loading view and the page say the same words", () => {
+    ;(window as unknown as Record<string, unknown>)[ASK_AI_GREETING_PICK_KEY] = 3
+    expect(askAIGreetingPick(() => 0)).toBe(3)
+    expect(askAIGreetingPick(() => 0.9)).toBe(3)
+  })
+
+  it("picks once per visit, another line for each new chat, and afresh after leaving", () => {
+    const first = askAIGreetingPick(() => 0.5)
+    expect(first).toBe(2)
+    expect(askAIGreetingPick(() => 0)).toBe(2)
+    for (const roll of [0, 0.3, 0.6, 0.99]) {
+      const before = askAIGreetingPick()
+      const next = nextAskAIGreetingPick(undefined, () => roll)
+      expect(next).not.toBe(before)
+      expect(next).toBeGreaterThanOrEqual(0)
+      expect(next).toBeLessThan(ASK_AI_GREETING_COUNT)
+    }
+    // The line on screen decides, also when this visit's pick was already forgotten.
+    expect(nextAskAIGreetingPick(4, () => 0.99)).toBe(3)
+    forgetAskAIGreetingPick()
+    expect((window as unknown as Record<string, unknown>)[ASK_AI_GREETING_PICK_KEY]).toBeUndefined()
+    expect(askAIGreetingPick(() => 0)).toBe(0)
   })
 })

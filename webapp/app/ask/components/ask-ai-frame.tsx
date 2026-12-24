@@ -18,6 +18,16 @@ export const ASK_AI_ROOT_CLASS = "flex min-h-[calc(100dvh-3.5rem)] flex-col bg-b
 export const ASK_AI_MAIN_CLASS =
   "relative flex min-h-0 flex-1 w-full overflow-hidden lg:h-auto lg:min-h-0 lg:flex-1 [@media(min-height:684px)]:min-h-[620px] lg:[@media(min-height:684px)]:min-h-0"
 
+/**
+ * A new chat's greeting block, the page's and its loading view's alike: on a phone it fills the room above the
+ * starters and centres the line in it; from 768px it is the greeting's own height, 32px over the input.
+ */
+export const ASK_AI_WELCOME_CLASS = "flex flex-1 items-center justify-center px-4 text-center md:mb-8 md:flex-none"
+
+/** The greeting itself: one thin line, two at most on a narrow phone (`text-balance` evens them); no h1 margin, so it centres. */
+export const ASK_AI_GREETING_CLASS =
+  "mb-0 text-balance text-[24px] font-normal leading-[30px] tracking-[-0.02em] md:text-[28px] md:leading-[34px]"
+
 /** The network notice under the phones' header, as on every other page; from lg it sits under the site header. */
 export function AskAIMobileNotice() {
   return (

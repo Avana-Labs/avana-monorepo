@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react"
 import { AskAIBetaNote, saveAskAIQuota } from "./ask-ai-quota-card"
 import { AskAIChatSearchDialog, AskAICheckinsDialog } from "./ask-ai-popups"
 import { takeAskAIEarlyClick } from "./ask-ai-skeleton"
+import { AskAIRail } from "./ask-ai-rail"
 
 type AskAIThreadSummary = {
   threadId: string
@@ -27,6 +28,7 @@ export function AskAIThreadList({
   activeThreadId,
   threads,
   onClose,
+  onOpen,
   onNewThread,
   onSelectThread,
   onRenameThread,
@@ -43,6 +45,8 @@ export function AskAIThreadList({
   activeThreadId: string | null
   threads: AskAIThreadSummary[]
   onClose: () => void
+  /** Opens the list from the rail of icons it leaves when closed (from 768px). */
+  onOpen?: () => void
   onNewThread: () => void | Promise<void>
   onSelectThread: (threadId: string) => void
   onRenameThread: (threadId: string, title: string) => Promise<void>
@@ -100,6 +104,18 @@ export function AskAIThreadList({
         onSelectThread={onSelectThread}
       />
       <AskAICheckinsDialog open={checkinsOpen} onOpenChange={setCheckinsOpen} />
+      {/* The list closed, its actions stay as icons (from 768px). Open, they are the list's own rows; under 1024 the list
+          slides over the rail's room, which stays so the chat does not move under it. */}
+      {open ? (
+        <div aria-hidden className="hidden w-[52px] shrink-0 bg-muted/20 md:block lg:hidden" />
+      ) : (
+        <AskAIRail
+          onOpen={onOpen}
+          onNewChat={() => void onNewThread()}
+          onSearch={() => setSearchOpen(true)}
+          onCheckins={() => setCheckinsOpen(true)}
+        />
+      )}
       <aside
         ref={asideRef}
         aria-label="Ask AI thread history"

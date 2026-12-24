@@ -1553,6 +1553,7 @@ export function AskAIPageClient({
           activeThreadId={resolvedActiveThreadId}
           threads={threads}
           onClose={() => setThreadsOpen(false)}
+          onOpen={() => setThreadsOpen(true)}
           onNewThread={handleNewThread}
           onSelectThread={(threadId) => {
             setPendingTurn(null)

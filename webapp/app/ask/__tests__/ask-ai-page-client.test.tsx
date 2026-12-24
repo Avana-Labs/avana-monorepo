@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { AskAIPageClient, askActiveThreadKey, resetAskLandingForTests, storedActiveThread } from "../ask-ai-page-client"
@@ -24,6 +24,10 @@ vi.mock("@convex-dev/agent/react", () => ({
   useUIMessages: () => ({ results: [], status: "Exhausted", loadMore: vi.fn() }),
 }))
 
+/** Any of a new chat's greetings, without a name (greeting.ts). */
+const GREETING =
+  /^(Good morning!|Good afternoon!|Good evening!|Hello!|What’s on your mind today\?|Good to see you!|Back at it again\?|What are we looking at today\?)$/
+
 afterEach(() => {
   cleanup()
   threadListStatus.value = "Exhausted"
@@ -35,9 +39,7 @@ describe("AskAIPageClient", () => {
   it("renders the public empty state, with the model named under the input", () => {
     render(<AskAIPageClient />)
 
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      /^(Good morning!|Good afternoon!|Good evening!|Hello!)$/,
-    )
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(GREETING)
     // No starter chips; the status row names the model (Josue, 23 Dec: "it's important for me that we see that").
     expect(screen.queryByRole("button", { name: /Positions: Analyze my positions/i })).not.toBeInTheDocument()
     expect(screen.getByTestId("ask-ai-status-row")).toHaveTextContent(/gpt-6-luna/i)
@@ -88,11 +90,35 @@ describe("AskAIPageClient", () => {
     expect(screen.getByRole("textbox", { name: "Ask Avana a question" }).closest(".mt-auto")).not.toBeNull()
   })
 
-  it("shows no starter chips under the input, and the status row with the model (Josue, 23 Dec)", () => {
+  it("offers three plain starters above a one-line input, the status row with the model under it (Josue, 23 Dec)", async () => {
+    const user = userEvent.setup()
     render(<AskAIPageClient />)
+    const starters = screen.getByTestId("ask-ai-starters")
+    // Phones only (md:hidden): from 768px the greeting and the input stand alone.
+    expect(starters).toHaveClass("md:hidden")
+    expect(Array.from(starters.querySelectorAll("button"), (row) => row.textContent)).toEqual([
+      "Find GHO markets",
+      "Analyze my positions",
+      "How much can I borrow?",
+    ])
+    expect(screen.getByRole("textbox", { name: "Ask Avana a question" })).toHaveAttribute("placeholder", "Ask Avana")
+    expect(screen.getByTestId("ask-ai-status-row")).toHaveTextContent("gpt-6-luna")
+    // A tap asks it: the chat opens on the question.
+    await user.click(screen.getByRole("button", { name: "Analyze my positions" }))
+    expect(await screen.findByText("Analyze my positions", { selector: "div" })).toBeInTheDocument()
     expect(screen.queryByTestId("ask-ai-starters")).toBeNull()
-    const status = screen.getByTestId("ask-ai-status-row")
-    expect(status).toHaveTextContent("gpt-6-luna")
+  })
+
+  it("leaves a rail of icons when the chat list is closed, and none while it is open", async () => {
+    const user = userEvent.setup()
+    render(<AskAIPageClient />)
+    const rail = screen.getByTestId("ask-ai-rail")
+    expect(rail).toHaveClass("md:flex")
+    for (const name of ["Open sidebar", "New chat", "Search", "Check-ins"])
+      expect(within(rail).getByRole("button", { name })).toBeInTheDocument()
+    await user.click(within(rail).getByRole("button", { name: "Open sidebar" }))
+    expect(screen.queryByTestId("ask-ai-rail")).toBeNull()
+    expect(screen.getByRole("button", { name: "Hide sidebar" })).toBeInTheDocument()
   })
 
   it("hides and shows the right panel from its own toggle", async () => {
@@ -108,22 +134,21 @@ describe("AskAIPageClient", () => {
     const user = userEvent.setup()
     render(<AskAIPageClient />)
 
-    await user.click(screen.getByRole("button", { name: "Open sidebar" }))
+    // Closed, the toggle is in the top row (phones) and in the rail (from 768px): one shows at a time.
+    await user.click(screen.getAllByRole("button", { name: "Open sidebar" })[0]!)
     expect(screen.getByRole("button", { name: "Hide sidebar" })).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Hide sidebar" }))
-    expect(screen.getByRole("button", { name: "Open sidebar" })).toBeInTheDocument()
+    expect(screen.getAllByRole("button", { name: "Open sidebar" })).toHaveLength(2)
   })
 
   it("opens a local draft thread without changing sidebar state", async () => {
     const user = userEvent.setup()
     render(<AskAIPageClient />)
 
-    await user.click(screen.getByRole("button", { name: "Open sidebar" }))
+    await user.click(screen.getAllByRole("button", { name: "Open sidebar" })[0]!)
     await user.click(screen.getByRole("button", { name: "New chat" }))
     expect(screen.getByRole("button", { name: "Hide sidebar" })).toBeInTheDocument()
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      /^(Good morning!|Good afternoon!|Good evening!|Hello!)$/,
-    )
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(GREETING)
   })
 
   it("does not expose voice when the browser cannot record audio", () => {

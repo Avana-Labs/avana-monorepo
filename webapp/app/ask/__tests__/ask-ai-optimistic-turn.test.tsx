@@ -76,7 +76,8 @@ describe("Ask AI optimistic turn", () => {
       )
     render(<AskAIPageClient />)
 
-    fireEvent.click(screen.getByRole("button", { name: "New chat" }))
+    // The rail's New chat (the closed list's own row is the other).
+    fireEvent.click(screen.getAllByRole("button", { name: "New chat" })[0]!)
     const composer = screen.getByLabelText("Ask Avana a question")
     fireEvent.change(composer, { target: { value: "Explain Avana liquidation" } })
     fireEvent.click(screen.getByRole("button", { name: "Send message" }))
