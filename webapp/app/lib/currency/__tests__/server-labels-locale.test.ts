@@ -96,10 +96,10 @@ describe("figures that were written in English whatever the language", () => {
 
   it("Earn's token quantities", () => {
     expect(formatTokenQuantity(29_460_000, "USDC")).toBe("29.46M USDC")
-    expect(formatTokenQuantity(812.5, "WETH")).toBe("812.5 WETH")
+    expect(formatTokenQuantity(812.5, "WETH")).toBe("812.50 WETH")
     setActiveLocale("FR")
     expect(formatTokenQuantity(29_460_000, "USDC")).toBe("29,46M USDC")
-    expect(formatTokenQuantity(812.5, "WETH")).toBe("812,5 WETH")
+    expect(formatTokenQuantity(812.5, "WETH")).toBe("812,50 WETH")
   })
 
   it("Borrow's LTV and rate range", () => {

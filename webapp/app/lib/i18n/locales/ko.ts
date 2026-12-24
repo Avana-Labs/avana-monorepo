@@ -2160,7 +2160,7 @@ const dict: TranslationDictionary = {
   "No cap": "한도 없음",
   "Unlimited": "무제한",
   "Total value of the tokens in the Uniswap or Aerodrome pool, in USD.": "Uniswap 또는 Aerodrome 풀에 있는 토큰의 총 가치(USD).",
-  "Annualized swap fees a full-range position in this pool earned over the last 24 hours, from the pool's indexed swaps.": "이 풀의 전체 범위 포지션이 지난 24시간 동안 얻은 스왑 수수료의 연환산 수익률로, 풀의 인덱싱된 스왑을 기준으로 합니다.",
+  "Estimated annual swap fees of a full-range position in this pool.": "이 풀의 전체 범위 포지션이 얻는 연간 스왑 수수료 추정치입니다.",
   "USD value of the LP collateral pledged in this market, across its bands.": "이 마켓의 모든 밴드에 예치된 LP 담보의 USD 가치.",
   "USD value of the debt drawn against this market's collateral.": "이 마켓의 담보로 차입된 부채의 USD 가치.",
   "Pledged collateral as a share of the market's supply cap.": "마켓 공급 한도 대비 예치된 담보의 비율.",
@@ -3251,6 +3251,14 @@ const dict: TranslationDictionary = {
   "Test the whole platform with risk-free test tokens, as many transactions as you like. If you have any feedback, let us know.":
     "위험 부담 없는 테스트 토큰으로 플랫폼 전체를 원하는 만큼 사용해 보세요. 의견이 있으면 알려 주세요.",
   "Recent activities": "최근 활동",
+  "Native": "네이티브",
+  "Wrapped": "래핑됨",
+  "Liquid Staking": "리퀴드 스테이킹",
+  "Liquid Restaking": "리퀴드 리스테이킹",
+  "Stocks": "주식",
+  "{weights} weighted": "{weights} 가중",
+  "Interest rate strategy": "이자율 전략",
+  "What your position earns in a year, after its borrow cost.": "차입 비용을 뺀 포지션의 연간 수익입니다.",
 }
 
 export default dict
