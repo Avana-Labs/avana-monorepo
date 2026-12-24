@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
-import { serverFreeRpcUrls, serverRpcUrls } from "@/app/lib/web3/server-rpc"
+import { serverFreeRpcUrls, serverRpcUrl, serverRpcUrls } from "@/app/lib/web3/server-rpc"
+import { assertSameOrigin, clientKey } from "../../_lib/request-guards"
 
 /**
  * The browser's RPC: forwards read calls to the chain's node, so the node's key stays on the server and never ships in
@@ -50,10 +51,11 @@ function shareMs(method: string, params: unknown, result: unknown): number {
   if (method === "eth_chainId" || method === "net_version") return STABLE_MS
   if (method === "eth_getCode") return 60_000
   if (method === "eth_getTransactionReceipt" || method === "eth_getTransactionByHash") return result == null ? 2_000 : STABLE_MS
-  if (method === "eth_getBlockByHash") return STABLE_MS
+  if (method === "eth_getBlockByHash") return Array.isArray(params) && params[1] === true ? HEAD_MS : STABLE_MS
   if (method === "eth_getBlockByNumber") {
-    const tag = Array.isArray(params) ? params[0] : undefined
-    return isNumbered(tag) ? STABLE_MS : HEAD_MS
+    const [tag, whole] = Array.isArray(params) ? params : []
+    // With every transaction in it a block is hundreds of KB, and no page asks for one: it is not kept.
+    return isNumbered(tag) && whole !== true ? STABLE_MS : HEAD_MS
   }
   if (method === "eth_call" || method === "eth_getBalance") return isNumbered(Array.isArray(params) && params[1]) ? NUMBERED_MS : HEAD_MS
   return HEAD_MS
@@ -91,6 +93,9 @@ const CALLS_PER_MINUTE = 600
 const NODE_TIMEOUT_MS = 2_500
 /** A node that failed, timed out or rate limited is passed over this long, so a down node costs each call nothing. */
 const NODE_COOLDOWN_MS = 30_000
+/** Answers kept at once, and the longest one kept. */
+const MAX_SHARED = 2_000
+const MAX_SHARED_CHARS = 100_000
 /** A failed answer is shared this long, so one failing read is not re-asked once per visitor. */
 const ERROR_SHARE_MS = 2_000
 /**
@@ -137,9 +142,28 @@ function isBehind(reply: Reply | null): boolean {
   return /header not found|unknown block|block not found|after last accepted block/i.test(JSON.stringify(reply?.error ?? "").slice(0, 300))
 }
 
+/**
+ * The call itself failed on the chain ("transfer amount exceeds balance"): every node says the same, so it is the
+ * answer. Its text is the caller's to write, so none of it may be read as the node's own trouble: one crafted call used
+ * to send every free node to cool down.
+ */
+function isExecutionError(reply: Reply): boolean {
+  const code = (reply.error as { code?: unknown } | undefined)?.code
+  return code === 3 || /revert|gas required exceeds|insufficient funds/i.test(JSON.stringify(reply.error ?? ""))
+}
+
+/** The node itself is down or refusing everyone, not this one request: only that sends it to cool down. */
+function nodeInTrouble(status: number, reply: Reply | null): boolean {
+  if (status === 429 || status >= 500 || reply === null) return true
+  if (reply.error === undefined) return status === 401 || status === 403
+  return !isExecutionError(reply) && /rate limit|too many requests|capacity/i.test(JSON.stringify(reply.error).slice(0, 300))
+}
+
 /** An upstream answer to try the next node for: a rate limit, a server error, or a refusal by plan limits. */
 function unusable(status: number, reply: Reply | null): boolean {
-  if (status === 429 || status >= 500 || status === 401 || status === 403 || reply === null || isBehind(reply)) return true
+  if (status === 429 || status >= 500 || reply === null) return true
+  if (reply.error !== undefined && isExecutionError(reply)) return false
+  if (status === 401 || status === 403 || isBehind(reply)) return true
   const message = JSON.stringify(reply.error ?? "").slice(0, 300)
   // A node that does not know a method (a free node without eth_simulateV1) hands over to the next one.
   if ((reply.error as { code?: unknown } | undefined)?.code === -32601) return true
@@ -150,9 +174,9 @@ function unusable(status: number, reply: Reply | null): boolean {
 async function ask(urls: readonly string[], free: ReadonlySet<string>, call: RpcRequest): Promise<Reply> {
   let last: Reply = { error: { code: -32603, message: "Upstream RPC unavailable" } }
   const now = Date.now()
-  const open = urls.filter((u) => (cooling.get(u) ?? 0) <= now)
-  // Every node cooling down: try them anyway rather than fail outright.
   const paidAllowed = paidMayAnswer(String(call.method))
+  const open = urls.filter((u) => (cooling.get(u) ?? 0) <= now && (paidAllowed || free.has(u)))
+  // Every node that may answer this call is cooling down: try them anyway rather than fail outright.
   for (const url of open.length > 0 ? open : urls) {
     if (!free.has(url) && (!paidAllowed || !spendPaid())) continue
     try {
@@ -168,8 +192,7 @@ async function ask(urls: readonly string[], free: ReadonlySet<string>, call: Rpc
         cooling.delete(url)
         return reply!
       }
-      // A node that lacks a method or a new block is not down: only failures and rate limits send it to cool down.
-      if ((reply?.error as { code?: unknown } | undefined)?.code !== -32601 && !isBehind(reply)) cooling.set(url, Date.now() + NODE_COOLDOWN_MS)
+      if (nodeInTrouble(r.status, reply)) cooling.set(url, Date.now() + NODE_COOLDOWN_MS)
       if (reply) last = reply
     } catch {
       // This node is down or slow: passed over for a while, and the next one asked.
@@ -187,20 +210,34 @@ function forward(urls: readonly string[], free: ReadonlySet<string>, call: RpcRe
   const pendingNonce = method === "eth_getTransactionCount" && Array.isArray(call.params) && call.params[1] === "pending"
   const now = Date.now()
   const hit = shared.get(key)
-  if (!pendingNonce && hit && now < hit.until) return hit.answer
+  if (!pendingNonce && hit && now < hit.until) {
+    // Last asked, last to go: what every page reads stays while a flood of one-off reads passes through.
+    shared.delete(key)
+    shared.set(key, hit)
+    return hit.answer
+  }
   const answer = ask(urls, free, call)
   if (pendingNonce) return answer
   const entry = { until: now + HEAD_MS, answer }
   shared.set(key, entry)
   answer.then(
     (reply) => {
-      if (isBehind(reply)) entry.until = 0
+      // An answer the size of a whole block or a crafted call's return would fill this instance's memory.
+      if (typeof reply.result === "string" && reply.result.length > MAX_SHARED_CHARS) entry.until = 0
+      else if (isBehind(reply)) entry.until = 0
       else if (reply.error !== undefined) entry.until = Date.now() + ERROR_SHARE_MS
       else entry.until = Date.now() + shareMs(method, call.params, reply.result)
     },
     () => shared.delete(key),
   )
-  if (shared.size > 5_000) for (const [k, v] of shared) if (now >= v.until) shared.delete(k)
+  if (shared.size > MAX_SHARED) {
+    for (const [k, v] of shared) if (now >= v.until) shared.delete(k)
+    // Still too many: those not asked for the longest go, so no visitor can grow this without end.
+    for (const k of shared.keys()) {
+      if (shared.size <= MAX_SHARED) break
+      shared.delete(k)
+    }
+  }
   return answer
 }
 
@@ -218,8 +255,11 @@ async function answerOne(url: readonly string[], free: ReadonlySet<string>, call
 }
 
 export async function POST(req: Request, { params }: { params: Promise<{ chain: string }> }) {
+  // The app's own pages only: any other site or script used the relay as a free node of its own.
+  if (!assertSameOrigin(req)) return NextResponse.json({ error: "origin not allowed" }, { status: 403 })
   const { chain } = await params
-  const known = chain === "ethereum" || chain === "base"
+  // Base answers only on a build that has a Base node: the live app has no Base market to read.
+  const known = chain === "ethereum" || (chain === "base" && Boolean(serverRpcUrl("base") || process.env.RPC_BASE_FREE?.trim()))
   const freeUrls = known ? serverFreeRpcUrls(chain) : []
   // The kill switch: the paid node is skipped and only the free node(s) serve.
   const url = !known ? [] : process.env.RPC_PAID_DISABLED?.trim() === "1" ? freeUrls : serverRpcUrls(chain)
@@ -234,7 +274,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ chain: 
     return NextResponse.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, { status: 400 })
   }
   if (Array.isArray(body) && body.length > MAX_BATCH) return NextResponse.json({ error: "Batch too large" }, { status: 413 })
-  const visitor = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown"
+  const visitor = clientKey(req)
   if (!allowed(visitor, Array.isArray(body) ? body.length : 1)) {
     return NextResponse.json({ jsonrpc: "2.0", id: null, error: { code: -32005, message: "Too many requests" } }, { status: 429 })
   }

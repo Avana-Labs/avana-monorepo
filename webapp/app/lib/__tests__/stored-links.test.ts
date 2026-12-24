@@ -59,5 +59,7 @@ describe("links saved with an old address", () => {
     expect(await click({ href: "/transactions/0x1" })).toEqual(["/activity/0x1"])
     expect(await click({ href: "/earn/assets/usdc" })).toEqual(["/earn/assets/usdc"])
     expect(await click(null)).toEqual(["/portfolio"])
+    // Never another site.
+    for (const href of ["//evil.example", "/\\evil.example", "https://evil.example"]) expect(await click({ href })).toEqual(["/portfolio"])
   })
 })

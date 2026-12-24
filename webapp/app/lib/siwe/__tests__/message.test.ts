@@ -34,7 +34,7 @@ describe("buildSiweMessage", () => {
 
 describe("checkSiweMessage", () => {
   it("accepts the message the app builds", () => {
-    expect(checkSiweMessage(message(), CHECK)).toEqual({ ok: true, address: ADDRESS })
+    expect(checkSiweMessage(message(), CHECK)).toEqual({ ok: true, address: ADDRESS, chainId: CHECK.chainId })
   })
 
   it("rejects messages that do not rebuild exactly", () => {

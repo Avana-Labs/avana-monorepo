@@ -28,5 +28,5 @@ export async function GET(request: Request) {
     path: "/",
     maxAge: 600,
   })
-  return Response.json({ nonce })
+  return Response.json({ nonce }, { headers: { "cache-control": "no-store" } })
 }

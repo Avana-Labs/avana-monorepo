@@ -3,10 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 vi.mock("@/app/lib/web3/server-rpc", () => ({
   serverRpcUrls: () => ["https://free.test/", "https://node.test/key"],
   serverFreeRpcUrls: () => ["https://free.test/"],
+  serverRpcUrl: (chain: string) => (chain === "ethereum" ? "https://node.test/key" : undefined),
 }))
 
 const call = (body: unknown, ip = "1.1.1.1") =>
-  new Request("https://app.test/api/rpc/ethereum", { method: "POST", headers: { "x-forwarded-for": ip }, body: JSON.stringify(body) })
+  new Request("https://app.test/api/rpc/ethereum", { method: "POST", headers: { "x-forwarded-for": ip, origin: "https://app.test", host: "app.test" }, body: JSON.stringify(body) })
 const ctx = { params: Promise.resolve({ chain: "ethereum" }) }
 
 describe("browser RPC relay", () => {
@@ -20,6 +21,16 @@ describe("browser RPC relay", () => {
     vi.unstubAllGlobals()
     vi.unstubAllEnvs()
     vi.useRealTimers()
+  })
+
+  it("serves the app's own pages only, and no chain the build has no node for", async () => {
+    const { POST } = await import("../route")
+    const from = (headers: Record<string, string>) =>
+      new Request("https://app.test/api/rpc/ethereum", { method: "POST", headers: { host: "app.test", ...headers }, body: "{}" })
+    expect((await POST(from({}), ctx)).status).toBe(403)
+    expect((await POST(from({ origin: "https://evil.example" }), ctx)).status).toBe(403)
+    expect((await POST(call({ jsonrpc: "2.0", id: 1, method: "eth_chainId" }), { params: Promise.resolve({ chain: "base" }) })).status).toBe(404)
+    expect(upstream).not.toHaveBeenCalled()
   })
 
   it("serves many visitors' identical reads from one upstream call", async () => {
@@ -94,6 +105,22 @@ describe("browser RPC relay", () => {
     vi.setSystemTime(Date.now() + 31_000)
     await POST(call({ jsonrpc: "2.0", id: 3, method: "eth_call", params: [{ to: "0x3" }, "latest"] }), ctx)
     expect(String(upstream.mock.calls[3][0])).toBe("https://free.test/")
+  })
+
+  it("answers a call that fails on the chain, whatever its words, and never sets the node aside for it", async () => {
+    const { POST } = await import("../route")
+    for (const error of [
+      { code: 3, message: "execution reverted: rate limit exceeded" },
+      { code: -32000, message: "execution reverted: too many requests, capacity exceeded" },
+      { code: -32000, message: "gas required exceeds allowance (30000000)" },
+    ]) {
+      upstream.mockImplementation(async () => new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, error })))
+      const res = await POST(call({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: "0x1", data: error.message }, "latest"] }), ctx)
+      expect(await res.json()).toMatchObject({ error })
+    }
+    upstream.mockImplementation(async () => new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: "0x10" })))
+    await POST(call({ jsonrpc: "2.0", id: 2, method: "eth_gasPrice", params: [] }), ctx)
+    expect([...new Set(upstream.mock.calls.map((c) => String(c[0])))]).toEqual(["https://free.test/"])
   })
 
   it("shares a failed answer for 2 s instead of re-asking per visitor", async () => {

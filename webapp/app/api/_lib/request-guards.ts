@@ -67,10 +67,12 @@ export function assertSameOriginRead(request: Request) {
  * its own bucket, so a burst can multiply by the replica count. Only a synchronous
  * fallback for tests and single-process dev; `rateLimitShared` guards real boundaries.
  */
-function rateLimit(key: string, limit: number, windowMs: number) {
+export function rateLimit(key: string, limit: number, windowMs: number) {
   const now = Date.now()
   const bucket = buckets.get(key)
   if (!bucket || bucket.resetAt <= now) {
+    // Many visitors: the windows that ended are dropped, so the map never grows without end.
+    if (buckets.size > 10_000) for (const [k, b] of buckets) if (b.resetAt <= now) buckets.delete(k)
     buckets.set(key, { count: 1, resetAt: now + windowMs })
     return true
   }
