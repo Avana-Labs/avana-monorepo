@@ -22,10 +22,10 @@ describe("ChartRangeSelector on phones (C19, Josue 7 Dec 2026)", () => {
     const { container, getByRole } = render(
       <ChartRangeSelector activeRange="1M" onRangeChange={onRangeChange} ranges={["1W", "1M", "3M"]} compactOnPhone />,
     )
-    // The pills are for sm up; the pill and its menu for phones only.
-    expect(classes(getByRole("tablist"))).toContain("max-sm:hidden")
+    // The pills show while the row has room (480px); under it the one pill and its menu do.
+    expect(classes(getByRole("tablist"))).toContain("[@container(max-width:479.9px)]:hidden")
     const trigger = container.querySelector("[data-testid=chart-range-menu]")!
-    expect(classes(trigger.parentElement)).toContain("sm:hidden")
+    expect(classes(trigger.parentElement)).toContain("[@container(min-width:480px)]:hidden")
     expect(trigger.textContent).toContain("1M")
     expect(trigger.getAttribute("aria-label")).toBe("Time range")
     openPickerMenu(trigger)
@@ -39,9 +39,18 @@ describe("ChartRangeSelector on phones (C19, Josue 7 Dec 2026)", () => {
     expect(onRangeChange).toHaveBeenCalledWith("3M")
   })
 
-  it("lays the ranges and the metric tabs on one row on a phone, never wrapped", () => {
+  // Josue, 24 Dec: Portfolio's chart keeps the one pill at every width, over its top right corner.
+  it("shows only the pill and its menu when asked for the menu", () => {
+    const { container, queryByRole } = render(<ChartRangeSelector activeRange="1D" onRangeChange={vi.fn()} menu />)
+    expect(queryByRole("tablist")).toBeNull()
+    const trigger = container.querySelector("[data-testid=chart-range-menu]")!
+    expect(trigger.textContent).toContain("1D")
+    expect(classes(trigger.parentElement).join(" ")).not.toContain("hidden")
+  })
+
+  it("lays the ranges and the metric tabs on one row at any width, never wrapped", () => {
     const row = CHART_CONTROLS_ROW_CLASS.split(" ")
-    expect(row).toEqual(expect.arrayContaining(["flex", "justify-between", "sm:flex-wrap"]))
-    expect(row).not.toContain("flex-wrap")
+    expect(row).toEqual(expect.arrayContaining(["flex", "justify-between", "[container-type:inline-size]"]))
+    expect(row.join(" ")).not.toContain("flex-wrap")
   })
 })

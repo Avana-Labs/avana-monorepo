@@ -13,10 +13,13 @@ type ChartRangeSelectorProps = {
   /** Ranges to render. Defaults to all; pass a subset to hide ranges without real data. */
   ranges?: readonly ChartRangeOption[]
   /**
-   * C19: beside a chart's metric tabs a phone has no room for six range pills on the same row, so under `sm` the
-   * ranges collapse into one pill ("1M") that opens the phone's own picker, and the two controls share one row.
+   * C19: beside a chart's metric tabs a narrow row has no room for six range pills, so while the row
+   * (CHART_CONTROLS_ROW_CLASS, a container) is under 480px the ranges collapse into one pill ("1M") that opens a menu,
+   * and the two controls share one row.
    */
   compactOnPhone?: boolean
+  /** The one pill and its menu at every width (Portfolio's chart, whose pill sits over the plot's top right corner). */
+  menu?: boolean
 }
 
 /**
@@ -46,6 +49,7 @@ export function ChartRangeSelector({
   className,
   ranges = CHART_RANGE_OPTIONS,
   compactOnPhone = false,
+  menu = false,
 }: ChartRangeSelectorProps) {
   const { t } = useTranslation()
   const tabs = (
@@ -54,7 +58,7 @@ export function ChartRangeSelector({
       aria-label={t("Time range")}
       className={cn(
         "inline-flex w-fit items-center gap-0.5 rounded-full border border-border bg-background p-0.5",
-        compactOnPhone && "max-sm:hidden",
+        compactOnPhone && "[@container(max-width:479.9px)]:hidden",
         className,
       )}
     >
@@ -78,11 +82,11 @@ export function ChartRangeSelector({
       })}
     </div>
   )
-  if (!compactOnPhone) return tabs
+  if (!compactOnPhone && !menu) return tabs
   return (
     <>
       {/* The pill at the tabs' size opens the app's own dropdown (C47: the native picker did not match the UI). */}
-      <span className={cn("inline-flex flex-none sm:hidden", className)}>
+      <span className={cn("inline-flex flex-none", !menu && "[@container(min-width:480px)]:hidden", className)}>
         <PickerMenu
           options={ranges.map((range) => ({ id: range, label: formatRangeLabel(range, t) }))}
           value={activeRange}
@@ -98,7 +102,7 @@ export function ChartRangeSelector({
           }
         />
       </span>
-      {tabs}
+      {menu ? null : tabs}
     </>
   )
 }

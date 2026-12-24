@@ -8,10 +8,11 @@ export const CHART_TAB_CLASS =
   "tap-area-y relative flex h-6 min-w-[52px] items-center justify-center rounded-full px-2 text-[12px] font-semibold transition-[color] sm:text-[10.5px]"
 
 /**
- * C19: the row under a hero chart, the ranges at one side and the series tabs at the other. On a phone it never wraps
- * (the ranges collapse into one pill there, ChartRangeSelector's compactOnPhone); wider screens may wrap.
+ * C19: the row under a hero chart, the ranges at one side and the series tabs at the other. It never wraps: where the row
+ * itself is too narrow for both (not only on a phone: beside the Portfolio's summary from 1279px down), the ranges
+ * collapse into one pill (ChartRangeSelector's compactOnPhone).
  */
-export const CHART_CONTROLS_ROW_CLASS = "flex items-center justify-between gap-2 sm:flex-wrap sm:gap-3"
+export const CHART_CONTROLS_ROW_CLASS = "[container-type:inline-size] flex items-center justify-between gap-2 sm:gap-3"
 
 export type ChartRangeOption = (typeof CHART_RANGE_OPTIONS)[number]
 

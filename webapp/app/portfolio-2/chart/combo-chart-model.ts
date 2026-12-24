@@ -98,6 +98,11 @@ export function rangeLine(
 ): ChartPoint[] {
   const live = today != null && Number.isFinite(today) ? [{ time: nowMs, value: today, label: label(nowMs) }] : []
   const recorded = pointsSince(history, start)
+  const [first, second] = recorded
+  // A point recorded just after the range opens takes its start: drawn beside it, the two made a small upright tick.
+  if (first && second && first.time <= start && second.time - start < (nowMs - start) / 100) {
+    return [{ ...second, time: start }, ...recorded.slice(2), ...live]
+  }
   if (recorded.length > 0) return [...recorded, ...live]
   return live.length > 0 ? [{ time: start, value: live[0]!.value, label: label(start) }, ...live] : []
 }
