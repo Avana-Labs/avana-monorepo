@@ -3,9 +3,8 @@ import type { Metadata } from "next"
 import { cookies, headers } from "next/headers"
 import type React from "react"
 import { Suspense } from "react"
-import { Analytics } from "@vercel/analytics/next"
-import { SpeedInsights } from "@vercel/speed-insights/next"
 import { AnalyticsErrorSuppressor } from "./components/analytics-error-boundary"
+import { SiteAnalytics } from "./components/site-analytics"
 import { ThemeProvider } from "./components/theme-provider"
 import { DisplayPreferencesProvider } from "./components/display-preferences"
 import { LANGUAGE_COOKIE, languageFromCookie } from "./lib/i18n/language-cookie"
@@ -213,8 +212,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </NetworkModeProvider>
         </CspNonceProvider>
         {enableProductionAnalytics ? <AnalyticsErrorSuppressor /> : null}
-        {enableProductionAnalytics ? <Analytics /> : null}
-        {enableProductionAnalytics ? <SpeedInsights /> : null}
+        {enableProductionAnalytics ? <SiteAnalytics /> : null}
       </body>
     </html>
   )
