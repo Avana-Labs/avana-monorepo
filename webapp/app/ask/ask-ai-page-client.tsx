@@ -1134,6 +1134,8 @@ export function AskAIPageClient({
   // Counts those moves: a chat created for a question sent before one does not take the screen back.
   const viewRef = useRef(0)
   const [pendingTurn, setPendingTurn] = useState<PendingTurn | null>(null)
+  /** The question (`clientRequestId`) whose Stop came before the server had it. */
+  const stoppedSendRef = useRef<string | null>(null)
   // The images sent this visit, by their question's saved message id: its bubble keeps them when the saved message
   // carries no image URLs of its own. Released when the page closes.
   const [localImages, setLocalImages] = useState<Record<string, string[]>>({})
@@ -1642,6 +1644,13 @@ export function AskAIPageClient({
             ? { ...current, id: String(queued.turnId), promptMessageId: queued.promptMessageId }
             : current,
         )
+        // Stop was pressed while the question was still on its way: it had no turn to stop until now.
+        if (stoppedSendRef.current === clientRequestId) {
+          const { turnId } = queued
+          const sentTo = threadId ?? queued.threadId
+          await cancelQueuedTurn({ turnId }).catch(() => cancelRunningTurn({ threadId: sentTo }))
+          setPendingTurn((current) => (current?.clientRequestId === clientRequestId ? null : current))
+        }
       } catch (error) {
         setPendingTurn((current) =>
           current?.clientRequestId === clientRequestId ? { ...current, error: toFriendlyAskAIError(error) } : current,
@@ -1650,7 +1659,7 @@ export function AskAIPageClient({
         opened(null)
       }
     },
-    [createThread, enqueueTurn, sandbox],
+    [cancelQueuedTurn, cancelRunningTurn, createThread, enqueueTurn, sandbox],
   )
 
   // Execution is claimed and scheduled by Convex. The browser only reflects the
@@ -1773,6 +1782,20 @@ export function AskAIPageClient({
     setPendingTurn(null)
   }, [pendingTurn, retryFailedTurn, sendPrompt])
 
+  /** Stop: the running answer, one still waiting for its place, or (from sendPrompt) a question not yet received. */
+  const stopAnswer = useCallback(async () => {
+    if (pendingTurn && !pendingTurn.promptMessageId && !pendingTurn.error) {
+      stoppedSendRef.current = pendingTurn.clientRequestId
+      return
+    }
+    if (!resolvedActiveThreadId) return
+    const stopped = await cancelRunningTurn({ threadId: resolvedActiveThreadId })
+    // Not running yet, so still queued. It may start in between, or be done: then there is nothing left to stop.
+    if (stopped === false && pendingTurn)
+      await cancelQueuedTurn({ turnId: pendingTurn.id as Id<"askAITurns"> }).catch(() => cancelRunningTurn({ threadId: resolvedActiveThreadId }))
+    setPendingTurn(null)
+  }, [cancelQueuedTurn, cancelRunningTurn, pendingTurn, resolvedActiveThreadId])
+
   const messages = useMemo<readonly ThreadMessage[]>(() => {
     const persistedMessages = shownMessages
     if (!pendingTurn) return persistedMessages
@@ -1825,11 +1848,7 @@ export function AskAIPageClient({
     isRunning: Boolean(pendingTurn && !pendingTurn.error),
     onNew: handleNewMessage,
     onReload: retryPending,
-    onCancel: async () => {
-      if (!resolvedActiveThreadId) return
-      await cancelRunningTurn({ threadId: resolvedActiveThreadId })
-      setPendingTurn(null)
-    },
+    onCancel: stopAnswer,
     queue: queueAdapter,
     suggestions: ASK_AI_SUGGESTIONS.map((suggestion) => ({ prompt: suggestion.prompt })),
   })
@@ -2010,11 +2029,7 @@ export function AskAIPageClient({
           onRetry={retryPending}
           onRetryStopped={stoppedTurn ? retryStopped : undefined}
           onSend={sendPrompt}
-          onCancelRunning={async () => {
-            if (!resolvedActiveThreadId) return
-            await cancelRunningTurn({ threadId: resolvedActiveThreadId })
-            setPendingTurn(null)
-          }}
+          onCancelRunning={stopAnswer}
           onCancelQueued={async (turnId) => {
             await cancelQueuedTurn({ turnId: turnId as Id<"askAITurns"> })
           }}

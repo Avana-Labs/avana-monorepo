@@ -71,6 +71,21 @@ describe("the first message of a new chat", () => {
     expect(sent()[1]).not.toHaveProperty("newThread")
   })
 
+  it("stops a question whose Stop came before the server had it", async () => {
+    calls.quota = { ...QUOTA, sendShape: 2 }
+    let open = (_: unknown) => undefined as void
+    calls.run.mockImplementation((name: string) => (name === "askAI:enqueueTurn" ? new Promise((resolve) => (open = resolve)) : Promise.resolve(null)))
+    const stops = () => calls.run.mock.calls.filter(([name]) => name === "askAI:cancelQueuedTurn").map(([, args]) => args)
+    render(<AskAIPageClient />)
+    send("Explain every market")
+    await waitFor(() => expect(sent()).toHaveLength(1))
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Stop generating" })))
+    expect(stops()).toEqual([])
+    await act(async () => open({ turnId: "t", promptMessageId: "m", threadId: "new", duplicate: false }))
+    await waitFor(() => expect(stops()).toEqual([{ turnId: "t" }]))
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Stop generating" })).toBeNull())
+  })
+
   it("is asked once when the backend answers with a plain error", async () => {
     calls.quota = { ...QUOTA, sendShape: 2 }
     calls.run.mockRejectedValue(new Error("[Request ID: abc] Server Error"))
