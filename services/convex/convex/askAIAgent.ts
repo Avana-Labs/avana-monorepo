@@ -25,7 +25,9 @@ import {
   toolChoiceForAskAIStep,
   type AskAIModelTier,
 } from "./lib/askAI/domainGate"
-import { loopProposal, pledgeAnswer, type PledgedLp, type UnpledgedLp } from "./lib/askAI/pledge"
+import { withPlainAmounts } from "./lib/askAI/amounts"
+import { ASK_AI_PRICE_SYMBOLS } from "./lib/askAI/symbols"
+import { loopAmountUnread, loopProposal, pledgeAnswer, type PledgedLp, type UnpledgedLp } from "./lib/askAI/pledge"
 import {
   actionAskFromPrompt,
   actionAskInClauses,
@@ -51,6 +53,7 @@ import {
   standingInstructions,
   userTimeNote,
   withoutChainMarkets,
+  snapshotPriceUsd,
   type AskAINetworkName,
 } from "./lib/askAI/sandboxSnapshot"
 import { THREAD_TITLE_INSTRUCTIONS, titleFromModel } from "./lib/askAI/threadTitle"
@@ -70,7 +73,7 @@ import {
   stressPositionTool,
   createAskAITurnTools,
 } from "./askAIAgentTools"
-import { asksSomething, cardAsRun, cardOutcomesNote, CARD_REPLY_MS } from "./lib/askAI/cardPolicy"
+import { amendedCard, asksSomething, cardAsRun, cardInWords, cardOutcomesNote, CARD_REPLY_MS } from "./lib/askAI/cardPolicy"
 import { yesNoAnyLanguage } from "./lib/askAI/yesNo"
 
 // Re-exported for existing importers (tests); the source of truth now lives in agent-instructions.ts.
@@ -732,7 +735,28 @@ export const generateTurn = internalAction({
         }
       }
     }
-    const route = applyAskAITurnPreferences(routeAskAITurn(pickedFrom ?? turn.prompt), { model: turn.model, aaveData: turn.aaveData })
+    // "Do you mean borrow 250 USDC?" → "yes" → "I can't prepare the loan": the yes asks for what the question names.
+    if (!pickedAsk && yesNoAnyLanguage(ownWords) === "confirm") {
+      const question = /([^.!?？。\n]+)[?？]\s*$/u.exec((await lastReplyOf(ctx, turn.threadId).catch(() => "")).trim().replace(/^→\s*/gm, ""))?.[1]
+      const offered = question
+        ?.trim()
+        .replace(/^(?:do you (?:mean|want)|did you mean|would you like|should i|shall i|want me to|(?:tu )?veux-tu|voulez-vous(?: dire)?|vous voulez(?: dire)?|tu veux(?: dire)?|¿?quieres(?: decir)?|möchtest du|willst du|meinst du|você quer(?: dizer)?|wil je|bedoel je)[\s:,]*(?:that i |to )?/iu, "")
+      const offeredAsk = offered ? actionAskFromPrompt(normalizeAskAIPrompt(offered)) : null
+      if (offered && offeredAsk) {
+        pickedAsk = offeredAsk
+        pickedFrom = offered
+      }
+    }
+    // "And for GHO?" after a rate question: the same question about that token ("I don't have the borrow rate", 24 Dec).
+    let followUpOf: string | null = null
+    const followUp = /^(?:and|what about|how about|et|y|und|e|en|а|ve|dan|و|और|那)?\s*(?:for|about|with|pour|para|für|voor|для|untuk|का|呢)?\s*(?:the\s+)?([a-z][a-z0-9.]{2,9})\s*(?:呢|은|는|は|için|का)?\s*[?？؟]+$/iu.exec(ownWords.trim())
+    if (!pickedAsk && followUp && ASK_AI_PRICE_SYMBOLS.has(followUp[1]!.toLowerCase())) {
+      const previous = await ctx.runQuery(internal.askAITools.previousPromptForTurn, { turnId: turn.turnId })
+      const earlier = previous?.split(/[^A-Za-z0-9.]+/).find((word) => ASK_AI_PRICE_SYMBOLS.has(word.toLowerCase()))
+      if (previous && earlier && !actionAskFromPrompt(normalizeAskAIPrompt(previous)) && routeAskAITurn(previous).tools.includes("search_markets"))
+        followUpOf = previous.replaceAll(earlier, followUp[1]!.toUpperCase())
+    }
+    const route = applyAskAITurnPreferences(routeAskAITurn(pickedFrom ?? followUpOf ?? turn.prompt), { model: turn.model, aaveData: turn.aaveData })
     const { model: turnModel } = ASK_AI_AGENTS[route.modelTier]
     let prefetched: PrefetchedTurnData | undefined
     // Data for a turn whose tool still runs (a pledge that points back at the chat).
@@ -805,7 +829,7 @@ export const generateTurn = internalAction({
     // factor). A failed read leaves the turn as it was.
     const standing = ctx.runQuery(internal.askAITools.standingContextForTurn, { turnId: turn.turnId }).catch(() => null)
     // The question as it was routed (common typos fixed), so a card is found for the request the route saw.
-    const asked = normalizeAskAIPrompt(ownWords)
+    const asked = normalizeAskAIPrompt(followUpOf ?? ownWords)
     // The Avana fee an action card's reply states: the fee rules the card itself reads (Convex feeConfig).
     const feeRules = async (): Promise<FeeRules> => {
       try {
@@ -824,12 +848,28 @@ export const generateTurn = internalAction({
       lastCard && lastCard.ageMs < CARD_REPLY_MS && !pickedAsk && !turn.attachments?.length ? yesNoAnyLanguage(ownWords) : null
     const lastReply = await lastReplyOf(ctx, turn.threadId).catch(() => "")
     const answersCard = cardReply !== null && !asksSomething(lastReply)
+    const amended =
+      lastCard && cardReply === null && lastCard.ageMs < CARD_REPLY_MS && (lastCard.status === "waiting" || lastCard.status === "cancelled") && !pickedAsk && !actionAskFromPrompt(normalizeAskAIPrompt(ownWords))
+        ? amendedCard(lastCard.payload, ownWords)
+        : null
     // A note above the chat did not outweigh four Spanish replies: an English question after one says so itself.
     const answerInEnglish = cardReply === null && isEnglishMessage(ownWords) && isNonEnglishPrompt(lastReply)
     const actionAsk =
       pickedAsk ?? (route.tools.includes("propose_action") || route.tools.includes("propose_swap") ? actionAskFromPrompt(asked) : null)
     try {
-      if (answersCard && lastCard) {
+      if (amended && lastCard) {
+        if (lastCard.messageId !== undefined && lastCard.index !== undefined)
+          await ctx.runMutation(internal.askAITools.settleCardForTurn, { turnId: turn.turnId, messageId: lastCard.messageId, index: lastCard.index, status: "replaced" })
+        const targets = await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId })
+        const facts = actionCardFacts(amended as Parameters<typeof actionCardFacts>[0], targets.snapshot, await feeRules())
+        prefetched = {
+          toolName: lastCard.kind === "swap" ? "propose_swap" : "propose_action",
+          financialKind: lastCard.kind,
+          payload: amended,
+          modelContext: { card: cardInWords({ payload: amended }), ...cardFacts(facts) },
+          guidance: `They changed the amount: the card below has the new one and has not run. Say in one short sentence what it is now set to do. ${actionCardGuidance(facts, sandboxTurn)}`,
+        }
+      } else if (answersCard && lastCard) {
         const showAgain = cardReply === "confirm" && (lastCard.status === "waiting" || lastCard.status === "cancelled")
         const targets = showAgain ? await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId }) : null
         const facts = showAgain
@@ -844,7 +884,7 @@ export const generateTurn = internalAction({
               : "Say in one short sentence that it is dropped and nothing was sent."
             : lastCard.status === "done"
               ? "Say in one short sentence that this action already ran, once. To do it again they ask for it again."
-              : "Say in one short sentence that it is still running, and its card shows when it is done."
+              : "Say in one short sentence that it is still running, and its card shows when it is done; if the page was reloaded meanwhile, they check Activity before saying yes again in two minutes."
         const settles = showAgain ? "replaced" : cardReply === "cancel" && lastCard.status !== "done" && lastCard.status !== "running" ? "cancelled" : null
         if (settles && lastCard.messageId !== undefined && lastCard.index !== undefined)
           await ctx.runMutation(internal.askAITools.settleCardForTurn, { turnId: turn.turnId, messageId: lastCard.messageId, index: lastCard.index, status: settles })
@@ -856,7 +896,7 @@ export const generateTurn = internalAction({
           guidance: facts
             ? [
                 "Their yes reached no waiting card, so nothing has run and nothing was sent. The same card is shown again below. Say in one short sentence that it has not run yet and what it does.",
-                actionCardGuidance(facts, sandboxTurn),
+                actionCardGuidance(facts, sandboxTurn, cardNeedsAmount(lastCard.payload as Parameters<typeof cardNeedsAmount>[0]) && { unclear: false }),
               ].join(" ")
             : settled,
         }
@@ -1060,7 +1100,15 @@ export const generateTurn = internalAction({
         if (pick) {
           // The wallet and the loop itself, so the reply states the card's own debt, health factor and fee.
           const targets = await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId })
-          const found = { ...pick, proposal: withLoopLeverage(pick.proposal, targets.snapshot) }
+          // "Using 0.1 ETH": in dollars, as the card's field is. An amount that cannot be read leaves the card empty and
+          // without its multiple, so a yes never moves the whole loop in its place.
+          const unread = loopAmountUnread(asked)
+          const priceUsd = unread?.symbol && targets.snapshot ? snapshotPriceUsd(targets.snapshot, unread.symbol) : undefined
+          const { leverage: _multiple, ...withoutMultiple } = pick.proposal
+          const named: typeof pick.proposal = !unread ? pick.proposal : priceUsd ? { ...pick.proposal, amount: (Number(unread.amount) * priceUsd).toFixed(2) } : withoutMultiple
+          const held = markets.some((row) => row.held && row.marketId === pick.proposal.marketId)
+          const waits = !named.amount && (unread || !held || !named.leverage) && { unclear: withPlainAmounts(asked).unclear }
+          const found = { ...pick, proposal: withLoopLeverage(named, targets.snapshot) }
           const facts = actionCardFacts(found.proposal, targets.snapshot, await feeRules())
           prefetched = {
             toolName: "propose_action",
@@ -1071,15 +1119,17 @@ export const generateTurn = internalAction({
               pair: found.pair,
               ...(found.proposal.leverage ? { leverage: `${found.proposal.leverage}x` } : {}),
               ...(found.proposal.amount ? { amountUsd: Number(found.proposal.amount) } : {}),
-              alreadyLooped: markets.some((row) => row.held && row.marketId === found.proposal.marketId),
-              ...cardFacts(facts),
+              alreadyLooped: held,
+              ...(waits ? {} : cardFacts(facts)),
             },
             guidance: [
               found.proposal.amount
                 ? "Say in one short sentence that the Loop card below opens on this pair with amountUsd in dollars put in, at leverage when it is given."
-                : "Say in one short sentence that the Loop card below opens on this pair, at the multiple asked when there is one, and that they enter the amount there.",
-              "If alreadyLooped is true, add that it adds to their existing loop on this pair.",
-              actionCardGuidance(facts, sandboxTurn),
+                : waits
+                  ? "Say in one short sentence that the Loop card below is open on this pair."
+                  : "Say in one short sentence that the Loop card below moves their whole existing loop on this pair to the multiple they asked, adding nothing from the wallet.",
+              found.proposal.amount ? "If alreadyLooped is true, add that it adds to their existing loop on this pair." : "",
+              actionCardGuidance(facts, sandboxTurn, waits),
             ].join(" "),
           }
         }
@@ -1120,14 +1170,13 @@ export const generateTurn = internalAction({
             financialKind: resolved.proposal.type === "swap" ? "swap" : "action",
             // Never runs by itself (Josue, 23 Dec): the card waits for the asker's "yes".
             payload: resolved.proposal,
-            modelContext: { ...resolved.shown, ...cardFacts(facts) },
+            modelContext: { ...resolved.shown, ...(cardNeedsAmount(resolved.proposal) ? {} : cardFacts(facts)) },
             guidance: [
               "The card below is prefilled from this data and has not run. In one or two short sentences say what it is set to do: the action, the token and amount, and the position, market or pool it acts on.",
               resolved.choices
                 ? `More than one of their positions fits (choices): ask which one they mean, naming each choice, and say the card is set to ${resolved.choices[0]} for now and that they can switch it on the card.`
                 : "",
-              cardNeedsAmount(resolved.proposal) ? "Ask how much: they say it or enter it on the card." : "",
-              actionCardGuidance(facts, sandboxTurn),
+              actionCardGuidance(facts, sandboxTurn, cardNeedsAmount(resolved.proposal) && { unclear: withPlainAmounts(asked).unclear }),
             ]
               .filter(Boolean)
               .join(" "),
@@ -1295,7 +1344,7 @@ export const generateTurn = internalAction({
           const resolved = resolveActionAsk(ask, targets.snapshot)
           if (resolved.kind === "card") {
             mixedCard = { kind: resolved.proposal.type === "swap" ? "swap" : "action", payload: resolved.proposal }
-            mixedNote = `The user also asked ${clause}: the action card below does it, prefilled (${JSON.stringify(sanitizeAaveData(withoutUndefined(resolved.shown)))}). Answer the rest of the question first, then say in one short sentence what the card does (the action, the amount and token when given, the market). ${actionCardGuidance(actionCardFacts(resolved.proposal, targets.snapshot, await feeRules()), sandboxTurn)} Never say it cannot be prepared here.`
+            mixedNote = `The user also asked ${clause}: the action card below does it, prefilled (${JSON.stringify(sanitizeAaveData(withoutUndefined(resolved.shown)))}). Answer the rest of the question first, then say in one short sentence what the card does (the action, the amount and token when given, the market). ${actionCardGuidance(actionCardFacts(resolved.proposal, targets.snapshot, await feeRules()), sandboxTurn, cardNeedsAmount(resolved.proposal) && { unclear: withPlainAmounts(mixed.clause).unclear })} Never say it cannot be prepared here.`
           } else if (resolved.kind === "none")
             mixedNote = `The user also asked ${clause}, but the wallet has no ${resolved.missing.replace(/^an? /, "")} here, so no card is shown for it: say so in one sentence.`
         }
@@ -1323,7 +1372,8 @@ export const generateTurn = internalAction({
       const cardShown = Boolean(prefetched?.payload) && (prefetched?.financialKind === "action" || prefetched?.financialKind === "swap")
       const promptNote = [
         answersCard && lastCard ? `(This answers the action card "${cardAsRun(lastCard)}", nothing else in this chat. ${prefetched?.guidance ?? ""})` : "",
-        cardShown && !answersCard ? "(The action card for this request is ready and shown right below your reply: say what it does, as the instructions give it.)" : "",
+        cardShown && !answersCard ? `(The action card for this request is shown right below your reply. ${prefetched?.guidance ?? ""})` : "",
+        mixedCard && mixedNote ? `(${mixedNote})` : "",
         answerInEnglish ? "(Answer in English.)" : "",
       ].filter(Boolean).join("\n")
       const turnInstructions = askAIInstructions(
@@ -1606,7 +1656,7 @@ export const generateTurn = internalAction({
       }
       // The standing snapshot is checked against only beside the turn's own data: a turn that read nothing is not checked.
       const ownRead = [prefetched?.payload, prefetched?.modelContext, prefetched?.extraResults?.map((entry) => entry.payload), toolContext, steps.flatMap((step) => step.toolResults.map((toolResult) => toolResult.output))]
-      const read = ownRead.some((part) => part !== undefined && !(Array.isArray(part) && part.length === 0)) ? [...ownRead, standingRead] : ownRead
+      const read = ownRead.some((part) => part !== undefined && !(Array.isArray(part) && part.length === 0)) ? [...ownRead, standingRead, cardOutcomesNote(recentCards)] : ownRead
       let unverifiedFigures = unverifiedAnswerFigures(answer, turn.prompt, { read, tools })
       if (unverifiedFigures.length > 0) {
         // The model is also given the chat's recent messages: a figure repeated from them was read in its own turn.

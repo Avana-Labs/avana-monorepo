@@ -40,11 +40,12 @@ export async function networkHashOf(ip: string, salt: string): Promise<string> {
 }
 
 /**
- * The salted hash of the device a guest session was minted on: its network, browser and language. Clearing cookies or
- * opening a private window keeps all three, so the new session shares the person's daily messages (guestDeviceKey).
+ * The salted hash of the device a guest session was minted on: its network and its browser, without the version an
+ * update changes. Clearing cookies, a private window or another browser language each keeps both, so the new session
+ * shares the person's daily messages (guestDeviceKey). Never the network alone: people sharing one keep their own 50.
  */
-export async function deviceHashOf(ip: string, userAgent: string, language: string, salt: string): Promise<string> {
-  return (await hmacHex(salt, `ask-ai-device:${ip}\n${userAgent.slice(0, 500)}\n${language.slice(0, 200)}`)).slice(0, 32)
+export async function deviceHashOf(ip: string, userAgent: string, salt: string): Promise<string> {
+  return (await hmacHex(salt, `ask-ai-device:${ip}\n${userAgent.slice(0, 500).replace(/(\d+)[\d._]*/g, "")}`)).slice(0, 32)
 }
 
 /** Files a new guest session under its network's hash (and its device's); the first mint of a session wins. */

@@ -10,7 +10,7 @@ export const MAX_VOICE_BASE64 = 1_400_000
 
 /** The words people say to Ask AI that a general speech model misspells ("ave" for Aave, "go" for GHO). */
 export const VOICE_VOCABULARY =
-  "A question to Avana, a DeFi app. Words that may come up: Avana, Aave, GHO, stkGHO, USDC, USDT, USDe, USDS, DAI, ETH, WETH, wstETH, rETH, cbETH, WBTC, cbBTC, tBTC, UNI, LINK, Uniswap, Umbrella, Sepolia, Sandbox, LP, LTV, APY, APR, health factor, pledge, loop, deleverage, liquidation, unstake, cooldown."
+  "A question to Avana, a DeFi app: \"Deposit 100 USDC in Earn\", \"Emprunte 100 GHO\", \"What does Avana Earn pay?\". Words that may come up: Avana, Earn, Borrow, Loop, Aave, GHO, stkGHO, USDC, USDT, USDe, USDS, DAI, ETH, WETH, wstETH, rETH, cbETH, WBTC, cbBTC, tBTC, UNI, LINK, Uniswap, Umbrella, Sepolia, Sandbox, LP, LTV, APY, APR, health factor, pledge, loop, deleverage, liquidation, unstake, cooldown."
 
 /** Speech to text for Ask AI's mic. Text only; nothing is stored. */
 export const transcribe = action({

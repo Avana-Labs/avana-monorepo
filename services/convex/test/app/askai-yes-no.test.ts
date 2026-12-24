@@ -11,7 +11,7 @@ describe("a yes is only a yes", () => {
     ["en", "yes"], ["en", "Yes, please."], ["en", "yes, go ahead"], ["en", "Sure, please do it."], ["en", "ok do it"], ["en", "ok"], ["en", "yes thanks"], ["en", "no problem, go ahead"],
     ["en", "go ahead and confirm this, we want to make sure that this works"], ["en", "Yes, that’s right"],
     ["fr", "Oui, vas-y s'il te plaît"], ["fr", "D’accord"], ["de", "Ja, mach es bitte"], ["es", "Sí, adelante"], ["es", "vale"], ["pt", "sim, pode fazer"], ["nl", "ja, doe maar"],
-    ["tr", "evet, onayla lütfen"], ["id", "ya, lanjutkan"], ["ru", "Да, давай"], ["ar", "نعم، نفذ"], ["ar", "لا مشكلة"], ["hi", "हाँ, कर दो"], ["zh", "没问题，确认吧"], ["zh", "好的"], ["zh", "可以"],
+    ["tr", "evet, onayla lütfen"], ["id", "ya, lanjutkan"], ["ru", "Да, давай"], ["ar", "نعم، نفذ"], ["hi", "हाँ, कर दो"], ["zh", "没问题，确认吧"], ["zh", "好的"], ["zh", "可以"],
     ["ja", "はい、お願いします"], ["ko", "네, 진행해주세요"], ["ja", "yes"],
   ])
   each("cancel", [
@@ -43,9 +43,23 @@ describe("anything else goes to the model, and never runs a card", () => {
     ["zh", "好不好"], ["zh", "行不行"], ["zh", "是不是"], ["zh", "不确定"], ["ko", "알겠어 고마워"], ["pt", "tá bom obrigado"], ["id", "baik terima kasih"], ["hi", "ठीक है धन्यवाद"], ["ar", "حسنا شكرا"], ["ja", "了解です、ありがとう"],
   ])
   each("confirm", [
-    ["en", "ok go"], ["en", "yes continue"], ["en", "yea"], ["en", "perfect"], ["en", "yes 👍"], ["en", "do it now"], ["en", "ok please"], ["es", "sí, continúa"], ["fr", "oui, continuez"], ["hi", "करो ना"], ["hi", "कर दो ना"], ["de", "ok, mach es"], ["nl", "ja, doe het maar"], ["ko", "네 감사합니다"],
+    ["en", "ok go"], ["en", "yes continue"], ["en", "yea"], ["en", "yes 👍"], ["en", "do it now"], ["en", "ok please"], ["es", "sí, continúa"], ["fr", "oui, continuez"], ["hi", "करो ना"], ["hi", "कर दो ना"], ["de", "ok, mach es"], ["nl", "ja, doe het maar"], ["ko", "네 감사합니다"],
   ])
   each("cancel", [["en", "No, no, cancel it"], ["es", "no quiero"], ["ko", "아니요 괜찮아요"], ["ja", "いいえ、大丈夫です"], ["en", "no I don't want it"], ["pt", "claro que não"]])
+
+  // The second 24 Dec recheck: a question, an "I see" or a cut-off sentence each ran a card, and a no in plain words did not drop one.
+  each(null, [
+    ["zh", "对吧"], ["zh", "是吧"], ["zh", "可以吧"], ["zh", "确定吧"], ["zh", "嗯"], ["en", "you sure"], ["en", "would you approve"], ["en", "just to confirm"], ["en", "can you confirm that this works"], ["en", "cool"], ["en", "great"], ["en", "perfect"],
+    ["en", "oh ok"], ["en", "so that's correct"], ["en", "yes I want to"], ["ja", "いいよね"], ["ja", "問題ないよね"], ["ja", "了解です"], ["ja", "確認します"], ["ko", "알겠습니다"], ["hi", "अच्छा"], ["hi", "ठीक है ना"], ["nl", "maar goed"], ["fr", "entendu"],
+    ["de", "genau"], ["tr", "peki"], ["ru", "верно"], ["ar", "لا مشكلة"], ["es", "no cancela"], ["pt", "não cancela"], ["ko", "취소하지 마세요"], ["ja", "キャンセルしないでください"],
+  ])
+  each("confirm", [
+    ["en", "yes, loop it"], ["en", "yes, deposit it"], ["en", "yes pls"], ["en", "ok, swap it"], ["en", "can you confirm"], ["en", "Yes 🙂"], ["zh", "行吧"], ["ko", "네네"], ["nl", "ja hoor"], ["pt", "pode sim"],
+  ])
+  each("cancel", [
+    ["en", "Actually no, I don't want that swap anymore"], ["en", "cancel that swap"], ["en", "cancel the swap"], ["en", "no, forget the swap"], ["en", "absolutely not"], ["en", "n"], ["es", "no, cancela"], ["es", "ya no quiero ese swap"],
+    ["fr", "bien sûr que non"], ["de", "auf keinen Fall"], ["ja", "実行しないで"], ["zh", "不可以"], ["tr", "şimdi değil"], ["ru", "ни в коем случае"],
+  ])
 
   it("never takes a small word of one language for a yes in another", () => {
     for (const said of ["ok so", "yes so", "Okay, um", "ja, maar", "Passt, danke!", "对了", "vale, gracias", "хорошо, спасибо", "nicht sicher", "ya"]) expect(yesNoAnyLanguage(said, "en")).toBeNull()

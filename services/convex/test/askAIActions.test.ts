@@ -32,6 +32,6 @@ describe("Ask AI check-ins", () => {
   })
   it("describes a watch in plain words", () => {
     expect(describeCheckin({ kind: "price", symbol: "eth", direction: "above", threshold: 3000 })).toBe("ETH price above $3000")
-    expect(describeCheckin({ kind: "health", direction: "below", threshold: 1.5 })).toBe("Health factor below 1.5")
+    expect(describeCheckin({ kind: "health", direction: "below", threshold: 1.5 })).toBe("Lowest health factor of all positions below 1.5")
   })
 })

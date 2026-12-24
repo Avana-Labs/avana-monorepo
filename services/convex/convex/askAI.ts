@@ -644,9 +644,10 @@ export const recordGuestMint = mutation({
     secret: v.string(),
     guestSubject: v.optional(v.string()),
     userAgent: v.optional(v.string()),
+    // Still sent by the app; a changed language gave a new 50, so it no longer tells devices apart.
     language: v.optional(v.string()),
   },
-  handler: async (ctx, { ip, secret, guestSubject, userAgent, language }) => {
+  handler: async (ctx, { ip, secret, guestSubject, userAgent }) => {
     const requiredSecret = process.env.CONVEX_RATE_LIMIT_SECRET
     if (!requiredSecret || !safeEqual(secret, requiredSecret)) {
       throw new Error("UNAUTHORIZED: guest-mint secret required")
@@ -658,7 +659,7 @@ export const recordGuestMint = mutation({
         guestSubject,
         await networkHashOf(network, requiredSecret),
         Date.now(),
-        userAgent === undefined ? undefined : await deviceHashOf(network, userAgent, language ?? "", requiredSecret),
+        userAgent === undefined ? undefined : await deviceHashOf(network, userAgent, requiredSecret),
       )
     return { ok: true, retryAfterMs: 0 }
   },
@@ -1281,8 +1282,9 @@ export const recordProposalOutcome = mutation({
     index: v.number(),
     status: v.union(v.literal("running"), v.literal("done"), v.literal("cancelled"), v.literal("pending")),
     label: v.optional(v.string()),
+    fee: v.optional(v.string()),
   },
-  handler: async (ctx, { messageId, index, status, label }) => {
+  handler: async (ctx, { messageId, index, status, label, fee }) => {
     const row = await ctx.db
       .query("askAIMessageParts")
       .withIndex("by_message", (q) => q.eq("messageId", messageId))
@@ -1295,7 +1297,7 @@ export const recordProposalOutcome = mutation({
     ).length
     if (!Number.isInteger(index) || index < 0 || index >= cards) throw new Error("Action card not found")
     const outcomes = { ...((parts.proposalOutcomes ?? {}) as Record<string, ProposalOutcome>) }
-    const result = nextProposalOutcome(outcomes[String(index)], { status, label: label?.trim().slice(0, 120) || undefined }, Date.now())
+    const result = nextProposalOutcome(outcomes[String(index)], { status, label: label?.trim().slice(0, 120) || undefined, fee: fee?.trim().slice(0, 40) || undefined }, Date.now())
     if (result.ok) await ctx.db.patch(row._id, { parts: { ...parts, proposalOutcomes: { ...outcomes, [String(index)]: result.outcome } } })
     return result
   },

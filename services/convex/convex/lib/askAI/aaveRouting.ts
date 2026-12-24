@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
+import { namesAaveProtocol } from "./symbols"
 import { aaveChainsNamed, type AaveChain } from "./aaveMcp"
 
 export const AAVE_MODEL_TOOLS = [
@@ -20,7 +21,7 @@ export type AaveModelTool = (typeof AAVE_MODEL_TOOLS)[number]
 
 /** Select before looking at any external content. Bare names never trigger reads. */
 export function routeAaveTool(prompt: string): AaveModelTool | undefined {
-  if (!/\baave\b/i.test(prompt)) return undefined
+  if (!namesAaveProtocol(prompt)) return undefined
   if (/\b(token price|price|prices|worth)\b/i.test(prompt)) return undefined
   if (CHAIN_COVERAGE_PATTERN.test(prompt)) return "get_chains"
   const personal = /\b(my|mine|me|i|our)\b/i.test(prompt)

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Avana Labs
 import { owedInToken, pairSymbols, snapshotPriceUsd, type SandboxSnapshot } from "./sandboxSnapshot"
 import { withPlainAmounts } from "./amounts"
-import { ASK_AI_PRICE_SYMBOLS } from "./symbols"
+import { ASK_AI_PRICE_SYMBOLS, namesAaveProtocol } from "./symbols"
 import { DEFAULT_FEE_RULES, LP_VALUE_ACTIONS, quoteFee, type FeeAction, type FeeRules } from "../fees"
 
 /**
@@ -98,18 +98,24 @@ const QUESTION_OPENING =
 /** The same opening in the app's other languages: "¿Cuánto…", "Combien…", "Wie viel…", "Сколько…", "Berapa…". */
 const FOREIGN_QUESTION_OPENING =
   /^(?:¿|cu[aá]nt[oa]s?\b|qu[eé]\b|cu[aá]l(?:es)?\b|combien\b|quel(?:le)?s?\b|est-ce que\b|wie viel\b|wieviel\b|was\b|welche[nmrs]?\b|hoeveel\b|wat\b|welke\b|quant[oa]s?\b|o que\b|qual\b|сколько\b|что\b|какой\b|ne kadar\b|hangi\b|berapa\b|apa\b|كم\b|ما\b|कितना\b|क्या\b|多少|什么|何|どれ|얼마|무엇)/iu
+/** "Est-ce que tu peux emprunter 250 USDC pour moi ?", "¿Puedes depositar…?", "Kannst du…": asks for the act itself. */
+const FOREIGN_CAN_YOU =
+  /^\s*[¿]?\s*(?:est-ce que (?:tu peux|vous pouvez)|(?:tu peux|vous pouvez|peux-tu|pouvez-vous|pourrais-tu|pourriez-vous)|(?:me )?(?:puedes|puede|podr[ií]as|podr[ií]a)|(?:voc[eê] )?(?:pode|poderia)|kannst du|k[oö]nnen sie|k[oö]nntest du|kun je|kunt u|zou je|ты можешь|можешь|можете|bisakah (?:kamu|anda)|bisa (?:kamu|anda)|هل يمكنك|هل تستطيع|你能不能|你能|你可以|能不能|能帮我|可以帮我|请帮我)(?![\p{Script=Latin}\p{Script=Cyrillic}])\s*/iu
+
 /**
  * English words that hold another language's verb ("deposited" holds the Portuguese "deposite", "retired" the French
  * "retire", "staking" the Dutch "staking", "converting" the Spanish "converti", "distort" the Dutch "stort"): taken out
  * before the other languages' verbs are looked for.
  */
 const ENGLISH_LOOKALIKES =
-  /\b(?:deposit(?:ed|ing|s|or|ors)?|retir(?:ed|es|ing|ement)|staking|staked|convert(?:ed|ing|ible|s)|distort\w*)\b/gi
+  /\b(?:deposit(?:ed|ing|s|or|ors)?|retir(?:ed|es|ing|ement)|(?<!\b(?:haz|haga|hacer|faça|faz|fazer|fais|faire du) )staking|staked|convert(?:ed|ing|ible|s)|distort\w*)\b/gi
 
 export function actionAskFromPrompt(prompt: string): ActionAsk | null {
   const { text: figures, unclear } = withPlainAmounts(prompt.trim())
   const raw = normalizeAskAIPrompt(figures).replace(/[?!.]+$/, "")
-  if (/\baave\b/i.test(raw)) return null
+  if (namesAaveProtocol(raw)) return null
+  const asked = raw.replace(FOREIGN_CAN_YOU, "").replace(/\s*[?？؟]\s*$/, "")
+  if (asked !== raw && asked) return actionAskFromPrompt(asked)
   const howTo = HOW_DO_I.test(raw)
   const text = raw.replace(HOW_DO_I, "").replace(OPENING, "").toLowerCase().trim()
   if (!text) return null
@@ -151,7 +157,7 @@ export function actionAskFromPrompt(prompt: string): ActionAsk | null {
   // "Add $500 to my ETH/USDT loop": dollars into a loop, by the pair it names.
   if (loop && !howTo && /^(?:add|put)\b.*\b(?:to|into|in)\b.*\bloop\b/i.test(text))
     return { type: "action", product: "loop", kind: "loop", named: loopNamed, ...(leverage ? { leverage } : {}) }
-  if (!howTo && /^(?:open (?:an? )?|start (?:an? )?|create (?:an? )?)?loop\b/i.test(text))
+  if (!howTo && /^(?:open (?:an? )?|start (?:an? )?|create (?:an? )?)?loop\b/i.test(text) && (tokensNamed(text).length > 0 || !/[^\x00-\x7f]/.test(text)))
     return { type: "action", product: "loop", kind: "loop", named: tokensNamed(text.replace(/\b(?:using|with|of)\b.*$/i, "")), ...(leverage ? { leverage } : {}) }
 
   // Borrow: collect fees, remove collateral, repay, borrow.
@@ -167,7 +173,7 @@ export function actionAskFromPrompt(prompt: string): ActionAsk | null {
     return { type: "action", product: "borrow", kind: "borrow", symbol: borrow[2]!, named: tokensNamed(text), ...amountOf(borrow[1]) }
 
   // Earn: deposit and withdraw.
-  const deposit = new RegExp(`^(?:deposit|supply|lend|put|add|park)\\s+(?:${AMOUNT}\\s+)?(?:of\\s+)?(?:my\\s+)?${TOKEN}\\b`, "i").exec(text)
+  const deposit = new RegExp(`^(?:deposit|supply|lend(?:\\s+out)?|put|add|park)\\s+(?:${AMOUNT}\\s+)?(?:(?:of|de)\\s+)?(?:my\\s+)?${TOKEN}\\b`, "i").exec(text)
   if (deposit && !howTo && isToken(deposit[2]) && (/^(?:deposit|supply|lend)\b/i.test(text) || /\b(?:earn|lend|lending|savings?)\b/i.test(text)))
     return { type: "action", product: "lend", kind: "deposit", symbol: deposit[2]!, ...amountOf(deposit[1]) }
   const withdraw = new RegExp(`^(?:withdraw|take out|pull out)\\s+(?:${AMOUNT}\\s+)?(?:of\\s+)?(?:my\\s+)?${TOKEN}\\b`, "i").exec(text)
@@ -189,7 +195,7 @@ export function actionAskInClauses(prompt: string): { ask: ActionAsk; clause: st
     .filter(Boolean)
   if (clauses.length < 2) return null
   for (const clause of clauses) {
-    if (/\baave\b/i.test(clause)) continue
+    if (namesAaveProtocol(clause)) continue
     const ask = actionAskFromPrompt(clause)
     if (ask) return { ask, clause }
   }
@@ -202,23 +208,59 @@ export function actionAskInClauses(prompt: string): { ask: ActionAsk; clause: st
  * borrowing ("¿cuánto puedo pedir prestado?") stays a question.
  */
 const FOREIGN_VERBS: ReadonlyArray<readonly [ForeignKind, RegExp]> = [
-  ["swap", /intercambi|cambia|troca|trocar|échange|echange|convertir|converti|tausch|wechsel|ruil|wissel|takas|değiştir|tukar|обменя|поменя|بدّل|بدل|استبدل|स्वैप|बदल|兑换|兌換|换成|換成|スワップ|交換|스왑|교환|바꿔/iu],
-  ["repay", /(?<!\p{L})zahl\p{L}*(?!\p{L}).*(?<!\p{L})zurück|devolver|pagar|reembols|rembours|zurückzahl|zuruckzahl|tilg|terugbetal|aflos|geri öde|öde|bayar|lunasi|погас|верн|سدد|سداد|चुका|还款|還款|偿还|償還|返済|返す|상환|갚/iu],
-  ["borrow", /prestad|prestar|emprest|emprunt|leihen|leih|lenen|leen|ödünç|borç al|pinjam|займ|занять|одолж|кредит|в долг|اقترض|استلف|उधार|借|빌려|빌리|대출/iu],
-  ["withdraw", /retirar|retira|sacar|saque|retirer|retire|abheb|auszahl|opnemen|haal|çek|tarik|вывест|вывод|снять|сними|اسحب|سحب|निकाल|取出|提取|提现|提現|引き出|出金|인출|출금|빼/iu],
-  ["deposit", /(?<!\p{L})deposita(?!\p{L})|(?<!\p{L})zahl\p{L}*(?!\p{L}).*(?<!\p{L})ein(?!\p{L})|depositar|deposite|deposito|depósit|deponeren|ingresar|aportar|déposer|deposer|dépose|einzahl|hinterleg|storten|stort|yatır|setor|simpan|внест|внеси|депозит|положить|أودع|إيداع|ايداع|जमा|存入|存款|存|預け|入金|예치|입금|맡겨/iu],
-  ["stake", /stakear|staken|staking|застейк|стейк|स्टेक|质押|質押|ステーク|스테이킹/iu],
+  ["swap", /^\s*swap(?!\p{L})|intercambi|cambia|troca|troqu|trocar|échange|echange|convertir|converti|tausch|wechsel|ruil|wissel|takas|değiştir|tukar|обменя|поменя|بدّل|بدل|استبدل|स्वैप|बदल|兑换|兌換|换成|換成|スワップ|交換|스왑|교환|바꿔/iu],
+  ["sell", /(?<!\p{L})(?:vend[eao]|vendre|vends|vendez|verkauf\p{L}*|verkoop\p{L}*|прода\p{L}*|jual|بع|sat)(?!\p{L})|卖出?|賣|売|팔아/iu],
+  ["buy", /(?<!\p{L})(?:compr[aeo]|comprar|achet\p{L}*|kauf\p{L}*|koop|kopen|купи\p{L}*|beli|اشتر|satın al)(?!\p{L})|买入?|買|사줘/iu],
+  ["repay", /(?<!\p{L})zahl\p{L}*(?!\p{L}).*(?<!\p{L})zurück|(?<!\p{L})betaal(?!\p{L}).*(?<!\p{L})terug(?!\p{L})|(?<!\p{L})(?:pag(?:a|ue|o)|paie|paye[rz]?)(?!\p{L})|(?<!\p{L})los\s.*(?<!\p{L})af(?!\p{L})|devolver|devuelv|pagar|reembols|rembours|zurückzahl|zuruckzahl|tilg|terugbetal|aflos|geri öde|öde|bayar|lunasi|погас|верн|سدد|سداد|चुका|还款|還款|偿还|償還|返済|返す|상환|갚/iu],
+  ["borrow", /prestad|(?<!\p{L})pr[eé]stame(?!\p{L})|emprest|emprunt|leihen|leih|lenen|leen|ödünç|borç al|pinjam|займ|занять|одолж|кредит|в долг|اقترض|استلف|उधार|借|빌려|빌리|대출/iu],
+  ["withdraw", /retirar|retira|sacar|(?<!\p{L})saca(?!\p{L})|(?<!\p{L})heb\p{L}*\s.*(?<!\p{L})ab(?!\p{L})|(?<!\p{L})neem\s.*(?<!\p{L})op(?!\p{L})|saque|retirer|retire|abheb|auszahl|opnemen|haal|çek|tarik|вывест|вывод|(?<!\p{L})вывед\p{L}*(?!\p{L})|снять|сними|اسحب|سحب|निकाल|取出|提取|提现|提現|引き出|出金|인출|출금|빼/iu],
+  ["deposit", /(?<!\p{L})(?:deposita|depot|dépôt|prest(?:a|e|ar|o)|prête[rz]?|вложи\p{L}*|положи\p{L}*)(?!\p{L})|(?<!\p{L})(?:pon(?:er|ga)?|met[es]?|mets|mettez|coloca\p{L}*|coloque|põe|place[rz]?|leg|zet|stop|taruh|koy)(?!\p{L}).*(?<!\p{L})earn(?!\p{L})|(?<!\p{L})zahl\p{L}*(?!\p{L}).*(?<!\p{L})ein(?!\p{L})|depositar|deposite|deposito|depósit|deponeren|ingresar|aportar|déposer|deposer|dépose|einzahl|hinterleg|storten|stort|yatır|setor|simpan|внест|внеси|депозит|положить|أودع|إيداع|ايداع|जमा|存入|存款|存|預け|入金|예치|입금|맡겨/iu],
+  ["stake", /stakear|staken|staking|(?<!\p{L})stake (?:et|yap)(?!\p{L})|خزن|خزّن|застейк|стейк|स्टेक|质押|質押|ステーク|스테이킹/iu],
 ]
 // Every word above is another language's: an English sentence ("I deposited 100 USDC") never reads as a request here.
-type ForeignKind = "swap" | "repay" | "borrow" | "withdraw" | "deposit" | "stake"
+type ForeignKind = "sell" | "buy" | "swap" | "repay" | "borrow" | "withdraw" | "deposit" | "stake"
 
-function foreignActionAsk(raw: string, unclear = false): ActionAsk | null {
+/**
+ * "No pidas prestado 100 USDC", "nicht leihen", "借りないで": a request not to act opened the card in 11 languages
+ * (24 Dec). "No, deposita 100 USDC" answers something and then asks: its first word is not the request's.
+ */
+const FOREIGN_NO_THEN = /^\s*(?:no|non|não|nao|nein|nee|нет|tidak|hayır|नहीं|لا|不|いいえ|아니요?)\s*[,.!;:，、。]\s*/iu
+const FOREIGN_NEGATION =
+  /(?<!\p{L})(?:no(?!\s+(?:umbrella|earn|borrow|loop|spoke|pool|mercado)(?!\p{L}))|nunca|jamás|não|nao|nem|ne|n['’]\p{L}+|pas|jamais|nicht|kein\p{L}*|nie(?:mals)?|niet|geen|nooit|не|никогда|jangan|tidak|nggak|enggak|gak|मत|नहीं|لا|لن|ليس|değil|(?:al|yatır|çek|öde|değiştir|gönder|yap|et|sat)m[ae](?:y[ıi]n(?:[ıi]z)?)?)(?!\p{L})|不要|不想|不用|不需要|别|別|勿|しない|するな|りない|けない|さない|たくない|えない|やめ|지\s?마|지\s?않|안\s?할|말아/iu
+
+const FOREIGN_LOOP = /(?<![a-z])loops?(?![a-z])|循环|循環|ループ|루프|لوب|लूप|(?<!\p{L})(?:boucles?|луп\p{L}*)(?!\p{L})/iu
+const FOREIGN_CLOSE =
+  /(?<!\p{L})(?:cierra|cerrar|cierre|ferme[rz]?|clôture[rz]?|schlie(?:ß|ss)\p{L}*|sluit\p{L}*|kapat\p{L}*|feche|fecha|fechar|encerr\p{L}*|tutup|закр\p{L}*|أغلق|اغلق|إغلاق)(?!\p{L})|बंद|关闭|關閉|关掉|平仓|閉じ|解消|닫|종료/iu
+const FOREIGN_LOWER =
+  /(?<!\p{L})(?:reduce|reducir|reduzca|baja|bajar|rédui\p{L}*|diminu\p{L}*|baisse[rz]?|reduzier\p{L}*|senk\p{L}*|verlaag|azalt\p{L}*|düşür\p{L}*|reduz\p{L}*|kurangi|turunkan|уменьш\p{L}*|сниз\p{L}*|خفض|قلل)(?!\p{L})|कम कर|घटा|降低|减少|減少|下げ|낮춰|줄여/iu
+
+/** "Soll ich…", "…ne olur", "吗": asks about closing instead of asking for it. "Wie schließe ich…" keeps its card, as in English. */
+const FOREIGN_ASKS =
+  /[?？؟¿]|吗|嗎|什么时候|何时|いつ|ですか|かな|나요|까요|(?<!\p{L})(?:soll(?:te)?|debo|deber[ií]a|dois-je|devo|moet ik|ne olur|olur mu|kapalı|क्या|कब|هل|متى|что будет|стоит ли|когда|kapan|haruskah)(?!\p{L})/iu
+const FOREIGN_HOW_DO_I = /^\s*¿?\s*(?:c[oó]mo|comment|wie|hoe|как|nasıl|bagaimana|cara|كيف|怎么|如何|どうやって|어떻게)/iu
+/** "你能告诉我借 100 USDC 的利率吗": the rate is asked, whatever the verb. */
+const FOREIGN_RATE = /利率|金利|이자율|(?<!\p{L})(?:tasas?|taux|zinss[aä]tze?|zinsen|taxas?|faiz oranı|suku bunga|ставк\p{L}*|ब्याज दर)(?!\p{L})/iu
+
+/** The held loop a request in another language closes or lowers: "Ferme mon Loop ETH / GHO", "关闭我的 ETH / GHO 循环". */
+function foreignLoopAsk(text: string): ActionAsk | null {
+  if (!FOREIGN_LOOP.test(text) || (FOREIGN_ASKS.test(text) && !FOREIGN_HOW_DO_I.test(text))) return null
+  const kind = FOREIGN_CLOSE.test(text) ? "close" : FOREIGN_LOWER.test(text) ? "deleverage" : null
+  if (!kind) return null
+  const leverage = kind === "deleverage" ? /(\d+(?:\.\d+)?)\s*(?:x(?![a-z])|×|倍|배)/i.exec(text)?.[1] : undefined
+  return { type: "action", product: "loop", kind, named: tokensNamed(text), ...(leverage ? { leverage } : {}) }
+}
+
+function foreignActionAsk(written: string, unclear = false): ActionAsk | null {
+  const raw = written.replace(FOREIGN_NO_THEN, "")
+  if (FOREIGN_NEGATION.test(raw) || FOREIGN_RATE.test(raw)) return null
   // Spaces between numbers, tickers and the scripts written without spaces, so "100USDC" and "借100USDC" read as words.
   const text = raw
     .toLowerCase()
     .replace(/(\d)([a-z])/g, "$1 $2")
     .replace(/([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}])([a-z0-9$])/gu, "$1 $2")
     .replace(/([a-z0-9])([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}])/gu, "$1 $2")
+  const loop = foreignLoopAsk(text)
+  if (loop) return loop
   const amount = /(?:^|[^\d.,])(\$?\d[\d,]*(?:\.\d+)?k?)(?![\d])/.exec(text)?.[1]
   const tokens = tokensNamed(text)
   const verbs = text.replace(ENGLISH_LOOKALIKES, " ")
@@ -229,6 +271,10 @@ function foreignActionAsk(raw: string, unclear = false): ActionAsk | null {
   const amountPart = value ? { amount: value } : {}
   const symbol = tokens[0]!
   switch (kind) {
+    // "Compra 1 ETH con USDC": the amount is of what is bought, so the card asks how much to pay, as in English.
+    case "buy":
+      return tokens.length >= 2 ? { type: "swap", from: tokens[1]!, to: tokens[0]! } : null
+    case "sell":
     case "swap":
       return tokens.length >= 2 ? { type: "swap", from: tokens[0]!, to: tokens[1]!, ...amountPart } : null
     case "repay":
@@ -594,11 +640,14 @@ function loopCardEffect(proposal: CardLike, snapshot: SandboxSnapshot | null, am
   const leverage = max ? Math.min(asked, max) : asked
   // A Sandbox loop's swaps lose a little of what they borrow (webapp sandbox multiply-engine calculatePriceImpact), so
   // the card's debt is a little under the plain figure: $1,593.62 on $800 at 3x, not $1,600.
-  const impact = snapshot.source === "wallet" || proposal.kind === "close" ? 0 : 0.001 + (leverage - 1) * 0.0005
+  const liquidityImpact = market?.availableUsd ? Math.min(0.01, (equity / market.availableUsd) * 0.002) : 0
+  const impact = snapshot.source === "wallet" || proposal.kind === "close" ? 0 : 0.001 + (leverage - 1) * 0.0005 + liquidityImpact
   const plainChange = equity * (leverage - 1) - debtBefore
   // Raising a held loop re-runs its whole borrow through that loss, as the engine's card counts it ($0.22, not $0.23).
   const change = plainChange > 0 ? Math.max(0, (equity * (leverage - 1)) / (1 + impact * (leverage - 1)) - debtBefore) : plainChange
   const debtAfter = debtBefore + change
+  // What the borrow buys is that much less than the debt, so the collateral, and the health factor, are a little lower.
+  const collateralAfter = equity + debtAfter * (change > 0 ? 1 - impact : 1)
   // The liquidation threshold: the market's, else the one the held loop's own health factor implies.
   const threshold = market?.liquidationThresholdPct ? market.liquidationThresholdPct / 100 : held?.healthFactor && collateralBefore > 0 ? (held.healthFactor * debtBefore) / collateralBefore : null
   const debtToken = held?.debtSymbol ?? pairSymbols(market?.name ?? "")[1]?.toUpperCase()
@@ -613,7 +662,7 @@ function loopCardEffect(proposal: CardLike, snapshot: SandboxSnapshot | null, am
       ...(debtToken && Math.abs(change) > 0.005 ? { debtChange: owedInToken(snapshot, debtToken, Math.abs(change), market?.debtPriceUsd).owed } : {}),
       ...(debtToken && debtAfter > 0.005 ? { debtAfter: owedInToken(snapshot, debtToken, debtAfter, market?.debtPriceUsd).owed } : {}),
       ...(held?.healthFactor !== undefined ? { healthFactorBefore: twoDecimals(held.healthFactor) } : {}),
-      ...(threshold && debtAfter > 0 ? { healthFactorAfter: twoDecimals((equity * leverage * threshold) / debtAfter) } : {}),
+      ...(threshold && debtAfter > 0 ? { healthFactorAfter: twoDecimals((collateralAfter * threshold) / debtAfter) } : {}),
       ...(asked > leverage + 1e-9 ? { cappedAtMax: true as const } : {}),
     },
   }
@@ -715,7 +764,12 @@ export function actionCardFacts(
 }
 
 /** The sentences of a card's reply that state its fee, an LP pledged whole, its blockers and how it is confirmed. */
-export function actionCardGuidance(facts: ActionCardFacts, sandbox: boolean): string {
+export function actionCardGuidance(facts: ActionCardFacts, sandbox: boolean, waits?: { unclear: boolean } | false): string {
+  // An empty card: the reply said "set to deposit 10,000.00 USDC, say yes and it runs" over one with no amount.
+  if (waits)
+    return waits.unclear
+      ? "The card's amount is EMPTY: the amount they wrote can be read two ways (10.000 is ten thousand to some and ten to others), so it was not filled in. Give no amount, no fee and no result. Ask which of the two they mean, writing both out in full with the token. Never say a yes runs it."
+      : "The card's amount is EMPTY. Give no amount and no fee. Ask in one short question how much; they can also enter it on the card. Never say a yes runs it."
   const usd = (value: number) => `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
   const feeBase = facts.feeBase ?? ""
   return [

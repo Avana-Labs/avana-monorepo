@@ -20,7 +20,8 @@ export const ASK_AI_CONFIG = {
   // still fit the stored message (Convex's 1 MiB document, at up to 4 bytes a character) beside its parts. ~25 pages.
   maxInputCharacters: 100_000,
   // Counts the reasoning tokens too (medium effort): 900 cut long answers mid-sentence ("which range from 2.").
-  maxOutputTokens: 2_400,
+  // 2,400 still cut a long table answer (24 Dec). Not a limit people meet: answers stay short by instruction.
+  maxOutputTokens: 6_000,
   // No topP: both tiers are reasoning models, and @ai-sdk/openai's responses
   // model sets `top_p: undefined` for a reasoning model whose effort is not
   // "none" (openai-responses-language-model.ts), so it never reached OpenAI —

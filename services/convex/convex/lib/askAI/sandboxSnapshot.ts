@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 import { v, type Infer } from "convex/values"
+import { BORROW_WORDS, DEPOSIT_WORDS } from "./moneyWords.ts"
 import { sanitizeAaveData } from "./aaveMcp"
 import { ASK_AI_PRICE_SYMBOLS } from "./symbols"
 
@@ -347,6 +348,16 @@ export function earnRate(row: Pick<LendRow, "apyPct" | "baseApyPct" | "riskPremi
   return { apyPct: row.baseApyPct, ...(row.riskPremiumPct !== undefined && row.riskPremiumPct >= 0.005 ? { riskPremiumPct: row.riskPremiumPct } : {}) }
 }
 
+/**
+ * What the Earn deposits pay together, premium included, by value. The Portfolio's own Net APY counts Borrow, Loop and
+ * the rest too: named as Earn's it read 3.41% beside the Earn tab's 2.58% (24 Dec).
+ */
+export function earnNetApyPct(snapshot: SandboxSnapshot): number | undefined {
+  const rows = snapshot.lend.filter((row) => row.valueUsd > 0 && row.apyPct !== undefined)
+  const value = sum(rows.map((row) => row.valueUsd))
+  return value > 0 ? sum(rows.map((row) => row.valueUsd * row.apyPct!)) / value : snapshot.netApyPct
+}
+
 /** A debt's rate as the Portfolio's Borrow tab shows it: its borrow APY and the green "+X%" risk premium beside it. */
 export function debtRate(row: Pick<BorrowRow, "borrowApyPct" | "riskPremiumPct">, debt: BorrowRow["debts"][number]) {
   const apy = debt.borrowApyPct ?? row.borrowApyPct
@@ -427,6 +438,46 @@ export function owedInToken(snapshot: SandboxSnapshot, symbol: string, usd: numb
   const amount = usd / price
   const digits = amount >= 1 ? 2 : 6
   return { owed: `${amount.toLocaleString("en-US", { maximumFractionDigits: digits })} ${symbol}` }
+}
+
+/** A loop or loan a health check-in can follow. */
+export type WatchablePosition = { product: "loop" | "borrow"; marketId: string; label: string }
+
+/** What a health watch follows: one named loop or loan, else the lowest of them all. */
+export const healthWatchName = (watched?: Pick<WatchablePosition, "label">) =>
+  watched ? `${watched.label} health factor` : "Lowest health factor of all positions"
+
+/** The words that name a position's kind, so "my GHO loop" never matches a GHO loan. */
+const LOOP_WORDS = /\bloops?\b|循环|循環|ループ|루프|لوب|लूप|петл/iu
+
+/**
+ * The position a health check-in names, by its market id or by its tokens in the asker's words ("my USDC/GHO loop").
+ * Every position that fits is returned: none means they hold no such one, several that the user must say which.
+ */
+export function positionsNamed(wanted: string, positions: readonly WatchablePosition[]): WatchablePosition[] {
+  const text = wanted.trim().toLowerCase()
+  const exact = positions.filter((row) => row.marketId.toLowerCase() === text)
+  if (exact.length) return exact
+  const product = LOOP_WORDS.test(text) ? "loop" : BORROW_WORDS.test(text) || /\b(?:borrow\w*|loans?|debts?)\b/.test(text) ? "borrow" : null
+  const words = new Set(text.split(/[^\p{L}\p{N}.]+/u).filter(Boolean).map(plainSymbol))
+  const scored = positions
+    .filter((row) => !product || row.product === product)
+    .map((row) => ({ row, hits: pairSymbols(row.label).filter((symbol) => words.has(plainSymbol(symbol))).length }))
+  const best = Math.max(0, ...scored.map((entry) => entry.hits))
+  if (best > 0) return scored.filter((entry) => entry.hits === best).map((entry) => entry.row)
+  // "My loop" with one loop open names it; a token none of them holds names nothing.
+  return product && scored.length === 1 && !/\b[a-z0-9]{2,10}\s*[/-]\s*[a-z0-9]{2,10}\b/.test(text) ? [scored[0]!.row] : []
+}
+
+/** The asker's loops and loans with a market id, by the names their answers use. */
+export function watchablePositions(snapshot: SandboxSnapshot | null | undefined): WatchablePosition[] {
+  if (!snapshot) return []
+  return [
+    ...snapshot.loops.flatMap((row) => (row.marketId ? [{ product: "loop" as const, marketId: row.marketId, label: `${row.pair} loop` }] : [])),
+    ...snapshot.borrow.flatMap((row) =>
+      row.marketId && row.debtUsd > 0 ? [{ product: "borrow" as const, marketId: row.marketId, label: `${row.pair} loan` }] : [],
+    ),
+  ]
 }
 
 function positionsOf(snapshot: SandboxSnapshot) {
@@ -723,7 +774,7 @@ export function sandboxEngineSnapshot(snapshot: SandboxSnapshot, lendProjectionD
         ? {}
         : { lendProjectionDays: days, lendProjectedYieldUsd: projected, projectionMethod: "current APY, not compounded" }),
       lendPrincipalUsd: cents(snapshot.suppliedUsd),
-      lendNetApyPct: snapshot.netApyPct,
+      lendNetApyPct: earnNetApyPct(snapshot),
       borrowedUsd: cents(snapshot.borrowedUsd),
       lowestHealthFactor: snapshot.lowestHealthFactor ?? null,
     },
@@ -823,9 +874,11 @@ function namesPairAsMarket(text: string, pair: string): boolean {
 function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, source: string) {
   const text = prompt.toLowerCase()
   const words = new Set(text.split(/[^a-z0-9.]+/).filter(Boolean))
-  const wantsLoop = /\b(?:loops?|looping|leverage|multipl\w*)\b/.test(text)
-  const wantsBorrow = !wantsLoop && /\b(?:borrow\w*|debt|loans?|draw cap|cheapest|spokes?)\b/.test(text)
-  const wantsYield = /\b(?:earn\w*|yields?|apy|supply|supplying|deposit\w*|lend\w*|interest)\b/.test(text) && !wantsBorrow
+  // In the app's 14 languages: read in English alone, a French borrow question got the Loop table and an Arabic one the
+  // deposit rate (24 Dec voice run).
+  const wantsLoop = /\b(?:loops?|looping|leverage|multipl\w*)\b|(?<!\p{L})(?:boucles?|apalancamiento|levier|hebel\p{L}*|hefboom|alavancagem|kaldıraç\p{L}*|петл\p{L}*|плеч\p{L}*|الرافعة|लूप)(?!\p{L})|循环|循環|杠杆|槓桿|ループ|レバレッジ|루프|레버리지/u.test(text)
+  const wantsBorrow = !wantsLoop && (/\b(?:borrow\w*|debt|loans?|draw cap|cheapest|spokes?)\b/.test(text) || BORROW_WORDS.test(text))
+  const wantsYield = (/\b(?:earn\w*|yields?|apy|supply|supplying|deposit\w*|lend\w*|interest)\b/.test(text) || DEPOSIT_WORDS.test(text)) && !wantsBorrow
   const kindWanted = wantsLoop ? "loop" : wantsBorrow ? "borrow" : wantsYield ? "earn" : null
   // "The cheapest loop" ranks Loops by what they cost to borrow; any other Loop question by the net APY they earn.
   const loopByCost = /\b(?:cheapest|lowest|cheaper)\b/.test(text)
@@ -860,7 +913,7 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
     .sort((a, b) => b.named - a.named || b.kind - a.kind || b.spokeNamed - a.spokeNamed || rate(a.row) - rate(b.row) || a.index - b.index)
   // Every row the question names (of the kind it asks, if any) is listed: "USDC rates" showed 7 of the 16 USDC Spokes
   // under an 8-row cut (22 Dec Sandbox QA). "All Spokes" / "every loop" lists the whole kind. Otherwise the best 8.
-  const wantsAll = kindWanted !== null && /\b(?:all|every|each|spokes|loops|markets)\b/.test(text)
+  const wantsAll = kindWanted !== null && /\b(?:all|every|each|spokes|loops|markets|assets|tokens|list|how many)\b/.test(text)
   // "The best Loop", "the top Earn rate": ranked over every market of that kind, best first. A token named elsewhere in
   // the question never narrows the Loops (23 Dec review: "best Loop" said USDC / WETH 17.85% while the Loop page's top
   // was USDT / WETH 20.12%); a Borrow or Earn question that names its token stays that token's ("the cheapest WBTC").
@@ -892,16 +945,19 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
   // row (23 Dec Sepolia review).
   // Every named token's Earn row, not the first one only: "GHO and USDC" lost GHO's ("GHO has no deposit APY listed"
   // beside the Earn page's 2.37% +0.55%, 23 Dec review).
-  const asksDeposit = !kindWanted || kindWanted === "earn" || /\b(?:earn\w*|yields?|supply|supplying|deposit\w*|lend\w*)\b/.test(text)
+  const asksDeposit = !kindWanted || kindWanted === "earn" || /\b(?:earn\w*|yields?|supply|supplying|deposit\w*|lend\w*)\b/.test(text) || DEPOSIT_WORDS.test(text)
   const earnRows = asksDeposit && !oneMarket ? scored.filter((entry) => entry.row.kind === "earn" && entry.exact >= 2 && !shown.includes(entry)) : []
   const ranked = earnRows.length ? [...shown.slice(0, Math.max(0, cap - earnRows.length)), ...earnRows] : shown
   const scopeOf = { borrow: "asset", earn: "lend", loop: "multiply" } as const
   const usd = (key: string, value: number | undefined) => (value === undefined ? {} : { [key]: cents(value) })
   const loops = ranked.some(({ row }) => row.kind === "loop")
+  // "8 assets in Earn": eight rows were listed of the 33 there are.
+  const kindName = { earn: "Earn", borrow: "Borrow", loop: "Loop" } as const
+  const counts = (["earn", "borrow", "loop"] as const).map((kind) => `${rows.filter((row) => row.kind === kind).length} ${kindName[kind]}`).join(", ")
   return {
-    note: `${source} drawCapUsd is a Spoke's draw cap: call it the draw cap. A Borrow row's borrowApyPct is the borrow APY the Borrow page shows (call it the borrow APY, never an APY) and riskPremiumPct the collateral risk premium it shows beside it as "+X%", or riskPremiumMinPct and riskPremiumMaxPct the range it shows when the premium depends on the collateral ("+0.51–2.54%"). An Earn row's supplyApyPct is its deposit APY (say "deposit APY", never "supply APY") and riskPremiumPct the part of it borrowers' risk premiums pay, shown beside it as "+X%".${
+    note: `${source} In all there are ${counts} rows here and ${ranked.length} are listed: never call the listed ones all there are, or their number the total. drawCapUsd is a Spoke's draw cap: call it the draw cap. A Borrow row's borrowApyPct is the borrow APY the Borrow page shows (call it the borrow APY, never an APY) and riskPremiumPct the collateral risk premium it shows beside it as "+X%", or riskPremiumMinPct and riskPremiumMaxPct the range it shows when the premium depends on the collateral ("+0.51–2.54%"). An Earn row's supplyApyPct is its deposit APY (say "deposit APY", never "supply APY") and riskPremiumPct the part of it borrowers' risk premiums pay, shown beside it as "+X%".${
       loops
-        ? " A Loop row's netApyPct is the Net APY the Loop list shows, at its targetLeverage (say both), and maxLtvPct its Max LTV. Its borrowApyPct is the base borrow APY the Loop page shows and riskPremiumPct the \"+X%\" its risk premium adds beside it (\"5.02% APY + 1.30% risk premium\"): call it the borrow APY, never an APY."
+        ? " A Loop row's netApyPct is the Net APY the Loop list shows, at its targetLeverage (say both), and maxLtvPct its Max LTV. That is the market at its highest multiple, never what the user's own loop earns: their loop's own multiple and Net APY are in their positions. Its borrowApyPct is the base borrow APY the Loop page shows and riskPremiumPct the \"+X%\" its risk premium adds beside it (\"5.02% APY + 1.30% risk premium\"): call it the borrow APY, never an APY."
         : ""
     }${
       wholeKind
@@ -1177,7 +1233,7 @@ const BEFORE_MOVE = new Set([
  * not the pair the loop is named by; 24 Dec recheck: the debt token took the fall too, and a loop that would be
  * liquidated read as unchanged). "It" is the one token named before it.
  */
-function subjectOf(before: string): string[] {
+function subjectOf(before: string, earlier: string): string[] {
   const words = before.replace(/\s*\/\s*/g, "/").match(/[A-Za-z0-9.+'’/]+|[,&;:?!]/g) ?? []
   const found: string[] = []
   let together = false
@@ -1194,12 +1250,39 @@ function subjectOf(before: string): string[] {
     }
     if (JOINS_COINS.has(lower) || (!found.length && (BEFORE_MOVE.has(lower) || /^\d/.test(lower)))) continue
     if (!found.length && /^(?:it|they|them|those|these)$/.test(lower)) {
-      const named = coinsNamed(words.slice(0, index).join(" "))
+      const named = coinsNamed(`${earlier} ${words.slice(0, index).join(" ")}`)
       return lower === "it" ? (named.length === 1 ? named : []) : named
     }
     break
   }
+  if (!found.length) {
+    // "Both tokens of my ETH/USDC LP fall", "in my ETH/BTC pool, what if both fall": the one pair named.
+    const pairs = [...`${earlier} ${before}`.matchAll(/([A-Za-z0-9.]+)\s*\/\s*([A-Za-z0-9.]+)/g)].map((pair) => [coinOf(pair[1]!), coinOf(pair[2]!)])
+    if (/\b(?:both|each)\b/i.test(before) && pairs.length === 1 && pairs[0]!.every((coin): coin is string => coin !== null)) return pairs[0] as string[]
+    // "The price of my ETH in the ETH/USDT loop", "the ETH in my loop".
+    const inside = /\b(?:my|the|of)\s+([A-Za-z0-9.]+)\s+in\s+(?:my|the)\b/i.exec(before)
+    const coin = inside && coinOf(inside[1]!)
+    if (coin) return [coin]
+  }
   return [...new Set(found)]
+}
+
+/** "Falls" and "rises" in the app's other languages. */
+const FALLS = /(?<!\p{L})(?:cae|caen|caiga|cayera|baja|bajan|baje|pierde|pierden|cair|caia|cai|caem|perder|fällt|fallen|fiele|sinkt|sinken|verliert|stürzt|baisse|baissent|chute|chutent|perd|perdent|tombe|daalt|dalen|zakt|zakken|verliest|turun|jatuh|düşerse|düşse|düşer|düşüş|упад\p{L}*|упал\p{L}*|снизит\p{L}*|подешеве\p{L}*|поте?ря\p{L}*|انخفض|انخفضت|هبط|تراجع|गिरे|गिर|गिरता|गिरावट)(?!\p{L})|下跌|跌|下降|下落|暴落|下がっ|하락|떨어지|떨어질|내리/iu
+const RISES = /(?<!\p{L})(?:sube|suben|suba|subiera|subir|sobe|sobem|steigt|steigen|stiege|monte|montent|augmente|stijgt|stijgen|naik|yükselirse|yükselse|artarsa|вырас\p{L}*|подорожа\p{L}*|ارتفع|ارتفعت|صعد|बढ़े|बढ़े|चढ़े)(?!\p{L})|上涨|上漲|涨|漲|上昇|上がっ|상승|오르/iu
+
+/**
+ * The same question in another language: one move with one size, on the tokens it names. A pair ("ETH/USDT") names a
+ * loop or a pool there, not what moves.
+ */
+function shocksInAnotherLanguage(prompt: string): Array<{ symbol: string; change: number }> {
+  const down = FALLS.test(prompt)
+  if (down === RISES.test(prompt)) return []
+  const sizes = [...prompt.replace(/(\d),(?=\d)/g, "$1.").matchAll(/(?:%\s*(\d{1,3}(?:\.\d+)?))|(?:(\d{1,3}(?:\.\d+)?)\s*(?:%|％))/g)]
+  const size = Number(sizes[0]?.[1] ?? sizes[0]?.[2])
+  if (sizes.length !== 1 || !(size > 0) || size > 95) return []
+  const coins = coinsNamed(prompt.replace(/[A-Za-z0-9.]+\s*\/\s*[A-Za-z0-9.]+/g, " "))
+  return coins.slice(0, 8).map((symbol) => ({ symbol, change: ((down ? -1 : 1) * size) / 100 }))
 }
 
 /**
@@ -1214,14 +1297,26 @@ export function shocksFromPrompt(prompt: string): Array<{ symbol: string; change
     for (const symbol of symbols) if (!out.some((shock) => shock.symbol === symbol)) out.push({ symbol, change })
   }
   const text = prompt.replace(/(\d),(?=\d)/g, "$1.").replace(/\s+/g, " ")
-  const down = "falls?|fell|falling|drops?|dropped|dropping|crash(?:es|ed|ing)?|dumps?|dumped|tanks?|tanked|tumbles?|tumbled|slips?|slipped|sheds?|shedding|decreases?|decreased|declines?|declined|slides?|slid|sinks?|sank|plunges?|plunged|(?:goes|go|went|is|are|were) down|loses?|lost|losing|down"
+  const down = "falls?|fell|falling|drops?|dropped|dropping|depegs?|crash(?:es|ed|ing)?|dumps?|dumped|tanks?|tanked|tumbles?|tumbled|slips?|slipped|sheds?|shedding|decreases?|decreased|declines?|declined|slides?|slid|sinks?|sank|plunges?|plunged|(?:goes|go|went|is|are|were) down|loses?|lost|losing|down"
   const up = "rises?|rose|rising|pumps?|pumped|gains?|gained|increases?|increased|rall(?:y|ies|ied)|climbs?|climbed|jumps?|jumped|(?:goes|go|went|is|are|were) up|up"
   const pct = "(\\d{1,3}(?:\\.\\d+)?)\\s*(?:%|percent)"
   // A move and its size; the tokens it moves stand right before it.
-  const move = new RegExp(`\\b(?:(${down})|(${up}))\\s+(?:by\\s+|another\\s+|a\\s+further\\s+|about\\s+|around\\s+)*${pct}`, "gi")
+  const move = new RegExp(`\\b(?:(${down})|(${up}))[\\s,]+(?:(?:by|another|a\\s+further|about|around|roughly|approximately|at\\s+least|more\\s+than|up\\s+to|over|nearly|almost|say|in\\s+(?:price|value))[\\s,]+)*${pct}`, "gi")
+  // "BTC fell 3% today. What if ETH falls 20%?": what already happened is not the question.
+  const asksWhatIf = /\b(?:if|suppose|imagine|assume|say)\b/i.test(text)
+  const alreadyHappened = (index: number) => {
+    const start = Math.max(...[...text.slice(0, index).matchAll(/[.!?;,]\s/g)].map((stop) => stop.index + 1), 0)
+    const end = /[.!?;]\s|,\s|$/.exec(text.slice(index))!.index + index
+    const part = text.slice(start, end + 1)
+    return asksWhatIf && !/\b(?:if|suppose|imagine|assume|say)\b/i.test(part) && /\b(?:today|yesterday|already|so far|recently|tonight|this (?:week|month|morning|year)|last (?:night|week|month|year)|in the last|over the last|since)\b/i.test(part)
+  }
   let from = 0
   for (const match of text.matchAll(move)) {
-    const symbols = subjectOf(text.slice(from, match.index))
+    const symbols = subjectOf(text.slice(from, match.index), text.slice(0, from))
+    if (alreadyHappened(match.index)) {
+      from = match.index + match[0].length
+      continue
+    }
     const sign = match[1] ? -1 : 1
     from = match.index + match[0].length
     // "ETH and BTC drop 20% and 30%": a size each. "ETH falls 20% and BTC 30%": the same way, its own size.
@@ -1236,7 +1331,7 @@ export function shocksFromPrompt(prompt: string): Array<{ symbol: string; change
   }
   if (out.length > 0) return out.slice(0, 8)
   // "ETH -20%, BTC -30%", "ETH 20% down".
-  for (const match of text.matchAll(new RegExp(`([A-Za-z.]{2,12})\\s*:?\\s*([-+\\u2212])\\s*${pct}|([A-Za-z.]{2,12})\\s+${pct}\\s+(?:(down|lower)|up|higher)\\b`, "gi"))) {
+  for (const match of text.matchAll(new RegExp(`([A-Za-z.]{2,12})(?:\\s+(?:moves?|changes?|goes))?\\s*:?\\s*([-+\\u2212])\\s*${pct}|([A-Za-z.]{2,12})\\s+${pct}\\s+(?:(down|lower)|up|higher)\\b`, "gi"))) {
     const coin = coinOf(match[1] ?? match[4]!)
     if (coin) add([coin], ((match[1] ? (match[2] === "+" ? 1 : -1) : match[6] ? -1 : 1) * Number(match[3] ?? match[5])) / 100)
   }
@@ -1249,7 +1344,7 @@ export function shocksFromPrompt(prompt: string): Array<{ symbol: string; change
     const named = reversed[3]!.split(/[?!;]|\.\s|,\s*(?:what|how|would|will|do|does|am|is)\b|\b(?:what|how|would|will|do|does|affect\w*|hit|hurt)\b|\b(?:on|for|to|with|against)\s+(?:my|the)\b/i)[0]!
     add(coinsNamed(named), ((rising ? 1 : -1) * Number(reversed[2])) / 100)
   }
-  return out.slice(0, 8)
+  return out.length > 0 ? out.slice(0, 8) : shocksInAnotherLanguage(prompt)
 }
 
 // ---------------------------------------------------------------------------
@@ -1304,7 +1399,7 @@ export function standingContext(snapshot: SandboxSnapshot): StandingContext {
       ...(snapshot.loops.length ? { loopEquityUsd: cents(loopEquityUsd) } : {}),
       totalBorrowedUsd: cents(snapshot.borrowedUsd),
       availableToBorrowUsd: cents(snapshot.availableToBorrowUsd),
-      ...(snapshot.netApyPct !== undefined ? { earnNetApyPct: roundPct(snapshot.netApyPct) } : {}),
+      ...(earnNetApyPct(snapshot) !== undefined ? { earnNetApyPct: roundPct(earnNetApyPct(snapshot)!) } : {}),
       lowestHealthFactor: snapshot.lowestHealthFactor === undefined ? null : roundPct(snapshot.lowestHealthFactor),
       ...(snapshot.lowestHealthWhere ? { lowestHealthWhere: snapshot.lowestHealthWhere } : {}),
     },

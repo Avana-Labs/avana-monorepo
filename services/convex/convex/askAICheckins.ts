@@ -4,6 +4,8 @@ import { v } from "convex/values"
 import { internal } from "./_generated/api"
 import { internalMutation, internalQuery, mutation, query, type QueryCtx } from "./_generated/server"
 import type { Doc, Id } from "./_generated/dataModel"
+import { chainSnapshot } from "./lib/askAI/chainSnapshot"
+import { healthWatchName } from "./lib/askAI/sandboxSnapshot"
 import { notify } from "./lib/notifications"
 import { getSessionWallet } from "./walletAuth"
 
@@ -19,10 +21,13 @@ const REFIRE_MS = 6 * 60 * 60 * 1000
 const kind = v.union(v.literal("price"), v.literal("health"), v.literal("rate"))
 const direction = v.union(v.literal("above"), v.literal("below"))
 
-type Checkin = Doc<"askAICheckins">
+const position = v.object({ product: v.union(v.literal("loop"), v.literal("borrow")), marketId: v.string(), label: v.string() })
 
-export function describeCheckin(c: Pick<Checkin, "kind" | "symbol" | "direction" | "threshold">): string {
-  const what = c.kind === "health" ? "Health factor" : c.kind === "price" ? `${(c.symbol ?? "").toUpperCase()} price` : `${(c.symbol ?? "").toUpperCase()} rate`
+type Checkin = Doc<"askAICheckins">
+type WatchedPosition = NonNullable<Checkin["position"]>
+
+export function describeCheckin(c: Pick<Checkin, "kind" | "symbol" | "direction" | "threshold" | "position">): string {
+  const what = c.kind === "health" ? healthWatchName(c.position) : c.kind === "price" ? `${(c.symbol ?? "").toUpperCase()} price` : `${(c.symbol ?? "").toUpperCase()} rate`
   const value = c.kind === "price" ? `$${c.threshold}` : c.kind === "rate" ? `${c.threshold}%` : `${c.threshold}`
   return `${what} ${c.direction} ${value}`
 }
@@ -40,6 +45,12 @@ const marketRowsOf = (ctx: Pick<QueryCtx, "db">): MarketRows => {
 }
 
 async function currentValue(ctx: Pick<QueryCtx, "db">, c: Checkin, markets: MarketRows = marketRowsOf(ctx)): Promise<number | null> {
+  if (c.kind === "health" && c.position) {
+    // A loop's LP sits in its market's Borrow account, so "<market>--<debt>" and the market's own id read one account.
+    const market = c.position.marketId.split("--")[0]!
+    const row = (await chainSnapshot(ctx, c.wallet))?.borrow.find((account) => account.venue === market)
+    return row?.healthFactor ?? null
+  }
   if (c.kind === "health") {
     const day = await ctx.db.query("walletSnapshots").withIndex("by_wallet_day", (q) => q.eq("wallet", c.wallet)).order("desc").first()
     return day?.lowestHealthFactor ?? null
@@ -66,7 +77,7 @@ async function currentValue(ctx: Pick<QueryCtx, "db">, c: Checkin, markets: Mark
 export async function createCheckin(
   ctx: Parameters<typeof notify>[0],
   wallet: string,
-  input: { kind: Checkin["kind"]; symbol?: string; direction: Checkin["direction"]; threshold: number; threadId?: string },
+  input: { kind: Checkin["kind"]; symbol?: string; direction: Checkin["direction"]; threshold: number; threadId?: string; position?: WatchedPosition },
 ) {
   const owner = wallet.toLowerCase()
   if (!Number.isFinite(input.threshold)) return { ok: false as const, message: "That threshold is not a number." }
@@ -80,6 +91,7 @@ export async function createCheckin(
     paused: false,
     createdAt: Date.now(),
     ...(input.threadId ? { threadId: input.threadId } : {}),
+    ...(input.kind === "health" && input.position ? { position: input.position } : {}),
   }
   const id = await ctx.db.insert("askAICheckins", doc)
   return { ok: true as const, id, description: describeCheckin(doc) }
@@ -144,6 +156,7 @@ export const createForWallet = internalMutation({
     symbol: v.optional(v.string()),
     direction,
     threshold: v.number(),
+    position: v.optional(position),
     // The Ask AI turn that sets it: the check-in keeps its chat, which its notification opens.
     turnId: v.optional(v.id("askAITurns")),
   },

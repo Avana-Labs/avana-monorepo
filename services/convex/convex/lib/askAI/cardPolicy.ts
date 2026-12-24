@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
+import { withPlainAmounts } from "./amounts"
+import { ASK_AI_PRICE_SYMBOLS } from "./symbols"
+
 /**
  * When Ask AI shows the portfolio table under an answer.
  *
@@ -29,7 +32,7 @@ export type PortfolioCardDecision = {
  * a card waiting again: its yes could not run it, or it was opened again after a no. "replaced" is a card shown again
  * further down: the newer copy is the one that runs, so one yes never leaves two live cards.
  */
-export type ProposalOutcome = { status: "running" | "done" | "cancelled" | "pending" | "replaced"; at: number; label?: string }
+export type ProposalOutcome = { status: "running" | "done" | "cancelled" | "pending" | "replaced"; at: number; label?: string; fee?: string }
 
 /** A "yes" holds its card this long: a second device's "yes" meanwhile is refused, not run beside it. */
 export const PROPOSAL_RUN_HOLD_MS = 120_000
@@ -40,12 +43,12 @@ export const PROPOSAL_RUN_HOLD_MS = 120_000
  */
 export function nextProposalOutcome(
   current: ProposalOutcome | undefined,
-  next: { status: ProposalOutcome["status"]; label?: string },
+  next: { status: ProposalOutcome["status"]; label?: string; fee?: string },
   now: number,
 ): { ok: true; outcome: ProposalOutcome } | { ok: false; outcome: ProposalOutcome } {
   if (current?.status === "done" || (current?.status === "replaced" && next.status !== "done")) return { ok: false, outcome: current }
   if (next.status === "running" && current?.status === "running" && now - current.at < PROPOSAL_RUN_HOLD_MS) return { ok: false, outcome: current }
-  return { ok: true, outcome: { status: next.status, at: now, ...(next.label ? { label: next.label } : {}) } }
+  return { ok: true, outcome: { status: next.status, at: now, ...(next.label ? { label: next.label } : {}), ...(next.fee ? { fee: next.fee } : {}) } }
 }
 
 export function portfolioCardFor(question: string | undefined): PortfolioCardDecision {
@@ -72,6 +75,28 @@ export type RecentCard = {
   messageId?: string
   /** What a card that ran did, from its receipt: the amount can be changed on the card before it runs. */
   ran?: string
+  /** The Avana fee its receipt states. */
+  fee?: string
+}
+
+/**
+ * "Yes, but make it 5", "no, I meant 5 USDC", "mejor 5", "改成5": the last card with the new amount (or multiple, on a
+ * loop). Read by its figure, so it holds in every language: one figure in a few words, no question, no other token.
+ * Null when it says anything else ("Can't change the amount from here" was the answer, 24 Dec).
+ */
+export function amendedCard(payload: Record<string, unknown>, message: string): Record<string, unknown> | null {
+  if (/[?？؟]/.test(message)) return null
+  const { text, unclear } = withPlainAmounts(message)
+  const words = text.trim().split(/\s+/)
+  const figures = [...text.matchAll(/(?<![\p{Script=Latin}\d.])(\d+(?:\.\d+)?)\s*(%|x(?![a-z]))?/giu)]
+  if (unclear || words.length > 9 || figures.length !== 1 || !(Number(figures[0]![1]) > 0) || figures[0]![2] === "%") return null
+  const tokens = text.toLowerCase().split(/[^a-z0-9.]+/).filter((word) => ASK_AI_PRICE_SYMBOLS.has(word))
+  const own = [payload.assetId, payload.from].flatMap((value) => (typeof value === "string" ? [value.toLowerCase()] : []))
+  if (payload.product === "loop" ? tokens.some((token) => !/^(?:usdc|usdt|gho|dai|usds)$/.test(token)) : tokens.some((token) => !own.includes(token))) return null
+  // An LP is pledged whole, and a close or a claim has no amount.
+  if (payload.kind === "close" || payload.kind === "claim" || payload.kind === "supply") return null
+  if (figures[0]![2]) return payload.product === "loop" ? { ...payload, leverage: figures[0]![1]! } : null
+  return { ...payload, amount: figures[0]![1]! }
 }
 
 /** The action cards of an answer's rich parts, with their saved outcomes, in the order shown. */
@@ -92,7 +117,7 @@ export function cardsOfParts(parts: unknown, createdAt: number, now: number): Re
         // A run that never came back within its hold did not finish: the card is waiting again.
         return outcome?.status === "running" && now - outcome.at < PROPOSAL_RUN_HOLD_MS ? "running" : "waiting"
       }
-      return [{ kind: entry.kind as RecentCard["kind"], payload: entry.payload as Record<string, unknown>, status: status(), ageMs: Math.max(0, now - createdAt), index, ...(outcome?.status === "done" && outcome.label ? { ran: outcome.label } : {}) }]
+      return [{ kind: entry.kind as RecentCard["kind"], payload: entry.payload as Record<string, unknown>, status: status(), ageMs: Math.max(0, now - createdAt), index, ...(outcome?.status === "done" && outcome.label ? { ran: outcome.label } : {}), ...(outcome?.status === "done" && outcome.fee ? { fee: outcome.fee } : {}) }]
     })
 }
 
@@ -125,7 +150,9 @@ export function cardInWords({ payload }: Pick<RecentCard, "payload">): string {
 export function cardAsRun(card: RecentCard): string {
   const loop = card.payload.product === "loop"
   if (card.status !== "done" || !card.ran) return cardInWords(card)
-  return `${card.ran}${loop ? ` (${[card.payload.kind, card.payload.label].filter((part) => typeof part === "string").join(" ")}; a token amount here is the debt it moved)` : ""}`
+  // Both, so neither is denied: it opened with one amount and may have run with another.
+  const opened = cardInWords(card)
+  return `${card.ran}${card.fee ? `, Avana fee paid ${card.fee}` : ""}${loop ? ` (${[card.payload.kind, card.payload.label].filter((part) => typeof part === "string").join(" ")}; a token amount here is the debt it moved)` : ""} (the card first read "${opened}"; its amount can be changed before it runs, and what ran is the figure before this)`
 }
 
 const STATUS_WORDS: Record<RecentCard["status"], string> = {
@@ -146,5 +173,6 @@ export function cardOutcomesNote(cards: readonly RecentCard[]): string | undefin
     "The action cards shown earlier in this chat, newest first, and what became of each (this is the truth, whatever earlier replies say):",
     ...rows,
     "Never say an action ran, was sent, confirmed or completed unless it is listed here as done.",
+    "Never say an action was cancelled or dropped unless it is listed here as dropped: a waiting card stays open. When they want to drop it, say that it is still open and that saying \"cancel\" drops it.",
   ].join("\n")
 }

@@ -27,6 +27,7 @@ import {
   MARKET_ROWS_MAX,
   standingContext,
   type SandboxSnapshot,
+  watchablePositions,
 } from "./lib/askAI/sandboxSnapshot"
 import { chainActivity, chainSnapshot } from "./lib/askAI/chainSnapshot"
 import { ASK_AI_PRICE_SYMBOLS } from "./lib/askAI/symbols"
@@ -80,8 +81,9 @@ export const checkinOwnerForTurn = internalQuery({
   handler: async (ctx, { turnId }) => {
     const turn = await readRunningTurn(ctx, turnId)
     const shot = turn.sandboxSnapshot
-    if (shot && shot.source !== "wallet") return { sandbox: true as const, checkins: shot.checkins ?? [] }
-    return { sandbox: false as const, wallet: turn.wallet ?? null }
+    const positions = watchablePositions(shot)
+    if (shot && shot.source !== "wallet") return { sandbox: true as const, checkins: shot.checkins ?? [], positions }
+    return { sandbox: false as const, wallet: turn.wallet ?? null, positions }
   },
 })
 

@@ -1164,6 +1164,8 @@ export default defineSchema({
     kind: v.union(v.literal("price"), v.literal("health"), v.literal("rate")),
     /** Lowercase token symbol for price and rate watches. */
     symbol: v.optional(v.string()),
+    /** The one loop or loan a health watch follows, by its market id; without it, the lowest of all positions. */
+    position: v.optional(v.object({ product: v.union(v.literal("loop"), v.literal("borrow")), marketId: v.string(), label: v.string() })),
     direction: v.union(v.literal("above"), v.literal("below")),
     threshold: v.number(),
     paused: v.boolean(),

@@ -63,6 +63,12 @@ describe("a Loop reply states the card's own fee, debt and health factor", () =>
     expect(loopProposal("Add $500 to my ETH loop", held)?.proposal).toMatchObject({ marketId: "eth-gho", amount: "500" })
   })
 
+  it("says nothing of an amount, or of a yes, over a card with none", () => {
+    const facts = actionCardFacts({ type: "action", product: "lend", kind: "deposit", assetId: "usdc" }, SNAPSHOT)
+    expect(actionCardGuidance(facts, true, { unclear: true })).toMatch(/EMPTY.*two ways.*Never say a yes runs it/)
+    expect(actionCardGuidance(facts, true, { unclear: false })).not.toContain("type yes")
+  })
+
   it("asks how much only where the card still waits for it", () => {
     expect(cardNeedsAmount({ ...loop({ marketId: "eth-gho", leverage: "1.2" }), kind: "deleverage" })).toBe(false)
     expect(cardNeedsAmount({ ...loop({ marketId: "eth-gho" }), kind: "close" })).toBe(false)
@@ -136,6 +142,15 @@ describe("a stress question moves every token it names", () => {
     ["what if pepe falls 20%", [["PEPE", -0.2]]],
     ["I supplied WBTC, what if it falls 20%", [["WBTC", -0.2]]],
     ["How is my ETH loop if the market falls 20%", []],
+    // What already happened is not the question.
+    ["ETH is up 5% today. What if it falls 20%?", [["ETH", -0.2]]],
+    ["BTC fell 3% today. What if ETH falls 20%?", [["ETH", -0.2]]],
+    ["in my ETH/BTC pool what if both fall 20%", [["ETH", -0.2], ["BTC", -0.2]]],
+    ["If ETH falls in price by 7%", [["ETH", -0.07]]],
+    ["¿Qué pasa con mi loop ETH/USDT si ETH cae un 20%?", [["ETH", -0.2]]],
+    ["Was passiert, wenn ETH und BTC um 20% fallen?", [["ETH", -0.2], ["BTC", -0.2]]],
+    ["如果ETH下跌20%会怎样？", [["ETH", -0.2]]],
+    ["ETHが20%上昇したら？", [["ETH", 0.2]]],
   ] as const)("%s", (prompt, shocks) => {
     expect(shocksFromPrompt(prompt)).toEqual(shocks.map(([symbol, change]) => ({ symbol, change })))
   })

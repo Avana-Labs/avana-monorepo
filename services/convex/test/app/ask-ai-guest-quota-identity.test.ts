@@ -97,15 +97,15 @@ describe("Ask AI guest quota holds per person", () => {
 
   test("clearing cookies on the same device keeps the day's count: the new session gets no new 50", async () => {
     const t = askAITest()
-    const mint = (guestSubject: string) =>
-      t.mutation(api.askAI.recordGuestMint, { ip: "203.0.113.7", secret: SECRET, guestSubject, userAgent: CHROME, language: "en-US,en;q=0.9" })
+    const mint = (guestSubject: string, userAgent = CHROME, language = "en-US,en;q=0.9") =>
+      t.mutation(api.askAI.recordGuestMint, { ip: "203.0.113.7", secret: SECRET, guestSubject, userAgent, language })
     await mint("ask-guest:before-clear")
     const first = t.withIdentity({ subject: "ask-guest:before-clear" })
     const send = sender(first, "first")
     for (let index = 0; index < 30; index += 1) await send()
 
-    // Cookies cleared: a new guest session from the same network, browser and language.
-    await mint("ask-guest:after-clear")
+    // Cookies cleared, the browser updated and its language changed: still the same person's day.
+    await mint("ask-guest:after-clear", CHROME.replace(/Chrome\/\d+/, "Chrome/999"), "fr-FR")
     const second = t.withIdentity({ subject: "ask-guest:after-clear" })
     await expect(second.query(api.askAI.quota, {})).resolves.toMatchObject({ used: 30, limit: LIMIT })
     const sendAgain = sender(second, "second")

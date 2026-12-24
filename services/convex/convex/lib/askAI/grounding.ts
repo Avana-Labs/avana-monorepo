@@ -155,6 +155,10 @@ const PERIODS = [12, 52, 365]
  * were flagged "Not found in your data". The operands are few, so an invented figure still finds no match.
  */
 function computed(figure: AnswerNumber, operands: readonly number[]): boolean {
+  // A price at a move ("$643.99 at \u221259.82%"): both rounded as written, so the match allows for the percent's own rounding.
+  for (const a of operands)
+    for (const b of operands)
+      if (b > 0 && b < 100 && a > b && [a * (1 - b / 100), a * (1 + b / 100)].some((price) => Math.abs(price - figure.value) <= figure.unit + a * 0.00006)) return figure.kind === "usd"
   const results: number[] = []
   for (const a of operands) {
     results.push(a * 100, a / 100, ...PERIODS.flatMap((period) => [a * period, a / period]))

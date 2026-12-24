@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest"
 import { actionAskFromPrompt } from "../../convex/lib/askAI/actionIntent"
 import { withPlainAmounts } from "../../convex/lib/askAI/amounts"
-import { borrowAsk, loopAmountUsd } from "../../convex/lib/askAI/pledge"
+import { borrowAsk, loopAmountUnread, loopAmountUsd } from "../../convex/lib/askAI/pledge"
 
 const amountOf = (prompt: string) => (actionAskFromPrompt(prompt) as { amount?: string } | null)?.amount
 
@@ -41,9 +41,12 @@ describe("an amount is read as its writer meant it", () => {
     ["1.500 USDC einzahlen", "1500"], ["1.500 USDC abheben", "1500"], ["Ingresar 2.500 USDC", "2500"], ["2.500 USDC opnemen", "2500"], ["Convertir 1.500 USDC a ETH", "1500"], ["Stake 2.500 GHO in Umbrella bitte", "2500"],
     ["3백만 USDC 예치해줘", "3000000"], ["5천만 USDC 예치해줘", "50000000"], ["存入 2百万 USDC", "2000000"], ["借 5千万 USDC", "50000000"], ["Внести 10к USDC", "10000"], ["Setor 2 jt USDC", "2000000"], ["2 करोड़ USDC जमा करो", "20000000"],
     ["Einzahlen 10 Tsd. USDC", "10000"], ["2,5 Mio. USDC einzahlen", "2500000"], ["Déposer 10 k USDC", "10000"], ["Deposit 5 k USDC", "5000"], ["Deposit 100USDC", "100"], ["Deposit .5 ETH", "0.5"], ["Deposit 1'500 USDC", "1500"], ["Deposit 1,00,000 USDC", "100000"],
+    // No space before the figure: read as 1 USDC, and a yes would have run it.
+    ["存入1万USDC", "10000"], ["借2.5万GHO", "25000"], ["把1万USDC存入Earn", "10000"], ["USDCを1万預けたい", "10000"], ["质押5千GHO", "5000"], ["存入1万5 USDC", "15000"], ["三千USDC存入", "3000"], ["백만 USDC 예치해줘", "1000000"],
+    ["Deposit 2 lakh USDC", "200000"], ["Borrow 1 crore USDC", "10000000"], ["USDC 1.500 einzahlen", "1500"], ["Deposite 2 milhões de USDC", "2000000"],
   ])("%s → %s", (prompt, amount) => expect(amountOf(prompt)).toBe(amount))
 
-  it.each(["1,500 USDC einzahlen", "Deposit 2.500 USDC", "Deposit 1.234 USDC", "Deposit 10.000 USDC", "Zahle 1,234 ETH in Earn ein", "Deposita 1,500 USDC en Earn"])("%s: read two ways, so the card asks how much", (prompt) => {
+  it.each(["Deposita 1.234 ETH", "Deposit 1.500 ETH", "1,500 USDC einzahlen", "Deposit 2.500 USDC", "Deposit 1.234 USDC", "Deposit 10.000 USDC", "Zahle 1,234 ETH in Earn ein", "Deposita 1,500 USDC en Earn"])("%s: read two ways, so the card asks how much", (prompt) => {
     const ask = actionAskFromPrompt(prompt)
     expect(ask).toMatchObject({ type: "action", product: "lend", kind: "deposit" })
     expect(amountOf(prompt)).toBeUndefined()
@@ -53,6 +56,12 @@ describe("an amount is read as its writer meant it", () => {
     expect(loopAmountUsd("Loop 1,5k USDC on ETH/USDT")).toBe("1500")
     expect(loopAmountUsd("Loop 500 USDC on ETH/USDT at 2x")).toBe("500")
     expect(loopAmountUsd("Loop 1.500 USDC on ETH/USDT")).toBeUndefined()
+    // The multiple is not the amount: this yes added 17,467 GHO of debt to the whole loop.
+    expect(loopAmountUsd("Loop 2x DAI/GHO using $500")).toBe("500")
+    expect(loopAmountUsd("Loop 3x WBTC/USDT using $1,200")).toBe("1200")
+    expect(loopAmountUnread("Loop ETH/USDT using 0.1 ETH at 2x")).toEqual({ amount: "0.1", symbol: "eth" })
+    expect(loopAmountUnread("Loop 1.500 USDC on ETH/USDT")).toEqual({})
+    expect(loopAmountUnread("Loop ETH/USDT to 3x")).toBeNull()
     expect(loopAmountUsd("Add $500 to my ETH/USDT loop")).toBe("500")
     expect(loopAmountUsd("Put another $300 into my ETH/USDT loop")).toBe("300")
     expect(borrowAsk("Borrow 1,5 ETH against my USDC/DAI LP")).toEqual({ assetId: "eth", amount: "1.5" })

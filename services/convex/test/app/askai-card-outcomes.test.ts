@@ -41,10 +41,11 @@ describe("what became of a chat's cards (the reply said an action had run with n
   })
 
   it("says what ran from the receipt, not the amount the card opened with", () => {
-    const cards = cardsOfParts(parts({ "0": { status: "done", at: 1, label: "Borrow 11.00 USDC" } }), 0, 10)
+    const cards = cardsOfParts(parts({ "0": { status: "done", at: 1, label: "Borrow 11.00 USDC", fee: "$0.01" } }), 0, 10)
     const note = cardOutcomesNote(cards)!
-    expect(note).toContain("Borrow 11.00 USDC: done")
-    expect(note).not.toContain("borrow 100 USDC")
+    // Both amounts, so neither is denied ("The 120 GHO deposit isn't listed", 24 Dec recheck), and which one ran.
+    expect(note).toMatch(/- Borrow 11\.00 USDC, Avana fee paid \$0\.01 .*first read "borrow 100 USDC.*: done/)
+    expect(note).toContain("Never say an action was cancelled or dropped unless it is listed here as dropped")
   })
 
   it("a card shown again retires its first copy, which can never run", () => {
