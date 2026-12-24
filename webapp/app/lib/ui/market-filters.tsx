@@ -901,12 +901,13 @@ export function MarketFiltersBar({
       data-testid="market-filters"
     >
       {/* Below lg the pills stay on one line, whole, and scroll sideways (edge to edge of a phone's screen); each
-          edge with more pills past it fades, so a cut pill never reads as the end of the row (M2). */}
+          edge with more pills past it fades, so a cut pill never reads as the end of the row (M2). The same room above
+          and below them, so they sit level with the search. */}
       <div
         ref={rail.ref}
         data-fade={rail.fade}
         className={cn(
-          "flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1 max-sm:hidden sm:flex-none lg:flex-1 [scrollbar-width:none] md:gap-2.5 lg:flex-wrap lg:overflow-visible lg:pb-0 [&::-webkit-scrollbar]:hidden",
+          "flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-0.5 max-sm:hidden sm:flex-none lg:flex-1 [scrollbar-width:none] md:gap-2.5 lg:flex-wrap lg:overflow-visible lg:py-0 [&::-webkit-scrollbar]:hidden",
           FILTER_RAIL_BLEED_CLASS,
           PHONE_HIDDEN_PILLS_CLASS,
           RAIL_FADE_CLASS.lg,

@@ -135,7 +135,7 @@ describe("desktop header across a switch", () => {
     for (const node of [...nav.parentElement!.children]) {
       if (node === nav) break
       const copy = node.cloneNode(true) as Element
-      for (const marked of copy.querySelectorAll("[aria-checked]")) marked.removeAttribute("aria-checked")
+      for (const marked of copy.querySelectorAll("[aria-checked]")) for (const mark of ["aria-checked", "tabindex"]) marked.removeAttribute(mark)
       before.push(copy.outerHTML)
     }
     return before.join("")

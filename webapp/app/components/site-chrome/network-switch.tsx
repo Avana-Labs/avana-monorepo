@@ -119,6 +119,15 @@ export function NetworkModeSwitch({ variant = "header" }: { variant?: "header" |
             role="radio"
             aria-checked={active}
             title={tab.label}
+            // One Tab stop for the pair, the arrows move between them; Enter or Space switches.
+            tabIndex={active ? 0 : -1}
+            onKeyDown={(event) => {
+              if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return
+              const radios = [...event.currentTarget.parentElement!.querySelectorAll<HTMLElement>('[role="radio"]')]
+              const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1
+              event.preventDefault()
+              radios[(radios.indexOf(event.currentTarget) + step + radios.length) % radios.length]?.focus()
+            }}
             onClick={() => {
               if (active || network.switching) return
               // A request still on the wallet's screen stays there: the network notice says so (check 113).
