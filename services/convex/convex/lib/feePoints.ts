@@ -24,11 +24,12 @@ export interface FeeTransfer {
   readonly amount: string;
 }
 
-const padded = (address: string) => `0x${"0".repeat(24)}${address.slice(2).toLowerCase()}`;
+/** An address as an indexed event argument. */
+export const topicOf = (address: string) => `0x${"0".repeat(24)}${address.slice(2).toLowerCase()}`;
 
 /** The fees `routers` say `wallet` paid in `logs`, summed per token (lower-case address). */
 export function feesPaid(logs: readonly ReceiptLog[], wallet: string, routers: readonly string[]): FeeTransfer[] {
-  const from = padded(wallet);
+  const from = topicOf(wallet);
   const own = new Set(routers.map((router) => router.toLowerCase()));
   const byToken = new Map<string, bigint>();
   for (const log of logs) {

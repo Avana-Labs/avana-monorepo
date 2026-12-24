@@ -16,7 +16,7 @@ import { INTENT_KINDS, type IntentState, type IntentStatus, isFinal, nextIntentS
 import { explorerLinks } from "./lib/explorer.ts";
 import { awardFeePoints, feesPaid, type ReceiptLog } from "./lib/feePoints.ts";
 import { FEE_ACTIONS } from "./lib/fees.ts";
-import { isQuestCall } from "./lib/questCalls.ts";
+import { isQuestCall, isQuestFee } from "./lib/questCalls.ts";
 import { QUEST_OF_INTENT_KIND, awardQuestForIntent } from "./lib/rewards.ts";
 import { intentNotice, notify } from "./lib/notifications.ts";
 import { rpcClient } from "./lib/rpc.ts";
@@ -362,11 +362,11 @@ async function trackOnce(ctx: ActionCtx, chainId: number, intents: readonly Open
     // A confirmed borrow, repay, deposit or pledge completes its quest: the router's calls emit Spoke events the log
     // quests do not name, so the intent is the record (B1v: borrow and repay quests never credited). The kind is
     // the client's word: the wallet's own transaction must have made that call. A smart wallet's is sent by its bundler,
-    // to a contract of its own, and counts by its finalized protocol event (`indexed`) as before.
+    // to a contract of its own, and counts by the router's event that names the wallet and the call.
     if (credit && deployment && Object.hasOwn(QUEST_OF_INTENT_KIND, i.kind)) {
       try {
         const call = sender === i.wallet ? await client.getTransaction({ hash: i.txHash as `0x${string}` }) : null;
-        if (!call || isQuestCall(deployment, i.kind, call, logs)) await ctx.runMutation(internal.intents.awardQuest, { wallet: i.wallet, kind: i.kind });
+        if (call ? isQuestCall(deployment, i.kind, call, logs) : isQuestFee(deployment, i.kind, i.wallet, logs)) await ctx.runMutation(internal.intents.awardQuest, { wallet: i.wallet, kind: i.kind });
       } catch (e) {
         console.error(`quest ${chainId} ${i.txHash}: ${e instanceof Error ? e.message : String(e)}`);
       }

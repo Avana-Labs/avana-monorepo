@@ -115,3 +115,26 @@ test("a fee an Avana router states earns points, and tokens sent to the fee wall
   expect(await pointsFor("swap", SWAP, [sent, swapLog(SWAP)])).toBe(0);
   expect(await pointsFor("swap", SWAP, [stated(SWAP)])).toBe(0);
 });
+
+// Anyone may repay for a wallet, which names it in a protocol event: only the router's word shows the wallet did it.
+test("in a transaction another address sent, a quest needs the router to name the wallet and the call", async () => {
+  const selector = (router: string, name: string) => callOf((router === ACTION ? avanaActionRouterAbi : avanaBorrowRouterAbi) as Abi, name).slice(0, 10);
+  const stated = (router: string, name: string, wallet = WALLET) => ({
+    address: router,
+    topics: [FEE_PAID_TOPIC, pad(wallet), `${selector(router, name)}${"0".repeat(56)}`, pad(fixtureHubAsset.underlying)],
+    data: `0x${"0".repeat(128)}`,
+  });
+  const questsFor = async (kind: string, logs: unknown[]) => {
+    rpc.getTransactionReceipt.mockResolvedValue({ status: "success", from: `0x${"9".repeat(40)}`, to: `0x${"8".repeat(40)}`, blockNumber: 10n, blockHash: BLOCK, logs });
+    const { t, totals } = await submitted(kind);
+    await t.run((ctx) => ctx.db.insert("ingestedLogs", { key: "log", chainId: 1, kind: "Repay", blockNumber: "10", blockHash: BLOCK, txHash: HASH, logIndex: 0, address: BORROW, at: 0, args: {}, wallet: WALLET }));
+    await t.action(internal.intents.track, { chainId: 1 });
+    return (await totals())?.questIds ?? [];
+  };
+  expect(await questsFor("loop", [stated(BORROW, "loop")])).not.toEqual([]);
+  expect(await questsFor("stake", [stated(ACTION, "stake")])).toContain("stake-umbrella");
+  expect(await questsFor("loop", [stated(BORROW, "repay")])).toEqual([]);
+  expect(await questsFor("loop", [stated(BORROW, "loop", `0x${"7".repeat(40)}`)])).toEqual([]);
+  expect(await questsFor("stake", [])).toEqual([]);
+  expect(await questsFor("swap", [swapLog(SWAP)])).toEqual([]);
+});
