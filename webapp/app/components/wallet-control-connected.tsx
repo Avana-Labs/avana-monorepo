@@ -149,7 +149,7 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
   // wallet that reconnects needs no panel.
   const pendingOpenRef = useRef(false)
   // From the click until the modal is up: "Connecting…" holds through the SDK's first frames, when the modal is asked
-  // for but not open yet (it read "Connect wallet" for a few frames there).
+  // for but not open yet (it read "Get Started" for a few frames there).
   const [opening, setOpening] = useState(() => isOnScreen(size) && peekAutoOpen())
   useEffect(() => {
     if (!isOnScreen(size)) return
@@ -210,7 +210,7 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
         }
         if (!isConnected) {
           // "Connecting…" from the click while the wallet modal is open (it stays open through the wallet's approval),
-          // then the account once connected; closing the modal brings "Connect wallet" back (Josue, 23 Dec 2026). Not
+          // then the account once connected; closing the modal brings "Get Started" back (Josue, 23 Dec 2026). Not
           // wagmi's "connecting": it stays there with no wallet installed. Both words share one box (WalletCtaText), so
           // the header never moves.
           const connecting = opening || modalOpen

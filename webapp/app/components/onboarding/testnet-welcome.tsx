@@ -8,7 +8,6 @@ import { type ComponentPropsWithoutRef, type ReactNode, useEffect, useRef, useSt
 import { Check, ExternalLink, LoaderCircle, X } from "@/app/components/icons"
 import { AVANA_EXTERNAL_LINKS } from "@/app/components/external-links"
 import { WalletCtaText } from "@/app/components/wallet-cta-text"
-import { NetworkIcon } from "@/app/components/site-chrome/chrome-triggers"
 import { SkeletonText } from "@/components/ui/skeleton"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { networkModeFor, type NetworkModeId } from "@/app/lib/network-mode/modes"
@@ -18,6 +17,8 @@ import { chainExplorerBase, explorerTxUrl } from "@/app/lib/activity/explorer"
 import { lastLpLine, type LpGreeting } from "@/app/lib/onboarding/last-lp-line"
 import { type GrantLine, useGrantLines } from "@/app/lib/onboarding/testnet-funding"
 import { LIST_CAPTION_CLASS, LIST_TEXT_CLASS } from "@/app/lib/ui/type-scale"
+import { walletButtonClasses, WALLET_CTA_BUTTON } from "@/app/components/wallet-control-shared"
+import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import styles from "./onboarding-flow.module.css"
 
@@ -49,7 +50,7 @@ const RAIL_CLASS = "mb-6 h-1 w-full overflow-hidden rounded-full bg-muted sm:mb-
 const TITLE_CLASS = "mt-4 text-[26px] font-medium leading-tight tracking-[-0.02em] text-foreground md:text-[28px]"
 /** The first screen's title: a smaller headline than the funding steps' 26-28px, 20px on a phone and 22px from 768px. */
 const WELCOME_TITLE_CLASS =
-  "mt-4 text-[20px] font-medium leading-[1.2] md:text-[22px] tracking-[-0.02em] text-foreground"
+  "text-[20px] font-medium leading-[1.2] md:text-[22px] tracking-[-0.02em] text-foreground"
 const SUBTITLE_CLASS = "mt-2 max-w-[560px] text-[16px] font-normal leading-6 text-muted-foreground"
 export const ONBOARDING_PRIMARY_CLASS =
   "mt-7 inline-flex min-h-12 items-center justify-center rounded-full bg-brand px-7 text-[15px] font-semibold text-white shadow-elev-1 transition-colors hover:bg-brand/90 disabled:cursor-not-allowed disabled:bg-field-bottom disabled:text-muted-foreground disabled:shadow-none"
@@ -67,9 +68,6 @@ const GRANT_ROW_CLASS = "flex items-center gap-3"
 const GRANT_ICON_CLASS = "flex w-9 shrink-0 items-center"
 const GRANT_LABEL_CLASS = "min-w-0 flex-1 text-[15px] font-medium leading-6"
 const TERMS_CLASS = "mt-5 max-w-[460px] text-[12px] leading-[18px]"
-
-/** The network pill's box: 28px tall with the 18px chain icon first (the skeleton draws the same box). */
-const NETWORK_PILL_FRAME_CLASS = "inline-flex h-7 items-center gap-1.5 rounded-full pe-3 ps-[5px] text-[12px] font-semibold leading-none"
 
 /**
  * While running, the fill creeps on by itself toward the next step (never past `cap`), so a long wait for a block
@@ -128,16 +126,6 @@ function Headline({ title, line, titleClass = TITLE_CLASS }: { title: string; li
       <h1 className={titleClass}>{title}</h1>
       <p className={SUBTITLE_CLASS}>{line}</p>
     </>
-  )
-}
-
-/** The network the page is for, with its chain icon: Avana cyan with white text, as every brand-colored badge. */
-function NetworkPill({ mode }: { mode: NetworkModeId }) {
-  return (
-    <span className={cn(NETWORK_PILL_FRAME_CLASS, "bg-brand text-white")} data-testid="testnet-network-pill">
-      <NetworkIcon code={mode} />
-      {networkModeFor(mode).label}
-    </span>
   )
 }
 
@@ -415,7 +403,7 @@ export function TestnetWelcome({
   mode: NetworkModeId | null
   onEnter: () => void
   /** The intro button's words: a guest's click connects first, so it reads as every other connect button. */
-  enterLabel?: "Enter the testnet" | "Connect wallet"
+  enterLabel?: "Enter the testnet" | "Get Started"
   /** The click is being worked on: the funding screen shows. */
   busy?: boolean
   /** The last click's failure: the intro returns and its button retries (or signs in again). */
@@ -435,7 +423,7 @@ export function TestnetWelcome({
   noFaucet?: boolean
   /**
    * A question to answer while the LP positions arrive (the wallet's name and settings, then its DEXs): its card takes
-   * the grant card's place on the funding screen. The rail, the pills and the headline above it stay as they are and
+   * the grant card's place on the funding screen. The rail and the headline above it stay as they are and
    * keep following the funds, so the card never moves (S7-04).
    */
   questions?: ReactNode
@@ -445,6 +433,7 @@ export function TestnetWelcome({
   greeting?: LpGreeting | null
 }) {
   const { t } = useTranslation()
+  const connects = enterLabel === "Get Started" && !failure && !noFaucet
   const network = mode && mode !== "sandbox" ? mode : null
   const networkMode = networkModeFor(network ?? "ethereum-sepolia")
   const networkName = networkMode.shortLabel ?? networkMode.label
@@ -517,7 +506,6 @@ export function TestnetWelcome({
         {/* A question is a form, not a status: only the funding's own card is read out as it changes. */}
         <div key="entering" className={reveal} {...(asking ? {} : { role: "status", "aria-busy": true })}>
           <div className="flex min-h-7 items-center gap-2">
-            {network ? <NetworkPill mode={network} /> : null}
             {moving ? (
               <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-brand/10 px-3 text-[12px] font-semibold text-brand" data-testid="onboarding-processing">
                 <span aria-hidden className="size-1.5 rounded-full bg-brand motion-safe:animate-pulse" />
@@ -554,11 +542,10 @@ export function TestnetWelcome({
     <OnboardingCard data-testid="testnet-welcome" data-state="welcome">
       <ProgressRail pct={10} />
       <div key="welcome" className={reveal}>
-        {network ? <NetworkPill mode={network} /> : null}
         <Headline
-          title={failure ? t("Not finished yet") : t("Try Avana {network}").replace("{network}", networkName)}
+          title={failure ? t("Not finished yet") : t("Try Avana on {network}").replace("{network}", networkMode.label)}
           titleClass={failure ? undefined : WELCOME_TITLE_CLASS}
-          line={failure ? t(failure.reason) : t("Every action is a real transaction with free test tokens.")}
+          line={failure ? t(failure.reason) : t("Test the whole platform with risk-free test tokens, as many transactions as you like. If you have any feedback, let us know.")}
         />
         {failure ? null : (
           <ul className={GRANT_LIST_CLASS}>
@@ -576,7 +563,12 @@ export function TestnetWelcome({
         <button
           type="button"
           data-testid="onboarding-button"
-          className={ONBOARDING_PRIMARY_CLASS}
+          // A guest's connect step is the header's own button, the same look and size (Josue, 24 Dec).
+          className={
+            connects
+              ? cn(buttonVariants(WALLET_CTA_BUTTON), walletButtonClasses("desktop").cta, "mt-6")
+              : ONBOARDING_PRIMARY_CLASS
+          }
           disabled={noFaucet || signing}
           onClick={(event) => {
             // Entering sends the cyan distortion wave out from the button (Josue, 22 Dec). A guest's click opens the wallet
@@ -591,7 +583,7 @@ export function TestnetWelcome({
               ? t("Confirm in wallet")
               : failure
               ? t(failure.signIn ? "Sign in again" : "Try again")
-              : enterLabel === "Connect wallet"
+              : connects
                 ? <WalletCtaText size="desktop" connecting={connecting} />
                 : t(enterLabel)}
         </button>
@@ -624,7 +616,7 @@ export function TestnetWelcome({
 
 /**
  * The intro's outline at its own place and size while the page learns the wallet's state or switches network: the
- * rail, the pill, the headline's two lines, the rows and the button, with bars where the words go (laid out but not
+ * rail, the headline's two lines, the rows and the button, with bars where the words go (laid out but not
  * shown). It never shows the intro itself: a wallet that already entered goes on to its Dashboard without seeing it.
  */
 export function TestnetWelcomeSkeleton() {
@@ -633,14 +625,11 @@ export function TestnetWelcomeSkeleton() {
   return (
     <OnboardingCard aria-busy="true" data-testid="testnet-welcome-skeleton">
       <div aria-hidden className={RAIL_CLASS} />
-      <span aria-hidden className={cn(NETWORK_PILL_FRAME_CLASS, "skeleton-shimmer w-36")}>
-        <span className="size-[18px] shrink-0" />
-      </span>
       <div aria-hidden className={WELCOME_TITLE_CLASS}>
-        <SkeletonText>{t("Try Avana {network}").replace("{network}", "Sepolia")}</SkeletonText>
+        <SkeletonText>{t("Try Avana on {network}").replace("{network}", "Ethereum Sepolia")}</SkeletonText>
       </div>
       <div aria-hidden className={SUBTITLE_CLASS}>
-        <SkeletonText>{t("Every action is a real transaction with free test tokens.")}</SkeletonText>
+        <SkeletonText>{t("Test the whole platform with risk-free test tokens, as many transactions as you like. If you have any feedback, let us know.")}</SkeletonText>
       </div>
       <ul aria-hidden className={GRANT_LIST_CLASS}>
         {rows.map((row) => (

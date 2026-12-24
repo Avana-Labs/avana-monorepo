@@ -58,7 +58,7 @@ describe("the gap under the network notice", () => {
     "/borrow/collateral/x",
     "/portfolio",
     "/rewards",
-    "/actions/lend/deposit",
+    "/actions/deposit",
     "/umbrella",
   ])("%s: a tighter gap below md only", (pathname) => {
     nav.pathname = pathname
@@ -70,7 +70,7 @@ describe("the gap under the network notice", () => {
 
   // MB6: on a phone an action flow is full screen with its own "Step 2 of 4" header; the strip sat above it.
   it("steps aside below lg in an action page's full-screen flow, and shows from lg", () => {
-    nav.pathname = "/actions/loop/loop"
+    nav.pathname = "/actions/loop"
     render(
       <NetworkModeProvider mode="sandbox">
         <NetworkNoticeSlot fullScreenFlow />

@@ -10,10 +10,10 @@ import { cn } from "@/lib/utils"
 export type WalletControlSize = "mobile" | "desktop"
 
 /**
- * The pre-connect label, one for the connect step everywhere (header, forms, empty states): "Connect wallet". It read
- * "Connect", "Get Started" and "Enter the testnet" for the same click (QA, 22 Dec). Looked up, then translated.
+ * The pre-connect label, one for the connect step everywhere (header, onboarding, forms, empty states): "Get Started"
+ * (Josue, 24 Dec 2026). Looked up, then translated.
  */
-export const WALLET_CTA_LABEL: Record<WalletControlSize, string> = { mobile: "Connect wallet", desktop: "Connect wallet" }
+export const WALLET_CTA_LABEL: Record<WalletControlSize, string> = { mobile: "Get Started", desktop: "Get Started" }
 
 /**
  * The wallet control's width cap, shared by every state: Connect (Get Started on phones), Sign in, Wrong network, the
@@ -103,7 +103,7 @@ export function walletButtonClasses(size: WalletControlSize) {
       : "inline-flex h-8 shrink-0 items-center justify-center truncate rounded-md px-3 font-sans text-[14px] font-normal transition-colors",
     width,
   )
-  // The pre-connect CTA ("Connect wallet" / "Sign in"): the shared Button's own gray secondary look (WALLET_CTA_BUTTON),
+  // The pre-connect CTA ("Get Started" / "Sign in"): the shared Button's own gray secondary look (WALLET_CTA_BUTTON),
   // made fuller (Josue, 23 Dec: "ours was better, just needed to get beefy"): 36px tall, 14px medium words, on phones
   // and desktop alike. Its colour and border stay the button tokens'; its shape is the Sandbox | Sepolia switch's full
   // round pill (Josue, 23 Dec), which beats the outline variant's own radius.

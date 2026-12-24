@@ -18,7 +18,7 @@ export function GuestOnboardingFlow() {
   const getStarted = useGetStarted()
   const signing = useSiweSigning()
   // "Connecting…" from the click while the wallet modal opens and stays open, as the header's button says; closing the
-  // modal brings "Connect wallet" back. The SDK's first load takes about a second before the modal shows.
+  // modal brings "Get Started" back. The SDK's first load takes about a second before the modal shows.
   const modalOpen = Boolean(useOptionalWalletGate()?.modalOpen)
   const [asked, setAsked] = useState(false)
   const wasOpen = useRef(false)
@@ -43,7 +43,7 @@ export function GuestOnboardingFlow() {
         signing={signing}
         connecting={asked || modalOpen}
         // The guest's click connects first: one label for that step everywhere (QA, 22 Dec).
-        enterLabel="Connect wallet"
+        enterLabel="Get Started"
         onEnter={() => {
           markEnterTestnetIntent()
           setAsked(true)

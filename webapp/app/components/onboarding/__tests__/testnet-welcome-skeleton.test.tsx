@@ -9,16 +9,15 @@ import { TestnetWelcome, TestnetWelcomeSkeleton } from "../testnet-welcome"
 
 afterEach(cleanup)
 
-/** The intro's boxes, top to bottom: the rail, then the pill, the headline, the grant rows and the button. */
+/** The intro's boxes, top to bottom: the rail, then the headline, the grant rows and the button. */
 function boxes(page: Element) {
   const rail = page.children[0]!
-  const body = page.querySelector("[data-testid='testnet-network-pill']") ? page.children[1]! : page
+  const body = page.querySelector("h1") ? page.children[1]! : page
   const items = Array.from(body === page ? page.children : body.children).filter((el) => el !== rail)
-  const [pill, title, subtitle, list, button] = items
+  const [title, subtitle, list, button] = items
   return {
     page: page.className,
     rail: rail.className,
-    pill: pill!.className.split(/\s+/).filter((name) => !["bg-brand", "text-white", "skeleton-shimmer", "w-36"].includes(name)).join(" "),
     title: title!.className,
     subtitle: subtitle!.className,
     list: list!.className,
@@ -32,7 +31,7 @@ function boxes(page: Element) {
   }
 }
 
-// T1 (3 Dec 2026), kept for the wide onboarding (8 Dec): the skeleton draws the intro's own rail, pill, headline, rows
+// T1 (3 Dec 2026), kept for the wide onboarding (8 Dec): the skeleton draws the intro's own rail, headline, rows
 // and button at their boxes, with the words laid out but not shown, so nothing moves when the intro replaces it.
 describe("testnet welcome skeleton", () => {
   it("draws the intro's rail, headline, rows and button at the intro's own boxes", () => {
@@ -42,7 +41,6 @@ describe("testnet welcome skeleton", () => {
 
     expect(shell.page).toBe(intro.page)
     expect(shell.rail).toBe(intro.rail)
-    expect(shell.pill).toBe(intro.pill)
     expect(shell.title).toBe(intro.title)
     expect(shell.subtitle).toBe(intro.subtitle)
     expect(shell.list).toBe(intro.list)
@@ -60,7 +58,5 @@ describe("testnet welcome skeleton", () => {
     for (const words of Array.from(skeleton.querySelectorAll("span.skeleton-shimmer"))) {
       if (words.textContent) expect(words.className).toMatch(/\btext-transparent\b/)
     }
-    // The pill's lead keeps the chain icon's 18px box.
-    expect(skeleton.children[1]!.firstElementChild!.className).toBe("size-[18px] shrink-0")
   })
 })

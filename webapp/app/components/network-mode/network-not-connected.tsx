@@ -9,7 +9,7 @@ import { useSwitchNetworkMode } from "@/app/lib/network-mode/use-switch-network-
 const SHORT_NAMES: Partial<Record<NetworkModeId, string>> = { "ethereum-sepolia": "Sepolia" }
 
 /** Routes that need no deployment data and keep their page on a mode without it: Ask AI and the support center. */
-const ROUTES_WITHOUT_DEPLOYMENT = ["/ask", "/support-center"]
+const ROUTES_WITHOUT_DEPLOYMENT = ["/ask", "/share", "/support-center"]
 
 /** Whether a route shows the "coming soon" panel on a mode with no deployment data (every product, detail and action route). */
 export function routeNeedsDeployment(pathname: string): boolean {

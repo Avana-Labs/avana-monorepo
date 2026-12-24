@@ -149,11 +149,11 @@ const FORBIDDEN = [/claim/i, /allocation/i, /\bseats?\b/i, /share on x/i, /waitl
 describe("testnet onboarding: one card", () => {
   it("shows the network, the welcome, one line, the three things a wallet gets and one button", () => {
     const { container } = render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
-    expect(screen.getByTestId("testnet-network-pill")).toHaveTextContent("Ethereum Sepolia")
-    // Josue, 21 Dec 2026: "Try Avana Sepolia", in the first onboarding's smaller headline.
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Try Avana Sepolia")
+    // Josue, 24 Dec 2026: the title names the network, with no tag over it.
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Try Avana on Ethereum Sepolia")
+    expect(screen.queryByTestId("testnet-network-pill")).toBeNull()
     expect(screen.getByRole("heading", { level: 1 }).className).toContain("md:text-[22px]")
-    expect(screen.getByText("Every action is a real transaction with free test tokens.")).toBeInTheDocument()
+    expect(screen.getByText("Test the whole platform with risk-free test tokens, as many transactions as you like. If you have any feedback, let us know.")).toBeInTheDocument()
     expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
       "Test ETH for gas",
       "Test tokens",
@@ -174,14 +174,14 @@ describe("testnet onboarding: one card", () => {
     expect(enterButton()).toBeInTheDocument()
   })
 
-  it("names the network only when the page runs on one", () => {
+  it("names the network the page runs on in its title, Ethereum Sepolia by default", () => {
     mode = "anvil"
     const { unmount } = render(<GuestOnboardingFlow />)
-    expect(screen.getByTestId("testnet-network-pill")).toHaveTextContent("Anvil")
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Try Avana on Anvil")
     unmount()
     mode = null
     render(<GuestOnboardingFlow />)
-    expect(screen.queryByTestId("testnet-network-pill")).toBeNull()
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Try Avana on Ethereum Sepolia")
   })
 
   it("never shows claim, allocation, seats, waitlist or share wording, signed in or not", () => {
@@ -748,7 +748,7 @@ describe("testnet onboarding before sign-in", () => {
   it("opens the wallet's connect and sign-in and remembers the click", () => {
     render(<GuestOnboardingFlow />)
     // A guest's click connects first: it reads as every other connect button (QA, 22 Dec).
-    fireEvent.click(screen.getByRole("button", { name: "Connect wallet" }))
+    fireEvent.click(screen.getByRole("button", { name: "Get Started" }))
     expect(getStarted).toHaveBeenCalledTimes(1)
     expect(sessionStorage.getItem("avana.enter-testnet-intent")).not.toBeNull()
     expect(grant).not.toHaveBeenCalled()
