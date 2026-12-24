@@ -59,8 +59,8 @@ export function LendHero({ markets }: { markets: ReadonlyArray<LendPageData["mar
         </div>
       </div>
 
-      {/* Phones: the three figures on one line, each under a one-word label (Josue, 23 Dec 2026). How it works stays
-          in the filter bar's sheet there, as on Borrow and Loop. */}
+      {/* Phones: the three figures on one line, each under a one-word label (Josue, 23 Dec 2026). How it works sits
+          in the filter row beside the search there, as on Borrow and Loop. */}
       <div className="pb-4 md:hidden">
         <PhoneHeroStats
           testId="lend-hero-phone-stats"

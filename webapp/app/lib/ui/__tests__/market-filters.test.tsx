@@ -60,7 +60,15 @@ const ROWS = [
   { symbol: "AAVE", name: "Aave Token", ...ETHEREUM_HUB },
 ]
 
-function Harness({ onChange }: { onChange?: (next: MarketFilterState) => void }) {
+function Harness({
+  onChange,
+  sheetFacets,
+  trailing,
+}: {
+  onChange?: (next: MarketFilterState) => void
+  sheetFacets?: "assets" | "all"
+  trailing?: ReactElement
+}) {
   const [value, setValue] = useState<MarketFilterState>(EMPTY_MARKET_FILTERS)
   const [search, setSearch] = useState("")
   return (
@@ -79,6 +87,8 @@ function Harness({ onChange }: { onChange?: (next: MarketFilterState) => void })
       search={search}
       onSearchChange={setSearch}
       searchPlaceholder="Search assets"
+      sheetFacets={sheetFacets}
+      trailing={trailing}
     />
   )
 }
@@ -319,9 +329,9 @@ describe("MarketFiltersBar on phones", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "false")
   })
 
-  it("opens network, Markets and Assets in the shared sheet, applies each choice, and marks the toggle", async () => {
+  it("opens network, Markets and Assets in the Activity sheet, applies each choice, and marks the toggle", async () => {
     const onChange = vi.fn()
-    render(<Harness onChange={onChange} />)
+    render(<Harness onChange={onChange} sheetFacets="all" />)
     fireEvent.click(screen.getByTestId("market-filters-toggle"))
     const sheet = await screen.findByRole("dialog", { name: "Filters" })
     // No title row and no ×: the grabber and the backdrop close it.
@@ -343,7 +353,7 @@ describe("MarketFiltersBar on phones", () => {
 
   it("clears the sheet's sections from their own headings, and keeps Clear all for wider rows", async () => {
     const onChange = vi.fn()
-    render(<Harness onChange={onChange} />)
+    render(<Harness onChange={onChange} sheetFacets="all" />)
     fireEvent.click(screen.getByTestId("market-filters-toggle"))
     const sheet = await screen.findByRole("dialog", { name: "Filters" })
     fireEvent.click(within(sheet).getByRole("checkbox", { name: /ETH Based/ }))
@@ -351,6 +361,65 @@ describe("MarketFiltersBar on phones", () => {
     const clears = within(sheet).getAllByRole("button", { name: "Clear" })
     fireEvent.click(clears[clears.length > 1 ? clears.length - 2 : 0])
     expect(onChange).toHaveBeenLastCalledWith(EMPTY_MARKET_FILTERS)
+  })
+
+  // F29 (Josue, 23 Dec): on Lend, Borrow and Loop the phone sheet is Assets alone, its search and tabs pinned.
+  it("shows only Assets in the Lend, Borrow and Loop sheet, without Network or Markets", async () => {
+    const onChange = vi.fn()
+    render(<Harness onChange={onChange} />)
+    fireEvent.click(screen.getByTestId("market-filters-toggle"))
+    const sheet = await screen.findByRole("dialog", { name: "Filters" })
+    expect(sheet).toHaveAttribute("data-sheet-facets", "assets")
+    expect(within(sheet).queryByText("Network", { selector: "span" })).toBeNull()
+    expect(within(sheet).queryByText("Markets", { selector: "span" })).toBeNull()
+    expect(sheet.querySelector("[data-filter-options=chains]")).toBeNull()
+    expect(sheet.querySelector("[data-filter-options=markets]")).toBeNull()
+    expect(within(sheet).getByText("Assets", { selector: "span" })).toBeInTheDocument()
+    fireEvent.click(within(sheet).getByRole("checkbox", { name: /USD Coin/ }))
+    expect(onChange).toHaveBeenLastCalledWith({ ...EMPTY_MARKET_FILTERS, assets: ["USDC"] })
+    expect(within(sheet).getByRole("button", { name: "Done" })).toBeInTheDocument()
+  })
+
+  it("pins the sheet's asset search and tabs: only the list under them scrolls", async () => {
+    render(<Harness />)
+    fireEvent.click(screen.getByTestId("market-filters-toggle"))
+    const sheet = await screen.findByRole("dialog", { name: "Filters" })
+    const list = sheet.querySelector<HTMLElement>("[data-filter-options=assets]")!
+    const search = within(sheet).getByRole("textbox", { name: "Search assets" })
+    const tabs = within(sheet).getByRole("tablist", { name: "Asset type" })
+    // The list is the one scroller, filling what the pinned rows leave.
+    expect(list).toHaveClass("min-h-0", "flex-1", "overflow-y-auto")
+    expect(sheet).toHaveClass("flex", "flex-col")
+    // The search and the tabs sit outside every scrolling box, so they never scroll away.
+    for (const pinned of [search, tabs]) {
+      expect(list.contains(pinned)).toBe(false)
+      let node: HTMLElement | null = pinned.parentElement
+      while (node && node !== sheet) {
+        expect(node.className).not.toMatch(/overflow-y-auto/)
+        node = node.parentElement
+      }
+      expect(node).toBe(sheet)
+    }
+    expect(search.closest("label")).toHaveClass("shrink-0")
+    expect(tabs).toHaveClass("shrink-0")
+  })
+
+  it("keeps How it works in the phone row, after the search and before Filters, and out of the sheet", async () => {
+    render(<Harness trailing={<button type="button">How it works</button>} />)
+    const row = screen.getByTestId("market-filters-search-row")
+    const how = within(row).getByRole("button", { name: "How it works" })
+    // Never hidden on phones; the search moves ahead of it there, and Filters comes last.
+    expect(how.parentElement).not.toHaveClass("max-sm:hidden")
+    expect(how.parentElement).toHaveClass("contents")
+    const search = within(row).getByRole("textbox", { name: "Search assets" }).closest("label")!
+    expect(search).toHaveClass("max-sm:order-first")
+    const toggle = within(row).getByTestId("market-filters-toggle")
+    expect(how.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Wider rows keep How it works just before the search (its DOM order).
+    expect(how.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(toggle)
+    const sheet = await screen.findByRole("dialog", { name: "Filters" })
+    expect(within(sheet).queryByRole("button", { name: "How it works" })).toBeNull()
   })
 
   it("translates the toggle and the sheet", async () => {

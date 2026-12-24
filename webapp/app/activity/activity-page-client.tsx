@@ -207,6 +207,7 @@ export function ActivityPageClient() {
           searchPlaceholder={t("Search activity")}
           showChains={false}
           marketsTitle="Actions"
+          sheetFacets="all"
         />
         <div className="overflow-hidden rounded-radius-md border border-border">
           <RecentActivity
