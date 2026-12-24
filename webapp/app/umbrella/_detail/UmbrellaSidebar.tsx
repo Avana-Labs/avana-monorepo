@@ -603,6 +603,7 @@ export function UmbrellaSidebar({
           setInput(value)
           if (tab === "cooldown") setCooldownTyped(true)
         }}
+        amountDecimals={decimals}
         nextStep={nextStep}
         // The slashing note is Review's banner; the Stake button stays the brand "Stake 1,000 GHO" (B19).
         preview={tab === "stake" ? { ...preview, risk: null } : preview}

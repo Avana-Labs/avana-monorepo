@@ -422,6 +422,12 @@
     --font-body: var(--font-diatype-variable);
   }
 
+  /* Diatype has no Chinese, and Windows may fill it in with Noto Sans SC, which reads a step bolder than body text at
+     12-16px. Its screen font, YaHei, reads the same; a Mac or a phone has no YaHei and keeps its own. */
+  :root:lang(zh) {
+    --font-body: var(--font-diatype-variable), "Microsoft YaHei";
+  }
+
   * {
     @apply border-border;
     font-synthesis: none;
@@ -627,27 +633,34 @@
   }
 
   /*
-   * Touch area for a control drawn smaller than a finger: on a touch screen an invisible box at least
-   * --tap-min (44px, Apple's minimum) wide and tall is centred on the control, so its look does not change.
+   * Hit area for a control drawn smaller than a finger: an invisible box is centred on the control, so its look
+   * does not change. It is at least 24px wide and tall under a mouse (WCAG 2.5.8; a 14-20px icon was hard to hit),
+   * and at least --tap-min (44px, Apple's minimum) on a touch screen.
    * `tap-area` grows both ways, for a control on its own (an info or close icon); `tap-area-y` grows only
    * in height, for controls side by side (range tabs, sort headers), so neighbours do not overlap. The
    * control must be positioned (`relative`) and must not use its own ::after.
    */
+  .tap-area::after,
+  .tap-area-y::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 24px);
+    height: max(100%, 24px);
+    transform: translate(-50%, -50%);
+  }
+
   @media (pointer: coarse) {
     .tap-area::after,
     .tap-area-y::after {
-      content: "";
-      position: absolute;
-      top: 50%;
-      left: 50%;
       width: max(100%, var(--tap-min, 44px));
       height: max(100%, var(--tap-min, 44px));
-      transform: translate(-50%, -50%);
     }
+  }
 
-    .tap-area-y::after {
-      width: 100%;
-    }
+  .tap-area-y::after {
+    width: 100%;
   }
 }
 

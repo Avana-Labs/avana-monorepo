@@ -122,6 +122,17 @@ export function typedAmount(value: string, maxDecimals = 18, locale: string = ge
 }
 
 /**
+ * What the amount field keeps of an edit: at most `maxDecimals` places (a token can't hold more), and `previous` when
+ * the edit goes past the largest amount a form reads. A longer number was still written in the field, but every figure
+ * read it as no amount: "$0.00" under a quadrillion (24 Dec).
+ */
+export function boundedAmount(next: string, previous: string, maxDecimals = 18): string {
+  const dot = next.indexOf(".")
+  const cut = dot < 0 ? next : next.slice(0, dot + 1 + Math.max(0, maxDecimals))
+  return Number(cut) > MAX_ACTION_AMOUNT ? previous : cut
+}
+
+/**
  * The amount field's text for a sanitized amount, in the viewer's digits as every figure beside it: the whole part
  * grouped ("22,232.5" in English, "22.232,5" in German, "22 232,5" in French, "1,23,456" in Hindi), the decimals
  * exactly as typed, a trailing separator kept.

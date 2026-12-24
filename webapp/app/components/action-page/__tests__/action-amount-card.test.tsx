@@ -25,6 +25,24 @@ describe("ActionAmountCard", () => {
     expect(input.value).toBe("")
   })
 
+  it("keeps the last amount when one more digit passes what a form can price, never a huge amount under $0.00", () => {
+    const onAmountChange = vi.fn()
+    render(<ActionAmountCard {...baseProps} amount="999999999999999" onAmountChange={onAmountChange} />)
+    fireEvent.change(screen.getByLabelText("Deposit amount"), { target: { value: "9999999999999999" } })
+    expect(onAmountChange).toHaveBeenLastCalledWith("999999999999999")
+  })
+
+  it("cuts the decimals a token has not got: 18, or the token's own", () => {
+    const onAmountChange = vi.fn()
+    const { rerender } = render(<ActionAmountCard {...baseProps} onAmountChange={onAmountChange} />)
+    const typed = `0.${"1".repeat(19)}`
+    fireEvent.change(screen.getByLabelText("Deposit amount"), { target: { value: typed } })
+    expect(onAmountChange).toHaveBeenLastCalledWith(`0.${"1".repeat(18)}`)
+    rerender(<ActionAmountCard {...baseProps} onAmountChange={onAmountChange} amountDecimals={6} />)
+    fireEvent.change(screen.getByLabelText("Deposit amount"), { target: { value: typed } })
+    expect(onAmountChange).toHaveBeenLastCalledWith("0.111111")
+  })
+
   it("renders a non-interactive pill (no dropdown) when not switchable", () => {
     const { container } = render(<ActionAmountCard {...baseProps} />)
     expect(screen.queryByRole("listbox")).toBeNull()

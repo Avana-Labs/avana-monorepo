@@ -1087,7 +1087,7 @@ export function LoopActionPageClient({
   // The field shows the pledged NFT's Avana value once, in dollars: the action is driven by the leverage ruler. The same
   // figure under it and as a "Position" balance read three times (C21).
   const collateralValue = position ? formatActionUsd(position.collateralValueUsd, { exact: true }) : ""
-  const leverageLabel = kind === "deleverage" ? t("Target leverage") : t("Leverage")
+  const leverageLabel = kind === "deleverage" ? t("Target leverage") : t("Your leverage")
   // A Loop market page has one debt: its token is fixed there. Elsewhere the debt asset is one of the pool's two
   // tokens, chosen under the debt. A large price difference asks for its acknowledgement there too; the max
   // slippage sits in the settings gear at the top of the panel.
@@ -1458,7 +1458,6 @@ export function LoopActionPageClient({
           multiplierMax={effectiveLeverageMax}
           multiplierStep={leverageStep}
           multiplierLabel={leverageLabel}
-          // The list's Leverage is where the slider opens; the market's max is stated at its end.
           // A full page on a phone: the action in the one bar pinned to the screen's bottom.
           onPrimary={() => void handlePrimary()}
           onSecondary={handleBack}
@@ -1472,6 +1471,9 @@ export function LoopActionPageClient({
           balanceValue={takesAmount && openBudget != null ? formatActionUsd(openBudget) : undefined}
           amountReadOnly={!takesAmount}
           allowAssetSwitchWhenReadOnly
+          // The pill names the pool ("ETH / USDT LP") where no page heading does: a full page and Ask AI's card, which
+          // said only "LP". On the market's own page the heading names it.
+          showPairName={!sidebar}
           hideAmountInput={!market}
           belowAmountSlot={debtCard}
           amountPlacement="inline"

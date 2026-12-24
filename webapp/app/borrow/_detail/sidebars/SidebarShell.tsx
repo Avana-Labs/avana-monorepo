@@ -439,7 +439,7 @@ export function LoopSidebarShell({ pair: givenPair = [], debt: givenDebt }: { pa
                 min={shape.ruler.min}
                 max={shape.ruler.max}
                 step={shape.ruler.step}
-                label="Leverage"
+                label="Your leverage"
               />
             ) : (
               <ActionLeverageRuler
@@ -447,7 +447,7 @@ export function LoopSidebarShell({ pair: givenPair = [], debt: givenDebt }: { pa
                 value={sandbox ? String(LOOP_DEFAULT_LEVERAGE) : "1"}
                 onChange={noop}
                 max={2.2}
-                label="Leverage"
+                label="Your leverage"
               />
             )}
           </div>

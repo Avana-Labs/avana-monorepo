@@ -276,7 +276,7 @@ export function LoopLoadingPanel({ kind, page = false }: { kind: "loop" | "delev
           value={typed ? String(LOOP_DEFAULT_LEVERAGE) : "1"}
           max={2.2}
           onChange={noop}
-          label={kind === "deleverage" ? "Target leverage" : "Leverage"}
+          label={kind === "deleverage" ? "Target leverage" : "Your leverage"}
         />
       )}
     </ActionLoadingPanel>

@@ -169,6 +169,24 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
     expect(screen.getByTestId("action-footer-primary")).not.toHaveTextContent("Increase leverage")
   })
 
+  // The page's 3.14x (its Net APY's) and the slider's figure were both just "Leverage" (24 Dec).
+  it("names the slider's figure as the visitor's own", () => {
+    state.session = sessionWith([])
+    render(<LoopActionPageClient kind="loop" initialMarketId={market.id} />)
+    expect(screen.getByText("Your leverage")).toBeInTheDocument()
+    // Josue, 23 Dec: no "Max" at the slider's end.
+    expect(screen.queryByTestId("action-leverage-max")).toBeNull()
+  })
+
+  // Ask AI's card said only "LP" (24 Dec); the market's own page names the pool in its heading.
+  it("names the pool's LP on a card with no page heading over it", () => {
+    state.session = sessionWith([])
+    const { rerender } = render(<LoopActionPageClient kind="loop" embedded initialMarketId={market.id} />)
+    expect(screen.getByText("USDC / GHO LP")).toBeInTheDocument()
+    rerender(<LoopActionPageClient kind="loop" embedded sidebar initialMarketId={market.id} />)
+    expect(screen.queryByText("USDC / GHO LP")).toBeNull()
+  })
+
   it("names the collateral the loop leaves on Review", async () => {
     state.session = sessionWith([held])
     render(<LoopActionPageClient kind="loop" initialMarketId={market.id} />)

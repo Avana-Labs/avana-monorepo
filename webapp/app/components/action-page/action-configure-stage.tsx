@@ -37,6 +37,8 @@ type ActionConfigureStageProps = {
   verb: string
   amount: string
   onAmountChange: (value: string) => void
+  /** The decimal places the token holds (`ActionAmountCard` amountDecimals). */
+  amountDecimals?: number
   inputLabel?: string
   /** Override the "~ USD" line under the amount. Used where the field shows a quantity the
    *  preview's own amountUsd does not describe (e.g. a field that shows collateral while the
@@ -163,6 +165,7 @@ export function ActionConfigureAmountSection({
   verb,
   amount,
   onAmountChange,
+  amountDecimals,
   preview,
   assetSymbol,
   borrowSymbol,
@@ -197,6 +200,7 @@ export function ActionConfigureAmountSection({
   | "verb"
   | "amount"
   | "onAmountChange"
+  | "amountDecimals"
   | "inputLabel"
   | "amountUsdLabel"
   | "displayAmount"
@@ -235,6 +239,7 @@ export function ActionConfigureAmountSection({
       label={inputLabel ?? verb}
       amount={displayAmount ?? amount}
       onAmountChange={onAmountChange}
+      amountDecimals={amountDecimals}
       approxUsdLabel={amountUsdLabel ?? preview?.amountUsdLabel ?? exact(0)}
       assetLabel={pillLabel}
       unitLabel={amountUnitLabel}
@@ -269,6 +274,7 @@ export function ActionConfigureStage({
   verb,
   amount,
   onAmountChange,
+  amountDecimals,
   preview,
   previewOutdated = false,
   assetSymbol,
@@ -460,6 +466,7 @@ export function ActionConfigureStage({
           verb={verb}
           amount={amount}
           onAmountChange={onAmountChange}
+          amountDecimals={amountDecimals}
           preview={shownPreview}
           assetSymbol={assetSymbol}
           borrowSymbol={borrowSymbol}

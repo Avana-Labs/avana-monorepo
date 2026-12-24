@@ -535,13 +535,14 @@ export function mapBorrowSupplyPreviewToActionUi(
   const creditedUsd = fixedToNumber(preview.after.collateralValueUsd6 - preview.before.collateralValueUsd6, 6)
   const pledgeUsdRaw = preview.allowed && creditedUsd > 0 ? creditedUsd : options.amountUsd
   // The amount typed when the engine credits it to the cent: typing 4,000 read "$3,999.99" after the USD → LP → USD
-  // round trip lost a micro-dollar (F11). The Pledge field's Max fills whole cents (`pledgeFillAmount`), so a $9,999.996
-  // LP filled 9,999.99 reads 9,999.99. Any other credited figure is rounded to the cent, never cut.
+  // round trip lost a micro-dollar (F11). The Pledge field's Max fills the value rounded to the cent (`pledgeFillAmount`), so a
+  // $9,999.996 LP filled 10,000 reads 10,000.00. Any other credited figure is rounded to the cent, never cut.
   const pledgeUsd =
     Math.abs(pledgeUsdRaw - options.amountUsd) < 0.01 && options.amountUsd > 0
       ? Math.round(options.amountUsd * 100) / 100
       : Math.round(pledgeUsdRaw * 100) / 100
-  const exceedsBalance = maxPledgeUsd > 0 && options.amountUsd > maxPledgeUsd
+  // The rounded Max can read up to half a cent over the raw balance.
+  const exceedsBalance = maxPledgeUsd > 0 && Math.round(options.amountUsd * 100) > Math.round(maxPledgeUsd * 100)
   // Under a cent the review read "Pledge $0.00" (F13): no such pledge.
   const dust = preview.allowed && options.amountUsd > 0 && pledgeUsd < 0.01
   const blockedReason = preview.allowed

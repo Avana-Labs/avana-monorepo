@@ -2,18 +2,10 @@
 
 import { useState } from "react"
 import { isSandboxPage } from "@/app/lib/network-mode/client"
-import { umbrellaDeployments, type UmbrellaDeployment } from "@/app/lib/umbrella/deployment"
 import { UmbrellaProvider, useUmbrella, type UmbrellaActionKind } from "@/app/lib/umbrella/session"
 import { UmbrellaSidebar } from "./_detail/UmbrellaSidebar"
 import { SandboxUmbrellaBoundary } from "./sandbox-umbrella-boundary"
-
-export function chainUmbrellaDeployments(): UmbrellaDeployment[] {
-  try {
-    return umbrellaDeployments(process.env.NEXT_PUBLIC_AVANA_UMBRELLA_DEPLOYMENTS ?? "[]")
-  } catch {
-    return []
-  }
-}
+import { chainUmbrellaDeployments } from "./umbrella-card-available"
 
 type CardProps = { tab?: UmbrellaActionKind; asset?: string; amount?: string }
 
@@ -23,11 +15,6 @@ function UmbrellaCardBody({ tab = "stake", asset, amount }: CardProps) {
   const linked = asset ? entries.find((entry) => entry.market?.symbol.toUpperCase() === asset)?.id : undefined
   const marketId = entries.some((entry) => entry.id === picked) ? picked : (linked ?? entries[0]?.id ?? "")
   return <UmbrellaSidebar marketId={marketId} onMarketChange={setPicked} initialTab={tab} initialAmount={amount} />
-}
-
-/** Whether this deployment can show the Umbrella card: always in Sandbox, else when Umbrella is configured. */
-export function umbrellaCardAvailable(): boolean {
-  return isSandboxPage() || chainUmbrellaDeployments().length > 0
 }
 
 /**

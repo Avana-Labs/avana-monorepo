@@ -148,17 +148,16 @@ export function formatFixedCurrency(usd: number, ctx: CurrencyContext, fractionD
  * displayed value instead of rounding a near-$1 token to a flat "$1.00" (13,349.72 USDC @ "$1.00"
  * would read "$13,343.63"). Large prices keep two decimals (unchanged for blue-chips), mid prices
  * show up to four, and sub-$1 prices up to six — capped so nothing runs long, and never fewer than
- * the currency's usual decimals.
+ * two. Yen, won and the other currencies without cents keep a price's decimals too, as the chart does: an amount in
+ * them has none, but a ¥0.42 token read "¥0" and USDC a flat "¥151" (24 Dec).
  */
 export function formatPriceCurrency(usd: number, ctx: CurrencyContext): string {
   if (!Number.isFinite(usd)) return "—"
   const value = convertFromUsd(usd, ctx)
   const abs = Math.abs(value)
-  const minDecimals = ZERO_DECIMAL_CURRENCIES.has(ctx.currency) ? 0 : 2
-  const maxDecimals = ZERO_DECIMAL_CURRENCIES.has(ctx.currency) ? 0 : abs >= 100 ? 2 : abs >= 1 ? 4 : 6
   return `${value < 0 ? "-" : ""}${ctx.symbol}${formatNumber(abs, {
-    minimumFractionDigits: Math.min(minDecimals, maxDecimals),
-    maximumFractionDigits: maxDecimals,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: abs >= 100 ? 2 : abs >= 1 ? 4 : 6,
   })}`
 }
 

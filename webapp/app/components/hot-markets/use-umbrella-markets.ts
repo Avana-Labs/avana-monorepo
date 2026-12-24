@@ -6,7 +6,7 @@ import { useOptionalAvanaSessions as useSandboxSessions } from "@sandbox/app/lib
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { networkModeFor } from "@/app/lib/network-mode/modes"
 
-/** One Umbrella stake market as Hot markets ranks it: its reward APR and the USD value staked in it. */
+/** One Umbrella stake market as Hot markets ranks it: its reward APY and the USD value staked in it. */
 export type UmbrellaMarketFigures = {
   id: string
   symbol: string

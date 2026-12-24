@@ -198,7 +198,7 @@ export function ActionLeverageRuler({
           <button
             type="button"
             onClick={() => publishValue(max)}
-            className="tabular-nums transition-colors hover:text-foreground"
+            className="tap-area-y relative tabular-nums transition-colors [--tap-min:32px] hover:text-foreground"
             data-testid="action-leverage-max"
           >
             {`${t("Max")} ${formatThumbValue(max, valueSuffix)}`}
@@ -280,7 +280,7 @@ export function ActionLeverageRuler({
             aria-hidden={tick === currentValue ? true : undefined}
             tabIndex={tick === currentValue ? -1 : undefined}
             className={cn(
-              "tabular-nums transition-colors hover:text-foreground",
+              "tap-area-y relative tabular-nums transition-colors [--tap-min:32px] hover:text-foreground",
               index === 0 ? "text-left" : index === labels.length - 1 ? "text-right" : "text-center",
               tick === currentValue && "invisible",
             )}

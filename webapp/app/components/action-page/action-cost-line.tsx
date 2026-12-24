@@ -1,18 +1,20 @@
 "use client"
 
-import { Fragment, type ReactNode } from "react"
+import { type ReactNode } from "react"
 import { FuelStation } from "@/app/components/icons"
 import { ACTION_INSET_CLASS } from "@/app/components/action-page/action-surface-tokens"
 import type { ActionKind, ActionProduct } from "@/app/lib/action-system/contracts"
 import { formatActionUsd } from "@/app/lib/action-system/formatters"
 import { NETWORK_COST_UNAVAILABLE, useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { cn } from "@/lib/utils"
 
 /**
- * The one line under every action's button, on its page and in its sidebar (Josue, 22 Dec): always ONE line, and only
- * what it costs. A swap-like action with a conversion leads with it ("1 ETH = 1,464.26 USDC"), then the Avana fee and
- * a gas pump before the network cost; every other action is the Avana fee and the gas. Narrow, the conversion gives
- * way first (it truncates), the fee and the gas always fit. The chevron opens what the action changes (the health
+ * The one line under every action's button, on its page and in its sidebar (Josue, 22 Dec): ONE line, and only what
+ * it costs. A swap-like action with a conversion leads with it ("1 ETH = 1,464.26 USDC"), then the Avana fee and
+ * a gas pump before the network cost; every other action is the Avana fee and the gas. Where the three do not fit (a
+ * phone, a sidebar), the fee and the gas go under the conversion: cut to "1 U…" it told nobody the rate (24 Dec). Only
+ * a conversion longer than the whole line truncates. The chevron opens what the action changes (the health
  * factor's bar, the product's rows), never the fee or gas again.
  */
 export function ActionCostLine({
@@ -47,13 +49,16 @@ export function ActionCostLine({
     )
   }
   return (
-    <span className="flex min-w-0 flex-nowrap items-center gap-x-1.5 overflow-hidden" data-testid="action-details-closed">
-      {parts.map((part, index) => (
-        <Fragment key={index}>
-          {index > 0 ? <span aria-hidden className="shrink-0 text-muted-foreground">·</span> : null}
-          {part}
-        </Fragment>
-      ))}
+    <span className="block min-w-0 overflow-hidden" data-testid="action-details-closed">
+      {/* Each part brings its own dot, drawn in the gap before it; the pull to the start hides a new line's first one. */}
+      <span className={cn("-ms-4 flex min-w-0 items-center", conversion ? "flex-wrap" : "flex-nowrap")}>
+        {parts.map((part, index) => (
+          <span key={index} className="relative flex min-w-0 max-w-full ps-4">
+            {index > 0 ? <span aria-hidden className="absolute start-0 w-4 text-center text-muted-foreground">·</span> : null}
+            {part}
+          </span>
+        ))}
+      </span>
     </span>
   )
 }

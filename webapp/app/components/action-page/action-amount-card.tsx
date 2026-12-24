@@ -15,7 +15,7 @@ import { ActionMainButton } from "@/app/components/action-page/action-main-butto
 import type { MainButtonState } from "@/app/lib/action-system/main-button"
 import { AnimatedTextValue } from "@/app/components/action-page/action-live-value"
 import dynamic from "next/dynamic"
-import { groupDecimalInput, isAmountGroupChar, readGroupedDecimalInput } from "@/app/lib/action-system/amount-input"
+import { boundedAmount, groupDecimalInput, isAmountGroupChar, readGroupedDecimalInput } from "@/app/lib/action-system/amount-input"
 import {
   closePendingAmountSource,
   freshPendingSelection,
@@ -114,6 +114,8 @@ type ActionAmountCardProps = {
   amount: string
   onAmountChange: (value: string) => void
   approxUsdLabel: string
+  /** The decimal places the token holds; a longer amount is cut to them. 18 when left out. */
+  amountDecimals?: number
   assetLabel: string
   unitLabel?: string
   assetSymbol?: string
@@ -165,6 +167,7 @@ export function ActionAmountCard({
   amount,
   onAmountChange,
   approxUsdLabel,
+  amountDecimals,
   assetLabel,
   unitLabel,
   assetSymbol,
@@ -383,7 +386,8 @@ export function ActionAmountCard({
           type="button"
           onClick={onMax}
           title={t("Use max")}
-          className="max-w-full shrink-0 truncate text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+          // The padding is hit area only (26px): its own ellipsis would clip a `tap-area` box.
+          className="-my-1 max-w-full shrink-0 truncate py-1 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
         >
           {t(balanceLabel ?? "Balance")}: <span className="text-foreground">{balanceDisplay}</span>
         </button>
@@ -464,9 +468,8 @@ export function ActionAmountCard({
                 caretDigits.current = [...beforeCaret].filter((char) => !isAmountGroupChar(char)).length
                 const edit = editSelection.current
                 editSelection.current = null
-                onAmountChange(
-                  readGroupedDecimalInput(value, displayAmount, undefined, edit && edit.text === displayAmount ? edit : null),
-                )
+                const typed = readGroupedDecimalInput(value, displayAmount, undefined, edit && edit.text === displayAmount ? edit : null)
+                onAmountChange(boundedAmount(typed, amount, amountDecimals))
               }}
               style={{ fontSize: `${fit.fontPx}px` }}
               className={cn(

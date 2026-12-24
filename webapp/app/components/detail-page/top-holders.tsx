@@ -2,6 +2,7 @@
 
 import { shortAddress } from "@/app/lib/short-address"
 import { fixedDigits, formatMultiple } from "@/app/lib/format"
+import Link from "next/link"
 import { useMemo, useState } from "react"
 import { TablePager, useTablePagination } from "@/app/components/table-pager"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -44,6 +45,8 @@ export type TopHolder = {
   lastActivityAt: number | null
   /** Loop positions: the position's leverage. */
   leverage?: number
+  /** Umbrella's own supply of the asset (umbrella-hub-supply.ts): named, never an address. */
+  umbrella?: true
 }
 
 export type TopHoldersVariant = "depositors" | "borrowers" | "collateral" | "loopers"
@@ -256,9 +259,16 @@ export function TopHoldersSection({
                     <td className={DETAIL_INDEX_CELL_CLASS}>{pageStart + index + 1}</td>
                     <td
                       className={cn(DETAIL_CELL_CLASS, DETAIL_HOVER_CLASS, DETAIL_ADDRESS_CLASS, "overflow-hidden px-2")}
-                      title={holder.address}
+                      title={holder.umbrella ? undefined : holder.address}
                     >
-                      {shortAddress(holder.address)}
+                      {holder.umbrella ? (
+                        // As Spoke distribution names it, in this table's one-line row.
+                        <Link href="/umbrella" className="tap-area-y relative underline-offset-4 [--tap-min:24px] hover:underline">
+                          {t("Umbrella")}
+                        </Link>
+                      ) : (
+                        shortAddress(holder.address)
+                      )}
                     </td>
                     <PhoneFigureColumnCell className={DETAIL_CELL_CLASS}>
                       {phoneFigure === "amount" && tokenPosition ? (

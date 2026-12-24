@@ -94,7 +94,7 @@ describe("detail page loading shell", () => {
     expect(within(sidebar).getAllByTestId("action-amount-card")).toHaveLength(2)
     expect(within(sidebar).getByText("Collateral")).toBeTruthy()
     expect(within(sidebar).getByText("Debt")).toBeTruthy()
-    expect(within(sidebar).getByText("Leverage")).toBeTruthy()
+    expect(within(sidebar).getByText("Your leverage")).toBeTruthy()
     // L10: the figures moved to Key Statistics after About: four top figures, then the card's Fees and Collateral pool
     // groups (the debt has had its own section under it since 22 Dec).
     const page = getByTestId("loop-market-detail-skeleton")

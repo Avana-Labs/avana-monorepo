@@ -27,6 +27,7 @@ import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { VenueIcon } from "@/app/portfolio-2/tabs/group-primitives"
 import { PhoneFigureColumnCell, PhoneFigureColumnHeader } from "@/app/components/market-table-primitives"
+import { umbrellaCoverUsd } from "./umbrella-hub-supply"
 
 type PhoneFigure = "borrowed" | "share" | "drawCap" | "utilization"
 
@@ -261,21 +262,7 @@ function ChainSpokeDistribution({ slug, symbol }: { slug: string; symbol: string
   // assets at the oracle price, as on the Umbrella page), loaded after the table; its row joins at the end.
   const { markets: umbrellaMarkets } = useUmbrellaMarkets()
   const key = (data as { slices?: { chainId: number; hub: string; assetId: string }[] } | null | undefined)?.slices?.[0]
-  const coverUsd = useMemo(
-    () =>
-      key
-        ? umbrellaMarkets
-            .filter(
-              (market) =>
-                market.active &&
-                market.chainId === key.chainId &&
-                market.hub?.toLowerCase() === key.hub.toLowerCase() &&
-                String(market.assetId) === key.assetId,
-            )
-            .reduce((sum, market) => sum + (market.tvlUsd > 0 ? market.tvlUsd : 0), 0)
-        : 0,
-    [key, umbrellaMarkets],
-  )
+  const coverUsd = useMemo(() => umbrellaCoverUsd(umbrellaMarkets, key), [key, umbrellaMarkets])
   const rows = useMemo<SpokeDistributionRow[]>(
     () => {
       const indexed = (data?.rows ?? [])

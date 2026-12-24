@@ -365,8 +365,14 @@ export function buildLoopMarketRates(detail: LoopMarketDetail, t: Translate): Qu
     // The Loop list's precision ("73.5%", "74%"), so the two never read 74.00% and 74% (N9).
     { id: "maxLtv", label: t("Max LTV"), value: formatLtvPct(market.collateralFactor * 100) },
     // The leverage Net APY is quoted at, as the Loop list's column, so the two figures describe one loop (a max
-    // leverage beside an APY at the target read as that APY at max). The max is the action slider's end.
-    { id: "leverage", label: t("Leverage"), value: formatMultiple(loopQuotedLeverage(market)) },
+    // leverage beside an APY at the target read as that APY at max). The slider may open lower (`loopOpeningLeverage`) and
+    // reach higher, so this one is named for what it is, not "Leverage" a second time (24 Dec).
+    {
+      id: "leverage",
+      label: t("APY leverage"),
+      value: formatMultiple(loopQuotedLeverage(market)),
+      tooltip: "The leverage the Net APY is worked out at. Your own loop runs at the leverage you set on the slider.",
+    },
     // Without swap fees yet (a new testnet pool) the Net APY is only the borrow cost: say so, not a bare negative (B1p).
     // Just "Net APY": no "at 2.61×" beside it (Josue, 22 Dec).
     {
