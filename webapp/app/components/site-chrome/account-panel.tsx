@@ -14,8 +14,6 @@ import { WalletAvatar } from "@/app/components/wallet-avatar"
 import { chainIds } from "@/app/lib/chains"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useDisplayedNetworkMode } from "@/app/lib/network-mode/client"
-import { requestConnectAfterSwitch } from "@/app/lib/network-mode/try-testnet"
-import { useNetworkMenu } from "@/app/lib/network-mode/use-network-menu"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { activeChainKey } from "@/app/lib/web3/active-chain"
 import { leaveOpenWalletRequest } from "@/app/lib/routers/wallet-steps"
@@ -23,7 +21,6 @@ import { cn } from "@/lib/utils"
 import { useAccountPanelSlotRef } from "./account-panel-slots"
 import { QUICK_ACTIONS } from "./header-actions"
 import { HeaderPanel, HeaderPanelClose, type HeaderPanelVariant } from "./header-panel"
-import { networkSwitchTabs } from "./network-switch"
 
 /** The panel's short address: its first and last four characters ("0x00…0a11"), a little shorter than the header's, checksummed. */
 export function panelAddress(address: string): string {
@@ -70,20 +67,6 @@ function useModeBanner(sandbox: boolean): string | null {
 }
 
 /**
- * Leaves the Sandbox the way the header's network switch does (its chain tab), then opens Connect once the switch has
- * landed (`useConnectAfterSwitch` in the site chrome).
- */
-function useLeaveSandbox(): () => void {
-  const network = useNetworkMenu()
-  return () => {
-    const chain = networkSwitchTabs(network.current).find((tab) => tab.id !== "sandbox")
-    if (!chain || network.switching) return
-    requestConnectAfterSwitch(chain.id)
-    network.select(chain.id)
-  }
-}
-
-/**
  * The account panel (H18), opened by the wallet's header control: the mode banner (Sandbox or testnet), the avatar,
  * short address (with copy) and Log out; the portfolio value with its 24h change; the nine Quick actions as soft tiles,
  * three across; a line, the last eight rows of Activity, then View activity. The value and the rows read
@@ -110,7 +93,7 @@ export function AccountPanelMenu({
   chip?: boolean
   sandbox?: boolean
   initialOpen?: boolean
-  /** A chain wallet's disconnect, behind Log out. The Sandbox's Log out leaves the Sandbox instead; the dev wallet has none. */
+  /** A chain wallet's disconnect, behind Log out. The Sandbox and the dev wallet have none: nothing to disconnect. */
   onDisconnect?: () => void
   testId?: string
 }) {
@@ -170,8 +153,9 @@ function AccountPanelBody({
   const activitySlot = useAccountPanelSlotRef("activity")
   const activityTitleId = useId()
   const banner = useModeBanner(sandbox)
-  const leaveSandbox = useLeaveSandbox()
-  const logOut = sandbox ? leaveSandbox : onDisconnect
+  // The Sandbox's simulated wallet has nothing to disconnect, and only the header's network pill changes networks: its
+  // Log out switched the tab to Sepolia (Josue, 23 Dec), so the Sandbox has none, as the dev wallet has none.
+  const logOut = sandbox ? undefined : onDisconnect
   const sheet = variant === "sheet"
   const iconButton = cn(ICON_BUTTON_CLASS, sheet ? "size-10" : "size-9")
 

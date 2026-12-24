@@ -202,18 +202,15 @@ describe("account panel", () => {
     expect(shownSlots).toEqual([])
   })
 
-  it("logs the Sandbox out through the header switch's chain tab, then asks for Connect", () => {
+  // Josue, 23 Dec: the Sandbox's Log out switched the tab to Sepolia; only the network pill changes networks.
+  it("has no Log out in the Sandbox, whose simulated wallet has nothing to disconnect, and never switches network", () => {
     const { panel } = open({ label: "Sandbox", chip: true, sandbox: true, onDisconnect: undefined })
     // No Sandbox banner: the SANDBOX chip beside the address says it (Josue 7 Dec 2026).
     expect(within(panel()).queryByTestId("account-mode-banner")).toBeNull()
     expect(within(within(panel()).getByTestId("account-quick-actions")).getAllByRole("link")).toHaveLength(9)
-    fireEvent.click(within(panel()).getByRole("button", { name: "Log out" }))
-    expect(network.select).toHaveBeenCalledTimes(1)
-    const target = network.select.mock.calls[0]?.[0]
-    expect(target).toBeTruthy()
-    expect(target).not.toBe("sandbox")
-    expect(network.requestConnect).toHaveBeenCalledWith(target)
-    expect(screen.queryByTestId("account-panel")).toBeNull()
+    expect(within(panel()).queryByRole("button", { name: "Log out" })).toBeNull()
+    expect(network.select).not.toHaveBeenCalled()
+    expect(network.requestConnect).not.toHaveBeenCalled()
   })
 
   it("has no Log out for the dev wallet, which has nothing to disconnect", () => {
