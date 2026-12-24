@@ -178,13 +178,21 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
     expect(screen.queryByTestId("action-leverage-max")).toBeNull()
   })
 
-  // Ask AI's card said only "LP" (24 Dec); the market's own page names the pool in its heading.
-  it("names the pool's LP on a card with no page heading over it", () => {
+  // Josue, 24 Dec: the pool's chip is its two icons only, on the full page, the market's sidebar and Ask AI's card.
+  it("shows the pool as its two icons, with no letters", () => {
     state.session = sessionWith([])
-    const { rerender } = render(<LoopActionPageClient kind="loop" embedded initialMarketId={market.id} />)
-    expect(screen.getByText("USDC / GHO LP")).toBeInTheDocument()
+    const { rerender } = render(<LoopActionPageClient kind="loop" initialMarketId={market.id} />)
+    // What is seen: the pair's name is there for screen readers alone.
+    const seen = () => {
+      const card = screen.getAllByTestId("action-amount-card")[0]!.cloneNode(true) as HTMLElement
+      card.querySelectorAll(".sr-only").forEach((node) => node.remove())
+      return card.textContent
+    }
+    expect(seen()).not.toMatch(/LP|USDC|GHO/)
+    rerender(<LoopActionPageClient kind="loop" embedded initialMarketId={market.id} />)
+    expect(seen()).not.toMatch(/LP|USDC|GHO/)
     rerender(<LoopActionPageClient kind="loop" embedded sidebar initialMarketId={market.id} />)
-    expect(screen.queryByText("USDC / GHO LP")).toBeNull()
+    expect(seen()).not.toMatch(/LP|USDC|GHO/)
   })
 
   it("names the collateral the loop leaves on Review", async () => {
@@ -233,7 +241,7 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
     expect(within(review).getByText("Total collateral")).toBeInTheDocument()
     expect(within(review).getByText("Debt")).toBeInTheDocument()
     expect(within(review).queryByText("Debt repaid")).toBeNull()
-    expect(within(review).getByText("LP")).toBeInTheDocument()
+    expect(within(review).queryByText("LP")).toBeNull()
     expect(within(review).getByTestId("metric-you-receive")).toHaveTextContent("26,800.00 USDC")
     expect(within(review).queryByText("Minimum received")).toBeNull()
   })

@@ -117,8 +117,6 @@ type ActionConfigureStageProps = {
   animateDetails?: boolean
   /** Keep the asset picker interactive even when the amount is read-only (Claim). */
   allowAssetSwitchWhenReadOnly?: boolean
-  /** An LP pair's pill names the pair ("ETH / USDT LP"), also while it switches pairs (`ActionAmountCard`). */
-  showPairName?: boolean
   /** Reason shown on the CTA when there is no position to act on and the preview is therefore
    *  null (e.g. "Nothing to repay"). Mapped to a short label via blockedCtaLabel. */
   emptyReason?: string | null
@@ -194,7 +192,6 @@ export function ActionConfigureAmountSection({
   amountUsdLabel,
   displayAmount,
   allowAssetSwitchWhenReadOnly,
-  showPairName,
 }: Pick<
   ActionConfigureStageProps,
   | "verb"
@@ -229,7 +226,6 @@ export function ActionConfigureAmountSection({
   | "assetLabel"
   | "amountUnitLabel"
   | "allowAssetSwitchWhenReadOnly"
-  | "showPairName"
 >) {
   const { exact } = useCurrency()
   const pillLabel = assetLabel ?? assetSymbol ?? preview?.amountLabel.split(" ").slice(-1)[0] ?? "Asset"
@@ -264,7 +260,6 @@ export function ActionConfigureAmountSection({
       assetPickerDisabled={assetPickerDisabled}
       onAssetPickerBlocked={onAssetPickerBlocked}
       allowAssetSwitchWhenReadOnly={allowAssetSwitchWhenReadOnly}
-      showPairName={showPairName}
     />
   )
 }
@@ -324,7 +319,6 @@ export function ActionConfigureStage({
   displayAmount,
   detailsSlot,
   allowAssetSwitchWhenReadOnly = false,
-  showPairName = false,
   emptyReason,
   nextStep,
   unavailableReason,
@@ -493,7 +487,6 @@ export function ActionConfigureStage({
           amountUsdLabel={amountUsdLabel}
           displayAmount={displayAmount}
           allowAssetSwitchWhenReadOnly={allowAssetSwitchWhenReadOnly}
-          showPairName={showPairName}
             />
       ) : null}
 

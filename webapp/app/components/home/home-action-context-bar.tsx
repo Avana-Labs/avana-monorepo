@@ -66,15 +66,11 @@ export function HomeActionContextBar({
           </div>
           <div className={assetPillClass({ empty: !pool, locked: !switchable })}>
             {pool ? (
-              <>
-                <ActionTokenPairIcon
-                  collateralSymbol={collateralSymbol ?? "LP"}
-                  borrowSymbol={borrowSymbol ?? "LP"}
-                  size="pill"
-                />
-                {/* Label so the chevron hugs text like the other selector pills. */}
-                <span>LP</span>
-              </>
+              <ActionTokenPairIcon
+                collateralSymbol={collateralSymbol ?? "LP"}
+                borrowSymbol={borrowSymbol ?? "LP"}
+                size="pill"
+              />
             ) : (
               <span>{t("Select pool")}</span>
             )}

@@ -234,7 +234,7 @@ export function SidebarShellAmountCard({
   variant = "raised",
 }: {
   label: string
-  /** The token(s) the pill shows: one asset, or a pair's two tokens (the pill then reads "LP", as on the page). */
+  /** The token(s) the pill shows: one asset, or a pair's two tokens (the pill is then the two icons, as on the page). */
   symbols?: readonly string[]
   variant?: "raised" | "inset"
 }) {

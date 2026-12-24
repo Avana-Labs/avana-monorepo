@@ -120,7 +120,7 @@ describe("LoopDebtCard", () => {
     const [collateralCard, debtField] = screen.getAllByTestId("action-amount-card")
     expect(collateralCard).toHaveAttribute("data-tone", "raised")
     expect(within(collateralCard!).getByText("Collateral")).toBeInTheDocument()
-    expect(within(collateralCard!).getByText("LP")).toBeInTheDocument()
+    expect(within(collateralCard!).queryByText(/\bLP\b/)).toBeNull()
     expect(debtField).toHaveAttribute("data-tone", "inset")
     const ruler = screen.getByText("Target leverage")
     expect(debtField!.compareDocumentPosition(ruler) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

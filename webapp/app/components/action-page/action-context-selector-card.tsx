@@ -70,10 +70,8 @@ export function ActionContextSelectorCard({
             ) : (
               <ActionTokenIcon symbol={collateralSymbol} size="pill" />
             )}
-            {/* Label so the chevron hugs text like every other selector pill
-                (icon + label + chevron). LP pairs read "LP"; a single-asset
-                collateral shows its ticker. */}
-            <span>{borrowSymbol ? "LP" : collateralSymbol}</span>
+            {/* A pool is its two icons only (Josue, 24 Dec); a single asset shows its ticker. */}
+            {borrowSymbol ? null : <span>{collateralSymbol}</span>}
             {switchable ? <PillChevron /> : null}
           </div>
           )}

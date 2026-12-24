@@ -174,4 +174,17 @@ describe("ActionAmountCard", () => {
     render(<ActionAmountCard {...baseProps} />)
     expect(screen.queryByRole("status")).toBeNull()
   })
+
+  // Josue, 24 Dec: no letters on a pool's chip, switchable or not.
+  it("shows a pool as its two icons only", () => {
+    const pool = { ...baseProps, assetLabel: "WETH / USDC", assetSymbol: "WETH", borrowSymbol: "USDC" }
+    const { container, rerender } = render(<ActionAmountCard {...pool} />)
+    expect(screen.getByText("WETH / USDC")).toHaveClass("sr-only")
+    expect(container.querySelectorAll("img")).toHaveLength(2)
+    rerender(<ActionAmountCard {...pool} borrowSymbol={undefined} assetSymbol={undefined} />)
+    expect(screen.getByText("WETH / USDC")).toHaveClass("sr-only")
+    expect(container.querySelectorAll("img")).toHaveLength(2)
+    rerender(<ActionAmountCard {...pool} selectedAssetId="a" onAssetSelect={() => {}} assetOptions={[{ id: "b", label: "WBTC / USDC", symbol: "WBTC", borrowSymbol: "USDC" }]} />)
+    expect(screen.getByRole("button", { name: /change asset, current WETH \/ USDC/i })).toHaveTextContent(/^$/)
+  })
 })

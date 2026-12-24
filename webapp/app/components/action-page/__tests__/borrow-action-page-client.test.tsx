@@ -250,7 +250,7 @@ describe("Pledge with LP in the wallet", () => {
     fireEvent.click(within(card).getByRole("button", { name: /32,330|Max/ }))
     // The pool's LP pill (both tokens' icons), as every LP field shows it, not a "USD" pill.
     expect(within(card).queryByText("USD")).toBeNull()
-    expect(within(card).getByText("LP")).toBeInTheDocument()
+    expect(within(card).queryByText(/\bLP\b/)).toBeNull()
     expect(card.querySelectorAll("img[src*='weth'], img[src*='usdc']")).toHaveLength(2)
     expect(card).toHaveTextContent("32,330")
   })

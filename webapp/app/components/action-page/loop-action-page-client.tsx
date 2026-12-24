@@ -1471,9 +1471,6 @@ export function LoopActionPageClient({
           balanceValue={takesAmount && openBudget != null ? formatActionUsd(openBudget) : undefined}
           amountReadOnly={!takesAmount}
           allowAssetSwitchWhenReadOnly
-          // The pill names the pool ("ETH / USDT LP") where no page heading does: a full page and Ask AI's card, which
-          // said only "LP". On the market's own page the heading names it.
-          showPairName={!sidebar}
           hideAmountInput={!market}
           belowAmountSlot={debtCard}
           amountPlacement="inline"
