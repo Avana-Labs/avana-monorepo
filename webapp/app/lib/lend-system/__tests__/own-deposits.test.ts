@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { LendPageData } from "@/app/lib/data/providers/lend/types"
-import { withOwnDeposits } from "../own-deposits"
+import type { LendMarketDetail } from "@/app/lib/lend-detail/types"
+import { withOwnDepositDetail, withOwnDeposits } from "../own-deposits"
 
 const row = {
   symbol: "USDC",
@@ -52,5 +53,59 @@ describe("the Earn list with the visitor's own Sandbox deposits", () => {
     expect(withOwnDeposits(page, [])).toBe(page)
     expect(withOwnDeposits(page, [{ marketId: "usdc", amount: 0 }])).toBe(page)
     expect(withOwnDeposits(page, [{ marketId: "dai", amount: 5 }])).toBe(page)
+  })
+})
+
+// The Sandbox's market page carries USD figures only (no token totals, no price): Josue's rule, detail = list.
+describe("a market's Earn page with the visitor's own Sandbox deposit", () => {
+  const feedPoint = (value: number) => ({ time: 0, value })
+  const detail = {
+    id: "usdc",
+    utilizationPct: 84.52,
+    heroFeed: {
+      headlineValue: "$47.82M",
+      valueFormat: "usdCompact",
+      rangeData: { "1M": [feedPoint(47_000_000), feedPoint(47_821_479)] },
+    },
+    quickStats: [
+      { id: "price", label: "Price", value: "$0.999799" },
+      { id: "available", label: "Available Liquidity", value: "$7.40M" },
+    ],
+    supplyBorrow: {
+      supplied: { id: "s", label: "Supplied", points: [{ t: "2026-12-23", v: 47_000_000 }, { t: "2026-12-24", v: 47_821_479 }] },
+      borrowed: { id: "b", label: "Borrowed", points: [{ t: "2026-12-24", v: 40_418_714 }] },
+      utilization: { id: "u", label: "Utilization", points: [{ t: "2026-12-23", v: 80 }, { t: "2026-12-24", v: 84.52 }] },
+    },
+    row: {
+      marketId: "usdc",
+      assetPriceUsd: null,
+      totalSupplied: null,
+      totalBorrowed: null,
+      availableLiquidity: null,
+      totalSuppliedUsd: 47_821_479,
+      totalBorrowedUsd: 40_418_714,
+      availableLiquidityUsd: 7_402_765,
+      utilization: 0.8452,
+    },
+  } as unknown as LendMarketDetail
+
+  it("adds the deposit to Deposited, Available Liquidity and the charts' latest point, at the page's price", () => {
+    const shown = withOwnDepositDetail(detail, 20_000, 1)
+    expect(shown.row.totalSuppliedUsd).toBe(47_841_479)
+    expect(shown.heroFeed!.headlineValue).not.toBe("$47.82M")
+    expect(shown.heroFeed!.rangeData["1M"]!.at(-1)!.value).toBe(47_841_479)
+    // The history stays as sampled.
+    expect(shown.heroFeed!.rangeData["1M"]![0]!.value).toBe(47_000_000)
+    expect(shown.supplyBorrow.supplied.points.map((p) => p.v)).toEqual([47_000_000, 47_841_479])
+    expect(shown.quickStats.find((s) => s.id === "available")!.value).toBe("$7.42M")
+    const utilization = (40_418_714 / 47_841_479) * 100
+    expect(shown.utilizationPct).toBeCloseTo(utilization, 9)
+    expect(shown.supplyBorrow.utilization.points.at(-1)!.v).toBeCloseTo(utilization, 9)
+    expect(shown.supplyBorrow.utilization.points[0]!.v).toBe(80)
+  })
+
+  it("leaves the page as served with no deposit or no price", () => {
+    expect(withOwnDepositDetail(detail, 0, 1)).toBe(detail)
+    expect(withOwnDepositDetail(detail, 20_000, undefined)).toBe(detail)
   })
 })

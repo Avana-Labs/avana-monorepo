@@ -1,5 +1,8 @@
 import { formatCompactUsd } from "@/app/lib/borrow-market-rows"
+import type { Series } from "@/app/lib/borrow-detail"
+import { formatChartValue, type ChartFeed } from "@/app/components/charts"
 import type { LendPageData } from "@/app/lib/data/providers/lend/types"
+import type { LendMarketDetail } from "@/app/lib/lend-detail/types"
 import { formatPercent } from "@/app/lib/format"
 import { formatTokenQuantity } from "./read-model"
 
@@ -105,4 +108,63 @@ export function withOwnDeposits(page: LendPageData, deposits: readonly OwnDeposi
       : gho
 
   return { ...page, markets, assetGroups, ...(featuredGho !== undefined ? { featuredGho } : {}) }
+}
+
+/** A series whose latest figure is `value`: its aggregate (when it has one) and its last point; the history stays. */
+function withLatest(series: Series, value: number): Series {
+  const points = series.points.length > 0 ? [...series.points.slice(0, -1), { ...series.points.at(-1)!, v: value }] : series.points
+  return { ...series, points, ...(series.aggregate !== undefined ? { aggregate: value } : {}) }
+}
+
+/** A chart feed whose latest point and headline are `value` (the hero's live tip); the history stays. */
+function withFeedTip(feed: ChartFeed, value: number): ChartFeed {
+  const rangeData = Object.fromEntries(
+    Object.entries(feed.rangeData).map(([range, points]) => [
+      range,
+      points.length > 0 ? [...points.slice(0, -1), { ...points[points.length - 1]!, value }] : points,
+    ]),
+  ) as ChartFeed["rangeData"]
+  return { ...feed, rangeData, headlineValue: formatChartValue(feed.valueFormat, value) }
+}
+
+const finite = (value: number | null | undefined): value is number => typeof value === "number" && Number.isFinite(value)
+
+/**
+ * A market's Earn page with the visitor's own deposit in it (Sandbox #24), so it states the Earn list's figures: the
+ * deposit adds to Deposited (the hero's headline and its chart's latest point), to Available Liquidity, and eases
+ * Utilization, since what is borrowed stays. Only the latest figure of a chart changes. The Sandbox's market row
+ * carries USD figures only, so the deposit is valued at the price the page shows.
+ */
+export function withOwnDepositDetail(detail: LendMarketDetail, amount: number, priceUsd: number | undefined): LendMarketDetail {
+  const row = detail.row
+  const price = finite(priceUsd) && priceUsd > 0 ? priceUsd : finite(row.assetPriceUsd) && row.assetPriceUsd > 0 ? row.assetPriceUsd : 0
+  const suppliedBefore = finite(row.totalSuppliedUsd) ? row.totalSuppliedUsd : finite(row.totalSupplied) ? row.totalSupplied * price : NaN
+  if (!(amount > 0) || !(price > 0) || !finite(suppliedBefore)) return detail
+  const addUsd = amount * price
+  const suppliedUsd = suppliedBefore + addUsd
+  const availableBefore = finite(row.availableLiquidityUsd) ? row.availableLiquidityUsd : finite(row.availableLiquidity) ? row.availableLiquidity * price : NaN
+  const availableUsd = finite(availableBefore) ? availableBefore + addUsd : NaN
+  const borrowedUsd = finite(row.totalBorrowedUsd) ? row.totalBorrowedUsd : finite(row.totalBorrowed) ? row.totalBorrowed * price : NaN
+  const utilizationPct = finite(borrowedUsd) && suppliedUsd > 0 ? (borrowedUsd / suppliedUsd) * 100 : detail.utilizationPct
+  return {
+    ...detail,
+    ...(detail.heroFeed ? { heroFeed: withFeedTip(detail.heroFeed, suppliedUsd) } : {}),
+    row: {
+      ...row,
+      totalSuppliedUsd: suppliedUsd,
+      ...(finite(row.totalSupplied) ? { totalSupplied: row.totalSupplied + amount } : {}),
+      ...(finite(availableUsd) ? { availableLiquidityUsd: availableUsd } : {}),
+      ...(finite(row.availableLiquidity) ? { availableLiquidity: row.availableLiquidity + amount } : {}),
+      utilization: utilizationPct / 100,
+    },
+    quickStats: finite(availableUsd)
+      ? detail.quickStats.map((stat) => (stat.id === "available" ? { ...stat, value: formatCompactUsd(availableUsd) } : stat))
+      : detail.quickStats,
+    utilizationPct,
+    supplyBorrow: {
+      ...detail.supplyBorrow,
+      supplied: withLatest(detail.supplyBorrow.supplied, suppliedUsd),
+      utilization: withLatest(detail.supplyBorrow.utilization, utilizationPct),
+    },
+  }
 }

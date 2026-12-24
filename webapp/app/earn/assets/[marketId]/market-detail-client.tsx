@@ -23,6 +23,8 @@ import {
 } from "@/app/components/detail-page-primitives"
 import { DetailOracle } from "@/app/components/detail-page/detail-market-insights"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
+import { withOwnDepositDetail } from "@/app/lib/lend-system/own-deposits"
+import { useSandboxOwnDeposits } from "@/app/lib/sandbox-mode/sandbox-own-deposits"
 import { mainnetFeedFor } from "@/app/lib/sandbox-mode/oracle"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
@@ -55,18 +57,28 @@ function mapSessionRows(
   return mapLendSessionRows(history, marketId, assetSymbol, priceUsd, walletAddress)
 }
 
-export function LendMarketDetailClient({ detail }: Props) {
+export function LendMarketDetailClient({ detail: served }: Props) {
   const session = useLendSessionContextOptional()
   const { walletAddress } = React.useContext(AvanaIdentityContext) ?? {}
   const { t } = useTranslation()
-  const marketId = detail.row.marketId
+  const marketId = served.row.marketId
   const isSandbox = useIsSandbox()
-  const offChainPrice = isSandbox && mainnetFeedFor(detail.hero.symbol, detail.hero.chain).source === "sandbox"
-
+  // Sandbox #24: the market's figures are the server's fixed snapshot; the tab's own deposits are added, so the page
+  // states the Earn list's numbers (Deposited, Available Liquidity, Utilization). A chain's figures already hold them.
+  const ownDeposits = useSandboxOwnDeposits(isSandbox)
+  const ownDeposit = React.useMemo(
+    () =>
+      ownDeposits
+        .filter((deposit) => deposit.marketId.toLowerCase() === marketId.toLowerCase())
+        .reduce((sum, deposit) => sum + deposit.amount, 0),
+    [marketId, ownDeposits],
+  )
   // One price on the page: the live token price the table row and Key Statistics read, unrounded (parsing the
   // formatted Price stat would hand the oracle section a rounded figure).
   const priceFor = useCanonicalPriceFor()
-  const livePriceUsd = priceFor(detail.hero.symbol)
+  const livePriceUsd = priceFor(served.hero.symbol)
+  const detail = React.useMemo(() => withOwnDepositDetail(served, ownDeposit, livePriceUsd), [livePriceUsd, ownDeposit, served])
+  const offChainPrice = isSandbox && mainnetFeedFor(detail.hero.symbol, detail.hero.chain).source === "sandbox"
   const priceUsd = React.useMemo(() => {
     if (livePriceUsd !== undefined && Number.isFinite(livePriceUsd) && livePriceUsd > 0) return livePriceUsd
     // Else the market's own price, a number: the Price stat is a printed label, and reading it back as English made
