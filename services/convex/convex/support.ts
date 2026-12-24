@@ -7,9 +7,11 @@
  *  - a signed-in sender is recorded under the wallet taken from ctx.auth, never from the client, so it cannot be
  *    spoofed;
  *  - a sender without a wallet (signed out, the Sandbox, an Ask AI guest) is recorded without one.
- * Hourly caps bound storage abuse: one per wallet, and one shared by every sender without a wallet, since a mutation
- * cannot tell those senders apart. Inputs are validated and clamped server-side; client-supplied lengths are never
- * trusted.
+ * Hourly caps bound storage abuse: one per wallet, one per visitor without a wallet, and one shared by all of those
+ * visitors. A mutation cannot see who calls it, so the app's /api/support route names the visitor: it sends the caller's
+ * IP with the server-only secret, and only a salted hash of it is stored. A call made without the route shares a cap of
+ * its own, so it can never use up the visitors' one. Inputs are validated and clamped server-side; client-supplied
+ * lengths are never trusted.
  *
  * Each stored request schedules one email to the team (`notifySupportRequest`, lib/supportEmail.ts), only when the
  * deployment has RESEND_API_KEY and SUPPORT_NOTIFY_EMAIL set: without them the request is stored and no action runs.
@@ -19,6 +21,7 @@ import { codedError } from "./codedError"
 import { v } from "convex/values"
 import { internal } from "./_generated/api"
 import { internalAction, internalQuery, mutation } from "./_generated/server"
+import { hmacHex, sameText } from "./lib/keeperHealth"
 import { emailSettings, sendTeamEmail, supportRequestEmail } from "./lib/supportEmail"
 import { getSessionWallet } from "./walletAuth"
 import { normalizeWallet } from "./lib/wallet"
@@ -31,14 +34,24 @@ const HOUR_MS = 60 * 60 * 1000
 /** Hourly support-request cap of one wallet (anti-abuse). Exported for tests. */
 export const MAX_REQUESTS_PER_HOUR = 20
 
+/** Hourly cap of one visitor without a wallet (Josue, 24 Dec), by the network they write from. Exported for tests. */
+export const MAX_VISITOR_REQUESTS_PER_HOUR = 5
+
 /**
- * Hourly cap shared by every sender without a wallet. It bounds what callers nobody can identify may store; when it
- * is full, signed-in wallets can still send under their own cap. Exported for tests.
+ * Hourly cap shared by every visitor without a wallet: the safety net over the per-visitor cap. Calls that name no
+ * visitor share another of the same size. When either is full, wallets still send under their own. Exported for tests.
  */
 export const MAX_ANONYMOUS_REQUESTS_PER_HOUR = 100
 
 function clamp(value: string, max: number) {
   return value.trim().slice(0, max)
+}
+
+/** The salted hash a visitor's requests are counted under, never the IP. Refuses a caller without the server's secret. */
+async function visitorHashOf({ ip, secret }: { ip: string; secret: string }): Promise<string> {
+  const required = process.env.CONVEX_RATE_LIMIT_SECRET
+  if (!required || !sameText(secret, required)) throw codedError("UNAUTHORIZED: support visitor secret required.")
+  return (await hmacHex(required, `support-visitor:${(ip || "unknown").slice(0, 100)}`)).slice(0, 32)
 }
 
 export const submitSupportRequest = mutation({
@@ -50,6 +63,8 @@ export const submitSupportRequest = mutation({
     message: v.string(),
     userEmail: v.optional(v.string()),
     userAgent: v.optional(v.string()),
+    /** The visitor /api/support sends for: their IP, with the secret that shows the app's own server is calling. */
+    visitor: v.optional(v.object({ ip: v.string(), secret: v.string() })),
   },
   handler: async (ctx, args) => {
     // Resolved first: a wallet session that has ended fails with SESSION_ENDED instead of quietly sending without
@@ -68,16 +83,25 @@ export const submitSupportRequest = mutation({
       throw codedError("INVALID_SUPPORT_REQUEST: choose a category and topic before sending.")
     }
 
-    // Rows without a wallet sit under `undefined` in the same index, so one bounded read serves both caps.
-    // `take(cap)` stops at the cap instead of collecting the whole trailing hour to count it.
+    // Rows without a wallet sit under `undefined` in the same index, so one bounded read serves every cap: the hour
+    // holds at most one full cap of named visitors and one of calls that name none.
     const now = Date.now()
-    const cap = wallet ? MAX_REQUESTS_PER_HOUR : MAX_ANONYMOUS_REQUESTS_PER_HOUR
+    const visitorHash = !wallet && args.visitor ? await visitorHashOf(args.visitor) : undefined
     const recent = await ctx.db
       .query("supportRequests")
       .withIndex("by_wallet_created", (q) => q.eq("wallet", wallet).gte("createdAt", now - HOUR_MS))
-      .take(cap)
-    if (recent.length >= cap) {
-      throw codedError(`RATE_LIMITED: more than ${cap} support requests in the last hour.`)
+      .take(wallet ? MAX_REQUESTS_PER_HOUR : MAX_ANONYMOUS_REQUESTS_PER_HOUR * 2)
+    const assertUnder = (count: number, cap: number) => {
+      if (count >= cap) throw codedError(`RATE_LIMITED: more than ${cap} support requests in the last hour.`)
+    }
+    if (wallet) {
+      assertUnder(recent.length, MAX_REQUESTS_PER_HOUR)
+    } else {
+      if (visitorHash) {
+        assertUnder(recent.filter((row) => row.visitorHash === visitorHash).length, MAX_VISITOR_REQUESTS_PER_HOUR)
+      }
+      const named = Boolean(visitorHash)
+      assertUnder(recent.filter((row) => Boolean(row.visitorHash) === named).length, MAX_ANONYMOUS_REQUESTS_PER_HOUR)
     }
 
     const fields = {
@@ -91,7 +115,7 @@ export const submitSupportRequest = mutation({
       userAgent: args.userAgent ? clamp(args.userAgent, FIELD_MAX) : undefined,
       createdAt: now,
     }
-    const id = await ctx.db.insert("supportRequests", { ...fields, status: "new" })
+    const id = await ctx.db.insert("supportRequests", { ...fields, ...(visitorHash ? { visitorHash } : {}), status: "new" })
 
     // One action per request, and none at all when email is not set up. It runs after this mutation commits, so a
     // failed send never loses the stored request.

@@ -7,10 +7,14 @@
 import { register as registerAgent } from "@convex-dev/agent/test"
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test"
 import { convexTest } from "convex-test"
-import { describe, expect, test } from "vitest"
+import { afterEach, describe, expect, test, vi } from "vitest"
 import { api, internal } from "../../convex/_generated/api"
 import schema from "../../convex/schema"
-import { MAX_ANONYMOUS_REQUESTS_PER_HOUR, MAX_REQUESTS_PER_HOUR } from "../../convex/support"
+import {
+  MAX_ANONYMOUS_REQUESTS_PER_HOUR,
+  MAX_REQUESTS_PER_HOUR,
+  MAX_VISITOR_REQUESTS_PER_HOUR,
+} from "../../convex/support"
 
 const modules = import.meta.glob("../../convex/**/*.*s")
 const WALLET = "0xAbC0000000000000000000000000000000000001"
@@ -175,5 +179,60 @@ describe("submitSupportRequest: hourly caps", () => {
         .collect()
       expect(sent).toHaveLength(1)
     })
+  })
+})
+
+describe("submitSupportRequest: visitors without a wallet", () => {
+  const SECRET = "support-test-secret"
+  const from = (ip: string, secret = SECRET) => request({ visitor: { ip, secret } })
+  afterEach(() => vi.unstubAllEnvs())
+
+  test("one visitor's limit stops only that visitor, and the IP is stored as a hash", async () => {
+    vi.stubEnv("CONVEX_RATE_LIMIT_SECRET", SECRET)
+    const t = harness()
+    for (let i = 0; i < MAX_VISITOR_REQUESTS_PER_HOUR; i++) {
+      await t.mutation(api.support.submitSupportRequest, from("203.0.113.7"))
+    }
+    await expect(t.mutation(api.support.submitSupportRequest, from("203.0.113.7"))).rejects.toThrow(/RATE_LIMITED/)
+    await t.mutation(api.support.submitSupportRequest, from("203.0.113.8"))
+
+    const stored = await rows(t)
+    expect(stored).toHaveLength(MAX_VISITOR_REQUESTS_PER_HOUR + 1)
+    expect(new Set(stored.map((row) => row.visitorHash)).size).toBe(2)
+    expect(JSON.stringify(stored)).not.toContain("203.0.113")
+  })
+
+  test("calls that name no visitor cannot use up the visitors' shared cap", async () => {
+    vi.stubEnv("CONVEX_RATE_LIMIT_SECRET", SECRET)
+    const t = harness()
+    await seed(t, MAX_ANONYMOUS_REQUESTS_PER_HOUR, 60_000)
+    await expect(t.mutation(api.support.submitSupportRequest, request())).rejects.toThrow(/RATE_LIMITED/)
+    await t.mutation(api.support.submitSupportRequest, from("203.0.113.7"))
+  })
+
+  test("the shared cap still bounds all named visitors together", async () => {
+    vi.stubEnv("CONVEX_RATE_LIMIT_SECRET", SECRET)
+    const t = harness()
+    await t.run(async (ctx) => {
+      for (let i = 0; i < MAX_ANONYMOUS_REQUESTS_PER_HOUR; i++) {
+        await ctx.db.insert("supportRequests", {
+          category: "account",
+          topic: "login",
+          message: `visitor request ${i}`,
+          status: "new",
+          visitorHash: `visitor-${i}`,
+          createdAt: Date.now() - 60_000,
+        })
+      }
+    })
+    await expect(t.mutation(api.support.submitSupportRequest, from("203.0.113.7"))).rejects.toThrow(/RATE_LIMITED/)
+  })
+
+  test("a visitor named without the server's secret is refused", async () => {
+    const t = harness()
+    await expect(t.mutation(api.support.submitSupportRequest, from("203.0.113.7"))).rejects.toThrow(/UNAUTHORIZED/)
+    vi.stubEnv("CONVEX_RATE_LIMIT_SECRET", SECRET)
+    await expect(t.mutation(api.support.submitSupportRequest, from("203.0.113.7", "guess"))).rejects.toThrow(/UNAUTHORIZED/)
+    expect(await rows(t)).toEqual([])
   })
 })

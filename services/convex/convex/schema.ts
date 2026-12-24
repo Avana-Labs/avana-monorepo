@@ -977,6 +977,8 @@ export default defineSchema({
     message: v.string(),
     status: v.union(v.literal("new"), v.literal("in_progress"), v.literal("resolved")),
     userAgent: v.optional(v.string()),
+    /** Salted hash of a wallet-less visitor's IP, for their hourly cap (support.ts); never the IP. */
+    visitorHash: v.optional(v.string()),
     createdAt: v.number(),
   })
     .index("by_wallet", ["wallet"])

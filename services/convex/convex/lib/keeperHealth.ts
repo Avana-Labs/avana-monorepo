@@ -21,7 +21,8 @@ export async function hmacHex(secret: string, message: string): Promise<string> 
   return Array.from(mac, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-function sameText(a: string, b: string): boolean {
+/** Compares two secrets in a time that does not depend on where they differ. */
+export function sameText(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
