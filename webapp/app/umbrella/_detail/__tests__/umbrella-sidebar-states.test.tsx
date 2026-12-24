@@ -167,6 +167,29 @@ describe("Umbrella action card states", () => {
     expect(value.act).toHaveBeenCalledWith(expect.objectContaining({ id: "umbrella-gho" }), "cooldown", units(6_000))
   })
 
+  it("names no other end date when a restarted cooldown ends the same day", () => {
+    const cooling = (endOfCooldown: number) =>
+      session([
+        entry({
+          position: position({
+            shares: units(6_000),
+            staked: units(6_000),
+            cooldownAssets: units(6_000),
+            cooldown: { amount: units(6_000), endOfCooldown, withdrawalWindow: 172_800 },
+          }),
+        }),
+      ])
+    // The new one ends at 865,000 (chain time 1,000 + 864,000).
+    const sameDay = renderSidebar(cooling(865_000), { tab: "cooldown" })
+    fireEvent.click(mainButton())
+    expect(document.body.textContent).toContain("Your cooldown starts over")
+    expect(document.body.textContent).not.toContain("instead of")
+    sameDay.unmount()
+    renderSidebar(cooling(5_000), { tab: "cooldown" })
+    fireEvent.click(mainButton())
+    expect(document.body.textContent).toContain("instead of")
+  })
+
   it("keeps the chain's cooldown at the full balance and says why it waits", () => {
     renderSidebar(
       session([

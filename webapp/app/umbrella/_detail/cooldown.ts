@@ -1,4 +1,5 @@
 import type { UmbrellaEntry } from "@/app/lib/umbrella/session"
+import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { duration } from "./format"
 
 type Market = NonNullable<UmbrellaEntry["market"]>
@@ -77,5 +78,28 @@ export function cooldownPlan(position?: Position) {
     /** Stake the running cooldown does not cover: added after it started. */
     uncovered: staked > covered ? staked - covered : 0n,
     canStart: !!position?.shares && status !== "ready",
+  }
+}
+
+/**
+ * The review of a cooldown as its receipt states it: the cooldown it started runs, and until when. The review's own row
+ * is the state before it ("Cooldown started", then "Cooldown status Not started").
+ */
+export function cooldownStartedPreview<P extends Pick<ActionPreviewUi, "metrics">>(
+  preview: P,
+  t: (key: string) => string,
+  endsOn: string,
+): P {
+  return {
+    ...preview,
+    metrics: preview.metrics.flatMap((row) =>
+      row.id === "cooldown-status"
+        ? [{ ...row, value: t("In cooldown") }]
+        : row.id === "active-cooldown"
+          ? []
+          : row.id === "cooldown"
+            ? [{ id: "cooldown", label: "Cooldown ends", value: endsOn }]
+            : [row],
+    ),
   }
 }

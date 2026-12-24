@@ -1,7 +1,7 @@
 import { formatUnits } from "viem"
 import { formatCompactUsd as compact } from "@/app/lib/borrow-market-rows"
 import { getActiveCurrency } from "@/app/lib/currency/active-rate"
-import { currencyContext, formatExactCurrency } from "@/app/lib/currency/format"
+import { currencyContext, formatExactCurrency, formatShortUnit } from "@/app/lib/currency/format"
 import { formatPercent, formatTokenAmount } from "@/app/lib/format"
 
 /**
@@ -27,5 +27,5 @@ export function tokenFigure(value: bigint, decimals: number, symbol: string) {
 }
 export function duration(seconds: bigint) {
   const hours = Math.max(0, Math.ceil(Number(seconds) / 3600))
-  return `${Math.floor(hours / 24)}d ${hours % 24}h`
+  return `${formatShortUnit(Math.floor(hours / 24), "day")} ${formatShortUnit(hours % 24, "hour")}`
 }

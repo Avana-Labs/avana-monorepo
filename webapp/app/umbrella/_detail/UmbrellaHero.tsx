@@ -31,7 +31,7 @@ const STAT_BAR_CLASS = "h-5 w-20 align-bottom"
  * one row instead (PhoneHeroStats).
  */
 const STAT_GRID_CLASS = "grid grid-cols-4"
-const STAT_CELL_CLASS = "min-w-0 border-border px-3 xl:px-4 first:pl-0 last:pr-0 [&:nth-child(n+2)]:border-l"
+const STAT_CELL_CLASS = "flex min-w-0 flex-col border-border px-3 xl:px-4 first:pl-0 last:pr-0 [&:nth-child(n+2)]:border-l"
 
 /** The sandbox portfolio summary, valued from the wallet's on-chain stake. */
 export function UmbrellaHero() {
@@ -164,15 +164,13 @@ export function UmbrellaHero() {
             <div className={cn("relative max-sm:hidden", STAT_GRID_CLASS)} data-testid="umbrella-hero-stats">
               {stats.map((item) => (
                 <div key={item.label} className={STAT_CELL_CLASS}>
-                  {/* T14: one line, so the four values share one baseline (at 1024 "Weighted APY" wrapped and its value
-                      sat lower than its neighbours'). */}
-                  <div className={cn("flex min-w-0 items-center gap-1 whitespace-nowrap", STAT_LABEL_CLASS)}>
-                    <span className="min-w-0 truncate" title={t(item.label)}>
-                      {t(item.label)}
-                    </span>
+                  {/* T14: the value sits at the cell's foot, so the four share one baseline also when a long label
+                      ("Gewichteter APY" at 1024) takes two lines. */}
+                  <div className={cn("flex min-w-0 items-center gap-1", STAT_LABEL_CLASS)}>
+                    <span className="min-w-0 break-words">{t(item.label)}</span>
                     <ActionMetricHelp text={t(item.hint)} topic={t(item.label)} />
                   </div>
-                  <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">{figure(item)}</div>
+                  <div className="mt-auto flex flex-wrap items-baseline gap-x-2 gap-y-1 pt-2">{figure(item)}</div>
                 </div>
               ))}
             </div>

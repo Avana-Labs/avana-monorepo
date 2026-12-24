@@ -42,7 +42,7 @@ import {
   type UmbrellaEntry,
   type UmbrellaTransaction,
 } from "@/app/lib/umbrella/session"
-import { cooldownPlan, cooldownView } from "./cooldown"
+import { cooldownPlan, cooldownStartedPreview, cooldownView } from "./cooldown"
 import { duration, formatCompactUsd, formatPct, formatUsd, tokenAmount } from "./format"
 
 const tabs = [
@@ -420,7 +420,14 @@ export function UmbrellaSidebar({
                     : []),
                   { id: "cooled-stake", label: "Cooled stake", value: tokenAmount(plan.partial ? plan.cooling + amount : amount, decimals, symbol) },
                   ...(cooldownEnds
-                    ? [{ id: "cooldown", label: "Cooldown ends", value: cooldownEnds.after, ...cooldownEnds }]
+                    ? [
+                        {
+                          id: "cooldown",
+                          label: "Cooldown ends",
+                          value: cooldownEnds.after,
+                          ...(cooldownEnds.before === cooldownEnds.after ? {} : cooldownEnds),
+                        },
+                      ]
                     : [{ id: "cooldown", label: "Cooldown period", value: duration(market.cooldown) }]),
                 ]
               : plan.cooling > 0n && status === "cooling"
@@ -462,9 +469,13 @@ export function UmbrellaSidebar({
           level: "warning",
           about: "time",
           title: t("Your cooldown starts over"),
-          message: t("It ends on {after} instead of {before}, for your whole stake.")
-            .replace("{after}", cooldownEnds.after)
-            .replace("{before}", cooldownEnds.before),
+          // Restarted the day it started, both end on one date: "Jan 13, 2027 instead of Jan 13, 2027" said nothing.
+          message:
+            cooldownEnds.before === cooldownEnds.after
+              ? t("A new cooldown replaces this one and restarts the timer for your whole stake.")
+              : t("It ends on {after} instead of {before}, for your whole stake.")
+                  .replace("{after}", cooldownEnds.after)
+                  .replace("{before}", cooldownEnds.before),
         }
       : null,
     // No note box on review (#32): the locked full-balance field already says what the cooldown covers.
@@ -478,7 +489,14 @@ export function UmbrellaSidebar({
     if (network.isWrongNetwork && !(await network.switchToTarget())) return
     resetWalletStepProgress()
     // The review's rows, kept for the receipt: once mined, the stake and its cooldown read as they are after it.
-    setReviewedRows({ tab, rows: reviewReceiptRows(preview) })
+    setReviewedRows({
+      tab,
+      rows: reviewReceiptRows(
+        tab === "cooldown" && position && market
+          ? cooldownStartedPreview(preview, t, chainDate(position.chainTime + market.cooldown))
+          : preview,
+      ),
+    })
     // The rewards a claim takes, kept for its receipt: once claimed, the position no longer holds them.
     if (tab === "claim") {
       setClaimedSummary({ label: claimLabel, usd: claimValue ?? null, flow: walletFlowUi(umbrellaFlow("claim", movedFigures)) })
