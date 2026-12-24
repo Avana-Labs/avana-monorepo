@@ -327,9 +327,9 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
 /**
  * The Collateral table's columns (M1): the full table from xl, and below it only what fits whole. Phones keep the pair
  * and its fee APR, with the max LTV under it; sm adds Max LTV, md the Pledge action, lg Total pledged and
- * Utilization, xl the # column. A phone reaches Pledge on the market's page, which the row opens. Fee APY (24h) is the
- * wider `feeRate` so its heading stays on one line in every language at 1440, and Utilization (its ring and a short
- * figure) a plain rate, so Wallet balance keeps its English heading whole beside them (T10, 23 Dec).
+ * Utilization, xl the # column. A phone reaches Pledge on the market's page, which the row opens. From sm every figure
+ * column is one width (`evenTableColumnLayout`, F17) and the pair takes the rest; the fee column reads "Fee APY" (its
+ * 24h window is in the hero and the market's Key statistics), so its heading is as short as its neighbours'.
  */
 const COLLATERAL_LAYOUTS = fittedTableLayouts(
   {
@@ -368,7 +368,7 @@ function CollateralDesktopTable({
   const layout = connected ? COLLATERAL_LAYOUTS.full : COLLATERAL_LAYOUTS.without
   const phoneFigures = [
     { id: "pledged", label: t("Total Pledged") },
-    { id: "apr", label: t("Fee APY (24h)") },
+    { id: "apr", label: t("Fee APY") },
     { id: "ltv", label: t("Max LTV") },
     { id: "utilization", label: t("Utilization") },
   ] as const
@@ -447,7 +447,7 @@ function CollateralDesktopTable({
               onChange={setPhoneFigure}
               desktop={sortHeader(
                 "apy",
-                t("Fee APY (24h)"),
+                t("Fee APY"),
                 t("Annual trading-fee yield earned by this liquidity pool."),
                 true,
               )}

@@ -154,9 +154,8 @@ export const TABLE_COLUMN_MIN_PX = {
   amount: 156,
   rate: 100,
   /**
-   * A rate whose heading is long: Borrow's "Fee APY (24h)", which reads "Gebühren-APY (24 Std.)" or "手续费 APY（24 小时）"
-   * (169px at 13px with its padding). Weighted so it gets that at 1120 while its neighbours keep their English headings
-   * on one line (T10, 23 Dec: it wrapped to two lines in 11 languages).
+   * Borrow's "Fee APY", once "Fee APY (24h)" ("Gebühren-APY (24 Std.)", 169px at 13px with its padding, wrapped to two
+   * lines in 11 languages; T10). Desktop tiers now give it the even figure width; the phone tier and tableColumnLayout still use this weight.
    */
   feeRate: 146,
   ring: 120,
@@ -286,6 +285,48 @@ export function tableColumnLayout(
   return { kinds, minWidth, widths: shares.map((share) => `${(share * 100).toFixed(3)}%`) }
 }
 
+/**
+ * Every figure column of a desktop data table, at one width (Josue, 23 Dec: "the spacing is uneven"). Wide enough for
+ * a token amount over its USD line ("52.49K EURC") and an English heading on one line with its sort arrow; the market
+ * lists' longest row (Borrow's collateral pools, five figures beside the pair at its floor) still fits whole in the
+ * 1120px column at xl and the 983px row at lg.
+ */
+export const TABLE_FIGURE_PX = 132
+
+/**
+ * The figure width where a row holds one figure more than the market lists do at lg: Loop's table for a connected
+ * wallet (Your deposit, Borrowable, Leverage, Net APY and Utilization beside the pair and the Loop button at 983px).
+ */
+export const TABLE_FIGURE_NARROW_PX = 112
+
+/** `TABLE_FIGURE_PX` as literal `<col>` classes from lg, for a table that sizes its columns with classes (Loop). */
+export const TABLE_FIGURE_COL_LG_CLASS = "lg:w-[132px]"
+/** `TABLE_FIGURE_NARROW_PX` at lg, then `TABLE_FIGURE_PX` from xl, where the 1120px row has room again. */
+export const TABLE_FIGURE_COL_NARROW_LG_CLASS = "lg:w-[112px] xl:w-[132px]"
+
+/**
+ * One even column system (F17): the # and the row's action columns keep their fixed widths, every figure column takes
+ * the same `figurePx`, and the identity (Asset) column takes what is left, never less than its floor (its name truncates
+ * on one line). Widths are px with the identity column `auto`, so in a `table-fixed` table the figures stay equal and
+ * the identity column alone grows with the row. `minWidth` is the row at which the identity column reaches its floor.
+ */
+export function evenTableColumnLayout(
+  kinds: readonly TableColumnKind[],
+  { figurePx = TABLE_FIGURE_PX }: { figurePx?: number } = {},
+): TableColumnLayout {
+  const isIdentity = (kind: TableColumnKind) => IDENTITY_KINDS.has(kind)
+  const widthOf = (kind: TableColumnKind) => (ANCHOR_KINDS.has(kind) ? TABLE_COLUMN_MIN_PX[kind] : figurePx)
+  const minWidth = kinds.reduce(
+    (sum, kind) => sum + (isIdentity(kind) ? (ANCHOR_FLOOR_PX[kind] ?? TABLE_COLUMN_MIN_PX[kind]) : widthOf(kind)),
+    0,
+  )
+  return {
+    kinds,
+    minWidth,
+    widths: kinds.map((kind) => (isIdentity(kind) ? "auto" : `${widthOf(kind)}px`)),
+  }
+}
+
 /** Tailwind's breakpoints, as a fitted table uses them: sm 640, md 768, lg 1024, xl 1280. */
 export type TableBreakpoint = "sm" | "md" | "lg" | "xl"
 
@@ -294,8 +335,6 @@ export type TableFitTier = "phone" | "sm" | "md" | "lg"
 
 const FIT_TIERS: readonly TableFitTier[] = ["phone", "sm", "md", "lg"]
 const TIER_RANK: Record<TableFitTier, number> = { phone: 0, sm: 1, md: 2, lg: 3 }
-/** The breakpoint that ends a fitted tier: its row is widest just under that breakpoint's. */
-const NEXT_BREAKPOINT: Record<Exclude<TableFitTier, "phone">, TableBreakpoint> = { sm: "md", md: "lg", lg: "xl" }
 const BREAKPOINT_RANK: Record<TableBreakpoint, number> = { sm: 1, md: 2, lg: 3, xl: 4 }
 const IDENTITY_KINDS: ReadonlySet<TableColumnKind> = new Set(["identity", "identityCompact", "identityCompactIndexed", "identityMarket"])
 
@@ -392,23 +431,20 @@ function phoneWidths(specs: readonly TableColumnSpec[], rowPx: number): string[]
 }
 
 /**
- * A table that drops columns instead of scrolling: the full `tableColumnLayout` table from xl, and below it only the
- * columns whose `from` breakpoint has been reached, each tier laid out against its narrowest row
- * (`MARKET_TABLE_TIER_PX`) so no column is cut. Phones keep the columns with no `from` (the identity column and one
+ * A table that drops columns instead of scrolling: the full `evenTableColumnLayout` table from xl, and below it only the
+ * columns whose `from` breakpoint has been reached, laid out the same way (equal figure columns, the identity column
+ * the rest); each tier's min width fits its narrowest row (`MARKET_TABLE_TIER_PX`) so no column is cut. Phones keep the columns with no `from` (the identity column and one
  * figure) and never scroll. Put `cell.<key>` on a column's `<td>`s and `header.<key>` on its `<th>`; the keys keep
  * their order. Pass the result to `ScrollableTable`.
  */
 export function fittedTableLayout<K extends string>(
   columns: Readonly<Record<K, TableColumnSpec>>,
-  {
-    tiers = MARKET_TABLE_TIER_PX,
-    phoneRowPx = PHONE_TABLE_ROW_PX,
-  }: { tiers?: Readonly<Record<TableBreakpoint, number>>; phoneRowPx?: number } = {},
+  { phoneRowPx = PHONE_TABLE_ROW_PX }: { phoneRowPx?: number } = {},
 ): FittedTableLayout<K> {
   const keys = Object.keys(columns) as K[]
   const specs = keys.map((key) => columns[key])
   const kinds = specs.map((spec) => spec.kind)
-  const full = tableColumnLayout(kinds, { referenceWidth: tiers.xl })
+  const full = evenTableColumnLayout(kinds)
   const shows = (spec: TableColumnSpec, tier: TableFitTier) =>
     spec.from === undefined || BREAKPOINT_RANK[spec.from] <= TIER_RANK[tier]
 
@@ -425,10 +461,7 @@ export function fittedTableLayout<K extends string>(
     if (tier === "phone") {
       widths = phoneWidths(shown.map((index) => specs[index]), phoneRowPx)
     } else {
-      const layout = tableColumnLayout(shown.map((index) => kinds[index]), {
-        referenceWidth: tiers[tier],
-        upperWidth: tiers[NEXT_BREAKPOINT[tier]],
-      })
+      const layout = evenTableColumnLayout(shown.map((index) => kinds[index]))
       widths = layout.widths
       minWidths[tier] = layout.minWidth
       tableVars[`--table-min-${tier}`] = `${layout.minWidth}px`

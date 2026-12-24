@@ -11,6 +11,7 @@ import {
   TABLE_PHONE_FIGURE_CELL,
   TABLE_PHONE_INDEX_CELL,
   TABLE_COLUMN_MIN_PX,
+  TABLE_FIGURE_PX,
   TABLE_ROW_HOVER_BG,
   TABLE_ROW_HOVER_RIGHT,
   tableStickyCell,
@@ -125,25 +126,26 @@ export const ACCOUNT_TABLE_REFERENCE_PX = 732
 export const ACCOUNT_ACTION_PX = TABLE_COLUMN_MIN_PX.actionCompact
 
 /**
- * A Portfolio table's columns at the reference width (M1): the # (from xl), the Asset column at the numbered
- * identity's 204px (a pair's name, "WBTC / cbBTC", whole on one line beside its pair icon), the value columns and the
- * row button's column. The value columns share the rest in proportion to their kinds' widths: a row's figure is one
- * line at 15px, inside its share. The table never scrolls (narrowTableClass), so `minWidth` is the reference width.
+ * A Portfolio table's columns at the reference width (M1): the # (from xl), the Asset column, the value columns and the
+ * row button's column. One even column system with the market lists (F17, `evenTableColumnLayout`): every value column
+ * is one width (`TABLE_FIGURE_PX`, less where three or more would push Asset under its floor) and Asset takes the rest,
+ * never under the numbered identity's 204px (a pair's name, "WBTC / cbBTC", whole on one line beside its pair icon).
+ * The table never scrolls (narrowTableClass), so `minWidth` is the reference width.
  */
 export function accountTableLayout(valueKinds: readonly TableColumnKind[]): TableColumnLayout {
   const indexPx = TABLE_COLUMN_MIN_PX.indexCompact
-  const assetPx = TABLE_COLUMN_MIN_PX.identityCompactIndexed
-  const valueMinPx = valueKinds.reduce((sum, kind) => sum + TABLE_COLUMN_MIN_PX[kind], 0)
+  const assetFloorPx = TABLE_COLUMN_MIN_PX.identityCompactIndexed
+  const count = valueKinds.length
   const valuePx =
-    valueKinds.length > 0 ? Math.max(0, ACCOUNT_TABLE_REFERENCE_PX - indexPx - assetPx - ACCOUNT_ACTION_PX) : 0
-  const totalPx = indexPx + assetPx + valuePx + ACCOUNT_ACTION_PX
+    count > 0
+      ? Math.min(TABLE_FIGURE_PX, (ACCOUNT_TABLE_REFERENCE_PX - indexPx - assetFloorPx - ACCOUNT_ACTION_PX) / count)
+      : 0
+  const assetPx = count > 0 ? ACCOUNT_TABLE_REFERENCE_PX - indexPx - ACCOUNT_ACTION_PX - count * valuePx : assetFloorPx
+  const totalPx = indexPx + assetPx + count * valuePx + ACCOUNT_ACTION_PX
   const layoutColumns: { kind: TableColumnKind; px: number }[] = [
     { kind: "indexCompact", px: indexPx },
     { kind: "identityCompactIndexed", px: assetPx },
-    ...valueKinds.map((kind) => ({
-      kind,
-      px: valueMinPx > 0 ? (valuePx * TABLE_COLUMN_MIN_PX[kind]) / valueMinPx : 0,
-    })),
+    ...valueKinds.map((kind) => ({ kind, px: valuePx })),
     { kind: "actionCompact", px: ACCOUNT_ACTION_PX },
   ]
   return {

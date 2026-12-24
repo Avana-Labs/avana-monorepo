@@ -80,7 +80,7 @@ describe("Collateral table on phones", () => {
     openPickerMenu(menu)
     expect(pickerMenuLabels()).toEqual([
       "Total Pledged",
-      "Fee APY (24h)",
+      "Fee APY",
       "Max LTV",
       "Utilization",
     ])
@@ -96,7 +96,7 @@ describe("Collateral table on phones", () => {
       { ...groups[0], spokes: [{ ...groups[0]!.spokes[0], rows: [{ ...pool, fixture: true }] }] },
     ] as unknown as DexGroup[]
     const { table } = renderTable(vi.fn(), fixtureGroups)
-    pickFromMenu(table.querySelector("thead th:nth-child(4) [data-testid=phone-figure-menu]")!, "Fee APY (24h)")
+    pickFromMenu(table.querySelector("thead th:nth-child(4) [data-testid=phone-figure-menu]")!, "Fee APY")
     expect(table.textContent).not.toMatch(/preview/i)
   })
 

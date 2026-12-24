@@ -18,6 +18,7 @@ import {
   PHONE_TABLE_ROW_PX,
   fittedTableLayout,
   tableAriaSort,
+  evenTableColumnLayout,
   tableColumnLayout,
   tableStickyCell,
   type TableColumnSpec,
@@ -156,10 +157,10 @@ describe("fitted table layout", () => {
     },
   }
 
-  it("keeps the full table from xl exactly as tableColumnLayout lays it out", () => {
+  it("keeps the full table from xl exactly as evenTableColumnLayout lays it out", () => {
     for (const columns of Object.values(MARKET_TABLES)) {
       const fitted = fittedTableLayout(columns)
-      const plain = tableColumnLayout(Object.values(columns).map((column) => column.kind))
+      const plain = evenTableColumnLayout(Object.values(columns).map((column) => column.kind))
       expect(fitted.widths).toEqual(plain.widths)
       expect(fitted.minWidth).toBe(plain.minWidth)
       expect(fitted.kinds).toEqual(plain.kinds)
@@ -173,9 +174,10 @@ describe("fitted table layout", () => {
         // Each breakpoint's min width fits its narrowest container, so it never scrolls (no half-cut column).
         expect(fit.minWidths[tier], `${name} at ${tier}`).toBeLessThanOrEqual(MARKET_TABLE_TIER_PX[tier])
         expect(fit.tableVars[`--table-min-${tier}`]).toBe(`${fit.minWidths[tier]}px`)
-        // The shown columns fill the row: a colSpan row's extra columns get no width.
+        // F17 even columns: the identity column takes the rest of the row ("auto"), every other shown column a px width.
         const shown = fit.columnVars.map((vars) => vars[`--table-col-${tier}`]).filter((width) => width !== undefined)
-        expect(shown.reduce((sum, width) => sum + pct(width), 0), `${name} at ${tier}`).toBeCloseTo(100, 1)
+        expect(shown.filter((width) => width === "auto"), `${name} at ${tier}`).toHaveLength(1)
+        expect(shown.filter((width) => width !== "auto").every((width) => /^\d+px$/.test(String(width))), `${name} at ${tier}`).toBe(true)
       }
       // And the full table fits the 1120px content column from xl.
       expect(fittedTableLayout(columns).minWidth).toBeLessThanOrEqual(MARKET_TABLE_REFERENCE_PX)

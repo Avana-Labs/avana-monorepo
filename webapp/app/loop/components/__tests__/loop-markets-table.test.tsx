@@ -179,17 +179,16 @@ describe("Loop markets table columns and row action", () => {
       LOOP_GUEST_COLUMN_CLASS.action,
     ])
     expect(container.querySelector("thead")!.textContent).not.toContain("Your deposit")
-    // From lg every data column has its own width (no auto column soaks up the spare room), and they add up to the
-    // table minus the index and the px action column, so the gaps between columns stay even: at lg (a 1000px table
-    // on a 1024 screen) and at xl (1120px), with and without Your deposit. A breakpoint without its own width keeps
-    // the one below it.
-    const pct = (className: string, at: "lg" | "xl") => {
-      const xl = /\bxl:w-\[(\d+)%\]/.exec(className)?.[1]
-      const lg = /\blg:w-\[(\d+)%\]/.exec(className)?.[1]
+    // F17 even columns: from lg Collateral takes the rest of the row (auto) and every figure column one px width, the
+    // same for all of them; with the index, the Loop button and Collateral's 180px floor they fit the row at lg (a 1000px
+    // table on a 1024 screen) and at xl (1120px), with and without Your deposit.
+    const px = (className: string, at: "lg" | "xl") => {
+      const xl = /\bxl:w-\[(\d+)px\]/.exec(className)?.[1]
+      const lg = /\blg:w-\[(\d+)px\]/.exec(className)?.[1]
       return Number((at === "xl" ? (xl ?? lg) : lg) ?? 0)
     }
+    expect(LOOP_COLUMN_CLASS.collateral).toContain("lg:w-auto")
     const figures = (columns: Record<keyof typeof LOOP_COLUMN_CLASS, string>, deposit: boolean) => [
-      columns.collateral,
       ...(deposit ? [columns.deposit] : []),
       columns.debt,
       columns.leverage,
@@ -198,11 +197,11 @@ describe("Loop markets table columns and row action", () => {
     ]
     for (const data of [figures(LOOP_COLUMN_CLASS, true), figures(LOOP_GUEST_COLUMN_CLASS, false)]) {
       for (const [at, table] of [["lg", 1000], ["xl", 1120]] as const) {
-        for (const column of data) expect(pct(column, at)).toBeGreaterThan(0)
-        const share = data.reduce((sum, column) => sum + pct(column, at), 0) / 100
-        const used = share * table + 48 + lgWidth(LOOP_COLUMN_CLASS.action)
+        const widths = data.map((column) => px(column, at))
+        for (const width of widths) expect(width).toBeGreaterThan(0)
+        expect(new Set(widths).size).toBe(1)
+        const used = widths.reduce((sum, width) => sum + width, 0) + 48 + lgWidth(LOOP_COLUMN_CLASS.action) + 180
         expect(used).toBeLessThanOrEqual(table)
-        expect(table - used).toBeLessThanOrEqual(24)
       }
     }
     // Utilization's column shows with its cells (md), so its ring never spills under the Loop button.

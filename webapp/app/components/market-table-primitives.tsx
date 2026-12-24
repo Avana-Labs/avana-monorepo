@@ -17,6 +17,7 @@ import {
   type TableColumnLayout,
   type TableSortDirection,
 } from "@/app/lib/ui/table-row-hover"
+import { type EvenGapRole, useEvenColumnGaps } from "@/app/lib/ui/even-column-gaps"
 import { cn } from "@/lib/utils"
 
 export function DesktopTableSurface({ children, className }: { children: ReactNode; className?: string }) {
@@ -225,6 +226,10 @@ export function ScrollableTable({
 }) {
   const { t } = useTranslation()
   const scrollerRef = useRef<HTMLDivElement | null>(null)
+  const tableRef = useRef<HTMLTableElement | null>(null)
+  const kinds = layout.kinds
+  const roleOf = useCallback((index: number) => evenGapRole(kinds[index]), [kinds])
+  useEvenColumnGaps(tableRef, roleOf)
   const [scrollState, setScrollState] = useState({ canPrev: false, canNext: false })
 
   const measure = useCallback(() => {
@@ -282,6 +287,7 @@ export function ScrollableTable({
         {/* Phones drop the desktop min width: the per-kind px columns set the scroll width there. A fitted table
             takes each breakpoint's own min width instead (none on phones). */}
         <table
+          ref={tableRef}
           className={cn(
             TABLE_FIXED,
             TABLE_BASE,
@@ -336,6 +342,14 @@ export function ScrollableTable({
       ) : null}
     </div>
   )
+}
+
+/** A column's part in `useEvenColumnGaps`: the # and the row's buttons keep their widths, the pair column and figures share the gaps. */
+export function evenGapRole(kind: TableColumnLayout["kinds"][number] | undefined): EvenGapRole {
+  if (!kind) return "figure"
+  if (kind.startsWith("index") || kind.startsWith("action") || kind === "arrow") return "fixed"
+  if (kind.startsWith("identity")) return "identity"
+  return "figure"
 }
 
 /** Unlabelled header over a row-action column; the header strip (`TABLE_HEADER_ROW`) styles it. */
