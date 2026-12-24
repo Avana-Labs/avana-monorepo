@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: BUSL-1.1
+// Copyright (c) 2026 Avana Labs
+// What a wallet's own transaction must have called for its intent kind to earn a quest. The kind is the client's word
+// for it, and any transfer to oneself could be named a swap, a stake or a loop. Every app action is one call to an
+// Avana router (contracts/design/routers.md), a swap one call to a swap venue's router, all named in the manifest.
+
+import { avanaActionRouterAbi, avanaBorrowRouterAbi } from "@avana/protocol/abis";
+import { type Abi, type AbiFunction, toFunctionSelector } from "viem";
+import type { Doc } from "../_generated/dataModel";
+import { swapContracts } from "./swapContracts.ts";
+
+/** The router functions that carry out each kind that earns a quest (lib/rewards.ts QUEST_OF_INTENT_KIND), but swap. */
+const ROUTER_CALLS: Readonly<Record<string, { router: "actionRouter" | "borrowRouter"; functions: readonly string[] }>> = {
+  supply: { router: "actionRouter", functions: ["supply"] },
+  stake: { router: "actionRouter", functions: ["stake"] },
+  borrow: { router: "borrowRouter", functions: ["borrow"] },
+  repay: { router: "borrowRouter", functions: ["repay"] },
+  repayWithCollateral: { router: "borrowRouter", functions: ["repayWithCollateral"] },
+  pledge: { router: "borrowRouter", functions: ["pledge", "addLiquidity"] },
+  addCollateral: { router: "borrowRouter", functions: ["pledge", "addLiquidity"] },
+  loop: { router: "borrowRouter", functions: ["loop"] },
+};
+
+const selectorsOf = (abi: Abi, functions: readonly string[]) =>
+  abi.filter((item): item is AbiFunction => item.type === "function" && functions.includes(item.name)).map((item) => toFunctionSelector(item));
+
+type Manifest = Pick<Doc<"deployments">, "chainId" | "nativeUsdFeed" | "external" | "routers">;
+
+/** Whether the call is the one the app sends for `kind` on this deployment. */
+export function isQuestCall(manifest: Manifest, kind: string, call: { to?: string | null; input: string }): boolean {
+  const to = call.to?.toLowerCase();
+  if (!to) return false;
+  if (kind === "swap")
+    return swapContracts(manifest.chainId, manifest.nativeUsdFeed, manifest.external ?? []).venues.some((venue) => venue.router.toLowerCase() === to);
+  const action = ROUTER_CALLS[kind];
+  if (!action || manifest.routers?.[action.router].toLowerCase() !== to) return false;
+  const abi: Abi = action.router === "actionRouter" ? avanaActionRouterAbi : avanaBorrowRouterAbi;
+  return selectorsOf(abi, action.functions).includes(call.input.slice(0, 10).toLowerCase() as `0x${string}`);
+}

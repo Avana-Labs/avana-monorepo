@@ -16,17 +16,28 @@ import { INTENT_KINDS, type IntentState, type IntentStatus, isFinal, nextIntentS
 import { explorerLinks } from "./lib/explorer.ts";
 import { awardFeePoints, feeTransfers, type ReceiptLog } from "./lib/feePoints.ts";
 import { FEE_ACTIONS } from "./lib/fees.ts";
-import { awardQuestForIntent } from "./lib/rewards.ts";
+import { isQuestCall } from "./lib/questCalls.ts";
+import { QUEST_OF_INTENT_KIND, awardQuestForIntent } from "./lib/rewards.ts";
 import { intentNotice, notify } from "./lib/notifications.ts";
 import { rpcClient } from "./lib/rpc.ts";
 import { consumeWriteBudget } from "./writeRateLimit";
 import { requireWalletSession } from "./walletAuth";
 
 const TX_HASH = /^0x[0-9a-f]{64}$/;
-/** Open intents read per tracker run and chain; the rest wait for the next run. */
-const TRACK_BATCH = 50;
+/** Open intents read per tracker run and chain, shared out between the wallets; the rest wait for the next run. */
+const TRACK_BATCH = 200;
+/**
+ * One wallet's intents per run, more than anyone has open at once. A wallet holding this many waits the chain's interval
+ * like everyone: its made-up hashes kept the tracker running every second or two, day and night.
+ */
+const TRACK_PER_WALLET = 20;
+/** Intents whose receipts one run reads at the same time: a burst of 200 requests would hit the node's rate limit. */
+const TRACK_PARALLEL = 25;
+/** A run starts no more reads after this long, so it ends well before it is taken as lost; the rest go to the next. */
+const TRACK_BUDGET_MS = 40_000;
 const MAX_OBSERVATIONS = 32;
-const RUN_RECOVERY_MS = 60_000;
+/** Longer than a run's budget and its last reads. */
+const RUN_RECOVERY_MS = 90_000;
 
 /** Records only the fields needed to explain a change in transaction status. */
 function observation(state: Pick<IntentState, "status" | "blockNumber" | "finalizedAt">, at: number) {
@@ -44,10 +55,13 @@ const trackerOf = (ctx: MutationCtx, chainId: number) => ctx.db.query("intentTra
 const hasOpen = async (ctx: MutationCtx, chainId: number) =>
   (await ctx.db.query("intents").withIndex("by_open", (q) => q.eq("chainId", chainId).eq("open", true)).first()) !== null;
 
-/** Unchecked work gets a short delay. Already checked intents stay on the chain's polling interval. */
-async function scheduleRun(ctx: MutationCtx, chainId: number, row: Doc<"intentTrackers"> | null, backlog = false) {
-  const interval = chainSchedule(chainId).intentSeconds;
-  const delay = backlog ? 1 : interval;
+/** Seconds to the next run while an intent has never been checked, and while more are open than one run holds. */
+const UNCHECKED_DELAY = 1;
+/** Leaves the node about 35 receipts a second at most, however long the backlog. */
+const BACKLOG_DELAY = 3;
+
+/** Schedules the chain's next run: after `delay` seconds, or the chain's polling interval. */
+async function scheduleRun(ctx: MutationCtx, chainId: number, row: Doc<"intentTrackers"> | null, delay = chainSchedule(chainId).intentSeconds) {
   const run = Math.max(Date.now(), (row?.run ?? 0) + 1);
   await ctx.scheduler.runAfter(delay * 1_000, internal.intents.track, { chainId, run });
   const recovery = await ctx.scheduler.runAfter(delay * 1_000 + RUN_RECOVERY_MS, internal.intents.recover, { chainId, run });
@@ -59,7 +73,7 @@ async function scheduleRun(ctx: MutationCtx, chainId: number, row: Doc<"intentTr
 export async function wakeTracker(ctx: MutationCtx, chainId: number): Promise<void> {
   const row = await trackerOf(ctx, chainId);
   if (row && Date.now() - row.run < TRACKER_LOST_MS) return;
-  await scheduleRun(ctx, chainId, row, true);
+  await scheduleRun(ctx, chainId, row, UNCHECKED_DELAY);
 }
 
 const pageArg = v.optional(v.object({ scope: v.union(v.literal("lend"), v.literal("asset"), v.literal("pool")), slug: v.string() }));
@@ -119,11 +133,50 @@ export const listForWallet = query({
   },
 });
 
+/** The next wallets with open intents after `after`, in address order and round to the first again, up to a batch. */
+async function walletsWithOpen(ctx: QueryCtx, chainId: number, after: string | undefined): Promise<string[]> {
+  const next = (from: string) =>
+    ctx.db.query("intents").withIndex("by_open_wallet", (q) => q.eq("chainId", chainId).eq("open", true).gt("wallet", from)).first();
+  const start = after ?? "";
+  const wallets: string[] = [];
+  let wrapped = start === "";
+  for (let from = start; wallets.length < TRACK_BATCH; ) {
+    const row = await next(from);
+    if (row && !(wrapped && start !== "" && row.wallet > start)) {
+      wallets.push(row.wallet);
+      from = row.wallet;
+    } else if (!wrapped) {
+      wrapped = true;
+      from = "";
+    } else break;
+  }
+  return wallets;
+}
+
+/**
+ * One run's intents: each wallet's least recently checked first, then each one's second, until the batch is full. One
+ * wallet's thousands of made-up hashes filled every batch and held everyone's status up for hours.
+ */
 export const open = internalQuery({
   args: { chainId: v.number() },
   handler: async (ctx, { chainId }) => {
-    const rows = await ctx.db.query("intents").withIndex("by_open", (q) => q.eq("chainId", chainId).eq("open", true)).order("asc").take(TRACK_BATCH);
-    return Promise.all(rows.map(async (row) => ({ ...row, indexed: (await indexedEvent(ctx, chainId, row.txHash, row.wallet)) !== null })));
+    const tracker = await ctx.db.query("intentTrackers").withIndex("by_chain", (q) => q.eq("chainId", chainId)).unique();
+    const wallets = await walletsWithOpen(ctx, chainId, tracker?.afterWallet);
+    const perWallet = await Promise.all(
+      wallets.map((wallet) =>
+        ctx.db
+          .query("intents")
+          .withIndex("by_open_wallet", (q) => q.eq("chainId", chainId).eq("open", true).eq("wallet", wallet))
+          .take(Math.min(TRACK_PER_WALLET, Math.ceil((4 * TRACK_BATCH) / wallets.length))),
+      ),
+    );
+    const rows = perWallet
+      .flatMap((mine) => mine.map((row, place) => ({ row, place })))
+      .sort((a, b) => a.place - b.place || a.row.checkedAt - b.row.checkedAt)
+      .slice(0, TRACK_BATCH)
+      .map(({ row }) => row);
+    const intents = await Promise.all(rows.map(async (row) => ({ ...row, indexed: (await indexedEvent(ctx, chainId, row.txHash, row.wallet)) !== null })));
+    return { intents, lastWallet: wallets.at(-1), full: intents.length === TRACK_BATCH };
   },
 });
 
@@ -208,25 +261,36 @@ export const track = internalAction({
   args: { chainId: v.number(), run: v.optional(v.number()) },
   handler: async (ctx, { chainId, run }) => {
     let completed = false;
+    let full = false;
+    let lastWallet: string | undefined;
     try {
-      await trackOnce(ctx, chainId);
+      const batch = await ctx.runQuery(internal.intents.open, { chainId });
+      lastWallet = batch.lastWallet;
+      full = batch.full;
+      await trackOnce(ctx, chainId, batch.intents);
       completed = true;
     } finally {
-      await ctx.runMutation(internal.intents.afterTrack, { chainId, completed, ...(run !== undefined ? { run } : {}) });
+      await ctx.runMutation(internal.intents.afterTrack, { chainId, completed, full, ...(lastWallet ? { lastWallet } : {}), ...(run !== undefined ? { run } : {}) });
     }
   },
 });
 
 /** After a run: the next run about one block later while the chain has open intents, else the chain's tracker stops. */
 export const afterTrack = internalMutation({
-  args: { chainId: v.number(), run: v.optional(v.number()), completed: v.optional(v.boolean()) },
-  handler: async (ctx, { chainId, run, completed }) => {
+  args: { chainId: v.number(), run: v.optional(v.number()), completed: v.optional(v.boolean()), full: v.optional(v.boolean()), lastWallet: v.optional(v.string()) },
+  handler: async (ctx, { chainId, run, completed, full, lastWallet }) => {
     const row = await trackerOf(ctx, chainId);
     // A newer run holds the chain (this one was taken as lost), or none was scheduled: nothing to schedule from here.
     if (!row || row.run !== run) return;
     if (row.recovery) await ctx.scheduler.cancel(row.recovery);
+    // Even after a failed run: a wallet whose intents fail to read must not hold its turn.
+    if (lastWallet) await ctx.db.patch(row._id, { afterWallet: lastWallet });
     const next = await ctx.db.query("intents").withIndex("by_open", (q) => q.eq("chainId", chainId).eq("open", true)).first();
-    if (next) await scheduleRun(ctx, chainId, row, completed === true && next.checkedAt === 0);
+    // More open intents than a run holds: the next run follows soon while one has waited longer than the interval.
+    const crowded = next !== null && (await ctx.db.query("intents").withIndex("by_open_wallet", (q) => q.eq("chainId", chainId).eq("open", true).eq("wallet", next.wallet)).take(TRACK_PER_WALLET)).length === TRACK_PER_WALLET;
+    const overdue = next !== null && full === true && next.checkedAt < Date.now() - chainSchedule(chainId).intentSeconds * 1_000;
+    const delay = completed !== true || crowded ? undefined : next?.checkedAt === 0 ? UNCHECKED_DELAY : overdue ? BACKLOG_DELAY : undefined;
+    if (next) await scheduleRun(ctx, chainId, row, delay);
     else await ctx.db.delete(row._id);
   },
 });
@@ -237,7 +301,7 @@ export const recover = internalMutation({
   handler: async (ctx, { chainId, run }) => {
     const row = await trackerOf(ctx, chainId);
     if (!row || row.run !== run) return;
-    if (await hasOpen(ctx, chainId)) await scheduleRun(ctx, chainId, row, true);
+    if (await hasOpen(ctx, chainId)) await scheduleRun(ctx, chainId, row, UNCHECKED_DELAY);
     else await ctx.db.delete(row._id);
   },
 });
@@ -252,14 +316,22 @@ export const wake = internalMutation({
   },
 });
 
-async function trackOnce(ctx: ActionCtx, chainId: number): Promise<void> {
-  const intents = await ctx.runQuery(internal.intents.open, { chainId });
+type OpenIntent = Doc<"intents"> & { indexed: boolean };
+
+async function trackOnce(ctx: ActionCtx, chainId: number, intents: readonly OpenIntent[]): Promise<void> {
   if (intents.length === 0) return;
   const client = rpcClient(chainId);
   const finalized = await client.getBlock({ blockTag: "finalized" }).then((b) => b.number.toString(), () => null);
-  const feeRecipient = (await ctx.runQuery(internal.ingest.apply.state, { chainId })).deployment?.feeRecipient ?? null;
-  // `open` bounds this batch to TRACK_BATCH; slow receipts must not block other wallets.
-  const results = await Promise.allSettled(intents.map(async (i) => {
+  const { deployment } = await ctx.runQuery(internal.ingest.apply.state, { chainId });
+  const feeRecipient = deployment?.feeRecipient ?? null;
+  // Many intents sit in the same few blocks: each block is read once a run.
+  const blockHashes = new Map<string, Promise<string | null>>();
+  const hashOfBlock = (blockNumber: string) => {
+    const known = blockHashes.get(blockNumber) ?? client.getBlock({ blockNumber: BigInt(blockNumber) }).then((b) => b.hash?.toLowerCase() ?? null, () => null);
+    blockHashes.set(blockNumber, known);
+    return known;
+  };
+  const trackIntent = async (i: OpenIntent) => {
     let logs: readonly ReceiptLog[] = [];
     let sender: string | undefined;
     const receipt = await client.getTransactionReceipt({ hash: i.txHash as `0x${string}` }).then(
@@ -270,7 +342,7 @@ async function trackOnce(ctx: ActionCtx, chainId: number): Promise<void> {
       },
       () => null,
     );
-    const canonicalHash = i.blockNumber ? await client.getBlock({ blockNumber: BigInt(i.blockNumber) }).then((b) => b.hash?.toLowerCase() ?? null, () => null) : null;
+    const canonicalHash = i.blockNumber ? await hashOfBlock(i.blockNumber) : null;
     const indexed = i.indexed;
     const state: IntentState = { status: i.status, submittedAt: i.submittedAt, ...(i.blockNumber ? { blockNumber: i.blockNumber } : {}), ...(i.blockHash ? { blockHash: i.blockHash } : {}), ...(i.finalizedAt !== undefined ? { finalizedAt: i.finalizedAt } : {}) };
     // Direct wallets prove ownership through the sender. Smart wallets are
@@ -285,10 +357,13 @@ async function trackOnce(ctx: ActionCtx, chainId: number): Promise<void> {
     const mined = i.status === "pending" && next.status === "included";
     const credit = receipt?.success && attributed && (mined || next.status === "confirmed" || next.status === "indexed");
     // A confirmed borrow, repay, deposit or pledge completes its quest: the router's calls emit Spoke events the log
-    // quests do not name, so the intent is the record (B1v, 15 Dec: borrow and repay quests never credited).
-    if (credit) {
+    // quests do not name, so the intent is the record (B1v, 15 Dec: borrow and repay quests never credited). The kind is
+    // the client's word: the wallet's own transaction must have made that call. A smart wallet's is sent by its bundler,
+    // to a contract of its own, and counts by its finalized protocol event (`indexed`) as before.
+    if (credit && deployment && Object.hasOwn(QUEST_OF_INTENT_KIND, i.kind)) {
       try {
-        await ctx.runMutation(internal.intents.awardQuest, { wallet: i.wallet, kind: i.kind });
+        const call = sender === i.wallet ? await client.getTransaction({ hash: i.txHash as `0x${string}` }) : null;
+        if (!call || isQuestCall(deployment, i.kind, call)) await ctx.runMutation(internal.intents.awardQuest, { wallet: i.wallet, kind: i.kind });
       } catch (e) {
         console.error(`quest ${chainId} ${i.txHash}: ${e instanceof Error ? e.message : String(e)}`);
       }
@@ -302,7 +377,18 @@ async function trackOnce(ctx: ActionCtx, chainId: number): Promise<void> {
         console.error(`fee points ${chainId} ${i.txHash}: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
-  }));
-  const failure = results.find((result) => result.status === "rejected");
-  if (failure?.status === "rejected") throw failure.reason;
+  };
+  // TRACK_PARALLEL workers take the batch in order: a slow receipt holds one of them, never the other wallets'.
+  const stopAt = Date.now() + TRACK_BUDGET_MS;
+  const queue = intents.values();
+  const failures: unknown[] = [];
+  await Promise.all(
+    Array.from({ length: Math.min(TRACK_PARALLEL, intents.length) }, async () => {
+      for (const intent of queue) {
+        await trackIntent(intent).catch((error: unknown) => failures.push(error));
+        if (Date.now() > stopAt) return;
+      }
+    }),
+  );
+  if (failures.length > 0) throw failures[0];
 }
