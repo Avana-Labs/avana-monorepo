@@ -1,8 +1,33 @@
 "use client"
 
-import { Archive, ArchiveRestore, CalendarClock, Check, Pencil, Plus, Search, X } from "lucide-react"
+import {
+  Archive,
+  ArchiveRestore,
+  CalendarClock,
+  Check,
+  Folder,
+  FolderMinus,
+  FolderOpen,
+  FolderPlus,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { AskAIBetaNote, saveAskAIQuota } from "./ask-ai-quota-card"
 import { AskAIChatSearchDialog, AskAICheckinsDialog } from "./ask-ai-popups"
 import { takeAskAIEarlyClick } from "./ask-ai-skeleton"
@@ -12,6 +37,38 @@ type AskAIThreadSummary = {
   threadId: string
   title: string
   updatedAt: number
+  /** The project the chat sits in (askAI projects); none: it lists under Recents. */
+  projectId?: string
+}
+
+/** A project in the list: a named group of chats on this network. */
+export type AskAIProjectSummary = { projectId: string; name: string }
+export type AskAIProjectThread = AskAIThreadSummary
+/** The chats an open project has read so far. */
+export type AskAIProjectChats = { threads: AskAIProjectThread[]; canLoadMore: boolean }
+
+/** The Projects section's actions; absent (a backend without projects) the list has no Projects section. */
+export type AskAIProjectListProps = {
+  projects?: AskAIProjectSummary[]
+  projectChats?: Record<string, AskAIProjectChats>
+  expandedProjectIds?: string[]
+  /** The project a new chat started from its menu will open in. */
+  draftProjectId?: string | null
+  onExpandProject?: (projectId: string, open: boolean) => void
+  onLoadMoreProject?: (projectId: string) => void
+  /** Returns the new project's id. */
+  onCreateProject?: (name: string) => Promise<string>
+  onRenameProject?: (projectId: string, name: string) => Promise<void>
+  onDeleteProject?: (projectId: string) => Promise<void>
+  onMoveThread?: (threadId: string, projectId: string | null) => Promise<void>
+  onNewThreadInProject?: (projectId: string) => void
+}
+
+/** The chats Recents lists: those in no project the list shows (a chat of a deleted project is back in Recents). */
+export function recentThreads<T extends { projectId?: string }>(threads: readonly T[], projects: readonly AskAIProjectSummary[] | undefined) {
+  if (!projects) return [...threads]
+  const live = new Set(projects.map((project) => project.projectId))
+  return threads.filter((thread) => !thread.projectId || !live.has(thread.projectId))
 }
 
 // S42: sidebar rows: 18px icons, 36px rows, a 14px label, a rounded hover.
@@ -19,9 +76,13 @@ const NAV_ROW =
   "group/nav flex h-11 lg:h-9 min-w-0 items-center gap-3 rounded-lg px-2.5 text-left text-[14px] font-normal leading-5 text-foreground transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
 const NAV_ICON = "size-[18px] shrink-0 text-foreground/70 transition-colors group-hover/nav:text-foreground"
 const THREAD_ROW = "group flex min-h-11 lg:min-h-9 min-w-0 items-center rounded-lg transition-colors hover:bg-muted"
-// Rename and archive show on hover only; hidden (not just transparent) on desktop so a title keeps its full width.
+// A row's "…" shows on hover only; hidden (not just transparent) on desktop so a title keeps its full width.
 const THREAD_ACTION =
   "mr-1 inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground lg:hidden lg:size-7 lg:group-focus-within:inline-flex lg:group-hover:inline-flex"
+
+// A chat's and a project's "…" menu: shown on hover from 1024px, and kept while its menu is open.
+const ROW_MENU_TRIGGER = `${THREAD_ACTION} lg:data-[state=open]:inline-flex`
+const ROW_MENU = "max-h-[min(70vh,420px)] min-w-[180px] max-w-[260px] overflow-y-auto"
 
 export function AskAIThreadList({
   open,
@@ -40,6 +101,17 @@ export function AskAIThreadList({
   canLoadMoreArchived,
   onLoadMoreArchived,
   quota,
+  projects,
+  projectChats,
+  expandedProjectIds,
+  draftProjectId,
+  onExpandProject,
+  onLoadMoreProject,
+  onCreateProject,
+  onRenameProject,
+  onDeleteProject,
+  onMoveThread,
+  onNewThreadInProject,
 }: {
   open: boolean
   activeThreadId: string | null
@@ -58,7 +130,7 @@ export function AskAIThreadList({
   canLoadMoreArchived: boolean
   onLoadMoreArchived: () => void
   quota?: { used: number; limit: number; resetsAt: number }
-}) {
+} & AskAIProjectListProps) {
   const { t } = useTranslation()
   // Search and Check-ins open the header Search's pop-up (Josue, 16 Dec), not an inline box.
   const [searchOpen, setSearchOpen] = useState(false)
@@ -69,10 +141,31 @@ export function AskAIThreadList({
     if (early === "search") setSearchOpen(true)
     if (early === "checkins") setCheckinsOpen(true)
   }, [])
-  const shownThreads = threads
+  // A chat in a project lists under it, not also in Recents (F25, 23 Dec).
+  const shownThreads = useMemo(() => recentThreads(threads, projects), [threads, projects])
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [draftTitle, setDraftTitle] = useState("")
   const [showArchived, setShowArchived] = useState(false)
+  // Projects: the inline name field (a new project, or renaming one), the chat a new one takes, and the delete pop-up.
+  const [projectForm, setProjectForm] = useState<{ projectId: string | null; moveThreadId?: string } | null>(null)
+  const [projectName, setProjectName] = useState("")
+  const [projectBusy, setProjectBusy] = useState(false)
+  const [deletingProject, setDeletingProject] = useState<AskAIProjectSummary | null>(null)
+  // A menu item that opens a name field keeps the caret there: the menu would hand focus back to its button.
+  const keepFocusRef = useRef(false)
+  const keepFocus = (event: Event) => {
+    if (!keepFocusRef.current) return
+    keepFocusRef.current = false
+    event.preventDefault()
+  }
+  const projectsOn = Boolean(projects && onCreateProject)
+  const expanded = new Set(expandedProjectIds ?? [])
+  // The open chat's project opens with it.
+  const activeProjectId = threads.find((thread) => thread.threadId === activeThreadId)?.projectId
+  const activeProjectListed = Boolean(activeProjectId && projects?.some((project) => project.projectId === activeProjectId))
+  useEffect(() => {
+    if (activeProjectId && activeProjectListed) onExpandProject?.(activeProjectId, true)
+  }, [activeProjectId, activeProjectListed, onExpandProject])
   // The right panel's usage card draws the last count this device saw until the live one arrives.
   useEffect(() => {
     if (quota) saveAskAIQuota(quota)
@@ -87,6 +180,194 @@ export function AskAIThreadList({
     if (open) node.removeAttribute("inert")
     else node.setAttribute("inert", "")
   }, [open])
+
+  // Only collapse the sidebar on mobile, where it's an overlay; on desktop it is a static column and stays open.
+  const closeOnPhone = () => {
+    if (typeof window !== "undefined" && window.matchMedia?.("(max-width: 1023px)").matches) onClose()
+  }
+  const openProjectForm = (projectId: string | null, name = "", moveThreadId?: string) => {
+    setProjectName(name)
+    setProjectForm({ projectId, ...(moveThreadId ? { moveThreadId } : {}) })
+  }
+  const submitProjectForm = async () => {
+    const name = projectName.trim()
+    if (!projectForm || projectBusy || !name) return
+    setProjectBusy(true)
+    try {
+      if (projectForm.projectId) {
+        await onRenameProject?.(projectForm.projectId, name)
+      } else {
+        const projectId = await onCreateProject?.(name)
+        if (projectId && projectForm.moveThreadId) await onMoveThread?.(projectForm.moveThreadId, projectId)
+        if (projectId) onExpandProject?.(projectId, true)
+      }
+      setProjectForm(null)
+    } catch {
+      // The field stays with its name, so another try needs no retyping.
+    } finally {
+      setProjectBusy(false)
+    }
+  }
+  const confirmDeleteProject = async () => {
+    if (!deletingProject || projectBusy) return
+    setProjectBusy(true)
+    try {
+      await onDeleteProject?.(deletingProject.projectId)
+      setDeletingProject(null)
+    } catch {
+      // The pop-up stays open: nothing was deleted.
+    } finally {
+      setProjectBusy(false)
+    }
+  }
+
+  const projectNameForm = (
+    <form
+      className="flex h-11 lg:h-9 items-center gap-1"
+      data-testid="ask-ai-project-name-form"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void submitProjectForm()
+      }}
+    >
+      <input
+        autoFocus
+        aria-label={t("Project name")}
+        placeholder={t("Project name")}
+        value={projectName}
+        maxLength={80}
+        onChange={(event) => setProjectName(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") setProjectForm(null)
+        }}
+        className="h-11 lg:h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-2.5 text-[14px] outline-none focus:ring-2 focus:ring-ring"
+      />
+      <button
+        type="submit"
+        aria-label={t("Save")}
+        disabled={projectBusy || !projectName.trim()}
+        className="inline-flex size-11 items-center justify-center disabled:opacity-50 lg:size-7"
+      >
+        <Check className="size-3.5" />
+      </button>
+      <button
+        type="button"
+        aria-label={t("Cancel")}
+        onClick={() => setProjectForm(null)}
+        className="inline-flex size-11 items-center justify-center lg:size-7"
+      >
+        <X className="size-3.5" />
+      </button>
+    </form>
+  )
+
+  const renderThread = (thread: AskAIThreadSummary): ReactNode =>
+    renamingId === thread.threadId ? (
+      <form
+        key={thread.threadId}
+        className="flex h-11 lg:h-9 items-center gap-1"
+        onSubmit={(event) => {
+          event.preventDefault()
+          void onRenameThread(thread.threadId, draftTitle).then(() => setRenamingId(null))
+        }}
+      >
+        <input
+          autoFocus
+          aria-label={`Rename ${thread.title}`}
+          value={draftTitle}
+          maxLength={80}
+          onChange={(event) => setDraftTitle(event.target.value)}
+          className="h-11 lg:h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-2.5 text-[14px] outline-none focus:ring-2 focus:ring-ring"
+        />
+        <button type="submit" aria-label="Save thread name" className="inline-flex size-11 items-center justify-center lg:size-7">
+          <Check className="size-3.5" />
+        </button>
+        <button
+          type="button"
+          aria-label="Cancel thread rename"
+          onClick={() => setRenamingId(null)}
+          className="inline-flex size-11 items-center justify-center lg:size-7"
+        >
+          <X className="size-3.5" />
+        </button>
+      </form>
+    ) : (
+      <div
+        key={thread.threadId}
+        data-testid="ask-ai-thread-row"
+        className={`${THREAD_ROW} ${activeThreadId === thread.threadId ? "bg-muted" : ""}`}
+      >
+        <button
+          type="button"
+          onClick={() => {
+            onSelectThread(thread.threadId)
+            closeOnPhone()
+          }}
+          title={thread.title}
+          className="min-h-11 lg:min-h-9 min-w-0 flex-1 px-2.5 py-2 text-left text-[14px] leading-5 [overflow-wrap:anywhere]"
+        >
+          {thread.title}
+        </button>
+        {/* One "…" menu per chat, as the chat's title has: Rename, Move to project, Archive. */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button type="button" aria-label={t("Chat options")} title={t("Chat options")} className={ROW_MENU_TRIGGER}>
+              <MoreHorizontal className="size-4" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className={ROW_MENU} onCloseAutoFocus={keepFocus}>
+            <DropdownMenuItem
+              onSelect={() => {
+                keepFocusRef.current = true
+                setDraftTitle(thread.title)
+                setRenamingId(thread.threadId)
+              }}
+            >
+              <Pencil aria-hidden />
+              {t("Rename")}
+            </DropdownMenuItem>
+            {projectsOn && projects && onMoveThread ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>{t("Move to project")}</DropdownMenuLabel>
+                {projects
+                  .filter((project) => project.projectId !== thread.projectId)
+                  .map((project) => (
+                    <DropdownMenuItem
+                      key={project.projectId}
+                      onSelect={() => void onMoveThread(thread.threadId, project.projectId).catch(() => {})}
+                    >
+                      <Folder aria-hidden />
+                      <span className="min-w-0 truncate">{project.name}</span>
+                    </DropdownMenuItem>
+                  ))}
+                <DropdownMenuItem
+                  onSelect={() => {
+                    keepFocusRef.current = true
+                    openProjectForm(null, "", thread.threadId)
+                  }}
+                >
+                  <FolderPlus aria-hidden />
+                  {t("New project")}
+                </DropdownMenuItem>
+                {thread.projectId && projects.some((project) => project.projectId === thread.projectId) ? (
+                  <DropdownMenuItem onSelect={() => void onMoveThread(thread.threadId, null).catch(() => {})}>
+                    <FolderMinus aria-hidden />
+                    {t("Remove from project")}
+                  </DropdownMenuItem>
+                ) : null}
+                <DropdownMenuSeparator />
+              </>
+            ) : null}
+            <DropdownMenuItem onSelect={() => void onArchiveThread(thread.threadId)}>
+              <Archive aria-hidden />
+              {t("Archive")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    )
+
   return (
     <>
       {open ? (
@@ -104,6 +385,30 @@ export function AskAIThreadList({
         onSelectThread={onSelectThread}
       />
       <AskAICheckinsDialog open={checkinsOpen} onOpenChange={setCheckinsOpen} />
+      {projectsOn ? (
+        <Dialog
+          open={deletingProject !== null}
+          onOpenChange={(next) => {
+            if (!next) setDeletingProject(null)
+          }}
+        >
+          <DialogContent className="w-[calc(100vw-24px)] max-w-[380px]" data-testid="ask-ai-delete-project">
+            <DialogHeader>
+              <DialogTitle>{t("Delete project")}</DialogTitle>
+              <DialogDescription>{t("Its chats stay and go back to Recents.")}</DialogDescription>
+            </DialogHeader>
+            <p className="truncate text-[14px] leading-5 text-foreground">{deletingProject?.name}</p>
+            <DialogFooter className="gap-2">
+              <Button variant="secondary" onClick={() => setDeletingProject(null)}>
+                {t("Cancel")}
+              </Button>
+              <Button variant="destructive" disabled={projectBusy} onClick={() => void confirmDeleteProject()}>
+                {t("Delete")}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      ) : null}
       {/* The list closed, its actions stay as icons (from 768px). Open, they are the list's own rows; under 1024 the list
           slides over the rail's room, which stays so the chat does not move under it. */}
       {open ? (
@@ -150,86 +455,119 @@ export function AskAIThreadList({
         </div>
 
         <div className="mt-5 min-h-0 flex-1 overflow-y-auto">
+          {/* Projects (F25, 23 Dec): a person's named groups of chats, above Recents, as Claude's sidebar has them. */}
+          {projectsOn && projects ? (
+            <div role="group" className="mb-4" aria-label={t("Projects")} data-testid="ask-ai-projects">
+              <p className="flex h-8 items-center px-2.5 text-[12px] font-medium leading-4 text-muted-foreground">{t("Projects")}</p>
+              <div className="flex flex-col gap-px">
+                {projectForm && !projectForm.projectId ? (
+                  projectNameForm
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => openProjectForm(null)}
+                    className={NAV_ROW}
+                    data-testid="ask-ai-new-project"
+                  >
+                    <FolderPlus className={NAV_ICON} aria-hidden />
+                    <span className="truncate">{t("New project")}</span>
+                  </button>
+                )}
+                {projects.map((project) => {
+                  const isOpen = expanded.has(project.projectId)
+                  const entry = projectChats?.[project.projectId]
+                  return (
+                    <div key={project.projectId} className="flex flex-col gap-px" data-testid="ask-ai-project">
+                      {projectForm?.projectId === project.projectId ? (
+                        projectNameForm
+                      ) : (
+                        <div
+                          className={`${THREAD_ROW} ${draftProjectId === project.projectId && !activeThreadId ? "bg-muted" : ""}`}
+                        >
+                          <button
+                            type="button"
+                            aria-expanded={isOpen}
+                            title={project.name}
+                            onClick={() => onExpandProject?.(project.projectId, !isOpen)}
+                            className="group/nav flex min-h-11 lg:min-h-9 min-w-0 flex-1 items-center gap-3 px-2.5 py-2 text-left text-[14px] leading-5"
+                          >
+                            {isOpen ? (
+                              <FolderOpen className={NAV_ICON} aria-hidden />
+                            ) : (
+                              <Folder className={NAV_ICON} aria-hidden />
+                            )}
+                            <span className="min-w-0 truncate">{project.name}</span>
+                          </button>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <button
+                                type="button"
+                                aria-label={t("Project options")}
+                                title={t("Project options")}
+                                className={ROW_MENU_TRIGGER}
+                              >
+                                <MoreHorizontal className="size-4" />
+                              </button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start" className={ROW_MENU} onCloseAutoFocus={keepFocus}>
+                              {onNewThreadInProject ? (
+                                <DropdownMenuItem
+                                  onSelect={() => {
+                                    onExpandProject?.(project.projectId, true)
+                                    onNewThreadInProject(project.projectId)
+                                    closeOnPhone()
+                                  }}
+                                >
+                                  <Plus aria-hidden />
+                                  {t("New chat")}
+                                </DropdownMenuItem>
+                              ) : null}
+                              <DropdownMenuItem
+                                onSelect={() => {
+                                  keepFocusRef.current = true
+                                  openProjectForm(project.projectId, project.name)
+                                }}
+                              >
+                                <Pencil aria-hidden />
+                                {t("Rename")}
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => setDeletingProject(project)}>
+                                <Trash2 aria-hidden />
+                                {t("Delete")}
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
+                      )}
+                      {isOpen ? (
+                        <div className="flex flex-col gap-px pl-4" data-testid="ask-ai-project-chats">
+                          {entry && entry.threads.length === 0 ? (
+                            <p className="px-2.5 py-2 text-[13px] leading-5 text-muted-foreground">{t("No chats yet")}</p>
+                          ) : (
+                            entry?.threads.map(renderThread)
+                          )}
+                          {entry?.canLoadMore ? (
+                            <button
+                              type="button"
+                              onClick={() => onLoadMoreProject?.(project.projectId)}
+                              className="flex h-8 items-center px-2.5 text-[13px] text-muted-foreground hover:text-foreground"
+                            >
+                              {t("Load older threads")}
+                            </button>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          ) : null}
           <p className="flex h-8 items-center px-2.5 text-[12px] font-medium leading-4 text-muted-foreground">{t("Recents")}</p>
           {shownThreads.length === 0 ? (
-            <p className="px-2.5 py-2 text-[14px] leading-5 text-muted-foreground">{t("No threads yet")}</p>
+            canLoadMore ? null : <p className="px-2.5 py-2 text-[14px] leading-5 text-muted-foreground">{t("No threads yet")}</p>
           ) : (
-            <div className="flex flex-col gap-px">
-              {shownThreads.map((thread) =>
-                renamingId === thread.threadId ? (
-                  <form
-                    key={thread.threadId}
-                    className="flex h-11 lg:h-9 items-center gap-1"
-                    onSubmit={(event) => {
-                      event.preventDefault()
-                      void onRenameThread(thread.threadId, draftTitle).then(() => setRenamingId(null))
-                    }}
-                  >
-                    <input
-                      autoFocus
-                      aria-label={`Rename ${thread.title}`}
-                      value={draftTitle}
-                      maxLength={80}
-                      onChange={(event) => setDraftTitle(event.target.value)}
-                      className="h-11 lg:h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-2.5 text-[14px] outline-none focus:ring-2 focus:ring-ring"
-                    />
-                    <button
-                      type="submit"
-                      aria-label="Save thread name"
-                      className="inline-flex size-11 items-center justify-center lg:size-7"
-                    >
-                      <Check className="size-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Cancel thread rename"
-                      onClick={() => setRenamingId(null)}
-                      className="inline-flex size-11 items-center justify-center lg:size-7"
-                    >
-                      <X className="size-3.5" />
-                    </button>
-                  </form>
-                ) : (
-                  <div
-                    key={thread.threadId}
-                    className={`${THREAD_ROW} ${activeThreadId === thread.threadId ? "bg-muted" : ""}`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onSelectThread(thread.threadId)
-                        // Only collapse the sidebar on mobile, where it's an overlay; on desktop it
-                        // is a static column and should stay open when switching threads.
-                        if (typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches) onClose()
-                      }}
-                      title={thread.title}
-                      className="min-h-11 lg:min-h-9 min-w-0 flex-1 px-2.5 py-2 text-left text-[14px] leading-5 [overflow-wrap:anywhere]"
-                    >
-                      {thread.title}
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Rename ${thread.title}`}
-                      onClick={() => {
-                        setDraftTitle(thread.title)
-                        setRenamingId(thread.threadId)
-                      }}
-                      className={THREAD_ACTION}
-                    >
-                      <Pencil className="size-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Archive ${thread.title}`}
-                      onClick={() => void onArchiveThread(thread.threadId)}
-                      className={THREAD_ACTION}
-                    >
-                      <Archive className="size-3.5" />
-                    </button>
-                  </div>
-                ),
-              )}
-            </div>
+            <div className="flex flex-col gap-px">{shownThreads.map(renderThread)}</div>
           )}
           {canLoadMore ? (
             <button

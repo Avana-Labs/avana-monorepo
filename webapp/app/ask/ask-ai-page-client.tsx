@@ -37,6 +37,7 @@ import {
   toFriendlyAskAIError,
 } from "./components/ask-ai-thread"
 import { AskAIThreadList } from "./components/ask-ai-thread-list"
+import { useAskAIProjects } from "./ask-ai-projects-data"
 import { currentAskAIQuota } from "./components/ask-ai-quota-card"
 import { ASK_AI_HAS_CHATS_KEY, AskAILoadingBody, resetAskAILoadingClock } from "./components/ask-ai-skeleton"
 import { ASK_AI_MAIN_CLASS } from "./components/ask-ai-frame"
@@ -844,11 +845,19 @@ export function threadOnNetwork(thread: { ownerSubject?: string; network?: strin
   return ((thread.ownerSubject ?? "").startsWith("ask-guest:") ? "sandbox" : "sepolia") === network
 }
 
-/** Starts a chat on this network; a backend from before chats carried a network refuses the argument, so it goes without. */
-async function createThreadOn<R>(create: (args: { network?: "sandbox" | "sepolia" }) => Promise<R>, network: "sandbox" | "sepolia") {
+/**
+ * Starts a chat on this network, in a project when one is given; a backend from before chats carried a network refuses
+ * the argument, so it goes without. A project deleted meanwhile (or a backend without projects) opens it in Recents.
+ */
+async function createThreadOn<R>(
+  create: (args: { network?: "sandbox" | "sepolia"; projectId?: Id<"askAIProjects"> }) => Promise<R>,
+  network: "sandbox" | "sepolia",
+  projectId?: string | null,
+): Promise<R> {
   try {
-    return await create({ network })
+    return await create(projectId ? { network, projectId: projectId as Id<"askAIProjects"> } : { network })
   } catch (error) {
+    if (projectId) return await createThreadOn(create, network)
     if (!/ArgumentValidationError|extra field|Validator error/i.test(error instanceof Error ? error.message : String(error))) throw error
     return await create({})
   }
@@ -1016,6 +1025,9 @@ export function AskAIPageClient({
   const askNetwork: "sandbox" | "sepolia" = useIsSandbox() ? "sandbox" : "sepolia"
   const askNetworkRef = useRef(askNetwork)
   askNetworkRef.current = askNetwork
+  // Projects group chats (F25): the list's Projects section and the chats each open project has read.
+  const askProjects = useAskAIProjects(askNetwork)
+  const { setDraftProject } = askProjects
   const {
     results: allThreads,
     status: threadPageStatus,
@@ -1039,9 +1051,11 @@ export function AskAIPageClient({
   useEffect(() => {
     if (archivedThreads.length === 0 && archivedPageStatus === "CanLoadMore") loadMoreArchivedThreads(20)
   }, [archivedThreads.length, archivedPageStatus, loadMoreArchivedThreads])
-  const resolvedActiveThreadId = threads.some((thread) => thread.threadId === activeThreadId) ? activeThreadId : null
+  // A chat opened from a project resolves even when Recents has not loaded its page.
+  const openableThreads = useMemo(() => [...threads, ...askProjects.knownThreads], [threads, askProjects.knownThreads])
+  const resolvedActiveThreadId = openableThreads.some((thread) => thread.threadId === activeThreadId) ? activeThreadId : null
   // Surface the active thread's subject only when the whole initial view is ready.
-  const activeThreadTitle = threads.find((thread) => thread.threadId === resolvedActiveThreadId)?.title ?? null
+  const activeThreadTitle = openableThreads.find((thread) => thread.threadId === resolvedActiveThreadId)?.title ?? null
   const liveQuota = useQuery(api.askAI.quota, {})
   // A count read before today's reset is yesterday's: never "1 message left" with a reset already gone by.
   const quota = liveQuota ? currentAskAIQuota(liveQuota) : liveQuota
@@ -1237,11 +1251,12 @@ export function AskAIPageClient({
 
   const handleNewThread = useCallback(() => {
     setPendingTurn(null)
+    setDraftProject(null)
     pendingActiveThreadRef.current = null
     activeThreadIdRef.current = null
     setActiveThreadId(null)
     setDraftThread(true)
-  }, [])
+  }, [setDraftProject])
 
   // Cmd/Ctrl+K starts a new chat, matching the standard new-chat shortcut.
   useEffect(() => {
@@ -1285,7 +1300,8 @@ export function AskAIPageClient({
       try {
         let threadId = activeThreadIdRef.current
         if (!threadId) {
-          const created = await createThreadOn(createThread, askNetworkRef.current)
+          const created = await createThreadOn(createThread, askNetworkRef.current, askProjects.draftProjectIdRef.current)
+          setDraftProject(null)
           threadId = created.threadId
           pendingActiveThreadRef.current = threadId
           activeThreadIdRef.current = threadId
@@ -1568,8 +1584,14 @@ export function AskAIPageClient({
       {hasSession && (sandbox || siwe?.wallet) ? (
         <SandboxPortfolioSnapshotSource snapshotRef={sandboxSnapshotRef} source={sandbox ? "sandbox" : "wallet"} />
       ) : null}
+      {askProjects.source}
       <main className={ASK_AI_MAIN_CLASS}>
         <AskAIThreadList
+          {...askProjects.listProps}
+          onNewThreadInProject={(projectId) => {
+            handleNewThread()
+            setDraftProject(projectId)
+          }}
           open={threadsOpen}
           activeThreadId={resolvedActiveThreadId}
           threads={threads}
