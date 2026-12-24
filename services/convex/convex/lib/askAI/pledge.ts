@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
+import { withPlainAmounts } from "./amounts"
 import { ASK_AI_PRICE_SYMBOLS } from "./symbols"
 import { pairSymbols } from "./sandboxSnapshot"
 
@@ -49,7 +50,7 @@ const isToken = (word: string) => ASK_AI_PRICE_SYMBOLS.has(word) || word === "us
 
 /** "Borrow 100 GHO against my USDC/DAI LP", "pledge my LP and borrow $50 of usdc": the token and amount to borrow. */
 export function borrowAsk(prompt: string): { assetId: string; amount: string } | null {
-  const match = /\bborrow\s+\$?(\d[\d,]*(?:\.\d+)?)\s*(?:of\s+)?([a-z][a-z0-9.]{1,9})\b/i.exec(prompt)
+  const match = /\bborrow\s+\$?(\d[\d,]*(?:\.\d+)?)\s*(?:of\s+)?([a-z][a-z0-9.]{1,9})\b/i.exec(withPlainAmounts(prompt).text)
   if (!match) return null
   const assetId = match[2]!.toLowerCase()
   return isToken(assetId) ? { assetId, amount: match[1]!.replace(/,/g, "") } : null
@@ -157,7 +158,8 @@ const DOLLAR_TOKENS = new Set(["usdc", "usdt", "gho", "dai", "usds", "usd"])
  * The dollars a Loop request puts in: "Loop 500 USDC on …", "… with 1,000 USDC", "… using $2k". Only a dollar amount
  * (a $ figure or a dollar stablecoin), since the card's field is in dollars; "using 1 ETH" leaves it to the card.
  */
-export function loopAmountUsd(prompt: string): string | undefined {
+export function loopAmountUsd(request: string): string | undefined {
+  const prompt = withPlainAmounts(request).text
   const match =
     /\bloop\s+(\$)?(\d[\d,]*(?:\.\d+)?)(k)?\s*([a-z][a-z0-9.]{1,9})?/i.exec(prompt) ??
     /\b(?:with|using|of|for|put(?:ting)? in)\s+(\$)?(\d[\d,]*(?:\.\d+)?)(k)?\s*([a-z][a-z0-9.]{1,9})?/i.exec(prompt)
@@ -190,7 +192,7 @@ export function loopProposal(prompt: string, markets: readonly LoopMarketRow[]):
   const inOrder = (row: LoopMarketRow) => (pairSymbols(row.pair).map(wrapped)[0] === named[0] ? 1 : 0)
   const market = [...matches].sort((a, b) => inOrder(b) - inOrder(a) || Number(Boolean(b.held)) - Number(Boolean(a.held)))[0]
   if (!market) return null
-  const leverage = /\b(\d+(?:\.\d+)?)\s*x\b/i.exec(prompt)?.[1]
+  const leverage = /\b(\d+(?:\.\d+)?)\s*x\b/i.exec(withPlainAmounts(prompt).text)?.[1]
   const amount = loopAmountUsd(prompt)
   return {
     pair: market.pair,

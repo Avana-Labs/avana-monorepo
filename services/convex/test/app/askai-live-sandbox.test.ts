@@ -269,7 +269,9 @@ describe("5: if ETH drops 30%, the health factor and the loop liquidated first",
     const { stress } = sandboxStress(STARTER, shocksFromPrompt(question))
     const eth = stress.positions.find((row) => row.where.includes("ETH / GHO"))!
     expect(eth.exposed).toBe(true)
-    expect(eth.healthFactorAfter).toBeCloseTo(1.8 * Math.sqrt(0.7), 2)
+    // The loop holds ETH itself, so it falls one for one, and reaches 1 where Portfolio's liquidation price is.
+    expect(eth.healthFactorAfter).toBeCloseTo(1.8 * 0.7, 2)
+    expect(eth).toMatchObject({ liquidationFallPct: 44.44, liquidationFallOf: "ETH" })
     // The pair leads, so a phone that cuts the name keeps it.
     expect(stress.liquidationOrder[0]).toBe("ETH / GHO · Blue-chip Loop")
   })

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Avana Labs
 import { v, type Infer } from "convex/values"
 import { sanitizeAaveData } from "./aaveMcp"
+import { ASK_AI_PRICE_SYMBOLS } from "./symbols"
 
 /**
  * Sandbox positions live only in the user's browser tab (the Sandbox engine runs there), so Ask AI cannot read them.
@@ -402,6 +403,28 @@ function borrowFigures(snapshot: SandboxSnapshot) {
   }
 }
 
+const plainSymbol = (symbol: string) => symbol.toLowerCase().replace(/^w(eth|btc)$/, "$1")
+
+/** A token's price as the asker's app shows it: its price list first, else a wallet row's value over its amount. */
+export function snapshotPriceUsd(snapshot: SandboxSnapshot, symbol: string): number | undefined {
+  const priced = snapshot.prices?.find((row) => plainSymbol(row.symbol) === plainSymbol(symbol) && row.priceUsd > 0)
+  if (priced) return priced.priceUsd
+  const held = snapshot.wallet.find((row) => plainSymbol(row.symbol) === plainSymbol(symbol) && row.amount > 0 && row.valueUsd > 0)
+  return held ? held.valueUsd / held.amount : undefined
+}
+
+/**
+ * A debt in its own token ("owed": "250 USDT"), beside its dollars. With the dollars and the token's name alone, the
+ * answer joined them: a loop's "13,861.42 GHO" was its dollars, 13,869.74 GHO on the Portfolio (24 Dec re-audit).
+ */
+export function owedInToken(snapshot: SandboxSnapshot, symbol: string, usd: number): { owed?: string } {
+  const price = snapshotPriceUsd(snapshot, symbol)
+  if (!price || !(usd > 0)) return {}
+  const amount = usd / price
+  const digits = amount >= 1 ? 2 : 6
+  return { owed: `${amount.toLocaleString("en-US", { maximumFractionDigits: digits })} ${symbol}` }
+}
+
 function positionsOf(snapshot: SandboxSnapshot) {
   return {
     borrowPositions: snapshot.borrow.map((row) => ({
@@ -415,6 +438,7 @@ function positionsOf(snapshot: SandboxSnapshot) {
       debts: row.debts.map((debt) => ({
         symbol: debt.symbol,
         ...(debt.assetId ? { assetId: debt.assetId } : {}),
+        ...owedInToken(snapshot, debt.symbol, debt.usd),
         usd: cents(debt.usd),
         ...debtRate(row, debt),
       })),
@@ -424,6 +448,7 @@ function positionsOf(snapshot: SandboxSnapshot) {
       collateralUsd: cents(row.collateralUsd),
       debtUsd: cents(row.debtUsd),
       debtSymbol: row.debtSymbol,
+      ...owedInToken(snapshot, row.debtSymbol, row.debtUsd),
       leverage: row.leverage,
       healthFactor: row.healthFactor ?? null,
       ...(row.marketId ? { marketId: row.marketId } : {}),
@@ -581,6 +606,7 @@ export function sandboxPortfolio(snapshot: SandboxSnapshot) {
       },
       ...row.debts.map((debt) => ({
         symbol: debt.symbol,
+        ...owedInToken(snapshot, debt.symbol, debt.usd),
         valueUsd: cents(debt.usd),
         state: "debt",
         ...debtRate(row, debt),
@@ -1016,7 +1042,9 @@ export function sandboxStress(snapshot: SandboxSnapshot, changes: ReadonlyArray<
   const rows = [
     ...snapshot.borrow.map((row) => ({
       where: pairFirst(`${row.venue} · ${row.pair}`),
-      pair: row.pair,
+      // An LP holds both of its tokens.
+      holds: pairSymbols(row.pair),
+      weights: pairWeights(row.pair),
       collateralUsd: row.collateralUsd,
       debts: row.debts.map((d) => ({ symbol: d.symbol.toLowerCase(), usd: d.usd })),
       debtUsd: row.debtUsd,
@@ -1024,7 +1052,11 @@ export function sandboxStress(snapshot: SandboxSnapshot, changes: ReadonlyArray<
     })),
     ...loopsBesideBorrow(snapshot).map((row) => ({
       where: pairFirst(row.pair),
-      pair: row.pair,
+      // A Sandbox loop holds its first token alone, borrowed against in the second: it falls with that token one for
+      // one, as Portfolio's liquidation price counts it. Read as an LP, "liquidation at ETH −83.89%" stood beside a
+      // Portfolio price 60% away.
+      holds: pairSymbols(row.pair).slice(0, 1),
+      weights: undefined,
       collateralUsd: row.collateralUsd,
       debts: [{ symbol: row.debtSymbol.toLowerCase(), usd: row.debtUsd }],
       debtUsd: row.debtUsd,
@@ -1032,8 +1064,8 @@ export function sandboxStress(snapshot: SandboxSnapshot, changes: ReadonlyArray<
     })),
   ].filter((row) => row.collateralUsd > 0)
   const positions = rows.map((row) => {
-    const symbols = pairSymbols(row.pair)
-    const factor = stressedValueFactor(symbols, changes, pairWeights(row.pair))
+    const symbols = row.holds
+    const factor = stressedValueFactor(symbols, changes, row.weights)
     const collateralAfter = row.collateralUsd * factor
     const debtAfter = row.debts.length
       ? sum(row.debts.map((d) => d.usd * Math.max(0.05, 1 + shockFor(d.symbol, changes))))
@@ -1051,7 +1083,7 @@ export function sandboxStress(snapshot: SandboxSnapshot, changes: ReadonlyArray<
     if (before !== null && shocked && before > 1 && !debtFallsToo) {
       // Collateral must fall to 1/HF of today's value; a pair's value follows the square root of one token's price.
       const valueLeft = 1 / before
-      const weight = symbols.length === 1 ? 1 : (pairWeights(row.pair) ?? [0.5, 0.5])[symbols.indexOf(shocked)] ?? 0.5
+      const weight = symbols.length === 1 ? 1 : (row.weights ?? [0.5, 0.5])[symbols.indexOf(shocked)] ?? 0.5
       const priceLeft = valueLeft ** (1 / weight)
       const fallPct = Math.round((1 - priceLeft) * 10_000) / 100
       // Past a 95% fall the answer is "not on any realistic move", so no figure is given.
@@ -1092,7 +1124,7 @@ export function sandboxStress(snapshot: SandboxSnapshot, changes: ReadonlyArray<
     stress: {
       shocks,
       method:
-        "Estimate: a liquidity position follows the square root of its tokens' price moves (a full-range pool); a narrow range can lose a little more. Debt in a shocked token moves with it.",
+        "Estimate: a liquidity position follows the square root of its tokens' price moves (a full-range pool); a narrow range can lose a little more. A loop falls one for one with the token it holds. Debt in a shocked token moves with it.",
       positions,
       lowestHealthFactorBefore: lowest(withDebt.map((p) => p.healthFactorBefore ?? undefined)),
       lowestHealthFactorAfter: lowest(withDebt.map((p) => p.healthFactorAfter ?? undefined)),
@@ -1105,36 +1137,58 @@ export function sandboxStress(snapshot: SandboxSnapshot, changes: ReadonlyArray<
   }
 }
 
-/** The price changes a stress question names: "What if ETH falls 20%?" → [{ symbol: "ETH", change: -0.2 }]. */
+/** A coin's name as people write it, and its ticker. */
+const COIN_NAMES: Readonly<Record<string, string>> = {
+  bitcoin: "BTC", bitcoins: "BTC", ether: "ETH", ethers: "ETH", ethereum: "ETH", tether: "USDT", chainlink: "LINK", uniswap: "UNI", curve: "CRV", arbitrum: "ARB", optimism: "OP", lido: "LDO", balancer: "BAL", gnosis: "GNO",
+}
+/** Words in capitals that are not tokens ("IF BOTH FALL 30%"). */
+const NOT_TICKERS = new Set(["IF", "IT", "BOTH", "ALL", "AND", "OR", "THE", "BY", "TO", "IN", "ON", "OF", "MY", "LP", "LPS", "WHAT", "HAPPENS", "THEY", "EACH", "PRICE", "PRICES", "MARKET", "MARKETS", "FALL", "FALLS", "DROP", "DROPS", "EVERYTHING", "CRYPTO", "APY", "HF", "USD", "THEN", "EVERY", "TOKEN", "TOKENS", "COIN", "COINS"])
+
+/** The tokens a phrase names, in order: "Bitcoin and ether both" → ["BTC", "ETH"]; a word that is no token is none. */
+function coinsNamed(phrase: string): string[] {
+  const words = phrase.split(/[^A-Za-z0-9.]+/).filter(Boolean)
+  const symbols = words.flatMap((word) => {
+    const known = COIN_NAMES[word.toLowerCase()]
+    if (known) return [known]
+    if (ASK_AI_PRICE_SYMBOLS.has(word.toLowerCase()) && !(word.toLowerCase() === "op" && word !== "OP") && word !== "link") return [word.toUpperCase()]
+    // A ticker Ask AI has no price for, written as one: "BRETT", "wstUSR".
+    return /^(?=.*[A-Z].*[A-Z])[A-Za-z][A-Za-z0-9.]{1,11}$/.test(word) && !NOT_TICKERS.has(word.toUpperCase()) ? [word.toUpperCase()] : []
+  })
+  return [...new Set(symbols)]
+}
+
+/**
+ * The price changes a stress question names: "What if ETH falls 20%?" → [{ symbol: "ETH", change: -0.2 }]. Every token
+ * before the move takes it: "Bitcoin and ether both lose 35%" was read as one token called BOTH, and the answer said no
+ * position was affected (24 Dec re-audit).
+ */
 export function shocksFromPrompt(prompt: string): Array<{ symbol: string; change: number }> {
   const out: Array<{ symbol: string; change: number }> = []
-  const text = prompt.replace(/,/g, " ")
-  const down = "falls?|fell|drops?|dropped|crash(?:es|ed)?|dumps?|dumped|tanks?|tanked|declines?|declined|goes down|go down|is down|loses?|lost|down"
-  const up = "rises?|rose|pumps?|pumped|gains?|gained|rall(?:y|ies|ied)|goes up|go up|is up|jumps?|jumped|up"
-  const token = "([A-Za-z][A-Za-z0-9]{1,9})"
+  const add = (symbols: readonly string[], change: number) => {
+    for (const symbol of symbols) if (!out.some((shock) => shock.symbol === symbol)) out.push({ symbol, change })
+  }
+  const text = prompt.replace(/(\d),(?=\d)/g, "$1.").replace(/\s+/g, " ")
+  const down = "falls?|fell|falling|drops?|dropped|dropping|crash(?:es|ed|ing)?|dumps?|dumped|tanks?|tanked|declines?|declined|slides?|slid|sinks?|sank|plunges?|plunged|(?:goes|go|went|is|are|were) down|loses?|lost|losing|down"
+  const up = "rises?|rose|rising|pumps?|pumped|gains?|gained|rall(?:y|ies|ied)|climbs?|climbed|jumps?|jumped|(?:goes|go|went|is|are|were) up|up"
   const pct = "(\\d{1,3}(?:\\.\\d+)?)\\s*(?:%|percent)"
-  const patterns: Array<[RegExp, 1 | -1]> = [
-    [new RegExp(`\\b${token}\\s+(?:price\\s+)?(?:${down})\\s+(?:by\\s+|another\\s+)?${pct}`, "gi"), -1],
-    [new RegExp(`\\b${token}\\s+(?:price\\s+)?(?:${up})\\s+(?:by\\s+)?${pct}`, "gi"), 1],
-  ]
-  for (const [pattern, sign] of patterns)
-    for (const match of text.matchAll(pattern)) {
-      const symbol = match[1]!.toUpperCase()
-      const value = Number(match[2])
-      if (!Number.isFinite(value) || value <= 0 || value > 95) continue
-      if (["IF", "IT", "THE", "PRICE", "MARKET", "MARKETS", "EVERYTHING", "CRYPTO"].includes(symbol)) continue
-      if (!out.some((s) => s.symbol === symbol)) out.push({ symbol, change: (sign * value) / 100 })
-    }
-  // "a 20% drop in ETH", "-20% ETH"
-  if (out.length === 0) {
-    const reversed = new RegExp(`(-)?${pct}\\s+(?:(?:${down}|${up})\\s+)?(?:in|on|for|of)?\\s*${token}\\b`, "i").exec(text)
-    if (reversed) {
-      const value = Number(reversed[2])
-      const symbol = reversed[3]!.toUpperCase()
-      const rising = new RegExp(`\\b(?:${up})\\b`, "i").test(text) && !new RegExp(`\\b(?:${down})\\b`, "i").test(text) && !reversed[1]
-      if (Number.isFinite(value) && value > 0 && value <= 95 && !["IN", "ON", "FOR", "OF", "DROP", "FALL"].includes(symbol))
-        out.push({ symbol, change: ((rising ? 1 : -1) * value) / 100 })
-    }
+  // A move and its size; the tokens it moves stand before it, back to the move before.
+  const move = new RegExp(`\\b(?:(${down})|(${up}))\\s+(?:by\\s+|another\\s+|a\\s+further\\s+|about\\s+|around\\s+)*${pct}`, "gi")
+  let from = 0
+  for (const match of text.matchAll(move)) {
+    const value = Number(match[3])
+    const before = text.slice(from, match.index)
+    from = match.index + match[0].length
+    if (Number.isFinite(value) && value > 0 && value <= 95) add(coinsNamed(before), ((match[1] ? -1 : 1) * value) / 100)
+  }
+  if (out.length > 0) return out.slice(0, 8)
+  // "a 20% drop in ETH and BTC", "-20% ETH": the tokens stand after it.
+  const reversed = new RegExp(`(-)?${pct}\\s+(?:(?:${down}|${up}|lower|higher|decline|increase|decrease)\\s+)?(?:in|on|for|of|to)?\\s*(.{2,80})`, "i").exec(text)
+  if (reversed) {
+    const value = Number(reversed[2])
+    const rising = new RegExp(`\\b(?:${up}|higher|increase)\\b`, "i").test(text) && !new RegExp(`\\b(?:${down}|lower|decrease)\\b`, "i").test(text) && !reversed[1]
+    // One move, one size: past a comma, a stop or "and what" the sentence is about something else.
+    const named = reversed[3]!.split(/[?!;]|\.\s|,\s*(?:what|how|would|will|do|does|am|is)\b|\b(?:what|how|would|will|do|does)\b/i)[0]!
+    if (Number.isFinite(value) && value > 0 && value <= 95) add(coinsNamed(named), ((rising ? 1 : -1) * value) / 100)
   }
   return out.slice(0, 8)
 }
@@ -1163,7 +1217,7 @@ export function networkNote(network: AskAINetworkName): string {
  * liquidation rules come from Avana's docs and the figures here, never a refusal.
  */
 export const STANDING_CONTEXT_NOTE =
-  "standing holds the user's whole position snapshot as their app shows it right now: Earn deposits, Borrow accounts with their health factors, Loops, Umbrella stakes and reserves, Rewards AVA points, wallet tokens, token prices and every Earn market. It comes with every question, in every language and however long: answer any question about their positions, rates, health factor, Umbrella, Rewards or prices from it (with the turn's other data, which is newer when both give a figure), in the user's language. Never say you cannot see their positions, a rate, a health factor, the Earn markets, Umbrella or their points when standing has them; when a list is empty, they hold none of it. Rates are APY in every language, never APR (never \"APR\", \"TAEG\", \"TAE\" or \"effektiver Jahreszins\"): give a deposit's apyPct with its riskPremiumPct as the premium on top (\"4.06% APY (+0.99% risk premium)\"), a debt's borrowApyPct the same way, an Earn market's apyPct with its riskPremiumPct. Umbrella apyPct is the reserve's APY. prices are the app's token prices: use them for liquidation math (a position is liquidated when its health factor falls below 1; the health factor moves with the collateral's value over the debt's). For how liquidation works, say what Avana's docs and these figures say; never refuse."
+  "standing holds the user's whole position snapshot as their app shows it right now: Earn deposits, Borrow accounts with their health factors, Loops, Umbrella stakes and reserves, Rewards AVA points, wallet tokens, token prices and every Earn market. It comes with every question, in every language and however long: answer any question about their positions, rates, health factor, Umbrella, Rewards or prices from it (with the turn's other data, which is newer when both give a figure), in the user's language. Never say you cannot see their positions, a rate, a health factor, the Earn markets, Umbrella or their points when standing has them; when a list is empty, they hold none of it. Rates are APY in every language, never APR (never \"APR\", \"TAEG\", \"TAE\" or \"effektiver Jahreszins\"): give a deposit's apyPct with its riskPremiumPct as the premium on top (\"4.06% APY (+0.99% risk premium)\"), a debt's borrowApyPct the same way, an Earn market's apyPct with its riskPremiumPct. Umbrella apyPct is the reserve's APY. A debt's owed is its amount in its own token; debtUsd, usd and valueUsd are dollars: write them with $, never with a token's name. prices are the app's token prices: use them for liquidation math (a position is liquidated when its health factor falls below 1; the health factor moves with the collateral's value over the debt's). For how liquidation works, say what Avana's docs and these figures say; never refuse."
 
 type StandingContext = Record<string, unknown>
 
@@ -1203,13 +1257,14 @@ export function standingContext(snapshot: SandboxSnapshot): StandingContext {
       debtUsd: cents(row.debtUsd),
       availableUsd: cents(row.availableUsd),
       healthFactor: row.healthFactor === undefined ? null : roundPct(row.healthFactor),
-      debts: row.debts.map((debt) => ({ symbol: debt.symbol, usd: cents(debt.usd), ...debtRate(row, debt) })),
+      debts: row.debts.map((debt) => ({ symbol: debt.symbol, ...owedInToken(snapshot, debt.symbol, debt.usd), usd: cents(debt.usd), ...debtRate(row, debt) })),
     })),
     loops: snapshot.loops.map((row) => ({
       pair: row.pair,
       collateralUsd: cents(row.collateralUsd),
       debtUsd: cents(row.debtUsd),
       debtSymbol: row.debtSymbol,
+      ...owedInToken(snapshot, row.debtSymbol, row.debtUsd),
       ...(row.leverage !== undefined ? { leverage: roundPct(row.leverage) } : {}),
       healthFactor: row.healthFactor === undefined ? null : roundPct(row.healthFactor),
     })),

@@ -68,6 +68,8 @@ import {
   stressPositionTool,
   createAskAITurnTools,
 } from "./askAIAgentTools"
+import { asksSomething, cardInWords, cardOutcomesNote, CARD_REPLY_MS } from "./lib/askAI/cardPolicy"
+import { yesNoAnyLanguage } from "./lib/askAI/yesNo"
 
 // Re-exported for existing importers (tests); the source of truth now lives in agent-instructions.ts.
 export { ASK_AI_AGENT_INSTRUCTIONS }
@@ -78,8 +80,18 @@ const cardFacts = (facts: ReturnType<typeof actionCardFacts>) => ({
   ...(facts.avanaFeeUsd != null ? { avanaFeeUsd: facts.avanaFeeUsd } : {}),
   ...(facts.avanaFeeRate ? { avanaFeeRate: facts.avanaFeeRate } : {}),
   ...(facts.pledgesWholeLp ? { pledgesWholeLp: facts.pledgesWholeLp } : {}),
+  ...(facts.loop ? { afterThisCard: facts.loop } : {}),
   ...(facts.blockers.length ? { blockers: facts.blockers } : {}),
 })
+/** The chat's last reply: a "yes" may answer its question, and its language is not the next question's. */
+async function lastReplyOf(ctx: Parameters<typeof listMessages>[0], threadId: string): Promise<string> {
+  const { page } = await listMessages(ctx, components.agent, {
+    threadId,
+    excludeToolMessages: true,
+    paginationOpts: { cursor: null, numItems: 6 },
+  })
+  return page.find((message) => message.message?.role === "assistant" && message.text)?.text ?? ""
+}
 /** How often a running turn tells its watchdog it is still answering (well inside the watchdog's 90 s). */
 export const ASK_AI_PROGRESS_INTERVAL_MS = 15_000
 const openai = createOpenAI({ apiKey: process.env.OPENAI_API_KEY })
@@ -199,6 +211,17 @@ export type PrefetchedTurnData = {
  */
 export const NO_CARD_NOTE =
   "No action card is shown with this answer. Never say there is a card, a button or a form below, and never say an action is ready to confirm."
+
+/** An English question after a Spanish one was answered in Spanish (24 Dec live check): earlier replies set no language. */
+export function isEnglishMessage(message: string): boolean {
+  return !isNonEnglishPrompt(message) && /\b(?:the|what|which|how|why|when|where|did|does|are|my|can|could|should|would|show|list|tell|give|into|to|for|and|with|from)\b/i.test(message)
+}
+
+export function languageNote(message: string): string {
+  return isEnglishMessage(message)
+    ? "LANGUAGE: the user's latest message is in English, so the whole answer is in English, even where earlier replies in this chat are in another language."
+    : "LANGUAGE: answer in the language of the user's latest message alone, whatever language earlier messages and replies in this chat are in. A message that is only a name, a token or a number keeps the chat's language."
+}
 
 /** Said with a news answer: web search finds the pages, and the reply keeps to what they say. */
 export const NEWS_NOTE =
@@ -437,8 +460,8 @@ export function compactPortfolioContext(payload: unknown) {
       if (!row || typeof row !== "object") return row
       // The rate stays: "my Earn deposits with APY" on Sepolia had no APY to give (23 Dec QA).
       // The base APY with its green "+X%" premium, as the Portfolio shows them (lib/askAI/sandboxSnapshot.ts earnRate).
-      const { symbol, amount, valueUsd, state, apyPct, aprPct, borrowApyPct, riskPremiumPct, venue } = row as Record<string, unknown>
-      return { symbol, amount, valueUsd, state, apyPct, aprPct, borrowApyPct, riskPremiumPct, venue }
+      const { symbol, amount, owed, valueUsd, state, apyPct, aprPct, borrowApyPct, riskPremiumPct, venue } = row as Record<string, unknown>
+      return { symbol, amount, owed, valueUsd, state, apyPct, aprPct, borrowApyPct, riskPremiumPct, venue }
     })
   return {
     walletRequired: record.walletRequired,
@@ -787,10 +810,46 @@ export const generateTurn = internalAction({
       }
     }
     const sandboxTurn = Boolean(turn.sandbox)
+    const recentCards = await ctx.runQuery(internal.askAITools.recentCardsForTurn, { turnId: turn.turnId }).catch(() => [])
+    // A yes or no that reached the backend: the app runs a waiting card itself, so this one had no card to run (a
+    // question came between, or the page was reloaded). It answers the last card unless the last reply asked something.
+    const lastCard = recentCards[0]
+    const cardReply =
+      lastCard && lastCard.ageMs < CARD_REPLY_MS && !pickedAsk && !turn.attachments?.length ? yesNoAnyLanguage(ownWords) : null
+    const lastReply = await lastReplyOf(ctx, turn.threadId).catch(() => "")
+    const answersCard = cardReply !== null && !asksSomething(lastReply)
+    // A note above the chat did not outweigh four Spanish replies: an English question after one says so itself.
+    const answerInEnglish = cardReply === null && isEnglishMessage(ownWords) && isNonEnglishPrompt(lastReply)
     const actionAsk =
       pickedAsk ?? (route.tools.includes("propose_action") || route.tools.includes("propose_swap") ? actionAskFromPrompt(asked) : null)
     try {
-      if (route.tools.includes("price_chart")) {
+      if (answersCard && lastCard) {
+        const showAgain = cardReply === "confirm" && (lastCard.status === "waiting" || lastCard.status === "cancelled")
+        const targets = showAgain ? await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId }) : null
+        const facts = showAgain
+          ? actionCardFacts(lastCard.payload as Parameters<typeof actionCardFacts>[0], targets?.snapshot ?? null, await feeRules())
+          : null
+        const settled =
+          cardReply === "cancel"
+            ? lastCard.status === "done"
+              ? "Say in one short sentence that this action already ran, so it cannot be cancelled, and what would undo it."
+              : "Say in one short sentence that it is dropped and nothing was sent."
+            : lastCard.status === "done"
+              ? "Say in one short sentence that this action already ran, once. To do it again they ask for it again."
+              : "Say in one short sentence that it is still running, and its card shows when it is done."
+        prefetched = {
+          toolName: lastCard.kind === "swap" ? "propose_swap" : "propose_action",
+          ...(showAgain ? { financialKind: lastCard.kind } : {}),
+          payload: showAgain ? lastCard.payload : null,
+          modelContext: { card: cardInWords(lastCard), status: lastCard.status, ...(facts ? cardFacts(facts) : {}) },
+          guidance: facts
+            ? [
+                "Their yes reached no waiting card, so nothing has run and nothing was sent. The same card is shown again below. Say in one short sentence that it has not run yet and what it does.",
+                actionCardGuidance(facts, sandboxTurn),
+              ].join(" ")
+            : settled,
+        }
+      } else if (route.tools.includes("price_chart")) {
         // The tokens and range are read from the question, so the chart costs one model call. A question naming no
         // token the chart knows leaves the tool to the model.
         const args = priceChartArgsFromPrompt(turn.prompt)
@@ -912,7 +971,8 @@ export const generateTurn = internalAction({
         if (answer?.kind === "choose") toolContext = pledgeInstructions({ unpledgedLps: lps }, borrow)
         else if (answer?.kind === "card" && borrow && !borrows) toolContext = pledgeInstructions({ unpledgedLps: [answer.lp] }, true)
         else if (answer?.kind === "card" && answer.pledged && borrows) {
-          const facts = actionCardFacts(borrows, null, await feeRules())
+          const targets = await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId })
+          const facts = actionCardFacts(borrows, targets.snapshot, await feeRules())
           prefetched = {
             toolName: "propose_action",
             financialKind: "action",
@@ -934,7 +994,9 @@ export const generateTurn = internalAction({
           }
         } else if (answer?.kind === "card") {
           // An LP is pledged whole, and its pledge pays the Avana fee on the LP's value (QA: a $7,351 LP, $7.45 fee).
-          const facts = actionCardFacts(answer.proposal, null, await feeRules(), { pair: answer.lp.pair, valueUsd: answer.lp.valueUsd })
+          // The prices, so a borrow of a token that is no dollar stablecoin has its fee in dollars too.
+          const targets = await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId })
+          const facts = actionCardFacts(answer.proposal, targets.snapshot, await feeRules(), { pair: answer.lp.pair, valueUsd: answer.lp.valueUsd })
           prefetched = {
             toolName: "propose_action",
             financialKind: "action",
@@ -985,7 +1047,9 @@ export const generateTurn = internalAction({
         const { markets, listed } = await ctx.runQuery(internal.askAITools.loopMarketsForTurn, { turnId: turn.turnId })
         const found = loopProposal(asked, markets)
         if (found) {
-          const facts = actionCardFacts(found.proposal, null, await feeRules())
+          // The wallet and the loop itself, so the reply states the card's own debt, health factor and fee.
+          const targets = await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId })
+          const facts = actionCardFacts(found.proposal, targets.snapshot, await feeRules())
           prefetched = {
             toolName: "propose_action",
             financialKind: "action",
@@ -1250,8 +1314,11 @@ export const generateTurn = internalAction({
           route.intent === "news" && !prefetched ? NEWS_NOTE : undefined,
           ...attachmentNotes(turn.attachments),
           mixedNote,
+          cardOutcomesNote(recentCards),
           userTimeNote(turn.timeZone, Date.now()),
           !mixedCard && answersWithoutCard(prefetched, route.tools) ? NO_CARD_NOTE : undefined,
+          // Last, so nothing said above outweighs it.
+          cardReply ? undefined : languageNote(ownWords),
         ]
           .filter(Boolean)
           .join("\n\n") || undefined,
@@ -1265,12 +1332,15 @@ export const generateTurn = internalAction({
           promptMessageId: turn.promptMessageId,
           // Files go to the model with this turn's question only; the saved message stays text, so a later turn never
           // re-sends them. Each stays a URL (keepAttachmentUrls): OpenAI fetches it as an image or an input_file.
-          ...(turn.attachments?.length
+          ...(turn.attachments?.length || answerInEnglish
             ? {
                 prompt: [
                   {
                     role: "user" as const,
-                    content: [{ type: "text" as const, text: turn.prompt }, ...attachmentParts(turn.attachments)],
+                    content: [
+                      { type: "text" as const, text: answerInEnglish ? `${turn.prompt}\n\n(Answer in English.)` : turn.prompt },
+                      ...attachmentParts(turn.attachments ?? []),
+                    ],
                   },
                 ],
                 experimental_download: keepAttachmentUrls,

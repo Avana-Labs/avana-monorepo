@@ -67,6 +67,26 @@ export function numbersIn(text: string): AnswerNumber[] {
   return found
 }
 
+/** A list's totals per token: "your loops owe 36,021.75 GHO", three GHO rows among ten, their debts as "8,471.35 GHO". */
+function totalsByToken(rows: readonly unknown[]): number[] {
+  const totals = new Map<string, { sum: number; rows: number }>()
+  const add = (key: string, value: number) => {
+    const total = totals.get(key) ?? { sum: 0, rows: 0 }
+    totals.set(key, { sum: total.sum + value, rows: total.rows + 1 })
+  }
+  for (const row of rows) {
+    if (!row || typeof row !== "object" || Array.isArray(row)) continue
+    const record = row as Record<string, unknown>
+    const token = [record.debtSymbol, record.symbol, record.token].find((value) => typeof value === "string")
+    for (const [key, value] of Object.entries(record)) {
+      if (typeof value === "number" && Number.isFinite(value) && token) add(`${token} ${key}`, value)
+      const written = typeof value === "string" ? /^([\d,]+(?:\.\d+)?) ([A-Za-z][A-Za-z0-9.]{1,11})$/.exec(value) : null
+      if (written) add(`${written[2]} ${key} written`, Number(written[1]!.replace(/,/g, "")))
+    }
+  }
+  return [...totals.values()].filter((total) => total.rows > 1).map((total) => Math.abs(total.sum))
+}
+
 /** Every number in what the turn read: the values themselves and the figures written inside its texts. */
 function factsOf(source: unknown, into: number[] = [], depth = 0): number[] {
   if (typeof source === "number") {
@@ -92,6 +112,7 @@ function factsOf(source: unknown, into: number[] = [], depth = 0): number[] {
         if (row && typeof row === "object" && !Array.isArray(row))
           for (const [key, value] of Object.entries(row)) if (typeof value === "number" && Number.isFinite(value)) totals.set(key, (totals.get(key) ?? 0) + value)
       if (source.length > 1) into.push(...[...totals.values()].map(Math.abs))
+      into.push(...totalsByToken(source))
     }
   }
   return into

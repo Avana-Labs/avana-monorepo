@@ -1279,7 +1279,7 @@ export const recordProposalOutcome = mutation({
   args: {
     messageId: v.string(),
     index: v.number(),
-    status: v.union(v.literal("running"), v.literal("done"), v.literal("cancelled")),
+    status: v.union(v.literal("running"), v.literal("done"), v.literal("cancelled"), v.literal("pending")),
     label: v.optional(v.string()),
   },
   handler: async (ctx, { messageId, index, status, label }) => {

@@ -31,6 +31,7 @@ import {
 import { chainActivity, chainSnapshot } from "./lib/askAI/chainSnapshot"
 import { ASK_AI_PRICE_SYMBOLS } from "./lib/askAI/symbols"
 import { withPageRates } from "./lib/askAI/marketRates"
+import { cardsOfParts, type RecentCard } from "./lib/askAI/cardPolicy"
 
 /** Money is shown to the cent, so the model is handed cents (not 962728.1321171904). */
 const toCents = (usd: number) => Math.round(usd * 100) / 100
@@ -592,6 +593,21 @@ export const previousPromptForTurn = internalQuery({
       .order("desc")
       .first()
     return previous && turn.createdAt - previous.createdAt < 15 * 60 * 1000 ? previous.prompt : null
+  },
+})
+
+/** The action cards of the chat's last answers and what became of each (lib/askAI/cardPolicy.ts), newest first. */
+export const recentCardsForTurn = internalQuery({
+  args: { turnId: v.id("askAITurns") },
+  handler: async (ctx, { turnId }): Promise<RecentCard[]> => {
+    const turn = await readRunningTurn(ctx, turnId)
+    const rows = await ctx.db
+      .query("askAIMessageParts")
+      .withIndex("by_thread", (q) => q.eq("threadId", turn.threadId))
+      .order("desc")
+      .take(10)
+    const now = Date.now()
+    return rows.flatMap((row) => cardsOfParts(row.parts, row.createdAt, now).reverse()).slice(0, 5)
   },
 })
 

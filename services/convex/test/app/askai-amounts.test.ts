@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: BUSL-1.1
+// Copyright (c) 2026 Avana Labs
+import { describe, expect, it } from "vitest"
+import { actionAskFromPrompt } from "../../convex/lib/askAI/actionIntent"
+import { withPlainAmounts } from "../../convex/lib/askAI/amounts"
+import { borrowAsk, loopAmountUsd } from "../../convex/lib/askAI/pledge"
+
+const amountOf = (prompt: string) => (actionAskFromPrompt(prompt) as { amount?: string } | null)?.amount
+
+describe("an amount is read as its writer meant it", () => {
+  it.each([
+    // The 24 Dec voice run: 15, 5, 10, 10 and 1.
+    ["Deposita 1,5 ETH en Earn", "1.5"],
+    ["0,5 ETH in Earn einzahlen", "0.5"],
+    ["Zahle 10.000 USDC in Earn ein", "10000"],
+    ["Déposer 10 000 USDC dans Earn", "10000"],
+    ["存入 1 万 USDC", "10000"],
+    ["存入 1万5千 USDC", "15000"],
+    ["USDC 1만 예치해줘", "10000"],
+    ["Внести 2,5 ETH", "2.5"],
+    ["Depositar 10 mil USDC", "10000"],
+    ["Yatır 1.250,75 USDC", "1250.75"],
+    ["أودع ١٠٠٠٠ USDC", "10000"],
+    ["१०००० USDC जमा करो", "10000"],
+    ["Setor 2 juta USDC", "2000000"],
+    ["Deposit 1,500 USDC", "1500"],
+    ["Deposit 1,5 ETH", "1.5"],
+    ["Deposit 1,250.75 USDC", "1250.75"],
+    ["Deposit 1.234 ETH", "1.234"],
+    ["Deposit 0.500 ETH", "0.5"],
+    ["Deposit 5k USDC", "5000"],
+    ["Deposit 5 thousand USDC", "5000"],
+    ["Deposit 1,234,567 USDC", "1234567"],
+    ["Borrow 100 USDC", "100"],
+    ["Repay 1 000 GHO", "1000"],
+    ["Swap 2,5 ETH to USDC", "2.5"],
+  ])("%s → %s", (prompt, amount) => expect(amountOf(prompt)).toBe(amount))
+
+  it.each(["Deposit 10.000 USDC", "Zahle 1,234 ETH in Earn ein", "Deposita 1,500 USDC en Earn"])("%s: read two ways, so the card asks how much", (prompt) => {
+    const ask = actionAskFromPrompt(prompt)
+    expect(ask).toMatchObject({ type: "action", product: "lend", kind: "deposit" })
+    expect(amountOf(prompt)).toBeUndefined()
+  })
+
+  it("reads a Loop's dollars and multiple, and a borrow against an LP, the same way", () => {
+    expect(loopAmountUsd("Loop 1,5k USDC on ETH/USDT")).toBe("1500")
+    expect(loopAmountUsd("Loop 500 USDC on ETH/USDT at 2x")).toBe("500")
+    expect(borrowAsk("Borrow 1,5 ETH against my USDC/DAI LP")).toEqual({ assetId: "eth", amount: "1.5" })
+  })
+
+  it("leaves names, versions, pairs and plain figures alone", () => {
+    for (const text of ["Uniswap v3 on 80/20 AURA/WETH", "health factor 1.85", "send to 0x4a3f", "24 Dec 2026", "at 2x", "12.5%"])
+      expect(withPlainAmounts(text).text).toBe(text)
+  })
+})

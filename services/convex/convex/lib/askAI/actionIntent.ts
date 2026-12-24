@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-import { pairSymbols, type SandboxSnapshot } from "./sandboxSnapshot"
+import { owedInToken, pairSymbols, snapshotPriceUsd, type SandboxSnapshot } from "./sandboxSnapshot"
+import { withPlainAmounts } from "./amounts"
 import { ASK_AI_PRICE_SYMBOLS } from "./symbols"
 import { DEFAULT_FEE_RULES, LP_VALUE_ACTIONS, quoteFee, type FeeAction, type FeeRules } from "../fees"
 
@@ -106,7 +107,8 @@ const ENGLISH_LOOKALIKES =
   /\b(?:deposit(?:ed|ing|s|or|ors)?|retir(?:ed|es|ing|ement)|staking|staked|convert(?:ed|ing|ible|s)|distort\w*)\b/gi
 
 export function actionAskFromPrompt(prompt: string): ActionAsk | null {
-  const raw = normalizeAskAIPrompt(prompt.trim()).replace(/[?!.]+$/, "")
+  const { text: figures, unclear } = withPlainAmounts(prompt.trim())
+  const raw = normalizeAskAIPrompt(figures).replace(/[?!.]+$/, "")
   if (/\baave\b/i.test(raw)) return null
   const howTo = HOW_DO_I.test(raw)
   const text = raw.replace(HOW_DO_I, "").replace(OPENING, "").toLowerCase().trim()
@@ -168,7 +170,7 @@ export function actionAskFromPrompt(prompt: string): ActionAsk | null {
   const withdraw = new RegExp(`^(?:withdraw|take out|pull out)\\s+(?:${AMOUNT}\\s+)?(?:of\\s+)?(?:my\\s+)?${TOKEN}\\b`, "i").exec(text)
   if (withdraw && isToken(withdraw[2])) return { type: "action", product: "lend", kind: "withdraw", symbol: withdraw[2]!, ...amountOf(withdraw[1]) }
   if (/^withdraw\b.{0,30}\b(?:from )?(?:earn|lend|savings)\b/i.test(text)) return { type: "action", product: "lend", kind: "withdraw", ...symbolOf(text) }
-  return howTo ? null : foreignActionAsk(raw)
+  return howTo ? null : foreignActionAsk(raw, unclear)
 }
 
 /**
@@ -198,16 +200,16 @@ export function actionAskInClauses(prompt: string): { ask: ActionAsk; clause: st
  */
 const FOREIGN_VERBS: ReadonlyArray<readonly [ForeignKind, RegExp]> = [
   ["swap", /intercambi|cambia|troca|trocar|échange|echange|convertir|converti|tausch|wechsel|ruil|wissel|takas|değiştir|tukar|обменя|поменя|بدّل|بدل|استبدل|स्वैप|बदल|兑换|兌換|换成|換成|スワップ|交換|스왑|교환|바꿔/iu],
-  ["repay", /devolver|pagar|reembols|rembours|zurückzahl|zuruckzahl|tilg|terugbetal|aflos|geri öde|öde|bayar|lunasi|погас|верн|سدد|سداد|चुका|还款|還款|偿还|償還|返済|返す|상환|갚/iu],
+  ["repay", /(?<!\p{L})zahl\p{L}*(?!\p{L}).*(?<!\p{L})zurück|devolver|pagar|reembols|rembours|zurückzahl|zuruckzahl|tilg|terugbetal|aflos|geri öde|öde|bayar|lunasi|погас|верн|سدد|سداد|चुका|还款|還款|偿还|償還|返済|返す|상환|갚/iu],
   ["borrow", /prestad|prestar|emprest|emprunt|leihen|leih|lenen|leen|ödünç|borç al|pinjam|займ|занять|одолж|кредит|в долг|اقترض|استلف|उधार|借|빌려|빌리|대출/iu],
   ["withdraw", /retirar|retira|sacar|saque|retirer|retire|abheb|auszahl|opnemen|haal|çek|tarik|вывест|вывод|снять|сними|اسحب|سحب|निकाल|取出|提取|提现|提現|引き出|出金|인출|출금|빼/iu],
-  ["deposit", /depositar|deposite|deposito|depósit|deponeren|ingresar|aportar|déposer|deposer|dépose|einzahl|hinterleg|storten|stort|yatır|setor|simpan|внест|внеси|депозит|положить|أودع|إيداع|ايداع|जमा|存入|存款|存|預け|入金|예치|입금|맡겨/iu],
+  ["deposit", /(?<!\p{L})deposita(?!\p{L})|(?<!\p{L})zahl\p{L}*(?!\p{L}).*(?<!\p{L})ein(?!\p{L})|depositar|deposite|deposito|depósit|deponeren|ingresar|aportar|déposer|deposer|dépose|einzahl|hinterleg|storten|stort|yatır|setor|simpan|внест|внеси|депозит|положить|أودع|إيداع|ايداع|जमा|存入|存款|存|預け|入金|예치|입금|맡겨/iu],
   ["stake", /stakear|staken|staking|застейк|стейк|स्टेक|质押|質押|ステーク|스테이킹/iu],
 ]
 // Every word above is another language's: an English sentence ("I deposited 100 USDC") never reads as a request here.
 type ForeignKind = "swap" | "repay" | "borrow" | "withdraw" | "deposit" | "stake"
 
-function foreignActionAsk(raw: string): ActionAsk | null {
+function foreignActionAsk(raw: string, unclear = false): ActionAsk | null {
   // Spaces between numbers, tickers and the scripts written without spaces, so "100USDC" and "借100USDC" read as words.
   const text = raw
     .toLowerCase()
@@ -218,22 +220,24 @@ function foreignActionAsk(raw: string): ActionAsk | null {
   const tokens = tokensNamed(text)
   const verbs = text.replace(ENGLISH_LOOKALIKES, " ")
   const kind = FOREIGN_VERBS.find(([, verb]) => verb.test(verbs))?.[0]
-  if (!kind || !amount || !plainAmount(amount) || tokens.length === 0) return null
-  const value = plainAmount(amount)!
+  // An amount that reads two ways ("1,234 ETH") is still a request: the card opens and asks how much.
+  const value = plainAmount(amount)
+  if (!kind || (!value && !unclear) || tokens.length === 0) return null
+  const amountPart = value ? { amount: value } : {}
   const symbol = tokens[0]!
   switch (kind) {
     case "swap":
-      return tokens.length >= 2 ? { type: "swap", from: tokens[0]!, to: tokens[1]!, amount: value } : null
+      return tokens.length >= 2 ? { type: "swap", from: tokens[0]!, to: tokens[1]!, ...amountPart } : null
     case "repay":
-      return { type: "action", product: "borrow", kind: "repay", named: tokens, symbol, amount: value }
+      return { type: "action", product: "borrow", kind: "repay", named: tokens, symbol, ...amountPart }
     case "borrow":
-      return { type: "action", product: "borrow", kind: "borrow", symbol, named: tokens, amount: value }
+      return { type: "action", product: "borrow", kind: "borrow", symbol, named: tokens, ...amountPart }
     case "withdraw":
-      return { type: "action", product: "lend", kind: "withdraw", symbol, amount: value }
+      return { type: "action", product: "lend", kind: "withdraw", symbol, ...amountPart }
     case "deposit":
-      return { type: "action", product: "lend", kind: "deposit", symbol, amount: value }
+      return { type: "action", product: "lend", kind: "deposit", symbol, ...amountPart }
     case "stake":
-      return { type: "action", product: "umbrella", kind: "stake", symbol, amount: value }
+      return { type: "action", product: "umbrella", kind: "stake", symbol, ...amountPart }
   }
 }
 
@@ -437,7 +441,7 @@ export function resolveActionAsk(ask: ActionAsk, snapshot: SandboxSnapshot | nul
         return {
           kind: "card",
           proposal: card({ product: "borrow", kind: "repay", marketId: owed.row.marketId, assetId: owed.debt.assetId ?? owed.debt.symbol.toLowerCase(), amount: ask.amount, label: owed.row.pair }),
-          shown: { cardShown: "Repay", token: owed.debt.symbol, debtUsd: owed.debt.usd, account: owed.row.pair, ...(ask.amount ? { amount: ask.amount } : { amount: "they enter it, or Max for all" }), ...choicesOf(ask.pick ? [] : debts.map(debtLabel)) },
+          shown: { cardShown: "Repay", token: owed.debt.symbol, ...owedInToken(snapshot, owed.debt.symbol, owed.debt.usd), debtUsd: owed.debt.usd, account: owed.row.pair, ...(ask.amount ? { amount: ask.amount } : { amount: "they enter it, or Max for all" }), ...choicesOf(ask.pick ? [] : debts.map(debtLabel)) },
           ...choicesOf(ask.pick ? [] : debts.map(debtLabel)),
         }
       }
@@ -505,13 +509,28 @@ export type ActionCardFacts = {
   avanaFeeRate?: string
   /** The Avana fee in dollars, when the dollar value of what it is charged on is known here. */
   avanaFeeUsd?: number
+  /** What a Loop card's fee is charged on, in words; the amount for every other card. */
+  feeBase?: "debt it adds" | "debt it repays"
   /** The LP the card pledges: an LP is pledged whole ("Borrow 100 USDC" pledged a $7,351 LP and the reply never said). */
   pledgesWholeLp?: { pair: string; valueUsd: number }
+  /** What a Loop card does to the loop, as the card reads it: the debt it adds or repays, and where that leaves it. */
+  loop?: {
+    leverage: number
+    equityUsd: number
+    debtAddedUsd?: number
+    debtRepaidUsd?: number
+    debtAfterUsd: number
+    debtToken?: string
+    healthFactorBefore?: number
+    healthFactorAfter?: number
+    /** The multiple asked is over the market's: the card stops at this one. */
+    cappedAtMax?: true
+  }
   /** What the card shows in place of its button ("Insufficient GHO"): it cannot run until that is fixed. */
   blockers: string[]
 }
 
-type CardLike = { type: "action" | "swap"; product?: string; kind?: string; assetId?: string; from?: string; amount?: string }
+type CardLike = { type: "action" | "swap"; product?: string; kind?: string; assetId?: string; from?: string; amount?: string; marketId?: string; leverage?: string }
 
 /** The Avana fee action of a card (webapp lib/fees/front-end-fee.ts feeActionForKind); none for a cooldown. */
 const FEE_ACTIONS_BY_CARD: Readonly<Record<string, FeeAction>> = {
@@ -544,8 +563,51 @@ const heldOf = (symbol: string, snapshot: SandboxSnapshot) =>
 function priceOf(symbol: string | undefined, snapshot: SandboxSnapshot | null): number | null {
   if (!symbol) return null
   if (DOLLAR_TOKENS.has(symbol)) return 1
-  const row = snapshot?.wallet.find((entry) => sameSymbol(entry.symbol, symbol) && entry.amount > 0 && entry.valueUsd > 0)
-  return row ? row.valueUsd / row.amount : null
+  return (snapshot && snapshotPriceUsd(snapshot, symbol)) ?? null
+}
+
+const twoDecimals = (value: number) => Math.round(value * 100) / 100
+
+/**
+ * What a Loop, Deleverage or Close card does, by the card's own arithmetic (webapp lib/sandbox-mode/loop-adapter.ts):
+ * the debt it leaves is the equity times one less than the multiple, and the Avana fee is charged on the debt added or
+ * repaid. The reply charged it on the dollars put in, and said nothing of the debt: "$0.80 fee" beside a card taking
+ * $11.46 on 11,457.94 GHO of new debt (24 Dec re-audit). Null when the multiple or the loop is not known here.
+ */
+function loopCardEffect(proposal: CardLike, snapshot: SandboxSnapshot | null, amountUsd: number | null): { loop: NonNullable<ActionCardFacts["loop"]>; basisUsd: number } | null {
+  if (!snapshot || !proposal.marketId || unread(snapshot, "loop")) return null
+  const held = snapshot.loops.find((row) => row.marketId === proposal.marketId && row.collateralUsd > 0)
+  const market = snapshot.markets?.find((row) => row.kind === "loop" && row.slug === proposal.marketId)
+  if (!held && proposal.kind !== "loop") return null
+  const collateralBefore = held?.collateralUsd ?? 0
+  const debtBefore = held?.debtUsd ?? 0
+  const equity = Math.max(0, collateralBefore - debtBefore) + (proposal.kind === "loop" ? (amountUsd ?? 0) : 0)
+  const asked = proposal.kind === "close" ? 1 : proposal.leverage ? Number(proposal.leverage) : held && proposal.kind === "loop" ? (held.leverage ?? collateralBefore / Math.max(1e-9, collateralBefore - debtBefore)) : null
+  if (!(equity > 0) || asked === null || !(asked >= 1)) return null
+  const max = market?.maxLeverage
+  const leverage = max ? Math.min(asked, max) : asked
+  // A Sandbox loop's swaps lose a little of what they borrow (webapp sandbox multiply-engine calculatePriceImpact), so
+  // the card's debt is a little under the plain figure: $1,593.62 on $800 at 3x, not $1,600.
+  const impact = snapshot.source === "wallet" || proposal.kind === "close" ? 0 : 0.001 + (leverage - 1) * 0.0005
+  const plainChange = equity * (leverage - 1) - debtBefore
+  const change = plainChange > 0 ? plainChange / (1 + impact * (leverage - 1)) : plainChange
+  const debtAfter = debtBefore + change
+  // The liquidation threshold: the market's, else the one the held loop's own health factor implies.
+  const threshold = market?.liquidationThresholdPct ? market.liquidationThresholdPct / 100 : held?.healthFactor && collateralBefore > 0 ? (held.healthFactor * debtBefore) / collateralBefore : null
+  const debtToken = held?.debtSymbol ?? pairSymbols(market?.name ?? "")[1]?.toUpperCase()
+  return {
+    basisUsd: Math.max(0, proposal.kind === "loop" ? change : -change),
+    loop: {
+      leverage: twoDecimals(leverage),
+      equityUsd: twoDecimals(equity),
+      ...(change > 0.005 ? { debtAddedUsd: twoDecimals(change) } : change < -0.005 ? { debtRepaidUsd: twoDecimals(-change) } : {}),
+      debtAfterUsd: twoDecimals(debtAfter),
+      ...(debtToken ? { debtToken } : {}),
+      ...(held?.healthFactor !== undefined ? { healthFactorBefore: twoDecimals(held.healthFactor) } : {}),
+      ...(threshold && debtAfter > 0 ? { healthFactorAfter: twoDecimals((equity * leverage * threshold) / debtAfter) } : {}),
+      ...(asked > leverage + 1e-9 ? { cappedAtMax: true as const } : {}),
+    },
+  }
 }
 
 /** The fee in dollars on a dollar amount, through the same quoteFee the card's fee row uses (rounded down). */
@@ -580,9 +642,12 @@ export function actionCardFacts(
   const amount = proposal.amount && Number(proposal.amount) > 0 ? Number(proposal.amount) : null
   if (lp && lp.valueUsd > 0) facts.pledgesWholeLp = { pair: lp.pair, valueUsd: Math.round(lp.valueUsd * 100) / 100 }
   if (action) {
-    // A Pledge card's amount is the LP's value; a Loop card's is the dollars it puts in.
+    const effect = proposal.product === "loop" ? loopCardEffect(proposal, snapshot, amount) : null
+    if (effect) facts.loop = effect.loop
+    if (proposal.product === "loop") facts.feeBase = proposal.kind === "loop" ? "debt it adds" : "debt it repays"
+    // A Pledge card's amount is the LP's value; a Loop card pays on the debt it adds or repays.
     const amountUsd =
-      amount == null ? null : action === "pledge" || proposal.product === "loop" ? amount : (priceOf(symbol, snapshot) ?? NaN) * amount
+      proposal.product === "loop" ? (effect?.basisUsd ?? null) : amount == null ? null : action === "pledge" ? amount : (priceOf(symbol, snapshot) ?? NaN) * amount
     const charged = amountUsd != null && Number.isFinite(amountUsd) ? feeUsd(rules, action, amountUsd) : null
     // "Borrow 100 USDC" on an LP not yet pledged pays the pledge's fee on the LP's value too: $7.35 + $0.10 (QA).
     const pledge = lp && action === "borrow" && lp.valueUsd > 0 ? feeUsd(rules, "pledge", lp.valueUsd) : null
@@ -598,20 +663,42 @@ export function actionCardFacts(
     if (held < amount)
       facts.blockers.push(`Insufficient ${symbol.toUpperCase()}: the wallet holds ${Math.floor(held * 100) / 100} ${symbol.toUpperCase()}, the card asks ${amount}`)
   }
+  // A Loop's collateral comes from the wallet too, in the pair's first token.
+  if (snapshot && proposal.product === "loop" && proposal.kind === "loop" && proposal.marketId && !unread(snapshot, "wallet")) {
+    const held = snapshot.loops.find((row) => row.marketId === proposal.marketId)
+    const collateral = pairSymbols(held?.pair ?? snapshot.markets?.find((row) => row.kind === "loop" && row.slug === proposal.marketId)?.name ?? "")[0]
+    if (collateral) {
+      const heldUsd = snapshot.wallet.filter((row) => sameSymbol(row.symbol, collateral)).reduce((sum, row) => sum + (Number.isFinite(row.valueUsd) ? row.valueUsd : 0), 0)
+      if (amount != null && heldUsd + 0.01 < amount)
+        facts.blockers.push(`Insufficient ${collateral.toUpperCase()}: the wallet holds $${heldUsd.toFixed(2)} of ${collateral.toUpperCase()}, the card puts in $${amount}`)
+      else if (amount == null && !held && heldUsd < 0.01) facts.blockers.push(`Insufficient ${collateral.toUpperCase()}: the wallet holds no ${collateral.toUpperCase()} to put in`)
+    }
+  }
   return facts
 }
 
 /** The sentences of a card's reply that state its fee, an LP pledged whole, its blockers and how it is confirmed. */
 export function actionCardGuidance(facts: ActionCardFacts, sandbox: boolean): string {
   const usd = (value: number) => `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  const feeBase = facts.feeBase ?? ""
   return [
     facts.pledgesWholeLp
       ? `Say that the card pledges their whole ${facts.pledgesWholeLp.pair} LP (${usd(facts.pledgesWholeLp.valueUsd)}) as collateral: an LP is pledged whole, never a part of it.`
       : "",
+    facts.loop
+      ? [
+          `It ends at ${facts.loop.leverage}x${facts.loop.cappedAtMax ? ", this market's highest, below what they asked: say so" : ""}, with about ${usd(facts.loop.debtAfterUsd)} of ${facts.loop.debtToken ? `${facts.loop.debtToken} ` : ""}debt in all`,
+          facts.loop.debtAddedUsd ? ` (${usd(facts.loop.debtAddedUsd)} of it new)` : facts.loop.debtRepaidUsd ? ` (${usd(facts.loop.debtRepaidUsd)} repaid)` : "",
+          facts.loop.healthFactorAfter
+            ? `, and a health factor of about ${facts.loop.healthFactorAfter}${facts.loop.healthFactorBefore ? ` (now ${facts.loop.healthFactorBefore})` : ""}`
+            : "",
+          ". Say these figures in one sentence, with \"about\".",
+        ].join("")
+      : "",
     facts.avanaFeeUsd != null
-      ? `Give the Avana fee: ${usd(facts.avanaFeeUsd)}${facts.avanaFeeRate ? ` (${facts.avanaFeeRate})` : ""}.`
+      ? `Give the Avana fee: ${facts.loop ? "about " : ""}${usd(facts.avanaFeeUsd)}${facts.avanaFeeRate ? ` (${facts.avanaFeeRate}${feeBase ? ` of the ${feeBase}` : ""})` : ""}.`
       : facts.avanaFeeRate
-        ? `Give the Avana fee's rate: ${facts.avanaFeeRate} of the amount, which the card shows in dollars.`
+        ? `Give the Avana fee's rate: ${facts.avanaFeeRate} of the ${feeBase || "amount"}, which the card shows in dollars.`
         : "",
     facts.blockers.length
       ? `The card cannot run yet (${facts.blockers.join("; ")}): say so plainly, in the card's words ("Insufficient …"), and what fixes it. Never say that a yes runs it.`

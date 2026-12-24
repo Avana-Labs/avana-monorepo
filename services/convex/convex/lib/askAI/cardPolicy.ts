@@ -24,8 +24,11 @@ export type PortfolioCardDecision = {
   show: boolean
 }
 
-/** What became of an answer's action card (askAI.recordProposalOutcome), kept with the answer's rich parts. */
-export type ProposalOutcome = { status: "running" | "done" | "cancelled"; at: number; label?: string }
+/**
+ * What became of an answer's action card (askAI.recordProposalOutcome), kept with the answer's rich parts. "pending" is
+ * a card waiting again: its yes could not run it, or it was opened again after a no.
+ */
+export type ProposalOutcome = { status: "running" | "done" | "cancelled" | "pending"; at: number; label?: string }
 
 /** A "yes" holds its card this long: a second device's "yes" meanwhile is refused, not run beside it. */
 export const PROPOSAL_RUN_HOLD_MS = 120_000
@@ -55,4 +58,79 @@ export function portfolioCardFor(question: string | undefined): PortfolioCardDec
     ANALYZE.test(text) ||
     ALL_POSITIONS.test(text)
   return { show }
+}
+
+/** An action card shown earlier in the chat, with what became of it. Nothing saved for it is "waiting": it never ran. */
+export type RecentCard = {
+  kind: "action" | "swap"
+  payload: Record<string, unknown>
+  status: "waiting" | "running" | "done" | "cancelled"
+  ageMs: number
+}
+
+/** The action cards of an answer's rich parts, with their saved outcomes, in the order shown. */
+export function cardsOfParts(parts: unknown, createdAt: number, now: number): RecentCard[] {
+  const record = (parts && typeof parts === "object" ? parts : {}) as {
+    financialResults?: unknown
+    proposalOutcomes?: Record<string, ProposalOutcome>
+  }
+  const entries = (Array.isArray(record.financialResults) ? record.financialResults : []) as Array<{ kind?: unknown; payload?: unknown }>
+  return entries
+    .filter((entry) => entry && typeof entry === "object" && (entry.kind === "action" || entry.kind === "swap"))
+    .flatMap((entry, index) => {
+      if (!entry.payload || typeof entry.payload !== "object") return []
+      const outcome = record.proposalOutcomes?.[String(index)]
+      const status = (): RecentCard["status"] => {
+        if (outcome?.status === "done" || outcome?.status === "cancelled") return outcome.status
+        // A run that never came back within its hold did not finish: the card is waiting again.
+        return outcome?.status === "running" && now - outcome.at < PROPOSAL_RUN_HOLD_MS ? "running" : "waiting"
+      }
+      return [{ kind: entry.kind as RecentCard["kind"], payload: entry.payload as Record<string, unknown>, status: status(), ageMs: Math.max(0, now - createdAt) }]
+    })
+}
+
+/**
+ * Whether a reply ends by asking something, which a "yes" then answers. The suggested next question on its last line
+ * ("→ What would my rate be?") is a button under the answer, not a question to the user.
+ */
+export function asksSomething(reply: string): boolean {
+  const body = `\n${reply}`.replace(/\n[ \t]*(?:\u2192|->)[^\n]*\s*$/, "")
+  return /[?\uff1f\u061f]\s*$/.test(body)
+}
+
+/** A yes this long after a card is still about it; later it is a new subject. */
+export const CARD_REPLY_MS = 30 * 60 * 1000
+
+/** A card in words, for the model: "borrow 100 USDC (USDC / DAI)". */
+export function cardInWords({ payload }: Pick<RecentCard, "payload">): string {
+  const text = (key: string) => (typeof payload[key] === "string" ? (payload[key] as string).slice(0, 60) : "")
+  const token = (key: string) => (text(key).split(/[:/_-]/).pop() ?? "").toUpperCase()
+  if (payload.type === "swap") return ["swap", text("amount"), token("from"), "to", token("to")].filter(Boolean).join(" ")
+  const pledges = text("product") === "borrow" && text("kind") === "supply"
+  const action = pledges ? "pledge" : text("product") === "umbrella" ? `Umbrella ${text("kind")}` : text("kind")
+  const amount = text("amount") ? (token("assetId") ? `${text("amount")} ${token("assetId")}` : `$${text("amount")}`) : token("assetId")
+  const leverage = text("leverage") ? `at ${text("leverage")}x` : ""
+  const where = text("label") ? `(${text("label")})` : ""
+  return [action, amount, leverage, where].filter(Boolean).join(" ")
+}
+
+const STATUS_WORDS: Record<RecentCard["status"], string> = {
+  waiting: "NOT run: it is still waiting, and nothing was sent",
+  running: "confirmed and running now, not finished",
+  done: "done: it ran",
+  cancelled: "dropped with a no: it did not run",
+}
+
+/**
+ * Said on every turn of a chat with action cards: what became of each. A follow-up question between a card and its
+ * "yes" ended the card's wait, and the reply said the action had run with nothing sent (24 Dec re-audit).
+ */
+export function cardOutcomesNote(cards: readonly RecentCard[]): string | undefined {
+  if (!cards.length) return undefined
+  const rows = cards.slice(0, 5).map((card) => `- ${cardInWords(card)}: ${STATUS_WORDS[card.status]}.`)
+  return [
+    "The action cards shown earlier in this chat, newest first, and what became of each (this is the truth, whatever earlier replies say):",
+    ...rows,
+    "Never say an action ran, was sent, confirmed or completed unless it is listed here as done.",
+  ].join("\n")
 }
