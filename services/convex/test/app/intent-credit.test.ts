@@ -8,6 +8,8 @@ import { avanaActionRouterAbi, avanaBorrowRouterAbi } from "@avana/protocol/abis
 import { convexTest } from "convex-test";
 import { type Abi, type AbiFunction, toFunctionSelector } from "viem";
 import { beforeEach, expect, test, vi } from "vitest";
+import { fixtureHubAsset } from "@avana/services-common/fixtures";
+import { TRANSFER_TOPIC } from "../../convex/lib/feePoints";
 import { internal } from "../../convex/_generated/api";
 import schema from "../../convex/schema";
 
@@ -74,4 +76,25 @@ test("another wallet's transaction and a reverted one earn nothing", async () =>
   const reverted = await submitted("swap");
   await reverted.t.action(internal.intents.track, { chainId: 1 });
   expect(await reverted.totals()).toBeNull();
+});
+
+// Anyone can send the fee wallet a token and name the transaction "borrow": only an action of the app earns points.
+test("a fee paid by an action of the app earns points, a bare transfer to the fee wallet earns none", async () => {
+  const FEE_WALLET = `0x${"f".repeat(40)}`;
+  const pad = (a: string) => `0x${"0".repeat(24)}${a.slice(2)}`;
+  const logs = [{ address: fixtureHubAsset.underlying, topics: [TRANSFER_TOPIC, pad(WALLET), pad(FEE_WALLET)], data: `0x${(12_500_000n).toString(16).padStart(64, "0")}` }];
+  const pointsFor = async (to: string) => {
+    rpc.getTransactionReceipt.mockResolvedValue({ status: "success", from: WALLET, to, blockNumber: 10n, blockHash: BLOCK, logs });
+    rpc.getTransaction.mockResolvedValue({ to, input: "0x" });
+    const { t } = await submitted("borrow");
+    await t.run(async (ctx) => {
+      const deployment = await ctx.db.query("deployments").first();
+      await ctx.db.patch(deployment!._id, { feeRecipient: FEE_WALLET });
+      await ctx.db.insert("hubAssets", { ...fixtureHubAsset, chainId: 1, slug: "usdc", updatedAt: 0, decimals: 6, priceUsd8: "100000000", lendReserves: [...fixtureHubAsset.lendReserves] });
+    });
+    await t.action(internal.intents.track, { chainId: 1 });
+    return (await t.run((ctx) => ctx.db.query("rewardTotals").collect())).reduce((sum, row) => sum + (row.feePoints ?? 0), 0);
+  };
+  expect(await pointsFor(BORROW)).toBe(12);
+  expect(await pointsFor(fixtureHubAsset.underlying)).toBe(0);
 });

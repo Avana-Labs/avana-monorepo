@@ -26,6 +26,16 @@ const selectorsOf = (abi: Abi, functions: readonly string[]) =>
 
 type Manifest = Pick<Doc<"deployments">, "chainId" | "nativeUsdFeed" | "external" | "routers">;
 
+/** Whether the transaction went to a contract the app sends actions to: a plain transfer to the fee wallet is no fee. */
+export function isAppCall(manifest: Manifest, to: string | null | undefined): boolean {
+  if (!to) return false;
+  const target = to.toLowerCase();
+  return (
+    [manifest.routers?.actionRouter, manifest.routers?.borrowRouter].some((router) => router?.toLowerCase() === target) ||
+    swapContracts(manifest.chainId, manifest.nativeUsdFeed, manifest.external ?? []).venues.some((venue) => venue.router.toLowerCase() === target)
+  );
+}
+
 /** Whether the call is the one the app sends for `kind` on this deployment. */
 export function isQuestCall(manifest: Manifest, kind: string, call: { to?: string | null; input: string }): boolean {
   const to = call.to?.toLowerCase();

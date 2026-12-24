@@ -16,7 +16,7 @@ import { INTENT_KINDS, type IntentState, type IntentStatus, isFinal, nextIntentS
 import { explorerLinks } from "./lib/explorer.ts";
 import { awardFeePoints, feeTransfers, type ReceiptLog } from "./lib/feePoints.ts";
 import { FEE_ACTIONS } from "./lib/fees.ts";
-import { isQuestCall } from "./lib/questCalls.ts";
+import { isAppCall, isQuestCall } from "./lib/questCalls.ts";
 import { QUEST_OF_INTENT_KIND, awardQuestForIntent } from "./lib/rewards.ts";
 import { intentNotice, notify } from "./lib/notifications.ts";
 import { rpcClient } from "./lib/rpc.ts";
@@ -59,6 +59,8 @@ const hasOpen = async (ctx: MutationCtx, chainId: number) =>
 const UNCHECKED_DELAY = 1;
 /** Leaves the node about 35 receipts a second at most, however long the backlog. */
 const BACKLOG_DELAY = 3;
+/** How long a hash without a receipt keeps the backlog's pace: a transaction that lands does so well inside it. */
+const UNSEEN_MS = 5 * 60 * 1_000;
 
 /** Schedules the chain's next run: after `delay` seconds, or the chain's polling interval. */
 async function scheduleRun(ctx: MutationCtx, chainId: number, row: Doc<"intentTrackers"> | null, delay = chainSchedule(chainId).intentSeconds) {
@@ -288,7 +290,9 @@ export const afterTrack = internalMutation({
     const next = await ctx.db.query("intents").withIndex("by_open", (q) => q.eq("chainId", chainId).eq("open", true)).first();
     // More open intents than a run holds: the next run follows soon while one has waited longer than the interval.
     const crowded = next !== null && (await ctx.db.query("intents").withIndex("by_open_wallet", (q) => q.eq("chainId", chainId).eq("open", true).eq("wallet", next.wallet)).take(TRACK_PER_WALLET)).length === TRACK_PER_WALLET;
-    const overdue = next !== null && full === true && next.checkedAt < Date.now() - chainSchedule(chainId).intentSeconds * 1_000;
+    // A hash the node has not seen for minutes is made up, or lost: it is still read, but never sets the pace.
+    const waiting = next !== null && (next.status !== "pending" || Date.now() - next.submittedAt < UNSEEN_MS);
+    const overdue = next !== null && full === true && waiting && next.checkedAt < Date.now() - chainSchedule(chainId).intentSeconds * 1_000;
     const delay = completed !== true || crowded ? undefined : next?.checkedAt === 0 ? UNCHECKED_DELAY : overdue ? BACKLOG_DELAY : undefined;
     if (next) await scheduleRun(ctx, chainId, row, delay);
     else await ctx.db.delete(row._id);
@@ -334,10 +338,12 @@ async function trackOnce(ctx: ActionCtx, chainId: number, intents: readonly Open
   const trackIntent = async (i: OpenIntent) => {
     let logs: readonly ReceiptLog[] = [];
     let sender: string | undefined;
+    let target: string | null = null;
     const receipt = await client.getTransactionReceipt({ hash: i.txHash as `0x${string}` }).then(
       (r) => {
         logs = r.logs;
         sender = r.from.toLowerCase();
+        target = r.to;
         return { success: r.status === "success", blockNumber: r.blockNumber.toString(), blockHash: r.blockHash.toLowerCase() };
       },
       () => null,
@@ -368,8 +374,10 @@ async function trackOnce(ctx: ActionCtx, chainId: number, intents: readonly Open
         console.error(`quest ${chainId} ${i.txHash}: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
-    // Its fee transfer earns points. A failure here never stops tracking.
-    if (credit && (FEE_ACTIONS as readonly string[]).includes(i.kind)) {
+    // Its fee transfer earns points, when an action of the app paid it: anyone can send the fee wallet a token. A smart
+    // wallet's bundler calls a contract of its own, and its finalized protocol event vouches (`indexed`). A failure here
+    // never stops tracking.
+    if (credit && deployment && (sender === i.wallet ? isAppCall(deployment, target) : indexed) && (FEE_ACTIONS as readonly string[]).includes(i.kind)) {
       try {
         const transfers = feeRecipient ? feeTransfers(logs, i.wallet, feeRecipient) : [];
         if (transfers.length > 0) await ctx.runMutation(internal.intents.awardFee, { wallet: i.wallet, chainId, txHash: i.txHash, transfers });

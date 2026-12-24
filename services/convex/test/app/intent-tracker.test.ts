@@ -99,7 +99,7 @@ describe("intent tracker", () => {
     const { t, seed, tracker } = setup()
     await seed(true)
     await t.run(async (ctx) => {
-      for (const i of await ctx.db.query("intents").collect()) await ctx.db.patch(i._id, { checkedAt: Date.now() - 60_000 })
+      for (const i of await ctx.db.query("intents").collect()) await ctx.db.patch(i._id, { checkedAt: Date.now() - 60_000, submittedAt: Date.now() - 60_000 })
     })
     await t.mutation(internal.intents.wake, {})
     const nextRunIn = async (full: boolean) => {
@@ -110,6 +110,11 @@ describe("intent tracker", () => {
     }
     expect(await nextRunIn(true)).toBe(3)
     expect(await nextRunIn(false)).toBe(12)
+    // A hash the node never showed for minutes is made up: many wallets' worth of them no longer sets the pace.
+    await t.run(async (ctx) => {
+      for (const i of await ctx.db.query("intents").collect()) await ctx.db.patch(i._id, { checkedAt: Date.now() - 60_000, submittedAt: Date.now() - 6 * 60_000 })
+    })
+    expect(await nextRunIn(true)).toBe(12)
   })
 
   test("a wallet with a pile of made-up hashes never makes the tracker hurry", async () => {
