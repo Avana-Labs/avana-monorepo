@@ -198,6 +198,108 @@ const PHRASES: Record<string, Phrases> = {
   },
 }
 
+/**
+ * "Forget it, I won't borrow", "算了，不借了", "ya no quiero depositar": a no that names what they will not do. Each
+ * `not` with each `act` is a no; with a word that itself drops something ("I won't cancel") it answers nothing.
+ */
+const REFUSALS: Record<string, { not: string[]; act: string[]; drop: string[]; whole?: string[] }> = {
+  en: {
+    not: ["i won't", "i wont", "won't", "wont", "i will not", "will not", "i'm not going to", "i am not going to", "not going to", "i'm not gonna", "not gonna", "i don't want to", "i dont want to", "i do not want to", "don't want to", "dont want to", "i no longer want to", "no longer want to", "i don't wanna", "i'd rather not", "i'd prefer not to", "i don't", "i do not", "don't", "do not"],
+    act: [...EN_ACTIONS, "do it", "do that", "do this", "go ahead", "proceed", "confirm", "sell", "buy", "convert"],
+    drop: ["cancel", "stop", "forget", "drop", "skip", "abort", "leave", "cancel it", "stop it", "forget it", "drop it", "skip it", "leave it"],
+    whole: ["i'm not borrowing", "i'm not depositing", "i'm not swapping", "i'm not staking", "i'm not withdrawing", "i'm not repaying", "i'm not doing it", "not borrowing", "not depositing", "not swapping", "not staking", "not withdrawing", "not repaying", "not doing it", "i won't", "i wont", "i will not", "i'm not going to"],
+  },
+  zh: {
+    not: ["不", "不想", "不想再", "不要", "我不", "我不想", "不打算", "先不", "暂时不", "不再", "不会"],
+    act: ["借", "借款", "借钱", "借錢", "存", "存款", "存钱", "存入", "还", "還", "还款", "还钱", "取", "取款", "取出", "提取", "提现", "换", "換", "兑换", "兌換", "交换", "质押", "質押", "抵押", "解押", "循环", "循環", "做", "弄", "搞", "买", "買", "卖", "賣", "操作"],
+    drop: ["取消", "停", "停止", "算了", "放弃"],
+  },
+  es: {
+    not: ["no voy a", "ya no voy a", "no quiero", "ya no quiero", "no deseo", "prefiero no", "mejor no"],
+    act: ["pedir prestado", "pedirlo prestado", "pedir el préstamo", "tomar prestado", "tomar el préstamo", "depositar", "depositarlo", "retirar", "retirarlo", "pagar", "pagarlo", "devolver", "devolverlo", "cambiar", "cambiarlo", "intercambiar", "vender", "comprar", "hacerlo", "hacer nada", "hacer eso", "confirmar", "seguir", "continuar"],
+    drop: ["cancelar", "cancelarlo", "parar", "dejarlo"],
+    whole: ["no pido prestado", "ya no pido prestado", "no deposito", "ya no deposito", "no retiro", "ya no retiro", "no lo hago", "ya no lo hago"],
+  },
+  ar: {
+    not: ["لن", "لا أريد أن", "لا اريد ان", "لم أعد أريد أن"],
+    act: ["أقترض", "اقترض", "أودع", "اودع", "أسحب", "اسحب", "أسدد", "اسدد", "أبدل", "ابدل", "أفعل", "أفعل ذلك", "أفعلها"],
+    drop: ["ألغي", "الغي", "أتوقف"],
+    whole: ["لا أريد الاقتراض", "لا اريد الاقتراض", "لا أريد الإيداع", "لا أريد السحب", "لا أريد السداد", "لا أريد التبديل"],
+  },
+  de: {
+    not: ["ich will nicht", "ich möchte nicht", "will nicht", "möchte nicht", "ich will nicht mehr", "ich möchte nicht mehr", "will nicht mehr", "ich werde nicht"],
+    act: ["leihen", "ausleihen", "einzahlen", "abheben", "auszahlen", "zurückzahlen", "tauschen", "staken", "verkaufen", "kaufen", "machen", "bestätigen", "weitermachen"],
+    drop: ["abbrechen", "stoppen", "aufhören"],
+    whole: ["ich leihe nicht", "ich leihe nichts", "ich leihe doch nicht", "ich zahle nicht ein", "ich zahle nichts ein", "ich tausche nicht", "ich mache es nicht", "ich mach es nicht", "ich mache das nicht"],
+  },
+  hi: {
+    not: [],
+    act: [],
+    drop: [],
+    whole: ["उधार नहीं लूंगा", "उधार नहीं लूँगा", "उधार नहीं लूंगी", "उधार नहीं लूँगी", "उधार नहीं लेना", "उधार नहीं लेना है", "उधार नहीं चाहिए", "जमा नहीं करूंगा", "जमा नहीं करूँगा", "जमा नहीं करूंगी", "जमा नहीं करना", "जमा नहीं करना है", "नहीं करना", "नहीं करना है", "नहीं करूंगा", "नहीं करूँगा", "नहीं करूंगी", "निकालना नहीं है", "नहीं निकालना", "मुझे नहीं करना", "मुझे उधार नहीं लेना", "मुझे उधार नहीं चाहिए", "मैं उधार नहीं लूंगा", "मैं उधार नहीं लूंगी"],
+  },
+  tr: {
+    not: [],
+    act: [],
+    drop: [],
+    whole: ["borç almayacağım", "ödünç almayacağım", "almayacağım", "yatırmayacağım", "çekmeyeceğim", "ödemeyeceğim", "değiştirmeyeceğim", "takas etmeyeceğim", "stake etmeyeceğim", "yapmayacağım", "borç almak istemiyorum", "ödünç almak istemiyorum", "yatırmak istemiyorum", "çekmek istemiyorum", "ödemek istemiyorum", "değiştirmek istemiyorum", "takas etmek istemiyorum", "yapmak istemiyorum", "artık istemiyorum"],
+  },
+  nl: {
+    not: ["ik wil niet", "ik wil niet meer", "wil niet", "wil niet meer", "ik ga niet", "ik ga toch niet"],
+    act: ["lenen", "storten", "opnemen", "terugbetalen", "aflossen", "ruilen", "wisselen", "staken", "verkopen", "kopen", "doen", "doorgaan", "bevestigen"],
+    drop: ["annuleren", "stoppen"],
+    whole: ["ik leen niet", "ik leen niets", "ik leen toch niet", "ik stort niet", "ik stort niets", "ik doe het niet", "ik doe het toch niet"],
+  },
+  fr: {
+    not: ["je ne veux pas", "je ne veux plus", "je veux pas", "je veux plus", "je ne vais pas", "je ne vais plus", "je vais pas"],
+    act: ["emprunter", "déposer", "deposer", "retirer", "rembourser", "échanger", "convertir", "staker", "vendre", "acheter", "le faire", "faire ça", "confirmer", "continuer"],
+    drop: ["annuler", "arrêter"],
+    whole: ["je n'emprunte pas", "je n'emprunte plus", "j'emprunte pas", "j'emprunte plus", "je ne dépose pas", "je ne dépose plus", "je ne retire pas", "je ne retire plus", "je ne le fais pas", "je ne le fais plus"],
+  },
+  id: {
+    not: ["tidak mau", "nggak mau", "gak mau", "saya tidak mau", "tidak jadi", "nggak jadi", "gak jadi", "saya tidak jadi", "tidak akan", "saya tidak akan"],
+    act: ["pinjam", "meminjam", "setor", "menyetor", "deposit", "tarik", "menarik", "bayar", "membayar", "tukar", "menukar", "swap", "staking", "melakukannya"],
+    drop: ["batal", "batalkan", "membatalkan", "berhenti"],
+  },
+  ja: {
+    not: [],
+    act: [],
+    drop: [],
+    whole: ["借りない", "借りません", "借りないで", "借りないことにする", "借りないことにします", "借りたくない", "借りたくないです", "借りるのをやめる", "借りるのはやめる", "借りるのはやめます", "預けない", "預けません", "預けたくない", "預けるのはやめる", "引き出さない", "引き出しません", "返済しない", "返済しません", "交換しない", "交換しません", "スワップしない", "スワップしません", "ステークしない", "ステークしません", "しない", "しません", "やりません", "やりたくない"],
+  },
+  ko: {
+    not: ["안"],
+    act: ["빌릴래", "빌릴래요", "빌려", "빌려요", "빌릴게", "빌릴게요", "예치할래", "예치할래요", "예치할게", "예치할게요", "입금할래", "출금할래", "갚을래", "교환할래", "스왑할래", "스테이킹할래", "할게", "할게요", "할래", "할래요"],
+    drop: ["취소할래", "취소할게", "멈출래"],
+    whole: ["빌리지 않을래", "빌리지 않을래요", "빌리지 않을게요", "빌리지 않겠습니다", "빌리고 싶지 않아", "빌리고 싶지 않아요", "예치하지 않을래", "예치하지 않을래요", "예치하지 않겠습니다", "하지 않을래", "하지 않을래요", "하지 않겠습니다", "하고 싶지 않아", "하고 싶지 않아요"],
+  },
+  pt: {
+    not: ["não vou", "nao vou", "não vou mais", "já não vou", "não quero", "nao quero", "não quero mais", "já não quero", "prefiro não"],
+    act: ["pegar emprestado", "pedir emprestado", "tomar emprestado", "emprestar", "depositar", "sacar", "retirar", "pagar", "trocar", "vender", "comprar", "fazer isso", "fazer", "confirmar", "continuar"],
+    drop: ["cancelar", "parar"],
+    whole: ["não deposito", "não deposito mais", "não pego emprestado", "não faço isso", "não faço mais"],
+  },
+  ru: {
+    not: ["не буду", "я не буду", "не хочу", "я не хочу", "больше не хочу", "уже не хочу", "не стану"],
+    act: ["занимать", "брать", "брать в долг", "брать кредит", "брать заём", "брать займ", "вносить", "депонировать", "класть", "выводить", "снимать", "погашать", "возвращать", "менять", "обменивать", "продавать", "покупать", "стейкать", "делать это", "делать", "этого делать", "подтверждать"],
+    drop: ["отменять", "отменить", "останавливаться"],
+  },
+}
+for (const [base, { not, act, drop, whole = [] }] of Object.entries(REFUSALS)) {
+  const phrases = PHRASES[base]!
+  const gap = base === "zh" ? "" : " "
+  const each = (words: string[]) => not.flatMap((no) => words.map((word) => `${no}${gap}${word}`))
+  const refusals = [...each(act), ...whole]
+  // "不借了吧", "不借啦": Chinese closes such a no with a small word that alone would make a yes sound unsure.
+  phrases.no.push(...refusals, ...(base === "zh" ? refusals.flatMap((words) => ["吧", "啦", "了吧", "了啦"].map((end) => `${words}${end}`)) : []))
+  phrases.neither = [...(phrases.neither ?? []), ...each(drop)]
+}
+PHRASES.zh!.no.push("算了吧")
+// "I won't cancel", where the refusal comes last.
+PHRASES.ja!.neither!.push("キャンセルしない", "キャンセルしません", "やめない", "やめません", "止めない", "中止しない", "中止しません")
+PHRASES.ko!.neither!.push("취소 안 할래", "취소 안 할래요", "취소 안 할게", "취소 안 할게요", "취소하지 않을래", "취소하지 않을래요", "취소하지 않을게요", "취소하지 않겠습니다")
+PHRASES.hi!.neither!.push("रद्द नहीं करना", "रद्द नहीं करना है", "रद्द नहीं करूंगा", "रद्द नहीं करूँगा", "रद्द नहीं करूंगी")
+
 type Kind = keyof Phrases
 type Entry = { text: string; kind: Kind }
 

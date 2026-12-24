@@ -139,7 +139,7 @@ describe("the reply states the Avana fee, an LP pledged whole, and what blocks t
     expect(actionCardGuidance(facts, true)).toMatch(/say or type yes and it runs/)
     expect(actionCardGuidance(facts, true)).not.toMatch(/their wallet asks/)
     expect(actionCardGuidance(facts, true)).toMatch(/never mention a wallet/)
-    expect(actionCardGuidance(facts, false)).toMatch(/their wallet asks them to confirm/)
+    expect(actionCardGuidance(facts, false)).toMatch(/your wallet asks you to confirm/)
   })
 
   it("a cooldown pays no fee", () => {

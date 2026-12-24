@@ -97,7 +97,17 @@ export function sandboxCheckin(input: z.infer<typeof checkinInput>, position?: W
     checkin: { kind: input.kind, ...(symbol ? { symbol } : {}), direction: input.direction, threshold: input.threshold, ...(position ? { position } : {}) },
     description: `${what} ${input.direction} ${value}`,
     note: "Set in this Sandbox: the alert shows in the bell, and the check-in is listed under Check-ins in the sidebar.",
+    say: CHECKIN_SET,
   }
+}
+
+const CHECKIN_SET = "The check-in IS set. Confirm it in one sentence, with what it watches. Never say it could not be set."
+
+/** The same check-in already on: asked for twice, it was added twice and alerted twice. A paused one does not count. */
+export function sameActiveCheckin(description: string, rows: ReadonlyArray<{ description: string; paused: boolean }>) {
+  return rows.some((row) => !row.paused && row.description === description)
+    ? { ok: true as const, alreadySet: true as const, description, say: "This check-in was already on, so nothing was added. Say in one sentence that it is already set, with what it watches." }
+    : null
 }
 
 export function createAskAIActionTools(turnId: Id<"askAITurns">) {
@@ -126,10 +136,17 @@ export function createAskAIActionTools(turnId: Id<"askAITurns">) {
         const watched = watchedPosition(input, owner.positions)
         if (watched?.refused) return watched.refused
         const position = watched?.position
-        if (owner.sandbox) return sandboxCheckin(input, position)
+        if (owner.sandbox) {
+          const made = sandboxCheckin(input, position)
+          return (made.ok && sameActiveCheckin(made.description, owner.checkins)) || made
+        }
         if (!owner.wallet) return { walletRequired: true, message: "Connect a wallet to set check-ins." }
         const { position: _named, ...watch } = input
-        return ctx.runMutation(internal.askAICheckins.createForWallet, { wallet: owner.wallet, turnId, ...watch, ...(position ? { position } : {}) })
+        const asked = sandboxCheckin(input, position)
+        const already = asked.ok && sameActiveCheckin(asked.description, await ctx.runQuery(internal.askAICheckins.listForWallet, { wallet: owner.wallet }))
+        if (already) return already
+        const made = await ctx.runMutation(internal.askAICheckins.createForWallet, { wallet: owner.wallet, turnId, ...watch, ...(position ? { position } : {}) })
+        return made.ok ? { ...made, say: CHECKIN_SET } : made
       },
     }),
     list_checkins: createTool({

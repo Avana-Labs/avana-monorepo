@@ -4,7 +4,7 @@ import { convexTest } from "convex-test"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { internal } from "../../convex/_generated/api"
 import schema from "../../convex/schema"
-import { sandboxCheckin, watchedPosition } from "../../convex/lib/askAI/actionTools"
+import { sameActiveCheckin, sandboxCheckin, watchedPosition } from "../../convex/lib/askAI/actionTools"
 import { ammProtocolOf } from "../../convex/ingest/apply"
 import { watchablePositions, type SandboxSnapshot } from "../../convex/lib/askAI/sandboxSnapshot"
 import { fixtureMarkets } from "@avana/services-common/fixtures"
@@ -168,5 +168,17 @@ describe("Ask AI check-ins in the Sandbox", () => {
     })
     expect(sandboxCheckin({ kind: "price", direction: "above", threshold: 1 })).toMatchObject({ ok: false })
     expect(sandboxCheckin({ kind: "health", direction: "below", threshold: 1.5 })).toMatchObject({ ok: true, description: "Lowest health factor of all positions below 1.5" })
+  })
+
+  test("the result tells the reply that it is set, and the same one is never added twice", () => {
+    const made = sandboxCheckin({ kind: "price", symbol: "ETH", direction: "below", threshold: 1400 })
+    expect(made).toMatchObject({ ok: true, say: expect.stringContaining("IS set") })
+    const row = { description: "ETH price below $1400", paused: false }
+    const again = sameActiveCheckin("ETH price below $1400", [row])
+    expect(again).toMatchObject({ ok: true, alreadySet: true })
+    // No `checkin` for the Sandbox tab to add.
+    expect(again).not.toHaveProperty("checkin")
+    expect(sameActiveCheckin("ETH price below $1400", [{ ...row, paused: true }])).toBeNull()
+    expect(sameActiveCheckin("ETH price below $1300", [row])).toBeNull()
   })
 })

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { actionAskFromPrompt } from "../../convex/lib/askAI/actionIntent"
+import { actionAskFromPrompt, amendedCard } from "../../convex/lib/askAI/actionIntent"
 import { isLoopRequest, routeAskAITurn } from "../../convex/lib/askAI/domainGate"
-import { amendedCard } from "../../convex/lib/askAI/cardPolicy"
 import { loopProposal } from "../../convex/lib/askAI/pledge"
 import { sandboxMarkets, type SandboxSnapshot } from "../../convex/lib/askAI/sandboxSnapshot"
 
@@ -51,7 +50,7 @@ describe("a market question gets the table it asks about", () => {
   const kinds = (prompt: string) => [...new Set(sandboxMarkets(shot, prompt)!.markets.map((row) => row.kind))]
   it.each([["Quel est le taux d'emprunt USDC ?", "borrow"], ["USDC的借款利率是多少？", "borrow"], ["ما معدل الاقتراض USDC", "borrow"], ["¿Cuánto paga un depósito de USDC?", "earn"], ["USDC存款利率", "earn"]])("%s", (prompt, kind) => expect(kinds(prompt)).toEqual([kind]))
   it("says how many there are, and lists all when asked", () => {
-    expect(sandboxMarkets(shot, "which deposit pays best")!.note).toContain("12 Earn")
+    expect(String(sandboxMarkets(shot, "which deposit pays best")!.note)).toContain("12 Earn")
     expect(sandboxMarkets(shot, "how many assets are in Earn")!.markets.filter((row) => row.kind === "earn")).toHaveLength(12)
   })
 })

@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-import { withPlainAmounts } from "./amounts"
-import { ASK_AI_PRICE_SYMBOLS } from "./symbols"
 
 /**
  * When Ask AI shows the portfolio table under an answer.
@@ -77,26 +75,6 @@ export type RecentCard = {
   ran?: string
   /** The Avana fee its receipt states. */
   fee?: string
-}
-
-/**
- * "Yes, but make it 5", "no, I meant 5 USDC", "mejor 5", "改成5": the last card with the new amount (or multiple, on a
- * loop). Read by its figure, so it holds in every language: one figure in a few words, no question, no other token.
- * Null when it says anything else ("Can't change the amount from here" was the answer, 24 Dec).
- */
-export function amendedCard(payload: Record<string, unknown>, message: string): Record<string, unknown> | null {
-  if (/[?？؟]/.test(message)) return null
-  const { text, unclear } = withPlainAmounts(message)
-  const words = text.trim().split(/\s+/)
-  const figures = [...text.matchAll(/(?<![\p{Script=Latin}\d.])(\d+(?:\.\d+)?)\s*(%|x(?![a-z]))?/giu)]
-  if (unclear || words.length > 9 || figures.length !== 1 || !(Number(figures[0]![1]) > 0) || figures[0]![2] === "%") return null
-  const tokens = text.toLowerCase().split(/[^a-z0-9.]+/).filter((word) => ASK_AI_PRICE_SYMBOLS.has(word))
-  const own = [payload.assetId, payload.from].flatMap((value) => (typeof value === "string" ? [value.toLowerCase()] : []))
-  if (payload.product === "loop" ? tokens.some((token) => !/^(?:usdc|usdt|gho|dai|usds)$/.test(token)) : tokens.some((token) => !own.includes(token))) return null
-  // An LP is pledged whole, and a close or a claim has no amount.
-  if (payload.kind === "close" || payload.kind === "claim" || payload.kind === "supply") return null
-  if (figures[0]![2]) return payload.product === "loop" ? { ...payload, leverage: figures[0]![1]! } : null
-  return { ...payload, amount: figures[0]![1]! }
 }
 
 /** The action cards of an answer's rich parts, with their saved outcomes, in the order shown. */

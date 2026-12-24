@@ -21,6 +21,10 @@ export type ActionAsk = (
 ) & {
   /** The choice the asker picked in their reply to "which one?" (one of the card's `choices`): it opens on that one. */
   pick?: string
+  /** The LP they wrote as a pair ("against my BRETT/WETH"), in lower case: no other LP takes its place. */
+  lp?: string[]
+  /** A part of what the action uses ("half my debt" is 0.5, "all" is 1), filled from the wallet's own figures. */
+  share?: number
 }
 
 /** Kinds that act on something the wallet already holds: the route also reads the portfolio when no card is found here. */
@@ -110,12 +114,140 @@ const FOREIGN_CAN_YOU =
 const ENGLISH_LOOKALIKES =
   /\b(?:deposit(?:ed|ing|s|or|ors)?|retir(?:ed|es|ing|ement)|(?<!\b(?:haz|haga|hacer|faça|faz|fazer|fais|faire du) )staking|staked|convert(?:ed|ing|ible|s)|distort\w*)\b/gi
 
+/** "…, no wait, I said repay 100 GHO": what comes after the last of these replaces what came before. */
+const CORRECTION =
+  /(?:^|[\s,.;!\u2013\u2014-])(?:(?:oh |ah )?no[,.!]?\s+(?:wait|sorry)|(?:oh |ah )?wait[,.!]?\s+no|scratch that|(?:sorry[,.]?\s+|no[,.]?\s+)?i (?:said|meant|mean)|correction)(?![\p{L}'\u2019])[\s,.:;!\u2013\u2014-]*(?:(?:i (?:said|meant|mean)|make (?:it|that)|sorry|actually)(?![\p{L}'\u2019])[\s,.:;!-]*)*/giu
+
+/** The request as its writer last put it, and what they took back. Null when nothing was corrected. */
+export function correctedRequest(prompt: string): { before: string; after: string } | null {
+  const last = [...prompt.matchAll(CORRECTION)].at(-1)
+  if (!last) return null
+  const before = prompt.slice(0, last.index).trim()
+  const after = prompt.slice(last.index + last[0].length).trim()
+  return after ? { before, after } : null
+}
+
+/** A part of a balance or a debt, as a request writes it after its verb. */
+const SHARE_WORDS: ReadonlyArray<readonly [RegExp, number]> = [
+  [/^(?:three[- ]quarters|3\/4)\b/i, 0.75],
+  [/^(?:two[- ]thirds|2\/3)\b/i, 2 / 3],
+  [/^(?:a |one )?(?:quarter|fourth)\b|^1\/4\b/i, 0.25],
+  [/^(?:a |one )?third\b|^1\/3\b/i, 1 / 3],
+  [/^(?:a |one )?half\b|^1\/2\b/i, 0.5],
+  [/^(?:all|max|everything)\b/i, 1],
+]
+const SHARE_AT = /(?<![\p{L}\d.])(?:(?:three[- ]quarters|two[- ]thirds|(?:a |one )?(?:quarter|fourth|third|half)|all|max|everything)(?!\p{L})|[123]\/[234](?!\d)|\d+(?:\.\d+)?\s*(?:%|percent\b|per cent\b))/iu
+const SHARE_AFTER_VERB = new RegExp(String.raw`^((?:repay|pay (?:back|off|down)|clear|settle|swap|trade|convert|exchange|sell|deposit|supply|lend(?: out)?|put|add|park|withdraw|take out|pull out|stake|unstake)\s+)(${SHARE_AT.source})`, "iu")
+
+/** The first part a text names, 0 to 1 ("half", "a third of it", "25%"), or null. */
+export function shareNamed(text: string): number | null {
+  const words = SHARE_AT.exec(text)?.[0]
+  if (!words) return null
+  const percent = /^(\d+(?:\.\d+)?)\s*(?:%|per)/i.exec(words)
+  const share = percent ? Number(percent[1]) / 100 : SHARE_WORDS.find(([pattern]) => pattern.test(words))?.[1]
+  return share && share > 0 && share <= 1 ? share : null
+}
+
+/** The LP a request writes as a pair: "BRETT/WETH", "cbBTC / WETH". Its tokens need not be ones the prices know. */
+export function pairWritten(text: string): string[] | undefined {
+  const found = /(?<![\p{L}\d./])([a-z][a-z0-9.]{1,11})\s?\/\s?([a-z][a-z0-9.]{1,11})(?![\p{Script=Latin}\d/])/iu.exec(text)
+  if (!found) return undefined
+  const pair = [found[1]!, found[2]!].map((symbol) => symbol.toLowerCase().replace(/\.$/, ""))
+  return pair.some((symbol) => isToken(symbol)) ? pair : undefined
+}
+
+const takesAmount = (ask: ActionAsk) =>
+  ask.type === "swap" || ask.product === "lend" || (ask.product === "borrow" && ask.kind === "repay") || (ask.product === "umbrella" && (ask.kind === "stake" || ask.kind === "unstake"))
+
 export function actionAskFromPrompt(prompt: string): ActionAsk | null {
+  const corrected = correctedRequest(prompt)
+  if (corrected) {
+    const ask = actionAskFromPrompt(corrected.after)
+    const before = corrected.before ? actionAskFromPrompt(corrected.before) : null
+    if (!ask) {
+      // "Borrow 100 GHO, no wait, 50": the same request with the new figure. Anything else is not guessed at.
+      const figure = new RegExp(`^${AMOUNT}(?:\\s+${TOKEN})?[.!]*$`, "i").exec(withPlainAmounts(corrected.after).text)
+      const amount = plainAmount(figure?.[1])
+      if (!before || !amount || withPlainAmounts(corrected.after).unclear || (figure?.[2] && !isToken(figure[2].toLowerCase()))) return null
+      const { share: _share, ...rest } = before
+      const symbol = figure?.[2]?.toLowerCase()
+      if (rest.type === "swap") return symbol && symbol !== rest.from ? null : { ...rest, amount }
+      if (rest.product === "loop" || rest.kind === "remove" || rest.kind === "claim" || rest.kind === "cooldown") return null
+      return { ...rest, amount, ...(symbol ? { symbol } : {}) } as ActionAsk
+    }
+    // The LP named before the correction is still the one they mean, for a loan on the same account.
+    const lp = pairWritten(corrected.before)
+    return ask.type === "action" && ask.product === "borrow" && !ask.lp && lp ? { ...ask, lp } : ask
+  }
+  const opening = prompt.trim().replace(OPENING, "")
+  const part = SHARE_AFTER_VERB.exec(opening)
+  const share = part ? shareNamed(part[2]!) : null
+  // Read as "half", which every request pattern knows; the part itself is kept beside it.
+  const ask = readActionAsk(share && share < 1 ? opening.replace(SHARE_AFTER_VERB, "$1half") : prompt)
+  if (!ask) return null
+  const lp = ask.type === "action" && ask.product === "borrow" ? pairWritten(prompt) : undefined
+  return {
+    ...ask,
+    ...(share && takesAmount(ask) && !("amount" in ask && ask.amount) ? { share } : {}),
+    ...(lp ? { lp } : {}),
+  }
+}
+
+const REFERS = String.raw`(?:it|that|this|them|those|that amount|the same(?: amount)?)`
+/**
+ * "Ok do it, deposit half of that": a request on something said before. The amount and token are the last ones the chat
+ * named (`earlier`, newest first); a deposit with nothing to go on opens an empty card that asks.
+ */
+export function referredAsk(message: string, earlier: readonly string[]): ActionAsk | null {
+  const text = message
+    .trim()
+    .replace(OPENING, "")
+    .replace(/^(?:yes|yeah|ok(?:ay)?|sure|do it|go ahead)[\s,.!:;-]+/i, "")
+    .replace(OPENING, "")
+    .replace(/[\s.!]+$/, "")
+  const found = new RegExp(
+    String.raw`^(deposit|supply|lend|repay|withdraw|stake|unstake|borrow)\s+(?:(${SHARE_AT.source})(?:\s+of)?\s+)?${REFERS}(?:\s+(?:in(?:to)?|to|on|from)\s+(?:my\s+)?(?:avana\s+)?(?:earn|lend|umbrella|borrow)(?:\s+(?:for me|please|now))?|\s+(?:for me|please|now))?$`,
+    "iu",
+  ).exec(text)
+  if (!found) return null
+  const share = found[2] ? shareNamed(found[2]) : 1
+  const verb = found[1]!.toLowerCase()
+  if (!share) return null
+  for (const said of earlier) {
+    const { text: figures, unclear } = withPlainAmounts(said)
+    if (unclear) continue
+    const amounts = [...figures.matchAll(/(?<![\p{L}\d.,])\$?(\d[\d,]*(?:\.\d+)?k?)\s*([a-z][a-z0-9.]{1,9})\b/giu)]
+      .map((hit) => ({ amount: plainAmount(hit[1]), symbol: hit[2]!.toLowerCase().replace(/\.$/, "") }))
+      .filter((hit): hit is { amount: string; symbol: string } => Boolean(hit.amount) && isToken(hit.symbol))
+    const different = new Map(amounts.map((hit) => [`${hit.amount} ${hit.symbol}`, hit]))
+    if (different.size > 1) break
+    const only = [...different.values()][0]
+    if (only) return actionAskFromPrompt(`${verb} ${decimals(Number(only.amount) * share)} ${only.symbol}`)
+  }
+  return verb === "deposit" || verb === "supply" || verb === "lend" ? { type: "action", product: "lend", kind: "deposit" } : null
+}
+
+/** An ask in the words the router reads, so a turn that found it from the chat takes the same route as one that says it. */
+export function askInWords(ask: ActionAsk): string {
+  const amount = "amount" in ask && ask.amount ? `${ask.amount} ` : ""
+  if (ask.type === "swap") return `swap ${amount}${ask.from} to ${ask.to}`
+  const token = "symbol" in ask && ask.symbol ? ask.symbol : "usdc"
+  return `${ask.kind} ${amount}${token}${ask.product === "umbrella" ? " in umbrella" : ""}`
+}
+
+/** A card's amount: at most six decimals, rounded down, never in exponent form. */
+function decimals(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return ""
+  const text = (Math.floor(value * 1e6 + 1e-6) / 1e6).toFixed(6).replace(/\.?0+$/, "")
+  return text === "0" ? "" : text
+}
+
+function readActionAsk(prompt: string): ActionAsk | null {
   const { text: figures, unclear } = withPlainAmounts(prompt.trim())
   const raw = normalizeAskAIPrompt(figures).replace(/[?!.]+$/, "")
   if (namesAaveProtocol(raw)) return null
   const asked = raw.replace(FOREIGN_CAN_YOU, "").replace(/\s*[?？؟]\s*$/, "")
-  if (asked !== raw && asked) return actionAskFromPrompt(asked)
+  if (asked !== raw && asked) return readActionAsk(asked)
   const howTo = HOW_DO_I.test(raw)
   const text = raw.replace(HOW_DO_I, "").replace(OPENING, "").toLowerCase().trim()
   if (!text) return null
@@ -146,7 +278,7 @@ export function actionAskFromPrompt(prompt: string): ActionAsk | null {
 
   // Loops: close, deleverage, adjust the multiple, open.
   const loop = /\bloops?\b|\bleverage\b|\bmultipl(?:y|ier)\b/i.test(text)
-  const leverage = /\b(\d+(?:\.\d+)?)\s*x\b/i.exec(text)?.[1]
+  const leverage = /\b(\d+(?:\.\d+)?)\s*(?:x\b|\u00d7)/i.exec(text)?.[1]
   const loopNamed = [...tokensNamed(text), ...(/\bstable\b/i.test(text) ? ["stable"] : []), ...(/\bblue[- ]?chip\b/i.test(text) ? ["blue-chip"] : [])]
   if (loop && /^(?:close|unwind|exit|shut(?: down)?|end)\b/i.test(text))
     return { type: "action", product: "loop", kind: "close", named: loopNamed }
@@ -157,7 +289,7 @@ export function actionAskFromPrompt(prompt: string): ActionAsk | null {
   // "Add $500 to my ETH/USDT loop": dollars into a loop, by the pair it names.
   if (loop && !howTo && /^(?:add|put)\b.*\b(?:to|into|in)\b.*\bloop\b/i.test(text))
     return { type: "action", product: "loop", kind: "loop", named: loopNamed, ...(leverage ? { leverage } : {}) }
-  if (!howTo && /^(?:open (?:an? )?|start (?:an? )?|create (?:an? )?)?loop\b/i.test(text) && (tokensNamed(text).length > 0 || !/[^\x00-\x7f]/.test(text)))
+  if (!howTo && /^(?:(?:open|start|create) (?:an? )?)?loop\b|^(?:open|start|create) (?:an? )?(?:\d+(?:\.\d+)?\s*[x\u00d7] )?[a-z0-9.]+\s*\/\s*[a-z0-9.]+ loop\b/i.test(text) && (tokensNamed(text).length > 0 || !/[^\x00-\x7f]/.test(text)))
     return { type: "action", product: "loop", kind: "loop", named: tokensNamed(text.replace(/\b(?:using|with|of)\b.*$/i, "")), ...(leverage ? { leverage } : {}) }
 
   // Borrow: collect fees, remove collateral, repay, borrow.
@@ -189,7 +321,8 @@ export function actionAskFromPrompt(prompt: string): ActionAsk | null {
  * none that acts (23 Dec review: the deposit got "I can't prepare it from here", no card).
  */
 export function actionAskInClauses(prompt: string): { ask: ActionAsk; clause: string } | null {
-  const clauses = normalizeAskAIPrompt(prompt.trim())
+  // What was taken back ("borrow 100 GHO. No wait, …") is never the part that acts.
+  const clauses = normalizeAskAIPrompt((correctedRequest(prompt)?.after ?? prompt).trim())
     .split(/(?<=[.!?;])\s+|\s*,?\s+\b(?:and then|then|and also|also|after that|afterwards|plus)\b[,:]?\s+/i)
     .map((part) => part.trim())
     .filter(Boolean)
@@ -370,6 +503,10 @@ export type ResolvedAction =
   /** Nothing here to decide it with: the model reads the portfolio and proposes. */
   | { kind: "model" }
 
+const lpName = (lp: readonly string[]) => lp.map((symbol) => symbol.toUpperCase()).join(" / ")
+/** Said with a request on an LP they do not hold: the reply asks, and no other LP is put in its place. */
+const askWhichLp = { ask: "which of these they want to use instead" }
+
 const card = (proposal: Omit<ActionCard, "proposed" | "type" | "confirm">): ActionCard => ({
   proposed: true,
   type: "action",
@@ -405,6 +542,79 @@ const sameSymbol = (a: string | undefined, b: string | undefined) => {
  * the wallet's indexed chain positions); null when the turn has none, where a held-position request goes to the model.
  */
 export function resolveActionAsk(ask: ActionAsk, snapshot: SandboxSnapshot | null): ResolvedAction {
+  const resolved = resolveCard(ask, snapshot)
+  if (!ask.share || resolved.kind !== "card" || resolved.proposal.amount) return resolved
+  const amount = shareAmount(resolved.proposal, ask.share, snapshot)
+  if (!amount) return resolved
+  return { ...resolved, proposal: { ...resolved.proposal, amount }, shown: { ...resolved.shown, amount } }
+}
+
+/**
+ * A part of what a card acts on, in its token: the debt a Repay pays, the supply or stake a withdrawal takes from, else
+ * the wallet's balance. Undefined when the figure is not known here, so the card asks. On a real network "all" stays
+ * the card's own Max: a debt still grows, and ETH pays the gas.
+ */
+export function shareAmount(proposal: CardLike, share: number, snapshot: SandboxSnapshot | null): string | undefined {
+  if (!snapshot || !(share > 0) || share > 1 || (share === 1 && snapshot.source === "wallet")) return undefined
+  const symbol = tokenOf(proposal.type === "swap" ? proposal.from : proposal.assetId)
+  if (!symbol) return undefined
+  const exact = <T extends { symbol: string }>(rows: readonly T[]) => {
+    const own = rows.filter((row) => row.symbol.toLowerCase() === symbol)
+    return own.length ? own : rows.filter((row) => sameSymbol(row.symbol, symbol))
+  }
+  const held = (rows: readonly { symbol: string; amount: number }[]) => exact(rows).reduce((sum, row) => sum + (Number.isFinite(row.amount) ? row.amount : 0), 0)
+  const total = (): number => {
+    switch (proposal.type === "swap" ? "swap" : `${proposal.product}:${proposal.kind}`) {
+      case "swap":
+      case "lend:deposit":
+      case "umbrella:stake":
+        return unread(snapshot, "wallet") ? 0 : held(snapshot.wallet)
+      case "lend:withdraw":
+        return held(snapshot.lend)
+      case "umbrella:unstake":
+        return held(snapshot.umbrella ?? [])
+      case "borrow:repay": {
+        const debt = snapshot.borrow.find((row) => row.marketId === proposal.marketId)?.debts.find((row) => row.assetId === proposal.assetId || sameSymbol(row.symbol, symbol))
+        const price = debt ? priceOf(debt.symbol.toLowerCase(), snapshot) : null
+        return debt && price ? debt.usd / price : 0
+      }
+      default:
+        return 0
+    }
+  }
+  const part = total() * share
+  // A part of a large balance is filled as a person would type it: half of 7,370.468 USDC opened as 3,685.234072.
+  return decimals(share < 1 && part >= 100 ? Math.floor(part * 100) / 100 : part) || undefined
+}
+
+/** Whether a position is on the LP they wrote ("BRETT/WETH"), both tokens and nothing else. */
+function isLp(pair: string, lp: readonly string[] | undefined): boolean {
+  if (!lp) return true
+  const family = (symbol: string) => (symbol === "eth" ? "weth" : symbol === "btc" ? "wbtc" : symbol)
+  const tokens = pairSymbols(pair).map(family)
+  return lp.map(family).every((symbol) => tokens.includes(symbol))
+}
+
+/**
+ * The pledged LP the chat was about, for a borrow that names none: the last one written in `texts` (newest first), when
+ * it lends the token and has room for the amount. "那就借 2000 USDC 吧" after the cbBTC / WETH LP opened on EURC / USDC.
+ */
+export function discussedLp(ask: ActionAsk, snapshot: SandboxSnapshot | null, texts: readonly string[]): string | null {
+  if (!snapshot || ask.type !== "action" || ask.product !== "borrow" || ask.kind !== "borrow" || ask.lp || ask.pick || ask.named.some((symbol) => symbol !== ask.symbol)) return null
+  const pledged = snapshot.borrow.filter((row) => row.marketId && row.collateralUsd > 0)
+  for (const text of texts) {
+    const written = [...text.matchAll(/(?<![\p{Script=Latin}\d.])([a-z][a-z0-9.]{1,11})\s?[/-]\s?([a-z][a-z0-9]{1,11})(?![\p{Script=Latin}\d])/giu)].map((hit) => [hit[1]!.toLowerCase(), hit[2]!.toLowerCase()])
+    const about = [...new Set(pledged.filter((row) => written.some((lp) => isLp(row.pair, lp))).map((row) => row.pair))]
+    if (about.length === 0) continue
+    if (about.length > 1) return null
+    const usd = ask.amount ? Number(ask.amount) * (priceOf(ask.symbol, snapshot) ?? NaN) : 0
+    const row = pledged.find((account) => account.pair === about[0] && (!account.lends || !ask.symbol || account.lends.some((symbol) => sameSymbol(symbol, ask.symbol))) && account.availableUsd > 0 && account.availableUsd >= usd)
+    return row?.pair ?? null
+  }
+  return null
+}
+
+function resolveCard(ask: ActionAsk, snapshot: SandboxSnapshot | null): ResolvedAction {
   if (ask.type === "swap") {
     if (ask.from === ask.to) return { kind: "none", missing: "two different tokens", shown: {} }
     return {
@@ -416,7 +626,8 @@ export function resolveActionAsk(ask: ActionAsk, snapshot: SandboxSnapshot | nul
   switch (ask.product) {
     case "lend": {
       if (ask.kind === "deposit") {
-        if (!ask.symbol) return { kind: "model" }
+        // "Deposit half of that", with nothing said before to go on: an empty card, and the reply asks.
+        if (!ask.symbol) return { kind: "card", proposal: card({ product: "lend", kind: "deposit" }), shown: { cardShown: "Earn deposit", token: "not chosen: ask which token and how much" } }
         return {
           kind: "card",
           proposal: card({ product: "lend", kind: "deposit", assetId: ask.symbol, amount: ask.amount }),
@@ -446,11 +657,22 @@ export function resolveActionAsk(ask: ActionAsk, snapshot: SandboxSnapshot | nul
         // from a tab that does not say what it lends stays a candidate.
         const lendsIt = (row: { lends?: string[] }) => !ask.symbol || !row.lends || row.lends.some((symbol) => sameSymbol(symbol, ask.symbol))
         const pledged = snapshot.borrow.filter((row) => row.marketId && row.collateralUsd > 0)
-        const ranked = byPair(pledged.filter(lendsIt), ask.named.filter((s) => s !== ask.symbol), (row) => row.availableUsd)
+        const ranked = ask.lp
+          ? pledged.filter((row) => isLp(row.pair, ask.lp) && lendsIt(row)).sort((a, b) => b.availableUsd - a.availableUsd)
+          : byPair(pledged.filter(lendsIt), ask.named.filter((s) => s !== ask.symbol), (row) => row.availableUsd)
         // Accounts with room first; the asker's pick before all.
         const accounts = pickedFirst([...ranked.filter((row) => row.availableUsd > 0), ...ranked.filter((row) => !(row.availableUsd > 0))], (row) => row.pair, ask.pick)
         const account = accounts[0]
-        if (!account && pledged.length > 0 && ask.symbol)
+        // The LP they named and hold, not pledged yet, is still the one; never another in its place.
+        const walletLps = (snapshot.walletLps ?? []).filter((row) => isLp(row.pair, ask.lp))
+        const lpPledged = ask.lp ? pledged.some((row) => isLp(row.pair, ask.lp)) : pledged.length > 0
+        if (!account && ask.lp && (lpPledged || walletLps.length === 0))
+          return {
+            kind: "none",
+            missing: `a ${lpName(ask.lp)} LP${lpPledged && ask.symbol ? ` that lends ${ask.symbol.toUpperCase()}` : " to borrow against"}`,
+            shown: { ...askWhichLp, borrowAccounts: pledged.filter(lendsIt).map((row) => ({ pair: row.pair, availableToBorrowUsd: row.availableUsd })), unpledgedLps: (snapshot.walletLps ?? []).slice(0, 10).map((row) => row.pair) },
+          }
+        if (!account && lpPledged && ask.symbol)
           return {
             kind: "none",
             missing: `a Borrow account that lends ${ask.symbol.toUpperCase()}`,
@@ -464,7 +686,7 @@ export function resolveActionAsk(ask: ActionAsk, snapshot: SandboxSnapshot | nul
             ...choicesOf(ask.pick ? [] : accounts.map((row) => row.pair)),
           }
         // No Borrow account yet: the Borrow card on the largest unpledged LP pledges it and borrows in one confirmation.
-        const lps = pickedFirst([...(snapshot.walletLps ?? [])].sort((a, b) => b.valueUsd - a.valueUsd), (row) => row.pair, ask.pick)
+        const lps = pickedFirst([...walletLps].sort((a, b) => b.valueUsd - a.valueUsd), (row) => row.pair, ask.pick)
         const lp = lps[0]
         if (lp)
           return {
@@ -481,12 +703,13 @@ export function resolveActionAsk(ask: ActionAsk, snapshot: SandboxSnapshot | nul
         const debtLabel = ({ row, debt }: { row: (typeof accounts)[number]; debt: (typeof accounts)[number]["debts"][number] }) => `${debt.symbol} on ${row.pair}`
         const sorted = accounts
           .flatMap((row) => row.debts.filter((debt) => debt.usd > 0).map((debt) => ({ row, debt })))
+          .filter(({ row }) => isLp(row.pair, ask.lp))
           .filter(({ debt }) => !ask.symbol || sameSymbol(debt.symbol, ask.symbol) || sameSymbol(debt.assetId?.split(/[:/_-]/).pop(), ask.symbol))
           .sort((a, b) => b.debt.usd - a.debt.usd)
         const debts = pickedFirst(sorted, debtLabel, ask.pick)
         const owed = debts[0]
         if (!owed)
-          return { kind: "none", missing: ask.symbol ? `a ${ask.symbol.toUpperCase()} debt in a Borrow account` : "a Borrow debt", shown: { debts: accounts.flatMap((row) => row.debts.map((d) => d.symbol)), loopDebts: snapshot.loops.map((row) => `${row.debtSymbol} on ${row.pair}`) } }
+          return { kind: "none", missing: `${ask.symbol ? `a ${ask.symbol.toUpperCase()} debt in a Borrow account` : "a Borrow debt"}${ask.lp ? ` on ${lpName(ask.lp)}` : ""}`, shown: { ...(ask.lp ? { ...askWhichLp, debtsByLp: accounts.flatMap((row) => row.debts.filter((debt) => debt.usd > 0).map((debt) => debtLabel({ row, debt }))) } : {}), debts: accounts.flatMap((row) => row.debts.map((d) => d.symbol)), loopDebts: snapshot.loops.map((row) => `${row.debtSymbol} on ${row.pair}`) } }
         return {
           kind: "card",
           proposal: card({ product: "borrow", kind: "repay", marketId: owed.row.marketId, assetId: owed.debt.assetId ?? owed.debt.symbol.toLowerCase(), amount: ask.amount, label: owed.row.pair }),
@@ -494,9 +717,9 @@ export function resolveActionAsk(ask: ActionAsk, snapshot: SandboxSnapshot | nul
           ...choicesOf(ask.pick ? [] : debts.map(debtLabel)),
         }
       }
-      const held = pickedFirst(byPair(accounts.filter((row) => row.collateralUsd > 0), ask.named, (row) => row.collateralUsd), (row) => row.pair, ask.pick)
+      const held = pickedFirst(byPair(accounts.filter((row) => row.collateralUsd > 0 && isLp(row.pair, ask.lp)), ask.lp ? [] : ask.named, (row) => row.collateralUsd), (row) => row.pair, ask.pick)
       const account = held[0]
-      if (!account) return { kind: "none", missing: ask.kind === "claim" ? "a pledged LP with fees to collect" : "pledged collateral", shown: { borrowAccounts: accounts.map((row) => row.pair) } }
+      if (!account) return { kind: "none", missing: `${ask.kind === "claim" ? "a pledged LP with fees to collect" : "pledged collateral"}${ask.lp ? ` on ${lpName(ask.lp)}` : ""}`, shown: { ...(ask.lp ? askWhichLp : {}),  borrowAccounts: accounts.map((row) => row.pair) } }
       return {
         kind: "card",
         proposal: card({ product: "borrow", kind: ask.kind, marketId: account.marketId, label: account.pair }),
@@ -545,11 +768,98 @@ export function resolveActionAsk(ask: ActionAsk, snapshot: SandboxSnapshot | nul
       return {
         kind: "card",
         proposal: card({ product: "umbrella", kind: ask.kind, assetId: stake.symbol.toLowerCase(), amount: ask.amount }),
-        shown: { cardShown: `Umbrella ${ask.kind}`, token: stake.symbol, staked: stake.amount, ...(stake.inCooldown ? { inCooldown: true } : cooldown), ...choicesOf(ask.pick ? [] : stakes.map((row) => row.symbol)) },
+        shown: { cardShown: `Umbrella ${ask.kind}`, token: stake.symbol, staked: stake.amount, ...(stake.inCooldown ? { inCooldown: true, ...(ask.kind === "unstake" ? cooldownLeft(stake, snapshot.asOf) : {}) } : cooldown), ...choicesOf(ask.pick ? [] : stakes.map((row) => row.symbol)) },
         ...choicesOf(ask.pick ? [] : stakes.map((row) => row.symbol)),
       }
     }
   }
+}
+
+/** How long a running cooldown still has: "3 days", or hours on its last day. Empty once it is over. */
+function cooldownLeft(stake: { inCooldown?: boolean; cooldownEndsAt?: number | null }, now: number): { cooldownLeft?: string } {
+  const left = stake.inCooldown && stake.cooldownEndsAt ? stake.cooldownEndsAt - now : 0
+  if (!(left > 0)) return {}
+  const hours = Math.ceil(left / 3_600_000)
+  const [count, unit] = hours > 24 ? [Math.ceil(hours / 24), "day"] : [hours, "hour"]
+  return { cooldownLeft: `${count} ${unit}${count === 1 ? "" : "s"}` }
+}
+
+/**
+ * "Yes, but make it 5", "no, I meant 5 USDC", "mejor 5", "改成5": the last card with the new amount (or multiple, on a
+ * loop). Read by its figure, so it holds in every language: one figure in a few words, no question, no other token.
+ * Null when it says anything else ("Can't change the amount from here" was the answer, 24 Dec).
+ */
+export function amendedCard(payload: Record<string, unknown>, message: string, snapshot: SandboxSnapshot | null = null): Record<string, unknown> | null {
+  if (/[?？؟]/.test(message)) return null
+  const share = shareReply(message)
+  if (share) {
+    const proposal = payload as Parameters<typeof cardNeedsAmount>[0]
+    const { amount: _amount, ...rest } = payload
+    if (!cardNeedsAmount(rest as Parameters<typeof cardNeedsAmount>[0])) return null
+    // A part of a figure not known here empties the card, so a yes never runs the amount they just changed.
+    const amount = shareAmount(proposal, share, snapshot)
+    return amount ? { ...rest, amount } : rest
+  }
+  const { text: written, unclear } = withPlainAmounts(message)
+  const text = written.replace(REFUSED_TOKEN, (words, token: string) => (ASK_AI_PRICE_SYMBOLS.has(token.toLowerCase()) ? " " : words))
+  const words = text.trim().split(/\s+/)
+  const figures = [...text.matchAll(/(?<![\p{Script=Latin}\d.])(\d+(?:\.\d+)?)\s*(%|x(?![a-z]))?/giu)]
+  if (unclear || words.length > 9 || figures.length !== 1 || !(Number(figures[0]![1]) > 0) || figures[0]![2] === "%") return null
+  const tokens = text.toLowerCase().split(/[^a-z0-9.]+/).filter((word) => ASK_AI_PRICE_SYMBOLS.has(word))
+  const own = [payload.assetId, payload.from].flatMap((value) => (typeof value === "string" ? [value.toLowerCase(), lastPart(value)] : []))
+  if (payload.product === "loop" ? tokens.some((token) => !/^(?:usdc|usdt|gho|dai|usds)$/.test(token)) : tokens.some((token) => !own.includes(token))) return null
+  // An LP is pledged whole, and a close or a claim has no amount.
+  if (payload.kind === "close" || payload.kind === "claim" || payload.kind === "supply") return null
+  if (figures[0]![2]) return payload.product === "loop" ? { ...payload, leverage: figures[0]![1]! } : null
+  return { ...payload, amount: figures[0]![1]! }
+}
+
+const lastPart = (id: string) => (id.split(/[:/_-]/).pop() ?? id).toLowerCase()
+/** "GHO, not USDC": the token they do not want. */
+const REFUSED_TOKEN = /(?<!\p{L})(?:and\s+)?(?:not|instead of|rather than|no|en vez de|en lugar de|pas|au lieu de|nicht|statt|niet|bukan|não|não|не|不是|不要)\s*([a-z][a-z0-9.]{1,9})(?![\p{Script=Latin}\d])/giu
+
+/** "Half, I said", "make it 50%", "all of it": a waiting card's amount as a part. Null when the reply says more. */
+function shareReply(message: string): number | null {
+  const said = message.trim().replace(/[.!]+$/, "")
+  const words =
+    /^(?:(?:no|yes|ok(?:ay)?|actually|sorry|wait|just|only|make it|change it to|i said|i meant|i mean|use|do)(?!\p{L})[\s,.:-]*)*((?:three[- ]quarters|two[- ]thirds|(?:a |one )?(?:quarter|fourth|third|half)|all|max|everything|[123]\/[234]|\d+(?:\.\d+)?\s*(?:%|percent)))(?:\s+(?:of\s+)?(?:it|that|them|this|my\s+(?:[a-z0-9.]+\s+)?(?:debt|balance|deposit|stake|supply)))?(?:[\s,.-]+(?:i said|i meant|please|instead|then|only|not all))*$/iu.exec(said)
+  return words ? shareNamed(words[1]!) : null
+}
+
+/**
+ * "Actually make it 500, and GHO not USDC" on a waiting card: the same action with another token, as a new request, so
+ * its market, balance and blockers are read again. Null when no other token is named, or the message asks for more.
+ */
+export function amendedAsk(payload: Record<string, unknown>, message: string): ActionAsk | null {
+  if (/[?？؟]/.test(message) || /\b(?:too|also|as well|another|plus|more)\b/i.test(message)) return null
+  const { text, unclear } = withPlainAmounts(message)
+  if (unclear || text.trim().split(/\s+/).length > 12) return null
+  const refused = [...text.matchAll(REFUSED_TOKEN)].map((hit) => hit[1]!.toLowerCase()).filter((token) => ASK_AI_PRICE_SYMBOLS.has(token))
+  const own = [payload.assetId, payload.from, payload.to].flatMap((value) => (typeof value === "string" ? [lastPart(value)] : []))
+  const wanted = [...new Set(text.toLowerCase().split(/[^a-z0-9.]+/).map((word) => word.replace(/\.$/, "")).filter((word) => ASK_AI_PRICE_SYMBOLS.has(word) && !refused.includes(word) && !own.includes(word)))]
+  const figures = [...text.matchAll(/(?<![\p{Script=Latin}\d.])(\d+(?:\.\d+)?)\s*(%|x(?![a-z]))?/giu)]
+  if (wanted.length !== 1 || figures.length > 1 || figures[0]?.[2] || (figures[0] && !(Number(figures[0][1]) > 0))) return null
+  // "5 ETH" alone is not a change of the card; "no, 5 ETH", "make it 5 ETH" and "5 ETH, not USDC" are.
+  if (!refused.length && !/\binstead\b|^(?:no[\s,]+|actually[\s,]+|sorry[\s,]+|yes[\s,]+(?:but[\s,]+)?)?(?:make it|change it to|use|i meant|i said)\b|^(?:no|actually)[\s,]/i.test(text.trim())) return null
+  const token = wanted[0]!
+  // An amount carries over only between dollar tokens: 100 USDC is never read as 100 ETH.
+  const dollars = (symbol: string | undefined) => symbol !== undefined && /^(?:usdc|usdt|gho|dai|usds)$/.test(symbol)
+  const kept = typeof payload.amount === "string" && dollars(token) && dollars(own[0]) ? payload.amount : undefined
+  const amount = figures[0]?.[1] ?? kept
+  const amountPart = amount ? { amount } : {}
+  if (payload.type === "swap") {
+    const [from, to] = own as [string, string]
+    if (refused.includes(from)) return { type: "swap", from: token, to, ...amountPart }
+    return refused.includes(to) ? { type: "swap", from, to: token, ...(typeof payload.amount === "string" || amount ? { amount: figures[0]?.[1] ?? (payload.amount as string) } : {}) } : null
+  }
+  const kind = payload.kind
+  if (payload.product === "lend" && (kind === "deposit" || kind === "withdraw")) return { type: "action", product: "lend", kind, symbol: token, ...amountPart }
+  if (payload.product === "umbrella" && kind === "stake") return { type: "action", product: "umbrella", kind, symbol: token, ...amountPart }
+  if (payload.product === "borrow" && (kind === "borrow" || kind === "repay")) {
+    const lp = typeof payload.label === "string" ? pairWritten(payload.label) : undefined
+    return { type: "action", product: "borrow", kind, symbol: token, named: [token], ...amountPart, ...(lp ? { lp } : {}) }
+  }
+  return null
 }
 
 /** What an answer says beside its card (QA, Sandbox): the Avana fee, an LP pledged whole, and what blocks the card. */
@@ -749,6 +1059,12 @@ export function actionCardFacts(
     if (held < amount)
       facts.blockers.push(`Insufficient ${symbol.toUpperCase()}: the wallet holds ${Math.floor(held * 100) / 100} ${symbol.toUpperCase()}, the card asks ${amount}`)
   }
+  // An unstake waits for its cooldown, whatever the amount: the reply asked how much while three days were left.
+  if (snapshot && proposal.product === "umbrella" && proposal.kind === "unstake" && !unread(snapshot, "umbrella")) {
+    const stake = (snapshot.umbrella ?? []).find((row) => row.amount > 0 && sameSymbol(row.symbol, symbol))
+    const left = stake && cooldownLeft(stake, snapshot.asOf).cooldownLeft
+    if (left) facts.blockers.push(`Cooldown running: ${left} left before ${stake.symbol} can be unstaked`)
+  }
   // A Loop's collateral comes from the wallet too, in the pair's first token.
   if (snapshot && proposal.product === "loop" && proposal.kind === "loop" && proposal.marketId && !unread(snapshot, "wallet")) {
     const held = snapshot.loops.find((row) => row.marketId === proposal.marketId)
@@ -765,6 +1081,9 @@ export function actionCardFacts(
 
 /** The sentences of a card's reply that state its fee, an LP pledged whole, its blockers and how it is confirmed. */
 export function actionCardGuidance(facts: ActionCardFacts, sandbox: boolean, waits?: { unclear: boolean } | false): string {
+  // A card that cannot run is not asked how much: what stops it comes first.
+  if (waits && facts.blockers.some((blocker) => blocker.startsWith("Cooldown")))
+    return `The card cannot run yet (${facts.blockers.join("; ")}): say so plainly, with the time left. Do not ask for an amount, and never say that a yes runs it.`
   // An empty card: the reply said "set to deposit 10,000.00 USDC, say yes and it runs" over one with no amount.
   if (waits)
     return waits.unclear
@@ -794,10 +1113,10 @@ export function actionCardGuidance(facts: ActionCardFacts, sandbox: boolean, wai
         ? `Give the Avana fee's rate: ${facts.avanaFeeRate} of the ${feeBase || "amount"}, which the card shows in dollars.`
         : "",
     facts.blockers.length
-      ? `The card cannot run yet (${facts.blockers.join("; ")}): say so plainly, in the card's words ("Insufficient …"), and what fixes it. Never say that a yes runs it.`
+      ? `The card cannot run yet (${facts.blockers.join("; ")}): say so plainly, in these words, and what fixes it. Never say that a yes runs it.`
       : sandbox
-        ? "End with: once it looks right, they say or type yes and it runs. It is the Sandbox: simulated, no wallet, so never mention a wallet or say a wallet confirms it."
-        : "End with: once it looks right, they say yes and their wallet asks them to confirm; on a real network Ask AI never confirms for them.",
+        ? "End by telling them, in their language: \"Once it looks right, say or type yes and it runs.\" It is the Sandbox: simulated, no wallet, so never mention a wallet or say a wallet confirms it."
+        : "End by telling them, in their language: \"Once it looks right, say yes and your wallet asks you to confirm.\" Say nothing else about confirming.",
   ]
     .filter(Boolean)
     .join(" ")

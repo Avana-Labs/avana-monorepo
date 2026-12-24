@@ -77,6 +77,19 @@ function markApplied(key: string) {
   }
 }
 
+/** Whether the tab already keeps this check-in, on: two answers that set the same one leave one. */
+export function alreadyWatched(checkin: SandboxCreate["checkin"], rows: readonly SandboxCheckinRow[]): boolean {
+  const health = checkin.position ? `${checkin.position.label} health factor` : "Lowest health factor of all positions"
+  return rows.some(
+    (row) =>
+      !row.paused &&
+      row.kind === checkin.kind &&
+      row.direction === checkin.direction &&
+      row.threshold === checkin.threshold &&
+      (checkin.kind === "health" ? row.description.startsWith(`${health} `) : (row.symbol ?? "").toLowerCase() === (checkin.symbol ?? "").toLowerCase()),
+  )
+}
+
 /** Applies the Sandbox check-in changes in the latest answers to the tab's engine, once each. */
 export async function applySandboxCheckinChanges(
   messages: ReadonlyArray<{ parts?: unknown; _creationTime?: number }>,
@@ -93,6 +106,7 @@ export async function applySandboxCheckinChanges(
   const { runSandboxMutation } = await engine()
   for (const change of pending) {
     markApplied(change.key)
+    if (change.create && alreadyWatched(change.create, await sandboxCheckinRows())) continue
     if (change.create) await runSandboxMutation("wallet/askCheckins:create", {
         wallet: SANDBOX_WALLET_ADDRESS,
         key: change.key,
