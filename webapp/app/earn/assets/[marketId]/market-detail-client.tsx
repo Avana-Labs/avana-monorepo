@@ -24,7 +24,7 @@ import {
 import { DetailOracle } from "@/app/components/detail-page/detail-market-insights"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { withLendRateDetail, withOwnDepositDetail } from "@/app/lib/lend-system/own-deposits"
-import { useSandboxLendRates, useSandboxOwnDeposits } from "@/app/lib/sandbox-mode/sandbox-own-deposits"
+import { NO_SANDBOX_LEND_FIGURES, SandboxLendFiguresReader } from "@/app/lib/sandbox-mode/sandbox-own-deposits"
 import { mainnetFeedFor } from "@/app/lib/sandbox-mode/oracle"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
@@ -65,7 +65,9 @@ export function LendMarketDetailClient({ detail: served }: Props) {
   const isSandbox = useIsSandbox()
   // Sandbox #24: the market's figures are the server's fixed snapshot; the tab's own deposits are added, so the page
   // states the Earn list's numbers (Deposited, Available Liquidity, Utilization). A chain's figures already hold them.
-  const ownDeposits = useSandboxOwnDeposits(isSandbox)
+  // Read by a Sandbox-only child (below): a chain's page may have no Convex client for these queries.
+  const [sandboxFigures, setSandboxFigures] = React.useState(NO_SANDBOX_LEND_FIGURES)
+  const { own: ownDeposits, rates: sandboxRates } = isSandbox ? sandboxFigures : NO_SANDBOX_LEND_FIGURES
   const ownDeposit = React.useMemo(
     () =>
       ownDeposits
@@ -78,7 +80,7 @@ export function LendMarketDetailClient({ detail: served }: Props) {
   const priceFor = useCanonicalPriceFor()
   const livePriceUsd = priceFor(served.hero.symbol)
   // Its Deposit APY at the tab's own rate, as the Earn list and Portfolio state it (X54).
-  const rate = useSandboxLendRates(isSandbox).get(marketId.toLowerCase())
+  const rate = sandboxRates.get(marketId.toLowerCase())
   const detail = React.useMemo(
     () => withLendRateDetail(withOwnDepositDetail(served, ownDeposit, livePriceUsd), rate),
     [livePriceUsd, ownDeposit, rate, served],
@@ -132,6 +134,7 @@ export function LendMarketDetailClient({ detail: served }: Props) {
         />
       }
     >
+      {isSandbox ? <SandboxLendFiguresReader onChange={setSandboxFigures} /> : null}
       <LendHero detail={detail} hideIdentity className="mb-12" />
 
       <AboutNewsSection
