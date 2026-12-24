@@ -199,3 +199,75 @@ describe("Ask AI projects in the chat list", () => {
     expect(onExpandProject).toHaveBeenCalledWith("p-uni", true)
   })
 })
+
+// F27 (Josue, 24 Dec): "Is this draggable on desktop at least? So you can drag to a specific project."
+describe("dragging a chat into a project on desktop", () => {
+  const desktop = (matches: boolean) =>
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches, media: query, addEventListener() {}, removeEventListener() {} }))
+  afterEach(() => vi.unstubAllGlobals())
+  const transfer = () => ({ setData: vi.fn(), getData: vi.fn(), effectAllowed: "", dropEffect: "", types: [] as string[] })
+  const rowOf = (title: string) => screen.getByRole("button", { name: title }).closest<HTMLElement>("[data-testid=ask-ai-thread-row]")!
+  const projectOf = (name: string) => screen.getByRole("button", { name }).closest<HTMLElement>("[data-testid=ask-ai-project]")!
+  function drag(row: HTMLElement, target: HTMLElement) {
+    const dataTransfer = transfer()
+    fireEvent.dragStart(row, { dataTransfer })
+    fireEvent.dragOver(target, { dataTransfer })
+    fireEvent.drop(target, { dataTransfer })
+    fireEvent.dragEnd(row, { dataTransfer })
+    return dataTransfer
+  }
+
+  it("drops a Recents chat on a project, which opens, under the chat's own data type", async () => {
+    desktop(true)
+    const { onMoveThread, onExpandProject } = renderList()
+    const row = rowOf("What is Umbrella?")
+    expect(row).toHaveAttribute("draggable", "true")
+    const dataTransfer = transfer()
+    fireEvent.dragStart(row, { dataTransfer })
+    // Not text: a drop on the message box writes nothing there.
+    expect(dataTransfer.setData).toHaveBeenCalledWith("application/x-avana-chat", "t-loose")
+    expect(row.className).toContain("opacity-50")
+    fireEvent.dragOver(projectOf("Uniswap"), { dataTransfer })
+    // The project under the pointer lights up.
+    expect(screen.getByRole("button", { name: "Uniswap" }).parentElement!.className).toContain("ring-1")
+    fireEvent.drop(projectOf("Uniswap"), { dataTransfer })
+    await waitFor(() => expect(onMoveThread).toHaveBeenCalledWith("t-loose", "p-uni"))
+    expect(onExpandProject).toHaveBeenCalledWith("p-uni", true)
+    expect(rowOf("What is Umbrella?").className).not.toContain("opacity-50")
+  })
+
+  it("drops a project's chat on Recents to take it out, and its own project takes nothing", async () => {
+    desktop(true)
+    const { onMoveThread } = renderList({
+      expandedProjectIds: ["p-uni"],
+      projectChats: { "p-uni": { threads: [THREADS[0]!], canLoadMore: false } },
+    })
+    drag(rowOf("Uniswap LP fees"), projectOf("Uniswap"))
+    expect(onMoveThread).not.toHaveBeenCalled()
+    drag(rowOf("Uniswap LP fees"), screen.getByTestId("ask-ai-recents"))
+    await waitFor(() => expect(onMoveThread).toHaveBeenCalledWith("t-uni", null))
+    // A chat already in Recents has nothing to leave.
+    onMoveThread.mockClear()
+    drag(rowOf("What is Umbrella?"), screen.getByTestId("ask-ai-recents"))
+    expect(onMoveThread).not.toHaveBeenCalled()
+  })
+
+  it("drops a chat on New project to name one and move the chat into it", async () => {
+    desktop(true)
+    const { onMoveThread, onCreateProject } = renderList()
+    drag(rowOf("What is Umbrella?"), screen.getByTestId("ask-ai-new-project"))
+    const field = await screen.findByRole("textbox", { name: "Project name" })
+    fireEvent.change(field, { target: { value: "Umbrella" } })
+    fireEvent.submit(field.closest("form")!)
+    await waitFor(() => expect(onCreateProject).toHaveBeenCalledWith("Umbrella"))
+    await waitFor(() => expect(onMoveThread).toHaveBeenCalledWith("t-loose", "p-new"))
+  })
+
+  it("starts no drag on a phone, where the chat's menu moves it", () => {
+    desktop(false)
+    const { onMoveThread } = renderList()
+    const dataTransfer = drag(rowOf("What is Umbrella?"), projectOf("Uniswap"))
+    expect(dataTransfer.setData).not.toHaveBeenCalled()
+    expect(onMoveThread).not.toHaveBeenCalled()
+  })
+})

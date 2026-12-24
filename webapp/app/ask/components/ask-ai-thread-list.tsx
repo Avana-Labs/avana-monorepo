@@ -17,7 +17,7 @@ import {
   X,
 } from "lucide-react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import {
@@ -40,6 +40,11 @@ type AskAIThreadSummary = {
   /** The project the chat sits in (askAI projects); none: it lists under Recents. */
   projectId?: string
 }
+
+/** The drag data type a chat row carries, and the two drop targets that are not a project. */
+const CHAT_DRAG_TYPE = "application/x-avana-chat"
+const NEW_PROJECT_DROP = "new-project"
+const RECENTS_DROP = "recents"
 
 /** A project in the list: a named group of chats on this network. */
 export type AskAIProjectSummary = { projectId: string; name: string }
@@ -159,6 +164,44 @@ export function AskAIThreadList({
     event.preventDefault()
   }
   const projectsOn = Boolean(projects && onCreateProject)
+  // Drag a chat onto a project, onto New project, or back onto Recents (F27, 24 Dec), on desktop: a phone keeps the
+  // chat's ⋯ menu. The chat travels under its own data type, so a drop on the message box writes nothing there.
+  const dragOn = Boolean(projectsOn && onMoveThread)
+  const [dragged, setDragged] = useState<{ threadId: string; projectId?: string } | null>(null)
+  const [dropOn, setDropOn] = useState<string | null>(null)
+  const endDrag = () => {
+    setDragged(null)
+    setDropOn(null)
+  }
+  const takesDrop = (target: string) =>
+    Boolean(dragged) && (target === NEW_PROJECT_DROP || (target === RECENTS_DROP ? Boolean(dragged?.projectId) : dragged?.projectId !== target))
+  const dropZone = (target: string) =>
+    dragOn
+      ? {
+          onDragOver: (event: DragEvent<HTMLElement>) => {
+            if (!takesDrop(target)) return
+            event.preventDefault()
+            event.dataTransfer.dropEffect = "move"
+            if (dropOn !== target) setDropOn(target)
+          },
+          onDragLeave: (event: DragEvent<HTMLElement>) => {
+            if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
+            setDropOn((current) => (current === target ? null : current))
+          },
+          onDrop: (event: DragEvent<HTMLElement>) => {
+            event.preventDefault()
+            const moving = dragged
+            const takes = takesDrop(target)
+            endDrag()
+            if (!moving || !takes || !onMoveThread) return
+            if (target === NEW_PROJECT_DROP) return openProjectForm(null, "", moving.threadId)
+            const projectId = target === RECENTS_DROP ? null : target
+            void onMoveThread(moving.threadId, projectId).catch(() => {})
+            if (projectId) onExpandProject?.(projectId, true)
+          },
+        }
+      : {}
+  const dropClass = (target: string) => (dropOn === target ? "bg-muted ring-1 ring-inset ring-ring" : "")
   const expanded = new Set(expandedProjectIds ?? [])
   // The open chat's project opens with it.
   const activeProjectId = threads.find((thread) => thread.threadId === activeThreadId)?.projectId
@@ -295,7 +338,15 @@ export function AskAIThreadList({
       <div
         key={thread.threadId}
         data-testid="ask-ai-thread-row"
-        className={`${THREAD_ROW} ${activeThreadId === thread.threadId ? "bg-muted" : ""}`}
+        draggable={dragOn}
+        onDragStart={(event) => {
+          if (!window.matchMedia?.("(min-width: 1024px)").matches) return event.preventDefault()
+          event.dataTransfer.effectAllowed = "move"
+          event.dataTransfer.setData(CHAT_DRAG_TYPE, thread.threadId)
+          setDragged({ threadId: thread.threadId, ...(thread.projectId ? { projectId: thread.projectId } : {}) })
+        }}
+        onDragEnd={endDrag}
+        className={`${THREAD_ROW} ${activeThreadId === thread.threadId ? "bg-muted" : ""} ${dragged?.threadId === thread.threadId ? "opacity-50" : ""}`}
       >
         <button
           type="button"
@@ -466,8 +517,9 @@ export function AskAIThreadList({
                   <button
                     type="button"
                     onClick={() => openProjectForm(null)}
-                    className={NAV_ROW}
+                    className={`${NAV_ROW} ${dropClass(NEW_PROJECT_DROP)}`}
                     data-testid="ask-ai-new-project"
+                    {...dropZone(NEW_PROJECT_DROP)}
                   >
                     <FolderPlus className={NAV_ICON} aria-hidden />
                     <span className="truncate">{t("New project")}</span>
@@ -477,12 +529,17 @@ export function AskAIThreadList({
                   const isOpen = expanded.has(project.projectId)
                   const entry = projectChats?.[project.projectId]
                   return (
-                    <div key={project.projectId} className="flex flex-col gap-px" data-testid="ask-ai-project">
+                    <div
+                      key={project.projectId}
+                      className="flex flex-col gap-px"
+                      data-testid="ask-ai-project"
+                      {...dropZone(project.projectId)}
+                    >
                       {projectForm?.projectId === project.projectId ? (
                         projectNameForm
                       ) : (
                         <div
-                          className={`${THREAD_ROW} ${draftProjectId === project.projectId && !activeThreadId ? "bg-muted" : ""}`}
+                          className={`${THREAD_ROW} ${draftProjectId === project.projectId && !activeThreadId ? "bg-muted" : ""} ${dropClass(project.projectId)}`}
                         >
                           <button
                             type="button"
@@ -563,12 +620,14 @@ export function AskAIThreadList({
               </div>
             </div>
           ) : null}
-          <p className="flex h-8 items-center px-2.5 text-[12px] font-medium leading-4 text-muted-foreground">{t("Recents")}</p>
-          {shownThreads.length === 0 ? (
-            canLoadMore ? null : <p className="px-2.5 py-2 text-[14px] leading-5 text-muted-foreground">{t("No threads yet")}</p>
-          ) : (
-            <div className="flex flex-col gap-px">{shownThreads.map(renderThread)}</div>
-          )}
+          <div className={`rounded-lg ${dropClass(RECENTS_DROP)}`} data-testid="ask-ai-recents" {...dropZone(RECENTS_DROP)}>
+            <p className="flex h-8 items-center px-2.5 text-[12px] font-medium leading-4 text-muted-foreground">{t("Recents")}</p>
+            {shownThreads.length === 0 ? (
+              canLoadMore ? null : <p className="px-2.5 py-2 text-[14px] leading-5 text-muted-foreground">{t("No threads yet")}</p>
+            ) : (
+              <div className="flex flex-col gap-px">{shownThreads.map(renderThread)}</div>
+            )}
+          </div>
           {canLoadMore ? (
             <button
               type="button"
