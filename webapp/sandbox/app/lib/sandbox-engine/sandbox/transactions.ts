@@ -33,7 +33,7 @@ import type { Doc } from "../_generated/dataModel"
 import { validatedTokenPriceUsd } from "./oraclePrice"
 import { resolveWriteBackPriceUsd } from "./writeBackPrice"
 import { canonicalTokenSymbolOrUpper } from "@sandbox/app/lib/tokens/canonical-symbol"
-import { LP_VALUE_FEE_ASSETS } from "@/app/lib/fees/front-end-fee"
+import { LP_VALUE_FEE_ASSETS, lpValueFeeSymbols } from "@/app/lib/fees/front-end-fee"
 import { catalogMultiplyNetApyPct } from "@sandbox/app/lib/multiply-system/catalog"
 import { requireSandboxWalletForWrite } from "../writeRateLimit"
 import {
@@ -944,8 +944,33 @@ const MAX_LOOP_SWAP_COST_SHARE = 0.05
 /** The most an action's fee can be, of its amount: the routers' own cap. */
 export const MAX_ACTION_FEE_BPS = 25
 
-/** The stablecoins a pledge's or a Remove's fee is paid in, in order (`lpValueFeeToken` names the same one). */
+/** The stablecoins a Loop's fee falls back to, in order, and the stable side a pool's fee is tried in first. */
 const LP_FEE_ASSETS = LP_VALUE_FEE_ASSETS
+
+/**
+ * The tokens a pledge's or a Remove's fee can leave the wallet in, in order: the pool's own two, its stable side first
+ * (`lpValueFeeSymbols`), as Sandbox asset ids; the review names the same one (`lpValueFeeToken`). Empty for a slug
+ * with no pool.
+ */
+async function lpFeeAssetIds(ctx: MutationCtx, marketSlug: string): Promise<string[]> {
+  const pool = await ctx.db
+    .query("pools")
+    .withIndex("by_slug", (q) => q.eq("slug", marketSlug))
+    .unique()
+  const market = pool
+    ? null
+    : await ctx.db
+        .query("markets")
+        .withIndex("by_scope_slug", (q) => q.eq("scope", "pool").eq("slug", marketSlug))
+        .unique()
+  const symbols = ((pool?.visuals ?? market?.visuals ?? []) as readonly { symbol: string }[]).map((visual) => visual.symbol)
+  return lpValueFeeSymbols(symbols)
+    .map(
+      (symbol) =>
+        SWAP_ENGINE_ASSETS.find((asset) => !asset.isLpToken && asset.symbol.toUpperCase() === symbol.toUpperCase())?.id,
+    )
+    .filter((id): id is string => Boolean(id))
+}
 
 /** The client's fee (USD) kept within the cap; 0 when absent or not a positive number. */
 export function boundedFeeUsd(feeUsd: number | undefined, amountUsd: number): number {
@@ -1725,14 +1750,17 @@ export const recordTransaction = mutation({
             entryPriceUsd,
           )
         }
-        // A pledge or a Remove moves the LP, not a token: its fee leaves the wallet in USDC, else another stablecoin
-        // it holds, as on chain (`lpValueFee`).
+        // A pledge or a Remove moves the LP, not a token: its fee leaves the wallet in one of the pool's own tokens, its
+        // stable side first (`lpValueFeeSymbols`), the one the review names (`lpValueFeeToken`).
         if (args.product === "borrow" && args.kind !== "borrow" && args.kind !== "repay" && args.kind !== "claim") {
           const feeUsd = boundedFeeUsd(args.feeUsd, args.amountUsd)
-          if (feeUsd > 0) {
-            for (const assetId of LP_FEE_ASSETS) {
+          if (feeUsd > 0 && marketSlug) {
+            for (const assetId of await lpFeeAssetIds(ctx, marketSlug)) {
               const liquid = await readWalletLiquidBalance(ctx, wallet, assetId)
-              const priceUsd = (await validatedTokenPriceUsd(ctx, assetId, now)) ?? 1
+              const stable = (LP_FEE_ASSETS as readonly string[]).includes(assetId)
+              const priceUsd =
+                (await validatedTokenPriceUsd(ctx, assetId, now)) ??
+                (stable ? 1 : liquid && liquid.amount > 0 && liquid.valueUsd > 0 ? liquid.valueUsd / liquid.amount : 0)
               if (!liquid || !(priceUsd > 0) || liquid.amount < feeUsd / priceUsd) continue
               await applyLiquidAssetDelta(ctx, wallet, assetId, canonicalTokenSymbolOrUpper(assetId), -feeUsd / priceUsd, now)
               break

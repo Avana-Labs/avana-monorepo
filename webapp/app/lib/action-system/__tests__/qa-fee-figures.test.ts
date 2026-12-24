@@ -45,17 +45,44 @@ describe("F3: an LP's value and the fee's token", () => {
     expect(walletFlowUi({ lpSent: "A / B" }).walletSends).toBe("A / B LP")
   })
 
-  it("names the stablecoin the Sandbox ledger takes a pledge's fee in: USDC, else GHO, USDT, DAI", () => {
-    expect(lpValueFeeToken([{ assetId: "usdc", amount: 10 }], 4)).toEqual({ symbol: "USDC", amount: 4, usd: 4 })
-    expect(lpValueFeeToken([{ assetId: "usdc", amount: 1 }, { assetId: "gho", amount: 50 }], 4)?.symbol).toBe("GHO")
-    expect(lpValueFeeToken([{ assetId: "weth", amount: 50 }], 4)).toBeNull()
-    expect(lpValueFeeToken(null, 4)).toBeNull()
+  it("names the pool's own token the Sandbox ledger takes a pledge's fee in, its stable side first", () => {
+    expect(lpValueFeeToken([{ assetId: "usdc", amount: 10 }], 4, ["crvUSD", "USDC"])).toEqual({ symbol: "USDC", amount: 4, usd: 4 })
+    // Owner, 24 Dec: a WETH / USDT pledge read "6.34 USDC", a token the pool does not hold. USDC is never named.
+    const wallet = [
+      { assetId: "usdc", amount: 25_000, valueUsd: 25_000 },
+      { assetId: "usdt", amount: 25_000, valueUsd: 25_000 },
+      { assetId: "weth", amount: 10, valueUsd: 20_000 },
+    ]
+    expect(lpValueFeeToken(wallet, 6.34, ["WETH", "USDT"])).toEqual({ symbol: "USDT", amount: 6.34, usd: 6.34 })
+    // No USDT: the pool's other token, at its own price.
+    expect(lpValueFeeToken(wallet.filter((row) => row.assetId !== "usdt"), 6, ["WETH", "USDT"])).toEqual({
+      symbol: "WETH",
+      amount: 0.003,
+      usd: 6,
+    })
+    // Neither pool token held: no token is named (dollars only), never another stablecoin.
+    expect(lpValueFeeToken([{ assetId: "usdc", amount: 50 }], 4, ["WETH", "USDT"])).toBeNull()
+    expect(lpValueFeeToken(null, 4, ["WETH", "USDT"])).toBeNull()
+  })
+
+  it("a WETH / USDT pledge and Remove name USDT, never USDC", () => {
+    const holdings = { rows: [{ assetId: "usdc", amount: 25_000 }, { assetId: "usdt", amount: 25_000 }], poolSymbols: ["WETH", "USDT"] }
+    const pledge = mapBorrowSupplyPreviewToActionUi(
+      { intent: { id: "p" }, allowed: true, before: snapshot(0n), after: snapshot(4_000_000_000n), validationErrors: [], warnings: [] } as never,
+      { ...supplyOptions, marketLabel: "WETH / USDT", poolLabel: "WETH / USDT", collateralSymbol: "WETH", amountUsd: 4_000, lpFeeHoldings: holdings },
+    )
+    expect(pledge.platformFeeLabel).toBe("4.00 USDT ($4.00)")
+    const remove = mapBorrowRemovePreviewToActionUi(
+      { intent: { id: "r" }, allowed: true, before: snapshot(4_000_000_000n), after: snapshot(0n), validationErrors: [], warnings: [] } as never,
+      { percent: 100, safePercent: 100, removeUsd: 4_000, marketLabel: "WETH / USDT", poolLabel: "WETH / USDT", lpFeeHoldings: holdings },
+    )
+    expect(remove.platformFeeLabel).toBe("4.00 USDT ($4.00)")
   })
 
   it("a pledge review names the fee's token and the LP's value", () => {
     const ui = mapBorrowSupplyPreviewToActionUi(
       { intent: { id: "p" }, allowed: true, before: snapshot(0n), after: snapshot(4_000_000_000n), validationErrors: [], warnings: [] } as never,
-      { ...supplyOptions, amountUsd: 4_000, lpFeeHoldings: [{ assetId: "usdc", amount: 25_000 }] },
+      { ...supplyOptions, amountUsd: 4_000, lpFeeHoldings: { rows: [{ assetId: "usdc", amount: 25_000 }], poolSymbols: ["crvUSD", "USDC"] } },
     )
     // The LP alone: the fee's 4 USDC is on its own row, never said twice.
     expect(ui.walletSends).toBe("crvUSD / USDC LP ($4,000.00)")
@@ -65,7 +92,7 @@ describe("F3: an LP's value and the fee's token", () => {
   it("a Remove of the whole position states the LP's value it returns", () => {
     const ui = mapBorrowRemovePreviewToActionUi(
       { intent: { id: "r" }, allowed: true, before: snapshot(4_000_000_000n), after: snapshot(0n), validationErrors: [], warnings: [] } as never,
-      { percent: 100, safePercent: 100, removeUsd: 4_000, marketLabel: "crvUSD / USDC", poolLabel: "crvUSD / USDC", lpFeeHoldings: [{ assetId: "usdc", amount: 10 }] },
+      { percent: 100, safePercent: 100, removeUsd: 4_000, marketLabel: "crvUSD / USDC", poolLabel: "crvUSD / USDC", lpFeeHoldings: { rows: [{ assetId: "usdc", amount: 10 }], poolSymbols: ["crvUSD", "USDC"] } },
     )
     expect(ui.walletReceives).toBe("crvUSD / USDC LP ($4,000.00)")
     expect(ui.platformFeeLabel).toBe("4.00 USDC ($4.00)")
@@ -74,7 +101,7 @@ describe("F3: an LP's value and the fee's token", () => {
   // QA #15, #50: a Sandbox Remove of 25% read "You receive WBTC + WETH" with no amounts; the wallet got the LP back.
   it("a part Remove names what comes back: the LP and its value in Sandbox, the tokens and amounts on chain", () => {
     const base = { intent: { id: "r" }, allowed: true, before: snapshot(4_000_000_000n), after: snapshot(3_000_000_000n), validationErrors: [], warnings: [] }
-    const options = { percent: 25, safePercent: 100, removeUsd: 1_000, marketLabel: "WBTC / WETH", poolLabel: "WBTC / WETH", lpFeeHoldings: [{ assetId: "usdc", amount: 10 }] }
+    const options = { percent: 25, safePercent: 100, removeUsd: 1_000, marketLabel: "WBTC / WETH", poolLabel: "WBTC / WETH", lpFeeHoldings: { rows: [{ assetId: "usdc", amount: 10 }], poolSymbols: ["WBTC", "WETH"] } }
     const sandbox = mapBorrowRemovePreviewToActionUi(base as never, options)
     expect(sandbox.walletReceives).toBe("WBTC / WETH LP ($1,000.00)")
     const chain = mapBorrowRemovePreviewToActionUi(
@@ -97,7 +124,7 @@ describe("F3: an LP's value and the fee's token", () => {
         balanceUsd: 3_000,
         pledging: true,
         pledge: { pairLabel: "crvUSD / USDC", valueUsd: 4_000 },
-        lpFeeHoldings: [{ assetId: "usdc", amount: 100 }],
+        lpFeeHoldings: { rows: [{ assetId: "usdc", amount: 100 }], poolSymbols: ["crvUSD", "USDC"] },
       },
     )
     expect(ui.walletSends).toBe("crvUSD / USDC LP ($4,000.00)")

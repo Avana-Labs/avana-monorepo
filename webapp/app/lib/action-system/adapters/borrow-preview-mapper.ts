@@ -99,16 +99,25 @@ function feeInToken(action: string, amountUsd: number, symbol: string, priceUsd:
   return { symbol, amount: usd / (priceUsd ?? 1), usd }
 }
 
-/** What the wallet holds, by token: the Sandbox's LP-value fee leaves it in the first stablecoin it holds enough of. */
-export type LpFeeHoldings = ReadonlyArray<{ assetId?: string; symbol?: string; amount: number }> | null | undefined
+/**
+ * What the wallet holds, by token, and the pool's two tokens: the Sandbox's LP-value fee leaves the wallet in the
+ * first of the pool's tokens it holds enough of, its stable side first (`lpValueFeeSymbols`).
+ */
+export type LpFeeHoldings =
+  | {
+      rows: ReadonlyArray<{ assetId?: string; symbol?: string; amount: number; valueUsd?: number }>
+      poolSymbols: readonly string[]
+    }
+  | null
+  | undefined
 
 /**
- * A pledge's or a Remove's fee, on the LP's value: named in the token the wallet pays it in when the holdings say
- * (the Sandbox ledger takes it from USDC, else GHO, USDT or DAI, F3), else in dollars only.
+ * A pledge's or a Remove's fee, on the LP's value: named in the pool's token the wallet pays it in when the holdings
+ * say (the Sandbox ledger takes the same one, F3), else in dollars only.
  */
 function lpValueFeeFlow(action: string, lpUsd: number, holdings: LpFeeHoldings): { fees: TokenFigure[] } | { feesUsd: number } {
   const usd = frontendFeeUsd(action, lpUsd)
-  const token = lpValueFeeToken(holdings, usd)
+  const token = holdings ? lpValueFeeToken(holdings.rows, usd, holdings.poolSymbols) : null
   return token ? { fees: [token] } : { feesUsd: usd }
 }
 

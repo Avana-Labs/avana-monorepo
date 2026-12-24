@@ -161,6 +161,21 @@ function maxBorrowAfterPledge(preview: TransactionPreview, pledging: boolean): n
   return usd6ToNumber(room > 0n ? room : 0n)
 }
 
+/** The wallet's tokens and the pool's own two: a Sandbox pledge's or Remove's fee is paid in one of the pool's tokens. */
+function lpFeeHoldingsFor(
+  session: ReturnType<typeof useBorrowSessionContext>,
+  marketId: string,
+  rows: NonNullable<LpFeeHoldings>["rows"] | null,
+): LpFeeHoldings {
+  if (!rows) return null
+  // A token's value at today's price where the session has one (the ledger's too), not the row's cost basis.
+  const priced = rows.map((row) => {
+    const priceUsd = usd6ToNumber(session.state.assets[row.assetId ?? ""]?.snapshot.priceUsd6 ?? 0n)
+    return priceUsd > 0 ? { ...row, valueUsd: row.amount * priceUsd } : row
+  })
+  return { rows: priced, poolSymbols: (session.state.markets[marketId]?.display.visuals ?? []).map((visual) => visual.symbol) }
+}
+
 /** A borrow that pledges a wallet LP in the same batch: the LP its review says leaves the wallet, with its fee. */
 function pledgeOptions(
   session: ReturnType<typeof useBorrowSessionContext>,
@@ -823,12 +838,13 @@ export function BorrowActionPageClient({
   // A test wallet that already holds tokens (#39: "Get test funds" to a wallet with $216K) is not sent to the faucet:
   // the button says it holds no LP of this pool (the test chain's venue has no page to add liquidity on).
   const walletTokens = useConvexProductWalletBalances(lpSource === "faucet" && lpMissing ? walletId : null)
-  // A Sandbox pledge's or Remove's fee leaves the wallet in a stablecoin it holds (`lpValueFeeToken`): the review names
-  // which, from the same balances the ledger reads (F3). Read through a ref so the previews keep their dependencies.
+  // A Sandbox pledge's or Remove's fee leaves the wallet in one of the pool's own tokens it holds (`lpValueFeeToken`):
+  // the review names which, from the same balances the ledger reads (F3). Read through a ref so the previews keep
+  // their dependencies.
   const sandboxFeeHoldings = useConvexProductWalletBalances(
     networkMode === "sandbox" && (kind === "supply" || kind === "remove" || kind === "borrow") ? walletId : null,
   )
-  const lpFeeHoldingsRef = useRef<LpFeeHoldings>(null)
+  const lpFeeHoldingsRef = useRef<NonNullable<LpFeeHoldings>["rows"] | null>(null)
   lpFeeHoldingsRef.current = sandboxFeeHoldings?.filter((row) => row.sourceType === "wallet") ?? null
   // Whether the wallet holds tokens decides between "Get LP" and "Get test funds": neither shows before it is known.
   const lpStepReading = lpSource === "faucet" && lpMissing && walletTokens === undefined
@@ -1211,7 +1227,12 @@ export function BorrowActionPageClient({
               balanceUsd: maxBorrowUsd,
               liquidationThresholdPct,
               maxBorrowUsd,
-              ...pledgeOptions(session, activeMarketId, pledgeFor(activeMarketId).pledgeLpUsd6, lpFeeHoldingsRef.current),
+              ...pledgeOptions(
+                session,
+                activeMarketId,
+                pledgeFor(activeMarketId).pledgeLpUsd6,
+                lpFeeHoldingsFor(session, activeMarketId, lpFeeHoldingsRef.current),
+              ),
               availableLiquidityUsd: assetAvailableUsd(session.state, resolvedAssetId),
               creditScopeLabel: creditScopeLabel ?? undefined,
             }),
@@ -1252,7 +1273,7 @@ export function BorrowActionPageClient({
               amountUsd: safeAmount,
               marketLabel,
               creditScopeLabel,
-              lpFeeHoldings: lpFeeHoldingsRef.current,
+              lpFeeHoldings: lpFeeHoldingsFor(session, marketId, lpFeeHoldingsRef.current),
             }),
           )
         })
@@ -1336,7 +1357,7 @@ export function BorrowActionPageClient({
               creditScopeLabel: creditScopeLabel ?? undefined,
               poolLabel: session.state.markets[marketId]?.display.name ?? marketLabel,
               collateralSymbol: session.state.markets[marketId]?.display.visuals[0]?.symbol ?? "LP",
-              lpFeeHoldings: lpFeeHoldingsRef.current,
+              lpFeeHoldings: lpFeeHoldingsFor(session, marketId, lpFeeHoldingsRef.current),
             }),
           )
         })
@@ -1609,7 +1630,12 @@ export function BorrowActionPageClient({
             ? wadToPercent(borrowMarket.riskConfig.liquidationThresholdWad)
             : undefined,
           maxBorrowUsd,
-          ...pledgeOptions(session, activeMarketId, pledgeFor(activeMarketId).pledgeLpUsd6, lpFeeHoldingsRef.current),
+          ...pledgeOptions(
+            session,
+            activeMarketId,
+            pledgeFor(activeMarketId).pledgeLpUsd6,
+            lpFeeHoldingsFor(session, activeMarketId, lpFeeHoldingsRef.current),
+          ),
           availableLiquidityUsd: resolvedBorrowAssetId ? assetAvailableUsd(session.state, resolvedBorrowAssetId) : null,
           creditScopeLabel: creditScopeLabel ?? undefined,
         })
@@ -1621,7 +1647,7 @@ export function BorrowActionPageClient({
           amountUsd: safeAmount,
           marketLabel,
           creditScopeLabel,
-          lpFeeHoldings: lpFeeHoldingsRef.current,
+          lpFeeHoldings: lpFeeHoldingsFor(session, marketId, lpFeeHoldingsRef.current),
         })
       } else if (kind === "repay" && debtPosition) {
         const repay = repayUsdForTokenAmount(session.state, debtPosition, safeAmount, currentDebtValueUsd6(debtPosition))
@@ -1649,7 +1675,7 @@ export function BorrowActionPageClient({
           poolLabel: session.state.markets[marketId]?.display.name ?? marketLabel,
           collateralSymbol: session.state.markets[marketId]?.display.visuals[0]?.symbol ?? "LP",
           creditScopeLabel: creditScopeLabel ?? undefined,
-          lpFeeHoldings: lpFeeHoldingsRef.current,
+          lpFeeHoldings: lpFeeHoldingsFor(session, marketId, lpFeeHoldingsRef.current),
         })
       }
 
