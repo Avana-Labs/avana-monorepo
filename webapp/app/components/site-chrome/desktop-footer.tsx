@@ -20,7 +20,7 @@ const SiteHealthSource = dynamic(() => import("@/app/lib/site-health").then((mod
 })
 
 const FOOTER_LINK_CLASS =
-  "inline-flex h-full items-center gap-1 whitespace-nowrap leading-none text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40"
+  "tap-area relative inline-flex h-full items-center gap-1 whitespace-nowrap leading-none text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40"
 
 const STATUS_DOT_CLASS: Record<SiteHealth, string> = {
   operational: "bg-emerald-500",
@@ -43,7 +43,7 @@ function useReadsHealth() {
 }
 
 const COMPACT_FOOTER_LINK_CLASS =
-  "inline-flex items-center gap-1 whitespace-nowrap text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40"
+  "tap-area relative inline-flex items-center gap-1 whitespace-nowrap text-muted-foreground outline-none [--tap-min:28px] transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40"
 
 /**
  * Below lg, where the fixed footer is hidden: the same links in one compact strip at the page's end, in the flow, so
@@ -130,7 +130,7 @@ export function DesktopFooter() {
             href={SITE_LINKS.contractAddresses}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-brand hover:text-brand/80"
+            className="tap-area relative inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-brand hover:text-brand/80"
           >
             {t("Learn more")}
             <ArrowUpRight className="size-3" aria-hidden />

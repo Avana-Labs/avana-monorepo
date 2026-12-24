@@ -17,7 +17,7 @@ vi.mock("convex/react", async () => {
 })
 vi.mock("@/app/lib/network-mode/client", () => ({ useIsSandbox: () => false }))
 import { api } from "@/convex/_generated/api"
-import { resetPublicReads } from "../public-reads"
+import { readPublicOnce, resetPublicReads } from "../public-reads"
 import { useFastQuery } from "../use-fast-query"
 
 const BASE = "https://store.test"
@@ -58,6 +58,16 @@ it("answers every reader of a published query from one file, and Convex is never
   expect(result.current[1]).toBe(result.current[0])
   expect(requests).toEqual(["/edge/hubAssets-list.json"])
   expect(convex.asked).toEqual([])
+})
+
+it("answers one read outside a page from the same file, and again from the copy in hand", async () => {
+  expect(await readPublicOnce("markets:listMarketSnapshots")).toEqual([{ slug: "usdc" }])
+  expect(await readPublicOnce("markets:listMarketSnapshots")).toEqual([{ slug: "usdc" }])
+  expect(requests).toEqual(["/edge/markets-listMarketSnapshots.json"])
+  expect(convex.asked).toEqual([])
+  // Neither the file nor /api/q: the caller asks Convex.
+  copy = () => new Response("", { status: 404 })
+  expect(await readPublicOnce("loop:markets")).toBeUndefined()
 })
 
 it("reads the fee rules, rates and clocks out of the explorers file, in one request", async () => {

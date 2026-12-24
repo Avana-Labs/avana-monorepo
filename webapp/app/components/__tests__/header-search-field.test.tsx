@@ -79,6 +79,19 @@ describe("desktop header search field", () => {
     expect(await screen.findByRole("dialog", { name: "Explore Avana" })).toBeInTheDocument()
   })
 
+  // Josue, 23 Dec: search opens on its results, never on "Loading results".
+  it("reads the search index once the page is idle", async () => {
+    vi.stubGlobal("requestIdleCallback", (run: () => void) => (run(), 1))
+    vi.stubGlobal("cancelIdleCallback", () => undefined)
+    vi.resetModules()
+    const { LazySearchCommand: FreshSearch } = await import("@/app/components/lazy-search-command")
+    render(<FreshSearch tone="header" />)
+    await act(async () => undefined)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    fireEvent.pointerEnter(field())
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
   it.each([
     ["/", { key: "/" }],
     ["Ctrl+K", { key: "k", ctrlKey: true }],

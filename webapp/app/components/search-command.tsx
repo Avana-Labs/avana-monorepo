@@ -435,6 +435,28 @@ function keyboardSheetStyle(inset: string): React.CSSProperties | undefined {
   } as React.CSSProperties
 }
 
+/** Its results are normally there within a moment of the press: only a read that takes over a second says it is loading. */
+function SlowResultsNote() {
+  const { t } = useTranslation()
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const id = window.setTimeout(() => setSlow(true), 1_000)
+    return () => window.clearTimeout(id)
+  }, [])
+  return (
+    <div className="flex min-h-[400px] items-center justify-center px-5 py-12 text-center" aria-busy="true">
+      {slow ? (
+        <div>
+          <p className="text-[15px] font-medium text-foreground">{t("Loading results")}</p>
+          <p className="mt-1 text-[13px] text-muted-foreground">
+            {t("Preparing pools, borrow assets, and deposit assets.")}
+          </p>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 /** A key in the palette's footer hints. */
 const SEARCH_KEY_CLASS =
   "inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] border border-border bg-background px-1 font-sans text-[11px] leading-none text-muted-foreground"
@@ -750,14 +772,7 @@ export function SearchCommand({
               style={rowPill.style}
             />
             {resultsPending ? (
-              <div className="flex min-h-[400px] items-center justify-center px-5 py-12 text-center">
-                <div>
-                  <p className="text-[15px] font-medium text-foreground">{t("Loading results")}</p>
-                  <p className="mt-1 text-[13px] text-muted-foreground">
-                    {t("Preparing pools, borrow assets, and deposit assets.")}
-                  </p>
-                </div>
-              </div>
+              <SlowResultsNote />
             ) : groupedResults.length > 0 ? (
               <>
               {showLanding && recentResults.length > 0 ? (

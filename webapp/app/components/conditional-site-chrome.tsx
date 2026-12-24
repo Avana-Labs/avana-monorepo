@@ -2,8 +2,9 @@
 
 import dynamic from "next/dynamic"
 import { usePathname } from "next/navigation"
-import { useState, type ReactNode } from "react"
+import { useRef, useState, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { Header } from "@/app/components/header"
 import { WrongNetworkBanner } from "@/app/components/wrong-network-banner"
 import { NetworkSwitchBanner } from "@/app/components/network-mode/network-switch-banner"
@@ -43,6 +44,8 @@ export function useNetworkModeTreeKey(): string {
 
 export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname()
+  const { t } = useTranslation()
+  const contentRef = useRef<HTMLDivElement>(null)
   // Focused routes (Ask AI, swap, every action page) keep their own full-screen chrome on phones; on desktop they
   // sit under the site header and above the footer like every other page.
   const isActionRoute = pathname.startsWith("/actions/") || pathname === "/swap" || pathname === "/ask"
@@ -68,6 +71,23 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
         fillsWindow && "lg:h-[100dvh]",
       )}
     >
+      {/* The first Tab stop, seen only while it has the focus: past the header's dozen links, to the page. */}
+      <a
+        href="#page-content"
+        onClick={(event) => {
+          // The focus alone moves: a hash in the address would keep the next page from opening at its top.
+          event.preventDefault()
+          const content = contentRef.current
+          if (!content) return
+          // Focusable for this move only, or every click on the page's empty space would focus it.
+          content.tabIndex = -1
+          content.addEventListener("blur", () => content.removeAttribute("tabindex"), { once: true })
+          content.focus()
+        }}
+        className="sr-only rounded-radius-sm bg-background text-[13px] text-foreground shadow-elev-1 focus:not-sr-only focus:fixed focus:start-3 focus:top-2 focus:z-[60] focus:border focus:border-border focus:px-3 focus:py-2"
+      >
+        {t("Skip to content")}
+      </a>
       {/* Ask AI keeps the site header on phones too; other focused routes draw their own. */}
       <Header desktopOnly={isActionRoute && pathname !== "/ask"} />
       <WrongNetworkBanner />
@@ -79,7 +99,10 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
       <NetworkNoticeSlot fullScreenFlow={pathname.startsWith("/actions/") || pathname === "/swap" || pathname.startsWith("/ask")} />
       <div
         key={treeKey}
+        ref={contentRef}
+        id="page-content"
         className={cn(
+          "outline-none",
           isActionRoute ? "min-h-[100dvh] lg:min-h-0 lg:flex-1" : "flex-1",
           // Ask AI's page is the window less the header on phones (ASK_AI_ROOT_CLASS): a window-tall tree under the
           // header let the page scroll 56px, and the chat's top row slid under the header (F24).
