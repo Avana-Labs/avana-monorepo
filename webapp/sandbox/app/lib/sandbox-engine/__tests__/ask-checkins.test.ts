@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import schema from "../schema"
 import { MemoryDatabase, type IndexMap } from "../runtime/db"
 import { SandboxEngine } from "../runtime/engine"
+import { getMultiplyMarketById } from "@sandbox/app/lib/multiply-system/catalog"
 
 /**
  * Ask AI check-ins in the Sandbox (wallet/askCheckins.ts): the Sandbox has no wallet for the backend to keep them
@@ -61,6 +62,20 @@ describe("Sandbox check-ins", () => {
     now += 60_000
     await engine.runMutation("prices:upsertPrices", { rows: [ethQuote(2_950, now)] })
     expect((await fires()).map((row) => row.title)).toEqual(["ETH price below $3000"])
+  })
+
+  it("fires a health check-in on a loop's health at today's price (#73: lowest 1.81, set below 1.9, never fired)", async () => {
+    vi.spyOn(Date, "now").mockImplementation(() => NOW)
+    const market = getMultiplyMarketById("crv-crvusd")!
+    const priceUsd = market.collateralAsset.priceUsd
+    // A loop at 1.81 by today's price: no Borrow debt, so no risk snapshot, as a starter Sandbox wallet has.
+    const debtValueUsd = 10_000
+    const collateralAmount = (1.81 * debtValueUsd) / (priceUsd * market.risk.liquidationThreshold)
+    const loop = { wallet: WALLET, product: "multiply", marketSlug: "crv-crvusd", status: "open", collateralAmount, debtValueUsd, healthFactor: 3, openedAt: NOW - 1, lastUpdatedAt: NOW - 1 }
+    const engine = engineWith({ positions: [loop] })
+    await engine.runMutation("wallet/askCheckins:create", { wallet: WALLET, key: "hf", kind: "health", direction: "below", threshold: 1.9 })
+    const feed = (await engine.runQuery("wallet/notifications:list", { wallet: WALLET })) as Array<{ kind: string; title: string; body: string }>
+    expect(feed.filter((row) => row.kind === "ask-checkin")).toEqual([expect.objectContaining({ title: "Health factor below 1.9", body: "Now 1.81." })])
   })
 
   it("deletes one", async () => {

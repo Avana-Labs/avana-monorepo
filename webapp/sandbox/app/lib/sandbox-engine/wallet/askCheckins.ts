@@ -10,6 +10,7 @@ import { mutation, query, type MutationCtx, type QueryCtx } from "../_generated/
 import type { Doc } from "../_generated/dataModel"
 import { requireSandboxWallet } from "../sandbox/auth"
 import { validatedTokenPriceUsd } from "../sandbox/oraclePrice"
+import { liveLoopHealthFactors } from "./notifications"
 
 type Ctx = QueryCtx | MutationCtx
 type Checkin = Doc<"askCheckins">
@@ -37,15 +38,20 @@ export function nowLine(k: Kind, value: number): string {
   return k === "rate" ? `Now ${value.toFixed(2)}%.` : `Now ${value.toFixed(2)}.`
 }
 
+/**
+ * The wallet's lowest health factor, as the Portfolio and Ask AI's panel give it: its Borrow markets (the latest risk
+ * snapshot, written by each Borrow action) and its open loops at today's prices. Loops were left out, so a Sandbox
+ * wallet whose lowest health factor is a loop's (1.81) never fired "Health factor below 1.9" (#73, 23 Dec).
+ */
 async function lowestHealth(ctx: Ctx, wallet: string): Promise<number | null> {
   const latest = await ctx.db
     .query("riskSnapshots")
     .withIndex("by_wallet_at", (q) => q.eq("wallet", wallet))
     .order("desc")
     .first()
-  if (!latest) return null
-  const wads = (latest.markets ?? latest.spokes).map((row: { healthFactorWad: string | null }) => row.healthFactorWad)
-  const values = wads.flatMap((wad: string | null) => (wad === null ? [] : [Number(wad) / 1e18])).filter(Number.isFinite)
+  const wads = latest ? (latest.markets ?? latest.spokes).map((row: { healthFactorWad: string | null }) => row.healthFactorWad) : []
+  const borrow = wads.flatMap((wad: string | null) => (wad === null ? [] : [Number(wad) / 1e18]))
+  const values = [...borrow, ...(await liveLoopHealthFactors(ctx, wallet))].filter(Number.isFinite)
   return values.length ? Math.min(...values) : null
 }
 
