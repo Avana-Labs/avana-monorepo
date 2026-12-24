@@ -1,0 +1,269 @@
+// @vitest-environment edge-runtime
+// SPDX-License-Identifier: BUSL-1.1
+// Copyright (c) 2026 Avana Labs
+// The chat menu's backend: pins and share links. Every function answers only the chat's owner; a link shows the chat as
+// it was shared, without who owns it, and dies with Stop sharing and Delete; nothing is ever erased.
+
+import { register as registerAgent } from "@convex-dev/agent/test"
+import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test"
+import { convexTest } from "convex-test"
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
+import { api, components } from "../../convex/_generated/api"
+import type { ActionCtx } from "../../convex/_generated/server"
+import schema from "../../convex/schema"
+import { earlierChatMessages } from "../../convex/lib/askAI/chatMemory"
+import { hmacHex } from "../../convex/lib/keeperHealth"
+import { withoutOwnerAddress } from "../../convex/lib/askAI/shareText"
+
+const modules = import.meta.glob("../../convex/**/*.*s")
+const WALLET = "0x12ab00000000000000000000000000000000f3c1"
+const OWNER = "ask-guest:menu-owner"
+const OTHER = "ask-guest:menu-other"
+const PAGE = { cursor: null, numItems: 50 }
+
+function harness() {
+  const t = convexTest(schema, modules)
+  registerAgent(t)
+  registerRateLimiter(t)
+  return t
+}
+type Harness = ReturnType<typeof harness>
+type Person = ReturnType<Harness["withIdentity"]>
+
+/** A chat with one question and its answer, saved as a finished turn leaves them. */
+async function chat(t: Harness, person: Person, subject: string, question: string, answer: string, network: "sandbox" | "sepolia" = "sandbox") {
+  const { threadId } = await person.mutation(api.askAI.create, { network })
+  await person.mutation(api.askAI.enqueueTurn, { threadId, prompt: question, clientRequestId: `${threadId}-1` })
+  const messageId = await say(t, subject, threadId, "assistant", answer)
+  return { threadId, messageId }
+}
+
+async function say(t: Harness, subject: string, threadId: string, role: "user" | "assistant", text: string, status: "success" | "pending" = "success") {
+  return await t.run(async (ctx) => {
+    const { messages } = await ctx.runMutation(components.agent.messages.addMessages, {
+      threadId,
+      userId: subject,
+      messages: [{ message: { role, content: text }, status }],
+    })
+    return messages[0]!._id
+  })
+}
+
+const row = async (t: Harness, threadId: string) =>
+  await t.run(async (ctx) =>
+    ctx.db
+      .query("askAIThreads")
+      .withIndex("by_thread", (q) => q.eq("threadId", threadId))
+      .unique(),
+  )
+
+beforeEach(() => {
+  // The turns' own generation is scheduled, never run: no test here calls a model.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] })
+  vi.setSystemTime(new Date("2026-12-24T12:00:00Z"))
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllEnvs()
+})
+
+describe("pinned chats", () => {
+  test("list newest pin first, on their network, until unpinned or archived", async () => {
+    const t = harness()
+    const owner = t.withIdentity({ subject: OWNER })
+    const first = await chat(t, owner, OWNER, "First", "One")
+    const second = await chat(t, owner, OWNER, "Second", "Two")
+    const elsewhere = await chat(t, owner, OWNER, "Elsewhere", "Three", "sepolia")
+    for (const { threadId } of [first, second, elsewhere]) {
+      vi.advanceTimersByTime(1_000)
+      await owner.mutation(api.askAIChats.setPinned, { threadId, pinned: true })
+    }
+    const pinned = async () => (await owner.query(api.askAIChats.options, { network: "sandbox" })).pinned.map((p) => p.threadId)
+    expect(await pinned()).toEqual([second.threadId, first.threadId])
+    await owner.mutation(api.askAIChats.setPinned, { threadId: second.threadId, pinned: false })
+    expect(await pinned()).toEqual([first.threadId])
+    await owner.mutation(api.askAI.archive, { threadId: first.threadId })
+    expect(await pinned()).toEqual([])
+  })
+})
+
+describe("only the owner", () => {
+  test("another person can pin, share or stop nothing, and sees nothing of it", async () => {
+    const t = harness()
+    const owner = t.withIdentity({ subject: OWNER })
+    const other = t.withIdentity({ subject: OTHER })
+    const { threadId } = await chat(t, owner, OWNER, "Mine", "Yes")
+    await owner.mutation(api.askAIChats.setPinned, { threadId, pinned: true })
+    await owner.mutation(api.askAIChats.share, { threadId })
+    for (const call of [
+      other.mutation(api.askAIChats.setPinned, { threadId, pinned: true }),
+      other.mutation(api.askAIChats.share, { threadId }),
+      other.mutation(api.askAIChats.stopSharing, { threadId }),
+    ])
+      await expect(call).rejects.toThrow("Thread not found")
+    expect(await other.query(api.askAIChats.options, { network: "sandbox" })).toEqual({ pinned: [], shares: [] })
+    await expect(t.query(api.askAIChats.options, {})).rejects.toThrow("Ask AI session required")
+  })
+})
+
+describe("share links", () => {
+  test("a link opens without signing in and shows the chat as it was shared, until it is updated", async () => {
+    const t = harness()
+    const owner = t.withIdentity({ subject: OWNER })
+    const { threadId } = await chat(t, owner, OWNER, "What is a hub?", "A pool of liquidity.")
+    expect((await owner.query(api.askAIChats.options, {})).shares).toEqual([])
+    const { token } = await owner.mutation(api.askAIChats.share, { threadId })
+    expect(token).toMatch(/^[0-9a-f]{48}$/)
+
+    const words = async () => (await t.query(api.askAIChats.shared, { token }))!.messages.map((m) => m.text)
+    expect(await words()).toEqual(["What is a hub?", "A pool of liquidity."])
+    vi.advanceTimersByTime(1_000)
+    await say(t, OWNER, threadId, "assistant", "Said later")
+    expect(await words()).toEqual(["What is a hub?", "A pool of liquidity."])
+    vi.advanceTimersByTime(1_000)
+    expect((await owner.mutation(api.askAIChats.share, { threadId })).token).toBe(token)
+    expect(await words()).toEqual(["What is a hub?", "A pool of liquidity.", "Said later"])
+  })
+
+  test("an answer still being written when the link is made stays out of it once it is finished", async () => {
+    const t = harness()
+    const owner = t.withIdentity({ subject: OWNER })
+    const { threadId } = await chat(t, owner, OWNER, "One", "Two")
+    const pending = await say(t, OWNER, threadId, "assistant", "Half", "pending")
+    vi.advanceTimersByTime(1_000)
+    const { token } = await owner.mutation(api.askAIChats.share, { threadId })
+    await t.run(async (ctx) => {
+      await ctx.runMutation(components.agent.messages.updateMessage, {
+        messageId: pending,
+        patch: { message: { role: "assistant", content: "The whole answer" }, status: "success" },
+      })
+    })
+    const page = await t.query(api.askAIChats.shared, { token })
+    expect(page!.messages.map((m) => m.text)).toEqual(["One", "Two"])
+  })
+
+  test("says nothing of who owns the chat, and only counts files and cards", async () => {
+    const t = harness()
+    const owner = t.withIdentity({ subject: WALLET })
+    const { threadId, messageId } = await chat(t, owner, WALLET, `Is ${WALLET} healthy?`, "0x12ab…f3c1 is fine, 0x12ab...f3c1 too.")
+    const project = await owner.mutation(api.askAI.createProject, { name: "Private project", network: "sandbox" })
+    await owner.mutation(api.askAI.moveThreadToProject, { threadId, projectId: project.projectId })
+    await t.run(async (ctx) => {
+      await ctx.db.insert("askAIMessageParts", {
+        threadId,
+        messageId,
+        parts: {
+          financialResults: [{ kind: "portfolio", payload: { wallet: WALLET, netValue: "$48,201" } }],
+          widgets: [{ type: "price_chart", series: [] }, { type: "other", secret: true }],
+        },
+        createdAt: Date.now(),
+      })
+    })
+    await owner.mutation(api.askAI.rename, { threadId, title: `Risk of ${WALLET}` })
+    const { token } = await owner.mutation(api.askAIChats.share, { threadId })
+    const page = await t.query(api.askAIChats.shared, { token })
+    const text = JSON.stringify(page).toLowerCase()
+    for (const secret of [WALLET, "12ab", "f3c1", "48,201", "private project", project.projectId, threadId, "other"]) expect(text).not.toContain(secret.toLowerCase())
+    expect(page!.messages).toEqual([
+      { role: "user", text: "Is 0x•••• healthy?", files: 0 },
+      { role: "assistant", text: "0x•••• is fine, 0x•••• too.", cards: 1, charts: [{ type: "price_chart", series: [] }] },
+    ])
+  })
+
+  test("stop and delete end the link at once; a stopped link never opens again, and its row stays", async () => {
+    const t = harness()
+    const owner = t.withIdentity({ subject: OWNER })
+    const { threadId } = await chat(t, owner, OWNER, "One", "Two")
+    const first = (await owner.mutation(api.askAIChats.share, { threadId })).token
+    await owner.mutation(api.askAIChats.stopSharing, { threadId })
+    expect(await t.query(api.askAIChats.shared, { token: first })).toBeNull()
+
+    const second = (await owner.mutation(api.askAIChats.share, { threadId })).token
+    expect(second).not.toBe(first)
+    await t.run(async (ctx) => {
+      for (const turn of await ctx.db.query("askAITurns").collect()) await ctx.db.patch(turn._id, { status: "complete" })
+    })
+    expect(await owner.mutation(api.askAI.forget, { threadId })).toEqual({ forgotten: true })
+    expect(await t.query(api.askAIChats.shared, { token: second })).toBeNull()
+    expect(await t.run(async (ctx) => (await ctx.db.query("askAIShares").collect()).length)).toBe(2)
+  })
+
+  test("an unknown or malformed link opens nothing", async () => {
+    const t = harness()
+    for (const token of ["", "abc", "0".repeat(48), "../../etc"]) expect(await t.query(api.askAIChats.shared, { token })).toBeNull()
+  })
+
+  test("only the owner's address is hidden from the text", () => {
+    const weth = "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2"
+    expect(withoutOwnerAddress(`WETH is ${weth}, short 0xC02a…6Cc2`, WALLET)).toBe(`WETH is ${weth}, short 0xC02a…6Cc2`)
+    expect(withoutOwnerAddress(`Send to ${WALLET.toUpperCase().replace("0X", "0x")}`, WALLET)).toBe("Send to 0x••••")
+    expect(withoutOwnerAddress("0x12ab…f3c1", OWNER)).toBe("0x12ab…f3c1")
+  })
+})
+
+describe("a deleted chat", () => {
+  test("an open tab still on it reads empty, and its rows stay", async () => {
+    const t = harness()
+    const owner = t.withIdentity({ subject: OWNER })
+    const { threadId } = await chat(t, owner, OWNER, "One", "A")
+    await t.run(async (ctx) => {
+      for (const turn of await ctx.db.query("askAITurns").collect()) await ctx.db.patch(turn._id, { status: "complete" })
+    })
+    await owner.mutation(api.askAI.forget, { threadId })
+    // These two reads never throw at their owner; the others do.
+    for (const streamArgs of [undefined, { kind: "list" as const, startOrder: 0 }, { kind: "deltas" as const, cursors: [] }])
+      expect((await owner.query(api.askAI.messages, { threadId, paginationOpts: PAGE, streamArgs })).page).toEqual([])
+    expect(await owner.query(api.askAI.turnQueue, { threadId })).toEqual([])
+    await expect(owner.query(api.askAI.messageParts, { threadId })).rejects.toThrow("Thread not found")
+    expect(await row(t, threadId)).toMatchObject({ status: "deleted", title: "One" })
+    const stored = await t.run(async (ctx) => ctx.runQuery(components.agent.messages.listMessagesByThreadId, { threadId, order: "asc" }))
+    expect(stored.page.map((m) => m.text)).toEqual(["One", "A"])
+  })
+
+  test("Memory never reads a deleted chat", async () => {
+    const t = harness()
+    const owner = t.withIdentity({ subject: OWNER })
+    const open = await chat(t, owner, OWNER, "Zebra open question", "Open answer")
+    const deleted = await chat(t, owner, OWNER, "Zebra deleted question", "Deleted answer")
+    const asking = await chat(t, owner, OWNER, "Zebra now", "Now answer")
+    const promptMessageId = await say(t, OWNER, asking.threadId, "user", "Zebra")
+    const remembered = async () =>
+      JSON.stringify(
+        await t.action(async (ctx) =>
+          earlierChatMessages(ctx as unknown as ActionCtx, { ownerSubject: OWNER, threadId: asking.threadId, promptMessageId, prompt: "Zebra" }),
+        ),
+      )
+    const before = await remembered()
+    for (const word of ["open", "deleted"]) expect(before).toContain(`Zebra ${word} question`)
+    // This chat's own recent messages are in the context already.
+    expect(before).not.toContain("Zebra now")
+
+    await t.run(async (ctx) => {
+      for (const turn of await ctx.db.query("askAITurns").collect()) await ctx.db.patch(turn._id, { status: "complete" })
+    })
+    await owner.mutation(api.askAI.forget, { threadId: deleted.threadId })
+    const after = await remembered()
+    expect(after).toContain("Zebra open question")
+    expect(after).not.toMatch(/deleted/i)
+    expect(open.threadId).not.toBe(asking.threadId)
+  })
+})
+
+test("a guest's links and pins follow it to the wallet that signs in", async () => {
+  vi.stubEnv("ASK_AI_CLAIM_SECRET", "claim-secret")
+  const t = harness()
+  const guest = t.withIdentity({ subject: OWNER })
+  const wallet = t.withIdentity({ subject: WALLET })
+  const shared = await chat(t, guest, OWNER, "Shared", "A")
+  await guest.mutation(api.askAIChats.setPinned, { threadId: shared.threadId, pinned: true })
+  const { token } = await guest.mutation(api.askAIChats.share, { threadId: shared.threadId })
+
+  const expiresAt = Date.now() + 60_000
+  const proof = await hmacHex("claim-secret", `${OWNER}.${WALLET}.${expiresAt}`)
+  expect(await wallet.mutation(api.askAI.claimGuestThreads, { guestSubject: OWNER, expiresAt, proof })).toMatchObject({ done: true })
+  expect(await wallet.query(api.askAIChats.options, { network: "sandbox" })).toMatchObject({
+    pinned: [{ threadId: shared.threadId }],
+    shares: [{ token }],
+  })
+  expect(await t.query(api.askAIChats.shared, { token })).not.toBeNull()
+})

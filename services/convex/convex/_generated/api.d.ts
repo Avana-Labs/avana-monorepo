@@ -13,6 +13,7 @@ import type * as allocation from "../allocation.js";
 import type * as askAI from "../askAI.js";
 import type * as askAIAgent from "../askAIAgent.js";
 import type * as askAIAgentTools from "../askAIAgentTools.js";
+import type * as askAIChats from "../askAIChats.js";
 import type * as askAIIngestion from "../askAIIngestion.js";
 import type * as askAIRag from "../askAIRag.js";
 import type * as askAITelemetry from "../askAITelemetry.js";
@@ -183,6 +184,7 @@ declare const fullApi: ApiFromModules<{
   askAI: typeof askAI;
   askAIAgent: typeof askAIAgent;
   askAIAgentTools: typeof askAIAgentTools;
+  askAIChats: typeof askAIChats;
   askAIIngestion: typeof askAIIngestion;
   askAIRag: typeof askAIRag;
   askAITelemetry: typeof askAITelemetry;

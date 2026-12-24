@@ -1413,12 +1413,34 @@ export default defineSchema({
     network: v.optional(v.union(v.literal("sandbox"), v.literal("sepolia"))),
     /** The project the chat sits in (askAIProjects); none: it lists under Recents. */
     projectId: v.optional(v.id("askAIProjects")),
+    /** When its owner pinned it: pinned chats list first, the newest pin on top. */
+    pinnedAt: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_thread", ["threadId"])
     .index("by_owner_status_updated", ["ownerSubject", "status", "updatedAt"])
-    .index("by_project_status_updated", ["projectId", "status", "updatedAt"]),
+    .index("by_project_status_updated", ["projectId", "status", "updatedAt"])
+    .index("by_owner_pinned", ["ownerSubject", "pinnedAt"]),
+
+  /**
+   * A read-only link to a chat (`/share/<token>`, askAIChats.ts): it shows what the chat held at `sharedAt`, without
+   * the messages still being written then (`unfinished`). A stopped link keeps its row and never opens again.
+   */
+  askAIShares: defineTable({
+    token: v.string(),
+    threadId: v.string(),
+    ownerSubject: v.string(),
+    title: v.string(),
+    sharedAt: v.number(),
+    unfinished: v.array(v.string()),
+    stoppedAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_token", ["token"])
+    .index("by_thread_stopped", ["threadId", "stoppedAt"])
+    .index("by_owner_stopped", ["ownerSubject", "stoppedAt"]),
 
   /**
    * Ask AI projects: a person's named group of chats on one network ("Uniswap", "Balancer"). Deleting one only hides it

@@ -9,6 +9,7 @@ import { Agent, listMessages } from "@convex-dev/agent"
 import { createOpenAI } from "@ai-sdk/openai"
 import { generateText, stepCountIs } from "ai"
 import { fitAskAIContext } from "./lib/askAI/contextBudget"
+import { earlierChatMessages } from "./lib/askAI/chatMemory"
 import { ConvexError, v } from "convex/values"
 import { ASK_AI_CONFIG, isAskAIImageType } from "./lib/askAI/config"
 import { attachmentParts, keepAttachmentUrls, type AskAITurnAttachment } from "./lib/askAI/attachments"
@@ -1451,14 +1452,13 @@ export const generateTurn = internalAction({
         },
         {
           // 50,000 tokens a turn: older history is dropped first, the question never (lib/askAI/contextBudget.ts).
-          contextHandler: async (_ctx, args) => fitAskAIContext(args),
+          // Memory on: the asker's earlier chats are searched for messages about this question, deleted
+          // chats left out (lib/askAI/chatMemory.ts). Off: this chat only.
+          contextHandler: async (_ctx, args) =>
+            fitAskAIContext(turn.memory ? { ...args, search: await earlierChatMessages(ctx, turn) } : args),
           contextOptions: {
             recentMessages: ASK_AI_CONFIG.recentMessageLimit,
             excludeToolMessages: true,
-            // Memory on: the asker's earlier chats are searched for messages about this question. Off: this chat only.
-            ...(turn.memory
-              ? { searchOtherThreads: true, searchOptions: { limit: 6, textSearch: true, messageRange: { before: 1, after: 1 } } }
-              : {}),
           },
           saveStreamDeltas: {
             chunking: "word",

@@ -28,6 +28,7 @@ import { askAiModelValidator, askAiSettingsFor } from "./lib/preferences"
 import { recordTurnOutcome } from "./askAITelemetry"
 import { codedError } from "./codedError"
 import { hmacHex } from "./lib/keeperHealth"
+import { claimGuestShares, stopSharesOf } from "./lib/askAI/chatShares"
 import {
   assertAskAINotPaused,
   askAIPausedUntil,
@@ -433,25 +434,36 @@ async function hasGenerationSlot(ctx: MutationCtx, ownerSubject: string): Promis
   )
 }
 
-async function requireOwnerSubject(ctx: AskAICtx): Promise<string> {
+export async function requireOwnerSubject(ctx: AskAICtx): Promise<string> {
   const identity = await getSessionIdentity(ctx)
   if (!identity?.subject) throw new Error("Ask AI session required")
   return identity.subject
 }
 
-async function requireOwnedThread(ctx: AskAICtx, threadId: string) {
+async function ownedThread(ctx: AskAICtx, threadId: string, withDeleted = false) {
   const ownerSubject = await requireOwnerSubject(ctx)
   const thread = await ctx.db
     .query("askAIThreads")
     .withIndex("by_thread", (q) => q.eq("threadId", threadId))
     .unique()
   // A chat its owner deleted stays stored (every chat is kept as a record) but is gone for them.
-  if (!thread || thread.ownerSubject !== ownerSubject || thread.status === "deleted") throw new Error("Thread not found")
+  if (!thread || thread.ownerSubject !== ownerSubject || (thread.status === "deleted" && !withDeleted))
+    throw new Error("Thread not found")
   return { ownerSubject, thread }
 }
 
-const askAINetworkValidator = v.union(v.literal("sandbox"), v.literal("sepolia"))
-type AskAINetwork = "sandbox" | "sepolia"
+export const requireOwnedThread = (ctx: AskAICtx, threadId: string) => ownedThread(ctx, threadId)
+
+/**
+ * For the two live reads the open chat stands on: false for a chat its owner deleted meanwhile. They then answer empty
+ * instead of throwing, which would crash the page another tab has it open in. Another person's chat still throws.
+ */
+async function openChatIsReadable(ctx: AskAICtx, threadId: string): Promise<boolean> {
+  return (await ownedThread(ctx, threadId, true)).thread.status !== "deleted"
+}
+
+export const askAINetworkValidator = v.union(v.literal("sandbox"), v.literal("sepolia"))
+export type AskAINetwork = "sandbox" | "sepolia"
 
 /**
  * Whether a chat belongs on this network's list. Chats started before chats carried a network go where they most
@@ -462,7 +474,7 @@ function legacyNetworkOf(ownerSubject: string): AskAINetwork {
   return ownerSubject.startsWith("ask-guest:") ? "sandbox" : "sepolia"
 }
 
-function threadOnNetwork(thread: { ownerSubject: string; network?: AskAINetwork }, network: AskAINetwork | undefined) {
+export function threadOnNetwork(thread: { ownerSubject: string; network?: AskAINetwork }, network: AskAINetwork | undefined) {
   if (!network) return true
   return (thread.network ?? legacyNetworkOf(thread.ownerSubject)) === network
 }
@@ -568,9 +580,26 @@ export const listPage = query({
 })
 
 export const messages = query({
-  args: { threadId: v.string(), paginationOpts: paginationOptsValidator, streamArgs: vStreamArgs },
+  args: {
+    threadId: v.string(),
+    paginationOpts: paginationOptsValidator,
+    streamArgs: vStreamArgs,
+  },
   handler: async (ctx, args) => {
-    await requireOwnedThread(ctx, args.threadId)
+    if (!(await openChatIsReadable(ctx, args.threadId))) {
+      const kind = args.streamArgs?.kind
+      return {
+        page: [],
+        isDone: true,
+        continueCursor: "",
+        streams:
+          kind === "list"
+            ? { kind: "list" as const, messages: [] }
+            : kind === "deltas"
+              ? { kind: "deltas" as const, deltas: [] }
+              : undefined,
+      }
+    }
     // Hot path: re-runs on every (throttled) stream delta, so it must return ONLY the
     // streamed text. Rich parts are written once at turn completion and fetched by the
     // separate `messageParts` query, never re-collected per token.
@@ -930,7 +959,7 @@ async function scheduleNextQueuedTurn(ctx: MutationCtx, threadId: string) {
 export const turnQueue = query({
   args: { threadId: v.string() },
   handler: async (ctx, { threadId }) => {
-    await requireOwnedThread(ctx, threadId)
+    if (!(await openChatIsReadable(ctx, threadId))) return []
     // MUST scope to this thread via the threadId prefix index: an owner-wide scan on a live
     // subscription let any user's turn write invalidate every open queue.
     const rows = (
@@ -976,6 +1005,7 @@ export const cancelQueuedTurn = mutation({
     if (!turn) return
     const ownerSubject = await requireOwnerSubject(ctx)
     if (turn.ownerSubject !== ownerSubject) throw new Error("Ask AI turn not found")
+    await requireOwnedThread(ctx, turn.threadId)
     if (turn.status !== "queued") throw new Error("Only queued turns can be cancelled")
     if (turn.budgetReservationId) await releaseUnstartedReservation(ctx, turn.budgetReservationId)
     await recordTurnOutcome(ctx, turn, "cancelled")
@@ -994,6 +1024,7 @@ export const retryFailedTurn = mutation({
     // A stopped answer (cancelled) retries like a failed one; its stopped reply makes way for the new one.
     if (turn.ownerSubject !== ownerSubject || (turn.status !== "failed" && turn.status !== "cancelled"))
       throw new Error("Ask AI turn cannot be retried")
+    await requireOwnedThread(ctx, turn.threadId)
     // Same gate as enqueue: a retry is a message (bot guard and the 50 a day), and waits for a slot like any turn.
     const budgetReservationId = await enforceAskAICostGate(ctx, ownerSubject, {
       // A retry counts toward the bot guard's pace, never its repeated-text rule: Retry after a failure repeats the words.
@@ -1377,6 +1408,7 @@ export const forget = mutation({
     if (busy) return { forgotten: false }
     const now = Date.now()
     await ctx.db.patch(thread._id, { status: "deleted", deletedAt: now, updatedAt: now })
+    await stopSharesOf(ctx, threadId, now)
     return { forgotten: true }
   },
 })
@@ -1386,7 +1418,8 @@ export const rename = mutation({
   handler: async (ctx, { threadId, title }) => {
     const { thread } = await requireOwnedThread(ctx, threadId)
     const nextTitle = cleanThreadTitle(title)
-    await ctx.db.patch(thread._id, { title: nextTitle, updatedAt: Date.now() })
+    // `updatedAt` stays: a new name is not a new message, and the chat keeps its place in the list.
+    await ctx.db.patch(thread._id, { title: nextTitle })
     return { threadId, title: nextTitle }
   },
 })
@@ -1628,7 +1661,8 @@ const CLAIM_BATCH = 200
  * Moves a guest's Ask AI history to the signed-in wallet, so threads started before sign-in stay with the wallet.
  * The web app holds the guest session and signs `proof` = hex HMAC-SHA256(ASK_AI_CLAIM_SECRET,
  * `${guestSubject}.${wallet}.${expiresAt}`), wallet lower-cased, `expiresAt` in ms at most 10 minutes ahead. Threads
- * (with the message store's thread owner), projects, turns, feedback and usage rows move, at most 200 per call: call again until `done`.
+ * (with the message store's thread owner), share links, projects, turns, feedback and usage rows move, at
+ * most 200 per call: call again until `done`.
  * A repeated call moves nothing more.
  */
 export const claimGuestThreads = mutation({
@@ -1651,8 +1685,9 @@ export const claimGuestThreads = mutation({
     // The guest's messages today now count on the wallet's day (only those not counted before: every call is safe).
     await carryGuestMessages(ctx, guestSubject, wallet, now)
 
-    let budget = CLAIM_BATCH
-    let moved = 0
+    let moved = await claimGuestShares(ctx, guestSubject, wallet, CLAIM_BATCH)
+    let budget = CLAIM_BATCH - moved
+    if (budget === 0) return { moved, done: false }
     const threads = await ctx.db
       .query("askAIThreads")
       .withIndex("by_owner_status_updated", (q) => q.eq("ownerSubject", guestSubject))

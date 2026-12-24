@@ -29,6 +29,9 @@ describe("Ask AI thread ownership", () => {
       threadId: thread.threadId,
       title: "ETH risk review",
     })
+    // A new name is not a new message: the chat keeps its place in the list.
+    const [row] = await t.run((ctx) => ctx.db.query("askAIThreads").collect())
+    expect(row!.updatedAt).toBe(row!.createdAt)
     await expect(owner.mutation(api.askAI.rename, { threadId: thread.threadId, title: "   " })).rejects.toThrow(
       "Thread title must contain 1 to 80 characters",
     )
