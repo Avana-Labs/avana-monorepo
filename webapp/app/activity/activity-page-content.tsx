@@ -11,4 +11,10 @@ if (typeof window !== "undefined") load().catch(() => undefined)
 // lists for the import, and the list held files the page never ran ("preloaded using link preload but not used" on
 // every Activity load, QA 23 Dec; `product-runtime-providers.tsx`). A lazy import renders on the server and hydrates in
 // place the same way, and loads only the files the page lacks.
-export const ActivityPageContent = lazy(() => load().then((module) => ({ default: module.ActivityPageClient })))
+const LazyActivityPageClient = lazy(() => load().then((module) => ({ default: module.ActivityPageClient })))
+
+// A function, not the lazy object itself: a server page renders this export through a client reference, which React
+// already resolves lazily, and a lazy inside it fails ("Lazy element type must resolve to a class or function").
+export function ActivityPageContent() {
+  return <LazyActivityPageClient />
+}
