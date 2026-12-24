@@ -245,6 +245,52 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     expect(title.className).toContain("md:text-[18px]") // C22: the section title, a notch over its rows
   })
 
+  // 23 Dec (Josue): on a phone a small title with Loop Featured's arrows sits over the rows and they go one at a time,
+  // as For you's cards do; from md the arrows go and the rows stack in the gray panel as before.
+  it("gives the title phone-only arrows over one row at a time, loading or not, and stacks the rows from md", () => {
+    const classes = (element: Element | null | undefined) => element?.getAttribute("class")?.split(/\s+/) ?? []
+    for (const loading of [true, false]) {
+      state.result = loading
+        ? { markets: [], loading: true }
+        : { markets: [market("usdc", 5.22), market("gho", 4.1), market("weth", 3.2), market("dai", 2.1)], loading: false }
+      render(<HotMarketsCard rowSize="large" panel />)
+      const header = screen.getByTestId("hot-markets-header")
+      expect(classes(header)).toEqual(expect.arrayContaining(["h-10", "justify-between", "max-md:mb-5"]))
+      expect(screen.getByRole("heading", { level: 2, name: "Hot markets" }).parentElement).toBe(header)
+      const previous = screen.getByRole("button", { name: "Previous card" })
+      expect(previous).toBeDisabled()
+      expect(screen.getByRole("button", { name: "Next card" })).toBeInTheDocument()
+      expect(classes(previous.closest("[data-testid='hot-markets-header'] > div"))).toContain("md:hidden")
+
+      // The gray panel holds the scroller: phones scroll it a row at a time, from md it does nothing.
+      expect(classes(screen.getByTestId("hot-markets-panel"))).toEqual(
+        expect.arrayContaining(["overflow-hidden", "rounded-radius-lg", "bg-card"]),
+      )
+      const scroller = screen.getByTestId("hot-markets-scroller")
+      expect(classes(scroller)).toEqual(
+        expect.arrayContaining(["max-md:overflow-x-auto", "max-md:snap-x", "max-md:snap-mandatory"]),
+      )
+      expect(classes(scroller).filter((name) => !name.startsWith("max-md:"))).toEqual([])
+      expect(classes(scroller.querySelector("ul"))).toEqual(
+        expect.arrayContaining(["flex", "gap-3", "md:block", "md:divide-y", "md:divide-border"]),
+      )
+      const slots = scroller.querySelectorAll("li")
+      expect(slots).toHaveLength(4)
+      for (const slot of slots) {
+        expect(classes(slot)).toEqual(expect.arrayContaining(["w-full", "shrink-0", "snap-start", "snap-always"]))
+      }
+      cleanup()
+    }
+  })
+
+  it("draws no arrows when there are no markets to move through", () => {
+    state.result = { markets: [], loading: false }
+    render(<HotMarketsCard panel />)
+    expect(screen.getByText("No markets to show yet.")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Next card" })).toBeNull()
+    expect(screen.getByRole("heading", { level: 2, name: "Hot markets" })).toBeInTheDocument()
+  })
+
   it("shows its empty state, not a broken page, when a read fails", () => {
     state.fail = true
     vi.spyOn(console, "error").mockImplementation(() => undefined)

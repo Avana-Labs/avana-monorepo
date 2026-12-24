@@ -186,13 +186,19 @@ function PortfolioPageSkeleton() {
       {/* The rail (PortfolioRail), beside the chart from lg: Hot markets, then Activity, each a title over rows split
           by hairlines, with no card (V27). */}
       <aside className="min-w-0 space-y-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        {/* Hot markets: on phones the title with its two arrows and one row at a time, as the card draws them; from md
+            the title alone over its four rows. */}
         <div>
-          <div className="flex h-10 items-center px-3">
+          <div className="flex h-10 items-center justify-between gap-2 px-3 max-md:mb-5">
             <Skeleton className="h-5 w-28 rounded-xs" />
+            <div className="flex items-center gap-2 md:hidden">
+              <Skeleton className="size-10 rounded-full" />
+              <Skeleton className="size-10 rounded-full" />
+            </div>
           </div>
-          <div className="divide-y divide-border">
+          <div className="flex gap-3 overflow-hidden md:block md:divide-y md:divide-border">
             {Array.from({ length: 4 }).map((_, index) => (
-              <div key={`portfolio-market-${index}`} className="flex h-[72px] items-center gap-3 px-3">
+              <div key={`portfolio-market-${index}`} className="flex h-[72px] w-full shrink-0 items-center gap-3 px-3">
                 <Skeleton className="size-9 shrink-0 rounded-full" />
                 <Skeleton className="h-4 flex-1 rounded-xs" />
                 <Skeleton className="h-7 w-16 shrink-0 rounded-xs" />
