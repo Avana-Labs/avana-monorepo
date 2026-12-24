@@ -116,48 +116,17 @@ const nextConfig = {
     // 3,461 KB the page downloads (run-7 preview 45a1bb49, 21 Dec 2026).
     turbopackChunking: { generateComponentChunks: true },
   },
+  // Kept few on purpose: a moved page's links are changed where they are written, and links saved in the database are
+  // read at today's address (app/lib/stored-links.ts). Browsers keep a permanent redirect for good, so the address one
+  // ever sent them to must stay open; the other old ones shipped (/lend, /transactions, /multiply, /rewards,
+  // /portfolio) lead to pages that exist.
   async redirects() {
     return [
-      // The Portfolio redesign was reviewed at /portfolio-2 and is now the Portfolio itself. Temporary, so no browser
-      // keeps the redirect if the address is ever reused. Guarded by the portfolio-routing e2e smoke.
-      { source: "/portfolio-2", destination: "/portfolio", permanent: false },
-      { source: "/portfolio-2/:path*", destination: "/portfolio/:path*", permanent: false },
-      // The Audits & Proofs page was retired. Old links and search results land on the contract addresses on the
-      // docs site, which the footer and the More menu link to.
-      { source: "/audits", destination: "https://www.avana.cc/developers/reference/addresses", permanent: true },
-      // Earn lives at /earn and its asset pages at /earn/assets/<id>, as Borrow's are at /borrow/assets/<id> (Josue,
-      // 22 Dec 2026: "/hub is just confusing"). The old addresses (/lend, /lend/markets/<id>, /hub, /hub/assets/<id>:
-      // shared links, search results, notifications already sent) keep working, query string included. A Borrow
-      // market is a collateral at /borrow/collateral/<id>. Withdraw is the common word for taking collateral back,
-      // which the borrow actions call Remove.
+      // Earn's old name, still typed and linked.
       { source: "/lend", destination: "/earn", permanent: true },
-      { source: "/lend/markets/:path*", destination: "/earn/assets/:path*", permanent: true },
-      { source: "/lend/assets/:path*", destination: "/earn/assets/:path*", permanent: true },
-      { source: "/hub", destination: "/earn", permanent: true },
-      { source: "/hub/assets", destination: "/earn", permanent: true },
-      { source: "/hub/assets/:path*", destination: "/earn/assets/:path*", permanent: true },
-      { source: "/earn/assets", destination: "/earn", permanent: false },
+      // From 3 to 23 Dec 2026 a band's page sent browsers permanently to /borrow/markets/<its pair's band>, so that
+      // address must still open the collateral page.
       { source: "/borrow/markets/:path*", destination: "/borrow/collateral/:path*", permanent: true },
-      { source: "/actions/borrow/withdraw", destination: "/actions/borrow/remove", permanent: false },
-      // The full Activity page and its receipts live at /activity (Josue, 22 Dec 2026). The old /transactions addresses
-      // (receipt links in sent notifications) and the usual guesses land there; the Rewards page's old History tab is
-      // Activity's Rewards tab now.
-      { source: "/transactions", destination: "/activity", permanent: true },
-      { source: "/transactions/:hash", destination: "/activity/:hash", permanent: true },
-      { source: "/portfolio/activity", destination: "/activity", permanent: false },
-      {
-        source: "/rewards",
-        has: [{ type: "query", key: "tab", value: "history" }],
-        destination: "/activity?tab=rewards",
-        permanent: false,
-      },
-      // Multiply was renamed Loop and its pages are gone. A market keeps its id; an id from before the debt was part
-      // of it ("eth-gho") is moved to today's ("eth-gho--gho") by the Loop page itself.
-      { source: "/multiply", destination: "/loop", permanent: true },
-      { source: "/multiply/markets/:marketId", destination: "/loop/markets/:marketId", permanent: true },
-      { source: "/multiply/:path*", destination: "/loop", permanent: true },
-      // The nav says Trade (S7-49); swaps are on the home page.
-      { source: "/trade", destination: "/", permanent: false },
     ]
   },
   async rewrites() {

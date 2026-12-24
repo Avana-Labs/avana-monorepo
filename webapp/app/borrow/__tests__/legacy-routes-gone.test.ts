@@ -12,19 +12,23 @@ import { REWARD_TASK_DEEP_LINKS } from "@sandbox/app/lib/rewards-engine/catalog"
 /**
  * The old routes are gone: /multiply (Loop lives at /loop), /borrow/asset (asset pages are /borrow/assets/<id>) and
  * /borrow/pool (market pages are /borrow/collateral/<id>). No route folder stays, and no code links to one.
- * /lend/markets and /borrow/markets moved to /earn/assets and /borrow/collateral (22 Dec 2026); next.config.mjs
- * redirects them, so no route folder stays for them either.
+ * /lend/markets, /borrow/markets and /transactions moved to /earn/assets, /borrow/collateral and /activity (22 Dec 2026).
+ * next.config.mjs keeps only the redirects a browser still needs; links saved with an old address are read at today's
+ * (app/lib/stored-links.ts).
  */
 
 const THIS_FILE = fileURLToPath(import.meta.url)
 const WEBAPP = path.resolve(path.dirname(THIS_FILE), "../../..")
 
-const GONE_ROUTES = ["app/multiply", "app/borrow/asset", "app/borrow/pool", "app/lend/markets", "app/borrow/markets"]
+const GONE_ROUTES = ["app/multiply", "app/borrow/asset", "app/borrow/pool", "app/lend", "app/hub", "app/transactions", "app/borrow/markets"]
 
 /** A quoted or templated path into an old Borrow route: "/borrow/pool/…", `/borrow/asset/${id}`. */
 const OLD_BORROW_LINK = /["'`(]\/borrow\/(?:pool|asset)(?:[/?#"'`)])/
 /** A quoted or templated path to /multiply. */
 const OLD_MULTIPLY_LINK = /["'`(]\/multiply(?:[/?#"'`)])/
+
+/** A quoted or templated path to a page that moved: Earn's old names and the old receipts. */
+const OLD_MOVED_LINK = /["'`(]\/(?:lend|hub|transactions|audits|portfolio-2|trade)(?:[/?#"'`)])/
 
 function codeFiles(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
@@ -51,10 +55,16 @@ describe("old routes", () => {
     for (const route of GONE_ROUTES) expect(existsSync(path.join(WEBAPP, route)), route).toBe(false)
   })
 
-  it("send an old Earn or Borrow market address to its page, permanently", () => {
+  // Browsers keep a permanent redirect for good: /borrow/markets/<band> once sent them to /borrow/markets/<pair's band>,
+  // and /portfolio to /dashboard, so those two addresses stay open. /lend is Earn's old name. Nothing else redirects.
+  it("keep only the redirects a browser still needs", () => {
     const config = readFileSync(path.join(WEBAPP, "next.config.mjs"), "utf8")
-    expect(config).toContain('{ source: "/lend/markets/:path*", destination: "/earn/assets/:path*", permanent: true }')
-    expect(config).toContain('{ source: "/borrow/markets/:path*", destination: "/borrow/collateral/:path*", permanent: true }')
+    const redirects = config.slice(config.indexOf("async redirects()"), config.indexOf("async rewrites()"))
+    expect([...redirects.matchAll(/source: "([^"]+)", destination: "([^"]+)"/g)].map(([, from, to]) => [from, to])).toEqual([
+      ["/lend", "/earn"],
+      ["/borrow/markets/:path*", "/borrow/collateral/:path*"],
+    ])
+    expect(config).toContain('{ source: "/dashboard", destination: "/portfolio" }')
   })
 
   it("are linked from no code in the app or its tests", () => {
@@ -62,11 +72,15 @@ describe("old routes", () => {
     expect(linksIn("tests", OLD_BORROW_LINK)).toEqual([])
     expect(linksIn("app", OLD_MULTIPLY_LINK)).toEqual([])
     expect(linksIn("tests", OLD_MULTIPLY_LINK)).toEqual([])
+    const storedLinkFiles = /(?:^|[\\/])stored-links(?:\.test)?\.tsx?:/
+    expect(linksIn("app", OLD_MOVED_LINK).filter((at) => !storedLinkFiles.test(at))).toEqual([])
+    expect(linksIn("tests/e2e", OLD_MOVED_LINK)).toEqual([])
   })
 
   it("are linked from no Sandbox code", () => {
     expect(linksIn("sandbox", OLD_BORROW_LINK)).toEqual([])
     expect(linksIn("sandbox", OLD_MULTIPLY_LINK)).toEqual([])
+    expect(linksIn("sandbox", OLD_MOVED_LINK)).toEqual([])
   })
 
   it("leave every Sandbox Loop link on a real Loop page", async () => {

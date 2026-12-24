@@ -322,7 +322,7 @@ describe("the source scan for status lines", () => {
 describe("an action card says nothing but its button", () => {
   // Owner's rule (8 Dec 2026): no status line above the button and no hint under the amount, on any action form. The
   // reason goes on the shared main button (`ActionMainButton`); only the receipt pages keep their own message.
-  // Receipts moved to /activity/[hash] on 22 Dec 2026 (/transactions redirects).
+  // Receipts moved to /activity/[hash] on 22 Dec 2026.
   const RECEIPT_PAGES = /^app\/activity\/\[hash\]\//
   it("renders no ActionStatusLine and no amount hint outside the receipt pages", () => {
     const offenders = SITES.filter((site) => (site.kind === "<ActionStatusLine>" || site.kind === "assetEmptyHint") && !RECEIPT_PAGES.test(site.file))

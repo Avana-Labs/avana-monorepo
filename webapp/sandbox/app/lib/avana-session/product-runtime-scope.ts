@@ -1,5 +1,7 @@
 "use client"
 
+import { actionOfHref } from "@/app/lib/action-system/contracts"
+
 /**
  * Which Convex session/market subscriptions a signed-in route should open.
  * Product pages stay at ≤3 session-provider subscriptions; cross-product remotes
@@ -38,8 +40,10 @@ function pathPrefix(pathname: string, route: string) {
 /** Resolve subscription scope from the current pathname (no hooks — easy to unit test). */
 export function resolveProductRuntimeScope(pathname: string | null | undefined): ProductRuntimeScope {
   if (!pathname) return IDLE
+  // An action page (/actions/deposit) opens its product's sessions: the app's own address table, one for both networks.
+  const action = actionOfHref(pathname)?.product
 
-  if (pathPrefix(pathname, "/borrow") || pathPrefix(pathname, "/actions/borrow")) {
+  if (pathPrefix(pathname, "/borrow") || action === "borrow") {
     return {
       ...IDLE,
       walletSession: true,
@@ -48,8 +52,8 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
     }
   }
 
-  // Earn: its list at /lend and a Hub asset's page at /earn/assets/<id>.
-  if (pathPrefix(pathname, "/earn") || pathPrefix(pathname, "/actions/lend")) {
+  // Earn: its list at /earn and a Hub asset's page at /earn/assets/<id>.
+  if (pathPrefix(pathname, "/earn") || action === "lend") {
     return {
       ...IDLE,
       walletSession: true,
@@ -59,11 +63,7 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
   }
 
   // The app's Loop page shows the Sandbox's Multiply markets and positions.
-  if (
-    pathPrefix(pathname, "/actions/multiply") ||
-    pathPrefix(pathname, "/loop") ||
-    pathPrefix(pathname, "/actions/loop")
-  ) {
+  if (pathPrefix(pathname, "/loop") || action === "loop") {
     return {
       ...IDLE,
       walletSession: true,
@@ -72,7 +72,7 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
     }
   }
 
-  if (pathPrefix(pathname, "/swap") || pathPrefix(pathname, "/actions/swap")) {
+  if (pathPrefix(pathname, "/swap")) {
     return {
       ...IDLE,
       walletSession: true,
@@ -80,7 +80,7 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
     }
   }
 
-  if (pathPrefix(pathname, "/umbrella") || pathPrefix(pathname, "/actions/umbrella")) {
+  if (pathPrefix(pathname, "/umbrella")) {
     return {
       ...IDLE,
       umbrella: true,
@@ -88,7 +88,7 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
     }
   }
 
-  if (pathPrefix(pathname, "/actions/rewards") || pathPrefix(pathname, "/rewards")) {
+  if (pathPrefix(pathname, "/rewards") || action === "rewards") {
     // Claiming must load and save the durable rewards state, or the claim is lost on navigation.
     return {
       ...IDLE,

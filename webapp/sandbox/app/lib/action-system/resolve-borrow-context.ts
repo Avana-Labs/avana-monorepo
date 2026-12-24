@@ -272,7 +272,7 @@ export function claimSelectItemsForWallet(session: BorrowContextSession, walletI
         id: position.id,
         name: market?.display.name ?? position.marketId,
         symbol: market?.display.visuals?.[0]?.symbol ?? "Fees",
-        trailingLabel: `${formatActionUsd(claimableUsd)} claimable`,
+        trailingLabel: formatActionUsd(claimableUsd),
         claimableUsd,
         marketId: position.marketId,
       }

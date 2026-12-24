@@ -262,9 +262,46 @@ export function isValidAction(product: string, kind: string): product is ActionP
   return Boolean(ACTION_DESCRIPTORS[product][normalizedKind as keyof (typeof ACTION_DESCRIPTORS)[typeof product]])
 }
 
+export type ActionRef = { product: ActionProduct; kind: ActionKind }
+
+/**
+ * Every action's one address: the word after /actions/ and the action it opens. Links, the route and everything that
+ * reads an address back use this table, so an action never has a second address.
+ */
+export const ACTION_ADDRESSES: Readonly<Record<string, ActionRef>> = {
+  borrow: { product: "borrow", kind: "borrow" },
+  repay: { product: "borrow", kind: "repay" },
+  pledge: { product: "borrow", kind: "supply" },
+  remove: { product: "borrow", kind: "remove" },
+  collect: { product: "borrow", kind: "claim" },
+  deposit: { product: "lend", kind: "deposit" },
+  withdraw: { product: "lend", kind: "withdraw" },
+  loop: { product: "loop", kind: "loop" },
+  deleverage: { product: "loop", kind: "deleverage" },
+  close: { product: "loop", kind: "close" },
+  redeem: { product: "rewards", kind: "claim" },
+}
+
+/** The action an address word names; null for any other word. */
+export function actionOfWord(word: string): ActionRef | null {
+  return Object.hasOwn(ACTION_ADDRESSES, word) ? (ACTION_ADDRESSES[word] ?? null) : null
+}
+
+/** The action an in-app link or pathname opens (`/actions/<word>`, query and all); null for any other page. */
+export function actionOfHref(href: string | null | undefined): ActionRef | null {
+  const word = /^\/actions\/([^/?#]+)\/?(?:[?#]|$)/.exec(href ?? "")?.[1]
+  return word ? actionOfWord(word) : null
+}
+
 export function actionPagePath(product: ActionProduct, kind: ActionKind, params?: Record<string, string>) {
+  const wanted = normalizeActionKind(product, kind)
+  const word = Object.keys(ACTION_ADDRESSES).find((key) => {
+    const action = ACTION_ADDRESSES[key]!
+    return action.product === product && action.kind === wanted
+  })
+  if (!word) throw new Error(`Unknown action ${product}/${kind}`)
   const search = params ? `?${new URLSearchParams(params).toString()}` : ""
-  return `/actions/${product}/${kind}${search}`
+  return `/actions/${word}${search}`
 }
 
 const ACTION_CLOSE_HREF: Record<ActionProduct, string> = {

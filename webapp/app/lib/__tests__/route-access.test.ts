@@ -25,11 +25,11 @@ describe("requiresOnboarding", () => {
     "/loop",
     "/umbrella",
     "/rewards",
-    "/actions/borrow/borrow",
+    "/actions/borrow",
     "/swap",
     "/support-center",
     "/onboarding",
-    "/portfolio-2",
+    "/portfolios",
   ])("leaves %s open", (pathname) => {
     expect(requiresOnboarding(pathname)).toBe(false)
   })

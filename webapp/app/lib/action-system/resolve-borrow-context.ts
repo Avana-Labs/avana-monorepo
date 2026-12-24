@@ -374,9 +374,10 @@ export function claimSelectItemsForWallet(session: BorrowContextSession, walletI
         name: market?.display.name ?? position.marketId,
         symbol: visuals[0]?.symbol ?? "Fees",
         // Both tokens and the venue, as every other LP list: one token's logo and name read as a single-token position.
-        sublabel: market?.display.venue,
+        sublabel: market ? formatBorrowMarketContext({ venue: market.display.venue, feeTier: market.display.feeTier }) : undefined,
         pairSymbols: visuals.length >= 2 ? ([visuals[0]!.symbol, visuals[1]!.symbol] as [string, string]) : undefined,
-        trailingLabel: `${formatActionUsd(claimableUsd)} claimable`,
+        // The figure alone, as Pledge's list (Josue, 24 Dec 2026): the page's title already says what it is.
+        trailingLabel: formatActionUsd(claimableUsd),
         claimableUsd,
         marketId: position.marketId,
       }

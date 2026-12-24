@@ -108,7 +108,12 @@ describe("network modes", () => {
     expect(networkSwitchDestination("/borrow/collateral/raydium-sol-usdc", "ethereum-sepolia")).toBe("/borrow")
     expect(networkSwitchDestination("/borrow/assets/uni-v3-stable:dai", "ethereum-sepolia")).toBe("/borrow")
     expect(networkSwitchDestination("/earn/assets/usdc", "sandbox")).toBe("/earn")
-    expect(networkSwitchDestination("/actions/borrow/supply", "sandbox")).toBe("/borrow")
+    // An action opens the page its Close goes to.
+    expect(networkSwitchDestination("/actions/pledge", "sandbox")).toBe("/borrow")
+    expect(networkSwitchDestination("/actions/deposit", "ethereum-sepolia")).toBe("/earn")
+    expect(networkSwitchDestination("/actions/close", "sandbox")).toBe("/loop")
+    expect(networkSwitchDestination("/actions/redeem", "sandbox")).toBe("/rewards")
+    expect(networkSwitchDestination("/actions/unknown", "sandbox")).toBe("/portfolio")
     expect(networkSwitchDestination("/loop/markets/usdc-gho--gho", "sandbox")).toBe("/loop")
     expect(networkSwitchDestination("/sandbox/transactions/0xabc", "ethereum-sepolia")).toBe("/portfolio")
     // A receipt names a transaction on one network, so a switch leaves it for the Portfolio.

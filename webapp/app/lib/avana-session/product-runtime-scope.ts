@@ -1,5 +1,7 @@
 "use client"
 
+import { actionOfHref } from "@/app/lib/action-system/contracts"
+
 /**
  * Which Convex session/market subscriptions a signed-in route should open.
  * Product pages stay at ≤3 session-provider subscriptions; cross-product remotes
@@ -35,8 +37,10 @@ function pathPrefix(pathname: string, route: string) {
 /** Resolve subscription scope from the current pathname (no hooks — easy to unit test). */
 export function resolveProductRuntimeScope(pathname: string | null | undefined): ProductRuntimeScope {
   if (!pathname) return IDLE
+  // An action page (/actions/deposit) opens its product's sessions.
+  const action = actionOfHref(pathname)?.product
 
-  if (pathPrefix(pathname, "/borrow") || pathPrefix(pathname, "/actions/borrow")) {
+  if (pathPrefix(pathname, "/borrow") || action === "borrow") {
     return {
       ...IDLE,
       walletSession: true,
@@ -45,8 +49,8 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
     }
   }
 
-  // Earn: its list at /lend and a Hub asset's page at /earn/assets/<id>.
-  if (pathPrefix(pathname, "/earn") || pathPrefix(pathname, "/actions/lend")) {
+  // Earn: its list at /earn and a Hub asset's page at /earn/assets/<id>.
+  if (pathPrefix(pathname, "/earn") || action === "lend") {
     return {
       ...IDLE,
       walletSession: true,
@@ -55,7 +59,7 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
     }
   }
 
-  if (pathPrefix(pathname, "/loop") || pathPrefix(pathname, "/actions/loop")) {
+  if (pathPrefix(pathname, "/loop") || action === "loop") {
     // Loop runs on a pledged Borrow position: the Borrow markets (pool and debt figures), the wallet's chain
     // accounts (always read) and the Loop markets.
     return {
@@ -67,7 +71,7 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
     }
   }
 
-  if (pathPrefix(pathname, "/swap") || pathPrefix(pathname, "/actions/swap")) {
+  if (pathPrefix(pathname, "/swap")) {
     return {
       ...IDLE,
       walletSession: true,
@@ -80,7 +84,7 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
     return { ...IDLE, walletSession: true, swapTransactions: true }
   }
 
-  if (pathPrefix(pathname, "/rewards") || pathPrefix(pathname, "/actions/rewards")) {
+  if (pathPrefix(pathname, "/rewards") || action === "rewards") {
     // Points, quests, referrals and the leaderboard; the markets name the pools the pin quest offers.
     return {
       ...IDLE,
