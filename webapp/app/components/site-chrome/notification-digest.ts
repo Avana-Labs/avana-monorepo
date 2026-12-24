@@ -7,11 +7,25 @@
 import { fixedDigits, localizeFigureLabel } from "@/app/lib/format"
 import type { Digest, DigestItem } from "@/convex/lib/digest"
 import { dayPartFromLocalHour } from "@/app/lib/ask-ai/greeting"
+import { DEFAULT_APP_SETTINGS } from "@/app/lib/settings/app-settings"
 
 export type { Digest, DigestItem } from "@/convex/lib/digest"
 
 type T = (key: string) => string
-type Formatters = { money: (usd: number) => string; when: (at: number) => string }
+type Formatters = {
+  money: (usd: number) => string
+  when: (at: number) => string
+  /** The wallet's own Settings → Alerts level, for an item that names none (`alertLevelOf`). */
+  alertBelow?: number
+}
+
+/**
+ * The alert level a position's sentence, health bar and chips all name: its own (set from its row, else the wallet's
+ * Settings level, which the digest already resolves), else the wallet's Settings level, never a fixed 2 (XM6).
+ */
+export function alertLevelOf(item: Pick<DigestItem, "alertBelow">, settingsBelow?: number): number {
+  return item.alertBelow ?? settingsBelow ?? DEFAULT_APP_SETTINGS.alerts.healthFactorBelow
+}
 
 /** Fills `{slot}`s of an already translated sentence. */
 export function fill(sentence: string, slots: Record<string, string>): string {
@@ -90,11 +104,11 @@ export function summaryLine(d: Digest, t: T, f: Formatters, lead: string | null 
   // sentence names the action (repay or deleverage) and the level to reach, never a dollar figure.
   const under = d.needs.filter(isPositionItem).sort((a, b) => (a.healthFactor as number) - (b.healthFactor as number))
   const lowest = under[0]
-  const near = watchItems(d.watch).find(isPositionItem)
+  const near = watchItems(d.watch, f.alertBelow).find(isPositionItem)
   const first = d.needs[0]
   if (lowest) {
     const subject = pairLabel(lowest.subject)
-    const level = hf(lowest.alertBelow ?? 2)
+    const level = hf(alertLevelOf(lowest, f.alertBelow))
     parts.push(
       under.length > 1
         ? fill(t("{count} positions are under your alert. {subject} is lowest at {hf}."), { count: String(under.length), subject, hf: hf(lowest.healthFactor as number) })
@@ -102,7 +116,7 @@ export function summaryLine(d: Digest, t: T, f: Formatters, lead: string | null 
     )
     parts.push(fill(t(isLoop(lowest) ? "Deleverage to bring it back above {level}." : "Repay some debt to bring it back above {level}."), { level }))
   } else if (near) {
-    parts.push(fill(t("{subject} is nearest your {level} alert, at {hf} health."), { subject: pairLabel(near.subject), level: hf(near.alertBelow ?? 2), hf: hf(near.healthFactor as number) }))
+    parts.push(fill(t("{subject} is nearest your {level} alert, at {hf} health."), { subject: pairLabel(near.subject), level: hf(alertLevelOf(near, f.alertBelow)), hf: hf(near.healthFactor as number) }))
   } else if (first) {
     parts.push(itemCopy({ ...first, subject: pairLabel(first.subject) }, t, f).body)
   } else {
@@ -144,7 +158,7 @@ export function itemCopy(item: DigestItem, t: T, f: Formatters): ItemCopy {
     case "health-low":
       return {
         title: t("Below your alert level"),
-        body: fill(t("{subject} is at {hf} health, under your {level} alert."), { subject: item.subject, hf: health, level: hf(item.alertBelow ?? 2) }),
+        body: fill(t("{subject} is at {hf} health, under your {level} alert."), { subject: item.subject, hf: health, level: hf(alertLevelOf(item, f.alertBelow)) }),
         button: t(isLoop(item) ? "Deleverage" : "Repay now"),
         tone: "warning",
       }
@@ -302,11 +316,11 @@ export const WATCH_LIMIT = 3
  * Things to watch, quiet (Josue, 22 Dec: it listed every pool): only positions drifting toward their own alert level,
  * nearest first, then any offer or rate move, three rows at most. A position comfortably above its alert says nothing.
  */
-export function watchItems(watch: readonly DigestItem[]): DigestItem[] {
+export function watchItems(watch: readonly DigestItem[], settingsBelow?: number): DigestItem[] {
   const near = watch.filter(
     (item) =>
       item.kind !== "position" ||
-      (typeof item.healthFactor === "number" && item.healthFactor < (item.alertBelow ?? 2) * WATCH_MARGIN),
+      (typeof item.healthFactor === "number" && item.healthFactor < alertLevelOf(item, settingsBelow) * WATCH_MARGIN),
   )
   const positions = near.filter((item) => item.kind === "position")
   const others = near.filter((item) => item.kind !== "position")
