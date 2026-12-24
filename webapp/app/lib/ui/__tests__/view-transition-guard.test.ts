@@ -34,6 +34,22 @@ describe("the hidden-tab view transition guard", () => {
     expect(native).not.toHaveBeenCalled()
   })
 
+  // Every menu click took a picture of the whole page to animate nothing (24 Dec).
+  it("skips React's transition when nothing moves, and keeps the slides and the row-to-page morphs", () => {
+    const native = vi.fn(() => "transition")
+    proto.startViewTransition = native
+    installHiddenViewTransitionGuard(document)
+    const start = (types: string[] | null) => document.startViewTransition({ update: () => undefined, types } as never)
+    expect(() => start(null)).toThrow(DOMException)
+    expect(() => start([])).toThrow(DOMException)
+    expect(native).not.toHaveBeenCalled()
+    expect(start(["nav-forward"])).toBe("transition")
+    const row = document.body.appendChild(document.createElement("div"))
+    row.setAttribute("style", "view-transition-name: morph-title")
+    expect(start(null)).toBe("transition")
+    row.remove()
+  })
+
   it("wraps once, and leaves a browser without view transitions alone", () => {
     installHiddenViewTransitionGuard(document)
     expect(proto.startViewTransition).toBeUndefined()

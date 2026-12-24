@@ -3,10 +3,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 const prefetch = vi.hoisted(() => vi.fn())
 const network = vi.hoisted(() => ({ fast: true }))
+const warmCode = vi.hoisted(() => vi.fn())
 const router = vi.hoisted(() => ({ prefetch }))
 vi.mock("next/navigation", () => ({ usePathname: () => "/borrow", useRouter: () => router }))
 vi.mock("@/app/components/deferred-render", () => ({ whenPageIdle: (run: () => void) => (run(), () => undefined) }))
 vi.mock("@/app/lib/performance/speculative-loading", () => ({ canLoadSpeculatively: () => network.fast }))
+vi.mock("../warm-code", () => ({ warmCode }))
 
 import { PageWarmup, WARM_FOR_MS, WARM_PAGES } from "../page-warmup"
 
@@ -51,4 +53,20 @@ it("leaves a slow or metered connection to the page the person opened", () => {
   render(<PageWarmup />)
   fireEvent.pointerMove(window)
   expect(prefetch).not.toHaveBeenCalled()
+  expect(warmCode).not.toHaveBeenCalled()
+})
+
+it("loads the late parts one after another, once, and one that fails stops nothing", async () => {
+  vi.useRealTimers()
+  const { warmCode: warm } = await vi.importActual<typeof import("../warm-code")>("../warm-code")
+  const order: string[] = []
+  const part = (name: string, fails = false) => async () => {
+    order.push(`${name} starts`)
+    await Promise.resolve()
+    order.push(`${name} ends`)
+    if (fails) throw new Error("offline")
+  }
+  await warm([part("a", true), part("b")])
+  await warm([part("c")])
+  expect(order).toEqual(["a starts", "a ends", "b starts", "b ends"])
 })

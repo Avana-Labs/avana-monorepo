@@ -43,6 +43,7 @@ export function PageWarmup() {
     }
     const cancel = whenPageIdle(() => {
       warm()
+      if (canLoadSpeculatively()) void import("./warm-code").then(({ warmCode }) => warmCode())
       for (const event of ACTIVITY) window.addEventListener(event, warm, { passive: true })
     }, WARMUP_TIMEOUT_MS)
     return () => {
