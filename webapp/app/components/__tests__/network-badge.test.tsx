@@ -1,7 +1,6 @@
 import { render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { NetworkBadge, networkBadgeLabel } from "../network-badge"
-import styles from "../network-badge.module.css"
 
 describe("NetworkBadge", () => {
   afterEach(() => {
@@ -20,7 +19,7 @@ describe("NetworkBadge", () => {
   it("supports a compact size for the homepage action card", () => {
     const { container } = render(<NetworkBadge label="Local" size="compact" />)
 
-    expect(container.firstElementChild).toHaveClass(styles.compact)
+    expect(container.firstElementChild).toHaveClass("network-badge-compact")
   })
 
   it("renders nothing without a network label", () => {

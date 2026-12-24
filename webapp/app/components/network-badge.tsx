@@ -2,7 +2,6 @@
 
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import type { NetworkModeId } from "@/app/lib/network-mode/modes"
-import styles from "./network-badge.module.css"
 
 const MODE_BADGE: Record<NetworkModeId, string> = {
   anvil: "Local",
@@ -45,7 +44,7 @@ export function NetworkBadge({
   if (!label) return null
   return (
     <span
-      className={[styles.badge, size === "compact" ? styles.compact : "", iconOnPhone ? "" : styles.noPhoneIcon]
+      className={["network-badge", size === "compact" ? "network-badge-compact" : "", iconOnPhone ? "" : "network-badge-no-phone-icon"]
         .filter(Boolean)
         .join(" ")}
     >
@@ -56,16 +55,16 @@ export function NetworkBadge({
         aria-hidden="true"
         width={14}
         height={14}
-        className={styles.icon}
+        className="network-badge-icon"
       />
       <span>{label}</span>
-      <span aria-hidden="true" className={`${styles.sparkle} ${styles.sparkleOne}`}>
+      <span aria-hidden="true" className="network-badge-sparkle network-badge-sparkle-one">
         ✦
       </span>
-      <span aria-hidden="true" className={`${styles.sparkle} ${styles.sparkleTwo}`}>
+      <span aria-hidden="true" className="network-badge-sparkle network-badge-sparkle-two">
         ✧
       </span>
-      <span aria-hidden="true" className={`${styles.sparkle} ${styles.sparkleThree}`}>
+      <span aria-hidden="true" className="network-badge-sparkle network-badge-sparkle-three">
         ✦
       </span>
     </span>

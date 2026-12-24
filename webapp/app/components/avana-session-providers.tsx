@@ -1,8 +1,10 @@
 "use client"
 
 import { lazy, type ReactNode } from "react"
-import dynamic from "next/dynamic"
-import { loadSandboxSessionProviders } from "@/app/components/action-page/product-session-runtime-loader"
+import {
+  loadChainSessionProviders,
+  loadSandboxSessionProviders,
+} from "@/app/components/action-page/product-session-runtime-loader"
 import { SiweConvexProvider } from "@/app/lib/convex/siwe-convex-provider"
 import { PreferencesProfileSync } from "@/app/components/preferences-profile-sync"
 import { FrontendFeeRulesSync } from "@/app/lib/fees/front-end-fee-sync"
@@ -19,9 +21,11 @@ const SandboxSessionProviders = lazy(() =>
   loadSandboxSessionProviders().then((mod) => ({ default: mod.SandboxSessionProviders })),
 )
 // A chain mode: the chain sessions, viem, the protocol ABIs and the chain readers, which a Sandbox page never runs.
-// Statically imported here, they loaded on every Sandbox page, the landing included (QA window, 2 Dec 2026).
-const ChainSessionProviders = dynamic(() =>
-  import("@/app/components/chain-session-tree").then((mod) => mod.ChainSessionProviders),
+// Statically imported here, they loaded on every Sandbox page, the landing included (QA window, 2 Dec 2026). React.lazy
+// too, for the same reason as the Sandbox's: no server-written preloads of files the page never runs ("preloaded using
+// link preload but not used", QA 23 Dec); the layout starts its load with the session's (`startProductSessionRuntime`).
+const ChainSessionProviders = lazy(() =>
+  loadChainSessionProviders().then((mod) => ({ default: mod.ChainSessionProviders })),
 )
 
 /**
