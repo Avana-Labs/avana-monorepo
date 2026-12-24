@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { UmbrellaEntry } from "@/app/lib/umbrella/session"
-import { entryOf } from "@/app/lib/sandbox-mode/umbrella-provider"
+import { entryOf } from "@/app/lib/sandbox-mode/umbrella-entry"
 import { cooldownPlan, cooldownStatus, cooldownView, withdrawableAssets } from "../cooldown"
 
 type Position = NonNullable<UmbrellaEntry["position"]>
