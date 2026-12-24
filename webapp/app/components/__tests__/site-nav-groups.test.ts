@@ -51,7 +51,6 @@ describe("desktop header links", () => {
   it("lists the Resources links in order, every one opening outside the app", () => {
     expect(RESOURCE_LINKS.map((item) => item.label)).toEqual([
       "Explore",
-      "Read the ARFC",
       "Contract addresses",
       "Developers",
       "GitHub",

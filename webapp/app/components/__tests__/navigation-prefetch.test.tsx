@@ -59,7 +59,7 @@ it("shows the desktop header's items in order and the You rows, with no More gro
   }
   expect(container.querySelector("button[type='button']:not([aria-label])")).toBeNull()
   expect(container.querySelector('[data-testid="mobile-menu-more"]')).toBeNull()
-  expect(container.querySelector("[data-mobile-menu-resources]")!.textContent).toContain("Read the ARFC")
+  expect(container.querySelector("[data-mobile-menu-resources]")!.textContent).toContain("Contract addresses")
 })
 
 it("keeps the lazy menu open on its first tap and closes it after navigation", () => {
