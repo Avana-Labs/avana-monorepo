@@ -433,7 +433,6 @@ const dict: TranslationDictionary = {
   "Close dialog": "Fechar caixa de diálogo",
   'By clicking "Continue", you will leave the Avana website and access a website made available by an independent third party. Avana is not responsible for the actions or content of any third-party websites.':
     'Ao clicar em "Continuar", você sairá do site da Avana e acessará um site disponibilizado por um terceiro independente. A Avana não se responsabiliza pelas ações ou pelo conteúdo de sites de terceiros.',
-  "This page isn't available.": "Esta página não está disponível.",
   "The address may be wrong or the page may have moved.":
     "O endereço pode estar incorreto ou a página pode ter sido movida.",
   "Helpful links": "Links úteis",
@@ -3309,6 +3308,12 @@ const dict: TranslationDictionary = {
   "{weights} weighted": "Ponderado {weights}",
   "Interest rate strategy": "Estratégia de taxa de juros",
   "What your position earns in a year, after its borrow cost.": "O que sua posição rende em um ano, após o custo do empréstimo.",
+  "Oops, this market is only in the Sandbox.": "Ops, este mercado só existe no Sandbox.",
+  "It's a practice market with simulated funds, so it isn't on {network}.": "É um mercado de prática com fundos simulados, por isso não está na {network}.",
+  "Skip to content": "Pular para o conteúdo",
+  "APY leverage": "Alavancagem do APY",
+  "Your leverage": "Sua alavancagem",
+  "The leverage the Net APY is worked out at. Your own loop runs at the leverage you set on the slider.": "A alavancagem usada para calcular o APY líquido. Seu próprio loop funciona com a alavancagem que você define no controle deslizante.",
 }
 
 export default dict

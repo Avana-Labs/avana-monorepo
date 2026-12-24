@@ -434,7 +434,6 @@ const dict: TranslationDictionary = {
   "Close dialog": "Закрыть диалог",
   'By clicking "Continue", you will leave the Avana website and access a website made available by an independent third party. Avana is not responsible for the actions or content of any third-party websites.':
     "Нажимая «Продолжить», вы покидаете сайт Avana и переходите на сайт, предоставляемый независимой третьей стороной. Avana не несёт ответственности за действия или содержимое любых сторонних сайтов.",
-  "This page isn't available.": "Эта страница недоступна.",
   "The address may be wrong or the page may have moved.": "Адрес может быть неверным, или страница была перемещена.",
   "Helpful links": "Полезные ссылки",
   "Sign in with the wallet that created this transaction to view its receipt.":
@@ -3293,6 +3292,12 @@ const dict: TranslationDictionary = {
   "{weights} weighted": "Взвешенный {weights}",
   "Interest rate strategy": "Стратегия процентной ставки",
   "What your position earns in a year, after its borrow cost.": "Сколько позиция приносит за год после стоимости займа.",
+  "Oops, this market is only in the Sandbox.": "Этот рынок есть только в песочнице.",
+  "It's a practice market with simulated funds, so it isn't on {network}.": "Это учебный рынок с условными средствами, поэтому в {network} его нет.",
+  "Skip to content": "Перейти к содержимому",
+  "APY leverage": "Плечо для APY",
+  "Your leverage": "Ваше плечо",
+  "The leverage the Net APY is worked out at. Your own loop runs at the leverage you set on the slider.": "Плечо, по которому рассчитан чистый APY. Ваша петля работает с тем плечом, которое вы задаёте на ползунке.",
 }
 
 export default dict

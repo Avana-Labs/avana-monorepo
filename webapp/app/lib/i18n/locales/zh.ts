@@ -700,7 +700,6 @@ const dict: TranslationDictionary = {
   "Close dialog": "关闭对话框",
   'By clicking "Continue", you will leave the Avana website and access a website made available by an independent third party. Avana is not responsible for the actions or content of any third-party websites.':
     "点击“继续”即表示您将离开 Avana 网站并访问由独立第三方提供的网站。Avana 不对任何第三方网站的行为或内容负责。",
-  "This page isn't available.": "此页面不可用。",
   "The address may be wrong or the page may have moved.": "地址可能有误，或页面已被移动。",
   "Helpful links": "实用链接",
   "Sign in with the wallet that created this transaction to view its receipt.":
@@ -3262,6 +3261,12 @@ const dict: TranslationDictionary = {
   "{weights} weighted": "{weights} 加权",
   "Interest rate strategy": "利率策略",
   "What your position earns in a year, after its borrow cost.": "扣除借款成本后，您的仓位一年的收益。",
+  "Oops, this market is only in the Sandbox.": "抱歉，该市场仅存在于沙盒中。",
+  "It's a practice market with simulated funds, so it isn't on {network}.": "这是使用模拟资金的练习市场，因此不在 {network} 上。",
+  "Skip to content": "跳到内容",
+  "APY leverage": "APY 杠杆",
+  "Your leverage": "你的杠杆",
+  "The leverage the Net APY is worked out at. Your own loop runs at the leverage you set on the slider.": "计算净 APY 时所用的杠杆。你自己的循环按你在滑块上设定的杠杆运行。",
 }
 
 export default dict

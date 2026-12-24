@@ -426,7 +426,6 @@ const dict: TranslationDictionary = {
   "Close dialog": "ダイアログを閉じる",
   'By clicking "Continue", you will leave the Avana website and access a website made available by an independent third party. Avana is not responsible for the actions or content of any third-party websites.':
     "「続行」をクリックすると、Avana のウェブサイトを離れ、独立した第三者が提供するウェブサイトにアクセスします。Avana は第三者のウェブサイトの行為や内容について責任を負いません。",
-  "This page isn't available.": "このページはご利用いただけません。",
   "The address may be wrong or the page may have moved.":
     "アドレスが間違っているか、ページが移動された可能性があります。",
   "Helpful links": "便利なリンク",
@@ -3282,6 +3281,12 @@ const dict: TranslationDictionary = {
   "{weights} weighted": "{weights} 加重",
   "Interest rate strategy": "金利戦略",
   "What your position earns in a year, after its borrow cost.": "借入コストを差し引いた、ポジションの年間収益です。",
+  "Oops, this market is only in the Sandbox.": "このマーケットはサンドボックスにしかありません。",
+  "It's a practice market with simulated funds, so it isn't on {network}.": "模擬資金を使う練習用マーケットのため、{network}にはありません。",
+  "Skip to content": "コンテンツへスキップ",
+  "APY leverage": "APYのレバレッジ",
+  "Your leverage": "あなたのレバレッジ",
+  "The leverage the Net APY is worked out at. Your own loop runs at the leverage you set on the slider.": "ネットAPYの計算に使うレバレッジです。ご自身のループは、スライダーで設定したレバレッジで動きます。",
 }
 
 export default dict

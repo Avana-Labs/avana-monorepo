@@ -425,7 +425,6 @@ const dict: TranslationDictionary = {
   "Close dialog": "대화 상자 닫기",
   'By clicking "Continue", you will leave the Avana website and access a website made available by an independent third party. Avana is not responsible for the actions or content of any third-party websites.':
     '"계속"을 클릭하면 Avana 웹사이트를 떠나 독립적인 제3자가 제공하는 웹사이트로 이동합니다. Avana는 제3자 웹사이트의 행위나 콘텐츠에 대해 책임지지 않습니다.',
-  "This page isn't available.": "이 페이지는 사용할 수 없습니다.",
   "The address may be wrong or the page may have moved.": "주소가 잘못되었거나 페이지가 이동되었을 수 있습니다.",
   "Helpful links": "유용한 링크",
   "Sign in with the wallet that created this transaction to view its receipt.":
@@ -3250,6 +3249,12 @@ const dict: TranslationDictionary = {
   "{weights} weighted": "{weights} 가중",
   "Interest rate strategy": "이자율 전략",
   "What your position earns in a year, after its borrow cost.": "차입 비용을 뺀 포지션의 연간 수익입니다.",
+  "Oops, this market is only in the Sandbox.": "이 마켓은 샌드박스에만 있습니다.",
+  "It's a practice market with simulated funds, so it isn't on {network}.": "모의 자금을 쓰는 연습용 마켓이라 {network}에는 없습니다.",
+  "Skip to content": "본문으로 건너뛰기",
+  "APY leverage": "APY 기준 레버리지",
+  "Your leverage": "내 레버리지",
+  "The leverage the Net APY is worked out at. Your own loop runs at the leverage you set on the slider.": "순 APY를 계산할 때 쓰는 레버리지입니다. 내 루프는 슬라이더에서 설정한 레버리지로 운용됩니다.",
 }
 
 export default dict

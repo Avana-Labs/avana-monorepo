@@ -433,7 +433,6 @@ const dict: TranslationDictionary = {
   "Close dialog": "संवाद बंद करें",
   'By clicking "Continue", you will leave the Avana website and access a website made available by an independent third party. Avana is not responsible for the actions or content of any third-party websites.':
     '"जारी रखें" पर क्लिक करके, आप Avana वेबसाइट छोड़कर किसी स्वतंत्र तृतीय पक्ष द्वारा उपलब्ध कराई गई वेबसाइट पर जाएंगे। Avana किसी भी तृतीय-पक्ष वेबसाइट की कार्रवाइयों या सामग्री के लिए ज़िम्मेदार नहीं है।',
-  "This page isn't available.": "यह पेज उपलब्ध नहीं है।",
   "The address may be wrong or the page may have moved.":
     "पता गलत हो सकता है या पेज को स्थानांतरित कर दिया गया हो सकता है।",
   "Helpful links": "उपयोगी लिंक",
@@ -3278,6 +3277,12 @@ const dict: TranslationDictionary = {
   "{weights} weighted": "{weights} भारित",
   "Interest rate strategy": "ब्याज दर रणनीति",
   "What your position earns in a year, after its borrow cost.": "आपकी पोज़िशन एक साल में उधार की लागत के बाद क्या कमाती है।",
+  "Oops, this market is only in the Sandbox.": "ओह, यह मार्केट सिर्फ़ सैंडबॉक्स में है।",
+  "It's a practice market with simulated funds, so it isn't on {network}.": "यह नकली फंड वाला अभ्यास मार्केट है, इसलिए यह {network} पर नहीं है।",
+  "Skip to content": "सामग्री पर जाएँ",
+  "APY leverage": "APY लेवरेज",
+  "Your leverage": "आपका लेवरेज",
+  "The leverage the Net APY is worked out at. Your own loop runs at the leverage you set on the slider.": "वह लेवरेज जिस पर शुद्ध APY की गणना होती है। आपका अपना लूप उस लेवरेज पर चलता है जो आप स्लाइडर पर सेट करते हैं।",
 }
 
 export default dict

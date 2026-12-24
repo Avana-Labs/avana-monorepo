@@ -435,7 +435,6 @@ const dict: TranslationDictionary = {
   "Close dialog": "Tutup dialog",
   'By clicking "Continue", you will leave the Avana website and access a website made available by an independent third party. Avana is not responsible for the actions or content of any third-party websites.':
     'Dengan mengeklik "Lanjutkan", Anda akan meninggalkan situs web Avana dan mengakses situs web yang disediakan oleh pihak ketiga independen. Avana tidak bertanggung jawab atas tindakan atau konten situs web pihak ketiga mana pun.',
-  "This page isn't available.": "Halaman ini tidak tersedia.",
   "The address may be wrong or the page may have moved.": "Alamatnya mungkin salah atau halaman telah dipindahkan.",
   "Helpful links": "Tautan bermanfaat",
   "Sign in with the wallet that created this transaction to view its receipt.":
@@ -3288,6 +3287,12 @@ const dict: TranslationDictionary = {
   "{weights} weighted": "Berbobot {weights}",
   "Interest rate strategy": "Strategi suku bunga",
   "What your position earns in a year, after its borrow cost.": "Yang dihasilkan posisi Anda dalam setahun, setelah biaya pinjaman.",
+  "Oops, this market is only in the Sandbox.": "Ups, pasar ini hanya ada di Sandbox.",
+  "It's a practice market with simulated funds, so it isn't on {network}.": "Ini pasar latihan dengan dana simulasi, jadi tidak ada di {network}.",
+  "Skip to content": "Lewati ke konten",
+  "APY leverage": "Leverage APY",
+  "Your leverage": "Leverage Anda",
+  "The leverage the Net APY is worked out at. Your own loop runs at the leverage you set on the slider.": "Leverage yang dipakai untuk menghitung APY Bersih. Loop Anda sendiri berjalan pada leverage yang Anda atur di penggeser.",
 }
 
 export default dict

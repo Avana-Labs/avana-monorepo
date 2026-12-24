@@ -431,7 +431,6 @@ const dict: TranslationDictionary = {
   "Close dialog": "Dialoogvenster sluiten",
   'By clicking "Continue", you will leave the Avana website and access a website made available by an independent third party. Avana is not responsible for the actions or content of any third-party websites.':
     'Door op "Doorgaan" te klikken, verlaat je de Avana-website en ga je naar een website die door een onafhankelijke derde partij beschikbaar wordt gesteld. Avana is niet verantwoordelijk voor de handelingen of inhoud van websites van derden.',
-  "This page isn't available.": "Deze pagina is niet beschikbaar.",
   "The address may be wrong or the page may have moved.": "Het adres is mogelijk onjuist of de pagina is verplaatst.",
   "Helpful links": "Handige links",
   "Sign in with the wallet that created this transaction to view its receipt.":
@@ -3293,6 +3292,12 @@ const dict: TranslationDictionary = {
   "{weights} weighted": "{weights} gewogen",
   "Interest rate strategy": "Rentestrategie",
   "What your position earns in a year, after its borrow cost.": "Wat je positie in een jaar oplevert, na de leenkosten.",
+  "Oops, this market is only in the Sandbox.": "Oeps, deze markt bestaat alleen in de Sandbox.",
+  "It's a practice market with simulated funds, so it isn't on {network}.": "Het is een oefenmarkt met gesimuleerd geld, dus hij staat niet op {network}.",
+  "Skip to content": "Naar inhoud",
+  "APY leverage": "APY-hefboom",
+  "Your leverage": "Je hefboom",
+  "The leverage the Net APY is worked out at. Your own loop runs at the leverage you set on the slider.": "De hefboom waarmee de netto APY wordt berekend. Je eigen loop draait op de hefboom die je met de schuifregelaar instelt.",
 }
 
 export default dict

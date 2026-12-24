@@ -429,7 +429,6 @@ const dict: TranslationDictionary = {
   "Close dialog": "إغلاق النافذة",
   'By clicking "Continue", you will leave the Avana website and access a website made available by an independent third party. Avana is not responsible for the actions or content of any third-party websites.':
     'بالنقر على "متابعة"، ستغادر موقع Avana وتنتقل إلى موقع يوفره طرف ثالث مستقل. Avana ليست مسؤولة عن تصرفات أو محتوى أي مواقع تابعة لأطراف ثالثة.',
-  "This page isn't available.": "هذه الصفحة غير متاحة.",
   "The address may be wrong or the page may have moved.": "قد يكون العنوان خاطئًا أو قد تكون الصفحة قد نُقلت.",
   "Helpful links": "روابط مفيدة",
   "Sign in with the wallet that created this transaction to view its receipt.":
@@ -3254,6 +3253,12 @@ const dict: TranslationDictionary = {
   "{weights} weighted": "موزون {weights}",
   "Interest rate strategy": "استراتيجية سعر الفائدة",
   "What your position earns in a year, after its borrow cost.": "ما يكسبه مركزك في السنة بعد تكلفة الاقتراض.",
+  "Oops, this market is only in the Sandbox.": "عذرًا، هذا السوق موجود في بيئة التجربة فقط.",
+  "It's a practice market with simulated funds, so it isn't on {network}.": "إنه سوق للتجربة بأموال وهمية، لذلك لا يوجد على {network}.",
+  "Skip to content": "تخطَّ إلى المحتوى",
+  "APY leverage": "الرافعة لحساب APY",
+  "Your leverage": "رافعتك المالية",
+  "The leverage the Net APY is worked out at. Your own loop runs at the leverage you set on the slider.": "الرافعة المالية التي يُحسب عندها صافي APY. تعمل الحلقة الخاصة بك بالرافعة التي تحددها على شريط التمرير.",
 }
 
 export default dict

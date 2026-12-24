@@ -437,7 +437,6 @@ const dict: TranslationDictionary = {
   "Close dialog": "İletişim kutusunu kapat",
   'By clicking "Continue", you will leave the Avana website and access a website made available by an independent third party. Avana is not responsible for the actions or content of any third-party websites.':
     '"Devam"a tıklayarak Avana web sitesinden ayrılacak ve bağımsız bir üçüncü tarafça sunulan bir web sitesine erişeceksiniz. Avana, herhangi bir üçüncü taraf web sitesinin eylemlerinden veya içeriğinden sorumlu değildir.',
-  "This page isn't available.": "Bu sayfa kullanılamıyor.",
   "The address may be wrong or the page may have moved.": "Adres yanlış olabilir veya sayfa taşınmış olabilir.",
   "Helpful links": "Faydalı bağlantılar",
   "Sign in with the wallet that created this transaction to view its receipt.":
@@ -3285,6 +3284,12 @@ const dict: TranslationDictionary = {
   "{weights} weighted": "{weights} ağırlıklı",
   "Interest rate strategy": "Faiz oranı stratejisi",
   "What your position earns in a year, after its borrow cost.": "Pozisyonunuzun borç maliyeti düşüldükten sonra bir yılda kazandırdığı.",
+  "Oops, this market is only in the Sandbox.": "Bu piyasa yalnızca Sandbox'ta var.",
+  "It's a practice market with simulated funds, so it isn't on {network}.": "Simüle fonlarla çalışan bir alıştırma piyasası olduğu için {network} ağında yok.",
+  "Skip to content": "İçeriğe geç",
+  "APY leverage": "APY kaldıracı",
+  "Your leverage": "Kaldıracınız",
+  "The leverage the Net APY is worked out at. Your own loop runs at the leverage you set on the slider.": "Net getirinin hesaplandığı kaldıraç. Kendi döngünüz, kaydırıcıda belirlediğiniz kaldıraçla çalışır.",
 }
 
 export default dict
