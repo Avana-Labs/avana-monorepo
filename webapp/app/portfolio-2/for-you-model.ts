@@ -28,7 +28,10 @@ export type ForYouOffer = {
   iconSymbols: readonly string[]
   /** Percent: supply APY (Lend), borrow APR (Borrow), Net APY at the quoted leverage (Loop). */
   ratePct: number
-  /** Borrow: what the collateral risk premium adds to `ratePct` (percentage points), the green "+X%" under it. */
+  /**
+   * Borrow and Lend: what collateral risk premiums add to `ratePct` (percentage points), the green "+X%" beside it.
+   * `ratePct` is the base rate, never the two together (a borrow costs, a deposit earns, base + premium).
+   */
   premiumPct?: number
   tvlUsd: number
   held?: ForYouHeld
@@ -61,10 +64,10 @@ export function pickForYouOffer(
       offer.iconSymbols.every(hasIcon),
   )
   const lowestFirst = LOWEST_RATE_FIRST[product]
-  // A borrow is ranked by what it costs: its base rate and the premium its collateral adds.
-  const cost = (offer: ForYouOffer) => offer.ratePct + (offer.premiumPct ?? 0)
+  // Ranked by the whole rate: what a borrow costs, what a deposit earns, its base rate and the premium on top.
+  const total = (offer: ForYouOffer) => offer.ratePct + (offer.premiumPct ?? 0)
   const better = (left: ForYouOffer, right: ForYouOffer) =>
-    (lowestFirst ? cost(left) - cost(right) : right.ratePct - left.ratePct) || right.tvlUsd - left.tvlUsd
+    (lowestFirst ? total(left) - total(right) : total(right) - total(left)) || right.tvlUsd - left.tvlUsd
   const tiers = [usable.filter((offer) => offer.held), usable.filter((offer) => offer.tvlUsd >= minTvlUsd), usable]
   for (const tier of tiers) {
     const best = [...tier].sort(better)[0]

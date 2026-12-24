@@ -6,7 +6,17 @@ import { groupBorrowAccountsBySpoke, type MarketPlacement } from "../borrow-grou
 import { BorrowTab, borrowTabTotals } from "../tabs/borrow-tab"
 import { GroupTitle } from "../tabs/group-primitives"
 
-afterEach(cleanup)
+// The Borrow session's markets (each account's collateral risk); none unless a case sets one.
+const session = vi.hoisted(() => ({ markets: null as Record<string, unknown> | null }))
+vi.mock("@/app/lib/avana-session/avana-sessions-context", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/lib/avana-session/avana-sessions-context")>()),
+  useBorrowSessionContextOptional: () => (session.markets ? { state: { markets: session.markets } } : null),
+}))
+
+afterEach(() => {
+  cleanup()
+  session.markets = null
+})
 
 function pool(id: string, collateralUsd: number) {
   return {
@@ -253,6 +263,34 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(within(card).queryByRole("link", { name: "Repay" })).toBeNull()
   })
 
+  // QA 23 Dec: WETH/USDT's card read "Borrow APY −6.33%", the base 5.02% and the 1.30% premium together, beside the
+  // review's 5.02% and "Risk premium +1.30%". The card shows the base APY, then the green "+X%", as the Loop tab's card.
+  it("shows the card's Borrow APY as the base rate with the market's green risk premium", () => {
+    // A 30% collateral risk: the 5% APR is the base 3.85% × 1.3, so APY(3.85%) = 3.92% and the premium 5.13 − 3.92.
+    session.markets = { c: { listPremiumBps: 3_000, display: {} } }
+    renderBorrowTab()
+    fireEvent.click(screen.getAllByTestId("portfolio2-account-row")[0]!)
+    const card = screen.getByTestId("portfolio2-lp-card")
+    const rate = within(card).getByText("Borrow APY").closest("div")!.querySelector("dd")!
+    expect(rate.textContent).toBe("\u22123.92%+1.21%")
+    expect(within(rate).getByTestId("risk-premium-label").className).toContain("text-success")
+    expect(rate).not.toHaveTextContent("5.13%")
+  })
+
+  it("shows a quoted borrow APY without debt as the base rate with its green premium", () => {
+    session.markets = { c: { listPremiumBps: 3_000, display: {} } }
+    const groups = groupBorrowAccountsBySpoke([supply("c", 18_240, Infinity, 0)], [], (id) => placements[id])
+    groups[0]!.accounts[0]!.quoteBorrowAprPct = 5
+    render(
+      <DisplayPreferencesProvider>
+        <BorrowTab groups={groups} loaded />
+      </DisplayPreferencesProvider>,
+    )
+    fireEvent.click(screen.getAllByTestId("portfolio2-account-row")[0]!)
+    const rate = within(screen.getByTestId("portfolio2-lp-card")).getByText("Borrow APY").closest("div")!.querySelector("dd")!
+    expect(rate.textContent).toBe("3.92%+1.21%")
+    expect(rate.querySelector("span")!.className).toContain("text-muted-foreground")
+  })
 })
 
 // Review 22 Dec: "Total debt $125,000" and Health 1.80 beside rows that owed nothing were the Loop tab's loop.

@@ -259,6 +259,16 @@ export function borrowApyFigures(
 }
 
 /**
+ * A market's borrow rate as `borrowApyFigures` quotes it, from the total APR its borrowers pay (the base × (1 + the
+ * market's collateral risk, `premiumBps`)): the premium is its share of that APR, total × bps / (10,000 + bps). The
+ * Borrow action's review and Portfolio's Borrow tab read a market's rate through this, so the two agree.
+ */
+export function marketBorrowApyFigures(totalAprPct: number, premiumBps: number | null | undefined) {
+  const bps = premiumBps != null && Number.isFinite(premiumBps) && premiumBps > 0 ? premiumBps : 0
+  return borrowApyFigures(totalAprPct, bps > 0 ? (totalAprPct * bps) / (10_000 + bps) : 0)
+}
+
+/**
  * The one source of a collateral's green "+X%": the APY points its risk premium (`premiumBps`, a share of the base
  * rate) adds to a borrow at the Hub's base APR, APY(base × (1 + premium)) less APY(base), each rounded to the cent shown.
  * The collateral page, the action, Loop and Ask AI name a known collateral's premium through this.

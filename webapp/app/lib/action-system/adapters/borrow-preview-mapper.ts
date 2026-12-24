@@ -4,7 +4,7 @@ import { formatFixed } from "@/app/lib/borrow-system/model"
 import type { TransactionPreview } from "@/app/lib/borrow-system/contracts"
 import type { ActionMetricRow, ActionPreviewUi, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { humanizeBlockedReason } from "@/app/lib/action-system/blocked-reason"
-import { borrowApyFigures, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
+import { marketBorrowApyFigures, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
 import {
   BORROW_RISK_ACKNOWLEDGEMENT,
@@ -213,13 +213,7 @@ export function mapBorrowTransactionPreviewToActionUi(
   // The rate is the Hub's × (1 + the market's collateral risk): the green row under it is the part the risk adds.
   // Quoted as an APY, as Loop quotes the same debt, each rate rounded once: the premium is the rounded total less the
   // rounded base, so the two figures shown add up (4.69% + 0.47% read as 5.15%, 22 Dec review).
-  const premiumBps = options.riskPremiumBps
-  const rate = borrowApyFigures(
-    options.ratePct,
-    premiumBps != null && Number.isFinite(premiumBps) && premiumBps > 0
-      ? (options.ratePct * premiumBps) / (10_000 + premiumBps)
-      : 0,
-  )
+  const rate = marketBorrowApyFigures(options.ratePct, options.riskPremiumBps)
   const premiumLabel = riskPremiumLabel(rate.premiumApyPct)
 
   return {

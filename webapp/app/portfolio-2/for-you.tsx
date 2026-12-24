@@ -17,6 +17,7 @@ import {
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
 import { borrowApyFigures, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { formatApy, formatPointsValue, formatTokenAmount } from "@/app/lib/format"
+import { depositApyFigures } from "@/app/lib/lend-system/earn-apy"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMode, useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import type { NetworkModeId } from "@/app/lib/network-mode/modes"
@@ -134,12 +135,16 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean; wallet: F
     for (const token of depositable) {
       heldLend.add(heldSymbolKey(token.symbol))
       const hotMarket = hot.markets.find((market) => market.product === "lend" && market.id === token.marketId)
+      // The base Deposit APY with its green "+X%", as Earn and the Earn tab's "Available to deposit" quote it, from the
+      // same function: the card read "5.05% Deposit APY", the premium folded in, beside Earn's 4.06% +0.99% (QA 23 Dec).
+      const rate = depositApyFigures(lend?.state.markets[token.marketId], token.apyPct)
       out.push({
         product: "lend",
         marketId: token.marketId,
         name: token.symbol,
         iconSymbols: [token.symbol],
-        ratePct: token.apyPct,
+        ratePct: rate.baseApyPct,
+        ...(rate.premiumApyPct > 0 ? { premiumPct: rate.premiumApyPct } : {}),
         tvlUsd: hotMarket?.tvlUsd ?? 0,
         held: { kind: "token", symbol: token.symbol, balance: token.balance },
       })
@@ -188,12 +193,14 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean; wallet: F
         name: market.name,
         iconSymbols: symbols,
         ratePct: market.apyPct,
+        // Lend: the rail's base Deposit APY and the green "+X%" from the same row.
+        ...(market.premiumPct != null && market.premiumPct > 0 ? { premiumPct: market.premiumPct } : {}),
         tvlUsd: market.tvlUsd,
         ...(held ? { held } : {}),
       })
     }
     return out
-  }, [borrow, depositable, holdings, hot.markets, loading, walletId])
+  }, [borrow, depositable, holdings, hot.markets, lend, loading, walletId])
 
   const wallet = useMemo<ForYouWallet>(
     () => ({
@@ -417,7 +424,7 @@ function offerCopy(offer: ForYouOffer, t: (key: string) => string, showAmounts: 
 type CardView = OfferCopy & {
   topic: string
   figure: string
-  /** The green "+X%" beside the rate's label: what the collateral risk premium adds to a borrow rate. */
+  /** The green "+X%" beside the rate's label: what the collateral risk premium adds to a borrow or a deposit rate. */
   premium?: string | null
   name: string
   iconSymbols: readonly string[]

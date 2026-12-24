@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
-import { loopCandidate, snapshotCandidates, umbrellaCandidate, type MarketSnapshotRowLike } from "../hot-market-candidates"
+import { lendSessionCandidate, loopCandidate, snapshotCandidates, umbrellaCandidate, type MarketSnapshotRowLike } from "../hot-market-candidates"
 
 const noPrice = () => undefined
 
@@ -26,6 +26,18 @@ describe("snapshotCandidates", () => {
       href: "/earn/assets/usdc",
     })
     expect(lend.apyPct).toBeCloseTo(5)
+  })
+
+  // QA 23 Dec: For you's Deposit card shows the row's base APY with its green "+X%", as Earn does.
+  it("carries a Lend market's base Deposit APY and its risk premium apart, from both sources", () => {
+    const [lend] = snapshotCandidates([row({ symbol: "GHO", supplyApyPct: 5.05, riskPremiumApyPct: 0.99 })], noPrice)
+    expect(lend).toMatchObject({ apyPct: 4.06, premiumPct: 0.99 })
+    const session = lendSessionCandidate(
+      "gho",
+      { asset: { symbol: "GHO" }, supplyApy: 0.0505, riskPremiumApy: 0.0099, totalSupplied: 1, assetPriceUsd: 1, status: "active" },
+      noPrice,
+    )
+    expect(session).toMatchObject({ apyPct: 4.06, premiumPct: 0.99 })
   })
 
   it("reads a Borrow pool as its fee APY over its TVL, named by its pair alone", () => {

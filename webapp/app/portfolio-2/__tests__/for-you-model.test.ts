@@ -64,6 +64,15 @@ describe("For you offers", () => {
     expect(pickForYouOffer(offers, "borrow", withIcon, FLOOR)).toMatchObject({ marketId: "pool-b", ratePct: 3.9 })
   })
 
+  // QA 23 Dec: the Deposit card now shows the base APY with its green "+X%"; it still offers the deposit that earns most.
+  it("ranks a deposit by what it earns, its base APY and premium together", () => {
+    const offers = [
+      offer({ product: "lend", marketId: "usdc", ratePct: 4.1, premiumPct: 0.2 }),
+      offer({ product: "lend", marketId: "gho", ratePct: 4.06, premiumPct: 0.99 }),
+    ]
+    expect(pickForYouOffer(offers, "lend", withIcon, FLOOR)).toMatchObject({ marketId: "gho", ratePct: 4.06, premiumPct: 0.99 })
+  })
+
   it("falls back to the product's best market, preferring those deep enough for Hot markets", () => {
     const offers = [
       offer({ product: "lend", marketId: "thin", ratePct: 40, tvlUsd: 900 }),

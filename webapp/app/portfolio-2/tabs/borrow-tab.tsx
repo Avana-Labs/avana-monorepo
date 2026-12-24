@@ -14,7 +14,7 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatHealthFactor, homeVisualToBorrowVisual } from "@/app/lib/data/borrow-domain"
 import type { DebtRowContext } from "@/app/lib/data/borrow-position-types"
 import type { CollateralMarketDoc } from "@/app/lib/detail-page/collateral-bands"
-import { borrowApyPct } from "@/app/lib/borrow-market-rows"
+import { marketBorrowApyFigures, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { formatApy } from "@/app/lib/format"
 import { formatLpPoolDetail, lpPoolLabel } from "@/app/lib/lend-system/market-labels"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -267,7 +267,8 @@ function BorrowAccountRow({
   phone?: boolean
 }) {
   const { t } = useTranslation()
-  const display = useBorrowSessionContextOptional()?.state.markets[block.accountId]?.display
+  const market = useBorrowSessionContextOptional()?.state.markets[block.accountId]
+  const display = market?.display
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { exact, summary } = useCurrency()
   const m = (value: string) => (showDollarAmounts ? value : MASK)
@@ -302,6 +303,9 @@ function BorrowAccountRow({
   const borrowAprPct = hasDebt
     ? weightedBorrowAprPct(block.debts.map((row) => ({ usd: row.borrowedUsd, aprPct: row.borrowApr })))
     : (block.quoteBorrowAprPct ?? null)
+  // Every debt and quote of the account is in its market, so one collateral risk splits its rate.
+  const borrowRate = borrowAprPct == null ? null : marketBorrowApyFigures(borrowAprPct, market?.listPremiumBps)
+  const borrowPremium = borrowRate ? riskPremiumLabel(borrowRate.premiumApyPct) : null
   const feeAprPct = supply?.pairApr ?? pool.pairApr
   const cashflow = yearlyCashflow({
     collateralUsd: block.collateralUsd,
@@ -413,15 +417,26 @@ function BorrowAccountRow({
               <LpCardCell label={t("Fee APY")}>
                 <span className="text-success">{signedPct(feeAprPct)}</span>
               </LpCardCell>
-              {/* The rate as the APY every other page quotes; the cash flow above stays on the APR it accrues at. */}
+              {/* The rate as the APY every other page quotes; the cash flow above stays on the APR it accrues at. As the
+                  Loop tab's card and the Borrow review: the base APY, then the green "+X%" the market's risk premium
+                  adds (QA 23 Dec: "−6.33%" was the two together, beside the review's 5.02% +1.30%). */}
               <LpCardCell label={t("Borrow APY")}>
-                {borrowAprPct == null ? (
+                {borrowRate == null ? (
                   "—"
-                ) : hasDebt ? (
-                  <span className="text-orange-600 dark:text-orange-400">{`\u2212${formatApy(borrowApyPct(borrowAprPct))}`}</span>
                 ) : (
-                  // No debt: the rate a borrow would pay, greyed and unsigned.
-                  <span className="text-muted-foreground">{formatApy(borrowApyPct(borrowAprPct))}</span>
+                  <>
+                    {hasDebt ? (
+                      <span className="text-orange-600 dark:text-orange-400">{`\u2212${formatApy(borrowRate.baseApyPct)}`}</span>
+                    ) : (
+                      // No debt: the rate a borrow would pay, greyed and unsigned.
+                      <span className="text-muted-foreground">{formatApy(borrowRate.baseApyPct)}</span>
+                    )}
+                    {borrowPremium ? (
+                      <span className="text-[13px] text-success" data-testid="risk-premium-label">
+                        {borrowPremium}
+                      </span>
+                    ) : null}
+                  </>
                 )}
               </LpCardCell>
             </>

@@ -9,6 +9,7 @@ type Market = {
   product: "lend" | "borrow" | "loop" | "umbrella"
   name: string
   apyPct: number
+  premiumPct?: number
   tvlUsd: number
   iconSymbols: string[]
 }
@@ -101,7 +102,7 @@ beforeEach(() => {
   state.tokens = []
   state.holdings = []
   state.borrow = borrowSession()
-  state.lend = { positionsLoaded: true }
+  state.lend = { positionsLoaded: true, state: { markets: {} } }
   state.loaded = true
   state.points = 0
   state.mode = null
@@ -265,7 +266,7 @@ describe("For you", () => {
     for (const pending of [
       () => (state.loaded = false),
       () => (state.borrow = { ...borrowSession(), positionsLoaded: false }),
-      () => (state.lend = { positionsLoaded: false }),
+      () => (state.lend = { positionsLoaded: false, state: { markets: {} } }),
     ]) {
       pending()
       render(<ForYouSection />)
@@ -274,7 +275,7 @@ describe("For you", () => {
       cleanup()
       state.loaded = true
       state.borrow = borrowSession()
-      state.lend = { positionsLoaded: true }
+      state.lend = { positionsLoaded: true, state: { markets: {} } }
     }
     render(<ForYouSection />)
     expect(screen.queryByTestId("for-you-card-skeleton")).toBeNull()
@@ -424,6 +425,31 @@ describe("For you", () => {
     // APY(3.00%) = 3.05%, APY(3.90%) = 3.98%: the base, and the 0.93 points the premium adds.
     expect(card.querySelector("[data-for-you-rate]")?.textContent).toBe("3.05%")
     expect(card.querySelector("[data-testid=risk-premium-label]")?.textContent).toContain("+0.93%")
+  })
+
+  // QA 23 Dec: the Deposit card read "5.05% Deposit APY", GHO's 4.06% and its 0.99% premium together, with no green
+  // line, beside Earn's 4.06% +0.99% and the Borrow card's "1.94% +0.29%". It shows the base APY and the green "+X%".
+  it("shows the Deposit card's base APY with the green premium, as Earn quotes the held token", () => {
+    state.markets = []
+    state.tokens = [{ marketId: "gho-core", symbol: "GHO", balance: 20_000, valueUsd: 20_000, apyPct: 5.05 }]
+    state.holdings = [{ symbol: "GHO", balance: 20_000, valueUsd: 20_000 }]
+    state.lend = {
+      positionsLoaded: true,
+      state: { markets: { "gho-core": { supplyApy: 0.0505, riskPremiumApy: 0.0099 } } },
+    }
+    render(<ForYouSection />)
+    const card = cardOf("lend")!
+    expect(card.querySelector("[data-for-you-rate]")?.textContent).toBe("4.06%")
+    expect(card.querySelector("[data-testid=risk-premium-label]")?.textContent).toContain("+0.99%")
+    expect(card).not.toHaveTextContent("5.05%")
+  })
+
+  it("shows a fallback Deposit card's green premium from its Hot markets row", () => {
+    state.markets = [market({ id: "usdc", product: "lend", name: "USDC", apyPct: 3.63, premiumPct: 0.89 })]
+    render(<ForYouSection />)
+    const card = cardOf("lend")!
+    expect(card.querySelector("[data-for-you-rate]")?.textContent).toBe("3.63%")
+    expect(card.querySelector("[data-testid=risk-premium-label]")?.textContent).toContain("+0.89%")
   })
 
   it("shows this wallet's last cards at once on the next visit, then the live ones", () => {
