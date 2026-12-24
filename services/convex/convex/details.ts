@@ -12,6 +12,7 @@ import { marketScorer } from "./lib/riskInputs.ts";
 import { RISK_MODEL } from "./lib/riskScore.ts";
 import { marketRisk } from "./lib/riskTotals.ts";
 import { assetRiskParameters, contentRiskAssessment, debtRiskAssessment, lendRiskAssessment, lendRiskParameters, liquidationRisk, poolRiskAssessment, poolRiskParameters, spokePremiumRange, type LiquidationWindow } from "./lib/riskViews.ts";
+import { MAX_SPOKE_CAP } from "@avana/services-common/views";
 import type { ChangelogRow, ContractAddressRow, PageScope } from "./lib/uiTypes.ts";
 import { type World, bySlug, contentOf, hubLabelOf, lendKey, marketVenue, reserveKey, seriesNow, sliceOf, symbolOf } from "./model.ts";
 import { liquidationTotals } from "./lib/rollups.ts";
@@ -227,9 +228,17 @@ export function readRiskParameters(w: World, scope: PageScope, slug: string) {
   const m = row as MarketDoc;
   const head = headlineReserve(w.reserves.filter((r) => r.chainId === m.chainId), m.spoke);
   const asset = head ? w.assetsByKey.get(hubAssetKey(head)) : undefined;
-  const room = readPoolBorrowables(w, slug).map((b) => b.availableNowUsd);
-  const borrowRoomUsd = room.length > 0 && room.every((x) => x !== null) ? room.reduce<number>((acc, x) => acc + (x ?? 0), 0) : null;
-  return poolRiskParameters(slug, m, asset?.drawnRateRay ?? null, borrowRoomUsd);
+  // The draw caps of what the market can borrow, as its asset pages state each one: the room left, which falls as people
+  // borrow, stood under "Borrow cap · The most this market lets borrowers draw in total".
+  const caps = w.reserves
+    .filter((r) => r.chainId === m.chainId && r.spoke === m.spoke && r.borrowable)
+    .map((r) => {
+      const slice = sliceOf(w, r);
+      const priced = w.assetsByKey.get(hubAssetKey(r));
+      return slice && priced && BigInt(slice.drawCap) !== MAX_SPOKE_CAP ? (Number(slice.drawCap) * Number(priced.priceUsd8)) / 1e8 : null;
+    });
+  const borrowCapUsd = caps.length > 0 && caps.every((x) => x !== null) ? caps.reduce<number>((acc, x) => acc + (x ?? 0), 0) : null;
+  return poolRiskParameters(slug, m, asset?.drawnRateRay ?? null, borrowCapUsd);
 }
 
 /**

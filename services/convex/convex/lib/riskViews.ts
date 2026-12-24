@@ -91,10 +91,10 @@ export function liquidationPenaltyRange(maxLiquidationBonus: number, bonusFactor
   return min === max ? pct(bpsToPct(max)) : `${pct(bpsToPct(min))} – ${pct(bpsToPct(max))}`;
 }
 
-/** Room the market has to borrow now in USD; null when not measured. */
-export type BorrowRoomUsd = number | null;
+/** The most the market's borrowers may draw in USD (its assets' draw caps together); null when one has no cap. */
+export type BorrowCapUsd = number | null;
 
-export function poolRiskParameters(slug: string, market: MarketRow, headRateRay: string | null, borrowRoomUsd: BorrowRoomUsd = null): RiskParameters {
+export function poolRiskParameters(slug: string, market: MarketRow, headRateRay: string | null, borrowCapUsd: BorrowCapUsd = null): RiskParameters {
   const liq = market.liquidation;
   const band = market.kind === "full-range" ? "Full range" : `Custom range, ticks ${market.bandLower} to ${market.bandUpper}`;
   return {
@@ -106,7 +106,7 @@ export function poolRiskParameters(slug: string, market: MarketRow, headRateRay:
       { id: "range", label: "Market", value: band, description: "Each pool has a Full range and a Custom range market; a position goes to the one whose band it fits, and a band is fixed for life." },
       { id: "ltv", label: "LTV", value: pct(bpsToPct(market.ltvBps)), description: "The same for both markets of the pool." },
       { id: "liquidationPenalty", label: "Liquidation penalty", value: liquidationPenaltyRange(market.maxLiquidationBonusBps, liq?.liquidationBonusFactorBps ?? null), description: "Bonus a liquidator receives, from near a health factor of 1.00 to the max-bonus health factor." },
-      ...(borrowRoomUsd !== null ? [{ id: "borrowCapacity", label: "Borrow capacity", value: compactUsd(borrowRoomUsd), description: "What the market's borrowers can draw now, within the market and debt speed limits." }] : []),
+      ...(borrowCapUsd !== null ? [{ id: "borrowCapacity", label: "Borrow capacity", value: compactUsd(borrowCapUsd), description: "Most this market's borrowers may draw together: the draw caps of the assets it can borrow." }] : []),
       ...(liq ? [{ id: "targetHealthFactor", label: "Target health factor", value: wadHf(liq.targetHealthFactorWad) }] : []),
       // Aave V4 liquidates below health factor 1 computed with the collateral factor: it is the liquidation threshold.
       { id: "liquidationThreshold", label: "Liquidation threshold", value: pct(bpsToPct(market.collateralFactorBps)) },
