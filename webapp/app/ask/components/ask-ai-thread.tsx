@@ -12,8 +12,9 @@ import { ASK_AI_COMPOSE_EVENT, AskAIPositionChip, AskAISettingsMenu } from "./as
 import { type ThreadMessage, ThreadPrimitive } from "@assistant-ui/react"
 import { useMutation } from "convex/react"
 import Link from "next/link"
-import { Archive, ArrowDown, ArrowUp, Check, ChevronDown, Copy, FileText, MoreHorizontal, Pencil, RefreshCw, Square, ThumbsDown, ThumbsUp, X } from "lucide-react"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, FileText, MoreHorizontal, RefreshCw, Square, ThumbsDown, ThumbsUp, X } from "lucide-react"
+import { AskAIChatMenu, type AskAIChatActions, type AskAIChatRef } from "./ask-ai-chat-menu"
+import { splitAskAIFollowUp } from "../follow-up"
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react"
 import { AvanaIdentityContext } from "@/app/lib/avana-session/avana-sessions-context"
@@ -408,20 +409,6 @@ function isRenderableAssistantPart(part: ThreadMessage["content"][number]) {
 function messageRenderKey(message: ThreadMessage): string {
   const renderKey = (message.metadata?.custom as { renderKey?: unknown } | undefined)?.renderKey
   return typeof renderKey === "string" && renderKey ? renderKey : message.id
-}
-
-/**
- * An answer's last line "→ <what the person would ask next>" (agentInstructions): taken off the text and shown as a
- * one-tap reply, so a chat goes back and forth (Josue, 23 Dec). While it streams, a started "→" line is hidden too.
- */
-// Sometimes it follows the last sentence on the same line ("…are separate. → How much …?").
-const FOLLOW_UP_LINE = /(?:\n|(?<=[.!?。！？)*])[ \t]*)[ \t]*(?:→|->)[ \t]*([^\n]*)\s*$/
-export function splitAskAIFollowUp(text: string): { text: string; followUp: string | null } {
-  const match = FOLLOW_UP_LINE.exec(`\n${text}`)
-  if (!match) return { text, followUp: null }
-  const body = `\n${text}`.slice(0, match.index).replace(/^\n/, "").trimEnd()
-  const followUp = (match[1] ?? "").replace(/^["“]|["”]$/g, "").trim()
-  return { text: body, followUp: followUp && followUp.length <= 120 ? followUp : null }
 }
 
 /**
@@ -1038,6 +1025,11 @@ export function AskAIThread({
   onNewThread: _onNewThread,
   onRenameThread,
   onArchiveThread,
+  chatActions,
+  projectId,
+  projects,
+  onMoveThread,
+  onNewProject,
   threadId,
   usage,
   messagesRemaining = null,
@@ -1069,6 +1061,13 @@ export function AskAIThread({
   onNewThread?: () => void
   onRenameThread?: (threadId: string, title: string) => Promise<void>
   onArchiveThread?: (threadId: string) => Promise<void>
+  /** Pin, Share, Copy link and Delete, for the title's menu. */
+  chatActions?: AskAIChatActions
+  /** The project the open chat sits in, and the ones it can move to. */
+  projectId?: string
+  projects?: ReadonlyArray<{ projectId: string; name: string }>
+  onMoveThread?: (threadId: string, projectId: string | null) => Promise<void>
+  onNewProject?: (chat: AskAIChatRef) => void
   threadId: string | null
   usage?: AskAIUsage
   messagesRemaining?: number | null
@@ -1243,42 +1242,37 @@ export function AskAIThread({
             </button>
           ) : null}
           {title && threadId && !renaming && (onRenameThread || onArchiveThread) ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  aria-label={t("Chat options")}
-                  className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                  data-testid="ask-ai-title-menu"
-                >
-                  <MoreHorizontal className="size-4" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="min-w-[160px]">
-                {onRenameThread ? (
-                  <DropdownMenuItem
-                    onSelect={() => {
+            <AskAIChatMenu
+              chat={{ threadId, title, ...(projectId ? { projectId } : {}) }}
+              actions={chatActions}
+              projects={projects}
+              onRename={
+                onRenameThread
+                  ? () => {
                       setDraftTitle(title)
                       setRenaming(true)
-                    }}
-                  >
-                    <Pencil className="size-4" aria-hidden />
-                    {t("Rename")}
-                  </DropdownMenuItem>
-                ) : null}
-                {onArchiveThread ? (
-                  <DropdownMenuItem onSelect={() => void onArchiveThread(threadId)}>
-                    <Archive className="size-4" aria-hidden />
-                    {t("Archive")}
-                  </DropdownMenuItem>
-                ) : null}
-              </DropdownMenuContent>
-            </DropdownMenu>
+                    }
+                  : undefined
+              }
+              onArchive={onArchiveThread ? () => void onArchiveThread(threadId) : undefined}
+              onMove={onMoveThread ? (next) => void onMoveThread(threadId, next).catch(() => {}) : undefined}
+              onNewProject={onNewProject ? () => onNewProject({ threadId, title }) : undefined}
+            >
+              <button
+                type="button"
+                aria-label={t("Chat options")}
+                className="tap-area relative inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                data-testid="ask-ai-title-menu"
+              >
+                <MoreHorizontal className="size-4" />
+              </button>
+            </AskAIChatMenu>
           ) : null}
           {/* Check-ins: opened from the sidebar's Check-ins row; its menu anchors here without a visible button. */}
           <AskAISettingsMenu hiddenTrigger />
         </div>
-        <AskAIPositionChip className="ml-auto shrink-0 lg:hidden" />
+        {/* Not on a phone, where it took the title's room (Josue, 24 Dec 2026). */}
+        <AskAIPositionChip className="ml-auto hidden shrink-0 md:inline-flex lg:hidden" />
         {onTogglePanel ? (
           <button
             type="button"

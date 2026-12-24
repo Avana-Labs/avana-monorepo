@@ -141,7 +141,7 @@ function ConnectWalletButton() {
   const cta = useTransactAccessCta()
   return (
     <Link href={cta.href} onClick={cta.onClick} className={primaryCtaClass({ size: "compact", className: "px-5" })}>
-      {t(cta.label ?? "Connect wallet")}
+      {t(cta.label ?? "Get Started")}
     </Link>
   )
 }

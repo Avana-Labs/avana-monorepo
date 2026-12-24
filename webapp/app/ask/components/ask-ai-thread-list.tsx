@@ -1,12 +1,10 @@
 "use client"
 
 import {
-  Archive,
   ArchiveRestore,
   CalendarClock,
   Check,
   Folder,
-  FolderMinus,
   FolderOpen,
   FolderPlus,
   MoreHorizontal,
@@ -24,14 +22,13 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { AskAIBetaNote, saveAskAIQuota } from "./ask-ai-quota-card"
 import { AskAIChatSearchDialog, AskAICheckinsDialog } from "./ask-ai-popups"
 import { takeAskAIEarlyClick } from "./ask-ai-skeleton"
 import { AskAIRail } from "./ask-ai-rail"
+import { AskAIChatMenu, type AskAIChatActions, type AskAIChatPlace } from "./ask-ai-chat-menu"
 
 type AskAIThreadSummary = {
   threadId: string
@@ -69,6 +66,13 @@ export type AskAIProjectListProps = {
   onNewThreadInProject?: (projectId: string) => void
 }
 
+/** Pinned chats and the chat menu's actions (ask-ai-chat-options-data.tsx); absent on a backend without them. */
+export type AskAIChatListProps = {
+  chatActions?: AskAIChatActions
+  /** Newest pin first. */
+  pinnedThreads?: AskAIThreadSummary[]
+}
+
 /** The chats Recents lists: those in no project the list shows (a chat of a deleted project is back in Recents). */
 export function recentThreads<T extends { projectId?: string }>(threads: readonly T[], projects: readonly AskAIProjectSummary[] | undefined) {
   if (!projects) return [...threads]
@@ -88,6 +92,9 @@ const THREAD_ACTION =
 // A chat's and a project's "…" menu: shown on hover from 1024px, and kept while its menu is open.
 const ROW_MENU_TRIGGER = `${THREAD_ACTION} lg:data-[state=open]:inline-flex`
 const ROW_MENU = "max-h-[min(70vh,420px)] min-w-[180px] max-w-[260px] overflow-y-auto"
+
+const GROUP_LABEL = "flex h-8 items-center px-2.5 text-[12px] font-medium leading-4 text-muted-foreground"
+const NO_THREADS: AskAIThreadSummary[] = []
 
 export function AskAIThreadList({
   open,
@@ -117,6 +124,8 @@ export function AskAIThreadList({
   onDeleteProject,
   onMoveThread,
   onNewThreadInProject,
+  chatActions,
+  pinnedThreads = NO_THREADS,
 }: {
   open: boolean
   activeThreadId: string | null
@@ -135,7 +144,8 @@ export function AskAIThreadList({
   canLoadMoreArchived: boolean
   onLoadMoreArchived: () => void
   quota?: { used: number; limit: number; resetsAt: number }
-} & AskAIProjectListProps) {
+} & AskAIProjectListProps &
+  AskAIChatListProps) {
   const { t } = useTranslation()
   // Search and Check-ins open the header Search's pop-up (Josue, 16 Dec), not an inline box.
   const [searchOpen, setSearchOpen] = useState(false)
@@ -147,8 +157,18 @@ export function AskAIThreadList({
     if (early === "checkins") setCheckinsOpen(true)
   }, [])
   // A chat in a project lists under it, not also in Recents (F25, 23 Dec).
-  const shownThreads = useMemo(() => recentThreads(threads, projects), [threads, projects])
-  const [renamingId, setRenamingId] = useState<string | null>(null)
+  // Nor a pinned one, which lists above it.
+  const shownThreads = useMemo(() => {
+    const pinned = new Set(pinnedThreads.map((thread) => thread.threadId))
+    return recentThreads(threads, projects).filter((thread) => !pinned.has(thread.threadId))
+  }, [threads, projects, pinnedThreads])
+  // Search finds the pinned chats too: an old one may sit past the chats Recents has loaded.
+  const searchableThreads = useMemo(() => {
+    const listed = new Set(threads.map((thread) => thread.threadId))
+    return [...threads, ...pinnedThreads.filter((thread) => !listed.has(thread.threadId))]
+  }, [threads, pinnedThreads])
+  // One row is renamed at a time: a chat can show twice (pinned, and in its project), so its place is part of the key.
+  const [renaming, setRenaming] = useState<string | null>(null)
   const [draftTitle, setDraftTitle] = useState("")
   const [showArchived, setShowArchived] = useState(false)
   // Projects: the inline name field (a new project, or renaming one), the chat a new one takes, and the delete pop-up.
@@ -304,41 +324,65 @@ export function AskAIThreadList({
     </form>
   )
 
-  const renderThread = (thread: AskAIThreadSummary): ReactNode =>
-    renamingId === thread.threadId ? (
-      <form
-        key={thread.threadId}
-        className="flex h-11 lg:h-9 items-center gap-1"
-        onSubmit={(event) => {
-          event.preventDefault()
-          void onRenameThread(thread.threadId, draftTitle).then(() => setRenamingId(null))
-        }}
+  const renameForm = (thread: AskAIThreadSummary) => (
+    <form
+      key={thread.threadId}
+      className="flex h-11 lg:h-9 items-center gap-1"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void onRenameThread(thread.threadId, draftTitle).then(() => setRenaming(null))
+      }}
+    >
+      <input
+        autoFocus
+        aria-label={`Rename ${thread.title}`}
+        value={draftTitle}
+        maxLength={80}
+        onChange={(event) => setDraftTitle(event.target.value)}
+        className="h-11 lg:h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-2.5 text-[14px] outline-none focus:ring-2 focus:ring-ring"
+      />
+      <button type="submit" aria-label="Save thread name" className="inline-flex size-11 items-center justify-center lg:size-7">
+        <Check className="size-3.5" />
+      </button>
+      <button
+        type="button"
+        aria-label="Cancel thread rename"
+        onClick={() => setRenaming(null)}
+        className="inline-flex size-11 items-center justify-center lg:size-7"
       >
-        <input
-          autoFocus
-          aria-label={`Rename ${thread.title}`}
-          value={draftTitle}
-          maxLength={80}
-          onChange={(event) => setDraftTitle(event.target.value)}
-          className="h-11 lg:h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-2.5 text-[14px] outline-none focus:ring-2 focus:ring-ring"
-        />
-        <button type="submit" aria-label="Save thread name" className="inline-flex size-11 items-center justify-center lg:size-7">
-          <Check className="size-3.5" />
-        </button>
-        <button
-          type="button"
-          aria-label="Cancel thread rename"
-          onClick={() => setRenamingId(null)}
-          className="inline-flex size-11 items-center justify-center lg:size-7"
-        >
-          <X className="size-3.5" />
-        </button>
-      </form>
-    ) : (
+        <X className="size-3.5" />
+      </button>
+    </form>
+  )
+  // One "…" menu per chat, the same as the open chat's title has (ask-ai-chat-menu.tsx).
+  const chatMenu = (thread: AskAIThreadSummary, rowKey: string, place: AskAIChatPlace) => (
+    <AskAIChatMenu
+      chat={thread}
+      place={place}
+      actions={chatActions}
+      projects={projectsOn ? projects : undefined}
+      onRename={() => {
+        setDraftTitle(thread.title)
+        setRenaming(rowKey)
+      }}
+      onArchive={() => void onArchiveThread(thread.threadId)}
+      onMove={onMoveThread ? (projectId) => void onMoveThread(thread.threadId, projectId).catch(() => {}) : undefined}
+      onNewProject={() => openProjectForm(null, "", thread.threadId)}
+    >
+      <button type="button" aria-label={t("Chat options")} title={t("Chat options")} className={ROW_MENU_TRIGGER}>
+        <MoreHorizontal className="size-4" />
+      </button>
+    </AskAIChatMenu>
+  )
+  const renderThread = (thread: AskAIThreadSummary, group: string, place: AskAIChatPlace = "open"): ReactNode => {
+    const rowKey = `${group}:${thread.threadId}`
+    if (renaming === rowKey) return renameForm(thread)
+    const canDrag = dragOn && place === "open"
+    return (
       <div
         key={thread.threadId}
         data-testid="ask-ai-thread-row"
-        draggable={dragOn}
+        draggable={canDrag}
         onDragStart={(event) => {
           if (!window.matchMedia?.("(min-width: 1024px)").matches) return event.preventDefault()
           event.dataTransfer.effectAllowed = "move"
@@ -361,65 +405,10 @@ export function AskAIThreadList({
         >
           {thread.title}
         </button>
-        {/* One "…" menu per chat, as the chat's title has: Rename, Move to project, Archive. */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button type="button" aria-label={t("Chat options")} title={t("Chat options")} className={ROW_MENU_TRIGGER}>
-              <MoreHorizontal className="size-4" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className={ROW_MENU} onCloseAutoFocus={keepFocus}>
-            <DropdownMenuItem
-              onSelect={() => {
-                keepFocusRef.current = true
-                setDraftTitle(thread.title)
-                setRenamingId(thread.threadId)
-              }}
-            >
-              <Pencil aria-hidden />
-              {t("Rename")}
-            </DropdownMenuItem>
-            {projectsOn && projects && onMoveThread ? (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel>{t("Move to project")}</DropdownMenuLabel>
-                {projects
-                  .filter((project) => project.projectId !== thread.projectId)
-                  .map((project) => (
-                    <DropdownMenuItem
-                      key={project.projectId}
-                      onSelect={() => void onMoveThread(thread.threadId, project.projectId).catch(() => {})}
-                    >
-                      <Folder aria-hidden />
-                      <span className="min-w-0 truncate">{project.name}</span>
-                    </DropdownMenuItem>
-                  ))}
-                <DropdownMenuItem
-                  onSelect={() => {
-                    keepFocusRef.current = true
-                    openProjectForm(null, "", thread.threadId)
-                  }}
-                >
-                  <FolderPlus aria-hidden />
-                  {t("New project")}
-                </DropdownMenuItem>
-                {thread.projectId && projects.some((project) => project.projectId === thread.projectId) ? (
-                  <DropdownMenuItem onSelect={() => void onMoveThread(thread.threadId, null).catch(() => {})}>
-                    <FolderMinus aria-hidden />
-                    {t("Remove from project")}
-                  </DropdownMenuItem>
-                ) : null}
-                <DropdownMenuSeparator />
-              </>
-            ) : null}
-            <DropdownMenuItem onSelect={() => void onArchiveThread(thread.threadId)}>
-              <Archive aria-hidden />
-              {t("Archive")}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {chatMenu(thread, rowKey, place)}
       </div>
     )
+  }
 
   return (
     <>
@@ -434,7 +423,7 @@ export function AskAIThreadList({
       <AskAIChatSearchDialog
         open={searchOpen}
         onOpenChange={setSearchOpen}
-        threads={threads}
+        threads={searchableThreads}
         onSelectThread={onSelectThread}
       />
       <AskAICheckinsDialog open={checkinsOpen} onOpenChange={setCheckinsOpen} />
@@ -507,7 +496,14 @@ export function AskAIThreadList({
           </button>
         </div>
 
-        <div className="mt-5 min-h-0 flex-1 overflow-y-auto">
+        {/* Not anchored: a first pin adds its group on top, and the browser scrolled the list down past it. */}
+        <div className="mt-5 min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]">
+          {pinnedThreads.length > 0 ? (
+            <div role="group" className="mb-4" aria-label={t("Pinned")} data-testid="ask-ai-pinned">
+              <p className={GROUP_LABEL}>{t("Pinned")}</p>
+              <div className="flex flex-col gap-px">{pinnedThreads.map((thread) => renderThread(thread, "pinned"))}</div>
+            </div>
+          ) : null}
           {/* Projects (F25, 23 Dec): a person's named groups of chats, above Recents, as Claude's sidebar has them. */}
           {projectsOn && projects ? (
             <div role="group" className="mb-4" aria-label={t("Projects")} data-testid="ask-ai-projects">
@@ -603,7 +599,7 @@ export function AskAIThreadList({
                           {entry && entry.threads.length === 0 ? (
                             <p className="px-2.5 py-2 text-[13px] leading-5 text-muted-foreground">{t("No chats yet")}</p>
                           ) : (
-                            entry?.threads.map(renderThread)
+                            entry?.threads.map((thread) => renderThread(thread, project.projectId))
                           )}
                           {entry?.canLoadMore ? (
                             <button
@@ -625,9 +621,11 @@ export function AskAIThreadList({
           <div className={`rounded-lg ${dropClass(RECENTS_DROP)}`} data-testid="ask-ai-recents" {...dropZone(RECENTS_DROP)}>
             <p className="flex h-8 items-center px-2.5 text-[12px] font-medium leading-4 text-muted-foreground">{t("Recents")}</p>
             {shownThreads.length === 0 ? (
-              canLoadMore ? null : <p className="px-2.5 py-2 text-[14px] leading-5 text-muted-foreground">{t("No threads yet")}</p>
+              canLoadMore || pinnedThreads.length > 0 ? null : (
+                <p className="px-2.5 py-2 text-[14px] leading-5 text-muted-foreground">{t("No threads yet")}</p>
+              )
             ) : (
-              <div className="flex flex-col gap-px">{shownThreads.map(renderThread)}</div>
+              <div className="flex flex-col gap-px">{shownThreads.map((thread) => renderThread(thread, "recents"))}</div>
             )}
           </div>
           {canLoadMore ? (
@@ -651,24 +649,29 @@ export function AskAIThreadList({
               </button>
               {showArchived ? (
                 <div className="flex flex-col gap-px">
-                  {archivedThreads.map((thread) => (
-                    <div
-                      key={thread.threadId}
-                      className={THREAD_ROW}
-                    >
-                      <span title={thread.title} className="min-w-0 flex-1 truncate px-2.5 py-2 text-[14px] leading-5 text-muted-foreground">
-                        {thread.title}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={`Restore ${thread.title}`}
-                        onClick={() => void onUnarchiveThread(thread.threadId)}
-                        className="mr-1 inline-flex size-11 items-center justify-center rounded-md text-muted-foreground hover:text-foreground lg:size-7"
+                  {archivedThreads.map((thread) =>
+                    renaming === `archived:${thread.threadId}` ? (
+                      renameForm(thread)
+                    ) : (
+                      <div
+                        key={thread.threadId}
+                        className={THREAD_ROW}
                       >
-                        <ArchiveRestore className="size-3.5" />
-                      </button>
-                    </div>
-                  ))}
+                        <span title={thread.title} className="min-w-0 flex-1 truncate px-2.5 py-2 text-[14px] leading-5 text-muted-foreground">
+                          {thread.title}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Restore ${thread.title}`}
+                          onClick={() => void onUnarchiveThread(thread.threadId)}
+                          className="mr-1 inline-flex size-11 items-center justify-center rounded-md text-muted-foreground hover:text-foreground lg:size-7"
+                        >
+                          <ArchiveRestore className="size-3.5" />
+                        </button>
+                        {chatActions ? chatMenu(thread, `archived:${thread.threadId}`, "archived") : null}
+                      </div>
+                    ),
+                  )}
                   {canLoadMoreArchived ? (
                     <button
                       type="button"

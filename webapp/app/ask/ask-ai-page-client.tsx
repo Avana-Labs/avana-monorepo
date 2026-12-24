@@ -46,6 +46,10 @@ import {
 } from "./components/ask-ai-thread"
 import { AskAIThreadList } from "./components/ask-ai-thread-list"
 import { useAskAIProjects } from "./ask-ai-projects-data"
+import { useAskAIChatOptions } from "./ask-ai-chat-options-data"
+import type { AskAIChatActions, AskAIChatRef } from "./components/ask-ai-chat-menu"
+import { AskAIChatDialogs, AskAIChatToast, askAIShareUrl, type AskAIChatDialog, type AskAIChatNotice } from "./components/ask-ai-chat-dialogs"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { currentAskAIQuota } from "./components/ask-ai-quota-card"
 import { ASK_AI_HAS_CHATS_KEY, AskAILoadingBody, resetAskAILoadingClock } from "./components/ask-ai-skeleton"
 import { ASK_AI_MAIN_CLASS } from "./components/ask-ai-frame"
@@ -1145,6 +1149,12 @@ export function AskAIPageClient({
   // Projects group chats (F25): the list's Projects section and the chats each open project has read.
   const askProjects = useAskAIProjects(askNetwork)
   const { setDraftProject } = askProjects
+  // Pinned and shared chats, and the pop-up and notice their menu entries open.
+  const { t } = useTranslation()
+  const chatOptions = useAskAIChatOptions(askNetwork)
+  const [chatDialog, setChatDialog] = useState<AskAIChatDialog | null>(null)
+  const [chatNotice, setChatNotice] = useState<AskAIChatNotice | null>(null)
+  const clearChatNotice = useCallback(() => setChatNotice(null), [])
   const {
     results: allThreads,
     status: threadPageStatus,
@@ -1168,11 +1178,16 @@ export function AskAIPageClient({
   useEffect(() => {
     if (archivedThreads.length === 0 && archivedPageStatus === "CanLoadMore") loadMoreArchivedThreads(20)
   }, [archivedThreads.length, archivedPageStatus, loadMoreArchivedThreads])
-  // A chat opened from a project resolves even when Recents has not loaded its page.
-  const openableThreads = useMemo(() => [...threads, ...askProjects.knownThreads], [threads, askProjects.knownThreads])
+  // A chat opened from a project or a pin resolves even when Recents has not loaded its page.
+  const pinnedThreads = chatOptions.options?.pinned
+  const openableThreads = useMemo(
+    () => [...threads, ...askProjects.knownThreads, ...(pinnedThreads ?? [])],
+    [threads, askProjects.knownThreads, pinnedThreads],
+  )
   const resolvedActiveThreadId = openableThreads.some((thread) => thread.threadId === activeThreadId) ? activeThreadId : null
   // Surface the active thread's subject only when the whole initial view is ready.
-  const activeThreadTitle = openableThreads.find((thread) => thread.threadId === resolvedActiveThreadId)?.title ?? null
+  const activeThread = openableThreads.find((thread) => thread.threadId === resolvedActiveThreadId)
+  const activeThreadTitle = activeThread?.title ?? null
   const liveQuota = useQuery(api.askAI.quota, {})
   // A count read before today's reset is yesterday's: never "1 message left" with a reset already gone by.
   const quota = liveQuota ? currentAskAIQuota(liveQuota) : liveQuota
@@ -1212,10 +1227,11 @@ export function AskAIPageClient({
     results: loadedMessages,
     status: messagePageStatus,
     loadMore: loadMoreMessages,
-  } = useUIMessages(api.askAI.messages, resolvedActiveThreadId ? { threadId: resolvedActiveThreadId } : "skip", {
-    initialNumItems: 50,
-    stream: true,
-  })
+  } = useUIMessages(
+    api.askAI.messages,
+    resolvedActiveThreadId ? { threadId: resolvedActiveThreadId } : "skip",
+    { initialNumItems: 50, stream: true },
+  )
   // A reply still streaming stays in the hook after its chat is left: a new chat showed it, stuck on "Still thinking…".
   const messageResults = resolvedActiveThreadId ? loadedMessages : NO_MESSAGES
   // A Sandbox check-in Ask AI set or changed is kept by the tab (ask-ai-sandbox-checkins.ts): applied once, here.
@@ -1773,6 +1789,45 @@ export function AskAIPageClient({
     suggestions: ASK_AI_SUGGESTIONS.map((suggestion) => ({ prompt: suggestion.prompt })),
   })
 
+  const copyText = (text: string, said: string) => {
+    const copied = navigator.clipboard?.writeText(text) ?? Promise.reject(new Error("No clipboard"))
+    copied.then(
+      () => setChatNotice({ text: said }),
+      () => setChatNotice({ text: t("The link could not be copied"), tone: "error" }),
+    )
+  }
+  const orSayFailed = (action: Promise<unknown>) =>
+    void action.catch(() => setChatNotice({ text: t("That did not work. Try again."), tone: "error" }))
+  // The open chat is left before it is deleted, so the page never stands on a chat it can no longer read.
+  const leaveChat = (threadId: string) => {
+    if (activeThreadIdRef.current === threadId) handleNewThread()
+  }
+  // An old chat that leaves Pinned may sit past the loaded Recents: they are read on until it shows, as
+  // for a chat named in the address, so it stays open.
+  const keepOpen = (threadId: string) => {
+    if (activeThreadIdRef.current === threadId) setUrlChat(threadId)
+  }
+  const options = chatOptions.options
+  const chatActions: AskAIChatActions = {
+    pinnedIds: new Set(options?.pinned.map((thread) => thread.threadId)),
+    onCopyLink: (threadId) => {
+      const share = options?.shares.find((entry) => entry.threadId === threadId)
+      if (share) return copyText(askAIShareUrl(share.token), t("Share link copied. Anyone with it can read this chat."))
+      copyText(`${window.location.origin}/ask?${ASK_AI_CHAT_PARAM}=${encodeURIComponent(threadId)}`, t("Link copied. Only you can open it."))
+    },
+    onDelete: (chat) => setChatDialog({ kind: "delete", chat }),
+    // On a backend without them (it answers no options) the menus leave these out.
+    ...(options
+      ? {
+          onPin: (threadId: string, pinned: boolean) => {
+            keepOpen(threadId)
+            orSayFailed(chatOptions.setPinned(threadId, pinned))
+          },
+          onShare: (chat: AskAIChatRef) => setChatDialog({ kind: "share", chat }),
+        }
+      : {}),
+  }
+
   if (!contentReady) return <AskAILoadingBody />
 
   return (
@@ -1787,9 +1842,32 @@ export function AskAIPageClient({
         <SandboxPortfolioSnapshotSource snapshotRef={sandboxSnapshotRef} source={sandbox ? "sandbox" : "wallet"} />
       ) : null}
       {askProjects.source}
+      {chatOptions.source}
+      <AskAIChatDialogs
+        dialog={chatDialog}
+        onClose={() => setChatDialog(null)}
+        actions={{
+          shareOf: (threadId) => chatOptions.options?.shares.find((share) => share.threadId === threadId),
+          onShare: chatOptions.share,
+          onStopSharing: chatOptions.stopSharing,
+          onCopy: copyText,
+          onDelete: async (threadId) => {
+            leaveChat(threadId)
+            await chatOptions.deleteThread(threadId)
+            setChatNotice({ text: t("Chat deleted") })
+          },
+          onNewProject: async (threadId, name) => {
+            const projectId = await askProjects.listProps.onCreateProject(name)
+            await askProjects.listProps.onMoveThread(threadId, projectId)
+          },
+        }}
+      />
+      <AskAIChatToast notice={chatNotice} onDone={clearChatNotice} />
       <main className={ASK_AI_MAIN_CLASS}>
         <AskAIThreadList
           {...askProjects.listProps}
+          chatActions={chatActions}
+          pinnedThreads={pinnedThreads}
           onNewThreadInProject={(projectId) => {
             handleNewThread()
             setDraftProject(projectId)
@@ -1849,6 +1927,11 @@ export function AskAIPageClient({
             activeThreadIdRef.current = fallbackThreadId
             setActiveThreadId(fallbackThreadId)
           }}
+          chatActions={chatActions}
+          projectId={activeThread?.projectId ? String(activeThread.projectId) : undefined}
+          projects={askProjects.listProps.projects}
+          onMoveThread={askProjects.listProps.onMoveThread}
+          onNewProject={(chat) => setChatDialog({ kind: "project", chat })}
           threadId={resolvedActiveThreadId}
           title={activeThreadTitle && activeThreadTitle !== "New Chat" ? activeThreadTitle : null}
           displayName={displayName}
