@@ -7,6 +7,7 @@ import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema
 import { applyPoolPreloadedOverlays, getPoolDetailFromConvex } from "@/app/lib/borrow-detail/convex-detail"
 import { loadPoolBandsHeroHistory } from "@/app/lib/detail-page/market-hero-history"
 import { compactHeroFeeds } from "@/app/lib/chart-feeds/compact"
+import { withPledgedTip } from "@/app/lib/chart-feeds"
 import { fetchCollateralBands, fetchCollateralMarketDocs } from "@/app/lib/detail-page/collateral-bands-server"
 import { fetchBorrowPage } from "@/app/lib/data/providers/borrow"
 import { canonicalBandSlug, groupBorrowPoolRows, poolBandSlugs } from "@/app/lib/borrow-system/pool-groups"
@@ -100,7 +101,8 @@ export default async function MarketDetailPage({ params }: PageProps) {
         {/* The chart history goes over once, as numbers; the shell builds each range back (chart-feeds/compact.ts). */}
         <BorrowMarketDetailClientShell
           detail={pageDetail}
-          heroFeeds={compactHeroFeeds(feeds)}
+          // The chart ends at the list row's Total Pledged: one number on Borrow and on this page.
+          heroFeeds={compactHeroFeeds(withPledgedTip(feeds, poolRow?.tvlUsd))}
           bands={bands}
           bandSlugs={bandSlugs}
         />

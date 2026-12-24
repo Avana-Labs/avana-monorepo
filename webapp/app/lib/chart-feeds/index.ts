@@ -169,6 +169,28 @@ export function buildHeroFeedFromConvexSeries(
 
 type HeroFeeds = { heroFeed?: ChartFeed; heroBorrowedFeed?: ChartFeed; heroUtilizationFeed?: ChartFeed }
 
+/** A chart feed whose latest point and headline are `value` (the hero's live tip); the history stays. */
+export function withFeedTip(feed: ChartFeed, value: number): ChartFeed {
+  const rangeData = Object.fromEntries(
+    Object.entries(feed.rangeData).map(([range, points]) => [
+      range,
+      points.length > 0 ? [...points.slice(0, -1), { ...points[points.length - 1]!, value }] : points,
+    ]),
+  ) as ChartFeed["rangeData"]
+  return { ...feed, rangeData, headlineValue: formatChartValue(feed.valueFormat, value) }
+}
+
+/**
+ * A Borrow pool page's hero feeds with Total Pledged ending at its list row's figure, so the page's chart headline and
+ * Key Statistics print the Borrow list's number. The chart's last sample and the list row are one reading, but the list
+ * row comes whole-dollar rounded (services/convex `listRow`): GHO/USDC read $417.81K (417,805) in the list and $417.80K
+ * (417,804.96) on its page (23 Dec QA). Unchanged without a row figure.
+ */
+export function withPledgedTip<T extends HeroFeeds>(feeds: T, tvlUsd: number | undefined): T {
+  if (!feeds.heroFeed || tvlUsd == null || !Number.isFinite(tvlUsd) || tvlUsd <= 0) return feeds
+  return { ...feeds, heroFeed: withFeedTip(feeds.heroFeed, tvlUsd) }
+}
+
 /** A detail page's server-built hero feeds in the viewer's language (localizeChartFeed); the rest of it untouched. */
 export function localizeHeroFeeds<T extends HeroFeeds>(detail: T): T {
   if (!detail.heroFeed && !detail.heroBorrowedFeed && !detail.heroUtilizationFeed) return detail
