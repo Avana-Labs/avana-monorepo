@@ -4,7 +4,7 @@ import { mainButtonState } from "@/app/lib/action-system/main-button"
 import { blockedCtaLabel } from "@/app/lib/action-system/blocked-ui"
 import { REVERT_REASONS, revertReason } from "@/app/lib/routers/revert-reason"
 
-// Reviewer, 22 Dec (Sepolia, no wallet): /actions/borrow/supply?market=sepolia-market-3-104, an old band frozen after
+// Reviewer, 22 Dec (Sepolia, no wallet): /actions/pledge?market=sepolia-market-3-104, an old band frozen after
 // the 21 Dec relist, showed a normal Pledge form.
 const POOL = "0x60aea616" + "0".repeat(56)
 const docs = [
@@ -45,7 +45,7 @@ describe("frozen bands", () => {
   it("disables the main button with its reason before any wallet step", () => {
     const state = mainButtonState({
       unavailable: "Market frozen",
-      access: { label: "Connect wallet", href: "/" },
+      access: { label: "Get Started", href: "/" },
       action: { label: "Pledge" },
     })
     expect(state).toEqual({ kind: "blocked", reason: "Market frozen" })

@@ -22,7 +22,7 @@ const EMPTY_LEND_TAB: PortfolioLendTabData = { investments: [], positions: [], s
  * to live on the dashboard. Self-contained: it reads the live lend session directly
  * so it can be dropped onto the rewards Lend tab with no prop wiring.
  */
-export function LendAccountSection({ returnHref = "/dashboard" }: { returnHref?: string }) {
+export function LendAccountSection({ returnHref = "/portfolio" }: { returnHref?: string }) {
   const { t } = useTranslation()
   const { walletId } = useAvanaIdentity()
   const lendSession = useLendSessionContext()

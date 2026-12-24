@@ -19,7 +19,7 @@ without a transaction the user signs in their own wallet.
 ## Main pages
 - [Home](${SITE_URL}/)
 - [Borrow](${SITE_URL}/borrow)
-- [Lend](${SITE_URL}/lend)
+- [Earn](${SITE_URL}/earn)
 - [Swap](${SITE_URL}/swap)
 - [Ask AI](${SITE_URL}/ask)
 - [Portfolio](${SITE_URL}/portfolio)

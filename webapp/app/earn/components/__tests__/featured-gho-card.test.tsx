@@ -39,7 +39,7 @@ describe("Featured GHO card", () => {
     // The card's own button from lg; below it the pinned bottom bar's (the phone rule: no buttons in cards).
     const links = getAllByRole("link", { name: "Deposit" })
     expect(links).toHaveLength(2)
-    for (const link of links) expect(link.getAttribute("href")).toContain("/actions/lend/deposit")
+    for (const link of links) expect(link.getAttribute("href")).toContain("/actions/deposit")
     expect(links[0]).toHaveClass("max-lg:hidden", "bg-[#2EBA4A]", "text-white")
     expect(links[1]!.closest("[data-frame='mobile-bar']")).not.toBeNull()
   })

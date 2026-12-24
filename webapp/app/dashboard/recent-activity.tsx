@@ -34,6 +34,7 @@ import { cn } from "@/lib/utils"
 import { formatDate, formatPointsValue } from "@/app/lib/format"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { TablePager, useTablePagination } from "@/app/components/table-pager"
+import { LIST_ROW_ICON } from "@/app/lib/ui/list-row"
 import {
   activityKindLabelKey,
   PORTFOLIO_ACTIVITY_KIND_CONFIG,
@@ -339,7 +340,7 @@ function PendingDot() {
  * 24px icons overlapping by the same 12px; the default keeps 32px icons in 60px rows (the header's account panel).
  */
 const LIST_ROW_SIZES = {
-  default: { row: "grid-cols-[32px_minmax(0,1fr)_auto] py-3", icon: "size-8", pairIcon: "size-[22px]" },
+  default: { row: "grid-cols-[32px_minmax(0,1fr)_auto] py-3", ...LIST_ROW_ICON },
   large: { row: "grid-cols-[36px_minmax(0,1fr)_auto] py-3.5", icon: "size-9", pairIcon: "size-6" },
 } as const
 
@@ -394,6 +395,7 @@ export function RecentActivity({
   rowSize = "default",
   variant = "rail",
   pager = "numbered",
+  panelClassName,
   filter,
   groupByDate = false,
   onFeedRows,
@@ -430,6 +432,8 @@ export function RecentActivity({
    * the detail pages' transaction table pager, the current page between ‹ and ›.
    */
   pager?: "numbered" | "plain"
+  /** The rows' own surface (Portfolio's gray panel); the pager stays under it, on the page. */
+  panelClassName?: string
 }) {
   const panel = variant === "panel"
   const listClass = panel ? "flex flex-col" : "divide-y divide-border"
@@ -577,7 +581,7 @@ export function RecentActivity({
         <ul
           aria-hidden
           data-testid="activity-rail-loading"
-          className={listClass}
+          className={cn(listClass, panelClassName)}
         >
           {Array.from({ length: Math.min(6, Math.max(4, pageSize ?? maxRows ?? 6)) }, (_, index) => (
             <li key={index}>
@@ -600,6 +604,7 @@ export function RecentActivity({
         // range ("1–6 of 24"). Capped (Portfolio's rail, the account panel): the same rows, with no pager. Every row opens
         // on its token's icon (a pool or Loop row on its pair's two), as the account panel does.
         <div className="min-w-0">
+          <div className={panelClassName} data-testid="activity-panel">
           {dateGroups.map((group) => (
           <div
             key={group.key}
@@ -715,6 +720,7 @@ export function RecentActivity({
           </ul>
           </div>
           ))}
+          </div>
           {paged && pager === "plain" ? (
             <TablePager
               page={pagination.page}
@@ -919,7 +925,10 @@ export function RecentActivity({
         emptyState
       ) : (
         <div
-          className="rounded-radius-md border border-border px-4 py-8 text-center text-[13px] text-muted-foreground"
+          className={cn(
+            "px-4 py-8 text-center text-[13px] text-muted-foreground",
+            panelClassName ?? "rounded-radius-md border border-border",
+          )}
         >
           {t("No recent activity.")}
         </div>

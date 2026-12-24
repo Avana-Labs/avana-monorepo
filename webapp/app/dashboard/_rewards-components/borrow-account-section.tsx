@@ -43,7 +43,7 @@ function creditLinesToSnapshot(creditLines: PortfolioBorrowTabData["creditLines"
  * The borrow account overview + positions that used to live on the dashboard.
  * Self-contained: reads the live borrow session directly, no props.
  */
-export function BorrowAccountSection({ returnHref = "/dashboard" }: { returnHref?: string }) {
+export function BorrowAccountSection({ returnHref = "/portfolio" }: { returnHref?: string }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const hasMounted = useHasMounted()

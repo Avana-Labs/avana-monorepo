@@ -18,7 +18,7 @@ describe("rewards quests", () => {
 
   it("shows the Convex points of the client quests that are live", () => {
     expect(byId([], "connect-wallet").reward).toBe(`${CLIENT_QUEST_POINTS["connect-wallet"]} AVA`)
-    expect(byId([], "connect-wallet")).toMatchObject({ status: "available", cta: "Connect wallet" })
+    expect(byId([], "connect-wallet")).toMatchObject({ status: "available", cta: "Get Started" })
     expect(byId(["connect-wallet"], "connect-wallet")).toMatchObject({ status: "claimed", cta: "Earned" })
     expect(questHref("connect-wallet")).toBe("/portfolio")
   })
@@ -83,7 +83,7 @@ describe("rewards quests", () => {
 
   it("has the button labels and the Earned label translated in every locale", () => {
     for (const lang of Object.keys(TRANSLATIONS).filter((l) => l !== "EN")) {
-      for (const key of ["Deposit", "Borrow", "Repay", "Pledge", "Earned", "Connect wallet", "Read", "Pin", "Invite"]) {
+      for (const key of ["Deposit", "Borrow", "Repay", "Pledge", "Earned", "Get Started", "Read", "Pin", "Invite"]) {
         expect(translate(lang as keyof typeof TRANSLATIONS, key), `${lang} ${key}`).not.toBe(key)
       }
     }

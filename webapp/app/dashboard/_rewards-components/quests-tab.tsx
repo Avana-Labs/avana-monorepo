@@ -258,7 +258,7 @@ export function RewardsPromoContent({
   activePromoTab,
   questsByTab,
   onTaskAction,
-  returnHref = "/dashboard",
+  returnHref = "/portfolio",
   showRewards = true,
 }: {
   activePromoTab: RewardsPromoTabId

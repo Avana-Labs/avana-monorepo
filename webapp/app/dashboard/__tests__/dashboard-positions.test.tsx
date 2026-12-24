@@ -66,10 +66,10 @@ describe("DashboardBorrowTab", () => {
   })
 
   it("routes dashboard debt actions to shared action pages", () => {
-    render(<DashboardBorrowTab section="debts" debtPositions={[debtRow] as never} returnHref="/dashboard" />)
+    render(<DashboardBorrowTab section="debts" debtPositions={[debtRow] as never} returnHref="/portfolio" />)
 
     fireEvent.click(screen.getByText("open-repay"))
-    expect(push).toHaveBeenCalledWith("/actions/borrow/repay?market=uni-v3-bluechip-weth-usdc&debt=debt-1&return=%2Fdashboard")
+    expect(push).toHaveBeenCalledWith("/actions/repay?market=uni-v3-bluechip-weth-usdc&debt=debt-1&return=%2Fportfolio")
   })
 })
 

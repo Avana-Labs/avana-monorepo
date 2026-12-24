@@ -141,7 +141,7 @@ describe("Rewards in Sandbox", () => {
     renderPage()
     expect(screen.getAllByText("1,287 AVA").length).toBeGreaterThan(0)
     const claim = screen.getAllByText("Redeem AVA").map((node) => node.closest("a"))
-    expect(claim.some((link) => link?.getAttribute("href")?.startsWith("/actions/rewards/claim"))).toBe(true)
+    expect(claim.some((link) => link?.getAttribute("href")?.startsWith("/actions/redeem"))).toBe(true)
     // Season 1 progress: the quests the wallet's history completed read Earned.
     expect(screen.getAllByText("Earned").length).toBeGreaterThanOrEqual(3)
   })
@@ -185,7 +185,7 @@ describe("Rewards in Sandbox", () => {
     const card = cardClaim()
     expect(card?.closest(".max-md\\:hidden")).not.toBeNull()
     for (const link of [card, bar?.querySelector("a")]) {
-      expect(link?.getAttribute("href")).toMatch(/^\/actions\/rewards\/claim/)
+      expect(link?.getAttribute("href")).toMatch(/^\/actions\/redeem/)
       expect(link?.className).toMatch(/(^|\s)bg-brand(\s|$)/)
       expect(link?.className).toMatch(/(^|\s)text-brand-foreground(\s|$)/)
     }
@@ -428,7 +428,7 @@ describe("The rewards components' default look", () => {
   it("keeps the cards: earned first, 13px labels, 20px figures, a 12px Claim beside the claimable figure", () => {
     const { container } = render(
       <DisplayPreferencesProvider>
-        <PortfolioRewardsCards earnedAmount={1250} claimableAmount={300} claimHref="/actions/rewards/claim" />
+        <PortfolioRewardsCards earnedAmount={1250} claimableAmount={300} claimHref="/actions/redeem" />
       </DisplayPreferencesProvider>,
     )
     const earned = screen.getByText("Total earned")

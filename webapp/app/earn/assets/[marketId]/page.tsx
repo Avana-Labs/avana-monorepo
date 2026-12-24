@@ -99,7 +99,7 @@ export default async function LendMarketDetailPage({ params }: PageProps) {
             }),
             buildBreadcrumbSchema([
               { name: "Home", url: SITE_URL },
-              { name: "Earn", url: `${SITE_URL}/lend` },
+              { name: "Earn", url: `${SITE_URL}/earn` },
               { name: detail.hero.name, url: canonicalUrl },
             ]),
             buildFaqSchema(detail.faqs.map((faq) => ({ question: faq.question, answer: faq.answer }))),

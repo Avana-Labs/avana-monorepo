@@ -11,7 +11,7 @@ describe("HealthRiskBanner", () => {
     expect(screen.getByRole("alert")).toBeTruthy()
     expect(screen.getByText(/near liquidation/i)).toBeTruthy()
     const repay = screen.getByRole("link", { name: "Repay" })
-    expect(repay.getAttribute("href")).toBe("/actions/borrow/repay")
+    expect(repay.getAttribute("href")).toBe("/actions/repay")
   })
 
   it("deep-links to Deleverage for a loop at risk", () => {
@@ -19,13 +19,13 @@ describe("HealthRiskBanner", () => {
 
     // 1.4 is in the shared "watch" band — still surfaced.
     const link = screen.getByRole("link", { name: "Deleverage" })
-    expect(link.getAttribute("href")).toBe("/actions/loop/deleverage")
+    expect(link.getAttribute("href")).toBe("/actions/deleverage")
   })
 
   it("opens the given loop's Deleverage page", () => {
-    render(<HealthRiskBanner healthFactor={1.1} product="loop" href="/actions/loop/deleverage?market=m" />)
+    render(<HealthRiskBanner healthFactor={1.1} product="loop" href="/actions/deleverage?market=m" />)
     expect(screen.getByRole("link", { name: "Deleverage" }).getAttribute("href")).toBe(
-      "/actions/loop/deleverage?market=m",
+      "/actions/deleverage?market=m",
     )
   })
 

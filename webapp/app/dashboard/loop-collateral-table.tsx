@@ -110,7 +110,7 @@ function netApyToneClass(pct: number) {
 export function LoopCollateralTable({
   rows,
   netApyByPosition,
-  returnHref = "/dashboard?tab=loop",
+  returnHref = "/portfolio?tab=loop",
   showHeading = true,
 }: {
   rows: DashboardLoopRow[]

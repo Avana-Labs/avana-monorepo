@@ -42,7 +42,7 @@ export const SITE_LINKS = {
   terms: AVANA_EXTERNAL_LINKS.terms,
   privacy: AVANA_EXTERNAL_LINKS.privacy,
   support: "/support-center",
-  /** The deployed contracts, listed on the docs site; /audits redirects here (next.config.mjs). */
+  /** The deployed contracts, listed on the docs site. */
   contractAddresses: "https://www.avana.cc/developers/reference/addresses",
 } as const
 

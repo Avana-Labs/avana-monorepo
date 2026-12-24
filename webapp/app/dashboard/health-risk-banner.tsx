@@ -3,6 +3,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
+import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { formatHealthFactor } from "@/app/lib/data/borrow-domain"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 
@@ -32,7 +33,7 @@ export function HealthRiskBanner({
   if (dismissed) return null
   if (band.id !== "danger" && band.id !== "watch") return null
 
-  const href = actionHref ?? (product === "loop" ? "/actions/loop/deleverage" : "/actions/borrow/repay")
+  const href = actionHref ?? (product === "loop" ? actionPagePath("loop", "deleverage") : actionPagePath("borrow", "repay"))
   const actionLabel = product === "loop" ? t("Deleverage") : t("Repay")
 
   return (

@@ -10,6 +10,6 @@ export default function MarketDetailError({ error, reset }: { error: Error; rese
     if (process.env.NODE_ENV !== "production") console.error(error)
   }, [error])
 
-  // An Earn page leads back to Earn, as the /lend boundary does, never to Portfolio.
+  // An Earn page leads back to Earn, as the /earn boundary does, never to Portfolio.
   return <RouteErrorFallback onRetry={reset} error={error} homeHref="/earn" homeLabel="Back to Earn" />
 }

@@ -77,7 +77,7 @@ function useLoopAvailableBalances(walletId: string | null | undefined) {
  * The Dashboard's Loop tab: Loop Balance, Loop Health (lowest position health and LTV), the wallet's loops and what
  * it can loop, read from the Loop session in every network mode.
  */
-export function DashboardLoopTab({ returnHref = "/dashboard?tab=loop" }: { returnHref?: string }) {
+export function DashboardLoopTab({ returnHref = "/portfolio?tab=loop" }: { returnHref?: string }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { walletId } = useAvanaIdentity()
