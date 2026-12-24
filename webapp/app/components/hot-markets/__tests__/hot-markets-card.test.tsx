@@ -232,6 +232,28 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     expect(captions[3]?.textContent).toMatch(/^Deposit APY · \$3,000(\.00)?$/)
   })
 
+  // Owner's rule: Earn's premium is shown like Borrow's. The rail read "USDG 2.78%" with no "+X%" while For you's
+  // card and the Earn list showed it: a Lend row's caption now carries it, green, beside its rate's label.
+  it("shows a Lend row's base APY with the green risk premium beside its label, the row's height unchanged", () => {
+    state.result = {
+      markets: [
+        { ...market("usdg", 2.78), name: "USDG", priceUsd: 1, premiumPct: 0.42 },
+        { ...market("usdc", 4.06), name: "USDC", priceUsd: 1 },
+      ],
+      loading: false,
+    }
+    render(<HotMarketsCard rowSize="large" />)
+    const [premiumRow, plainRow] = [...screen.getByTestId("hot-markets").querySelectorAll("a")]
+    expect(premiumRow?.querySelector("[data-hot-market-apy]")?.textContent).toBe("2.78%")
+    const premium = premiumRow?.querySelector("[data-hot-market-caption] [data-testid='risk-premium-label']")
+    expect(premium?.textContent).toBe("+0.42%")
+    expect(premium?.className).toContain("text-success")
+    expect(premiumRow?.querySelector("[data-hot-market-caption]")?.textContent).toMatch(/^Deposit APY\+0\.42% · \$1(\.00)?$/)
+    // One caption line, in the same fixed-height row as before.
+    expect(premiumRow?.getAttribute("class")).toContain("h-[72px]")
+    expect(plainRow?.querySelector("[data-testid='risk-premium-label']")).toBeNull()
+  })
+
   // V27: a flat section, its title in the rail's gray, with no card around it.
   // UX22 (Josue, 5 Dec): titled as For you is, in the foreground colour.
   it("is a flat section: a section title over its rows, with no card or border around it", () => {

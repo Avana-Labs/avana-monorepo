@@ -5,6 +5,7 @@ import { Component, useId, type ReactNode } from "react"
 import { CarouselArrowButtons, useOverflowCarousel } from "@/app/components/carousel-arrow-buttons"
 import { HERO_CHART_FILL_OPACITY, HERO_CHART_TONES } from "@/app/components/charts/hero-chart-style"
 import { TokenIcon } from "@/app/components/token-icon"
+import { riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatApy } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -197,6 +198,15 @@ function HotMarketRow({ market, size }: { market: HotMarket; size: RowSize }) {
   const change = market.changePct
   const up = (change ?? 0) >= 0
   const caption = hotMarketCaption(market)
+  const premium = riskPremiumLabel(market.premiumPct)
+  const figure =
+    caption?.kind === "price"
+      ? price(caption.usd)
+      : caption?.kind === "deposits"
+        ? market.product === "borrow"
+          ? `${t("Pledged")} ${compact(caption.usd)}`
+          : t("{amount} deposits").replace("{amount}", compact(caption.usd))
+        : null
   return (
     <Link
       href={market.href}
@@ -212,19 +222,16 @@ function HotMarketRow({ market, size }: { market: HotMarket; size: RowSize }) {
         </div>
         {/* What the rate is (a Loop's net APY, a pool's fee APR, Umbrella's reward APR, Earn's deposit APY), then the
             market's figure under its own name: a pool's TVL is what is pledged in it (R5#17, R3#9). */}
+        {/* An Earn row's base APY carries the green "+X%" borrowers' risk premiums add, beside its label as For you's
+            cards show it: one line, so the row keeps its height. */}
         <div className={cn("truncate", LIST_CAPTION_CLASS)} data-hot-market-caption={caption?.kind ?? "rate"}>
-          {[
-            t(HOT_MARKET_RATE_LABELS[market.product]),
-            caption?.kind === "price"
-              ? price(caption.usd)
-              : caption?.kind === "deposits"
-                ? market.product === "borrow"
-                  ? `${t("Pledged")} ${compact(caption.usd)}`
-                  : t("{amount} deposits").replace("{amount}", compact(caption.usd))
-                : null,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
+          {t(HOT_MARKET_RATE_LABELS[market.product])}
+          {premium ? (
+            <span className="ml-1.5 tabular-nums text-success" data-testid="risk-premium-label">
+              {premium}
+            </span>
+          ) : null}
+          {figure ? ` · ${figure}` : null}
         </div>
       </div>
       <span className="flex min-w-0 shrink-[1000] justify-end overflow-hidden" data-hot-market-trend-box="">
