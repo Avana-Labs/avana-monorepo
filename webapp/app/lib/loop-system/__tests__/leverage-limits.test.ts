@@ -9,6 +9,7 @@ import {
   isDeleverageCloseOnly,
   loopLeverage,
   loopQuotedLeverage,
+  loopSafeOpeningLeverage,
   maxLeverageAtHealthFactor,
   resolveDefaultLoopLeverage,
   resolveLoopMarketDisplayMaxLeverage,
@@ -115,5 +116,31 @@ describe("position leverage", () => {
     expect(maxLeverageAtHealthFactor(0.9, 1.05)).toBeCloseTo(7, 6)
     expect(maxLeverageAtHealthFactor(0.95, 0.9)).toBe(LOOP_ACTION_MAX_LEVERAGE)
     expect(maxLeverageAtHealthFactor(0, 1.05)).toBe(1)
+  })
+})
+
+// Josue, 23 Dec: the Loop page opened on a leverage its button marked "Risky" (Sandbox USDC/GHO at 5.00×).
+describe("loopSafeOpeningLeverage", () => {
+  it("is the highest leverage whose health factor stays over the Risky line, with room for the swaps", () => {
+    // LT 0.95, Risky under 1.2: 1.26 / (1.26 − 0.95) = 4.06×, floored to the ruler's step.
+    const safe = loopSafeOpeningLeverage({ collateralFactor: 0.93, liquidationThreshold: 0.95, minHealthFactor: 1.05 })
+    expect(safe).toBe(4.06)
+    // At that leverage the health factor clears 1.2: LT × L / (L − 1).
+    expect((0.95 * safe) / (safe - 1)).toBeGreaterThan(1.2)
+    // At 5×, the old opening, it did not.
+    expect((0.95 * 5) / 4).toBeLessThan(1.2)
+  })
+
+  it("uses the market's own minimum where it is over 1.2, and the collateral factor without a threshold", () => {
+    expect(loopSafeOpeningLeverage({ collateralFactor: 0.65, minHealthFactor: 1.5 })).toBe(
+      Number((Math.floor(((1.5 * 1.05) / (1.5 * 1.05 - 0.65)) * 100) / 100).toFixed(2)),
+    )
+  })
+
+  it("never goes under 1× nor over the ruler's ceiling", () => {
+    expect(loopSafeOpeningLeverage({ collateralFactor: 0, minHealthFactor: 1.05 })).toBe(1)
+    expect(loopSafeOpeningLeverage({ collateralFactor: 0.99, liquidationThreshold: 1.3, minHealthFactor: 1 })).toBe(
+      LOOP_ACTION_MAX_LEVERAGE,
+    )
   })
 })
