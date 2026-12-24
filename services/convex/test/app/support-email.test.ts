@@ -228,7 +228,10 @@ describe("weekly report", () => {
     const fetchMock = stubFetch()
     configureEmail()
     const t = harness()
-    await seedWeek(t, Date.now() - 1_000)
+    // Its own clock: the report's week ends when it runs, and a row stored in that same millisecond fell outside it.
+    vi.useFakeTimers({ toFake: ["Date"] })
+    await seedWeek(t, Date.now())
+    vi.setSystemTime(Date.now() + 1_000)
 
     const result = await t.action(internal.weeklyReport.sendWeeklyReport, {})
     expect(result).toEqual({ sent: true, id: "email_1" })
