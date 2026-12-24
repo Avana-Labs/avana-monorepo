@@ -5,13 +5,13 @@ import { createContext, useContext, useMemo, useRef, useState, type ReactNode } 
 import { HoverActionGroup, PhoneFigureMenu, ScrollableTable } from "@/app/components/market-table-primitives"
 import { formatHealthFactor, healthFactorToneClass } from "@/app/lib/data/borrow-domain"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { evenGapWidths, type EvenGapColumn } from "@/app/lib/ui/even-column-gaps"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
 import {
   TABLE_DASHBOARD_INDEX_PADDING,
   TABLE_PHONE_FIGURE_CELL,
   TABLE_PHONE_INDEX_CELL,
   TABLE_COLUMN_MIN_PX,
-  TABLE_FIGURE_PX,
   TABLE_ROW_HOVER_BG,
   TABLE_ROW_HOVER_RIGHT,
   tableStickyCell,
@@ -55,7 +55,7 @@ export const FULL_TABLE_ONLY = "max-xl:hidden"
 /** The # cells: on phones (C49) and from xl. */
 export const INDEX_CELL_SHOWN = cn("sm:max-xl:hidden", TABLE_PHONE_INDEX_CELL)
 /** The Asset header's rounded left end from sm to xl, where a # header before it is hidden. */
-export const NARROW_ASSET_HEADER = "sm:max-xl:rounded-l-lg"
+export const NARROW_ASSET_HEADER = "sm:max-xl:rounded-s-lg"
 
 /** A value column's header and body cells at the widths it shows: on phones only the column picked (`phoneIndex`). */
 export function columnCellClass(index: number, phoneIndex: number): string {
@@ -67,8 +67,8 @@ export function columnCellClass(index: number, phoneIndex: number): string {
 export function columnHeaderClass(columnCount: number, index: number, phoneIndex: number): string {
   return cn(
     columnCellClass(index, phoneIndex),
-    index === phoneIndex && "max-sm:rounded-r-lg",
-    index === columnCount - 1 && "sm:max-xl:rounded-r-lg",
+    index === phoneIndex && "max-sm:rounded-e-lg",
+    index === columnCount - 1 && "sm:max-xl:rounded-e-lg",
   )
 }
 
@@ -125,27 +125,32 @@ export const ACCOUNT_TABLE_REFERENCE_PX = 732
  */
 export const ACCOUNT_ACTION_PX = TABLE_COLUMN_MIN_PX.actionCompact
 
+/** The Asset column's content: a pair's icons and "WBTC / cbBTC" (a longer name ends in an ellipsis). */
+const ASSET_CONTENT_PX = 201
+/** Each value column's widest content, its padding included: "25.00K USDC", "4.80%", "+$17,482.96" over its P/L. */
+export const VALUE_CONTENT_PX: Partial<Record<TableColumnKind, number>> = { compact: 76, metric: 122, metricWide: 146 }
+
 /**
  * A Portfolio table's columns at the reference width (M1): the # (from xl), the Asset column, the value columns and the
- * row button's column. One even column system with the market lists (F17, `evenTableColumnLayout`): every value column
- * is one width (`TABLE_FIGURE_PX`, less where three or more would push Asset under its floor) and Asset takes the rest,
- * never under the numbered identity's 204px (a pair's name, "WBTC / cbBTC", whole on one line beside its pair icon).
+ * row button's column. One even column system with the market lists (F17, `evenGapWidths`): each value column takes its
+ * widest content (`VALUE_CONTENT_PX`) plus one equal share of the room, Asset the same after its name. The widths come
+ * from the columns alone, so the loading frame and the filled table hold the same positions.
  * The table never scrolls (narrowTableClass), so `minWidth` is the reference width.
  */
 export function accountTableLayout(valueKinds: readonly TableColumnKind[]): TableColumnLayout {
   const indexPx = TABLE_COLUMN_MIN_PX.indexCompact
-  const assetFloorPx = TABLE_COLUMN_MIN_PX.identityCompactIndexed
-  const count = valueKinds.length
-  const valuePx =
-    count > 0
-      ? Math.min(TABLE_FIGURE_PX, (ACCOUNT_TABLE_REFERENCE_PX - indexPx - assetFloorPx - ACCOUNT_ACTION_PX) / count)
-      : 0
-  const assetPx = count > 0 ? ACCOUNT_TABLE_REFERENCE_PX - indexPx - ACCOUNT_ACTION_PX - count * valuePx : assetFloorPx
-  const totalPx = indexPx + assetPx + count * valuePx + ACCOUNT_ACTION_PX
+  const sized: EvenGapColumn[] = [
+    { role: "fixed", width: indexPx },
+    { role: "identity", width: ASSET_CONTENT_PX },
+    ...valueKinds.map((kind): EvenGapColumn => ({ role: "figure", width: VALUE_CONTENT_PX[kind] ?? TABLE_COLUMN_MIN_PX[kind] })),
+    { role: "fixed", width: ACCOUNT_ACTION_PX },
+  ]
+  const widths = evenGapWidths(sized, ACCOUNT_TABLE_REFERENCE_PX, 0) ?? sized.map((column) => column.width)
+  const totalPx = widths.reduce((sum, px) => sum + px, 0)
   const layoutColumns: { kind: TableColumnKind; px: number }[] = [
-    { kind: "indexCompact", px: indexPx },
-    { kind: "identityCompactIndexed", px: assetPx },
-    ...valueKinds.map((kind) => ({ kind, px: valuePx })),
+    { kind: "indexCompact", px: widths[0] },
+    { kind: "identityCompactIndexed", px: widths[1] },
+    ...valueKinds.map((kind, index) => ({ kind, px: widths[2 + index] })),
     { kind: "actionCompact", px: ACCOUNT_ACTION_PX },
   ]
   return {
@@ -225,7 +230,11 @@ export function AccountTable({
     label: column.menuLabel ?? (typeof column.label === "string" ? column.label : column.id),
   }))
   return (
-    <ScrollableTable layout={layout} className={narrowTableClass(columns.length, phoneIndex)}>
+    // A tab's stacked tables with the same columns (Deposits over Available to deposit) line up under each other.
+    <ScrollableTable
+      layout={layout}
+      className={narrowTableClass(columns.length, phoneIndex)}
+    >
       <thead>
         <tr className={TABLE_HEADER_ROW_CLASS}>
           <th className={cn(TABLE_HEADER_CELL_CLASS, TABLE_DASHBOARD_INDEX_PADDING, INDEX_CELL_SHOWN)}>#</th>

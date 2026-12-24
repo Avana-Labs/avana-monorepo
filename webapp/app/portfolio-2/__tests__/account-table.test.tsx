@@ -6,10 +6,11 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({
 }))
 
 import { ActionIcon } from "@/app/components/action-icon"
-import { TABLE_FIGURE_PX, type TableColumnKind } from "@/app/lib/ui/table-row-hover"
+import { type TableColumnKind } from "@/app/lib/ui/table-row-hover"
 import {
   ACCOUNT_ACTION_PX,
   ACCOUNT_TABLE_REFERENCE_PX,
+  VALUE_CONTENT_PX,
   AccountAction,
   AccountFigure,
   AccountTable,
@@ -81,17 +82,14 @@ describe("Portfolio table columns at 1440 and 1280", () => {
     expect(classesOf(cell)).toEqual(expect.arrayContaining(["pl-0", "pr-5"]))
   })
 
-  it("gives every value column one width (F17, even columns), each keeping room for its figure", () => {
+  it("gives every value column its widest figure plus one same gap (F17, even spacing)", () => {
     for (const table of TABLES) {
       const layout = accountTableLayout(table.kinds)
-      const values = table.kinds.map((_, index) => pxAtMain(layout.widths[2 + index]))
-      const even = Math.min(TABLE_FIGURE_PX, (MAIN_COLUMN_PX - 48 - 204 - ACCOUNT_ACTION_PX) / table.kinds.length)
-      expect(values.reduce((sum, px) => sum + px, 0) + pxAtMain(layout.widths[1]), table.name).toBeCloseTo(MAIN_COLUMN_PX - 48 - ACCOUNT_ACTION_PX, 1)
-      table.kinds.forEach((kind, index) => {
-        expect(values[index], `${table.name} ${kind}`).toBeCloseTo(even, 1)
-        // A 15px figure ("$54,543.62", "12.34%") with the cell's 32px padding.
-        expect(values[index], `${table.name} ${kind}`).toBeGreaterThanOrEqual(90)
-      })
+      const gaps = table.kinds.map((kind, index) => pxAtMain(layout.widths[2 + index]) - VALUE_CONTENT_PX[kind]!)
+      for (const gap of gaps) {
+        expect(gap, table.name).toBeGreaterThan(0)
+        expect(gap, table.name).toBeCloseTo(gaps[0]!, 1)
+      }
     }
   })
 
@@ -246,7 +244,7 @@ describe("a Portfolio table on a phone", () => {
     const shown = (index: number) => !classesOf(cells[2 + index]).includes("max-sm:hidden")
     expect([0, 1, 2].map(shown)).toEqual([false, true, false])
     expect(classesOf(cells[3])).toContain("max-sm:text-right")
-    expect(classesOf(headers[3])).toContain("max-sm:rounded-r-lg")
+    expect(classesOf(headers[3])).toContain("max-sm:rounded-e-lg")
     // F30 (Josue, 23 Dec): a phone keeps the caption under its figure, as every width does: one line, cut, never hidden.
     const caption = classesOf(screen.getByText("$600 available"))
     expect(caption).toContain("truncate")

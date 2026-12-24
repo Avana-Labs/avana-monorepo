@@ -104,7 +104,7 @@ function formatNetApyPct(pct: number) {
 }
 
 function netApyToneClass(pct: number) {
-  return pct < 0 ? "text-danger" : "text-success"
+  return pct < 0 ? "text-danger" : "text-foreground"
 }
 
 export function LoopCollateralTable({

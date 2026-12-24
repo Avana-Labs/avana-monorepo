@@ -83,8 +83,8 @@ function repayHref(debt: DebtRowContext) {
  */
 function borrowColumns(t: (key: string) => string): LpTableColumn[] {
   return [
-    { id: "collateral", label: t("Collateral"), px: 150 },
-    { id: "debt", label: t("Debt"), px: 150 },
+    { id: "collateral", label: t("Collateral"), px: 144 },
+    { id: "debt", label: t("Debt"), px: 112 },
   ]
 }
 
@@ -311,7 +311,8 @@ function BorrowAccountRow({
     collateralUsd: block.collateralUsd,
     debtUsd: block.borrowedUsd,
     feeAprPct,
-    borrowAprPct,
+    // A year of interest at the APY the row quotes, as Loop reads it.
+    borrowAprPct: borrowRate?.apyPct ?? null,
     baseUsd: block.collateralUsd,
   })
   const visuals = pool.visuals.map(homeVisualToBorrowVisual)
@@ -367,7 +368,7 @@ function BorrowAccountRow({
     ? fillSentence(t("Each year you earn {earn} in fees and pay {pay} in interest: net {net} on your collateral."), {
         earn: <b className={EARN_CLASS}>{m(summary(cashflow.earnUsd))}</b>,
         pay: <b className={PAY_CLASS}>{m(summary(cashflow.payUsd))}</b>,
-        net: <b className={netClass(cashflow.netPct)}>{signedPct(cashflow.netPct)}</b>,
+        net: <b className={cn("font-medium", netClass(cashflow.netPct))}>{signedPct(cashflow.netPct)}</b>,
       })
     : fillSentence(t("Each year you earn {earn} in fees, with no interest to pay."), {
         earn: <b className={EARN_CLASS}>{m(summary(cashflow.earnUsd))}</b>,
@@ -415,7 +416,7 @@ function BorrowAccountRow({
                 ) : null}
               </LpCardCell>
               <LpCardCell label={t("Fee APY")}>
-                <span className="text-success">{signedPct(feeAprPct)}</span>
+                <span>{signedPct(feeAprPct)}</span>
               </LpCardCell>
               {/* The rate as the APY every other page quotes; the cash flow above stays on the APR it accrues at. As the
                   Loop tab's card and the Borrow review: the base APY, then the green "+X%" the market's risk premium
@@ -426,7 +427,7 @@ function BorrowAccountRow({
                 ) : (
                   <>
                     {hasDebt ? (
-                      <span className="text-orange-600 dark:text-orange-400">{`\u2212${formatApy(borrowRate.baseApyPct)}`}</span>
+                      <span>{`\u2212${formatApy(borrowRate.baseApyPct)}`}</span>
                     ) : (
                       // No debt: the rate a borrow would pay, greyed and unsigned.
                       <span className="text-muted-foreground">{formatApy(borrowRate.baseApyPct)}</span>

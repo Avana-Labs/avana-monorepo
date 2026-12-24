@@ -334,12 +334,12 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
 const COLLATERAL_LAYOUTS = fittedTableLayouts(
   {
     index: { kind: "index", phonePx: 28 },
-    asset: { kind: "identity" },
-    wallet: { kind: "rate", from: "xl" },
-    apr: { kind: "feeRate", phonePx: 116 },
-    pledged: { kind: "rate", from: "lg" },
-    ltv: { kind: "rate", from: "sm" },
-    utilization: { kind: "rate", from: "lg" },
+    asset: { kind: "identity", contentPx: 234 },
+    wallet: { kind: "rate", from: "xl", contentPx: 116 },
+    apr: { kind: "feeRate", phonePx: 116, contentPx: 82 },
+    pledged: { kind: "rate", from: "lg", contentPx: 110 },
+    ltv: { kind: "rate", from: "sm", contentPx: 82 },
+    utilization: { kind: "rate", from: "lg", contentPx: 104 },
     action: { kind: "actionMore", from: "md" },
   },
   // Wallet balance shows only to a connected wallet; a guest's table shares its room among the rest.

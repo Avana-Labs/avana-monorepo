@@ -404,7 +404,8 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
           marquee loop width (sequenceRef) is unaffected. */}
       <div
         ref={trackRef}
-        className={cn("flex w-max items-start", wholeCards ? "pl-0" : leadPadClassName)}
+        // The marquee's offsets run left to right, in an Arabic page too; the cards take their own direction back.
+        className={cn("flex w-max items-start [direction:ltr]", wholeCards ? "pl-0" : leadPadClassName)}
         // The layer stays promoted: dropping it on hover repainted the row (a flash).
         style={{ transform: "translate3d(0px, 0px, 0px)", willChange: "transform" }}
       >

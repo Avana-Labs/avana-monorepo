@@ -212,11 +212,11 @@ export function TopHoldersSection({
                   />
                 </th>
                 {/* sm and lg end the strip at the last column they show, Latest activity being hidden there. */}
-                <th className={cn("px-2", columns.amount.hide, !valueColumn && "sm:max-md:rounded-r-lg lg:max-xl:rounded-r-lg")}>
+                <th className={cn("px-2", columns.amount.hide, !valueColumn && "sm:max-md:rounded-e-lg lg:max-xl:rounded-e-lg")}>
                   {t(copy.amount)}
                 </th>
                 {valueColumn ? (
-                  <th className={cn("px-2", valueColumn.hide, "sm:max-md:rounded-r-lg lg:max-xl:rounded-r-lg")}>{t("Value")}</th>
+                  <th className={cn("px-2", valueColumn.hide, "sm:max-md:rounded-e-lg lg:max-xl:rounded-e-lg")}>{t("Value")}</th>
                 ) : null}
                 <th className={cn("pl-2 pr-4", columns.activity.hide)}>{t("Latest activity")}</th>
               </tr>
@@ -290,7 +290,7 @@ export function TopHoldersSection({
                         "overflow-hidden px-2",
                         columns.amount.hide,
                         !valueColumn &&
-                          "sm:max-md:group-hover:rounded-r-radius-lg lg:max-xl:group-hover:rounded-r-radius-lg",
+                          "sm:max-md:group-hover:rounded-e-radius-lg lg:max-xl:group-hover:rounded-e-radius-lg",
                       )}
                     >
                       {tokenPosition ?? usdPosition}
@@ -302,7 +302,7 @@ export function TopHoldersSection({
                           DETAIL_HOVER_CLASS,
                           "overflow-hidden px-2",
                           valueColumn.hide,
-                          "sm:max-md:group-hover:rounded-r-radius-lg lg:max-xl:group-hover:rounded-r-radius-lg",
+                          "sm:max-md:group-hover:rounded-e-radius-lg lg:max-xl:group-hover:rounded-e-radius-lg",
                         )}
                       >
                         <span className={DETAIL_FIGURE_MUTED_CLASS}>{compact(holder.valueUsd)}</span>

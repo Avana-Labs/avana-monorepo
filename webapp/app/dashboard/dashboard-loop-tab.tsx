@@ -11,7 +11,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { defaultLoopDebtMarket } from "@/app/lib/loop-system/data"
 import { loopNetApy } from "@/app/lib/loop-system/read-model"
 import type { LoopMarket, LoopPosition } from "@/app/lib/loop-system/types"
-import { isSandboxPage, useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
+import { useSandboxPage, useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useSandboxLoopAvailableBalances } from "@/app/lib/sandbox-mode/wallet-balances"
 import { SuppliesHealthFactorCard } from "./borrow-tab/supplies-table"
@@ -68,8 +68,8 @@ const NO_SANDBOX_BALANCES: never[] = []
 
 /** The Sandbox engine's Loop-available buckets; empty in the chain modes, which have none. */
 function useLoopAvailableBalances(walletId: string | null | undefined) {
-  // Both are fixed for the page's life (a mode switch navigates), so every render takes the same branch.
-  if (!hasConvexClient || !isSandboxPage()) return NO_SANDBOX_BALANCES
+  const sandbox = useSandboxPage()
+  if (!hasConvexClient || !sandbox) return NO_SANDBOX_BALANCES
   return useSandboxLoopAvailableBalances(walletId)
 }
 

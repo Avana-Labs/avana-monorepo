@@ -183,7 +183,7 @@ describe("DetailTransactionTable on phones and narrow columns (M23)", () => {
     expect(type!.children).toHaveLength(1)
     expect(typeHeader!.textContent).toBe("Type")
     expect(hiddenOf(phone!)).toEqual(["sm:hidden"])
-    expect(classesOf(phoneHeader)).toEqual(expect.arrayContaining(["sm:hidden", "max-sm:rounded-r-lg", "text-right"]))
+    expect(classesOf(phoneHeader)).toEqual(expect.arrayContaining(["sm:hidden", "max-sm:rounded-e-lg", "text-right"]))
 
     // The value first, right-aligned; the menu switches every row to the time, the amount or the wallet.
     expect(phone!.textContent).toBe("$1.20K")
@@ -223,7 +223,7 @@ describe("DetailTransactionTable on phones and narrow columns (M23)", () => {
     // md and xl: the table's own widths beside the 48px #.
     expect([time, type, forCol, usd, wallet].reduce((sum, col) => sum + widthOf(col!, ""), 0)).toBe(92)
     // At sm and lg the Time column starts the row (the # is hidden there).
-    expect(classesOf(headers[1])).toEqual(expect.arrayContaining(["sm:max-md:rounded-l-lg", "lg:max-xl:rounded-l-lg"]))
+    expect(classesOf(headers[1])).toEqual(expect.arrayContaining(["sm:max-md:rounded-s-lg", "lg:max-xl:rounded-s-lg"]))
   })
 
   it("keeps a pool's token columns from sm and its wallet where every column fits, under the value at sm and lg", () => {
@@ -267,7 +267,7 @@ describe("DetailTransactionTable on phones and narrow columns (M23)", () => {
     expect(classesOf(walletLine)).toEqual(expect.arrayContaining(["max-sm:hidden", "md:max-lg:hidden", "xl:hidden"]))
     expect(classesOf(headers[4]!.lastElementChild)).toEqual(["max-sm:hidden", "md:max-lg:hidden", "xl:hidden"])
     // USDT ends the row at sm and lg.
-    expect(classesOf(headers[6])).toEqual(expect.arrayContaining(["sm:max-md:rounded-r-lg", "lg:max-xl:rounded-r-lg"]))
+    expect(classesOf(headers[6])).toEqual(expect.arrayContaining(["sm:max-md:rounded-e-lg", "lg:max-xl:rounded-e-lg"]))
     // A phone's menu offers each leg by its token.
     const trigger = headers[3]!.querySelector("[data-testid=phone-figure-menu]")!
     openPickerMenu(trigger)

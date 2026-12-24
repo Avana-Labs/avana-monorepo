@@ -31,10 +31,12 @@ function columnsOf({ file, start, end }: (typeof TABLES)[string]): Record<string
     const kind = /kind: "(\w+)"/.exec(body)![1]
     const from = /from: "(\w+)"/.exec(body)?.[1]
     const phonePx = /phonePx: (\d+)/.exec(body)?.[1]
+    const contentPx = /contentPx: (\d+)/.exec(body)?.[1]
     columns[name] = {
       kind,
       ...(from ? { from } : {}),
       ...(phonePx ? { phonePx: Number(phonePx) } : {}),
+      ...(contentPx ? { contentPx: Number(contentPx) } : {}),
     } as TableColumnSpec
   }
   return columns
@@ -48,6 +50,16 @@ describe("market tables on desktop", () => {
       const layout = fittedTableLayout(columns)
       expect(layout.minWidth).toBeLessThanOrEqual(MARKET_TABLE_REFERENCE_PX)
       expect(layout.fit.minWidths.lg).toBeLessThanOrEqual(MARKET_TABLE_TIER_PX.lg)
+    })
+
+    // Measured from the page, the columns moved each time a number arrived (Josue, 24 Dec): they are known up front.
+    it(`${name} states each column's widest content, so its columns never move while it loads`, () => {
+      const columns = columnsOf(table)
+      const figures = Object.entries(columns).filter(([, column]) => !["index", "action", "actionMore"].includes(column.kind))
+      for (const [id, column] of figures) expect(column.contentPx, id).toBeGreaterThan(0)
+      const { widths } = fittedTableLayout(columns)
+      expect(widths.filter((width) => width === "auto")).toHaveLength(1)
+      expect(widths.every((width) => width === "auto" || /^[\d.]+(px|%)$/.test(width))).toBe(true)
     })
   }
 })

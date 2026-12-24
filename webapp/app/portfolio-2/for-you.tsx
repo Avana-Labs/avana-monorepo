@@ -521,7 +521,7 @@ function ForYouCardView({ card }: { card: ForYouCard }) {
   const reason: ReactNode = view.shortReason ? <FitText text={view.reason} short={view.shortReason} /> : view.reason
   const ariaLabel =
     card.kind === "offer"
-      ? `${view.action} ${view.name}, ${view.figure} ${view.label}`
+      ? `${view.action} ${view.name}, ${view.figure} ${view.label}${view.premium ? ` ${view.premium}` : ""}`
       : `${view.figure} ${view.name}, ${view.label}`
   return (
     <article className="h-full" data-product={view.topic}>
@@ -533,7 +533,7 @@ function ForYouCardView({ card }: { card: ForYouCard }) {
         <div className="mt-1.5 whitespace-nowrap text-[12px] leading-4 text-muted-foreground">
           {view.label}
           {view.premium ? (
-            <span className="ml-1.5 tabular-nums text-success" data-testid="risk-premium-label">
+            <span className="ms-1.5 tabular-nums text-success" data-testid="risk-premium-label">
               {view.premium}
             </span>
           ) : null}

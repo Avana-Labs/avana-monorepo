@@ -235,7 +235,7 @@ describe("Available to loop on a phone", () => {
     expect(rows[0]!.textContent).toContain("USDC / WETH")
     expect(rows[0]!.textContent).not.toContain("GHO")
     expect(rows[0]!.textContent).toContain("$13,022.00 available · at 5.10×")
-    expect(within(rows[0]!).getByText("+16.20%").className).toContain("text-success")
+    expect(within(rows[0]!).getByText("+16.20%").className).toContain("text-foreground")
     const loss = within(rows[1]!).getByText("−11.38%")
     expect(loss.className).toContain("rose")
     expect(loss.className).not.toContain("success")

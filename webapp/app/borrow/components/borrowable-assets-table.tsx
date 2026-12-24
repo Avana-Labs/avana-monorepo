@@ -122,7 +122,7 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
         className={cn(TABLE_CELL_SECONDARY_UNCOLORED, "ml-auto h-[14px] w-[72px] animate-pulse rounded-full bg-muted")}
       />
     ) : premiumLabel ? (
-      <div className={cn(TABLE_CELL_SECONDARY_UNCOLORED, "tabular-nums text-success")} data-testid="risk-premium-label">
+      <div className={cn(TABLE_CELL_SECONDARY_UNCOLORED, "tabular-nums text-success rtl:text-right")} data-testid="risk-premium-label">
         {premiumLabel}
       </div>
     ) : null
@@ -282,12 +282,12 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
 const LOAN_LAYOUTS = fittedTableLayouts(
   {
     index: { kind: "index", phonePx: 28 },
-    asset: { kind: "identityMarket" },
-    wallet: { kind: "metric", from: "xl" },
-    apr: { kind: "rate", phonePx: 116 },
-    borrows: { kind: "amount", from: "lg" },
-    utilization: { kind: "ring", from: "lg" },
-    available: { kind: "amount", from: "sm" },
+    asset: { kind: "identityMarket", contentPx: 191 },
+    wallet: { kind: "metric", from: "xl", contentPx: 116 },
+    apr: { kind: "rate", phonePx: 116, contentPx: 109 },
+    borrows: { kind: "amount", from: "lg", contentPx: 133 },
+    utilization: { kind: "ring", from: "lg", contentPx: 104 },
+    available: { kind: "amount", from: "sm", contentPx: 136 },
     action: { kind: "actionMore", from: "md" },
   },
   // Wallet balance shows only to a connected wallet; a guest's table shares its room among the rest.

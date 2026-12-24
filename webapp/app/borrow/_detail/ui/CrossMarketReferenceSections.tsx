@@ -120,7 +120,7 @@ export function AssetsYouCanBorrowSection({
               <tr className={TABLE_HEADER_ROW}>
                 <th className={cn(PHONE_INDEX_HEADER, INDEX_XL_ONLY)}>#</th>
                 <th
-                  className="px-2 text-left sm:max-xl:rounded-l-lg sm:max-xl:pl-4"
+                  className="px-2 text-left sm:max-xl:rounded-s-lg sm:max-xl:pl-4"
                   aria-sort={tableAriaSort(sortKey === "asset", sortDirection)}
                 >
                   <SortHeaderButton
@@ -171,7 +171,7 @@ export function AssetsYouCanBorrowSection({
                       className={cn(
                         DETAIL_CELL_CLASS,
                         DETAIL_HOVER_CLASS,
-                        "px-2 sm:max-xl:pl-4 sm:max-xl:group-hover:rounded-l-radius-lg",
+                        "px-2 sm:max-xl:pl-4 sm:max-xl:group-hover:rounded-s-radius-lg",
                       )}
                     >
                       {/* One line: the 20px icon, the name, then its ticker muted (flipping to the supply on hover). On a

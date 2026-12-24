@@ -680,11 +680,12 @@ export function RecentActivity({
                       />
                     )}
                     <div className="min-w-0">
-                      {/* The whole title, on a second line when it must: never cut. */}
+                      {/* One line, so the row is never more than two; the full title shows on hover and in the link's name. */}
                       <div
                         data-testid="activity-row-title"
+                        title={title}
                         className={cn(
-                          "text-pretty break-words text-foreground",
+                          "truncate text-foreground",
                           panel ? "text-[13px] leading-[18px]" : "text-[14px] leading-5",
                         )}
                       >

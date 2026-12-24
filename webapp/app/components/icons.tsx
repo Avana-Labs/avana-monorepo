@@ -91,6 +91,7 @@ import {
   Delete02Icon as _Trash,
   Alert02Icon as _AlertCircle,
 } from "@hugeicons/core-free-icons"
+import { cn } from "@/lib/utils"
 
 /**
  * Central icon module. Every app icon renders via Hugeicons; this re-exports them
@@ -102,14 +103,18 @@ export type IconComponent = ComponentType<IconProps>
 // Back-compat alias for the old lucide type name.
 export type LucideIcon = IconComponent
 
+/** Back, next and "opens" arrows point the other way in Arabic; `rtl:scale-x-100` keeps one that names a side. */
+const READING_ARROW = "rtl:-scale-x-100"
+
 // This factory only creates a component; PURE annotations let unused icons be removed per route.
-function makeIcon(icon: HugeiconsIconProps["icon"]): IconComponent {
-  function Icon({ size, strokeWidth, ...rest }: IconProps) {
+function makeIcon(icon: HugeiconsIconProps["icon"], ownClass?: string): IconComponent {
+  function Icon({ size, strokeWidth, className, ...rest }: IconProps) {
     return (
       <HugeiconsIcon
         icon={icon}
         size={size}
         strokeWidth={strokeWidth == null ? undefined : Number(strokeWidth)}
+        className={ownClass ? cn(ownClass, className) : className}
         {...rest}
       />
     )
@@ -119,8 +124,8 @@ function makeIcon(icon: HugeiconsIconProps["icon"]): IconComponent {
 
 export const AlertTriangle: IconComponent = /*#__PURE__*/ makeIcon(_AlertTriangle)
 export const ArrowDown: IconComponent = /*#__PURE__*/ makeIcon(_ArrowDown)
-export const ArrowLeft: IconComponent = /*#__PURE__*/ makeIcon(_ArrowLeft)
-export const ArrowRight: IconComponent = /*#__PURE__*/ makeIcon(_ArrowRight)
+export const ArrowLeft: IconComponent = /*#__PURE__*/ makeIcon(_ArrowLeft, READING_ARROW)
+export const ArrowRight: IconComponent = /*#__PURE__*/ makeIcon(_ArrowRight, READING_ARROW)
 export const ArrowShrink: IconComponent = /*#__PURE__*/ makeIcon(_ArrowShrink)
 export const ArrowUpRight: IconComponent = /*#__PURE__*/ makeIcon(_ArrowUpRight)
 /** Same diagonal as ArrowUpRight with a longer shaft — reads clearly at small sizes. */
@@ -133,8 +138,8 @@ export const BookOpen: IconComponent = /*#__PURE__*/ makeIcon(_BookOpen)
 export const Check: IconComponent = /*#__PURE__*/ makeIcon(_Check)
 export const CheckCircle2: IconComponent = /*#__PURE__*/ makeIcon(_CheckCircle)
 export const ChevronDown: IconComponent = /*#__PURE__*/ makeIcon(_ChevronDown)
-export const ChevronLeft: IconComponent = /*#__PURE__*/ makeIcon(_ChevronLeft)
-export const ChevronRight: IconComponent = /*#__PURE__*/ makeIcon(_ChevronRight)
+export const ChevronLeft: IconComponent = /*#__PURE__*/ makeIcon(_ChevronLeft, READING_ARROW)
+export const ChevronRight: IconComponent = /*#__PURE__*/ makeIcon(_ChevronRight, READING_ARROW)
 export const ChevronUp: IconComponent = /*#__PURE__*/ makeIcon(_ChevronUp)
 export const Circle: IconComponent = /*#__PURE__*/ makeIcon(_Circle)
 export const CircleArrowOutDownRight: IconComponent = /*#__PURE__*/ makeIcon(_CircleArrowOutDownRight)

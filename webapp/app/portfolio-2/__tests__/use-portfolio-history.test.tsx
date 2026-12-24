@@ -20,7 +20,7 @@ vi.mock("convex/react", () => ({
   useMutation: () => state.record,
 }))
 vi.mock("@/app/lib/convex/has-convex-client", () => ({ hasConvexClient: true }))
-vi.mock("@/app/lib/network-mode/client", () => ({ isSandboxPage: () => state.sandbox }))
+vi.mock("@/app/lib/network-mode/client", () => ({ useSandboxPage: () => state.sandbox }))
 vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({
   useBorrowSessionContextOptional: () => ({ positionsLoaded: state.loaded }),
   useLendSessionContextOptional: () => ({ positionsLoaded: state.loaded }),

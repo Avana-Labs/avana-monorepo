@@ -27,7 +27,7 @@ import {
   ExploreLoopsMarketsTable,
   LOOP_COLUMN_CLASS,
   LOOP_CATEGORY_OPTIONS,
-  LOOP_GUEST_COLUMN_CLASS,
+  loopColumnVars,
   loopMarketIdOf,
   loopRowFilterItem,
 } from "../explore-loops-markets-table"
@@ -163,54 +163,41 @@ describe("Loop markets table without a CF column", () => {
 // columns now share the room evenly and each row ends on its Loop button, as Lend's Deposit and Borrow's Pledge do.
 describe("Loop markets table columns and row action", () => {
   const renderTable = (rows: LoopMarketRow[]) => render(<ExploreLoopsMarketsTable rows={rows} pageSize={12} />)
-  /** A px width a column class sets from `lg` up (an `lg:w-[...]`), or 0 when the column shares the rest. */
-  const lgWidth = (className: string) => Number(/\blg:w-\[(\d+)px\]/.exec(className)?.[1] ?? 0)
-
   it("lays the columns out in order, the figures sharing the room evenly and the action last", () => {
     // No wallet here: the guest's columns, with no Your deposit column or header.
     const { container } = renderTable([row()])
     const cols = [...container.querySelectorAll("colgroup col")].map((col) => col.getAttribute("class") ?? "")
     expect(cols.slice(1)).toEqual([
-      LOOP_GUEST_COLUMN_CLASS.collateral,
-      LOOP_GUEST_COLUMN_CLASS.debt,
-      LOOP_GUEST_COLUMN_CLASS.leverage,
-      LOOP_GUEST_COLUMN_CLASS.netApy,
-      LOOP_GUEST_COLUMN_CLASS.utilization,
-      LOOP_GUEST_COLUMN_CLASS.action,
+      LOOP_COLUMN_CLASS.collateral,
+      LOOP_COLUMN_CLASS.debt,
+      LOOP_COLUMN_CLASS.leverage,
+      LOOP_COLUMN_CLASS.netApy,
+      LOOP_COLUMN_CLASS.utilization,
+      LOOP_COLUMN_CLASS.action,
     ])
     expect(container.querySelector("thead")!.textContent).not.toContain("Your deposit")
-    // F17 even columns: from lg Collateral takes the rest of the row (auto) and every figure column one px width, the
-    // same for all of them; with the index, the Loop button and Collateral's 180px floor they fit the row at lg (a 1000px
-    // table on a 1024 screen) and at xl (1120px), with and without Your deposit.
-    const px = (className: string, at: "lg" | "xl") => {
-      const xl = /\bxl:w-\[(\d+)px\]/.exec(className)?.[1]
-      const lg = /\blg:w-\[(\d+)px\]/.exec(className)?.[1]
-      return Number((at === "xl" ? (xl ?? lg) : lg) ?? 0)
-    }
+    // Collateral takes the rest of the row; every figure has a width of its own before its numbers arrive (24 Dec: the
+    // columns moved as the table filled), and the row fits at lg (983px) and xl (1120px), with and without Your deposit.
     expect(LOOP_COLUMN_CLASS.collateral).toContain("lg:w-auto")
-    const figures = (columns: Record<keyof typeof LOOP_COLUMN_CLASS, string>, deposit: boolean) => [
-      ...(deposit ? [columns.deposit] : []),
-      columns.debt,
-      columns.leverage,
-      columns.netApy,
-      columns.utilization,
-    ]
-    for (const data of [figures(LOOP_COLUMN_CLASS, true), figures(LOOP_GUEST_COLUMN_CLASS, false)]) {
-      for (const [at, table] of [["lg", 1000], ["xl", 1120]] as const) {
-        const widths = data.map((column) => px(column, at))
-        for (const width of widths) expect(width).toBeGreaterThan(0)
-        expect(new Set(widths).size).toBe(1)
-        const used = widths.reduce((sum, width) => sum + width, 0) + 48 + lgWidth(LOOP_COLUMN_CLASS.action) + 180
-        expect(used).toBeLessThanOrEqual(table)
+    for (const connected of [true, false]) {
+      const vars = Object.values(loopColumnVars(connected)) as Record<string, string>[]
+      const figures = vars.filter((style) => Object.keys(style).length > 0)
+      expect(figures).toHaveLength(connected ? 5 : 4)
+      for (const [name, row] of [["--loop-col-lg", 983], ["--loop-col-xl", 1120]] as const) {
+        const used = figures.reduce((sum, style) => sum + (Number.parseFloat(style[name]!) / 100) * row, 0)
+        expect(row - used - 48 - 150, `${name} ${connected}`).toBeGreaterThanOrEqual(180)
       }
     }
+    // The page's own columns carry them.
+    const styles = [...container.querySelectorAll("colgroup col")].map((col) => col.getAttribute("style") ?? "")
+    expect(styles.filter((style) => style.includes("--loop-col-xl"))).toHaveLength(4)
     // Utilization's column shows with its cells (md), so its ring never spills under the Loop button.
     expect(LOOP_COLUMN_CLASS.utilization).toMatch(/^hidden md:table-column\b/)
     // The action column, and its header, show from lg with the figure columns; the header row ends on it.
     expect(LOOP_COLUMN_CLASS.action).toMatch(/^hidden lg:table-column\b/)
     const lastHeader = container.querySelector("thead tr")!.lastElementChild!
     expect(lastHeader.getAttribute("class")).toContain("lg:table-cell")
-    expect(lastHeader.getAttribute("class")).toContain("rounded-r-lg")
+    expect(lastHeader.getAttribute("class")).toContain("rounded-e-lg")
     expect(lastHeader.textContent).toBe("Quick actions")
   })
 

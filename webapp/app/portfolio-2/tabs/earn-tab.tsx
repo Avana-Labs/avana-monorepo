@@ -117,7 +117,7 @@ export function EarnTab({
     <div className="space-y-8">
       <div className={TAB_STATS_GRID_CLASS}>
         <TabStat label={t("Total deposited")} value={m(summary(metrics.totalSuppliedUsd))} />
-        <TabStat label={t("Net APY")} value={formatApy(metrics.netApyPct)} tone="positive" />
+        <TabStat label={t("Net APY")} value={formatApy(metrics.netApyPct)} />
         <TabStat
           label={t("Interest earned")}
           // Right after a deposit nothing has accrued yet: $0.00, never a dash (Josue, 17 Dec).
@@ -140,7 +140,7 @@ export function EarnTab({
             )
           }
         />
-        <TabStat label={t("Next 30 days")} value={m(`+${summary(metrics.projectedEarnings30dUsd)}`)} tone="positive" />
+        <TabStat label={t("Next 30 days")} value={m(`+${summary(metrics.projectedEarnings30dUsd)}`)} />
       </div>
 
       <section>
@@ -253,7 +253,6 @@ export function EarnTab({
                     <AccountFigure
                       key="apy"
                       value={formatApy(rate.baseApyPct)}
-                      toneClassName="text-success"
                       caption={
                         <>
                           {depositPremium(rate.premiumApyPct)}

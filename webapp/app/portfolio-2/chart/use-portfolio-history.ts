@@ -9,7 +9,7 @@ import {
   useLoopSessionContextOptional,
 } from "@/app/lib/avana-session/avana-sessions-context"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
-import { isSandboxPage } from "@/app/lib/network-mode/client"
+import { useSandboxPage } from "@/app/lib/network-mode/client"
 import { useConvexProductWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
 import type { ComboSeries } from "./combo-chart-model"
 import {
@@ -294,7 +294,7 @@ export function usePortfolioHistory(
   /** False while any part of `figures` is still loading: nothing is recorded then, or the chart keeps a false point. */
   figuresSettled = true,
 ): PortfolioHistory {
-  return isSandboxPage()
+  return useSandboxPage()
     ? useSandboxHistory(walletId, figures, label, figuresSettled)
     : useChainHistory(walletId, figures, label, figuresSettled)
 }

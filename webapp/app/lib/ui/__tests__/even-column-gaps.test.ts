@@ -1,7 +1,6 @@
-// @vitest-environment jsdom
 import { describe, expect, it } from "vitest"
-import { evenGapWidths, type EvenGapColumn } from "../even-column-gaps"
-import { evenGapRole } from "@/app/components/market-table-primitives"
+import { evenGapColWidths, evenGapWidths, type EvenGapColumn } from "../even-column-gaps"
+import { evenGapRole } from "../table-row-hover"
 
 const gapsAfter = (columns: readonly EvenGapColumn[], widths: readonly number[]) =>
   columns.filter((column) => column.role !== "fixed").map((column) => widths[columns.indexOf(column)] - column.width)
@@ -56,84 +55,28 @@ describe("evenGapWidths (F17: even spacing between table columns)", () => {
   })
 })
 
-describe("useEvenColumnGaps on a table with no width", () => {
-  it("leaves its columns' own widths alone", async () => {
-    const { render } = await import("@testing-library/react")
-    const React = await import("react")
-    const { useEvenColumnGaps } = await import("../even-column-gaps")
-    function Table() {
-      const ref = React.useRef<HTMLTableElement | null>(null)
-      useEvenColumnGaps(ref, () => "figure")
-      return React.createElement(
-        "table",
-        { ref },
-        React.createElement("colgroup", null, React.createElement("col", { style: { width: "40%" } }), React.createElement("col", { style: { width: "60%" } })),
-        React.createElement("thead", null, React.createElement("tr", null, React.createElement("th", null, "A"), React.createElement("th", null, "B"))),
-      )
-    }
-    const previous = window.innerWidth
-    Object.defineProperty(window, "innerWidth", { configurable: true, value: 1440 })
-    const { container } = render(React.createElement(Table))
-    Object.defineProperty(window, "innerWidth", { configurable: true, value: previous })
-    expect([...container.querySelectorAll("col")].map((col) => (col as HTMLElement).style.width)).toEqual(["40%", "60%"])
-  })
-})
+// The columns were measured from the rendered text, so each number, font and row that arrived moved them (24 Dec).
+describe("evenGapColWidths (a table's columns, known before its rows)", () => {
+  const columns: EvenGapColumn[] = [
+    { role: "fixed", width: 44 },
+    { role: "identity", width: 234 },
+    { role: "figure", width: 116 },
+    { role: "figure", width: 82 },
+    { role: "fixed", width: 176 },
+  ]
 
-// 23 Dec QA: Earn's four group tables started APY at 681, 714, 674 and 689px at 1920: each table shared out its own
-// row's room by its own content. Tables of one group now lay out from the group's widest content per column.
-describe("useEvenColumnGaps with a group", () => {
-  async function renderTables(group: string | undefined) {
-    const { render } = await import("@testing-library/react")
-    const React = await import("react")
-    const { useEvenColumnGaps, EVEN_GAP_GROUP_ATTR } = await import("../even-column-gaps")
-    function Table({ widths }: { widths: [number, number] }) {
-      const ref = React.useRef<HTMLTableElement | null>(null)
-      useEvenColumnGaps(ref, (index) => (index === 0 ? "identity" : "figure"), [], group)
-      return React.createElement(
-        "table",
-        { ref, ...(group ? { [EVEN_GAP_GROUP_ATTR]: group } : {}) },
-        React.createElement("colgroup", null, React.createElement("col"), React.createElement("col")),
-        React.createElement(
-          "thead",
-          null,
-          React.createElement("tr", null, ...widths.map((w, i) => React.createElement("th", { key: i, "data-w": w }, "x"))),
-        ),
-      )
-    }
-    const rect = HTMLElement.prototype.getBoundingClientRect
-    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
-      const width = this.tagName === "TABLE" ? 1000 : Number(this.dataset.w ?? 0)
-      return { width, height: 0, top: 0, left: 0, right: width, bottom: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect
-    }
-    const previous = window.innerWidth
-    Object.defineProperty(window, "innerWidth", { configurable: true, value: 1920 })
-    try {
-      const { container } = render(
-        React.createElement(
-          "div",
-          null,
-          React.createElement(Table, { widths: [300, 100] }),
-          React.createElement(Table, { widths: [200, 150] }),
-        ),
-      )
-      return [...container.querySelectorAll("table")].map((table) =>
-        [...table.querySelectorAll("col")].map((col) => (col as HTMLElement).style.width),
-      )
-    } finally {
-      Object.defineProperty(window, "innerWidth", { configurable: true, value: previous })
-      HTMLElement.prototype.getBoundingClientRect = rect
-    }
-  }
-
-  it("each table alone sizes its columns by its own rows: the columns start at different x", async () => {
-    const [a, b] = await renderTables(undefined)
-    expect(a).not.toEqual(b)
+  it("keeps # and the buttons in px, the pair the rest, and every figure its content plus one same gap", () => {
+    const [index, pair, first, second, action] = evenGapColWidths(columns, 1120)
+    expect([index, pair, action]).toEqual(["44px", "auto", "176px"])
+    const px = (width: string) => (Number.parseFloat(width) / 100) * 1120
+    expect(px(first!) - 116).toBeCloseTo(px(second!) - 82, 1)
+    // The pair's own rest leaves it the same gap.
+    expect(1120 - 44 - 176 - px(first!) - px(second!) - 234).toBeCloseTo(px(first!) - 116, 1)
   })
 
-  it("tables of one group share one set of column widths, from the group's widest content", async () => {
-    const [a, b] = await renderTables("earn-assets")
-    expect(a).toEqual(b)
-    // Widest content 300 and 150; the 550px left shared out evenly.
-    expect(a).toEqual(["575px", "425px"])
+  it("never cuts a figure on a row too narrow for the gaps", () => {
+    const [, , first, second] = evenGapColWidths(columns, 600)
+    expect((Number.parseFloat(first!) / 100) * 600).toBeCloseTo(116, 1)
+    expect((Number.parseFloat(second!) / 100) * 600).toBeCloseTo(82, 1)
   })
 })

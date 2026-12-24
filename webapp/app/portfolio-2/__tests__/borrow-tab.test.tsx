@@ -215,9 +215,9 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(card).toHaveTextContent("Debt 48.8% of collateral")
     expect(card).toHaveTextContent("Borrow limit 70%")
     expect(card).toHaveTextContent("Liquidation at 80%")
-    // $18,240 × 10% = $1,824 earned, $8,900 × 5% = $445 paid: net 7.56% of the collateral.
+    // $18,240 × 10% = $1,824 earned, $8,900 × 5.13% (5% compounded, the APY shown) = $456.57 paid: net 7.50% of the collateral.
     expect(within(card).getByTestId("portfolio2-lp-summary").textContent).toBe(
-      "Each year you earn $1,824.00 in fees and pay $445.00 in interest: net +7.56% on your collateral.",
+      "Each year you earn $1,824.00 in fees and pay $456.57 in interest: net +7.50% on your collateral.",
     )
   })
 

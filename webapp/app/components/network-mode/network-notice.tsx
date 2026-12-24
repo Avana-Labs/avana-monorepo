@@ -98,7 +98,7 @@ export function NetworkNotice({
             >
               {/* Names the network the button opens, Ethereum Sepolia, by its short name. */}
               {t("Try the real testnet on {network}").replace("{network}", tryTestnetName() ?? "")}
-              <ArrowRight className="size-3.5 rtl:rotate-180" aria-hidden />
+              <ArrowRight className="size-3.5" aria-hidden />
             </button>
           ) : null}
         </div>
@@ -182,8 +182,8 @@ export function NetworkNoticeSlot({
   // Ask AI keeps its own full-height layout: the right panel's Environment section already names the network.
   if (isAskAIPath(pathname)) return walletNotice
   // Under the notice every page starts its first line at the same distance, Umbrella's (64px with the page's own top
-  // padding). Swap keeps its own layout, and Ask's chat fills the screen.
-  const spaced = networkNoticeText(shown, t) !== null && pathname !== "/swap" && !pathname.startsWith("/ask")
+  // padding). Ask's chat fills the screen.
+  const spaced = networkNoticeText(shown, t) !== null && !pathname.startsWith("/ask")
   // MB3: below md every page but Home opens 16px under the strip, which with the page's own 24px top padding puts each
   // first line at one height as a phone moves between pages, detail pages too (Josue, 23 Dec 2026: they sat 24px lower,
   // "everything's down"). Home keeps its 40px. From md every page keeps 64px.
@@ -209,7 +209,8 @@ export function NetworkNoticeSlot({
     >
       <div
         aria-hidden={dismissed || undefined}
-        className={cn("transition-[opacity,visibility] duration-300", dismissed && "invisible opacity-0")}
+        // From lg the header's own switch names the network, so the strip shows only below it (Josue, 24 Dec 2026).
+        className={cn("transition-[opacity,visibility] duration-300 lg:hidden", dismissed && "invisible opacity-0")}
       >
         <NetworkNotice mode={shown} onDismiss={dismissNetworkNotice} onTryTestnet={pending ? null : tryRealTestnet} />
       </div>

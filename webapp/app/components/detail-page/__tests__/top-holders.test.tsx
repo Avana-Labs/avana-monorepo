@@ -60,14 +60,14 @@ describe("TopHoldersSection on phones and narrow columns (M12)", () => {
     expect(classesOf(indexCell)).not.toContain("hidden")
     expect(holder!.textContent).toBe("0x0000…0001")
     // The phone figure column: phones only, right-aligned, ending the strip; the share first.
-    expect(classesOf(phoneHeader)).toEqual(expect.arrayContaining(["sm:hidden", "max-sm:rounded-r-lg", "text-right"]))
+    expect(classesOf(phoneHeader)).toEqual(expect.arrayContaining(["sm:hidden", "max-sm:rounded-e-lg", "text-right"]))
     expect(classesOf(phoneCell)).toEqual(expect.arrayContaining(["sm:hidden", "text-right"]))
     const trigger = phoneHeader!.querySelector("[data-testid=phone-figure-menu]")!
     expect(trigger.textContent).toBe("Share of collateral")
     expect(phoneCell!.textContent).toMatch(/^\d+\.\d{2}%$/)
     expect(share!.textContent).toContain(phoneCell!.textContent)
     for (const column of [shareHeader, amountHeader, share, amount]) expect(classesOf(column)).toContain("max-sm:hidden")
-    expect(classesOf(amountHeader)).toEqual(expect.arrayContaining(["sm:max-md:rounded-r-lg", "lg:max-xl:rounded-r-lg"]))
+    expect(classesOf(amountHeader)).toEqual(expect.arrayContaining(["sm:max-md:rounded-e-lg", "lg:max-xl:rounded-e-lg"]))
 
     // The menu lists the holder's figures; Value shows the position's value in every row.
     openPickerMenu(trigger)

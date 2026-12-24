@@ -65,7 +65,7 @@ describe("Governance Activity's rows", () => {
     const cells = Array.from(firstRow!.children)
     expect(classesOf(headers[0])).not.toContain("hidden")
     expect(classesOf(cells[0])).not.toContain("hidden")
-    expect(classesOf(headers[2])).toEqual(expect.arrayContaining(["sm:hidden", "max-sm:rounded-r-lg"]))
+    expect(classesOf(headers[2])).toEqual(expect.arrayContaining(["sm:hidden", "max-sm:rounded-e-lg"]))
     expect(classesOf(cells[2])).toContain("sm:hidden")
     for (const column of [headers[3], headers[4], cells[3], cells[4]]) {
       expect(classesOf(column)).toEqual(expect.arrayContaining(["hidden", "sm:table-cell"]))

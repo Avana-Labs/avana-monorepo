@@ -53,14 +53,14 @@ export function PoolsTable({
     )
   const columns: LpTableColumn[] = showBorrow
     ? [
-        { id: "ltv", label: t("Max LTV"), px: 80 },
-        { id: "value", label: t("Value"), px: 150 },
-        { id: "borrow", label: t("Can borrow"), px: 130 },
+        { id: "ltv", label: t("Max LTV"), px: 76 },
+        { id: "value", label: t("Value"), px: 110 },
+        { id: "borrow", label: t("Can borrow"), px: 104 },
       ]
     : [
-        { id: "ltv", label: t("Max LTV"), px: 80 },
-        { id: "premium", label: t("Risk premium"), px: 112 },
-        { id: "value", label: t("Value"), px: 150 },
+        { id: "ltv", label: t("Max LTV"), px: 76 },
+        { id: "premium", label: t("Risk premium"), px: 104 },
+        { id: "value", label: t("Value"), px: 110 },
       ]
   return (
     <LpTable columns={columns} assetLabel={t("Pool")} actionPx={LP_ACTION_PX.chip}>

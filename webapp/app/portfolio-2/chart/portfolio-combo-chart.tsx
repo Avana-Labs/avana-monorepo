@@ -236,28 +236,28 @@ export function PortfolioComboChart({
           ? layer(
               <>
                 <path d={model.net.area} fill={`url(#${gradientId})`} />
-                <path d={model.net.line} fill="none" stroke={netColor} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+                <path d={model.net.line} fill="none" stroke={netColor} strokeWidth={1.25} strokeLinejoin="round" strokeLinecap="round" />
               </>,
               "net",
             )
           : null}
         {visible.includes("healthFactor")
           ? layer(
-              <path d={model.health.line} fill="none" stroke={COMBO_LINE_COLORS.healthFactor} strokeWidth={1.5} strokeDasharray="5 4" />,
+              <path d={model.health.line} fill="none" stroke={COMBO_LINE_COLORS.healthFactor} strokeWidth={1} strokeDasharray="5 4" />,
               "hf",
             )
           : null}
         {visible.includes("supplied")
-          ? layer(<path d={model.supplied.line} fill="none" stroke={COMBO_LINE_COLORS.supplied} strokeWidth={1.5} />, "supplied")
+          ? layer(<path d={model.supplied.line} fill="none" stroke={COMBO_LINE_COLORS.supplied} strokeWidth={1} />, "supplied")
           : null}
         {visible.includes("borrowed")
-          ? layer(<path d={model.borrowed.line} fill="none" stroke={COMBO_LINE_COLORS.borrowed} strokeWidth={1.5} />, "borrowed")
+          ? layer(<path d={model.borrowed.line} fill="none" stroke={COMBO_LINE_COLORS.borrowed} strokeWidth={1} />, "borrowed")
           : null}
         {hoverX != null ? (
           <>
             <line x1={hoverX} x2={hoverX} y1={0} y2={plotHeight} stroke="hsl(var(--muted-foreground))" strokeOpacity={0.6} strokeDasharray="3 3" />
             {dots.map((dot) => (
-              <circle key={dot.id} cx={hoverX} cy={dot.y} r={3.5} fill={COMBO_LINE_COLORS[dot.id]} stroke="hsl(var(--background))" strokeWidth={1.5} />
+              <circle key={dot.id} cx={hoverX} cy={dot.y} r={3.5} fill={COMBO_LINE_COLORS[dot.id]} stroke="hsl(var(--background))" strokeWidth={1} />
             ))}
           </>
         ) : null}

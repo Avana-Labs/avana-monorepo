@@ -26,7 +26,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useTransactAccess } from "@/app/lib/transact-access"
 import { loopBorrowApyParts } from "@/app/lib/loop-system/detail"
 import { loopMarketHref } from "@/app/lib/loop-system/read-model"
-import { isSandboxPage, useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
+import { useSandboxPage, useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useSandboxLoopAvailableBalances } from "@/app/lib/sandbox-mode/wallet-balances"
 import { formatHealthFactor } from "@/app/lib/data/borrow-domain"
@@ -67,8 +67,8 @@ const NO_SANDBOX_BALANCES: never[] = []
 
 /** The Sandbox's Loop-available buckets; empty in the chain modes (as on the current Portfolio). */
 function useLoopAvailableBalances(walletId: string | null | undefined) {
-  // Fixed for the page's life (a mode switch navigates), so every render takes the same branch.
-  if (!hasConvexClient || !isSandboxPage()) return NO_SANDBOX_BALANCES
+  const sandbox = useSandboxPage()
+  if (!hasConvexClient || !sandbox) return NO_SANDBOX_BALANCES
   return useSandboxLoopAvailableBalances(walletId)
 }
 
@@ -106,9 +106,9 @@ export function usePortfolioLoops() {
  */
 function loopColumns(t: (key: string) => string): LpTableColumn[] {
   return [
-    { id: "collateral", label: t("Collateral"), px: 150 },
-    { id: "net", label: t("Net APY"), px: 112 },
-    { id: "health", label: t("Health"), px: 96, wideOnly: true },
+    { id: "collateral", label: t("Collateral"), px: 130 },
+    { id: "net", label: t("Net APY"), px: 76 },
+    { id: "health", label: t("Health"), px: 80, wideOnly: true },
   ]
 }
 
@@ -118,7 +118,7 @@ function loopColumns(t: (key: string) => string): LpTableColumn[] {
  */
 function availableColumns(t: (key: string) => string): LpTableColumn[] {
   return [
-    { id: "available", label: t("Available"), px: 150 },
+    { id: "available", label: t("Available"), px: 130 },
     { id: "leverage", label: t("Max leverage"), px: 108 },
     { id: "apr", label: t("Net APY"), px: 104 },
   ]
@@ -172,7 +172,7 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
         <TabStat
           label={t("Net APY")}
           value={totals.netApyPct != null ? formatApy(totals.netApyPct) : guest ? formatApy(0) : "—"}
-          tone={totals.netApyPct == null ? undefined : totals.netApyPct < 0 ? "negative" : "positive"}
+          tone={totals.netApyPct == null ? undefined : totals.netApyPct < 0 ? "negative" : undefined}
         />
         <TabStat label={t("Total collateral")} value={m(summary(totals.collateralUsd))} />
         <TabStat
@@ -459,11 +459,11 @@ function LoopAccountRow({ row, phone = false }: { row: DashboardLoopRow; phone?:
                 ) : null}
               </LpCardCell>
               <LpCardCell label={t("Fee APY")}>
-                <span className="text-success">{signedPct(feeAprPct)}</span>
+                <span>{signedPct(feeAprPct)}</span>
               </LpCardCell>
               {/* The loop's borrow cost is an APY (`LoopMarket.debt.borrowApy`): "Borrow APY" on every Loop surface. */}
               <LpCardCell label={t("Borrow APY")}>
-                <span className="text-orange-600 dark:text-orange-400">{`\u2212${formatApy(borrowRate.baseApy * 100)}`}</span>
+                <span>{`\u2212${formatApy(borrowRate.baseApy * 100)}`}</span>
                 {borrowRate.premiumLabel ? (
                   <span className="text-[13px] text-success" data-testid="risk-premium-label">
                     {borrowRate.premiumLabel}
@@ -484,7 +484,7 @@ function LoopAccountRow({ row, phone = false }: { row: DashboardLoopRow; phone?:
             {
               earn: <b className={EARN_CLASS}>{m(summary(cashflow.earnUsd))}</b>,
               pay: <b className={PAY_CLASS}>{m(summary(cashflow.payUsd))}</b>,
-              net: <b className={netClass(cashflow.netPct)}>{signedPct(cashflow.netPct)}</b>,
+              net: <b className={cn("font-medium", netClass(cashflow.netPct))}>{signedPct(cashflow.netPct)}</b>,
             },
           )}
         />

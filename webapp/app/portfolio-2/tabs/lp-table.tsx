@@ -20,7 +20,7 @@ import {
   TABLE_ROW_CLASS,
 } from "@/app/lib/ui/type-scale"
 import { TABLE_BASE, TABLE_FIXED, TABLE_ROW_HOVER_BG } from "@/app/lib/ui/table-row-hover"
-import { useEvenColumnGaps, type EvenGapRole } from "@/app/lib/ui/even-column-gaps"
+import { evenGapColWidths, type EvenGapColumn } from "@/app/lib/ui/even-column-gaps"
 import { cn } from "@/lib/utils"
 import { usageLevel, type LpAccountFigures, type UsageLevel } from "../lp-account-model"
 import { BAND_FILL, HealthChip, StatusPill, VenueIcon } from "./group-primitives"
@@ -41,7 +41,7 @@ import { BAND_FILL, HealthChip, StatusPill, VenueIcon } from "./group-primitives
 const LpExpandAllContext = createContext<{ open: boolean; version: number } | null>(null)
 
 /**
- * A value column: its header and its width (px, padding included) from md. `wideOnly` columns give way between lg and
+ * A value column: its header and its widest content (px, padding included), which the table spaces out evenly from md. `wideOnly` columns give way between lg and
  * xl, where the rail beside the table leaves the Asset column too little room for a fourth figure.
  */
 export type LpTableColumn = { id: string; label: ReactNode; px: number; wideOnly?: boolean }
@@ -62,10 +62,28 @@ const VALUE_CELL_PADDING = "px-3 py-2"
 const ASSET_CELL_PADDING = "py-2 pl-4 pr-3"
 const ACTION_CELL_PADDING = "py-2 pl-0 pr-4"
 
-/** An LP table's columns in `useEvenColumnGaps`: the pair and its figures share the gaps, the row buttons keep theirs. */
-function lpColumnRole(index: number, count: number): EvenGapRole {
-  if (index === count - 1) return "fixed"
-  return index === 0 ? "identity" : "figure"
+/** The longest real pair beside its icons ("WETH / WBTC / USDC"), its padding included. */
+const LP_ASSET_PX = 224
+/** The page's main column from xl, and at 1024 beside the rail. */
+const LP_ROW_PX = { full: 732, lg: 595 } as const
+
+/**
+ * The value columns' widths with even gaps (F17), known before the rows are: the pair and its figures share the room,
+ * the row buttons keep theirs. The tab's stacked tables (one per Spoke) have the same columns, so they line up.
+ */
+export function lpColumnWidths(columns: readonly LpTableColumn[], actionPx: number): { base: string; lg: string }[] {
+  const widthsAt = (shown: readonly LpTableColumn[], rowPx: number) => {
+    const sized: EvenGapColumn[] = [
+      { role: "identity", width: LP_ASSET_PX },
+      ...shown.map((column): EvenGapColumn => ({ role: "figure", width: column.px })),
+      { role: "fixed", width: actionPx },
+    ]
+    return evenGapColWidths(sized, rowPx)
+  }
+  const kept = columns.filter((column) => !column.wideOnly)
+  const base = widthsAt(columns, LP_ROW_PX.full)
+  const lg = widthsAt(kept, LP_ROW_PX.lg)
+  return columns.map((column, index) => ({ base: base[index + 1], lg: lg[kept.indexOf(column) + 1] }))
 }
 
 /**
@@ -88,17 +106,19 @@ export function LpTable({
 }) {
   const { t } = useTranslation()
   const [expandAll, setExpandAll] = useState({ open: false, version: 0 })
-  const tableRef = useRef<HTMLTableElement | null>(null)
-  // Even gaps from lg (F17): each column at its widest figure plus an equal share of the rest; no figure is cut.
-  useEvenColumnGaps(tableRef, lpColumnRole, [columns.length, actionPx])
+  const widths = lpColumnWidths(columns, actionPx)
   return (
     <LpExpandAllContext.Provider value={expandAll}>
     <LpColumnsContext.Provider value={columns}>
-    <table ref={tableRef} className={cn(TABLE_FIXED, TABLE_BASE, "max-md:block")} data-testid="portfolio2-lp-table">
+    <table className={cn(TABLE_FIXED, TABLE_BASE, "max-md:block")} data-testid="portfolio2-lp-table">
       <colgroup className="max-md:hidden">
         <col />
-        {columns.map((column) => (
-          <col key={column.id} style={{ width: column.px }} className={cn(column.wideOnly && WIDE_ONLY_CLASS)} />
+        {columns.map((column, index) => (
+          <col
+            key={column.id}
+            style={{ "--lp-col": widths[index].base, "--lp-col-lg": widths[index].lg } as CSSProperties}
+            className={cn("w-[var(--lp-col)] lg:max-xl:w-[var(--lp-col-lg)]", column.wideOnly && WIDE_ONLY_CLASS)}
+          />
         ))}
         <col style={{ width: actionPx }} />
       </colgroup>
@@ -445,11 +465,11 @@ export function fillSentence(template: string, parts: Readonly<Record<string, Re
   })
 }
 
-/** The summary's colours: what the fees earn green, what the interest costs orange, the net green or red. */
-export const EARN_CLASS = "font-medium text-success"
-export const PAY_CLASS = "font-medium text-orange-600 dark:text-orange-400"
+/** The summary's figures: black, and red only for a net that loses money. */
+export const EARN_CLASS = "font-medium text-foreground"
+export const PAY_CLASS = "font-medium text-foreground"
 export const netClass = (netPct: number | null) =>
-  cn("font-medium", netPct != null && netPct < 0 ? "text-rose-600 dark:text-rose-400" : "text-success")
+  netPct != null && netPct < 0 ? "text-rose-600 dark:text-rose-400" : "text-foreground"
 
 /** A signed percentage with a true minus ("+1.32%", "−0.84%"). */
 export function signedPct(value: number | null): string {
