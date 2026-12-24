@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { earnApyFigures } from "@/app/lib/lend-system/earn-apy"
 import { marketRowsForOlderBackend, sandboxMarketRows, sandboxMarketRowsFor } from "../sandbox-market-rows"
 import { buildFinancialCard, marketIcons } from "../ask-ai-page-client"
-import { SANDBOX_SNAPSHOT_LIMITS, assertSandboxSnapshotBounds, type SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
+import { SANDBOX_SNAPSHOT_LIMITS, assertSandboxSnapshotBounds, pageMarketsAnswer, type SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
 
 const LIST = [
   { scope: "pool", slug: "p1", symbol: "WETH/USDC", spokeId: "uni-v3-bluechip", venueLabel: "Uniswap v3 Blue-Chip LPs" },
@@ -51,6 +51,24 @@ describe("the Sandbox markets Ask AI is sent", () => {
     expect(loop?.slug).toMatch(/--gho$/)
     const shot = { markets: rows } as unknown as SandboxSnapshot
     expect(() => assertSandboxSnapshotBounds(shot)).not.toThrow()
+  })
+
+  it("finds the LP a question names in either token order, ETH as WETH, ahead of other pairs of those tokens", async () => {
+    for (const prompt of ["max USDC against my cbBTC/WETH LP", "max USDC against my ETH/cbBTC LP"]) {
+      const rows = await sandboxMarketRows(prompt)
+      expect(rows.length).toBeGreaterThan(0)
+      expect(new Set(rows.map((row) => row.collateral))).toEqual(new Set(["cbBTC / WETH", "WETH / cbBTC"]))
+      expect(rows.every((row) => row.name === "USDC" && row.borrowApyPct! > 0)).toBe(true)
+    }
+    const staked = await sandboxMarketRows("borrow against my weETH/ETH LP")
+    expect(staked[0]!.collateral).toBe("weETH / WETH")
+  })
+
+  it("leaves the list totals and Spoke LPs out for an older backend", () => {
+    const [row] = marketRowsForOlderBackend([
+      { kind: "earn", name: "USDC", slug: "usdc", supplyApyPct: 3, listCount: 16, listSuppliedUsd: 1, listBorrowedUsd: 1, collaterals: ["WETH / cbBTC"] },
+    ])
+    expect(row).toEqual({ kind: "earn", name: "USDC", slug: "usdc", supplyApyPct: 3 })
   })
 
   it("sends the USDC Earn row at the APY the Earn page shows (23 Dec QA: 'I don't have the USDC supply APY')", async () => {
@@ -161,6 +179,16 @@ describe("the Sandbox markets Ask AI is sent", () => {
     // Two tokens on their own still get their Spokes.
     const spokes = await sandboxMarketRows(`What are the ${a} and ${b} borrow rates?`)
     expect(spokes.some((row) => row.kind === "borrow" && !row.collateral)).toBe(true)
+  })
+
+  it("keeps a token's Earn row, and the pledged total, when one question asks of a deposit and a pool", async () => {
+    const question = "GHO deposit APY and total GHO deposited? And for the GHO / USDC collateral market: total pledged and max LTV?"
+    const rows = await sandboxMarketRows(question)
+    expect(rows.some((row) => row.kind === "earn" && row.name === "GHO")).toBe(true)
+    expect(rows.find((row) => row.collateral)?.pledgedUsd).toBeGreaterThan(0)
+    const answer = pageMarketsAnswer(rows, question)
+    expect(answer.markets.some((row) => row.kind === "earn" && row.symbol === "GHO")).toBe(true)
+    expect(answer.markets.some((row) => "pledgedUsd" in row)).toBe(true)
   })
 
   it("sends a backend from before the Loop figures the rows it takes", () => {

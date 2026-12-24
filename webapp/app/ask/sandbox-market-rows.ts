@@ -1,13 +1,14 @@
 import { earnApyFigures } from "@/app/lib/lend-system/earn-apy"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
-import { borrowApyFigures, borrowSpokeName } from "@/app/lib/borrow-market-rows"
+import { borrowApyFigures, borrowSpokeName, formatBorrowPairLabel } from "@/app/lib/borrow-market-rows"
 import { loopBorrowApyParts } from "@/app/lib/loop-system/detail"
 import { loopOpeningLeverage } from "@/app/lib/loop-system/leverage-limits"
 import { emptyBorrowSystemState, mergeConvexMarketSnapshots, type ConvexMarketSnapshot } from "@/app/lib/borrow-system/market-hydration"
 import { selectBorrowableAssets } from "@/app/lib/borrow-system/selectors"
 import { loopMarketsFromRows, type ServerLoopMarketRow } from "@/app/lib/loop-system/data"
 import { withDebtReserveFixture, withLendFixture } from "@/app/lib/market-fixtures"
-import { SANDBOX_SNAPSHOT_LIMITS, type SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
+import { BORROW_WORDS, DEPOSIT_WORDS, RATE_WORDS } from "@/convex/lib/askAI/moneyWords"
+import { SANDBOX_SNAPSHOT_LIMITS, asksDepositRate, type SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
 
 /** One Sandbox market as Ask AI is sent it: a Borrow Spoke's asset, an Earn Hub asset or a Loop market. */
 export type SandboxMarketRow = NonNullable<SandboxSnapshot["markets"]>[number]
@@ -26,6 +27,8 @@ type ListRow = {
   supplyApyPct?: number
   riskPremiumApyPct?: number
   suppliedUsd?: number
+  /** A pool: the LP pledged in it. */
+  tvlUsd?: number
   borrowedUsd?: number
   availableUsd?: number
   utilizationPct?: number
@@ -35,7 +38,7 @@ type ListRow = {
 }
 
 /** The Loop Spoke each Loop tab borrows through (the Sandbox ledger's names). */
-const LOOP_SPOKES: Record<string, string> = {
+export const LOOP_SPOKES: Record<string, string> = {
   stable: "Uniswap v4 Loop Stable",
   "blue-chip": "Uniswap v4 Loop Blue-Chip",
   smart: "Uniswap v4 Loop Smart",
@@ -98,14 +101,19 @@ const COLLATERAL_ROWS_MAX = 12
  * collateral) and the market's Max LTV and liquidation threshold. The data had none of these (23 Dec deep dive).
  * Only the assets the question names, else every asset the market lends, at most `COLLATERAL_ROWS_MAX` rows.
  */
-function collateralRowsFor(list: readonly ListRow[], words: ReadonlySet<string>, spokeNames: ReadonlyMap<string, string>): SandboxMarketRow[] {
-  const pools = list
+function collateralRowsFor(prompt: string, list: readonly ListRow[], words: ReadonlySet<string>, spokeNames: ReadonlyMap<string, string>): SandboxMarketRow[] {
+  const matching = list
     .filter((row) => row.scope === "pool" && row.slug && (row.name ?? row.symbol))
     .filter((row) => {
       const tokens = symbolsOf(collateralName(row))
       return tokens.length >= 2 && tokens.every((token) => score([token], words) > 0)
     })
-    .slice(0, COLLATERAL_POOLS_MAX)
+  // The pair as the question writes it, in either order and ETH as WETH; else the pools of exactly the tokens it names;
+  // else their families. "USDC against my cbBTC/WETH LP" listed WETH/USDC and WBTC pools first, and WETH/cbBTC was cut.
+  const written = matching.filter((row) => namesPair(prompt.toLowerCase(), collateralName(row)))
+  const plainWords = new Set([...words].map(plainToken))
+  const exact = matching.filter((row) => symbolsOf(collateralName(row)).every((token) => plainWords.has(plainToken(token))))
+  const pools = (written.length ? written : exact.length ? exact : matching).slice(0, COLLATERAL_POOLS_MAX)
   if (!pools.length) return []
   const state = mergeConvexMarketSnapshots(emptyBorrowSystemState(LIST_WALLET, 0), list as unknown as ConvexMarketSnapshot[])
   const pairTokens = new Set(pools.flatMap((pool) => symbolsOf(collateralName(pool))))
@@ -131,6 +139,7 @@ function collateralRowsFor(list: readonly ListRow[], words: ReadonlySet<string>,
           riskPremiumPct: premium >= 0.005 ? premium : undefined,
           maxLtvPct: num(pool.maxLtvPct),
           liquidationThresholdPct: num(pool.liquidationThresholdPct ?? pool.maxLtvPct),
+          pledgedUsd: num(pool.tvlUsd),
         }),
       })
     }
@@ -145,8 +154,49 @@ function shownDebtFigures(row: ListRow): Pick<ListRow, "suppliedUsd" | "availabl
   return { suppliedUsd: shown.suppliedUsd, availableUsd: shown.availableUsd, utilizationPct: shown.utilizationPct }
 }
 
-/** A collateral market's pair, as the Borrow list names it ("cbBTC/WETH", never "cbBTC/WETH LP"). */
-const collateralName = (row: ListRow) => (row.name ?? row.symbol ?? "").replace(/\s+LPs?$/i, "").trim()
+/** A collateral market's pair, as the Borrow list names it ("cbBTC / WETH", ETH as WETH, never "cbBTC/WETH LP"). */
+const collateralName = (row: ListRow) => formatBorrowPairLabel({ name: (row.name ?? row.symbol ?? "").replace(/\s+LPs?$/i, "").trim() })
+
+/** ETH and WETH, BTC and WBTC are one token in a pair's name. */
+const plainToken = (token: string) => token.toLowerCase().replace(/^w(eth|btc)$/, "$1")
+
+/** Words that ask about what is pledged, in the app's languages. */
+const COLLATERAL_WORDS =
+  /\b(?:lps?|collateral\w*|pledg\w*|ltv)\b|(?<!\p{L})(?:garant\p{L}*|colat\p{L}*|collat\p{L}*|sicherheit\p{L}*|onderpand|teminat\p{L}*|jaminan|agunan|залог\p{L}*|ضمان\p{L}*|जमानत)(?!\p{L})|抵押|担保|擔保|담보/iu
+
+/** The LPs each Spoke accepts, with their Max LTV as the Borrow list writes it ("WETH / cbBTC (Max LTV 77.5%)"). */
+function collateralsBySpoke(list: readonly ListRow[]): Map<string, string[]> {
+  const spokes = new Map<string, Set<string>>()
+  for (const row of list) {
+    if (row.scope !== "pool" || !row.spokeId || !(row.name ?? row.symbol)) continue
+    const ltv = num(row.maxLtvPct)
+    const names = spokes.get(row.spokeId) ?? new Set<string>()
+    names.add(text(`${collateralName(row)}${ltv ? ` (Max LTV ${Math.round(ltv * 10) / 10}%)` : ""}`))
+    spokes.set(row.spokeId, names)
+  }
+  return new Map([...spokes].map(([id, names]) => [id, [...names].slice(0, SANDBOX_SNAPSHOT_LIMITS.rows)]))
+}
+
+/** The Earn list's count and totals on each Earn row, over every market whatever rows are sent. */
+function withListTotals(rows: readonly SandboxMarketRow[]): SandboxMarketRow[] {
+  const earn = rows.filter((row) => row.kind === "earn")
+  // A market with no figure leaves the sum short of the page's: no total then.
+  const total = (key: "suppliedUsd" | "borrowedUsd") =>
+    earn.length && earn.every((row) => row[key] !== undefined) ? earn.reduce((sum, row) => sum + row[key]!, 0) : undefined
+  const totals = { listCount: earn.length, ...optional({ listSuppliedUsd: total("suppliedUsd"), listBorrowedUsd: total("borrowedUsd") }) }
+  return rows.map((row) => (row.kind === "earn" ? { ...row, ...totals } : row))
+}
+
+/** A loop's borrow cost as the Loop page shows it: the base APY and the "+X%" its risk premium adds. */
+export function loopBorrowRate(debt: Pick<LoopMarket["debt"], "borrowApy" | "riskPremiumBps">): { borrowApyPct?: number; riskPremiumPct?: number } {
+  const { baseApy, premiumLabel } = loopBorrowApyParts(debt.borrowApy, debt.riskPremiumBps)
+  const borrowApyPct = pct(baseApy)
+  const totalPct = pct(debt.borrowApy)
+  return optional({
+    borrowApyPct,
+    riskPremiumPct: premiumLabel && borrowApyPct !== undefined && totalPct !== undefined ? Math.round((totalPct - borrowApyPct) * 100) / 100 : undefined,
+  })
+}
 
 /**
  * The Sandbox markets a question goes with, at most the snapshot's row limit: the rows whose tokens it names first
@@ -170,7 +220,8 @@ export function sandboxMarketRowsFor(
     if (row.scope === "pool" && row.spokeId && name && !spokeNames.has(row.spokeId))
       spokeNames.set(row.spokeId, name.replace(/\s+LPs?$/i, "").trim())
   }
-  const rows: SandboxMarketRow[] = []
+  let rows: SandboxMarketRow[] = []
+  const lpsBySpoke = COLLATERAL_WORDS.test(prompt) ? collateralsBySpoke(list) : null
   const rates = list.some((row) => row.scope === "asset") ? borrowListRates(list) : new Map<string, never>()
   for (let row of list) {
     if (!row.slug || !row.symbol) continue
@@ -188,6 +239,7 @@ export function sandboxMarketRowsFor(
         name: text(symbol),
         slug: text(slug),
         ...(spoke ? { spoke: text(spoke) } : {}),
+        ...(row.spokeId && lpsBySpoke?.get(row.spokeId)?.length ? { collaterals: lpsBySpoke.get(row.spokeId)! } : {}),
         ...optional({
           borrowApyPct: num(rate?.apyPct),
           // Hidden below +0.01%, as the Borrow list's green "+X%" is (`riskPremiumLabel`).
@@ -209,13 +261,7 @@ export function sandboxMarketRowsFor(
     const spokeLine = loopSpokes?.get(market.poolSlug)
     // The Loop page's Borrow APY: the base rate and the green "+X%" this market's risk premium adds (`loopBorrowApyParts`),
     // never the total in one figure (23 Dec deep dive: Ask AI said 6.32% where the Loop page read 5.02% +1.30%).
-    const borrowRate = loopBorrowApyParts(market.debt.borrowApy, market.debt.riskPremiumBps)
-    const baseApyPct = pct(borrowRate.baseApy)
-    const totalApyPct = pct(market.debt.borrowApy)
-    const loopPremiumPct =
-      borrowRate.premiumLabel && baseApyPct !== undefined && totalApyPct !== undefined
-        ? Math.round((totalApyPct - baseApyPct) * 100) / 100
-        : undefined
+    const borrowRate = loopBorrowRate(market.debt)
     rows.push({
       kind: "loop",
       name: text(market.pairLabel),
@@ -228,8 +274,7 @@ export function sandboxMarketRowsFor(
         openingLeverage: num(loopOpeningLeverage(market)),
         debtPriceUsd: num(market.debt.priceUsd),
         // A Loop quotes its borrow cost as an APY (loop-markets.ts converts the Spoke's APR), so it is sent as one.
-        borrowApyPct: baseApyPct,
-        riskPremiumPct: loopPremiumPct,
+        ...borrowRate,
         // What the Loop page shows: this market's own borrowed, of its Loop Spoke's draw cap.
         borrowedUsd: num(spokeLine?.loopBorrowedUsd),
         drawCapUsd: num(spokeLine?.drawCapUsd),
@@ -244,23 +289,25 @@ export function sandboxMarketRowsFor(
       }),
     })
   }
+  rows = withListTotals(rows)
   const words = new Set(prompt.toLowerCase().split(/[^a-z0-9.]+/).filter(Boolean))
   // A question about borrowing against a named LP leads with that LP's own rates.
-  const collateral = collateralRowsFor(list, words, spokeNames)
+  const collateral = collateralRowsFor(prompt, list, words, spokeNames)
   // Within a kind, the best rate first (the lowest borrow APY, the highest supply APY, the highest Loop net APY); the
   // server ranks kinds itself.
   const KIND_ORDER = { borrow: 0, earn: 1, loop: 2 } as const
   const rate = (row: SandboxMarketRow) =>
-    row.kind === "earn" ? -(row.supplyApyPct ?? 0) : row.kind === "loop" ? -(row.netApyPct ?? -Infinity) : (row.borrowApyPct ?? row.borrowAprPct ?? Infinity)
+    // An Earn market pays its base APY and its premium: "best deposit APY" named USDC at 2.42% + 0.55% over 2.41% + 0.98%.
+    row.kind === "earn" ? -((row.supplyApyPct ?? 0) + (row.riskPremiumPct ?? 0)) : row.kind === "loop" ? -(row.netApyPct ?? -Infinity) : (row.borrowApyPct ?? row.borrowAprPct ?? Infinity)
   const best = (a: SandboxMarketRow, b: SandboxMarketRow) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || rate(a) - rate(b)
   // The kind the question asks about leads: "the Earn APY of USDC, WETH and GHO" sent 34 Spokes and lost WETH's Earn
   // row (ETH on Earn) under the 40-row cut (23 Dec review).
   const asked = prompt.toLowerCase()
   const wanted: SandboxMarketRow["kind"] | null = /\b(?:loops?|looping|leverage)\b/.test(asked)
     ? "loop"
-    : /\b(?:borrow\w*|debt|loans?|spokes?)\b/.test(asked)
+    : /\b(?:borrow\w*|debt|loans?|spokes?)\b/.test(asked) || BORROW_WORDS.test(asked)
       ? "borrow"
-      : /\b(?:earn\w*|yields?|supply|supplying|deposit\w*|lend\w*)\b/.test(asked)
+      : /\b(?:earn\w*|yields?|supply|supplying|deposit\w*|lend\w*)\b/.test(asked) || DEPOSIT_WORDS.test(asked)
         ? "earn"
         : null
   const lead = (row: SandboxMarketRow) => (wanted && row.kind === wanted ? 1 : 0)
@@ -273,7 +320,10 @@ export function sandboxMarketRowsFor(
   // rows alone: a 32-row table of every GHO and USDC Spoke buried it (23 Dec review).
   if (collateral.length && !everyOfKind.length && namesPairAsMarket(asked, collateral[0]!.collateral!)) {
     const loopsOfPair = wanted === "loop" ? rows.filter((row) => row.kind === "loop" && samePair(row.name, collateral[0]!.collateral!)) : []
-    return [...collateral, ...loopsOfPair].slice(0, SANDBOX_SNAPSHOT_LIMITS.rows)
+    // One question can ask of a pool and of a deposit ("GHO deposit APY? And the GHO / USDC market: total pledged?"):
+    // without the token's Earn row the answer said Avana has no GHO Earn market.
+    const earnOfNamed = asksDepositRate(asked) ? rows.filter((row) => row.kind === "earn" && score([row.name.toLowerCase()], words) >= 2) : []
+    return [...collateral, ...loopsOfPair, ...earnOfNamed].slice(0, SANDBOX_SNAPSHOT_LIMITS.rows)
   }
   const scored = rows
     .map((row) => ({ row, score: score(row.kind === "loop" ? symbolsOf(row.name) : [row.name.toLowerCase()], words) }))
@@ -292,6 +342,8 @@ export function sandboxMarketRowsFor(
     return [...collateral, ...everyOfKind, ...named].slice(0, SANDBOX_SNAPSHOT_LIMITS.rows)
   }
   const top = (kind: SandboxMarketRow["kind"], count: number) => rows.filter((row) => row.kind === kind).sort(best).slice(0, count)
+  // A question about Earn gets every Earn market, as the Earn page lists them.
+  if (wanted === "earn") return [...top("earn", rows.length), ...top("borrow", 12), ...top("loop", 20)].slice(0, SANDBOX_SNAPSHOT_LIMITS.rows)
   // Every Loop market (20) goes, so "the highest net APY" is read from the whole list, not the cheapest few.
   return [...top("borrow", 12), ...top("earn", 8), ...top("loop", 20)].slice(0, SANDBOX_SNAPSHOT_LIMITS.rows)
 }
@@ -318,9 +370,7 @@ function earnRow(listRow: ListRow): SandboxMarketRow {
 
 /** Every Earn market as the Earn list shows it, whatever the question (`SandboxSnapshot.earnMarkets`). */
 export function earnMarketRows(list: readonly ListRow[]): SandboxMarketRow[] {
-  return list
-    .filter((row) => row.scope === "lend" && row.slug && row.symbol)
-    .map(earnRow)
+  return withListTotals(list.filter((row) => row.scope === "lend" && row.slug && row.symbol).map(earnRow))
     .sort((a, b) => (b.suppliedUsd ?? 0) - (a.suppliedUsd ?? 0))
     .slice(0, SANDBOX_SNAPSHOT_LIMITS.rows)
 }
@@ -378,15 +428,20 @@ const escapeRegExp = (token: string) => token.replace(/[.*+?^${}()|[\]\\]/g, (ma
  */
 function namesPairAsMarket(prompt: string, pair: string): boolean {
   if (/\b(?:lps?|pools?|pair|against|collateral|pledged?)\b/.test(prompt)) return true
-  const [a, b] = symbolsOf(pair).map(escapeRegExp)
+  return namesPair(prompt, pair)
+}
+
+/** Whether the question writes the pair itself, in either token order, ETH as WETH ("cbBTC/ETH" for WETH / cbBTC). */
+function namesPair(prompt: string, pair: string): boolean {
+  const [a, b] = symbolsOf(pair).map((token) => escapeRegExp(plainToken(token)))
   if (!a || !b) return false
-  return new RegExp(`(?:^|[^a-z0-9])(?:${a}\\s*[/\\-–]\\s*${b}|${b}\\s*[/\\-–]\\s*${a})(?:$|[^a-z0-9])`).test(prompt)
+  return new RegExp(`(?:^|[^a-z0-9])(?:${a}\\s*[/\\-–]\\s*${b}|${b}\\s*[/\\-–]\\s*${a})(?:$|[^a-z0-9])`).test(prompt.replace(/\bw(eth|btc)\b/g, "$1"))
 }
 
 /** Whether a Loop pair and a collateral pair hold the same two tokens ("USDC / WETH" and "WETH/USDC"). */
 function samePair(loop: string, collateral: string): boolean {
-  const a = symbolsOf(loop).sort()
-  const b = symbolsOf(collateral).sort()
+  const a = symbolsOf(loop).map(plainToken).sort()
+  const b = symbolsOf(collateral).map(plainToken).sort()
   return a.length === b.length && a.every((token, index) => token === b[index])
 }
 
@@ -421,6 +476,10 @@ export function marketRowsForOlderBackend(rows: readonly SandboxMarketRow[]): Sa
       collateral: _collateral,
       maxLtvPct: _maxLtv,
       liquidationThresholdPct: _threshold,
+      listCount: _count,
+      listSuppliedUsd: _supplied,
+      listBorrowedUsd: _borrowed,
+      collaterals: _collaterals,
       ...older
     } = row
     // That backend shows one rate, so a Loop sends what it pays in all: its base APY and its premium.
@@ -489,7 +548,8 @@ export async function chainMarketRows(
   prompt: string,
   read: { list: () => Promise<unknown>; loops: () => Promise<unknown> },
 ): Promise<SandboxMarketRow[]> {
-  if (!MARKET_QUESTION.test(prompt)) return []
+  // In the app's other languages too: a Spanish or French rate question sent no rows at all.
+  if (![MARKET_QUESTION, BORROW_WORDS, DEPOSIT_WORDS, RATE_WORDS].some((words) => words.test(prompt))) return []
   const [listed, loopRows] = await Promise.all([read.list(), read.loops().catch(() => [])])
   const list = Array.isArray(listed) ? (listed as ListRow[]) : []
   if (!list.length) return []

@@ -123,6 +123,10 @@ const isCount = (figure: AnswerNumber) => figure.kind === "plain" && Number.isIn
 
 const near = (figure: AnswerNumber, fact: number) => Math.abs(fact - figure.value) <= figure.unit * 1.0001
 
+/** The app's own health limits, written on every borrow: Max stops at 1.10, liquidation is at 1.00. */
+const HEALTH_LIMITS = [1.1, 1]
+const isHealthLimit = (figure: AnswerNumber) => figure.kind === "plain" && HEALTH_LIMITS.includes(figure.value)
+
 /** `figure` is a fact, a fact in its other unit (0.0756 as 7.56%, 0.1% as 10 bps), or one step of arithmetic on two facts. */
 function grounded(figure: AnswerNumber, facts: readonly number[]): boolean {
   const scales = figure.kind === "pct" ? [1, 100, 0.01] : figure.kind === "bps" ? [1, 100, 10_000] : [1]
@@ -182,7 +186,7 @@ export function ungroundedNumbers(answer: string, read: unknown, prompt = ""): s
   const figures = written.filter((figure) => !isCount(figure))
   if (figures.length === 0) return []
   const facts = [...new Set(factsOf([read, prompt]))]
-  let open = figures.filter((figure) => !grounded(figure, facts))
+  let open = figures.filter((figure) => !isHealthLimit(figure) && !grounded(figure, facts))
   if (open.length === 0) return []
   // Grounded figures join the operands one round at a time, so a sum of a sum still counts (4.06 + 0.99 → 5.05 →
   // 105.05). Counts join too ("over 3 months"); figures nothing grounds never do.

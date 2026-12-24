@@ -12,10 +12,10 @@ import { usePortfolioFigures } from "@/app/portfolio-2/use-portfolio-figures"
 import { useSessionActivityRows } from "@/app/lib/activity/use-session-activity-rows"
 import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio/types"
 import type { BorrowSystemState } from "@/app/lib/borrow-system/model/types"
-import { SAFE_BORROW_HEALTH_FACTOR } from "@/app/lib/borrow-system/borrow-limits"
+import { pledgeBorrowUsd } from "@/app/portfolio-2/unpledged-pools"
 import type { WalletHolding } from "@/app/portfolio-2/use-depositable-tokens"
 import { SANDBOX_SNAPSHOT_LIMITS, type SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
-import { marketBorrowApyFigures } from "@/app/lib/borrow-market-rows"
+import { borrowSpokeName, formatBorrowPairLabel, marketBorrowApyFigures } from "@/app/lib/borrow-market-rows"
 import { depositApyFigures } from "@/app/lib/lend-system/earn-apy"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
@@ -24,14 +24,15 @@ import { entryOf } from "@/app/lib/sandbox-mode/umbrella-entry"
 import { depositMarketId } from "@/app/portfolio-2/tabs/earn-tab"
 import { useOptionalAvanaSessions as useOptionalSandboxSessions } from "@sandbox/app/lib/avana-session/avana-sessions-context"
 import { weightedBorrowAprPct } from "@/app/portfolio-2/lp-account-model"
-import { marketRowsForOlderBackend } from "./sandbox-market-rows"
+import { LOOP_SPOKES, loopBorrowRate, marketRowsForOlderBackend } from "./sandbox-market-rows"
 
 /** An LP the wallet holds and has not pledged, with the most it could borrow at the app's safe maximum. */
 export type WalletLpRow = { pair: string; venue: string; marketId: string; valueUsd: number; canBorrowUsd?: number }
 
 /**
  * The wallet's unpledged LPs from the Borrow session, the read the Pledge card and the pickers use, largest first. What
- * each could borrow is its value × the market's collateral factor, kept at a health factor of 1.10: the form's own Max.
+ * each could borrow is the Portfolio's own figure (`pledgeBorrowUsd`): the lesser of Max LTV × value and the liquidation
+ * value at a health factor of 1.10. Dividing the Max LTV by 1.10 read $7,216.53 beside the app's $7,938.19.
  */
 export function walletLpRows(state: Pick<BorrowSystemState, "accounts" | "markets">, walletId: string | null | undefined): WalletLpRow[] {
   const balances = walletId ? state.accounts[walletId]?.walletLpBalancesUsd6 : undefined
@@ -40,14 +41,14 @@ export function walletLpRows(state: Pick<BorrowSystemState, "accounts" | "market
       const market = state.markets[marketId]
       const valueUsd = Number(usd6) / 1e6
       if (!market || !(valueUsd >= 0.01)) return []
-      const factor = Number(market.riskConfig.collateralFactorWad) / 1e18
+      const canBorrowUsd = pledgeBorrowUsd(state as BorrowSystemState, walletId!, marketId, valueUsd)
       return [
         {
-          pair: market.display.name,
+          pair: formatBorrowPairLabel({ name: market.display.name }),
           venue: market.spokeName ?? market.display.venue,
           marketId,
           valueUsd,
-          ...(factor > 0 ? { canBorrowUsd: (valueUsd * factor) / SAFE_BORROW_HEALTH_FACTOR } : {}),
+          ...(canBorrowUsd != null && canBorrowUsd > 0 ? { canBorrowUsd } : {}),
         },
       ]
     })
@@ -114,6 +115,15 @@ const rows = <T,>(list: readonly T[]) => list.slice(0, SANDBOX_SNAPSHOT_LIMITS.r
 /** Only the figures that are there: an absent or non-finite one is left out, never sent as zero. */
 const optionalFigures = <T extends Record<string, number | undefined>>(fields: T): Partial<Record<keyof T, number>> =>
   Object.fromEntries(Object.entries(fields).filter(([, value]) => finite(value) != null)) as Partial<Record<keyof T, number>>
+
+const pairLabel = (name: string | undefined) => (name?.includes("/") ? formatBorrowPairLabel({ name }) : name)
+
+/** The Spoke a loop borrows from: the Sandbox ledger's Loop Spoke, or on a chain its pool's own. */
+function loopSpoke(market: DashboardLoopRow["market"], input: SandboxSnapshotInput): { spoke?: string } {
+  const chainName = input.borrowState?.markets[market.poolSlug]?.spokeName
+  const name = input.source === "wallet" ? chainName && borrowSpokeName(chainName) : market.category ? LOOP_SPOKES[market.category] : undefined
+  return name ? { spoke: label(name) } : {}
+}
 
 /** A debt's borrow APY and green "+X%" from its APR and its market's premium, the Portfolio's `marketBorrowApyFigures`. */
 function debtBorrowRate(aprPct: number, premiumBps: number | undefined): { borrowApyPct?: number; riskPremiumPct?: number } {
@@ -232,7 +242,8 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
             venue: label(group.venue),
             // The account's market: what a Repay, Borrow or Remove card for this row is opened on.
             marketId: label(block.accountId),
-            pair: label(block.supply?.pool.name ?? block.debts[0]?.pool.name ?? group.venue),
+            // The pair as Borrow and Portfolio write it: "weETH / WETH", never "weETH / ETH".
+            pair: label(pairLabel(block.supply?.pool.name ?? block.debts[0]?.pool.name) ?? group.venue),
             collateralUsd: money(block.collateralUsd),
             debtUsd: money(block.borrowedUsd),
             availableUsd: money(block.availableUsd),
@@ -261,6 +272,9 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
       leverage: finite(position.leverage),
       healthFactor: finite(position.healthFactor),
       ...(market.id ? { marketId: label(market.id) } : {}),
+      // A loop's debt is a loan: its rate as the Loop page shows it, and the Spoke it is borrowed from.
+      ...(finite(market.debt.borrowApy) != null ? loopBorrowRate(market.debt) : {}),
+      ...loopSpoke(market, input),
     })),
   }
 }
@@ -311,6 +325,7 @@ export function snapshotBeforeStanding(snapshot: SandboxSnapshot): SandboxSnapsh
   const { umbrellaReserves: _reserves, rewards: _rewards, prices: _prices, earnMarkets: _earnMarkets, ...older } = snapshot
   return {
     ...older,
+    loops: older.loops.map(({ borrowApyPct: _loopApy, riskPremiumPct: _loopPremium, spoke: _spoke, ...row }) => row),
     lend: older.lend.map(({ baseApyPct: _base, riskPremiumPct: _premium, ...row }) => row),
     borrow: older.borrow.map(({ borrowApyPct: _apy, riskPremiumPct: _premium, ...row }) => ({
       ...row,
@@ -341,7 +356,7 @@ export function snapshotForOlderBackend(snapshot: SandboxSnapshot): SandboxSnaps
   const { walletLps: _walletLps, notReadYet: _notReadYet, markets: _markets, walletLpTotals: _walletLpTotals, timeZone: _timeZone, checkins: _checkins, ...older } = snapshot
   return {
     ...older,
-    loops: older.loops.map(({ marketId: _marketId, ...row }) => row),
+    loops: older.loops.map(({ marketId: _marketId, borrowApyPct: _loopApy, riskPremiumPct: _loopPremium, spoke: _spoke, ...row }) => row),
     borrow: older.borrow.map(({ lends: _lends, ...row }) => row),
   }
 }

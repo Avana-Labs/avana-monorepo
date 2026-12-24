@@ -89,7 +89,7 @@ describe("A2: Loop rows carry the net APY, its leverage and the borrow APY", () 
     expect(answer.markets.map((row) => row.name)).toEqual(["ETH / USDT", "ETH / GHO", "WBTC / cbBTC"])
     expect(answer.markets[0]).toMatchObject({ netApyPct: 83.1, apyPct: 83.1, targetLeverage: 2.55, borrowApyPct: 3.77 })
     for (const row of answer.markets) expect(row).not.toHaveProperty("borrowAprPct")
-    expect(answer.note).toMatch(/borrow APY, never an APY/)
+    expect(String(answer.note)).toMatch(/borrow APY, never an APY/)
     // "The cheapest loop" ranks by what it costs to borrow.
     expect(sandboxMarkets({ ...BASE, markets: loops }, "What is the cheapest loop to borrow on?")!.markets[0]!.name).toBe("WBTC / cbBTC")
   })
@@ -112,7 +112,7 @@ describe("A2b: Borrow rows carry the Borrow page's APY and risk premium (22 Dec 
     expect(answer.markets.map((row) => row.slug)).toEqual(["b:gho", "a:gho"])
     expect(answer.markets[1]).toMatchObject({ borrowApyPct: 5.02, riskPremiumPct: 2.54, venueLabel: "Aerodrome Slipstream" })
     for (const row of answer.markets) expect(row).not.toHaveProperty("borrowAprPct")
-    expect(answer.note).toMatch(/borrow APY the Borrow page shows/)
+    expect(String(answer.note)).toMatch(/borrow APY the Borrow page shows/)
     // What the model reads keeps both figures.
     const context = compactMarketContext(answer) as { markets: Array<Record<string, unknown>> }
     expect(context.markets[0]).toMatchObject({ borrowApyPct: 4.98, riskPremiumPct: 0.51 })

@@ -14,8 +14,14 @@ const COST_WORDS =
 const PAYS_WORDS =
   /(?<!\p{L})(?:rapport\p{L}*|gagn\p{L}*|gano|ganar\p{L}*|gana|rinde\p{L}*|bringt|bringen|verdien\p{L}*|opleve\p{L}*|levert|rend\p{L}*|ganho|kazan\p{L}*|getir\p{L}*|menghasilkan|hasil\p{L}*|принос\p{L}*|зараб\p{L}*|أكسب|يكسب|عائد|कमा\p{L}*|मिलेगा)(?!\p{L})|赚|賺|稼|もらえ|벌|받을 수/iu
 /** "My deposits", "my loan": what the wallet holds, never a market's rate. */
-const OWN_WORDS =
+export const OWN_WORDS =
   /(?<!\p{L})(?:mes|mon|ma|mis|mi|mein\p{L}*|mijn|onze|meus?|minhas?|мо[ийяеюё]\p{L}*|saya|मेरे|मेरी|मेरा)(?!\p{L})|我的|私の|내 /iu
+
+/** A rate or markets word in the app's other languages ("taux", "tasa", "Zinssatz", "利率", "marchés"). */
+export const RATE_WORDS = new RegExp(
+  "(?<![\\p{L}])(?:taux|tasas?|taxas?|zins\\p{L}*|rendite|rendement\\p{L}*|rendimiento\\p{L}*|rendimento\\p{L}*|rente|faiz\\p{L}*|bunga|suku bunga|marchés|mercados|m[äa]rkte|mercati|piyasalar\\p{L}*|рынк\\p{L}*|ставк\\p{L}*|доходност\\p{L}*|معدل|فائدة|ब्याज|दर)(?![\\p{L}])|利率|利息|收益率|金利|利回り|금리|이자|수익률",
+  "iu",
+)
 
 /**
  * "¿Cuánto cuesta pedir prestado GHO?", "Combien rapporte un dépôt USDC ?": what borrowing costs or a deposit pays,

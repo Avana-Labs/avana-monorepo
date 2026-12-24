@@ -3,7 +3,7 @@
 import { routeAaveTool, AAVE_MODEL_TOOLS, type AaveModelTool } from "./aaveRouting"
 import { HELD_ACTION_KINDS, actionAskFromPrompt, normalizeAskAIPrompt } from "./actionIntent"
 import { ASK_AI_CONFIG } from "./config"
-import { asksCostOrPay } from "./moneyWords"
+import { BORROW_WORDS, OWN_WORDS, RATE_WORDS, asksCostOrPay } from "./moneyWords"
 import { splitQuotedPrompt } from "./quotes"
 import { isPriceChartRequest } from "./priceChart"
 import { shocksFromPrompt } from "./sandboxSnapshot"
@@ -635,11 +635,20 @@ export const isNetworkQuestion = (message: string) => NETWORK_QUESTION_PATTERN.t
  * are English only, so "Quel est le taux d'emprunt USDC ?" read no market and said "Je n'ai pas accès aux données de
  * marché" (24 Dec QA): the same question in any language reads the same markets.
  */
-const FOREIGN_RATE_PATTERN = new RegExp(
-  "(?<![\\p{L}])(?:taux|tasas?|taxas?|zins\\p{L}*|rendite|rendement\\p{L}*|rendimiento\\p{L}*|rendimento\\p{L}*|rente|faiz\\p{L}*|bunga|suku bunga|marchés|mercados|m[äa]rkte|mercati|piyasalar\\p{L}*|рынк\\p{L}*|ставк\\p{L}*|доходност\\p{L}*|معدل|فائدة|ब्याज|दर)(?![\\p{L}])|利率|利息|收益率|金利|利回り|금리|이자|수익률",
-  "iu",
-)
-export const asksRatesInAnyLanguage = (message: string) => FOREIGN_RATE_PATTERN.test(message) || asksCostOrPay(message)
+export const asksRatesInAnyLanguage = (message: string) => RATE_WORDS.test(message) || asksCostOrPay(message)
+
+/**
+ * "What are the total deposits in Earn?", "how much is deposited on Avana": the markets' own totals, never the asker's
+ * position (a Sepolia guest was told "You don't have a position snapshot").
+ */
+function asksMarketTotals(text: string): boolean {
+  if (/\b(?:my|mine|i|i've|me|we|our)\b/i.test(text)) return false
+  return (
+    /\b(?:total|overall|how (?:much|many)|tvl)\b/i.test(text) &&
+    /\b(?:deposits?|deposited|supplied|supply|borrowed|borrows|tvl|markets?)\b/i.test(text) &&
+    /\b(?:earn|avana|(?:the|this) (?:app|protocol|platform))\b/i.test(text)
+  )
+}
 
 export function routeAskAITurn(message: string): AskAITurnRoute {
   const { quotes, body } = splitQuotedPrompt(message)
@@ -648,6 +657,33 @@ export function routeAskAITurn(message: string): AskAITurnRoute {
   const own = routeQuestion(body)
   return own.tools.length > 0 || own.intent !== "unsupported" ? own : routeQuestion(`${body}\n\n${quotes.join("\n\n")}`)
 }
+
+/**
+ * "What's the cheapest thing I can borrow here and what LP do I need?": a ranking of the borrow markets. Its "can I
+ * borrow" read the wallet's own capacity, so a guest was told there were no borrow rates.
+ */
+const CHEAPEST_WORDS =
+  /\b(?:cheapest|least expensive|lowest)\b|(?<!\p{L})(?:m[áa]s barat\p{L}*|mais barat\p{L}*|moins ch[eè]r\p{L}*|günstigst\p{L}*|billigst\p{L}*|goedkoopst\p{L}*|en ucuz\p{L}*|termurah|paling murah|дешев\p{L}*|أرخص|सबसे सस्त\p{L}*)|最便宜|最も安い|一番安い|가장 (?:싼|저렴)/iu
+const asksCheapestBorrow = (message: string) =>
+  CHEAPEST_WORDS.test(message) &&
+  (/\b(?:borrow\w*|loans?)\b/i.test(message) || BORROW_WORDS.test(message)) &&
+  !/\b(?:my|our)\b|\bhealth ?factor\b/i.test(message) &&
+  !OWN_WORDS.test(message)
+
+/**
+ * "GHO borrow rate and max collateral on Curve Stable": a DEX name beside a lending word, or a Spoke's full name, is one
+ * of Avana's own Spokes (a DEX lends nothing). Read as a DEX pool, it was answered from DefiLlama.
+ */
+const SPOKE_NAME = new RegExp(`\\b(?:${DEX_WORDS})(?:\\s+v[234])?\\s+(?:stable|blue[- ]?chip|smart|dynamic|loop)\\b`, "i")
+const asksAvanaSpoke = (message: string) =>
+  new RegExp(`\\b(?:${DEX_WORDS})\\b`, "i").test(message) &&
+  !new RegExp(`\\b(?:${LENDING_VENUE_WORDS})\\b`, "i").test(message) &&
+  !/\b(?:volume|tvl|swap fees?|fee tier|defillama)\b/i.test(message) &&
+  (/\b(?:borrow\w*|ltv|spokes?|draw caps?)\b/i.test(message) || BORROW_WORDS.test(message) || (SPOKE_NAME.test(message) && !/\bpools?\b/i.test(message)))
+
+/** "Compare USDC, USDT and GHO in Earn": the products' rates, never a price chart of the tokens. */
+const asksProductRates = (message: string) =>
+  /\b(?:earn|borrow|umbrella|loops?|spokes?|deposits?)\b/i.test(message) && !/\b(?:price|prices|chart|graph|plot)\b/i.test(message)
 
 function routeQuestion(message: string): AskAITurnRoute {
   // Routing reads the question with its common typos fixed ("borow 100 usdc"); the model still sees what was typed.
@@ -688,6 +724,10 @@ function routeQuestion(message: string): AskAITurnRoute {
     return { ...plan(["read_portfolio", "propose_action"], 3, "fast"), toolChoice: { type: "tool", toolName: "read_portfolio" }, intent: "position" }
   if (SWAP_ACTION_PATTERN.test(normalized)) return { ...plan(["propose_swap"], 2, "fast"), intent: "market" }
   if (ACTION_PATTERN.test(normalized) || isLoopRequest(normalized)) return { ...plan(["propose_action"], 2, "fast"), intent: "position" }
+  if (!namesAave && asksCheapestBorrow(normalized) && !MOVE_PATTERN.test(normalized))
+    return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
+  if (!namesAave && asksMarketTotals(normalized) && !EXPLAINS_PATTERN.test(normalized.replace(/^what(?:'s| is| are)\b/i, "")))
+    return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
   // What the wallet could pledge, and what pledging it would let it borrow, are the wallet's own figures: one read, one
   // answer. A price move ("if ETH falls 20%") stays a stress test.
   if (!namesAave && !MOVE_PATTERN.test(normalized) && !EXPLAINS_PATTERN.test(normalized)) {
@@ -698,6 +738,8 @@ function routeQuestion(message: string): AskAITurnRoute {
     if (ACTIVITY_PATTERN.test(normalized)) return { ...plan(["read_activity"], 2, "fast"), intent: "position" }
   }
   // "Chart ETH", "ETH price last 30 days", "compare WBTC and cbBTC": a CoinGecko price chart, never a rate table.
+  if (!namesAave && isPriceChartRequest(normalized) && asksProductRates(normalized))
+    return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "comparison" }
   if (isPriceChartRequest(normalized)) return { ...plan(["price_chart"], 2, "fast"), category: "crypto_market", intent: "chart" }
   const aaveTool = routeAaveTool(normalized)
   if (aaveTool) {
@@ -744,6 +786,9 @@ function routeQuestion(message: string): AskAITurnRoute {
   // The same rate question in another language reads the same markets ("taux d'emprunt USDC", "tasa", "Zinssatz").
   // The word alone decides: "Quel est le taux d'emprunt USDC ?" has no accent to tell it is French.
   if (asksRatesInAnyLanguage(normalized) && !explainsOnly && (intent === "education" || intent === "unsupported" || intent === "market"))
+    return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
+
+  if ((intent === "pool" || intent === "comparison") && asksAvanaSpoke(normalized))
     return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
 
   switch (intent) {

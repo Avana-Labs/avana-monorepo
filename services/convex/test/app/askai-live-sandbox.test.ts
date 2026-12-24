@@ -235,9 +235,9 @@ describe("4: the cheapest place to borrow WBTC, from the Sandbox's own markets",
       "uni-v2:wbtc",
     ])
     // What the model reads keeps the Spoke figures.
-    const context = compactMarketContext(answer) as { markets: Array<Record<string, unknown>>; note: string }
+    const context = compactMarketContext(answer) as { markets: Array<Record<string, unknown>>; note: string[] }
     expect(context.markets[0]).toMatchObject({ venueLabel: "Uniswap v3 Blue-Chip", borrowedUsd: 4_966_673, drawCapUsd: 7_162_760 })
-    expect(context.note).toMatch(/draw cap/)
+    expect(String(context.note)).toMatch(/draw cap/)
   })
 
   it("leaves an Aave question to Aave's data, and a Sandbox Spoke named after a DEX to the Sandbox (22 Dec localhost)", () => {

@@ -11,6 +11,8 @@ import {
   sandboxBorrowCapacity,
   sandboxEngineSnapshot,
   sandboxActivity,
+  asksOwnLoans,
+  asksUmbrellaRates,
   pageMarketsAnswer,
   sandboxMarkets,
   sandboxPledgeTargets,
@@ -524,6 +526,8 @@ export const searchMarketsForTurn = internalQuery({
   args: { turnId: v.id("askAITurns"), query: v.string(), limit: v.optional(v.number()) },
   handler: async (ctx, { turnId, query: text, limit }) => {
     const turn = await readRunningTurn(ctx, turnId)
+    // The asker's own loans are in their positions, each with its rate and Spoke: no market's rows go beside them.
+    if (turn.sandboxSnapshot && asksOwnLoans(text)) return { pageRows: true as const, note: "The user's own loans hold their rates; no market is listed.", markets: [], providerData: [] }
     // Token prices are the same everywhere: a price question keeps the price read.
     const priceQuestion = /\b(?:price|prices|priced|worth|quote|trading at)\b/i.test(text)
     // A question about another protocol's markets reads that protocol's data, never the Sandbox's: "What are Aave's
@@ -531,6 +535,7 @@ export const searchMarketsForTurn = internalQuery({
     const otherProtocol = asksOtherProtocol(text)
     const sandbox = turn.sandboxSnapshot && !priceQuestion && !otherProtocol ? sandboxMarkets(turn.sandboxSnapshot, text) : null
     if (sandbox) return sandbox
+    if (!otherProtocol && asksUmbrellaRates(text)) return { ...pageMarketsAnswer([], text, turn.sandboxSnapshot), providerData: [] }
     const chain = await searchMarketsFor(ctx, { query: text, limit })
     // A chain tab sent its pages' own rows: the answer quotes them (test-network rates and premiums the backend's rows
     // lack), with the search's prices and reference rows beside them.

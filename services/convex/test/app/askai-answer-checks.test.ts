@@ -50,8 +50,8 @@ describe("3: a best-Loop question ranks every Loop", () => {
     const loops = answer.markets.filter((row) => row.kind === "loop")
     expect(loops.map((row) => row.name)).toEqual(["USDT / WETH", "USDC / WETH", "ETH / GHO"])
     expect(loops[0]).toMatchObject({ netApyPct: 20.12, maxLtvPct: 80 })
-    expect(answer.note).toContain("best first")
-    expect(answer.note).toContain("maxLtvPct its Max LTV")
+    expect(String(answer.note)).toContain("best first")
+    expect(String(answer.note)).toContain("maxLtvPct its Max LTV")
   })
   it("keeps a named Borrow token's own rows for the cheapest of it", () => {
     const answer = pageMarketsAnswer(SEPOLIA_ROWS, "What is the cheapest place to borrow GHO?")
@@ -59,7 +59,7 @@ describe("3: a best-Loop question ranks every Loop", () => {
     expect(answer.markets[0]).toMatchObject({ name: "GHO", collateral: "GHO / USDC", borrowApyPct: 5.02 })
     for (const row of answer.markets) expect(row.name === "GHO" || /GHO/.test(row.collateral ?? "")).toBe(true)
     expect(answer.markets.some((row) => row.kind === "loop")).toBe(false)
-    expect(answer.note).not.toContain("best first")
+    expect(String(answer.note)).not.toContain("best first")
   })
 })
 

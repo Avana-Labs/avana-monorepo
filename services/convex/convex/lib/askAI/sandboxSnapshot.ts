@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 import { v, type Infer } from "convex/values"
-import { BORROW_WORDS, DEPOSIT_WORDS } from "./moneyWords.ts"
+import { BORROW_WORDS, DEPOSIT_WORDS, OWN_WORDS } from "./moneyWords.ts"
 import { sanitizeAaveData } from "./aaveMcp"
 import { ASK_AI_PRICE_SYMBOLS } from "./symbols"
 
@@ -27,6 +27,8 @@ export const marketRowValidator = v.object({
   spoke: v.optional(v.string()),
   borrowAprPct: optionalNumber,
   supplyApyPct: optionalNumber,
+  /** Borrow against a named LP: what is pledged in that collateral market in all. */
+  pledgedUsd: optionalNumber,
   /** Earn: what is supplied to the Hub asset. */
   suppliedUsd: optionalNumber,
   borrowedUsd: optionalNumber,
@@ -64,6 +66,15 @@ export const marketRowValidator = v.object({
   collateral: v.optional(v.string()),
   maxLtvPct: optionalNumber,
   liquidationThresholdPct: optionalNumber,
+  /**
+   * Earn: how many markets the Earn page lists and what they hold together, over the whole list and not only the rows
+   * sent. The answer quotes these for a total: it had summed the eight rows it saw.
+   */
+  listCount: optionalNumber,
+  listSuppliedUsd: optionalNumber,
+  listBorrowedUsd: optionalNumber,
+  /** Borrow: the LPs that can be pledged on this row's Spoke ("WETH / cbBTC (Max LTV 77.5%)"), when the question asks. */
+  collaterals: v.optional(v.array(v.string())),
 })
 
 /**
@@ -229,6 +240,10 @@ export const sandboxSnapshotValidator = v.object({
       healthFactor: optionalNumber,
       /** The Loop market's id: what a Close or Deleverage card for this loop opens on. */
       marketId: v.optional(v.string()),
+      /** The debt's base borrow APY, its "+X%" and the Spoke it is borrowed from; absent from tabs before these fields. */
+      borrowApyPct: optionalNumber,
+      riskPremiumPct: optionalNumber,
+      spoke: v.optional(v.string()),
     }),
   ),
 })
@@ -364,6 +379,15 @@ export function debtRate(row: Pick<BorrowRow, "borrowApyPct" | "riskPremiumPct">
   const premium = debt.borrowApyPct !== undefined ? debt.riskPremiumPct : row.riskPremiumPct
   if (apy === undefined) return debt.aprPct === undefined ? {} : { aprPct: debt.aprPct }
   return { borrowApyPct: apy, ...(premium !== undefined && premium >= 0.005 ? { riskPremiumPct: premium } : {}) }
+}
+
+/** A loop's borrow APY, its "+X%" and its Spoke, as a loan's row states them. */
+function loopLoan(row: SandboxSnapshot["loops"][number]) {
+  return {
+    ...(row.spoke ? { spoke: row.spoke } : {}),
+    ...(row.borrowApyPct !== undefined ? { borrowApyPct: row.borrowApyPct } : {}),
+    ...(row.riskPremiumPct !== undefined && row.riskPremiumPct >= 0.005 ? { riskPremiumPct: row.riskPremiumPct } : {}),
+  }
 }
 
 function lowest(values: ReadonlyArray<number | undefined>): number | null {
@@ -504,6 +528,7 @@ function positionsOf(snapshot: SandboxSnapshot) {
       debtUsd: cents(row.debtUsd),
       debtSymbol: row.debtSymbol,
       ...owedInToken(snapshot, row.debtSymbol, row.debtUsd),
+      ...loopLoan(row),
       leverage: row.leverage,
       healthFactor: row.healthFactor ?? null,
       ...(row.marketId ? { marketId: row.marketId } : {}),
@@ -700,12 +725,43 @@ const PRODUCT_NAMES = { lend: "Earn", borrow: "Borrow", loops: "Loop", umbrella:
 const LIST_WORDS = /\b(?:table|list|show|all|every|each|which|what are)\b/
 
 /**
+ * "List my loans with their rates", "just my loans: what token, how much, what rate, which spoke": the asker's own
+ * debts, and no market's rows. A loan to compare, refinance or take out still reads the markets.
+ */
+export function asksOwnLoans(prompt: string): boolean {
+  const named =
+    /\b(?:my|our)\b.{0,30}\b(?:loans?|debts?|borrowings?|borrows)\b/i.test(prompt) || (OWN_WORDS.test(prompt) && BORROW_WORDS.test(prompt))
+  const lists = /\b(?:list|show|all|every|each|which|what|just|only|table)\b/i.test(prompt) || !/[a-z]{3}/i.test(prompt) || BORROW_WORDS.test(prompt)
+  return (
+    named &&
+    lists &&
+    // What they could borrow, or against what, in the other languages.
+    !/(?<!\p{L})(?:puis|peux|pourrai\p{L}*|puedo|podr\p{L}*|posso|kann|könnte\p{L}*|kan|kun|bisa|dapat|могу|можно|garant\p{L}*|colat\p{L}*|collat\p{L}*|sicherheit\p{L}*|onderpand|teminat\p{L}*|jaminan|agunan|залог\p{L}*|يمكن\p{L}*|أستطيع|ضمان\p{L}*|सकता|सकती|जमानत)(?!\p{L})|abilir|ebilir|可以|能借|还能|多少能|できる|られ|수 있|抵押|担保|담보/iu.test(prompt) &&
+    !/\b(?:cheap\w*|lower|other|elsewhere|markets?|compar\w*|better|best|refinanc\w*|against|if|could|can|more|another|repay|close|health|risk\w*|liquidat\w*|collateral|lps?|loops?|earn|deposits?|portfolio|positions?|net value)\b/i.test(prompt)
+  )
+}
+
+/**
  * A list of one product ("a table of all my Earn deposits with APY") is answered with that product's rows alone, so
  * its card is not the whole portfolio: it listed all 50 rows (23 Dec Sandbox QA). The totals stay the whole
  * portfolio's. A question naming no product, or several, gets every row.
  */
 export function portfolioForQuestion<T extends Record<string, unknown>>(payload: T, prompt: string): T {
   const text = prompt.toLowerCase()
+  if (asksOwnLoans(prompt)) {
+    // A loop's debt is a loan too: "list my loans" had the Borrow debts alone, and the pledged LPs between them.
+    const debts = Array.isArray(payload.borrow) ? (payload.borrow as Array<{ state?: unknown }>).filter((row) => row.state === "debt") : []
+    const { unpledgedLps: _lps, unpledgedLpTotals: _totals, ...rest } = payload
+    return {
+      ...rest,
+      lend: [],
+      umbrella: [],
+      liquid: [],
+      borrow: debts,
+      focus:
+        "Only the loans are listed, as asked: borrow holds each Borrow debt (venue is its Spoke) and loops each loop's debt (debtSymbol, owed, spoke). Give each one's token, amount, borrowApyPct with riskPremiumPct as the premium on top, and Spoke. Totals are the whole portfolio's.",
+    } as unknown as T
+  }
   if (!LIST_WORDS.test(text)) return payload
   const named = (Object.keys(PRODUCT_WORDS) as Array<keyof typeof PRODUCT_WORDS>).filter((key) => PRODUCT_WORDS[key].test(text))
   const focus = named.length === 1 ? named[0]! : null
@@ -809,6 +865,7 @@ function symbolScore(symbols: readonly string[], words: ReadonlySet<string>): nu
  */
 export function sandboxMarkets(snapshot: SandboxSnapshot, prompt: string) {
   if (snapshot.source === "wallet" || !snapshot.markets?.length) return null
+  if (asksUmbrellaRates(prompt)) return { ...sandboxBase(snapshot), ...umbrellaRatesAnswer(snapshot), providerData: [] }
   return {
     ...sandboxBase(snapshot),
     ...marketRowsAnswer(snapshot.markets, prompt, "Sandbox markets, as the user's Sandbox shows them."),
@@ -820,11 +877,30 @@ export function sandboxMarkets(snapshot: SandboxSnapshot, prompt: string) {
  * A chain market question answered from the rows the asker's tab sent (`pageMarkets`): the figures its Borrow, Earn and
  * Loop pages show, test-network rates included, ranked and shaped as a Sandbox answer. Real, not simulated.
  */
-export function pageMarketsAnswer(rows: readonly SandboxMarketRow[], prompt: string) {
+export function pageMarketsAnswer(rows: readonly SandboxMarketRow[], prompt: string, snapshot?: SandboxSnapshot) {
+  if (asksUmbrellaRates(prompt)) return { pageRows: true as const, dataSource: "onchain" as const, ...umbrellaRatesAnswer(snapshot) }
   return {
     pageRows: true as const,
     dataSource: "onchain" as const,
     ...marketRowsAnswer(rows, prompt, "Avana's markets on this network, as its Borrow, Earn and Loop pages show them."),
+  }
+}
+
+/** "Umbrella APY for each token?": Umbrella's own rates, which no Earn, Borrow or Loop row holds. */
+export const asksUmbrellaRates = (prompt: string) =>
+  /\bumbrella\b/i.test(prompt) && !/\b(?:earn|borrow\w*|loops?|looping|deposits?|lend\w*|spokes?)\b/i.test(prompt)
+
+/** Umbrella's reserves with their APY when the tab sent them, and no market row: an Earn table answered it before. */
+function umbrellaRatesAnswer(snapshot?: SandboxSnapshot): { note: string[]; markets: ReturnType<typeof marketRowsAnswer>["markets"] } {
+  const listed = snapshot?.umbrellaReserves?.length ? snapshot.umbrellaReserves : (snapshot?.umbrella ?? [])
+  const known = listed.filter((row) => row.apyPct !== undefined)
+  return {
+    note: [
+      known.length
+        ? `Umbrella's APY for each token, as the Umbrella page shows it: ${known.map((row) => `${row.symbol} ${row.apyPct!.toFixed(2)}%`).join(", ")}. Answer with these alone, never with Earn rates.`
+        : "Umbrella's APYs are not in this turn's data. Say in one sentence that the Umbrella page shows each token's APY. Never give an Earn, Borrow or Loop rate in their place, and never offer a follow-up question that asks for them.",
+    ],
+    markets: [],
   }
 }
 
@@ -853,10 +929,10 @@ const pairTokens = (pair: string) =>
     .map((part) => part.trim().toLowerCase())
     .filter(Boolean)
 
-/** Whether a Loop pair and a collateral pair hold the same two tokens ("USDC / WETH" and "WETH/USDC"). */
+/** Whether a Loop pair and a collateral pair hold the same two tokens ("USDC / ETH" and "WETH/USDC"). */
 function samePair(loop: string, collateral: string): boolean {
-  const a = pairTokens(loop).sort()
-  const b = pairTokens(collateral).sort()
+  const a = pairTokens(loop).map(plainSymbol).sort()
+  const b = pairTokens(collateral).map(plainSymbol).sort()
   return a.length === b.length && a.every((token, index) => token === b[index])
 }
 
@@ -866,9 +942,30 @@ function samePair(loop: string, collateral: string): boolean {
  */
 function namesPairAsMarket(text: string, pair: string): boolean {
   if (/\b(?:lps?|pools?|pair|against|collateral|pledged?)\b/.test(text)) return true
-  const [a, b] = pairTokens(pair).map((token) => token.replace(/[.*+?^${}()|[\]\\]/g, (match) => `\\${match}`))
+  const [a, b] = pairTokens(pair).map((token) => plainSymbol(token).replace(/[.*+?^${}()|[\]\\]/g, (match) => `\\${match}`))
   if (!a || !b) return false
-  return new RegExp(`(?:^|[^a-z0-9])(?:${a}\\s*[/\\-–]\\s*${b}|${b}\\s*[/\\-–]\\s*${a})(?:$|[^a-z0-9])`).test(text)
+  const plain = text.replace(/\bw(eth|btc)\b/g, "$1")
+  return new RegExp(`(?:^|[^a-z0-9])(?:${a}\\s*[/\\-–]\\s*${b}|${b}\\s*[/\\-–]\\s*${a})(?:$|[^a-z0-9])`).test(plain)
+}
+
+/** Whether the question asks what a deposit earns or how much is deposited, beside whatever else it asks. */
+export function asksDepositRate(text: string): boolean {
+  return /\b(?:deposit|supply|lending|earn)(?:s|ing)?\s+(?:apys?|rates?|yields?|markets?|interest)\b|\b(?:deposited|supplied)\b/i.test(text)
+}
+
+/** What an Earn row pays in all: its base APY and the risk premium on top. "Best" is ranked by it. */
+const earnInAll = (row: SandboxMarketRow) => (row.supplyApyPct ?? 0) + (row.riskPremiumPct ?? 0)
+
+const wholeUsd = (usd: number) => `$${usd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+
+/**
+ * The Earn list's totals, over every market and never the rows listed ("total deposits in Earn?" was answered with the
+ * sum of eight rows, $55.58M, beside the page's $63.43M). Rows with no list total may be a part: no total is given.
+ */
+function earnTotalsNote(rows: readonly SandboxMarketRow[]): string {
+  const row = rows.find((entry) => entry.kind === "earn" && entry.listCount !== undefined && entry.listSuppliedUsd !== undefined)
+  if (!row) return rows.some((entry) => entry.kind === "earn") ? " These may be only a part of the Earn markets: never state a total or a count for Earn from them." : ""
+  return ` Earn in all, as the Earn page counts it: ${row.listCount} markets, ${wholeUsd(row.listSuppliedUsd!)} deposited${row.listBorrowedUsd !== undefined ? ` and ${wholeUsd(row.listBorrowedUsd)} borrowed` : ""}. Quote these for any Earn total, and never add up the listed rows.`
 }
 
 function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, source: string) {
@@ -890,7 +987,7 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
   }
   const rate = (row: SandboxMarketRow) =>
     row.kind === "earn"
-      ? -(row.supplyApyPct ?? 0)
+      ? -earnInAll(row)
       : row.kind === "loop"
         ? loopByCost || row.netApyPct === undefined
           ? loopCost(row)
@@ -946,24 +1043,40 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
   // Every named token's Earn row, not the first one only: "GHO and USDC" lost GHO's ("GHO has no deposit APY listed"
   // beside the Earn page's 2.37% +0.55%, 23 Dec review).
   const asksDeposit = !kindWanted || kindWanted === "earn" || /\b(?:earn\w*|yields?|supply|supplying|deposit\w*|lend\w*)\b/.test(text) || DEPOSIT_WORDS.test(text)
-  const earnRows = asksDeposit && !oneMarket ? scored.filter((entry) => entry.row.kind === "earn" && entry.exact >= 2 && !shown.includes(entry)) : []
+  const earnRows = (oneMarket ? asksDepositRate(text) : asksDeposit) ? scored.filter((entry) => entry.row.kind === "earn" && entry.exact >= 2 && !shown.includes(entry)) : []
   const ranked = earnRows.length ? [...shown.slice(0, Math.max(0, cap - earnRows.length)), ...earnRows] : shown
   const scopeOf = { borrow: "asset", earn: "lend", loop: "multiply" } as const
   const usd = (key: string, value: number | undefined) => (value === undefined ? {} : { [key]: cents(value) })
   const loops = ranked.some(({ row }) => row.kind === "loop")
   // "8 assets in Earn": eight rows were listed of the 33 there are.
+  // Each listed Spoke's LPs once, whatever the number of its rows.
+  const pledgeable = [
+    ...new Map(ranked.flatMap(({ row }) => (row.spoke && row.collaterals?.length ? [[row.spoke, `${row.spoke}: ${row.collaterals.join(", ")}`] as const] : []))).values(),
+  ]
+  const earnRates = ranked.flatMap(({ row }) => (row.kind === "earn" && row.supplyApyPct !== undefined ? [`${row.name} ${earnInAll(row).toFixed(2)}%`] : []))
   const kindName = { earn: "Earn", borrow: "Borrow", loop: "Loop" } as const
-  const counts = (["earn", "borrow", "loop"] as const).map((kind) => `${rows.filter((row) => row.kind === kind).length} ${kindName[kind]}`).join(", ")
+  const counts = (["earn", "borrow", "loop"] as const).map((kind) => `${rows.find((row) => row.kind === kind && row.listCount !== undefined)?.listCount ?? rows.filter((row) => row.kind === kind).length} ${kindName[kind]}`).join(", ")
   return {
-    note: `${source} In all there are ${counts} rows here and ${ranked.length} are listed: never call the listed ones all there are, or their number the total. drawCapUsd is a Spoke's draw cap: call it the draw cap. A Borrow row's borrowApyPct is the borrow APY the Borrow page shows (call it the borrow APY, never an APY) and riskPremiumPct the collateral risk premium it shows beside it as "+X%", or riskPremiumMinPct and riskPremiumMaxPct the range it shows when the premium depends on the collateral ("+0.51–2.54%"). An Earn row's supplyApyPct is its deposit APY (say "deposit APY", never "supply APY") and riskPremiumPct the part of it borrowers' risk premiums pay, shown beside it as "+X%".${
-      loops
-        ? " A Loop row's netApyPct is the Net APY the Loop list shows, at its targetLeverage (say both), and maxLtvPct its Max LTV. That is the market at its highest multiple, never what the user's own loop earns: their loop's own multiple and Net APY are in their positions. Its borrowApyPct is the base borrow APY the Loop page shows and riskPremiumPct the \"+X%\" its risk premium adds beside it (\"5.02% APY + 1.30% risk premium\"): call it the borrow APY, never an APY."
-        : ""
-    }${
-      wholeKind
-        ? ` Every ${kindWanted === "loop" ? "Loop" : kindWanted === "earn" ? "Earn" : "Borrow"} market is listed, best first: the first one is the best of all of them. When the user names a token for it, the best is the first row holding that token.`
-        : ""
-    }`,
+    // One entry a subject: each string the model reads is cut at 1,200 characters (`sanitizeAaveData`), and one long note
+    // lost its end. The totals come first.
+    note: [
+      `${source} In all there are ${counts} rows here and ${ranked.length} are listed: never call the listed ones all there are, or their number the total.${earnTotalsNote(rows)}`,
+      `drawCapUsd is a Spoke's draw cap: call it the draw cap. pledgedUsd is all the LP pledged in that row's collateral market. A Borrow row's borrowApyPct is the borrow APY the Borrow page shows (call it the borrow APY, never an APY) and riskPremiumPct the collateral risk premium it shows beside it as "+X%", or riskPremiumMinPct and riskPremiumMaxPct the range it shows when the premium depends on the collateral ("+0.51–2.54%"). An Earn row's supplyApyPct is its deposit APY (say "deposit APY", never "supply APY") and riskPremiumPct the part of it borrowers' risk premiums pay, shown beside it as "+X%".`,
+      ...(loops
+        ? [
+            "A Loop row's netApyPct is the Net APY the Loop list shows, at its targetLeverage (say both), and maxLtvPct its Max LTV. That is the market at its highest multiple, never what the user's own loop earns: their loop's own multiple and Net APY are in their positions. Its borrowApyPct is the base borrow APY the Loop page shows and riskPremiumPct the \"+X%\" its risk premium adds beside it (\"5.02% APY + 1.30% risk premium\"): call it the borrow APY, never an APY.",
+          ]
+        : []),
+      ...(wholeKind
+        ? [
+            `Every ${kindWanted === "loop" ? "Loop" : kindWanted === "earn" ? "Earn" : "Borrow"} market is listed, best first: the first one is the best of all of them. When the user names a token for it, the best is the first row holding that token.`,
+          ]
+        : []),
+      ...(earnRates.length
+        ? [`An Earn row pays supplyApyPct plus riskPremiumPct in all, and Earn is ranked by that total: ${earnRates.join(", ")}. For the best rate, give the total with its two parts.`]
+        : []),
+      ...(pledgeable.length ? ["The LPs that can be pledged to borrow on each Spoke follow; name these when asked which LP is needed.", ...pledgeable] : []),
+    ],
     markets: ranked.map(({ row }) => ({
       kind: row.kind,
       scope: scopeOf[row.kind],
@@ -1004,6 +1117,7 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
       ...usd("suppliedUsd", row.suppliedUsd),
       ...usd("borrowedUsd", row.borrowedUsd),
       ...usd("drawCapUsd", row.drawCapUsd),
+      ...usd("pledgedUsd", row.pledgedUsd),
       ...usd("availableUsd", row.availableUsd),
       ...(row.utilizationPct !== undefined ? { utilizationPct: Math.round(row.utilizationPct * 100) / 100 } : {}),
       ...(row.maxLeverage !== undefined ? { maxLeverage: row.maxLeverage } : {}),
@@ -1371,7 +1485,7 @@ export function networkNote(network: AskAINetworkName): string {
  * liquidation rules come from Avana's docs and the figures here, never a refusal.
  */
 export const STANDING_CONTEXT_NOTE =
-  "standing holds the user's whole position snapshot as their app shows it right now: Earn deposits, Borrow accounts with their health factors, Loops, Umbrella stakes and reserves, Rewards AVA points, wallet tokens, token prices and every Earn market. It comes with every question, in every language and however long: answer any question about their positions, rates, health factor, Umbrella, Rewards or prices from it (with the turn's other data, which is newer when both give a figure), in the user's language. Never say you cannot see their positions, a rate, a health factor, the Earn markets, Umbrella or their points when standing has them; when a list is empty, they hold none of it. Rates are APY in every language, never APR (never \"APR\", \"TAEG\", \"TAE\" or \"effektiver Jahreszins\"): give a deposit's apyPct with its riskPremiumPct as the premium on top (\"4.06% APY (+0.99% risk premium)\"), a debt's borrowApyPct the same way, an Earn market's apyPct with its riskPremiumPct. Umbrella apyPct is the reserve's APY. A debt's owed is its amount in its own token; debtUsd, usd and valueUsd are dollars: write them with $, never with a token's name. prices are the app's token prices: use them for liquidation math (a position is liquidated when its health factor falls below 1; the health factor moves with the collateral's value over the debt's). For how liquidation works, say what Avana's docs and these figures say; never refuse."
+  "standing holds the user's whole position snapshot as their app shows it right now: Earn deposits, Borrow accounts with their health factors, Loops, Umbrella stakes and reserves, Rewards AVA points, wallet tokens, token prices and every Earn market. It comes with every question, in every language and however long: answer any question about their positions, rates, health factor, Umbrella, Rewards or prices from it (with the turn's other data, which is newer when both give a figure), in the user's language. Never say you cannot see their positions, a rate, a health factor, the Earn markets, Umbrella or their points when standing has them; when a list is empty, they hold none of it. Rates are APY in every language, never APR (never \"APR\", \"TAEG\", \"TAE\" or \"effektiver Jahreszins\"): give a deposit's apyPct with its riskPremiumPct as the premium on top (\"4.06% APY (+0.99% risk premium)\"), a debt's borrowApyPct the same way, an Earn market's apyPct with its riskPremiumPct. Umbrella apyPct is the reserve's APY. lpBorrowRates is what borrowing against the LP they named costs (its pair may be written in either order, ETH as WETH). earnTotals is the whole Earn list's: never sum rows for a total. A debt's owed is its amount in its own token; debtUsd, usd and valueUsd are dollars: write them with $, never with a token's name. prices are the app's token prices: use them for liquidation math (a position is liquidated when its health factor falls below 1; the health factor moves with the collateral's value over the debt's). For how liquidation works, say what Avana's docs and these figures say; never refuse."
 
 type StandingContext = Record<string, unknown>
 
@@ -1419,6 +1533,7 @@ export function standingContext(snapshot: SandboxSnapshot): StandingContext {
       debtUsd: cents(row.debtUsd),
       debtSymbol: row.debtSymbol,
       ...owedInToken(snapshot, row.debtSymbol, row.debtUsd),
+      ...loopLoan(row),
       ...(row.leverage !== undefined ? { leverage: roundPct(row.leverage) } : {}),
       healthFactor: row.healthFactor === undefined ? null : roundPct(row.healthFactor),
     })),
@@ -1441,8 +1556,29 @@ export function standingContext(snapshot: SandboxSnapshot): StandingContext {
       ? { unpledgedLps: { count: snapshot.walletLpTotals.count, valueUsd: cents(snapshot.walletLpTotals.valueUsd) } }
       : {}),
     ...(snapshot.prices?.length ? { prices: snapshot.prices.map((row) => ({ symbol: row.symbol, priceUsd: row.priceUsd })) } : {}),
+    // Said once a question names an LP: what borrowing against it costs, whichever read answers the turn.
+    ...(snapshot.markets?.some((row) => row.collateral)
+      ? {
+          lpBorrowRates: snapshot.markets.flatMap((row) =>
+            row.collateral
+              ? [
+                  {
+                    lp: row.collateral,
+                    ...(row.spoke ? { spoke: row.spoke } : {}),
+                    borrow: row.name,
+                    ...(row.borrowApyPct !== undefined ? { borrowApyPct: row.borrowApyPct } : {}),
+                    ...(row.riskPremiumPct !== undefined ? { riskPremiumPct: row.riskPremiumPct } : {}),
+                    ...(row.maxLtvPct !== undefined ? { maxLtvPct: row.maxLtvPct } : {}),
+                    ...(row.liquidationThresholdPct !== undefined ? { liquidationThresholdPct: row.liquidationThresholdPct } : {}),
+                  },
+                ]
+              : [],
+          ),
+        }
+      : {}),
     ...(snapshot.earnMarkets?.length
       ? {
+          ...(snapshot.earnMarkets[0]!.listSuppliedUsd !== undefined ? { earnTotals: earnTotalsNote(snapshot.earnMarkets).trim() } : {}),
           earnMarkets: snapshot.earnMarkets
             .filter((row) => row.kind === "earn")
             .map((row) => ({

@@ -109,7 +109,7 @@ describe("sandboxMarkets: the Sandbox's own figures", () => {
     expect(result.markets.find((row) => row.kind === "earn")).toMatchObject({ supplyApyPct: 2.84, riskPremiumPct: 0.5 })
     const loops = sandboxMarkets(shot, "which loop pays most")!
     expect(loops.markets.find((row) => row.kind === "loop")).toMatchObject({ borrowApyPct: 5.02, riskPremiumPct: 1.3 })
-    expect(loops.note).toMatch(/never an APY/)
+    expect(String(loops.note)).toMatch(/never an APY/)
   })
 })
 
