@@ -213,6 +213,7 @@ export function LoopActionPageClient({
   initialMarket,
   initialPositionId,
   initialLeverage,
+  initialAmount,
   onRequestClose,
 }: {
   kind: "loop" | "deleverage" | "close"
@@ -225,6 +226,8 @@ export function LoopActionPageClient({
   initialMarket?: LoopMarket
   initialPositionId?: string
   initialLeverage?: string
+  /** The dollars to put in (the Collateral field of a Sandbox loop it opens or adds to), e.g. from an Ask AI card. */
+  initialAmount?: string
   /** Embedded deleverage hands a close-only position to the Close tab. */
   onRequestClose?: () => void
 }) {
@@ -261,7 +264,7 @@ export function LoopActionPageClient({
   const [selectedPositionId, setSelectedPositionId] = useState<string | undefined>(initialPositionId)
   const [selectedMarketId, setSelectedMarketId] = useState<string | undefined>(validInitialMarketId)
   const sandbox = useIsSandbox()
-  const [openAmount, setOpenAmount] = useState("")
+  const [openAmount, setOpenAmount] = useState(() => (kind === "loop" && initialAmount && Number(initialAmount) > 0 ? initialAmount : ""))
   // The market picked on the picker (or in the link) pins its pool: a position elsewhere never stands in for it.
   const pinnedPool = (selectedMarketId ? marketsById.get(selectedMarketId)?.poolSlug : undefined) ?? initialPool
   const realPosition = useMemo(() => {

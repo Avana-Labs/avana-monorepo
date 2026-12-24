@@ -1447,6 +1447,8 @@ export default defineSchema({
     createdAt: v.number(),
     firedAt: v.optional(v.number()),
     fires: v.optional(v.array(v.object({ at: v.number(), value: v.number() }))),
+    /** The Ask AI chat that set it: the bell's "Open chat" opens that chat. */
+    threadId: v.optional(v.string()),
   })
     .index("by_wallet", ["wallet"])
     .index("by_key", ["key"]),

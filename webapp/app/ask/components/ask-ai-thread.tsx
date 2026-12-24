@@ -12,7 +12,7 @@ import { ASK_AI_COMPOSE_EVENT, AskAIPositionChip, AskAISettingsMenu } from "./as
 import { type ThreadMessage, ThreadPrimitive } from "@assistant-ui/react"
 import { useMutation } from "convex/react"
 import Link from "next/link"
-import { Archive, ArrowDown, ArrowUp, Check, ChevronDown, Copy, FileText, MoreHorizontal, Pencil, Square, ThumbsDown, ThumbsUp, X } from "lucide-react"
+import { Archive, ArrowDown, ArrowUp, Check, ChevronDown, Copy, FileText, MoreHorizontal, Pencil, RefreshCw, Square, ThumbsDown, ThumbsUp, X } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react"
@@ -62,7 +62,7 @@ import { AskAISidebarGlyph } from "./ask-ai-rail"
 import { AskAIFinancialResultCard, type AskAIFinancialResult } from "./ask-ai-financial-result-card"
 import { AskAiRunCards } from "./ask-ai-run-cards"
 import type { AskAiRun } from "@/convex/lib/askAI/modeRun"
-import { askAIQuestionTops, isAskAIThreadAtBottom, previousAskAIQuestionTop } from "./ask-ai-phone-scroll"
+import { askAIQuestionTops, askAITableUnderPill, isAskAIThreadAtBottom, previousAskAIQuestionTop } from "./ask-ai-phone-scroll"
 
 const FEEDBACK_REASONS = ["Incorrect", "Outdated data", "Not helpful", "Missing context", "Unsafe", "Other"]
 
@@ -421,6 +421,34 @@ export function splitAskAIFollowUp(text: string): { text: string; followUp: stri
   return { text: body, followUp: followUp && followUp.length <= 120 ? followUp : null }
 }
 
+/**
+ * An answer stopped with Stop: a neutral "Stopped" with the error's Retry control (24 Dec QA: a red "The response
+ * stopped" read as a fault). The stopped message is given back, so it never counts toward the day's 50.
+ */
+export function AskAIStoppedNote({ onRetry }: { onRetry?: () => void | Promise<void> }) {
+  const { t } = useTranslation()
+  return (
+    <div
+      role="status"
+      data-testid="ask-ai-stopped-note"
+      className="flex w-full max-w-sm items-center gap-2.5 rounded-2xl bg-muted px-4 py-3 text-sm text-muted-foreground"
+    >
+      <Square className="size-3.5 shrink-0 fill-current" aria-hidden />
+      <p>{t("Stopped")}</p>
+      {onRetry ? (
+        <button
+          type="button"
+          onClick={() => void onRetry()}
+          className="ms-auto flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-foreground transition-colors hover:bg-background/60"
+        >
+          <RefreshCw className="size-3" aria-hidden />
+          {t("Retry")}
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
 /** A card older than this no longer answers a "yes": the request it came from is stale. */
 const LIVE_CARD_MS = 15 * 60 * 1000
 
@@ -428,6 +456,7 @@ function DirectAssistantMessage({
   message,
   threadId,
   onRetry,
+  onRetryStopped,
   latest = false,
   thinkingSince,
   onFollowUp,
@@ -435,6 +464,8 @@ function DirectAssistantMessage({
   message: ThreadMessage
   threadId: string | null
   onRetry: () => void | Promise<void>
+  /** Asks a stopped answer's question again; none on an older answer. */
+  onRetryStopped?: () => void | Promise<void>
   /** Sends the answer's suggested next question; only the latest answer gets it. */
   onFollowUp?: (prompt: string) => void
   /** The last message in the thread. */
@@ -442,6 +473,7 @@ function DirectAssistantMessage({
   /** When the question was sent: the thinking clock counts from it. */
   thinkingSince?: number
 }) {
+  const { t } = useTranslation()
   const [mountedAt] = useState(() => Date.now())
   const live = latest && message.createdAt instanceof Date && mountedAt - message.createdAt.getTime() < LIVE_CARD_MS
   const submitFeedback = useMutation(api.askAI.submitFeedback)
@@ -471,6 +503,8 @@ function DirectAssistantMessage({
   const status = "status" in message ? message.status : undefined
   const complete = status?.type === "complete"
   const failed = status?.type === "incomplete"
+  // Stopped with Stop: a calm "Stopped", not an error.
+  const stopped = status?.type === "incomplete" && status.reason === "cancelled"
   const errorValue = failed && status && "error" in status ? status.error : undefined
   // Ask AI's bot guard paused this session: a calm note with the time it ends, no Retry.
   const pausedUntil = askAIPausedUntil(errorValue)
@@ -502,10 +536,12 @@ function DirectAssistantMessage({
         )}
         {failed && pausedUntil !== null ? (
           <AskAIPausedNote until={pausedUntil} />
+        ) : stopped ? (
+          <AskAIStoppedNote onRetry={onRetryStopped} />
         ) : failed ? (
           <ErrorState
-            title="The response stopped"
-            detail={resolveAskAIErrorDetail(errorValue)}
+            title={t("The response stopped")}
+            detail={t(resolveAskAIErrorDetail(errorValue))}
             retrying={false}
             onRetry={persisted ? undefined : () => void onRetry()}
           />
@@ -517,12 +553,18 @@ function DirectAssistantMessage({
                 <>
                   <button
                     type="button"
-                    aria-label="Copy answer"
-                    onClick={async () => {
-                      await navigator.clipboard.writeText(responseText)
-                      setCopied(true)
-                      if (copyResetRef.current) clearTimeout(copyResetRef.current)
-                      copyResetRef.current = setTimeout(() => setCopied(false), 2000)
+                    aria-label={t("Copy answer")}
+                    onClick={() => {
+                      // As the app's other Copy buttons: a browser that refuses the clipboard (NotAllowedError, an
+                      // unfocused tab) leaves the icon as it was, never an uncaught error (24 Dec QA).
+                      void navigator.clipboard
+                        ?.writeText(responseText)
+                        .then(() => {
+                          setCopied(true)
+                          if (copyResetRef.current) clearTimeout(copyResetRef.current)
+                          copyResetRef.current = setTimeout(() => setCopied(false), 2000)
+                        })
+                        .catch(() => {})
                     }}
                     className="inline-flex size-8 items-center justify-center rounded-md hover:bg-muted hover:text-foreground"
                   >
@@ -530,7 +572,7 @@ function DirectAssistantMessage({
                   </button>
                   <button
                     type="button"
-                    aria-label="Mark answer as helpful"
+                    aria-label={t("Mark answer as helpful")}
                     disabled={helpful || !threadId}
                     onClick={async () => {
                       if (!threadId) return
@@ -543,7 +585,7 @@ function DirectAssistantMessage({
                   </button>
                   <button
                     type="button"
-                    aria-label="Report a problem with this answer"
+                    aria-label={t("Report a problem with this answer")}
                     onClick={() => setFeedbackOpen(true)}
                     className="inline-flex size-8 items-center justify-center rounded-md hover:bg-muted hover:text-foreground"
                   >
@@ -879,7 +921,7 @@ export function Composer({
                 <AskAIVoiceBar voice={voice} />
                 <button
                   type="submit"
-                  aria-label="Send message"
+                  aria-label={t("Send message")}
                   className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-brand text-white transition hover:opacity-90"
                 >
                   <ArrowUp className="size-[18px]" />
@@ -892,7 +934,7 @@ export function Composer({
                 {running ? (
                   <button
                     type="button"
-                    aria-label="Stop generating"
+                    aria-label={t("Stop generating")}
                     onClick={() => void onCancel()}
                     className="inline-flex size-9 items-center justify-center rounded-full bg-foreground text-background transition hover:bg-foreground/90"
                   >
@@ -903,7 +945,7 @@ export function Composer({
                   {voice.supported ? <AskAIVoiceButton disabled={disabled} voice={voice} /> : null}
                   <button
                     type="submit"
-                    aria-label="Send message"
+                    aria-label={t("Send message")}
                     disabled={disabled || (!value.trim() && !hasReadyImage && quotes.length === 0) || imagesBlock || tooLong}
                     className="inline-flex size-9 items-center justify-center rounded-full bg-brand text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-foreground/15 disabled:text-foreground/40"
                   >
@@ -979,6 +1021,7 @@ export function AskAIThread({
   runningPrompt,
   messages,
   onRetry,
+  onRetryStopped,
   onSend,
   onCancelRunning,
   onCancelQueued,
@@ -1010,6 +1053,8 @@ export function AskAIThread({
   runningPrompt?: string
   messages: readonly ThreadMessage[]
   onRetry: () => void | Promise<void>
+  /** Asks a stopped answer's question again (the latest answer only). */
+  onRetryStopped?: () => void | Promise<void>
   onSend: (prompt: string, images?: AskAISentImage[]) => void | Promise<void>
   onCancelRunning: () => void | Promise<void>
   onCancelQueued: (turnId: string) => void | Promise<void>
@@ -1127,8 +1172,8 @@ export function AskAIThread({
       <div className="flex h-12 shrink-0 items-center gap-2 px-3 sm:px-4">
         <button
           type="button"
-          aria-label={threadsOpen ? "Hide sidebar" : "Open sidebar"}
-          title={threadsOpen ? "Hide sidebar" : "Open sidebar"}
+          aria-label={threadsOpen ? t("Hide sidebar") : t("Open sidebar")}
+          title={threadsOpen ? t("Hide sidebar") : t("Open sidebar")}
           onClick={onToggleThreads}
           // The list closed, from 768px its toggle is the rail's (ask-ai-rail): one button, where the icons are.
           className={cn(
@@ -1152,7 +1197,7 @@ export function AskAIThread({
             >
               <input
                 autoFocus
-                aria-label={`Rename ${title}`}
+                aria-label={t("Rename {title}").replace("{title}", title)}
                 value={draftTitle}
                 maxLength={80}
                 onChange={(event) => setDraftTitle(event.target.value)}
@@ -1175,7 +1220,7 @@ export function AskAIThread({
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  aria-label="Chat options"
+                  aria-label={t("Chat options")}
                   className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                   data-testid="ask-ai-title-menu"
                 >
@@ -1191,13 +1236,13 @@ export function AskAIThread({
                     }}
                   >
                     <Pencil className="size-4" aria-hidden />
-                    Rename
+                    {t("Rename")}
                   </DropdownMenuItem>
                 ) : null}
                 {onArchiveThread ? (
                   <DropdownMenuItem onSelect={() => void onArchiveThread(threadId)}>
                     <Archive className="size-4" aria-hidden />
-                    Archive
+                    {t("Archive")}
                   </DropdownMenuItem>
                 ) : null}
               </DropdownMenuContent>
@@ -1255,7 +1300,9 @@ export function AskAIThread({
             stickToBottomRef.current = atBottom
             setShowScrollToLatest(!atBottom)
             setShowPreviousMessage(
-              !atBottom && previousAskAIQuestionTop(askAIQuestionTops(viewport), viewport.scrollTop) !== null,
+              !atBottom &&
+                previousAskAIQuestionTop(askAIQuestionTops(viewport), viewport.scrollTop) !== null &&
+                !askAITableUnderPill(viewport),
             )
           }}
           className="relative flex flex-1 flex-col overflow-x-auto overflow-y-auto"
@@ -1287,7 +1334,7 @@ export function AskAIThread({
                       onClick={onLoadMoreMessages}
                       className="mx-auto rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
                     >
-                      Load earlier messages
+                      {t("Load earlier messages")}
                     </button>
                   ) : null}
                   {messages.map((message, index) =>
@@ -1302,6 +1349,7 @@ export function AskAIThread({
                         message={message}
                         threadId={threadId}
                         onRetry={onRetry}
+                        onRetryStopped={message === messages.at(-1) && !runningPrompt ? onRetryStopped : undefined}
                         latest={message === messages.at(-1)}
                         thinkingSince={messages[index - 1]?.createdAt?.getTime()}
                         onFollowUp={

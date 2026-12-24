@@ -186,14 +186,15 @@ export function buildAaveCard(
         .forEach((item) => collect(item, row.chainId ?? chain, depth + 1))
     }
     collect(data, undefined)
+    // No rewards: the answer says so, and an empty card reading "No claimable rewards returned" under a question about
+    // something else was noise (24 Dec QA).
+    if (!rewards.length) return null
     return {
       ...base,
       kind: "portfolio",
       title: "Aave claimable rewards",
       metrics: [],
-      badges: rewards.length
-        ? rewards.slice(0, 6).map((row) => `${ownTokens(row.amount)} ${row.symbol} claimable`)
-        : ["No claimable rewards returned"],
+      badges: rewards.slice(0, 6).map((row) => `${ownTokens(row.amount)} ${row.symbol} claimable`),
       columns: ["Reward", "Amount", "Value", "Chain"],
       rows: rewards.slice(0, 30).map((row, index) => ({
         id: String(index),

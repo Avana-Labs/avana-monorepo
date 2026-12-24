@@ -155,6 +155,14 @@ async function loadLedger() {
   return buildLedger((await loadRawGlobals())["markets.listMarketSnapshots"] ?? [], ledgerDeltas)
 }
 
+/**
+ * The captured market list as the server serves it, before the visitor's own deltas: the rows the Earn page starts
+ * from before it adds the visitor's deposits (`withOwnDeposits`), so Ask AI's Earn totals are the page's.
+ */
+export async function capturedMarketList(): Promise<any[]> {
+  return ledgerListRows((await loadRawGlobals())["markets.listMarketSnapshots"] ?? [], new Map())
+}
+
 let globalsPromise: Promise<Record<string, any>> | null = null
 /** The global reads, the market list on the Hub / Spoke ledger (DAI and crvUSD Earn markets included). */
 function loadGlobals() {

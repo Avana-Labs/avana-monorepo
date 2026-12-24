@@ -19,6 +19,7 @@ import { AskAIRail, AskAISidebarGlyph } from "./ask-ai-rail"
 import { AskAIStarterRows } from "./ask-ai-starter-rows"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
+import { useCspNonce } from "@/app/lib/csp-nonce"
 
 // Matches the live list's rows (ask-ai-thread-list.tsx NAV_ROW), so the page swaps in without a shift.
 const SKELETON_NAV_ROW = "flex h-9 items-center gap-3 rounded-lg px-2.5 text-left text-[14px] font-normal leading-5 text-foreground"
@@ -105,6 +106,8 @@ const greetingScript = (dayLines: readonly string[], anytime: readonly string[])
 export function AskAILoadingBody() {
   const { t } = useTranslation()
   const hydrated = useHydrated()
+  // The greeting script runs under the page's strict CSP only with the request's nonce.
+  const nonce = useCspNonce()
   // The same words the live page says (no name yet), so the heading never swaps. Written on the first paint: the
   // server cannot know the visitor's clock, so the HTML carries a one-line script that writes the local greeting
   // before the page shows, and the client renders take it from their own clock (Josue, 22 Dec: the empty heading).
@@ -191,7 +194,12 @@ export function AskAILoadingBody() {
                   {/* Only in the server's HTML and the render that hydrates it: a script React creates on the client never
                       runs and logs "Encountered a script tag" (22 Dec), and those copies have the greeting already. */}
                   {hydrated ? null : (
-                    <script dangerouslySetInnerHTML={{ __html: greetingScript(askAIGreetingLines(t), askAIAnytimeGreetingLines(t)) }} />
+                    <script
+                      nonce={nonce}
+                      // The browser hides a nonce once read, so the hydrating render sees it empty.
+                      suppressHydrationWarning
+                      dangerouslySetInnerHTML={{ __html: greetingScript(askAIGreetingLines(t), askAIAnytimeGreetingLines(t)) }}
+                    />
                   )}
                 </div>
                 <AskAIStarterRows className="md:hidden" />

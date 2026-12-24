@@ -16,6 +16,8 @@ import { primaryCtaClass } from "@/app/components/action-page/action-cta"
 import { useTransactAccessCta } from "@/app/lib/transact-access"
 import { parseUmbrellaAsset, umbrellaProposalHref, umbrellaProposalTarget } from "@/app/lib/umbrella/tab-param"
 import { UmbrellaStakeCard, umbrellaCardAvailable } from "@/app/umbrella/umbrella-stake-card"
+import { api } from "@/convex/_generated/api"
+import { askAIBackendClient } from "../ask-ai-convex-boundary"
 import {
   ASK_AI_PENDING_PROPOSAL,
   ASK_AI_PROPOSAL_PENDING_EVENT,
@@ -23,8 +25,14 @@ import {
   ASK_AI_VOICE_CONFIRM_EVENT,
 } from "./ask-ai-voice"
 
+/** What became of a card, saved with its answer (askAI.recordProposalOutcome): every device shows the same. */
+export type AskAIProposalOutcome = { status: "running" | "done" | "cancelled"; at?: number; label?: string }
+
+/** A saved answer's card: where its outcome is kept (the answer and the card's place in it) and that outcome. */
+export type AskAISavedCard = { messageId: string; index: number; outcome?: AskAIProposalOutcome }
+
 /** What Ask AI's propose_action / propose_swap tools return: intent only, never calldata. */
-export type AskAIProposal =
+export type AskAIProposal = (
   | {
       proposed: true
       type: "action"
@@ -38,6 +46,32 @@ export type AskAIProposal =
       label?: string
     }
   | { proposed: true; type: "swap"; from: string; to: string; amount?: string }
+) & { saved?: AskAISavedCard }
+
+/**
+ * Saves what became of a saved answer's card. A "running" claim the server refuses (`ok: false`) means the card already
+ * ran (here or on another device) or is running: it is not run again. Null when nothing was saved (a card still
+ * streaming, no backend, or a backend without this call): the card then works as before.
+ */
+export async function saveProposalOutcome(
+  saved: AskAISavedCard | undefined,
+  status: AskAIProposalOutcome["status"],
+  label?: string,
+): Promise<{ ok: boolean; outcome?: AskAIProposalOutcome } | null> {
+  if (!saved) return null
+  const client = askAIBackendClient()
+  if (!client) return null
+  try {
+    return await client.mutation(api.askAI.recordProposalOutcome, {
+      messageId: saved.messageId,
+      index: saved.index,
+      status,
+      ...(label ? { label } : {}),
+    })
+  } catch {
+    return null
+  }
+}
 
 export function asProposal(payload: unknown): AskAIProposal | null {
   const p = payload as Partial<AskAIProposal> | null
@@ -121,6 +155,9 @@ export function proposalTitle(proposal: AskAIProposal, t: (key: string) => strin
 export function proposalButtonLabel(proposal: AskAIProposal, title: string) {
   if (proposal.type === "swap") return [title, proposal.amount, proposal.from.toUpperCase()].filter(Boolean).join(" ")
   if (proposal.product === "borrow" && proposal.kind === "supply" && proposal.label) return `${title} ${proposal.label}`
+  // A Loop's amount is the dollar value it puts in (the card's Collateral field): "Loop $500".
+  if (proposal.product === "loop" && proposal.amount && Number.isFinite(Number(proposal.amount)))
+    return `${title} $${Number(proposal.amount).toLocaleString("en-US")}`
   const symbol = proposal.assetId ? (proposal.assetId.split(/[-:]/).pop() ?? "").toUpperCase() : ""
   return [title, proposal.amount, symbol].filter(Boolean).join(" ")
 }
@@ -186,8 +223,16 @@ export function AskAIActionProposal({
   // Desktop shows the card inline under the reply (B1z15, 15 Dec 2026); phones keep the bottom sheet.
   const inline = useMediaQuery("(min-width: 768px)")
   const [inlineOpen, setInlineOpen] = useState(true)
+  const title = proposalTitle(proposal, t)
+  // The button names the action ("Deposit 2 GHO", "Swap 10 USDC"), never a bare "Review action" (B1z15).
+  const label = proposalButtonLabel(proposal, title)
+  // Ran before (this answer's saved outcome, from any device): its receipt line stands in for the card, never a live
+  // button that could run it twice (QA: a reopened chat showed "Borrow 100.00 USDC" again).
+  const savedOutcome = proposal.saved?.outcome
+  const savedDone = savedOutcome?.status === "done"
   // "Done" line once the action's receipt shows, as a finished task ends with a summary (B1z15).
-  const [done, setDone] = useState(false)
+  const [doneHere, setDoneHere] = useState(false)
+  const done = doneHere || savedDone
   const inlineRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (done) return
@@ -195,7 +240,9 @@ export function AskAIActionProposal({
     if (!root) return
     const check = () => {
       const scope = inline ? root : document.querySelector("[data-ask-ai-proposal-dialog]")
-      if (scope?.querySelector("[data-testid=action-success-stage]")) setDone(true)
+      if (!scope?.querySelector("[data-testid=action-success-stage]")) return
+      setDoneHere(true)
+      void saveProposalOutcome(proposal.saved, "done", label)
     }
     check()
     const observer = new MutationObserver(check)
@@ -239,10 +286,18 @@ export function AskAIActionProposal({
       if (!isNewest()) return
       setAnswered(true)
       delete w[ASK_AI_PENDING_PROPOSAL]
-      setOpen(true)
-      // This card only: inline it is this card's own box (an older card's receipt is never touched); on phones the
-      // one open sheet.
-      confirmThroughCard(() => (inline ? inlineRef.current : document.querySelector("[data-ask-ai-proposal-dialog]")))
+      const run = () => {
+        setOpen(true)
+        // This card only: inline it is this card's own box (an older card's receipt is never touched); on phones the
+        // one open sheet.
+        confirmThroughCard(() => (inline ? inlineRef.current : document.querySelector("[data-ask-ai-proposal-dialog]")))
+      }
+      // A card not saved yet (its answer still streaming) has nothing to claim.
+      if (!proposal.saved) return run()
+      // The server holds the run first: a card that already ran, or runs on another device, is never run again.
+      void saveProposalOutcome(proposal.saved, "running").then((claim) => {
+        if (!claim || claim.ok) run()
+      })
     }
     const onCancel = () => {
       if (!isNewest()) return
@@ -251,6 +306,7 @@ export function AskAIActionProposal({
       setDialogOpen(false)
       setInlineOpen(false)
       closePanel?.()
+      void saveProposalOutcome(proposal.saved, "cancelled")
     }
     window.addEventListener(ASK_AI_VOICE_CONFIRM_EVENT, onConfirm)
     window.addEventListener(ASK_AI_VOICE_CANCEL_EVENT, onCancel)
@@ -272,9 +328,18 @@ export function AskAIActionProposal({
     )
   }
 
-  const title = proposalTitle(proposal, t)
-  // The button names the action ("Deposit 2 GHO", "Swap 10 USDC"), never a bare "Review action" (B1z15).
-  const label = proposalButtonLabel(proposal, title)
+  // A card that ran before this visit: its receipt line alone. The anchor stays, so an older card never takes the "yes".
+  if (savedDone && !doneHere) {
+    return (
+      <>
+        <span ref={anchorRef} data-ask-ai-proposal-anchor="" hidden />
+        <p className="mt-2 flex items-center gap-1.5 text-[14px] text-foreground" data-testid="ask-ai-proposal-done">
+          <Check aria-hidden className="size-4 text-brand" />
+          {t("Done")}: {savedOutcome?.label ?? label}
+        </p>
+      </>
+    )
+  }
   if (inline) {
     return (
       <>

@@ -121,7 +121,7 @@ export const mine = query({
  * (a reload, a second tab) sets nothing new.
  */
 export const create = mutation({
-  args: { wallet: v.string(), key: v.string(), kind, symbol: v.optional(v.string()), direction, threshold: v.number() },
+  args: { wallet: v.string(), key: v.string(), kind, symbol: v.optional(v.string()), direction, threshold: v.number(), threadId: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const wallet = await requireSandboxWallet(ctx, args.wallet)
     const key = args.key.slice(0, 200)
@@ -138,6 +138,7 @@ export const create = mutation({
       threshold: args.threshold,
       paused: false,
       createdAt: Date.now(),
+      ...(args.threadId ? { threadId: args.threadId.slice(0, 64) } : {}),
     }
     const id = await ctx.db.insert("askCheckins", doc)
     await evaluateCheckins(ctx, wallet)
@@ -165,6 +166,12 @@ export const update = mutation({
 export async function readCheckinFires(ctx: Ctx, wallet: string) {
   const rows = await ctx.db.query("askCheckins").withIndex("by_wallet", (q) => q.eq("wallet", wallet)).collect()
   return rows.flatMap((c) =>
-    (c.fires ?? []).map((fire: { at: number; value: number }) => ({ id: `ask-checkin:${String(c._id)}:${fire.at}`, title: describeCheckin(c), kind: c.kind, ...fire })),
+    (c.fires ?? []).map((fire: { at: number; value: number }) => ({
+      id: `ask-checkin:${String(c._id)}:${fire.at}`,
+      title: describeCheckin(c),
+      kind: c.kind,
+      ...fire,
+      ...(c.threadId ? { threadId: c.threadId } : {}),
+    })),
   )
 }

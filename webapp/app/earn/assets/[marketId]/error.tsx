@@ -11,5 +11,5 @@ export default function MarketDetailError({ error, reset }: { error: Error; rese
   }, [error])
 
   // An Earn page leads back to Earn, as the /lend boundary does, never to Portfolio.
-  return <RouteErrorFallback onRetry={reset} error={error} homeHref="/earn" homeLabel="Back to lend" />
+  return <RouteErrorFallback onRetry={reset} error={error} homeHref="/earn" homeLabel="Back to Earn" />
 }

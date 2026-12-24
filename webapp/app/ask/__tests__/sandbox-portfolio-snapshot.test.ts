@@ -93,7 +93,9 @@ describe("buildSandboxSnapshot", () => {
         debtUsd: 3_000,
         availableUsd: 1_500,
         healthFactor: 1.62,
-        debts: [{ symbol: "GHO", usd: 3_000, aprPct: 6.1 }],
+        // The Borrow tab's APY of the debts' 6.1% APR, never the APR alone (24 Dec QA: French read "APR 5.15%").
+        borrowApyPct: 6.29,
+        debts: [{ symbol: "GHO", usd: 3_000, aprPct: 6.1, borrowApyPct: 6.29 }],
       },
     ])
     expect(snapshot.loops).toHaveLength(1)

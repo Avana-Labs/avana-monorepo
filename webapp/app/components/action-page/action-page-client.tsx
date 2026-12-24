@@ -114,6 +114,7 @@ export function ActionPageClient({
           initialMarketId={initialMarketId}
           initialPositionId={initialPositionId}
           initialLeverage={initialLeverage}
+          initialAmount={initialAmount}
           embedded={embedded}
         />
       </LoopLoadingContext.Provider>

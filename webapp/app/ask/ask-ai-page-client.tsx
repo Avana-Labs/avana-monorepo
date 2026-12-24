@@ -2,7 +2,13 @@
 
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 import { toolStepsFromParts } from "./components/ask-ai-tool-activity"
-import { AskAIProposalPanelCloseContext, AskAIProposalPanelContext, asProposal, type AskAIProposal } from "./components/ask-ai-action-proposal"
+import {
+  AskAIProposalPanelCloseContext,
+  AskAIProposalPanelContext,
+  asProposal,
+  type AskAIProposal,
+  type AskAIProposalOutcome,
+} from "./components/ask-ai-action-proposal"
 import { AskAISidePanel } from "./components/ask-ai-side-panel"
 import { answerPendingProposal } from "./components/ask-ai-voice"
 import { useClaimGuestThreads } from "@/app/ask/claim-guest-threads"
@@ -17,6 +23,7 @@ import {
   useExternalStoreRuntime,
 } from "@assistant-ui/react"
 import { useUIMessages } from "@convex-dev/agent/react"
+import { useSearchParams } from "next/navigation"
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react"
 import type { FunctionArgs } from "convex/server"
 import type { Id } from "@/convex/_generated/dataModel"
@@ -61,10 +68,11 @@ import {
   askerTimeZone,
   positionsStillLoading,
   snapshotBeforeMarkets,
+  snapshotBeforeStanding,
   snapshotForOlderBackend,
   snapshotWhenRead,
 } from "./sandbox-portfolio-snapshot"
-import { chainMarketRows, sandboxMarketRows } from "./sandbox-market-rows"
+import { chainMarketRows, sandboxEarnMarkets, sandboxMarketRows, type SandboxMarketRow } from "./sandbox-market-rows"
 import { applySandboxCheckinChanges, sandboxCheckinRows } from "./ask-ai-sandbox-checkins"
 import { borrowApyPct, formatLtvPct, riskPremiumRangeLabel } from "@/app/lib/borrow-market-rows"
 
@@ -198,6 +206,8 @@ type PersistedRichParts = {
   usage?: AskAIUsage
   /** The model that wrote the answer (askAI.completeGeneratedTurn). */
   model?: string
+  /** What became of each action card, by its index among the answer's cards (askAI.recordProposalOutcome). */
+  proposalOutcomes?: Record<string, AskAIProposalOutcome>
 }
 
 type AskAIMetric = AskAIFinancialResult["metrics"][number]
@@ -258,6 +268,22 @@ export function storedActiveThread(network: "sandbox" | "sepolia"): string | nul
   }
 }
 
+/** The URL's chat (`/ask?chat=<threadId>`): each chat has its own address, so a reload or a link reopens it. */
+export const ASK_AI_CHAT_PARAM = "chat"
+
+export function chatFromUrl(search: string): string | null {
+  const id = new URLSearchParams(search).get(ASK_AI_CHAT_PARAM)?.trim()
+  return id && id.length <= 64 && /^[\w-]+$/.test(id) ? id : null
+}
+
+/** The address with `threadId` as its chat (none: a new chat), every other parameter kept. */
+export function withChatInUrl(href: string, threadId: string | null): string {
+  const url = new URL(href)
+  if (threadId) url.searchParams.set(ASK_AI_CHAT_PARAM, threadId)
+  else url.searchParams.delete(ASK_AI_CHAT_PARAM)
+  return `${url.pathname}${url.search}${url.hash}`
+}
+
 /** For tests: the next mount reads as the first after a page load. */
 export function resetAskLandingForTests(): void {
   askOpenedSinceLoad = false
@@ -272,6 +298,33 @@ function landedOnAsk(): boolean {
   } catch {
     return false
   }
+}
+
+/** Token families a question names loosely: "ETH" asks about WETH, "BTC" about WBTC (as sandbox-market-rows.ts reads them). */
+const TOKEN_FAMILIES = [
+  ["eth", "weth", "steth", "wsteth", "reth", "weeth", "cbeth"],
+  ["btc", "wbtc", "cbbtc", "tbtc", "lbtc"],
+]
+const tokenWords = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filter((word) => /[a-z]/.test(word))
+
+/**
+ * A market card's rows cut to the markets the question names, else to the ones its answer names, else all of them: a
+ * short question about one or two markets got a 36-row "Market results" card (24 Dec QA). A row is named by a token
+ * of its name ("ETH / USDT" by ETH) or of its venue ("Uniswap v3 Stable · GHO / USDC" by GHO).
+ */
+export function rowsTheQuestionNeeds<R extends { cells: string[] }>(columns: readonly string[], rows: R[], question?: string, answer?: string): R[] {
+  if (rows.length < 2) return rows
+  const venue = columns.findIndex((column) => /^venue$/i.test(column))
+  const named = (text: string | undefined) => {
+    if (!text) return []
+    const words = new Set(tokenWords(text))
+    const said = (token: string) => words.has(token) || TOKEN_FAMILIES.some((family) => family.includes(token) && family.some((member) => words.has(member)))
+    return rows.filter((row) => [row.cells[0], venue > 0 ? row.cells[venue] : undefined].some((cell) => cell && tokenWords(cell).some(said)))
+  }
+  const asked = named(question)
+  if (asked.length) return asked
+  const answered = named(answer)
+  return answered.length ? answered : rows
 }
 
 /** A table without the figure columns no row has ("—" all the way down); the name and the first figure always stay. */
@@ -461,7 +514,9 @@ export function buildFinancialCard(
         (rows ?? []).flatMap((row) => {
           const label = typeof row.symbol === "string" ? row.symbol : typeof row.pair === "string" ? row.pair : null
           const value = typeof row.valueUsd === "number" ? row.valueUsd : typeof row.collateralUsd === "number" ? row.collateralUsd - Number(row.debtUsd ?? 0) : null
-          return label && value != null && Number.isFinite(value) ? [{ label, type: type(row), value: sign * value, rate: rateOf(row) }] : []
+          // A deposit's or debt's risk premium (`riskPremiumPct`, the green "+X%" Portfolio shows under its base APY).
+          const premium = typeof row.riskPremiumPct === "number" && Number.isFinite(row.riskPremiumPct) && row.netApyPct == null ? row.riskPremiumPct : undefined
+          return label && value != null && Number.isFinite(value) ? [{ label, type: type(row), value: sign * value, rate: rateOf(row), premium }] : []
         })
       const listed = [
         ...named(rawLend, () => "Earn"),
@@ -476,6 +531,7 @@ export function buildFinancialCard(
         id: `position-${index}`,
         icons: marketIcons(row.label.replace(/^.*·\s*/, "")),
         cells: [row.label, row.type, ...(withRates ? [row.rate ?? "—"] : []), usd(row.value) ?? ""],
+        ...(withRates && row.rate && row.premium !== undefined ? { premiums: { 2: row.premium } } : {}),
       }))
       const health = typeof p.lowestHealthFactor === "number" && Number.isFinite(p.lowestHealthFactor) ? fixedDigits(p.lowestHealthFactor, 2) : null
       const metrics = [
@@ -648,7 +704,8 @@ export function buildFinancialCard(
           : []
       // The Sandbox's own markets (a Borrow row is one Spoke): each row's borrowed and draw cap, as the Hub asset page's
       // Spoke distribution shows them. A single TVL column showed a Spoke's draw cap as its TVL (22 Dec localhost).
-      const spokeFigures = p.simulated === true && markets.some((entry) => typeof asObject(entry).kind === "string")
+      // A chain tab's own page rows (`pageRows`) carry the same figures: Sepolia's card read "TVL: No data" (24 Dec QA).
+      const spokeFigures = (p.simulated === true || p.pageRows === true) && markets.some((entry) => typeof asObject(entry).kind === "string")
       const NOT_APPLICABLE = "—"
       // Two decimals, as the Spoke distribution table writes them ($4.97M borrowed of a $7.16M draw cap).
       const spokeUsd = (value: unknown) =>
@@ -884,12 +941,29 @@ function streamedProposals(parts: unknown): ThreadAssistantMessagePart[] {
   })
 }
 
+/**
+ * The reply to a question stopped with Stop (`promptMessageId`, turnQueue's cancelled turn) as stopped, not failed: the
+ * agent saves an aborted reply as failed, and it read as a red error (24 Dec QA).
+ */
+export function markStoppedAnswer(messages: readonly ThreadMessage[], promptMessageId?: string): readonly ThreadMessage[] {
+  if (!promptMessageId) return messages
+  const promptIndex = messages.findIndex((message) => message.role === "user" && message.id === promptMessageId)
+  if (promptIndex < 0) return messages
+  const nextQuestion = messages.findIndex((message, index) => index > promptIndex && message.role === "user")
+  const end = nextQuestion < 0 ? messages.length : nextQuestion
+  return messages.map((message, index) =>
+    index > promptIndex && index < end && message.role === "assistant" && message.status?.type === "incomplete"
+      ? ({ ...message, status: { type: "incomplete", reason: "cancelled" } } as ThreadMessage)
+      : message,
+  )
+}
+
 /** A GitHub-style table in the answer's words: a header row of cells over its |---| rule. */
 export function hasMarkdownTable(text: string): boolean {
   return /^\s*\|?[^\n|]*\|[^\n]*\n\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/m.test(text)
 }
 
-function persistedAssistantParts(
+export function persistedAssistantParts(
   messageId: string,
   text: string,
   rich?: PersistedRichParts,
@@ -926,6 +1000,8 @@ function persistedAssistantParts(
   if (rich?.visual)
     parts.push({ type: "data", name: rich.visual.kind === "aave_apy" ? "aave-apy" : "chart", data: rich.visual })
   const wroteOwnTable = hasMarkdownTable(text)
+  // Each card's place among the answer's cards: the key its outcome is saved under, so a reload shows the receipt.
+  let proposalIndex = 0
   for (const entry of rich?.financialResults ?? []) {
     const payload = asObject(entry.payload)
     const providerData = Array.isArray(payload.providerData) ? payload.providerData : []
@@ -937,11 +1013,18 @@ function persistedAssistantParts(
     const portfolioCard = entry.kind === "portfolio" ? portfolioCardFor(question) : null
     if (portfolioCard && !portfolioCard.show) continue
     if (entry.kind === "action" || entry.kind === "swap") {
+      const index = proposalIndex++
       const proposal = asProposal(entry.payload)
-      if (proposal) parts.push({ type: "data", name: "action-proposal", data: proposal })
+      const outcome = rich?.proposalOutcomes?.[String(index)]
+      if (proposal)
+        parts.push({ type: "data", name: "action-proposal", data: { ...proposal, saved: { messageId, index, ...(outcome ? { outcome } : {}) } } })
       continue
     }
-    const card = buildFinancialCard(entry.kind, entry.payload, question, { hideAmounts })
+    const built = buildFinancialCard(entry.kind, entry.payload, question, { hideAmounts })
+    const card =
+      built && entry.kind === "market" && built.columns && built.rows
+        ? { ...built, rows: rowsTheQuestionNeeds(built.columns, built.rows, question, text) }
+        : built
     // One table per answer: when the words already hold the table asked for, its data card repeated the same rows
     // under it, with more of them ("top 5 Earn markets in a table": 5 rows, then a card of 8, 24 Dec).
     if (card?.rows?.length && wroteOwnTable) continue
@@ -985,9 +1068,13 @@ export function AskAIPageClient({
   // Only on a return within the app (Borrow → Ask AI): a page load or reload opens a new chat (23 Dec review, repeat:
   // reloading /ask reopened the last chat). The chat stays in the list.
   const activeNetwork: "sandbox" | "sepolia" = useIsSandbox() ? "sandbox" : "sepolia"
-  const [activeThreadId, setActiveThreadId] = useState<string | null>(() =>
-    typeof window === "undefined" ? null : storedActiveThread(activeNetwork),
-  )
+  // The chat in the address comes first (a reload, a notification's "Open chat"); else the one this tab had open.
+  const [urlChat, setUrlChat] = useState(() => (typeof window === "undefined" ? null : chatFromUrl(window.location.search)))
+  const [activeThreadId, setActiveThreadId] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null
+    const stored = storedActiveThread(activeNetwork)
+    return urlChat ?? stored
+  })
   // A newly created thread is returned before the paginated thread query can
   // include it. Keep that explicit selection stable during the subscription
   // gap instead of falling back to the previous first thread.
@@ -1103,8 +1190,8 @@ export function AskAIPageClient({
   // A Sandbox check-in Ask AI set or changed is kept by the tab (ask-ai-sandbox-checkins.ts): applied once, here.
   useEffect(() => {
     if (!sandbox || !messageResults?.length) return
-    void applySandboxCheckinChanges(messageResults).catch(() => undefined)
-  }, [messageResults, sandbox])
+    void applySandboxCheckinChanges(messageResults, Date.now(), resolvedActiveThreadId).catch(() => undefined)
+  }, [messageResults, resolvedActiveThreadId, sandbox])
   const turnQueue = useQuery(
     api.askAI.turnQueue,
     resolvedActiveThreadId ? { threadId: resolvedActiveThreadId } : "skip",
@@ -1162,12 +1249,37 @@ export function AskAIPageClient({
     }
     if (draftThread && !activeThreadId) return
     if (activeThreadId && pendingActiveThreadRef.current === activeThreadId) return
+    // A chat named in the address may sit past the first page of the list: read on until it shows or none are left.
+    if (activeThreadId && activeThreadId === urlChat && threadPageStatus === "CanLoadMore") {
+      loadMoreThreads(30)
+      return
+    }
+    if (threadPageStatus === "LoadingMore") return
     // Opening Ask AI lands on a new chat; the chat list reopens any earlier one, and every chat is kept (23 Dec deep
     // dive: /ask reopened the most recent chat). Only the chat this tab already had open comes back (sessionStorage).
     activeThreadIdRef.current = null
     setActiveThreadId(null)
     setDraftThread(true)
-  }, [activeThreadId, draftThread, resolvedActiveThreadId, threadPageStatus])
+  }, [activeThreadId, draftThread, loadMoreThreads, resolvedActiveThreadId, threadPageStatus, urlChat])
+  // The address follows the open chat, so a reload reopens it and it can be linked to; a new chat has none.
+  useEffect(() => {
+    if (!contentReady || (activeThreadId && !resolvedActiveThreadId)) return
+    if (chatFromUrl(window.location.search) === resolvedActiveThreadId) return
+    window.history.replaceState(null, "", withChatInUrl(window.location.href, resolvedActiveThreadId))
+  }, [activeThreadId, contentReady, resolvedActiveThreadId])
+  // A link to another chat while Ask AI is open (the bell's "Open chat"): that chat opens.
+  const chatParam = chatFromUrl(useSearchParams()?.toString() ?? "")
+  const lastChatParamRef = useRef(chatParam)
+  useEffect(() => {
+    if (chatParam === lastChatParamRef.current) return
+    lastChatParamRef.current = chatParam
+    if (!chatParam || chatParam === activeThreadIdRef.current) return
+    setPendingTurn(null)
+    setUrlChat(chatParam)
+    setDraftThread(false)
+    activeThreadIdRef.current = chatParam
+    setActiveThreadId(chatParam)
+  }, [chatParam])
   useEffect(() => {
     const key = askActiveThreadKey(activeNetwork)
     window.sessionStorage.removeItem(ACTIVE_THREAD_STORAGE_KEY)
@@ -1334,15 +1446,25 @@ export function AskAIPageClient({
         })
         // The Sandbox's own markets go with its positions: Ask AI's backend holds only the chain's (22 Dec live check:
         // "the cheapest place to borrow WBTC" had no WBTC figures). A failed read sends the positions alone.
-        const markets =
-          sandbox && positions && positions.source !== "wallet" ? await sandboxMarketRows(prompt).catch(() => []) : []
+        // Earn's totals include the visitor's own deposits, as /earn shows them (24 Dec QA: rETH $1.83M beside $1.87M).
+        const ownDeposits = (positions?.lend ?? []).map((row) => ({ symbol: row.symbol, valueUsd: row.valueUsd }))
+        const sandboxTab = Boolean(sandbox && positions && positions.source !== "wallet")
+        const noRows: SandboxMarketRow[] = []
+        const [markets, earnMarkets] = sandboxTab
+          ? await Promise.all([sandboxMarketRows(prompt, ownDeposits).catch(() => noRows), sandboxEarnMarkets(ownDeposits).catch(() => noRows)])
+          : [noRows, noRows]
         // The Sandbox's check-ins too: the tab keeps them, so Ask AI can list and change them.
         const checkins =
           sandbox && positions && positions.source !== "wallet"
             ? (await sandboxCheckinRows().catch(() => [])).map(({ id, description, paused }) => ({ id, description, paused }))
             : []
         const withMarkets = positions && markets.length ? { ...positions, markets } : positions
-        const sandboxSnapshot = withMarkets && checkins.length ? { ...withMarkets, checkins } : withMarkets
+        const withCheckins = withMarkets && checkins.length ? { ...withMarkets, checkins } : withMarkets
+        // Every Earn market goes with every question, so "list the Earn markets" in any language has them all.
+        const standingSnapshot = withCheckins && earnMarkets.length && !positionsStillLoading(withCheckins) ? { ...withCheckins, earnMarkets } : withCheckins
+        // The rest of the attempts are the shapes from before the standing context (rates' premiums, Umbrella APYs,
+        // Rewards, prices, Earn markets), so a backend from before it still gets every position.
+        const sandboxSnapshot = withCheckins && !positionsStillLoading(withCheckins) ? snapshotBeforeStanding(withCheckins) : withCheckins
         // From the fullest request to the plainest: a backend from before a field (Memory, the wallet snapshot's
         // newer rows, Sandbox Activity) rejects it, and a deployment hides the validator's message behind "Server
         // Error", so each is asked again without the newest field. The same clientRequestId keeps it one turn.
@@ -1354,6 +1476,7 @@ export function AskAIPageClient({
           if (askAiMemory) attempts.push({ ...base, sandboxSnapshot })
           if (askAiMemory) attempts.push(turn)
         } else if (sandboxSnapshot) {
+          if (standingSnapshot) attempts.push({ ...turn, sandboxSnapshot: standingSnapshot })
           attempts.push({ ...turn, sandboxSnapshot })
           if (askAiMemory) attempts.push({ ...base, sandboxSnapshot })
           // A backend from before the Sandbox markets and LP totals still gets the positions, LPs included.
@@ -1513,7 +1636,25 @@ export function AskAIPageClient({
     [cancelQueuedTurn, handleNewMessage, turnQueue, pendingTurn?.id],
   )
 
+  // The chat's last answer stopped with Stop (turnQueue's cancelled turn): its reply reads "Stopped" and Retry asks again.
+  const stoppedTurn = turnQueue?.find((turn) => turn.status === "cancelled") ?? null
+  const shownMessages = useMemo(
+    () => markStoppedAnswer(persistedMessages, stoppedTurn?.promptMessageId),
+    [persistedMessages, stoppedTurn?.promptMessageId],
+  )
+  const retryStopped = useCallback(async () => {
+    if (!stoppedTurn) return
+    try {
+      await retryFailedTurn({ turnId: stoppedTurn.id })
+    } catch {
+      // The turn could not be queued again (the day's 50 used, a paused session): send the question as a new message,
+      // which shows why.
+      await sendPrompt(stoppedTurn.prompt)
+    }
+  }, [retryFailedTurn, sendPrompt, stoppedTurn])
+
   const messages = useMemo<readonly ThreadMessage[]>(() => {
+    const persistedMessages = shownMessages
     if (!pendingTurn) return persistedMessages
     const persistedPrompt = persistedMessages.some(
       (message) => message.role === "user" && message.id === pendingTurn.promptMessageId,
@@ -1557,7 +1698,7 @@ export function AskAIPageClient({
         metadata: assistantMetadata(),
       })
     return [...persistedMessages, ...transient]
-  }, [pendingTurn, persistedMessages])
+  }, [pendingTurn, shownMessages])
 
   const runtime = useExternalStoreRuntime({
     messages,
@@ -1686,6 +1827,7 @@ export function AskAIPageClient({
             await retryFailedTurn({ turnId: pendingTurn.id as Id<"askAITurns"> })
             setPendingTurn(null)
           }}
+          onRetryStopped={stoppedTurn ? retryStopped : undefined}
           onSend={sendPrompt}
           onCancelRunning={async () => {
             if (!resolvedActiveThreadId) return

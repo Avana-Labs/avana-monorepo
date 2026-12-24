@@ -355,7 +355,9 @@ export function AskAIThreadList({
             closeOnPhone()
           }}
           title={thread.title}
-          className="min-h-11 lg:min-h-9 min-w-0 flex-1 px-2.5 py-2 text-left text-[14px] leading-5 [overflow-wrap:anywhere]"
+          // One line, cut with "…": a long or renamed title never stacks (QA 24 Dec: three lines); `title` shows it whole.
+          className="min-h-11 lg:min-h-9 min-w-0 flex-1 truncate px-2.5 py-2 text-left text-[14px] leading-5"
+          data-testid="ask-ai-thread-title"
         >
           {thread.title}
         </button>
@@ -654,7 +656,7 @@ export function AskAIThreadList({
                       key={thread.threadId}
                       className={THREAD_ROW}
                     >
-                      <span className="min-w-0 flex-1 px-2.5 py-2 text-[14px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">
+                      <span title={thread.title} className="min-w-0 flex-1 truncate px-2.5 py-2 text-[14px] leading-5 text-muted-foreground">
                         {thread.title}
                       </span>
                       <button

@@ -1,6 +1,6 @@
 import { earnApyFigures } from "@/app/lib/lend-system/earn-apy"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
-import { borrowApyFigures } from "@/app/lib/borrow-market-rows"
+import { borrowApyFigures, borrowSpokeName } from "@/app/lib/borrow-market-rows"
 import { loopBorrowApyParts } from "@/app/lib/loop-system/detail"
 import { emptyBorrowSystemState, mergeConvexMarketSnapshots, type ConvexMarketSnapshot } from "@/app/lib/borrow-system/market-hydration"
 import { selectBorrowableAssets } from "@/app/lib/borrow-system/selectors"
@@ -19,6 +19,8 @@ type ListRow = {
   symbol?: string
   spokeId?: string
   venueLabel?: string
+  /** A pool's Spoke, as its Borrow section is titled (model.ts `listSnapshots`). */
+  spokeName?: string
   borrowAprPct?: number
   supplyApyPct?: number
   riskPremiumApyPct?: number
@@ -159,10 +161,14 @@ export function sandboxMarketRowsFor(
   /** False on a chain: its Loop Spokes are not the Sandbox ledger's three. */
   sandboxLoopSpokes = true,
 ): SandboxMarketRow[] {
+  // Each Spoke by the name its Borrow section shows (`spokeSectionLabel(spokeName)`). A pool's venue label is its DEX on
+  // a chain: every Sepolia Spoke read "Uniswap v4" (24 Dec QA).
   const spokeNames = new Map<string, string>()
-  for (const row of list)
-    if (row.scope === "pool" && row.spokeId && row.venueLabel && !spokeNames.has(row.spokeId))
-      spokeNames.set(row.spokeId, row.venueLabel.replace(/\s+LPs?$/i, "").trim())
+  for (const row of list) {
+    const name = row.spokeName?.trim() ? borrowSpokeName(row.spokeName) : row.venueLabel
+    if (row.scope === "pool" && row.spokeId && name && !spokeNames.has(row.spokeId))
+      spokeNames.set(row.spokeId, name.replace(/\s+LPs?$/i, "").trim())
+  }
   const rows: SandboxMarketRow[] = []
   const rates = list.some((row) => row.scope === "asset") ? borrowListRates(list) : new Map<string, never>()
   for (let row of list) {
@@ -194,22 +200,7 @@ export function sandboxMarketRowsFor(
         }),
       })
     } else if (row.scope === "lend") {
-      // The Earn page's figures: on a test network, its Hub's shown rates (`withLendFixture`, as `lendMarketFromSnapshot`).
-      row = withLendFixture(row as Parameters<typeof withLendFixture>[0]) as ListRow
-      rows.push({
-        kind: "earn",
-        name: text(symbol),
-        slug: text(slug),
-        ...optional({
-          // The Earn list's figures: the base Deposit APY, and the green "+X%" on top (hidden below +0.01%).
-          supplyApyPct: row.supplyApyPct != null && Number.isFinite(row.supplyApyPct) ? earnApyFigures(row.supplyApyPct, row.riskPremiumApyPct).baseApyPct : undefined,
-          riskPremiumPct: earnPremiumPct(row.riskPremiumApyPct),
-          suppliedUsd: num(row.suppliedUsd),
-          borrowedUsd: num(row.borrowedUsd),
-          availableUsd: num(row.availableUsd),
-          utilizationPct: num(row.utilizationPct),
-        }),
-      })
+      rows.push(earnRow(row))
     }
   }
   for (const market of loops) {
@@ -302,6 +293,67 @@ export function sandboxMarketRowsFor(
   return [...top("borrow", 12), ...top("earn", 8), ...top("loop", 20)].slice(0, SANDBOX_SNAPSHOT_LIMITS.rows)
 }
 
+/** One Earn market as the Earn list shows it. */
+function earnRow(listRow: ListRow): SandboxMarketRow {
+  // The Earn page's figures: on a test network, its Hub's shown rates (`withLendFixture`, as `lendMarketFromSnapshot`).
+  const row = withLendFixture(listRow as Parameters<typeof withLendFixture>[0]) as ListRow
+  return {
+    kind: "earn",
+    name: text(row.symbol ?? ""),
+    slug: text(row.slug ?? ""),
+    ...optional({
+      // The Earn list's figures: the base Deposit APY, and the green "+X%" on top (hidden below +0.01%).
+      supplyApyPct: row.supplyApyPct != null && Number.isFinite(row.supplyApyPct) ? earnApyFigures(row.supplyApyPct, row.riskPremiumApyPct).baseApyPct : undefined,
+      riskPremiumPct: earnPremiumPct(row.riskPremiumApyPct),
+      suppliedUsd: num(row.suppliedUsd),
+      borrowedUsd: num(row.borrowedUsd),
+      availableUsd: num(row.availableUsd),
+      utilizationPct: num(row.utilizationPct),
+    }),
+  }
+}
+
+/** Every Earn market as the Earn list shows it, whatever the question (`SandboxSnapshot.earnMarkets`). */
+export function earnMarketRows(list: readonly ListRow[]): SandboxMarketRow[] {
+  return list
+    .filter((row) => row.scope === "lend" && row.slug && row.symbol)
+    .map(earnRow)
+    .sort((a, b) => (b.suppliedUsd ?? 0) - (a.suppliedUsd ?? 0))
+    .slice(0, SANDBOX_SNAPSHOT_LIMITS.rows)
+}
+
+/** A deposit of the visitor's own, by its token and its value in USD at the price the app shows. */
+export type OwnEarnDeposit = { symbol: string; valueUsd: number }
+
+/**
+ * The Earn list's totals for each market, as the Earn page builds them (`withOwnDeposits` over the captured list the
+ * server reads): the captured market's deposits and available liquidity plus the visitor's own deposits, with what is
+ * borrowed kept, so utilization eases. The rates stay the tab's own (`withLendRates`). The card read the tab's moving
+ * ledger instead (24 Dec QA: rETH $1.83M / 90.69% in Ask AI beside $1.87M / 88% on /earn).
+ */
+export function withEarnPageTotals(list: readonly ListRow[], captured: readonly ListRow[], own: readonly OwnEarnDeposit[]): ListRow[] {
+  const capturedBySlug = new Map(captured.filter((row) => row.scope === "lend" && row.slug).map((row) => [row.slug!.toLowerCase(), row]))
+  const ownUsd = new Map<string, number>()
+  for (const deposit of own)
+    if (deposit.valueUsd > 0) ownUsd.set(deposit.symbol.toUpperCase(), (ownUsd.get(deposit.symbol.toUpperCase()) ?? 0) + deposit.valueUsd)
+  return list.map((row) => {
+    if (row.scope !== "lend" || !row.slug) return row
+    const base = capturedBySlug.get(row.slug.toLowerCase())
+    const usd = num(base?.suppliedUsd)
+    if (!base || usd === undefined) return row
+    const added = ownUsd.get((row.symbol ?? "").toUpperCase()) ?? 0
+    const supplied = usd + added
+    const borrowedUsd = Math.max(0, usd * ((num(base.utilizationPct) ?? 0) / 100))
+    return {
+      ...row,
+      suppliedUsd: supplied,
+      ...(num(base.availableUsd) !== undefined ? { availableUsd: base.availableUsd! + added } : {}),
+      ...(num(base.borrowedUsd) !== undefined ? { borrowedUsd: base.borrowedUsd } : {}),
+      ...(num(base.utilizationPct) !== undefined ? { utilizationPct: supplied > 0 ? (borrowedUsd / supplied) * 100 : 0 } : {}),
+    }
+  })
+}
+
 /** A question for the best of a kind: ranked over every market of it. */
 const SUPERLATIVE = /\b(?:best|top|highest|lowest|cheapest|biggest|largest|most|least|rank\w*)\b/
 
@@ -377,23 +429,30 @@ function optional<T extends Record<string, number | undefined>>(fields: T): Part
   return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as Partial<Record<keyof T, number>>
 }
 
-/**
- * The Sandbox markets for a question, read from the Sandbox's own market list (the same reads its Borrow, Earn and
- * Loop pages show). Loaded on the first question, so the Ask AI page carries none of it until then.
- */
-export async function sandboxMarketRows(prompt: string): Promise<SandboxMarketRow[]> {
-  const [{ resolveSnapshotQuery }, { sandboxLoopMarkets }, { isOffHubSpokeRow }] = await Promise.all([
+/** The Sandbox's market list as its pages show it: Earn's totals with the visitor's own deposits (`withEarnPageTotals`). */
+async function sandboxMarketList(own: readonly OwnEarnDeposit[]): Promise<ListRow[]> {
+  const [{ resolveSnapshotQuery, capturedMarketList }, { isOffHubSpokeRow }] = await Promise.all([
     import("@sandbox/app/lib/sandbox-data/snapshot-resolver"),
-    import("@/app/lib/sandbox-mode/loop-markets"),
     import("@sandbox/app/lib/sandbox-data/hub-spoke-ledger"),
   ])
-  const [listed, multiply] = await Promise.all([
-    resolveSnapshotQuery("markets:listMarketSnapshots"),
-    resolveSnapshotQuery("markets:listMultiplyMarketSnapshots"),
-  ])
+  const [listed, captured] = await Promise.all([resolveSnapshotQuery("markets:listMarketSnapshots"), capturedMarketList()])
   // Exactly the Spokes the Hub pages list: a Solana Spoke lends from no Ethereum Hub, so "the cost to borrow GHO" never
   // lists Raydium or Orca beside the Hub's own Spokes (22 Dec review: 17 GHO rows against the Hub page's 14).
-  const list = Array.isArray(listed) ? listed.filter((row) => !(row?.scope === "asset" && isOffHubSpokeRow(row))) : []
+  const list: ListRow[] = Array.isArray(listed) ? listed.filter((row) => !(row?.scope === "asset" && isOffHubSpokeRow(row))) : []
+  return withEarnPageTotals(list, Array.isArray(captured) ? (captured as ListRow[]) : [], own)
+}
+
+/**
+ * The Sandbox markets for a question, read from the Sandbox's own market list (the same reads its Borrow, Earn and
+ * Loop pages show). Loaded on the first question, so the Ask AI page carries none of it until then. `own` is the
+ * visitor's Earn deposits, which the Earn list's totals include.
+ */
+export async function sandboxMarketRows(prompt: string, own: readonly OwnEarnDeposit[] = []): Promise<SandboxMarketRow[]> {
+  const [{ resolveSnapshotQuery }, { sandboxLoopMarkets }] = await Promise.all([
+    import("@sandbox/app/lib/sandbox-data/snapshot-resolver"),
+    import("@/app/lib/sandbox-mode/loop-markets"),
+  ])
+  const [list, multiply] = await Promise.all([sandboxMarketList(own), resolveSnapshotQuery("markets:listMultiplyMarketSnapshots")])
   const loops = sandboxLoopMarkets(Array.isArray(multiply) ? multiply : [])
   // Each Loop's borrowed and its Spoke's draw cap, the Loop page's figures; a failed read leaves them out.
   const lines = await Promise.all(
@@ -403,6 +462,11 @@ export async function sandboxMarketRows(prompt: string): Promise<SandboxMarketRo
     }),
   )
   return sandboxMarketRowsFor(prompt, list, loops, new Map(lines))
+}
+
+/** Every Sandbox Earn market as /earn lists it, sent with every question (`SandboxSnapshot.earnMarkets`). */
+export async function sandboxEarnMarkets(own: readonly OwnEarnDeposit[] = []): Promise<SandboxMarketRow[]> {
+  return earnMarketRows(await sandboxMarketList(own))
 }
 
 /** The questions a chain tab sends its market rows with: a rate, a market or a product named. */

@@ -109,7 +109,10 @@ export type FeedNames = {
 }
 
 /** One crossing of an Ask AI check-in (wallet/askCheckins.ts). */
-export type FeedCheckinFire = { id: string; title: string; kind: "price" | "health" | "rate"; at: number; value: number }
+export type FeedCheckinFire = { id: string; title: string; kind: "price" | "health" | "rate"; at: number; value: number; threadId?: string }
+
+/** A check-in's notification opens the chat that set it (`/ask?chat=…`, ask-ai-page-client), else a new chat. */
+const checkinHref = (fire: Pick<FeedCheckinFire, "threadId">) => (fire.threadId ? `/ask?chat=${encodeURIComponent(fire.threadId)}` : "/ask")
 
 export type FeedRecords = {
   /** Absent from callers before check-ins. */
@@ -520,7 +523,7 @@ export function buildFeed(records: FeedRecords, now: number, alerts: FeedAlerts 
     ...(startAt === null ? [] : starterHistory(startAt)),
     // The backend writes the same row (askAICheckins.ts run): kind "ask-checkin", the check-in as its title.
     ...(records.checkinFires ?? []).map(
-      (fire): FeedItem => ({ id: fire.id, category: "positions", kind: "ask-checkin", title: fire.title, body: nowLine(fire.kind, fire.value), href: "/ask", createdAt: fire.at }),
+      (fire): FeedItem => ({ id: fire.id, category: "positions", kind: "ask-checkin", title: fire.title, body: nowLine(fire.kind, fire.value), href: checkinHref(fire), createdAt: fire.at }),
     ),
   ]
   return items
@@ -850,6 +853,7 @@ export function buildDigest(input: DigestInputs): Digest {
         id: fire.id,
         title: fire.title,
         body: nowLine(fire.kind, fire.value),
+        href: checkinHref(fire),
         at: fire.at,
         read: Boolean(input.readIds?.has(fire.id)) || fire.at <= (input.readThrough ?? 0),
       })),

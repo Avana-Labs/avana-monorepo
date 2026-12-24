@@ -78,7 +78,12 @@ function markApplied(key: string) {
 }
 
 /** Applies the Sandbox check-in changes in the latest answers to the tab's engine, once each. */
-export async function applySandboxCheckinChanges(messages: ReadonlyArray<{ parts?: unknown; _creationTime?: number }>, now = Date.now()) {
+export async function applySandboxCheckinChanges(
+  messages: ReadonlyArray<{ parts?: unknown; _creationTime?: number }>,
+  now = Date.now(),
+  /** The chat the answers are in: the check-in's alert opens it. */
+  threadId?: string | null,
+) {
   const done = readApplied()
   const pending = messages
     .filter((message) => (message._creationTime ?? now) > now - SANDBOX_CHECKIN_APPLY_MS)
@@ -88,7 +93,12 @@ export async function applySandboxCheckinChanges(messages: ReadonlyArray<{ parts
   const { runSandboxMutation } = await engine()
   for (const change of pending) {
     markApplied(change.key)
-    if (change.create) await runSandboxMutation("wallet/askCheckins:create", { wallet: SANDBOX_WALLET_ADDRESS, key: change.key, ...change.create })
+    if (change.create) await runSandboxMutation("wallet/askCheckins:create", {
+        wallet: SANDBOX_WALLET_ADDRESS,
+        key: change.key,
+        ...change.create,
+        ...(threadId ? { threadId } : {}),
+      })
     else if (change.update) await updateSandboxCheckin(change.update.id, change.update.change)
   }
 }

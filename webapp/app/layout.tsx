@@ -34,6 +34,7 @@ import { NetworkModeProvider } from "./lib/network-mode/client"
 import { NetworkSwitchStatus } from "./components/network-mode/network-switch-status"
 import { diatypeFontFaceCss } from "./lib/fonts/diatype"
 import { DiatypePreload } from "./lib/fonts/diatype-preload"
+import { CspNonceProvider } from "./lib/csp-nonce"
 // Only load Vercel Analytics / Speed Insights when actually running on Vercel — their
 // scripts are served by Vercel's edge (/_vercel/*), so a local `next start` build 404s
 // on them and logs console errors (a Lighthouse best-practices failure). On Vercel the
@@ -172,6 +173,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body className="min-h-screen bg-background">
         <ReferralCapture />
+        {/* The nonce for a client component's own inline script (ask-ai-skeleton's greeting). */}
+        <CspNonceProvider nonce={nonce}>
         <NetworkModeProvider mode={networkMode}>
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
           <DisplayPreferencesProvider initialLanguage={initialLanguage}>
@@ -205,6 +208,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {networkMode ? <NetworkSwitchStatus /> : null}
         </ThemeProvider>
         </NetworkModeProvider>
+        </CspNonceProvider>
         {enableProductionAnalytics ? <AnalyticsErrorSuppressor /> : null}
         {enableProductionAnalytics ? <Analytics /> : null}
         {enableProductionAnalytics ? <SpeedInsights /> : null}

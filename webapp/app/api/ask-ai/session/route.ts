@@ -12,7 +12,11 @@ export async function POST(request: Request) {
   if (bot) return bot
   const existingGuestId = readAskGuestId(request.headers.get("cookie"))
   const guestId = existingGuestId ?? crypto.randomUUID()
-  if (!existingGuestId) await recordGuestOrigin(readClientIp(request), `ask-guest:${guestId}`)
+  if (!existingGuestId)
+    await recordGuestOrigin(readClientIp(request), `ask-guest:${guestId}`, {
+      userAgent: request.headers.get("user-agent") ?? "",
+      language: request.headers.get("accept-language") ?? "",
+    })
   let token: string
   try {
     token = mintAskGuestJwt(guestId, resolveIssuer(new URL(request.url).origin))

@@ -9,6 +9,25 @@ import { cn } from "@/lib/utils"
 
 /** The least room a row's name keeps before the table drops to one figure: its icon and a few letters. */
 export const ASK_AI_NAME_MIN_PX = 128
+/** The most room the full table keeps for a name before it drops to one figure: a pair with its icons, whole. */
+export const ASK_AI_NAME_MAX_PX = 240
+
+/**
+ * The width the widest row name needs whole: its cell as drawn plus what its one-line text is cut by. A token or pair
+ * name keeps its letters ("cbETH", "ETH / USDT"), so the table drops to one figure before it cuts one (QA 24 Dec: "cb…",
+ * "ETH / US…").
+ */
+export function widestName(table: HTMLTableElement, column: number): number {
+  let widest = 0
+  for (const row of Array.from(table.tBodies[0]?.rows ?? [])) {
+    const cell = row.cells[column]
+    if (!cell) continue
+    let cut = 0
+    for (const text of Array.from(cell.querySelectorAll<HTMLElement>(".truncate"))) cut = Math.max(cut, text.scrollWidth - text.clientWidth)
+    widest = Math.max(widest, cell.getBoundingClientRect().width + cut)
+  }
+  return Math.ceil(widest)
+}
 
 export type AskAIFitTableRow = {
   id: string
@@ -89,7 +108,9 @@ export function AskAIFitTable({
     const table = tableRef.current
     const name = nameRef.current
     if (!table || !name) return
-    const next = table.scrollWidth - name.getBoundingClientRect().width + ASK_AI_NAME_MIN_PX
+    // A long name (a sentence in a written table) is still cut past ASK_AI_NAME_MAX_PX rather than hide every figure.
+    const nameNeeds = Math.min(ASK_AI_NAME_MAX_PX, Math.max(ASK_AI_NAME_MIN_PX, widestName(table, name.cellIndex)))
+    const next = table.scrollWidth - name.getBoundingClientRect().width + nameNeeds
     setFit((current) => (current?.key === contentKey && Math.abs(current.needPx - next) < 1 ? current : { key: contentKey, needPx: next }))
   }, [oneFigure, width, contentKey])
 
@@ -145,12 +166,14 @@ export function AskAIFitTable({
           </tr>
         </thead>
         <tbody>
+          {/* The first row's top line goes in a written table (its header's rule is there): `first:[&>td]` read as each
+              row's first cell, so no line ran under the first column (24 Dec QA). */}
           {rows.map((row, rowIndex) => (
             <tr
               key={row.id}
               className={cn(
                 "[&>td]:border-t [&>td]:border-border/50",
-                prose && "[&>td:first-child]:pl-0 [&>td:last-child]:pr-0 [&>td]:align-top [&>td]:py-3 first:[&>td]:border-t-0",
+                prose && "[&>td:first-child]:pl-0 [&>td:last-child]:pr-0 [&>td]:align-top [&>td]:py-3 [&:first-child>td]:border-t-0",
                 row.className,
               )}
               data-testid={row.testId}

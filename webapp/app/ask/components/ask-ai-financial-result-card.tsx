@@ -5,6 +5,7 @@ import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-pa
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 import { formatDate } from "@/app/lib/format"
+import { riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { AskAIFitTable } from "./ask-ai-fit-table"
 
@@ -19,8 +20,9 @@ export type AskAIFinancialResult = {
   /**
    * `icons`: the row's token (one) or pair (two), drawn before its name as in the app's market lists. `href`: the
    * market's page; the whole row opens it. `tag`: a small label after the name ("Reference": a market of another protocol).
+   * `premiums`: by cell index, the risk premium a rate cell's base APY has on top, shown as the green "+X%" under it.
    */
-  rows?: Array<{ id: string; cells: string[]; icons?: string[]; href?: string; tag?: string }>
+  rows?: Array<{ id: string; cells: string[]; icons?: string[]; href?: string; tag?: string; premiums?: Record<number, number> }>
 }
 
 /** A wallet amount under Settings → Hide balances: the same dots Portfolio shows. */
@@ -86,7 +88,7 @@ function ResultTable({ columns, rows }: { columns: string[]; rows: ResultRow[] }
     <AskAIFitTable
       className="mt-3"
       columns={columns}
-      contentKey={JSON.stringify([columns, rows.map((row) => [row.cells, row.tag ?? ""])])}
+      contentKey={JSON.stringify([columns, rows.map((row) => [row.cells, row.tag ?? "", row.premiums ?? {}])])}
       defaultFigure={defaultFigureOf(columns)}
       oneFigureHidden={venueInName ? [venue - 1] : undefined}
       rows={rows.map((row) => ({
@@ -95,13 +97,21 @@ function ResultTable({ columns, rows }: { columns: string[]; rows: ResultRow[] }
         className: cn(row.href && "relative transition-colors hover:bg-muted/50"),
         name: <RowName row={row} />,
         oneFigureName: venueInName && row.cells[venue] ? <RowName row={row} sub={row.cells[venue]} /> : undefined,
-        figures: row.cells.slice(1).map((cell, index) =>
-          RATE_COLUMN.test(columns[index + 1] ?? "") && cell !== "—" ? (
-            <span className="font-medium text-brand">{cell}</span>
-          ) : (
-            cell
-          ),
-        ),
+        figures: row.cells.slice(1).map((cell, index) => {
+          if (!RATE_COLUMN.test(columns[index + 1] ?? "") || cell === "—") return cell
+          // The base APY with the green "+X%" of its risk premium under it, as Portfolio's For you cards show it.
+          const premium = riskPremiumLabel(row.premiums?.[index + 1])
+          return (
+            <>
+              <span className="font-medium text-brand">{cell}</span>
+              {premium ? (
+                <span className="block text-[12px] leading-4 tabular-nums text-success" data-testid="risk-premium-label">
+                  {premium}
+                </span>
+              ) : null}
+            </>
+          )
+        }),
       }))}
     />
   )

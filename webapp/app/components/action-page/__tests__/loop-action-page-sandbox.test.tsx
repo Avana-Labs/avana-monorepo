@@ -158,6 +158,17 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
     expect(screen.getByTestId("action-footer-primary")).toBeEnabled()
   })
 
+  // Ask AI's "Loop 500 USDC on USDC/USDT at 3x" opened on a held loop with Add collateral 0 and "Increase leverage" (QA).
+  it("an amount in the link fills the field, so the card loops it in at the leverage asked", async () => {
+    state.session = sessionWith([held])
+    render(<LoopActionPageClient kind="loop" initialMarketId={market.id} initialAmount="500" initialLeverage="2" />)
+    expect(screen.getByRole("textbox", { name: "Add collateral amount" })).toHaveValue("500")
+    await waitFor(() => expect(state.previewTransaction).toHaveBeenCalled(), { timeout: 2_000 })
+    const intent = state.previewTransaction.mock.calls.at(-1)![0] as { positionId: string }
+    expect(intent.positionId).toBe("sandbox-add:pos-1:500")
+    expect(screen.getByTestId("action-footer-primary")).not.toHaveTextContent("Increase leverage")
+  })
+
   it("names the collateral the loop leaves on Review", async () => {
     state.session = sessionWith([held])
     render(<LoopActionPageClient kind="loop" initialMarketId={market.id} />)
