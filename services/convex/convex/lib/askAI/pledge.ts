@@ -58,7 +58,7 @@ export function borrowAsk(prompt: string): { assetId: string; amount: string } |
 /**
  * The part of a request that names the LP. In "borrow 100 GHO against my USDC/DAI LP" the LP comes after "against";
  * in "pledge my USDC/DAI LP and borrow 100 GHO", before the borrow. Read whole, GHO counted as a third pair token, no
- * LP matched, and the card opened on a market the model guessed (weETH/ETH, Fable round 3).
+ * LP matched, and the card opened on a market the model guessed (weETH/ETH, QA).
  */
 function lpPart(prompt: string): string {
   const against = /\bagainst\b([\s\S]*)$/i.exec(prompt)

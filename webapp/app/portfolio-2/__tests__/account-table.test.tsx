@@ -6,7 +6,7 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({
 }))
 
 import { ActionIcon } from "@/app/components/action-icon"
-import { TABLE_COLUMN_MIN_PX, type TableColumnKind } from "@/app/lib/ui/table-row-hover"
+import { TABLE_FIGURE_PX, type TableColumnKind } from "@/app/lib/ui/table-row-hover"
 import {
   ACCOUNT_ACTION_PX,
   ACCOUNT_TABLE_REFERENCE_PX,
@@ -57,7 +57,8 @@ describe("Portfolio table columns at 1440 and 1280", () => {
       const total = layout.widths.reduce((sum, width) => sum + Number.parseFloat(width), 0)
       expect(Math.abs(total - 100), table.name).toBeLessThan(0.01)
       expect(pxAtMain(layout.widths[0]), table.name).toBeCloseTo(48, 1)
-      expect(pxAtMain(layout.widths[1]), table.name).toBeCloseTo(204, 1)
+      // F17: Asset takes the rest of the row, never under the numbered identity's 204px.
+      expect(pxAtMain(layout.widths[1]), table.name).toBeGreaterThanOrEqual(204 - 0.05)
       expect(pxAtMain(layout.widths.at(-1)), table.name).toBeCloseTo(ACCOUNT_ACTION_PX, 1)
     }
   })
@@ -80,14 +81,14 @@ describe("Portfolio table columns at 1440 and 1280", () => {
     expect(classesOf(cell)).toEqual(expect.arrayContaining(["pl-0", "pr-5"]))
   })
 
-  it("shares the rest between the value columns by their kinds, each keeping room for its figure", () => {
+  it("gives every value column one width (F17, even columns), each keeping room for its figure", () => {
     for (const table of TABLES) {
       const layout = accountTableLayout(table.kinds)
       const values = table.kinds.map((_, index) => pxAtMain(layout.widths[2 + index]))
-      expect(values.reduce((sum, px) => sum + px, 0), table.name).toBeCloseTo(MAIN_COLUMN_PX - 48 - 204 - ACCOUNT_ACTION_PX, 1)
+      const even = Math.min(TABLE_FIGURE_PX, (MAIN_COLUMN_PX - 48 - 204 - ACCOUNT_ACTION_PX) / table.kinds.length)
+      expect(values.reduce((sum, px) => sum + px, 0) + pxAtMain(layout.widths[1]), table.name).toBeCloseTo(MAIN_COLUMN_PX - 48 - ACCOUNT_ACTION_PX, 1)
       table.kinds.forEach((kind, index) => {
-        const share = TABLE_COLUMN_MIN_PX[kind] / table.kinds.reduce((sum, k) => sum + TABLE_COLUMN_MIN_PX[k], 0)
-        expect(values[index], `${table.name} ${kind}`).toBeCloseTo(share * (MAIN_COLUMN_PX - 48 - 204 - ACCOUNT_ACTION_PX), 1)
+        expect(values[index], `${table.name} ${kind}`).toBeCloseTo(even, 1)
         // A 15px figure ("$54,543.62", "12.34%") with the cell's 32px padding.
         expect(values[index], `${table.name} ${kind}`).toBeGreaterThanOrEqual(90)
       })
@@ -140,9 +141,9 @@ describe("Portfolio table columns at 1440 and 1280", () => {
       expect(classesOf(line), text).toContain("truncate")
       expect(classesOf(line), text).not.toContain("break-words")
     }
-    // The Asset column, after the #: its <col> at 204px of the main column.
+    // The Asset column, after the #: its <col> at least 204px of the main column (F17: it takes the rest of the row).
     const assetCol = document.querySelectorAll("colgroup col")[1]
-    expect(pxAtMain((assetCol as HTMLElement | undefined)?.style.width)).toBeCloseTo(204, 1)
+    expect(pxAtMain((assetCol as HTMLElement | undefined)?.style.width)).toBeGreaterThanOrEqual(204 - 0.05)
   })
 })
 
@@ -246,8 +247,10 @@ describe("a Portfolio table on a phone", () => {
     expect([0, 1, 2].map(shown)).toEqual([false, true, false])
     expect(classesOf(cells[3])).toContain("max-sm:text-right")
     expect(classesOf(headers[3])).toContain("max-sm:rounded-r-lg")
-    // The caption stays from sm: a phone row is one figure.
-    expect(classesOf(screen.getByText("$600 available"))).toContain("max-sm:hidden")
+    // F30 (Josue, 23 Dec): a phone keeps the caption under its figure, as every width does: one line, cut, never hidden.
+    const caption = classesOf(screen.getByText("$600 available"))
+    expect(caption).toContain("truncate")
+    expect(caption.some((name) => /^max-(sm|md):hidden$/.test(name) || name === "hidden")).toBe(false)
 
     const trigger = headers[3]!.querySelector("[data-testid=phone-figure-menu]")!
     expect(trigger.textContent).toBe("Debt")

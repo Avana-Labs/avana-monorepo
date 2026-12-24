@@ -396,6 +396,7 @@ function AssetBody({
   onTabChange,
   inputRef,
   inSheet = false,
+  listScrolls = !inSheet,
 }: {
   options: ReadonlyArray<AssetOption>
   selected: readonly string[]
@@ -407,6 +408,8 @@ function AssetBody({
   onTabChange: (tab: AssetTabId) => void
   inputRef: React.MutableRefObject<HTMLInputElement | null>
   inSheet?: boolean
+  /** Only the options scroll, under the search and tabs (the pill's panel, and the Assets-only phone sheet). */
+  listScrolls?: boolean
 }) {
   const { t } = useTranslation()
   const tabs = ASSET_TABS.filter((entry) => entry.id === "all" || options.some((option) => option.tab === entry.id))
@@ -466,7 +469,7 @@ function AssetBody({
         })}
       </div>
       {inSheet ? null : heading}
-      <div className={inSheet ? SHEET_LIST_CLASS : PANEL_LIST_CLASS} data-filter-options="assets">
+      <div className={listScrolls ? PANEL_LIST_CLASS : SHEET_LIST_CLASS} data-filter-options="assets">
         {visible.length === 0 ? <EmptyMatches /> : null}
         {visible.map((option, index) => (
           <OptionRow
@@ -533,9 +536,10 @@ function AssetFacet({
 }
 
 /**
- * Phones' Markets and Assets filters (M13): below sm the filter row keeps its chain pill and one Filters button, which
- * opens this bottom sheet (the shared dialog, a bottom sheet on phones). Choices apply as they are made, as in the
- * pills' panels; the × and Done close it.
+ * Phones' filters (M13): below sm the filter row is the search, How it works and one Filters button, which opens this
+ * bottom sheet (the shared dialog, a bottom sheet on phones). Choices apply as they are made, as in the pills' panels;
+ * Done closes it. On Lend, Borrow and Loop the sheet holds Assets alone, its search and tabs pinned over the scrolling
+ * list (F29, Josue 23 Dec: the network and Markets lists add nothing there); the Activity page keeps every section.
  */
 function FiltersSheet({
   open,
@@ -549,7 +553,7 @@ function FiltersSheet({
   chainOptions,
   chainCounts,
   onChainsChange,
-  footer,
+  facets,
   marketsTitle = "Markets",
 }: {
   /** The Markets facet's English heading (the Activity page lists actions there). */
@@ -566,13 +570,28 @@ function FiltersSheet({
   chainOptions: ReadonlyArray<FilterOption>
   chainCounts: Map<string, number>
   onChainsChange: FacetChange
-  /** Under the filters: the page's "How it works". */
-  footer?: ReactNode
+  /** "assets": the Assets list alone, its search and tabs pinned; "all": network, Markets and Assets in one scroll. */
+  facets: "assets" | "all"
 }) {
   const { t } = useTranslation()
   const [assetQuery, setAssetQuery] = useState("")
   const [assetTab, setAssetTab] = useState<AssetTabId>("all")
   const assetInputRef = useRef<HTMLInputElement | null>(null)
+  const assets = (listScrolls: boolean) => (
+    <AssetBody
+      options={assetOptions}
+      selected={value.assets}
+      counts={counts.assets}
+      onChange={onAssetsChange}
+      query={assetQuery}
+      onQueryChange={setAssetQuery}
+      tab={assetTab}
+      onTabChange={setAssetTab}
+      inputRef={assetInputRef}
+      inSheet
+      listScrolls={listScrolls}
+    />
+  )
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -581,8 +600,13 @@ function FiltersSheet({
         // The app's one sheet: grabber only, no title row or ×; the lists scroll inside it, Done stays put.
         className="flex flex-col gap-0 p-0 sm:max-w-[420px] sm:p-0 md:max-h-[min(86dvh,calc(100dvh-2.75rem))]"
         data-testid="market-filters-sheet"
+        data-sheet-facets={facets}
       >
         <DialogTitle className="sr-only">{t("Filters")}</DialogTitle>
+        {facets === "assets" ? (
+          // The heading, search and tabs stay put; only the asset list scrolls under them.
+          assets(true)
+        ) : (
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-0 pb-2">
           {chainOptions.length > 0 ? (
             <div className="mb-1 border-b border-border dark:border-white/[0.07]">
@@ -606,22 +630,9 @@ function FiltersSheet({
             onChange={onMarketsChange}
             inSheet
           />
-          <div className="mt-1 border-t border-border dark:border-white/[0.07]">
-            <AssetBody
-              options={assetOptions}
-              selected={value.assets}
-              counts={counts.assets}
-              onChange={onAssetsChange}
-              query={assetQuery}
-              onQueryChange={setAssetQuery}
-              tab={assetTab}
-              onTabChange={setAssetTab}
-              inputRef={assetInputRef}
-              inSheet
-            />
-          </div>
-          {footer ? <div className="mt-1 border-t border-border px-2 pt-3 dark:border-white/[0.07]">{footer}</div> : null}
+          <div className="mt-1 border-t border-border dark:border-white/[0.07]">{assets(false)}</div>
         </div>
+        )}
         <div className="shrink-0 border-t border-border px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 dark:border-white/[0.07]">
           <Button type="button" variant="brand" size="compact" onClick={() => onOpenChange(false)}>
             {t("Done")}
@@ -718,13 +729,15 @@ export type MarketFiltersBarProps = {
   search: string
   onSearchChange: (value: string) => void
   searchPlaceholder: string
-  /** Shown beside the search on wide screens (the page's "How it works"). */
+  /** Shown beside the search (the page's "How it works"): before it from sm up, between it and Filters on phones. */
   trailing?: ReactNode
   className?: string
   /** Hide the chain pill and the sheet's network list (a feed whose rows carry no chain). */
   showChains?: boolean
   /** The Markets facet's English title, search placeholder included ("Actions" on the Activity page). */
   marketsTitle?: string
+  /** The phone sheet's sections: Assets alone (Lend, Borrow, Loop), or network, Markets and Assets (Activity). */
+  sheetFacets?: "assets" | "all"
 }
 
 /**
@@ -746,6 +759,7 @@ export function MarketFiltersBar({
   className,
   showChains = true,
   marketsTitle = FACET_TITLES.markets,
+  sheetFacets = "assets",
 }: MarketFiltersBarProps) {
   const { t } = useTranslation()
   const label = useLabel()
@@ -914,17 +928,21 @@ export function MarketFiltersBar({
         marketsTitle={marketsTitle}
         chainCounts={counts.chains}
         onChainsChange={set("chains")}
-        footer={trailing}
+        facets={sheetFacets}
       />
-      <div className="order-first flex w-full items-center gap-2 sm:order-none sm:w-auto sm:min-w-0 sm:flex-1 sm:justify-end lg:flex-none lg:shrink-0">
-        {trailing ? <span className="contents max-sm:hidden">{trailing}</span> : null}
+      <div
+        className="order-first flex w-full items-center gap-2 sm:order-none sm:w-auto sm:min-w-0 sm:flex-1 sm:justify-end lg:flex-none lg:shrink-0"
+        data-testid="market-filters-search-row"
+      >
+        {trailing ? <span className="contents">{trailing}</span> : null}
         <PageSearch
           value={search}
           onChange={onSearchChange}
           placeholder={searchPlaceholder}
-          className="w-full min-w-0 sm:max-w-[260px] lg:w-[260px] xl:w-[300px] xl:max-w-[300px]"
+          // Phones: the search first, then How it works and Filters (F29, Josue 23 Dec); from sm How it works leads.
+          className="w-full min-w-0 max-sm:order-first sm:max-w-[260px] lg:w-[260px] xl:w-[300px] xl:max-w-[300px]"
         />
-        {/* Phones: one row, the search and this toggle; network, Markets, Assets and How it works sit in its sheet. */}
+        {/* Phones: one row, the search, How it works and this toggle, which opens the filters sheet. */}
         <button
           type="button"
           aria-haspopup="dialog"

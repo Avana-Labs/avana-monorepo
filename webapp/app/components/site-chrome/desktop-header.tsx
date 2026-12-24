@@ -56,7 +56,7 @@ export function ThemeToggleButton() {
   )
 }
 
-type Bar = { left: number; width: number }
+type Bar = { left: number; width: number; jump: boolean }
 
 /**
  * The menu's brand underline as one bar under the current page. It moves only when a link is clicked (it glides to
@@ -66,7 +66,7 @@ type Bar = { left: number; width: number }
 function useSlidingUnderline(pathname: string) {
   const navRef = useRef<HTMLElement>(null)
   const [bar, setBar] = useState<Bar | null>(null)
-  const measure = useCallback((link: Element | null | undefined) => {
+  const measure = useCallback((link: Element | null | undefined, jump: boolean) => {
     const nav = navRef.current
     if (!nav || !link) {
       setBar(null)
@@ -75,13 +75,33 @@ function useSlidingUnderline(pathname: string) {
     const box = link.getBoundingClientRect()
     const navBox = nav.getBoundingClientRect()
     const inset = parseFloat(getComputedStyle(link).paddingInlineStart) || 0
-    setBar({ left: box.left - navBox.left + inset, width: box.width - inset * 2 })
+    setBar({ left: box.left - navBox.left + inset, width: box.width - inset * 2, jump })
   }, [])
-  const toCurrent = useCallback(() => measure(navRef.current?.querySelector('[aria-current="page"]')), [measure])
+  const toCurrent = useCallback(
+    (jump: boolean) => measure(navRef.current?.querySelector('[aria-current="page"]'), jump),
+    [measure],
+  )
   useLayoutEffect(() => {
-    toCurrent()
-    window.addEventListener("resize", toCurrent)
-    return () => window.removeEventListener("resize", toCurrent)
+    toCurrent(false)
+    // A resize moves the bar at once: it glided behind the links while the window was dragged (Josue, 23 Dec 2026).
+    const onResize = () => toCurrent(true)
+    window.addEventListener("resize", onResize)
+    // The menu also moves when something before it changes width (the network switch shows its words from 1440px).
+    const nav = navRef.current
+    // Its first call is the observe itself, not a change: skipped, so a click's glide is not cut short.
+    let first = true
+    const observer =
+      nav && typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            if (first) first = false
+            else onResize()
+          })
+        : null
+    if (nav) observer?.observe(nav)
+    return () => {
+      window.removeEventListener("resize", onResize)
+      observer?.disconnect()
+    }
   }, [pathname, toCurrent])
   return { navRef, bar }
 }
@@ -143,7 +163,10 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
           <span
             aria-hidden
             data-nav-underline="current"
-            className="pointer-events-none absolute -bottom-px left-0 h-0.5 bg-brand transition-[transform,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+            className={cn(
+              "pointer-events-none absolute -bottom-px left-0 h-0.5 bg-brand transition-[transform,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+              underline.bar.jump && "transition-none",
+            )}
             style={{ width: underline.bar.width, transform: `translateX(${underline.bar.left}px)` }}
           />
         ) : null}

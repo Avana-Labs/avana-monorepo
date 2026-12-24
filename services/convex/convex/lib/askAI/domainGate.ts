@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Avana Labs
 import { routeAaveTool, AAVE_MODEL_TOOLS, type AaveModelTool } from "./aaveRouting"
 import { HELD_ACTION_KINDS, actionAskFromPrompt, normalizeAskAIPrompt } from "./actionIntent"
+import { ASK_AI_CONFIG } from "./config"
+import { splitQuotedPrompt } from "./quotes"
 import { isPriceChartRequest } from "./priceChart"
 import { shocksFromPrompt } from "./sandboxSnapshot"
 export const ASK_AI_DOMAIN_CATEGORIES = [
@@ -236,7 +238,9 @@ function matchesAny(message: string, patterns: RegExp[]) {
  */
 export function classifyAskAIDomain(message: string): DomainResult {
   const normalized = message.trim().replace(/\s+/g, " ")
-  if (!normalized || normalized.length > 2_000) {
+  // Only the storage bound the send already enforces: a 2,000 here routed every longer question (a long quote-reply
+  // included) to "unsupported", with no tools, after the 2,000 cap went (Josue, 23 Dec 2026).
+  if (!normalized || normalized.length > ASK_AI_CONFIG.maxInputCharacters) {
     return { allowed: false, category: "unsupported", intent: "unsupported", confidence: 1 }
   }
 
@@ -536,14 +540,14 @@ const PLEDGEABLE_PATTERN =
   /\b(?:which|what|any|list|show)\b.{0,60}\b(?:can|could|should|may|do|have) (?:i|we)\b.{0,30}\b(?:pledge|collateral|borrow against)\b|\b(?:can|could) be pledged\b|\b(?:unpledged|not pledged|pledgeable)\b|\b(?:my|our|i have|i own|i hold)\b.{0,30}\b(?:lps?|liquidity|pool positions?)\b|\b(?:which|what|any|how many)\b.{0,20}\b(?:lps?|liquidity positions?|pool positions?)\b.{0,20}\b(?:do|have|can) (?:i|we)\b|\b(?:lps?|liquidity positions?|pool positions?)\b.{0,20}\b(?:i|we) (?:can|could|have|own|hold)\b/i
 /**
  * "Which LPs and stakes do I hold", "what do I have here": a list of what the wallet holds, answered from the
- * portfolio read even when the same question goes on to ask about borrowing (Fable round 3: routed to a borrow
+ * portfolio read even when the same question goes on to ask about borrowing (QA: routed to a borrow
  * simulation, it said the wallet had no Umbrella stakes).
  */
 const HELD_LIST_PATTERN =
   /\b(?:which|what)\b.{0,40}\b(?:do|did) (?:i|we) (?:hold|have|own)\b|\b(?:list|show)\b.{0,20}\b(?:my|our)\b.{0,30}\b(?:lps?|stakes?|positions?|holdings?)\b/i
 /**
  * "What is the best borrow rate right now?", "today's highest supply APY": a live rate, read from the markets. The
- * "what is" made it an explanation, answered from the docs, which carry no rates (Fable round 3).
+ * "what is" made it an explanation, answered from the docs, which carry no rates (QA).
  */
 const LIVE_RATE_PATTERN =
   /\b(?:best|lowest|cheapest|highest|top|current|latest|today['\u2019]?s)\b.{0,40}\b(?:rates?|aprs?|apys?|yields?|borrow(?:ing)? costs?)\b|\bwhat(?:['\u2019]s| is| are)\s+the\s+(?:[a-z0-9.]{2,10}\s+){0,2}(?:supply|supplying|borrow(?:ing)?|lending|deposit|earn|savings)\s+(?:rates?|aprs?|apys?|yields?)\b|\b(?:rates?|aprs?|apys?|yields?)\s+(?:on|in|for)\s+(?:avana\s+)?(?:earn|borrow|loops?)\b|\b(?:rates?|aprs?|apys?|yields?)\b.{0,24}\b(?:right now|today|currently|at the moment)\b|\b(?:cheapest|best|lowest[- ]cost)\s+(?:place|spot|spoke|market|venue|way)s?\s+to\s+(?:borrow|lend|earn|supply|deposit)\b|\bwhat\s+(?:does|do|would|will)\s+(?:avana\s+)?(?:earn|savings|a\s+loop|loops?|lending|deposits?|[a-z0-9.]{2,10}\s+deposits?)\s+pay\b|\b(?:earn|savings|loops?)\s+pays?\b.{0,24}\b(?:on|for)\b|\bwhich\s+(?:loops?|markets?|assets?|spokes?|pools?)\b.{0,30}\b(?:pays?|earns?|yields?|cheapest|lowest|highest|most|best)\b|\b(?:costs?|price)\s+(?:of|to)\s+borrow(?:ing)?\b|\b(?:draw caps?|utili[sz]ation)\b.{0,40}\b(?:spokes?|borrow\w*)\b|\b(?:spokes?|borrow\w*)\b.{0,40}\b(?:draw caps?|utili[sz]ation)\b/i
@@ -556,9 +560,20 @@ const BEST_MARKET_PATTERN =
   /\b(?:best|top|highest|lowest|cheapest)\s+(?!way\b|practice\b|time\b)(?:[a-z0-9./-]{2,12}\s+){0,2}(?:loops?|earn(?:\s+markets?)?|borrow\s+markets?|lend(?:ing)?\s+markets?|markets?|spokes?)\b/i
 /** "What is an LP", "how does pledging work": answered from the docs, never from the wallet. */
 const EXPLAINS_PATTERN = /\b(?:what does|how does|how do(?:es)? \w+ work|explain|what(?:'s| is) an?|what are (?:lps?|liquidity))\b/i
-/** "What was my last transaction", "what did I do today", "show my activity". */
-const ACTIVITY_PATTERN =
-  /\b(?:my|our)\b.{0,20}\b(?:last|latest|recent|previous)\b.{0,20}\b(?:transactions?|actions?|trades?|swaps?|activity|moves?)\b|\b(?:my|our)\b.{0,12}\b(?:activity|transactions?|(?:transaction|swap) history)\b|\bwhat did (?:i|we) (?:just )?do\b/i
+/**
+ * "What was my last transaction", "my last 3 activities", "what did I do today", "show my activity", "recent activity".
+ * Plurals count ("activities" fell through to no tool and the answer said it could not see Activity, #67, 23 Dec).
+ */
+const ACTIVITY_NOUN = "(?:transactions?|txs?|actions?|trades?|swaps?|activit(?:y|ies)|moves?)"
+const ACTIVITY_PATTERN = new RegExp(
+  [
+    `\\b(?:my|our)\\b.{0,20}\\b(?:last|latest|recent|previous|past)\\b.{0,20}\\b${ACTIVITY_NOUN}\\b`,
+    `\\b(?:my|our)\\b.{0,12}\\b(?:activit(?:y|ies)|transactions?|txs|(?:transaction|swap|activity) history)\\b`,
+    `\\bwhat (?:did|have) (?:i|we) (?:just |recently )?(?:do|done)\\b`,
+    `^(?:show |list |see )?(?:the |my )?(?:last|latest|recent)\\s+(?:\\d{1,2}\\s+)?(?:transactions?|activit(?:y|ies))\\b`,
+  ].join("|"),
+  "i",
+)
 /** "Close my loop", "collect my fees", "remove the LP I pledged": acts on what the wallet holds, so it is read first. */
 const HELD_ACTION_PATTERN = new RegExp(
   `^${REQUEST_OPENING}(?:close|unwind|exit|remove|unpledge|collect|claim|pay (?:back|off|down))\\s.{0,60}\\b(?:loops?|lps?|liquidity|collateral|position|fees|debts?|loans?|borrow)\\b`,
@@ -568,7 +583,19 @@ const HELD_ACTION_PATTERN = new RegExp(
 export const UNSUPPORTED_ACTION_PATTERN =
   /\b(bridge|bridging|cross[- ]chain)\b|\b(send|transfer|wire)\b.{0,40}\b(to (?:0x[0-9a-f]{4,}|\S+\.eth|my (?:friend|other wallet|exchange|bank)|an address|another wallet|someone))\b|\b(perps?|perpetuals?|futures|options? trad\w*|short(?:ing)?|long(?:ing)? with leverage)\b.{0,30}\b(open|trade|buy|sell|on avana|here)\b|\b(open|trade|buy|sell)\b.{0,30}\b(perps?|perpetuals?|futures)\b|\b(buy|sell|mint|trade)\b.{0,20}\bnfts?\b/i
 
+/**
+ * A quote-reply is routed on the person's own words; only when they alone need no tools ("what does this mean?") are
+ * the quotes read too, after the words, so a request still opens the text the patterns read.
+ */
 export function routeAskAITurn(message: string): AskAITurnRoute {
+  const { quotes, body } = splitQuotedPrompt(message)
+  if (!quotes.length) return routeQuestion(message)
+  if (!body) return routeQuestion(quotes.join("\n\n"))
+  const own = routeQuestion(body)
+  return own.tools.length > 0 || own.intent !== "unsupported" ? own : routeQuestion(`${body}\n\n${quotes.join("\n\n")}`)
+}
+
+function routeQuestion(message: string): AskAITurnRoute {
   // Routing reads the question with its common typos fixed ("borow 100 usdc"); the model still sees what was typed.
   const normalized = normalizeAskAIPrompt(message.trim())
   const { category, intent, confidence } = classifyAskAIDomain(normalized)

@@ -66,7 +66,9 @@ describe("header wallet CTA", () => {
   it("says Connect wallet in the header on every screen before a wallet is connected", () => {
     expect(WALLET_CTA_LABEL).toEqual({ desktop: "Connect wallet", mobile: "Connect wallet" })
     for (const file of ["wallet-control.tsx", "wallet-control-connected.tsx"]) {
-      expect(read(file)).toMatch(/t\(WALLET_CTA_LABEL\[size\]\)/)
+      expect(read(file)).toMatch(/t\((?:connecting \? "Connecting…" : )?WALLET_CTA_LABEL\[size\]\)/)
     }
+    // While the wallet's pop-up opens the button reads "Connecting…" at the same width (F6, 23 Dec).
+    expect(read("wallet-control-connected.tsx")).toContain('connecting ? "Connecting…" : WALLET_CTA_LABEL[size]')
   })
 })

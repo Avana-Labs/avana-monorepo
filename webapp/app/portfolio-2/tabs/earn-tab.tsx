@@ -1,6 +1,6 @@
 "use client"
 
-import { earnApyFigures } from "@/app/lib/lend-system/earn-apy"
+import { depositApyFigures } from "@/app/lib/lend-system/earn-apy"
 import { LiveAccruingUsd, LiveEarnedTodayUsd, blendedAsOfMs } from "@/app/dashboard/live-accrual"
 import { useMemo } from "react"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
@@ -156,6 +156,7 @@ export function EarnTab({
               const marketId = depositMarketId(inv, lendSession.state.markets)
               const earned = inv.interestKnown === false ? null : (inv.interestUsd ?? inv.earnedUsd)
               const href = actionPagePath("lend", "withdraw", { market: marketId, return: RETURN_HREF })
+              const rate = depositApyFigures(lendSession.state.markets[marketId], inv.apyPct)
               return (
                 <AccountTableRow
                   key={inv.id}
@@ -171,8 +172,8 @@ export function EarnTab({
                     // Earn's own APY cell: the rate, and under it the green "+X%" borrowers' risk premiums add to it.
                     <AccountFigure
                       key="apy"
-                      value={formatApy(baseApy(inv.apyPct, lendSession.state.markets[marketId]?.riskPremiumApy))}
-                      caption={depositPremium(lendSession.state.markets[marketId]?.riskPremiumApy)}
+                      value={formatApy(rate.baseApyPct)}
+                      caption={depositPremium(rate.premiumApyPct)}
                     />,
                     // As Value on the Wallet tab: the figure to the cent, and under it what today has earned so far,
                     // counting up live (Josue, 22 Dec), to the cent and named, as Borrow's Debt line ("+$4.11 today").
@@ -221,6 +222,7 @@ export function EarnTab({
           <AccountTable columns={depositableColumns(t)} actionLabel={t("Deposit")}>
             {depositable.map((token, index) => {
               const href = actionPagePath("lend", "deposit", { market: token.marketId, return: RETURN_HREF })
+              const rate = depositApyFigures(lendSession.state.markets[token.marketId], token.apyPct)
               return (
                 <AccountTableRow
                   key={token.marketId}
@@ -243,12 +245,12 @@ export function EarnTab({
                     // As My deposits and Earn's list: the base Deposit APY, its green "+X%" on the caption line (23 Dec).
                     <AccountFigure
                       key="apy"
-                      value={formatApy(baseApy(token.apyPct, lendSession.state.markets[token.marketId]?.riskPremiumApy))}
+                      value={formatApy(rate.baseApyPct)}
                       toneClassName="text-success"
                       caption={
                         <>
-                          {depositPremium(lendSession.state.markets[token.marketId]?.riskPremiumApy)}
-                          {depositPremium(lendSession.state.markets[token.marketId]?.riskPremiumApy) ? " · " : null}
+                          {depositPremium(rate.premiumApyPct)}
+                          {depositPremium(rate.premiumApyPct) ? " · " : null}
                           {m(
                             t("≈ {amount} a year").replace(
                               "{amount}",
@@ -275,14 +277,9 @@ export function EarnTab({
   )
 }
 
-/** The headline of a deposit's APY: the base Deposit APY, without what borrowers' risk premiums add (`earnApyFigures`). */
-function baseApy(totalApyPct: number, riskPremiumApy: number | undefined): number {
-  return earnApyFigures(totalApyPct, riskPremiumApy == null ? null : riskPremiumApy * 100).baseApyPct
-}
-
 /** The green "+X%" under a deposit's APY, as Earn's list shows it (`riskPremiumLabel`); none where nothing is added. */
-function depositPremium(riskPremiumApy: number | undefined) {
-  const label = riskPremiumLabel(riskPremiumApy == null ? null : riskPremiumApy * 100)
+function depositPremium(premiumApyPct: number) {
+  const label = riskPremiumLabel(premiumApyPct)
   return label ? (
     <span className="tabular-nums text-success" data-testid="risk-premium-label">
       {label}

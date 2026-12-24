@@ -26,6 +26,18 @@ export { STAT_VALUE_CLASS, statValueSizeClass } from "./stat-value-size"
 /** A page's title (Rewards' "Rewards"): 22px, 24px from md, medium. */
 export const PAGE_TITLE_CLASS = "text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]"
 
+/**
+ * Earn's, Borrow's and Loop's title: shown on a phone above the hero's three figures, as Umbrella's and Rewards' titles
+ * are (Josue, 23 Dec 2026); from md the hero's own layout names the page, so the title is for screen readers only.
+ */
+export const PHONE_PAGE_TITLE_CLASS = `${PAGE_TITLE_CLASS} mb-4 md:sr-only`
+
+/**
+ * The grey card a figure sits in: Rewards' Redeemable AVA and Total earned cards, and the Earn, Borrow, Loop and
+ * Umbrella heroes' three figures on a phone (Josue, 23 Dec 2026). No border, the card fill, 16px inside.
+ */
+export const STAT_CARD_CLASS = "rounded-radius-md border-0 bg-card px-4 py-4 dark:bg-white/[0.04]"
+
 /** The page's one large figure (Portfolio 2's balance): 26px, 30px from md, regular weight (P29, from P25's 34/40px). */
 export const HERO_FIGURE_CLASS = "text-[26px] font-normal tracking-[-0.02em] md:text-[30px]"
 

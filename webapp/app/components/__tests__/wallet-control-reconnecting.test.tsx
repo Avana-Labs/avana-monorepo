@@ -18,7 +18,7 @@ vi.mock("connectkit", () => ({
 }))
 vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useSiweToken: () => state.token }))
 vi.mock("@/app/lib/web3/use-wrong-network", () => ({ useWrongNetwork: () => ({ isWrongNetwork: false }) }))
-vi.mock("@/app/lib/web3/wallet-gate", () => ({ useWalletGate: () => ({ consumeAutoOpen: () => false }) }))
+vi.mock("@/app/lib/web3/wallet-gate", () => ({ useWalletGate: () => ({ consumeAutoOpen: () => false, peekAutoOpen: () => false }) }))
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 vi.mock("@/app/components/site-chrome/account-panel", () => ({
   AccountPanelMenu: ({ address }: { address: string }) => <button>{address}</button>,

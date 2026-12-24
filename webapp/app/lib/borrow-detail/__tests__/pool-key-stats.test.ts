@@ -17,7 +17,7 @@ describe("Borrow pool Key Statistics", () => {
     expect(stats.map((s) => s.label)).toEqual([
       "Price",
       "Total Liquidity",
-      "Fee APY (24h)",
+      "Fee APY",
       "Total Pledged",
       "Total Borrowed",
       "Pledge capacity used",

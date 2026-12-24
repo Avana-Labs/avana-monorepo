@@ -11,14 +11,20 @@ afterEach(() => {
 })
 
 describe("Ask AI loading body", () => {
-  it("shows the real welcome and composer on a fresh open, no starter chips, not a skeleton", () => {
+  it("shows the real welcome, the phone's three starters and the one-line input on a fresh open, not a skeleton", () => {
     const { container } = render(<AskAILoadingBody />)
 
-    // Nobody is known yet: the neutral greeting, never "Welcome back" to a first-time visitor.
-    expect(screen.getByRole("heading").textContent).toMatch(/^(Good morning!|Good afternoon!|Good evening!|Hello!)$/)
+    // Nobody is known yet: a greeting without a name, never "Welcome back" to a first-time visitor.
+    expect(screen.getByRole("heading").textContent).toMatch(
+      /^(Good morning!|Good afternoon!|Good evening!|Hello!|What’s on your mind today\?|Good to see you!|Back at it again\?|What are we looking at today\?)$/,
+    )
     expect(screen.queryByText(/welcome back/i)).not.toBeInTheDocument()
-    expect(screen.getByPlaceholderText(/Ask Avana about markets/)).toBeDisabled()
-    for (const chip of ["Markets", "Positions", "Charts", "Stress test"]) expect(screen.queryByText(chip)).toBeNull()
+    expect(screen.getByPlaceholderText("Ask Avana")).toBeDisabled()
+    // The live page's starters, drawn in place (phones only) so nothing moves when it takes over.
+    expect(screen.getByTestId("ask-ai-starters")).toHaveClass("md:hidden")
+    expect(screen.getByTestId("ask-ai-starters").querySelectorAll("button")).toHaveLength(3)
+    // From 768px to 1439px the closed list's rail of icons, as the live page draws it.
+    expect(screen.getByTestId("ask-ai-rail")).toHaveClass("min-[1440px]:hidden")
     expect(screen.queryByTestId("ask-ai-thread-skeleton")).not.toBeInTheDocument()
     // Only the side panels are grey while they load (B1d): the welcome and composer are real.
     expect(container.querySelector("section")!.querySelectorAll(".skeleton-shimmer").length).toBe(0)
@@ -51,19 +57,16 @@ describe("Ask AI loading body", () => {
   it("says it is connecting once the wait passes 1.5 s, across the copies the page draws as it boots", () => {
     vi.useFakeTimers()
     const first = render(<AskAILoadingBody />)
-    expect(screen.getByTestId("ask-ai-loading-input")).toHaveAttribute("placeholder", expect.stringMatching(/^Ask Avana about markets/))
+    expect(screen.getByTestId("ask-ai-loading-input")).toHaveAttribute("placeholder", "Ask Avana")
     act(() => void vi.advanceTimersByTime(1_000))
     first.unmount()
     // The next copy keeps the same clock: half a second later it says so.
     render(<AskAILoadingBody />)
-    expect(screen.getByTestId("ask-ai-loading-input")).toHaveAttribute("placeholder", expect.stringMatching(/^Ask Avana about markets/))
+    expect(screen.getByTestId("ask-ai-loading-input")).toHaveAttribute("placeholder", "Ask Avana")
     act(() => void vi.advanceTimersByTime(600))
     expect(screen.getByTestId("ask-ai-loading-connecting")).toHaveTextContent("Connecting…")
-    // The live placeholder still sizes the box, so it does not change height when the page swaps in.
-    expect(screen.getByTestId("ask-ai-loading-input")).toHaveAttribute(
-      "placeholder",
-      "Ask Avana about markets, your positions, or how it works…",
-    )
+    // The live placeholder stays under it (one line either way), so the box keeps its size when the page swaps in.
+    expect(screen.getByTestId("ask-ai-loading-input")).toHaveAttribute("placeholder", "Ask Avana")
   })
 
   it("opens on the new-chat welcome in a new tab even when this device has chats: /ask lands on a new chat", () => {

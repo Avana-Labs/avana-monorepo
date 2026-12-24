@@ -1,4 +1,4 @@
-import { act, cleanup, render } from "@testing-library/react"
+import { act, cleanup, render, renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const state = vi.hoisted(() => ({
@@ -29,7 +29,7 @@ vi.mock("@/app/lib/web3/use-wrong-network", () => ({
     switchToTargetChain: vi.fn(),
   }),
 }))
-vi.mock("@/app/lib/web3/wallet-gate", () => ({ useWalletGate: () => ({ consumeAutoOpen: () => false }) }))
+vi.mock("@/app/lib/web3/wallet-gate", () => ({ useWalletGate: () => ({ consumeAutoOpen: () => false, peekAutoOpen: () => false }) }))
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 
 async function mount() {
@@ -119,5 +119,19 @@ describe("wallet auto sign-in", () => {
     })
     expect(state.reset).toHaveBeenCalledTimes(1)
     expect(state.disconnect).not.toHaveBeenCalled()
+  })
+
+  // Josue, 24 Dec: the SIWE provider is "loading" for a moment as the SDK starts, with no wallet connected yet; the
+  // onboarding button read that as a waiting signature and flashed grey "Confirm in wallet" before the modal opened.
+  it("tells the page a signature waits only once a wallet is connected", async () => {
+    Object.assign(state, { status: "disconnected", isLoading: true })
+    const view = await mount()
+    const { useSiweSigning } = await import("@/app/lib/siwe/signing-state")
+    const signing = renderHook(() => useSiweSigning())
+    expect(signing.result.current).toBe(false)
+    Object.assign(state, { status: "connected", address: "0xAbC" })
+    act(() => view.rerender())
+    signing.rerender()
+    expect(signing.result.current).toBe(true)
   })
 })

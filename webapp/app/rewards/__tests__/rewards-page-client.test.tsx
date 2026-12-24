@@ -146,6 +146,34 @@ describe("Rewards in Sandbox", () => {
     expect(screen.getAllByText("Earned").length).toBeGreaterThanOrEqual(3)
   })
 
+  it("shows no points-by-source line under the cards (Quests · Referral · Fees paid · Membership)", () => {
+    state.reads = {
+      ...SANDBOX_READS,
+      "wallet/rewards:summary": {
+        ...(SANDBOX_READS["wallet/rewards:summary"] as object),
+        questPoints: 900,
+        feePoints: 617,
+        tenurePoints: 0,
+      },
+    }
+    const { container } = renderPage()
+    expect(screen.getAllByText("1,287 AVA").length).toBeGreaterThan(0)
+    expect(container.textContent).not.toMatch(/Fees paid|Membership/)
+  })
+
+  // Josue, 23 Dec 2026: the "100 AVA: 0.2 bps off the Avana fee for 30 days" line under Redeem AVA is gone; the
+  // Claimable card is its label, figure and button only.
+  it("has no redeem note under the Redeemable AVA card, on any tab", () => {
+    for (const tab of [undefined, "referral", "leaderboard"]) {
+      const { container, unmount } = renderPage(tab)
+      expect(container.textContent).not.toMatch(/bps off/i)
+      expect(container.textContent).not.toMatch(/\d AVA: /)
+      const card = screen.getByText("Redeemable AVA").parentElement!
+      expect(card.querySelector("p")).toBeNull()
+      unmount()
+    }
+  })
+
   // 23 Dec review: on a phone the card's button moves to the page's pinned bar (no buttons inside cards); from md the
   // Claimable card keeps it. One Redeem AVA shows at each width.
   it("has one Claim button per width: the Claimable card's from md, the pinned phone bar's below, both in brand style", () => {
@@ -199,6 +227,45 @@ describe("Rewards in Sandbox", () => {
     expect(rows[0]).toHaveTextContent("Invited")
     expect(rows[1]).toHaveTextContent("Borrow · $1.50K")
     expect(rows[1]).toHaveTextContent("Active")
+  })
+
+  // F32 (Josue, 23 Dec): at 393px the wallet, date and action wrapped to two lines in 15px. On a phone every cell is one
+  // line at 14px, with the short address and a short date; the Action cell gives way with an ellipsis. Desktop as before.
+  it("keeps every invited friend's cell to one line on a phone: 14px, the short address and date, cut never wrapped", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(NOW)
+    try {
+      renderPage("referral")
+      await waitFor(() => expect(screen.getByText(/\?ref=abcd2345$/)).toBeInTheDocument())
+      const table = screen.getByRole("table", { name: "Invited" })
+      expect(classesOf(table)).toEqual(expect.arrayContaining(["text-[15px]", "max-sm:text-[14px]"]))
+      for (const header of within(table).getAllByRole("columnheader")) expect(classesOf(header)).toContain("max-sm:px-2")
+      const rows = within(table).getAllByRole("row").slice(1)
+      for (const row of rows) {
+        const cells = within(row).getAllByRole("cell")
+        expect(cells).toHaveLength(4)
+        for (const cell of cells) expect(classesOf(cell)).toEqual(expect.arrayContaining(["whitespace-nowrap", "max-sm:px-2"]))
+        // The address in the app's one short form, "0x2222…2222", never wrapped after its ellipsis.
+        expect(cells[0]!.textContent).toMatch(/^0x[0-9a-fA-F]{4}…[0-9a-fA-F]{4}$/)
+        // The date: "Nov 30" on a phone (the charts' day), "Nov 30, 2026" from sm.
+        const [phoneDate, fullDate] = Array.from(cells[1]!.children)
+        expect(classesOf(phoneDate)).toContain("sm:hidden")
+        expect(phoneDate!.textContent).toMatch(/^[A-Z][a-z]{2} \d{1,2}$/)
+        expect(classesOf(fullDate)).toContain("max-sm:hidden")
+        expect(fullDate!.textContent).toMatch(/^[A-Z][a-z]{2} \d{1,2}, 2026$/)
+        // The Action cell takes the room left and ends in an ellipsis on a narrow phone.
+        expect(classesOf(cells[2])).toEqual(expect.arrayContaining(["max-sm:w-full", "max-sm:max-w-0", "max-sm:truncate"]))
+      }
+      // A friend who joined in an earlier year keeps the year, in digits.
+      vi.setSystemTime(Date.UTC(2027, 5, 1))
+      cleanup()
+      renderPage("referral")
+      await waitFor(() => expect(screen.getByRole("table", { name: "Invited" })).toBeInTheDocument())
+      const phoneDate = within(screen.getByRole("table", { name: "Invited" })).getAllByRole("row")[1]!.querySelector(".sm\\:hidden")
+      expect(phoneDate?.textContent).toMatch(/^\d{1,2}\/\d{1,2}\/26$/)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it("ranks the Sandbox wallet on the leaderboard", () => {

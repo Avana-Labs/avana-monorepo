@@ -89,6 +89,8 @@ export class MemoryDatabase {
   private counter = 0
   private lastCreation = 0
   private undo: UndoEntry[] | null = null
+  /** The undo logs of the transactions still running, outermost first: their writes are not committed yet. */
+  private openLogs: UndoEntry[][] = []
   /** Tables written since the database was seeded (drives session persistence). */
   readonly dirtyTables = new Set<string>()
   private tracking = false
@@ -134,6 +136,7 @@ export class MemoryDatabase {
     const outer = this.undo
     const log: UndoEntry[] = []
     this.undo = log
+    this.openLogs.push(log)
     try {
       const result = await fn()
       if (outer) outer.push(...log)
@@ -146,6 +149,7 @@ export class MemoryDatabase {
       }
       throw error
     } finally {
+      this.openLogs.pop()
       this.undo = outer
     }
   }
@@ -164,9 +168,27 @@ export class MemoryDatabase {
     return [...this.tables.keys()]
   }
 
+  /**
+   * The committed rows of `names`. A save can run while a mutation is still running (the tab's "pagehide" save on a
+   * reload): its writes so far are left out, so a reload restores the session either with the whole action or without
+   * it, never half of it (X89).
+   */
   dumpTables(names: Iterable<string>) {
     const out: Record<string, Row[]> = {}
-    for (const name of names) out[name] = [...this.table(name).values()]
+    const wanted = new Set(names)
+    const committed = new Map<string, Map<string, Row>>()
+    for (const name of wanted) committed.set(name, new Map(this.table(name)))
+    for (let l = this.openLogs.length - 1; l >= 0; l--) {
+      const log = this.openLogs[l]!
+      for (let i = log.length - 1; i >= 0; i--) {
+        const { table, id, before } = log[i]!
+        const rows = committed.get(table)
+        if (!rows) continue
+        if (before === undefined) rows.delete(id)
+        else rows.set(id, before)
+      }
+    }
+    for (const [name, rows] of committed) out[name] = [...rows.values()]
     return { counter: this.counter, lastCreation: this.lastCreation, tables: out }
   }
 

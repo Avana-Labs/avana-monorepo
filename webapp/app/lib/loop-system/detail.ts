@@ -370,7 +370,7 @@ export function buildLoopQuickStats(
     { id: "tvl", label: t("Total Deposits"), value: formatUsd(market.tvlUsd) },
     // "Fee APR": the one name of the LP fee APR on Borrow, Lend and Loop pages; the window is in the label. The 24 h
     // figure is the one the Loop table and Net APY quote.
-    { id: "swapFeeApr", label: t("Fee APY (24h)"), value: pct(market.swapFeeApr) },
+    { id: "swapFeeApr", label: t("Fee APY"), value: pct(market.swapFeeApr) },
     { id: "swapFeeApr30d", label: t("Fee APY (30d)"), value: pct(detail.swapFeeApr30d) },
     {
       id: "donations24h",

@@ -327,9 +327,9 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
 /**
  * The Collateral table's columns (M1): the full table from xl, and below it only what fits whole. Phones keep the pair
  * and its fee APR, with the max LTV under it; sm adds Max LTV, md the Pledge action, lg Total pledged and
- * Utilization, xl the # column. A phone reaches Pledge on the market's page, which the row opens. Fee APY (24h) is the
- * wider `feeRate` so its heading stays on one line in every language at 1440, and Utilization (its ring and a short
- * figure) a plain rate, so Wallet balance keeps its English heading whole beside them (T10, 23 Dec).
+ * Utilization, xl the # column. A phone reaches Pledge on the market's page, which the row opens. From sm every figure
+ * column is one width (`evenTableColumnLayout`, F17) and the pair takes the rest; the fee column reads "Fee APY" (its
+ * 24h window is in the hero and the market's Key statistics), so its heading is as short as its neighbours'.
  */
 const COLLATERAL_LAYOUTS = fittedTableLayouts(
   {
@@ -368,7 +368,7 @@ function CollateralDesktopTable({
   const layout = connected ? COLLATERAL_LAYOUTS.full : COLLATERAL_LAYOUTS.without
   const phoneFigures = [
     { id: "pledged", label: t("Total Pledged") },
-    { id: "apr", label: t("Fee APY (24h)") },
+    { id: "apr", label: t("Fee APY") },
     { id: "ltv", label: t("Max LTV") },
     { id: "utilization", label: t("Utilization") },
   ] as const
@@ -447,7 +447,7 @@ function CollateralDesktopTable({
               onChange={setPhoneFigure}
               desktop={sortHeader(
                 "apy",
-                t("Fee APY (24h)"),
+                t("Fee APY"),
                 t("Annual trading-fee yield earned by this liquidity pool."),
                 true,
               )}
@@ -610,8 +610,10 @@ function SpokeDesktopSection({
   // site header, its spoke title on an opaque square bar, while its own table scrolls
   // under it; then the next spoke's header takes over.
   const desktop = useSyncExternalStore(onViewportChange, readDesktop, () => true)
-  const [ownTab, setOwnTab] = useState<SectionTabId>("collateral")
-  const shownTab = desktop ? ownTab : activeTab
+  // Until its own tabs are used, a Spoke opens on the address's tab (?tab=borrowable), as the phone switch does: on
+  // desktop every Spoke opened on Collateral, whatever the link said (24 Dec).
+  const [ownTab, setOwnTab] = useState<SectionTabId | null>(null)
+  const shownTab = desktop ? (ownTab ?? activeTab) : activeTab
   return (
     // C41 (Josue, 7 Dec 2026): on a phone each spoke is a card: its logo, name and market count, two equal tabs, then
     // its rows. From md the section is open, as before.
@@ -619,7 +621,7 @@ function SpokeDesktopSection({
       <div className="mt-4 rounded-radius-xl bg-transparent max-md:overflow-clip md:shadow-none">
         <div className={cn(SECTION_STICKY_BAR_CLASS, SPOKE_BAR_LAYOUT_CLASS, "max-md:px-3 max-md:pt-3")}>
           <div className="max-md:hidden">
-            <SectionTabs activeTab={ownTab} onTabChange={setOwnTab} />
+            <SectionTabs activeTab={ownTab ?? activeTab} onTabChange={setOwnTab} />
           </div>
           {/* C38 (Josue, 7 Dec 2026): the DEX's logo before the Spoke's full name, as Portfolio's groups draw it.
               Desktop: tabs left, name right; phones: the page's one switch above every Spoke. */}

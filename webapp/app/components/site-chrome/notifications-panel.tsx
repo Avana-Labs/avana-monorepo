@@ -10,8 +10,9 @@ import { PANEL_END_LINK_CLASS, PANEL_SEPARATOR_CLASS, PANEL_SURFACE_CLASS } from
 import { useOptionalDisplayPreferences, useOptionalLocaleDisplayPreferences } from "@/app/components/display-preferences"
 import { LANGUAGE_HTML_LANG } from "@/app/lib/i18n/language-html-lang"
 import { useCurrency } from "@/app/lib/currency/use-currency"
-import type { HealthFactorAlert } from "@/app/lib/settings/app-settings"
+import { useAppSettings, type HealthFactorAlert } from "@/app/lib/settings/app-settings"
 import {
+  alertLevelOf,
   fill,
   healthBarPosition,
   hf,
@@ -44,10 +45,13 @@ export function useDigestFormatters() {
   const { exact } = useCurrency()
   const hide = !(useOptionalDisplayPreferences()?.showDollarAmounts ?? true)
   const language = useOptionalLocaleDisplayPreferences()?.language ?? "EN"
+  // The wallet's own Settings level, for a position the digest names no level for (XM6: never a fixed 2.00).
+  const alertBelow = useAppSettings().alerts.healthFactorBelow
   return useMemo(() => {
     const relative = new Intl.RelativeTimeFormat(LANGUAGE_HTML_LANG[language] ?? "en", { numeric: "auto" })
     const narrow = new Intl.RelativeTimeFormat(LANGUAGE_HTML_LANG[language] ?? "en", { numeric: "auto", style: "narrow" })
     return {
+      alertBelow,
       money: (usd: number) => (hide ? "••••" : exact(usd)),
       /** How long ago, short: "now", "2m ago", "3h ago". */
       ago: (at: number, now: number) => {
@@ -65,7 +69,7 @@ export function useDigestFormatters() {
         return relative.format(Math.round(hours / 24), "day")
       },
     }
-  }, [exact, hide, language])
+  }, [alertBelow, exact, hide, language])
 }
 
 const TONE_BAR: Record<string, string> = {
@@ -115,13 +119,13 @@ function Card({ icon: Icon, title, aside, testId, children }: { icon: IconCompon
 }
 
 /** A position's alert levels, opened from its health (one position at a time). */
-function AlertLevels({ item, t, onSetAlert }: { item: DigestItem; t: T; onSetAlert: (key: string, below: HealthFactorAlert) => void }) {
+function AlertLevels({ item, level, t, onSetAlert }: { item: DigestItem; level: number; t: T; onSetAlert: (key: string, below: HealthFactorAlert) => void }) {
   return (
     <div id={`alert-level-${item.id}`} className="mb-1 mt-2 flex items-center justify-between gap-2">
       <span className="truncate text-[11px] text-muted-foreground">{t("Alert me below")}</span>
       <div role="radiogroup" aria-label={t("Alert me below")} className="flex gap-1">
         {POSITION_ALERT_PRESETS.map((preset) => {
-          const on = item.alertBelow === preset.below
+          const on = level === preset.below
           return (
             <button
               key={preset.below}
@@ -166,7 +170,8 @@ function NeedRow({ item, t, formatters, onNavigate, onSetAlert, expanded = false
   const copy = itemCopy(item, t, formatters)
   const isPosition = isPositionOf(item)
   const health = typeof item.healthFactor === "number" ? hf(item.healthFactor) : null
-  const tone = healthTone(item.healthFactor ?? null, item.alertBelow ?? 2)
+  const level = alertLevelOf(item, formatters.alertBelow)
+  const tone = healthTone(item.healthFactor ?? null, level)
   const label = isPosition
     ? pairLabel(item.subject)
     : item.kind === "cooldown-ready" && item.amountUsd !== undefined
@@ -195,7 +200,7 @@ function NeedRow({ item, t, formatters, onNavigate, onSetAlert, expanded = false
           {copy.button}
         </Link>
       </div>
-      {isPosition && expanded && onSetAlert && item.positionKey ? <AlertLevels item={item} t={t} onSetAlert={onSetAlert} /> : null}
+      {isPosition && expanded && onSetAlert && item.positionKey ? <AlertLevels item={item} level={level} t={t} onSetAlert={onSetAlert} /> : null}
     </li>
   )
 }
@@ -207,6 +212,7 @@ function NeedRow({ item, t, formatters, onNavigate, onSetAlert, expanded = false
 function WatchRow({ item, t, formatters, onNavigate, onSetAlert, expanded = false, onToggle }: RowProps) {
   const copy = itemCopy(item, t, formatters)
   const isPosition = isPositionOf(item)
+  const level = alertLevelOf(item, formatters.alertBelow)
   return (
     <li className="px-1 py-3">
       <div className="flex gap-3">
@@ -236,9 +242,9 @@ function WatchRow({ item, t, formatters, onNavigate, onSetAlert, expanded = fals
                 onClick={onToggle}
                 className="block w-full rounded-md text-start focus-visible:outline-2 focus-visible:outline-brand"
               >
-                <HealthBar value={item.healthFactor ?? null} alertBelow={item.alertBelow ?? 2} t={t} />
+                <HealthBar value={item.healthFactor ?? null} alertBelow={level} t={t} />
               </button>
-              {expanded && onSetAlert && item.positionKey ? <AlertLevels item={item} t={t} onSetAlert={onSetAlert} /> : null}
+              {expanded && onSetAlert && item.positionKey ? <AlertLevels item={item} level={level} t={t} onSetAlert={onSetAlert} /> : null}
             </>
           ) : null}
         </div>

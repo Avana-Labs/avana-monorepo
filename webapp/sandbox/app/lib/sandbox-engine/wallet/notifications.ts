@@ -575,6 +575,17 @@ async function liveLoops(ctx: Ctx, loops: readonly StoredLoop[]): Promise<FeedLo
   )
 }
 
+/** The wallet's open loops' health at today's prices, as Loop and Portfolio show it (Ask AI's health check-ins). */
+export async function liveLoopHealthFactors(ctx: Ctx, wallet: string): Promise<number[]> {
+  const loops = await ctx.db
+    .query("positions")
+    .withIndex("by_wallet_product", (q) => q.eq("wallet", wallet).eq("product", "multiply"))
+    .collect()
+  return (await liveLoops(ctx, loops)).flatMap((loop) =>
+    loop.status === "open" && typeof loop.healthFactor === "number" && Number.isFinite(loop.healthFactor) ? [loop.healthFactor] : [],
+  )
+}
+
 async function readRecords(ctx: Ctx, wallet: string): Promise<FeedRecords> {
   const [transactions, tranches, riskSnapshots, loops, markets, checkinFires] = await Promise.all([
     ctx.db

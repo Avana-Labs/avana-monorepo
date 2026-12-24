@@ -7,6 +7,7 @@ import Link from "next/link"
 import { type ComponentPropsWithoutRef, type ReactNode, useEffect, useRef, useState } from "react"
 import { Check, ExternalLink, LoaderCircle, X } from "@/app/components/icons"
 import { AVANA_EXTERNAL_LINKS } from "@/app/components/external-links"
+import { WalletCtaText } from "@/app/components/wallet-cta-text"
 import { NetworkIcon } from "@/app/components/site-chrome/chrome-triggers"
 import { SkeletonText } from "@/components/ui/skeleton"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -405,6 +406,7 @@ export function TestnetWelcome({
   onRetryMissing,
   noFaucet = false,
   signing = false,
+  connecting = false,
   questions,
   sending = false,
   greeting = null,
@@ -421,6 +423,8 @@ export function TestnetWelcome({
   onSignIn?: () => void
   /** A sign-in signature waits in the wallet: the button says so. */
   signing?: boolean
+  /** A guest's click is opening the wallet modal, or it is open: "Connecting…", as the header says (Josue, 24 Dec). */
+  connecting?: boolean
   /** Each row's state after the click, from the wallet's balances; null before it. */
   progress?: GrantRows | null
   /** The setup finished and the funds are in: the done screen opens the app. */
@@ -587,7 +591,9 @@ export function TestnetWelcome({
               ? t("Confirm in wallet")
               : failure
               ? t(failure.signIn ? "Sign in again" : "Try again")
-              : t(enterLabel)}
+              : enterLabel === "Connect wallet"
+                ? <WalletCtaText size="desktop" connecting={connecting} />
+                : t(enterLabel)}
         </button>
         {failure && progress ? <GrantProgressCard rows={progress} lines={liveLines} chainId={networkMode.chainId} /> : null}
         <p className={cn(TERMS_CLASS, "text-muted-foreground")}>

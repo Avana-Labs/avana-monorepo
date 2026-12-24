@@ -7,7 +7,7 @@ describe("Lend market labels", () => {
   it("names ETH's market Native, as the Lend catalog does", () => {
     expect(formatLendMarketValueLabel("ETH")).toBe("ETH · ETH Based · Native")
     expect(formatLendMarketValueLabel("USDC")).toBe("USDC · Forex Based · Core")
-    // One category source: GHO is grouped as Earn's list groups it, "Forex Based", never "Stable" (Fable, 22 Dec).
+    // One category source: GHO is grouped as Earn's list groups it, "Forex Based", never "Stable" (QA, 22 Dec).
     expect(formatLendMarketValueLabel("GHO")).toBe("GHO · Forex Based · Prime")
   })
 

@@ -137,6 +137,7 @@ export function HeroContractLinePlaceholder({ product }: { product: DetailProduc
           <Skeleton className="h-3 w-[72px] rounded-xs" />
         </span>
       ) : null}
+      {/* Hidden on a phone, as on every detail page; from sm it shows. */}
       <span className={IDENTITY_NETWORK_CHIP_CLASS} style={identityToneStyle(tone)}>
         {/* eslint-disable-next-line @next/next/no-img-element -- a tiny local network mark at a fixed box */}
         <img src={chainIconSrc("")} alt="" aria-hidden="true" width={14} height={14} className={IDENTITY_LOGO_CLASS} />
@@ -295,7 +296,16 @@ export function HeroChartPlaceholder({
 }
 
 /** FlatStatsGrid / QuickStatsGrid's grid: a bar for each label and value, in the grid's columns and gaps. */
-export function StatsGridPlaceholder({ count, columns = 3 }: { count: number; columns?: 3 | 4 }) {
+export function StatsGridPlaceholder({
+  count,
+  columns = 3,
+  premiumAt,
+}: {
+  count: number
+  columns?: 3 | 4
+  /** The figure with the green risk-premium line under it (Supply / Borrow APY), drawn as the page's 13px line. */
+  premiumAt?: number
+}) {
   return (
     <div
       className={cn(
@@ -313,6 +323,11 @@ export function StatsGridPlaceholder({ count, columns = 3 }: { count: number; co
           <div className="mt-1.5 font-data text-[20px] font-normal leading-none tracking-[-0.01em] text-foreground md:text-[22px]">
             <TextBar flush className="h-[1em] w-16" />
           </div>
+          {index === premiumAt ? (
+            <div className="mt-1 font-data text-[13px] tabular-nums">
+              <TextBar className="h-[0.85em] w-20" />
+            </div>
+          ) : null}
         </article>
       ))}
     </div>
@@ -339,6 +354,8 @@ export type DetailStatisticsShell = {
   titleClassName: string
   columns?: 3 | 4
   cardGroups?: readonly number[]
+  /** The figure the page draws its green risk-premium line under. */
+  premiumAt?: number
 }
 
 /** KeyStatisticsPanel in the shell: the top row's figures, then the card's group labels and rows. */
@@ -348,10 +365,13 @@ function KeyStatsPanelPlaceholder({ count, cardGroups }: { count: number; cardGr
       <div className={KEY_STATS_HERO_GRID_CLASS}>
         {Array.from({ length: count }, (_, index) => (
           <article key={index} className="min-w-0">
-            <div className={cn("flex items-center gap-1", HERO_LABEL_CLASS)}>
+            {/* The page's label line is 20px (its text and info icon), not the bar's 14px. */}
+            <div className={cn("flex min-h-5 items-center gap-1", HERO_LABEL_CLASS)}>
               <TextBar className="h-[1em] w-20" />
             </div>
-            <div className={cn("mt-2 text-foreground text-[20px]", STAT_VALUE_CLASS)}>
+            {/* In the page's order: its 20px size comes after STAT_VALUE_CLASS, so the class merge drops leading-none
+                and the figure's line is 28px. */}
+            <div className={cn("mt-2 text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
               <TextBar flush className="h-[1em] w-16" />
             </div>
           </article>
@@ -382,7 +402,16 @@ function KeyStatsPanelPlaceholder({ count, cardGroups }: { count: number; cardGr
  * AboutNewsSection's top: the About block (heading, text, link chips) and, on Lend, Borrow and Loop pages, Key
  * Statistics after it, in the section stack with its dividers.
  */
-export function DetailAboutPlaceholder({ statistics, title }: { statistics?: DetailStatisticsShell; title?: string }) {
+export function DetailAboutPlaceholder({
+  statistics,
+  title,
+  wideLines = 4,
+}: {
+  statistics?: DetailStatisticsShell
+  title?: string
+  /** The text's lines from sm up, where it is not folded: 5 on token pages, 6 on pool and Loop pages (about 500 characters). */
+  wideLines?: number
+}) {
   const { t } = useTranslation()
   return (
     <div className={cn(detailSectionStackClass, "pt-10", "pt-0")}>
@@ -397,6 +426,21 @@ export function DetailAboutPlaceholder({ statistics, title }: { statistics?: Det
               <Skeleton className={cn("h-[0.75em] rounded-xs", width)} />
             </div>
           ))}
+          {/* Wider screens show the whole text: its lines after the fourth. */}
+          {Array.from({ length: Math.max(0, wideLines - ABOUT_LINE_WIDTHS.length) }, (_, index) => (
+            <div key={`wide-${index}`} className="hidden h-[1.6em] items-center sm:flex">
+              <Skeleton
+                className={cn(
+                  "h-[0.75em] rounded-xs",
+                  index === wideLines - ABOUT_LINE_WIDTHS.length - 1 ? "w-2/5" : "w-full",
+                )}
+              />
+            </div>
+          ))}
+          {/* A phone folds the text after four lines behind its own Show more line (AboutCard, C28). */}
+          <div className="mt-1 flex h-[1.6em] items-center sm:hidden">
+            <Skeleton className="h-[0.75em] w-20 rounded-xs" />
+          </div>
         </div>
         <div>
           <div className="relative flex flex-wrap items-center gap-2">
@@ -413,7 +457,7 @@ export function DetailAboutPlaceholder({ statistics, title }: { statistics?: Det
             <KeyStatsPanelPlaceholder count={statistics.count} cardGroups={statistics.cardGroups} />
           ) : (
             <div className="space-y-10">
-              <StatsGridPlaceholder count={statistics.count} columns={statistics.columns} />
+              <StatsGridPlaceholder count={statistics.count} columns={statistics.columns} premiumAt={statistics.premiumAt} />
             </div>
           )}
         </section>

@@ -12,6 +12,7 @@ import { useSiweToken } from "@/app/lib/siwe/use-siwe-auth"
 import { useDisplayedNetworkMode } from "@/app/lib/network-mode/client"
 import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
 import { AccountTrigger } from "@/app/components/wallet-account-trigger"
+import { WalletCtaText } from "@/app/components/wallet-cta-text"
 import { warmAccountPanel } from "@/app/components/site-chrome/account-panel-slots"
 import {
   WALLET_CTA_BUTTON,
@@ -30,7 +31,26 @@ import { cn } from "@/lib/utils"
  */
 function ConnectedWalletSlot({ size }: { size: WalletControlSize }) {
   const ref = useWalletSlotRef(size === "mobile" ? "wallet-control-mobile" : "wallet-control-desktop")
-  return <span ref={ref} className="contents" />
+  const token = useSiweToken()
+  const { cta } = walletButtonClasses(size)
+  // Until the SDK's control lands in the slot (the first click of a visit downloads it), the header keeps a control in
+  // its place: "Connecting…" in the Connect button's box, or the signed-in wallet's pill. It hides itself the moment the
+  // slot has content, so the header never loses the button and nothing shifts (Josue, 23 Dec 2026).
+  const fallback = token?.wallet ? (
+    <AccountTrigger size={size} address={token.wallet} aria-hidden tabIndex={-1} />
+  ) : (
+    <span className={buttonVariants({ ...WALLET_CTA_BUTTON, className: cta })} aria-hidden>
+      <WalletCtaText size={size} connecting />
+    </span>
+  )
+  return (
+    <>
+      <span ref={ref} className="peer contents" />
+      <span className="contents peer-[:not(:empty)]:hidden" data-wallet-slot-fallback="">
+        {fallback}
+      </span>
+    </>
+  )
 }
 
 /**
@@ -158,7 +178,7 @@ function IdleWalletControl({ size }: { size: WalletControlSize }) {
     // The shared Button's own classes, on a span: the same box as the button that replaces it.
     return (
       <span className={buttonVariants({ ...WALLET_CTA_BUTTON, className: cta })} aria-hidden>
-        {t(WALLET_CTA_LABEL[size])}
+        <WalletCtaText size={size} connecting={false} />
       </span>
     )
   }
@@ -190,7 +210,7 @@ function IdleWalletControl({ size }: { size: WalletControlSize }) {
       className={cta}
       aria-label={t(WALLET_CTA_LABEL[size])}
     >
-      {t(WALLET_CTA_LABEL[size])}
+      <WalletCtaText size={size} connecting={false} />
     </Button>
   )
 }

@@ -219,7 +219,7 @@ export function ActionLoadingPanel({
   const collateral = useContext(ActionLoadingCollateralContext)
   const cost = useContext(ActionLoadingCostContext)
   // Without a wallet there is no position to wait for: the form at rest with its connect button, never "Loading wallet
-  // position" (Fable, 22 Dec: the words stayed on a Sepolia page with no wallet).
+  // position" (QA, 22 Dec: the words stayed on a Sepolia page with no wallet).
   const guest = useTransactAccess() === "guest"
   return (
     <div

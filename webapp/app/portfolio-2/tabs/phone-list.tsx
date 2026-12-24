@@ -106,7 +106,8 @@ export function PhoneListRow({
           <span className={cn("block whitespace-nowrap font-data tabular-nums", TABLE_CELL_CLASS)}>
             {figureToneClassName ? <span className={figureToneClassName}>{figure}</span> : figure}
           </span>
-          {caption ? <span className={cn("block", TABLE_CAPTION_CLASS)}>{caption}</span> : null}
+          {/* One line under the figure, cut rather than wrapped (Josue, 23 Dec). */}
+          {caption ? <span className={cn("block truncate", TABLE_CAPTION_CLASS)}>{caption}</span> : null}
         </span>
       </ActionSheetLink>
     </li>
@@ -151,7 +152,8 @@ export function PhonePositionCard({
   const band = healthFactorBand(healthFactor ?? Number.POSITIVE_INFINITY)
   return (
     <li
-      className="relative py-3.5 transition-opacity first:pt-1 active:opacity-70"
+      // 40px between two positions, the gap between two groups on a phone, so cards never read as one (F31, Josue 23 Dec).
+      className="relative py-5 transition-opacity first:pt-1 active:opacity-70"
       data-testid="portfolio2-phone-position"
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">

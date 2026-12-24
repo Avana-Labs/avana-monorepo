@@ -63,8 +63,14 @@ describe("detail page loading shell", () => {
     expect(getByTestId("hero-chart-frame-skeleton").style.height).toBe("310px")
     expect(shell.querySelector('[data-testid="chart-skeleton"]')).toBeNull()
     expect(within(hero).getByRole("tablist", { name: "Time range", hidden: true })).toBeTruthy()
-    // The page's first chart tab: a Borrow asset page leads with its Spoke's borrows, as AssetHero does.
-    expect(within(hero).getByText(pathname.startsWith("/borrow/assets/") ? "Borrowed" : "Deposited")).toBeTruthy()
+    // The page's first chart tab: a Borrow asset page leads with its Spoke's borrows, as AssetHero does; a pool page
+    // with its pledged collateral, as PoolHero does.
+    const firstTab = pathname.startsWith("/borrow/assets/")
+      ? "Borrowed"
+      : pathname.startsWith("/borrow/collateral/")
+        ? "Pledged"
+        : "Deposited"
+    expect(within(hero).getByText(firstTab)).toBeTruthy()
 
     // The identity row is one chip tall, as the page's is (C13), so the panel and chart do not move (QA window,
     // 2 Dec 2026: they sat 19px low when the shell's line was shorter than the page's).
@@ -89,12 +95,13 @@ describe("detail page loading shell", () => {
     expect(within(sidebar).getByText("Collateral")).toBeTruthy()
     expect(within(sidebar).getByText("Debt")).toBeTruthy()
     expect(within(sidebar).getByText("Leverage")).toBeTruthy()
-    // L10: the figures moved to Key Statistics after About: four top figures, then the card's three groups.
+    // L10: the figures moved to Key Statistics after About: four top figures, then the card's Fees and Collateral pool
+    // groups (the debt has had its own section under it since 22 Dec).
     const page = getByTestId("loop-market-detail-skeleton")
     expect(page.querySelectorAll("section.mb-12 article")).toHaveLength(0)
     const card = page.querySelector("h3")!.closest("section")!.parentElement!
     expect(card.previousElementSibling!.querySelectorAll("article")).toHaveLength(4)
-    expect(card.querySelectorAll("h3")).toHaveLength(3)
+    expect(card.querySelectorAll("h3")).toHaveLength(2)
   })
 })
 

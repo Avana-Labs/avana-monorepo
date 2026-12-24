@@ -71,6 +71,19 @@ describe("F3: an LP's value and the fee's token", () => {
     expect(ui.platformFeeLabel).toBe("4.00 USDC ($4.00)")
   })
 
+  // QA #15, #50: a Sandbox Remove of 25% read "You receive WBTC + WETH" with no amounts; the wallet got the LP back.
+  it("a part Remove names what comes back: the LP and its value in Sandbox, the tokens and amounts on chain", () => {
+    const base = { intent: { id: "r" }, allowed: true, before: snapshot(4_000_000_000n), after: snapshot(3_000_000_000n), validationErrors: [], warnings: [] }
+    const options = { percent: 25, safePercent: 100, removeUsd: 1_000, marketLabel: "WBTC / WETH", poolLabel: "WBTC / WETH", lpFeeHoldings: [{ assetId: "usdc", amount: 10 }] }
+    const sandbox = mapBorrowRemovePreviewToActionUi(base as never, options)
+    expect(sandbox.walletReceives).toBe("WBTC / WETH LP ($1,000.00)")
+    const chain = mapBorrowRemovePreviewToActionUi(
+      { ...base, receives: [{ symbol: "WBTC", amount: 0.005, usd: 0 }, { symbol: "WETH", amount: 0.2, usd: 0 }] } as never,
+      options,
+    )
+    expect(chain.walletReceives).toBe("0.005 WBTC + 0.20 WETH")
+  })
+
   it("a borrow that pledges first nets both fees in USDC when both are paid in it", () => {
     const ui = mapBorrowTransactionPreviewToActionUi(
       { intent: { id: "b" }, allowed: true, before: snapshot(0n), after: snapshot(4_000_000_000n, 2_000_000_000n, 1_900_000_000_000_000_000n), validationErrors: [], warnings: [] } as never,

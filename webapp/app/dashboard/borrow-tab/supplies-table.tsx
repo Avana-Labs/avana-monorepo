@@ -201,7 +201,7 @@ export function SuppliesPanel({
                           <div className={TABLE_CELL_NUMERIC}>{m(compact(row.pool.collateralUsd))}</div>
                         )}
                         <div className={cn(TABLE_CELL_CAPTION, "tabular-nums")}>
-                          {formatApy(row.pairApr)} {t("Fee APY (24h)")}
+                          {formatApy(row.pairApr)} {t("Fee APY")}
                         </div>
                       </td>
                       {row.priceUnavailable ? (

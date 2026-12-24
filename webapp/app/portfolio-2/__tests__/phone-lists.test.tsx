@@ -139,6 +139,17 @@ describe("an open Borrow position on a phone", () => {
       "/borrow/collateral/a",
     ])
   })
+
+  // F31 (Josue, 23 Dec): two positions in one group read as one card. The Borrow and Loop tabs share this card.
+  it("keeps 40px between two positions: 20px above and below each card, the first flush with its heading", () => {
+    renderBorrow([account("a", 1_979.71, 500, 1_083.77), account("b", 5_000, 0, 4_000)])
+    const cards = screen.getAllByTestId("portfolio2-phone-position")
+    expect(cards.length).toBeGreaterThanOrEqual(2)
+    for (const card of cards) {
+      expect(card).toHaveClass("py-5", "first:pt-1")
+      expect(card).not.toHaveClass("py-3.5")
+    }
+  })
 })
 
 // S7-91 (Josue): the Borrow tab never listed the LPs the wallet could pledge.
@@ -152,6 +163,10 @@ describe("Available to pledge", () => {
     expect(rows).toHaveLength(2)
     expect(rows[0]!.textContent).toContain("$7,272.73")
     expect(rows[0]!.textContent).toContain("of $10,000.00")
+    // F30 (Josue, 23 Dec): the line under the phone figure shows, one line, cut rather than wrapped.
+    const caption = within(rows[0]!).getByText("of $10,000.00")
+    expect(caption).toHaveClass("block", "truncate")
+    expect(caption.className).not.toMatch(/(^|\s)(max-(sm|md):)?hidden(\s|$)/)
     const href = within(rows[0]!).getByRole("link").getAttribute("href")!
     expect(href).toContain("/actions/borrow/supply?market=p1")
     expect(decodeURIComponent(href)).toContain("return=/portfolio?tab=borrow")

@@ -104,7 +104,9 @@ function ConnectToSeeActivity() {
  */
 export function ActivityPageClient() {
   const { t } = useTranslation()
-  const { rows, walletId } = useSessionActivityRows()
+  // `loading`: the Sandbox engine's rows on their way draw the skeleton rows, as Portfolio's rail does; without it the
+  // page read "No recent activity." for a moment before the rows (QA, 23 Dec).
+  const { rows, walletId, loading } = useSessionActivityRows()
   // No wallet on a network: the app's connect step, never "No recent activity." (review, 22 Dec).
   const guest = useTransactAccess() === "guest"
   const rewardsWallet = useRewardsWallet()
@@ -171,9 +173,11 @@ export function ActivityPageClient() {
           value={tab}
           onChange={setTab}
           ariaLabel={t("Activity filters")}
-          // Seven tabs fit a 375px phone whole, spread across it at 14px ("Umb…" was cut off, the strip scrolled).
-          listClassName={cn(TAB_LIST_CLASS, "max-sm:w-full max-sm:gap-2 max-sm:px-0")}
-          tabClassName={cn(TAB_CLASS, "max-sm:text-[14px]")}
+          // The Rewards page's tabs (Season 1, Referral, Leaderboard): the same size and gaps at every width. On a phone the
+          // seven tabs run past the screen and the row scrolls sideways inside itself, with no scrollbar (Josue, 23 Dec
+          // 2026: the 14px tabs squeezed to fit were too small).
+          listClassName={cn(TAB_LIST_CLASS, "max-sm:px-0")}
+          tabClassName={TAB_CLASS}
         />
       </div>
       {tab === "rewards" ? (
@@ -203,10 +207,12 @@ export function ActivityPageClient() {
           searchPlaceholder={t("Search activity")}
           showChains={false}
           marketsTitle="Actions"
+          sheetFacets="all"
         />
         <div className="overflow-hidden rounded-radius-md border border-border">
           <RecentActivity
             rows={rows}
+            loading={loading}
             walletId={walletId}
             pageSize={ACTIVITY_PAGE_ROWS}
             filter={rowFilter}

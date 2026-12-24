@@ -37,8 +37,9 @@ export const IDENTITY_CHIP_CLASS =
 export const IDENTITY_TONED_CHIP_CLASS = `${IDENTITY_CHIP_CLASS} bg-[color:var(--identity-tint)] text-[color:var(--identity-text)] dark:bg-[color:var(--identity-tint-dark)] dark:text-[color:var(--identity-text-dark)]`
 
 /**
- * The network chip's box: toned, and hidden on a phone (C21, Josue 7 Dec 2026), where the title's chips would stack
- * three lines; the header's network switch already names the network there. Desktop keeps it.
+ * The network chip's box: toned, and hidden on a phone on every detail page (C21; Josue, 23 Dec 2026: "no tag on
+ * mobile, tags on desktop"), so a phone's row is the name's chips and the address on one line, never stacked. The
+ * header's network switch names the network there. From sm it shows on every detail page.
  */
 export const IDENTITY_NETWORK_CHIP_CLASS = `${IDENTITY_TONED_CHIP_CLASS} max-sm:hidden`
 
@@ -222,6 +223,7 @@ export function HeroContractLine({
   return (
     <div className={IDENTITY_ROW_CLASS} data-testid="detail-identity-row">
       {lead}
+      {/* One line on a phone: the network chip only beside the address alone. */}
       <IdentityNetworkChip chainLabel={chainLabel} />
       {facts.map((fact) =>
         isFeeTierLabel(fact) ? (

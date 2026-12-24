@@ -81,7 +81,9 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
         key={treeKey}
         className={cn(
           isActionRoute ? "min-h-[100dvh] lg:min-h-0 lg:flex-1" : "flex-1",
-          fillsWindow && "lg:flex lg:flex-col",
+          // Ask AI's page is the window less the header on phones (ASK_AI_ROOT_CLASS): a window-tall tree under the
+          // header let the page scroll 56px, and the chat's top row slid under the header (F24).
+          fillsWindow && "max-lg:min-h-0 lg:flex lg:flex-col",
           "transition-opacity duration-200 ease-out",
           switching && "pointer-events-none opacity-40",
           onboardingHold && "invisible",

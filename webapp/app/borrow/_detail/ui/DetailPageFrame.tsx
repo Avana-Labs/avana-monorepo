@@ -121,6 +121,10 @@ export function DetailPageFrame({
                   // Below the pinned header (48px) and the network strip's band under it (to 89px, kept when the strip is
                   // closed), with room to spare: at 80px the band hid the top of the Borrow / Repay / Swap tabs (Josue, 23 Dec).
                   stickySidebar && "lg:sticky lg:top-[112px]",
+                  // Never taller than the screen under it and above the 48px footer bar: a Remove review at 1024×768 ran
+                  // 75px past the window with its button out of reach (24 Dec). The review folds to fit this box first
+                  // (use-fits-screen measures a scroll box's bottom); anything left scrolls inside it.
+                  stickySidebar && "lg:max-h-[calc(100dvh-176px)] lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:thin]",
                 )}
                 data-frame="sidebar"
                 data-testid={sidebarTestId}

@@ -48,8 +48,9 @@ describe("Portfolio 2's type scale", () => {
     const learn = screen.getByRole("heading", { level: 2, name: "Learn Avana" })
     expect(learn.className.split(" ")).toEqual(expect.arrayContaining(["text-[17px]", "md:text-[18px]", "font-normal"]))
     for (const title of screen.getAllByRole("heading", { level: 3 })) expect(title.className).toContain("text-[14px]")
-    // For you has no title of its own since 21 Dec: its cards sit in a gray panel.
-    expect(read("for-you.tsx")).not.toContain("SECTION_TITLE_CLASS")
+    // For you: no title from md (its cards sit in a gray panel, 21 Dec); on a phone a small section title over the
+    // one-card row (23 Dec), at Learn's size.
+    expect(read("for-you.tsx")).toMatch(/className="mb-5 flex items-center justify-between gap-3 md:hidden"[\s\S]*?<h2 className=\{SECTION_TITLE_CLASS\}>/)
   })
 
   it("draws the Wallet/Earn/Borrow/Loop tabs at the section title's 17/18px regular", () => {

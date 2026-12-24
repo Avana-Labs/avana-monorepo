@@ -35,6 +35,7 @@ import { loopFeeModeLabel } from "@/app/lib/loop-system/detail"
 import { LOOP_CATEGORIES, type LoopCategory } from "@/app/lib/loop-system/categories"
 import type { LoopPageData } from "@/app/lib/loop-system/types"
 import { RevealSentinel, useProgressiveReveal } from "@/app/lib/ui/use-progressive-reveal"
+import { useEvenColumnGaps, type EvenGapRole } from "@/app/lib/ui/even-column-gaps"
 import { cn } from "@/lib/utils"
 import { NAV_FORWARD } from "@/app/components/page-transition"
 import { MorphPart, morphIcon, useMorphSource } from "@/app/components/morph"
@@ -51,6 +52,8 @@ import {
   TABLE_ACTION_BUTTON,
   TABLE_BODY_ROW,
   TABLE_CELL_INDEX,
+  TABLE_FIGURE_COL_LG_CLASS,
+  TABLE_FIGURE_COL_NARROW_LG_CLASS,
   TABLE_HEADER_ROW,
   TABLE_ROW_HOVER_BG,
   tableAriaSort,
@@ -108,37 +111,42 @@ export function loopRowFilterItem(row: LoopRow): FilterableItem {
 }
 
 /**
- * The Loop table's columns (C28). Collateral and Debt keep their widths, the row ends on its Loop button from lg, and
- * the figure columns share the rest evenly, Fee APR a little wider for its longer header ("Fee APR (24h)"). At the
- * 1120px table that leaves about 112px for each figure column. Phones (C42) keep the #, Collateral and one figure their
- * header's menu picks, as the Lend and Borrow tables do. Literal class names so Tailwind can see them.
+ * The Loop table's columns (C28). From lg one even column system (F17, as the market lists' `evenTableColumnLayout`):
+ * the # and the Loop button keep fixed widths, every figure column (Your deposit, Borrowable, Leverage, Net APY,
+ * Utilization) takes the same width, and Collateral takes the rest, its pair name on one line. A connected wallet's
+ * five figures are `TABLE_FIGURE_NARROW_PX` at lg so the pair keeps about 225px at 1024. Phones (C42) keep the #,
+ * Collateral and one figure their header's menu picks, as the Lend and Borrow tables do. Literal class names so
+ * Tailwind can see them.
  */
 /** The # column: 28px on a phone (C42), 48px from sm. */
 const LOOP_INDEX_COL = "w-7 sm:w-12"
 const LOOP_INDEX_PAD = "pl-1 pr-0 sm:pl-4 sm:pr-2"
 
 export const LOOP_COLUMN_CLASS = {
-  // From lg every column has a measured width, so no auto column soaks up the spare room (a ~150px hole opened
-  // between Borrowable and Leverage). Collateral gets the most, as the pair name plus CF is the widest content.
   // Utilization's column shows from md, with its cells: hidden until xl, its ring sat under the Loop button at 1024.
-  collateral: "sm:w-[34%] md:w-[30%] lg:w-[21%] xl:w-[22%]",
-  deposit: "hidden lg:table-column lg:w-[11%] xl:w-[12%]",
-  debt: "hidden sm:table-column sm:w-[148px] lg:w-[15%]",
-  leverage: "hidden sm:table-column lg:w-[10%] xl:w-[11%]",
-  netApy: "w-[116px] sm:w-auto lg:w-[10%]",
-  utilization: "hidden md:table-column lg:w-[12%]",
+  collateral: "sm:w-[34%] md:w-[30%] lg:w-auto",
+  deposit: `hidden lg:table-column ${TABLE_FIGURE_COL_NARROW_LG_CLASS}`,
+  debt: `hidden sm:table-column sm:w-[148px] ${TABLE_FIGURE_COL_NARROW_LG_CLASS}`,
+  leverage: `hidden sm:table-column ${TABLE_FIGURE_COL_NARROW_LG_CLASS}`,
+  netApy: `w-[116px] sm:w-auto ${TABLE_FIGURE_COL_NARROW_LG_CLASS}`,
+  utilization: `hidden md:table-column ${TABLE_FIGURE_COL_NARROW_LG_CLASS}`,
   action: "hidden lg:table-column lg:w-[150px]",
 } as const
 
-/** A guest's columns: no Your deposit, and its share goes to the pair and the figures, so the row still fills to Loop. */
+/** A guest's columns: no Your deposit, so the four figures keep the full figure width from lg. */
 export const LOOP_GUEST_COLUMN_CLASS = {
   ...LOOP_COLUMN_CLASS,
-  collateral: "sm:w-[34%] md:w-[30%] lg:w-[25%] xl:w-[26%]",
-  debt: "hidden sm:table-column sm:w-[148px] lg:w-[18%]",
-  leverage: "hidden sm:table-column lg:w-[12%] xl:w-[13%]",
-  netApy: "w-[116px] sm:w-auto lg:w-[12%]",
-  utilization: "hidden md:table-column lg:w-[12%] xl:w-[13%]",
+  debt: `hidden sm:table-column sm:w-[148px] ${TABLE_FIGURE_COL_LG_CLASS}`,
+  leverage: `hidden sm:table-column ${TABLE_FIGURE_COL_LG_CLASS}`,
+  netApy: `w-[116px] sm:w-auto ${TABLE_FIGURE_COL_LG_CLASS}`,
+  utilization: `hidden md:table-column ${TABLE_FIGURE_COL_LG_CLASS}`,
 } as const
+
+/** The Loop table's columns in `useEvenColumnGaps`: the # and the Loop button keep their widths, Collateral and the figures share the gaps. */
+function loopColumnRole(index: number, count: number): EvenGapRole {
+  if (index === 0 || index === count - 1) return "fixed"
+  return index === 1 ? "identity" : "figure"
+}
 
 /** A Loop market's id from its page link ("/loop/markets/usdc-gho--gho" opens "usdc-gho--gho"). */
 export function loopMarketIdOf(href: string): string {
@@ -174,6 +182,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
   // Your deposit shows only to a connected wallet: a guest browsing the loops sees no empty column.
   const connected = useWalletConnected()
   const columns = connected ? LOOP_COLUMN_CLASS : LOOP_GUEST_COLUMN_CLASS
+  const tableRef = React.useRef<HTMLTableElement | null>(null)
   const [sortKey, setSortKey] = React.useState<LoopSortKey>("apy")
   const [sortDirection, setSortDirection] = React.useState<"asc" | "desc">("desc")
   const [phoneFigure, setPhoneFigure] = React.useState<LoopPhoneFigure>("apy")
@@ -225,6 +234,9 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
       }
     })
   }, [filteredRows, sortDirection, sortKey])
+  // Even gaps between the columns from lg (F17): each column at its widest content plus one equal share of the rest.
+  useEvenColumnGaps(tableRef, loopColumnRole, [connected, rows.length === 0, sortedRows.length === 0])
+
 
   const { visibleCount, hasMore, isRevealing, sentinelRef } = useProgressiveReveal({
     total: sortedRows.length,
@@ -291,16 +303,14 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
             </button>
           </div>
         ) : (
-          <table className="w-full table-fixed border-separate border-spacing-0 text-[15px]">
+          <table ref={tableRef} className="w-full table-fixed border-separate border-spacing-0 text-[15px]">
             {/* Separate borders: cells of a collapsed table ignore border-radius, which squared the header strip. */}
             <colgroup>
               <col className={LOOP_INDEX_COL} />
-              {/* Collateral and Debt keep fixed widths side by side, and from lg the row ends on its Loop button
-                  (C28); the figure columns between share the rest evenly, so no empty band is left at the right
-                  edge (Utilization's ring used to end the row well short of it). Fee APY keeps room for its
-                  longer header. Phones drop the Debt and Leverage columns: the debt token moves under the pair
-                  name and the leverage under the Net APY, whose column is sized to its "Net APY · Leverage"
-                  header (M1). */}
+              {/* From lg the row ends on its Loop button (C28), every figure column is one width and Collateral
+                  takes the rest (LOOP_COLUMN_CLASS, F17). Phones drop the Debt and Leverage columns: the debt token
+                  moves under the pair name and the leverage under the Net APY, whose column is sized to its
+                  "Net APY · Leverage" header (M1). */}
               <col className={columns.collateral} />
               {connected ? <col className={columns.deposit} /> : null}
               <col className={columns.debt} />

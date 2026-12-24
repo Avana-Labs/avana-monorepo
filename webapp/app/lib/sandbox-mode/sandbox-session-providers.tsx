@@ -29,7 +29,7 @@ import type {
 import { useLoopSession } from "@/app/lib/loop-system/use-loop-session"
 import { useSandboxLoopAdapter, type SandboxPriceRow } from "./loop-adapter"
 import { SandboxLoopMarketsHydrator } from "./loop-markets-hydrator"
-import { sandboxSwapCalls } from "./swap-bridge"
+import { sandboxSwapCalls, sandboxSwapFlags } from "./swap-bridge"
 
 const noop = () => undefined
 /**
@@ -110,8 +110,7 @@ function SandboxContextBridge({ children }: { children: ReactNode }) {
     if (!session) return null
     return {
       ...session,
-      // The Sandbox fills every swap itself, on every network.
-      swapsAvailable: true,
+      ...sandboxSwapFlags(session),
       ...sandboxSwapCalls(session),
     } as SwapSession
   }, [swapSession])

@@ -48,6 +48,7 @@ import {
   getDeleverageLeverageMax,
   getLoopLeverageMin,
   loopRulerMax,
+  loopSafeOpeningLeverage,
   resolveDefaultLoopLeverage,
   snapLeverageToStep,
 } from "@/app/lib/loop-system/leverage-limits"
@@ -369,12 +370,15 @@ export function LoopActionPageClient({
     if (kind !== "loop") return ""
     // An existing position opens at its own leverage: nothing changes until the user moves the ruler.
     const leverageBase = openingNew ? null : adding ? realPosition : position
-    // A new loop opens at the leverage the Loop list and the market page quote it at (its target), so the slider and
-    // the list's Leverage column read one figure; the max is the slider's end.
+    // A new loop opens at the leverage the Loop list and the market page quote it at (its target), unless that reads
+    // "Risky": then at the highest leverage that does not (Josue, 23 Dec). The max stays the slider's end.
     const safeDefault = leverageBase
       ? leverageBase.leverage
       : market
-        ? (market.targetLeverage ?? resolveDefaultLoopLeverage(market.maxLeverage, undefined, 1))
+        ? Math.min(
+            market.targetLeverage ?? resolveDefaultLoopLeverage(market.maxLeverage, undefined, 1),
+            loopSafeOpeningLeverage(market),
+          )
         : 1.1
     return String(Number(Math.max(leverageMin, Math.min(loopLeverageMax, safeDefault)).toFixed(2)))
   }, [adding, kind, leverageMin, loopLeverageMax, market, openingNew, position?.leverage, realPosition?.leverage])
@@ -542,17 +546,22 @@ export function LoopActionPageClient({
   }, [adding, expiredUi, kind, mapQuote, market, marketLabel, quote, sandbox, shownQuote, stage, t])
   // Every Loop review (Loop, Deleverage, Close) names its collateral as the configure card does: the LP pair, with
   // both tokens' icons, never one token or the debt.
+  // A Sandbox loop's collateral is its token, not an LP: its card names that token (QA #15, #50: Close read "LP $5.01").
+  const reviewedQuote = stage === "review" ? quote : shownQuote
+  const collateralToken = reviewedQuote?.tokenCollateral ? reviewedQuote.otherSymbol : null
   const previewUi = useMemo<LoopReviewUi | null>(
     () =>
       mappedPreviewUi && market && !mappedPreviewUi.leadsWithDebt
-        ? {
-            ...mappedPreviewUi,
-            assetLabel: market.pairLabel,
-            assetSymbol: market.token0.symbol,
-            borrowSymbol: market.token1.symbol,
-          }
+        ? collateralToken
+          ? { ...mappedPreviewUi, assetLabel: collateralToken, assetSymbol: collateralToken, borrowSymbol: undefined }
+          : {
+              ...mappedPreviewUi,
+              assetLabel: market.pairLabel,
+              assetSymbol: market.token0.symbol,
+              borrowSymbol: market.token1.symbol,
+            }
         : mappedPreviewUi,
-    [mappedPreviewUi, market],
+    [collateralToken, mappedPreviewUi, market],
   )
 
   const largePriceDifference = Boolean(quote?.trade && quote.trade.priceDifferencePct > LOOP_LARGE_PRICE_DIFFERENCE_PCT)

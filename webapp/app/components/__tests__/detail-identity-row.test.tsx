@@ -27,10 +27,27 @@ describe("detail identity row (C13)", () => {
     const networkChip = screen.getByTestId("identity-network-chip")
     expect(networkChip).toHaveTextContent("Sepolia")
     expect(networkChip.querySelector("img")).toHaveAttribute("src", "/asset-icons/w64/eth.webp")
-    // C21 (Josue, 7 Dec 2026): a phone has no room for it under the title; desktop keeps it.
+    // C21 / Josue, 23 Dec 2026: beside a venue it would push the address onto a second line on a phone, so it is hidden
+    // there; desktop keeps it.
     expect(networkChip.className.split(" ")).toContain("max-sm:hidden")
     expect(chipTexts()).toEqual(["Uniswap v3", "0.05%"])
     expect(screen.getByTestId("identity-address-chip")).toHaveTextContent(shortAddress(contract.address))
+  })
+
+  // Josue, 23 Dec 2026: "no tag on mobile, tags on desktop": hidden on a phone even beside the address alone (the Lend
+  // and Borrow asset pages), shown from sm.
+  it("hides the network chip on a phone when the address is the only other chip, and shows it from sm", () => {
+    network.mode = "ethereum-sepolia"
+    render(<HeroContractLine chainLabel="Ethereum" contract={contract} />)
+    const classes = screen.getByTestId("identity-network-chip").className.split(" ")
+    expect(classes).toContain("max-sm:hidden")
+    expect(classes.filter((name) => /(^|:)hidden$/.test(name))).toEqual(["max-sm:hidden"])
+  })
+
+  it("hides it on a phone beside the Loop title's phone tag", () => {
+    network.mode = "ethereum-sepolia"
+    render(<HeroContractLine chainLabel="Ethereum" contract={contract} lead={<span>Borrow GHO</span>} />)
+    expect(screen.getByTestId("identity-network-chip").className.split(" ")).toContain("max-sm:hidden")
   })
 
   // UX19 (Josue, 5 Dec): Sandbox, Anvil and Sepolia all run Ethereum, so their chip wears the real Ethereum token.

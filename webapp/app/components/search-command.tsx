@@ -1,9 +1,9 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { canFocusTypingOnOpen } from "@/app/lib/ui/typing-focus"
 import { useRouter } from "next/navigation"
-import { ArrowUpRight, BadgeDollarSign, Layers3, Repeat, Search, Sparkles, TrendingUp } from "@/app/components/icons"
+import { ArrowUpRight, BadgeDollarSign, Compass, Layers3, Repeat, Search, Sparkles, TrendingUp } from "@/app/components/icons"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { SEARCH_MODAL_CLASS } from "./search-modal-class"
 import { registerSearchShortcut } from "./search-shortcut"
@@ -47,7 +47,8 @@ type SearchTab = "all" | "pools" | "borrow" | "lend" | "loops"
 
 type SearchResult = {
   id: string
-  tab: Exclude<SearchTab, "all">
+  /** "pages": one of the app's own pages, listed first when the query names it. */
+  tab: Exclude<SearchTab, "all"> | "pages"
   title: string
   subtitle: string
   eyebrow: string
@@ -56,7 +57,49 @@ type SearchResult = {
   metricNote?: string
   href: string
   keywords: string
-  visual: BorrowAssetVisual | [BorrowAssetVisual, BorrowAssetVisual]
+  /** A token's or a pool's icons; a page has none (it shows the compass). */
+  visual?: BorrowAssetVisual | [BorrowAssetVisual, BorrowAssetVisual]
+}
+
+/**
+ * The app's pages, found by name (checklist 92: "portfolio", "rewards" and "umbrella" found nothing). `keywords` are
+ * other words a reader may type for the page.
+ */
+export const SEARCH_PAGES: ReadonlyArray<{ id: string; name: string; href: string; keywords?: readonly string[] }> = [
+  { id: "trade", name: "Trade", href: "/", keywords: ["home"] },
+  { id: "swap", name: "Swap", href: "/swap", keywords: ["exchange"] },
+  { id: "earn", name: "Earn", href: "/earn", keywords: ["lend", "deposit"] },
+  { id: "borrow", name: "Borrow", href: "/borrow" },
+  { id: "loop", name: "Loop", href: "/loop", keywords: ["leverage"] },
+  { id: "portfolio", name: "Portfolio", href: "/portfolio", keywords: ["dashboard"] },
+  { id: "rewards", name: "Rewards", href: "/rewards", keywords: ["ava", "points"] },
+  { id: "umbrella", name: "Umbrella", href: "/umbrella", keywords: ["stake", "safety"] },
+  { id: "activity", name: "Activity", href: "/activity", keywords: ["history"] },
+  { id: "ask", name: "Ask AI", href: "/ask", keywords: ["chat", "assistant"] },
+  { id: "support", name: "Support Center", href: "/support-center", keywords: ["help", "faq"] },
+]
+
+/**
+ * The pages a query names: a word of the page's name (in English or the reader's language) or one of its keywords that
+ * starts with the query. Two letters at least, so a pair or symbol being typed ("e" of "eth") lists no page.
+ */
+export function matchSearchPages(normalizedQuery: string, t: (key: string) => string): SearchResult[] {
+  const query = normalizedQuery.trim().toLowerCase()
+  if (query.length < 2) return []
+  const startsAWord = (text: string) =>
+    text.toLowerCase().startsWith(query) || text.toLowerCase().split(/\s+/).some((word) => word.startsWith(query))
+  return SEARCH_PAGES.filter(
+    (page) => startsAWord(page.name) || startsAWord(t(page.name)) || (page.keywords ?? []).some(startsAWord),
+  ).map((page) => ({
+    id: `page:${page.id}`,
+    tab: "pages",
+    title: t(page.name),
+    subtitle: page.href,
+    eyebrow: "",
+    metric: "",
+    href: page.href,
+    keywords: "",
+  }))
 }
 
 const TABS: Array<{ id: SearchTab; label: string }> = [
@@ -303,6 +346,14 @@ function PoolAvatar({ visuals }: { visuals: [BorrowAssetVisual, BorrowAssetVisua
 }
 
 function ResultIcon({ result }: { result: SearchResult }) {
+  if (!result.visual) {
+    // A page: the section's compass in a token's round 32px box.
+    return (
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-field-bottom text-muted-foreground">
+        <Compass className="h-4 w-4" />
+      </span>
+    )
+  }
   if (Array.isArray(result.visual)) {
     return <PoolAvatar visuals={result.visual} />
   }
@@ -324,6 +375,8 @@ function readRecentIds(): string[] {
 }
 
 function rememberRecent(id: string) {
+  // The recent chips are markets: a page opened from search keeps them.
+  if (id.startsWith("page:")) return
   try {
     const next = [id, ...readRecentIds().filter((item) => item !== id)].slice(0, RECENT_LIMIT)
     window.localStorage.setItem(RECENT_KEY, JSON.stringify(next))
@@ -333,6 +386,7 @@ function rememberRecent(id: string) {
 }
 
 const SECTION_TITLES: Record<SearchResult["tab"], string> = {
+  pages: "Pages",
   pools: "Pools to use as collateral",
   borrow: "Assets to borrow",
   lend: "Assets to deposit",
@@ -340,10 +394,45 @@ const SECTION_TITLES: Record<SearchResult["tab"], string> = {
 }
 
 function SectionIcon({ tab }: { tab: SearchResult["tab"] }) {
+  if (tab === "pages") return <Compass className="h-3.5 w-3.5" />
   if (tab === "pools") return <Layers3 className="h-3.5 w-3.5" />
   if (tab === "borrow") return <BadgeDollarSign className="h-3.5 w-3.5" />
   if (tab === "loops") return <Repeat className="h-3.5 w-3.5" />
   return <Sparkles className="h-3.5 w-3.5" />
+}
+
+/**
+ * The phone keyboard's height over the page, with the visible screen's height ("" when no keyboard covers it). A
+ * phone's keyboard covers the bottom of the screen without resizing the page, so the bottom sheet's results sat under
+ * it; the sheet rides on top of it instead (globals.css `[data-search-dialog]`). A browser that resizes the page for
+ * its keyboard reads 0, and the sheet stays where it is.
+ */
+export function searchKeyboardInset(): string {
+  const viewport = window.visualViewport
+  if (!viewport) return ""
+  const covered = Math.round(window.innerHeight - viewport.height - viewport.offsetTop)
+  return covered > 0 ? `${covered}:${Math.round(viewport.height)}` : ""
+}
+
+function subscribeVisualViewport(onChange: () => void): () => void {
+  const viewport = window.visualViewport
+  if (!viewport) return () => {}
+  viewport.addEventListener("resize", onChange)
+  viewport.addEventListener("scroll", onChange)
+  return () => {
+    viewport.removeEventListener("resize", onChange)
+    viewport.removeEventListener("scroll", onChange)
+  }
+}
+
+/** The sheet's lift while its field has the caret: the keyboard's height under it, the visible screen over it. */
+function keyboardSheetStyle(inset: string): React.CSSProperties | undefined {
+  if (!inset) return undefined
+  const [covered, visible] = inset.split(":")
+  return {
+    ["--search-keyboard" as string]: `${covered}px`,
+    ["--search-visible-height" as string]: `${visible}px`,
+  } as React.CSSProperties
 }
 
 /** A key in the palette's footer hints. */
@@ -456,13 +545,16 @@ export function SearchCommand({
           return (ia < 0 ? Infinity : ia) - (ib < 0 ? Infinity : ib)
         })
       : tabs
-    return ordered
+    const groups = ordered
       .map((tab) => {
         const matched = ranked.filter((result) => result.tab === tab)
         return [tab, matched.slice(0, groupLimit), matched.length] as [SearchResult["tab"], SearchResult[], number]
       })
       .filter(([, group]) => group.length > 0)
-  }, [resolvedResults, activeTab, normalizedQuery])
+    // A query naming one of the app's pages lists it first, under All; markets follow as before.
+    const pages = activeTab === "all" ? matchSearchPages(normalizedQuery, t) : []
+    return pages.length > 0 ? [["pages", pages, pages.length] as [SearchResult["tab"], SearchResult[], number], ...groups] : groups
+  }, [resolvedResults, activeTab, normalizedQuery, t])
 
   // Flat list in rendered order, used for keyboard navigation.
   const flatResults = useMemo(() => {
@@ -485,6 +577,19 @@ export function SearchCommand({
   useEffect(() => {
     activeItemRef.current?.scrollIntoView?.({ block: "nearest" })
   }, [activeIndex])
+
+  // The highlighted result is fetched ahead, so Enter or a press opens it at once: a page not yet loaded left the
+  // palette closed on the old page while the new one loaded (Enter on "umbrella", 23 Dec).
+  const activeHref = open ? flatResults[activeIndex]?.href : undefined
+  useEffect(() => {
+    if (activeHref) router.prefetch(activeHref)
+  }, [activeHref, router])
+
+  // On a phone, while the field has the caret, the sheet sits on top of the keyboard.
+  const [typing, setTyping] = useState(false)
+  if (!open && typing) setTyping(false)
+  const keyboardInset = useSyncExternalStore(subscribeVisualViewport, searchKeyboardInset, () => "")
+  const sheetStyle = open && typing ? keyboardSheetStyle(keyboardInset) : undefined
 
   const recentResults = useMemo(
     () =>
@@ -553,6 +658,7 @@ export function SearchCommand({
           // The header stays live under the scrim (globals.css `[data-search-dialog]`): one press on the bell, Settings
           // or the menu closes search and opens that panel (R5#4: the scrim took the press and only closed search).
           data-search-dialog=""
+          style={sheetStyle}
           onPointerDownOutside={(event) => {
             const target = event.target
             if (!(target instanceof Element)) return
@@ -585,7 +691,11 @@ export function SearchCommand({
               // With a mouse the caret is in the field at once; on a phone the keyboard waits for a tap (typing-focus.ts).
               autoFocus={canFocusTypingOnOpen()}
               // A query left from the last open is selected, so typing replaces it ("GHO" + "GHO" read "GHOGHO").
-              onFocus={(event) => event.currentTarget.select()}
+              onFocus={(event) => {
+                event.currentTarget.select()
+                setTyping(true)
+              }}
+              onBlur={() => setTyping(false)}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={handleInputKeyDown}
@@ -717,9 +827,11 @@ export function SearchCommand({
                               <span className="truncate text-[14px] font-medium leading-5 text-foreground">
                                 {result.title}
                               </span>
-                              <span className="hidden shrink-0 rounded-full bg-field-bottom px-2 py-0.5 text-[10px] font-medium text-muted-foreground sm:inline-flex">
-                                {t(result.eyebrow)}
-                              </span>
+                              {result.eyebrow ? (
+                                <span className="hidden shrink-0 rounded-full bg-field-bottom px-2 py-0.5 text-[10px] font-medium text-muted-foreground sm:inline-flex">
+                                  {t(result.eyebrow)}
+                                </span>
+                              ) : null}
                             </span>
                             <span className="block truncate text-[12px] leading-5 text-muted-foreground">
                               {result.subtitle}

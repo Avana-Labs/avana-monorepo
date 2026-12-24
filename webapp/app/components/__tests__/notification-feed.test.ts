@@ -48,7 +48,7 @@ describe("notification text", () => {
     expect(translateNotificationText("Unknown thing is confirmed on chain.", marked)).toBe("Unknown thing is confirmed on chain.")
   })
 
-  // Fable 23 Dec, row 3: the backend's bodies stayed English and said "Supply" and "Lend".
+  // QA 23 Dec, row 3: the backend's bodies stayed English and said "Supply" and "Lend".
   it("translates the backend's sentences, the action inside an outcome too", () => {
     expect(translateNotificationText("Your deposit to Earn is confirmed on chain.", marked)).toBe(
       "«Your deposit to Earn is confirmed on chain.»",

@@ -1,5 +1,6 @@
 import "server-only"
 import { ConvexHttpClient } from "convex/browser"
+import { io } from "next/cache"
 import { getFunctionName, type FunctionArgs, type FunctionReference, type FunctionReturnType } from "convex/server"
 import { createPublicMetadataCache, fetchWithReadDeadline } from "@/app/lib/detail-page/public-metadata-cache"
 import { requestCache } from "@/app/lib/detail-page/request-cache"
@@ -77,23 +78,33 @@ function clientForMode(mode: NetworkModeId, live: PublicReadClient | null): Publ
  * `scopedPublicConvexClient`, which resolves the mode first and returns a key part for the cache.
  */
 export const publicConvexClient = requestCache((): PublicReadClient | null => {
-  const live = liveClient()
-  if (!isNetworkModeRolloutEnabled()) return live
+  if (!isNetworkModeRolloutEnabled()) return liveClient()
   return {
     async query(query, args) {
       const mode = (await readNetworkMode()) ?? "ethereum-sepolia"
-      return clientForMode(mode, live).query(query, args)
+      // The live client (its constructor draws Math.random) only for a chain mode, after `io()`.
+      if (mode !== "sandbox") await io()
+      return clientForMode(mode, mode === "sandbox" ? null : liveClient()).query(query, args)
     },
   }
 })
 
-/** The request's reader with its mode already resolved, and the cache-key part of that mode. */
+/**
+ * The request's reader with its mode already resolved, and the cache-key part of that mode. The live client is made
+ * only after `io()` (Next's mark for a value drawn per request; it resolves at once in a request or a cached scope),
+ * and only for a chain mode: its constructor draws `Math.random()`, which Next's prerender check reported from the root
+ * layout ("encountered the unstable value Math.random() while prerendering", 23 Dec). The Sandbox reads its snapshot.
+ */
 export async function scopedPublicConvexClient(): Promise<{ client: PublicReadClient | null; scopeKey: string }> {
-  const live = liveClient()
   const url = process.env.NEXT_PUBLIC_CONVEX_URL ?? ""
-  if (!isNetworkModeRolloutEnabled()) return { client: live, scopeKey: url }
+  if (!isNetworkModeRolloutEnabled()) {
+    await io()
+    return { client: liveClient(), scopeKey: url }
+  }
   const mode = (await readNetworkMode()) ?? "ethereum-sepolia"
-  return { client: clientForMode(mode, live), scopeKey: mode === "sandbox" ? "sandbox" : `${mode}:${url}` }
+  if (mode === "sandbox") return { client: clientForMode(mode, null), scopeKey: "sandbox" }
+  await io()
+  return { client: clientForMode(mode, liveClient()), scopeKey: `${mode}:${url}` }
 }
 
 /** Key part that keeps server read sharing apart per network mode. */

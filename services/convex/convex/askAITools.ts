@@ -23,7 +23,7 @@ import {
   positionsLoadingAnswer,
   positionsStillLoading,
   localTimeLabel,
-  ACTIVITY_TIME_NOTE,
+  activityTimeNote,
   MARKET_ROWS_MAX,
   type SandboxSnapshot,
 } from "./lib/askAI/sandboxSnapshot"
@@ -143,7 +143,7 @@ export const activityForTurn = internalQuery({
     // Times as the user's app shows them, in their own zone (23 Dec review: "6:27 AM UTC" where the app read 1:27 AM).
     return {
       dataSource: "onchain",
-      timeNote: ACTIVITY_TIME_NOTE,
+      timeNote: activityTimeNote(shot?.timeZone),
       rows: rows.map((row) => ({ ...row, at: localTimeLabel(row.at, shot?.timeZone) ?? row.at })),
     }
   },
@@ -450,7 +450,7 @@ const positiveRate = (value: unknown): number | null => (typeof value === "numbe
 /**
  * The market rows an answer reads. Rows the question names come first, ranked by `marketRowScore`. A rate question
  * that names no market ("what's the best borrow rate?") matched nothing and the answer said the rate "isn't included
- * in the available market data" (Fable round 3, 22 Dec 2026): it now gets the best rows of every market, the lowest
+ * in the available market data" (QA, 22 Dec 2026): it now gets the best rows of every market, the lowest
  * borrow APY first for a borrow question (the Borrow list's figure, `withPageRates`) and the highest deposit APY first for
  * a yield one.
  */

@@ -231,8 +231,36 @@ export function localTimeLabel(at: string | number, timeZone?: string): string |
   return `${new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" }).format(date)} UTC`
 }
 
-/** Said with Activity rows: their times are the user's own. */
-export const ACTIVITY_TIME_NOTE = "Each row's at is the time in the user's own time zone, as their app shows it: write it as given, never convert it."
+/** The asker's zone when the runtime knows it ("America/New_York"), else undefined. */
+export function knownTimeZone(timeZone?: string): string | undefined {
+  if (!timeZone) return undefined
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone })
+    return timeZone
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * The asker's clock for every turn: Ask AI knows the user's zone and time, and converts to another zone when asked
+ * (24 Dec: "Time in Congo" got "I don't have the source timezone"). Unknown zone: the time in UTC.
+ */
+export function userTimeNote(timeZone: string | undefined, now: number): string {
+  const zone = knownTimeZone(timeZone)
+  if (!zone) return `It is now ${localTimeLabel(now)}; the user's own time zone is not known, so name UTC with any time you give.`
+  return `The user's time zone is ${zone}; their local time now is ${localTimeLabel(now, zone)}. Times you give are in this zone unless they ask for another; when they name another place or zone, convert to it (you know the world's time zones) and name the zone.`
+}
+
+/**
+ * Said with Activity rows. It names the zone, so "what time was that in Congo?" converts from it (24 Dec: Ask AI said it
+ * had no source zone). Without a known zone the rows are in UTC and say so.
+ */
+export function activityTimeNote(timeZone?: string): string {
+  const zone = knownTimeZone(timeZone)
+  if (!zone) return "Each row's at is in UTC, as labelled. Write it as given unless the user asks for another time zone; then convert from UTC."
+  return `Each row's at is in the user's own time zone (${zone}), as their app shows it. Write it as given unless the user asks for another time zone; then convert from ${zone}.`
+}
 
 const SANDBOX_SIMULATION_UNAVAILABLE =
   "Borrow simulations and stress tests do not run on Sandbox positions in Ask AI yet. The Sandbox Borrow page shows the new health factor before you confirm."
@@ -397,7 +425,7 @@ export function sandboxActivity(snapshot: SandboxSnapshot, limit = 10) {
   const rows = (snapshot.activity ?? []).slice(0, Math.max(1, Math.min(limit, SANDBOX_SNAPSHOT_LIMITS.rows)))
   return {
     ...sandboxBase(snapshot),
-    timeNote: ACTIVITY_TIME_NOTE,
+    timeNote: activityTimeNote(snapshot.timeZone),
     rows: rows.map((row) => ({ ...row, at: localTimeLabel(row.at, snapshot.timeZone) ?? row.at })),
   }
 }
@@ -970,6 +998,12 @@ export function sandboxStress(snapshot: SandboxSnapshot, changes: ReadonlyArray<
   const liquidationOrder = [...withDebt]
     .sort((a, b) => nearest(a) - nearest(b) || a.healthFactorAfter! - b.healthFactorAfter!)
     .map((p) => p.where)
+  // Named, not just the figure: "would my closest position be liquidated" named the loop the move hits hardest
+  // (2.44 → 1.89) under a card whose lowest health factor was another position's 1.79 (24 Dec localhost).
+  const named = (p: (typeof positions)[number] | undefined) =>
+    p ? { where: p.where, healthFactorBefore: p.healthFactorBefore, healthFactorAfter: p.healthFactorAfter, exposed: p.exposed } : null
+  const closestNow = named([...withDebt].sort((a, b) => a.healthFactorBefore! - b.healthFactorBefore!)[0])
+  const closestAfter = named([...withDebt].sort((a, b) => a.healthFactorAfter! - b.healthFactorAfter!)[0])
   return {
     ...sandboxBase(snapshot),
     stress: {
@@ -982,6 +1016,8 @@ export function sandboxStress(snapshot: SandboxSnapshot, changes: ReadonlyArray<
       anyLiquidated: positions.some((p) => p.liquidated),
       exposedCount: positions.filter((p) => p.exposed).length,
       liquidationOrder,
+      closestToLiquidationNow: closestNow,
+      closestToLiquidationAfter: closestAfter,
     },
   }
 }

@@ -17,6 +17,7 @@ import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
 import { sandboxLoopBandFeeApr, sandboxMultiplyIdOf } from "./loop-markets"
 import { parseSandboxAdding, parseSandboxOpening } from "./loop-opening"
 import { SANDBOX_WALLET } from "@sandbox/app/lib/sandbox-runtime/client"
+import { canonicalTokenSymbol } from "@sandbox/app/lib/tokens/canonical-symbol"
 
 /**
  * The Loop session's Sandbox adapter: Loop, Deleverage and Close on the Sandbox's Multiply
@@ -410,11 +411,16 @@ export function useSandboxLoopAdapter(
         intent.actionType === "close" ? 0 : Math.max(0, equity - Math.max(0, afterCollateral - afterDebt))
       // The fee leaves the wallet in the collateral token, the one the action sends or a close hands back, as the
       // engine charges it (`recordTransaction`): named, so the review says what it takes (F3).
-      const fees =
-        platformFee.usd > 0 && priceUsd > 0
-          ? [{ symbol: record.collateralAsset.symbol as string, amount: platformFee.usd / priceUsd, usd: platformFee.usd }]
-          : undefined
+      // The token's own casing: the market row's upper-cased symbol read "0.002034 CBETH" (QA, 23 Dec).
+      const collateralSymbol = canonicalTokenSymbol(record.collateralAsset.symbol as string) ?? (record.collateralAsset.symbol as string)
+      const inToken = (usd: number) => (priceUsd > 0 ? [{ symbol: collateralSymbol, amount: usd / priceUsd, usd }] : undefined)
+      const fees = platformFee.usd > 0 ? inToken(platformFee.usd) : undefined
       const pledgedUsd = position.opening ? position.collateralValueUsd : addUsd
+      // What the wallet sends and gets back is the collateral token itself, as the engine debits and credits it
+      // (`multiplyLiquidDebit`, the close's released equity): no LP moves in a Sandbox loop (QA #15, #50). A close hands
+      // back the equity, the fee then taken from it in the same token.
+      const sends = pledgedUsd > 0 ? inToken(pledgedUsd) : undefined
+      const receives = intent.actionType === "close" && equity > 0 ? inToken(equity) : undefined
       const preview: LoopTransactionPreview = {
         intent,
         allowed: errors.length === 0,
@@ -435,13 +441,13 @@ export function useSandboxLoopAdapter(
         },
         rates: { swapFeeApr: supplyApy, borrowApy },
         executionCostUsd,
-        otherSymbol: record.collateralAsset.symbol,
+        otherSymbol: collateralSymbol,
         trade: null,
         platformFee,
         ...(fees ? { fees } : {}),
-        // The collateral put in is the pool's LP the wallet holds, so the review says it leaves the wallet, and its value.
-        pledges: pledgedUsd > 0,
-        ...(pledgedUsd > 0 ? { pledgedUsd } : {}),
+        tokenCollateral: true,
+        ...(sends ? { sends } : {}),
+        ...(receives ? { receives } : {}),
         reviewed,
       }
       return { preview, action }

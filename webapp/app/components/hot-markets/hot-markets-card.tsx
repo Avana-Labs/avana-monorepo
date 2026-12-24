@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { Component, useId, type ReactNode } from "react"
+import { CarouselArrowButtons, useOverflowCarousel } from "@/app/components/carousel-arrow-buttons"
 import { HERO_CHART_FILL_OPACITY, HERO_CHART_TONES } from "@/app/components/charts/hero-chart-style"
 import { TokenIcon } from "@/app/components/token-icon"
 import { useCurrency } from "@/app/lib/currency/use-currency"
@@ -81,7 +82,8 @@ function HotMarketsFrame({
 }: HotMarketsCardProps & { markets: readonly HotMarket[]; loading: boolean }) {
   const { t } = useTranslation()
   const size = ROW_SIZES[rowSize]
-  const listClass = cn("divide-y divide-border", panel && PANEL_LIST_CLASS)
+  const carousel = useOverflowCarousel()
+  const empty = !loading && markets.length === 0
   return (
     <section
       className={className}
@@ -89,33 +91,60 @@ function HotMarketsFrame({
       aria-busy={loading || undefined}
       data-testid="hot-markets"
     >
-      <div className="flex h-10 items-center gap-2 px-3">
+      {/* 23 Dec (Josue): on a phone the title takes Loop Featured's arrows and the rows go one at a time, as For you
+          does; from md the arrows go and the rows stack as before. */}
+      <div className="flex h-10 items-center justify-between gap-2 px-3 max-md:mb-5" data-testid="hot-markets-header">
         <h2 id="hot-markets-title" className={RAIL_TITLE_CLASS}>
           {t("Hot markets")}
         </h2>
+        {empty ? null : (
+          <div className="md:hidden">
+            <CarouselArrowButtons
+              canPrev={carousel.canPrev}
+              canNext={carousel.canNext}
+              onPrev={() => carousel.scrollByCard(-1)}
+              onNext={() => carousel.scrollByCard(1)}
+              prevLabel={t("Previous card")}
+              nextLabel={t("Next card")}
+            />
+          </div>
+        )}
       </div>
-      {loading ? (
-        <ul className={listClass} aria-hidden>
-          {Array.from({ length: limit }, (_, index) => (
-            <li key={index}>
-              <HotMarketRowSkeleton size={size} trendWidth={TREND_WIDTH} />
-            </li>
-          ))}
-        </ul>
-      ) : markets.length === 0 ? (
-        <p className="px-3 py-6 text-[13px] text-muted-foreground">{t("No markets to show yet.")}</p>
-      ) : (
-        <ul className={listClass}>
-          {markets.map((market) => (
-            <li key={`${market.product}:${market.id}`}>
-              <HotMarketRow market={market} size={size} />
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className={cn(panel && PANEL_LIST_CLASS)} data-testid="hot-markets-panel">
+        <div ref={carousel.scrollerRef} className={SCROLLER_CLASS} data-testid="hot-markets-scroller">
+          {loading ? (
+            <ul className={LIST_CLASS} aria-hidden>
+              {Array.from({ length: limit }, (_, index) => (
+                <li key={index} className={SLOT_CLASS}>
+                  <HotMarketRowSkeleton size={size} trendWidth={TREND_WIDTH} />
+                </li>
+              ))}
+            </ul>
+          ) : empty ? (
+            <p className="px-3 py-6 text-[13px] text-muted-foreground">{t("No markets to show yet.")}</p>
+          ) : (
+            <ul className={LIST_CLASS}>
+              {markets.map((market) => (
+                <li key={`${market.product}:${market.id}`} className={SLOT_CLASS}>
+                  <HotMarketRow market={market} size={size} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
     </section>
   )
 }
+
+/**
+ * Phones: one row fills the panel and a swipe (or an arrow) moves one row, stopping on each; the panel's edge hides the
+ * next. From md the scroller does nothing and the rows stack, split by hairlines, as before (For you's strip).
+ */
+const SCROLLER_CLASS =
+  "max-md:snap-x max-md:snap-mandatory max-md:overflow-x-auto max-md:overscroll-x-contain max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden"
+const LIST_CLASS = "flex gap-3 md:block md:divide-y md:divide-border"
+const SLOT_CLASS = "w-full shrink-0 snap-start snap-always"
 
 /** One row's placeholder while the markets load: the icon, the name over its caption, the trend, the APY over its change. */
 function HotMarketRowSkeleton({ size, trendWidth }: { size: RowSize; trendWidth: number }) {

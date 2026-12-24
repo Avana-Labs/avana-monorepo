@@ -20,6 +20,7 @@ import {
   TABLE_ROW_CLASS,
 } from "@/app/lib/ui/type-scale"
 import { TABLE_BASE, TABLE_FIXED, TABLE_ROW_HOVER_BG } from "@/app/lib/ui/table-row-hover"
+import { useEvenColumnGaps, type EvenGapRole } from "@/app/lib/ui/even-column-gaps"
 import { cn } from "@/lib/utils"
 import { usageLevel, type LpAccountFigures, type UsageLevel } from "../lp-account-model"
 import { BAND_FILL, HealthChip, StatusPill, VenueIcon } from "./group-primitives"
@@ -61,6 +62,12 @@ const VALUE_CELL_PADDING = "px-3 py-2"
 const ASSET_CELL_PADDING = "py-2 pl-4 pr-3"
 const ACTION_CELL_PADDING = "py-2 pl-0 pr-4"
 
+/** An LP table's columns in `useEvenColumnGaps`: the pair and its figures share the gaps, the row buttons keep theirs. */
+function lpColumnRole(index: number, count: number): EvenGapRole {
+  if (index === count - 1) return "fixed"
+  return index === 0 ? "identity" : "figure"
+}
+
 /**
  * An LP table: its header strip (Asset, the value columns, the row buttons' column) over its rows. The Asset column
  * takes what the value and button columns leave; from md they keep their widths, so every figure stays on one line.
@@ -81,10 +88,13 @@ export function LpTable({
 }) {
   const { t } = useTranslation()
   const [expandAll, setExpandAll] = useState({ open: false, version: 0 })
+  const tableRef = useRef<HTMLTableElement | null>(null)
+  // Even gaps from lg (F17): each column at its widest figure plus an equal share of the rest; no figure is cut.
+  useEvenColumnGaps(tableRef, lpColumnRole, [columns.length, actionPx])
   return (
     <LpExpandAllContext.Provider value={expandAll}>
     <LpColumnsContext.Provider value={columns}>
-    <table className={cn(TABLE_FIXED, TABLE_BASE, "max-md:block")} data-testid="portfolio2-lp-table">
+    <table ref={tableRef} className={cn(TABLE_FIXED, TABLE_BASE, "max-md:block")} data-testid="portfolio2-lp-table">
       <colgroup className="max-md:hidden">
         <col />
         {columns.map((column) => (

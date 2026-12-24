@@ -4,9 +4,10 @@ import { cleanup, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const push = vi.fn()
+const prefetch = vi.fn()
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push }),
+  useRouter: () => ({ push, prefetch }),
   usePathname: () => "/",
   useSearchParams: () => new URLSearchParams(),
 }))
@@ -44,6 +45,7 @@ describe("SearchCommand keyboard navigation", () => {
   afterEach(() => {
     cleanup()
     push.mockReset()
+    prefetch.mockReset()
     vi.unstubAllGlobals()
   })
 
@@ -262,5 +264,111 @@ describe("SearchCommand keyboard navigation", () => {
     expect(screen.getByText("Gho Token")).toBeInTheDocument()
     expect(screen.queryByText("Loading results")).toBeNull()
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+  // Checklist 92 (Sepolia QA, 23 Dec 2026): "portfolio", "rewards" and "umbrella" found nothing.
+  it("finds the app's pages by name, first, and opens them; an empty query keeps the markets' landing view", async () => {
+    vi.resetModules()
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              lendMarkets: [
+                { marketId: "ethereum-gho", asset: { symbol: "GHO", name: "Gho Token" }, utilization: 0.1, supplyApy: 0.03 },
+              ],
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          ),
+      ),
+    )
+    const { fireEvent } = await import("@testing-library/react")
+    const { SearchCommand: FreshSearchCommand } = await import("@/app/components/search-command")
+    render(<FreshSearchCommand initialOpen />)
+    expect(await screen.findByText("Gho Token")).toBeInTheDocument()
+    expect(screen.queryByText("Pages")).toBeNull()
+
+    const input = screen.getByRole("combobox")
+    for (const [query, page] of [
+      ["portfolio", "Portfolio"],
+      ["rewards", "Rewards"],
+      ["umbrella", "Umbrella"],
+      ["support", "Support Center"],
+      ["ask", "Ask AI"],
+    ] as const) {
+      fireEvent.change(input, { target: { value: query } })
+      expect(screen.getByText("Pages")).toBeInTheDocument()
+      expect(screen.getByRole("option", { name: new RegExp(page) })).toBeInTheDocument()
+      expect(screen.queryByText("No results found")).toBeNull()
+    }
+
+    // The page is the first option, so Enter opens it.
+    fireEvent.change(input, { target: { value: "portfolio" } })
+    expect(screen.getAllByRole("option")[0]).toHaveTextContent("Portfolio")
+    fireEvent.keyDown(input, { key: "Enter" })
+    expect(push).toHaveBeenCalledWith("/portfolio")
+  })
+
+  // Enter on "umbrella" closed the palette and left the old page while the new one loaded (23 Dec): every page opens by
+  // Enter and by a press, and the highlighted one is fetched ahead.
+  it("opens every page by Enter and by a press, fetching the highlighted one ahead", async () => {
+    const { fireEvent } = await import("@testing-library/react")
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ lendMarkets: [] }), { status: 200, headers: { "content-type": "application/json" } })),
+    )
+    const { SearchCommand: Fresh, SEARCH_PAGES } = await import("@/app/components/search-command")
+    for (const page of SEARCH_PAGES) {
+      for (const how of ["enter", "press"] as const) {
+        push.mockReset()
+        prefetch.mockReset()
+        const view = render(<Fresh initialOpen />)
+        const input = screen.getByRole("combobox")
+        fireEvent.change(input, { target: { value: page.name.toLowerCase() } })
+        const first = (await screen.findAllByRole("option"))[0]!
+        expect(first).toHaveTextContent(page.name)
+        expect(prefetch).toHaveBeenCalledWith(page.href)
+        if (how === "enter") fireEvent.keyDown(input, { key: "Enter" })
+        else fireEvent.click(first)
+        expect(push).toHaveBeenCalledWith(page.href)
+        expect(screen.queryByRole("dialog")).toBeNull()
+        view.unmount()
+      }
+    }
+  })
+
+  it("rides the sheet on a phone keyboard that covers the page, only while typing", async () => {
+    const { fireEvent } = await import("@testing-library/react")
+    const { SearchCommand: Fresh, searchKeyboardInset } = await import("@/app/components/search-command")
+    const viewport = Object.assign(new EventTarget(), { height: 852, offsetTop: 0 })
+    vi.stubGlobal("visualViewport", viewport)
+    vi.stubGlobal("innerHeight", 852)
+    expect(searchKeyboardInset()).toBe("")
+    render(<Fresh initialOpen />)
+    const dialog = screen.getByRole("dialog")
+    const input = screen.getByRole("combobox")
+    fireEvent.focus(input)
+    const { act } = await import("@testing-library/react")
+    act(() => {
+      viewport.height = 512
+      viewport.dispatchEvent(new Event("resize"))
+    })
+    expect(searchKeyboardInset()).toBe("340:512")
+    expect(dialog.style.getPropertyValue("--search-keyboard")).toBe("340px")
+    expect(dialog.style.getPropertyValue("--search-visible-height")).toBe("512px")
+    fireEvent.blur(input)
+    expect(dialog.style.getPropertyValue("--search-keyboard")).toBe("")
+  })
+
+  it("lists no page for a market query, and none for one letter", async () => {
+    const { matchSearchPages } = await import("@/app/components/search-command")
+    const t = (key: string) => key
+    expect(matchSearchPages("gho", t)).toEqual([])
+    expect(matchSearchPages("e", t)).toEqual([])
+    expect(matchSearchPages("earn", t).map((page) => page.href)).toEqual(["/earn"])
+    expect(matchSearchPages("center", t).map((page) => page.href)).toEqual(["/support-center"])
+    // The reader's language: a translated name is found too.
+    const fr = (key: string) => (key === "Portfolio" ? "Portefeuille" : key)
+    expect(matchSearchPages("portef", fr).map((page) => page.title)).toEqual(["Portefeuille"])
   })
 })

@@ -8,6 +8,7 @@ import { resolveAskAICloseHref } from "@/app/lib/ask-ai/navigation"
 import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
 import { ASK_AI_ROOT_CLASS, AskAIMobileNotice } from "./components/ask-ai-frame"
 import { AskAILoadingBody } from "./components/ask-ai-skeleton"
+import { askAIKeyboardRootStyle, useAskAIKeyboardHeight } from "./components/ask-ai-phone-scroll"
 import { AskAIConvexBoundary } from "./ask-ai-convex-boundary"
 
 const loadAskAIPage = () => import("./ask-ai-page-client").then((mod) => mod.AskAIPageClient)
@@ -22,6 +23,8 @@ export function AskPageClient() {
   // mismatch. Gate it on the hydration flag so the server and first client render agree (no thread),
   // then mount it after hydration.
   const hydrated = useHydrated()
+  // A phone's keyboard up: the page takes the visible screen, so the input sits on the keyboard and the header stays.
+  const keyboardHeight = useAskAIKeyboardHeight()
 
   // Load the assistant runtime alongside guest authentication, rather than
   // parsing it in the entry bundle before the auth boundary can even mount.
@@ -85,7 +88,11 @@ export function AskPageClient() {
   }, [handleClose])
 
   return (
-    <div className={ASK_AI_ROOT_CLASS}>
+    <div
+      className={ASK_AI_ROOT_CLASS}
+      style={askAIKeyboardRootStyle(keyboardHeight)}
+      data-ask-keyboard={keyboardHeight > 0 ? "" : undefined}
+    >
       <AskAIMobileNotice />
 
       <AskAIConvexBoundary>

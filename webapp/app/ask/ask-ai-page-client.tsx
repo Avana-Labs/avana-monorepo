@@ -37,6 +37,7 @@ import {
   toFriendlyAskAIError,
 } from "./components/ask-ai-thread"
 import { AskAIThreadList } from "./components/ask-ai-thread-list"
+import { useAskAIProjects } from "./ask-ai-projects-data"
 import { currentAskAIQuota } from "./components/ask-ai-quota-card"
 import { ASK_AI_HAS_CHATS_KEY, AskAILoadingBody, resetAskAILoadingClock } from "./components/ask-ai-skeleton"
 import { ASK_AI_MAIN_CLASS } from "./components/ask-ai-frame"
@@ -57,6 +58,7 @@ import { portfolioCardFor } from "@/convex/lib/askAI/cardPolicy"
 import type { SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
 import {
   SandboxPortfolioSnapshotSource,
+  askerTimeZone,
   positionsStillLoading,
   snapshotBeforeMarkets,
   snapshotForOlderBackend,
@@ -289,6 +291,17 @@ const formatCompactUsd = (value: unknown, _oneDecimal = false): string | null =>
   return formatActionUsd(value, { compact: true })
 }
 
+/**
+ * A before → after pair in one format: "$10.55K → $6,327.34" mixed the two in one cell (24 Dec); when either side is
+ * $10,000 or more both are compact ("$10.55K → $6.33K"), else both to the cent.
+ */
+export function formatUsdPair(before: unknown, after: unknown): [string | null, string | null] {
+  const big = [before, after].some((value) => typeof value === "number" && Number.isFinite(value) && Math.abs(value) >= 10_000)
+  const one = (value: unknown) =>
+    typeof value !== "number" || !Number.isFinite(value) ? null : formatActionUsd(value, big ? { compact: true } : { exact: true })
+  return [one(before), one(after)]
+}
+
 /** A stress row's pair: it leads the name ("ETH / GHO · Blue-chip Loop"); a backend from before 23 Dec put it last. */
 function stressPairOf(where: string): string {
   const parts = where.split("·")
@@ -371,9 +384,8 @@ export function buildFinancialCard(
         }
       : shaped
   // Settings → Hide balances: the wallet's own amounts read as dots, as on Portfolio. Market figures (TVL, prices),
-  // health factors and rates stay. Every wallet card below formats its money with these two.
+  // health factors and rates stay. Every wallet card below formats its money with it (a before → after pair with formatUsdPair).
   const usd = (value: unknown) => maskAmount(formatUsd(value), hideAmounts)
-  const compactUsd = (value: unknown, oneDecimal = false) => maskAmount(formatCompactUsd(value, oneDecimal), hideAmounts)
   const p = asObject(payload)
   if (p.walletRequired === true) return null
   const asOf = typeof p.asOf === "number" && p.asOf > 0 ? p.asOf : undefined
@@ -545,7 +557,9 @@ export function buildFinancialCard(
           cells: [
             String(row.where ?? "Position"),
             `${healthFactor(row.healthFactorBefore) ?? "∞"} → ${healthFactor(row.healthFactorAfter) ?? "∞"}`,
-            `${compactUsd(row.collateralUsd, true) ?? "$0.00"} → ${compactUsd(row.collateralAfterUsd, true) ?? "$0.00"}`,
+            formatUsdPair(row.collateralUsd, row.collateralAfterUsd)
+              .map((figure) => maskAmount(figure, hideAmounts) ?? "$0.00")
+              .join(" → "),
             row.liquidated === true
               ? "Liquidated"
               : typeof row.liquidationFallPct === "number"
@@ -832,11 +846,19 @@ export function threadOnNetwork(thread: { ownerSubject?: string; network?: strin
   return ((thread.ownerSubject ?? "").startsWith("ask-guest:") ? "sandbox" : "sepolia") === network
 }
 
-/** Starts a chat on this network; a backend from before chats carried a network refuses the argument, so it goes without. */
-async function createThreadOn<R>(create: (args: { network?: "sandbox" | "sepolia" }) => Promise<R>, network: "sandbox" | "sepolia") {
+/**
+ * Starts a chat on this network, in a project when one is given; a backend from before chats carried a network refuses
+ * the argument, so it goes without. A project deleted meanwhile (or a backend without projects) opens it in Recents.
+ */
+async function createThreadOn<R>(
+  create: (args: { network?: "sandbox" | "sepolia"; projectId?: Id<"askAIProjects"> }) => Promise<R>,
+  network: "sandbox" | "sepolia",
+  projectId?: string | null,
+): Promise<R> {
   try {
-    return await create({ network })
+    return await create(projectId ? { network, projectId: projectId as Id<"askAIProjects"> } : { network })
   } catch (error) {
+    if (projectId) return await createThreadOn(create, network)
     if (!/ArgumentValidationError|extra field|Validator error/i.test(error instanceof Error ? error.message : String(error))) throw error
     return await create({})
   }
@@ -860,6 +882,11 @@ function streamedProposals(parts: unknown): ThreadAssistantMessagePart[] {
     const proposal = asProposal(p.output)
     return proposal ? [{ type: "data", name: "action-proposal", data: proposal }] : []
   })
+}
+
+/** A GitHub-style table in the answer's words: a header row of cells over its |---| rule. */
+export function hasMarkdownTable(text: string): boolean {
+  return /^\s*\|?[^\n|]*\|[^\n]*\n\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/m.test(text)
 }
 
 function persistedAssistantParts(
@@ -898,6 +925,7 @@ function persistedAssistantParts(
   if (rich?.sources?.length) parts.push({ type: "data", name: "sources", data: rich.sources })
   if (rich?.visual)
     parts.push({ type: "data", name: rich.visual.kind === "aave_apy" ? "aave-apy" : "chart", data: rich.visual })
+  const wroteOwnTable = hasMarkdownTable(text)
   for (const entry of rich?.financialResults ?? []) {
     const payload = asObject(entry.payload)
     const providerData = Array.isArray(payload.providerData) ? payload.providerData : []
@@ -914,6 +942,9 @@ function persistedAssistantParts(
       continue
     }
     const card = buildFinancialCard(entry.kind, entry.payload, question, { hideAmounts })
+    // One table per answer: when the words already hold the table asked for, its data card repeated the same rows
+    // under it, with more of them ("top 5 Earn markets in a table": 5 rows, then a card of 8, 24 Dec).
+    if (card?.rows?.length && wroteOwnTable) continue
     if (card) parts.push({ type: "data", name: "financial-result", data: card })
   }
   // Deterministic mode-run cards render only when the flag is on, so a stray persisted
@@ -995,6 +1026,9 @@ export function AskAIPageClient({
   const askNetwork: "sandbox" | "sepolia" = useIsSandbox() ? "sandbox" : "sepolia"
   const askNetworkRef = useRef(askNetwork)
   askNetworkRef.current = askNetwork
+  // Projects group chats (F25): the list's Projects section and the chats each open project has read.
+  const askProjects = useAskAIProjects(askNetwork)
+  const { setDraftProject } = askProjects
   const {
     results: allThreads,
     status: threadPageStatus,
@@ -1018,9 +1052,11 @@ export function AskAIPageClient({
   useEffect(() => {
     if (archivedThreads.length === 0 && archivedPageStatus === "CanLoadMore") loadMoreArchivedThreads(20)
   }, [archivedThreads.length, archivedPageStatus, loadMoreArchivedThreads])
-  const resolvedActiveThreadId = threads.some((thread) => thread.threadId === activeThreadId) ? activeThreadId : null
+  // A chat opened from a project resolves even when Recents has not loaded its page.
+  const openableThreads = useMemo(() => [...threads, ...askProjects.knownThreads], [threads, askProjects.knownThreads])
+  const resolvedActiveThreadId = openableThreads.some((thread) => thread.threadId === activeThreadId) ? activeThreadId : null
   // Surface the active thread's subject only when the whole initial view is ready.
-  const activeThreadTitle = threads.find((thread) => thread.threadId === resolvedActiveThreadId)?.title ?? null
+  const activeThreadTitle = openableThreads.find((thread) => thread.threadId === resolvedActiveThreadId)?.title ?? null
   const liveQuota = useQuery(api.askAI.quota, {})
   // A count read before today's reset is yesterday's: never "1 message left" with a reset already gone by.
   const quota = liveQuota ? currentAskAIQuota(liveQuota) : liveQuota
@@ -1216,11 +1252,12 @@ export function AskAIPageClient({
 
   const handleNewThread = useCallback(() => {
     setPendingTurn(null)
+    setDraftProject(null)
     pendingActiveThreadRef.current = null
     activeThreadIdRef.current = null
     setActiveThreadId(null)
     setDraftThread(true)
-  }, [])
+  }, [setDraftProject])
 
   // Cmd/Ctrl+K starts a new chat, matching the standard new-chat shortcut.
   useEffect(() => {
@@ -1264,7 +1301,8 @@ export function AskAIPageClient({
       try {
         let threadId = activeThreadIdRef.current
         if (!threadId) {
-          const created = await createThreadOn(createThread, askNetworkRef.current)
+          const created = await createThreadOn(createThread, askNetworkRef.current, askProjects.draftProjectIdRef.current)
+          setDraftProject(null)
           threadId = created.threadId
           pendingActiveThreadRef.current = threadId
           activeThreadIdRef.current = threadId
@@ -1345,6 +1383,11 @@ export function AskAIPageClient({
         // Sent first; a backend from before the field gets the same turn without them.
         const pageMarkets = sandbox ? [] : await chainMarketRows(prompt, CHAIN_MARKET_READS).catch(() => [])
         if (pageMarkets.length) attempts.unshift({ ...attempts[0]!, pageMarkets })
+        // The asker's zone rides on every question, a Sepolia guest's too, so Ask AI answers times in it and converts
+        // when asked (24 Dec: "Time in Congo" got "I don't have the source timezone"). A backend from before it gets
+        // the same turn without.
+        const timeZone = askerTimeZone()
+        if (timeZone) attempts.unshift({ ...attempts[0]!, timeZone })
         let queued: Awaited<ReturnType<typeof enqueueTurn>> | undefined
         for (const [index, args] of attempts.entries()) {
           try {
@@ -1547,12 +1590,19 @@ export function AskAIPageClient({
       {hasSession && (sandbox || siwe?.wallet) ? (
         <SandboxPortfolioSnapshotSource snapshotRef={sandboxSnapshotRef} source={sandbox ? "sandbox" : "wallet"} />
       ) : null}
+      {askProjects.source}
       <main className={ASK_AI_MAIN_CLASS}>
         <AskAIThreadList
+          {...askProjects.listProps}
+          onNewThreadInProject={(projectId) => {
+            handleNewThread()
+            setDraftProject(projectId)
+          }}
           open={threadsOpen}
           activeThreadId={resolvedActiveThreadId}
           threads={threads}
           onClose={() => setThreadsOpen(false)}
+          onOpen={() => setThreadsOpen(true)}
           onNewThread={handleNewThread}
           onSelectThread={(threadId) => {
             setPendingTurn(null)

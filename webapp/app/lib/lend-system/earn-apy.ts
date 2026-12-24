@@ -34,3 +34,16 @@ export function earnApyFigures(totalApyPct: number, premiumApyPct?: number | nul
 export function earnMarketApyFigures(market: { supplyApy: number; riskPremiumApy?: number | null }): EarnApyFigures {
   return earnApyFigures(market.supplyApy * 100, market.riskPremiumApy != null ? market.riskPremiumApy * 100 : null)
 }
+
+/**
+ * Portfolio's Earn tab: a deposit's APY as Earn's list prints it, from the market row the session holds and the list's own function
+ * (`earnMarketApyFigures`), so the headline and its green "+X%" are the list's figures. X54: rETH read 1.60% +0.25% there
+ * beside 1.51% +0.24% on Earn, whose list read the server's fixed snapshot while this tab's moves with the visitor's own
+ * actions; the list now reads the tab's too (`withLendRates`). Without its market, the deposit's own rate, no "+X%".
+ */
+export function depositApyFigures(
+  market: { supplyApy: number; riskPremiumApy?: number | null } | undefined,
+  totalApyPct: number,
+): EarnApyFigures {
+  return market ? earnMarketApyFigures(market) : earnApyFigures(totalApyPct)
+}

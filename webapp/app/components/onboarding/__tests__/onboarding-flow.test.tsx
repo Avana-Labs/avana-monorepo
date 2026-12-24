@@ -747,7 +747,7 @@ describe("testnet onboarding: the done screen opens the app", () => {
 describe("testnet onboarding before sign-in", () => {
   it("opens the wallet's connect and sign-in and remembers the click", () => {
     render(<GuestOnboardingFlow />)
-    // A guest's click connects first: it reads as every other connect button (Fable, 22 Dec).
+    // A guest's click connects first: it reads as every other connect button (QA, 22 Dec).
     fireEvent.click(screen.getByRole("button", { name: "Connect wallet" }))
     expect(getStarted).toHaveBeenCalledTimes(1)
     expect(sessionStorage.getItem("avana.enter-testnet-intent")).not.toBeNull()

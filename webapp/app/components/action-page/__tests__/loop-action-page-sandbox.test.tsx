@@ -177,4 +177,30 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
     // Both sides in full, to the cent (F4): never "$40,201.50 → $101.16K".
     expect(row).toHaveTextContent("$40,201.50→$101,158.55")
   })
+
+  // QA #15, #50 (23 Dec): a Sandbox loop holds its token, not an LP; the close card read "Full close · LP $5.01".
+  it("names the collateral token on a Sandbox close, never an LP", async () => {
+    state.session = sessionWith([held])
+    state.previewTransaction.mockImplementation(async (intent: Record<string, unknown>) => ({
+      ...preview(intent, { collateralValueUsd: 0, debtValueUsd: 0 }),
+      tokenCollateral: true,
+      receives: [{ symbol: "USDC", amount: 26_800, usd: 26_800 }],
+      amounts: { borrowedUsd: 0, repaidUsd: 13_400.5, liquidityValueChangeUsd: -40_201.5, returnedUsd: 26_800 },
+    }))
+    render(<LoopActionPageClient kind="close" initialMarketId={market.id} />)
+    await waitFor(
+      () => {
+        const button = screen.getByTestId("action-footer-primary")
+        expect(button).toBeEnabled()
+        expect(button).not.toHaveAttribute("data-look", "refreshing")
+      },
+      { timeout: 2_000 },
+    )
+    fireEvent.click(screen.getByTestId("action-footer-primary"))
+
+    await screen.findByText("Debt repaid")
+    expect(screen.queryByText("LP")).toBeNull()
+    expect(screen.queryByText("USDC / GHO LP")).toBeNull()
+    expect(screen.getAllByText("USDC").length).toBeGreaterThan(0)
+  })
 })

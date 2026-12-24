@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 import { describe, expect, it } from "vitest"
-import { closestToLiquidation, sandboxPositionRisk, type SandboxSnapshot } from "../../convex/lib/askAI/sandboxSnapshot"
+import { closestToLiquidation, sandboxPositionRisk, sandboxStress, type SandboxSnapshot } from "../../convex/lib/askAI/sandboxSnapshot"
 
 /**
  * "Which position is closest to liquidation?" (23 Dec live check): the answer named the AURA / WETH Borrow account at
@@ -66,5 +66,16 @@ describe("the question reaches the risk read", () => {
   it.each(["How does liquidation work on Avana?", "what is a health factor"])("%s stays an explainer", async (prompt) => {
     const { routeAskAITurn } = await import("../../convex/lib/askAI/domainGate")
     expect(routeAskAITurn(prompt).intent).not.toBe("risk")
+  })
+})
+
+describe("a stress test names the closest position", () => {
+  // 24 Dec localhost: "would my closest position get liquidated if ETH drops 40%?" named the loop the move hits
+  // hardest while the card's lowest health factor, 1.79, was a CRV loop the move never touches.
+  it("is the lowest health factor today, with whether the move touches it", () => {
+    const { stress } = sandboxStress(snapshot(), [{ symbol: "ETH", change: -0.4 }])
+    expect(stress.closestToLiquidationNow).toMatchObject({ healthFactorBefore: 1.79, healthFactorAfter: 1.79, exposed: false })
+    expect(stress.closestToLiquidationNow?.where).toContain("CRV / crvUSD")
+    expect(stress.closestToLiquidationAfter?.healthFactorAfter).toBe(stress.lowestHealthFactorAfter)
   })
 })

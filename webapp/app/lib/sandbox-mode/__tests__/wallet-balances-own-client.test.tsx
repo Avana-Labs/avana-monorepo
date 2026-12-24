@@ -46,7 +46,7 @@ afterEach(() => {
   engine.listeners.clear()
 })
 
-// Fable round 3 (22 Dec 2026): Ask AI's panel read "Wallet · 0, $0.00" beside a Portfolio of 20 tokens.
+// QA (22 Dec 2026): Ask AI's panel read "Wallet · 0, $0.00" beside a Portfolio of 20 tokens.
 describe("the Sandbox wallet's balances", () => {
   it("are asked of the tab's engine, never of the nearest Convex provider", () => {
     render(<Probe />)

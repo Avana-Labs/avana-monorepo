@@ -11,7 +11,7 @@ export type WalletControlSize = "mobile" | "desktop"
 
 /**
  * The pre-connect label, one for the connect step everywhere (header, forms, empty states): "Connect wallet". It read
- * "Connect", "Get Started" and "Enter the testnet" for the same click (Fable, 22 Dec). Looked up, then translated.
+ * "Connect", "Get Started" and "Enter the testnet" for the same click (QA, 22 Dec). Looked up, then translated.
  */
 export const WALLET_CTA_LABEL: Record<WalletControlSize, string> = { mobile: "Connect wallet", desktop: "Connect wallet" }
 

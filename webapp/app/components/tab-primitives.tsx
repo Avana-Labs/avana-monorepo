@@ -1,6 +1,6 @@
 "use client"
 
-import type { ReactNode } from "react"
+import { useEffect, useRef, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import { useSlidingIndicator } from "@/app/components/motion/use-sliding-indicator"
 
@@ -118,8 +118,21 @@ export function UnderlineTabStrip<T extends string>({
 }) {
   // The cyan underline slides to the picked tab; until it is placed the active tab draws its own.
   const bar = useSlidingIndicator<HTMLDivElement>(value)
+  // A row wider than the screen scrolls inside itself (Activity's seven tabs on a phone): the picked tab, one opened from
+  // the address included, is brought into the row's view. Only the row scrolls, never the page.
+  const scrollerRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const scroller = scrollerRef.current
+    const active = scroller?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+    if (!scroller || !active || scroller.scrollWidth <= scroller.clientWidth) return
+    const left = active.offsetLeft
+    const right = left + active.offsetWidth
+    if (left < scroller.scrollLeft) scroller.scrollLeft = left
+    else if (right > scroller.scrollLeft + scroller.clientWidth) scroller.scrollLeft = right - scroller.clientWidth
+  }, [value])
   return (
     <div
+      ref={scrollerRef}
       className={cn(
         "max-w-full overflow-x-auto overscroll-x-contain border-b border-border/90 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden",
         className,

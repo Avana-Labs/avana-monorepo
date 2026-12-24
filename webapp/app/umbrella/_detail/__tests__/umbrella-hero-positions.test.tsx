@@ -60,7 +60,7 @@ function renderUmbrella(
     </TransactAccessContext.Provider>,
   )
   const hero = screen.getByRole("region", { name: "Umbrella portfolio summary" })
-  // C27: a phone's summary (large figure and rows) and the desktop's four stats both render in jsdom, one hidden by
+  // C27: a phone's summary (three figures in one row) and the desktop's four stats both render in jsdom, one hidden by
   // CSS. The counts below read the desktop row; `phone` holds the phone's.
   return {
     hero,
@@ -93,7 +93,8 @@ describe("Umbrella values", () => {
       account: null,
     })
     expect(within(stats).getAllByTestId("umbrella-value-skeleton")).toHaveLength(4)
-    expect(within(phone!).getAllByTestId("umbrella-value-skeleton")).toHaveLength(4)
+    // The phone's row: Net value, In cooldown and Ready (no Weighted APY there since 23 Dec).
+    expect(within(phone!).getAllByTestId("umbrella-value-skeleton")).toHaveLength(3)
     expect(hero).not.toHaveTextContent("Connect a wallet to see your positions.")
     expect(within(positions).getAllByText("Loading your positions…").length).toBeGreaterThan(0)
     expect(positions).not.toHaveTextContent("Connect a wallet to see your positions.")
@@ -103,7 +104,7 @@ describe("Umbrella values", () => {
     const { hero, stats, phone, positions } = renderUmbrella([
       entry({ market: undefined, position: undefined, marketError: true }),
     ])
-    expect(within(phone!).getAllByText("Not available")).toHaveLength(4)
+    expect(within(phone!).getAllByText("Not available")).toHaveLength(3)
     const values = within(stats).getAllByText("Not available")
     expect(values).toHaveLength(4)
     for (const value of values) {

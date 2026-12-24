@@ -1,12 +1,11 @@
 "use client"
 
-import Link from "next/link"
-import { NetworkBadge } from "@/app/components/network-badge"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { STAT_LABEL_CLASS, STAT_VALUE_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
+import { PhoneHeroStats } from "@/app/components/phone-hero-stats"
 
 type BorrowHeroMetrics = {
   totalTvlUsd: number
@@ -20,34 +19,31 @@ type BorrowHeroMetrics = {
 function MetricsView({ metrics }: { metrics: BorrowHeroMetrics }) {
   const fc = useCurrency()
   const { t } = useTranslation()
+  // Σ of the markets' pledged collateral, less what sits in Loop pools: that is Loop's Total Deposits, so the two pages
+  // never count one pledge twice. Credit and loans are the Hub's, Loop's draws included.
+  const pledged = fc.compact(metrics.totalTvlUsd)
+  const available = fc.compact(metrics.availableCreditUsd)
+  const loans = fc.compact(metrics.outstandingLoansUsd)
   return (
     <div className="pb-4">
-      <div className="flex w-full items-start justify-between gap-4">
+      {/* From md: Collaterals Pledged on the left, the two other figures on the right. No network tag: the header's
+          strip names the network (Josue, 23 Dec 2026). */}
+      <div className="hidden w-full items-start justify-between gap-4 md:flex">
         <div className="min-w-0 space-y-1.5">
-          {/* Σ of the markets' pledged collateral, less what sits in Loop pools: that is Loop's Total Deposits, so the
-              two pages never count one pledge twice. Credit and loans are the Hub's, Loop's draws included. */}
           <p className={STAT_LABEL_CLASS}>{t("Collaterals Pledged")}</p>
-          <p className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
-            <FitFigure roll value={fc.compact(metrics.totalTvlUsd)} />
-            <NetworkBadge />
+          <p className={cn("text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
+            <FitFigure roll value={pledged} />
           </p>
-          {metrics.loopPledgedUsd && metrics.loopPledgedUsd > 0 ? (
-            <p className="mb-0 text-[12px] text-muted-foreground">
-              <Link href="/loop" className="hover:text-foreground">
-                {t("+{amount} pledged through Loop").replace("{amount}", fc.compact(metrics.loopPledgedUsd))}
-              </Link>
-            </p>
-          ) : null}
         </div>
 
-        <div className="hidden md:ml-auto md:flex md:gap-8 md:text-right">
+        <div className="ml-auto flex gap-8 text-right">
           <div className="min-w-0 space-y-1.5">
             <p className={cn("flex items-center justify-end gap-1.5", STAT_LABEL_CLASS)}>
               <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
               {t("Available to borrow")}
             </p>
             <p className={cn("text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
-              <FitFigure roll value={fc.compact(metrics.availableCreditUsd)} />
+              <FitFigure roll value={available} />
             </p>
           </div>
 
@@ -57,35 +53,21 @@ function MetricsView({ metrics }: { metrics: BorrowHeroMetrics }) {
               {t("Outstanding Loans")}
             </p>
             <p className={cn("text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
-              <FitFigure roll value={fc.compact(metrics.outstandingLoansUsd)} />
+              <FitFigure roll value={loans} />
             </p>
           </div>
         </div>
-
       </div>
 
-      {/* Mobile only: the two figures shown inline on desktop are hidden below md, so surface a
-      condensed row that keeps all three numbers present at phone width. */}
-      <div className="mt-3 grid grid-cols-2 gap-4 md:hidden">
-        <div className="min-w-0 space-y-1">
-          <p className={cn("flex items-center gap-1.5", STAT_LABEL_CLASS)}>
-            <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
-            {t("Available to borrow")}
-          </p>
-          <p className={cn("text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
-            <FitFigure roll value={fc.compact(metrics.availableCreditUsd)} />
-          </p>
-        </div>
-        <div className="min-w-0 space-y-1">
-          <p className={cn("flex items-center gap-1.5", STAT_LABEL_CLASS)}>
-            <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
-            {t("Outstanding Loans")}
-          </p>
-          <p className={cn("text-foreground", STAT_VALUE_CLASS, "text-[20px]")}>
-            <FitFigure roll value={fc.compact(metrics.outstandingLoansUsd)} />
-          </p>
-        </div>
-      </div>
+      {/* Phones: the three figures on one line, each under a one-word label (Josue, 23 Dec 2026). */}
+      <PhoneHeroStats
+        testId="borrow-hero-phone-stats"
+        stats={[
+          { label: t("Pledged"), value: <FitFigure roll value={pledged} /> },
+          { label: t("Available"), value: <FitFigure roll value={available} /> },
+          { label: t("Borrowed"), value: <FitFigure roll value={loans} /> },
+        ]}
+      />
     </div>
   )
 }

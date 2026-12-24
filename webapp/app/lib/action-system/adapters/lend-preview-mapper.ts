@@ -130,7 +130,7 @@ function basePreviewFields(
 }
 
 /** An earnings figure under this reads "$0.00": no row. An amount under it is dust (F13). */
-const A_CENT = 0.01
+export const A_CENT = 0.01
 
 /** The reason a dust amount cannot be sent: under a cent, every figure on the review reads zero. */
 export const DUST_AMOUNT = "Amount too small"

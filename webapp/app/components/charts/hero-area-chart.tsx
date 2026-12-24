@@ -1,5 +1,6 @@
 "use client"
 
+import { CHART_DOT_GRID_CLASS } from "@/app/components/charts/dot-grid"
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react"
 import { CHART_RANGE_LABELS, getChartTickIndexes } from "./chart-data"
 import { formatChartAxis, formatChartValue } from "./format"
@@ -308,7 +309,7 @@ export function HeroAreaChart({
       // the top and out again before the controls, so the chart has no hard top edge and no dots behind the controls.
       footerInset > 0
         ? "relative before:pointer-events-none before:absolute before:inset-0 before:bg-[radial-gradient(circle_at_1px_1px,rgba(0,0,0,0.12)_1px,transparent_0)] before:[background-size:18px_18px] before:[mask-image:linear-gradient(to_bottom,transparent,black_28%,black_58%,transparent_84%),radial-gradient(ellipse_at_center,black_58%,transparent_100%)] before:[mask-composite:intersect] before:content-[''] dark:before:bg-[radial-gradient(circle_at_1px_1px,rgba(255,255,255,0.12)_1px,transparent_0)]"
-        : "relative before:pointer-events-none before:absolute before:inset-0 before:bg-[radial-gradient(circle_at_1px_1px,rgba(0,0,0,0.12)_1px,transparent_0)] before:[background-size:18px_18px] before:[mask-image:radial-gradient(ellipse_at_center,black_58%,transparent_100%)] before:content-[''] dark:before:bg-[radial-gradient(circle_at_1px_1px,rgba(255,255,255,0.12)_1px,transparent_0)]",
+        : `relative ${CHART_DOT_GRID_CLASS}`,
       height === 240 ? "h-[210px] sm:h-[240px]" : "",
     ]
       .filter(Boolean)

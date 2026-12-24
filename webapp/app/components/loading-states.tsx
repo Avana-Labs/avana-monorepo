@@ -113,19 +113,22 @@ function PortfolioPageSkeleton() {
         </section>
 
         {/*
-          For you (P33): the title row, then three 174px cards, as the strip draws them: a swipe row of 260px cards
-          through the gutter on phones, three across from md. Each card: the icon and its button, two text lines, the figure.
+          For you (P33): on phones the small title with its two arrows, then one card filling the width; from md no
+          title and three cards across. Each card: the icon and its button, two text lines, the figure.
         */}
         <section>
-          <div className="mb-2 flex h-6 items-center justify-between gap-3">
+          <div className="mb-5 flex items-center justify-between gap-3 md:hidden">
             <Skeleton className="h-5 w-20 rounded-xs" />
-            <Skeleton className="h-4 w-16 rounded-xs" />
+            <div className="flex items-center gap-2">
+              <Skeleton className="size-10 rounded-full" />
+              <Skeleton className="size-10 rounded-full" />
+            </div>
           </div>
-          <div className="-mx-3 flex gap-3 overflow-hidden px-3 md:mx-0 md:grid md:grid-cols-3 md:px-0">
+          <div className="flex gap-3 overflow-hidden md:grid md:grid-cols-3">
             {Array.from({ length: 3 }).map((_, index) => (
               <div
                 key={`portfolio-for-you-${index}`}
-                className="flex h-[174px] w-[260px] shrink-0 flex-col rounded-radius-card bg-card p-4 md:w-auto md:min-w-0"
+                className="flex h-[174px] w-full shrink-0 flex-col rounded-radius-card bg-card p-4 md:w-auto md:min-w-0"
               >
                 <div className="flex items-center justify-between gap-3">
                   <Skeleton className="size-8 rounded-full" />
@@ -183,13 +186,19 @@ function PortfolioPageSkeleton() {
       {/* The rail (PortfolioRail), beside the chart from lg: Hot markets, then Activity, each a title over rows split
           by hairlines, with no card (V27). */}
       <aside className="min-w-0 space-y-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        {/* Hot markets: on phones the title with its two arrows and one row at a time, as the card draws them; from md
+            the title alone over its four rows. */}
         <div>
-          <div className="flex h-10 items-center px-3">
+          <div className="flex h-10 items-center justify-between gap-2 px-3 max-md:mb-5">
             <Skeleton className="h-5 w-28 rounded-xs" />
+            <div className="flex items-center gap-2 md:hidden">
+              <Skeleton className="size-10 rounded-full" />
+              <Skeleton className="size-10 rounded-full" />
+            </div>
           </div>
-          <div className="divide-y divide-border">
+          <div className="flex gap-3 overflow-hidden md:block md:divide-y md:divide-border">
             {Array.from({ length: 4 }).map((_, index) => (
-              <div key={`portfolio-market-${index}`} className="flex h-[72px] items-center gap-3 px-3">
+              <div key={`portfolio-market-${index}`} className="flex h-[72px] w-full shrink-0 items-center gap-3 px-3">
                 <Skeleton className="size-9 shrink-0 rounded-full" />
                 <Skeleton className="h-4 flex-1 rounded-xs" />
                 <Skeleton className="h-7 w-16 shrink-0 rounded-xs" />
@@ -257,8 +266,8 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     heroBottom: "mb-12",
     ranges: EVERY_RANGE,
     twoPartTitle: false,
-    // Price, Available Liquidity, Supply APY and Deposit capacity.
-    statistics: { count: 4, titleClassName: KEY_STATISTICS_TITLE },
+    // Price, Available Liquidity, Supply APY (its green premium line under it) and Deposit capacity.
+    statistics: { count: 4, titleClassName: KEY_STATISTICS_TITLE, premiumAt: 2 },
     stickySidebar: true,
   },
   pool: {
@@ -285,8 +294,8 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     heroBottom: "mb-12",
     ranges: DAILY_RANGES,
     twoPartTitle: false,
-    // Available Liquidity, Borrow APR and Borrow capacity.
-    statistics: { count: 3, titleClassName: KEY_STATISTICS_TITLE },
+    // Available Liquidity, Borrow APY (its green premium line under it) and Borrow capacity.
+    statistics: { count: 3, titleClassName: KEY_STATISTICS_TITLE, premiumAt: 1 },
     stickySidebar: true,
   },
   loop: {
@@ -299,9 +308,9 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     heroBottom: "mb-12",
     ranges: DAILY_RANGES,
     twoPartTitle: true,
-    // About right under the chart, then Key Statistics (L10): four top figures, then the card's Fees, Collateral pool
-    // and Debt asset groups.
-    statistics: { count: 4, titleClassName: KEY_STATISTICS_TITLE, cardGroups: [3, 3, 3] },
+    // About right under the chart, then Key Statistics (L10): four top figures, then the card's Fees and Collateral
+    // pool groups (the debt has its own section under it since 22 Dec).
+    statistics: { count: 4, titleClassName: KEY_STATISTICS_TITLE, cardGroups: [3, 3] },
     stickySidebar: true,
   },
 }
@@ -420,8 +429,10 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
   const networkMode = useNetworkMode()
   const spec = DETAIL_SHELLS[product]
   const shortLabelClassName = product === "asset" ? ASSET_SHORT_LABEL_CLASS : undefined
-  // The page's three round links as empty slots of their size, in the identity row on desktop as the page draws them.
-  const links = <HeroLinks links={shellLearnLinks(product, hero, isTestnetMode(networkMode))} />
+  // The page's round links as empty slots of their size, in the identity row on desktop as the page draws them.
+  const testnet = isTestnetMode(networkMode)
+  // Before the venue is known: a testnet pool page draws two links (X, DeFiLlama; no DEX page), every other page three.
+  const links = <HeroLinks links={shellLearnLinks(product, hero, testnet)} slots={product === "pool" && testnet ? 2 : 3} />
   const subtitle = !spec.subtitle ? null : hero ? (
     hero.subtitle ? (
       <span className={HERO_SUBTITLE_CLASS}>{hero.subtitle}</span>
@@ -464,8 +475,9 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
                   </h1>
                 ) : (
                   // Not an h1: a first visit's HTML holds this shell beside the page that replaces it, and an empty
-                  // title bar is no heading. Same box, so nothing moves when the page's h1 takes its place.
-                  <div className={HERO_TITLE_CLASS} data-shell-title>
+                  // title bar is no heading. Same box, so nothing moves when the page's h1 takes its place: the h1's
+                  // 8px bottom margin (globals.css gives every heading mb-2) is added here too.
+                  <div className={cn(HERO_TITLE_CLASS, "mb-2")} data-shell-title>
                     <LineBar className="h-6 w-48" />
                   </div>
                 )
@@ -502,7 +514,9 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
                     ? ["Borrowed", "Draw cap", "Utilization"]
                     : product === "loop"
                       ? ["Deposited", "Borrowed", "Draw cap", "Utilization"]
-                      : undefined
+                      : product === "pool"
+                        ? ["Pledged", "Borrowed", "Utilization"]
+                        : undefined
                 }
                 figure={
                   hero && (hero.figureUsd !== undefined || hero.figure) ? (
@@ -519,6 +533,7 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
           </HeroSection>
           <DetailAboutPlaceholder
             statistics={spec.statistics}
+            wideLines={product === "pool" || product === "loop" ? 6 : 5}
             title={
               hero
                 ? t("About {name}").replace("{name}", spec.twoPartTitle ? hero.title.split(" · ")[0]! : hero.title)

@@ -4,9 +4,19 @@ import { ArrowUp, CalendarClock, Mic, Plus, Search } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Composer, ComposerBar } from "@/components/elements/composer"
 import { Skeleton } from "@/components/ui/skeleton"
-import { askAIGreetingLines, formatAskAIGreeting } from "@/app/lib/ask-ai/greeting"
+import {
+  ASK_AI_GREETING_COUNT,
+  ASK_AI_GREETING_PICK_KEY,
+  askAIAnytimeGreetingLines,
+  askAIGreetingLines,
+  askAIGreetingPick,
+  formatAskAIGreeting,
+} from "@/app/lib/ask-ai/greeting"
+import { cn } from "@/lib/utils"
 import { AskAIBetaNote } from "./ask-ai-quota-card"
-import { ASK_AI_MAIN_CLASS } from "./ask-ai-frame"
+import { ASK_AI_GREETING_CLASS, ASK_AI_MAIN_CLASS, ASK_AI_WELCOME_CLASS } from "./ask-ai-frame"
+import { AskAIRail, AskAISidebarGlyph } from "./ask-ai-rail"
+import { AskAIStarterRows } from "./ask-ai-starter-rows"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
 
@@ -80,11 +90,14 @@ function readResuming(): boolean {
   }
 }
 
-// Runs as the HTML is read, before the first paint: the greeting the visitor's own clock gives (greeting.ts's lines),
-// in the page's language.
-const greetingScript = (lines: readonly string[]) => {
-  const [morning, afternoon, evening, late] = lines.map((line) => JSON.stringify(line).replace(/</g, "\\u003c"))
-  return `(function(){var s=document.currentScript,h=s&&s.previousElementSibling;if(!h||h.textContent)return;var n=new Date().getHours();h.textContent=n>=5&&n<12?${morning}:n>=12&&n<17?${afternoon}:n>=17&&n<22?${evening}:${late}})()`
+// Runs as the HTML is read, before the first paint: this visit's greeting (greeting.ts), in the page's language. It
+// picks one line, by the visitor's own clock when it is the time-of-day line, and leaves the pick on `window` for the
+// page, which then says the same words (`askAIGreetingPick`).
+const greetingScript = (dayLines: readonly string[], anytime: readonly string[]) => {
+  const quote = (line: string) => JSON.stringify(line).replace(/</g, "\\u003c")
+  const [morning, afternoon, evening, late] = dayLines.map(quote)
+  const key = JSON.stringify(ASK_AI_GREETING_PICK_KEY)
+  return `(function(){var s=document.currentScript,h=s&&s.previousElementSibling;if(!h||h.textContent)return;var w=window,i=w[${key}],c=${ASK_AI_GREETING_COUNT};if(typeof i!=="number"||i<0||i>=c||i%1){i=Math.floor(Math.random()*c);w[${key}]=i}var a=[${anytime.map(quote).join(",")}],n=new Date().getHours();h.textContent=i>0?a[i-1]:n>=5&&n<12?${morning}:n>=12&&n<17?${afternoon}:n>=17&&n<22?${evening}:${late}})()`
 }
 
 // The first load draws the empty view itself (greeting, composer, starter chips), not a skeleton of it, so opening Ask
@@ -99,7 +112,7 @@ export function AskAILoadingBody() {
   // the copies after it (the page draws this view up to five times as it boots) start from the device at once, so
   // none of them blinks an empty heading or moves the box.
   const [greetingAt, setGreetingAt] = useState<Date | null>(() => (loadingViewReady ? new Date() : null))
-  const greeting = greetingAt ? formatAskAIGreeting(null, greetingAt, { guest: true, t }) : ""
+  const greeting = greetingAt ? formatAskAIGreeting(null, greetingAt, { guest: true, t, pick: askAIGreetingPick() }) : ""
   const [resuming, setResuming] = useState(() => (loadingViewReady ? readResuming() : false))
   // A wait past SLOW_LOAD_MS (A8, 22 Dec: a guest's session and chat list took 17-45 s on Sepolia, behind a box that
   // could not be typed in and said nothing) says so in the box itself, so nothing on the page moves.
@@ -143,13 +156,18 @@ export function AskAILoadingBody() {
           <AskAIBetaNote className="" />
         </div>
       </aside>
+      {/* The live list's rail of icons (ask-ai-rail), where the list starts closed: 768 to 1439px. */}
+      <AskAIRail
+        className="min-[1440px]:hidden"
+        onSearch={() => (earlyClick = "search")}
+        onCheckins={() => (earlyClick = "checkins")}
+      />
       <section className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-background">
         {/* The live page's top row exactly (ask-ai-thread: h-12, px-3 sm:px-4), so nothing under it moves on the swap. */}
         <div className="flex h-12 shrink-0 items-center gap-2 px-3 sm:px-4">
-          <span aria-hidden className="inline-flex size-8 items-center justify-center text-muted-foreground">
-            <span className="relative block h-4 w-[18px] rounded-[3px] border border-current">
-              <span className="absolute bottom-0 left-[5px] top-0 border-l border-current" />
-            </span>
+          {/* The list toggle: the rail's from 768px, the row's again from 1440px, where the list starts open. */}
+          <span aria-hidden className="inline-flex size-8 shrink-0 items-center justify-center text-muted-foreground md:max-[1439px]:hidden">
+            <AskAISidebarGlyph />
           </span>
           {/* The right panel's toggle (ask-ai-thread), from 1024px. */}
           <span aria-hidden className="ml-auto inline-flex size-8 items-center justify-center text-muted-foreground max-lg:hidden">
@@ -159,63 +177,68 @@ export function AskAILoadingBody() {
           </span>
         </div>
         <div className="flex min-h-0 flex-1 flex-col [--thread-max-width:48rem]">
-          <div
-            className={`mx-auto flex w-full max-w-[48rem] flex-1 flex-col px-4 pt-4 ${resuming ? "" : "justify-center"}`}
-          >
+          {/* The live page's new chat (ask-ai-thread `welcome`): the same blocks, so it takes over without a move. */}
+          <div className={cn("mx-auto flex w-full max-w-[48rem] flex-1 flex-col px-4", resuming ? "pt-4" : "md:pb-12")}>
             {resuming ? (
               <AskAIThreadSkeleton />
             ) : (
-              <div data-testid="ask-ai-loading-welcome" className="mb-6 flex flex-col items-center px-4 text-center">
-                <h1 suppressHydrationWarning className="min-h-[30px] text-[24px] font-normal leading-[30px] tracking-[-0.02em]">
-                  {greeting}
-                </h1>
-                {/* Only in the server's HTML and the render that hydrates it: a script React creates on the client never
-                    runs and logs "Encountered a script tag" (22 Dec), and those copies have the greeting already. */}
-                {hydrated ? null : <script dangerouslySetInnerHTML={{ __html: greetingScript(askAIGreetingLines(t)) }} />}
-              </div>
+              <>
+                <div aria-hidden className="hidden flex-1 md:block" />
+                <div data-testid="ask-ai-loading-welcome" className={ASK_AI_WELCOME_CLASS}>
+                  <h1 suppressHydrationWarning className={cn("min-h-[30px] md:min-h-[34px]", ASK_AI_GREETING_CLASS)}>
+                    {greeting}
+                  </h1>
+                  {/* Only in the server's HTML and the render that hydrates it: a script React creates on the client never
+                      runs and logs "Encountered a script tag" (22 Dec), and those copies have the greeting already. */}
+                  {hydrated ? null : (
+                    <script dangerouslySetInnerHTML={{ __html: greetingScript(askAIGreetingLines(t), askAIAnytimeGreetingLines(t)) }} />
+                  )}
+                </div>
+                <AskAIStarterRows className="md:hidden" />
+              </>
             )}
-            <div className={`flex flex-col gap-4 bg-background pb-4 md:pb-6 ${resuming ? "mt-auto" : ""}`}>
-             <div>
-              <Composer className="max-w-none">
-                {/* A chat being reopened has messages, so its input is the live page's thin line. */}
-                <ComposerBar className={`relative bg-card ${resuming ? "py-1.5" : ""}`}>
-                  <textarea
-                    disabled
-                    rows={1}
-                    aria-label={t("Ask Avana a question")}
-                    // The live placeholder always sizes the box, also while "Connecting…" shows over it: a shorter
-                    // placeholder fits one line on a phone and the box grew 12px when the page swapped in.
-                    placeholder={resuming ? t("Ask Avana a question") : t("Ask Avana about markets, your positions, or how it works…")}
-                    data-testid="ask-ai-loading-input"
-                    // Sized as the live composer (ask-ai-thread): content-sized, so a placeholder that wraps on a
-                    // phone makes both boxes 96px and the greeting above them does not move when the page swaps in.
-                    className={`${resuming ? "h-9 min-h-9 overflow-hidden whitespace-nowrap py-1.5 pl-11 pr-24" : "max-h-48 min-h-[5.25rem] [field-sizing:content] px-2.5 pb-11 pt-1"} w-full resize-none bg-transparent text-base leading-6 outline-none ${slow ? "placeholder:text-transparent" : "placeholder:text-muted-foreground/60"}`}
-                  />
-                  {slow ? (
-                    <span
-                      data-testid="ask-ai-loading-connecting"
-                      className={`pointer-events-none absolute text-base leading-6 text-muted-foreground/60 ${resuming ? "left-[3.4rem] top-1/2 -translate-y-1/2" : "left-2.5 top-2.5 px-2.5 pt-1"}`}
-                    >
-                      {t("Connecting…")}
+            <div className={cn("flex flex-col gap-4 bg-background pb-4", resuming ? "mt-auto md:pb-6" : "md:pb-0")}>
+              <div className="relative">
+                <Composer className="max-w-none">
+                  {/* One line either way: a reopened chat's thin input, or a new chat's (ask-ai-thread `thin`, `line`). */}
+                  <ComposerBar className="relative bg-card py-1.5">
+                    <textarea
+                      disabled
+                      rows={1}
+                      aria-label={t("Ask Avana a question")}
+                      placeholder={resuming ? t("Ask Avana a question") : t("Ask Avana")}
+                      data-testid="ask-ai-loading-input"
+                      className={cn(
+                        "h-9 min-h-9 w-full resize-none overflow-hidden whitespace-nowrap bg-transparent py-1.5 pl-11 pr-24 text-base leading-6 outline-none",
+                        slow ? "placeholder:text-transparent" : "placeholder:text-muted-foreground/60",
+                      )}
+                    />
+                    {slow ? (
+                      <span
+                        data-testid="ask-ai-loading-connecting"
+                        className="pointer-events-none absolute left-[3.4rem] top-1/2 -translate-y-1/2 text-base leading-6 text-muted-foreground/60"
+                      >
+                        {t("Connecting…")}
+                      </span>
+                    ) : null}
+                    <span className="pointer-events-none absolute left-2.5 top-1/2 inline-flex size-9 -translate-y-1/2 items-center justify-center text-muted-foreground">
+                      <Plus className="size-[18px]" aria-hidden />
                     </span>
-                  ) : null}
-                  <span className={`pointer-events-none absolute left-2.5 inline-flex size-9 items-center justify-center text-muted-foreground ${resuming ? "top-1/2 -translate-y-1/2" : "bottom-2.5"}`}>
-                    <Plus className="size-[18px]" aria-hidden />
-                  </span>
-                  <div className={`pointer-events-none absolute right-2.5 flex items-center gap-1.5 ${resuming ? "top-1/2 -translate-y-1/2" : "bottom-2.5"}`}>
-                    <span className="inline-flex size-9 items-center justify-center text-muted-foreground">
-                      <Mic className="size-[18px]" aria-hidden />
-                    </span>
-                    <span className="inline-flex size-9 items-center justify-center rounded-full bg-foreground/15 text-foreground/40">
-                      <ArrowUp className="size-[18px]" aria-hidden />
-                    </span>
-                  </div>
-                </ComposerBar>
-              </Composer>
-              {/* The live status row's height (AskAIStatusRow), so the input does not move when the page swaps in. */}
-              <div aria-hidden className="mt-2 h-4" />
-             </div>
+                    <div className="pointer-events-none absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
+                      <span className="inline-flex size-9 items-center justify-center text-muted-foreground">
+                        <Mic className="size-[18px]" aria-hidden />
+                      </span>
+                      <span className="inline-flex size-9 items-center justify-center rounded-full bg-foreground/15 text-foreground/40">
+                        <ArrowUp className="size-[18px]" aria-hidden />
+                      </span>
+                    </div>
+                  </ComposerBar>
+                </Composer>
+                {/* The live status row's height (AskAIStatusRow); a new chat's hangs under the input from 768px. */}
+                <div aria-hidden className={cn("mt-2 h-4", resuming ? "" : "md:absolute md:inset-x-0 md:top-full")} />
+              </div>
             </div>
+            {resuming ? null : <div aria-hidden className="hidden flex-1 md:block" />}
           </div>
         </div>
       </section>

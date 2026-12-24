@@ -33,6 +33,8 @@ const withBundleAnalyzer = bundleAnalyzer({ enabled: process.env.ANALYZE === "1"
 // drop `script-src 'unsafe-inline'` in production. The remaining static security headers stay here.
 export const IMMUTABLE_CACHE_HEADER = { key: "Cache-Control", value: "public, max-age=31536000, immutable" }
 export const IMMUTABLE_ICON_SOURCES = ["/asset-icons/:path*", "/stock-Icons/:path*"]
+export const SHELL_ASSET_CACHE_HEADER = { key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }
+export const SHELL_ASSET_SOURCES = ["/manifest.webmanifest", "/favicon.svg"]
 
 const securityHeaders = [
   {
@@ -95,9 +97,11 @@ const nextConfig = {
     // insights would flag each `connection()` on a client navigation. Validate only segments that export `instant`.
     // Development only; the build is unaffected.
     instantInsights: { validationLevel: "manual-warning" },
-    // Reuse a visited page for 30s on a client navigation instead of a fresh server render (the default is 0s).
-    // Markets and positions stay live: the page's Convex subscriptions update it right after.
-    staleTimes: { dynamic: 30 },
+    // Reuse a visited page for 5 minutes on a client navigation instead of a fresh server render (the default is 0s;
+    // at 30s a page visited a minute ago waited ~250ms for the server again). Markets and positions stay live: the
+    // page's Convex subscriptions update it right after. No server render reads the wallet session; the network
+    // switch, the one cookie it does read, clears this cache with router.refresh().
+    staleTimes: { dynamic: 300 },
     // NOT inlining CSS: with `inlineCss: true` the ~127KB global stylesheet was embedded
     // three times in every HTML document (once as <style>, twice inside the RSC payload),
     // turning a ~20KB page into a 450KB one that the browser must download and parse before
@@ -177,6 +181,9 @@ const nextConfig = {
       // Token icons never change in place: a changed icon bumps LOCAL_ICON_VERSION (its `?v=` query),
       // so browsers and the CDN keep them for a year without revalidating.
       ...IMMUTABLE_ICON_SOURCES.map((source) => ({ source, headers: [IMMUTABLE_CACHE_HEADER] })),
+      // The web manifest and favicon change rarely: a day in the browser, so no page asks for them again (a 304
+      // round trip on every load before).
+      ...SHELL_ASSET_SOURCES.map((source) => ({ source, headers: [SHELL_ASSET_CACHE_HEADER] })),
     ]
   },
   distDir: process.env.AVANA_NEXT_DIST_DIR || ".next",

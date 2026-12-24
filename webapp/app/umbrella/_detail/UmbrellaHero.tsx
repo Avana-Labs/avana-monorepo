@@ -7,13 +7,14 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { useTransactAccess } from "@/app/lib/transact-access"
 import {
-  HERO_FIGURE_CLASS,
-  HERO_LABEL_CLASS,
   PAGE_TITLE_CLASS,
+  STAT_CARD_CLASS,
   STAT_LABEL_CLASS,
   STAT_VALUE_CLASS,
 } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
+import { PhoneHeroStats } from "@/app/components/phone-hero-stats"
+import { IdentityNetworkChip } from "@/app/components/hero-contract-line"
 import { cooldownStatus, withdrawableAssets } from "./cooldown"
 import { formatPct, formatUsd } from "./format"
 
@@ -27,11 +28,11 @@ type Tile = { label: string; hint: string; value: string }
 const STAT_BAR_CLASS = "h-5 w-20 align-bottom"
 
 /**
- * U4: from sm, the four stats in one row at one size, thin vertical lines between them. A phone shows them as the large
- * figure and rows instead (C27).
+ * U4: from sm, the four stats in one row at one size, thin vertical lines between them. A phone shows three of them in
+ * one row instead (PhoneHeroStats).
  */
 const STAT_GRID_CLASS = "grid grid-cols-4"
-const STAT_CELL_CLASS = "min-w-0 border-border px-4 first:pl-0 last:pr-0 [&:nth-child(n+2)]:border-l"
+const STAT_CELL_CLASS = "min-w-0 border-border px-3 xl:px-4 first:pl-0 last:pr-0 [&:nth-child(n+2)]:border-l"
 
 /** The sandbox portfolio summary, valued from the wallet's on-chain stake. */
 export function UmbrellaHero() {
@@ -125,24 +126,25 @@ export function UmbrellaHero() {
         <FitFigure value={showDollarAmounts ? tile.value : "••••"} />
       </span>
     )
-  const label = (tile: Tile, className: string) => (
-    <span className={cn("flex items-center gap-1", className)}>
-      <span>{t(tile.label)}</span>
-      <ActionMetricHelp text={t(tile.hint)} topic={t(tile.label)} />
-    </span>
-  )
-  const [netValue, apr, ...rows] = stats
+  const [netValue, , ...rows] = stats
 
   return (
     <div>
       {/* As tall as the action card's tab row beside it, so the two rows share one line. */}
-      <div className="mb-3 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
+      {/* A phone has no action card beside it: the title sits at the top, 16px over the figures, as Earn's does. */}
+      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 lg:mb-3 lg:min-h-9">
         {/* DS1: the page's title at Rewards' size; the Learn section below explains how Umbrella works. */}
         <h1 className={PAGE_TITLE_CLASS}>Umbrella</h1>
+        {/* The network chip every detail page carries, from sm up only (a phone's header strip names the network). Its
+            8px under-margin matches the title's, so the two share one centre line. */}
+        <span className="mb-2 flex max-sm:hidden">
+          <IdentityNetworkChip chainLabel="Ethereum" />
+        </span>
       </div>
-      {/* C27 (Josue, 7 Dec 2026): on a phone no grey card; Portfolio's pattern instead (the large figure, then rows). */}
+      {/* The grey card at every width: on a phone it holds the three figures, as Rewards' Redeemable AVA card does
+          (Josue, 23 Dec 2026; C27 had left the phone without one). */}
       <section
-        className="relative sm:rounded-radius-md sm:bg-card sm:px-5 sm:py-5 sm:dark:bg-white/[0.04]"
+        className={cn(STAT_CARD_CLASS, "relative sm:px-5 sm:py-5")}
         aria-label={t("Umbrella portfolio summary")}
         aria-busy={(!guest && loading) || undefined}
       >
@@ -153,24 +155,18 @@ export function UmbrellaHero() {
           </p>
         ) : (
           <>
-            {/* A phone: Net value as the page's large figure, the weighted APR in brand under it, then In cooldown and
-                Ready to unstake as label and value rows. */}
-            <div className="sm:hidden" data-testid="umbrella-hero-phone">
-              {label(netValue!, HERO_LABEL_CLASS)}
-              <div className="mt-1">{figure(netValue!, HERO_FIGURE_CLASS)}</div>
-              <div className="mt-1 flex items-center gap-1.5 text-[14px]">
-                {figure(apr!, "text-[14px]", "text-brand")}
-                {label(apr!, "text-muted-foreground")}
-              </div>
-              <dl className="mt-4 grid gap-3 border-t border-border pt-4">
-                {rows.map((row) => (
-                  <div key={row.label} className="flex items-center justify-between gap-3 text-[15px]">
-                    <dt>{label(row, "text-muted-foreground")}</dt>
-                    <dd className="min-w-0 text-right">{figure(row, "text-[15px] tabular-nums")}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
+            {/* A phone: Net value, In cooldown and Ready to unstake on one line under short labels, as the Earn, Borrow
+                and Loop heroes (Josue, 23 Dec 2026); each position's card below has its reward APY. */}
+            <PhoneHeroStats
+              testId="umbrella-hero-phone"
+              className="relative sm:hidden"
+              card={false}
+              stats={[
+                { label: t("Net value"), value: figure(netValue!) },
+                { label: t("Cooldown"), value: figure(rows[0]!) },
+                { label: t("Ready"), value: figure(rows[1]!) },
+              ]}
+            />
             <div className={cn("relative max-sm:hidden", STAT_GRID_CLASS)} data-testid="umbrella-hero-stats">
               {stats.map((item) => (
                 <div key={item.label} className={STAT_CELL_CLASS}>
