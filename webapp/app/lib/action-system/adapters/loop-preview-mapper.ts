@@ -13,7 +13,7 @@ import {
 } from "@/app/lib/action-system/formatters"
 import { feeUsdLabel, walletFlowUi } from "@/app/lib/action-system/wallet-flow"
 import { A_CENT, DUST_AMOUNT } from "@/app/lib/action-system/adapters/lend-preview-mapper"
-import { LP_VALUE_FEE_ASSETS, lpValueFeeToken } from "@/app/lib/fees/front-end-fee"
+import { feeTokenInOrder, LP_VALUE_FEE_ASSETS } from "@/app/lib/fees/front-end-fee"
 import type { LpFeeHoldings } from "@/app/lib/action-system/adapters/borrow-preview-mapper"
 import { HEALTH_BANDS } from "@/app/lib/health/health-factor-bands"
 import { riskPremiumLabel } from "@/app/lib/borrow-market-rows"
@@ -129,9 +129,9 @@ function loopFlow(preview: LoopTransactionPreview, pairLabel: string) {
 
 /**
  * A Sandbox loop's fee in the token the ledger takes it in (`chargeMultiplyFee`): the collateral token when the wallet
- * holds enough of it once the action's own transfers are done, else the first stablecoin it holds enough of. A
- * deleverage named 48.61 CRV and took 6.50 USDC. Unknown holdings leave the quote as it is; with neither token, the
- * fee reads in dollars.
+ * holds enough of it once the action's own transfers are done, else the first stablecoin it holds enough of, else its
+ * largest other token. A deleverage named 48.61 CRV and took 6.50 USDC. Unknown holdings leave the quote as it is; with
+ * no token that covers it, the fee reads in dollars.
  */
 export function withChargedFeeToken(
   preview: LoopTransactionPreview,
@@ -151,12 +151,13 @@ export function withChargedFeeToken(
     sum(preview.sends) +
     sum(preview.receives)
   if (held + 1e-12 >= fee.amount) return preview
-  for (const asset of LP_VALUE_FEE_ASSETS) {
-    if (asset.toUpperCase() === symbol) continue
-    const token = lpValueFeeToken(holdings, fee.usd, [asset.toUpperCase()])
-    if (token) return { ...preview, fees: [token] }
-  }
-  return { ...preview, fees: undefined }
+  // The collateral token is spent: weighed again before the action's own transfers, a Max loop read "You sent
+  // 26,560.62 USDC" from a wallet that held 26,410.93, while the fee left in USDT.
+  const others = holdings.filter(
+    (row) => (row.assetId ?? "").toUpperCase() !== symbol && (row.symbol ?? "").toUpperCase() !== symbol,
+  )
+  const token = feeTokenInOrder(others, fee.usd, LP_VALUE_FEE_ASSETS.map((asset) => asset.toUpperCase()))
+  return { ...preview, fees: token ? [token] : undefined }
 }
 
 const leverageLabel = (value: number) => formatMultiple(value)

@@ -68,6 +68,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import {
   parseSandboxAdding,
+  sandboxLoopMaxUsd,
   sandboxAddingPosition,
   sandboxOpeningPosition,
 } from "@/app/lib/sandbox-mode/loop-opening"
@@ -484,8 +485,17 @@ export function LoopActionPageClient({
   const { walletId } = useAvanaIdentity()
   const feeBalances = useConvexProductWalletBalances(sandbox ? walletId : null)
   const feeHoldings = useMemo(
-    () => (sandbox ? (feeBalances?.filter((row) => row.sourceType === "wallet") ?? null) : null),
-    [feeBalances, sandbox],
+    () =>
+      sandbox
+        ? (feeBalances
+            ?.filter((row) => row.sourceType === "wallet")
+            // At today's price, as the ledger weighs them: a stored row's value is what the token cost.
+            .map((row) => {
+              const price = priceFor(row.assetId)
+              return price ? { ...row, valueUsd: row.amount * price } : row
+            }) ?? null)
+        : null,
+    [feeBalances, priceFor, sandbox],
   )
   const mapQuote = useCallback(
     (quoted: LoopTransactionPreview, target: number) => {
@@ -1396,7 +1406,9 @@ export function LoopActionPageClient({
             takesAmount && openBudgetUsd > 0
               ? () => {
                   setHasUserInput(true)
-                  setOpenAmount(maxFillAmount(openBudgetUsd, 2))
+                  setOpenAmount(
+                    maxFillAmount(sandboxLoopMaxUsd(openBudgetUsd, Number(leverage), adding ? realPosition : null), 2),
+                  )
                 }
               : undefined
           }

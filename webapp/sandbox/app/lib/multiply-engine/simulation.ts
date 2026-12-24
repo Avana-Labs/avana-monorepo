@@ -89,6 +89,8 @@ export function simulateMultiply(params: {
   collateralPriceOverrideUsd?: number
   /** True when the collateral oracle price is stale/unavailable — blocks the leverage open. */
   collateralPriceStale?: boolean
+  /** Debt already on `collateralAmount`, when an open position is taken to the target (`simulateReleverage`). */
+  carriedDebtUsd?: number
 }): MultiplySimulation {
   const {
     market,
@@ -111,12 +113,13 @@ export function simulateMultiply(params: {
   const repricedExisting = existingPosition
     ? revalueMultiplyPosition(existingPosition, market, collateralPriceUsd)
     : null
+  const carriedDebtUsd = Math.max(0, params.carriedDebtUsd ?? 0)
   const initialCollateralValueUsd = collateralAmount * collateralPriceUsd
   const priceImpactPct = calculatePriceImpact({
     baseImpact: DEFAULT_BASE_IMPACT,
     multiplier: selectedMultiplier,
     availableLiquidityUsd: market.economics.availableLiquidityUsd,
-    collateralValueUsd: initialCollateralValueUsd,
+    collateralValueUsd: Math.max(0, initialCollateralValueUsd - carriedDebtUsd),
   })
 
   const theoreticalMaxMultiplier = calculateTheoreticalMaxMultiplier(market.risk.maxLtv)
@@ -133,6 +136,7 @@ export function simulateMultiply(params: {
     targetMultiplier: selectedMultiplier,
     maxLtv: market.risk.maxLtv,
     swapEfficiency,
+    initialDebtUsd: carriedDebtUsd,
   })
 
   const newCollateralValueUsd = loop.collateralUsd
@@ -239,9 +243,10 @@ export function simulateMultiply(params: {
 }
 
 /**
- * Raise an open position's multiplier on its own equity: the equity (in collateral tokens) is looped
- * afresh to the target and replaces the position, so nothing new is deposited. The target must be
- * above the position's current multiplier; every other check is the multiply simulation's own.
+ * Raise an open position's multiplier on its own equity: it keeps its collateral and debt and borrows on from there to
+ * the target, so only the newly borrowed amount is swapped and pays the swap cost (looped afresh, a $1,000 top-up of a
+ * $13,414 debt paid it on all $16,013). The target must be above the position's current multiplier; every other check
+ * is the multiply simulation's own.
  */
 export function simulateReleverage(params: {
   market: MultiplyMarketRecord
@@ -250,8 +255,7 @@ export function simulateReleverage(params: {
   collateralPriceOverrideUsd?: number
   collateralPriceStale?: boolean
   /**
-   * Collateral tokens the wallet adds to the position first: the position is rebuilt at `selectedMultiplier` on its
-   * equity plus this. Any target that does not shrink the position's collateral is allowed, so a top-up can keep the
+   * Collateral tokens the wallet adds to the position first: it is then taken to `selectedMultiplier` from there. Any target that does not shrink the position's collateral is allowed, so a top-up can keep the
    * current leverage.
    */
   addCollateralAmount?: number
@@ -266,10 +270,10 @@ export function simulateReleverage(params: {
     params.addCollateralAmount != null && Number.isFinite(params.addCollateralAmount) && params.addCollateralAmount > 0
       ? params.addCollateralAmount
       : 0
-  const equityUsd = Math.max(0, repriced.collateralValueUsd - repriced.debtValueUsd) + addAmount * collateralPriceUsd
   const simulation = simulateMultiply({
     market,
-    collateralAmount: equityUsd / collateralPriceUsd,
+    collateralAmount: repriced.collateralAmount + addAmount,
+    carriedDebtUsd: repriced.debtValueUsd,
     selectedMultiplier,
     collateralPriceOverrideUsd: collateralPriceUsd,
     collateralPriceStale,

@@ -206,7 +206,8 @@ export function ActionLeverageRuler({
         ) : null}
       </div>
 
-      <div className={cn("relative px-2", variant === "embedded" ? "mt-6" : "mt-7")}>
+      {/* Left to right in Arabic too, as the health bar: the thumb and the fill are placed from the left. */}
+      <div dir="ltr" className={cn("relative px-2", variant === "embedded" ? "mt-6" : "mt-7")}>
         {/* The track: the loading shell draws this same bar (SidebarShellLeverage); here it holds the segments. */}
         <div
           className="pointer-events-none absolute inset-x-2 top-1/2 z-0 h-1.5 -translate-y-1/2 rounded-full bg-border/70"
@@ -260,6 +261,7 @@ export function ActionLeverageRuler({
 
       {labels.length ? (
       <div
+        dir="ltr"
         className={cn("mt-3 grid px-1 font-data text-[12px] font-medium text-muted-foreground", pending && "invisible")}
         style={{ gridTemplateColumns: `repeat(${labels.length}, minmax(0, 1fr))` }}
         data-testid="action-leverage-ticks"
