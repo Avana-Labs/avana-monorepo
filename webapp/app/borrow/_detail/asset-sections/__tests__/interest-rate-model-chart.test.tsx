@@ -1,5 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
+import { CHART_DOT_GRID_CLASS } from "@/app/components/charts/dot-grid"
 import { buildBorrowInterestRateCurve } from "@/app/lib/borrow-detail/interest-rate-curve"
 import { InterestRateModelChart } from "../InterestRateModelChart"
 
@@ -38,5 +39,31 @@ describe("InterestRateModelChart labels", () => {
     const curve = buildBorrowInterestRateCurve(89, 4, irm)
     render(<InterestRateModelChart curve={curve} currentUtilization={89} probe={null} onProbeUtilization={() => {}} />)
     expect(chipRect("irm-chip-current").y).toBeGreaterThan(chipRect("irm-chip-optimal").y)
+  })
+})
+
+// Josue, 23 Dec 2026: the rate model's plot sits on the hero charts' dotted backdrop (CHART_DOT_GRID_CLASS), on its
+// own positioned box, so the dots fill the plot and never take a pointer from the crosshair.
+describe("InterestRateModelChart backdrop", () => {
+  it("draws the plot on the hero charts' dotted grid, dark dots in light mode and light ones in dark", () => {
+    const curve = buildBorrowInterestRateCurve(40, 2, irm)
+    render(<InterestRateModelChart curve={curve} currentUtilization={40} probe={null} onProbeUtilization={() => {}} />)
+    const plot = screen.getByTestId("interest-rate-model-chart").firstElementChild!
+    const classes = plot.className.split(/\s+/)
+    // The box the pointer moves over: the crosshair and the dots are on the same element.
+    expect(classes).toEqual(expect.arrayContaining(["relative", "cursor-crosshair"]))
+    expect(classes).toEqual(
+      expect.arrayContaining([
+        "before:pointer-events-none",
+        "before:absolute",
+        "before:inset-0",
+        "before:content-['']",
+        "before:[background-size:18px_18px]",
+        "before:bg-[radial-gradient(circle_at_1px_1px,rgba(0,0,0,0.12)_1px,transparent_0)]",
+        "dark:before:bg-[radial-gradient(circle_at_1px_1px,rgba(255,255,255,0.12)_1px,transparent_0)]",
+      ]),
+    )
+    // The same grid as the hero charts' (one constant), so the two never drift apart.
+    expect(classes).toEqual(expect.arrayContaining(CHART_DOT_GRID_CLASS.split(" ")))
   })
 })

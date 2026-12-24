@@ -180,6 +180,57 @@ describe("detail page frame", () => {
   })
 })
 
+// 24 Dec: at 1024×768 a Remove review in the sidebar ran 75px past the window, its button out of reach; the sidebar is
+// never taller than the screen under the sticky top and above the 48px footer bar, and never wider than its column.
+describe("detail sidebar at 1024px", () => {
+  const px = (value: string | undefined) => Number(/(\d+)px/.exec(value ?? "")?.[1] ?? Number.NaN)
+
+  it("fits the screen: its column and gap inside the page's width, its height under the sticky top and over the footer", () => {
+    const root = render(
+      <DetailPageFrame crumbLabel="Earn" crumbHref="/earn" name="Gho Token" identity={<div />} sidebar={<div />} stickySidebar>
+        <div />
+      </DetailPageFrame>,
+    ).container.firstElementChild!
+    const boxes = frameBoxes(root)
+    const [tag, sidebarClass] = boxes.sidebar
+    expect(tag).toBe("ASIDE")
+    const sidebar = sidebarClass!.split(" ")
+
+    // Width: the main column may shrink to nothing (minmax(0,1fr)), so a wide table never pushes the 360px sidebar
+    // off the right edge; at 1024 the container's 16px sides, the 80px gap and the sidebar leave the main 552px.
+    const columns = /lg:grid-cols-\[minmax\(0,1fr\)_(\d+)px\]/.exec(boxes.grid)
+    expect(columns, "the main column is minmax(0,1fr)").not.toBeNull()
+    const sidebarWidth = Number(columns![1])
+    const gap = Number(/lg:gap-x-(\d+)/.exec(boxes.grid)![1]) * 4
+    const sides = Number(/\bpx-(\d+)\b/.exec(boxes.container)![1]) * 4 * 2
+    expect(1024 - sides - gap - sidebarWidth).toBeGreaterThanOrEqual(480)
+    expect(boxes.content.split(" ")).toContain("min-w-0")
+    // The sidebar's own wrapper adds no width of its own.
+    expect(boxes.sidebarWrapper).toBe("")
+
+    // Height: pinned at its sticky top, never past the screen's bottom less the 48px footer bar; what is left scrolls
+    // inside it (the review folds to fit first).
+    const top = px(sidebar.find((name) => name.startsWith("lg:top-")))
+    const maxHeight = /^lg:max-h-\[calc\(100dvh-(\d+)px\)\]$/.exec(sidebar.find((name) => name.startsWith("lg:max-h-")) ?? "")
+    expect(maxHeight, "the sidebar has a screen-high cap").not.toBeNull()
+    expect(Number(maxHeight![1])).toBeGreaterThanOrEqual(top + 48)
+    expect(sidebar).toEqual(expect.arrayContaining(["lg:sticky", "lg:overflow-y-auto", "lg:overscroll-contain"]))
+    // At 1024×768 that is a box of at most 592px, its bottom 16px over the footer bar.
+    expect(768 - Number(maxHeight![1])).toBe(592)
+    expect(top + 768 - Number(maxHeight![1])).toBe(768 - 48 - 16)
+  })
+
+  it("keeps a short page's sidebar unpinned and uncapped", () => {
+    const root = render(
+      <DetailPageFrame crumbLabel="Earn" crumbHref="/earn" name="Gho Token" identity={<div />} sidebar={<div />} stickySidebar={false}>
+        <div />
+      </DetailPageFrame>,
+    ).container.firstElementChild!
+    const sidebar = frameBoxes(root).sidebar[1]!.split(" ")
+    expect(sidebar.some((name) => name.startsWith("lg:max-h-") || name === "lg:sticky")).toBe(false)
+  })
+})
+
 describe("detail round links on phones", () => {
   /** The shell's frame root for a detail path (the shell draws the page's frame, so the frame test covers the page). */
   const shellRoot = (path: string, testId: string) => {

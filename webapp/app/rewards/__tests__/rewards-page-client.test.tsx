@@ -161,6 +161,19 @@ describe("Rewards in Sandbox", () => {
     expect(container.textContent).not.toMatch(/Fees paid|Membership/)
   })
 
+  // Josue, 23 Dec 2026: the "100 AVA: 0.2 bps off the Avana fee for 30 days" line under Redeem AVA is gone; the
+  // Claimable card is its label, figure and button only.
+  it("has no redeem note under the Redeemable AVA card, on any tab", () => {
+    for (const tab of [undefined, "referral", "leaderboard"]) {
+      const { container, unmount } = renderPage(tab)
+      expect(container.textContent).not.toMatch(/bps off/i)
+      expect(container.textContent).not.toMatch(/\d AVA: /)
+      const card = screen.getByText("Redeemable AVA").parentElement!
+      expect(card.querySelector("p")).toBeNull()
+      unmount()
+    }
+  })
+
   // 23 Dec review: on a phone the card's button moves to the page's pinned bar (no buttons inside cards); from md the
   // Claimable card keeps it. One Redeem AVA shows at each width.
   it("has one Claim button per width: the Claimable card's from md, the pinned phone bar's below, both in brand style", () => {
