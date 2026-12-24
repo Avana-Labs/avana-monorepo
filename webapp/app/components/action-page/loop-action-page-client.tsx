@@ -542,17 +542,22 @@ export function LoopActionPageClient({
   }, [adding, expiredUi, kind, mapQuote, market, marketLabel, quote, sandbox, shownQuote, stage, t])
   // Every Loop review (Loop, Deleverage, Close) names its collateral as the configure card does: the LP pair, with
   // both tokens' icons, never one token or the debt.
+  // A Sandbox loop's collateral is its token, not an LP: its card names that token (QA #15, #50: Close read "LP $5.01").
+  const reviewedQuote = stage === "review" ? quote : shownQuote
+  const collateralToken = reviewedQuote?.tokenCollateral ? reviewedQuote.otherSymbol : null
   const previewUi = useMemo<LoopReviewUi | null>(
     () =>
       mappedPreviewUi && market && !mappedPreviewUi.leadsWithDebt
-        ? {
-            ...mappedPreviewUi,
-            assetLabel: market.pairLabel,
-            assetSymbol: market.token0.symbol,
-            borrowSymbol: market.token1.symbol,
-          }
+        ? collateralToken
+          ? { ...mappedPreviewUi, assetLabel: collateralToken, assetSymbol: collateralToken, borrowSymbol: undefined }
+          : {
+              ...mappedPreviewUi,
+              assetLabel: market.pairLabel,
+              assetSymbol: market.token0.symbol,
+              borrowSymbol: market.token1.symbol,
+            }
         : mappedPreviewUi,
-    [mappedPreviewUi, market],
+    [collateralToken, mappedPreviewUi, market],
   )
 
   const largePriceDifference = Boolean(quote?.trade && quote.trade.priceDifferencePct > LOOP_LARGE_PRICE_DIFFERENCE_PCT)
