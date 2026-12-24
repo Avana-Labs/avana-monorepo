@@ -6,6 +6,7 @@ import {
   grantLines,
   markEnterTestnetIntent,
   resetTestnetFundingForTests,
+  RETRY_WAITS_MS,
   resumeTestnetFunding,
   retryTestnetFunding,
   TESTNET_FUNDING_STORAGE_KEY,
@@ -22,6 +23,18 @@ const KEY = WALLET.toLowerCase()
 
 function faucet(status: number, body: unknown = { wallet: KEY, grants: [], failed: [] }) {
   return vi.fn(async () => new Response(JSON.stringify(body), { status }))
+}
+
+/** Runs a grant to its end, its own tries included, without waiting for them. */
+async function settled<T>(start: () => T): Promise<Awaited<T>> {
+  vi.useFakeTimers()
+  try {
+    const done = start()
+    await vi.runAllTimersAsync()
+    return await done
+  } finally {
+    vi.useRealTimers()
+  }
 }
 
 function saved() {
@@ -80,7 +93,7 @@ describe("testnet funding (Enter the testnet)", () => {
       if (init?.method === "POST") throw new TypeError("Failed to fetch")
       return new Response(JSON.stringify({ error: "not found" }), { status: 404 })
     })
-    expect(await fundTestnetWallet(WALLET, request as unknown as typeof fetch)).toEqual({
+    expect(await settled(() => fundTestnetWallet(WALLET, request as unknown as typeof fetch))).toEqual({
       status: "failed",
       wallet: KEY,
       reason: "The connection dropped before your test funds arrived.",
@@ -88,7 +101,7 @@ describe("testnet funding (Enter the testnet)", () => {
   })
 
   it("fails on 500 or a failed network, and Retry asks again", async () => {
-    expect(await fundTestnetWallet(WALLET, faucet(500, { wallet: KEY, grants: [], failed: ["ethereum"] }))).toEqual({
+    expect(await settled(() => fundTestnetWallet(WALLET, faucet(500, { wallet: KEY, grants: [], failed: ["ethereum"] })))).toEqual({
       status: "failed",
       wallet: KEY,
       reason: "Test funds could not be sent.",
@@ -100,7 +113,7 @@ describe("testnet funding (Enter the testnet)", () => {
     expect(saved()).toBeNull()
 
     resetTestnetFundingForTests()
-    expect(await fundTestnetWallet(WALLET, faucet(201, { wallet: KEY, grants: [], failed: ["ethereum"] }))).toEqual({
+    expect(await settled(() => fundTestnetWallet(WALLET, faucet(201, { wallet: KEY, grants: [], failed: ["ethereum"] })))).toEqual({
       status: "failed",
       wallet: KEY,
       reason: "Test funds could not be sent.",
@@ -111,7 +124,7 @@ describe("testnet funding (Enter the testnet)", () => {
     const request = vi.fn(async () => {
       throw new TypeError("Failed to fetch")
     })
-    expect(await fundTestnetWallet(WALLET, request)).toMatchObject({ status: "failed", wallet: KEY })
+    expect(await settled(() => fundTestnetWallet(WALLET, request))).toMatchObject({ status: "failed", wallet: KEY })
   })
 
   it("says so when this deployment has no faucet (404)", async () => {
@@ -130,31 +143,24 @@ describe("testnet funding (Enter the testnet)", () => {
     expect(request).toHaveBeenCalledTimes(1)
   })
 
-  it("resumes a grant a reload interrupted, and shows Retry for one that failed", async () => {
+  it("goes on with a grant a reload interrupted, and with one that had failed", async () => {
     localStorage.setItem(TESTNET_FUNDING_STORAGE_KEY, JSON.stringify({ wallet: KEY, status: "funding" }))
     const request = faucet(200)
     resumeTestnetFunding(WALLET, request)
     expect(request).toHaveBeenCalledTimes(1)
     await vi.waitFor(() => expect(testnetFundingState().status).toBe("funded"))
 
-    // A saved failure asks the faucet's record first: none (404) shows Retry, and no new grant is sent.
+    // One that had failed is asked again too: nobody has to press Retry for it.
     resetTestnetFundingForTests()
     localStorage.setItem(TESTNET_FUNDING_STORAGE_KEY, JSON.stringify({ wallet: KEY, status: "failed" }))
-    const none = faucet(404, { error: "not found" })
-    resumeTestnetFunding(WALLET, none)
-    await vi.waitFor(() => expect(testnetFundingState()).toEqual({ status: "failed", wallet: KEY }))
-    expect(none).toHaveBeenCalledTimes(1)
-    expect(none).toHaveBeenCalledWith("/api/faucet/grant?chain=ethereum", expect.objectContaining({ cache: "no-store" }))
-
-    // A saved failure whose grant the faucet recorded after all reads funded.
-    resetTestnetFundingForTests()
-    localStorage.setItem(TESTNET_FUNDING_STORAGE_KEY, JSON.stringify({ wallet: KEY, status: "failed" }))
-    resumeTestnetFunding(WALLET, faucet(200, { chain: "ethereum", wallet: KEY }))
+    const again = faucet(201)
+    resumeTestnetFunding(WALLET, again)
     await vi.waitFor(() => expect(testnetFundingState()).toEqual({ status: "funded", wallet: KEY }))
+    expect(again).toHaveBeenCalledTimes(1)
 
     // Another wallet's saved grant is not this one's.
     resetTestnetFundingForTests()
-    resumeTestnetFunding("0x0000000000000000000000000000000000000002", none)
+    resumeTestnetFunding("0x0000000000000000000000000000000000000002", again)
     expect(testnetFundingState()).toEqual({ status: "idle" })
   })
 
@@ -208,7 +214,7 @@ describe("the grant's lines", () => {
         { status: 200, body: { steps: steps(true) } },
       ),
     )
-    expect(await fundTestnetWallet(WALLET, first)).toEqual({ status: "failed", wallet: KEY, lines: [V2], partial: true })
+    expect(await settled(() => fundTestnetWallet(WALLET, first))).toEqual({ status: "failed", wallet: KEY, lines: [V2], partial: true })
     expect(grantLines().map((l) => [l.line, l.phase])).toEqual([["gas", "confirmed"], ["token USDC", "confirmed"], [V4, "confirmed"], [V2, "failed"]])
     expect(grantLines().at(-1)?.reason).toBe("The pool refused it")
 
@@ -222,18 +228,47 @@ describe("the grant's lines", () => {
 
   it("is not partial without gas or tokens, and never shows a raw error of an old record", async () => {
     const body = { steps: [{ step: "gas", detail: "429 https://node.example/key", failed: true }, { step: "token USDC", detail: "sent" }] }
-    expect(await fundTestnetWallet(WALLET, faucet(200, body))).toEqual({ status: "failed", wallet: KEY, lines: ["gas"] })
+    expect(await settled(() => fundTestnetWallet(WALLET, faucet(200, body)))).toEqual({ status: "failed", wallet: KEY, lines: ["gas"] })
     expect(grantLines()[0]).toMatchObject({ phase: "failed", reason: "Network is busy" })
   })
 
   it("names why a grant could not start, and asks a busy faucet again by itself", async () => {
-    vi.useFakeTimers()
     const busy = vi.fn(async () => new Response("{}", { status: 503 }))
-    const done = fundTestnetWallet(WALLET, busy)
-    await vi.advanceTimersByTimeAsync(60_000)
-    expect(await done).toMatchObject({ status: "failed", reason: "The faucet is busy with other wallets. Try again in a minute." })
-    expect(busy).toHaveBeenCalledTimes(4)
-    expect(await fundTestnetWallet(WALLET, faucet(401, {}))).toMatchObject({ reason: "Your sign-in expired.", signIn: true })
-    expect(await fundTestnetWallet(WALLET, faucet(500, { failedStep: "gas" }))).toMatchObject({ reason: "The test ETH could not be sent." })
+    expect(await settled(() => fundTestnetWallet(WALLET, busy))).toMatchObject({ status: "failed", reason: "The faucet is busy with other wallets. Try again in a minute." })
+    expect(busy).toHaveBeenCalledTimes(4 * (1 + RETRY_WAITS_MS.length))
+    // An expired sign-in needs the person: it is not asked again.
+    const expired = faucet(401, {})
+    expect(await fundTestnetWallet(WALLET, expired)).toMatchObject({ reason: "Your sign-in expired.", signIn: true })
+    expect(expired).toHaveBeenCalledTimes(1)
+    expect(await settled(() => fundTestnetWallet(WALLET, faucet(500, { failedStep: "gas" })))).toMatchObject({ reason: "The test ETH could not be sent." })
+  })
+
+  // Josue, 24 Dec 2026: what did not arrive is asked for again at once, in the background.
+  it("asks for a missing LP again by itself, and says meanwhile that the wallet can go in", async () => {
+    let release: (r: Response) => void = () => undefined
+    const request = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(stream([], { status: 200, body: { steps: steps(true) } }))
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => (release = resolve)))
+    const done = fundTestnetWallet(WALLET, request)
+    await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(2))
+    expect(testnetFundingState()).toEqual({ status: "funding", wallet: KEY, partial: true })
+    expect(grantLines().at(-1)).toEqual({ line: V2, phase: "queued" })
+    release(stream([], { status: 200, body: { steps: steps(false) } }))
+    expect(await done).toEqual({ status: "funded", wallet: KEY })
+    expect(request).toHaveBeenCalledTimes(2)
+  })
+
+  it("stops asking for a wallet once another one's grant took its place", async () => {
+    vi.useFakeTimers()
+    const failing = faucet(500, {})
+    const first = fundTestnetWallet(WALLET, failing)
+    await vi.advanceTimersByTimeAsync(100)
+    const asked = failing.mock.calls.length
+    const second = fundTestnetWallet("0x0000000000000000000000000000000000000002", faucet(201))
+    await vi.runAllTimersAsync()
+    await Promise.all([first, second])
+    expect(failing.mock.calls.length).toBeLessThanOrEqual(asked + 1)
+    expect(testnetFundingState()).toEqual({ status: "funded", wallet: "0x0000000000000000000000000000000000000002" })
   })
 })

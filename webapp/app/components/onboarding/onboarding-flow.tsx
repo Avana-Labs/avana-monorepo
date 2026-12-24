@@ -13,10 +13,10 @@ import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { consumeEnterTestnetIntent, markEnterTestnetIntent } from "@/app/lib/onboarding/enter-testnet-intent"
 import { gasAndTokensLanded, grantRows, holdsWholeGrant, missingRows } from "@/app/lib/onboarding/grant-progress"
 import { rememberLpGreeting, type LpGreeting } from "@/app/lib/onboarding/last-lp-line"
-import { fundTestnetWallet, useGrantLines, type TestnetFunding } from "@/app/lib/onboarding/testnet-funding"
+import { fundTestnetWallet, useGrantLines, useTestnetFunding, type TestnetFunding } from "@/app/lib/onboarding/testnet-funding"
 import { useGrantHoldings } from "@/app/lib/onboarding/use-grant-holdings"
 import { useGetStarted } from "@/app/lib/web3/get-started-intent"
-import { LiquiditySourceStep, PersonalizeStep } from "./onboarding-questions"
+import { DEX_SOURCES_TITLE, LiquiditySourceStep, PERSONALIZE_TITLE, PersonalizeStep } from "./onboarding-questions"
 import { OnboardingCard, TestnetWelcome, type SetupFailure } from "./testnet-welcome"
 
 type BasketSlot = { tokenId: string; weight: number }
@@ -67,7 +67,7 @@ export function OnboardingUnavailable({
   const { t } = useTranslation()
   return (
     <OnboardingCard>
-      <h1 className="text-[22px] font-medium leading-tight tracking-[-0.01em] text-foreground md:text-[24px]">
+      <h1 className="text-[20px] font-medium leading-[1.2] tracking-[-0.02em] text-foreground md:text-[22px]">
         {t(headlineMuted)}
       </h1>
       <p className="mt-1.5 text-[15px] leading-6 text-foreground">{t(headlineActive)}</p>
@@ -106,8 +106,11 @@ type QuestionStep = "personalize" | "dexSources" | "answered"
 /** How long the card waits to learn whether the wallet answered before; after it, the questions are skipped. */
 export const SAVED_ANSWERS_WAIT_MS = 4_000
 
-/** How long the done screen shows (its check mark, ring and line) before the app opens by itself. */
-export const ENTER_APP_AFTER_MS = 1_600
+/** How long the done screen shows before the app opens by itself: the logo unfolds once (2.4 s) and rests a moment. */
+export const ENTER_APP_AFTER_MS = 3_000
+
+/** Where it opens: the wallet sees its new funds. */
+const AFTER_ONBOARDING = "/portfolio"
 
 /**
  * Why the setup failed, in the user's words: the server's coded reason when it gave one (an expired sign-in asks to sign
@@ -128,18 +131,18 @@ export function setupFailure(error: unknown): SetupFailure {
  * The signed-in wallet's onboarding: one card (`TestnetWelcome`) and one click. The click asks the faucet for the
  * wallet's test funds and finishes the wallet's setup in services/convex, which opens the app. The card then follows
  * the funds into the wallet, from the faucet's lines and the wallet's own balances, and lets the wallet in once its gas
- * and tokens are there: the LPs keep arriving meanwhile, and one that fails is tried again from the done screen or the
- * site-wide toast. A wallet that clicked before signing in enters as soon as it is signed in.
+ * and tokens are there: the LPs keep arriving meanwhile, and one that fails is asked for again in the background
+ * (`fundTestnetWallet`). A wallet that clicked before signing in enters as soon as it is signed in.
  *
  * While the LPs arrive, the funding screen asks the first onboarding's two questions (name, language, currency and
- * theme, then the DEXs the wallet uses) in the card where the grant's rows were; the rail and the headline above it keep
- * following the funds. Each is saved to the wallet's preferences on Continue. A wallet that answered before goes straight to the done screen.
+ * theme, then the DEXs the wallet uses) in the card where the grant's rows were; the rail above it keeps following the
+ * funds. Each is saved to the wallet's preferences on Continue. A wallet that answered before goes straight to the done screen.
  *
- * The done screen opens the app by itself after a short moment, whether or not the last LPs have landed: the funding
- * toast follows them in the app, with the same line. Only a grant the faucet could not finish keeps the wallet on the
- * done screen, where it can try again or enter.
+ * The done screen opens the Portfolio by itself after a short moment, whether or not the last LPs have landed: the
+ * funding toast follows them in the app.
  */
 export function OnboardingFlow({ wallet, state }: { wallet: string | null; state: OnboardingGateState | null }) {
+  const { t } = useTranslation()
   const mode = useNetworkMode()
   const router = useRouter()
   const beginAnalysis = useMutation(api.onboarding.beginAnalysis)
@@ -166,7 +169,10 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
   // Gas and tokens are in: the user may enter while the LP positions finish in the background (Sepolia run S1).
   // The faucet's own lines say it first; the wallet read can lag them by blocks.
   const lines = useGrantLines()
-  const tokensLanded = entered && (Boolean(holdings?.gas && holdings?.tokens) || gasAndTokensLanded(lines))
+  // `partial`: they are in and what did not arrive is being sent again, which is nothing to wait for.
+  const funding = useTestnetFunding()
+  const tokensLanded =
+    entered && (Boolean(holdings?.gas && holdings?.tokens) || gasAndTokensLanded(lines) || (funding.status === "funding" && Boolean(funding.partial)))
   const landedResolve = useRef<(() => void) | null>(null)
   const landedNow = useRef(false)
   useEffect(() => {
@@ -283,27 +289,26 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
   }, [answeredBefore, complete, profile, question])
   const asking = complete && (question === "personalize" || question === "dexSources")
 
-  // The done screen: the wallet's name and DEXs, just given or saved before, greet it there and on the funding toast.
+  // The done screen: the wallet's name and DEXs, just given or saved before, greet it on the funding toast in the app.
   const finished = complete && question === "answered"
   const greetingName = answers.name ?? saved?.name
   const greetingDexSources = answers.dexSources ?? saved?.dexSources
   const greeting = useMemo(() => ({ name: greetingName, dexSources: greetingDexSources }), [greetingDexSources, greetingName])
-  const canRetryMissing = Boolean(wallet) && (grant === "partial" || grant === "failed")
-  // A wallet that saw the faucet stop short stays on the done screen, also while its Try again runs: it enters by its
-  // own click.
-  const stayed = useRef(false)
   // The newest router and greeting, read when the wait ends: neither restarts it.
   const opening = useRef({ router, greeting })
   useEffect(() => {
     opening.current = { router, greeting }
   }, [greeting, router])
+  // The Portfolio is fetched while the questions are answered, so it is there when the logo has unfolded.
   useEffect(() => {
-    if (finished && canRetryMissing) stayed.current = true
-    if (!finished || stayed.current) return
+    if (complete) opening.current.router.prefetch(AFTER_ONBOARDING)
+  }, [complete])
+  useEffect(() => {
+    if (!finished) return
     rememberLpGreeting(opening.current.greeting)
-    const timer = window.setTimeout(() => opening.current.router.push("/"), ENTER_APP_AFTER_MS)
+    const timer = window.setTimeout(() => opening.current.router.push(AFTER_ONBOARDING), ENTER_APP_AFTER_MS)
     return () => window.clearTimeout(timer)
-  }, [canRetryMissing, finished])
+  }, [finished])
 
   return (
     <div className="w-full" data-onboarding-step={step} data-testid="onboarding-canvas">
@@ -320,30 +325,34 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
         progress={entered ? grantRows(holdings, sending, missingRows(missing)) : null}
         complete={finished}
         sending={sending}
-        greeting={greeting}
-        questions={
-          !asking ? undefined : question === "personalize" ? (
-            <PersonalizeStep
-              key="personalize"
-              existing={{ name: answers.name ?? saved?.name }}
-              onContinue={(given) => {
-                setAnswers((current) => ({ ...current, ...given }))
-                setQuestion("dexSources")
-              }}
-            />
-          ) : (
-            <LiquiditySourceStep
-              key="dexSources"
-              existing={{ dexSources: answers.dexSources ?? saved?.dexSources }}
-              onBack={() => setQuestion("personalize")}
-              onContinue={(given) => {
-                setAnswers((current) => ({ ...current, ...given }))
-                setQuestion("answered")
-              }}
-            />
-          )
+        question={
+          !asking ? undefined : question === "personalize" ? {
+            title: t(PERSONALIZE_TITLE),
+            card: (
+              <PersonalizeStep
+                key="personalize"
+                existing={{ name: answers.name ?? saved?.name }}
+                onContinue={(given) => {
+                  setAnswers((current) => ({ ...current, ...given }))
+                  setQuestion("dexSources")
+                }}
+              />
+            ),
+          } : {
+            title: t(DEX_SOURCES_TITLE),
+            card: (
+              <LiquiditySourceStep
+                key="dexSources"
+                existing={{ dexSources: answers.dexSources ?? saved?.dexSources }}
+                onBack={() => setQuestion("personalize")}
+                onContinue={(given) => {
+                  setAnswers((current) => ({ ...current, ...given }))
+                  setQuestion("answered")
+                }}
+              />
+            ),
+          }
         }
-        onRetryMissing={wallet && canRetryMissing ? () => void fund(wallet) : undefined}
         noFaucet={grant === "unavailable"}
       />
     </div>

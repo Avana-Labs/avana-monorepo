@@ -66,9 +66,14 @@ describe("testnet funding toast", () => {
       vi.fn(async () => response(201)),
     )
     render(<TestnetFundingToast />)
+    // Only once the grant's own tries are used up.
+    vi.useFakeTimers()
     await act(async () => {
-      await fundTestnetWallet(WALLET, vi.fn(async () => response(500, ["ethereum"])) as unknown as typeof fetch)
+      const done = fundTestnetWallet(WALLET, vi.fn(async () => response(500, ["ethereum"])) as unknown as typeof fetch)
+      await vi.runAllTimersAsync()
+      await done
     })
+    vi.useRealTimers()
     expect(screen.getByTestId("testnet-funding-toast")).toHaveTextContent("Test funds could not be sent.")
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Retry" }))
@@ -91,7 +96,7 @@ describe("testnet funding toast", () => {
     mode = "sandbox"
     render(<TestnetFundingToast />)
     await act(async () => {
-      await fundTestnetWallet(WALLET, vi.fn(async () => response(500)) as unknown as typeof fetch)
+      void fundTestnetWallet(WALLET, vi.fn(async () => response(500)) as unknown as typeof fetch)
     })
     expect(screen.queryByTestId("testnet-funding-toast")).toBeNull()
   })

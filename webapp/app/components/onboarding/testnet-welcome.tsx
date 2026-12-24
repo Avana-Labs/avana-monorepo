@@ -3,10 +3,10 @@
 /* eslint-disable @next/next/no-img-element -- small local token icons at fixed boxes: plain images keep this page,
    which the guest layout ships, free of the token-icon registry */
 import { playDistortionWave } from "@/app/lib/motion/distortion-wave"
-import Link from "next/link"
 import { type ComponentPropsWithoutRef, type ReactNode, useEffect, useRef, useState } from "react"
 import { Check, ExternalLink, LoaderCircle, X } from "@/app/components/icons"
 import { AVANA_EXTERNAL_LINKS } from "@/app/components/external-links"
+import { LOGO_UNFOLDS_ONCE, LogoUnfolds } from "@/app/components/motion/logo-unfolds"
 import { WalletCtaText } from "@/app/components/wallet-cta-text"
 import { SkeletonText } from "@/components/ui/skeleton"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -14,11 +14,8 @@ import { networkModeFor, type NetworkModeId } from "@/app/lib/network-mode/modes
 import { grantLineLabel } from "@/app/lib/onboarding/grant-lines"
 import { GRANT_ROW_IDS, rowCount, withGrantLines, type GrantRowId, type GrantRowStatus, type GrantRows } from "@/app/lib/onboarding/grant-progress"
 import { chainExplorerBase, explorerTxUrl } from "@/app/lib/activity/explorer"
-import { lastLpLine, type LpGreeting } from "@/app/lib/onboarding/last-lp-line"
 import { type GrantLine, useGrantLines } from "@/app/lib/onboarding/testnet-funding"
 import { LIST_CAPTION_CLASS, LIST_TEXT_CLASS } from "@/app/lib/ui/type-scale"
-import { walletButtonClasses, WALLET_CTA_BUTTON } from "@/app/components/wallet-control-shared"
-import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import styles from "./onboarding-flow.module.css"
 
@@ -47,10 +44,8 @@ export function OnboardingCard({ className, children, ...props }: ComponentProps
 }
 
 const RAIL_CLASS = "mb-6 h-1 w-full overflow-hidden rounded-full bg-muted sm:mb-7"
-const TITLE_CLASS = "mt-4 text-[26px] font-medium leading-tight tracking-[-0.02em] text-foreground md:text-[28px]"
-/** The first screen's title: a smaller headline than the funding steps' 26-28px, 20px on a phone and 22px from 768px. */
-const WELCOME_TITLE_CLASS =
-  "text-[20px] font-medium leading-[1.2] md:text-[22px] tracking-[-0.02em] text-foreground"
+/** Every screen's title, one size (Josue, 24 Dec 2026): 20px on a phone and 22px from 768px. */
+const TITLE_CLASS = "text-[20px] font-medium leading-[1.2] md:text-[22px] tracking-[-0.02em] text-foreground"
 const SUBTITLE_CLASS = "mt-2 max-w-[560px] text-[16px] font-normal leading-6 text-muted-foreground"
 export const ONBOARDING_PRIMARY_CLASS =
   "mt-7 inline-flex min-h-12 items-center justify-center rounded-full bg-brand px-7 text-[15px] font-semibold text-white shadow-elev-1 transition-colors hover:bg-brand/90 disabled:cursor-not-allowed disabled:bg-field-bottom disabled:text-muted-foreground disabled:shadow-none"
@@ -61,8 +56,6 @@ export const ONBOARDING_SECONDARY_CLASS =
  * arrive. One class for all of them, so the card keeps its place and width from step to step (S7-04).
  */
 export const ONBOARDING_CARD_BOX_CLASS = "mt-6 max-w-[560px] overflow-hidden rounded-radius-xl border border-border bg-background"
-/** The small moving line between the headline and the card, and the bar that holds its place once nothing is sent. */
-const STILL_LINE_CLASS = "mt-2 text-[13px] italic text-brand"
 const GRANT_LIST_CLASS = "mt-6 max-w-[460px] space-y-3.5"
 const GRANT_ROW_CLASS = "flex items-center gap-3"
 const GRANT_ICON_CLASS = "flex w-9 shrink-0 items-center"
@@ -119,12 +112,12 @@ function ProgressRail({
   )
 }
 
-/** The screen's title, and a plain line under it. */
-function Headline({ title, line, titleClass = TITLE_CLASS }: { title: string; line: string; titleClass?: string }) {
+/** The screen's title, and a plain line under it where one helps. */
+function Headline({ title, line, center = false }: { title: string; line?: string; center?: boolean }) {
   return (
     <>
-      <h1 className={titleClass}>{title}</h1>
-      <p className={SUBTITLE_CLASS}>{line}</p>
+      <h1 className={TITLE_CLASS}>{title}</h1>
+      {line ? <p className={cn(SUBTITLE_CLASS, center && "mx-auto")}>{line}</p> : null}
     </>
   )
 }
@@ -332,35 +325,6 @@ function GrantProgressCard({ rows, lines, chainId }: { rows: GrantRows; lines: r
   )
 }
 
-/**
- * A short line under the headline that moves on every few seconds, so a long wait for a block never reads as stuck:
- * first the eligibility check (the faucet does check the session's wallet and its one grant), then that it passed and
- * the funds are on their way, then a loop of "still going" lines.
- */
-const STILL_WORKING = ["Not stuck, still working…", "One more second…", "Almost there…"] as const
-
-function StillWorking() {
-  const { t } = useTranslation()
-  const [i, setI] = useState(0)
-  useEffect(() => {
-    const id = window.setInterval(() => setI((n) => n + 1), 3500)
-    return () => window.clearInterval(id)
-  }, [])
-  const line =
-    i === 0
-      ? `${t("Verifying eligibility")}…`
-      : i === 1
-        ? `${t("You're eligible.")} ${t("Sending your test funds…")}`
-        : i === 2
-          ? t("Getting your test funds ready…")
-          : t(STILL_WORKING[(i - 3) % STILL_WORKING.length]!)
-  return (
-    <p key={i} className={cn(STILL_LINE_CLASS, styles.reveal)} data-testid="onboarding-still-working">
-      {line}
-    </p>
-  )
-}
-
 /** The rail's fill while the funds arrive: a fifth at the click, then a share per received line; never full before done. */
 function fundingPct(progress: GrantRows | null, lines: readonly GrantLine[]): number {
   if (!progress) return 20
@@ -377,11 +341,10 @@ const NOTHING_YET: GrantRows = { gas: "waiting", tokens: "pending", positions: "
 /**
  * The testnet's onboarding, three screens in one place (Josue, 8 Dec 2026): the intro with one button; once clicked, a
  * live screen that follows the funds into the wallet row by row while the rail fills and sweeps; then the done screen
- * that opens the app, with the LPs still on their way or missing under it. A failure says why in plain words, keeps the
- * list of what did arrive, and its button names the fix.
+ * that opens the app. A failure says why in plain words, keeps the list of what did arrive, and its button names the fix.
  *
- * The done screen (Josue, 21 Dec 2026): a ring opens out from the check mark once every fund is in; while the last LPs
- * are still coming its line greets the wallet by its name and DEX (`lastLpLine`) and the wallet goes in all the same.
+ * The done screen (Josue, 24 Dec 2026): the logo unfolds once and the app opens, with nothing to press. It never speaks
+ * of LPs still on their way or missing: they are sent, and sent again, in the background.
  */
 export function TestnetWelcome({
   mode,
@@ -391,13 +354,11 @@ export function TestnetWelcome({
   onSignIn,
   progress: rawProgress = null,
   complete = false,
-  onRetryMissing,
   noFaucet = false,
   signing = false,
   connecting = false,
-  questions,
+  question,
   sending = false,
-  greeting = null,
   enterLabel = "Enter the testnet",
 }: {
   mode: NetworkModeId | null
@@ -417,20 +378,16 @@ export function TestnetWelcome({
   progress?: GrantRows | null
   /** The setup finished and the funds are in: the done screen opens the app. */
   complete?: boolean
-  /** Asks the faucet again for the lines that did not arrive; given once it has answered with some missing. */
-  onRetryMissing?: () => void
   /** This deployment has no faucet: the button says so and stays off. */
   noFaucet?: boolean
   /**
    * A question to answer while the LP positions arrive (the wallet's name and settings, then its DEXs): its card takes
-   * the grant card's place on the funding screen. The rail and the headline above it stay as they are and
-   * keep following the funds, so the card never moves (S7-04).
+   * the grant card's place on the funding screen and its words the title's, and nothing else is said on it. The rail
+   * keeps following the funds.
    */
-  questions?: ReactNode
-  /** The faucet is still sending: the funding screen keeps moving over a question, and the done screen says more is coming. */
+  question?: { title: string; card: ReactNode }
+  /** The faucet is still sending: the rail keeps moving over a question. */
   sending?: boolean
-  /** The wallet's name and DEXs, for the done screen's line while its last LPs are still coming. */
-  greeting?: LpGreeting | null
 }) {
   const { t } = useTranslation()
   const connects = enterLabel === "Get Started" && !failure && !noFaucet
@@ -438,7 +395,7 @@ export function TestnetWelcome({
   const networkMode = networkModeFor(network ?? "ethereum-sepolia")
   const networkName = networkMode.shortLabel ?? networkMode.label
   const rows = useGrantRowList()
-  const asking = Boolean(questions) && !complete
+  const asking = Boolean(question) && !complete
   const screen = complete ? "complete" : asking || ((busy || rawProgress) && !failure && !noFaucet) ? "entering" : "welcome"
   const liveLines = useGrantLines()
   const progress = rawProgress ? withGrantLines(rawProgress, liveLines) : rawProgress
@@ -449,43 +406,17 @@ export function TestnetWelcome({
   // or /portfolio sat faded for seconds while the page hydrated (8 s on the dev server).
   const [firstScreen] = useState(screen)
   const reveal = screen === firstScreen ? undefined : styles.reveal
+  // The last screen's animation, fetched while the wallet is set up, so it plays from its first frame.
+  useEffect(() => {
+    if (screen === "entering") new Image().src = LOGO_UNFOLDS_ONCE
+  }, [screen])
 
   if (screen === "complete") {
-    const missing = Boolean(onRetryMissing)
-    const arriving = !missing && Boolean(sending || activeLine || liveLines.some((entry) => entry.phase === "queued"))
-    const allIn = !missing && !arriving
     return (
-      <OnboardingCard data-testid="testnet-welcome" data-state="complete">
-        <ProgressRail pct={100} />
-        <div key="complete" className={reveal}>
-          <span
-            className={cn("flex size-12 items-center justify-center rounded-full bg-emerald-500 text-white", allIn && styles.ring)}
-            data-testid="onboarding-done-check"
-            data-ring={allIn || undefined}
-          >
-            <Check aria-hidden="true" className="size-6" strokeWidth={3} />
-          </span>
-          <Headline
-            title={`${t("You're now on")} ${networkName}`}
-            line={
-              missing
-                ? t("Some LP positions did not arrive. Enter now, or try again.")
-                : arriving
-                  ? lastLpLine(t, greeting)
-                  : t("Your test funds are in your wallet.")
-            }
-          />
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <Link href="/" className={cn(ONBOARDING_PRIMARY_CLASS, "mt-0")}>
-              {t("Enter the platform")}
-            </Link>
-            {onRetryMissing ? (
-              <button type="button" onClick={onRetryMissing} className={ONBOARDING_SECONDARY_CLASS}>
-                {t("Try again")}
-              </button>
-            ) : null}
-          </div>
-          {(missing || arriving) && progress ? <GrantProgressCard rows={progress} lines={liveLines} chainId={networkMode.chainId} /> : null}
+      <OnboardingCard data-testid="testnet-welcome" data-state="complete" className="self-center text-center">
+        <div key="complete" className={cn("pb-16", reveal)} role="status" data-testid="onboarding-opening">
+          <LogoUnfolds once />
+          <Headline title={`${t("You're now on")} ${networkName}`} line={t("One more second…")} center />
         </div>
       </OnboardingCard>
     )
@@ -495,6 +426,16 @@ export function TestnetWelcome({
     const pct = fundingPct(progress, liveLines)
     // Under a question the screen moves only while the faucet still sends; its parts then stand still in their places.
     const moving = !asking || sending
+    // One title that says what is happening now (Josue, 24 Dec 2026): the setup, each token and LP as it is sent, or the
+    // question being asked. Between two lines it names the next one, so it never falls back or names one already in.
+    const next = activeLine ?? (liveLines.some((entry) => entry.phase === "confirmed") ? liveLines.find((entry) => entry.phase === "queued") : undefined)
+    const title = asking
+      ? question!.title
+      : allReceived
+        ? t("Almost there…")
+        : next
+          ? `${t("Sending")} ${grantLineLabel(next.line, t).name}…`
+          : t("Setting up your wallet")
     return (
       <OnboardingCard data-testid="testnet-welcome" data-state={asking ? "questions" : "entering"}>
         <ProgressRail
@@ -503,36 +444,12 @@ export function TestnetWelcome({
           running={moving}
           thick
         />
-        {/* A question is a form, not a status: only the funding's own card is read out as it changes. */}
+        {/* A question is a form, not a status: only the funding's own title and card are read out as they change. */}
         <div key="entering" className={reveal} {...(asking ? {} : { role: "status", "aria-busy": true })}>
-          <div className="flex min-h-7 items-center gap-2">
-            {moving ? (
-              <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-brand/10 px-3 text-[12px] font-semibold text-brand" data-testid="onboarding-processing">
-                <span aria-hidden className="size-1.5 rounded-full bg-brand motion-safe:animate-pulse" />
-                {t("Processing…")}
-              </span>
-            ) : null}
-          </div>
-          <Headline
-            title={t("Setting up your wallet")}
-            line={
-              !moving
-                ? t(onRetryMissing ? "Some of your test funds did not arrive." : "Your test funds are in your wallet.")
-                : allReceived
-                  ? t("Almost there…")
-                  : activeLine
-                    ? `${t("Sending")} ${grantLineLabel(activeLine.line, t).name}…`
-                    : t("Sending your test funds…")
-            }
-          />
-          {moving ? (
-            <StillWorking />
-          ) : (
-            <p aria-hidden className={STILL_LINE_CLASS}>
-              &nbsp;
-            </p>
-          )}
-          {asking ? questions : <GrantProgressCard rows={progress ?? NOTHING_YET} lines={liveLines} chainId={networkMode.chainId} />}
+          <h1 key={title} className={cn(TITLE_CLASS, "text-swap-in")}>
+            {title}
+          </h1>
+          {asking ? question!.card : <GrantProgressCard rows={progress ?? NOTHING_YET} lines={liveLines} chainId={networkMode.chainId} />}
         </div>
       </OnboardingCard>
     )
@@ -544,7 +461,6 @@ export function TestnetWelcome({
       <div key="welcome" className={reveal}>
         <Headline
           title={failure ? t("Not finished yet") : t("Try Avana on {network}").replace("{network}", networkMode.label)}
-          titleClass={failure ? undefined : WELCOME_TITLE_CLASS}
           line={failure ? t(failure.reason) : t("Test the whole platform with risk-free test tokens, as many transactions as you like. If you have any feedback, let us know.")}
         />
         {failure ? null : (
@@ -563,12 +479,7 @@ export function TestnetWelcome({
         <button
           type="button"
           data-testid="onboarding-button"
-          // A guest's connect step is the header's own button, the same look and size (Josue, 24 Dec).
-          className={
-            connects
-              ? cn(buttonVariants(WALLET_CTA_BUTTON), walletButtonClasses("desktop").cta, "mt-6")
-              : ONBOARDING_PRIMARY_CLASS
-          }
+          className={ONBOARDING_PRIMARY_CLASS}
           disabled={noFaucet || signing}
           onClick={(event) => {
             // Entering sends the cyan distortion wave out from the button (Josue, 22 Dec). A guest's click opens the wallet
@@ -625,7 +536,7 @@ export function TestnetWelcomeSkeleton() {
   return (
     <OnboardingCard aria-busy="true" data-testid="testnet-welcome-skeleton">
       <div aria-hidden className={RAIL_CLASS} />
-      <div aria-hidden className={WELCOME_TITLE_CLASS}>
+      <div aria-hidden className={TITLE_CLASS}>
         <SkeletonText>{t("Try Avana on {network}").replace("{network}", "Ethereum Sepolia")}</SkeletonText>
       </div>
       <div aria-hidden className={SUBTITLE_CLASS}>

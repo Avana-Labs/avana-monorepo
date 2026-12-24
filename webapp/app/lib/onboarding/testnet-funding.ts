@@ -12,13 +12,14 @@ import { isGrantLine, plainGrantReason } from "./grant-lines"
  * safe to repeat: 201 when the call granted it, 200 when it was granted already, 500 when it failed (the next call
  * retries it), 404 from the webapp when this deployment has no faucet.
  *
- * A grant that is running or failed is remembered in this browser (localStorage), so a reload resumes it or offers
- * Retry again.
+ * A grant that stops short is asked again by itself (`RETRY_WAITS_MS`), so nobody is shown a list of what is missing.
+ * One that is running or failed is remembered in this browser (localStorage), and a reload goes on with it.
  */
 
 export type TestnetFunding =
   | { status: "idle" }
-  | { status: "funding"; wallet: string }
+  /** `partial`: the gas and tokens are in, and the lines that did not arrive are being asked for again. */
+  | { status: "funding"; wallet: string; partial?: true }
   | { status: "funded"; wallet: string }
   | { status: "unavailable"; wallet: string }
   /**
@@ -174,8 +175,16 @@ const BUSY_ASKS = 4
 const BUSY_WAIT_MS = 5_000
 
 /**
- * Asks the faucet for the wallet's test funds on every network it serves. A second call for the same wallet while
- * one runs returns that one; a call after a failure asks again (the faucet retries only what failed).
+ * The waits before a grant that stopped short is asked again: at once, then further and further apart (Josue, 24 Dec
+ * 2026: missing LPs are retried in the background, never a page about them). About five minutes in all; the faucet
+ * sends only what has not arrived, and takes five asks a minute from a wallet.
+ */
+export const RETRY_WAITS_MS: readonly number[] = [0, 10_000, 20_000, 40_000, 60_000, 60_000, 60_000, 60_000]
+
+/**
+ * Asks the faucet for the wallet's test funds on every network it serves, and asks again by itself while something did
+ * not arrive: the promise settles once everything is in or the tries are used up. A second call for the same wallet
+ * while one runs returns that one; a call after a failure asks again (the faucet retries only what failed).
  */
 export function fundTestnetWallet(
   wallet: string,
@@ -187,8 +196,7 @@ export function fundTestnetWallet(
   setState({ status: "funding", wallet: key })
   startLines(key)
   const entry: { wallet: string; done: Promise<TestnetFunding> } = { wallet: key, done: Promise.resolve(IDLE) }
-  entry.done = (async () => {
-    let next: TestnetFunding
+  const ask = async (): Promise<TestnetFunding> => {
     try {
       const outcomes = await Promise.all(
         chains.map(async (chain) => {
@@ -205,13 +213,26 @@ export function fundTestnetWallet(
         }),
       )
       // Funded only when every network the app runs on is; no faucet at all reads unavailable.
-      next =
+      return (
         outcomes.find((outcome) => outcome.status === "failed") ??
         outcomes.find((outcome) => outcome.status === "unavailable") ??
         { status: "funded", wallet: key }
+      )
     } catch {
       // No answer (a reload or a dropped connection): the faucet may have finished the grant anyway.
-      next = (await recordedFunding(key, request, chains)) ?? { status: "failed", wallet: key, reason: CONNECTION_LOST }
+      return (await recordedFunding(key, request, chains)) ?? { status: "failed", wallet: key, reason: CONNECTION_LOST }
+    }
+  }
+  entry.done = (async () => {
+    let next = await ask()
+    for (const wait of RETRY_WAITS_MS) {
+      // An expired sign-in needs the person; another wallet's grant took this one's place.
+      if (next.status !== "failed" || next.signIn || inFlight !== entry) break
+      // The lines that did not arrive wait their turn again, and a wallet that can go in is told so.
+      if (linesWallet === key) startLines(key)
+      if (next.partial) setState({ status: "funding", wallet: key, partial: true })
+      if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
+      next = await ask()
     }
     if (inFlight === entry) inFlight = null
     // Nothing more is on its way: a line still named as coming would spin for good.
@@ -353,9 +374,8 @@ export function dismissTestnetFunding() {
 }
 
 /**
- * On page load for a signed-in wallet: a grant this browser left running asks again (the faucet answers 200 when it
- * already landed, and waits for one still running), and one recorded as failed shows Retry again, unless the faucet's
- * record says the grant landed after all.
+ * On page load for a signed-in wallet: a grant this browser left running or failed is asked again (the faucet answers
+ * 200 when it already landed, waits for one still running, and sends only what is missing).
  */
 export function resumeTestnetFunding(
   wallet: string,
@@ -371,14 +391,7 @@ export function resumeTestnetFunding(
   }
   const key = wallet.toLowerCase()
   if (!saved || saved.wallet !== key) return
-  if (saved.status === "funding") void fundTestnetWallet(key, request, chains)
-  else if (saved.status === "failed") {
-    void recordedFunding(key, request, chains).then((recorded) => {
-      if (state.status !== "idle") return
-      setState(recorded ?? { status: "failed", wallet: key })
-      if (recorded?.status === "funded") refreshAfterFunding(key)
-    })
-  }
+  if (saved.status === "funding" || saved.status === "failed") void fundTestnetWallet(key, request, chains)
 }
 
 /** Test reset. */
