@@ -234,7 +234,10 @@ describe("Portfolio 2 WalletTab", () => {
     expect(table.className.split(/\s+/)).toContain("!min-w-0")
     const token = screen.getByTestId("portfolio2-wallet-token")
     expect(within(token).queryByText("300 USDC")).toBeNull()
-    expect(within(token).getByText(/100\.00%/).className).toContain("max-sm:hidden")
+    // F30 (Josue, 23 Dec): the P/L stays under the value on a phone, one line, cut rather than wrapped.
+    const pnl = within(token).getByText(/100\.00%/).className.split(/\s+/)
+    expect(pnl).toContain("truncate")
+    expect(pnl.some((name) => /^max-(sm|md):hidden$/.test(name) || name === "hidden")).toBe(false)
     // P32: one Swap button, in the full table's last column; the row's own link opens Swap at every width.
     const swaps = within(token).getAllByRole("link", { name: "Swap" })
     expect(swaps).toHaveLength(1)

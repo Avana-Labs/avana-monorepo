@@ -247,8 +247,10 @@ describe("a Portfolio table on a phone", () => {
     expect([0, 1, 2].map(shown)).toEqual([false, true, false])
     expect(classesOf(cells[3])).toContain("max-sm:text-right")
     expect(classesOf(headers[3])).toContain("max-sm:rounded-r-lg")
-    // The caption stays from sm: a phone row is one figure.
-    expect(classesOf(screen.getByText("$600 available"))).toContain("max-sm:hidden")
+    // F30 (Josue, 23 Dec): a phone keeps the caption under its figure, as every width does: one line, cut, never hidden.
+    const caption = classesOf(screen.getByText("$600 available"))
+    expect(caption).toContain("truncate")
+    expect(caption.some((name) => /^max-(sm|md):hidden$/.test(name) || name === "hidden")).toBe(false)
 
     const trigger = headers[3]!.querySelector("[data-testid=phone-figure-menu]")!
     expect(trigger.textContent).toBe("Debt")

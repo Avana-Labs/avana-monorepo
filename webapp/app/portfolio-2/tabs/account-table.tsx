@@ -270,7 +270,8 @@ export function AccountTable({
 
 /**
  * A figure in a table's cell, over its caption. A tone colours the figure itself, so it holds in dark mode, where the
- * cell's text is white. A phone shows the figure alone, its row's other figures a pick away in the header's menu (C49).
+ * cell's text is white. A phone shows one figure, its row's other figures a pick away in the header's menu (C49), with
+ * its caption under it as at every width (the green "+X%", "+$4.11 today": Josue, 23 Dec).
  */
 export function AccountFigure({
   value,
@@ -294,8 +295,9 @@ export function AccountFigure({
       </div>
       {caption != null ? (
         <div
-          // One line, never a third (Josue, 22 Dec 2026): a caption longer than its column ends in an ellipsis.
-          className={cn(TABLE_CAPTION_CLASS, "truncate max-sm:hidden")}
+          // One line, never a third (Josue, 22 Dec 2026): a caption longer than its column ends in an ellipsis. Phones
+          // show it too (Josue, 23 Dec).
+          className={cn(TABLE_CAPTION_CLASS, "truncate")}
         >
           {caption}
         </div>
