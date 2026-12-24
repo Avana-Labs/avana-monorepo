@@ -60,6 +60,7 @@ import { heroVenueLabel } from "@/app/components/hero-contract-line"
 import { AssetCell, AssetPairIcons } from "@/app/components/asset-cell"
 import { ASSET_ICON_CLASS, SECTION_TITLE_CLASS, TAB_CLASS } from "@/app/lib/ui/type-scale"
 import { VenueIcon } from "@/app/portfolio-2/tabs/group-primitives"
+import { sectionsForRows, useFirstPaintSections } from "@/app/lib/ui/use-first-paint-sections"
 
 type CollateralPoolsTableProps = {
   groups: ReadonlyArray<DexGroup>
@@ -72,6 +73,9 @@ type CollateralPoolsTableProps = {
 }
 
 type SectionTabId = "collateral" | "borrow"
+
+/** The rows the first paint lists in full: over two phone screens of them. All ~97 were 870 KB of the page's HTML. */
+const FIRST_PAINT_ROWS = 20
 
 /** The figure a phone's Collateral table shows beside each pair (C41). */
 type CollateralPhoneFigure = "pledged" | "apr" | "ltv" | "utilization"
@@ -330,13 +334,14 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
  * Utilization, xl the # column. A phone reaches Pledge on the market's page, which the row opens. From sm every figure
  * column is one width (`evenTableColumnLayout`, F17) and the pair takes the rest; the fee column reads "Fee APY" (its
  * 24h window is in the hero and the market's Key statistics), so its heading is as short as its neighbours'.
+ * Its width is its heading's, not its figure's: "Gebühren-APY" broke onto two lines at 1440 (24 Dec).
  */
 const COLLATERAL_LAYOUTS = fittedTableLayouts(
   {
     index: { kind: "index", phonePx: 28 },
     asset: { kind: "identity", contentPx: 234 },
     wallet: { kind: "rate", from: "xl", contentPx: 116 },
-    apr: { kind: "feeRate", phonePx: 116, contentPx: 82 },
+    apr: { kind: "feeRate", phonePx: 116, contentPx: 104 },
     pledged: { kind: "rate", from: "lg", contentPx: 110 },
     ltv: { kind: "rate", from: "sm", contentPx: 82 },
     utilization: { kind: "rate", from: "lg", contentPx: 104 },
@@ -437,7 +442,8 @@ function CollateralDesktopTable({
             </th>
           ) : null}
           <th
-            className={cn(TABLE_HEADER_CELL, "px-4", TABLE_PHONE_FIGURE_CELL, COLLATERAL_TABLE_LAYOUT.header.apr)}
+            // The next heading brings its own 16px, so this one may use its column to the end.
+            className={cn(TABLE_HEADER_CELL, "ps-4", TABLE_PHONE_FIGURE_CELL, COLLATERAL_TABLE_LAYOUT.header.apr)}
             aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}
           >
             {/* Phones: a menu picking the one figure every row shows (C41); Total Pledged first. */}
@@ -526,6 +532,13 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
   onBorrowAsset,
 }: CollateralPoolsTableProps) {
   const spokes = groups.flatMap((group) => group.spokes)
+  const drawn = useFirstPaintSections(
+    sectionsForRows(
+      spokes.map((entry) => entry.rows.length),
+      FIRST_PAINT_ROWS,
+    ),
+    spokes.length,
+  )
   // Phones: one Collateral / Borrowable switch for the page, over every Spoke (22 Dec review). Desktop: each Spoke has
   // its own Collateral / Borrowable tabs on its bar, as before (Josue, 23 Dec: "on desktop, put it back").
   // The tab lives in the address (?tab=borrowable), so back, forward and a reload keep it.
@@ -545,19 +558,23 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
       <div className="md:hidden">
         <SectionTabs activeTab={activeTab} onTabChange={setActiveTab} />
       </div>
-      {spokes.map((entry) => (
-        <SpokeDesktopSection
-          key={entry.spoke.id}
-          activeTab={activeTab}
-          spoke={entry.spoke}
-          rows={entry.rows}
-          borrowAssets={borrowAssetsBySpoke[entry.spoke.id] ?? []}
-          pending={pending.filter((row) => row.spoke === entry.spoke.id)}
-          onViewMarket={onViewMarket}
-          onUseAsCollateral={onUseAsCollateral}
-          onBorrowAsset={onBorrowAsset}
-        />
-      ))}
+      {spokes.map((entry, index) =>
+        index >= drawn ? (
+          <SpokeSectionOutline key={entry.spoke.id} spoke={entry.spoke} rows={entry.rows} />
+        ) : (
+          <SpokeDesktopSection
+            key={entry.spoke.id}
+            activeTab={activeTab}
+            spoke={entry.spoke}
+            rows={entry.rows}
+            borrowAssets={borrowAssetsBySpoke[entry.spoke.id] ?? []}
+            pending={pending.filter((row) => row.spoke === entry.spoke.id)}
+            onViewMarket={onViewMarket}
+            onUseAsCollateral={onUseAsCollateral}
+            onBorrowAsset={onBorrowAsset}
+          />
+        ),
+      )}
     </div>
   )
 })
@@ -577,6 +594,26 @@ const readAddressTab = (): SectionTabId =>
 function onAddressChange(listener: () => void) {
   window.addEventListener("popstate", listener)
   return () => window.removeEventListener("popstate", listener)
+}
+
+/**
+ * A Spoke's section until it is drawn in full (`useFirstPaintSections`): its name and its pairs as plain links, so the
+ * page's HTML still names and links every market, at the full section's exact height (66px rows under its bar and
+ * column heads), so nothing moves when the table takes its place.
+ */
+function SpokeSectionOutline({ spoke, rows }: { spoke: BorrowSpoke; rows: BorrowPoolRow[] }) {
+  return (
+    <section className="mb-2" data-testid="borrow-spoke-outline">
+      <div className="mt-4">
+        <h3 className={cn("mb-0 h-[85px] truncate pt-3 md:h-[93px] md:text-end", SECTION_TITLE_CLASS)}>{spoke.label}</h3>
+        {rows.map((pool) => (
+          <a key={pool.id} href={borrowMarketDetailPath(pool.id)} className="flex h-[66px] items-center px-4 text-[15px]">
+            {formatBorrowPairLabel(pool)}
+          </a>
+        ))}
+      </div>
+    </section>
+  )
 }
 
 /** A Spoke's bar: its logo and name (C38); on desktop its own Collateral / Borrowable tabs beside the name. */

@@ -84,6 +84,9 @@ describe("Collateral table on phones", () => {
       "Max LTV",
       "Utilization",
     ])
+    // A long heading ("Gebühren-APY") keeps its width over the asset's free header instead of an ellipsis.
+    expect(menu).toHaveClass("shrink-0", "max-w-44")
+    expect(menu.parentElement).toHaveClass("z-[3]", "justify-end")
     pickFromMenu(menu, "Max LTV")
     expect(phone()?.textContent).toBe(formatLtvPct(78))
     pickFromMenu(menu, "Utilization")

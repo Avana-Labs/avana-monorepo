@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import {
   MARKET_TABLE_REFERENCE_PX,
   MARKET_TABLE_TIER_PX,
+  TABLE_ACTION_BUTTON,
   fittedTableLayout,
   type TableColumnSpec,
 } from "@/app/lib/ui/table-row-hover"
@@ -62,4 +63,18 @@ describe("market tables on desktop", () => {
       expect(widths.every((width) => width === "auto" || /^[\d.]+(px|%)$/.test(width))).toBe(true)
     })
   }
+})
+
+describe("long words in a market list", () => {
+  it("give Borrow's fee heading one line at 1440 with a wallet connected (\"Gebühren-APY\" is 88px at 13px)", () => {
+    const columns = columnsOf(TABLES.collateral!)
+    const at = Object.keys(columns).indexOf("apr")
+    const width = (Number.parseFloat(fittedTableLayout(columns).widths[at]!) / 100) * MARKET_TABLE_REFERENCE_PX
+    // Its own 16px start inset; the next heading brings the gap after it.
+    expect(width - 16).toBeGreaterThanOrEqual(110)
+  })
+
+  it("never squeeze a row's button into its label (\"Verpfänden\")", () => {
+    expect(TABLE_ACTION_BUTTON.split(" ")).toContain("shrink-0")
+  })
 })
