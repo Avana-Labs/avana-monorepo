@@ -13,6 +13,7 @@ import schema from "../../convex/schema"
 import {
   MAX_ANONYMOUS_REQUESTS_PER_HOUR,
   MAX_REQUESTS_PER_HOUR,
+  MAX_SIGNED_IN_REQUESTS_PER_HOUR,
   MAX_VISITOR_REQUESTS_PER_HOUR,
 } from "../../convex/support"
 
@@ -235,4 +236,22 @@ describe("submitSupportRequest: visitors without a wallet", () => {
     await expect(t.mutation(api.support.submitSupportRequest, from("203.0.113.7", "guess"))).rejects.toThrow(/UNAUTHORIZED/)
     expect(await rows(t)).toEqual([])
   })
+})
+
+test("signed-in wallets share an hourly cap, apart from the visitors'", async () => {
+  const t = harness()
+  await t.run(async (ctx) => {
+    for (let i = 0; i < MAX_SIGNED_IN_REQUESTS_PER_HOUR; i++) {
+      await ctx.db.insert("supportRequests", {
+        wallet: `0x${i.toString(16).padStart(40, "0")}`,
+        category: "account",
+        topic: "login",
+        message: `request ${i}`,
+        status: "new",
+        createdAt: Date.now() - 1_000,
+      })
+    }
+  })
+  await expect(t.withIdentity({ subject: WALLET }).mutation(api.support.submitSupportRequest, request())).rejects.toThrow()
+  await t.mutation(api.support.submitSupportRequest, request())
 })

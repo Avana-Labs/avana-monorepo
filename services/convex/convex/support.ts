@@ -7,8 +7,8 @@
  *  - a signed-in sender is recorded under the wallet taken from ctx.auth, never from the client, so it cannot be
  *    spoofed;
  *  - a sender without a wallet (signed out, the Sandbox, an Ask AI guest) is recorded without one.
- * Hourly caps bound storage abuse: one per wallet, one per visitor without a wallet, and one shared by all of those
- * visitors. A mutation cannot see who calls it, so the app's /api/support route names the visitor: it sends the caller's
+ * Hourly caps bound storage abuse: one per wallet and one shared by all wallets, one per visitor without a wallet and
+ * one shared by all of those visitors. A mutation cannot see who calls it, so the app's /api/support route names the visitor: it sends the caller's
  * IP with the server-only secret, and only a salted hash of it is stored. A call made without the route shares a cap of
  * its own, so it can never use up the visitors' one. Inputs are validated and clamped server-side; client-supplied
  * lengths are never trusted.
@@ -42,6 +42,9 @@ export const MAX_VISITOR_REQUESTS_PER_HOUR = 5
  * visitor share another of the same size. When either is full, wallets still send under their own. Exported for tests.
  */
 export const MAX_ANONYMOUS_REQUESTS_PER_HOUR = 100
+
+/** Hourly cap shared by every signed-in wallet (Josue, 24 Dec): a script with many wallets stops here. Exported for tests. */
+export const MAX_SIGNED_IN_REQUESTS_PER_HOUR = 200
 
 function clamp(value: string, max: number) {
   return value.trim().slice(0, max)
@@ -96,6 +99,12 @@ export const submitSupportRequest = mutation({
     }
     if (wallet) {
       assertUnder(recent.length, MAX_REQUESTS_PER_HOUR)
+      // The hour holds at most a full cap of wallets and the two of visitors, so the read stays bounded.
+      const hour = await ctx.db
+        .query("supportRequests")
+        .withIndex("by_created_at", (q) => q.gte("createdAt", now - HOUR_MS))
+        .take(MAX_SIGNED_IN_REQUESTS_PER_HOUR + MAX_ANONYMOUS_REQUESTS_PER_HOUR * 2)
+      assertUnder(hour.filter((row) => row.wallet !== undefined).length, MAX_SIGNED_IN_REQUESTS_PER_HOUR)
     } else {
       if (visitorHash) {
         assertUnder(recent.filter((row) => row.visitorHash === visitorHash).length, MAX_VISITOR_REQUESTS_PER_HOUR)
