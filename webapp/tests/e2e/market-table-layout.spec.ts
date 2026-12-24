@@ -8,7 +8,7 @@ import { expect, test, type Page } from "@playwright/test"
  * and one figure.
  */
 
-const PATHS = ["/borrow", "/lend"] as const
+const PATHS = ["/borrow", "/earn"] as const
 
 async function visibleTables(page: Page) {
   await page.locator("table tbody tr").first().waitFor({ state: "visible" })

@@ -245,19 +245,19 @@ test.describe("Borrow pages", () => {
 test.describe("Lend pages", () => {
   test("browse lend main", async ({ page }, testInfo) => {
     const viewport = testInfo.project.name
-    await browseRoute(page, viewport, "/lend", { clickTabs: true })
+    await browseRoute(page, viewport, "/earn", { clickTabs: true })
 
-    const marketHref = await page.locator("a[href*='/hub/assets/']:visible").first().getAttribute("href")
+    const marketHref = await page.locator("a[href*='/earn/assets/']:visible").first().getAttribute("href")
     expect(marketHref).toBeTruthy()
     const marketLink = page.locator(`a[href="${marketHref}"]:visible`).last()
     await expect(marketLink).toBeVisible()
     await marketLink.focus()
     await expect(marketLink).toBeFocused()
     await page.keyboard.press("Enter")
-    await expect(page).toHaveURL(/\/lend\/markets\//, { timeout: 30_000 })
+    await expect(page).toHaveURL(/\/earn\/assets\//, { timeout: 30_000 })
     await expect(page.getByRole("main")).toBeVisible()
 
-    await toggleTheme(page, viewport, "/lend")
+    await toggleTheme(page, viewport, "/earn")
   })
 })
 

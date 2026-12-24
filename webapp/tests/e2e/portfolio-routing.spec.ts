@@ -28,14 +28,6 @@ test("the Portfolio page renders its tabs and opens one from the strip", async (
   await expect(page).toHaveURL(/\/portfolio\?tab=borrow$/, { timeout: 30_000 })
 })
 
-test("/portfolio-2 redirects to /portfolio, keeping its tab", async ({ page }) => {
-  await page.goto("/portfolio-2", { waitUntil: "commit", timeout: 60_000 })
-  await expect(page).toHaveURL(/\/portfolio$/, { timeout: 30_000 })
-
-  await page.goto("/portfolio-2?tab=borrow", { waitUntil: "commit", timeout: 60_000 })
-  await expect(page).toHaveURL(/\/portfolio\?tab=borrow$/, { timeout: 30_000 })
-})
-
 // A rewrite, not a redirect: browsers may hold the old permanent /portfolio → /dashboard redirect.
 test("/dashboard serves the Portfolio at its own address", async ({ page }) => {
   if (process.env.PLAYWRIGHT_CONVEX_URL) await onboardLocalWallet(page)

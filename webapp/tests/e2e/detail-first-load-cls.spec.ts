@@ -81,7 +81,7 @@ type DetailType = {
 }
 
 const DETAIL_TYPES: readonly DetailType[] = [
-  { name: "Lend", list: "/lend", detailPrefix: "/hub/assets/" },
+  { name: "Lend", list: "/earn", detailPrefix: "/earn/assets/" },
   { name: "Borrow pool", list: "/borrow", detailPrefix: "/borrow/collateral/" },
   { name: "Borrow asset", list: "/borrow", detailPrefix: "/borrow/assets/", reveal: /^Borrowable/ },
   { name: "Loop", list: "/loop", detailPrefix: "/loop/markets/" },

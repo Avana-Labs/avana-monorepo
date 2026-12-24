@@ -94,7 +94,7 @@ type DetailFlow = {
 }
 
 const DETAIL_FLOWS: readonly DetailFlow[] = [
-  { name: "Lend", list: "/lend", detailPrefix: "/hub/assets/", shellTestId: "lend-market-detail-skeleton" },
+  { name: "Lend", list: "/earn", detailPrefix: "/earn/assets/", shellTestId: "lend-market-detail-skeleton" },
   { name: "Borrow pool", list: "/borrow", detailPrefix: "/borrow/collateral/", shellTestId: "borrow-pool-detail-skeleton" },
   {
     name: "Borrow asset",
