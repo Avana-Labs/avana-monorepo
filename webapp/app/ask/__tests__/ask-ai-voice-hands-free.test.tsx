@@ -55,7 +55,7 @@ vi.mock("@/app/components/action-page/action-page-client", () => ({ ActionPageCl
 
 import { AskAIActionProposal, confirmThroughCard } from "../components/ask-ai-action-proposal"
 import { Composer } from "../components/ask-ai-thread"
-import { ASK_AI_PENDING_PROPOSAL, answerPendingProposal, waveBarHeight, yesNoAnswer } from "../components/ask-ai-voice"
+import { ANSWER_SETTLE_MS, ASK_AI_PENDING_PROPOSAL, answerPendingProposal, waveBarHeight, yesNoAnswer } from "../components/ask-ai-voice"
 
 class FakeRecognition {
   static all: FakeRecognition[] = []
@@ -270,7 +270,9 @@ describe("voice, hands-free: say the request, say yes, one wallet prompt", () =>
     expect(FakeRecognition.last.started).toBe(true)
     // 3. Josue's own words on 17 Dec, which the model answered with "I can't confirm transactions for you".
     await act(async () => FakeRecognition.last.hear("go ahead and confirm this we want to make sure that this works"))
-    await act(async () => void vi.advanceTimersByTime(2_000))
+    // The settle first, then the card's own steps (each act lets the card draw its next step).
+    await act(async () => void (await vi.advanceTimersByTimeAsync(ANSWER_SETTLE_MS)))
+    await act(async () => void (await vi.advanceTimersByTimeAsync(2_000)))
     expect(walletPrompt).toHaveBeenCalledTimes(1)
     // Not a new question: nothing else was sent, and the input is empty.
     expect(onSend).toHaveBeenCalledTimes(1)
@@ -289,6 +291,17 @@ describe("voice, hands-free: say the request, say yes, one wallet prompt", () =>
     await act(async () => void vi.advanceTimersByTime(60_000))
     expect(onSend).toHaveBeenCalledTimes(1)
     expect(walletPrompt).not.toHaveBeenCalled()
+  })
+
+  it("a yes that goes on (\"yes… but wait\") runs nothing: the words wait in the input", async () => {
+    render(<Chat onSend={vi.fn()} card />)
+    await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+    await act(async () => FakeRecognition.last.hear("yes"))
+    await act(async () => void (await vi.advanceTimersByTimeAsync(300)))
+    await act(async () => FakeRecognition.last.hear("yes but wait"))
+    await act(async () => void (await vi.advanceTimersByTimeAsync(5_000)))
+    expect(walletPrompt).not.toHaveBeenCalled()
+    expect(pending()).toBe(true)
   })
 
   it("a spoken no drops the card and opens no wallet prompt", async () => {

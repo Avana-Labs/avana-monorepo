@@ -7,8 +7,16 @@ vi.mock("@/app/lib/avana-session/avana-sessions-context", async (original) => {
   return { ...(await original<object>()), AvanaIdentityContext: createContext<unknown>({ walletId: "0x00000000000000000000000000000000000000c1" }) }
 })
 const submitted = vi.fn()
+let look = "ready"
 vi.mock("@/app/components/action-page/action-page-client", () => ({
-  ActionPageClient: () => <button data-testid="action-footer-primary" data-look="ready" onClick={() => submitted()}>Borrow USDC</button>,
+  ActionPageClient: () => (
+    <>
+      <input aria-label="Amount" />
+      <button data-testid="action-footer-primary" data-look={look} disabled={look === "blocked"} onClick={() => submitted()}>
+        {look === "blocked" ? "Insufficient USDC" : "Borrow USDC"}
+      </button>
+    </>
+  ),
 }))
 vi.mock("@/app/swap/swap-page-client", () => ({ SwapPageClient: () => null }))
 // The saved outcome goes to Convex (askAI.recordProposalOutcome); here a fake backend answers it.
@@ -28,6 +36,8 @@ const pending = () => Boolean((window as unknown as Record<string, unknown>)[ASK
 
 afterEach(() => {
   cleanup()
+  look = "ready"
+  vi.unstubAllGlobals()
   submitted.mockReset()
   mutation.mockReset()
   vi.useRealTimers()
@@ -83,6 +93,8 @@ describe("a confirmed Ask AI action stays confirmed (QA: a reopened chat showed 
     })
     expect(mutation).toHaveBeenCalledWith(expect.anything(), { messageId: "m1", index: 0, status: "done", label: "Borrow 100 USDC" })
     expect(screen.getByTestId("ask-ai-proposal-done").textContent).toBe("Done: Borrow 100 USDC")
+    // On a phone the button stayed live above the "Done" line and opened the filled form again.
+    expect(screen.queryByTestId("ask-ai-proposal")).toBeNull()
   })
 
   it("a card still streaming (nothing saved yet) runs as before, with no server call", async () => {
@@ -92,6 +104,55 @@ describe("a confirmed Ask AI action stays confirmed (QA: a reopened chat showed 
     await act(async () => void (await vi.advanceTimersByTimeAsync(400)))
     expect(mutation).not.toHaveBeenCalled()
     expect(submitted).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe("a card dropped with a no stays dropped after a reload", () => {
+  it("shows its button alone and never takes a yes, until it is opened again", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener() {}, removeEventListener() {} }))
+    mutation.mockResolvedValue({ ok: true })
+    render(<AskAIActionProposal proposal={saved({ status: "cancelled" })} />)
+    expect(screen.queryByTestId("ask-ai-proposal-inline")).toBeNull()
+    expect(pending()).toBe(false)
+    expect(answerPendingProposal("yes")).toBeNull()
+    expect(submitted).not.toHaveBeenCalled()
+    await act(async () => void screen.getByTestId("ask-ai-proposal").click())
+    expect(screen.getByTestId("ask-ai-proposal-inline")).toBeTruthy()
+    expect(pending()).toBe(true)
+    expect(mutation).toHaveBeenCalledWith(expect.anything(), { messageId: "m1", index: 0, status: "pending" })
+  })
+})
+
+describe("a yes on a card that cannot run is given up, never kept for later", () => {
+  const wide = () => vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener() {}, removeEventListener() {} }))
+
+  it("says why, runs nothing when the card comes right later, and takes the next yes", async () => {
+    wide()
+    vi.useFakeTimers()
+    look = "blocked"
+    const { rerender } = render(<AskAIActionProposal proposal={borrow} />)
+    act(() => void answerPendingProposal("yes"))
+    await act(async () => void (await vi.advanceTimersByTimeAsync(4_000)))
+    expect(screen.getByTestId("ask-ai-proposal-blocked").textContent).toBe("Action unavailable: Insufficient USDC")
+    look = "ready"
+    rerender(<AskAIActionProposal proposal={{ ...borrow }} />)
+    await act(async () => void (await vi.advanceTimersByTimeAsync(20_000)))
+    expect(submitted).not.toHaveBeenCalled()
+    expect(pending()).toBe(true)
+  })
+
+  it("the user editing the card ends the yes at once", async () => {
+    wide()
+    vi.useFakeTimers()
+    look = "blocked"
+    render(<AskAIActionProposal proposal={borrow} />)
+    act(() => void answerPendingProposal("yes"))
+    await act(async () => void (await vi.advanceTimersByTimeAsync(500)))
+    act(() => void screen.getByLabelText("Amount").dispatchEvent(new Event("input", { bubbles: true })))
+    screen.getByTestId("action-footer-primary").setAttribute("data-look", "ready")
+    screen.getByTestId("action-footer-primary").removeAttribute("disabled")
+    await act(async () => void (await vi.advanceTimersByTimeAsync(20_000)))
+    expect(submitted).not.toHaveBeenCalled()
   })
 })
 

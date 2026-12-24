@@ -25,8 +25,11 @@ import {
   ASK_AI_VOICE_CONFIRM_EVENT,
 } from "./ask-ai-voice"
 
-/** What became of a card, saved with its answer (askAI.recordProposalOutcome): every device shows the same. */
-export type AskAIProposalOutcome = { status: "running" | "done" | "cancelled"; at?: number; label?: string }
+/**
+ * What became of a card, saved with its answer (askAI.recordProposalOutcome): every device shows the same. "pending"
+ * is a card waiting again: its yes could not run it, or it was opened again after a no.
+ */
+export type AskAIProposalOutcome = { status: "running" | "done" | "cancelled" | "pending"; at?: number; label?: string }
 
 /** A saved answer's card: where its outcome is kept (the answer and the card's place in it) and that outcome. */
 export type AskAISavedCard = { messageId: string; index: number; outcome?: AskAIProposalOutcome }
@@ -169,8 +172,14 @@ const SENT = '[data-testid="action-processing-stage"], [data-testid="action-succ
  * and then the review's (review → wallet), each once, as soon as it is ready. Only this card's own buttons, and only a
  * real action button (`ready`, or `warning` for an action with a stated risk): never a link, a "Get gas" step or a
  * receipt's "View in portfolio". Stops once the action is sent, or after `tries` looks (~20 s) with nothing to press.
+ *
+ * A yes answers the card as it stood. A card that cannot run ("Insufficient EURC") gives the yes up after
+ * BLOCKED_LOOKS, and the user touching the card gives it up at once: it stayed armed for 20 s, and typing a smaller
+ * amount ran the action with no button pressed. `onGivenUp` gets the blocked button's words, or null for the rest.
  * Returns a function that stops it.
  */
+const BLOCKED_LOOKS = 12
+
 export function confirmThroughCard(
   scope: () => Element | null,
   {
@@ -178,20 +187,35 @@ export function confirmThroughCard(
     everyMs = 250,
     // Off, a `warning` button (an action with a stated risk) is left for the user to press.
     allowWarning = true,
-  }: { tries?: number; everyMs?: number; allowWarning?: boolean } = {},
+    onGivenUp,
+  }: { tries?: number; everyMs?: number; allowWarning?: boolean; onGivenUp?: (reason: string | null) => void } = {},
 ) {
   let pressedForm = false
   let pressedReview = false
+  let blockedLooks = 0
   let timer: ReturnType<typeof setTimeout> | undefined
+  const touched = (event: Event) => {
+    if (event.target instanceof Node && scope()?.contains(event.target)) giveUp(null)
+  }
+  const stop = () => {
+    clearTimeout(timer)
+    document.removeEventListener("input", touched, true)
+    document.removeEventListener("pointerdown", touched, true)
+  }
+  const giveUp = (reason: string | null) => {
+    stop()
+    if (!pressedReview) onGivenUp?.(reason)
+  }
   const tick = () => {
     const root = scope()
-    if (root?.querySelector(SENT)) return
+    if (root?.querySelector(SENT)) return stop()
     const review = root?.querySelector('[data-testid="action-review-stage"]')
     const button = root?.querySelector<HTMLButtonElement>('button[data-testid="action-footer-primary"]')
     const look = button?.dataset.look
     const ready = Boolean(button) && !button!.disabled && button!.getAttribute("aria-busy") !== "true" && (look === "ready" || (allowWarning && look === "warning"))
     if (ready && review && !pressedReview) {
       pressedReview = true
+      stop()
       button!.click()
       return
     }
@@ -199,10 +223,15 @@ export function confirmThroughCard(
       pressedForm = true
       button!.click()
     }
+    blockedLooks = look === "blocked" || look === "step" ? blockedLooks + 1 : 0
+    if (blockedLooks >= BLOCKED_LOOKS) return giveUp(button?.textContent?.trim() || null)
     if (--tries > 0) timer = setTimeout(tick, everyMs)
+    else giveUp(null)
   }
+  document.addEventListener("input", touched, true)
+  document.addEventListener("pointerdown", touched, true)
   tick()
-  return () => clearTimeout(timer)
+  return stop
 }
 
 /**
@@ -233,6 +262,13 @@ export function AskAIActionProposal({
   // "Done" line once the action's receipt shows, as a finished task ends with a summary (B1z15).
   const [doneHere, setDoneHere] = useState(false)
   const done = doneHere || savedDone
+  // Dropped with a no before this visit: it stays dropped (a reload brought the card back, and a yes ran it). Its
+  // button opens it again.
+  const [reopened, setReopened] = useState(false)
+  const dropped = savedOutcome?.status === "cancelled" && !reopened
+  const showInline = inlineOpen && !dropped
+  /** Why a yes could not run the card: its button's words. */
+  const [blockedBy, setBlockedBy] = useState<string | null>(null)
   const inlineRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (done) return
@@ -248,11 +284,11 @@ export function AskAIActionProposal({
     const observer = new MutationObserver(check)
     observer.observe(root, { childList: true, subtree: true })
     return () => observer.disconnect()
-  }, [inline, inlineOpen, dialogOpen, done])
+  }, [inline, showInline, dialogOpen, done])
   // The inline card grows as it moves form → review → receipt: bring its bottom (the buttons) back above the composer.
   useEffect(() => {
     const box = inlineRef.current
-    if (!inline || !inlineOpen || !box || typeof ResizeObserver === "undefined") return
+    if (!inline || !showInline || !box || typeof ResizeObserver === "undefined") return
     let last = box.offsetHeight
     const observer = new ResizeObserver(() => {
       const height = box.offsetHeight
@@ -261,7 +297,7 @@ export function AskAIActionProposal({
     })
     observer.observe(box)
     return () => observer.disconnect()
-  }, [inline, inlineOpen])
+  }, [inline, showInline])
   const setOpen = (open: boolean) => (inline ? setInlineOpen(open) : setDialogOpen(open))
   const anchorRef = useRef<HTMLSpanElement>(null)
   // Umbrella runs as a card where it is configured (always in Sandbox); elsewhere it stays a link to /umbrella.
@@ -269,10 +305,19 @@ export function AskAIActionProposal({
 
   // A card answers one yes or no: once run or dropped, a later "yes" belongs to the next proposal.
   const [answered, setAnswered] = useState(false)
+  /** The card's button: a card dropped with a no is opened again, and waits for its yes again. */
+  const openAgain = () => {
+    if (dropped || answered) {
+      setReopened(true)
+      setAnswered(false)
+      void saveProposalOutcome(proposal.saved, "pending")
+    }
+    setOpen(true)
+  }
   const closePanel = useContext(AskAIProposalPanelCloseContext)
   useEffect(() => {
     // A finished card (its receipt shows) has had its answer: "ok thanks" after it is a message, not a second run.
-    if (answered || linkOnly || !live || done) return
+    if (answered || linkOnly || !live || done || dropped) return
     const w = window as unknown as Record<string, unknown>
     const isNewest = () => {
       const cards = document.querySelectorAll("[data-ask-ai-proposal-anchor]")
@@ -285,12 +330,20 @@ export function AskAIActionProposal({
     const onConfirm = () => {
       if (!isNewest()) return
       setAnswered(true)
+      setBlockedBy(null)
       delete w[ASK_AI_PENDING_PROPOSAL]
       const run = () => {
         setOpen(true)
         // This card only: inline it is this card's own box (an older card's receipt is never touched); on phones the
         // one open sheet.
-        confirmThroughCard(() => (inline ? inlineRef.current : document.querySelector("[data-ask-ai-proposal-dialog]")))
+        confirmThroughCard(() => (inline ? inlineRef.current : document.querySelector("[data-ask-ai-proposal-dialog]")), {
+          // The yes ran nothing: the card says why, and waits for the next one.
+          onGivenUp: (reason) => {
+            setBlockedBy(reason)
+            setAnswered(false)
+            void saveProposalOutcome(proposal.saved, "pending")
+          },
+        })
       }
       // A card not saved yet (its answer still streaming) has nothing to claim.
       if (!proposal.saved) return run()
@@ -302,6 +355,8 @@ export function AskAIActionProposal({
     const onCancel = () => {
       if (!isNewest()) return
       setAnswered(true)
+      setReopened(false)
+      setBlockedBy(null)
       delete w[ASK_AI_PENDING_PROPOSAL]
       setDialogOpen(false)
       setInlineOpen(false)
@@ -315,7 +370,7 @@ export function AskAIActionProposal({
       window.removeEventListener(ASK_AI_VOICE_CANCEL_EVENT, onCancel)
       if (isNewest() || !document.contains(anchorRef.current)) delete w[ASK_AI_PENDING_PROPOSAL]
     }
-  }, [answered, proposal, inline, live, done])
+  }, [answered, proposal, inline, live, done, dropped])
 
   const buttonClass =
     "inline-flex h-10 items-center justify-center rounded-full bg-brand px-5 text-[14px] font-medium text-white transition hover:opacity-90"
@@ -327,6 +382,23 @@ export function AskAIActionProposal({
       </Link>
     )
   }
+
+  const doneLine = done ? (
+    <p className="mt-2 flex items-center gap-1.5 text-[14px] text-foreground" data-testid="ask-ai-proposal-done">
+      <Check aria-hidden className="size-4 text-brand" />
+      {t("Done")}: {label}
+    </p>
+  ) : blockedBy ? (
+    <p className="mt-2 text-[14px] text-muted-foreground" role="status" data-testid="ask-ai-proposal-blocked">
+      {t("Action unavailable")}: {blockedBy}
+    </p>
+  ) : null
+  // A card that ran has no button: on phones it stayed live above its own "Done" line and opened the filled form again.
+  const openButton = done ? null : (
+    <button type="button" className={buttonClass} onClick={openAgain} data-testid="ask-ai-proposal">
+      {label}
+    </button>
+  )
 
   // A card that ran before this visit: its receipt line alone. The anchor stays, so an older card never takes the "yes".
   if (savedDone && !doneHere) {
@@ -344,7 +416,7 @@ export function AskAIActionProposal({
     return (
       <>
         <span ref={anchorRef} data-ask-ai-proposal-anchor="" hidden />
-        {inlineOpen ? (
+        {showInline ? (
           <div
             ref={inlineRef}
             className="w-full max-w-[480px] scroll-mb-56 rounded-radius-xl border border-border bg-background p-3 [&_[data-testid=action-page-close-row]]:hidden [&_[data-testid=action-page-shell]]:!min-h-0 [&_[data-testid=action-page-shell]]:!px-0 [&_[data-testid=action-page-shell]]:!pt-0 [&_[data-testid=action-page-shell]]:bg-transparent"
@@ -356,25 +428,16 @@ export function AskAIActionProposal({
             </ActionInSheetContext.Provider>
           </div>
         ) : (
-          <button type="button" className={buttonClass} onClick={() => setInlineOpen(true)} data-testid="ask-ai-proposal">
-            {label}
-          </button>
+          openButton
         )}
-        {done ? (
-          <p className="mt-2 flex items-center gap-1.5 text-[14px] text-foreground" data-testid="ask-ai-proposal-done">
-            <Check aria-hidden className="size-4 text-brand" />
-            {t("Done")}: {label}
-          </p>
-        ) : null}
+        {doneLine}
       </>
     )
   }
   return (
     <>
       <span ref={anchorRef} data-ask-ai-proposal-anchor="" hidden />
-      <button type="button" className={buttonClass} onClick={() => setOpen(true)} data-testid="ask-ai-proposal">
-        {label}
-      </button>
+      {openButton}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <SheetContent
           title={title}
@@ -387,12 +450,7 @@ export function AskAIActionProposal({
           </ActionInSheetContext.Provider>
         </SheetContent>
       </Dialog>
-      {done ? (
-        <p className="mt-2 flex items-center gap-1.5 text-[14px] text-foreground" data-testid="ask-ai-proposal-done">
-          <Check aria-hidden className="size-4 text-brand" />
-          {t("Done")}: {label}
-        </p>
-      ) : null}
+      {doneLine}
     </>
   )
 }

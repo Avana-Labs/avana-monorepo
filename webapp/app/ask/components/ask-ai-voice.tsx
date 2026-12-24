@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Mic, MicOff, Square } from "lucide-react"
 import { api } from "@/convex/_generated/api"
+import { yesNoAnyLanguage as readYesNo } from "@/convex/lib/askAI/yesNo"
 import { askAIBackendClient } from "../ask-ai-convex-boundary"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useAppSettings } from "@/app/lib/settings/app-settings"
@@ -24,73 +25,11 @@ export function speechLocale(htmlLang: string | undefined | null) {
 }
 
 /**
- * Whole-utterance yes and no, per app language. English always counts too (people answer "ok" in any language).
- * Matched after lower-casing and dropping punctuation, so scripts without word breaks (zh, ja) work.
- */
-const YES_NO: Record<string, { yes: string[]; no: string[] }> = {
-  en: { yes: ["yes", "yeah", "yep", "sure", "ok", "okay", "confirm", "do it", "go ahead", "run it"], no: ["no", "nope", "cancel", "stop", "never mind", "don't", "dont"] },
-  zh: { yes: ["是", "是的", "好", "好的", "确认", "可以", "行", "对"], no: ["不", "不要", "不是", "取消", "算了", "停"] },
-  es: { yes: ["sí", "si", "vale", "claro", "confirmar", "confirmo", "hazlo", "adelante", "de acuerdo"], no: ["no", "cancelar", "cancela", "para", "olvídalo"] },
-  ar: { yes: ["نعم", "أجل", "اجل", "حسنا", "حسناً", "تأكيد", "أكد", "موافق", "تمام"], no: ["لا", "إلغاء", "الغاء", "توقف", "كلا"] },
-  de: { yes: ["ja", "jawohl", "okay", "bestätigen", "bestätige", "mach es", "los"], no: ["nein", "abbrechen", "stopp", "stop", "lass es"] },
-  hi: { yes: ["हाँ", "हां", "हा", "ठीक है", "पुष्टि करें", "करो", "जी हाँ"], no: ["नहीं", "नही", "रद्द करें", "रद्द", "रुको", "मत करो"] },
-  tr: { yes: ["evet", "tamam", "olur", "onayla", "onaylıyorum", "yap"], no: ["hayır", "hayir", "iptal", "vazgeç", "dur"] },
-  nl: { yes: ["ja", "oké", "oke", "prima", "bevestig", "bevestigen", "doe maar", "doe het"], no: ["nee", "annuleer", "annuleren", "stop", "laat maar"] },
-  fr: { yes: ["oui", "ouais", "d'accord", "daccord", "confirmer", "confirme", "vas-y", "vas y", "allez-y"], no: ["non", "annuler", "annule", "arrête", "laisse tomber"] },
-  id: { yes: ["ya", "iya", "oke", "baik", "konfirmasi", "lakukan", "setuju"], no: ["tidak", "nggak", "gak", "batal", "batalkan", "berhenti"] },
-  ja: { yes: ["はい", "うん", "ええ", "お願いします", "確認", "実行", "オーケー"], no: ["いいえ", "いや", "キャンセル", "やめて", "やめる", "中止"] },
-  ko: { yes: ["네", "예", "응", "좋아", "확인", "진행", "해줘"], no: ["아니", "아니요", "아니오", "취소", "그만", "됐어"] },
-  pt: { yes: ["sim", "claro", "ok", "confirmar", "confirmo", "pode", "faça", "vai"], no: ["não", "nao", "cancelar", "cancela", "para", "deixa"] },
-  ru: { yes: ["да", "ага", "хорошо", "ладно", "подтверждаю", "подтвердить", "давай", "делай"], no: ["нет", "отмена", "отменить", "стоп", "не надо"] },
-}
-
-function normalizeAnswer(text: string) {
-  return text.toLowerCase().replace(/[\s.!?,;:¡¿。！？、，“”"']+$/gu, "").replace(/^[\s¡¿"“]+/u, "").replace(/\s+/g, " ").trim()
-}
-
-/** A go-ahead said inside a longer sentence ("go ahead and confirm this", "can you send it"). English, any app language. */
-const STRONG_YES = [
-  "confirm it", "confirm this", "confirm that", "confirm now", "confirm please", "go ahead", "do it", "send it", "run it", "approve it",
-  "execute it", "submit it", "go for it", "make it happen", "let's do it", "lets do it", "sign it",
-]
-const STRONG_NO = ["cancel it", "cancel that", "cancel this", "stop it", "never mind", "nevermind", "don't", "dont", "do not", "forget it", "drop it"]
-/** A bare verb answers the card only as the last word ("can you confirm"); "confirm my balance" is a request. */
-const CLOSING_YES = ["confirm", "proceed", "approve", "execute", "submit"]
-const CLOSING_NO = ["cancel", "stop", "abort"]
-/** Said first, these answer the card ("yes please", "no thanks"); later in a sentence they are just words. */
-const LEADING_YES = ["yes", "yeah", "yep", "yup", "sure", "ok", "okay", "alright", "please do", "sounds good", "looks good"]
-const LEADING_NO = ["no", "nope", "nah"]
-/** A changed request or a question goes to the model, never to the card ("yes but make it 5", "should I confirm?"). */
-const NOT_AN_ANSWER = /\d|\?|\b(but|instead|change|what|how|why|should|which|when|where|who|is it|are you|explain|tell me|show me)\b/
-const MAX_ANSWER_WORDS = 16
-
-const words = (text: string) => ` ${text.replace(/[.!?,;:¡¿。！？、，“”"]+/gu, " ").replace(/\s+/g, " ").trim()} `
-const has = (spaced: string, phrase: string) => spaced.includes(` ${phrase} `)
-const leads = (spaced: string, phrase: string) => spaced.startsWith(` ${phrase} `)
-const closes = (spaced: string, phrase: string) => spaced.endsWith(` ${phrase} `)
-
-/**
- * "confirm", "cancel" or null for a spoken or typed reply, in the app language or English. A whole short reply
- * ("yes", "oui", "取消") always counts; so does a clear go-ahead inside a sentence ("go ahead and confirm this, we
- * want to make sure it works"). A question or a changed request is null: it is a new message for the model.
+ * "confirm", "cancel" or null for a spoken or typed reply, in the app language, English or the chat's own (lib/askAI/yesNo.ts, shared
+ * with the backend). Null is a new message for the model.
  */
 export function yesNoAnswer(text: string, htmlLang?: string | null): "confirm" | "cancel" | null {
-  const said = normalizeAnswer(text)
-  if (!said) return null
-  const base = (htmlLang ?? (typeof document !== "undefined" ? document.documentElement.lang : "en") ?? "en").toLowerCase().split("-")[0]
-  const lists = [YES_NO[base], YES_NO.en].filter(Boolean)
-  if (lists.some((list) => list.yes.includes(said))) return "confirm"
-  if (lists.some((list) => list.no.includes(said))) return "cancel"
-  if (NOT_AN_ANSWER.test(text.toLowerCase())) return null
-  const spaced = words(said)
-  if (spaced.trim().split(" ").length > MAX_ANSWER_WORDS) return null
-  const local = base === "en" ? undefined : YES_NO[base]
-  // A "no" anywhere wins over a "yes" ("no, don't confirm"; "do not send it").
-  if (STRONG_NO.some((phrase) => has(spaced, phrase)) || LEADING_NO.some((phrase) => leads(spaced, phrase)) || CLOSING_NO.some((phrase) => closes(spaced, phrase))) return "cancel"
-  if (local?.no.some((phrase) => leads(spaced, phrase) || (!said.includes(" ") && said.startsWith(phrase) && phrase.length > 1))) return "cancel"
-  if (STRONG_YES.some((phrase) => has(spaced, phrase)) || LEADING_YES.some((phrase) => leads(spaced, phrase)) || CLOSING_YES.some((phrase) => closes(spaced, phrase))) return "confirm"
-  if (local?.yes.some((phrase) => leads(spaced, phrase) || (!said.includes(" ") && said.startsWith(phrase) && phrase.length > 1))) return "confirm"
-  return null
+  return readYesNo(text, htmlLang ?? (typeof document !== "undefined" ? document.documentElement.lang : "en"))
 }
 /** Fired when the user says or types "no" or "cancel" while an action card is pending: the card is dropped. */
 export const ASK_AI_VOICE_CANCEL_EVENT = "avana:ask-ai-voice-cancel"
@@ -98,6 +37,8 @@ export const ASK_AI_VOICE_CANCEL_EVENT = "avana:ask-ai-voice-cancel"
 export const ASK_AI_PROPOSAL_PENDING_EVENT = "avana:ask-ai-proposal-pending"
 /** The browser ends its speech session on its own in a pause; it is reopened this many times in a row without a word. */
 const MAX_EMPTY_SESSIONS = 3
+/** A spoken yes or no acts this long after it settles: "yes… but wait" settled at "yes", and the card ran. */
+export const ANSWER_SETTLE_MS = 700
 /** The longest a stop or a send waits for the server's transcript before keeping the browser's words. */
 export const POLISH_TIMEOUT_MS = 6000
 /** The samples the small waveform shows, about a second: it moves right to left, newest on the right. */
@@ -372,6 +313,7 @@ export function useVoiceInput({
       let failed: VoiceError | null = null
       let stopping = false
       let emptySessions = 0
+      let answerTimer: ReturnType<typeof setTimeout> | undefined
       // The browser's speech service failed while recording: the recording alone goes on until the user stops.
       let recordingOnly = false
       recognition.onresult = (event) => {
@@ -379,10 +321,15 @@ export function useVoiceInput({
         spoken = joinText(earlier, transcriptOf(event.results))
         emptySessions = 0
         const settled = Boolean(event.results[event.results.length - 1]?.isFinal)
-        // A spoken yes or no to the pending card acts at once: no Stop, no Send.
+        // A spoken yes or no to the pending card acts on its own (no Stop, no Send) once nothing more is said.
+        clearTimeout(answerTimer)
         if (settled && hasPendingProposal() && yesNoAnswer(spoken)) {
-          stopping = true
-          return recognition.stop()
+          answerTimer = setTimeout(() => {
+            if (cancelled || stopping) return
+            stopping = true
+            recognition.stop()
+          }, ANSWER_SETTLE_MS)
+          return
         }
         // Never sent by itself: a pause cut people off mid-sentence (Josue, 21 Dec). Send is always the user's.
         write(joinText(base, spoken))
@@ -410,6 +357,7 @@ export function useVoiceInput({
           recordingOnly = true
           return
         }
+        clearTimeout(answerTimer)
         if (cancelled) {
           release()
           return done(base)
