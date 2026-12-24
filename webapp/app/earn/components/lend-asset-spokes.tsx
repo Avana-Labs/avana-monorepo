@@ -526,7 +526,8 @@ function AssetSection({
       </div>
 
       <DesktopTableSurface className="!rounded-none">
-        <ScrollableTable layout={layout}>
+        {/* One set of column positions for every group's table (23 Dec QA: APY at 681/714/674/689px at 1920). */}
+        <ScrollableTable layout={layout} gapGroup="earn-assets">
           <thead>
             <tr className={TABLE_HEADER_ROW}>
               <th className={cn(TABLE_HEADER_CELL, "pl-6 pr-3", TABLE_PHONE_INDEX_CELL, LEND_TABLE_LAYOUT.header.index)}>

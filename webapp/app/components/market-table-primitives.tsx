@@ -17,7 +17,7 @@ import {
   type TableColumnLayout,
   type TableSortDirection,
 } from "@/app/lib/ui/table-row-hover"
-import { type EvenGapRole, useEvenColumnGaps } from "@/app/lib/ui/even-column-gaps"
+import { EVEN_GAP_GROUP_ATTR, type EvenGapRole, useEvenColumnGaps } from "@/app/lib/ui/even-column-gaps"
 import { cn } from "@/lib/utils"
 
 export function DesktopTableSurface({ children, className }: { children: ReactNode; className?: string }) {
@@ -219,17 +219,20 @@ export function ScrollableTable({
   layout,
   children,
   className,
+  gapGroup,
 }: {
   layout: TableColumnLayout
   children: ReactNode
   className?: string
+  /** Stacked tables of one list (Earn's asset groups) sharing one set of column positions (`useEvenColumnGaps`). */
+  gapGroup?: string
 }) {
   const { t } = useTranslation()
   const scrollerRef = useRef<HTMLDivElement | null>(null)
   const tableRef = useRef<HTMLTableElement | null>(null)
   const kinds = layout.kinds
   const roleOf = useCallback((index: number) => evenGapRole(kinds[index]), [kinds])
-  useEvenColumnGaps(tableRef, roleOf)
+  useEvenColumnGaps(tableRef, roleOf, [], gapGroup)
   const [scrollState, setScrollState] = useState({ canPrev: false, canNext: false })
 
   const measure = useCallback(() => {
@@ -288,6 +291,7 @@ export function ScrollableTable({
             takes each breakpoint's own min width instead (none on phones). */}
         <table
           ref={tableRef}
+          {...(gapGroup ? { [EVEN_GAP_GROUP_ATTR]: gapGroup } : {})}
           className={cn(
             TABLE_FIXED,
             TABLE_BASE,
