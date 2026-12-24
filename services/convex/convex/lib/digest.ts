@@ -159,7 +159,7 @@ export function rateMoveOf(n: { _id: string; body: string; href?: string; create
     kind: "rate-move",
     urgency: cost ? 30 : 20,
     subject,
-    href: n.href ?? (side === "supply" ? "/lend" : "/borrow"),
+    href: n.href ?? (side === "supply" ? "/earn" : "/borrow"),
     at: n.createdAt,
     ratePct,
     prevRatePct,

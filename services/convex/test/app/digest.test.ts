@@ -69,7 +69,7 @@ describe("wallet/notifications:digest", () => {
     const d = await t.withIdentity({ subject: WALLET }).query(api.wallet.notifications.digest, { wallet: WALLET })
     expect(d.name).toBe("Josue")
     expect(d.needs.map((n) => n.kind)).toEqual(["liquidation-risk", "tx-pending", "rewards-ready"])
-    expect(d.needs[1]?.href).toBe(`/transactions/${HASH}`)
+    expect(d.needs[1]?.href).toBe(`/activity/${HASH}`)
     expect(d.critical?.kind).toBe("liquidation-risk")
     expect(d.brief.rateMoves[0]).toMatchObject({ subject: "GHO", ratePct: 6.5 })
     await expect(t.query(api.wallet.notifications.digest, { wallet: WALLET })).rejects.toThrow()

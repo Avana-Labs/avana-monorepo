@@ -94,7 +94,7 @@ export function categoryOfIntent(kind: string, page?: { scope: "lend" | "asset" 
 }
 
 /** The in-app receipt page of a transaction (the webapp's `transactionReceiptPath`). */
-export const txReceiptHref = (txHash: string) => `/transactions/${encodeURIComponent(txHash.toLowerCase())}`;
+export const txReceiptHref = (txHash: string) => `/activity/${encodeURIComponent(txHash.toLowerCase())}`;
 
 /** The dedupe key a transaction's outcome shares between the intent tracker and the import. */
 export const txDedupeKey = (txHashOrId: string, outcome: "confirmed" | "failed" | "dropped") => `tx:${txHashOrId}:${outcome}`;

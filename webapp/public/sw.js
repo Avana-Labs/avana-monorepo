@@ -1,6 +1,10 @@
 // Avana notifications service worker: shows a Web Push notification and opens its page on click.
 // Pushes carry only a title, a body and an app path; nothing else runs here.
 
+// A receipt's address before it moved to /activity: a notification already shown, or sent by a backend not yet
+// updated, still names it (the app reads its saved links the same way, app/lib/stored-links.ts).
+const currentHref = (href) => href.replace(/^\/transactions(?=[/?#]|$)/, "/activity")
+
 self.addEventListener("push", (event) => {
   let payload
   try {
@@ -9,7 +13,7 @@ self.addEventListener("push", (event) => {
     payload = { title: "Avana", body: event.data ? event.data.text() : "" }
   }
   const title = typeof payload.title === "string" && payload.title ? payload.title : "Avana"
-  const href = typeof payload.href === "string" && payload.href.startsWith("/") ? payload.href : "/dashboard"
+  const href = typeof payload.href === "string" && payload.href.startsWith("/") ? payload.href : "/portfolio"
   event.waitUntil(
     self.registration.showNotification(title, {
       body: typeof payload.body === "string" ? payload.body : "",
@@ -22,7 +26,7 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close()
-  const href = (event.notification.data && event.notification.data.href) || "/dashboard"
+  const href = currentHref((event.notification.data && event.notification.data.href) || "/portfolio")
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
       for (const client of windows) {

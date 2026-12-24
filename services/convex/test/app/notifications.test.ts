@@ -183,7 +183,7 @@ describe("notification text in the reader's language", () => {
     const t = convexTest(schema, modules)
     const id = await t.run(async (ctx) => {
       await ctx.db.insert("pushSubscriptions", { wallet: WALLET, endpoint: "https://push.example/1", p256dh: "k", auth: "a", createdAt: 1 })
-      return ctx.db.insert("notifications", { wallet: WALLET, category: "earn", kind: "tx", title: "Transaction confirmed", body: "Deposit: confirmed on chain.", href: "/transactions/0x1", dedupeKey: "k", createdAt: 1 })
+      return ctx.db.insert("notifications", { wallet: WALLET, category: "earn", kind: "tx", title: "Transaction confirmed", body: "Deposit: confirmed on chain.", href: "/activity/0x1", dedupeKey: "k", createdAt: 1 })
     })
     await t.withIdentity({ subject: WALLET }).mutation(api.wallet.profiles.savePreferences, { preferences: { language: "JA" } })
     const found = await t.query(internal.wallet.push.target, { notificationId: id })
@@ -193,7 +193,7 @@ describe("notification text in the reader's language", () => {
       title: NOTIFICATION_TRANSLATIONS["Transaction confirmed"]!.JA,
       body: NOTIFICATION_TRANSLATIONS["{action}: confirmed on chain."]!.JA!.replace("{action}", NOTIFICATION_TRANSLATIONS.Deposit!.JA!),
       category: "earn",
-      href: "/transactions/0x1",
+      href: "/activity/0x1",
       id,
     })
   })

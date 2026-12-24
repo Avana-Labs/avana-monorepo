@@ -9,6 +9,7 @@ import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { getAppSettings, setAppSettings, type HealthFactorAlert } from "@/app/lib/settings/app-settings"
+import { currentHref } from "@/app/lib/stored-links"
 import { usePriceFor } from "@/app/lib/prices/token-prices-context"
 import { readStakesCopy } from "@/app/lib/umbrella/use-umbrella-stakes"
 import { chainUmbrellaDeployments, type UmbrellaStake } from "@/app/lib/umbrella/stake-read"
@@ -84,6 +85,16 @@ const subscribeDigest = (listener: () => void) => {
     digestListeners.delete(listener)
   }
 }
+const withCurrentHref = (item: DigestItem): DigestItem => ({ ...item, href: currentHref(item.href) })
+/** The digest with every link it shows at today's address (a notification keeps the one it was saved with). */
+export function withCurrentHrefs(digest: Digest): Digest {
+  return {
+    ...digest,
+    needs: digest.needs.map(withCurrentHref),
+    watch: digest.watch.map(withCurrentHref),
+    critical: digest.critical && withCurrentHref(digest.critical),
+  }
+}
 function askDigest(key: string): Promise<void> {
   const asking = digestAsking.get(key)
   if (asking) return asking
@@ -93,7 +104,7 @@ function askDigest(key: string): Promise<void> {
   }
   const request = sharedQueryOnce(api.wallet.notifications.digest, JSON.parse(key)).then(
     (value) => {
-      if (value !== undefined) answered(value as Digest)
+      if (value !== undefined) answered(value && withCurrentHrefs(value as Digest))
     },
     () => answered(null),
   )
