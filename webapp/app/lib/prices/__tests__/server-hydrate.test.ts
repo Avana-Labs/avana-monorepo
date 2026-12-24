@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const fetchTokenPrices = vi.hoisted(() => vi.fn<() => Promise<Record<string, number> | null>>())
 vi.mock("server-only", () => ({}))
-vi.mock("next/cache", () => ({ unstable_cache: (read: typeof fetchTokenPrices) => read }))
+vi.mock("next/cache", () => ({ unstable_cache: (read: typeof fetchTokenPrices) => read, io: async () => {} }))
 vi.mock("../server-snapshot", () => ({ fetchTokenPrices }))
 vi.mock("../canonical", () => ({ setCanonicalPrices: vi.fn() }))
 
