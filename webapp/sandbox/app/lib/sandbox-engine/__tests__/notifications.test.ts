@@ -171,7 +171,12 @@ describe("Sandbox notification feed", () => {
       at: START + (index + 1) * HOUR,
       spokes: [{ spokeId: "uni-v2", healthFactorWad: wad(hf) }],
     }))
-    const items = buildFeed(starterRecords({ transactions: [], tranches: [], loops: [], riskSnapshots: snapshots }), NOW + DAY)
+    // At a 1.50 level (Settings → Alerts), set here: the default is 2.
+    const items = buildFeed(
+      starterRecords({ transactions: [], tranches: [], loops: [], riskSnapshots: snapshots }),
+      NOW + DAY,
+      { ...DEFAULT_FEED_ALERTS, healthFactorBelow: 1.5 },
+    )
     expect(items.map((item) => [item.kind, (item.createdAt - START) / HOUR, item.body])).toEqual([
       ["health", 2, "Uniswap v2 LPs · 1.42"],
       ["health", 7, "Uniswap v2 LPs · 1.30"],
@@ -179,8 +184,8 @@ describe("Sandbox notification feed", () => {
       ["health", 10, "Uniswap v2 LPs · 1.02"],
       ["liquidation-risk", 10, "Uniswap v2 LPs · 1.02"],
     ])
-    expect(stepHealthAlerts({ health: true, risk: false }, 1.58).next.health).toBe(true)
-    expect(stepHealthAlerts({ health: true, risk: false }, 1.61).next.health).toBe(false)
+    expect(stepHealthAlerts({ health: true, risk: false }, 1.58, 1.5).next.health).toBe(true)
+    expect(stepHealthAlerts({ health: true, risk: false }, 1.61, 1.5).next.health).toBe(false)
   })
 
   it("alerts per Borrow market, so a low market is not hidden by a healthy one on its Spoke", () => {
@@ -234,11 +239,11 @@ describe("Sandbox notification feed", () => {
   })
 
   it("follows Settings → Alerts: the health level and which kinds show", () => {
-    const alerts = { ...DEFAULT_FEED_ALERTS }
+    const alerts = { ...DEFAULT_FEED_ALERTS, healthFactorBelow: 1.5 }
     const kinds = (records: FeedRecords, a: typeof alerts) => buildFeed(records, NOW, a).map((item) => item.kind)
     // Transaction updates and Rewards ready off: only cooldowns and health alerts remain.
     expect(new Set(kinds(starterRecords(), { ...alerts, transactionUpdates: false, rewardsReady: false }))).toEqual(new Set(["cooldown"]))
-    // A loop at 1.8 is above the default 1.5 but below a level of 2.
+    // A loop at 1.8 is above a 1.5 level but below a level of 2 (the default).
     const loop = starterRecords({
       transactions: [],
       tranches: [],
@@ -246,6 +251,9 @@ describe("Sandbox notification feed", () => {
     })
     expect(kinds(loop, alerts)).not.toContain("health")
     expect(kinds(loop, { ...alerts, healthFactorBelow: 2 })).toContain("health")
+    expect(kinds(loop, DEFAULT_FEED_ALERTS)).toContain("health")
+    // A level set on the loop's own row fires its alert, as the digest names it (one level per position).
+    expect(kinds(loop, { ...alerts, positions: [{ key: "loop:aave-gho", below: 2 }] })).toContain("health")
     // Liquidation risk off hides that alert; the health alert still shows.
     const risky = starterRecords({
       transactions: [],
@@ -308,7 +316,8 @@ describe("Sandbox notification functions", () => {
       riskSnapshots: [{ wallet: WALLET, at: NOW - 1000, spokes: [], markets: [{ marketSlug: "wbtc-usdc", healthFactorWad: "1800000000000000000" }] }],
       markets: [{ scope: "pool", slug: "wbtc-usdc", symbol: "WBTC/USDC", name: "WBTC/USDC", chainId: 1, createdAt: 0 }],
     })
-    const digest = () => engine.runQuery("wallet/notifications:digest", { wallet: WALLET }) as Promise<{ critical: { preview?: boolean; subject: string } | null; watch: Array<{ subject: string }> }>
+    const alerts = { ...DEFAULT_FEED_ALERTS, healthFactorBelow: 1.5 }
+    const digest = () => engine.runQuery("wallet/notifications:digest", { wallet: WALLET, alerts }) as Promise<{ critical: { preview?: boolean; subject: string } | null; watch: Array<{ subject: string }> }>
     expect((await digest()).critical).toBeNull()
     expect((await digest()).watch.map((w) => w.subject)).toContain("WBTC/USDC")
     await engine.runMutation("wallet/notifications:previewCritical", { wallet: WALLET, on: true })

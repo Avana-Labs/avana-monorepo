@@ -16,7 +16,7 @@ import {
   type FunctionReturnType,
 } from "@sandbox/app/lib/sandbox-engine/_generated/api"
 import type { SandboxEngine } from "@sandbox/app/lib/sandbox-engine/runtime/engine"
-import { SANDBOX_SESSION_STORAGE_KEY } from "@/app/lib/sandbox-session-key"
+import { SANDBOX_POSITION_ALERTS_KEY, SANDBOX_SESSION_STORAGE_KEY } from "@/app/lib/sandbox-session-key"
 import type { EngineSeed, PersistedState } from "@sandbox/app/lib/sandbox-engine/runtime/boot"
 import {
   isSnapshotPath,
@@ -155,6 +155,8 @@ export function resetSandboxSession() {
     window.sessionStorage.removeItem(STORAGE_KEY)
     // Portfolio 2's seeded history ends on the old wallet's figures (`use-portfolio-history.ts`, SANDBOX_ANCHOR_KEY).
     window.sessionStorage.removeItem("avana.sandbox.portfolio-anchor.v1")
+    // The old wallet's per-position alert levels end with it: the fresh wallet starts on the Settings level alone.
+    window.sessionStorage.removeItem(SANDBOX_POSITION_ALERTS_KEY)
   } catch {
     // Storage blocked: the reload below still starts a fresh in-memory session.
   }

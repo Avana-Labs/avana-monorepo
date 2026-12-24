@@ -24,7 +24,8 @@ export type AlertSettings = {
 export type PositionAlert = { key: string; below: HealthFactorAlert }
 export const MAX_POSITION_ALERTS = 50
 
-function positionAlertsOf(raw: unknown): PositionAlert[] | undefined {
+/** Known levels and keys only, the last `MAX_POSITION_ALERTS` kept; undefined when none is left. */
+export function positionAlertsOf(raw: unknown): PositionAlert[] | undefined {
   if (!Array.isArray(raw)) return undefined
   const kept = new Map<string, HealthFactorAlert>()
   for (const entry of raw as Array<Record<string, unknown>>) {

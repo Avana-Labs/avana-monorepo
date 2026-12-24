@@ -13,7 +13,7 @@ import { usePriceFor } from "@/app/lib/prices/token-prices-context"
 import { readStakesCopy } from "@/app/lib/umbrella/use-umbrella-stakes"
 import { chainUmbrellaDeployments, type UmbrellaStake } from "@/app/lib/umbrella/stake-read"
 import type { Digest, DigestItem } from "./notification-digest"
-import { useSandboxAlertArgs } from "./use-notification-feed"
+import { setSandboxPositionAlert, useSandboxAlertArgs } from "./use-notification-feed"
 
 export type AskAiQuota = { used: number; limit: number }
 
@@ -51,10 +51,18 @@ export function useNotificationDigest(): NotificationDigest {
     return ready.length === 0 ? digest : { ...digest, needs: [...ready, ...digest.needs] }
   }, [digest, priceFor, stakes])
 
-  const setPositionAlert = useCallback((key: string, below: HealthFactorAlert) => {
-    const current = getAppSettings().alerts.positions ?? []
-    setAppSettings({ alerts: { positions: [...current.filter((p) => p.key !== key), { key, below }] } })
-  }, [])
+  // A chain wallet's level goes in its Settings (synced to its profile); the Sandbox wallet's stays with its session.
+  const setPositionAlert = useCallback(
+    (key: string, below: HealthFactorAlert) => {
+      if (sandbox) {
+        setSandboxPositionAlert(key, below)
+        return
+      }
+      const current = getAppSettings().alerts.positions ?? []
+      setAppSettings({ alerts: { positions: [...current.filter((p) => p.key !== key), { key, below }] } })
+    },
+    [sandbox],
+  )
 
   return { wallet, sandbox, digest: merged, quota, setPositionAlert }
 }

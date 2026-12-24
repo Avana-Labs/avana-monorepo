@@ -128,9 +128,11 @@ const HOUR_MS = 3_600_000
 
 /**
  * The backend's alert levels (services/convex lib/preferences.ts and alerts.ts): the default health alert, the
- * liquidation-risk alert, and how far health must recover before an alert can fire again.
+ * liquidation-risk alert, and how far health must recover before an alert can fire again. The default is the one
+ * Settings → Alerts shows for a wallet that never set one (app-settings.ts, Josue 22 Dec: below 2), so an engine read
+ * without the app's alerts never fires at another level.
  */
-export const HEALTH_ALERT_BELOW = 1.5
+export const HEALTH_ALERT_BELOW = 2
 export const LIQUIDATION_RISK_BELOW = 1.05
 const REARM_MARGIN = 0.1
 
@@ -156,6 +158,10 @@ export const DEFAULT_FEED_ALERTS: FeedAlerts = {
   rateChanges: false,
   transactionUpdates: true,
 }
+
+/** A position's alert level: its own (set from its row in Things to watch), else the Settings level. */
+const positionAlertLevel = (alerts: FeedAlerts, key: string) =>
+  alerts.positions?.find((p) => p.key === key)?.below ?? alerts.healthFactorBelow
 
 const alertsValidator = v.optional(
   v.object({
@@ -421,7 +427,7 @@ function healthItem(id: string, kind: "health" | "liquidation-risk", body: strin
  * own account (credit-engine `calculateMarketCreditMetrics`), so one market's low health is not hidden by another's
  * on the same Spoke. A snapshot written before markets were recorded falls back to its Spokes.
  */
-function borrowHealthItems(snapshots: readonly FeedRiskSnapshot[], names: FeedNames, threshold: number): FeedItem[] {
+function borrowHealthItems(snapshots: readonly FeedRiskSnapshot[], names: FeedNames, alerts: FeedAlerts): FeedItem[] {
   const items: FeedItem[] = []
   const notified = new Map<string, Notified>()
   for (const snapshot of [...snapshots].sort((a, b) => a.at - b.at)) {
@@ -440,7 +446,8 @@ function borrowHealthItems(snapshots: readonly FeedRiskSnapshot[], names: FeedNa
     for (const account of accounts) {
       seen.add(account.key)
       const hf = healthOf(account.healthFactorWad)
-      const step = stepHealthAlerts(notified.get(account.key) ?? NOTHING_NOTIFIED, hf, threshold)
+      // Each market at its own level (set from its row), else the Settings level, as the digest and the backend.
+      const step = stepHealthAlerts(notified.get(account.key) ?? NOTHING_NOTIFIED, hf, positionAlertLevel(alerts, account.key))
       notified.set(account.key, step.next)
       const body = line(account.name, hf.toFixed(2))
       if (step.health) items.push(healthItem(`health:${account.key}:${snapshot.at}`, "health", body, "/portfolio", snapshot.at))
@@ -459,7 +466,7 @@ function loopHealthItems(loops: readonly FeedLoop[], names: FeedNames, alerts: F
   const items: FeedItem[] = []
   for (const loop of loops) {
     if (loop.status !== "open" || typeof loop.healthFactor !== "number") continue
-    if (loop.healthFactor >= alerts.healthFactorBelow && loop.healthFactor >= LIQUIDATION_RISK_BELOW) continue
+    if (loop.healthFactor >= positionAlertLevel(alerts, `loop:${loop.marketSlug}`) && loop.healthFactor >= LIQUIDATION_RISK_BELOW) continue
     // With Liquidation risk off, a loop that low still gets the health alert, as the backend sends both.
     const kind = loop.healthFactor < LIQUIDATION_RISK_BELOW && alerts.liquidationRisk ? "liquidation-risk" : "health"
     const body = line(names.market("multiply", loop.marketSlug) ?? loop.marketSlug, loop.healthFactor.toFixed(2))
@@ -508,7 +515,7 @@ export function buildFeed(records: FeedRecords, now: number, alerts: FeedAlerts 
   const items: FeedItem[] = [
     ...records.transactions.flatMap((tx) => transactionItem(tx, records.names) ?? []),
     ...cooldownItems(records.tranches, now),
-    ...borrowHealthItems(records.riskSnapshots, records.names, alerts.healthFactorBelow),
+    ...borrowHealthItems(records.riskSnapshots, records.names, alerts),
     ...loopHealthItems(records.loops, records.names, alerts),
     ...(startAt === null ? [] : starterHistory(startAt)),
     // The backend writes the same row (askAICheckins.ts run): kind "ask-checkin", the check-in as its title.
@@ -802,9 +809,6 @@ export type DigestInputs = {
   readIds?: ReadonlySet<string>
   readThrough?: number
 }
-
-const positionAlertLevel = (alerts: FeedAlerts, key: string) =>
-  alerts.positions?.find((p) => p.key === key)?.below ?? alerts.healthFactorBelow
 
 /** The digest of the Sandbox wallet from its records (pure, so tests can feed it). */
 export function buildDigest(input: DigestInputs): Digest {
