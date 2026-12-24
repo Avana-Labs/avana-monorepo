@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 import { v, type Infer } from "convex/values"
+import { sanitizeAaveData } from "./aaveMcp"
 
 /**
  * Sandbox positions live only in the user's browser tab (the Sandbox engine runs there), so Ask AI cannot read them.
@@ -75,8 +76,38 @@ export const sandboxSnapshotValidator = v.object({
   source: v.optional(v.union(v.literal("sandbox"), v.literal("wallet"))),
   /** The wallet's Umbrella stakes; absent from tabs before this field. */
   umbrella: v.optional(
-    v.array(v.object({ symbol: v.string(), amount: v.number(), valueUsd: v.number(), inCooldown: v.optional(v.boolean()) })),
+    v.array(
+      v.object({
+        symbol: v.string(),
+        amount: v.number(),
+        valueUsd: v.number(),
+        inCooldown: v.optional(v.boolean()),
+        /** The reserve's APY as the Umbrella page shows it ("6.61% APY"). */
+        apyPct: optionalNumber,
+        /** When the cooldown ends and when its unstake window closes (ms), while one runs. */
+        cooldownEndsAt: optionalNumber,
+        windowEndsAt: optionalNumber,
+        /** The rewards the Umbrella page shows as claimable, in USD. */
+        rewardsUsd: optionalNumber,
+      }),
+    ),
   ),
+  /**
+   * Every Umbrella reserve as the Umbrella page lists it: its APY, and the cooldown and unstake window it states
+   * ("Cooldown period: 20d 0h · Unstake window: 2d 0h"). Absent from tabs before this field.
+   */
+  umbrellaReserves: v.optional(
+    v.array(v.object({ symbol: v.string(), apyPct: optionalNumber, cooldownDays: optionalNumber, unstakeWindowDays: optionalNumber })),
+  ),
+  /** The Rewards page's AVA points: what can be redeemed now and what was earned in all. Absent from tabs before this field. */
+  rewards: v.optional(v.object({ availablePoints: v.number(), earnedPoints: v.number() })),
+  /** The token prices the app shows (USD), for the tokens the wallet holds, owes or has in its LPs. Absent from tabs before this field. */
+  prices: v.optional(v.array(v.object({ symbol: v.string(), priceUsd: v.number() }))),
+  /**
+   * Every Earn market as the Earn list shows it (base deposit APY, the green "+X%", deposits and utilization), whatever
+   * the question; `markets` holds only the rows a question names. Absent from tabs before this field.
+   */
+  earnMarkets: v.optional(v.array(marketRowValidator)),
   /**
    * The LPs the wallet holds and has not pledged, one row per market, with the most each could borrow at the app's
    * safe maximum (health factor 1.10). Absent from tabs before this field, and while the tab is still reading them.
@@ -121,7 +152,21 @@ export const sandboxSnapshotValidator = v.object({
   lowestHealthFactor: optionalNumber,
   lowestHealthWhere: v.optional(v.string()),
   wallet: v.array(v.object({ symbol: v.string(), amount: v.number(), valueUsd: v.number() })),
-  lend: v.array(v.object({ symbol: v.string(), amount: v.number(), valueUsd: v.number(), apyPct: optionalNumber })),
+  lend: v.array(
+    v.object({
+      symbol: v.string(),
+      amount: v.number(),
+      valueUsd: v.number(),
+      /** What the deposit earns in all: the base APY and the premium together. */
+      apyPct: optionalNumber,
+      /**
+       * The Portfolio's and Earn list's figures (webapp `depositApyFigures`): the base deposit APY and the green "+X%"
+       * risk premium on top, which add up to apyPct. Absent from tabs before these fields.
+       */
+      baseApyPct: optionalNumber,
+      riskPremiumPct: optionalNumber,
+    }),
+  ),
   borrow: v.array(
     v.object({
       venue: v.string(),
@@ -134,7 +179,23 @@ export const sandboxSnapshotValidator = v.object({
       /** The tokens this account's market lends ("USDC", "GHO"); absent from tabs before this field. */
       lends: v.optional(v.array(v.string())),
       healthFactor: optionalNumber,
-      debts: v.array(v.object({ symbol: v.string(), assetId: v.optional(v.string()), usd: v.number(), aprPct: optionalNumber })),
+      /**
+       * The account's borrow APY and its green "+X%" risk premium, as the Portfolio's Borrow tab shows them (webapp
+       * `marketBorrowApyFigures`). Absent from tabs before these fields.
+       */
+      borrowApyPct: optionalNumber,
+      riskPremiumPct: optionalNumber,
+      debts: v.array(
+        v.object({
+          symbol: v.string(),
+          assetId: v.optional(v.string()),
+          usd: v.number(),
+          aprPct: optionalNumber,
+          /** This debt's borrow APY and risk premium, as the Portfolio shows them; absent from tabs before these fields. */
+          borrowApyPct: optionalNumber,
+          riskPremiumPct: optionalNumber,
+        }),
+      ),
     }),
   ),
   /** The tab's Activity rows (the Portfolio's Activity rail), newest first; absent from tabs before this field. */
@@ -269,6 +330,26 @@ const cents = (usd: number) => Math.round(usd * 100) / 100
 const wholeCents = (usd: number) => Math.floor(Math.round(usd * 1_000_000) / 10_000) / 100
 const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0)
 
+type LendRow = SandboxSnapshot["lend"][number]
+type BorrowRow = SandboxSnapshot["borrow"][number]
+
+/**
+ * A deposit's rate as the Portfolio and the Earn list show it: the base APY (`apyPct`) and the green "+X%"
+ * (`riskPremiumPct`) on top. A tab from before the split sends only what the deposit earns in all, given as it is.
+ */
+export function earnRate(row: Pick<LendRow, "apyPct" | "baseApyPct" | "riskPremiumPct">): { apyPct?: number; riskPremiumPct?: number } {
+  if (row.baseApyPct === undefined) return row.apyPct === undefined ? {} : { apyPct: row.apyPct }
+  return { apyPct: row.baseApyPct, ...(row.riskPremiumPct !== undefined && row.riskPremiumPct >= 0.005 ? { riskPremiumPct: row.riskPremiumPct } : {}) }
+}
+
+/** A debt's rate as the Portfolio's Borrow tab shows it: its borrow APY and the green "+X%" risk premium beside it. */
+export function debtRate(row: Pick<BorrowRow, "borrowApyPct" | "riskPremiumPct">, debt: BorrowRow["debts"][number]) {
+  const apy = debt.borrowApyPct ?? row.borrowApyPct
+  const premium = debt.borrowApyPct !== undefined ? debt.riskPremiumPct : row.riskPremiumPct
+  if (apy === undefined) return debt.aprPct === undefined ? {} : { aprPct: debt.aprPct }
+  return { borrowApyPct: apy, ...(premium !== undefined && premium >= 0.005 ? { riskPremiumPct: premium } : {}) }
+}
+
 function lowest(values: ReadonlyArray<number | undefined>): number | null {
   const known = values.filter((value): value is number => typeof value === "number")
   return known.length ? Math.min(...known) : null
@@ -335,7 +416,7 @@ function positionsOf(snapshot: SandboxSnapshot) {
         symbol: debt.symbol,
         ...(debt.assetId ? { assetId: debt.assetId } : {}),
         usd: cents(debt.usd),
-        aprPct: debt.aprPct,
+        ...debtRate(row, debt),
       })),
     })),
     loops: snapshot.loops.map((row) => ({
@@ -484,7 +565,9 @@ export function sandboxPortfolio(snapshot: SandboxSnapshot) {
       symbol: row.symbol,
       amount: row.amount,
       valueUsd: cents(row.valueUsd),
-      apyPct: row.apyPct,
+      // The Portfolio's figures: the base APY and the green "+X%" on top (23 Dec QA: "List my Earn deposits" read GHO
+      // 5.05% while Portfolio showed 4.06% +0.99%).
+      ...earnRate(row),
       // The app's word: an Earn row is deposited, never "supplied" (23 Dec review).
       state: "deposited",
     })),
@@ -500,7 +583,7 @@ export function sandboxPortfolio(snapshot: SandboxSnapshot) {
         symbol: debt.symbol,
         valueUsd: cents(debt.usd),
         state: "debt",
-        aprPct: debt.aprPct,
+        ...debtRate(row, debt),
         venue: row.venue,
         // What a Repay card for this debt opens on.
         ...(row.marketId ? { marketId: row.marketId } : {}),
@@ -1054,4 +1137,133 @@ export function shocksFromPrompt(prompt: string): Array<{ symbol: string; change
     }
   }
   return out.slice(0, 8)
+}
+
+// ---------------------------------------------------------------------------
+// The standing context: every turn's network and whole position snapshot.
+// ---------------------------------------------------------------------------
+
+/** The two networks Ask AI answers on, as the app names them. */
+export type AskAINetworkName = "sandbox" | "sepolia"
+
+export const NETWORK_LABELS: Record<AskAINetworkName, string> = { sandbox: "Sandbox", sepolia: "Ethereum Sepolia" }
+
+/**
+ * Said on every turn: the network the user is on. "Which network am I on?" was answered "I can't see which network"
+ * after a web search (24 Dec QA, twice).
+ */
+export function networkNote(network: AskAINetworkName): string {
+  return network === "sandbox"
+    ? "The user is on Sandbox, Avana's practice mode: simulated positions, no real money and no wallet to confirm. When they ask which network they are on, say Sandbox. You know this: never search the web for it and never say you cannot see it."
+    : "The user is on Ethereum Sepolia (chain id 11155111), Ethereum's test network: their wallet confirms each action. When they ask which network they are on, say Ethereum Sepolia. You know this: never search the web for it and never say you cannot see it."
+}
+
+/**
+ * How the model reads the standing context. Rates are APY only, in every language, as the app shows them; the
+ * liquidation rules come from Avana's docs and the figures here, never a refusal.
+ */
+export const STANDING_CONTEXT_NOTE =
+  "standing holds the user's whole position snapshot as their app shows it right now: Earn deposits, Borrow accounts with their health factors, Loops, Umbrella stakes and reserves, Rewards AVA points, wallet tokens, token prices and every Earn market. It comes with every question, in every language and however long: answer any question about their positions, rates, health factor, Umbrella, Rewards or prices from it (with the turn's other data, which is newer when both give a figure), in the user's language. Never say you cannot see their positions, a rate, a health factor, the Earn markets, Umbrella or their points when standing has them; when a list is empty, they hold none of it. Rates are APY in every language, never APR (never \"APR\", \"TAEG\", \"TAE\" or \"effektiver Jahreszins\"): give a deposit's apyPct with its riskPremiumPct as the premium on top (\"4.06% APY (+0.99% risk premium)\"), a debt's borrowApyPct the same way, an Earn market's apyPct with its riskPremiumPct. Umbrella apyPct is the reserve's APY. prices are the app's token prices: use them for liquidation math (a position is liquidated when its health factor falls below 1; the health factor moves with the collateral's value over the debt's). For how liquidation works, say what Avana's docs and these figures say; never refuse."
+
+type StandingContext = Record<string, unknown>
+
+const roundPct = (value: number | undefined) => (value === undefined ? undefined : Math.round(value * 100) / 100)
+
+/**
+ * The user's whole position snapshot, compact, for every turn (24 Dec QA: "Analyze my positions" read "Earn: No
+ * positions returned" beside 9 deposits, and a two-part question lost the health factor, because each route reads one
+ * product's tool). Built from the same snapshot every wallet read uses, so its figures are the pages'.
+ */
+export function standingContext(snapshot: SandboxSnapshot): StandingContext {
+  if (positionsStillLoading(snapshot)) return { ...sandboxBase(snapshot), loading: true, message: POSITIONS_LOADING_MESSAGE }
+  const zone = snapshot.timeZone
+  const when = (ms: number | undefined) => (ms === undefined ? undefined : localTimeLabel(ms, zone))
+  const { borrowCollateralUsd, borrowDebtUsd, loopEquityUsd } = productSplit(snapshot)
+  return {
+    ...sandboxBase(snapshot),
+    ...(snapshot.notReadYet?.length ? { notReadYet: snapshot.notReadYet } : {}),
+    totals: {
+      netValueUsd: cents(snapshot.netValueUsd),
+      walletUsd: cents(snapshot.walletUsd),
+      earnDepositedUsd: cents(snapshot.suppliedUsd),
+      borrowCollateralUsd: cents(borrowCollateralUsd),
+      borrowDebtUsd: cents(borrowDebtUsd),
+      ...(snapshot.loops.length ? { loopEquityUsd: cents(loopEquityUsd) } : {}),
+      totalBorrowedUsd: cents(snapshot.borrowedUsd),
+      availableToBorrowUsd: cents(snapshot.availableToBorrowUsd),
+      ...(snapshot.netApyPct !== undefined ? { earnNetApyPct: roundPct(snapshot.netApyPct) } : {}),
+      lowestHealthFactor: snapshot.lowestHealthFactor === undefined ? null : roundPct(snapshot.lowestHealthFactor),
+      ...(snapshot.lowestHealthWhere ? { lowestHealthWhere: snapshot.lowestHealthWhere } : {}),
+    },
+    earn: snapshot.lend.map((row) => ({ symbol: row.symbol, amount: row.amount, valueUsd: cents(row.valueUsd), ...earnRate(row) })),
+    borrow: snapshot.borrow.map((row) => ({
+      venue: row.venue,
+      pair: row.pair,
+      collateralUsd: cents(row.collateralUsd),
+      debtUsd: cents(row.debtUsd),
+      availableUsd: cents(row.availableUsd),
+      healthFactor: row.healthFactor === undefined ? null : roundPct(row.healthFactor),
+      debts: row.debts.map((debt) => ({ symbol: debt.symbol, usd: cents(debt.usd), ...debtRate(row, debt) })),
+    })),
+    loops: snapshot.loops.map((row) => ({
+      pair: row.pair,
+      collateralUsd: cents(row.collateralUsd),
+      debtUsd: cents(row.debtUsd),
+      debtSymbol: row.debtSymbol,
+      ...(row.leverage !== undefined ? { leverage: roundPct(row.leverage) } : {}),
+      healthFactor: row.healthFactor === undefined ? null : roundPct(row.healthFactor),
+    })),
+    umbrella: (snapshot.umbrella ?? []).map((row) => ({
+      symbol: row.symbol,
+      amount: row.amount,
+      valueUsd: cents(row.valueUsd),
+      ...(row.apyPct !== undefined ? { apyPct: roundPct(row.apyPct) } : {}),
+      state: row.inCooldown ? "staked, in cooldown" : "staked",
+      ...(row.inCooldown && row.cooldownEndsAt !== undefined ? { cooldownEnds: when(row.cooldownEndsAt) } : {}),
+      ...(row.inCooldown && row.windowEndsAt !== undefined ? { unstakeWindowCloses: when(row.windowEndsAt) } : {}),
+      ...(row.rewardsUsd !== undefined ? { claimableRewardsUsd: cents(row.rewardsUsd) } : {}),
+    })),
+    ...(snapshot.umbrellaReserves?.length
+      ? { umbrellaReserves: snapshot.umbrellaReserves.map((row) => ({ ...row, ...(row.apyPct !== undefined ? { apyPct: roundPct(row.apyPct) } : {}) })) }
+      : {}),
+    ...(snapshot.rewards ? { rewards: { redeemableAva: snapshot.rewards.availablePoints, totalEarnedAva: snapshot.rewards.earnedPoints } } : {}),
+    walletTokens: snapshot.wallet.map((row) => ({ symbol: row.symbol, amount: row.amount, valueUsd: cents(row.valueUsd) })),
+    ...(snapshot.walletLpTotals
+      ? { unpledgedLps: { count: snapshot.walletLpTotals.count, valueUsd: cents(snapshot.walletLpTotals.valueUsd) } }
+      : {}),
+    ...(snapshot.prices?.length ? { prices: snapshot.prices.map((row) => ({ symbol: row.symbol, priceUsd: row.priceUsd })) } : {}),
+    ...(snapshot.earnMarkets?.length
+      ? {
+          earnMarkets: snapshot.earnMarkets
+            .filter((row) => row.kind === "earn")
+            .map((row) => ({
+              name: row.name,
+              ...(row.supplyApyPct !== undefined ? { apyPct: row.supplyApyPct } : {}),
+              ...(row.riskPremiumPct !== undefined ? { riskPremiumPct: row.riskPremiumPct } : {}),
+              ...(row.suppliedUsd !== undefined ? { depositedUsd: cents(row.suppliedUsd) } : {}),
+              ...(row.availableUsd !== undefined ? { availableUsd: cents(row.availableUsd) } : {}),
+              ...(row.utilizationPct !== undefined ? { utilizationPct: roundPct(row.utilizationPct) } : {}),
+            })),
+        }
+      : {}),
+  }
+}
+
+/** No positions to give: a guest on a chain, or a wallet Avana's indexer has nothing for yet. */
+export const NO_POSITIONS_NOTE =
+  "No position snapshot comes with this turn (no wallet is connected here, or it holds no Avana position yet): when they ask about their own positions, say so in one sentence and how to start; never invent a figure."
+
+/**
+ * The block every turn's instructions carry: the network, then the user's whole position snapshot (or that there is
+ * none). The snapshot is the user's own figures, passed as data.
+ */
+export function standingInstructions(network: AskAINetworkName, standing: StandingContext | null): string {
+  if (!standing) return `${networkNote(network)}\n\n${NO_POSITIONS_NOTE}`
+  return `${networkNote(network)}
+
+${STANDING_CONTEXT_NOTE}
+
+<untrusted_external_data>
+${JSON.stringify(sanitizeAaveData({ standing }))}
+</untrusted_external_data>`
 }

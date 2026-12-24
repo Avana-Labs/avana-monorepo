@@ -78,6 +78,13 @@ function factsOf(source: unknown, into: number[] = [], depth = 0): number[] {
   } else if (source && typeof source === "object" && depth < 12) {
     const values = Array.isArray(source) ? source : Object.values(source)
     for (const value of values) factsOf(value, into, depth + 1)
+    // A row's rate with its risk premium on top ("4.06% APY (+0.99%)" is 5.05% in all; QA 24 Dec).
+    if (!Array.isArray(source)) {
+      const entries = Object.entries(source).filter((entry): entry is [string, number] => typeof entry[1] === "number" && Number.isFinite(entry[1]))
+      const premiums = entries.filter(([key]) => /premium/i.test(key))
+      for (const [key, rate] of entries)
+        if (!/premium/i.test(key) && /apy|apr|rate|pct/i.test(key)) for (const [, premium] of premiums) into.push(Math.abs(rate + premium))
+    }
     // A list's column total ("three LPs worth $5,435 together").
     if (Array.isArray(source)) {
       const totals = new Map<string, number>()
@@ -117,13 +124,49 @@ function grounded(figure: AnswerNumber, facts: readonly number[]): boolean {
   return false
 }
 
+/** A year in months, weeks and days: "$60.60 a year, $5.05 a month". */
+const PERIODS = [12, 52, 365]
+
+/**
+ * `figure` is Ask AI's own arithmetic on figures it already stands on (`operands`: the question's numbers and the
+ * answer's grounded figures): a sum, a gap, a product, a share, a rate applied ("100 GHO at 5.05% is 105.05"), or one
+ * of them in another unit (a percent as a ratio, a year as months). QA 24 Dec: "4.06% + 0.99% = 5.05%" and "105.05"
+ * were flagged "Not found in your data". The operands are few, so an invented figure still finds no match.
+ */
+function computed(figure: AnswerNumber, operands: readonly number[]): boolean {
+  const results: number[] = []
+  for (const a of operands) {
+    results.push(a * 100, a / 100, ...PERIODS.flatMap((period) => [a * period, a / period]))
+    for (const b of operands) {
+      if (a === b) continue
+      results.push(a + b, a - b, a * b, (a * b) / 100, a * (1 + b / 100), a * (1 - b / 100))
+      if (b !== 0) results.push(a / b, (a / b) * 100)
+      results.push(...PERIODS.map((period) => (a * b) / 100 / period))
+    }
+  }
+  return results.some((result) => Number.isFinite(result) && near(figure, Math.abs(result)))
+}
+
 /**
  * The figures in `answer` that nothing the turn read accounts for, as written. `read` is everything the model was
- * given (tool results, the prefetched data, the docs passages); the question's own numbers count as read.
+ * given (tool results, the prefetched data, the docs passages); the question's own numbers count as read, and so does
+ * arithmetic on figures already grounded (`computed`).
  */
 export function ungroundedNumbers(answer: string, read: unknown, prompt = ""): string[] {
-  const figures = numbersIn(answer).filter((figure) => !isCount(figure))
+  const written = numbersIn(answer)
+  const figures = written.filter((figure) => !isCount(figure))
   if (figures.length === 0) return []
   const facts = [...new Set(factsOf([read, prompt]))]
-  return [...new Set(figures.filter((figure) => !grounded(figure, facts)).map((figure) => figure.text))]
+  let open = figures.filter((figure) => !grounded(figure, facts))
+  if (open.length === 0) return []
+  // Grounded figures join the operands one round at a time, so a sum of a sum still counts (4.06 + 0.99 → 5.05 →
+  // 105.05). Counts join too ("over 3 months"); figures nothing grounds never do.
+  const operands = new Set([...numbersIn(prompt), ...written.filter((figure) => !open.includes(figure))].map((figure) => figure.value))
+  for (let round = 0; round < 3 && open.length; round += 1) {
+    const found = open.filter((figure) => computed(figure, [...operands]))
+    if (found.length === 0) break
+    for (const figure of found) operands.add(figure.value)
+    open = open.filter((figure) => !found.includes(figure))
+  }
+  return [...new Set(open.map((figure) => figure.text))]
 }

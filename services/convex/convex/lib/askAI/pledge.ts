@@ -142,18 +142,45 @@ export type LoopProposal = {
   kind: "loop"
   marketId: string
   leverage?: string
+  /** The dollars the loop puts in (the Loop card's Collateral field, a dollar value), when the request gives them. */
+  amount?: string
   label: string
   confirm: "wallet"
 }
 
+/** Two tokens joined by "/", "-" or "and": "ETH/USDT", "USDC / GHO", "usdc and usdt". */
+const JOINED_PAIR = /([a-z][a-z0-9.]{1,9})\s*(?:\/|-|\band\b)\s*([a-z][a-z0-9.]{1,9})/gi
+/** Dollar stablecoins: an amount in them is its dollar value. */
+const DOLLAR_TOKENS = new Set(["usdc", "usdt", "gho", "dai", "usds", "usd"])
+
 /**
- * "Loop ETH / GHO at 2x using 1 ETH": the Loop card on that pair's market, at its multiple. A loop the wallet
- * already holds on that pair comes first. Null when no market here has that pair, so the reply says so and no card is
- * promised (22 Dec live Sandbox: the reply spoke of a card and none showed).
+ * The dollars a Loop request puts in: "Loop 500 USDC on …", "… with 1,000 USDC", "… using $2k". Only a dollar amount
+ * (a $ figure or a dollar stablecoin), since the card's field is in dollars; "using 1 ETH" leaves it to the card.
+ */
+export function loopAmountUsd(prompt: string): string | undefined {
+  const match =
+    /\bloop\s+(\$)?(\d[\d,]*(?:\.\d+)?)(k)?\s*([a-z][a-z0-9.]{1,9})?/i.exec(prompt) ??
+    /\b(?:with|using|of|for|put(?:ting)? in)\s+(\$)?(\d[\d,]*(?:\.\d+)?)(k)?\s*([a-z][a-z0-9.]{1,9})?/i.exec(prompt)
+  if (!match) return undefined
+  const [, dollar, figure, thousand, token] = match
+  if (!dollar && !(token && DOLLAR_TOKENS.has(token.toLowerCase()))) return undefined
+  if (token && /^x\b/i.test(token)) return undefined
+  const value = Number(figure!.replace(/,/g, "")) * (thousand ? 1_000 : 1)
+  return Number.isFinite(value) && value > 0 ? String(value) : undefined
+}
+
+/**
+ * "Loop ETH / GHO at 2x using 1 ETH", "Loop 500 USDC on ETH/USDT at 2x": the Loop card on that pair's market, at its
+ * multiple, with the dollars asked in its Collateral field. A loop the wallet already holds on that pair comes first.
+ * Null when no market here has that pair, so the reply says so and no card is promised (22 Dec live Sandbox: the reply
+ * spoke of a card and none showed).
  */
 export function loopProposal(prompt: string, markets: readonly LoopMarketRow[]): { proposal: LoopProposal; pair: string } | null {
+  // The pair is the two tokens joined together; the amount's token is not one of them ("500 USDC on ETH/USDT" read as
+  // three tokens, matched no market, and the reply said it could not open the loop, QA).
+  const joined = [...prompt.matchAll(JOINED_PAIR)].map((match) => [match[1]!, match[2]!].map((word) => word.toLowerCase())).find((pair) => pair.every(isToken))
   const pairText = /\bloop\s+(?:on\s+|in\s+)?(?:my\s+)?(.{1,40}?)(?=\s+(?:at|using|with|for|of|x)\b|\s+\d|$)/i.exec(prompt)?.[1] ?? ""
-  const named = tokensIn(pairText)
+  const named = joined ? [...new Set(joined.map(wrapped))] : tokensIn(pairText)
   if (named.length < 2) return null
   const matches = markets.filter((row) => {
     const pair = pairSymbols(row.pair).map(wrapped)
@@ -163,8 +190,8 @@ export function loopProposal(prompt: string, markets: readonly LoopMarketRow[]):
   const inOrder = (row: LoopMarketRow) => (pairSymbols(row.pair).map(wrapped)[0] === named[0] ? 1 : 0)
   const market = [...matches].sort((a, b) => inOrder(b) - inOrder(a) || Number(Boolean(b.held)) - Number(Boolean(a.held)))[0]
   if (!market) return null
-  // The multiple prefills the card; the Loop card takes no amount, so the user enters it there.
   const leverage = /\b(\d+(?:\.\d+)?)\s*x\b/i.exec(prompt)?.[1]
+  const amount = loopAmountUsd(prompt)
   return {
     pair: market.pair,
     proposal: {
@@ -174,6 +201,7 @@ export function loopProposal(prompt: string, markets: readonly LoopMarketRow[]):
       kind: "loop",
       marketId: market.marketId,
       ...(leverage ? { leverage } : {}),
+      ...(amount ? { amount } : {}),
       label: market.pair,
       confirm: "wallet",
     },

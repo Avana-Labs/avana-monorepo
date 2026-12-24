@@ -16,7 +16,9 @@ import { ASK_AI_AGENT_INSTRUCTIONS } from "./lib/askAI/agentInstructions"
 import {
   applyAskAITurnPreferences,
   asksHoldingsOverview,
+  asksHoldingsToo,
   isLoopRequest,
+  asksRatesInAnyLanguage,
   isNonEnglishPrompt,
   isPledgeRequest,
   routeAskAITurn,
@@ -27,6 +29,8 @@ import { loopProposal, pledgeAnswer, type PledgedLp, type UnpledgedLp } from "./
 import {
   actionAskFromPrompt,
   actionAskInClauses,
+  actionCardFacts,
+  actionCardGuidance,
   isChoiceReply,
   normalizeAskAIPrompt,
   pickChoice,
@@ -38,9 +42,18 @@ import { loadPriceChart, priceChartArgsFromPrompt } from "./lib/askAI/priceChart
 import { isValidPriceChartWidget, type AskAiWidget } from "./lib/askAI/widgets"
 import type { AskAiRun } from "./lib/askAI/modeRun"
 import { projectionDaysFromPrompt } from "./lib/askAI/projectionWindow"
-import { MARKET_ROWS_MAX, POSITIONS_LOADING_MESSAGE, shocksFromPrompt, userTimeNote, withoutChainMarkets } from "./lib/askAI/sandboxSnapshot"
+import {
+  MARKET_ROWS_MAX,
+  POSITIONS_LOADING_MESSAGE,
+  shocksFromPrompt,
+  standingInstructions,
+  userTimeNote,
+  withoutChainMarkets,
+  type AskAINetworkName,
+} from "./lib/askAI/sandboxSnapshot"
 import { THREAD_TITLE_INSTRUCTIONS, titleFromModel } from "./lib/askAI/threadTitle"
 import { ungroundedNumbers } from "./lib/askAI/grounding"
+import { DEFAULT_FEE_RULES, type FeeRules } from "./lib/fees"
 import { api, components, internal } from "./_generated/api"
 import { internalAction } from "./_generated/server"
 import { searchAvanaKnowledge, searchAvanaKnowledgeTool } from "./askAIRag"
@@ -60,6 +73,13 @@ import {
 export { ASK_AI_AGENT_INSTRUCTIONS }
 
 const ACTION_TOOL_NAMES = new Set<string>(["propose_action", "propose_swap", "create_checkin", "list_checkins", "update_checkin"])
+/** An action card's fee and blockers, as the reply's data (the figures it quotes are then read, not made up). */
+const cardFacts = (facts: ReturnType<typeof actionCardFacts>) => ({
+  ...(facts.avanaFeeUsd != null ? { avanaFeeUsd: facts.avanaFeeUsd } : {}),
+  ...(facts.avanaFeeRate ? { avanaFeeRate: facts.avanaFeeRate } : {}),
+  ...(facts.pledgesWholeLp ? { pledgesWholeLp: facts.pledgesWholeLp } : {}),
+  ...(facts.blockers.length ? { blockers: facts.blockers } : {}),
+})
 /** How often a running turn tells its watchdog it is still answering (well inside the watchdog's 90 s). */
 export const ASK_AI_PROGRESS_INTERVAL_MS = 15_000
 const openai = createOpenAI({ apiKey: process.env.OPENAI_API_KEY })
@@ -150,6 +170,8 @@ type PreparedTurn = {
   sandbox?: boolean
   /** The asker's IANA time zone (claimQueuedTurn): times are answered in it. */
   timeZone?: string
+  /** The network the turn is on (claimQueuedTurn), said to the model every turn. */
+  network?: AskAINetworkName
 }
 
 /** How-and-who words about Avana inside a position question (liquidation, cooldown, fees, Umbrella, how it works). */
@@ -294,8 +316,8 @@ export const MARKET_RATES_NOTE =
 export const AAVE_CHAINS_NOTE =
   "data.chains is Aave's own chain list, the chains its data covers. Answer from it: a chain in data.asked with served false, or one the user names that is not in data.chains, is not covered. No testnet is covered: Aave's data does not serve Ethereum Sepolia (chain id 11155111), so Avana's Sepolia markets are read from Avana itself. Name the versions (v3, v4) of each covered chain the user asks about; for a list, give the chain names."
 
-/** Whether a question asks what something pays or costs. */
-export const asksRates = (prompt: string): boolean => /\b(apy|apr|rates?|cost|premium|yield|earns?)\b/i.test(prompt)
+/** Whether a question asks what something pays or costs, in any of the app's languages ("taux", "tasa", "Zinssatz"). */
+export const asksRates = (prompt: string): boolean => /\b(apy|apr|rates?|cost|premium|yield|earns?)\b/i.test(prompt) || asksRatesInAnyLanguage(prompt)
 
 export function scopeMarketReference<T>(payload: T, prompt: string): T {
   if (!payload || typeof payload !== "object") return payload
@@ -414,8 +436,9 @@ export function compactPortfolioContext(payload: unknown) {
     (withoutIds(rows) ?? []).map((row) => {
       if (!row || typeof row !== "object") return row
       // The rate stays: "my Earn deposits with APY" on Sepolia had no APY to give (23 Dec QA).
-      const { symbol, amount, valueUsd, state, apyPct, aprPct, venue } = row as Record<string, unknown>
-      return { symbol, amount, valueUsd, state, apyPct, aprPct, venue }
+      // The base APY with its green "+X%" premium, as the Portfolio shows them (lib/askAI/sandboxSnapshot.ts earnRate).
+      const { symbol, amount, valueUsd, state, apyPct, aprPct, borrowApyPct, riskPremiumPct, venue } = row as Record<string, unknown>
+      return { symbol, amount, valueUsd, state, apyPct, aprPct, borrowApyPct, riskPremiumPct, venue }
     })
   return {
     walletRequired: record.walletRequired,
@@ -748,8 +771,22 @@ export const generateTurn = internalAction({
       PROTOCOL_EXPLAIN_PATTERN.test(turn.prompt) && !route.tools.some((tool) => ACTION_TOOL_NAMES.has(tool))
         ? searchAvanaKnowledge(turn.prompt, 3)
         : undefined
+    // Every turn's whole position snapshot, read beside the turn's own data whatever its route or language (24 Dec QA:
+    // "Analyze my positions" said "Earn: No positions returned" beside 9 deposits; two-part questions lost the health
+    // factor). A failed read leaves the turn as it was.
+    const standing = ctx.runQuery(internal.askAITools.standingContextForTurn, { turnId: turn.turnId }).catch(() => null)
     // The question as it was routed (common typos fixed), so a card is found for the request the route saw.
     const asked = normalizeAskAIPrompt(ownWords)
+    // The Avana fee an action card's reply states: the fee rules the card itself reads (Convex feeConfig).
+    const feeRules = async (): Promise<FeeRules> => {
+      try {
+        const { maxBps: _maxBps, ...rules } = await ctx.runQuery(api.frontendFee.getConfig, {})
+        return rules
+      } catch {
+        return DEFAULT_FEE_RULES
+      }
+    }
+    const sandboxTurn = Boolean(turn.sandbox)
     const actionAsk =
       pickedAsk ?? (route.tools.includes("propose_action") || route.tools.includes("propose_swap") ? actionAskFromPrompt(asked) : null)
     try {
@@ -874,7 +911,8 @@ export const generateTurn = internalAction({
         // The LP is known but not the token or amount to borrow: the model fills those in, on that LP only.
         if (answer?.kind === "choose") toolContext = pledgeInstructions({ unpledgedLps: lps }, borrow)
         else if (answer?.kind === "card" && borrow && !borrows) toolContext = pledgeInstructions({ unpledgedLps: [answer.lp] }, true)
-        else if (answer?.kind === "card" && answer.pledged && borrows)
+        else if (answer?.kind === "card" && answer.pledged && borrows) {
+          const facts = actionCardFacts(borrows, null, await feeRules())
           prefetched = {
             toolName: "propose_action",
             financialKind: "action",
@@ -887,11 +925,16 @@ export const generateTurn = internalAction({
               collateralUsd: answer.lp.valueUsd,
               availableToBorrowUsd: pledged.find((row) => row.marketId === answer.lp.marketId)?.availableUsd,
               borrows: `${borrows.amount} ${(borrows.assetId ?? "").toUpperCase()}`,
+              ...cardFacts(facts),
             },
-            guidance:
-              "Say in one short sentence that this LP is already pledged and that the card below borrows that amount against it, which the wallet confirms. If availableToBorrowUsd is below the amount in dollars, say this account lets them borrow that much at most.",
+            guidance: [
+              "Say in one short sentence that this LP is already pledged and that the card below borrows that amount against it. If availableToBorrowUsd is below the amount in dollars, say this account lets them borrow that much at most.",
+              actionCardGuidance(facts, sandboxTurn),
+            ].join(" "),
           }
-        else if (answer?.kind === "card")
+        } else if (answer?.kind === "card") {
+          // An LP is pledged whole, and its pledge pays the Avana fee on the LP's value (QA: a $7,351 LP, $7.45 fee).
+          const facts = actionCardFacts(answer.proposal, null, await feeRules(), { pair: answer.lp.pair, valueUsd: answer.lp.valueUsd })
           prefetched = {
             toolName: "propose_action",
             financialKind: "action",
@@ -904,12 +947,16 @@ export const generateTurn = internalAction({
               canBorrowIfPledgedUsd: answer.lp.canBorrowIfPledgedUsd,
               otherUnpledgedLps: answer.others,
               ...(borrows ? { borrows: `${borrows.amount} ${(borrows.assetId ?? "").toUpperCase()}` } : {}),
+              ...cardFacts(facts),
             },
-            guidance: borrows
-              ? "Say in one short sentence that the card below pledges this LP and borrows that amount against it, and that the wallet confirms it. If canBorrowIfPledgedUsd is below the amount in dollars, say this LP lets them borrow that much at most."
-              : "Say in one short sentence that the card below pledges this LP and that the wallet confirms it, with what it lets them borrow. If otherUnpledgedLps is above 0, add that another LP can be chosen on the card.",
+            guidance: [
+              borrows
+                ? "Say in one short sentence that the card below pledges this LP and borrows that amount against it. If canBorrowIfPledgedUsd is below the amount in dollars, say this LP lets them borrow that much at most."
+                : "Say in one short sentence that the card below pledges this LP, with what it lets them borrow. If otherUnpledgedLps is above 0, add that another LP can be chosen on the card.",
+              actionCardGuidance(facts, sandboxTurn),
+            ].join(" "),
           }
-        else
+        } else
           // No LP to open a card on: the reply says which, and never that a card is below (it never is here).
           prefetched = {
             toolName: "read_portfolio",
@@ -937,7 +984,8 @@ export const generateTurn = internalAction({
         // markets, so the card opens on a real market. With no list to look in (a chain turn), the model proposes it.
         const { markets, listed } = await ctx.runQuery(internal.askAITools.loopMarketsForTurn, { turnId: turn.turnId })
         const found = loopProposal(asked, markets)
-        if (found)
+        if (found) {
+          const facts = actionCardFacts(found.proposal, null, await feeRules())
           prefetched = {
             toolName: "propose_action",
             financialKind: "action",
@@ -946,11 +994,19 @@ export const generateTurn = internalAction({
               cardShown: "Loop",
               pair: found.pair,
               ...(found.proposal.leverage ? { leverage: `${found.proposal.leverage}x` } : {}),
+              ...(found.proposal.amount ? { amountUsd: Number(found.proposal.amount) } : {}),
               alreadyLooped: markets.some((row) => row.held && row.marketId === found.proposal.marketId),
+              ...cardFacts(facts),
             },
-            guidance:
-              "Say in one short sentence that the Loop card below opens on this pair, at the multiple asked when there is one, that they enter the amount there and that the wallet confirms it. If alreadyLooped is true, add that it adds to their existing loop on this pair.",
+            guidance: [
+              found.proposal.amount
+                ? "Say in one short sentence that the Loop card below opens on this pair with amountUsd in dollars put in, at the multiple asked when there is one."
+                : "Say in one short sentence that the Loop card below opens on this pair, at the multiple asked when there is one, and that they enter the amount there.",
+              "If alreadyLooped is true, add that it adds to their existing loop on this pair.",
+              actionCardGuidance(facts, sandboxTurn),
+            ].join(" "),
           }
+        }
         else if (listed)
           prefetched = {
             toolName: "read_portfolio",
@@ -962,36 +1018,45 @@ export const generateTurn = internalAction({
         // "Borrow 100 USDC", "repay all my GHO", "close my loop": the card is found from the asker's positions, so it
         // opens on a real market in one model call. With no positions to look in, the model reads and proposes.
         const needsPositions = !(actionAsk.type === "swap" || (actionAsk.product === "lend" && actionAsk.kind === "deposit") || (actionAsk.product === "umbrella" && actionAsk.kind === "stake"))
-        const targets = needsPositions ? await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId }) : { snapshot: null, wallet: false }
+        // An amount is checked against the wallet before the reply says a yes runs it ("Insufficient GHO", QA).
+        const targets =
+          needsPositions || ("amount" in actionAsk && actionAsk.amount)
+            ? await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId })
+            : { snapshot: null, wallet: false }
         const resolved = resolveActionAsk(actionAsk, targets.snapshot)
-        if ("loading" in targets && targets.loading)
+        if (needsPositions && "loading" in targets && targets.loading)
           prefetched = {
             toolName: "read_portfolio",
             payload: { loading: true, notReadYet: ["positions"], message: POSITIONS_LOADING_MESSAGE },
             modelContext: { loading: true, notReadYet: ["positions"] },
             guidance: POSITIONS_LOADING_MESSAGE,
           }
-        else if (resolved.kind === "card")
+        else if (resolved.kind === "card") {
+          const pledgesLp = typeof resolved.shown.pledgesLp === "string" && typeof resolved.shown.lpValueUsd === "number"
+          const facts = actionCardFacts(
+            resolved.proposal,
+            targets.snapshot,
+            await feeRules(),
+            pledgesLp ? { pair: resolved.shown.pledgesLp as string, valueUsd: resolved.shown.lpValueUsd as number } : undefined,
+          )
           prefetched = {
             toolName: resolved.proposal.type === "swap" ? "propose_swap" : "propose_action",
             financialKind: resolved.proposal.type === "swap" ? "swap" : "action",
             // Never runs by itself (Josue, 23 Dec): the card waits for the asker's "yes".
             payload: resolved.proposal,
-            modelContext: resolved.shown,
+            modelContext: { ...resolved.shown, ...cardFacts(facts) },
             guidance: [
               "The card below is prefilled from this data and has not run. In one or two short sentences say what it is set to do: the action, the token and amount, and the position, market or pool it acts on.",
               resolved.choices
                 ? `More than one of their positions fits (choices): ask which one they mean, naming each choice, and say the card is set to ${resolved.choices[0]} for now and that they can switch it on the card.`
                 : "",
               !resolved.proposal.amount ? "Ask how much: they say it or enter it on the card." : "",
-              turn.sandbox
-                ? "End with: once it looks right, they say or type yes and it runs. It is the Sandbox: simulated, no wallet, so never mention a wallet."
-                : "End with: once it looks right, they say yes and their wallet asks them to confirm; on a real network Ask AI never confirms for them.",
+              actionCardGuidance(facts, sandboxTurn),
             ]
               .filter(Boolean)
               .join(" "),
           }
-        else if (resolved.kind === "none")
+        } else if (resolved.kind === "none")
           prefetched = {
             toolName: "read_portfolio",
             payload: null,
@@ -1002,7 +1067,18 @@ export const generateTurn = internalAction({
         // Action and check-in turns call their own tool; a portfolio prefetch would switch tools off.
       } else if (route.tools.includes("read_activity")) {
         const payload = await ctx.runQuery(internal.askAITools.activityForTurn, { turnId: turn.turnId, limit: 10 })
-        prefetched = { toolName: "read_activity", payload, modelContext: payload }
+        // "How much GHO have I deposited in Earn, and what were my last 3 activities?": the holdings ride along, so the
+        // answer gives both (QA: "I can't see your Earn balance", beside a Deposit card).
+        const holdings = asksHoldingsToo(turn.prompt) ? await ctx.runQuery(internal.askAITools.portfolioForTurn, { turnId: turn.turnId }) : null
+        prefetched =
+          holdings && !holdings.walletRequired
+            ? {
+                toolName: "read_activity",
+                payload,
+                modelContext: { activity: payload, portfolio: compactPortfolioContext(holdings) },
+                extraResults: [{ kind: "portfolio" as const, payload: holdings }],
+              }
+            : { toolName: "read_activity", payload, modelContext: payload }
       } else if (route.intent === "position") {
         const payload = await ctx.runQuery(internal.askAITools.portfolioForTurn, { turnId: turn.turnId })
         // Wallet tools answer "not available yet", or from a Sandbox snapshot, and carry no chain provenance.
@@ -1143,7 +1219,7 @@ export const generateTurn = internalAction({
           const resolved = resolveActionAsk(ask, targets.snapshot)
           if (resolved.kind === "card") {
             mixedCard = { kind: resolved.proposal.type === "swap" ? "swap" : "action", payload: resolved.proposal }
-            mixedNote = `The user also asked ${clause}: the action card below does it, prefilled (${JSON.stringify(sanitizeAaveData(withoutUndefined(resolved.shown)))}). Answer the rest of the question first, then say in one short sentence what the card does (the action, the amount and token when given, the market) and that their wallet confirms it. Never say it cannot be prepared here.`
+            mixedNote = `The user also asked ${clause}: the action card below does it, prefilled (${JSON.stringify(sanitizeAaveData(withoutUndefined(resolved.shown)))}). Answer the rest of the question first, then say in one short sentence what the card does (the action, the amount and token when given, the market). ${actionCardGuidance(actionCardFacts(resolved.proposal, targets.snapshot, await feeRules()), sandboxTurn)} Never say it cannot be prepared here.`
           } else if (resolved.kind === "none")
             mixedNote = `The user also asked ${clause}, but the wallet has no ${resolved.missing.replace(/^an? /, "")} here, so no card is shown for it: say so in one sentence.`
         }
@@ -1165,9 +1241,11 @@ export const generateTurn = internalAction({
       }
       // Positions still loading in the asker's tab: the answer says so, with no card and no figure from a part of them.
       prefetched = loadingPrefetchedData(prefetched)
+      const standingRead = await standing
       const turnInstructions = askAIInstructions(
         ASK_AI_AGENT_INSTRUCTIONS,
         [
+          standingInstructions(turn.network ?? (turn.sandbox ? "sandbox" : "sepolia"), standingRead),
           prefetched ? prefetchedInstructions(prefetched) : toolContext,
           route.intent === "news" && !prefetched ? NEWS_NOTE : undefined,
           ...attachmentNotes(turn.attachments),
@@ -1433,7 +1511,9 @@ export const generateTurn = internalAction({
         answer = retried.text
         answerMessageId = saved.messageId
       }
-      const read = [prefetched?.payload, prefetched?.modelContext, prefetched?.extraResults?.map((entry) => entry.payload), toolContext, steps.flatMap((step) => step.toolResults.map((toolResult) => toolResult.output))]
+      // The standing snapshot is checked against only beside the turn's own data: a turn that read nothing is not checked.
+      const ownRead = [prefetched?.payload, prefetched?.modelContext, prefetched?.extraResults?.map((entry) => entry.payload), toolContext, steps.flatMap((step) => step.toolResults.map((toolResult) => toolResult.output))]
+      const read = ownRead.some((part) => part !== undefined && !(Array.isArray(part) && part.length === 0)) ? [...ownRead, standingRead] : ownRead
       let unverifiedFigures = unverifiedAnswerFigures(answer, turn.prompt, { read, tools })
       if (unverifiedFigures.length > 0) {
         // The model is also given the chat's recent messages: a figure repeated from them was read in its own turn.

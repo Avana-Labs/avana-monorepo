@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Avana Labs
 import { pairSymbols, type SandboxSnapshot } from "./sandboxSnapshot"
 import { ASK_AI_PRICE_SYMBOLS } from "./symbols"
+import { DEFAULT_FEE_RULES, LP_VALUE_ACTIONS, quoteFee, type FeeAction, type FeeRules } from "../fees"
 
 /**
  * A request to act ("borrow 100 USDC", "repay all my GHO", "close my ETH / GHO loop", "start my Umbrella cooldown") is
@@ -85,12 +86,32 @@ function firstToken(text: string): string | undefined {
   return tokensNamed(text)[0]
 }
 
+/**
+ * A question about what the wallet has or did ("How much GHO have I deposited in Earn, and what were my last 3
+ * activities?", "what did I borrow", "is my loop safe", "should I repay"): answered from the positions, never with a
+ * card. Its words read as a request elsewhere ("deposited" holds the Portuguese "deposite", "3" an amount), and it got a
+ * "Deposit 3.00 GHO" card (QA, Sandbox). "How do I repay my debt" asks to act and keeps its card (HOW_DO_I).
+ */
+const QUESTION_OPENING =
+  /^(?:how (?:much|many|long|often|far|big|high|low)|what|what['\u2019]s|whats|which|when|where|why|who|whose|did|do i|do we|does|have i|have we|has|had|was|were|is|are|am i|should|shall|tell me|explain|any)\b/i
+/** The same opening in the app's other languages: "¿Cuánto…", "Combien…", "Wie viel…", "Сколько…", "Berapa…". */
+const FOREIGN_QUESTION_OPENING =
+  /^(?:¿|cu[aá]nt[oa]s?\b|qu[eé]\b|cu[aá]l(?:es)?\b|combien\b|quel(?:le)?s?\b|est-ce que\b|wie viel\b|wieviel\b|was\b|welche[nmrs]?\b|hoeveel\b|wat\b|welke\b|quant[oa]s?\b|o que\b|qual\b|сколько\b|что\b|какой\b|ne kadar\b|hangi\b|berapa\b|apa\b|كم\b|ما\b|कितना\b|क्या\b|多少|什么|何|どれ|얼마|무엇)/iu
+/**
+ * English words that hold another language's verb ("deposited" holds the Portuguese "deposite", "retired" the French
+ * "retire", "staking" the Dutch "staking", "converting" the Spanish "converti", "distort" the Dutch "stort"): taken out
+ * before the other languages' verbs are looked for.
+ */
+const ENGLISH_LOOKALIKES =
+  /\b(?:deposit(?:ed|ing|s|or|ors)?|retir(?:ed|es|ing|ement)|staking|staked|convert(?:ed|ing|ible|s)|distort\w*)\b/gi
+
 export function actionAskFromPrompt(prompt: string): ActionAsk | null {
   const raw = normalizeAskAIPrompt(prompt.trim()).replace(/[?!.]+$/, "")
   if (/\baave\b/i.test(raw)) return null
   const howTo = HOW_DO_I.test(raw)
   const text = raw.replace(HOW_DO_I, "").replace(OPENING, "").toLowerCase().trim()
   if (!text) return null
+  if (!howTo && (QUESTION_OPENING.test(text) || FOREIGN_QUESTION_OPENING.test(text))) return null
 
   // Swaps: "swap 1 ETH to USDC", "convert my USDC into GHO", "sell 0.5 eth for usdc", "buy ETH with USDC".
   const swap = new RegExp(`^(?:swap|trade|convert|exchange)\\s+(?:${AMOUNT}\\s+)?(?:of\\s+)?(?:my\\s+)?${TOKEN}\\s+(?:to|for|into|->|→)\\s+${TOKEN}\\b`, "i").exec(text)
@@ -195,7 +216,8 @@ function foreignActionAsk(raw: string): ActionAsk | null {
     .replace(/([a-z0-9])([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}])/gu, "$1 $2")
   const amount = /(?:^|[^\d.,])(\$?\d[\d,]*(?:\.\d+)?k?)(?![\d])/.exec(text)?.[1]
   const tokens = tokensNamed(text)
-  const kind = FOREIGN_VERBS.find(([, verb]) => verb.test(text))?.[0]
+  const verbs = text.replace(ENGLISH_LOOKALIKES, " ")
+  const kind = FOREIGN_VERBS.find(([, verb]) => verb.test(verbs))?.[0]
   if (!kind || !amount || !plainAmount(amount) || tokens.length === 0) return null
   const value = plainAmount(amount)!
   const symbol = tokens[0]!
@@ -395,7 +417,7 @@ export function resolveActionAsk(ask: ActionAsk, snapshot: SandboxSnapshot | nul
           return {
             kind: "card",
             proposal: card({ product: "borrow", kind: "borrow", marketId: lp.marketId, assetId: ask.symbol, amount: ask.amount, label: lp.pair }),
-            shown: { cardShown: "Borrow", token: ask.symbol?.toUpperCase(), amount: ask.amount, pledgesLp: lp.pair, canBorrowIfPledgedUsd: lp.canBorrowUsd, ...choicesOf(ask.pick ? [] : lps.map((row) => row.pair)) },
+            shown: { cardShown: "Borrow", token: ask.symbol?.toUpperCase(), amount: ask.amount, pledgesLp: lp.pair, lpValueUsd: lp.valueUsd, canBorrowIfPledgedUsd: lp.canBorrowUsd, ...choicesOf(ask.pick ? [] : lps.map((row) => row.pair)) },
             ...choicesOf(ask.pick ? [] : lps.map((row) => row.pair)),
           }
         return { kind: "none", missing: "collateral to borrow against (an LP to pledge)", shown: { borrowAccounts: 0, unpledgedLps: 0 } }
@@ -475,4 +497,128 @@ export function resolveActionAsk(ask: ActionAsk, snapshot: SandboxSnapshot | nul
       }
     }
   }
+}
+
+/** What an answer says beside its card (QA, Sandbox): the Avana fee, an LP pledged whole, and what blocks the card. */
+export type ActionCardFacts = {
+  /** The Avana fee's rate, as the card's fee tooltip states it ("0.10%"); absent for an action that pays none. */
+  avanaFeeRate?: string
+  /** The Avana fee in dollars, when the dollar value of what it is charged on is known here. */
+  avanaFeeUsd?: number
+  /** The LP the card pledges: an LP is pledged whole ("Borrow 100 USDC" pledged a $7,351 LP and the reply never said). */
+  pledgesWholeLp?: { pair: string; valueUsd: number }
+  /** What the card shows in place of its button ("Insufficient GHO"): it cannot run until that is fixed. */
+  blockers: string[]
+}
+
+type CardLike = { type: "action" | "swap"; product?: string; kind?: string; assetId?: string; from?: string; amount?: string }
+
+/** The Avana fee action of a card (webapp lib/fees/front-end-fee.ts feeActionForKind); none for a cooldown. */
+const FEE_ACTIONS_BY_CARD: Readonly<Record<string, FeeAction>> = {
+  swap: "swap",
+  "lend:deposit": "supply",
+  "lend:withdraw": "withdraw",
+  "borrow:borrow": "borrow",
+  "borrow:repay": "repay",
+  "borrow:supply": "pledge",
+  "borrow:remove": "withdrawCollateral",
+  "borrow:claim": "claimFees",
+  "loop:loop": "loop",
+  "loop:deleverage": "deleverage",
+  "loop:close": "close",
+  "umbrella:stake": "stake",
+  "umbrella:unstake": "unstake",
+  "umbrella:claim": "claimRewards",
+}
+
+/** Dollar stablecoins: a card amount in them is its dollar value. */
+const DOLLAR_TOKENS = new Set(["usdc", "usdt", "gho", "dai", "usds"])
+
+const tokenOf = (id: string | undefined) => (id ? (id.split(/[:/_-]/).pop() ?? id).toLowerCase() : undefined)
+
+/** What the wallet holds of a token, by the rows the asker's tab sent. */
+const heldOf = (symbol: string, snapshot: SandboxSnapshot) =>
+  snapshot.wallet.filter((row) => sameSymbol(row.symbol, symbol)).reduce((sum, row) => sum + (Number.isFinite(row.amount) ? row.amount : 0), 0)
+
+/** A token's dollar price: $1 for a dollar stablecoin, else the wallet row's value over its amount. */
+function priceOf(symbol: string | undefined, snapshot: SandboxSnapshot | null): number | null {
+  if (!symbol) return null
+  if (DOLLAR_TOKENS.has(symbol)) return 1
+  const row = snapshot?.wallet.find((entry) => sameSymbol(entry.symbol, symbol) && entry.amount > 0 && entry.valueUsd > 0)
+  return row ? row.valueUsd / row.amount : null
+}
+
+/** The fee in dollars on a dollar amount, through the same quoteFee the card's fee row uses (rounded down). */
+function feeUsd(rules: FeeRules, action: FeeAction, amountUsd: number): { usd: number; bps: number } {
+  const units = BigInt(Math.floor(amountUsd * 1e6))
+  const gas = { gasUnits: 0n, baseFeeWei: 0n, priorityFeeWei: 0n, l1FeeWei: 0n, nativeUsd8: 0n }
+  const quote = quoteFee(rules, {
+    action,
+    basis: LP_VALUE_ACTIONS.has(action)
+      ? { kind: "lpValue", valueUsd8: units * 100n, decimals: 6, priceUsd8: 100_000_000n }
+      : { kind: "amount", amount: units, decimals: 6, priceUsd8: 100_000_000n },
+    gas,
+  })
+  return { usd: Number(quote.feeAmount) / 1e6, bps: quote.feeBps }
+}
+
+const ratePct = (bps: number) => `${(bps / 100).toFixed(Number.isInteger(bps) ? 2 : 3)}%`
+
+/**
+ * The fee and the blockers of a card, from the same figures the card reads: the fee rules (Convex feeConfig, the
+ * defaults when unread) and the asker's wallet rows. `lp` is the LP the card pledges, when it pledges one.
+ */
+export function actionCardFacts(
+  proposal: CardLike,
+  snapshot: SandboxSnapshot | null,
+  rules: FeeRules = DEFAULT_FEE_RULES,
+  lp?: { pair: string; valueUsd: number },
+): ActionCardFacts {
+  const facts: ActionCardFacts = { blockers: [] }
+  const action = FEE_ACTIONS_BY_CARD[proposal.type === "swap" ? "swap" : `${proposal.product}:${proposal.kind}`]
+  const symbol = tokenOf(proposal.type === "swap" ? proposal.from : proposal.assetId)
+  const amount = proposal.amount && Number(proposal.amount) > 0 ? Number(proposal.amount) : null
+  if (lp && lp.valueUsd > 0) facts.pledgesWholeLp = { pair: lp.pair, valueUsd: Math.round(lp.valueUsd * 100) / 100 }
+  if (action) {
+    // A Pledge card's amount is the LP's value; a Loop card's is the dollars it puts in.
+    const amountUsd =
+      amount == null ? null : action === "pledge" || proposal.product === "loop" ? amount : (priceOf(symbol, snapshot) ?? NaN) * amount
+    const charged = amountUsd != null && Number.isFinite(amountUsd) ? feeUsd(rules, action, amountUsd) : null
+    // "Borrow 100 USDC" on an LP not yet pledged pays the pledge's fee on the LP's value too: $7.35 + $0.10 (QA).
+    const pledge = lp && action === "borrow" && lp.valueUsd > 0 ? feeUsd(rules, "pledge", lp.valueUsd) : null
+    const bps = feeUsd(rules, action, 1).bps
+    if (bps > 0) facts.avanaFeeRate = ratePct(bps)
+    if (charged && charged.bps + (pledge?.bps ?? 0) > 0)
+      facts.avanaFeeUsd = Math.round((charged.usd + (pledge?.usd ?? 0)) * 100) / 100
+  }
+  // What the card refuses: an amount over what the wallet holds of the token it pays in.
+  const paysFromWallet = proposal.type === "swap" || ["lend:deposit", "umbrella:stake", "borrow:repay"].includes(`${proposal.product}:${proposal.kind}`)
+  if (snapshot && symbol && amount != null && paysFromWallet && !unread(snapshot, "wallet")) {
+    const held = heldOf(symbol, snapshot)
+    if (held < amount)
+      facts.blockers.push(`Insufficient ${symbol.toUpperCase()}: the wallet holds ${Math.floor(held * 100) / 100} ${symbol.toUpperCase()}, the card asks ${amount}`)
+  }
+  return facts
+}
+
+/** The sentences of a card's reply that state its fee, an LP pledged whole, its blockers and how it is confirmed. */
+export function actionCardGuidance(facts: ActionCardFacts, sandbox: boolean): string {
+  const usd = (value: number) => `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  return [
+    facts.pledgesWholeLp
+      ? `Say that the card pledges their whole ${facts.pledgesWholeLp.pair} LP (${usd(facts.pledgesWholeLp.valueUsd)}) as collateral: an LP is pledged whole, never a part of it.`
+      : "",
+    facts.avanaFeeUsd != null
+      ? `Give the Avana fee: ${usd(facts.avanaFeeUsd)}${facts.avanaFeeRate ? ` (${facts.avanaFeeRate})` : ""}.`
+      : facts.avanaFeeRate
+        ? `Give the Avana fee's rate: ${facts.avanaFeeRate} of the amount, which the card shows in dollars.`
+        : "",
+    facts.blockers.length
+      ? `The card cannot run yet (${facts.blockers.join("; ")}): say so plainly, in the card's words ("Insufficient …"), and what fixes it. Never say that a yes runs it.`
+      : sandbox
+        ? "End with: once it looks right, they say or type yes and it runs. It is the Sandbox: simulated, no wallet, so never mention a wallet or say a wallet confirms it."
+        : "End with: once it looks right, they say yes and their wallet asks them to confirm; on a real network Ask AI never confirms for them.",
+  ]
+    .filter(Boolean)
+    .join(" ")
 }

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Avana Labs
 "use node"
 import { v } from "convex/values"
+import { internal } from "./_generated/api"
 import { action } from "./_generated/server"
 
 /** Compressed speech. The browser shows its own words live; this writes the final ones, or all where it has none. */
@@ -15,9 +16,10 @@ export const VOICE_VOCABULARY =
 export const transcribe = action({
   args: { audioBase64: v.string(), mimeType: v.string() },
   handler: async (ctx, { audioBase64, mimeType }): Promise<{ text: string } | { error: string }> => {
-    // Signed in, or Ask AI's guest session (Sandbox and visitors without a wallet).
+    // The session a message needs (askAI.voiceSession): signed in, or Ask AI's guest session (Sandbox and visitors
+    // without a wallet); a signed-out wallet's token or a paused session is refused, so it is never free transcription.
     const identity = await ctx.auth.getUserIdentity()
-    if (!identity) return { error: "Sign in to use voice." }
+    if (!identity || !(await ctx.runQuery(internal.askAI.voiceSession, {})).ok) return { error: "Sign in to use voice." }
     if (audioBase64.length > MAX_VOICE_BASE64) return { error: "That recording is too long." }
     if (!/^audio\/[a-z0-9.+-]+(;.*)?$/i.test(mimeType)) return { error: "Unsupported audio." }
     // No daily or app-wide voice cap (Josue, 23 Dec 2026): only the 50 messages a day limit Ask AI.

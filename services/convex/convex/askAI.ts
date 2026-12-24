@@ -22,12 +22,21 @@ import { ASK_AI_CONFIG, ASK_AI_IMAGE_LIMITS, baseContentType, isAskAIFileType, i
 import { assertPageMarketsBounds, assertSandboxSnapshotBounds, knownTimeZone, pageMarketsValidator, sandboxSnapshotValidator } from "./lib/askAI/sandboxSnapshot"
 import { priceChartWidgetValidator } from "./lib/askAI/widgets"
 import { titleFromPrompt } from "./lib/askAI/threadTitle"
+import { nextProposalOutcome, type ProposalOutcome } from "./lib/askAI/cardPolicy"
 import { getAuthedWallet, getSessionIdentity, getSessionWallet } from "./walletAuth"
 import { askAiModelValidator, askAiSettingsFor } from "./lib/preferences"
 import { recordTurnOutcome } from "./askAITelemetry"
 import { codedError } from "./codedError"
 import { hmacHex } from "./lib/keeperHealth"
-import { assertAskAINotPaused, askAIPausedUntil, networkHashOf, recordAskAIMessage, recordGuestOrigin } from "./lib/askAI/botGuard"
+import {
+  assertAskAINotPaused,
+  askAIPausedUntil,
+  deviceHashOf,
+  guestDeviceKey,
+  networkHashOf,
+  recordAskAIMessage,
+  recordGuestOrigin,
+} from "./lib/askAI/botGuard"
 import { countGlobalAskAITokens } from "./lib/askAI/globalTokenAlarm"
 import { normalizeWallet, tryNormalizeWallet } from "./lib/wallet"
 
@@ -237,7 +246,10 @@ async function enforceAskAICostGate(
   // The rate limiter throws its own ConvexError ({ kind: "RateLimited", … }); re-mapped to the shared Ask AI error
   // shape so the client gets a friendly, redaction-safe message.
   try {
-    await askAIRateLimiter.limit(ctx, MESSAGES_DAILY, { key: ownerSubject, throws: true })
+    // A guest's message counts under its session and its device, so clearing cookies keeps the day's count. One full
+    // key refuses the message, and the mutation's rollback keeps the other key's count as it was.
+    for (const key of await messageCountKeys(ctx, ownerSubject))
+      await askAIRateLimiter.limit(ctx, MESSAGES_DAILY, { key, throws: true })
   } catch (error) {
     if (isRateLimitError(error)) throw askAIError("ASK_AI_RATE_LIMITED", ASK_AI_DAILY_LIMIT_MESSAGE)
     throw error
@@ -265,6 +277,21 @@ async function currentMessagesWindow(ctx: AskAICtx, ownerSubject: string, now: n
   const stored = await askAIRateLimiter.getValue(ctx, MESSAGES_DAILY, { key: ownerSubject })
   const { value, ts } = calculateRateLimit(stored, stored.config, now)
   return { value, ts }
+}
+
+/**
+ * The keys one person's 50 a day is counted under: the session (a wallet, or a guest session), and for a guest also
+ * the device it was minted on (lib/askAI/botGuard.ts guestDeviceKey). The same 50, never a second limit.
+ */
+async function messageCountKeys(ctx: AskAICtx, ownerSubject: string): Promise<string[]> {
+  const device = await guestDeviceKey(ctx, ownerSubject)
+  return device ? [ownerSubject, device] : [ownerSubject]
+}
+
+/** The person's day: the fullest of their keys' windows (messageCountKeys). */
+async function personMessagesWindow(ctx: AskAICtx, ownerSubject: string, now: number) {
+  const windows = await Promise.all((await messageCountKeys(ctx, ownerSubject)).map((key) => currentMessagesWindow(ctx, key, now)))
+  return windows.reduce((fullest, window) => (window.value < fullest.value ? window : fullest))
 }
 
 function askAICostBucketStart(timestamp: number) {
@@ -577,7 +604,7 @@ export const quota = query({
   handler: async (ctx) => {
     const ownerSubject = await requireOwnerSubject(ctx)
     const now = Date.now()
-    const window = await currentMessagesWindow(ctx, ownerSubject, now)
+    const window = await personMessagesWindow(ctx, ownerSubject, now)
     const limit = ASK_AI_CONFIG.limits.messagesPerDay
     const remaining = Math.max(0, Math.min(limit, Math.floor(window.value)))
     const { usedTokens, reservedTokens } = await readAskAICostTotals(ctx, ownerSubject, now)
@@ -593,18 +620,46 @@ export const quota = query({
   },
 })
 
+/**
+ * The session voice (askAIVoice.transcribe) asks for: the same as a message's (a live guest session or wallet sign-in,
+ * a signed-out wallet refused) and not paused by the bot guard. Never a count: voice has no limit of its own.
+ */
+export const voiceSession = internalQuery({
+  args: {},
+  handler: async (ctx): Promise<{ ok: boolean }> => {
+    const identity = await getSessionIdentity(ctx).catch(() => null)
+    if (!identity?.subject) return { ok: false }
+    return { ok: !(await askAIPausedUntil(ctx, identity.subject)) }
+  },
+})
+
 // Called by the pre-auth /api/ask-ai/session route (server secret required) for each NEW guest session: files the
 // session under its network's salted hash (never the IP) for the bot guard (lib/askAI/botGuard.ts). It never refuses
 // a session: there is no per-IP limit (Josue, 23 Dec 2026), and BotID screens bots at the route. Always `ok: true`
-// (the shape the route reads).
+// (the shape the route reads). With the browser and language (userAgent, language) it files the session's device too,
+// so the 50 a day holds when cookies are cleared (lib/askAI/botGuard.ts guestDeviceKey); only salted hashes are kept.
 export const recordGuestMint = mutation({
-  args: { ip: v.string(), secret: v.string(), guestSubject: v.optional(v.string()) },
-  handler: async (ctx, { ip, secret, guestSubject }) => {
+  args: {
+    ip: v.string(),
+    secret: v.string(),
+    guestSubject: v.optional(v.string()),
+    userAgent: v.optional(v.string()),
+    language: v.optional(v.string()),
+  },
+  handler: async (ctx, { ip, secret, guestSubject, userAgent, language }) => {
     const requiredSecret = process.env.CONVEX_RATE_LIMIT_SECRET
     if (!requiredSecret || !safeEqual(secret, requiredSecret)) {
       throw new Error("UNAUTHORIZED: guest-mint secret required")
     }
-    if (guestSubject) await recordGuestOrigin(ctx, guestSubject, await networkHashOf((ip || "unknown").slice(0, 100), requiredSecret))
+    const network = (ip || "unknown").slice(0, 100)
+    if (guestSubject)
+      await recordGuestOrigin(
+        ctx,
+        guestSubject,
+        await networkHashOf(network, requiredSecret),
+        Date.now(),
+        userAgent === undefined ? undefined : await deviceHashOf(network, userAgent, language ?? "", requiredSecret),
+      )
     return { ok: true, retryAfterMs: 0 }
   },
 })
@@ -818,6 +873,13 @@ export const claimQueuedTurn = internalMutation({
       ...(turn.memory ? { memory: true } : {}),
       // Asked in Sandbox: the chain's market rows are not the Sandbox's markets.
       ...(turn.sandboxSnapshot && turn.sandboxSnapshot.source !== "wallet" ? { sandbox: true } : {}),
+      // The network the turn is on, said to the model every turn (24 Dec QA: "Which network am I on?" was web-searched).
+      // The tab's positions say it first; a turn without them goes by its chat's network.
+      network: turn.sandboxSnapshot
+        ? turn.sandboxSnapshot.source === "wallet"
+          ? ("sepolia" as const)
+          : ("sandbox" as const)
+        : (thread.network ?? legacyNetworkOf(thread.ownerSubject)),
       // The asker's own zone, so "what time is it" and "that time in Congo" answer from it (24 Dec review).
       ...(knownTimeZone(turn.timeZone ?? turn.sandboxSnapshot?.timeZone) ? { timeZone: (turn.timeZone ?? turn.sandboxSnapshot?.timeZone)! } : {}),
     }
@@ -885,6 +947,12 @@ export const turnQueue = query({
           .withIndex("by_thread_status_created", (q) => q.eq("threadId", threadId).eq("status", "failed"))
           .order("desc")
           .take(MAX_FAILED_TURNS_IN_QUEUE),
+        // The last stopped answer: its "Stopped" note retries this turn (retryFailedTurn).
+        ctx.db
+          .query("askAITurns")
+          .withIndex("by_thread_status_created", (q) => q.eq("threadId", threadId).eq("status", "cancelled"))
+          .order("desc")
+          .take(1),
       ])
     ).flat()
     return rows
@@ -922,7 +990,9 @@ export const retryFailedTurn = mutation({
     const turn = await ctx.db.get(turnId)
     if (!turn) throw new Error("Ask AI turn not found")
     const ownerSubject = await requireOwnerSubject(ctx)
-    if (turn.ownerSubject !== ownerSubject || turn.status !== "failed") throw new Error("Ask AI turn cannot be retried")
+    // A stopped answer (cancelled) retries like a failed one; its stopped reply makes way for the new one.
+    if (turn.ownerSubject !== ownerSubject || (turn.status !== "failed" && turn.status !== "cancelled"))
+      throw new Error("Ask AI turn cannot be retried")
     // Same gate as enqueue: a retry is a message (bot guard and the 50 a day), and waits for a slot like any turn.
     const budgetReservationId = await enforceAskAICostGate(ctx, ownerSubject, {
       // A retry counts toward the bot guard's pace, never its repeated-text rule: Retry after a failure repeats the words.
@@ -934,6 +1004,14 @@ export const retryFailedTurn = mutation({
       budgetReservationId,
       updatedAt: Date.now(),
     })
+    // Only with no answer being written in the chat: that one's unsaved reply must stay.
+    const writing =
+      turn.status === "cancelled" &&
+      (await ctx.db
+        .query("askAITurns")
+        .withIndex("by_thread_status_created", (q) => q.eq("threadId", turn.threadId).eq("status", "running"))
+        .first())
+    if (turn.status === "cancelled" && !writing) await discardStrayAssistantMessage(ctx, turn.threadId)
     await ctx.scheduler.runAfter(0, internal.askAIAgent.generateTurn, { turnId })
   },
 })
@@ -955,6 +1033,8 @@ export const cancelRunningTurn = mutation({
     )
     await recordTurnOutcome(ctx, running, "cancelled")
     await ctx.db.patch(running._id, { status: "cancelled", timeoutOutcome: "cancelled", updatedAt: Date.now() })
+    // A stopped answer never counts toward the day's 50, as a failed one (QA: Stop took 20 → 19).
+    await refundAskAIMessage(ctx, running.ownerSubject)
     await scheduleNextQueuedTurn(ctx, threadId)
     return true
   },
@@ -1139,9 +1219,12 @@ export const failTurn = internalMutation({
 
 // A failed answer gives its daily message back (capped at the limit) so a broken reply never uses up quota.
 async function refundAskAIMessage(ctx: MutationCtx, ownerSubject: string) {
-  const current = await currentMessagesWindow(ctx, ownerSubject, Date.now())
-  if (current.value + 1 > ASK_AI_CONFIG.limits.messagesPerDay) return
-  await askAIRateLimiter.limit(ctx, MESSAGES_DAILY, { key: ownerSubject, count: -1 })
+  // Back on each key it was counted under (messageCountKeys), each capped at the limit.
+  for (const key of await messageCountKeys(ctx, ownerSubject)) {
+    const current = await currentMessagesWindow(ctx, key, Date.now())
+    if (current.value + 1 > ASK_AI_CONFIG.limits.messagesPerDay) continue
+    await askAIRateLimiter.limit(ctx, MESSAGES_DAILY, { key, count: -1 })
+  }
 }
 
 const FEEDBACK_CATEGORIES = [
@@ -1184,6 +1267,37 @@ export const submitFeedback = mutation({
       createdAt: now,
       updatedAt: now,
     })
+  },
+})
+
+/**
+ * What became of an answer's action card, kept with the answer so every device shows it: a run claimed on "yes"
+ * ("running"), its receipt ("done") or a "no" ("cancelled"). `index` counts the answer's cards in order. A done card
+ * never runs again: a second claim is refused (lib/askAI/actionTools.ts nextProposalOutcome).
+ */
+export const recordProposalOutcome = mutation({
+  args: {
+    messageId: v.string(),
+    index: v.number(),
+    status: v.union(v.literal("running"), v.literal("done"), v.literal("cancelled")),
+    label: v.optional(v.string()),
+  },
+  handler: async (ctx, { messageId, index, status, label }) => {
+    const row = await ctx.db
+      .query("askAIMessageParts")
+      .withIndex("by_message", (q) => q.eq("messageId", messageId))
+      .unique()
+    if (!row) throw new Error("Assistant message not found")
+    await requireOwnedThread(ctx, row.threadId)
+    const parts = (row.parts && typeof row.parts === "object" ? row.parts : {}) as Record<string, unknown>
+    const cards = (Array.isArray(parts.financialResults) ? parts.financialResults : []).filter(
+      (entry) => entry && typeof entry === "object" && ["action", "swap"].includes((entry as { kind?: unknown }).kind as string),
+    ).length
+    if (!Number.isInteger(index) || index < 0 || index >= cards) throw new Error("Action card not found")
+    const outcomes = { ...((parts.proposalOutcomes ?? {}) as Record<string, ProposalOutcome>) }
+    const result = nextProposalOutcome(outcomes[String(index)], { status, label: label?.trim().slice(0, 120) || undefined }, Date.now())
+    if (result.ok) await ctx.db.patch(row._id, { parts: { ...parts, proposalOutcomes: { ...outcomes, [String(index)]: result.outcome } } })
+    return result
   },
 })
 

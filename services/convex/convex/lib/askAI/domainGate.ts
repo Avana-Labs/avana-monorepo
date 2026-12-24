@@ -513,6 +513,11 @@ const HOLDINGS_OVERVIEW_PATTERN =
   /\bnet ?(?:value|worth)\b|\btotal (?:value|balance)\b|\bportfolio\b|\b(?:each|every|all)\s+(?:kinds?|types?)\s+of\s+(?:positions?|holdings?)\b|\b(?:list|show|name|give)\b.{0,30}\b(?:each|every|all|my)\b.{0,20}\b(?:positions?|holdings?|products?)\b/i
 export const asksHoldingsOverview = (message: string) => HOLDINGS_OVERVIEW_PATTERN.test(message)
 /**
+ * An Activity question that also asks about a holding ("How much GHO have I deposited in Earn, and what were my last 3
+ * activities?"): the Activity read alone has no balances, and the answer said it could not see the Earn balance (QA).
+ */
+export const asksHoldingsToo = (message: string) => PERSONAL_SUBJECT_PATTERN.test(message) && HOLDINGS_TOPIC_PATTERN.test(message)
+/**
  * "How do I repay my GHO debt?", "help me withdraw my USDC", "I want to close my loop": the user asks to act on a
  * position they hold on Avana. Answered with the position read and the action's own card, never with instructions
  * for another app.
@@ -587,6 +592,25 @@ export const UNSUPPORTED_ACTION_PATTERN =
  * A quote-reply is routed on the person's own words; only when they alone need no tools ("what does this mean?") are
  * the quotes read too, after the words, so a request still opens the text the patterns read.
  */
+/**
+ * "Which network am I on?", "what chain is this", "am I on Sepolia?": every turn is told its network, so these need no
+ * tool. A "right now" in it sent it to web search, which answered "I can't see which network" (24 Dec QA, twice).
+ */
+const NETWORK_QUESTION_PATTERN =
+  /\b(?:which|what)\s+(?:network|chain|blockchain|testnet|mainnet)\b|\b(?:network|chain)\s+(?:am|are)\s+(?:i|we)\b|\b(?:am|are)\s+(?:i|we)\s+(?:on|in|using)\s+(?:the\s+)?(?:sandbox|sepolia|mainnet|testnet|ethereum|a\s+testnet)\b|\bis\s+this\s+(?:the\s+)?(?:sandbox|sepolia|mainnet|testnet|real)\b/i
+export const isNetworkQuestion = (message: string) => NETWORK_QUESTION_PATTERN.test(message)
+
+/**
+ * A rate or markets word in the app's other 12 languages ("taux d'emprunt USDC", "tasa", "Zinssatz", "利率", "marchés"). The rate patterns
+ * are English only, so "Quel est le taux d'emprunt USDC ?" read no market and said "Je n'ai pas accès aux données de
+ * marché" (24 Dec QA): the same question in any language reads the same markets.
+ */
+const FOREIGN_RATE_PATTERN = new RegExp(
+  "(?<![\\p{L}])(?:taux|tasas?|taxas?|zins\\p{L}*|rendite|rendement\\p{L}*|rendimiento\\p{L}*|rendimento\\p{L}*|rente|faiz\\p{L}*|bunga|suku bunga|marchés|mercados|m[äa]rkte|mercati|piyasalar\\p{L}*|рынк\\p{L}*|ставк\\p{L}*|доходност\\p{L}*|معدل|فائدة|ब्याज|दर)(?![\\p{L}])|利率|利息|收益率|金利|利回り|금리|이자|수익률",
+  "iu",
+)
+export const asksRatesInAnyLanguage = (message: string) => FOREIGN_RATE_PATTERN.test(message)
+
 export function routeAskAITurn(message: string): AskAITurnRoute {
   const { quotes, body } = splitQuotedPrompt(message)
   if (!quotes.length) return routeQuestion(message)
@@ -613,6 +637,8 @@ function routeQuestion(message: string): AskAITurnRoute {
 
   // Greetings and bare clarifications need no tools at all — answer in one step.
   if (isAskAIGreeting(normalized) || isAskAIClarificationPrompt(normalized)) return plan([], 1, "fast")
+  // The network is said on every turn: "which network am I on" is answered from it, never searched for.
+  if (isNetworkQuestion(normalized) && !HOLDINGS_TOPIC_PATTERN.test(normalized)) return { ...plan([], 1, "fast"), category: "avana", intent: "education" }
   // Requests to act or to watch: these tools only return intents and check-ins; the user still signs every action.
   // A request Avana cannot carry out (bridge, send to an address, perps, NFTs): one plain answer, no tools, no
   // follow-up questions (the instructions say what to offer instead).
@@ -680,6 +706,10 @@ function routeQuestion(message: string): AskAITurnRoute {
     // "What does Earn pay on USDC?" asks a figure, not an explanation (22 Dec localhost: it read the docs).
     !/\b(?:best|lowest|cheapest|highest|top|current|latest|right now|today|currently|pays?|costs? to borrow)\b/i.test(normalized)
   if ((LIVE_RATE_PATTERN.test(normalized) || BEST_MARKET_PATTERN.test(normalized)) && !explainsOnly && (intent === "education" || intent === "unsupported"))
+    return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
+  // The same rate question in another language reads the same markets ("taux d'emprunt USDC", "tasa", "Zinssatz").
+  // The word alone decides: "Quel est le taux d'emprunt USDC ?" has no accent to tell it is French.
+  if (FOREIGN_RATE_PATTERN.test(normalized) && !explainsOnly && (intent === "education" || intent === "unsupported" || intent === "market"))
     return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
 
   switch (intent) {

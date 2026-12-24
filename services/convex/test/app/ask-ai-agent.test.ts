@@ -44,7 +44,9 @@ describe("Ask AI generated-turn lifecycle", () => {
         .unique(),
     )
     await owner.mutation(api.askAI.cancelQueuedTurn, { turnId: row!._id })
+    // The last cancelled turn is listed too (the "Stopped" note retries it), never as queued or failed.
     await expect(owner.query(api.askAI.turnQueue, { threadId: thread.threadId })).resolves.toMatchObject([
+      { prompt: "First question", status: "cancelled" },
       { prompt: "Second question", status: "queued" },
     ])
   })
@@ -170,7 +172,28 @@ describe("Ask AI generated-turn lifecycle", () => {
 
     await expect(owner.mutation(api.askAI.cancelRunningTurn, { threadId: thread.threadId })).resolves.toBe(true)
     await t.mutation(internal.askAI.failTurn, { turnId: turn.turnId })
-    await expect(owner.query(api.askAI.turnQueue, { threadId: thread.threadId })).resolves.toEqual([])
+    const queue = await owner.query(api.askAI.turnQueue, { threadId: thread.threadId })
+    expect(queue.map((row) => [row.prompt, row.status])).toEqual([["Analyze risk", "cancelled"]])
+  })
+
+  // QA 24 Dec: Stop showed a red error with no Retry and took a message (20 → 19).
+  test("a stopped answer gives its message back and can be retried", async () => {
+    const t = askAITest()
+    const owner = t.withIdentity({ subject: "ask-guest:stop-refund" })
+    const thread = await owner.mutation(api.askAI.create, {})
+    const turn = await owner.mutation(api.askAI.enqueueTurn, {
+      threadId: thread.threadId,
+      prompt: "Analyze risk",
+      clientRequestId: "stop-refund",
+    })
+    expect((await owner.query(api.askAI.quota, {})).used).toBe(1)
+    await t.mutation(internal.askAI.claimQueuedTurn, { turnId: turn.turnId })
+    await owner.mutation(api.askAI.cancelRunningTurn, { threadId: thread.threadId })
+    expect((await owner.query(api.askAI.quota, {})).used).toBe(0)
+    // Retry is a message again, and the turn goes back in the queue.
+    await owner.mutation(api.askAI.retryFailedTurn, { turnId: turn.turnId })
+    expect((await owner.query(api.askAI.quota, {})).used).toBe(1)
+    expect((await t.run((ctx) => ctx.db.get(turn.turnId)))?.status).toBe("queued")
   })
 
   test("persists financial results and retrieval chunks as validated rich parts", async () => {

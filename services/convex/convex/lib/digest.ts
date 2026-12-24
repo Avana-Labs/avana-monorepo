@@ -171,11 +171,11 @@ export function rateMoveOf(n: { _id: string; body: string; href?: string; create
  * Ask AI check-ins that fired in the window (a backend "ask-checkin" notification, or a Sandbox crossing), newest per
  * check-in: the check-in is the subject ("ETH price above $1"), its reading the detail. Read ones are left out.
  */
-export function checkinItems(fires: ReadonlyArray<{ id: string; title: string; body: string; at: number; read?: boolean }>, since: number): DigestItem[] {
+export function checkinItems(fires: ReadonlyArray<{ id: string; title: string; body: string; at: number; read?: boolean; href?: string }>, since: number): DigestItem[] {
   const newest = new Map<string, DigestItem>();
   for (const fire of [...fires].sort((a, b) => b.at - a.at)) {
     if (fire.read || fire.at <= since || newest.has(fire.title)) continue;
-    newest.set(fire.title, { id: `checkin:${fire.id}`, kind: "checkin", urgency: 40, subject: fire.title, detail: fire.body, href: "/ask", at: fire.at });
+    newest.set(fire.title, { id: `checkin:${fire.id}`, kind: "checkin", urgency: 40, subject: fire.title, detail: fire.body, href: fire.href?.startsWith("/ask") ? fire.href : "/ask", at: fire.at });
   }
   return [...newest.values()];
 }

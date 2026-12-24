@@ -104,7 +104,7 @@ export function createAskAIActionTools(turnId: Id<"askAITurns">) {
         const owner = await ownerOf(ctx)
         if (owner.sandbox) return sandboxCheckin(input)
         if (!owner.wallet) return { walletRequired: true, message: "Connect a wallet to set check-ins." }
-        return ctx.runMutation(internal.askAICheckins.createForWallet, { wallet: owner.wallet, ...input })
+        return ctx.runMutation(internal.askAICheckins.createForWallet, { wallet: owner.wallet, turnId, ...input })
       },
     }),
     list_checkins: createTool({

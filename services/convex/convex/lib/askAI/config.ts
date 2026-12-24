@@ -110,14 +110,15 @@ export const ASK_AI_FILE_TYPES: ReadonlyArray<{ mime: string; extensions: readon
   { mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation", extensions: [".pptx"] },
   { mime: "application/vnd.ms-powerpoint", extensions: [".ppt", ".pot", ".ppa", ".pps", ".pwz", ".wiz"] },
   { mime: "application/vnd.apple.keynote", extensions: [".key"] },
-  // Text and code.
+  // Text and code. HTML and XML are stored as plain text: the model reads their source the same, and a browser that
+  // opens the file's storage URL shows that source instead of running a page or its scripts. No type a browser runs
+  // (HTML, XML, SVG) is ever stored, so the server refuses one and the hourly sweep deletes it.
   {
     mime: "text/plain",
-    extensions: [".txt", ".text", ".log", ".conf", ".def", ".dic", ".in", ".list", ".nws", ".bat", ".cfg"],
+    extensions: [".txt", ".text", ".log", ".conf", ".def", ".dic", ".in", ".list", ".nws", ".bat", ".cfg", ".html", ".htm", ".xml"],
+    also: ["text/html", "text/xml", "application/xml", "application/xhtml+xml"],
   },
   { mime: "text/markdown", extensions: [".md", ".markdown"], also: ["text/x-markdown"] },
-  { mime: "text/html", extensions: [".html", ".htm"] },
-  { mime: "text/xml", extensions: [".xml"], also: ["application/xml"] },
   { mime: "text/css", extensions: [".css"] },
   { mime: "application/json", extensions: [".json"] },
   { mime: "application/x-ndjson", extensions: [".ndjson", ".jsonl"] },

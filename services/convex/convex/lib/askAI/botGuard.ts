@@ -39,14 +39,38 @@ export async function networkHashOf(ip: string, salt: string): Promise<string> {
   return (await hmacHex(salt, `ask-ai-network:${ip}`)).slice(0, 32)
 }
 
-/** Files a new guest session under its network's hash; the first mint of a session wins. */
-export async function recordGuestOrigin(ctx: MutationCtx, guestSubject: string, networkHash: string, now = Date.now()) {
+/**
+ * The salted hash of the device a guest session was minted on: its network, browser and language. Clearing cookies or
+ * opening a private window keeps all three, so the new session shares the person's daily messages (guestDeviceKey).
+ */
+export async function deviceHashOf(ip: string, userAgent: string, language: string, salt: string): Promise<string> {
+  return (await hmacHex(salt, `ask-ai-device:${ip}\n${userAgent.slice(0, 500)}\n${language.slice(0, 200)}`)).slice(0, 32)
+}
+
+/** Files a new guest session under its network's hash (and its device's); the first mint of a session wins. */
+export async function recordGuestOrigin(
+  ctx: MutationCtx,
+  guestSubject: string,
+  networkHash: string,
+  now = Date.now(),
+  deviceHash?: string,
+) {
   if (!guestSubject.startsWith(GUEST_PREFIX) || guestSubject.length > 200) return
   const existing = await ctx.db
     .query("askAIGuestOrigins")
     .withIndex("by_guest", (q) => q.eq("guestSubject", guestSubject))
     .first()
-  if (!existing) await ctx.db.insert("askAIGuestOrigins", { guestSubject, networkHash, mintedAt: now })
+  if (!existing) await ctx.db.insert("askAIGuestOrigins", { guestSubject, networkHash, mintedAt: now, ...(deviceHash ? { deviceHash } : {}) })
+}
+
+/**
+ * The second key a guest's 50 messages a day are counted under, beside the session: its device's (deviceHashOf). A
+ * person who clears cookies gets a new session on the same device and so the same day's count, not a new 50. Null
+ * for a wallet, and for a guest filed before devices were (only its session counts, as before).
+ */
+export async function guestDeviceKey(ctx: QueryCtx | MutationCtx, subject: string): Promise<string | null> {
+  const origin = await guestOrigin(ctx, subject)
+  return origin?.deviceHash ? `ask-guest-device:${origin.deviceHash}` : null
 }
 
 async function guardRow(ctx: QueryCtx | MutationCtx, key: string) {

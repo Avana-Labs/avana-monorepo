@@ -66,7 +66,7 @@ async function currentValue(ctx: Pick<QueryCtx, "db">, c: Checkin, markets: Mark
 export async function createCheckin(
   ctx: Parameters<typeof notify>[0],
   wallet: string,
-  input: { kind: Checkin["kind"]; symbol?: string; direction: Checkin["direction"]; threshold: number },
+  input: { kind: Checkin["kind"]; symbol?: string; direction: Checkin["direction"]; threshold: number; threadId?: string },
 ) {
   const owner = wallet.toLowerCase()
   if (!Number.isFinite(input.threshold)) return { ok: false as const, message: "That threshold is not a number." }
@@ -79,6 +79,7 @@ export async function createCheckin(
     threshold: input.threshold,
     paused: false,
     createdAt: Date.now(),
+    ...(input.threadId ? { threadId: input.threadId } : {}),
   }
   const id = await ctx.db.insert("askAICheckins", doc)
   return { ok: true as const, id, description: describeCheckin(doc) }
@@ -137,9 +138,23 @@ export const update = mutation({
 })
 
 export const createForWallet = internalMutation({
-  args: { wallet: v.string(), kind, symbol: v.optional(v.string()), direction, threshold: v.number() },
-  handler: (ctx, { wallet, ...input }) => createCheckin(ctx, wallet, input),
+  args: {
+    wallet: v.string(),
+    kind,
+    symbol: v.optional(v.string()),
+    direction,
+    threshold: v.number(),
+    // The Ask AI turn that sets it: the check-in keeps its chat, which its notification opens.
+    turnId: v.optional(v.id("askAITurns")),
+  },
+  handler: async (ctx, { wallet, turnId, ...input }) => {
+    const threadId = turnId ? (await ctx.db.get(turnId))?.threadId : undefined
+    return createCheckin(ctx, wallet, threadId ? { ...input, threadId } : input)
+  },
 })
+
+/** Where a check-in's notification goes: the chat that set it, or Ask AI's new chat for one set before chats kept. */
+export const checkinHref = (c: Pick<Checkin, "threadId">) => (c.threadId ? `/ask?chat=${encodeURIComponent(c.threadId)}` : "/ask")
 
 export const updateForWallet = internalMutation({
   args: { wallet: v.string(), id: v.string(), change: v.union(v.literal("pause"), v.literal("resume"), v.literal("delete")) },
@@ -172,7 +187,7 @@ export const run = internalMutation({
         kind: "ask-checkin",
         title: describeCheckin(c),
         body: `Now ${c.kind === "price" ? `$${value.toFixed(2)}` : value.toFixed(2)}.`,
-        href: "/ask",
+        href: checkinHref(c),
         dedupeKey: `ask-checkin:${c._id}:${now}`,
         at: now,
       })

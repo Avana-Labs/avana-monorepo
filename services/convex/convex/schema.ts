@@ -1169,6 +1169,8 @@ export default defineSchema({
     paused: v.boolean(),
     createdAt: v.number(),
     lastFiredAt: v.optional(v.number()),
+    /** The chat that set it: its notification's "Open chat" opens that chat. */
+    threadId: v.optional(v.string()),
   })
     .index("by_wallet", ["wallet"])
     .index("by_paused", ["paused"]),
@@ -1476,6 +1478,8 @@ export default defineSchema({
     guestSubject: v.string(),
     networkHash: v.string(),
     mintedAt: v.number(),
+    /** Its device (network, browser, language) as a salted hash: the guest's daily messages count under it too. */
+    deviceHash: v.optional(v.string()),
   }).index("by_guest", ["guestSubject"]),
 
   /** Reserved Ask AI tokens per UTC day, spread over a few shards: counted for the cost alarm, never a cap. */

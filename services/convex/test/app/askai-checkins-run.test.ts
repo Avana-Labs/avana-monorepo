@@ -46,6 +46,29 @@ describe("Ask AI check-ins: made in the chat, fired by the cron", () => {
     expect(await notes(t)).toHaveLength(2)
   })
 
+  // QA 24 Dec: the notification's "Open chat" opened a new chat, not the one that set the check-in.
+  test("a check-in set in a chat links its notification to that chat", async () => {
+    const t = newT()
+    await t.run((ctx) =>
+      ctx.db.insert("tokenPrices", { symbol: "eth", llamaId: "coingecko:ethereum", priceUsd: 2_000, source: "defillama", status: "fresh", updatedAt: Date.now() }),
+    )
+    const turnId = await t.run((ctx) =>
+      ctx.db.insert("askAITurns", {
+        ownerSubject: "ask-guest:checkin-chat",
+        threadId: "thread_checkin_chat",
+        promptMessageId: "prompt",
+        prompt: "Tell me when ETH drops below 2500",
+        status: "running",
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      }),
+    )
+    await t.mutation(internal.askAICheckins.createForWallet, { wallet: WALLET, kind: "price", symbol: "eth", direction: "below", threshold: 2_500, turnId })
+    await t.mutation(internal.askAICheckins.run, {})
+    await settle(t)
+    expect((await notes(t))[0]).toMatchObject({ kind: "ask-checkin", href: "/ask?chat=thread_checkin_chat" })
+  })
+
   test("not crossed, paused or deleted: nothing fires", async () => {
     const t = newT()
     await t.run((ctx) =>

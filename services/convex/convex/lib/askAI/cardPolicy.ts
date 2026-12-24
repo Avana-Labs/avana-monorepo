@@ -24,6 +24,26 @@ export type PortfolioCardDecision = {
   show: boolean
 }
 
+/** What became of an answer's action card (askAI.recordProposalOutcome), kept with the answer's rich parts. */
+export type ProposalOutcome = { status: "running" | "done" | "cancelled"; at: number; label?: string }
+
+/** A "yes" holds its card this long: a second device's "yes" meanwhile is refused, not run beside it. */
+export const PROPOSAL_RUN_HOLD_MS = 120_000
+
+/**
+ * The card's next outcome, or a refusal that returns the one it keeps. A done card never runs again and its receipt is
+ * never overwritten; a run claimed under PROPOSAL_RUN_HOLD_MS ago refuses another claim.
+ */
+export function nextProposalOutcome(
+  current: ProposalOutcome | undefined,
+  next: { status: ProposalOutcome["status"]; label?: string },
+  now: number,
+): { ok: true; outcome: ProposalOutcome } | { ok: false; outcome: ProposalOutcome } {
+  if (current?.status === "done") return { ok: false, outcome: current }
+  if (next.status === "running" && current?.status === "running" && now - current.at < PROPOSAL_RUN_HOLD_MS) return { ok: false, outcome: current }
+  return { ok: true, outcome: { status: next.status, at: now, ...(next.label ? { label: next.label } : {}) } }
+}
+
 export function portfolioCardFor(question: string | undefined): PortfolioCardDecision {
   const text = (question ?? "").trim()
   if (!text) return { show: false }

@@ -25,6 +25,7 @@ import {
   localTimeLabel,
   activityTimeNote,
   MARKET_ROWS_MAX,
+  standingContext,
   type SandboxSnapshot,
 } from "./lib/askAI/sandboxSnapshot"
 import { chainActivity, chainSnapshot } from "./lib/askAI/chainSnapshot"
@@ -156,6 +157,21 @@ export const portfolioForTurn = internalQuery({
   // The Sandbox tab's, a connected tab's or the indexed chain positions alike: a list of one product lists only it.
   handler: (ctx, { turnId }) =>
     walletReadForTurn(ctx, turnId, (snapshot, prompt) => portfolioForQuestion(sandboxPortfolio(snapshot), prompt)),
+})
+
+/**
+ * Every turn's standing context: the user's whole position snapshot (the tab's, or the indexed chain positions), so a
+ * question routed to one product's read, in any language, still sees all of them. Null when there are none to give.
+ */
+export const standingContextForTurn = internalQuery({
+  args: { turnId: v.id("askAITurns") },
+  handler: async (ctx, { turnId }) => {
+    const turn = await readRunningTurn(ctx, turnId)
+    if (turn.sandboxSnapshot) return standingContext(turn.sandboxSnapshot)
+    if (!turn.wallet) return null
+    const onchain = await chainSnapshot(ctx, turn.wallet)
+    return onchain ? { ...standingContext(onchain), simulated: false, dataSource: "onchain", note: CHAIN_NOTE } : null
+  },
 })
 
 const engineSnapshotArgs = {
