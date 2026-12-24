@@ -52,7 +52,7 @@ import {
   withLoopLeverage,
 } from "./lib/askAI/actionIntent"
 import { questionWords } from "./lib/askAI/quotes"
-import { loadPriceChart, priceChartArgsFromPrompt } from "./lib/askAI/priceChart"
+import { asksRecentMove, loadPriceChart, priceChartArgsFromPrompt } from "./lib/askAI/priceChart"
 import { isValidPriceChartWidget, type AskAiWidget } from "./lib/askAI/widgets"
 import type { AskAiRun } from "./lib/askAI/modeRun"
 import { projectionDaysFromPrompt } from "./lib/askAI/projectionWindow"
@@ -1458,6 +1458,12 @@ const turnRun = {
             modelContext: { data: prefetched.modelContext, avanaDocs: docs.text.slice(0, 4_000) },
             sources: [...(prefetched.sources ?? []), ...(docs.sources as AskAISource[])],
           }
+      }
+      // A rate question that also asks how a token moved gets that token's price history with the market rows.
+      const moved = prefetched?.toolName === "search_markets" && asksRecentMove(turn.prompt) ? priceChartArgsFromPrompt(turn.prompt) : null
+      if (prefetched && moved) {
+        const { summary } = await loadPriceChart(ctx, moved)
+        if (summary) prefetched = { ...prefetched, modelContext: { data: prefetched.modelContext, priceMoves: summary } }
       }
       // A question about the wallet's position that also asks a rate ("what does borrowing against my LP cost?") was
       // answered "I don't have a Borrow APY": the markets' own rows ride along (a named token's rate from the docs too).

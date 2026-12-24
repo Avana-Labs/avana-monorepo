@@ -198,12 +198,21 @@ const PAST_WINDOW = words(
 const NOT_A_HISTORY =
   /\b(earn|earns|earning|make|supply|supplying|lend|lending|borrow|borrowing|loop|looping|deposit|stake|staking|cost|costs|pay|pays|fees?|next|will|would|if|why|news|drops?|dropped|falls?|fell|crash(?:es|ed)?|dumps?|dumped|tanks?|depegs?)\b|\d ?%/i
 
+/** "How did ETH move in the last 24 hours?", "is BTC up today?", "ETH 24h change": the token's own recent price. */
+const RECENT_WINDOW = /\b(?:today|24 ?h(?:ours?|rs?)?|1d|(?:last|past) day|(?:this|last|past) week|7d)\b/i
+const RECENT_MOVE = /\b(?:mov(?:e|ed|es|ing|ement)|chang(?:e|ed|es)|perform(?:ed|ing|ance)?|up|down|doing|did .{1,20} do)\b/i
+
+/** A recent token move asked beside something else ("the GHO borrow rate, and how did ETH move in 24 hours?"). */
+export const asksRecentMove = (prompt: string) =>
+  RECENT_WINDOW.test(prompt) && RECENT_MOVE.test(prompt) && !/\bmy\b/i.test(prompt) && chartSymbolsFromPrompt(prompt).length > 0
+
 /** "Chart ETH", "ETH price last 30 days", "Show me ETH over 30 days", "compare WBTC and cbBTC": a price chart. */
 export function isPriceChartRequest(prompt: string): boolean {
   const symbols = chartSymbolsFromPrompt(prompt)
   if (symbols.length === 0 || NOT_A_PRICE.test(prompt)) return false
   if (CHART_WORDS.test(prompt) || PRICE_OVER_TIME.test(prompt)) return true
   if (PAST_WINDOW.test(prompt) && !NOT_A_HISTORY.test(prompt)) return true
+  if (RECENT_WINDOW.test(prompt) && RECENT_MOVE.test(prompt) && !NOT_A_HISTORY.test(prompt)) return true
   // "Compare WBTC and cbBTC", "ETH vs BTC": two tokens set side by side read best as one chart.
   return symbols.length >= 2 && COMPARE_WORDS.test(prompt)
 }

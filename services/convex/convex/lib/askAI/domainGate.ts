@@ -684,6 +684,27 @@ const asksAvanaSpoke = (message: string) =>
 const asksProductRates = (message: string) =>
   /\b(?:earn|borrow|umbrella|loops?|spokes?|deposits?)\b/i.test(message) && !/\b(?:price|prices|chart|graph|plot)\b/i.test(message)
 
+/**
+ * "What happens to my LP when I pledge it?", "who holds my LP?", "can I lose my LP?", "do I have to repay by a date?":
+ * how Avana works, asked about one's own things. The docs answer it; the wallet's figures do not. A question that also
+ * wants a figure ("how much can I borrow if I pledge it") keeps its own read.
+ */
+const HOW_IT_WORKS_PATTERN = new RegExp(
+  [
+    `\\bwhat happens\\b.{0,60}\\b(?:(?:i|we|you) (?:pledge|deposit|lend)|pledg(?:ed|ing)|(?:get|am|is|are|gets) liquidated|(?:don['\u2019]?t|do not|never|can['\u2019]?t|cannot) (?:repay|pay))\\b`,
+    `\\bwho (?:holds|owns|keeps|controls|has)\\b.{0,30}\\b(?:lps?|nft|collateral|liquidity|position|funds|money)\\b`,
+    `\\b(?:do|will|would|can) (?:i|we) (?:still |also |always )?(?:own|keep|lose)\\b.{0,40}\\b(?:lps?|nft|collateral|liquidity|position|(?:swap |lp )?fees|money|funds)\\b`,
+    `\\b(?:makes?|made) (?:me|us|you) lose\\b`,
+    `\\b(?:can|could) (?:someone|somebody|anyone|anybody|avana|you)(?: else)? (?:take|steal|sell|move|touch|seize)\\b.{0,30}\\b(?:lps?|nft|collateral|liquidity|position|funds|money)\\b`,
+    `\\b(?:repay|pay (?:it |this )?back|loan)\\b.{0,30}\\b(?:by (?:a|when|what|any|some)\\b|due date|deadline|end date|expir\\w*)`,
+    `\\bwhere (?:does|do|is|are)\\b.{0,30}\\b(?:yields?|interest|apy|returns?|earnings)\\b.{0,20}\\bcom(?:e|es|ing) from\\b`,
+  ].join("|"),
+  "i",
+)
+const WANTS_A_FIGURE = /\b(?:how (?:much|many)|which|list|show)\b/i
+const asksHowItWorks = (message: string) =>
+  HOW_IT_WORKS_PATTERN.test(message) && !WANTS_A_FIGURE.test(message) && !MOVE_PATTERN.test(message) && shocksFromPrompt(message).length === 0
+
 function routeQuestion(message: string): AskAITurnRoute {
   // Routing reads the question with its common typos fixed ("borow 100 usdc"); the model still sees what was typed.
   const normalized = normalizeAskAIPrompt(message.trim())
@@ -727,6 +748,7 @@ function routeQuestion(message: string): AskAITurnRoute {
     return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
   if (!namesAave && asksMarketTotals(normalized) && !EXPLAINS_PATTERN.test(normalized.replace(/^what(?:'s| is| are)\b/i, "")))
     return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
+  if (!namesAave && asksHowItWorks(normalized)) return { ...plan(["search_avana_knowledge"], 2, "fast"), category: "avana", intent: "education" }
   // What the wallet could pledge, and what pledging it would let it borrow, are the wallet's own figures: one read, one
   // answer. A price move ("if ETH falls 20%") stays a stress test.
   if (!namesAave && !MOVE_PATTERN.test(normalized) && !EXPLAINS_PATTERN.test(normalized)) {
