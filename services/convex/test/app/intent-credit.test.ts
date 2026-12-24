@@ -124,17 +124,31 @@ test("in a transaction another address sent, a quest needs the router to name th
     topics: [FEE_PAID_TOPIC, pad(wallet), `${selector(router, name)}${"0".repeat(56)}`, pad(fixtureHubAsset.underlying)],
     data: `0x${"0".repeat(128)}`,
   });
-  const questsFor = async (kind: string, logs: unknown[]) => {
+  const questsFor = async (kind: string, logs: unknown[], indexed = true) => {
     rpc.getTransactionReceipt.mockResolvedValue({ status: "success", from: `0x${"9".repeat(40)}`, to: `0x${"8".repeat(40)}`, blockNumber: 10n, blockHash: BLOCK, logs });
     const { t, totals } = await submitted(kind);
-    await t.run((ctx) => ctx.db.insert("ingestedLogs", { key: "log", chainId: 1, kind: "Repay", blockNumber: "10", blockHash: BLOCK, txHash: HASH, logIndex: 0, address: BORROW, at: 0, args: {}, wallet: WALLET }));
+if (indexed) await t.run((ctx) => ctx.db.insert("ingestedLogs", { key: "log", chainId: 1, kind: "Repay", blockNumber: "10", blockHash: BLOCK, txHash: HASH, logIndex: 0, address: BORROW, at: 0, args: {}, wallet: WALLET }));
     await t.action(internal.intents.track, { chainId: 1 });
     return (await totals())?.questIds ?? [];
   };
   expect(await questsFor("loop", [stated(BORROW, "loop")])).not.toEqual([]);
   expect(await questsFor("stake", [stated(ACTION, "stake")])).toContain("stake-umbrella");
+  // The indexer exports no Umbrella event: the router's own names the wallet.
+  expect(await questsFor("stake", [stated(ACTION, "stake")], false)).toContain("stake-umbrella");
   expect(await questsFor("loop", [stated(BORROW, "repay")])).toEqual([]);
   expect(await questsFor("loop", [stated(BORROW, "loop", `0x${"7".repeat(40)}`)])).toEqual([]);
   expect(await questsFor("stake", [])).toEqual([]);
   expect(await questsFor("swap", [swapLog(SWAP)])).toEqual([]);
+});
+
+test("a smart wallet's swap, sent by its bundler, is not reported as failed", async () => {
+  const moved = { address: fixtureHubAsset.underlying, topics: [toEventSelector("event Transfer(address indexed from, address indexed to, uint256 value)"), pad(WALLET), pad(SWAP)], data: `0x${"0".repeat(64)}` };
+  const statusWith = async (logs: unknown[]) => {
+    rpc.getTransactionReceipt.mockResolvedValue({ status: "success", from: `0x${"9".repeat(40)}`, to: `0x${"8".repeat(40)}`, blockNumber: 10n, blockHash: BLOCK, logs });
+    const { t } = await submitted("swap");
+    await t.action(internal.intents.track, { chainId: 1 });
+    return t.run(async (ctx) => (await ctx.db.query("intents").first())?.status);
+  };
+  expect(await statusWith([moved, swapLog(SWAP)])).toBe("included");
+  expect(await statusWith([swapLog(SWAP)])).toBe("pending");
 });

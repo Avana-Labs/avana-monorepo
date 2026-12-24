@@ -14,7 +14,7 @@ import { chainSchedule } from "./lib/cronChains.ts";
 import { codedError } from "./codedError";
 import { INTENT_KINDS, type IntentState, type IntentStatus, isFinal, nextIntentState } from "./lib/intents.ts";
 import { explorerLinks } from "./lib/explorer.ts";
-import { awardFeePoints, feesPaid, type ReceiptLog } from "./lib/feePoints.ts";
+import { awardFeePoints, feesPaid, topicOf, type ReceiptLog } from "./lib/feePoints.ts";
 import { FEE_ACTIONS } from "./lib/fees.ts";
 import { isQuestCall, isQuestFee } from "./lib/questCalls.ts";
 import { QUEST_OF_INTENT_KIND, awardQuestForIntent } from "./lib/rewards.ts";
@@ -348,9 +348,9 @@ async function trackOnce(ctx: ActionCtx, chainId: number, intents: readonly Open
     const canonicalHash = i.blockNumber ? await hashOfBlock(i.blockNumber) : null;
     const indexed = i.indexed;
     const state: IntentState = { status: i.status, submittedAt: i.submittedAt, ...(i.blockNumber ? { blockNumber: i.blockNumber } : {}), ...(i.blockHash ? { blockHash: i.blockHash } : {}), ...(i.finalizedAt !== undefined ? { finalizedAt: i.finalizedAt } : {}) };
-    // Direct wallets prove ownership through the sender. Smart wallets are
-    // attributed through their own finalized protocol events.
-    const attributed = sender === i.wallet || indexed;
+    // A direct wallet is the sender. A smart wallet's transaction is sent by its bundler: one of its logs names the wallet
+    // (a token it moved, our router's fee) or the indexer stored a protocol event of its own.
+    const attributed = sender === i.wallet || indexed || logs.some((log) => log.topics.some((topic) => topic.toLowerCase() === topicOf(i.wallet)));
     const next = nextIntentState(state, { receipt: attributed ? receipt : null, canonicalHash, indexed, finalizedBlock: finalized, now: Date.now() });
     const { submittedAt: _s, ...fields } = next;
     await ctx.runMutation(internal.intents.apply, { id: i._id, expected: i.status, expectedCheckedAt: i.checkedAt, fullBatch: intents.length >= TRACK_BATCH, next: next === state ? null : fields });
