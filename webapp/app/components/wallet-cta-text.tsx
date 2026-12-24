@@ -15,7 +15,8 @@ export function WalletCtaText({ size, connecting }: { size: WalletControlSize; c
   return (
     // Never narrower than its words: on a phone the 124px cap leaves 92px inside the padding and "Connect wallet"
     // needs 94px, which runs into the padding as the bare label did.
-    <span className="grid">
+    // Centred in the cell: the shorter word sat at the left edge of the longer one's width (Josue, 24 Dec).
+    <span className="grid justify-items-center">
       <span className={`col-start-1 row-start-1 ${connecting ? "invisible" : ""}`} aria-hidden={connecting}>
         {connect}
       </span>

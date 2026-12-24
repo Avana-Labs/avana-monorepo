@@ -93,12 +93,15 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
     }
   }, [accountAddress, signingIn, size])
 
-  // Buttons outside this tree say "Confirm in wallet" while the signature waits.
+  // Buttons outside this tree say "Confirm in wallet" while the signature waits. Only with a wallet connected: the SIWE
+  // provider is also "loading" for about a second when the SDK starts (it checks for a session), and the onboarding
+  // button flashed grey "Confirm in wallet" on a guest's click before the wallet modal even showed (Josue, 24 Dec).
+  const awaitingSignature = signingIn && !isSignedIn && accountStatus === "connected"
   useEffect(() => {
     if (!isOnScreen(size)) return
-    setSiweSigning(signingIn && !isSignedIn)
+    setSiweSigning(awaitingSignature)
     return () => setSiweSigning(false)
-  }, [signingIn, isSignedIn, size])
+  }, [awaitingSignature, size])
 
   // A signature left unanswered ends the attempt: the wallet stays connected and "Sign in" shows again. Only the
   // control on screen keeps the timer, so the header's two controls do not both reset.
