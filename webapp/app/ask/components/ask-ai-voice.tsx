@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { LoaderCircle, Mic, MicOff, Square } from "lucide-react"
 import { api } from "@/convex/_generated/api"
 import { yesNoAnyLanguage as readYesNo } from "@/convex/lib/askAI/yesNo"
-import { askAIBackendClient } from "../ask-ai-convex-boundary"
+import { askAIBackendClient, askAIDetachedAction } from "../ask-ai-convex-boundary"
+import { liveVoice, setLiveVoice, type LiveVoice } from "../voice-live"
+import { listenLevel, recordTape, SILENCE, type Tape } from "./ask-ai-voice-tape"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useAppSettings } from "@/app/lib/settings/app-settings"
 import { cn } from "@/lib/utils"
@@ -35,18 +37,18 @@ export function yesNoAnswer(text: string, htmlLang?: string | null): "confirm" |
 export const ASK_AI_VOICE_CANCEL_EVENT = "avana:ask-ai-voice-cancel"
 /** Fired when the newest answer's action card starts waiting for a yes or no (a voice turn then listens for it). */
 export const ASK_AI_PROPOSAL_PENDING_EVENT = "avana:ask-ai-proposal-pending"
-/** The browser ends its speech session on its own in a pause; it is reopened this many times in a row without a word. */
-const MAX_EMPTY_SESSIONS = 3
+/** Nobody has talked for this long: the mic stops by itself and keeps the words (Josue, 24 Dec 2026: "maybe after 3 minutes"). */
+export const IDLE_STOP_MS = 180_000
+/** The browser ends its speech session on its own in every pause, and it is reopened; one that ends this soon did not work. */
+const SHORT_SESSION_MS = 2500
+/** This many short sessions in a row: the browser's speech service is not coming back, and the recording goes on alone. */
+const MAX_SHORT_SESSIONS = 5
 /** A spoken yes or no acts this long after it settles: "yes… but wait" settled at "yes", and the card ran. */
 export const ANSWER_SETTLE_MS = 700
 /** The longest a stop or a send waits for the server's transcript before keeping the browser's words. */
 export const POLISH_TIMEOUT_MS = 6000
 /** The samples the waveform keeps, enough to fill the widest box: it moves right to left, newest on the right. */
 export const WAVE_SAMPLES = 128
-const SAMPLE_MS = 70
-/** One part of a long recording, under the server's size limit (askAIVoice.ts MAX_VOICE_BASE64). */
-const PART_MS = 50_000
-const SILENCE = 0.06
 
 export function isVoiceConfirm(text: string): boolean {
   return yesNoAnswer(text) === "confirm"
@@ -144,12 +146,10 @@ export function transcriptOf(results: ArrayLike<RecognitionResult>): string {
 
 /** Speech to text on the server, which is given Avana's words (Aave, GHO, Umbrella). Null on any failure. */
 async function serverTranscript(blob: Blob): Promise<string | null> {
-  // Ask AI's own backend connection: in Sandbox the page client is the tab's simulated engine, which has no
-  // transcription, so the recording fallback always failed there.
-  const client = askAIBackendClient()
-  if (!client) return null
+  // Ask AI's own backend: in Sandbox the page client is the tab's simulated engine, which has no transcription. And a
+  // call of its own: a part said on another page must still be written, with Ask AI's connection signed out there.
   try {
-    const result = await client.action(api.askAIVoice.transcribe, { audioBase64: await toBase64(blob), mimeType: blob.type })
+    const result = await askAIDetachedAction(api.askAIVoice.transcribe, { audioBase64: await toBase64(blob), mimeType: blob.type })
     // A server refusal (signed out, too long, not set up) is a failure, not silence.
     return result && "text" in result ? result.text.trim() : null
   } catch {
@@ -170,40 +170,6 @@ export function voiceErrorOf(code: string | undefined): VoiceError | null {
   return "failed"
 }
 
-/** A rolling history of mic loudness (0..1) from a Web Audio AnalyserNode, newest last. */
-function useWave(stream: MediaStream | null): number[] {
-  const [wave, setWave] = useState<number[]>([])
-  useEffect(() => {
-    setWave([])
-    if (!stream) return
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-    if (!Ctx) return
-    const ctx = new Ctx()
-    // Safari (iOS) opens a context created outside the tap's gesture suspended, so the bars stayed flat.
-    if (ctx.state === "suspended") void ctx.resume().catch(() => undefined)
-    const analyser = ctx.createAnalyser()
-    analyser.fftSize = 512
-    ctx.createMediaStreamSource(stream).connect(analyser)
-    const data = new Uint8Array(analyser.fftSize)
-    let smooth = 0
-    const timer = setInterval(() => {
-      analyser.getByteTimeDomainData(data)
-      let sum = 0
-      for (const v of data) sum += ((v - 128) / 128) ** 2
-      const raw = Math.min(1, Math.sqrt(sum / data.length) * 4)
-      // Lightly smoothed: each bar keeps its own height, so a word reads as a word and a pause as dots.
-      smooth += (raw - smooth) * (raw > smooth ? 0.8 : 0.5)
-      const level = smooth
-      setWave((prev) => [...prev.slice(-(WAVE_SAMPLES - 1)), level])
-    }, SAMPLE_MS)
-    return () => {
-      clearInterval(timer)
-      void ctx.close()
-    }
-  }, [stream])
-  return wave
-}
-
 export type VoiceInput = {
   supported: boolean
   recording: boolean
@@ -215,8 +181,6 @@ export type VoiceInput = {
   start: (options?: { quiet?: boolean }) => Promise<void>
   /** Stops and keeps the words; resolves with the input's text once the last words are in. */
   stop: () => Promise<string>
-  /** Stops and puts the input back the way it was before recording. */
-  cancel: () => void
   /** Stops listening and leaves the input alone: the user started typing, and typing wins over dictation. */
   takeOver: () => void
 }
@@ -236,7 +200,7 @@ export function useVoiceInput({
   const [recording, setRecording] = useState(false)
   const [finishing, setFinishing] = useState(false)
   const [error, setError] = useState<VoiceError | null>(null)
-  const [stream, setStream] = useState<MediaStream | null>(null)
+  const [wave, setWave] = useState<number[]>([])
   const [capable, setCapable] = useState(false)
   const { askAiVoice } = useAppSettings()
   const supported = capable && askAiVoice
@@ -244,18 +208,23 @@ export function useVoiceInput({
   valueRef.current = value
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
-  const session = useRef<{ stop: () => Promise<string>; cancel: () => void; takeOver: () => void } | null>(null)
+  const session = useRef<{ stop: () => Promise<string>; takeOver: () => void } | null>(null)
   // The browser is asking for the mic: a second tap must not open another one.
   const opening = useRef(false)
   const mounted = useRef(true)
-  const wave = useWave(stream)
 
   useEffect(() => {
     mounted.current = true
     setCapable(Boolean(navigator.mediaDevices?.getUserMedia) && (Boolean(speechRecognition()) || typeof MediaRecorder !== "undefined"))
+    // Dictation left going by a page that is gone for good: its words come here, and its mic closes.
+    const left = liveVoice()
+    if (left && !session.current) {
+      const words = left.end()
+      if (words) onChangeRef.current(joinText(valueRef.current, words))
+    }
+    // Leaving the page does not stop the mic: the person looks something up and comes back to the words (Josue, 24 Dec).
     return () => {
       mounted.current = false
-      session.current?.cancel()
     }
   }, [])
 
@@ -297,248 +266,227 @@ export function useVoiceInput({
       valueRef.current = text
       onChangeRef.current(text)
     }
-    /** Final text in, or a spoken yes confirms the pending action card. Returns the input's text. */
-    const finish = (spoken: string): string => {
-      if (answerPendingProposal(spoken)) {
-        write(base)
-        return ""
-      }
-      const text = joinText(base, spoken)
-      write(text)
-      return text
-    }
+    /** A yes or no acts only in front of the person: said in another tab or on another page, it is just words. */
+    const inView = () => mounted.current && document.visibilityState !== "hidden"
+    const answersCard = (text: string) => inView() && hasPendingProposal() && Boolean(yesNoAnswer(text))
     let done: (text: string) => void = () => {}
     const ended = new Promise<string>((resolve) => (done = resolve))
-    let cancelled = false
-    const release = () => {
+    /** `kept`: the words stay (Stop, Send, silence). `dropped`: the box is left as it is (typing took over). */
+    let over: "kept" | "dropped" | null = null
+    let settled = false
+    let spoken = ""
+    let failed: VoiceError | null = null
+    let lastHeard = Date.now()
+    let answerTimer: ReturnType<typeof setTimeout> | undefined
+    let reopenTimer: ReturnType<typeof setTimeout> | undefined
+    let tape: Tape | null = null
+    let recognition: Recognition | null = null
+
+    const Speech = speechServiceDown ? null : speechRecognition()
+    const stopLevel = listenLevel(mic, (level) => {
+      setWave((prev) => [...prev.slice(-(WAVE_SAMPLES - 1)), level])
+      tape?.level(level)
+      // With the browser's speech service only words count: a fan or a street is not someone talking.
+      if (!recognition && level >= SILENCE) lastHeard = Date.now()
+    })
+    const idleTimer = setInterval(() => {
+      if (!over && Date.now() - lastHeard >= IDLE_STOP_MS) void session.current?.stop()
+    }, 1000)
+    /** The mic closes the moment the person stops, not when the server answers. */
+    const closeMic = () => {
+      clearInterval(idleTimer)
+      clearTimeout(answerTimer)
+      clearTimeout(reopenTimer)
+      stopLevel?.()
       mic.getTracks().forEach((track) => track.stop())
-      setStream(null)
+      if (liveVoice() === live) setLiveVoice(null)
+    }
+    const release = (text: string) => {
+      if (settled) return
+      settled = true
+      closeMic()
       setRecording(false)
       setFinishing(false)
       session.current = null
+      done(text)
     }
-    setStream(mic)
+    /** The final words in the box, or the pending card's answer. */
+    const finish = (text: string) => {
+      if (over === "dropped") return release(valueRef.current)
+      if (!text) {
+        if (!quiet || (failed && failed !== "silent")) setError(failed ?? "silent")
+        return release(valueRef.current)
+      }
+      if (inView() && answerPendingProposal(text)) {
+        write(base)
+        return release("")
+      }
+      const full = joinText(base, text)
+      write(full)
+      release(full)
+    }
+    /** Everything has stopped listening: the recording's words, from the server, or the browser's own. */
+    const settle = async () => {
+      if (!tape || answersCard(spoken)) {
+        tape?.drop()
+        return finish(spoken)
+      }
+      const shown = valueRef.current
+      const last = tape.stop()
+      closeMic()
+      const written = await (Speech
+        ? Promise.race([last, new Promise<null>((resolve) => setTimeout(() => resolve(null), POLISH_TIMEOUT_MS))])
+        : last)
+      if (over === "dropped") return release(valueRef.current)
+      // Edited while the server was listening: the person's own text stays.
+      if (valueRef.current !== shown) return release(valueRef.current)
+      if (written?.failed && !Speech) setError("failed")
+      // A part the server could not write leaves a hole: the browser's words have all of it.
+      const whole = written && !written.failed ? written.text : ""
+      const text = whole || spoken || written?.text || ""
+      if (!text && written?.failed) failed = "failed"
+      finish(text)
+    }
+    const stopListening = () => {
+      const engine = recognition
+      recognition = null
+      if (!engine) return void settle()
+      engine.onend = () => void settle()
+      engine.stop()
+    }
+    const live: LiveVoice = {
+      end: () => {
+        const words = spoken
+        session.current?.takeOver()
+        return words
+      },
+    }
+    session.current = {
+      stop: () => {
+        if (!over) {
+          over = "kept"
+          setFinishing(true)
+          clearTimeout(answerTimer)
+          clearTimeout(reopenTimer)
+          stopListening()
+        }
+        return ended
+      },
+      takeOver: () => {
+        over = "dropped"
+        const engine = recognition
+        recognition = null
+        if (engine) {
+          engine.onend = null
+          ;(engine.abort ?? engine.stop).call(engine)
+        }
+        tape?.drop()
+        release(valueRef.current)
+      },
+    }
+    setWave([])
     setRecording(true)
+    setLiveVoice(live)
     // Unplugged while recording: it stops as if Stop was pressed, and the words so far stay.
     mic.getTracks().forEach((track) => track.addEventListener?.("ended", () => void session.current?.stop()))
 
-    const Speech = speechServiceDown ? null : speechRecognition()
-    if (Speech) {
-      const recognition = new Speech()
-      recognition.lang = speechLocale(document.documentElement.lang)
-      recognition.interimResults = true
-      recognition.continuous = true
-      // The browser's words are a live preview only: it mishears names and drops words. The recording is what gets
-      // written, by the server's speech model, when the user stops (Josue, 21 Dec).
-      const chunks: Blob[] = []
-      let recorder: MediaRecorder | null = null
-      if (!quiet && typeof MediaRecorder !== "undefined" && askAIBackendClient()) {
-        try {
-          recorder = new MediaRecorder(mic)
-          recorder.ondataavailable = (event) => chunks.push(event.data)
-          recorder.start()
-        } catch {
-          recorder = null
-        }
-      }
-      /** The server's version of what was said, or null to keep the browser's. */
-      const polish = async (): Promise<string | null> => {
-        const tape = recorder
-        if (!tape || tape.state !== "recording") return null
-        const recorded = new Promise<void>((resolve) => (tape.onstop = () => resolve()))
-        tape.stop()
-        await recorded
-        // The mic closes the moment the user stops, not when the server answers.
-        mic.getTracks().forEach((track) => track.stop())
-        setStream(null)
-        return Promise.race([
-          serverTranscript(new Blob(chunks, { type: tape.mimeType || "audio/webm" })),
-          new Promise<null>((resolve) => setTimeout(() => resolve(null), POLISH_TIMEOUT_MS)),
-        ])
-      }
-      let earlier = ""
-      let spoken = ""
-      let failed: VoiceError | null = null
-      let stopping = false
-      let emptySessions = 0
-      let answerTimer: ReturnType<typeof setTimeout> | undefined
-      // The browser's speech service failed while recording: the recording alone goes on until the user stops.
-      let recordingOnly = false
-      recognition.onresult = (event) => {
-        if (cancelled || stopping) return
-        spoken = mergeSpoken(earlier, transcriptOf(event.results))
-        emptySessions = 0
-        const settled = Boolean(event.results[event.results.length - 1]?.isFinal)
-        // A spoken yes or no to the pending card acts on its own (no Stop, no Send) once nothing more is said.
-        clearTimeout(answerTimer)
-        if (settled && hasPendingProposal() && yesNoAnswer(spoken)) {
-          answerTimer = setTimeout(() => {
-            if (cancelled || stopping) return
-            stopping = true
-            recognition.stop()
-          }, ANSWER_SETTLE_MS)
-          return
-        }
-        // Never sent by itself: a pause cut people off mid-sentence (Josue, 21 Dec). Send is always the user's.
-        write(joinText(base, spoken))
-      }
-      recognition.onerror = (event) => {
-        failed = voiceErrorOf(event?.error)
-        // The browser has the API but no working speech service (Brave, some Chromium builds, offline): the next
-        // tap records and transcribes on the server instead of failing the same way every time.
-        if (event?.error === "network" || event?.error === "service-not-allowed") speechServiceDown = true
-      }
-      recognition.onend = () => {
-        // The browser closed its session in a pause, not the user: keep the words and keep listening.
-        if (!cancelled && !stopping && !quiet && spoken && (!failed || failed === "silent") && emptySessions < MAX_EMPTY_SESSIONS) {
-          emptySessions += 1
-          earlier = spoken
-          failed = null
-          try {
-            recognition.start()
-            return
-          } catch {
-            // Falls through: the words so far stay in the input.
-          }
-        }
-        if (!cancelled && !stopping && failed === "failed" && recorder?.state === "recording") {
-          recordingOnly = true
-          return
-        }
-        clearTimeout(answerTimer)
-        if (cancelled) {
-          release()
-          return done(base)
-        }
-        const settle = (text: string) => {
-          release()
-          if (cancelled) return done(valueRef.current)
-          if (text) return done(finish(text))
-          if (!quiet || (failed && failed !== "silent")) setError(failed ?? "silent")
-          done(valueRef.current)
-        }
-        const answersCard = hasPendingProposal() && yesNoAnswer(spoken)
-        if (answersCard || recorder?.state !== "recording") return settle(spoken)
-        const shown = valueRef.current
-        void polish().then((text) => {
-          // Edited while the server was listening: the user's own text stays.
-          if (!cancelled && valueRef.current !== shown) {
-            release()
-            return done(valueRef.current)
-          }
-          settle(text || spoken)
-        })
-      }
-      const halt = () => (recordingOnly ? recognition.onend?.() : (recognition.abort ?? recognition.stop).call(recognition))
-      session.current = {
-        stop: () => {
-          if (!stopping) {
-            stopping = true
-            setFinishing(true)
-            if (recordingOnly) recognition.onend?.()
-            else recognition.stop()
-          }
-          return ended
-        },
-        cancel: () => {
-          cancelled = true
-          write(base)
-          halt()
-        },
-        takeOver: () => {
-          cancelled = true
-          halt()
-        },
-      }
+    // The browser's words are a live preview only: it mishears names and drops words. The recording is what gets
+    // written, by the server's speech model (Josue, 21 Dec).
+    if (typeof MediaRecorder !== "undefined" && (!Speech || (!quiet && askAIBackendClient()))) {
       try {
-        recognition.start()
+        tape = recordTape(mic, {
+          transcribe: serverTranscript,
+          measured: stopLevel !== null,
+          onText: (text) => {
+            // With no live words from the browser, each part shows as it is written.
+            if (recognition || over) return
+            spoken = text
+            lastHeard = Date.now()
+            write(joinText(base, text))
+          },
+        })
       } catch {
-        release()
-        setError("failed")
+        tape = null
+      }
+    }
+    if (!Speech) {
+      if (!tape) {
+        failed = "failed"
+        finish("")
       }
       return
     }
 
-    // The server takes about a minute of sound at a time: a longer recording goes in parts, each written as it comes.
-    let stopping = false
-    let partFailed = false
-    let spoken = ""
-    let parts: Promise<void> = Promise.resolve()
-    let recorder: MediaRecorder
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const recordPart = () => {
-      const part = new MediaRecorder(mic)
-      const chunks: Blob[] = []
-      part.ondataavailable = (event) => chunks.push(event.data)
-      part.onstop = () => {
-        const last = cancelled || stopping
-        if (cancelled) {
-          release()
-          return done(base)
-        }
-        // The mic closes at once; the row stays, with a spinner, until the last words are written.
-        if (last) {
-          mic.getTracks().forEach((track) => track.stop())
-          setStream(null)
-        } else recordPart()
-        const text = serverTranscript(new Blob(chunks, { type: part.mimeType || "audio/webm" }))
-        parts = parts.then(async () => {
-          const heard = await text
-          if (cancelled) return
-          if (heard === null) partFailed = true
-          spoken = joinText(spoken, heard ?? "")
-          if (!last) {
-            if (spoken) write(joinText(base, spoken))
-            return
-          }
-          release()
-          if (partFailed || !spoken) setError(partFailed ? "failed" : "silent")
-          done(spoken ? finish(spoken) : valueRef.current)
-        })
+    const engine = new Speech()
+    recognition = engine
+    engine.lang = speechLocale(document.documentElement.lang)
+    engine.interimResults = true
+    engine.continuous = true
+    let earlier = ""
+    let opened = Date.now()
+    let shortSessions = 0
+    engine.onresult = (event) => {
+      if (over) return
+      spoken = mergeSpoken(earlier, transcriptOf(event.results))
+      lastHeard = Date.now()
+      shortSessions = 0
+      tape?.heard()
+      const final = Boolean(event.results[event.results.length - 1]?.isFinal)
+      // A spoken yes or no to the pending card acts on its own (no Stop, no Send) once nothing more is said.
+      clearTimeout(answerTimer)
+      if (final && answersCard(spoken)) {
+        answerTimer = setTimeout(() => void session.current?.stop(), ANSWER_SETTLE_MS)
+        return
       }
-      recorder = part
-      part.start()
-      timer = setTimeout(() => part.state === "recording" && part.stop(), PART_MS)
+      // Never sent by itself: a pause cut people off mid-sentence (Josue, 21 Dec). Send is always the user's.
+      write(joinText(base, spoken))
     }
-    const halt = () => {
-      const wasStopping = stopping
-      stopping = true
-      clearTimeout(timer)
-      if (recorder.state === "recording") recorder.stop()
-      // Cancelled while the last words were still on their way.
-      else if (cancelled && wasStopping) {
-        release()
-        done(valueRef.current)
+    engine.onerror = (event) => {
+      failed = voiceErrorOf(event?.error)
+      // The browser has the API but no working speech service (Brave, some Chromium builds, offline): the next
+      // tap records and transcribes on the server instead of failing the same way every time.
+      if (event?.error === "network" || event?.error === "service-not-allowed") speechServiceDown = true
+    }
+    /** The browser cannot listen any more: the recording goes on alone, or what was heard stays. */
+    const withoutEngine = () => {
+      recognition = null
+      lastHeard = Date.now()
+      if (tape) return
+      over = "kept"
+      finish(spoken)
+    }
+    const open = () => {
+      if (over) return
+      opened = Date.now()
+      try {
+        engine.start()
+      } catch {
+        failed ??= "failed"
+        withoutEngine()
       }
     }
-    session.current = {
-      stop: () => {
-        setFinishing(true)
-        halt()
-        return ended
-      },
-      cancel: () => {
-        cancelled = true
-        write(base)
-        halt()
-      },
-      takeOver: () => {
-        cancelled = true
-        halt()
-      },
+    engine.onend = () => {
+      if (over) return
+      // Opened to hear a yes or no: one session, and silence is no answer.
+      if (quiet) {
+        over = "kept"
+        return finish(spoken)
+      }
+      // The browser closed its session in a pause, not the person: keep the words and keep listening.
+      if (failed && failed !== "silent") return withoutEngine()
+      earlier = spoken
+      failed = null
+      shortSessions = Date.now() - opened < SHORT_SESSION_MS ? shortSessions + 1 : 0
+      if (shortSessions >= MAX_SHORT_SESSIONS) return withoutEngine()
+      if (shortSessions === 0) open()
+      else reopenTimer = setTimeout(open, 300 * shortSessions)
     }
-    try {
-      recordPart()
-    } catch {
-      release()
-      setError("failed")
-    }
+    open()
   }, [])
 
   const stop = useCallback(() => session.current?.stop() ?? Promise.resolve(valueRef.current), [])
-  const cancel = useCallback(() => session.current?.cancel(), [])
   const takeOver = useCallback(() => session.current?.takeOver(), [])
-  return { supported, recording, finishing, error, wave, start, stop, cancel, takeOver }
+  return { supported, recording, finishing, error, wave, start, stop, takeOver }
 }
 
 /**

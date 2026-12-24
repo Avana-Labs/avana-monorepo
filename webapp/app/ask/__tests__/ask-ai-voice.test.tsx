@@ -5,7 +5,10 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (
 vi.mock("@/app/lib/settings/app-settings", () => ({ useAppSettings: () => ({ askAiVoice: true }) }))
 vi.mock("@/app/lib/convex/siwe-convex-provider", () => ({ getSiweConvexClient: () => null }))
 const backend = vi.hoisted(() => ({ action: vi.fn(), on: false }))
-vi.mock("../ask-ai-convex-boundary", () => ({ askAIBackendClient: () => (backend.on ? backend : null) }))
+vi.mock("../ask-ai-convex-boundary", () => ({ 
+  askAIBackendClient: () => (backend.on ? backend : null),
+  askAIDetachedAction: async (...call: unknown[]) => (backend.on ? backend.action(...call) : null),
+}))
 vi.mock("@/convex/_generated/api", () => ({ api: { askAIVoice: { transcribe: "transcribe" } } }))
 
 import { useState } from "react"
@@ -247,14 +250,74 @@ describe("Ask AI voice", () => {
     expect((screen.getByTestId("input") as HTMLTextAreaElement).value).toBe("supply 5 ETH")
   })
 
-  it("labels the button when nothing was said", async () => {
-    render(<Harness />)
+  it("stays open through a long silence, and closes itself after three minutes with nobody talking", async () => {
+    vi.useFakeTimers()
+    try {
+      render(<Harness />)
+      await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+      // The browser ends its session every few seconds of silence; each time it is opened again.
+      for (let second = 0; second < 170; second += 10) {
+        await act(async () => vi.advanceTimersByTimeAsync(10_000))
+        act(() => {
+          FakeRecognition.last.onerror?.({ error: "no-speech" })
+          FakeRecognition.last.onend?.()
+        })
+      }
+      expect(screen.getByTestId("ask-ai-voice-wave")).toBeTruthy()
+      await act(async () => vi.advanceTimersByTimeAsync(12_000))
+      expect(screen.getByTestId("ask-ai-mic").textContent).toBe("No speech")
+      expect(track.stop).toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("three minutes count from the last word, and the words stay", async () => {
+    vi.useFakeTimers()
+    try {
+      render(<Harness />)
+      await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+      await act(async () => vi.advanceTimersByTimeAsync(170_000))
+      act(() => FakeRecognition.last.onresult?.({ results: [result("supply 5 ETH", true)] }))
+      await act(async () => vi.advanceTimersByTimeAsync(170_000))
+      expect(screen.getByTestId("ask-ai-voice-wave")).toBeTruthy()
+      await act(async () => vi.advanceTimersByTimeAsync(12_000))
+      expect(screen.queryByTestId("ask-ai-voice-wave")).toBeNull()
+      expect((screen.getByTestId("input") as HTMLTextAreaElement).value).toBe("supply 5 ETH")
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("goes on when its page is left; the page that comes next gets the words and closes the mic", async () => {
+    track.stop.mockClear()
+    const first = render(<Harness />)
     await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
-    act(() => {
-      FakeRecognition.last.onerror?.({ error: "no-speech" })
-      FakeRecognition.last.onend?.()
+    first.unmount()
+    expect(track.stop).not.toHaveBeenCalled()
+    act(() => FakeRecognition.last.onresult?.({ results: [result("supply 5 ETH", true)] }))
+    await act(async () => {
+      render(<Harness />)
     })
-    expect(screen.getByTestId("ask-ai-mic").textContent).toBe("No speech")
+    expect((screen.getByTestId("input") as HTMLTextAreaElement).value).toBe("supply 5 ETH")
+    expect(track.stop).toHaveBeenCalled()
+  })
+
+  it("a yes said while another tab is in front answers no card", async () => {
+    const w = window as unknown as Record<string, unknown>
+    w[ASK_AI_PENDING_PROPOSAL] = true
+    const hidden = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden")
+    try {
+      render(<Harness />)
+      await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+      act(() => FakeRecognition.last.onresult?.({ results: [result("yes", true)] }))
+      await act(async () => fireEvent.click(screen.getByTestId("ask-ai-voice-stop")))
+      expect((screen.getByTestId("input") as HTMLTextAreaElement).value).toBe("yes")
+      expect(w[ASK_AI_PENDING_PROPOSAL]).toBe(true)
+    } finally {
+      hidden.mockRestore()
+      delete w[ASK_AI_PENDING_PROPOSAL]
+    }
   })
 })
 

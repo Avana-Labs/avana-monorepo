@@ -247,8 +247,10 @@ describe("voice, hands-free: say the request, say yes, one wallet prompt", () =>
     expect(screen.getByTestId("ask-ai-voice-wave")).toBeTruthy()
     act(() => rec.hear("Aave has the best rate"))
     expect(input().value).toBe("can you check if Aave has the best rate")
-    // Silence for good: the mic closes and the words stay for the user to send.
+    // Pause after pause it stays open (three minutes of silence close it: ask-ai-voice.test.tsx); Stop keeps the words.
     for (let i = 0; i < 4; i++) act(() => rec.onend?.())
+    expect(screen.getByTestId("ask-ai-voice-wave")).toBeTruthy()
+    await act(async () => fireEvent.click(screen.getByTestId("ask-ai-voice-stop")))
     expect(screen.queryByTestId("ask-ai-voice-wave")).toBeNull()
     expect(input().value).toBe("can you check if Aave has the best rate")
   })
