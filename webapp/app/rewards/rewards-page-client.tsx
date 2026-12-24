@@ -17,7 +17,7 @@ import { pinMarket, recordClientQuest } from "@/app/lib/rewards/record-client-qu
 import { useReferralDialogData, type ReferralInvitee } from "@/app/lib/rewards/use-referral-dialog-data"
 import { useRewardsWallet } from "@/app/lib/rewards/use-rewards-wallet"
 import { maxRedeemSteps } from "@/app/lib/rewards/redeem-points"
-import { formatBpsValue, formatDisplayDate, formatPointsValue } from "@/app/lib/format"
+import { formatBpsValue, formatDate as formatDateWith, formatDisplayDate, formatPointsValue } from "@/app/lib/format"
 import { formatCompactUsd } from "@/app/lib/borrow-market-rows"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { useAvanaSessions } from "@/app/lib/avana-session/avana-sessions-provider"
@@ -166,32 +166,54 @@ function ReferralPanel({ wallet, onCopied }: { wallet: string | null; onCopied: 
   )
 }
 
+/**
+ * The invited friends' table on a phone (Josue, 23 Dec): every cell on one line, at the Activity rows' 14px with
+ * tighter cells; the Action cell takes the room left and ends in an ellipsis rather than wrapping. From sm, as before.
+ */
+const INVITEES_TABLE_CLASS = "max-sm:text-[14px]"
+const INVITEE_HEADER_CELL_CLASS = "px-3 max-sm:px-2"
+const INVITEE_CELL_CLASS = cn(CELL_CLASS, "whitespace-nowrap max-sm:px-2")
+/** The cell that gives way on a narrow phone: the rest, cut with an ellipsis. */
+const INVITEE_FLEX_CELL_CLASS = "max-sm:w-full max-sm:max-w-0 max-sm:truncate"
+
+/** A joined date on a phone: "Dec 21", the charts' day; one from another year keeps its year, in digits ("12/21/25"). */
+function inviteeShortDate(ms: number, nowMs: number = Date.now()): string {
+  return new Date(ms).getFullYear() === new Date(nowMs).getFullYear()
+    ? formatDateWith(ms, { month: "short", day: "numeric" })
+    : formatDateWith(ms, { month: "numeric", day: "numeric", year: "2-digit" })
+}
+
 /** The invited friends, newest first: when each joined, its first action and whether it is active. */
 function InviteesTable({ invitees }: { invitees: readonly ReferralInvitee[] }) {
   const { t } = useTranslation()
   return (
-    <table className={cn("w-full max-w-[640px]", TABLE_CLASS)} aria-label={t("Invited")}>
+    <table className={cn("w-full max-w-[640px]", TABLE_CLASS, INVITEES_TABLE_CLASS)} aria-label={t("Invited")}>
       <thead>
         <tr className={TABLE_HEADER_ROW_CLASS}>
-          <th className="px-3 text-start">{t("Wallet")}</th>
-          <th className="px-3 text-start">{t("Date")}</th>
-          <th className="px-3 text-start">{t("Action")}</th>
-          <th className="px-3 text-end">{t("Status")}</th>
+          <th className={cn(INVITEE_HEADER_CELL_CLASS, "text-start")}>{t("Wallet")}</th>
+          <th className={cn(INVITEE_HEADER_CELL_CLASS, "text-start")}>{t("Date")}</th>
+          <th className={cn(INVITEE_HEADER_CELL_CLASS, "text-start")}>{t("Action")}</th>
+          <th className={cn(INVITEE_HEADER_CELL_CLASS, "text-end")}>{t("Status")}</th>
         </tr>
       </thead>
       <tbody>
         {invitees.map((invitee) => {
           const label = invitee.action ? INVITEE_ACTION_LABELS[invitee.action.kind] : undefined
           return (
-            <tr key={invitee.wallet} className={BODY_ROW_CLASS}>
-              <td className={cn(CELL_CLASS, "font-data")}>{truncateAddress(invitee.wallet)}</td>
-              <td className={cn(CELL_CLASS, "text-muted-foreground")}>{formatDate(invitee.joinedAt)}</td>
-              <td className={cn(CELL_CLASS, "text-foreground")}>
+            <tr key={invitee.wallet} className={BODY_ROW_CLASS} data-testid="referral-invitee">
+              <td className={cn(INVITEE_CELL_CLASS, "font-data")}>{truncateAddress(invitee.wallet)}</td>
+              <td className={cn(INVITEE_CELL_CLASS, "text-muted-foreground")}>
+                <span className="sm:hidden">{inviteeShortDate(invitee.joinedAt)}</span>
+                <span className="max-sm:hidden">{formatDate(invitee.joinedAt)}</span>
+              </td>
+              <td className={cn(INVITEE_CELL_CLASS, INVITEE_FLEX_CELL_CLASS, "text-foreground")}>
                 {invitee.action
                   ? [label ? t(label) : null, formatCompactUsd(invitee.action.amountUsd)].filter(Boolean).join(" · ")
                   : "—"}
               </td>
-              <td className={cn(CELL_CLASS, "text-end", invitee.activatedAt === null && "text-muted-foreground")}>
+              <td
+                className={cn(INVITEE_CELL_CLASS, "text-end", invitee.activatedAt === null && "text-muted-foreground")}
+              >
                 {invitee.activatedAt === null ? t("Invited") : t("Active")}
               </td>
             </tr>
