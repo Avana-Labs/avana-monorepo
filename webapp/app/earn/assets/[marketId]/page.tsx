@@ -1,5 +1,7 @@
 import { connection } from "next/server"
 import { OpenInNetwork } from "@/app/components/network-mode/open-in-network"
+import { SandboxOnlyMarket } from "@/app/components/network-mode/sandbox-only-market"
+import { networkWithoutSandboxMarket } from "@/app/lib/sandbox-mode/sandbox-only-market"
 import { networkOfMissingMarket } from "@/app/lib/network-mode/server"
 import type { Metadata } from "next"
 import { localizedTitle } from "@/app/lib/i18n/server-title"
@@ -80,6 +82,8 @@ export default async function LendMarketDetailPage({ params }: PageProps) {
     // A Sandbox address on a chain ("/earn/assets/gho" on Sepolia): the same token's market on this network (R1#12).
     const equivalent = await equivalentLendMarketSlug(marketId)
     if (equivalent) redirect(`/earn/assets/${encodeURIComponent(equivalent)}`)
+    const network = await networkWithoutSandboxMarket("lend", marketId)
+    if (network) return <SandboxOnlyMarket product="earn" network={network} />
     notFound()
   }
   const detail = applyLendPreloadedOverlays(detailRaw, {

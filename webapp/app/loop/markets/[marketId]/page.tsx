@@ -1,5 +1,7 @@
 import { connection } from "next/server"
 import { OpenInNetwork } from "@/app/components/network-mode/open-in-network"
+import { SandboxOnlyMarket } from "@/app/components/network-mode/sandbox-only-market"
+import { networkWithoutSandboxMarket } from "@/app/lib/sandbox-mode/sandbox-only-market"
 import { isSandboxRequest, networkOfMissingMarket } from "@/app/lib/network-mode/server"
 import type { Metadata } from "next"
 import { localizedTitle } from "@/app/lib/i18n/server-title"
@@ -70,6 +72,8 @@ export default async function LoopMarketDetailPage({ params }: PageProps) {
     // Another network's market (a shared Sepolia link in a Sandbox tab) opens there, not on a 404.
     const elsewhere = await networkOfMissingMarket(marketId)
     if (elsewhere) return <OpenInNetwork mode={elsewhere} />
+    const network = await networkWithoutSandboxMarket("loop", marketId)
+    if (network) return <SandboxOnlyMarket product="loop" network={network} />
     notFound()
   }
   // One page per (pool, debt): a band's slug moves to the pool's canonical one.

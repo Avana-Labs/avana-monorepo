@@ -816,7 +816,8 @@ function HomeSwapAssetField({
           <button
             type="button"
             onClick={onBalanceClick}
-            className="max-w-[12rem] shrink-0 truncate text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+            // The padding is hit area only (28px): its own ellipsis would clip a `tap-area` box.
+            className="-my-1 max-w-[12rem] shrink-0 truncate py-1 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
           >
             {t("Balance")}: <span className="text-foreground">{showDollarAmounts ? balanceLabel : BALANCE_MASK}</span>
           </button>

@@ -4,8 +4,6 @@ import { Check } from "lucide-react"
 import { useMediaQuery } from "@/app/lib/use-media-query"
 import { createContext, useContext, useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { ActionPageClient } from "@/app/components/action-page/action-page-client"
-import { SwapPageClient } from "@/app/swap/swap-page-client"
 import type { ActionKind, ActionProduct } from "@/app/lib/action-system/contracts"
 import { AvanaIdentityContext } from "@/app/lib/avana-session/avana-sessions-context"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -15,7 +13,7 @@ import { ActionInSheetContext } from "@/app/components/action-page/action-page-s
 import { primaryCtaClass } from "@/app/components/action-page/action-cta"
 import { useTransactAccessCta } from "@/app/lib/transact-access"
 import { parseUmbrellaAsset, umbrellaProposalHref, umbrellaProposalTarget } from "@/app/lib/umbrella/tab-param"
-import { UmbrellaStakeCard, umbrellaCardAvailable } from "@/app/umbrella/umbrella-stake-card"
+import { umbrellaCardAvailable } from "@/app/umbrella/umbrella-card-available"
 import { api } from "@/convex/_generated/api"
 import { askAIBackendClient } from "../ask-ai-convex-boundary"
 import {
@@ -24,6 +22,7 @@ import {
   ASK_AI_VOICE_CANCEL_EVENT,
   ASK_AI_VOICE_CONFIRM_EVENT,
 } from "./ask-ai-voice"
+import { LazyActionPageClient, LazySwapPageClient, LazyUmbrellaStakeCard, preloadAskAIActionForms } from "./ask-ai-lazy"
 import { cn } from "@/lib/utils"
 
 /**
@@ -114,12 +113,12 @@ export function AskAIProposalPreview({ proposal }: { proposal: AskAIProposal }) 
   }
   if (proposal.type === "action" && proposal.product === "umbrella") {
     const { tab, asset } = umbrellaProposalTarget(proposal)
-    return <UmbrellaStakeCard tab={tab} asset={parseUmbrellaAsset(asset)} amount={proposal.amount} />
+    return <LazyUmbrellaStakeCard tab={tab} asset={parseUmbrellaAsset(asset)} amount={proposal.amount} />
   }
   return proposal.type === "swap" ? (
-    <SwapPageClient embedded initialFrom={proposal.from} initialTo={proposal.to} initialAmount={proposal.amount} returnHref="/ask" />
+    <LazySwapPageClient embedded initialFrom={proposal.from} initialTo={proposal.to} initialAmount={proposal.amount} returnHref="/ask" />
   ) : (
-    <ActionPageClient
+    <LazyActionPageClient
       embedded
       product={proposal.product as ActionProduct}
       kind={proposal.kind as ActionKind}
@@ -253,6 +252,8 @@ export function AskAIActionProposal({
 }) {
   const { t } = useTranslation()
   const [dialogOpen, setDialogOpen] = useState(false)
+  // A phone's card opens on a tap: its form is here by then.
+  useEffect(() => void preloadAskAIActionForms(), [])
   // Desktop shows the card inline under the reply (B1z15, 15 Dec 2026); phones keep the bottom sheet.
   const inline = useMediaQuery("(min-width: 768px)")
   const [inlineOpen, setInlineOpen] = useState(true)

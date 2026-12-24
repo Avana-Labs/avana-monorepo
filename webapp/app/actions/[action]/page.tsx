@@ -1,7 +1,10 @@
 import { connection } from "next/server"
+import { headers } from "next/headers"
+import { ActionLinkGate, RememberActionLink } from "@/app/components/action-page/action-link-gate"
 import { ActionPageClient } from "@/app/components/action-page/action-page-client"
 import type { ActionKind, ActionProduct } from "@/app/lib/action-system/contracts"
 import { actionOfWord, actionPagePath, resolveActionCloseHref } from "@/app/lib/action-system/contracts"
+import { openedFromApp } from "@/app/lib/action-system/opened-from-app"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { localizedTitle } from "@/app/lib/i18n/server-title"
 import type { Metadata } from "next"
@@ -63,6 +66,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       path: `/actions/${word}`,
     })
   }
+  if (!openedFromApp(await headers())) return { title: await localizedTitle("Page not found"), robots: { index: false } }
   const title = ACTION_TITLES[action.product]?.[action.kind] ?? "Action"
   return buildSeoMetadata({
     // The tab in the viewer's language ("Einzahlung | Avana"); the description stays English for search engines.
@@ -78,6 +82,8 @@ export default async function ActionPage({ params, searchParams }: PageProps) {
   const action = actionOfWord((await params).action)
   // An unknown action is a real 404, not a soft 200 with an <ActionNotFound> body.
   if (!action) notFound()
+  // Only the app opens an action: a link from anywhere else is not found.
+  if (!openedFromApp(await headers())) return <ActionLinkGate />
   const { product, kind } = action
   const query = await searchParams
   // A link to a new pledge or loop on a frozen old band (Sepolia, 22 Dec) opens on its pool's active band, as the band's
@@ -96,6 +102,7 @@ export default async function ActionPage({ params, searchParams }: PageProps) {
     <PageTransition>
       {/* The page's main landmark, as on every other page. */}
       <main>
+        <RememberActionLink />
         <ActionPageClient
           product={product}
           kind={kind}

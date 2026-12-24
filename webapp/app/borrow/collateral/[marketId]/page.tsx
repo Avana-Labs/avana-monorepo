@@ -1,5 +1,7 @@
 import { connection } from "next/server"
 import { OpenInNetwork } from "@/app/components/network-mode/open-in-network"
+import { SandboxOnlyMarket } from "@/app/components/network-mode/sandbox-only-market"
+import { networkWithoutSandboxMarket } from "@/app/lib/sandbox-mode/sandbox-only-market"
 import { networkOfMissingMarket } from "@/app/lib/network-mode/server"
 import { notFound, permanentRedirect } from "next/navigation"
 import type { Metadata } from "next"
@@ -66,6 +68,8 @@ export default async function MarketDetailPage({ params }: PageProps) {
     // Another network's market (a shared Sepolia link in a Sandbox tab) opens there, not on a 404.
     const elsewhere = await networkOfMissingMarket(marketId)
     if (elsewhere) return <OpenInNetwork mode={elsewhere} />
+    const network = await networkWithoutSandboxMarket("pool", marketId)
+    if (network) return <SandboxOnlyMarket product="borrow" network={network} />
     notFound()
   }
   const bands = await fetchCollateralBands(slug, { docs, borrow })

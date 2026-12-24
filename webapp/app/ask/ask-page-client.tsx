@@ -45,7 +45,8 @@ export function AskPageClient() {
     // page so Next can restore the prior tree instead of cold-remounting it.
     if (typeof window !== "undefined" && window.history.length > 1) {
       const returnPath = returnHref.split("?")[0] ?? returnHref
-      const openedFromReturn = sessionStorage.getItem("avana:ask-ai-opened-from") === returnHref
+      const openedFrom = sessionStorage.getItem("avana:ask-ai-opened-from")
+      const openedFromReturn = openedFrom !== null && openedFrom === searchParams.get("return")
       if (openedFromReturn) {
         sessionStorage.removeItem("avana:ask-ai-opened-from")
         leaveChats()

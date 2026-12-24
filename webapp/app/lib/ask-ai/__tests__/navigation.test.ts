@@ -22,6 +22,13 @@ describe("Ask AI navigation", () => {
     },
   )
 
+  it.each(["/actions/deposit?asset=usdc&amount=100", "/actions", "/%61ctions/repay", "//actions/repay", "/swap?from=USDC&to=ETH", "/ACTIONS/borrow"])(
+    "never closes onto a prefilled action (%s): a link from outside could name it",
+    (returnHref) => expect(resolveAskAICloseHref(returnHref)).toBe("/"),
+  )
+
+  it("closes onto the plain Swap page", () => expect(resolveAskAICloseHref("/swap")).toBe("/swap"))
+
   it("keeps a same-origin path with its query and hash", () => {
     expect(resolveAskAICloseHref("/earn/assets/eth?tab=activity#rates")).toBe("/earn/assets/eth?tab=activity#rates")
   })
