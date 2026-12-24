@@ -60,7 +60,7 @@ const menu = () => screen.getByTestId("ask-ai-chat-menu")
 const names = () => within(menu()).getAllByRole("menuitem").map((item) => item.querySelector("span")?.textContent)
 
 describe("a chat's menu", () => {
-  it("lists its entries in ChatGPT's order and groups, in the table rows' menu look", () => {
+  it("lists its entries in a fixed order and groups, in the table rows' menu look", () => {
     openMenu()
     expect(names()).toEqual(["Pin", "Rename", "Share", "Copy link", "Move to project", "Archive", "Delete"])
     expect(within(menu()).getAllByRole("group").map((group) => within(group).getAllByRole("menuitem").length)).toEqual([4, 1, 2])

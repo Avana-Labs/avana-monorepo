@@ -95,7 +95,7 @@ function firstToken(text: string): string | undefined {
  * A question about what the wallet has or did ("How much GHO have I deposited in Earn, and what were my last 3
  * activities?", "what did I borrow", "is my loop safe", "should I repay"): answered from the positions, never with a
  * card. Its words read as a request elsewhere ("deposited" holds the Portuguese "deposite", "3" an amount), and it got a
- * "Deposit 3.00 GHO" card (QA, Sandbox). "How do I repay my debt" asks to act and keeps its card (HOW_DO_I).
+ * "Deposit 3.00 GHO" card. "How do I repay my debt" asks to act and keeps its card (HOW_DO_I).
  */
 const QUESTION_OPENING =
   /^(?:how (?:much|many|long|often|far|big|high|low)|what|what['\u2019]s|whats|which|when|where|why|who|whose|did|do i|do we|does|have i|have we|has|had|was|were|is|are|am i|should|shall|tell me|explain|any)\b/i
@@ -318,7 +318,7 @@ function readActionAsk(prompt: string): ActionAsk | null {
  * A request to act inside a question that also asks something else ("What does Aave pay on Ethereum? Then deposit 100
  * USDC into Earn for me"): each sentence, and each part after "then" or "also", is read on its own, and the first that
  * asks to act is returned with its words. Null for a question with one part (actionAskFromPrompt reads it whole) or
- * none that acts (23 Dec review: the deposit got "I can't prepare it from here", no card).
+ * none that acts (the deposit got "I can't prepare it from here", no card).
  */
 export function actionAskInClauses(prompt: string): { ask: ActionAsk; clause: string } | null {
   // What was taken back ("borrow 100 GHO. No wait, …") is never the part that acts.
@@ -354,8 +354,7 @@ const FOREIGN_VERBS: ReadonlyArray<readonly [ForeignKind, RegExp]> = [
 type ForeignKind = "sell" | "buy" | "swap" | "repay" | "borrow" | "withdraw" | "deposit" | "stake"
 
 /**
- * "No pidas prestado 100 USDC", "nicht leihen", "借りないで": a request not to act opened the card in 11 languages
- * (24 Dec). "No, deposita 100 USDC" answers something and then asks: its first word is not the request's.
+ * "No pidas prestado 100 USDC", "nicht leihen", "借りないで": a request not to act opened the card in 11 languages. "No, deposita 100 USDC" answers something and then asks: its first word is not the request's.
  */
 const FOREIGN_NO_THEN = /^\s*(?:no|non|não|nao|nein|nee|нет|tidak|hayır|नहीं|لا|不|いいえ|아니요?)\s*[,.!;:，、。]\s*/iu
 const FOREIGN_NEGATION =
@@ -653,7 +652,7 @@ function resolveCard(ask: ActionAsk, snapshot: SandboxSnapshot | null): Resolved
       if (ask.kind === "borrow") {
         if (!snapshot) return { kind: "card", proposal: card({ product: "borrow", kind: "borrow", assetId: ask.symbol, amount: ask.amount }), shown: { cardShown: "Borrow", token: ask.symbol?.toUpperCase() } }
         // Only an account whose market lends the token: weETH / WETH lends ETH and GHO, not USDC, so "borrow 100 USDC"
-        // opened there would switch to another market while the reply named weETH / ETH (23 Dec live Sandbox). A row
+        // opened there would switch to another market while the reply named weETH / ETH. A row
         // from a tab that does not say what it lends stays a candidate.
         const lendsIt = (row: { lends?: string[] }) => !ask.symbol || !row.lends || row.lends.some((symbol) => sameSymbol(symbol, ask.symbol))
         const pledged = snapshot.borrow.filter((row) => row.marketId && row.collateralUsd > 0)
@@ -749,8 +748,7 @@ function resolveCard(ask: ActionAsk, snapshot: SandboxSnapshot | null): Resolved
           proposal: card({ product: "umbrella", kind: "stake", assetId: ask.symbol, amount: ask.amount }),
           shown: { cardShown: "Umbrella stake", token: ask.symbol?.toUpperCase(), ...(ask.amount ? { amount: ask.amount } : {}) },
         }
-      // Unstaking is never instant: "unstake all my GHO right now" answered with no card and no word of the cooldown
-      // (23 Dec Sandbox QA). The tab does not always know whether a cooldown runs, so the card's Unstake tab shows it.
+      // Unstaking is never instant: "unstake all my GHO right now" answered with no card and no word of the cooldown. The tab does not always know whether a cooldown runs, so the card's Unstake tab shows it.
       const cooldown =
         ask.kind === "unstake"
           ? { cooldown: "Unstaking needs a finished cooldown. If none is running, start it on the card's Cooldown tab first; Unstake opens once it ends." }
@@ -787,7 +785,7 @@ function cooldownLeft(stake: { inCooldown?: boolean; cooldownEndsAt?: number | n
 /**
  * "Yes, but make it 5", "no, I meant 5 USDC", "mejor 5", "改成5": the last card with the new amount (or multiple, on a
  * loop). Read by its figure, so it holds in every language: one figure in a few words, no question, no other token.
- * Null when it says anything else ("Can't change the amount from here" was the answer, 24 Dec).
+ * Null when it says anything else ("Can't change the amount from here" was the answer).
  */
 export function amendedCard(payload: Record<string, unknown>, message: string, snapshot: SandboxSnapshot | null = null): Record<string, unknown> | null {
   if (/[?？؟]/.test(message)) return null
@@ -862,7 +860,7 @@ export function amendedAsk(payload: Record<string, unknown>, message: string): A
   return null
 }
 
-/** What an answer says beside its card (QA, Sandbox): the Avana fee, an LP pledged whole, and what blocks the card. */
+/** What an answer says beside its card: the Avana fee, an LP pledged whole, and what blocks the card. */
 export type ActionCardFacts = {
   /** The Avana fee's rate, as the card's fee tooltip states it ("0.10%"); absent for an action that pays none. */
   avanaFeeRate?: string
@@ -934,7 +932,7 @@ const twoDecimals = (value: number) => Math.round(value * 100) / 100
  * What a Loop, Deleverage or Close card does, by the card's own arithmetic (webapp lib/sandbox-mode/loop-adapter.ts):
  * the debt it leaves is the equity times one less than the multiple, and the Avana fee is charged on the debt added or
  * repaid. The reply charged it on the dollars put in, and said nothing of the debt: "$0.80 fee" beside a card taking
- * $11.46 on 11,457.94 GHO of new debt (24 Dec re-audit). Null when the multiple or the loop is not known here.
+ * $11.46 on 11,457.94 GHO of new debt. Null when the multiple or the loop is not known here.
  */
 function loopCardEffect(proposal: CardLike, snapshot: SandboxSnapshot | null, amountUsd: number | null): { loop: NonNullable<ActionCardFacts["loop"]>; basisUsd: number } | null {
   if (!snapshot || !proposal.marketId || unread(snapshot, "loop")) return null
@@ -981,7 +979,7 @@ function loopCardEffect(proposal: CardLike, snapshot: SandboxSnapshot | null, am
 /**
  * A Loop card with dollars to put in and no multiple named opens at one: the held loop's own, or the one a new loop's
  * card opens at. A card on a held loop waited for its slider ("Adjust leverage") while the reply said a yes runs it,
- * and a new loop's reply had no debt, health factor or fee to give (24 Dec recheck).
+ * and a new loop's reply had no debt, health factor or fee to give.
  */
 export function withLoopLeverage<T extends CardLike>(proposal: T, snapshot: SandboxSnapshot | null): T {
   if (proposal.product !== "loop" || proposal.kind !== "loop" || proposal.leverage || !proposal.amount || !snapshot || unread(snapshot, "loop")) return proposal
@@ -1042,7 +1040,7 @@ export function actionCardFacts(
     const amountUsd =
       proposal.product === "loop" ? (effect?.basisUsd ?? null) : amount == null ? null : action === "pledge" ? amount : (priceOf(symbol, snapshot) ?? NaN) * amount
     const charged = amountUsd != null && Number.isFinite(amountUsd) ? feeUsd(rules, action, amountUsd) : null
-    // "Borrow 100 USDC" on an LP not yet pledged pays the pledge's fee on the LP's value too: $7.35 + $0.10 (QA).
+    // "Borrow 100 USDC" on an LP not yet pledged pays the pledge's fee on the LP's value too: $7.35 + $0.10.
     const pledge = lp && action === "borrow" && lp.valueUsd > 0 ? feeUsd(rules, "pledge", lp.valueUsd) : null
     const bps = feeUsd(rules, action, 1).bps
     if (bps > 0) facts.avanaFeeRate = ratePct(bps)

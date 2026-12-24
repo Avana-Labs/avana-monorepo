@@ -66,7 +66,7 @@ describe("Borrow rows on a test network", () => {
   })
 
   it("keep the chain's figures on a Spoke whose Hub is lent out, however little the Spoke itself owes", () => {
-    // Live Sepolia, 22 Dec: a USDC Spoke owing 0.67% of its cap, on a Hub 35.24% lent out at 6.786%.
+    // A USDC Spoke owing 0.67% of its cap, on a Hub 35.24% lent out at 6.786%.
     const spoke = { ...asset, utilizationPct: 0.67, borrowAprPct: 6.786, supplyApyPct: 2.421, reserveFactorPct: 0 }
     const [usdc] = selectBorrowableAssets(stateOf(pool, spoke), "w")
     expect(usdc!.fixture).toBeUndefined()

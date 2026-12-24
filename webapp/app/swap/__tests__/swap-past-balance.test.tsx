@@ -13,7 +13,7 @@ vi.mock("@/app/lib/currency/use-currency", () => ({
 
 afterEach(() => cleanup())
 
-// QA, 23 Dec, with 3.64 ETH: 10 ETH read "Insufficient ETH · 1 ETH = 4.44 AAPL · Avana fee $15.25 · ~$0.24" once its
+// 10 ETH read "Insufficient ETH · 1 ETH = 4.44 AAPL · Avana fee $15.25 · ~$0.24" once its
 // quote landed. A refused amount charges nothing: the line keeps the resting $0.00 fee on every branch, while the last
 // valid quote is held, and after the refused amount's own quote lands.
 it("past the balance the /swap line reads the resting $0.00 fee, before and after the quote", async () => {

@@ -110,7 +110,7 @@ const OLDER_BACKEND = /sandboxSnapshot|activity|memory|source|umbrella|walletLps
 /**
  * Whether a refused send is asked again with an older, plainer shape. The backend's own answer about the message
  * (a ConvexError: too long, rate limited, an archived chat, the day's messages used) is the same for every shape, so it
- * is never asked again (G1, 22 Dec: an over-long message failed six times). A snapshot over its bounds is the one such
+ * is never asked again (G1: an over-long message failed six times). A snapshot over its bounds is the one such
  * answer an older, smaller shape can still pass. A current backend (`quota.sendShape`) knows every field, so its plain
  * error is about something else and up to nine more sends would only add to its load; before the quota says which it is,
  * only an error that names a field is.
@@ -272,7 +272,7 @@ let askOpenedSinceLoad = false
  * The chat this tab had open on a network, kept apart per network so a return to Ask AI on Sepolia never opens a
  * Sandbox chat. A page load or reload that lands on /ask forgets them all, once, on both networks alike: the page
  * mounting again during the same load (the loading frame, React's dev double run) found the chat still saved and
- * reopened it in Sandbox only (23 Dec review: reloading /ask reopened the last chat, a finding fixed before).
+ * reopened it in Sandbox only (reloading /ask reopened the last chat, a finding fixed before).
  */
 export function askActiveThreadKey(network: "sandbox" | "sepolia"): string {
   return `${ACTIVE_THREAD_STORAGE_KEY}.${network}`
@@ -334,7 +334,7 @@ const tokenWords = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filt
 
 /**
  * A market card's rows cut to the markets the question names, else to the ones its answer names, else all of them: a
- * short question about one or two markets got a 36-row "Market results" card (24 Dec QA). A row is named by a token
+ * short question about one or two markets got a 36-row "Market results" card. A row is named by a token
  * of its name ("ETH / USDT" by ETH) or of its venue ("Uniswap v3 Stable · GHO / USDC" by GHO).
  */
 export function rowsTheQuestionNeeds<R extends { cells: string[] }>(columns: readonly string[], rows: R[], question?: string, answer?: string): R[] {
@@ -375,7 +375,7 @@ export function isUnrelatedLoopCard(card: { title: string; rows?: Array<{ cells:
 
 /** A table without the figure columns no row has ("—" all the way down); the name and the first figure always stay. */
 function withoutEmptyColumns<R extends { cells: string[] }>(columns: string[], rows: R[]): [string[], R[]] {
-  // A column no row has a figure for is left out ("No data" down a whole TVL column, 23 Dec review).
+  // A column no row has a figure for is left out ("No data" down a whole TVL column).
   const kept = columns.map((_, index) => index < 2 || rows.some((row) => row.cells[index] !== "—" && row.cells[index] !== "No data"))
   return [columns.filter((_, index) => kept[index]), rows.map((row) => ({ ...row, cells: row.cells.filter((_, index) => kept[index]) }))]
 }
@@ -391,7 +391,7 @@ const formatCompactUsd = (value: unknown, _oneDecimal = false): string | null =>
 }
 
 /**
- * A before → after pair in one format: "$10.55K → $6,327.34" mixed the two in one cell (24 Dec); when either side is
+ * A before → after pair in one format: "$10.55K → $6,327.34" mixed the two in one cell; when either side is
  * $10,000 or more both are compact ("$10.55K → $6.33K"), else both to the cent.
  */
 export function formatUsdPair(before: unknown, after: unknown): [string | null, string | null] {
@@ -411,7 +411,7 @@ function stressPairOf(where: string): string {
 export function marketIcons(label: string): string[] {
   return label
     .split("·")[0]!
-    // A weighted pool's weights are not tokens: "80/20 AURA/WETH" drew WETH alone (22 Dec localhost stress test).
+    // A weighted pool's weights are not tokens: "80/20 AURA/WETH" drew WETH alone.
     .replace(/^\s*\d{1,2}\s*\/\s*\d{1,2}\s+/, "")
     .split(/[/-]/)
     .map((part) => part.trim().split(/\s+/)[0] ?? "")
@@ -550,9 +550,8 @@ export function buildFinancialCard(
         ["Liquid", usd(t.liquidNetValueUsd ?? canonicalFromRows.liquid ?? t.liquidNetUsd ?? t.liquidUsd)],
       ].flatMap(([product, value], index) => (value ? [{ id: `product-${index}`, cells: [product ?? "", value] }] : []))
       // A payload that names its positions (the wallet's live read) lists them, each with its token icons, as the
-      // Portfolio does (17 Dec: "Analyze my positions" answered in plain text only).
-      // Each position's own rate, as the Portfolio shows it: APY on deposits, stakes and Loops, APR on debt (23 Dec QA:
-      // the card had no rate at all).
+      // Portfolio does ("Analyze my positions" answered in plain text only).
+      // Each position's own rate, as the Portfolio shows it: APY on deposits, stakes and Loops, APR on debt (the card had no rate at all).
       const ratePct = (value: unknown, unit: "APY") =>
         typeof value === "number" && Number.isFinite(value) ? `${formatPercent(value)} ${unit}` : null
       const rateOf = (row: Record<string, unknown>) => ratePct(row.netApyPct ?? row.apyPct, "APY") ?? ratePct(typeof row.aprPct === "number" ? aprToApyPct(row.aprPct) : row.aprPct, "APY")
@@ -689,7 +688,7 @@ export function buildFinancialCard(
     }
     case "market": {
       // Other protocols' cached rows (Aave on Avalanche, Base...) are mainnet figures from other networks: they join
-      // the card only when the question names that protocol, marked as reference (17 Dec: a Sepolia "Find markets"
+      // the card only when the question names that protocol, marked as reference (a Sepolia "Find markets"
       // answer listed four mainnet Aave USDC markets). Token prices always stay.
       const asked = (question ?? "").toLowerCase()
       const providerData = (Array.isArray(p.providerData) ? p.providerData : []).filter((entry) => {
@@ -749,15 +748,14 @@ export function buildFinancialCard(
             ]
           : []
       // The Sandbox's own markets (a Borrow row is one Spoke): each row's borrowed and draw cap, as the Hub asset page's
-      // Spoke distribution shows them. A single TVL column showed a Spoke's draw cap as its TVL (22 Dec localhost).
-      // A chain tab's own page rows (`pageRows`) carry the same figures: Sepolia's card read "TVL: No data" (24 Dec QA).
+      // Spoke distribution shows them. A single TVL column showed a Spoke's draw cap as its TVL.
+      // A chain tab's own page rows (`pageRows`) carry the same figures: Sepolia's card read "TVL: No data".
       const spokeFigures = (p.simulated === true || p.pageRows === true) && markets.some((entry) => typeof asObject(entry).kind === "string")
       const NOT_APPLICABLE = "—"
       // Two decimals, as the Spoke distribution table writes them ($4.97M borrowed of a $7.16M draw cap).
       const spokeUsd = (value: unknown) =>
         typeof value === "number" && Number.isFinite(value) ? formatActionUsd(value, { compact: true }) : NOT_APPLICABLE
-      // "What does Earn pay" listed Earn rows under Borrowed and Draw cap columns, every cell "—", with no deposits (23 Dec
-      // review): an Earn-only answer is its own table, Asset · Deposit APY · Deposits · Utilization.
+      // "What does Earn pay" listed Earn rows under Borrowed and Draw cap columns, every cell "—", with no deposits: an Earn-only answer is its own table, Asset · Deposit APY · Deposits · Utilization.
       const marketRows = markets.map(asObject)
       const isEarnRow = (m: Record<string, unknown>) => m.kind === "earn" || m.scope === "lend"
       const isLoopRow = (m: Record<string, unknown>) => m.kind === "loop" || m.scope === "multiply"
@@ -846,7 +844,7 @@ export function buildFinancialCard(
                 spokeUsd(m.drawCapUsd),
                 venue,
               ]
-            : // A Loop has no TVL of its own on a chain: its cell is not applicable, never "No data" (23 Dec review).
+            : // A Loop has no TVL of its own on a chain: its cell is not applicable, never "No data".
               [label, rate, formatCompactUsd(m.tvlUsd) ?? (isLoopRow(m) ? NOT_APPLICABLE : NONE), venue, ...riskCells(m)],
         })
       })
@@ -856,7 +854,7 @@ export function buildFinancialCard(
         const label = String(data.symbol ?? data.pool ?? data.name ?? result.key ?? "Market")
         const isPrice = result.kind === "token_price"
         const rate =
-          // An Aave reserve's supply rate is its deposit APY, in the app's own word (never "supply", 23 Dec review).
+          // An Aave reserve's supply rate is its deposit APY, in the app's own word (never "supply").
           formatUsd(data.priceUsd) ?? pctApy(data.apyPct, "APY") ?? pctApy(data.supplyApyPct, "deposit APY") ?? NONE
         const size =
           formatCompactUsd(data.tvlUsd) ?? formatCompactUsd(data.sizeUsd) ?? formatCompactUsd(data.availableLiquidityUsd) ?? NONE
@@ -889,8 +887,7 @@ export function buildFinancialCard(
       // Unavailable" line users saw under an APY answer).
       if (rows.some((row) => !row.isPrice)) rows = rows.filter((row) => !row.isPrice)
       if (spokeFigures) {
-        // A table of Spokes is Borrowed and Draw cap: a Hub's Earn row has neither, so it stays out of it (23 Dec deep dive:
-        // GHO borrow cards ended with "GHO 5.05% APY $61.46M Avana" under Borrowed). The answer still gives its APY.
+        // A table of Spokes is Borrowed and Draw cap: a Hub's Earn row has neither, so it stays out of it (GHO borrow cards ended with "GHO 5.05% APY $61.46M Avana" under Borrowed). The answer still gives its APY.
         const own = rows.filter((row) => row.id.startsWith("market-mkt-"))
         const spokes = own.some((row) => !row.isEarn) ? own.filter((row) => !row.isEarn) : own
         return table(
@@ -989,7 +986,7 @@ function streamedProposals(parts: unknown): ThreadAssistantMessagePart[] {
 
 /**
  * The reply to a question stopped with Stop (`promptMessageId`, turnQueue's cancelled turn) as stopped, not failed: the
- * agent saves an aborted reply as failed, and it read as a red error (24 Dec QA).
+ * agent saves an aborted reply as failed, and it read as a red error.
  */
 export function markStoppedAnswer(messages: readonly ThreadMessage[], promptMessageId?: string): readonly ThreadMessage[] {
   if (!promptMessageId) return messages
@@ -1073,7 +1070,7 @@ export function persistedAssistantParts(
         ? { ...built, rows: rowsTheQuestionNeeds(built.columns, built.rows, question, text) }
         : built
     // One table per answer: when the words already hold the table asked for, its data card repeated the same rows
-    // under it, with more of them ("top 5 Earn markets in a table": 5 rows, then a card of 8, 24 Dec).
+    // under it, with more of them ("top 5 Earn markets in a table": 5 rows, then a card of 8).
     if (card?.rows?.length && wroteOwnTable) continue
     if (card) parts.push({ type: "data", name: "financial-result", data: card })
   }
@@ -1112,7 +1109,7 @@ export function AskAIPageClient({
   )
   // This component is mounted client-only (gated on useHydrated in ask-page-client), so reading
   // sessionStorage in the initializer is safe and restores the active thread on the first paint.
-  // Only on a return within the app (Borrow → Ask AI): a page load or reload opens a new chat (23 Dec review, repeat:
+  // Only on a return within the app (Borrow → Ask AI): a page load or reload opens a new chat (repeat:
   // reloading /ask reopened the last chat). The chat stays in the list.
   const activeNetwork: "sandbox" | "sepolia" = useIsSandbox() ? "sandbox" : "sepolia"
   // The chat in the address comes first (a reload, a notification's "Open chat"); else the one this tab had open.
@@ -1189,7 +1186,7 @@ export function AskAIPageClient({
     [allArchivedThreads, askNetwork],
   )
   // A page of only the other network's chats shows none here: the next page is read until one shows or none are left,
-  // so "No threads yet" never sits over a "Load older threads" button (Sepolia guest, 22 Dec review).
+  // so "No threads yet" never sits over a "Load older threads" button (Sepolia guest).
   useEffect(() => {
     if (threads.length === 0 && threadPageStatus === "CanLoadMore") loadMoreThreads(30)
   }, [threads.length, threadPageStatus, loadMoreThreads])
@@ -1232,8 +1229,7 @@ export function AskAIPageClient({
   walletConnectedRef.current = Boolean(identity?.walletId) && (sandbox || Boolean(siwe?.wallet))
   const guest = !sandbox && !siwe?.wallet
   // A guest with no chat on this device to reopen gets the live welcome at once, its composer ready, while the chat
-  // list loads: its session exists already (AskAIConvexBoundary), and a send waits for the connection by itself (A8,
-  // 22 Dec: on Sepolia a guest's list took 17-45 s behind a composer that could not be typed in). The device's own
+  // list loads: its session exists already (AskAIConvexBoundary), and a send waits for the connection by itself (A8: on Sepolia a guest's list took 17-45 s behind a composer that could not be typed in). The device's own
   // record says it has no chat, so the list that comes almost always agrees; either way the page lands on a new chat.
   const [welcomeAtOnce] = useState(() => guest && !activeThreadId && !hasStoredChats())
   // Sandbox positions live only in this tab: its Portfolio figures go with each question (set in Sandbox alone).
@@ -1325,8 +1321,7 @@ export function AskAIPageClient({
       return
     }
     if (threadPageStatus === "LoadingMore") return
-    // Opening Ask AI lands on a new chat; the chat list reopens any earlier one, and every chat is kept (23 Dec deep
-    // dive: /ask reopened the most recent chat). Only the chat this tab already had open comes back (sessionStorage).
+    // Opening Ask AI lands on a new chat; the chat list reopens any earlier one, and every chat is kept (/ask reopened the most recent chat). Only the chat this tab already had open comes back (sessionStorage).
     activeThreadIdRef.current = null
     setActiveThreadId(null)
     setDraftThread(true)
@@ -1556,9 +1551,8 @@ export function AskAIPageClient({
         const positions = await snapshotWhenRead(() => sandboxSnapshotRef.current, {
           expected: walletConnectedRef.current,
         })
-        // The Sandbox's own markets go with its positions: Ask AI's backend holds only the chain's (22 Dec live check:
-        // "the cheapest place to borrow WBTC" had no WBTC figures). A failed read sends the positions alone.
-        // Earn's totals include the visitor's own deposits, as /earn shows them (24 Dec QA: rETH $1.83M beside $1.87M).
+        // The Sandbox's own markets go with its positions: Ask AI's backend holds only the chain's ("the cheapest place to borrow WBTC" had no WBTC figures). A failed read sends the positions alone.
+        // Earn's totals include the visitor's own deposits, as /earn shows them (rETH $1.83M beside $1.87M).
         const ownDeposits = (positions?.lend ?? []).map((row) => ({ symbol: row.symbol, valueUsd: row.valueUsd }))
         const sandboxTab = Boolean(sandbox && positions && positions.source !== "wallet")
         const noRows: SandboxMarketRow[] = []
@@ -1619,7 +1613,7 @@ export function AskAIPageClient({
         const pageMarkets = sandbox ? [] : await chainMarketRows(prompt, CHAIN_MARKET_READS).catch(() => [])
         if (pageMarkets.length) attempts.unshift({ ...attempts[0]!, pageMarkets })
         // The asker's zone rides on every question, a Sepolia guest's too, so Ask AI answers times in it and converts
-        // when asked (24 Dec: "Time in Congo" got "I don't have the source timezone"). A backend from before it gets
+        // when asked ("Time in Congo" got "I don't have the source timezone"). A backend from before it gets
         // the same turn without.
         const timeZone = askerTimeZone()
         if (timeZone) attempts.unshift({ ...attempts[0]!, timeZone })
@@ -1888,7 +1882,7 @@ export function AskAIPageClient({
       <AskAIMessagePartsSubscriber threadId={resolvedActiveThreadId} onData={setMessageParts} />
       <AskAIMessageImagesSubscriber threadId={resolvedActiveThreadId} onData={setMessageImages} />
       {/* The positions each question carries: the Sandbox tab's own, and on a chain the same live wallet read the
-          side panel and Portfolio show, so an answer never disagrees with the panel beside it (17 Dec). */}
+          side panel and Portfolio show, so an answer never disagrees with the panel beside it. */}
       {hasSession && (sandbox || siwe?.wallet) ? (
         <SandboxPortfolioSnapshotSource snapshotRef={sandboxSnapshotRef} source={sandbox ? "sandbox" : "wallet"} />
       ) : null}

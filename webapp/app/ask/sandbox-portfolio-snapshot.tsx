@@ -205,7 +205,7 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
             valueUsd: Math.round(money(row.valueUsd) * 100) / 100,
             ...(finite(row.canBorrowUsd) != null ? { canBorrowUsd: finite(row.canBorrowUsd) } : {}),
           })),
-          // Every LP's count and totals: the rows stop at the server's limit, a wallet can hold more (43, 22 Dec).
+          // Every LP's count and totals: the rows stop at the server's limit, a wallet can hold more.
           walletLpTotals: {
             count: input.walletLps.length,
             valueUsd: input.walletLps.reduce((total, row) => total + money(row.valueUsd), 0),
@@ -232,7 +232,7 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
       amount: money(row.balance),
       valueUsd: money(row.suppliedUsd),
       apyPct: finite(row.apyPct),
-      // The Portfolio's base APY and green "+X%" (24 Dec QA: "List my Earn deposits" read GHO 5.05%, Portfolio 4.06% +0.99%).
+      // The Portfolio's base APY and green "+X%" ("List my Earn deposits" read GHO 5.05%, Portfolio 4.06% +0.99%).
       ...optionalFigures({ baseApyPct: row.baseApyPct, riskPremiumPct: row.premiumApyPct }),
     })),
     borrow: rows(
@@ -291,7 +291,7 @@ export function askerTimeZone(): string | undefined {
 
 /**
  * What a question carries while the Portfolio is still loading the positions: that they are loading, and no figure,
- * so Ask AI says "still loading" instead of answering from a part of them (23 Dec review: "$55,777.62 deposited" 4 s
+ * so Ask AI says "still loading" instead of answering from a part of them ("$55,777.62 deposited" 4 s
  * after the page opened, while Portfolio read $301,234.00).
  */
 export function positionsLoadingSnapshot({ now, source, timeZone }: { now: number; source?: "sandbox" | "wallet"; timeZone?: string }): SandboxSnapshot {
@@ -318,7 +318,7 @@ export function positionsStillLoading(snapshot: SandboxSnapshot | null | undefin
 }
 
 /**
- * The snapshot for a backend from before the standing context (24 Dec): without each row's base APY and premium,
+ * The snapshot for a backend from before the standing context: without each row's base APY and premium,
  * the Umbrella APYs and cooldowns, the Rewards points, the prices and the Earn market list its validator rejects, so it
  * still gets every position until it is deployed.
  */
@@ -484,8 +484,7 @@ export function SandboxPortfolioSnapshotSource({
   // The hero's own figures, so Ask AI states the net value the Portfolio shows, to the cent (S7-124). While the hero
   // still shows its loading frame, the net value is named as not read yet.
   const { summary, lend, borrow, loops, wallet, umbrella, heroFigures: figures, figuresSettled } = usePortfolioFigures(walletId)
-  // The wallet rows too: built before balances and prices load, the snapshot told Ask AI "0 GHO" beside 50,892 GHO
-  // (14 Dec 2026). A funded wallet with no priced row yet is still loading.
+  // The wallet rows too: built before balances and prices load, the snapshot told Ask AI "0 GHO" beside 50,892 GHO. A funded wallet with no priced row yet is still loading.
   const walletReady = wallet.loaded && !(summary.walletBalanceUsd > 0 && wallet.holdings.length === 0)
   const ready = summary.ready && lend.loaded && borrow.loaded && walletReady && umbrella.loaded
   const lpsLoaded = borrow.session.lpBalancesLoaded !== false

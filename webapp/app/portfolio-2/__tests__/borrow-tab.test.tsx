@@ -137,7 +137,7 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(lines[1]!.textContent).toBe("v3 · 0.30%")
     expect(within(lines[1] as HTMLElement).getByTestId("portfolio2-venue-icon")).toBeTruthy()
     for (const line of lines) {
-      // One line each: never wrapped; cut with an ellipsis only where the rail leaves too little room (22 Dec review).
+      // One line each: never wrapped; cut with an ellipsis only where the rail leaves too little room.
       expect(line.className).toMatch(/whitespace-nowrap|truncate/)
       expect(line.className).not.toMatch(/break-words/)
     }
@@ -206,7 +206,7 @@ describe("Portfolio 2 Borrow tab", () => {
     // $8,900 of the $12,768 limit: 69.7%.
     expect(cell("Used").textContent).toBe("$8,900.0069.7%")
     expect(cell("Fee APY").textContent).toBe("+10.00%")
-    // The rate as the APY every page quotes (22 Dec QA): 5% APR compounds to 5.13%; the sentence stays on the APR.
+    // The rate as the APY every page quotes: 5% APR compounds to 5.13%; the sentence stays on the APR.
     expect(cell("Borrow APY").textContent).toBe("\u22125.13%")
     // The bar runs to the 80% threshold: debt is 48.8% of the collateral, 60.99% of the scale; the tick at 70/80.
     expect((within(card).getByTestId("portfolio2-lp-bar-fill") as HTMLElement).style.width).toBe("60.99%")
@@ -263,7 +263,7 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(within(card).queryByRole("link", { name: "Repay" })).toBeNull()
   })
 
-  // QA 23 Dec: WETH/USDT's card read "Borrow APY −6.33%", the base 5.02% and the 1.30% premium together, beside the
+  // WETH/USDT's card read "Borrow APY −6.33%", the base 5.02% and the 1.30% premium together, beside the
   // review's 5.02% and "Risk premium +1.30%". The card shows the base APY, then the green "+X%", as the Loop tab's card.
   it("shows the card's Borrow APY as the base rate with the market's green risk premium", () => {
     // A 30% collateral risk: the 5% APR is the base 3.85% × 1.3, so APY(3.85%) = 3.92% and the premium 5.13 − 3.92.
@@ -293,7 +293,7 @@ describe("Portfolio 2 Borrow tab", () => {
   })
 })
 
-// Review 22 Dec: "Total debt $125,000" and Health 1.80 beside rows that owed nothing were the Loop tab's loop.
+// "Total debt $125,000" and Health 1.80 beside rows that owed nothing were the Loop tab's loop.
 describe("borrowTabTotals", () => {
   const groups = () => groupBorrowAccountsBySpoke([supply("c", 18_240, Infinity, 0)], [], (id) => placements[id])
 

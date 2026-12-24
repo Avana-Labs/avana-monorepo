@@ -13,7 +13,7 @@ function renderMenu(onChange = vi.fn()) {
   return onChange
 }
 
-// 7 Dec 2026: the Radix dropdown stays out of every table page's first load; the trigger loads it on first use.
+// The Radix dropdown stays out of every table page's first load; the trigger loads it on first use.
 describe("PickerMenu", () => {
   afterEach(async () => {
     cleanup()

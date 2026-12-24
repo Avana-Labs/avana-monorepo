@@ -277,8 +277,7 @@ export function parseLlamaChart(body: unknown, coingeckoId: string): PriceChartP
 
 /**
  * The same history from DefiLlama's coins API (no key; tokenPrices.ts already reads its current prices). CoinGecko's
- * public API refuses many cloud servers, and "Chart ETH, 30 days" answered that the history was not available
- * (22 Dec localhost), so a chart falls back to this when CoinGecko fails.
+ * public API refuses many cloud servers, and "Chart ETH, 30 days" answered that the history was not available, so a chart falls back to this when CoinGecko fails.
  */
 export async function fetchLlamaChart(
   coingeckoId: string,
@@ -365,7 +364,7 @@ export async function loadPriceChart(
       const hit = fresh.get(key)
       let points = hit?.points
       let fetchedAt = hit?.fetchedAt ?? now
-      // The footer names it, so a DefiLlama or stored-close chart never reads "Data: CoinGecko" (23 Dec QA).
+      // The footer names it, so a DefiLlama or stored-close chart never reads "Data: CoinGecko".
       let source = hit?.source ?? "CoinGecko"
       if (!points) {
         try {
@@ -388,7 +387,7 @@ export async function loadPriceChart(
         }
       }
       // Last, the backend's own daily closes (tokenPrices.snapshotDailyTokenPrices): no provider at all. "Chart ETH,
-      // 30 days" answered that the history was not available (23 Dec Sandbox QA). A day's single close cannot draw 1D.
+      // 30 days" answered that the history was not available. A day's single close cannot draw 1D.
       if ((!points || points.length < 2) && range !== "1D") {
         const daily = await ctx.runQuery(internal.askAITools.dailyPriceHistory, {
           symbol: coin.symbol.toLowerCase(),

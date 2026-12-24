@@ -119,7 +119,7 @@ export const STARTER_PLEDGED_POOLS = 8
  * The USD of starter collateral leg `index` that is pledged. The first STARTER_PLEDGED_POOLS legs (and a lone leg) are
  * pledged in full; every other leg stays in the wallet in full, ready to Pledge. A pool is never split: with half of a
  * pool pledged and half in the wallet, the same pool stood in both lists at the same value, which read as one LP
- * counted twice in Net value (re-check 23 Dec, P1; the owner chose pledged in full). The starter LPs still total the
+ * counted twice in Net value (P1). The starter LPs still total the
  * collateral bucket.
  */
 export function starterPledgedUsd(index: number, collateralLegCount: number, amountUsd: number): number {
@@ -795,7 +795,7 @@ export const claim = mutation({
         executedAmountUsd6: amountUsd6,
         amountUsd: leg.amountUsd,
         // Stored, as every later deposit stores its own: a receipt that turned the dollars back into tokens at today's
-        // price read 54,610.79 USDT for a position of 54,612.43 (re-check 23 Dec, P5).
+        // price read 54,610.79 USDT for a position of 54,612.43 (P5).
         tokenAmount: depositedTokens,
         syntheticTxHash: hash,
         simulated: true,

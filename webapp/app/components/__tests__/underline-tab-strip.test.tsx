@@ -9,7 +9,7 @@ afterEach(cleanup)
 const read = (file: string) => readFileSync(resolve(__dirname, "..", "..", file), "utf8")
 const words = (value: string | null | undefined) => (value ?? "").split(/\s+/)
 
-// P34b (3 Dec 2026): every underline tab set takes the header nav's tab style: the active underline in Avana cyan, as
+// P34b: every underline tab set takes the header nav's tab style: the active underline in Avana cyan, as
 // the header's active link, and the counts in light-cyan badges with cyan figures.
 describe("Underline tabs", () => {
   it("underlines the active tab in Avana cyan, not black", () => {

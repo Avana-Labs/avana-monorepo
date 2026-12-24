@@ -997,7 +997,7 @@ export async function seedUmbrellaWallet(ctx: MutationCtx, wallet: string, now: 
       executedAmountUsd6: usd6(position.suppliedUsd),
       amountUsd: position.suppliedUsd,
       // The tokens staked (the ledger's dollars at its reference price), so the receipt reads the position's own
-      // 8,000.00 USDC, never its dollars at today's price (8,001.89, re-check 23 Dec, P5).
+      // 8,000.00 USDC, never its dollars at today's price (8,001.89, P5).
       tokenAmount: tokensFromLedgerUsd(position.marketId, position.suppliedUsd),
       syntheticTxHash: hash,
       simulated: true,

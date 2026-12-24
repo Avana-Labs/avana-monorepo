@@ -275,7 +275,7 @@ describe("price charts", () => {
     expect(none).toEqual({ widget: null, summary: null, unavailable: ["SOL"] })
   })
 
-  it("draws from DefiLlama when CoinGecko refuses the server ('Chart ETH, 30 days' had no chart, 22 Dec localhost)", async () => {
+  it("draws from DefiLlama when CoinGecko refuses the server ('Chart ETH, 30 days' had no chart)", async () => {
     const t = setup()
     const ctx = { runQuery: t.query, runMutation: t.mutation } as unknown as Parameters<typeof loadPriceChart>[0]
     const calls: string[] = []
@@ -300,7 +300,7 @@ describe("price charts", () => {
     ])
   })
 
-  it("draws the stored daily closes when both providers fail or send too little ('Chart ETH, 30 days', 23 Dec QA)", async () => {
+  it("draws the stored daily closes when both providers fail or send too little ('Chart ETH, 30 days')", async () => {
     const t = setup()
     const ctx = { runQuery: t.query, runMutation: t.mutation } as unknown as Parameters<typeof loadPriceChart>[0]
     const now = Date.parse("2026-12-23T12:00:00Z")

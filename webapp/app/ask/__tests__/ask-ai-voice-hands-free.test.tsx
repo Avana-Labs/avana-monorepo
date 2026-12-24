@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { useState } from "react"
 
 /**
- * Voice end to end without a microphone (17 Dec run): the browser's speech recognition is replaced by a fake that
+ * Voice end to end without a microphone: the browser's speech recognition is replaced by a fake that
  * "hears" whatever the test feeds it, and the action card by one with the real card's stages (form → review →
  * wallet) and test ids. What is proven here: a spoken request waits for Send, the mic reopens for the answer, and a
  * spoken go-ahead takes the pending card all the way to its one wallet prompt. A real microphone and Chrome's own

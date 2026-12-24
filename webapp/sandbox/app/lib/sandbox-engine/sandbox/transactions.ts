@@ -2767,7 +2767,7 @@ const SEEDED_STAKE_ORDER = ["gho", "usdc", "usdt", "weth"]
  * When a new wallet's starter Umbrella stake reads as made (`seed-umbrella-<market>`): two weeks before the session
  * opened, before its seeded cooldown (11 days back), in the starter history's weeks. It is written as the session opens
  * (`seedUmbrellaWallet`) and keeps that time, which dates the session (`sessionStart`); Activity, its receipt and Rewards
- * read this one, so the stake no longer shows after its own cooldown, or as made today (review 23 Dec). Any other row:
+ * read this one, so the stake no longer shows after its own cooldown, or as made today. Any other row:
  * its own time.
  */
 export function seededStakeAt(t: { intentId?: string; product?: string; kind?: string; at: number }): number {

@@ -46,7 +46,7 @@ const HALF_DAY_MS = 43_200_000
  * The moment a UTC day's point is labelled by, in the viewer's zone: the day's noon (UTC), which is the same calendar day
  * from UTC−11 to UTC+11 (its midnight put every point a day early west of UTC, and a 1st-of-month point in the previous
  * month), and never later than now: today's UTC day, open since 7 PM in New York, read "Dec 23" at 9:58 PM on Dec 22
- * there (23 Dec QA).
+ * there.
  */
 export function dayLabelTime(dayStartMs: number, nowMs = Date.now()): number {
   return Math.min(dayStartMs + HALF_DAY_MS, nowMs)

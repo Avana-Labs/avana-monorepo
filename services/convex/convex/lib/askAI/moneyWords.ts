@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Avana Labs
 /**
  * The words for borrowing and depositing in the app's other languages. English has its own patterns; read in English
- * alone, a French borrow question got the Loop table and a Spanish one no rate at all (24 Dec).
+ * alone, a French borrow question got the Loop table and a Spanish one no rate at all.
  */
 export const BORROW_WORDS =
   /(?<!\p{L})(?:prestad\p{L}*|préstamos?|prestamos?|endeud\p{L}*|deudas?|emprunt\p{L}*|dettes?|leih\p{L}*|ausleih\p{L}*|kredit\p{L}*|darlehen\p{L}*|schuld\p{L}*|lenen|leen\p{L}*|lening\p{L}*|emprést\p{L}*|emprest\p{L}*|dívidas?|borç\p{L}*|kredi\p{L}*|pinjam\p{L}*|utang|заём|займ\p{L}*|заним\p{L}*|занять|одолж\p{L}*|кредит\p{L}*|долг\p{L}*|اقتراض|الاقتراض|قرض|أقترض|उधार|ऋण|कर्ज)(?!\p{L})|借(?!出)|贷|貸|ローン|대출|빌리|빌려|차입/iu

@@ -75,7 +75,7 @@ export function markReadOptimistically(store: OptimisticLocalStore, { wallet, id
  * The Sandbox wallet's per-position alert levels (Things to watch's chips). They are the wallet's, not the device's:
  * kept in this tab's sessionStorage beside the Sandbox session, they end with that wallet (a new tab, a reset). Kept in
  * the device's Settings they outlived it, and every fresh wallet's starter CRV / crvUSD loop read "under your 2.00
- * alert" beside Settings' 1.50 from a level an earlier wallet had set (QA, 23 Dec).
+ * alert" beside Settings' 1.50 from a level an earlier wallet had set.
  */
 let sandboxPositions: PositionAlert[] | undefined
 let sandboxPositionsLoaded = false

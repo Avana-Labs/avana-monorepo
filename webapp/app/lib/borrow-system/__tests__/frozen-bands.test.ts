@@ -4,7 +4,7 @@ import { mainButtonState } from "@/app/lib/action-system/main-button"
 import { blockedCtaLabel } from "@/app/lib/action-system/blocked-ui"
 import { REVERT_REASONS, revertReason } from "@/app/lib/routers/revert-reason"
 
-// Reviewer, 22 Dec (Sepolia, no wallet): /actions/pledge?market=sepolia-market-3-104, an old band frozen after
+// /actions/pledge?market=sepolia-market-3-104, an old band frozen after
 // the 21 Dec relist, showed a normal Pledge form.
 const POOL = "0x60aea616" + "0".repeat(56)
 const docs = [

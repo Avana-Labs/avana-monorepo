@@ -128,7 +128,7 @@ export function HeroBalanceDisplay({
           )}
         >
           {valuePending ? (
-            // The figure is not complete yet: a gray pill, never a partial sum (Portfolio headline, 17 Dec).
+            // The figure is not complete yet: a gray pill, never a partial sum (Portfolio headline).
             <Skeleton data-testid="hero-balance-pending" className="inline-block h-[1em] w-28 align-middle" />
           ) : hidden ? (
             "••••••••"

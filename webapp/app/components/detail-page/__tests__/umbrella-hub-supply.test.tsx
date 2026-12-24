@@ -12,7 +12,7 @@ afterEach(cleanup)
 const HUB = "0x00000000000000000000000000000000000000aa"
 const key = { chainId: 11155111, hub: HUB, assetId: "3" }
 const units = (tokens: number) => `${tokens}${"0".repeat(18)}`
-// GHO on Sepolia (24 Dec): the Lend Spoke's holders, Umbrella's deficit offset and its stake.
+// GHO on Sepolia: the Lend Spoke's holders, Umbrella's deficit offset and its stake.
 const slices = [
   { ...key, kind: "lend", added: units(20_006_640) },
   { ...key, kind: "cdp", added: "0" },

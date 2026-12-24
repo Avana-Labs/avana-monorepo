@@ -133,7 +133,7 @@ describe("Umbrella summaries", () => {
     expectAll(all, ["Claim total", "Covered reserve", ...RISK])
   })
 
-  // 17 Dec: the row waits for its estimate; no gas price is read here, so it is not drawn (it read a bare "—").
+  // The row waits for its estimate; no gas price is read here, so it is not drawn (it read a bare "—").
   it("leaves the network cost out while it cannot be read", () => {
     renderTab("stake")
     fireEvent.change(screen.getAllByRole("textbox")[0]!, { target: { value: "1" } })

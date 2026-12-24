@@ -10,7 +10,7 @@ import { useSwitchNetworkMode } from "./use-switch-network-mode"
 /**
  * From Sandbox to the real testnet: the Sandbox notice's action switches the tab to the build's chain mode and, once the
  * switch has landed, opens the wallet's connect and sign-in, which leads into the testnet's one onboarding page.
- * Visitors switch themselves: nothing prompts them on a timer (2 Dec 2026).
+ * Visitors switch themselves: nothing prompts them on a timer.
  */
 
 /**

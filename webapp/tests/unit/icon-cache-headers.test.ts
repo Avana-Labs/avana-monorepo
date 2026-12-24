@@ -31,7 +31,7 @@ describe("token icon caching", () => {
     }
   })
 
-  // One token was up to four files: a size per slot, with the version on some only (24 Dec).
+  // One token was up to four files: a size per slot, with the version on some only.
   it("gives an icon one address, whatever form it is named in", () => {
     const eth = `/asset-icons/w128/eth.webp?v=${LOCAL_ICON_VERSION}`
     for (const src of ["/asset-icons/eth.png", "/asset-icons/w64/eth.webp", eth]) expect(localIconSrc(src)).toBe(eth)

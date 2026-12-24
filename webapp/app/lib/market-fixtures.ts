@@ -272,7 +272,7 @@ export function fixturePremiumShare(symbol: string | undefined): number {
 }
 
 /**
- * A fixture Hub's deposit rate with its borrowers' risk premiums (B5, 23 Dec: 14 of Sepolia's 16 Earn rows had no green
+ * A fixture Hub's deposit rate with its borrowers' risk premiums (B5: 14 of Sepolia's 16 Earn rows had no green
  * "+X%"): the drawn rate × (1 + the premium share) earned at the Hub's usage less its fee, as the Sandbox ledger prices
  * a Hub (`hubFigures`). `supplyApyPct` is what a deposit earns, premium included; `riskPremiumApyPct` the premium's part.
  */
@@ -309,7 +309,7 @@ export function withLendFixture<Row extends ReserveRow>(row: Row): Row & { fixtu
 }
 
 /**
- * A fixture Earn page's Governance parameters with the reserve factor its APY is priced with (B6, 23 Dec: WETH read
+ * A fixture Earn page's Governance parameters with the reserve factor its APY is priced with (B6: WETH read
  * "Reserve factor 0%", the chain's, beside a Deposit APY that takes Aave's 15%). Other rows stay the chain's.
  */
 export function withFixtureReserveFactor<P extends { id: string; value: string }>(

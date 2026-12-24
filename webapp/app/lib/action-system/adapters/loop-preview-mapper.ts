@@ -95,7 +95,7 @@ export function loopSwapCostRows(
  */
 function loopFlow(preview: LoopTransactionPreview, pairLabel: string) {
   // Sandbox loops take and return the collateral token itself: "You send USDC / GHO LP ($1,000.00)" named an LP that
-  // never moved while USDC left the wallet (QA #15, #50).
+  // never moved while USDC left the wallet.
   if (preview.tokenCollateral) {
     return {
       ...walletFlowUi({
@@ -355,7 +355,7 @@ export function mapLoopPreviewToActionUi(
       formatActionRatioPercent(preview.before.netApy),
       formatActionRatioPercent(preview.after.netApy),
     ),
-    // The number itself rides with the label: the bar never reads "3,15" (German) back as 315 (23 Dec review).
+    // The number itself rides with the label: the bar never reads "3,15" (German) back as 315.
     { ...metricValue("hf", t("Projected health factor"), formatActionHealthFactor(healthAfter), hfTone(healthAfter)), rawAfter: healthAfter },
     ...loopSwapCostRows(preview, t),
     ...[
@@ -396,7 +396,7 @@ export function mapLoopPreviewToActionUi(
       metricValue("swap-fee-apr", t("Swap fee APY"), formatActionRatioPercent(preview.rates.swapFeeApr)),
       // The Loop's borrow cost is an APY (`LoopMarket.debt.borrowApy`), the rate its Net APY is built on (F5). Shown as
       // every Borrow APY is: the base rate, and right under it, in green, what the market's collateral risk adds (the
-      // Hub's APR × (1 + risk)); the two add up to the rate Net APY uses (22 Dec QA).
+      // Hub's APR × (1 + risk)); the two add up to the rate Net APY uses.
       metricValue(
         "borrow-apy",
         t("Borrow APY"),
@@ -505,7 +505,7 @@ export function mapLoopDeleveragePreviewToActionUi(
   const messages = translatedMessages(preview, t)
   const healthAfter = hfNumber(preview.after.healthFactor)
   // A repay under a cent is dust, as Earn and Borrow refuse it (DUST_AMOUNT): 0.001 GHO opened a review that paid
-  // ~$1.85 of network cost to move nothing (QA #40, #85). A close repays the whole debt, however small.
+  // ~$1.85 of network cost to move nothing. A close repays the whole debt, however small.
   const dust =
     preview.allowed &&
     preview.intent.actionType === "deleverage" &&
@@ -601,7 +601,7 @@ export function mapLoopDeleveragePreviewToActionUi(
         : null,
     blockedReason: dust ? t(DUST_AMOUNT) : allowed ? null : (messages.validationErrors[0] ?? t("Action unavailable")),
     // A repay too small to move the leverage is a small amount: "Select new leverage" named a control the
-    // deleverage card does not show (23 Dec review).
+    // deleverage card does not show.
     blockedCta: dust
       ? t("Amount too small")
       : allowed

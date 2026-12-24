@@ -3,7 +3,7 @@ import { fakeChainClient, fixtureHubsChain, fixtureHubsDeployment } from "../src
 import { readChainSnapshot } from "../src/views/snapshot.ts";
 import type { FakeChain } from "../src/views/fixtureChain.ts";
 
-// anvil QA F-052 (2 Dec 2026): one reserve's feed answered 0, its oracle reverted, and the sampler's single all-or-
+// One reserve's feed answered 0, its oracle reverted, and the sampler's single all-or-
 // nothing read stopped every price. Each price is now read on its own (partial, a status per asset).
 const at = { blockNumber: 1n, timestamp: 1_700_000_000 };
 

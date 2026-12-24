@@ -49,7 +49,7 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
   // Focused routes (Ask AI, swap, every action page) keep their own full-screen chrome on phones; on desktop they
   // sit under the site header and above the footer like every other page.
   const isActionRoute = pathname.startsWith("/actions/") || pathname === "/swap" || pathname === "/ask"
-  // SW5 (5 Dec): Ask AI fills the window exactly on desktop, so its thread list ends above the footer whether or not a
+  // SW5: Ask AI fills the window exactly on desktop, so its thread list ends above the footer whether or not a
   // network notice sits under the header (a fixed 100dvh − 80px ran the list's footer card under the footer).
   const fillsWindow = pathname === "/ask"
   const treeKey = useNetworkModeTreeKey()

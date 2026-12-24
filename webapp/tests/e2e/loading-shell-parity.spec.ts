@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 
-// T1 (3 Dec 2026): a loading shell is a pixel copy of the page it stands in for: nothing moves and nothing overlaps
+// T1: a loading shell is a pixel copy of the page it stands in for: nothing moves and nothing overlaps
 // when the page replaces it. Each test navigates in the app the way a person does (a click on a list row or the Ask AI
 // button), keeps the destination's loading.tsx on screen, records the boxes people see, lets the page in, records the
 // same boxes again and fails on any box that moved by more than 2px.

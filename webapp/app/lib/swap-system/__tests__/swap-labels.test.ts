@@ -21,7 +21,7 @@ const look = (o: Partial<Parameters<typeof swapButtonState>[0]>) => {
   return [state.kind, "label" in state ? state.label : "reason" in state ? state.reason : undefined]
 }
 
-// Owner's button design (8 Dec 2026): one button for the Swap page and every Swap tab; it carries every message.
+// Owner's button design: one button for the Swap page and every Swap tab; it carries every message.
 describe("the swap card's main button", () => {
   it("reads one state at a time, in order", () => {
     expect(look({ swapsAvailable: false, hasInput: false })).toEqual(["blocked", "No swaps here"])

@@ -40,7 +40,7 @@ describe("requests in the app's other languages", () => {
     (message) => expect(isPledgeRequest(message)).toBe(true),
   )
 
-  // 24 Dec: the AAVE token read as the Aave protocol, so "Quiero cerrar mi loop de AAVE/GHO" got no card.
+  // The AAVE token read as the Aave protocol, so "Quiero cerrar mi loop de AAVE/GHO" got no card.
   it.each([
     ["Quiero cerrar mi loop de AAVE/GHO", { product: "loop", kind: "close", named: ["aave", "gho"] }],
     ["Close my AAVE / GHO loop", { product: "loop", kind: "close", named: ["aave", "gho"] }],

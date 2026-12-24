@@ -70,14 +70,14 @@ describe("testnet funding (Enter the testnet)", () => {
     expect(await fundTestnetWallet(WALLET, request)).toEqual({ status: "funded", wallet: KEY })
   })
 
-  // Empty-states capture (2 Dec 2026): the faucet still served Base Sepolia, its grant failed (500), and a funded wallet
+  // Empty-states capture: the faucet still served Base Sepolia, its grant failed (500), and a funded wallet
   // read "Test funds could not be sent." Only the app's own networks count.
   it("calls a grant funded when only a network the app does not run on failed", async () => {
     const request = faucet(500, { wallet: KEY, grants: [{ chain: "ethereum" }], failed: ["base"] })
     expect(await fundTestnetWallet(WALLET, request, ["ethereum"])).toEqual({ status: "funded", wallet: KEY })
   })
 
-  // The window's capture (2 Dec 2026): a page load cut the two-minute grant's answer, the grant was saved as failed, and
+  // The window's capture: a page load cut the two-minute grant's answer, the grant was saved as failed, and
   // the funded wallet read "Test funds could not be sent."
   it("calls a grant whose answer was lost funded when the faucet recorded it", async () => {
     const request = vi.fn(async (_url: string, init?: RequestInit) => {

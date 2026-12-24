@@ -116,7 +116,7 @@ describe("Swap tab prefill", () => {
 
   it("buys a single asset, and leaves a token the Swap form does not trade to its default", () => {
     expect(swapPrefill(["GHO"])).toEqual({ to: "gho" })
-    // cbBTC trades since R2#15 (23 Dec: every borrowable token is on the Buy list); a token it never lists (PEPE) still does not.
+    // cbBTC trades since R2#15 (every borrowable token is on the Buy list); a token it never lists (PEPE) still does not.
     expect(swapPrefill(["cbBTC"])).toEqual({ to: "cbbtc" })
     expect(swapPrefill(["PEPE"])).toEqual({})
     expect(swapPrefill(["PEPE", "USDC"])).toEqual({ to: "usdc" })

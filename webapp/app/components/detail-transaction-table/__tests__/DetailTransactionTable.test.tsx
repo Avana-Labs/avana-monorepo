@@ -164,7 +164,7 @@ describe("DetailTransactionTable on phones and narrow columns (M23)", () => {
 
   // C49: a phone row is #, the type and one figure its header's menu picks, as the list tables.
   it("fits a phone: #, the type and one figure its header's menu picks (the value first)", () => {
-    // QA, 3 Dec 2026: at 390px the 640px-wide Activity History scrolled sideways.
+    // At 390px the 640px-wide Activity History scrolled sideways.
     render(<DetailTransactionTable transactions={[walletRow]} kindConfig={LEND_KIND_CONFIG} context={{ assetSymbol: "USDC" }} />)
     const region = screen.getByRole("region", { name: "Activity History" })
     const table = region.querySelector("table")!

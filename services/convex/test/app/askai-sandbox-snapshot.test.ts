@@ -112,7 +112,7 @@ describe("Ask AI reads Sandbox positions from the turn's snapshot", () => {
     expect(portfolio).toMatchObject({
       simulated: true,
       dataSource: "sandbox",
-      // Borrow is the pledged LP less its debt; the loop's equity is Loop's own part (23 Dec deep dive).
+      // Borrow is the pledged LP less its debt; the loop's equity is Loop's own part.
       totals: {
         lendNetValueUsd: 7_300,
         liquidNetValueUsd: 2_000,
@@ -173,7 +173,7 @@ describe("Ask AI reads Sandbox positions from the turn's snapshot", () => {
     expect(activity).toMatchObject({ simulated: true, dataSource: "sandbox", rows: [{ ...row, at: "Dec 14, 2026, 9:00 AM UTC" }] })
   })
 
-  // 23 Dec review: an Activity time read "6:27 AM UTC" where the app showed 1:27 AM.
+  // An Activity time read "6:27 AM UTC" where the app showed 1:27 AM.
   it("gives Activity times in the asker's own time zone, as the app shows them", async () => {
     const t = setup()
     const row = { at: "2026-12-23T06:27:00.000Z", product: "lend", kind: "deposit", status: "confirmed", label: "Deposit GHO", detail: "Earn", amountUsd: 1_234 }
@@ -183,7 +183,7 @@ describe("Ask AI reads Sandbox positions from the turn's snapshot", () => {
     expect(JSON.stringify(activity)).not.toContain("UTC")
   })
 
-  // 23 Dec review: 4 s after the page opened, "$55,777.62 deposited" while Portfolio read $301,234.00.
+  // 4 s after the page opened, "$55,777.62 deposited" while Portfolio read $301,234.00.
   it("answers every wallet read with 'still loading' and no figure while the tab's positions load", async () => {
     const t = setup()
     const loading = { ...SNAPSHOT, notReadYet: ["positions"], netValueUsd: 0, suppliedUsd: 0, wallet: [], lend: [], borrow: [], loops: [] }
@@ -235,7 +235,7 @@ describe("Ask AI reads Sandbox positions from the turn's snapshot", () => {
   })
 })
 
-// 23 Dec deep dive: a Sepolia tab sends its pages' own market rows, so "what does it cost to borrow USDC" quotes the
+// A Sepolia tab sends its pages' own market rows, so "what does it cost to borrow USDC" quotes the
 // Borrow list's APY and premium range, never the backend's bare APR.
 describe("Ask AI answers a chain market question from the tab's page rows", () => {
   const PAGE_MARKETS = [

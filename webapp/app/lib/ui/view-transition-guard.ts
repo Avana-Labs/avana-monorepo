@@ -9,7 +9,7 @@
  *
  * The same for a transition with nothing to animate. React starts one for every page that holds a ViewTransition
  * boundary, whatever its classes: the browser took a picture of the whole page before each menu click showed anything
- * (about 100 ms) and waited up to 500 ms for images still loading (24 Dec). Something moves only when the navigation
+ * (about 100 ms) and waited up to 500 ms for images still loading. Something moves only when the navigation
  * has a type (the slides of page-transition.tsx) or an element already carries a name (a pressed row's parts).
  */
 type StartViewTransition = (this: Document, ...args: unknown[]) => unknown

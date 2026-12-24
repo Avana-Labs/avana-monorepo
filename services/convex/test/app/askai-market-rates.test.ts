@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// 23 Dec deep dive: Ask AI quotes every market figure in the unit and with the premium its page shows, on Sepolia and
+// Ask AI quotes every market figure in the unit and with the premium its page shows, on Sepolia and
 // in Sandbox ("4.90% APR" for a Spoke the Borrow list shows at 5.02% APY with a green "+0.51–2.54%").
 
 import { describe, expect, test } from "vitest"

@@ -4,7 +4,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 import { ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
 
-/** The three starters a new chat offers on a phone (as ChatGPT's): markets, positions, borrowing. */
+/** The three starters a new chat offers on a phone: markets, positions, borrowing. */
 export const ASK_AI_STARTERS = ASK_AI_SUGGESTIONS.slice(0, 3)
 
 /**

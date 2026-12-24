@@ -146,7 +146,7 @@ describe("Uniswap quotes", () => {
     expect(order.minAmountOut).toBe((99_900_000_000_000_000_000n * 9_950n) / 10_000n)
   })
 
-  it("sells native ETH as the chain's WETH when no pool trades ETH itself, and wraps it first (16 Dec live check)", async () => {
+  it("sells native ETH as the chain's WETH when no pool trades ETH itself, and wraps it first", async () => {
     const WETH: Address = "0x00000000000000000000000000000000000000e7"
     const tokens: Record<string, UniswapToken> = { ...TOKENS, weth: { symbol: "WETH", address: WETH, decimals: 18, isNative: false } }
     const pools: UniswapPool[] = [{ venue: "uniswap-v3", token0: WETH, token1: USDC, fee: 500 }]

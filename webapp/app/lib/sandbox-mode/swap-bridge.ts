@@ -25,7 +25,7 @@ type SandboxSwapCalls = {
 /**
  * The app swap session's flags the Sandbox session lacks: the Sandbox fills every swap itself, on every network, and its
  * balances count as read once the wallet is hydrated. Without `balancesLoaded` the form never named a balance problem,
- * and 100 ETH over a 3.64 ETH wallet read "Review" with its fee (QA, 23 Dec).
+ * and 100 ETH over a 3.64 ETH wallet read "Review" with its fee.
  */
 export function sandboxSwapFlags(session: { isHydrated?: boolean }): { swapsAvailable: true; balancesLoaded: boolean } {
   return { swapsAvailable: true, balancesLoaded: Boolean(session.isHydrated) }

@@ -148,7 +148,7 @@ type Snap = "rest" | "full"
 type DragState = { id: number; startY: number; startT: number; startH: number; startSnap: Snap; lastY: number; lastT: number; v: number }
 
 /**
- * A bottom sheet's drag (after Claude's own sheets): it opens at its rest height (60% of the screen at
+ * A bottom sheet's drag: it opens at its rest height (60% of the screen at
  * most), the grabber drags it up to the full screen and back down, and down past its rest height it closes. A flick
  * counts as well as a long drag; a release in between snaps to the nearer height. Spread `handleProps` on the grabber
  * and `style` on the sheet; set `sheetRef.current` to the sheet element. `expandable: false` keeps drag-down

@@ -11,7 +11,7 @@ const ROUND_BUTTON =
   "grid size-10 place-items-center rounded-full bg-black/55 text-white backdrop-blur transition hover:bg-black/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
 
 /**
- * A sent image opened over the chat, as the Claude app does (a tap opened the raw file in a new tab).
+ * A sent image opened over the chat (a tap opened the raw file in a new tab).
  * The whole picture, fit to the screen; ← and → (or the side buttons) step through the message's images; Esc, ✕ or a
  * tap outside closes it. Esc closes only the viewer: /ask leaves an open dialog's Esc to the dialog.
  */
@@ -59,7 +59,7 @@ export function AskAIImageViewer({
           data-testid="ask-ai-image-viewer"
           className="fixed inset-0 z-50 flex items-center justify-center p-4 outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 md:p-12"
           onClick={(event) => {
-            // A tap on the dim space around the picture closes it, as the Claude app's viewer does.
+            // A tap on the dim space around the picture closes it.
             if (event.target === event.currentTarget) onClose()
           }}
         >

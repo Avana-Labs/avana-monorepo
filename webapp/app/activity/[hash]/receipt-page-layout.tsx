@@ -10,7 +10,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useTransactAccess } from "@/app/lib/transact-access"
 
 /**
- * A receipt as its page shows it: every kind names when it happened, as the Loop receipt does (22 Dec review: Swap,
+ * A receipt as its page shows it: every kind names when it happened, as the Loop receipt does (Swap,
  * Deposit and Pledge receipts had no date). The small receipt leaves the date out, so its page adds it after the rows.
  */
 export function withReceiptDate(data: TransactionReceiptData): TransactionReceiptData {

@@ -136,7 +136,7 @@ export function EarnTab({
                   deposits.map((inv) => ({ asOfMs: inv.interestAsOfMs, ratePerYearUsd: inv.suppliedUsd * (inv.apyPct / 100) })),
                 )}
                 monotonic
-                // The app's $ figure: cents, never "$211.6429" (review, 22 Dec).
+                // The app's $ figure: cents, never "$211.6429".
                 fractionDigits={2}
               />
             ) : (
@@ -186,7 +186,7 @@ export function EarnTab({
                   subtitle={m(formatTokenQuantity(inv.balance, inv.symbol))}
                   cells={[
                     // A phone has no Earned column: the green "today" line sits under Deposited there, one line
-                    // (QA 23 Dec: the small green lines show on phones too). From sm it stays under Earned.
+                    // (the small green lines show on phones too). From sm it stays under Earned.
                     <AccountFigure
                       key="supplied"
                       value={m(exact(inv.suppliedUsd))}
@@ -253,7 +253,7 @@ export function EarnTab({
                     </>
                   }
                   cells={[
-                    // As My deposits and Earn's list: the base Deposit APY, its green "+X%" on the caption line (23 Dec).
+                    // As My deposits and Earn's list: the base Deposit APY, its green "+X%" on the caption line.
                     <AccountFigure
                       key="apy"
                       value={formatApy(rate.baseApyPct)}

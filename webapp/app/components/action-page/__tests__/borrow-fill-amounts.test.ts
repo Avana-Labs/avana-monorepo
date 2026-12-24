@@ -16,7 +16,7 @@ describe("Borrow fill amounts (M26)", () => {
     expect(pledgeFillAmount(0n)).toBe("")
   })
 
-  // Portfolio read $10,316.21 and Pledge $10,316.20 for one LP (24 Dec).
+  // Portfolio read $10,316.21 and Pledge $10,316.20 for one LP.
   it("fills the LP's value rounded as Portfolio shows it, and pledges no more than the wallet holds", () => {
     const held = 10_316_206_400n
     expect(pledgeFillAmount(held)).toBe("10316.21")

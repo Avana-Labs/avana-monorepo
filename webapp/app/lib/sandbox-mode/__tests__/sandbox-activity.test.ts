@@ -87,7 +87,7 @@ describe("the Sandbox engine's activity feed", () => {
     at: AT + minutes * 60_000,
   })
 
-  // SW3 (5 Dec): the starter history (the onboarding supplies and the notifications' starter swap) is listed too, and a
+  // SW3: the starter history (the onboarding supplies and the notifications' starter swap) is listed too, and a
   // cooldown is read from its tranche, so the seeded cooldowns show and a visitor's shows once.
   it("lists Loop, Stake, Cooldown, Claim, Redeem and Swap, and the starter history", async () => {
     const cooldown = tx("umbrella", "startCooldown", 3, "gho")
@@ -135,7 +135,7 @@ describe("the Sandbox engine's activity feed", () => {
     ])
     // The cooldown is the tranche's amount, listed once though the engine logged it twice, and opens its transaction.
     expect(rows[3]).toMatchObject({ amountUsd: 250, txHash: cooldown.syntheticTxHash })
-    // Every row opens a receipt (21 Dec: "Swap USDT" and the redemption did nothing when clicked).
+    // Every row opens a receipt ("Swap USDT" and the redemption did nothing when clicked).
     for (const row of rows) expect(row.txHash).not.toBe("")
     expect(rows[1]).toMatchObject({ amountUsd: 1_000 })
 
@@ -178,7 +178,7 @@ describe("the Sandbox engine's activity feed", () => {
     ).toMatchObject({ product: "umbrella", kind: "startCooldown", amountUsd: 250, marketSlug: "gho" })
   })
 
-  // Review 23 Dec: the starter Umbrella stakes had no Activity row, and their seeded cooldown (11 days back) read as
+  // The starter Umbrella stakes had no Activity row, and their seeded cooldown (11 days back) read as
   // made before them.
   it("lists a new wallet's starter Umbrella stake, dated before its seeded cooldown", async () => {
     const DAY = 86_400_000

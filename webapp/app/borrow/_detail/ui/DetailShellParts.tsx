@@ -104,7 +104,7 @@ function hasExplorer(mode: string | null) {
 type FactChipBar = { kind: "venue" | "fee"; width: string }
 
 /**
- * The fact chips each page's identity row lists after the network, as the pages draw them on the Sandbox (3 Dec 2026):
+ * The fact chips each page's identity row lists after the network, as the pages draw them on the Sandbox:
  * Lend's market (Avana's mark, then "Earn"), a Borrow pool's venue and fee tier (Uniswap's mark, then "v3 Blue-Chip";
  * "0.30%"), a Loop's venue (Avana's mark, then "Sandbox Loop"); a Borrow asset shows the network alone. Each bar is its
  * chip's text, in the row's 12px Diatype (24, 68, 33 and 76px): the chip adds 8px on each side, and a venue its 14px
@@ -122,7 +122,7 @@ export const FACT_CHIP_BARS: Record<DetailProduct, readonly FactChipBar[]> = {
  * chip's name and colour; the market's chain icon is not, so the generic network mark stands in), the fact chips, then
  * the address chip. Every chip and the row are one chip tall (h-6, min-h-6), as on the page, so the panel and the chart
  * under the row start where the page's do. On a phone the row wraps chip by chip: the chips here are the pages' own
- * widths, so the row wraps where the page's does (QA, 3 Dec 2026: the shell's wider bars wrapped its row onto a second
+ * widths, so the row wraps where the page's does (the shell's wider bars wrapped its row onto a second
  * line at 390px where the page's fit on one, and everything under it moved up 30px when the page came in).
  */
 export function HeroContractLinePlaceholder({ product }: { product: DetailProduct }) {
@@ -346,7 +346,7 @@ export function StatsGridPlaceholder({
 const ABOUT_LINE_WIDTHS = ["w-full", "w-full", "w-11/12", "w-3/5"]
 
 /**
- * The About link chips as the Sandbox pages draw them (3 Dec 2026): the token's address chip (~150px), the explorer
+ * The About link chips as the Sandbox pages draw them: the token's address chip (~150px), the explorer
  * chip (~100px) and two labelled contract chips ("Vault 0x…", ~230px; "Staking 0x…" or "Risk Manager 0x…", 240px and
  * up). The row wraps (AboutCard), so the bars are the chips' widths and wrap where the page's chips do: three lines at
  * 390px, two at 768px and in the desktop column.

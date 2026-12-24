@@ -28,7 +28,7 @@ function hover(chart: HTMLElement) {
   fireEvent.pointerMove(chart, { clientX: 75 })
 }
 
-// P24 (3 Dec 2026): Portfolio 2's chart has no value axis, no dates and no value pill; the detail pages' charts keep
+// P24: Portfolio 2's chart has no value axis, no dates and no value pill; the detail pages' charts keep
 // all three. One shared chart, with the axes on by default.
 describe("hero chart axes", () => {
   it("draws the value axis, the dates and the value pill by default, as the detail pages show them", () => {

@@ -130,7 +130,7 @@ it("shows the collapsed quote row after the quote, opening to the three rows", a
   fireEvent.change(screen.getByRole("textbox", { name: "Sell" }), { target: { value: "1" } })
   const toggle = await screen.findByTestId("swap-quote-summary-toggle", undefined, { timeout: 3000 })
   expect(toggle).toHaveTextContent(/^1 ETH = [\d.,]+ USDC/)
-  // The fee sits on the closed line, never again in the open rows (22 Dec).
+  // The fee sits on the closed line, never again in the open rows.
   expect(toggle).toHaveTextContent("Avana fee")
   fireEvent.click(toggle)
   expect(
@@ -179,7 +179,7 @@ it("names each asset picker with its visible text, so voice control can target i
   expect(screen.getByRole("button", { name: /^Buy asset/ })).toHaveAccessibleName(/^Buy asset:\s*Select token$/)
 })
 
-// QA, 23 Dec, Trade with 3.64 ETH: typing 10 ETH first read "Insufficient ETH" with no fee, then once the quote landed
+// Typing 10 ETH first read "Insufficient ETH" with no fee, then once the quote landed
 // "Insufficient ETH · 1 ETH = 4.44 AAPL · Avana fee $15.25 · ~$0.24". A refused amount charges nothing: the line keeps
 // the resting $0.00 fee before and after the quote, never the refused amount's fee.
 it("past the balance the line reads the resting $0.00 fee, after the quote lands too", async () => {

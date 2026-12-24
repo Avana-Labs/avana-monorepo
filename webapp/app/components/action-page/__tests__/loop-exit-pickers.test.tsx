@@ -170,7 +170,7 @@ describe.each([
   })
 
   it("Close never stands in another loop for a linked debt-free one, and opens on a linked market's own loop", async () => {
-    // Close on ETH/USDT at 1.00x closed cbBTC/WBTC (17 Dec Sandbox run): a debt-free loop has nothing to close.
+    // Close on ETH/USDT at 1.00x closed cbBTC/WBTC: a debt-free loop has nothing to close.
     render(<LoopActionPageClient kind="close" initialMarketId={MARKET_C.id} />)
     await act(async () => undefined)
     await new Promise((resolve) => setTimeout(resolve, 50))

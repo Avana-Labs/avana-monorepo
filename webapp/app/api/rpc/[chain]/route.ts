@@ -5,7 +5,7 @@ import { assertSameOrigin, clientKey } from "../../_lib/request-guards"
 
 /**
  * The browser's RPC: forwards read calls to the chain's node, so the node's key stays on the server and never ships in
- * the page (16 Dec: the QuickNode URL was in the public bundle). Only reads pass; a wallet sends through its own RPC.
+ * the page (the QuickNode URL was in the public bundle). Only reads pass; a wallet sends through its own RPC.
  * Identical calls within a couple of seconds share one answer, so many open tabs cost one read, not one each. A node
  * that fails is passed over for 30 s, and the paid node has a per-instance budget and an off switch (RPC_PAID_DISABLED).
  *

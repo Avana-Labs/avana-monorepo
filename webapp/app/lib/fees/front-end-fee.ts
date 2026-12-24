@@ -134,8 +134,7 @@ export function amountBeforeFee(total: bigint, bps: number): bigint {
 export const LP_VALUE_FEE_ASSETS = ["usdc", "gho", "usdt", "dai"] as const
 
 /**
- * The tokens a Sandbox pledge's or Remove's fee can leave the wallet in, in order: the pool's own two (owner, 24 Dec:
- * "fee in the pool's token"; a WETH / USDT pledge read "6.34 USDC"), its stable side first, then the other in pool
+ * The tokens a Sandbox pledge's or Remove's fee can leave the wallet in, in order: the pool's own two ("fee in the pool's token"; a WETH / USDT pledge read "6.34 USDC"), its stable side first, then the other in pool
  * order; USDC, then GHO, when the wallet can pay in neither. The LP itself is not split, so the fee is paid from the wallet's own balance of one of them. The Sandbox
  * ledger charges it by this order (`recordTransaction`) and the review names the same token (`lpValueFeeToken`).
  * On Sepolia the router only takes a debt reserve of the market's Spoke (USDC, else GHO: `lpValueFee`).

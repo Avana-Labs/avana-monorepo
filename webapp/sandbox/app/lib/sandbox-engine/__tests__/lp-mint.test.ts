@@ -130,7 +130,7 @@ describe("Sandbox Get LP (recordLpMint)", () => {
   })
 })
 
-// The Sandbox seeds its pools as "pool" markets, without `pools` rows (7 Dec 2026: Get LP said "Something went wrong"
+// The Sandbox seeds its pools as "pool" markets, without `pools` rows (Get LP said "Something went wrong"
 // on WBTC / USDC because it looked for a `pools` row). Booted from the real seed, the starter wallet gets its LP.
 describe("Sandbox Get LP on the real seed", () => {
   it("mints a pool the starter wallet holds no unpledged LP in, from its tokens", async () => {

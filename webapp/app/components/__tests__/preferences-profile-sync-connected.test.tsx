@@ -225,7 +225,7 @@ describe("PreferencesProfileSyncConnected live multi-device sync", () => {
     })
   })
 
-  // QA, 23 Dec: a fresh wallet read "under your 2.00 alert" from a per-position level another wallet had set in this
+  // A fresh wallet read "under your 2.00 alert" from a per-position level another wallet had set in this
   // browser, while Settings said 1.50. A wallet's per-position levels are its own.
   describe("per-position alert levels belong to the wallet", () => {
     const deviceSettings = {

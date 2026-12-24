@@ -67,8 +67,8 @@ describe("BorrowableAssetsPanel loan variant", () => {
     expect(drawCapUsePct({ totalBorrowedUsd: 0, availableUsd: 0, utilization: 7 })).toBe(7)
   })
 
-  // M1 (3 Dec 2026): phones keep the asset and its borrow APR, with what is still available under it.
-  // C41 (7 Dec 2026): a phone row is # · asset · one figure its header's menu picks, Total Borrows first.
+  // M1: phones keep the asset and its borrow APR, with what is still available under it.
+  // C41: a phone row is # · asset · one figure its header's menu picks, Total Borrows first.
   it("shows one phone figure a header menu picks, keeps #, and hides the other columns", () => {
     const { container } = render(asViewer(<BorrowableAssetsPanel rows={[wbtc]} onBorrow={vi.fn()} />))
     const cells = [...container.querySelectorAll("tbody tr:first-child td")]

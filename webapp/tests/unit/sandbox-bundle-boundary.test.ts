@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 
 /**
  * The Sandbox's sessions, engines and runtime load only on Sandbox pages. A static import of them from the app's
- * modules ships them to every chain-network page, where they never run: QA F-046 found a 75 KiB (gzip) chunk of them
+ * modules ships them to every chain-network page, where they never run: a 75 KiB (gzip) chunk of them
  * unused on /umbrella, /loop and /dashboard. Import them with `next/dynamic` or `import()`; the Sandbox's own modules
  * (`app/lib/sandbox-mode/`, `sandbox/`) and tests may import them directly.
  */

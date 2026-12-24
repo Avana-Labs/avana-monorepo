@@ -184,7 +184,7 @@ export function withFeedTip(feed: ChartFeed, value: number): ChartFeed {
  * A Borrow pool page's hero feeds with Total Pledged ending at its list row's figure, so the page's chart headline and
  * Key Statistics print the Borrow list's number. The chart's last sample and the list row are one reading, but the list
  * row comes whole-dollar rounded (services/convex `listRow`): GHO/USDC read $417.81K (417,805) in the list and $417.80K
- * (417,804.96) on its page (23 Dec QA). Unchanged without a row figure.
+ * (417,804.96) on its page. Unchanged without a row figure.
  */
 export function withPledgedTip<T extends HeroFeeds>(feeds: T, tvlUsd: number | undefined): T {
   if (!feeds.heroFeed || tvlUsd == null || !Number.isFinite(tvlUsd) || tvlUsd <= 0) return feeds

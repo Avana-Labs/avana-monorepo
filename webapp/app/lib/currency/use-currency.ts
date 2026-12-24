@@ -44,7 +44,7 @@ export function useCurrency(): CurrencyFormatter {
       ctx,
       compact: (usd: number) => formatCompactCurrency(usd, ctx),
       exact: (usd: number) => formatExactCurrency(usd, ctx),
-      // Cents at every size, as the hero and every other dollar figure ("$300,106.80", never "$300,107"; 23 Dec review).
+      // Cents at every size, as the hero and every other dollar figure ("$300,106.80", never "$300,107").
       summary: (usd: number) => formatExactCurrency(usd, ctx),
       price: (usd: number) => formatPriceCurrency(usd, ctx),
       convert: (usd: number) => convertFromUsd(usd, ctx),

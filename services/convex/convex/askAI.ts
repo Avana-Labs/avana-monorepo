@@ -204,7 +204,7 @@ type AskAIErrorCode = "ASK_AI_GENERATION_FAILED" | "ASK_AI_RATE_LIMITED" | "ASK_
 /**
  * How long a running turn may go without a sign of life (touchRunningTurn) before it is failed. Counted from its last
  * one, not from the claim: a long answer still streaming at 90 s was failed mid-word and its reply deleted ("The
- * response stopped" on a long quoted question, 23 Dec).
+ * response stopped" on a long quoted question).
  */
 export const ASK_AI_RUNNING_TIMEOUT_MS = 90_000
 /** Read bounds only (how many saved rows one query returns), never a limit on what a person sends. */
@@ -862,7 +862,7 @@ export const enqueueTurn = mutation({
     })
     await saveTurnSnapshot(ctx, turnId, {
       // A connected wallet's live positions ("wallet") are taken only from a turn signed in with a wallet: a guest's
-      // tab could otherwise send any figures as a wallet's real ones (23 Dec review). The Sandbox's simulated
+      // tab could otherwise send any figures as a wallet's real ones. The Sandbox's simulated
       // positions need no wallet.
       ...(sandboxSnapshot && (sandboxSnapshot.source !== "wallet" || wallet) ? { sandboxSnapshot } : {}),
       ...(pageMarkets?.length ? { pageMarkets } : {}),
@@ -983,14 +983,14 @@ export const claimQueuedTurn = internalMutation({
       ...(turn.memory ? { memory: true } : {}),
       // Asked in Sandbox: the chain's market rows are not the Sandbox's markets.
       ...(shot && shot.source !== "wallet" ? { sandbox: true } : {}),
-      // The network the turn is on, said to the model every turn (24 Dec QA: "Which network am I on?" was web-searched).
+      // The network the turn is on, said to the model every turn ("Which network am I on?" was web-searched).
       // The tab's positions say it first; a turn without them goes by its chat's network.
       network: shot
         ? shot.source === "wallet"
           ? ("sepolia" as const)
           : ("sandbox" as const)
         : (thread.network ?? legacyNetworkOf(thread.ownerSubject)),
-      // The asker's own zone, so "what time is it" and "that time in Congo" answer from it (24 Dec review).
+      // The asker's own zone, so "what time is it" and "that time in Congo" answer from it.
       ...(knownTimeZone(timeZone) ? { timeZone: timeZone! } : {}),
     }
   },
@@ -1013,7 +1013,7 @@ export const timeoutRunningTurn = internalMutation({
     await releaseGenerationSlot(ctx, turnId)
     await ctx.db.patch(turnId, { status: "failed", timeoutOutcome: "timed_out", refundedAttempt: turn.attempt, updatedAt: Date.now() })
     await discardStrayAssistantMessage(ctx, turn.threadId)
-    // A message that got no reply never counts against the day's allowance (23 Dec review: 2 of 7 used quota unanswered).
+    // A message that got no reply never counts against the day's allowance (2 of 7 used quota unanswered).
     await refundAskAIMessage(ctx, turn.ownerSubject)
     await scheduleNextQueuedTurn(ctx, turn.threadId)
     return true
@@ -1264,7 +1264,7 @@ export const cancelRunningTurn = mutation({
     await releaseReservedTokens(ctx, running.budgetReservationId)
     await releaseGenerationSlot(ctx, running._id)
     await ctx.db.patch(running._id, { status: "cancelled", timeoutOutcome: "cancelled", ...(answered ? {} : { refundedAttempt: running.attempt }), updatedAt: Date.now() })
-    // Stopped before its first word, the message is given back (QA: Stop took 20 → 19). Once words arrived it counts:
+    // Stopped before its first word, the message is given back (Stop took 20 → 19). Once words arrived it counts:
     // a script read each answer, stopped it and never used up its day.
     if (!answered) {
       await refundAskAIMessage(ctx, running.ownerSubject)
@@ -1841,7 +1841,7 @@ const guestCarryTally = new RateLimiter(components.rateLimiter, {
 
 /**
  * A guest's messages today count toward the wallet's daily messages once the guest connects that wallet: asking as a
- * guest and then connecting never gives a second day's worth (23 Dec review). Only what was not carried before is
+ * guest and then connecting never gives a second day's worth. Only what was not carried before is
  * added, and never past the wallet's day. Returns how many were added.
  */
 export async function carryGuestMessages(ctx: MutationCtx, guestSubject: string, wallet: string, now = Date.now()): Promise<number> {

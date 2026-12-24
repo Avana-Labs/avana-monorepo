@@ -47,7 +47,7 @@ const NAME_LINK_CLASS = cn(DETAIL_TEXT_CLASS, "rounded-sm focus-visible:outline-
 /**
  * A borrowable's rate on this collateral: `apy` is the rate it pays here (an APR, the Hub's × (1 + `premiumBps`)). The
  * row shows the base rate as an APY, the figure the asset page and the Borrowable list show, with the green "+X%" this
- * collateral's premium adds under it (22 Dec QA: the row read GHO's 6.32% total beside the asset page's 5.02%).
+ * collateral's premium adds under it (the row read GHO's 6.32% total beside the asset page's 5.02%).
  */
 function rateOn(aprPct: number, premiumBps: number | undefined) {
   const premiumAprPct =

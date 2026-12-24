@@ -55,7 +55,7 @@ describe("SwapPageClient", () => {
     expect(screen.getAllByText(/Step 1 of 3/).length).toBeGreaterThan(0)
   })
 
-  // QA #12 (23 Dec): a switch between Sell and Buy, keyboard reachable, off while Buy is empty.
+  // A switch between Sell and Buy, keyboard reachable, off while Buy is empty.
   it("switches the Sell and Buy tokens", () => {
     renderSwap()
     const flip = screen.getByRole("button", { name: "Switch tokens" })

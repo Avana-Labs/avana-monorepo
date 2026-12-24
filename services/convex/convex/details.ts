@@ -82,7 +82,7 @@ export async function readChangelog(ctx: QueryCtx, w: World, scope: PageScope, s
   if (market) {
     const events = (address: string, kind: string) => ctx.db.query("ingestedLogs")
       .withIndex("by_contract_event", (q) => q.eq("chainId", page.chainId).eq("address", address).eq("kind", kind));
-    // One reserve's events of a kind, by index: never the Spoke's other reserves' logs (23 Dec: 1,000 read per page).
+    // One reserve's events of a kind, by index: never the Spoke's other reserves' logs (1,000 read per page).
     const reserveEvents = (kind: string, reserveId: string, n: number) => ctx.db.query("ingestedLogs")
       .withIndex("by_contract_event_reserve", (q) => q.eq("chainId", page.chainId).eq("address", market.spoke).eq("kind", kind).eq("args.reserveId", reserveId))
       .order("desc")
@@ -114,7 +114,7 @@ export async function readChangelog(ctx: QueryCtx, w: World, scope: PageScope, s
     // wide bands frozen after the relist), named by band ("Custom range": Active → Frozen). From the stored status
     // changes and, for those imported before they were recorded, the retained `UpdateReserveConfig` logs. When the pair
     // has bands in several pools (two fee tiers), each row names its pool's fee tier: two "Custom range: Active →
-    // Frozen" rows read the same (23 Dec).
+    // Frozen" rows read the same.
     const bands = await pairBands(ctx, market);
     const severalPools = new Set(bands.map((b) => b.pool.toLowerCase())).size > 1;
     for (const band of bands) {
@@ -136,7 +136,7 @@ export async function readChangelog(ctx: QueryCtx, w: World, scope: PageScope, s
       for (const s of statuses) {
         if (s.current === previous) continue;
         // A pool relisted with a new band of the same kind: the older band is the previous one, so its freeze never
-        // reads as the band the page shows (23 Dec: "Custom range · 0.01% Active → Frozen" beside an active one).
+        // reads as the band the page shows ("Custom range · 0.01% Active → Frozen" beside an active one).
         const replaced = bands.some((b) => b !== band && b.kind === band.kind && b.pool.toLowerCase() === band.pool.toLowerCase() && BigInt(b.marketId) > BigInt(band.marketId));
         const parameter = band.kind === "full-range" ? (replaced ? "Previous full range" : "Full range") : replaced ? "Previous custom range" : "Custom range";
         observations.push({ ...s, parameter, previous, source: "AaveSpoke.UpdateReserveConfig", track, ...(fee ? { band: fee } : {}) });

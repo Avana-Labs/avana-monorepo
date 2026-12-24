@@ -1768,7 +1768,7 @@ body:has([data-search-dialog][data-state="open"]) [data-site-header] {
 /*
  * The network badge (network-badge.tsx: the Trade card, the account panel). Here rather than in a CSS module: a module
  * imported only by the Trade page made its own stylesheet, which every prefetch of "/" (the header's Trade link)
- * preloaded on the other pages and never used ("preloaded using link preload but not used", QA 23 Dec).
+ * preloaded on the other pages and never used ("preloaded using link preload but not used").
  */
 .network-badge {
   position: relative;

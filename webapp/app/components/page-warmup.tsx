@@ -19,7 +19,7 @@ export const WARM_FOR_MS = 5 * 60_000
 const ACTIVITY = ["pointermove", "pointerdown", "keydown", "scroll"] as const
 
 /**
- * Fetches the main pages behind the first one, data included, so moving between them waits for nothing (24 Dec: a
+ * Fetches the main pages behind the first one, data included, so moving between them waits for nothing (a
  * first click on Borrow took 1.5 s on the live app, the second 0.2 s). One that is too old, or dropped by a network
  * switch, is fetched again as soon as the person does anything.
  */

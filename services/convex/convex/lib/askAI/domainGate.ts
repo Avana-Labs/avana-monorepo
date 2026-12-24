@@ -113,7 +113,7 @@ const RISK_PATTERNS = [
   /\b(?:will|would|can|could|am|are|is)\b.{0,24}\b(?:i|we|my|our)\b.{0,40}\b(?:make it|survive|(?:be )?ok(?:ay)?|(?:be )?fine|(?:be )?safe|(?:be )?alright|hold up|blow ?up|underwater|get wrecked|get rekt|margin ?call)\b/i,
   /\bhow (?:risky|safe|exposed|healthy)\b.{0,24}\b(?:is|am|are)?\s*(?:my|our|i|we)\b/i,
   // "Which position is closest to liquidation?" names no "my": it went out with no tools and was answered from the
-  // chat's history or not at all (23 Dec live Sandbox).
+  // chat's history or not at all.
   /\b(?:closest|nearest|near|close|closer)\s+to\s+(?:being\s+)?liquidat\w*/i,
   /\b(?:lowest|worst|weakest)\s+health(?:\s*factor)?\b/i,
   /\b(?:riskiest|most at risk|most risky|least safe|least healthy)\b/i,
@@ -191,8 +191,7 @@ const PROTOCOL_TOPIC_PATTERN = new RegExp(
 
 /**
  * A first-person money question in the app's other 12 languages. The patterns above are English only, so "¿Cuánto tengo
- * depositado en Earn y qué APY estoy ganando?" was read as a market question and answered with market rows (22 Dec
- * live Sandbox check). Latin words are matched whole; CJK has no spaces, so its pronouns match anywhere.
+ * depositado en Earn y qué APY estoy ganando?" was read as a market question and answered with market rows. Latin words are matched whole; CJK has no spaces, so its pronouns match anywhere.
  */
 const FOREIGN_PERSONAL_PATTERN = new RegExp(
   "(?<![\\p{L}])(?:" +
@@ -207,7 +206,7 @@ const FOREIGN_PERSONAL_PATTERN = new RegExp(
 /**
  * A question written in another language than English: any of the app's other 12 languages' first-person words, or a
  * letter outside plain English. A turn carrying the asker's positions answers it with them whatever its words
- * (23 Dec review: "Quel taux je paie sur mes emprunts" was told "Je n'ai pas accès à vos emprunts").
+ * ("Quel taux je paie sur mes emprunts" was told "Je n'ai pas accès à vos emprunts").
  */
 export function isNonEnglishPrompt(message: string): boolean {
   return FOREIGN_PERSONAL_PATTERN.test(message) || /[^\u0000-\u024f\s\p{P}\p{S}\p{N}\p{M}]|[àâçéèêëîïôûùüÿœæñáíóúãõäößışğ]/iu.test(message)
@@ -251,7 +250,7 @@ export function classifyAskAIDomain(message: string): DomainResult {
   }
 
   // "If ETH drops 30%, what happens to my health factor?" names a price move: a stress test. Read first as a health
-  // factor question, it got the plain risk read and answered that it could not run the stress (22 Dec live Sandbox).
+  // factor question, it got the plain risk read and answered that it could not run the stress.
   if (
     shocksFromPrompt(normalized).length > 0 &&
     (WHAT_IF_PATTERN.test(normalized) || /^\s*if\b/i.test(normalized) || SCENARIO_VERB_PATTERN.test(normalized) || PERSONAL_SUBJECT_PATTERN.test(normalized))
@@ -439,7 +438,7 @@ export function applyAskAITurnPreferences(
 }
 
 export function toolChoiceForAskAIStep(route: AskAITurnRoute, stepNumber: number): AskAITurnRoute["toolChoice"] {
-  // The last step always writes the answer: a tool call there ended the turn with no prose (23 Dec review: an answer
+  // The last step always writes the answer: a tool call there ended the turn with no prose (an answer
   // of tool steps only, "Used 1 tool" and nothing under it).
   if (route.maxSteps > 1 && stepNumber >= route.maxSteps - 1) return "none"
   if (stepNumber === 0) return route.toolChoice
@@ -496,13 +495,13 @@ const ACTION_PATTERN =
   /^(please\s+|i want to\s+|let'?s\s+|can you\s+|now\s+|ok(?:ay)?,?\s+|then\s+|and\s+)?(lend|supply|deposit|withdraw|borrow|repay|pledge|loop|stake|unstake|deleverage)\s+([\d.]+|all|my|some|max)\b/i
 /**
  * "Loop ETH / GHO at 2x using 1 ETH": a Loop named by its pair, then a multiple or an amount. ACTION_PATTERN wants the
- * amount first, so this went to no tools and the answer said a card was below when none was (22 Dec live Sandbox).
+ * amount first, so this went to no tools and the answer said a card was below when none was.
  */
 const LOOP_ACTION_PATTERN =
   /^(?:please\s+|i want to\s+|let'?s\s+|can you\s+|now\s+|ok(?:ay)?,?\s+|then\s+|and\s+)?(?:open\s+an?\s+|start\s+an?\s+)?loop\s+(?:on\s+|in\s+)?(?:my\s+)?[a-z][a-z0-9.]{1,9}\s*(?:\/|-|and)\s*[a-z][a-z0-9.]{1,9}\b.{0,60}?(?:\d+(?:\.\d+)?\s*x\b|\b(?:using|with|of)\s+\$?\d)/i
 /**
  * "Open a 2x loop on USDC / USDT with 1,000 USDC": the multiple before the word loop. It went to no card, and the reply
- * said it could not open a loop from here (22 Dec localhost).
+ * said it could not open a loop from here.
  */
 const LOOP_MULTIPLE_FIRST_PATTERN =
   /^(?:please\s+|i want to\s+|let'?s\s+|can you\s+|now\s+|ok(?:ay)?,?\s+|then\s+|and\s+)?(?:open|start)\s+an?\s+\d+(?:\.\d+)?\s*x\s+loop\s+(?:on\s+|in\s+)?(?:my\s+)?[a-z][a-z0-9.]{1,9}\s*(?:\/|-|and)\s*[a-z][a-z0-9.]{1,9}\b/i
@@ -531,14 +530,14 @@ export const isLoopRequest = (message: string) =>
 /**
  * A risk question that also asks for the whole portfolio ("my net value, health factor and total borrowed? List each
  * kind of position"). The risk read alone holds only the loans: the answer gave collateral minus debt as the net value
- * and listed Borrow and Loop alone (22 Dec live Sandbox). Such a turn reads the portfolio too.
+ * and listed Borrow and Loop alone. Such a turn reads the portfolio too.
  */
 const HOLDINGS_OVERVIEW_PATTERN =
   /\bnet ?(?:value|worth)\b|\btotal (?:value|balance)\b|\bportfolio\b|\b(?:each|every|all)\s+(?:kinds?|types?)\s+of\s+(?:positions?|holdings?)\b|\b(?:list|show|name|give)\b.{0,30}\b(?:each|every|all|my)\b.{0,20}\b(?:positions?|holdings?|products?)\b/i
 export const asksHoldingsOverview = (message: string) => HOLDINGS_OVERVIEW_PATTERN.test(message)
 /**
  * An Activity question that also asks about a holding ("How much GHO have I deposited in Earn, and what were my last 3
- * activities?"): the Activity read alone has no balances, and the answer said it could not see the Earn balance (QA).
+ * activities?"): the Activity read alone has no balances, and the answer said it could not see the Earn balance.
  */
 export const asksHoldingsToo = (message: string) => PERSONAL_SUBJECT_PATTERN.test(message) && HOLDINGS_TOPIC_PATTERN.test(message)
 /**
@@ -575,21 +574,21 @@ const PLEDGEABLE_PATTERN =
   /\b(?:which|what|any|list|show)\b.{0,60}\b(?:can|could|should|may|do|have) (?:i|we)\b.{0,30}\b(?:pledge|collateral|borrow against)\b|\b(?:can|could) be pledged\b|\b(?:unpledged|not pledged|pledgeable)\b|\b(?:my|our|i have|i own|i hold)\b.{0,30}\b(?:lps?|liquidity|pool positions?)\b|\b(?:which|what|any|how many)\b.{0,20}\b(?:lps?|liquidity positions?|pool positions?)\b.{0,20}\b(?:do|have|can) (?:i|we)\b|\b(?:lps?|liquidity positions?|pool positions?)\b.{0,20}\b(?:i|we) (?:can|could|have|own|hold)\b/i
 /**
  * "Which LPs and stakes do I hold", "what do I have here": a list of what the wallet holds, answered from the
- * portfolio read even when the same question goes on to ask about borrowing (QA: routed to a borrow
+ * portfolio read even when the same question goes on to ask about borrowing (routed to a borrow
  * simulation, it said the wallet had no Umbrella stakes).
  */
 const HELD_LIST_PATTERN =
   /\b(?:which|what)\b.{0,40}\b(?:do|did) (?:i|we) (?:hold|have|own)\b|\b(?:list|show)\b.{0,20}\b(?:my|our)\b.{0,30}\b(?:lps?|stakes?|positions?|holdings?)\b/i
 /**
  * "What is the best borrow rate right now?", "today's highest supply APY": a live rate, read from the markets. The
- * "what is" made it an explanation, answered from the docs, which carry no rates (QA).
+ * "what is" made it an explanation, answered from the docs, which carry no rates.
  */
 const LIVE_RATE_PATTERN =
   /\bwhat\b.{0,20}\bcost\b.{0,20}\bborrow\b|\bhow (?:much|expensive)\b.{0,40}\b(?:to borrow|borrow(?:ing)? costs?)\b|\bcost(?:s)? (?:me )?to borrow\b|\b(?:best|lowest|cheapest|highest|top|current|latest|today['\u2019]?s)\b.{0,40}\b(?:rates?|aprs?|apys?|yields?|borrow(?:ing)? costs?)\b|\bwhat(?:['\u2019]s| is| are)\s+the\s+(?:[a-z0-9.]{2,10}\s+){0,2}(?:supply|supplying|borrow(?:ing)?|lending|deposit|earn|savings)\s+(?:rates?|aprs?|apys?|yields?)\b|\b(?:rates?|aprs?|apys?|yields?)\s+(?:on|in|for)\s+(?:avana\s+)?(?:earn|borrow|loops?)\b|\b(?:rates?|aprs?|apys?|yields?)\b.{0,24}\b(?:right now|today|currently|at the moment)\b|\b(?:cheapest|best|lowest[- ]cost)\s+(?:place|spot|spoke|market|venue|way)s?\s+to\s+(?:borrow|lend|earn|supply|deposit)\b|\bwhat\s+(?:does|do|would|will)\s+(?:avana\s+)?(?:earn|savings|a\s+loop|loops?|lending|deposits?|[a-z0-9.]{2,10}\s+deposits?)\s+pay\b|\b(?:earn|savings|loops?)\s+pays?\b.{0,24}\b(?:on|for)\b|\bwhich\s+(?:loops?|markets?|assets?|spokes?|pools?)\b.{0,30}\b(?:pays?|earns?|yields?|cheapest|lowest|highest|most|best)\b|\b(?:costs?|price)\s+(?:of|to)\s+borrow(?:ing)?\b|\b(?:draw caps?|utili[sz]ation)\b.{0,40}\b(?:spokes?|borrow\w*)\b|\b(?:spokes?|borrow\w*)\b.{0,40}\b(?:draw caps?|utili[sz]ation)\b/i
 /**
  * "What is the best Loop right now?", "top Earn market", "highest USDC loop": a ranking of live markets with no rate
  * word, read from the markets. Its "what is" made it an explanation, answered from the docs, which carry no figures
- * (live check 23 Dec: "I can't identify the best Loop right now"). "Best way", "best practice" stay as they were.
+ * ("I can't identify the best Loop right now"). "Best way", "best practice" stay as they were.
  */
 const BEST_MARKET_PATTERN =
   /\b(?:best|top|highest|lowest|cheapest)\s+(?!way\b|practice\b|time\b)(?:[a-z0-9./-]{2,12}\s+){0,2}(?:loops?|earn(?:\s+markets?)?|borrow\s+markets?|lend(?:ing)?\s+markets?|markets?|spokes?)\b/i
@@ -597,7 +596,7 @@ const BEST_MARKET_PATTERN =
 const EXPLAINS_PATTERN = /\b(?:what does|how does|how do(?:es)? \w+ work|explain|what(?:'s| is) an?|what are (?:lps?|liquidity))\b/i
 /**
  * "What was my last transaction", "my last 3 activities", "what did I do today", "show my activity", "recent activity".
- * Plurals count ("activities" fell through to no tool and the answer said it could not see Activity, #67, 23 Dec).
+ * Plurals count ("activities" fell through to no tool and the answer said it could not see Activity).
  */
 const ACTIVITY_NOUN = "(?:transactions?|txs?|actions?|trades?|swaps?|activit(?:y|ies)|moves?)"
 const ACTIVITY_PATTERN = new RegExp(
@@ -624,7 +623,7 @@ export const UNSUPPORTED_ACTION_PATTERN =
  */
 /**
  * "Which network am I on?", "what chain is this", "am I on Sepolia?": every turn is told its network, so these need no
- * tool. A "right now" in it sent it to web search, which answered "I can't see which network" (24 Dec QA, twice).
+ * tool. A "right now" in it sent it to web search, which answered "I can't see which network".
  */
 const NETWORK_QUESTION_PATTERN =
   /\b(?:which|what)\s+(?:network|chain|blockchain|testnet|mainnet)\b|\b(?:network|chain)\s+(?:am|are)\s+(?:i|we)\b|\b(?:am|are)\s+(?:i|we)\s+(?:on|in|using)\s+(?:the\s+)?(?:sandbox|sepolia|mainnet|testnet|ethereum|a\s+testnet)\b|\bis\s+this\s+(?:the\s+)?(?:sandbox|sepolia|mainnet|testnet|real)\b/i
@@ -633,7 +632,7 @@ export const isNetworkQuestion = (message: string) => NETWORK_QUESTION_PATTERN.t
 /**
  * A rate or markets word in the app's other 12 languages ("taux d'emprunt USDC", "tasa", "Zinssatz", "利率", "marchés"). The rate patterns
  * are English only, so "Quel est le taux d'emprunt USDC ?" read no market and said "Je n'ai pas accès aux données de
- * marché" (24 Dec QA): the same question in any language reads the same markets.
+ * marché": the same question in any language reads the same markets.
  */
 export const asksRatesInAnyLanguage = (message: string) => RATE_WORDS.test(message) || asksCostOrPay(message)
 
@@ -778,7 +777,7 @@ function routeQuestion(message: string): AskAITurnRoute {
   // "What is a draw cap on a Spoke?" stays an explanation; "the cheapest place to borrow WBTC" reads the markets.
   const explainsOnly =
     EXPLAINS_PATTERN.test(normalized) &&
-    // "What does Earn pay on USDC?" asks a figure, not an explanation (22 Dec localhost: it read the docs).
+    // "What does Earn pay on USDC?" asks a figure, not an explanation (it read the docs).
     !/\b(?:best|lowest|cheapest|highest|top|current|latest|right now|today|currently|pays?|costs? to borrow)\b/i.test(normalized)
   if ((LIVE_RATE_PATTERN.test(normalized) || BEST_MARKET_PATTERN.test(normalized)) && !explainsOnly && (intent === "education" || intent === "unsupported"))
     return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }

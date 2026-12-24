@@ -95,7 +95,7 @@ describe("one alert level per position: Summary, rows and Settings (XM6)", () =>
   })
 })
 
-// QA, 23 Dec, a fresh Sandbox wallet: "CRV / crvUSD is at 1.80 health, under your 2.00 alert. Deleverage to bring it
+// "CRV / crvUSD is at 1.80 health, under your 2.00 alert. Deleverage to bring it
 // back above 2.00." while Settings → Alerts and every row said 1.50. The browser's Settings held 1.50 and, from an
 // earlier wallet, a 2.00 level on the starter loop "loop:crv-crvusd": the new wallet inherited it.
 describe("a fresh wallet names one alert level: Summary, rows, Settings and the engine", () => {

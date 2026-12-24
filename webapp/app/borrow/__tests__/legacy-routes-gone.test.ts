@@ -12,7 +12,7 @@ import { REWARD_TASK_DEEP_LINKS } from "@sandbox/app/lib/rewards-engine/catalog"
 /**
  * The old routes are gone: /multiply (Loop lives at /loop), /borrow/asset (asset pages are /borrow/assets/<id>) and
  * /borrow/pool (market pages are /borrow/collateral/<id>). No route folder stays, and no code links to one.
- * /lend/markets, /borrow/markets and /transactions moved to /earn/assets, /borrow/collateral and /activity (22 Dec 2026).
+ * /lend/markets, /borrow/markets and /transactions moved to /earn/assets, /borrow/collateral and /activity.
  * next.config.mjs keeps only the redirects a browser still needs; links saved with an old address are read at today's
  * (app/lib/stored-links.ts).
  */

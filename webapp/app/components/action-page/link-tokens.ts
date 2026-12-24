@@ -9,7 +9,7 @@ export function knownTokenSymbol(slug: string): string | undefined {
 
 /**
  * A Loop market's pair and debt from its id ("eth-gho--gho"), each when its tokens are known. A Sepolia market's
- * address names its debt only ("sepolia-market-3-105--usdc"): its debt pill still fills in (22 Dec QA: blank pills).
+ * address names its debt only ("sepolia-market-3-105--usdc"): its debt pill still fills in (blank pills).
  */
 export function loopTokensOfId(id: string): { pair: [string, string] | null; debt: string | undefined } {
   const at = id.lastIndexOf("--")

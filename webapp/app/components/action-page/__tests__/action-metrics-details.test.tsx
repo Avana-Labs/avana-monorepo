@@ -120,7 +120,7 @@ describe("ActionCostLine", () => {
 })
 
 describe("ActionDetailsLine", () => {
-  // 22 Dec: the closed line is only the cost (Avana fee · gas); the chevron opens the rest, never the fee again.
+  // The closed line is only the cost (Avana fee · gas); the chevron opens the rest, never the fee again.
   it("states only the Avana fee and the network cost on the closed line; the chevron opens the rest", () => {
     render(
       <ActionDetailsLine

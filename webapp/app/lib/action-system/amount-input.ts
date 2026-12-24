@@ -63,7 +63,7 @@ function areThousandsGroups(groups: string[]): boolean {
 
 /**
  * An amount as a person wrote it, whole (typed into a plain field, or pasted), as a plain decimal ("1234.5"). Nothing
- * is rewritten silently into a bigger number (23 Dec review: a pasted "0.125" became 125 in Spanish, "1,000.50"
+ * is rewritten silently into a bigger number (a pasted "0.125" became 125 in Spanish, "1,000.50"
  * became 1 in English):
  * - "." and "," together: the one written last is the decimal, the other marks thousands ("1,000.50" and "1.000,50"
  *   are both 1000.50);
@@ -124,7 +124,7 @@ export function typedAmount(value: string, maxDecimals = 18, locale: string = ge
 /**
  * What the amount field keeps of an edit: at most `maxDecimals` places (a token can't hold more), and `previous` when
  * the edit goes past the largest amount a form reads. A longer number was still written in the field, but every figure
- * read it as no amount: "$0.00" under a quadrillion (24 Dec).
+ * read it as no amount: "$0.00" under a quadrillion.
  */
 export function boundedAmount(next: string, previous: string, maxDecimals = 18): string {
   const dot = next.indexOf(".")
@@ -150,7 +150,7 @@ export function groupDecimalInput(value: string, locale: string = getActiveLocal
 
 /**
  * A plain field's text (Swap's Sell and Buy) for a sanitized amount: the digits as typed, ungrouped, with the viewer's
- * decimal separator ("0,00001" in German beside the "0,02" it buys; 23 Dec review showed "0.00001"). typedAmount reads
+ * decimal separator ("0,00001" in German beside the "0,02" it buys; it showed "0.00001"). typedAmount reads
  * it back: with no thousands marks in the field, its one separator is always the decimal.
  */
 export function localizeDecimalInput(value: string, locale: string = getActiveLocale()): string {
@@ -182,7 +182,7 @@ export type AmountFieldSelection = { start: number; end: number }
  *   exactly three decimals: two separators cannot both be the decimal, so the first was a thousands mark
  *   ("1,000" + "." is "1000.", and "1,000.50" typed key by key is 1000.50 in every language);
  * - a whole value put in at once (a paste, a select-all and type) is read by sanitizeDecimalInput's rules, never by the
- *   field's grouping: "0.125" pasted in Spanish is 0.125, not 125 (23 Dec review).
+ *   field's grouping: "0.125" pasted in Spanish is 0.125, not 125.
  */
 export function readGroupedDecimalInput(
   next: string,

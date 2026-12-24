@@ -3,7 +3,7 @@
 /**
  * The figures of a request, written the one way the request readers parse: "1500.5". People write "1,5 ETH",
  * "10.000 USDC", "10 000", "1万" and "10 mil"; read as English, "1,5 ETH" filled a card with 15 ETH and "10.000" with
- * 10 (24 Dec voice run). A figure that can be read two ways a thousand times apart is not guessed: it is left out, and
+ * 10. A figure that can be read two ways a thousand times apart is not guessed: it is left out, and
  * the card asks for the amount.
  */
 
@@ -82,7 +82,7 @@ const hanDigits = (figure: string) => {
 
 /**
  * Before a figure: not inside a word or a name ("v3", "0x4a3f"). Chinese, Japanese and Korean put no space there, so a
- * letter of theirs is not one ("存入1万USDC" opened a card for 1 USDC, 24 Dec recheck).
+ * letter of theirs is not one ("存入1万USDC" opened a card for 1 USDC).
  */
 const NOT_IN_WORD = "(?<![\\p{Script=Latin}\\p{Script=Cyrillic}\\p{Script=Arabic}\\p{Script=Devanagari}\\d.,"
 

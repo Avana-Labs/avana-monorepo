@@ -34,7 +34,7 @@ const page = {
   assetGroups: [{ title: "Forex Based", rows: [row] }],
 } as unknown as LendPageData
 
-// Sandbox #24 (23 Dec): a 20,000 USDC deposit moved neither the USDC row nor Hub deposits, even after a reload.
+// Sandbox #24: a 20,000 USDC deposit moved neither the USDC row nor Hub deposits, even after a reload.
 describe("the Earn list with the visitor's own Sandbox deposits", () => {
   it("adds a deposit to its row, its liquidity and the hero's market", () => {
     const shown = withOwnDeposits(page, [{ marketId: "usdc", amount: 20_000 }])

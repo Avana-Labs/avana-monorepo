@@ -98,7 +98,7 @@ export function isSandboxPage(): boolean {
 /**
  * `isSandboxPage` as it was when the component mounted, for a hook that branches on it. During a switch the outgoing
  * tree can render once more after `<html data-network-mode>` has changed: reading the page then took the other branch,
- * so React saw the hooks change order and the session crashed on its way out (24 Dec).
+ * so React saw the hooks change order and the session crashed on its way out.
  */
 export function useSandboxPage(): boolean {
   const [sandbox] = useState(isSandboxPage)

@@ -9,7 +9,7 @@ import { PUBLIC_NODES } from "@/lib/public-nodes.mjs"
 export const MULTICALL3_ADDRESS = "0xcA11bde05977b3631167028862bE2a173976CA11" as const
 
 /**
- * SPEED (17 Dec): one Portfolio load sent 33 to 178 POSTs to the RPC relay, each a 130 ms round trip. Reads made within
+ * SPEED: one Portfolio load sent 33 to 178 POSTs to the RPC relay, each a 130 ms round trip. Reads made within
  * this window now share one request: contract reads as one Multicall3 `eth_call`, everything else (balances, the block
  * number, simulations) as one JSON-RPC batch, which the relay answers together. 16 ms is one frame: the reads every
  * hook starts in the same render land in the same request.
@@ -43,7 +43,7 @@ function publicNode(url: string): Transport {
         if ((coolingUntil.get(url) ?? 0) > Date.now()) throw new Error("Public node cooling down")
         try {
           const answer: unknown = await transport.request(args, requestOptions)
-          // `fallback` takes any answer as final, so a null is thrown to ask the next node (24 Dec: "Can't load").
+          // `fallback` takes any answer as final, so a null is thrown to ask the next node ("Can't load").
           if (answer == null && NULL_WHEN_UNSEEN.has((args as { method: string }).method)) {
             throw new Error("Public node does not know the transaction")
           }

@@ -22,7 +22,7 @@ describe("dexLinksFor", () => {
     expect(links?.poolIsExact).toBe(false)
   })
 
-  // B8 (23 Dec): Uniswap lists no Sepolia or Anvil pool; its Ethereum list is mainnet's.
+  // B8: Uniswap lists no Sepolia or Anvil pool; its Ethereum list is mainnet's.
   it("gives a testnet pool no pool link, and tells the Sandbox from the testnets", () => {
     const links = dexLinksFor({ venue: "Uniswap v4", chainLabel: "Ethereum", poolKey: POOL_ID, realNetwork: false, testnet: true })
     expect(links).toMatchObject({ dex: "uniswap-v4", poolHref: null, poolIsExact: false, websiteHref: "https://uniswap.org" })

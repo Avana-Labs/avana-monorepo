@@ -199,7 +199,7 @@ describe("F2: an Umbrella stake pays its fee on top, an unstake out of what it r
   })
 })
 
-// Owner, 24 Dec: "fee in the pool's token". A WETH / USDT pledge read "Avana fee 6.34 USDC" and the ledger took
+// "fee in the pool's token". A WETH / USDT pledge read "Avana fee 6.34 USDC" and the ledger took
 // USDC, a token the pool does not hold.
 describe("F3: a pledge's and a Remove's fee leave the wallet in the pool's own token", () => {
   afterEach(() => vi.restoreAllMocks())

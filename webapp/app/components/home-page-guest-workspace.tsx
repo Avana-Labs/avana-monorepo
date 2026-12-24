@@ -19,7 +19,7 @@ export function HomeWorkspaceLoading({ mode, onModeChange }: { mode: HomeMode; o
       {/* No h1 here: the server's HTML holds this loading state beside the page that replaces it, and a page has one. */}
       <HomeWorkspaceCard mode={mode} onModeChange={onModeChange ?? (() => {})}>
         {/* Swap waits as the Swap form itself (it needs no wallet session), not a generic "Amount · Continue" card
-            that turned into Sell and Buy a moment later (B1c / B1z5, 15 Dec Sepolia run). */}
+            that turned into Sell and Buy a moment later (B1c / B1z5). */}
         {mode === "swap" ? <HomeSwapAction /> : <ActionSessionLoading />}
       </HomeWorkspaceCard>
     </main>

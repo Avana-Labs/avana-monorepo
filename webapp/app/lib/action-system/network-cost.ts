@@ -184,7 +184,7 @@ export function useNetworkCost(
   if (sandbox) return sandboxSwapFee === null ? null : { usd: sandboxNetworkCostUsd(action, sandboxSwapFee), eth: null }
   const ethUsd = priceFor("ETH")
   // A quote that could not size the call (a guest's Loop preview reads 0 gas units) falls back to the action's usual
-  // gas, so the line still shows a cost instead of dropping it (checker, 22 Dec: Sepolia Loop showed no gas).
+  // gas, so the line still shows a cost instead of dropping it (Sepolia Loop showed no gas).
   const units = gasUnits && gasUnits > 0 ? gasUnits : ACTION_GAS_UNITS[action]
   const eth = gasPrice === null ? 0 : (units * Number(gasPrice)) / 1e18
   return ethUsd && Number.isFinite(ethUsd) && eth > 0 ? { usd: eth * ethUsd, eth } : null

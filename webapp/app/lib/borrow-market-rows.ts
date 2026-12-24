@@ -245,7 +245,7 @@ const toCents = (pct: number) => Math.round(pct * 100) / 100
  * A borrow rate as the app quotes it: an APY, compounded from the on-chain APR (`aprToApyPct`), as Loop quotes the same
  * debt's borrow cost. `premiumAprPct` is the part of `totalAprPct` the collateral risk premium adds. Each rate is rounded
  * once, to the cent shown, and the premium is the difference of the two rounded rates, so the base rate and the green
- * "+X%" add up to the total on screen (4.69% + 0.47% read as 5.15%, 22 Dec review).
+ * "+X%" add up to the total on screen (4.69% + 0.47% read as 5.15%).
  */
 export function borrowApyFigures(
   totalAprPct: number,
@@ -284,7 +284,7 @@ export type PremiumApyRange = { minPct: number; maxPct: number }
 /**
  * Where no collateral is picked (the Borrowable list, an asset page, search, Ask AI), the premium a borrow pays depends
  * on the collateral: the range of `collateralPremiumApyPct` across the premiums (bps) of the Spoke's collaterals, never
- * a weighted mean nobody pays (22 Dec QA: +1.37% on the list, +1.38% on the asset page, +1.48% on the action). Null
+ * a weighted mean nobody pays (+1.37% on the list, +1.38% on the asset page, +1.48% on the action). Null
  * when no collateral adds a premium.
  */
 export function premiumApyRange(baseAprPct: number, premiumsBps: readonly (number | null | undefined)[]): PremiumApyRange | null {
@@ -316,7 +316,7 @@ export function borrowablePremiumLabel(asset: Pick<BorrowableAsset, "borrowApr" 
  * The green label of a row on the Borrowable list, where no collateral is picked: the range across the Spoke's
  * collaterals, null when none adds a premium, and `undefined` while the range is not known. The list then shows a
  * placeholder, never one weighted figure: a list row cached by an older build carried a debt-weighted premium and no
- * range, and Sepolia's first load read "+1.97%" where the asset page read "+1.83–2.20%" (R1#H1, 23 Dec).
+ * range, and Sepolia's first load read "+1.97%" where the asset page read "+1.83–2.20%" (R1#H1).
  */
 export function borrowableListPremiumLabel(asset: Pick<BorrowableAsset, "riskPremiumRange">): string | null | undefined {
   if (asset.riskPremiumRange === undefined) return undefined
@@ -335,7 +335,7 @@ export function formatCompactUsd(usdValue: number): string {
   // Compact on magnitude; the sign is reattached (outside the symbol) by withCurrencySymbol.
   const abs = Math.abs(value)
   if (!getCompactNumbers()) return formatUsdExact(usdValue)
-  // Two decimals, as every compact figure on the app ("$47.82M", "$7.40M"; F3, 23 Dec review).
+  // Two decimals, as every compact figure on the app ("$47.82M", "$7.40M"; F3).
   const unit = compactUnit(abs, 2)
   if (unit) return withCurrencySymbol(value, `${formatNumber(abs / unit.divisor, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${unit.suffix}`)
   return formatUsdExact(usdValue)
@@ -346,14 +346,14 @@ export function formatUsdExact(usdValue: number): string {
   const { rate, zeroDecimal } = getActiveCurrency()
   const value = usdValue * rate
   const abs = Math.abs(value)
-  // One rule app-wide (owner, 23 Dec): every amount shows its cents ("$910.34", "$12,998.00", "$0.00"), as the action
+  // One rule app-wide: every amount shows its cents ("$910.34", "$12,998.00", "$0.00"), as the action
   // summary and the receipts do; a zero-decimal currency (JPY, KRW) shows whole units.
   const fractionDigits = zeroDecimal ? 0 : 2
   if (Number(abs.toFixed(fractionDigits)) === 0)
     return withCurrencySymbol(0, formatNumber(0, { minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits }))
   return withCurrencySymbol(
     value,
-    // The viewer's digits, as every other figure: "$476 553" never sat beside "$1,058,761" again (run 7, French).
+    // The viewer's digits, as every other figure: "$476 553" never sat beside "$1,058,761" again (French).
     formatNumber(abs, { minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits }),
   )
 }

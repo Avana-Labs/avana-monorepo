@@ -22,7 +22,7 @@ const row = (id: string) => ({
 })
 
 // The first explore card's first row is the mobile LCP element on /borrow: its icons go first. No icon is lazy: a lazy
-// one was asked for only after the page was laid out, and came in after its row (24 Dec).
+// one was asked for only after the page was laid out, and came in after its row.
 it("loads the first row's icons at high priority when asked, and none lazily", () => {
   const { container } = render(<HeroMarketCard rows={[row("a"), row("b")]} eagerFirstRow />)
   const imgs = [...container.querySelectorAll("img")]

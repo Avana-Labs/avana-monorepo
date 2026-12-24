@@ -25,7 +25,7 @@ describe("isTestNetwork", () => {
   })
 })
 
-// C20 (3 Dec 2026): Sandbox's Add liquidity opens the venue's own pools page, since a simulated pool has no address.
+// C20: Sandbox's Add liquidity opens the venue's own pools page, since a simulated pool has no address.
 describe("venuePoolsPageHref", () => {
   it("names the pools page of the venue a market's label contains", () => {
     expect(venuePoolsPageHref("Uniswap")).toBe("https://app.uniswap.org/explore/pools")

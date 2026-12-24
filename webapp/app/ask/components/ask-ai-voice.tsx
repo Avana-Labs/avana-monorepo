@@ -532,7 +532,7 @@ export function AskAIVoiceButton({ voice, disabled }: { voice: VoiceInput; disab
 }
 
 /**
- * While recording: a light wave from the + to the stop square, as wide as the row (as Claude's), under
+ * While recording: a light wave from the + to the stop square, as wide as the row, under
  * the words, which stay in the input, so there is no cancel.
  */
 export function AskAIVoiceBar({ voice }: { voice: VoiceInput }) {

@@ -120,7 +120,7 @@ describe("shared column layout", () => {
 
 })
 
-// M1 (3 Dec 2026): phone tables cut their third column mid-number and scrolled under arrows. A fitted table drops
+// M1: phone tables cut their third column mid-number and scrolled under arrows. A fitted table drops
 // columns instead: phones keep the asset and one figure (the second figure as its sub-line), each wider breakpoint
 // only the columns that fit whole, and from xl it is the full table it was.
 describe("fitted table layout", () => {

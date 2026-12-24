@@ -38,7 +38,7 @@ export const DEFERRED_DETAIL_ROOT_MARGIN = "1000px 0px"
 /**
  * At the latest this long (ms) after the page has loaded and gone idle, the deferred sections mount even if nobody
  * scrolls near them. Waiting for the viewport alone left a page that is never scrolled far (a full-page screenshot, a
- * reader who stops halfway) with grey skeletons for good (QA, 3 Dec 2026: the Risk Module after Collateral bands and
+ * reader who stops halfway) with grey skeletons for good (the Risk Module after Collateral bands and
  * the analytics stack at the bottom, at every width).
  */
 export const DEFERRED_DETAIL_IDLE_TIMEOUT_MS = 1000

@@ -94,7 +94,7 @@ describe("buildSandboxSnapshot", () => {
         debtUsd: 3_000,
         availableUsd: 1_500,
         healthFactor: 1.62,
-        // The Borrow tab's APY of the debts' 6.1% APR, never the APR alone (24 Dec QA: French read "APR 5.15%").
+        // The Borrow tab's APY of the debts' 6.1% APR, never the APR alone (French read "APR 5.15%").
         borrowApyPct: 6.29,
         debts: [{ symbol: "GHO", usd: 3_000, aprPct: 6.1, borrowApyPct: 6.29 }],
       },
@@ -209,7 +209,7 @@ describe("the wallet's unpledged LPs", () => {
 
 describe("a question sent before the positions have loaded", () => {
   const snapshot = buildSandboxSnapshot(input())
-  // 23 Dec review: a French question about the asker's debt was sent at once, without the positions ("Je n'ai pas accès à
+  // A French question about the asker's debt was sent at once, without the positions ("Je n'ai pas accès à
   // vos emprunts"); an English one sent 4 s after the page opened carried a part of them as the whole.
   it.each(["Do I have a loop open?", "Quel taux je paie sur mes emprunts ?", "price of ETH", "¿Cuánto tengo depositado?"])(
     "waits for them on every question, in any language: %s",

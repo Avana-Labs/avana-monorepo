@@ -20,7 +20,7 @@ export const ASK_AI_CONFIG = {
   // still fit the stored message (Convex's 1 MiB document, at up to 4 bytes a character) beside its parts. ~25 pages.
   maxInputCharacters: 100_000,
   // Counts the reasoning tokens too (medium effort): 900 cut long answers mid-sentence ("which range from 2.").
-  // 2,400 still cut a long table answer (24 Dec). Not a limit people meet: answers stay short by instruction.
+  // 2,400 still cut a long table answer. Not a limit people meet: answers stay short by instruction.
   maxOutputTokens: 6_000,
   // No topP: both tiers are reasoning models, and @ai-sdk/openai's responses
   // model sets `top_p: undefined` for a reasoning model whose effort is not
@@ -66,7 +66,7 @@ export const ASK_AI_CONFIG = {
       // Every guest session minted from one network (its hashed IP) together: 200 inside 2 minutes. A mobile carrier
       // can put hundreds of real people behind one IP, so this sits far above a busy shared network.
       networkBurstMessages: 200,
-      // Voice has no cap; only recordings arriving faster than a person speaks pause (24 Dec): 20
+      // Voice has no cap; only recordings arriving faster than a person speaks pause: 20
       // inside 2 minutes, or half again more speech inside 10 minutes than 10 minutes hold.
       voiceBurstRecordings: 20,
       voiceWindowMs: 10 * 60 * 1_000,

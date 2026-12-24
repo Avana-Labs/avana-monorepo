@@ -49,7 +49,7 @@ const FOREIGN_SWAP = /intercambi|cambia|troca|troqu|échang|echang|converti|conv
 
 /**
  * Whether a message speaks of Aave, the protocol. "Close my AAVE / GHO loop", "swap 100 USDC to AAVE" and "deposit 2
- * AAVE" name the token: they got the protocol's answer and no card (24 Dec).
+ * AAVE" name the token: they got the protocol's answer and no card.
  */
 export function namesAaveProtocol(text: string): boolean {
   let left = AAVE_TOKEN.reduce((rest, token) => rest.replace(token, " "), text)

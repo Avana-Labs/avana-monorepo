@@ -85,7 +85,7 @@ const FIT_PHONE_START = { header: "", cell: "" }
 const FIT_PHONE_HIDDEN = { header: "max-sm:hidden", cell: "max-sm:hidden" }
 
 /**
- * The detail pages' Activity History at every width (M23, 3 Dec 2026: at 390px the 640px-wide table scrolled
+ * The detail pages' Activity History at every width (M23: at 390px the 640px-wide table scrolled
  * sideways). The table fills the detail page's main column: the whole screen below lg (591px and up at sm, 719px and
  * up at md), then the column beside the 360px sidebar (535 to 680px at lg, 680px from xl). Phones show #, the type and
  * one figure its header's menu picks (C49, the list tables' phone look); sm and lg drop the # (a pool also its wallet,

@@ -201,7 +201,7 @@ export function MarketHeroChart({
 
   const deltaAbs = scrub ? displayValue - firstValue : rangeChange.changeAbs
   const deltaPct = scrub ? scrubPct : rangeChange.pct
-  // A rate's change is its points ("45.20% → 47.30%" reads +2.10%), never also a % of a % (R1#18, 23 Dec 2026).
+  // A rate's change is its points ("45.20% → 47.30%" reads +2.10%), never also a % of a % (R1#18).
   const pointsDelta = feed.valueFormat === "percent"
   const deltaText = pointsDelta
     ? `${fixedDigits(Math.abs(deltaAbs), 2)} pp`

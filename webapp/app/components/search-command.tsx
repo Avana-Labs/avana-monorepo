@@ -153,7 +153,7 @@ function getSearchResults(
   // Pools, borrowable assets and Lend markets come from the session state, which holds the
   // markets services/convex reports, so the search box shows the same numbers as the lists.
   // Every row goes in: the dialog ranks them and caps each group after (a cap here hid 3 of Sepolia's 4 USDC / USDT
-  // pools and every v4 pool, 23 Dec).
+  // pools and every v4 pool).
   const poolResults = hydratedPools.map((pool) => ({
     id: `pool-${pool.id}`,
     tab: "pools" as const,
@@ -180,7 +180,7 @@ function getSearchResults(
   }))
 
   // One row per asset as it reads: each Spoke lists USDC as its own asset with the same name, figures and rate, and
-  // search showed seven identical USDC rows (Sepolia run, 20 Dec 2026).
+  // search showed seven identical USDC rows.
   // Its Spoke's name goes on each row: one asset is borrowed from many Spokes, and "gho" listed twelve rows that
   // differed only in their figures. The name is the asset's own label, else that of a pool on the same Spoke.
   const venueBySpoke = new Map(
@@ -225,7 +225,7 @@ function getSearchResults(
     tab: "loops" as const,
     title: market.pairLabel,
     // The leverage the Loop list and the market page show beside this Net APY (`loopQuotedLeverage`), never the public
-    // cap: search read "Max 10.00×" beside the list's 5.50× (B4, 23 Dec).
+    // cap: search read "Max 10.00×" beside the list's 5.50× (B4).
     subtitle: [`${t("Debt")} ${market.debt.symbol}`, `${t("Leverage")} ${formatMultiple(loopQuotedLeverage(market))}`].join(
       " / ",
     ),
@@ -242,8 +242,7 @@ function getSearchResults(
 /**
  * The borrow rows search lists: every row of Borrow → Borrowable, one per asset per Spoke (its Spoke's name is on the
  * row). Nothing is left out: a filter that hid the Solana Spokes, and a key built from the row's figures, listed 12 of
- * Sandbox's 17 GHO rows (Meteora DAMM V2, Meteora DLMM, Orca Stablecoins, PumpSwap and Raydium Concentrated missing,
- * 23 Dec). Only a repeat of the same asset id is dropped.
+ * Sandbox's 17 GHO rows (Meteora DAMM V2, Meteora DLMM, Orca Stablecoins, PumpSwap and Raydium Concentrated missing). Only a repeat of the same asset id is dropped.
  */
 export function searchBorrowAssets(assets: readonly BorrowableAsset[]): BorrowableAsset[] {
   const seen = new Set<string>()
@@ -599,7 +598,7 @@ export function SearchCommand({
   }, [activeIndex])
 
   // The highlighted result is fetched ahead, so Enter or a press opens it at once: a page not yet loaded left the
-  // palette closed on the old page while the new one loaded (Enter on "umbrella", 23 Dec).
+  // palette closed on the old page while the new one loaded (Enter on "umbrella").
   const activeHref = open ? flatResults[activeIndex]?.href : undefined
   useEffect(() => {
     if (activeHref) router.prefetch(activeHref, { kind: "full" })

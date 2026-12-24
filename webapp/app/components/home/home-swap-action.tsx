@@ -677,7 +677,7 @@ export function HomeSwapAction() {
           {restriction ? (
             // An amount the button refuses ("Insufficient ETH") sends nothing, so it charges nothing: the resting $0.00
             // fee, as on /swap and a refused Earn or Borrow amount, never the refused amount's fee once its quote lands
-            // (QA, 23 Dec, Trade: "Insufficient ETH · 1 ETH = 4.44 AAPL · Avana fee $15.25").
+            // (Trade: "Insufficient ETH · 1 ETH = 4.44 AAPL · Avana fee $15.25").
             <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
               <ActionCostLine conversion={fallbackConversion} fee={exact(0)} cost={gasCostLabel} />
             </div>

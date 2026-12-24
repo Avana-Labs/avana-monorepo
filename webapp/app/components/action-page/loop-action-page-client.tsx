@@ -135,7 +135,7 @@ export function loopReviewLeadRows(quote: LoopTransactionPreview, market: LoopMa
   )
   const debtTokens = (usd: number) => {
     const amount = loopDebtTokenAmount(usd, market.debt.priceUsd, market.debt.symbol)
-    // 2 decimals as every token amount ("5,000.00 GHO", 23 Dec): the field's own grouping read "5,000" beside "6,666.67".
+    // 2 decimals as every token amount ("5,000.00 GHO"): the field's own grouping read "5,000" beside "6,666.67".
     return amount == null ? null : formatActionAmount(Number(amount), market.debt.symbol)
   }
   const debtLabel = (usd: number) => debtTokens(usd) ?? formatActionUsd(usd, { exact: true })
@@ -148,7 +148,7 @@ export function loopReviewLeadRows(quote: LoopTransactionPreview, market: LoopMa
     quote.allowed && Number.isFinite(quote.after.leverage) && quote.after.leverage >= 1
       ? quote.after.leverage
       : (quote.intent.targetLeverage ?? 1)
-  // Every row reads before → after, as the collateral does (pro.aave.com's position preview, 17 Dec); a figure the loop
+  // Every row reads before → after, as the collateral does (pro.aave.com's position preview); a figure the loop
   // leaves as it was reads once (MetricValue).
   const debtAfter = debtWithUsd(debtUsd)
   const debtBefore = debtLabel(quote.before.debtValueUsd) === debtLabel(debtUsd) ? debtAfter : debtLabel(quote.before.debtValueUsd)
@@ -318,7 +318,7 @@ export function LoopActionPageClient({
   // the loop is rebuilt at the ruler's leverage on its equity plus that (SQ4: the field was read-only, so a loop could
   // not be added to).
   const adding = Boolean(sandbox && kind === "loop" && market && realPosition && !openingNew)
-  // A frozen band takes no new loop or added leverage (Sepolia, 22 Dec): the button says so; Deleverage and Close work.
+  // A frozen band takes no new loop or added leverage: the button says so; Deleverage and Close work.
   const { reason: frozenReason, pending: frozenPending } = useFrozenMarket(
     "loop",
     kind,
@@ -551,7 +551,7 @@ export function LoopActionPageClient({
     }
     const mapped = mapQuote(shown, target)
     if (!mapped) return mapped
-    // Deleverage and Close reviews lead with the same before → after rows as Loop (coordinator, 17 Dec).
+    // Deleverage and Close reviews lead with the same before → after rows as Loop (coordinator).
     if (kind !== "loop") return { ...mapped, leadRows: loopReviewLeadRows(shown, market) }
     // A loop on a held Sandbox position leads with what it adds (the quote's own top-up), else the collateral it leaves.
     // On chain the loop of a pledged position also leads with the debt it adds, not the collateral (Sepolia run).
@@ -589,7 +589,7 @@ export function LoopActionPageClient({
   const reducing = kind === "loop" && requested?.actionType === "deleverage"
   // An open position's ruler changes its leverage: the button says which way in two words, no figure or pair (#77).
   // A Sandbox loop on an open position with no amount added is a leverage change too: it read "Loop $1,300.38", the
-  // position's whole collateral (17 Dec run).
+  // position's whole collateral.
   const leverageChange = kind === "loop" && position != null && !openingNew && (!adding || addUsd == null)
   // An LP with no debt yet is a first loop, not an increase of one (S7-22).
   const firstLoop = leverageChange && !((position?.debtValueUsd ?? 0) > 0)
@@ -630,7 +630,7 @@ export function LoopActionPageClient({
           setPriceAck(false)
         })
         // A failed re-quote keeps the last review on screen (its key no longer matches, so Review stays disabled):
-        // a session refresh must never blank the review block (owner, 22 Dec).
+        // a session refresh must never blank the review block.
         .catch(() => undefined)
     }, QUOTE_DEBOUNCE_MS)
     return () => {
@@ -771,7 +771,7 @@ export function LoopActionPageClient({
                   : formatActionUsd(debtMovedUsd),
                 rateLabel: t("Borrow APY"),
                 // The base rate, the risk premium on its own green row under it, as the review and every Borrow
-                // receipt show them; never the two merged into one figure (Sandbox run 23 Dec, item 29).
+                // receipt show them; never the two merged into one figure.
                 rateValue: formatActionPercent(loopBaseBorrowApy(quote.rates.borrowApy, market.debt.riskPremiumBps) * 100),
               }
             : reviewedUi,
@@ -851,7 +851,7 @@ export function LoopActionPageClient({
       setHasUserInput(true)
       setRepayInput(value)
       // More than is owed keeps what was typed and the button says "Exceeds debt": it was changed to the whole debt
-      // without a word (23 Dec review, 20,000 over a 10,025.79 debt).
+      // without a word (20,000 over a 10,025.79 debt).
       if (parsed != null && parsed > debtInRepayUnit + 1e-9) {
         setLeverage("")
         return
@@ -994,7 +994,7 @@ export function LoopActionPageClient({
 
   const step = useActionStep()
   // The wallet's unpledged LP, by Borrow market: a Loop acts on pledged LP only, so LP the wallet holds in one of this
-  // pool's bands is pledged first, instead of the card saying the wallet has none (empty-states capture, 2 Dec 2026).
+  // pool's bands is pledged first, instead of the card saying the wallet has none (empty-states capture).
   const walletLpByMarket = useBorrowSessionContextOptional()?.state.accounts[walletId]?.walletLpBalancesUsd6
   // The wallet's LP NFTs as the chain read finds them (Uniswap v4 included), for a page where the Borrow session has
   // not read them yet: the Loop then still sees LP the Borrow picker lists (#30).
@@ -1041,7 +1041,7 @@ export function LoopActionPageClient({
     })
   }, [adding, detailPath, effectiveLeverageMax, leverageMin, leverageStep, neutralShape, showRuler])
   // Every hook is above this line: the loading view below returns early, and a hook after it ran on some renders
-  // only (React #310 on the Loop page, 17 Dec).
+  // only (React #310 on the Loop page).
   // The testnet's Get LP: a funded wallet with no LP in this pool gets one from the faucet, then pledges and loops it in
   // one batch, instead of a "No {pair} LP" dead end (every Loop row must open).
   const networkMode = useNetworkMode()
@@ -1140,8 +1140,7 @@ export function LoopActionPageClient({
         kind === "loop" && quote?.allowed && quoteCurrent && Number.isFinite(quote.after.leverage)
           ? openingNew && position && position.collateralValueUsd > 0
             ? // A new loop states the slider's leverage, the one figure the slider and the summary read: the card's
-              // own (amount + debt) ÷ amount, rounded down, read 2.54× under a 2.55× slider and 3.68× at a 3.70× max
-              // (22 Dec QA). Without a slider value, the figures' own, rounded down.
+              // own (amount + debt) ÷ amount, rounded down, read 2.54× under a 2.55× slider and 3.68× at a 3.70× max. Without a slider value, the figures' own, rounded down.
               (parsePositiveActionAmount(leverage) ??
               floorToCents(1 + quote.after.debtValueUsd / position.collateralValueUsd))
             : quote.after.leverage
@@ -1325,7 +1324,7 @@ export function LoopActionPageClient({
           amountLabel={previewUi.amountTitle ?? "Collateral"}
           hideHeader
           // One Debt row: the lead row reads the debt in its token and in dollars, so the older dollar-only debt
-          // row and the second leverage and net equity rows are left out of the review (the same fact twice, 17 Dec).
+          // row and the second leverage and net equity rows are left out of the review (the same fact twice).
           preview={
             previewUi.leadRows
               ? { ...previewUi, metrics: previewUi.metrics.filter((row) => !LEAD_ROW_RESTATED_METRICS.has(row.id)) }
@@ -1361,8 +1360,7 @@ export function LoopActionPageClient({
           success={successUi}
           closeHref={closeHref}
           networkCost={LOOP_NETWORK_COST[kind]}
-          // In a market page's sidebar the close link is the page itself, so "Done" did nothing: back to the form
-          // (Sandbox run 23 Dec, item 21).
+          // In a market page's sidebar the close link is the page itself, so "Done" did nothing: back to the form.
           onSecondary={
             sidebar
               ? () => {

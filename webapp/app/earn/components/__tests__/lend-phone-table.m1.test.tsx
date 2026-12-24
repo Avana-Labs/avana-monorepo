@@ -44,9 +44,9 @@ function renderTable(connected = true) {
   return { ...view, table }
 }
 
-// M1 (3 Dec 2026): on a phone the table cut its third column mid-number ("71.45M") under scroll arrows.
+// M1: on a phone the table cut its third column mid-number ("71.45M") under scroll arrows.
 describe("Lend table on phones", () => {
-  // C42 (7 Dec 2026): a phone row is # · asset · one figure its header's menu picks, APY first (SM-16).
+  // C42: a phone row is # · asset · one figure its header's menu picks, APY first (SM-16).
   it("shows one phone figure a header menu picks, APY first", () => {
     const { table } = renderTable()
     const cells = [...table.querySelectorAll("tbody tr:first-child td")]

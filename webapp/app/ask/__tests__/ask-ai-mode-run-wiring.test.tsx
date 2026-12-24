@@ -57,7 +57,7 @@ function seedModeRunMessage() {
   partsMock.mockReturnValue([{ messageId: "a1", parts: { modeRun: run } }])
 }
 
-// The chat this tab had open: /ask itself lands on a new chat (23 Dec deep dive), so these tests reopen it.
+// The chat this tab had open: /ask itself lands on a new chat, so these tests reopen it.
 beforeEach(() => window.sessionStorage.setItem("avana.ask-ai.active-thread", "thread-test"))
 beforeEach(() => {
   delete process.env.NEXT_PUBLIC_ASK_AI_MODE_RUNS

@@ -65,7 +65,7 @@ export const LOOP_STEP_KINDS: ReadonlySet<string> = new Set([
   "AaveAdapter.Borrowed",
   "AaveAdapter.Repaid",
   "AaveAdapter.Pledged",
-  // The LP a loop adds and an unwind removes on the way: a Close also read "Remove USDC/USDe LP" (S7-77, 21 Dec).
+  // The LP a loop adds and an unwind removes on the way: a Close also read "Remove USDC/USDe LP" (S7-77).
   "AaveAdapter.LiquidityAdded",
   "AaveAdapter.Withdrawn",
 ]);

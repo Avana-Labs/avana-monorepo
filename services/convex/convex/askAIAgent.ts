@@ -237,13 +237,13 @@ export type PrefetchedTurnData = {
   extraResults?: Array<{ kind: (typeof FINANCIAL_TOOL_KINDS)[FinancialToolName]; payload: unknown }>
 }
 
-/** Said with every answer that does show one: "I don't have a new Loop card" stood above a live card (24 Dec). */
+/** Said with every answer that does show one: "I don't have a new Loop card" stood above a live card. */
 export const CARD_SHOWN_NOTE =
   "This answer's action card is on screen right below it. Never say there is no card, that you have no card or cannot make one, or that they should do it on a page instead. It has not run: never say anything was added, sent or changed yet."
 
 /**
  * Said with every answer that shows no action card. Replies said "ready in the action card below" when no card was
- * there (a Loop and a Borrow request, 22 Dec live Sandbox), copying earlier answers in the chat that had one.
+ * there (a Loop and a Borrow request), copying earlier answers in the chat that had one.
  */
 export const NO_CARD_NOTE =
   "No action card is shown with this answer. Never say there is a card, a button or a form below, and never say an action is ready to confirm."
@@ -255,7 +255,7 @@ const ENGLISH_SHARED = new Set("ok okay do in on at a an i me it's no not go so 
 export const CHECKIN_NOTE =
   "This turn is about check-ins, and you can set them from here with create_checkin. When its result says ok, the check-in is set: confirm it in one sentence. When it says alreadySet, say it is already set. Never say that you can't set an alert, unless the tool's result refuses it, and then give its reason. Set each one once."
 
-/** An English question after a Spanish one was answered in Spanish (24 Dec live check): earlier replies set no language. */
+/** An English question after a Spanish one was answered in Spanish: earlier replies set no language. */
 export function isEnglishMessage(message: string): boolean {
   if (isNonEnglishPrompt(message)) return false
   const words = message.toLowerCase().match(/[a-z][a-z0-9'’.]*/g)?.map((word) => word.replace(/\.$/, "")) ?? []
@@ -344,7 +344,7 @@ export function isLoadingRead(payload: unknown): payload is { loading: true; not
 
 /**
  * The turn's read while the asker's positions are still loading: no card and no figure, only that they are loading
- * (23 Dec review: an answer 4 s after the page opened gave a part of the positions as the whole).
+ * (an answer 4 s after the page opened gave a part of the positions as the whole).
  */
 export function loadingPrefetchedData(prefetched: PrefetchedTurnData | undefined): PrefetchedTurnData | undefined {
   if (!prefetched) return prefetched
@@ -371,14 +371,14 @@ export function answersWithoutCard(prefetched: Pick<PrefetchedTurnData, "financi
 /**
  * A Sandbox turn answered from the market search (a pool question, an Aave rate question): its rows are reference data
  * and the chain's markets, not the Sandbox's. "Best Uniswap ETH/USDC pools" said "Avana has no matching ETH/USDC pool on
- * this network" while the Sandbox lists WETH / USDC markets on four venues (22 Dec localhost).
+ * this network" while the Sandbox lists WETH / USDC markets on four venues.
  */
 export const SANDBOX_REFERENCE_NOTE =
   "The user is in Sandbox. These rows are reference data from other protocols, not the Sandbox's own markets, which this data does not list: never say Avana or the Sandbox has no such market or pool. Name each row's protocol and network when the data gives them. The Sandbox's Borrow, Earn and Loop pages list its own markets."
 
 /**
  * How a market answer quotes Avana's rates, on Sandbox and on a chain alike: each figure and unit as its page shows it.
- * Sepolia's Spokes were quoted as "4.90% APR" while Borrow showed 5.02% APY with a green "+X%" (23 Dec deep dive).
+ * Sepolia's Spokes were quoted as "4.90% APR" while Borrow showed 5.02% APY with a green "+X%".
  */
 export const MARKET_RATES_NOTE =
   "Quote every rate exactly as given, with two decimals and the unit named here. Borrow rows are one Spoke each: name the Spoke, give its borrowApyPct as the borrow APY (never an APY) and, when riskPremiumPct is there, the risk premium beside it (\"5.02% APY + 0.51% risk premium\"); riskPremiumMinPct and riskPremiumMaxPct are the premium's range when it depends on the collateral pledged (\"5.02% APY plus a risk premium of 0.51% to 2.54%, depending on the collateral\"); borrowedUsd is how much is borrowed and drawCapUsd its draw cap (say \"draw cap\"). For the cheapest place to borrow, give the row with the lowest borrow APY. Earn rows give supplyApyPct as the deposit APY (say \"deposit APY\", never \"supply APY\"), with riskPremiumPct, when there, as the risk premium added on top of it (\"2.37% deposit APY plus a +0.55% risk premium\"). Always open the reply with at least one sentence that answers the question, even when a card or table is shown. Loop rows give netApyPct, the Net APY at targetLeverage (state both, as \"83.10% at 2.55×\"), and borrowApyPct, the base borrow APY, with riskPremiumPct as the risk premium beside it: call it the borrow APY, never an APY. A collateral row (an LP market, or a Borrow row with a collateral field) is borrowing against that LP: maxLtvPct is its Max LTV, liquidationThresholdPct its liquidation threshold, lpFeeApyPct the LP's fee APY, and each borrowRates entry (or the row itself) is what borrowing that asset against it costs, borrowApyPct with riskPremiumPct beside it. Never say a premium or rate is missing when its field is there."
@@ -486,7 +486,7 @@ export function compactPortfolioContext(payload: unknown) {
   if (!payload || typeof payload !== "object") return payload
   const record = payload as Record<string, unknown>
   // The answer is written with the tools off, so the ids a card opens on are left out, and each amount is the one the
-  // pages show (18,764.77 GHO, never 18,764.766: 23 Dec review).
+  // pages show (18,764.77 GHO, never 18,764.766).
   const withoutIds = (rows: unknown) =>
     Array.isArray(rows)
       ? rows.slice(0, 30).map((row) => {
@@ -506,7 +506,7 @@ export function compactPortfolioContext(payload: unknown) {
   const compactRows = (rows: unknown) =>
     (withoutIds(rows) ?? []).map((row) => {
       if (!row || typeof row !== "object") return row
-      // The rate stays: "my Earn deposits with APY" on Sepolia had no APY to give (23 Dec QA).
+      // The rate stays: "my Earn deposits with APY" on Sepolia had no APY to give.
       // The base APY with its green "+X%" premium, as the Portfolio shows them (lib/askAI/sandboxSnapshot.ts earnRate).
       const { symbol, amount, owed, valueUsd, state, apyPct, aprPct, borrowApyPct, riskPremiumPct, venue } = row as Record<string, unknown>
       return { symbol, amount, owed, valueUsd, state, apyPct, aprPct, borrowApyPct, riskPremiumPct, venue }
@@ -566,7 +566,7 @@ export function prefetchedInstructions(data: PrefetchedTurnData) {
     data.financialKind === "borrow_capacity"
       ? "For Borrow capacity, availableBorrowCapacityUsd is the amount available to borrow now, borrowCapacityUsd is the total Borrow-product limit, and totalBorrowedUsd is Borrow-product debt only. Do not recompute these values."
       : ""
-  // Borrow and Loop apart, as the Portfolio shows them (23 Dec deep dive: the loops' collateral was called Borrow collateral).
+  // Borrow and Loop apart, as the Portfolio shows them (the loops' collateral was called Borrow collateral).
   const productGuidance = JSON.stringify(data.modelContext ?? null).includes("borrowCollateralUsd")
     ? "Borrow and Loop are separate products, as the Portfolio shows them. Borrow collateral is borrowCollateralUsd (the pledged LPs) and Borrow debt borrowDebtUsd; a loop's value is its equity (loopNetValueUsd or loopEquityUsd: collateral less debt). collateralValueUsd counts every loan's collateral, Borrow and Loop together: never call it Borrow collateral. The product totals add up to netValueUsd."
     : ""
@@ -794,7 +794,7 @@ const turnRun = {
     // SERVER-SIDE from the prompt, never a client arg, so a simple price question cannot be
     // coerced into loading every tool.
     // The wallet's own choices then pin the tier or drop the Aave tools; they never add tools.
-    // "The EURC one" right after a card asked "which one?": the same request, on the position they picked (23 Dec).
+    // "The EURC one" right after a card asked "which one?": the same request, on the position they picked.
     let pickedAsk: ActionAsk | null = null
     let pickedFrom: string | null = null
     // A quote-reply's own words ("> …" lines first): the request patterns read a request from its first word.
@@ -850,7 +850,7 @@ const turnRun = {
         pickedFrom = askInWords(found)
       }
     }
-    // "And for GHO?" after a rate question: the same question about that token ("I don't have the borrow rate", 24 Dec).
+    // "And for GHO?" after a rate question: the same question about that token ("I don't have the borrow rate").
     let followUpOf: string | null = null
     const followUp = /^(?:and|what about|how about|et|y|und|e|en|а|ve|dan|و|और|那)?\s*(?:for|about|with|pour|para|für|voor|для|untuk|का|呢)?\s*(?:the\s+)?([a-z][a-z0-9.]{2,9})\s*(?:呢|은|는|は|için|का)?\s*[?？؟]+$/iu.exec(ownWords.trim())
     if (!pickedAsk && followUp && ASK_AI_PRICE_SYMBOLS.has(followUp[1]!.toLowerCase())) {
@@ -877,7 +877,7 @@ const turnRun = {
         })
     }
     // Signs of life while the turn reads and streams: the watchdog (askAI.timeoutRunningTurn) fails a turn only after
-    // 90 s without one. A long answer still streaming at 90 s from its claim was failed mid-word (23 Dec).
+    // 90 s without one. A long answer still streaming at 90 s from its claim was failed mid-word.
     // The answer never waits for one: it is sent beside the stream, one at a time, and `progressSent` settles before the
     // action ends (a failed one is dropped, the next follows within 15 s).
     let lastProgressAt = Date.now()
@@ -949,8 +949,7 @@ const turnRun = {
       PROTOCOL_EXPLAIN_PATTERN.test(turn.prompt) && !route.tools.some((tool) => ACTION_TOOL_NAMES.has(tool))
         ? searchAvanaKnowledge(turn.prompt, 3)
         : undefined
-    // Every turn's whole position snapshot, read beside the turn's own data whatever its route or language (24 Dec QA:
-    // "Analyze my positions" said "Earn: No positions returned" beside 9 deposits; two-part questions lost the health
+    // Every turn's whole position snapshot, read beside the turn's own data whatever its route or language ("Analyze my positions" said "Earn: No positions returned" beside 9 deposits; two-part questions lost the health
     // factor). A failed read leaves the turn as it was.
     const standing = ctx.runQuery(internal.askAITools.standingContextForTurn, { turnId: turn.turnId }).catch(() => null)
     // The question as it was routed (common typos fixed), so a card is found for the request the route saw.
@@ -1174,7 +1173,7 @@ const turnRun = {
             ].join(" "),
           }
         } else if (answer?.kind === "card") {
-          // An LP is pledged whole, and its pledge pays the Avana fee on the LP's value (QA: a $7,351 LP, $7.45 fee).
+          // An LP is pledged whole, and its pledge pays the Avana fee on the LP's value (a $7,351 LP, $7.45 fee).
           // The prices, so a borrow of a token that is no dollar stablecoin has its fee in dollars too.
           const targets = await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId })
           const facts = actionCardFacts(answer.proposal, targets.snapshot, await feeRules(), { pair: answer.lp.pair, valueUsd: answer.lp.valueUsd })
@@ -1274,7 +1273,7 @@ const turnRun = {
         // "Borrow 100 USDC", "repay all my GHO", "close my loop": the card is found from the asker's positions, so it
         // opens on a real market in one model call. With no positions to look in, the model reads and proposes.
         const needsPositions = !(actionAsk.type === "swap" || (actionAsk.product === "lend" && actionAsk.kind === "deposit") || (actionAsk.product === "umbrella" && actionAsk.kind === "stake"))
-        // An amount is checked against the wallet before the reply says a yes runs it ("Insufficient GHO", QA).
+        // An amount is checked against the wallet before the reply says a yes runs it ("Insufficient GHO").
         const targets =
           needsPositions || actionAsk.share || ("amount" in actionAsk && actionAsk.amount)
             ? await ctx.runQuery(internal.askAITools.actionTargetsForTurn, { turnId: turn.turnId })
@@ -1337,7 +1336,7 @@ const turnRun = {
       } else if (route.tools.includes("read_activity")) {
         const payload = await ctx.runQuery(internal.askAITools.activityForTurn, { turnId: turn.turnId, limit: 10 })
         // "How much GHO have I deposited in Earn, and what were my last 3 activities?": the holdings ride along, so the
-        // answer gives both (QA: "I can't see your Earn balance", beside a Deposit card).
+        // answer gives both ("I can't see your Earn balance", beside a Deposit card).
         const holdings = asksHoldingsToo(turn.prompt) ? await ctx.runQuery(internal.askAITools.portfolioForTurn, { turnId: turn.turnId }) : null
         prefetched =
           holdings && !holdings.walletRequired
@@ -1472,7 +1471,7 @@ const turnRun = {
         }
       }
       // A request to act inside a question that asks something else too keeps its card: "…Then deposit 100 USDC into
-      // Earn for me" beside an Aave question got "I can't prepare it from here" and no card (23 Dec review).
+      // Earn for me" beside an Aave question got "I can't prepare it from here" and no card.
       let mixedCard: { kind: "action" | "swap"; payload: unknown } | undefined
       let mixedNote: string | undefined
       // (A turn whose model still holds propose_action proposes it itself.)
@@ -1494,7 +1493,7 @@ const turnRun = {
         }
       }
       // A question in another language reads the asker's positions whatever its words: the routing words are not every
-      // language's ("Quel taux je paie sur mes emprunts" was told "Je n'ai pas accès à vos emprunts", 23 Dec review).
+      // language's ("Quel taux je paie sur mes emprunts" was told "Je n'ai pas accès à vos emprunts").
       if (isNonEnglishPrompt(turn.prompt) && !readsPositions(prefetched)) {
         const portfolio = await ctx.runQuery(internal.askAITools.portfolioForTurn, { turnId: turn.turnId })
         const usable = !portfolio.walletRequired && !portfolio.unavailable && !(portfolio as { empty?: unknown }).empty
@@ -1512,7 +1511,7 @@ const turnRun = {
       prefetched = loadingPrefetchedData(prefetched)
       const standingRead = await standing
       // The notes above the chat lost to the chat itself: "nope" to a card was answered about the question before it,
-      // and "I can't prepare a new Loop card" stood over the card (24 Dec). What the turn is about goes with the question.
+      // and "I can't prepare a new Loop card" stood over the card. What the turn is about goes with the question.
       const cardShown = Boolean(prefetched?.payload) && (prefetched?.financialKind === "action" || prefetched?.financialKind === "swap")
       const promptNote = [
         answersCard && lastCard ? `(This answers the action card "${cardAsRun(lastCard)}", nothing else in this chat. ${prefetched?.guidance ?? ""})` : "",
@@ -1529,7 +1528,7 @@ const turnRun = {
           ...attachmentNotes(turn.attachments),
           mixedNote,
           // A turn that opens a new card is about that card alone: beside this list the reply described an older one
-          // ("still set to 15 USDC" over a 1,500 USDC card, 24 Dec recheck).
+          // ("still set to 15 USDC" over a 1,500 USDC card).
           !answersCard && (prefetched?.financialKind === "action" || prefetched?.financialKind === "swap") ? undefined : cardOutcomesNote(recentCards),
           userTimeNote(turn.timeZone, Date.now()),
           // A check-in is set, not proposed: beside "never say it is ready" the reply denied the alert it had just set.
@@ -1787,7 +1786,7 @@ const turnRun = {
       // The message the answer is in: the streamed one, or the one written below when the stream wrote no prose.
       let answerMessageId = assistantMessage._id
       if (!answer.trim()) {
-        // A turn never ends with no prose (23 Dec review: tool steps and nothing under them). The answer is written
+        // A turn never ends with no prose (tool steps and nothing under them). The answer is written
         // once more from what the turn read, with the tools off; still nothing, and the turn fails (and is refunded).
         const reads = steps.flatMap((step) => step.toolResults.map((toolResult) => ({ tool: toolResult.toolName, output: toolResult.output })))
         markProgress(true)

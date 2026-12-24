@@ -58,14 +58,14 @@ export function formatCompactCurrency(usd: number, ctx: CurrencyContext): string
   const value = convertFromUsd(usd, ctx)
   const abs = Math.abs(value)
   const sign = value < 0 ? "-" : ""
-  // Two decimals, as compact token amounts ("68.06M GHO / $68.06M", never "$68.1M" beside it; 23 Dec review).
+  // Two decimals, as compact token amounts ("68.06M GHO / $68.06M", never "$68.1M" beside it).
   const mantissa = (n: number) => formatNumber(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   const unit = getCompactNumbers() ? compactUnit(abs, 2) : null
   if (unit) return `${sign}${ctx.symbol}${mantissa(abs / unit.divisor)}${unit.suffix}`
   // An amount that is not shortened always shows cents for decimal currencies ("$910.34", "$1,234,567.00"; JPY/KRW/etc.
   // drop them), the same rule as formatCompactUsd/formatUsdExact.
   const decimals = ZERO_DECIMAL_CURRENCIES.has(ctx.currency) ? 0 : 2
-  // Zero reads "$0.00" like every other dollar amount, never a bare "$0" (22 Dec review).
+  // Zero reads "$0.00" like every other dollar amount, never a bare "$0".
   if (Number(abs.toFixed(decimals)) === 0) return `${ctx.symbol}${formatNumber(0, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`
   return `${sign}${ctx.symbol}${formatNumber(abs, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`
 }
@@ -88,13 +88,13 @@ export function formatTokenQuantity(value: number, symbol: string): string {
 
 /**
  * A short token quantity for a narrow column: two decimals as every token amount, compact from 1,000 ("25.00K USDC",
- * "5.20K EURC", "1.24 WETH"; 22 Dec review: "5.199K EURC" and "0.1182 WBTC").
+ * "5.20K EURC", "1.24 WETH"; it showed "5.199K EURC" and "0.1182 WBTC").
  */
 export function formatTokenQuantityShort(value: number, symbol: string): string {
   if (!Number.isFinite(value)) return `— ${symbol}`
   const twoDp = (n: number) => formatNumber(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   if (value > 0 && value < 0.005) return `<${twoDp(0.01)} ${symbol}`
-  // The app's own K/M/B, never Intl's "5,198 k" beside "71,45K" (run 7, French): only the digits follow the locale.
+  // The app's own K/M/B, never Intl's "5,198 k" beside "71,45K" (French): only the digits follow the locale.
   const unit = compactUnit(Math.abs(value), 2)
   if (unit) return `${twoDp(value / unit.divisor)}${unit.suffix} ${symbol}`
   return `${twoDp(value)} ${symbol}`
@@ -149,7 +149,7 @@ export function formatFixedCurrency(usd: number, ctx: CurrencyContext, fractionD
  * would read "$13,343.63"). Large prices keep two decimals (unchanged for blue-chips), mid prices
  * show up to four, and sub-$1 prices up to six — capped so nothing runs long, and never fewer than
  * two. Yen, won and the other currencies without cents keep a price's decimals too, as the chart does: an amount in
- * them has none, but a ¥0.42 token read "¥0" and USDC a flat "¥151" (24 Dec).
+ * them has none, but a ¥0.42 token read "¥0" and USDC a flat "¥151".
  */
 export function formatPriceCurrency(usd: number, ctx: CurrencyContext): string {
   if (!Number.isFinite(usd)) return "—"

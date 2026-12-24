@@ -30,7 +30,7 @@ function frame(root: Element) {
   return { root: root.className, header: root.querySelector("header"), main: root.querySelector("main")!.className }
 }
 
-// T1 (3 Dec 2026): the /ask loading route is the page's frame before its data. Its body sat 24px taller than the page's
+// T1: the /ask loading route is the page's frame before its data. Its body sat 24px taller than the page's
 // on desktop (it subtracted the phones' 56px header, not the site header's 80px), so the centered greeting and composer
 // dropped 12px when the page replaced it.
 describe("Ask AI loading frame", () => {

@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils"
 
 /**
  * The card's numbers: the GHO market's own live ones on every network, so its APY is the one the Earn table and the
- * Deposit page show (B3, 8 Dec 2026: the card read a fixed 5.80% on Sepolia while the deposit read 0.00%).
+ * Deposit page show (B3: the card read a fixed 5.80% on Sepolia while the deposit read 0.00%).
  */
 export function ghoSavingsShown(gho: LendFeaturedGho, _mode?: NetworkModeId | null): LendFeaturedGho {
   return gho
@@ -34,7 +34,7 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
   const priceFor = useCanonicalPriceFor()
   if (!gho) return null
   const shown = ghoSavingsShown(gho)
-  // Valued as the Earn table's GHO row is, so the card and the row show one figure (items 23 and 25, 23 Dec).
+  // Valued as the Earn table's GHO row is, so the card and the row show one figure.
   const supplied =
     shown.suppliedTokens !== undefined && shown.unitPriceUsd !== undefined
       ? shownSuppliedUsd(
@@ -104,7 +104,7 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
             </div>
           </dl>
         </div>
-        {/* The primary CTA in brand cyan with white text, as every other primary button (22 Dec QA: it was GHO green).
+        {/* The primary CTA in brand cyan with white text, as every other primary button (it was GHO green).
             Below lg it is the pinned bottom bar's (the phone rule: no buttons in cards). */}
         <Link
           href={depositHref}

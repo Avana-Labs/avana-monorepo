@@ -9,7 +9,7 @@ import { pageMarketsAnswer } from "@/convex/lib/askAI/sandboxSnapshot"
 import { chainMarketRows } from "../sandbox-market-rows"
 
 /**
- * Ask AI quotes a chain's markets as its pages show them (23 Dec deep dive: a Sepolia answer said "4.90% APR" where
+ * Ask AI quotes a chain's markets as its pages show them (a Sepolia answer said "4.90% APR" where
  * Borrow showed an APY with a green "+X%"). Two paths, both checked against the Borrow list's own selector:
  * - the tab sends its pages' rows (`chainMarketRows`), test-network figures included;
  * - the backend's own rows (`withPageRates`, services/convex) for a tab that sent none.
@@ -114,7 +114,7 @@ describe("the market rows a Sepolia tab sends Ask AI", () => {
 
     const earn = rows.find((row) => row.kind === "earn")!
     const page = lendMarketFromSnapshot(lendRow(SEPOLIA, "USDT") as never, 0, 0)
-    // The Earn headline: the base Deposit APY, the premium on top (owner, 23 Dec).
+    // The Earn headline: the base Deposit APY, the premium on top.
     expect(earn.supplyApyPct).toBe(earnMarketApyFigures(page).baseApyPct)
     expect(earn.utilizationPct).toBeCloseTo(page.utilization * 100, 10)
   })

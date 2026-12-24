@@ -334,7 +334,7 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
  * Utilization, xl the # column. A phone reaches Pledge on the market's page, which the row opens. From sm every figure
  * column is one width (`evenTableColumnLayout`, F17) and the pair takes the rest; the fee column reads "Fee APY" (its
  * 24h window is in the hero and the market's Key statistics), so its heading is as short as its neighbours'.
- * Its width is its heading's, not its figure's: "Gebühren-APY" broke onto two lines at 1440 (24 Dec).
+ * Its width is its heading's, not its figure's: "Gebühren-APY" broke onto two lines at 1440.
  */
 const COLLATERAL_LAYOUTS = fittedTableLayouts(
   {
@@ -539,7 +539,7 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
     ),
     spokes.length,
   )
-  // Phones: one Collateral / Borrowable switch for the page, over every Spoke (22 Dec review). Desktop: each Spoke has
+  // Phones: one Collateral / Borrowable switch for the page, over every Spoke. Desktop: each Spoke has
   // its own Collateral / Borrowable tabs on its bar, as before.
   // The tab lives in the address (?tab=borrowable), so back, forward and a reload keep it.
   const addressTab = useSyncExternalStore(onAddressChange, readAddressTab, () => "collateral" as SectionTabId)
@@ -648,7 +648,7 @@ function SpokeDesktopSection({
   // under it; then the next spoke's header takes over.
   const desktop = useSyncExternalStore(onViewportChange, readDesktop, () => true)
   // Until its own tabs are used, a Spoke opens on the address's tab (?tab=borrowable), as the phone switch does: on
-  // desktop every Spoke opened on Collateral, whatever the link said (24 Dec).
+  // desktop every Spoke opened on Collateral, whatever the link said.
   const [ownTab, setOwnTab] = useState<SectionTabId | null>(null)
   const shownTab = desktop ? (ownTab ?? activeTab) : activeTab
   return (

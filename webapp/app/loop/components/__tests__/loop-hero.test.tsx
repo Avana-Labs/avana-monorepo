@@ -13,7 +13,7 @@ afterEach(cleanup)
 
 const metrics = { totalLiquidityUsd: 12_400_000, marketCount: 18, averageMaxApy: 0.0842, averageMaxLeverage: 4.37 }
 
-// MB5 (4 Dec 2026): a phone saw only Total Deposits; Avg Net APY and Avg Leverage were desktop-only. Since 23 Dec the
+// MB5: a phone saw only Total Deposits; Avg Net APY and Avg Leverage were desktop-only. Since 23 Dec the
 // three figures sit on one line under one-word labels, centred in a grey card, as on Earn and Borrow, with no network tag.
 describe("the Loop hero on phones", () => {
   it("shows Deposits, Net APY and Leverage in one centred row below md", () => {

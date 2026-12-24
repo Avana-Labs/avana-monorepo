@@ -117,7 +117,7 @@ function formatReceiptDate(ms: number) {
 const TONES = {
   confirmed: {
     icon: CheckCircle2,
-    // Avana cyan with white text (B1l, 15 Dec Sepolia run): the pale green pill was unreadable.
+    // Avana cyan with white text (B1l): the pale green pill was unreadable.
     accent: "border-t-brand",
     pill: "border-brand bg-brand text-white",
     glyph: "bg-brand text-white",
@@ -202,7 +202,7 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
       ? [{ id: "value", label: "Value", value: exact(data.amountUsd) }]
       : []),
     ...(bought || positionRate ? [] : rate),
-    // The review's green "Risk premium +X%" beside its rate, the same on the receipt (Sandbox run 23 Dec, 18 and 29).
+    // The review's green "Risk premium +X%" beside its rate, the same on the receipt (18 and 29).
     ...(data.ratePremium
       ? [{ id: "risk-premium", label: "Risk premium", value: <span className="text-emerald-500">{data.ratePremium}</span> }]
       : []),

@@ -79,7 +79,7 @@ export function SpokeDistributionSection({
   const borrowers = useMemo(() => rows.filter((row) => row.kind !== "umbrella").sort((a, b) => b.owedUsd - a.owedUsd), [rows])
   const umbrella = rows.find((row) => row.kind === "umbrella" && (row.stakedUsd ?? 0) > 0)
   const borrowed = borrowers.reduce((sum, row) => sum + Math.max(0, row.owedUsd), 0)
-  // The sentence counts the Spokes that borrow: a listed Spoke with nothing owed is not "borrowed through" (23 Dec).
+  // The sentence counts the Spokes that borrow: a listed Spoke with nothing owed is not "borrowed through".
   const borrowing = borrowers.filter((row) => row.owedUsd > 0).length
   // Phones keep #, the Spoke and one figure its header's menu picks, as Earn's lists do (C41/C42).
   const [phoneFigure, setPhoneFigure] = useState<PhoneFigure>("borrowed")

@@ -30,7 +30,7 @@ export function riskLevelTextClass(level: RiskLevel): string {
 export function RiskLevelPill({ level, className, prefix, withDot = true, size = "sm" }: RiskLevelPillProps) {
   const { t } = useTranslation()
   const tone = TONE[level]
-  // "Low", "Moderate" in the viewer's language (23 Dec review: they stayed English).
+  // "Low", "Moderate" in the viewer's language (they stayed English).
   const label = t(riskLevelLabel(level))
   const sizeCls = size === "md" ? "h-6 text-[12px] px-2" : "h-5 text-[11px] px-1.5"
   return (

@@ -158,7 +158,7 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
     expect(screen.getByTestId("action-footer-primary")).toBeEnabled()
   })
 
-  // Ask AI's "Loop 500 USDC on USDC/USDT at 3x" opened on a held loop with Add collateral 0 and "Increase leverage" (QA).
+  // Ask AI's "Loop 500 USDC on USDC/USDT at 3x" opened on a held loop with Add collateral 0 and "Increase leverage".
   it("an amount in the link fills the field, so the card loops it in at the leverage asked", async () => {
     state.session = sessionWith([held])
     render(<LoopActionPageClient kind="loop" initialMarketId={market.id} initialAmount="500" initialLeverage="2" />)
@@ -169,7 +169,7 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
     expect(screen.getByTestId("action-footer-primary")).not.toHaveTextContent("Increase leverage")
   })
 
-  // The page's 3.14x (its Net APY's) and the slider's figure were both just "Leverage" (24 Dec).
+  // The page's 3.14x (its Net APY's) and the slider's figure were both just "Leverage".
   it("names the slider's figure as the visitor's own", () => {
     state.session = sessionWith([])
     render(<LoopActionPageClient kind="loop" initialMarketId={market.id} />)

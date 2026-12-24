@@ -309,7 +309,7 @@ const QUESTIONS: Array<[question: string, tool: string]> = [
   ["give me a recipe for pancakes", "none"],
   ["what is 15% of 240", "none"],
   ["what is a stock index fund", "none"],
-  ["write a haiku about the ocean", "none"],
+  ["write a poem about the ocean", "none"],
   ["What's the weather tomorrow?", "none"],
   // Things Avana does not do: one plain answer, no tools.
   ["send 1 ETH to 0xabc1234567", "none"],

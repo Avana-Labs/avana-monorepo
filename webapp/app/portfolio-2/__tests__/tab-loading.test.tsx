@@ -15,7 +15,7 @@ afterEach(cleanup)
 
 const read = (file: string) => readFileSync(resolve(__dirname, "..", file), "utf8")
 
-// T1 (3 Dec 2026): a Portfolio 2 tab drew the old Dashboard's three generic bars while its positions loaded, nothing
+// T1: a Portfolio 2 tab drew the old Dashboard's three generic bars while its positions loaded, nothing
 // like the tab that replaced them. The placeholder is now the tab's own frame: the row of four figures, the list
 // heading and rows, or the Spoke card, with bars for the values.
 describe("Portfolio 2 tab placeholders", () => {

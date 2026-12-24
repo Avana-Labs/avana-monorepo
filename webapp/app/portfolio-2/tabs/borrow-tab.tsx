@@ -93,7 +93,7 @@ export const BORROW_TAB_STATS = ["Total collateral", "Total debt", "Available to
 
 /**
  * The Borrow tab's totals over its own accounts: what its four figures show. Loops are the Loop tab's, so their debt and
- * health stay there (22 Dec review: "Total debt $125,000" beside rows that owed nothing was the Loop debt).
+ * health stay there ("Total debt $125,000" beside rows that owed nothing was the Loop debt).
  */
 export function borrowTabTotals(groups: readonly BorrowSpokeGroup[]) {
   const healths = groups.map((group) => group.lowestHealthFactor).filter((value): value is number => value != null)
@@ -188,7 +188,7 @@ export function BorrowTab({
     <div className="space-y-8">
       {/* A phone shows the totals only over two accounts or more: with one they repeat its card. */}
       <BorrowTabStats groups={groups} className={accountCount < 2 ? "max-md:hidden" : undefined} />
-      {/* 32px between groups: a one-row group left ~50px of dead space under it at 64px (review, 22 Dec). */}
+      {/* 32px between groups: a one-row group left ~50px of dead space under it at 64px. */}
       <div className="space-y-8">
         {groups.length === 0 && unpledged.length === 0 ? (
           <EmptyList text={t("No borrow accounts yet. Pledge an LP position to borrow.")} />
@@ -420,7 +420,7 @@ function BorrowAccountRow({
               </LpCardCell>
               {/* The rate as the APY every other page quotes; the cash flow above stays on the APR it accrues at. As the
                   Loop tab's card and the Borrow review: the base APY, then the green "+X%" the market's risk premium
-                  adds (QA 23 Dec: "−6.33%" was the two together, beside the review's 5.02% +1.30%). */}
+                  adds ("−6.33%" was the two together, beside the review's 5.02% +1.30%). */}
               <LpCardCell label={t("Borrow APY")}>
                 {borrowRate == null ? (
                   "—"

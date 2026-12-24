@@ -99,7 +99,7 @@ function refreshAfterFunding(wallet: string) {
 async function grantOutcome(response: Response, wallet: string, chains: readonly string[]): Promise<TestnetFunding> {
   if (response.status === 404) return { status: "unavailable", wallet }
   const body = (await response.json().catch(() => null)) as { failed?: unknown; steps?: unknown; failedStep?: unknown } | null
-  // A recorded grant whose LP or token line failed (a busy RPC, 8 Dec 2026) did not fund the wallet: Retry and "Get
+  // A recorded grant whose LP or token line failed (a busy RPC) did not fund the wallet: Retry and "Get
   // test funds" ask again, and the faucet re-runs those lines.
   if (response.ok) publishSteps(wallet, body?.steps)
   const missing = response.ok ? missingLines(body?.steps) : null
@@ -147,7 +147,7 @@ export function failedGrantLines(steps: unknown): string[] {
  * The faucet's own record of the wallet's grant (`GET /api/faucet/grant?chain=`): funded when every network the app
  * runs on is recorded, null otherwise or when it can't be asked. A grant takes about two minutes on the local stack, so
  * a page load or a dropped connection can lose its answer while the faucet still finishes it (the window's capture,
- * 2 Dec 2026: "Test funds could not be sent." on a funded wallet).
+ * "Test funds could not be sent." on a funded wallet).
  */
 async function recordedFunding(
   wallet: string,

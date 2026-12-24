@@ -28,7 +28,7 @@ const NOT_FIGURES = [
 ]
 
 /**
- * A figure written the French or German way, as answers in those languages are (live check 23 Dec: "214 974,92 ARB"
+ * A figure written the French or German way, as answers in those languages are ("214 974,92 ARB"
  * read as "214" and "974", both flagged): a space (or a narrow no-break space) or a dot between thousands, a comma
  * before the decimals ("13,69", "214 974,92", "214.974,92", "17,85 %", "145 330,46 $"). A comma before exactly three
  * digits stays English thousands ("1,979"); a dot alone stays an English decimal.
@@ -98,7 +98,7 @@ function factsOf(source: unknown, into: number[] = [], depth = 0): number[] {
   } else if (source && typeof source === "object" && depth < 12) {
     const values = Array.isArray(source) ? source : Object.values(source)
     for (const value of values) factsOf(value, into, depth + 1)
-    // A row's rate with its risk premium on top ("4.06% APY (+0.99%)" is 5.05% in all; QA 24 Dec).
+    // A row's rate with its risk premium on top ("4.06% APY (+0.99%)" is 5.05% in all).
     if (!Array.isArray(source)) {
       const entries = Object.entries(source).filter((entry): entry is [string, number] => typeof entry[1] === "number" && Number.isFinite(entry[1]))
       const premiums = entries.filter(([key]) => /premium/i.test(key))
@@ -158,7 +158,7 @@ const PERIODS = [12, 52, 365]
 /**
  * `figure` is Ask AI's own arithmetic on figures it already stands on (`operands`: the question's numbers and the
  * answer's grounded figures): a sum, a gap, a product, a share, a rate applied ("100 GHO at 5.05% is 105.05"), or one
- * of them in another unit (a percent as a ratio, a year as months). QA 24 Dec: "4.06% + 0.99% = 5.05%" and "105.05"
+ * of them in another unit (a percent as a ratio, a year as months). "4.06% + 0.99% = 5.05%" and "105.05"
  * were flagged "Not found in your data". The operands are few, so an invented figure still finds no match.
  */
 function computed(figure: AnswerNumber, operands: readonly number[]): boolean {

@@ -14,7 +14,7 @@ function setRect(element: HTMLElement, left: number, right: number) {
     ({ left, right, top: 0, bottom: 36, width: right - left, height: 36, x: left, y: 0, toJSON: () => ({}) }) as DOMRect
 }
 
-// M2 (3 Dec 2026): the filter pills and the Loop tabs ran off a phone's edge ("Assets", "Smart Loop") as if cut.
+// M2: the filter pills and the Loop tabs ran off a phone's edge ("Assets", "Smart Loop") as if cut.
 describe("rail edge fade", () => {
   it("fades the edges that have more chips past them, and none when every chip fits", () => {
     const rail = document.createElement("div")

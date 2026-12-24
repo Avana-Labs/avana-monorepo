@@ -79,7 +79,7 @@ const COPY: Record<TopHoldersVariant, { title: string; share: string; amount: st
 }
 
 /**
- * The columns each width shows (M12, 3 Dec 2026: at 390px the 640px-wide table was cut at "Collatera…"). The table
+ * The columns each width shows (M12: at 390px the 640px-wide table was cut at "Collatera…"). The table
  * fills the detail page's main column: the whole screen below lg, then the column beside the 360px sidebar (535px at
  * 1024, 680px from 1152). Phones show #, the holder and one figure its header's menu picks (C49, the list tables'
  * phone look: `PHONE_FIGURE_COL`); sm and lg show the holder, the share and the position; md and xl every column.
@@ -117,7 +117,7 @@ function ago(seconds: number, nowMs: number, language: LanguageCode): string {
   return formatRelativeTime(new Date(seconds * 1000).toISOString(), language, nowMs)
 }
 
-/** A holder's share at 2 decimals; a positive share under 0.01% reads "<0.01%", not "0.00%" (23 Dec). */
+/** A holder's share at 2 decimals; a positive share under 0.01% reads "<0.01%", not "0.00%". */
 function shareLabel(share: number): string {
   return share > 0 && share < 0.005 ? "<0.01%" : `${fixedDigits(share, 2)}%`
 }

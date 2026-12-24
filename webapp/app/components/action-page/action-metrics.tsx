@@ -366,7 +366,7 @@ export function claimSummaryRows(preview: ActionPreviewUi): ActionMetricRow[] {
   rows.push(...preview.metrics.filter((row) => row.priority !== "detail"))
   rows.push(...walletRows(preview))
   rows.push({ id: "summary-fee", label: "Avana fee", value: preview.platformFeeLabel, tooltip: ACTION_INFO_TOOLTIPS.fee })
-  // The row waits for its estimate: no bare "—" while the gas price loads (coordinator, 17 Dec), and none at all
+  // The row waits for its estimate: no bare "—" while the gas price loads (coordinator), and none at all
   // where no estimate ever comes.
   if (preview.networkCostLabel !== undefined && preview.networkCostLabel !== NETWORK_COST_UNAVAILABLE) {
     rows.push({
@@ -398,7 +398,7 @@ function walletRows(preview: ActionPreviewUi): ActionMetricRow[] {
 }
 
 /**
- * A Lend or Borrow review's lead rows, as Loop's (pro.aave.com's position preview, 18 Dec): one before → after row per
+ * A Lend or Borrow review's lead rows, as Loop's (pro.aave.com's position preview): one before → after row per
  * fact the action changes, the health factor with its bar (always, changed or not). `rest` is the summary without those
  * rows and without the before → after facts the action leaves as they were.
  */

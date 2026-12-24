@@ -264,7 +264,7 @@ describe("Sepolia's fixture Hubs reconcile on Aave's curve", () => {
 })
 
 describe("Sepolia's Hubs with real usage keep the chain's figures", () => {
-  // Live, 22 Dec: USDC 35.24% at 6.786% / 2.421%; GHO 44.15% at 5.31% / 2.373%; both with a 0% liquidity fee.
+  // USDC 35.24% at 6.786% / 2.421%; GHO 44.15% at 5.31% / 2.373%; both with a 0% liquidity fee.
   const LIVE = [
     ["USDC", 35.24, 6.786, 2.421],
     ["GHO", 44.15, 5.31, 2.373],

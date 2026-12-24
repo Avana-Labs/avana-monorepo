@@ -21,7 +21,7 @@ afterEach(() => {
 const WALLET = "0x00000000000000000000000000000000000000aa"
 const GHO = "0x0000000000000000000000000000000000000001"
 
-// 5,000 GHO staked at $0.9992: the wallet a French viewer saw as "5,000 GHO" beside "$4 996" (run 9).
+// 5,000 GHO staked at $0.9992: the wallet a French viewer saw as "5,000 GHO" beside "$4 996".
 const staked: UmbrellaEntry = {
   id: "umbrella-gho",
   deployments: [{ chainId: 11155111, asset: GHO }],

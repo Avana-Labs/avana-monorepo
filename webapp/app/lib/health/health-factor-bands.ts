@@ -114,7 +114,7 @@ export function healthFactorLabel(hf: number | null | undefined): string {
  * A health-factor label ("1.60", "1,60" in German, "3.5K", "∞", "—") back to a number, for a row that carries no number
  * of its own (a stored receipt). Read in the viewer's digits: the label was written by formatHealthFactor in the same
  * language. A reader that has the number (ActionMetricRow.rawAfter) uses healthFactorOfRow and never comes here:
- * stripping everything but digits and "." read the German "3,15" as 315 and banded every position "Safe" (23 Dec review).
+ * stripping everything but digits and "." read the German "3,15" as 315 and banded every position "Safe".
  */
 export function parseHealthFactorValue(value: string | undefined | null, locale?: string): number | null {
   if (!value || value === "—") return null

@@ -2,7 +2,7 @@ import { readdirSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
-// Run 7 (French Portfolio): these showed in English, and Health read as medical "Santé".
+// These showed in English, and Health read as medical "Santé".
 const KEYS = [
   "Pledged",
   "Your LPs can borrow",

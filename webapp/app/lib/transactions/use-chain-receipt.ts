@@ -23,7 +23,7 @@ export const RECEIPT_TIMEOUT_MS = 10_000
 /**
  * Before `RECEIPT_TIMEOUT_MS` passes, a failed read is tried again this soon instead of at the next poll: Sepolia's RPC
  * answered HTTP 200 yet a first read failed on 3 of 6 opens, and the page read "Can't load" for 4–30 s before the
- * receipt (23 Dec QA).
+ * receipt.
  */
 export const RECEIPT_RETRY_MS = 2_000
 /**

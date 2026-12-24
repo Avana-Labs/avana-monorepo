@@ -89,7 +89,7 @@ export type UniswapOrderQuote = {
   fee: OutputFee | null
   /**
    * Native ETH sold through the chain's WETH: no pool trades ETH itself (Sepolia's pools are ERC-20s), so the swap
-   * wraps the amount first, in the same batch, and sells WETH (16 Dec live check: ETH → USDC read "Pair unavailable").
+   * wraps the amount first, in the same batch, and sells WETH (ETH → USDC read "Pair unavailable").
    */
   wrap?: boolean
 }

@@ -23,7 +23,7 @@ const THUMB_PX = 44
 
 /**
  * Pill / live value: the app's one multiple style, 2 decimals ("5.50×"), as the Loop list shows the same leverage
- * (it read "5.50×" there and "5.5×" on the slider, QA 22 Dec).
+ * (it read "5.50×" there and "5.5×" on the slider).
  */
 function formatMultiplier(value: number) {
   return Number.isFinite(value) ? formatMultiple(value) : "—×"
@@ -147,7 +147,7 @@ export function ActionLeverageRuler({
   const fraction = max > min ? clamp((currentValue - min) / (max - min), 0, 1) : 0
   const ticks = useMemo(() => buildScaleTicks(min, max), [min, max])
   // A leverage range writes no figures under the bar: the thumb holds the value, and "1x" and the max underneath read as
-  // clutter on Loop and Deleverage alike (S7-31, run 7). A percentage keeps its round, clickable marks.
+  // clutter on Loop and Deleverage alike (S7-31). A percentage keeps its round, clickable marks.
   const labels = valueSuffix ? ticks : []
   const segments = useMemo(() => leverageSegments(ticks.length, fraction), [fraction, ticks.length])
   const thumbLabel = formatThumbValue(currentValue, valueSuffix)

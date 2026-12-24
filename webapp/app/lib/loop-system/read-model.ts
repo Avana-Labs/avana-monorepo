@@ -232,7 +232,7 @@ export const LOOP_BAND_FEE_MULTIPLIER: Record<LoopCategory, number> = { stable: 
 /**
  * The headline of a Loop market: the leverage at its target health factor (capped by the market's max) and the Net APY
  * there, fee APR × L − borrow APY × (L − 1). The leverage is always the target's (what the loop offers), and so is the
- * Net APY: a loop whose borrow costs more than its fees earn reads negative, never a clamped 0.00% (B17, 8 Dec 2026).
+ * Net APY: a loop whose borrow costs more than its fees earn reads negative, never a clamped 0.00% (B17).
  */
 export function loopHeadline(
   swapFeeApr: number,

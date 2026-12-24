@@ -19,7 +19,7 @@ const CAPTURED = { scope: "lend", slug: "reth", symbol: "rETH", suppliedUsd: 1_8
 const OWN_TOKENS = 40
 
 describe("Ask AI's Earn market figures are the Earn page's", () => {
-  it("adds the visitor's own deposits as /earn does (24 Dec QA: rETH $1.83M / 90.69% beside the page's figures)", () => {
+  it("adds the visitor's own deposits as /earn does (rETH $1.83M / 90.69% beside the page's figures)", () => {
     const pageRow = {
       marketId: "reth",
       symbol: "rETH",

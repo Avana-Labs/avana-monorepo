@@ -16,8 +16,7 @@ export function testFundsStep(wallet: string | null | undefined, label: string):
 
 /**
  * "Get LP" on the testnet: the faucet mints the wallet one LP of this market (`POST /api/faucet/grant { chain, lp }`),
- * for a funded wallet whose grant covered other pools, so a Pledge or Loop card never ends on "No LP yet" (Sepolia run,
- * 20 Dec 2026). Resolves once the LP is minted and the wallet's LPs are read again; rejects when the faucet refused.
+ * for a funded wallet whose grant covered other pools, so a Pledge or Loop card never ends on "No LP yet". Resolves once the LP is minted and the wallet's LPs are read again; rejects when the faucet refused.
  */
 export async function grantMarketLp(wallet: string, market: { chainId: number; integrationId?: number; marketId: string }) {
   const chain = chainKey(market.chainId)

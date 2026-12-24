@@ -210,7 +210,7 @@ describe("in-place network switch", () => {
     )
   })
 
-  // QA F-046: a fade from opacity 0 on page load kept the notice, the largest text on a phone, out of the Largest
+  // A fade from opacity 0 on page load kept the notice, the largest text on a phone, out of the Largest
   // Contentful Paint until after hydration (mobile LCP 4.2–7.4 s).
   it("paints the page-load notice at once and fades the notice in only for a switch", () => {
     const view = render(<App mode="sandbox" />)

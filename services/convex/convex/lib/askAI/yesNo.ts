@@ -384,7 +384,7 @@ function readingOf(text: string, base: string, withEnglish: boolean): Reading {
   // A "no" anywhere wins over a "yes" ("no, don't confirm"), and may explain itself ("no, I don't want that swap
   // anymore"); with both and more words it is a sentence about something ("yes, and I don't").
   if (has("no")) return has("open") && has("yes") ? "neither" : "cancel"
-  // A yes is only a yes: "you sure", "would you approve", "just to confirm" each ran a card (24 Dec recheck).
+  // A yes is only a yes: "you sure", "would you approve", "just to confirm" each ran a card.
   if (has("open")) return "neither"
   const yes = phrases.filter(({ kind }) => kind === "yes")
   if (yes.length) {
@@ -411,7 +411,7 @@ export function yesNoAnswer(text: string, htmlLang?: string | null): "confirm" |
 
 /**
  * A yes or no in any of the app's languages, the app's own (`htmlLang`) read first. A chat is not always in the app's
- * language: "sí, hazlo" to a card explained in Spanish, with the app in English, ran nothing (24 Dec live check).
+ * language: "sí, hazlo" to a card explained in Spanish, with the app in English, ran nothing.
  * Words the app's language or English knows are read there alone, and languages that disagree give no answer: "ok so"
  * confirmed because "so" is a small word in German, and the Spanish "ya" because it is the Indonesian yes.
  */

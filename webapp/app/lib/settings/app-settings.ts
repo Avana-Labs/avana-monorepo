@@ -47,7 +47,7 @@ export type AppSettings = {
   askAiAaveData: boolean
   /** The mic in Ask AI's input and saying "confirm" to open the wallet; kept on this device. */
   askAiVoice: boolean
-  /** Ask AI keeps chats only when on: off, a chat is deleted once you leave it (B1z15, 15 Dec 2026). */
+  /** Ask AI keeps chats only when on: off, a chat is deleted once you leave it (B1z15). */
   askAiMemory: boolean
 }
 

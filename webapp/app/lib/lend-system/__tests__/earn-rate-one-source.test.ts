@@ -67,7 +67,7 @@ describe("Portfolio's Earn tab and the Earn list read one rate (X54)", () => {
     }
     expect(compared).toBeGreaterThanOrEqual(9)
     expect(session.markets.reth).toBeDefined()
-    // Without the tab's rates, the list's rETH was the other figure: the row QA found.
+    // Without the tab's rates, the list's rETH was the other figure: that row.
     expect(before.get("reth")).not.toEqual(list.get("reth"))
   })
 

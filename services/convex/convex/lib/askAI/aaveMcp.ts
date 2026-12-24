@@ -201,7 +201,7 @@ export function normalizeAaveMarkets(data: unknown, chains = new Map<number, str
         const reserveId = typeof reserve.reserveId === "string" ? reserve.reserveId : undefined
         if (version === "v3" ? !token || !pool : !reserveId) continue
         // A v4 reserve is one Spoke on one Hub, and one Spoke name can sit on two Hubs ("Ethena Ecosystem" on Core and
-        // on Plus, at 3.76% and 3.18%): the label names both, so two rows never read alike (23 Dec review).
+        // on Plus, at 3.76% and 3.18%): the label names both, so two rows never read alike.
         const spoke = aavePlainText(market.spoke, 60)
         const hub = aavePlainText(market.hub, 60)
         const label =

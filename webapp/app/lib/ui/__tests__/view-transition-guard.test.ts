@@ -34,7 +34,7 @@ describe("the hidden-tab view transition guard", () => {
     expect(native).not.toHaveBeenCalled()
   })
 
-  // Every menu click took a picture of the whole page to animate nothing (24 Dec).
+  // Every menu click took a picture of the whole page to animate nothing.
   it("skips React's transition when nothing moves, and keeps the slides and the row-to-page morphs", () => {
     const native = vi.fn(() => "transition")
     proto.startViewTransition = native

@@ -24,7 +24,7 @@ export function umbrellaCoverUsd(
 /**
  * Umbrella as a depositor of a Hub asset it covers. Its stake and its deficit offset are supplied to the Hub directly,
  * not through the Lend Spoke, so the page's Total Deposits counts them and the Spoke's own ledger lists no holder for
- * them: GHO's Top Depositors added up to 98.6% (24 Dec). Null where Umbrella covers nothing or the split is not read.
+ * them: GHO's Top Depositors added up to 98.6%. Null where Umbrella covers nothing or the split is not read.
  */
 export function umbrellaHolder(input: {
   slices: readonly HubSlice[] | undefined

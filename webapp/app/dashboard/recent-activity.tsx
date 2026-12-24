@@ -189,7 +189,7 @@ function formatUsdMagnitude(magnitude: number) {
 
 /**
  * A token amount label ("10 USDC", "1,000.5 GHO") at today's price, as the feed prints USD; null when the label has no
- * amount or its token has no price. One unit for every row (check 104, 17 Dec: new rows read "10 USDC" beside older
+ * amount or its token has no price. One unit for every row (new rows read "10 USDC" beside older
  * rows in $): a row the indexer has not valued yet is valued here.
  */
 export function usdFromTokenAmountLabel(label: string | undefined, priceFor: PriceFor | undefined): string | null {
@@ -460,7 +460,7 @@ export function RecentActivity({
   const chainNowMs = useChainNowMs()
   const indexedIds = React.useMemo(() => new Set(activity.rows.map((row) => row.id)), [activity.rows])
 
-  // Transactions still on their way (QA F-050): a sent one shows Pending on its row, and one no row shows yet (a reload
+  // Transactions still on their way: a sent one shows Pending on its row, and one no row shows yet (a reload
   // right after the action, an approval) gets its own row until it is indexed. One transaction is one row.
   const sandbox = useIsSandbox()
   const intents = useWalletIntents(walletId, sandbox)

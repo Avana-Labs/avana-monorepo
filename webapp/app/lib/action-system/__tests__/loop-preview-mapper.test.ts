@@ -392,7 +392,7 @@ describe("loop preview mappers", () => {
     expect(ui.balanceValue).toBe("$0.00")
   })
 
-  // QA #40, #85: 0.001 GHO of repay opened a review with ~$1.85 of network cost; Earn and Borrow refuse under a cent.
+  // 0.001 GHO of repay opened a review with ~$1.85 of network cost; Earn and Borrow refuse under a cent.
   it("refuses a deleverage repay under a cent, as Earn and Borrow do, but never a close", () => {
     const tiny = (actionType: "deleverage" | "close", repaidUsd: number) =>
       loopPreviewFixture({
@@ -411,7 +411,7 @@ describe("loop preview mappers", () => {
     expect(close.allowed).toBe(true)
   })
 
-  // QA #15, #50: a Sandbox loop takes USDC and gives it back; "You send USDC / GHO LP ($1,000.00)" named an LP that never moved.
+  // A Sandbox loop takes USDC and gives it back; "You send USDC / GHO LP ($1,000.00)" named an LP that never moved.
   it("names the collateral token a Sandbox loop sends and a close returns, never an LP", () => {
     const usdc = (usd: number) => ({ symbol: "USDC", amount: usd, usd })
     const open = mapLoopPreviewToActionUi(

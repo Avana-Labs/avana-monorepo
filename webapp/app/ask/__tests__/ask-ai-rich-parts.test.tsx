@@ -30,7 +30,7 @@ import { preloadAskAIAnswerParts } from "../components/ask-ai-lazy"
 // Fetched ahead in the app; the tests draw the loaded parts.
 await preloadAskAIAnswerParts()
 
-// The chat this tab had open: /ask itself lands on a new chat (23 Dec deep dive), so these tests reopen it.
+// The chat this tab had open: /ask itself lands on a new chat, so these tests reopen it.
 beforeEach(() => window.sessionStorage.setItem("avana.ask-ai.active-thread", "thread-test"))
 afterEach(() => {
   cleanup()
@@ -141,7 +141,7 @@ describe("AskAIPageClient rich parts", () => {
     expect(screen.getByText("$300,152.89")).toBeInTheDocument()
   })
 
-  // 17 Dec Sepolia run: "Analyze my positions" answered in plain text; the wallet's own positions are a card now.
+  // "Analyze my positions" answered in plain text; the wallet's own positions are a card now.
   it("lists the wallet's positions with their token icons for the Positions chip", () => {
     messagesMock.mockReturnValue({
       status: "Exhausted",

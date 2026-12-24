@@ -60,7 +60,7 @@ describe("Sandbox Hub / Spoke ledger", () => {
     for (const row of spokes) {
       const hub = hubSlugOf(row.symbol)
       expect(lend.has(hub), `${row.slug} draws on ${hub}`).toBe(true)
-      // Solana's Spokes are priced at the token's rate but lend from no Ethereum Hub (22 Dec QA).
+      // Solana's Spokes are priced at the token's rate but lend from no Ethereum Hub.
       if (row.chainId === 101) continue
       const sum = byHub.get(hub) ?? { borrowed: 0, available: 0 }
       byHub.set(hub, { borrowed: sum.borrowed + row.borrowedUsd, available: sum.available + row.availableUsd })

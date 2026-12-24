@@ -201,7 +201,7 @@ export function buildLoopMarketDetail(
 /**
  * A Loop debt's borrow APY (0..1, the Hub's APR × (1 + `riskPremiumBps`), compounded) as the app shows a Borrow APY: the
  * base rate, as the asset page and the Borrowable list show it, and the green "+X%" the market's premium adds, so the
- * two add up to the rate the loop pays (22 Dec QA: the page read GHO's 6.32% total beside the asset page's 5.02%).
+ * two add up to the rate the loop pays (the page read GHO's 6.32% total beside the asset page's 5.02%).
  */
 export function loopBorrowApyParts(
   borrowApy: number,
@@ -366,7 +366,7 @@ export function buildLoopMarketRates(detail: LoopMarketDetail, t: Translate): Qu
     { id: "maxLtv", label: t("Max LTV"), value: formatLtvPct(market.collateralFactor * 100) },
     // The leverage Net APY is quoted at, as the Loop list's column, so the two figures describe one loop (a max
     // leverage beside an APY at the target read as that APY at max). The slider may open lower (`loopOpeningLeverage`) and
-    // reach higher, so this one is named for what it is, not "Leverage" a second time (24 Dec).
+    // reach higher, so this one is named for what it is, not "Leverage" a second time.
     {
       id: "leverage",
       label: t("APY leverage"),

@@ -71,7 +71,7 @@ export function ActionSelectStage({
     return [...ranked, ...bySublabel]
   }, [items, query])
   // A search that matches nothing is not an empty wallet: its copy ("No assets in your wallet") misled when an amount
-  // was typed into the search box (QA F-036).
+  // was typed into the search box.
   const noMatches = filtered.length === 0 && items.length > 0
   // One main button under the list (empty-states spec, states 1, 3 and 7): a guest or a wallet still onboarding gets
   // "Enter the testnet"; a ready wallet with nothing to pick gets the next step. No notice above the list, no link

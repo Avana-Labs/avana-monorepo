@@ -99,7 +99,7 @@ export const AskAIProposalPanelCloseContext = createContext<(() => void) | null>
 /**
  * The prefilled action card (or Swap form) for a proposal: in the dialog and in the panel. Each card reads the
  * wallet's sessions, which a chain visitor without a wallet session does not have mounted: there it asks for a wallet
- * instead of taking the page down (an earlier conversation reopened with a Borrow card, 22 Dec live Sepolia check).
+ * instead of taking the page down (an earlier conversation reopened with a Borrow card).
  */
 export function AskAIProposalPreview({ proposal }: { proposal: AskAIProposal }) {
   const { t } = useTranslation()
@@ -133,7 +133,7 @@ export function AskAIProposalPreview({ proposal }: { proposal: AskAIProposal }) 
 
 /**
  * The app's own connect step under "Connect a wallet first.", as the Activity page shows it: the reply had no way to
- * connect (23 Dec review).
+ * connect.
  */
 function ConnectWalletButton() {
   const { t } = useTranslation()
@@ -254,14 +254,14 @@ export function AskAIActionProposal({
   const [dialogOpen, setDialogOpen] = useState(false)
   // A phone's card opens on a tap: its form is here by then.
   useEffect(() => void preloadAskAIActionForms(), [])
-  // Desktop shows the card inline under the reply (B1z15, 15 Dec 2026); phones keep the bottom sheet.
+  // Desktop shows the card inline under the reply (B1z15); phones keep the bottom sheet.
   const inline = useMediaQuery("(min-width: 768px)")
   const [inlineOpen, setInlineOpen] = useState(true)
   const title = proposalTitle(proposal, t)
   // The button names the action ("Deposit 2 GHO", "Swap 10 USDC"), never a bare "Review action" (B1z15).
   const label = proposalButtonLabel(proposal, title)
   // Ran before (this answer's saved outcome, from any device): its receipt line stands in for the card, never a live
-  // button that could run it twice (QA: a reopened chat showed "Borrow 100.00 USDC" again).
+  // button that could run it twice (a reopened chat showed "Borrow 100.00 USDC" again).
   const savedOutcome = proposal.saved?.outcome
   const savedDone = savedOutcome?.status === "done"
   // "Done" line once the action's receipt shows, as a finished task ends with a summary (B1z15).

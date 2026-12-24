@@ -416,13 +416,13 @@ export function useSandboxLoopAdapter(
         intent.actionType === "close" ? 0 : Math.max(0, equity - Math.max(0, afterCollateral - afterDebt))
       // The fee leaves the wallet in the collateral token, the one the action sends or a close hands back, as the
       // engine charges it (`recordTransaction`): named, so the review says what it takes (F3).
-      // The token's own casing: the market row's upper-cased symbol read "0.002034 CBETH" (QA, 23 Dec).
+      // The token's own casing: the market row's upper-cased symbol read "0.002034 CBETH".
       const collateralSymbol = canonicalTokenSymbol(record.collateralAsset.symbol as string) ?? (record.collateralAsset.symbol as string)
       const inToken = (usd: number) => (priceUsd > 0 ? [{ symbol: collateralSymbol, amount: usd / priceUsd, usd }] : undefined)
       const fees = platformFee.usd > 0 ? inToken(platformFee.usd) : undefined
       const pledgedUsd = position.opening ? position.collateralValueUsd : addUsd
       // What the wallet sends and gets back is the collateral token itself, as the engine debits and credits it
-      // (`multiplyLiquidDebit`, the close's released equity): no LP moves in a Sandbox loop (QA #15, #50). A close hands
+      // (`multiplyLiquidDebit`, the close's released equity): no LP moves in a Sandbox loop. A close hands
       // back the equity, the fee then taken from it in the same token.
       const sends = pledgedUsd > 0 ? inToken(pledgedUsd) : undefined
       const receives = intent.actionType === "close" && equity > 0 ? inToken(equity) : undefined
@@ -441,7 +441,7 @@ export function useSandboxLoopAdapter(
           borrowedUsd: Math.max(0, debtDelta),
           repaidUsd: Math.max(0, -debtDelta),
           liquidityValueChangeUsd: afterCollateral - before.collateralValueUsd,
-          // The fee comes out of what a close returns, as on chain: "Final withdrawal" left it in (14 Dec 2026).
+          // The fee comes out of what a close returns, as on chain: "Final withdrawal" left it in.
           returnedUsd: intent.actionType === "close" ? Math.max(0, equity - platformFee.usd) : 0,
         },
         rates: { swapFeeApr: supplyApy, borrowApy },

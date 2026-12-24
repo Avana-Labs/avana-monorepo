@@ -34,7 +34,7 @@ describe("withdrawEarnedRows", () => {
   })
 })
 
-// QA 23 Dec: the withdraw review listed Deposited, Deposit APY 4.05%, Risk premium +0.99% and Market; the receipt only
+// The withdraw review listed Deposited, Deposit APY 4.05%, Risk premium +0.99% and Market; the receipt only
 // the amount and its costs. Review rows = receipt rows.
 describe("the withdraw receipt", () => {
   const preview = {

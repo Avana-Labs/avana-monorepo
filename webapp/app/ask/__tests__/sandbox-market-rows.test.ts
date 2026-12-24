@@ -71,14 +71,14 @@ describe("the Sandbox markets Ask AI is sent", () => {
     expect(row).toEqual({ kind: "earn", name: "USDC", slug: "usdc", supplyApyPct: 3 })
   })
 
-  it("sends the USDC Earn row at the APY the Earn page shows (23 Dec QA: 'I don't have the USDC supply APY')", async () => {
+  it("sends the USDC Earn row at the APY the Earn page shows ('I don't have the USDC supply APY')", async () => {
     const rows = await sandboxMarketRows("What is the USDC supply APY on Earn?")
     const earn = rows.find((row) => row.kind === "earn" && row.name === "USDC")
     // The Earn list row's own APY (3.63% on 23 Dec), the figure the Earn page shows.
     const { resolveSnapshotQuery } = await import("@sandbox/app/lib/sandbox-data/snapshot-resolver")
     const list = (await resolveSnapshotQuery("markets:listMarketSnapshots")) as Array<{ scope: string; slug: string; supplyApyPct: number; riskPremiumApyPct?: number }>
     const usdc = list.find((row) => row.scope === "lend" && row.slug === "usdc")!
-    // The Earn headline: the base Deposit APY, the premium on top (owner, 23 Dec).
+    // The Earn headline: the base Deposit APY, the premium on top.
     expect(earn?.supplyApyPct).toBe(earnApyFigures(usdc.supplyApyPct, usdc.riskPremiumApyPct).baseApyPct)
     expect(earn?.supplyApyPct).toBeGreaterThan(0)
   })
@@ -90,7 +90,7 @@ describe("the Sandbox markets Ask AI is sent", () => {
     expect(rows.at(-1)).toMatchObject({ kind: "earn", slug: "usdc", supplyApyPct: 3.63 })
   })
 
-  it("sends every Loop market with the Loop list's net APY and leverage, and its borrow cost as an APY (23 Dec QA)", async () => {
+  it("sends every Loop market with the Loop list's net APY and leverage, and its borrow cost as an APY", async () => {
     const rows = await sandboxMarketRows("Which Loop market has the highest net APY, at what leverage, and what does it cost to borrow?")
     const loops = rows.filter((row) => row.kind === "loop")
     expect(loops).toHaveLength(20)
@@ -115,7 +115,7 @@ describe("the Sandbox markets Ask AI is sent", () => {
     expect(() => assertSandboxSnapshotBounds({ markets: rows } as unknown as SandboxSnapshot)).not.toThrow()
   })
 
-  it("sends every GHO Spoke the Hub page lists, at the Borrow list's APY and risk premium (22 Dec review)", async () => {
+  it("sends every GHO Spoke the Hub page lists, at the Borrow list's APY and risk premium", async () => {
     const rows = await sandboxMarketRows("What does it cost to borrow GHO?")
     const gho = rows.filter((row) => row.kind === "borrow" && row.name === "GHO")
     const { resolveSnapshotQuery } = await import("@sandbox/app/lib/sandbox-data/snapshot-resolver")
@@ -145,7 +145,7 @@ describe("the Sandbox markets Ask AI is sent", () => {
     expect(gho.some((row) => (row.riskPremiumMaxPct ?? row.riskPremiumPct ?? 0) > 0)).toBe(true)
   })
 
-  // 23 Dec review, Sepolia: "best Loop by net APY is USDC / WETH at 17.85%" while the Loop page's top was USDT / WETH
+  // "best Loop by net APY is USDC / WETH at 17.85%" while the Loop page's top was USDT / WETH
   // 20.12%, and "its Max LTV isn't provided".
   it("ranks a best-Loop question over every Loop, whatever token it also names, each with its Max LTV", async () => {
     const rows = await sandboxMarketRows("What is the best Loop right now, and what is the USDC deposit APY?")
@@ -160,14 +160,14 @@ describe("the Sandbox markets Ask AI is sent", () => {
     expect(rows.some((row) => row.kind === "earn" && row.name === "USDC")).toBe(true)
   })
 
-  // 23 Dec review, Sepolia: "GHO has no deposit APY listed" beside the Earn page's 2.37% +0.55%.
+  // "GHO has no deposit APY listed" beside the Earn page's 2.37% +0.55%.
   it("sends every named token's Earn row, not only the first", async () => {
     const rows = await sandboxMarketRows("What are the GHO and USDC borrow and deposit rates?")
     const earn = rows.filter((row) => row.kind === "earn").map((row) => row.name)
     expect(earn).toEqual(expect.arrayContaining(["GHO", "USDC"]))
   })
 
-  // 23 Dec review, Sepolia: a one-market question drew 32 rows of every GHO and USDC Spoke, no pool named.
+  // A one-market question drew 32 rows of every GHO and USDC Spoke, no pool named.
   it("answers a one-market question with that market's rows alone, each naming its pool", async () => {
     const { resolveSnapshotQuery } = await import("@sandbox/app/lib/sandbox-data/snapshot-resolver")
     const list = (await resolveSnapshotQuery("markets:listMarketSnapshots")) as Array<{ scope: string; name?: string; symbol?: string }>
@@ -218,14 +218,14 @@ describe("the Market results card for Sandbox markets", () => {
     })!
     expect(card.columns).toEqual(["Market", "Rate", "Borrowed", "Draw cap", "Venue"])
     // An APR saved before rows carried the APY reads as the APY the pages quote (3.63% APR = 3.70% APY). The Hub's
-    // Earn row is left out beside its Spokes: a GHO borrow card ended with "GHO 5.05% APY — Avana" (23 Dec deep dive).
+    // Earn row is left out beside its Spokes: a GHO borrow card ended with "GHO 5.05% APY — Avana".
     expect(card.rows!.map((row) => row.cells)).toEqual([
       ["WBTC", "3.70% APY", "$4.97M", "$7.16M", "Uniswap v3 Blue-Chip"],
       ["cbBTC / WBTC", "4.02% borrow APY", "—", "—", "Uniswap v4 Loop Smart"],
     ])
   })
 
-  it("answers an Earn question with Asset, Deposit APY, Deposits and Utilization, best APY first (23 Dec review)", () => {
+  it("answers an Earn question with Asset, Deposit APY, Deposits and Utilization, best APY first", () => {
     const card = buildFinancialCard("market", {
       simulated: true,
       markets: [
@@ -250,7 +250,7 @@ describe("the Market results card for Sandbox markets", () => {
     expect(card.columns).toEqual(["Asset", "Deposit APY", "Deposits"])
   })
 
-  it("states the leverage each Loop's Net APY is at (23 Dec review: ETH / GHO 71.23% beside Portfolio's 1.50×)", () => {
+  it("states the leverage each Loop's Net APY is at (ETH / GHO 71.23% beside Portfolio's 1.50×)", () => {
     const card = buildFinancialCard("market", {
       simulated: true,
       markets: [
@@ -281,7 +281,7 @@ describe("the Market results card for Sandbox markets", () => {
   })
 })
 
-describe("the stress test card (22 Dec localhost)", () => {
+describe("the stress test card", () => {
   it("writes health factors with two decimals and draws both tokens of a weighted pool", () => {
     expect(marketIcons("80/20 AURA/WETH")).toEqual(["AURA", "WETH"])
     expect(marketIcons("ETH / GHO")).toEqual(["ETH", "GHO"])
@@ -295,7 +295,7 @@ describe("the stress test card (22 Dec localhost)", () => {
     })!
     expect(card.metrics?.find((metric) => metric.label === "Lowest health factor")).toMatchObject({ value: "1.80" })
     expect(card.rows?.[0]?.cells[1]).toBe("2.43 → 2.20")
-    // The pair leads and draws its icons; both collateral figures keep one decimal ("$32K" beside "$29.9K", 22 Dec QA).
+    // The pair leads and draws its icons; both collateral figures keep one decimal ("$32K" beside "$29.9K").
     expect(card.rows?.[0]?.icons).toEqual(["ETH", "GHO"])
     expect(card.rows?.[0]?.cells[2]).toBe("$32.00K → $29.90K")
   })

@@ -82,7 +82,7 @@ export function formatChangelogDate(date: string, locale: string, nowMs: number 
 
 const COLLATERAL_ONLY_PARAMETER = /^(max ltv|collateral risk|collateral factor|liquidation (bonus|penalty|threshold)|pledge capacity)$/i
 
-/** An asset page's changes: its own, without a collateral's Max LTV, collateral risk or liquidation terms (23 Dec review). */
+/** An asset page's changes: its own, without a collateral's Max LTV, collateral risk or liquidation terms. */
 export function ownChanges<T extends { parameter: string }>(changelog: readonly T[]): T[] {
   return changelog.filter((entry) => !COLLATERAL_ONLY_PARAMETER.test(entry.parameter.trim()))
 }
@@ -100,11 +100,11 @@ export function uniqueChanges<T extends { parameter: string; previous: string; c
 
 /**
  * Governance Activity's "Collateral risk" changes on the page's premium scale: the captured changes read "5.00%" while
- * the Risk Module's premium is 25.00% of the rate (22 Dec QA). The latest change ends on `premiumPct` and every
+ * the Risk Module's premium is 25.00% of the rate. The latest change ends on `premiumPct` and every
  * earlier figure moves by the same ratio; without a premium, or a figure to scale, the changes are kept as they are.
  * The latest is by time (`at`), then date, then list order (newest first): two changes on 22 Dec picked either one by
  * the date alone. Only the Sandbox's captured figures need this: a test network's changes are the chain's own, on the
- * premium's scale already, and the page passes no premium for them (23 Dec).
+ * premium's scale already, and the page passes no premium for them.
  */
 export function rescaleCollateralRiskChanges<T extends { parameter: string; previous: string; current: string; date: string; at?: number }>(
   changelog: readonly T[],

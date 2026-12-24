@@ -125,7 +125,7 @@ export function AboutNewsSection({
   // A Borrow asset page lists the asset's own parameters (borrow cap, reserve factor), not a collateral's.
   const governanceParameters = normalizeGovernanceParameters(about, aboutTemplate?.kind === "asset" ? "asset" : "collateral")
   const changelog = useTablePagination(
-    // Only the Sandbox's captured figures are rescaled: a test network's changes are the chain's own (23 Dec).
+    // Only the Sandbox's captured figures are rescaled: a test network's changes are the chain's own.
     rescaleCollateralRiskChanges(uniqueChanges(assetPage ? ownChanges(governanceParameters?.changelog ?? []) : (governanceParameters?.changelog ?? [])), sandbox ? collateralRiskPct : null),
     5,
   )

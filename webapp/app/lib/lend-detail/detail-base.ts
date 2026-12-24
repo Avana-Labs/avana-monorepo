@@ -113,7 +113,7 @@ export function alignRiskSupplyApyMetric(risk: RiskAssessment, quickStats: Quick
 /**
  * The Risk Module's premium on an Earn page, in bps of APY, read from the market row the green "+X%" reads
  * (`earnMarketApyFigures`). services/convex prices it from the chain's own supply rate, ~0 on a fixture Hub, so Sepolia's
- * WETH read "+0.20%" beside "0 bps (0.00%)" (23 Dec QA). Unchanged when the row states no premium or the card a range.
+ * WETH read "+0.20%" beside "0 bps (0.00%)". Unchanged when the row states no premium or the card a range.
  */
 export function alignRiskPremiumYield(risk: RiskAssessment, market: LendMarket): RiskAssessment {
   if (market.riskPremiumApy == null || risk.premiumMaxBps != null) return risk

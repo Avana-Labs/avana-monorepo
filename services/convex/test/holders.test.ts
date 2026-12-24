@@ -127,7 +127,7 @@ describe("holders.top", () => {
     expect(top!.rows.map((r) => [r.address, r.amount, r.sharePct, r.lastActivityAt])).toEqual([[WALLET, "500", 100, 5_000]]);
   });
 
-  // Prod, 23 Dec: a relisted band's proxy 0xcf3d…f548 has no stored account (its AccountCreated was imported before its
+  // A relisted band's proxy 0xcf3d…f548 has no stored account (its AccountCreated was imported before its
   // market); Top Borrowers showed the proxy while Activity showed the wallet 0x5a35…d951 from the same transaction.
   it("shows a proxy with no stored account by the wallet its transaction's adapter events name, as Activity does", async () => {
     const t = await seeded();
@@ -173,7 +173,7 @@ describe("holders.top", () => {
     expect(loop!.rows.map((r) => r.address)).toEqual([WALLET, LIQUIDATOR]);
   });
 
-  // Reviewer, 22 Dec: a Borrow pool page listed only its slug's own band (3 holders, 11% of Total Pledged), while its
+  // A Borrow pool page listed only its slug's own band (3 holders, 11% of Total Pledged), while its
   // Total Pledged sums every band of the pair's pools on the Spoke, frozen old bands included.
   it("ranks a Borrow pool page over every band of its pair's pools, frozen bands included, so shares sum to its total", async () => {
     const t = await seeded();

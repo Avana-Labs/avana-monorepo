@@ -50,7 +50,7 @@ describe("Ask AI check-ins: made in the chat, fired by the cron", () => {
     expect(await notes(t)).toHaveLength(2)
   })
 
-  // QA 24 Dec: the notification's "Open chat" opened a new chat, not the one that set the check-in.
+  // The notification's "Open chat" opened a new chat, not the one that set the check-in.
   test("a check-in set in a chat links its notification to that chat", async () => {
     const t = newT()
     await t.run((ctx) =>

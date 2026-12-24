@@ -210,7 +210,7 @@ function AvanaQuestCard({
             {t("Expiration")} · {quest.expiration}
           </div>
         ) : null}
-        {/* On a phone the card itself acts, with no button inside it (owner rule): a tap anywhere on it does what the
+        {/* On a phone the card itself acts, with no button inside it: a tap anywhere on it does what the
             desktop button does. */}
         {canAct ? (
           <button

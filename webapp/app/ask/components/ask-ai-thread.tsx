@@ -196,7 +196,7 @@ export function userMessageFiles(message: ThreadMessage): AskAIFileChip[] {
   })
 }
 
-/** A question taller than this (about nine lines) folds, with a fade and "Show more", as the Claude app's do. */
+/** A question taller than this (about nine lines) folds, with a fade and "Show more". */
 const USER_CLAMP_PX = 216
 /** The input at one line of text (24 px and its padding), with a little room for zoom. */
 const ONE_LINE_PX = 44
@@ -247,7 +247,7 @@ function UserBubbleText({ text }: { text: string }) {
 }
 
 /**
- * The person's message, as the Claude app shows it: its images first, a row of rounded
+ * The person's message: its images first, a row of rounded
  * thumbnails on the right that wraps, then a soft grey bubble with no border, its quotes first (muted, behind a rule)
  * and then the words, a long one folded under "Show more".
  */
@@ -283,7 +283,7 @@ export function DirectUserMessage({ message }: { message: ThreadMessage }) {
         </div>
       ) : null}
       {images.length ? (
-        // Three to a row across the column, as the Claude app sets them; more wrap to the next row.
+        // Three to a row across the column; more wrap to the next row.
         <div className="flex w-full flex-wrap justify-end gap-2" data-testid="ask-ai-user-images">
           {images.map((url, index) => (
             <button
@@ -412,7 +412,7 @@ function messageRenderKey(message: ThreadMessage): string {
 }
 
 /**
- * An answer stopped with Stop: a neutral "Stopped" with the error's Retry control (24 Dec QA: a red "The response
+ * An answer stopped with Stop: a neutral "Stopped" with the error's Retry control (a red "The response
  * stopped" read as a fault). Stopped before its first word, the message is given back; with words on screen it counts.
  */
 export function AskAIStoppedNote({ onRetry }: { onRetry?: () => void | Promise<void> }) {
@@ -501,7 +501,7 @@ function DirectAssistantMessage({
   const persisted = !message.id.endsWith("-assistant")
   const renderableContent = content.filter(isRenderableAssistantPart)
   return (
-    // No bubble: the answer reads across the column (as the Claude app's do); its words can be quoted.
+    // No bubble: the answer reads across the column; its words can be quoted.
     <div className="group/msg px-2 text-[15px] leading-[25px] tracking-normal text-foreground md:text-[16px] md:leading-[26px]" {...{ [ASK_AI_ANSWER_ATTR]: "" }}>
       <div className="flex flex-col gap-4" aria-live="polite" aria-atomic="false">
         {renderableContent.length === 0 && !failed ? (
@@ -546,7 +546,7 @@ function DirectAssistantMessage({
                     aria-label={t("Copy answer")}
                     onClick={() => {
                       // As the app's other Copy buttons: a browser that refuses the clipboard (NotAllowedError, an
-                      // unfocused tab) leaves the icon as it was, never an uncaught error (24 Dec QA).
+                      // unfocused tab) leaves the icon as it was, never an uncaught error.
                       void navigator.clipboard
                         ?.writeText(responseText)
                         .then(() => {
@@ -679,7 +679,7 @@ export function Composer({
   /** A chat with messages: the input is one thin line while the user reads, and opens up to type. */
   compact?: boolean
   /**
-   * A new chat: one thin line with its buttons inside it (as ChatGPT's). Words that wrap, a file, a drop
+   * A new chat: one thin line with its buttons inside it. Words that wrap, a file, a drop
    * or dictation open the full box, which then only grows with the text and stays open until the message is gone.
    */
   pill?: boolean
@@ -703,7 +703,7 @@ export function Composer({
   const imagesBlock = attachments.busy || attachments.failed
   const hasReadyImage = attachments.drafts.some((draft) => draft.status === "ready")
   // No length limit a person meets (the 2,000 cap went). Past the storage bound (100,000 characters,
-  // ~25 pages) a message stays in the box with a note rather than being sent to fail (G1, 22 Dec: "Server Error" lines).
+  // ~25 pages) a message stays in the box with a note rather than being sent to fail (G1: "Server Error" lines).
   const tooLong = isOverAskAILimit(value)
   // When a spoken message's answer shows an action card, the mic opens again by itself to hear "yes" or "no". The
   // message itself waits for Send (a pause was sending half a sentence). Typing at any point takes over.
@@ -772,7 +772,7 @@ export function Composer({
     void (images.length ? onSend(prompt, images) : onSend(prompt))
   }
   const attachDisabled = disabled
-  // One thin line while reading a chat (as the Claude app does): it opens up on a tap, on typing, on
+  // One thin line while reading a chat: it opens up on a tap, on typing, on
   // dictation and with a file in it, and goes back once it is empty and left.
   const [focused, setFocused] = useState(false)
   // The mic's error label is long in some languages: the box opens to its two rows, so it never covers the placeholder.
@@ -986,7 +986,7 @@ export function Composer({
 }
 
 /**
- * Under the input, as the Claude app shows its folder and model: where the chat runs and who asks on the left, the
+ * Under the input: where the chat runs and who asks on the left, the
  * model that writes the answers and the day's messages left on the right (the model name matters).
  */
 export function AskAIStatusRow({
@@ -1148,7 +1148,7 @@ export function AskAIThread({
   const viewportRef = useRef<HTMLDivElement>(null)
   const stickToBottomRef = useRef(true)
   const [showScrollToLatest, setShowScrollToLatest] = useState(false)
-  // Phones: "Previous message" while an answer is read from its middle (F24, the Claude app's pill).
+  // Phones: "Previous message" while an answer is read from its middle (F24).
   const [showPreviousMessage, setShowPreviousMessage] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [draftTitle, setDraftTitle] = useState("")
@@ -1176,7 +1176,7 @@ export function AskAIThread({
   }
 
   // Sending always brings the thread back to the bottom: an action card that scrolled itself into view had left the
-  // thread unstuck, and the next answer arrived below the fold (23 Dec).
+  // thread unstuck, and the next answer arrived below the fold.
   const send = (prompt: string, images?: AskAISentImage[]) => {
     stickToBottomRef.current = true
     setShowScrollToLatest(false)
@@ -1305,7 +1305,7 @@ export function AskAIThread({
       <ThreadPrimitive.Root className="relative flex min-h-0 flex-1 flex-col [--thread-max-width:48rem]">
         {welcome ? null : (
           <>
-            {/* Phones: the thread fades and blurs as it goes under the top row, as in the Claude app. */}
+            {/* Phones: the thread fades and blurs as it goes under the top row. */}
             <div
               aria-hidden
               data-testid="ask-ai-top-blur"
@@ -1341,7 +1341,7 @@ export function AskAIThread({
         >
           <div
             ref={contentRef}
-            // A new chat (as ChatGPT's): on a phone the greeting sits in the middle of the room above
+            // A new chat: on a phone the greeting sits in the middle of the room above
             // three starters and the input at the bottom; from 768px the greeting and the input sit together in the
             // middle of the page (its bottom padding matches the top row's 48px, so the pair centres on the page).
             className={cn("mx-auto flex w-full max-w-[48rem] flex-1 flex-col px-4", welcome ? "md:pb-12" : "pt-4")}
@@ -1415,7 +1415,7 @@ export function AskAIThread({
                   aria-label={t("Scroll to latest")}
                   onClick={() => scrollToLatest(true)}
                   data-testid="ask-ai-scroll-to-latest"
-                  // Phones: the Claude app's round ↓ on a soft blurred fill; from 768px the small chevron, as before.
+                  // Phones: a round ↓ on a soft blurred fill; from 768px the small chevron, as before.
                   className="absolute -top-14 left-1/2 z-10 inline-flex size-10 -translate-x-1/2 items-center justify-center rounded-full border border-border/60 bg-popover/85 text-popover-foreground shadow-md backdrop-blur-md transition hover:bg-popover md:-top-12 md:size-9 md:border-border md:bg-card md:text-muted-foreground md:backdrop-blur-none md:hover:bg-card md:hover:text-foreground"
                 >
                   <ArrowDown className="size-5 md:hidden" aria-hidden />

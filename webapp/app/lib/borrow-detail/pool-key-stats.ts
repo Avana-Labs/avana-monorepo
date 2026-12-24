@@ -102,7 +102,7 @@ export function poolPageKeyStatistics(
 ): QuickStat[] {
   const finite = (value: number | null | undefined): value is number => value != null && Number.isFinite(value)
   // The chart's last point only when it has one above zero: a series with no recorded debt yet ends at $0 while
-  // Convex's own figure has the live debt (Total Borrowed $0 with 49.98 GHO owed, Sepolia 17 Dec).
+  // Convex's own figure has the live debt (Total Borrowed $0 with 49.98 GHO owed).
   const charted = (value: number | null | undefined): value is number => finite(value) && value > 0
   const shown = stats
     .filter((stat) => stat.id !== "price" && stat.id !== "borrowCapacity")

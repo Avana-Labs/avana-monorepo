@@ -62,7 +62,7 @@ export function DetailPageFrame({
   sidebar: ReactNode
   sidebarTestId?: string
   /**
-   * The sidebar sticks under the header as the main column scrolls (22 Dec QA: at 1440 the right 40% of the page went
+   * The sidebar sticks under the header as the main column scrolls (at 1440 the right 40% of the page went
    * blank once scrolled). The aside itself sticks: a sticky box inside a start-aligned aside had no room to move.
    */
   stickySidebar?: boolean
@@ -122,7 +122,7 @@ export function DetailPageFrame({
                   // closed), with room to spare: at 80px the band hid the top of the Borrow / Repay / Swap tabs.
                   stickySidebar && "lg:sticky lg:top-[112px]",
                   // Never taller than the screen under it and above the 48px footer bar: a Remove review at 1024×768 ran
-                  // 75px past the window with its button out of reach (24 Dec). The review folds to fit this box first
+                  // 75px past the window with its button out of reach. The review folds to fit this box first
                   // (use-fits-screen measures a scroll box's bottom); anything left scrolls inside it.
                   stickySidebar && "lg:max-h-[calc(100dvh-176px)] lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:thin]",
                 )}

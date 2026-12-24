@@ -129,8 +129,7 @@ async function walletReadForTurn(
   fromSandbox: (snapshot: SandboxSnapshot, prompt: string) => WalletToolAnswer,
 ): Promise<WalletToolAnswer> {
   const turn = await readRunningTurn(ctx, turnId)
-  // The tab sent its positions before its Portfolio had loaded them: no figure is computed from a part of them (23 Dec
-  // review: a 4 s old page answered "$55,777.62 deposited" while Portfolio read $301,234.00).
+  // The tab sent its positions before its Portfolio had loaded them: no figure is computed from a part of them (a 4 s old page answered "$55,777.62 deposited" while Portfolio read $301,234.00).
   if (turn.sandboxSnapshot && positionsStillLoading(turn.sandboxSnapshot)) return positionsLoadingAnswer(turn.sandboxSnapshot)
   if (turn.sandboxSnapshot) return fromSandbox(turn.sandboxSnapshot, turn.prompt)
   if (!turn.wallet) return { walletRequired: true as const, message: ASK_AI_WALLET_REQUIRED }
@@ -154,7 +153,7 @@ export const activityForTurn = internalQuery({
     if (shot && (tabStillReading || !(shot.source === "wallet" && !shot.activity?.length && turn.wallet))) return sandboxActivity(shot, limit)
     if (!turn.wallet) return { walletRequired: true as const, message: ASK_AI_WALLET_REQUIRED }
     const rows = await chainActivity(ctx, turn.wallet, limit)
-    // Times as the user's app shows them, in their own zone (23 Dec review: "6:27 AM UTC" where the app read 1:27 AM).
+    // Times as the user's app shows them, in their own zone ("6:27 AM UTC" where the app read 1:27 AM).
     return {
       dataSource: "onchain",
       timeNote: activityTimeNote(shot?.timeZone),
@@ -479,7 +478,7 @@ const positiveRate = (value: unknown): number | null => (typeof value === "numbe
 /**
  * The market rows an answer reads. Rows the question names come first, ranked by `marketRowScore`. A rate question
  * that names no market ("what's the best borrow rate?") matched nothing and the answer said the rate "isn't included
- * in the available market data" (QA, 22 Dec 2026): it now gets the best rows of every market, the lowest
+ * in the available market data": it now gets the best rows of every market, the lowest
  * borrow APY first for a borrow question (the Borrow list's figure, `withPageRates`) and the highest deposit APY first for
  * a yield one.
  */
@@ -527,7 +526,7 @@ export function asksOtherProtocol(text: string): boolean {
 
 /**
  * A turn's market search. A Sandbox turn whose tab sent its markets is answered from them: the chain's market rows are
- * not the Sandbox's ("cheapest place to borrow WBTC" found no WBTC figures, 22 Dec live Sandbox). Any other turn reads
+ * not the Sandbox's ("cheapest place to borrow WBTC" found no WBTC figures). Any other turn reads
  * the chain's markets, as searchMarkets does.
  */
 export const searchMarketsForTurn = internalQuery({
@@ -539,7 +538,7 @@ export const searchMarketsForTurn = internalQuery({
     // Token prices are the same everywhere: a price question keeps the price read.
     const priceQuestion = /\b(?:price|prices|priced|worth|quote|trading at)\b/i.test(text)
     // A question about another protocol's markets reads that protocol's data, never the Sandbox's: "What are Aave's
-    // USDC supply and borrow rates on Ethereum?" was answered with Sandbox Spokes (22 Dec localhost).
+    // USDC supply and borrow rates on Ethereum?" was answered with Sandbox Spokes.
     const otherProtocol = asksOtherProtocol(text)
     const sandbox = turn.sandboxSnapshot && !priceQuestion && !otherProtocol ? sandboxMarkets(turn.sandboxSnapshot, text) : null
     if (sandbox) return sandbox
@@ -628,7 +627,7 @@ export const recentCardsForTurn = internalQuery({
 
 /**
  * What a yes or no answered on the backend does to its card: a no drops it for good (the reply said it was dropped and
- * its button stayed live, 24 Dec recheck), and a yes that shows the card again retires the earlier copy.
+ * its button stayed live), and a yes that shows the card again retires the earlier copy.
  */
 export const settleCardForTurn = internalMutation({
   args: { turnId: v.id("askAITurns"), messageId: v.string(), index: v.number(), status: v.union(v.literal("cancelled"), v.literal("replaced")) },
@@ -697,7 +696,7 @@ const NETWORK_NAMES: Record<number, string> = { 1: "Ethereum", 11155111: "Ethere
 
 /**
  * A chain market row as an answer names it: an Earn row by its Hub, a Spoke's debt row by its Spoke, each with the
- * network's own name. The Sepolia card listed USDC five times at one rate under the venue "ethereum" (23 Dec QA): the
+ * network's own name. The Sepolia card listed USDC five times at one rate under the venue "ethereum": the
  * Spoke rows carried their Hub's supply APY, and a Hub's manifest label is a bare network word. A Spoke row's rate is
  * its borrow APY (`withPageRates`); the deposit APY is its Hub's Earn row.
  */
@@ -721,7 +720,7 @@ const MAX_MARKET_TERMS = 80
 
 async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { query: string; limit?: number }) {
   {
-    // The whole question comes in: a long one is read from its start, never refused (it failed the turn, 24 Dec).
+    // The whole question comes in: a long one is read from its start, never refused (it failed the turn).
     const queryText = rawQuery.trim().toLowerCase().slice(0, MAX_MARKET_QUERY)
     if (!queryText) throw new Error("Market query is empty")
     const boundedLimit = Math.min(Math.max(limit ?? 10, 1), 20)
@@ -737,8 +736,7 @@ async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { que
     const wantsPools = /\b(pool|pools|liquidity|tvl|lp)\b/.test(queryText)
     const wantsYield = /\b(yield|yields|apr|apy|rate|rates|lend|lending|supply|borrow|pay|pays|earn)\b/.test(queryText)
     const wantsBorrow = /\b(borrow|borrowing|debt|loan)\b/.test(queryText)
-    // "What does it cost to borrow USDC" asks a rate, not a price: it was answered with USDC's price alone (22 Dec
-    // localhost, Sepolia). "cost" is a price word only when the question names no borrowing or rate.
+    // "What does it cost to borrow USDC" asks a rate, not a price: it was answered with USDC's price alone. "cost" is a price word only when the question names no borrowing or rate.
     const wantsPrice =
       /\b(price|prices|worth|value|quote)\b/.test(queryText) || (/\bcosts?\b/.test(queryText) && !wantsBorrow && !wantsYield)
     const wantsAaveProtocol =

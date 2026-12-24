@@ -52,7 +52,7 @@ describe("network mode bootstrap", () => {
     expect(replace).toHaveBeenCalledTimes(1)
   })
 
-  // Speed audit, 24 Dec: every new browser session loaded its first page twice, Sandbox and then Sepolia.
+  // Every new browser session loaded its first page twice, Sandbox and then Sepolia.
   it("leaves the server the remembered chain mode for the next session, and nothing on a first visit", () => {
     vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "11155111")
     document.cookie = "avana_last_chain_mode=; max-age=0; path=/"

@@ -187,7 +187,7 @@ export function buildAaveCard(
     }
     collect(data, undefined)
     // No rewards: the answer says so, and an empty card reading "No claimable rewards returned" under a question about
-    // something else was noise (24 Dec QA).
+    // something else was noise.
     if (!rewards.length) return null
     return {
       ...base,

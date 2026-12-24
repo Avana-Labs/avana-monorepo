@@ -8,7 +8,7 @@ describe("Lend asset table on every viewport", () => {
     expect(source).not.toMatch(/function AssetCardView/)
     expect(source).not.toMatch(/MarketMobileCard/)
     expect(source).not.toMatch(/useMediaQuery/)
-    // C41/C42 (7 Dec 2026): the # column stays on phones, a narrow 28px, before the asset column starts every narrower row at the edge.
+    // C41/C42: the # column stays on phones, a narrow 28px, before the asset column starts every narrower row at the edge.
     expect(source).toMatch(/LEND_TABLE_LAYOUT\.cell\.index/)
     expect(source).toMatch(/index: \{ kind: "index", phonePx: 28 \}/)
   })

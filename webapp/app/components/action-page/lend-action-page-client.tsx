@@ -70,7 +70,7 @@ export function withdrawEarnedRows(metrics: ActionPreviewUi["metrics"], now = Da
 
 /**
  * A Deposit's or a Withdraw's receipt rows, after the amount, the costs and the review's Deposit APY with its "Risk
- * premium": the review's other rows in its order, so review rows = receipt rows (QA 23 Dec: the withdraw receipt dropped
+ * premium": the review's other rows in its order, so review rows = receipt rows (the withdraw receipt dropped
  * Deposited, the APY, the premium and Market; the deposit receipt Deposited, Wallet balance, Market and Lifetime
  * earnings). A before → after row reads where it ended, as a receipt names the health factor after a borrow; the
  * interest earned is the review's live figure, frozen at `now`.
@@ -136,11 +136,11 @@ export function LendActionPageClient({
   // unknown initial id (stale link) is treated as "no initial market" so the user
   // lands on the picker instead of a "Market unavailable" dead-end.
   // Prefer an explicit market id, then fall back to the asset id from the deep link. Either names the market's slug or
-  // its token symbol: ?market=usdc opens the USDC market when one Hub lends USDC (QA F-036 landed on the picker).
+  // its token symbol: ?market=usdc opens the USDC market when one Hub lends USDC.
   const requestedMarketId = initialMarketId ?? initialAssetId
   const validInitialMarketId = resolveRequestedLendMarketId(session.state.markets, requestedMarketId)
   // On Sepolia the markets arrive after the first render: a requested market is unknown only once they are in. Before
-  // that the page shows its loading card, never the picker it would then swap for the form (B1t, 16 Dec live check).
+  // that the page shows its loading card, never the picker it would then swap for the form (B1t).
   const marketsKnown = Object.keys(session.state.markets).length > 0
   const hasInvalidInitialMarket = Boolean(requestedMarketId) && !validInitialMarketId && marketsKnown
   const awaitingRequestedMarket = Boolean(requestedMarketId) && !validInitialMarketId && !marketsKnown
@@ -657,7 +657,7 @@ export function LendActionPageClient({
           closeHref={closeHref}
           networkCost={kind === "deposit" ? "lend-deposit" : "lend-withdraw"}
           // In a detail page's sidebar (or Home) the close link is the page itself, so "Done" did nothing: it returns to
-          // the form instead (Sandbox run 23 Dec, item 21; the same code on Sepolia).
+          // the form instead (the same code on Sepolia).
           onSecondary={
             embedded || sidebar
               ? () => {

@@ -25,7 +25,7 @@ describe("an Ask AI action card without a wallet session", () => {
     expect(screen.queryByTestId("swap")).toBeNull()
   })
 
-  // 23 Dec review: "Connect a wallet first." had no way to connect.
+  // "Connect a wallet first." had no way to connect.
   it("gives the reply the app's Get Started button, which starts the header's connect step", () => {
     getStarted.mockClear()
     render(<AskAIProposalPreview proposal={asProposal({ proposed: true, type: "action", product: "lend", kind: "deposit", assetId: "usdc", amount: "100" })!} />)

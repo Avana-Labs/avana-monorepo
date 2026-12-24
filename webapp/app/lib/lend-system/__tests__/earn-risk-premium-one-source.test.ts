@@ -6,7 +6,7 @@ import { earnMarketApyFigures } from "@/app/lib/lend-system/earn-apy"
 import { lendMarketFromSnapshot, type LendConvexSnapshot } from "@/app/lib/lend-system/market-hydration"
 import { withLendRateDetail } from "@/app/lib/lend-system/own-deposits"
 
-// 23 Dec QA: Sepolia's Earn pages read the green "+0.20%" (WETH), "+0.45%" (DAI), "+0.98%" (AAVE) and "+0.23%" (cbBTC)
+// Sepolia's Earn pages read the green "+0.20%" (WETH), "+0.45%" (DAI), "+0.98%" (AAVE) and "+0.23%" (cbBTC)
 // beside a Risk Module of "0 bps (0.00%)". The label is the fixture Hub's premium (`withLendFixture`), the card
 // services/convex's, priced from the chain's own ~0% usage. Both now read the market row.
 

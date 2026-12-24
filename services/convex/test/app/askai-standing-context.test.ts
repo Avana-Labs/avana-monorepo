@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // Every turn's standing context: the network and the whole position snapshot, whatever the question's route, length or
-// language (24 Dec QA: "Analyze my positions" read "Earn: No positions returned" beside 9 deposits; "Which network am
+// language ("Analyze my positions" read "Earn: No positions returned" beside 9 deposits; "Which network am
 // I on?" was web-searched; French read "APR 5.15%" and "no access to market data").
 import { register as registerAgent } from "@convex-dev/agent/test"
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test"
@@ -40,7 +40,7 @@ const deposit = (symbol: string, valueUsd: number, baseApyPct: number, riskPremi
   riskPremiumPct,
 })
 
-/** A Sandbox Portfolio like the QA's: 9 Earn deposits ($299,931), a Borrow account, a Loop, Umbrella and Rewards. */
+/** A Sandbox Portfolio: 9 Earn deposits ($299,931), a Borrow account, a Loop, Umbrella and Rewards. */
 const sandbox: SandboxSnapshot = {
   asOf: 1_798_000_000_000,
   source: "sandbox",

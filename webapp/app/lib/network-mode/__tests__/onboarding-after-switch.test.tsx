@@ -99,7 +99,7 @@ describe("onboarding after a switch to a chain mode", () => {
     expect(nav.router.push).toHaveBeenCalledTimes(1)
   })
 
-  // 23 Dec review: Sepolia's figures painted, then the page jumped to /onboarding.
+  // Sepolia's figures painted, then the page jumped to /onboarding.
   it("hides the new mode's page from the commit that lands a guest's switch until /onboarding is on screen", () => {
     const button = () => screen.getByRole("button", { name: "switch" })
     const view = render(<Chrome mode="sandbox" status={null} />)

@@ -67,7 +67,7 @@ describe("fitFigure (S7-98: every figure fits its box)", () => {
 describe("FitFigure", () => {
   afterEach(() => vi.restoreAllMocks())
 
-  // Portfolio on the run-7 preview (21 Dec 2026): 160 figures, each written to the ruler and read back, were one
+  // Portfolio on the run-7 preview: 160 figures, each written to the ruler and read back, were one
   // 580 ms task. A figure already inside its box is read, never measured.
   it("leaves figures that fit as they are, without the ruler or a second draw", async () => {
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(200)

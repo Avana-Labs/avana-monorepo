@@ -31,7 +31,7 @@ function boxes(page: Element) {
   }
 }
 
-// T1 (3 Dec 2026), kept for the wide onboarding (8 Dec): the skeleton draws the intro's own rail, headline, rows
+// T1, kept for the wide onboarding: the skeleton draws the intro's own rail, headline, rows
 // and button at their boxes, with the words laid out but not shown, so nothing moves when the intro replaces it.
 describe("testnet welcome skeleton", () => {
   it("draws the intro's rail, headline, rows and button at the intro's own boxes", () => {

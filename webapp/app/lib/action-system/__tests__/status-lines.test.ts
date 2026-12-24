@@ -8,7 +8,7 @@ import type { SwapRestrictionReason } from "@/app/lib/swap-system/contracts"
 import { swapButtonState, SWAP_RESTRICTION_STATUS } from "@/app/lib/swap-system/swap-labels"
 
 /**
- * Status lines are two words, three at most (3 Dec 2026; empty-states spec, section 4). Every line lives in
+ * Status lines are two words, three at most (empty-states spec, section 4). Every line lives in
  * `STATUS_LINES`, so this file checks the registry once and then scans the source for any place that shows a status
  * line without it: a `t("…")` key or a bare sentence written inline.
  */
@@ -278,7 +278,7 @@ describe("the source scan for status lines", () => {
   it("finds the status lines of every action surface", () => {
     // A scan that finds nothing would pass anything: each surface that shows a status line must be seen.
     const files = new Set(SITES.map((site) => site.file))
-    // Since the button design (8 Dec 2026) only empty pickers and the next steps that feed the button keep a line.
+    // Since the button design only empty pickers and the next steps that feed the button keep a line.
     for (const file of [
       "app/components/action-page/action-select-stage.tsx",
       "app/components/action-page/borrow-action-page-client.tsx",
@@ -320,7 +320,7 @@ describe("the source scan for status lines", () => {
 })
 
 describe("an action card says nothing but its button", () => {
-  // Owner's rule (8 Dec 2026): no status line above the button and no hint under the amount, on any action form. The
+  // No status line above the button and no hint under the amount, on any action form. The
   // reason goes on the shared main button (`ActionMainButton`); only the receipt pages keep their own message.
   // Receipts moved to /activity/[hash] on 22 Dec 2026.
   const RECEIPT_PAGES = /^app\/activity\/\[hash\]\//

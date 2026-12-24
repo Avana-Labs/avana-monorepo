@@ -127,7 +127,7 @@ describe("MarketFiltersBar", () => {
     }
   })
 
-  // M2 (3 Dec 2026): on a phone the pills ran off the screen's edge ("Assets") as if cut.
+  // M2: on a phone the pills ran off the screen's edge ("Assets") as if cut.
   it("keeps the pills whole on one scrolling line below lg, fading only the edges with more pills", () => {
     render(<Harness />)
     const rail = screen.getByTestId("market-filters-rail")
@@ -317,7 +317,7 @@ describe("MarketFiltersBar", () => {
   })
 })
 
-// M13 (3 Dec 2026): at 390px the row still cut its third pill ("Asset…") at the screen's edge.
+// M13: at 390px the row still cut its third pill ("Asset…") at the screen's edge.
 describe("MarketFiltersBar on phones", () => {
   it("puts phones on one row: the search and one icon toggle; the pill rail hides below sm", () => {
     render(<Harness />)

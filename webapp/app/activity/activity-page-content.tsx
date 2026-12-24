@@ -9,7 +9,7 @@ if (typeof window !== "undefined") load().catch(() => undefined)
 /** Client-only, like the Portfolio: the wallet sessions it reads exist only in the browser. */
 // React.lazy, not next/dynamic: a server-rendered dynamic() writes a `<link rel="preload">` for every file its manifest
 // lists for the import, and the list held files the page never ran ("preloaded using link preload but not used" on
-// every Activity load, QA 23 Dec; `product-runtime-providers.tsx`). A lazy import renders on the server and hydrates in
+// every Activity load; `product-runtime-providers.tsx`). A lazy import renders on the server and hydrates in
 // place the same way, and loads only the files the page lacks.
 const LazyActivityPageClient = lazy(() => load().then((module) => ({ default: module.ActivityPageClient })))
 

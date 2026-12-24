@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 
-// QA, 23 Dec, production: "…was preloaded using link preload but not used within a few seconds from the window's load
+// "…was preloaded using link preload but not used within a few seconds from the window's load
 // event" for 3lrd3hi3s0vrc.js and 3_lxtid2etg30.js (Portfolio), two chunks on Activity and 07pv37_i8xnoi.css (any page
 // that prefetched "/"). The JS came from server-rendered next/dynamic (it preloads every file its manifest lists for
 // the import, next/dist/shared/lib/lazy-dynamic/preload-chunks.js, used or not); the CSS from the network badge's CSS

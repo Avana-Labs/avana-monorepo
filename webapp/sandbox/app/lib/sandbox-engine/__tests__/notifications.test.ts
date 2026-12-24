@@ -517,7 +517,7 @@ describe("buildDigest", () => {
     expect(preview.critical).toMatchObject({ subject: "WBTC/USDC", preview: true, healthFactor: 1.08 })
   })
 
-  // Review 23 Dec: "Loop USDC/GHO up to 11.05%" (the catalog's estimate) beside the Loop list's 20.81%.
+  // "Loop USDC/GHO up to 11.05%" (the catalog's estimate) beside the Loop list's 20.81%.
   it("quotes a loop suggestion at the Loop list's Net APY", () => {
     const usdcLoops = MULTIPLY_MARKET_CATALOG.filter((m) => m.collateralAsset.symbol === "USDC" && m.ui.status === "active")
     expect(usdcLoops.length).toBeGreaterThan(0)

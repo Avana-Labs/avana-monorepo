@@ -19,7 +19,7 @@ export const WALLET_CTA_LABEL: Record<WalletControlSize, string> = { mobile: "Ge
  * connected wallet's avatar, short address and chevron, and the Sandbox's chip. Each state is as wide as its content,
  * so the control sits right after the header's icons with no empty run before it (a fixed 136px box left a short
  * "Sandbox" chip a gap away from Settings). 160px holds the 20px avatar, a 13px "0x1234…abcd" and the chevron, and
- * the chip's longest word, Japanese "サンドボックス" (it read "サンドボ…" at 136px, 23 Dec review); a longer label
+ * the chip's longest word, Japanese "サンドボックス" (it read "サンドボ…" at 136px); a longer label
  * truncates. The phone header, whose 320px screens have less room, caps it at 124px below 640px.
  */
 export const WALLET_TRIGGER_WIDTH: Record<WalletControlSize, string> = {

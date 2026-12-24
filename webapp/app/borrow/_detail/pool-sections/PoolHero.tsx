@@ -114,7 +114,7 @@ export function PoolHero(props: PoolHeroProps) {
 
 function PoolHeroView({ detail, leading, actions, className, hideIdentity = false }: PoolHeroProps) {
   const { t } = useTranslation()
-  // A pool page holds pledged collateral: its first tab is "Pledged", as Key Statistics names it (23 Dec).
+  // A pool page holds pledged collateral: its first tab is "Pledged", as Key Statistics names it.
   const metricTabs = React.useMemo(() => [t("Pledged"), t("Borrowed"), t("Utilization")], [t])
   const [activeMetricTab, setActiveMetricTab] = React.useState(metricTabs[0])
   React.useEffect(() => {

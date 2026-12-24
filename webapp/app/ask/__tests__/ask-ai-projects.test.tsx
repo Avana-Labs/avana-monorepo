@@ -280,7 +280,7 @@ describe("dragging a chat into a project on desktop", () => {
   })
 })
 
-// A renamed chat's long title stacked three lines in the list (24 Dec QA): it is one line, cut with an ellipsis.
+// A renamed chat's long title stacked three lines in the list: it is one line, cut with an ellipsis.
 describe("a chat's title in the list", () => {
   it("stays on one line", () => {
     renderList({ threads: [{ threadId: "t-long", title: "A very long renamed chat title about Uniswap LP fees and Loop health factors", updatedAt: 1 }] })

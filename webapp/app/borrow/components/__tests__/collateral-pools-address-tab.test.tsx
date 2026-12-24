@@ -80,7 +80,7 @@ afterEach(() => {
   window.history.replaceState(null, "", "/")
 })
 
-// 24 Dec: /borrow?tab=borrowable opened every desktop Spoke on Collateral, whatever the link said; the phone switch
+// /borrow?tab=borrowable opened every desktop Spoke on Collateral, whatever the link said; the phone switch
 // followed the address. Until a Spoke's own tabs are used, it opens on the address's tab.
 describe("Borrow's Spokes on desktop open on the link's tab", () => {
   it("opens /borrow?tab=borrowable on Borrowable on the first load", () => {

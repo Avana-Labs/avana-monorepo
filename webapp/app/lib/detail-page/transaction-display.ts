@@ -29,7 +29,7 @@ export function formatDetailTokenAmount(value: number, _priceUsd?: number): stri
   // An amount with no price to derive it from is unknown, not 0.
   if (!Number.isFinite(value)) return "—"
   // Two decimals, as every token amount on the app ("11,714.10", "21.54 ETH"); under a hundredth it reads as under it
-  // ("<0.01"), never at six places ("0.009999 USDC" in Top Depositors, 23 Dec).
+  // ("<0.01"), never at six places ("0.009999 USDC" in Top Depositors).
   const abs = Math.abs(value)
   if (abs > 0 && abs < 0.01) return `<${formatNumber(0.01, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
   return formatTokenAmount(abs)

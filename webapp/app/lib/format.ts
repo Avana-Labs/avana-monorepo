@@ -56,7 +56,7 @@ const TOKEN_AMOUNT_MIN = 0.000001
 
 /**
  * Canonical token-amount display (balances, "Available", "Outstanding debt", position amounts), in the viewer's digits:
- * - two decimals, rounded ("18,464.53", "12.35", "0.12"; 22 Dec review: "0.1182 WBTC" and "11,714.1 USDC")
+ * - two decimals, rounded ("18,464.53", "12.35", "0.12"; it showed "0.1182 WBTC" and "11,714.1 USDC")
  * - under half a hundredth: 4 significant digits, capped at 6 decimals ("0.004932"), so dust still shows
  * - a positive amount below 0.000001: "<0.000001"
  * - `compact`: 1,000 and above shortens to K/M/B with 2 decimals ("18.46K"), for tight layouts.

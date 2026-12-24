@@ -135,7 +135,7 @@ describe("Loop action page", () => {
     state.session = sessionWith([])
     render(<LoopActionPageClient kind="loop" />)
     const picker = within(screen.getByTestId("action-select-stage"))
-    // M7 (3 Dec 2026): a row names the pair alone, its debt under it. "Supply USDC / USDT · Borrow GHO" cut the pair
+    // M7: a row names the pair alone, its debt under it. "Supply USDC / USDT · Borrow GHO" cut the pair
     // on a phone, and the page's title already names the action.
     expect(picker.getByText("USDC / USDT")).toBeInTheDocument()
     expect(picker.getByText("GHO")).toBeInTheDocument()
@@ -180,7 +180,7 @@ describe("Loop action page", () => {
     state.session = sessionWith([])
     render(<LoopActionPageClient kind="loop" embedded sidebar initialMarketId={market.id} />)
 
-    // Empty-states spec: the button is the only text, with no "No LP yet" line over it (C29). #29 (Sepolia 16 Dec): a
+    // Empty-states spec: the button is the only text, with no "No LP yet" line over it (C29). #29: a
     // funded wallet was told "Get test funds"; the button now names the missing LP.
     expect(screen.queryByTestId("action-status-line")).toBeNull()
     expect(screen.getByTestId("action-footer-primary")).toHaveTextContent(`No ${market.pairLabel} LP`)
@@ -197,7 +197,7 @@ describe("Loop action page", () => {
     expect(button).not.toHaveTextContent(/LP|Swap|Get/)
   })
 
-  // Empty-states capture (2 Dec 2026): the wallet held the pool's LP unpledged (pool 3-1's Pledge saw it) and Loop said
+  // Empty-states capture: the wallet held the pool's LP unpledged (pool 3-1's Pledge saw it) and Loop said
   // the wallet had none. A Loop acts on pledged LP only, so the next step pledges it.
   it("asks to pledge LP the wallet holds in one of the pool's bands, instead of saying it has none", () => {
     const band = { slug: "uni-v4-stable-usdc-usdt-1", marketId: market.marketId, integrationId: market.integrationId }
@@ -227,7 +227,7 @@ describe("Loop action page", () => {
     }
   })
 
-  // 17 Dec Sepolia run: the Loop page crashed with React #310 ("more hooks than the previous render"). A hook sat
+  // The Loop page crashed with React #310 ("more hooks than the previous render"). A hook sat
   // after the loading view's early return, so it ran only once the markets had arrived.
   it("goes from its loading view to the form without changing its hooks", () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => {})
@@ -243,7 +243,7 @@ describe("Loop action page", () => {
     }
   })
 
-  // A link to a market that does not list (…3-104--usdc, 17 Dec) names the problem above the markets that do.
+  // A link to a market that does not list (…3-104--usdc) names the problem above the markets that do.
   it("says Market not found for an unknown market in the link, with the Loop markets to pick from", () => {
     state.session = sessionWith([])
     render(<LoopActionPageClient kind="loop" initialMarketId="sepolia-market-3-104--usdc" closeHref="/loop" />)
@@ -292,7 +292,7 @@ describe("Loop action page", () => {
     }
   })
 
-  // C21 (3 Dec 2026): a 1.50x loop opened on the full page showed the ruler at 1x and the LP's value twice.
+  // C21: a 1.50x loop opened on the full page showed the ruler at 1x and the LP's value twice.
   describe("on a loop the wallet already holds", () => {
     const at150: LoopPosition = { ...position, debtValueUsd: 10_000 / 3, leverage: 1.5, healthFactor: 2.7 }
 
@@ -417,7 +417,7 @@ describe("Loop quotes answer the inputs on screen (stale-quote P0)", () => {
     await act(async () => first.resolve(quoteFor(first.intent, position)))
     await waitFor(() => expect(primary()).toHaveAttribute("data-look", "ready"))
 
-    // The LP lowers the amount and presses Review before the new amount's quote lands (the QA race: $2,000, then $200).
+    // The LP lowers the amount and presses Review before the new amount's quote lands (the race: $2,000, then $200).
     fireEvent.change(field, { target: { value: "50" } })
     expect(primary()).toHaveAttribute("aria-busy", "true")
     fireEvent.click(primary())
@@ -465,7 +465,7 @@ describe("Loop quotes answer the inputs on screen (stale-quote P0)", () => {
   })
 })
 
-// M18 (3 Dec 2026): Loop's Review showed the Collateral alone. It names the Debt, in its token as the form's Debt field
+// M18: Loop's Review showed the Collateral alone. It names the Debt, in its token as the form's Debt field
 // reads it, and the Leverage the quote runs at, above the health factor.
 describe("Loop Review states the debt and the leverage", () => {
   it("lists them in its one summary, under the health factor (S7-45)", async () => {

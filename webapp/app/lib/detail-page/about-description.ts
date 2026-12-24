@@ -13,7 +13,7 @@ export type AboutTemplate =
 
 export const ABOUT_TEMPLATES = {
   lend: "{name} ({symbol}) is deposited in Avana's Hub on {chain}. Depositors earn the interest borrowers pay, at a rate that rises as more of the deposits are borrowed, net of the reserve factor. The main risk is liquidity: withdrawals depend on the Hub's unborrowed {symbol}, so a fully borrowed market can delay them until loans are repaid. Avana prices {symbol} with Aave V4's oracle and keeps every loan within its collateral limits through liquidations.",
-  // A Sandbox token no mainnet feed is recorded for: its Oracle section reads "Avana · Not on chain" (R1#13, 23 Dec 2026).
+  // A Sandbox token no mainnet feed is recorded for: its Oracle section reads "Avana · Not on chain" (R1#13).
   lendOffChain: "{name} ({symbol}) is deposited in Avana's Hub on {chain}. Depositors earn the interest borrowers pay, at a rate that rises as more of the deposits are borrowed, net of the reserve factor. The main risk is liquidity: withdrawals depend on the Hub's unborrowed {symbol}, so a fully borrowed market can delay them until loans are repaid. Avana prices {symbol} from its market price, which is not kept on chain, and keeps every loan within its collateral limits through liquidations.",
   asset:
     "{name} ({symbol}) is a Hub asset you borrow on Avana on {chain}, against LP positions from approved pools. The borrow rate follows the asset's utilization plus each collateral's risk premium, and you can repay at any time. The key risk is liquidation: if your collateral's value falls below its market's liquidation threshold, part of it is sold to repay the debt. Avana values the collateral with its LP oracle and the debt with Aave V4's oracle, so trading in a pool alone cannot liquidate you.",

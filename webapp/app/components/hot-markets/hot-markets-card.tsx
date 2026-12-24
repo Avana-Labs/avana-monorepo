@@ -81,7 +81,7 @@ function HotMarketsFrame({
       aria-busy={loading || undefined}
       data-testid="hot-markets"
     >
-      {/* 23 Dec: on a phone the title takes Loop Featured's arrows and the rows go one at a time;
+      {/* On a phone the title takes Loop Featured's arrows and the rows go one at a time;
           from md the arrows go and the rows stack as before. */}
       <div className="flex h-10 items-center justify-between gap-2 px-3 max-md:mb-5" data-testid="hot-markets-header">
         <h2 id="hot-markets-title" className={cn(RAIL_TITLE_CLASS, "mb-0")}>

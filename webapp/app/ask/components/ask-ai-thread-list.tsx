@@ -156,7 +156,7 @@ export function AskAIThreadList({
     if (early === "search") setSearchOpen(true)
     if (early === "checkins") setCheckinsOpen(true)
   }, [])
-  // A chat in a project lists under it, not also in Recents (F25, 23 Dec).
+  // A chat in a project lists under it, not also in Recents (F25).
   // Nor a pinned one, which lists above it.
   const shownThreads = useMemo(() => {
     const pinned = new Set(pinnedThreads.map((thread) => thread.threadId))
@@ -184,7 +184,7 @@ export function AskAIThreadList({
     event.preventDefault()
   }
   const projectsOn = Boolean(projects && onCreateProject)
-  // Drag a chat onto a project, onto New project, or back onto Recents (F27, 24 Dec), on desktop: a phone keeps the
+  // Drag a chat onto a project, onto New project, or back onto Recents (F27), on desktop: a phone keeps the
   // chat's ⋯ menu. The chat travels under its own data type, so a drop on the message box writes nothing there.
   const dragOn = Boolean(projectsOn && onMoveThread)
   const [dragged, setDragged] = useState<{ threadId: string; projectId?: string } | null>(null)
@@ -399,7 +399,7 @@ export function AskAIThreadList({
             closeOnPhone()
           }}
           title={thread.title}
-          // One line, cut with "…": a long or renamed title never stacks (QA 24 Dec: three lines); `title` shows it whole.
+          // One line, cut with "…": a long or renamed title never stacks (three lines); `title` shows it whole.
           className="min-h-11 lg:min-h-9 min-w-0 flex-1 truncate px-2.5 py-2 text-left text-[14px] leading-5"
           data-testid="ask-ai-thread-title"
         >
@@ -504,7 +504,7 @@ export function AskAIThreadList({
               <div className="flex flex-col gap-px">{pinnedThreads.map((thread) => renderThread(thread, "pinned"))}</div>
             </div>
           ) : null}
-          {/* Projects (F25, 23 Dec): a person's named groups of chats, above Recents, as Claude's sidebar has them. */}
+          {/* Projects (F25): a person's named groups of chats, above Recents. */}
           {projectsOn && projects ? (
             <div role="group" className="mb-4" aria-label={t("Projects")} data-testid="ask-ai-projects">
               <p className="flex h-8 items-center px-2.5 text-[12px] font-medium leading-4 text-muted-foreground">{t("Projects")}</p>

@@ -52,7 +52,7 @@ type HighlightCarouselProps = {
 const WHOLE_CARD_MIN_PX = 340
 /**
  * Whole cards rest on a card edge and move one card at a time: a row that drifted showed its first card cut off on the
- * left a few seconds after the page opened (Loop Featured, 17 Dec). The rest keeps the drift's pace, within bounds.
+ * left a few seconds after the page opened (Loop Featured). The rest keeps the drift's pace, within bounds.
  */
 const WHOLE_CARD_REST_MS = { min: 4_000, max: 8_000 }
 

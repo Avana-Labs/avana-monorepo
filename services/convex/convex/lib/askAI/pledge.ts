@@ -59,7 +59,7 @@ export function borrowAsk(prompt: string): { assetId: string; amount: string } |
 /**
  * The part of a request that names the LP. In "borrow 100 GHO against my USDC/DAI LP" the LP comes after "against";
  * in "pledge my USDC/DAI LP and borrow 100 GHO", before the borrow. Read whole, GHO counted as a third pair token, no
- * LP matched, and the card opened on a market the model guessed (weETH/ETH, QA).
+ * LP matched, and the card opened on a market the model guessed (weETH/ETH).
  */
 function lpPart(prompt: string): string {
   const against = /\bagainst\b([\s\S]*)$/i.exec(prompt)
@@ -176,7 +176,7 @@ export function loopAmountUnread(request: string): { amount?: string; symbol?: s
  */
 export function loopAmountUsd(request: string): string | undefined {
   // Without its multiples: "Loop 2x DAI/GHO using $500" read 2 as the amount, dropped the $500, and its yes added
-  // 17,467 GHO of debt to the whole loop (24 Dec recheck).
+  // 17,467 GHO of debt to the whole loop.
   const prompt = withoutMultiples(withPlainAmounts(request).text)
   const match =
     /\bloop\s+(\$)?(\d[\d,]*(?:\.\d+)?)(k)?\s*([a-z][a-z0-9.]{1,9})?/i.exec(prompt) ??
@@ -196,12 +196,12 @@ export function loopAmountUsd(request: string): string | undefined {
 /**
  * "Loop ETH / GHO at 2x using 1 ETH", "Loop 500 USDC on ETH/USDT at 2x": the Loop card on that pair's market, at its
  * multiple, with the dollars asked in its Collateral field. A loop the wallet already holds on that pair comes first.
- * Null when no market here has that pair, so the reply says so and no card is promised (22 Dec live Sandbox: the reply
+ * Null when no market here has that pair, so the reply says so and no card is promised (the reply
  * spoke of a card and none showed).
  */
 export function loopProposal(prompt: string, markets: readonly LoopMarketRow[]): { proposal: LoopProposal; pair: string } | null {
   // The pair is the two tokens joined together; the amount's token is not one of them ("500 USDC on ETH/USDT" read as
-  // three tokens, matched no market, and the reply said it could not open the loop, QA).
+  // three tokens, matched no market, and the reply said it could not open the loop).
   // "ETH USDT", with only a space, is the pair too, where a market has it ("There isn't a Loop market for ETH / USDT").
   const words = prompt.toLowerCase().replace(/([a-z0-9.])([^\x00-\x7f])|([^\x00-\x7f])([a-z0-9])/g, "$1$3 $2$4").split(/\s+/).map((word) => word.replace(/[^a-z0-9.]|\.$/g, ""))
   const spaced = words

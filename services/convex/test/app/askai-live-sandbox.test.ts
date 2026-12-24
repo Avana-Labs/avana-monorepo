@@ -1,7 +1,7 @@
 // @vitest-environment edge-runtime
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The live Sandbox check of 22 Dec 2026 (app.avana.cc/ask, the starter wallet): five questions answered wrong.
+// Sandbox questions (app.avana.cc/ask, the starter wallet): five questions answered wrong.
 
 import { register as registerAgent } from "@convex-dev/agent/test"
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test"
@@ -181,7 +181,7 @@ describe("3: Borrow and Loop cards", () => {
     expect(isLoopRequest("How does Loop work?")).toBe(false)
   })
 
-  it("reads the multiple before the word loop: \"Open a 2x loop on USDC / USDT with 1,000 USDC\" (22 Dec localhost)", () => {
+  it("reads the multiple before the word loop: \"Open a 2x loop on USDC / USDT with 1,000 USDC\"", () => {
     const question = "Open a 2x loop on USDC / USDT with 1,000 USDC"
     expect(isLoopRequest(question)).toBe(true)
     expect(isLoopRequest("Start a 3x loop on ETH / GHO")).toBe(true)
@@ -240,7 +240,7 @@ describe("4: the cheapest place to borrow WBTC, from the Sandbox's own markets",
     expect(String(context.note)).toMatch(/draw cap/)
   })
 
-  it("leaves an Aave question to Aave's data, and a Sandbox Spoke named after a DEX to the Sandbox (22 Dec localhost)", () => {
+  it("leaves an Aave question to Aave's data, and a Sandbox Spoke named after a DEX to the Sandbox", () => {
     expect(asksOtherProtocol("What are Aave's USDC supply and borrow rates on Ethereum?")).toBe(true)
     expect(asksOtherProtocol("Compare Avana and Aave borrow rates for USDC")).toBe(false)
     expect(asksOtherProtocol(question)).toBe(false)
@@ -276,7 +276,7 @@ describe("5: if ETH drops 30%, the health factor and the loop liquidated first",
     expect(stress.liquidationOrder[0]).toBe("ETH / GHO · Blue-chip Loop")
   })
 
-  it("values an 80/20 pool by its weights and gives no liquidation fall when the debt falls too (22 Dec localhost)", () => {
+  it("values an 80/20 pool by its weights and gives no liquidation fall when the debt falls too", () => {
     expect(pairSymbols("Balancer Weighted LPs · 80/20 AURA/WETH")).toEqual(["aura", "weth"])
     expect(pairWeights("80/20 AURA/WETH")).toEqual([0.8, 0.2])
     expect(pairWeights("ETH / GHO")).toBeUndefined()

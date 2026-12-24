@@ -21,7 +21,7 @@ describe("Route content skeleton", () => {
     navigation.pathname = "/ask"
   })
 
-  // T1 (3 Dec 2026): only the detail pages have a route loading state, and only the Portfolio waits behind the
+  // T1: only the detail pages have a route loading state, and only the Portfolio waits behind the
   // onboarding gate. The list pages, home, Rewards, Ask and action pages draw their own page (or keep the one being
   // left) instead of a generic skeleton that looked like none of them.
   it.each(["/", "/earn", "/borrow", "/loop", "/rewards", "/swap", "/ask", "/actions/borrow", "/portfolios"])(
@@ -64,7 +64,7 @@ describe("Route content skeleton", () => {
     },
   )
 
-  // QA window (2 Dec 2026): the panel and the chart moved down when the page replaced a shorter shell line. Since C13
+  // The panel and the chart moved down when the page replaced a shorter shell line. Since C13
   // the line is the identity row of chips: the shell's row and every chip in it are one chip tall (min-h-6, h-6), as
   // the loaded row's are, so the page replaces the shell without moving.
   it.each(["/borrow/collateral/uni-v3-bluechip-weth-usdt", "/earn/assets/eth", "/loop/markets/v4-usdc-usdt--gho"])(

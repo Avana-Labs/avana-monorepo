@@ -176,7 +176,7 @@ describe("Ask AI generated-turn lifecycle", () => {
     expect(queue.map((row) => [row.prompt, row.status])).toEqual([["Analyze risk", "cancelled"]])
   })
 
-  // QA 24 Dec: Stop showed a red error with no Retry and took a message (20 → 19).
+  // Stop showed a red error with no Retry and took a message (20 → 19).
   test("an answer stopped before its first word gives its message back and can be retried", async () => {
     const t = askAITest()
     const owner = t.withIdentity({ subject: "ask-guest:stop-refund" })
@@ -256,7 +256,7 @@ describe("Ask AI generated-turn lifecycle", () => {
     expect(quota).not.toHaveProperty("tokensRemaining")
   })
 
-  test("reads yesterday's message count as a full day, its reset the next one ahead (23 Dec: '1 left' after the reset)", async () => {
+  test("reads yesterday's message count as a full day, its reset the next one ahead ('1 left' after the reset)", async () => {
     vi.useFakeTimers({ toFake: ["Date"] })
     try {
       const t = askAITest()

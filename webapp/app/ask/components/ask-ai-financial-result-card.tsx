@@ -84,7 +84,7 @@ function ResultTable({ columns, rows }: { columns: string[]; rows: ResultRow[] }
   const figureText = (cell: string) =>
     cell.replace(/ at ([\d.,]+\s?[x×])$/, (_, leverage: string) => ` ${t("at {leverage}").replace("{leverage}", leverage)}`)
   // Rows that share a name and differ only by venue (one asset on several Spokes) read the same in the one-figure
-  // table ("USDC · 4.69% borrow" on every row, 22 Dec QA): there the venue joins the name and leaves the menu.
+  // table ("USDC · 4.69% borrow" on every row): there the venue joins the name and leaves the menu.
   const venue = columns.findIndex((column) => /^venue$/i.test(column))
   const names = rows.map((row) => row.cells[0])
   const venueInName = venue > 0 && names.some((name, index) => names.indexOf(name) !== index)

@@ -146,7 +146,7 @@ describe("Rewards in Sandbox", () => {
     expect(screen.getAllByText("Earned").length).toBeGreaterThanOrEqual(3)
   })
 
-  // Speed audit, 24 Dec: the quests waited for the wallet's record, so the first picture (the page's largest paint)
+  // The quests waited for the wallet's record, so the first picture (the page's largest paint)
   // started seconds late and the footer moved when they came.
   it("has the quest cards in place before the wallet's record arrives, the first picture first, no state claimed yet", () => {
     state.reads = { ...SANDBOX_READS, "wallet/rewards:summary": undefined }
@@ -188,7 +188,7 @@ describe("Rewards in Sandbox", () => {
     }
   })
 
-  // 23 Dec review: on a phone the card's button moves to the page's pinned bar (no buttons inside cards); from md the
+  // On a phone the card's button moves to the page's pinned bar (no buttons inside cards); from md the
   // Claimable card keeps it. One Redeem AVA shows at each width.
   it("has one Claim button per width: the Claimable card's from md, the pinned phone bar's below, both in brand style", () => {
     const { container } = renderPage()
@@ -222,7 +222,7 @@ describe("Rewards in Sandbox", () => {
     )
   })
 
-  // Two lines at most, never three; the earned quest's faded hint stays as designed (23 Dec).
+  // Two lines at most, never three; the earned quest's faded hint stays as designed.
   it("keeps each quest card's description to two lines", () => {
     const { container } = renderPage()
     const descriptions = [...container.querySelectorAll("[data-carousel-card] p")]

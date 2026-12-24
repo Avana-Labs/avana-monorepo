@@ -159,7 +159,7 @@ describe("Loop markets table without a CF column", () => {
   })
 })
 
-// C28 (3 Dec 2026): the columns were uneven, with an empty band after Utilization at the right edge. The figure
+// C28: the columns were uneven, with an empty band after Utilization at the right edge. The figure
 // columns now share the room evenly and each row ends on its Loop button, as Lend's Deposit and Borrow's Pledge do.
 describe("Loop markets table columns and row action", () => {
   const renderTable = (rows: LoopMarketRow[]) => render(<ExploreLoopsMarketsTable rows={rows} pageSize={12} />)
@@ -176,7 +176,7 @@ describe("Loop markets table columns and row action", () => {
       LOOP_COLUMN_CLASS.action,
     ])
     expect(container.querySelector("thead")!.textContent).not.toContain("Your deposit")
-    // Collateral takes the rest of the row; every figure has a width of its own before its numbers arrive (24 Dec: the
+    // Collateral takes the rest of the row; every figure has a width of its own before its numbers arrive (the
     // columns moved as the table filled), and the row fits at lg (983px) and xl (1120px), with and without Your deposit.
     expect(LOOP_COLUMN_CLASS.collateral).toContain("lg:w-auto")
     for (const connected of [true, false]) {
@@ -228,7 +228,7 @@ describe("Loop markets table columns and row action", () => {
   })
 })
 
-// 22 Dec 2026: one filter row on every market list. Loop's pill tabs (cut at "Smart Loops" on a phone, no chain
+// One filter row on every market list. Loop's pill tabs (cut at "Smart Loops" on a phone, no chain
 // filter, two lines) became Borrow's MarketFiltersBar, with the Loop categories as its Markets facet.
 describe("Loop filter row", () => {
   const rows = [
@@ -251,12 +251,12 @@ describe("Loop filter row", () => {
   })
 })
 
-// M1 (3 Dec 2026): phones keep one figure beside the asset, as the Lend and Borrow tables do: the Net APY, with the
+// M1: phones keep one figure beside the asset, as the Lend and Borrow tables do: the Net APY, with the
 // leverage as its sub-line, under a "Net APY · Leverage" header.
 describe("Loop markets table on phones", () => {
   const renderTable = (rows: LoopMarketRow[]) => render(asViewer(<ExploreLoopsMarketsTable rows={rows} pageSize={12} />))
 
-  // C42 (7 Dec 2026): a phone row is # · pair · one figure its header's menu picks, Net APY first.
+  // C42: a phone row is # · pair · one figure its header's menu picks, Net APY first.
   it("drops the Leverage column below sm and shows the one figure the header's menu picks", () => {
     const { container } = renderTable([row({ apy: "28.40%", partnerRewards: "5.00x" })])
     expect(LOOP_COLUMN_CLASS.leverage).toMatch(/^hidden sm:table-column\b/)

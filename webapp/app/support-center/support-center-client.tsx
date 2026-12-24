@@ -472,7 +472,7 @@ export function SupportCenterClient() {
 
   return (
     // No min height of its own: the site's column already fills the screen, and 100vh less 56px overran the header and
-    // the Sandbox banner, so the page scrolled 89px with nothing below (23 Dec review).
+    // the Sandbox banner, so the page scrolled 89px with nothing below.
     <main className="bg-background text-foreground">
       <div className="mx-auto w-full max-w-[960px] px-4 pb-16 pt-8 sm:px-6 sm:pt-12 lg:px-8">
         <header className="border-b border-border pb-6 sm:pb-8">

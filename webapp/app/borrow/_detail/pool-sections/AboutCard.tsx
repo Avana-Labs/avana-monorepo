@@ -178,7 +178,7 @@ const MAX_ABOUT_CHIPS = 4
 
 /**
  * The link chips' row. A row too narrow for every chip wraps onto further lines, each chip whole with its full short
- * address, never cut at the screen's edge (QA, 3 Dec 2026: at 390px a sideways-scrolling row cut "Vault 0x0E…").
+ * address, never cut at the screen's edge (at 390px a sideways-scrolling row cut "Vault 0x0E…").
  * `relative` keeps each chip's sr-only status text inside the row.
  */
 const ABOUT_LINK_CHIPS_ROW_CLASS = "relative flex flex-wrap items-center gap-2"

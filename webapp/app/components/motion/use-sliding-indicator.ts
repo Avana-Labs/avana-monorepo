@@ -54,7 +54,7 @@ export function useSlidingIndicator<T extends HTMLElement>(activeKey: unknown) {
     // Each tab too: a new language changes the tabs' widths inside a container that keeps its own.
     for (const child of Array.from(container.children)) observer.observe(child)
     // A switch between English and Arabic flips the row without resizing anything: the pill stayed where the tab was
-    // in the old direction (23 Dec review). Measure again when the page's direction or language changes.
+    // in the old direction. Measure again when the page's direction or language changes.
     const flips = typeof MutationObserver === "undefined" ? null : new MutationObserver(() => measure(true))
     flips?.observe(document.documentElement, { attributes: true, attributeFilter: ["dir", "lang"] })
     return () => {

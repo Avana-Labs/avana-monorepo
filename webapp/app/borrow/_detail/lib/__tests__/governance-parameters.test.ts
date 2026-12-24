@@ -50,7 +50,7 @@ describe("risk parameter normalization", () => {
     expect(about.parameters.map((parameter) => parameter.value)).toEqual(["78.00%", "5.00% - 5.55%", "$120.0M", "$40.0M"])
   })
 
-  // 23 Dec: the Sandbox USDC borrow page listed Max LTV, Deposit capacity and Liquidation bonus, a collateral's.
+  // The Sandbox USDC borrow page listed Max LTV, Deposit capacity and Liquidation bonus, a collateral's.
   it("lists a borrowable asset's own parameters on an asset page: borrow cap and reserve factor", () => {
     const about = withGovernanceParameterView(
       {

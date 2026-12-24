@@ -23,7 +23,7 @@ describe("a yes is only a yes", () => {
 
 describe("anything else goes to the model, and never runs a card", () => {
   each(null, [
-    // Each ran a card, or dropped one, in the 24 Dec re-audit or the voice run.
+    // Each ran a card, or dropped one, in an earlier version.
     ["en", "Ok, list my Umbrella stakes first"], ["en", "ok thanks"], ["en", "yes, half of it"], ["en", "Sure, borrow more against my LP"], ["en", "Okay wait a second"],
     ["en", "Okay use DAI in place of GHO"], ["en", "Okay can you walk me through the risk"], ["en", "Sure let me think about it first"], ["en", "yes but make it 1.5 instead"],
     ["en", "I don't know yet"], ["en", "don't stop"], ["en", "No I meant the deposit rate not the borrow rate"], ["en", "yes and"], ["en", "yes, can you"], ["en", "yes?"], ["en", "not yet"],
@@ -35,7 +35,7 @@ describe("anything else goes to the model, and never runs a card", () => {
     ["ja", "はい、でも待って"], ["ja", "はい、金利を教えて"], ["ko", "네 그런데 잠깐만요"], ["ko", "네트워크 알려줘"], ["ko", "예치해줘"],
   ])
 
-  // The 24 Dec recheck: each of these ran a card, or was read the wrong way.
+  // Each of these ran a card, or was read the wrong way.
   each(null, [
     ["en", "Okay, um"], ["en", "ok so"], ["en", "yes so"], ["en", "okay hey"], ["en", "ok well"], ["en", "ok now"], ["en", "sounds good thanks"], ["en", "sure thing, thanks"], ["en", "yes later"], ["en", "yes just half"],
     ["es", "vale, gracias"], ["es", "ya"], ["es", "vale, entonces"], ["fr", "d'accord merci"], ["fr", "parfait merci"], ["fr", "bon alors"], ["de", "in Ordnung, danke"], ["de", "Passt, danke!"], ["de", "nicht sicher"], ["de", "ja aber"],
@@ -47,7 +47,7 @@ describe("anything else goes to the model, and never runs a card", () => {
   ])
   each("cancel", [["en", "No, no, cancel it"], ["es", "no quiero"], ["ko", "아니요 괜찮아요"], ["ja", "いいえ、大丈夫です"], ["en", "no I don't want it"], ["pt", "claro que não"]])
 
-  // The second 24 Dec recheck: a question, an "I see" or a cut-off sentence each ran a card, and a no in plain words did not drop one.
+  // A question, an "I see" or a cut-off sentence each ran a card, and a no in plain words did not drop one.
   each(null, [
     ["zh", "对吧"], ["zh", "是吧"], ["zh", "可以吧"], ["zh", "确定吧"], ["zh", "嗯"], ["en", "you sure"], ["en", "would you approve"], ["en", "just to confirm"], ["en", "can you confirm that this works"], ["en", "cool"], ["en", "great"], ["en", "perfect"],
     ["en", "oh ok"], ["en", "so that's correct"], ["en", "yes I want to"], ["ja", "いいよね"], ["ja", "問題ないよね"], ["ja", "了解です"], ["ja", "確認します"], ["ko", "알겠습니다"], ["hi", "अच्छा"], ["hi", "ठीक है ना"], ["nl", "maar goed"], ["fr", "entendu"],

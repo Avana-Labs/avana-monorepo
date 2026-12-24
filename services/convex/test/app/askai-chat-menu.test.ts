@@ -248,7 +248,7 @@ describe("a deleted chat", () => {
     expect(open.threadId).not.toBe(asking.threadId)
   })
 
-  // A stopped or failed answer is stored with words, and quoting it back failed every Memory turn (24 Dec).
+  // A stopped or failed answer is stored with words, and quoting it back failed every Memory turn.
   test("Memory quotes only finished answers, as words without the provider's ids", async () => {
     const t = harness()
     const owner = t.withIdentity({ subject: OWNER })

@@ -175,7 +175,7 @@ export function LiveAccruingUsd({
   return <LiveUsd value={value} fractionDigits={fractionDigits} fit={fit} />
 }
 
-/** A "today" line's decimals: the app's two for every $ amount ("+$4.11", never "+$4.1119" or "+$0.0000", 23 Dec review). */
+/** A "today" line's decimals: the app's two for every $ amount ("+$4.11", never "+$4.1119" or "+$0.0000"). */
 const TODAY_DIGITS = 2
 
 /**

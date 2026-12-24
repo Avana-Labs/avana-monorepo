@@ -27,7 +27,7 @@ const SKELETON_NAV_ROW = "flex h-9 items-center gap-3 rounded-lg px-2.5 text-lef
 const SKELETON_NAV_ICON = "size-[18px] shrink-0 text-foreground/70"
 
 // A click on the loading view's Search or Check-ins row is kept and opened by the live list when it mounts, so a
-// click made before the page is ready is never lost (17 Dec: "the first click did nothing").
+// click made before the page is ready is never lost ("the first click did nothing").
 type EarlyClick = "search" | "checkins"
 let earlyClick: EarlyClick | null = null
 export function takeAskAIEarlyClick(): EarlyClick | null {
@@ -118,7 +118,7 @@ export function AskAILoadingBody() {
   const [greetingAt, setGreetingAt] = useState<Date | null>(() => (loadingViewReady ? new Date() : null))
   const greeting = greetingAt ? formatAskAIGreeting(null, greetingAt, { guest: true, t, pick: askAIGreetingPick() }) : ""
   const [resuming, setResuming] = useState(() => (loadingViewReady ? readResuming() : false))
-  // A wait past SLOW_LOAD_MS (A8, 22 Dec: a guest's session and chat list took 17-45 s on Sepolia, behind a box that
+  // A wait past SLOW_LOAD_MS (A8: a guest's session and chat list took 17-45 s on Sepolia, behind a box that
   // could not be typed in and said nothing) says so in the box itself, so nothing on the page moves.
   const [slow, setSlow] = useState(() => loadingSince !== null && Date.now() - loadingSince >= SLOW_LOAD_MS)
   // The box takes words from the first paint: what is typed goes to the next copy, then to the live composer.
@@ -204,7 +204,7 @@ export function AskAILoadingBody() {
                     {greeting}
                   </h1>
                   {/* Only in the server's HTML and the render that hydrates it: a script React creates on the client never
-                      runs and logs "Encountered a script tag" (22 Dec), and those copies have the greeting already. */}
+                      runs and logs "Encountered a script tag", and those copies have the greeting already. */}
                   {hydrated ? null : (
                     <script
                       nonce={nonce}

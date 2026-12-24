@@ -52,7 +52,7 @@ const elements = (node: HastNode | undefined, tagName: string): HastNode[] =>
 
 /**
  * A table the reply writes in markdown, drawn as the cards' own table: it fits its column, and on a phone shows the
- * name and one figure picked from the header (23 Dec review: a 510 px table in a 375 px phone).
+ * name and one figure picked from the header (a 510 px table in a 375 px phone).
  */
 export function markdownTableRows(node: HastNode | undefined): { columns: string[]; rows: string[][] } {
   const [header, ...body] = elements(node, "tr").map((row) => (row.children ?? []).filter((cell) => cell.tagName === "th" || cell.tagName === "td").map((cell) => textOf(cell).trim()))
@@ -75,7 +75,7 @@ function MarkdownTable({ node }: { node?: HastNode }) {
   if (columns.length < 2) return null
   return (
     <AskAIFitTable
-      // In an answer the table sits in the prose, as the Claude app's do: no box, a header row and thin lines.
+      // In an answer the table sits in the prose: no box, a header row and thin lines.
       variant="prose"
       rightFigures={figureColumns(rows, columns.length)}
       className="my-4"
@@ -92,7 +92,7 @@ function MarkdownTable({ node }: { node?: HastNode }) {
 
 /**
  * A line the model starts with "•" is a list item, as it reads in the plain text: markdown does not know the mark, so
- * "Borrow:\n• Meteora …\n• Aerodrome …" ran together into one paragraph (22 Dec localhost, "Find GHO markets").
+ * "Borrow:\n• Meteora …\n• Aerodrome …" ran together into one paragraph ("Find GHO markets").
  * Code blocks are left as written.
  */
 export function bulletsAsList(text: string): string {
@@ -119,7 +119,7 @@ export function withoutEmptyCents(text: string): string {
  */
 export const AskAIMarkdown = memo(function AskAIMarkdown({ text, fade = false }: { text: string; fade?: boolean }) {
   return (
-    // Reading type as the Claude app's answers: paragraphs apart, lists indented with room between
+    // Reading type: paragraphs apart, lists indented with room between
     // items, bold lead-ins, inline code as a small grey chip, quotes behind a thin rule.
     <div className="aui-md break-words [&_p]:my-3.5 [&_>*:first-child]:mt-0 [&_>*:last-child]:mb-0 [&_ul]:my-3.5 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-3.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:my-1.5 [&_li]:pl-1 [&_li>p]:my-1 [&_li::marker]:text-muted-foreground [&_ul_ul]:my-1 [&_ol_ol]:my-1 [&_strong]:font-semibold [&_h1]:mb-2 [&_h1]:mt-6 [&_h1]:text-[1.25em] [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:mt-6 [&_h2]:text-[1.15em] [&_h2]:font-semibold [&_h3]:mb-1.5 [&_h3]:mt-5 [&_h3]:font-semibold [&_blockquote]:my-3.5 [&_blockquote]:border-l-2 [&_blockquote]:border-foreground/15 [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground [&_hr]:my-6 [&_hr]:border-border/60 [&_:not(pre)>code]:rounded-md [&_:not(pre)>code]:bg-muted [&_:not(pre)>code]:px-1.5 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:font-mono [&_:not(pre)>code]:text-[0.85em] [&_pre]:my-3.5 [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:bg-muted [&_pre]:px-4 [&_pre]:py-3 [&_pre]:font-mono [&_pre]:text-[13px] [&_pre]:leading-5">
       <ReactMarkdown

@@ -17,7 +17,7 @@ export function AskAISidebarGlyph() {
 }
 
 /**
- * The thin column of icons left when the chat list is closed, from 768px (as ChatGPT's): open the
+ * The thin column of icons left when the chat list is closed, from 768px: open the
  * list, a new chat, search the chats, Check-ins. Hidden on phones and while the list is open. The loading view draws
  * it too (without the actions it cannot run yet), so the page takes over without a move.
  */

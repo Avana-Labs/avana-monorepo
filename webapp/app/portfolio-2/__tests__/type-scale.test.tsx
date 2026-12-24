@@ -27,7 +27,7 @@ afterEach(cleanup)
 
 const read = (file: string) => readFileSync(resolve(__dirname, "..", file), "utf8")
 
-// P28 (3 Dec 2026): one type scale, so nothing competes with the balance. Section titles are 16px medium, the
+// P28: one type scale, so nothing competes with the balance. Section titles are 16px medium, the
 // Wallet/Earn/Borrow/Loop tabs 14px medium (muted until chosen), and stat labels 12px muted. It replaces P1's 18/20px
 // sub-headings. DS1: tables take the Loop table's size, 15px text over 13px captions in 66px rows, with h-7 13px row
 // buttons.
@@ -112,7 +112,7 @@ describe("Portfolio 2's type scale", () => {
     expect(button.className).not.toContain("h-auto")
   })
 
-  // U1 (3 Dec 2026): the scale moved to a shared module (lib/ui/type-scale) with the same classes, for every page that
+  // U1: the scale moved to a shared module (lib/ui/type-scale) with the same classes, for every page that
   // takes it.
   it("keeps P25's and P28's classes in the shared module, with DS1's table size", () => {
     // P29: the balance a quarter smaller than P25's 34/40px.

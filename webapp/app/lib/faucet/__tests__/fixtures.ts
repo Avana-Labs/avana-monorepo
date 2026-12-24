@@ -6,7 +6,7 @@ import type { TokenLine } from "../grants"
 import type { LpManifest } from "../lp-mint"
 
 /**
- * A mocked chain listing Ethereum Sepolia's Borrow sections (21 Dec 2026): seven stable, four governance, four
+ * A mocked chain listing Ethereum Sepolia's Borrow sections: seven stable, four governance, four
  * blue-chip, three ETH and two BTC pairs on Uniswap v2, v3 and v4, and the seven Loop pools. The faucet wallet's sends
  * are estimated on the mined state, as a node does: a v2 pair refuses to mint before its tokens are in a block.
  */

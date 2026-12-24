@@ -22,7 +22,7 @@ export type WalletFlow = {
 }
 
 /**
- * "999.00 DAI", "1.98 USDC", "0.000712 ETH": two decimals, as every token amount in the app reads (22 Dec review: a
+ * "999.00 DAI", "1.98 USDC", "0.000712 ETH": two decimals, as every token amount in the app reads (a
  * Deposit fee of "54.6037 USDT" and a Swap of "2,497.1 USDT"); six for an amount under a hundredth, so dust still shows.
  */
 export function tokenFigure(amount: number, symbol: string): string {
@@ -32,7 +32,7 @@ export function tokenFigure(amount: number, symbol: string): string {
 
 /**
  * A small amount (under 1 token) to 4 significant digits, a larger one as `tokenFigure`: two fees of 0.0028 and 0.0066
- * ETH both read "0.01 ETH" beside $8.59 and $19.93 (23 Dec review).
+ * ETH both read "0.01 ETH" beside $8.59 and $19.93.
  */
 export function smallTokenFigure(amount: number, symbol: string): string {
   const abs = Math.abs(amount)

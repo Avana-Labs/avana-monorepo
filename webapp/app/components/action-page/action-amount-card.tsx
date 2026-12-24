@@ -35,7 +35,7 @@ import type { HomeBorrowToken } from "@/app/lib/borrow-system/home-contracts"
 import { ScopedMorphIcon } from "@/app/components/morph"
 
 // The asset picker and the phone's asset sheet: Radix Dialog and its focus and scroll locks (about 22 KiB gzip) load
-// after the page is idle, not before the first paint (bundle analysis, 14 Dec 2026).
+// after the page is idle, not before the first paint (bundle analysis).
 const loadTokenPicker = () => import("@/app/components/home/token-picker-dialog")
 const loadAssetSheet = () => import("@/app/components/action-page/asset-menu-sheet")
 const TokenPickerDialog = dynamic(() => loadTokenPicker().then((mod) => mod.TokenPickerDialog), { ssr: false })
@@ -211,7 +211,7 @@ export function ActionAmountCard({
     input.setSelectionRange(position, position)
   }, [displayAmount])
   // Where the caret or the selection sat just before each edit, so the reader knows which characters are the field's
-  // own grouping and which the person put in (a select-all and "1.5" in German is 1.5, not 15; 23 Dec review).
+  // own grouping and which the person put in (a select-all and "1.5" in German is 1.5, not 15).
   const editSelection = useRef<{ start: number; end: number; text: string } | null>(null)
   useEffect(() => {
     const input = inputRef.current

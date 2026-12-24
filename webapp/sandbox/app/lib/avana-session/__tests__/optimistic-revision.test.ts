@@ -8,7 +8,7 @@ import {
 
 const SLUG = "uni-v3-bluechip-wbtc-weth"
 
-// Sandbox, 18 Dec: Home Borrow pledged a wallet LP, then borrowed, in one click. A snapshot from before the pledge
+// Home Borrow pledged a wallet LP, then borrowed, in one click. A snapshot from before the pledge
 // landed between the two saves and dropped the pledge's revision, so the borrow went with none: REVISION_REQUIRED.
 describe("the second save of one click", () => {
   it("carries the revision the first save wrote, even past a snapshot from before it", () => {

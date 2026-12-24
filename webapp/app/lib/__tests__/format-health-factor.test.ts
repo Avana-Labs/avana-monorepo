@@ -12,7 +12,7 @@ describe("formatHealthFactor", () => {
   })
 
   it("shows a large finite health factor compact, never ∞ while the wallet owes (#15)", () => {
-    // A dust-sized debt against real collateral yields a huge-but-finite HF (the QA reported 18369.7): compact, not
+    // A dust-sized debt against real collateral yields a huge-but-finite HF (one read 18369.7): compact, not
     // the raw figure, and not "∞", which reads as no debt.
     expect(formatHealthFactor(18_369.7)).toBe("18.4K")
     expect(formatHealthFactor(1_000)).toBe("1K")

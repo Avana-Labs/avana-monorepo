@@ -442,7 +442,7 @@ export function pricing(w: World, log: IngestedLog, token: "asset" | "collateral
   return a ? { symbol: symbolOf(w, a.chainId, a.underlying), decimals: a.decimals, priceUsd8: BigInt(a.priceUsd8) } : null;
 }
 
-/** At most this many rows a call (the pages ask for 12 or 25): a call reads 4 logs per row it can show, never 400 (23 Dec). */
+/** At most this many rows a call (the pages ask for 12 or 25): a call reads 4 logs per row it can show, never 400. */
 const MAX_FEED_ROWS = 50;
 
 /** One page of a detail page's Activity History: its rows, newest first, and the cursor of the next page (null at the end). */
@@ -471,7 +471,7 @@ async function* newestFirst<T extends { at: number; _creationTime: number }>(str
 
 /**
  * The market's activity rows after the log `after` (a row's `id`, or a page's `next`), newest first. The feed reads the
- * stored logs of the 30 days `ingest/apply.ts` keeps (B7, 23 Dec: the page stopped at its newest 25 rows, so a deposit
+ * stored logs of the 30 days `ingest/apply.ts` keeps (B7: the page stopped at its newest 25 rows, so a deposit
  * of two weeks ago could not be reached). A page reads at most 4 logs per row it may show and says where it stopped,
  * so a market whose logs the page does not show never reads its whole history in one call.
  */

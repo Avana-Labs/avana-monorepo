@@ -58,7 +58,7 @@ function marketTierOf(symbol: string): string {
 
 /**
  * One category source: an action names an asset's group as the Earn list groups it (`CATEGORY_CHIPS.lend`), so GHO is
- * "Forex Based" in both (it read "Stable" in the Deposit form, QA 22 Dec), then the catalog's market tier.
+ * "Forex Based" in both (it read "Stable" in the Deposit form), then the catalog's market tier.
  */
 function lendCategoryLabel(symbol: string): string {
   const id = categorizeMarket(symbol)

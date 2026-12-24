@@ -25,7 +25,7 @@ import { DETAIL_MOBILE_BARS, DetailMobileActions, DetailPageFrame, type DetailPr
 
 afterEach(cleanup)
 
-// T1 (3 Dec 2026): a detail page's loading shell is a pixel copy of the page, with nothing moving when the page
+// T1: a detail page's loading shell is a pixel copy of the page, with nothing moving when the page
 // replaces it. The pages and the shell draw one frame (DetailPageFrame) and one phone action bar (DetailMobileActions);
 // these tests pin that both use them the same way.
 
@@ -84,7 +84,7 @@ function frameBoxes(root: Element) {
     content: content!.className,
     sidebar: [sidebar!.tagName, sidebar!.className],
     sidebarWrapper: sidebar!.firstElementChild!.className,
-    // The aside itself sticks under the header (22 Dec QA: a sticky box inside a start-aligned aside never moved).
+    // The aside itself sticks under the header (a sticky box inside a start-aligned aside never moved).
     sticky: sidebar!.className.includes("lg:sticky"),
     bar: root.querySelector('[data-frame="mobile-bar"]')?.className ?? null,
   }
@@ -181,7 +181,7 @@ describe("detail page frame", () => {
   })
 })
 
-// 24 Dec: at 1024×768 a Remove review in the sidebar ran 75px past the window, its button out of reach; the sidebar is
+// At 1024×768 a Remove review in the sidebar ran 75px past the window, its button out of reach; the sidebar is
 // never taller than the screen under the sticky top and above the 48px footer bar, and never wider than its column.
 describe("detail sidebar at 1024px", () => {
   const px = (value: string | undefined) => Number(/(\d+)px/.exec(value ?? "")?.[1] ?? Number.NaN)

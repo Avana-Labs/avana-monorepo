@@ -47,7 +47,7 @@ const PAIR_CELL_OVERHEAD_PX = 32 + 56 + 12
 /** The widest split button, "Withdraw": its label, the divider and icon with their gaps, its padding and border. */
 const WIDEST_ROW_BUTTON_PX = 122
 
-// The owner's Portfolio (3 Dec 2026): its tables had no # column, unlike /lend's, /borrow's and the detail pages', and
+// The owner's Portfolio: its tables had no # column, unlike /lend's, /borrow's and the detail pages', and
 // the Withdraw button was cut at its right end in a 104px cell.
 describe("Portfolio table columns at 1440 and 1280", () => {
   it("numbers every table and fits it whole in the main column", () => {
@@ -189,7 +189,7 @@ describe("AccountAction", () => {
   })
 })
 
-// SW5 (5 Dec): from md to xl every column was auto width, so Health factor took as much room as Collateral and Debt and
+// SW5: from md to xl every column was auto width, so Health factor took as much room as Collateral and Debt and
 // their sub-lines ("$18,297 available", "USDC · 5.21% APR") truncated. The value columns now keep their xl proportions.
 describe("the table between md and xl", () => {
   it("keeps the value columns' proportional widths and narrows the Asset column", () => {

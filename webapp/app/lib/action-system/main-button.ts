@@ -1,5 +1,5 @@
 /**
- * Every action form's main button, as one state (owner's button design, 8 Dec 2026). The button is the only place on
+ * Every action form's main button, as one state (owner's button design). The button is the only place on
  * an action card that says anything: no status line above it, no hint under the amount. Each form works out its state
  * and passes it to `ActionMainButton`, which renders it; no form draws its own main button.
  *

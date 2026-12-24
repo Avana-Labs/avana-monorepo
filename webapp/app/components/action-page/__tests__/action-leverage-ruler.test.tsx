@@ -17,7 +17,7 @@ describe("ActionLeverageRuler", () => {
     expect(screen.getByTestId("action-leverage-thumb")).toHaveTextContent("1.00×")
     expect(screen.getByTestId("action-leverage-value")).toHaveTextContent("1.00×")
 
-    // Run 7: no "1x" or max written under a leverage bar (Loop and Deleverage).
+    // No "1x" or max written under a leverage bar (Loop and Deleverage).
     expect(screen.queryByTestId("action-leverage-ticks")).toBeNull()
   })
 

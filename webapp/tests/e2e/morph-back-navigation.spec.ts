@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 
-// T2 (QA, 2 Dec 2026): going back from a detail page to its list left the detail's title and icon painted over the
+// T2: going back from a detail page to its list left the detail's title and icon painted over the
 // list's hero ("USD Coin" over "Total Pledged" on /borrow). A morph part whose partner is not on the list (its row sits
 // behind a tab, out of view or not rendered) has only an old image; it must leave with the old page and never hang over
 // the new one. Run against a production build: PLAYWRIGHT_BASE_URL=http://localhost:3001 npx playwright test morph-back

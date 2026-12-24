@@ -55,7 +55,7 @@ describe("evenGapWidths (F17: even spacing between table columns)", () => {
   })
 })
 
-// The columns were measured from the rendered text, so each number, font and row that arrived moved them (24 Dec).
+// The columns were measured from the rendered text, so each number, font and row that arrived moved them.
 describe("evenGapColWidths (a table's columns, known before its rows)", () => {
   const columns: EvenGapColumn[] = [
     { role: "fixed", width: 44 },

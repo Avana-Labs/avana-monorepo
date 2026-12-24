@@ -3,7 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react"
 
 /**
- * Ask AI's phone chat, as the Claude app sets it (F24, 23 Dec): a "Previous message" pill that steps back through the
+ * Ask AI's phone chat: a "Previous message" pill that steps back through the
  * questions, a round ↓ to the latest answer, and a thread that sits on the keyboard.
  */
 
@@ -45,7 +45,7 @@ export function askAIQuestionTops(viewport: HTMLElement): number[] {
 
 /**
  * Whether a table sits under the "Previous message" pill (the view's top `ASK_AI_QUESTION_GAP` pixels): the pill hides
- * there, so it never covers a table's header or a row's figures (24 Dec QA).
+ * there, so it never covers a table's header or a row's figures.
  */
 export function askAITableUnderPill(viewport: HTMLElement): boolean {
   const top = viewport.getBoundingClientRect().top

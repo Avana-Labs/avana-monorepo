@@ -215,7 +215,7 @@ describe("Borrow pool card with no LP in the wallet", () => {
     expect(getLp).toHaveBeenCalledTimes(2)
   })
 
-  // C20 (3 Dec 2026): a Sandbox session without Get LP shows the mainnet step. Its simulated pool has no address, so
+  // C20: a Sandbox session without Get LP shows the mainnet step. Its simulated pool has no address, so
   // the button opens the venue's own pools page.
   it("in Sandbox without Get LP, opens the venue's pools page", async () => {
     state.mode = "sandbox"
@@ -384,7 +384,7 @@ describe("Borrow in an Ask AI card with nothing pledged", () => {
     )
   })
 
-  it("pledges the LP the question named in the borrow's batch, even with other LPs pledged (22 Dec localhost)", async () => {
+  it("pledges the LP the question named in the borrow's batch, even with other LPs pledged", async () => {
     state.mode = "sandbox"
     const borrowState = sandboxBorrowState()
     const account = borrowState.accounts[state.wallet]!
@@ -478,7 +478,7 @@ describe("Borrow asset picker (M22)", () => {
   })
 })
 
-// SW5 (5 Dec): the full Pledge page named no pool; it now leads with the Collateral card, as Borrow and Repay do. A pool
+// SW5: the full Pledge page named no pool; it now leads with the Collateral card, as Borrow and Repay do. A pool
 // page's sidebar is that pool's page, so it keeps no card.
 describe("Pledge names its pool", () => {
   it("on the full page, in the Collateral card over the amount", async () => {

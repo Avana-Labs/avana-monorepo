@@ -41,7 +41,7 @@ describe("formatApy", () => {
 })
 
 describe("formatTokenAmount", () => {
-  // 2 decimals for every token amount (owner rule, 23 Dec): whole amounts too, so a column of figures lines up.
+  // 2 decimals for every token amount: whole amounts too, so a column of figures lines up.
   it("keeps 2 decimals at or above 100 units", () => {
     expect(formatTokenAmount(18_464.530261, "GHO")).toBe("18,464.53 GHO")
     expect(formatTokenAmount(18_965.08026)).toBe("18,965.08")

@@ -9,7 +9,7 @@ const amountOf = (prompt: string) => (actionAskFromPrompt(prompt) as { amount?: 
 
 describe("an amount is read as its writer meant it", () => {
   it.each([
-    // The 24 Dec voice run: 15, 5, 10, 10 and 1.
+    // 15, 5, 10, 10 and 1.
     ["Deposita 1,5 ETH en Earn", "1.5"],
     ["0,5 ETH in Earn einzahlen", "0.5"],
     ["Zahle 10.000 USDC in Earn ein", "10000"],
@@ -36,7 +36,7 @@ describe("an amount is read as its writer meant it", () => {
     ["Swap 2,5 ETH to USDC", "2.5"],
   ])("%s → %s", (prompt, amount) => expect(amountOf(prompt)).toBe(amount))
 
-  // The 24 Dec recheck: 1,000 to 1,000,000 times off.
+  // 1,000 to 1,000,000 times off.
   it.each([
     ["1.500 USDC einzahlen", "1500"], ["1.500 USDC abheben", "1500"], ["Ingresar 2.500 USDC", "2500"], ["2.500 USDC opnemen", "2500"], ["Convertir 1.500 USDC a ETH", "1500"], ["Stake 2.500 GHO in Umbrella bitte", "2500"],
     ["3백만 USDC 예치해줘", "3000000"], ["5천만 USDC 예치해줘", "50000000"], ["存入 2百万 USDC", "2000000"], ["借 5千万 USDC", "50000000"], ["Внести 10к USDC", "10000"], ["Setor 2 jt USDC", "2000000"], ["2 करोड़ USDC जमा करो", "20000000"],

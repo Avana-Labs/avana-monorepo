@@ -72,8 +72,7 @@ function suppliedUsdOf(market: Pick<LendMarket, "totalSuppliedUsd" | "totalSuppl
 /**
  * The supply every page shows for a market: its tokens at the price shown in the app when that price has moved off the
  * market's own (the Earn row's rule, `rowTokenAmounts`), else the market's USD figure. The Earn row, the GHO Savings
- * card and the asset page's Deposited headline all read it, so one market never shows two figures (Sandbox run
- * 23 Dec, items 23 and 25: row $68.09M, card and page $68.06M). Both networks. A market that states USD totals only
+ * card and the asset page's Deposited headline all read it, so one market never shows two figures (row $68.09M, card and page $68.06M). Both networks. A market that states USD totals only
  * (the Sandbox) keeps them: repricing its worked-out tokens put the cbBTC row at $5.55M beside its page's $5.54M.
  */
 export function shownSuppliedUsd(

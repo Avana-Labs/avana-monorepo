@@ -4,7 +4,7 @@
 // the position's proxy; its wallet is the stored `accounts` row's. A proxy whose account was never stored (the 22 Dec
 // relisted bands: `AaveAdapter.AccountCreated` imported before its market was known) takes the wallet the same
 // transaction's adapter events name: the `AccountCreated` that names this proxy, else the one wallet the transaction's
-// `AaveAdapter.*` events name. One rule for both pages (23 Dec: one borrow read 0xcf3d…f548 in Top Borrowers and
+// `AaveAdapter.*` events name. One rule for both pages (one borrow read 0xcf3d…f548 in Top Borrowers and
 // 0x5a35…d951 in Activity).
 
 import type { QueryCtx } from "../_generated/server";

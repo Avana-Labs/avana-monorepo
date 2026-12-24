@@ -49,7 +49,7 @@ describe("AskAIPageClient", () => {
     // No messages-left count by Send.
     expect(screen.queryByText(/left today/)).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /voice input/i })).not.toBeInTheDocument()
-    // No length cap on the box (owner, 23 Dec: no limits but the day's messages).
+    // No length cap on the box (no limits but the day's messages).
     expect(screen.getByRole("textbox", { name: "Ask Avana a question" })).not.toHaveAttribute("maxlength")
   })
 
@@ -189,8 +189,8 @@ describe("AskAIPageClient", () => {
   })
 })
 
-// 23 Dec review: a reload of /ask reopened the last chat in Sandbox and opened a new one on Sepolia, and the one saved
-// chat served both networks. A reload opening a new chat is the owner's rule (run 11, "reload new chat").
+// A reload of /ask reopened the last chat in Sandbox and opened a new one on Sepolia, and the one saved
+// chat served both networks. A reload opening a new chat is the rule ("reload new chat").
 describe("the chat a tab reopens", () => {
   const landing = (type: string, url = "http://localhost:3220/ask") =>
     vi.spyOn(window.performance, "getEntriesByType").mockReturnValue([{ type, name: url } as unknown as PerformanceEntry])

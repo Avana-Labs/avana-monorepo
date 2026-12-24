@@ -12,7 +12,7 @@ import { readStock, type FaucetStock } from "./stock"
  * chain holds the lock), so two requests for one wallet cannot both fund it and the faucet wallet's nonces never race.
  * A request that finds the chain busy waits for it, up to `busyWaitMs`. `grantAll` grants a wallet on every configured
  * chain in one idempotent call (the app's single onboarding button): each chain once, a repeat returns the records.
- * A repeat on a record with failed lines (a busy RPC, 8 Dec 2026) re-runs those lines only, under the same lock, and
+ * A repeat on a record with failed lines (a busy RPC) re-runs those lines only, under the same lock, and
  * records the merged steps; the grant stays recorded whatever the re-run does, so nothing is sent twice. A request ends
  * within `runMs`: the lines there was no time for are recorded as failed, for the next one.
  * `refillGas` is "Get gas": a granted wallet below GAS_REFILL_BELOW_ETH is topped back up, once a day.

@@ -154,7 +154,7 @@ describe("usePortfolioHistory in Sandbox", () => {
     expect(state.record).not.toHaveBeenCalled()
   })
 
-  // Measured on the live Portfolio (22 Dec 2026): a new Sandbox tab had every figure at 0.9 s and showed its total at
+  // Measured on the live Portfolio: a new Sandbox tab had every figure at 0.9 s and showed its total at
   // 1.9 s. The hero waited out the second in which the history's figures are left to settle before they are kept.
   it("draws the history the moment the figures are ready, and keeps it a second later on the figures as they then stand", async () => {
     state.sandbox = true

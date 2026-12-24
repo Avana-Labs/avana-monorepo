@@ -105,7 +105,7 @@ function LendHeroView({ detail, leading, actions, className, hideIdentity = fals
   }, [metricTabs])
   const priceFor = useCanonicalPriceFor()
   // The Deposited headline is the market's supply now, valued as the Earn row and the GHO Savings card value it, not the
-  // chart's last sample (Sandbox run 23 Dec, item 23: page $68.06M, row $68.09M). The chart's line stays as sampled.
+  // chart's last sample (page $68.06M, row $68.09M). The chart's line stays as sampled.
   const row = detail.row as Partial<LendMarketDetail["row"]> | undefined
   const liveSuppliedUsd =
     row && Number.isFinite(row.totalSupplied) && Number.isFinite(row.assetPriceUsd)
@@ -182,7 +182,7 @@ function withLiveTip(feed: ChartFeed, live: number): ChartFeed {
 /**
  * Borrowed and Utilization from the market's daily series, cut into ranges the way every hero feed is
  * (buildHeroFeedFromConvexSeries): 1W is the last 7 days, not the whole history. There is no hourly series for them,
- * so the page hides their 1D (R1#3, 23 Dec 2026: 1D drew the full history).
+ * so the page hides their 1D (R1#3: 1D drew the full history).
  */
 function buildLendMetricFeed(
   series: LendMarketDetail["supplyBorrow"]["supplied"],

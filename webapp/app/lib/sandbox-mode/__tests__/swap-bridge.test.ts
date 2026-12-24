@@ -47,7 +47,7 @@ describe("Sandbox swap quotes on a local or test stack", () => {
   })
 })
 
-// QA (23 Dec): 100 ETH over a 3.64 ETH Sandbox wallet read "Review" with its fee: the app's form names a balance
+// 100 ETH over a 3.64 ETH Sandbox wallet read "Review" with its fee: the app's form names a balance
 // problem only once `balancesLoaded`, which the Sandbox session never set.
 describe("the Sandbox swap session's flags", () => {
   it("counts the balances as read once the wallet is hydrated", () => {

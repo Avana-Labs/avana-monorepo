@@ -28,7 +28,7 @@ import { BAND_FILL, HealthChip, StatusPill, VenueIcon } from "./group-primitives
 
 /*
  * The Portfolio's LP tables (Borrow's accounts, Loop's loops and markets, Wallet's pools)
- * (lp-row-final, 21 Dec 2026): a # column only where asked (`numbered`: Wallet's pools); an asset cell of exactly two lines, never cut (the pair, then the venue's
+ * (lp-row-final): a # column only where asked (`numbered`: Wallet's pools); an asset cell of exactly two lines, never cut (the pair, then the venue's
  * logo and the pool's kind); figures sized so the longest real names and numbers ("WETH / WBTC / USDC",
  * "$17,482,961.37") fit whole in the page's 732px main column; one row button, and a chevron that opens the account's
  * own grey card under the row. Below md each row stacks as a card: the asset and its chevron, then its figures, each
@@ -178,7 +178,7 @@ export function LpTable({
  * An LP's two lines: the pair alone ("WETH / WBTC / USDC"), then its venue's 16px logo and the pool's kind
  * ("v4 · 0.01% fee tier", "80/20 weighted", "Stable pool", "Blue-chip loop"). Each stays on one line; the table sizes
  * its columns so the longest real pair fits, and where the rail leaves it less (1024, lg with the rail) a line ends in an
- * ellipsis rather than running under the next column ("USDC / USDT$38,505.36", 22 Dec review).
+ * ellipsis rather than running under the next column ("USDC / USDT$38,505.36").
  */
 export function LpAssetCell({
   icon,

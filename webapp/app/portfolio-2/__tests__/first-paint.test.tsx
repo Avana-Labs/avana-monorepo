@@ -66,7 +66,7 @@ function chart() {
   )
 }
 
-// Measured on the live Portfolio (phone, 22 Dec 2026): when the figures landed, the pinned bar was at y 1513 and 732px
+// Measured on the live Portfolio: when the figures landed, the pinned bar was at y 1513 and 732px
 // wide for one frame, then back (a 0.09 layout shift). The chart opened 720px wide and measured its box after painting.
 describe("the Portfolio chart's first frame", () => {
   it("draws nothing before its box is measured, never a chart wider than a phone", () => {

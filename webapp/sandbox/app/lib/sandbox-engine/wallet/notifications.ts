@@ -969,7 +969,7 @@ export function buildDigest(input: DigestInputs): Digest {
   }
   const held = new Set(input.holdings.filter((h) => h.valueUsd >= IDLE_MIN_USD).map((h) => h.symbol.toUpperCase()))
   const looped = new Set(input.loops.map((l) => l.slug))
-  // The Loop list's own figure (review 23 Dec: "Loop USDC/GHO up to 11.05%" beside the list's 20.81%).
+  // The Loop list's own figure ("Loop USDC/GHO up to 11.05%" beside the list's 20.81%).
   const loopApyPct = (m: (typeof MULTIPLY_MARKET_CATALOG)[number]) =>
     input.loopNetApyPct?.get(m.id) ?? m.economics.estimatedMaxApy * 100
   const loopFit = MULTIPLY_MARKET_CATALOG.filter(

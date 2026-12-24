@@ -366,7 +366,7 @@ export function UmbrellaSidebar({
   // A cooldown started while one runs starts the clock again for the whole stake: say from when to when (SM-9).
   const restarts = tab === "cooldown" && canCooldown && status === "cooling" && position
   // A cooldown that replaces a running one says so on its button: "Cooldown 5,000 GHO" read as a second cooldown
-  // beside the 2,500 already cooling (23 Dec review).
+  // beside the 2,500 already cooling.
   const actionVerb = restarts ? "Restart cooldown" : title
   const cooldownEnds = restarts
     ? {

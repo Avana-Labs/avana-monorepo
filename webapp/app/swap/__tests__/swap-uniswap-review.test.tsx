@@ -88,7 +88,7 @@ describe("the Swap review on Ethereum Sepolia", () => {
     expect(within(stage).queryByText("CoW Protocol")).toBeNull()
   })
 
-  // Sepolia E2E (8 Dec 2026): Buy stayed empty while typing, and an unsupported pair offered "Try again".
+  // Sepolia E2E: Buy stayed empty while typing, and an unsupported pair offered "Try again".
   it("quotes Buy as soon as Sell has a number, even past the balance", async () => {
     render(
       <SepoliaSwap>

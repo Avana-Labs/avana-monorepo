@@ -23,7 +23,7 @@ function flowSteps(hasSelectStep: boolean) {
 
 /**
  * The top bar of a full-page action (/swap and /actions/*) below the site header's breakpoint. The step and its
- * progress bar are for phones only: from md up the page shows the card without a stepper (2 Dec 2026). The logo and
+ * progress bar are for phones only: from md up the page shows the card without a stepper. The logo and
  * Close show at every width below lg, so a tablet can leave the flow too until the site header takes over (M15).
  */
 export function ActionFlowHeader({

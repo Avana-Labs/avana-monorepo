@@ -32,7 +32,7 @@ import { AvanaSessionProviders } from "../avana-session-providers"
 
 afterEach(cleanup)
 
-// QA window (2 Dec 2026): the chain session tree (viem, the protocol ABIs, the chain readers) was a static import of
+// The chain session tree (viem, the protocol ABIs, the chain readers) was a static import of
 // this module, so every Sandbox page, the landing included, downloaded and ran it without rendering it.
 describe("AvanaSessionProviders", () => {
   it("renders the Sandbox tree in Sandbox and never imports the chain tree", async () => {

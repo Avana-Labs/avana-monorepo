@@ -157,7 +157,7 @@ describe("Portfolio 2 WalletTab", () => {
     expect(screen.queryByTestId("portfolio2-wallet-tab")).toBeNull()
   })
 
-  // The placeholder holds the stats the loaded tab will show (coordinator, 17 Dec): no P/L slot without a cost basis.
+  // The placeholder holds the stats the loaded tab will show (coordinator): no P/L slot without a cost basis.
   it("draws its placeholder with the stats the loaded tab shows", () => {
     state.balances = undefined
     state.basis = undefined
@@ -395,7 +395,7 @@ describe("Portfolio 2 WalletTab", () => {
     expect(state.queryArgs.every((args) => args === "skip")).toBe(true)
   })
 
-  // Audit 22 Dec: before the Sandbox's engine answered, its wallet read empty and the tab read "$0.00 · 0 tokens · No
+  // Before the Sandbox's engine answered, its wallet read empty and the tab read "$0.00 · 0 tokens · No
   // wallet balances found"; then seed-priced figures. While the page's figures are pending it shows its loading frame.
   it("shows the loading frame, never an empty wallet, while the page's figures are pending", () => {
     state.balances = []

@@ -12,7 +12,7 @@ export function formatUsd(value: number | null) {
   if (value === null) return "—"
   const { currency, rate } = getActiveCurrency()
   const ctx = currencyContext(currency, rate)
-  // Cents at every size, as the stake beside it ("5,000.00 GHO  $4,996.00", 23 Dec): "$4,996" sat by "5,000.00 GHO".
+  // Cents at every size, as the stake beside it ("5,000.00 GHO  $4,996.00"): "$4,996" sat by "5,000.00 GHO".
   return formatExactCurrency(value, ctx)
 }
 export const formatCompactUsd = (value: number | null) => (value === null ? "—" : compact(value))

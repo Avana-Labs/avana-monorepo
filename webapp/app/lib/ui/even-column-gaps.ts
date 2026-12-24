@@ -4,7 +4,7 @@
  * states how wide each column's widest content is, and the room left in the row is shared out equally.
  *
  * Nothing here measures the page: a table sized from its rendered text moved its columns each time a number, a font or
- * a row arrived (24 Dec). The same widths hold for the neutral version and the filled one.
+ * a row arrived. The same widths hold for the neutral version and the filled one.
  */
 export type EvenGapRole = "fixed" | "identity" | "figure"
 

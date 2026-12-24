@@ -212,7 +212,7 @@ describe("Umbrella action card states", () => {
   })
 
   // SQ16: Claim shows what it claims and Review repeats it, at the precision of "You receive": in cents the claim read
-  // 11.42 while 11.4137 less its 0.0114 fee arrived as 11.4023 (22 Dec review).
+  // 11.42 while 11.4137 less its 0.0114 fee arrived as 11.4023.
   it("shows the claimable rewards on Claim and in its review", () => {
     const reward = { token: GHO, amount: 11_429_300_000_000_000_000n, symbol: "GHO", decimals: 18 }
     renderSidebar(session([entry({ position: position({ rewards: [reward] }) })]), { tab: "claim" })
@@ -288,7 +288,7 @@ describe("Umbrella action card states", () => {
     expect(switchToTargetChain).not.toHaveBeenCalled()
   })
 
-  // The window's capture (2 Dec 2026): a guest saw "Can't load market data right now." where "Enter the testnet" goes.
+  // The window's capture: a guest saw "Can't load market data right now." where "Enter the testnet" goes.
   it.each<TransactAccess>(["guest", "needs-onboarding"])(
     "gives a %s the access button even when the reserve can't be read",
     (access) => {

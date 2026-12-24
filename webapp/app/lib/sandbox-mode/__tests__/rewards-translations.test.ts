@@ -50,7 +50,7 @@ describe("Rewards in a new Sandbox session", () => {
         "pledge-uniswap-v3-position",
         "invite-first-wallet",
         "bring-3-active-users",
-        // The starter wallet's loops borrow, and a loop counts as a first loan (23 Dec).
+        // The starter wallet's loops borrow, and a loop counts as a first loan.
         "first-borrow",
       ]),
     )

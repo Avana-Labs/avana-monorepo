@@ -65,8 +65,7 @@ function renderTable(onViewMarket = vi.fn(), shown: DexGroup[] = groups, connect
   return { ...view, table }
 }
 
-// M1 (3 Dec 2026): on a phone the Collateral table cut "$65.8M" and its "Fee APR (24h)" header mid-word. C41 (7 Dec
-// 2026): a phone row is # · pair · one figure, picked in the header's menu; Total Pledged first, Utilization one pick away.
+// M1: on a phone the Collateral table cut "$65.8M" and its "Fee APR (24h)" header mid-word. C41: a phone row is # · pair · one figure, picked in the header's menu; Total Pledged first, Utilization one pick away.
 describe("Collateral table on phones", () => {
   it("shows one figure a header menu picks, Total Pledged first, and the fee APY from sm", () => {
     const { table } = renderTable()

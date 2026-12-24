@@ -8,7 +8,7 @@ import { setFrontendFeeRules } from "@/app/lib/fees/front-end-fee"
 import { translate, TRANSLATIONS } from "@/app/lib/i18n/translations"
 import { DEFAULT_FEE_RULES } from "@/convex/lib/fees"
 
-// A6 (3 Dec 2026): a fee claim reads "Collect fees" everywhere, so its summary total is "Total fees", not "Claim total".
+// A6: a fee claim reads "Collect fees" everywhere, so its summary total is "Total fees", not "Claim total".
 describe("LP fee claim total", () => {
   it("is Total fees, translated in every locale", () => {
     const ui = mapBorrowRewardsClaimPreviewToActionUi({

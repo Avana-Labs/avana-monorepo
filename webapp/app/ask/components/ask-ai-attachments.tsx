@@ -344,7 +344,7 @@ export function AskAIImageTray({ attachments }: { attachments: AskAIImageAttachm
               <li
                 key={draft.id}
                 className={cn(
-                  // Thumbnails in a row over the text, as the Claude app's input shows them.
+                  // Thumbnails in a row over the text shows them.
                   "relative h-16 shrink-0 overflow-hidden rounded-xl border bg-muted",
                   draft.kind === "file" ? "flex w-44 items-center gap-2 pl-3 pr-7" : "w-24 md:w-28",
                   draft.status === "failed" ? "border-destructive" : "border-border/60",

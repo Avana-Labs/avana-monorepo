@@ -4,7 +4,7 @@ import { UmbrellaLearn } from "../UmbrellaLearn"
 
 afterEach(cleanup)
 
-// U3 (3 Dec 2026): Learn Umbrella is Portfolio's Learn section with four cards: how stake covers bad debt, cooldown and
+// U3: Learn Umbrella is Portfolio's Learn section with four cards: how stake covers bad debt, cooldown and
 // unstake, rewards, and slashing.
 describe("UmbrellaLearn", () => {
   it("explains Umbrella in four cards under its heading, naming no figure", () => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { shownSuppliedUsd } from "@/app/lib/lend-system/read-model"
 import { rowTokenAmounts } from "../lend-asset-spokes"
 
-// QA 22 Dec (F1): a live stock quote landed after the server priced the row: 15.76K GOOGL at $289.23 read $5.2M.
+// A live stock quote landed after the server priced the row: 15.76K GOOGL at $289.23 read $5.2M.
 describe("an Earn row's token amounts", () => {
   const googl = {
     symbol: "GOOGL",

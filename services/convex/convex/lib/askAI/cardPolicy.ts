@@ -142,7 +142,7 @@ const STATUS_WORDS: Record<RecentCard["status"], string> = {
 
 /**
  * Said on every turn of a chat with action cards: what became of each. A follow-up question between a card and its
- * "yes" ended the card's wait, and the reply said the action had run with nothing sent (24 Dec re-audit).
+ * "yes" ended the card's wait, and the reply said the action had run with nothing sent.
  */
 export function cardOutcomesNote(cards: readonly RecentCard[]): string | undefined {
   if (!cards.length) return undefined

@@ -168,8 +168,7 @@ export function NetworkNoticeSlot({
   useConnectAfterSwitch(connectAfterSwitch)
   const shown = pending?.target ?? mode
   // Only a switch fades the text in. The page-load notice paints with the page: fading it in from opacity 0 kept it
-  // out of the Largest Contentful Paint until after hydration, and it is the largest text on a phone (QA F-046,
-  // mobile LCP 4.2–7.4 s).
+  // out of the Largest Contentful Paint until after hydration, and it is the largest text on a phone (mobile LCP 4.2–7.4 s).
   const [pageLoadMode] = useState(shown)
   const fade = pending !== null || shown !== pageLoadMode
   // One slot per page carries the wallet warning (the one that also opens the connect).

@@ -4,7 +4,7 @@ import { formatCompactUsd } from "@/app/lib/borrow-market-rows"
 import { withPledgedTip } from "@/app/lib/chart-feeds"
 import { compactHeroFeeds, expandHeroFeeds } from "@/app/lib/chart-feeds/compact"
 
-// 23 Dec QA: Borrow's GHO/USDC 3-37 read $417.81K in the list and $417.80K on its page. One reading: the list row
+// Borrow's GHO/USDC 3-37 read $417.81K in the list and $417.80K on its page. One reading: the list row
 // comes whole-dollar rounded (417,805, services/convex `listRow`), the chart's last sample does not (417,804.96).
 // The page's chart, and Key Statistics after it, now end at the list row's figure.
 

@@ -77,7 +77,7 @@ describe("BorrowPageHero", () => {
     renderWithPrefs(<BorrowPageHero pageData={basePageData} />)
 
     expect(screen.getByText("Collaterals Pledged", { selector: "p" })).toBeInTheDocument()
-    // Each figure renders twice: the desktop layout and the phone's one row of three (23 Dec 2026).
+    // Each figure renders twice: the desktop layout and the phone's one row of three.
     expect(figures("$327.40M")).toHaveLength(2)
     // "Total Collateral" ($315.7M) was dropped in the one-stat-per-page hero refactor.
     expect(figures("$92.70M")).toHaveLength(2)

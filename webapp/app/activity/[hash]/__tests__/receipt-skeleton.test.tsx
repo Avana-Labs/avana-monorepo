@@ -40,7 +40,7 @@ function receiptBoxes(root: Element) {
   }
 }
 
-// T1 (3 Dec 2026): the receipt page drew a 128px grey block while it read the transaction, and the receipt that
+// T1: the receipt page drew a 128px grey block while it read the transaction, and the receipt that
 // replaced it is several times taller, so the buttons under it jumped down. The skeleton is now the receipt's card.
 describe("receipt skeleton", () => {
   it("draws TransactionReceipt's card, pill, centre block, rows and barcode", () => {

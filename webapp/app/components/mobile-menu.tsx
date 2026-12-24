@@ -111,7 +111,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
 
   const isVisible = open && isShown
 
-  // Focus moves into the menu when it opens (23 Dec review: it stayed on the page behind), so a keyboard or a screen
+  // Focus moves into the menu when it opens (it stayed on the page behind), so a keyboard or a screen
   // reader starts inside it.
   useEffect(() => {
     if (!isShown) return

@@ -47,7 +47,7 @@ describe("F3: an LP's value and the fee's token", () => {
 
   it("names the pool's own token the Sandbox ledger takes a pledge's fee in, its stable side first", () => {
     expect(lpValueFeeToken([{ assetId: "usdc", amount: 10 }], 4, ["crvUSD", "USDC"])).toEqual({ symbol: "USDC", amount: 4, usd: 4 })
-    // Owner, 24 Dec: a WETH / USDT pledge read "6.34 USDC", a token the pool does not hold. USDC is never named.
+    // A WETH / USDT pledge read "6.34 USDC", a token the pool does not hold. USDC is never named.
     const wallet = [
       { assetId: "usdc", amount: 25_000, valueUsd: 25_000 },
       { assetId: "usdt", amount: 25_000, valueUsd: 25_000 },
@@ -100,7 +100,7 @@ describe("F3: an LP's value and the fee's token", () => {
     expect(ui.platformFeeLabel).toBe("4.00 USDC")
   })
 
-  // QA #15, #50: a Sandbox Remove of 25% read "You receive WBTC + WETH" with no amounts; the wallet got the LP back.
+  // A Sandbox Remove of 25% read "You receive WBTC + WETH" with no amounts; the wallet got the LP back.
   it("a part Remove names what comes back: the LP and its value in Sandbox, the tokens and amounts on chain", () => {
     const base = { intent: { id: "r" }, allowed: true, before: snapshot(4_000_000_000n), after: snapshot(3_000_000_000n), validationErrors: [], warnings: [] }
     const options = { percent: 25, safePercent: 100, removeUsd: 1_000, marketLabel: "WBTC / WETH", poolLabel: "WBTC / WETH", lpFeeHoldings: { rows: [{ assetId: "usdc", amount: 10 }], poolSymbols: ["WBTC", "WETH"] } }

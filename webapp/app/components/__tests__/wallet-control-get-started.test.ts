@@ -68,7 +68,7 @@ describe("header wallet CTA", () => {
     for (const file of ["wallet-control.tsx", "wallet-control-connected.tsx"]) {
       expect(read(file)).toMatch(/t\((?:connecting \? "Connecting…" : )?WALLET_CTA_LABEL\[size\]\)/)
     }
-    // While the wallet's pop-up opens the button reads "Connecting…" at the same width (F6, 23 Dec).
+    // While the wallet's pop-up opens the button reads "Connecting…" at the same width (F6).
     expect(read("wallet-control-connected.tsx")).toContain('connecting ? "Connecting…" : WALLET_CTA_LABEL[size]')
   })
 })

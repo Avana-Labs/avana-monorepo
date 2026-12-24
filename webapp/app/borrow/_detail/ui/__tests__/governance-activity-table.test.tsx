@@ -79,9 +79,9 @@ describe("Governance Activity's rows", () => {
   })
 })
 
-// QA 22 Dec: rows stacked three lines (F10), caps read "$21M" beside "$25.0M" (F18) and Sandbox dates linked a
+// Rows stacked three lines (F10), caps read "$21M" beside "$25.0M" (F18) and Sandbox dates linked a
 // simulated transaction on Etherscan (F16).
-describe("Governance Activity (QA 22 Dec)", () => {
+describe("Governance Activity", () => {
   const mixed: AboutCard = {
     ...about,
     governanceParameters: {

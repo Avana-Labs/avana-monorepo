@@ -138,7 +138,7 @@ export function PortfolioHero({
 }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
-  // One ready signal for the whole hero (21 Dec, No $0.00, no fake wave, then a swap): until the wallet's figures
+  // One ready signal for the whole hero (No $0.00, no fake wave, then a swap): until the wallet's figures
   // and its chart's history are both in, the balance, summary and chart are skeletons of their own size.
   const pending = figuresPending || historyPending
   const [nowMs] = useState(() => Date.now())
@@ -184,7 +184,7 @@ export function PortfolioHero({
           defaultRange="1D"
           showEmptyRanges
           // C43: a loading frame until the history is in, never a flat line at today's figure; calm skeleton bars, not
-          // the detail pages' wave (21 Dec).
+          // the detail pages' wave.
           loading={pending}
           loadingLook="skeleton"
           valuePending={pending}

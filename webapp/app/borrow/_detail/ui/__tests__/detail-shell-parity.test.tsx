@@ -66,7 +66,7 @@ afterEach(() => {
   network.mode = "sandbox"
 })
 
-// The loading shell must be the loaded page's layout box for box (QA, 2 Dec 2026). Each copy in the shell is rendered
+// The loading shell must be the loaded page's layout box for box. Each copy in the shell is rendered
 // here beside the part it stands in for, and their classes compared: a change to the page fails here until the shell
 // follows.
 
@@ -368,7 +368,7 @@ describe("detail shell stats and About", () => {
       card.querySelector('[data-testid="about-link-chips"]')!.className,
     )
     // A narrow column wraps the chips onto more lines, each chip whole, instead of cutting the row at the screen's
-    // edge (QA, 3 Dec 2026: "Vault 0x0E…" was cut at 390px).
+    // edge ("Vault 0x0E…" was cut at 390px).
     const row = card.querySelector('[data-testid="about-link-chips"]')!.className.split(" ")
     expect(row).toContain("flex-wrap")
     expect(row).not.toContain("overflow-x-auto")
@@ -456,7 +456,7 @@ describe("detail Loop Key Statistics (L10)", () => {
 
 describe("detail Loop title (M24)", () => {
   it("keeps only the pair on a phone's title line and the debt on its chip row, in the shell as on the page", () => {
-    // QA, 3 Dec 2026: at 390px "USDC / GHO · Borrow GHO" was cut on its one 24px line. C25: one
+    // At 390px "USDC / GHO · Borrow GHO" was cut on its one 24px line. C25: one
     // title line on a phone, the debt muted on the chip row.
     navigation.pathname = "/loop/markets/eth-usdt--usdt"
     const page = render(<MarketHeroIdentity detail={loopDetail} className="pb-0" />)

@@ -213,7 +213,7 @@ describe("Borrow summaries", () => {
   })
 })
 
-// The A12 audit (3 Dec 2026): the two screens the first list missed.
+// The A12 audit: the two screens the first list missed.
 describe("Borrow pool Increase and Rewards Redeem summaries", () => {
   it("Increase: the fees (each token added is its own card); the minimums and the slippage", () => {
     const rows = increaseSummaryRows(
@@ -310,7 +310,7 @@ describe("Swap review summary", () => {
     })
   })
 
-  // 17 Dec: the row showed a bare "—" until its estimate arrived. It now waits for the estimate.
+  // The row showed a bare "—" until its estimate arrived. It now waits for the estimate.
   it("leaves the Network cost row out until a cost is known, then shows it", () => {
     const open = () => {
       // Under "Show more" since B1y.

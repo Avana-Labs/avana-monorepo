@@ -40,7 +40,7 @@ describe("walletFlowUi", () => {
     expect(feeUsdLabel(0)).toBe("$0.00")
   })
 
-  it("writes one figure per size: two decimals, six under a hundredth (22 Dec review)", () => {
+  it("writes one figure per size: two decimals, six under a hundredth", () => {
     expect(tokenFigure(0.999999, "USDC")).toBe("1.00 USDC")
     expect(tokenFigure(54.6037, "USDT")).toBe("54.60 USDT")
     expect(tokenFigure(0.000712, "ETH")).toBe("0.000712 ETH")

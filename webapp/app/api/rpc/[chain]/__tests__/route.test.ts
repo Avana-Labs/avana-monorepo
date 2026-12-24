@@ -61,7 +61,7 @@ describe("browser RPC relay", () => {
   })
 
   // Loop checks a pledge and its loop together with eth_simulateV1 (one wallet confirmation). The relay refused it,
-  // so the Loop page fell back to "Pledge first" (17 Dec Sepolia run).
+  // so the Loop page fell back to "Pledge first".
   it("relays eth_simulateV1, and asks the next node when the first does not know the method", async () => {
     vi.stubEnv("RPC_PAID_USER_READS", "1")
     const { POST } = await import("../route")

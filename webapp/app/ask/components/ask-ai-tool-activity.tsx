@@ -89,7 +89,7 @@ function StepMark({ state }: { state: AskAIToolStep["state"] }) {
 }
 
 /**
- * What Ask AI looked at for this answer, as one quiet line between the paragraphs ("Used 2 tools ›", as the Claude app
+ * What Ask AI looked at for this answer, as one quiet line between the paragraphs ("Used 2 tools ›"
  * writes "Ran 2 commands ›"): a spinner while a tool runs, and a tap opens the steps, each with a
  * tick and where it read from. Open while the answer is being written; a finished answer folds it to the line.
  */

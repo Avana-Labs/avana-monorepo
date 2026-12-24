@@ -133,7 +133,7 @@ export function buildHeroAreaGeometry(
   let min = domainMin ?? (rawMin >= 0 ? Math.max(0, auto) : auto)
   // The 28% headroom is room for that balance too; without the axes the line rises to the top, as it sits on the floor.
   let max = domainMax ?? rawMax + Math.max(4, valueSpan * (axes ? 0.28 : 0.08))
-  // A utilization axis stops at 100%: the headroom over a 95% line read "110%" (R1#18, 23 Dec 2026).
+  // A utilization axis stops at 100%: the headroom over a 95% line read "110%" (R1#18).
   const capped = domainMax === undefined && valueCeiling !== undefined && rawMax <= valueCeiling && max > valueCeiling
   if (capped) max = valueCeiling
   const maxFixed = domainMax !== undefined || capped
@@ -346,7 +346,7 @@ export function HeroAreaChart({
         aria-label={t("Market value trend")}
         role="img"
         // Left to right in an Arabic page too: an RTL "end" anchor drew the value axis past the right edge and the first
-        // date past the left one (23 Dec review). Time runs left to right on every chart.
+        // date past the left one. Time runs left to right on every chart.
         className="size-full overflow-visible [direction:ltr]"
         viewBox={`0 0 ${dimensions.width} ${dimensions.height}`}
       >

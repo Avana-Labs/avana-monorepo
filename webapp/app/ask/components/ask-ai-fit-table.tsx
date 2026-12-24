@@ -14,7 +14,7 @@ export const ASK_AI_NAME_MAX_PX = 240
 
 /**
  * The width the widest row name needs whole: its cell as drawn plus what its one-line text is cut by. A token or pair
- * name keeps its letters ("cbETH", "ETH / USDT"), so the table drops to one figure before it cuts one (QA 24 Dec: "cb…",
+ * name keeps its letters ("cbETH", "ETH / USDT"), so the table drops to one figure before it cuts one ("cb…",
  * "ETH / US…").
  */
 export function widestName(table: HTMLTableElement, column: number): number {
@@ -42,7 +42,7 @@ export type AskAIFitTableRow = {
 }
 
 /**
- * An Ask AI card's table, sized by the card rather than the screen (A4, 22 Dec: a 641 px table in a 360 px chat column
+ * An Ask AI card's table, sized by the card rather than the screen (A4: a 641 px table in a 360 px chat column
  * at 1024, its Value column behind a sideways scroll). It shows every column while they fit beside a name of at least
  * `ASK_AI_NAME_MIN_PX`; when they don't, it shows the name and one figure, picked from the header's menu, as the app's
  * phone tables do (C41). Names never wrap, figures never break, and the table never scrolls sideways.
@@ -69,7 +69,7 @@ export function AskAIFitTable({
   numbered?: boolean
   /** Figures (indices into `columns.slice(1)`) the one-figure menu leaves out because the rows' names carry them. */
   oneFigureHidden?: number[]
-  /** "prose": a table written in an answer, as the Claude app shows one: no box, a plain header row, thin lines. */
+  /** "prose": a table written in an answer: no box, a plain header row, thin lines. */
   variant?: "card" | "prose"
   /** Figures (indices into `columns.slice(1)`) set right, as numbers are. */
   rightFigures?: number[]
@@ -168,7 +168,7 @@ export function AskAIFitTable({
         </thead>
         <tbody>
           {/* The first row's top line goes in a written table (its header's rule is there): `first:[&>td]` read as each
-              row's first cell, so no line ran under the first column (24 Dec QA). */}
+              row's first cell, so no line ran under the first column. */}
           {rows.map((row, rowIndex) => (
             <tr
               key={row.id}

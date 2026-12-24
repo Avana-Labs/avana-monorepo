@@ -22,12 +22,12 @@ export const ROUTE_BUDGETS = {
   "borrow/page": 430 * KiB, // 416
   // Not measured yet: set at the old Portfolio page it replaced (443 KiB); lower after the first build.
   "portfolio/page": 460 * KiB,
-  "swap/page": 540 * KiB, // 520 on CI (3 Dec 2026, was 414); back toward 430 is open work
-  "ask/page": 265 * KiB, // 256 on CI (3 Dec 2026, was 230); back toward 245 is open work
+  "swap/page": 540 * KiB, // 520 on CI (was 414); back toward 430 is open work
+  "ask/page": 265 * KiB, // 256 on CI (was 230); back toward 245 is open work
   "earn/assets/[marketId]/page": 485 * KiB, // 467
   "borrow/collateral/[marketId]/page": 490 * KiB, // 475
   "borrow/assets/[assetId]/page": 495 * KiB, // 480
-  // 560 on CI (3 Dec 2026, was 451); back toward 465 is open work. The Loop action client loads dynamically, outside
+  // 560 on CI (was 451); back toward 465 is open work. The Loop action client loads dynamically, outside
   // this set.
   "actions/[action]/page": 580 * KiB,
   // Loop: not measured yet (no baseline build yet); set at the Lend/Borrow equivalents, lower after the first build.

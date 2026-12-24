@@ -25,7 +25,7 @@ vi.mock("@convex-dev/agent/react", () => ({ useUIMessages: () => messagesMock() 
 import { AskAIPageClient } from "../ask-ai-page-client"
 import { splitAskAIFollowUp } from "../follow-up"
 
-// The chat this tab had open: /ask itself lands on a new chat (23 Dec deep dive), so these tests reopen it.
+// The chat this tab had open: /ask itself lands on a new chat, so these tests reopen it.
 beforeEach(() => window.sessionStorage.setItem("avana.ask-ai.active-thread", "thread-test"))
 afterEach(() => {
   cleanup()

@@ -344,7 +344,7 @@ export function buildLedger(rows: readonly Row[], deltas: LedgerDeltas = NO_DELT
   }
 
   const byHub = new Map<string, Row[]>()
-  /** Solana's Spoke assets: no Earn Hub is on Solana, and an Ethereum Hub never lends to them (22 Dec QA). */
+  /** Solana's Spoke assets: no Earn Hub is on Solana, and an Ethereum Hub never lends to them. */
   const offHubRows: Row[] = []
   for (const row of rows) {
     if (row?.scope !== "asset" || typeof row.slug !== "string") continue
@@ -595,8 +595,7 @@ export function buildLedger(rows: readonly Row[], deltas: LedgerDeltas = NO_DELT
 
 /**
  * The one line of a Hub no Spoke asset row draws (BAL, TSLA, frxUSD…): its whole borrowed, at 55-85% of its draw cap,
- * its room never past the Hub's idle liquidity. The Spoke distribution showed nothing for these Hubs (R1#6, 23 Dec
- * 2026); no Borrow Spoke lists the asset, so the line is named after none of them (E5).
+ * its room never past the Hub's idle liquidity. The Spoke distribution showed nothing for these Hubs (R1#6); no Borrow Spoke lists the asset, so the line is named after none of them (E5).
  */
 export function standaloneSpokeLine(hub: HubFigures): {
   borrowedUsd: number
@@ -706,7 +705,7 @@ export function ledgerMultiplyRow(row: Row, ledger: Ledger, delta: LedgerDelta |
 /**
  * A collateral pool's debt never passes this share of what its Max LTV lets its pledged LPs borrow. The captured seed
  * had 12 pools owing more than their Max LTV allows and 5 past their liquidation threshold (SOL / USDC 66% against
- * 53.5%), so "Available to borrow" read $0.00 (B10, B11, 23 Dec QA).
+ * 53.5%), so "Available to borrow" read $0.00 (B10, B11).
  */
 export const POOL_MAX_LTV_USE = 0.9
 
@@ -801,7 +800,7 @@ const HISTORY_UTILIZATION_CEILING_PCT = 95
  * How a utilization history moves to end on `target` (the captured series ended on `captured`): every point times the
  * end's factor, as before, unless that passes `ceiling`; then the points move about the end with the slope that keeps
  * the peak on the ceiling. A Hub sized up from a captured 20% to 80% read 100% for months, its borrowed above its
- * deposits (E3, 23 Dec QA).
+ * deposits (E3).
  */
 function utilizationPath(series: any, captured: number, target: number, ceiling: number): (value: number) => number {
   const top = Math.max(ceiling, target)
@@ -989,7 +988,7 @@ function assetAllocation(value: any, line: SpokeLine, ledger: Ledger): any {
   if (!Array.isArray(value)) return value
   // The rows are the asset's own Spoke's pools. A captured file that names a pool no Spoke lists (the GHO files named
   // the Stable Spoke's pairs under every venue: /borrow/collateral/uni-v3-bluechip-usdc-usdt 404'd) or leaves one of
-  // its Spoke's pools out is rebuilt from the Spoke's pools, each sized by its own borrowed (22 Dec QA).
+  // its Spoke's pools out is rebuilt from the Spoke's pools, each sized by its own borrowed.
   const pools = line.spokeId ? (ledger.spokePools.get(line.spokeId) ?? []) : []
   const own = new Set(pools.map((pool) => pool.slug))
   const listed = new Set(value.map((entry: any) => entry?.poolSlug))
@@ -1051,7 +1050,7 @@ function assetAllocationRiskParameters(value: any, line: SpokeLine, ledger: Ledg
 /**
  * A Spoke asset's Risk Module premium: the range across its Spoke's collateral pools, lowest to highest, as a chain's
  * asset page reads it (services/convex riskViews `premiumMaxBps`). The asset's own figure was a debt-weighted mean
- * (28.05%) no borrower pays beside the pools' 25% and 30% (22 Dec QA, R2#3).
+ * (28.05%) no borrower pays beside the pools' 25% and 30% (R2#3).
  */
 function assetRiskRange(risk: any, line: SpokeLine, ledger: Ledger): any {
   if (!risk || typeof risk !== "object") return risk
@@ -1284,7 +1283,7 @@ function capacityKind(name: unknown): "deposit" | "borrow" | null {
 /**
  * Governance Activity at the Protocol Parameters' capacities: each capacity's history is scaled by one factor so its
  * latest change ends on the figure Key Statistics shows. GHO read "$22.70M → $25.00M" under a $95.0M Deposit capacity
- * and "$8.80M → $10.00M" of Borrow capacity against $61.46M borrowed (23 Dec QA).
+ * and "$8.80M → $10.00M" of Borrow capacity against $61.46M borrowed.
  */
 function capacityChangelog(content: any, params: any): any {
   if (!content || !Array.isArray(content.changelog) || !Array.isArray(params?.parameters)) return content

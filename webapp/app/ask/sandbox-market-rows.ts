@@ -76,7 +76,7 @@ type ListRate = { apyPct: number; premiumApyPct?: number; premiumRange?: { minPc
  * Each Spoke asset's borrow rate as the Borrow list shows it, from the list's own selector: the base APY
  * (`borrowApyFigures`) and the green label beside it, the range of its collaterals' premiums
  * (`selectBorrowableAssets` → `riskPremiumRange`, `borrowablePremiumLabel`), "+0.51–2.54%", or one "+X%" when every
- * collateral pays the same (22 Dec review: Ask AI said "4.90% APR" for every GHO Spoke while Borrow showed 5.02% APY plus
+ * collateral pays the same (Ask AI said "4.90% APR" for every GHO Spoke while Borrow showed 5.02% APY plus
  * +0.51% to +2.54%).
  */
 function borrowListRates(list: readonly ListRow[]): Map<string, ListRate> {
@@ -98,7 +98,7 @@ const COLLATERAL_ROWS_MAX = 12
 /**
  * "What does borrowing USDC against my cbBTC/WETH LP cost": each market of the LP the question names, with what
  * borrowing each asset against it costs (that market's own rate and premium, the Borrow page's selector for that
- * collateral) and the market's Max LTV and liquidation threshold. The data had none of these (23 Dec deep dive).
+ * collateral) and the market's Max LTV and liquidation threshold. The data had none of these.
  * Only the assets the question names, else every asset the market lends, at most `COLLATERAL_ROWS_MAX` rows.
  */
 function collateralRowsFor(prompt: string, list: readonly ListRow[], words: ReadonlySet<string>, spokeNames: ReadonlyMap<string, string>): SandboxMarketRow[] {
@@ -213,7 +213,7 @@ export function sandboxMarketRowsFor(
   sandboxLoopSpokes = true,
 ): SandboxMarketRow[] {
   // Each Spoke by the name its Borrow section shows (`spokeSectionLabel(spokeName)`). A pool's venue label is its DEX on
-  // a chain: every Sepolia Spoke read "Uniswap v4" (24 Dec QA).
+  // a chain: every Sepolia Spoke read "Uniswap v4".
   const spokeNames = new Map<string, string>()
   for (const row of list) {
     const name = row.spokeName?.trim() ? borrowSpokeName(row.spokeName) : row.venueLabel
@@ -260,7 +260,7 @@ export function sandboxMarketRowsFor(
     const spoke = sandboxLoopSpokes && market.category ? LOOP_SPOKES[market.category] : undefined
     const spokeLine = loopSpokes?.get(market.poolSlug)
     // The Loop page's Borrow APY: the base rate and the green "+X%" this market's risk premium adds (`loopBorrowApyParts`),
-    // never the total in one figure (23 Dec deep dive: Ask AI said 6.32% where the Loop page read 5.02% +1.30%).
+    // never the total in one figure (Ask AI said 6.32% where the Loop page read 5.02% +1.30%).
     const borrowRate = loopBorrowRate(market.debt)
     rows.push({
       kind: "loop",
@@ -282,7 +282,7 @@ export function sandboxMarketRowsFor(
         utilizationPct: num(market.utilizationPct),
         maxLeverage: num(market.maxLeverage),
         // The Loop page's Max LTV (its collateral factor, one decimal as formatLtvPct writes it): "its Max LTV isn't
-        // provided" (23 Dec review).
+        // provided".
         maxLtvPct: num(market.collateralFactor) !== undefined && market.collateralFactor > 0 ? Math.round(market.collateralFactor * 1000) / 10 : undefined,
         liquidationThresholdPct:
           num(market.liquidationThreshold) !== undefined && market.liquidationThreshold! > 0 ? Math.round(market.liquidationThreshold! * 1000) / 10 : undefined,
@@ -301,7 +301,7 @@ export function sandboxMarketRowsFor(
     row.kind === "earn" ? -((row.supplyApyPct ?? 0) + (row.riskPremiumPct ?? 0)) : row.kind === "loop" ? -(row.netApyPct ?? -Infinity) : (row.borrowApyPct ?? row.borrowAprPct ?? Infinity)
   const best = (a: SandboxMarketRow, b: SandboxMarketRow) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || rate(a) - rate(b)
   // The kind the question asks about leads: "the Earn APY of USDC, WETH and GHO" sent 34 Spokes and lost WETH's Earn
-  // row (ETH on Earn) under the 40-row cut (23 Dec review).
+  // row (ETH on Earn) under the 40-row cut.
   const asked = prompt.toLowerCase()
   const wanted: SandboxMarketRow["kind"] | null = /\b(?:loops?|looping|leverage)\b/.test(asked)
     ? "loop"
@@ -312,12 +312,12 @@ export function sandboxMarketRowsFor(
         : null
   const lead = (row: SandboxMarketRow) => (wanted && row.kind === wanted ? 1 : 0)
   // "The best Loop", "the top Earn rate": ranked over every market of that kind, never only the ones holding a token the
-  // question also names (23 Dec review: "best Loop" said USDC / WETH 17.85% while the Loop page's top was USDT / WETH
+  // question also names ("best Loop" said USDC / WETH 17.85% while the Loop page's top was USDT / WETH
   // 20.12%).
   const everyOfKind =
     wanted && SUPERLATIVE.test(asked) && ranksWholeKind(wanted, rows, words) ? rows.filter((row) => row.kind === wanted).sort(best) : []
   // A question about one collateral market ("borrowing GHO against my GHO / USDC LP") is answered with that market's
-  // rows alone: a 32-row table of every GHO and USDC Spoke buried it (23 Dec review).
+  // rows alone: a 32-row table of every GHO and USDC Spoke buried it.
   if (collateral.length && !everyOfKind.length && namesPairAsMarket(asked, collateral[0]!.collateral!)) {
     const loopsOfPair = wanted === "loop" ? rows.filter((row) => row.kind === "loop" && samePair(row.name, collateral[0]!.collateral!)) : []
     // One question can ask of a pool and of a deposit ("GHO deposit APY? And the GHO / USDC market: total pledged?"):
@@ -334,7 +334,7 @@ export function sandboxMarketRowsFor(
     const room = SANDBOX_SNAPSHOT_LIMITS.rows - collateral.length - everyOfKind.length
     const kept = scored.filter((entry) => !everyOfKind.includes(entry.row)).slice(0, Math.max(0, room)).map((entry) => entry.row)
     // A token's Earn rows always go, every token's: "the USDC supply APY" must never lose it behind 16 USDC Spokes and
-    // 3 Loops, nor GHO's behind USDC's ("GHO has no deposit APY listed", 23 Dec review).
+    // 3 Loops, nor GHO's behind USDC's ("GHO has no deposit APY listed").
     const earn = scored
       .filter((entry) => entry.row.kind === "earn" && entry.score >= (wanted === "earn" ? 1 : 2) && !kept.includes(entry.row) && !everyOfKind.includes(entry.row))
       .map((entry) => entry.row)
@@ -382,7 +382,7 @@ export type OwnEarnDeposit = { symbol: string; valueUsd: number }
  * The Earn list's totals for each market, as the Earn page builds them (`withOwnDeposits` over the captured list the
  * server reads): the captured market's deposits and available liquidity plus the visitor's own deposits, with what is
  * borrowed kept, so utilization eases. The rates stay the tab's own (`withLendRates`). The card read the tab's moving
- * ledger instead (24 Dec QA: rETH $1.83M / 90.69% in Ask AI beside $1.87M / 88% on /earn).
+ * ledger instead (rETH $1.83M / 90.69% in Ask AI beside $1.87M / 88% on /earn).
  */
 export function withEarnPageTotals(list: readonly ListRow[], captured: readonly ListRow[], own: readonly OwnEarnDeposit[]): ListRow[] {
   const capturedBySlug = new Map(captured.filter((row) => row.scope === "lend" && row.slug).map((row) => [row.slug!.toLowerCase(), row]))
@@ -458,7 +458,7 @@ const pct = (value: number | undefined) => (num(value) !== undefined ? Math.roun
 type LoopSpokeLine = { loopBorrowedUsd?: number; drawCapUsd?: number }
 
 /**
- * The rows for a backend from before the Loop figures (23 Dec): no net APY, leverage, borrow APY or risk premium field,
+ * The rows for a backend from before the Loop figures: no net APY, leverage, borrow APY or risk premium field,
  * and a Loop's or Spoke's borrow cost under borrowAprPct, as that backend reads it. Its validator rejects the newer fields.
  */
 export function marketRowsForOlderBackend(rows: readonly SandboxMarketRow[]): SandboxMarketRow[] {
@@ -501,7 +501,7 @@ async function sandboxMarketList(own: readonly OwnEarnDeposit[]): Promise<ListRo
   ])
   const [listed, captured] = await Promise.all([resolveSnapshotQuery("markets:listMarketSnapshots"), capturedMarketList()])
   // Exactly the Spokes the Hub pages list: a Solana Spoke lends from no Ethereum Hub, so "the cost to borrow GHO" never
-  // lists Raydium or Orca beside the Hub's own Spokes (22 Dec review: 17 GHO rows against the Hub page's 14).
+  // lists Raydium or Orca beside the Hub's own Spokes (17 GHO rows against the Hub page's 14).
   const list: ListRow[] = Array.isArray(listed) ? listed.filter((row) => !(row?.scope === "asset" && isOffHubSpokeRow(row))) : []
   return withEarnPageTotals(list, Array.isArray(captured) ? (captured as ListRow[]) : [], own)
 }
@@ -541,7 +541,7 @@ const MARKET_QUESTION =
  * A chain's markets for a question, as its Borrow, Earn and Loop pages show them: the same `markets.listMarketSnapshots`
  * and `loop.markets` reads, through the pages' own functions (the Borrow list's selector and premium range, Earn's and
  * the debt reserves' test-network figures, `loopMarketsFromRows`). The backend's own rows carry the chain's bare APRs:
- * "4.90% APR" for a Spoke Borrow showed at 5.45% APY with a green "+X%" (23 Dec deep dive). None for a question about
+ * "4.90% APR" for a Spoke Borrow showed at 5.45% APY with a green "+X%". None for a question about
  * no market.
  */
 export async function chainMarketRows(

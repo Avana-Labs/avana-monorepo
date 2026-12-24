@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { borrowAssetForPool } from "@/app/lib/action-system/resolve-borrow-context"
 
-// anvil-qa F-056 (2 Dec 2026): after picking USDC, switching the collateral to a market on another Spoke changed the
+// anvil-qa F-056: after picking USDC, switching the collateral to a market on another Spoke changed the
 // asset to GHO without a word, the URL still said asset=usdc, and the executed borrow was GHO.
 const state = {
   assets: {

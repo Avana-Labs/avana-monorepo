@@ -32,7 +32,7 @@ const PRIVATE_KEY = /^0x[0-9a-fA-F]{64}$/
 const ETH_AMOUNT = /^\d+(\.\d{1,18})?$/
 /**
  * The faucet's fees. Sepolia's base fee can sit near zero and climb for minutes: with the usual 1.2 times the base fee
- * and the node's own tip (2 wei, 21 Dec 2026) a mint priced itself out and stayed "Waiting for a block". Twice the base
+ * and the node's own tip (2 wei) a mint priced itself out and stayed "Waiting for a block". Twice the base
  * fee plus a tip, with floors a test network never makes dear.
  */
 const MIN_TIP_WEI = 50_000_000n

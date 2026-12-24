@@ -56,7 +56,7 @@ function frameClasses(container: HTMLElement) {
   })
 }
 
-// T3 (3 Dec 2026): the detail page's first paint holds its final layout, filled from what the pressed row showed.
+// T3: the detail page's first paint holds its final layout, filled from what the pressed row showed.
 describe("detail hand-over from a list row", () => {
   it("is written when a row is clicked, with no press before the click", () => {
     navigation.pathname = "/earn"
@@ -161,7 +161,7 @@ function HereHero({ target }: { target: Omit<MorphTarget, "href"> }) {
   return null
 }
 
-// T4 (3 Dec 2026): the shell draws the page's own chips, which the page hands over on its visit (a row has none).
+// T4: the shell draws the page's own chips, which the page hands over on its visit (a row has none).
 describe("the identity chips in the hand-over", () => {
   it("draws the page's chips in the shell of a later visit, after a row press", () => {
     const href = "/earn/assets/handoff-chips"

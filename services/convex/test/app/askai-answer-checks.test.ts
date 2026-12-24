@@ -17,7 +17,7 @@ import {
   shownTokenAmount,
 } from "../../convex/askAIAgent"
 
-/** The QA review of 23 Dec, Ask AI list: each item checked the way the reviewer found it. */
+/** Each item checked the way the reviewer found it. */
 
 type Row = NonNullable<SandboxSnapshot["markets"]>[number]
 const BASE: SandboxSnapshot = { asOf: 1, netValueUsd: 0, walletUsd: 0, suppliedUsd: 0, borrowedUsd: 0, availableToBorrowUsd: 0, wallet: [], lend: [], borrow: [], loops: [] }
@@ -177,7 +177,7 @@ describe("13: figures and words as the app writes them", () => {
     expect(localTimeLabel("2026-12-23T06:27:00.000Z", "America/New_York")).toBe("Dec 23, 2026, 1:27 AM")
     expect(localTimeLabel("2026-12-23T06:27:00.000Z")).toBe("Dec 23, 2026, 6:27 AM UTC")
   })
-  it("tells the model the asker's zone and clock, and lets it convert (24 Dec: 'Time in Congo')", () => {
+  it("tells the model the asker's zone and clock, and lets it convert ('Time in Congo')", () => {
     const note = userTimeNote("America/New_York", Date.parse("2026-12-24T02:17:00.000Z"))!
     expect(note).toContain("America/New_York")
     expect(note).toContain("Dec 23, 2026, 9:17 PM")
@@ -208,7 +208,7 @@ describe("13: figures and words as the app writes them", () => {
   })
 })
 
-// Live check 23 Dec: "What is the best Loop right now?" was answered from the docs ("I can't identify the best Loop"):
+// "What is the best Loop right now?" was answered from the docs ("I can't identify the best Loop"):
 // its "what is" read as an explanation, so the ranked Loop rows were never read.
 describe("3b: a 'best Loop' question with no rate word reads the markets", () => {
   it("routes every wording to the market search, and leaves explanations to the docs", async () => {

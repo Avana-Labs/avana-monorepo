@@ -117,7 +117,7 @@ const nextConfig = {
     optimizePackageImports: ["framer-motion", "@hugeicons/react", "@hugeicons/core-free-icons"],
     // A lazily loaded part asks only for the code the page does not have yet. Without this each lazy part came as a
     // merged file with its own copy of what was already loaded: on Portfolio 633 copies, 942 KB (160 KB gzip) of the
-    // 3,461 KB the page downloads (run-7 preview 45a1bb49, 21 Dec 2026).
+    // 3,461 KB the page downloads (run-7 preview 45a1bb49).
     turbopackChunking: { generateComponentChunks: true },
   },
   // Kept few on purpose: a moved page's links are changed where they are written, and links saved in the database are

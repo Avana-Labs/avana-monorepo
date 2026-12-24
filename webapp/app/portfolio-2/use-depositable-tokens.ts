@@ -53,7 +53,7 @@ export function joinDepositableTokens(
       balance: (current?.balance ?? 0) + row.amount,
       valueUsd: (current?.valueUsd ?? 0) + row.valueUsd,
       // Supply APY, the rate My deposits, /lend and the deposit form show: totalApy added the rewards APR on top, so
-      // frxUSD read 4.99% deposited and 5.99% available (run 7).
+      // frxUSD read 4.99% deposited and 5.99% available.
       apyPct: match.market.supplyApy * 100,
     })
   }

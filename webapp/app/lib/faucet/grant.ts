@@ -122,7 +122,7 @@ export interface GrantRerun {
 }
 
 /**
- * One line of a grant as it happens, for the onboarding card's live list (B1b, 15 Dec Sepolia run: one "Sending your
+ * One line of a grant as it happens, for the onboarding card's live list (B1b: one "Sending your
  * test funds…" line for a minute read as frozen): `queued` for every line first, so the list is whole from the start,
  * then `sending`, `sent` with its hash, then `confirmed` once mined, or `failed` with its plain reason.
  */

@@ -482,7 +482,7 @@ describe("ActionConfigureStage without a transacting wallet", () => {
     expect(screen.getByRole("button", { name: "Borrow 100 USDC" })).toBeEnabled()
   })
 
-  // Reviewer, 22 Dec: a frozen band's Pledge form looked normal. Connecting would not make it possible, so the reason
+  // A frozen band's Pledge form looked normal. Connecting would not make it possible, so the reason
   // comes before Get Started, and a ready wallet cannot press it either.
   it.each([["guest"], ["ready"]] as const)("says Market frozen on a frozen band, disabled, for a %s wallet", (access) => {
     const onPrimary = renderWith(access, { unavailableReason: "Market frozen" })

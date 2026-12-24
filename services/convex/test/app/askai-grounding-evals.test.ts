@@ -81,7 +81,7 @@ describe("the check on an answer's figures", () => {
   })
 })
 
-// QA 24 Dec: "Not found in your data: 8.05" (and 5.05%, 105.05) on Ask AI's own arithmetic on figures it was given.
+// "Not found in your data: 8.05" (and 5.05%, 105.05) on Ask AI's own arithmetic on figures it was given.
 describe("figures Ask AI computed itself", () => {
   const read = { markets: [{ symbol: "GHO", supplyApyPct: 4.06, premiumPct: 0.99 }, { symbol: "USDC", borrowApyPct: 4.8 }] }
 
@@ -103,7 +103,7 @@ describe("figures Ask AI computed itself", () => {
   })
 })
 
-// Live check 23 Dec: a French answer's "214 974,92 ARB" was read as "214" and "974", and both were flagged "Not found
+// A French answer's "214 974,92 ARB" was read as "214" and "974", and both were flagged "Not found
 // in your data" though the wallet held exactly that.
 describe("French and German figures", () => {
   it("reads them whole, as written, and grounds them like English ones", () => {

@@ -13,7 +13,7 @@ import { planCurrentBorrowAction } from "@/app/lib/borrow-system/current-actions
 import { emptyBorrowSystemState } from "@/app/lib/borrow-system/market-hydration"
 import { DEFAULT_FEE_RULES } from "@/convex/lib/fees"
 
-// F-055 (anvil QA, 2 Dec 2026): $9,950.61 of collateral at a 90% collateral factor showed a Max of $8,955.55, which
+// F-055: $9,950.61 of collateral at a 90% collateral factor showed a Max of $8,955.55, which
 // leaves a health factor of exactly 1.00. Max and "Maximum safe borrow" stop at 1.10; between 1.10 and
 // 1.00 the borrow needs the liquidation-risk checkbox; below 1.00 it stays blocked.
 const COLLATERAL = 9_950.61
@@ -151,7 +151,7 @@ describe("the borrow form's Max and the liquidation-risk checkbox", () => {
   })
 })
 
-// Sandbox, 18 Dec: Home Borrow with a WBTC/WETH LP still in the wallet read "Maximum safe borrow is $0.00" and asked
+// Home Borrow with a WBTC/WETH LP still in the wallet read "Maximum safe borrow is $0.00" and asked
 // for the risk checkbox: the safe maximum was read before the pledge the same batch sends.
 describe("a borrow that pledges a wallet LP in the same batch", () => {
   const pledging = (amountUsd: number) =>
@@ -237,7 +237,7 @@ describe("the chain preview's borrowing power", () => {
     expect(plan.after.healthFactorWad).toBe((8_955_549_000n * 10n ** 18n) / 1_000_000_000n)
   })
 
-  // Aave rounds new debt up 1-2 units, so the debt on chain is above the amount borrowed (mainnet fork, 17 Dec).
+  // Aave rounds new debt up 1-2 units, so the debt on chain is above the amount borrowed (mainnet fork).
   it("a Repay all pulls the debt the chain reports now, with room for its interest, not the amount borrowed", async () => {
     const state = emptyBorrowSystemState(WALLET)
     state.markets["weth-usdc-30"] = {

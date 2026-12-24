@@ -31,7 +31,7 @@ describe("Sandbox starter wallet", () => {
     const pledged = buckets.borrow.filter((row: any) => row.state === "collateral")
     expect(pledged).toHaveLength(STARTER_PLEDGED_POOLS)
     for (const row of [...unpledged, ...pledged]) expect(row.valueUsd).toBeGreaterThan(0)
-    // Re-check 23 Dec (P1, a repeat): every pledged pool also sat in the wallet at the same value (half and half), so
+    // Every pledged pool also sat in the wallet at the same value (half and half), so
     // Portfolio, the Borrow list, the pool page and Ask AI all read as one LP counted twice. No pool is in both lists,
     // and the two lists together are still the starter's $350,000 of LPs, each dollar once.
     const pledgedIds = new Set(pledged.map((row: any) => row.marketId))
@@ -89,7 +89,7 @@ describe("Sandbox starter wallet", () => {
     expect(starterPledgedUsd(STARTER_PLEDGED_POOLS, 45, 100)).toBe(0)
   })
 
-  // Re-check 23 Dec (P5): a starter deposit's receipt turned its dollars back into tokens at today's price (54,610.79
+  // A starter deposit's receipt turned its dollars back into tokens at today's price (54,610.79
   // USDT for a position of 54,612.43), and a starter stake's read 8,001.89 USDC for 8,000.00 staked.
   it("stores the tokens each starter deposit and stake moved, for their receipts", async () => {
     const buckets = (await engine.runQuery("wallet/productBalances:listForWallet", { wallet: SANDBOX_WALLET })) as any

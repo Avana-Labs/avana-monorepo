@@ -115,10 +115,10 @@ function MainColumn() {
 
 const classes = (element: Element | null | undefined) => (element?.className ?? "").split(/\s+/)
 
-// U1 (3 Dec 2026): /umbrella takes Portfolio 2's type scale (P25, P28) from lib/ui/type-scale: one large figure,
+// U1: /umbrella takes Portfolio 2's type scale (P25, P28) from lib/ui/type-scale: one large figure,
 // 16px section titles, 14px tabs, 12px stat labels, and rows in 13px text over 12px captions with h-7 13px buttons.
 describe("Umbrella's type scale", () => {
-  // U4 (3 Dec 2026): from sm, the summary is four stats in one row at one size, with no large figure above them.
+  // U4: from sm, the summary is four stats in one row at one size, with no large figure above them.
   it("draws Net Value, Weighted APY, In cooldown and Ready to unstake as four equal stats in one row", () => {
     renderUmbrella(<UmbrellaHero />)
     const grid = screen.getByTestId("umbrella-hero-stats")
@@ -226,7 +226,7 @@ describe("Umbrella's type scale", () => {
     // The reserve's caption is its reward APR: the Rewards column holds dollars only.
     expect(classes(within(table).getByText("5.00% APY"))).toContain("text-[13px]")
     expect(classes(within(table).getByRole("button", { name: /Claim/ }))).toEqual(
-      // Below lg the pinned bar holds Claim: the row's button only shows from lg (run 7, 768px).
+      // Below lg the pinned bar holds Claim: the row's button only shows from lg (768px).
       expect.arrayContaining([...ROW_BUTTON_CLASS.split(" "), "max-lg:hidden"]),
     )
     // 32px icons, as every table's rows.

@@ -357,7 +357,7 @@ function OptionListFacet({
       facet={facet}
       trigger={trigger}
       // Markets lists long Spoke names ("Aerodrome Concentrated 100 (Slipstream) LPs"): its panel grows to fit each on
-      // one line, never wrapping or cutting one (22 Dec review). Chains keep the narrow panel.
+      // one line, never wrapping or cutting one. Chains keep the narrow panel.
       panelWidth={facet === "markets" ? 440 : 288}
       fitContent
       rowCount={options.length}

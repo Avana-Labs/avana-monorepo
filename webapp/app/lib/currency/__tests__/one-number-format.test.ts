@@ -5,7 +5,7 @@ import { formatApy, formatPercent, formatTokenAmount } from "@/app/lib/format"
 
 afterEach(() => setActiveLocale("EN"))
 
-// Run 7, French: "5,198 k EURC" beside "71.45K EURC", "$435,3M" beside "4.74%". One rule: K/M/B, locale digits.
+// In French: "5,198 k EURC" beside "71.45K EURC", "$435,3M" beside "4.74%". One rule: K/M/B, locale digits.
 describe("one number format per locale", () => {
   it("French uses its decimal comma and the app's K/M/B everywhere", () => {
     setActiveLocale("FR")
@@ -16,7 +16,7 @@ describe("one number format per locale", () => {
     expect(formatPercent(0.001)).toBe("<0,01%")
   })
 
-  // 2 decimals for token amounts (owner, 23 Dec): "5.198K EURC" read as three.
+  // 2 decimals for token amounts: "5.198K EURC" read as three.
   it("English keeps 2 decimals, rounded", () => {
     expect(formatTokenQuantityShort(5_198, "EURC")).toBe("5.20K EURC")
     expect(formatTokenQuantityShort(999_960, "USDC")).toBe("999.96K USDC")

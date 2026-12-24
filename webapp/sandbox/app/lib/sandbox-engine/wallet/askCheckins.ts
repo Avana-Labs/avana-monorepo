@@ -42,7 +42,7 @@ export function nowLine(k: Kind, value: number): string {
 /**
  * The wallet's lowest health factor, as the Portfolio and Ask AI's panel give it: its Borrow markets and its open loops,
  * both at today's prices (the stored risk snapshot read 1.36 beside Portfolio's 1.41). Loops were left out, so a Sandbox
- * wallet whose lowest health factor is a loop's (1.81) never fired "Health factor below 1.9" (#73, 23 Dec).
+ * wallet whose lowest health factor is a loop's (1.81) never fired "Health factor below 1.9".
  */
 async function lowestHealth(ctx: Ctx, wallet: string): Promise<number | null> {
   const borrow = (await borrowHealth(ctx, wallet)).map((row) => row.health)

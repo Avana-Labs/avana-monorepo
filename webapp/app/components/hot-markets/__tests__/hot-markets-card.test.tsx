@@ -70,7 +70,7 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     expect(within(list).getByText("5.22%")).toBeInTheDocument()
   })
 
-  // V27: icon, name over its caption, the trend in the middle, then the APY in black (24 Dec) over its change.
+  // V27: icon, name over its caption, the trend in the middle, then the APY in black over its change.
   it("gives every row its icon, its trend and its APY over the change, green up and red down", () => {
     state.result = {
       markets: [
@@ -150,8 +150,7 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
       expect(caption).not.toBe("")
       expect(row.textContent).toBe(`${name}${caption}${row.lastElementChild?.textContent ?? ""}`)
     }
-    // A name or caption too long for the rail ends in an ellipsis rather than clip the rate beside it (23 Dec review,
-    // DE "34,8…"): names truncate to one line.
+    // A name or caption too long for the rail ends in an ellipsis rather than clip the rate beside it (DE "34,8…"): names truncate to one line.
   })
 
   // S7-20
@@ -242,7 +241,7 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     expect(title.className).toContain("md:text-[18px]") // C22: the section title, a notch over its rows
   })
 
-  // 23 Dec: on a phone a small title with Loop Featured's arrows sits over the rows and they go one at a time,
+  // On a phone a small title with Loop Featured's arrows sits over the rows and they go one at a time,
   // one at a time; from md the arrows go and the rows stack in the gray panel as before.
   it("gives the title phone-only arrows over one row at a time, loading or not, and stacks the rows from md", () => {
     const classes = (element: Element | null | undefined) => element?.getAttribute("class")?.split(/\s+/) ?? []

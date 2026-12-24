@@ -86,7 +86,7 @@ export default async function ActionPage({ params, searchParams }: PageProps) {
   if (!openedFromApp(await headers())) return <ActionLinkGate />
   const { product, kind } = action
   const query = await searchParams
-  // A link to a new pledge or loop on a frozen old band (Sepolia, 22 Dec) opens on its pool's active band, as the band's
+  // A link to a new pledge or loop on a frozen old band opens on its pool's active band, as the band's
   // detail page moves to the active one. Read only for the actions a frozen market refuses.
   const market = readParam(query.market)
   if (market && frozenRefuses(product, kind)) {

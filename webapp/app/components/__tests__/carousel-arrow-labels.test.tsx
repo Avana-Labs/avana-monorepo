@@ -4,7 +4,7 @@ import { cleanup, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { translate } from "@/app/lib/i18n/translations"
 
-// 23 Dec QA: Borrow's Trending arrows read "Previous explore" / "Next explore" in every language: the labels were
+// Borrow's Trending arrows read "Previous explore" / "Next explore" in every language: the labels were
 // passed to CarouselArrowButtons as plain strings. Every caller now hands it t()'s words, and its own defaults
 // are translated.
 

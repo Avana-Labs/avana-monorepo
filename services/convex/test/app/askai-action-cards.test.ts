@@ -16,7 +16,7 @@ import type { SandboxSnapshot } from "../../convex/lib/askAI/sandboxSnapshot"
 const ACTION_TOOLS = ["propose_action", "propose_swap"]
 
 describe("a question never opens an action card", () => {
-  // QA, Sandbox: this built a "Deposit 3.00 GHO" card ("deposited" held the Portuguese "deposite", "3" an amount).
+  // This built a "Deposit 3.00 GHO" card ("deposited" held the Portuguese "deposite", "3" an amount).
   const QA_PROMPT = "How much GHO have I deposited in Earn, and what were my last 3 activities?"
 
   it.each([
@@ -33,7 +33,7 @@ describe("a question never opens an action card", () => {
     expect(routeAskAITurn(question).tools.some((tool) => ACTION_TOOLS.includes(tool))).toBe(false)
   })
 
-  it("the QA question reads the Activity and the holdings it asks about", () => {
+  it("a question about activity reads the Activity and the holdings it asks about", () => {
     expect(routeAskAITurn(QA_PROMPT).tools).toEqual(["read_activity"])
     expect(asksHoldingsToo(QA_PROMPT)).toBe(true)
   })
@@ -57,7 +57,7 @@ describe("a Loop request opens the Loop card with its amount, market and leverag
     { pair: "Stable Loop · USDC / USDT", marketId: "usdc-usdt--usdt", held: true },
   ]
 
-  it("Loop 500 USDC on ETH/USDT at 2x: the pair is ETH / USDT, not USDC (QA: \"I can't open the loop from this chat\")", () => {
+  it("Loop 500 USDC on ETH/USDT at 2x: the pair is ETH / USDT, not USDC (\"I can't open the loop from this chat\")", () => {
     const question = "Loop 500 USDC on ETH/USDT at 2x"
     expect(routeAskAITurn(question).tools).toEqual(["propose_action"])
     expect(actionAskFromPrompt(question)).toMatchObject({ product: "loop", kind: "loop" })
@@ -74,7 +74,7 @@ describe("a Loop request opens the Loop card with its amount, market and leverag
     })
   })
 
-  it("a loop on a held pair takes the amount, so the card adds it (QA: Add collateral 0, Increase leverage)", () => {
+  it("a loop on a held pair takes the amount, so the card adds it (Add collateral 0, Increase leverage)", () => {
     expect(loopProposal("Loop 500 USDC on USDC/USDT at 3x", markets)?.proposal).toMatchObject({ marketId: "usdc-usdt--usdt", leverage: "3", amount: "500" })
   })
 
@@ -104,7 +104,7 @@ const SNAPSHOT = {
 } as unknown as SandboxSnapshot
 
 describe("the reply states the Avana fee, an LP pledged whole, and what blocks the card", () => {
-  it("Borrow 100 USDC with no account pledges the whole LP and pays $7.45 (QA: the text never said so)", () => {
+  it("Borrow 100 USDC with no account pledges the whole LP and pays $7.45 (the text never said so)", () => {
     const resolved = resolveActionAsk(actionAskFromPrompt("borrow 100 USDC")!, SNAPSHOT)
     expect(resolved.kind).toBe("card")
     if (resolved.kind !== "card") return

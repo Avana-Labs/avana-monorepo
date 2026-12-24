@@ -86,7 +86,7 @@ describe("Umbrella values", () => {
     expect(within(positions).queryByRole("button", { name: /Stake/ })).not.toBeInTheDocument()
   })
 
-  // The window's Lighthouse run (2 Dec 2026): a Sandbox wallet's first frames had no account yet, so the guest line
+  // The window's Lighthouse run: a Sandbox wallet's first frames had no account yet, so the guest line
   // showed and then gave way to the taller stats, moving the page below it (CLS 0.48 on a phone).
   it("gives a wallet that is still being read grey bars, never the guest line first", () => {
     const { hero, stats, phone, positions } = renderUmbrella([entry({ wallet: null, position: undefined })], {

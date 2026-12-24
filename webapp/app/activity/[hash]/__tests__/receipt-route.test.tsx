@@ -159,7 +159,7 @@ describe("/activity/[hash] in Sandbox", () => {
     expect(screen.getByRole("link", { name: "Back to portfolio" })).toHaveAttribute("href", "/portfolio")
   })
 
-  // Review 22 Dec: a receipt opened from Activity said "Back to portfolio".
+  // A receipt opened from Activity said "Back to portfolio".
   it("goes back to Activity when an Activity row opened it", async () => {
     state.sandboxRow = {
       at: 1_700_000_000_000,
@@ -229,7 +229,7 @@ describe("/activity/[hash] on a chain", () => {
     // S7-46: the rows say what happened once; no sentence or second row repeats the amount.
     expect(receipt).toHaveTextContent("Deposit1,000.00 USDC")
     expect(receipt).not.toHaveTextContent("You sent")
-    // Every receipt names when it happened, as the Loop receipt does (22 Dec review).
+    // Every receipt names when it happened, as the Loop receipt does.
     expect(receipt).toHaveTextContent("Transaction date")
     expect(receipt).not.toHaveTextContent("processed.")
     // The action's small receipt: the chain's own facts are on Etherscan, not extra rows.
@@ -380,7 +380,7 @@ describe("/activity/[hash] on a chain", () => {
     expectEtherscanButton()
   })
 
-  // 23 Dec QA: 3 of 6 Sepolia receipts read "Can't load", then the receipt 4–30 s later, from one failed first read.
+  // 3 of 6 Sepolia receipts read "Can't load", then the receipt 4–30 s later, from one failed first read.
   it("keeps the skeleton through a failed first read and shows the receipt from the retry", async () => {
     vi.useFakeTimers()
     state.mode = "ethereum-sepolia"

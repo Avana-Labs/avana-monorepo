@@ -195,7 +195,7 @@ export function rowTokenAmounts(
     row.unitPriceUsd !== undefined &&
     shownPriceUsd !== row.unitPriceUsd
   if (!repriced) return { deposits, available }
-  // The chain's token amounts, valued at the shown price: the detail page's figure (23 Dec: list $898.3K, page $896.63K).
+  // The chain's token amounts, valued at the shown price: the detail page's figure (list $898.3K, page $896.63K).
   if (!row.usdTotals && Number.isFinite(row.totalDepositsTokens) && Number.isFinite(row.availableLiquidityTokens)) {
     return {
       deposits,
@@ -526,7 +526,7 @@ function AssetSection({
       </div>
 
       <DesktopTableSurface className="!rounded-none">
-        {/* One set of column positions for every group's table (23 Dec QA: APY at 681/714/674/689px at 1920). */}
+        {/* One set of column positions for every group's table (APY at 681/714/674/689px at 1920). */}
         <ScrollableTable layout={layout}>
           <thead>
             <tr className={TABLE_HEADER_ROW}>

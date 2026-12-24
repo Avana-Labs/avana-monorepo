@@ -117,7 +117,7 @@ const LOCAL_ICON = /^\/(asset-icons|stock-Icons)\/(?:w\d+\/)?([^/?]+)\.(?:png|we
 /**
  * The address a token, chain or venue icon is drawn from, whatever its size on screen: one file per icon, so the icon
  * a table loaded is already there for the chip, the picker and the next page. With a size per slot, and the version on
- * some only, one token was up to four downloads (24 Dec: "two different kind of icons"). Other URLs pass through.
+ * some only, one token was up to four downloads ("two different kind of icons"). Other URLs pass through.
  */
 export function localIconSrc(src: string): string {
   const match = LOCAL_ICON.exec(src)

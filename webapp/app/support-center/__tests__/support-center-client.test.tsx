@@ -87,7 +87,7 @@ describe("Support Center", () => {
     expect(screen.getByText("What it means for users")).toBeInTheDocument()
   })
 
-  it("shows Back only past step 1, keeps a question's own mark and leaves the page its natural height (23 Dec)", () => {
+  it("shows Back only past step 1, keeps a question's own mark and leaves the page its natural height", () => {
     const { container } = render(<SupportCenterClient />)
     expect(container.querySelector("main")?.className).not.toMatch(/min-h-/)
     fireEvent.change(screen.getByLabelText("Category"), { target: { value: "health-liquidation" } })

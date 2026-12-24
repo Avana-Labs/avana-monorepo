@@ -80,7 +80,7 @@ export const marketRowValidator = v.object({
 
 /**
  * A chain tab's market rows (`enqueueTurn` `pageMarkets`): Sepolia's markets as its Borrow, Earn and Loop pages show
- * them, test-network figures included, which the backend's own rows do not carry (23 Dec deep dive).
+ * them, test-network figures included, which the backend's own rows do not carry.
  */
 export const pageMarketsValidator = v.array(marketRowValidator)
 
@@ -279,7 +279,7 @@ export const SANDBOX_DATA_NOTE =
 
 /**
  * What a read says while the asker's Portfolio is still loading: no figure, so none is computed from a part of it
- * (23 Dec review: "$55,777.62 deposited" 4 s after the page opened, while Portfolio read $301,234.00).
+ * ("$55,777.62 deposited" 4 s after the page opened, while Portfolio read $301,234.00).
  */
 export const POSITIONS_LOADING_MESSAGE =
   "The user's positions are still loading in the app, so no figure is available yet. Say in one sentence that their positions are still loading and to ask again in a moment. Never give, estimate or compute a figure, and never say they have none."
@@ -299,7 +299,7 @@ export function positionsLoadingAnswer(snapshot: SandboxSnapshot) {
 }
 
 /**
- * A time as the user's app shows it: in their own time zone ("Dec 23, 2026, 1:27 AM"), never UTC (23 Dec review: an
+ * A time as the user's app shows it: in their own time zone ("Dec 23, 2026, 1:27 AM"), never UTC (an
  * Activity time read "6:27 AM UTC" where the app showed 1:27 AM). Without a known zone it names UTC.
  */
 export function localTimeLabel(at: string | number, timeZone?: string): string | undefined {
@@ -327,7 +327,7 @@ export function knownTimeZone(timeZone?: string): string | undefined {
 
 /**
  * The asker's clock for every turn: Ask AI knows the user's zone and time, and converts to another zone when asked
- * (24 Dec: "Time in Congo" got "I don't have the source timezone"). Unknown zone: the time in UTC.
+ * ("Time in Congo" got "I don't have the source timezone"). Unknown zone: the time in UTC.
  */
 export function userTimeNote(timeZone: string | undefined, now: number): string {
   const zone = knownTimeZone(timeZone)
@@ -336,7 +336,7 @@ export function userTimeNote(timeZone: string | undefined, now: number): string 
 }
 
 /**
- * Said with Activity rows. It names the zone, so "what time was that in Congo?" converts from it (24 Dec: Ask AI said it
+ * Said with Activity rows. It names the zone, so "what time was that in Congo?" converts from it (Ask AI said it
  * had no source zone). Without a known zone the rows are in UTC and say so.
  */
 export function activityTimeNote(timeZone?: string): string {
@@ -366,7 +366,7 @@ export function earnRate(row: Pick<LendRow, "apyPct" | "baseApyPct" | "riskPremi
 
 /**
  * What the Earn deposits pay together, premium included, by value. The Portfolio's own Net APY counts Borrow, Loop and
- * the rest too: named as Earn's it read 3.41% beside the Earn tab's 2.58% (24 Dec).
+ * the rest too: named as Earn's it read 3.41% beside the Earn tab's 2.58%.
  */
 export function earnNetApyPct(snapshot: SandboxSnapshot): number | undefined {
   const rows = snapshot.lend.filter((row) => row.valueUsd > 0 && row.apyPct !== undefined)
@@ -455,7 +455,7 @@ export function snapshotPriceUsd(snapshot: SandboxSnapshot, symbol: string): num
 
 /**
  * A debt in its own token ("owed": "250 USDT"), beside its dollars. With the dollars and the token's name alone, the
- * answer joined them: a loop's "13,861.42 GHO" was its dollars, 13,869.74 GHO on the Portfolio (24 Dec re-audit).
+ * answer joined them: a loop's "13,861.42 GHO" was its dollars, 13,869.74 GHO on the Portfolio.
  */
 export function owedInToken(snapshot: SandboxSnapshot, symbol: string, usd: number, cardPriceUsd?: number): { owed?: string } {
   const price = cardPriceUsd && cardPriceUsd > 0 ? cardPriceUsd : snapshotPriceUsd(snapshot, symbol)
@@ -558,7 +558,7 @@ function pledgeableOf(snapshot: SandboxSnapshot) {
       valueUsd: wholeCents(row.valueUsd),
       ...(row.canBorrowUsd !== undefined ? { canBorrowIfPledgedUsd: wholeCents(row.canBorrowUsd) } : {}),
     })),
-    // The tab's totals count every LP, past the 40 rows it sends (43 LPs read as 40, 22 Dec live Sandbox).
+    // The tab's totals count every LP, past the 40 rows it sends (43 LPs read as 40).
     unpledgedLpTotals: snapshot.walletLpTotals
       ? {
           count: snapshot.walletLpTotals.count,
@@ -576,7 +576,7 @@ function pledgeableOf(snapshot: SandboxSnapshot) {
 /**
  * What a Pledge or Borrow-against-an-LP request can open on: every unpledged LP the tab sent (not only the 20 an answer
  * lists) and the LPs already pledged, by their Borrow account's market. A named LP past the first 20, or one already
- * pledged, found no LP and the answer still spoke of a card (22 Dec live Sandbox).
+ * pledged, found no LP and the answer still spoke of a card.
  */
 export function sandboxPledgeTargets(snapshot: SandboxSnapshot) {
   return {
@@ -605,7 +605,7 @@ export function sandboxPledgeTargets(snapshot: SandboxSnapshot) {
 
 /** The activity tool's answer in Sandbox: the tab's own Activity rows, as the Portfolio shows them. */
 export function sandboxActivity(snapshot: SandboxSnapshot, limit = 10) {
-  // Still reading Activity: say so, never an older row as the latest (23 Dec review: "a $2,500.00 USDC swap" beside a
+  // Still reading Activity: say so, never an older row as the latest ("a $2,500.00 USDC swap" beside a
   // Deposit GHO made a minute before).
   if (positionsStillLoading(snapshot) || (snapshot.notReadYet ?? []).some((part) => /activity/i.test(part)))
     return { ...sandboxBase(snapshot), loading: true as const, notReadYet: ["activity"], rows: [], message: ACTIVITY_LOADING_MESSAGE }
@@ -640,8 +640,7 @@ export function productSplit(snapshot: SandboxSnapshot) {
 export function sandboxPortfolio(snapshot: SandboxSnapshot) {
   const lend = cents(snapshot.suppliedUsd)
   // Borrow and Loop apart, as the Portfolio shows them: Borrow is the pledged LPs less the Borrow debt, Loop each loop's
-  // equity. One Borrow figure held both ($281,891.64 "collateral" beside Portfolio's $31,899 pledged, Loop equity $0,
-  // 23 Dec deep dive). On a chain a loop's LP sits in a Borrow account, so its share comes out of the Borrow rows.
+  // equity. One Borrow figure held both ($281,891.64 "collateral" beside Portfolio's $31,899 pledged, Loop equity $0). On a chain a loop's LP sits in a Borrow account, so its share comes out of the Borrow rows.
   const { borrowCollateralUsd, borrowDebtUsd, loopEquityUsd } = productSplit(snapshot)
   const borrowNet = cents(borrowCollateralUsd - borrowDebtUsd)
   const loopNet = cents(loopEquityUsd)
@@ -671,10 +670,10 @@ export function sandboxPortfolio(snapshot: SandboxSnapshot) {
       symbol: row.symbol,
       amount: row.amount,
       valueUsd: cents(row.valueUsd),
-      // The Portfolio's figures: the base APY and the green "+X%" on top (23 Dec QA: "List my Earn deposits" read GHO
+      // The Portfolio's figures: the base APY and the green "+X%" on top ("List my Earn deposits" read GHO
       // 5.05% while Portfolio showed 4.06% +0.99%).
       ...earnRate(row),
-      // The app's word: an Earn row is deposited, never "supplied" (23 Dec review).
+      // The app's word: an Earn row is deposited, never "supplied".
       state: "deposited",
     })),
     borrow: snapshot.borrow.flatMap((row) => [
@@ -744,7 +743,7 @@ export function asksOwnLoans(prompt: string): boolean {
 
 /**
  * A list of one product ("a table of all my Earn deposits with APY") is answered with that product's rows alone, so
- * its card is not the whole portfolio: it listed all 50 rows (23 Dec Sandbox QA). The totals stay the whole
+ * its card is not the whole portfolio: it listed all 50 rows. The totals stay the whole
  * portfolio's. A question naming no product, or several, gets every row.
  */
 export function portfolioForQuestion<T extends Record<string, unknown>>(payload: T, prompt: string): T {
@@ -860,7 +859,7 @@ function symbolScore(symbols: readonly string[], words: ReadonlySet<string>): nu
 
 /**
  * A market question in Sandbox, answered from the Sandbox markets the tab sent (the backend holds only the chain's
- * markets, so "the cheapest place to borrow WBTC" said it had no WBTC figures, 22 Dec live Sandbox). Rows the question
+ * markets, so "the cheapest place to borrow WBTC" said it had no WBTC figures). Rows the question
  * names come first; a borrow question ranks by the lowest borrow APY, a yield one by the highest supply APY. Shaped
  * like the market search's rows, so the same Market results card shows them. Null when the tab sent no markets.
  */
@@ -990,7 +989,7 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
   const text = prompt.toLowerCase()
   const words = new Set(text.split(/[^a-z0-9.]+/).filter(Boolean))
   // In the app's 14 languages: read in English alone, a French borrow question got the Loop table and an Arabic one the
-  // deposit rate (24 Dec voice run).
+  // deposit rate.
   const wantsLoop = /\b(?:loops?|looping|leverage|multipl\w*)\b|(?<!\p{L})(?:boucles?|apalancamiento|levier|hebel\p{L}*|hefboom|alavancagem|kaldıraç\p{L}*|петл\p{L}*|плеч\p{L}*|الرافعة|लूप)(?!\p{L})|循环|循環|杠杆|槓桿|ループ|レバレッジ|루프|레버리지/u.test(text)
   const wantsBorrow = !wantsLoop && (/\b(?:borrow\w*|debt|loans?|draw cap|cheapest|spokes?)\b/.test(text) || BORROW_WORDS.test(text))
   const wantsYield = (/\b(?:earn\w*|yields?|apy|supply|supplying|deposit\w*|lend\w*|interest)\b/.test(text) || DEPOSIT_WORDS.test(text)) && !wantsBorrow
@@ -1018,19 +1017,19 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
         symbolScore(row.kind === "loop" ? pairSymbols(row.name) : [row.name.toLowerCase()], words) +
         (row.collateral ? symbolScore(pairSymbols(row.collateral), words) : 0)
       const kind = kindWanted && row.kind === kindWanted ? 1 : 0
-      // The Spoke the question names leads its token's rows ("USDC on the Uniswap v3 Blue-Chip LPs Spoke", 23 Dec review).
+      // The Spoke the question names leads its token's rows ("USDC on the Uniswap v3 Blue-Chip LPs Spoke").
       const spokeWords = (row.spoke ?? "").toLowerCase().split(/[^a-z0-9.]+/).filter(Boolean)
       const spokeNamed = spokeWords.length > 0 && spokeWords.every((word) => words.has(word)) ? 1 : 0
       // A row of another kind that names the token ("cbBTC / WBTC" Loop, the WBTC Earn row) never outranks the kind
-      // asked for: "the cheapest place to borrow WBTC" listed two Loop pairs above the WBTC Spokes (22 Dec localhost).
+      // asked for: "the cheapest place to borrow WBTC" listed two Loop pairs above the WBTC Spokes.
       return { row, index, named: kindWanted && !kind ? Math.min(named, 1) : named, exact: named, kind, spokeNamed }
     })
     .sort((a, b) => b.named - a.named || b.kind - a.kind || b.spokeNamed - a.spokeNamed || rate(a.row) - rate(b.row) || a.index - b.index)
   // Every row the question names (of the kind it asks, if any) is listed: "USDC rates" showed 7 of the 16 USDC Spokes
-  // under an 8-row cut (22 Dec Sandbox QA). "All Spokes" / "every loop" lists the whole kind. Otherwise the best 8.
+  // under an 8-row cut. "All Spokes" / "every loop" lists the whole kind. Otherwise the best 8.
   const wantsAll = kindWanted !== null && /\b(?:all|every|each|spokes|loops|markets|assets|tokens|list|how many)\b/.test(text)
   // "The best Loop", "the top Earn rate": ranked over every market of that kind, best first. A token named elsewhere in
-  // the question never narrows the Loops (23 Dec review: "best Loop" said USDC / WETH 17.85% while the Loop page's top
+  // the question never narrows the Loops ("best Loop" said USDC / WETH 17.85% while the Loop page's top
   // was USDT / WETH 20.12%); a Borrow or Earn question that names its token stays that token's ("the cheapest WBTC").
   const superlative = /\b(?:best|top|highest|lowest|cheapest|biggest|largest|most|least|rank\w*)\b/.test(text)
   const wholeKind =
@@ -1038,7 +1037,7 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
     superlative &&
     (kindWanted === "loop" || !scored.some((entry) => entry.row.kind === kindWanted && entry.exact > 0))
   // A question about one collateral market ("borrowing GHO against my GHO / USDC LP") is answered with that market's
-  // rows alone, each with its pool (23 Dec review: a 32-row table of every GHO and USDC Spoke, no pool name).
+  // rows alone, each with its pool (a 32-row table of every GHO and USDC Spoke, no pool name).
   const collateralRows = wholeKind ? [] : scored.filter((entry) => entry.row.collateral && entry.exact > 0)
   const oneMarket = collateralRows.length > 0 && namesPairAsMarket(text, collateralRows[0]!.row.collateral!)
   const relevant = oneMarket
@@ -1055,11 +1054,11 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
   const cap = relevant.length > 0 ? MARKET_ROWS_MAX : MARKET_ROWS_SHOWN
   const shown = (relevant.length > 0 ? relevant : scored).slice(0, cap)
   // The named token's Earn row is always kept: "USDC borrow and supply rates" ranked 16 USDC Spokes first and dropped
-  // the Earn row, so the answer had no supply APY (23 Dec Sandbox QA).
+  // the Earn row, so the answer had no supply APY.
   // Only when the question asks about deposits too: a borrow or loop answer carried a stray "USDC 2.97% APY +0.55%" Earn
-  // row (23 Dec Sepolia review).
+  // row.
   // Every named token's Earn row, not the first one only: "GHO and USDC" lost GHO's ("GHO has no deposit APY listed"
-  // beside the Earn page's 2.37% +0.55%, 23 Dec review).
+  // beside the Earn page's 2.37% +0.55%).
   const asksDeposit = !kindWanted || kindWanted === "earn" || /\b(?:earn\w*|yields?|supply|supplying|deposit\w*|lend\w*)\b/.test(text) || DEPOSIT_WORDS.test(text)
   const earnRows = (oneMarket ? asksDepositRate(text) : asksDeposit) ? scored.filter((entry) => entry.row.kind === "earn" && entry.exact >= 2 && !shown.includes(entry)) : []
   const ranked = earnRows.length ? [...shown.slice(0, Math.max(0, cap - earnRows.length)), ...earnRows] : shown
@@ -1146,7 +1145,7 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
 /**
  * The market search's answer without its Avana market rows, keeping token prices and other protocols' reference rows.
  * In Sandbox the chain's Avana markets are Sepolia's: "the cheapest place to borrow WBTC" was answered with the
- * "Sepolia Ethereum WBTC Spoke" (22 Dec).
+ * "Sepolia Ethereum WBTC Spoke".
  */
 export function withoutChainMarkets<T>(payload: T): T {
   if (!payload || typeof payload !== "object" || !Array.isArray((payload as { markets?: unknown }).markets)) return payload
@@ -1177,7 +1176,7 @@ export function pairWeights(pair: string): [number, number] | undefined {
 /** The tokens a pair label names: "Smart · USDC / WETH" → ["usdc", "weth"]. */
 export function pairSymbols(pair: string): string[] {
   // A weighted pool's weights are not tokens: "80/20 AURA/WETH" read as ["80", "20", "weth"], so a 20% ETH fall listed
-  // it as moving with its value unchanged (22 Dec localhost).
+  // it as moving with its value unchanged.
   const label = (pair.includes("·") ? pair.slice(pair.lastIndexOf("·") + 1) : pair).replace(WEIGHTS, "")
   return label
     .split(/[\/\-–]/)
@@ -1226,7 +1225,7 @@ export function stressedValueFactor(
  */
 export function sandboxStress(snapshot: SandboxSnapshot, changes: ReadonlyArray<{ symbol: string; change: number }>) {
   const shocks = changes.slice(0, 8).map((c) => ({ symbol: c.symbol.toUpperCase(), changePct: Math.round(c.change * 10_000) / 100 }))
-  // The pair leads a row's name, so a phone that cuts it keeps the pair ("Smart Loop · ETH / w…" hid it, 22 Dec QA).
+  // The pair leads a row's name, so a phone that cuts it keeps the pair ("Smart Loop · ETH / w…" hid it).
   const pairFirst = (label: string) => {
     const at = label.lastIndexOf("·")
     return at < 0 ? label : `${label.slice(at + 1).trim()} · ${label.slice(0, at).trim()}`
@@ -1270,7 +1269,7 @@ export function sandboxStress(snapshot: SandboxSnapshot, changes: ReadonlyArray<
     const shocked = symbols.find((symbol) => shockFor(symbol, changes) !== 0)
     let liquidationFallPct: number | null = null
     // Debt owed in the falling token falls with it, so that fall alone never liquidates: "Smart Loop · ETH / wstETH"
-    // kept its health factor at 2.52 on a 20% ETH fall yet read "liquidation at ETH −84.22%" (22 Dec localhost).
+    // kept its health factor at 2.52 on a 20% ETH fall yet read "liquidation at ETH −84.22%".
     const debtFallsToo = shocked !== undefined && row.debts.some((d) => sameFamily(d.symbol, shocked))
     if (before !== null && shocked && before > 1 && !debtFallsToo) {
       // Collateral must fall to 1/HF of today's value; a pair's value follows the square root of one token's price.
@@ -1306,7 +1305,7 @@ export function sandboxStress(snapshot: SandboxSnapshot, changes: ReadonlyArray<
     .sort((a, b) => nearest(a) - nearest(b) || a.healthFactorAfter! - b.healthFactorAfter!)
     .map((p) => p.where)
   // Named, not just the figure: "would my closest position be liquidated" named the loop the move hits hardest
-  // (2.44 → 1.89) under a card whose lowest health factor was another position's 1.79 (24 Dec localhost).
+  // (2.44 → 1.89) under a card whose lowest health factor was another position's 1.79.
   const named = (p: (typeof positions)[number] | undefined) =>
     p ? { where: p.where, healthFactorBefore: p.healthFactorBefore, healthFactorAfter: p.healthFactorAfter, exposed: p.exposed } : null
   const closestNow = named([...withDebt].sort((a, b) => a.healthFactorBefore! - b.healthFactorBefore!)[0])
@@ -1362,7 +1361,7 @@ const BEFORE_MOVE = new Set([
 
 /**
  * The tokens a move applies to: its subject, read back from the verb ("my ETH/USDT loop if ETH falls" moves ETH alone,
- * not the pair the loop is named by; 24 Dec recheck: the debt token took the fall too, and a loop that would be
+ * not the pair the loop is named by; once the debt token took the fall too, and a loop that would be
  * liquidated read as unchanged). "It" is the one token named before it.
  */
 function subjectOf(before: string, earlier: string): string[] {
@@ -1420,7 +1419,7 @@ function shocksInAnotherLanguage(prompt: string): Array<{ symbol: string; change
 /**
  * The price changes a stress question names: "What if ETH falls 20%?" → [{ symbol: "ETH", change: -0.2 }], and every
  * token of the move takes it: "Bitcoin and ether both lose 35%" was read as one token called BOTH, and the answer said
- * no position was affected (24 Dec re-audit).
+ * no position was affected.
  */
 export function shocksFromPrompt(prompt: string): Array<{ symbol: string; change: number }> {
   const out: Array<{ symbol: string; change: number }> = []
@@ -1490,7 +1489,7 @@ export const NETWORK_LABELS: Record<AskAINetworkName, string> = { sandbox: "Sand
 
 /**
  * Said on every turn: the network the user is on. "Which network am I on?" was answered "I can't see which network"
- * after a web search (24 Dec QA, twice).
+ * after a web search.
  */
 export function networkNote(network: AskAINetworkName): string {
   return network === "sandbox"
@@ -1510,7 +1509,7 @@ type StandingContext = Record<string, unknown>
 const roundPct = (value: number | undefined) => (value === undefined ? undefined : Math.round(value * 100) / 100)
 
 /**
- * The user's whole position snapshot, compact, for every turn (24 Dec QA: "Analyze my positions" read "Earn: No
+ * The user's whole position snapshot, compact, for every turn ("Analyze my positions" read "Earn: No
  * positions returned" beside 9 deposits, and a two-part question lost the health factor, because each route reads one
  * product's tool). Built from the same snapshot every wallet read uses, so its figures are the pages'.
  */

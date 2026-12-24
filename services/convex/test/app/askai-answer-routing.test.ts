@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// QA (22 Dec 2026): three questions asked on the live site, each answered wrong.
+// Three questions asked on the live site, each answered wrong.
 
 import { describe, expect, test } from "vitest"
 import { isPledgeRequest, routeAskAITurn } from "../../convex/lib/askAI/domainGate"

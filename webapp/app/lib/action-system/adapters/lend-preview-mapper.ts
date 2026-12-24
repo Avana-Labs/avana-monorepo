@@ -103,7 +103,7 @@ function basePreviewFields(
       : overDeposit
         ? OVER_DEPOSIT
         : (preview.validationErrors[0] ?? "Action unavailable")
-  // The button's two words (R1#9, 23 Dec 2026): "Not available" and "Insufficient USDT" said neither what was wrong.
+  // The button's two words (R1#9): "Not available" and "Insufficient USDT" said neither what was wrong.
   const blockedCta = dust ? STATUS_LINES.amountBelowMinimum : overDeposit ? STATUS_LINES.exceedsDeposit : null
   const fee = {
     symbol: options.symbol,
@@ -157,7 +157,7 @@ const OVER_DEPOSIT = "The amount exceeds your deposit."
 
 /**
  * The most a wallet can deposit, the fee pulled on top: the amount whose deposit and fee add up to the balance,
- * balance ÷ (1 + rate). Balance less the fee on the whole balance left 0.03 USDC behind on 25,000 (R1#10, 23 Dec 2026).
+ * balance ÷ (1 + rate). Balance less the fee on the whole balance left 0.03 USDC behind on 25,000 (R1#10).
  * A fee held at its dollar cap leaves balance − cap, which is then more.
  */
 export function lendDepositMax(balance: number, priceUsd: number, feeAction: "supply" | "repay" = "supply"): number {
@@ -247,7 +247,7 @@ export function mapLendDepositPreviewToActionUi(
         { usd: afterSupplied, apy: preview.after.currentApy },
       ),
       suppliedRow("supplied-value", preview, options.symbol),
-      // The wallet the deposit draws on, before → after (pro.aave.com's review, 18 Dec).
+      // The wallet the deposit draws on, before → after (pro.aave.com's review).
       ...(allowed && options.amount > 0
         ? [
             {
@@ -321,7 +321,7 @@ export function mapLendWithdrawPreviewToActionUi(
   const afterRate = depositRate(afterApy, options.riskPremiumApy)
   const apyChanges = beforeRate.base !== afterRate.base
   const maxWithdrawable = preview.maxWithdrawable ?? options.balanceAmount
-  // Portfolio's Earned figure (R1#8, 23 Dec 2026): the interest the deposit has earned, rewards apart, in dollars, growing
+  // Portfolio's Earned figure (R1#8): the interest the deposit has earned, rewards apart, in dollars, growing
   // at the Deposit APY. The review read "$10.8249 → $10.8249" (interest and rewards, 4 decimals) beside Portfolio's $6.42.
   const priceUsd =
     options.assetPriceUsd && options.assetPriceUsd > 0

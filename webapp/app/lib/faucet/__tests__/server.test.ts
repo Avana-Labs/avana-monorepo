@@ -57,7 +57,7 @@ describe("rpcUrls", () => {
 
 describe("the faucet wallet's sends", () => {
   it("offers twice the base fee and a tip, with floors that a climbing base fee does not outrun", () => {
-    // Sepolia on 21 Dec 2026: a base fee of 171 wei and a node's tip of 2.
+    // A base fee of 171 wei and a node's tip of 2.
     expect(faucetFees(171n, 2n)).toEqual({ maxPriorityFeePerGas: 50_000_000n, maxFeePerGas: 1_000_000_000n })
     expect(faucetFees(3_000_000_000n, 100_000_000n)).toEqual({ maxPriorityFeePerGas: 100_000_000n, maxFeePerGas: 6_100_000_000n })
   })

@@ -16,7 +16,7 @@ export function priceSourceSymbol(symbol: string): string {
  * Tokens Aave's oracle prices at a fixed answer (lowercase symbol → USD): GHO at $1 (Aave's fixed GHO price source;
  * contracts/script/deploy/local/FixedPriceSource.sol on the test networks). The Sandbox values them at that price, as
  * Aave does, not at their market quote: GHO's oracle card read $1.00 while the pages priced it $0.999042 and 5,000 GHO
- * staked read $4,995 (23 Dec QA).
+ * staked read $4,995.
  */
 export const FIXED_PRICES_USD: ReadonlyMap<string, number> = new Map([["gho", 1]])
 

@@ -266,7 +266,7 @@ const tokenAmount = (label: unknown) => {
 
 /**
  * A market's activity at its tokens' prices. The captured rows priced cbBTC, cbETH, rETH, weETH and GNO at $1: a
- * $14.57K cbBTC / WETH withdrawal read "7,285.33 CBBTC", $344.5M at cbBTC's price on a $66.1M pool (B12, 23 Dec QA).
+ * $14.57K cbBTC / WETH withdrawal read "7,285.33 CBBTC", $344.5M at cbBTC's price on a $66.1M pool (B12).
  * A token amount whose value at the token's price is out of scale with the row's USD is redone from that USD (the
  * pair's other token keeps its share); every symbol is spelt as the market spells it ("CBBTC" → "cbBTC").
  */
@@ -514,7 +514,7 @@ async function sandboxHubAllocation(slug: unknown) {
   }
   if (rows.length === 0) {
     // A Hub no Spoke asset row draws still lends (BAL, TSLA). No Borrow Spoke lists the asset, so its borrowed is not
-    // named after one ("borrowed through Balancer Weighted", whose Borrow page offers no BAL: E5, 23 Dec QA): it reads
+    // named after one ("borrowed through Balancer Weighted", whose Borrow page offers no BAL: E5): it reads
     // as the Hub's other Spokes, off the Borrow list.
     const hubFigures = ledger.hubs.get(slug)
     const line = hubFigures ? standaloneSpokeLine(hubFigures) : null

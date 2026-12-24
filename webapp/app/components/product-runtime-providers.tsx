@@ -14,7 +14,7 @@ import { shouldUseOpenGateSession } from "@/app/lib/test-mode"
 
 // React.lazy, not next/dynamic: a server-rendered dynamic() writes a `<link rel="preload">` for every file its manifest
 // lists for the import, and the list held files the page never ran. On a Sandbox market page 15 script preloads came
-// from the session, 3 of them (114 KB, about 36 KB sent) downloaded and never run (22 Dec 2026). A lazy import renders
+// from the session, 3 of them (114 KB, about 36 KB sent) downloaded and never run. A lazy import renders
 // on the server and hydrates in place the same way, and loads only the files the page lacks.
 const ProductSessionRuntime = lazy(() =>
   loadProductSessionRuntime().then((mod) => ({ default: mod.ProductSessionRuntime })),

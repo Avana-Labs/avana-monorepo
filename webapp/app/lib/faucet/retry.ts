@@ -3,7 +3,7 @@ import { keccak256, type Hex } from "viem"
 import type { Rpc } from "./chain"
 
 /**
- * The faucet's answer to a busy RPC (QuickNode answers 429 when the shared endpoint is over its rate, 8 Dec 2026): every
+ * The faucet's answer to a busy RPC (QuickNode answers 429 when the shared endpoint is over its rate): every
  * read and send of a grant is asked again with a growing wait, while the error is one a later try can pass (a rate
  * limit, a timeout, a node error, a dropped connection). A revert or a bad request is final at once.
  */

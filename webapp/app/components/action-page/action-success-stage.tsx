@@ -84,7 +84,7 @@ export function ActionSuccessStage({
   // The amount's token symbol drives the icon; an amount in dollars (a Loop's position value) has none. An LP pair
   // ("… WETH / USDC") shows both tokens.
   // A pledge's amount is in dollars: its pool ("WETH / USDC") is the market, so the receipt and the Activity row name
-  // the pair instead of a grey icon and the hash (B1w, 15 Dec Sepolia run).
+  // the pair instead of a grey icon and the hash (B1w).
   const PAIR = /([A-Za-z][A-Za-z0-9.-]*)\s\/\s([A-Za-z][A-Za-z0-9.-]*)$/
   const lastWord = receipt?.amountLabel.split(" ").slice(-1)[0] ?? ""
   // A token amount ("300 GHO" borrowed or repaid) shows that token, not its market's LP pair (#20).
@@ -170,7 +170,7 @@ export function ActionSuccessStage({
       <TransactionReceipt data={data} />
 
       {/* Pinned on a phone like the form's and the review's: a receipt taller than the sheet cut Done and View
-          portfolio off below the screen (23 Dec, Ask AI sheet at 375 px). */}
+          portfolio off below the screen (Ask AI sheet at 375 px). */}
       <ActionFooter
         sticky
         primaryLabel={success.primaryCtaLabel}

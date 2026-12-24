@@ -3,7 +3,7 @@ import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import { TRANSLATIONS, translate } from "@/app/lib/i18n/translations"
 
-// 23 Dec QA: Governance activity read "Reserve configuration update", "Risk configuration added" and "Collateral risk"
+// Governance activity read "Reserve configuration update", "Risk configuration added" and "Collateral risk"
 // in English in every language. The page passes them through t(), but no locale had the keys. Every label
 // services/convex can send for a change row is read from its source here, so a new one without keys fails.
 

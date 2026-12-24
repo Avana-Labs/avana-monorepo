@@ -52,7 +52,7 @@ export function lendRiskParameters(slug: string, asset: HubAssetRow, slices: rea
 /**
  * Whether a debt reserve's price is a fixed $1.00: flagged fixed (GHO) and its oracle answering exactly $1. On Sepolia
  * GHO is flagged but its source is Chainlink's GHO / USD feed ($0.99964181, the price health factors use), so the page
- * said "Fixed" beside a $0.999642 price (23 Dec): it shows the oracle's price instead.
+ * said "Fixed" beside a $0.999642 price: it shows the oracle's price instead.
  */
 export const isFixedDebtPrice = (reserve: Pick<SpokeReserveRow, "fixedPrice" | "debtPrice">) => reserve.fixedPrice && BigInt(reserve.debtPrice) === 100_000_000n;
 
@@ -165,7 +165,7 @@ export function debtPremiumRange(
 
 /**
  * The premiums a Spoke's own Borrow asset page reads: its Spoke's markets, the same markets as its Risk Module's premium
- * row (`riskModule` assetFactors). The Hub-wide range read 10–50% above a 10–12% row (22 Dec QA). Null with none.
+ * row (`riskModule` assetFactors). The Hub-wide range read 10–50% above a 10–12% row. Null with none.
  */
 export function spokePremiumRange(reserve: { chainId: number; spoke: string }, markets: readonly MarketRow[]): { min: number; max: number } | null {
   const bps = markets.filter((m) => m.chainId === reserve.chainId && m.spoke === reserve.spoke).map((m) => m.collateralRiskBps);
@@ -199,7 +199,7 @@ type PremiumYieldInput = Pick<HubAssetRow, "drawnRateRay" | "drawn" | "added" | 
  * The part of a Lend asset's supply APY paid by borrowers' collateral premiums, in basis points: the green "+X%" the
  * Earn list and Key Statistics show (`riskPremiumApyPct`, the stored supply APY less its drawn-only part). It read the
  * accrued `premium` before, $0 on Sepolia right after the borrowers' refresh, so the Risk Module said "0.00%" beside
- * "+0.55%" (23 Dec).
+ * "+0.55%".
  */
 export function lendPremiumYieldBps(a: PremiumYieldInput): number {
   if (BigInt(a.added) === 0n) return 0;

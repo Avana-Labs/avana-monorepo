@@ -289,7 +289,7 @@ export function mapBorrowTransactionPreviewToActionUi(
     : riskFromPreview(preview, healthAfter)
   // The rate is the Hub's × (1 + the market's collateral risk): the green row under it is the part the risk adds.
   // Quoted as an APY, as Loop quotes the same debt, each rate rounded once: the premium is the rounded total less the
-  // rounded base, so the two figures shown add up (4.69% + 0.47% read as 5.15%, 22 Dec review).
+  // rounded base, so the two figures shown add up (4.69% + 0.47% read as 5.15%).
   const rate = marketBorrowApyFigures(options.ratePct, options.riskPremiumBps)
   const premiumLabel = riskPremiumLabel(rate.premiumApyPct)
 
@@ -301,7 +301,7 @@ export function mapBorrowTransactionPreviewToActionUi(
     amountUsdLabel: formatActionApproxUsd(options.amountUsd),
     // The chain's simple-interest APR (baseBorrowAprWad) compounded into the APY every borrow figure quotes, Loop's too:
     // the base rate, as the asset page and the lists show a Borrow APY; the "Risk premium" row adds this market's
-    // collateral risk on top (22 Dec QA). Without a premium the two are the same figure.
+    // collateral risk on top. Without a premium the two are the same figure.
     rateLabel: options.rateLabel ?? "Borrow APY",
     rateValue: formatActionPercent(rate.baseApyPct),
     marketLabel: "Market",
@@ -331,14 +331,14 @@ export function mapBorrowTransactionPreviewToActionUi(
         value: formatActionBeforeAfter(formatActionHealthFactor(healthBefore), formatActionHealthFactor(healthAfter)),
         before: formatActionHealthFactor(healthBefore),
         after: formatActionHealthFactor(healthAfter),
-        // The number itself: the bar and the tone never read the label back (German "3,15" read 315; 23 Dec review).
+        // The number itself: the bar and the tone never read the label back (German "3,15" read 315).
         rawAfter: healthAfter,
         tone: hfTone(healthAfter),
       },
       ...positionRows(preview, options.position).filter((row) => row.id !== "annual-earnings"),
       liquidationPriceRow(preview, healthBefore, healthAfter),
       // On the basis of "Available to borrow" and Max: the safe maximum (a health factor of 1.10), not the collateral
-      // factor's full capacity, so the form and its summary name one figure ($3,984 read as $4,175, 22 Dec review).
+      // factor's full capacity, so the form and its summary name one figure ($3,984 read as $4,175).
       ...details([
         {
           id: "borrowing-power",
@@ -423,7 +423,7 @@ export function mapBorrowRepayPreviewToActionUi(
   const repaidUsd = fixedToNumber(preview.before.totalBorrowedUsd6 - preview.after.totalBorrowedUsd6, 6)
   const afterDebt = Math.max(0, beforeDebt - repaidUsd)
   const healthBefore = hfToNumber(preview.before.healthFactorWad)
-  // Repaying it all leaves no debt: "∞", not the engine's rounding remainder (a Max repay showed "859.3M", 14 Dec 2026).
+  // Repaying it all leaves no debt: "∞", not the engine's rounding remainder (a Max repay showed "859.3M").
   // Only when no other debt is left on the position: clearing USDC while GHO is still owed is not ∞.
   const otherDebtAfter = Math.max(0, fixedToNumber(preview.after.totalBorrowedUsd6, 6) - afterDebt)
   const healthAfter =
@@ -472,7 +472,7 @@ export function mapBorrowRepayPreviewToActionUi(
         value: formatActionBeforeAfter(formatActionHealthFactor(healthBefore), formatActionHealthFactor(healthAfter)),
         before: formatActionHealthFactor(healthBefore),
         after: formatActionHealthFactor(healthAfter),
-        // The number itself: the bar and the tone never read the label back (German "3,15" read 315; 23 Dec review).
+        // The number itself: the bar and the tone never read the label back (German "3,15" read 315).
         rawAfter: healthAfter,
         tone: hfTone(healthAfter),
       },
@@ -568,7 +568,7 @@ export function mapBorrowSupplyPreviewToActionUi(
     borrowSymbol: options.borrowSymbol,
     amountUsd: pledgeUsd,
     amountUsdLabel: formatActionUsd(pledgeUsd, { exact: true }),
-    // "Max LTV", the collateral factor's one name on every page (22 Dec QA).
+    // "Max LTV", the collateral factor's one name on every page.
     rateLabel: "Max LTV",
     rateValue: formatActionPercent(options.collateralFactorPct),
     marketLabel: "Market",
@@ -594,7 +594,7 @@ export function mapBorrowSupplyPreviewToActionUi(
         value: formatActionBeforeAfter(formatActionHealthFactor(healthBefore), formatActionHealthFactor(healthAfter)),
         before: formatActionHealthFactor(healthBefore),
         after: formatActionHealthFactor(healthAfter),
-        // The number itself: the bar and the tone never read the label back (German "3,15" read 315; 23 Dec review).
+        // The number itself: the bar and the tone never read the label back (German "3,15" read 315).
         rawAfter: healthAfter,
         tone: hfTone(healthAfter),
       },
@@ -699,7 +699,7 @@ export function mapBorrowRemovePreviewToActionUi(
         value: formatActionBeforeAfter(formatActionHealthFactor(healthBefore), formatActionHealthFactor(healthAfter)),
         before: formatActionHealthFactor(healthBefore),
         after: formatActionHealthFactor(healthAfter),
-        // The number itself: the bar and the tone never read the label back (German "3,15" read 315; 23 Dec review).
+        // The number itself: the bar and the tone never read the label back (German "3,15" read 315).
         rawAfter: healthAfter,
         tone: hfTone(healthAfter),
       },
@@ -708,7 +708,7 @@ export function mapBorrowRemovePreviewToActionUi(
     ...walletFlowUi({
       // The whole position comes back as the LP it was. A part of it comes back as the pool's tokens on chain (the
       // quote's `receives`), and as that share of the LP, unpledged, in Sandbox, which quotes no tokens: it read
-      // "You receive WBTC + WETH" with no amounts while the wallet got $1,360.54 of LP and no token moved (QA #15, #50).
+      // "You receive WBTC + WETH" with no amounts while the wallet got $1,360.54 of LP and no token moved.
       ...(options.percent >= 100 || !preview.receives
         ? { lpReceived: options.poolLabel ?? "LP", lpReceivedUsd: removeUsd }
         : { receives: preview.receives }),
@@ -781,7 +781,7 @@ export function mapBorrowSuccessToActionUi(options: {
   const healthFactor = options.metrics.find((row) => row.id === "hf" || row.id === "health-factor")
   const health = healthFactor?.after ?? healthFactor?.value
   // The review's risk premium under the rate (Deposit, Borrow, Loop), on the receipt too: the receipt never shows a
-  // rate without the "+X%" the review added to it (Sandbox run 23 Dec, items 18 and 29). One builder for both networks.
+  // rate without the "+X%" the review added to it. One builder for both networks.
   const premiumRow = options.metrics.find((row) => row.id === "risk-premium" || row.id === "loop-risk-premium")
   const ratePremium = options.preview?.rateValue?.trim() ? (premiumRow?.after ?? premiumRow?.value)?.trim() : undefined
   return {

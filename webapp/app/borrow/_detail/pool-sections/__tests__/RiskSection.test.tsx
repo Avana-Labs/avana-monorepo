@@ -68,7 +68,7 @@ describe("RiskSection (Risk Module)", () => {
     // The premium row carries the premium's name, so the headline does not repeat it.
     expect(screen.getAllByText("Collateral risk premium")).toHaveLength(1)
     // The "moderate" check shows on its own row only; the header pill and the gauge agree on "Low". The gauge reads the
-    // premium on the one 10–50% band scale (riskScoreFromBps): 150 bps is 3/100 (22 Dec QA).
+    // premium on the one 10–50% band scale (riskScoreFromBps): 150 bps is 3/100.
     expect(screen.getAllByText("Moderate")).toHaveLength(1)
     expect(screen.getByRole("img", { name: /Risk gauge: 3 out of 100 \(Low\)/ })).toBeInTheDocument()
     expect(screen.queryByText("Cap use.")).toBeNull()

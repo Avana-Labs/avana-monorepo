@@ -43,7 +43,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe("a confirmed Ask AI action stays confirmed (QA: a reopened chat showed the live button again)", () => {
+describe("a confirmed Ask AI action stays confirmed (a reopened chat showed the live button again)", () => {
   it("a card saved as done shows its receipt line, never the card or its button", () => {
     render(<AskAIActionProposal proposal={saved({ status: "done", label: "Borrow 100 USDC" })} />)
     expect(screen.getByTestId("ask-ai-proposal-done").textContent).toBe("Done: Borrow 100 USDC")

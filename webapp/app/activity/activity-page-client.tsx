@@ -105,9 +105,9 @@ function ConnectToSeeActivity({ note = "Connect a wallet to see your activity." 
 export function ActivityPageClient() {
   const { t } = useTranslation()
   // `loading`: the Sandbox engine's rows on their way draw the skeleton rows, as Portfolio's rail does; without it the
-  // page read "No recent activity." for a moment before the rows (QA, 23 Dec).
+  // page read "No recent activity." for a moment before the rows.
   const { rows, walletId, loading } = useSessionActivityRows()
-  // No wallet on a network: the app's connect step, never "No recent activity." (review, 22 Dec).
+  // No wallet on a network: the app's connect step, never "No recent activity.".
   const guest = useTransactAccess() === "guest"
   const rewardsWallet = useRewardsWallet()
   // The address can open a tab (/activity?tab=rewards); a tap keeps

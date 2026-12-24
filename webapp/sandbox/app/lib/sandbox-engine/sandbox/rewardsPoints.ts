@@ -157,7 +157,7 @@ export function sandboxPointAwards(input: {
     if (tx.product === "multiply" && tx.kind === "multiply") {
       complete("first-loop", tx.at)
       // A loop borrows its debt: it opens the wallet's first loan too, as on a chain (services/convex
-      // `ALSO_QUESTS_OF_INTENT_KIND`). "Open your first loan" read unearned beside $125,000 of Loop debt (23 Dec review).
+      // `ALSO_QUESTS_OF_INTENT_KIND`). "Open your first loan" read unearned beside $125,000 of Loop debt.
       complete("first-borrow", tx.at)
     }
 

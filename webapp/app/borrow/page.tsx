@@ -31,7 +31,7 @@ export async function generateMetadata(): Promise<Metadata> {
  *
  * The key carries the rows' version: the cache outlives a deploy, so rows built by an older build are served on the
  * first load after it. Bump `BORROW_LIST_ROWS_VERSION` whenever a row's fields or their meaning change (v1 rows held a
- * debt-weighted premium and no range: Sepolia's first load read "+1.97%" for "+1.83–2.20%", 23 Dec).
+ * debt-weighted premium and no range: Sepolia's first load read "+1.97%" for "+1.83–2.20%").
  */
 const BORROW_LIST_ROWS_VERSION = "borrow-page-v3"
 

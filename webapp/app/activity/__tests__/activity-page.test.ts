@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { activityFilterItem, activityRowMatches, activityRowSearchMatches } from "../activity-page-client"
 
-// Check 108 (17 Dec): /transactions redirected to the Portfolio; the full Activity page filters the feed by product.
+// Check 108: /transactions redirected to the Portfolio; the full Activity page filters the feed by product.
 describe("the Activity page's filter", () => {
   const row = (product: string, kind: string) => ({ product, kind }) as Parameters<typeof activityRowMatches>[1]
 

@@ -28,7 +28,7 @@ export const ActionLoadingLabelContext = createContext<string | null>(null)
  * the loading card there keeps the pill's box, empty (T3).
  */
 // Every action form's loaded card shows a token pill, so the loading card keeps its empty box everywhere: the pill
-// popping in moved the amount and changed the card when the data landed (B1t, 15 Dec Sepolia run).
+// popping in moved the amount and changed the card when the data landed (B1t).
 export const KeepTokenPillContext = createContext(true)
 
 /**
@@ -221,7 +221,7 @@ export function ActionLoadingPanel({
   const collateral = useContext(ActionLoadingCollateralContext)
   const cost = useContext(ActionLoadingCostContext)
   // Without a wallet there is no position to wait for: the form at rest with its connect button, never "Loading wallet
-  // position" (QA, 22 Dec: the words stayed on a Sepolia page with no wallet).
+  // position" (the words stayed on a Sepolia page with no wallet).
   const guest = useTransactAccess() === "guest"
   return (
     <div

@@ -40,7 +40,7 @@ function renderEarnTab() {
   )
 }
 
-// QA 23 Dec (375px): My deposits showed Deposited alone, with no "+$x today" line under it; the line sat on the Earned
+// My deposits showed Deposited alone, with no "+$x today" line under it; the line sat on the Earned
 // cell, which a phone hides. The owner asked for the small green lines on phones too.
 describe("Portfolio Earn tab, My deposits", () => {
   it("puts today's line under Deposited on a phone, one line, and keeps it under Earned from sm", () => {

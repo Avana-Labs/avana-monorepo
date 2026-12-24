@@ -530,7 +530,7 @@ export function SwapPageClient({
     swap.balancesLoaded && !validation.valid && inputAsset && validation.reason && validation.reason !== "invalid_amount"
       ? swapRestrictionLabel(validation.reason, inputAsset, t, formatAmount, NATIVE_GAS_RESERVE_ETH)
       : null
-  // The switch between Sell and Buy (QA #12): the tokens trade places and what Buy showed becomes the Sell amount. Not
+  // The switch between Sell and Buy: the tokens trade places and what Buy showed becomes the Sell amount. Not
   // with Buy empty, nor onto ETH on Sepolia (no ETH sells there).
   const canFlip = Boolean(inputAssetId && outputAssetId) && !(noEthSells && outputAsset?.isNative)
   const flipTokens = () => {
@@ -727,7 +727,7 @@ export function SwapPageClient({
           {restriction ? (
             // An amount the button refuses ("Insufficient ETH") sends nothing, so it charges nothing: the resting $0.00
             // fee, as a refused Earn or Borrow amount, never the refused amount's fee, before or after its quote lands
-            // (QA, 23 Dec: "Insufficient ETH · 1 ETH = 4.44 AAPL · Avana fee $15.25").
+            // ("Insufficient ETH · 1 ETH = 4.44 AAPL · Avana fee $15.25").
             <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
               <ActionCostLine conversion={fallbackConversion} fee={exact(0)} cost={gasCostLabel} />
             </div>
