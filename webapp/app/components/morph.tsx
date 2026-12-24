@@ -125,14 +125,36 @@ function warmHeroIcons(icons: readonly MorphIcon[]) {
   }
 }
 
-function arm(target: MorphTarget, instance: string) {
-  const key = morphKey(target.href)
-  // Every press and click refreshes the destination's hand-over with what the row shows now.
-  writeDetailHandoff(key, target)
+/** Readies the destination: refreshes its hand-over with what the row shows now, and fetches its hero icons. */
+function prepare(target: MorphTarget) {
+  writeDetailHandoff(morphKey(target.href), target)
   warmHeroIcons(target.icons)
+}
+
+function arm(target: MorphTarget, instance: string, announce: () => void = notify) {
+  const key = morphKey(target.href)
+  prepare(target)
   if (armed && armed.key === key && armed.instance === instance) return
   armed = { ...target, key, instance }
-  notify()
+  announce()
+}
+
+/**
+ * Tells the rows once the click under way has reached every handler. Telling them remounts the pressed part, and React
+ * finds no handler for a click whose own piece has left the page: told in the capture phase, the row's click did
+ * nothing. React listens on the document, so a listener added there now runs right after the row's handler and before
+ * the navigation renders, a stopped click included; the timer covers a root inside the page (a test's).
+ */
+function notifyAfterClick() {
+  let told = false
+  const tell = () => {
+    if (told) return
+    told = true
+    document.removeEventListener("click", tell)
+    notify()
+  }
+  document.addEventListener("click", tell)
+  window.setTimeout(tell, 0)
 }
 
 /**
@@ -190,14 +212,16 @@ export function useMorphSource(target: MorphTarget) {
       onPointerEnter: () => router?.prefetch(targetRef.current.href),
       onPointerDown: () => {
         router?.prefetch(targetRef.current.href)
-        arm(targetRef.current, instance)
+        // Not armed yet: arming remounts the row's parts, and a browser drops the click when the piece under the
+        // mouse is replaced between its press and its release.
+        prepare(targetRef.current)
       },
       onKeyDown: (event: React.KeyboardEvent) => {
         if (event.key === "Enter" || event.key === " ") arm(targetRef.current, instance)
       },
-      // A click with no press before it (a script's, an assistive tool's) arms too. In the capture phase, so it runs
-      // before the row's own click handler or link navigates, and never takes the place of that handler.
-      onClickCapture: () => arm(targetRef.current, instance),
+      // The click arms, in the capture phase: before the row's own click handler or link navigates, and never in the
+      // place of that handler.
+      onClickCapture: () => arm(targetRef.current, instance, notifyAfterClick),
     }),
     [instance, router],
   )
