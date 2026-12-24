@@ -32,6 +32,7 @@ import {
   watchablePositions,
 } from "./lib/askAI/sandboxSnapshot"
 import { chainActivity, chainSnapshot } from "./lib/askAI/chainSnapshot"
+import { turnSnapshot } from "./lib/askAI/turnSnapshot"
 import { ASK_AI_PRICE_SYMBOLS } from "./lib/askAI/symbols"
 import { withPageRates } from "./lib/askAI/marketRates"
 import { cardsOfParts, nextProposalOutcome, type ProposalOutcome, type RecentCard } from "./lib/askAI/cardPolicy"
@@ -62,14 +63,21 @@ export function toCentsTotals<T extends Record<string, unknown>>(totals: T): T {
 
 type PortfolioReadCtx = Pick<QueryCtx | MutationCtx, "auth" | "db">
 
-async function readRunningTurn(ctx: Pick<QueryCtx, "db">, turnId: Id<"askAITurns">) {
+/** The running turn alone, for a read that needs none of what its tab sent. */
+async function readRunningTurnRow(ctx: Pick<QueryCtx, "db">, turnId: Id<"askAITurns">) {
   const turn = await ctx.db.get(turnId)
   if (!turn || turn.status !== "running") throw new Error("Ask AI turn is not running")
   return turn
 }
 
+/** The running turn with the positions and market rows its tab sent. */
+async function readRunningTurn(ctx: Pick<QueryCtx, "db">, turnId: Id<"askAITurns">) {
+  const turn = await readRunningTurnRow(ctx, turnId)
+  return { ...turn, ...(await turnSnapshot(ctx, turn)) }
+}
+
 async function readRunningTurnWallet(ctx: Pick<QueryCtx, "db">, turnId: Id<"askAITurns">) {
-  return (await readRunningTurn(ctx, turnId)).wallet
+  return (await readRunningTurnRow(ctx, turnId)).wallet
 }
 
 // Scheduled actions have no client auth: the queue stamped this wallet from the authenticated
@@ -273,7 +281,7 @@ export async function readAskAIMarketSnapshots(
     .slice(0, boundedLimit)
 }
 
-export const marketSnapshots = query({
+export const marketSnapshots = internalQuery({
   args: {
     sources: v.optional(v.array(v.union(v.literal("coingecko"), v.literal("defillama"), v.literal("aave")))),
     kind: v.optional(v.union(v.literal("token_price"), v.literal("dex_pool"), v.literal("lending_market"))),
@@ -504,7 +512,7 @@ export function marketsForQuestion<T extends RankedMarket>(
     .slice(0, limit)
 }
 
-export const searchMarkets = query({
+export const searchMarkets = internalQuery({
   args: { query: v.string(), limit: v.optional(v.number()) },
   handler: (ctx, args) => searchMarketsFor(ctx, args),
 })
@@ -535,7 +543,7 @@ export const searchMarketsForTurn = internalQuery({
     const otherProtocol = asksOtherProtocol(text)
     const sandbox = turn.sandboxSnapshot && !priceQuestion && !otherProtocol ? sandboxMarkets(turn.sandboxSnapshot, text) : null
     if (sandbox) return sandbox
-    if (!otherProtocol && asksUmbrellaRates(text)) return { ...pageMarketsAnswer([], text, turn.sandboxSnapshot), providerData: [] }
+    if (!otherProtocol && asksUmbrellaRates(text)) return { ...pageMarketsAnswer(turn.pageMarkets ?? [], text, turn.sandboxSnapshot), providerData: [] }
     const chain = await searchMarketsFor(ctx, { query: text, limit })
     // A chain tab sent its pages' own rows: the answer quotes them (test-network rates and premiums the backend's rows
     // lack), with the search's prices and reference rows beside them.
@@ -593,7 +601,7 @@ export const actionTargetsForTurn = internalQuery({
 export const previousPromptForTurn = internalQuery({
   args: { turnId: v.id("askAITurns") },
   handler: async (ctx, { turnId }): Promise<string | null> => {
-    const turn = await readRunningTurn(ctx, turnId)
+    const turn = await readRunningTurnRow(ctx, turnId)
     const previous = await ctx.db
       .query("askAITurns")
       .withIndex("by_thread_status_created", (q) => q.eq("threadId", turn.threadId).eq("status", "complete").lt("createdAt", turn.createdAt))
@@ -607,7 +615,7 @@ export const previousPromptForTurn = internalQuery({
 export const recentCardsForTurn = internalQuery({
   args: { turnId: v.id("askAITurns") },
   handler: async (ctx, { turnId }): Promise<RecentCard[]> => {
-    const turn = await readRunningTurn(ctx, turnId)
+    const turn = await readRunningTurnRow(ctx, turnId)
     const rows = await ctx.db
       .query("askAIMessageParts")
       .withIndex("by_thread", (q) => q.eq("threadId", turn.threadId))
@@ -625,7 +633,7 @@ export const recentCardsForTurn = internalQuery({
 export const settleCardForTurn = internalMutation({
   args: { turnId: v.id("askAITurns"), messageId: v.string(), index: v.number(), status: v.union(v.literal("cancelled"), v.literal("replaced")) },
   handler: async (ctx, { turnId, messageId, index, status }) => {
-    const turn = await readRunningTurn(ctx, turnId)
+    const turn = await readRunningTurnRow(ctx, turnId)
     const row = await ctx.db
       .query("askAIMessageParts")
       .withIndex("by_message", (q) => q.eq("messageId", messageId))
@@ -707,12 +715,17 @@ export function labelledMarketRow<R extends { scope: string; chainId?: number; h
   return { ...spokeRow, venueLabel: row.venueLabel ?? spoke ?? (hub ? `Spoke · ${hub}` : "Spoke") } as unknown as R
 }
 
+/** How much of a question the market search reads, and how many of its words. */
+const MAX_MARKET_QUERY = 2_000
+const MAX_MARKET_TERMS = 80
+
 async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { query: string; limit?: number }) {
   {
-    const queryText = rawQuery.trim().toLowerCase()
-    if (!queryText || queryText.length > 200) throw new Error("Market query must contain 1 to 200 characters")
+    // The whole question comes in: a long one is read from its start, never refused (it failed the turn, 24 Dec).
+    const queryText = rawQuery.trim().toLowerCase().slice(0, MAX_MARKET_QUERY)
+    if (!queryText) throw new Error("Market query is empty")
     const boundedLimit = Math.min(Math.max(limit ?? 10, 1), 20)
-    const terms = queryText.split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+    const terms = [...new Set(queryText.split(/[^\p{L}\p{N}]+/u).filter(Boolean))].slice(0, MAX_MARKET_TERMS)
     // Drop filler words so "best ETH pools on Uniswap" matches "eth"/"uniswap", falling back
     // to the raw terms when the query is entirely stopwords.
     const meaningfulTerms = terms.filter((term) => term.length >= 3 && !ASK_AI_SEARCH_STOPWORDS.has(term))
@@ -794,7 +807,8 @@ async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { que
         const matched = searchTerms.filter((term) => haystack.includes(term)).length
         const history = historyBySymbol.get(price.symbol) ?? []
         const changes = {
-          change24hPct: priceChangePct(history, 1, price.priceUsd),
+          // The picker's own 24 hours. The daily closes land at 23:58 UTC, so one row back was up to 48 hours ago.
+          change24hPct: price.priceChange24hWad === undefined ? undefined : Number(price.priceChange24hWad) / 1e16,
           change7dPct: priceChangePct(history, 7, price.priceUsd),
           change30dPct: priceChangePct(history, 30, price.priceUsd),
         }
@@ -913,7 +927,7 @@ async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { que
   }
 }
 
-export const poolMetrics = query({
+export const poolMetrics = internalQuery({
   args: { marketId: v.string() },
   handler: async (ctx, { marketId }) => {
     const normalizedId = marketId.trim().toLowerCase()

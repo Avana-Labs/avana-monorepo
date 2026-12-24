@@ -149,6 +149,9 @@ function grounded(figure: AnswerNumber, facts: readonly number[]): boolean {
   return false
 }
 
+/** The numbers `computed` pairs up, the answer's own first: with more, a match by chance proves nothing. */
+const MAX_OPERANDS = 200
+
 /** A year in months, weeks and days: "$60.60 a year, $5.05 a month". */
 const PERIODS = [12, 52, 365]
 
@@ -163,17 +166,18 @@ function computed(figure: AnswerNumber, operands: readonly number[]): boolean {
   for (const a of operands)
     for (const b of operands)
       if (b > 0 && b < 100 && a > b && [a * (1 - b / 100), a * (1 + b / 100)].some((price) => Math.abs(price - figure.value) <= figure.unit + a * 0.00006)) return figure.kind === "usd"
-  const results: number[] = []
+  // Each result is tried as it is made: kept in a list, a question with a thousand numbers used all the memory there is.
+  const is = (result: number) => Number.isFinite(result) && near(figure, Math.abs(result))
   for (const a of operands) {
-    results.push(a * 100, a / 100, ...PERIODS.flatMap((period) => [a * period, a / period]))
+    if (is(a * 100) || is(a / 100) || PERIODS.some((period) => is(a * period) || is(a / period))) return true
     for (const b of operands) {
       if (a === b) continue
-      results.push(a + b, a - b, a * b, (a * b) / 100, a * (1 + b / 100), a * (1 - b / 100))
-      if (b !== 0) results.push(a / b, (a / b) * 100)
-      results.push(...PERIODS.map((period) => (a * b) / 100 / period))
+      if (is(a + b) || is(a - b) || is(a * b) || is((a * b) / 100) || is(a * (1 + b / 100)) || is(a * (1 - b / 100))) return true
+      if (b !== 0 && (is(a / b) || is((a / b) * 100))) return true
+      if (PERIODS.some((period) => is((a * b) / 100 / period))) return true
     }
   }
-  return results.some((result) => Number.isFinite(result) && near(figure, Math.abs(result)))
+  return false
 }
 
 /**
@@ -190,9 +194,10 @@ export function ungroundedNumbers(answer: string, read: unknown, prompt = ""): s
   if (open.length === 0) return []
   // Grounded figures join the operands one round at a time, so a sum of a sum still counts (4.06 + 0.99 → 5.05 →
   // 105.05). Counts join too ("over 3 months"); figures nothing grounds never do.
-  const operands = new Set([...numbersIn(prompt), ...written.filter((figure) => !open.includes(figure))].map((figure) => figure.value))
+  const operands = new Set([...written.filter((figure) => !open.includes(figure)), ...numbersIn(prompt)].map((figure) => figure.value))
   for (let round = 0; round < 3 && open.length; round += 1) {
-    const found = open.filter((figure) => computed(figure, [...operands]))
+    const known = [...operands].slice(0, MAX_OPERANDS)
+    const found = open.filter((figure) => computed(figure, known))
     if (found.length === 0) break
     for (const figure of found) operands.add(figure.value)
     open = open.filter((figure) => !found.includes(figure))

@@ -14,9 +14,9 @@ import {
 } from "@convex-dev/agent"
 import { RateLimiter, calculateRateLimit, isRateLimitError } from "@convex-dev/rate-limiter"
 import { paginationOptsValidator } from "convex/server"
-import { ConvexError, v, type GenericId } from "convex/values"
+import { ConvexError, v, type GenericId, type Infer } from "convex/values"
 import { components, internal } from "./_generated/api"
-import type { Id } from "./_generated/dataModel"
+import type { Doc, Id } from "./_generated/dataModel"
 import { internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
 import { ASK_AI_CONFIG, ASK_AI_IMAGE_LIMITS, baseContentType, isAskAIFileType, isAskAIImageType } from "./lib/askAI/config"
 import { assertPageMarketsBounds, assertSandboxSnapshotBounds, knownTimeZone, pageMarketsValidator, sandboxSnapshotValidator } from "./lib/askAI/sandboxSnapshot"
@@ -24,6 +24,7 @@ import { priceChartWidgetValidator } from "./lib/askAI/widgets"
 import { titleFromPrompt } from "./lib/askAI/threadTitle"
 import { nextProposalOutcome, type ProposalOutcome } from "./lib/askAI/cardPolicy"
 import { getAuthedWallet, getSessionIdentity, getSessionWallet } from "./walletAuth"
+import { consumeWriteBudget } from "./writeRateLimit"
 import { askAiModelValidator, askAiSettingsFor } from "./lib/preferences"
 import { recordTurnOutcome } from "./askAITelemetry"
 import { codedError } from "./codedError"
@@ -39,6 +40,9 @@ import {
   recordGuestOrigin,
 } from "./lib/askAI/botGuard"
 import { countGlobalAskAITokens } from "./lib/askAI/globalTokenAlarm"
+import { releaseGenerationSlot, takeGenerationSlot } from "./lib/askAI/generationSlots"
+import { saveTurnSnapshot, turnSnapshot } from "./lib/askAI/turnSnapshot"
+import { withoutProviderData } from "./lib/askAI/providerData"
 import { normalizeWallet, tryNormalizeWallet } from "./lib/wallet"
 
 type AskAICtx = QueryCtx | MutationCtx
@@ -75,7 +79,7 @@ const askAIRateLimiter = new RateLimiter(components.rateLimiter, {
 export const generateImageUploadUrl = mutation({
   args: {},
   handler: async (ctx): Promise<string> => {
-    await requireOwnerSubject(ctx)
+    await requireWritingOwner(ctx)
     return await ctx.storage.generateUploadUrl()
   },
 })
@@ -208,12 +212,10 @@ const MAX_FAILED_TURNS_IN_QUEUE = 50
 /** A chat's waiting messages one read returns: a day's 50, so every queued message shows. */
 const QUEUED_TURNS_READ_LIMIT = ASK_AI_CONFIG.limits.messagesPerDay
 /**
- * How many answers generate at once, overall and per person. Never a refusal: a turn over either waits in its queue
- * and starts when a slot frees (claimQueuedTurn retries it with backoff), so OpenAI's rate limits are not hit by a
- * burst. The global one is sized for 500,000 messages a day (10,000 people × 50): at ~15 s an answer that is ~90 at
- * once on average, so 1,000 leaves room for launch peaks.
+ * How many answers one person has generating at once; the app-wide number is lib/askAI/generationSlots.ts. Never a
+ * refusal: a turn over either waits in its queue and starts when a slot frees (claimQueuedTurn retries it with
+ * backoff), so OpenAI's rate limits are not hit by a burst.
  */
-const MAX_CONCURRENT_GENERATIONS_GLOBAL = 1_000
 const MAX_CONCURRENT_GENERATIONS_PER_SUBJECT = 2
 const ASK_AI_COST_BUCKET_MS = 60 * 60 * 1_000
 
@@ -417,27 +419,48 @@ async function releaseUnstartedReservation(ctx: MutationCtx, reservationId: Id<"
   await adjustAskAICostBucket(ctx, reservation.ownerSubject, reservation.createdAt, 0, -reservation.tokens)
 }
 
-/** Whether a generation slot is free for this person; a turn without one waits in its queue (never an error). */
-async function hasGenerationSlot(ctx: MutationCtx, ownerSubject: string): Promise<boolean> {
-  const [subjectRunning, globalRunning] = await Promise.all([
-    ctx.db
-      .query("askAITurns")
-      .withIndex("by_owner_status_created", (q) => q.eq("ownerSubject", ownerSubject).eq("status", "running"))
-      .take(MAX_CONCURRENT_GENERATIONS_PER_SUBJECT),
-    ctx.db
-      .query("askAITurns")
-      .withIndex("by_status_created", (q) => q.eq("status", "running"))
-      .take(MAX_CONCURRENT_GENERATIONS_GLOBAL),
-  ])
-  return (
-    subjectRunning.length < MAX_CONCURRENT_GENERATIONS_PER_SUBJECT && globalRunning.length < MAX_CONCURRENT_GENERATIONS_GLOBAL
-  )
+/**
+ * Takes a stopped or timed-out attempt's reserved tokens back at once. The attempt stays open: its action still settles
+ * it with the tokens it did use (settleBudgetReservation), unless it died.
+ */
+async function releaseReservedTokens(ctx: MutationCtx, reservationId: Id<"askAIBudgetReservations"> | undefined) {
+  const reservation = reservationId && (await ctx.db.get(reservationId))
+  if (!reservation || reservation.settled || reservation.tokens === 0) return
+  await ensureAskAIQuotaState(ctx, reservation.ownerSubject, Date.now())
+  await ctx.db.patch(reservation._id, { tokens: 0 })
+  await adjustAskAICostBucket(ctx, reservation.ownerSubject, reservation.createdAt, 0, -reservation.tokens)
+}
+
+/** Takes a generation slot for the turn when its person and the app have one free; else it waits (never an error). */
+async function takeSlotFor(ctx: MutationCtx, turn: Doc<"askAITurns">): Promise<boolean> {
+  const running = await ctx.db
+    .query("askAITurns")
+    .withIndex("by_owner_status_created", (q) => q.eq("ownerSubject", turn.ownerSubject).eq("status", "running"))
+    .take(MAX_CONCURRENT_GENERATIONS_PER_SUBJECT)
+  return running.length < MAX_CONCURRENT_GENERATIONS_PER_SUBJECT && (await takeGenerationSlot(ctx, turn._id))
 }
 
 export async function requireOwnerSubject(ctx: AskAICtx): Promise<string> {
   const identity = await getSessionIdentity(ctx)
   if (!identity?.subject) throw new Error("Ask AI session required")
   return identity.subject
+}
+
+/**
+ * The caller, for a write that spends no message (a new chat, a rename, a pin, feedback): held to the shared write
+ * budget (writeRateLimit.ts), far above any person's pace, so a script cannot fill the tables.
+ */
+export async function requireWritingOwner(ctx: MutationCtx): Promise<string> {
+  const ownerSubject = await requireOwnerSubject(ctx)
+  await consumeWriteBudget(ctx, `subject:${ownerSubject}`)
+  return ownerSubject
+}
+
+/** `requireOwnedThread` for a write to the chat that spends no message (requireWritingOwner). */
+export async function requireWritableThread(ctx: MutationCtx, threadId: string) {
+  const owned = await ownedThread(ctx, threadId)
+  await consumeWriteBudget(ctx, `subject:${owned.ownerSubject}`)
+  return owned
 }
 
 async function ownedThread(ctx: AskAICtx, threadId: string, withDeleted = false) {
@@ -479,31 +502,38 @@ export function threadOnNetwork(thread: { ownerSubject: string; network?: AskAIN
   return (thread.network ?? legacyNetworkOf(thread.ownerSubject)) === network
 }
 
+type NewThread = { network?: AskAINetwork; projectId?: Id<"askAIProjects"> }
+
+async function openThread(ctx: MutationCtx, ownerSubject: string, { network, projectId }: NewThread) {
+  // A chat started inside a project opens there: the project is the caller's, live, and on the chat's network.
+  if (projectId) {
+    const project = await requireOwnedProject(ctx, ownerSubject, projectId)
+    if (project.network !== (network ?? legacyNetworkOf(ownerSubject))) throw new Error(PROJECT_OTHER_NETWORK)
+  }
+  // No cap on chats, per person or app-wide (Josue, 23 Dec 2026): only the 50 messages a day limit Ask AI.
+  const title = "New Chat"
+  const threadId = await createThread(ctx, components.agent, { userId: ownerSubject, title })
+  const now = Date.now()
+  const rowId = await ctx.db.insert("askAIThreads", {
+    threadId,
+    ownerSubject,
+    title,
+    status: "active",
+    ...(network ? { network } : {}),
+    ...(projectId ? { projectId } : {}),
+    createdAt: now,
+    updatedAt: now,
+  })
+  if (projectId) await ctx.db.patch(projectId, { updatedAt: now })
+  return { rowId, threadId, title, createdAt: now, updatedAt: now, ...(projectId ? { projectId } : {}) }
+}
+
+/** A chat before its first message. The app now opens one with the message itself (enqueueTurn's `newThread`). */
 export const create = mutation({
   args: { network: v.optional(askAINetworkValidator), projectId: v.optional(v.id("askAIProjects")) },
-  handler: async (ctx, { network, projectId }) => {
-    const ownerSubject = await requireOwnerSubject(ctx)
-    // A chat started inside a project opens there: the project is the caller's, live, and on the chat's network.
-    if (projectId) {
-      const project = await requireOwnedProject(ctx, ownerSubject, projectId)
-      if (project.network !== (network ?? legacyNetworkOf(ownerSubject))) throw new Error(PROJECT_OTHER_NETWORK)
-    }
-    // No cap on chats, per person or app-wide (Josue, 23 Dec 2026): only the 50 messages a day limit Ask AI.
-    const title = "New Chat"
-    const threadId = await createThread(ctx, components.agent, { userId: ownerSubject, title })
-    const now = Date.now()
-    await ctx.db.insert("askAIThreads", {
-      threadId,
-      ownerSubject,
-      title,
-      status: "active",
-      ...(network ? { network } : {}),
-      ...(projectId ? { projectId } : {}),
-      createdAt: now,
-      updatedAt: now,
-    })
-    if (projectId) await ctx.db.patch(projectId, { updatedAt: now })
-    return { threadId, title, createdAt: now, updatedAt: now, ...(projectId ? { projectId } : {}) }
+  handler: async (ctx, args) => {
+    const { rowId: _rowId, ...thread } = await openThread(ctx, await requireWritingOwner(ctx), args)
+    return thread
   },
 })
 
@@ -579,6 +609,16 @@ export const listPage = query({
   },
 })
 
+/**
+ * The stream cursors a page may read: this chat's own. The agent component reads any stream id it is given, whichever
+ * chat it belongs to, so another person's answer is refused here.
+ */
+async function ownStreams(ctx: QueryCtx, threadId: string, streamArgs: Infer<typeof vStreamArgs>): Promise<Infer<typeof vStreamArgs>> {
+  if (streamArgs?.kind !== "deltas" || streamArgs.cursors.length === 0) return streamArgs
+  const own = new Set((await listStreams(ctx, components.agent, { threadId, includeStatuses: ["streaming", "finished", "aborted"] })).map((stream) => stream.streamId))
+  return { kind: "deltas", cursors: streamArgs.cursors.filter((cursor) => own.has(cursor.streamId)).slice(0, own.size) }
+}
+
 export const messages = query({
   args: {
     threadId: v.string(),
@@ -605,9 +645,9 @@ export const messages = query({
     // separate `messageParts` query, never re-collected per token.
     const [result, streams] = await Promise.all([
       listUIMessages(ctx, components.agent, args),
-      syncStreams(ctx, components.agent, args),
+      ownStreams(ctx, args.threadId, args.streamArgs).then((streamArgs) => syncStreams(ctx, components.agent, { ...args, streamArgs })),
     ])
-    return { ...result, streams }
+    return withoutProviderData({ ...result, streams })
   },
 })
 
@@ -645,6 +685,9 @@ export const quota = query({
       tokensUsed: usedTokens + reservedTokens,
       // When the bot guard's pause on this session ends (the page shows a note until then), or null.
       pausedUntil: await askAIPausedUntil(ctx, ownerSubject, now),
+      // Tells the page this backend takes the newest message in one request (`newThread`, every snapshot field), so it
+      // neither opens the chat first nor asks again with older shapes. Raise it with the next field an older page lacks.
+      sendShape: 2,
     }
   },
 })
@@ -696,7 +739,10 @@ export const recordGuestMint = mutation({
 
 export const enqueueTurn = mutation({
   args: {
-    threadId: v.string(),
+    /** The chat the message goes to; absent with `newThread`. */
+    threadId: v.optional(v.string()),
+    /** Opens a chat with this message, in one step: a refused message leaves no empty chat behind. */
+    newThread: v.optional(v.object({ network: v.optional(askAINetworkValidator), projectId: v.optional(v.id("askAIProjects")) })),
     prompt: v.string(),
     clientRequestId: v.string(),
     /** The model choice for this turn; absent uses the wallet's saved choice (default "auto"). */
@@ -727,10 +773,14 @@ export const enqueueTurn = mutation({
   },
   handler: async (
     ctx,
-    { threadId, prompt, clientRequestId, model, aaveData, sandboxSnapshot, pageMarkets, memory, imageStorageIds, imageNames, timeZone },
+    { threadId: openThreadId, newThread, prompt, clientRequestId, model, aaveData, sandboxSnapshot, pageMarkets, memory, imageStorageIds, imageNames, timeZone },
   ) => {
-    const { ownerSubject, thread } = await requireOwnedThread(ctx, threadId)
-    if (thread.status !== "active") throw new Error("Thread is archived")
+    if ((openThreadId === undefined) === (newThread === undefined))
+      throw askAIError("ASK_AI_GENERATION_FAILED", "A message goes to one chat, an open one or a new one")
+    const owned = openThreadId === undefined ? null : await requireOwnedThread(ctx, openThreadId)
+    if (owned && owned.thread.status !== "active") throw new Error("Thread is archived")
+    // Opening a chat is a write of its own, from the same budget as `create`.
+    const ownerSubject = owned ? owned.ownerSubject : await requireWritingOwner(ctx)
     // A file sent without words still asks something.
     const text = prompt.trim() || (imageStorageIds?.length ? await defaultFilesPrompt(ctx, imageStorageIds) : "")
     const requestId = clientRequestId.trim()
@@ -741,9 +791,9 @@ export const enqueueTurn = mutation({
       .withIndex("by_owner_request", (q) => q.eq("ownerSubject", ownerSubject).eq("clientRequestId", requestId))
       .unique()
     if (existing) {
-      if (existing.threadId !== threadId || existing.prompt !== text)
+      if ((openThreadId !== undefined && existing.threadId !== openThreadId) || existing.prompt !== text)
         throw askAIError("ASK_AI_GENERATION_FAILED", "Message request ID was already used")
-      return { turnId: existing._id, promptMessageId: existing.promptMessageId, duplicate: true }
+      return { turnId: existing._id, promptMessageId: existing.promptMessageId, threadId: existing.threadId, duplicate: true }
     }
     if (!text || text.length > ASK_AI_CONFIG.maxInputCharacters)
       throw askAIError(
@@ -771,6 +821,8 @@ export const enqueueTurn = mutation({
     const budgetReservationId = await enforceAskAICostGate(ctx, ownerSubject, {
       message: { text, hasImages: images.length > 0 },
     })
+    const thread = owned?.thread ?? (await openThreadForMessage(ctx, ownerSubject, newThread!))
+    const threadId = thread.threadId
     const saved = await saveMessage(ctx, components.agent, { threadId, userId: ownerSubject, prompt: text })
     const now = Date.now()
     const wallet = tryNormalizeWallet(await getAuthedWallet(ctx))
@@ -789,11 +841,6 @@ export const enqueueTurn = mutation({
       prompt: text,
       ...(turnModel !== "auto" ? { model: turnModel } : {}),
       ...(turnAaveData ? {} : { aaveData: false }),
-      // A connected wallet's live positions ("wallet") are taken only from a turn signed in with a wallet: a guest's
-      // tab could otherwise send any figures as a wallet's real ones (23 Dec review). The Sandbox's simulated
-      // positions need no wallet.
-      ...(sandboxSnapshot && (sandboxSnapshot.source !== "wallet" || wallet) ? { sandboxSnapshot } : {}),
-      ...(pageMarkets?.length ? { pageMarkets } : {}),
       ...(memory ? { memory: true } : {}),
       ...(images.length ? { imageStorageIds: images.map((image) => image.storageId) } : {}),
       ...(knownTimeZone(timeZone?.slice(0, 64)) ? { timeZone: timeZone!.slice(0, 64) } : {}),
@@ -801,6 +848,13 @@ export const enqueueTurn = mutation({
       timeoutOutcome: "pending",
       createdAt: now,
       updatedAt: now,
+    })
+    await saveTurnSnapshot(ctx, turnId, {
+      // A connected wallet's live positions ("wallet") are taken only from a turn signed in with a wallet: a guest's
+      // tab could otherwise send any figures as a wallet's real ones (23 Dec review). The Sandbox's simulated
+      // positions need no wallet.
+      ...(sandboxSnapshot && (sandboxSnapshot.source !== "wallet" || wallet) ? { sandboxSnapshot } : {}),
+      ...(pageMarkets?.length ? { pageMarkets } : {}),
     })
     for (const image of images) {
       if (image.claimed) continue
@@ -822,9 +876,17 @@ export const enqueueTurn = mutation({
       await ctx.scheduler.runAfter(0, internal.askAIAgent.nameThread, { threadId, prompt: text, title })
     }
     await ctx.scheduler.runAfter(0, internal.askAIAgent.generateTurn, { turnId })
-    return { turnId, promptMessageId: saved.messageId, duplicate: false }
+    return { turnId, promptMessageId: saved.messageId, threadId, duplicate: false }
   },
 })
+
+/** The chat a message opens: in its project, or in Recents when that was deleted or is another network's meanwhile. */
+async function openThreadForMessage(ctx: MutationCtx, ownerSubject: string, { network, projectId }: NewThread) {
+  const project = projectId ? await ctx.db.get(projectId) : null
+  const usable = project && project.ownerSubject === ownerSubject && project.status === "active" && project.network === (network ?? legacyNetworkOf(ownerSubject))
+  const { rowId } = await openThread(ctx, ownerSubject, { network, ...(usable ? { projectId } : {}) })
+  return (await ctx.db.get(rowId))!
+}
 
 /** Puts the model's title on a chat that still has the one its first message gave it (a rename meanwhile wins). */
 export const setThreadTitle = internalMutation({
@@ -862,18 +924,22 @@ export const claimQueuedTurn = internalMutation({
       await recordTurnOutcome(ctx, turn, "cancelled")
       await ctx.db.patch(turnId, { status: "cancelled", timeoutOutcome: "cancelled", updatedAt: Date.now() })
       await refundAskAIMessage(ctx, turn.ownerSubject)
+      // The chat's other waiting messages end the same way now, not one a minute.
+      await scheduleNextQueuedTurn(ctx, turn.threadId)
       return null
     }
     // No free generation slot: the turn waits in its queue and tries again shortly (never an error to the person).
-    if (!(await hasGenerationSlot(ctx, turn.ownerSubject))) {
+    if (!(await takeSlotFor(ctx, turn))) {
       const attempt = turn.capacityAttempts ?? 0
       const delay = queueRetryDelay(attempt, String(turnId))
       await ctx.db.patch(turnId, { capacityAttempts: attempt + 1, nextCapacityRetryAt: Date.now() + delay })
       await ctx.scheduler.runAfter(delay, internal.askAIAgent.generateTurn, { turnId })
       return null
     }
+    const attempt = (turn.attempt ?? 0) + 1
     await ctx.db.patch(turnId, {
       status: "running",
+      attempt,
       capacityAttempts: 0,
       nextCapacityRetryAt: undefined,
       updatedAt: Date.now(),
@@ -889,9 +955,12 @@ export const claimQueuedTurn = internalMutation({
       const row = await ctx.db.query("askAIImages").withIndex("by_storage", (q) => q.eq("storageId", id)).first()
       attachments.push({ url, contentType: baseContentType(file.contentType), ...(row?.name ? { name: row.name } : {}) })
     }
+    const shot = (await turnSnapshot(ctx, turn)).sandboxSnapshot
+    const timeZone = turn.timeZone ?? shot?.timeZone
     return {
       ...(attachments.length ? { attachments } : {}),
       turnId: turn._id,
+      attempt,
       threadId: turn.threadId,
       ownerSubject: turn.ownerSubject,
       promptMessageId: turn.promptMessageId,
@@ -902,16 +971,16 @@ export const claimQueuedTurn = internalMutation({
       ...(turn.aaveData === false ? { aaveData: false } : {}),
       ...(turn.memory ? { memory: true } : {}),
       // Asked in Sandbox: the chain's market rows are not the Sandbox's markets.
-      ...(turn.sandboxSnapshot && turn.sandboxSnapshot.source !== "wallet" ? { sandbox: true } : {}),
+      ...(shot && shot.source !== "wallet" ? { sandbox: true } : {}),
       // The network the turn is on, said to the model every turn (24 Dec QA: "Which network am I on?" was web-searched).
       // The tab's positions say it first; a turn without them goes by its chat's network.
-      network: turn.sandboxSnapshot
-        ? turn.sandboxSnapshot.source === "wallet"
+      network: shot
+        ? shot.source === "wallet"
           ? ("sepolia" as const)
           : ("sandbox" as const)
         : (thread.network ?? legacyNetworkOf(thread.ownerSubject)),
       // The asker's own zone, so "what time is it" and "that time in Congo" answer from it (24 Dec review).
-      ...(knownTimeZone(turn.timeZone ?? turn.sandboxSnapshot?.timeZone) ? { timeZone: (turn.timeZone ?? turn.sandboxSnapshot?.timeZone)! } : {}),
+      ...(knownTimeZone(timeZone) ? { timeZone: timeZone! } : {}),
     }
   },
 })
@@ -927,8 +996,11 @@ export const timeoutRunningTurn = internalMutation({
       await ctx.scheduler.runAfter(ASK_AI_RUNNING_TIMEOUT_MS - quietFor, internal.askAI.timeoutRunningTurn, { turnId })
       return false
     }
+    if (await completeWithSavedAnswer(ctx, turn)) return true
     await recordTurnOutcome(ctx, turn, "timed_out")
-    await ctx.db.patch(turnId, { status: "failed", timeoutOutcome: "timed_out", updatedAt: Date.now() })
+    await releaseReservedTokens(ctx, turn.budgetReservationId)
+    await releaseGenerationSlot(ctx, turnId)
+    await ctx.db.patch(turnId, { status: "failed", timeoutOutcome: "timed_out", refundedAttempt: turn.attempt, updatedAt: Date.now() })
     await discardStrayAssistantMessage(ctx, turn.threadId)
     // A message that got no reply never counts against the day's allowance (23 Dec review: 2 of 7 used quota unanswered).
     await refundAskAIMessage(ctx, turn.ownerSubject)
@@ -937,12 +1009,46 @@ export const timeoutRunningTurn = internalMutation({
   },
 })
 
-/** A running turn's sign of life, sent by generateTurn while it reads and streams: the watchdog counts from the last. */
+/** Whether `run` is the turn's run right now: not stopped, not timed out, and not replaced by a Retry. */
+function isCurrentRun(turn: Doc<"askAITurns">, run: { budgetReservationId?: Id<"askAIBudgetReservations">; attempt?: number }) {
+  if (turn.status !== "running") return false
+  if (run.budgetReservationId && turn.budgetReservationId !== run.budgetReservationId) return false
+  return run.attempt === undefined || turn.attempt === run.attempt
+}
+
+/**
+ * A run that ends in an error after its whole answer was saved is an answered turn: it is completed and its message
+ * counts. Given back, a prompt written to break the last step was answered in full for free, again and again.
+ */
+async function completeWithSavedAnswer(ctx: MutationCtx, turn: Doc<"askAITurns">): Promise<boolean> {
+  const { page } = await ctx.runQuery(components.agent.messages.listMessagesByThreadId, {
+    threadId: turn.threadId,
+    order: "desc",
+    paginationOpts: { cursor: null, numItems: 20 },
+  })
+  // `updatedAt` of a running turn is when it was claimed. Words before a tool call are not the answer.
+  const answered = page.some(
+    (message) =>
+      message._creationTime >= turn.updatedAt && message.status === "success" && !message.tool && message.message?.role === "assistant" && (message.text ?? "").trim() !== "",
+  )
+  if (!answered) return false
+  await recordTurnOutcome(ctx, turn, "completed")
+  await releaseReservedTokens(ctx, turn.budgetReservationId)
+  await releaseGenerationSlot(ctx, turn._id)
+  await ctx.db.patch(turn._id, { status: "complete", timeoutOutcome: "completed", updatedAt: Date.now() })
+  await scheduleNextQueuedTurn(ctx, turn.threadId)
+  return true
+}
+
+/**
+ * A running turn's sign of life, sent by generateTurn while it reads and streams: the watchdog counts from the last.
+ * False once the run is stopped, timed out or replaced: generateTurn then writes no more.
+ */
 export const touchRunningTurn = internalMutation({
-  args: { turnId: v.id("askAITurns"), budgetReservationId: v.optional(v.id("askAIBudgetReservations")) },
-  handler: async (ctx, { turnId, budgetReservationId }) => {
+  args: { turnId: v.id("askAITurns"), budgetReservationId: v.optional(v.id("askAIBudgetReservations")), attempt: v.optional(v.number()) },
+  handler: async (ctx, { turnId, ...run }) => {
     const turn = await ctx.db.get(turnId)
-    if (!turn || turn.status !== "running" || (budgetReservationId && turn.budgetReservationId !== budgetReservationId)) return false
+    if (!turn || !isCurrentRun(turn, run)) return false
     await ctx.db.patch(turnId, { lastProgressAt: Date.now() })
     return true
   },
@@ -955,6 +1061,48 @@ async function scheduleNextQueuedTurn(ctx: MutationCtx, threadId: string) {
     .first()
   if (next) await ctx.scheduler.runAfter(0, internal.askAIAgent.generateTurn, { turnId: next._id })
 }
+
+/** A queued turn older than this with nothing running in its chat has lost its start. */
+export const ASK_AI_QUEUED_TOO_LONG_MS = 60_000
+/** Queued turns one sweep run reads; a longer queue continues in the next run. */
+const WAITING_TURNS_PAGE = 100
+
+/**
+ * Every minute: starts again the queued turns whose start was lost (a worker that died, or claims that kept failing),
+ * so no message hangs. A turn behind a running answer, behind another in its chat, or already waiting for a slot has a
+ * start of its own coming; a second start of one turn is harmless, only one claims it.
+ */
+export const restartWaitingTurns = internalMutation({
+  args: { cursor: v.optional(v.string()), before: v.optional(v.number()) },
+  handler: async (ctx, { cursor, before }): Promise<{ restarted: number }> => {
+    const now = Date.now()
+    const waitingSince = before ?? now - ASK_AI_QUEUED_TOO_LONG_MS
+    const page = await ctx.db
+      .query("askAITurns")
+      .withIndex("by_status_created", (q) => q.eq("status", "queued").lt("createdAt", waitingSince))
+      .paginate({ cursor: cursor ?? null, numItems: WAITING_TURNS_PAGE })
+    let restarted = 0
+    const seen = new Set<string>()
+    for (const turn of page.page) {
+      if (seen.has(turn.threadId)) continue
+      seen.add(turn.threadId)
+      const inThread = (status: "running" | "queued") =>
+        ctx.db
+          .query("askAITurns")
+          .withIndex("by_thread_status_created", (q) => q.eq("threadId", turn.threadId).eq("status", status))
+          .first()
+      const [running, first] = await Promise.all([inThread("running"), inThread("queued")])
+      if (running || first?._id !== turn._id) continue
+      // Put back in the queue by a Retry a moment ago, or its own next try is due.
+      if (turn.updatedAt >= waitingSince || (turn.nextCapacityRetryAt ?? 0) > now - ASK_AI_QUEUED_TOO_LONG_MS / 2) continue
+      await ctx.scheduler.runAfter(0, internal.askAIAgent.generateTurn, { turnId: turn._id })
+      restarted += 1
+    }
+    if (restarted > 0) console.warn(`ask ai: started ${restarted} queued turn(s) again that had lost their start`)
+    if (!page.isDone) await ctx.scheduler.runAfter(0, internal.askAI.restartWaitingTurns, { cursor: page.continueCursor, before: waitingSince })
+    return { restarted }
+  },
+})
 
 export const turnQueue = query({
   args: { threadId: v.string() },
@@ -1034,6 +1182,7 @@ export const retryFailedTurn = mutation({
       status: "queued",
       timeoutOutcome: "pending",
       budgetReservationId,
+      failureCode: undefined,
       updatedAt: Date.now(),
     })
     // Only with no answer being written in the chat: that one's unsaved reply must stay.
@@ -1048,6 +1197,33 @@ export const retryFailedTurn = mutation({
   },
 })
 
+const isAnswerText = (part: unknown) => {
+  const chunk = part as { type?: unknown; delta?: unknown }
+  return chunk?.type === "text-delta" && typeof chunk.delta === "string" && chunk.delta.trim().length > 0
+}
+
+/**
+ * Whether the running attempt has already shown words of its answer: in a stream still being written, or in a message
+ * saved since the attempt began (between the last word and the turn's completion the stream is over).
+ */
+async function answerHasWords(ctx: MutationCtx, turn: Doc<"askAITurns">, streamIds: readonly string[]): Promise<boolean> {
+  for (const streamId of streamIds) {
+    // One read returns a page of the stream; steps with long tool calls can fill the first before any word.
+    for (let cursor: number | undefined = 0; cursor !== undefined; ) {
+      const deltas: Array<{ end: number; parts: unknown[] }> = await ctx.runQuery(components.agent.streams.listDeltas, { threadId: turn.threadId, cursors: [{ streamId, cursor }] })
+      if (deltas.some((delta) => delta.parts.some(isAnswerText))) return true
+      cursor = deltas.at(-1)?.end
+    }
+  }
+  const { page } = await ctx.runQuery(components.agent.messages.listMessagesByThreadId, {
+    threadId: turn.threadId,
+    order: "desc",
+    paginationOpts: { cursor: null, numItems: 20 },
+  })
+  // `updatedAt` of a running turn is when it was claimed: an earlier attempt's stopped words are older.
+  return page.some((message) => message._creationTime >= turn.updatedAt && message.message?.role === "assistant" && (message.text ?? "").trim() !== "")
+}
+
 export const cancelRunningTurn = mutation({
   args: { threadId: v.string() },
   handler: async (ctx, { threadId }) => {
@@ -1058,15 +1234,19 @@ export const cancelRunningTurn = mutation({
       .first()
     if (!running || running.ownerSubject !== ownerSubject) return false
     const streams = await listStreams(ctx, components.agent, { threadId, includeStatuses: ["streaming"] })
+    const answered = await answerHasWords(ctx, running, streams.map((stream) => stream.streamId))
     await Promise.all(
       streams.map((stream) =>
         abortStream(ctx, components.agent, { streamId: stream.streamId, reason: "Cancelled by user" }),
       ),
     )
     await recordTurnOutcome(ctx, running, "cancelled")
-    await ctx.db.patch(running._id, { status: "cancelled", timeoutOutcome: "cancelled", updatedAt: Date.now() })
-    // A stopped answer never counts toward the day's 50, as a failed one (QA: Stop took 20 → 19).
-    await refundAskAIMessage(ctx, running.ownerSubject)
+    await releaseReservedTokens(ctx, running.budgetReservationId)
+    await releaseGenerationSlot(ctx, running._id)
+    await ctx.db.patch(running._id, { status: "cancelled", timeoutOutcome: "cancelled", ...(answered ? {} : { refundedAttempt: running.attempt }), updatedAt: Date.now() })
+    // Stopped before its first word, the message is given back (QA: Stop took 20 → 19). Once words arrived it counts:
+    // a script read each answer, stopped it and never used up its day.
+    if (!answered) await refundAskAIMessage(ctx, running.ownerSubject)
     await scheduleNextQueuedTurn(ctx, threadId)
     return true
   },
@@ -1077,6 +1257,7 @@ export const completeGeneratedTurn = internalMutation({
     turnId: v.id("askAITurns"),
     assistantMessageId: v.string(),
     budgetReservationId: v.optional(v.id("askAIBudgetReservations")),
+    attempt: v.optional(v.number()),
     model: v.string(),
     usage: v.object({ inputTokens: v.number(), outputTokens: v.number(), totalTokens: v.number() }),
     // Explicit shape so the rich parts the UI renders are validated at the trust boundary.
@@ -1160,7 +1341,7 @@ export const completeGeneratedTurn = internalMutation({
       }),
     ),
   },
-  handler: async (ctx, { turnId, assistantMessageId, budgetReservationId, model, usage, richParts }) => {
+  handler: async (ctx, { turnId, assistantMessageId, budgetReservationId, attempt, model, usage, richParts }) => {
     const turn = await ctx.db.get(turnId)
     if (!turn) throw new Error("Ask AI turn not found")
     const thread = await ctx.db
@@ -1170,7 +1351,12 @@ export const completeGeneratedTurn = internalMutation({
     if (!thread || thread.ownerSubject !== turn.ownerSubject) throw new Error("Ask AI turn not found")
     // Cancelled while the stream was finishing: cancelRunningTurn already set the terminal
     // status, so never resurrect it as a completed answer. Mirrors the guard in failTurn.
-    if (turn.status !== "running" || (budgetReservationId && turn.budgetReservationId !== budgetReservationId)) return
+    if (!isCurrentRun(turn, { budgetReservationId, attempt })) {
+      // Stopped before a word (or timed out) and its message given back: the answer it wrote all the same goes too.
+      if (attempt !== undefined && attempt <= (turn.refundedAttempt ?? 0))
+        await ctx.runMutation(components.agent.messages.deleteByIds, { messageIds: [assistantMessageId] })
+      return
+    }
     const existingParts = await ctx.db
       .query("askAIMessageParts")
       .withIndex("by_message", (q) => q.eq("messageId", assistantMessageId))
@@ -1202,6 +1388,7 @@ export const completeGeneratedTurn = internalMutation({
     }
     const now = Date.now()
     await recordTurnOutcome(ctx, turn, "completed")
+    await releaseGenerationSlot(ctx, turnId)
     await ctx.db.patch(turn._id, { status: "complete", timeoutOutcome: "completed", updatedAt: now })
     await ctx.db.patch(thread._id, { updatedAt: now })
     await scheduleNextQueuedTurn(ctx, turn.threadId)
@@ -1230,16 +1417,20 @@ export const failTurn = internalMutation({
   args: {
     turnId: v.id("askAITurns"),
     budgetReservationId: v.optional(v.id("askAIBudgetReservations")),
+    attempt: v.optional(v.number()),
     failureCode: v.optional(v.literal("ASK_AI_NOT_CONFIGURED")),
   },
-  handler: async (ctx, { turnId, budgetReservationId, failureCode }) => {
+  handler: async (ctx, { turnId, budgetReservationId, attempt, failureCode }) => {
     const turn = await ctx.db.get(turnId)
-    if (!turn) return
-    if (turn.status !== "running" || (budgetReservationId && turn.budgetReservationId !== budgetReservationId)) return
+    if (!turn || !isCurrentRun(turn, { budgetReservationId, attempt })) return
+    if (await completeWithSavedAnswer(ctx, turn)) return
     await recordTurnOutcome(ctx, turn, "failed")
+    await releaseReservedTokens(ctx, turn.budgetReservationId)
+    await releaseGenerationSlot(ctx, turnId)
     await ctx.db.patch(turn._id, {
       status: "failed",
       timeoutOutcome: "failed",
+      refundedAttempt: turn.attempt,
       updatedAt: Date.now(),
       ...(failureCode ? { failureCode } : {}),
     })
@@ -1272,7 +1463,7 @@ const FEEDBACK_CATEGORIES = [
 export const submitFeedback = mutation({
   args: { threadId: v.string(), messageId: v.string(), categories: v.array(v.string()), note: v.optional(v.string()) },
   handler: async (ctx, { threadId, messageId, categories, note }) => {
-    const { ownerSubject } = await requireOwnedThread(ctx, threadId)
+    const { ownerSubject } = await requireWritableThread(ctx, threadId)
     const messageParts = await ctx.db
       .query("askAIMessageParts")
       .withIndex("by_message", (q) => q.eq("messageId", messageId))
@@ -1321,7 +1512,7 @@ export const recordProposalOutcome = mutation({
       .withIndex("by_message", (q) => q.eq("messageId", messageId))
       .unique()
     if (!row) throw new Error("Assistant message not found")
-    await requireOwnedThread(ctx, row.threadId)
+    await requireWritableThread(ctx, row.threadId)
     const parts = (row.parts && typeof row.parts === "object" ? row.parts : {}) as Record<string, unknown>
     const cards = (Array.isArray(parts.financialResults) ? parts.financialResults : []).filter(
       (entry) => entry && typeof entry === "object" && ["action", "swap"].includes((entry as { kind?: unknown }).kind as string),
@@ -1378,7 +1569,7 @@ export const feedbackReport = internalQuery({
 export const archive = mutation({
   args: { threadId: v.string() },
   handler: async (ctx, { threadId }) => {
-    const { thread } = await requireOwnedThread(ctx, threadId)
+    const { thread } = await requireWritableThread(ctx, threadId)
     await ctx.db.patch(thread._id, { status: "archived", updatedAt: Date.now() })
   },
 })
@@ -1400,7 +1591,7 @@ function cleanThreadTitle(value: string) {
 export const forget = mutation({
   args: { threadId: v.string() },
   handler: async (ctx, { threadId }) => {
-    const { thread } = await requireOwnedThread(ctx, threadId)
+    const { thread } = await requireWritableThread(ctx, threadId)
     const busy = await ctx.db
       .query("askAITurns")
       .withIndex("by_thread_status_created", (q) => q.eq("threadId", threadId).eq("status", "running"))
@@ -1416,7 +1607,7 @@ export const forget = mutation({
 export const rename = mutation({
   args: { threadId: v.string(), title: v.string() },
   handler: async (ctx, { threadId, title }) => {
-    const { thread } = await requireOwnedThread(ctx, threadId)
+    const { thread } = await requireWritableThread(ctx, threadId)
     const nextTitle = cleanThreadTitle(title)
     // `updatedAt` stays: a new name is not a new message, and the chat keeps its place in the list.
     await ctx.db.patch(thread._id, { title: nextTitle })
@@ -1427,7 +1618,7 @@ export const rename = mutation({
 export const unarchive = mutation({
   args: { threadId: v.string() },
   handler: async (ctx, { threadId }) => {
-    const { thread } = await requireOwnedThread(ctx, threadId)
+    const { thread } = await requireWritableThread(ctx, threadId)
     await ctx.db.patch(thread._id, { status: "active", updatedAt: Date.now() })
   },
 })
@@ -1497,7 +1688,7 @@ export const projectThreads = query({
 export const createProject = mutation({
   args: { name: v.string(), network: askAINetworkValidator },
   handler: async (ctx, { name, network }) => {
-    const ownerSubject = await requireOwnerSubject(ctx)
+    const ownerSubject = await requireWritingOwner(ctx)
     const cleaned = cleanProjectName(name)
     const now = Date.now()
     const projectId = await ctx.db.insert("askAIProjects", {
@@ -1515,7 +1706,7 @@ export const createProject = mutation({
 export const renameProject = mutation({
   args: { projectId: v.id("askAIProjects"), name: v.string() },
   handler: async (ctx, { projectId, name }) => {
-    const ownerSubject = await requireOwnerSubject(ctx)
+    const ownerSubject = await requireWritingOwner(ctx)
     await requireOwnedProject(ctx, ownerSubject, projectId)
     const cleaned = cleanProjectName(name)
     await ctx.db.patch(projectId, { name: cleaned, updatedAt: Date.now() })
@@ -1542,7 +1733,7 @@ async function releaseProjectChatsBatch(ctx: MutationCtx, projectId: Id<"askAIPr
 export const deleteProject = mutation({
   args: { projectId: v.id("askAIProjects") },
   handler: async (ctx, { projectId }) => {
-    const ownerSubject = await requireOwnerSubject(ctx)
+    const ownerSubject = await requireWritingOwner(ctx)
     await requireOwnedProject(ctx, ownerSubject, projectId)
     const now = Date.now()
     await ctx.db.patch(projectId, { status: "deleted", deletedAt: now, updatedAt: now })
@@ -1565,7 +1756,7 @@ export const releaseProjectChats = internalMutation({
 export const moveThreadToProject = mutation({
   args: { threadId: v.string(), projectId: v.union(v.id("askAIProjects"), v.null()) },
   handler: async (ctx, { threadId, projectId }) => {
-    const { ownerSubject, thread } = await requireOwnedThread(ctx, threadId)
+    const { ownerSubject, thread } = await requireWritableThread(ctx, threadId)
     if (projectId === null) {
       if (thread.projectId) await ctx.db.patch(thread._id, { projectId: undefined })
       return { threadId, projectId: null }
@@ -1584,10 +1775,11 @@ export const settleBudgetReservation = internalMutation({
     reservationId: v.id("askAIBudgetReservations"),
     threadId: v.string(),
     model: v.string(),
-    complete: v.boolean(),
+    /** Unread: a turn still running from before a deploy sends it. */
+    complete: v.optional(v.boolean()),
     usage: v.object({ inputTokens: v.number(), outputTokens: v.number(), totalTokens: v.number() }),
   },
-  handler: async (ctx, { reservationId, threadId, model, complete, usage }) => {
+  handler: async (ctx, { reservationId, threadId, model, usage }) => {
     const reservation = await ctx.db.get(reservationId)
     if (!reservation || reservation.settled) return
     if (Object.values(usage).some((value) => !Number.isSafeInteger(value) || value < 0))
@@ -1602,18 +1794,15 @@ export const settleBudgetReservation = internalMutation({
       ...usage,
       createdAt: reservation.createdAt,
     })
-    // A failed stream can omit the final provider usage; keep the allocation charged.
-    const remainingReserved = complete ? 0 : Math.max(0, reservation.tokens - usage.totalTokens)
-    await ctx.db.patch(reservationId, {
-      tokens: remainingReserved,
-      settled: true,
-    })
+    // The rest is released whether the answer finished or failed: tokens are counted, never a limit, and two failed
+    // turns read as 50,000 used beside no message used.
+    await ctx.db.patch(reservationId, { tokens: 0, settled: true })
     await adjustAskAICostBucket(
       ctx,
       reservation.ownerSubject,
       reservation.createdAt,
       usage.totalTokens,
-      remainingReserved - reservation.tokens,
+      -reservation.tokens,
     )
   },
 })
@@ -1692,9 +1881,28 @@ export const claimGuestThreads = mutation({
       .query("askAIThreads")
       .withIndex("by_owner_status_updated", (q) => q.eq("ownerSubject", guestSubject))
       .take(budget)
+    const moveTurn = async (turn: Doc<"askAITurns">) => {
+      const requestId = turn.clientRequestId
+      // A request id the wallet already used would make its idempotency lookup ambiguous: the moved turn drops it.
+      const clash =
+        requestId !== undefined &&
+        (await ctx.db
+          .query("askAITurns")
+          .withIndex("by_owner_request", (q) => q.eq("ownerSubject", wallet).eq("clientRequestId", requestId))
+          .first()) !== null
+      await ctx.db.patch(turn._id, { ownerSubject: wallet, wallet, ...(clash ? { clientRequestId: undefined } : {}) })
+    }
     for (const thread of threads) {
       await ctx.db.patch(thread._id, { ownerSubject: wallet })
       await updateThreadMetadata(ctx, components.agent, { threadId: thread.threadId, patch: { userId: wallet } })
+      // The chat's open messages move in the same step: between two calls they had another owner than their chat, which
+      // cancelled the waiting ones and failed the running one.
+      for (const status of ["running", "queued"] as const)
+        for (const turn of await ctx.db
+          .query("askAITurns")
+          .withIndex("by_thread_status_created", (q) => q.eq("threadId", thread.threadId).eq("status", status))
+          .take(QUEUED_TURNS_READ_LIMIT))
+          if (turn.ownerSubject === guestSubject) await moveTurn(turn)
     }
     moved += threads.length
     budget -= threads.length
@@ -1714,17 +1922,7 @@ export const claimGuestThreads = mutation({
       .query("askAITurns")
       .withIndex("by_owner_request", (q) => q.eq("ownerSubject", guestSubject))
       .take(budget)
-    for (const turn of turns) {
-      const requestId = turn.clientRequestId
-      // A request id the wallet already used would make its idempotency lookup ambiguous: the moved turn drops it.
-      const clash =
-        requestId !== undefined &&
-        (await ctx.db
-          .query("askAITurns")
-          .withIndex("by_owner_request", (q) => q.eq("ownerSubject", wallet).eq("clientRequestId", requestId))
-          .first()) !== null
-      await ctx.db.patch(turn._id, { ownerSubject: wallet, wallet, ...(clash ? { clientRequestId: undefined } : {}) })
-    }
+    for (const turn of turns) await moveTurn(turn)
     moved += turns.length
     budget -= turns.length
     if (budget === 0) return { moved, done: false }

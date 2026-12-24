@@ -34,8 +34,9 @@ export const ASK_AI_CONFIG = {
   maxToolSteps: 5,
   recentMessageLimit: 8,
   ragResultLimit: 6,
-  // How often streamed words are written for the client to show; lower reads as live typing.
-  streamThrottleMs: 150,
+  // How often a streaming answer is saved and sent. The page plays the words out on its own frames, about 0.6 s behind
+  // (ask-ai-reveal.ts), so they flow at half the writes of 150 ms. At 400 the first word stood alone for 0.35 s.
+  streamThrottleMs: 300,
   limits: {
     // Ask AI's ONLY limit: 50 messages a day per person (a guest session or a wallet), never per IP. Used up, the
     // person still reads every chat and sends again after the reset (Josue, 23 Dec 2026). No token budget, spacing,

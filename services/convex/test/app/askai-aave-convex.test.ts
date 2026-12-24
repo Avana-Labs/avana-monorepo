@@ -74,6 +74,7 @@ describe("Aave Convex integration", () => {
         priceUsd: 110,
         status: "fresh",
         source: "defillama",
+        priceChange24hWad: "12600000000000000",
         updatedAt: now,
         sourceUpdatedAt: now,
       })
@@ -89,11 +90,11 @@ describe("Aave Convex integration", () => {
       for (const [day, priceUsd] of series)
         await ctx.db.insert("tokenPricesHistory", { symbol: "weth", day, priceUsd, updatedAt: now })
     })
-    const result = await t.query(api.askAITools.searchMarkets, { query: "what's the WETH price?" })
+    const result = await t.query(internal.askAITools.searchMarkets, { query: "what's the WETH price?" })
     const price = result.providerData.find((row) => row.kind === "token_price")
-    // 110 vs 100 a day back = +10%; the raw 90-point series never has to reach
-    // the model for "is it up today?" to be answerable.
-    expect(price?.data).toMatchObject({ symbol: "weth", priceUsd: 110, change24hPct: 10 })
+    // The price feed's own 24 hours, as the token picker shows, never the closes (110 vs 100 reads +10%); the raw
+    // 90-point series never has to reach the model for "is it up today?" to be answerable.
+    expect(price?.data).toMatchObject({ symbol: "weth", priceUsd: 110, change24hPct: 1.26 })
     expect(typeof (price?.data as Record<string, unknown>).change7dPct).toBe("number")
   })
 
@@ -168,6 +169,13 @@ describe("Aave Convex integration", () => {
     expect(rows[0]!.payload.supplyApyPct).toBe(3)
   })
 
+  it("answers a market question far longer than 200 characters, whatever is named last", async () => {
+    const t = convexTest(schema, modules)
+    const query = `${"Please go through each Spoke and tell me which one is the cheapest for me right now. ".repeat(4)}The token is WETH, its price.`
+    expect(query.length).toBeGreaterThan(300)
+    await expect(t.query(internal.askAITools.searchMarkets, { query })).resolves.toHaveProperty("markets")
+  })
+
   it("keeps explicit Avana catalog queries separate from cached Aave v4 markets", async () => {
     const t = setup()
     await t.mutation(internal.askAIIngestion.upsertRecordsMutation, {
@@ -181,9 +189,9 @@ describe("Aave Convex integration", () => {
         },
       ],
     })
-    const avana = await t.query(api.askAITools.searchMarkets, { query: "Avana USDC markets" })
+    const avana = await t.query(internal.askAITools.searchMarkets, { query: "Avana USDC markets" })
     expect(avana.providerData).toEqual([])
-    const aave = await t.query(api.askAITools.searchMarkets, { query: "Aave v4 USDC markets" })
+    const aave = await t.query(internal.askAITools.searchMarkets, { query: "Aave v4 USDC markets" })
     expect(aave.markets).toEqual([])
     expect(aave.providerData[0]).toMatchObject({ source: "aave", data: { supplyApyPct: 3 } })
   })

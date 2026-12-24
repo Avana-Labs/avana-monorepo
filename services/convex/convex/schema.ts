@@ -1321,7 +1321,9 @@ export default defineSchema({
     .index("by_wallet", ["wallet", "submittedAt"])
     // A rewind asks whether an on-chain intent of a kind still earns a quest (lib/rewindDerived.ts).
     .index("by_wallet_kind_status", ["wallet", "kind", "status"])
-    .index("by_open", ["chainId", "open", "checkedAt"]),
+    .index("by_open", ["chainId", "open", "checkedAt"])
+    // A tracker run reads its batch wallet by wallet, so one wallet's backlog never fills it (intents.ts `open`).
+    .index("by_open_wallet", ["chainId", "open", "wallet", "checkedAt"]),
 
   /**
    * Per chain, the intent tracker run that is scheduled while the chain has open intents (intents.ts): `run` is the
@@ -1332,6 +1334,8 @@ export default defineSchema({
     chainId: v.number(),
     run: v.number(),
     recovery: v.optional(v.id("_scheduled_functions")),
+    /** The last wallet the finished run's batch reached: the next run goes on from the one after it. */
+    afterWallet: v.optional(address),
   }).index("by_chain", ["chainId"]),
 
   /**
@@ -1553,9 +1557,8 @@ export default defineSchema({
     model: v.optional(v.union(v.literal("auto"), v.literal("fast"), v.literal("thorough"))),
     /** False when the wallet turned Aave data off: the turn runs without the Aave tools. */
     aaveData: v.optional(v.boolean()),
-    /** What the asker's tab shows of their positions (Sandbox, or a connected wallet's live read); the wallet tools answer from it. */
+    /** Turns from before `askAITurnSnapshots` alone: what the asker's tab sent now sits there (lib/askAI/turnSnapshot.ts). */
     sandboxSnapshot: v.optional(sandboxSnapshotValidator),
-    /** A chain tab's market rows, as its Borrow, Earn and Loop pages show them; a market answer quotes them. */
     pageMarkets: v.optional(pageMarketsValidator),
     /** True when the asker's Memory switch was on: the answer may draw on their earlier chats. */
     memory: v.optional(v.boolean()),
@@ -1567,6 +1570,10 @@ export default defineSchema({
     failureCode: v.optional(v.literal("ASK_AI_NOT_CONFIGURED")),
     /** A running turn's last sign of life (askAI.touchRunningTurn): its watchdog counts from it, not from the claim. */
     lastProgressAt: v.optional(v.number()),
+    /** Which run of the turn this is (1, then one more per Retry): an earlier run still at work can change nothing. */
+    attempt: v.optional(v.number()),
+    /** The run whose message was given back: an answer it still ends with is not kept. */
+    refundedAttempt: v.optional(v.number()),
     status: v.union(
       v.literal("queued"),
       v.literal("running"),
@@ -1585,6 +1592,24 @@ export default defineSchema({
     // The Ask AI Search pop-up: a wallet's own questions, by their words.
     .searchIndex("search_prompt", { searchField: "prompt", filterFields: ["ownerSubject"] })
     .index("by_wallet", ["wallet", "createdAt"]),
+
+  /** What the asker's tab sent with a turn, kept apart: it is large, and only the turn's own reads need it. */
+  askAITurnSnapshots: defineTable({
+    turnId: v.id("askAITurns"),
+    /** What the asker's tab shows of their positions (Sandbox, or a connected wallet's live read); the wallet tools answer from it. */
+    sandboxSnapshot: v.optional(sandboxSnapshotValidator),
+    /** A chain tab's market rows, as its Borrow, Earn and Loop pages show them; a market answer quotes them. */
+    pageMarkets: v.optional(pageMarketsValidator),
+  }).index("by_turn", ["turnId"]),
+
+  /** One row per answer being written, spread over shards: the app-wide count of them (lib/askAI/generationSlots.ts). */
+  askAIGenerationSlots: defineTable({
+    shard: v.number(),
+    turnId: v.id("askAITurns"),
+    takenAt: v.number(),
+  })
+    .index("by_shard", ["shard"])
+    .index("by_turn", ["turnId"]),
 
   /**
    * Files uploaded to Ask AI (askAI.generateImageUploadUrl): images, PDFs, documents, spreadsheets, text and code. A

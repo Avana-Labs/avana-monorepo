@@ -177,7 +177,7 @@ describe("Ask AI generated-turn lifecycle", () => {
   })
 
   // QA 24 Dec: Stop showed a red error with no Retry and took a message (20 → 19).
-  test("a stopped answer gives its message back and can be retried", async () => {
+  test("an answer stopped before its first word gives its message back and can be retried", async () => {
     const t = askAITest()
     const owner = t.withIdentity({ subject: "ask-guest:stop-refund" })
     const thread = await owner.mutation(api.askAI.create, {})

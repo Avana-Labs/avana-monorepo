@@ -76,7 +76,7 @@ describe("Ask AI market ingestion", () => {
     ).resolves.toEqual({ inserted: 0, updated: 0, unchanged: 2 })
 
     await expect(
-      t.query(api.askAITools.marketSnapshots, {
+      t.query(internal.askAITools.marketSnapshots, {
         sources: ["coingecko"],
         kind: "token_price",
         limit: 5,

@@ -19,7 +19,8 @@ const optionalNumber = v.optional(v.number())
  * functions, so an answer quotes each figure as its page shows it (webapp/app/ask/sandbox-market-rows.ts).
  */
 export const marketRowValidator = v.object({
-  kind: v.union(v.literal("borrow"), v.literal("earn"), v.literal("loop")),
+  /** An "umbrella" row (chain tabs' `pageMarkets` alone) is a stake market: its token and reward APY (supplyApyPct). */
+  kind: v.union(v.literal("borrow"), v.literal("earn"), v.literal("loop"), v.literal("umbrella")),
   /** The asset (Borrow, Earn) or the pair ("ETH / GHO", Loop). */
   name: v.string(),
   /** The market's id: the Spoke asset slug, the Hub asset slug, or the Loop market id a Loop card opens on. */
@@ -878,11 +879,18 @@ export function sandboxMarkets(snapshot: SandboxSnapshot, prompt: string) {
  * Loop pages show, test-network rates included, ranked and shaped as a Sandbox answer. Real, not simulated.
  */
 export function pageMarketsAnswer(rows: readonly SandboxMarketRow[], prompt: string, snapshot?: SandboxSnapshot) {
-  if (asksUmbrellaRates(prompt)) return { pageRows: true as const, dataSource: "onchain" as const, ...umbrellaRatesAnswer(snapshot) }
+  // Umbrella's stake markets are quoted in words and never listed as a market: they are no Earn, Borrow or Loop row.
+  const stakes = rows.flatMap((row) => (row.kind === "umbrella" ? [{ symbol: row.name, apyPct: row.supplyApyPct }] : []))
+  const umbrella = umbrellaRatesAnswer(snapshot, stakes)
+  if (asksUmbrellaRates(prompt)) return { pageRows: true as const, dataSource: "onchain" as const, ...umbrella }
+  const markets = stakes.length ? rows.filter((row) => row.kind !== "umbrella") : rows
+  const answer = marketRowsAnswer(markets, prompt, "Avana's markets on this network, as its Borrow, Earn and Loop pages show them.")
   return {
     pageRows: true as const,
     dataSource: "onchain" as const,
-    ...marketRowsAnswer(rows, prompt, "Avana's markets on this network, as its Borrow, Earn and Loop pages show them."),
+    ...answer,
+    // "Umbrella or Earn APY for GHO?" reads both.
+    ...(stakes.length ? { note: [...answer.note, `Umbrella's reward APY for each token, as the Umbrella page shows it: ${umbrellaRatesLine(stakes)}.`] } : {}),
   }
 }
 
@@ -890,14 +898,22 @@ export function pageMarketsAnswer(rows: readonly SandboxMarketRow[], prompt: str
 export const asksUmbrellaRates = (prompt: string) =>
   /\bumbrella\b/i.test(prompt) && !/\b(?:earn|borrow\w*|loops?|looping|deposits?|lend\w*|spokes?)\b/i.test(prompt)
 
+type UmbrellaRate = { symbol: string; apyPct?: number }
+
+const umbrellaRatesLine = (rows: readonly UmbrellaRate[]) =>
+  rows.flatMap((row) => (row.apyPct === undefined ? [] : [`${row.symbol} ${row.apyPct.toFixed(2)}%`])).join(", ")
+
 /** Umbrella's reserves with their APY when the tab sent them, and no market row: an Earn table answered it before. */
-function umbrellaRatesAnswer(snapshot?: SandboxSnapshot): { note: string[]; markets: ReturnType<typeof marketRowsAnswer>["markets"] } {
-  const listed = snapshot?.umbrellaReserves?.length ? snapshot.umbrellaReserves : (snapshot?.umbrella ?? [])
+function umbrellaRatesAnswer(
+  snapshot?: SandboxSnapshot,
+  stakes: readonly UmbrellaRate[] = [],
+): { note: string[]; markets: ReturnType<typeof marketRowsAnswer>["markets"] } {
+  const listed = stakes.length ? stakes : snapshot?.umbrellaReserves?.length ? snapshot.umbrellaReserves : (snapshot?.umbrella ?? [])
   const known = listed.filter((row) => row.apyPct !== undefined)
   return {
     note: [
       known.length
-        ? `Umbrella's APY for each token, as the Umbrella page shows it: ${known.map((row) => `${row.symbol} ${row.apyPct!.toFixed(2)}%`).join(", ")}. Answer with these alone, never with Earn rates.`
+        ? `Umbrella's APY for each token, as the Umbrella page shows it: ${umbrellaRatesLine(known)}. Answer with these alone, never with Earn rates.`
         : "Umbrella's APYs are not in this turn's data. Say in one sentence that the Umbrella page shows each token's APY. Never give an Earn, Borrow or Loop rate in their place, and never offer a follow-up question that asks for them.",
     ],
     markets: [],
@@ -956,7 +972,9 @@ export function asksDepositRate(text: string): boolean {
 /** What an Earn row pays in all: its base APY and the risk premium on top. "Best" is ranked by it. */
 const earnInAll = (row: SandboxMarketRow) => (row.supplyApyPct ?? 0) + (row.riskPremiumPct ?? 0)
 
-const wholeUsd = (usd: number) => `$${usd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+/** Dollars to the cent: an amount of $1,000 or more with no cents drops its ".00", or the reply repeats it. */
+const wholeUsd = (usd: number) =>
+  `$${usd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/(,\d{3})\.00$/, "$1")}`
 
 /**
  * The Earn list's totals, over every market and never the rows listed ("total deposits in Earn?" was answered with the
@@ -1045,7 +1063,7 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
   const asksDeposit = !kindWanted || kindWanted === "earn" || /\b(?:earn\w*|yields?|supply|supplying|deposit\w*|lend\w*)\b/.test(text) || DEPOSIT_WORDS.test(text)
   const earnRows = (oneMarket ? asksDepositRate(text) : asksDeposit) ? scored.filter((entry) => entry.row.kind === "earn" && entry.exact >= 2 && !shown.includes(entry)) : []
   const ranked = earnRows.length ? [...shown.slice(0, Math.max(0, cap - earnRows.length)), ...earnRows] : shown
-  const scopeOf = { borrow: "asset", earn: "lend", loop: "multiply" } as const
+  const scopeOf = { borrow: "asset", earn: "lend", loop: "multiply", umbrella: "umbrella" } as const
   const usd = (key: string, value: number | undefined) => (value === undefined ? {} : { [key]: cents(value) })
   const loops = ranked.some(({ row }) => row.kind === "loop")
   // "8 assets in Earn": eight rows were listed of the 33 there are.

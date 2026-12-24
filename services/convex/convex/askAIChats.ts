@@ -6,7 +6,7 @@ import { v } from "convex/values"
 import { components } from "./_generated/api"
 import type { Doc } from "./_generated/dataModel"
 import { internalQuery, mutation, query } from "./_generated/server"
-import { askAINetworkValidator, requireOwnerSubject, requireOwnedThread, threadOnNetwork } from "./askAI"
+import { askAINetworkValidator, requireOwnerSubject, requireWritableThread, threadOnNetwork } from "./askAI"
 import { liveShareOf, newShareToken, stopSharesOf } from "./lib/askAI/chatShares"
 import { withoutOwnerAddress } from "./lib/askAI/shareText"
 
@@ -51,7 +51,7 @@ export const options = query({
 export const setPinned = mutation({
   args: { threadId: v.string(), pinned: v.boolean() },
   handler: async (ctx, { threadId, pinned }) => {
-    const { thread } = await requireOwnedThread(ctx, threadId)
+    const { thread } = await requireWritableThread(ctx, threadId)
     await ctx.db.patch(thread._id, { pinnedAt: pinned ? Date.now() : undefined })
     return { threadId, pinned }
   },
@@ -70,7 +70,7 @@ const SHARED_PAGE = 100
 export const share = mutation({
   args: { threadId: v.string() },
   handler: async (ctx, { threadId }) => {
-    const { ownerSubject, thread } = await requireOwnedThread(ctx, threadId)
+    const { ownerSubject, thread } = await requireWritableThread(ctx, threadId)
     const now = Date.now()
     const { page } = await ctx.runQuery(components.agent.messages.listMessagesByThreadId, {
       threadId,
@@ -94,7 +94,7 @@ export const share = mutation({
 export const stopSharing = mutation({
   args: { threadId: v.string() },
   handler: async (ctx, { threadId }) => {
-    await requireOwnedThread(ctx, threadId)
+    await requireWritableThread(ctx, threadId)
     return { stopped: (await stopSharesOf(ctx, threadId)) > 0 }
   },
 })

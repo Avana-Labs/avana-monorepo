@@ -4,12 +4,14 @@ import { safeAskAIUrl } from "./lib/askAI/sources"
 import { AaveMcpClient, sanitizeAaveData } from "./lib/askAI/aaveMcp"
 import { createAaveModelTools, isAaveModelTool } from "./lib/askAI/aaveTools"
 import { aaveToolArgsFromPrompt, type AaveModelTool } from "./lib/askAI/aaveRouting"
-import { askAIInstructions, askAIRequestPolicy } from "./lib/askAI/requestPolicy"
+import { askAIInstructions, askAIPromptCache, askAIRequestPolicy } from "./lib/askAI/requestPolicy"
+import { queueRetryDelay } from "./lib/askAI/queueBackoff"
 import { Agent, listMessages } from "@convex-dev/agent"
 import { createOpenAI } from "@ai-sdk/openai"
 import { generateText, stepCountIs } from "ai"
 import { fitAskAIContext } from "./lib/askAI/contextBudget"
 import { earlierChatMessages } from "./lib/askAI/chatMemory"
+import { plainHistory } from "./lib/askAI/plainHistory"
 import { ConvexError, v } from "convex/values"
 import { ASK_AI_CONFIG, isAskAIImageType } from "./lib/askAI/config"
 import { attachmentParts, keepAttachmentUrls, type AskAITurnAttachment } from "./lib/askAI/attachments"
@@ -68,7 +70,7 @@ import { THREAD_TITLE_INSTRUCTIONS, titleFromModel } from "./lib/askAI/threadTit
 import { ungroundedNumbers } from "./lib/askAI/grounding"
 import { DEFAULT_FEE_RULES, type FeeRules } from "./lib/fees"
 import { api, components, internal } from "./_generated/api"
-import { internalAction } from "./_generated/server"
+import { internalAction, type ActionCtx } from "./_generated/server"
 import { searchAvanaKnowledge, searchAvanaKnowledgeTool } from "./askAIRag"
 import {
   readBorrowCapacityTool,
@@ -195,6 +197,8 @@ type PreparedTurn = {
   threadId: string
   ownerSubject: string
   promptMessageId: string
+  /** Which run of the turn this is (askAI.claimQueuedTurn). */
+  attempt: number
   prompt: string
   /** The wallet's model choice; absent is "auto". */
   model?: "auto" | "fast" | "thorough"
@@ -732,19 +736,57 @@ export const nameThread = internalAction({
   },
 })
 
+/** Tries to start a queued turn whose claim failed: about a minute of them, then askAI.restartWaitingTurns takes over. */
+const CLAIM_RETRIES = 5
+
+/** The figure check beside a finished answer: whatever it meets, the answer stands. */
+function checkedFigures(...args: Parameters<typeof unverifiedAnswerFigures>): string[] {
+  try {
+    return unverifiedAnswerFigures(...args)
+  } catch (error) {
+    console.error(`ask ai: the figure check failed: ${error instanceof Error ? error.message.slice(0, 200) : "failed"}`)
+    return []
+  }
+}
+
+type TurnRun = { turnId: PreparedTurn["turnId"]; failedClaims?: number }
+
 export const generateTurn = internalAction({
   args: {
     turnId: v.id("askAITurns"),
+    /** How many claims of this turn have failed in a row. */
+    failedClaims: v.optional(v.number()),
   },
-  handler: async (ctx, { turnId }): Promise<GeneratedTurn | null> => {
+  handler: async (ctx, args): Promise<GeneratedTurn | null> => {
+    let claimed: PreparedTurn | null = null
+    try {
+      return await turnRun.answer(ctx, args, (turn) => (claimed = turn))
+    } catch (error) {
+      // Whatever broke, the turn ends now: an error before its first read held the chat for 90 s. Already ended, this does nothing.
+      const turn = claimed as PreparedTurn | null
+      if (turn) await ctx.runMutation(internal.askAI.failTurn, { turnId: turn.turnId, budgetReservationId: turn.budgetReservationId, attempt: turn.attempt })
+      throw toClientAskAIError(error)
+    }
+  },
+})
+
+const turnRun = {
+  answer: async (ctx: ActionCtx, { turnId, failedClaims = 0 }: TurnRun, onClaim: (turn: PreparedTurn) => void): Promise<GeneratedTurn | null> => {
     const startedAt = Date.now()
     let turn: PreparedTurn
+    // Aborted once this run is stopped, timed out or replaced by a Retry (askAI.touchRunningTurn): it writes no more.
+    const stopped = new AbortController()
     try {
       const claimed = await ctx.runMutation(internal.askAI.claimQueuedTurn, { turnId })
       if (!claimed) return null
       turn = claimed as PreparedTurn
+      onClaim(turn)
     } catch (error) {
-      throw toClientAskAIError(error)
+      // The turn is still queued and nothing else would start it: a failed claim left the message hanging for good.
+      console.error(`ask ai: a queued turn did not start (try ${failedClaims + 1}): ${error instanceof Error ? error.message.slice(0, 300) : "failed"}`)
+      if (failedClaims < CLAIM_RETRIES)
+        await ctx.scheduler.runAfter(queueRetryDelay(failedClaims, String(turnId)), internal.askAIAgent.generateTurn, { turnId, failedClaims: failedClaims + 1 })
+      return null
     }
     // Route to the smallest capable tool subset + model tier + step budget. Classified
     // SERVER-SIDE from the prompt, never a client arg, so a simple price question cannot be
@@ -768,9 +810,12 @@ export const generateTurn = internalAction({
         }
       }
     }
-    const recentCards = await ctx.runQuery(internal.askAITools.recentCardsForTurn, { turnId: turn.turnId }).catch(() => [])
+    const [recentCards, lastMessages] = await Promise.all([
+      ctx.runQuery(internal.askAITools.recentCardsForTurn, { turnId: turn.turnId }).catch(() => []),
+      lastMessagesOf(ctx, turn.threadId).catch(() => []),
+    ])
     const lastCard = recentCards[0]
-    const lastAnswer = (await lastMessagesOf(ctx, turn.threadId).catch(() => [])).find((message) => message.role === "assistant")
+    const lastAnswer = lastMessages.find((message) => message.role === "assistant")
     const lastReply = lastAnswer?.text ?? ""
     // The last reply's own card is what a yes is about; the suggested next question under it is only a button. An
     // older card is not: "yes" under "→ Open a 2× ETH / GHO loop with $1,000?" was told it started nothing.
@@ -796,7 +841,7 @@ export const generateTurn = internalAction({
     // "Ok do it, deposit half of that": the amount and token are the ones the chat just named.
     if (!pickedAsk && !newRequest) {
       const referred = referredAsk(normalizeAskAIPrompt(ownWords), [])
-      const named = referred || /\b(?:it|that|this|them|those|same)\b/i.test(ownWords) ? await lastMessagesOf(ctx, turn.threadId).catch(() => []) : []
+      const named = referred || /\b(?:it|that|this|them|those|same)\b/i.test(ownWords) ? lastMessages : []
       const found = named.length ? referredAsk(normalizeAskAIPrompt(ownWords), named.filter((message) => message.id !== turn.promptMessageId).map((message) => message.text)) : referred
       if (found) {
         pickedAsk = found
@@ -820,33 +865,41 @@ export const generateTurn = internalAction({
     let cacheReadTokens = 0
     let cacheWriteTokens = 0
     let observedUsage = { inputTokens: 0, outputTokens: 0, totalTokens: 0 }
-    const settleBudget = async (complete: boolean) => {
+    const settleBudget = async () => {
       if (turn.budgetReservationId)
         await ctx.runMutation(internal.askAI.settleBudgetReservation, {
           reservationId: turn.budgetReservationId,
           threadId: turn.threadId,
           model: turnModel,
-          complete,
           usage: observedUsage,
         })
     }
     // Signs of life while the turn reads and streams: the watchdog (askAI.timeoutRunningTurn) fails a turn only after
     // 90 s without one. A long answer still streaming at 90 s from its claim was failed mid-word (23 Dec).
+    // The answer never waits for one: it is sent beside the stream, one at a time, and `progressSent` settles before the
+    // action ends (a failed one is dropped, the next follows within 15 s).
     let lastProgressAt = Date.now()
-    const markProgress = async (force = false) => {
+    let progressSent: Promise<unknown> = Promise.resolve()
+    const markProgress = (force = false) => {
       if (!force && Date.now() - lastProgressAt < ASK_AI_PROGRESS_INTERVAL_MS) return
       lastProgressAt = Date.now()
-      await ctx
-        .runMutation(internal.askAI.touchRunningTurn, { turnId: turn.turnId, budgetReservationId: turn.budgetReservationId })
-        .catch(() => undefined)
+      progressSent = progressSent.then(() =>
+        ctx
+          .runMutation(internal.askAI.touchRunningTurn, { turnId: turn.turnId, budgetReservationId: turn.budgetReservationId, attempt: turn.attempt })
+          .then((current) => {
+            if (!current) stopped.abort("stopped")
+          })
+          .catch(() => undefined),
+      )
     }
     // Without the model key the stream aborts inside the agent before this action's catch runs, which left the
     // turn "running" until the 90 s timeout. Fail it at once with the not-configured code instead.
     if (!process.env.OPENAI_API_KEY) {
-      await settleBudget(false)
+      await settleBudget()
       await ctx.runMutation(internal.askAI.failTurn, {
         turnId: turn.turnId,
         budgetReservationId: turn.budgetReservationId,
+        attempt: turn.attempt,
         failureCode: "ASK_AI_NOT_CONFIGURED",
       })
       return null
@@ -1031,7 +1084,7 @@ export const generateTurn = internalAction({
         // A Sandbox market or rate question reads the Sandbox markets its tab sent; pools stay on the market search.
         const searched =
           route.intent === "pool"
-            ? await ctx.runQuery(api.askAITools.searchMarkets, { query: turn.prompt, limit: 5 })
+            ? await ctx.runQuery(internal.askAITools.searchMarkets, { query: turn.prompt, limit: 5 })
             : await ctx.runQuery(internal.askAITools.searchMarketsForTurn, { turnId: turn.turnId, query: turn.prompt, limit: 5 })
         const sandboxRows = (searched as { simulated?: unknown }).simulated === true
         // A chain tab's own page rows answer a rate question as a Sandbox tab's do: never cut to a token price.
@@ -1212,7 +1265,7 @@ export const generateTurn = internalAction({
             : { snapshot: null, wallet: false }
         // "那就借 2000 USDC 吧": the LP the last messages were about comes before the one with the most room.
         if (actionAsk.type === "action" && actionAsk.kind === "borrow" && !actionAsk.pick && !actionAsk.lp && targets.snapshot) {
-          const texts = (await lastMessagesOf(ctx, turn.threadId).catch(() => [])).map((message) => message.text)
+          const texts = lastMessages.map((message) => message.text)
           const pick = discussedLp(actionAsk, targets.snapshot, texts)
           if (pick) actionAsk = { ...actionAsk, pick }
         }
@@ -1473,7 +1526,11 @@ export const generateTurn = internalAction({
           .join("\n\n") || undefined,
       )
       // The reads above can take a while (Aave, web, the docs): the watchdog hears from the turn before it streams.
-      await markProgress(true)
+      // Stopped while they ran, it ends here: the message was given back, so no answer may follow.
+      markProgress(true)
+      await progressSent
+      if (stopped.signal.aborted) return null
+      let firstChunk = true
       const result = await turnAgent.streamText<typeof turnTools>(
         ctx,
         { threadId: turn.threadId, userId: turn.ownerSubject },
@@ -1497,14 +1554,19 @@ export const generateTurn = internalAction({
             : {}),
           instructions: turnInstructions,
           // Every streamed word, tool call and result is a sign of life (sent at most every 15 s).
-          onChunk: () => markProgress(),
+          onChunk: () => {
+            // The first asks at once: a Stop between the check above and the stream's own row found nothing to abort.
+            markProgress(firstChunk)
+            firstChunk = false
+          },
+          abortSignal: stopped.signal,
           onStepFinish: async ({ usage }) => {
             cacheReadTokens += usage.inputTokenDetails.cacheReadTokens ?? 0
             cacheWriteTokens += usage.inputTokenDetails.cacheWriteTokens ?? 0
             observedUsage.inputTokens += usage.inputTokens ?? 0
             observedUsage.outputTokens += usage.outputTokens ?? 0
             observedUsage.totalTokens += usage.totalTokens ?? 0
-            await markProgress()
+            markProgress()
           },
           maxOutputTokens: ASK_AI_CONFIG.maxOutputTokens,
           stopWhen: stepCountIs(prefetched ? 1 : route.maxSteps),
@@ -1512,8 +1574,7 @@ export const generateTurn = internalAction({
           providerOptions: {
             openai: {
               ...askAIRequestPolicy(process.env, route.modelTier),
-              // One cache key for every turn: requests sharing the instructions prefix land where it is cached.
-              promptCacheKey: ASK_AI_CONFIG.agentName,
+              ...askAIPromptCache(prefetched || route.tools.length === 0 ? "one call" : "several calls"),
             },
           },
           // Force the selected read for the FIRST step only. A named tool left forced after
@@ -1530,7 +1591,12 @@ export const generateTurn = internalAction({
           // Memory on: the asker's earlier chats are searched for messages about this question, deleted
           // chats left out (lib/askAI/chatMemory.ts). Off: this chat only.
           contextHandler: async (_ctx, args) =>
-            fitAskAIContext(turn.memory ? { ...args, search: await earlierChatMessages(ctx, turn) } : args),
+            fitAskAIContext({
+              ...args,
+              search: turn.memory ? await earlierChatMessages(ctx, turn) : plainHistory(args.search),
+              recent: plainHistory(args.recent),
+              existingResponses: plainHistory(args.existingResponses),
+            }),
           contextOptions: {
             recentMessages: ASK_AI_CONFIG.recentMessageLimit,
             excludeToolMessages: true,
@@ -1542,6 +1608,8 @@ export const generateTurn = internalAction({
         },
       )
       await result.consumeStream()
+      await progressSent
+      if (stopped.signal.aborted) return null
       const assistantMessage = result.savedMessages?.findLast((message) => message.message?.role === "assistant")
       if (!assistantMessage) throw new Error("Ask AI did not persist an assistant response")
       const providerUsage = await result.usage
@@ -1551,7 +1619,6 @@ export const generateTurn = internalAction({
         totalTokens: providerUsage.totalTokens ?? 0,
       }
       observedUsage = usage
-      await settleBudget(providerUsage.totalTokens !== undefined)
       const steps = await result.steps
       const tools = [
         ...new Set([
@@ -1706,14 +1773,14 @@ export const generateTurn = internalAction({
         // A turn never ends with no prose (23 Dec review: tool steps and nothing under them). The answer is written
         // once more from what the turn read, with the tools off; still nothing, and the turn fails (and is refunded).
         const reads = steps.flatMap((step) => step.toolResults.map((toolResult) => ({ tool: toolResult.toolName, output: toolResult.output })))
-        await markProgress(true)
+        markProgress(true)
         const retried = await generateText({
           model: openai(turnModel),
           instructions: turnInstructions,
           prompt: emptyAnswerRetryPrompt(turn.prompt, reads),
           maxOutputTokens: ASK_AI_CONFIG.maxOutputTokens,
           maxRetries: 0,
-          providerOptions: { openai: { ...askAIRequestPolicy(process.env, "fast"), promptCacheKey: ASK_AI_CONFIG.agentName } },
+          providerOptions: { openai: { ...askAIRequestPolicy(process.env, "fast"), ...askAIPromptCache("one call") } },
         })
         usage.inputTokens += retried.usage.inputTokens ?? 0
         usage.outputTokens += retried.usage.outputTokens ?? 0
@@ -1732,7 +1799,7 @@ export const generateTurn = internalAction({
       // The standing snapshot is checked against only beside the turn's own data: a turn that read nothing is not checked.
       const ownRead = [prefetched?.payload, prefetched?.modelContext, prefetched?.extraResults?.map((entry) => entry.payload), toolContext, steps.flatMap((step) => step.toolResults.map((toolResult) => toolResult.output))]
       const read = ownRead.some((part) => part !== undefined && !(Array.isArray(part) && part.length === 0)) ? [...ownRead, standingRead, cardOutcomesNote(recentCards)] : ownRead
-      let unverifiedFigures = unverifiedAnswerFigures(answer, turn.prompt, { read, tools })
+      let unverifiedFigures = checkedFigures(answer, turn.prompt, { read, tools })
       if (unverifiedFigures.length > 0) {
         // The model is also given the chat's recent messages: a figure repeated from them was read in its own turn.
         const { page } = await listMessages(ctx, components.agent, {
@@ -1741,13 +1808,14 @@ export const generateTurn = internalAction({
           paginationOpts: { cursor: null, numItems: ASK_AI_CONFIG.recentMessageLimit + 2 },
         })
         const earlier = page.filter((message) => message._id !== answerMessageId).map((message) => message.text ?? "")
-        unverifiedFigures = unverifiedAnswerFigures(answer, turn.prompt, { read: [...read, earlier], tools })
+        unverifiedFigures = checkedFigures(answer, turn.prompt, { read: [...read, earlier], tools })
       }
       if (unverifiedFigures.length > 0) console.warn(`ask ai: ${unverifiedFigures.length} figure(s) in a ${route.intent} answer match nothing the turn read`)
       await ctx.runMutation(internal.askAI.completeGeneratedTurn, {
         turnId: turn.turnId,
         assistantMessageId: answerMessageId,
         budgetReservationId: turn.budgetReservationId,
+        attempt: turn.attempt,
         model: turnModel,
         usage,
         richParts: {
@@ -1761,6 +1829,8 @@ export const generateTurn = internalAction({
           ...(unverifiedFigures.length > 0 ? { unverifiedFigures } : {}),
         },
       })
+      // After the answer's cards are up: nobody waits for the token count.
+      await settleBudget()
       await ctx.runMutation(internal.askAITelemetry.record, {
         attemptId: String(turn.budgetReservationId ?? turn.turnId),
         ownerSubject: turn.ownerSubject,
@@ -1785,10 +1855,13 @@ export const generateTurn = internalAction({
         usage,
       }
     } catch (error) {
-      await settleBudget(false)
+      await progressSent
+      if (stopped.signal.aborted) return null
+      await settleBudget()
       await ctx.runMutation(internal.askAI.failTurn, {
         turnId: turn.turnId,
         budgetReservationId: turn.budgetReservationId,
+        attempt: turn.attempt,
         // A deployment without the model key fails every turn: the asker is told the server is not set up, not to retry.
         ...(process.env.OPENAI_API_KEY ? {} : { failureCode: "ASK_AI_NOT_CONFIGURED" as const }),
       })
@@ -1813,6 +1886,10 @@ export const generateTurn = internalAction({
       })
       // ...but only surface a sanitized, typed ConvexError to the client.
       throw toClientAskAIError(error)
+    } finally {
+      await progressSent
+      // A stopped run's tokens were still spent (settling twice changes nothing).
+      if (stopped.signal.aborted) await settleBudget().catch(() => undefined)
     }
   },
-})
+}

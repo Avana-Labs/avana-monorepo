@@ -8,6 +8,7 @@ import { chainSnapshot } from "./lib/askAI/chainSnapshot"
 import { healthWatchName } from "./lib/askAI/sandboxSnapshot"
 import { notify } from "./lib/notifications"
 import { getSessionWallet } from "./walletAuth"
+import { consumeWriteBudget } from "./writeRateLimit"
 
 /**
  * Ask AI check-ins: read-only watches a wallet sets up in the chat. A cron reads the latest price, the Portfolio's
@@ -131,24 +132,17 @@ export async function updateCheckin(ctx: Parameters<typeof notify>[0], wallet: s
   return { ok: true as const, change, description: describeCheckin(row) }
 }
 
-export const create = mutation({
-  args: { kind, symbol: v.optional(v.string()), direction, threshold: v.number() },
-  handler: async (ctx, args) => {
-    const wallet = await getSessionWallet(ctx)
-    if (!wallet) throw new Error("Connect a wallet first")
-    return createCheckin(ctx, wallet, args)
-  },
-})
-
 export const update = mutation({
   args: { id: v.id("askAICheckins"), change: v.union(v.literal("pause"), v.literal("resume"), v.literal("delete")) },
   handler: async (ctx, { id, change }) => {
     const wallet = await getSessionWallet(ctx)
     if (!wallet) throw new Error("Connect a wallet first")
+    await consumeWriteBudget(ctx, `wallet:${wallet}`)
     return updateCheckin(ctx, wallet, id, change)
   },
 })
 
+/** The one way a check-in is made: by the owner's Ask AI turn, so making one costs a message. */
 export const createForWallet = internalMutation({
   args: {
     wallet: v.string(),

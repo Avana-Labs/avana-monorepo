@@ -321,7 +321,7 @@ describe("the turn reads (convex)", () => {
       clientRequestId: "22dec-enqueue",
       sandboxSnapshot: STARTER,
     })
-    expect(await t.run((ctx) => ctx.db.get(turn.turnId))).toMatchObject({ sandboxSnapshot: { markets: STARTER.markets } })
+    expect(await t.run((ctx) => ctx.db.query("askAITurnSnapshots").withIndex("by_turn", (q) => q.eq("turnId", turn.turnId)).unique())).toMatchObject({ sandboxSnapshot: { markets: STARTER.markets } })
   })
 
   it("answers a Sandbox market search from the tab's markets, and a price question from the prices", async () => {

@@ -38,7 +38,7 @@ async function chat(t: Harness, person: Person, subject: string, question: strin
   return { threadId, messageId }
 }
 
-async function say(t: Harness, subject: string, threadId: string, role: "user" | "assistant", text: string, status: "success" | "pending" = "success") {
+async function say(t: Harness, subject: string, threadId: string, role: "user" | "assistant", text: string, status: "success" | "pending" | "failed" = "success") {
   return await t.run(async (ctx) => {
     const { messages } = await ctx.runMutation(components.agent.messages.addMessages, {
       threadId,
@@ -247,6 +247,37 @@ describe("a deleted chat", () => {
     expect(after).not.toMatch(/deleted/i)
     expect(open.threadId).not.toBe(asking.threadId)
   })
+
+  // A stopped or failed answer is stored with words, and quoting it back failed every Memory turn (24 Dec).
+  test("Memory quotes only finished answers, as words without the provider's ids", async () => {
+    const t = harness()
+    const owner = t.withIdentity({ subject: OWNER })
+    const earlier = await chat(t, owner, OWNER, "Zebra earlier", "Zebra plain answer")
+    await say(t, OWNER, earlier.threadId, "assistant", "Zebra stopped halfway", "failed")
+    await t.run(async (ctx) => {
+      const openai = { itemId: "msg_gone", reasoningEncryptedContent: null }
+      await ctx.runMutation(components.agent.messages.addMessages, {
+        threadId: earlier.threadId,
+        userId: OWNER,
+        messages: [{ status: "success", message: { role: "assistant", content: [{ type: "reasoning", text: "", providerOptions: { openai } }, { type: "text", text: "Zebra finished answer", providerOptions: { openai } }] } }],
+      })
+    })
+    const asking = await owner.mutation(api.askAI.create, { network: "sandbox" })
+    const promptMessageId = await say(t, OWNER, asking.threadId, "user", "Zebra")
+    const turn = { ownerSubject: OWNER, threadId: asking.threadId, promptMessageId, prompt: "Zebra" }
+    const remembered = JSON.stringify(await t.action(async (ctx) => earlierChatMessages(ctx as unknown as ActionCtx, turn)))
+    expect(remembered).toContain("Zebra finished answer")
+    expect(remembered).not.toMatch(/stopped halfway|msg_gone|reasoning/)
+  })
+
+  test("Memory that cannot be read leaves the answer to go on without it", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    const broken = { runAction: async () => Promise.reject(new Error("search down")), runQuery: async () => Promise.reject(new Error("search down")) }
+    const turn = { ownerSubject: OWNER, threadId: "t", promptMessageId: "m", prompt: "Zebra" }
+    await expect(earlierChatMessages(broken as unknown as ActionCtx, turn)).resolves.toEqual([])
+    expect(warn).toHaveBeenCalledOnce()
+    warn.mockRestore()
+  })
 })
 
 test("a guest's links and pins follow it to the wallet that signs in", async () => {
@@ -266,4 +297,21 @@ test("a guest's links and pins follow it to the wallet that signs in", async () 
     shares: [{ token }],
   })
   expect(await t.query(api.askAIChats.shared, { token })).not.toBeNull()
+})
+
+test("a chat's waiting and running messages move with it, however many chats there are", async () => {
+  vi.stubEnv("ASK_AI_CLAIM_SECRET", "claim-secret")
+  const t = harness()
+  const guest = t.withIdentity({ subject: OWNER })
+  const { threadId } = await guest.mutation(api.askAI.create, {})
+  const { turnId } = await guest.mutation(api.askAI.enqueueTurn, { threadId, prompt: "What is Avana?", clientRequestId: "move" })
+  // More chats than one call moves.
+  await t.run(async (ctx) => {
+    const { _id, _creationTime, ...row } = (await ctx.db.query("askAIThreads").first())!
+    for (let i = 0; i < 250; i++) await ctx.db.insert("askAIThreads", { ...row, threadId, status: "archived" })
+  })
+  const expiresAt = Date.now() + 60_000
+  const proof = await hmacHex("claim-secret", `${OWNER}.${WALLET}.${expiresAt}`)
+  expect(await t.withIdentity({ subject: WALLET }).mutation(api.askAI.claimGuestThreads, { guestSubject: OWNER, expiresAt, proof })).toMatchObject({ done: false })
+  expect(await t.run((ctx) => ctx.db.get(turnId))).toMatchObject({ ownerSubject: WALLET, status: "queued" })
 })

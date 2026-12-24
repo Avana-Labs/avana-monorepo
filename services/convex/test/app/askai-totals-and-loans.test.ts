@@ -34,7 +34,7 @@ describe("Earn totals", () => {
 
   it("gives the whole list's totals and count, whatever rows came", () => {
     const { note } = compactMarketContext(pageMarketsAnswer(eight, "total deposits in Earn?")) as { note: string[] }
-    expect(String(note)).toContain("16 markets, $63,430,000.00 deposited and $41,000,000.00 borrowed")
+    expect(String(note)).toContain("16 markets, $63,430,000 deposited and $41,000,000 borrowed")
     expect(String(note)).toContain("there are 16 Earn")
     expect(String(note)).toMatch(/never add up the listed rows/)
     // Each entry fits what the model is sent of one string.
@@ -134,5 +134,14 @@ describe("a product's totals", () => {
     for (const ask of ["What are the total deposits in Earn?", "how much is deposited in Earn overall?", "how many markets does Earn have?"])
       expect(routeAskAITurn(ask).tools).toEqual(["search_markets"])
     expect(routeAskAITurn("what are my total deposits in Earn?").tools).not.toEqual(["search_markets"])
+  })
+})
+
+describe("the figure check", () => {
+  it("takes a question with thousands of numbers without the memory or the time of every pair", () => {
+    const numbers = Array.from({ length: 5_000 }, (_, i) => 1_000 + 7 * i).join(" ")
+    const start = Date.now()
+    expect(ungroundedNumbers("The total is $12,300,001.37.", {}, `Add these: ${numbers}`)).toEqual(["$12,300,001.37"])
+    expect(Date.now() - start).toBeLessThan(2_000)
   })
 })
