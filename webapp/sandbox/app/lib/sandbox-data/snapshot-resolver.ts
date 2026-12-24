@@ -9,7 +9,7 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { FunctionArgs, FunctionReference, FunctionReturnType } from "@sandbox/app/lib/sandbox-engine/_generated/api"
-import { aliasPriceRows } from "@sandbox/app/lib/sandbox-engine/priceAliases"
+import { aliasPriceRows } from "@sandbox/app/lib/prices/price-aliases"
 import { MARKET_SNAPSHOT_LOADERS } from "./snapshot/index"
 import { withSandboxRiskModule } from "./risk-module"
 import {

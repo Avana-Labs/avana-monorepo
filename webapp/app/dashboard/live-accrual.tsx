@@ -194,6 +194,14 @@ export function LiveEarnedTodayUsd({
   asOfMs?: number | null
 }) {
   const today = useTodayUsd(ratePerYearUsd, totalUsd, asOfMs)
+  // Under half a cent reads as the wallet table's unchanged 24h line does: "• $0.00", no arrow and no green.
+  if (today < 0.005) {
+    return (
+      <span className="whitespace-nowrap tabular-nums text-muted-foreground">
+        • <LiveUsd value={0} fractionDigits={TODAY_DIGITS} />
+      </span>
+    )
+  }
   return (
     <span className="whitespace-nowrap tabular-nums text-success">
       ▲ +<LiveUsd value={today} fractionDigits={TODAY_DIGITS} />

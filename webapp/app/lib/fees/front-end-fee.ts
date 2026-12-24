@@ -135,7 +135,7 @@ export const LP_VALUE_FEE_ASSETS = ["usdc", "gho", "usdt", "dai"] as const
 /**
  * The tokens a Sandbox pledge's or Remove's fee can leave the wallet in, in order: the pool's own two (owner, 24 Dec:
  * "fee in the pool's token"; a WETH / USDT pledge read "6.34 USDC"), its stable side first, then the other in pool
- * order. The LP itself is not split, so the fee is paid from the wallet's own balance of one of them. The Sandbox
+ * order; USDC, then GHO, when the wallet can pay in neither. The LP itself is not split, so the fee is paid from the wallet's own balance of one of them. The Sandbox
  * ledger charges it by this order (`recordTransaction`) and the review names the same token (`lpValueFeeToken`).
  * On Sepolia the router only takes a debt reserve of the market's Spoke (USDC, else GHO: `lpValueFee`).
  */
@@ -147,17 +147,19 @@ export function lpValueFeeSymbols(poolSymbols: readonly string[]): string[] {
     const rank = LP_VALUE_FEE_ASSETS.indexOf(symbol.toLowerCase() as (typeof LP_VALUE_FEE_ASSETS)[number])
     return rank < 0 ? LP_VALUE_FEE_ASSETS.length : rank
   }
-  return symbols
+  const own = symbols
     .map((symbol, index) => ({ symbol, index }))
     .sort((a, b) => stableRank(a.symbol) - stableRank(b.symbol) || a.index - b.index)
     .map(({ symbol }) => symbol)
+  const fallback = ["USDC", "GHO"].filter((symbol) => !own.some((other) => other.toUpperCase() === symbol))
+  return own.length > 0 ? [...own, ...fallback] : []
 }
 
 /**
  * The token a Sandbox LP-value fee of `feeUsd` leaves the wallet in, from what the wallet holds (by `symbol` or
  * `assetId`): the first of the pool's tokens (`lpValueFeeSymbols`) it holds enough of, a listed stablecoin at $1, any
- * other at its balance's own price. Null when it holds neither: the ledger then takes no fee, and the review states
- * the fee in dollars only.
+ * other at its balance's own price. USDC, then GHO, follow the pool's own two. Null when it holds enough of none: the
+ * ledger then takes no fee, and the review states the fee in dollars only.
  */
 export function lpValueFeeToken(
   holdings: ReadonlyArray<{ assetId?: string; symbol?: string; amount: number; valueUsd?: number }> | null | undefined,

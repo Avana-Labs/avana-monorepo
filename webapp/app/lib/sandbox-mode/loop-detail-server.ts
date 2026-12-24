@@ -9,7 +9,7 @@ import { applyDetailContentOverlay } from "@/app/lib/detail-page/live-detail-hel
 import { parseLoopMarketSlug } from "@/app/lib/loop-system/data"
 import { visual, type LoopMarketDetail } from "@/app/lib/loop-system/detail"
 import { loopMarketToRow } from "@/app/lib/loop-system/read-model"
-import type { LoopMarket } from "@/app/lib/loop-system/types"
+import type { LoopFeeMode, LoopMarket } from "@/app/lib/loop-system/types"
 import { sandboxServerQuery } from "./server-reads"
 import { sandboxLoopMarkets, type SandboxMultiplySnapshotRow } from "./loop-markets"
 import {
@@ -109,6 +109,12 @@ async function sandboxLoopPool(market: LoopMarket): Promise<{ pool: PoolDetail; 
   }
 }
 
+/** The hook's fee settings as Avana deploys them (`contracts/script/deploy/config`): StablePair 0.0007%, VolatilePair 0.04% a side. */
+const SANDBOX_HOOK_FEES: Readonly<Record<LoopFeeMode, Readonly<Record<string, string>>>> = {
+  stable: { optimalFeeE6: "7" },
+  volatile: { restingSpreadE6: "800" },
+}
+
 /**
  * A Sandbox Loop market's detail page: the Sandbox Multiply market read as a Loop market, with its
  * supply, borrowed and utilization history, collateral market (stats, risk, risk parameters,
@@ -191,7 +197,7 @@ export async function fetchSandboxLoopMarketDetail(slug: string): Promise<LoopMa
     },
     transactions: sandboxLoopActivity(activity, market, Date.now()),
     swapFeeApr30d: market.swapFeeApr,
-    feeConfig: null,
+    feeConfig: SANDBOX_HOOK_FEES[market.feeMode],
     row: loopMarketToRow(market),
     pool,
     asset: null,

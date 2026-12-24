@@ -1,3 +1,4 @@
+import { borrowLimits } from "@/app/lib/borrow-system/borrow-limits"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
 
 /**
@@ -45,7 +46,11 @@ export function lpAccountFigures({
   const debtPctOfCollateral = hasCollateral ? (debt / collateralUsd) * 100 : null
   return {
     borrowLimitUsd,
-    availableUsd: borrowLimitUsd == null ? null : Math.max(0, borrowLimitUsd - debt),
+    // The safe maximum, as the Borrow form's Max and Remove name it (`borrowLimits`): 2,892.59, not the full 3,181.
+    availableUsd:
+      borrowLimitUsd == null
+        ? null
+        : borrowLimits({ liquidationValueUsd: lt == null ? null : (collateralUsd * lt) / 100, debtUsd: debt, borrowPowerUsd: borrowLimitUsd - debt, liquidityUsd: null }).safeUsd,
     usedPct: borrowLimitUsd ? (debt / borrowLimitUsd) * 100 : null,
     debtPctOfCollateral,
     barFillPct: lt != null && debtPctOfCollateral != null ? clampPct((debtPctOfCollateral / lt) * 100) : null,

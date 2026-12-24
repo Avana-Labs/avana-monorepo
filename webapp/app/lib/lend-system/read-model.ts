@@ -73,12 +73,14 @@ function suppliedUsdOf(market: Pick<LendMarket, "totalSuppliedUsd" | "totalSuppl
  * The supply every page shows for a market: its tokens at the price shown in the app when that price has moved off the
  * market's own (the Earn row's rule, `rowTokenAmounts`), else the market's USD figure. The Earn row, the GHO Savings
  * card and the asset page's Deposited headline all read it, so one market never shows two figures (Sandbox run
- * 23 Dec, items 23 and 25: row $68.09M, card and page $68.06M). Both networks.
+ * 23 Dec, items 23 and 25: row $68.09M, card and page $68.06M). Both networks. A market that states USD totals only
+ * (the Sandbox) keeps them: repricing its worked-out tokens put the cbBTC row at $5.55M beside its page's $5.54M.
  */
 export function shownSuppliedUsd(
-  market: Pick<LendMarket, "totalSuppliedUsd" | "totalSupplied" | "assetPriceUsd">,
+  market: Pick<LendMarket, "totalSuppliedUsd" | "totalSupplied" | "assetPriceUsd" | "usdTotals">,
   shownPriceUsd: number | undefined,
 ): number {
+  if (market.usdTotals) return suppliedUsdOf(market)
   const unit = Number.isFinite(market.assetPriceUsd) && market.assetPriceUsd > 0 ? market.assetPriceUsd : undefined
   const repriced =
     shownPriceUsd !== undefined && Number.isFinite(shownPriceUsd) && shownPriceUsd > 0 && unit !== undefined && shownPriceUsd !== unit
@@ -127,6 +129,7 @@ export type LendFeaturedGho = {
   /** The tokens and price behind `suppliedUsd`, so the card values them as the Earn row does (`shownSuppliedUsd`). */
   suppliedTokens?: number
   unitPriceUsd?: number
+  usdTotals?: boolean
 }
 
 export function buildLendFeaturedGho(markets: readonly LendMarket[]): LendFeaturedGho | null {
@@ -142,6 +145,7 @@ export function buildLendFeaturedGho(markets: readonly LendMarket[]): LendFeatur
     suppliedUsd: suppliedUsdOf(gho),
     suppliedTokens: gho.totalSupplied,
     unitPriceUsd: gho.assetPriceUsd,
+    ...(gho.usdTotals ? { usdTotals: true } : {}),
   }
 }
 
@@ -260,6 +264,7 @@ function buildAssetGroups(markets: LendMarket[]): LendAssetGroup[] {
       apyValue: market.totalApy * 100,
       unitPriceUsd:
         Number.isFinite(market.assetPriceUsd) && market.assetPriceUsd > 0 ? market.assetPriceUsd : undefined,
+      ...(market.usdTotals ? { usdTotals: true } : {}),
       totalDepositsPrimary: formatTokenQuantity(market.totalSupplied, market.asset.symbol),
       totalDepositsSecondary: formatPositiveUsd(tvlUsd),
       totalDepositsValue: tvlUsd,

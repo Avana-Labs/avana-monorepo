@@ -3,6 +3,7 @@ import type { ChartFeed } from "@/app/components/charts"
 import type { AssetDetail, PoolDetail, QuickStat } from "@/app/lib/borrow-detail"
 import type { HeroContract } from "@/app/lib/detail-page/hero-contract"
 import { chainName } from "@/app/lib/chains"
+import { withPledgedTip } from "@/app/lib/chart-feeds"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import type { CollateralBand } from "@/app/lib/detail-page/collateral-bands"
 import { loopMarketsFromRows, type LoopBorrowData, type ServerLoopMarketDetail } from "./data"
@@ -170,7 +171,9 @@ export function buildLoopMarketDetail(
       ...(pool?.hero.feeTier ? { feeTier: pool.hero.feeTier } : {}),
       contract: isAddress(market.hook) ? { address: getAddress(market.hook), explorerHref: null } : null,
     },
-    ...(pool?.heroFeed ? { heroFeed: pool.heroFeed } : {}),
+    // Deposited ends at the market's figure now, the one Key Statistics and the Loop list print; the chart's last sample
+    // lags it. The history stays.
+    ...(pool?.heroFeed ? { heroFeed: withPledgedTip({ heroFeed: pool.heroFeed }, market.tvlUsd).heroFeed } : {}),
     ...(pool?.heroBorrowedFeed ? { heroBorrowedFeed: pool.heroBorrowedFeed } : {}),
     ...(pool?.heroUtilizationFeed ? { heroUtilizationFeed: pool.heroUtilizationFeed } : {}),
     // The debt side: the debt asset on this market's own Loop Spoke, whose page series are that Spoke's draw cap and
@@ -301,35 +304,6 @@ export function buildLoopDebtStats(
   )
 }
 
-/** Stats of a Borrow pool block that other Loop blocks already show, by id or name. */
-const POOL_STATS_SHOWN_ELSEWHERE = /\b(apr|apy|borrowed|utili[sz]ation)\b/i
-
-/**
- * The Collateral pool block: the pool's own figures only. Fee APRs are in Key Statistics, and borrowed and utilization
- * belong to the debt asset block, so they are left out here; so are unreported ("—") values. The pool's liquidity is
- * what its collateral can borrow now, so it is named and explained that way.
- */
-export function buildLoopPoolStats(stats: readonly QuickStat[]): QuickStat[] {
-  return stats
-    .filter(
-      (stat) =>
-        !DEBT_STAT_IDS.has(stat.id) &&
-        !["supplyApy", "rewardsApy", "totalBorrowed"].includes(stat.id) &&
-        !POOL_STATS_SHOWN_ELSEWHERE.test(stat.id) &&
-        !POOL_STATS_SHOWN_ELSEWHERE.test(stat.label) &&
-        stat.value !== UNAVAILABLE,
-    )
-    .map((stat) =>
-      stat.id === "available"
-        ? {
-            ...stat,
-            label: "Available to borrow",
-            tooltip: "What this pool's collateral can borrow right now, across every asset its Spoke lends.",
-          }
-        : stat,
-    )
-}
-
 /**
  * The pool's base swap fee from the hook's configuration (a fraction): StablePair's optimal fee, or one side of
  * VolatilePair's resting spread. Null when `loop.market` does not report it.
@@ -403,42 +377,72 @@ export function buildLoopMarketRates(detail: LoopMarketDetail, t: Translate): Qu
     // The pool's swap fee with its figure ("Volatile fee 0.30%"); left out when the hook does not report it, never the
     // mode alone ("Swap fee: Volatile fee", R2#11).
     ...(loopBaseFee(market.feeMode, detail.feeConfig) != null
-      ? [{ id: "feeType", label: t("Swap fee"), value: loopFeeModeLabel(market.feeMode, t, detail.feeConfig) }]
+      ? [
+          {
+            id: "feeType",
+            label: t("Swap fee"),
+            value: loopFeeModeLabel(market.feeMode, t, detail.feeConfig),
+            tooltip:
+              market.feeMode === "stable"
+                ? "The base fee. The hook sets each swap's fee with Uniswap Labs' StablePair pricing, from how far the price is from the pair's reference."
+                : "The base fee. The hook sets each swap's fee with Uniswap Labs' VolatilePair pricing, from how the price moves within and between blocks.",
+          },
+        ]
       : []),
   ]
 }
 
-/** Pool stats the Loop page leaves out of its Collateral pool group: the price (Oracle Configuration shows it) and the
- * LTV and risk figures (Max LTV is a top-row figure). */
-const LOOP_POOL_GROUP_HIDDEN = new Set(["price", "oraclePrice", "maxLtv", "collateralFactor", "riskPremium"])
+/**
+ * What the pool's Uniswap v4 hook does (Josue, 24 Dec), one row for each callback `LoopHook.getHookPermissions` turns on:
+ * before and after add liquidity, and before swap. It has no remove-liquidity callback and holds no tokens.
+ */
+export function buildLoopHookStats(t: Translate): QuickStat[] {
+  return [
+    {
+      id: "hook",
+      label: t("Hook"),
+      value: "LoopHook",
+      tooltip:
+        "Avana's hook runs before and after liquidity is added and before every swap. It holds no tokens and never runs when you remove liquidity.",
+    },
+    {
+      id: "beforeAddLiquidity",
+      label: t("Before add liquidity"),
+      value: t("Checks price range"),
+      tooltip: "The hook only accepts liquidity inside this market's price range.",
+    },
+    {
+      id: "afterAddLiquidity",
+      label: t("After add liquidity"),
+      value: t("Records the amount"),
+      tooltip: "The hook records the liquidity a loop adds, so Avana pledges exactly that amount.",
+    },
+    {
+      id: "beforeSwap",
+      label: t("Before swap"),
+      value: t("Sets the swap fee"),
+      tooltip: "The hook sets the fee of every swap from the pool's price at the start of the block.",
+    },
+  ]
+}
 
 /**
  * The Loop page's Key Statistics (L10): four top-row figures (Net APY, Leverage, Max LTV, Total Deposits), then the
- * card's groups: the fees, the collateral pool's own figures and the debt asset's.
+ * card's groups: the fees and the pool's hook, then the debt asset's. The pool's other figures are not repeated: its
+ * deposits are in the top row, its price in Oracle configuration and what it can borrow in the debt section.
  */
 export function buildLoopKeyStatistics(
   detail: LoopMarketDetail,
   t: Translate,
   formatUsd: (usd: number) => string,
-): { hero: QuickStat[]; fees: QuickStat[]; pool: QuickStat[]; poolSpare: QuickStat[]; debt: QuickStat[] } {
+): { hero: QuickStat[]; fees: QuickStat[]; hook: QuickStat[]; debt: QuickStat[] } {
   const all = [...buildLoopMarketRates(detail, t), ...buildLoopQuickStats(detail, t, formatUsd)]
   const pick = (ids: readonly string[]) =>
     ids.flatMap((id) => all.filter((stat) => stat.id === id))
-  const poolStats = buildLoopPoolStats(detail.pool?.quickStats ?? [])
   return {
     hero: pick(["netApyAtMax", "leverage", "maxLtv", "tvl"]),
-    fees: pick(["swapFeeApr", "swapFeeApr30d", "donations24h"]),
-    // The swap fee is the pool's own setting: it leads the pool's column, which keeps the three columns even.
-    // With a Loop Spoke read, what can be borrowed is the Spoke's room (the debt group's Available): the pool's own
-    // "Available to borrow" could pass it, so it is left out (N1).
-    pool: [
-      ...pick(["feeType"]),
-      ...poolStats.filter(
-        (stat) => !LOOP_POOL_GROUP_HIDDEN.has(stat.id) && !(detail.debtSpoke && stat.id === "available"),
-      ),
-    ],
-    // The pool's figures the card keeps back, to fill its column when it is shorter than the others (L10, Josue 22 Dec).
-    poolSpare: ["riskPremium", "price", "oraclePrice"].flatMap((id) => poolStats.filter((stat) => stat.id === id)),
+    fees: pick(["swapFeeApr", "swapFeeApr30d", "feeType", "donations24h"]),
+    hook: buildLoopHookStats(t),
     debt: buildLoopDebtStats(detail, t, formatUsd),
   }
 }

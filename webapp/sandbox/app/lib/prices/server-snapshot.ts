@@ -1,7 +1,7 @@
 import "server-only"
 import { api } from "@sandbox/app/lib/sandbox-engine/_generated/api"
 import { TOKEN_LLAMA_IDS, isPlausibleTokenPrice, PRICE_MIN_CONFIDENCE } from "@sandbox/app/lib/sandbox-engine/prices"
-import { withPriceAliases } from "@sandbox/app/lib/sandbox-engine/priceAliases"
+import { withPriceAliases } from "@sandbox/app/lib/prices/price-aliases"
 import { publicConvexClient } from "@sandbox/app/lib/convex/server-client"
 import { reportServerFetchFailure } from "@sandbox/app/lib/detail-page/report-server-fetch-failure"
 import { validatedConvexPriceMap } from "./validated-convex-price"

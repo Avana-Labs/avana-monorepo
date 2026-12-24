@@ -10,6 +10,7 @@ import {
 } from "@sandbox/app/lib/credit-engine/__tests__/fixtures"
 import { mapBorrowTransactionPreviewToActionUi } from "@/app/lib/action-system/adapters/borrow-preview-mapper"
 import { formatActionUsd } from "@/app/lib/action-system/formatters"
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 import {
   availableToBorrowUsd,
   selectPortfolioDebtRows,
@@ -103,7 +104,7 @@ describe("Sandbox borrow surfaces read one account and one rate", () => {
     const debtRow = selectPortfolioDebtRows(app(state), WALLET).find((entry) => entry.id === EXAMPLE_WALLET_1_DEBT_ID)!
     expect(formApr).toBeCloseTo(debtRow.borrowApr, 9)
     const repay = buildRepayPreviewModel(app(state), WALLET, EXAMPLE_WALLET_1_DEBT_ID, 1_000)
-    expect(repay.yearlyInterestSavedUsd).toBeCloseTo((1_000 * formApr) / 100, 6)
+    expect(repay.yearlyInterestSavedUsd).toBeCloseTo((1_000 * aprToApyPct(formApr)) / 100, 6)
   })
 
   it("keeps a second market's collateral out of this market's repay preview", async () => {

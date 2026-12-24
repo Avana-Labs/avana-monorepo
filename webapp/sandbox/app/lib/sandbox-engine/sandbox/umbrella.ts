@@ -5,7 +5,7 @@ import { internalMutation, internalQuery, mutation, query } from "../_generated/
 import type { Doc, Id } from "../_generated/dataModel"
 import { requireSandboxWallet } from "./auth"
 import { liquidCostAfterMove, readWalletLiquidBalance, upsertLiquidWalletBalance } from "../wallet/balances"
-import { priceSourceSymbol } from "../priceAliases"
+import { priceSourceSymbol } from "@sandbox/app/lib/prices/price-aliases"
 import { validatedTokenPriceUsd } from "./oraclePrice"
 import { SANDBOX_HUB_DEFICIT_USD } from "@sandbox/app/lib/sandbox-data/hub-deficits"
 

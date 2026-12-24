@@ -17,6 +17,9 @@ import {
 import { usd6ToNumber } from "@/app/lib/borrow-system/model/units"
 import { resolveLendMarketId } from "@/app/lib/lend-system/market-ids"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
+import { useSandboxPage } from "@/app/lib/network-mode/client"
+import { useSandboxWalletBalances } from "@/app/lib/sandbox-mode/wallet-balances"
+import type { UserAssetBalance } from "@/app/lib/swap-system/contracts"
 import { useTransactAccess } from "@/app/lib/transact-access"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 // The catalog file only: the swap-system barrel pulls in the swap session and its quote stack.
@@ -61,8 +64,15 @@ export function useWalletConnected(): boolean {
  * The connected wallet's balances for a detail page's tables (D7), from the session data the detail sidebars already
  * read: the Lend session's token balances and the Borrow session's LP balances. No query of its own.
  */
-/** A native token and its wrapped form, held as one balance. */
+/** A native token and its wrapped form: on a chain Earn's ETH reserve is the wallet's WETH, read under one name. */
 const WRAPPED_ALIASES: Readonly<Record<string, readonly string[]>> = { weth: ["eth"], eth: ["weth"] }
+
+/** The Sandbox wallet's own token rows; none on a chain, whose token balances come with the Lend session's read. */
+function useSandboxTokenRows(walletId: string | null): UserAssetBalance[] | undefined {
+  const sandbox = useSandboxPage()
+  if (!sandbox) return undefined
+  return useSandboxWalletBalances(walletId)
+}
 
 export function useDetailWalletBalances(): DetailWalletBalances {
   const identity = useContext(AvanaIdentityContext)
@@ -72,14 +82,23 @@ export function useDetailWalletBalances(): DetailWalletBalances {
   const walletId = identity?.walletId ?? null
   const connected = useWalletConnected()
 
+  const sandboxRows = useSandboxTokenRows(connected ? walletId : null)
+
   const lendState = lend?.state
   const token = useCallback(
     (symbol: string): DetailWalletTokenBalance => {
       const balances = walletId ? lendState?.walletBalances[walletId] : undefined
       let amount = 0
-      // WETH and ETH are one balance: Earn lists ETH, so a Borrow row for WETH read "—" while the wallet held
-      // 5.00 WETH (23 Dec review).
-      const wanted = new Set([symbol.toLowerCase(), ...(WRAPPED_ALIASES[symbol.toLowerCase()] ?? [])])
+      const key = symbol.toLowerCase()
+      const price = priceFor(symbol)
+      // The Sandbox wallet holds ETH and WETH apart, and Earn lists only ETH: a WETH row reads the wallet's own WETH,
+      // never its ETH (3.55 stood in for 5.00).
+      const own = sandboxRows?.filter((row) => row.sourceType === "wallet")
+      if (own && WRAPPED_ALIASES[key]) {
+        for (const row of own) if (row.assetId.toLowerCase() === key || row.symbol?.toLowerCase() === key) amount += row.amount
+        return { amount, usd: price === undefined ? undefined : amount * price }
+      }
+      const wanted = new Set([key, ...(WRAPPED_ALIASES[key] ?? [])])
       if (balances && lendState) {
         for (const market of Object.values(lendState.markets)) {
           if (!wanted.has(market.asset.symbol.toLowerCase())) continue
@@ -87,10 +106,9 @@ export function useDetailWalletBalances(): DetailWalletBalances {
         }
         for (const name of wanted) amount = Math.max(amount, balances[resolveLendMarketId(name)] ?? 0)
       }
-      const price = priceFor(symbol)
       return { amount, usd: price === undefined ? undefined : amount * price }
     },
-    [lendState, priceFor, walletId],
+    [lendState, priceFor, sandboxRows, walletId],
   )
 
   const accounts = borrow?.state.accounts
@@ -211,10 +229,17 @@ export function TableWalletBalanceCell({
   const { compact } = useCurrency()
   const showDollarAmounts = useShowDollarAmounts()
   if (lpMarketIds === undefined ? wallet.loading : wallet.lpLoading) {
+    // The figure's own lines (one for an LP's value, two for a token over its value), so it lands where it stood.
     return (
-      <div className="space-y-1.5" aria-hidden>
-        <Skeleton className="h-4 w-20" />
-        <Skeleton className="h-3 w-12" />
+      <div aria-hidden>
+        <div className={TABLE_CELL_NUMERIC}>
+          <Skeleton className="inline-block h-3.5 w-16 align-middle" />
+        </div>
+        {lpMarketIds === undefined ? (
+          <div className={TABLE_CELL_SECONDARY}>
+            <Skeleton className="inline-block h-3 w-10 align-middle" />
+          </div>
+        ) : null}
       </div>
     )
   }

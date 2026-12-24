@@ -33,7 +33,10 @@ import type { Doc } from "../_generated/dataModel"
 import { validatedTokenPriceUsd } from "./oraclePrice"
 import { resolveWriteBackPriceUsd } from "./writeBackPrice"
 import { canonicalTokenSymbolOrUpper } from "@sandbox/app/lib/tokens/canonical-symbol"
-import { LP_VALUE_FEE_ASSETS, lpValueFeeSymbols } from "@/app/lib/fees/front-end-fee"
+import { LP_VALUE_FEE_ASSETS, lpValueFeeSymbols, lpValueFeeToken } from "@/app/lib/fees/front-end-fee"
+import { accruedLpFeesUsd } from "@sandbox/app/lib/borrow-system/accrued-lp-fees"
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
+import { sandboxSwapFeeBps } from "./swapFee"
 import { catalogMultiplyNetApyPct } from "@sandbox/app/lib/multiply-system/catalog"
 import { requireSandboxWalletForWrite } from "../writeRateLimit"
 import {
@@ -272,7 +275,13 @@ async function syncBorrowProductCollateralRows(
   const availableUsd = Math.max(0, totalPoolUsd - pledgedUsd)
   const poolId = sibling?.poolId ?? marketSlug
   const symbol = sibling?.symbol ?? canonicalTokenSymbolOrUpper(marketSlug)
-  const [pool, market] = sibling
+  // The price of a row that holds LP. A Max pledge leaves the available row at 0, so that row prices nothing; a row
+  // at $1 a token is one an older write priced wrong, unless the pool's LP is really worth about $1.
+  const heldPriceUsd = poolRows
+    .filter((row) => row.amount > 0 && row.valueUsd > 0)
+    .map((row) => row.valueUsd / row.amount)
+    .find((price) => Math.abs(price - 1) > 1e-3)
+  const [pool, market] = heldPriceUsd
     ? [null, null]
     : await Promise.all([
         ctx.db
@@ -284,10 +293,7 @@ async function syncBorrowProductCollateralRows(
           .withIndex("by_scope_slug", (q) => q.eq("scope", "pool").eq("slug", marketSlug))
           .unique(),
       ])
-  const priceUsd =
-    sibling && sibling.amount > 0 && sibling.valueUsd > 0
-      ? sibling.valueUsd / sibling.amount
-      : (pool?.lpTokenPriceUsd ?? market?.priceUsd ?? 1)
+  const priceUsd = heldPriceUsd ?? pool?.lpTokenPriceUsd ?? market?.priceUsd ?? 1
 
   // Keep `amount` an exact LP token count: the pledged legs carry it, and the conservation check
   // compares tokens. Deriving it from the client's USD at the claim price drifted with every
@@ -722,6 +728,43 @@ export async function appendServerRiskSnapshot(ctx: MutationCtx, wallet: string,
   return id
 }
 
+/**
+ * Rows a partial Remove after a Max pledge stored at $1 a token: their amounts are right (the stored position holds
+ * the same LP count), their value is not. Priced again before anything is checked against them.
+ */
+async function healBorrowLpValue(ctx: MutationCtx, wallet: string, marketSlug: string, now: number) {
+  const rows = (
+    await ctx.db
+      .query("walletBorrowBalances")
+      .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
+      .collect()
+  ).filter((row) => row.marketId === marketSlug && (row.state === "poolAvailable" || row.state === "collateral"))
+  const atOneDollar = rows.filter((row) => row.amount > 0 && Math.abs(row.valueUsd / row.amount - 1) <= 1e-3)
+  if (atOneDollar.length === 0) return
+  const [pool, market, legs] = await Promise.all([
+    ctx.db
+      .query("pools")
+      .withIndex("by_slug", (q) => q.eq("slug", marketSlug))
+      .unique(),
+    ctx.db
+      .query("markets")
+      .withIndex("by_scope_slug", (q) => q.eq("scope", "pool").eq("slug", marketSlug))
+      .unique(),
+    ctx.db
+      .query("positionCollateral")
+      .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
+      .collect(),
+  ])
+  const priceUsd = pool?.lpTokenPriceUsd ?? market?.priceUsd
+  if (!priceUsd || !(priceUsd > 0) || Math.abs(priceUsd - 1) <= 1e-3) return
+  const pledgedTokens = legs
+    .filter((leg) => leg.marketSlug === marketSlug)
+    .reduce((sum, leg) => sum + (collateralLegTokenAmount(leg) ?? 0), 0)
+  const pledgedRow = rows.find((row) => row.state === "collateral")
+  if (!pledgedRow || !(pledgedTokens > 0) || Math.abs(pledgedRow.amount / pledgedTokens - 1) > 0.01) return
+  for (const row of atOneDollar) await ctx.db.patch(row._id, { valueUsd: row.amount * priceUsd, updatedAt: now })
+}
+
 /** A client cannot create more pledged LP collateral than this wallet owns in that pool. */
 async function assertBorrowCollateralConserved(
   ctx: MutationCtx,
@@ -947,12 +990,8 @@ export const MAX_ACTION_FEE_BPS = 25
 /** The stablecoins a Loop's fee falls back to, in order, and the stable side a pool's fee is tried in first. */
 const LP_FEE_ASSETS = LP_VALUE_FEE_ASSETS
 
-/**
- * The tokens a pledge's or a Remove's fee can leave the wallet in, in order: the pool's own two, its stable side first
- * (`lpValueFeeSymbols`), as Sandbox asset ids; the review names the same one (`lpValueFeeToken`). Empty for a slug
- * with no pool.
- */
-async function lpFeeAssetIds(ctx: MutationCtx, marketSlug: string): Promise<string[]> {
+/** The symbols of a pool's own tokens, in pool order. Empty for a slug with no pool. */
+async function poolTokenSymbols(ctx: MutationCtx, marketSlug: string): Promise<string[]> {
   const pool = await ctx.db
     .query("pools")
     .withIndex("by_slug", (q) => q.eq("slug", marketSlug))
@@ -963,8 +1002,12 @@ async function lpFeeAssetIds(ctx: MutationCtx, marketSlug: string): Promise<stri
         .query("markets")
         .withIndex("by_scope_slug", (q) => q.eq("scope", "pool").eq("slug", marketSlug))
         .unique()
-  const symbols = ((pool?.visuals ?? market?.visuals ?? []) as readonly { symbol: string }[]).map((visual) => visual.symbol)
-  return lpValueFeeSymbols(symbols)
+  return ((pool?.visuals ?? market?.visuals ?? []) as readonly { symbol: string }[]).map((visual) => visual.symbol)
+}
+
+/** A pool's own tokens as Sandbox asset ids. */
+async function poolTokenIds(ctx: MutationCtx, marketSlug: string): Promise<string[]> {
+  return (await poolTokenSymbols(ctx, marketSlug))
     .map(
       (symbol) =>
         SWAP_ENGINE_ASSETS.find((asset) => !asset.isLpToken && asset.symbol.toUpperCase() === symbol.toUpperCase())?.id,
@@ -1206,20 +1249,35 @@ async function applyRewardClaims(
   wallet: string,
   claims: Array<{ rewardPositionId: string; remainingUsd6: string }>,
   now: number,
+  receipt: { amountUsd: number; feeUsd?: number; marketSlug?: string },
 ) {
+  // What each position pays: its remaining before (never more than it earned, worked out here) less its remaining now.
+  // The client's remaining only lowers it, and the receipt's amount only caps the total.
+  const paid: Array<{ marketSlug?: string; usd: number; remaining: number }> = []
   for (const claim of claims) {
     requireUnsignedInteger(claim.remainingUsd6, "remainingUsd6")
     const existing = await ctx.db
       .query("sandboxRewardClaims")
       .withIndex("by_wallet_position", (q) => q.eq("wallet", wallet).eq("rewardPositionId", claim.rewardPositionId))
       .unique()
+    const earned = await earnedRewardUsd(ctx, wallet, claim.rewardPositionId, now)
+    // A claim on one pool leaves the others' fees growing: a remaining stored for them stopped them there.
+    if (receipt.marketSlug && earned.marketSlug && earned.marketSlug !== receipt.marketSlug) continue
+    // The pool's fee rate is read live by the page, not stored here: without it the page's own figure stands.
+    const earnedUsd = earned.usd ?? Number(claim.remainingUsd6) / 1_000_000 + Math.max(0, receipt.amountUsd)
+    const before = existing ? Math.min(Number(existing.remainingUsd6) / 1_000_000, earnedUsd) : earnedUsd
+    // A claim never raises what is left, or the same fees could be collected twice.
+    const remainingUsd6 =
+      existing && BigInt(existing.remainingUsd6) < BigInt(claim.remainingUsd6) ? existing.remainingUsd6 : claim.remainingUsd6
+    const remaining = Number(remainingUsd6) / 1_000_000
+    if (before > remaining) paid.push({ marketSlug: earned.marketSlug ?? receipt.marketSlug, usd: before - remaining, remaining })
     if (existing) {
-      await ctx.db.patch(existing._id, { remainingUsd6: claim.remainingUsd6, updatedAt: now })
+      await ctx.db.patch(existing._id, { remainingUsd6, updatedAt: now })
     } else {
       await ctx.db.insert("sandboxRewardClaims", {
         wallet,
         rewardPositionId: claim.rewardPositionId,
-        remainingUsd6: claim.remainingUsd6,
+        remainingUsd6,
         updatedAt: now,
       })
     }
@@ -1229,12 +1287,85 @@ async function applyRewardClaims(
       .withIndex("by_wallet_claim", (q) => q.eq("wallet", wallet).eq("claimId", claim.rewardPositionId))
       .unique()
     if (homeClaim) {
-      const remainingUsd = Number(claim.remainingUsd6) / 1_000_000
       await ctx.db.patch(homeClaim._id, {
-        totalUsd: Number.isFinite(remainingUsd) ? Math.max(0, remainingUsd) : 0,
+        totalUsd: Number.isFinite(remaining) ? Math.max(0, remaining) : 0,
         updatedAt: now,
       })
     }
+  }
+  // Positions emptied by this claim first: one left out of it only shows the cents earned since the page read it.
+  paid.sort((a, b) => a.remaining - b.remaining || b.usd - a.usd)
+  let budgetUsd = Math.max(0, receipt.amountUsd)
+  const feeShare = receipt.amountUsd > 0 ? boundedFeeUsd(receipt.feeUsd, receipt.amountUsd) / receipt.amountUsd : 0
+  for (const entry of paid) {
+    const usd = Math.min(entry.usd, budgetUsd)
+    if (!(usd > 0)) break
+    budgetUsd -= usd
+    await creditPoolTokens(ctx, wallet, entry.marketSlug, usd * (1 - feeShare), now)
+  }
+}
+
+/**
+ * What a reward position has earned in all, from the ledger's own rows: a stored fee row, a home claim, or a pledge.
+ * Null for a pledge whose pool has no stored fee rate (the live app's; the page reads it live).
+ */
+async function earnedRewardUsd(
+  ctx: MutationCtx,
+  wallet: string,
+  rewardPositionId: string,
+  now: number,
+): Promise<{ usd: number | null; marketSlug?: string }> {
+  const prefix = `${wallet}:fees:`
+  if (rewardPositionId.toLowerCase().startsWith(prefix)) {
+    const [marketSlug, source, since] = rewardPositionId.slice(prefix.length).split(":")
+    const rows = (
+      await ctx.db
+        .query("walletBorrowBalances")
+        .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
+        .collect()
+    ).filter((row) => row.marketId === marketSlug)
+    const stored = rows.find(
+      (row) => row.state === "claimableFees" && (row.assetId ?? row.symbol.toLowerCase()) === source,
+    )
+    if (stored) return { usd: Math.max(0, stored.valueUsd), marketSlug }
+    if (source !== "lp" || !marketSlug) return { usd: 0, marketSlug }
+    const [positions, market] = await Promise.all([
+      ctx.db
+        .query("positions")
+        .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
+        .collect(),
+      ctx.db
+        .query("markets")
+        .withIndex("by_scope_slug", (q) => q.eq("scope", "pool").eq("slug", marketSlug))
+        .unique(),
+    ])
+    const position = positions.find(
+      (row) => row.product === "borrow" && row.marketSlug === marketSlug && String(row.lastUpdatedAt) === since,
+    )
+    if (!position) return { usd: 0, marketSlug }
+    if (!market?.supplyApyPct) return { usd: null, marketSlug }
+    const pledgedUsd = rows.filter((row) => row.state === "collateral").reduce((sum, row) => sum + row.valueUsd, 0)
+    const feeApy = aprToApyPct(market.supplyApyPct) / 100
+    return { usd: accruedLpFeesUsd(pledgedUsd, feeApy, position.lastUpdatedAt, now), marketSlug }
+  }
+  const home = await ctx.db
+    .query("walletClaimPositions")
+    .withIndex("by_wallet_claim", (q) => q.eq("wallet", wallet).eq("claimId", rewardPositionId))
+    .unique()
+  return { usd: home ? Math.max(0, home.totalUsd) : 0 }
+}
+
+/** Pays USD into the wallet in a pool's own tokens, in equal parts; a pool whose tokens have no price pays in USDC. */
+async function creditPoolTokens(ctx: MutationCtx, wallet: string, marketSlug: string | undefined, usd: number, now: number) {
+  const priced: Array<{ assetId: string; priceUsd: number }> = []
+  for (const assetId of marketSlug ? await poolTokenIds(ctx, marketSlug) : []) {
+    const priceUsd = await validatedTokenPriceUsd(ctx, assetId, now)
+    if (priceUsd) priced.push({ assetId, priceUsd })
+  }
+  const legs = priced.length > 0 ? priced : [{ assetId: "usdc", priceUsd: (await validatedTokenPriceUsd(ctx, "usdc", now)) ?? 1 }]
+  for (const { assetId, priceUsd } of legs) {
+    const amount = usd / legs.length / priceUsd
+    await applyLiquidAssetDelta(ctx, wallet, assetId, canonicalTokenSymbolOrUpper(assetId), amount, now, priceUsd)
   }
 }
 
@@ -1558,6 +1689,7 @@ export const recordTransaction = mutation({
           )
         }
         validateTransactionTransition(args, existing, lendSuppliedBeforeUsd)
+        if (marketSlug) await healBorrowLpValue(ctx, wallet, marketSlug, now)
         await assertBorrowCollateralConserved(ctx, wallet, args)
         await assertBorrowSolvent(ctx, args)
         if (args.product === "multiply") {
@@ -1680,7 +1812,11 @@ export const recordTransaction = mutation({
           await ctx.db.insert("marketLiquidityDeltas", { ...ledgerDelta, updatedAt: now })
         }
         if (args.product === "borrow" && args.kind === "claim" && args.rewardClaims?.length) {
-          await applyRewardClaims(ctx, wallet, args.rewardClaims, now)
+          await applyRewardClaims(ctx, wallet, args.rewardClaims, now, {
+            amountUsd: args.amountUsd,
+            feeUsd: args.feeUsd,
+            marketSlug,
+          })
         }
         // Keep liquid wallet balances durable for cash-moving actions (lend deposit/withdraw,
         // borrow/repay). The token delta is derived from USD at a real unit price: a missing or
@@ -1750,20 +1886,25 @@ export const recordTransaction = mutation({
             entryPriceUsd,
           )
         }
-        // A pledge or a Remove moves the LP, not a token: its fee leaves the wallet in one of the pool's own tokens, its
-        // stable side first (`lpValueFeeSymbols`), the one the review names (`lpValueFeeToken`).
+        // A pledge or a Remove moves the LP, not a token: its fee leaves the wallet in the token, at the price and for the
+        // amount the review names, as both read them from `lpValueFeeToken`.
         if (args.product === "borrow" && args.kind !== "borrow" && args.kind !== "repay" && args.kind !== "claim") {
           const feeUsd = boundedFeeUsd(args.feeUsd, args.amountUsd)
           if (feeUsd > 0 && marketSlug) {
-            for (const assetId of await lpFeeAssetIds(ctx, marketSlug)) {
-              const liquid = await readWalletLiquidBalance(ctx, wallet, assetId)
-              const stable = (LP_FEE_ASSETS as readonly string[]).includes(assetId)
-              const priceUsd =
-                (await validatedTokenPriceUsd(ctx, assetId, now)) ??
-                (stable ? 1 : liquid && liquid.amount > 0 && liquid.valueUsd > 0 ? liquid.valueUsd / liquid.amount : 0)
-              if (!liquid || !(priceUsd > 0) || liquid.amount < feeUsd / priceUsd) continue
-              await applyLiquidAssetDelta(ctx, wallet, assetId, canonicalTokenSymbolOrUpper(assetId), -feeUsd / priceUsd, now)
-              break
+            const poolSymbols = await poolTokenSymbols(ctx, marketSlug)
+            const holdings: Array<{ assetId: string; symbol: string; amount: number; valueUsd: number }> = []
+            for (const symbol of lpValueFeeSymbols(poolSymbols)) {
+              const assetId = SWAP_ENGINE_ASSETS.find((asset) => !asset.isLpToken && asset.symbol.toUpperCase() === symbol.toUpperCase())?.id
+              const liquid = assetId ? await readWalletLiquidBalance(ctx, wallet, assetId) : null
+              if (!assetId || !liquid || !(liquid.amount > 0)) continue
+              // Today's price, as the wallet's balances show it, not what the row cost.
+              const priceUsd = (await validatedTokenPriceUsd(ctx, assetId, now)) ?? liquid.valueUsd / liquid.amount
+              holdings.push({ assetId, symbol, amount: liquid.amount, valueUsd: liquid.amount * priceUsd })
+            }
+            const fee = lpValueFeeToken(holdings, feeUsd, poolSymbols)
+            const assetId = fee ? holdings.find((row) => row.symbol === fee.symbol)?.assetId : undefined
+            if (fee && assetId) {
+              await applyLiquidAssetDelta(ctx, wallet, assetId, canonicalTokenSymbolOrUpper(assetId), -fee.amount, now)
             }
           }
         }
@@ -2357,6 +2498,7 @@ export const recordSwap = mutation({
         inputPriceUsd: inputPrice,
         outputPriceUsd: outputPrice,
         slippageBps: args.slippageBps ?? 50,
+        feeBps: await sandboxSwapFeeBps(ctx, wallet, now),
       })
       executedOutputAmount = math.estimatedOutputAmount
       executedAmountUsd = math.amountUsd

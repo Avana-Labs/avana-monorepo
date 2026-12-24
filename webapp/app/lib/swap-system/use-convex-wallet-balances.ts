@@ -5,7 +5,7 @@
  * sessions; this hook gives the wallet's tokens and unpledged LP NFTs.
  */
 
-import { isSandboxPage } from "@/app/lib/network-mode/client"
+import { useSandboxPage } from "@/app/lib/network-mode/client"
 import { useSandboxWalletBalances } from "@/app/lib/sandbox-mode/wallet-balances"
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react"
 import { isAddress, type Address } from "viem"
@@ -80,11 +80,11 @@ export function useConvexProductWalletBalances(
   { guest = false }: { guest?: boolean } = {},
 ): UserAssetBalance[] | undefined {
   // Without a deployment, or for the guest workspace, there is no ConvexProvider and nothing to read.
-  // `hasConvexClient` is a build-time constant and `guest` is fixed for the caller's lifetime, so every
+  // `hasConvexClient` is a build-time constant and `guest` and `sandbox` are fixed for the caller's lifetime, so every
   // render takes the same branch.
+  const sandbox = useSandboxPage()
   if (!hasConvexClient || guest) return NO_BALANCES
-  // A Sandbox page is Sandbox for its whole life (switches navigate), so the branch is stable.
-  if (isSandboxPage()) return useSandboxWalletBalances(walletId)
+  if (sandbox) return useSandboxWalletBalances(walletId)
   return useChainWalletBalances(walletId)
 }
 
@@ -106,7 +106,8 @@ const NO_LP_POSITIONS: WalletLpPosition[] = []
  */
 export function useWalletLpPositions(walletId: string | null | undefined): WalletLpPosition[] | undefined {
   // The Sandbox wallet holds no on-chain LP NFTs.
-  if (!hasConvexClient || isSandboxPage()) return NO_LP_POSITIONS
+  const sandbox = useSandboxPage()
+  if (!hasConvexClient || sandbox) return NO_LP_POSITIONS
   // `hasConvexClient` is a build-time constant, so every render takes the same branch.
   const read = useChainWalletRead(walletId)
   return read === null ? NO_LP_POSITIONS : read?.lpPositions

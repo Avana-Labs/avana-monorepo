@@ -8,7 +8,7 @@ import { evaluateCheckins } from "./wallet/askCheckins"
 import { v, type Infer } from "./values"
 import { internalAction, internalMutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
 import { internal } from "./_generated/api"
-import { FIXED_PRICES_USD, PRICE_ALIASES, aliasPriceRows } from "./priceAliases"
+import { FIXED_PRICES_USD, PRICE_ALIASES, aliasPriceRows } from "@sandbox/app/lib/prices/price-aliases"
 
 /**
  * Base symbol (lowercase, = SpokeBorrowableRecord.baseAssetId) → DefiLlama coin id. MUST cover
@@ -302,7 +302,7 @@ async function writeQuote(ctx: MutationCtx, row: Infer<typeof quoteRow>): Promis
 
 /**
  * Upsert price rows by symbol. Identical provider quotes write zero quote rows. An alias is stored as a copy of its
- * target's quote, never from its own (WETH as ETH: one asset, one price; see priceAliases.ts).
+ * target's quote, never from its own (WETH as ETH: one asset, one price; see price-aliases.ts).
  */
 export const upsertPrices = internalMutation({
   args: { rows: v.array(quoteRow) },

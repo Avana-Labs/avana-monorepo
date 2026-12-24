@@ -22,6 +22,8 @@ export const LEND_MARKET_TIERS: Readonly<Record<string, string>> = {
   GHO: "Prime",
   USDG: "Stable",
   RLUSD: "Stable",
+  DAI: "Core",
+  CRVUSD: "Core",
   ETH: "Native",
   STETH: "Liquid Staking",
   WSTETH: "Liquid Staking",

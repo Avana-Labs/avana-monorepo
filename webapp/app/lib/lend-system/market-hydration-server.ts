@@ -88,6 +88,8 @@ export async function readLendMarketSnapshots(client: PublicReadClient): Promise
       // not in the oracle snapshot, and without a price their token amounts read NaN.
       assetPriceUsd: row.assetPriceUsd ?? price?.priceUsd ?? canonicalPriceUsd(row.symbol),
       priceUpdatedAt: row.priceUpdatedAt ?? price?.updatedAt,
+      // A row without its own price states USD totals only (the Sandbox): its tokens are worked out from them.
+      ...(row.assetPriceUsd === undefined ? { usdTotals: true } : {}),
       suppliedUsd: row.suppliedUsd,
       borrowedUsd: row.borrowedUsd,
       availableUsd: row.availableUsd,
