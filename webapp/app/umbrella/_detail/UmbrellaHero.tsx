@@ -32,7 +32,7 @@ const STAT_BAR_CLASS = "h-5 w-20 align-bottom"
  * one row instead (PhoneHeroStats).
  */
 const STAT_GRID_CLASS = "grid grid-cols-4"
-const STAT_CELL_CLASS = "min-w-0 border-border px-4 first:pl-0 last:pr-0 [&:nth-child(n+2)]:border-l"
+const STAT_CELL_CLASS = "min-w-0 border-border px-3 xl:px-4 first:pl-0 last:pr-0 [&:nth-child(n+2)]:border-l"
 
 /** The sandbox portfolio summary, valued from the wallet's on-chain stake. */
 export function UmbrellaHero() {

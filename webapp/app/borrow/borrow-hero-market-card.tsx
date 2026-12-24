@@ -38,7 +38,8 @@ export function HeroMarketCard({
     <section
       data-carousel-card
       className={cn(
-        "min-w-[18.5rem] max-w-[18.5rem] shrink-0 rounded-radius-md border-0 bg-card p-3.5 shadow-none md:p-4",
+        // 316px on a phone rail: at 296px "34.45% Fee APY" lost its last 18px to "Fee A…" (24 Dec); the next card still peeks.
+        "min-w-[19.75rem] max-w-[19.75rem] shrink-0 rounded-radius-md border-0 bg-card p-3.5 shadow-none md:p-4",
         className,
       )}
     >
