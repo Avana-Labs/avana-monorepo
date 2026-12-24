@@ -2,6 +2,7 @@
 
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import type { NetworkModeId } from "@/app/lib/network-mode/modes"
+import { localIconSrc } from "@/app/lib/local-asset-icons"
 
 const MODE_BADGE: Record<NetworkModeId, string> = {
   anvil: "Local",
@@ -50,7 +51,7 @@ export function NetworkBadge({
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- tiny local icon at a fixed box */}
       <img
-        src="/asset-icons/w64/network.webp"
+        src={localIconSrc("/asset-icons/network.png")}
         alt=""
         aria-hidden="true"
         width={14}

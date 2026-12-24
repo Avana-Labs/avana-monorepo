@@ -98,14 +98,14 @@ describe("onboarding: which DEXs", () => {
       expect(button.firstElementChild!.tagName).toBe("IMG")
       expect(button.className).toContain("h-14")
     }
-    expect(chip("PancakeSwap").querySelector("img")).toHaveAttribute("src", "/asset-icons/w64/pancakeswap.webp")
-    expect(chip("SushiSwap").querySelector("img")).toHaveAttribute("src", "/asset-icons/w64/sushiswap.webp")
-    expect(chip("Uniswap").querySelector("img")).toHaveAttribute("src", "/asset-icons/w64/uni.webp")
+    expect(chip("PancakeSwap").querySelector("img")).toHaveAttribute("src", "/asset-icons/w128/pancakeswap.webp?v=5")
+    expect(chip("SushiSwap").querySelector("img")).toHaveAttribute("src", "/asset-icons/w128/sushiswap.webp?v=5")
+    expect(chip("Uniswap").querySelector("img")).toHaveAttribute("src", "/asset-icons/w128/uni.webp?v=5")
   })
 
   it("names only logo files the app ships", async () => {
     const { existsSync } = await import("node:fs")
-    for (const dex of DEX_SOURCES) expect(existsSync(`public/asset-icons/w64/${dex.icon}.webp`), dex.id).toBe(true)
+    for (const dex of DEX_SOURCES) expect(existsSync(`public/asset-icons/w128/${dex.icon}.webp`), dex.id).toBe(true)
   })
 
   it("saves the picked DEXs on Continue, in the list's order, and none when none is picked", async () => {

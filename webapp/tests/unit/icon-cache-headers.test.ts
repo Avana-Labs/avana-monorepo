@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import nextConfig from "../../next.config.mjs"
-import { iconPassThroughLoader, LOCAL_ICON_VERSION } from "@/app/lib/local-asset-icons"
+import { LOCAL_ICON_VERSION, localIconSrc } from "@/app/lib/local-asset-icons"
 
 describe("token icon caching", () => {
   it("serves local icons immutable for a year", async () => {
@@ -23,9 +23,19 @@ describe("token icon caching", () => {
     expect(nextConfig.experimental?.staleTimes?.dynamic).toBe(300)
   })
 
-  it("keys icons by version, never by deployment", () => {
-    process.env.NEXT_DEPLOYMENT_ID = "dpl_test"
-    expect(iconPassThroughLoader({ src: "/asset-icons/w64/eth.webp" })).toBe(`/asset-icons/w64/eth.webp?v=${LOCAL_ICON_VERSION}`)
-    expect(iconPassThroughLoader({ src: "https://x.test/a.png" })).toBe("https://x.test/a.png")
+  it("keeps Avana's own logos and drawings in the browser, refreshed behind the page", async () => {
+    const rules = await nextConfig.headers!()
+    for (const source of ["/avana-:name.png", "/asset-rewards/:path*", "/illustrations/:path*"]) {
+      const rule = rules.find((r) => r.source === source)
+      expect(rule?.headers).toContainEqual({ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=31536000" })
+    }
+  })
+
+  // One token was up to four files: a size per slot, with the version on some only (24 Dec).
+  it("gives an icon one address, whatever form it is named in", () => {
+    const eth = `/asset-icons/w128/eth.webp?v=${LOCAL_ICON_VERSION}`
+    for (const src of ["/asset-icons/eth.png", "/asset-icons/w64/eth.webp", eth]) expect(localIconSrc(src)).toBe(eth)
+    expect(localIconSrc("https://x.test/a.png")).toBe("https://x.test/a.png")
+    expect(localIconSrc("/avana-icon-32.png")).toBe("/avana-icon-32.png")
   })
 })

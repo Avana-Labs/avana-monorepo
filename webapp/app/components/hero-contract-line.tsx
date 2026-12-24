@@ -16,6 +16,7 @@ import {
 } from "@/app/lib/detail-page/identity-tones"
 import { localizeFigureLabel } from "@/app/lib/format"
 import { cn } from "@/lib/utils"
+import { localIconSrc } from "@/app/lib/local-asset-icons"
 
 /**
  * A detail page's identity row, one line of small chips under the title, as Uniswap's pool page has
@@ -63,10 +64,10 @@ const NETWORK_NAMES: Readonly<Record<NetworkModeId, string>> = {
 /** The market's chain icon: Base and Solana markets carry their chain's mark, every other chain Ethereum's. */
 export function chainIconSrc(chainLabel: string): string {
   const chain = chainLabel.trim().toLowerCase()
-  if (chain === "base") return "/asset-icons/w64/base.webp"
-  if (chain === "solana") return "/asset-icons/w64/sol.webp"
-  if (chain === "ethereum") return "/asset-icons/w64/eth.webp"
-  return "/asset-icons/w64/network.webp"
+  if (chain === "base") return localIconSrc("/asset-icons/base.png")
+  if (chain === "solana") return localIconSrc("/asset-icons/sol.png")
+  if (chain === "ethereum") return localIconSrc("/asset-icons/eth.png")
+  return localIconSrc("/asset-icons/network.png")
 }
 
 /** The network chip's text: the page's network mode, or the market's chain with network modes off. */

@@ -8,7 +8,7 @@ import {
   type ConvexMarketSnapshot,
 } from "@/app/lib/borrow-system/market-hydration"
 import { titleIconUrl } from "@/app/lib/detail-page/title-icon"
-import { getLocalAssetIcon, sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { getLocalAssetIcon, localIconSrc } from "@/app/lib/local-asset-icons"
 import { visual as loopVisual } from "@/app/lib/loop-system/detail"
 import { SWAP_ASSETS } from "@/app/lib/swap-system/catalog"
 
@@ -25,8 +25,8 @@ const SNAPSHOTS = path.join(WEBAPP, "sandbox/app/lib/sandbox-data/snapshot")
 /** The file a title would fail to load, or null: no URL draws the token's letter, a remote URL is not ours to check. */
 function brokenIcon(url: string | null | undefined): string | null {
   if (!url || /^https:\/\//i.test(url)) return null
-  // The title asks for the sized variant of a local icon (HeroTokenAvatar: 64px).
-  for (const file of new Set([url, sizedLocalIconSrc(url, 64)])) {
+  // The title asks for the one size icons are served at.
+  for (const file of new Set([url, localIconSrc(url).split("?")[0]!])) {
     if (!existsSync(path.join(PUBLIC, decodeURIComponent(file)))) return file
   }
   return null

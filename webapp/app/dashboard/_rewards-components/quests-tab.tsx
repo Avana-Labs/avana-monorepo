@@ -1,6 +1,5 @@
 "use client"
 
-import Image from "next/image"
 import { useEffect, useState } from "react"
 import {
   ArrowRight,
@@ -28,7 +27,7 @@ import { LendAccountSection } from "./lend-account-section"
 import { BorrowAccountSection } from "./borrow-account-section"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { formatPointsValue } from "@/app/lib/format"
-import { getLocalAssetIcon } from "@/app/lib/local-asset-icons"
+import { getLocalAssetIcon, localIconSrc } from "@/app/lib/local-asset-icons"
 import {
   ROW_BUTTON_CLASS,
   SECTION_TITLE_CLASS,
@@ -66,12 +65,12 @@ const QUEST_ICON_MAP: Record<RewardsQuestIconId, typeof Wallet> = {
 /** The Avana logo: reward points are AVA. */
 function PointsIcon({ size = 20 }: { size?: number }) {
   return (
-    <Image
-      src={getLocalAssetIcon("AVA")}
+    // eslint-disable-next-line @next/next/no-img-element -- a local icon already at its size
+    <img
+      src={localIconSrc(getLocalAssetIcon("AVA"))}
       alt=""
       width={size}
       height={size}
-      sizes={`${size}px`}
       className="shrink-0 object-contain"
       style={{ width: size, height: size }}
       aria-hidden
@@ -114,13 +113,14 @@ function AvanaQuestCard({
       {/* Prize illustration sits on its own above the card — no panel, no overlap. */}
       <div className="flex justify-center pb-1">
         {quest.image ? (
-          <Image
+          // eslint-disable-next-line @next/next/no-img-element -- already at its size: the optimizer drew each one again on a first visit
+          <img
             src={quest.image}
             alt=""
-            width={192}
-            height={192}
-            sizes="96px"
-            {...(lead ? { preload: true, fetchPriority: "high" as const } : { loading: inView ? ("eager" as const) : ("lazy" as const) })}
+            width={96}
+            height={96}
+            fetchPriority={lead ? "high" : undefined}
+            loading={lead || inView ? "eager" : "lazy"}
             className={`h-24 w-24 object-contain drop-shadow-md transition duration-300 ${isClaimed ? "opacity-40 grayscale" : ""}`}
           />
         ) : (

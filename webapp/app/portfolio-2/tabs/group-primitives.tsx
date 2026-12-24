@@ -4,7 +4,7 @@ import type { ReactNode } from "react"
 import { formatHealthFactor } from "@/app/lib/data/borrow-domain"
 import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { localIconSrc } from "@/app/lib/local-asset-icons"
 import { BORROW_MARKET_OPTIONS, borrowMarketForSpoke } from "@/app/lib/markets/filters"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
@@ -117,7 +117,7 @@ export function VenueIcon({ venue, size = "md" }: { venue: string; size?: keyof 
   return (
     // eslint-disable-next-line @next/next/no-img-element -- a tiny local logo in a fixed box, as the market filters draw it
     <img
-      src={sizedLocalIconSrc(src, px)}
+      src={localIconSrc(src)}
       alt=""
       aria-hidden
       data-testid="portfolio2-venue-icon"

@@ -5,6 +5,7 @@ import { ChevronRight, LoaderCircle, X } from "lucide-react"
 import { DrawnCheck } from "@/app/components/motion/drawn-check"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
+import { localIconSrc } from "@/app/lib/local-asset-icons"
 
 /** One tool call of an answer, as the stream reports it. */
 export type AskAIToolStep = { id: string; name: string; state: "running" | "done" | "failed" }
@@ -13,8 +14,8 @@ type Source = "avana" | "aave" | "uniswap" | "web"
 
 const SOURCE: Record<Source, { label: string; icon?: string }> = {
   avana: { label: "Avana", icon: "/avana-icon-32.png" },
-  aave: { label: "Aave", icon: "/asset-icons/aave.png" },
-  uniswap: { label: "Uniswap", icon: "/asset-icons/uni.png" },
+  aave: { label: "Aave", icon: localIconSrc("/asset-icons/aave.png") },
+  uniswap: { label: "Uniswap", icon: localIconSrc("/asset-icons/uni.png") },
   web: { label: "Web" },
 }
 

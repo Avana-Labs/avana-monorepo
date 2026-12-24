@@ -67,11 +67,11 @@ describe("SwapAssetPickerDialog token icons", () => {
     renderPicker(assets)
 
     const expectedSrc: Record<string, string> = {
-      ETH: "/asset-icons/w96/eth.webp",
-      USDC: "/asset-icons/w96/usdc.webp",
-      GHO: "/asset-icons/w96/gho.webp",
-      WBTC: "/asset-icons/w96/wbtc.webp",
-      AAVE: "/asset-icons/w96/aave.webp",
+      ETH: "/asset-icons/w128/eth.webp?v=5",
+      USDC: "/asset-icons/w128/usdc.webp?v=5",
+      GHO: "/asset-icons/w128/gho.webp?v=5",
+      WBTC: "/asset-icons/w128/wbtc.webp?v=5",
+      AAVE: "/asset-icons/w128/aave.webp?v=5",
     }
 
     for (const item of assets) {

@@ -67,21 +67,21 @@ describe("identity chip colours", () => {
 
 describe("venue chips", () => {
   it.each([
-    ["Uniswap v3 Stable", "uniswap", "/asset-icons/w64/uni.webp", "Uniswap", "v3 Stable"],
-    ["Uniswap v4", "uniswap", "/asset-icons/w64/uni.webp", "Uniswap", "v4"],
-    ["Aerodrome Slipstream", "aerodrome", "/asset-icons/w64/aero.webp", "Aerodrome", "Slipstream"],
-    ["Balancer Stable", "balancer", "/asset-icons/w64/bal.webp", "Balancer", "Stable"],
-    ["Curve Stable", "curve", "/asset-icons/w64/crv.webp", "Curve", "Stable"],
-    ["Orca Whirlpools", "orca", "/asset-icons/w64/orca.webp", "Orca", "Whirlpools"],
-    ["Raydium CLMM", "raydium", "/asset-icons/w64/raydium.webp", "Raydium", "CLMM"],
-    ["Meteora DLMM", "meteora", "/asset-icons/w64/meteora.webp", "Meteora", "DLMM"],
+    ["Uniswap v3 Stable", "uniswap", "/asset-icons/w128/uni.webp?v=5", "Uniswap", "v3 Stable"],
+    ["Uniswap v4", "uniswap", "/asset-icons/w128/uni.webp?v=5", "Uniswap", "v4"],
+    ["Aerodrome Slipstream", "aerodrome", "/asset-icons/w128/aero.webp?v=5", "Aerodrome", "Slipstream"],
+    ["Balancer Stable", "balancer", "/asset-icons/w128/bal.webp?v=5", "Balancer", "Stable"],
+    ["Curve Stable", "curve", "/asset-icons/w128/crv.webp?v=5", "Curve", "Stable"],
+    ["Orca Whirlpools", "orca", "/asset-icons/w128/orca.webp?v=5", "Orca", "Whirlpools"],
+    ["Raydium CLMM", "raydium", "/asset-icons/w128/raydium.webp?v=5", "Raydium", "CLMM"],
+    ["Meteora DLMM", "meteora", "/asset-icons/w128/meteora.webp?v=5", "Meteora", "DLMM"],
     ["Avana Earn", "avana", AVANA_VENUE_LOGO_SRC, "Avana", "Earn"],
   ])("%s: the logo, its colour, then the rest of the name", (label, tone, logoSrc, lead, text) => {
     expect(venueIdentity(label)).toEqual({ tone, logoSrc, lead, text })
   })
 
   it("keeps a name its logo does not start (a lone brand, the Sandbox's Loop) whole", () => {
-    expect(venueIdentity("Orca")).toEqual({ tone: "orca", logoSrc: "/asset-icons/w64/orca.webp", lead: null, text: "Orca" })
+    expect(venueIdentity("Orca")).toEqual({ tone: "orca", logoSrc: "/asset-icons/w128/orca.webp?v=5", lead: null, text: "Orca" })
     expect(venueIdentity("Sandbox Loop")).toEqual({
       tone: "avana",
       logoSrc: AVANA_VENUE_LOGO_SRC,

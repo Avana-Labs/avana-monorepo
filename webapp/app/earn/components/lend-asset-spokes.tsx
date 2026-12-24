@@ -1,7 +1,6 @@
 "use client"
 
 import { HowItWorks } from "@/app/components/how-it-works"
-import Image from "next/image"
 import { MarketDetailLink } from "@/app/components/market-detail-link"
 import { CapacityFilled } from "@/app/components/capacity-filled"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -68,7 +67,7 @@ const isLendCategory = (value: string) => LEND_MARKET_OPTIONS.some((option) => o
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { RevealSentinel, useProgressiveReveal } from "@/app/lib/ui/use-progressive-reveal"
 import { formatCompactCurrency, localizeFigureLabel, serverCompactUsd } from "@/app/lib/currency/format"
-import { iconPassThroughLoader, sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { localIconSrc } from "@/app/lib/local-asset-icons"
 import { NAV_FORWARD } from "@/app/components/page-transition"
 import { MorphPart, morphIcon, useMorphSource } from "@/app/components/morph"
 import { chainName } from "@/app/lib/chains"
@@ -145,16 +144,16 @@ function AssetIcon({ row, eager = false }: { row: AssetRow; eager?: boolean }) {
   if (row.logoSrc) {
     return (
       <span className={cn("relative flex shrink-0 items-center justify-center bg-transparent", ASSET_ICON_CLASS)}>
-        <Image
+        {/* eslint-disable-next-line @next/next/no-img-element -- a local icon already at its size */}
+        <img
           alt={row.logoAlt ?? `${row.symbol} logo`}
-          src={sizedLocalIconSrc(row.logoSrc, ASSET_ICON_PX)}
+          src={localIconSrc(row.logoSrc)}
           width={ASSET_ICON_PX}
           height={ASSET_ICON_PX}
-          sizes={`${ASSET_ICON_PX}px`}
           className="h-full w-full object-contain"
-          loading={eager ? "eager" : "lazy"}
+          // In the same frame as its row, not one later: the file is small and shared by every place that draws the token.
+          decoding="sync"
           fetchPriority={eager ? "high" : undefined}
-          loader={iconPassThroughLoader}
         />
       </span>
     )

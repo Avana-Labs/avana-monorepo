@@ -1,10 +1,9 @@
 "use client"
 
-import Image from "next/image"
 import { useState } from "react"
 import { cn } from "@/lib/utils"
 import { getTokenIconMeta, type TokenIconMeta } from "@/app/lib/token-icons"
-import { iconPassThroughLoader, sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { localIconSrc } from "@/app/lib/local-asset-icons"
 
 import { TOKEN_ICON_TABLE_PX, type TokenIconTableSize } from "@/app/lib/token-icon-sizes"
 
@@ -61,17 +60,17 @@ export function TokenIcon({
       style={pixelSize == null ? undefined : { width: pixelSize, height: pixelSize }}
     >
       {showIcon ? (
-        <Image
-          src={sizedLocalIconSrc(meta.iconUrl as string, px)}
+        // eslint-disable-next-line @next/next/no-img-element -- a local icon already at its size: the optimizer adds a request for nothing
+        <img
+          src={localIconSrc(meta.iconUrl as string)}
           alt={meta.symbol}
           width={px}
           height={px}
-          sizes={`${px}px`}
           className="h-full w-full object-contain"
-          loading={eager ? "eager" : "lazy"}
+          // In the same frame as its row, not one later: the file is small and shared by every place that draws the token.
+          decoding="sync"
           fetchPriority={eager ? "high" : undefined}
           onError={() => setFailed(true)}
-          loader={iconPassThroughLoader}
         />
       ) : (
         fallbackLabel

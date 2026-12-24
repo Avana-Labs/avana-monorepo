@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils"
 import { SectionCardCopy } from "../ui"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { aboutTemplateText, type AboutTemplate } from "@/app/lib/detail-page/about-description"
+import { localIconSrc } from "@/app/lib/local-asset-icons"
 
 /** The token's own links, shown as chips only when its metadata has them. */
 export type AboutTokenLinks = { websiteUrl?: string | null; xUrl?: string | null }
@@ -158,11 +159,11 @@ function explorerName(href: string): string | null {
 function chainIconSrc(explorerHref: string | null, mode: string | null, address?: string | null): string {
   const host = hostOf(explorerHref)
   if (/(^|\.)solscan\.io$/.test(host) || (address && !isEvmAddress(address) && isBase58Address(address))) {
-    return "/asset-icons/w64/sol.webp"
+    return localIconSrc("/asset-icons/sol.png")
   }
-  if (/(^|\.)basescan\.org$/.test(host) || mode === "base-sepolia") return "/asset-icons/w64/base.webp"
-  if (/(^|\.)etherscan\.io$/.test(host) || mode === "ethereum-sepolia") return "/asset-icons/w64/eth.webp"
-  return "/asset-icons/w64/network.webp"
+  if (/(^|\.)basescan\.org$/.test(host) || mode === "base-sepolia") return localIconSrc("/asset-icons/base.png")
+  if (/(^|\.)etherscan\.io$/.test(host) || mode === "ethereum-sepolia") return localIconSrc("/asset-icons/eth.png")
+  return localIconSrc("/asset-icons/network.png")
 }
 
 /** Chip hover: the explorer arrow slides up-right and the copy icon pops, a small cue that the chip acts. */

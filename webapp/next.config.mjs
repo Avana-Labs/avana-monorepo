@@ -34,6 +34,10 @@ const withBundleAnalyzer = bundleAnalyzer({ enabled: process.env.ANALYZE === "1"
 export const IMMUTABLE_CACHE_HEADER = { key: "Cache-Control", value: "public, max-age=31536000, immutable" }
 export const IMMUTABLE_ICON_SOURCES = ["/asset-icons/:path*", "/stock-Icons/:path*"]
 export const SHELL_ASSET_CACHE_HEADER = { key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }
+// Avana's own logos and drawings: a week from the browser itself, then refreshed behind the page. Asked again on every
+// load (the hosting default), the header's logo came in after the page.
+export const BRAND_ASSET_CACHE_HEADER = { key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=31536000" }
+export const BRAND_ASSET_SOURCES = ["/avana-:name.png", "/asset-rewards/:path*", "/illustrations/:path*"]
 export const SHELL_ASSET_SOURCES = ["/manifest.webmanifest", "/favicon.svg"]
 
 const securityHeaders = [
@@ -152,6 +156,7 @@ const nextConfig = {
       ...IMMUTABLE_ICON_SOURCES.map((source) => ({ source, headers: [IMMUTABLE_CACHE_HEADER] })),
       // The web manifest and favicon change rarely: a day in the browser, so no page asks for them again (a 304
       // round trip on every load before).
+      ...BRAND_ASSET_SOURCES.map((source) => ({ source, headers: [BRAND_ASSET_CACHE_HEADER] })),
       ...SHELL_ASSET_SOURCES.map((source) => ({ source, headers: [SHELL_ASSET_CACHE_HEADER] })),
     ]
   },
@@ -166,8 +171,6 @@ const nextConfig = {
       { protocol: "https", hostname: "token-logos.family.co" },
       // One repository only: the whole host would resize anyone's pictures at our cost.
       { protocol: "https", hostname: "raw.githubusercontent.com", pathname: "/trustwallet/assets/**" },
-      { protocol: "https", hostname: "cdn.prod.website-files.com" },
-      { protocol: "https", hostname: "avatars.githubusercontent.com" },
     ],
   },
   // The monorepo root: webapp/ imports the Convex API and Ask AI library from services/convex.

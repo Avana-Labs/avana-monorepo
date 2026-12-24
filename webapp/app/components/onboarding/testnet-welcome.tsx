@@ -18,6 +18,7 @@ import { type GrantLine, useGrantLines } from "@/app/lib/onboarding/testnet-fund
 import { LIST_CAPTION_CLASS, LIST_TEXT_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import styles from "./onboarding-flow.module.css"
+import { localIconSrc } from "@/app/lib/local-asset-icons"
 
 /** Why entering failed, as the page states it, and whether signing in again (not Retry) is what fixes it. */
 export type SetupFailure = { reason: string; signIn: boolean }
@@ -125,7 +126,7 @@ function Headline({ title, line, center = false }: { title: string; line?: strin
 function TokenImage({ symbol, className }: { symbol: string; className?: string }) {
   return (
     <img
-      src={`/asset-icons/w64/${symbol}.webp`}
+      src={localIconSrc(`/asset-icons/${symbol}.png`)}
       alt=""
       width={24}
       height={24}

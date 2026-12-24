@@ -6,7 +6,7 @@ import { SlidersHorizontal } from "lucide-react"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { localIconSrc } from "@/app/lib/local-asset-icons"
 import { MENU_DIVIDER, MENU_ROW_TEXT } from "@/app/lib/ui/menu-surface"
 import { RAIL_FADE_CLASS, useRailFade } from "@/app/lib/ui/use-rail-fade"
 import { TokenIcon } from "@/app/components/token-icon"
@@ -67,7 +67,7 @@ function OptionIcon({ option, size }: { option: FilterOption; size: number }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element -- tiny local icons, no layout shift at a fixed box
     <img
-      src={sizedLocalIconSrc(option.iconSrc, size)}
+      src={localIconSrc(option.iconSrc)}
       alt=""
       aria-hidden="true"
       width={size}

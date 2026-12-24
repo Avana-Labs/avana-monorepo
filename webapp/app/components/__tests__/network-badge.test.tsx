@@ -11,7 +11,7 @@ describe("NetworkBadge", () => {
     const { container } = render(<NetworkBadge label="Local" />)
 
     expect(screen.getByText("Local")).toBeInTheDocument()
-    expect(container.querySelector("img")).toHaveAttribute("src", "/asset-icons/w64/network.webp")
+    expect(container.querySelector("img")).toHaveAttribute("src", "/asset-icons/w128/network.webp?v=5")
     // The network icon plus three sparkles.
     expect(container.querySelectorAll('[aria-hidden="true"]')).toHaveLength(4)
   })

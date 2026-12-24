@@ -49,7 +49,7 @@ describe("network switch tabs", () => {
     expect(SWITCH_CHAIN_MODE).toBe("ethereum-sepolia")
     expect(availableNetworkModes().map((mode) => mode.id)).toContain(SWITCH_CHAIN_MODE)
     expect(networkSwitchTabs().map((tab) => tab.label)).toEqual(["Sandbox", "Sepolia"])
-    expect(networkSwitchTabs().map((tab) => tab.icon)).toEqual(["/avana-icon-32.png", "/asset-icons/eth.png"])
+    expect(networkSwitchTabs().map((tab) => tab.icon)).toEqual(["/avana-icon-32.png", "/asset-icons/w128/eth.webp?v=5"])
   })
 
   it("are Sandbox and Sepolia in the Sepolia build and in a hosted one, neither listing Anvil", () => {

@@ -21,6 +21,7 @@ import type { LpGreeting } from "@/app/lib/onboarding/last-lp-line"
 import { cn } from "@/lib/utils"
 import { ONBOARDING_CARD_BOX_CLASS, ONBOARDING_PRIMARY_CLASS, ONBOARDING_SECONDARY_CLASS } from "./testnet-welcome"
 import styles from "./onboarding-flow.module.css"
+import { localIconSrc } from "@/app/lib/local-asset-icons"
 
 /**
  * The two questions of the first onboarding (removed on 2 Dec 2026, back on 21 Dec 2026 for the wait while a wallet's
@@ -241,7 +242,7 @@ export function PersonalizeStep({
 function DexLogo({ icon }: { icon: string }) {
   return (
     <img
-      src={`/asset-icons/w64/${icon}.webp`}
+      src={localIconSrc(`/asset-icons/${icon}.png`)}
       alt=""
       width={22}
       height={22}

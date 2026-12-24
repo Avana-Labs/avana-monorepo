@@ -23,6 +23,8 @@ import { ONBOARDED_COOKIE } from "./components/onboarding/onboarded-cookie"
 import { CurrencyDisplayBoundary } from "./components/currency-display-boundary"
 import { AccountPanelDataHost } from "./components/account-panel-data-host"
 import { ProductRuntimeProviders } from "./components/product-runtime-providers"
+import { IconWarmup } from "@/app/components/icon-warmup"
+import { PageWarmup } from "@/app/components/page-warmup"
 import { ReferralCapture } from "./components/referral-capture"
 import { SITE_URL } from "./lib/site-url"
 import { SchemaMarkup, buildOrganizationSchema, buildWebSiteSchema } from "./components/seo/schema"
@@ -175,6 +177,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body className="min-h-screen bg-background">
         <ReferralCapture />
+        <IconWarmup />
+        <PageWarmup />
         {/* The nonce for a client component's own inline script (ask-ai-skeleton's greeting). */}
         <CspNonceProvider nonce={nonce}>
         <NetworkModeProvider mode={networkMode}>

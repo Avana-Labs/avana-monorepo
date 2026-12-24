@@ -4,6 +4,7 @@
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import { HEADER_ICON_BUTTON_CLASS } from "./chrome-styles"
+import { localIconSrc } from "@/app/lib/local-asset-icons"
 
 /**
  * The header's panel triggers, with no menu code: the header renders these on first paint, and the Radix menu that
@@ -33,8 +34,8 @@ export const IconTrigger = forwardRef<HTMLButtonElement, TriggerProps & { label:
 export function networkIconSrc(code: string): string {
   const key = code.toLowerCase()
   if (key === "sandbox") return "/avana-icon-32.png"
-  if (key.includes("base")) return "/asset-icons/base.png"
-  return "/asset-icons/eth.png"
+  if (key.includes("base")) return localIconSrc("/asset-icons/base.png")
+  return localIconSrc("/asset-icons/eth.png")
 }
 
 export function NetworkIcon({ code }: { code: string }) {

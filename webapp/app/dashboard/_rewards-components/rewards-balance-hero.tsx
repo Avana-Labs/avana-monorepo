@@ -1,7 +1,6 @@
 "use client"
 
 import type { ReactNode } from "react"
-import Image from "next/image"
 import Link from "next/link"
 import { CircleDollarSign } from "@/app/components/icons"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
@@ -10,7 +9,7 @@ import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-si
 import { HERO_FIGURE_CLASS, HERO_LABEL_CLASS, STAT_CARD_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { formatPointsValue } from "@/app/lib/format"
-import { getLocalAssetIcon } from "@/app/lib/local-asset-icons"
+import { getLocalAssetIcon, localIconSrc } from "@/app/lib/local-asset-icons"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { DashboardQuickActions, type DashboardQuickActionsTab } from "@/app/dashboard/dashboard-quick-actions"
@@ -42,14 +41,13 @@ const FEE_CARD_LABEL_CLASS: Record<FeeCardSize, string> = {
 /** The Avana logo: reward points are AVA. */
 function PointsIcon() {
   return (
-    <Image
-      src={getLocalAssetIcon("AVA")}
+    // eslint-disable-next-line @next/next/no-img-element -- a local icon already at its size
+    <img
+      src={localIconSrc(getLocalAssetIcon("AVA"))}
       alt=""
       width={32}
       height={32}
-      sizes="32px"
       className="h-8 w-8 shrink-0 object-contain"
-      priority
       aria-hidden
     />
   )

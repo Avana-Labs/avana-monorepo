@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react"
 import { GlobeOutline, XLogo } from "@/app/components/icons"
 import type { LearnLink } from "@/app/lib/detail-page/learn-links"
 import { cn } from "@/lib/utils"
-import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { localIconSrc } from "@/app/lib/local-asset-icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { MorphPart } from "@/app/components/morph"
 
@@ -179,11 +179,12 @@ export function HeroTokenAvatar({
       {showIcon && iconUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={sizedLocalIconSrc(iconUrl, 64)}
+          src={localIconSrc(iconUrl)}
           alt=""
           className={cn(HERO_AVATAR_SIZE_CLASS, "object-contain")}
           width={48}
           height={48}
+          decoding="sync"
           fetchPriority="high"
           onError={() => setFailedUrl(iconUrl)}
         />
@@ -204,7 +205,7 @@ function LearnLinkIcon({ link }: { link: LearnLink }) {
     return (
       // eslint-disable-next-line @next/next/no-img-element -- a site's small local logo at a fixed box
       <img
-        src={sizedLocalIconSrc(link.logoSrc, 18)}
+        src={localIconSrc(link.logoSrc)}
         alt=""
         width={18}
         height={18}

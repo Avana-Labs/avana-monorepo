@@ -7,7 +7,7 @@ import { LoaderCircle } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { PhonePinnedButtonContext } from "@/app/components/action-page/phone-pinned-button"
 import { primaryCtaClass, SECONDARY_CTA_CLASS } from "@/app/components/action-page/action-cta"
-import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { localIconSrc } from "@/app/lib/local-asset-icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { mainButtonLook, MAIN_BUTTON_LABELS, type MainButtonState } from "@/app/lib/action-system/main-button"
 import type { GasRefillPhase } from "@/app/lib/onboarding/gas-refill"
@@ -29,7 +29,7 @@ function StepIcon({ src }: { src?: string }) {
   return (
     <span aria-hidden className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-white">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={sizedLocalIconSrc(src, 20)} alt="" width={18} height={18} className="size-[18px] object-contain" />
+      <img src={localIconSrc(src)} alt="" width={18} height={18} className="size-[18px] object-contain" />
     </span>
   )
 }
