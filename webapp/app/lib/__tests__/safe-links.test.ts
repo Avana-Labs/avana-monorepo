@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { resolveActionCloseHref } from "@/app/lib/action-system/contracts"
-import { isSafeExternalUrl, openExternal, safeInternalHref } from "@/app/lib/safe-links"
+import { isSafeExternalUrl, openExternal, opensAction, safeInternalHref } from "@/app/lib/safe-links"
 
 const OPEN_REDIRECTS = [
   "//evil.example",
@@ -77,5 +77,14 @@ describe("openExternal", () => {
     openExternal("javascript:alert(1)")
     openExternal("http://evil.example")
     expect(open).not.toHaveBeenCalled()
+  })
+})
+
+describe("opensAction", () => {
+  it.each(["/actions/borrow?market=x", "/swap?from=ETH", "/umbrella?amount=5", "/umbrella/?amount=5"])("%s opens from inside the app only", (path) => {
+    expect(opensAction(path)).toBe(true)
+  })
+  it.each(["/umbrella", "/swap", "/borrow", "/umbrella?tab=history"])("%s is a page like any other", (path) => {
+    expect(opensAction(path)).toBe(false)
   })
 })

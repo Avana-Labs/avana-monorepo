@@ -41,14 +41,14 @@ export function safeInternalHref(value: string | null | undefined): string | nul
 }
 
 /**
- * Whether a path of this app opens an action, or a swap with its tokens chosen. Those open only from inside the app
+ * Whether a path of this app opens an action, a swap with its tokens chosen, or a stake with its amount filled in. Those open only from inside the app
  * (lib/opened-from-app.ts), so a `return` in an outside link must not name one: Close would open it from inside.
  */
 export function opensAction(href: string): boolean {
   try {
     const url = new URL(href, INTERNAL_BASE)
     const path = decodeURIComponent(url.pathname)
-    return /^\/+actions(?:\/|$)/i.test(path) || (/^\/+swap\/*$/i.test(path) && url.search !== "")
+    return /^\/+actions(?:\/|$)/i.test(path) || (/^\/+swap\/*$/i.test(path) && url.search !== "") || (/^\/+umbrella\/*$/i.test(path) && url.searchParams.has("amount"))
   } catch {
     return true
   }
