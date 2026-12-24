@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo } from "react"
+import { useEffect, useMemo } from "react"
 import { useQuery } from "convex/react"
 import { makeFunctionReference } from "convex/server"
 import { lendRatesOf, type LendRate, type OwnDeposit } from "@/app/lib/lend-system/own-deposits"
@@ -47,4 +47,21 @@ const NO_RATES: ReadonlyMap<string, LendRate> = new Map()
 export function useSandboxLendRates(sandbox: boolean): ReadonlyMap<string, LendRate> {
   const rows = useQuery(marketSnapshotsRef, sandbox ? {} : "skip") as readonly SnapshotRow[] | null | undefined
   return useMemo(() => (sandbox && rows ? lendRatesOf(rows) : NO_RATES), [rows, sandbox])
+}
+
+export type SandboxLendFigures = { own: readonly OwnDeposit[]; rates: ReadonlyMap<string, LendRate> }
+
+/** Nothing read yet, and always outside Sandbox. */
+export const NO_SANDBOX_LEND_FIGURES: SandboxLendFigures = { own: NONE, rates: NO_RATES }
+
+/**
+ * Reads the Sandbox's own Earn deposits and rates and hands them up. Mount it only in Sandbox: the queries need a
+ * Convex client, and a chain's guest pages have none (24 Dec: Sepolia's Earn list crashed with "Could not find Convex
+ * client" when the page called these hooks itself, even skipped).
+ */
+export function SandboxLendFiguresReader({ onChange }: { onChange: (figures: SandboxLendFigures) => void }): null {
+  const own = useSandboxOwnDeposits(true)
+  const rates = useSandboxLendRates(true)
+  useEffect(() => onChange({ own, rates }), [onChange, own, rates])
+  return null
 }
