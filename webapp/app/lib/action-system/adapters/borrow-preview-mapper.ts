@@ -78,6 +78,21 @@ function borrowingPowerUsd(preview: TransactionPreview, side: "before" | "after"
   return fixedToNumber(snapshot.availableBorrowCapacityUsd6, 6)
 }
 
+/**
+ * "Borrowing power" as every form and list names it: the safe maximum (`borrowLimits`, a health factor of 1.10 within
+ * the collateral factor's capacity), the Borrow form's Max and the Borrow list's "Available" (`availableToBorrowUsd`).
+ * Remove read the full capacity under the same name: $2,745.45 beside the Borrow page's 2,454.72 (XM2).
+ */
+function safeBorrowingPowerUsd(preview: TransactionPreview, side: "before" | "after") {
+  const snapshot = side === "before" ? preview.before : preview.after
+  return borrowLimits({
+    liquidationValueUsd: liquidationValueUsd(snapshot),
+    debtUsd: fixedToNumber(snapshot.totalBorrowedUsd6, 6),
+    borrowPowerUsd: borrowingPowerUsd(preview, side),
+    liquidityUsd: null,
+  }).safeUsd
+}
+
 /** A fee charged in the action's own token, on its dollar value: what the router takes of it. */
 function feeInToken(action: string, amountUsd: number, symbol: string, priceUsd: number | null): TokenFigure {
   const usd = frontendFeeUsd(action, amountUsd)
@@ -587,9 +602,9 @@ export function mapBorrowRemovePreviewToActionUi(
         {
           id: "borrowing-power",
           label: "Borrowing power",
-          value: formatActionUsdBeforeAfter(borrowingPowerUsd(preview, "before"), borrowingPowerUsd(preview, "after")),
-          before: formatActionUsd(borrowingPowerUsd(preview, "before")),
-          after: formatActionUsd(borrowingPowerUsd(preview, "after")),
+          value: formatActionUsdBeforeAfter(safeBorrowingPowerUsd(preview, "before"), safeBorrowingPowerUsd(preview, "after")),
+          before: formatActionUsd(safeBorrowingPowerUsd(preview, "before")),
+          after: formatActionUsd(safeBorrowingPowerUsd(preview, "after")),
         },
       ]),
       {
