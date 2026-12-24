@@ -20,7 +20,10 @@ vi.mock("next/dynamic", () => ({
 }))
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (value: string) => value }) }))
 vi.mock("@/app/lib/currency/use-currency", () => ({
-  useCurrency: () => ({ exact: (value: number) => `$${value.toFixed(2)}` }),
+  useCurrency: () => ({
+    exact: (value: number) => `$${value.toFixed(2)}`,
+    price: (value: number) => `$${value.toFixed(2)}`,
+  }),
 }))
 // The wallet and processing stages are paced for the eye; the test sends at once.
 vi.mock("@/app/lib/action-system/action-submit-runtime", () => ({

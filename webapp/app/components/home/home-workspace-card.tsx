@@ -3,7 +3,6 @@
 import { type ReactNode } from "react"
 import type { HomeMode } from "@/app/lib/home-view-model"
 import { ActionWorkspaceTabs } from "@/app/components/action-page/action-workspace-tabs"
-import { NetworkBadge } from "@/app/components/network-badge"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 
 export const HOME_MODE_ITEMS: Array<{ value: HomeMode; label: string }> = [
@@ -38,11 +37,6 @@ export function HomeWorkspaceCard({
             withIcons
             revealLabels
           />
-          {/* On the tab row at every width; the tabs take what is left (SM-1: it must not cover the fifth tab).
-              On a phone it drops its icon so the five tabs and the badge fit with a clear gap. */}
-          <div className="shrink-0">
-            <NetworkBadge size="compact" iconOnPhone={false} />
-          </div>
         </div>
 
         <div className="mt-3 flex flex-col gap-2">{children}</div>

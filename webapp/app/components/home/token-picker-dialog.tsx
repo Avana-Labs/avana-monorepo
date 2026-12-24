@@ -1,16 +1,17 @@
 "use client"
 
-import { Check, Wallet, X } from "@/app/components/icons"
+import { Wallet, X } from "@/app/components/icons"
 import type { HomeBorrowToken } from "@/app/lib/home-view-model"
 import { TokenBubble } from "@/app/components/home-workspace-primitives"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { usePickerPrices } from "@/app/components/home/picker-price"
 
-// The same box as the swap token picker (swap-asset-picker-dialog.tsx): 380 px, as tall as its rows up to the cap.
+// The same box as the swap token picker (swap-asset-picker-dialog.tsx): 420 px, as tall as its rows up to the cap.
 const PICKER_CONTENT_CLASS =
-  "flex max-h-[min(700px,calc(100dvh-64px))] w-[calc(100vw-24px)] max-w-[380px] flex-col gap-0 overflow-hidden rounded-radius-xl border-border bg-background p-0 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:rounded-radius-xl"
+  "flex max-h-[min(700px,calc(100dvh-64px))] w-[calc(100vw-24px)] max-w-[420px] flex-col gap-0 overflow-hidden rounded-radius-xl border-border bg-background p-0 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:rounded-radius-xl"
 
 export function TokenPickerDialog({
   open,
@@ -26,6 +27,7 @@ export function TokenPickerDialog({
   tokens?: HomeBorrowToken[]
 }) {
   const { t } = useTranslation()
+  const pickerPrice = usePickerPrices(open, tokens.map((token) => token.symbol))
   // Josue (21 Dec): no search, as on the Swap picker; the list is a few tokens.
   const emptyLabel = t(STATUS_LINES.nothingToBorrow)
 
@@ -66,7 +68,7 @@ export function TokenPickerDialog({
               >
                 <TokenBubble visual={token.visual} />
                 <div className="flex min-w-0 flex-1 flex-col">
-                  <span className="whitespace-nowrap text-[15px] font-normal leading-6 text-foreground">{token.name}</span>
+                  <span className="truncate text-[15px] font-normal leading-6 text-foreground">{token.name}</span>
                   <span className="whitespace-nowrap text-[13px] leading-5 text-muted-foreground">{token.symbol}</span>
                 </div>
                 {token.balanceLabel ? (
@@ -76,9 +78,9 @@ export function TokenPickerDialog({
                     ) : null}
                     <span className="block font-data text-[13px] leading-5 text-muted-foreground">{token.balanceLabel}</span>
                   </span>
-                ) : isSelected ? (
-                  <Check className="h-3.5 w-3.5 text-foreground" />
-                ) : null}
+                ) : (
+                  pickerPrice(token.symbol)
+                )}
               </button>
             )
           })}

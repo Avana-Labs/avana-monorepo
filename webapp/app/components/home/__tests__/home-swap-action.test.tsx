@@ -52,7 +52,10 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({
   useTranslation: () => ({ t: (value: string) => value }),
 }))
 vi.mock("@/app/lib/currency/use-currency", () => ({
-  useCurrency: () => ({ exact: (value: number) => `$${value.toFixed(2)}` }),
+  useCurrency: () => ({
+    exact: (value: number) => `$${value.toFixed(2)}`,
+    price: (value: number) => `$${value.toFixed(2)}`,
+  }),
 }))
 afterEach(() => cleanup())
 

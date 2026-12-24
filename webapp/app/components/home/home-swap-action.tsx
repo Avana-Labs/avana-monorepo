@@ -1,6 +1,7 @@
 "use client"
 
 import { cn } from "@/lib/utils"
+import { useKeptDraft } from "@/app/lib/action-system/use-kept-draft"
 import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import type { ReactNode } from "react"
 
@@ -32,6 +33,7 @@ import { ACTION_INSET_CLASS } from "@/app/components/action-page/action-surface-
 import { shownPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
 import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
 import { useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
+import { feeUsdLabel } from "@/app/lib/action-system/wallet-flow"
 import {
   HIGH_PRICE_IMPACT_PCT,
   impactPctLabel,
@@ -96,13 +98,13 @@ export function HomeSwapAction() {
   const swappableAssets = SWAP_ASSETS.filter((asset) => asset.isSwapEnabled && !asset.isLpToken)
   // Sell starts on ETH as a neutral base (guests see a 0 amount; connected wallets see their
   // ETH balance). Buy still starts empty so the user picks the destination.
-  const [outputAssetId, setOutputAssetId] = useState("")
-  const [pickedInputAssetId, setInputAssetId] = useState(DEFAULT_SELL_ASSET_ID)
+  const [outputAssetId, setOutputAssetId] = useKeptDraft("home-swap:buy", "")
+  const [pickedInputAssetId, setInputAssetId] = useKeptDraft("home-swap:sell", DEFAULT_SELL_ASSET_ID)
   // Josue: no ETH on Sepolia, on either side (test WETH cannot unwrap, so a buy reads "Pair unavailable"); Sandbox keeps ETH.
   const noEthSells = useNetworkMode() === "ethereum-sepolia"
   const sellableAssets = !noEthSells ? swappableAssets : swappableAssets.filter((asset) => !asset.isNative)
   const inputAssetId = noEthSells && SWAP_ASSETS.find((a) => a.id === pickedInputAssetId)?.isNative ? (outputAssetId === "usdc" ? "usdt" : "usdc") : pickedInputAssetId
-  const [amount, setAmount] = useState("")
+  const [amount, setAmount] = useKeptDraft("home-swap:amount", "")
   // Max slippage comes from Settings in the header: the value set there, or Auto.
   const appSettings = useAppSettings()
   const slippageBps = effectiveSlippageBps(appSettings)
@@ -297,7 +299,7 @@ export function HomeSwapAction() {
           priority: "detail",
         },
       ],
-      platformFeeLabel: exact(quote.feeAmount * inputPriceUsd),
+      platformFeeLabel: feeUsdLabel(quote.feeAmount * inputPriceUsd),
       networkCostLabel: (() => {
         // A quote that states no cost (Uniswap on Sepolia) shows the chain's gas for a swap, as every action does (B1e).
         const stated = swapNetworkCostLabel(quote, inputPriceUsd, exact)
@@ -672,7 +674,7 @@ export function HomeSwapAction() {
             <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
               <ActionCostLine
                 conversion={fallbackConversion}
-                fee={quote ? exact(quote.feeAmount * inputPriceUsd) : null}
+                fee={quote ? feeUsdLabel(quote.feeAmount * inputPriceUsd) : null}
                 cost={gasCostLabel}
               />
             </div>

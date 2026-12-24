@@ -23,6 +23,17 @@ type ActionSelectItem = {
   pairSymbols?: [string, string]
 }
 
+/** One line under the name, never two: a long pool type is cut ("Aerodrome Basic Vola… · 0.30%"), its fee tier is not. */
+function SublabelLine({ text }: { text: string }) {
+  const cut = text.lastIndexOf(" · ")
+  return (
+    <div className="flex min-w-0 text-[13px] text-muted-foreground" title={text}>
+      <span className="truncate">{cut < 0 ? text : text.slice(0, cut)}</span>
+      {cut < 0 ? null : <span className="shrink-0 whitespace-pre">{text.slice(cut)}</span>}
+    </div>
+  )
+}
+
 export function ActionSelectStage({
   items,
   onSelect,
@@ -145,8 +156,8 @@ export function ActionSelectStage({
                   <ActionTokenIcon symbol={item.symbol} />
                 )}
                 <div className="min-w-0">
-                  <div className="text-[15px] font-normal leading-6">{item.name}</div>
-                  <div className="text-[13px] text-muted-foreground">{item.sublabel ?? item.symbol}</div>
+                  <div className="truncate text-[15px] font-normal leading-6">{item.name}</div>
+                  <SublabelLine text={item.sublabel ?? item.symbol} />
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-2.5">

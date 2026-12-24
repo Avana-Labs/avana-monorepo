@@ -1,6 +1,7 @@
 "use client"
 
 import { cn } from "@/lib/utils"
+import { useKeptDraft } from "@/app/lib/action-system/use-kept-draft"
 import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import type { ReactNode } from "react"
 
@@ -25,6 +26,7 @@ import { PercentChips, QuickPickIcons, fractionAmount } from "@/app/components/a
 import { quickPickAssets } from "@/app/lib/swap-system/quick-picks"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
 import { useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
+import { feeUsdLabel } from "@/app/lib/action-system/wallet-flow"
 import {
   NATIVE_GAS_RESERVE_ETH,
   SWAP_ASSETS,
@@ -128,8 +130,8 @@ export function SwapPageClient({
   const [initial] = useState(() => initialAssets(initialFrom, initialTo))
   // The Sell token the user picked (or the page named). Until then Sell follows `defaultSellAssetId`, which never
   // repeats the Buy token and settles on the wallet's tokens once its balances load.
-  const [pickedInputAssetId, setPickedInputAssetId] = useState<string | null>(initial.from)
-  const [outputAssetId, setOutputAssetId] = useState(initial.to)
+  const [pickedInputAssetId, setPickedInputAssetId] = useKeptDraft<string | null>(`swap:${initialFrom ?? ""}:${initialTo ?? ""}:sell`, initial.from)
+  const [outputAssetId, setOutputAssetId] = useKeptDraft(`swap:${initialFrom ?? ""}:${initialTo ?? ""}:buy`, initial.to)
   const defaultInputAssetId = useMemo(
     () =>
       outputAssetId
@@ -147,7 +149,7 @@ export function SwapPageClient({
   const chosenInputAssetId = pickedInputAssetId ?? defaultInputAssetId
   const inputAssetId = noEthSells && SWAP_ASSETS.find((a) => a.id === chosenInputAssetId)?.isNative ? (outputAssetId === "usdc" ? "usdt" : "usdc") : chosenInputAssetId
   // The field starts empty (its placeholder reads 0): only the user's typing or a Balance click fills it.
-  const [amount, setAmount] = useState(() => (initialAmount && /^\d*\.?\d+$/.test(initialAmount) ? initialAmount : ""))
+  const [amount, setAmount] = useKeptDraft(`swap:${initialFrom ?? ""}:${initialTo ?? ""}:amount`, () => (initialAmount && /^\d*\.?\d+$/.test(initialAmount) ? initialAmount : ""))
   // Once the user acts on the form, the Sell token stays what they see, even if the wallet's balances move.
   const keepSellAsset = () => setPickedInputAssetId((current) => current ?? inputAssetId)
   // Max slippage comes from Settings in the header only (Josue, 2 Dec 2026: no gear in the form): the value set there,
@@ -311,7 +313,7 @@ export function SwapPageClient({
           priority: "detail",
         },
       ],
-      platformFeeLabel: exact(quote.feeAmount * inputPriceUsd),
+      platformFeeLabel: feeUsdLabel(quote.feeAmount * inputPriceUsd),
       networkCostLabel: (() => {
         // A quote that states no cost (Uniswap on Sepolia) shows the chain's gas for a swap, as every action does (B1e).
         const stated = swapNetworkCostLabel(quote, inputPriceUsd, exact)
@@ -721,7 +723,7 @@ export function SwapPageClient({
             <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
               <ActionCostLine
                 conversion={fallbackConversion}
-                fee={quote ? exact(quote.feeAmount * inputPriceUsd) : null}
+                fee={quote ? feeUsdLabel(quote.feeAmount * inputPriceUsd) : null}
                 cost={gasCostLabel}
               />
             </div>

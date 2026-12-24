@@ -70,7 +70,7 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     expect(within(list).getByText("5.22%")).toBeInTheDocument()
   })
 
-  // V27: icon, name over its caption, the trend in the middle, then the APY in brand cyan over its change.
+  // V27: icon, name over its caption, the trend in the middle, then the APY in black (24 Dec) over its change.
   it("gives every row its icon, its trend and its APY over the change, green up and red down", () => {
     state.result = {
       markets: [
@@ -83,7 +83,7 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     const [up, down] = within(screen.getByTestId("hot-markets")).getAllByRole("link")
     // The token icon: its logo, or the letter avatar of a token without one.
     expect(within(up!).queryByAltText("USDC") ?? within(up!).queryByText("U")).not.toBeNull()
-    expect(up!.querySelector("[data-hot-market-apy]")?.className).toContain("text-brand")
+    expect(up!.querySelector("[data-hot-market-apy]")?.className).toContain("text-foreground")
     const rise = up!.querySelector("[data-hot-market-change]")!
     expect(rise.textContent).toBe("\u25B2 0.11%")
     expect(rise.className).toContain("text-success")
