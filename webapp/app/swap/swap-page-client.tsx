@@ -504,6 +504,11 @@ export function SwapPageClient({
     inputAsset && outputAsset && quoteAmount !== null && quoteAmount > 0 && steadyOutput !== null && steadyOutput > 0
       ? `1 ${inputAsset.symbol} = ${formatAmount(steadyOutput / quoteAmount)} ${outputAsset.symbol}`
       : null
+  // Never "Insufficient WBTC" while the balance is still being read (#47): the button waits for it.
+  const restriction =
+    swap.balancesLoaded && !validation.valid && inputAsset && validation.reason && validation.reason !== "invalid_amount"
+      ? swapRestrictionLabel(validation.reason, inputAsset, t, formatAmount, NATIVE_GAS_RESERVE_ETH)
+      : null
   // The form's only text is its main button (`swapButtonState`, shared with the home Swap card).
   const buttonState = swapButtonState({
     access: accessLabel ? { label: accessLabel, href: TRANSACT_ACCESS_HREF, onClick: accessCta.onClick } : null,
@@ -515,11 +520,7 @@ export function SwapPageClient({
     onSelectToken: () => setPickerSide(outputAsset ? "input" : "output"),
     hasBalance: Boolean(inputBalance),
     amountMissing: quoteAmount === null,
-    restriction:
-      // Never "Insufficient WBTC" while the balance is still being read (#47): the button waits for it.
-      swap.balancesLoaded && !validation.valid && inputAsset && validation.reason && validation.reason !== "invalid_amount"
-        ? swapRestrictionLabel(validation.reason, inputAsset, t, formatAmount, NATIVE_GAS_RESERVE_ETH)
-        : null,
+    restriction,
     quoteState,
     quoteReady: Boolean(quote && previewUi),
     priceImpactPct: quote ? priceImpactPct : 0,
@@ -685,7 +686,8 @@ export function SwapPageClient({
             <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
               <ActionCostLine
                 conversion={fallbackConversion}
-                fee={quote ? exact(quote.feeAmount * inputPriceUsd) : null}
+                // An amount the button refuses ("Insufficient ETH") charges nothing: no fee, as Earn (QA, 23 Dec).
+                fee={quote && !restriction ? exact(quote.feeAmount * inputPriceUsd) : null}
                 cost={gasCostLabel}
               />
             </div>
