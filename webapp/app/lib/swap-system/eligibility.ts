@@ -62,6 +62,15 @@ export function getMaxSwapInputText(balance: UserAssetBalance, context: SwapCont
   return left > 0n ? formatUnits(left, asset.decimals) : "0"
 }
 
+/**
+ * The amount a Sandbox swap sells for the Sell field's text. Max fills the field at the token's shown decimals, cut
+ * down, so 23,543.4999 GHO sold 23,543.49 and left a dust balance of 0.01: a field that holds Max sells the whole of it.
+ */
+export function sandboxSoldText(amountText: string, balance: UserAssetBalance, context: SwapContext, decimals: number): string {
+  const maxText = getMaxSwapInputText(balance, context)
+  return Number(maxText) > 0 && amountText.trim() === maxFillAmount(maxText, decimals) ? maxText : amountText
+}
+
 export function getMaxSwapInputAmount(balance: UserAssetBalance, context: SwapContext) {
   const eligibility = getSwapEligibility(balance, context)
   if (!eligibility.eligible) return 0

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { maxFillAmount } from "@/app/lib/action-system/amount-input"
+import { formatQuoteAmount } from "@/app/lib/format"
+import { sandboxSoldText } from "@/app/lib/swap-system/eligibility"
 import {
   NATIVE_GAS_RESERVE_ETH,
   getMaxSwapInputAmount,
@@ -172,5 +174,24 @@ describe("the amount to quote", () => {
 
   it("is null for nothing, zero or text that is not a number", () => {
     for (const text of ["", "0", "0.0", ".", "1.", "-1", "1e3", "abc"]) expect(swapQuoteAmount(text)).toBeNull()
+  })
+})
+
+describe("what a Sandbox swap sells", () => {
+  const gho = balance({ assetId: "gho", amount: 23_543.4999876 })
+
+  it("is the exact balance when the field holds Max, though the field shows it short", () => {
+    const shown = maxFillAmount(getMaxSwapInputText(gho, context), 2)
+    expect(shown).toBe("23543.49")
+    const sold = sandboxSoldText(shown, gho, context, 2)
+    const validation = validateSwapInputAmount({ amountText: sold, balance: gho, context })
+    expect(validation).toMatchObject({ valid: true, amount: gho.amount })
+    expect(`${formatQuoteAmount(gho.amount)} GHO`).toBe("23,543.50 GHO")
+  })
+
+  it("is the typed amount otherwise", () => {
+    expect(sandboxSoldText("100", gho, context, 2)).toBe("100")
+    expect(sandboxSoldText("", gho, context, 2)).toBe("")
+    expect(sandboxSoldText("0", balance({ assetId: "gho", amount: 0 }), context, 2)).toBe("0")
   })
 })

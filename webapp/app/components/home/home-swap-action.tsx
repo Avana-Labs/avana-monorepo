@@ -26,7 +26,7 @@ import { PillChevron, assetPillClass } from "@/app/components/action-page/asset-
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { NATIVE_GAS_RESERVE_ETH, SWAP_ASSETS, SWAP_CHAIN_ID } from "@/app/lib/swap-system/catalog"
-import { getMaxSwapInputText, swapQuoteAmount, validateSwapInputAmount } from "@/app/lib/swap-system/eligibility"
+import { getMaxSwapInputText, sandboxSoldText, swapQuoteAmount, validateSwapInputAmount } from "@/app/lib/swap-system/eligibility"
 import { swapQuoteKey, type SwapQuote } from "@/app/lib/swap-system/quote-types"
 import { useSteadySwapDisplay } from "@/app/lib/swap-system/use-steady-swap-display"
 import { ACTION_INSET_CLASS } from "@/app/components/action-page/action-surface-tokens"
@@ -45,7 +45,7 @@ import {
   type SwapQuoteState,
 } from "@/app/lib/swap-system/swap-labels"
 import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
-import { formatTokenAmount, fixedDigits } from "@/app/lib/format"
+import { formatQuoteAmount, formatTokenAmount, fixedDigits } from "@/app/lib/format"
 import { usePreloadActionStages } from "@/app/lib/action-system/preload-action-stages"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { reportActionFailure, reportWalletCancelled } from "@/app/lib/routers/wallet-steps"
@@ -101,7 +101,8 @@ export function HomeSwapAction() {
   const [outputAssetId, setOutputAssetId] = useKeptDraft("home-swap:buy", "")
   const [pickedInputAssetId, setInputAssetId] = useKeptDraft("home-swap:sell", DEFAULT_SELL_ASSET_ID)
   // Josue: no ETH on Sepolia, on either side (test WETH cannot unwrap, so a buy reads "Pair unavailable"); Sandbox keeps ETH.
-  const noEthSells = useNetworkMode() === "ethereum-sepolia"
+  const networkMode = useNetworkMode()
+  const noEthSells = networkMode === "ethereum-sepolia"
   const sellableAssets = !noEthSells ? swappableAssets : swappableAssets.filter((asset) => !asset.isNative)
   const inputAssetId = noEthSells && SWAP_ASSETS.find((a) => a.id === pickedInputAssetId)?.isNative ? (outputAssetId === "usdc" ? "usdt" : "usdc") : pickedInputAssetId
   const [amount, setAmount] = useKeptDraft("home-swap:amount", "")
@@ -143,20 +144,30 @@ export function HomeSwapAction() {
   // The gas comes in en-US digits ("~ $0.24"); it takes the viewer's, as the fee beside it does ("$0,00 · ~ $0,24").
   const gasCostLabelEn = useNetworkCostLabel("swap")
   const gasCostLabel = gasCostLabelEn ? localizeFigureLabel(gasCostLabelEn) : gasCostLabelEn
+  // What the swap sells: the typed amount, or in the Sandbox the exact balance when the field holds Max.
+  const soldText =
+    networkMode === "sandbox" && inputBalance
+      ? sandboxSoldText(
+          amount,
+          inputBalance,
+          { originProduct: "wallet", chainId: SWAP_CHAIN_ID, outputAssetId },
+          tokenInputDecimals(inputPriceUsd, inputAsset?.decimals),
+        )
+      : amount
   const validation = useMemo(
     () =>
       inputBalance && inputAsset && outputAsset
         ? validateSwapInputAmount({
-            amountText: amount,
+            amountText: soldText,
             balance: inputBalance,
             context: { originProduct: "wallet", chainId: SWAP_CHAIN_ID, outputAssetId },
           })
         : ({ valid: false, reason: "unsupported_asset", amount: null, maxAmount: 0 } as const),
-    [amount, inputAsset, inputBalance, outputAsset, outputAssetId],
+    [inputAsset, inputBalance, outputAsset, outputAssetId, soldText],
   )
   // The amount Buy is quoted for: the typed number as soon as there is one, even past the balance, so the output shows
   // while the user types (the quote waits 250 ms for the typing to settle). Review still needs a valid amount.
-  const quoteAmount = swapQuoteAmount(amount)
+  const quoteAmount = swapQuoteAmount(soldText)
   // The quote the inputs on screen ask for. A quote for another amount, pair or slippage is never shown or sent, and
   // the local estimate shown first is never reviewed: Review waits for the server quote of the same request.
   const requestKey =
@@ -270,7 +281,7 @@ export function HomeSwapAction() {
       amountUsd: validation.amount * inputPriceUsd,
       amountUsdLabel: exact(validation.amount * inputPriceUsd),
       rateLabel: t("Exchange rate"),
-      rateValue: `1 ${inputAsset.symbol} = ${formatAmount(quote.exchangeRate)} ${outputAsset.symbol}`,
+      rateValue: `1 ${inputAsset.symbol} = ${formatQuoteAmount(quote.exchangeRate)} ${outputAsset.symbol}`,
       // No Buy row: the review shows the Buy field just above.
       marketLabel: "",
       marketValue: "",
@@ -282,7 +293,7 @@ export function HomeSwapAction() {
         {
           id: "minimum-received",
           label: t("Minimum received"),
-          value: `${formatAmount(quote.minimumOutputAmount)} ${outputAsset.symbol}`,
+          value: `${formatQuoteAmount(quote.minimumOutputAmount)} ${outputAsset.symbol}`,
         },
         {
           id: "price-impact",
@@ -403,9 +414,9 @@ export function HomeSwapAction() {
         receiptContext: {
           verb: t("Sold"),
           amountUsd: validation.amount * inputPriceUsd,
-          amountLabel: `${amount} ${inputAsset.symbol}`,
+          amountLabel: `${formatQuoteAmount(validation.amount)} ${inputAsset.symbol}`,
           rateLabel: t("Received"),
-          rateValue: `${formatAmount(received)} ${outputAsset.symbol}`,
+          rateValue: `${formatQuoteAmount(received)} ${outputAsset.symbol}`,
           marketValue: quote.provider,
           // Carry the real quote fee so the inline receipt matches the estimate
           // and the permalink receipt instead of a hash-derived amount.
@@ -459,7 +470,10 @@ export function HomeSwapAction() {
   const guest = useTransactAccess() === "guest"
   const accessLabel = accessCta.label
   // No quote for the amount: a transient failure ("Try again") or a pair no venue quotes.
-  const quoteFailed = quoteState === "error" || quoteState === "unsupported"
+  // A guest's estimate needs both prices: without one Buy reads "Not available", never "0" for the amount typed.
+  const unpricedForGuest =
+    guest && Boolean(inputAssetId && outputAssetId) && Number(amount) > 0 && !(inputPriceUsd > 0 && outputPriceUsd > 0)
+  const quoteFailed = quoteState === "error" || quoteState === "unsupported" || unpricedForGuest
   const inputAmount = Number(amount)
   const oracleEstimate = accessLabel && inputAsset && outputAsset && inputAsset.id !== outputAsset.id &&
     /^\d*(?:\.\d+)?$/.test(amount.trim()) && Number.isFinite(inputAmount) && inputAmount > 0 &&
@@ -480,11 +494,13 @@ export function HomeSwapAction() {
   const steadyOutput = steady.outputAmount ?? oracleEstimate
   const fallbackConversion =
     inputAsset && outputAsset && quoteAmount !== null && quoteAmount > 0 && steadyOutput !== null && steadyOutput > 0
-      ? `1 ${inputAsset.symbol} = ${formatAmount(steadyOutput / quoteAmount)} ${outputAsset.symbol}`
+      ? `1 ${inputAsset.symbol} = ${formatQuoteAmount(steadyOutput / quoteAmount)} ${outputAsset.symbol}`
       : null
   const outputAmount = steady.outputAmount ?? oracleEstimate
 
+  // A guest has no balance to fall short of: the line states the fee of the amount typed, as the wallet's would.
   const restriction =
+    !guest &&
     !validation.valid && inputAsset && validation.reason !== "invalid_amount" && validation.reason !== "unsupported_asset"
       ? swapRestrictionLabel(validation.reason, inputAsset, t, formatAmount, NATIVE_GAS_RESERVE_ETH)
       : null
@@ -546,7 +562,7 @@ export function HomeSwapAction() {
             quote && outputAsset
               ? {
                   label: t("Buy"),
-                  amount: formatAmount(quote.estimatedOutputAmount),
+                  amount: formatQuoteAmount(quote.estimatedOutputAmount),
                   assetSymbol: outputAsset.symbol,
                   approxUsdLabel: exact(quote.estimatedOutputAmount * outputPriceUsd),
                 }
@@ -619,7 +635,7 @@ export function HomeSwapAction() {
               <HomeSwapAssetField
                 label={t("Buy")}
                 // A failed quote reads "Not available", never "0" or "$0.00" (spec, section 5).
-                amount={outputAmount === null ? (quoteFailed ? "" : "0") : formatAmount(outputAmount)}
+                amount={outputAmount === null ? (quoteFailed ? "" : "0") : formatQuoteAmount(outputAmount)}
                 assetId={outputAssetId}
                 onOpenAssetPicker={() => setPickerSide("output")}
                 fiatLabel={

@@ -25,7 +25,7 @@ vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({
   useOptionalAvanaSessions: () => null,
 }))
 vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useSiweAuth: () => ({ authedWallet: null, isSignedIn: false }) }))
-vi.mock("@/app/lib/currency/use-currency", () => ({ useCurrency: () => ({ compact: (v: number) => `$${v}` }) }))
+vi.mock("@/app/lib/currency/use-currency", () => ({ useCurrency: () => ({ compact: (v: number) => `$${v}`, exact: (v: number) => `$${v}` }) }))
 
 import { MarketSidebar } from "@/app/loop/_detail/sidebars/MarketSidebar"
 import { LendSidebar } from "@/app/earn/_detail/sidebars/LendSidebar"

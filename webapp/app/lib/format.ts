@@ -81,6 +81,19 @@ export function formatTokenAmount(
   return withSymbol(`${sign}${formatNumber(significant, { minimumFractionDigits: 0, maximumFractionDigits: 6 })}`)
 }
 
+/**
+ * A quoted amount: what a trade buys, its minimum and its rate. Under one token it keeps 4 significant digits, as the
+ * two fee figures do: "0.01 WETH" for $15 was off by a third, and "0.0067 WETH" is what the wallet receives. One token
+ * and above reads as every balance.
+ */
+export function formatQuoteAmount(value: number): string {
+  const abs = Math.abs(value)
+  if (!(abs >= 0.005 && abs < 1)) return formatTokenAmount(value)
+  const significant = Number(abs.toPrecision(4))
+  if (significant >= 1) return formatTokenAmount(value)
+  return `${value < 0 ? "-" : ""}${formatNumber(significant, { minimumFractionDigits: 2, maximumFractionDigits: 6 })}`
+}
+
 const dateFormatters = new Map<string, Intl.DateTimeFormat>()
 const MAX_DATE_FORMATTERS = 64
 

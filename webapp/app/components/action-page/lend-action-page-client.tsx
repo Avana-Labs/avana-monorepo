@@ -20,6 +20,7 @@ import type { ActionPreviewUi, ActionStage } from "@/app/lib/action-system/contr
 import { getActionDescriptor, actionPagePath } from "@/app/lib/action-system/contracts"
 import {
   lendDepositMax,
+  sandboxDepositAmount,
   mapLendDepositPreviewToActionUi,
   mapLendWithdrawPreviewToActionUi,
 } from "@/app/lib/action-system/adapters/lend-preview-mapper"
@@ -216,7 +217,7 @@ export function LendActionPageClient({
           id: entry.marketId,
           label: entry.asset.symbol,
           symbol: entry.asset.symbol,
-          sublabel: formatLendMarketDropdownSublabel(entry.asset.symbol),
+          sublabel: formatLendMarketDropdownSublabel(entry.asset.symbol, t),
           balanceLabel: formatActionAmount(balance, entry.asset.symbol),
           balanceUsdLabel: price ? formatActionUsd(balance * price, { exact: true }) : undefined,
         }
@@ -224,7 +225,7 @@ export function LendActionPageClient({
     // Swap's order: the largest holding by USD value first.
     options.sort((a, b) => b.usd - a.usd)
     return options.length > 1 ? options.map(({ usd: _usd, ...option }) => option) : undefined
-  }, [kind, session.state, walletId, priceFor])
+  }, [kind, session.state, walletId, priceFor, t])
 
   useLayoutEffect(() => {
     if (embedded || kind !== "withdraw" || initialMarketId || marketId) return
@@ -235,8 +236,12 @@ export function LendActionPageClient({
     if (withdrawItems.length > 1) setStage("select")
   }, [embedded, initialMarketId, kind, marketId, router, withdrawItems])
 
+  // The address's market, taken once per address: a form rebuilt for another language or currency keeps the token picked
+  // in it (1,500 GHO became 1,500 cbBTC).
+  const adoptedMarketId = useRef(validInitialMarketId)
   useLayoutEffect(() => {
-    if (!validInitialMarketId) return
+    if (!validInitialMarketId || adoptedMarketId.current === validInitialMarketId) return
+    adoptedMarketId.current = validInitialMarketId
     setMarketId(validInitialMarketId)
     if (!embedded) setStage("configure")
   }, [embedded, validInitialMarketId])
@@ -275,11 +280,15 @@ export function LendActionPageClient({
     let cancelled = false
     const key = JSON.stringify([deferredAmount, marketId, walletId, kind])
     const setPreviewUi = (value: ActionPreviewUi | null) => setPreviewResult({ key, value })
-    const parsed = parsePositiveActionAmount(deferredAmount)
-    if (parsed == null) {
+    const typed = parsePositiveActionAmount(deferredAmount)
+    if (typed == null) {
       setPreviewUi(null)
       return
     }
+    const parsed =
+      isSandbox && kind === "deposit"
+        ? sandboxDepositAmount(typed, getWalletBalanceForLendMarket(session.state, walletId, market), assetPriceUsd)
+        : typed
 
     if (kind === "withdraw" && !position) {
       if (isAddress(walletId) && !session.positionsLoaded) {
@@ -294,7 +303,7 @@ export function LendActionPageClient({
         rateLabel: t("Withdrawal"),
         rateValue: "—",
         marketLabel: t("Market"),
-        marketValue: formatLendMarketValueLabel(market.asset.symbol),
+        marketValue: formatLendMarketValueLabel(market.asset.symbol, t),
         balanceLabel: t("Deposited"),
         balanceValue: "0",
         maxAmount: 0,
@@ -331,7 +340,7 @@ export function LendActionPageClient({
         ? mapLendDepositPreviewToActionUi(preview, {
             symbol: market.asset.symbol,
             amount: parsed,
-            marketLabel: formatLendMarketValueLabel(market.asset.symbol),
+            marketLabel: formatLendMarketValueLabel(market.asset.symbol, t),
             balanceAmount: getWalletBalanceForLendMarket(session.state, walletId, market),
             rewardsApy: market.rewardsApy,
             riskPremiumApy: market.riskPremiumApy,
@@ -340,7 +349,7 @@ export function LendActionPageClient({
         : mapLendWithdrawPreviewToActionUi(preview, {
             symbol: market.asset.symbol,
             amount: parsed,
-            marketLabel: formatLendMarketValueLabel(market.asset.symbol),
+            marketLabel: formatLendMarketValueLabel(market.asset.symbol, t),
             balanceAmount: position?.currentSuppliedAmount ?? 0,
             assetPriceUsd,
             accrualSinceMs,
@@ -455,8 +464,12 @@ export function LendActionPageClient({
     if (await blockWrongNetwork(networkGuardRef.current)) return
 
     await submit(async () => {
-      const parsed = parsePositiveActionAmount(amount)
-      if (parsed == null) throw new Error(t("Enter a valid amount"))
+      const typed = parsePositiveActionAmount(amount)
+      if (typed == null) throw new Error(t("Enter a valid amount"))
+      const parsed =
+        isSandbox && kind === "deposit"
+          ? sandboxDepositAmount(typed, getWalletBalanceForLendMarket(session.state, walletId, market), assetPriceUsd)
+          : typed
       const action =
         kind === "deposit"
           ? {
@@ -481,7 +494,7 @@ export function LendActionPageClient({
           ? mapLendDepositPreviewToActionUi(preview, {
               symbol: market.asset.symbol,
               amount: parsed,
-              marketLabel: formatLendMarketValueLabel(market.asset.symbol),
+              marketLabel: formatLendMarketValueLabel(market.asset.symbol, t),
               balanceAmount: getWalletBalanceForLendMarket(session.state, walletId, market),
               rewardsApy: market.rewardsApy,
               riskPremiumApy: market.riskPremiumApy,
@@ -490,7 +503,7 @@ export function LendActionPageClient({
           : mapLendWithdrawPreviewToActionUi(preview, {
               symbol: market.asset.symbol,
               amount: parsed,
-              marketLabel: formatLendMarketValueLabel(market.asset.symbol),
+              marketLabel: formatLendMarketValueLabel(market.asset.symbol, t),
               balanceAmount: position?.currentSuppliedAmount ?? 0,
               assetPriceUsd,
               // Same accrual as the review, so the receipt does not drop to the un-accrued $0.
@@ -533,6 +546,7 @@ export function LendActionPageClient({
     })
   }, [
     amount,
+    assetPriceUsd,
     closeHref,
     descriptor.primaryVerb,
     exact,

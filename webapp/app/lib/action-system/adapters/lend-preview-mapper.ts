@@ -3,6 +3,7 @@ import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/c
 import { frontendFeeBps, frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
 import { riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { earnApyFigures } from "@/app/lib/lend-system/earn-apy"
+import { maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
 import { tokenFigure, walletFlowUi } from "@/app/lib/action-system/wallet-flow"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import {
@@ -169,6 +170,15 @@ export function lendDepositMax(balance: number, priceUsd: number, feeAction: "su
 }
 
 /**
+ * What a Sandbox deposit of the typed amount sends: `lendDepositMax` itself when the field holds Max, which it shows cut
+ * down to the token's decimals (that cut left 0.004981 of the token behind), else the typed amount.
+ */
+export function sandboxDepositAmount(typed: number, balance: number, priceUsd: number): number {
+  const max = lendDepositMax(balance, priceUsd)
+  return max > 0 && typed === Number(maxFillAmount(max, tokenInputDecimals(priceUsd))) ? max : typed
+}
+
+/**
  * A deposit's rate as the Earn row prints it (`earnApyFigures`): the base Deposit APY, and the green "+X%" borrowers'
  * risk premiums add on top. `totalApy` is what the deposit earns, premium included (a fraction).
  */
@@ -210,7 +220,9 @@ export function mapLendDepositPreviewToActionUi(
   // The fee is pulled on top of the deposit, so the wallet must hold both: the whole balance reverted on chain.
   const total = options.amount + (amountUsd > 0 ? (frontendFeeUsd("supply", amountUsd) * options.amount) / amountUsd : 0)
   const allowed = preview.allowed && total <= options.balanceAmount * (1 + 1e-9)
-  const walletLeft = tokenFigure(Math.max(0, options.balanceAmount - total), options.symbol)
+  // A Max deposit leaves a rounding crumb at most: "0.00", never "<0.000001".
+  const left = options.balanceAmount - total
+  const walletLeft = tokenFigure(left > options.balanceAmount * 1e-8 ? left : 0, options.symbol)
   // The Earn row's two figures: "Deposit APY 3.63%" and, under it, "Risk premium +0.89%" (4.52% earned).
   const { base: baseApyLabel, premiumLabel } = depositRate(afterApy, options.riskPremiumApy)
 

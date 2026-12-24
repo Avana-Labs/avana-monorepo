@@ -33,6 +33,7 @@ import {
   SWAP_CHAIN_ID,
   getMaxSwapInputAmount,
   getMaxSwapInputText,
+  sandboxSoldText,
   swapQuoteAmount,
   validateSwapInputAmount,
 } from "@/app/lib/swap-system"
@@ -62,7 +63,7 @@ import {
 import { ActionCostLine, SwapQuoteSummary } from "@/app/components/action-page/action-metrics"
 import { ACTION_INSET_CLASS } from "@/app/components/action-page/action-surface-tokens"
 import { useSteadySwapDisplay } from "@/app/lib/swap-system/use-steady-swap-display"
-import { formatTokenAmount, fixedDigits } from "@/app/lib/format"
+import { formatQuoteAmount, formatTokenAmount, fixedDigits } from "@/app/lib/format"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { ArrowDownLong } from "@/app/components/icons"
 import { flippedSwapAmount } from "@/app/lib/swap-system/flip"
@@ -125,7 +126,8 @@ export function SwapPageClient({
   const canonicalPriceFor = useCanonicalPriceFor()
   const swappableAssets = SWAP_ASSETS.filter((asset) => asset.isSwapEnabled && !asset.isLpToken)
   // Josue: no ETH on Sepolia, sell or buy (its WETH cannot be wrapped or unwrapped); Sandbox keeps ETH.
-  const noEthSells = useNetworkMode() === "ethereum-sepolia"
+  const networkMode = useNetworkMode()
+  const noEthSells = networkMode === "ethereum-sepolia"
   const sellableAssets = !noEthSells ? swappableAssets : swappableAssets.filter((asset) => !asset.isNative)
   const [initial] = useState(() => initialAssets(initialFrom, initialTo))
   // The Sell token the user picked (or the page named). Until then Sell follows `defaultSellAssetId`, which never
@@ -190,20 +192,30 @@ export function SwapPageClient({
   // "Balance" is what the wallet holds (the figure Home shows); only Max keeps the ETH gas reserve back.
   const walletBalanceAmount = inputBalance?.amount ?? 0
   const gasCostLabel = useNetworkCostLabel("swap")
+  // What the swap sells: the typed amount, or in the Sandbox the exact balance when the field holds Max.
+  const soldText =
+    networkMode === "sandbox" && inputBalance
+      ? sandboxSoldText(
+          amount,
+          inputBalance,
+          { originProduct: "wallet", chainId: SWAP_CHAIN_ID, outputAssetId },
+          tokenInputDecimals(inputPriceUsd, inputAsset?.decimals),
+        )
+      : amount
   const validation = useMemo(
     () =>
       inputBalance
         ? validateSwapInputAmount({
-            amountText: amount,
+            amountText: soldText,
             balance: inputBalance,
             context: { originProduct: "wallet", chainId: SWAP_CHAIN_ID, outputAssetId },
           })
         : ({ valid: false, reason: "insufficient_balance", amount: null, maxAmount: 0 } as const),
-    [amount, inputBalance, outputAssetId],
+    [inputBalance, outputAssetId, soldText],
   )
   // The amount Buy is quoted for: the typed number as soon as there is one, even past the balance, so the output shows
   // while the user types (the quote waits 250 ms for the typing to settle). Review still needs a valid amount.
-  const quoteAmount = swapQuoteAmount(amount)
+  const quoteAmount = swapQuoteAmount(soldText)
   // The quote the inputs on screen ask for: a quote for another amount, pair or slippage is never shown or sent.
   const requestKey =
     inputAssetId && outputAssetId && quoteAmount !== null
@@ -283,7 +295,7 @@ export function SwapPageClient({
       amountUsd: validation.amount * inputPriceUsd,
       amountUsdLabel: exact(validation.amount * inputPriceUsd),
       rateLabel: t("Exchange rate"),
-      rateValue: `1 ${inputAsset.symbol} = ${formatAmount(quote.exchangeRate)} ${outputAsset.symbol}`,
+      rateValue: `1 ${inputAsset.symbol} = ${formatQuoteAmount(quote.exchangeRate)} ${outputAsset.symbol}`,
       // No Buy row: the review shows the Buy field just above.
       marketLabel: "",
       marketValue: "",
@@ -296,7 +308,7 @@ export function SwapPageClient({
         {
           id: "minimum-received",
           label: t("Minimum received"),
-          value: `${formatAmount(quote.minimumOutputAmount)} ${outputAsset.symbol}`,
+          value: `${formatQuoteAmount(quote.minimumOutputAmount)} ${outputAsset.symbol}`,
         },
         {
           id: "price-impact",
@@ -356,7 +368,7 @@ export function SwapPageClient({
     quote && outputAsset
       ? {
           label: t("Buy"),
-          amount: formatAmount(quote.estimatedOutputAmount),
+          amount: formatQuoteAmount(quote.estimatedOutputAmount),
           assetSymbol: outputAsset.symbol,
           approxUsdLabel: exact(quote.estimatedOutputAmount * outputPriceUsd),
         }
@@ -436,9 +448,9 @@ export function SwapPageClient({
         receiptContext: {
           verb: t("Sold"),
           amountUsd: validation.amount * inputPriceUsd,
-          amountLabel: `${amount} ${inputAsset.symbol}`,
+          amountLabel: `${formatQuoteAmount(validation.amount)} ${inputAsset.symbol}`,
           rateLabel: t("Received"),
-          rateValue: `${formatAmount(received)} ${outputAsset.symbol}`,
+          rateValue: `${formatQuoteAmount(received)} ${outputAsset.symbol}`,
           marketValue: executionQuote.provider,
           // Carry the real quote fee so the inline receipt matches the estimate
           // and the permalink receipt instead of a hash-derived amount.
@@ -491,7 +503,10 @@ export function SwapPageClient({
   const guest = useTransactAccess() === "guest"
   const accessLabel = accessCta.label
   // No quote for the amount: a transient failure ("Try again") or a pair no venue quotes.
-  const quoteFailed = quoteState === "error" || quoteState === "unsupported"
+  // A guest's estimate needs both prices: without one Buy reads "Not available", never "0" for the amount typed.
+  const unpricedForGuest =
+    guest && Boolean(inputAssetId && outputAssetId) && Number(amount) > 0 && !(inputPriceUsd > 0 && outputPriceUsd > 0)
+  const quoteFailed = quoteState === "error" || quoteState === "unsupported" || unpricedForGuest
   // Buy and the quote line hold steady while the next quote loads: never "0", never a vanishing row (Josue, 22 Dec).
   const steady = useSteadySwapDisplay({
     pairKey: inputAssetId && outputAssetId ? `${inputAssetId}>${outputAssetId}` : null,
@@ -506,10 +521,12 @@ export function SwapPageClient({
   const steadyOutput = steady.outputAmount
   const fallbackConversion =
     inputAsset && outputAsset && quoteAmount !== null && quoteAmount > 0 && steadyOutput !== null && steadyOutput > 0
-      ? `1 ${inputAsset.symbol} = ${formatAmount(steadyOutput / quoteAmount)} ${outputAsset.symbol}`
+      ? `1 ${inputAsset.symbol} = ${formatQuoteAmount(steadyOutput / quoteAmount)} ${outputAsset.symbol}`
       : null
   // Never "Insufficient WBTC" while the balance is still being read (#47): the button waits for it.
+  // A guest has no balance to fall short of: the line states the fee of the amount typed, as the wallet's would.
   const restriction =
+    !guest &&
     swap.balancesLoaded && !validation.valid && inputAsset && validation.reason && validation.reason !== "invalid_amount"
       ? swapRestrictionLabel(validation.reason, inputAsset, t, formatAmount, NATIVE_GAS_RESERVE_ETH)
       : null
@@ -666,7 +683,7 @@ export function SwapPageClient({
             <SwapAssetField
               label={t("Buy")}
               // A failed quote reads "Not available", never "0" or "$0.00" (spec, section 5).
-              amount={steady.outputAmount !== null ? formatAmount(steady.outputAmount) : quoteFailed ? "" : "0"}
+              amount={steady.outputAmount !== null ? formatQuoteAmount(steady.outputAmount) : quoteFailed ? "" : "0"}
               readOnly
               assetId={outputAssetId}
               onOpenAssetPicker={() => setPickerSide("output")}

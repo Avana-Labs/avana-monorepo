@@ -7,6 +7,7 @@ import {
   type FeeAction,
   type FeeRules,
 } from "@/convex/lib/fees"
+import { canonicalTokenSymbol } from "@sandbox/app/lib/tokens/canonical-symbol"
 
 /**
  * The Avana front-end fee (Q-409): 10 bps by default of every value-moving action the app builds (the
@@ -158,16 +159,35 @@ export function lpValueFeeSymbols(poolSymbols: readonly string[]): string[] {
 /**
  * The token a Sandbox LP-value fee of `feeUsd` leaves the wallet in, from what the wallet holds (by `symbol` or
  * `assetId`): the first of the pool's tokens (`lpValueFeeSymbols`) it holds enough of, a listed stablecoin at $1, any
- * other at its balance's own price. USDC, then GHO, follow the pool's own two. Null when it holds enough of none: the
- * ledger then takes no fee, and the review states the fee in dollars only.
+ * other at its balance's own price. USDC, then GHO, follow the pool's own two, then whatever else can pay
+ * (`feeTokenInOrder`). Null when it holds enough of none: the ledger then takes no fee.
  */
 export function lpValueFeeToken(
-  holdings: ReadonlyArray<{ assetId?: string; symbol?: string; amount: number; valueUsd?: number }> | null | undefined,
+  holdings: FeeHoldings | null | undefined,
   feeUsd: number,
   poolSymbols: readonly string[],
 ): { symbol: string; amount: number; usd: number } | null {
+  return feeTokenInOrder(holdings, feeUsd, lpValueFeeSymbols(poolSymbols))
+}
+
+export type FeeHoldings = ReadonlyArray<{ assetId?: string; symbol?: string; amount: number; valueUsd?: number }>
+
+/**
+ * The token a Sandbox fee leaves the wallet in: the first of `symbols` it holds enough of, else its largest other token
+ * that covers the fee, so a fee shown is a fee taken (a pledge with no USDC left read "Avana fee $0.80" and nothing was
+ * charged). LP balances never pay a fee.
+ */
+export function feeTokenInOrder(
+  holdings: FeeHoldings | null | undefined,
+  feeUsd: number,
+  symbols: readonly string[],
+): { symbol: string; amount: number; usd: number } | null {
   if (!holdings || !(feeUsd > 0)) return null
-  for (const symbol of lpValueFeeSymbols(poolSymbols)) {
+  const others = holdings
+    .filter((row) => !/\blp$/i.test(row.assetId ?? row.symbol ?? "") && (row.valueUsd ?? 0) > 0)
+    .sort((a, b) => (b.valueUsd ?? 0) - (a.valueUsd ?? 0) || (a.assetId ?? "").localeCompare(b.assetId ?? ""))
+    .map((row) => row.symbol ?? canonicalTokenSymbol(row.assetId ?? "") ?? (row.assetId ?? "").toUpperCase())
+  for (const symbol of [...symbols, ...others]) {
     const key = symbol.toUpperCase()
     const rows = holdings.filter(
       (row) => (row.symbol ?? "").toUpperCase() === key || (row.assetId ?? "").toUpperCase() === key,
