@@ -12,7 +12,7 @@ import { ASK_AI_COMPOSE_EVENT, AskAIPositionChip, AskAISettingsMenu } from "./as
 import { type ThreadMessage, ThreadPrimitive } from "@assistant-ui/react"
 import { useMutation } from "convex/react"
 import Link from "next/link"
-import { Archive, ArrowUp, Check, ChevronDown, Copy, FileText, MoreHorizontal, Pencil, Square, ThumbsDown, ThumbsUp, X } from "lucide-react"
+import { Archive, ArrowDown, ArrowUp, Check, ChevronDown, Copy, FileText, MoreHorizontal, Pencil, Square, ThumbsDown, ThumbsUp, X } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react"
@@ -62,6 +62,7 @@ import { AskAISidebarGlyph } from "./ask-ai-rail"
 import { AskAIFinancialResultCard, type AskAIFinancialResult } from "./ask-ai-financial-result-card"
 import { AskAiRunCards } from "./ask-ai-run-cards"
 import type { AskAiRun } from "@/convex/lib/askAI/modeRun"
+import { askAIQuestionTops, isAskAIThreadAtBottom, previousAskAIQuestionTop } from "./ask-ai-phone-scroll"
 
 const FEEDBACK_REASONS = ["Incorrect", "Outdated data", "Not helpful", "Missing context", "Unsafe", "Other"]
 
@@ -1065,6 +1066,8 @@ export function AskAIThread({
   const viewportRef = useRef<HTMLDivElement>(null)
   const stickToBottomRef = useRef(true)
   const [showScrollToLatest, setShowScrollToLatest] = useState(false)
+  // Phones: "Previous message" while an answer is read from its middle (F24, the Claude app's pill).
+  const [showPreviousMessage, setShowPreviousMessage] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [draftTitle, setDraftTitle] = useState("")
 
@@ -1076,7 +1079,19 @@ export function AskAIThread({
     else viewport.scrollTop = viewport.scrollHeight
     stickToBottomRef.current = true
     setShowScrollToLatest(false)
+    setShowPreviousMessage(false)
   }, [])
+
+  // Up to the question above the view; a second tap goes to the one before it.
+  const scrollToPreviousMessage = () => {
+    const viewport = viewportRef.current
+    if (!viewport) return
+    const top = previousAskAIQuestionTop(askAIQuestionTops(viewport), viewport.scrollTop)
+    if (top === null) return
+    stickToBottomRef.current = false
+    if (typeof viewport.scrollTo === "function") viewport.scrollTo({ top, behavior: "smooth" })
+    else viewport.scrollTop = top
+  }
 
   // Sending always brings the thread back to the bottom: an action card that scrolled itself into view had left the
   // thread unstuck, and the next answer arrived below the fold (23 Dec).
@@ -1093,15 +1108,17 @@ export function AskAIThread({
   }, [scrollSignature, runningPrompt, queue.length, scrollToLatest])
 
   // A card that grows after its answer landed (form → review → receipt) keeps the thread at the bottom, so its
-  // buttons never end up under the composer.
+  // buttons never end up under the composer. So does a thread that shrinks: a phone's keyboard coming up.
   const contentRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const content = contentRef.current
+    const viewport = viewportRef.current
     if (!content || typeof ResizeObserver === "undefined") return
     const observer = new ResizeObserver(() => {
       if (stickToBottomRef.current) scrollToLatest(false)
     })
     observer.observe(content)
+    if (viewport) observer.observe(viewport)
     return () => observer.disconnect()
   }, [scrollToLatest])
 
@@ -1208,14 +1225,38 @@ export function AskAIThread({
         ) : null}
       </div>
 
-      <ThreadPrimitive.Root className="flex min-h-0 flex-1 flex-col [--thread-max-width:48rem]">
+      <ThreadPrimitive.Root className="relative flex min-h-0 flex-1 flex-col [--thread-max-width:48rem]">
+        {welcome ? null : (
+          <>
+            {/* Phones: the thread fades and blurs as it goes under the top row, as in the Claude app. */}
+            <div
+              aria-hidden
+              data-testid="ask-ai-top-blur"
+              className="pointer-events-none absolute inset-x-0 top-0 z-10 h-6 bg-gradient-to-b from-background to-transparent backdrop-blur-[2px] [mask-image:linear-gradient(to_bottom,black,transparent)] md:hidden"
+            />
+            {showPreviousMessage ? (
+              <button
+                type="button"
+                onClick={scrollToPreviousMessage}
+                data-testid="ask-ai-previous-message"
+                className="absolute left-1/2 top-2 z-20 inline-flex h-9 -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-border/60 bg-popover/85 px-3.5 text-[13px] text-popover-foreground shadow-md backdrop-blur-md transition hover:bg-popover md:hidden"
+              >
+                <ArrowUp className="size-4" aria-hidden />
+                {t("Previous message")}
+              </button>
+            ) : null}
+          </>
+        )}
         <div
           ref={viewportRef}
           onScroll={(event) => {
             const viewport = event.currentTarget
-            const atBottom = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 80
+            const atBottom = isAskAIThreadAtBottom(viewport.scrollHeight, viewport.scrollTop, viewport.clientHeight)
             stickToBottomRef.current = atBottom
             setShowScrollToLatest(!atBottom)
+            setShowPreviousMessage(
+              !atBottom && previousAskAIQuestionTop(askAIQuestionTops(viewport), viewport.scrollTop) !== null,
+            )
           }}
           className="relative flex flex-1 flex-col overflow-x-auto overflow-y-auto"
         >
@@ -1251,7 +1292,10 @@ export function AskAIThread({
                   ) : null}
                   {messages.map((message, index) =>
                     message.role === "user" ? (
-                      <DirectUserMessage key={message.id} message={message} />
+                      // A box-less mark, so "Previous message" finds each question (ask-ai-phone-scroll).
+                      <div key={message.id} data-ask-ai-question="" className="contents">
+                        <DirectUserMessage message={message} />
+                      </div>
                     ) : message.role === "assistant" ? (
                       <DirectAssistantMessage
                         key={messageRenderKey(message)}
@@ -1278,14 +1322,24 @@ export function AskAIThread({
                 welcome ? "md:pb-0" : "sticky bottom-0 mt-auto rounded-t-3xl md:pb-6",
               )}
             >
+              {/* Phones: the last lines fade out above the input rather than end on its edge. */}
+              {welcome ? null : (
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-x-0 -top-6 h-6 bg-gradient-to-t from-background to-transparent md:hidden"
+                />
+              )}
               {showScrollToLatest ? (
                 <button
                   type="button"
-                  aria-label="Scroll to latest"
+                  aria-label={t("Scroll to latest")}
                   onClick={() => scrollToLatest(true)}
-                  className="absolute -top-12 left-1/2 z-10 inline-flex size-9 -translate-x-1/2 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-md transition hover:text-foreground"
+                  data-testid="ask-ai-scroll-to-latest"
+                  // Phones: the Claude app's round ↓ on a soft blurred fill; from 768px the small chevron, as before.
+                  className="absolute -top-14 left-1/2 z-10 inline-flex size-10 -translate-x-1/2 items-center justify-center rounded-full border border-border/60 bg-popover/85 text-popover-foreground shadow-md backdrop-blur-md transition hover:bg-popover md:-top-12 md:size-9 md:border-border md:bg-card md:text-muted-foreground md:backdrop-blur-none md:hover:bg-card md:hover:text-foreground"
                 >
-                  <ChevronDown className="size-4" />
+                  <ArrowDown className="size-5 md:hidden" aria-hidden />
+                  <ChevronDown className="hidden size-4 md:block" aria-hidden />
                 </button>
               ) : null}
               {runningPrompt && queue.length ? (

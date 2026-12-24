@@ -2676,6 +2676,8 @@ const dict: TranslationDictionary = {
   "Confirmed in block {block}": "تم التأكيد في الكتلة {block}",
   "Updating your balances": "جارٍ تحديث أرصدتك",
   "Nothing pledged yet": "لا يوجد رهن بعد",
+  "Previous message": "الرسالة السابقة",
+  "Scroll to latest": "الانتقال إلى الأحدث",
   "Gas (ETH)": "الغاز (ETH)",
   "position": "مركز",
   "Sending": "إرسال",

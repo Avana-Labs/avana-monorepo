@@ -2710,6 +2710,8 @@ const dict: TranslationDictionary = {
   "Confirmed in block {block}": "Dikonfirmasi di blok {block}",
   "Updating your balances": "Memperbarui saldo Anda",
   "Nothing pledged yet": "Belum ada yang dijaminkan",
+  "Previous message": "Pesan sebelumnya",
+  "Scroll to latest": "Gulir ke terbaru",
   "Gas (ETH)": "Biaya gas (ETH)",
   "position": "posisi",
   "Sending": "Mengirim",

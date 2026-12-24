@@ -2715,6 +2715,8 @@ const dict: TranslationDictionary = {
   "Confirmed in block {block}": "Bevestigd in blok {block}",
   "Updating your balances": "Je saldi worden bijgewerkt",
   "Nothing pledged yet": "Nog niets verpand",
+  "Previous message": "Vorig bericht",
+  "Scroll to latest": "Naar nieuwste",
   "Gas (ETH)": "Gaskosten (ETH)",
   "position": "positie",
   "Sending": "Verzenden",

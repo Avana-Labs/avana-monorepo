@@ -2715,6 +2715,8 @@ const dict: TranslationDictionary = {
   "Confirmed in block {block}": "Подтверждено в блоке {block}",
   "Updating your balances": "Обновляем ваши балансы",
   "Nothing pledged yet": "Пока ничего не заложено",
+  "Previous message": "Предыдущее сообщение",
+  "Scroll to latest": "К последнему",
   "Gas (ETH)": "Газ (ETH)",
   "position": "позиция",
   "Sending": "Отправка",

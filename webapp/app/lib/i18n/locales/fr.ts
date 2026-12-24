@@ -2763,6 +2763,8 @@ const dict: TranslationDictionary = {
   "Confirmed in block {block}": "Confirmé dans le bloc {block}",
   "Nothing pledged yet": "Rien de nanti pour l'instant",
   "Gas (ETH)": "Gaz (ETH)",
+  "Previous message": "Message précédent",
+  "Scroll to latest": "Aller au plus récent",
   "position": "position",
   "Sending": "Envoi de",
   "Repay debt first": "Remboursez d'abord",

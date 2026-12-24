@@ -2717,6 +2717,8 @@ const dict: TranslationDictionary = {
   "Confirmed in block {block}": "已在区块 {block} 中确认",
   "Nothing pledged yet": "尚未质押",
   "Gas (ETH)": "燃料费 (ETH)",
+  "Previous message": "上一条消息",
+  "Scroll to latest": "滚动到最新",
   "position": "仓位",
   "Sending": "正在发送",
   "Repay debt first": "请先还款",

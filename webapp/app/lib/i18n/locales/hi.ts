@@ -2700,6 +2700,8 @@ const dict: TranslationDictionary = {
   "Confirmed in block {block}": "ब्लॉक {block} में पुष्टि हुई",
   "Updating your balances": "आपके बैलेंस अपडेट हो रहे हैं",
   "Nothing pledged yet": "अभी तक कुछ गिरवी नहीं",
+  "Previous message": "पिछला संदेश",
+  "Scroll to latest": "नवीनतम पर जाएँ",
   "Gas (ETH)": "गैस (ETH)",
   "position": "पोज़िशन",
   "Sending": "भेजा जा रहा है",

@@ -2672,6 +2672,8 @@ const dict: TranslationDictionary = {
   "Confirmed in block {block}": "블록 {block}에서 확인됨",
   "Updating your balances": "잔액 업데이트 중",
   "Nothing pledged yet": "아직 담보 없음",
+  "Previous message": "이전 메시지",
+  "Scroll to latest": "최신으로 이동",
   "Gas (ETH)": "가스 (ETH)",
   "position": "포지션",
   "Sending": "전송 중",

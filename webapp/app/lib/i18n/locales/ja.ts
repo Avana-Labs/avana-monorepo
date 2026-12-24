@@ -2734,6 +2734,8 @@ const dict: TranslationDictionary = {
   "Confirmed in block {block}": "ブロック {block} で確認済み",
   "Nothing pledged yet": "まだ担保なし",
   "Gas (ETH)": "ガス (ETH)",
+  "Previous message": "前のメッセージ",
+  "Scroll to latest": "最新へ移動",
   "position": "ポジション",
   "Sending": "送信中",
   "Repay debt first": "先に返済してください",

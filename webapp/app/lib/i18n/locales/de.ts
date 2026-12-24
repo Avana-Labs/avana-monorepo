@@ -2766,6 +2766,8 @@ const dict: TranslationDictionary = {
   "Confirmed in block {block}": "Bestätigt in Block {block}",
   "Nothing pledged yet": "Noch nichts verpfändet",
   "Gas (ETH)": "Gas-Gebühr (ETH)",
+  "Previous message": "Vorherige Nachricht",
+  "Scroll to latest": "Zum Neuesten",
   "position": "Position",
   "Sending": "Sende",
   "Repay debt first": "Erst Schuld tilgen",

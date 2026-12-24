@@ -2707,6 +2707,8 @@ const dict: TranslationDictionary = {
   "Confirmed in block {block}": "{block} numaralı blokta onaylandı",
   "Updating your balances": "Bakiyeleriniz güncelleniyor",
   "Nothing pledged yet": "Henüz teminat yok",
+  "Previous message": "Önceki mesaj",
+  "Scroll to latest": "En yeniye git",
   "Gas (ETH)": "Gaz (ETH)",
   "position": "pozisyon",
   "Sending": "Gönderiliyor",
