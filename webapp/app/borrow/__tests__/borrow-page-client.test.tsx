@@ -96,7 +96,7 @@ describe("BorrowPageHero", () => {
     const pair = screen.getByText("WETH / USDC")
     const secondLine = pair.nextElementSibling as HTMLElement
     expect(Array.from(secondLine.children).map((part) => part.textContent)).toEqual(["78% Max LTV", "·", "5.30% Fee APY"])
-    expect(within(secondLine).getByText("5.30% Fee APY")).toHaveAttribute("title", "Fee APY (24h)")
+    expect(within(secondLine).getByText("5.30% Fee APY")).toHaveAttribute("title", "Fee APY")
     expect(screen.queryByText("5.30% Fee APY (24h)")).not.toBeInTheDocument()
   })
 

@@ -63,7 +63,7 @@ export function buildPoolDetail(row: BorrowPoolRow): PoolDetail {
     { id: "price", label: "Price", value: UNAVAILABLE },
     { id: "available", label: "Available Liquidity", value: formatCompactUsd(row.availableUsd) },
     // The LP's trading-fee APR needs pool-wide in-range liquidity, which no source serves yet.
-    { id: "supplyApy", label: "Fee APY (24h)", value: pctOrUnavailable(row.aprMin) },
+    { id: "supplyApy", label: "Fee APY", value: pctOrUnavailable(row.aprMin) },
     { id: "rewardsApy", label: "Rewards APY", value: UNAVAILABLE },
     { id: "borrowApy", label: "Borrow APY", value: UNAVAILABLE },
     { id: "reserveFactor", label: "Reserve Factor", value: UNAVAILABLE },

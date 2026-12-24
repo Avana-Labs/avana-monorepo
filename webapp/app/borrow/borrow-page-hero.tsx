@@ -116,7 +116,7 @@ export function BorrowPageHero({ pageData, chains = [] }: { pageData: BorrowCata
   // them every render churned the scroller's children and reflowed it (a flicker)
   // whenever live data swapped in or any parent re-rendered.
   const { t } = useTranslation()
-  const feeAprTitle = t("Fee APY (24h)")
+  const feeAprTitle = t("Fee APY")
   const maxLtv = t("Max LTV")
   const feeApr = t("Fee APY")
   const heroCards = useMemo(
