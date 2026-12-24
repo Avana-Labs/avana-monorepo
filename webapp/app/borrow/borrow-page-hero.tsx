@@ -21,7 +21,7 @@ const averageApr = (pool: ExplorePool) => (pool.aprMin + pool.aprMax) / 2
 type HeroCardLabels = {
   /** The fee APR's full name, the figure's tooltip ("Fee APR (24h)"). */
   feeAprTitle: string
-  /** "Max LTV" and "Fee APR": the names every list and detail page gives these figures (22 Dec QA). */
+  /** "LTV" and "APY": the card's short names for the Max LTV and the fee APY (Josue, 24 Dec). */
   maxLtv: string
   feeApr: string
 }
@@ -117,8 +117,10 @@ export function BorrowPageHero({ pageData, chains = [] }: { pageData: BorrowCata
   // whenever live data swapped in or any parent re-rendered.
   const { t } = useTranslation()
   const feeAprTitle = t("Fee APY")
-  const maxLtv = t("Max LTV")
-  const feeApr = t("Fee APY")
+  // "90% LTV · 4.27% APY" on every size (Josue, 24 Dec): the card is a liquidity pool, so "Fee" and "Max" go; the
+  // figure's tooltip keeps its full name, "Fee APY".
+  const maxLtv = t("LTV")
+  const feeApr = t("APY")
   const heroCards = useMemo(
     () => buildHeroCards(pageData, { feeAprTitle, maxLtv, feeApr }, chains),
     [chains, feeAprTitle, maxLtv, feeApr, pageData],
@@ -154,7 +156,7 @@ export function BorrowPageHero({ pageData, chains = [] }: { pageData: BorrowCata
           )}
         >
           {/* A rail on phones; two whole cards from 768 and three from 1024 (the page is 1,120px wide at most), each wide
-              enough for "90% Max LTV · 25.10% Fee APY" (a fixed 296px card cut the 4th card and the fee APY, R5#5). */}
+              enough for "90% LTV · 25.10% APY" (a fixed 296px card cut the 4th card and the fee APY, R5#5). */}
           <div className="flex min-w-max gap-3 md:grid md:min-w-0 md:grid-cols-2 lg:grid-cols-3">
             {heroCards.map((card, index) => (
               <HeroMarketCard
