@@ -7,17 +7,10 @@ import { ActionSheetLink } from "@/app/components/action-page/action-sheet-link"
 import { ActionIcon } from "@/app/components/action-icon"
 import { ArrowUpRight, MoreHorizontal } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { ROW_MENU_DIVIDER, ROW_MENU_ITEM, ROW_MENU_PANEL } from "@/app/lib/ui/row-menu"
 import { cn } from "@/lib/utils"
 
 import { PRODUCT_INFO_LINKS, ROW_MORE_TRIGGER, type RowMoreItem, type RowMoreProduct } from "@/app/components/row-more-menu"
-
-/** Aave's row menu (Josue): the page's own surface, a hairline border, a faint shadow; it grows out of the ⋯ button. */
-const PANEL =
-  "menu-morph z-50 min-w-[200px] overflow-hidden rounded-xl border border-border bg-background p-1 text-foreground shadow-[0_8px_24px_rgba(0,0,0,0.05)] dark:border-white/10"
-/** A quiet row: a thin grey icon and a grey name, both darker on a soft fill when pointed at. */
-const ITEM =
-  "flex min-h-8 cursor-pointer select-none items-center gap-2.5 rounded-lg px-2.5 text-[13px] text-muted-foreground outline-none transition-colors data-[highlighted]:bg-hover data-[highlighted]:text-foreground [@media(pointer:coarse)]:min-h-10 [&_svg]:size-[15px] [&_svg]:shrink-0"
-const DIVIDER = "mx-1 my-1 h-px bg-border dark:bg-white/[0.07]"
 
 function ItemLink({ item }: { item: RowMoreItem }) {
   const body = (
@@ -28,7 +21,7 @@ function ItemLink({ item }: { item: RowMoreItem }) {
     </>
   )
   return (
-    <DropdownMenuPrimitive.Item asChild className={ITEM}>
+    <DropdownMenuPrimitive.Item asChild className={ROW_MENU_ITEM}>
       {item.external ? (
         <a href={item.href} target="_blank" rel="noopener noreferrer">
           {body}
@@ -84,18 +77,18 @@ export function RowMoreMenuPanel({
           sideOffset={6}
           collisionPadding={12}
           onClick={(event) => event.stopPropagation()}
-          className={PANEL}
+          className={ROW_MENU_PANEL}
         >
           {sections.map((section, index) => (
             <Fragment key={index}>
-              {index > 0 ? <DropdownMenuPrimitive.Separator className={DIVIDER} /> : null}
+              {index > 0 ? <DropdownMenuPrimitive.Separator className={ROW_MENU_DIVIDER} /> : null}
               {section.map((item) => (
                 <ItemLink key={`${item.icon}:${item.href}`} item={item} />
               ))}
             </Fragment>
           ))}
-          <DropdownMenuPrimitive.Separator className={DIVIDER} />
-          <DropdownMenuPrimitive.Item asChild className={ITEM}>
+          <DropdownMenuPrimitive.Separator className={ROW_MENU_DIVIDER} />
+          <DropdownMenuPrimitive.Item asChild className={ROW_MENU_ITEM}>
             <a href={PRODUCT_INFO_LINKS[product]} target="_blank" rel="noopener noreferrer" data-testid="row-more-info">
               <span className="flex-1">{t("More information")}</span>
               <ArrowUpRight aria-hidden="true" strokeWidth={1.5} />

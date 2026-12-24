@@ -26,7 +26,7 @@ import { ActionIcon } from "@/app/components/action-icon"
 import { MobileMenu } from "@/app/components/mobile-menu"
 import { HEADER_ICON_BUTTON_CLASS } from "@/app/components/site-chrome/chrome-styles"
 import { QUICK_ACTIONS } from "@/app/components/site-chrome/header-actions"
-import { isValidAction } from "@/app/lib/action-system/contracts"
+import { actionOfHref } from "@/app/lib/action-system/contracts"
 import { parseUmbrellaTab } from "@/app/lib/umbrella/tab-param"
 
 const source = (path: string) => readFileSync(resolve(__dirname, path), "utf8")
@@ -37,13 +37,13 @@ afterEach(() => cleanup())
 describe("quick actions list", () => {
   it("lists nine actions in the panel's order, each with its existing link and icon", () => {
     expect(QUICK_ACTIONS.map(({ label, icon, href }) => [label, icon, href])).toEqual([
-      ["Deposit", "deposit", "/actions/lend/deposit"],
-      ["Withdraw", "withdraw", "/actions/lend/withdraw"],
-      ["Borrow", "borrow", "/actions/borrow/borrow"],
-      ["Repay", "repay", "/actions/borrow/repay"],
-      ["Loop", "loop", "/actions/loop/loop"],
+      ["Deposit", "deposit", "/actions/deposit"],
+      ["Withdraw", "withdraw", "/actions/withdraw"],
+      ["Borrow", "borrow", "/actions/borrow"],
+      ["Repay", "repay", "/actions/repay"],
+      ["Loop", "loop", "/actions/loop"],
       ["Swap", "swap", "/swap"],
-      ["Pledge LP", "pledge", "/actions/borrow/supply"],
+      ["Pledge LP", "pledge", "/actions/pledge"],
       ["Stake", "stake", "/umbrella?tab=stake"],
       ["Rewards", "claim", "/rewards"],
     ])
@@ -52,9 +52,8 @@ describe("quick actions list", () => {
   it("opens only flows that already exist, with labels of two words at most", () => {
     for (const { label, href } of QUICK_ACTIONS) {
       expect(label.split(" ").length, label).toBeLessThanOrEqual(2)
-      const action = /^\/actions\/([^/?]+)\/([^/?]+)$/.exec(href)
       const umbrella = /^\/umbrella\?tab=([a-z]+)$/.exec(href)
-      if (action) expect(isValidAction(action[1] ?? "", action[2] ?? ""), href).toBe(true)
+      if (href.startsWith("/actions/")) expect(actionOfHref(href), href).not.toBeNull()
       else if (umbrella) expect(parseUmbrellaTab(umbrella[1]), href).toBe(umbrella[1])
       else expect(existsSync(resolve(__dirname, `../..${href}/page.tsx`)), href).toBe(true)
     }

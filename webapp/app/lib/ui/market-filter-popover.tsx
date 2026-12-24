@@ -15,15 +15,17 @@ import {
   useClearFacetLabel,
   type FacetPopoverProps,
 } from "@/app/lib/ui/market-filter-pill"
+import { MENU_SURFACE } from "@/app/lib/ui/menu-surface"
 import { RAIL_FADE_PX } from "@/app/lib/ui/use-rail-fade"
 
 // Loaded lazily by `market-filters.tsx` after mount, so Radix Popover (~19 KiB gzip) stays out of
 // the Lend / Borrow first load; `StaticFacetPill` renders the closed pill until then.
 
 const PANEL_CLASS =
-  "z-[60] flex w-[min(var(--panel-width),calc(100vw-24px))] data-[fit=content]:w-max data-[fit=content]:min-w-[216px] data-[fit=content]:max-w-[min(var(--panel-width),calc(100vw-24px))] flex-col overflow-hidden rounded-xl border border-border bg-background text-foreground shadow-elev-2 outline-none " +
-  // The header language menu's surface (the page's own, a hairline), not the old gray panel (Josue, 22 Dec).
-  "max-h-[min(380px,var(--radix-popover-content-available-height))] dark:border-white/10 " +
+  "z-[60] flex w-[min(var(--panel-width),calc(100vw-24px))] data-[fit=content]:w-max data-[fit=content]:min-w-[216px] data-[fit=content]:max-w-[min(var(--panel-width),calc(100vw-24px))] flex-col overflow-hidden outline-none " +
+  // The row menu's surface (the tables' ⋯ button): the page's own, a hairline, a faint shadow (Josue, 24 Dec).
+  MENU_SURFACE +
+  " max-h-[min(380px,var(--radix-popover-content-available-height))] " +
   // The panel grows out of its pill and its rows settle in (globals.css, the motion kit).
   "menu-morph"
 
