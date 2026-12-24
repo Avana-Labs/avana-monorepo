@@ -1070,7 +1070,7 @@ export const generateTurn = internalAction({
               modelContext: stressed,
               dataProvenance: undefined,
               guidance:
-                "stress.liquidationOrder lists the positions with debt, the nearest to liquidation first: the first one there is the one liquidated first. Give the lowest health factor before and after the move.",
+                "stress.liquidationOrder lists the positions with debt, the nearest to liquidation first: the first one there is the one liquidated first. Give the lowest health factor before and after the move. The position closest to liquidation today is stress.closestToLiquidationNow (name it, with its health factor before and after; when exposed is false the move does not touch it); stress.closestToLiquidationAfter is the lowest once the move is applied. Never call another position the closest.",
             }
           }
         }

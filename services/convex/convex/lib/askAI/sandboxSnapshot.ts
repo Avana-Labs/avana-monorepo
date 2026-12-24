@@ -970,6 +970,12 @@ export function sandboxStress(snapshot: SandboxSnapshot, changes: ReadonlyArray<
   const liquidationOrder = [...withDebt]
     .sort((a, b) => nearest(a) - nearest(b) || a.healthFactorAfter! - b.healthFactorAfter!)
     .map((p) => p.where)
+  // Named, not just the figure: "would my closest position be liquidated" named the loop the move hits hardest
+  // (2.44 → 1.89) under a card whose lowest health factor was another position's 1.79 (24 Dec localhost).
+  const named = (p: (typeof positions)[number] | undefined) =>
+    p ? { where: p.where, healthFactorBefore: p.healthFactorBefore, healthFactorAfter: p.healthFactorAfter, exposed: p.exposed } : null
+  const closestNow = named([...withDebt].sort((a, b) => a.healthFactorBefore! - b.healthFactorBefore!)[0])
+  const closestAfter = named([...withDebt].sort((a, b) => a.healthFactorAfter! - b.healthFactorAfter!)[0])
   return {
     ...sandboxBase(snapshot),
     stress: {
@@ -982,6 +988,8 @@ export function sandboxStress(snapshot: SandboxSnapshot, changes: ReadonlyArray<
       anyLiquidated: positions.some((p) => p.liquidated),
       exposedCount: positions.filter((p) => p.exposed).length,
       liquidationOrder,
+      closestToLiquidationNow: closestNow,
+      closestToLiquidationAfter: closestAfter,
     },
   }
 }
