@@ -25,7 +25,11 @@ export function HomeWorkspaceCard({
   const { t } = useTranslation()
 
   return (
-    <section className="flex min-h-[calc(100dvh-4rem)] justify-center px-4 pb-12 pt-14 md:pb-16 md:pt-14 lg:min-h-[calc(100dvh-5rem)] lg:pt-[128px]">
+    // From lg the card sits 128px under the notice band on a tall screen and moves up on a short one (a 1366×768 or
+    // 1280×720 monitor), so the whole card and its fee line show above the footer without a scroll; only a review,
+    // which is taller, may scroll. The page is the window's height exactly: the 48px header, the 24px notice band and
+    // the 32px footer bar take the rest.
+    <section className="flex min-h-[calc(100dvh-4rem)] justify-center px-4 pb-12 pt-14 md:pb-16 md:pt-14 lg:min-h-[calc(100dvh-104px)] lg:pb-6 lg:pt-[clamp(24px,calc(100dvh-530px),128px)]">
       <div className="w-full max-w-[480px] lg:max-w-[460px]" data-testid="home-workspace-card" data-wave-surface="">
         <div className="flex items-center justify-between gap-3">
           <ActionWorkspaceTabs
