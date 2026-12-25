@@ -1,7 +1,11 @@
 import { writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
-import { buildSandboxMarketAddresses, sandboxLoopPools } from "@sandbox/app/lib/sandbox-data/market-addresses"
+import { buildSandboxMarketAddresses, sandboxLoopSpokes } from "@sandbox/app/lib/sandbox-data/market-addresses"
+import { resolveSnapshotQuery } from "@sandbox/app/lib/sandbox-data/snapshot-resolver"
+import { MULTIPLY_MARKET_CATALOG } from "@sandbox/app/lib/multiply-system/catalog"
+import { loopMarketSlug } from "@/app/lib/loop-system/data"
+import { spokeSegment } from "@/convex/lib/marketPaths"
 import { SANDBOX_MARKET_ADDRESSES } from "@/app/lib/market-address/sandbox-addresses"
 import { knownMarketHref, marketIdAt, readableMarketHref } from "@/app/lib/market-address/book"
 
@@ -47,9 +51,22 @@ describe("Sandbox market addresses", () => {
   })
 
   it("name each Loop market after a Spoke", () => {
-    const loops = sandboxLoopPools()
+    const loops = sandboxLoopSpokes()
     expect(loops).toHaveLength(20)
     for (const loop of loops) expect(loop.spoke.length).toBeGreaterThan(0)
+  })
+
+  it("name each Loop market after the Loop Spoke its page shows", async () => {
+    let checked = 0
+    for (const record of MULTIPLY_MARKET_CATALOG) {
+      const id = loopMarketSlug(record.id, record.borrowAsset.symbol)
+      const shown = (await resolveSnapshotQuery("loop:debtSpokeBySlug", { slug: record.id })) as { name: string } | null
+      expect(shown?.name, id).toBeTruthy()
+      const path = knownMarketHref("loop", id)
+      expect(path?.split("/")[3], id).toBe(spokeSegment(shown!.name, "loop"))
+      checked += 1
+    }
+    expect(checked).toBe(20)
   })
 
   it("replace the older link forms", () => {

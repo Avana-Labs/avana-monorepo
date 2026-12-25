@@ -13,7 +13,7 @@ describe("links saved with an old address", () => {
     ["/lend/markets/usdc", "/earn/sandbox/usdc"],
     ["/hub/assets/usdc", "/earn/sandbox/usdc"],
     ["/earn/assets/usdc", "/earn/sandbox/usdc"],
-    ["/loop/markets/eth-usdt--usdt?tab=risk", "/loop/sandbox/uniswap-v3-blue-chip/eth-usdt?borrow=usdt&tab=risk"],
+    ["/loop/markets/eth-usdt--usdt?tab=risk", "/loop/sandbox/uniswap-v4-loop-blue-chip/eth-usdt?borrow=usdt&tab=risk"],
     ["/lend", "/earn"],
     ["/hub?view=all", "/earn?view=all"],
     ["/borrow/markets/uni-v3-bluechip-weth-usdc", "/borrow/sandbox/collateral/uniswap-v3-blue-chip/weth-usdc"],
