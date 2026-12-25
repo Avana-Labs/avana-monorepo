@@ -20,7 +20,9 @@ import { leaveOpenWalletRequest } from "@/app/lib/routers/wallet-steps"
 import { cn } from "@/lib/utils"
 import { useAccountPanelSlotRef } from "./account-panel-slots"
 import { QUICK_ACTIONS } from "./header-actions"
+import { accountPanelCarried, useCarriedAccountPanel } from "./account-panel-carry"
 import { HeaderPanel, HeaderPanelClose, type HeaderPanelVariant } from "./header-panel"
+import type { PanelControl } from "./use-deferred-panel"
 
 export function panelAddress(address: string): string {
   return shortAddress(address, 4)
@@ -59,6 +61,7 @@ export function AccountPanelMenu({
   initialOpen = false,
   onDisconnect,
   testId,
+  control,
 }: {
   size: WalletControlSize
   address: string
@@ -69,15 +72,19 @@ export function AccountPanelMenu({
   initialOpen?: boolean
   onDisconnect?: () => void
   testId?: string
+  /** Set when the header draws the trigger itself (wallet-control.tsx). */
+  control?: PanelControl
 }) {
-  const [open, setOpen] = useState(initialOpen)
+  const [ownOpen, setOwnOpen] = useState(() => initialOpen || (!control && accountPanelCarried(size)))
+  const open = control?.open ?? ownOpen
+  const setOpen = useCarriedAccountPanel(size, open, control?.onOpenChange ?? setOwnOpen)
   const pathname = usePathname()
   const shownPath = useRef(pathname)
   useEffect(() => {
     if (shownPath.current === pathname) return
     shownPath.current = pathname
     setOpen(false)
-  }, [pathname])
+  }, [pathname, setOpen])
 
   const { t } = useTranslation()
   const variant: HeaderPanelVariant = size === "desktop" ? "popover" : "sheet"
@@ -90,6 +97,7 @@ export function AccountPanelMenu({
       title={t("Account")}
       labelledBy={titleId}
       testId="account-panel"
+      control={control}
       trigger={
         <AccountTrigger size={size} address={address} label={label} chip={chip} title={title} data-testid={testId} />
       }
