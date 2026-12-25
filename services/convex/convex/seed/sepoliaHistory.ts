@@ -1,25 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Made-up chart history on Ethereum Sepolia, whose real samples cover only hours (lib/seedHistory.ts builds it). Run
-// once, after the deployment's rows are sampled:
-//   npx convex run seed/sepoliaHistory:run '{"chainId":11155111}'
-// Each charted scope gets daily buckets back 90 days and hourly buckets back 10 days, strictly before the real sample it
-// joins in each resolution, as `live` rows marked `seeded: true` (block 0). It joins its first real sample, or, when its
-// supply or debt was still under half of today's then, the sample from which it no longer was: the real samples before
-// that one are covered, each kept whole on its row (`real`). No other stored row is touched, and the samples imported
-// later continue after them; an import of the same bucket would replace the row with the real one.
-// Scopes: each Hub asset (the Lend charts; the Borrow asset page's supplied and utilization), the Spoke slice of each
-// CDP debt reserve (the Borrow asset page's borrowed), each market (the Borrow pool and Loop heroes) and each pool whose
-// first real day has swap fees and whose pre-listing history is imported (the Fee APR figures and the Loop rate
-// history). Nothing else: no position, account, holder, share, activity or event rows.
-// A scope with no stored real sample joins its current row; its buckets stop where the chain's real samples start (the
-// Hub assets' first real sample), else where the series import stands, else now. `kinds` limits a run to some scopes.
-// `seedBatch` writes whole scopes, at most `MAX_WRITES` writes a call, and marks each one (`seededHistory`), so a
-// stopped run resumes where it stopped; the chain's mark turns done once every scope is marked, and later runs change
-// nothing. Any chain but 11155111, and a deployments row that is not Sepolia's, is refused.
-//   npx convex run seed/sepoliaHistory:remove '{"chainId":11155111}'
-// puts the covered real samples back, and deletes the other rows still marked seeded (an import that replaced one made
-// it real) and the marks. The Convex variable MARKET_FIXTURES=off refuses every later `run`; `remove` works either way.
+// Made-up chart history on Ethereum Sepolia, whose real samples cover only hours (lib/seedHistory.ts builds it). `kinds` limits a run to some scopes.
 
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
@@ -45,7 +26,6 @@ type Target =
   | { readonly kind: "market"; readonly scopeKey: string; readonly market: Doc<"markets">; readonly debt: { readonly usd8: bigint; readonly borrowers: number } }
   | { readonly kind: "pool"; readonly scopeKey: string; readonly market: Doc<"markets">; readonly integration: string | undefined };
 
-/** A scope's mark key, `scopeKind:scopeKey`. */
 const markOf = (t: { readonly kind: SeedKind; readonly scopeKey: string }) => `${t.kind}:${t.scopeKey}`;
 
 /** The debt a market backs now, 8-decimal USD, each reserve at its Hub asset's price, as the indexer sums it. */
@@ -62,7 +42,6 @@ function marketDebt(m: Doc<"markets">, debts: readonly Doc<"marketReserveDebt">[
   return { usd8, borrowers };
 }
 
-/** The charted scopes of a chain, each once: Hub assets, debt reserve slices, markets, pools, each by scope key. */
 async function targets(ctx: MutationCtx, chainId: number, deployment: Doc<"deployments">): Promise<Target[]> {
   const [assets, slices, reserves, markets, debts] = await Promise.all([
     ctx.db.query("hubAssets").withIndex("by_hub", (q) => q.eq("chainId", chainId)).collect(),
@@ -91,7 +70,6 @@ async function targets(ctx: MutationCtx, chainId: number, deployment: Doc<"deplo
   return [...out.values()].sort((a, b) => rank(a) - rank(b) || (a.scopeKey < b.scopeKey ? -1 : a.scopeKey > b.scopeKey ? 1 : 0));
 }
 
-/** A Hub asset's current row under the indexer's metric names. */
 function hubAssetValues(a: Doc<"hubAssets">): Values {
   return {
     priceUsd8: a.priceUsd8,
@@ -115,7 +93,6 @@ interface First {
   readonly values: Values;
 }
 
-/** The scope's first stored bucket of a resolution that is not made up, both sources merged; null without one. */
 async function firstReal(ctx: MutationCtx, kind: SeedKind, scopeKey: string, resolution: "hour" | "day"): Promise<First | null> {
   let first: number | undefined;
   const rows: StoredPoint[] = [];
@@ -132,11 +109,9 @@ async function firstReal(ctx: MutationCtx, kind: SeedKind, scopeKey: string, res
 interface Join {
   readonly hour: First | null;
   readonly day: First | null;
-  /** True when the scope joins later than its first real sample: the real rows before the join are covered. */
   readonly covers: boolean;
 }
 
-/** Where a scope joins its real samples (see the file comment). `current` is `metric` on the scope's row now. */
 async function joinOf(ctx: MutationCtx, kind: SeedKind, scopeKey: string, metric: string, current: bigint, now: number): Promise<Join> {
   const [hour, day] = await Promise.all([firstReal(ctx, kind, scopeKey, "hour"), firstReal(ctx, kind, scopeKey, "day")]);
   const start = hour?.values ?? day?.values;
@@ -144,7 +119,6 @@ async function joinOf(ctx: MutationCtx, kind: SeedKind, scopeKey: string, metric
   const from = async (resolution: "hour" | "day"): Promise<First> => {
     const rows = await ctx.db.query("series").withIndex("by_scope", (q) => q.eq("scopeKind", kind).eq("scopeKey", scopeKey).eq("resolution", resolution)).collect();
     const real = [...combineSources(kind, rows.filter((r) => r.seeded !== true) as StoredPoint[])].map(([bucketStart, values]) => ({ bucketStart, values }));
-    // Without a sample at today's level yet, it joins its row now, at the bucket under way.
     const under = resolution === "hour" ? 3_600 : DAY;
     return activeFrom(real, metric, current) ?? { bucketStart: Math.floor(now / under) * under, values: {} };
   };
@@ -152,18 +126,11 @@ async function joinOf(ctx: MutationCtx, kind: SeedKind, scopeKey: string, metric
   return { hour: h, day: d, covers: true };
 }
 
-/** The values a scope joins at: the joined sample's, or null when there is none or it is still to be stored. */
 const joinValues = (j: Join): Values | undefined => [j.hour?.values, j.day?.values].find((v) => v !== undefined && Object.keys(v).length > 0);
 
-/** A Hub asset joins on what it lent out, or on what it holds while nothing is borrowed. */
 const hubJoinOf = (ctx: MutationCtx, a: Doc<"hubAssets">, now: number) =>
   BigInt(a.owed) > 0n ? joinOf(ctx, "hubAsset", hubAssetKey(a), "owed", BigInt(a.owed), now) : joinOf(ctx, "hubAsset", hubAssetKey(a), "added", BigInt(a.added), now);
 
-/**
- * Where scopes without a stored real sample stop: the Hub assets' first real hourly sample (every sampled scope is read
- * at the same block, and a Hub asset is listed before anything that uses it), else their first real day, else the
- * series import's cursor, else now.
- */
 async function chainCutoff(ctx: MutationCtx, chainId: number, all: readonly Target[], now: number): Promise<number> {
   const hubs = all.filter((t) => t.kind === "hubAsset");
   for (const resolution of ["hour", "day"] as const) {
@@ -174,10 +141,6 @@ async function chainCutoff(ctx: MutationCtx, chainId: number, all: readonly Targ
   return checkpoint && checkpoint.seriesThroughTime >= 0 ? Math.min(now, checkpoint.seriesThroughTime) : now;
 }
 
-/**
- * Whether a pool's pre-listing history is imported: that import writes `history` rows before the listing, which would
- * merge with made-up rows of the same hours. A Uniswap v4 pool has no such import.
- */
 async function poolHistoryImported(ctx: MutationCtx, t: Extract<Target, { kind: "pool" }>): Promise<boolean> {
   const keys = [...new Set([poolAddressOfKey(t.market.pool), t.market.pool.toLowerCase()])];
   const rows = (
@@ -187,7 +150,6 @@ async function poolHistoryImported(ctx: MutationCtx, t: Extract<Target, { kind: 
   return rows.length > 0 || t.integration === "uniswap-v4";
 }
 
-/** The buckets one scope gets: none when its real samples already cover the window, or for a pool without real fees. */
 async function planScope(ctx: MutationCtx, t: Target, plan: { readonly cutoff: number; readonly now: number }): Promise<{ readonly buckets: SeedBucket[]; readonly covers: boolean }> {
   const windowOf = (j: Pick<Join, "hour" | "day">) => seedWindow({ hour: j.hour?.bucketStart ?? null, day: j.day?.bucketStart ?? null }, plan.cutoff, plan.now);
   switch (t.kind) {
@@ -199,7 +161,6 @@ async function planScope(ctx: MutationCtx, t: Target, plan: { readonly cutoff: n
       };
     }
     case "hubAssetSpoke": {
-      // The slice walks with its Hub asset, joined where the Hub asset joins.
       const hubKey = hubAssetKey(t.asset);
       const hub = await hubJoinOf(ctx, t.asset, plan.now);
       const s = t.slice;
@@ -214,7 +175,6 @@ async function planScope(ctx: MutationCtx, t: Target, plan: { readonly cutoff: n
       return { buckets: seedMarket({ scopeKey: t.scopeKey, join: joinValues(j) ?? current, collateralFactorBps: m.collateralFactorBps, window: windowOf(j) }), covers: j.covers };
     }
     case "pool": {
-      // A pool joins its real swaps only: without them its fee APR is 0, and its price would be made up too.
       const [hour, day] = await Promise.all([firstReal(ctx, "pool", t.scopeKey, "hour"), firstReal(ctx, "pool", t.scopeKey, "day")]);
       if (!hour || !(await poolHistoryImported(ctx, t))) return { buckets: [], covers: false };
       const firstDay = await ctx.db
@@ -227,10 +187,6 @@ async function planScope(ctx: MutationCtx, t: Target, plan: { readonly cutoff: n
   }
 }
 
-/**
- * Inserts the buckets no stored row holds yet and, when `covers`, writes over the scope's own live rows of the others,
- * each keeping its real values; returns how many it wrote and the bound of their starts.
- */
 async function write(ctx: MutationCtx, chainId: number, t: Target, buckets: readonly SeedBucket[], covers: boolean): Promise<{ readonly written: number; readonly until: number }> {
   let written = 0;
   let until = 0;
@@ -258,20 +214,14 @@ async function write(ctx: MutationCtx, chainId: number, t: Target, buckets: read
 }
 
 interface BatchResult {
-  /** True once every scope of the chain is marked. */
   readonly done: boolean;
-  /** True when the chain was already done: nothing was written. */
   readonly alreadyDone: boolean;
-  /** Scopes written, and scopes marked with nothing to write. */
   readonly seeded: number;
   readonly skipped: number;
-  /** `series` rows written. */
   readonly rows: number;
-  /** Scopes of the chain still unmarked. */
   readonly pending: number;
 }
 
-/** Seeds whole scopes in order until the next one would pass `MAX_WRITES` writes (see the file comment). */
 export const seedBatch = internalMutation({
   args: { chainId: v.number(), kinds: v.optional(v.array(kindArg)), nowSeconds: v.optional(v.number()) },
   handler: async (ctx, { chainId, kinds, nowSeconds }): Promise<BatchResult> => {
@@ -283,7 +233,6 @@ export const seedBatch = internalMutation({
     if (chain?.status === "done") return { done: true, alreadyDone: true, seeded: 0, skipped: 0, rows: 0, pending: 0 };
     const all = await targets(ctx, chainId, deployment);
     if (!chain) {
-      // The first call fixes the run's clock and the chain's cutoff for every later call.
       const now = Math.floor(nowSeconds ?? Date.now() / 1000);
       const cutoff = await chainCutoff(ctx, chainId, all, now);
       chain = (await ctx.db.get(await ctx.db.insert("seededHistory", { chainId, key: CHAIN_MARK, status: "running", cutoff, now, rows: 0, updatedAt: Date.now() })))!;
@@ -323,7 +272,6 @@ interface RunResult {
   readonly pending: number;
 }
 
-/** Calls `seedBatch` until the chain is done, or until a call seeds nothing more (a `kinds` run leaves the rest). */
 export const run = internalAction({
   args: { chainId: v.number(), kinds: v.optional(v.array(kindArg)), nowSeconds: v.optional(v.number()) },
   handler: async (ctx, args): Promise<RunResult> => {
@@ -337,7 +285,6 @@ export const run = internalAction({
   },
 });
 
-/** Deletes the made-up rows of whole scopes (or puts the real sample they cover back), at most `MAX_WRITES` a call, and their marks; the chain's mark last. */
 export const removeBatch = internalMutation({
   args: { chainId: v.number() },
   handler: async (ctx, { chainId }): Promise<{ readonly deleted: number; readonly done: boolean }> => {
@@ -374,7 +321,6 @@ export const removeBatch = internalMutation({
   },
 });
 
-/** Calls `removeBatch` until every made-up row and mark of the chain is gone. */
 export const remove = internalAction({
   args: { chainId: v.number() },
   handler: async (ctx, { chainId }): Promise<{ readonly deleted: number; readonly done: boolean; readonly batches: number }> => {

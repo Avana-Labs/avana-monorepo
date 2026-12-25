@@ -1,16 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-/**
- * The team's weekly report email (crons.ts, Mondays 08:00 UTC): new wallets, sign-ins, transactions, Ask AI use,
- * support requests, the most-used actions and markets and the busiest wallets, each against the week before.
- *
- * Built only from rows the app already stores; nothing extra is written for it. Each week is a bounded indexed range
- * read per table (`windowStats`), run twice (this week, last week) from one action, so the report costs two queries a
- * week. A source that reaches its row cap shows as "N+" rather than reading further.
- *
- * Not in the report, because the app records no visits: time on site, page views, clicks, and how long anyone stays.
- * The Sandbox runs in the visitor's tab, so its activity never reaches Convex either.
- */
+/** The team's weekly report email (crons.ts, Mondays 08:00 UTC): new wallets, sign-ins, transactions, Ask AI use, support requests, the most-used actions and markets and the busiest wallets, each against the week before. */
 
 import { v } from "convex/values"
 import { internal } from "./_generated/api"
@@ -38,7 +28,6 @@ type Ranked = Array<{ key: string; count: number }>
 export type WindowStats = {
   start: number
   end: number
-  /** Sources that reached their row cap: their counts are lower bounds. */
   capped: string[]
   newWallets: number
   activeWallets: number
@@ -74,7 +63,6 @@ function bump(counts: Map<string, number>, key: string) {
   counts.set(key, (counts.get(key) ?? 0) + 1)
 }
 
-/** One week's figures, from indexed range reads over [start, end). */
 export const windowStats = internalQuery({
   args: { start: v.number(), end: v.number() },
   handler: async (ctx, { start, end }): Promise<WindowStats> => {
@@ -177,7 +165,6 @@ export const windowStats = internalQuery({
   },
 })
 
-/** The source whose row cap bounds each count. */
 const SOURCE_OF: Partial<Record<CountKey, Source>> = {
   newWallets: "memberships",
   signIns: "sessions",
@@ -204,7 +191,6 @@ export function versus(now: number, before: number, fmt: (n: number) => string =
   return `${fmt(now)} (${pct > 0 ? "+" : ""}${pct.toFixed(0)}% vs ${fmt(before)})`
 }
 
-/** The report's subject and plain text. */
 export function formatWeeklyReport(cur: WindowStats, prev: WindowStats): { subject: string; text: string } {
   const plus = (key: CountKey) => {
     const source = SOURCE_OF[key]
@@ -249,7 +235,6 @@ export function formatWeeklyReport(cur: WindowStats, prev: WindowStats): { subje
   }
 }
 
-/** The weekly cron: this week against the week before, one email. Skips (logged) when email is not set up. */
 export const sendWeeklyReport = internalAction({
   args: {},
   handler: async (ctx): Promise<{ sent: boolean; reason?: string }> => {

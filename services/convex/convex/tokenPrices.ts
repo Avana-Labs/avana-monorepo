@@ -44,23 +44,17 @@ export const TOKEN_LLAMA_IDS: Record<string, string> = {
   ldo: "ethereum:0x5A98FcBEA516Cf06857215779Fd812CA3beF1B32",
   bal: "ethereum:0xba100000625a3754423978a60c9317c58a424e3D",
   aero: "coingecko:aerodrome-finance",
-  // Stablecoins (≈ $1, but track the real depeg instead of a pinned fixture).
   usde: "coingecko:ethena-usde",
   frxusd: "coingecko:frax-usd",
   usdg: "coingecko:global-dollar",
   rlusd: "coingecko:ripple-usd",
 }
 
-/**
- * Freshness thresholds against the 10-minute refresh cron: one missed run (20m) is `stale`,
- * several (45m) `invalid`, so a wedged cron surfaces without tripping on one network blip. A
- * failed refresh writes nothing, so rows age past these honestly.
- */
+/** Freshness thresholds against the 10-minute refresh cron: one missed run (20m) is `stale`, several (45m) `invalid`, so a wedged cron surfaces without tripping on one network blip. */
 export const PRICE_REFRESH_INTERVAL_MS = 10 * 60 * 1000
 export const PRICE_STALE_AFTER_MS = 20 * 60 * 1000
 export const PRICE_INVALID_AFTER_MS = 45 * 60 * 1000
 
-/** DefiLlama chain-name → EVM chainId, for parsing `chain:address` coin ids. */
 const LLAMA_CHAIN_IDS: Record<string, number> = {
   ethereum: 1,
   base: 8453,
@@ -78,25 +72,19 @@ export function parseLlamaId(llamaId: string): { chainId?: number; contractAddre
   return chainId ? { chainId } : {}
 }
 
-/** Classify a price row's age against the freshness thresholds. */
 export function classifyPriceStatus(ageMs: number): "fresh" | "stale" | "invalid" {
   if (ageMs >= PRICE_INVALID_AFTER_MS) return "invalid"
   if (ageMs >= PRICE_STALE_AFTER_MS) return "stale"
   return "fresh"
 }
 
-/**
- * Minimum DefiLlama `confidence` (0–1) to accept a quote; tracked coins normally resolve at
- * 0.99. Below it the quote is dropped and flagged stale rather than stored as authoritative.
- * Missing confidence counts as acceptable.
- */
+/** Minimum DefiLlama `confidence` (0–1) to accept a quote; tracked coins normally resolve at 0.99. */
 export const PRICE_MIN_CONFIDENCE = 0.8
 
 const USD_PEGGED_SYMBOLS = new Set(["usdc", "usdt", "dai", "gho", "crvusd", "usde", "frxusd", "usdg", "rlusd"])
 export const USD_PEGGED_MIN_PRICE = 0.5
 export const USD_PEGGED_MAX_PRICE = 1.5
 
-/** Reject provider/identity failures without pretending that a normal market depeg cannot happen. */
 export function isPlausibleTokenPrice(symbol: string, priceUsd: number) {
   if (!Number.isFinite(priceUsd) || priceUsd <= 0) return false
   if (!USD_PEGGED_SYMBOLS.has(symbol.toLowerCase())) return true
@@ -179,17 +167,7 @@ function quoteUnchanged(
   )
 }
 
-/**
- * Price freshness signal: the OLDEST row's last-refresh time, so the UI can warn instead of
- * presenting stale numbers as live. `oracleProviderHealth` advances on every successful
- * refresh even when quotes are unchanged, keeping identical responses observable without
- * rewriting every tokenPrices document.
- *
- * MUST return raw `updatedAt` only, never an ageMs/stale computed from Date.now(): a Convex
- * query is recomputed only when a document it read changes, so a wall-clock value would
- * freeze when the client subscribed and never flip fresh→stale. The client derives age
- * against its own ticking clock (token-prices-context).
- */
+/** Price freshness signal: the OLDEST row's last-refresh time, so the UI can warn instead of presenting stale numbers as live. */
 export const getPriceStatus = query({
   args: {},
   handler: async (ctx) => {
@@ -213,11 +191,7 @@ export const getPriceStatus = query({
   },
 })
 
-/**
- * Live price map for clients. Reads ONLY `tokenPrices` so an identical provider refresh
- * that advances `oracleProviderHealth` does not invalidate this subscription.
- * Freshness/`checkedAt` comes from `getPriceStatus`.
- */
+/** Live price map for clients. Reads ONLY `tokenPrices` so an identical provider refresh that advances `oracleProviderHealth` does not invalidate this subscription. */
 export const getPriceSnapshot = query({
   args: {},
   handler: async (ctx) => {
@@ -243,7 +217,6 @@ export const getPriceSnapshot = query({
   },
 })
 
-/** Upsert price rows by symbol. Identical provider quotes write zero quote rows. */
 export const upsertPrices = internalMutation({
   args: {
     rows: v.array(
@@ -283,7 +256,6 @@ export const upsertPrices = internalMutation({
         unchanged += 1
         continue
       }
-      // A price without its day's change clears the last one: a kept change would belong to an older price.
       if (existing) await ctx.db.patch(existing._id, { ...row, priceChange24hWad: row.priceChange24hWad })
       else await ctx.db.insert("tokenPrices", row)
       written += 1
@@ -333,7 +305,6 @@ export const snapshotDailyTokenPrices = internalMutation({
   },
 })
 
-/** Historical daily price series for a token (charts). Separate from the current `getPrices`. */
 export const getTokenPriceHistory = query({
   args: { symbol: v.string() },
   handler: async (ctx, { symbol }) => {
@@ -354,10 +325,7 @@ type LlamaResponse = {
   coins: Record<string, { price: number; decimals?: number; confidence?: number; symbol?: string; timestamp?: number }>
 }
 
-/**
- * Each coin's change over the last 24 hours in percent, from the series the token picker draws, so Ask AI and the
- * picker give one figure. An extra: a failed read prices the tokens without it.
- */
+/** Each coin's change over the last 24 hours in percent, from the series the token picker draws, so Ask AI and the picker give one figure. */
 async function fetchDayChanges(ids: string): Promise<Record<string, unknown>> {
   try {
     const res = await fetch(`https://coins.llama.fi/percentage/${encodeURIComponent(ids)}?period=1d`)
@@ -371,15 +339,7 @@ async function fetchDayChanges(ids: string): Promise<Record<string, unknown>> {
 const percentToWad = (pct: unknown) =>
   typeof pct === "number" && Number.isFinite(pct) ? (BigInt(Math.round(pct * 1e8)) * 100_000_000n).toString() : undefined
 
-/**
- * Fetch current prices from DefiLlama and upsert them. Internal-only: invoked by the
- * cron (or the CLI via `npx convex run`); never publicly callable, so anonymous
- * callers can't trigger outbound fetches or price-table writes.
- *
- * Failures are logged with a greppable `[prices]` prefix and re-thrown so the scheduled
- * run is recorded as FAILED (observable/alertable in the Convex dashboard) rather than
- * silently leaving the UI on last-known values. `getPriceStatus` then surfaces staleness.
- */
+/** Internal-only: invoked by the cron (or the CLI via `npx convex run`); never publicly callable, so anonymous callers can't trigger outbound fetches or price-table writes. */
 export const refreshPrices = internalAction({
   args: {},
   handler: async (ctx): Promise<{ written: number; fetched: number }> => {
@@ -395,16 +355,12 @@ export const refreshPrices = internalAction({
         .map(([symbol, llamaId]) => {
           const coin = json.coins[llamaId]
           if (!coin) return null
-          // Require a finite, strictly-positive USD price: `typeof NaN === "number"` (as are 0
-          // and negatives), so a plain type check would store an insane quote as authoritative
-          // and divide by it downstream.
+          // Require a finite, strictly-positive USD price: `typeof NaN === "number"` (as are 0 and negatives), so a plain type check would store an insane quote as authoritative and divide by it downstream.
           if (!isPlausibleTokenPrice(symbol, coin.price)) return null
-          // Reject quotes below the confidence threshold as too unreliable to treat as real.
-          // Missing confidence is acceptable, so an omitted field never empties the batch.
+          // Reject quotes below the confidence threshold as too unreliable to treat as real. Missing confidence is acceptable, so an omitted field never empties the batch.
           if (typeof coin.confidence === "number" && coin.confidence < PRICE_MIN_CONFIDENCE) return null
           const { chainId, contractAddress } = parseLlamaId(llamaId)
-          // DefiLlama's per-coin `timestamp` is in SECONDS; absent → now, so an omitted field
-          // never looks artificially ancient.
+          // DefiLlama's per-coin `timestamp` is in SECONDS; absent → now, so an omitted field never looks artificially ancient.
           const sourceUpdatedAt = typeof coin.timestamp === "number" ? coin.timestamp * 1000 : now
           return {
             symbol,
@@ -425,8 +381,7 @@ export const refreshPrices = internalAction({
         })
         .filter((r): r is NonNullable<typeof r> => r !== null)
       if (rows.length === 0) {
-        // Fetched but nothing usable: fail the run so the UI does not serve stale values as
-        // though the refresh worked.
+        // Fetched but nothing usable: fail the run so the UI does not serve stale values as though the refresh worked.
         throw new Error("DefiLlama returned no usable prices")
       }
       const { written: quotesWritten } = await ctx.runMutation(internal.tokenPrices.upsertPrices, { rows })

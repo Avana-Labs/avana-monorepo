@@ -18,10 +18,7 @@ type ErrorLike = {
   response?: { error?: unknown }
 }
 
-/**
- * Whether the model's provider turned the request away for being busy (429, 5xx, or the same said inside the stream),
- * so the same request is worth sending later. A spent account or a bad key answers 429 or 401 too, and never is.
- */
+/** A spent account or a bad key answers 429 or 401 too, and never is. */
 export function isProviderBusy(error: unknown, depth = 0): boolean {
   if (!error || typeof error !== "object" || depth > 4) return false
   const { name, lastError, cause, error: inner, statusCode, isRetryable, responseBody, code, type, response } = error as ErrorLike

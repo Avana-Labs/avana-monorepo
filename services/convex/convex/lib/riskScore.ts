@@ -1,23 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The market risk score, model `avana-risk-v2`: 0 (safest) to 100, the sum of capped points from chain inputs the
-// pages already read. The weights are this file's constants, so a risk-team model replaces this function and bumps
-// RISK_MODEL; stored scores name the model that produced them. v1 scored only the premium and trouble already
-// happening, so every calm market read 0, a volatile pair the same as a stable one.
-//
-// | Input | Points |
-// |---|---|
-// | Pair: how far the two prices drift apart | Stable 4, Correlated 10, Volatile 24 |
-// | Liquidation buffer: liquidation threshold minus max LTV | 12 at none, 0 from 10 points up |
-// | Pool depth: the pool's liquidity in USD | 0 from $10M, 12 at $100K and under or not measured |
-// | Range: price move that leaves the market's range | Full range 0; 10 at the edge, 0 from 10 % (1 % for a stable pair, 3 % correlated); out of range 15 |
-// | Price age, against the feeds' heartbeat | 0 within it, 10 from twice it; no price 25 |
-// | Collateral risk premium (bps) | bps / 20, at most 20 |
-// | Hub pause | Frozen 10, Paused 20 |
-// | Debt in accounts below health factor 1.10 | 20 × its share of the market's debt |
-// | Bad debt reported in the last 7 days | 10 |
-//
-// Levels: below 20 low, below 40 moderate, below 60 elevated, else high.
+// The weights are this file's constants, so a risk-team model replaces this function and bumps RISK_MODEL; stored scores name the model that produced them. v1 scored only the premium and trouble already happening, so every calm market read 0, a volatile pair the same as a stable one. | Input | Points | |---|---| | Pair: how far the two prices drift apart | Stable 4, Correlated 10, Volatile 24 | | Liquidation buffer: liquidation threshold minus max LTV | 12 at none, 0 from 10 points up | | Pool depth: the pool's liquidity in USD | 0 from $10M, 12 at $100K and under or not measured | | Range: price move that leaves the market's range | Full range 0; 10 at the edge, 0 from 10 % (1 % for a stable pair, 3 % correlated); out of range 15 | | Price age, against the feeds' heartbeat | 0 within it, 10 from twice it; no price 25 | | Collateral risk premium (bps) | bps / 20, at most 20 | | Hub pause | Frozen 10, Paused 20 | | Debt in accounts below health factor 1.10 | 20 × its share of the market's debt | | Bad debt reported in the last 7 days | 10 | Levels: below 20 low, below 40 moderate, below 60 elevated, else high.
 
 import type { RiskLevel } from "./uiTypes.ts";
 
@@ -30,11 +13,9 @@ export interface RiskInputs {
   /** Max LTV and liquidation threshold, bps. */
   readonly maxLtvBps: number;
   readonly liquidationThresholdBps: number;
-  /** The pool's liquidity in USD; null when not measured. */
   readonly poolTvlUsd: number | null;
   /** Smallest price move that leaves the market's range, percent; negative outside it; "full" for a Full range market; null without a pool price. */
   readonly rangeRoomPct: number | "full" | null;
-  /** Age of the oldest price behind the collateral, seconds; null when its time is not read. */
   readonly priceAgeSec: number | null;
   readonly heartbeatSec: number | null;
   readonly priceAvailable: boolean;
@@ -73,7 +54,6 @@ const kindOf = (symbol: string) => {
   return STABLE.test(s) ? "stable" : BTC_LIKE.test(s) ? "btc" : ETH_LIKE.test(s) ? "eth" : "other";
 };
 
-/** How two tokens' prices move together: two dollars are stable, two ETH (or two BTC) tokens correlated, the rest volatile. */
 export function pairKindOf(a: string, b: string): PairKind {
   const [x, y] = [kindOf(a), kindOf(b)];
   if (x !== y || x === "other") return "volatile";
@@ -131,7 +111,6 @@ export function atRiskDebtShare(positions: readonly { collateralUsd8: string; de
     const debt = BigInt(p.debtUsd8);
     if (debt === 0n) continue;
     total += debt;
-    // HF = collateral × CF / debt < band  ⇔  collateral × CF × 100 < band × 100 × debt × 10⁴.
     if (BigInt(p.collateralUsd8) * BigInt(collateralFactorBps) * 100n < BigInt(Math.round(band * 100)) * debt * 10_000n) risky += debt;
   }
   return total === 0n ? 0 : Number((risky * 10_000n) / total) / 10_000;

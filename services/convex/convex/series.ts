@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// One query for every chart: the points of one metric of one scope, hourly for the last 30 days or daily, gaps
-// filled, each with the block it was read at. Values stay in the scope's units (base units, RAY, 8-decimal USD).
+// One query for every chart: the points of one metric of one scope, hourly for the last 30 days or daily, gaps filled, each with the block it was read at. Values stay in the scope's units (base units, RAY, 8-decimal USD).
 
 import { v } from "convex/values";
 import { RESOLUTION_SECONDS } from "@avana/services-common/series";

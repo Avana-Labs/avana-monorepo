@@ -132,10 +132,7 @@ export function createAskAITurnTools(turnId: Id<"askAITurns">, prompt: string) {
     search_markets: createTool({
       description:
         "Search Avana's canonical Convex market catalog for the user's current price, pool, rate, liquidity, or market question.",
-      // The server already owns the exact user prompt. Do not let the model
-      // weaken "AAVE token price" into "Aave markets" and change retrieval.
       inputSchema: z.object({ limit: z.number().int().min(1).max(20).optional() }),
-      // A Sandbox turn reads the Sandbox markets its tab sent; any other turn the chain's.
       execute: (ctx, input): Promise<unknown> =>
         ctx.runQuery(internal.askAITools.searchMarketsForTurn, { turnId, query: prompt, limit: input.limit }),
     }),
@@ -148,7 +145,6 @@ export function createAskAITurnTools(turnId: Id<"askAITurns">, prompt: string) {
         range: z.enum(PRICE_CHART_RANGES).optional(),
       }),
       execute: async (ctx, input): Promise<unknown> => loadPriceChart(ctx, input),
-      // The model reads the summary; the points (up to 600) go only to the chart under the reply.
       toModelOutput: (_ctx, { output }) => {
         const { summary, unavailable } = (output ?? {}) as { summary?: unknown; unavailable?: unknown }
         return { type: "json", value: JSON.parse(JSON.stringify({ summary: summary ?? null, unavailable: unavailable ?? [] })) }

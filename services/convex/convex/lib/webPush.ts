@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Web Push with WebCrypto only: the message body is encrypted for the browser's subscription keys under RFC 8291
-// (`aes128gcm` content coding, RFC 8188, one record) and the request carries a VAPID ES256 JWT (RFC 8292). Keys are
-// base64url as browsers and the usual VAPID tools give them: the subscription's `p256dh` (65-byte uncompressed P-256
-// point) and `auth` (16 bytes), the VAPID public key (65 bytes) and private key (the 32-byte scalar).
+// Keys are base64url as browsers and the usual VAPID tools give them: the subscription's `p256dh` (65-byte uncompressed P-256 point) and `auth` (16 bytes), the VAPID public key (65 bytes) and private key (the 32-byte scalar).
 
 const enc = new TextEncoder();
 
@@ -34,7 +31,6 @@ function concat(...parts: Uint8Array[]): Uint8Array {
   return out;
 }
 
-/** A copy backed by a plain ArrayBuffer, the type WebCrypto takes. */
 const buf = (u: Uint8Array): ArrayBuffer => u.slice().buffer as ArrayBuffer;
 
 async function hmac(key: Uint8Array, data: Uint8Array): Promise<Uint8Array> {
@@ -42,13 +38,11 @@ async function hmac(key: Uint8Array, data: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await crypto.subtle.sign("HMAC", k, buf(data)));
 }
 
-/** HKDF-SHA-256 for an output of at most 32 bytes: one extract and one expand block. */
 async function hkdf(salt: Uint8Array, ikm: Uint8Array, info: Uint8Array, length: number): Promise<Uint8Array> {
   const prk = await hmac(salt, ikm);
   return (await hmac(prk, concat(info, new Uint8Array([1])))).slice(0, length);
 }
 
-/** True for a 65-byte uncompressed P-256 point. */
 export function isP256Point(bytes: Uint8Array): boolean {
   return bytes.length === 65 && bytes[0] === 4;
 }
@@ -67,12 +61,10 @@ function p256Jwk(publicPoint: Uint8Array, scalar?: Uint8Array): P256Jwk {
 }
 
 export interface SenderKeys {
-  /** The application server's ephemeral ECDH key pair; its public half is the 65-byte point. */
   readonly privateKey: CryptoKey;
   readonly publicKey: Uint8Array;
 }
 
-/** A fresh ephemeral ECDH key pair for one message. */
 export async function ephemeralKeys(): Promise<SenderKeys> {
   const pair = (await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"])) as { privateKey: CryptoKey; publicKey: CryptoKey };
   return { privateKey: pair.privateKey, publicKey: new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey)) };
@@ -87,10 +79,7 @@ export async function senderKeysFrom(publicPoint: Uint8Array, scalar: Uint8Array
 /** Record size written in the header; one record carries the whole message. */
 const RECORD_SIZE = 4096;
 
-/**
- * Encrypts `plaintext` for a subscription (RFC 8291 section 3.4): ECDH with the browser's key, the auth secret mixed in,
- * then one aes128gcm record with the last-record delimiter. Returns the request body (header and ciphertext).
- */
+/** Encrypts `plaintext` for a subscription (RFC 8291 section 3.4): ECDH with the browser's key, the auth secret mixed in, then one aes128gcm record with the last-record delimiter. */
 export async function encryptPayload(
   plaintext: Uint8Array,
   subscription: { p256dh: Uint8Array; auth: Uint8Array },
@@ -124,10 +113,7 @@ export function audienceOf(endpoint: string): string {
   return new URL(endpoint).origin;
 }
 
-/**
- * The `Authorization` header value for a push request (RFC 8292): `vapid t=<ES256 JWT>, k=<public key>`. The JWT names
- * the endpoint's origin, expires in 12 hours (at most 24 are allowed) and carries the contact `subject`.
- */
+/** The `Authorization` header value for a push request (RFC 8292): `vapid t=<ES256 JWT>, k=<public key>`. */
 export async function vapidAuthorization(
   endpoint: string,
   vapid: { publicKey: string; privateKey: string; subject: string },
@@ -145,7 +131,6 @@ export async function vapidAuthorization(
   return `vapid t=${signingInput}.${base64UrlEncode(signature)}, k=${base64UrlEncode(publicPoint)}`;
 }
 
-/** The request one push sends: the endpoint, its headers and the encrypted body. */
 export async function pushRequest(
   subscription: { endpoint: string; p256dh: string; auth: string },
   payload: string,

@@ -44,7 +44,6 @@ if (chains.length > 0) {
   crons.daily("notify rewards ready", { hourUTC: 9, minuteUTC: 15 }, internal.alerts.sweepRewardsReady, {});
   crons.daily("prune notifications older than 90 days", { hourUTC: 3, minuteUTC: 40 }, internal.wallet.notifications.prune, {});
 
-  // The team's weekly report email (weeklyReport.ts): two bounded reads and one email a week.
   crons.weekly("email the weekly report", { dayOfWeek: "monday", hourUTC: 8, minuteUTC: 0 }, internal.weeklyReport.sendWeeklyReport, {});
 }
 

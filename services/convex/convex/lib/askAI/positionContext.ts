@@ -3,37 +3,27 @@
 /** Aave V4: one collateral factor serves as a market's borrow limit and its liquidation threshold. */
 const liquidationThresholdPctFromMaxLtvPct = (maxLtvPct: number) => maxLtvPct
 
-/**
- * Single source of every financial number an Ask AI mode run displays. Pure — no Convex,
- * React or network. Callers build ONE immutable {@link PositionContext} per run and read all
- * widget numbers from the `compute*` functions, so one answer can never mix two timestamps
- * or two position states.
- */
+/** Callers build ONE immutable {@link PositionContext} per run and read all widget numbers from the `compute*` functions, so one answer can never mix two timestamps or two position states. */
 
 const DAYS_PER_YEAR = 365
 
 export type RiskLevel = "low" | "elevated" | "critical"
 
-/** A single leg of a (possibly LP) collateral position. Weights across a position sum to ~1. */
 export type PositionConstituent = {
   symbol: string
   weight: number
-  /** USD value of this leg, when the split is priced. */
   valueUsd?: number
   /** Trailing-7d fee APR for this leg (percent), when priced. */
   feeApr7dPct?: number
-  /** Concentrated-LP in-range flag, when applicable. */
   inRange?: boolean
 }
 
-/** Raw, already-decoded inputs for one position. `buildPositionContext` turns this into an immutable snapshot. */
 export type PositionSnapshotInput = {
   positionId: string
   product: "borrow" | "lend"
   collateralValueUsd: number
   debtValueUsd: number
   maxLtvPct: number
-  /** Falls back to a maxLtv-derived threshold when omitted. */
   liquidationThresholdPct?: number
   /** Annual borrow rate on the debt (percent), when known. */
   borrowApyPct?: number
@@ -43,7 +33,6 @@ export type PositionSnapshotInput = {
   lastUpdatedAt: number
 }
 
-/** Immutable per-run snapshot. Every `compute*` reads from this, guaranteeing one shared state + timestamp. */
 export type PositionContext = Readonly<{
   snapshotId: string
   asOf: number
@@ -71,9 +60,7 @@ export function riskLevelFromHealthFactor(healthFactor: number | null): RiskLeve
   return "low"
 }
 
-// A tiny, dependency-free FNV-1a hash so a snapshot's identity is deterministic across
-// processes without pulling in a crypto/hashing dependency. Collisions are irrelevant
-// here — the id only has to be stable and unique-enough within a wallet's runs.
+// A tiny, dependency-free FNV-1a hash so a snapshot's identity is deterministic across processes without pulling in a crypto/hashing dependency.
 function fnv1a(input: string): string {
   let hash = 0x811c9dc5
   for (let index = 0; index < input.length; index += 1) {
@@ -83,7 +70,6 @@ function fnv1a(input: string): string {
   return (hash >>> 0).toString(16).padStart(8, "0")
 }
 
-/** Deterministic snapshot id for a given input + timestamp. Same inputs → same id. */
 export function snapshotIdFor(input: PositionSnapshotInput, asOf: number): string {
   const canonicalConstituents = (input.constituents ?? [])
     .map((c) => `${c.symbol.toUpperCase()}:${c.weight}:${c.valueUsd ?? ""}:${c.feeApr7dPct ?? ""}:${c.inRange ?? ""}`)
@@ -105,10 +91,6 @@ export function snapshotIdFor(input: PositionSnapshotInput, asOf: number): strin
   return `snap_${fnv1a(canonical)}`
 }
 
-/**
- * Build the immutable snapshot for a run. The returned object (and its constituents array)
- * is frozen, so a widget cannot mutate shared state mid-answer.
- */
 export function buildPositionContext(input: PositionSnapshotInput, asOf: number): PositionContext {
   const liquidationThresholdPct = input.liquidationThresholdPct ?? liquidationThresholdPctFromMaxLtvPct(input.maxLtvPct)
   const currentLtv = input.collateralValueUsd > 0 ? input.debtValueUsd / input.collateralValueUsd : 0
@@ -170,7 +152,6 @@ export function computeBorrowCapacity(
     availableUsd: Math.max(0, maxDebtUsd - ctx.debtValueUsd),
     atHfTargets: targets.map((healthFactor) => ({
       healthFactor,
-      // Debt that keeps HF at the target: collateral * LT / target.
       borrowableUsd: Math.max(0, liquidationValue / healthFactor - ctx.debtValueUsd),
     })),
   }
@@ -213,7 +194,6 @@ export function addCollateralToReachHealthFactor(ctx: PositionContext, targetHea
 type InterestPerDay = {
   debtUsd: number
   borrowApyPct: number | null
-  /** null when there is debt but the rate is unknown; 0 when there is no debt. */
   interestPerDayUsd: number | null
 }
 
@@ -230,7 +210,6 @@ export function computeInterestPerDay(ctx: PositionContext): InterestPerDay {
 type FeePerDay = {
   lpValueUsd: number
   feeApr7dPct: number | null
-  /** null when no fee data is available for the position. */
   feePerDayUsd: number | null
 }
 
@@ -257,10 +236,6 @@ export type NetCarry = {
   projected30dUsd: number | null
 }
 
-/**
- * No-leverage net carry: fee income minus borrow interest. Returns nulls (not a fake $0)
- * whenever an input the number depends on is unknown, so the UI can honestly show "—".
- */
 export function computeNetCarry(ctx: PositionContext): NetCarry {
   const { feePerDayUsd } = computeFeePerDay(ctx)
   const { interestPerDayUsd } = computeInterestPerDay(ctx)
@@ -283,7 +258,6 @@ export type StressOutcome = {
   liquidated: boolean
 }
 
-/** Apply a uniform collateral price shock (e.g. -10, -20, -30) and report the resulting risk. */
 export function simulateStress(ctx: PositionContext, priceShockPct: number): StressOutcome {
   const shockedCollateralValueUsd = Math.max(0, ctx.collateralValueUsd * (1 + priceShockPct / 100))
   const ltv =
@@ -323,8 +297,7 @@ export function computeLiquidationBoundaryCurve(
   for (let shock = 0; shock >= minShockPct - 1e-9; shock -= stepPct) {
     points.push({ priceShockPct: shock, healthFactor: simulateStress(ctx, shock).healthFactor })
   }
-  // HF scales linearly with collateral: HF(shock) = HF0 * (1 + shock/100). HF = 1 at
-  // shock = (1/HF0 - 1) * 100.
+  // HF scales linearly with collateral: HF(shock) = HF0 * (1 + shock/100).
   const liquidationPriceShockPct =
     ctx.healthFactor === null || ctx.healthFactor <= 0 ? null : (1 / ctx.healthFactor - 1) * 100
   return { points, liquidationPriceShockPct }
@@ -342,7 +315,6 @@ export type ComparableLP = ComparableLPInput & {
   netCarryPerDayUsd: number | null
 }
 
-/** Rank candidate LPs by net APY (fee APR minus borrow cost), best first. Pure over the given candidates. */
 export function rankComparableLPs(ctx: PositionContext, candidates: ComparableLPInput[]): ComparableLP[] {
   return candidates
     .map((candidate) => {

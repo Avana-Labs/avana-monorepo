@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The signed-in wallet's referrals: `myCode` gives its invite code (created on first use), `attribute` records that it
-// arrived with someone's code (once, only while it is new), and `summary` counts the wallets it invited. Credit for the
-// owner is awarded in lib/referrals.ts. `leaderboard` ranks owners by active invited wallets, then invited wallets.
+// The signed-in wallet's referrals: `myCode` gives its invite code (created on first use), `attribute` records that it arrived with someone's code (once, only while it is new), and `summary` counts the wallets it invited.
 
 import { v } from "convex/values";
 import { getAddress } from "viem";
@@ -34,7 +32,6 @@ export const attribute = mutation({
   },
 });
 
-/** The wallet's code (null until it asks for one) and how many wallets it invited and how many of them are active. */
 export const summary = query({
   args: { wallet: v.string() },
   handler: async (ctx, { wallet }): Promise<{ code: string | null; invited: number; active: number }> => {
@@ -59,7 +56,6 @@ export interface LeaderboardRow {
   readonly active: number;
 }
 
-/** The session wallet, or null for no session or an ended one: the leaderboard itself is public. */
 async function sessionWalletOrNull(ctx: QueryCtx): Promise<string | null> {
   try {
     return await getSessionWallet(ctx);
@@ -68,11 +64,7 @@ async function sessionWalletOrNull(ctx: QueryCtx): Promise<string | null> {
   }
 }
 
-/**
- * The top 50 invite-code owners, by active invited wallets and then invited wallets; ties share a rank. `me` is the
- * signed-in wallet's own place, given only when `wallet` is the session's wallet and it has invited someone. Owners
- * leave shortened (`0x1234…abcd`): the board is public, and full addresses made it a list of our users.
- */
+/** The top 50 invite-code owners, by active invited wallets and then invited wallets; ties share a rank. `me` is the signed-in wallet's own place, given only when `wallet` is the session's wallet and it has invited someone. */
 export const leaderboard = query({
   args: { wallet: v.optional(v.string()) },
   handler: async (ctx, { wallet }): Promise<{ rows: LeaderboardRow[]; me: { rank: number; invited: number; active: number } | null }> => {
@@ -97,10 +89,6 @@ export const leaderboard = query({
   },
 });
 
-/**
- * One-off: rebuilds `referralTotals` from the attributions, a page of owners at a time (run once after the table was
- * added; later attributions keep it in step).
- */
 export const backfillTotals = internalMutation({
   args: { cursor: v.optional(v.union(v.string(), v.null())) },
   handler: async (ctx, { cursor }): Promise<{ owners: number; done: boolean }> => {

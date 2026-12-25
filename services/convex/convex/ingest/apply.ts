@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The mutations of the import. Each applies a whole unit or nothing: one export page (logs, accounts, changelog
-// rows, listing operations, checkpoint), one series page, one pool-history range, or one snapshot of current rows.
+// Each applies a whole unit or nothing: one export page (logs, accounts, changelog rows, listing operations, checkpoint), one series page, one pool-history range, or one snapshot of current rows.
 
 import { v } from "convex/values";
 import { keccak256, toHex } from "viem";
@@ -25,7 +24,6 @@ import { movePositionTotals } from "../lib/riskTotals.ts";
 import { walletField } from "../lib/wallet.ts";
 import { recordWalletActivity } from "../lib/walletActivity.ts";
 
-/** The integration kind as the web app's balance reader names it (`keccak256` of the protocol tag). */
 export function ammProtocolOf(kind: string | undefined): `0x${string}` {
   return keccak256(toHex(kind === "slipstream" ? "AERODROME_SLIPSTREAM" : kind === "uniswap-v4" ? "UNISWAP_V4" : "UNISWAP_V3"));
 }
@@ -41,7 +39,6 @@ export const state = internalQuery({
   }),
 });
 
-/** Where the import stands, without the chain's large deployment row: `listed` is false for a chain that has none. */
 export const progress = internalQuery({
   args: { chainId: v.number() },
   handler: async (ctx, { chainId }) => {
@@ -54,18 +51,10 @@ async function contentSlug(ctx: MutationCtx, scope: "lend" | "asset" | "pool" | 
   return (await ctx.db.query("marketContent").withIndex("by_key", (q) => q.eq("scope", scope).eq("chainId", chainId).eq("key", key)).unique())?.slug ?? null;
 }
 
-/**
- * A row of one snapshot whose values equal the stored row's is rewritten only once its stored read is this old: every
- * write re-runs each subscription on the table, and the read time (`blockNumber`, `timestamp`, `updatedAt`) moves at
- * every refresh while the values mostly do not. A changed value is written at once.
- */
+/** A row of one snapshot whose values equal the stored row's is rewritten only once its stored read is this old: every write re-runs each subscription on the table, and the read time (`blockNumber`, `timestamp`, `updatedAt`) moves at every refresh while the values mostly do not. */
 export const UNCHANGED_REWRITE_MS = 10 * 60_000;
 
-/**
- * Significant digits a large integer value (an amount, an index, a rate, a price) is compared at. Interest accrual moves
- * every total and index a little each block; a move below one part in 10^6 is not a change until the row's rewrite
- * time, so an idle market is written every few minutes instead of every sample. Small integers compare exactly.
- */
+/** Interest accrual moves every total and index a little each block; a move below one part in 10^6 is not a change until the row's rewrite time, so an idle market is written every few minutes instead of every sample. */
 export const COMPARE_DIGITS = 6;
 const LARGE_INTEGER = /^-?\d{7,}$/;
 
@@ -77,10 +66,8 @@ function comparable(s: string): string {
   return `${sign}${digits.slice(0, COMPARE_DIGITS)}e${digits.length}`;
 }
 
-/** Fields that say when a row was read, not what it holds. */
 const READ_FIELDS: ReadonlySet<string> = new Set(["_id", "_creationTime", "updatedAt", "blockNumber", "timestamp"]);
 
-/** The row's values in one canonical text: keys sorted, the read fields left out. */
 function valuesOf(row: object, top = true): string {
   const canon = (x: unknown, outer: boolean): unknown => {
     if (Array.isArray(x)) return x.map((y) => canon(y, false));
@@ -96,18 +83,12 @@ function valuesOf(row: object, top = true): string {
   return JSON.stringify(canon(row, top));
 }
 
-/** True when `row` must be written over `existing`: a value changed (large integers at COMPARE_DIGITS significant
- *  digits), or the stored read is `rewriteMs` (UNCHANGED_REWRITE_MS by default) old. */
+/** True when `row` must be written over `existing`: a value changed (large integers at COMPARE_DIGITS significant digits), or the stored read is `rewriteMs` (UNCHANGED_REWRITE_MS by default) old. */
 export function needsWrite(existing: { readonly updatedAt: number }, row: { readonly updatedAt: number }, rewriteMs = UNCHANGED_REWRITE_MS): boolean {
   return valuesOf(existing) !== valuesOf(row) || row.updatedAt - existing.updatedAt >= rewriteMs;
 }
 
-/**
- * The price fields of a row whose sample may have failed to read the price (F-052, partial pricing). A
- * good read writes the new price and drops any stale mark. A failed read keeps the row's last price, marked stale since
- * the first failure, so the pages show "Price unavailable" for that asset only; a row seen for the first time has no last
- * price and is written at 0, stale.
- */
+/** The price fields of a row whose sample may have failed to read the price (F-052, partial pricing). A good read writes the new price and drops any stale mark. */
 type KeptPrice<K extends string> = Partial<Record<K, string>> & { priceStaleSince?: number };
 
 export function keptPrice<K extends "priceUsd8" | "debtPrice">(
@@ -121,7 +102,6 @@ export function keptPrice<K extends "priceUsd8" | "debtPrice">(
   return { [field]: existing[field], priceStaleSince: existing.priceStaleSince ?? now } as KeptPrice<K>;
 }
 
-/** The name of each row of a snapshot, for the rows a run found changed. */
 export const snapshotKeys = {
   hub: (h: { hub: string }) => `hub ${h.hub}`,
   hubAsset: (a: { hub: string; assetId: string }) => `asset ${a.hub}:${a.assetId}`,
@@ -130,7 +110,6 @@ export const snapshotKeys = {
   market: (m: { integrationId: number; marketId: string }) => `market ${m.integrationId}:${m.marketId}`,
 };
 
-/** The rows of `after` that differ from `before`, whatever the block they were read at. */
 export function changedRows(before: ChainSnapshot, after: ChainSnapshot): string[] {
   const rowsOf = (s: ChainSnapshot): [string, string][] => {
     const text = (row: object) => JSON.stringify(row, (k, x) => (k === "blockNumber" || k === "timestamp" ? undefined : x));
@@ -146,19 +125,12 @@ export function changedRows(before: ChainSnapshot, after: ChainSnapshot): string
   return rowsOf(after).flatMap(([key, text]) => (known.get(key) === text ? [] : [key]));
 }
 
-/**
- * Writes the current rows of one snapshot: Hubs (a Hub recorded since the last run is inserted), Hub assets, slices,
- * reserves and markets. With `changed` (`changedRows`) only those rows are read and compared; without it all are, and
- * the rows of reserves and slices that left the chain's views are removed; of all the rows, an existing one is replaced
- * only when `needsWrite` says so.
- */
 export const applySnapshot = internalMutation({
   args: { snapshot: v.any(), changed: v.optional(v.array(v.string())) },
   handler: async (ctx, { snapshot, changed }) => {
     const all = snapshot as ChainSnapshot;
     const only = changed && new Set(changed);
     const due = <R>(rows: readonly R[], key: (row: R) => string) => (only ? rows.filter((r) => only.has(key(r))) : rows);
-    // A row named in `changed` differs from the last read, by however little: it is written, since no later run names it again.
     const rewriteMs = only ? 0 : undefined;
     const s = {
       ...all,
@@ -203,8 +175,6 @@ export const applySnapshot = internalMutation({
         if (needsWrite(existing, row, rewriteMs)) await ctx.db.replace(existing._id, row);
       } else await ctx.db.insert("hubAssetSpokes", row);
     }
-    // Default slugs per (Spoke, Hub, token), over every reserve: the same token drawn from two Hubs on one Spoke gets two
-    // pages. Asked only for a row that has no slug yet, or when all rows are written.
     let defaultSlugs: ReturnType<typeof assetSlugs> | null = null;
     const defaults = async () => (defaultSlugs ??= assetSlugs(
       s.chainId,
@@ -254,7 +224,6 @@ export const applySnapshot = internalMutation({
   },
 });
 
-/** Every Lend Spoke of a chain: the deployment's and those the sampler found on Hubs recorded later. */
 export async function lendSpokesOf(ctx: QueryCtx, dep: Doc<"deployments">): Promise<Set<string>> {
   const hubs = await ctx.db.query("hubs").withIndex("by_key", (q) => q.eq("chainId", dep.chainId)).collect();
   return new Set([...dep.lendSpokes, ...hubs.flatMap((h) => h.lendSpokes)]);
@@ -262,7 +231,6 @@ export async function lendSpokesOf(ctx: QueryCtx, dep: Doc<"deployments">): Prom
 
 export function resolver(ctx: QueryCtx, dep: Doc<"deployments">, lendSpokes: ReadonlySet<string>): Resolver {
   const chainId = dep.chainId;
-  // The chain's Hub assets, read once for all the records of a page.
   let assets: Promise<Doc<"hubAssets">[]> | undefined;
   const hubAssets = () => (assets ??= ctx.db.query("hubAssets").withIndex("by_key", (q) => q.eq("chainId", chainId)).collect());
   return {
@@ -315,11 +283,7 @@ export function resolver(ctx: QueryCtx, dep: Doc<"deployments">, lendSpokes: Rea
   };
 }
 
-/**
- * Applies one validated export page if it starts at the checkpoint (a second, overlapping run sees the moved
- * checkpoint and writes nothing). A record already stored is skipped; the same key with another block hash aborts
- * the mutation, which stops the import for the rebuild (README, "Reorg rebuild").
- */
+/** A record already stored is skipped; the same key with another block hash aborts the mutation, which stops the import for the rebuild (README, "Reorg rebuild"). */
 export const applyPage = internalMutation({
   args: { chainId: v.number(), page: v.any() },
   handler: async (ctx, { chainId, page: raw }) => {
@@ -339,7 +303,6 @@ export const applyPage = internalMutation({
         continue;
       }
       const d = await decodeRecord(r, times.get(r.blockNumber) ?? 0, res);
-      // A wallet's Lend supply keeps the USD it adds to the volume total, so a rewind takes back exactly that.
       const supplyUsd = d.log.wallet && d.log.kind === "AaveSpoke.Supply" ? await supplyUsdOfLog(ctx, d.log) : null;
       await ctx.db.insert("ingestedLogs", { ...d.log, args: d.log.args, ...(supplyUsd === null ? {} : { supplyUsd }) });
       stored.push(d.log as unknown as IngestedLog);
@@ -369,7 +332,6 @@ export const applyPage = internalMutation({
         await ctx.scheduler.runAfter(0, internal.ingest.poolHistory.backfill, { chainId, pool: String(r.args.pool).toLowerCase(), listedBlock: r.blockNumber });
       }
     }
-    // After the page's logs are stored, so a loop step finds its transaction's LoopExecutor event.
     await recordWalletActivity(ctx, stored);
     if (listingChanged) await ctx.scheduler.runAfter(0, internal.listing.load.revalidate, {});
     const row = {
@@ -393,7 +355,6 @@ export const applyPage = internalMutation({
   },
 });
 
-/** A salt names the metadata file; the load runs once the operation executes. */
 async function listingEvent(ctx: MutationCtx, chainId: number, l: { operationId: string; salt?: string; executed: boolean }, block: string) {
   const op = await ctx.db.query("listingOperations").withIndex("by_op", (q) => q.eq("chainId", chainId).eq("operationId", l.operationId)).unique();
   if (!l.executed) {
@@ -416,7 +377,6 @@ async function upsertSeries(ctx: MutationCtx, r: SeriesRecord, source: "live" | 
   else await ctx.db.insert("series", row);
 }
 
-/** Replaces closed v2 pool buckets from a rebuilt indexer without moving the scheduled pull's checkpoint. */
 export const applyV2Replay = internalMutation({
   args: { chainId: v.number(), records: v.any() },
   handler: async (ctx, { chainId, records }) => {
@@ -434,12 +394,7 @@ export const applyV2Replay = internalMutation({
   },
 });
 
-/**
- * Restarts the series import from the first bucket when the stored rows were imported under another series schema
- * version (or none recorded): the pull then re-reads every closed bucket and `upsertSeries` replaces each live row, so a
- * metric whose meaning changed (version 2: donations out of `fees*`) is rebuilt. Pre-listing history rows are kept.
- * The current-row refreshes in `applySeriesPage` compare block numbers, so replayed old buckets never overwrite newer rows.
- */
+/** The current-row refreshes in `applySeriesPage` compare block numbers, so replayed old buckets never overwrite newer rows. */
 export const resetSeriesCursor = internalMutation({
   args: { chainId: v.number(), version: v.number() },
   handler: async (ctx, { chainId, version }) => {
@@ -450,7 +405,6 @@ export const resetSeriesCursor = internalMutation({
   },
 });
 
-/** Stores closed buckets; the latest market-debt and position buckets also refresh their current rows. */
 export const applySeriesPage = internalMutation({
   args: { chainId: v.number(), page: v.any() },
   handler: async (ctx, { chainId, page: raw }) => {
@@ -473,8 +427,7 @@ export const applySeriesPage = internalMutation({
         if (!existing) await ctx.db.insert("marketReserveDebt", row);
         else if (BigInt(existing.blockNumber) <= BigInt(r.blockNumber)) await ctx.db.replace(existing._id, row);
       }
-      // The sampler writes a market's debt reserves only while they carry debt, next to the market's own point of the
-      // same block; a debt row older than that point was repaid or liquidated since.
+      // The sampler writes a market's debt reserves only while they carry debt, next to the market's own point of the same block; a debt row older than that point was repaid or liquidated since.
       if (r.scopeKind === "market" && r.resolution === "hour") {
         const [, integration, marketId] = r.scopeKey.split(":") as [string, string, string];
         const debts = await ctx.db
@@ -500,7 +453,6 @@ export const applySeriesPage = internalMutation({
           updatedAt: Date.now(),
         };
         const existing = await ctx.db.query("positions").withIndex("by_key", (q) => q.eq("chainId", chainId).eq("spoke", spoke).eq("proxy", proxy)).unique();
-        // The market's at-risk sums move with the row (lib/riskTotals.ts).
         if (!existing) {
           const id = await ctx.db.insert("positions", row);
           await movePositionTotals(ctx, null, row, (await ctx.db.get(id))!._creationTime);
@@ -515,7 +467,6 @@ export const applySeriesPage = internalMutation({
   },
 });
 
-/** The pool's import progress, created on the first call with the range to cover. */
 export const poolBackfill = internalMutation({
   args: { chainId: v.number(), pool: v.string(), fromBlock: v.string(), listedBlock: v.string() },
   handler: async (ctx, a) => {
@@ -527,10 +478,6 @@ export const poolBackfill = internalMutation({
   },
 });
 
-/**
- * Merges one pool-history range if it starts right after the stored progress, so a retried or duplicated range
- * is applied once; adjacent ranges combine bucket by bucket by the pool series' merge rules.
- */
 export const applyPoolHistory = internalMutation({
   args: { chainId: v.number(), pool: v.string(), fromBlock: v.string(), toBlock: v.string(), records: v.any() },
   handler: async (ctx, a) => {
@@ -542,11 +489,6 @@ export const applyPoolHistory = internalMutation({
   },
 });
 
-/**
- * The logs of `chainId` above `throughBlock`, newest first, at most `batch`: read on the chain's own index, newest
- * first, stopping once the logs are older than the first one at or below the block (the newest
- * `batch × 4` logs of every chain were read and then filtered, so a busy second chain could hide this one's).
- */
 export async function logsAbove(ctx: QueryCtx, chainId: number, throughBlock: string, batch: number): Promise<Doc<"ingestedLogs">[]> {
   const through = BigInt(throughBlock);
   const above: Doc<"ingestedLogs">[] = [];
@@ -563,13 +505,7 @@ export async function logsAbove(ctx: QueryCtx, chainId: number, throughBlock: st
   return above;
 }
 
-/**
- * Rewinds a chain to a checkpoint whose hash still matches Convex's RPC: deletes up to `batch` logs above it, with the
- * activity rows, parameter changes and account a log made and everything else `applyPage` derived from it (its
- * notification, quest and fee points, supply volume, first sign and referral activation: lib/rewindDerived.ts), and
- * moves the checkpoint once none remain. Called repeatedly
- * by the pull until it reports done. Logs are read on one chain's index; every other read is on an index too.
- */
+/** Rewinds a chain to a checkpoint whose hash still matches Convex's RPC: deletes up to `batch` logs above it, with the activity rows, parameter changes and account a log made and everything else `applyPage` derived from it (its notification, quest and fee points, supply volume, first sign and referral activation: lib/rewindDerived.ts), and moves the checkpoint once none remain. */
 export const rewind = internalMutation({
   args: { chainId: v.number(), throughBlock: v.string(), throughBlockHash: v.string(), batch: v.number() },
   handler: async (ctx, { chainId, throughBlock, throughBlockHash, batch }) => {
@@ -578,13 +514,10 @@ export const rewind = internalMutation({
     const now = Date.now();
     const above = await logsAbove(ctx, chainId, throughBlock, batch);
     for (const l of above) {
-      // A log's activity row has its key (a loop row has its LoopExecutor log's key, in the same transaction).
       for (const a of await ctx.db.query("walletActivity").withIndex("by_key", (q) => q.eq("key", l.key)).collect()) await ctx.db.delete(a._id);
-      // The changelog rows its transaction wrote (applyPage stores them with the log's transaction and block).
       for (const c of await ctx.db.query("parameterChanges").withIndex("by_chain_tx", (q) => q.eq("chainId", chainId).eq("txHash", l.txHash)).collect()) {
         if (later(c.blockNumber)) await ctx.db.delete(c._id);
       }
-      // The account an `AccountCreated` stored (only its first announcement is stored, at that log's block).
       if (l.kind === "AaveAdapter.AccountCreated" && typeof l.args?.account === "string") {
         const proxy = (l.args.account as string).toLowerCase();
         for (const a of await ctx.db.query("accounts").withIndex("by_proxy", (q) => q.eq("chainId", chainId).eq("proxy", proxy)).collect()) {

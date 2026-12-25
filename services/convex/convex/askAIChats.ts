@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The chat menu's own functions: pin a chat, and share a read-only copy of it by link. Rename, project, archive and
-// delete are in askAI.ts. Nothing here erases a chat, a message or an image: a stopped link keeps its row.
 import { v } from "convex/values"
 import { components } from "./_generated/api"
 import type { Doc } from "./_generated/dataModel"
@@ -19,10 +17,6 @@ const chatRow = (thread: Doc<"askAIThreads">) => ({
   ...(thread.projectId ? { projectId: thread.projectId } : {}),
 })
 
-/**
- * What the chat lists and menus need beyond the lists themselves: the pinned chats (newest pin first) and the live
- * share links.
- */
 export const options = query({
   args: { network: v.optional(askAINetworkValidator) },
   handler: async (ctx, { network }) => {
@@ -48,7 +42,6 @@ export const options = query({
   },
 })
 
-/** Pins a chat above the others, or takes the pin off. */
 export const setPinned = mutation({
   args: { threadId: v.string(), pinned: v.boolean() },
   handler: async (ctx, { threadId, pinned }) => {
@@ -58,16 +51,9 @@ export const setPinned = mutation({
   },
 })
 
-// ---------------------------------------------------------------------------------------------------------------------
-// Share
-
 /** Messages one read of a shared chat returns; the page reads on until there is no cursor. */
 const SHARED_PAGE = 100
 
-/**
- * Shares the chat as it is now, or brings a live link up to now. The link shows what was saved by `sharedAt`: a later
- * message stays out until the owner updates it, and so does an answer still being written now (`unfinished`).
- */
 export const share = mutation({
   args: { threadId: v.string() },
   handler: async (ctx, { threadId }) => {
@@ -91,7 +77,6 @@ export const share = mutation({
   },
 })
 
-/** Ends the chat's link at once. Sharing again makes a new link; the old one stays dead. */
 export const stopSharing = mutation({
   args: { threadId: v.string() },
   handler: async (ctx, { threadId }) => {
@@ -100,11 +85,7 @@ export const stopSharing = mutation({
   },
 })
 
-/**
- * A shared chat, for anyone who holds its link: no sign-in. Only the title, the words, and the price charts of the
- * answers go out. Files and cards (which can show the owner's positions) are only counted, and the owner's address is
- * taken out of the text. Null for a link that is unknown, stopped, or whose chat was deleted.
- */
+/** A shared chat, for anyone who holds its link: no sign-in. */
 export const shared = query({
   args: { token: v.string(), cursor: v.optional(v.union(v.string(), v.null())) },
   handler: async (ctx, { token, cursor }) => {
@@ -153,7 +134,6 @@ export const shared = query({
         role,
         text,
         cards: (parts?.financialResults?.length ?? 0) + (parts?.modeRun ? 1 : 0),
-        // A price chart is public market data.
         charts: (parts?.widgets ?? []).filter((widget) => widget?.type === "price_chart"),
       })
     }

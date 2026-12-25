@@ -1,13 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-/**
- * Team emails sent from Convex through Resend's HTTP API (no SDK): one per new Support Center request (support.ts)
- * and the weekly report (weeklyReport.ts). Plain text only, so a visitor's message is never rendered as HTML.
- *
- * Settings, by name: RESEND_API_KEY (the Resend key), SUPPORT_NOTIFY_EMAIL (the recipient; several may be given,
- * comma-separated) and the optional SUPPORT_EMAIL_FROM (the sender, on a domain verified in Resend). Without the key or
- * the recipient nothing is sent: the caller logs and moves on, never throws.
- */
+/** Team emails sent from Convex through Resend's HTTP API (no SDK): one per new Support Center request (support.ts) and the weekly report (weeklyReport.ts). Plain text only, so a visitor's message is never rendered as HTML. */
 
 const RESEND_URL = "https://api.resend.com/emails"
 /** Resend's shared test sender; it delivers only to the Resend account's own address until a domain is verified. */
@@ -15,7 +8,6 @@ const DEFAULT_FROM = "Avana <onboarding@resend.dev>"
 
 export type EmailSettings = { apiKey: string; to: string[]; from: string }
 
-/** The email settings of this deployment, or null when the key or the recipient is missing. */
 export function emailSettings(env: Record<string, string | undefined> = process.env): EmailSettings | null {
   const apiKey = env.RESEND_API_KEY?.trim()
   const to = (env.SUPPORT_NOTIFY_EMAIL ?? "")
@@ -61,7 +53,6 @@ export async function sendTeamEmail(email: { subject: string; text: string; repl
 
 const EMAIL_RE = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/
 
-/** The email of one Support Center request. */
 export function supportRequestEmail(r: {
   wallet?: string
   userEmail?: string

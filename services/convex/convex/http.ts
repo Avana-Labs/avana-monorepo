@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// HTTP routes. `POST /keeper/v1/health`: the keeper's report of the accounts below a health factor of 2 after a pass,
-// signed with KEEPER_HEALTH_SECRET (lib/keeperHealth.ts); alerts.ts turns it into health notifications. Without the
-// secret the route answers 503 and reads nothing.
+// HTTP routes. `POST /keeper/v1/health`: the keeper's report of the accounts below a health factor of 2 after a pass, signed with KEEPER_HEALTH_SECRET (lib/keeperHealth.ts); alerts.ts turns it into health notifications.
 
 import { httpRouter } from "convex/server";
 import { internal } from "./_generated/api";
@@ -29,8 +27,6 @@ http.route({
     const report = parseHealthReport(body);
     if (!report) return answer(400, { error: "malformed report" });
     if (report.accounts.length > MAX_HEALTH_ACCOUNTS) return answer(413, { error: "too many accounts" });
-    // A page at a time: one mutation cannot read enough for 2,000 accounts. A page that fails fails the post, and the
-    // keeper's next report covers it again.
     let notified = 0;
     for (const page of healthPages(report)) notified += (await ctx.runMutation(internal.alerts.applyHealth, page)).notified;
     return answer(200, { accounts: report.accounts.length, notified });

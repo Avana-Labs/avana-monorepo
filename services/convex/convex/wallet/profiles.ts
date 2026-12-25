@@ -34,7 +34,6 @@ function sanitizePreferences(preferences: Preferences): Preferences {
   const sanitized = sanitizeStoredPreferences({ ...preferences })
 
   if (typeof sanitized.name === "string") {
-    // An empty name is kept so the merge replaces the saved one; `withoutClearedFields` then drops it.
     sanitized.name = sanitized.name.trim().slice(0, 10)
   }
   if (typeof sanitized.language === "string") {
@@ -57,10 +56,7 @@ function sanitizePreferences(preferences: Preferences): Preferences {
   return sanitized
 }
 
-/**
- * Slippage 0 is Auto, and an empty last-open thread or name is none: the stored preferences leave them out, the same as
- * never set.
- */
+/** Slippage 0 is Auto, and an empty last-open thread or name is none: the stored preferences leave them out, the same as never set. */
 function withoutClearedFields<T extends { slippageBps?: number; askAiLastThreadId?: string; name?: string }>(p: T): T {
   const out = { ...p }
   if (out.slippageBps !== undefined && out.slippageBps <= 0) delete out.slippageBps
@@ -69,7 +65,6 @@ function withoutClearedFields<T extends { slippageBps?: number; askAiLastThreadI
   return out
 }
 
-/** Deep equality for plain JSON values; object key order does not matter. */
 function sameJson(a: unknown, b: unknown): boolean {
   if (a === b) return true
   if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false
@@ -86,10 +81,7 @@ function newerClientTime(existing: number | undefined, incoming: number | undefi
   return existing === undefined ? Math.floor(incoming) : Math.max(existing, Math.floor(incoming))
 }
 
-/**
- * The signed-in wallet's profile, or null before its first save. `preferencesUpdatedAt` is the newest `clientUpdatedAt`
- * a save carried: a client that saved later than it ignores this echo.
- */
+/** The signed-in wallet's profile, or null before its first save. */
 export const getMine = query({
   args: {},
   handler: async (ctx) => {
@@ -102,11 +94,7 @@ export const getMine = query({
   },
 })
 
-/**
- * Merges the given fields into the signed-in wallet's preferences (fields left out keep their value). `clientUpdatedAt`
- * is the client's time of the change, in ms; the profile keeps the largest one seen as `preferencesUpdatedAt` and
- * returns it.
- */
+/** Merges the given fields into the signed-in wallet's preferences (fields left out keep their value). */
 export const savePreferences = mutation({
   args: { preferences: preferencesValidator, clientUpdatedAt: v.optional(v.number()) },
   handler: async (ctx, args): Promise<{ status: "created" | "updated"; preferencesUpdatedAt: number | null }> => {
@@ -128,7 +116,6 @@ export const savePreferences = mutation({
 
     if (existing) {
       const merged = withoutClearedFields({ ...existing.preferences, ...incoming })
-      // An unchanged save writes nothing, so it does not rerun every open getMine subscription.
       if (sameJson(merged, existing.preferences ?? {}) && (existing.authSubject || !authSubject)) {
         return { status: "updated" as const, preferencesUpdatedAt: existing.preferencesUpdatedAt ?? null }
       }

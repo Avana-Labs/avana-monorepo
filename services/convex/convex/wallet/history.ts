@@ -1,14 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// A wallet's older activity, fetched on request from the indexer's `/export/v1/history` (services/indexer/EXPORT.md,
-// "Older history") and returned without being stored: Convex keeps only the recent window of activity. The request is
-// signed like the scheduled pull, the page is checked before it is returned, and each wallet may ask a bounded number
-// of times a minute. While the indexer rebuilds its tables after a release (a reindex), it answers 503 and the app is
-// told the history is unavailable rather than shown an empty one.
-//
-// Asked with `rows`, the page also comes back as the dashboard's activity rows: each record decoded as the import
-// decodes it, the events Convex still holds left out (`wallet.activity.listForWallet` shows them), dated by its
-// block's time (read from Convex's RPC once per block and kept in `blockTimestamps`) and without a USD value.
+// The request is signed like the scheduled pull, the page is checked before it is returned, and each wallet may ask a bounded number of times a minute.
 
 import { v } from "convex/values";
 import type { ExportRecord, HistoryPage } from "@avana/services-common/export";
@@ -48,7 +40,6 @@ export const hit = internalMutation({
   },
 });
 
-/** Stored block times of a chain, by block number. */
 export const cachedBlockTimes = internalQuery({
   args: { chainId: v.number(), numbers: v.array(v.string()) },
   handler: async (ctx, { chainId, numbers }): Promise<BlockTime[]> => {
@@ -96,10 +87,6 @@ export interface OlderRowCandidate {
   readonly blockHash: string;
 }
 
-/**
- * The records' dashboard rows, undated: each decoded as the import decodes it (lib/activity.ts), only the wallet's own
- * events, and none Convex still holds.
- */
 export const olderRows = internalQuery({
   args: { chainId: v.number(), wallet: v.string(), records: v.any() },
   handler: async (ctx, { chainId, wallet, records }): Promise<OlderRowCandidate[]> => {
@@ -119,7 +106,6 @@ export const olderRows = internalQuery({
   },
 });
 
-/** Undated candidates dated by their block's time; a candidate whose block has no time is left out. */
 export function datedRows(candidates: readonly OlderRowCandidate[], times: ReadonlyMap<string, number>): WalletActivityRow[] {
   const out: WalletActivityRow[] = [];
   for (const c of candidates) {
@@ -135,7 +121,6 @@ export type OlderHistory =
       readonly proxies: readonly string[];
       readonly records: readonly ExportRecord[];
       readonly next: string | null;
-      /** With `rows`: the page's dashboard rows, newest first, without a USD value. */
       readonly rows?: readonly WalletActivityRow[];
     }
   | { readonly status: "unavailable" | "rateLimited" };

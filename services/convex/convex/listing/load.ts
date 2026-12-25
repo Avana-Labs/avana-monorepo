@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Loads a listing's metadata once its AccessManager operation executes: fetches `<LISTING_CONTENT_URL>/<hash>.json`,
-// checks that keccak256 of the bytes equals the operation's metadata hash and stores every entry. A missing file means the
-// operation carried no metadata; a file that fails the hash or the structure check is refused and recorded.
+// Loads a listing's metadata once its AccessManager operation executes: fetches `<LISTING_CONTENT_URL>/<hash>.json`, checks that keccak256 of the bytes equals the operation's metadata hash and stores every entry.
 
 import { v } from "convex/values";
 import { requireEnv } from "@avana/services-common/env";

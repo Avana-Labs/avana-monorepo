@@ -1,11 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-/**
- * A quote-reply travels in the question as markdown: each quote as leading "> " lines, a blank line between, then the
- * person's own words (webapp/app/ask/components/ask-ai-quote.tsx `formatAskAIQuotes`). Read here the way the webapp's
- * `splitAskAIQuotes` reads it, so routing can read the person's words first: behind a quote, a request such as
- * "borrow 100 USDC" never matched the patterns that read a request from its first word.
- */
+/** Read here the way the webapp's `splitAskAIQuotes` reads it, so routing can read the person's words first: behind a quote, a request such as "borrow 100 USDC" never matched the patterns that read a request from its first word. */
 export function splitQuotedPrompt(text: string): { quotes: string[]; body: string } {
   const lines = text.split(/\r?\n/)
   const quotes: string[] = []
@@ -30,7 +25,6 @@ export function splitQuotedPrompt(text: string): { quotes: string[]; body: strin
   return kept.length ? { quotes: kept, body: lines.slice(index).join("\n").trim() } : { quotes: [], body: text }
 }
 
-/** The person's own words of a quote-reply (the quotes alone when they wrote none); any other question as it is. */
 export function questionWords(text: string): string {
   const { quotes, body } = splitQuotedPrompt(text)
   return quotes.length && !body ? quotes.join("\n\n") : body

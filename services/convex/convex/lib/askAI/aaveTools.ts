@@ -40,15 +40,12 @@ type Dependencies = {
   allowedTool: AaveModelTool | undefined
   prompt: string
   wallet: () => Promise<string | undefined | null>
-  /** Asked in Sandbox (simulated positions): wallet reads of Aave say so instead of asking for a wallet. */
   sandbox?: boolean
   avanaPortfolio: () => Promise<unknown>
   knowledge: () => Promise<unknown>
 }
 
-/** Curated local schemas/descriptions, never remote tool descriptions. Wallet and
- * sender are absent from every model-facing schema and injected only at execution.
- */
+/** Curated local schemas/descriptions, never remote tool descriptions. */
 export function createAaveModelTools(deps: Dependencies) {
   const { client, prompt } = deps
   let used = false
@@ -69,7 +66,6 @@ export function createAaveModelTools(deps: Dependencies) {
   }
   const walletRead = async (execute: (wallet: string) => Promise<unknown>) => {
     const wallet = await deps.wallet()
-    // In Sandbox without a wallet "connect your wallet" read as a fault: its positions are simulated, none on Aave.
     if (!wallet || !/^0x[a-fA-F0-9]{40}$/.test(wallet))
       return deps.sandbox
         ? {
@@ -80,7 +76,6 @@ export function createAaveModelTools(deps: Dependencies) {
         : { walletRequired: true, message: "Connect your wallet to read your on-chain Aave position." }
     return execute(wallet)
   }
-  /** Aave's chain list, read once per turn (the client keeps one answer per request). */
   const liveChains = async () => aaveChainsFrom(await client.call("get_chains", { version: "all" }))
   /** Said for a chain Aave's data does not serve (a testnet, or one it lists as not served): never "no reserve found". */
   const notServedAnswer = (chainId: number, chains: readonly AaveChain[]) => {
@@ -92,7 +87,6 @@ export function createAaveModelTools(deps: Dependencies) {
       message: `Aave's data does not cover ${name} (chain id ${chainId}), so no Aave figures exist for it here. Aave's data covers the chains its get_chains list returns.`,
     }
   }
-  /** The chain a read is scoped to: the one given, else the one the question names on Aave's live list; or why none. */
   const chainScope = async (given: number | undefined): Promise<{ chainId?: number; notServed?: ReturnType<typeof notServedAnswer> }> => {
     const chains = await liveChains().catch(() => null)
     if (!chains) return given ? { chainId: given } : {}
@@ -109,8 +103,6 @@ export function createAaveModelTools(deps: Dependencies) {
     // Opaque IDs are always discovered in this request and never accepted from the model.
     const chains = await liveChains()
     const chainNames = new Map(chains.map((chain) => [chain.chainId, chain.name] as const))
-    // The chain the question names, read from Aave's own live list when the turn did not resolve one (Monad, X Layer,
-    // MegaETH... are found as soon as Aave lists them).
     if (!input.chainId) {
       const named = aaveChainsNamed(prompt, chains)[0]
       if (named) input = { ...input, chainId: named.chainId }
@@ -129,9 +121,6 @@ export function createAaveModelTools(deps: Dependencies) {
         (!input.version || row.version === input.version) &&
         (!input.chainId || row.chainId === input.chainId),
     )
-    // marketName is a soft hint. Models routinely pass a chain name ("Ethereum")
-    // or a partial label, so match it fuzzily and — crucially — fall back to the
-    // full set when the hint matches nothing, rather than returning no reserve.
     let matches = base
     if (input.marketName) {
       const wanted = norm(input.marketName)
@@ -141,9 +130,6 @@ export function createAaveModelTools(deps: Dependencies) {
       })
       if (refined.length) matches = refined
     }
-    // Prefer the main v3 market whenever a chain + v3 still leave several
-    // candidates (Lido/EtherFi/Horizon spokes, or a chain-name hint that matched
-    // them all). This is the documented default reserve for that chain.
     if (matches.length > 1 && input.version === "v3" && input.chainId) {
       const mainKey = `aavev3${norm(chainNames.get(input.chainId) ?? "")}`
       const main = matches.filter((row) => norm(row.market) === mainKey)
@@ -193,9 +179,7 @@ export function createAaveModelTools(deps: Dependencies) {
         run("get_reserve_details", () =>
           reserveRead(input, async (selector) => {
             const reserve = await client.call("get_reserve_details", selector)
-            // "Compare my loop to holding ETH on Aave" sets the user's own Avana position (Sandbox or chain) beside it.
             const avana = comparesAvanaToAave(prompt) ? await deps.avanaPortfolio() : undefined
-            // Beside the envelope, not in it: the reserve card reads the envelope's data as the reserve.
             return { ...aaveEnvelope(reserve), ...(avana ? { avana } : {}) }
           }),
         ),
@@ -328,8 +312,6 @@ export function createAaveModelTools(deps: Dependencies) {
         .strict(),
       execute: (input) =>
         run("search_governance_proposals", async () => {
-          // The endpoint 502s on an empty `search` string, so only forward it when
-          // the model actually supplied a query; `state` is a validated enum.
           const result = aaveObject(
             await client.call("search_governance_proposals", {
               limit: 3,

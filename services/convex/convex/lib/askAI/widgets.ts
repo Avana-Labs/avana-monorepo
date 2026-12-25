@@ -21,14 +21,6 @@ import {
   type StressOutcome,
 } from "./positionContext"
 
-/**
- * Typed Ask AI widgets. Each is only constructible by a `build*Widget` taking a
- * {@link PositionContext}, so the type system alone rules out rendering a financial number
- * that didn't come from the engine's single run snapshot. Widgets carry raw numbers;
- * formatting stays in the UI.
- */
-
-/** Length of the trailing fee-APR window the carry/fee widgets assume. */
 export const FEE_WINDOW_DAYS = 7
 
 export type CollateralLeg = PositionConstituent
@@ -52,7 +44,6 @@ export type AskAiWidget =
       provenance: string
     }
   | {
-      /** A token price chart from CoinGecko (lib/askAI/priceChart.ts): at most 3 series of at most 200 points. */
       type: "price_chart"
       range: "1D" | "7D" | "30D" | "90D" | "1Y"
       currency: "usd"
@@ -60,20 +51,15 @@ export type AskAiWidget =
         symbol: string
         name: string
         coingeckoId: string
-        /** "BINANCE:ETHUSDT" or "COINBASE:BTCUSD" where a major exchange lists the token, else null. */
         tradingViewSymbol: string | null
-        /** `t` in ms, `v` in USD, oldest first. */
         points: { t: number; v: number }[]
-        /** Who served the points ("CoinGecko", "DefiLlama", "Avana"), as priceChartWidgetValidator stores it. */
         source?: string
       }[]
-      /** When the oldest series was read from CoinGecko, in ms. */
       asOf: number
     }
 
 type AskAiWidgetType = AskAiWidget["type"]
 
-/** The persisted price_chart widget (askAI.completeGeneratedTurn's richParts.widgets). */
 export const priceChartWidgetValidator = v.object({
   type: v.literal("price_chart"),
   range: v.union(v.literal("1D"), v.literal("7D"), v.literal("30D"), v.literal("90D"), v.literal("1Y")),
@@ -85,14 +71,12 @@ export const priceChartWidgetValidator = v.object({
       coingeckoId: v.string(),
       tradingViewSymbol: v.union(v.string(), v.null()),
       points: v.array(v.object({ t: v.number(), v: v.number() })),
-      /** Who served the points ("CoinGecko", "DefiLlama", "Avana" for the backend's own daily closes): the chart's footer names it. */
       source: v.optional(v.string()),
     }),
   ),
   asOf: v.number(),
 })
 
-/** Bounds a persisted chart: at most 3 series of at most 200 finite points. */
 export function isValidPriceChartWidget(widget: Extract<AskAiWidget, { type: "price_chart" }>): boolean {
   return (
     widget.series.length >= 1 &&
@@ -106,7 +90,6 @@ export function isValidPriceChartWidget(widget: Extract<AskAiWidget, { type: "pr
   )
 }
 
-/** Every known widget discriminant. The `satisfies` keeps it in sync with the union. */
 export const ASK_AI_WIDGET_TYPES = [
   "risk_summary",
   "borrow_capacity",
@@ -182,7 +165,6 @@ export function buildFeeVsInterestWidget(ctx: PositionContext): Extract<AskAiWid
   }
 }
 
-/** Default stress presets shown as tiles: -10% / -20% / -30%. */
 export const DEFAULT_STRESS_SHOCKS_PCT = [-10, -20, -30] as const
 
 export function buildStressTilesWidget(

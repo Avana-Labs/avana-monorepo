@@ -22,18 +22,15 @@ import { ALSO_QUESTS_OF_INTENT_KIND, QUEST_OF_INTENT_KIND, QUEST_OF_LOG, SUPPLY_
 
 type Ctx = Pick<MutationCtx, "db">;
 type Log = Doc<"ingestedLogs">;
-/** Whether a log is one of the logs being rewound (stored above the rewind's block on its chain). */
 export type IsRewound = (l: Log) => boolean;
 
 const CONNECT_QUEST = "connect-wallet";
 const ACTIVE_QUEST = "bring-3-active-users";
-/** Intent states in which the tracker credited the transaction (intents.ts `trackOnce`). */
 const ON_CHAIN: readonly Doc<"intents">["status"][] = ["included", "confirmed", "indexed"];
 /** How many of a wallet's notifications since the log are read for its "Rewards ready" notice. */
 const NOTICE_SCAN = 200;
 
 // Duplicated from lib/notifications.ts (`LIQUIDATION_KINDS`, `EVENT_NOTICES`, `walletOfLog`, not exported there): the
-// logs `notifyForLog` writes a notification for, and under which wallet. Keep them in step with that file.
 const LIQUIDATION_KINDS: ReadonlySet<string> = new Set(["LiquidationModule.Liquidated", "AaveSpoke.LiquidationCall"]);
 const NOTICE_KINDS: ReadonlySet<string> = new Set([
   "AaveSpoke.Supply",
@@ -52,19 +49,16 @@ function walletOfLog(log: { wallet?: string; args: unknown }): string | null {
   return typeof w === "string" && /^0x[0-9a-fA-F]{40}$/.test(w) ? w.toLowerCase() : null;
 }
 
-/** The log kinds that earn a quest: every quest kind for "Connect your wallet" (`awardQuestForLog` awards it with each). */
 function logKindsOf(questId: string): string[] {
   return Object.keys(QUEST_OF_LOG).filter((k) => questId === CONNECT_QUEST || QUEST_OF_LOG[k] === questId);
 }
 
-/** The intent kinds that earn a quest (`awardQuestForIntent`), "Connect your wallet" with each. */
 function intentKindsOf(questId: string): string[] {
   return Object.keys(QUEST_OF_INTENT_KIND).filter(
     (k) => questId === CONNECT_QUEST || QUEST_OF_INTENT_KIND[k] === questId || (ALSO_QUESTS_OF_INTENT_KIND[k] ?? []).includes(questId),
   );
 }
 
-/** The time of the wallet's earliest remaining log of `kinds` (stored after `storedAfter` when given), or null. */
 async function earliestLog(ctx: Ctx, wallet: string, kinds: readonly string[], rewound: IsRewound, storedAfter?: number): Promise<number | null> {
   let best: number | null = null;
   for (const kind of kinds) {
@@ -78,7 +72,6 @@ async function earliestLog(ctx: Ctx, wallet: string, kinds: readonly string[], r
   return best;
 }
 
-/** Whether an intent of the wallet of one of `kinds` is on chain: the tracker credited its quest. */
 async function onChainIntent(ctx: Ctx, wallet: string, kinds: readonly string[]): Promise<boolean> {
   for (const kind of kinds) {
     for (const status of ON_CHAIN) {
@@ -88,7 +81,6 @@ async function onChainIntent(ctx: Ctx, wallet: string, kinds: readonly string[])
   return false;
 }
 
-/** Deletes a ledger row and takes its points (and quest) out of the wallet's running totals. */
 async function removeEvent(ctx: Ctx, ev: Doc<"rewardEvents">, questId: string | null, now: number): Promise<void> {
   await ctx.db.delete(ev._id);
   const totals = await ctx.db.query("rewardTotals").withIndex("by_wallet", (q) => q.eq("wallet", ev.wallet)).unique();
@@ -119,7 +111,6 @@ async function undoQuest(ctx: Ctx, wallet: string, questId: string, l: Log, rewo
   return true;
 }
 
-/** The fee points of the log's transaction, unless the wallet's intent for it still reads as on chain. */
 async function undoFeePoints(ctx: Ctx, wallet: string, l: Log, now: number): Promise<boolean> {
   const ev = await ctx.db.query("rewardEvents").withIndex("by_wallet_key", (q) => q.eq("wallet", wallet).eq("key", `fee:${l.chainId}:${l.txHash.toLowerCase()}`)).unique();
   if (!ev || ev.kind !== "fee") return false;
@@ -129,16 +120,13 @@ async function undoFeePoints(ctx: Ctx, wallet: string, l: Log, now: number): Pro
   return true;
 }
 
-/** A Lend supply's USD out of the volume total (the value stored with the log); the volume quest goes once under $500. */
 async function undoSupply(ctx: Ctx, wallet: string, l: Log, now: number): Promise<boolean> {
   if (l.kind !== "AaveSpoke.Supply") return false;
-  // Logs stored before `supplyUsd` was kept are valued again at today's price: the closest the rewind can get.
   const usd = l.supplyUsd ?? (await supplyUsdOfLog(ctx, l));
   if (!Number.isFinite(usd) || usd <= 0) return false;
   const totals = await ctx.db.query("rewardTotals").withIndex("by_wallet", (q) => q.eq("wallet", wallet)).unique();
   if (!totals) return false;
   const left = (totals.supplyUsd ?? 0) - usd;
-  // A float sum taken back to (almost) nothing is nothing.
   const supplyUsd = left > 1e-6 ? left : 0;
   await ctx.db.patch(totals._id, { supplyUsd, updatedAt: now });
   if (supplyUsd < SUPPLY_QUEST_USD) {
@@ -165,11 +153,6 @@ async function undoFirstSeen(ctx: Ctx, wallet: string, l: Log, rewound: IsRewoun
   return true;
 }
 
-/**
- * The referral activation the log made: moved to the first remaining action log stored after the attribution (the one
- * that would have activated it), else cleared with the owner's active count; the owner's "3 active" quest follows.
- * Returns the owner when its points were taken back.
- */
 async function undoActivation(ctx: Ctx, wallet: string, l: Log, rewound: IsRewound, now: number): Promise<string | null> {
   if (!Object.hasOwn(QUEST_OF_LOG, l.kind)) return null;
   const row = await ctx.db.query("referralAttributions").withIndex("by_referred", (q) => q.eq("referred", wallet)).unique();
@@ -188,16 +171,11 @@ async function undoActivation(ctx: Ctx, wallet: string, l: Log, rewound: IsRewou
     await removeEvent(ctx, ev, ACTIVE_QUEST, now);
     return row.owner;
   }
-  // Still three active: the quest was earned when this activation made the third, so it moves to the third's time.
   const third = times[ACTIVE_REFERRALS_FOR_QUEST - 1]!;
   if (ev.at === l.at && third !== ev.at) await ctx.db.patch(ev._id, { at: third });
   return null;
 }
 
-/**
- * After points were taken back: an empty totals row goes, and a "Rewards ready" alert that no longer holds is re-armed,
- * its notice (written at or after the log's time) deleted with it. Absent rows read as nothing earned and not notified.
- */
 async function settleRewards(ctx: Ctx, wallet: string, since: number, now: number): Promise<void> {
   const totals = await ctx.db.query("rewardTotals").withIndex("by_wallet", (q) => q.eq("wallet", wallet)).unique();
   if (totals && totals.questPoints === 0 && totals.feePoints === 0 && totals.questIds.length === 0 && !((totals.supplyUsd ?? 0) > 0) && !((totals.redeemedPoints ?? 0) > 0)) {
@@ -219,17 +197,14 @@ async function settleRewards(ctx: Ctx, wallet: string, since: number, now: numbe
   await ctx.db.delete(alert._id);
 }
 
-/** The notification `notifyForLog` wrote for the log (under the same key and wallet), unless an intent owns it. */
 async function undoNotification(ctx: Ctx, l: Log): Promise<void> {
   const wallet = walletOfLog(l);
   if (!wallet) return;
   const liquidation = LIQUIDATION_KINDS.has(l.kind);
   if (!liquidation && !NOTICE_KINDS.has(l.kind)) return;
-  // An intent of the wallet for the transaction means the tracker wrote (or will write) this key: it is the tracker's.
   if (!liquidation && (await ctx.db.query("intents").withIndex("by_wallet_tx", (q) => q.eq("wallet", wallet).eq("chainId", l.chainId).eq("txHash", l.txHash)).first())) return;
   const key = liquidation ? `liquidation:${l.txHash}` : txDedupeKey(l.txHash, "confirmed");
   for (const n of await ctx.db.query("notifications").withIndex("by_wallet_dedupe", (q) => q.eq("wallet", wallet).eq("dedupeKey", key)).collect()) {
-    // A Web Push already sent for it cannot be taken back; the stored notification can.
     if (n.kind === (liquidation ? "liquidation" : "tx")) await ctx.db.delete(n._id);
   }
 }

@@ -1,12 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// One-off backfills that give rows written before the per-wallet indexes their `wallet`, so every per-wallet read is
-// one indexed read. Each mutation reads one page of its table, fills `wallet` where it is missing (from `accounts`,
-// or for Ask AI turns from a wallet owner subject) and leaves rows that already have it untouched, so a rerun changes
-// nothing. Pass `chain: true` to schedule the next page until the table is done:
-//   npx convex run migrations/perWallet:accountDebtEvents '{"chain":true}'
-// and likewise `positionEvents`, `loopExecutions` (after `positionEvents`), `positions` and `askAITurns`.
-// `walletActivity` writes the activity feed rows of the logs already stored (the import writes them for new logs).
 
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
@@ -33,7 +26,6 @@ export interface BackfillPage {
 
 const pageSize = (n: number | undefined) => Math.min(MAX_PAGE, Math.max(1, Math.floor(n ?? DEFAULT_PAGE)));
 
-/** The wallet behind an account proxy, by Spoke when it is known. */
 async function walletOfProxy(ctx: MutationCtx, chainId: number, proxy: string, spoke?: string): Promise<string | null> {
   const account = spoke
     ? await ctx.db.query("accounts").withIndex("by_key", (q) => q.eq("chainId", chainId).eq("spoke", spoke).eq("proxy", proxy)).unique()
@@ -41,7 +33,6 @@ async function walletOfProxy(ctx: MutationCtx, chainId: number, proxy: string, s
   return tryNormalizeWallet(account?.wallet);
 }
 
-/** The wallet a pledged position names: its `wallet` row, else the pledging account's. */
 async function walletOfPosition(ctx: MutationCtx, chainId: number, lpVault: string, positionKey: string): Promise<string | null> {
   const rows = await ctx.db
     .query("positionEvents")
@@ -53,7 +44,6 @@ async function walletOfPosition(ctx: MutationCtx, chainId: number, lpVault: stri
   return pledged?.account ? walletOfProxy(ctx, chainId, pledged.account) : null;
 }
 
-/** Fills `wallet` on accountDebtEvents from the account map. */
 export const accountDebtEvents = internalMutation({
   args: pageArgs,
   handler: async (ctx, { cursor, numItems, chain }): Promise<BackfillPage> => {
@@ -72,7 +62,6 @@ export const accountDebtEvents = internalMutation({
   },
 });
 
-/** Fills `wallet` on every positionEvents row of a position whose wallet is known. */
 export const positionEvents = internalMutation({
   args: pageArgs,
   handler: async (ctx, { cursor, numItems, chain }): Promise<BackfillPage> => {
@@ -123,7 +112,6 @@ export const loopExecutions = internalMutation({
   },
 });
 
-/** Fills `wallet` on positions from the account map. */
 export const positions = internalMutation({
   args: pageArgs,
   handler: async (ctx, { cursor, numItems, chain }): Promise<BackfillPage> => {
@@ -161,7 +149,6 @@ export const askAITurns = internalMutation({
   },
 });
 
-/** Writes the activity feed rows of one page of stored logs; a row already written is skipped. */
 export const walletActivity = internalMutation({
   args: pageArgs,
   handler: async (ctx, { cursor, numItems, chain }): Promise<BackfillPage> => {

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Risk parameters of a Borrow page: collateral parameters for a market, draw cap and price status for a reserve.
 
 import { v } from "convex/values";
 import { query } from "../_generated/server";

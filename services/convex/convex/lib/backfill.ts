@@ -9,11 +9,8 @@ import type { ExportRecord } from "@avana/services-common/export";
 import { QUEST_OF_LOG } from "./rewards.ts";
 
 export interface BackfillFacts {
-  /** The earliest block of any record, or null when there is none. */
   readonly firstBlock: bigint | null;
-  /** The earliest block of each quest's log, by quest id. */
   readonly questBlocks: Readonly<Record<string, bigint>>;
-  /** Lend supply by the wallet itself, USD at the Hub assets' prices now. */
   readonly supplyUsd: number;
 }
 
@@ -24,10 +21,8 @@ export interface SupplyPrice {
   readonly priceUsd8: string;
 }
 
-/** The wallet an action record belongs to, by the field its event names; null for kinds the quests do not use. */
 function actor(r: ExportRecord, wallet: string): string | null {
   const a = r.args as Record<string, unknown>;
-  // A Spoke borrow or repay names the account proxy; the history holds only the wallet's own proxies, so it is the wallet's.
   if (r.kind === "AaveSpoke.Borrow" || r.kind === "AaveSpoke.Repay") return typeof a.user === "string" ? wallet : null;
   const v = r.kind === "AaveSpoke.Supply" ? a.user : r.kind === "AaveAdapter.Repaid" ? a.borrower : a.wallet;
   return typeof v === "string" ? v.toLowerCase() : null;
@@ -35,10 +30,7 @@ function actor(r: ExportRecord, wallet: string): string | null {
 
 const min = (a: bigint | null, b: bigint): bigint => (a === null || b < a ? b : a);
 
-/**
- * Folds `records` (newest first, all naming the wallet or its proxies) into `facts`. `supplyPrice` finds the Hub asset of a
- * Lend reserve (`spoke`, `reserveId`) and returns its decimals and price, or null when it is not a Lend reserve.
- */
+/** `supplyPrice` finds the Hub asset of a Lend reserve (`spoke`, `reserveId`) and returns its decimals and price, or null when it is not a Lend reserve. */
 export function addRecords(
   facts: BackfillFacts,
   records: readonly ExportRecord[],

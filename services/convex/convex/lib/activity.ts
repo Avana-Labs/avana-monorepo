@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Decodes one export record into the rows Convex keeps: the log with the scope keys its page feeds filter by, the
-// wallet ↔ proxy binding, configuration changes for the changelogs and listing operations for the metadata load.
-// Each page reads its own events: the Lend page the Lend Spoke's supplies and withdrawals and the CDP Spokes' draws
-// on the asset, a Borrow asset page its CDP Spoke's reserve events, a pool page Avana's account events. No event is
-// shown twice on one page.
 
 import type { ExportRecord } from "@avana/services-common/export";
 import { compactUsd, liquidationBonusBps, shortHash, shortWallet } from "./format.ts";
@@ -12,15 +7,11 @@ import type { DetailTxKind, DetailTxRow } from "./uiTypes.ts";
 
 type Args = Readonly<Record<string, unknown>>;
 
-/** Lookups against the rows Convex already holds; every key is lower-case. */
 export interface Resolver {
   readonly chainId: number;
   isLendSpoke(spoke: string): boolean;
-  /** Hub asset key `chainId:hub:assetId` of a reserve on any Spoke, or null for an unknown reserve. */
   hubAssetOfReserve(spoke: string, reserveId: string): Promise<string | null>;
-  /** Spoke reserve key `chainId:spoke:reserveId` of a CDP Spoke's debt reserve, by the Hub asset key it draws from. */
   spokeReserveOfHubAsset(spoke: string, hubAssetKey: string): Promise<string | null>;
-  /** Market key `chainId:integrationId:marketId` of a vault-token reserve, or null when the reserve is a debt reserve. */
   marketOfCollateralReserve(spoke: string, reserveId: string): Promise<string | null>;
   account(proxy: string): Promise<{ wallet: string; marketKey: string } | null>;
   /**
@@ -28,11 +19,9 @@ export interface Resolver {
    * address, or null. Each integration's RiskModule numbers its own markets, so a marketId is read under its emitter's.
    */
   integrationOf(address: string): number | null;
-  /** The CDP Spoke of a market of the deployment, or null for a market it does not list. */
   marketSpoke(integrationId: number, marketId: string): string | null;
   /** Market key of the market a pledged position is in, from its LPVault pledge, or null before it is known. */
   marketOfPosition?(integrationId: number, positionKey: string): Promise<string | null>;
-  /** Last value recorded for a parameter, for "previous" in the changelog. */
   previous(scope: ChangeScope, key: string, parameter: string): Promise<string | null>;
 }
 
@@ -51,7 +40,6 @@ export interface IngestedLog {
   readonly args: Args;
   readonly hubAssetKey?: string;
   readonly spokeReserveKey?: string;
-  /** `chainId:integrationId:marketId`. */
   readonly marketKey?: string;
   readonly wallet?: string;
 }
@@ -73,7 +61,6 @@ export interface Decoded {
 
 const a = (x: unknown): string => String(x).toLowerCase();
 
-/** Decodes one record; `at` is its block's timestamp in milliseconds. */
 export async function decodeRecord(r: ExportRecord, at: number, res: Resolver): Promise<Decoded> {
   const args = r.args;
   const base: IngestedLog = { key: r.key, chainId: res.chainId, kind: r.kind, blockNumber: r.blockNumber, blockHash: r.blockHash, txHash: r.txHash, logIndex: r.logIndex, address: a(r.address), at, args };
@@ -102,7 +89,6 @@ export async function decodeRecord(r: ExportRecord, at: number, res: Resolver): 
       const reserveId = String(r.kind === "AaveSpoke.LiquidationCall" ? args.debtReserveId : args.reserveId);
       const hubAssetKey = await res.hubAssetOfReserve(spoke, reserveId);
       const account = await res.account(a(args.user));
-      // A deficit is also filed under its market, for the market's bad debt; no pool feed shows Spoke events.
       const marketKey = r.kind === "AaveSpoke.ReportDeficit" && account ? { marketKey: account.marketKey } : {};
       return {
         log: { ...base, spokeReserveKey: spokeReserveKey(reserveId), ...(hubAssetKey ? { hubAssetKey } : {}), ...marketKey, ...(account ? { wallet: account.wallet } : {}) },
@@ -123,8 +109,7 @@ export async function decodeRecord(r: ExportRecord, at: number, res: Resolver): 
     case "AaveAdapter.Borrowed":
     case "AaveAdapter.Repaid":
       return { log: { ...base, ...marketOf(args.marketId), wallet: a(args.wallet) }, changes };
-    // Removing liquidity from, or adding it to, a pledged position: filed under the position's market so the pool page's
-    // table lists it (B1z11: Remove and Increase never showed there).
+    // Removing liquidity from, or adding it to, a pledged position: filed under the position's market so the pool page's table lists it (B1z11: Remove and Increase never showed there).
     case "AaveAdapter.Withdrawn":
     case "AaveAdapter.LiquidityAdded": {
       const marketKey = integrationId !== null && res.marketOfPosition ? await res.marketOfPosition(integrationId, String(args.positionKey).toLowerCase()) : null;
@@ -192,13 +177,11 @@ export async function decodeRecord(r: ExportRecord, at: number, res: Resolver): 
   }
 }
 
-/** A reserve config's flags as a "Reserve status" value: "active", or the set ones ("paused, frozen"). */
 export function reserveFlags(config: Args): string {
   const on = (["paused", "frozen", "borrowable"] as const).filter((f) => config[f] === true);
   return on.length === 0 ? "active" : on.join(", ");
 }
 
-/** Which events each page's feed shows, and as what. */
 const FEED_KINDS: Readonly<Record<"lend" | "asset" | "pool", Readonly<Record<string, DetailTxKind>>>> = {
   lend: { "AaveSpoke.Supply": "supply", "AaveSpoke.Withdraw": "withdraw", "AaveSpoke.Borrow": "borrow", "AaveSpoke.Repay": "repay", "AaveSpoke.LiquidationCall": "liquidation" },
   asset: { "AaveSpoke.Borrow": "borrow", "AaveSpoke.Repay": "repay", "AaveSpoke.LiquidationCall": "liquidation" },
@@ -235,7 +218,6 @@ function amountOf(log: IngestedLog): { units: bigint; token: "asset" | "collater
     case "AaveAdapter.LiquidityAdded":
       return { units: BigInt(String(x.credit)), token: "collateral" };
     case "AaveAdapter.Withdrawn":
-      // The vault tokens burned are the collateral the removal took out, priced like a pledge.
       return x.burned === undefined ? null : { units: BigInt(String(x.burned)), token: "collateral" };
     case "AaveAdapter.Pledged":
       // The floor credit pledged is the vault-token units supplied as collateral.
@@ -245,17 +227,13 @@ function amountOf(log: IngestedLog): { units: bigint; token: "asset" | "collater
   }
 }
 
-/** Price and symbol of the token a row is denominated in (the debt asset, or the market's vault token). */
 export interface Pricing {
   readonly symbol: string;
   readonly decimals: number;
   readonly priceUsd8: bigint;
 }
 
-/**
- * A priced amount worth less than a cent: a loop's 1-unit refund or a 1-unit borrow ("Borrow <0.01 USDC $0.00"). No
- * feed or dashboard shows it; its transaction's receipt still names it.
- */
+/** A priced amount worth less than a cent: a loop's 1-unit refund or a 1-unit borrow ("Borrow <0.01 USDC $0.00"). */
 export function isDustRow(units: bigint, pricing: Pricing | null): boolean {
   if (!pricing || pricing.priceUsd8 <= 0n || units <= 0n) return false;
   // USD × 10^8 × 10^decimals: under one cent is under 10^6 × 10^decimals.

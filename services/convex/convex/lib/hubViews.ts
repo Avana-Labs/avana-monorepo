@@ -1,15 +1,11 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The views of a chain with several Hubs, built from the scope rows. Totals add the Hub assets of every Hub (where
-// the screens show one figure); the breakdowns keep each Hub apart (where they show detail). No Hub figure is stored
-// twice: a Hub's totals are the sum of its Hub assets.
 
 import { type HubAssetRow, type HubRow, rayToAprPct, rayToApyPct, usd } from "@avana/services-common/views";
 import type { HubBreakdownRow, HubSummary, HubTotals, LendTokenTotals, LendTotals } from "./uiTypes.ts";
 
 type Slugged<T> = T & { readonly slug: string };
 
-/** USD totals of some Hub assets; utilization is borrowed / supplied of those totals. */
 export function totalsOf(assets: readonly HubAssetRow[]): HubTotals {
   let suppliedUsd = 0;
   let borrowedUsd = 0;
@@ -22,7 +18,6 @@ export function totalsOf(assets: readonly HubAssetRow[]): HubTotals {
   return { suppliedUsd, borrowedUsd, availableUsd, utilizationPct: suppliedUsd > 0 ? Math.min(100, (borrowedUsd / suppliedUsd) * 100) : 0 };
 }
 
-/** Supply-weighted mean of a rate over Hub assets. */
 function weighted(assets: readonly HubAssetRow[], rate: (a: HubAssetRow) => number): number {
   let weight = 0;
   let sum = 0;
@@ -40,10 +35,6 @@ function breakdownRow(h: Slugged<HubRow>, label: string, assets: readonly HubAss
   return { chainId: h.chainId, hub: h.hub, slug: h.slug, label, tier: h.tier, lendAssets: assets.length, ...totalsOf(assets) };
 }
 
-/**
- * The Lend screen's figures: one total over every Hub asset of every Hub, the same split by Hub, and by token, each
- * token's total over its Hubs with one row per Hub. Hubs are in tier order, then by address.
- */
 export function lendTotals(
   hubs: readonly Slugged<HubRow>[],
   assets: readonly Slugged<HubAssetRow>[],
@@ -78,12 +69,10 @@ export function lendTotals(
   return { ...totalsOf(assets), hubCount: hubs.length, byHub, byToken };
 }
 
-/** A Hub's page: its row, totals, lend assets and Spokes. */
 export function hubSummary(hub: Slugged<HubRow>, label: string, assets: readonly HubAssetRow[]): HubSummary {
   const mine = assets.filter((a) => a.chainId === hub.chainId && a.hub === hub.hub);
   return {
     ...breakdownRow(hub, label, mine),
-    // Every Hub comes from the release manifest; the new core has no application pause state.
     recorded: true,
     applicationState: null,
     assetCount: hub.assetCount,

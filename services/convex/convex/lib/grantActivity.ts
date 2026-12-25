@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The faucet's grant as Activity rows (`walletActivity`, kind "grant"): one row per step that sent a transaction (gas,
-// each token, each LP), so the wallet's feed lists the test funds it received. A stored row is rewritten only when its
-// step now reads better (a row from before 18 Dec named an LP "Uniswap v4 LP", with no amount).
+// The faucet's grant as Activity rows (`walletActivity`, kind "grant"): one row per step that sent a transaction (gas, each token, each LP), so the wallet's feed lists the test funds it received.
 
 import type { MutationCtx } from "../_generated/server";
 import { compactUsd } from "./format.ts";
@@ -20,8 +18,7 @@ const TX = /^0x[0-9a-fA-F]{64}$/;
 function amountOf(s: GrantStep): { amount?: string; symbol: string; usd?: number } {
   const token = /^([\d.,]+) (\S+) \(/.exec(s.detail);
   if (token) return { amount: token[1], symbol: token[2]! };
-  // An LP step ("Uniswap v4 LP"): its pair and value from "up to 1000 USDC + 1000 USDT ($1,000 each)", so the row reads
-  // "USDC/USDT LP" and $2,000, never "ETH" and "—".
+  // An LP step ("Uniswap v4 LP"): its pair and value from "up to 1000 USDC + 1000 USDT ($1,000 each)", so the row reads "USDC/USDT LP" and $2,000, never "ETH" and "—".
   const lp = / LP$/.test(s.step) ? /up to [\d.,]+ (\S+) \+ [\d.,]+ (\S+)/.exec(s.detail) : null;
   if (lp) {
     const each = Number(/\(\$([\d,]+(?:\.\d+)?) each\)/.exec(s.detail)?.[1]?.replace(/,/g, "") ?? Number.NaN);
@@ -32,16 +29,11 @@ function amountOf(s: GrantStep): { amount?: string; symbol: string; usd?: number
   return { symbol: s.step.replace(/^\w/, (c) => c.toUpperCase()) };
 }
 
-/** The chain's block explorer. The deployment row is large: a mutation that records many wallets reads it once. */
 export async function grantExplorer(ctx: Pick<MutationCtx, "db">, chainId: number): Promise<string | undefined> {
   const deployment = await ctx.db.query("deployments").withIndex("by_chain", (q) => q.eq("chainId", chainId)).unique();
   return deployment?.explorerUrl?.replace(/\/$/, "");
 }
 
-/**
- * Writes the grant rows of `steps` for the wallet; returns how many were written or corrected. `known` is the explorer a
- * caller already read and the names of the only steps that are new.
- */
 export async function recordGrantActivity(
   ctx: Pick<MutationCtx, "db">,
   chainId: number,

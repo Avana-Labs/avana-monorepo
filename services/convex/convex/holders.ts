@@ -1,23 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Top holders of a detail page, from the Spoke share ledger (lib/holders.ts) valued at the sampler's current rows.
-//
-//   holders.top({ chainId, scope, slug, limit? = 10, offset? = 0 }) → TopHolders | null  (null: no such page)
-//     lend         Lend Spoke suppliers of the Hub asset, by supplied assets (shares × Hub added / added shares).
-//     borrowAsset  borrowers of the CDP debt reserve, by drawn debt (shares × drawn index; risk premium excluded).
-//     borrowPool   wallets by pledged collateral over every band of the market's token pair on its Spoke (each of its
-//                  pools, frozen bands included), each band valued at its LPOracle's accepted price; `amount` and
-//                  `totalAmount` are USD (2 decimals), as on a Loop page.
-//     loop         every band market of the slug's pool (Full range and Custom range): each account's pledged
-//                  collateral and its debt on the market's Spoke in USD, grouped by wallet, with its leverage. The bands'
-//                  vault tokens differ, so `amount` and `totalAmount` are the collateral value in USD (2 decimals).
-//   Accounts are shown by wallet (one proxy per wallet and market). `lastActivityAt` is the latest share-moving log of
-//   the address in the scope, ms. Reads the largest holders of each reserve (`reserveHolders` by rank) and the
-//   reserve's `shareTotals`, never every holder. A scope over several reserves (Lend reserves, Loop bands) counts a
-//   wallet in two of them once while they hold `COUNT_SCAN` holders or fewer together, and once per reserve past that.
-//
-//   holders.rebuildFromLogs({ chainId, cursor? })  internal: replays the stored logs into the ledger, for a
-//                                                  deployment that adds it; each log is applied once.
+// Top holders of a detail page, from the Spoke share ledger (lib/holders.ts) valued at the sampler's current rows. holders.top({ chainId, scope, slug, limit? = 10, offset? = 0 }) → TopHolders | null  (null: no such page) lend         Lend Spoke suppliers of the Hub asset, by supplied assets (shares × Hub added / added shares). borrowAsset  borrowers of the CDP debt reserve, by drawn debt (shares × drawn index; risk premium excluded). borrowPool   wallets by pledged collateral over every band of the market's token pair on its Spoke (each of its pools, frozen bands included), each band valued at its LPOracle's accepted price; `amount` and `totalAmount` are USD (2 decimals), as on a Loop page. loop         every band market of the slug's pool (Full range and Custom range): each account's pledged collateral and its debt on the market's Spoke in USD, grouped by wallet, with its leverage.
 
 import { v } from "convex/values";
 import { RAY } from "@avana/services-common/views";
@@ -47,7 +30,6 @@ const byRank = (ctx: QueryCtx, chainId: number, r: ReserveSide) =>
 const totalsOf = (ctx: QueryCtx, chainId: number, r: ReserveSide): Promise<Totals> =>
   ctx.db.query("shareTotals").withIndex("by_key", (q) => q.eq("chainId", chainId).eq("spoke", r.spoke).eq("reserveId", r.reserveId).eq("side", r.side)).unique();
 
-/** The largest `take` holders of a reserve, with every holder tied with the last of them. */
 async function largest(ctx: QueryCtx, chainId: number, r: ReserveSide, take: number): Promise<Held[]> {
   const rows = await byRank(ctx, chainId, r).order("desc").take(take);
   const last = rows.at(-1);
@@ -60,12 +42,7 @@ async function largest(ctx: QueryCtx, chainId: number, r: ReserveSide, take: num
   return [...rows, ...ties.filter((x) => !seen.has(x._id))];
 }
 
-/**
- * The holders that can rank in the first `need` of a scope over `reserves`, each with its row per reserve (null where it
- * holds nothing). `score` values a holder's shares of reserve `i` in one unit for all reserves. Every holder when the
- * reserves hold `COUNT_SCAN` or fewer together; else the largest of each reserve, read deeper until no unread holder
- * can outrank the `need`-th (each reserve's unread holders hold at most its last read row).
- */
+/** The holders that can rank in the first `need` of a scope over `reserves`, each with its row per reserve (null where it holds nothing). `score` values a holder's shares of reserve `i` in one unit for all reserves. */
 async function candidates(
   ctx: QueryCtx,
   chainId: number,
@@ -87,7 +64,6 @@ async function candidates(
       }
     });
     if (complete || reserves.length === 1) return { rows, complete: true };
-    // A holder read in one reserve but not another: its row there, read by key.
     for (const [holder, at] of rows) {
       for (let i = 0; i < reserves.length; i++) {
         if (at[i] || pages[i]!.length < take) continue;
@@ -107,13 +83,11 @@ async function candidates(
   }
 }
 
-/** Holders of a scope: exact for one reserve or a complete read, else each reserve's count added up. */
 function holderCount(rows: Map<string, unknown>, complete: boolean, totals: readonly Totals[]): number {
   if (totals.length === 1) return totals[0]?.holders ?? 0;
   return complete ? rows.size : totals.reduce((s, t) => s + (t?.holders ?? 0), 0);
 }
 
-/** The drawn index of a debt reserve: its Hub asset's, else the Spoke slice's owed per drawn share, else 1. */
 async function drawnIndexOf(ctx: QueryCtx, r: Doc<"spokeReserves">): Promise<bigint> {
   const asset = await ctx.db.query("hubAssets").withIndex("by_key", (q) => q.eq("chainId", r.chainId).eq("hub", r.hub).eq("assetId", r.assetId)).unique();
   if (asset) return BigInt(asset.drawnIndexRay);
@@ -148,10 +122,6 @@ interface PairOf {
 }
 const pairOf = (m: PairOf) => (m.tokens.length === 2 ? m.tokens.map((t) => t.toLowerCase()).sort().join("/") : `pool:${m.pool.toLowerCase()}`);
 
-/**
- * Every band market of `market`'s token pair on its Spoke (all its pools, frozen bands included), the market first: the
- * bands the app's `poolBandSlugs` gives a Borrow pool page.
- */
 export async function pairBands<M extends PairOf>(ctx: QueryCtx, market: M): Promise<(M | Doc<"markets">)[]> {
   const pair = pairOf(market);
   const found = (await ctx.db.query("markets").withIndex("by_spoke", (q) => q.eq("chainId", market.chainId).eq("spoke", market.spoke)).collect()).filter(
@@ -160,7 +130,6 @@ export async function pairBands<M extends PairOf>(ctx: QueryCtx, market: M): Pro
   return [market, ...found];
 }
 
-/** A holder's rows as ranking inputs, one per reserve it holds in. */
 const heldInputs = (rows: Map<string, (Held | null)[]>, amount: (i: number, shares: bigint) => bigint): HolderInput[] =>
   [...rows.entries()].flatMap(([holder, at]) => at.flatMap((h, i) => (h ? [{ holder, amount: amount(i, BigInt(h.shares)), lastActivityAt: h.lastActivityAt }] : [])));
 
@@ -196,8 +165,6 @@ export async function topHolders(ctx: QueryCtx, a: { chainId: number; scope: Hol
   const market = own(await ctx.db.query("markets").withIndex("by_slug", (q) => q.eq("slug", a.slug)).collect());
   if (!market) return null;
   if (a.scope === "borrowPool") {
-    // A Borrow pool page covers every band of every pool of its pair on its Spoke (the app's `poolBandSlugs`), frozen
-    // bands that still hold pledges included, as its Total Pledged does: each band valued in USD at its accepted price.
     const bands = await pairBands(ctx, market);
     const reserves = bands.map((b) => ({ spoke: b.spoke, reserveId: b.reserveId, side: "supply" as const }));
     const totals = await Promise.all(reserves.map((r) => totalsOf(ctx, a.chainId, r)));
@@ -216,8 +183,6 @@ export async function topHolders(ctx: QueryCtx, a: { chainId: number; scope: Hol
     return { ...ranked, rows: ranked.rows.map((r) => ({ ...r, leverage: null, debtUsd: null })) };
   }
 
-  // A Loop page covers its pool's band markets (Full range and Custom range), each with its own vault token: every
-  // account is valued in USD at its band's accepted price, then grouped by wallet.
   const pool = market.pool.toLowerCase();
   const found = (await ctx.db.query("markets").withIndex("by_spoke", (q) => q.eq("chainId", a.chainId).eq("spoke", market.spoke)).collect()).filter(
     (m) => m.pool.toLowerCase() === pool && m.integrationId === market.integrationId,
@@ -233,7 +198,6 @@ export async function topHolders(ctx: QueryCtx, a: { chainId: number; scope: Hol
     usd: at.reduce((s, h, i) => s + (h ? usd(i, BigInt(h.shares)) : 0), 0),
     at,
   }));
-  // Debt and leverage only for the page's wallets: each of their accounts on a band, by its own debt.
   const by = await walletNames(ctx, a.chainId, reserves, rows);
   const walletUsd = new Map<string, number>();
   for (const x of inputs) walletUsd.set(by.name(x.holder), (walletUsd.get(by.name(x.holder)) ?? 0) + x.usd);
@@ -270,10 +234,6 @@ export async function topHolders(ctx: QueryCtx, a: { chainId: number; scope: Hol
   return rankLoopers(loopers, { ...page, totals: { holders: holderCount(rows, complete, totals) - by.merged, usd: totalUsd } });
 }
 
-/**
- * The wallet behind each candidate account of a CDP page, as its Activity names it (lib/proxyWallets.ts). Applied
- * before ranking, so a wallet with an account per band is one row; `merged` is how many accounts that folded away.
- */
 async function walletNames(ctx: QueryCtx, chainId: number, reserves: readonly ReserveSide[], rows: Map<string, unknown>): Promise<{ name: (holder: string) => string; merged: number }> {
   const holders = [...rows.keys()];
   const wallets = await holderWallets(ctx, chainId, reserves, holders.slice(0, MAX_NAMED));
@@ -292,10 +252,7 @@ export const top = query({
   handler: (ctx, a): Promise<TopHolders | null> => topHolders(ctx, a),
 });
 
-/**
- * Replays stored logs into the share ledger, 400 per call in import order; call again with the returned cursor until
- * `done`. A log already in the ledger is skipped, so a run that overlaps the scheduled import changes nothing twice.
- */
+/** Replays stored logs into the share ledger, 400 per call in import order; call again with the returned cursor until `done`. */
 export const rebuildFromLogs = internalMutation({
   args: { chainId: v.number(), cursor: v.optional(v.union(v.string(), v.null())) },
   handler: async (ctx, { chainId, cursor }) => {

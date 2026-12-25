@@ -4,11 +4,7 @@ import { internal } from "../../_generated/api"
 import type { ActionCtx } from "../../_generated/server"
 import type { AskAiWidget } from "./widgets"
 
-/**
- * Ask AI's price charts: CoinGecko's market_chart history for up to three tokens, cached in `askAIPriceCharts` so a
- * repeated chart reads no provider. CoinGecko's public API needs no key; COINGECKO_PRO_API_KEY (pro-api.coingecko.com)
- * or COINGECKO_API_KEY (a demo key) raise its rate limit. Keys are only ever sent as request headers.
- */
+/** Ask AI's price charts: CoinGecko's market_chart history for up to three tokens, cached in `askAIPriceCharts` so a repeated chart reads no provider. */
 
 export const PRICE_CHART_RANGES = ["1D", "7D", "30D", "90D", "1Y"] as const
 export type PriceChartRange = (typeof PRICE_CHART_RANGES)[number]
@@ -31,10 +27,6 @@ export const PRICE_CHART_MAX_POINTS = 200
 
 type ChartCoin = { symbol: string; name: string; coingeckoId: string; tradingViewSymbol: string | null }
 
-/**
- * Chartable tokens: CoinGecko ids as webapp/app/lib/detail-page/learn-links.ts lists them (checked against
- * /coins/list), and a TradingView symbol only where a major exchange lists the token against USD or USDT.
- */
 const COINS: readonly ChartCoin[] = [
   { symbol: "BTC", name: "Bitcoin", coingeckoId: "bitcoin", tradingViewSymbol: "COINBASE:BTCUSD" },
   { symbol: "ETH", name: "Ethereum", coingeckoId: "ethereum", tradingViewSymbol: "BINANCE:ETHUSDT" },
@@ -78,7 +70,6 @@ const COINS: readonly ChartCoin[] = [
 
 const BY_SYMBOL = new Map(COINS.map((coin) => [coin.symbol.toLowerCase(), coin]))
 
-/** Names people write instead of the ticker, in the app's 13 languages where the name differs. */
 const NAME_WORDS: ReadonlyArray<readonly [string, string]> = [
   ["bitcoin", "btc"],
   ["ethereum", "eth"],
@@ -112,7 +103,6 @@ const NAME_WORDS: ReadonlyArray<readonly [string, string]> = [
   ["एथेरियम", "eth"],
 ]
 
-/** The tokens a question names, in the order written, at most three. Unknown tickers are ignored. */
 export function chartSymbolsFromPrompt(prompt: string): string[] {
   const found: Array<{ at: number; symbol: string }> = []
   const text = prompt.toLowerCase()
@@ -142,7 +132,6 @@ export function chartCoin(symbol: string): ChartCoin | undefined {
 }
 
 /** Whole words in any script: JavaScript's \b only knows ASCII letters, so "неделя" or "días" never matched it. */
-// Scripts written without spaces, or with words that take particles (CJK, Korean, Hindi, Arabic), match anywhere.
 const words = (spaced: string, loose?: string) =>
   new RegExp(`(?<![\\p{L}\\p{N}])(?:${spaced})(?![\\p{L}\\p{N}])${loose ? `|${loose}` : ""}`, "iu")
 
@@ -154,7 +143,6 @@ const MONTH = words("30d|month|monthly|mes|mês|mois|monat|maand|bulan|меся�
 const WEEK = words("7d|week|weekly|semana|semaine|woche|hafta|minggu|недел\\p{L}*", "一周|一週|1週間|일주일|हफ्ते|सप्ताह|أسبوع")
 const DAY = words("1d|24h|24 ?hours?|today|intraday|hoy|hoje|aujourd['’]hui|heute|vandaag|bugün|hari ini|сегодня", "今天|今日|오늘|आज|اليوم")
 
-/** The window a question asks for; 30 days when it names none. "Last 14 days" takes the nearest range that covers it. */
 export function chartRangeFromPrompt(prompt: string): PriceChartRange {
   const text = prompt.toLowerCase()
   const fromDays = (n: number): PriceChartRange => (n <= 1 ? "1D" : n <= 7 ? "7D" : n <= 30 ? "30D" : n <= 90 ? "90D" : "1Y")
@@ -170,13 +158,11 @@ export function chartRangeFromPrompt(prompt: string): PriceChartRange {
   return "30D"
 }
 
-/** Words that ask for a price chart, in the app's 13 languages. */
 const CHART_WORDS = words(
   "charts?|charting|graphs?|plot|candles?|candlesticks?|sparkline|price (?:history|action|chart|movement|performance)|historical prices?|gráficos?|graficos?|graphiques?|courbe|diagramm|kursverlauf|grafiek|grafi[kğ]\\p{L}*|bagan|график\\p{L}*",
   "رسم بياني|مخطط|चार्ट|ग्राफ|图表|走势|走勢|k线|チャート|グラフ|차트|그래프|시세",
 )
 
-/** A time window after a price word: "ETH price last 30 days", "BTC over the past year". */
 const PRICE_OVER_TIME = words(
   "(?:price|prices|priced|precio|preço|prix|preis|prijs|fiyat|harga|цена)[^.?!]{0,30}(?:last|past|over|since|during|this|últimos?|derniers?|letzten|afgelopen|son|terakhir|за)\\s[^.?!]{0,20}(?:\\d+|day|days|week|weeks|month|months|year|years|quarter|ytd)|(?:last|past)\\s+(?:\\d+\\s+)?(?:day|days|week|weeks|month|months|year)[^.?!]{0,30}(?:price|prices)",
 )
@@ -184,36 +170,24 @@ const PRICE_OVER_TIME = words(
 /** Rates, yields and pools have their own charts and tables: those questions are never a price chart. */
 const NOT_A_PRICE = /\b(apy|apr|apys|aprs|yields?|rates?|interest|tvl|pools?|liquidity|utili[sz]ation|health factor|portfolio|net value|my)\b/i
 
-/**
- * A past time window with no price word: "Show me ETH over 30 days", "BTC last week", "ETH ytd". "Next 30 days",
- * "today" and "this week" are not one (projections and news).
- */
 const PAST_WINDOW = words(
   "(?:over|last|past|for|during)\\s+(?:(?:the|a)\\s+)?(?:(?:last|past)\\s+)?(?:\\d{1,4}\\s*-?\\s*)?(?:days?|weeks?|months?|years?|quarters?)|\\d{1,4}\\s*-?\\s*(?:days?|weeks?|months?|years?)|\\d{1,4}[dwmy]|ytd",
 )
-/**
- * What a wallet would earn, pay or do over a window is a projection or an action, a move ("if ETH drops 20% in 1 day")
- * is a stress test, and "why did ETH fall last week" is news: none of them is a price chart.
- */
 const NOT_A_HISTORY =
   /\b(earn|earns|earning|make|supply|supplying|lend|lending|borrow|borrowing|loop|looping|deposit|stake|staking|cost|costs|pay|pays|fees?|next|will|would|if|why|news|drops?|dropped|falls?|fell|crash(?:es|ed)?|dumps?|dumped|tanks?|depegs?)\b|\d ?%/i
 
-/** "How did ETH move in the last 24 hours?", "is BTC up today?", "ETH 24h change": the token's own recent price. */
 const RECENT_WINDOW = /\b(?:today|24 ?h(?:ours?|rs?)?|1d|(?:last|past) day|(?:this|last|past) week|7d)\b/i
 const RECENT_MOVE = /\b(?:mov(?:e|ed|es|ing|ement)|chang(?:e|ed|es)|perform(?:ed|ing|ance)?|up|down|doing|did .{1,20} do)\b/i
 
-/** A recent token move asked beside something else ("the GHO borrow rate, and how did ETH move in 24 hours?"). */
 export const asksRecentMove = (prompt: string) =>
   RECENT_WINDOW.test(prompt) && RECENT_MOVE.test(prompt) && !/\bmy\b/i.test(prompt) && chartSymbolsFromPrompt(prompt).length > 0
 
-/** "Chart ETH", "ETH price last 30 days", "Show me ETH over 30 days", "compare WBTC and cbBTC": a price chart. */
 export function isPriceChartRequest(prompt: string): boolean {
   const symbols = chartSymbolsFromPrompt(prompt)
   if (symbols.length === 0 || NOT_A_PRICE.test(prompt)) return false
   if (CHART_WORDS.test(prompt) || PRICE_OVER_TIME.test(prompt)) return true
   if (PAST_WINDOW.test(prompt) && !NOT_A_HISTORY.test(prompt)) return true
   if (RECENT_WINDOW.test(prompt) && RECENT_MOVE.test(prompt) && !NOT_A_HISTORY.test(prompt)) return true
-  // "Compare WBTC and cbBTC", "ETH vs BTC": two tokens set side by side read best as one chart.
   return symbols.length >= 2 && COMPARE_WORDS.test(prompt)
 }
 
@@ -224,13 +198,11 @@ export function priceChartArgsFromPrompt(prompt: string): { symbols: string[]; r
   return symbols.length ? { symbols, range: chartRangeFromPrompt(prompt) } : null
 }
 
-/** Evenly spaced points that keep the first and last, at most `max`. */
 export function downsamplePoints(points: readonly PriceChartPoint[], max = PRICE_CHART_MAX_POINTS): PriceChartPoint[] {
   if (points.length <= max) return [...points]
   return Array.from({ length: max }, (_, i) => points[Math.round((i * (points.length - 1)) / (max - 1))]!)
 }
 
-/** CoinGecko's `prices` rows ([ms, usd]) as chart points, oldest first, finite and positive only. */
 export function parseMarketChart(body: unknown): PriceChartPoint[] {
   const rows = body && typeof body === "object" ? (body as { prices?: unknown }).prices : undefined
   if (!Array.isArray(rows)) return []
@@ -261,7 +233,6 @@ export async function fetchCoinGeckoChart(
   return downsamplePoints(parseMarketChart(await response.json()))
 }
 
-/** DefiLlama's coins chart per range: how many points, how far apart. */
 const LLAMA_SPAN: Record<PriceChartRange, { span: number; period: string }> = {
   "1D": { span: 48, period: "30m" },
   "7D": { span: 84, period: "2h" },
@@ -270,7 +241,6 @@ const LLAMA_SPAN: Record<PriceChartRange, { span: number; period: string }> = {
   "1Y": { span: 365, period: "1d" },
 }
 
-/** DefiLlama's `prices` rows ({ timestamp in seconds, price }) as chart points, oldest first. */
 export function parseLlamaChart(body: unknown, coingeckoId: string): PriceChartPoint[] {
   const coins = body && typeof body === "object" ? (body as { coins?: Record<string, { prices?: unknown }> }).coins : undefined
   const rows = coins?.[`coingecko:${coingeckoId}`]?.prices
@@ -284,10 +254,7 @@ export function parseLlamaChart(body: unknown, coingeckoId: string): PriceChartP
   return points.sort((a, b) => a.t - b.t)
 }
 
-/**
- * The same history from DefiLlama's coins API (no key; tokenPrices.ts already reads its current prices). CoinGecko's
- * public API refuses many cloud servers, and "Chart ETH, 30 days" answered that the history was not available, so a chart falls back to this when CoinGecko fails.
- */
+/** CoinGecko's public API refuses many cloud servers, and "Chart ETH, 30 days" answered that the history was not available, so a chart falls back to this when CoinGecko fails. */
 export async function fetchLlamaChart(
   coingeckoId: string,
   range: PriceChartRange,
@@ -300,7 +267,6 @@ export async function fetchLlamaChart(
   return downsamplePoints(parseLlamaChart(await response.json(), coingeckoId))
 }
 
-/** CoinGecko first, DefiLlama when CoinGecko fails or returns too little to draw. */
 async function fetchChart(
   coingeckoId: string,
   range: PriceChartRange,
@@ -346,10 +312,7 @@ export function priceChartSummary(widget: PriceChartWidget) {
 
 type ChartCtx = Pick<ActionCtx, "runQuery" | "runMutation">
 
-/**
- * The chart for up to three tokens: cached series younger than the range's TTL, the rest read from CoinGecko (and
- * cached). A token CoinGecko cannot serve is named in `unavailable`; the chart is null when no series could be read.
- */
+/** The chart for up to three tokens: cached series younger than the range's TTL, the rest read from CoinGecko (and cached). */
 export async function loadPriceChart(
   ctx: ChartCtx,
   input: { symbols: readonly string[]; range?: PriceChartRange },
@@ -395,8 +358,6 @@ export async function loadPriceChart(
           source = stale.source ?? "CoinGecko"
         }
       }
-      // Last, the backend's own daily closes (tokenPrices.snapshotDailyTokenPrices): no provider at all. "Chart ETH,
-      // 30 days" answered that the history was not available. A day's single close cannot draw 1D.
       if ((!points || points.length < 2) && range !== "1D") {
         const daily = await ctx.runQuery(internal.askAITools.dailyPriceHistory, {
           symbol: coin.symbol.toLowerCase(),

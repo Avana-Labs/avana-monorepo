@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Turns stored series buckets into the app's chart points and quick-stat deltas. A missing bucket repeats the last
-// sampled value (nothing changed or no block was sampled) and counts 0 for summed pool metrics (nothing traded).
-// The last point is the current row, so a chart ends at the value the page header shows.
 
 import type { DecimalString } from "@avana/services-common/export";
 import {
@@ -30,7 +27,6 @@ export type RangeId = "1D" | "1W" | "1M" | "3M" | "1Y" | "ALL";
 
 export const RANGE_DAYS: Readonly<Record<Exclude<RangeId, "ALL">, number>> = { "1D": 1, "1W": 7, "1M": 30, "3M": 90, "1Y": 365 };
 
-/** One value map per bucket: history first, then the live bucket, merged by the scope's rules. */
 export function combineSources(kind: SeriesScopeKind, points: readonly StoredPoint[]): Map<number, Values> {
   const out = new Map<number, Values>();
   const ordered = [...points].sort((a, b) => a.bucketStart - b.bucketStart || (a.source === b.source ? 0 : a.source === "history" ? -1 : 1));
@@ -41,16 +37,6 @@ export function combineSources(kind: SeriesScopeKind, points: readonly StoredPoi
   return out;
 }
 
-/**
- * The day a scope's made-up history (seed/sepoliaHistory.ts, rows marked `seeded`) joins its real day buckets, when
- * that day's stored bucket is real: the bucket after the last seeded one. A daily bucket keeps the day's first sample,
- * so on a scope that became active during that day it holds the amount from before (a $1.5K pool that took $750K at
- * noon), and the line fell to near $0 for that one day between the seeded days and today. The first
- * real bucket need not follow the last seeded day: the 53 band markets listed on 21 Dec were seeded up to the chain's
- * cutoff and their first real day is 22 Dec, read at a block before their pledges ($0), so the join is the
- * first real bucket after the last seeded one, however many days later. Null when no day is
- * seeded or no real bucket follows the seeded ones.
- */
 export function seededJoinDay(points: readonly (StoredPoint & { readonly seeded?: boolean })[]): number | null {
   let lastSeeded: number | null = null;
   for (const p of points) if (p.seeded === true && (lastSeeded === null || p.bucketStart > lastSeeded)) lastSeeded = p.bucketStart;
@@ -60,14 +46,12 @@ export function seededJoinDay(points: readonly (StoredPoint & { readonly seeded?
   return join;
 }
 
-/** The values of the earliest bucket, or undefined when there is none. */
 export function firstBucket(byBucket: ReadonlyMap<number, Values>): Values | undefined {
   let first: number | undefined;
   for (const t of byBucket.keys()) if (first === undefined || t < first) first = t;
   return first === undefined ? undefined : byBucket.get(first);
 }
 
-/** Every bucket from the first known one (or `from`, if later) to `to`, with gaps filled per metric rule. */
 export function filledBuckets(kind: SeriesScopeKind, byBucket: ReadonlyMap<number, Values>, from: number, to: number, resolution: Resolution): { t: number; values: Values }[] {
   const starts = [...byBucket.keys()].sort((a, b) => a - b);
   const first = starts[0];
@@ -90,7 +74,6 @@ export function filledBuckets(kind: SeriesScopeKind, byBucket: ReadonlyMap<numbe
   return out;
 }
 
-/** Daily chart points for a range; `ALL` starts at the first bucket. Today's point is the live value. */
 export function daySeries(
   id: string,
   label: string,
@@ -107,14 +90,12 @@ export function daySeries(
   return { id, label, points };
 }
 
-/** The value of a series as of `at` (the last bucket starting at or before it), or null before the first. */
 export function valueAt(byBucket: ReadonlyMap<number, Values>, at: number): Values | null {
   let best: number | undefined;
   for (const t of byBucket.keys()) if (t <= at && (best === undefined || t > best)) best = t;
   return best === undefined ? null : byBucket.get(best)!;
 }
 
-/** Sum of summed metrics over the buckets in `[from, to)`, e.g. 24 h of pool volume. */
 export function sumOver(byBucket: ReadonlyMap<number, Values>, metric: string, from: number, to: number): bigint {
   let total = 0n;
   for (const [t, v] of byBucket) if (t >= from && t < to && v[metric] !== undefined) total += BigInt(v[metric]!);
@@ -126,10 +107,6 @@ const delta = (curr: number, prev: number | undefined): QuickStat["delta"] => {
   return { value, direction: value > 0 ? "up" : value < 0 ? "down" : "flat", label: "24h" };
 };
 
-/**
- * The quick-stat strip: current values and their change against the snapshot 24 hours earlier. Labels follow the
- * page's scope: a pool shows collateral and the debt it backs, a Borrow asset page this Spoke's draw.
- */
 export function quickStats(current: MarketSnapshotRow, previous: MarketSnapshotRow | null): QuickStat[] {
   const isPool = current.scope === "pool";
   const isSpoke = current.scope === "asset";
@@ -145,7 +122,6 @@ export function quickStats(current: MarketSnapshotRow, previous: MarketSnapshotR
     { id: "utilization", label: isPool ? "LTV" : "Utilization", value: pct(current.utilizationPct), delta: delta(current.utilizationPct, previous?.utilizationPct) },
   ];
   if (!isPool) stats.push({ id: "supplyApy", label: "Deposit APY", value: pct(current.supplyApyPct), delta: delta(current.supplyApyPct, previous?.supplyApyPct) });
-  // The pages show rates as APY: the stored linear rate, compounded continuously like rayToApyPct.
   const apy = (aprPct: number | undefined) => (aprPct === undefined ? undefined : Math.expm1(aprPct / 100) * 100);
   const borrowApyPct = apy(current.borrowAprPct) as number;
   stats.push({ id: "borrowApy", label: "Borrow APY", value: pct(borrowApyPct), delta: delta(borrowApyPct, apy(previous?.borrowAprPct)) });

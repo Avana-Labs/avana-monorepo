@@ -1,38 +1,24 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-/**
- * Whether a reply to a pending action card is a yes or a no, in the app's 14 languages.
- *
- * A yes moves tokens, so a reply counts only when EVERY word of it belongs to an answer: a yes or a no, and the small
- * words around one ("please", "now", "it"). One word outside these lists makes it a new message for the model. Lists
- * of what is not an answer ("but", "what", "?") always missed some: "Ok, list my Umbrella stakes first" ran a
- * 1,250.75 USDT deposit, and "可以告诉我USDC的借款利率吗" a 20 GHO one.
- */
+/** A yes moves tokens, so a reply counts only when EVERY word of it belongs to an answer: a yes or a no, and the small words around one ("please", "now", "it"). */
 
 type Phrases = {
-  /** A clear yes: the words a person uses to say "do it", and nothing else. */
   yes: string[]
   no: string[]
   /** "Ok": a yes only when it is the whole reply. Never "I see", "great" or "right?", which people say while reading on. */
   soft: string[]
-  /** Words a yes or a no may hold without changing it. They answer nothing alone ("perfect", "correct", "understood"). */
   filler?: string[]
-  /** Politeness, which leaves even an "ok" as it was ("ok please"). */
   please?: string[]
-  /** "Then", "now": after a lone yes the sentence is still going on ("ok, now"); after a whole one it is over ("do it now"). */
   pause?: string[]
-  /** Words of a longer sentence ("you", "would you", "just", "but"): with one of them a yes is no answer ("you sure"). */
   open?: string[]
   /** "Um", "oh": a yes may start with one, and never end on it. */
   interj?: string[]
-  /** What the card does ("the swap", "deposit it"): beside a yes or a no it only names it. */
   names?: string[]
   thanks?: string[]
   /** Read whole, never as an answer ("don't stop" holds two words that say no). */
   neither?: string[]
 }
 
-/** "Yes, deposit it", "cancel the swap", "I don't want that loan". */
 const EN_ACTIONS = ["deposit", "supply", "lend", "borrow", "repay", "swap", "loop", "pledge", "stake", "unstake", "withdraw", "close", "collect", "claim"]
 
 const PHRASES: Record<string, Phrases> = {
@@ -198,10 +184,7 @@ const PHRASES: Record<string, Phrases> = {
   },
 }
 
-/**
- * "Forget it, I won't borrow", "算了，不借了", "ya no quiero depositar": a no that names what they will not do. Each
- * `not` with each `act` is a no; with a word that itself drops something ("I won't cancel") it answers nothing.
- */
+/** "Forget it, I won't borrow", "算了，不借了", "ya no quiero depositar": a no that names what they will not do. */
 const REFUSALS: Record<string, { not: string[]; act: string[]; drop: string[]; whole?: string[] }> = {
   en: {
     not: ["i won't", "i wont", "won't", "wont", "i will not", "will not", "i'm not going to", "i am not going to", "not going to", "i'm not gonna", "not gonna", "i don't want to", "i dont want to", "i do not want to", "don't want to", "dont want to", "i no longer want to", "no longer want to", "i don't wanna", "i'd rather not", "i'd prefer not to", "i don't", "i do not", "don't", "do not"],
@@ -290,7 +273,6 @@ for (const [base, { not, act, drop, whole = [] }] of Object.entries(REFUSALS)) {
   const gap = base === "zh" ? "" : " "
   const each = (words: string[]) => not.flatMap((no) => words.map((word) => `${no}${gap}${word}`))
   const refusals = [...each(act), ...whole]
-  // "不借了吧", "不借啦": Chinese closes such a no with a small word that alone would make a yes sound unsure.
   phrases.no.push(...refusals, ...(base === "zh" ? refusals.flatMap((words) => ["吧", "啦", "了吧", "了啦"].map((end) => `${words}${end}`)) : []))
   phrases.neither = [...(phrases.neither ?? []), ...each(drop)]
 }
@@ -303,30 +285,22 @@ PHRASES.hi!.neither!.push("रद्द नहीं करना", "रद्�
 type Kind = keyof Phrases
 type Entry = { text: string; kind: Kind }
 
-/** One spelling for the same words: lower case, one apostrophe, no punctuation, single spaces. */
 function clean(text: string): string {
   return text
     .normalize("NFC")
     .toLowerCase()
-    // The Turkish "İptal" lowers to an i with a dot of its own.
     .replace(/i\u0307/g, "i")
     .replace(/[\u2018\u2019\u02bc`´]/g, "'")
-    // A smile beside the answer changes nothing.
     .replace(/[\uFE0F\u{1F3FB}-\u{1F3FF}\u{1F600}-\u{1F606}\u{1F609}\u{1F60A}\u{1F642}\u{1F64F}\u{1F680}\u{1F4AA}]/gu, "")
     .replace(/[.!,;:¡¿。！，、；：…،؛।"“”„«»()\u2013\u2014]+/gu, " ")
     .replace(/\s+/g, " ")
     .trim()
 }
 
-/** Scripts written without spaces (or, Korean, with endings joined on): a phrase may end anywhere in them. */
 const JOINED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
 const WORD_CHAR = /[\p{L}\p{M}\p{N}']/u
 
 const cached = new Map<string, Entry[]>()
-/**
- * A language's phrases, longest first ("не надо" before "не"), with English's beside them for the app's own language
- * ("ok, mach es"); the language's own meaning wins.
- */
 function entriesFor(base: string, withEnglish: boolean): Entry[] {
   const key = `${base}${withEnglish ? "+en" : ""}`
   const known = cached.get(key)
@@ -345,7 +319,6 @@ function entriesFor(base: string, withEnglish: boolean): Entry[] {
   return entries
 }
 
-/** A reply's words as a run of known phrases, or null when any part of it is not one. */
 function phrasesOf(said: string, base: string, withEnglish: boolean): Entry[] | null {
   const phrases: Entry[] = []
   let rest = said
@@ -367,10 +340,8 @@ const MAX_PHRASES = 14
 
 type Reading = "confirm" | "cancel" | "neither" | null
 
-/** What a reply says in one language: a yes, a no, words of it that are neither, or null when it is not all its words. */
 function readingOf(text: string, base: string, withEnglish: boolean): Reading {
   if (/[?？؟\p{N}$€£¥%]/u.test(text)) return null
-  // "No, cancela" is a no; "no cancela", with no comma, says not to cancel.
   const first = /^\s*(no|não|nao)\s*[,.;!]\s*(?=\p{L})/iu.exec(text)
   const known = first && phrasesOf(clean(first[1]!), base, withEnglish)
   const rest = phrasesOf(clean(known ? text.slice(first[0].length) : text), base, withEnglish)
@@ -379,49 +350,32 @@ function readingOf(text: string, base: string, withEnglish: boolean): Reading {
   const kinds = phrases.map(({ kind }) => kind)
   const has = (kind: Kind) => kinds.includes(kind)
   const last = kinds[kinds.length - 1]
-  // Cut short ("yes and", "ok, um"), or a phrase that says neither.
   if (kinds.length > MAX_PHRASES || has("neither") || last === "open" || last === "interj") return "neither"
-  // A "no" anywhere wins over a "yes" ("no, don't confirm"), and may explain itself ("no, I don't want that swap
-  // anymore"); with both and more words it is a sentence about something ("yes, and I don't").
   if (has("no")) return has("open") && has("yes") ? "neither" : "cancel"
-  // A yes is only a yes: "you sure", "would you approve", "just to confirm" each ran a card.
   if (has("open")) return "neither"
   const yes = phrases.filter(({ kind }) => kind === "yes")
   if (yes.length) {
-    // "Yes, deposit it" names what the card does; "yes, the swap" may be about to ask for another.
     if (phrases.some(({ kind, text: words }) => kind === "names" && !/\s(?:it|that|this|them)$/.test(words))) return "neither"
-    // "yes, now" may go on; "do it now" and "yes, do it then" are whole.
     const whole = yes.length > 1 || /\s/.test(yes[0]!.text)
     return last === "pause" && !whole ? "neither" : "confirm"
   }
-  // "Ok", "ok please", "ok, swap it": the agreement is the whole reply. "Ok thanks", "oh ok" and "ok, now" are not a yes.
   const spoken = phrases.filter(({ kind, text: words }) => kind !== "please" && !(kind === "names" && /\s(?:it|that|this|them)$/.test(words)))
   return spoken.length > 0 && spoken.every(({ kind }) => kind === "soft") ? "confirm" : "neither"
 }
 
 const answerOf = (reading: Reading) => (reading === "confirm" || reading === "cancel" ? reading : null)
 
-/**
- * "confirm", "cancel" or null for a typed or spoken reply, in the app's language or English. Null is a message for the
- * model: a question, a change ("yes but make it 5"), a request beside the yes, or a sentence cut short.
- */
 export function yesNoAnswer(text: string, htmlLang?: string | null): "confirm" | "cancel" | null {
   return answerOf(readingOf(text, (htmlLang ?? "en").toLowerCase().split("-")[0]!, true))
 }
 
-/**
- * A yes or no in any of the app's languages, the app's own (`htmlLang`) read first. A chat is not always in the app's
- * language: "sí, hazlo" to a card explained in Spanish, with the app in English, ran nothing.
- * Words the app's language or English knows are read there alone, and languages that disagree give no answer: "ok so"
- * confirmed because "so" is a small word in German, and the Spanish "ya" because it is the Indonesian yes.
- */
+/** Words the app's language or English knows are read there alone, and languages that disagree give no answer: "ok so" confirmed because "so" is a small word in German, and the Spanish "ya" because it is the Indonesian yes. */
 export function yesNoAnyLanguage(text: string, htmlLang?: string | null): "confirm" | "cancel" | null {
   const own = (htmlLang ?? "en").toLowerCase().split("-")[0]!
   for (const base of new Set([own, "en"])) {
     const reading = readingOf(text, base, true)
     if (reading) return answerOf(reading)
   }
-  // Another language, with an English "ok" allowed only at its start ("ok mach es").
   const rest = text.replace(/^\s*(?:ok|okay)\b[\s,.!]*/i, "") || text
   const readings = Object.keys(PHRASES).filter((base) => base !== own && base !== "en").map((base) => readingOf(rest, base, false)).filter((reading) => reading !== null)
   return readings.length > 0 && readings.every((reading) => reading === readings[0]) ? answerOf(readings[0]!) : null

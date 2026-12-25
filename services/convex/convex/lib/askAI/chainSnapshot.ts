@@ -54,7 +54,6 @@ export async function chainSnapshot(ctx: Pick<QueryCtx, "db">, wallet: string): 
       debts: debtUsd > 0 ? [{ symbol: "debt", usd: debtUsd }] : [],
     })
   }
-  // Lend rows: the wallet's supplied shares on each Spoke reserve, at the Hub's share price.
   const lend = []
   const balances = await ctx.db.query("shareBalances").withIndex("by_holder", (q) => q.eq("holder", owner)).take(60)
   for (const b of balances) {

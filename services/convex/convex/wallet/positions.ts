@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// A wallet's accounts (one per market) with their last daily sample, for the dashboard's position list and the
-// "Your position" chart history. Current values are read live by the app; these rows only say which accounts exist
-// and what they held at the last sample.
 
 import { v } from "convex/values";
 import { query, type QueryCtx } from "../_generated/server";
@@ -23,12 +20,7 @@ export const listForWallet = query({
   },
 });
 
-/**
- * What the app needs to read a wallet's Borrow accounts from the chain and act on them: each account's market (with
- * the Borrow list's pool slug), every listed market with its Spoke (a first pledge opens an account), each chain's
- * adapters and LP vaults (`accountOf`, `positionsOf`, `feesOf`), and the debt reserves of the markets' Spokes (with the Borrow list's asset slug,
- * decimals and USD price) to value each debt and pay the fee.
- */
+/** What the app needs to read a wallet's Borrow accounts from the chain and act on them: each account's market (with the Borrow list's pool slug), every listed market with its Spoke (a first pledge opens an account), each chain's adapters and LP vaults (`accountOf`, `positionsOf`, `feesOf`), and the debt reserves of the markets' Spokes (with the Borrow list's asset slug, decimals and USD price) to value each debt and pay the fee. */
 export const borrowAccounts = query({
   args: { wallet: v.string() },
   handler: async (ctx, { wallet }) => {
@@ -108,10 +100,6 @@ async function borrowContext(ctx: QueryCtx, rows: readonly AccountRow[]) {
 
 type AccountRow = { readonly chainId: number; readonly integrationId: number; readonly marketId: string; readonly spoke: string; readonly proxy: string };
 
-/**
- * Each account with its market's pool slug, every listed market with its Spoke, and the debt reserves of those
- * Spokes with their slug and USD price.
- */
 export function borrowAccountRefs(w: World, rows: readonly AccountRow[]) {
   const accounts = rows.map((a) => ({
     chainId: a.chainId,
@@ -133,8 +121,7 @@ export function borrowAccountRefs(w: World, rows: readonly AccountRow[]) {
     tokenSymbols: m.tokens.map((token) => symbolOf(w, m.chainId, token)),
     tokenDecimals: m.tokenDecimals,
   }));
-  // USD prices of the markets' pool tokens, to value the accounts' uncollected LP fees.
-  // A token the Hub does not list (WETH, cbBTC) takes the market's own oracle price, as poolPricing does.
+  // USD prices of the markets' pool tokens, to value the accounts' uncollected LP fees. A token the Hub does not list (WETH, cbBTC) takes the market's own oracle price, as poolPricing does.
   const tokenPrices = [
     ...new Map(
       w.markets.flatMap((m) =>

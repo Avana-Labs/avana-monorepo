@@ -4,9 +4,7 @@ import { codedError } from "./codedError"
 import { v } from "convex/values"
 import { mutation } from "./_generated/server"
 
-/** Server-enforced ceilings on the client-supplied bucket parameters. The trusted callers
- *  (SIWE nonce/verify) pass small fixed values well inside these; the bounds exist so a direct
- *  caller cannot request an enormous window/limit or spray oversized keys to bloat the table. */
+/** Server-enforced ceilings on the client-supplied bucket parameters. */
 const MAX_KEY_LENGTH = 128
 const MAX_LIMIT = 10_000
 const MIN_WINDOW_MS = 1_000
@@ -20,19 +18,7 @@ function safeEqual(a: string, b: string): boolean {
   return diff === 0
 }
 
-/**
- * Atomically consume one hit from the (key, windowMs) bucket. Convex mutations are
- * serializable — concurrent callers with the same key retry on write conflict — so
- * this is a correct shared counter across Next server instances. Returns whether the
- * hit was allowed and how many remain in the current window.
- *
- * This is a PUBLIC mutation because its only caller is a Next server route using an
- * external Convex client (which cannot call internal functions). It is therefore
- * hardened two ways:
- *  - the client-supplied key/limit/windowMs are bounded (below), and
- *  - a matching `CONVEX_RATE_LIMIT_SECRET` is always required. Failing closed keeps
- *    direct callers from poisoning another user's SIWE bucket.
- */
+/** Convex mutations are serializable — concurrent callers with the same key retry on write conflict — so this is a correct shared counter across Next server instances. */
 export const consume = mutation({
   args: {
     key: v.string(),

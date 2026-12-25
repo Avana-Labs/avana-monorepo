@@ -27,8 +27,7 @@ export function routeAaveTool(prompt: string): AaveModelTool | undefined {
   const personal = /\b(my|mine|me|i|our)\b/i.test(prompt)
   if (personal && /\b(simulate|preview|what if|cross.check)\b/i.test(prompt)) return "read_aave_preview"
   if (personal && /\b(rewards?|claimable|merit)\b/i.test(prompt)) return "get_user_rewards"
-  // "Compare my ETH / GHO loop to holding ETH on Aave": the user's Avana position against Aave's market for the token,
-  // never their Aave position ("holding" read as holdings, and Sandbox was told to connect a wallet).
+  // "Compare my ETH / GHO loop to holding ETH on Aave": the user's Avana position against Aave's market for the token, never their Aave position ("holding" read as holdings, and Sandbox was told to connect a wallet).
   if (comparesAvanaToAave(prompt)) return "get_reserve_details"
   if (
     personal &&
@@ -54,9 +53,6 @@ export function routeAaveTool(prompt: string): AaveModelTool | undefined {
     return "get_hubs"
   if (/\b(e.?mode)\b/i.test(prompt) && /\b(categories|parameters|reserves|assets|list)\b/i.test(prompt))
     return "get_emode_categories"
-  // Aave V4 risk-configuration vocabulary: a question naming any concrete
-  // reserve parameter is a live parameter read, not an explanation. "What is the
-  // Aave WETH LTV" names a reserve, so it asks for the value, not the concept.
   if (
     /\b(ltv|liquidation (?:threshold|bonus|penalty|fee|config)|close factor|caps?|supply cap|borrow cap|debt ceiling|reserve factor|risk premium|collateral risk|price source|interest rate (?:strategy|data|model)|kink|isolation mode|e-?mode|decimals|risk parameters|reserve details|reserve config|borrowable|frozen|paused|halted)\b/i.test(
       prompt,
@@ -71,10 +67,8 @@ export function routeAaveTool(prompt: string): AaveModelTool | undefined {
   return undefined
 }
 
-/** "holding ETH on Aave", "supplying USDC to Aave": the token the question would keep on Aave instead. */
 const HELD_ON_AAVE = /\b(?:holding|hold|supplying|supply|lending|lend|depositing|deposit|keeping|keep)\s+(?:my\s+|the\s+)?([a-z][a-z0-9.]{1,9})\s+(?:on|in|at|to|with)\s+aave\b/i
 
-/** The user's own Avana position (a loop, LP, Earn deposit, loan or stake) set against keeping a token on Aave. */
 export function comparesAvanaToAave(prompt: string): boolean {
   return (
     /\b(?:my|our)\b[^.?!]{0,40}\b(?:loops?|lps?|earn|deposits?|borrows?|loans?|stakes?|avana)\b/i.test(prompt) &&
@@ -82,13 +76,6 @@ export function comparesAvanaToAave(prompt: string): boolean {
   )
 }
 
-/**
- * Aave's chain list as its `get_chains` returned it, the seed a question's chain is read from before the
- * turn's own live `get_chains` call; each Aave read then resolves the chain again from that live list
- * (lib/askAI/aaveTools.ts), so a chain Aave adds is found without a change here. Resolved from the prompt so the server
- * picks the market rather than the model guessing: a model asked about "Ethereum" sends it as `marketName`, which matches
- * no real label (AaveV3Ethereum, ...AaveV3EthereumLido).
- */
 export const AAVE_SEED_CHAINS: readonly AaveChain[] = (
   [
     [1, "Ethereum", ["v3", "v4"]],
@@ -116,15 +103,10 @@ export const AAVE_SEED_CHAINS: readonly AaveChain[] = (
   ] as const
 ).map(([chainId, name, versions]) => ({ chainId, name, versions: [...versions], served: true }))
 
-/**
- * "Does Aave cover Ethereum Sepolia", "which chains is Aave on", "is Aave live on Monad": a question about where Aave's
- * data reaches, answered from its chain list.
- */
 const CHAIN_COVERAGE_PATTERN =
   /\b(?:which|what|list|all)\b.{0,30}\b(?:chains?|networks?)\b|\b(?:cover(?:s|ed|age)?|supports?|supported|serves?|served|available|live|deployed|exist)\b.{0,50}\b(?:chains?|networks?|testnets?|sepolia|holesky)\b|\b(?:chains?|networks?)\b.{0,30}\b(?:cover(?:s|ed|age)?|supports?|supported|serves?|served|available)\b|\bis aave (?:on|live on|available on|deployed on|in)\b|\baave\b.{0,30}\bon (?:sepolia|testnets?)\b/i
 
-// Upper-case words that read like tickers but are not reserve symbols. "AAVE"
-// is excluded because every routed prompt names the protocol.
+// Upper-case words that read like tickers but are not reserve symbols. "AAVE" is excluded because every routed prompt names the protocol.
 const AAVE_TICKER_NOISE = new Set([
   "AAVE",
   "APY",
@@ -145,9 +127,7 @@ const AAVE_TICKER_NOISE = new Set([
   "DEFI",
 ])
 
-/** Lower-case words users type, mapped to Aave's reserve symbol casing.
- * "ethereum" is deliberately absent: there it names the chain, not the asset.
- */
+/** Lower-case words users type, mapped to Aave's reserve symbol casing. "ethereum" is deliberately absent: there it names the chain, not the asset. */
 const AAVE_SYMBOL_WORDS = new Map<string, string>([
   ["usdc", "USDC"],
   ["usdt", "USDT"],
@@ -239,13 +219,7 @@ function aaveGuideTopic(prompt: string) {
   return "overview"
 }
 
-/**
- * Resolve a routed Aave tool's arguments from the prompt alone, so the turn can
- * prefetch the read and answer in ONE model call — the same single-call shape
- * every other Ask AI data intent uses. Returns undefined when the arguments
- * cannot be resolved confidently, in which case the caller lets the model pick
- * them (and pays for the extra step). `marketName` is never emitted.
- */
+/** `marketName` is never emitted. */
 export function aaveToolArgsFromPrompt(tool: AaveModelTool, prompt: string): Record<string, unknown> | undefined {
   const chainId = aaveChainId(prompt)
   const version = aaveVersion(prompt)
@@ -273,7 +247,6 @@ export function aaveToolArgsFromPrompt(tool: AaveModelTool, prompt: string): Rec
     case "get_user_rewards":
       return { version: version ?? "all", ...(chainId ? { chainId } : {}) }
     case "get_reserve_details": {
-      // The token kept on Aave, not the first one named: "my USDC / GHO loop vs holding GHO on Aave" reads GHO.
       const held = HELD_ON_AAVE.exec(prompt)?.[1]
       const symbol = (held ? (AAVE_SYMBOL_WORDS.get(held.toLowerCase()) ?? held.toUpperCase()) : undefined) ?? aaveSymbol(prompt)
       return symbol ? { symbol, ...(version ? { version } : {}), ...(chainId ? { chainId } : {}) } : undefined

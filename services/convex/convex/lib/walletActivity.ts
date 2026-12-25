@@ -12,19 +12,16 @@ import type { IngestedLog } from "./activity.ts";
 
 export type WalletActivityDoc = Omit<Doc<"walletActivity">, "_id" | "_creationTime">;
 
-/** The stored form of a feed row. */
 export function activityDoc(wallet: string, key: string, at: number, row: WalletActivityRow): WalletActivityDoc {
   const { id: _id, at: _at, source: _source, chainId, txHash, kind, page, ...shown } = row;
   return { wallet, chainId, key, txHash: txHash ?? "", at, kind, ...shown, ...(page ? { page } : {}) };
 }
 
-/** The feed row of a stored activity row. */
 export function activityRowOf(d: Doc<"walletActivity">): WalletActivityRow {
   const { _id, _creationTime, wallet: _wallet, key, at, kind, ...shown } = d;
   return { ...shown, id: key, at: new Date(at).toISOString(), kind: kind as WalletActivityRow["kind"], source: "seed" };
 }
 
-/** Writes the activity rows of `logs` that name a wallet; a row already stored is left as it is. Returns how many were written. */
 export async function recordWalletActivity(ctx: MutationCtx, logs: readonly IngestedLog[]): Promise<number> {
   const mine = logs.filter((l) => l.wallet);
   if (mine.length === 0) return 0;
@@ -42,7 +39,6 @@ export async function recordWalletActivity(ctx: MutationCtx, logs: readonly Inge
       if (!loopOf.has(tx)) {
         const txLogs = await ctx.db.query("ingestedLogs").withIndex("by_key", (q) => q.gte("key", `${tx}:`).lt("key", `${tx};`)).collect();
         const loop = txLogs.find((l) => LOOP_EVENT_KINDS.has(l.kind)) as unknown as IngestedLog | undefined;
-        // The step that names the market: every borrow, repay and pledge does, a removal only once its position is known.
         const step = txLogs.find((l) => LOOP_STEP_KINDS.has(l.kind) && l.wallet && l.marketKey) as unknown as IngestedLog | undefined;
         loopOf.set(tx, loop ? { loop, step: step ?? log } : null);
       }

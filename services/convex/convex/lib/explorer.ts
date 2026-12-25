@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Block explorer links per chain. The base URL comes from the chain's `deployments` row (written from its release
-// manifest); a local chain has none, and a row with no explorer gets no links rather than a link to another chain.
 
 const HASH = /^0x[0-9a-fA-F]{64}$/;
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;

@@ -25,11 +25,8 @@ export interface PoolBand {
   readonly kind: "full-range" | "custom-range";
   readonly tickLower: number;
   readonly tickUpper: number;
-  /** Pledged positions held in the market now. */
   readonly positions: number;
-  /** The market's collateral value, USD. */
   readonly tvlUsd: number;
-  /** Null when the pool has no price yet. */
   readonly inRange: boolean | null;
 }
 
@@ -37,21 +34,18 @@ export interface PoolBands {
   readonly pool: string;
   readonly tick: number | null;
   readonly sqrtPriceX96: string | null;
-  /** The pool bucket the price and tick come from; null before the first swap. */
   readonly asOf: { readonly bucketStart: number; readonly blockNumber: string } | null;
   readonly bands: readonly PoolBand[];
 }
 
 const Q96 = 2 ** 96;
 
-/** ⌊log₁.₀₀₀₁(P)⌋ of a sqrt price, for a series that carries a price but no tick (a v2 pair). */
 export function tickOfSqrtPrice(sqrtPriceX96: string): number | null {
   const s = Number(BigInt(sqrtPriceX96)) / Q96;
   if (!(s > 0) || !Number.isFinite(s)) return null;
   return Math.floor((2 * Math.log(s)) / Math.log(1.0001));
 }
 
-/** The latest price point of a pool's buckets: tick from the series, else derived from the price. */
 export function latestPrice(buckets: readonly { readonly bucketStart: number; readonly blockNumber: string; readonly values: Values }[]): Pick<PoolBands, "tick" | "sqrtPriceX96" | "asOf"> {
   const priced = buckets.filter((b) => b.values.sqrtPriceX96 !== undefined && b.values.sqrtPriceX96 !== "0");
   const last = priced.reduce<(typeof priced)[number] | undefined>((best, b) => (!best || b.bucketStart > best.bucketStart || (b.bucketStart === best.bucketStart && BigInt(b.blockNumber) > BigInt(best.blockNumber)) ? b : best), undefined);
@@ -80,12 +74,10 @@ export function heldPerMarket(events: readonly Pick<Doc<"positionEvents">, "chai
 
 const inBand = (tick: number | null, lower: number, upper: number) => (tick === null ? null : tick >= lower && tick < upper);
 
-/** The bands of every market on `m`'s pool, with the pool's latest price. */
 export async function readPoolBands(ctx: QueryCtx, m: { readonly chainId: number; readonly pool: string }): Promise<PoolBands> {
   const pool = m.pool.toLowerCase();
   const markets = (await ctx.db.query("markets").withIndex("by_key", (q) => q.eq("chainId", m.chainId)).collect()).filter((x) => x.pool.toLowerCase() === pool);
   const key = poolSeriesKey({ chainId: m.chainId, pool });
-  // The latest day bounds the scan: the newest hourly buckets carry the latest price.
   const recent = await ctx.db
     .query("series")
     .withIndex("by_scope", (q) => q.eq("scopeKind", "pool").eq("scopeKey", key).eq("resolution", "hour"))
@@ -111,7 +103,6 @@ export async function readPoolBands(ctx: QueryCtx, m: { readonly chainId: number
       tvlUsd: Number(BigInt(x.suppliedUsd8)) / 1e8,
       inRange: inBand(price.tick, x.bandLower, x.bandUpper),
     }))
-    // Widest band first: Full range, then Custom range.
     .sort((a, b) => b.tickUpper - b.tickLower - (a.tickUpper - a.tickLower));
   return { pool, ...price, bands };
 }

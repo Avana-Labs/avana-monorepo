@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// What every faucet function checks and reads the same way (faucetGrants.ts, faucetQueue.ts): the server's secret, the
-// arguments and a grant's answer.
+// What every faucet function checks and reads the same way (faucetGrants.ts, faucetQueue.ts): the server's secret, the arguments and a grant's answer.
 
 import { codedError } from "../codedError";
 
@@ -40,8 +39,6 @@ type Row = {
   steps?: { step: string; detail: string; txHash?: string; failed?: boolean }[];
 };
 
-/** A grant's row as the faucet answers it: the chain's name, the wallet, when it was granted and its steps. */
 export const recordOf = (row: Row) => ({ chainId: row.chainId, chain: row.chain, wallet: row.wallet, grantedAt: row.grantedAt ?? 0, steps: row.steps ?? [] });
 
-/** A line of a grant that sends something: a failed one is worth a re-run (the web app's onboarding/grant-lines.ts). */
 export const isGrantLine = (name: string) => name === "gas" || name.startsWith("token ") || name.startsWith("stake ") || name.endsWith(" LP");

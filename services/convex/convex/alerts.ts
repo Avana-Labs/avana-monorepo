@@ -1,18 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Alerts written to a wallet's notifications outside a transaction of its own:
-//
-// - Health: the keeper posts, after each pass, the accounts below a health factor of 2 (`POST /keeper/v1/health`,
-//   http.ts). An account crossing below the wallet's `healthFactorBelow` notifies once (`health`), and once more below
-//   1.05 (`liquidation-risk`); each re-arms only after the account recovers 0.1 above its threshold. An account the
-//   keeper no longer reports is at 2 or more and re-arms. A long report comes in pages, each covering a stretch of the
-//   accounts in order (`HealthRange`), so a page alone says which of its accounts recovered and a lost page changes
-//   nothing outside its own stretch.
-// - Rate changes: every 10 minutes, a Hub asset whose supply or borrow rate moved at least 1 percentage point, or 20%
-//   of itself, since the last notification about it notifies the wallets supplying or borrowing it, at most once per
-//   asset side every 6 hours.
-// - Rewards ready: a daily sweep catches wallets whose tenure points alone reached a redemption step (awards and
-//   redemptions check on their own, lib/redemption.ts).
+// Alerts written to a wallet's notifications outside a transaction of its own: - Health: the keeper posts, after each pass, the accounts below a health factor of 2 (`POST /keeper/v1/health`, http.ts).
 
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -64,14 +52,12 @@ export function nextHealthState(prev: HealthState, hf: number, threshold: number
   return { healthNotified, riskNotified, notifyHealth, notifyRisk };
 }
 
-/** The key a Borrow account's per-position alert level is saved under (the drawer's Things to watch). */
 export const healthPositionKey = (chainId: number, spoke: string, proxy: string) => `${chainId}:${spoke.toLowerCase()}:${proxy.toLowerCase()}`;
 
 const fmt = (hf: number) => hf.toFixed(2);
 
 export const healthAccount = v.object({ spoke: v.string(), proxy: v.string(), healthFactorWad: v.string() });
 
-/** A report as the mutations that apply it: the accounts in order, `HEALTH_PAGE` each, their ranges covering its own. */
 export function healthPages(report: HealthReport): HealthReport[] {
   const accounts = [...report.accounts].sort((a, b) => (healthAccountKey(a) < healthAccountKey(b) ? -1 : 1));
   const pages: HealthReport[] = [];
@@ -85,12 +71,10 @@ export function healthPages(report: HealthReport): HealthReport[] {
   return pages;
 }
 
-/** The chain's watched accounts after `range.after` and up to `range.through`, in the order of `healthAccountKey`. */
 async function watchedIn(ctx: MutationCtx, chainId: number, range: HealthRange): Promise<Doc<"healthWatch">[]> {
   const [fromSpoke, fromProxy] = (range.after ?? ":").split(":") as [string, string];
   const [toSpoke, toProxy] = range.through ? (range.through.split(":") as [string, string]) : [null, null];
   const rows = ctx.db.query("healthWatch");
-  // An index range moves in one field: the first Spoke's end, the Spokes between, then the last Spoke's start.
   if (fromSpoke === toSpoke)
     return await rows.withIndex("by_account", (q) => q.eq("chainId", chainId).eq("spoke", fromSpoke).gt("proxy", fromProxy).lte("proxy", toProxy!)).collect();
   const first = await rows.withIndex("by_account", (q) => q.eq("chainId", chainId).eq("spoke", fromSpoke).gt("proxy", fromProxy)).collect();
@@ -103,20 +87,17 @@ async function watchedIn(ctx: MutationCtx, chainId: number, range: HealthRange):
   return [...first, ...between, ...last];
 }
 
-/** Applies one page of a keeper report: the accounts of `chainId` below 2 at `block`, every one there is in `range`. */
 export const applyHealth = internalMutation({
   args: {
     chainId: v.number(),
     block: v.string(),
     accounts: v.array(healthAccount),
-    /** The stretch of accounts the page covers; absent, all of the chain's. */
     range: v.optional(v.object({ after: v.optional(v.string()), through: v.optional(v.string()) })),
   },
   handler: async (ctx, { chainId, block, accounts, range }): Promise<{ accounts: number; notified: number }> => {
     if (accounts.length > HEALTH_PAGE) throw new Error("too many accounts");
     const now = Date.now();
     const settings = new Map<string, AlertSettings>();
-    // The account's own alert level when the wallet set one in the drawer, else the wallet's.
     const thresholdOf = async (wallet: string, key: string) => {
       let s = settings.get(wallet);
       if (!s) {
@@ -175,8 +156,6 @@ export const applyHealth = internalMutation({
   },
 });
 
-/** Writes the account's alert state. A row whose flags and wallet are unchanged is left as it is, so a keeper report
- *  that changes nothing writes nothing; its `healthFactor` and `block` are those of the last change. */
 async function saveHealthRow(ctx: MutationCtx, row: Doc<"healthWatch"> | null, next: Omit<Doc<"healthWatch">, "_id" | "_creationTime">): Promise<void> {
   if (!next.healthNotified && !next.riskNotified) {
     if (row) await ctx.db.delete(row._id);
@@ -223,24 +202,18 @@ export function ratePctOf(ray: string): number | null {
   return Number((BigInt(ray) * 1_000_000n) / 10n ** 27n) / 10_000;
 }
 
-/** Whether a rate moved enough from the last notified one. */
 export function rateMoved(previous: number, current: number): boolean {
   const delta = Math.abs(current - previous);
   if (delta >= RATE_MOVE_PP) return true;
   return previous > 0 && delta / previous >= RATE_MOVE_RELATIVE && delta >= 0.01;
 }
 
-/** The reserves holding a side of a Hub asset: its Lend reserves for suppliers, the CDP reserves it backs for borrowers. */
 async function reservesOf(ctx: MutationCtx, a: Doc<"hubAssets">, side: "supply" | "debt"): Promise<{ spoke: string; reserveId: string }[]> {
   return side === "supply"
     ? a.lendReserves.map((r) => ({ spoke: r.spoke, reserveId: r.reserveId }))
     : (await ctx.db.query("spokeReserves").withIndex("by_asset", (q) => q.eq("chainId", a.chainId).eq("hub", a.hub).eq("assetId", a.assetId)).collect()).map((r) => ({ spoke: r.spoke, reserveId: r.reserveId }));
 }
 
-/**
- * One page of a rate notification: the next `RATE_NOTIFY_BATCH` share balances of reserve `index`, each wallet with
- * shares notified (`notify` writes once per wallet and notice), then the next page, through every reserve.
- */
 export const notifyRateHolders = internalMutation({
   args: {
     chainId: v.number(),
@@ -267,9 +240,6 @@ export const notifyRateHolders = internalMutation({
   },
 });
 
-/** Every 10 minutes: compares each Hub asset's rates with the last notified ones and schedules the notification of
- *  every holder of a moved side (`notifyRateHolders`, a page of balances per scheduled mutation). `scheduled` counts
- *  the sides scheduled. */
 export const scanRates = internalMutation({
   args: {},
   handler: async (ctx): Promise<{ moved: number; scheduled: number }> => {
@@ -311,7 +281,6 @@ export const scanRates = internalMutation({
   },
 });
 
-/** Daily: re-checks each member's points against a redemption step, a page at a time (tenure points grow with time). */
 export const sweepRewardsReady = internalMutation({
   args: { cursor: v.optional(v.union(v.string(), v.null())) },
   handler: async (ctx, { cursor }): Promise<{ checked: number; done: boolean }> => {

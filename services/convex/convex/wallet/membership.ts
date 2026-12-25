@@ -28,10 +28,7 @@ export async function firstSeenOf(ctx: Pick<QueryCtx, "db">, wallet: string): Pr
   return found.reduce((a, b) => (b.sinceMs < a.sinceMs ? b : a));
 }
 
-/**
- * The wallet's membership and the fee discount it holds (tenure: 0 under 30 days, 1 bps from 30, 2 from 90, 3 from 180;
- * plus its active redemptions), or null when no first interaction is recorded. The discount is computed here, so a client never decides it.
- */
+/** The wallet's membership and the fee discount it holds (tenure: 0 under 30 days, 1 bps from 30, 2 from 90, 3 from 180; plus its active redemptions), or null when no first interaction is recorded. */
 export const get = query({
   args: { wallet: v.string() },
   handler: async (ctx, { wallet }): Promise<{ sinceMs: number; source: MembershipSource; discountBps: number } | null> => {

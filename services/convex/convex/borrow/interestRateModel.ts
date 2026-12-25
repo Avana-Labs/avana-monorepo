@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The Hub rate curve shown on a Borrow asset page (the same Hub asset row as the Lend page).
 
 import { v } from "convex/values";
 import { query } from "../_generated/server";

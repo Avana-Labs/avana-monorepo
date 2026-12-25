@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// About, history, FAQs and parameter changelog of a Borrow page.
 
 import { v } from "convex/values";
 import { query } from "../_generated/server";
