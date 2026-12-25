@@ -1,7 +1,7 @@
 import crypto from "node:crypto"
 import { cookies } from "next/headers"
 import { issueSiweNonce } from "@/app/lib/siwe/session-store"
-import { assertSameOriginRead, clientKey, rateLimitShared } from "../../_lib/request-guards"
+import { assertSameOriginRead } from "../../_lib/request-guards"
 
 /** Issue a single-use SIWE nonce, bound to the client via an httpOnly cookie. */
 export async function GET(request: Request) {
@@ -11,9 +11,6 @@ export async function GET(request: Request) {
   // /api/fx-rates. Cross-site is still blocked; the nonce is single-use + cookie-bound and useless
   // without a signed /verify, so a same-origin/navigation nonce is harmless.
   if (!assertSameOriginRead(request)) return Response.json({ error: "origin not allowed" }, { status: 403 })
-  if (!(await rateLimitShared(`siwe-nonce:${clientKey(request)}`, 30, 60_000))) {
-    return Response.json({ error: "too many nonce requests" }, { status: 429 })
-  }
 
   const nonce = crypto.randomBytes(16).toString("hex")
   const stored = await issueSiweNonce(nonce, Date.now() + 600_000).catch(() => false)
