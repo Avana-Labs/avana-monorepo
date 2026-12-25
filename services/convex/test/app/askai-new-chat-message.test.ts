@@ -67,5 +67,5 @@ test("a message names one chat, and an open page's older way still works", async
   await expect(owner.mutation(api.askAI.enqueueTurn, { prompt: "Hello", clientRequestId: "none" })).rejects.toThrow()
   await expect(owner.mutation(api.askAI.enqueueTurn, { threadId, newThread: {}, prompt: "Hello", clientRequestId: "both" })).rejects.toThrow()
   await expect(t.withIdentity({ subject: "ask-guest:other" }).mutation(api.askAI.enqueueTurn, { threadId, prompt: "Hello", clientRequestId: "theirs" })).rejects.toThrow()
-  expect(await owner.query(api.askAI.quota, {})).toMatchObject({ sendShape: 2 })
+  expect(await owner.query(api.askAI.quota, {})).toMatchObject({ sendShape: 3 })
 })

@@ -80,7 +80,7 @@ import {
   snapshotForOlderBackend,
   snapshotWhenRead,
 } from "./sandbox-portfolio-snapshot"
-import { chainMarketRows, sandboxEarnMarkets, sandboxMarketRows, type SandboxMarketRow } from "./sandbox-market-rows"
+import { chainMarketRows, sandboxEarnMarkets, sandboxMarketRows, withoutRowLinks, type SandboxMarketRow } from "./sandbox-market-rows"
 import { applySandboxCheckinChanges, sandboxCheckinRows } from "./ask-ai-sandbox-checkins"
 import { borrowApyPct, formatLtvPct, riskPremiumRangeLabel } from "@/app/lib/borrow-market-rows"
 import { marketHref as marketPageHref } from "@/app/lib/market-address/book"
@@ -1055,6 +1055,9 @@ export function AskAIPageClient({
   const quota = liveQuota ? currentAskAIQuota(liveQuota) : liveQuota
   const backendRef = useRef<"older" | "current" | "unknown">("unknown")
   backendRef.current = !liveQuota ? "unknown" : (liveQuota.sendShape ?? 0) >= 2 ? "current" : "older"
+  // A market row's Loop section, borrowed token and page address go only to a backend that takes them (send shape 3).
+  const rowLinksRef = useRef(false)
+  rowLinksRef.current = (liveQuota?.sendShape ?? 0) >= 3
   const openingChatRef = useRef<{ view: number; threadId: Promise<string | null> } | null>(null)
   const siwe = useLiveSiweToken()
   const walletProfile = useQuery(api.wallet.profiles.getMine, siwe?.wallet ? {} : "skip") as
@@ -1364,7 +1367,8 @@ export function AskAIPageClient({
           sandbox && positions && positions.source !== "wallet"
             ? (await sandboxCheckinRows().catch(() => [])).map(({ id, description, paused }) => ({ id, description, paused }))
             : []
-        const withMarkets = positions && markets.length ? { ...positions, markets } : positions
+        const shaped = (rows: SandboxMarketRow[]) => (rowLinksRef.current ? rows : rows.map(withoutRowLinks))
+        const withMarkets = positions && markets.length ? { ...positions, markets: shaped(markets) } : positions
         const withCheckins = withMarkets && checkins.length ? { ...withMarkets, checkins } : withMarkets
         const standingSnapshot = withCheckins && earnMarkets.length && !positionsStillLoading(withCheckins) ? { ...withCheckins, earnMarkets } : withCheckins
         const sandboxSnapshot = withCheckins && !positionsStillLoading(withCheckins) ? snapshotBeforeStanding(withCheckins) : withCheckins
@@ -1399,7 +1403,7 @@ export function AskAIPageClient({
           }
         } else if (askAiMemory) attempts.push(turn)
         attempts.push(base)
-        const pageMarkets = sandbox ? [] : await chainMarketRows(prompt, CHAIN_MARKET_READS).catch(() => [])
+        const pageMarkets = sandbox ? [] : shaped(await chainMarketRows(prompt, CHAIN_MARKET_READS).catch(() => []))
         if (pageMarkets.length) attempts.unshift({ ...attempts[0]!, pageMarkets })
         const timeZone = askerTimeZone()
         if (timeZone) attempts.unshift({ ...attempts[0]!, timeZone })

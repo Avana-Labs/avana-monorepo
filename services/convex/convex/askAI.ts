@@ -587,7 +587,7 @@ export const quota = query({
     const now = Date.now()
     const limit = ASK_AI_CONFIG.limits.messagesPerDay
     // No session yet: a day nobody has used, as its first read with one will say.
-    if (!ownerSubject) return { used: 0, limit, resetsAt: now + 24 * 60 * 60 * 1_000, tokensUsed: 0, pausedUntil: null, sendShape: 2 }
+    if (!ownerSubject) return { used: 0, limit, resetsAt: now + 24 * 60 * 60 * 1_000, tokensUsed: 0, pausedUntil: null, sendShape: ASK_AI_SEND_SHAPE }
     const window = await personMessagesWindow(ctx, ownerSubject, now)
     const remaining = Math.max(0, Math.min(limit, Math.floor(window.value)))
     const { usedTokens, reservedTokens } = await readAskAICostTotals(ctx, ownerSubject, now)
@@ -599,7 +599,7 @@ export const quota = query({
       tokensUsed: usedTokens + reservedTokens,
       // When the bot guard's pause on this session ends (the page shows a note until then), or null.
       pausedUntil: await askAIPausedUntil(ctx, ownerSubject, now),
-      sendShape: 2,
+      sendShape: ASK_AI_SEND_SHAPE,
     }
   },
 })
@@ -887,6 +887,9 @@ async function startQueuedTurn(ctx: MutationCtx, turn: Doc<"askAITurns">) {
     ...(knownTimeZone(timeZone) ? { timeZone: timeZone! } : {}),
   }
 }
+
+/** What a message may carry, for the page to send only what this backend takes: 2, the current snapshot; 3, market rows with a Loop's section, borrowed token and page address. */
+export const ASK_AI_SEND_SHAPE = 3
 
 export const ANSWER_RESTARTS = 1
 

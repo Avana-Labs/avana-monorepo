@@ -105,7 +105,7 @@ describe("only the owner", () => {
     // A page that asks before its session exists is answered empty, and reads nobody's chats.
     expect(await t.query(api.askAIChats.options, {})).toEqual({ pinned: [], shares: [] })
     expect(await t.query(api.askAI.listPage, { status: "active", paginationOpts: { cursor: null, numItems: 20 } })).toMatchObject({ page: [], isDone: true })
-    expect(await t.query(api.askAI.quota, {})).toMatchObject({ used: 0, limit: 50, pausedUntil: null, sendShape: 2 })
+    expect(await t.query(api.askAI.quota, {})).toMatchObject({ used: 0, limit: 50, pausedUntil: null, sendShape: 3 })
     await expect(t.mutation(api.askAIChats.setPinned, { threadId, pinned: true })).rejects.toThrow("Ask AI session required")
   })
 })

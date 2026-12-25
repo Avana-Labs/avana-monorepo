@@ -21,6 +21,8 @@ describe("the Sandbox markets Ask AI is sent", () => {
       name: "WBTC",
       slug: "uni-v3-bluechip:wbtc",
       spoke: "Uniswap v3 Blue-Chip",
+      // Its page, for the answer to link it.
+      path: "/borrow/sandbox/borrowable/uniswap-v3-blue-chip/wbtc",
       // The Borrow list's figure: the APR as the APY it compounds to, never the bare APR.
       borrowApyPct: 3.15,
       borrowedUsd: 4_970_000,

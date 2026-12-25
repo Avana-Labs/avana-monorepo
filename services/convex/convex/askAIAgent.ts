@@ -359,6 +359,8 @@ export function compactMarketContext(payload: unknown) {
         const { liquidationThresholdPct, borrowRates, collateral, lpFeeApyPct } = entry as Record<string, unknown>
         const { kind, borrowedUsd, drawCapUsd, availableUsd, suppliedUsd, maxLeverage } = entry as Record<string, unknown>
         const { netApyPct, targetLeverage, borrowApyPct, riskPremiumPct, riskPremiumMinPct, riskPremiumMaxPct } = entry as Record<string, unknown>
+        // A Loop's section and the token it borrows, and the market's page for a link.
+        const { category, debt, path } = entry as Record<string, unknown>
         return {
           slug,
           name,
@@ -370,7 +372,7 @@ export function compactMarketContext(payload: unknown) {
           riskPremiumMinPct,
           riskPremiumMaxPct,
           ...(sandbox
-            ? { kind, suppliedUsd, borrowedUsd, drawCapUsd, availableUsd, maxLeverage, netApyPct, targetLeverage }
+            ? { kind, suppliedUsd, borrowedUsd, drawCapUsd, availableUsd, maxLeverage, netApyPct, targetLeverage, category, debt, path }
             : { tvlUsd }),
           utilizationPct,
           maxLtvPct,
