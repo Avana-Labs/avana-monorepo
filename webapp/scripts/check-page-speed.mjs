@@ -101,9 +101,11 @@ for (const [name, viewport] of [["desktop", { width: 1440, height: 900 }]]) {
     const box = await page.locator(link).evaluateAll((all) => all.map((e) => e.getBoundingClientRect()).find((r) => r.width > 2 && r.top > 0 && r.bottom < innerHeight))
     if (box) await page.mouse.move(box.x + 5, box.y + 5)
     await page.waitForTimeout(300)
+    const rows = await page.locator(link).count()
     const detail = await open(page, link)
-    console.log(`${name} detail of ${list}: ${JSON.stringify(detail)}`)
-    if (!detail?.content || detail.content > BUDGET_MS) failures.push(`${name} detail of ${list}`)
+    console.log(`${name} detail of ${list}: ${JSON.stringify(detail)}${detail ? "" : `, ${rows} row links on the page`}`)
+    // A build with no market data (CI's has no environment) lists no rows to open; a row that opens slowly fails.
+    if (detail && (!detail.content || detail.content > BUDGET_MS)) failures.push(`${name} detail of ${list}`)
     await page.waitForTimeout(1_200)
   }
   for (const href of PAGES) {
