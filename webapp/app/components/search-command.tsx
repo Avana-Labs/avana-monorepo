@@ -44,6 +44,7 @@ import { fetchSearchIndex, readyClientSearchIndex, searchIndexNetworkKey } from 
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import type { SearchIndex, SearchPoolRow } from "@/app/lib/search/search-index-server"
 import { marketHref } from "@/app/lib/market-address/book"
+import { RECENT_KEY, readRecentIds, rememberRecent } from "@/app/lib/search/recent-markets"
 
 type SearchTab = "all" | "pools" | "borrow" | "lend" | "loops"
 
@@ -316,28 +317,6 @@ function ResultIcon({ result }: { result: SearchResult }) {
   }
 
   return <TokenAvatar visual={result.visual} />
-}
-
-const RECENT_KEY = "avana.search.recent"
-const RECENT_LIMIT = 5
-
-function readRecentIds(): string[] {
-  try {
-    const parsed: unknown = JSON.parse(window.localStorage.getItem(RECENT_KEY) ?? "[]")
-    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string").slice(0, RECENT_LIMIT) : []
-  } catch {
-    return []
-  }
-}
-
-function rememberRecent(id: string) {
-  if (id.startsWith("page:")) return
-  try {
-    const next = [id, ...readRecentIds().filter((item) => item !== id)].slice(0, RECENT_LIMIT)
-    window.localStorage.setItem(RECENT_KEY, JSON.stringify(next))
-  } catch {
-    // Private mode: recent chips are a convenience only.
-  }
 }
 
 const SECTION_TITLES: Record<SearchResult["tab"], string> = {

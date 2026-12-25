@@ -14,6 +14,7 @@ import { useNavigationPrefetch } from "./navigation-prefetch"
 import { takeEarlyPress } from "./site-chrome/early-press"
 import { DesktopHeader } from "./site-chrome/desktop-header"
 import { LazyHeaderMore } from "./lazy-header-more"
+import { useRememberMarketVisits } from "@/app/lib/search/recent-markets"
 
 /** The phone header's round buttons (header B after pro.aave.com): each icon in a 36px circle with the hairline border, black in light mode and white in dark, like the Connect pill beside them. */
 const ROUND_ICON =
@@ -23,6 +24,7 @@ export function Header({ desktopOnly = false }: { desktopOnly?: boolean } = {}) 
   const { t } = useTranslation()
   const { isSignedIn } = useSiweAuth()
   const prefetchNavigation = useNavigationPrefetch(isSignedIn)
+  useRememberMarketVisits()
   const [mounted, setMounted] = useState(false)
   const [showDivider, setShowDivider] = useState(false)
   const headerRef = useRef<HTMLElement | null>(null)
