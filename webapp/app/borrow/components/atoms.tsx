@@ -34,19 +34,15 @@ export function TokenBubble({
   const { box, text, px } = BUBBLE_DIMENSIONS[size]
   const [imgFailed, setImgFailed] = useState(false)
   const showIcon = Boolean(visual.iconUrl) && !imgFailed
-  // Stock icons are edge-to-edge while coin PNGs carry ~9% transparent margin, so an
-  // unscaled stock icon reads ~10% larger beside them — inset it to match.
   const isStockIcon = typeof visual.iconUrl === "string" && visual.iconUrl.includes("/stock-Icons/")
 
   return (
     <span
       className={cn(
-        // Round even around a bare icon, so any ring or background a caller adds to an overlapped pair is a circle,
-        // never a square box (TokenIcon does the same).
+        // Round even around a bare icon, so any ring or background a caller adds to an overlapped pair is a circle, never a square box (TokenIcon does the same).
         "relative inline-flex shrink-0 items-center justify-center rounded-full font-medium",
         box,
         // A real token icon renders bare — no plate, background, ring or clip.
-        // Only the initials fallback keeps the colored avatar circle.
         showIcon
           ? null
           : cn("overflow-hidden", ring && "ring-2 ring-background", visual.bgClass, visual.textClass, text),
@@ -61,7 +57,6 @@ export function TokenBubble({
           width={px}
           height={px}
           className={cn("h-full w-full object-contain", isStockIcon && "scale-[0.91]")}
-          // In the same frame as its row, not one later: the file is small and shared by every place that draws the token.
           decoding="sync"
           fetchPriority={eager ? "high" : undefined}
           onError={() => setImgFailed(true)}

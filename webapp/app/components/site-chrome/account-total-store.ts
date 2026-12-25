@@ -1,10 +1,5 @@
 "use client"
 
-/**
- * The connected wallet's last settled net value, by address, for the header's account button (Uniswap shows the
- * wallet's USD total there, "$22.21", in place of the address). The account panel settles the total
- * (`account-panel-data.tsx`) and records it here; the button reads it. Kept in localStorage so a reload shows it at once.
- */
 const KEY = "avana.account-button.totals.v1"
 const listeners = new Set<() => void>()
 

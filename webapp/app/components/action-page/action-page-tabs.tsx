@@ -2,15 +2,10 @@
 
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react"
 
-/** A tabbed panel's tabs, as the action in it sees them. */
 export type ActionTabSwitch = { has(tab: string): boolean; open(tab: string): void }
 
 const ActionTabSwitchContext = createContext<ActionTabSwitch | null>(null)
 
-/**
- * Lets the action in a tabbed panel switch tabs: its next step ("Swap for USDC", "Deposit USDC") opens the tab that
- * gets or creates what is missing, instead of a link under the card (empty-states spec, decisions 2 and 3).
- */
 export function ActionTabSwitchProvider({
   tabs,
   onSwitch,
@@ -33,7 +28,6 @@ export function ActionTabSwitchProvider({
   return <ActionTabSwitchContext.Provider value={value}>{children}</ActionTabSwitchContext.Provider>
 }
 
-/** The body of a detail panel under its tab row: the action in it can open the panel's other tabs. */
 export function ActionTabPanel<T extends string>({
   items,
   onSwitch,
@@ -50,10 +44,7 @@ export function ActionTabPanel<T extends string>({
   )
 }
 
-/**
- * A next step that opens one of the panel's tabs when it has it ("Swap for USDC" on the Swap tab), and follows `href`
- * otherwise (a card without that tab, such as the home card).
- */
+/** A next step that opens one of the panel's tabs when it has it ("Swap for USDC" on the Swap tab), and follows `href` otherwise (a card without that tab, such as the home card). */
 export function useActionStep() {
   const tabs = useContext(ActionTabSwitchContext)
   return useCallback(

@@ -26,7 +26,6 @@ type PageProps = {
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  // Render per request (see `instant` in app/layout.tsx).
   await connection()
   const { marketId } = await params
   const detail = await getPoolDetailFromConvex(marketId)
@@ -45,11 +44,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function MarketDetailPage({ params }: PageProps) {
-  // Render per request (see `instant` in app/layout.tsx).
   await connection()
   const { marketId } = await params
 
-  // One page per pair on its Spoke: a band market's URL (any band of any of its pools) moves to the canonical band.
   const slug = decodeURIComponent(marketId)
   const docs = await fetchCollateralMarketDocs()
   const canonical = canonicalBandSlug(slug, docs)
@@ -58,14 +55,12 @@ export default async function MarketDetailPage({ params }: PageProps) {
 
   const detailPromise = getPoolDetailFromConvex(marketId)
   const [feeds, quickStatsPreload, detailRaw, borrow] = await Promise.all([
-    // The chart covers every band of the pair's pools, as Key Statistics does (Total Pledged sums the bands).
     loadPoolBandsHeroHistory([slug, ...bandSlugs.filter((band) => band !== slug)]),
     preloadDetailQuickStats("pool", marketId),
     detailPromise,
     fetchBorrowPage().catch(() => null),
   ])
   if (!detailRaw) {
-    // Another network's market (a shared Sepolia link in a Sandbox tab) opens there, not on a 404.
     const elsewhere = await networkOfMissingMarket(marketId)
     if (elsewhere) return <OpenInNetwork mode={elsewhere} />
     const network = await networkWithoutSandboxMarket("pool", marketId)
@@ -76,7 +71,6 @@ export default async function MarketDetailPage({ params }: PageProps) {
   const detail = applyPoolPreloadedOverlays(detailRaw, {
     quickStats: readPreloadedQuickStats(quickStatsPreload),
   })
-  // The page's row is the pair's: TVL and LTV over its pools' bands.
   const poolRow = borrow
     ? groupBorrowPoolRows(
         borrow.poolCatalog.filter((row) => bandSlugs.includes(row.id)),
@@ -106,7 +100,6 @@ export default async function MarketDetailPage({ params }: PageProps) {
         {/* The chart history goes over once, as numbers; the shell builds each range back (chart-feeds/compact.ts). */}
         <BorrowMarketDetailClientShell
           detail={pageDetail}
-          // The chart ends at the list row's Total Pledged: one number on Borrow and on this page.
           heroFeeds={compactHeroFeeds(withPledgedTip(feeds, poolRow?.tvlUsd))}
           bands={bands}
           bandSlugs={bandSlugs}

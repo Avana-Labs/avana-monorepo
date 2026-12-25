@@ -15,7 +15,6 @@ const lendPageSchema = z.object({
       apy: z.number(),
       tone: z.enum(["green", "blue"]),
       iconUrl: z.string(),
-      // Sparkline path of the supply series; absent until series exist (LendFeaturedAsset.path).
       path: z.string().optional(),
       values: z.array(z.number()).optional(),
       timestamps: z.array(z.number()).optional(),

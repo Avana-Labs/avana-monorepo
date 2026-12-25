@@ -14,7 +14,6 @@ if (!supportedModes.has(mode)) {
   process.exit(1)
 }
 
-// Load the same local configuration Next will use before checking its target.
 nextEnv.loadEnvConfig(root, mode === "dev", { info() {}, error() {} })
 if (
   (process.env.VERCEL_ENV === "production" || process.env.AVANA_DEPLOYMENT_ENV === "production") &&
@@ -23,9 +22,6 @@ if (
   throw new Error("E2E credentials are forbidden on the production deployment")
 
 // Deploy hygiene: never bake the open-gate test mode into a production build.
-// A `build` with NEXT_PUBLIC_PLAYWRIGHT_TEST_MODE=1 inlines IS_OPEN_GATE_TEST_MODE=true
-// — a full SIWE/onboarding bypass authenticating every visitor as the test wallet.
-// Refuse it so a poisoned artifact can never be produced or shipped.
 if (mode === "build" && process.env.NEXT_PUBLIC_PLAYWRIGHT_TEST_MODE === "1") {
   process.stderr.write(
     "Refusing to build with an open-gate test mode: that bakes the open auth gate\n" +
@@ -47,9 +43,6 @@ const modeConfig = isCI
         distDir: ".next-dev",
         lockFile: ".next-dev.lock.json",
         // Keep .next-dev so Turbopack's persistent filesystem cache survives restarts —
-        // wiping it forced a full cold recompile (15-28s per route) on every `npm run dev`.
-        // Only clear the stray default `.next` dir a non-scripted `next` invocation may leave.
-        // Need a truly clean slate (branch switch, upgrade)? `rm -rf .next-dev` by hand.
         cleanTargets: [".next"],
       },
       build: {
@@ -65,7 +58,6 @@ const modeConfig = isCI
     }
 
 const config = modeConfig[mode]
-// next is hoisted to the monorepo root by the npm workspace; resolve it from here.
 const nextBin = path.join(
   path.dirname(createRequire(import.meta.url).resolve("next/package.json")),
   "dist",
@@ -147,7 +139,6 @@ function directorySizeKb(absolutePath) {
     return 0
   }
 
-  // Walk the tree in Node: no shell, and it works on Windows. Symlinks are not followed.
   let bytes = 0
   const pending = [absolutePath]
   while (pending.length > 0) {

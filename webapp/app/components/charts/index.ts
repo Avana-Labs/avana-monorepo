@@ -1,11 +1,4 @@
-// IMPORTANT: this barrel must stay recharts-FREE. Many engine/lib modules (chart-feeds,
-// read-model, detail types, portfolio mappers) import only the lightweight utils/types below,
-// and they sit on the app-entry (`/` Swap) critical path. Re-exporting the recharts chart
-// components here dragged all of recharts (~384KB) onto that path because barrels defeat
-// tree-shaking. Import the chart components DIRECTLY from their files instead:
-//   HeroAreaChart   → "@/app/components/charts/hero-area-chart"
-//   MarketHeroChart → "@/app/components/charts/market-hero-chart"
-//   HeroChartSection→ "@/app/components/charts/hero-chart-section"
+// IMPORTANT: this barrel must stay recharts-FREE.
 export {
   buildRangeData,
 } from "./chart-data"

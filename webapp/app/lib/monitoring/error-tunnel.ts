@@ -1,8 +1,4 @@
-/**
- * Same-origin tunnel for browser error reports (app/monitoring/route.ts). The Sentry SDK posts
- * its envelopes to /monitoring; this forwards one to Better Stack only when the envelope names
- * our own DSN, so the route can never be used to relay arbitrary traffic to another host.
- */
+/** Same-origin tunnel for browser error reports (app/monitoring/route.ts). */
 
 /** Envelopes carry one error or transaction; no replay or attachments are sent. */
 export const MAX_ENVELOPE_BYTES = 1024 * 1024
@@ -11,7 +7,6 @@ const UPSTREAM_TIMEOUT_MS = 10_000
 
 type Ingest = { host: string; projectId: string; envelopeUrl: string; publicKey: string }
 
-/** The DSN's host and project id, or null when the DSN is missing or malformed. */
 export function parseDsn(
   dsn: string | undefined,
 ): { protocol: string; host: string; path: string; projectId: string; publicKey: string } | null {
@@ -33,7 +28,6 @@ export function parseDsn(
   }
 }
 
-/** Where envelopes for the configured DSN go; null unless it is a well-formed https DSN. */
 export function ingestFor(dsn: string | undefined): Ingest | null {
   const parsed = parseDsn(dsn)
   if (!parsed || parsed.protocol !== "https:") return null
@@ -72,7 +66,6 @@ export async function readCapped(request: Request, limit = MAX_ENVELOPE_BYTES): 
   return body
 }
 
-/** The DSN named in the envelope's header line, or null when the header is not one. */
 export function envelopeDsn(body: Uint8Array): string | null {
   const end = body.indexOf(0x0a)
   const headerLine = new TextDecoder().decode(end === -1 ? body : body.subarray(0, end))
@@ -85,7 +78,6 @@ export function envelopeDsn(body: Uint8Array): string | null {
   }
 }
 
-/** Handles one POST to the tunnel. `dsn` is the app's own public DSN. */
 export async function forwardEnvelope(request: Request, dsn: string | undefined): Promise<Response> {
   const ingest = ingestFor(dsn)
   if (!ingest) return new Response(null, { status: 404 })
@@ -100,7 +92,6 @@ export async function forwardEnvelope(request: Request, dsn: string | undefined)
   try {
     const upstream = await fetch(ingest.envelopeUrl, {
       method: "POST",
-      // Better Stack answers 401 to an envelope without this header, though the envelope names the DSN.
       headers: {
         "content-type": "application/x-sentry-envelope",
         "x-sentry-auth": `Sentry sentry_version=7, sentry_key=${ingest.publicKey}, sentry_client=avana-tunnel/1.0`,

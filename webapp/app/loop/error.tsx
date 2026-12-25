@@ -3,7 +3,6 @@
 import { useEffect } from "react"
 import { RouteErrorFallback } from "@/app/components/route-error-fallback"
 
-/** Route-level error boundary for /loop — renders the branded recovery UI. */
 export default function LoopError({ error, reset }: { error: Error; reset: () => void }) {
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") console.error(error)

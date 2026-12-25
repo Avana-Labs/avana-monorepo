@@ -1,23 +1,12 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 
-/**
- * When Ask AI shows the portfolio table under an answer.
- *
- * Reading the portfolio is how the assistant answers almost any "my" question, so attaching the
- * table to every such answer buried short answers under a card nobody asked for. The table is a
- * way to SEE holdings, so it appears only when the question asks to see them: a list, breakdown,
- * overview, table, or "show / what's in my portfolio". Everything else ("what is my net value",
- * "how much do I have in Lend") is answered in the text alone.
- */
-
 const SHOW_HOLDINGS =
   /\b(?:show|list|display|see|view)\b[^.?!]{0,40}\b(?:portfolio|positions?|holdings?|balances?|everything|all)\b/i
 const BREAKDOWN = /\b(?:breakdown|break\s+(?:it\s+)?down|overview|table|itemi[sz]e|per[-\s]product|by\s+product)\b/i
 const WHATS_IN =
   /\bwhat(?:'s|\s+is|\s+are)?\s+(?:in\s+my\s+(?:portfolio|wallet|account)|my\s+(?:positions|holdings))\b/i
 const WHAT_DO_I_HOLD = /\bwhat\s+do\s+i\s+(?:hold|own|have)\b/i
-// The "Positions" starter chip ("Analyze my positions") is a request to look at them, so it gets the table too.
 const ANALYZE = /\b(?:analy[sz]e|review|assess|go\s+(?:over|through))\b[^.?!]{0,30}\bmy\s+(?:positions?|portfolio|holdings?)\b/i
 const ALL_POSITIONS = /\ball\s+(?:of\s+)?my\s+(?:positions|holdings|assets|balances)\b/i
 
@@ -25,20 +14,13 @@ export type PortfolioCardDecision = {
   show: boolean
 }
 
-/**
- * What became of an answer's action card (askAI.recordProposalOutcome), kept with the answer's rich parts. "pending" is
- * a card waiting again: its yes could not run it, or it was opened again after a no. "replaced" is a card shown again
- * further down: the newer copy is the one that runs, so one yes never leaves two live cards.
- */
+/** "replaced" is a card shown again further down: the newer copy is the one that runs, so one yes never leaves two live cards. */
 export type ProposalOutcome = { status: "running" | "done" | "cancelled" | "pending" | "replaced"; at: number; label?: string; fee?: string }
 
 /** A "yes" holds its card this long: a second device's "yes" meanwhile is refused, not run beside it. */
 export const PROPOSAL_RUN_HOLD_MS = 120_000
 
-/**
- * The card's next outcome, or a refusal that returns the one it keeps. A done card never runs again and its receipt is
- * never overwritten; a run claimed under PROPOSAL_RUN_HOLD_MS ago refuses another claim.
- */
+/** The card's next outcome, or a refusal that returns the one it keeps. */
 export function nextProposalOutcome(
   current: ProposalOutcome | undefined,
   next: { status: ProposalOutcome["status"]; label?: string; fee?: string },
@@ -68,16 +50,12 @@ export type RecentCard = {
   payload: Record<string, unknown>
   status: "waiting" | "running" | "done" | "cancelled"
   ageMs: number
-  /** Its place among its answer's cards, which its outcome is saved under. */
   index?: number
   messageId?: string
-  /** What a card that ran did, from its receipt: the amount can be changed on the card before it runs. */
   ran?: string
-  /** The Avana fee its receipt states. */
   fee?: string
 }
 
-/** The action cards of an answer's rich parts, with their saved outcomes, in the order shown. */
 export function cardsOfParts(parts: unknown, createdAt: number, now: number): RecentCard[] {
   const record = (parts && typeof parts === "object" ? parts : {}) as {
     financialResults?: unknown
@@ -99,10 +77,6 @@ export function cardsOfParts(parts: unknown, createdAt: number, now: number): Re
     })
 }
 
-/**
- * Whether a reply ends by asking something, which a "yes" then answers. The suggested next question on its last line
- * ("→ What would my rate be?") is a button under the answer, not a question to the user.
- */
 export function asksSomething(reply: string): boolean {
   const body = `\n${reply}`.replace(/(?:\n|(?<=[.!?\u3002\uff01\uff1f)*])[ \t]*)[ \t]*(?:\u2192|->)[^\n]*\s*$/, "")
   return /[?\uff1f\u061f]\s*$/.test(body)
@@ -111,7 +85,6 @@ export function asksSomething(reply: string): boolean {
 /** A yes this long after a card is still about it; later it is a new subject. */
 export const CARD_REPLY_MS = 30 * 60 * 1000
 
-/** A card in words, for the model: "borrow 100 USDC (USDC / DAI)". */
 export function cardInWords({ payload }: Pick<RecentCard, "payload">): string {
   const text = (key: string) => (typeof payload[key] === "string" ? (payload[key] as string).slice(0, 60) : "")
   const token = (key: string) => (text(key).split(/[:/_-]/).pop() ?? "").toUpperCase()
@@ -124,11 +97,9 @@ export function cardInWords({ payload }: Pick<RecentCard, "payload">): string {
   return [action, amount, leverage, where].filter(Boolean).join(" ")
 }
 
-/** What a card did or is set to do: once it ran, its receipt's words, not the amount it first opened with. */
 export function cardAsRun(card: RecentCard): string {
   const loop = card.payload.product === "loop"
   if (card.status !== "done" || !card.ran) return cardInWords(card)
-  // Both, so neither is denied: it opened with one amount and may have run with another.
   const opened = cardInWords(card)
   return `${card.ran}${card.fee ? `, Avana fee paid ${card.fee}` : ""}${loop ? ` (${[card.payload.kind, card.payload.label].filter((part) => typeof part === "string").join(" ")}; a token amount here is the debt it moved)` : ""} (the card first read "${opened}"; its amount can be changed before it runs, and what ran is the figure before this)`
 }
@@ -140,10 +111,6 @@ const STATUS_WORDS: Record<RecentCard["status"], string> = {
   cancelled: "dropped with a no: it did not run",
 }
 
-/**
- * Said on every turn of a chat with action cards: what became of each. A follow-up question between a card and its
- * "yes" ended the card's wait, and the reply said the action had run with nothing sent.
- */
 export function cardOutcomesNote(cards: readonly RecentCard[]): string | undefined {
   if (!cards.length) return undefined
   const rows = cards.slice(0, 5).map((card) => `- ${cardAsRun(card)}: ${STATUS_WORDS[card.status]}.`)

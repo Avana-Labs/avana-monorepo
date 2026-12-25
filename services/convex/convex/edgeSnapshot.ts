@@ -1,12 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Public reads (markets, prices, assets, explorers) copied to Vercel Blob, one file per read: the web app takes them from
-// the nearest Vercel edge (~25-30 ms) and opens no subscription for them. The files hold only what these public queries
-// return to anyone. Without BLOB_READ_WRITE_TOKEN nothing is published.
-//
-// All files together are 650 KB, and most samples change none of them. A file is uploaded only when what it says
-// changed; the small index file (the explorers copy) is uploaded after every sample and names each file's time, so a
-// reader knows an unchanged file is as good as new (webapp/app/lib/convex/public-reads.ts).
 
 import { v } from "convex/values";
 import { api, internal } from "./_generated/api";
@@ -23,7 +16,6 @@ import { readBorrowCatalog } from "./wallet/positions.ts";
 
 /** Seconds the edge may serve a copy before checking for a newer one (Blob's minimum). */
 const EDGE_MAX_AGE_SECONDS = 60;
-/** Blob's upload API (what @vercel/blob's `put` calls), here with fetch so Convex needs no package for it. */
 const BLOB_API = "https://vercel.com/api/blob/";
 const BLOB_API_VERSION = "13";
 
@@ -51,7 +43,6 @@ const INDEX = edgeSnapshotPath("deployments:explorers", {});
 /** The files are looked at again after this long with no change on chain: prices of outside tokens, fees and rates move without one. */
 const CHECK_EVERY_MS = 15 * 60_000;
 
-/** Every published read, answered from one read of the tables. */
 export const reads = internalQuery({
   args: { chainId: v.number() },
   handler: async (ctx, { chainId }) => {
@@ -76,7 +67,6 @@ export const reads = internalQuery({
 
 export const published = internalQuery({ args: {}, handler: (ctx) => ctx.db.query("edgeCopies").withIndex("by_key", (q) => q.eq("key", "edge")).unique() });
 
-/** Notes the uploaded files over the known ones and returns them all (two chains publish into one index). */
 export const note = internalMutation({
   args: { files: v.array(v.object({ path: v.string(), hash: v.string(), at: v.number() })), config: v.any(), checkedAt: v.number() },
   handler: async (ctx, { files, config, checkedAt }) => {
@@ -89,7 +79,6 @@ export const note = internalMutation({
   },
 });
 
-/** Fields that say when a value was read or checked, not what it is. */
 const TIMES: ReadonlySet<string> = new Set(["updatedAt", "priceUpdatedAt", "blockNumber", "timestamp"]);
 
 export async function contentHash(value: unknown): Promise<string> {
@@ -135,12 +124,9 @@ export const publish = internalAction({
       files = await ctx.runMutation(internal.edgeSnapshot.note, {
         files: uploads.flatMap((r) => (r.status === "fulfilled" && r.value ? [r.value] : [])),
         config,
-        // A file that was not written is tried again at the next sample.
         checkedAt: failed.length > 0 ? 0 : now,
       });
     }
-    // What every page needs and rarely changes travels in the index with the files' times, so a page reads all of it at
-    // once and opens no subscription for it (webapp/app/lib/convex/edge-queries.ts CONFIG_READS).
     await putPublic(token, INDEX, JSON.stringify({
       value: config.explorers,
       at: Date.now(),

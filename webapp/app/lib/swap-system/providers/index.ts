@@ -24,11 +24,7 @@ export {
   type UniswapToken,
 } from "./uniswap"
 
-/**
- * The swap provider of a chain: Uniswap on Ethereum Sepolia (CoW's Sepolia solvers do not quote the testnet's
- * minted tokens), CoW Protocol on the other chains it serves, none elsewhere. Sandbox has its own engine and never
- * asks.
- */
+/** Sandbox has its own engine and never asks. */
 export function swapProviderFor(chainId: number): SwapProviderId | null {
   if (uniswapSwapsOn(chainId)) return "uniswap"
   if (cowSupportsChain(chainId)) return "cow-swap"

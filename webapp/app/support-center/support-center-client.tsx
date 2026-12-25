@@ -31,10 +31,7 @@ type SupportCategory = {
 
 type Translate = (key: string) => string
 
-/**
- * Built with literal `t("…")` keys so i18n parity extracts every support string. The topics follow the app's own
- * products and names (Earn, Borrow, Loop, Umbrella, Swap, Rewards, Sandbox; "Max LTV", "Avana fee"), 23 Dec review.
- */
+/** Built with literal `t("…")` keys so i18n parity extracts every support string. */
 function getSupportCategories(t: Translate): SupportCategory[] {
   return [
     {
@@ -355,7 +352,6 @@ type SendStatus = "idle" | "sending" | "sent" | "error"
 /** Longest drafted message taken from the URL. */
 const MAX_PREFILL = 1_000
 
-/** Plain words for a failed send: raw backend errors carry request ids and codes that mean nothing to a visitor. */
 function sendErrorText(error: unknown, t: Translate) {
   if (error instanceof SupportUnavailableError) return t("Support requests are not set up on this server yet.")
   if (supportErrorCode(error) === "RATE_LIMITED") {
@@ -364,19 +360,13 @@ function sendErrorText(error: unknown, t: Translate) {
   return t("Something went wrong. Please try again.")
 }
 
-/**
- * The Support Center: pick a topic, read its articles, then write to the Avana team. Requests are stored in Convex
- * (`submitSupportRequest`) in every network mode, with or without a signed-in wallet, and the confirmation shows only
- * once the backend has the request.
- */
+/** Requests are stored in Convex (`submitSupportRequest`) in every network mode, with or without a signed-in wallet, and the confirmation shows only once the backend has the request. */
 export function SupportCenterClient() {
   const { t } = useTranslation()
   const [stage, setStage] = useState<1 | 2 | 3>(1)
   const [categoryValue, setCategoryValue] = useState("")
   const [topicValue, setTopicValue] = useState("")
   const [message, setMessage] = useState("")
-  // A message another page drafted (`/support-center?message=…`, e.g. a request to support an LP pool): it fills the
-  // message box, and comes back when the topic changes.
   const [prefill, setPrefill] = useState("")
   useEffect(() => {
     const drafted = new URLSearchParams(window.location.search).get("message")?.trim().slice(0, MAX_PREFILL) ?? ""
@@ -464,23 +454,18 @@ export function SupportCenterClient() {
     setCategoryValue("")
     setTopicValue("")
     setMessage("")
-    // The drafted message has been sent: a new request starts empty instead of offering the same draft again.
     setPrefill("")
     setSendStatus("idle")
     setSendError(null)
   }, [])
 
-  // The page stays mounted while hidden: after a request is sent, the next "Request support" link found the old
-  // confirmation, and "New request" then wiped its drafted message. Leaving a sent request resets the form, so the
-  // next visit opens on its own draft.
   useLayoutEffect(() => {
     if (sendStatus !== "sent") return
     return handleReset
   }, [handleReset, sendStatus])
 
   return (
-    // No min height of its own: the site's column already fills the screen, and 100vh less 56px overran the header and
-    // the Sandbox banner, so the page scrolled 89px with nothing below.
+    // No min height of its own: the site's column already fills the screen, and 100vh less 56px overran the header and the Sandbox banner, so the page scrolled 89px with nothing below.
     <main className="bg-background text-foreground">
       <div className="mx-auto w-full max-w-[960px] px-4 pb-16 pt-8 sm:px-6 sm:pt-12 lg:px-8">
         <header className="border-b border-border pb-6 sm:pb-8">
@@ -662,7 +647,6 @@ export function SupportCenterClient() {
                   <textarea
                     id="support-message"
                     value={message}
-                    // The backend keeps the first 5,000 characters; stopping the typing there loses nothing silently.
                     maxLength={SUPPORT_MESSAGE_MAX}
                     onChange={(event) => setMessage(event.target.value)}
                     className="h-[220px] w-full resize-none rounded-radius-sm border border-border bg-background px-3.5 py-3 text-[16px] leading-6 text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-brand focus:ring-2 focus:ring-brand/15 sm:h-[260px] sm:text-[15px]"

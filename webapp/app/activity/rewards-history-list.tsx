@@ -11,7 +11,6 @@ import { rewardsHistoryLabel, type RewardsHistoryRow } from "@/app/lib/rewards/h
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 
-/** The day a row falls on: its key and heading ("Today", "Yesterday", else "Dec 18, 2026"), as the Activity feed's. */
 function dayGroup(at: number, t: (key: string) => string, nowMs: number = Date.now()) {
   const day = new Date(at)
   const key = `${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`
@@ -25,11 +24,6 @@ function dayGroup(at: number, t: (key: string) => string, nowMs: number = Date.n
   return { key, label }
 }
 
-/**
- * The Activity page's Rewards tab: the wallet's AVA history (it was the Rewards page's History tab) in the
- * Activity feed's rows: the day in a left column, then the Avana mark, what the AVA was for over its time, and the
- * amount, twenty a page with the same pager.
- */
 export function RewardsHistoryList({ wallet, pageSize }: { wallet: string; pageSize: number }) {
   const { t } = useTranslation()
   const { results, status, loadMore } = usePaginatedQuery(api.wallet.rewards.history, { wallet }, { initialNumItems: 50 })
@@ -37,7 +31,6 @@ export function RewardsHistoryList({ wallet, pageSize }: { wallet: string; pageS
   const pagination = useTablePagination(rows, pageSize)
   const canLoadMore = status === "CanLoadMore"
   const onLastPage = pagination.page >= pagination.pageCount - 1
-  // Reaching the last page reads the next one, as the Activity feed does.
   useEffect(() => {
     if (onLastPage && canLoadMore) loadMore(50)
   }, [canLoadMore, loadMore, onLastPage])

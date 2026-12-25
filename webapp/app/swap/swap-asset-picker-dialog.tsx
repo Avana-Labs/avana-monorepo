@@ -38,7 +38,6 @@ export function SwapAssetPickerDialog({
 }) {
   const { t } = useTranslation()
   const { exact } = useCurrency()
-  // Settings → Hide balances: held tokens still list first, their amounts read as dots.
   const showDollarAmounts = useOptionalDisplayPreferences()?.showDollarAmounts ?? true
   const hidden = (text: string) => (showDollarAmounts ? text : "••••")
   const canonicalPriceFor = useCanonicalPriceFor()
@@ -48,7 +47,6 @@ export function SwapAssetPickerDialog({
     return { amount, usd: Number.isFinite(usd) ? usd : 0 }
   }
   const [query, setQuery] = useState("")
-  // The picker stays mounted while it slides out, so each opening starts on an empty search.
   const [shownOpen, setShownOpen] = useState(open)
   if (open !== shownOpen) {
     setShownOpen(open)
@@ -60,7 +58,6 @@ export function SwapAssetPickerDialog({
   // A chain lists the tokens its swap contracts can route; the Sandbox swaps every one.
   const contracts = useSwapContracts()
   const routable = swapPickerAssets(assets, useIsSandbox() ? null : contracts?.tokens)
-  // Uniswap's order: the tokens you hold first (largest USD value on top), then the rest; a search narrows both.
   const listed = routable.filter(
     (asset) =>
       asset.id !== excludedAssetId &&
@@ -80,7 +77,6 @@ export function SwapAssetPickerDialog({
 
   const row = (asset: SwapAsset) => {
     const { amount } = valueOf(asset)
-    // As Aave: the tokens you can sell show what you hold; every other row shows its graph, price and day.
     const showsHolding = title === "Sell" && amount > 0
     return (
       <button
@@ -116,8 +112,6 @@ export function SwapAssetPickerDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* 420 px: name, graph and price in one row, as Aave's token list; the list fits its rows up to the cap. */}
       <DialogContent
-        // With a mouse the search field takes the keyboard on open; on a phone the list stays in view until the field
-        // is tapped (typing-focus.ts). Closing gives focus back to the token pill that opened the list.
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           opener.current = document.activeElement as HTMLElement | null
@@ -155,7 +149,6 @@ export function SwapAssetPickerDialog({
 
         <div role="listbox" aria-label={t("Tokens")} className="min-h-0 overflow-y-auto px-2 pb-2 pt-1">
           {quickPicks.length > 0 && !needle ? (
-            // Five bare token icons, bigger, spread evenly across the width; no gray card.
             <div className="flex justify-evenly px-1 pb-3">
               {quickPicks.map((asset) => (
                 <button
@@ -187,7 +180,6 @@ export function SwapAssetPickerDialog({
             </>
           ) : null}
           {owned.length === 0 && others.length === 0 ? (
-            // A search that finds nothing says so, rather than leaving the list blank.
             <p className="px-3 py-8 text-center text-[14px] text-muted-foreground">{t("No tokens found.")}</p>
           ) : null}
         </div>

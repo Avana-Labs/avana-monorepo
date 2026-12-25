@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The signed-in wallet's Portfolio figures (`wallet.snapshots.record`): net value, supplied, borrowed, pledged, staked
-// and the lowest health factor as the app showed them, a point after every change and once an hour (the 1D chart
-// moves the same day). Points older than a week fold down to the day's last one. `list` feeds Portfolio 2's chart.
-// Only the wallet's own session writes or reads its rows.
+// The signed-in wallet's Portfolio figures (`wallet.snapshots.record`): net value, supplied, borrowed, pledged, staked and the lowest health factor as the app showed them, a point after every change and once an hour (the 1D chart moves the same day).
 
 import { v } from "convex/values";
 import { mutation, query, type MutationCtx } from "../_generated/server";
@@ -19,11 +16,9 @@ const MAX_USD = 1e12;
 /** A health factor above this is a debt too small to matter; the chart caps far below it. */
 const MAX_HEALTH_FACTOR = 1e6;
 
-/** Points within this window stay as recorded; older days keep only their last point. */
 export const INTRADAY_KEEP_MS = 7 * DAY_MS;
 /** Two points closer than this replace each other (a double send of the same figures). */
 const MIN_POINT_GAP_MS = 10_000;
-/** The most rows `list` reads: two years of days plus a week of points. */
 const MAX_LIST_ROWS = MAX_SNAPSHOT_DAYS + 2_000;
 
 export function utcDayStart(ms: number): number {
@@ -36,10 +31,6 @@ function checkUsd(value: number, field: string, allowNegative = false) {
   }
 }
 
-/**
- * Records the wallet's figures now. `day` holds the point's time (ms). A point within seconds of the last one replaces
- * it; the day a week back is folded to its last point, so the table holds a week of points and a row a day before it.
- */
 export const record = mutation({
   args: {
     wallet: v.string(),
@@ -47,7 +38,6 @@ export const record = mutation({
     suppliedUsd: v.number(),
     borrowedUsd: v.number(),
     lowestHealthFactor: v.union(v.number(), v.null()),
-    /** The LPs pledged on Borrow and the Umbrella stake; an older app sends neither. */
     pledgedUsd: v.optional(v.number()),
     stakedUsd: v.optional(v.number()),
   },
@@ -57,7 +47,6 @@ export const record = mutation({
   ): Promise<{ day: number }> => {
     const w = await requireWalletSession(ctx, wallet);
     await consumeWriteBudget(ctx, `wallet:${w}`);
-    // Net value can be below zero (debt above everything held); supplied, borrowed, pledged and staked cannot.
     checkUsd(netValueUsd, "net value", true);
     checkUsd(suppliedUsd, "supplied");
     checkUsd(borrowedUsd, "borrowed");
@@ -90,7 +79,6 @@ export const record = mutation({
   },
 });
 
-/** Keeps only the last point of each UTC day that has just left the week of full points. */
 async function foldOldDays(ctx: MutationCtx, wallet: string, now: number) {
   const end = utcDayStart(now - INTRADAY_KEEP_MS);
   const rows = await ctx.db
@@ -108,10 +96,6 @@ async function foldOldDays(ctx: MutationCtx, wallet: string, now: number) {
   }
 }
 
-/**
- * The wallet's points over the last `days` days (365 by default), oldest first. Empty for any caller but the
- * wallet's own session, an ended session included: a chart without history shows its note instead of failing.
- */
 export const list = query({
   args: { wallet: v.string(), days: v.optional(v.number()) },
   handler: async (ctx, { wallet, days }) => {

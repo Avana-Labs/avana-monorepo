@@ -1,13 +1,5 @@
 #!/usr/bin/env node
-/**
- * First-load JS budgets for the product routes. `check-home-bundle-budget.mjs` guards only `/`
- * (the guest entry); the signed-in routes had no ceiling at all.
- *
- * A route's first-load set = the route's shared Next runtime chunks (its build manifest) plus the
- * client entry chunks of every layout on its path and of the page itself (its client-reference
- * manifest). Caps sit ~15 KiB above the sizes measured on 2026-09-22 so a real regression fails
- * CI while normal churn does not; lower a cap when a route gets lighter.
- */
+/** First-load JS budgets for the product routes. */
 import fs from "node:fs"
 import path from "node:path"
 import process from "node:process"
@@ -27,8 +19,7 @@ export const ROUTE_BUDGETS = {
   "earn/assets/[marketId]/page": 485 * KiB, // 467
   "borrow/collateral/[marketId]/page": 490 * KiB, // 475
   "borrow/assets/[assetId]/page": 495 * KiB, // 480
-  // 560 on CI (was 451); back toward 465 is open work. The Loop action client loads dynamically, outside
-  // this set.
+  // 560 on CI (was 451); back toward 465 is open work.
   "actions/[action]/page": 580 * KiB,
   // Loop: not measured yet (no baseline build yet); set at the Lend/Borrow equivalents, lower after the first build.
   "loop/page": 430 * KiB,

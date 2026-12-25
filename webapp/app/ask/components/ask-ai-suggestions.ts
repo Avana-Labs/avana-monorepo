@@ -7,8 +7,7 @@ export type AskAISuggestion = {
   prompt: string
 }
 
-// Single source of truth for the starter prompts: one row of labelled pills under the composer. The page-client derives
-// the runtime `suggestions` list from the same array, so the two never drift. Labels and prompts are translation keys.
+// Single source of truth for the starter prompts: one row of labelled pills under the composer. The page-client derives the runtime `suggestions` list from the same array, so the two never drift.
 export const ASK_AI_SUGGESTIONS: readonly AskAISuggestion[] = [
   { icon: Globe, label: "Markets", prompt: "Find GHO markets" },
   { icon: Wallet, label: "Positions", prompt: "Analyze my positions" },

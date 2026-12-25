@@ -20,16 +20,12 @@ type PageProps = {
   params: Promise<{ marketId: string }>
 }
 
-// The root layout's title template adds " | Avana".
-
-/** "USDC / USDT · Borrow USDC": the pool and the debt it borrows (English, for SEO). */
 function loopPageTitle(detail: LoopMarketDetail) {
   return translateLoopMarketTitle((key) => key, detail.market.pairLabel, detail.market.debt.symbol)
 }
 const FALLBACK_DESCRIPTION = "Explore Loop market details, leverage, swap fees and borrow rates on Avana."
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  // Render per request (see `instant` in app/layout.tsx).
   await connection()
   const { marketId } = await params
   const detail = await fetchLoopMarketDetail(marketId).catch(() => null)
@@ -43,7 +39,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   })
 }
 
-/** Today's id of a Sandbox loop named by its old Multiply id ("eth-gho" is now "eth-gho--gho"), when that page exists. */
 async function renamedLoopMarketId(marketId: string): Promise<string | null> {
   let id = marketId.toLowerCase()
   try {
@@ -60,23 +55,19 @@ async function renamedLoopMarketId(marketId: string): Promise<string | null> {
 }
 
 export default async function LoopMarketDetailPage({ params }: PageProps) {
-  // Render per request (see `instant` in app/layout.tsx).
   await connection()
   const { marketId } = await params
 
   const detail = await fetchLoopMarketDetail(marketId)
   if (!detail) {
-    // An id from before the debt was part of it ("eth-gho": old /multiply links, notifications already sent).
     const renamed = await renamedLoopMarketId(marketId)
     if (renamed) permanentRedirect(`/loop/markets/${renamed}`)
-    // Another network's market (a shared Sepolia link in a Sandbox tab) opens there, not on a 404.
     const elsewhere = await networkOfMissingMarket(marketId)
     if (elsewhere) return <OpenInNetwork mode={elsewhere} />
     const network = await networkWithoutSandboxMarket("loop", marketId)
     if (network) return <SandboxOnlyMarket product="loop" network={network} />
     notFound()
   }
-  // One page per (pool, debt): a band's slug moves to the pool's canonical one.
   if (detail.id !== decodeURIComponent(marketId)) permanentRedirect(`/loop/markets/${detail.id}`)
   const canonicalUrl = `${SITE_URL}/loop/markets/${marketId}`
   return (

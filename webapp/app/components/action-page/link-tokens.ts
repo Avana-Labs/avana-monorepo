@@ -7,10 +7,6 @@ export function knownTokenSymbol(slug: string): string | undefined {
   return meta.iconUrl ? meta.symbol : undefined
 }
 
-/**
- * A Loop market's pair and debt from its id ("eth-gho--gho"), each when its tokens are known. A Sepolia market's
- * address names its debt only ("sepolia-market-3-105--usdc"): its debt pill still fills in (blank pills).
- */
 export function loopTokensOfId(id: string): { pair: [string, string] | null; debt: string | undefined } {
   const at = id.lastIndexOf("--")
   if (at <= 0) return { pair: null, debt: undefined }

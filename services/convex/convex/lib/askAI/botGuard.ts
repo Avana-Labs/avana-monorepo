@@ -6,15 +6,7 @@ import type { MutationCtx, QueryCtx } from "../../_generated/server"
 import { hmacHex } from "../keeperHealth"
 import { ASK_AI_CONFIG } from "./config"
 
-/**
- * Ask AI's bot guard. A sender acting faster than a person can (`ASK_AI_CONFIG.limits.botGuard`: 15 messages inside
- * 2 minutes, or the same words 5 times inside 10 minutes) gets a 3-hour pause on Ask AI alone; Earn, Borrow, Loop,
- * Swap and the Portfolio never read it. There is no puzzle and no cap on people: a normal pace never trips it.
- *
- * Only a sender's own pace pauses it, and only that sender: one guest session or one wallet. Nothing is counted or
- * paused by network or by device, because an office or a carrier puts hundreds of people behind one address, on the
- * same browser: each of them is counted alone, and a neighbour who trips a rule pauses nobody else.
- */
+/** Ask AI's bot guard. */
 const GUARD = ASK_AI_CONFIG.limits.botGuard
 const GUEST_PREFIX = "ask-guest:"
 const KEEP_MS = Math.max(GUARD.burstWindowMs, GUARD.repeatWindowMs)
@@ -61,7 +53,6 @@ async function guardRow(ctx: QueryCtx | MutationCtx, key: string) {
     .unique()
 }
 
-/** When this sender's Ask AI pause ends, or null when it is not paused. */
 export async function askAIPausedUntil(ctx: QueryCtx | MutationCtx, subject: string, now = Date.now()) {
   const own = await guardRow(ctx, subjectKey(subject))
   return own?.pausedUntil && own.pausedUntil > now ? own.pausedUntil : null
@@ -73,7 +64,6 @@ export async function assertAskAINotPaused(ctx: MutationCtx, subject: string, no
   if (until) throw pausedError(until)
 }
 
-/** FNV-1a of the message's words, case and spacing ignored: enough to spot the same text sent again. */
 function textHash(text: string): string {
   let hash = 0x811c9dc5
   for (const char of text.toLowerCase().replace(/\s+/g, " ").trim()) {
@@ -105,16 +95,12 @@ async function pause(
   console.warn(`[ask-ai-bot-guard] paused a sender for ${GUARD.pauseMs / 3_600_000} h: ${reason}`)
 }
 
-/** Pauses a sender: that session or wallet, nobody else. */
 async function pauseSender(ctx: MutationCtx, subject: string, reason: Trip, now: number) {
   const own = await guardRow(ctx, subjectKey(subject))
   await pause(ctx, subjectKey(subject), own, own?.recent ?? [], reason, now)
 }
 
-/**
- * Counts one recording sent to be written down, before it is, and adds how long it was after (`seconds`). Voice has no
- * cap; a sender whose recordings arrive faster than a person speaks gets the same pause as bot-speed messages. True while the sender may go on.
- */
+/** Voice has no cap; a sender whose recordings arrive faster than a person speaks gets the same pause as bot-speed messages. */
 export async function recordAskAIVoice(ctx: MutationCtx, subject: string, seconds?: number, now = Date.now()): Promise<boolean> {
   if (await askAIPausedUntil(ctx, subject, now)) return false
   const key = `v:${subject}`
@@ -140,10 +126,7 @@ export async function recordAskAIEarlyStop(ctx: MutationCtx, subject: string, no
   if (recent.length >= GUARD.earlyStops) await pauseSender(ctx, subject, "stops", now)
 }
 
-/**
- * Counts one message a sender got through with (call once every other check passed) and pauses Ask AI for a sender
- * that just crossed a rule. Nothing shared is written for a message at a normal pace: only the sender's own row. The message that crosses a rule still goes; the pause refuses the next ones.
- */
+/** Counts one message a sender got through with (call once every other check passed) and pauses Ask AI for a sender that just crossed a rule. The message that crosses a rule still goes; the pause refuses the next ones. */
 export async function recordAskAIMessage(
   ctx: MutationCtx,
   subject: string,

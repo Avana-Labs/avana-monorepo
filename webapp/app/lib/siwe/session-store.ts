@@ -22,7 +22,6 @@ export function allowsStorelessSession(): boolean {
   return process.env.NODE_ENV !== "production" && !storeReady()
 }
 
-/** SHA-256 of the session JWT's `jti`: the id Convex stores and the access token carries as `sid`. */
 export function sessionIdOf(jti: string): string {
   return crypto.createHash("sha256").update(jti).digest("hex")
 }

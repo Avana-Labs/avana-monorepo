@@ -13,7 +13,6 @@ type SectionCardProps = {
   className?: string
   bodyClassName?: string
   chrome?: "card" | "plain"
-  /** Render the wrapper as a landmark. */
   as?: "section" | "div"
   id?: string
 }
@@ -44,12 +43,6 @@ export function SectionCardActions({ className, ...props }: React.ComponentProps
   )
 }
 
-/**
- * Canonical section shell used across the `/earn` and borrow detail pages. Title sits OUTSIDE the Card (matches `HotMarkets`,
- * `MyInvestments`) and the Card itself uses the soft `border-border/40 bg-card/50`
- * surface with `shadow-none`. Body padding defaults to `p-6`; tables should
- * pass `bodyClassName="p-0"` so rows can reach the gutter.
- */
 export function SectionCard({
   title,
   subtitle,

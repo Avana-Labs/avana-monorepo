@@ -37,7 +37,6 @@ import {
 import type { SwapAsset, UserAssetBalance } from "./contracts"
 import { refreshWalletBalances, useConvexProductWalletBalances } from "./use-convex-wallet-balances"
 
-/** The CoW provider's view of the swap chain: its tokens by symbol (native ETH as CoW's native token) and the fee. */
 export function cowSwapConfig(contracts: SwapContracts, assets: readonly SwapAsset[], feeBps: () => number): CowSwapConfig {
   const bySymbol = new Map(contracts.tokens.map((token) => [token.symbol.toUpperCase(), token.address as Address]))
   const recipient = contracts.feeRecipient as Address | null
@@ -105,22 +104,12 @@ function feeBpsOf(value: number): number {
   return Number.isFinite(value) ? Math.max(0, Math.min(9_999, Math.floor(value))) : 0
 }
 
-/**
- * Swap state of one wallet. Quotes and swaps come from the chain's provider (`swapProviderFor`): on Ethereum Sepolia
- * Uniswap's Universal Router over Avana's pools (`providers/uniswap.ts`, `uniswap-execution.ts`), elsewhere CoW
- * Protocol (`providers/cow-swap.ts`, `swap-execution.ts`), the front-end fee in both. On a chain neither serves (the
- * local chains) there is no swap: `swapsAvailable` is false and every quote is unsupported.
- *
- * `guest` marks the guest home workspace's session, which renders outside every ConvexProvider and has
- * no balances to read.
- */
 export function useSwapSession({ walletId, guest = false }: { walletId: string; guest?: boolean }) {
   const [state, setState] = useState<SwapSystemState>({ balances: [], allowances: {}, transactions: [] })
   const providerId = swapProviderFor(SWAP_CHAIN_ID)
   const swapsAvailable = providerId !== null
 
-  // The wallet's balances on the active chain (`use-convex-wallet-balances.ts`); balances handed in through
-  // `hydrateBalances` win while set.
+  // The wallet's balances on the active chain (`use-convex-wallet-balances.ts`); balances handed in through `hydrateBalances` win while set.
   const chainBalances = useConvexProductWalletBalances(walletId, { guest })
   const walletBalances = useMemo(() => {
     const source = state.balances.length > 0 ? state.balances : (chainBalances ?? [])
@@ -167,7 +156,6 @@ export function useSwapSession({ walletId, guest = false }: { walletId: string; 
     },
     [cow, uniswap, walletId],
   )
-  // No second request per keystroke: the indicative quote is empty and the Buy card waits for `getQuote`.
   const getIndicativeQuote = useCallback(
     async (request: Omit<SwapQuoteRequest, "walletId">): Promise<SwapQuote> => unsupportedSwapQuote({ ...request, walletId }),
     [walletId],
@@ -189,7 +177,6 @@ export function useSwapSession({ walletId, guest = false }: { walletId: string; 
       else if (cow?.execution) record = await sendSwap(cow.execution, quote, walletId)
       else throw new Error(TRANSACTIONS_UNAVAILABLE)
       setState((current) => ({ ...current, transactions: [record, ...current.transactions] }))
-      // After a reload the swap's Activity row is its followed transaction (swaps are not indexed): name its token.
       if (record.swapTransactionHash) {
         const symbol = SWAP_ASSETS.find((asset) => asset.id === record.inputAssetId)?.symbol ?? record.inputAssetId.toUpperCase()
         rememberIntentToken(record.swapTransactionHash, {

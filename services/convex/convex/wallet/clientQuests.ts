@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The signed-in wallet records a quest the app saw (`wallet.clientQuests.record`): the wallet comes from the SIWE
-// session, only the quests of lib/clientQuests.ts are accepted, and each earns its points once.
+// The signed-in wallet records a quest the app saw (`wallet.clientQuests.record`): the wallet comes from the SIWE session, only the quests of lib/clientQuests.ts are accepted, and each earns its points once.
 
 import { v } from "convex/values";
 import { mutation } from "../_generated/server";

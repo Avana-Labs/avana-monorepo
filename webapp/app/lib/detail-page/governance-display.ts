@@ -1,13 +1,8 @@
 import { formatNumber } from "@/app/lib/currency/format"
 import { plainFigure } from "@/app/lib/currency/locale-digits"
 
-/**
- * How Governance Activity shows the values services/convex records: reserve flags as words ("borrowable" reads
- * "Borrowable"), plain token amounts grouped like the other amounts ("5000000" reads "5,000,000 DAI"), and dates that
- * never run ahead of today.
- */
+/** How Governance Activity shows the values services/convex records: reserve flags as words ("borrowable" reads "Borrowable"), plain token amounts grouped like the other amounts ("5000000" reads "5,000,000 DAI"), and dates that never run ahead of today. */
 
-/** The reserve flags a "Reserve status" change lists ("active", or "paused, frozen, borrowable"), as copy keys. */
 const RESERVE_FLAGS: Readonly<Record<string, string>> = {
   active: "Active",
   paused: "Paused",
@@ -15,14 +10,12 @@ const RESERVE_FLAGS: Readonly<Record<string, string>> = {
   borrowable: "Borrowable",
 }
 
-/** The copy keys of a reserve status value ("paused, borrowable" → ["Paused", "Borrowable"]); null for any other value. */
 export function reserveStatusKeys(value: string): string[] | null {
   const flags = value.split(",").map((flag) => flag.trim().toLowerCase())
   if (flags.length === 0 || flags.some((flag) => !RESERVE_FLAGS[flag])) return null
   return flags.map((flag) => RESERVE_FLAGS[flag]!)
 }
 
-/** A cap parameter: its value is a token amount. */
 export function isCapParameter(parameter: string): boolean {
   return /\b(cap|capacity)\b/i.test(parameter)
 }
@@ -35,10 +28,7 @@ export function isUnlimitedCap(parameter: string | undefined, value: string): bo
   return !!parameter && isCapParameter(parameter) && plainFigure(value.trim()).split(/\s/)[0] === MAX_SPOKE_CAP
 }
 
-/**
- * A plain number of four or more digits as an amount ("5000000" → "5,000,000", with " DAI" when `unit` is given);
- * any other value unchanged.
- */
+/** A plain number of four or more digits as an amount ("5000000" → "5,000,000", with " DAI" when `unit` is given); any other value unchanged. */
 export function formatPlainAmount(value: string, unit?: string | null): string {
   const trimmed = value.trim()
   if (!/^\d{4,}(\.\d+)?$/.test(trimmed)) return value
@@ -48,20 +38,12 @@ export function formatPlainAmount(value: string, unit?: string | null): string {
   return unit ? `${grouped} ${unit}` : grouped
 }
 
-/**
- * A changelog date (YYYY-MM-DD) shown no later than today. A local chain's clock can run ahead of real time, so a
- * block stamped next week reads as today rather than a date that has not happened.
- */
 export function changelogDate(date: string, nowMs: number = Date.now()): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(nowMs)) return date
   const today = new Date(nowMs).toISOString().slice(0, 10)
   return date > today ? today : date
 }
 
-/**
- * A changelog date for the Governance Activity table: short and on one line, in the page's language, "Apr 1, 2026",
- * or "Jan 4" in the current year. Clamped to today as `changelogDate`; any other text ("Updated") comes back as is.
- */
 export function formatChangelogDate(date: string, locale: string, nowMs: number = Date.now()): string {
   const day = changelogDate(date, nowMs)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return day
@@ -98,14 +80,7 @@ export function uniqueChanges<T extends { parameter: string; previous: string; c
   })
 }
 
-/**
- * Governance Activity's "Collateral risk" changes on the page's premium scale: the captured changes read "5.00%" while
- * the Risk Module's premium is 25.00% of the rate. The latest change ends on `premiumPct` and every
- * earlier figure moves by the same ratio; without a premium, or a figure to scale, the changes are kept as they are.
- * The latest is by time (`at`), then date, then list order (newest first): two changes on 22 Dec picked either one by
- * the date alone. Only the Sandbox's captured figures need this: a test network's changes are the chain's own, on the
- * premium's scale already, and the page passes no premium for them.
- */
+/** Governance Activity's "Collateral risk" changes on the page's premium scale: the captured changes read "5.00%" while the Risk Module's premium is 25.00% of the rate. */
 export function rescaleCollateralRiskChanges<T extends { parameter: string; previous: string; current: string; date: string; at?: number }>(
   changelog: readonly T[],
   premiumPct: number | null | undefined,

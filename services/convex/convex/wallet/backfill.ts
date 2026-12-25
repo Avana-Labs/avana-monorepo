@@ -56,7 +56,6 @@ export const run = action({
         await ctx.runMutation(internal.wallet.backfillStore.finish, { wallet: w, chainId: c.chainId, truncated, firstAtMs, quests, supplyUsd: facts.supplyUsd });
       } catch (e) {
         if (e instanceof ExportUnavailable) return { status: "unavailable" };
-        // An export error names the page it asked for, the wallet in it.
         console.error(`history backfill ${c.chainId} ${shortWallet(w)}: ${(e instanceof Error ? e.message : String(e)).replaceAll(w, shortWallet(w))}`);
         return { status: "error" };
       }

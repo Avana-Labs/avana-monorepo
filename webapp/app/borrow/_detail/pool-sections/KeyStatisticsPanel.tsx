@@ -22,9 +22,7 @@ export type KeyStat = {
   label: string
   value: string
   tooltip?: string
-  /** The value is a copy key shown through t() (e.g. "No cap"). */
   translateValue?: boolean
-  /** A rate's green "+X%" under it: what the collateral risk premium adds, as QuickStatsGrid shows it. */
   riskPremiumLabel?: string
   /** The value opens this page in a new tab (a contract on its explorer). */
   href?: string
@@ -34,14 +32,10 @@ export type KeyStatGroup = {
   id: string
   label: ReactNode
   rows: readonly KeyStat[]
-  /** Figures that may fill this group's column when it is shorter than the others, in order. */
   spare?: readonly KeyStat[]
 }
 
-/**
- * The card's columns, as even as the figures allow ("3, 3, 3 or 4, 4, 4", never a column with a gap
- * under it): a group shorter than the longest takes figures from its own spares until it is as long.
- */
+/** The card's columns, as even as the figures allow ("3, 3, 3 or 4, 4, 4", never a column with a gap under it): a group shorter than the longest takes figures from its own spares until it is as long. */
 export function evenKeyStatGroups(groups: readonly KeyStatGroup[]): KeyStatGroup[] {
   const shown = groups.filter((group) => group.rows.length > 0)
   if (shown.length < 2) return shown
@@ -55,21 +49,16 @@ export function evenKeyStatGroups(groups: readonly KeyStatGroup[]): KeyStatGroup
   })
 }
 
-/** At most this many figures in the top row; the rest go in the card under it. */
 export const KEY_STAT_HERO_COUNT = 4
 
-/** The card's columns from md up, by its number of groups: they sit side by side, and stack on phones. */
 export const KEY_STATS_GROUP_COLUMNS: Record<number, string> = { 1: "", 2: "md:grid-cols-2", 3: "md:grid-cols-3" }
 
-/** The top row's grid, the card and one of its rows: shared with the loading shell (DetailAboutPlaceholder). */
 export const KEY_STATS_HERO_GRID_CLASS = "grid grid-cols-2 gap-x-6 gap-y-6 lg:grid-cols-4 lg:gap-x-8"
 export const KEY_STATS_CARD_CLASS = "grid gap-x-8 gap-y-5 rounded-radius-card border border-border px-4 py-3"
 export const KEY_STATS_ROW_CLASS = "flex min-h-8 items-center justify-between gap-3 border-b py-1 border-border/60 last:border-b-0"
 
-/** A detail page's Key Statistics section title (the one name on every detail page). */
 export const KEY_STATISTICS_TITLE = "Key statistics"
 
-/** The four figures of the top row, as the Protocol Parameters row draws its figures. */
 export function KeyStatsHeroRow({ stats }: { stats: readonly KeyStat[] }) {
   const { t } = useTranslation()
   const { ctx } = useCurrency()
@@ -102,10 +91,6 @@ export function KeyStatsHeroRow({ stats }: { stats: readonly KeyStat[] }) {
   )
 }
 
-/**
- * The rest of the figures in one bordered card: small muted group labels over compact label → value rows (32px, thin
- * dividers). The groups sit side by side from md up so the card stays a rectangle, and stack on phones.
- */
 export function KeyStatsCard({ groups }: { groups: readonly KeyStatGroup[] }) {
   const { t } = useTranslation()
   const { ctx } = useCurrency()
@@ -166,7 +151,6 @@ export function KeyStatsCard({ groups }: { groups: readonly KeyStatGroup[] }) {
   )
 }
 
-/** Key Statistics: the title, the top row of four figures and, when there are more, the card with the rest. */
 export function KeyStatisticsPanel({
   hero,
   groups = [],
@@ -186,10 +170,6 @@ export function KeyStatisticsPanel({
   )
 }
 
-/**
- * Splits a page's figures into the top row and the rest: the preferred ids first, in their order, topped up to four
- * from the others; everything left goes to the card. Four figures or fewer all stay in the top row.
- */
 export function splitKeyStats<T extends { id: string }>(
   stats: readonly T[],
   preferredIds: readonly string[],

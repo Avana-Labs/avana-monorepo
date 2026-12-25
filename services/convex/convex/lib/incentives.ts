@@ -1,11 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Merkl incentives per page. A page is a target: an address the campaign names (Merkl's `identifier` or
-// `explorerAddress`) and, for a Lend or Borrow asset page, the token the campaign must pay on, since one Spoke holds
-// many reserves. A pool page targets the market's pool and its vault token. A target matched by no live opportunity
-// after a successful fetch has no rewards ("none"). Each answer carries the time of the last successful fetch and
-// whether it is stale, so the app can show the last known value "as of" that time; only a chain never fetched
-// successfully is "unknown", so the app never shows "No rewards" it has not checked.
+// A page is a target: an address the campaign names (Merkl's `identifier` or `explorerAddress`) and, for a Lend or Borrow asset page, the token the campaign must pay on, since one Spoke holds many reserves.
 
 export interface MerklOpportunity {
   readonly chainId: number;
@@ -20,7 +15,6 @@ export interface MerklOpportunity {
 export interface IncentiveTarget {
   readonly scope: "lend" | "asset" | "pool";
   readonly slug: string;
-  /** Lower-case addresses a campaign may name for this page. */
   readonly addresses: readonly string[];
   /** For Lend and Borrow asset pages: the campaign must list this token (lower case). */
   readonly token?: string;
@@ -64,7 +58,6 @@ export type IncentiveStatus =
   | ({ readonly status: "rewards"; readonly aprPct: number; readonly rewardTokens: readonly string[] } | { readonly status: "none" }) & { readonly asOf: number; readonly stale: boolean }
   | { readonly status: "unknown" };
 
-/** What a page shows, from its stored match and the chain's last successful fetch time. */
 export function incentiveStatus(match: { aprPct: number; rewardTokens: readonly string[]; opportunities: number } | null, lastOkAt: number | null, now: number): IncentiveStatus {
   if (lastOkAt === null) return { status: "unknown" };
   const asOf = { asOf: lastOkAt, stale: now - lastOkAt > INCENTIVES_STALE_MS };

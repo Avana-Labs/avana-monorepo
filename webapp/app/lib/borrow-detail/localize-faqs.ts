@@ -2,7 +2,6 @@ import { buildAssetFaqs, buildLendFaqs, buildPoolFaqs, type FaqContent } from ".
 
 type T = (key: string) => string
 
-/** Every template with its slots left open ("What is {symbol}?"): the question and the answer are translation keys. */
 export const FAQ_TEMPLATES: readonly FaqContent[] = [
   ...buildAssetFaqs("{symbol}", "{name}"),
   ...buildLendFaqs("{symbol}", "{name}"),
@@ -27,7 +26,6 @@ function matcher(template: string): RegExp {
   return new RegExp(`^${source}$`, "s")
 }
 
-// The answers alone tell the templates apart ("What is GHO?" is both an asset's and a pool's question).
 const MATCHERS = FAQ_TEMPLATES.map((template) => ({
   template,
   question: matcher(template.question),
@@ -37,7 +35,6 @@ const MATCHERS = FAQ_TEMPLATES.map((template) => ({
 const fill = (sentence: string, slots: Record<string, string>) =>
   sentence.replace(/\{(\w+)\}/g, (whole, slot: string) => slots[slot] ?? whole)
 
-/** A detail page's FAQs in the viewer's language, seeded or built here; a listing's own FAQs stay as written. */
 export function localizeFaqs(faqs: readonly FaqContent[], t: T): FaqContent[] {
   return faqs.map((faq) => {
     for (const { template, question, answer } of MATCHERS) {

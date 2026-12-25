@@ -8,10 +8,6 @@ import { api } from "@/convex/_generated/api"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { ASK_AI_FILE_TYPES, ASK_AI_IMAGE_LIMITS, askAIFileTypeFor } from "@/convex/lib/askAI/config"
 
-/**
- * What the picker offers: every type and extension Ask AI takes (one list with the server, lib/askAI/config.ts
- * ASK_AI_FILE_TYPES): images, PDFs, documents, spreadsheets, text and code.
- */
 export const ASK_AI_FILE_ACCEPT = [...new Set(ASK_AI_FILE_TYPES.flatMap((row) => [row.mime, ...row.extensions]))].join(",")
 /** Longer sides are scaled down to this before upload: plenty for a model to read a chart or a screenshot. */
 export const ASK_AI_IMAGE_MAX_SIDE = 1600
@@ -26,35 +22,25 @@ export const ASK_AI_IMAGE_ERRORS = {
   size: "Files up to 50 MB each",
   total: "Up to 50 MB of files per message",
   upload: "Upload failed. Remove it and try again.",
-  // The backend's words when the whole service is busy (askAI.generateImageUploadUrl), for when its error carries none.
   busy: "Ask AI is handling a lot of requests right now. Please wait a moment and try again.",
 } as const
 
 export type AskAIImageDraft = {
   id: string
-  /** A local object URL for the thumbnail or the file's link (and, once sent, for the message this session). */
   previewUrl: string
-  /** "file" for anything that is not an image (a PDF, a document, text…): shown as a chip with its name. */
   kind: "image" | "file"
-  /** The picked file's name. */
   name: string
-  /** The type it is uploaded and stored under (ASK_AI_FILE_TYPES). */
   contentType: string
   /** Bytes it will weigh once uploaded: an image's after it is scaled down. */
   size: number
   status: "preparing" | "uploading" | "ready" | "failed"
-  /** Upload progress, 0 to 1. */
   progress: number
   storageId?: string
 }
 
-/** An uploaded file as it goes with a message; a file that is not an image also carries its name and type. */
 export type AskAISentImage = { storageId: string; previewUrl: string; name?: string; contentType?: string }
 
-/**
- * The upload-URL mutation's own words when it refuses for a limit (askAI.generateImageUploadUrl, ASK_AI_RATE_LIMITED):
- * kept for a server-side limit, though uploads have none today (no count or size limit). Shown through t(), so a translated message shows translated.
- */
+/** The upload-URL mutation's own words when it refuses for a limit (askAI.generateImageUploadUrl, ASK_AI_RATE_LIMITED): kept for a server-side limit, though uploads have none today (no count or size limit). */
 function rateLimitMessage(error: unknown): string | null {
   const data = error && typeof error === "object" ? (error as { data?: unknown }).data : undefined
   if (!data || typeof data !== "object") return null
@@ -63,7 +49,6 @@ function rateLimitMessage(error: unknown): string | null {
   return typeof message === "string" && message.trim() ? message : ASK_AI_IMAGE_ERRORS.busy
 }
 
-/** The type Ask AI stores a picked file under, or null when it does not take it (matched by extension too). */
 export function askAIUploadType(file: Pick<File, "name" | "type">): string | null {
   return askAIFileTypeFor(file.name, file.type)
 }
@@ -100,10 +85,7 @@ export function fitWithin(width: number, height: number, maxSide = ASK_AI_IMAGE_
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)), scale }
 }
 
-/**
- * Scales a large image down to 1600 px on its longer side and re-encodes it as WebP (JPEG where the browser cannot
- * write WebP) at 0.85. A GIF is sent as it is, so it keeps its frames. A small light image is sent untouched.
- */
+/** Scales a large image down to 1600 px on its longer side and re-encodes it as WebP (JPEG where the browser cannot write WebP) at 0.85. */
 export async function prepareAskAIImage(file: Blob): Promise<Blob> {
   if (file.type === "image/gif") return file
   const img = await loadImage(file)
@@ -117,18 +99,15 @@ export async function prepareAskAIImage(file: Blob): Promise<Blob> {
   ctx.drawImage(img, 0, 0, size.width, size.height)
   let out = await canvasBlob(canvas, "image/webp")
   if (!out || out.type !== "image/webp") {
-    // JPEG has no transparency: paint a white page under the image first.
     ctx.globalCompositeOperation = "destination-over"
     ctx.fillStyle = "#fff"
     ctx.fillRect(0, 0, size.width, size.height)
     out = await canvasBlob(canvas, "image/jpeg")
   }
   if (!out) return file
-  // Re-encoding a small image can make it heavier: keep the original then.
   return size.scale === 1 && out.size >= file.size ? file : out
 }
 
-/** POSTs the file to a Convex upload URL under `contentType` (its blob's own by default), reporting progress; resolves with its storage id. */
 export function uploadAskAIImage(
   url: string,
   blob: Blob,
@@ -159,10 +138,7 @@ export function uploadAskAIImage(
   })
 }
 
-/**
- * The composer's files: each one is checked, scaled down (an image) and uploaded as soon as it is picked, pasted or
- * dropped, so Send only waits for what is still on its way. `error` holds the last problem's English key.
- */
+/** The composer's files: each one is checked, scaled down (an image) and uploaded as soon as it is picked, pasted or dropped, so Send only waits for what is still on its way. */
 export function useAskAIImageAttachments() {
   const generateUploadUrl = useMutation(api.askAI.generateImageUploadUrl)
   const [drafts, setDrafts] = useState<AskAIImageDraft[]>([])
@@ -204,8 +180,7 @@ export function useAskAIImageAttachments() {
     (files: readonly File[]) => {
       if (files.length === 0) return
       setError(null)
-      // A file that is not an image goes as it is, so one that would take the message past 50 MB is refused here; an
-      // image's weight is known once it is scaled down (`overTotal` below).
+      // A file that is not an image goes as it is, so one that would take the message past 50 MB is refused here; an image's weight is known once it is scaled down (`overTotal` below).
       let total = draftsRef.current.reduce((sum, draft) => sum + (draft.status === "failed" ? 0 : draft.size), 0)
       const fresh: Array<{ file: File; draft: AskAIImageDraft }> = []
       for (const file of files) {
@@ -255,7 +230,6 @@ export function useAskAIImageAttachments() {
     })
   }, [])
 
-  /** Empties the tray after a send: the sent files' URLs now belong to the message, so they are not revoked. */
   const takeReady = useCallback((): AskAISentImage[] => {
     const sent = draftsRef.current.flatMap((draft): AskAISentImage[] =>
       draft.status === "ready" && draft.storageId
@@ -290,7 +264,6 @@ export function useAskAIImageAttachments() {
 
 export type AskAIImageAttachments = ReturnType<typeof useAskAIImageAttachments>
 
-/** The + at the composer's left, larger than the mic on its right; it opens the file picker. */
 export function AskAIAttachButton({ onFiles, disabled }: { onFiles: (files: File[]) => void; disabled?: boolean }) {
   const { t } = useTranslation()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -317,7 +290,6 @@ export function AskAIAttachButton({ onFiles, disabled }: { onFiles: (files: File
         data-testid="ask-ai-attach-input"
         onChange={(event) => {
           onFiles(Array.from(event.currentTarget.files ?? []))
-          // The same file can be picked again after it is removed.
           event.currentTarget.value = ""
         }}
       />
@@ -325,10 +297,6 @@ export function AskAIAttachButton({ onFiles, disabled }: { onFiles: (files: File
   )
 }
 
-/**
- * The picked files over the text: a thumbnail for an image, a chip with its name for any other file, each with its
- * upload progress and a × to take it out.
- */
 export function AskAIImageTray({ attachments }: { attachments: AskAIImageAttachments }) {
   const { t } = useTranslation()
   const { drafts, error, remove } = attachments
@@ -344,7 +312,6 @@ export function AskAIImageTray({ attachments }: { attachments: AskAIImageAttachm
               <li
                 key={draft.id}
                 className={cn(
-                  // Thumbnails in a row over the text shows them.
                   "relative h-16 shrink-0 overflow-hidden rounded-xl border bg-muted",
                   draft.kind === "file" ? "flex w-44 items-center gap-2 pl-3 pr-7" : "w-24 md:w-28",
                   draft.status === "failed" ? "border-destructive" : "border-border/60",

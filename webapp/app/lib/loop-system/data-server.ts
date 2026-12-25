@@ -20,7 +20,6 @@ import type { LoopMarket, LoopPageData } from "./types"
 import { isSandboxRequest } from "@/app/lib/network-mode/server"
 import { fixtureLine } from "@/app/lib/market-fixtures"
 
-/** Sandbox: the Sandbox's Multiply markets as Loop markets (`sandbox-mode/loop-markets`). */
 async function fetchSandboxLoopMarkets(): Promise<LoopMarket[]> {
   const [{ sandboxServerQuery }, { sandboxLoopMarkets }] = await Promise.all([
     import("@/app/lib/sandbox-mode/server-reads"),
@@ -32,16 +31,10 @@ async function fetchSandboxLoopMarkets(): Promise<LoopMarket[]> {
   return sandboxLoopMarkets(rows ?? [])
 }
 
-/**
- * The Loop list page: one row per (LP market with an approved LoopHook, debt reserve that is one of the pool's tokens).
- * `loop.markets` names the hooked LP markets; the pool and debt figures are the Borrow page's.
- */
-/** The venue and Spoke label of a Sandbox Loop's pool, as its detail page reads them. */
 const SANDBOX_LOOP_VENUE = "Sandbox Loop"
 
 export async function fetchLoopPage(): Promise<LoopPageData> {
   if (await isSandboxRequest()) {
-    // A Sandbox Loop's pool is the Sandbox's own (sandbox-mode/loop-detail-server.ts names it "Sandbox Loop").
     const markets = (await fetchSandboxLoopMarkets()).map((market) => ({
       ...market,
       poolVenue: SANDBOX_LOOP_VENUE,
@@ -56,26 +49,18 @@ export async function fetchLoopPage(): Promise<LoopPageData> {
     const [rows, borrow] = await Promise.all([client.query(api.loop.markets, {}), fetchBorrowPage().catch(() => null)])
     const markets = loopMarketsFromRows(rows, borrowFigures(borrow))
     const now = Math.floor(Date.now() / 1000)
-    // FEATURED FIXTURE: with too little rate history yet, every Featured card draws the stand-in line,
-    // as it did before. To switch it, delete the next line and uncomment the one after it.
     return withFixtureLines(buildLoopPageData(markets, new Map(), now), now, { allCards: true })
-    // return withFixtureLines(buildLoopPageData(markets, await _fetchFeaturedRates(client, markets), now), now)
   } catch (error) {
     reportServerFetchFailure("fetchLoopPage", error, { product: "loop", query: "loop.markets" })
     return EMPTY_LOOP_PAGE
   }
 }
 
-/**
- * A test network's Featured cards have no fee history: each draws the stand-in line, ending at its own Net APY, as
- * recorded (unsmoothed). `allCards` draws it on every card, the real history hidden for now (FEATURED FIXTURE above).
- */
 function withFixtureLines(page: LoopPageData, now: number, { allCards = false }: { allCards?: boolean } = {}): LoopPageData {
   const replaced = new Set(page.markets.filter((market) => allCards || market.fixture).map((market) => market.id))
   if (replaced.size === 0) return page
   return {
     ...page,
-    // Each card its own shape, by its place, as the Sandbox's: picked by id, two cards drew the same line.
     featured: page.featured.map((card, shape) =>
       replaced.has(card.marketId)
         ? { ...card, series: fixtureLine(card.marketId, card.netApyPct, now, { smooth: false, shape }) }
@@ -84,10 +69,6 @@ function withFixtureLines(page: LoopPageData, now: number, { allCards = false }:
   }
 }
 
-/**
- * The stored rate history (`loop.rateHistory`) of the Featured markets, by `loopRateHistoryKey`. Empty when the query
- * fails; the cards then hold their current Net APY flat (see `loopNetApySeries`).
- */
 async function _fetchFeaturedRates(
   client: NonNullable<ReturnType<typeof publicConvexClient>>,
   markets: readonly LoopMarket[],
@@ -107,10 +88,6 @@ async function _fetchFeaturedRates(
   }
 }
 
-/**
- * The Borrow figures of each band market, by slug, from the Borrow page: the band's pool snapshot and the borrowable
- * assets (the debt reserve's APR, liquidity and utilization).
- */
 function borrowFigures(borrow: Awaited<ReturnType<typeof fetchBorrowPage>> | null) {
   return (slug: string): LoopBorrowData => {
     const pool = borrow?.poolCatalog.find((entry) => entry.id === slug)
@@ -130,12 +107,7 @@ function borrowFigures(borrow: Awaited<ReturnType<typeof fetchBorrowPage>> | nul
   }
 }
 
-/**
- * One Loop market: a pool's band markets (`loop.market` each) for the debt token in the slug, read as one market, its
- * Borrow pool detail (pool and collateral sections, hero series), the debt asset's Borrow detail (borrow sections) and
- * the pool's collateral bands. Null when the slug names no Loop market (the route 404s); throws when Convex fails. The
- * detail's `id` is the canonical slug, so a band's slug can redirect to it.
- */
+/** Null when the slug names no Loop market (the route 404s); throws when Convex fails. */
 export async function fetchLoopMarketDetail(slug: string): Promise<LoopMarketDetail | null> {
   if (await isSandboxRequest()) {
     const { fetchSandboxLoopMarketDetail } = await import("@/app/lib/sandbox-mode/loop-detail-server")
@@ -160,7 +132,6 @@ export async function fetchLoopMarketDetail(slug: string): Promise<LoopMarketDet
       Promise.all(bandRows.map((row) => client.query(api.loop.market, { slug: row.slug }))),
       client.query(api.collateralMarkets.list, { chainId: named.chainId }).catch(() => []),
       getPoolDetailFromConvex(canonical.poolSlug).catch(() => null),
-      // The page covers every band of the pool, so its hero sums the bands' series (Loop TVL is their sum too).
       loadPoolBandsHeroHistory([canonical.poolSlug, ...bandRows.map((row) => row.slug).filter((slug) => slug !== canonical.poolSlug)]),
     ])
     const bandDocs = docs.filter((doc): doc is NonNullable<typeof doc> => doc != null)
@@ -204,11 +175,6 @@ export async function fetchLoopMarketDetail(slug: string): Promise<LoopMarketDet
   }
 }
 
-/**
- * FEATURED FIXTURE, Sandbox half: the Sepolia half is in `fetchLoopPage`.
- * Sandbox: each Featured card draws one of the Lend Featured cards' reference lines (in turn), ending at the card's
- * Net APY, over the last 24 hours, as the Lend Featured carousel did.
- */
 async function withSandboxFeaturedHistory(featured: LoopPageData["featured"]): Promise<LoopPageData["featured"]> {
   const { sandboxFeaturedReferenceSeries } = await import("@/app/lib/sandbox-mode/featured-reference-paths")
   const end = Math.floor(Date.now() / 1000)

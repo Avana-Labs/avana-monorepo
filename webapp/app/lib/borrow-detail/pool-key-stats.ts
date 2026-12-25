@@ -3,15 +3,9 @@ import { formatPct } from "./allocation"
 import type { QuickStat } from "./types"
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 
-/**
- * The Key Statistics grid of a Borrow pool page, in this order. services/convex `getBorrowPoolDetail.keyStats` serves
- * the figures over the pool's band markets (lib/poolKeyStats.ts); the price is the pair rate the page already shows.
- * Only the Borrow pool page reads these: the shared `quickStats` stay as they are for Loop and the other products.
- */
 export const POOL_KEY_STAT_IDS = ["price", "poolTvl", "feeApr24h", "totalPledged", "totalBorrowed", "capacityUsed"] as const
 export type PoolKeyStatId = (typeof POOL_KEY_STAT_IDS)[number]
 
-/** `getBorrowPoolDetail.keyStats`. */
 export type PoolKeyStatsSource = {
   poolTvlUsd: number | null
   feeApr24hPct: number | null
@@ -23,11 +17,7 @@ export type PoolKeyStatsSource = {
 
 const UNAVAILABLE = "—"
 
-/**
- * The market's governance borrow cap (services/convex `borrowCap`, shown as "Borrow capacity" among the risk
- * parameters): a ceiling on total borrows, not what the pledged collateral can borrow, so it can sit far above Total
- * Pledged. Key Statistics names it a cap and says so, instead of "Borrow capacity" next to a smaller Total Pledged.
- */
+/** The market's governance borrow cap (services/convex `borrowCap`, shown as "Borrow capacity" among the risk parameters): a ceiling on total borrows, not what the pledged collateral can borrow, so it can sit far above Total Pledged. */
 export const BORROW_CAP_STAT = {
   label: "Borrow cap",
   tooltip:
@@ -43,11 +33,6 @@ export const POOL_KEY_STAT_TOOLTIPS: Readonly<Record<Exclude<PoolKeyStatId, "pri
   capacityUsed: "Total Pledged as a share of the market's pledge capacity (its supply cap).",
 }
 
-/**
- * The one capacity figure on Borrow pages: pledged collateral over the deposit capacity (services/convex
- * lib/poolKeyStats.ts). The tables' ring is the market's utilization and the bands show their debt and borrow
- * room, each under its own name.
- */
 const CAPACITY_LABEL = "Pledge capacity used"
 
 const usdOrUnavailable = (value: number | null | undefined) =>
@@ -56,7 +41,6 @@ const usdOrUnavailable = (value: number | null | undefined) =>
 const pctOrUnavailable = (value: number | null | undefined) =>
   value != null && Number.isFinite(value) ? formatPct(value, 2) : UNAVAILABLE
 
-/** The six Key Statistics; each figure without a source is "—", an uncapped market's capacity "No cap". */
 export function buildPoolKeyStatistics(price: QuickStat | undefined, source: PoolKeyStatsSource | null | undefined): QuickStat[] {
   const capacity: QuickStat = source?.uncapped
     ? { id: "capacityUsed", label: CAPACITY_LABEL, value: "No cap", translateValue: true }
@@ -64,7 +48,6 @@ export function buildPoolKeyStatistics(price: QuickStat | undefined, source: Poo
       ? {
           id: "capacityUsed",
           label: CAPACITY_LABEL,
-          // A pledge far below a large cap is not "0.00%".
           value:
             source.capacityUsedPct > 0 && source.capacityUsedPct < 0.005
               ? "<0.01%"
@@ -86,10 +69,7 @@ export function buildPoolKeyStatistics(price: QuickStat | undefined, source: Poo
   )
 }
 
-/**
- * Key Statistics as the Borrow pool page shows them: without the price (Oracle Configuration shows it), Total Pledged
- * and Total Borrowed at the chart's latest values so the two never disagree, and the market's Borrow capacity last.
- */
+/** Key Statistics as the Borrow pool page shows them: without the price (Oracle Configuration shows it), Total Pledged and Total Borrowed at the chart's latest values so the two never disagree, and the market's Borrow capacity last. */
 export function poolPageKeyStatistics(
   stats: readonly QuickStat[],
   options: {
@@ -101,8 +81,6 @@ export function poolPageKeyStatistics(
   } = {},
 ): QuickStat[] {
   const finite = (value: number | null | undefined): value is number => value != null && Number.isFinite(value)
-  // The chart's last point only when it has one above zero: a series with no recorded debt yet ends at $0 while
-  // Convex's own figure has the live debt (Total Borrowed $0 with 49.98 GHO owed).
   const charted = (value: number | null | undefined): value is number => finite(value) && value > 0
   const shown = stats
     .filter((stat) => stat.id !== "price" && stat.id !== "borrowCapacity")

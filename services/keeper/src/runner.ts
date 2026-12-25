@@ -43,12 +43,10 @@ export interface Head {
   readonly timestamp: number;
 }
 
-/** What the runner needs of the CoW inventory the bots share (one wallet): one step per pass. */
 export interface InventoryStep {
   step(halted: boolean): Promise<InventoryEvent[]>;
 }
 
-/** What the runner needs of the supply sync (supplySync.ts). */
 export interface SupplySyncStep {
   noteLiquidated(liquidationModule: string, account: Address, marketId: bigint): void;
   noteSent(integrationId: number, account: Address, marketId: bigint): void;
@@ -90,9 +88,7 @@ export class Runner {
     private readonly stream: (() => Promise<StreamRead>) | null,
     private readonly heartbeat: (block: bigint) => void = () => {},
     private readonly log: (message: string, fields?: Record<string, unknown>) => void = () => {},
-    /** The CoW inventory sales; null when they are off. */
     private readonly inventory: InventoryStep | null = null,
-    /** The supply sync; null when it is off. */
     private readonly supplySync: SupplySyncStep | null = null,
   ) {}
 

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The detail-page cards, one reader each, keyed by page slug. The `borrow/*` and `lend/*` modules expose them as
-// queries under the names the app calls; `detailHydration` batches them per page.
+// The detail-page cards, one reader each, keyed by page slug. The `borrow/*` and `lend/*` modules expose them as queries under the names the app calls; `detailHydration` batches them per page.
 
 import type { QueryCtx } from "./_generated/server";
 import { aboutContractRows } from "./lib/aboutContracts.ts";
@@ -31,7 +30,6 @@ function pageKey(w: World, scope: PageScope, slug: string): { chainId: number; k
   return { chainId: row.chainId, key: marketKey(row as MarketDoc) };
 }
 
-/** How a changelog row names the event that made the change ("Risk configuration update"), from its raw kind. */
 const CHANGE_SOURCES: Readonly<Record<string, string>> = {
   "AaveSpoke.AddDynamicReserveConfig": "Risk configuration added",
   "AaveSpoke.UpdateDynamicReserveConfig": "Risk configuration update",
@@ -50,7 +48,6 @@ export function changeSourceLabel(kind: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** A pool's fee tier from its market's name ("univ4-USDC-GHO-100" → "0.01%"), null when the name carries none. */
 export function feeTierOfName(name: string): string | null {
   const pips = /-(\d{2,7})$/.exec(name.trim());
   return pips ? feeTierLabel(Number(pips[1])) : null;
@@ -69,16 +66,12 @@ export async function readChangelog(ctx: QueryCtx, w: World, scope: PageScope, s
   // Through explorerLinks, like every other link: a local chain's row (anvil's RPC URL) gets no link, not a 404.
   const explorer = explorerLinks(deployment?.explorerUrl);
   const market = scope === "pool" ? bySlug(w, scope, slug) as MarketDoc : null;
-  // A band's "Reserve status" rows come below, with the pair's other bands, each named by its band.
   const observations: { id: string; parameter: string; current: string; previous: string; at: number; txHash: string; source: string; order: number; track?: string; band?: string }[] = rows
     .filter((r) => !(market && r.parameter === "Reserve status"))
     .map((r) => ({
-      // A row recorded before 23 Dec names a Lend Spoke's add cap "Supply cap"; the pages say Deposit.
       id: String(r._id), parameter: r.parameter === "Supply cap" ? "Deposit cap" : r.parameter, current: r.current, previous: r.previous,
       at: r.at, txHash: r.txHash, source: r.source, order: r._creationTime,
     }));
-  // Older imports could see the config event before their first market snapshot. Recover the actual event
-  // values and timestamps from the retained logs, without using today's configuration as history.
   if (market) {
     const events = (address: string, kind: string) => ctx.db.query("ingestedLogs")
       .withIndex("by_contract_event", (q) => q.eq("chainId", page.chainId).eq("address", address).eq("kind", kind));
@@ -110,10 +103,7 @@ export async function readChangelog(ctx: QueryCtx, w: World, scope: PageScope, s
       const listing = await events(manager, "RiskModule.PoolListed").filter((q) => q.eq(q.field(field), market.marketId)).first();
       if (listing) add(listing, "Max LTV", Number(listing.args.ltvBps));
     }
-    // Freezes and unfreezes of every band of the pair's pools on the Spoke (the page covers them all), named by band ("Custom range": Active → Frozen). From the stored status
-    // changes and, for those imported before they were recorded, the retained `UpdateReserveConfig` logs. When the pair
-    // has bands in several pools (two fee tiers), each row names its pool's fee tier: two "Custom range: Active →
-    // Frozen" rows read the same.
+    // Freezes and unfreezes of every band of the pair's pools on the Spoke (the page covers them all), named by band ("Custom range": Active → Frozen).
     const bands = await pairBands(ctx, market);
     const severalPools = new Set(bands.map((b) => b.pool.toLowerCase())).size > 1;
     for (const band of bands) {
@@ -134,8 +124,7 @@ export async function readChangelog(ctx: QueryCtx, w: World, scope: PageScope, s
       let previous = "active";
       for (const s of statuses) {
         if (s.current === previous) continue;
-        // A pool relisted with a new band of the same kind: the older band is the previous one, so its freeze never
-        // reads as the band the page shows ("Custom range · 0.01% Active → Frozen" beside an active one).
+        // A pool relisted with a new band of the same kind: the older band is the previous one, so its freeze never reads as the band the page shows ("Custom range · 0.01% Active → Frozen" beside an active one).
         const replaced = bands.some((b) => b !== band && b.kind === band.kind && b.pool.toLowerCase() === band.pool.toLowerCase() && BigInt(b.marketId) > BigInt(band.marketId));
         const parameter = band.kind === "full-range" ? (replaced ? "Previous full range" : "Full range") : replaced ? "Previous custom range" : "Custom range";
         observations.push({ ...s, parameter, previous, source: "AaveSpoke.UpdateReserveConfig", track, ...(fee ? { band: fee } : {}) });
@@ -155,7 +144,6 @@ export async function readChangelog(ctx: QueryCtx, w: World, scope: PageScope, s
       previous,
       current: r.current,
       date: new Date(r.at).toISOString().slice(0, 10),
-      // The change's time (ms), so two changes of one day keep their order on the page.
       at: r.at,
       ...(r.band ? { band: r.band } : {}),
       source: changeSourceLabel(r.source),
@@ -170,7 +158,6 @@ export async function readContent(ctx: QueryCtx, w: World, scope: PageScope, slu
   const page = pageKey(w, scope, slug);
   const row = page ? contentOf(w, contentScope(scope), page.chainId, page.key) : null;
   if (!page) return null;
-  // The long text lives in `marketContentText`; a row not yet moved still carries it.
   const text = row
     ? await ctx.db.query("marketContentText").withIndex("by_key", (q) => q.eq("scope", contentScope(scope)).eq("chainId", page.chainId).eq("key", page.key)).unique()
     : null;
@@ -193,7 +180,6 @@ export async function readContent(ctx: QueryCtx, w: World, scope: PageScope, slu
   }
   return {
     description: description ?? "",
-    // The About card's full text when the listing gives one (the card folds it behind "read more").
     ...(c?.longText ? { longText: c.longText } : {}),
     stats: c?.stats ?? [],
     history: c?.history ?? [],
@@ -227,8 +213,6 @@ export function readRiskParameters(w: World, scope: PageScope, slug: string) {
   const m = row as MarketDoc;
   const head = headlineReserve(w.reserves.filter((r) => r.chainId === m.chainId), m.spoke);
   const asset = head ? w.assetsByKey.get(hubAssetKey(head)) : undefined;
-  // The draw caps of what the market can borrow, as its asset pages state each one: the room left, which falls as people
-  // borrow, stood under "Borrow cap · The most this market lets borrowers draw in total".
   const caps = w.reserves
     .filter((r) => r.chainId === m.chainId && r.spoke === m.spoke && r.borrowable)
     .map((r) => {
@@ -240,10 +224,6 @@ export function readRiskParameters(w: World, scope: PageScope, slug: string) {
   return poolRiskParameters(slug, m, asset?.drawnRateRay ?? null, borrowCapUsd);
 }
 
-/**
- * The risk card. A collateral market shows its own premium plus any risk text its listing published; a Lend or Borrow
- * asset page shows its listed risk text, and hides the card when the listing published none.
- */
 export function readRisk(w: World, scope: PageScope, slug: string) {
   const page = pageKey(w, scope, slug);
   const c = page ? contentOf(w, scope, page.chainId, page.key) : null;
@@ -256,7 +236,6 @@ export function readRisk(w: World, scope: PageScope, slug: string) {
   }
   if (scope === "asset") {
     const r = bySlug(w, "asset", slug) as SpokeReserveDoc | null;
-    // The Spoke's own markets, as its Risk Module's premium row reads them: one source for the card.
     const range = r ? spokePremiumRange(r, w.markets) : null;
     if (r && range) return debtRiskAssessment(range, c?.symbol ?? symbolOf(w, r.chainId, r.asset), c?.risk);
   }
@@ -267,10 +246,6 @@ export function readRisk(w: World, scope: PageScope, slug: string) {
   return contentRiskAssessment(c?.risk, `${c?.name ?? slug} risk`);
 }
 
-/**
- * `readRisk` with the pool's stored risk score (riskScores.ts): the score and level come from the job, and each
- * scored input is added to the card's metrics (`score:<id>`, its points in `points`).
- */
 export async function readRiskScored(ctx: QueryCtx, w: World, scope: PageScope, slug: string) {
   const card = readRisk(w, scope, slug);
   if (!card || scope !== "pool") return card;
@@ -282,7 +257,6 @@ export async function readRiskScored(ctx: QueryCtx, w: World, scope: PageScope, 
         .unique()
     : null;
   if (!m) return card;
-  // A score stored by an older model waits for the next hourly run: the page scores the market itself until then.
   const scored = stored?.model === RISK_MODEL ? stored : await marketScorer(ctx, w, Date.now())(m);
   const factors = scored.factors.filter((x) => x.value !== "—");
   const scoredLabels = new Set(factors.map((x) => x.label));
@@ -321,10 +295,8 @@ export async function readLiquidationRisk(ctx: QueryCtx, w: World, slug: string)
     .query("ingestedLogs")
     .withIndex("by_market", (q) => q.eq("marketKey", chainMarketKey(m)).gte("at", now - 2 * 86_400_000))
     .collect();
-  // Each event is valued at the price of its hour (rollups.ts), not today's price.
   const pricing = await liquidationPricing(ctx, w, m, now - 2 * 86_400_000);
   const window = (from: number, to: number): LiquidationWindow => liquidationTotals(logs as never, from, to, pricing);
-  // The market's stored sums, not every position (lib/riskTotals.ts).
   const { walletsAtRisk, collateralAtRiskUsd } = await marketRisk(ctx, m);
   const risk = { walletsAtRisk, collateralAtRiskUsd };
   const day = new Date(now).toISOString().slice(0, 10);
@@ -339,7 +311,6 @@ export async function readAddresses(ctx: QueryCtx, w: World, scope: PageScope, s
   return aboutContractRows(scope, slug, chainSlug(row.chainId), row, dep);
 }
 
-/** The page identity the detail builders fall back on (the app's per-product `getMarket`). */
 export function readSiloedMarket(w: World, scope: PageScope, slug: string) {
   const row = bySlug(w, scope, slug);
   if (!row) return null;

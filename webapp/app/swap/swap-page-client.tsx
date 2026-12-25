@@ -11,8 +11,6 @@ import { effectiveSlippageBps, useAppSettings } from "@/app/lib/settings/app-set
 import { DEFAULT_SELL_ASSET_ID, defaultSellAssetId } from "@/app/lib/swap-system/default-sell-asset"
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
 import { preloadedComponent } from "@/app/components/preloaded-component"
-// Review, pending and receipt are imported, not loaded on demand: a late chunk blanked the card between steps and
-// swallowed the first click on Swap.
 import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
 import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
 import { ActionSuccessStage } from "@/app/components/action-page/action-success-stage"
@@ -20,7 +18,6 @@ import { ActionSuccessStage } from "@/app/components/action-page/action-success-
 import { useCallback, useEffect, useMemo, useState, useRef } from "react"
 import { SwapAssetIcon } from "@/app/swap/swap-asset-icon"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
-// Static, like every other action page: a lazy stage showed the small loading card between steps (flicker).
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
 import { PercentChips, QuickPickIcons, fractionAmount } from "@/app/components/action-page/field-quick-chips"
 import { quickPickAssets } from "@/app/lib/swap-system/quick-picks"
@@ -83,9 +80,7 @@ type SwapPageClientProps = {
   initialFrom?: string
   initialTo?: string
   returnHref?: string
-  /** An amount to start the Sell field on (an Ask AI swap proposal). */
   initialAmount?: string
-  /** A detail page's Swap tab: the form inside the page's action panel, with no title, step header or second button. */
   embedded?: boolean
 }
 
@@ -97,11 +92,6 @@ function isSwappableAsset(assetId: string) {
   return SWAP_ASSETS.some((asset) => asset.id === assetId && asset.isSwapEnabled && !asset.isLpToken)
 }
 
-/**
- * The tokens the form starts on. A page that names what to buy (a market's Swap tab, `/swap?to=`) buys it, and sells
- * the token it names when that differs, else the default Sell token (`from: null`). A page that names only what to
- * sell buys USDC, or ETH for USDC. The Swap page on its own starts on ETH, like the homepage, with Buy empty.
- */
 function initialAssets(initialFrom?: string, initialTo?: string): { from: string | null; to: string } {
   if (initialTo) return { from: initialFrom && initialFrom !== initialTo ? initialFrom : null, to: initialTo }
   if (initialFrom) return { from: initialFrom, to: fallbackOutput(initialFrom) }
@@ -125,13 +115,11 @@ export function SwapPageClient({
   const networkGuard = useActionNetworkGuard()
   const canonicalPriceFor = useCanonicalPriceFor()
   const swappableAssets = SWAP_ASSETS.filter((asset) => asset.isSwapEnabled && !asset.isLpToken)
-  // No ETH on Sepolia, sell or buy (its WETH cannot be wrapped or unwrapped); Sandbox keeps ETH.
   const networkMode = useNetworkMode()
   const noEthSells = networkMode === "ethereum-sepolia"
   const sellableAssets = !noEthSells ? swappableAssets : swappableAssets.filter((asset) => !asset.isNative)
   const [initial] = useState(() => initialAssets(initialFrom, initialTo))
-  // The Sell token the user picked (or the page named). Until then Sell follows `defaultSellAssetId`, which never
-  // repeats the Buy token and settles on the wallet's tokens once its balances load.
+  // The Sell token the user picked (or the page named). Until then Sell follows `defaultSellAssetId`, which never repeats the Buy token and settles on the wallet's tokens once its balances load.
   const [pickedInputAssetId, setPickedInputAssetId] = useKeptDraft<string | null>(`swap:${initialFrom ?? ""}:${initialTo ?? ""}:sell`, initial.from)
   const [outputAssetId, setOutputAssetId] = useKeptDraft(`swap:${initialFrom ?? ""}:${initialTo ?? ""}:buy`, initial.to)
   const defaultInputAssetId = useMemo(
@@ -150,16 +138,12 @@ export function SwapPageClient({
   )
   const chosenInputAssetId = pickedInputAssetId ?? defaultInputAssetId
   const inputAssetId = noEthSells && SWAP_ASSETS.find((a) => a.id === chosenInputAssetId)?.isNative ? (outputAssetId === "usdc" ? "usdt" : "usdc") : chosenInputAssetId
-  // The field starts empty (its placeholder reads 0): only the user's typing or a Balance click fills it.
   const [amount, setAmount] = useKeptDraft(`swap:${initialFrom ?? ""}:${initialTo ?? ""}:amount`, () => (initialAmount && /^\d*\.?\d+$/.test(initialAmount) ? initialAmount : ""))
-  // Once the user acts on the form, the Sell token stays what they see, even if the wallet's balances move.
   const keepSellAsset = () => setPickedInputAssetId((current) => current ?? inputAssetId)
-  // Max slippage comes from Settings in the header only (no gear in the form): the value set there,
-  // or Auto. A change there quotes again, since it is part of the quote's key.
+  // Max slippage comes from Settings in the header only (no gear in the form): the value set there, or Auto.
   const appSettings = useAppSettings()
   const slippageBps = effectiveSlippageBps(appSettings)
   const autoSlippage = appSettings.slippageBps == null
-  /** The latest quote and the key of the request it answers (`swapQuoteKey`). */
   const [quoted, setQuoted] = useState<{ key: string; quote: SwapQuote } | null>(null)
   const [quoteState, setQuoteState] = useState<SwapQuoteState>("idle")
   // The failed quote's status ("unsupported", "expired", "error"), for the status line's reason.
@@ -168,12 +152,8 @@ export function SwapPageClient({
   const [isPending, setIsPending] = useState(false)
   const [successUi, setSuccessUi] = useState<ActionSuccessUi | null>(null)
   const [pickerSide, setPickerSide] = useState<"input" | "output" | null>(null)
-  // The side the picker last opened for, kept while it closes: unmounted with `pickerSide`, the sheet vanished at once
-  // instead of sliding down.
   const [shownSide, setShownSide] = useState<"input" | "output" | null>(null)
   if (pickerSide !== null && pickerSide !== shownSide) setShownSide(pickerSide)
-  // The click that picks a token closes the pop-up and could land on "Select token" under it, opening the picker
-  // again by itself (B1z4): the button ignores clicks just after the pop-up closes.
   const pickerClosedAt = useRef(0)
   const [acceptedPriceImpact, setAcceptedPriceImpact] = useState(false)
   const [outcome, setOutcome] = useState<{ tone: "success" | "error"; message: string } | null>(null)
@@ -192,7 +172,6 @@ export function SwapPageClient({
   // "Balance" is what the wallet holds (the figure Home shows); only Max keeps the ETH gas reserve back.
   const walletBalanceAmount = inputBalance?.amount ?? 0
   const gasCostLabel = useNetworkCostLabel("swap")
-  // What the swap sells: the typed amount, or in the Sandbox the exact balance when the field holds Max.
   const soldText =
     networkMode === "sandbox" && inputBalance
       ? sandboxSoldText(
@@ -213,8 +192,6 @@ export function SwapPageClient({
         : ({ valid: false, reason: "insufficient_balance", amount: null, maxAmount: 0 } as const),
     [inputBalance, outputAssetId, soldText],
   )
-  // The amount Buy is quoted for: the typed number as soon as there is one, even past the balance, so the output shows
-  // while the user types (the quote waits 250 ms for the typing to settle). Review still needs a valid amount.
   const quoteAmount = swapQuoteAmount(soldText)
   // The quote the inputs on screen ask for: a quote for another amount, pair or slippage is never shown or sent.
   const requestKey =
@@ -229,7 +206,6 @@ export function SwapPageClient({
         })
       : null
   const quote = quoted && quoted.key === requestKey ? quoted.quote : null
-  // CoW quotes carry no market price: the impact is the USD value out against the USD value in.
   const priceImpactPct = quote ? shownPriceImpactPct(quote, inputPriceUsd, outputPriceUsd) : 0
   const approvalRequired =
     validation.valid && inputAsset ? swap.requiresApproval(inputAsset.id, validation.amount) : false
@@ -275,8 +251,7 @@ export function SwapPageClient({
   useEffect(() => {
     setOutcome(null)
     setAcceptedPriceImpact(false)
-    // Max slippage can change in the header's Settings while the review is open: that drops the reviewed quote, so
-    // the form comes back and quotes again, and a minimum the user did not review is never signed.
+    // Max slippage can change in the header's Settings while the review is open: that drops the reviewed quote, so the form comes back and quotes again, and a minimum the user did not review is never signed.
     setStage((current) => (current === "error" || current === "review" ? "configure" : current))
   }, [amount, autoSlippage, inputAssetId, outputAssetId, slippageBps])
 
@@ -290,20 +265,16 @@ export function SwapPageClient({
       amountValue: amount,
       assetLabel: inputAsset.symbol,
       assetSymbol: inputAsset.symbol,
-      // Review's Sell notional is the gross input value. Fees and price impact are
-      // represented by the separate received/minimum-received quote values.
       amountUsd: validation.amount * inputPriceUsd,
       amountUsdLabel: exact(validation.amount * inputPriceUsd),
       rateLabel: t("Exchange rate"),
       rateValue: `1 ${inputAsset.symbol} = ${formatQuoteAmount(quote.exchangeRate)} ${outputAsset.symbol}`,
-      // No Buy row: the review shows the Buy field just above.
       marketLabel: "",
       marketValue: "",
       balanceLabel: t("Wallet balance"),
       balanceValue: `${formatAmount(walletBalanceAmount)} ${inputAsset.symbol}`,
       maxAmount,
-      // The review's key rows: Rate, Minimum received, Price impact, Provider and the fees; the
-      // market and the rest open under "Show more".
+      // The review's key rows: Rate, Minimum received, Price impact, Provider and the fees; the market and the rest open under "Show more".
       metrics: [
         {
           id: "minimum-received",
@@ -331,14 +302,11 @@ export function SwapPageClient({
         const stated = swapNetworkCostLabel(quote, inputPriceUsd, exact)
         return stated === "—" && gasCostLabel ? gasCostLabel : stated
       })(),
-      // High impact: the amber button names it and Review keeps the "I understand" tick; no red box (reasons on the button).
       risk: null,
       blockedReason: networkGuard.blockedReason,
       validationErrors: [],
       warnings: [],
-      // Keep the surfaced steps terse and standard — the same short vocabulary the
-      // other actions use — and drop the internal "refresh balances" step, which no
-      // other action exposes.
+      // Keep the surfaced steps terse and standard — the same short vocabulary the other actions use — and drop the internal "refresh balances" step, which no other action exposes.
       executionSteps: [
         ...(approvalRequired ? [{ id: "approve", label: `Approve ${inputAsset.symbol}` }] : []),
         { id: "sign", label: t("Confirm in wallet") },
@@ -363,7 +331,6 @@ export function SwapPageClient({
     walletBalanceAmount,
   ])
 
-  // The review's Buy side: what the quote gives, under what it sells, as Uniswap's "You're swapping".
   const reviewBuy =
     quote && outputAsset
       ? {
@@ -376,7 +343,6 @@ export function SwapPageClient({
 
   const submitSwap = useCallback(async () => {
     if (!quote || !previewUi || !validation.valid || !inputAsset || !outputAsset || isPending) return
-    // On another chain the same click asks the wallet to switch first; a rejected switch just stops, like a cancel.
     if (networkGuard.isWrongNetwork && !(await networkGuard.switchToTarget())) return
     if (priceImpactPct >= HIGH_PRICE_IMPACT_PCT && !acceptedPriceImpact) return
     setIsPending(true)
@@ -440,7 +406,6 @@ export function SwapPageClient({
         metrics: swapSuccessMetrics(previewUi.metrics, result.transaction, t),
         // One small swap receipt: Sold, Received and the hash; no second rows card or barcode.
         compactReceipt: true,
-        // A swap a Loop sent the user to ("Swap for AAVE") goes back to that loop.
         ...(actionOfHref(returnHref)?.product === "loop"
           ? { primaryCtaLabel: t("Back to loop"), primaryCtaHref: returnHref }
           : { primaryCtaLabel: t("View wallet"), primaryCtaHref: "/portfolio?tab=wallet" }),
@@ -452,14 +417,12 @@ export function SwapPageClient({
           rateLabel: t("Received"),
           rateValue: `${formatQuoteAmount(received)} ${outputAsset.symbol}`,
           marketValue: executionQuote.provider,
-          // Carry the real quote fee so the inline receipt matches the estimate
-          // and the permalink receipt instead of a hash-derived amount.
+          // Carry the real quote fee so the inline receipt matches the estimate and the permalink receipt instead of a hash-derived amount.
           platformFeeUsd: executionQuote.feeAmount * inputPriceUsd,
         },
       })
       setStage("success")
     } catch (error) {
-      // Every failure reads the same: the review again with the amounts kept, and the failure notice under its buttons.
       const message = error instanceof Error ? error.message : ""
       if (/user rejected|user denied|rejected the request|cancelled in wallet/i.test(message)) reportWalletCancelled(true)
       else reportActionFailure(error instanceof Error ? error.message : t("Swap failed."))
@@ -502,8 +465,7 @@ export function SwapPageClient({
   // A guest has no wallet: no balance line at all, never "Balance: 0" (empty-states spec, section 5).
   const guest = useTransactAccess() === "guest"
   const accessLabel = accessCta.label
-  // No quote for the amount: a transient failure ("Try again") or a pair no venue quotes.
-  // A guest's estimate needs both prices: without one Buy reads "Not available", never "0" for the amount typed.
+  // No quote for the amount: a transient failure ("Try again") or a pair no venue quotes. A guest's estimate needs both prices: without one Buy reads "Not available", never "0" for the amount typed.
   const unpricedForGuest =
     guest && Boolean(inputAssetId && outputAssetId) && Number(amount) > 0 && !(inputPriceUsd > 0 && outputPriceUsd > 0)
   const quoteFailed = quoteState === "error" || quoteState === "unsupported" || unpricedForGuest
@@ -524,14 +486,11 @@ export function SwapPageClient({
       ? `1 ${inputAsset.symbol} = ${formatQuoteAmount(steadyOutput / quoteAmount)} ${outputAsset.symbol}`
       : null
   // Never "Insufficient WBTC" while the balance is still being read: the button waits for it.
-  // A guest has no balance to fall short of: the line states the fee of the amount typed, as the wallet's would.
   const restriction =
     !guest &&
     swap.balancesLoaded && !validation.valid && inputAsset && validation.reason && validation.reason !== "invalid_amount"
       ? swapRestrictionLabel(validation.reason, inputAsset, t, formatAmount, NATIVE_GAS_RESERVE_ETH)
       : null
-  // The switch between Sell and Buy: the tokens trade places and what Buy showed becomes the Sell amount. Not
-  // with Buy empty, nor onto ETH on Sepolia (no ETH sells there).
   const canFlip = Boolean(inputAssetId && outputAssetId) && !(noEthSells && outputAsset?.isNative)
   const flipTokens = () => {
     if (!canFlip || !inputAssetId || !outputAssetId) return
@@ -541,7 +500,6 @@ export function SwapPageClient({
     setPickedInputAssetId(outputAssetId)
     setOutputAssetId(inputAssetId)
   }
-  // The form's only text is its main button (`swapButtonState`, shared with the home Swap card).
   const buttonState = swapButtonState({
     access: accessLabel ? { label: accessLabel, href: TRANSACT_ACCESS_HREF, onClick: accessCta.onClick } : null,
     wrongNetwork: null,
@@ -595,7 +553,6 @@ export function SwapPageClient({
       {stage === "review" && previewUi ? (
         <ActionReviewStage
           title={t("Review swap")}
-          // A detail page's Swap tab sits under the page's own title: no second heading inside its panel.
           hideHeader
           preview={previewUi}
           buy={reviewBuy}
@@ -630,8 +587,7 @@ export function SwapPageClient({
               fiatLabel={exact((Number(amount) || 0) * inputPriceUsd)}
               balanceLabel={guest ? undefined : formatAmount(walletBalanceAmount)}
               onBalanceClick={() => {
-                // Nothing to fill (an empty or ineligible balance, or ETH under its gas reserve): the field stays as
-                // it is instead of reading "0" with an error the user did not cause by typing.
+                // Nothing to fill (an empty or ineligible balance, or ETH under its gas reserve): the field stays as it is instead of reading "0" with an error the user did not cause by typing.
                 if (!(maxAmount > 0) || !inputBalance) return
                 keepSellAsset()
                 // The exact chain balance (less the ETH gas reserve, in base units), never a number rounded above it.
@@ -725,9 +681,7 @@ export function SwapPageClient({
           />
           {/* Below the button, so the quote landing never moves it (as on Uniswap): rate and network cost on one line. */}
           {restriction ? (
-            // An amount the button refuses ("Insufficient ETH") sends nothing, so it charges nothing: the resting $0.00
-            // fee, as a refused Earn or Borrow amount, never the refused amount's fee, before or after its quote lands
-            // ("Insufficient ETH · 1 ETH = 4.44 AAPL · Avana fee $15.25").
+            // An amount the button refuses ("Insufficient ETH") sends nothing, so it charges nothing: the resting $0.00 fee, as a refused Earn or Borrow amount, never the refused amount's fee, before or after its quote lands ("Insufficient ETH · 1 ETH = 4.44 AAPL · Avana fee $15.25").
             <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
               <ActionCostLine conversion={fallbackConversion} fee={exact(0)} cost={gasCostLabel} />
             </div>
@@ -850,7 +804,6 @@ function SwapAssetField({
           <button
             type="button"
             onClick={onBalanceClick}
-            // The padding is hit area only (28px): its own ellipsis would clip a `tap-area` box.
             className="-my-1 max-w-[12rem] shrink-0 truncate py-1 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
           >
             {t("Wallet balance")}: <span className="text-foreground">{showDollarAmounts ? balanceLabel : BALANCE_MASK}</span>

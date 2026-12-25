@@ -13,8 +13,6 @@ import { RollingNumber } from "@/app/components/motion/rolling-number"
 import { STAT_LABEL_CLASS, STAT_VALUE_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 
-// Every figure is over the rows of the table below (all its sections); the averages weigh each market by its
-// Total Deposits.
 const LEND_METRICS = [
   { key: "averageApy", label: "Avg APY" },
   { key: "avgUtilization", label: "Avg Utilization" },
@@ -26,7 +24,6 @@ export function LendHero({ markets }: { markets: ReadonlyArray<LendPageData["mar
   const { t } = useTranslation()
 
   const metrics = useMemo(() => aggregateLendHeroFromMarkets(markets), [markets])
-  // Rates are the markets', not the visitor's money: Hide balances leaves them showing, as the Loop and Borrow heroes do.
   const figure = (key: (typeof LEND_METRICS)[number]["key"]) => (
     <RollingNumber
       value={key === "averageApy" ? `${fixedDigits(metrics.weightedApy, 2)}%` : `${fixedDigits(metrics.weightedUtilization, 2)}%`}

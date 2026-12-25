@@ -19,17 +19,10 @@ type Props = {
   items: NewsItem[]
   title?: string
   plain?: boolean
-  /** Optional "View all" destination shown next to the heading (e.g. governance). */
   viewAllHref?: string
-  /** Fallback link for items without their own href (e.g. governance). */
   itemHrefFallback?: string
 }
 
-/**
- * A market's "news" feed — used here to surface risk parameter updates. Each row is
- * a headline + "source · date" with a thumbnail on the right, linking out to the
- * governance thread where the change was made.
- */
 export function NewsCard({ items, title = "Protocol Parameters", plain = false, viewAllHref, itemHrefFallback }: Props) {
   const { t } = useTranslation()
   return (

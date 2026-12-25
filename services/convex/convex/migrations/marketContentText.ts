@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// One-off: moves the long listing text (longText, stats, history, FAQs) of each `marketContent` row into
-// `marketContentText`, so the queries that read every content row stop reading it. Run once after the deploy:
-// `npx convex run migrations/marketContentText:move`, again until it answers `done: true`. Rows stored after the deploy
-// are already split (listing/store.ts).
 
 import { v } from "convex/values";
 import { internalMutation } from "../_generated/server";

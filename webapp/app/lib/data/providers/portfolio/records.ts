@@ -7,7 +7,6 @@ export type PortfolioActivityKind =
   | "borrow"
   | "repay"
   | "pledge"
-  // Sandbox "Get LP" (C44): the wallet's tokens turned into a pool's LP.
   | "addLiquidity"
   | "claim"
   | "stake"
@@ -22,9 +21,7 @@ export type PortfolioActivityKind =
   | "liquidation"
   | "loop"
   | "deleverage"
-  // Points spent on a fee discount (Rewards' Redeem): no tokens move.
   | "redeem"
-  // Test funds the onboarding grant sent the wallet (Sandbox's starter grant, the testnet faucet).
   | "grant"
 
 export type PortfolioActivityStatus = "confirmed" | "pending" | "failed"

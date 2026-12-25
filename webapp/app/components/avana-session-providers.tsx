@@ -11,12 +11,7 @@ import { FrontendFeeRulesSync } from "@/app/lib/fees/front-end-fee-sync"
 import { ReferralAttributionSync } from "@/app/lib/rewards/referral-attribution-sync"
 import { TokenPricesProvider } from "@/app/lib/prices/token-prices-context"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
-// Each mode's tree is its own chunk, server-rendered in the same pass as the page, so a page hydrates the same tree in
-// place once its chunk arrives; a switch loads the other mode's ahead (`use-switch-network-mode.ts`).
-// Sandbox: the Sandbox's sessions and engines (about 75 KiB gzip that a chain-mode page never ran).
-// React.lazy, not next/dynamic: a server-rendered dynamic() writes a preload for every file its manifest lists, and on
-// a Sandbox page that list held files the page never ran (`product-runtime-providers.tsx`). It renders on the server
-// and hydrates in place the same way; the layout starts its load as the page's code runs.
+// Each mode's tree is its own chunk, server-rendered in the same pass as the page, so a page hydrates the same tree in place once its chunk arrives; a switch loads the other mode's ahead (`use-switch-network-mode.ts`).
 const SandboxSessionProviders = lazy(() =>
   loadSandboxSessionProviders().then((mod) => ({ default: mod.SandboxSessionProviders })),
 )
@@ -28,14 +23,10 @@ const ChainSessionProviders = lazy(() =>
   loadChainSessionProviders().then((mod) => ({ default: mod.ChainSessionProviders })),
 )
 
-/**
- * Product-route session tree: Borrow, Lend and Swap state for the connected wallet (the guest id
- * when none), with markets from services/convex. No page waits for a sign-in.
- */
+/** Product-route session tree: Borrow, Lend and Swap state for the connected wallet (the guest id when none), with markets from services/convex. No page waits for a sign-in. */
 export function AvanaSessionProviders({ walletId, children }: { walletId?: string; children: ReactNode }) {
   const mode = useNetworkMode()
   if (mode === "sandbox") {
-    // Sandbox: the tab's simulated wallet and engine (no Convex deployment, wallet or chain reads).
     return (
       <SiweConvexProvider>
         <SandboxSessionProviders>{children}</SandboxSessionProviders>

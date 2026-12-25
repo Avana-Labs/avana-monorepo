@@ -9,7 +9,6 @@
 
 import type { QueryCtx } from "../_generated/server";
 
-/** A stored account's wallet for `proxy` on the chain, else null. */
 export async function storedWalletOfProxy(ctx: QueryCtx, chainId: number, proxy: string): Promise<string | null> {
   const account = await ctx.db.query("accounts").withIndex("by_proxy", (q) => q.eq("chainId", chainId).eq("proxy", proxy.toLowerCase())).first();
   return account?.wallet ?? null;
@@ -30,11 +29,6 @@ export async function txWalletOfProxy(ctx: QueryCtx, chainId: number, txHash: st
   return named.size === 1 ? [...named][0]! : null;
 }
 
-/**
- * Display wallets of top-holder addresses on a CDP Spoke's reserves: an address that is a known wallet (it owns a stored
- * account) stays; a proxy maps to its stored account's wallet, else to the wallet of its first share-moving transaction.
- * An address none of these name stays as it is.
- */
 export async function holderWallets(
   ctx: QueryCtx,
   chainId: number,

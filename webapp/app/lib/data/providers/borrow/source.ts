@@ -15,7 +15,6 @@ export type BorrowPageSource = {
   getBorrowPageData(context?: DataSourceRequestContext): Promise<DataSourceResponse<BorrowPageData>>
 }
 
-/** The guest wallet the public list is read for (`createMarketPageSource`'s default). */
 const WALLET_ID = "guest-wallet"
 
 const source = createMarketPageSource({
@@ -31,10 +30,7 @@ export const liveBorrowPageSource: BorrowPageSource = {
   getBorrowPageData: (context) => source.getPageData(context),
 }
 
-/**
- * The Borrow list read through `client`, a reader with its network mode resolved, for a cross-request cache (P7): no
- * cookie is read inside, and a failed read throws rather than being cached as an empty list.
- */
+/** The Borrow list read through `client`, a reader with its network mode resolved, for a cross-request cache (P7): no cookie is read inside, and a failed read throws rather than being cached as an empty list. */
 export function borrowPageSourceFor(client: PublicReadClient): BorrowPageSource {
   return {
     adapter: source.adapter,

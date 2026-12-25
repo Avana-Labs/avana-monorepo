@@ -4,19 +4,10 @@ import { useEffect } from "react"
 import { captureException } from "@/app/lib/monitoring/sentry-client"
 import { diatypeFontFaceCss } from "@/app/lib/fonts/diatype"
 
-/**
- * Global error boundary — the last line of defence. It replaces the root layout
- * when the layout itself throws, so it must render its own <html>/<body> and
- * cannot rely on providers or fonts from RootLayout. Kept intentionally minimal
- * and self-contained (inline styles + local @font-face) so it renders even when
- * everything else has.
- */
+/** Global error boundary — the last line of defence. It replaces the root layout when the layout itself throws, so it must render its own <html>/<body> and cannot rely on providers or fonts from RootLayout. */
 
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
-    // Always surface the error — production included — so incidents aren't invisible. In a
-    // production build Next strips the message from the client error object but preserves
-    // `error.digest`, which correlates to the server-side log entry (Vercel / Convex).
     void captureException(error)
     console.error("[global-error]", error, error.digest ? `digest=${error.digest}` : "")
   }, [error])

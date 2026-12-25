@@ -19,7 +19,6 @@ export function baselineFailures(report, exceptions = [], now = Date.now()) {
     .filter((entry) => {
       if (!["high", "critical"].includes(entry.severity)) return false
       const advisories = entry.via.filter((item) => typeof item === "object")
-      // An inherited advisory cannot be waived indirectly through a package name.
       return (
         !advisories.length ||
         advisories.some((advisory) => !exceptions.some((e) => e.package === entry.name && e.advisory === advisory.url))

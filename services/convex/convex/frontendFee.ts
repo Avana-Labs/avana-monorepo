@@ -1,11 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The frontend fee and the total shown before signing: the fee rate and rules from `feeConfig` (10 bps on every app
-// action by default, never above MAX_FEE_BPS), the gas of the simulated batch at the chain's current gas price, and
-// the fee token's Lend Spoke price. A member's rate is lower by `tenureDiscountBps` (1, 2 or 3 bps after 30, 90 or 180
-// days; wallet/membership.ts). The app adds the fee transfer to the action's batch with the amount `quote`
-// returns (lib/fees.ts computes both), sent to the ParameterStore's `feeRecipient` that the app reads on chain; Convex
-// holds no recipient.
+// The frontend fee and the total shown before signing: the fee rate and rules from `feeConfig` (10 bps on every app action by default, never above MAX_FEE_BPS), the gas of the simulated batch at the chain's current gas price, and the fee token's Lend Spoke price.
 
 import { v } from "convex/values";
 import { internalMutation, query, type QueryCtx } from "./_generated/server";
@@ -38,7 +33,6 @@ async function rules(ctx: QueryCtx): Promise<FeeRules> {
 
 export const getConfig = query({ args: {}, handler: async (ctx) => ({ ...(await rules(ctx)), maxBps: MAX_FEE_BPS }) });
 
-/** The fee token's Lend Spoke price: the action token, or for pledge and withdraw collateral the debt stablecoin. */
 async function priceOf(ctx: QueryCtx, chainId: number, token: string): Promise<{ decimals: number; priceUsd8: bigint } | null> {
   const asset = await ctx.db.query("hubAssets").withIndex("by_chain_underlying", (q) => q.eq("chainId", chainId).eq("underlying", token)).first();
   return asset ? { decimals: asset.decimals, priceUsd8: BigInt(asset.priceUsd8) } : null;
@@ -48,7 +42,6 @@ export const quote = query({
   args: {
     chainId: v.number(),
     action,
-    /** The token the fee is paid in: the action token, or for pledge and withdraw collateral the market's debt stablecoin. */
     token: v.string(),
     /** Action amount in base units, decimal string; every action except pledge and withdraw collateral. An LP fee claim is quoted once per claimed token, each with its own `token` and `amount`. */
     amount: v.optional(v.string()),

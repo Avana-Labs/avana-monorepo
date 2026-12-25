@@ -1,6 +1,5 @@
 export type LendRiskTier = "low" | "medium" | "high"
 
-/** Market grouping for display + the Convex `category` column. Tokenized equities are "stock". */
 export type LendMarketCategory = "stable" | "crypto" | "stock"
 
 export type LendMarketStatus = "active" | "capped" | "paused"
@@ -15,22 +14,18 @@ export type LendAsset = {
 export type LendMarket = {
   marketId: string
   chainId: number
-  /** The Hub this asset is supplied to (address), and its label: the Hubs filter lists these. */
   hubId?: string
   hubLabel?: string
   rank: number
   asset: LendAsset
-  /** The asset's USD price; NaN when the price snapshot has none (USD values derived from it then read "—"). */
   assetPriceUsd: number
   supplyApy: number
-  /** What borrowers' collateral risk premiums add to `supplyApy` (0..1), where the snapshot states it (the Sandbox). */
   riskPremiumApy?: number
   rewardsApy: number
   totalApy: number
   totalSupplied: number
   totalBorrowed: number
   availableLiquidity: number
-  /** Supply, borrows and available liquidity in USD as services/convex reports them, priced or not. */
   totalSuppliedUsd?: number
   totalBorrowedUsd?: number
   availableLiquidityUsd?: number
@@ -41,12 +36,10 @@ export type LendMarket = {
   supplyCap?: number
   status: LendMarketStatus
   riskTier: LendRiskTier
-  /** Display/seed grouping (stable / crypto / stock). Optional so legacy constructors stay valid. */
   category?: LendMarketCategory
   liquidityIndex: number
   lastAccrualTimestamp: number
   priceUpdatedAt: number
-  /** Its rate or utilization is the test network's stand-in (lib/market-fixtures). */
   fixture?: boolean
 }
 

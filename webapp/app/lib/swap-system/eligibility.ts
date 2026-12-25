@@ -46,11 +46,7 @@ export function getSwapEligibility(balance: UserAssetBalance, context: SwapConte
   return { eligible: true, availableAmount: balance.amount }
 }
 
-/**
- * The most a swap can sell, as exact decimal text: the balance, less the gas reserve on the native token (subtracted
- * in base units). A row read from the chain gives its exact text, so an 18-decimal balance never reads above what the
- * wallet holds. "0" when the balance cannot be sold. Max fills from this text.
- */
+/** The most a swap can sell, as exact decimal text: the balance, less the gas reserve on the native token (subtracted in base units). */
 export function getMaxSwapInputText(balance: UserAssetBalance, context: SwapContext): string {
   const eligibility = getSwapEligibility(balance, context)
   const asset = getSwapAsset(balance.assetId)
@@ -62,10 +58,7 @@ export function getMaxSwapInputText(balance: UserAssetBalance, context: SwapCont
   return left > 0n ? formatUnits(left, asset.decimals) : "0"
 }
 
-/**
- * The amount a Sandbox swap sells for the Sell field's text. Max fills the field at the token's shown decimals, cut
- * down, so 23,543.4999 GHO sold 23,543.49 and left a dust balance of 0.01: a field that holds Max sells the whole of it.
- */
+/** Max fills the field at the token's shown decimals, cut down, so 23,543.4999 GHO sold 23,543.49 and left a dust balance of 0.01: a field that holds Max sells the whole of it. */
 export function sandboxSoldText(amountText: string, balance: UserAssetBalance, context: SwapContext, decimals: number): string {
   const maxText = getMaxSwapInputText(balance, context)
   return Number(maxText) > 0 && amountText.trim() === maxFillAmount(maxText, decimals) ? maxText : amountText
@@ -80,10 +73,7 @@ export function getMaxSwapInputAmount(balance: UserAssetBalance, context: SwapCo
   return Number(getMaxSwapInputText(balance, context))
 }
 
-/**
- * The amount to quote: the typed Sell amount as soon as it is a positive number, whatever the wallet holds, so Buy
- * shows the swap's output while the user types; null otherwise. The swap itself still waits for a valid amount.
- */
+/** The amount to quote: the typed Sell amount as soon as it is a positive number, whatever the wallet holds, so Buy shows the swap's output while the user types; null otherwise. */
 export function swapQuoteAmount(amountText: string): number | null {
   const trimmed = amountText.trim()
   if (!/^(?:\d+|\d*\.\d+)$/.test(trimmed)) return null
@@ -119,8 +109,7 @@ export function validateSwapInputAmount({
   if (asset && parsed > asset.maximumSwapAmount) {
     return { valid: false, amount: parsed, maxAmount, reason: "above_maximum" }
   }
-  // More than the wallet holds is a balance problem; only an amount inside the balance that eats the gas reserve asks
-  // to keep ETH for network fees.
+  // More than the wallet holds is a balance problem; only an amount inside the balance that eats the gas reserve asks to keep ETH for network fees.
   if (parsed > eligibility.availableAmount) {
     return { valid: false, amount: parsed, maxAmount, reason: "insufficient_balance" }
   }

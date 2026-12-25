@@ -60,8 +60,6 @@ import { plainFigure } from "@/app/lib/currency/locale-digits"
 
 type LoopRow = LoopPageData["rows"][number]
 type LoopSortKey = "protocol" | "asset" | "leverage" | "apy" | "swapFeeApr" | "collateralFactor" | "capacityFilled"
-/** The one figure a phone row shows, picked in the column header's menu. Loop has no size
- * column, so it starts on Net APY. */
 type LoopPhoneFigure = "apy" | "leverage" | "utilization"
 
 const isLoopCategory = (value: string): value is LoopCategory =>
@@ -69,7 +67,6 @@ const isLoopCategory = (value: string): value is LoopCategory =>
 
 type Translate = (key: string) => string
 
-/** Literal keys, so the locale tests cover every tab and category label. */
 function loopCategoryLabel(t: Translate, category: LoopCategory) {
   switch (category) {
     case "stable":
@@ -97,32 +94,21 @@ function searchTextOf(row: LoopRow) {
   return [row.protocol, row.asset, row.assetName, row.token0Symbol, row.token1Symbol].join(" ").toLowerCase()
 }
 
-/** The Markets facet of the Loop filter row: the three Loop categories, as the table groups them. */
 export const LOOP_CATEGORY_OPTIONS: ReadonlyArray<FilterOption<LoopCategory>> = LOOP_CATEGORIES.map((category) => ({
   id: category.id,
   label: category.title,
 }))
 
-/** A Loop row's facets: its chain, its category (the Markets facet) and the pool's legs and debt token. */
 export function loopRowFilterItem(row: LoopRow): FilterableItem {
   return { ...loopFilterItem(row), markets: row.category ? [row.category] : [] }
 }
 
-/**
- * The Loop table's columns. From lg the same even gaps as the market lists (`evenGapColWidths`): the # and
- * the Loop button keep fixed widths, each figure column takes its widest content plus one equal share of the room, and
- * Collateral takes the rest, its pair name on one line. The widths are known before the rows are, so nothing moves when
- * a number arrives. Phones keep the #, Collateral and one figure their header's menu picks, as the Lend and
- * Borrow tables do. Literal class names so Tailwind can see them.
- */
-/** The # column: 28px on a phone, 48px from sm. */
+/** The Loop table's columns. */
 const LOOP_INDEX_COL = "w-7 sm:w-12"
 const LOOP_INDEX_PAD = "pl-1 pr-0 sm:pl-4 sm:pr-2"
-/** A figure column's even width from lg and from xl (`loopColumnVars`). */
 const LOOP_EVEN_COL = "lg:w-[var(--loop-col-lg)] xl:w-[var(--loop-col-xl)]"
 
 export const LOOP_COLUMN_CLASS = {
-  // Utilization's column shows from md, with its cells: hidden until xl, its ring sat under the Loop button at 1024.
   collateral: "sm:w-[34%] md:w-[30%] lg:w-auto",
   deposit: `hidden lg:table-column ${LOOP_EVEN_COL}`,
   debt: `hidden sm:table-column sm:w-[148px] ${LOOP_EVEN_COL}`,
@@ -134,10 +120,8 @@ export const LOOP_COLUMN_CLASS = {
 
 type LoopFigure = "deposit" | "debt" | "leverage" | "netApy" | "utilization"
 
-/** Each column's widest content, its padding included: "wstETH / USDC" beside its icons, "Tether USD", "Utilization". */
 const LOOP_CONTENT_PX = { index: 48, collateral: 195, deposit: 95, debt: 174, leverage: 77, netApy: 84, utilization: 96, action: 150 }
 
-/** The figure columns' even widths, at the narrowest lg row and the 1120px row; a guest's table has no Your deposit. */
 export function loopColumnVars(connected: boolean): Record<LoopFigure, CSSProperties> {
   const figures: LoopFigure[] = ["deposit", "debt", "leverage", "netApy", "utilization"]
   const shown = connected ? figures : figures.slice(1)
@@ -158,7 +142,6 @@ export function loopColumnVars(connected: boolean): Record<LoopFigure, CSSProper
 }
 const LOOP_COLUMN_VARS = { connected: loopColumnVars(true), guest: loopColumnVars(false) }
 
-/** A Loop market's id from its page link ("/loop/markets/usdc-gho--gho" opens "usdc-gho--gho"). */
 export function loopMarketIdOf(href: string): string {
   const slug = href.slice(href.lastIndexOf("/") + 1)
   try {
@@ -171,10 +154,8 @@ export function loopMarketIdOf(href: string): string {
 /** A row's height, and where the first row starts down the page (figures, Featured cards, filters and column names above it), from md and on a phone (px). */
 const LOOP_ROW_PX = 66
 const LOOP_ROWS_START_PX = { desktop: 622, phone: 692 }
-/** How many rows reach the bottom of the window; a row short is caught before the frame is painted (`useFirstPaintParts`). */
 const loopRowsOnFirstScreen = () =>
   Math.max(1, Math.ceil((window.innerHeight - LOOP_ROWS_START_PX[window.innerWidth < 768 ? "phone" : "desktop"]) / LOOP_ROW_PX))
-/** How many more rows each idle moment draws after the first screen's. */
 const LOOP_ROWS_STEP = 6
 
 type ExploreLoopsMarketsTableProps = {
@@ -182,14 +163,9 @@ type ExploreLoopsMarketsTableProps = {
   pageSize: LoopPageData["pageSize"]
 }
 
-/**
- * The Loop markets: one table under the filter row every market list shares (chains, the Loop categories as Markets,
- * assets, search). Each row links to the market's page, where the user loops.
- */
 export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarketsTableProps) {
   const { t } = useTranslation()
   const searchParams = useSearchParams()
-  // Deep links can preselect a category via ?category=.
   const categoryParam = searchParams?.get("category") ?? ""
   const [filters, setFilters] = React.useState<MarketFilterState>(() =>
     isLoopCategory(categoryParam) ? { ...EMPTY_MARKET_FILTERS, markets: [categoryParam] } : EMPTY_MARKET_FILTERS,
@@ -198,7 +174,6 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
     if (isLoopCategory(categoryParam)) setFilters({ ...EMPTY_MARKET_FILTERS, markets: [categoryParam] })
   }, [categoryParam])
   const [search, setSearch] = React.useState("")
-  // Your deposit shows only to a connected wallet: a guest browsing the loops sees no empty column.
   const connected = useWalletConnected()
   const columnVars = connected ? LOOP_COLUMN_VARS.connected : LOOP_COLUMN_VARS.guest
   const [sortKey, setSortKey] = React.useState<LoopSortKey>("apy")
@@ -238,7 +213,6 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
         case "asset":
           return a.asset.localeCompare(b.asset) * direction
         case "leverage":
-          // The figure, not its text: a localized "2,61×" parsed as 2.
           return ((a.leverage ?? numeric(a.partnerRewards)) - (b.leverage ?? numeric(b.partnerRewards))) * direction
         case "swapFeeApr":
           return (numeric(a.swapFeeApr) - numeric(b.swapFeeApr)) * direction
@@ -259,7 +233,6 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
     resetKey: `${JSON.stringify(filters)}|${query}|${sortKey}|${sortDirection}`,
   })
   const visibleRows = React.useMemo(() => sortedRows.slice(0, visibleCount), [sortedRows, visibleCount])
-  // A click's first frame draws the rows its screen shows; the rest follow, in the room held for them.
   const rowIds = React.useMemo(() => visibleRows.map((row) => row.href), [visibleRows])
   const drawing = useFirstPaintParts(rowIds, {
     server: rowIds.length,
@@ -267,7 +240,6 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
     step: LOOP_ROWS_STEP,
     estimate: () => LOOP_ROW_PX,
   })
-  // Only the cells this window shows are drawn (all of them in the server's HTML, where CSS picks).
   const tier = useWindowTier()
   const bodyRows: React.ReactNode[] = []
   for (let index = 0; index < visibleRows.length; index += 1) {
@@ -286,7 +258,6 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
       )
       continue
     }
-    // One empty row for every row up to the next one drawn, as tall as they are together.
     let end = index + 1
     while (end < visibleRows.length && !drawing.drawn(end)) end += 1
     bodyRows.push(
@@ -341,7 +312,6 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
       {/* The same room under the filters as Borrow's first Spoke table (88px from the search), not jammed under them. */}
       <div className="mt-20 min-h-[60svh] max-md:mt-5">
         {rows.length === 0 ? (
-          // Nothing listed on this network (a deployment without Loop pools yet), not a filter that hid every row.
           <div className="flex flex-col items-center gap-3 py-16 text-[14px] text-muted-foreground">
             {t("No liquidity pools are listed yet.")}
           </div>
@@ -458,7 +428,6 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
   )
 }
 
-/** One market: every cell links to its page, so the whole row is the link. */
 const LoopTableRow = React.memo(function LoopTableRow({
   row,
   index,
@@ -471,9 +440,7 @@ const LoopTableRow = React.memo(function LoopTableRow({
   index: number
   phoneFigure: LoopPhoneFigure
   connected: boolean
-  /** The window's width tier: the row draws the cells shown there, every cell while it is null. */
   tier: WindowTier | null
-  /** The row's own element, for the table to know which rows are on screen. */
   rowRef?: (element: Element | null) => void
 }) {
   const { t } = useTranslation()
@@ -483,14 +450,10 @@ const LoopTableRow = React.memo(function LoopTableRow({
     row.collateralFactor != null ? `${formatLtvPct(row.collateralFactor * 100)} ${t("Max LTV")}` : null
   const morph = useMorphSource({
     href: row.href,
-    // The detail hero's own title, so the hero-first loading state already shows the final text.
     title: translateLoopMarketTitle(t, row.protocol, row.asset),
     icons: [morphIcon(row.token0Symbol), morphIcon(row.token1Symbol)],
-    // The hero's chips as MarketHero derives them (every Loop pool is a Uniswap v4 pool with the LoopHook) and
-    // its figure as a number, for the detail page's loading shell on a first visit.
     ...(row.tvlUsd !== undefined ? { figureUsd: row.tvlUsd } : {}),
     identity: {
-      // The page's row is the network and the address only; venue and fee tier are in About.
       chainLabel: row.chainId ? (chainName(row.chainId) ?? "—") : "—",
     },
   })
@@ -510,14 +473,10 @@ const LoopTableRow = React.memo(function LoopTableRow({
   const negative = isNegativeLoopApy(row.apy)
   const positionItems = useLoopPositionItems(row)
   return (
-    // The hover band every market table draws (Borrow's, Earn's): on the cells, inset from the row's edges; a full-row
-    // muted fill made Loop's hover taller than the rest.
     <tr ref={rowRef} className="group cursor-pointer transition-colors">
     <td className={cn("p-0", TABLE_CELL_INDEX, TABLE_ROW_HOVER_BG)}>{cell(index + 1, LOOP_INDEX_PAD)}</td>
     <td className={cn("p-0", TABLE_ROW_HOVER_BG)}>
       {cell(
-        // The shared asset cell (this table's sizes are every table's): the overlapped 32px pair, the protocol over the
-        // collateral factor.
         <AssetCell
           icon={
             <AssetPairIcons
@@ -566,8 +525,6 @@ const LoopTableRow = React.memo(function LoopTableRow({
     {shownFrom(tier, "sm") ? (
     <td className={cn("hidden p-0 sm:table-cell", TABLE_ROW_HOVER_BG)}>
       {cell(
-        // The token's name, and under it the ticker flipping to the live price on hover, as on the Earn table (name big, ticker small). A long name is cut on its one line, inside the column: "Wrapped stETH" and its
-        // "wstETH" / price line ran 11-14px past it at 1024 and 768.
         <AssetCell
           className="w-full overflow-hidden"
           icon={<TokenIcon symbol={row.asset} size="md" eager={index < 4} />}
@@ -643,7 +600,6 @@ const LoopTableRow = React.memo(function LoopTableRow({
   )
 })
 
-/** Deleverage and Close, as the phone's Manage sheet: on the wallet's loop in this market when it has one. */
 function useLoopPositionItems(row: LoopRow): RowMoreItem[] {
   const { t } = useTranslation()
   const positions = useLoopSessionContextOptional()?.positions
@@ -657,11 +613,6 @@ function useLoopPositionItems(row: LoopRow): RowMoreItem[] {
   ]
 }
 
-/**
- * The wallet's LP in this pool (Your deposit), from the Loop session's positions (Sandbox's engine or the chain read
- * the session already makes): its USD value, with a muted "Not pledged" line when it is still in the wallet. A dash
- * with none or no wallet; a skeleton while the positions load. `phone`: one muted line under the pair, only when held.
- */
 function LoopDepositCell({
   poolSlug,
   phone = false,
@@ -669,12 +620,10 @@ function LoopDepositCell({
 }: {
   poolSlug?: string
   phone?: boolean
-  /** The phone sub-line's debt token: "Borrowable · USDT", or "USDT · $1.2K" with an LP in the pool. */
   debtSymbol?: string
 }) {
   const { t } = useTranslation()
   const { compact: compactUsd } = useCurrency()
-  // Hide balances (Settings) masks the wallet's own LP here as everywhere else (Sandbox check 52).
   const showDollarAmounts = useShowDollarAmounts()
   const compact = (value: number) => (showDollarAmounts ? compactUsd(value) : "••••")
   const session = useLoopSessionContextOptional()
@@ -693,7 +642,6 @@ function LoopDepositCell({
       </span>
     )
   }
-  // One line, as the figure is, so it lands where the placeholder stood.
   if (loading) return <Skeleton className="h-3.5 w-16" aria-hidden />
   if (usd <= 0) return <span className="text-muted-foreground">—</span>
   return (

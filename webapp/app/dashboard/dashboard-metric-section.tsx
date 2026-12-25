@@ -19,7 +19,6 @@ type MetricItem = {
   label: string
   value: ReactNode
   description: string
-  /** Colors the value emerald ("up") or rose ("down") — e.g. interest earned vs owed. */
   tone?: "up" | "down"
 }
 
@@ -73,7 +72,6 @@ function MetricGrid({ metrics, labelOnTop = false }: { metrics: MetricItem[]; la
   )
 }
 
-/** Wallet-level Borrow Balance, aggregated across every Borrow position on the wallet. */
 export function DashboardCreditOverviewSection({
   title,
   metrics,
@@ -158,10 +156,6 @@ export function DashboardCreditOverviewSection({
   )
 }
 
-/**
- * Wallet-level Lend Balance across every active Lend position. Rewards stay on the
- * Claim path / assets table, not these cards.
- */
 export function DashboardLendPerformanceSection({
   title,
   metrics,
@@ -256,7 +250,6 @@ function formatLeverage(value: number) {
   return formatMultiple(value)
 }
 
-/** Wallet-level Loop Balance, aggregated across every loop on the wallet. */
 export function DashboardLoopBalanceSection({
   title,
   metrics,

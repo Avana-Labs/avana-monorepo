@@ -5,14 +5,7 @@ import { useEffect } from "react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { captureException } from "@/app/lib/monitoring/sentry-client"
 
-/**
- * Branded recovery UI shared by route-level error boundaries. Rendered when a
- * segment throws during render; `onRetry` re-attempts the segment and the link
- * offers a safe way back. Auth-shaped errors get a wallet-reconnect message.
- *
- * A real bug (not an auth refresh) is reported to Better Stack where error reporting is on
- * (Vercel deployments).
- */
+/** Branded recovery UI shared by route-level error boundaries. Rendered when a segment throws during render; `onRetry` re-attempts the segment and the link offers a safe way back. */
 export function RouteErrorFallback({
   onRetry,
   homeHref = "/portfolio",

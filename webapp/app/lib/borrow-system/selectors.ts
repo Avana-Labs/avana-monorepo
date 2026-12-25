@@ -16,31 +16,17 @@ function fixedToNumber(value: bigint, decimals: number) {
   return Number.parseFloat(formatFixed(value, decimals))
 }
 
-/**
- * A Borrow section's title: its Spoke's listing name as an LP group ("Uniswap v3 Stable" → "Uniswap v3 Stable LPs").
- * Not the market's own venue label, which carries one pool's fee tier ("Uniswap v3 · 0.05 %").
- */
 export function spokeSectionLabel(spokeName: string | undefined): string {
   const name = spokeName?.trim() ?? ""
   if (!name) return ""
   return /\bLPs?$/i.test(name) ? name : `${name} LPs`
 }
 
-/**
- * Single source of truth for a borrowable asset's displayed/paid borrow APR:
- * the base borrow rate PLUS the risk premium. The borrow list, the dashboard debt
- * rows, and the action page all resolve the headline rate through this one helper so
- * they can never drift to base-only on one surface and base+premium on another.
- */
+/** The borrow list, the dashboard debt rows, and the action page all resolve the headline rate through this one helper so they can never drift to base-only on one surface and base+premium on another. */
 export function resolveBorrowAprPct(baseBorrowAprWad: bigint, riskPremiumWad: bigint): number {
   return fixedToNumber(baseBorrowAprWad + riskPremiumWad, 18) * 100
 }
 
-/**
- * The borrow APR a market's borrowers pay on chain: the base rate × (1 + the market's collateral risk). Each market has
- * one collateral reserve, so Aave V4's risk premium of every account in it is that reserve's `collateralRisk`
- * (the Spoke's risk premium), before and after any borrow.
- */
 export function marketBorrowAprPct(baseBorrowAprWad: bigint, premiumBps: number): number {
   return fixedToNumber(baseBorrowAprWad, 18) * 100 * (1 + premiumBps / 10_000)
 }
@@ -64,9 +50,7 @@ function visualToUi(visual: BorrowSystemState["markets"][string]["display"]["vis
   return {
     symbol: visual.symbol,
     shortLabel: visual.shortLabel,
-    // Convex may retain an old `.svg` URL after the bundled catalog moved to
-    // PNG. Resolve by symbol at the rendering boundary so stale seed metadata
-    // cannot turn every Borrow row into a 404 request. A symbol with no icon draws its initials.
+    // Convex may retain an old `.svg` URL after the bundled catalog moved to PNG. Resolve by symbol at the rendering boundary so stale seed metadata cannot turn every Borrow row into a 404 request.
     iconUrl: localAssetIconOrUndefined(visual.symbol),
     bgClass: visual.bgClassName,
     textClass: visual.textClassName,
@@ -81,10 +65,7 @@ const FALLBACK_VISUAL: BorrowAssetVisual = {
   textClass: "text-muted-foreground",
 }
 
-// Market rows are rendered as a two-token pair (visuals[0]/visuals[1]). A market
-// that arrives with fewer than two visuals (single-token or malformed data from
-// hydration) would otherwise crash the entire client-rendered workspace on an
-// unguarded `visuals[1].symbol` access. Always return a well-formed 2-tuple.
+// A market that arrives with fewer than two visuals (single-token or malformed data from hydration) would otherwise crash the entire client-rendered workspace on an unguarded `visuals[1].symbol` access.
 export function toPairVisuals(visuals: BorrowAssetVisual[]): [BorrowAssetVisual, BorrowAssetVisual] {
   return [visuals[0] ?? FALLBACK_VISUAL, visuals[1] ?? visuals[0] ?? FALLBACK_VISUAL]
 }
@@ -106,7 +87,6 @@ function slugify(value: string) {
     .replace(/^-|-$/g, "")
 }
 
-/** The debt of the wallet's account on this market; other markets of its Spoke are other accounts. */
 function marketDebtUsd6(state: BorrowSystemState, walletId: string, marketId: string) {
   const account = state.accounts[walletId]
   if (!account) return 0n
@@ -122,7 +102,6 @@ export function selectBorrowMarketSummaries(state: BorrowSystemState, walletId: 
     const positionUsd = fixedToNumber(account?.collateralPositions.reduce((sum, position) =>
       position.marketId === market.id ? sum + currentCollateralValueUsd6(position, market) : sum, 0n) ?? 0n, 6)
     const feeApyPct = fixedToNumber(market.snapshot.feeApyWad, 18) * 100
-    // The market's collateral risk (borrow-rate premium) as services/convex reports it.
     const riskPremiumBps = market.listPremiumBps ?? Number.NaN
     const dexLabel = venueChipLabel(market.display.venue)
 
@@ -162,7 +141,6 @@ export function selectBorrowMarketSummaries(state: BorrowSystemState, walletId: 
           : 0,
       riskPremiumBps,
       visuals: toPairVisuals(market.display.visuals.map(visualToUi)),
-      // Equal-weight display pair: collateral value comes from the market's LPOracle price, not this.
       constituents: normalizeWeights(
         toPairVisuals(market.display.visuals.map(visualToUi)).map((vis) => ({ symbol: vis.symbol, weight: 1 })),
       ),
@@ -197,9 +175,7 @@ export function selectBorrowableAssets(
       )
       const utilization =
         asset.snapshot.utilizationPct ?? (totalLiquidityUsd > 0 ? (fixedToNumber(asset.snapshot.totalBorrowedUsd6, 6) / totalLiquidityUsd) * 100 : 0)
-      // The premium the row's "+X%" names: in a market, that market's collateral risk; otherwise the range across its
-      // Spoke's collaterals (`premiumApyRange`), as Aave V4 charges each borrower their own collateral's. A weighted
-      // mean (+1.37%) was a premium nobody pays beside the action's +1.48%.
+      // The premium the row's "+X%" names: in a market, that market's collateral risk; otherwise the range across its Spoke's collaterals (`premiumApyRange`), as Aave V4 charges each borrower their own collateral's.
       const baseAprPct = fixedToNumber(asset.borrowConfig.baseBorrowAprWad, 18) * 100
       const spokeRange = market
         ? null
@@ -207,14 +183,10 @@ export function selectBorrowableAssets(
             baseAprPct,
             asset.marketIds.map((id) => state.markets[id]?.listPremiumBps),
           )
-      // In a market, the rate the borrow will pay: that market's premium, not another position's. With no market
-      // picked, the base rate alone: the wallet's own weighted premium made the picker read 5.13% for the 4.80% every
-      // other page shows, with no green "+X%".
       const borrowApr = market
         ? debtBorrowAprPct(
             asset.borrowConfig.baseBorrowAprWad,
             market,
-            // That market's own account.
             () => calculateMarketCreditMetrics(state, walletId, market.id).riskPremiumWad,
           )
         : baseAprPct
@@ -239,8 +211,6 @@ export function selectBorrowableAssets(
         contextLabel: asset.contextLabel,
         ...(asset.fixture ? { fixture: true } : {}),
         ...(Number.isFinite(marketPremiumAprPct) && marketPremiumAprPct >= 0 ? { riskPremiumAprPct: marketPremiumAprPct } : {}),
-        // With no market picked the range is always stated, null when no collateral adds a premium: a row without the
-        // field is one whose range is not known (`borrowableListPremiumLabel`).
         ...(market ? {} : { riskPremiumRange: spokeRange }),
       }
     })
@@ -251,7 +221,6 @@ export function selectBorrowCollateralPools(state: BorrowSystemState, walletId: 
   const account = state.accounts[walletId]
   if (!account) return []
 
-  // A market's pledged NFTs all sit in its one account, so they make one row.
   const collateralByMarket = new Map<string, bigint>()
   for (const position of account.collateralPositions) {
     const market = state.markets[position.marketId]
@@ -286,19 +255,11 @@ export function selectBorrowCollateralPools(state: BorrowSystemState, walletId: 
   })
 }
 
-/**
- * Every listed market as a collateral pool — pledged or not. Pools the
- * wallet already holds carry their real collateral/borrow-power; the rest report
- * zero until the user pledges. The home borrow card uses this so its pool
- * picker is always pre-loaded (a fresh wallet with no positions still sees the
- * full market list), mirroring the dashboard's borrow view.
- */
 export function selectAllAvailableCollateralPools(state: BorrowSystemState, walletId: string): HomeCollateralPool[] {
   const account = state.accounts[walletId]
 
   return Object.values(state.markets).map((market) => {
-    // The market's own account: a borrow here draws only on this market's collateral, so another market's pledge on
-    // the same Spoke never counts toward this pool (anvil-qa F-051).
+    // The market's own account: a borrow here draws only on this market's collateral, so another market's pledge on the same Spoke never counts toward this pool (anvil-qa F-051).
     const metrics = account ? metricsForPosition(state, walletId, market.id) : null
     const collateralUsd = metrics ? fixedToNumber(metrics.poolCollateralValueUsd6, 6) : 0
     const ownCollateralUsd = (account?.collateralPositions ?? [])
@@ -326,10 +287,7 @@ export function selectAllAvailableCollateralPools(state: BorrowSystemState, wall
   })
 }
 
-/**
- * The wallet's account on this market (its own proxy): its health factor and limit. Other markets on the same Spoke
- * are separate accounts with their own.
- */
+/** The wallet's account on this market (its own proxy): its health factor and limit. */
 function metricsForPosition(state: BorrowSystemState, walletId: string, marketId: string) {
   if (!state.accounts[walletId]) throw new Error(`Unknown wallet ${walletId}`)
   if (!state.markets[marketId]) throw new Error(`Unknown market ${marketId}`)

@@ -1,18 +1,11 @@
 import { registryStockPriceIds } from "@sandbox/app/lib/tokens/registry"
 
-/**
- * Live tokenized-stock quotes, `{ TICKER: priceUsd }`: keyless Yahoo Finance, or Finnhub when `STOCK_PRICE_API_KEY` is
- * set. The /api/stock-prices route serves them to the browser and the Sandbox server render seeds its prices with them,
- * so a stock reads one price from the first paint (TSLA $365.11 → $392.16 about 1.5 s after it).
- */
+/** Live tokenized-stock quotes, `{ TICKER: priceUsd }`: keyless Yahoo Finance, or Finnhub when `STOCK_PRICE_API_KEY` is set. */
 export const REVALIDATE_SECONDS = 5 * 60
 
-// Distinct public tickers to quote (e.g. NVDA, AAPL, …). NVDA and NVDAc share one ticker.
 const TICKERS = [...new Set(Object.values(registryStockPriceIds()))].map((ticker) => ticker.toUpperCase())
 
 async function fetchFromYahoo(): Promise<Record<string, number>> {
-  // Yahoo's keyless v8 chart endpoint is single-symbol, so fetch the handful in parallel and read
-  // meta.regularMarketPrice. A User-Agent header avoids the 403 Yahoo returns to header-less clients.
   const out: Record<string, number> = {}
   await Promise.all(
     TICKERS.map(async (ticker) => {

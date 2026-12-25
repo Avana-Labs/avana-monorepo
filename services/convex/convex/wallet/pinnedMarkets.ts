@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The signed-in wallet pins a market to its watchlist (`wallet.pinnedMarkets.pin`) and `list` returns its pins. A pin
-// names a real market page (the pool of the Borrow markets or the asset of the Lend markets), is stored once per wallet
-// and page, and completes the quest of its kind once.
+// The signed-in wallet pins a market to its watchlist (`wallet.pinnedMarkets.pin`) and `list` returns its pins.
 
 import { v } from "convex/values";
 import { mutation, query } from "../_generated/server";
@@ -37,7 +35,6 @@ export const pin = mutation({
   },
 });
 
-/** The wallet's pinned markets, newest first. */
 export const list = query({
   args: { wallet: v.string() },
   handler: async (ctx, { wallet }) => {

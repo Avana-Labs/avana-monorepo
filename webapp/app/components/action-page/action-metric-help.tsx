@@ -7,7 +7,6 @@ import { createPortal } from "react-dom"
 import { fillFeeRate, statedFeeBps } from "@/app/lib/fees/front-end-fee"
 import { useFrontendFeeRules } from "@/app/lib/fees/use-frontend-fee-rules"
 
-// useLayoutEffect warns during SSR; positioning only ever runs client-side after an open.
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect
 
 type Coords = { top: number; left: number; placement: "top" | "bottom" }
@@ -24,8 +23,7 @@ export function ActionMetricHelp({ text, topic }: { text: string; topic?: string
   const buttonRef = useRef<HTMLButtonElement | null>(null)
   const tooltipRef = useRef<HTMLSpanElement | null>(null)
   const tooltipId = useId()
-  // The tooltip renders in a body portal so no ancestor's `overflow` (table scroll wrappers,
-  // rounded cards) can clip it. Coordinates are measured from the trigger each time it opens.
+  // The tooltip renders in a body portal so no ancestor's `overflow` (table scroll wrappers, rounded cards) can clip it.
   const [coords, setCoords] = useState<Coords | null>(null)
 
   useIsomorphicLayoutEffect(() => {
@@ -41,7 +39,6 @@ export function ActionMetricHelp({ text, topic }: { text: string; topic?: string
       const margin = 8
       const placement: "top" | "bottom" = rect.top >= tipH + gap + margin ? "top" : "bottom"
       const top = placement === "top" ? rect.top - gap : rect.bottom + gap
-      // Center on the trigger, then clamp so a right/left-edge (i) keeps the bubble on-screen.
       const centered = rect.left + rect.width / 2
       const left = Math.min(Math.max(centered, tipW / 2 + margin), window.innerWidth - tipW / 2 - margin)
       setCoords({ top, left, placement })

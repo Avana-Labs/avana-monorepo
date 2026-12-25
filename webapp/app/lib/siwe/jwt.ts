@@ -2,12 +2,7 @@ import "server-only"
 import crypto from "node:crypto"
 import { isIsolatedE2EStaging } from "./e2e-policy"
 
-/**
- * RS256 JWT mint + JWK publication for the SIWE → JWT bridge, on Node crypto. The private JWK
- * comes from SIWE_JWT_PRIVATE_JWK (a throwaway key in `.env.local`; production supplies its
- * own). Convex verifies these itself by fetching `${issuer}/.well-known/jwks.json`, so this
- * module only MINTS — it never verifies its own tokens for authorization.
- */
+/** RS256 JWT mint + JWK publication for the SIWE → JWT bridge, on Node crypto. The private JWK comes from SIWE_JWT_PRIVATE_JWK (a throwaway key in `.env.local`; production supplies its own). */
 
 type Jwk = JsonWebKey & { kid?: string; alg?: string; use?: string }
 
@@ -36,13 +31,7 @@ export function getPublicJwk(): Jwk {
   return { ...pub, alg: "RS256", use: "sig" }
 }
 
-/**
- * Resolve the token issuer. Convex matches `iss` against convex/auth.config.ts by EXACT string,
- * so it must be pinned via env: deriving it from the request origin makes a preview URL or
- * secondary Vercel alias mint a token that fails UNAUTHENTICATED. Request-origin fallback is
- * for local dev only; unset in a deploy is a misconfiguration and warns loudly. The trailing
- * slash is stripped so "…app/" can't mismatch a registered "…app".
- */
+/** Convex matches `iss` against convex/auth.config.ts by EXACT string, so it must be pinned via env: deriving it from the request origin makes a preview URL or secondary Vercel alias mint a token that fails UNAUTHENTICATED. */
 export function resolveIssuer(requestOrigin: string): string {
   const configured = process.env.NEXT_PUBLIC_SIWE_ISSUER?.trim()
   if (!configured && process.env.NODE_ENV === "production") {
@@ -55,7 +44,6 @@ export function resolveIssuer(requestOrigin: string): string {
   return (configured || requestOrigin).replace(/\/+$/, "")
 }
 
-/** Mint an RS256 JWT carrying the supplied identity claims. */
 function mintJwt(
   payloadClaims: Record<string, unknown>,
   issuer: string,
@@ -74,17 +62,11 @@ function mintJwt(
     ...payloadClaims,
   }
   const signingInput = `${b64url(JSON.stringify(header))}.${b64url(JSON.stringify(payload))}`
-  // RS256: RSASSA-PKCS1-v1_5 over SHA-256.
   const signature = crypto.sign("sha256", Buffer.from(signingInput), key)
   return `${signingInput}.${b64url(signature)}`
 }
 
-/**
- * Verify a wallet JWT WE minted (signature, expiry, audience, wallet scope) and return its
- * wallet. Used only to decide what to SERVER-RENDER for a visitor carrying the session cookie
- * (see app/lib/siwe/auth-store.ts); it never authorizes anything — Convex still verifies the
- * bearer token independently on every authed call. Returns null for anything not trustworthy.
- */
+/** Verify a wallet JWT WE minted (signature, expiry, audience, wallet scope) and return its wallet. */
 function verifyWalletJwt(
   token: string,
   { audience, scope }: { audience: string; scope: "wallet" | "wallet-dev" | "session" },
@@ -132,7 +114,6 @@ export function verifySiweSessionJwt(token: string): { wallet: string; exp: numb
   return verifyWalletJwt(token, { audience: SESSION_AUDIENCE, scope: "session" })
 }
 
-/** Mint a wallet identity after SIWE verification. `sid` is the SHA-256 of the session's `jti`. */
 export function mintConvexJwt(wallet: string, issuer: string, sid: string): string {
   const normalized = wallet.toLowerCase()
   return mintJwt({ sub: normalized, wallet: normalized, scope: "wallet", sid }, issuer, {
@@ -151,12 +132,10 @@ export function mintDevConvexJwt(wallet: string, issuer: string): string {
   })
 }
 
-/** Mint the HttpOnly browser session used to request short-lived Convex access tokens. */
 export function mintSiweSessionJwt(wallet: string, issuer: string): string {
   return mintSiweSession(wallet, issuer).token
 }
 
-/** The session token plus the `jti` the server stores (as its SHA-256) so logout can revoke it. */
 export function mintSiweSession(wallet: string, issuer: string): { token: string; jti: string } {
   const normalized = wallet.toLowerCase()
   const jti = crypto.randomBytes(32).toString("hex")
@@ -167,10 +146,7 @@ export function mintSiweSession(wallet: string, issuer: string): { token: string
   return { token, jti }
 }
 
-/**
- * Mint a limited Ask AI guest identity. It intentionally has no wallet claim,
- * so wallet-scoped Convex tools cannot treat it as an authenticated account.
- */
+/** Mint a limited Ask AI guest identity. */
 export function mintAskGuestJwt(guestId: string, issuer: string): string {
   if (!/^[0-9a-f-]{36}$/i.test(guestId)) throw new Error("Invalid Ask AI guest id")
   return mintJwt({ sub: `ask-guest:${guestId.toLowerCase()}`, scope: "ask-ai" }, issuer, {

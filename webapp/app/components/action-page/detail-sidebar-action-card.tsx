@@ -4,10 +4,7 @@ import type { ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import { KeepTokenPillContext } from "@/app/components/action-page/action-session-loading"
 
-/**
- * A detail page's sidebar card, in the page and in its loading shell. Its loaded card always shows the token pill, so
- * a loading card in it keeps the pill's box (KeepTokenPillContext) and the card never changes height.
- */
+/** A detail page's sidebar card, in the page and in its loading shell. Its loaded card always shows the token pill, so a loading card in it keeps the pill's box (KeepTokenPillContext) and the card never changes height. */
 export function DetailSidebarActionCard({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <KeepTokenPillContext.Provider value>

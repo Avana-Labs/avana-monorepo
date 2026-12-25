@@ -2,10 +2,6 @@ import type { CSSProperties } from "react"
 import { cn } from "@/lib/utils"
 import { walletAvatarPixels } from "./wallet-control-shared"
 
-/**
- * The wallet's pixel figure (`walletAvatarPixels`), drawn as itself: no tile, card or circle, the pixels filling the
- * box. Each pixel carries its light and dark colour, and the theme picks one.
- */
 export function WalletAvatar({ address, className }: { address: string; className?: string }) {
   const pixels = walletAvatarPixels(address)
   return (

@@ -3,10 +3,6 @@ import { preloadedQueryResult } from "convex/nextjs"
 import type { QuickStatsPreload } from "@/app/lib/detail-page/quick-stats-preload"
 import type { DeltaStat } from "@/app/lib/borrow-detail/types"
 
-/**
- * Read Convex rows already fetched via `preloadQuery` on the page so detail builders
- * do not fetch the same `getQuickStats` query a second time.
- */
 export type PreloadedQuickStatRow = {
   id: string
   value: string

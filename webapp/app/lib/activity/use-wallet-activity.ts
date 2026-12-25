@@ -15,7 +15,6 @@ export const WALLET_ACTIVITY_PAGE_SIZE = 20
 export type WalletActivity = {
   rows: PortfolioActivityRow[]
   isLoading: boolean
-  /** True while an older page (`wallet.history.older`) is read. */
   isLoadingMore: boolean
   hasMore: boolean
   loadMore: () => void
@@ -25,29 +24,20 @@ const NONE: WalletActivity = { rows: [], isLoading: false, isLoadingMore: false,
 
 const isAddress = (value: string): boolean => /^0x[0-9a-fA-F]{40}$/.test(value)
 
-/** The fields of `wallet.history.older`'s answer read here (services/convex `OlderHistory`). */
 type OlderPage =
   | { status: "ok"; next: string | null; rows?: readonly WalletActivityRowLike[] }
   | { status: "unavailable" | "rateLimited" }
 
 type OlderAction = (args: { chainId: number; wallet: string; before?: string; rows: true }) => Promise<OlderPage>
 
-/** Where each chain's older history stands: the next page's `before`, or done. */
 type OlderCursor = { before?: string; done: boolean }
 
 type OlderState = { wallet: string | null; cursors: Record<number, OlderCursor>; rows: WalletActivityRowLike[] }
 
 const EMPTY_OLDER: OlderState = { wallet: null, cursors: {}, rows: [] }
 
-/**
- * The wallet's indexed activity on every served chain, newest first, as feed rows: the last 30 days
- * (services/convex `wallet.activity.listForWallet`), paged, then, once those are all read, one page of older activity
- * per chain (`wallet.history.older`) each time `loadMore` is called. Older rows carry a token amount and no USD value.
- * A chain whose history is rate limited or unavailable is asked again on the next `loadMore`. Empty for a guest or
- * without a Convex deployment.
- */
+/** A chain whose history is rate limited or unavailable is asked again on the next `loadMore`. */
 export function useWalletActivity(walletId: string | null | undefined): WalletActivity {
-  // `hasConvexClient` is a build-time constant, so every render takes the same branch.
   if (!hasConvexClient) return NONE
   return useLiveWalletActivity(walletId)
 }
@@ -71,7 +61,6 @@ function useLiveWalletActivity(walletId: string | null | undefined): WalletActiv
   useEffect(() => {
     currentWallet.current = wallet
   }, [wallet])
-  // Another wallet starts from no older rows.
   const olderOfWallet = olderState.wallet === wallet ? olderState : EMPTY_OLDER
 
   const olderPending = useMemo(
@@ -111,7 +100,6 @@ function useLiveWalletActivity(walletId: string | null | undefined): WalletActiv
   const rows = useMemo(() => {
     const recent = results as readonly WalletActivityRowLike[]
     const seen = new Set(recent.map((r) => r.id))
-    // An event in both (the history reaches into the last 30 days) is shown once.
     const olderRows = olderOfWallet.rows.filter((r) => {
       if (seen.has(r.id)) return false
       seen.add(r.id)

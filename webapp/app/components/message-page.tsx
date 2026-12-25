@@ -1,7 +1,6 @@
 import type { ReactNode } from "react"
 import { LogoUnfolds } from "@/app/components/motion/logo-unfolds"
 
-/** A page that only says one thing (not found, a Sandbox-only market): the logo unfolding, a line and its actions. */
 export function MessagePage({ title, text, testId, children }: { title: string; text: string; testId?: string; children: ReactNode }) {
   return (
     <main

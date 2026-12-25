@@ -9,9 +9,7 @@ import type { Rpc } from "./chain"
  */
 
 export interface RetryOptions {
-  /** Tries in all, the first included. */
   readonly attempts?: number
-  /** The first wait; each next one doubles, up to `maxDelayMs`. */
   readonly baseDelayMs?: number
   readonly maxDelayMs?: number
   readonly sleep?: (ms: number) => Promise<void>
@@ -37,11 +35,7 @@ function walk(error: unknown): unknown[] {
   return out
 }
 
-/**
- * True when the error is one a later try may pass: a rate limit, a timeout, a node error or a dropped connection. A
- * receipt that did not come in time is final here: asked again, one slow transaction held a grant for six times its
- * wait, past the route's 300 s (S7-03).
- */
+/** True when the error is one a later try may pass: a rate limit, a timeout, a node error or a dropped connection. */
 export function isTransientRpcError(error: unknown): boolean {
   const chain = walk(error)
   const text = chain.map((e) => (e instanceof Error ? `${e.message} ${(e as { details?: string }).details ?? ""}` : String(e))).join(" ")
@@ -95,11 +89,7 @@ export function retryingRpc(rpc: Rpc, options: RetryOptions = {}): Rpc {
 /** A node that already has the transaction: it was sent by an earlier try whose answer was lost (a 429 or a timeout). */
 const ALREADY_SENT = /already known|known transaction|nonce too low|already imported|transaction already exists/i
 
-/**
- * Sends a signed transaction, asking again on a transient error. The signed bytes never change between tries, so the
- * hash is known before the first send; a later try that answers "already known" or "nonce too low" means an earlier
- * try reached the node, and the transaction counts as sent.
- */
+/** Sends a signed transaction, asking again on a transient error. */
 export async function sendRawWithRetry(rpc: Rpc, signed: Hex, options: RetryOptions = {}): Promise<Hex> {
   const hash = keccak256(signed)
   let tried = false
@@ -112,8 +102,7 @@ export async function sendRawWithRetry(rpc: Rpc, signed: Hex, options: RetryOpti
       const text = walk(error)
         .map((e) => (e instanceof Error ? `${e.message} ${(e as { details?: string }).details ?? ""}` : String(e)))
         .join(" ")
-      // "already known" is the node holding this very transaction; "nonce too low" counts only on a resend, when an
-      // earlier try may have landed it.
+      // "already known" is the node holding this very transaction; "nonce too low" counts only on a resend, when an earlier try may have landed it.
       if (/already known|known transaction|already imported|transaction already exists/i.test(text)) return hash
       if (!first && ALREADY_SENT.test(text)) return hash
       throw error

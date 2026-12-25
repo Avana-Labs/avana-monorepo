@@ -1,14 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-/**
- * Wallet-scoped authorization for the per-wallet app features (preferences, support requests,
- * Ask AI). Every query/mutation that touches wallet-specific state derives the wallet from the
- * AUTHENTICATED identity (ctx.auth) and compares it to the requested wallet — a client-passed
- * wallet is never trusted on its own.
- *
- * The identity comes from the SIWE→JWT issuer registered in `auth.config.ts`: the controlling
- * wallet is the JWT `subject` (or a `wallet` claim). Protocol data never needs it.
- */
+/** Wallet-scoped authorization for the per-wallet app features (preferences, support requests, Ask AI). */
 
 import { codedError } from "./codedError"
 import type { UserIdentity } from "convex/server"
@@ -33,7 +25,6 @@ export async function getAuthSubject(ctx: AnyCtx): Promise<string | null> {
   return identity?.subject ?? null
 }
 
-/** Require a current session for the requested wallet. */
 export async function requireWalletSession(ctx: SessionCtx, requestedWallet: string): Promise<string> {
   const authed = await getSessionWallet(ctx)
   if (!authed) {
@@ -47,23 +38,17 @@ export async function requireWalletSession(ctx: SessionCtx, requestedWallet: str
 
 const LOOPBACK_ISSUER = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\/*$/
 
-/**
- * Whether a wallet token may stand without a session row: only on a backend whose tokens come from a local origin
- * (`SIWE_JWT_ISSUER`, unset in convex-test; auth.config.ts then takes tokens from http://localhost:3000 alone). A
- * deployed backend names its public origin there, so it refuses them with nothing more to set.
- */
+/** Whether a wallet token may stand without a session row: only on a backend whose tokens come from a local origin (`SIWE_JWT_ISSUER`, unset in convex-test; auth.config.ts then takes tokens from http://localhost:3000 alone). */
 function allowsSessionlessWallets(): boolean {
   const issuer = process.env.SIWE_JWT_ISSUER
   return issuer === undefined || LOOPBACK_ISSUER.test(issuer)
 }
 
-/** Validate browser wallet sessions. Guest Ask AI identities have no SIWE row, nor do development tokens on a local backend. */
 export async function getSessionIdentity(ctx: SessionCtx): Promise<UserIdentity | null> {
   const identity = await ctx.auth.getUserIdentity()
   const wallet = identityWallet(identity)
   if (!identity || !wallet) return identity
   const { sid, scope } = identity
-  // Unscoped identities are used by Convex-test contexts. The SIWE issuer always sets a scope.
   if (sid === undefined && (scope === undefined || scope === "wallet-dev") && allowsSessionlessWallets()) return identity
   const row = typeof sid === "string" ? await ctx.db.query("siweSessions").withIndex("by_session", (q) => q.eq("sessionId", sid)).unique() : null
   if (!row || row.wallet !== wallet || row.revokedAt !== undefined || row.expiresAt <= Date.now()) {

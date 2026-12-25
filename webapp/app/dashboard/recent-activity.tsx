@@ -46,26 +46,17 @@ const MASK = "••••"
 const ACTIVITY_PAGE_SIZE = 10
 const ACTIVITY_MAX = 200
 
-/** A pool's LP collateral actions, as the pool page names them ("Remove USDC/USDT LP"). */
 const LP_KIND_LABELS: Readonly<Record<string, string>> = { pledge: "Pledge", withdraw: "Remove", addCollateral: "Increase" }
-/** A pool's rows are Borrow-product rows from the index and pool-product rows from the Sandbox engine. */
 const isLpMove = (row: Pick<PortfolioActivityRow, "kind" | "product">) =>
   (row.product === "borrow" || row.product === "pool") && Boolean(LP_KIND_LABELS[row.kind])
 const LP_INTENT_KINDS: ReadonlySet<string> = new Set(["pledge", "addCollateral", "withdrawCollateral", "withdraw"])
 
-/**
- * The feed's kind names, the ones Portfolio's rail rows use too. A Borrow fee claim reads "Collect fees", not the "Claim" it
- * shares with Umbrella's reward claim (`activityKindLabelKey`).
- */
 export function kindLabel(row: Pick<PortfolioActivityRow, "kind" | "product">): string {
   if (isLpMove(row)) return LP_KIND_LABELS[row.kind]!
   return PORTFOLIO_ACTIVITY_KIND_CONFIG.labels[activityKindLabelKey(row.kind, row.product)] ?? intentLabel(row.kind)
 }
 
-/**
- * A row's whole title, the same in every list: its action, then the token it moved ("Supply USDC"), the pool's pair
- * ("Loop USDC/USDe") or the pair's LP ("Remove USDC/USDT LP"). A faucet grant names what it sent, never a guess.
- */
+/** A faucet grant names what it sent, never a guess. */
 export function activityRowTitle(row: PortfolioActivityRow, t: (key: string) => string): string {
   const pair = inferActivityTokenSymbols(row)
   const name = pair
@@ -76,7 +67,6 @@ export function activityRowTitle(row: PortfolioActivityRow, t: (key: string) => 
   return `${t(kindLabel(row))} ${name}`
 }
 
-/** A candidate resolves to a real logo only when the icon registry has an image for it. */
 function resolvesToLogo(symbol: string | undefined): symbol is string {
   return Boolean(symbol && getTokenIconMeta(symbol).iconUrl)
 }
@@ -88,13 +78,7 @@ function firstLogoCandidate(candidates: Array<string | undefined>) {
   return undefined
 }
 
-/**
- * Resolve the row's token symbol for the icon. Rewards → AVA. Otherwise we prefer the
- * row's real market/asset data (`marketId`, which encodes the underlying token — "gho",
- * "wsteth", "wbtc-weth-…") and only accept a candidate that maps to an actual logo, so
- * label words that are NOT tokens ("claim") can never leak through as a
- * letter-circle fallback. Ends on ETH — a real logo — so a row always shows a logo.
- */
+/** Otherwise we prefer the row's real market/asset data (`marketId`, which encodes the underlying token — "gho", "wsteth", "wbtc-weth-…") and only accept a candidate that maps to an actual logo, so label words that are NOT tokens ("claim") can never leak through as a letter-circle fallback. */
 export function inferActivityTokenSymbol(row: PortfolioActivityRow): string {
   if (row.product === "rewards") return "AVA"
 
@@ -102,8 +86,6 @@ export function inferActivityTokenSymbol(row: PortfolioActivityRow): string {
   const marketId = row.marketId?.trim()
   const scopedAsset = marketId?.includes(":") ? marketId.split(":").at(-1) : undefined
   const candidates = [
-    // A scoped asset id (`aero-slipstream-bluechip:usdc`) identifies the traded token exactly, so it goes before
-    // the whole slug, whose venue prefix (AERO) is not the token.
     scopedAsset,
     marketId,
     ...(marketId ? marketId.split(/[-_:]/).reverse() : []),
@@ -127,7 +109,6 @@ function activityPairFromLabel(label: string | undefined): [string, string] | nu
   return symbols.length >= 2 ? [symbols[0]!, symbols[1]!] : null
 }
 
-/** Pool collateral activity represents an LP pair, so show both constituent token icons. */
 export function inferActivityTokenSymbols(row: PortfolioActivityRow): [string, string] | null {
   const isPoolActivity =
     row.product === "pool" ||
@@ -145,8 +126,6 @@ export function inferActivityTokenSymbols(row: PortfolioActivityRow): [string, s
   return slugSymbols.length >= 2 ? [slugSymbols[slugSymbols.length - 2]!, slugSymbols[slugSymbols.length - 1]!] : null
 }
 
-// Amount-column direction: user CASH FLOW. 1 = into the wallet, -1 = out of it, 0 = neither. The feed shows it as an
-// arrow beside an unsigned amount, so a supply or repay does not read as a loss.
 export const AMOUNT_SIGN_BY_KIND: Record<PortfolioActivityRow["kind"], 1 | -1 | 0> = {
   borrow: 1,
   withdraw: 1,
@@ -157,7 +136,6 @@ export const AMOUNT_SIGN_BY_KIND: Record<PortfolioActivityRow["kind"], 1 | -1 | 
   supply: -1,
   repay: -1,
   pledge: -1,
-  // Tokens became LP inside the wallet: nothing left it.
   addLiquidity: 0,
   stake: -1,
   open: -1,
@@ -170,7 +148,6 @@ export const AMOUNT_SIGN_BY_KIND: Record<PortfolioActivityRow["kind"], 1 | -1 | 
   // A loop or deleverage shows its total borrowed or repaid, which never left or reached the wallet.
   loop: 0,
   deleverage: 0,
-  // Points spent on a fee discount: nothing enters or leaves the wallet.
   redeem: 0,
   grant: 1,
 }
@@ -186,15 +163,10 @@ function formatUsdMagnitude(magnitude: number) {
   return formatCompactUsd(magnitude)
 }
 
-/**
- * A token amount label ("10 USDC", "1,000.5 GHO") at today's price, as the feed prints USD; null when the label has no
- * amount or its token has no price. One unit for every row (new rows read "10 USDC" beside older
- * rows in $): a row the indexer has not valued yet is valued here.
- */
+/** One unit for every row (new rows read "10 USDC" beside older rows in $): a row the indexer has not valued yet is valued here. */
 export function usdFromTokenAmountLabel(label: string | undefined, priceFor: PriceFor | undefined): string | null {
   if (!label || !priceFor) return null
   let usd = 0
-  // A removed LP pays two tokens ("990.21 USDC + 990.9 USDT"): one amount, their sum.
   for (const part of label.split(" + ")) {
     const [first, ...rest] = part.trim().split(/\s+/)
     const amount = first ? Number(plainFigure(first)) : Number.NaN
@@ -212,13 +184,10 @@ const isOneAmount = (label: string) => /\d/.test(label.trim().split(/\s+/)[0] ??
 
 /** The row's amount without a sign; its direction is the arrow beside it. */
 export function formatRowAmount(row: PortfolioActivityRow, priceFor?: PriceFor) {
-  // A row with no USD value (not valued by the indexer yet, or older than its window) is valued at today's price; the
-  // token amount shows only when its token has no price.
   if (row.amountUsd === undefined) {
     return usdFromTokenAmountLabel(row.tokenAmountLabel, priceFor) ?? row.tokenAmountLabel ?? "—"
   }
   const magnitude = Math.abs(row.amountUsd)
-  // Reward points are AVA, earned or redeemed.
   if (row.product === "rewards" || row.kind === "redeem") return `${formatPointsValue(magnitude)} AVA`
   return formatUsdMagnitude(magnitude)
 }
@@ -227,7 +196,6 @@ function amountToneClass(row: PortfolioActivityRow) {
   return AMOUNT_SIGN_BY_KIND[row.kind] === 0 ? "text-muted-foreground" : "text-foreground"
 }
 
-/** Arrow for a row's cash flow: up and out of the wallet, or down and into it. Nothing for a neutral row. */
 function AmountDirection({ row, t }: { row: PortfolioActivityRow; t: (key: string) => string }) {
   const sign = AMOUNT_SIGN_BY_KIND[row.kind]
   if (sign === 0) return null
@@ -250,10 +218,6 @@ function logicalActivityKey(row: PortfolioActivityRow) {
   return `${row.txHash}\u0000${row.product}\u0000${row.kind}\u0000${row.marketId ?? ""}`
 }
 
-/**
- * The indexed rows and the session's rows no indexed row covers (indexed-session-rows), deduped by id and by logical
- * action, newest first.
- */
 function mergeActivityRows(
   indexedRows: readonly PortfolioActivityRow[],
   sessionRows: readonly PortfolioActivityRow[],
@@ -267,10 +231,7 @@ function mergeActivityRows(
 
 const NO_INTENTS: readonly WalletIntent[] = []
 
-/**
- * The signed-in wallet's transactions services/convex is following (`intents.listForWallet`); none in Sandbox, for a
- * guest or before the session is authenticated.
- */
+/** The signed-in wallet's transactions services/convex is following (`intents.listForWallet`); none in Sandbox, for a guest or before the session is authenticated. */
 function useWalletIntents(walletId: string | null | undefined, sandbox: boolean): readonly WalletIntent[] {
   const { isAuthenticated } = useConvexAuth()
   const wallet = !sandbox && hasConvexClient && walletId && isAddress(walletId, { strict: false }) ? walletId : null
@@ -324,7 +285,6 @@ function IntentIcon({
   )
 }
 
-/** The ping dot of a transaction sent and not mined yet. */
 function PendingDot() {
   return (
     <span className="relative flex size-2 shrink-0" aria-hidden>
@@ -334,11 +294,6 @@ function PendingDot() {
   )
 }
 
-/**
- * The paged and capped rows (P27): the icon column and the row's padding, the icon's box and a pair's two icons in it.
- * "large" is one step up each (P31, Portfolio's rail beside its compact chart): 36px icons in 64px rows, a pair's two
- * 24px icons overlapping by the same 12px; the default keeps 32px icons in 60px rows (the header's account panel).
- */
 const LIST_ROW_SIZES = {
   default: { row: "grid-cols-[32px_minmax(0,1fr)_auto] py-3", ...LIST_ROW_ICON },
   large: { row: "grid-cols-[36px_minmax(0,1fr)_auto] py-3.5", icon: "size-9", pairIcon: "size-6" },
@@ -347,7 +302,6 @@ const LIST_ROW_SIZES = {
 /** Rows older than the indexed window (30 days) show their date ("Oct 3") instead of an age. */
 const DATED_AFTER_MS = 30 * 86_400_000
 
-/** The age of an event at `iso`, measured from `nowMs` (an indexed row's block time runs on the chain's clock). */
 function formatRelativeTime(iso: string, nowMs: number = Date.now()) {
   const at = new Date(iso)
   const elapsedMs = Math.max(0, nowMs - at.getTime())
@@ -365,7 +319,6 @@ function formatRelativeTime(iso: string, nowMs: number = Date.now()) {
   return formatShortUnit(Math.floor(totalHours / 24), "day")
 }
 
-/** A day's key and heading for the grouped feed: "Today", "Yesterday", else its date ("Dec 18, 2026"). */
 function dayGroup(iso: string, t: (key: string) => string, nowMs: number = Date.now()) {
   const at = new Date(iso)
   const key = `${at.getFullYear()}-${at.getMonth()}-${at.getDate()}`
@@ -381,11 +334,6 @@ function dayGroup(iso: string, t: (key: string) => string, nowMs: number = Date.
   return { key, label }
 }
 
-/**
- * Compact Activity feed for the dashboard sidebar (and mobile stack).
- * Seed rows cover live session actions; Convex `getActivity` paginates the
- * durable history with lazy "load more" as the user scrolls.
- */
 export function RecentActivity({
   rows: seedRows,
   loading = false,
@@ -402,13 +350,9 @@ export function RecentActivity({
   emptyState,
   receiptFrom,
 }: {
-  /** The page a receipt it opens goes back to ("activity": the receipt's button reads "Back to activity"). */
   receiptFrom?: string
-  /** Paged mode: the rows under their day (the Activity page), its date in a left column from md, a heading above on a phone. */
   groupByDate?: boolean
-  /** Every merged row before `filter` (the Activity page builds its filter options from them). */
   onFeedRows?: (rows: readonly PortfolioActivityRow[]) => void
-  /** Shown in place of "No recent activity." once loaded (the Activity page's filtered-out state). */
   emptyState?: React.ReactNode
   /** Only the rows this keeps (the full Activity page's product filter), in-flight rows included. */
   filter?: (row: PortfolioActivityRow) => boolean
@@ -416,23 +360,11 @@ export function RecentActivity({
   /** The seed rows are still loading (Sandbox's engine): skeleton rows, never "No recent activity" for a moment. */
   loading?: boolean
   walletId?: string | null
-  /** Pages of this many rows, with the numbered pager's footer (the shown range and the pages), in place of "Show more". */
   pageSize?: number
-  /** Without a page size: only the newest this many rows, in the same compact rows, with no pager or "Show more". */
   maxRows?: number
-  /** The paged and capped rows' size (LIST_ROW_SIZES): "large" on Portfolio's rail. */
   rowSize?: keyof typeof LIST_ROW_SIZES
-  /**
-   * "panel" (the header's account panel): the capped rows with no rule between them, the amount as the muted
-   * caption under the title and the age on the right.
-   */
   variant?: "rail" | "panel"
-  /**
-   * The paged mode's footer: "numbered" (the shown range beside numbered pages), or "plain" (Portfolio's rail):
-   * the detail pages' transaction table pager, the current page between ‹ and ›.
-   */
   pager?: "numbered" | "plain"
-  /** The rows' own surface (Portfolio's gray panel); the pager stays under it, on the page. */
   panelClassName?: string
 }) {
   const panel = variant === "panel"
@@ -443,8 +375,6 @@ export function RecentActivity({
   const router = useRouter()
   const scrollRef = React.useRef<HTMLDivElement>(null)
   const [limit, setLimit] = React.useState(ACTIVITY_PAGE_SIZE)
-  // The wallet's indexed activity (services/convex: the last 30 days, then older pages on "Show more") merged with
-  // the rows the session passes in.
   const activity = useWalletActivity(walletId)
   const isLoadingConvex = activity.isLoading || loading
   const isLoadingMore = activity.isLoadingMore
@@ -455,17 +385,13 @@ export function RecentActivity({
     () => (filter ? mergedRows.filter(filter) : mergedRows),
     [filter, mergedRows],
   )
-  // Indexed rows carry block times, so their ages run on the chain's clock; the session's rows carry the wall clock's.
   const chainNowMs = useChainNowMs()
   const indexedIds = React.useMemo(() => new Set(activity.rows.map((row) => row.id)), [activity.rows])
 
-  // Transactions still on their way: a sent one shows Pending on its row, and one no row shows yet (a reload
-  // right after the action, an approval) gets its own row until it is indexed. One transaction is one row.
   const sandbox = useIsSandbox()
   const intents = useWalletIntents(walletId, sandbox)
   const tokenHints = useIntentTokenHints()
   const { pendingHashes, intentRows } = React.useMemo(() => {
-    // Against every row, whatever the filter hides: a filtered-out row still shows its transaction.
     const merged = mergeInFlightIntents(intents, mergedRows)
     // Each in-flight row names its token: its receipt's, or (an approval) the action's it was sent for.
     const others = mergedRows.map((row) => {
@@ -499,14 +425,11 @@ export function RecentActivity({
 
   const loadMore = React.useCallback(() => {
     if ((!hasMore && feed.length <= limit) || isLoadingMore) return
-    // Read the next page before the shown rows run out.
     if (hasMore && feed.length <= limit + ACTIVITY_PAGE_SIZE) activity.loadMore()
     setLimit((current) => Math.min(current + ACTIVITY_PAGE_SIZE, ACTIVITY_MAX))
   }, [activity, feed.length, hasMore, isLoadingMore, limit])
 
-  // Paged mode: the detail tables' pager over the feed; reaching the last page reads the next indexed page.
   const paged = pageSize !== undefined && pageSize > 0
-  // Capped mode (the header's account panel): the newest few rows in the paged mode's compact rows.
   const capped = !paged && maxRows !== undefined && maxRows > 0
   const pagination = useTablePagination(feed, paged ? pageSize : ACTIVITY_PAGE_SIZE)
   const onLastPage = pagination.page >= pagination.pageCount - 1
@@ -563,8 +486,7 @@ export function RecentActivity({
     [receiptFrom, receiptLink, router],
   )
 
-  // An in-flight row opens its in-app receipt like a mined row (the page shows it pending, then mined); the
-  // intent's explorer link is only the fallback.
+  // An in-flight row opens its in-app receipt like a mined row (the page shows it pending, then mined); the intent's explorer link is only the fallback.
   const openIntent = (row: IntentActivityRow) => {
     if (receiptLink(row.txHash)) openReceipt(row.txHash)
     else if (row.href) openExternal(row.href)
@@ -577,7 +499,6 @@ export function RecentActivity({
         {pendingAnnouncement}
       </p>
       {isLoadingConvex && !feed.length ? (
-        // Calm skeleton rows the size of real ones while the feed loads, as Hot markets above draws (not a "Loading…" box).
         <ul
           aria-hidden
           data-testid="activity-rail-loading"
@@ -600,9 +521,6 @@ export function RecentActivity({
           ))}
         </ul>
       ) : feed.length && (paged || capped) ? (
-        // Paged: compact rows (the icon, "Supply WBTC" over its age, the amount), then the numbered pager with the shown
-        // range ("1–6 of 24"). Capped (Portfolio's rail, the account panel): the same rows, with no pager. Every row opens
-        // on its token's icon (a pool or Loop row on its pair's two), as the account panel does.
         <div className="min-w-0">
           <div className={panelClassName} data-testid="activity-panel">
           {dateGroups.map((group) => (
@@ -624,7 +542,6 @@ export function RecentActivity({
               const pending = item.type === "intent" ? item.row.status === "pending" : isPending(item.row.txHash)
               // A reverted transaction says so, with its hash as the row's figure.
               const failed = item.row.status === "failed"
-              // Under a day's heading a row shows its time ("3:42 PM"), not an age beside the date.
               const age = grouped
                 ? formatDate(new Date(item.row.at), { hour: "numeric", minute: "2-digit" })
                 : formatRelativeTime(
@@ -638,7 +555,6 @@ export function RecentActivity({
                   ? intentTitle(item.row, t(item.row.label))
                   : activityRowTitle(item.row, t)
               return (
-                // The list item stays a list item (a role on the <li> itself hid it from the list); the row inside is the link.
                 <li key={item.row.id}>
                   <div
                     role="link"
@@ -738,7 +654,6 @@ export function RecentActivity({
               rangeLabel={t("{from}–{to} of {total}")
                 .replace("{from}", String(pagination.pageStart + 1))
                 .replace("{to}", String(pagination.pageStart + shownItems.length))
-                // The feed reads older pages as the last one is reached: "24+" while more can load.
                 .replace("{total}", hasMore ? `${feed.length}+` : String(feed.length))}
               className="border-t border-border px-[18px] py-3"
             />
@@ -872,7 +787,6 @@ export function RecentActivity({
                         {[
                           pending ? t("Pending") : row.status === "failed" ? t("Failed") : null,
                           t(kindLabel(row)),
-                          // A sub-label repeating the kind read "Claim · Claim".
                           row.secondaryLabel && row.secondaryLabel.toLowerCase() !== kindLabel(row).toLowerCase()
                             ? row.secondaryLabel
                             : null,

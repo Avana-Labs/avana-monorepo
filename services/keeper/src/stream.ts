@@ -40,7 +40,6 @@ export function signedHeaders(key: StreamKey, method: string, pathWithQuery: str
 
 export type PollResult =
   | { readonly kind: "ok"; readonly records: readonly ExportRecord[]; readonly caughtUp: boolean }
-  /** The cursor left the canonical chain; the stream continues from `finalized`. */
   | { readonly kind: "reorg"; readonly records: readonly ExportRecord[] }
   | { readonly kind: "failed"; readonly records: readonly ExportRecord[]; readonly error: string };
 
@@ -74,7 +73,6 @@ export class IndexerStream {
     return { status: 200, body };
   }
 
-  /** Reads pages until caught up, a reorg, a failure or `maxPages`. Records read before a failure are still returned. */
   async poll(maxPages = PAGES_PER_PASS): Promise<PollResult> {
     const records: ExportRecord[] = [];
     try {
@@ -108,11 +106,7 @@ export function accountsFromRecords(records: readonly ExportRecord[]): Map<strin
   return out;
 }
 
-/**
- * The accounts `LiquidationModule.Liquidated` records name, by the LiquidationModule that liquidated them (lower-case),
- * for the supply sync (supplySync.ts). Only a liquidation that seized more vault tokens than the credit it unwound
- * leaves a remint entitlement, so the others are left out.
- */
+/** The accounts `LiquidationModule.Liquidated` records name, by the LiquidationModule that liquidated them (lower-case), for the supply sync (supplySync.ts). */
 export function liquidationsFromRecords(records: readonly ExportRecord[]): { liquidationModule: string; account: Address; marketId: bigint }[] {
   const out: { liquidationModule: string; account: Address; marketId: bigint }[] = [];
   for (const r of records) {

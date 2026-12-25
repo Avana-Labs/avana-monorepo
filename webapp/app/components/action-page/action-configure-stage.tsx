@@ -40,19 +40,9 @@ type ActionConfigureStageProps = {
   /** The decimal places the token holds (`ActionAmountCard` amountDecimals). */
   amountDecimals?: number
   inputLabel?: string
-  /** Override the "~ USD" line under the amount. Used where the field shows a quantity the
-   *  preview's own amountUsd does not describe (e.g. a field that shows collateral while the
-   *  preview's amount is a withdrawal). No current caller passes it. */
   amountUsdLabel?: string
-  /** Render this in the amount field INSTEAD of `amount`, without touching validation.
-   *  `amount` still drives amountEntered / CTA state, so a read-only informational value
-   *  cannot make an empty, invalid form look filled in. No current caller passes it. */
   displayAmount?: string
   preview: ActionPreviewUi | null
-  /**
-   * The preview answers inputs the user has changed since: it stays on screen while the fresh quote loads, and the
-   * primary waits for that quote.
-   */
   previewOutdated?: boolean
   assetSymbol?: string
   borrowSymbol?: string
@@ -77,7 +67,6 @@ type ActionConfigureStageProps = {
   multiplierShowMax?: boolean
   multiplierValueSuffix?: string
   multiplierSubvalue?: string
-  /** The range is not read yet: the slider holds its place, at rest. */
   multiplierPending?: boolean
   canGoBack?: boolean
   hideAmountInput?: boolean
@@ -88,60 +77,33 @@ type ActionConfigureStageProps = {
   onMax?: () => void
   /** The percent chips' own fill, where the balance's plain share is not a valid amount. */
   onPercent?: (fraction: number) => void
-  /** Explicit balance line; falls back to the preview's balance when omitted. */
   balanceLabel?: string
   balanceValue?: string
   assetLabel?: string
   amountUnitLabel?: string
   hideAssetSelector?: boolean
   homeLayout?: boolean
-  /** Render a single primary CTA (no Cancel/secondary) without adopting the rest
-   *  of the compact home layout. Used by the detail-page sidebar rail, which is a
-   *  pre-loaded full-page action and has no select stage to cancel back to. */
   singlePrimaryCta?: boolean
-  /** Claim flow: surface the claimable total + market + token breakdown on the
-   *  home/sidebar configure screen (which otherwise hides preview detail cards). */
+  /** Claim flow: surface the claimable total + market + token breakdown on the home/sidebar configure screen (which otherwise hides preview detail cards). */
   claimSummary?: boolean
   amountPlacement?: "inline" | "stacked"
   assetPickerVariant?: "menu" | "dialog"
   pickerTokens?: import("@/app/lib/borrow-system/home-contracts").HomeBorrowToken[]
   assetPickerDisabled?: boolean
   onAssetPickerBlocked?: () => void
-  /** Product-specific detail content (Umbrella's risk figures): it opens under the summary's "Show more", after the
-   *  longer rows. The key rows and the risk banner render as for every card. */
   detailsSlot?: ReactNode
   /** No longer used: the fee and the gas show on every action at every amount. Kept for its callers. */
   deferDetailsUntilAmount?: boolean
-  /** Fade/slide-in the details block when the preview mounts. Defaults to true;
-   *  pass false for a static reveal. */
   animateDetails?: boolean
-  /** Keep the asset picker interactive even when the amount is read-only (Claim). */
   allowAssetSwitchWhenReadOnly?: boolean
-  /** Reason shown on the CTA when there is no position to act on and the preview is therefore
-   *  null (e.g. "Nothing to repay"). Mapped to a short label via blockedCtaLabel. */
   emptyReason?: string | null
-  /**
-   * Why the action can't run, and the next useful step: the main button does the step ("Swap for USDC", "Deposit
-   * USDC"), says the reason while disabled ("Deposits paused"), or offers "Try again" after a failed read. The button
-   * is the only text: no status line, no hint under the amount (owner's button design).
-   */
   nextStep?: ActionNextStep | null
-  /**
-   * Why nobody can take this action on the market (a frozen band: "Market frozen"): the main button says it,
-   * disabled, before any wallet step. A translation key.
-   */
   unavailableReason?: string | null
-  /** Whether the market may be unavailable is still loading (`useFrozenMarket`): the button holds, as for a quote. */
   unavailablePending?: boolean
-  /** Whether the CTA waits for a typed amount; defaults to an editable, visible amount field. */
   amountRequired?: boolean
-  /** A secondary card right under the amount card (e.g. the position an exit acts on). */
   belowAmountSlot?: ReactNode
-  /** The action whose network cost the summary states (`useNetworkCostLabel`); none for an action without one. */
   networkCost?: NetworkCostAction
 }
-
-/** A link to the next step out of an empty state (already translated). External links open a new tab. */
 
 /** The smallest amount, in dollars, that opens or adds to a position (B1z8). */
 const MIN_ACTION_USD = 0.01
@@ -151,11 +113,8 @@ export type ActionEmptyLink = { label: string; href: string; external?: boolean 
 
 /** The main button's next step, the reason it is disabled, or a retry (already translated). */
 export type ActionNextStep = {
-  /** Why the action can't run, on the disabled button ("Deposits paused", "No ETH price"). */
   reason?: string | null
-  /** A read failed and reading again can work: the button reads "Try again". */
   retry?: (() => void) | null
-  /** `iconSrc`: a logo before the label (the DEX of "Add on Uniswap"); `pending`: the step is running. */
   action?: { label: string; onSelect?: () => void; href?: string; iconSrc?: string; pending?: boolean } | null
 }
 
@@ -331,10 +290,7 @@ export function ActionConfigureStage({
   const networkCostLabel = useNetworkCostLabel(networkCost, { gasUnits: preview?.gasUnits })
   const configureStage = stage === "error" ? "configure" : stage
   const amountEntered = parsePositiveActionAmount(amount) != null
-  // While a new amount is being quoted the preview is briefly empty. Every block below (the USD line, the health
-  // factor, the summary, the button's label) reads the last preview until the new one lands, so a keystroke never
-  // unmounts and remounts them and the health-factor bar moves from its last value instead of jumping.
-  // An amount that never gets a preview drops the held one after a moment, so stale figures never linger.
+  // Every block below (the USD line, the health factor, the summary, the button's label) reads the last preview until the new one lands, so a keystroke never unmounts and remounts them and the health-factor bar moves from its last value instead of jumping.
   const [heldPreview, setHeldPreview] = useState(preview)
   useEffect(() => {
     if (preview || !amountEntered) {
@@ -344,23 +300,15 @@ export function ActionConfigureStage({
     const timer = window.setTimeout(() => setHeldPreview(null), HELD_PREVIEW_MS)
     return () => window.clearTimeout(timer)
   }, [amount, amountEntered, preview])
-  // A blocked preview is not held: its "Action unavailable" stayed up after the amount was corrected (SQ20).
   const shownPreview = preview ?? (amountEntered && heldPreview?.allowed ? heldPreview : null)
-  // The summary states the action's network cost; a preview that carries its own (a swap quote's) keeps it.
   const summaryPreview =
     shownPreview && networkCostLabel !== undefined && shownPreview.networkCostLabel === undefined
       ? { ...shownPreview, networkCostLabel }
       : shownPreview
-  // The label follows the held preview; the button stays disabled until the quote for the typed amount lands.
   const isValid = Boolean(shownPreview?.allowed)
-  // A valid number whose first preview has not landed yet is quoting too: the button flashed "Invalid amount" for a
-  // frame on every first keystroke (B1t).
   const firstPreviewPending = amountEntered && !preview && !heldPreview && parsePositiveActionAmount(amount) != null
   const quotePending = (amountEntered && !preview && Boolean(heldPreview)) || (previewOutdated && Boolean(preview))
-  // When there is no position to reduce (e.g. repay with no debt, withdraw with nothing
-  // supplied), the preview is null — surface the caller's reason ("Nothing to repay") on the
-  // CTA instead of the generic "Enter a valid amount", which reads like a bug.
-  // A new position or deposit under a cent skips the platform fee (it rounds to $0) and wastes gas (B1z8): those actions need at least $0.01. Repaying or withdrawing dust stays allowed, to close it out.
+  // A new position or deposit under a cent skips the platform fee (it rounds to $0) and wastes gas (B1z8): those actions need at least $0.01.
   const dustAmount =
     MIN_AMOUNT_VERBS.has(verb) &&
     typeof shownPreview?.amountUsd === "number" &&
@@ -370,8 +318,6 @@ export function ActionConfigureStage({
     shownPreview?.blockedReason ??
     emptyReason ??
     (dustAmount ? STATUS_LINES.belowMinimum.replace("{amount}", "$0.01") : null)
-  // The caller's empty reason is already a short, button-sized label ("Nothing to deposit", "Nothing to repay"):
-  // the CTA states it as is, so it says what is missing instead of a mapped guess.
   const primaryLabel = primaryCtaLabel({
     stage: configureStage,
     verb,
@@ -382,21 +328,14 @@ export function ActionConfigureStage({
     amountExpected: amountRequired ?? (!hideAmountInput && !amountReadOnly),
     blockedSymbol: assetSymbol,
   })
-  // A guest (or a wallet still onboarding) keeps the form to explore quotes, but the CTA sends
-  // them to the dashboard onboarding instead of submitting.
   const accessCta = useTransactAccessCta()
   // A guest has no wallet: no balance line at all, never "Balance: 0" (empty-states spec, section 5).
   const guest = useTransactAccess() === "guest"
   const accessLabel = accessCta.label
-  // A wallet on another chain keeps the action's own label: the click asks the wallet to switch, then runs.
-  // Nothing eligible comes before the amount (spec section 3): the next step holds whatever is typed.
   const nextAction = nextStep?.action ?? null
-  // The full page is the sidebar's panel at a larger size: one primary button. "Cancel" only repeated the page's
-  // close button, so the footer keeps a second button only for a real step back (to the picker).
   const secondaryLabel = canGoBack ? secondaryCtaLabel(stage, { canGoBack }) : null
   // A risk that does not block (a low health factor, high leverage) turns the button amber: "Borrow · Risky".
   const risky = Boolean(shownPreview?.allowed && !shownPreview.risk?.about && (shownPreview.risk?.level === "warning" || shownPreview.risk?.level === "danger"))
-  // The main button, the card's only text (`lib/action-system/main-button.ts`), first match wins.
   const buttonState = mainButtonState({
     unavailable: unavailableReason ?? null,
     access: accessLabel ? { label: accessLabel, href: TRANSACT_ACCESS_HREF, onClick: accessCta.onClick } : null,
@@ -426,12 +365,8 @@ export function ActionConfigureStage({
   const showStackedAmount = amountPlacement === "stacked"
   const showInlineAmount = !hideAmountInput && !showStackedAmount
   const showStandaloneLeverage = Boolean(onMultiplierChange) && !(homeLayout && showStackedAmount)
-  // A blocked/invalid action has no valid projection — the engine returns
-  // after === before, so showing the metrics would misrepresent a SAFE, unchanged
-  // position. Hide the projected metrics and let the block reason speak instead.
+  // A blocked/invalid action has no valid projection — the engine returns after === before, so showing the metrics would misrepresent a SAFE, unchanged position.
   const previewBlocked = Boolean(shownPreview && !shownPreview.allowed && shownPreview.blockedReason)
-  // Rows for the details line: a claim's own rows, a blocked action's rate and fee only (no projection), or the
-  // action's summary rows. A product's detail content (Umbrella's risk figures) opens with them.
   // Before any amount or wallet the line still states the fee and the gas, so every action shows both, always: the fee is $0.00 until there is an amount to take it from.
   const restingCostRows: ActionMetricRow[] = [
     { id: "summary-fee", label: "Avana fee", value: formatActionUsd(0, { exact: true }), tooltip: ACTION_INFO_TOOLTIPS.fee },
@@ -446,8 +381,7 @@ export function ActionConfigureStage({
     : claimSummary
       ? claimSummaryRows(summaryPreview)
       : // A blocked action sends nothing, so it charges nothing: its line reads the resting $0.00 fee, never the fee of
-        // an amount it refuses ("Repay debt first" over "Avana fee $8.08"). Both networks.
-        // A guest is refused only for having no wallet: the line states the fee of the amount typed, as Support says.
+        // an amount it refuses ("Repay debt first" over "Avana fee $8.08").
         withCostRows(actionSummaryRows(summaryPreview, previewBlocked ? { showMetrics: false, showFee: guest } : {}), restingCostRows)
   const detailsMore = previewBlocked ? undefined : detailsSlot
 

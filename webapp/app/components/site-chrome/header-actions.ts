@@ -2,19 +2,11 @@ import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { umbrellaTabPath } from "@/app/lib/umbrella/tab-param"
 
 export type HeaderAction = {
-  /** Translated at the call site. */
   label: string
-  /** ActionIcon's name for the card's icon. */
   icon: string
-  /** The action's existing flow: its /actions page (which asks for the asset when none is given) or its product page. */
   href: string
 }
 
-/**
- * The wallet panel's Quick actions: nine cards, three across, in this order. Each opens a flow that already
- * exists, with the link the header's retired Quick actions panel gave it: Loop opens a new loop, Pledge LP is
- * Borrow's collateral supply, Stake opens /umbrella on its Stake tab, and Rewards opens the Rewards page.
- */
 export const QUICK_ACTIONS: readonly HeaderAction[] = [
   { label: "Deposit", icon: "deposit", href: actionPagePath("lend", "deposit") },
   { label: "Withdraw", icon: "withdraw", href: actionPagePath("lend", "withdraw") },

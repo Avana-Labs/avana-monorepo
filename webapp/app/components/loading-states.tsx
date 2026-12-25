@@ -43,28 +43,15 @@ import { isTestnetMode } from "@/app/lib/detail-page/dex-links"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
-/**
- * The loading shells users see:
- * - the detail pages' route `loading.tsx` (Lend, Borrow pool, Borrow asset and Loop): the page's own frame
- *   (DetailPageFrame) and parts with grey bars where the values go, so the page replaces the shell in place;
- * - the Portfolio while the onboarding gate checks a wallet (`RouteContentSkeleton`), and its sections' loading state.
- * List pages, Swap and Rewards have no loading shell: a navigation keeps the page it leaves until the next one is ready.
- */
-
 type BlockProps = {
   children: ReactNode
   className?: string
 }
 
-/**
- * Shared page shell. Width + padding must match the real route or the page shifts on
- * reveal; `mainClassName` lets a route override the padding to match its own main.
- */
+/** Shared page shell. Width + padding must match the real route or the page shifts on reveal; `mainClassName` lets a route override the padding to match its own main. */
 function Page({ children, className, mainClassName }: BlockProps & { mainClassName?: string }) {
   const { t } = useTranslation()
   return (
-    // A single polite status region announces the load once; the placeholder blocks inside
-    // are decorative (aria-hidden) so assistive tech isn't dragged across empty rectangles.
     <div className="bg-background" role="status" aria-busy="true" aria-live="polite" aria-label={t("Loading")}>
       <span className="sr-only">{t("Loading…")}</span>
       <main className={cn("container mx-auto", mainClassName ?? "px-4 py-8")}>
@@ -74,15 +61,10 @@ function Page({ children, className, mainClassName }: BlockProps & { mainClassNa
   )
 }
 
-/** Mirrors the borderless product cards (`bg-card`, no border/shadow). */
 function Surface({ children, className }: BlockProps) {
   return <section className={cn("rounded-radius-md border-0 bg-card shadow-none", className)}>{children}</section>
 }
 
-// Mirrors the Portfolio (`app/portfolio-2/portfolio-2-client.tsx`) so the page reveals in place: the greeting on a line
-// of its own, then the main column (the hero, the tab strip) and, from lg, the rail beside the chart with its flat
-// sections: For you (62px rows) and Recent activities (60px rows). Below lg it is one column with the rail under the
-// tabs, as the page is. Rendered BARE (no Page wrapper): the route already wraps content in `main.container > div`.
 function PortfolioPageSkeleton() {
   return (
     <>
@@ -189,37 +171,25 @@ function PortfolioPageSkeleton() {
   )
 }
 
-// market details — the shell is the page's own frame (DetailPageFrame) and layout (DetailHeroLayout, the sidebars'
-// frames and tabs) with grey bars where the values go, so the page replaces it in place.
-
 type DetailShellSpec = {
   testId: string
-  /** The breadcrumb's first link, the product's list page. */
   crumb: string
-  /** The page's outer wrapper: the Borrow asset page also fills the screen's height. */
   rootClassName: string
   paired: boolean
-  /** Lend leaves a wider gap between the title and the symbol. */
   titleRow: "tight" | "wide"
-  /** The single-asset pages show the symbol after the title. */
   subtitle: boolean
   heroBottom: string
   ranges: readonly ChartRangeOption[]
-  /** Loop's title is two parts ("USDC / GHO · Borrow GHO"): on phones the second takes a line of its own. */
   twoPartTitle: boolean
   statistics?: DetailStatisticsShell
-  /** The Borrow asset page's sidebar sticks under the header. */
   stickySidebar: boolean
 }
 
-/** Key Statistics' title: the section-title token, as the pages draw it. */
 const KEY_STATISTICS_TITLE = SECTION_TITLE_CLASS
 
-/** The ranges each hero offers: Lend and Borrow pool keep 1D; Borrow asset and Loop drop it for daily data. */
 const EVERY_RANGE = CHART_RANGE_OPTIONS
 const DAILY_RANGES = CHART_RANGE_OPTIONS.filter((range) => range !== "1D")
 
-/** Each page's layout, from its detail client (webapp/app/{lend,borrow,loop}/…/*-detail-client.tsx). */
 const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
   lend: {
     testId: "lend-market-detail-skeleton",
@@ -231,7 +201,6 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     heroBottom: "mb-12",
     ranges: EVERY_RANGE,
     twoPartTitle: false,
-    // Price, Available Liquidity, Supply APY (its green premium line under it) and Deposit capacity.
     statistics: { count: 4, titleClassName: KEY_STATISTICS_TITLE, premiumAt: 2 },
     stickySidebar: true,
   },
@@ -245,7 +214,6 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     heroBottom: "mb-12",
     ranges: EVERY_RANGE,
     twoPartTitle: false,
-    // Four top figures and the card's Market group (L10).
     statistics: { count: 4, titleClassName: SECTION_TITLE_CLASS, cardGroups: [2] },
     stickySidebar: true,
   },
@@ -259,7 +227,6 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     heroBottom: "mb-12",
     ranges: DAILY_RANGES,
     twoPartTitle: false,
-    // Available Liquidity, Borrow APY (its green premium line under it) and Borrow capacity.
     statistics: { count: 3, titleClassName: KEY_STATISTICS_TITLE, premiumAt: 1 },
     stickySidebar: true,
   },
@@ -273,8 +240,6 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     heroBottom: "mb-12",
     ranges: DAILY_RANGES,
     twoPartTitle: true,
-    // About right under the chart, then Key Statistics (L10): four top figures, then the card's Fees and Collateral
-    // pool groups (the debt has its own section under it since 22 Dec).
     statistics: { count: 4, titleClassName: KEY_STATISTICS_TITLE, cardGroups: [3, 3] },
     stickySidebar: true,
   },
@@ -290,15 +255,11 @@ function useHereArmedMorph() {
   return { key, hero: armed && armed.key === key && armed.icons.length > 0 ? armed : null }
 }
 
-/** A grey bar in a line of text, centred on it so the line keeps its height. */
 function LineBar({ className }: { className?: string }) {
   return <Skeleton className={cn("inline-block rounded-xs align-middle", className)} />
 }
 
-/**
- * The shell is a picture of the page: nothing in it can be focused or clicked, and assistive tech skips it (the status
- * region around it speaks for it).
- */
+/** The shell is a picture of the page: nothing in it can be focused or clicked, and assistive tech skips it (the status region around it speaks for it). */
 function makeInert(node: HTMLElement | null) {
   node?.setAttribute("inert", "")
   node?.setAttribute("aria-hidden", "true")
@@ -322,7 +283,6 @@ function ShellHeroIcons({
         <Skeleton className={cn(HERO_AVATAR_SIZE_CLASS, "rounded-full")} />
       </HeroAvatarPair>
     ) : (
-      // In the page's own icon box (an inline box on the cell's text line), so the cell is the page's height.
       <span className={HERO_AVATAR_CLASS}>
         <Skeleton className={cn(HERO_AVATAR_SIZE_CLASS, "rounded-full")} />
       </span>
@@ -342,11 +302,6 @@ function ShellHeroIcons({
   return paired ? <HeroAvatarPair>{avatars}</HeroAvatarPair> : <>{avatars}</>
 }
 
-/**
- * The page's three links before its data: a token page's are always CoinGecko, X and News; a Loop's are Uniswap, X
- * and DeFiLlama; a Borrow pool's follow its venue when a row or visit named it. Only then are the slots left empty.
- * The shell is inert, so the links can't be followed yet.
- */
 function shellLearnLinks(product: DetailProduct, hero: ArmedMorph | null, testnet: boolean): LearnLink[] | null {
   if (product === "lend" || product === "asset") {
     return tokenLearnLinks({ symbol: hero?.icons[0]?.label ?? hero?.subtitle ?? "", name: hero?.title })
@@ -357,13 +312,11 @@ function shellLearnLinks(product: DetailProduct, hero: ArmedMorph | null, testne
     venue,
     chainLabel: hero?.identity?.chainLabel ?? "",
     realNetwork: false,
-    // As the page: a testnet's pools are on no DEX list, so the shell draws no pool slot either.
     testnet,
     symbols: hero?.icons.map((icon) => icon.label) ?? [],
   })
 }
 
-/** The Loop debt token from the market's slug ("eth-usdt--usdt" borrows USDT). */
 function loopDebtSymbol(pathname: string): string | undefined {
   const slug = decodeURIComponent(pathname.split("/").filter(Boolean).at(-1) ?? "")
   const debt = slug.includes("--") ? slug.split("--").at(-1) : undefined
@@ -386,7 +339,6 @@ function DetailSidebarShell({
   return <LoopSidebarShell pair={symbols} debt={hero ? loopDebtSymbol(pathname) : undefined} />
 }
 
-/** A detail page's loading shell: the page's frame and parts, with grey bars where the values go. */
 export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
   const { t } = useTranslation()
   const pathname = usePathname() ?? ""
@@ -396,7 +348,6 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
   const shortLabelClassName = product === "asset" ? ASSET_SHORT_LABEL_CLASS : undefined
   // The page's round links as empty slots of their size, in the identity row on desktop as the page draws them.
   const testnet = isTestnetMode(networkMode)
-  // Before the venue is known: a testnet pool page draws two links (X, DeFiLlama; no DEX page), every other page three.
   const links = <HeroLinks links={shellLearnLinks(product, hero, testnet)} slots={product === "pool" && testnet ? 2 : 3} />
   const subtitle = !spec.subtitle ? null : hero ? (
     hero.subtitle ? (
@@ -439,9 +390,6 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
                     {spec.twoPartTitle ? <HeroTwoPartTitle title={hero.title} /> : hero.title}
                   </h1>
                 ) : (
-                  // Not an h1: a first visit's HTML holds this shell beside the page that replaces it, and an empty
-                  // title bar is no heading. Same box, so nothing moves when the page's h1 takes its place: the h1's
-                  // 8px bottom margin (globals.css gives every heading mb-2) is added here too.
                   <div className={cn(HERO_TITLE_CLASS, "mb-2")} data-shell-title>
                     <LineBar className="h-6 w-48" />
                   </div>
@@ -511,11 +459,6 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
   )
 }
 
-/**
- * The content skeleton under the persistent site header: the detail pages' shells by path, and the Portfolio's while
- * the onboarding gate checks a wallet (the only route the gate holds back, also at its old address /dashboard, which
- * next.config.mjs rewrites to /portfolio). Any other path draws nothing.
- */
 export function RouteContentSkeleton() {
   const pathname = usePathname() ?? ""
   if (pathname.startsWith("/borrow/collateral/")) return <DetailPageSkeleton product="pool" />
@@ -523,8 +466,7 @@ export function RouteContentSkeleton() {
   if (pathname.startsWith("/earn/assets/")) return <DetailPageSkeleton product="lend" />
   if (pathname.startsWith("/loop/markets/")) return <DetailPageSkeleton product="loop" />
   if (["/portfolio", "/dashboard"].some((route) => pathname === route || pathname.startsWith(`${route}/`))) {
-    // Must match the Portfolio route's own wrapper (app/portfolio/page.tsx) so the route skeleton and the real
-    // content paint at the identical position.
+    // Must match the Portfolio route's own wrapper (app/portfolio/page.tsx) so the route skeleton and the real content paint at the identical position.
     return (
       <Page mainClassName="px-3 py-6 sm:px-4 md:py-10">
         <PortfolioPageSkeleton />

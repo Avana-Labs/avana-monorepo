@@ -7,7 +7,6 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 import { localIconSrc } from "@/app/lib/local-asset-icons"
 
-/** One tool call of an answer, as the stream reports it. */
 export type AskAIToolStep = { id: string; name: string; state: "running" | "done" | "failed" }
 
 type Source = "avana" | "aave" | "uniswap" | "web"
@@ -19,7 +18,6 @@ const SOURCE: Record<Source, { label: string; icon?: string }> = {
   web: { label: "Web" },
 }
 
-/** Each tool's plain-words line and where it reads from. Unknown tools still show, as "Used a tool". */
 const TOOLS: Record<string, { label: string; source: Source }> = {
   read_portfolio: { label: "Read your wallet", source: "avana" },
   read_engine_snapshot: { label: "Read market data", source: "avana" },
@@ -51,7 +49,6 @@ const TOOLS: Record<string, { label: string; source: Source }> = {
   web_search: { label: "Searched the web", source: "web" },
 }
 
-/** The tool calls in a streamed answer's parts (`tool-<name>`), in order, with where each stands. */
 export function toolStepsFromParts(parts: unknown): AskAIToolStep[] {
   if (!Array.isArray(parts)) return []
   return parts.flatMap((part, index): AskAIToolStep[] => {
@@ -88,11 +85,6 @@ function StepMark({ state }: { state: AskAIToolStep["state"] }) {
   return <DrawnCheck drawn drawIn className="size-3.5 text-brand" strokeWidth={2.6} />
 }
 
-/**
- * What Ask AI looked at for this answer, as one quiet line between the paragraphs ("Used 2 tools ›"
- * writes "Ran 2 commands ›"): a spinner while a tool runs, and a tap opens the steps, each with a
- * tick and where it read from. Open while the answer is being written; a finished answer folds it to the line.
- */
 export function AskAIToolActivity({ steps, streaming }: { steps: readonly AskAIToolStep[]; streaming: boolean }) {
   const { t } = useTranslation()
   const [opened, setOpened] = useState<boolean | null>(null)

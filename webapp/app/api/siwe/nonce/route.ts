@@ -5,11 +5,7 @@ import { assertSameOriginRead } from "../../_lib/request-guards"
 
 /** Issue a single-use SIWE nonce, bound to the client via an httpOnly cookie. */
 export async function GET(request: Request) {
-  // GET endpoint: browsers omit the Origin header on a same-origin GET, so the app's own nonce fetch
-  // arrives with no Origin and the POST-tuned assertSameOrigin (fail-closed on a missing Origin) 403s
-  // it. Use the GET-tuned guard (keyed off the unforgeable, browser-set Sec-Fetch-Site) like
-  // /api/fx-rates. Cross-site is still blocked; the nonce is single-use + cookie-bound and useless
-  // without a signed /verify, so a same-origin/navigation nonce is harmless.
+  // GET endpoint: browsers omit the Origin header on a same-origin GET, so the app's own nonce fetch arrives with no Origin and the POST-tuned assertSameOrigin (fail-closed on a missing Origin) 403s it.
   if (!assertSameOriginRead(request)) return Response.json({ error: "origin not allowed" }, { status: 403 })
 
   const nonce = crypto.randomBytes(16).toString("hex")

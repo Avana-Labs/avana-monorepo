@@ -6,12 +6,7 @@ const REVALIDATE_SECONDS = 6 * 60 * 60
 const unavailable = () => NextResponse.json({ result: "error", rates: null }, { status: 502 })
 
 export async function GET(request: Request) {
-  // Same-origin only, GET-tuned: a browser sends no Origin header on a same-origin
-  // GET, so we key off Sec-Fetch-Site (unforgeable, browser-set) and only block a
-  // genuine cross-site fetch. The response is cached and cheap, but exposing the
-  // route cross-origin lets any site borrow this app's egress for the upstream FX
-  // endpoint. (Using assertSameOrigin here — which fails closed on a missing
-  // Origin — would 403 the app's own same-origin fetch.)
+  // Same-origin only, GET-tuned: a browser sends no Origin header on a same-origin GET, so we key off Sec-Fetch-Site (unforgeable, browser-set) and only block a genuine cross-site fetch.
   if (!assertSameOriginRead(request)) {
     return NextResponse.json({ error: "origin not allowed" }, { status: 403 })
   }

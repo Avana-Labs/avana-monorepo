@@ -89,7 +89,6 @@ import { useOptionalAvanaSessions as useOptionalSandboxSessions } from "@sandbox
 const DASH = "\u2014"
 const MASK = "••••"
 
-// Do not invent LP fee/status analytics — show dashes until live data exists.
 export function WalletMetricHeader({
   label,
   help,
@@ -117,12 +116,6 @@ const formatAssetAmount = (amount: number, symbol: string) => formatTokenAmount(
 
 const formatPoolAmount = (amount: number) => formatTokenAmount(amount, undefined, { display: true })
 
-/**
- * Token P/L against the onboarding cost basis. Free starter tokens are granted at
- * a recorded price (`priceUsdAtClaim`); the dashboard values the balance live, so
- * P/L = current value − amount × grant price. Null when there's no recorded basis
- * (e.g. tokens acquired by swap, or still loading) — the cell shows a dash.
- */
 function tokenPnl(
   row: DashboardWalletBalanceRow,
   priceUsdAtClaim: number | undefined,
@@ -134,22 +127,14 @@ function tokenPnl(
   return { pnlUsd, pnlPct: (pnlUsd / costBasisUsd) * 100 }
 }
 
-/**
- * A P/L's direction as it reads on screen: 0 when the figure rounds to zero in the format it is shown in, so a drift of
- * a fraction of a cent reads "$0.00", neutral, with no minus, arrow or red. Every P/L figure takes its sign from this.
- */
+/** A P/L's direction as it reads on screen: 0 when the figure rounds to zero in the format it is shown in, so a drift of a fraction of a cent reads "$0.00", neutral, with no minus, arrow or red. */
 export function pnlDirection(pnlUsd: number, format: (usd: number) => string): -1 | 0 | 1 {
   if (!Number.isFinite(pnlUsd) || pnlUsd === 0) return 0
   if (format(Math.abs(pnlUsd)) === format(0)) return 0
   return pnlUsd > 0 ? 1 : -1
 }
 
-/**
- * Wallet-wide unrealized P/L: sum each token's live value − its onboarding cost basis, over
- * every row that has a recorded basis. LP/swapped rows without a basis contribute nothing. The
- * aggregate percentage is dollar-weighted (Σ pnl ÷ Σ basis), so it matches the headline figure.
- * Returns null when no row carries a basis — the tile then shows a dash rather than a fake $0.
- */
+/** The aggregate percentage is dollar-weighted (Σ pnl ÷ Σ basis), so it matches the headline figure. */
 export function sumWalletPnl(
   rows: ReadonlyArray<DashboardWalletBalanceRow>,
   basisFor: (assetId: string) => number | undefined,
@@ -169,7 +154,6 @@ export function sumWalletPnl(
   return { pnlUsd, pnlPct: (pnlUsd / basisUsd) * 100 }
 }
 
-/** "Member since" tile: a compact month-year ("Aug 2026") from the onboarding timestamp. */
 export function formatMemberSince(sinceMs: number): string {
   return formatDate(sinceMs, { month: "short", year: "numeric" })
 }
@@ -236,7 +220,6 @@ const LP_VENUE_LABELS: Readonly<Record<string, string>> = {
     BORROW_MARKET_OPTIONS.find((option) => option.id === "aerodrome-slipstream")?.label ?? "Aerodrome Slipstream",
 }
 
-/** The support center with a request to support an LP NFT's pool, prefilled with the pool's pair, venue, chain and address. */
 export function supportRequestHref(row: DashboardWalletBalanceRow) {
   const lp = row.unsupportedLp!
   const venue = LP_VENUE_LABELS[lp.venue] ?? lp.venue
@@ -328,10 +311,6 @@ function PoolRiskPremiumCell({
   return <span className={cn(TABLE_CELL_NUMERIC)}>{mask(bps != null ? formatPercent(bps / 100) : DASH)}</span>
 }
 
-/**
- * The metric's text size steps down as its value grows ($1,000,000,000.00 and up), as the action pages' amounts do,
- * so a large balance stays on one line in its quarter-width cell.
- */
 export function walletMetricSizeClass(value: string): string {
   return statValueSizeClass(value)
 }
@@ -369,7 +348,6 @@ function WalletMetric({
   )
 }
 
-/** Compact P/L line shown under Value on desktop, or as a full mobile stat value. */
 function PnlLine({
   row,
   priceUsdAtClaim,
@@ -382,14 +360,11 @@ function PnlLine({
   priceUsdAtClaim: number | undefined
   exact: (usd: number) => string
   showBalance: boolean
-  /** `value` matches MarketMobileStatRow (15px); `caption` stays under desktop Value. */
   variant?: "caption" | "value"
-  /** Overrides the line's type. */
   className?: string
 }) {
   const sizeClass = variant === "value" ? "text-[15px] font-normal tracking-normal" : TABLE_CELL_CAPTION_UNCOLORED
   const pnl = tokenPnl(row, priceUsdAtClaim)
-  // No cost basis, no P/L line: an empty dash under every value only adds noise.
   if (!pnl) return null
   if (!showBalance) return <span className={cn(sizeClass, "text-muted-foreground", className)}>{MASK}</span>
 
@@ -407,7 +382,6 @@ function PnlLine({
   )
 }
 
-/** Value stacked over its P/L — the wallet's own live valuation plus P/L vs grant. */
 export function ValueWithPnl({
   row,
   priceUsdAtClaim,
@@ -421,11 +395,8 @@ export function ValueWithPnl({
   priceUsdAtClaim: number | undefined
   exact: (usd: number) => string
   showBalance: boolean
-  /** Overrides the value's type (Portfolio 2's compact tables). */
   valueClassName?: string
-  /** Overrides the P/L line's type. */
   pnlClassName?: string
-  /** Overrides the stack's layout (Portfolio 2 right-aligns it on phones). */
   className?: string
 }) {
   return (
@@ -442,8 +413,6 @@ export function ValueWithPnl({
   )
 }
 
-/** Per-row Swap CTA — table-styled button (matches the lend/borrow tables) that
- *  deep-links to the swap flow with this token preselected. */
 export function SwapAction({ assetId, label }: { assetId: string; label: string }) {
   return (
     <div className="flex justify-end">
@@ -457,10 +426,6 @@ export function SwapAction({ assetId, label }: { assetId: string; label: string 
   )
 }
 
-/**
- * "Wallet Value" = the value of funds currently available to the wallet owner. Callers pass rows
- * already filtered to wallet-accessible balances, so this is a plain sum of those holdings.
- */
 export function sumWalletValueUsd(rows: ReadonlyArray<{ valueUsd: number; sourceLabel: string }>): number {
   return rows.reduce((total, row) => total + row.valueUsd, 0)
 }
@@ -470,9 +435,6 @@ export function DashboardWalletTab({ walletId, balances }: { walletId: string; b
   const { exact, price, summary } = useCurrency()
   const { t, language } = useTranslation()
   const borrowSession = useBorrowSessionContextOptional()
-  // The Wallet tab shows unallocated/free funds plus product buckets that are available again
-  // after a withdrawal. Prefer the canonical liquid row when a product also mirrors that asset,
-  // so Lend withdrawals do not appear twice while returned Borrow LPs remain visible as Pools.
   const convexBalances = useConvexProductWalletBalances(balances === undefined ? walletId : null)
   const effectiveBalances = balances ?? convexBalances ?? undefined
   const claimBasis = useConvexClaimBasis(balances === undefined ? walletId : null)
@@ -481,7 +443,6 @@ export function DashboardWalletTab({ walletId, balances }: { walletId: string; b
   const rows = selectDashboardWalletValueRows(
     buildDashboardWalletBalanceRows({ walletId, balances: effectiveBalances, priceFor }),
   )
-  // Sandbox: the wallet's Umbrella stake tokens sit with its other tokens (the session is absent elsewhere).
   const sandboxUmbrella = (useOptionalSandboxSessions() as { umbrella?: Parameters<typeof sandboxUmbrellaStakeRows>[0] } | null | undefined)
     ?.umbrella
   const tokens = [...rows.filter((row) => !row.isLpToken), ...sandboxUmbrellaStakeRows(sandboxUmbrella, priceFor)]

@@ -37,16 +37,11 @@ function accountHealthFactor(state: BorrowSystemState, walletId: string, marketI
   return metrics.totalBorrowedUsd6 > 0n ? fixedToNumber(metrics.healthFactorWad, 18) : Number.POSITIVE_INFINITY
 }
 
-/**
- * "Available to borrow" on this market's account: what the borrow form's Max fills (`borrowLimits` safe maximum, a
- * health factor of 1.10 within the borrowing power), from the same market-scoped metrics the borrow preview reads, so
- * Portfolio and the form show one number. The asset's market liquidity is the form's own extra cap.
- */
+/** "Available to borrow" on this market's account: what the borrow form's Max fills (`borrowLimits` safe maximum, a health factor of 1.10 within the borrowing power), from the same market-scoped metrics the borrow preview reads, so Portfolio and the form show one number. */
 export function availableToBorrowUsd(
   state: BorrowSystemState,
   walletId: string,
   marketId: string,
-  /** A wallet LP the borrow's batch pledges first (Home Borrow): its value counts as collateral. */
   pledgeUsd6 = 0n,
 ): number {
   if (!state.accounts[walletId] || !state.markets[marketId]) return 0
@@ -66,7 +61,6 @@ export function selectPortfolioSupplyRows(state: BorrowSystemState, walletId: st
   const debts = selectInitialBorrowDebts(state, walletId)
   const account = state.accounts[walletId]
 
-  // An account that could not be read keeps its row, marked "Price unavailable", instead of vanishing or reading $0.
   const listed = new Set(pools.map((pool) => pool.id))
   const unreadable = (account?.unavailableMarketIds ?? []).filter((id) => !listed.has(id) && state.markets[id])
   const unavailableRows: SupplyRowContext[] = unreadable.length
@@ -107,9 +101,7 @@ export function selectPortfolioSupplyRows(state: BorrowSystemState, walletId: st
   return [...rows, ...unavailableRows]
 }
 
-// Health factor for a debt row: the chain's own for the debt's account, else computed from that account (its market)
-// alone. Without a market, the debt's Spoke; failing that, the wallet-wide health factor, so a debt row can never
-// falsely read ∞ ("safe") while the wallet owes.
+// Health factor for a debt row: the chain's own for the debt's account, else computed from that account (its market) alone.
 function debtHealthFactor(
   state: BorrowSystemState,
   walletId: string,
@@ -132,8 +124,7 @@ function debtHealthFactor(
 export function selectPortfolioDebtRows(state: BorrowSystemState, walletId: string): DebtRowContext[] {
   const account = state.accounts[walletId]
   if (!account) return []
-  // Resolve against the FULL market catalog, not just pledged pools: a debt whose account has since released its
-  // collateral must still show while "Total Borrowed" counts it.
+  // Resolve against the FULL market catalog, not just pledged pools: a debt whose account has since released its collateral must still show while "Total Borrowed" counts it.
   const poolById = new Map(selectAllAvailableCollateralPools(state, walletId).map((pool) => [pool.id, pool]))
   const walletHealthFactor = selectWalletBorrowSnapshot(state, walletId).healthFactor
   const rows: DebtRowContext[] = []
@@ -143,9 +134,7 @@ export function selectPortfolioDebtRows(state: BorrowSystemState, walletId: stri
     const pool = position.marketId ? poolById.get(position.marketId) : undefined
     if (!pool) continue
     const borrowedUsd = fixedToNumber(currentDebtValueUsd6(position), 6)
-    // Single-source the borrow APR to the current market rate (base × (1 + the market's premium)) via the
-    // shared debtBorrowAprPct helper — the SAME source the borrow list and action page use —
-    // instead of the stored position rate, so the three surfaces can never disagree.
+    // Single-source the borrow APR to the current market rate (base × (1 + the market's premium)) via the shared debtBorrowAprPct helper — the SAME source the borrow list and action page use — instead of the stored position rate, so the three surfaces can never disagree.
     const asset = state.assets[position.assetId]
     const borrowApr =
       asset != null
@@ -168,9 +157,7 @@ export function selectPortfolioDebtRows(state: BorrowSystemState, walletId: stri
       liquidationThresholdUsd: pool.liquidationUsd,
       healthFactor: debtHealthFactor(state, walletId, position, walletHealthFactor),
       borrowApr,
-      // Accrue from this debt's own open time at the rate shown in the row, instead of the engine
-      // index (which only advances on read and shares one account clock any action resets). Matches
-      // the Interest Owed tile's per-position basis and the Lend counters.
+      // Accrue from this debt's own open time at the rate shown in the row, instead of the engine index (which only advances on read and shares one account clock any action resets).
       interestKnown: position.outstandingInterestUsd6 !== null,
       accruedInterestUsd: position.outstandingInterestUsd6 !== undefined
         ? fixedToNumber(position.outstandingInterestUsd6 ?? 0n, 6)
@@ -234,10 +221,7 @@ export function selectBorrowSnapshot(state: BorrowSystemState, walletId: string)
   }
 }
 
-/**
- * The summary's health factor: the weakest account's. Each account is liquidated on its own, so a wallet-wide ratio
- * (all liquidation value over all debt) would hide an account close to 1. Null without debt.
- */
+/** The summary's health factor: the weakest account's. */
 export function weakestAccountHealthFactor(
   rows: ReadonlyArray<{ borrowedUsd: number; healthFactor: number | null }>,
 ): number | null {
@@ -245,10 +229,7 @@ export function weakestAccountHealthFactor(
   return owing.length ? Math.min(...owing.map((row) => row.healthFactor as number)) : null
 }
 
-/**
- * Collateral and liquidation value over the debt rows, each account counted once (an account with two debts has two
- * rows that carry the same account figures).
- */
+/** Collateral and liquidation value over the debt rows, each account counted once (an account with two debts has two rows that carry the same account figures). */
 export function accountSummaryTotals(
   rows: ReadonlyArray<{ pool: { id: string; collateralUsd: number }; liquidationThresholdUsd: number }>,
 ): { collateralUsd: number; liquidationValueUsd: number } {
@@ -262,18 +243,11 @@ export function accountSummaryTotals(
   return { collateralUsd, liquidationValueUsd }
 }
 
-/**
- * The account's liquidation threshold as a percent of its collateral: the positions' liquidation
- * value over their collateral value. Undefined without collateral.
- */
+/** The account's liquidation threshold as a percent of its collateral: the positions' liquidation value over their collateral value. */
 export function accountLiquidationThresholdPct(liquidationValueUsd: number, collateralUsd: number): number | undefined {
   return collateralUsd > 0 ? (liquidationValueUsd / collateralUsd) * 100 : undefined
 }
 
-/**
- * What the wallet's account on a market earns and pays in a year, and the rates one more dollar of its LP or of
- * `assetId`'s debt adds: the pool's fee APY and the debt's rate, both as Portfolio's rows read them.
- */
 export function positionYield(
   state: BorrowSystemState,
   walletId: string,
@@ -286,7 +260,6 @@ export function positionYield(
   const rateOf = (id: string) => {
     const asset = state.assets[id]
     if (!asset) return 0
-    // As an APY, the rate the review and Portfolio quote: charged at its APR, the position's net rate read too high.
     return (
       aprToApyPct(
         debtBorrowAprPct(asset.borrowConfig.baseBorrowAprWad, market, () =>

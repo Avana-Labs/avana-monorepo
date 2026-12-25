@@ -21,7 +21,6 @@ export function SwapStyleField({
 }: {
   label: string
   children: React.ReactNode
-  /** Shown at the end of the label row (the hover chips: 25/50/75/Max, quick-pick tokens). */
   aside?: ReactNode
   tone?: "raised" | "inset"
   className?: string
@@ -30,10 +29,7 @@ export function SwapStyleField({
     <div
       className={cn(
         ACTION_FIELD_SURFACE_CLASS,
-        // An open asset menu (a listbox inside the field) lifts the field above the boxes and buttons below it.
         "group/field relative transition-[border-color] duration-200 has-[[role=listbox]]:z-30",
-        // Uniswap's swap panel: the field being typed in is a page-colored card with a hairline, the other a
-        // neutral fill with no border. Focus only darkens the hairline; no colored glow.
         tone === "raised" &&
           cn(ACTION_PRIMARY_SURFACE_CLASS, "text-card-foreground focus-within:border-foreground/15"),
         tone === "inset" && cn(ACTION_SECONDARY_SURFACE_CLASS, "text-card-foreground"),

@@ -1,10 +1,6 @@
 import type { LendTransactionIntent, LendTransactionPreview } from "@/app/lib/lend-system/contracts"
 
-/**
- * What a deposit or withdrawal leaves, from figures already on the page: shown the moment an amount is typed, while
- * the chain preview is read. That took about two seconds with "$0.00" under the amount and no rows. It never
- * enables the button: only the chain preview does.
- */
+/** What a deposit or withdrawal leaves, from figures already on the page: shown the moment an amount is typed, while the chain preview is read. It never enables the button: only the chain preview does. */
 export function estimateLendPreview(
   intent: LendTransactionIntent,
   input: {

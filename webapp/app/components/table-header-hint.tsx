@@ -4,22 +4,15 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 import { createPortal } from "react-dom"
 import { cn } from "@/lib/utils"
 
-// useLayoutEffect warns during SSR; positioning only ever runs client-side after an open.
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect
 
 type Coords = { top: number; left: number; placement: "top" | "bottom" }
 
-/**
- * Desktop table header label that explains itself on hover: no (i) icon, the whole label is
- * the trigger. Mouse only (touch taps would fight the sort buttons), plus keyboard focus for
- * sortable headers. The bubble portals to body so table scroll wrappers can't clip it.
- */
 export function TableHeaderHint({
   hint,
   children,
   className,
 }: {
-  /** Already-translated explanation. */
   hint: string
   children: ReactNode
   className?: string

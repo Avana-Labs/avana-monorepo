@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// A typed client for every endpoint of the indexer's private export (services/indexer/EXPORT.md). Each request is
-// signed; 204 means "nothing new yet" and returns null; 503 (the indexer is still reindexing) throws
-// `ExportUnavailable`, as does a failed connection. Other non-2xx responses throw `ExportHttpError`.
-// Every response is checked by the matching validator before it is returned.
+// A typed client for every endpoint of the indexer's private export (services/indexer/EXPORT.md).
 
 import type { ExportPage, HistoryPage, PremiumRefreshList } from "@avana/services-common/export";
 import { EXPORT_MAX_RECORDS, HISTORY_MAX_RECORDS } from "@avana/services-common/export";
@@ -35,7 +32,6 @@ export interface ExportClientOptions {
   readonly keyId: string;
   readonly secretBase64: string;
   readonly fetch?: typeof fetch;
-  /** Unix seconds; defaults to the wall clock. */
   readonly now?: () => number;
 }
 
@@ -69,7 +65,6 @@ export function createExportClient(options: ExportClientOptions) {
   }
 
   return {
-    /** The next event page after `throughBlock` (null: from the start); null when no new block is servable. */
     async pages(chainId: number, throughBlock: bigint | null, limit = EXPORT_MAX_RECORDS): Promise<ExportPage | null> {
       const after = throughBlock === null ? "" : `&after=${throughBlock}`;
       const page = await get<ExportPage>(`/export/v1/pages?chainId=${chainId}${after}&limit=${limitIn(limit, EXPORT_MAX_RECORDS)}`);
@@ -77,7 +72,6 @@ export function createExportClient(options: ExportClientOptions) {
       return page;
     },
 
-    /** Closed series buckets after `throughTime` (-1: from the start); null when none closed. */
     async series(chainId: number, throughTime: number, limit = SERIES_MAX_RECORDS): Promise<SeriesExportPage | null> {
       const after = throughTime >= 0 ? `&after=${throughTime}` : "";
       const page = await get<SeriesExportPage>(`/export/v1/series?chainId=${chainId}${after}&limit=${limitIn(limit, SERIES_MAX_RECORDS)}`);

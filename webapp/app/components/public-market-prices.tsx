@@ -3,7 +3,6 @@
 import type { ReactNode } from "react"
 import { TokenPricesProvider } from "@/app/lib/prices/token-prices-context"
 
-/** Live public prices for market lists that do not need a wallet session. */
 export function PublicMarketPrices({
   children,
   initialTokenPrices,

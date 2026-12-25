@@ -6,7 +6,6 @@ import {
 } from "@/app/components/display-preferences"
 import type { Theme } from "@/app/components/theme-provider"
 
-/** Display preferences mirrored between local UI state and Convex wallet profiles. */
 export type StoredPreferences = {
   theme?: Theme
   language?: LanguageCode
@@ -40,7 +39,6 @@ function isCurrency(value: string | undefined): value is CurrencyCode {
   return CURRENCY_OPTIONS.some((option) => option.code === value)
 }
 
-/** Drop unknown / malformed fields from a Convex (or local) preferences blob. */
 export function normalizePreferences(preferences: StoredPreferences | null | undefined): StoredPreferences | null {
   if (!preferences) return null
   const normalized: StoredPreferences = {}
@@ -53,7 +51,6 @@ export function normalizePreferences(preferences: StoredPreferences | null | und
   return Object.keys(normalized).length > 0 ? normalized : null
 }
 
-/** Stable identity string for echo / no-op detection across pull and push. */
 export function serializePreferences(preferences: StoredPreferences): string {
   return JSON.stringify({
     theme: preferences.theme ?? null,
@@ -72,10 +69,6 @@ export function snapshotLocalPreferences(local: LocalPreferenceState): StoredPre
   }
 }
 
-/**
- * Apply remote fields that differ from local UI state.
- * Returns true when at least one setter was called.
- */
 export function applyRemotePreferences(
   remote: StoredPreferences,
   local: LocalPreferenceState,

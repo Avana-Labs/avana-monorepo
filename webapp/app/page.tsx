@@ -11,11 +11,9 @@ export const metadata: Metadata = {
     keywords: ["Avana", "borrow LP tokens", "DeFi lending", "Aave v4"],
     index: true,
   }),
-  // The root layout's "%s | Avana" template reaches the pages below it, not the home page beside it.
   title: { absolute: "Trade | Avana" },
 }
 
-/** The homepage opens the Swap workspace. */
 export default function HomePage() {
   return (
     <PageTransition>

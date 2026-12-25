@@ -9,18 +9,12 @@ export function emptyLendSystemState(walletId: string, now = Date.now()): LendSy
   return { now, markets: {}, positions: {}, walletBalances: { [walletId]: {} }, transactions: [] }
 }
 
-/**
- * One lend row from services/convex `markets.listMarketSnapshots` (scope === "lend"): one Hub
- * asset. Loose `scope: string` so the raw query result (which also carries asset/pool rows) is
- * assignable without a cast.
- */
 export type LendConvexSnapshot = {
   slug: string
   scope: string
   name?: string
   symbol?: string
   chainId?: number
-  /** The Hub of this asset (address) and its display label. */
   hubId?: string
   hubLabel?: string
   category?: string
@@ -35,7 +29,6 @@ export type LendConvexSnapshot = {
   availableUsd: number
   utilizationPct: number
   supplyApyPct: number
-  /** The part of `supplyApyPct` borrowers' collateral risk premiums pay (the Sandbox ledger states it; a chain row does not). */
   riskPremiumApyPct?: number
   borrowAprPct?: number
 }
@@ -48,11 +41,6 @@ function categoryOf(value: string | undefined, symbol: string): LendMarketCatego
   return value === "stable" || (!value && categorizeMarket(symbol) === "forex") ? "stable" : "crypto"
 }
 
-/**
- * One Lend market built only from what services/convex reports; nothing is filled from a static catalog. The USD
- * figures are kept as reported. With no price for the asset the price is NaN, so token amounts and USD values derived
- * from it read "—" instead of treating the asset as worth $1.
- */
 export function lendMarketFromSnapshot(row: LendConvexSnapshot, rank: number, now: number): LendMarket {
   const snap = withLendFixture(row)
   const livePrice = finite(snap.assetPriceUsd)
@@ -90,10 +78,6 @@ export function lendMarketFromSnapshot(row: LendConvexSnapshot, rank: number, no
   }
 }
 
-/**
- * Replace the Lend markets of a state with the Hub assets services/convex reports. Wallet
- * positions are untouched. Returns the SAME state reference when nothing changed.
- */
 export function mergeConvexLendSnapshots(
   state: LendSystemState,
   snapshots: readonly LendConvexSnapshot[],
@@ -105,7 +89,6 @@ export function mergeConvexLendSnapshots(
   rows.forEach((snap, index) => {
     const next = lendMarketFromSnapshot(snap, index + 1, now)
     const existing = state.markets[snap.slug]
-    // Keep the previous object when only the timestamps differ, so memoized readers stay stable.
     markets[snap.slug] =
       existing &&
       JSON.stringify({ ...existing, lastAccrualTimestamp: 0, priceUpdatedAt: 0 }) ===

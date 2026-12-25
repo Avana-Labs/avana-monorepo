@@ -5,13 +5,6 @@ import { LearnSection as SharedLearnSection, type LearnCard } from "@/app/compon
 import { Compass, GraduationCap, Layers3, Repeat, ShieldCheck, Unlock } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 
-/**
- * "Learn Avana" explainer cards — a full-card teaching layout (icon + title + body, no
- * links). Copy is drawn from the Avana
- * FAQ topics (keep your LP position, borrowing power, drawdowns, isolated risk,
- * repay/close) plus a product overview. Titles and bodies are translated like every
- * other string (French showed them in English).
- */
 const LEARN_CARDS: readonly LearnCard[] = [
   {
     title: "Keep your LP position",
@@ -45,7 +38,6 @@ const LEARN_CARDS: readonly LearnCard[] = [
   },
 ]
 
-/** Portfolio's Learn Avana: its six cards in the Learn section it shares with Umbrella (`app/components/learn-section`). */
 export const LearnSection = memo(function LearnSection() {
   const { t } = useTranslation()
   const cards = useMemo(() => LEARN_CARDS.map((card) => ({ ...card, title: t(card.title), body: t(card.body) })), [t])

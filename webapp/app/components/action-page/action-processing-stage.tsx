@@ -16,7 +16,6 @@ export function ActionProcessingStage({
 }: {
   verb: string
   preview: ActionPreviewUi | null
-  /** Kept for callers; the page's own close button leaves the action running. */
   closeHref?: string
   onClose?: () => void
   stage?: ActionStage
@@ -25,11 +24,8 @@ export function ActionProcessingStage({
   const sandbox = useNetworkMode() === "sandbox"
   const signed = useActionSigned()
   void stage
-  // The amount's last word names the token, unless it is not one: Remove's "25%" drew a grey "25%" circle (B1z2).
   const lastWord = preview?.amountLabel.split(" ").slice(-1)[0] ?? ""
   const symbol = /^[A-Za-z][A-Za-z0-9.-]*$/.test(lastWord) ? lastWord : (preview?.assetSymbol ?? "Asset")
-  // An LP pair's action (a Loop, a pledge) shows the pair's two icons, as its receipt does. Its amount is in dollars,
-  // and the circle drew "$1." from it.
   const pair =
     preview?.assetSymbol && preview.borrowSymbol ? { first: preview.assetSymbol, second: preview.borrowSymbol } : null
 
@@ -54,7 +50,6 @@ export function ActionProcessingStage({
               redundant across every action, so it's intentionally not rendered. */}
           <ProcessingNarration
             verb={verb}
-            // On a chain the lines follow the real wallet and block (B1m); the Sandbox has no wallet and plays its own.
             waiting={!sandbox}
           />
         </div>

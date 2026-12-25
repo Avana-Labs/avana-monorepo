@@ -6,10 +6,7 @@ import type { PageScope } from "./lib/uiTypes.ts";
 import { hubAssetKey } from "./lib/pages.ts";
 import { EMPTY_WORLD, asRows, checkedRows, withVisuals, type World } from "./model.ts";
 
-/**
- * Detail joins stay within the selected chain and Spoke. Prices retain all Hub candidates on that chain. A slug two
- * chains share opens its oldest row (`.first()`), as the page's other reads do, and never throws.
- */
+/** Detail joins stay within the selected chain and Spoke. A slug two chains share opens its oldest row (`.first()`), as the page's other reads do, and never throws. */
 export async function loadDetailWorld(
   ctx: QueryCtx,
   scope: PageScope,

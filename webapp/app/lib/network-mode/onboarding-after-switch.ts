@@ -8,17 +8,11 @@ import { IS_DEV_SHORTCUT_MODE } from "@/app/lib/test-mode"
 import { isNetworkModeConnected, useNetworkMode, useNetworkSwitch } from "./client"
 import type { NetworkModeId } from "./modes"
 
-/**
- * Switching to a chain mode opens its onboarding page for a viewer who has not entered it yet: a guest, or a signed-in
- * wallet the gate finds still onboarding. Only the switch itself asks for it (the header switch,
- * the mobile menu, the Sandbox notice), never a page load, so a link to a Sepolia market still opens that market.
- */
+/** Switching to a chain mode opens its onboarding page for a viewer who has not entered it yet: a guest, or a signed-in wallet the gate finds still onboarding. */
 
-/** What the onboarding gate knows about the viewer: a guest, a wallet still onboarding, one that finished, or not yet. */
 export type OnboardingSwitchStatus = "guest" | "blocked" | "done" | "unknown"
 
 let request: NetworkModeId | null = null
-/** The onboarding page is on its way after a switch: the new mode's page stays hidden until it lands. */
 let redirecting = false
 const listeners = new Set<() => void>()
 
@@ -41,16 +35,11 @@ function subscribe(listener: () => void) {
   }
 }
 
-/** Asked by the switch: open the onboarding page once the tab is on `mode`. Null (a switch to Sandbox) drops it. */
 export function requestOnboardingAfterSwitch(mode: NetworkModeId | null) {
   setRequest(mode)
 }
 
-/**
- * In the onboarding gate. Once a requested switch has landed, opens the onboarding page for a guest or a wallet still
- * onboarding and drops the request for one that finished; while the wallet's verdict is unknown it waits, so a wallet
- * that already entered never passes through onboarding. Null: this gate does not decide (the signed-in gate does).
- */
+/** Once a requested switch has landed, opens the onboarding page for a guest or a wallet still onboarding and drops the request for one that finished; while the wallet's verdict is unknown it waits, so a wallet that already entered never passes through onboarding. */
 export function useOnboardingAfterSwitch(status: OnboardingSwitchStatus | null) {
   const mode = useNetworkMode()
   const pending = useNetworkSwitch()
@@ -66,7 +55,6 @@ export function useOnboardingAfterSwitch(status: OnboardingSwitchStatus | null) 
     if (status === null || status === "unknown") return
     setRequest(null)
     if (status === "done") return
-    // A mode with no deployment data here shows its "coming soon" panel: no onboarding over it.
     if (!isNetworkModeConnected(requested)) return
     const path = onboardingPath()
     if (pathname === path) return
@@ -81,11 +69,6 @@ export function useOnboardingAfterSwitch(status: OnboardingSwitchStatus | null) 
   }, [pathname])
 }
 
-/**
- * Whether the page under the header waits for the onboarding page a switch opens, for ConditionalSiteChrome: a guest's
- * switch to a chain mode painted that mode's figures before the jump to /onboarding. True from the
- * commit that lands the switch, for a guest (who is always sent to onboarding), until the onboarding page is on screen.
- */
 export function useOnboardingSwitchHold(): boolean {
   const mode = useNetworkMode()
   const requested = useSyncExternalStore(subscribe, () => request, () => null)
@@ -97,7 +80,6 @@ export function useOnboardingSwitchHold(): boolean {
 
 const RETURN_KEY = "avana.onboarding.return.v1"
 
-/** The page the switch left for onboarding, so a switch back to Sandbox returns there, not home. */
 function rememberPageBeforeOnboarding(path: string) {
   try {
     window.sessionStorage.setItem(RETURN_KEY, path)
@@ -118,7 +100,6 @@ export function takePageBeforeOnboarding(): string {
   return "/"
 }
 
-/** Test reset. */
 export function resetOnboardingAfterSwitchForTests() {
   request = null
   redirecting = false

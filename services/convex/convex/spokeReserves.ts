@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// CDP debt reserves by scope key, each joined (not copied) to its Spoke slice and the key of its Hub asset; the page
-// then reads that Hub asset with `hubAssets.get`, the same document the Lend page reads.
 
 import { v } from "convex/values";
 import { query, type QueryCtx } from "./_generated/server";

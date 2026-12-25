@@ -41,10 +41,7 @@ import { cardsOfParts, nextProposalOutcome, type ProposalOutcome, type RecentCar
 /** Money is shown to the cent, so the model is handed cents (not 962728.1321171904). */
 const toCents = (usd: number) => Math.round(usd * 100) / 100
 
-/**
- * Rounds every `*Usd` total to the cent, then rebuilds Net Value from the ROUNDED components so
- * "Lend + Borrow + Liquid = Net value" still adds up exactly in what the user reads.
- */
+/** Rounds every `*Usd` total to the cent, then rebuilds Net Value from the ROUNDED components so "Lend + Borrow + Liquid = Net value" still adds up exactly in what the user reads. */
 export function toCentsTotals<T extends Record<string, unknown>>(totals: T): T {
   const rounded: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(totals)) {
@@ -64,14 +61,12 @@ export function toCentsTotals<T extends Record<string, unknown>>(totals: T): T {
 
 type PortfolioReadCtx = Pick<QueryCtx | MutationCtx, "auth" | "db">
 
-/** The running turn alone, for a read that needs none of what its tab sent. */
 async function readRunningTurnRow(ctx: Pick<QueryCtx, "db">, turnId: Id<"askAITurns">) {
   const turn = await ctx.db.get(turnId)
   if (!turn || turn.status !== "running") throw new Error("Ask AI turn is not running")
   return turn
 }
 
-/** The running turn with the positions and market rows its tab sent. */
 async function readRunningTurn(ctx: Pick<QueryCtx, "db">, turnId: Id<"askAITurns">) {
   const turn = await readRunningTurnRow(ctx, turnId)
   return { ...turn, ...(await turnSnapshot(ctx, turn)) }
@@ -81,12 +76,7 @@ async function readRunningTurnWallet(ctx: Pick<QueryCtx, "db">, turnId: Id<"askA
   return (await readRunningTurnRow(ctx, turnId)).wallet
 }
 
-// Scheduled actions have no client auth: the queue stamped this wallet from the authenticated
-// identity, and a model can only supply the running turn ID internally.
-/**
- * Where a turn's check-ins live: a Sandbox tab keeps its own (the tab sends them with its positions, and Ask AI hands a
- * new one back to the tab), a chain turn's are the wallet's on the backend.
- */
+// Scheduled actions have no client auth: the queue stamped this wallet from the authenticated identity, and a model can only supply the running turn ID internally.
 export const checkinOwnerForTurn = internalQuery({
   args: { turnId: v.id("askAITurns") },
   handler: async (ctx, { turnId }) => {
@@ -104,14 +94,7 @@ export const aaveWalletForTurn = internalQuery({
 })
 
 
-/**
- * The wallet tools (portfolio, engine snapshot, borrow capacity, position risk, borrow simulation,
- * stress) read a wallet's positions. Those will come from live chain reads (each account's Spoke
- * `getUserAccountData` and the LP vault's positions, the Lend Spoke's supplied assets) in a Convex action; until that lands each tool answers that the
- * data is not available yet, never with figures from another source. The one exception is Sandbox: its positions
- * exist only in the asker's tab, which sends them with the turn, so a Sandbox turn is answered from them, marked
- * simulated (see lib/askAI/sandboxSnapshot.ts).
- */
+/** Those will come from live chain reads (each account's Spoke `getUserAccountData` and the LP vault's positions, the Lend Spoke's supplied assets) in a Convex action; until that lands each tool answers that the data is not available yet, never with figures from another source. */
 const WALLET_DATA_UNAVAILABLE = "Wallet positions are not available yet in Ask AI. Avana reads them from the chain, which is coming soon."
 
 async function walletDataUnavailable(ctx: PortfolioReadCtx) {
@@ -120,7 +103,6 @@ async function walletDataUnavailable(ctx: PortfolioReadCtx) {
   return { unavailable: true as const, message: WALLET_DATA_UNAVAILABLE }
 }
 
-/** A wallet tool's answer: figures, or a wallet requirement or "not available" message in their place. */
 type WalletToolAnswer = { walletRequired?: true; unavailable?: true; message?: string; [field: string]: unknown }
 
 /** A turn's wallet read: from the Sandbox tab's snapshot when the turn carries one, otherwise not available yet. */
@@ -130,7 +112,6 @@ async function walletReadForTurn(
   fromSandbox: (snapshot: SandboxSnapshot, prompt: string) => WalletToolAnswer,
 ): Promise<WalletToolAnswer> {
   const turn = await readRunningTurn(ctx, turnId)
-  // The tab sent its positions before its Portfolio had loaded them: no figure is computed from a part of them (a 4 s old page answered "$55,777.62 deposited" while Portfolio read $301,234.00).
   if (turn.sandboxSnapshot && positionsStillLoading(turn.sandboxSnapshot)) return positionsLoadingAnswer(turn.sandboxSnapshot)
   if (turn.sandboxSnapshot) return fromSandbox(turn.sandboxSnapshot, turn.prompt)
   if (!turn.wallet) return { walletRequired: true as const, message: ASK_AI_WALLET_REQUIRED }
@@ -148,13 +129,11 @@ export const activityForTurn = internalQuery({
   handler: async (ctx, { turnId, limit }) => {
     const turn = await readRunningTurn(ctx, turnId)
     const shot = turn.sandboxSnapshot
-    // A connected wallet's tab that has not read its Activity yet sends none: the indexed rows answer instead, unless
-    // the tab is still reading it (then an older indexed row is never given as the latest).
+    // A connected wallet's tab that has not read its Activity yet sends none: the indexed rows answer instead, unless the tab is still reading it (then an older indexed row is never given as the latest).
     const tabStillReading = shot ? positionsStillLoading(shot) || (shot.notReadYet ?? []).some((part) => /activity/i.test(part)) : false
     if (shot && (tabStillReading || !(shot.source === "wallet" && !shot.activity?.length && turn.wallet))) return sandboxActivity(shot, limit)
     if (!turn.wallet) return { walletRequired: true as const, message: ASK_AI_WALLET_REQUIRED }
     const rows = await chainActivity(ctx, turn.wallet, limit)
-    // Times as the user's app shows them, in their own zone ("6:27 AM UTC" where the app read 1:27 AM).
     return {
       dataSource: "onchain",
       timeNote: activityTimeNote(shot?.timeZone),
@@ -167,15 +146,10 @@ export const portfolio = query({ args: {}, handler: (ctx) => walletDataUnavailab
 
 export const portfolioForTurn = internalQuery({
   args: { turnId: v.id("askAITurns") },
-  // The Sandbox tab's, a connected tab's or the indexed chain positions alike: a list of one product lists only it.
   handler: (ctx, { turnId }) =>
     walletReadForTurn(ctx, turnId, (snapshot, prompt) => portfolioForQuestion(sandboxPortfolio(snapshot), prompt)),
 })
 
-/**
- * Every turn's standing context: the user's whole position snapshot (the tab's, or the indexed chain positions), so a
- * question routed to one product's read, in any language, still sees all of them. Null when there are none to give.
- */
 export const standingContextForTurn = internalQuery({
   args: { turnId: v.id("askAITurns") },
   handler: async (ctx, { turnId }) => {
@@ -300,8 +274,6 @@ export function marketFreshness(kind: "token_price" | "dex_pool" | "lending_mark
   return now - at <= threshold ? ("fresh" as const) : ("stale" as const)
 }
 
-// Filler words that match everything ("on" is a substring of many payloads) and drown out the
-// meaningful terms in a natural question.
 const ASK_AI_SEARCH_STOPWORDS = new Set([
   "the",
   "is",
@@ -369,8 +341,7 @@ const ASK_AI_PRICE_TERM_SYMBOLS = new Map<string, string[]>([
   ["eth", ["eth", "weth", "steth", "wsteth", "reth", "weeth", "cbeth"]],
 ])
 
-// Match on the payload's project/symbol/chain: the snapshot `key` is often an opaque hash
-// ("defillama:0x…"), so key+source alone never finds a pool by name.
+// Match on the payload's project/symbol/chain: the snapshot `key` is often an opaque hash ("defillama:0x…"), so key+source alone never finds a pool by name.
 function askAISnapshotHaystack(snapshot: { source: string; kind: string; key: string; payload: unknown }): string {
   const payload = (snapshot.payload ?? {}) as Record<string, unknown>
   const fields = [
@@ -390,7 +361,6 @@ function askAISnapshotHaystack(snapshot: { source: string; kind: string; key: st
     .toLowerCase()
 }
 
-// Rank magnitude so "best/top/largest" surfaces the deepest markets first.
 function askAISnapshotSize(payload: unknown): number {
   const row = (payload ?? {}) as Record<string, unknown>
   const candidate = row.tvlUsd ?? row.totalValueLockedUSD ?? row.sizeUsd ?? row.availableLiquidity
@@ -450,7 +420,6 @@ function compactMarketData(kind: "token_price" | "dex_pool" | "lending_market", 
   return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined))
 }
 
-/** A market row's rank for a search: an exact symbol match, then (for a borrow question) a row that has a borrow rate. */
 export function marketRowScore(
   market: { symbol?: unknown; borrowAprPct?: unknown; borrowApyPct?: unknown },
   searchTerms: readonly string[],
@@ -476,13 +445,6 @@ type RankedMarket = {
 
 const positiveRate = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null)
 
-/**
- * The market rows an answer reads. Rows the question names come first, ranked by `marketRowScore`. A rate question
- * that names no market ("what's the best borrow rate?") matched nothing and the answer said the rate "isn't included
- * in the available market data": it now gets the best rows of every market, the lowest
- * borrow APY first for a borrow question (the Borrow list's figure, `withPageRates`) and the highest deposit APY first for
- * a yield one.
- */
 export function marketsForQuestion<T extends RankedMarket>(
   markets: readonly T[],
   searchTerms: readonly string[],
@@ -494,8 +456,6 @@ export function marketsForQuestion<T extends RankedMarket>(
     return searchTerms.some((term) => haystack.includes(term))
   })
   if (named.length > 0) {
-    // Rank before the cut: lend rows come first in the world's order, so "USDC borrow rate" kept five supply-only
-    // rows and dropped every row with a borrow APR ("isn't included in the available market data", Sepolia run).
     return named
       .map((market, index) => ({ market, index, score: marketRowScore(market, searchTerms, wants.borrow) }))
       .sort((a, b) => b.score - a.score || a.index - b.index)
@@ -517,36 +477,22 @@ export const searchMarkets = internalQuery({
   handler: (ctx, args) => searchMarketsFor(ctx, args),
 })
 
-/**
- * A market question about another lending protocol (Aave's own markets), not Avana's. DEX names are left out: the
- * Sandbox's Spokes carry them ("Uniswap v2", "Curve Stable"), and a pool question already reads the pool search.
- */
 export function asksOtherProtocol(text: string): boolean {
   return /\b(?:aave|compound|morpho|spark)\b/i.test(text) && !/\bavana\b/i.test(text)
 }
 
-/**
- * A turn's market search. A Sandbox turn whose tab sent its markets is answered from them: the chain's market rows are
- * not the Sandbox's ("cheapest place to borrow WBTC" found no WBTC figures). Any other turn reads
- * the chain's markets, as searchMarkets does.
- */
 export const searchMarketsForTurn = internalQuery({
   args: { turnId: v.id("askAITurns"), query: v.string(), limit: v.optional(v.number()) },
   handler: async (ctx, { turnId, query: text, limit }) => {
     const turn = await readRunningTurn(ctx, turnId)
-    // The asker's own loans are in their positions, each with its rate and Spoke: no market's rows go beside them.
     if (turn.sandboxSnapshot && asksOwnLoans(text)) return { pageRows: true as const, note: "The user's own loans hold their rates; no market is listed.", markets: [], providerData: [] }
-    // Token prices are the same everywhere: a price question keeps the price read.
     const priceQuestion = /\b(?:price|prices|priced|worth|quote|trading at)\b/i.test(text)
-    // A question about another protocol's markets reads that protocol's data, never the Sandbox's: "What are Aave's
-    // USDC supply and borrow rates on Ethereum?" was answered with Sandbox Spokes.
+    // A question about another protocol's markets reads that protocol's data, never the Sandbox's: "What are Aave's USDC supply and borrow rates on Ethereum?" was answered with Sandbox Spokes.
     const otherProtocol = asksOtherProtocol(text)
     const sandbox = turn.sandboxSnapshot && !priceQuestion && !otherProtocol ? sandboxMarkets(turn.sandboxSnapshot, text) : null
     if (sandbox) return sandbox
     if (!otherProtocol && asksUmbrellaRates(text)) return { ...pageMarketsAnswer(turn.pageMarkets ?? [], text, turn.sandboxSnapshot), providerData: [] }
     const chain = await searchMarketsFor(ctx, { query: text, limit })
-    // A chain tab sent its pages' own rows: the answer quotes them (test-network rates and premiums the backend's rows
-    // lack), with the search's prices and reference rows beside them.
     const inSandbox = turn.sandboxSnapshot && turn.sandboxSnapshot.source !== "wallet"
     if (turn.pageMarkets?.length && !inSandbox && !priceQuestion && !otherProtocol)
       return { ...pageMarketsAnswer(turn.pageMarkets, text), providerData: chain.providerData }
@@ -555,18 +501,15 @@ export const searchMarketsForTurn = internalQuery({
   },
 })
 
-/** What a Pledge or Borrow-against-an-LP request can open on: every unpledged LP and the ones already pledged. */
 export const pledgeTargetsForTurn = internalQuery({
   args: { turnId: v.id("askAITurns") },
   handler: (ctx, { turnId }) => walletReadForTurn(ctx, turnId, sandboxPledgeTargets),
 })
 
-/** The Loop markets a Loop request can open on: the wallet's own loops first, then the Sandbox's Loop markets the tab sent. */
 export const loopMarketsForTurn = internalQuery({
   args: { turnId: v.id("askAITurns") },
   handler: async (ctx, { turnId }) => {
     const shot = (await readRunningTurn(ctx, turnId)).sandboxSnapshot
-    // `listed`: the tab sent the Sandbox's Loop markets, so a pair missing from them has no market here.
     if (!shot) return { markets: [], listed: false }
     return {
       markets: [
@@ -578,15 +521,10 @@ export const loopMarketsForTurn = internalQuery({
   },
 })
 
-/**
- * What an action request can open on (lib/askAI/actionIntent.ts): the positions the asker's tab sent, or the indexed
- * chain positions of the turn's wallet. Null when neither is there; `wallet` says whether a wallet asked.
- */
 export const actionTargetsForTurn = internalQuery({
   args: { turnId: v.id("askAITurns") },
   handler: async (ctx, { turnId }): Promise<{ snapshot: SandboxSnapshot | null; wallet: boolean; loading?: true }> => {
     const turn = await readRunningTurn(ctx, turnId)
-    // Still loading: no card is opened on a part of the positions, and none is said to be missing.
     if (turn.sandboxSnapshot && positionsStillLoading(turn.sandboxSnapshot)) return { snapshot: null, wallet: Boolean(turn.wallet), loading: true }
     if (turn.sandboxSnapshot) return { snapshot: turn.sandboxSnapshot, wallet: Boolean(turn.wallet) }
     if (!turn.wallet) return { snapshot: null, wallet: false }
@@ -594,10 +532,6 @@ export const actionTargetsForTurn = internalQuery({
   },
 })
 
-/**
- * The question asked just before this one in the same chat, when it was answered in the last 15 minutes: a short reply
- * ("the EURC one") may be the answer to that answer's "which one?" (lib/askAI/actionIntent.ts pickChoice).
- */
 export const previousPromptForTurn = internalQuery({
   args: { turnId: v.id("askAITurns") },
   handler: async (ctx, { turnId }): Promise<string | null> => {
@@ -611,7 +545,6 @@ export const previousPromptForTurn = internalQuery({
   },
 })
 
-/** The action cards of the chat's last answers and what became of each (lib/askAI/cardPolicy.ts), newest first. */
 export const recentCardsForTurn = internalQuery({
   args: { turnId: v.id("askAITurns") },
   handler: async (ctx, { turnId }): Promise<RecentCard[]> => {
@@ -626,10 +559,6 @@ export const recentCardsForTurn = internalQuery({
   },
 })
 
-/**
- * What a yes or no answered on the backend does to its card: a no drops it for good (the reply said it was dropped and
- * its button stayed live), and a yes that shows the card again retires the earlier copy.
- */
 export const settleCardForTurn = internalMutation({
   args: { turnId: v.id("askAITurns"), messageId: v.string(), index: v.number(), status: v.union(v.literal("cancelled"), v.literal("replaced")) },
   handler: async (ctx, { turnId, messageId, index, status }) => {
@@ -650,7 +579,6 @@ export const settleCardForTurn = internalMutation({
 const chartRange = v.union(v.literal("1D"), v.literal("7D"), v.literal("30D"), v.literal("90D"), v.literal("1Y"))
 const chartPoints = v.array(v.object({ t: v.number(), v: v.number() }))
 
-/** A token's stored daily closes from `since` (YYYY-MM-DD), oldest first: a price chart's last fallback. */
 export const dailyPriceHistory = internalQuery({
   args: { symbol: v.string(), since: v.string() },
   handler: async (ctx, { symbol, since }) => {
@@ -675,7 +603,6 @@ export const priceChartCache = internalQuery({
   },
 })
 
-/** Another answer's Aave read of the last minute, as JSON (lib/askAI/aaveMcp.ts). */
 export const aaveRead = internalQuery({
   args: { key: v.string(), now: v.number() },
   handler: async (ctx, { key, now }): Promise<string | null> => {
@@ -684,13 +611,11 @@ export const aaveRead = internalQuery({
   },
 })
 
-/** Leaves an Aave read for the next answers: one row per request. */
 export const saveAaveRead = internalMutation({
   args: { key: v.string(), json: v.string() },
   handler: async (ctx, { key, json }) => {
     const row = await ctx.db.query("askAIAaveReads").withIndex("by_key", (q) => q.eq("key", key)).first()
     const now = Date.now()
-    // Many answers can read the same at once: the first copy serves them all.
     if (row && now - row.fetchedAt < AAVE_SHARED_READ_MS / 2) return
     if (row) await ctx.db.patch(row._id, { json, fetchedAt: now })
     else await ctx.db.insert("askAIAaveReads", { key, json, fetchedAt: now })
@@ -714,15 +639,8 @@ export const savePriceCharts = internalMutation({
   },
 })
 
-/** The networks a market row can be on, by the name the app shows them under. */
 const NETWORK_NAMES: Record<number, string> = { 1: "Ethereum", 11155111: "Ethereum Sepolia", 8453: "Base", 84532: "Base Sepolia" }
 
-/**
- * A chain market row as an answer names it: an Earn row by its Hub, a Spoke's debt row by its Spoke, each with the
- * network's own name. The Sepolia card listed USDC five times at one rate under the venue "ethereum": the
- * Spoke rows carried their Hub's supply APY, and a Hub's manifest label is a bare network word. A Spoke row's rate is
- * its borrow APY (`withPageRates`); the deposit APY is its Hub's Earn row.
- */
 export function labelledMarketRow<R extends { scope: string; chainId?: number; hubLabel?: string; spokeId?: string; venueLabel?: string; supplyApyPct?: number }>(
   world: Parameters<typeof spokeNameOf>[0],
   row: R,
@@ -748,18 +666,14 @@ async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { que
     if (!queryText) throw new Error("Market query is empty")
     const boundedLimit = Math.min(Math.max(limit ?? 10, 1), 20)
     const terms = [...new Set(queryText.split(/[^\p{L}\p{N}]+/u).filter(Boolean))].slice(0, MAX_MARKET_TERMS)
-    // Drop filler words so "best ETH pools on Uniswap" matches "eth"/"uniswap", falling back
-    // to the raw terms when the query is entirely stopwords.
     const meaningfulTerms = terms.filter((term) => term.length >= 3 && !ASK_AI_SEARCH_STOPWORDS.has(term))
     const searchTerms = (meaningfulTerms.length > 0 ? meaningfulTerms : terms).map(
       (term) => ASK_AI_SEARCH_TERM_ALIASES.get(term) ?? term,
     )
-    // Bias the ranking by question kind, so a "pools" question surfaces pools and a "price"
-    // question token prices even when both match the same asset term.
+    // Bias the ranking by question kind, so a "pools" question surfaces pools and a "price" question token prices even when both match the same asset term.
     const wantsPools = /\b(pool|pools|liquidity|tvl|lp)\b/.test(queryText)
     const wantsYield = /\b(yield|yields|apr|apy|rate|rates|lend|lending|supply|borrow|pay|pays|earn)\b/.test(queryText)
     const wantsBorrow = /\b(borrow|borrowing|debt|loan)\b/.test(queryText)
-    // "What does it cost to borrow USDC" asks a rate, not a price: it was answered with USDC's price alone. "cost" is a price word only when the question names no borrowing or rate.
     const wantsPrice =
       /\b(price|prices|worth|value|quote)\b/.test(queryText) || (/\bcosts?\b/.test(queryText) && !wantsBorrow && !wantsYield)
     const wantsAaveProtocol =
@@ -776,9 +690,7 @@ async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { que
       (wantsYield && kind === "lending_market" ? 2 : wantsYield && kind === "dex_pool" ? 1 : 0) +
       (wantsPrice && kind === "token_price" ? 1 : 0)
 
-    // Price questions are the highest-volume Ask AI read, so resolve ONLY the symbols named in
-    // the prompt through indexes — collecting every price and history point per request does
-    // not stay O(symbols requested) as the cache grows.
+    // Price questions are the highest-volume Ask AI read, so resolve ONLY the symbols named in the prompt through indexes — collecting every price and history point per request does not stay O(symbols requested) as the cache grows.
     const requestedSymbols = [
       ...new Set(
         searchTerms
@@ -814,8 +726,6 @@ async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { que
       ]),
     )
 
-    // The 90 days fetched above are stripped from the model context (askAIAgent.ts compacts
-    // provider rows), so derive the moves here rather than shipping the raw series.
     const priceChangePct = (history: ReadonlyArray<{ priceUsd: number }>, daysBack: number, current: number) => {
       if (!Number.isFinite(current) || current <= 0 || history.length === 0) return undefined
       const past = history[history.length - 1 - daysBack]?.priceUsd
@@ -828,7 +738,6 @@ async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { que
         const matched = searchTerms.filter((term) => haystack.includes(term)).length
         const history = historyBySymbol.get(price.symbol) ?? []
         const changes = {
-          // The picker's own 24 hours. The daily closes land at 23:58 UTC, so one row back was up to 48 hours ago.
           change24hPct: price.priceChange24hWad === undefined ? undefined : Number(price.priceChange24hWad) / 1e16,
           change7dPct: priceChangePct(history, 7, price.priceUsd),
           change30dPct: priceChangePct(history, 30, price.priceUsd),
@@ -883,7 +792,6 @@ async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { que
               .take(250)
           : ctx.db.query("askAIMarketSnapshots").withIndex("by_fetched_at").order("desc").take(250),
     ])
-    // Each row with the rates its page shows (the APY and the green "+X%"), before the pick ranks by them.
     const markets = withPageRates(marketRows.rows, marketRows.rows)
     // Labelled after the pick, so a venue name ("Earn · …") never makes a row match the question.
     const matchingMarkets =
@@ -893,8 +801,7 @@ async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { que
             labelledMarketRow(marketRows.world, row),
           )
 
-    // Score canonical prices and cached snapshots on the SAME scale before ranking, or token
-    // prices (added first) crowd out deep pools.
+    // Score canonical prices and cached snapshots on the SAME scale before ranking, or token prices (added first) crowd out deep pools.
     const scoredSnapshots = (wantsAvanaOnly ? [] : snapshots)
       .filter((snapshot) => marketFreshness(snapshot.kind, snapshot.sourceUpdatedAt ?? snapshot.fetchedAt) === "fresh")
       .map((snapshot) => {
@@ -931,7 +838,6 @@ async function searchMarketsFor(ctx: QueryCtx, { query: rawQuery, limit }: { que
       )
 
     const providerData = [...scoredPrices, ...scoredSnapshots]
-      // Most query terms matched, then the kind the question asked for, then depth.
       .sort((a, b) => {
         if (minimumYieldPct !== null && "yieldPct" in a && "yieldPct" in b) {
           const aMeets = a.yieldPct >= minimumYieldPct
@@ -954,7 +860,6 @@ export const poolMetrics = internalQuery({
     const normalizedId = marketId.trim().toLowerCase()
     if (!normalizedId || normalizedId.length > 160) throw new Error("Market ID is invalid")
     const snapshots = await ctx.db.query("askAIMarketSnapshots").withIndex("by_fetched_at").order("desc").take(100)
-    // The market's services/convex snapshot row, by slug or symbol.
     const rows = await snapshotRows(ctx, await loadWorld(ctx), Math.floor(Date.now() / 1000))
     const market =
       rows.find((row) => row.slug.toLowerCase() === normalizedId) ??

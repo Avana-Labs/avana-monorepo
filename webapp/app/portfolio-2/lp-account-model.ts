@@ -1,14 +1,8 @@
 import { borrowLimits } from "@/app/lib/borrow-system/borrow-limits"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
 
-/**
- * The figures of one LP account's open card (Borrow and Loop): what it may borrow, how much of that its debt uses, and
- * where the debt sits on the bar that runs from 0 to the liquidation threshold. Every figure comes from the account's
- * collateral, its debt and its market's collateral factor and liquidation threshold; a missing factor leaves the
- * figures that need it null, never a guess.
- */
+/** The figures of one LP account's open card (Borrow and Loop): what it may borrow, how much of that its debt uses, and where the debt sits on the bar that runs from 0 to the liquidation threshold. */
 export type LpAccountFigures = {
-  /** Collateral × collateral factor: the most the account may owe. */
   borrowLimitUsd: number | null
   /** The borrow limit less the debt, never below 0: the row's "$X available". */
   availableUsd: number | null
@@ -80,10 +74,7 @@ export function weightedBorrowAprPct(debts: ReadonlyArray<{ usd: number; aprPct:
   return weight > 0 ? weighted / weight : null
 }
 
-/**
- * A year of the account's cash flow at today's rates: the fees its collateral earns, the interest its debt pays, and
- * the net of the two over `baseUsd` (the collateral on Borrow, the deposit on Loop), percent.
- */
+/** A year of the account's cash flow at today's rates: the fees its collateral earns, the interest its debt pays, and the net of the two over `baseUsd` (the collateral on Borrow, the deposit on Loop), percent. */
 export function yearlyCashflow({
   collateralUsd,
   debtUsd,
@@ -102,7 +93,6 @@ export function yearlyCashflow({
   return { earnUsd, payUsd, netPct: baseUsd > 0 ? ((earnUsd - payUsd) / baseUsd) * 100 : null }
 }
 
-/** A Loop market's kind for its row's second line: "Stable loop", "Blue-chip loop", "Smart loop", or "Loop". */
 export function loopKindKey(market: Pick<LoopMarket, "category">): string {
   if (market.category === "stable") return "Stable loop"
   if (market.category === "blue-chip") return "Blue-chip loop"

@@ -13,8 +13,6 @@ type ChatOptions = {
   shares: Array<AskAIShareLink & { threadId: string }>
 }
 
-// Pin and share are layered on the chat list like projects (ask-ai-projects-data.tsx): on a backend without them
-// each live read fails behind this boundary, and the list and menus simply leave them out.
 class ChatOptionsBoundary extends React.Component<{ children: React.ReactNode }, { errored: boolean }> {
   state = { errored: false }
   static getDerivedStateFromError() {
@@ -41,10 +39,6 @@ function OptionsQuery({ network, onData }: { network: AskAINetwork; onData: (val
   return null
 }
 
-/**
- * The chat menu's data and actions (askAIChats.ts): the pinned chats and the share links.
- * Render `source` once; it draws nothing. `options` stays undefined until the backend answers.
- */
 export function useAskAIChatOptions(network: AskAINetwork) {
   const [listed, setListed] = React.useState<{ network: AskAINetwork; value: ChatOptions } | null>(null)
 
@@ -66,7 +60,6 @@ export function useAskAIChatOptions(network: AskAINetwork) {
     setPinned: async (threadId: string, pinned: boolean) => void (await setPinned({ threadId, pinned })),
     share: async (threadId: string): Promise<AskAIShareLink> => await share({ threadId }),
     stopSharing: async (threadId: string) => void (await stopSharing({ threadId })),
-    /** Deletes a chat for its owner (the backend only hides it). An answer still being written is stopped first. */
     deleteThread: async (threadId: string) => {
       if ((await forget({ threadId })).forgotten) return
       await cancelRunning({ threadId })

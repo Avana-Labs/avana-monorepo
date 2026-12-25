@@ -4,10 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect
 
-/**
- * One line of words that is never cut: `text` where it fits its box, else `short`, which may wrap ("Good afternoon,
- * Bartholome" in a 170px column reads "Hi, Bartholome").
- */
+/** One line of words that is never cut: `text` where it fits its box, else `short`, which may wrap ("Good afternoon, Bartholome" in a 170px column reads "Hi, Bartholome"). */
 export function FitText({ text, short }: { text: string; short: string }) {
   const box = useRef<HTMLSpanElement>(null)
   const ruler = useRef<HTMLSpanElement>(null)

@@ -41,21 +41,12 @@ export type ActionMetricRow = {
   value: string
   before?: string
   after?: string
-  /**
-   * The number `after` (or `value`, when the row has no before → after) was written from: a health factor, a rate.
-   * A reader that needs the number takes this one; the label is in the viewer's digits ("3,15" in German) and is
-   * never parsed back (German read 3.15 as 315 and every position "Safe"). Infinity for "∞"; null or
-   * absent when the row was stored as text (a saved receipt), where the reader falls back to the label.
-   */
+  /** The number `after` (or `value`, when the row has no before → after) was written from: a health factor, a rate. */
   rawAfter?: number | null
   tone?: ActionMetricTone
   tooltip?: string
   tokenSymbols?: string[]
   liveUsd?: ActionMetricLiveUsd
-  /**
-   * Where the row shows. "primary" rows (the default) are always visible: the key facts (the amount, the APY or rate)
-   * that the summary lists with the fee and the network cost. "detail" rows sit behind the summary's "Show more".
-   */
   priority?: ActionMetricPriority
 }
 
@@ -88,12 +79,9 @@ export type ActionPreviewUi = {
   balanceValue: string
   maxAmount: number | null
   metrics: ActionMetricRow[]
-  /** The "Avana fee" row: every front-end fee the action pays, in its token and in dollars. */
   platformFeeLabel: string
-  /** The same fee apart, for the receipt: its tokens ("1 DAI") and its dollars. */
   platformFeeTokens?: string
   platformFeeUsd?: number
-  /** What leaves and what reaches the wallet, fees counted (`walletFlowUi`): "1,001 DAI", "USDC / USDT LP". */
   walletSends?: string
   walletReceives?: string
   /** Gas the preview's own simulation used, for the network cost row. */
@@ -104,15 +92,12 @@ export type ActionPreviewUi = {
     level: ActionRiskLevel
     title: string | null
     message: string | null
-    /** A note about the return, the cost or the wait, not the position's safety: the banner shows, the button does not say "Risky". */
     about?: "rate" | "cost" | "time"
   } | null
   blockedReason: string | null
-  /** Short, already translated CTA label for `blockedReason`, when the product knows the exact cause. */
   blockedCta?: string | null
   validationErrors: string[]
   warnings: string[]
-  /** The wallet prompts sending it asks for, in order; the review lists them when there is more than the transaction. */
   walletSteps?: WalletStep[]
   /** A risk the user must accept at Review before signing (a borrow past the safe maximum): the checkbox's label. */
   riskAcknowledgement?: string
@@ -121,18 +106,14 @@ export type ActionPreviewUi = {
 export type ActionSuccessUi = {
   quoteId?: string
   title: string
-  /** Only what the receipt's rows do not say; none for an action that went through. */
   description?: string
   receiptHash: string | null
   receiptChainId?: number
   metrics: ActionMetricRow[]
-  /** A swap's receipt: the amount and what it received only, no extra rows, barcode or second card. */
   compactReceipt?: boolean
-  /** Result rows the small receipt keeps, after the amount (Withdraw's Deposited, Market and interest earned). */
   receiptRows?: Array<{ id: string; label: string; value: string }>
   primaryCtaLabel: string
   primaryCtaHref: string
-  /** Omitted for a single-button confirmation. */
   secondaryCtaLabel?: string
   receiptContext?: {
     verb: string
@@ -140,16 +121,12 @@ export type ActionSuccessUi = {
     amountLabel: string
     rateLabel: string
     rateValue: string
-    /** The green "+X%" the review showed under that rate (a market's risk premium), so the receipt says the same. */
     ratePremium?: string
     marketValue: string
-    /** The Q-409 front-end fee (USD) charged on this action, for the receipt's "Avana fee" row. */
     platformFeeUsd?: number
-    /** That fee in its token ("1 DAI"), and what the wallet sent and received. */
     platformFeeTokens?: string
     walletSends?: string
     walletReceives?: string
-    /** The pair ("USDC / GHO") whose icons head the receipt even when the amount is in one token (a Loop's debt moved). */
     iconPair?: string
   }
 }
@@ -264,10 +241,7 @@ export function isValidAction(product: string, kind: string): product is ActionP
 
 export type ActionRef = { product: ActionProduct; kind: ActionKind }
 
-/**
- * Every action's one address: the word after /actions/ and the action it opens. Links, the route and everything that
- * reads an address back use this table, so an action never has a second address.
- */
+/** Every action's one address: the word after /actions/ and the action it opens. Links, the route and everything that reads an address back use this table, so an action never has a second address. */
 export const ACTION_ADDRESSES: Readonly<Record<string, ActionRef>> = {
   borrow: { product: "borrow", kind: "borrow" },
   repay: { product: "borrow", kind: "repay" },
@@ -282,12 +256,10 @@ export const ACTION_ADDRESSES: Readonly<Record<string, ActionRef>> = {
   redeem: { product: "rewards", kind: "claim" },
 }
 
-/** The action an address word names; null for any other word. */
 export function actionOfWord(word: string): ActionRef | null {
   return Object.hasOwn(ACTION_ADDRESSES, word) ? (ACTION_ADDRESSES[word] ?? null) : null
 }
 
-/** The action an in-app link or pathname opens (`/actions/<word>`, query and all); null for any other page. */
 export function actionOfHref(href: string | null | undefined): ActionRef | null {
   const word = /^\/actions\/([^/?#]+)\/?(?:[?#]|$)/.exec(href ?? "")?.[1]
   return word ? actionOfWord(word) : null

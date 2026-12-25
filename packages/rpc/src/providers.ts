@@ -1,19 +1,14 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// RPC providers: each turns its credentials and a chain into an HTTP or WebSocket endpoint. The URL formulas and the
-// network slugs mirror the Aave toolbox (aave-dao/toolkit packages/toolbox src/ecosystem/rpcs.ts getAlchemyRPC and
-// getQuicknodeRpc, and its generated network maps), with the wss forms added. A new provider is one more entry of
-// PROVIDERS: its id, the variables holding its credentials, its chains and its URL builder.
+// RPC providers: each turns its credentials and a chain into an HTTP or WebSocket endpoint.
 
 export type EndpointKind = "http" | "ws";
-/** Provider credentials by variable name (ALCHEMY_API_KEY, QUICKNODE_ENDPOINT_NAME, QUICKNODE_TOKEN, …). */
 export type Credentials = Readonly<Record<string, string | undefined>>;
 
 export interface RpcProvider {
   readonly id: string;
   /** The variables holding the provider's credentials, all required; each value is a secret. */
   readonly credentialNames: readonly string[];
-  /** The chain's network slug, or undefined when the provider does not serve the chain. */
   slug(chainId: number): string | undefined;
   /** The endpoint (a secret: it carries the credentials). Called only when every credential is set. */
   url(chainId: number, kind: EndpointKind, credentials: Credentials): string;
@@ -36,7 +31,6 @@ function token(credentials: Credentials, name: string, pattern: RegExp): string 
 
 const scheme = (kind: EndpointKind) => (kind === "http" ? "https" : "wss");
 
-/** Alchemy: <slug>.g.alchemy.com/v2/<key> (toolbox getAlchemyRPC; slugs from its alchemyNetworkMap). */
 export const alchemy: RpcProvider = {
   id: "alchemy",
   credentialNames: ["ALCHEMY_API_KEY"],
@@ -47,10 +41,6 @@ export const alchemy: RpcProvider = {
   },
 };
 
-/**
- * QuickNode: <endpoint name>.<slug>.quiknode.pro/<token> (toolbox getQuicknodeRpc; slugs from its quicknodeNetworkMap).
- * Ethereum mainnet's endpoint has no slug, as in the toolbox.
- */
 export const quicknode: RpcProvider = {
   id: "quicknode",
   credentialNames: ["QUICKNODE_ENDPOINT_NAME", "QUICKNODE_TOKEN"],
@@ -63,10 +53,7 @@ export const quicknode: RpcProvider = {
   },
 };
 
-/** Every known provider, by id. The default order is DEFAULT_PROVIDER_ORDER. */
 export const PROVIDERS: Readonly<Record<string, RpcProvider>> = { alchemy, quicknode };
-/** Alchemy primary, QuickNode backup. */
 export const DEFAULT_PROVIDER_ORDER: readonly string[] = ["alchemy", "quicknode"];
 
-/** Whether every credential of the provider is set. */
 export const configured = (p: RpcProvider, credentials: Credentials) => p.credentialNames.every((n) => !!credentials[n]?.trim());

@@ -26,27 +26,14 @@ import {
 import { SpokeGroupSection } from "./group-primitives"
 import { LP_ACTION_PX, LpTable, type LpTableColumn } from "./lp-table"
 
-/**
- * A Portfolio 2 tab while the wallet's positions load: the tab's own frame (its four figures, its list headings and
- * Spoke groups over the tab's own table, from list-primitives, group-primitives and account-table) with grey bars
- * where the values go, so the tab fills in where it was drawn. After a long wait it offers Try again
- * (DashboardLoading).
- */
-
-/** A grey bar on a line of text, centred so the line keeps its height. */
 function Bar({ className }: { className?: string }) {
   return <Skeleton className={cn("inline-block h-[1em] rounded-xs align-middle", className)} />
 }
 
-/** The picture of a tab is not a control: nothing in it can be focused or clicked. */
 function makeInert(node: HTMLElement | null) {
   node?.setAttribute("inert", "")
 }
 
-/**
- * A Spoke group as the Borrow tab draws it: its title (venue icon and name) over its account table, with the tab's own
- * column headings and two rows.
- */
 function SpokeGroupLoading({ columns }: { columns: readonly LpTableColumn[] }) {
   return (
     <SpokeGroupSection
@@ -64,10 +51,6 @@ function SpokeGroupLoading({ columns }: { columns: readonly LpTableColumn[] }) {
   )
 }
 
-/**
- * A row as AccountTableRow draws it: from xl its #, a 32px icon over two lines, its figures and, from xl, its button,
- * each at the widths its column shows.
- */
 function AccountRowLoading({ cellCount }: { cellCount: number }) {
   const cellClass = useAccountCellClass()
   return (
@@ -103,7 +86,6 @@ function AccountRowLoading({ cellCount }: { cellCount: number }) {
   )
 }
 
-/** The LP tables' row picture (LpTableRow): the pair and its detail line, two-line figures, the button and chevron. */
 function LpRowLoading({ cellCount, chevron }: { cellCount: number; chevron: boolean }) {
   return (
     <tr
@@ -146,7 +128,6 @@ function LpRowLoading({ cellCount, chevron }: { cellCount: number; chevron: bool
   )
 }
 
-/** An LP table (Borrow's accounts, Loop's loops) while it loads: its own header strip over two grey rows. */
 function LpTableLoading({ columns, actionPx }: { columns: readonly LpTableColumn[]; actionPx: number }) {
   return (
     <LpTable columns={columns} actionPx={actionPx}>
@@ -157,7 +138,6 @@ function LpTableLoading({ columns, actionPx }: { columns: readonly LpTableColumn
   )
 }
 
-/** The Earn, Wallet and Loop tabs: their figures (the ones the loaded tab shows), then their first table. */
 export function ListTabLoading({
   stats,
   heading,
@@ -167,9 +147,7 @@ export function ListTabLoading({
 }: {
   stats: readonly string[]
   heading: string
-  /** The first table's value columns, as the tab draws them. */
   columns?: readonly AccountTableColumn[]
-  /** Instead of `columns`: the first table is an LP table (Loop's loops), drawn with these columns. */
   lpColumns?: readonly LpTableColumn[]
   onRetry: () => void
 }) {
@@ -199,7 +177,6 @@ export function ListTabLoading({
   )
 }
 
-/** The Borrow tab: its four figures, then one Spoke group, its LP table under the tab's own columns. */
 export function SpokeTabLoading({
   onRetry,
   columns,
@@ -207,7 +184,6 @@ export function SpokeTabLoading({
 }: {
   onRetry: () => void
   columns: readonly LpTableColumn[]
-  /** The tab's four figures, as it opens on them. */
   stats?: readonly [string, string, string, string]
 }) {
   const { t } = useTranslation()

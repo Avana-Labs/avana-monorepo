@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The signed-in wallet redeems reward points for a temporary fee discount (`wallet.redemptions.redeem`). The wallet comes
-// from the SIWE session; the rules (points per step, bps per step, days, cap) come from lib/redemption.ts. The discount is
-// part of `wallet.membership.get` and of the fee quote, so the fee row and the fee transfer follow it.
+// The signed-in wallet redeems reward points for a temporary fee discount (`wallet.redemptions.redeem`).
 
 import { v } from "convex/values";
 import { mutation } from "../_generated/server";

@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Request authentication of the private export (services/indexer/EXPORT.md, "Authentication"):
-// `x-avana-signature = hex(HMAC-SHA256(secret, timestamp + "\n" + METHOD + "\n" + path?query))`. Web Crypto only, so
-// the same code signs in Convex, Node and a browser test, and verifies in any of them.
+// Request authentication of the private export (services/indexer/EXPORT.md, "Authentication"): `x-avana-signature = hex(HMAC-SHA256(secret, timestamp + "\n" + METHOD + "\n" + path?query))`.
 
 export const KEY_ID_HEADER = "x-avana-key-id";
 export const TIMESTAMP_HEADER = "x-avana-timestamp";
@@ -61,7 +59,6 @@ function equalConstantTime(a: string, b: string): boolean {
 
 export type VerifyResult = { readonly ok: true; readonly keyId: string } | { readonly ok: false; readonly reason: "unknownKey" | "badTimestamp" | "stale" | "badSignature" };
 
-/** Checks the three headers against the listed keys. `header` reads a request header by lower-case name. */
 export async function verifyRequest(
   keys: ReadonlyMap<string, Uint8Array>,
   header: (name: string) => string | null | undefined,

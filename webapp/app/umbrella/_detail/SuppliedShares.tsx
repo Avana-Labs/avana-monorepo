@@ -9,13 +9,8 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { tokenFigure } from "./format"
 
-/** The row's two buttons, each across half of the card. */
 const BUTTON_CLASS = cn(ROW_BUTTON_CLASS, "w-full")
 
-/**
- * Aave V4 supply sitting in the wallet unstaked, with its Withdraw and Stake actions. It lives in the page body next to
- * the stake summary, not in the action column: the action card stands alone.
- */
 export function UmbrellaSuppliedShares({ entries }: { entries: readonly UmbrellaEntry[] }) {
   const idle = entries.filter((entry) => entry.market && (entry.position?.idle ?? 0n) > 0n)
   if (idle.length === 0) return null

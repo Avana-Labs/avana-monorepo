@@ -4,14 +4,11 @@ import { cn } from "@/lib/utils"
 type BrandLogoProps = {
   mobileOnly?: boolean
   className?: string
-  /** The caller hides the wordmark below this breakpoint: serve a 1px placeholder there instead
-   *  of downloading the 30KB PNG (an eager high-priority <img> loads even when display:none). */
   visibleFrom?: "xl"
 }
 
 const TRANSPARENT_PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
 
-/** The wordmark drawn at 36px tall (92px wide), with 2x and 3x copies so it stays sharp on high-density screens. */
 const HEADER_WORDMARK_PATH = "/avana-wordmark-h36.png"
 const HEADER_WORDMARK_SRCSET = "/avana-wordmark-h36.png 1x, /avana-wordmark-h72.png 2x, /avana-wordmark-h108.png 3x"
 const SITE_NAME = "Avana"
@@ -26,13 +23,11 @@ export function BrandLogo({ mobileOnly = false, className, visibleFrom }: BrandL
       height={36}
       loading="eager"
       fetchPriority="high"
-      // White in dark mode: the wordmark drawn in the page's light text colour.
       className={cn(mobileOnly ? "h-[60px] w-auto" : "h-[36px] w-auto", "dark:brightness-0 dark:invert")}
     />
   )
   return (
-    // className must live on the wrapper — hiding only the <img> leaves an
-    // inline-flex strut that shifts vertical centering vs BrandIcon routes.
+    // className must live on the wrapper — hiding only the <img> leaves an inline-flex strut that shifts vertical centering vs BrandIcon routes.
     <span className={cn("inline-flex items-center overflow-hidden", className)}>
       {visibleFrom === "xl" ? (
         <picture>
@@ -48,7 +43,6 @@ export function BrandLogo({ mobileOnly = false, className, visibleFrom }: BrandL
 
 type BrandIconProps = {
   className?: string
-  /** One colour like the icons beside it: black in light mode (dark mode always turns the mark white). */
   mono?: boolean
 }
 

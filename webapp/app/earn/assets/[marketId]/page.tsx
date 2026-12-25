@@ -22,16 +22,11 @@ type PageProps = {
   params: Promise<{ marketId: string }>
 }
 
-/** A token key for matching a market address to a symbol: lower case, letters and digits, WETH read as ETH. */
 function tokenKey(value: string): string {
   const key = value.toLowerCase().replace(/[^a-z0-9]/g, "")
   return key === "weth" ? "eth" : key
 }
 
-/**
- * This network's Earn market for an address with no chain prefix that it does not have (a Sandbox slug such as "gho"
- * opened on Sepolia): the market of the same token, the first listed when two Hubs lend it. Null when none.
- */
 async function equivalentLendMarketSlug(routeId: string): Promise<string | null> {
   let slug = routeId
   try {
@@ -47,7 +42,6 @@ async function equivalentLendMarketSlug(routeId: string): Promise<string | null>
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  // Render per request (see `instant` in app/layout.tsx).
   await connection()
   const { marketId } = await params
   const detail = await getLendMarketDetailFromConvex(marketId)
@@ -66,7 +60,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function LendMarketDetailPage({ params }: PageProps) {
-  // Render per request (see `instant` in app/layout.tsx).
   await connection()
   const { marketId } = await params
 
@@ -76,10 +69,8 @@ export default async function LendMarketDetailPage({ params }: PageProps) {
     preloadDetailQuickStats("lend", marketId),
   ])
   if (!detailRaw) {
-    // Another network's market (a shared Sepolia link in a Sandbox tab) opens there, not on a 404.
     const elsewhere = await networkOfMissingMarket(marketId)
     if (elsewhere) return <OpenInNetwork mode={elsewhere} />
-    // A Sandbox address on a chain ("/earn/assets/gho" on Sepolia): the same token's market on this network (R1#12).
     const equivalent = await equivalentLendMarketSlug(marketId)
     if (equivalent) redirect(`/earn/assets/${encodeURIComponent(equivalent)}`)
     const network = await networkWithoutSandboxMarket("lend", marketId)

@@ -24,9 +24,7 @@ function IntentLoadedSearch({ iconOnly = false, tone = "nav" }: { iconOnly?: boo
     setRequested(true)
   }
 
-  // Once the page is idle, the palette's code and its results load, so a press opens it on its results (never on
-  // "Loading results"). Idle only: it never competes with the page's own first load. The CDN answers the
-  // read, and a pointer or the focus reaching the trigger first asks for it at once.
+  // Once the page is idle, the palette's code and its results load, so a press opens it on its results (never on "Loading results").
   useEffect(() => {
     const warm = () => {
       void loadSearchCommand()
@@ -40,7 +38,6 @@ function IntentLoadedSearch({ iconOnly = false, tone = "nav" }: { iconOnly?: boo
     return () => window.clearTimeout(id)
   }, [])
 
-  // Until the palette's code loads, "/" and Ctrl/Cmd+K load it and open it; the loaded palette then takes the keys.
   useEffect(() => {
     if (requested) return
     return registerSearchShortcut(request)
@@ -71,7 +68,6 @@ function IntentLoadedSearch({ iconOnly = false, tone = "nav" }: { iconOnly?: boo
   )
 }
 
-/** The full search trigger. In the desktop header (`tone="header"`) it is a field that turns into the icon when the header is narrow. */
 export function LazySearchCommand({ tone = "nav" }: { tone?: "nav" | "header" } = {}) {
   return <IntentLoadedSearch tone={tone} />
 }

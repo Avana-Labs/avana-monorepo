@@ -2,13 +2,7 @@
 
 import { useRef } from "react"
 
-/**
- * What a swap form shows while a new quote loads, so the Buy card and the quote row never drop to "0" or vanish. Review itself still waits for the real quote.
- *
- * Buy: the quote's output; while the next one loads, the last quote's rate for the same pair times the typed amount,
- * else the oracle prices (in × price in / price out); null only when none of these exist.
- * Summary: the current quote's rows; while one loads, the last rows shown, marked stale so the form can dim them.
- */
+/** What a swap form shows while a new quote loads, so the Buy card and the quote row never drop to "0" or vanish. */
 export function useSteadySwapDisplay<P>({
   pairKey,
   quoteAmount,
@@ -19,10 +13,8 @@ export function useSteadySwapDisplay<P>({
   outputPriceUsd,
   preview,
 }: {
-  /** Input and output asset ids, e.g. "usdc>weth". */
   pairKey: string | null
   quoteAmount: number | null
-  /** The current quote's output and the input it was asked for, when there is a current quote. */
   quotedOutput: number | null
   quotedInput: number | null
   loading: boolean

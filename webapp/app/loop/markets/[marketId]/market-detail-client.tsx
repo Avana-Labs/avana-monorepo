@@ -50,8 +50,6 @@ const SANDBOX_DEBT_SPOKE = makeFunctionReference<
 >("loop:debtSpokeBySlug")
 
 export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetail }) {
-  // In the Sandbox the debt Spoke's figures follow the visitor's own loops, as the Hub's Spoke distribution does:
-  // the browser reads them again (the server's copy cannot know this tab's session).
   const sandbox = useIsSandbox()
   const liveSpoke = useFastQuery(SANDBOX_DEBT_SPOKE, sandbox ? { slug: served.market.poolSlug } : "skip")
   const detail = React.useMemo<LoopMarketDetail>(
@@ -75,16 +73,13 @@ export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetai
   const { walletAddress = "" } = React.useContext(AvanaIdentityContext) ?? {}
   const { t } = useTranslation()
   const marketId = detail.id
-  // Static copy and the stats from the market row, through t().
-  // The Loop copy over the LP pool's own about card (stats, history, governance parameters).
   const about = React.useMemo(() => {
     const base: AboutCard = detail.pool?.about ?? { description: "", stats: [], history: [] }
     const governance = base.governanceParameters
     return {
       ...base,
       description: loopAboutDescription(detail.market, t),
-      // A loop borrows through its Loop Spoke, whose Draw cap the Debt section shows: the pool's own Borrow capacity
-      // ($10.00M beside a $16.03M Draw cap) is not this loop's limit, so the page names one figure.
+      // A loop borrows through its Loop Spoke, whose Draw cap the Debt section shows: the pool's own Borrow capacity ($10.00M beside a $16.03M Draw cap) is not this loop's limit, so the page names one figure.
       ...(governance && detail.debtSpoke
         ? {
             governanceParameters: {
@@ -102,7 +97,6 @@ export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetai
   const hookRows = keyStatistics.hook.map((row) => (row.id === "hook" && hookUrl ? { ...row, href: hookUrl } : row))
 
   React.useEffect(() => {
-    // The detail's market lets the sidebar actions quote before the markets list arrives.
     session?.hydrateMarkets([detail.market], false)
   }, [detail.market, session?.hydrateMarkets])
 
@@ -118,11 +112,9 @@ export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetai
     [detail.row.asset, detail.row.protocol, marketId, session?.transactionHistory, walletAddress],
   )
   const seedRows = React.useMemo(() => detail.transactions.map(mapLoopTxRow), [detail.transactions])
-  // The wallet's LP in this pool, looped or not: the Collateral section opens on its range.
   const ownMarketId = session?.positions.find((position) => position.marketSlug === detail.market.poolSlug)?.marketId
   const ownSlug = detail.bands.find((band) => band.marketId === ownMarketId)?.slug
 
-  // The frame and the phone bar are the loading shell's too (DetailPageFrame), so the page replaces it in place.
   return (
     <DetailPageFrame
       crumbLabel={t("Loop")}
@@ -131,7 +123,6 @@ export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetai
       identity={<MarketHeroIdentity detail={detail} className="pb-0" />}
       crumbLinks={<MarketHeroLinks detail={detail} />}
       sidebar={
-        // Guests browse on public data: the embedded actions mount their own session, as on Borrow.
         <DetailSidebarSession>
           <MarketSidebar detail={detail} />
         </DetailSidebarSession>
@@ -151,14 +142,10 @@ export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetai
         aboutTemplate={{
           kind: "loop",
           pair: detail.hero.name,
-          // A Loop market runs on a Uniswap v4 pool with its LoopHook; the pool row names the venue once read.
-          // The band ("Full range") is left out: the market takes both bands, and the text goes on to name the price range.
           venue: [detail.hero.venue ?? "Uniswap v4", detail.hero.feeTier && detail.hero.feeTier !== "Full range" ? t(detail.hero.feeTier) : null].filter(Boolean).join(" · "),
           debt: detail.market.debt.symbol,
         }}
-        // The app's price for each token and the market's own chain, as the Borrow pages pass them: one ETH price and
-        // one feed (Chainlink ETH / USD) for the same asset. The Sandbox pool's chain reads "Sandbox", which named no
-        // mainnet feed ("Avana · Not on chain"), and the catalog's fixed price stood apart from the live one.
+        // The app's price for each token and the market's own chain, as the Borrow pages pass them: one ETH price and one feed (Chainlink ETH / USD) for the same asset.
         afterParameters={<DetailOracle scope="loop" slug={detail.market.poolSlug} symbol={detail.market.token0.symbol} pairSymbol={detail.market.token1.symbol} priceUsd={null} chain={chainName(detail.market.chainId) ?? detail.pool?.hero.chain} loanSymbol={detail.market.debt.symbol} />}
         about={about}
         aboutLinks={{ xUrl: detail.pool?.hero.xUrl }}
@@ -195,8 +182,7 @@ export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetai
               token0Symbol={detail.market.token0.symbol}
               token1Symbol={detail.market.token1.symbol}
               ownSlug={ownSlug}
-              // Key Statistics cover every band (Total Deposits $7.42M); this section shows one ($4.6M), so it says so,
-              // as on the Borrow pool page. Every band carries the market's own Max LTV (73%).
+              // Key Statistics cover every band (Total Deposits $7.42M); this section shows one ($4.6M), so it says so, as on the Borrow pool page. Every band carries the market's own Max LTV (73%).
               keyStatisticsAddBands
               liquidationBonusRange={
                 about.governanceParameters?.parameters.find((parameter) => parameter.id === "liquidationPenalty")?.value

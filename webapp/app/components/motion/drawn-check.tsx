@@ -1,9 +1,5 @@
 import { cn } from "@/lib/utils"
 
-/**
- * A tick that draws itself on when `drawn` turns true, and wipes off when it turns false. `drawIn` draws it as it
- * appears too, for a tick that mounts already done (a confirmed receipt, a finished step).
- */
 export function DrawnCheck({
   drawn,
   drawIn = false,
@@ -36,7 +32,6 @@ export function DrawnCheck({
   )
 }
 
-/** A chevron for a control that opens a menu: it turns over while the menu is open (`.chevron-turn`). */
 export function MenuChevron({ className }: { className?: string }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={cn("chevron-turn size-3.5 shrink-0", className)}>

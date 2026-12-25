@@ -13,10 +13,6 @@ export type InterestRateModelParams = {
   baseBorrowRatePct: number
 }
 
-/**
- * The interest rate model a page's parameter rows describe, or null when any of the four is
- * missing (the curve card then shows its empty state rather than a made-up curve).
- */
 export function resolveInterestRateModelParams(parameters: ProtocolParameterRow[]): InterestRateModelParams | null {
   const byId = Object.fromEntries(parameters.map((row) => [row.id, row.value])) as Record<string, string | undefined>
   const readPct = (id: string) => {

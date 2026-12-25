@@ -1,7 +1,6 @@
 import { assertSameOriginRead } from "../_lib/request-guards"
 import { fetchPriceTrends } from "./fetch-price-trends"
 
-/** The last 24 hours of every token's price, for the small graphs in the token pickers. */
 export async function GET(request: Request) {
   if (!assertSameOriginRead(request)) return Response.json({ error: "forbidden" }, { status: 403 })
   const trends = await fetchPriceTrends()

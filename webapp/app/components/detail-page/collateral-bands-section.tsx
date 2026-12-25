@@ -21,11 +21,7 @@ function formatPrice(value: number | null) {
   return formatNumber(value, { maximumSignificantDigits: 4 })
 }
 
-/**
- * A band's price range the way people quote it: in the cheaper token per unit of the dearer one. Band prices are
- * token1 per token0; a range below 1 on both ends ("0.000004–0.000031 WBTC per USDC") is turned around
- * ("32,260–250,000 USDC per WBTC").
- */
+/** A band's price range the way people quote it: in the cheaper token per unit of the dearer one. */
 export function humanBandRange(
   priceLower: number | null,
   priceUpper: number | null,
@@ -43,10 +39,7 @@ export function humanBandRange(
     : { lower, upper, quote: token1Symbol, base: token0Symbol }
 }
 
-/**
- * The band's liquidation bonus as the page's Protocol Parameters say it ("3.50% – 7.00%") when that range tops at the
- * band's max bonus, else the band's max bonus, 2 decimals ("7.0%" here read "3.50%–7.00%" there).
- */
+/** The band's liquidation bonus as the page's Protocol Parameters say it ("3.50% – 7.00%") when that range tops at the band's max bonus, else the band's max bonus, 2 decimals ("7.0%" here read "3.50%–7.00%" there). */
 export function bandLiquidationBonus(maxBonus: number, pageRange?: string | null): string {
   const top = pageRange?.match(/(\d+(?:[.,]\d+)?)\s*%\s*$/)?.[1]
   if (pageRange && top != null && Math.abs(Number.parseFloat(top.replace(",", ".")) - maxBonus * 100) < 0.005) return localizeFigureLabel(pageRange)
@@ -73,9 +66,7 @@ export function CollateralBandsSection({
   bands: readonly CollateralBand[]
   token0Symbol: string
   token1Symbol: string
-  /** The market of the wallet's own LP in this pair, pledged or not. */
   ownSlug?: string | null
-  /** The page's Key Statistics add every band (Borrow's pool page): the section says its figures are one band's. */
   keyStatisticsAddBands?: boolean
   /** The page's Protocol Parameters liquidation bonus ("3.50% – 7.00%"), shown here when it is this band's. */
   liquidationBonusRange?: string | null
@@ -83,7 +74,6 @@ export function CollateralBandsSection({
   const { t } = useTranslation()
   const { compact } = useCurrency()
   const priceFor = useCanonicalPriceFor()
-  // What the reader picked; until then the section follows the wallet's LP as it loads.
   const [picked, setPicked] = useState<{ tier: string; kind: CollateralBand["kind"] } | null>(null)
   const opening = openingBand(bands, ownSlug)
   if (!opening) return null

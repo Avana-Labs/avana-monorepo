@@ -26,18 +26,12 @@ function readDismissed(): Dismissed | null {
   }
 }
 
-/** Whether a dismissal still hides the moment: the same position, and its health no lower than when dismissed. */
 export function stillDismissed(item: DigestItem, dismissed: Dismissed | null): boolean {
   if (!dismissed || dismissed.id !== item.id) return false
   return typeof item.healthFactor !== "number" || item.healthFactor > dismissed.hf - REOPEN_DROP
 }
 
-/**
- * The critical moment, on every page: a position close to liquidation, in a personal line with one link. It is the
- * only liquidation notice, and it shows in the Sandbox / Sepolia notice's place and look, in place of that notice. It
- * can be dismissed for the visit; it comes back if health keeps falling. Good news that has a deadline (a finished
- * Umbrella cooldown) shows once in the same place, for a short while.
- */
+/** The critical moment, on every page: a position close to liquidation, in a personal line with one link. */
 export function CriticalMomentBanner() {
   const { t } = useTranslation()
   const { digest } = useNotificationDigest()
@@ -64,7 +58,6 @@ export function CriticalMomentBanner() {
 
   const critical = digest?.critical ?? null
   const copy = critical ? itemCopy(critical, t, formatters) : null
-  // A slow or failed network switch keeps the place while it lasts: it is about the page itself.
   const showBanner = useTakeNoticePlace(Boolean(critical && copy && !stillDismissed(critical, dismissed)), NOTICE_RANK.liquidation)
   const showToast = useTakeNoticePlace(Boolean(toast), NOTICE_RANK.goodNews)
 

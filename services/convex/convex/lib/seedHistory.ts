@@ -31,20 +31,15 @@ import type { Values } from "./charts.ts";
 const HOUR = 3_600;
 const DAY = 86_400;
 
-/** The only chains made-up history is written on: Ethereum Sepolia. */
 export const SEED_CHAIN_IDS: ReadonlySet<number> = new Set([11_155_111]);
 
 /** Mainnets, named in the refusal. */
 const MAINNETS: Readonly<Record<number, string>> = { 1: "Ethereum", 10: "OP Mainnet", 137: "Polygon", 8453: "Base", 42161: "Arbitrum One" };
 
-/**
- * Days of daily buckets (every range from 1W up reads days), and of hourly buckets: the 1D charts, the 24 h deltas and
- * sparklines, and the Loop rate history (9 days of hours) read hours.
- */
+/** Days of daily buckets (every range from 1W up reads days), and of hourly buckets: the 1D charts, the 24 h deltas and sparklines, and the Loop rate history (9 days of hours) read hours. */
 export const SEED_DAYS = 90;
 export const SEED_HOURLY_DAYS = 10;
 
-/** The scopes a detail chart draws. */
 export type SeedKind = "hubAsset" | "hubAssetSpoke" | "market" | "pool";
 
 export interface SeedBucket {
@@ -53,10 +48,7 @@ export interface SeedBucket {
   readonly values: Record<string, DecimalString>;
 }
 
-/**
- * Why made-up history may not be written for `chainId`, or null when it may: the chain must be on the allowlist and
- * its deployments row must be Sepolia's.
- */
+/** Why made-up history may not be written for `chainId`, or null when it may: the chain must be on the allowlist and its deployments row must be Sepolia's. */
 export function seedRefusal(chainId: number, deployment: { readonly chainSlug: string; readonly explorerUrl: string } | null): string | null {
   if (process.env.MARKET_FIXTURES === "off") return "MARKET_FIXTURES is off: this deployment carries no made-up figures";
   const mainnet = MAINNETS[chainId];
@@ -70,7 +62,6 @@ export function seedRefusal(chainId: number, deployment: { readonly chainSlug: s
   return null;
 }
 
-/** FNV-1a: the seed of a walk, from its scope key and stream name. */
 function hash32(text: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
@@ -80,7 +71,6 @@ function hash32(text: string): number {
   return h >>> 0;
 }
 
-/** Mulberry32: a small deterministic generator of numbers in [0, 1). */
 function generator(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -92,7 +82,6 @@ function generator(seed: number): () => number {
   };
 }
 
-/** A standard normal draw (Box–Muller). */
 function gaussian(next: () => number): number {
   return Math.sqrt(-2 * Math.log(1 - next())) * Math.cos(2 * Math.PI * next());
 }
@@ -100,22 +89,16 @@ function gaussian(next: () => number): number {
 export interface WalkShape {
   /** Largest deviation from the join value, as a fraction of it. */
   readonly bound: number;
-  /** Standard deviation of one hour's move. */
   readonly hourlyMove: number;
-  /** Share of the gap to the drifting mean closed each hour. */
   readonly reversion: number;
-  /** Largest drift of the mean, reached 90 days before the join. */
   readonly drift: number;
 }
 
-/** Supplied amounts: about 1.2 % a day, within ±20 %. */
 export const SUPPLY_WALK: WalkShape = { bound: 0.2, hourlyMove: 0.0025, reversion: 1 / 240, drift: 0.12 };
-/** Utilization and loan-to-value, relative to their join value: within ±20 %. */
 export const RATIO_WALK: WalkShape = { bound: 0.2, hourlyMove: 0.003, reversion: 1 / 200, drift: 0.1 };
 /** Hourly swap fees around their level: within ±50 %. */
 export const FEE_WALK: WalkShape = { bound: 0.5, hourlyMove: 0.06, reversion: 0.15, drift: 0.2 };
 
-/** Hours over which the mean drifts, so the path of a key does not depend on how far back it is read. */
 const DRIFT_HOURS = SEED_DAYS * 24;
 /** Hours before the join over which a deviation is eased in. */
 export const JOIN_HOURS = 96;
@@ -124,7 +107,6 @@ export const UTILIZATION_CAP = 0.95;
 /** The furthest the drawn rate moves from its join value, bps. */
 export const RATE_MOVE_BPS = 50;
 
-/** Deviation from the join value k hours before it, for k = 0 (the join, 0) to `hours`. */
 export function walk(seed: string, hours: number, shape: WalkShape): Float64Array {
   const next = generator(hash32(seed));
   const drift = (next() * 2 - 1) * shape.drift;
@@ -138,15 +120,12 @@ export function walk(seed: string, hours: number, shape: WalkShape): Float64Arra
   return out;
 }
 
-/** The weight of the deviation k hours before the join: 0 at the join, 1 from `JOIN_HOURS` on. */
 export function ease(k: number): number {
   const x = Math.min(1, Math.max(0, k / JOIN_HOURS));
   return x * x;
 }
 
-/** The buckets one scope gets: hourly in [hourFrom, hourCutoff), daily in [dayFrom, dayCutoff). */
 export interface SeedWindow {
-  /** The join (an hour start): deviations are measured back from it. */
   readonly anchorTime: number;
   readonly hourFrom: number;
   readonly hourCutoff: number;
@@ -154,11 +133,7 @@ export interface SeedWindow {
   readonly dayCutoff: number;
 }
 
-/**
- * The window of one scope. Each resolution stops strictly before the scope's first real bucket of that resolution;
- * a scope with none stops where the chain's real samples start (`chainCutoff`, never after `now`). The windows reach
- * back `SEED_DAYS` and `SEED_HOURLY_DAYS` from `now`, so a scope with older real samples gets fewer buckets or none.
- */
+/** The window of one scope. Each resolution stops strictly before the scope's first real bucket of that resolution; a scope with none stops where the chain's real samples start (`chainCutoff`, never after `now`). */
 export function seedWindow(first: { readonly hour: number | null; readonly day: number | null }, chainCutoff: number, now: number): SeedWindow {
   const start = Math.min(chainCutoff, now);
   const hourCutoff = first.hour ?? first.day ?? bucketStart(start, "hour");
@@ -172,10 +147,6 @@ export function seedWindow(first: { readonly hour: number | null; readonly day: 
   };
 }
 
-/**
- * The first of a scope's real buckets (oldest first) from which `metric` stays at half of `current` or more: where the
- * amount shown today began. Null when no stored bucket has it yet. The scope's first bucket when `current` is zero.
- */
 export function activeFrom<B extends { readonly values: Values }>(buckets: readonly B[], metric: string, current: bigint): B | null {
   if (current === 0n) return buckets[0] ?? null;
   let from: B | null = null;
@@ -189,11 +160,9 @@ export function activeFrom<B extends { readonly values: Values }>(buckets: reado
 interface Slot {
   readonly resolution: "hour" | "day";
   readonly bucketStart: number;
-  /** Hours from the bucket start to the join, at least 1. */
   readonly k: number;
 }
 
-/** Every bucket of a window, daily first, each with its hours to the join; a daily bucket is its first hour's value. */
 export function slots(w: SeedWindow): Slot[] {
   const out: Slot[] = [];
   for (let t = w.dayFrom; t < w.dayCutoff; t += DAY) out.push({ resolution: "day", bucketStart: t, k: (w.anchorTime - t) / HOUR });
@@ -212,11 +181,6 @@ function times(value: bigint, factor: number): bigint {
   return (value * BigInt(Math.round(factor * 1e12))) / SCALE;
 }
 
-/**
- * A Hub asset's supplied and owed amounts k hours before the join, as factors of their join values. Owed follows the
- * utilization walk (capped at `UTILIZATION_CAP`, or the join's utilization when higher); without debt at the join, the
- * owed factor is the supplied one, so a slice that owes moves with the supply.
- */
 export function hubPath(hubKey: string, join: { readonly added?: DecimalString; readonly owed?: DecimalString }, hours: number): (k: number) => { readonly added: number; readonly owed: number } {
   const supply = walk(`${hubKey}:supply`, hours, SUPPLY_WALK);
   const ratio = walk(`${hubKey}:utilization`, hours, RATIO_WALK);
@@ -255,7 +219,6 @@ export function drawnRateAt(join: bigint, curve: RateCurve | null, u0: number, u
   return rate > 0n ? rate : 0n;
 }
 
-/** A Hub asset's buckets (`hubAsset` scope), walking back from `join`. */
 export function seedHubAsset(input: {
   readonly scopeKey: string;
   readonly join: Values;
@@ -306,7 +269,6 @@ export function seedHubAsset(input: {
   });
 }
 
-/** A Spoke slice's buckets (`hubAssetSpoke` scope): its join values moved by its Hub asset's walk. */
 export function seedSlice(input: { readonly hubKey: string; readonly hubJoin: Values; readonly join: Values; readonly window: SeedWindow }): SeedBucket[] {
   const all = slots(input.window);
   const path = hubPath(input.hubKey, input.hubJoin, deepest(all));
@@ -330,7 +292,6 @@ export function seedSlice(input: { readonly hubKey: string; readonly hubJoin: Va
   });
 }
 
-/** A market's buckets (`market` scope): collateral walks, debt is a walking share of it below the collateral factor. */
 export function seedMarket(input: { readonly scopeKey: string; readonly join: Values; readonly collateralFactorBps: number; readonly window: SeedWindow }): SeedBucket[] {
   const all = slots(input.window);
   const hours = deepest(all);
@@ -362,7 +323,6 @@ export function seedMarket(input: { readonly scopeKey: string; readonly join: Va
   });
 }
 
-/** What a pool's made-up buckets carry: its first real state and fee level. */
 export interface PoolJoin {
   readonly sqrtPriceX96: DecimalString;
   readonly liquidity: DecimalString;
@@ -373,11 +333,7 @@ export interface PoolJoin {
   readonly volumePerFee: readonly [number, number];
 }
 
-/**
- * A pool's state and fee level from its first real day of hourly buckets (bucket start → merged values): the first
- * priced bucket's price, liquidity and tick, and the day's fees per hour (over the hours it covers by `now`). Null
- * without a price or without fees: the fee APR the history would join is then 0, and there is nothing to draw.
- */
+/** A pool's state and fee level from its first real day of hourly buckets (bucket start → merged values): the first priced bucket's price, liquidity and tick, and the day's fees per hour (over the hours it covers by `now`). */
 export function poolJoin(hours: ReadonlyMap<number, Values>, now: number): PoolJoin | null {
   const starts = [...hours.keys()].sort((a, b) => a - b);
   const first = starts[0];
@@ -408,7 +364,6 @@ export function seedPool(input: { readonly scopeKey: string; readonly join: Pool
     liquidity: j.liquidity,
     ...(j.tick === undefined ? {} : { tick: j.tick, tickHigh: j.tick, tickLow: j.tick }),
   };
-  /** Fees and volume of the hour k hours before the join: [fees0, fees1, volume0, volume1]. */
   const hour = (k: number): readonly [bigint, bigint, bigint, bigint] => {
     const m = 1 + level[k]!;
     const fees0 = BigInt(Math.round(j.feesPerHour[0] * m));
@@ -416,7 +371,6 @@ export function seedPool(input: { readonly scopeKey: string; readonly join: Pool
     return [fees0, fees1, BigInt(Math.round(Number(fees0) * j.volumePerFee[0])), BigInt(Math.round(Number(fees1) * j.volumePerFee[1]))];
   };
   return all.map(({ resolution, bucketStart: start, k }) => {
-    // A daily bucket's hours are k, k − 1, …, k − 23 hours before the join (k ≥ 24 for every daily bucket).
     const ks = resolution === "hour" ? [k] : Array.from({ length: 24 }, (_, h) => k - h);
     let [fees0, fees1, volume0, volume1] = [0n, 0n, 0n, 0n];
     for (const at of ks) {

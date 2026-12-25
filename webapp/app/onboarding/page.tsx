@@ -15,12 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
   })
 }
 
-/**
- * Live onboarding entry: the testnet's one card (`TestnetWelcome`, app/components/onboarding/), where the home Swap
- * card sits. Before sign-in its button opens the wallet's connect and sign-in (`GuestOnboardingFlow`); after it, the
- * same button finishes the wallet's setup in Convex and sends the test funds, and the card shows them arriving
- * (`OnboardingFlow`). Opened in Sandbox, the page first switches the tab to Ethereum Sepolia.
- */
+/** Before sign-in its button opens the wallet's connect and sign-in (`GuestOnboardingFlow`); after it, the same button finishes the wallet's setup in Convex and sends the test funds, and the card shows them arriving (`OnboardingFlow`). */
 export default function OnboardingPage() {
   return (
     <PageTransition>

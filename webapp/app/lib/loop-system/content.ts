@@ -3,10 +3,6 @@ import type { LoopMarket } from "./types"
 type Translate = (key: string) => string
 const english: Translate = (key) => key
 
-/**
- * Static Loop copy kept in the web app, through `t()` with `{pair}` and `{debt}` filled from the market. The server
- * page calls these without a translator for the English SEO text.
- */
 export function fillLoopCopy(text: string, market: Pick<LoopMarket, "pairLabel" | "debt">) {
   return text.replaceAll("{pair}", market.pairLabel).replaceAll("{debt}", market.debt.symbol)
 }

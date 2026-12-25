@@ -12,28 +12,15 @@ import { sumWalletValueUsd } from "@/app/dashboard/dashboard-wallet-tab"
 import { blendEquityWeightedNetApyPct, resolveDashboardNetApyPct } from "@/app/dashboard/portfolio-headline-metrics"
 
 type DashboardPortfolioSummary = {
-  /** Net Portfolio Value (Assets − Debt), aggregated across products. */
   netValueUsd: number
-  /** Value-weighted blended Net APY. */
   netApyPct: number
-  /** False without a Lend or Borrow position: there is no Net APY to show, so the card shows a dash. */
   hasNetApy: boolean
-  /** Wallet-accessible funds, including returned available product balances (same scope as the Wallet tab). */
   walletBalanceUsd: number
-  /**
-   * Whether every input has arrived: the wallet's balances and the Lend and Borrow positions. Before that the net value
-   * is a partial sum (the account panel shows a placeholder instead, AN-11).
-   */
   ready: boolean
 }
 
-/**
- * Your Dashboard headlines: Wallet Balance (wallet-accessible), Net Value (all products),
- * and Net APY (equity-weighted blend of Lend / Borrow session metrics).
- */
 export function useDashboardPortfolioSummary(walletId: string | undefined): DashboardPortfolioSummary {
-  // False only in the server's page and the render that adopts it: a page opened by a click reads its figures in its
-  // first render, so it never draws its loading frame first and its whole content again.
+  // False only in the server's page and the render that adopts it: a page opened by a click reads its figures in its first render, so it never draws its loading frame first and its whole content again.
   const hasMounted = useHydrated()
   const balances = useConvexProductWalletBalances(walletId)
   const priceFor = useCanonicalPriceFor()

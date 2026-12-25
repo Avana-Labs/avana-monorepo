@@ -6,38 +6,20 @@ import { useSiweToken } from "@/app/lib/siwe/use-siwe-auth"
 import { IS_DEV_SHORTCUT_MODE } from "@/app/lib/test-mode"
 import { scheduleIdle } from "./schedule-idle"
 
-/**
- * Keeps the ~1MB wallet SDK off the critical path: a tiny wagmi-free context that is always
- * mounted, while the SDK loads only once this gate goes `active` (explicit "Connect" click, or
- * a persisted SIWE token detected just after first paint). Guests who never connect never
- * download it. See `web3-provider-boundary.tsx`.
- */
+/** Guests who never connect never download it. */
 type WalletGate = {
-  /** Whether the wallet SDK is (being) mounted. When false, no wagmi context exists. */
   active: boolean
-  /**
-   * Mount the SDK and auto-open the connect modal once it is ready (used by "Get Started"). When
-   * the SDK is already mounted, bumps `openRequest` so the mounted control opens the modal.
-   */
   connect: () => void
-  /** Increments on each `connect()` after the SDK mounted; the wallet control opens the modal. */
   openRequest: number
-  /** Mount the SDK without opening a modal (used to restore a persisted session). */
   activate: () => void
-  /** One-shot read: did the last activation ask the modal to auto-open? Consumed once mounted. */
   consumeAutoOpen: () => boolean
-  /** Whether an auto-open is pending, without consuming it: the control says "Connecting…" from its first frame. */
   peekAutoOpen: () => boolean
-  /** ConnectKit modal open state, mirrored out of the (lazy) provider so the header can read it. */
   modalOpen: boolean
   setModalOpen: (open: boolean) => void
 }
 
 const WalletGateContext = createContext<WalletGate | null>(null)
 
-// Module-scoped so repeated activations share ONE import (and the boundary's dynamic()
-// import dedupes against it). We flip `active` only AFTER the module resolves, so the app
-// stays painted while the chunk downloads instead of flashing a blank.
 let web3ModulePromise: Promise<typeof import("@/app/lib/web3/web3-provider")> | null = null
 export function loadWeb3Module() {
   if (!web3ModulePromise) {
@@ -62,9 +44,6 @@ export function WalletGateProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const activate = useCallback(() => goActive(false), [goActive])
-  // Every click asks for the modal, also one made while the SDK is still loading (activated, not yet active) or
-  // before the wallet control has mounted: the control opens it for the pending ask once it can (`consumeAutoOpen`),
-  // so the first click is always enough.
   const connect = useCallback(() => {
     autoOpenRef.current = true
     if (activatedRef.current) setOpenRequest((count) => count + 1)
@@ -79,17 +58,10 @@ export function WalletGateProvider({ children }: { children: ReactNode }) {
 
   const peekAutoOpen = useCallback(() => autoOpenRef.current, [])
 
-  // Returning signed-in users: a persisted SIWE token means the wallet stack is worth
-  // mounting (account pill, wrong-network detection, disconnect). Do it AFTER first paint so
-  // hydration matches the server (which renders no wallet SDK) and the heavy JS is off the
-  // critical path — and defer the initial mount to browser idle (scheduleIdle) so downloading
-  // and initializing ~1MB of wallet SDK never competes with hydration or the first INP. Guests
-  // (no token) never trip this. Dev open-gate/test mode has no real wallet, so it never mounts.
+  // Returning signed-in users: a persisted SIWE token means the wallet stack is worth mounting (account pill, wrong-network detection, disconnect).
   useEffect(() => {
     if (IS_DEV_SHORTCUT_MODE) return
-    // Wait for `load` first: the ~500KB (gzipped) SDK otherwise starts downloading during
-    // hydration and starves the session/Convex chunks and the Convex WebSocket handshake on
-    // slow links (measured: +3s to first content for returning users on a throttled mobile).
+    // Wait for `load` first: the ~500KB (gzipped) SDK otherwise starts downloading during hydration and starves the session/Convex chunks and the Convex WebSocket handshake on slow links (measured: +3s to first content for returning users on a throttled mobile).
     let cancelIdle = () => {}
     const startWhenSettled = () => {
       cancelIdle = scheduleIdle(activate, 8000)
@@ -97,8 +69,7 @@ export function WalletGateProvider({ children }: { children: ReactNode }) {
     const hasToken = getSiweSession() != null
     if (hasToken && document.readyState === "complete") startWhenSettled()
     else if (hasToken) window.addEventListener("load", startWhenSettled, { once: true })
-    // A token can also appear later — e.g. sign-in completing in another tab. That is a direct
-    // response to user intent, so mount immediately rather than waiting for idle.
+    // A token can also appear later — e.g. sign-in completing in another tab.
     const unsubscribe = subscribeSiwe(() => {
       if (getSiweSession() != null) activate()
     })
@@ -117,7 +88,6 @@ export function WalletGateProvider({ children }: { children: ReactNode }) {
   return <WalletGateContext.Provider value={value}>{children}</WalletGateContext.Provider>
 }
 
-/** The gate, or null outside a provider (isolated component tests). */
 export function useOptionalWalletGate(): WalletGate | null {
   return useContext(WalletGateContext)
 }

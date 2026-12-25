@@ -20,7 +20,6 @@ function FrontendFeeRulesQuery() {
   return null
 }
 
-/** Loads the wallet's membership discount (Convex `wallet.membership.get`) into the module; 0 until it loads or with none. */
 function FrontendMemberDiscountQuery() {
   const { walletId } = useAvanaSessions()
   const { isAuthenticated } = useConvexAuth()
@@ -34,10 +33,7 @@ function FrontendMemberDiscountQuery() {
   return null
 }
 
-/**
- * Loads the fee rules from Convex `frontendFee.getConfig` and the wallet's membership discount into the front-end fee
- * module. Without a Convex deployment the module keeps the default rules (10 bps on every Q-409 action, no discount).
- */
+/** Without a Convex deployment the module keeps the default rules (10 bps on every Q-409 action, no discount). */
 export function FrontendFeeRulesSync() {
   return hasConvexClient ? (
     <>

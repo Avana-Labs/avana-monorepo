@@ -20,7 +20,6 @@ export function useWalletBorrowAccounts() {
   const { walletId } = useAvanaIdentity()
   const session = useBorrowSessionContext()
   const hasAccount = Boolean(walletId && session.state.accounts[walletId])
-  // The adapter is read only while the session has no account for the wallet.
   const adapterData = useDashboardBorrowLive(walletId, !hasAccount && session.readAdapter ? session : null)
   const sessionData = useMemo(() => {
     if (!hasMounted || !hasAccount) return null
@@ -29,7 +28,6 @@ export function useWalletBorrowAccounts() {
   const data = hasMounted ? (sessionData ?? adapterData) : null
   const supplies = (data?.collateralPositions as SupplyRowContext[] | undefined) ?? NO_SUPPLIES
   const debts = (data?.debtPositions as DebtRowContext[] | undefined) ?? NO_DEBTS
-  // Loaded once the session has the wallet's positions too: before Sandbox hydrates, the read adapter answers with no
-  // accounts, and the tab flashed "No borrow accounts yet" over a wallet that has them.
+  // Loaded once the session has the wallet's positions too: before Sandbox hydrates, the read adapter answers with no accounts, and the tab flashed "No borrow accounts yet" over a wallet that has them.
   return { supplies, debts, session, walletId, loaded: Boolean(data) && session.positionsLoaded !== false }
 }

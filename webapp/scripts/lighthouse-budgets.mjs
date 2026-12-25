@@ -1,14 +1,4 @@
-/**
- * Lighthouse gate for the real production build (`npm run lighthouse:build`, then `npm run lighthouse:serve`).
- *
- * Each route is measured LH_RUNS times (default 3) with Lighthouse's mobile simulated throttling and its median
- * is compared with config/lighthouse-baseline.json: a route fails when it gets worse than its baseline by more
- * than BASELINE_TOLERANCE. `--update-baseline` records the measured medians instead, after a change that made
- * routes faster (the baseline only ever records real measurements, never targets).
- *
- * Env: LH_BASE_URL (default http://127.0.0.1:3001), LH_ROUTES (comma-separated subset), LH_RUNS, LH_OUTPUT_DIR,
- * LH_FORM_FACTOR (mobile | desktop), LH_ENABLE_GPU=1.
- */
+/** Each route is measured LH_RUNS times (default 3) with Lighthouse's mobile simulated throttling and its median is compared with config/lighthouse-baseline.json: a route fails when it gets worse than its baseline by more than BASELINE_TOLERANCE. */
 import { spawn } from "node:child_process"
 import { createRequire } from "node:module"
 import fs from "node:fs/promises"
@@ -126,7 +116,6 @@ for (const route of routes) {
   const row = summarizeRuns(reports)
   process.stdout.write(`${JSON.stringify({ route, runs: runCount, ...row })}\n`)
   if (updateBaseline) {
-    // Saved after every route, so a run that stops part way keeps what it measured.
     formBaseline[route] = row
     await writeBaseline(baseline, formBaseline)
   } else failures.push(...compareToBaseline(route, row, formBaseline[route]))

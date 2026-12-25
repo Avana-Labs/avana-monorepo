@@ -17,48 +17,22 @@ import { RestingCostLine } from "@/app/components/action-page/action-cost-line"
 import { ActionContextSelectorCard } from "@/app/components/action-page/action-context-selector-card"
 import type { NetworkCostAction } from "@/app/lib/action-system/network-cost"
 
-/**
- * The amount card's label of the action being loaded ("Borrow", "Deposit", "Collateral"), so the placeholder card
- * carries the same name as the card that replaces it instead of flipping from "Amount".
- */
 export const ActionLoadingLabelContext = createContext<string | null>(null)
 
-/**
- * Set inside a detail page's sidebar card (DetailSidebarActionCard), whose loaded card always shows the token pill:
- * the loading card there keeps the pill's box, empty.
- */
-// Every action form's loaded card shows a token pill, so the loading card keeps its empty box everywhere: the pill
-// popping in moved the amount and changed the card when the data landed (B1t).
 export const KeepTokenPillContext = createContext(true)
 
-/**
- * Where a Borrow form's collateral card sits: above the amount (Borrow) or under it (Repay). The waiting form draws the
- * same two boxes in the same order, so the sidebar never shows one card and then two (no flicker).
- */
+/** Where a Borrow form's collateral card sits: above the amount (Borrow) or under it (Repay). The waiting form draws the same two boxes in the same order, so the sidebar never shows one card and then two (no flicker). */
 export const ActionLoadingCollateralContext = createContext<"above" | "below" | null>(null)
 
-/**
- * The token(s) the loaded form's amount card shows, when the page already knows them (a detail page's asset, or its
- * pool's two tokens). The waiting card shows them from the first paint instead of an empty pill that fills in later.
- */
 export const ActionLoadingSymbolsContext = createContext<readonly string[] | null>(null)
 
-/**
- * The pool a Borrow form will open on, when the page knows it before the wallet is read (the pool this wallet's form
- * opened on last, AssetTokenSidebar): the waiting collateral card names it instead of "Select pool".
- */
 export const ActionLoadingPoolContext = createContext<{ name: string; symbols: readonly [string, string] } | null>(null)
 
-/** A Loop page's debt token ("GHO"), known from the page: the waiting Debt card names it from the first paint. */
 export const ActionLoadingDebtSymbolContext = createContext<string | null>(null)
 
-/**
- * The gas the waiting form's action costs ("borrow", "loop-open"): the form then draws the fee and gas line under its
- * button as the loaded form does, instead of the line arriving with the form.
- */
+/** The gas the waiting form's action costs ("borrow", "loop-open"): the form then draws the fee and gas line under its button as the loaded form does, instead of the line arriving with the form. */
 export const ActionLoadingCostContext = createContext<NetworkCostAction | null>(null)
 
-/** The amount card's token props: the known token(s), or the empty pill's box when none is known. */
 function usePillProps(keepPill: boolean) {
   const symbols = useContext(ActionLoadingSymbolsContext)
   const [first, second] = symbols ?? []
@@ -81,17 +55,10 @@ export function shouldShowActionSessionLoading(isHydrated: boolean | undefined) 
   return isHydrated === false
 }
 
-/** A token pill with no token in it: the loaded pill's box (44px tall) before the token is known. */
 const EMPTY_PILL = " "
 
-/** The dollar line before any amount: the loaded card's own text and currency, so nothing moves when values come in. */
 const useZeroUsd = () => useCurrency().exact(0)
 
-/**
- * The amount card before its market and wallet data are there (no skeletons on action forms): the card itself,
- * with its label, the amount at "0" and "$0.00", read-only until the form takes over. In a detail sidebar it keeps the
- * token pill's box, empty, as the loaded card shows a pill; elsewhere the pill is left out, as before.
- */
 function StaticAmountCard({ label, usd }: { label: string; usd?: string }) {
   const zeroUsd = useZeroUsd()
   const keepPill = useContext(KeepTokenPillContext)
@@ -109,10 +76,6 @@ function StaticAmountCard({ label, usd }: { label: string; usd?: string }) {
   )
 }
 
-/**
- * The waiting form's amount card: a real input from the first paint. What is typed is kept under the action and
- * the card's label, and the real form's card takes it over with the caret where it was (pending-amount.ts).
- */
 function WaitingAmountCard({ label, variant = "raised" }: { label: string; variant?: "raised" | "inset" }) {
   const keepPill = useContext(KeepTokenPillContext)
   const pill = usePillProps(keepPill)
@@ -126,17 +89,13 @@ function WaitingAmountCard({ label, variant = "raised" }: { label: string; varia
       onAmountChange={(value) => writePendingAmount(key, value)}
       approxUsdLabel={zeroUsd}
       {...pill}
-      // The loaded form's own card: the flat one was 2px shorter, so the button moved when the data came in.
       variant={variant}
       pendingSource
     />
   )
 }
 
-/**
- * The card when its market data can't be read (empty-states spec, state 5): the same card and a "Try again" button
- * that reads again, the card's only text. Reads also retry on their own in the background.
- */
+/** The card when its market data can't be read (empty-states spec, state 5): the same card and a "Try again" button that reads again, the card's only text. Reads also retry on their own in the background. */
 export function ActionSessionUnavailable({ label, onRetry }: { label?: string; onRetry?: () => void }) {
   const contextLabel = useContext(ActionLoadingLabelContext)
   return (
@@ -147,11 +106,7 @@ export function ActionSessionUnavailable({ label, onRetry }: { label?: string; o
   )
 }
 
-/**
- * The card of a viewer who can't transact yet (a guest, a wallet still onboarding) while its data is loading or could
- * not be read: the access button comes first (empty-states spec, section 3: state 1 before 4 and 5), never a loading
- * or "Try again" button in its place.
- */
+/** The card of a viewer who can't transact yet (a guest, a wallet still onboarding) while its data is loading or could not be read: the access button comes first (empty-states spec, section 3: state 1 before 4 and 5), never a loading or "Try again" button in its place. */
 export function ActionAccessPanel({ label }: { label?: string }) {
   const contextLabel = useContext(ActionLoadingLabelContext)
   const access = useTransactAccessCta()
@@ -166,16 +121,10 @@ export function ActionAccessPanel({ label }: { label?: string }) {
   )
 }
 
-/**
- * The action panel before its market and wallet session are ready, drawn as the form itself: an amount input
- * that takes typing from the first paint, "$0.00" and the action's own button, disabled until the data lands. No grey
- * bars, no "Loading…" button.
- */
 export function ActionSessionLoading() {
   return <ActionLoadingPanel />
 }
 
-/** The waiting form's button: the words the form opens on, or a guest's own step, so neither changes when data lands. */
 function WaitingButton({ button, page }: { button?: string; page: boolean }) {
   const access = useTransactAccessCta()
   return (
@@ -192,11 +141,7 @@ function WaitingButton({ button, page }: { button?: string; page: boolean }) {
   )
 }
 
-/**
- * The form before its data, with the action's amount label (falls back to the surrounding action's, then "Amount") and
- * its button on the words every form opens on ("Enter amount", or `button`): the form starts at 0, so they stay. The
- * boxes and the gaps between them are the loaded form's, so nothing moves when the values come in.
- */
+/** The form before its data, with the action's amount label (falls back to the surrounding action's, then "Amount") and its button on the words every form opens on ("Enter amount", or `button`): the form starts at 0, so they stay. */
 export function ActionLoadingPanel({
   label,
   button,
@@ -206,13 +151,9 @@ export function ActionLoadingPanel({
 }: {
   label?: string
   actionLabel?: string
-  /** The form's first card states what the wallet holds, with no line under it, and takes no typing (Close). */
   readOnly?: boolean
-  /** The form's opening button when it asks for no amount ("Adjust leverage"). */
   button?: string
-  /** On an action's own page, whose button sticks to the bottom of a phone. */
   page?: boolean
-  /** The form's other cards, between the amount and the button. */
   children?: ReactNode
 }) {
   const { t } = useTranslation()
@@ -220,8 +161,7 @@ export function ActionLoadingPanel({
   const cardLabel = label ?? contextLabel ?? "Amount"
   const collateral = useContext(ActionLoadingCollateralContext)
   const cost = useContext(ActionLoadingCostContext)
-  // Without a wallet there is no position to wait for: the form at rest with its connect button, never "Loading wallet
-  // position" (the words stayed on a Sepolia page with no wallet).
+  // Without a wallet there is no position to wait for: the form at rest with its connect button, never "Loading wallet position" (the words stayed on a Sepolia page with no wallet).
   const guest = useTransactAccess() === "guest"
   return (
     <div
@@ -244,9 +184,7 @@ export function ActionLoadingPanel({
   )
 }
 
-/** A Loop page's form before its markets are read: the pledged pair, its debt and the leverage, all at rest. */
 export function LoopLoadingPanel({ kind, page = false }: { kind: "loop" | "deleverage" | "close"; page?: boolean }) {
-  // A Sandbox loop is opened with a typed amount, at the default leverage; a real one moves the leverage of pledged LP.
   const typed = useIsSandbox() && kind === "loop"
   const debt = useContext(ActionLoadingDebtSymbolContext)
   const zeroUsd = useZeroUsd()
@@ -262,7 +200,6 @@ export function LoopLoadingPanel({ kind, page = false }: { kind: "loop" | "delev
         amount=""
         onAmountChange={noop}
         approxUsdLabel={zeroUsd}
-        // The page's debt token when it is known, as the loaded Debt card shows it; else the empty pill's box.
         assetLabel={debt ?? "Asset"}
         assetSymbol={debt ?? undefined}
         unitLabel={debt ? undefined : EMPTY_PILL}
@@ -284,15 +221,10 @@ export function LoopLoadingPanel({ kind, page = false }: { kind: "loop" | "delev
 
 function noop() {}
 
-/**
- * The Borrow form's collateral card before the pool is known: its label, its pill's box and its lines, empty, so the
- * loaded card (ActionContextSelectorCard, or its inset twin under Repay's amount) only fills in the words.
- */
 export function WaitingCollateralCard({ inset = false }: { inset?: boolean }) {
   const { t } = useTranslation()
   const pool = useContext(ActionLoadingPoolContext)
   if (pool && !inset) {
-    // The loaded card itself, with the pool's name and tokens; its figure fills in ("" keeps the line's place).
     return (
       <ActionContextSelectorCard
         label={t("Collateral")}
@@ -304,8 +236,7 @@ export function WaitingCollateralCard({ inset = false }: { inset?: boolean }) {
       />
     )
   }
-  // The card as it stands with no pool picked: "0" and the cyan "Select pool" pill, never grey circles and a bare
-  // "LP" that fill in later (no skeleton look).
+  // The card as it stands with no pool picked: "0" and the cyan "Select pool" pill, never grey circles and a bare "LP" that fill in later (no skeleton look).
   const row = (
     <div className="mt-1.5 flex items-center justify-between gap-3">
       <div className="min-w-0 flex-1 text-[24px] font-normal leading-none tracking-[-0.02em] text-muted-foreground/60">0</div>

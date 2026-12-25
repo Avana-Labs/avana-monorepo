@@ -9,14 +9,8 @@ import { usePriceFor } from "@/app/lib/prices/token-prices-context"
 import { loopPositionCashflowUsd, type LoopPositionView } from "./data"
 import type { LoopMarket, LoopPosition, LoopPositionCashflow } from "./types"
 
-/**
- * One position's cash flow: the chain reads (current debt, claimable fees) go to `loop.position` as `live`, which
- * returns swap fees earned, verified donations, borrow interest and the loops' one-time costs; valued here at the live
- * token prices. Null until it loads, without a Convex client or a session, or when the reads fail; read once per
- * position and again after an action, so a new price only values it again.
- */
+/** One position's cash flow: the chain reads (current debt, claimable fees) go to `loop.position` as `live`, which returns swap fees earned, verified donations, borrow interest and the loops' one-time costs; valued here at the live token prices. */
 export function useLoopPositionCashflow(market: LoopMarket | null, position: LoopPosition | null) {
-  // Undefined outside a ConvexProvider (guest detail pages): no read.
   const convex = useConvex() as ReturnType<typeof useConvex> | undefined
   const session = useLoopSessionContextOptional()
   const priceFor = usePriceFor()

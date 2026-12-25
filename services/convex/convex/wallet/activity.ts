@@ -21,16 +21,13 @@ import { activityRowOf } from "../lib/walletActivity.ts";
 import type { World } from "../model.ts";
 
 export interface WalletActivityRow extends Omit<DetailTxRow, "kind"> {
-  /** A feed kind, or a whole loop transaction: `loop`, `deleverage` or `close`. */
   readonly kind: DetailTxKind | "loop" | "deleverage";
   readonly chainId: number;
-  /** The detail page the event belongs to, when that page exists. */
   readonly page?: { readonly scope: PageScope; readonly slug: string };
 }
 
 const MAX = 100;
 
-/** The page a log belongs to: the pool page for market events, the Borrow asset page, else the Lend page. */
 export function pageOf(w: World, log: IngestedLog): { scope: PageScope; slug: string } | null {
   if (log.marketKey) {
     const m = w.markets.find((x) => chainMarketKey(x) === log.marketKey);
@@ -47,7 +44,6 @@ export function pageOf(w: World, log: IngestedLog): { scope: PageScope; slug: st
   return null;
 }
 
-/** One dashboard row, or null for an event no page shows (configuration, proxy creation). */
 export function walletActivityRow(w: World, log: IngestedLog, explorerOf: (chainId: number) => string | undefined): WalletActivityRow | null {
   const price = (l: IngestedLog, t: "asset" | "collateral") => pricing(w, l, t);
   const row = feedRow(log, "pool", price) ?? feedRow(log, "asset", price) ?? feedRow(log, "lend", price);
@@ -65,7 +61,6 @@ export const LOOP_STEP_KINDS: ReadonlySet<string> = new Set([
   "AaveAdapter.Borrowed",
   "AaveAdapter.Repaid",
   "AaveAdapter.Pledged",
-  // The LP a loop adds and an unwind removes on the way: a Close also read "Remove USDC/USDe LP".
   "AaveAdapter.LiquidityAdded",
   "AaveAdapter.Withdrawn",
 ]);
@@ -104,10 +99,6 @@ export function loopActivityRow(w: World, loop: IngestedLog, step: IngestedLog, 
   };
 }
 
-/**
- * The dashboard row of an event older than Convex's window (`wallet/history:older`): the token amount without a USD
- * value, since only today's prices are known; the caller sets `at` from the block's time.
- */
 export function olderActivityRow(w: World, log: IngestedLog, explorerOf: (chainId: number) => string | undefined): WalletActivityRow | null {
   const row = walletActivityRow(w, log, explorerOf);
   if (!row) return null;
@@ -116,11 +107,6 @@ export function olderActivityRow(w: World, log: IngestedLog, explorerOf: (chainI
   return { ...rest, amountLabel: "—" };
 }
 
-/**
- * One page of the wallet's activity, newest first (exact cursor, no skipped or repeated row). Rows are written when the
- * import stores the log (lib/walletActivity.ts), so this reads one index and no market data. Pass `continueCursor`
- * back until `isDone`; a page filtered to one chain may hold fewer rows than `numItems`.
- */
 export const listForWallet = query({
   args: { wallet: v.string(), chainId: v.optional(v.number()), paginationOpts: paginationOptsValidator },
   handler: async (ctx, { wallet, chainId, paginationOpts }) => {

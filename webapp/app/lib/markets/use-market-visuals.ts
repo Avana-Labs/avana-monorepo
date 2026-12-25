@@ -9,11 +9,6 @@ import type { MarketVisualsRow } from "./with-visuals"
 
 const NO_ARGS = {}
 
-/**
- * The list rows' icons (`markets.listMarketVisuals`), or undefined: from their CDN copy, and from Convex only when that
- * fails. A failed read (a deployment without the query yet) yields undefined instead of throwing, so the rows keep
- * whatever icons they carry.
- */
 export function useMarketVisuals(enabled: boolean): MarketVisualsRow[] | undefined {
   const sandbox = useIsSandbox()
   const copy = usePublicRead("markets:listMarketVisuals", enabled && !sandbox ? NO_ARGS : null)

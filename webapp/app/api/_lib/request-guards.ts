@@ -11,10 +11,7 @@ export function clientKey(request: Request) {
   return forwardedFor || realIp || "unknown"
 }
 
-/**
- * The visitor's internet connection, for limits a day long, or undefined when it is not known. An IPv6 connection is its
- * first four groups: a home has 2^64 addresses in them, so counting single ones would count nothing.
- */
+/** The visitor's internet connection, for limits a day long, or undefined when it is not known. */
 export function clientNetwork(request: Request): string | undefined {
   const ip = clientKey(request).toLowerCase()
   if (ip === "unknown") return undefined
@@ -31,11 +28,7 @@ export function clientNetwork(request: Request): string | undefined {
 export function assertSameOrigin(request: Request) {
   const origin = request.headers.get("origin")
   const host = request.headers.get("host")
-  // Fail CLOSED: these guards protect state-changing POST endpoints (SIWE
-  // nonce/verify/dev-token), and browsers always attach an Origin to such
-  // cross-origin-capable requests. A missing Origin or Host is treated as a
-  // mismatch rather than waved through, so a forged request stripped of its
-  // Origin can't bypass the check.
+  // Fail CLOSED: these guards protect state-changing POST endpoints (SIWE nonce/verify/dev-token), and browsers always attach an Origin to such cross-origin-capable requests.
   if (!origin || !host) return false
   try {
     return new URL(origin).host === host
@@ -44,23 +37,7 @@ export function assertSameOrigin(request: Request) {
   }
 }
 
-/**
- * Same-origin guard tuned for read-only GET endpoints (e.g. /api/fx-rates).
- *
- * A browser does NOT attach an `Origin` header to a plain same-origin GET, so
- * `assertSameOrigin` (which fails closed on a missing Origin) rejects the app's
- * own legitimate fetch. That's correct for a state-changing POST but wrong for a
- * cheap cached read the app fetches from its own pages.
- *
- * Instead we trust the browser-set `Sec-Fetch-Site` metadata header, which the
- * page CANNOT forge cross-origin: `same-origin` / `same-site` / `none` (a
- * top-level navigation / direct hit) are allowed, `cross-site` is blocked. When
- * the header is absent (older clients, server-to-server), fall back to comparing
- * the `Origin` (if the client sent one) against the host, and otherwise allow —
- * the endpoint is read-only and returns public FX data, so the goal is only to
- * deny another site scripting our egress, not to gate reads behind a header no
- * same-origin GET carries.
- */
+/** Same-origin guard tuned for read-only GET endpoints (e.g. /api/fx-rates). */
 export function assertSameOriginRead(request: Request) {
   const secFetchSite = request.headers.get("sec-fetch-site")
   if (secFetchSite) {
@@ -79,11 +56,7 @@ export function assertSameOriginRead(request: Request) {
   return true
 }
 
-/**
- * Per-instance in-memory rate limit. On horizontally-scaled deploys each instance keeps
- * its own bucket, so a burst can multiply by the replica count. Only a synchronous
- * fallback for tests and single-process dev; `rateLimitShared` guards real boundaries.
- */
+/** Per-instance in-memory rate limit. */
 export function rateLimit(key: string, limit: number, windowMs: number) {
   const now = Date.now()
   const bucket = buckets.get(key)
@@ -107,11 +80,7 @@ function sharedStoreClient(): ConvexHttpClient | null {
   return cachedClient
 }
 
-/**
- * Shared-store rate limit backed by Convex `rateLimitBuckets`. Convex mutations are
- * serializable, so one counter spans every Next instance. Local development and
- * tests use in-memory counters, and so does production when the shared store is missing or fails.
- */
+/** Shared-store rate limit backed by Convex `rateLimitBuckets`. */
 export async function rateLimitShared(key: string, limit: number, windowMs: number): Promise<boolean> {
   const client = sharedStoreClient()
   const secret = process.env.CONVEX_RATE_LIMIT_SECRET

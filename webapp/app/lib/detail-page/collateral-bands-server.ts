@@ -14,7 +14,6 @@ import {
   type PoolBandsReport,
 } from "./collateral-bands"
 
-/** Every listed band market (`collateralMarkets.list`); empty when Convex cannot be read. */
 export async function fetchCollateralMarketDocs(client: PublicReadClient | null = publicConvexClient()): Promise<CollateralMarketDoc[]> {
   if (!client) return []
   try {
@@ -24,7 +23,6 @@ export async function fetchCollateralMarketDocs(client: PublicReadClient | null 
   }
 }
 
-/** The LoopHook pools (`chainId:poolId`, lower case) of the Loop markets; empty when Convex cannot be read. */
 async function fetchLoopPoolKeys(client: PublicReadClient | null = publicConvexClient()): Promise<Set<string>> {
   if (!client) return new Set()
   try {
@@ -35,15 +33,10 @@ async function fetchLoopPoolKeys(client: PublicReadClient | null = publicConvexC
   }
 }
 
-/**
- * The Borrow rows as one row per pair on its Spoke (every band of each of its pools, one pool per fee tier); the rows
- * as they are when the band markets cannot be read. A LoopHook pool's row is marked.
- */
 export async function groupBorrowRowsByPool(
   rows: readonly BorrowPoolRow[],
   /** A reader with its network mode resolved, for a cross-request cache; the request's own by default. */
   client: PublicReadClient | null = publicConvexClient(),
-  /** The band markets, when the caller already read them. */
   preloadedDocs?: readonly CollateralMarketDoc[],
 ): Promise<BorrowPoolRow[]> {
   const [docs, loopPools] = await Promise.all([
@@ -51,7 +44,6 @@ export async function groupBorrowRowsByPool(
     fetchLoopPoolKeys(client),
   ])
   const grouped = groupBorrowPoolRows(rows, docs).map((row) =>
-    // A test network's pool has no fee history: its trend is the stand-in line, ending at the row's Fee APR.
     row.fixture ? { ...row, trendValues: fixtureLine(row.id, row.aprMax, 0).values, trendUp: true } : row,
   )
   if (loopPools.size === 0) return grouped
@@ -61,13 +53,11 @@ export async function groupBorrowRowsByPool(
   })
 }
 
-/** A pool's bands' fee tier as a number (0.05 for "0.05%"), for ordering; a pool without one goes last. */
 const feeOrder = (bands: readonly CollateralBand[]) => {
   const fee = Number.parseFloat(bands[0]?.feeTier ?? "")
   return Number.isFinite(fee) ? fee : Number.POSITIVE_INFINITY
 }
 
-/** The pools of the pair the market `slug` belongs to (one per fee tier), each with a band market to read it through. */
 function pairPools(slug: string, docs: readonly CollateralMarketDoc[]): { chainId: number; pools: Map<string, string> } | null {
   const market = docs.find((doc) => doc.slug === slug)
   if (!market) return null
@@ -80,10 +70,6 @@ function pairPools(slug: string, docs: readonly CollateralMarketDoc[]): { chainI
   return { chainId: market.chainId, pools }
 }
 
-/**
- * The pair's bands, every pool's (the lowest fee tier first), as the pool page's Collateral section lists them.
- * `reportFor` gives a pool's tick and positions report, when it was read.
- */
 export function pairCollateralBands(
   slug: string,
   docs: readonly CollateralMarketDoc[],
@@ -98,11 +84,7 @@ export function pairCollateralBands(
     .flat()
 }
 
-/**
- * "Available to borrow" of the whole pair: the sum of its ranges on the pool page's Collateral section, every fee tier.
- * Search names the pair with all its tiers, so one range's figure under them read as a fraction of what the page adds
- * up to ("$45.91K" beside four ranges of $332.08K). Null when no range can say.
- */
+/** Search names the pair with all its tiers, so one range's figure under them read as a fraction of what the page adds up to ("$45.91K" beside four ranges of $332.08K). */
 export function pairAvailableToBorrowUsd(
   slug: string,
   docs: readonly CollateralMarketDoc[],
@@ -114,7 +96,6 @@ export function pairAvailableToBorrowUsd(
   return remaining.length > 0 ? remaining.reduce((sum, value) => sum + value, 0) : null
 }
 
-/** The Borrow figures each band reads (`bandFiguresFromRows`): the Sandbox's Custom band reads its pool's row. */
 export function collateralBandFigures(
   rows: readonly BorrowPoolRow[],
   docs: readonly CollateralMarketDoc[],
@@ -123,11 +104,6 @@ export function collateralBandFigures(
   return bandFiguresFromRows(rows, docs, { poolRowFallback: sandbox })
 }
 
-/**
- * The collateral bands of the market `slug` belongs to: every pool of its pair on its Spoke (one per fee tier, the
- * lowest first), each with its own tick and positions report, and each band's Borrow snapshot figures. Empty when
- * Convex cannot be read: the section is left out rather than failing the page.
- */
 export async function fetchCollateralBands(
   slug: string,
   preloaded?: { docs?: CollateralMarketDoc[]; borrow?: Awaited<ReturnType<typeof fetchBorrowPage>> | null },
@@ -141,9 +117,7 @@ export async function fetchCollateralBands(
     ])
     const pair = pairPools(slug, docs)
     if (!pair) return []
-    // The Sandbox's Custom band has no Borrow row of its own: it reads its pool's (see `bandFiguresFromRows`).
     const figures = collateralBandFigures(borrow?.poolCatalog ?? [], docs, sandbox)
-    // Each pool read through one of its band markets (the page's own for its pool).
     const reports = new Map(
       await Promise.all(
         [...pair.pools].map(async ([pool, poolSlug]) => {

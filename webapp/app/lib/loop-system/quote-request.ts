@@ -13,12 +13,7 @@ export type LoopQuoteRequest = {
   slippageBps?: number
 }
 
-/**
- * The quote the action page's inputs ask for, or null while they ask for none. Loop on an existing position waits for
- * the ruler and Deleverage for the debt to repay: opening the page never shows a ready-made action. On the leverage
- * screen, a target below the current leverage reduces it (a deleverage). A Sandbox loop being opened carries its
- * amount in the position's id.
- */
+/** The quote the action page's inputs ask for, or null while they ask for none. Loop on an existing position waits for the ruler and Deleverage for the debt to repay: opening the page never shows a ready-made action. */
 export function loopQuoteRequest(input: {
   kind: LoopActionType
   market: { id: string } | null
@@ -43,10 +38,7 @@ export function loopQuoteRequest(input: {
   }
 }
 
-/**
- * The key a quote is kept under. A quote answers the request with this key and no other: the page reviews and signs
- * it only while its inputs still make this key.
- */
+/** The key a quote is kept under. A quote answers the request with this key and no other: the page reviews and signs it only while its inputs still make this key. */
 export function loopQuoteKey(request: LoopQuoteRequest): string {
   return [
     request.actionType,

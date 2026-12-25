@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-/** Ask AI's keyless, stateless Streamable HTTP client. Aave documents direct
- * JSON-RPC POSTs; no session, background SSE connection, or polling is needed.
- * https://aave.com/docs/mcp/getting-started
- */
+/** Ask AI's keyless, stateless Streamable HTTP client. Aave documents direct JSON-RPC POSTs; no session, background SSE connection, or polling is needed. https://aave.com/docs/mcp/getting-started */
 const AAVE_MCP_URL = "https://mcp.aave.com"
 export const AAVE_READ_TOOLS = [
   "get_chains",
@@ -50,7 +47,6 @@ export class AaveMcpError extends Error {
   }
 }
 
-/** Reads that say the same to everyone: no wallet and no free text in them. */
 const SHARED_READS: ReadonlySet<AaveReadTool> = new Set<AaveReadTool>([
   "get_chains",
   "get_markets",
@@ -65,7 +61,6 @@ export const AAVE_SHARED_READ_MS = 60_000
 /** A row of the shared table holds this many characters at most (a document is capped at 1 MiB). */
 const SHARED_READ_MAX = 250_000
 
-/** Where answers leave a read for the next one: JSON by request (askAITools.aaveRead / saveAaveRead). */
 export type AaveSharedReads = { read: (key: string) => Promise<string | null>; save: (key: string, json: string) => Promise<unknown> }
 
 export class AaveMcpClient {
@@ -93,7 +88,6 @@ export class AaveMcpClient {
     return request
   }
 
-  /** Another answer's read of the last minute, else Aave's own, left for the next. The shared copy failing changes nothing. */
   private async sharedRequest(shared: AaveSharedReads, key: string, name: AaveReadTool, args: AaveObject): Promise<unknown> {
     const kept = await shared.read(key).catch(() => null)
     if (kept) return JSON.parse(kept)
@@ -125,7 +119,6 @@ export class AaveMcpClient {
       this.failure = error
       throw error
     }
-    // Bound bytes before parsing, including endpoints that omit Content-Length.
     const reader = response.body?.getReader()
     if (!reader) throw new AaveMcpError(502)
     const decoder = new TextDecoder()
@@ -142,7 +135,6 @@ export class AaveMcpClient {
       body += decoder.decode(chunk.value, { stream: true })
     }
     body += decoder.decode()
-    // Aave currently responds with JSON. Also accept a finite POST SSE response.
     const messages = response.headers.get("content-type")?.includes("text/event-stream")
       ? body.split(/\r?\n\r?\n/).flatMap((event) => {
           const data = event
@@ -164,16 +156,13 @@ export class AaveMcpClient {
   }
 }
 
-/** Remove executable data even from read tools (v3 rewards embeds a claim tx).
- * Free text remains untrusted and never feeds another tool-selection step.
- */
+/** Remove executable data even from read tools (v3 rewards embeds a claim tx). Free text remains untrusted and never feeds another tool-selection step. */
 export function aavePlainText(value: unknown, limit = 500): string {
   return typeof value === "string"
     ? value
         .slice(0, limit)
         .replace(/(?:https?:\/\/|www\.)\S+|(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/\S*)?/gi, "[link removed]")
         .replace(/0x[a-f0-9]+/gi, "[address removed]")
-        // Stripping control characters out of untrusted Aave text is the intent.
         // eslint-disable-next-line no-control-regex
         .replace(/[<>\u0000-\u001f\u007f]/g, " ")
     : ""
@@ -229,8 +218,7 @@ export function normalizeAaveMarkets(data: unknown, chains = new Map<number, str
         const pool = typeof market.market === "string" ? market.market : undefined
         const reserveId = typeof reserve.reserveId === "string" ? reserve.reserveId : undefined
         if (version === "v3" ? !token || !pool : !reserveId) continue
-        // A v4 reserve is one Spoke on one Hub, and one Spoke name can sit on two Hubs ("Ethena Ecosystem" on Core and
-        // on Plus, at 3.76% and 3.18%): the label names both, so two rows never read alike.
+        // A v4 reserve is one Spoke on one Hub, and one Spoke name can sit on two Hubs ("Ethena Ecosystem" on Core and on Plus, at 3.76% and 3.18%): the label names both, so two rows never read alike.
         const spoke = aavePlainText(market.spoke, 60)
         const hub = aavePlainText(market.hub, 60)
         const label =
@@ -276,13 +264,8 @@ export function normalizeAaveMarkets(data: unknown, chains = new Map<number, str
   return out
 }
 
-/** One chain as Aave's `get_chains` lists it: whether its data is served, and on which versions. */
 export type AaveChain = { chainId: number; name: string; versions: Array<"v3" | "v4">; served: boolean }
 
-/**
- * Aave's chain list from `get_chains` ({ v3: [...], v4: [...] }, or an older { chains: [...] }), one row per chain. A
- * chain marked `notServed` is listed but has no data.
- */
 export function aaveChainsFrom(data: unknown): AaveChain[] {
   const envelope = aaveObject(data)
   const byId = new Map<number, AaveChain>()
@@ -300,7 +283,6 @@ export function aaveChainsFrom(data: unknown): AaveChain[] {
   return [...byId.values()]
 }
 
-/** Test networks people name that Aave's data does not serve (its `get_chains` lists no testnet). */
 export const AAVE_TESTNETS: ReadonlyArray<{ chainId: number; name: string; aliases: readonly string[] }> = [
   { chainId: 11155111, name: "Ethereum Sepolia", aliases: ["ethereum sepolia", "sepolia"] },
   { chainId: 84532, name: "Base Sepolia", aliases: ["base sepolia"] },
@@ -309,7 +291,6 @@ export const AAVE_TESTNETS: ReadonlyArray<{ chainId: number; name: string; alias
   { chainId: 17000, name: "Holesky", aliases: ["holesky"] },
 ]
 
-/** Other words for a chain Aave lists under one name. */
 const AAVE_CHAIN_ALIASES: Record<string, readonly string[]> = {
   ethereum: ["ethereum mainnet", "ethereum", "mainnet", "eth mainnet"],
   "op mainnet": ["op mainnet", "optimism"],
@@ -321,15 +302,10 @@ const AAVE_CHAIN_ALIASES: Record<string, readonly string[]> = {
   "arbitrum one": ["arbitrum one", "arbitrum"],
 }
 
-/** Chain names that are also everyday words. */
 const AMBIGUOUS_CHAIN_WORDS = new Set(["base", "ink", "arc", "plasma", "sonic", "scroll", "mantle", "tempo"])
 
 const words = (text: string) => ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `
 
-/**
- * The chains a question names, from Aave's own chain list (names and their common other words) and the test networks
- * Aave does not serve. The longest name wins where one holds another: "Ethereum Sepolia" is the testnet, not Ethereum.
- */
 export function aaveChainsNamed(prompt: string, chains: readonly AaveChain[]): Array<{ chainId: number; name: string; served: boolean }> {
   const candidates = [
     ...chains.flatMap((chain) => {
@@ -346,13 +322,11 @@ export function aaveChainsNamed(prompt: string, chains: readonly AaveChain[]): A
   for (const candidate of candidates) {
     const needle = ` ${candidate.alias} `
     if (!text.includes(needle)) continue
-    // A chain named by an everyday word ("the base rate", "scroll down") counts only when it reads as a chain.
     if (
       AMBIGUOUS_CHAIN_WORDS.has(candidate.alias) &&
       !new RegExp(` (?:on|in|at|for|from|to|across|via|and|or|vs|versus) ${candidate.alias} | ${candidate.alias} (?:chain|network|mainnet|l2)s? `).test(text)
     )
       continue
-    // A name is read once: "Ethereum Sepolia" leaves no "Ethereum" behind it.
     text = text.split(needle).join(" ")
     if (!found.some((row) => row.chainId === candidate.chainId)) found.push({ chainId: candidate.chainId, name: candidate.name, served: candidate.served })
   }
@@ -386,7 +360,6 @@ export function aaveApyVisual(
     .sort((a, b) => a.at - b.at)
   const unique = [...new Map(rows.map((row) => [row.at, row])).values()]
   if (unique.length < 2) return undefined
-  // Sample evenly while preserving both endpoints, bounded for persisted messages.
   const points =
     unique.length <= 180
       ? unique

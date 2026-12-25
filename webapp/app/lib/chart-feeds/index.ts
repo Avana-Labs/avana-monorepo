@@ -15,10 +15,7 @@ import {
 } from "@/app/components/charts"
 import { dayLabelTime } from "@/app/components/charts/format"
 
-// In the app's language (formatDate). A feed built on the server is in English until the page's client entry
-// re-labels it for the viewer (localizeChartFeed below).
 const TODAY = { month: "short", day: "numeric", year: "numeric" } as const
-// In the viewer's time zone: a daily point (a UTC day) by `dayLabelTime`, an intraday one at its time.
 const LOCAL_TIME = { hour: "numeric", minute: "2-digit" } as const
 const LOCAL_MONTH = { month: "short", year: "numeric" } as const
 const LOCAL_DAY = { month: "short", day: "numeric" } as const
@@ -31,16 +28,10 @@ function deltaTone(pct: number): "positive" | "negative" {
   return pct < 0 ? "negative" : "positive"
 }
 
-/** Labels already written, by language, kind and time: the ranges of one feed, and a page's feeds, share their days. */
 const pointLabels = new Map<string, string>()
 
-/**
- * A hero point's label on a range, from its time (epoch milliseconds), in the app's language. `timed` is a point of an
- * intraday series, which reads as a time of day on 1D; a day reads as a day there.
- */
 export function heroPointLabel(time: number, range: ChartRangeOption, timed = false): string {
-  // Full year ("Sep 2026") on 1Y and All, never "Sep 26": a 2-digit year reads as a day-of-month next to the
-  // shorter ranges' "Sep 16" labels.
+  // Full year ("Sep 2026") on 1Y and All, never "Sep 26": a 2-digit year reads as a day-of-month next to the shorter ranges' "Sep 16" labels.
   const kind = range === "1D" && timed ? "time" : range === "1Y" || range === "All" ? "month" : "day"
   const at = kind === "time" || timed ? time : dayLabelTime(time)
   const key = `${getActiveLocale()}:${kind}:${at}`
@@ -61,16 +52,7 @@ function formatConvexPointLabel(value: string, range: ChartRangeOption): string 
 
 const DAY_MS = 86_400_000
 
-/**
- * A hero feed built on the server, in the viewer's language: its point labels ("Dec 2026" to "déc. 2026") and its
- * headline figures. The server builds a feed before it knows who is reading, in English; a detail page's client entry
- * passes the feed through here once. In English only the point labels change: to the viewer's time zone.
- *
- * Only for feeds from buildHeroFeedFromConvexSeries: the labels are rebuilt from each point's time by its rules (a
- * daily point sits on a UTC midnight, an intraday one does not).
- */
 export function localizeChartFeed(feed: ChartFeed): ChartFeed {
-  // English too: the server labelled its days in its own time zone, the viewer's may differ.
   const english = getActiveLocale().startsWith("en")
   const rangeData = {} as ChartRangeData
   for (const range of Object.keys(feed.rangeData) as ChartRangeOption[]) {
@@ -91,13 +73,8 @@ export function localizeChartFeed(feed: ChartFeed): ChartFeed {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Empty feed (no series yet)
-// ---------------------------------------------------------------------------
-
 const EMPTY_RANGE_DATA: ChartRangeData = { "1D": [], "1W": [], "1M": [], "3M": [], "1Y": [], All: [] }
 
-/** The feed a hero shows while its series has no points: no line and an unavailable headline. */
 export function emptyHeroFeed(valueFormat: ChartValueFormat = "usdCompact"): ChartFeed {
   return {
     headlineValue: "—",
@@ -108,30 +85,18 @@ export function emptyHeroFeed(valueFormat: ChartValueFormat = "usdCompact"): Cha
   }
 }
 
-/** Pool hero without a series. */
 export function getPoolHeroFeed(_poolId: string): ChartFeed {
   return emptyHeroFeed("usdCompact")
 }
 
-/** Lend hero without a series. */
 export function getLendMarketHeroFeed(_marketId: string): ChartFeed {
   return emptyHeroFeed("usdCompact")
 }
 
-/** Borrow asset hero without a series. */
 export function getAssetHeroFeed(_assetId: string): ChartFeed {
   return emptyHeroFeed("price")
 }
 
-// ---------------------------------------------------------------------------
-// Convex-backed hero feed (daily series → ChartFeed)
-// ---------------------------------------------------------------------------
-
-/**
- * Build a hero `ChartFeed` from a services/convex daily series (`{t: "YYYY-MM-DD", v}`). `1D` shows
- * the last two daily points (no intraday series is served). Null when there's no data, so callers
- * show the empty feed.
- */
 export function buildHeroFeedFromConvexSeries(
   points: ReadonlyArray<{ t: string; v: number }>,
   valueFormat: ChartValueFormat,
@@ -169,7 +134,6 @@ export function buildHeroFeedFromConvexSeries(
 
 type HeroFeeds = { heroFeed?: ChartFeed; heroBorrowedFeed?: ChartFeed; heroUtilizationFeed?: ChartFeed }
 
-/** A chart feed whose latest point and headline are `value` (the hero's live tip); the history stays. */
 export function withFeedTip(feed: ChartFeed, value: number): ChartFeed {
   const rangeData = Object.fromEntries(
     Object.entries(feed.rangeData).map(([range, points]) => [
@@ -180,18 +144,12 @@ export function withFeedTip(feed: ChartFeed, value: number): ChartFeed {
   return { ...feed, rangeData, headlineValue: formatChartValue(feed.valueFormat, value) }
 }
 
-/**
- * A Borrow pool page's hero feeds with Total Pledged ending at its list row's figure, so the page's chart headline and
- * Key Statistics print the Borrow list's number. The chart's last sample and the list row are one reading, but the list
- * row comes whole-dollar rounded (services/convex `listRow`): GHO/USDC read $417.81K (417,805) in the list and $417.80K
- * (417,804.96) on its page. Unchanged without a row figure.
- */
+/** The chart's last sample and the list row are one reading, but the list row comes whole-dollar rounded (services/convex `listRow`): GHO/USDC read $417.81K (417,805) in the list and $417.80K (417,804.96) on its page. */
 export function withPledgedTip<T extends HeroFeeds>(feeds: T, tvlUsd: number | undefined): T {
   if (!feeds.heroFeed || tvlUsd == null || !Number.isFinite(tvlUsd) || tvlUsd <= 0) return feeds
   return { ...feeds, heroFeed: withFeedTip(feeds.heroFeed, tvlUsd) }
 }
 
-/** A detail page's server-built hero feeds in the viewer's language (localizeChartFeed); the rest of it untouched. */
 export function localizeHeroFeeds<T extends HeroFeeds>(detail: T): T {
   if (!detail.heroFeed && !detail.heroBorrowedFeed && !detail.heroUtilizationFeed) return detail
   return {
@@ -204,10 +162,6 @@ export function localizeHeroFeeds<T extends HeroFeeds>(detail: T): T {
 
 type SeriesPoint = { t: string; v: number }
 
-/**
- * Point-wise sum of several series (the band markets of one pool) on the union of their timestamps: at each timestamp
- * every series contributes its latest value so far, and nothing before its first point.
- */
 export function sumConvexSeries(series: ReadonlyArray<ReadonlyArray<SeriesPoint>>): SeriesPoint[] {
   const sorted = series.map((points) => [...points].sort((a, b) => a.t.localeCompare(b.t)))
   const times = [...new Set(sorted.flatMap((points) => points.map((point) => point.t)))].sort((a, b) => a.localeCompare(b))

@@ -14,12 +14,6 @@ import { useActiveChainKey } from "@/app/lib/web3/active-chain"
 import { IconTrigger } from "./chrome-triggers"
 import { UnreadNotificationsSource, useUnreadNotifications } from "./unread-notifications"
 
-/*
- * Each header panel is a plain trigger until the user shows intent: hover or focus downloads the panel's code,
- * a click mounts it already open. The loading state renders the same trigger, so nothing shifts. Quick actions live in
- * the wallet's account panel, so the header has no panel of its own for them.
- */
-
 const loadLanguage = () => import("./language-menu").then((mod) => mod.LanguageMenu)
 const loadSettings = () => import("./settings-menu").then((mod) => mod.SettingsMenu)
 const loadNotifications = () => import("./notifications-drawer").then((mod) => mod.NotificationsDrawer)
@@ -37,7 +31,6 @@ function IconPlaceholder({
   onClick?: () => void
   onIntent?: () => void
   dot?: boolean
-  /** Lets another panel open this one (the drawer's gear opens Settings). */
   name?: string
 }) {
   return (
@@ -56,7 +49,6 @@ function IconPlaceholder({
   )
 }
 
-// Language and Settings also download once the page is idle (a phone has no hover), so the first tap opens them at once.
 const Language = preloadedComponent(loadLanguage, () => <IconPlaceholder label="" icon={<GlobeOutline className="size-[18px]" />} />)
 
 export function DeferredLanguageMenu() {
@@ -78,10 +70,7 @@ const SettingsPanel = preloadedComponent(loadSettings, () => <IconPlaceholder la
 /** How long after the page's load the idle read of the router approvals may wait at most. */
 const APPROVALS_IDLE_TIMEOUT_MS = 4000
 
-/**
- * Reads the signed-in wallet's router approvals once the page is idle, while Settings lists them (One approval per
- * token off), so the list is there when Settings opens. The read is kept per wallet and network for the session.
- */
+/** Reads the signed-in wallet's router approvals once the page is idle, while Settings lists them (One approval per token off), so the list is there when Settings opens. */
 function useIdleRouterApprovals() {
   const { authedWallet, isSignedIn } = useSiweAuth()
   const { oneApprovalPerToken } = useAppSettings()

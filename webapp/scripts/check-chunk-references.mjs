@@ -1,10 +1,5 @@
 #!/usr/bin/env node
-/**
- * Every client chunk the build's server output names (prerendered HTML, RSC payloads, manifests, server code) must be
- * in the build's static output. app.avana.cc's home and Ask AI pages preloaded two chunks each that answered 404 on
- * every visit. A missing one fails CI and is listed with the server files that name it, which
- * point at the route and module behind it.
- */
+/** Every client chunk the build's server output names (prerendered HTML, RSC payloads, manifests, server code) must be in the build's static output. app.avana.cc's home and Ask AI pages preloaded two chunks each that answered 404 on every visit. */
 import fs from "node:fs"
 import path from "node:path"
 import process from "node:process"
@@ -31,7 +26,6 @@ if (built.size === 0) {
   process.exit(1)
 }
 
-/** chunk file name -> server files that name it */
 const missing = new Map()
 let named = 0
 for (const file of walk(serverDir)) {

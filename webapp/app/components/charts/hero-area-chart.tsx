@@ -18,36 +18,20 @@ type HeroAreaChartProps = {
   gradientId?: string
   className?: string
   tone?: "positive" | "negative" | "neutral"
-  /** Continuous scrub sample (interpolated along the path). Prefer over index snap. */
   onScrubChange?: (sample: HeroScrubSample | null) => void
   /**
    * @deprecated Prefer `onScrubChange`. Still fired with the nearest index for
    * older callers; floor index while scrubbing.
    */
   onActiveIndexChange?: (index: number | null) => void
-  /** Horizontal threshold lines (e.g. health-factor = 1). Drawn over the series. */
   referenceLines?: Array<{ value: number; label?: string; color?: string }>
-  /** Explicit y-axis domain. Overrides the default padded auto-domain per bound. */
   domainMin?: number
   domainMax?: number
-  /**
-   * The highest value the series can take (100 for a utilization %): the auto headroom stops there, so the axis never
-   * reads above it.
-   */
+  /** The highest value the series can take (100 for a utilization %): the auto headroom stops there, so the axis never reads above it. */
   valueCeiling?: number
-  /**
-   * Floating value bubble near the cursor. Off by default — Uniswap-style heroes
-   * put the live value in the headline + Y-axis pill instead.
-   */
   showTooltip?: boolean
-  /** Y-axis scrub price pill (Uniswap-style). Defaults on. */
   showYAxisPill?: boolean
-  /** Fade the series to the right of the scrub cursor. Defaults on. */
   fadeAfterScrub?: boolean
-  /**
-   * The value axis on the right, the dates under the chart and the value pill on the axis. Defaults on (the detail
-   * pages); off, the line runs to the chart's right and bottom edges and the hover readout stays (Portfolio 2, P24).
-   */
   showAxes?: boolean
 }
 
@@ -90,9 +74,7 @@ export function buildHeroAreaGeometry(
   formatYAxis: (value: number) => string = (value) => String(Math.round(value)),
   domainMin?: number,
   domainMax?: number,
-  /** With the value axis and the dates, the plot leaves them a gutter on the right and at the bottom. */
   axes = true,
-  /** The series' highest possible value (100 for a utilization %): the auto top of the axis stops there. */
   valueCeiling?: number,
 ) {
   if (data.length === 0) {
@@ -110,30 +92,19 @@ export function buildHeroAreaGeometry(
       max: 0,
     }
   }
-  // Match lend/market detail chart padding. Unique series labels keep custom
-  // day axes (portfolio) from duplicating ticks when the range label count differs.
-  // The detail pages draw their balance over the chart's top 58px. Without the axes (Portfolio) the balance sits beside
-  // the chart, so the empty top is cropped: the line keeps only room for its end dot's pulse.
   const top = axes ? 58 : 12
-  // Without the axes, the line keeps only room for its end dot at the bottom and runs to the right edge.
   const bottom = axes ? 34 : 8
   const left = 0
-  // The gutter holds the value labels ("$118.0M" is about 49px at 12px) plus the end dot's
-  // pulse (18px radius), so the line and its live dot stop short of the numbers instead of running into them.
   const right = axes ? (width < 640 ? 68 : 78) : 0
   const values = data.map((point) => point.value)
   const rawMin = Math.min(...values)
   const rawMax = Math.max(...values)
   const valueSpan = Math.max(1, rawMax - rawMin)
-  // Explicit domain overrides let small-magnitude series (health factor, APY %)
-  // opt out of the dollar-oriented ±4 padding floor that would otherwise show
-  // nonsensical (e.g. negative) axis ticks. For a non-negative series with no override,
-  // clamp the auto floor at 0 so money charts never render negative gridline ticks.
+  // Explicit domain overrides let small-magnitude series (health factor, APY %) opt out of the dollar-oriented ±4 padding floor that would otherwise show nonsensical (e.g. negative) axis ticks.
   const auto = rawMin - Math.max(4, valueSpan * 0.08)
   let min = domainMin ?? (rawMin >= 0 ? Math.max(0, auto) : auto)
   // The 28% headroom is room for that balance too; without the axes the line rises to the top, as it sits on the floor.
   let max = domainMax ?? rawMax + Math.max(4, valueSpan * (axes ? 0.28 : 0.08))
-  // A utilization axis stops at 100%: the headroom over a 95% line read "110%".
   const capped = domainMax === undefined && valueCeiling !== undefined && rawMax <= valueCeiling && max > valueCeiling
   if (capped) max = valueCeiling
   const maxFixed = domainMax !== undefined || capped
@@ -142,9 +113,7 @@ export function buildHeroAreaGeometry(
     Array.from({ length: yTickCount }, (_, index) => high - (Math.max(1, high - low) * index) / (yTickCount - 1))
   const repeatsLabels = (low: number, high: number) =>
     new Set(tickValuesOf(low, high).map(formatYAxis)).size < yTickCount
-  // A flat series of large values ($44.2K ± a few dollars) gives ticks closer together than the axis label's
-  // precision, so every label read the same. Widen the auto bounds around the series until the labels differ; an
-  // explicit bound stays where it is.
+  // A flat series of large values ($44.2K ± a few dollars) gives ticks closer together than the axis label's precision, so every label read the same.
   for (let step = 0; step < 32 && repeatsLabels(min, max) && (domainMin === undefined || !maxFixed); step++) {
     const half = Math.max(1, max - min)
     if (!maxFixed) max += half / 2
@@ -154,7 +123,6 @@ export function buildHeroAreaGeometry(
   const plotHeight = Math.max(1, height - top - bottom)
   const plotWidth = Math.max(1, width - left - right)
   const tickValues = tickValuesOf(min, max)
-  // Labels that still repeat (both bounds explicit) are shown once.
   const axisTicks = tickValues
     .map((value) => ({
       value,
@@ -162,9 +130,7 @@ export function buildHeroAreaGeometry(
       label: formatYAxis(value),
     }))
     .filter((tick, index, all) => all.findIndex((other) => other.label === tick.label) === index)
-  // Position points by timestamp so a gap in the data (e.g. a stale tail) shows as real
-  // spacing rather than being evenly compressed by index. Falls back to index spacing when
-  // every point shares a timestamp (zero span) or there is only a single point.
+  // Position points by timestamp so a gap in the data (e.g. a stale tail) shows as real spacing rather than being evenly compressed by index.
   const times = data.map((point) => point.time)
   const minTime = Math.min(...times)
   const maxTime = Math.max(...times)
@@ -187,8 +153,7 @@ export function buildHeroAreaGeometry(
       previousLabel = data[index].label
     }
   }
-  // Sparse pre-bucketed labels (demo feeds / portfolio) can be used as-is.
-  // Dense day/hour series (detail pages) must be subsampled or labels collide.
+  // Sparse pre-bucketed labels (demo feeds / portfolio) can be used as-is. Dense day/hour series (detail pages) must be subsampled or labels collide.
   const preferredTickCount = CHART_RANGE_LABELS[activeRange]?.length ?? 6
   const rawTickIndexes =
     uniqueLabelIndexes.length >= 2 && uniqueLabelIndexes.length <= preferredTickCount + 1
@@ -208,7 +173,6 @@ export function buildHeroAreaGeometry(
             : ("middle" as const),
     }
   })
-  // Drop empty labels so a sparse/malformed feed still keeps readable ticks.
   const labeledXAxisTicks: XAxisTick[] = []
   for (const tick of xAxisTicks) {
     if (!tick.label.trim() || labeledXAxisTicks.some((previous) => previous.label === tick.label)) continue
@@ -313,8 +277,6 @@ export function HeroAreaChart({
   const setPointerScrub = (event: PointerEvent<HTMLDivElement>) => {
     if (data.length === 0 || geometry.points.length === 0) return
     const rect = event.currentTarget.getBoundingClientRect()
-    // Map CSS pixels → SVG viewBox X so scrub stays aligned when the initial
-    // ResizeObserver width differs from the laid-out shell (tests + first paint).
     const scaleX = dimensions.width / Math.max(1, rect.width)
     const svgX = (event.clientX - rect.left) * scaleX
     const plotWidth = Math.max(1, dimensions.width - geometry.left - geometry.right)
@@ -345,8 +307,6 @@ export function HeroAreaChart({
       <svg
         aria-label={t("Market value trend")}
         role="img"
-        // Left to right in an Arabic page too: an RTL "end" anchor drew the value axis past the right edge and the first
-        // date past the left one. Time runs left to right on every chart.
         className="size-full overflow-visible [direction:ltr]"
         viewBox={`0 0 ${dimensions.width} ${dimensions.height}`}
       >
@@ -519,7 +479,6 @@ export function HeroAreaChart({
             {geometry.xAxisTicks.map((tick) => (
               <text
                 key={`${tick.x}-${tick.label}`}
-                // A day is labelled in the viewer's time zone, which the server rendering the page may not share.
                 suppressHydrationWarning
                 x={tick.x}
                 y={dimensions.height - 8}

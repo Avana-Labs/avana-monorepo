@@ -17,11 +17,6 @@ type HowItWorksContent = {
   footnote?: string
 }
 
-/**
- * Teaching content for the "How it works" explainers. Kept as plain (English)
- * copy rather than t() keys: it is long-form educational text and localizing it
- * is a separate translation pass — the trigger label itself IS localized.
- */
 const HOW_IT_WORKS: Record<HowItWorksTopic, HowItWorksContent> = {
   loop: {
     title: "How Loop works",
@@ -100,10 +95,6 @@ const HOW_IT_WORKS: Record<HowItWorksTopic, HowItWorksContent> = {
   },
 }
 
-/**
- * "How it works" pill — a reusable teaching trigger. Opens a popup styled like the
- * header search dialog (same card size + backdrop blur) with per-topic explainer copy.
- */
 export function HowItWorks({ topic, className }: { topic: HowItWorksTopic; className?: string }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)

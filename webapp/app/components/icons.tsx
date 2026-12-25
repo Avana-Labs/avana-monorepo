@@ -79,7 +79,6 @@ import {
   Unlock as _Unlock,
   Wallet as _Wallet,
   X as _X,
-  // A dome bell with straight sides and a separate clapper, as in the header reference.
   Notification02Icon as _Bell,
   GithubIcon as _Github,
   NewsIcon as _Newspaper,
@@ -94,20 +93,13 @@ import {
 } from "@hugeicons/core-free-icons"
 import { cn } from "@/lib/utils"
 
-/**
- * Central icon module. Every app icon renders via Hugeicons; this re-exports them
- * under Lucide-compatible component names so call sites keep the <Icon className=…/>
- * API. Generated to drop the lucide-react dependency.
- */
 type IconProps = SVGProps<SVGSVGElement> & { size?: string | number }
 export type IconComponent = ComponentType<IconProps>
-// Back-compat alias for the old lucide type name.
 export type LucideIcon = IconComponent
 
 /** Back, next and "opens" arrows point the other way in Arabic; `rtl:scale-x-100` keeps one that names a side. */
 const READING_ARROW = "rtl:-scale-x-100"
 
-// This factory only creates a component; PURE annotations let unused icons be removed per route.
 function makeIcon(icon: HugeiconsIconProps["icon"], ownClass?: string): IconComponent {
   function Icon({ size, strokeWidth, className, ...rest }: IconProps) {
     return (
@@ -129,11 +121,8 @@ export const ArrowLeft: IconComponent = /*#__PURE__*/ makeIcon(_ArrowLeft, READI
 export const ArrowRight: IconComponent = /*#__PURE__*/ makeIcon(_ArrowRight, READING_ARROW)
 export const ArrowShrink: IconComponent = /*#__PURE__*/ makeIcon(_ArrowShrink)
 export const ArrowUpRight: IconComponent = /*#__PURE__*/ makeIcon(_ArrowUpRight)
-/** Same diagonal as ArrowUpRight with a longer shaft — reads clearly at small sizes. */
 export const ArrowUpRightLong: IconComponent = /*#__PURE__*/ makeIcon(_ArrowUpRightLong)
-/** A down arrow with its shaft (ArrowDown is a chevron): the Swap form's switch between Sell and Buy. */
 export const ArrowDownLong: IconComponent = /*#__PURE__*/ makeIcon(_ArrowDownLong)
-/** A right arrow with its shaft (ArrowRight is a chevron): Recent activities' More. */
 export const ArrowRightLong: IconComponent = /*#__PURE__*/ makeIcon(_ArrowRightLong, READING_ARROW)
 export const ArrowUpRightStack: IconComponent = /*#__PURE__*/ makeIcon(_ArrowUpRightStack)
 export const BadgeDollarSign: IconComponent = /*#__PURE__*/ makeIcon(_DollarCircleIcon)
@@ -178,9 +167,7 @@ export const Mail: IconComponent = /*#__PURE__*/ makeIcon(_Mail)
 export const Menu: IconComponent = /*#__PURE__*/ makeIcon(_Menu)
 export const MessageSquare: IconComponent = /*#__PURE__*/ makeIcon(_MessageSquare)
 export const MoonStar: IconComponent = /*#__PURE__*/ makeIcon(_MoonStar)
-/** A plain crescent outline: the header's dark-mode icon. */
 export const Moon: IconComponent = /*#__PURE__*/ makeIcon(_Moon)
-/** A plain outline globe with a meridian and the equator: the language menu's icon. */
 export const GlobeOutline: IconComponent = /*#__PURE__*/ makeIcon(_GlobeOutline)
 export const Monitor: IconComponent = /*#__PURE__*/ makeIcon(_Monitor)
 export const MoreHorizontal: IconComponent = /*#__PURE__*/ makeIcon(_MoreHorizontal)

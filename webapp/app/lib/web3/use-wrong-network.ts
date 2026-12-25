@@ -9,17 +9,11 @@ import type { WrongNetworkState } from "@/app/lib/web3/wrong-network-context"
 
 export type { WrongNetworkState }
 
-/**
- * Detects when the connected wallet is on the wrong chain and exposes a switch
- * action. Actions must be blocked while `isWrongNetwork` is true so a user can't
- * transact against a network the app doesn't support. In the headless QA test mode
- * there is no live wagmi connection, so wrong-network detection is disabled.
- */
+/** Detects when the connected wallet is on the wrong chain and exposes a switch action. */
 export function useWrongNetwork(): WrongNetworkState {
   const { isConnected, chainId, chain } = useAccount()
   const { switchChainAsync, isPending } = useSwitchChain()
   const [switchError, setSwitchError] = useState<string | null>(null)
-  // The chain picked in the Network preference; the wallet adds it from env when it does not know it.
   const activeKey = useActiveChainKey()
   const { id: targetChainId, name: targetChainName } = appChain(activeKey)
 
@@ -31,8 +25,7 @@ export function useWrongNetwork(): WrongNetworkState {
       await switchChainAsync({ chainId: targetChainId })
       return true
     } catch (error) {
-      // A user rejecting the wallet prompt (or a wallet that can't switch) must not
-      // crash the app — surface it and let them retry.
+      // A user rejecting the wallet prompt (or a wallet that can't switch) must not crash the app — surface it and let them retry.
       setSwitchError(
         error instanceof Error && error.message ? error.message : `Could not switch to ${targetChainName}.`,
       )

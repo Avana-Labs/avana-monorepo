@@ -1,31 +1,13 @@
 import { TOKEN_SCALE, mulDiv } from "./units"
 
-/**
- * Borrowed-asset (debt) valuation — the §7 model, kept strictly separate from LP-collateral
- * valuation. A borrowed single token is worth its own amount × its own USD price; the total debt
- * is the sum across borrowed assets. Debt is NEVER valued with an LP price.
- *
- *   BorrowedAssetUSD = BorrowedAmount × TokenPriceUSD
- *   TotalBorrowedUSD = Σ BorrowedAssetUSD
- *
- * Repricing: the engine stores debt in USD6 fixed at borrow time plus an interest index. To
- * keep the USD value tracking the borrowed token's spot price (so a volatile/depegged debt moves),
- * reprice the whole current debt by the price ratio currentPrice/priceAtBorrow — algebraically
- * identical to holding the debt in token units and valuing at the current price. A no-op when the
- * price is unchanged (or unknown), so it never destabilizes a constant-price position.
- */
+/** Borrowed-asset (debt) valuation — the §7 model, kept strictly separate from LP-collateral valuation. Debt is NEVER valued with an LP price. */
 
-/** USD6 value of a single borrowed token amount (18-dec) at its own USD6 price. */
 export function borrowedAssetUsd6(tokenAmountWad: bigint, priceUsd6: bigint): bigint {
   if (tokenAmountWad <= 0n || priceUsd6 <= 0n) return 0n
   return mulDiv(tokenAmountWad, priceUsd6, TOKEN_SCALE)
 }
 
-/**
- * Reprice a USD6 debt figure (principal + accrued interest, fixed at borrow-time price) to the
- * current token price. Returns the input unchanged when either price is missing/non-positive, so
- * legacy positions with no captured borrow-time price are a safe no-op.
- */
+/** Reprice a USD6 debt figure (principal + accrued interest, fixed at borrow-time price) to the current token price. */
 export function repriceDebtValueUsd6(
   debtValueUsd6AtBorrow: bigint,
   priceAtBorrowUsd6: bigint | undefined,

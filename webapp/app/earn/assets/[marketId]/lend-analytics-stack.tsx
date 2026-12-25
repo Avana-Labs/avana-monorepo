@@ -15,10 +15,6 @@ import { DetailSpokeDistribution } from "@/app/components/detail-page/spoke-dist
 
 type TransactionProps = ComponentProps<typeof DetailMarketTransactions>
 
-/**
- * One optional section that cannot take the page down: a Convex query that errors (or is not deployed yet, as
- * `hubAssets:allocationBySlug` was on 22 Dec) hides that section and leaves the rest of the Earn page in place.
- */
 export class OptionalSectionBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
 
@@ -35,11 +31,6 @@ export class OptionalSectionBoundary extends Component<{ children: ReactNode }, 
   }
 }
 
-/**
- * The deferred analytics stack, as ONE lazily loaded module with plain imports. Each section used
- * to be its own lazy chunk that popped in at full height above content already on screen; loading
- * the stack whole lets it arrive at once, off screen, behind the shared placeholder.
- */
 export function LendAnalyticsStack({
   detail,
   seedRows,
@@ -57,7 +48,6 @@ export function LendAnalyticsStack({
 }) {
   const { t } = useTranslation()
   const assetSymbol = detail.hero.symbol
-  // The wallet's Umbrella stakes of this asset sit in its Activity History beside its supplies.
   const umbrella = useMemo(
     () => ({ marketId, assetSymbol, priceUsd, walletAddress }),
     [assetSymbol, marketId, priceUsd, walletAddress],

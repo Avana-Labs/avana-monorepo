@@ -1,32 +1,19 @@
-/**
- * Token registry — the single place a NEW token's display metadata is declared (name, icon,
- * ticker casing), for tokens the hand-written icon maps do not cover. Must stay a leaf module
- * (no app-side imports) to avoid cycles. Prices never come from here: they come from the live
- * price snapshot.
- */
+/** Token registry — the single place a NEW token's display metadata is declared (name, icon, ticker casing), for tokens the hand-written icon maps do not cover. Must stay a leaf module (no app-side imports) to avoid cycles. */
 
 type TokenDef = {
-  /** Canonical UPPERCASE key. */
   symbol: string
-  /** User-facing ticker casing. Defaults to `symbol`. */
   displaySymbol?: string
   name: string
-  /** Full public path to the icon. */
   iconPath?: string
   bgClass?: string
   textClass?: string
   decimals?: number
-  /** Whether the token is swap-routable. Default false → metadata-only. */
   swapEnabled?: boolean
 }
 
 const STOCK_BG = "bg-slate-100"
 const STOCK_TEXT = "text-slate-700"
 
-/**
- * Tokenized-stock underlyings and their icons (`public/stock-Icons/`). `c: true` also registers the Aerodrome "…c"
- * variant of the same underlying (key "NVDAC", shown "NVDAc").
- */
 const STOCK_UNDERLYINGS: ReadonlyArray<{ sym: string; name: string; icon: string; c: boolean }> = [
   { sym: "NVDA", name: "NVIDIA", icon: "nvidia", c: true },
   { sym: "AAPL", name: "Apple", icon: "apple", c: true },
@@ -69,17 +56,14 @@ export function getRegistryToken(symbol: string): TokenDef | undefined {
   return TOKEN_REGISTRY[symbol.trim().toUpperCase()]
 }
 
-/** Full public icon path for a registered symbol, or undefined. */
 export function registryIconPath(symbol: string): string | undefined {
   return getRegistryToken(symbol)?.iconPath
 }
 
-/** The icon path of every registered token. */
 export function registryIconPaths(): string[] {
   return Object.values(TOKEN_REGISTRY).flatMap((token) => token.iconPath ?? [])
 }
 
-/** User-facing ticker casing for a registered symbol, or undefined. */
 export function registryDisplaySymbol(symbol: string): string | undefined {
   const token = getRegistryToken(symbol)
   if (!token) return undefined

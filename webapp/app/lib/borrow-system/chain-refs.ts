@@ -1,6 +1,5 @@
 import type { ChainBorrowAccountRef, ChainDebtReserveRef } from "@/app/lib/borrow-system/chain-positions"
 
-/** A listed market with its CDP Spoke and the Borrow list's pool slug. */
 export type ChainMarketRef = {
   chainId: number
   integrationId?: number
@@ -18,13 +17,11 @@ export type ChainMarketRef = {
 /** A pool token's USD price, 8 decimals. */
 export type ChainTokenPrice = { chainId: number; token: string; priceUsd8: string }
 
-/** The wallet's chain references, as services/convex last named them (`wallet.positions.borrowAccounts`). */
 export type ChainBorrowRefs = {
   wallet: string
   feeRecipients?: readonly { chainId: number; recipient: string }[]
   adapters?: readonly ChainAdapterRef[]
   accounts: readonly ChainBorrowAccountRef[]
-  /** Every listed market; empty from an older services/convex. */
   markets?: readonly ChainMarketRef[]
   tokenPrices?: readonly ChainTokenPrice[]
   debtReserves: readonly ChainDebtReserveRef[]
@@ -42,12 +39,10 @@ export function adapterFor(refs: Pick<ChainBorrowRefs, "adapters">, market: Pick
   return refs.adapters?.find((entry) => entry.chainId === market.chainId && entry.integrationId === market.integrationId)
 }
 
-/** One LP NFT in the wallet that an Avana market accepts, as the wallet balances reader found it. */
 export type PledgeableLp = {
   chainId: number
   marketId: string
   integrationId: number
-  /** bytes32 position key (Slipstream: the generation in the top byte). */
   positionKey: `0x${string}`
   npm: string
   tokenId: bigint
@@ -81,7 +76,6 @@ function confirmedPledgeMarkets(wallet: string) {
   return markets
 }
 
-/** Discover first pledges at the chain head while the finalized account index catches up. */
 export function rememberConfirmedPledge(wallet: string, market: ChainMarketRef) {
   if (chainBorrowRefs(wallet)?.accounts.some((account) => account.poolSlug === market.poolSlug)) return
   const markets = confirmedPledgeMarkets(wallet)
@@ -115,14 +109,12 @@ const refsListeners = new Set<() => void>()
 const accountsKey = (refs: ChainBorrowRefs | null) =>
   refs && `${refs.wallet}:${refs.accounts.map((account) => `${account.chainId}:${account.proxy}`).join("|")}`
 
-/** Set by the positions reader whenever services/convex answers. */
 export function setChainBorrowRefs(refs: ChainBorrowRefs | null) {
   const before = accountsKey(latest)
   latest = refs
   if (accountsKey(refs) !== before) for (const listener of [...refsListeners]) listener()
 }
 
-/** Runs when the wallet's references load, or name another account (a first pledge in a market). */
 export function onChainBorrowAccountsChange(listener: () => void) {
   refsListeners.add(listener)
   return () => {
@@ -130,7 +122,6 @@ export function onChainBorrowAccountsChange(listener: () => void) {
   }
 }
 
-/** The references of `wallet`, or null before they load (or for another wallet). */
 export function chainBorrowRefs(wallet: string): ChainBorrowRefs | null {
   return latest && latest.wallet.toLowerCase() === wallet.toLowerCase() ? latest : null
 }
@@ -138,16 +129,13 @@ export function chainBorrowRefs(wallet: string): ChainBorrowRefs | null {
 const lpListeners = new Set<() => void>()
 const lpIds = (lps: readonly PledgeableLp[] | undefined) => (lps ?? []).map((lp) => `${lp.chainId}:${lp.marketId}:${lp.positionKey}`).join("|")
 
-/** Set by the wallet balances reader with the wallet's LP NFTs that a market accepts; null while they load. */
 export function setPledgeableLps(wallet: string, lps: readonly PledgeableLp[] | null) {
   const before = latestLps
   latestLps = lps ? { wallet, lps } : null
-  // Loop lists these NFTs as positions it can loop: it re-reads when they arrive or change.
   const same = Boolean(before) === Boolean(latestLps) && before?.wallet === latestLps?.wallet && lpIds(before?.lps) === lpIds(latestLps?.lps)
   if (!same) for (const listener of lpListeners) listener()
 }
 
-/** Whether the wallet's LP NFTs have been read (an empty list counts): before that, "no LP" is not known. */
 export function pledgeableLpsLoaded(wallet: string): boolean {
   return Boolean(latestLps && latestLps.wallet.toLowerCase() === wallet.toLowerCase())
 }
@@ -159,17 +147,14 @@ export function onPledgeableLpsChange(listener: () => void) {
   }
 }
 
-/** The LP NFTs of `wallet` that a market accepts; empty before they load (or for another wallet). */
 export function pledgeableLps(wallet: string): readonly PledgeableLp[] {
   return latestLps && latestLps.wallet.toLowerCase() === wallet.toLowerCase() ? latestLps.lps : []
 }
 
-/** Asks the positions reader to re-read the chain now (after a transaction confirms). */
 export function requestBorrowPositionsRefresh() {
   for (const listener of refreshListeners) listener()
 }
 
-/** A faucet grant can open accounts after this wallet's first lookup. */
 export function refreshBorrowAccountsAfterFunding(wallet: string) {
   for (const listener of refreshListeners) listener(wallet)
 }

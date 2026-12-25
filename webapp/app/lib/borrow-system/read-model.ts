@@ -42,7 +42,6 @@ const BORROW_KIND_LABEL: Record<TransactionHistoryItem["kind"], string> = {
   repay: "Repay",
   deposit: "Pledge",
   withdraw: "Withdraw",
-  // Borrow's claim is a fee claim, which reads "Collect fees" everywhere (empty-states spec, decision 10).
   claim: "Collect fees",
   liquidate: "Liquidation",
 }
@@ -61,8 +60,6 @@ export function mapTransactionHistoryToActivityRows(
         ? -Math.abs(amountUsd)
         : Math.abs(amountUsd)
 
-    // Debt actions label by the BORROWED asset; collateral actions by the pool. Same split the
-    // detail transaction tables use — labelling every row with the pool mislabels borrows.
     const isDebtAction = item.kind === "borrow" || item.kind === "repay"
     const market = item.marketId && markets ? markets[item.marketId] : undefined
     const poolLabel = market ? formatBorrowLpSymbolLabel(market) : undefined
@@ -73,7 +70,6 @@ export function mapTransactionHistoryToActivityRows(
       ? (debtAsset?.symbol ?? item.assetId?.toUpperCase() ?? fallbackLabel)
       : (poolLabel ?? fallbackLabel)
 
-    // Surface the collateral pool as context on debt rows ("… · via sDAI / USDC").
     const secondaryLabel = isDebtAction && poolLabel ? `via ${poolLabel}` : ""
 
     return {

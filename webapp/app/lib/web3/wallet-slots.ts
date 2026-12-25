@@ -2,12 +2,7 @@
 
 import { useCallback, useId, useSyncExternalStore } from "react"
 
-/**
- * The wallet SDK must be mounted as a SIBLING of the app tree, never an ancestor: an ancestor
- * that flips on when the SDK loads remounts the whole app seconds after first paint. Components
- * needing wagmi context render an empty slot here and the SDK host portals into it, so nothing
- * in the app tree ever changes parent.
- */
+/** The wallet SDK must be mounted as a SIBLING of the app tree, never an ancestor: an ancestor that flips on when the SDK loads remounts the whole app seconds after first paint. */
 type WalletSlotKind = "wallet-control-desktop" | "wallet-control-mobile" | "wrong-network-banner"
 
 type WalletSlot = { id: string; kind: WalletSlotKind; element: HTMLElement }
@@ -39,7 +34,6 @@ function unregister(id: string) {
   emit()
 }
 
-/** Ref callback for a slot element; registers on mount, unregisters on unmount. */
 export function useWalletSlotRef(kind: WalletSlotKind) {
   const id = useId()
   return useCallback(
@@ -51,7 +45,6 @@ export function useWalletSlotRef(kind: WalletSlotKind) {
   )
 }
 
-/** Live list of registered slots (read by the SDK host to render portals). */
 export function useWalletSlots(): WalletSlot[] {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
 }

@@ -1,12 +1,4 @@
-/**
- * SSR latency check under concurrent guests. Loads market list/detail pages N times at a fixed
- * concurrency and reports p50/p95/max; exits 1 when p95 exceeds the budget.
- *   node scripts/ssr-load-check.mjs [baseUrl] [--requests 100] [--concurrency 10] [--p95-budget-ms 2500]
- * Light on the machine running it (plain fetches). Re-run as traffic grows. 2026-09-23 on
- * app.avana.cc at 10 concurrent: first pass p95 3.2 s / max 3.5 s, an immediate second pass
- * p95 1.2 s / max 1.6 s, no failures, so the tail is cold function starts rather than load.
- * Run it twice; a warm pass over budget is the signal to act.
- */
+/** SSR latency check under concurrent guests. */
 const args = process.argv.slice(2)
 const flag = (name, fallback) => {
   const i = args.indexOf(`--${name}`)

@@ -12,7 +12,6 @@ const HomePageGuestRuntime = lazy(async () => ({
   default: (await import("./home-page-guest-runtime")).HomePageGuestRuntime,
 }))
 
-/** The workspace card while its runtime downloads: the card, its tabs and the form's loading state. */
 export function HomeWorkspaceLoading({ mode, onModeChange }: { mode: HomeMode; onModeChange?: (mode: HomeMode) => void }) {
   return (
     <main className="bg-background">
@@ -30,12 +29,9 @@ export function HomeWorkspaceLoading({ mode, onModeChange }: { mode: HomeMode; o
 export function HomePageGuestWorkspace() {
   const [mode, setMode] = useState<HomeMode>("swap")
   const { t } = useTranslation()
-  // The page stays mounted while hidden: a guest who picked Borrow, left Home and came back found Borrow. Home opens
-  // on Swap again, as it does for a signed-in wallet (home-page-workspace-runtime.tsx).
+  // The page stays mounted while hidden: a guest who picked Borrow, left Home and came back found Borrow. Home opens on Swap again, as it does for a signed-in wallet (home-page-workspace-runtime.tsx).
   useLayoutEffect(() => () => setMode("swap"), [])
 
-  // Once a product tab is requested, keep the normal workspace mounted so its
-  // sessions and tab switching have exactly the same lifetime as before.
   if (mode !== "swap") {
     return (
       <Suspense fallback={<HomeWorkspaceLoading mode={mode} onModeChange={setMode} />}>

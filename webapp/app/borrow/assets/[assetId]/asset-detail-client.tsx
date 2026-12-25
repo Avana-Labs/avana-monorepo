@@ -29,13 +29,7 @@ import { borrowApyPct, premiumApyRange, riskPremiumRangeLabel } from "@/app/lib/
 import { fixedDigits } from "@/app/lib/format"
 import { plainFigure } from "@/app/lib/currency/locale-digits"
 
-/**
- * The asset's borrow rate as the APY the app quotes everywhere (Loop's borrow cost included), from the base APR read:
- * the base rate, with the green "+X%" range its collaterals' risk premiums add under it (`premiumApyRange` over the
- * Risk Module's lowest and highest premium, as the Borrowable list shows it). `exactAprPct` is the unrounded base APR
- * (the rate model's), so the APY is not compounded from the stat's two-decimal text (7.03% beside Loop's and the
- * list's 7.02%).
- */
+/** `exactAprPct` is the unrounded base APR (the rate model's), so the APY is not compounded from the stat's two-decimal text (7.03% beside Loop's and the list's 7.02%). */
 function borrowApyStat<T extends { label: string; value: string; riskPremiumLabel?: string }>(
   stat: T,
   risk: { premiumBps: number; premiumMaxBps?: number | null } | null | undefined,
@@ -84,14 +78,10 @@ type Props = {
 
 export function AssetDetailClient({ detail: serverDetail }: Props) {
   const { t } = useTranslation()
-  // The server built the chart's dates and headline in English: in the viewer's language from the first render.
   const detail = React.useMemo(() => localizeHeroFeeds(serverDetail), [serverDetail])
   const { walletAddress } = React.useContext(AvanaIdentityContext) ?? {}
   const session = useBorrowSessionContextOptional()
   const closeHref = `/borrow/assets/${detail.row.id}`
-  // The identity row names the pool family the asset is borrowed against ("Uniswap v3 Stable"),
-  // the name the Borrow list titles its Spoke's section with (its listing name, else its markets' venue, as Sandbox's
-  // "Uniswap v3 Stable LPs"), when the asset's own labels carry none.
   const spokeName = React.useMemo(() => {
     const markets = session?.state?.markets
     if (!markets) return null
@@ -102,15 +92,13 @@ export function AssetDetailClient({ detail: serverDetail }: Props) {
     }
     return null
   }, [detail.row.spokeId, session?.state?.markets])
-  // The asset's own parameters: its borrow cap, and the Hub's reserve factor from Key Statistics' source.
   const about = withGovernanceParameterView(
     detail.about,
     detail.protocolParameters,
     "asset",
     detail.quickStats.filter((stat) => stat.id === "reserveFactor"),
   )
-  // A Borrow asset page is for borrowers: Available Liquidity, Borrow APY and Borrow capacity. The price is in Oracle
-  // Configuration below; supply APY, rewards, reserve factor and the collateral parameters belong elsewhere.
+  // A Borrow asset page is for borrowers: Available Liquidity, Borrow APY and Borrow capacity. The price is in Oracle Configuration below; supply APY, rewards, reserve factor and the collateral parameters belong elsewhere.
   const borrowerDetail = React.useMemo(() => {
     const keep = new Set(["available", "borrowApy"])
     const stats = detail.quickStats
@@ -127,7 +115,6 @@ export function AssetDetailClient({ detail: serverDetail }: Props) {
     () => mapBorrowSessionRows(session?.transactionHistory ?? [], detail.row.id, detail.hero.symbol, "asset", walletAddress),
     [detail.hero.symbol, detail.row.id, session?.transactionHistory, walletAddress],
   )
-  // The frame and the phone bar are the loading shell's too (DetailPageFrame), so the page replaces it in place.
   return (
     <DetailPageFrame
       rootClassName="min-h-screen bg-background text-foreground"

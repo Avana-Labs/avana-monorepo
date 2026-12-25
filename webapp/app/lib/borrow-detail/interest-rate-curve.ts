@@ -8,7 +8,6 @@ export type InterestRateCurve = {
   currentUtilization: number
   optimalUtilization: number
   maxApr: number
-  /** Anchored borrow APR at 0% utilization (the curve's y-intercept, clamped ≥ 0). */
   baseApr: number
   yTicks: number[]
 }
@@ -22,10 +21,7 @@ function niceStep(value: number): number {
   return nice * magnitude
 }
 
-/**
- * Y ticks from 0 in round steps, the last one just covering `maxApr`: 307% reads 0 / 100 / 200 / 300 / 400%, never
- * 166.67% or 333.33%, and the curve fills most of the plot instead of its lower half.
- */
+/** Y ticks from 0 in round steps, the last one just covering `maxApr`: 307% reads 0 / 100 / 200 / 300 / 400%, never 166.67% or 333.33%, and the curve fills most of the plot instead of its lower half. */
 export function buildPercentAxisTicks(maxApr: number, divisions = 4): number[] {
   const step = niceStep(Math.max(maxApr, 1e-9) / Math.max(1, divisions))
   const count = Math.max(1, Math.ceil(maxApr / step - 1e-9))
@@ -34,11 +30,6 @@ export function buildPercentAxisTicks(maxApr: number, divisions = 4): number[] {
 
 const clampUtil = (utilization: number) => Math.min(100, Math.max(0, utilization))
 
-/**
- * Kinked borrow APR *shape* at a utilization, expressed RELATIVE to the base rate:
- * 0 at 0% util, rising to `slopeBelowOptimal` at the optimal kink, then steepening by
- * `slopeAboveOptimal` up to 100%. The absolute APR is `base + shape`.
- */
 function shapeAprAboveBase(utilization: number, irm: InterestRateModelParams): number {
   const optimal = clampUtil(irm.optimalUtilizationPct)
   if (optimal <= 0) {
@@ -52,16 +43,7 @@ function shapeAprAboveBase(utilization: number, irm: InterestRateModelParams): n
   return irm.slopeBelowOptimalPct + irm.slopeAboveOptimalPct * ((utilization - optimal) / span)
 }
 
-/**
- * Borrow APR the kinked IRM charges at `utilization`.
- *
- * When an `anchor` (the current utilization + the rate actually paid) is supplied, the
- * curve's base rate is solved so the curve passes EXACTLY through that point —
- * `borrowAprAtUtilization(anchor.utilization, irm, anchor) === anchor.apr`. The kink
- * shape (optimal + both slopes) is preserved; only the vertical position is anchored to
- * the real rate, so the "Current" marker always lands on the displayed/paid APR rather
- * than on a value reconstructed from the (slug-hashed, rate-independent) base param.
- */
+/** The kink shape (optimal + both slopes) is preserved; only the vertical position is anchored to the real rate, so the "Current" marker always lands on the displayed/paid APR rather than on a value reconstructed from the (slug-hashed, rate-independent) base param. */
 export function borrowAprAtUtilization(
   utilization: number,
   irm: InterestRateModelParams,
@@ -72,7 +54,6 @@ export function borrowAprAtUtilization(
   return Math.max(0, base + rel)
 }
 
-/** Kinked borrow APR curve anchored to the real rate paid at the current utilization. */
 export function buildBorrowInterestRateCurve(
   currentUtilization: number,
   currentBorrowApr: number,
@@ -140,12 +121,10 @@ export function borrowApyModel(irm: InterestRateModelParams, anchor: { utilizati
   return { ...shape, baseApyPct: currentApy - apyShapeAboveBase(clampUtil(anchor.utilization), shape) }
 }
 
-/** Borrow APY on the card's line at `utilization`. */
 export function borrowApyAtUtilization(utilization: number, model: BorrowApyModel): number {
   return Math.max(0, model.baseApyPct + apyShapeAboveBase(clampUtil(utilization), model))
 }
 
-/** The card's curve in APY (the fields keep their `apr` names; their values are APYs). */
 export function buildBorrowApyCurve(currentUtilization: number, model: BorrowApyModel): InterestRateCurve {
   const points: InterestRateCurvePoint[] = []
   for (let util = 0; util <= 100; util += 1) points.push({ utilization: util, apr: borrowApyAtUtilization(util, model) })
@@ -160,11 +139,7 @@ export function buildBorrowApyCurve(currentUtilization: number, model: BorrowApy
   }
 }
 
-/**
- * Extra borrow (positive) or repay (negative) USD needed so utilization equals
- * `targetUtilizationPct`, holding total supplied liquidity fixed:
- *   ΔB = S · (U_target / 100) − B
- */
+/** Extra borrow (positive) or repay (negative) USD needed so utilization equals `targetUtilizationPct`, holding total supplied liquidity fixed: ΔB = S · (U_target / 100) − B */
 export function borrowDeltaUsdToUtilization(
   targetUtilizationPct: number,
   borrowedUsd: number,
@@ -179,15 +154,10 @@ export function borrowDeltaUsdToUtilization(
 export type InterestRateModelProbe = {
   utilizationPct: number
   borrowAprPct: number
-  /** The Borrow APY the card's line reads at this utilization. */
   borrowApyPct: number
   borrowDeltaUsd: number
 }
 
-/**
- * Single-source probe for the IRM chart tooltip: APR on the anchored curve plus
- * the borrow delta to reach that utilization at fixed supply.
- */
 export function probeInterestRateModel(args: {
   utilizationPct: number
   irm: InterestRateModelParams
@@ -204,10 +174,6 @@ export function probeInterestRateModel(args: {
   }
 }
 
-/**
- * Normalize liquidity so current utilization is internally consistent:
- * when only one of borrowed/supplied is known, derive the other from util.
- */
 export function resolveMarketLiquidityUsd(args: {
   utilizationPct: number
   borrowedUsd?: number

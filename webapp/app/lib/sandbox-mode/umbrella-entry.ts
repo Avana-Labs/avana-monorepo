@@ -5,11 +5,7 @@ import type { UmbrellaEntry } from "@/app/lib/umbrella/session"
 import { SANDBOX_WALLET_ADDRESS } from "./identity"
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 
-/**
- * One Sandbox Umbrella reserve and the simulated wallet's stake in it, in the shape the app's Umbrella screens read
- * from the chain. Apart from the provider, so Ask AI reads the same figures without loading the Sandbox's sessions on
- * a chain network's pages (tests/unit/sandbox-bundle-boundary.test.ts).
- */
+/** Apart from the provider, so Ask AI reads the same figures without loading the Sandbox's sessions on a chain network's pages (tests/unit/sandbox-bundle-boundary.test.ts). */
 
 export const DECIMALS = 18
 const COOLDOWN_SECONDS = 20n * 24n * 60n * 60n
@@ -21,7 +17,6 @@ function units(amount: number): bigint {
   return BigInt(Math.round(amount * 1e6)) * 1_000_000_000_000n
 }
 
-/** A stand-in address per Sandbox market, so a market's rewards read as paid in its own asset. */
 function marketAddress(index: number): Address {
   return `0x${(index + 1).toString(16).padStart(40, "a")}` as Address
 }
@@ -51,13 +46,11 @@ export function entryOf(session: any, marketId: string, index: number, nowSecond
   const price = market.priceUsd > 0 ? market.priceUsd : 1
   const tokens = (usd: number) => units(usd / price)
   const deployment = deploymentOf(index)
-  // One cooldown at a time, as the stake token: the latest tranche is the running one.
   const tranche =
     [...(position?.tranches ?? [])].sort((a: any, b: any) => (b.endsAt ?? 0) - (a.endsAt ?? 0))[0] ?? undefined
   const end = tranche ? BigInt(Math.floor(tranche.endsAt / 1000)) : 0n
   const walletTokens = session.walletBalances?.[marketId] ?? 0
   const staked = position?.amount ?? 0
-  // Like the stake token's `maxWithdraw`: only stake in a tranche whose unstake window is open can be withdrawn.
   const nowMs = Number(nowSeconds) * 1000
   const withdrawableUsd = (position?.tranches ?? [])
     .filter((entry: any) => nowMs >= entry.endsAt && nowMs < entry.windowEndsAt)
@@ -85,8 +78,6 @@ export function entryOf(session: any, marketId: string, index: number, nowSecond
       active: true,
       rewardApr: aprToApyPct(market.apy),
     } as any,
-    // Until the Sandbox state loads its balances are placeholder zeros: no position yet, so the card shows its
-    // loading state instead of "Wallet balance 0".
     position: session.isHydrated === false ? undefined : ({
       balance: units(walletTokens),
       shares: units(staked),

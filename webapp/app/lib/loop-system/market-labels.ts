@@ -1,14 +1,12 @@
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 
 function displaySymbol(symbol: string) {
-  // A pool pair ("USDC / USDT") keeps its separator; each leg gets its display ticker.
   return symbol
     .split("/")
     .map((part) => formatTokenDisplaySymbol(part))
     .join(" / ")
 }
 
-/** Short pair label (e.g. "USDC / GHO"). */
 export function formatLoopPairLabel(collateralSymbol: string, borrowSymbol: string) {
   return `${displaySymbol(collateralSymbol)} / ${displaySymbol(borrowSymbol)}`
 }
@@ -26,10 +24,6 @@ export function formatLoopBorrowLabel(borrowSymbol: string) {
   return `${LOOP_BORROW_VERB} ${displaySymbol(borrowSymbol)}`
 }
 
-/**
- * The pool and debt roles behind a Loop market id. Market ids are slugs services/convex assigns
- * (`<pool>-<token0>-<token1>-<debt>` style); a resolver from the loaded markets wins when given.
- */
 export function getLoopActivityMarketSymbols(
   marketId?: string,
   resolve?: (id: string) => { pairLabel: string; debtSymbol: string } | null,
@@ -73,7 +67,6 @@ export function translateLoopBorrowLabel(t: (key: string) => string, borrowSymbo
   return translateLoopRoleLabel(t, LOOP_BORROW_LABEL, LOOP_BORROW_VERB, "{borrow}", displaySymbol(borrowSymbol))
 }
 
-/** The market's title: the pool and the debt it borrows ("USDC / USDT · Borrow USDC"). */
 export function translateLoopMarketTitle(t: (key: string) => string, pairLabel: string, debtSymbol: string) {
   return `${displaySymbol(pairLabel)} · ${translateLoopBorrowLabel(t, debtSymbol)}`
 }

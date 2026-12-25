@@ -11,39 +11,23 @@ import { DeferredRender } from "./deferred-render"
 
 const DETAIL_PAGE_MAX_W = "max-w-[1120px]"
 
-/** Vertical stack of detail page sections with horizontal dividers centered between siblings. */
 export const detailSectionStackClass =
   "flex flex-col [&>*:not(:last-child)]:pb-10 [&>*+*]:border-t [&>*+*]:border-border [&>*+*]:pt-10"
 
-/**
- * Larger spacing variant for deferred analytics blocks below the fold. The risk disclosures (the closing note) sit
- * close under the FAQ, with a smaller gap on each side of the divider.
- */
 export const detailAnalyticsStackClass =
   "flex flex-col [&>*:not(:last-child)]:pb-10 md:[&>*:not(:last-child)]:pb-12 [&>*+*]:border-t [&>*+*]:border-border [&>*+*]:pt-10 md:[&>*+*]:pt-12 [&>*:has(+[role=note])]:!pb-6 [&>[role=note]]:!pt-6"
 
-/** Top divider centered between the about block and analytics sections. */
 export const detailAnalyticsSectionClass = "mt-10 border-t border-border pt-10 md:mt-12 md:pt-12"
 
 export function DetailPageWidth({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={cn("mx-auto", DETAIL_PAGE_MAX_W, className)}>{children}</div>
 }
 
-/**
- * How far below the viewport the deferred analytics stack mounts. Its sections are lazy chunks that
- * each pop in at full height; mounting about a screen early keeps that growth off screen.
- */
 export const DEFERRED_DETAIL_ROOT_MARGIN = "1000px 0px"
 
-/**
- * At the latest this long (ms) after the page has loaded and gone idle, the deferred sections mount even if nobody
- * scrolls near them. Waiting for the viewport alone left a page that is never scrolled far (a full-page screenshot, a
- * reader who stops halfway) with grey skeletons for good (the Risk Module after Collateral bands and
- * the analytics stack at the bottom, at every width).
- */
+/** Waiting for the viewport alone left a page that is never scrolled far (a full-page screenshot, a reader who stops halfway) with grey skeletons for good (the Risk Module after Collateral bands and the analytics stack at the bottom, at every width). */
 export const DEFERRED_DETAIL_IDLE_TIMEOUT_MS = 1000
 
-/** Skeleton for the deferred analytics stack, before it mounts and while its lazy module loads. */
 export function DeferredDetailPlaceholder({ className = "min-h-[120px]" }: { className?: string }) {
   return (
     <div aria-hidden className={cn("space-y-3 rounded-radius-md p-2", className)}>
@@ -76,14 +60,10 @@ export function DeferredDetailContent({
   )
 }
 
-/** How many phone action bars are on screen; the body carries `data-mobile-bar` while any is. */
 let shownMobileBars = 0
 
 export function MobileDetailActionBar({ children, className }: { children: ReactNode; className?: string }) {
   const { t } = useTranslation()
-  // The compact footer keeps room under its links for this bar (desktop-footer.tsx). It keys on the body's mark, not on
-  // the bar being in the document: a hidden page kept mounted keeps its bar, which left an empty band under the footer
-  // of a page with no bar. The mark follows the bars of the pages on screen.
   useLayoutEffect(() => {
     shownMobileBars += 1
     document.body.dataset.mobileBar = ""
@@ -92,8 +72,6 @@ export function MobileDetailActionBar({ children, className }: { children: React
       if (shownMobileBars === 0) delete document.body.dataset.mobileBar
     }
   }, [])
-  // A guest (or a wallet still onboarding) gets ONE CTA to the dashboard onboarding in place of
-  // the product actions, matching the desktop sidebar.
   const accessCta = useTransactAccessCta()
   const accessLabel = accessCta.label
   return (

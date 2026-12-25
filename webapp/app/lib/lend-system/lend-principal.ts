@@ -1,13 +1,6 @@
 import { formatUnits } from "viem"
 import type { LendHubAsset } from "@/app/lib/lend-system/chain-lend-positions"
 
-/**
- * A wallet's Lend principal per market: Σ supplied − Σ withdrawn over the wallet's whole history of Lend Spoke
- * `Supply` and `Withdraw` events (services/convex `wallet.history.older`, every page on every chain), counting only
- * events whose `user` is the wallet. The live reader can reconcile the history's shares before showing earnings.
- */
-
-/** One export record of `wallet.history.older` (services/common `ExportRecord`), the fields read here. */
 export type HistoryRecordLike = { key: string; kind: string; address: string; args: Readonly<Record<string, unknown>> }
 
 export type OlderHistoryLike =
@@ -16,7 +9,6 @@ export type OlderHistoryLike =
 
 export type LendBasisCursor = { before?: string; done: boolean; records: Map<string, HistoryRecordLike>; anchor?: string; head?: string }
 
-/** Supply shares summed from finalized logs per chain, Spoke, and reserve. */
 export function lendHistoryShares(wallet: string, history: ReadonlyMap<number, readonly HistoryRecordLike[]>) {
   const shares = new Map<string, bigint>()
   const user = wallet.toLowerCase()
@@ -80,11 +72,9 @@ export async function readFullHistory(
     if (!answer.next) return records
     before = answer.next
   }
-  // More pages than read: incomplete.
   return null
 }
 
-/** Whole-token principal per Lend market slug, from every chain's full history. */
 export function lendPrincipal(
   wallet: string,
   historyByChain: ReadonlyMap<number, readonly HistoryRecordLike[]>,

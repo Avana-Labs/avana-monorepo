@@ -19,7 +19,6 @@ type ThreadSummary = { threadId: string; title: string; updatedAt: number }
 const ROW =
   "group flex w-full min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-hover focus-visible:bg-hover focus-visible:outline-none"
 
-/** The header Search pop-up's shell (search-command.tsx): same modal, same input row, a scrolling list under it. */
 function PopupShell({
   open,
   onOpenChange,
@@ -72,7 +71,6 @@ function Heading({ children }: { children: ReactNode }) {
   return <div className="px-3 pb-1.5 pt-2 text-[13px] font-medium text-muted-foreground">{children}</div>
 }
 
-/** Search: the user's chats by title, and (once the backend has `searchThreads`) by the questions asked in them. */
 export function AskAIChatSearchDialog({
   open,
   onOpenChange,
@@ -147,7 +145,6 @@ export function AskAIChatSearchDialog({
   )
 }
 
-/** Check-ins: the wallet's watches (askAICheckins), searchable, each paused, resumed or deleted here; new ones start in the chat. */
 export function AskAICheckinsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { t } = useTranslation()
   const sandbox = useIsSandbox()
@@ -158,7 +155,6 @@ export function AskAICheckinsDialog({ open, onOpenChange }: { open: boolean; onO
   useEffect(() => {
     if (!open) setQuery("")
   }, [open])
-  // On a chain, Ask AI's own client (its Convex provider), where Ask AI writes them; in the Sandbox, the tab's engine.
   const walletCheckins = useQuery(api.askAICheckins.mine, open && !sandbox ? {} : "skip") ?? []
   const sandboxCheckins = useSandboxCheckinList(open && sandbox)
   const checkins: Array<{ id: string; description: string; paused: boolean }> = sandbox ? sandboxCheckins : walletCheckins

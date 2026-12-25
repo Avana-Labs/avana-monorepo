@@ -5,7 +5,6 @@ export type { SiteRoute }
 
 const ROUTE_MANIFEST_TAG = "site-route-manifest"
 
-/** Synchronous manifest for tests and build-time consumers. */
 export { SITE_STATIC_ROUTES }
 
 export const getCachedRouteManifest = unstable_cache(async () => SITE_STATIC_ROUTES, ["site-route-manifest"], {

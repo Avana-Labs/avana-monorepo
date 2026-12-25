@@ -1,12 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Alerts and heartbeats posted to the monitoring service (`/v1/keeper/alerts` and
-// `/v1/keeper/heartbeat`), one monitor instance per chain, with that instance's bearer token. The monitor holds an alert
-// open while it keeps arriving and pages the bot runner's on-call engineer when the heartbeat falls 3 blocks behind.
-//
-// Posting never blocks the chain loop: lines are queued and flushed in the background, one request at a time. A failed
-// post keeps its lines and is retried on the next alert or heartbeat (every block), so a monitor outage loses nothing
-// but the oldest lines beyond `maxQueue`. Lines the monitor refuses (422) are logged and dropped, never retried.
+// The monitor holds an alert open while it keeps arriving and pages the bot runner's on-call engineer when the heartbeat falls 3 blocks behind.
 
 import type { Alert, AlertSink } from "./alerts.ts";
 
@@ -22,14 +16,11 @@ export interface MonitorSinkDeps {
   /** Structured log line (`keeper.monitorSink`): failures, refusals and dropped lines. */
   readonly log: (record: Record<string, unknown>) => void;
   readonly maxQueue?: number;
-  /** Lines per request. */
   readonly batch?: number;
 }
 
 export interface MonitorSink extends AlertSink {
-  /** Records the block this instance has processed; only the latest is posted. */
   heartbeat(blockNumber: bigint): void;
-  /** Resolves when the queue is empty or the current attempt has failed (tests and shutdown). */
   flush(): Promise<void>;
 }
 
@@ -64,7 +55,6 @@ export function monitorSink(target: MonitorTarget, deps: MonitorSinkDeps): Monit
   };
 
   const fail = (what: string, err: unknown) => {
-    // Logged once per outage, then once when it ends.
     if (!failing) deps.log({ type: "keeper.monitorSink", event: "failed", instance: target.instance, what, error: String(err) });
     failing = true;
   };
@@ -130,7 +120,6 @@ export function monitorSink(target: MonitorTarget, deps: MonitorSinkDeps): Monit
   };
 }
 
-/** Every alert to each sink: the log line stays the record the failure log is published from. */
 export function teeSink(...sinks: readonly AlertSink[]): AlertSink {
   return {
     async send(alert: Alert) {

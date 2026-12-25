@@ -10,12 +10,7 @@ const FACE =
 /** A face's line: cut with an ellipsis, or with `wrap` kept whole on its one line (and never a third line). */
 const LINE = { cut: "truncate", wrap: "truncate" } as const
 
-/**
- * Secondary line in a table row. Touch / phone: `touch` (defaults to `back`). Desktop
- * (hover-capable, md+): `front` flips over to `back` while the row is hovered or focused — the row
- * must carry Tailwind's `group` class. Both faces share one grid cell, so the line is as wide as
- * the longer face.
- */
+/** Secondary line in a table row. Desktop (hover-capable, md+): `front` flips over to `back` while the row is hovered or focused — the row must carry Tailwind's `group` class. */
 export function HoverFlip({
   front,
   back,

@@ -35,7 +35,6 @@ export type LendTransactionPreview = {
   before: LendPositionMetricsSnapshot
   after: LendPositionMetricsSnapshot
   maxWithdrawable?: number
-  /** The wallet prompts sending it asks for, in order (`planLendWalletSteps`); absent when not predicted. */
   walletSteps?: WalletStep[]
 }
 

@@ -8,10 +8,7 @@ import { APP_CHAIN_IDS } from "@/app/lib/web3/target-chain"
 import { rejectBots } from "../../_lib/bot-check"
 import { assertSameOrigin } from "../../_lib/request-guards"
 
-/**
- * Verify a SIWE signature and establish a server-owned browser session. The
- * session JWT has a distinct audience/scope and is never accepted by Convex.
- */
+/** Verify a SIWE signature and establish a server-owned browser session. */
 export async function POST(req: Request) {
   if (!assertSameOrigin(req)) return Response.json({ error: "origin not allowed" }, { status: 403 })
   const bot = await rejectBots("/api/siwe/verify")

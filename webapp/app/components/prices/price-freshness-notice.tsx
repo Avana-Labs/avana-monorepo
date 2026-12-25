@@ -4,12 +4,7 @@ import { AlertTriangle } from "@/app/components/icons"
 import { usePriceFreshness } from "@/app/lib/prices/token-prices-context"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 
-/**
- * Surfaces oracle staleness so last-known prices are never presented as live. Renders nothing
- * while prices are fresh (or before the status query resolves / when no oracle is mounted), and a
- * subtle warning row once the newest price row ages past the stale threshold — i.e. when the 10-min
- * refresh cron has wedged. Consumes usePriceFreshness, which derives age against a ticking clock.
- */
+/** Surfaces oracle staleness so last-known prices are never presented as live. */
 export function PriceFreshnessNotice({ className }: { className?: string }) {
   const { stale } = usePriceFreshness()
   const { t } = useTranslation()

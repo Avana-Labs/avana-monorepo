@@ -9,27 +9,17 @@ import { BORROW_MARKET_OPTIONS, borrowMarketForSpoke, type BorrowMarketId } from
  */
 export type DexLinks = {
   dex: BorrowMarketId
-  /** The brand as people say it: "Uniswap", "Aerodrome", "Curve". */
   name: string
-  /** The DEX's mark, as the market filters and the venue chip show it. */
   logoSrc: string
-  /** The pool's own page, or the DEX's pools list when the pool cannot be addressed there; null on a testnet. */
   poolHref: string | null
-  /** True when `poolHref` is this pool's own page. */
   poolIsExact: boolean
   websiteHref: string
 }
 
-/** A network mode whose pools are on no real DEX and in no DEX's lists: every chain mode but the Sandbox. */
 export function isTestnetMode(mode: string | null | undefined): boolean {
   return mode != null && mode !== "sandbox"
 }
 
-/**
- * The venue name that says which DEX version a pool is on: the first of `candidates` naming one ("Uniswap v4 Stable
- * LPs"), else the first given. A Borrow pool's DEX label reads "Uniswap" alone, which read as v3 (a v4
- * pool linked DeFiLlama's Uniswap V3).
- */
 export function versionedVenue(...candidates: ReadonlyArray<string | null | undefined>): string | undefined {
   const named = candidates.filter((candidate): candidate is string => Boolean(candidate?.trim()))
   return named.find((candidate) => /\bv\s*\d\b/i.test(candidate) && borrowMarketForSpoke(candidate) !== null) ?? named[0]
@@ -37,7 +27,6 @@ export function versionedVenue(...candidates: ReadonlyArray<string | null | unde
 
 type DexSite = { website: string; pools: (chain: string) => string }
 
-/** Each DEX's website and pools list. */
 const DEX_SITES: Record<BorrowMarketId, DexSite> = {
   "uniswap-v2": { website: "https://uniswap.org", pools: (chain) => `https://app.uniswap.org/explore/pools/${chain}` },
   "uniswap-v3": { website: "https://uniswap.org", pools: (chain) => `https://app.uniswap.org/explore/pools/${chain}` },
@@ -51,7 +40,6 @@ const DEX_SITES: Record<BorrowMarketId, DexSite> = {
   pumpswap: { website: "https://pump.fun", pools: () => "https://swap.pump.fun" },
 }
 
-/** The chains Uniswap's explore pages name, by the app's chain label; any other EVM chain reads as Ethereum. */
 const UNISWAP_CHAINS = new Set(["ethereum", "base", "arbitrum", "optimism", "polygon", "unichain", "bnb", "avalanche"])
 
 function uniswapChain(chainLabel: string): string {
@@ -59,7 +47,6 @@ function uniswapChain(chainLabel: string): string {
   return UNISWAP_CHAINS.has(chain) ? chain : "ethereum"
 }
 
-/** A v2/v3 pool address (20 bytes) or a v4 PoolId (32 bytes). */
 function isPoolKey(value: string | null | undefined): value is string {
   return typeof value === "string" && /^0x([0-9a-fA-F]{40}|[0-9a-fA-F]{64})$/.test(value)
 }
@@ -71,15 +58,10 @@ export function dexLinksFor({
   realNetwork,
   testnet = false,
 }: {
-  /** The pool's venue or Spoke label ("Uniswap v4", "Uniswap v3 Stable LPs", "Aerodrome Slipstream"). */
   venue: string | null | undefined
-  /** The pool's chain as the hero writes it ("Ethereum", "Base"). */
   chainLabel: string
-  /** The pool's own address or v4 PoolId, when the page knows it. */
   poolKey?: string | null
-  /** False in Sandbox, Anvil and Sepolia: their pools are not on the real DEX. */
   realNetwork: boolean
-  /** Sepolia, Anvil: no pool link at all (`isTestnetMode`). */
   testnet?: boolean
 }): DexLinks | null {
   const dex = venue ? borrowMarketForSpoke(venue) : null

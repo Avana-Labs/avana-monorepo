@@ -1,14 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The sentences a stored notification is written in (lib/notifications.ts, alerts.ts, lib/redemption.ts), as
-// translation keys. A row keeps its English title and body; whoever shows it (the app, a Web Push) reads them back to
-// their key here, with the figures as slots, and shows the key in the reader's language. Rows written before
-// "Deposit" and "Earn" read as the current sentence.
-//
-// The webapp's locale files (webapp/app/lib/i18n/locales) hold every key below in all 13 languages; the push send
-// reads lib/notificationTranslations.ts, a copy of those translations that a webapp test keeps equal to them.
 
-/** Titles the backend writes, each a key as written. */
 export const NOTIFICATION_TITLES = [
   "Deposit confirmed",
   "Withdrawal confirmed",
@@ -25,7 +17,6 @@ export const NOTIFICATION_TITLES = [
   "Rewards ready to redeem",
 ] as const;
 
-/** Bodies without figures, each a key as written. */
 export const NOTIFICATION_BODIES = [
   "Your deposit to Earn is confirmed on chain.",
   "Your withdrawal from Earn is confirmed on chain.",
@@ -38,17 +29,12 @@ export const NOTIFICATION_BODIES = [
   "One of your borrow positions was liquidated. Open your positions to see what remains.",
 ] as const;
 
-/** A transaction's outcome, by the action it was: `{action}` is one of NOTIFICATION_ACTIONS. */
 export const NOTIFICATION_OUTCOMES = {
   confirmed: "{action}: confirmed on chain.",
   failed: "{action}: reverted on chain. No funds moved except the gas fee.",
   dropped: "{action}: not included on chain and dropped. You can submit it again.",
 } as const;
 
-/**
- * Sentences with figures in them: the English a writer stores, read back as a key and its slots. The figures stay as
- * the writer wrote them. A rate alert's "supply rate" reads as the app's "deposit rate".
- */
 const FIGURE_SENTENCES: readonly { pattern: RegExp; key: (m: RegExpExecArray) => string; slots: (m: RegExpExecArray) => Record<string, string> }[] = [
   {
     // alerts.ts, a health factor under the wallet's alert level.
@@ -63,26 +49,22 @@ const FIGURE_SENTENCES: readonly { pattern: RegExp; key: (m: RegExpExecArray) =>
     slots: (m) => ({ hf: m[1]! }),
   },
   {
-    // lib/redemption.ts, points reaching a redemption step.
     pattern: /^You have (.+) AVA\. Each (.+) AVA takes (\d+) bps off your fees for (\d+) days\.$/,
     key: () => "You have {balance} AVA. Each {step} AVA takes {bps} bps off your fees for {days} days.",
     slots: (m) => ({ balance: m[1]!, step: m[2]!, bps: m[3]!, days: m[4]! }),
   },
   {
-    // alerts.ts, a rate alert's title.
     pattern: /^(.+?) (supply|borrow) rate (rose|fell)$/,
     key: (m) => `{subject} ${m[2] === "supply" ? "deposit" : "borrow"} rate ${m[3]}`,
     slots: (m) => ({ subject: m[1]! }),
   },
   {
-    // alerts.ts, a rate alert's body: the sentence the notifications drawer says for the same move.
     pattern: /^(.+?) (supply|borrow) rate (rose|fell) from (\d+(?:\.\d+)?)% to (\d+(?:\.\d+)?)%\.$/,
     key: (m) => `{subject} ${m[2] === "supply" ? "deposit" : "borrow"} rate is ${m[3] === "rose" ? "up" : "down"} to {rate} (was {prev}).`,
     slots: (m) => ({ subject: m[1]!, prev: `${m[4]}%`, rate: `${m[5]}%` }),
   },
 ];
 
-/** The keys FIGURE_SENTENCES read to, each with its slots. */
 export const NOTIFICATION_FIGURE_KEYS = [
   "A borrow position's health factor fell to {hf}, below your alert level of {level}. Repay or add collateral to lower the risk of liquidation.",
   "A borrow position's health factor is {hf}. At 1.00 it can be liquidated. Repay or add collateral now.",
@@ -97,7 +79,6 @@ export const NOTIFICATION_FIGURE_KEYS = [
   "{subject} borrow rate is down to {rate} (was {prev}).",
 ] as const;
 
-/** The app's own action names (its buttons and receipts say them), by intent kind. */
 export const INTENT_ACTIONS: Readonly<Record<string, string>> = {
   supply: "Deposit",
   withdraw: "Withdraw",
@@ -119,19 +100,16 @@ export const INTENT_ACTIONS: Readonly<Record<string, string>> = {
   claimRewards: "Claim",
 };
 
-/** The action a transaction the app does not name was. */
 export const UNKNOWN_ACTION = "Transaction";
 
 export const NOTIFICATION_ACTIONS: readonly string[] = [...new Set([...Object.values(INTENT_ACTIONS), UNKNOWN_ACTION])];
 
-/** Older rows: their English, as the current key. */
 const LEGACY_TEXT: Readonly<Record<string, string>> = {
   "Supply confirmed": "Deposit confirmed",
   "Your supply to Lend is confirmed on chain.": "Your deposit to Earn is confirmed on chain.",
   "Your withdrawal from Lend is confirmed on chain.": "Your withdrawal from Earn is confirmed on chain.",
 };
 
-/** Older rows named the action with a noun ("Supply is confirmed on chain."): each as the action it was. */
 const LEGACY_ACTIONS: Readonly<Record<string, string>> = {
   Supply: "Deposit",
   Withdrawal: "Withdraw",
@@ -166,14 +144,12 @@ const OUTCOMES = Object.values(NOTIFICATION_OUTCOMES).map(
   (key) => [new RegExp(`^(.+)${key.slice("{action}".length).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`), key] as const,
 );
 
-/** The body of a transaction's outcome, as stored. */
 export function outcomeBody(outcome: keyof typeof NOTIFICATION_OUTCOMES, action: string): string {
   return NOTIFICATION_OUTCOMES[outcome].replace("{action}", action);
 }
 
 export type NotificationPhrase = { key: string; action?: string; slots?: Record<string, string> };
 
-/** A stored title or body as its key, the action it names and its figures; null for text that is not one. */
 export function notificationPhrase(text: string): NotificationPhrase | null {
   const current = LEGACY_TEXT[text] ?? text;
   if (FIXED.has(current)) return { key: current };
@@ -192,7 +168,6 @@ export function notificationPhrase(text: string): NotificationPhrase | null {
   return null;
 }
 
-/** A stored title or body in the reader's language, through `translate` (key → text); other text as written. */
 export function renderNotificationText(text: string, translate: (key: string) => string): string {
   const phrase = notificationPhrase(text);
   if (!phrase) return text;

@@ -1,10 +1,7 @@
 import { cacheLife } from "next/cache"
 import { assertSameOriginRead } from "../_lib/request-guards"
 
-/**
- * Live token prices for the in-browser Sandbox engine: a cached same-origin proxy for
- * DefiLlama's current-prices endpoint (the engine's `prices.refreshPrices` calls this).
- */
+/** Live token prices for the in-browser Sandbox engine: a cached same-origin proxy for DefiLlama's current-prices endpoint (the engine's `prices.refreshPrices` calls this). */
 const ID_PATTERN = /^[a-z0-9-]+:[A-Za-z0-9-]+(,[a-z0-9-]+:[A-Za-z0-9-]+){0,99}$/
 
 /** One upstream read per id list per minute, shared by every visitor. */
@@ -23,7 +20,6 @@ export async function GET(req: Request) {
   if (!ID_PATTERN.test(ids)) return Response.json({ error: "invalid ids" }, { status: 400 })
   const { status, body } = await fetchCurrentPrices(ids)
   if (status !== 200) return Response.json(body, { status })
-  // The CDN keeps one copy per id list for every visitor, so the function runs about once a minute, not once per load.
   const cdn = "public, s-maxage=60, stale-while-revalidate=300"
   return Response.json(body, {
     headers: { "Cache-Control": "public, max-age=60", "CDN-Cache-Control": cdn, "Vercel-CDN-Cache-Control": cdn },

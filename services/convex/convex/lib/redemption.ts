@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Redeeming reward points for a temporary fee discount: `pointsPerStep` points buy `bpsPerStep` bps off every fee for
-// `days` days, and the discounts a wallet holds at once never exceed `maxBps`. The numbers live in `feeConfig.redemption`
-// (one place to change them) and default to the values below. A redemption is a lower fee, never a payment: nothing is
-// paid out and nothing moves on chain. Points are spent for good: a redemption cannot be undone.
+// Redeeming reward points for a temporary fee discount: `pointsPerStep` points buy `bpsPerStep` bps off every fee for `days` days, and the discounts a wallet holds at once never exceed `maxBps`.
 
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { firstSeenOf } from "../wallet/membership.ts";
@@ -23,10 +20,7 @@ const heldBps = (active: readonly { bps: number }[]) => roundBps(active.reduce((
 /** The most bps the tenure tiers ever take off. */
 const MAX_TENURE_BPS = Math.max(...TENURE_DISCOUNT_TIERS.map((t) => t.bps));
 
-/**
- * Throws when the points or days are not positive whole numbers, the bps not positive tenths, or when the tenure discount plus `maxBps` would leave no
- * fee: together they must stay below the base fee (`baseBps`, the default rate), so a fee is always left to pay.
- */
+/** Throws when the points or days are not positive whole numbers, the bps not positive tenths, or when the tenure discount plus `maxBps` would leave no fee: together they must stay below the base fee (`baseBps`, the default rate), so a fee is always left to pay. */
 export function checkRedemptionRules(r: RedemptionRules, baseBps: number): void {
   for (const name of ["pointsPerStep", "days"] as const) if (!isPositiveInt(r[name])) throw new Error(`redemption ${name} must be a positive whole number`);
   for (const name of ["bpsPerStep", "maxBps"] as const) if (!isPositiveTenths(r[name])) throw new Error(`redemption ${name} must be a positive number of tenths of a bps`);
@@ -38,7 +32,6 @@ export async function redemptionRules(ctx: Pick<QueryCtx, "db">): Promise<Redemp
   return row?.redemption ?? DEFAULT_REDEMPTION;
 }
 
-/** The wallet's redemptions that have not ended at `now`. */
 export async function activeRedemptions(ctx: Pick<QueryCtx, "db">, wallet: string, now: number) {
   return ctx.db.query("rewardRedemptions").withIndex("by_wallet_ends", (q) => q.eq("wallet", wallet.toLowerCase()).gt("endsAt", now)).collect();
 }
@@ -50,7 +43,6 @@ export async function discountBpsOf(ctx: Pick<QueryCtx, "db">, wallet: string, n
   return roundBps(tenureDiscountBps(member.sinceMs, now) + heldBps(await activeRedemptions(ctx, wallet, now)));
 }
 
-/** Points earned in total (tenure, quests, fees) and spent so far. */
 export async function pointBalance(ctx: Pick<QueryCtx, "db">, wallet: string, now: number) {
   const w = wallet.toLowerCase();
   const [totals, member] = await Promise.all([
@@ -67,7 +59,6 @@ export async function pointBalance(ctx: Pick<QueryCtx, "db">, wallet: string, no
 
 export type RedeemResult = { points: number; bps: number; endsAt: number };
 
-/** Spends `steps` steps of points for a discount, within the wallet's balance and the cap on redeemed discount. */
 export async function redeemSteps(ctx: Pick<MutationCtx, "db">, wallet: string, steps: number, now: number): Promise<RedeemResult> {
   const w = wallet.toLowerCase();
   if (!Number.isInteger(steps) || steps < 1 || steps > 100) throw new Error("INVALID_REDEMPTION: steps");
@@ -85,14 +76,8 @@ export async function redeemSteps(ctx: Pick<MutationCtx, "db">, wallet: string, 
   return { points, bps, endsAt };
 }
 
-/** A whole number with thousands separators. */
 const grouped = (n: number) => String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
-/**
- * Tells the wallet once when it can redeem: its available points reach one step and its discount is under the cap. The
- * alert is re-armed once it cannot (points spent, or the cap filled), so each crossing notifies once. Called after every award, after
- * a redemption and by the daily sweep (tenure points grow with time alone).
- */
 export async function checkRewardsReady(ctx: Pick<MutationCtx, "db">, wallet: string, now: number): Promise<boolean> {
   const w = wallet.toLowerCase();
   const [rules, balance, active, row] = await Promise.all([

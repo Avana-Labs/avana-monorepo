@@ -2,7 +2,6 @@
 
 import { useSyncExternalStore } from "react"
 
-/** The thread's context use, shown in the right panel's Environment instead of a ring in the input box (B1z15). */
 export type AskAIContextUsage = { input: number; output: number; total: number }
 
 let current: AskAIContextUsage | null = null

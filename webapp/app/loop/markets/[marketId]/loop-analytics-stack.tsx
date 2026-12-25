@@ -14,10 +14,6 @@ import { DetailTopHolders } from "@/app/components/detail-page/detail-market-ins
 
 type TransactionProps = ComponentProps<typeof DetailMarketTransactions>
 
-/**
- * The deferred analytics stack, as ONE lazily loaded module with plain imports, so it arrives at once, off screen,
- * behind the shared placeholder.
- */
 export function LoopAnalyticsStack({
   detail,
   seedRows,
@@ -32,8 +28,6 @@ export function LoopAnalyticsStack({
     <>
       <DetailTopHolders scope="loop" slug={detail.market.poolSlug} totalUsd={detail.market.tvlUsd} maxLeverage={detail.market.maxLeverage} />
       <DetailMarketTransactions
-        // The loop executions (`loop:getMarketDetail`) with the pool market's own activity: a loop opened by pledging
-        // and borrowing is in the pool's feed only.
         scope="pool"
         slug={detail.market.poolSlug}
         keepSeedRows

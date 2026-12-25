@@ -6,7 +6,6 @@ import type { Doc } from "./_generated/dataModel"
 
 type TurnOutcome = "completed" | "failed" | "timed_out" | "cancelled"
 
-/** One terminal outcome per attempt, written atomically with the turn transition. */
 export async function recordTurnOutcome(ctx: MutationCtx, turn: Doc<"askAITurns">, outcome: TurnOutcome) {
   const attemptId = String(turn.budgetReservationId ?? turn._id)
   const existing = await ctx.db
@@ -28,7 +27,6 @@ export async function recordTurnOutcome(ctx: MutationCtx, turn: Doc<"askAITurns"
   if (existing) {
     await ctx.db.patch(existing._id, terminal)
   } else {
-    // Model/provider and usage remain absent until the worker supplies them.
     await ctx.db.insert("askAITelemetry", {
       attemptId,
       ownerSubject: turn.ownerSubject,
@@ -70,8 +68,7 @@ export const record = internalMutation({
           .unique()
       : null
     if (existing) {
-      // Late worker completion must not overwrite a timeout/cancellation or move
-      // a historical attempt onto the retry's outcome.
+      // Late worker completion must not overwrite a timeout/cancellation or move a historical attempt onto the retry's outcome.
       await ctx.db.patch(existing._id, {
         ...args,
         ...(existing.timeoutOutcome ? { status: existing.status, durationMs: existing.durationMs } : {}),
@@ -94,8 +91,7 @@ export const report = internalQuery({
     const generationsByPrompt = new Map<string, number>()
     for (const row of rows)
       generationsByPrompt.set(row.promptMessageId, (generationsByPrompt.get(row.promptMessageId) ?? 0) + 1)
-    // Historical rows without an attempt outcome stay unknown; the mutable
-    // turn row cannot tell us which retry produced a historical telemetry row.
+    // Historical rows without an attempt outcome stay unknown; the mutable turn row cannot tell us which retry produced a historical telemetry row.
     const rowsWithTimeoutOutcomes = rows.map((row) => ({ ...row, timeoutOutcome: row.timeoutOutcome ?? "unknown" }))
     const timeoutOutcomes = rowsWithTimeoutOutcomes.reduce<Record<string, number>>((counts, row) => {
       counts[row.timeoutOutcome] = (counts[row.timeoutOutcome] ?? 0) + 1

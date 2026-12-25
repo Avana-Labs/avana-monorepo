@@ -14,12 +14,6 @@ import type { UmbrellaAction } from "@/app/lib/umbrella/chain"
 import { SANDBOX_WALLET_ADDRESS } from "./identity"
 import { DECIMALS, entryOf } from "./umbrella-entry"
 
-/**
- * Umbrella on Sandbox pages: the Sandbox's Umbrella markets (GHO, USDC, USDT) and the
- * simulated wallet's stakes, cooldowns and rewards, handed to the app's Umbrella screens in the
- * shape they read from the chain. Stake, cooldown, unstake and claim run on the Sandbox engine.
- */
-
 export function SandboxUmbrellaProvider({ children }: { children: ReactNode }) {
   const sandbox = useSandboxSessions()
   const umbrella = (sandbox as any)?.umbrella

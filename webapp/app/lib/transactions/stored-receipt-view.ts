@@ -10,14 +10,8 @@ import type { SwapTransactionRecord } from "@/app/lib/swap-system/quote-types"
 import { getSwapAsset } from "@/app/lib/swap-system/catalog"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 
-/**
- * The receipt of a stored Sandbox transaction, rebuilt in the layout every action ends on (`ActionSuccessStage`): one
- * small receipt reading "<Verb> successful", the action's token (a pool's or a Loop's two tokens), the amount row, the
- * rate row where the action has one, and the hash. Used when this browser did not keep the receipt the action showed
- * (`receipt-snapshots`): another device, the starter history, an older row.
- */
+/** The receipt of a stored Sandbox transaction, rebuilt in the layout every action ends on (`ActionSuccessStage`): one small receipt reading "<Verb> successful", the action's token (a pool's or a Loop's two tokens), the amount row, the rate row where the action has one, and the hash. */
 
-/** A stored Sandbox transaction as the engine returns it (`sandbox/transactions:getTransactionByHash`). */
 export type SandboxReceiptRow = {
   at: number
   syntheticTxHash: string
@@ -27,7 +21,6 @@ export type SandboxReceiptRow = {
   status?: string
   marketSlug?: string | null
   assetId?: string | null
-  /** Lend: the token quantity moved. */
   tokenAmount?: number
   multiplierBefore?: number
   multiplierAfter?: number
@@ -41,7 +34,6 @@ export type SandboxReceiptRow = {
   swapMinOutputAmount?: number
   swapPriceImpactPct?: number
   swapSlippageBps?: number
-  /** A points redemption: the points spent, the discount and when it ends. */
   redeemPoints?: number
   redeemBps?: number
   redeemEndsAt?: number
@@ -49,14 +41,12 @@ export type SandboxReceiptRow = {
 
 type PriceOf = (symbol: string) => number | undefined
 
-/** The verb each action's own receipt reads (`ActionDescriptor.primaryVerb`, Umbrella's and Loop's pages). */
 const VERBS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   swap: { swap: "Swap" },
   lend: { deposit: "Deposit", withdraw: "Withdraw", claim: "Claim" },
   borrow: {
     deposit: "Pledge",
     withdraw: "Remove",
-    // Borrow's fee claim reads "Collect fees"; Umbrella's and Rewards' claims keep "Claim" (empty-states spec, decision 10).
     claim: "Collect fees",
     borrow: "Borrow",
     repay: "Repay",
@@ -69,10 +59,6 @@ const VERBS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   onboarding: { starterAssetGrant: "Grant" },
 }
 
-/**
- * The engine's product and kind of a stored row. A row of the Sandbox's own log (`sandboxActivity`: Umbrella's mirror,
- * the starter grant) carries no product; its kind says it ("umbrella_stake").
- */
 function productAndKind(row: SandboxReceiptRow): { product: string; kind: string } {
   const kind = row.kind ?? ""
   if (row.product) return { product: row.product, kind }
@@ -88,14 +74,12 @@ export function receiptVerb(product: string, kind: string) {
   return VERBS[product]?.[kind] ?? capitalize(kind)
 }
 
-/** A legacy borrow or repay row stored no asset: its debt token is the market slug's last part. */
 export function inferLegacyDebtAssetId(receipt: { product?: string; kind?: string; marketSlug?: string | null }) {
   if (receipt.product !== "borrow" || (receipt.kind !== "borrow" && receipt.kind !== "repay")) return undefined
   const token = receipt.marketSlug?.split("-").at(-1)?.trim()
   return token || undefined
 }
 
-/** A symbol as the icon registry spells it ("cbbtc" → "cbBTC"), when it has a logo. */
 function logoSymbol(candidate: string | null | undefined): string | undefined {
   if (!candidate) return undefined
   const base = candidate.split(":").at(-1)!.split("--")[0]!
@@ -103,10 +87,6 @@ function logoSymbol(candidate: string | null | undefined): string | undefined {
   return meta.iconUrl ? meta.symbol : undefined
 }
 
-/**
- * The row's icons as its Activity row draws them (`inferActivityTokenSymbols` / `inferActivityTokenSymbol`): a pool or
- * Loop row shows its two tokens, any other row its token. A debt move prefers its stored asset.
- */
 function receiptIcons(row: SandboxReceiptRow, product: string, kind: string): { symbol: string; pairSymbol?: string } {
   const [activity] = mapSandboxActivityRows([
     {
@@ -129,12 +109,7 @@ function receiptIcons(row: SandboxReceiptRow, product: string, kind: string): { 
   return { symbol: logoSymbol(row.marketSlug) ?? "" }
 }
 
-/**
- * The tokens a stored row moved: the amount the action stored, else its dollars at today's price (an older row). Null
- * when neither is known. The number itself, never read back from a printed label: a label is written in the reader's
- * language ("54.610,79 USDT" in German), and reading it as English made a receipt's sent amount and fee 1,000× off
- * (L2).
- */
+/** The number itself, never read back from a printed label: a label is written in the reader's language ("54.610,79 USDT" in German), and reading it as English made a receipt's sent amount and fee 1,000× off (L2). */
 function storedTokenAmount(row: SandboxReceiptRow, symbol: string, priceOf: PriceOf | undefined): number | null {
   if (!symbol) return null
   if (typeof row.tokenAmount === "number" && row.tokenAmount > 0) return row.tokenAmount
@@ -143,11 +118,7 @@ function storedTokenAmount(row: SandboxReceiptRow, symbol: string, priceOf: Pric
   return null
 }
 
-/**
- * The Avana fee action each stored kind was charged as, the one its review quoted and the ledger took
- * (sandbox-tx/persistence.ts, the Umbrella session's `UMBRELLA_SESSION_FEE_ACTION`). A kind with none moved no fee: a
- * cooldown, a slash, a points claim or redemption, a Lend reward claim, Get LP, a keeper liquidation, the starter grant.
- */
+/** A kind with none moved no fee: a cooldown, a slash, a points claim or redemption, a Lend reward claim, Get LP, a keeper liquidation, the starter grant. */
 const STORED_FEE_ACTIONS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   lend: { deposit: "supply", withdraw: "withdraw" },
   borrow: { deposit: "pledge", withdraw: "withdrawCollateral", claim: "claimFees", borrow: "borrow", repay: "repay" },
@@ -159,11 +130,7 @@ export function storedFeeAction(product: string, kind: string): string | null {
   return STORED_FEE_ACTIONS[product]?.[kind] ?? null
 }
 
-/**
- * Which way a stored action moved the wallet, as its own receipt states it: a token sent or received (the fee on top of
- * a send, out of a receipt), the pool's LP sent or received, a fee claim's dollars received. Absent: the action moved
- * nothing in or out of the wallet (a cooldown, a slash, a keeper liquidation).
- */
+/** Absent: the action moved nothing in or out of the wallet (a cooldown, a slash, a keeper liquidation). */
 const WALLET_DIRECTION: Readonly<Record<string, Readonly<Record<string, "sends" | "receives" | "lpSent" | "lpReceived" | "usdReceived">>>> = {
   lend: { deposit: "sends", withdraw: "receives", claim: "receives" },
   borrow: { deposit: "lpSent", withdraw: "lpReceived", addLiquidity: "lpReceived", claim: "usdReceived", borrow: "receives", repay: "sends" },
@@ -172,13 +139,11 @@ const WALLET_DIRECTION: Readonly<Record<string, Readonly<Record<string, "sends" 
   onboarding: { starterAssetGrant: "receives" },
 }
 
-/** The wallet and fee rows of a stored action, as its action's own receipt read them. */
 function storedFlow(
   product: string,
   kind: string,
   symbol: string,
   amountLabel: string,
-  /** The token amount behind `amountLabel`, when the label states tokens. */
   tokenAmount: number | null,
   usd: number,
   pairLabel: string | null,
@@ -190,17 +155,14 @@ function storedFlow(
   if (!direction) return fee
   if (direction === "lpSent" || direction === "lpReceived") {
     if (!pairLabel) return fee
-    // The pool's LP and what it was worth, with the fee on its value in dollars (the token it left in is not stored).
     const { walletSends, walletReceives } = walletFlowUi(
       direction === "lpSent" ? { lpSent: pairLabel, lpSentUsd: usd } : { lpReceived: pairLabel, lpReceivedUsd: usd },
     )
     return { ...fee, ...(walletSends ? { walletSends } : {}), ...(walletReceives ? { walletReceives } : {}) }
   }
-  // A fee claim comes back in the pool's tokens, less the fee taken from each (claim-fees-preview-mapper).
   if (direction === "usdReceived") {
     return usd > 0 ? { ...fee, walletReceives: formatActionUsd(Math.max(0, usd - feeUsd), { exact: true }) } : fee
   }
-  // Points come in as counted, no fee on them.
   if (product === "rewards") return { ...fee, walletReceives: amountLabel }
   const amount = tokenAmount ?? 0
   if (!symbol || !(amount > 0) || !(usd > 0)) return fee
@@ -217,10 +179,7 @@ function storedFlow(
   }
 }
 
-/**
- * Shared swap receipt, so the swap session's own record and the stored row read the same as the swap page's receipt:
- * "Swap successful", "2,500 USDC swapped for 2,497.1 USDT.", Sold and Received.
- */
+/** Shared swap receipt, so the swap session's own record and the stored row read the same as the swap page's receipt: "Swap successful", "2,500 USDC swapped for 2,497.1 USDT.", Sold and Received. */
 function buildSwapReceiptData(input: {
   inputSymbol: string
   outputSymbol: string
@@ -256,13 +215,9 @@ function buildSwapReceiptData(input: {
   }
 }
 
-/** A leverage a receipt can state: a finite multiple of at least 1. */
 const isLeverage = (value: number | undefined): value is number =>
   typeof value === "number" && Number.isFinite(value) && value >= 1
 
-/**
- * Map a stored Sandbox transaction to the receipt its action showed. `priceOf` turns a dollar amount into tokens.
- */
 export function storedReceiptData(
   receipt: SandboxReceiptRow,
   priceOf?: PriceOf,
@@ -304,20 +259,11 @@ export function storedReceiptData(
     compact: true,
   } satisfies Partial<TransactionReceiptData>
 
-  // A Loop reads as the Loop page's receipt: its pool, the leverage it runs at, the debt it took, or that it closed, and
-  // when (a Loop receipt read only "Loop $20,051.59" and its fee).
   if (product === "multiply") {
     const before = receipt.multiplierBefore
-    // A first loop on the market (no leverage before it).
     const opened = kind === "multiply" && !(isLeverage(before) && before > 1)
-    // The leverage the action stored (starter loops store theirs ). A row without one states neither
-    // leverage nor debt: the position's leverage of today is not what this action did.
     const leverage = isLeverage(receipt.multiplierAfter) ? receipt.multiplierAfter : undefined
-    // A loop opened on a deposit borrows the deposit × (leverage − 1), at the leverage the row states (a position's
-    // leverage drifts with prices: 1.5007× still reads, and borrowed, as 1.50×).
     const debtUsd = opened && isLeverage(leverage) ? usd * (Math.round(leverage * 100) / 100 - 1) : null
-    // The fee is on the debt the action moves (`sandboxLoopPlatformFee`): a loop's on what it borrows, a deleverage's on
-    // what it repays (its amount), a close's on the debt it repaid, its equity × (leverage before − 1).
     const feeBasisUsd =
       debtUsd != null
         ? debtUsd
@@ -341,7 +287,6 @@ export function storedReceiptData(
     }
   }
 
-  // A redemption reads as the Redeem page's: the points spent, and the discount they bought until it ends.
   if (product === "rewards" && kind === "redeem") {
     const points = receipt.redeemPoints ?? usd
     const bps = receipt.redeemBps
@@ -357,8 +302,6 @@ export function storedReceiptData(
     }
   }
 
-  // Rewards pay out AVA, which the feed counts as such.
-  // An LP moves in dollars (its pool is the market row and the two icons); a token in tokens when the amount is known.
   const tokenAmount = product === "rewards" || pairSymbol ? null : storedTokenAmount(receipt, symbol, priceOf)
   const amountLabel =
     product === "rewards"

@@ -20,13 +20,6 @@ import {
   type SandboxWriteContext,
 } from "./translations"
 
-/**
- * Browser reads and writes of Sandbox pages (loaded on demand by the Sandbox Convex client):
- * translated app paths first, then the Sandbox snapshot and engine under their own paths. A path
- * neither serves answers null, the same "nothing here" the screens show for an empty deployment.
- */
-
-/** Served by the Sandbox under the same path: a snapshot read, or a function the engine registers. */
 function engineOrSnapshot(path: string) {
   return isSnapshotPath(path) || (isEnginePath(path) && resolveEngineFunction(path) !== null)
 }
@@ -63,7 +56,6 @@ export async function sandboxAction(path: string, args: Record<string, unknown> 
   return null
 }
 
-/** Calls `listener` after the engine changed (simulated transactions, price refreshes). */
 export async function subscribeToSandboxChanges(listener: () => void): Promise<() => void> {
   try {
     const engine = await getSandboxEngine()
@@ -77,7 +69,6 @@ export async function subscribeToSandboxChanges(listener: () => void): Promise<(
 export type { SandboxReadContext }
 export { getSandboxEngine }
 
-/** Starts the engine early: a switch to Sandbox boots it while the server render refreshes. */
 export function warmSandboxEngine() {
   void getSandboxEngine().catch(reportSandboxFailure)
 }

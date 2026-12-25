@@ -19,7 +19,6 @@ export const READ_BATCH_WAIT_MS = 16
 /** The Multicall3 batch every read client uses (viem's default is 1 KB of calldata, sent in the same tick only). */
 export const READ_MULTICALL_BATCH = { batchSize: 16_384, wait: READ_BATCH_WAIT_MS } as const
 
-/** A read transport that sends the window's requests as one POST (the relay takes up to 50 a batch). */
 export const readTransport = (url: string | undefined) =>
   http(url, { batch: { wait: READ_BATCH_WAIT_MS, batchSize: 40 } })
 
@@ -29,7 +28,6 @@ const PUBLIC_NODE_TIMEOUT_MS = 4_000
 const PUBLIC_NODE_COOLDOWN_MS = 30_000
 const coolingUntil = new Map<string, number>()
 
-/** Reads a public node answers null for a transaction it has not seen or no longer keeps: the relay may know it. */
 const NULL_WHEN_UNSEEN = new Set(["eth_getTransactionByHash", "eth_getTransactionReceipt"])
 
 /** A public node's transport, skipped for a while after it is down, slow or over its limit. */
@@ -43,7 +41,6 @@ function publicNode(url: string): Transport {
         if ((coolingUntil.get(url) ?? 0) > Date.now()) throw new Error("Public node cooling down")
         try {
           const answer: unknown = await transport.request(args, requestOptions)
-          // `fallback` takes any answer as final, so a null is thrown to ask the next node ("Can't load").
           if (answer == null && NULL_WHEN_UNSEEN.has((args as { method: string }).method)) {
             throw new Error("Public node does not know the transaction")
           }
@@ -71,7 +68,6 @@ export function chainTransport(chainId: number, url: string | undefined): Transp
 
 const clients = new Map<number, PublicClient>()
 
-/** How often a client checks for a new block: once per block time (Base 2 s, polled every 4 s; Ethereum 12 s). */
 export function blockPollMs(chainId: number): number {
   return chainId === 8453 || chainId === 84532 ? 4_000 : 12_000
 }
@@ -97,7 +93,6 @@ export function chainPublicClient(chainId: number): PublicClient | null {
   const client = createPublicClient({
     chain: withMulticall(chain),
     transport: chainTransport(chainId, url),
-    // One request per window of reads (see READ_BATCH_WAIT_MS) and one head check per block, not every 4 s.
     batch: { multicall: READ_MULTICALL_BATCH },
     pollingInterval: blockPollMs(chainId),
   }) as PublicClient

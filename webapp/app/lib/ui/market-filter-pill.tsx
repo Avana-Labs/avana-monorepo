@@ -5,9 +5,6 @@ import { cn } from "@/lib/utils"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import type { FacetId } from "@/app/lib/markets/filters"
 
-// Pill pieces shared by the lazy Radix popover (`market-filter-popover.tsx`) and the static pill
-// that stands in for it until that chunk loads. Keep this file free of Radix.
-
 export function CloseIcon({ className }: { className?: string }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={cn("size-4 shrink-0", className)}>
@@ -17,15 +14,12 @@ export function CloseIcon({ className }: { className?: string }) {
 }
 
 export const PILL_BASE =
-  // The size of "How it works" beside them: 32px tall, 13px text.
   "group/pill inline-flex h-8 shrink-0 items-center rounded-full border text-[13px] font-medium transition-colors " +
-  // The page's own surface and a hairline, as the header's menus: no gray slab.
   "border-border bg-background text-foreground hover:bg-hover " +
   "dark:border-white/10 dark:text-white"
 
 export const PILL_OPEN = "bg-hover border-foreground/25 dark:border-white/25"
 
-/** A pill with something picked: Avana's light cyan, so a filtered list reads as filtered at a glance. */
 export const PILL_SELECTED =
   "border-brand/35 bg-brand-soft hover:bg-brand-soft dark:border-brand/40 dark:bg-brand/15 dark:hover:bg-brand/20"
 
@@ -70,18 +64,14 @@ export type FacetPopoverProps = {
   facet: FacetId
   trigger: (open: boolean) => ReactNode
   panelWidth: number
-  /** Shrink to the widest option (short lists like Chains/Hubs) instead of a fixed width. */
   fitContent?: boolean
-  /** Option rows plus any tab strip, to size the room the panel needs below its pill. */
   rowCount: number
   onClearFacet: () => void
   selectedCount: number
   children: (inputRef: MutableRefObject<HTMLInputElement | null>) => ReactNode
-  /** Mount already open: the pill was clicked before the popover chunk finished loading. */
   initialOpen?: boolean
 }
 
-/** The closed pill with the Radix one's markup, rendered on the server and until that chunk loads. */
 export function StaticFacetPill({
   facet,
   trigger,

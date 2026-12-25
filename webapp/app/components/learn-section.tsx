@@ -6,21 +6,13 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 
-/** One explainer card: an icon, a short title and a body of two or three sentences, both already translated. */
 export type LearnCard = {
   title: string
   body: string
   icon: LucideIcon
 }
 
-/**
- * The Learn section shared by Portfolio ("Learn Avana") and Umbrella ("Learn Umbrella"): a 16px section title over
- * explainer cards (icon, 14px title, 13px body, no links), each page passing its own title and cards. From sm a grid of
- * two columns, from lg three when the cards fill whole rows of three (Portfolio's six) and two otherwise (Umbrella's
- * four), so no card sits alone on a row. Below sm one swipe row of compact 260px cards with a one-line body and Show
- * more, running to the screen's edges with the page's 12px gutter as its padding, so the cards take one row instead of a
- * long scroll. The P28 sizes hold at every width.
- */
+/** From sm a grid of two columns, from lg three when the cards fill whole rows of three (Portfolio's six) and two otherwise (Umbrella's four), so no card sits alone on a row. */
 export function LearnSection({ title, cards }: { title: string; cards: readonly LearnCard[] }) {
   return (
     <section className="min-w-0">

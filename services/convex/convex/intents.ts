@@ -26,10 +26,7 @@ import { requireWalletSession } from "./walletAuth";
 const TX_HASH = /^0x[0-9a-f]{64}$/;
 /** Open intents read per tracker run and chain, shared out between the wallets; the rest wait for the next run. */
 const TRACK_BATCH = 200;
-/**
- * One wallet's intents per run, more than anyone has open at once. A wallet holding this many waits the chain's interval
- * like everyone: its made-up hashes kept the tracker running every second or two, day and night.
- */
+/** One wallet's intents per run, more than anyone has open at once. A wallet holding this many waits the chain's interval like everyone: its made-up hashes kept the tracker running every second or two, day and night. */
 const TRACK_PER_WALLET = 20;
 /** Intents whose receipts one run reads at the same time: a burst of 200 requests would hit the node's rate limit. */
 const TRACK_PARALLEL = 25;
@@ -39,7 +36,6 @@ const MAX_OBSERVATIONS = 32;
 /** Longer than a run's budget and its last reads. */
 const RUN_RECOVERY_MS = 90_000;
 
-/** Records only the fields needed to explain a change in transaction status. */
 function observation(state: Pick<IntentState, "status" | "blockNumber" | "finalizedAt">, at: number) {
   return {
     status: state.status, at,
@@ -57,12 +53,10 @@ const hasOpen = async (ctx: MutationCtx, chainId: number) =>
 
 /** Seconds to the next run while an intent has never been checked, and while more are open than one run holds. */
 const UNCHECKED_DELAY = 1;
-/** Leaves the node about 35 receipts a second at most, however long the backlog. */
 const BACKLOG_DELAY = 3;
 /** How long a hash without a receipt keeps the backlog's pace: a transaction that lands does so well inside it. */
 const UNSEEN_MS = 5 * 60 * 1_000;
 
-/** Schedules the chain's next run: after `delay` seconds, or the chain's polling interval. */
 async function scheduleRun(ctx: MutationCtx, chainId: number, row: Doc<"intentTrackers"> | null, delay = chainSchedule(chainId).intentSeconds) {
   const run = Math.max(Date.now(), (row?.run ?? 0) + 1);
   await ctx.scheduler.runAfter(delay * 1_000, internal.intents.track, { chainId, run });
@@ -71,7 +65,6 @@ async function scheduleRun(ctx: MutationCtx, chainId: number, row: Doc<"intentTr
   else await ctx.db.insert("intentTrackers", { chainId, run, recovery });
 }
 
-/** Starts the chain's tracker unless a run is already scheduled and not lost. */
 export async function wakeTracker(ctx: MutationCtx, chainId: number): Promise<void> {
   const row = await trackerOf(ctx, chainId);
   if (row && Date.now() - row.run < TRACKER_LOST_MS) return;
@@ -114,8 +107,6 @@ export const listForWallet = query({
     const explorers = new Map((await ctx.db.query("deployments").collect()).map((d) => [d.chainId, explorerLinks(d.explorerUrl)]));
     return Promise.all(rows.map(async (r) => {
       const href = explorers.get(r.chainId)?.tx(r.txHash);
-      // The finalized event is already in the activity feed. Reflect it immediately,
-      // while the receipt tracker independently handles fee attribution and its audit trail.
       const event = r.status === "indexed" ? null : await indexedEvent(ctx, r.chainId, r.txHash, w);
       const status = event ? "indexed" : r.status;
       const blockNumber = event?.blockNumber ?? r.blockNumber;
@@ -155,10 +146,7 @@ async function walletsWithOpen(ctx: QueryCtx, chainId: number, after: string | u
   return wallets;
 }
 
-/**
- * One run's intents: each wallet's least recently checked first, then each one's second, until the batch is full. One
- * wallet's thousands of made-up hashes filled every batch and held everyone's status up for hours.
- */
+/** One run's intents: each wallet's least recently checked first, then each one's second, until the batch is full. One wallet's thousands of made-up hashes filled every batch and held everyone's status up for hours. */
 export const open = internalQuery({
   args: { chainId: v.number() },
   handler: async (ctx, { chainId }) => {
@@ -182,7 +170,6 @@ export const open = internalQuery({
   },
 });
 
-/** Returns a wallet's recorded transitions for one submitted transaction. */
 export const auditTrail = query({
   args: { wallet: v.string(), chainId: v.number(), txHash: v.string() },
   handler: async (ctx, { wallet, chainId, txHash }) => {
@@ -206,19 +193,15 @@ export const apply = internalMutation({
     id: v.id("intents"),
     expected: v.string(),
     expectedCheckedAt: v.optional(v.number()),
-    /** Whether the run read a full batch: only then does the check time order which intents the next run reads. */
     fullBatch: v.optional(v.boolean()),
-    /** Null when the observation changed nothing: only the check time moves. */
     next: v.union(v.null(), v.object({ status: v.string(), blockNumber: v.optional(v.string()), blockHash: v.optional(v.string()), finalizedAt: v.optional(v.number()) })),
   },
   handler: async (ctx, { id, expected, expectedCheckedAt, fullBatch, next }) => {
     const row = await ctx.db.get(id);
-    // Another run moved it first: its observation is as new as this one.
     if (!row || row.status !== expected || (expectedCheckedAt !== undefined && row.checkedAt !== expectedCheckedAt)) return;
     const now = Date.now();
     if (next === null) {
-      // An unchanged intent is rewritten only on its first check (so a new one no longer reads as a backlog) or when the
-      // open intents fill a batch; otherwise every block would rerun the wallet's transaction subscriptions for nothing.
+      // An unchanged intent is rewritten only on its first check (so a new one no longer reads as a backlog) or when the open intents fill a batch; otherwise every block would rerun the wallet's transaction subscriptions for nothing.
       if (row.checkedAt === 0 || fullBatch !== false) await ctx.db.patch(id, { checkedAt: now });
       return;
     }
@@ -227,38 +210,27 @@ export const apply = internalMutation({
     const history = row.observations ?? [observation(row, row.updatedAt)];
     const observations = [...history, observation({ ...next, status }, now)].slice(-MAX_OBSERVATIONS);
     await ctx.db.replace(id, { ...rest, ...next, status, observations, open: !isFinal(status, next.finalizedAt), checkedAt: now, updatedAt: now });
-    // A move into confirmed (or indexed), failed or dropped notifies the wallet once per outcome.
     if (status !== row.status) {
       const notice = intentNotice(row, status);
       if (notice) await notify(ctx, notice);
     }
-    // Finalized protocol logs award quests and activate referrals in ingest/apply.
-    // A client-supplied action label is never evidence of a protocol action.
+    // Finalized protocol logs award quests and activate referrals in ingest/apply. A client-supplied action label is never evidence of a protocol action.
   },
 });
 
 
-/**
- * Awards fee points for a confirmed transaction: the fees the Avana routers' events in its receipt state, priced by
- * Convex (lib/feePoints.ts). Internal: only the tracker calls it, with logs it read itself, so a client never sets an
- * amount.
- */
+/** Internal: only the tracker calls it, with logs it read itself, so a client never sets an amount. */
 export const awardFee = internalMutation({
   args: { wallet: v.string(), chainId: v.number(), txHash: v.string(), transfers: v.array(v.object({ token: v.string(), amount: v.string() })) },
   handler: async (ctx, { wallet, chainId, txHash, transfers }) => awardFeePoints(ctx, { wallet, chainId, txHash, transfers, at: Date.now() }),
 });
 
-/** Completes the quest of a confirmed app transaction (a first borrow, repay, deposit or pledge), once per wallet (B1v). */
 export const awardQuest = internalMutation({
   args: { wallet: v.string(), kind: v.string() },
   handler: async (ctx, { wallet, kind }) => awardQuestForIntent(ctx, wallet, kind, Date.now()),
 });
 
-/**
- * One tracker run for a chain: reads the receipt, the canonical hash of the stored block and finality per open intent.
- * `run` is the token the run was scheduled with; however the run ends, `afterTrack` then schedules the next one while
- * the chain still has open intents.
- */
+/** One tracker run for a chain: reads the receipt, the canonical hash of the stored block and finality per open intent. */
 export const track = internalAction({
   args: { chainId: v.number(), run: v.optional(v.number()) },
   handler: async (ctx, { chainId, run }) => {
@@ -277,18 +249,15 @@ export const track = internalAction({
   },
 });
 
-/** After a run: the next run about one block later while the chain has open intents, else the chain's tracker stops. */
 export const afterTrack = internalMutation({
   args: { chainId: v.number(), run: v.optional(v.number()), completed: v.optional(v.boolean()), full: v.optional(v.boolean()), lastWallet: v.optional(v.string()) },
   handler: async (ctx, { chainId, run, completed, full, lastWallet }) => {
     const row = await trackerOf(ctx, chainId);
-    // A newer run holds the chain (this one was taken as lost), or none was scheduled: nothing to schedule from here.
     if (!row || row.run !== run) return;
     if (row.recovery) await ctx.scheduler.cancel(row.recovery);
     // Even after a failed run: a wallet whose intents fail to read must not hold its turn.
     if (lastWallet) await ctx.db.patch(row._id, { afterWallet: lastWallet });
     const next = await ctx.db.query("intents").withIndex("by_open", (q) => q.eq("chainId", chainId).eq("open", true)).first();
-    // More open intents than a run holds: the next run follows soon while one has waited longer than the interval.
     const crowded = next !== null && (await ctx.db.query("intents").withIndex("by_open_wallet", (q) => q.eq("chainId", chainId).eq("open", true).eq("wallet", next.wallet)).take(TRACK_PER_WALLET)).length === TRACK_PER_WALLET;
     // A hash the node has not seen for minutes is made up, or lost: it is still read, but never sets the pace.
     const waiting = next !== null && (next.status !== "pending" || Date.now() - next.submittedAt < UNSEEN_MS);
@@ -299,7 +268,6 @@ export const afterTrack = internalMutation({
   },
 });
 
-/** Recovers from an action that terminated before it could schedule the next run. */
 export const recover = internalMutation({
   args: { chainId: v.number(), run: v.number() },
   handler: async (ctx, { chainId, run }) => {
@@ -327,7 +295,6 @@ async function trackOnce(ctx: ActionCtx, chainId: number, intents: readonly Open
   const client = rpcClient(chainId);
   const finalized = await client.getBlock({ blockTag: "finalized" }).then((b) => b.number.toString(), () => null);
   const { deployment } = await ctx.runQuery(internal.ingest.apply.state, { chainId });
-  // Many intents sit in the same few blocks: each block is read once a run.
   const blockHashes = new Map<string, Promise<string | null>>();
   const hashOfBlock = (blockNumber: string) => {
     const known = blockHashes.get(blockNumber) ?? client.getBlock({ blockNumber: BigInt(blockNumber) }).then((b) => b.hash?.toLowerCase() ?? null, () => null);
@@ -348,15 +315,11 @@ async function trackOnce(ctx: ActionCtx, chainId: number, intents: readonly Open
     const canonicalHash = i.blockNumber ? await hashOfBlock(i.blockNumber) : null;
     const indexed = i.indexed;
     const state: IntentState = { status: i.status, submittedAt: i.submittedAt, ...(i.blockNumber ? { blockNumber: i.blockNumber } : {}), ...(i.blockHash ? { blockHash: i.blockHash } : {}), ...(i.finalizedAt !== undefined ? { finalizedAt: i.finalizedAt } : {}) };
-    // A direct wallet is the sender. A smart wallet's transaction is sent by its bundler: one of its logs names the wallet
-    // (a token it moved, our router's fee) or the indexer stored a protocol event of its own.
     const attributed = sender === i.wallet || indexed || logs.some((log) => log.topics.some((topic) => topic.toLowerCase() === topicOf(i.wallet)));
     const next = nextIntentState(state, { receipt: attributed ? receipt : null, canonicalHash, indexed, finalizedBlock: finalized, now: Date.now() });
     const { submittedAt: _s, ...fields } = next;
     await ctx.runMutation(internal.intents.apply, { id: i._id, expected: i.status, expectedCheckedAt: i.checkedAt, fullBatch: intents.length >= TRACK_BATCH, next: next === state ? null : fields });
-    // Points are credited on the run that first finds the transaction on chain, and again when it settles in case that
-    // call failed; each award counts once. Settling alone takes over 25 minutes for a swap or an Umbrella action (the
-    // indexer never exports them), so a wallet that had just swapped still read "not earned".
+    // Settling alone takes over 25 minutes for a swap or an Umbrella action (the indexer never exports them), so a wallet that had just swapped still read "not earned".
     const mined = i.status === "pending" && next.status === "included";
     const credit = receipt?.success && attributed && (mined || next.status === "confirmed" || next.status === "indexed");
     // A confirmed borrow, repay, deposit or pledge completes its quest: the router's calls emit Spoke events the log
@@ -371,8 +334,7 @@ async function trackOnce(ctx: ActionCtx, chainId: number, intents: readonly Open
         console.error(`quest ${chainId} ${i.txHash}: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
-    // The fee its action paid earns points, as the Avana routers' own events state it: anyone can send the fee wallet a
-    // token. A failure here never stops tracking.
+    // The fee its action paid earns points, as the Avana routers' own events state it: anyone can send the fee wallet a token. A failure here never stops tracking.
     if (credit && deployment?.routers && (FEE_ACTIONS as readonly string[]).includes(i.kind)) {
       try {
         const transfers = feesPaid(logs, i.wallet, [deployment.routers.actionRouter, deployment.routers.borrowRouter]);

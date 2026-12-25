@@ -2,7 +2,6 @@ import { cacheLife } from "next/cache"
 import { PRICE_ALIASES } from "@sandbox/app/lib/prices/price-aliases"
 import { registryStockPriceIds } from "@sandbox/app/lib/tokens/registry"
 
-/** A token's last 24 hours (a stock's last trading day of hours), oldest first, keyed by lowercase symbol. */
 export type PriceTrends = Record<string, number[]>
 
 const POINTS = 25
@@ -18,7 +17,6 @@ type YahooChart = {
   chart?: { result?: Array<{ indicators?: { quote?: Array<{ close?: Array<number | null> }> } }> }
 }
 
-/** Six significant digits: plenty for a small line, and a third of the bytes. */
 const compact = (value: number) => Number(value.toPrecision(6))
 
 async function tokenTrends(): Promise<PriceTrends> {
@@ -48,7 +46,6 @@ async function tokenTrends(): Promise<PriceTrends> {
   return out
 }
 
-/** Stocks have no DefiLlama quote: their last trading day from the source /api/stock-prices reads. */
 async function stockTrends(): Promise<PriceTrends> {
   const out: PriceTrends = {}
   await Promise.all(
@@ -66,7 +63,6 @@ async function stockTrends(): Promise<PriceTrends> {
   return out
 }
 
-/** One upstream read every ten minutes, shared by every visitor. */
 export async function fetchPriceTrends(): Promise<PriceTrends> {
   "use cache"
   cacheLife({ stale: 300, revalidate: 600, expire: 3600 })

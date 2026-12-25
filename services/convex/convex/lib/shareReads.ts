@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// One query that answers several public reads at once (edgeSnapshot.ts `reads`) loads each table once for all of them.
-// Only a query that asked for it shares: a mutation reads its own writes.
 
 const shared = new WeakMap<object, Map<string, Promise<unknown>>>();
 

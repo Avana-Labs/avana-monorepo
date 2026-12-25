@@ -18,53 +18,29 @@ export function sectionsForRows(rowCounts: readonly number[], rows: number): num
 }
 
 type Drawn = {
-  /** How many leading parts are drawn. */
   count: number
-  /** Parts drawn past those: the ones on screen. */
   held: ReadonlySet<string>
 }
 
 type Options = {
   /** How many parts lead the server's HTML, and the page until it has hydrated. */
   server: number
-  /** How many parts the first screen of a page opened by a click shows. Only called in the browser. */
   onScreen: () => number
-  /** How many more parts each step adds. */
   step?: number
-  /** The height (px) of the part at `index`, until it has been drawn and measured. */
   estimate: (index: number) => number
-  /** The gap (px) between two parts. */
   gap?: number
   /** Measure the parts once drawn, where `estimate` can be off (a title on two lines). */
   measure?: boolean
-  /** A part that stays drawn while its page is kept behind another: it holds state of its own. */
   keep?: (id: string) => boolean
 }
 
 export type FirstPaintParts = {
-  /** Whether the part at `index` is drawn. */
   drawn: (index: number) => boolean
-  /** The parts not drawn are still the ones the server sent (outlines that name their rows), not empty room. */
   served: boolean
-  /** The ref of a drawn part's outermost element, and of the room that stands for the parts from `id` on. */
   watch: (id: string) => (element: Element | null) => void
-  /** The room (px) the parts from `from` up to `to` take together, their gaps included. */
   room: (from: number, to: number) => number
 }
 
-/**
- * Which parts (sections, rows) of a long list to draw; the caller holds the exact room of the others, so nothing moves
- * when a part takes its place.
- *
- * - The server's HTML and the page that adopts it draw `server` parts, as before.
- * - A page opened by a click draws the parts on its first screen in its first frame (`useAfterFirstFrame`), checked
- *   against the laid-out page before it is painted.
- * - The rest follow in idle moments, `step` at a time; without waiting once the visitor scrolls or presses, and all at
- *   once on a key (Tab walks every row).
- * - A page reached with Back or Forward draws everything in its first frame.
- * - A page kept behind another gives back all but its first screen and what was on screen when it was left, each
- *   part's room kept as measured, so showing it again draws that much and its scroll position still fits.
- */
 export function useFirstPaintParts(
   ids: readonly string[],
   { server, onScreen, step = 2, estimate, gap = 0, measure = false, keep }: Options,
@@ -79,7 +55,6 @@ export function useFirstPaintParts(
   const [served, setServed] = useState(hydrating)
   const visible = useRef(new Set<string>())
 
-  // Cut back while kept behind another page: its first screen, and what was on screen.
   const [wasWhole, setWasWhole] = useState(whole)
   if (whole !== wasWhole) {
     setWasWhole(whole)
@@ -127,8 +102,6 @@ export function useFirstPaintParts(
     return ref
   }, [])
 
-  // Before the first frame of a page opened by a click, and of one shown again: every part that starts on the first
-  // screen is drawn. One read of where the room for the rest starts; the parts' heights say which of them that is.
   useLayoutEffect(() => {
     if (hydrating) return
     const { ids: order, isDrawn: has, heightOf: height } = latest.current
@@ -142,10 +115,8 @@ export function useFirstPaintParts(
       top += height(index) + gap
     }
     if (found.length) setState((current) => ({ ...current, held: new Set([...current.held, ...found]) }))
-    // Once each time the page is shown: React runs it again when a kept page comes back.
   }, [])
 
-  // Which drawn parts are on screen, for when the page is left; and each drawn part's height.
   useEffect(() => {
     const drawnId = (element: Element) => {
       const id = idOf.current.get(element)
@@ -160,7 +131,6 @@ export function useFirstPaintParts(
               const id = idOf.current.get(entry.target)
               if (id === undefined) continue
               if (entry.isIntersecting && drawnId(entry.target)) visible.current.add(id)
-              // A part with no box left the screen with its whole page (kept behind another), not by scrolling.
               else if (entry.boundingClientRect.height > 0) visible.current.delete(id)
             }
           })
@@ -185,7 +155,6 @@ export function useFirstPaintParts(
     }
   }, [measure])
 
-  // The rest, a step per idle moment, once the first frame is painted.
   useEffect(() => {
     if (!waiting || !whole) return
     const more = () =>

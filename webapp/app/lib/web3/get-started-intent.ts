@@ -4,11 +4,7 @@ import { useCallback } from "react"
 import { useOptionalWalletGate } from "@/app/lib/web3/wallet-gate"
 import { trackEvent } from "@/app/lib/analytics/track-event"
 
-/**
- * "Get Started" intent: set when a guest clicks any Get Started button (header, detail page,
- * home Swap box, action pages) and read once the wallet signs in, for analytics. A session
- * restored on reload never carries the intent.
- */
+/** "Get Started" intent: set when a guest clicks any Get Started button (header, detail page, home Swap box, action pages) and read once the wallet signs in, for analytics. */
 const KEY = "avana_get_started_intent"
 /** A connect abandoned in the modal should not redirect a sign-in much later. */
 const TTL_MS = 10 * 60 * 1000
@@ -39,7 +35,6 @@ export function clearGetStartedIntent() {
   }
 }
 
-/** Starts the Get Started flow: records the intent and opens the wallet connect modal. */
 export function useGetStarted() {
   const gate = useOptionalWalletGate()
   return useCallback(() => {

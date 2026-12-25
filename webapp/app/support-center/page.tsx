@@ -16,7 +16,6 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function SupportCenterPage() {
-  // Render per request (see `instant` in app/layout.tsx).
   await connection()
 
   const { SupportCenterClient } = await import("@/app/support-center/support-center-client")

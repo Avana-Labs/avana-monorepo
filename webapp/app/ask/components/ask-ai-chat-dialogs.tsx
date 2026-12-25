@@ -11,7 +11,6 @@ import { cn } from "@/lib/utils"
 import type { AskAIShareLink } from "../ask-ai-chat-options-data"
 import type { AskAIChatRef } from "./ask-ai-chat-menu"
 
-/** The pop-up a chat's menu opened. */
 export type AskAIChatDialog =
   | { kind: "share"; chat: AskAIChatRef }
   | { kind: "delete"; chat: AskAIChatRef }
@@ -26,15 +25,12 @@ export type AskAIChatDialogActions = {
   onNewProject: (threadId: string, name: string) => Promise<void>
 }
 
-/** The address of a shared chat. */
 export const askAIShareUrl = (token: string) => `${window.location.origin}/share/${token}`
 
 const FIELD =
   "h-11 w-full min-w-0 rounded-lg border border-border bg-background px-3 text-[16px] text-foreground outline-none focus:ring-2 focus:ring-ring md:h-9 md:text-[14px]"
-/** Buttons a thumb can hit in the phone's sheet. */
 const BUTTON = "max-md:h-11"
 
-/** Runs one action at a time and keeps whether it failed, so the pop-up can say so and stay open. */
 function useRun() {
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -73,7 +69,6 @@ function Title({ title, children }: { title: string; children: ReactNode }) {
 function ShareBody({ chat, actions }: { chat: AskAIChatRef; actions: AskAIChatDialogActions }) {
   const { t } = useTranslation()
   const { busy, failed, run } = useRun()
-  // The list of links is live, but a moment behind the press that made this one.
   const [made, setMade] = useState<AskAIShareLink | null>(null)
   const [stopped, setStopped] = useState<string | null>(null)
   const listed = actions.shareOf(chat.threadId)
@@ -209,7 +204,6 @@ function NewProjectBody({ chat, actions, onClose }: { chat: AskAIChatRef; action
   )
 }
 
-/** The chat menus' pop-ups: one host for the list's menu and the open chat's. */
 export function AskAIChatDialogs({
   dialog,
   onClose,
@@ -219,7 +213,6 @@ export function AskAIChatDialogs({
   onClose: () => void
   actions: AskAIChatDialogActions
 }) {
-  // Kept while the pop-up fades out, so it does not empty first.
   const lastRef = useRef(dialog)
   if (dialog) lastRef.current = dialog
   const shown = dialog ?? lastRef.current
@@ -242,7 +235,6 @@ export function AskAIChatDialogs({
 export type AskAIChatNotice = { text: string; tone?: "error" }
 const NOTICE_MS = 5_000
 
-/** The app's small notice (critical-moment-banner.tsx), for what a menu entry did; it goes by itself. */
 export function AskAIChatToast({ notice, onDone }: { notice: AskAIChatNotice | null; onDone: () => void }) {
   useEffect(() => {
     if (!notice) return

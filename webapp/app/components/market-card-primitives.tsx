@@ -16,8 +16,7 @@ export function MarketMobileCard({
   return (
     <div
       className={cn(
-        // Use the same solid, rounded surface as Dashboard snapshot cards. Keep
-        // touch cards free of a sticky hover state.
+        // Use the same solid, rounded surface as Dashboard snapshot cards.
         "rounded-radius-card border-0 bg-card px-4 py-3 shadow-none",
         clickable ? "cursor-pointer" : "",
         className,
@@ -46,7 +45,6 @@ export function MarketMobileCardHeader({
   )
 }
 
-/** Stat rows under the card header. Owns the header gap (12px) so every card spaces it the same. */
 export function MarketMobileStatList({ children, className }: { children: ReactNode; className?: string }) {
   return <dl className={cn("mt-3 divide-y divide-border leading-5", className)}>{children}</dl>
 }

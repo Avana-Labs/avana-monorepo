@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// A chat's title in the Recents list: a few words that say what the chat is about and fit the list on one line, never a
-// sentence cut with "…" (S7-106). The first message gives a title at once; the model then writes a better one.
+// A chat's title in the Recents list: a few words that say what the chat is about and fit the list on one line, never a sentence cut with "…" (S7-106).
 
 /** What fits one line of the chat list beside its two buttons. */
 export const THREAD_TITLE_MAX = 28;
@@ -15,7 +14,6 @@ const OPENERS = [
   /^(?:the|a|an|my|our)\s+/i,
 ];
 const CLOSERS = /\s+(?:right now|now|today|currently|at the moment|for me|please|thanks|thank you)$/i;
-/** Words a title cannot end on: they point at one that was cut. */
 const DANGLING = /\s+(?:a|an|the|and|or|but|of|to|for|in|on|at|by|with|from|my|your|is|are|do|does|did|i|it|if|vs|how|much|that|this|have|has|can|could)$/i;
 
 const tidy = (text: string) => text.replace(/\s+/g, " ").trim().replace(/[\s?.!,;:…]+$/u, "");
@@ -30,17 +28,13 @@ function fitWords(text: string): string {
   return title;
 }
 
-/**
- * The first letter in capitals, unless the first word keeps its own casing: a token symbol such as "cbBTC", "wstETH" or
- * "crvUSD" is never written "CbBTC" (T15).
- */
+/** The first letter in capitals, unless the first word keeps its own casing: a token symbol such as "cbBTC", "wstETH" or "crvUSD" is never written "CbBTC" (T15). */
 const capitalised = (text: string) => {
   const first = text.split(" ")[0] ?? "";
   if (/^\p{Ll}+\p{Lu}/u.test(first)) return text;
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
 
-/** A title from the first message alone: the question's opening and closing words dropped, whole words only. */
 export function titleFromPrompt(prompt: string): string {
   const whole = tidy(prompt);
   let title = whole;

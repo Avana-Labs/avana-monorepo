@@ -18,7 +18,6 @@ function hash(text: string): number {
   return h >>> 0
 }
 
-/** A deterministic pseudo-random sequence in [0, 1) for a seed. */
 function sequence(seed: number) {
   let state = seed || 1
   return () => {
@@ -30,7 +29,6 @@ function sequence(seed: number) {
 
 const STABLES = new Set(["USDC", "USDT", "DAI", "GHO", "USDG", "FRXUSD", "RLUSD", "EURC", "CRVUSD", "USDE", "PYUSD", "LUSD"])
 
-/** A mainnet Chainlink USD feed: its proxy address and what the repo records of it; null where it records nothing. */
 export type MainnetFeed = {
   pair: string
   address: string
@@ -103,12 +101,7 @@ export const MAINNET_FEEDS: Readonly<Record<"ethereum" | "base", Readonly<Record
   },
 }
 
-/**
- * Ethereum's Chainlink BTC feeds, which the fork tests do not list: each proxy's `description()` and `decimals()` read
- * on mainnet, and its heartbeat and deviation from Chainlink's feed directory
- * (reference-data-directory feeds-mainnet.json). WBTC reads BTC / USD, the leg Aave's WBTC price source ends on
- * (the WBTC row links its feed like USDC / USD).
- */
+/** Ethereum's Chainlink BTC feeds, which the fork tests do not list: each proxy's `description()` and `decimals()` read on mainnet, and its heartbeat and deviation from Chainlink's feed directory (reference-data-directory feeds-mainnet.json). */
 export const DIRECTORY_FEEDS: Readonly<Record<string, MainnetFeed>> = {
   BTC: {
     pair: "BTC / USD",
@@ -126,13 +119,11 @@ export const DIRECTORY_FEEDS: Readonly<Record<string, MainnetFeed>> = {
   },
 }
 
-/** The recorded feed of a token on a mainnet: the fork tests' first, then Ethereum's directory feeds. */
 function recordedFeed(key: "ethereum" | "base", upper: string): MainnetFeed | undefined {
   const token = upper === "WETH" ? "ETH" : upper === "WBTC" ? "BTC" : upper
   return MAINNET_FEEDS[key][token] ?? (key === "ethereum" ? DIRECTORY_FEEDS[token] : undefined)
 }
 
-/** The mainnet a Sandbox market mirrors, from its chain label: Ethereum (also when none is given) or Base. */
 function mainnetOf(chain: string | null | undefined): { key: "ethereum" | "base"; chainId: number } | null {
   const label = chain?.trim().toLowerCase() ?? ""
   if (label === "" || label === "ethereum") return { key: "ethereum", chainId: 1 }
@@ -147,18 +138,12 @@ export function feedFor(symbol: string): OracleFeed {
     : { pair: `${symbol} / USD`, provider: "Chainlink", token: symbol }
 }
 
-/**
- * The feed a Sandbox market's token mirrors on its mainnet: the recorded Chainlink feed with its explorer link, or the
- * pair alone when the repo records none for the token on that chain.
- */
 export function mainnetFeedFor(symbol: string, chain?: string | null, priceUsd: number | null = null): OracleFeed {
   const upper = symbol.toUpperCase()
   // GHO: Aave's fixed GHO price source (contracts/script/deploy/local/FixedPriceSource.sol is its test-network stand-in).
   if (upper === "GHO") return { pair: "GHO / USD", provider: "Aave", token: symbol, source: "fixed", priceUsd: 1 }
   const mainnet = mainnetOf(chain)
   const feed = mainnet ? recordedFeed(mainnet.key, upper) : undefined
-  // No feed recorded for the token: the Sandbox prices it from its own market price, and says so in the cadence
-  // column ("Not on chain"); the provider is Avana (no "Sandbox" in the name).
   if (!mainnet || !feed) return { pair: `${symbol} / USD`, provider: "Avana", token: symbol, source: "sandbox", priceUsd }
   const plain: OracleFeed = { pair: feed.pair, provider: "Chainlink", token: symbol, source: "feed", priceUsd }
   const explorer = chainExplorerBase(mainnet.chainId, undefined)
@@ -187,17 +172,13 @@ export function sandboxOracleConfiguration({
 }: {
   slug: string
   symbol: string
-  /** LP collateral: the pair's other token. */
   pairSymbol?: string
-  /** The shown price: one token, or one LP vault token when `unitLabel` names it. */
   priceUsd: number
   /** What one unit of `priceUsd` is (an LP pair's vault token); defaults to `symbol`. */
   unitLabel?: string
   lp?: boolean
   nowSeconds: number
-  /** The market's chain label ("Ethereum", "Base"): the mainnet whose feeds it mirrors. */
   chain?: string | null
-  /** The Sandbox prices of the feeds' tokens (symbol, then pairSymbol): each feed row's latest price. */
   feedPrices?: readonly [number | null, number | null]
 }): OracleConfiguration {
   const seed = hash(`${slug}:${symbol}`)
@@ -211,8 +192,7 @@ export function sandboxOracleConfiguration({
     lp && pairSymbol
       ? [mainnetFeedFor(symbol, chain, feedPrices[0]), mainnetFeedFor(pairSymbol, chain, feedPrices[1])]
       : [mainnetFeedFor(symbol, chain, feedPrices[0])]
-  // A token on a fixed price source (GHO at $1) is priced at that source's answer, the price Aave uses: the page's
-  // $0.998825 is its market price beside it, not the oracle's ("Fixed 1:1" under a $0.998825 oracle price).
+  // A token on a fixed price source (GHO at $1) is priced at that source's answer, the price Aave uses: the page's $0.998825 is its market price beside it, not the oracle's ("Fixed 1:1" under a $0.998825 oracle price).
   const fixed = !lp && feeds[0]?.source === "fixed" && feeds[0].priceUsd != null ? feeds[0].priceUsd : null
   return {
     kind: lp ? "lp" : "asset",

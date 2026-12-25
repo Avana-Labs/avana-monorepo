@@ -20,11 +20,7 @@ export type IntentStatus = "pending" | "included" | "failed" | "indexed" | "conf
 /** A pending intent with no receipt this long after submission is dropped (replaced, or never broadcast). */
 export const DROP_AFTER_MS = 60 * 60 * 1000;
 
-/**
- * The hard cap on how long an intent stays open, so a stuck one (a chain without a finalized tag, a node that never
- * answers) stops being polled. At the tracker's 12 s interval that bounds one intent to about 1,800 checks, without a
- * write per check to count them. A mined intent is settled from its receipt: confirmed when it succeeded, failed when not.
- */
+/** The hard cap on how long an intent stays open, so a stuck one (a chain without a finalized tag, a node that never answers) stops being polled. */
 export const MAX_OPEN_MS = 6 * 60 * 60 * 1000;
 
 /** How long after its block is finalized the tracker waits for the export before calling an intent confirmed. */
@@ -35,7 +31,6 @@ export interface IntentState {
   readonly submittedAt: number;
   readonly blockNumber?: string;
   readonly blockHash?: string;
-  /** When the tracker first saw the intent's block at or below the finalized block. */
   readonly finalizedAt?: number;
 }
 
@@ -46,14 +41,12 @@ export interface Observation {
   readonly canonicalHash: string | null;
   /** Whether an imported (finalized) log carries the transaction hash. */
   readonly indexed: boolean;
-  /** The chain's finalized block number now. */
   readonly finalizedBlock: string | null;
   readonly now: number;
 }
 
 export const isFinal = (s: IntentStatus, finalizedAt?: number) => s === "indexed" || s === "confirmed" || s === "dropped" || (s === "failed" && finalizedAt !== undefined);
 
-/** The next state of an intent after one observation; returns the same object when nothing changed. */
 export function nextIntentState(i: IntentState, o: Observation): IntentState {
   if (isFinal(i.status, i.finalizedAt)) return i;
   // Only a successful transaction emits logs, so a finalized log with the hash settles the intent whatever the
@@ -68,7 +61,6 @@ export function nextIntentState(i: IntentState, o: Observation): IntentState {
     return { status: "dropped", submittedAt: i.submittedAt };
   }
   if (i.status === "included" || i.status === "failed") {
-    // A reorg removed the block: the transaction may be re-included elsewhere or dropped, so it waits again.
     if (i.blockHash && o.canonicalHash !== null && o.canonicalHash !== i.blockHash) return { status: "pending", submittedAt: i.submittedAt };
     if (o.receipt && o.receipt.blockHash !== i.blockHash) return { status: o.receipt.success ? "included" : "failed", submittedAt: i.submittedAt, blockNumber: o.receipt.blockNumber, blockHash: o.receipt.blockHash };
     const finalized = i.blockNumber !== undefined && o.finalizedBlock !== null && BigInt(i.blockNumber) <= BigInt(o.finalizedBlock);

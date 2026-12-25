@@ -18,24 +18,19 @@ type QuickStatLike = {
   label: string
   value: string
   tooltip?: string
-  /** 0..100: a small progress bar under the value. */
   progressPct?: number
-  /** The value is a copy key shown through t() (e.g. "No cap"). */
   translateValue?: boolean
-  /** A rate's green "+X%" under it: what the collateral risk premium adds, as the market's table row shows it. */
   riskPremiumLabel?: string
 }
 
 type Props = {
   detail: { hero?: unknown; quickStats: QuickStatLike[] }
-  /** Token represented by a price stat when the detail hero is a pair. */
   priceSymbol?: string
   /** Pair rate for pool details, expressed as the base token in quote-token units. */
   pricePair?: readonly [baseSymbol: string, quoteSymbol: string]
   product?: QuickStatsProduct
   className?: string
   hideRisk?: boolean
-  /** Desktop column count for the main market stats grid (default 3). */
   columns?: 3 | 4
 }
 
@@ -56,10 +51,6 @@ function splitQuickStats(stats: QuickStatLike[]) {
   return { market, risk }
 }
 
-/**
- * The desktop column count that leaves the fewest gaps in the last row (rows of 3, 3, 3 or 4, 4, 4):
- * 6 or 9 figures go in threes, 4 or 8 in fours, and a count neither divides takes whichever ends nearer full.
- */
 export function evenColumns(count: number, preferred: 3 | 4 = 3): 3 | 4 {
   const gaps = (columns: number) => (columns - (count % columns)) % columns
   if (gaps(3) === gaps(4)) return preferred
@@ -85,7 +76,6 @@ function StatsGrid({ stats, columns = 3 }: { stats: QuickStatLike[]; columns?: 3
         return (
           <article
             key={stat.id}
-            // A phone's two columns: an odd last figure takes the whole row, so no row ends on a gap.
             className={cn("min-w-0", stats.length % 2 === 1 && index === stats.length - 1 && "max-sm:col-span-2")}
           >
             <div className="flex items-center gap-1">
@@ -121,7 +111,6 @@ function StatsGrid({ stats, columns = 3 }: { stats: QuickStatLike[]; columns?: 3
   )
 }
 
-/** Flat stat grid without the Key Statistics risk-exposure split (e.g. Market Rates). */
 export function FlatStatsGrid({
   stats,
   className,
@@ -194,7 +183,6 @@ export function QuickStatsGrid(props: Props) {
   }, [pair, formatPrice, price, props.detail.quickStats])
   const detail = quickStats === props.detail.quickStats ? props.detail : { ...props.detail, quickStats }
 
-  // The shared reactive price source keeps detail-page stats aligned with market tables as oracle
-  // quotes arrive; all other preloaded stats remain untouched.
+  // The shared reactive price source keeps detail-page stats aligned with market tables as oracle quotes arrive; all other preloaded stats remain untouched.
   return <QuickStatsGridView {...props} detail={detail} />
 }

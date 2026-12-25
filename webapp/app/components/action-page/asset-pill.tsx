@@ -1,9 +1,7 @@
 import { ChevronDown } from "@/app/components/icons"
 import { cn } from "@/lib/utils"
 
-// One token/pool pill for every Trade tab (Swap, Borrow, Repay, Loop) and /swap.
-// Empty and clickable: brand fill with "Select token", like Uniswap's. Empty but
-// locked (pick a pool first): quiet grey. Picked: token icon + ticker on the raised surface.
+// One token/pool pill for every Trade tab (Swap, Borrow, Repay, Loop) and /swap. Empty but locked (pick a pool first): quiet grey.
 const PILL_BASE =
   "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full text-[15px] font-medium leading-5 transition-colors max-[360px]:self-end"
 

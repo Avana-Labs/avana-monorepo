@@ -15,7 +15,6 @@ import { tryNormalizeWallet, walletField } from "./wallet.ts";
 const lower = (x: unknown) => String(x).toLowerCase();
 const dec = (x: unknown) => (x === undefined || x === null ? "0" : String(x));
 
-/** Writes the Loop rows of one record; a record of another kind writes nothing. */
 export async function recordLoopLog(ctx: MutationCtx, dep: Doc<"deployments">, r: ExportRecord, at: number): Promise<void> {
   const chainId = dep.chainId;
   const a = r.args;
@@ -23,7 +22,6 @@ export async function recordLoopLog(ctx: MutationCtx, dep: Doc<"deployments">, r
   const stamp = { blockNumber: r.blockNumber, logIndex: r.logIndex, txHash: r.txHash, at };
   const integration = (dep.integrations ?? []).find((i) => i.lpVault === address || i.aaveAdapter === address);
 
-  /** Writes one position row with the position's wallet: this log's, else the pledging account's, else an earlier row's. */
   const position = async (lpVault: string, kind: Doc<"positionEvents">["kind"], extra: Partial<Omit<Doc<"positionEvents">, "_id" | "_creationTime">>) => {
     const positionKey = lower(a.positionKey);
     const earlier = await ctx.db
@@ -34,9 +32,7 @@ export async function recordLoopLog(ctx: MutationCtx, dep: Doc<"deployments">, r
     const rest = { ...extra };
     delete rest.wallet;
     await ctx.db.insert("positionEvents", { chainId, lpVault, positionKey, kind, ...rest, ...(wallet ? { wallet } : {}), ...stamp });
-    // Rows written before the wallet was known (the pledge and its `wallet` log can arrive in either order) take it now.
     if (wallet) for (const e of earlier) if (!e.wallet) await ctx.db.patch(e._id, { wallet });
-    // A pledge or a release moves the NFT between its markets' counts (lib/pledgeCounts.ts).
     if (kind === "pledged" || kind === "released") await refreshNftPledge(ctx, { chainId, lpVault, positionKey });
   };
 
@@ -118,10 +114,8 @@ const MAX_UINT = ((1n << 256n) - 1n).toString(10);
 const DYNAMIC_FEE_FLAG = 0x800000;
 const ZERO_ADDRESS = `0x${"0".repeat(40)}`;
 const totalsOf = (a: Readonly<Record<string, unknown>>) => (a.totals ?? {}) as Readonly<Record<string, unknown>>;
-/** Aave reports `2^256 − 1` for an account without debt. */
 const healthFactor = (t: Readonly<Record<string, unknown>>) => (dec(t.healthFactor) === MAX_UINT || dec(t.finalDebt) === "0" ? null : dec(t.healthFactor));
 
-/** The event's wallet and debt reserve (both events carry them), each left out when the record lacks it. */
 export const walletAndReserve = (a: Readonly<Record<string, unknown>>): { wallet?: string; reserveId?: string } => ({
   ...walletField(a.wallet),
   ...(a.reserveId === undefined || a.reserveId === null ? {} : { reserveId: dec(a.reserveId) }),
@@ -190,16 +184,12 @@ export const LOOP_POOL_KINDS: Readonly<Record<string, (a: Readonly<Record<string
     if (hook === ZERO_ADDRESS || Number(dec(a.fee)) !== DYNAMIC_FEE_FLAG) return null;
     return { hook, lpVault: emitter, feeType: last?.feeType ?? null, feeConfig: last?.feeConfig ?? null };
   },
-  // Uniswap's own `FeeConfigUpdated`, one indexer source per mode (VolatilePair's per-block `FeeStateUpdated` is not a
-  // configuration and writes no pool row).
   "LoopHookStable.FeeConfigUpdated": feeConfigSet("stable"),
   "LoopHookVolatile.FeeConfigUpdated": feeConfigSet("volatile"),
 };
 
-/** The execution kind named by an unwind's `closed` flag. */
 export const executionKind = (close: boolean): LoopExecutionKind => (close ? "close" : "deleverage");
 
-/** Deletes the Loop rows above `throughBlock` of one chain (ingest/apply.ts `rewind`). */
 export async function rewindLoopRows(ctx: MutationCtx, chainId: number, throughBlock: string): Promise<void> {
   const later = (b: string) => BigInt(b) > BigInt(throughBlock);
   const nfts = new Map<string, { chainId: number; lpVault: string; positionKey: string }>();
@@ -212,6 +202,5 @@ export async function rewindLoopRows(ctx: MutationCtx, chainId: number, throughB
     const rows = await ctx.db.query(table).withIndex("by_chain_block", (q) => q.eq("chainId", chainId)).collect();
     for (const row of rows) if (later(row.blockNumber)) await ctx.db.delete(row._id);
   }
-  // The NFTs whose logs went: counted again from the logs left.
   for (const nft of nfts.values()) await refreshNftPledge(ctx, nft);
 }

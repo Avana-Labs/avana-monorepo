@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-/**
- * Ask AI's context: 50,000 tokens a turn, the figure the input's meter counts against. The
- * question being answered always goes in whole; earlier messages (the chat's recent ones, then those found in other
- * chats) are dropped oldest first until the turn fits. The instructions, tool list and answer take a fixed share.
- */
 import type { ModelMessage } from "ai"
 
 import { ASK_AI_CONFIG } from "./config"
@@ -15,7 +10,6 @@ export const ASK_AI_CONTEXT_RESERVED_TOKENS = 15_000
 /** What an attached image or file part counts for (its bytes are not text the model reads one by one). */
 const FILE_PART_TOKENS = 1_000
 
-/** A rough token count: ~4 characters a token for text, a flat share for an image or file. */
 export function estimateMessageTokens(message: ModelMessage): number {
   const content = message.content
   if (typeof content === "string") return Math.ceil(content.length / 4)
@@ -43,7 +37,6 @@ export function fitAskAIContext(
 ): ModelMessage[] {
   const kept = [...args.inputMessages, ...args.inputPrompt, ...args.existingResponses]
   let room = budget - total(kept)
-  // Newest first: the recent messages nearest the question are worth most, then the other chats' matches.
   const recent: ModelMessage[] = []
   for (let index = args.recent.length - 1; index >= 0; index--) {
     const cost = estimateMessageTokens(args.recent[index]!)

@@ -2,10 +2,6 @@ import type { ReactNode } from "react"
 import { PhoneFigureCell } from "@/app/components/market-table-primitives"
 import type { WindowTier } from "@/app/lib/ui/use-window-tier"
 
-/**
- * `PhoneFigureCell` for a row that knows its window's width tier (`useWindowTier`): it draws the one figure that
- * window shows, the phone's or the table's own, instead of both with CSS hiding one. Both while the tier is null.
- */
 export function WindowFigureCell({
   tier,
   phone,

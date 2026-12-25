@@ -1,12 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// One-off backfills of the stored totals the detail pages read instead of every row, for rows written before the
-// import kept them. Each page recomputes its rows' totals from their source rows, so a rerun, or a page that overlaps
-// the import, changes nothing. Pass `chain: true` to schedule the next page until the table is done:
-//   npx convex run migrations/scaleTotals:reserveHolders '{"chain":true}'   holders and share totals (holders.top)
-//   npx convex run migrations/scaleTotals:nftPledges '{"chain":true}'       pledged NFTs per market (pool bands)
-//   npx convex run migrations/scaleTotals:riskTotals                        at-risk sums per market (risk score, liquidation card)
-// The hourly risk job also starts the at-risk rebuild of any market without sums.
+// Pass `chain: true` to schedule the next page until the table is done: npx convex run migrations/scaleTotals:reserveHolders '{"chain":true}'   holders and share totals (holders.top) npx convex run migrations/scaleTotals:nftPledges '{"chain":true}'       pledged NFTs per market (pool bands) npx convex run migrations/scaleTotals:riskTotals                        at-risk sums per market (risk score, liquidation card) The hourly risk job also starts the at-risk rebuild of any market without sums.
 
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
@@ -20,7 +14,6 @@ const MAX_PAGE = 500;
 const pageSize = (n: number | undefined) => Math.min(MAX_PAGE, Math.max(1, Math.floor(n ?? DEFAULT_PAGE)));
 const pageArgs = { cursor: v.optional(v.union(v.string(), v.null())), numItems: v.optional(v.number()), chain: v.optional(v.boolean()) };
 
-/** `reserveHolders` and `shareTotals` from the share balances of one page. */
 export const reserveHolders = internalMutation({
   args: pageArgs,
   handler: async (ctx, { cursor, numItems, chain }) => {
@@ -54,7 +47,6 @@ export const nftPledges = internalMutation({
   },
 });
 
-/** Starts the at-risk rebuild of every market whose sums are missing or out of date. */
 export const riskTotals = internalMutation({
   args: {},
   handler: async (ctx) => {

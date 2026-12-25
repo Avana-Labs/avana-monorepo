@@ -16,10 +16,7 @@ export type TransactionMetricsSnapshot = {
   totalBorrowedUsd6: bigint
   currentLtvWad: bigint
   healthFactorWad: bigint | null
-  /**
-   * The account's liquidation value (USD, 6 decimals): collateral × the Spoke's collateral factor for this account, the
-   * health factor's numerator. Set by the chain preview from the Spoke's own account data; absent elsewhere.
-   */
+  /** The account's liquidation value (USD, 6 decimals): collateral × the Spoke's collateral factor for this account, the health factor's numerator. */
   liquidationValueUsd6?: bigint
 }
 
@@ -30,9 +27,7 @@ export type TransactionIntent = {
   marketId?: string
   assetId?: string
   positionId?: string
-  /** A pledge's LP NFT (bytes32 position key), when one covers the amount: what the preview and the send both use. */
   positionKey?: `0x${string}`
-  /** A borrow whose batch first pledges this wallet LP NFT (Home Borrow with an unpledged LP): one confirmation. */
   pledgePositionKey?: `0x${string}`
   debtPositionId?: string
   amountUsd6: bigint
@@ -49,9 +44,7 @@ export type TransactionPreview = {
   riskLabel: TransactionRiskLabel
   before: TransactionMetricsSnapshot
   after: TransactionMetricsSnapshot
-  /** The wallet prompts sending it asks for, in order (`planBorrowWalletSteps`); absent when not predicted. */
   walletSteps?: WalletStep[]
-  /** The fees the batch pays, in the tokens it pays them in, and the tokens a part Remove returns. Chain only. */
   fees?: TokenFigure[]
   receives?: TokenFigure[]
 }

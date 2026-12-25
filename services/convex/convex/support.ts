@@ -1,21 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-/**
- * Support Center persistence. Every request sent from the Support Center form is written here so the team has a
- * durable, queryable record. Anyone can write in, in every network mode, because a visitor who cannot sign in (no
- * wallet yet, or trying the Sandbox) is often the one who needs help:
- *  - a signed-in sender is recorded under the wallet taken from ctx.auth, never from the client, so it cannot be
- *    spoofed;
- *  - a sender without a wallet (signed out, the Sandbox, an Ask AI guest) is recorded without one.
- * Hourly caps bound storage abuse: one per wallet and one shared by all wallets, one per visitor without a wallet and
- * one shared by all of those visitors, each counted by the rate limiter, so a refused call reads no stored request. A mutation cannot see who calls it, so the app's /api/support route names the visitor: it sends the caller's
- * IP with the server-only secret, and only a salted hash of it is stored. A call made without the route shares a cap of
- * its own, so it can never use up the visitors' one. Inputs are validated and clamped server-side; client-supplied
- * lengths are never trusted.
- *
- * Each stored request schedules one email to the team (`notifySupportRequest`, lib/supportEmail.ts), only when the
- * deployment has RESEND_API_KEY and SUPPORT_NOTIFY_EMAIL set: without them the request is stored and no action runs.
- */
+/** Anyone can write in, in every network mode, because a visitor who cannot sign in (no wallet yet, or trying the Sandbox) is often the one who needs help: - a signed-in sender is recorded under the wallet taken from ctx.auth, never from the client, so it cannot be spoofed; - a sender without a wallet (signed out, the Sandbox, an Ask AI guest) is recorded without one. */
 
 import { codedError } from "./codedError"
 import { RateLimiter } from "@convex-dev/rate-limiter"
@@ -89,12 +74,9 @@ export const submitSupportRequest = mutation({
     visitor: v.optional(v.object({ ip: v.string(), secret: v.string() })),
   },
   handler: async (ctx, args) => {
-    // Resolved first: a wallet session that has ended fails with SESSION_ENDED instead of quietly sending without
-    // its wallet, so the client can decide what to do.
     const session = await getSessionWallet(ctx)
     const wallet = session ? normalizeWallet(session) : undefined
 
-    // Coded errors: Convex replaces a plain Error's message with "Server Error" in production.
     const message = args.message.trim()
     if (message.length < MESSAGE_MIN) {
       throw codedError(`INVALID_SUPPORT_REQUEST: describe the issue in at least ${MESSAGE_MIN} characters.`)
@@ -111,7 +93,6 @@ export const submitSupportRequest = mutation({
     if (wallet) {
       if (!(await under(ctx, "supportWallet", wallet))) throw refused(MAX_REQUESTS_PER_HOUR)
       crowded = !(await under(ctx, "supportSignedIn"))
-      // A script's wallets can fill the shared cap, so a wallet's first request of the hour is still kept.
       const earlier =
         crowded &&
         (await ctx.db
@@ -137,8 +118,7 @@ export const submitSupportRequest = mutation({
     }
     const id = await ctx.db.insert("supportRequests", { ...fields, ...(visitorHash ? { visitorHash } : {}), status: "new" })
 
-    // One action per request, and none at all when email is not set up. It runs after this mutation commits, so a
-    // failed send never loses the stored request.
+    // One action per request, and none at all when email is not set up. It runs after this mutation commits, so a failed send never loses the stored request.
     const mailed = !crowded || (await under(ctx, "supportCrowdedEmail"))
     if (!mailed) {
       console.warn("[support] request stored; no email: the hour's shared cap is full")
@@ -171,11 +151,7 @@ export const notifySupportRequest = internalAction({
   },
 })
 
-/**
- * Most-recent support requests (newest first). For an internal triage view only —
- * these rows contain other users' PII (wallet, email, message), so this is an
- * `internalQuery` and is never exposed on the public `api`.
- */
+/** Most-recent support requests (newest first). For an internal triage view only — these rows contain other users' PII (wallet, email, message), so this is an `internalQuery` and is never exposed on the public `api`. */
 export const listRecentSupportRequests = internalQuery({
   args: { limit: v.optional(v.number()) },
   handler: async (ctx, { limit }) => {

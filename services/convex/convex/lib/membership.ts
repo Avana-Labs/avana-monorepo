@@ -8,7 +8,6 @@ import type { MutationCtx } from "../_generated/server";
 
 export type MembershipSource = "onchain" | "intent" | "profile";
 
-/** Keeps the earliest first-seen time of `wallet`; later or equal times change nothing. */
 export async function noteFirstSeen(ctx: Pick<MutationCtx, "db">, wallet: string, at: number, source: MembershipSource): Promise<void> {
   if (!Number.isFinite(at) || at <= 0) return;
   const w = wallet.toLowerCase();

@@ -14,7 +14,6 @@ import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import type { WalletRewards } from "./use-wallet-rewards"
 
 export function useHistoryBackfill(walletId: string | null | undefined, rewards: WalletRewards | undefined): void {
-  // `hasConvexClient` is a build-time constant, so every render takes the same branch.
   if (!hasConvexClient) return
   useLiveHistoryBackfill(walletId, rewards)
 }

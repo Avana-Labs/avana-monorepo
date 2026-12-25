@@ -14,8 +14,7 @@ import { pathToFileURL } from "node:url"
 import vm from "node:vm"
 import { gzipSync } from "node:zlib"
 
-// 315 KiB: home measured 311 KiB on CI on 3 Dec 2026, after Sandbox mode, the network switcher, the settings menu and
-// notifications joined the root layout (it was 250 KiB before them). Bringing home back toward 250 KiB is open work.
+// Bringing home back toward 250 KiB is open work.
 const DEFAULT_MAX_GZIP_BYTES = 315 * 1024
 const FORBIDDEN_GROUPS = {
   convex: ["ConvexReactClient", "BaseConvexClient"],
@@ -24,7 +23,6 @@ const FORBIDDEN_GROUPS = {
   viem: ["viem/_esm", "viem/actions"],
 }
 
-/** Runs the manifest script the way Next's `evalManifest` does, so a change in how Next writes it cannot break the parse. */
 export function parseClientReferenceManifest(source) {
   const manifestGlobal = {}
   vm.compileFunction(source, ["globalThis", "process"])(manifestGlobal, { env: {} })
@@ -96,7 +94,6 @@ export function runBundleBudget({
   distDir = resolveDistDir(),
   maxGzipBytes = Number(process.env.HOME_BUNDLE_MAX_GZIP_BYTES ?? DEFAULT_MAX_GZIP_BYTES),
   // Default ON so CI fails when Convex/wallet SDKs leak into the guest `/` entry.
-  // Set HOME_BUNDLE_ENFORCE_FORBIDDEN=0 only while diagnosing a known leak.
   enforceForbidden = process.env.HOME_BUNDLE_ENFORCE_FORBIDDEN !== "0",
 } = {}) {
   const clientManifestPath = path.join(distDir, "server/app/page_client-reference-manifest.js")

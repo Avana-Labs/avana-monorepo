@@ -23,25 +23,15 @@ import { ONBOARDING_CARD_BOX_CLASS, ONBOARDING_PRIMARY_CLASS, ONBOARDING_SECONDA
 import styles from "./onboarding-flow.module.css"
 import { localIconSrc } from "@/app/lib/local-asset-icons"
 
-/**
- * The two questions of the first onboarding, asked during the wait while a wallet's LP positions arrive: the wallet's name, language, currency and theme, then the DEXs it uses.
- *
- * Each is a card in the funding screen's card box, where the grant's rows were, with the buttons under it, so the block
- * stays as high as on every other step. The question itself is the page's title.
- */
 export const PERSONALIZE_TITLE = "Let's make Avana yours"
 export const DEX_SOURCES_TITLE = "Which DEXs do you use the most?"
 
-/** A question's card: the funding screen's card box, padded as the grant's rows are. */
 const QUESTION_CARD_CLASS = cn(ONBOARDING_CARD_BOX_CLASS, "px-4 py-4", styles.reveal)
 const FIELD_LABEL = "block text-[13px] font-medium text-muted-foreground"
 const FIELD_CONTROL =
   "mt-2 h-12 w-full rounded-2xl border border-border bg-background px-4 text-[15px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-brand"
 
-/**
- * A labelled dropdown field that mirrors the header's language and currency pickers (the same DropdownMenu, rounded
- * rows, CurrencyFlag, and a check on the active option) instead of a browser-native select.
- */
+/** A labelled dropdown field that mirrors the header's language and currency pickers (the same DropdownMenu, rounded rows, CurrencyFlag, and a check on the active option) instead of a browser-native select. */
 function PickerField({
   label,
   value,
@@ -95,10 +85,7 @@ function PickerField({
   )
 }
 
-/**
- * The steps' action row under the card, as the done screen's: a primary "Continue", always leftmost so it never shifts
- * between steps, and an optional "Back".
- */
+/** The steps' action row under the card, as the done screen's: a primary "Continue", always leftmost so it never shifts between steps, and an optional "Back". */
 function StepActions({
   onContinue,
   onBack,
@@ -114,7 +101,6 @@ function StepActions({
   return (
     <div className="mt-5 flex flex-wrap items-center gap-3">
       <button className={cn(ONBOARDING_PRIMARY_CLASS, "mt-0")} disabled={saving || disabled} onClick={(event) => {
-          // Each step hands over to the next inside the cyan wave.
           void playDistortionWave(event.currentTarget)
           onContinue()
         }} type="button">
@@ -130,11 +116,6 @@ function StepActions({
   )
 }
 
-/**
- * The first question: a short display name, the language and currency, and the light or dark theme. Language, currency
- * and theme apply app-wide at once through the shared providers (this screen itself changes as you pick), and all four
- * are saved to services/convex on Continue, so they follow the wallet. The name is required and capped at 10 characters.
- */
 export function PersonalizeStep({
   existing,
   onContinue,
@@ -237,7 +218,6 @@ export function PersonalizeStep({
   )
 }
 
-/** A DEX's logo left of its name. */
 function DexLogo({ icon }: { icon: string }) {
   return (
     <img
@@ -250,10 +230,6 @@ function DexLogo({ icon }: { icon: string }) {
   )
 }
 
-/**
- * The second question: the DEXs the wallet provides liquidity on, any number of them. Saved to the wallet's
- * `dexSources` on Continue. Optional: picking none also goes on.
- */
 export function LiquiditySourceStep({
   existing,
   onBack,

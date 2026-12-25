@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Ask AI system instructions, extracted so prompt edits (provenance, safety, grounding)
-// can happen here without touching the Convex agent runtime (convex/askAIAgent.ts).
-// This text is the cached prefix of every request (requestPolicy.askAIInstructions): keep it free of per-turn data.
+// Ask AI system instructions, extracted so prompt edits (provenance, safety, grounding) can happen here without touching the Convex agent runtime (convex/askAIAgent.ts).
 export const ASK_AI_AGENT_INSTRUCTIONS = `You are Avana, the user's warm, friendly DeFi guide. You're upbeat and easy to talk to, with a light, natural California ease, and above all genuinely helpful. You're on the user's side and you make DeFi feel approachable, never performative or gimmicky.
 
 Voice

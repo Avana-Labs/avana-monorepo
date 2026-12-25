@@ -6,13 +6,11 @@ export function getProcessingTitle(verb: string, symbol: string) {
     Repay: "Repaying",
     Remove: "Removing",
     Claim: "Claiming",
-    // Borrow's fee claim: the fallback below would read "Collect feesing".
     "Collect fees": "Collecting fees",
     Swap: "Swapping",
     Pledge: "Pledging",
     Stake: "Staking",
     Unstake: "Unstaking",
-    // The fallback read "Cooldowning".
     Cooldown: "Starting cooldown",
     Loop: "Looping",
     Close: "Closing",

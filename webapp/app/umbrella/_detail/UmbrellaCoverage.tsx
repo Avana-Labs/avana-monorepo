@@ -16,10 +16,8 @@ function usd(entry: UmbrellaEntry, value: bigint) {
   return (assetAmount(value, entry.market!.decimals) * Number(entry.market!.priceUsd8)) / 1e8
 }
 
-/** A figure on Portfolio 2's stat row (U1): 20px, smaller where its box is, so Net Value stays the one large. */
 const STAT_FIGURE_CLASS = cn(STAT_VALUE_CLASS, "text-[20px]")
 
-/** The sandbox coverage overview, showing live stake and recorded deficits. */
 export function UmbrellaOverview() {
   const { t } = useTranslation()
   const { entries } = useUmbrella()
@@ -130,7 +128,6 @@ export function UmbrellaRiskMetrics({ entry }: { entry: UmbrellaEntry }) {
   )
 }
 
-/** The sandbox reserve detail grid with metrics supported by the pinned V4 implementation. */
 export function UmbrellaSurfaceDetails({
   selectedId,
   onSelect,

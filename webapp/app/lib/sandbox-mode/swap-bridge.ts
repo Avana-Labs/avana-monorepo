@@ -1,32 +1,16 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { SWAP_CHAIN_ID as SANDBOX_SWAP_CHAIN_ID } from "@sandbox/app/lib/swap-system/catalog"
 
-/** The provider a Sandbox quote names: the Sandbox fills every swap itself. */
 export const SANDBOX_PROVIDER_NAME = "Sandbox"
 
-/** The Sandbox swap session's calls the app's swap forms use. */
 type SandboxSwapCalls = {
   getQuote(request: any): Promise<any>
   getIndicativeQuote(request: any): Promise<any>
   executeSwap(quote: any, options?: any): Promise<any>
 }
 
-/**
- * The Sandbox swap session in the app's terms, for the app's swap forms (/swap, the home card and every Swap tab).
- *
- * - Chain: the Sandbox's swap engine trades on its own chain (its catalog's id), while the app's forms ask on this
- *   network's Ethereum id (31337 or 11155111 on a local or test stack). Asked on the app's id, the engine found no pair
- *   and every quote came back unsupported, so a Swap tab's "Try again" never resolved. Requests go to the Sandbox on
- *   its chain, and quotes come back on the app's.
- * - Fee: the Sandbox quotes its fee in the output token; the app's Swap screen reads it in the input token. Quotes are
- *   handed over in the app's terms and handed back unchanged to execute.
- * - Provider: a Sandbox quote names "Sandbox", since nothing is sent to CoW or Uniswap.
- */
-/**
- * The app swap session's flags the Sandbox session lacks: the Sandbox fills every swap itself, on every network, and its
- * balances count as read once the wallet is hydrated. Without `balancesLoaded` the form never named a balance problem,
- * and 100 ETH over a 3.64 ETH wallet read "Review" with its fee.
- */
+/** Asked on the app's id, the engine found no pair and every quote came back unsupported, so a Swap tab's "Try again" never resolved. */
+/** The app swap session's flags the Sandbox session lacks: the Sandbox fills every swap itself, on every network, and its balances count as read once the wallet is hydrated. */
 export function sandboxSwapFlags(session: { isHydrated?: boolean }): { swapsAvailable: true; balancesLoaded: boolean } {
   return { swapsAvailable: true, balancesLoaded: Boolean(session.isHydrated) }
 }

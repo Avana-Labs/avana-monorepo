@@ -8,16 +8,7 @@ import { bidiFigure } from "@/app/lib/currency/locale-digits"
 const localeFixed = (value: number, dp: number) =>
   formatNumber(value, { minimumFractionDigits: dp, maximumFractionDigits: dp, useGrouping: true })
 
-/**
- * Shared percent/APY formatting so every surface uses one decimal convention.
- *
- * Values are already expressed as percentages (e.g. `5.3` → `"5.30%"`), not
- * ratios. Asset APY/APR values render at 2 decimals everywhere; callers that
- * need a different precision (utilization, coarse hero deltas) pass `dp`.
- *
- * Pure — no React, no server-only imports — so it is safe on both client and
- * server. Prefer this over inline `.toFixed()` for any user-facing percent.
- */
+/** Shared percent/APY formatting so every surface uses one decimal convention. */
 export function formatPercent(value: number, opts: { dp?: number; sign?: boolean } = {}): string {
   const { dp = 2, sign = false } = opts
   if (!Number.isFinite(value)) return "—"
@@ -44,25 +35,15 @@ export function formatApy(value: number): string {
   return formatPercent(value, { dp: 2 })
 }
 
-/** Canonical exact USD display (currency-aware). */
 export const formatUsd = formatUsdExact
 
 export { formatCompactUsd, formatUsdExact }
 
-/** A server-built label in the viewer's digits (currency/format.ts). */
 export { localizeFigureLabel }
 
 const TOKEN_AMOUNT_MIN = 0.000001
 
-/**
- * Canonical token-amount display (balances, "Available", "Outstanding debt", position amounts), in the viewer's digits:
- * - two decimals, rounded ("18,464.53", "12.35", "0.12"; it showed "0.1182 WBTC" and "11,714.1 USDC")
- * - under half a hundredth: 4 significant digits, capped at 6 decimals ("0.004932"), so dust still shows
- * - a positive amount below 0.000001: "<0.000001"
- * - `compact`: 1,000 and above shortens to K/M/B with 2 decimals ("18.46K"), for tight layouts.
- * The amount card reads a balance line back in the same digits (parseBalanceNumber). `display` is kept for callers:
- * every figure follows the locale now. The symbol is appended when given.
- */
+/** Canonical token-amount display (balances, "Available", "Outstanding debt", position amounts), in the viewer's digits: - two decimals, rounded ("18,464.53", "12.35", "0.12"; it showed "0.1182 WBTC" and "11,714.1 USDC") - under half a hundredth: 4 significant digits, capped at 6 decimals ("0.004932"), so dust still shows - a positive amount below 0.000001: "<0.000001" - `compact`: 1,000 and above shortens to K/M/B with 2 decimals ("18.46K"), for tight layouts. */
 export function formatTokenAmount(
   value: number,
   symbol?: string,
@@ -81,11 +62,7 @@ export function formatTokenAmount(
   return withSymbol(`${sign}${formatNumber(significant, { minimumFractionDigits: 0, maximumFractionDigits: 6 })}`)
 }
 
-/**
- * A quoted amount: what a trade buys, its minimum and its rate. Under one token it keeps 4 significant digits, as the
- * two fee figures do: "0.01 WETH" for $15 was off by a third, and "0.0067 WETH" is what the wallet receives. One token
- * and above reads as every balance.
- */
+/** A quoted amount: what a trade buys, its minimum and its rate. */
 export function formatQuoteAmount(value: number): string {
   const abs = Math.abs(value)
   if (!(abs >= 0.005 && abs < 1)) return formatTokenAmount(value)
@@ -97,14 +74,7 @@ export function formatQuoteAmount(value: number): string {
 const dateFormatters = new Map<string, Intl.DateTimeFormat>()
 const MAX_DATE_FORMATTERS = 64
 
-/**
- * A date or a time in the app's language ("Dec 2026" in English, "déc. 2026" in French): one cached
- * Intl.DateTimeFormat per locale and options, the dates' counterpart of formatNumber. The app's language, not the
- * browser's: a French page on an English browser still reads "déc.".
- *
- * A time that is no date (a missing field read as NaN) reads "—": Intl throws on one, and a page must not go down
- * for one unreadable date.
- */
+/** A time that is no date (a missing field read as NaN) reads "—": Intl throws on one, and a page must not go down for one unreadable date. */
 export function formatDate(value: number | Date, options: Intl.DateTimeFormatOptions): string {
   if (!Number.isFinite(value instanceof Date ? value.getTime() : value)) return "—"
   const locale = getActiveLocale()
@@ -121,10 +91,6 @@ export function formatDate(value: number | Date, options: Intl.DateTimeFormatOpt
   return formatter.format(value)
 }
 
-/**
- * A calendar date as the app shows it: the medium date style in the viewer's locale ("Dec 16, 2026"), the date part of
- * a receipt's "Transaction date" and the Rewards page's dates.
- */
 export function formatDisplayDate(ms: number): string {
   return formatDate(ms, { dateStyle: "medium" })
 }
@@ -134,7 +100,6 @@ export function formatBpsValue(value: number): string {
   return formatNumber(Number.isFinite(value) ? value : 0, { maximumFractionDigits: 2 })
 }
 
-/** Reward points: whole points with the viewer's thousands separators ("1,000"; German "1.000"). */
 export function formatPointsValue(value: number): string {
   return formatNumber(Number.isFinite(value) ? Math.round(value) : 0, { maximumFractionDigits: 0 })
 }

@@ -70,19 +70,9 @@ import {
 const RETURN_HREF = "/portfolio?tab=wallet"
 const MASK = "••••"
 const DASH = "—"
-/** The value over its P/L at the shared table size: 15px over 13px. */
 const WALLET_VALUE_CLASS = "text-[15px] md:text-[15px]"
-/**
- * The P/L under the value at every width, phones included: one line, cut with an ellipsis rather than
- * wrapped. A phone's balance is a pick away in the header's menu.
- */
 const WALLET_PNL_CLASS = "mt-0 max-w-full truncate text-[13px]"
 
-/**
- * The token table's value columns, which its loading frame draws too. A phone shows the value first, its header's
- * menu switching to the balance; Balance joins it from sm. From sm to xl the # and below xl the Swap column give
- * way, and the row's tap opens its Swap (or Unstake).
- */
 function tokenColumns(t: (key: string) => string): AccountTableColumn[] {
   return [
     {
@@ -102,10 +92,6 @@ function tokenColumns(t: (key: string) => string): AccountTableColumn[] {
   ]
 }
 
-/**
- * Portfolio 2's Wallet tab: four stats, the wallet's tokens, then its unpledged LPs. It reads the same balances, P/L
- * basis and membership as the current Portfolio's Wallet tab; `balances`, when given, replaces the live read.
- */
 export function WalletTab({
   walletId,
   balances,
@@ -129,9 +115,6 @@ export function WalletTab({
   const liveBalances = useConvexProductWalletBalances(live)
   const effectiveBalances = balances ?? liveBalances ?? undefined
   const claimBasis = useConvexClaimBasis(live)
-  // Sandbox: the engine records each token's value when it enters the wallet, so the P/L has a real basis there. A
-  // chain has no per-wallet basis yet (`useConvexClaimBasis`), so its P/L stays a dash rather than an invented figure.
-  // A recorded price far from the token's live one is a recording error and is left out of the basis.
   const sandbox = isSandboxPage()
   const priceFor = useCanonicalPriceFor()
   const recordedBasis = useMemo(
@@ -143,21 +126,16 @@ export function WalletTab({
   const rows = selectDashboardWalletValueRows(
     buildDashboardWalletBalanceRows({ walletId, balances: effectiveBalances, priceFor }),
   )
-  // Umbrella stake tokens are not listed here: the Umbrella page shows and unstakes them. A stake token
-  // the wallet read lists like any other token is left out too.
   const stakes = useUmbrellaStakes()
   const stakeIds = new Set(
     stakes.rows.map((stake) => umbrellaStakeWalletRow({ ...stake, id: sandbox ? stake.id : `umbrella-stake:${stake.id}` }).assetId),
   )
   const tokens = rows.filter((row) => !row.isLpToken && !isStakeRow(row) && !stakeIds.has(row.assetId.toLowerCase()))
-  // Pledged LPs are left out by `selectDashboardWalletValueRows`: they are on the Borrow tab.
   const pools = rows.filter((row) => row.isLpToken)
   const bands = useBandMarkets(pools.length > 0)
   const onboarding = useConvexWalletOnboardingSummary(live)
   const undeployed = useNetworkModeUndeployed()
   if (walletId && (pending || effectiveBalances === undefined) && !undeployed) {
-    // The placeholder draws the stats the loaded tab will: no P/L slot where the wallet has no cost basis (a chain
-    // wallet with no recorded claim basis), so the row does not lose a figure when the balances land.
     const expectsPnl = sandbox || (claimBasis != null && Object.keys(claimBasis).length > 0)
     return (
       <ListTabLoading
@@ -170,7 +148,6 @@ export function WalletTab({
   }
 
   const m = (value: string) => (showDollarAmounts ? value : MASK)
-  // A click's first frame draws the rows the window shows; the rest follow right after it, their room held.
   const firstScreen = walletRowsOnFirstScreen(tokens.length, pageOpening || typeof window === "undefined" ? 0 : window.scrollY)
   const figures = walletTabFigures(tokens, pools)
   const walletPnl = sumWalletPnl(rows, basisFor)
@@ -235,15 +212,10 @@ export function WalletTab({
   )
 }
 
-/** An Umbrella stake token: it cannot be swapped, only unstaked on Umbrella. */
 function isStakeRow(row: DashboardWalletBalanceRow) {
   return row.sourceLabel === "Umbrella"
 }
 
-/**
- * A token row's action: Swap with the token chosen, or, for a stake token, which cannot be swapped, the Umbrella page's
- * Unstake tab.
- */
 function tokenRowAction(row: DashboardWalletBalanceRow, t: (key: string) => string) {
   const stake = isStakeRow(row)
   return {
@@ -253,23 +225,16 @@ function tokenRowAction(row: DashboardWalletBalanceRow, t: (key: string) => stri
   }
 }
 
-/** The ticker a token row leads with. An Umbrella stake row carries its staked asset's symbol for the icon. */
 function rowTicker(row: DashboardWalletBalanceRow) {
   const ticker = formatTokenDisplaySymbol(row.symbol)
   return row.sourceLabel === "Umbrella" ? `stk${ticker}` : ticker
 }
 
-/**
- * The name a token row leads with: the catalog's (Aave's) name, the one Earn shows, so a wallet row never reads
- * "stETH / stETH". An Umbrella stake row keeps its own ("Staked GHO"): its symbol is the staked asset's, for the icon.
- */
+/** The name a token row leads with: the catalog's (Aave's) name, the one Earn shows, so a wallet row never reads "stETH / stETH". */
 function rowName(row: DashboardWalletBalanceRow) {
   return row.sourceLabel === "Umbrella" ? row.name : marketTokenName(row.symbol, row.name)
 }
 
-/**
- * The wallet's tokens in the Portfolio's one table (P32): #, name over ticker, balance, value over P/L, then Swap.
- */
 function TokensTable({
   rows,
   basisFor,
@@ -277,7 +242,6 @@ function TokensTable({
 }: {
   rows: readonly DashboardWalletBalanceRow[]
   basisFor: (assetId: string) => number | undefined
-  /** The rows a click's first frame draws: those the window shows. */
   firstRows: number
 }) {
   const { t } = useTranslation()
@@ -292,7 +256,6 @@ function TokensTable({
         <TokenRow key={row.id} row={row} index={index} unitBasis={basisFor(row.assetId)} />
       ))}
       {drawn < rows.length ? (
-        // The room of the rows that follow the first frame, so the page is its full length from the start.
         <tr aria-hidden data-testid="portfolio2-rows-to-come">
           <td colSpan={5} className="p-0" style={{ height: (rows.length - drawn) * LIST_ROW_PX }} />
         </tr>
@@ -301,7 +264,6 @@ function TokensTable({
   )
 }
 
-/** One token, drawn again only when what it shows changed. */
 const TokenRow = memo(function TokenRow({
   row,
   index,
@@ -326,8 +288,7 @@ const TokenRow = memo(function TokenRow({
       href={action.href}
       linkLabel={`${action.label} ${rowTicker(row)}`}
       icon={<TokenIcon symbol={row.symbol} size="md" />}
-      // The name big, the ticker small, as on Earn (name over ticker); the ticker turns to the unit price while
-      // the row is hovered.
+      // The name big, the ticker small, as on Earn (name over ticker); the ticker turns to the unit price while the row is hovered.
       title={<span title={name}>{name}</span>}
       subtitle={unitPrice ? <HoverFlip front={ticker} back={unitPrice} touch={ticker} /> : ticker}
       cells={[

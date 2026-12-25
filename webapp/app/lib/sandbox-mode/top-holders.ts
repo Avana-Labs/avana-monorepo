@@ -1,11 +1,5 @@
 import type { TopHolder } from "@/app/components/detail-page/top-holders"
 
-/**
- * Sandbox: a market's simulated top holders. Deterministic per slug, with a long-tailed share
- * distribution (a few whales, then a tail) that sums to the market's total, and recent activity
- * times spread over the last months.
- */
-
 function hash(text: string): number {
   let h = 2166136261
   for (let i = 0; i < text.length; i += 1) {
@@ -37,18 +31,14 @@ export function sandboxTopHolders({
   leverage,
 }: {
   slug: string
-  /** The market's total (TVL, deposits, borrows) the shares split. */
   totalUsd: number
-  /** Token price for token amounts; omit for USD-only positions. */
   priceUsd?: number
   count?: number
   nowSeconds: number
-  /** Loop markets: positions carry a leverage between 1.2x and this maximum. */
   leverage?: { max: number }
 }): TopHolder[] {
   if (!(totalUsd > 0)) return []
   const next = sequence(hash(slug))
-  // Long tail: weights fall off like a power law with some noise.
   const weights = Array.from({ length: count }, (_, index) => (1 / Math.pow(index + 1, 1.15)) * (0.75 + next() * 0.5))
   const weightSum = weights.reduce((sum, weight) => sum + weight, 0)
   return weights.map((weight, index) => {

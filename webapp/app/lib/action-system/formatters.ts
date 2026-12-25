@@ -15,16 +15,13 @@ export function formatActionInputAmount(value: number, maxDecimals = 6) {
 
 export function formatActionUsd(usdValue: number, options?: { compact?: boolean; exact?: boolean }) {
   if (!Number.isFinite(usdValue)) return "—"
-  // Action amounts are computed in USD; convert into the active display currency.
   const { rate, zeroDecimal } = getActiveCurrency()
   const value = usdValue * rate
-  // Compact thresholds/negatives are handled on the magnitude; the sign is
-  // reattached (outside the symbol) by withCurrencySymbol.
+  // Compact thresholds/negatives are handled on the magnitude; the sign is reattached (outside the symbol) by withCurrencySymbol.
   const abs = Math.abs(value)
   const unit = options?.compact ? compactUnit(abs, 2) : null
   if (unit) return withCurrencySymbol(value, `${fixed(abs / unit.divisor, 2)}${unit.suffix}`)
-  // Every dollar amount to the cent, in the viewer's digits ("$12,998.00", "12.998,00 $" grouping in German), as the
-  // token amounts beside it ("$12,998" beside "$0.00"). `exact` is kept for callers; it is the default.
+  // Every dollar amount to the cent, in the viewer's digits ("$12,998.00", "12.998,00 $" grouping in German), as the token amounts beside it ("$12,998" beside "$0.00").
   return withCurrencySymbol(value, fixed(abs, zeroDecimal ? 0 : 2))
 }
 
@@ -34,8 +31,7 @@ export function formatActionApproxUsd(value: number) {
 
 export function formatActionPercent(value: number, digits = 2) {
   if (!Number.isFinite(value)) return "—"
-  // Fixed decimals, matching formatActionRatioPercent, so a given LTV/APY reads identically on
-  // every surface (80 -> "80.00%", not "80%").
+  // Fixed decimals, matching formatActionRatioPercent, so a given LTV/APY reads identically on every surface (80 -> "80.00%", not "80%").
   return `${fixed(value, digits)}%`
 }
 
@@ -70,20 +66,11 @@ export function formatActionNetworkFee(value: number) {
   return `~ ${formatActionUsd(value)}`
 }
 
-/**
- * The "Avana fee" row: the Q-409 front-end fee of `action` on the action's USD amount, from
- * the fee rules in Convex (app/lib/fees/front-end-fee.ts). "~ 0.00" in the display currency for an action without a fee.
- */
 export function formatActionFeeSummary(action: string, amountUsd: number) {
   return formatActionNetworkFee(frontendFeeUsd(action, amountUsd))
 }
 
-/**
- * A token amount as every surface writes it: two decimals, rounded, in the viewer's digits ("12,500.00 USDC",
- * "0.12 WBTC", "12.500,00 USDC" in German; it showed "12,500", "0.1182 WBTC" and "11,714.1 USDC" on one page).
- * An amount under a hundredth keeps up to `digits` decimals so dust still shows ("0.000712 ETH"); dust below that
- * reads "<0.000001 GHO", not "0 GHO" on a button that can still be pressed. Zero reads "0.00".
- */
+/** A token amount as every surface writes it: two decimals, rounded, in the viewer's digits ("12,500.00 USDC", "0.12 WBTC", "12.500,00 USDC" in German; it showed "12,500", "0.1182 WBTC" and "11,714.1 USDC" on one page). */
 export function formatActionAmount(assetAmount: number, symbol: string, digits = 6) {
   if (!Number.isFinite(assetAmount)) return `${fixed(0, 2)} ${symbol}`
   const abs = Math.abs(assetAmount)

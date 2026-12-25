@@ -8,7 +8,6 @@ import { EDGE_QUERIES, edgeQueryUrl } from "./edge-queries"
 import { usePublicRead } from "./public-reads"
 import { tabPartOf, useTabRead } from "./tab-state"
 
-/** Answers already fetched in this tab, so a second component asking the same read paints at once. */
 const edgeAnswers = new Map<string, unknown>()
 const edgeInFlight = new Map<string, Promise<unknown>>()
 /** An edge copy older than this (the sampler writes one every 5 minutes) is ignored. */
@@ -20,7 +19,6 @@ function fetchEdge(url: string): Promise<unknown> {
   const p = fetch(url)
     .then((r) => (r.ok ? (r.json() as Promise<{ value: unknown; at?: number }>) : Promise.reject(new Error(String(r.status)))))
     .then((body) => {
-      // A copy Convex stopped refreshing is not painted: the live subscription answers instead.
       if (typeof body.at === "number" && Date.now() - body.at > EDGE_COPY_MAX_AGE_MS) throw new Error("stale edge copy")
       edgeAnswers.set(url, body.value)
       return body.value
@@ -30,12 +28,7 @@ function fetchEdge(url: string): Promise<unknown> {
   return p
 }
 
-/**
- * `useQuery` for a public read. One that Convex publishes to the CDN (PUBLISHED_READS) comes from there alone and opens
- * no subscription unless its copy fails (public-reads.ts). The other EDGE_QUERIES are painted first from Vercel's edge
- * cache (/api/q) while Convex's live subscription starts, which wins as soon as it answers. Sandbox pages and every
- * other read behave exactly like `useQuery`.
- */
+/** `useQuery` for a public read. The other EDGE_QUERIES are painted first from Vercel's edge cache (/api/q) while Convex's live subscription starts, which wins as soon as it answers. */
 export function useFastQuery<Query extends FunctionReference<"query">>(
   query: Query,
   args: FunctionArgs<Query> | "skip",
@@ -80,11 +73,6 @@ const DEVICE_PREFIX = "avana:q:"
 /** A device copy older than this is not painted. */
 const DEVICE_COPY_MAX_AGE_MS = 24 * 60 * 60_000
 
-/**
- * A wallet read's last live answer kept on this device (Sepolia #1): the page paints it at once, in well under 35 ms,
- * and Convex's live answer replaces it as soon as it arrives. Only the reading wallet's own answers are kept, on its own
- * device; nothing is sent anywhere.
- */
 function useDeviceCopy(key: string | null, live: unknown): unknown {
   const [copy] = useState<{ key: string; value: unknown } | null>(() => {
     if (!key || typeof window === "undefined") return null

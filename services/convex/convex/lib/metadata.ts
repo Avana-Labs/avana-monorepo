@@ -24,7 +24,6 @@ export type MetadataScope = "lend" | "asset" | "pool" | "spoke" | "token" | "hub
 /** One page's content and its on-chain key. */
 export interface MetadataEntry extends PageContent {
   readonly scope: MetadataScope;
-  /** lend: `hub:assetId`; asset: `spoke:reserveId`; pool: `integrationId:marketId`; spoke, token and hub: the address. */
   readonly key: string;
 }
 

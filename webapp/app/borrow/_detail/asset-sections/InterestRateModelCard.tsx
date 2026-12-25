@@ -26,9 +26,7 @@ type Props = {
   utilizationPct: number
   borrowAprPct: number
   protocolParameters: ProtocolParameterRow[]
-  /** Outstanding borrows (USD). Used for “borrow amount to reach” on hover. */
   borrowedUsd?: number
-  /** Total supplied liquidity (USD). Defaults are derived from utilization when omitted. */
   suppliedUsd?: number
   className?: string
 }
@@ -49,7 +47,6 @@ function seriesEndValue(series: { points: ReadonlyArray<{ v: number }>; aggregat
   return last && Number.isFinite(last.v) ? last.v : 0
 }
 
-/** Map a borrowable asset detail into InterestRateModelCard props. */
 export function interestRateModelFromAssetDetail(detail: AssetDetail): Omit<Props, "className"> {
   const utilizationPct = detail.interestRateModel
     ? detail.interestRateModel.utilizationPct
@@ -68,8 +65,6 @@ export function interestRateModelFromAssetDetail(detail: AssetDetail): Omit<Prop
       : Math.max(detail.row.totalBorrowedUsd + detail.row.availableUsd, detail.row.totalBorrowedUsd, 1)
 
   if (detail.interestRateModel) {
-    // The axis is the Hub's utilization, so "Borrow amount to reach" reads the Hub's money, not this Spoke's draw cap
-    // ($2.8M to go from 35.24% to 35.4%): Hub supplied = idle liquidity ÷ (1 − utilization).
     const hubLiquidityUsd = detail.interestRateModel.hubLiquidityUsd
     const hubShare = utilizationPct / 100
     const hubSuppliedUsd =
@@ -119,7 +114,6 @@ export function InterestRateModelCard(props: Props) {
   const { t } = useTranslation()
   const irm = React.useMemo(() => resolveInterestRateModelParams(props.protocolParameters), [props.protocolParameters])
   if (!irm) {
-    // No rate curve from services/convex yet: keep the section, show its empty state.
     return (
       <section className={cn("min-w-0", props.className)} aria-label={t("Interest rate model")}>
         <div className="flex items-center gap-1.5">
@@ -166,8 +160,7 @@ function InterestRateModelCardBody({
     [currentBorrowApr, currentUtilization],
   )
 
-  // One unit on the whole card, the APY the page quotes: the line, the hover and the four figures, which add up
-  // (base + slope below × utilization / optimal = the current Borrow APY).
+  // One unit on the whole card, the APY the page quotes: the line, the hover and the four figures, which add up (base + slope below × utilization / optimal = the current Borrow APY).
   const apyModel = React.useMemo(() => borrowApyModel(irm, anchor), [anchor, irm])
   const curve = React.useMemo(() => buildBorrowApyCurve(currentUtilization, apyModel), [apyModel, currentUtilization])
 
@@ -200,7 +193,6 @@ function InterestRateModelCardBody({
       value: formatPercent(apyModel.slopeAboveOptimalApyPct),
     },
     {
-      // Read off the anchored line at 0% utilization, so it agrees with the plot and the "Current" marker.
       id: "baseBorrowRate",
       label: "Base borrow rate",
       value: formatPercent(curve.baseApr),

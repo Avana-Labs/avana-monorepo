@@ -4,10 +4,7 @@ import { useEffect } from "react"
 
 let started = false
 
-/**
- * Fetches the review, processing and receipt stages once the form is idle, so moving between them never shows the
- * loading card for a moment: a confirmed swap blinked to a small card before its receipt (B1z5).
- */
+/** Fetches the review, processing and receipt stages once the form is idle, so moving between them never shows the loading card for a moment: a confirmed swap blinked to a small card before its receipt (B1z5). */
 export function usePreloadActionStages() {
   useEffect(() => {
     if (started) return

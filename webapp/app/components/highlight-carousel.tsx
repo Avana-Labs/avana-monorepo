@@ -18,7 +18,6 @@ import { useMediaQuery } from "@/app/lib/use-media-query"
 
 const DEFAULT_MARQUEE_DURATION_SECONDS = 38
 const STEP_MS = 420
-/** Pointer travel (px) before a press becomes a drag, so taps and clicks on cards still work. */
 const DRAG_THRESHOLD_PX = 6
 const carouselPhaseByKey = new Map<string, number>()
 
@@ -26,13 +25,7 @@ function easeOutCubic(t: number) {
   return 1 - (1 - t) ** 3
 }
 
-/**
- * Infinite auto-scrolling marquee shared by the highlight rows. The caller
- * supplies `renderSequence(interactive)`, which is drawn twice so the loop is seamless: once live and once
- * aria-hidden, whose cards stay clickable but leave the tab order. The marquee pauses while hovered
- * and whenever the viewer prefers reduced motion. `onHoverChange` lets callers
- * that layer their own hover UI (e.g. the Lend graph tooltip) reset it on exit.
- */
+/** Infinite auto-scrolling marquee shared by the highlight rows. */
 export type HighlightCarouselHandle = {
   step: (direction: -1 | 1) => void
 }
@@ -45,15 +38,10 @@ type HighlightCarouselProps = {
   durationSeconds?: number
   onHoverChange?: (hovered: boolean) => void
   syncKey?: string
-  /** Cards sized so whole cards fill the row; the row drifts like every other marquee. */
   wholeCards?: boolean
 }
 
 const WHOLE_CARD_MIN_PX = 340
-/**
- * Whole cards rest on a card edge and move one card at a time: a row that drifted showed its first card cut off on the
- * left a few seconds after the page opened (Loop Featured). The rest keeps the drift's pace, within bounds.
- */
 const WHOLE_CARD_REST_MS = { min: 4_000, max: 8_000 }
 
 export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCarouselProps>(function HighlightCarousel(
@@ -86,14 +74,11 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
   const dragRef = useRef<{ pointerId: number; startX: number; startTrackX: number; moved: boolean } | null>(null)
   const suppressClickRef = useRef(false)
   const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)", false, true)
-  // Every card already in view (two Sepolia markets): the row stays still rather than showing its copy.
   const paused = hovered || dragging || reduceMotion || !isVisible || (wholeCards && allFit)
 
-  /** Moves the track to `nextX`, wrapped into one sequence width so manual scrolling loops too. */
   const moveTrackTo = useCallback(
     (nextX: number) => {
       const track = trackRef.current
-      // Measure live: a drag or swipe can arrive before the ResizeObserver reports a new width.
       const sequenceWidth = sequenceRef.current?.offsetWidth || sequenceWidthRef.current
       if (!track || sequenceWidth <= 0) return
       sequenceWidthRef.current = sequenceWidth
@@ -120,10 +105,7 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
       sequenceWidthRef.current = nextWidth
 
       if (!initialized && nextWidth > 0) {
-        // Product providers can replace this carousel several times during the
-        // first hydration pass. Seed every replacement from the last rendered
-        // phase, rather than x=0, so the track never snaps between mounts.
-        // The start snaps back to that card's left edge, so a page never opens on a card cut in half.
+        // Product providers can replace this carousel several times during the first hydration pass.
         const phase = syncKey ? (carouselPhaseByKey.get(syncKey) ?? 0) : 0
         const offset = nextWidth * phase
         const starts = Array.from(sequence.children, (child) => (child as HTMLElement).offsetLeft)
@@ -147,9 +129,7 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
     return () => observer.disconnect()
   }, [])
 
-  // Trackpad horizontal swipes (and shift+wheel) scroll the track. Vertical wheel
-  // movement is left alone so the page still scrolls. Registered natively because
-  // React's wheel listener is passive and cannot stop the browser's back/forward swipe.
+  // Trackpad horizontal swipes (and shift+wheel) scroll the track. Registered natively because React's wheel listener is passive and cannot stop the browser's back/forward swipe.
   useEffect(() => {
     const viewport = viewportRef.current
     if (!viewport) return
@@ -166,7 +146,6 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
   }, [moveTrackTo])
 
   useEffect(() => {
-    // A pause (hover, off screen) waits for a running step to end: stopping mid-step froze the row on two cut cards.
     if (paused && !steppingRef.current) return
 
     let frameId = 0
@@ -184,7 +163,6 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
           if (t >= 1) {
             steppingRef.current = false
             stepStartTimeRef.current = null
-            // A step that ends on the second copy's first card moves back one sequence: the same picture, no frame.
             if (xRef.current <= -sequenceWidth) {
               xRef.current += sequenceWidth
               track.style.transform = `translate3d(${xRef.current}px, 0, 0)`
@@ -193,10 +171,8 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
           }
           previousTime = time
         } else if (paused) {
-          // The step has ended: the pause takes hold now.
           return
         } else if (previousTime !== null && wholeCards) {
-          // Whole cards: stay on the card edge, then step one card on (the step above eases it and wraps the track).
           restedMs += Math.min(time - previousTime, 50)
           const sequence = sequenceRef.current
           const cards = sequence?.children.length ?? 0
@@ -215,22 +191,15 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
           previousTime = time
         } else if (previousTime !== null) {
           const speed = sequenceWidth / durationSeconds
-          // Clamp the frame delta. During load/hydration rAF frames get starved, so
-          // an unclamped `time - previousTime` can be hundreds of ms → the track
-          // lurches a big distance in one frame (the "shake"), and repeated stalls
-          // read as "stop, jump, restart". Capping dt keeps motion continuous no
-          // matter how delayed a frame is.
+          // During load/hydration rAF frames get starved, so an unclamped `time - previousTime` can be hundreds of ms → the track lurches a big distance in one frame (the "shake"), and repeated stalls read as "stop, jump, restart".
           const dt = Math.min((time - previousTime) / 1000, 0.05)
           let nextX = xRef.current - speed * dt
-          // Seamless wrap (while-loop in case a clamp still lands past one sequence).
           while (nextX <= -sequenceWidth) nextX += sequenceWidth
           xRef.current = nextX
           if (syncKey) carouselPhaseByKey.set(syncKey, Math.max(0, Math.min(1, -nextX / sequenceWidth)))
           track.style.transform = `translate3d(${xRef.current}px, 0, 0)`
           previousTime = time
         } else {
-          // First frame after (re)start: seed the clock without moving, so resuming
-          // from a pause continues from the same position instead of jumping.
           previousTime = time
         }
       } else {
@@ -243,14 +212,12 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
     return () => cancelAnimationFrame(frameId)
   }, [durationSeconds, paused, syncKey, wholeCards])
 
-  // Whole cards: the row is as wide as the cards that fit in the space, so no card is cut at either edge.
   useLayoutEffect(() => {
     const viewport = viewportRef.current
     const parent = viewport?.parentElement
     const sequence = sequenceRef.current
     if (!wholeCards || !parent || !sequence) return
     const fit = () => {
-      // Whole cards fill the row with no gap: as many as fit at ~340px, each stretched to share the width.
       const gap = Number.parseFloat(getComputedStyle(sequence).columnGap || "12") || 12
       const style = getComputedStyle(parent)
       const width = parent.clientWidth - (Number.parseFloat(style.paddingLeft) || 0) - (Number.parseFloat(style.paddingRight) || 0)
@@ -265,7 +232,6 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
     return () => observer.disconnect()
   }, [wholeCards])
 
-  /** Whole cards: after a drag or swipe, settle on the nearest card edge. */
   const snapToCard = useCallback(() => {
     const card = sequenceRef.current?.firstElementChild as HTMLElement | null
     const sequence = sequenceRef.current
@@ -275,7 +241,6 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
     moveTrackTo(Math.round(xRef.current / step) * step)
   }, [moveTrackTo])
 
-  // Whole cards: once the cards take their fitted width, rest on a card edge (the old offset would cut both ends).
   useLayoutEffect(() => {
     if (wholeCards && fitWidth) snapToCard()
   }, [fitWidth, snapToCard, wholeCards])
@@ -285,8 +250,6 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
     onHoverChange?.(next)
   }
 
-  // Mouse drag and touch swipe. A press only becomes a drag past the threshold, and
-  // the click that ends a drag is swallowed so it does not open the card under it.
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse" && event.button !== 0) return
     dragRef.current = { pointerId: event.pointerId, startX: event.clientX, startTrackX: xRef.current, moved: false }
@@ -340,13 +303,11 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
           Number.parseFloat(getComputedStyle(sequence).columnGap || getComputedStyle(sequence).gap || "12") || 12
         const cardStep = card.getBoundingClientRect().width + gap
         const sequenceWidth = sequence.offsetWidth || sequenceWidthRef.current
-        // Every step lands on a card edge, so no sliver of a cut card shows at the left. The edge the row is at (or
-        // passing, if a step is still running) is kept inside the first copy, where the track never shows a gap.
+        // Every step lands on a card edge, so no sliver of a cut card shows at the left. The edge the row is at (or passing, if a step is still running) is kept inside the first copy, where the track never shows a gap.
         let fromX = xRef.current
         let base = Math.round(fromX / cardStep) * cardStep
         if (sequenceWidth > 0) {
-          // Never moved right of 0: mid-step near the wrap the row may rest one card past the first copy, which the
-          // second copy still covers, and the end of the step moves it back.
+          // Never moved right of 0: mid-step near the wrap the row may rest one card past the first copy, which the second copy still covers, and the end of the step moves it back.
           while (base <= -sequenceWidth && fromX + sequenceWidth <= 0) {
             base += sequenceWidth
             fromX += sequenceWidth
@@ -357,8 +318,6 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
           }
         }
         let nextX = base - direction * cardStep
-        // The wrap slides like any other step: the track holds two copies, so the row moves one whole sequence
-        // (the same picture) and the card slides in, instead of the row jumping in one frame (the blink).
         if (nextX > 0 && sequenceWidth > 0) {
           fromX -= sequenceWidth
           nextX -= sequenceWidth
@@ -404,9 +363,7 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
           marquee loop width (sequenceRef) is unaffected. */}
       <div
         ref={trackRef}
-        // The marquee's offsets run left to right, in an Arabic page too; the cards take their own direction back.
         className={cn("flex w-max items-start [direction:ltr]", wholeCards ? "pl-0" : leadPadClassName)}
-        // The layer stays promoted: dropping it on hover repainted the row (a flash).
         style={{ transform: "translate3d(0px, 0px, 0px)", willChange: "transform" }}
       >
         <div ref={sequenceRef} className={cn("flex shrink-0 items-start pr-3", gapClassName)}>

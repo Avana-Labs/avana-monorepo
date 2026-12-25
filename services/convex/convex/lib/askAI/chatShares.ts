@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-/** A chat's share links (askAIShares), made and shown by askAIChats.ts: stopping, or deleting the chat, ends them. */
 import type { MutationCtx, QueryCtx } from "../../_generated/server"
 
 type Ctx = QueryCtx | MutationCtx
@@ -10,14 +9,12 @@ export function newShareToken(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(24)), (byte) => byte.toString(16).padStart(2, "0")).join("")
 }
 
-/** The chat's link that works now, if it has one. */
 export const liveShareOf = async (ctx: Ctx, threadId: string) =>
   await ctx.db
     .query("askAIShares")
     .withIndex("by_thread_stopped", (q) => q.eq("threadId", threadId).eq("stoppedAt", undefined))
     .first()
 
-/** Ends every live link of a chat; the rows stay, marked stopped. */
 export async function stopSharesOf(ctx: MutationCtx, threadId: string, now = Date.now()) {
   const shares = await ctx.db
     .query("askAIShares")

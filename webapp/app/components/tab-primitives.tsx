@@ -7,23 +7,16 @@ import { useSlidingIndicator } from "@/app/components/motion/use-sliding-indicat
 type SharedTabItem<T extends string> = {
   id: T
   label: ReactNode
-  /** The tab's name when its visible label is an icon (or hidden). */
   ariaLabel?: string
 }
 
-/** An underline tab's item: an optional count shows in a badge after its label (Portfolio's "Wallet 11"). */
 type UnderlineTabItem<T extends string> = SharedTabItem<T> & { count?: number }
 
-/**
- * The active underline of an underline tab: Avana cyan, as the header's active link (P34b). Literal for Tailwind.
- */
 export const UNDERLINE_TAB_ACTIVE_BAR_CLASS = "after:bg-brand"
 
-/** A tab's count badge: a light Avana-cyan fill with cyan figures (the brand-soft tokens), in both themes (P34b). */
 export const TAB_COUNT_BADGE_CLASS =
   "grid min-w-5 place-items-center rounded-full bg-brand-soft px-1.5 text-[11px] leading-4 tabular-nums text-brand-soft-foreground"
 
-/** A tab label with its count badge. */
 export function TabCountLabel({ label, count }: { label: ReactNode; count: number }) {
   return (
     <span className="inline-flex items-center gap-2">
@@ -33,10 +26,7 @@ export function TabCountLabel({ label, count }: { label: ReactNode; count: numbe
   )
 }
 
-/**
- * Pill tabs use CSS for the active-state and press feedback (`active:scale`), which keeps the motion runtime out
- * of the home page's first-load JS.
- */
+/** Pill tabs use CSS for the active-state and press feedback (`active:scale`), which keeps the motion runtime out of the home page's first-load JS. */
 export function PillTabStrip<T extends string>({
   items,
   value,
@@ -52,7 +42,6 @@ export function PillTabStrip<T extends string>({
   className?: string
   tabClassName?: string
 }) {
-  // The active pill slides to the picked tab; until it is placed (the server's page) the active tab paints its own.
   const pill = useSlidingIndicator<HTMLDivElement>(value)
   return (
     <div
@@ -115,10 +104,8 @@ export function UnderlineTabStrip<T extends string>({
   listClassName?: string
   tabClassName?: string
 }) {
-  // The cyan underline slides to the picked tab; until it is placed the active tab draws its own.
   const bar = useSlidingIndicator<HTMLDivElement>(value)
-  // A row wider than the screen scrolls inside itself (Activity's seven tabs on a phone): the picked tab, one opened from
-  // the address included, is brought into the row's view. Only the row scrolls, never the page.
+  // A row wider than the screen scrolls inside itself (Activity's seven tabs on a phone): the picked tab, one opened from the address included, is brought into the row's view. Only the row scrolls, never the page.
   const scrollerRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const scroller = scrollerRef.current

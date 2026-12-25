@@ -5,7 +5,6 @@ import { safeReadParsed, safeSetItem } from "@/app/lib/safe-local-storage"
 
 const copyKey = (scope: string) => `avana:portfolio-figures:v1:${scope.toLowerCase()}`
 
-/** The last full figures this device showed for the scope (a wallet on a network); null when it has none. */
 export function readFiguresCopy<T extends object>(scope: string): T | null {
   return safeReadParsed<T | null>(
     copyKey(scope),
@@ -18,12 +17,7 @@ export function readFiguresCopy<T extends object>(scope: string): T | null {
   )
 }
 
-/**
- * One number only (the headline read $0, $698, $4,128, then $218,025 as each part arrived). The figures
- * are shown once every part is in (`settled`). Until then the page keeps the last full figures: this visit's, else the
- * device's copy of them, replaced once. With neither, null: the page shows its loading frame, never a partial sum.
- * `keepCopy: false` (the Sandbox) neither reads nor writes the device's copy: only this visit's figures stand in.
- */
+/** One number only (the headline read $0, $698, $4,128, then $218,025 as each part arrived). With neither, null: the page shows its loading frame, never a partial sum. */
 export function useSteadyFigures<T extends object>(
   scope: string | null,
   figures: T,

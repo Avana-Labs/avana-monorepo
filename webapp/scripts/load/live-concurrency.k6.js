@@ -1,31 +1,4 @@
-/**
- * live-concurrency.k6.js — live HTTP concurrency stress test for the Avana app.
- *
- * WHY THIS EXISTS
- * ---------------
- * The engine-level stress test exercises the pure simulation math in-process; it does
- * NOT prove that the deployed app (Next.js route handlers + the Convex read path behind
- * them) survives ~1,000 concurrent users hitting the balance/market read endpoints and
- * subscribing to live position/price updates. This k6 script drives that live HTTP path.
- *
- * SAFETY
- * ------
- *   - Parameterized by BASE_URL and defaults to a safe localhost origin.
- *   - Refuses to run against anything that looks like production (see the prod guard in
- *     setup()). Point it at a STAGING deployment.
- *   - Read-only: it only issues GET requests. It never mutates state, signs in, or writes.
- *
- * RUN
- * ---
- *   # local dev server (default)
- *   k6 run scripts/load/live-concurrency.k6.js
- *
- *   # staging (see scripts/load/README.md — never prod)
- *   BASE_URL=https://staging.example.internal k6 run scripts/load/live-concurrency.k6.js
- *
- *   # tune the peak (defaults to ~1000 VUs)
- *   PEAK_VUS=1000 BASE_URL=https://staging.example.internal k6 run scripts/load/live-concurrency.k6.js
- */
+/** live-concurrency.k6.js — live HTTP concurrency stress test for the Avana app. */
 
 /* global __ENV */
 import http from "k6/http"
@@ -33,16 +6,11 @@ import ws from "k6/ws"
 import { check, sleep } from "k6"
 import { Counter, Rate } from "k6/metrics"
 
-// --- Configuration (all overridable via env) --------------------------------------
-
 // Default to loopback so an accidental `k6 run` never touches a shared environment.
 const BASE_URL = (__ENV.BASE_URL || "http://localhost:3000").replace(/\/+$/, "")
 const PEAK_VUS = Number(__ENV.PEAK_VUS || 1000)
 
-// Convex WS URL — e.g. wss://<staging-deployment>.convex.cloud. Empty by default so a
-// bare `k6 run` never opens a subscription socket. When set, the live-subscription
-// scenario runs alongside the HTTP scenario and proves the reactive path holds under
-// concurrent long-lived clients.
+// Convex WS URL — e.g. wss://<staging-deployment>.convex.cloud. Empty by default so a bare `k6 run` never opens a subscription socket.
 const CONVEX_WS_URL = (__ENV.CONVEX_WS_URL || "").replace(/\/+$/, "")
 const WS_VUS = Number(__ENV.WS_VUS || 200)
 const WS_HOLD_SECONDS = Number(__ENV.WS_HOLD_SECONDS || 60)
@@ -51,8 +19,7 @@ const WS_HOLD_SECONDS = Number(__ENV.WS_HOLD_SECONDS || 60)
 const P95_MS = Number(__ENV.P95_MS || 800)
 const MAX_ERROR_RATE = Number(__ENV.MAX_ERROR_RATE || 0.01)
 
-// Read-only endpoints that model what a browsing/authenticated user polls. Adjust the
-// paths to match the deployment under test; these are the app's balance/market reads.
+// Read-only endpoints that model what a browsing/authenticated user polls.
 const READ_ENDPOINTS = [
   "/", // Home
   "/earn",
@@ -69,17 +36,12 @@ const READ_ENDPOINTS = [
 
 // A protected preview deployment is reached with Vercel's automation bypass secret (never logged).
 const BYPASS = __ENV.VERCEL_AUTOMATION_BYPASS_SECRET || ""
-// Pages travel compressed, as a browser asks for them: a 465 KB page is about 35 KB on the wire.
 const HEADERS = {
   "accept-encoding": "br, gzip",
   ...(BYPASS ? { "x-vercel-protection-bypass": BYPASS, "x-vercel-set-bypass-cookie": "true" } : {}),
 }
-// USERS people browsing at once, each opening a page every THINK_S seconds on average: modelled as a request rate,
-// so the load of 10,000 people does not need 10,000 virtual users on the machine that sends it.
 const USERS = Number(__ENV.USERS || 0)
 const THINK_S = Number(__ENV.THINK_S || 3)
-
-// --- Custom metrics ----------------------------------------------------------------
 
 const droppedRequests = new Counter("dropped_requests")
 const requestErrors = new Rate("request_errors")
@@ -101,10 +63,7 @@ const httpScenario = {
   gracefulRampDown: "30s",
 }
 
-// Convex live-subscription scenario. Only mounts when CONVEX_WS_URL is provided so a
-// bare `k6 run` never opens a socket. `constant-vus` holds WS_VUS long-lived sockets
-// for WS_HOLD_SECONDS — enough surface to prove the reactive path survives concurrent
-// subscribers while the HTTP scenario ramps.
+// Convex live-subscription scenario. Only mounts when CONVEX_WS_URL is provided so a bare `k6 run` never opens a socket.
 const wsScenario = CONVEX_WS_URL
   ? {
       live_subscriptions: {
@@ -144,13 +103,10 @@ export const options = {
     http_req_failed: [`rate<${MAX_ERROR_RATE}`],
     dropped_requests: ["count==0"],
     request_errors: [`rate<${MAX_ERROR_RATE}`],
-    // Every attempted subscription must upgrade to WebSocket. If Convex refuses the
-    // upgrade under load, ws_upgrade_success drops and this threshold trips.
+    // Every attempted subscription must upgrade to WebSocket.
     ...(CONVEX_WS_URL ? { ws_upgrade_success: ["rate>0.99"], ws_connect_failures: ["count==0"] } : {}),
   },
 }
-
-// --- Prod guard: fail fast rather than ever stress production -----------------------
 
 function looksLikeProd(url) {
   const u = url.toLowerCase()
@@ -176,20 +132,16 @@ export function setup() {
         `Point this at a staging Convex deployment only.`,
     )
   }
-  // Smoke the target once so a misconfigured BASE_URL fails before the ramp starts.
   const res = http.get(`${BASE_URL}/`, { tags: { name: "setup" }, headers: HEADERS })
   check(res, { "target reachable": (r) => r.status !== 0 })
   return { baseUrl: BASE_URL, convexWsUrl: CONVEX_WS_URL }
 }
-
-// --- Virtual user loops -------------------------------------------------------------
 
 function open(base) {
   const path = READ_ENDPOINTS[Math.floor(Math.random() * READ_ENDPOINTS.length)]
   const res = http.get(`${base}${path}`, {
     tags: { name: path },
     headers: HEADERS,
-    // A user waiting >P95_MS on a read is effectively a dropped experience.
     timeout: `${Math.max(P95_MS * 5, 5000)}ms`,
   })
 
@@ -207,28 +159,16 @@ function open(base) {
 
 export function httpBrowse(data) {
   open(data.baseUrl)
-  // Model a browsing user's think-time between reads.
   sleep(Math.random() * 2 + 1)
 }
 
-/** One page opened by one of USERS people: the arrival rate carries the think time. */
 export function httpOpen(data) {
   open(data.baseUrl)
 }
 
-// Retained for scripts that still call the default export (compatibility shim).
 export default httpBrowse
 
-/**
- * Live position/price subscription VU. Opens a WebSocket to the staging Convex
- * deployment, holds it for WS_HOLD_SECONDS, then closes cleanly. Each socket counts
- * as one concurrent live subscriber — the surface HTTP reads DON'T exercise. The
- * scenario only runs when CONVEX_WS_URL is set (see setup guard). The Convex Sync
- * protocol is proprietary; a socket that upgrades cleanly, stays open for the hold
- * window, and closes without an error frame is proof enough that Convex accepted
- * the connection under concurrent load — subscribing to a specific query set with
- * the Sync frames is an optional enrichment (see the socket.send stub below).
- */
+/** Live position/price subscription VU. Each socket counts as one concurrent live subscriber — the surface HTTP reads DON'T exercise. */
 export function convexSubscribe(data) {
   const url = data.convexWsUrl
   if (!url) return
@@ -238,12 +178,7 @@ export function convexSubscribe(data) {
     let opened = false
     socket.on("open", () => {
       opened = true
-      // Optional enrichment: the Convex Sync protocol expects a Connect frame here
-      // followed by a ModifyQuerySet subscribing to concrete queries (e.g.
-      // api.tokenPrices subscriptions). We don't ship those frames because their
-      // shape is deployment-specific; opening the socket + holding it is already
-      // a stronger signal than the HTTP scenario, which never exercises WS at all.
-      // Callers with a canned Connect frame can send it here.
+      // We don't ship those frames because their shape is deployment-specific; opening the socket + holding it is already a stronger signal than the HTTP scenario, which never exercises WS at all.
     })
     socket.on("error", () => {
       // Recorded via the res.status check below.

@@ -12,10 +12,7 @@ type LendRow = { marketId: string; amount: number; state: "available" | "deposit
 
 const NONE: readonly OwnDeposit[] = []
 
-/**
- * The Sandbox wallet's Earn deposits, read from the engine itself: a detail page mounts the product sessions only
- * around its sidebar, so its page has no Lend session to ask (Sandbox #24). Empty outside Sandbox.
- */
+/** The Sandbox wallet's Earn deposits, read from the engine itself: a detail page mounts the product sessions only around its sidebar, so its page has no Lend session to ask (Sandbox #24). */
 export function useSandboxOwnDeposits(sandbox: boolean): readonly OwnDeposit[] {
   const balances = useQuery(productBalancesRef, sandbox ? { wallet: SANDBOX_WALLET_ADDRESS } : "skip") as
     | { lend?: LendRow[] }
@@ -38,12 +35,7 @@ type SnapshotRow = { scope?: string; slug?: string; supplyApyPct?: number; riskP
 
 const NO_RATES: ReadonlyMap<string, LendRate> = new Map()
 
-/**
- * The Sandbox's Earn rates as this tab's engine states them: the market list every session hydrates from, which moves
- * with the visitor's own deposits, withdrawals and borrows. The server's list is the fixed snapshot, so the Earn
- * list and a market's page read their rates here, the figures Portfolio and the forms show (rETH 1.60% +0.25% in
- * Portfolio beside 1.51% +0.24% on Earn). Empty outside Sandbox.
- */
+/** The Sandbox's Earn rates as this tab's engine states them: the market list every session hydrates from, which moves with the visitor's own deposits, withdrawals and borrows. */
 export function useSandboxLendRates(sandbox: boolean): ReadonlyMap<string, LendRate> {
   const rows = useQuery(marketSnapshotsRef, sandbox ? {} : "skip") as readonly SnapshotRow[] | null | undefined
   return useMemo(() => (sandbox && rows ? lendRatesOf(rows) : NO_RATES), [rows, sandbox])
@@ -51,7 +43,6 @@ export function useSandboxLendRates(sandbox: boolean): ReadonlyMap<string, LendR
 
 export type SandboxLendFigures = { own: readonly OwnDeposit[]; rates: ReadonlyMap<string, LendRate> }
 
-/** Nothing read yet, and always outside Sandbox. */
 export const NO_SANDBOX_LEND_FIGURES: SandboxLendFigures = { own: NONE, rates: NO_RATES }
 
 /**

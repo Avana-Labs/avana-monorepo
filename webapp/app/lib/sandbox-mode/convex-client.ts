@@ -8,16 +8,6 @@ import { sameValue } from "@/app/lib/same-value"
 import { applyTogether } from "@sandbox/app/lib/sandbox-runtime/live-reads"
 import { reportSandboxFailure } from "./session-signals"
 
-/**
- * A Convex client for Sandbox pages. The app's screens read markets, prices and wallet data with
- * `useQuery(api.…)`; on a Sandbox page those reads are answered in this tab by the Sandbox engine
- * and its market snapshot (`./reads`), so every screen keeps one implementation and only its data
- * changes. Reads re-run when the engine's state changes (a simulated transaction, a price refresh).
- *
- * Implements the part of ConvexReactClient the React bindings use: watchQuery, query, mutation,
- * action, setAuth/clearAuth and the connection state.
- */
-
 type Listener = () => void
 type Entry = {
   name: string
@@ -64,7 +54,6 @@ class SandboxConvexClient {
         (value) => applyTogether(() => this.answer(entry, ticket, value)),
         (error) => {
           if (ticket !== entry.ticket) return
-          // A read the Sandbox cannot answer stays empty rather than breaking the page.
           console.warn(`[sandbox] ${entry.name} failed`, error)
           applyTogether(() => this.answer(entry, ticket, null))
         },
@@ -76,7 +65,6 @@ class SandboxConvexClient {
     entry.value = value
     entry.error = undefined
     entry.loaded = true
-    // In small steps, as the Sandbox's own reads (sandbox-runtime/react.tsx).
     startTransition(() => {
       for (const listener of [...entry.listeners]) listener()
     })
@@ -186,7 +174,6 @@ class SandboxConvexClient {
 
 let sharedClient: SandboxConvexClient | null = null
 
-/** The tab's one Sandbox client, typed as the ConvexReactClient the providers take. */
 export function getSandboxConvexClient(): ConvexReactClient {
   sharedClient ??= new SandboxConvexClient()
   return sharedClient as unknown as ConvexReactClient

@@ -4,7 +4,6 @@ import { useId } from "react"
 import type { LanguageCode } from "./display-preferences"
 import { CurrencyFlag } from "./currency-flag"
 
-/** Each language in its own name, so a reader finds theirs whatever the page's language is (header and phone menu). */
 export const LANGUAGE_NATIVE_NAMES: Record<LanguageCode, string> = {
   EN: "English",
   ZH: "中文",
@@ -22,10 +21,7 @@ export const LANGUAGE_NATIVE_NAMES: Record<LanguageCode, string> = {
   RU: "Русский",
 }
 
-/**
- * A language's flag, round like the currency flags (English shows the US flag). Languages whose country
- * already has a currency flag reuse it; the others are drawn here. Drawn, not emoji: Windows shows emoji flags as letters.
- */
+/** A language's flag, round like the currency flags (English shows the US flag). */
 const SHARED_WITH_CURRENCY = {
   EN: "USD",
   ZH: "CNY",
@@ -87,7 +83,6 @@ const DRAWN = {
       />
     </>
   ),
-  // Arabic: Saudi Arabia's green field with its white sword.
   AR: () => (
     <>
       <rect width="24" height="24" fill="#006c35" />

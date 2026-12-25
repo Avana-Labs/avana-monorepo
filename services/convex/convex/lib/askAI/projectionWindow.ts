@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-/** Resolve the projection horizon stated in a natural-language Ask AI prompt. */
 export function projectionDaysFromPrompt(prompt: string): number {
   const explicit = /\b(?:next\s+)?(\d+)\s*[- ]?\s*(days?|weeks?|months?)\b/i.exec(prompt)
   if (explicit) {

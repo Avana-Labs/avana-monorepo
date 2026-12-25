@@ -26,34 +26,25 @@ const PLEDGE_SHORTFALL_BPS = 100n
 
 export { ROUTERS_UNAVAILABLE }
 
-/** What sending reads from the account's chain. */
 export type BorrowChain = RouterChain
 
-/** The connected wallet on the account's chain. */
 export type BorrowWallet = RouterWallet
 
 export type BorrowExecutionDeps = {
   refs(wallet: string): ChainBorrowRefs | null
-  /** The wallet's LP NFTs that a market accepts (for a pledge). */
   lps?(wallet: string): readonly PledgeableLp[]
   chain(chainId: number): BorrowChain | null
   wallet(chainId: number): Promise<BorrowWallet | null>
   state(): BorrowSystemState
-  /** The chain's routers; defaults to the manifest's, as Convex serves them. */
   routers?(chainId: number): RouterAddresses | null
   onConfirmed?(pledgedMarket?: ChainMarketRef, wallet?: string): void
   rules?: FeeRules
   now?: () => number
-  /** Reports each sent transaction to Convex; defaults to `recordSubmittedIntent`, which does nothing without a session. */
   recordIntent?: IntentRecorder
   /** The Permit2 nonce of a signature (random by default). */
   permit2Nonce?: () => bigint
 }
 
-/**
- * Whole LP positions covering `target`: the smallest one that covers it alone, else the largest first until they do.
- * Null when all of them together fall short.
- */
 export function pickCovering<T>(items: readonly T[], value: (item: T) => bigint, target: bigint): T[] | null {
   const asc = [...items].sort((a, b) => (value(a) < value(b) ? -1 : value(a) > value(b) ? 1 : 0))
   const single = asc.find((item) => value(item) >= target)
@@ -68,11 +59,6 @@ export function pickCovering<T>(items: readonly T[], value: (item: T) => bigint,
   return null
 }
 
-/**
- * The LP NFTs a pledge of `amountUsd6` in the market `poolSlug` takes: only `positionKey`'s when given, else whole NFTs
- * covering the amount (pickCovering), else every NFT of the market when they fall short by at most
- * PLEDGE_SHORTFALL_BPS. Null when the wallet's NFTs cannot cover it.
- */
 export function selectPledgeLps(
   lps: readonly PledgeableLp[],
   market: { chainId: number; marketId: string; integrationId?: number },
@@ -97,7 +83,6 @@ export function selectPledgeLps(
   )
 }
 
-/** The position key a pledge intent carries: the one LP NFT that covers the amount, if one does. */
 export function pledgePositionKey(
   refs: ChainBorrowRefs | null,
   lps: readonly PledgeableLp[],
@@ -220,9 +205,7 @@ export async function executeBorrowOnChain(deps: BorrowExecutionDeps, intent: Tr
 
     const deadline = (await chain.latestBlockTimestamp()) + actionDeadlineSeconds()
     if (plan.pledge) {
-      // Home Borrow with a wallet LP: the pledge is its own transaction first, its fee inside the router call. The
-      // deployed BorrowRouter has no call that pledges and borrows at once, and a wallet batch of the two made every
-      // wallet warn, so this is two transactions until the router gains `pledgeAndBorrow`.
+      // The deployed BorrowRouter has no call that pledges and borrows at once, and a wallet batch of the two made every wallet warn, so this is two transactions until the router gains `pledgeAndBorrow`.
       const pledgeCall = plan.pledge
       const pledgeNft = await lpVaultNftPermit({
         chain,

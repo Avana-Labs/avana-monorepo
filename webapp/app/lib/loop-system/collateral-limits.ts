@@ -1,14 +1,9 @@
-// A loop is capped by two things: what the position can carry (its health factor, enforced by the quote) and what
-// the market can lend (the debt reserve's available liquidity). These helpers hold the second cap and the price
-// guard every USD figure of the action shares.
+// A loop is capped by two things: what the position can carry (its health factor, enforced by the quote) and what the market can lend (the debt reserve's available liquidity).
 
 import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { formatActionAmount, formatActionApproxUsd, formatActionFeeSummary } from "@/app/lib/action-system/formatters"
 
-/**
- * Maximum amount (in token units) the market can absorb, capped by the smaller of the market's available liquidity
- * and an optional wallet-side budget. Returns null if the inputs can't yield a meaningful cap.
- */
+/** Maximum amount (in token units) the market can absorb, capped by the smaller of the market's available liquidity and an optional wallet-side budget. */
 export function maxLoopCollateralAmount(
   availableLiquidityUsd: number,
   priceUsd: number,
@@ -22,11 +17,7 @@ export function maxLoopCollateralAmount(
   return capUsd / priceUsd
 }
 
-/**
- * The price a USD figure of the action is valued at: the live Convex price when it is a usable positive number,
- * otherwise the fallback (the market row's price). A plain `live ?? fallback` let a 0/NaN reading through and
- * zeroed every client-side USD figure.
- */
+/** The price a USD figure of the action is valued at: the live Convex price when it is a usable positive number, otherwise the fallback (the market row's price). */
 export function resolveLoopCollateralPriceUsd(
   livePriceUsd: number | undefined | null,
   fallbackPriceUsd: number,
@@ -35,14 +26,12 @@ export function resolveLoopCollateralPriceUsd(
   return fallbackPriceUsd
 }
 
-/** True when the amount exceeds the cap. */
 export function exceedsLoopCollateralCap(amount: number, maxAmount: number | null): boolean {
   if (maxAmount == null) return false
   if (!Number.isFinite(amount)) return true
   return amount > maxAmount
 }
 
-/** Untranslated reason for a loop whose borrow exceeds the market's liquidity; the UI passes it through `t()`. */
 export const LOOP_OVER_CAP_REASON = "The loop borrows more than the market can lend. Max {amount}."
 
 export function loopOverCapReason(
@@ -53,7 +42,6 @@ export function loopOverCapReason(
   return t(LOOP_OVER_CAP_REASON).replace("{amount}", formatActionAmount(maxAmount, symbol, 6))
 }
 
-/** A blocked preview shown when the loop would borrow more than the market can lend. */
 export function buildLoopOverCapPreviewUi(options: {
   collateralSymbol: string
   borrowSymbol: string
@@ -81,7 +69,6 @@ export function buildLoopOverCapPreviewUi(options: {
     balanceValue: formatActionAmount(options.maxBorrowAmount, options.borrowSymbol, 6),
     maxAmount: options.maxBorrowAmount,
     metrics: [],
-    // The front-end fee of a loop is on the total borrowed.
     platformFeeLabel: formatActionFeeSummary("loop", options.borrowAmount * options.borrowPriceUsd),
     risk: null,
     blockedReason: reason,

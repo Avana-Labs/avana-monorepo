@@ -24,7 +24,6 @@ type PageProps = {
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  // Render per request (see `instant` in app/layout.tsx).
   await connection()
   const { assetId } = await params
   const detail = await getAssetDetailFromConvex(assetId)
@@ -40,20 +39,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function BorrowAssetPage({ params }: PageProps) {
-  // Render per request (see `instant` in app/layout.tsx).
   await connection()
   const { assetId } = await params
 
-  // The route id is the services/convex slug of the debt reserve.
   const canonicalSlug = normalizeBorrowAssetRouteId(assetId)
   const [detailRawConvex, feeds, quickStatsPreload] = await Promise.all([
     getAssetDetailFromConvex(assetId),
     loadMarketHeroHistory("asset", canonicalSlug),
     preloadDetailQuickStats("asset", canonicalSlug),
   ])
-  // No services/convex row for this debt reserve: 404, like the pool and lend routes.
   if (!detailRawConvex) {
-    // Another network's market (a shared Sepolia link in a Sandbox tab) opens there, not on a 404.
     const elsewhere = await networkOfMissingMarket(assetId)
     if (elsewhere) return <OpenInNetwork mode={elsewhere} />
     const network = await networkWithoutSandboxMarket("asset", assetId)

@@ -21,13 +21,8 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { ROW_MENU_DIVIDER, ROW_MENU_ITEM, ROW_MENU_PANEL } from "@/app/lib/ui/row-menu"
 import { cn } from "@/lib/utils"
 
-/** A chat as its menu and pop-ups name it. */
 export type AskAIChatRef = { threadId: string; title: string; projectId?: string }
 
-/**
- * What the menus do beyond Rename, Move to project and Archive. Pin and Share come with the backend that has them
- * (askAIChats.ts): without it they are absent and the menu leaves them out.
- */
 export type AskAIChatActions = {
   pinnedIds: ReadonlySet<string>
   onPin?: (threadId: string, pinned: boolean) => void
@@ -36,11 +31,9 @@ export type AskAIChatActions = {
   onDelete: (chat: AskAIChatRef) => void
 }
 
-/** Where the chat sits: an archived one offers only what still works there. */
 export type AskAIChatPlace = "open" | "archived"
 
 const ITEM = cn(ROW_MENU_ITEM, "[@media(pointer:coarse)]:min-h-11")
-// Closing, it takes no pointer: a row passed over would pull the caret out of the name field Rename opened.
 const PANEL = cn(ROW_MENU_PANEL, "max-h-[min(70vh,420px)] w-max max-w-[260px] overflow-y-auto data-[state=closed]:pointer-events-none")
 const ICON = { strokeWidth: 1.5, "aria-hidden": true } as const
 
@@ -56,7 +49,6 @@ function Entry({
   icon: LucideIcon
   iconClassName?: string
   label: string
-  /** The letter that picks it while the menu is open. */
   hint?: string
   danger?: boolean
   keepOpen?: boolean
@@ -82,10 +74,6 @@ function Entry({
   )
 }
 
-/**
- * A chat's "…" menu : the same one on the chat's row in the list and beside the open
- * chat's title. P, R and A pick Pin, Rename and Archive while it is open.
- */
 export function AskAIChatMenu({
   chat,
   place = "open",
@@ -105,18 +93,15 @@ export function AskAIChatMenu({
   onArchive?: () => void
   onMove?: (projectId: string | null) => void
   onNewProject?: () => void
-  /** The "…" button. */
   children: ReactNode
 }) {
   const { t, language } = useTranslation()
   const [open, setOpen] = useState(false)
-  // A phone has no room for a menu beside the menu: the projects take its place, with a row to go back.
   const [narrow, setNarrow] = useState(false)
   const [picking, setPicking] = useState(false)
   // Rename and New project put the caret in a field: the closing menu must not hand focus back to its button.
   const keepFocusRef = useRef(false)
 
-  // "Share" is a portion of the whole elsewhere in the app, and is translated so: the verb goes by its longer name.
   const shareLabel = language === "EN" ? "Share" : t("Share chat")
   const pinned = Boolean(actions?.pinnedIds.has(chat.threadId))
   const onPin = place === "open" && actions?.onPin ? () => actions.onPin?.(chat.threadId, !pinned) : undefined
@@ -133,13 +118,10 @@ export function AskAIChatMenu({
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return
-    // Keys typed in the projects beside it belong to them (typing a project's name finds it).
     if (picking || (event.target as HTMLElement).closest("[role=menu]") !== event.currentTarget) return
-    // A keyboard in another script types no "p": its key does.
     const letter = /^[a-z]$/i.test(event.key) ? event.key.toLowerCase() : event.code.replace(/^Key/, "").toLowerCase()
     const run = letters[letter]
     if (!run) return
-    // Before the menu's own "jump to the row that starts with this letter".
     event.preventDefault()
     setOpen(false)
     run()

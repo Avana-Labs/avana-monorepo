@@ -16,17 +16,11 @@ import { cn } from "@/lib/utils"
 import { useSlidingIndicator } from "@/app/components/motion/use-sliding-indicator"
 import { networkIconSrc } from "./chrome-triggers"
 
-// The chain tab's mode lives in the network-mode list, shared with onboarding and the Sandbox notice.
 export { SWITCH_CHAIN_MODE }
 
 export type NetworkSwitchTab = { id: NetworkModeId; label: string; icon: string }
 
-/**
- * The two tabs, left to right: Sandbox, then a chain mode from this build's network-mode list. The chain tab names
- * the chain mode on screen when there is one, so the switch always shows where the tab is. Otherwise it offers the
- * chain mode this build deploys (SWITCH_CHAIN_MODE first: Ethereum Sepolia; Anvil only in a developer build on the
- * local chain, the one build that lists it); a build that deploys none falls back to SWITCH_CHAIN_MODE (Sepolia).
- */
+/** Otherwise it offers the chain mode this build deploys (SWITCH_CHAIN_MODE first: Ethereum Sepolia; Anvil only in a developer build on the local chain, the one build that lists it); a build that deploys none falls back to SWITCH_CHAIN_MODE (Sepolia). */
 export function networkSwitchTabs(current: string | null = null): NetworkSwitchTab[] {
   const modes = availableNetworkModes()
   const sandbox = modes.find((mode) => mode.kind === "sandbox")
@@ -40,16 +34,10 @@ export function networkSwitchTabs(current: string | null = null): NetworkSwitchT
     .map((mode) => ({ id: mode.id, label: mode.shortLabel ?? mode.label, icon: networkIconSrc(mode.id) }))
 }
 
-/**
- * A tab: the same width and classes whatever its label and state, so switching never moves the logo, the nav or the
- * icons. The active tab is an Avana-cyan pill with white text and a white icon, filling the round track up to a
- * barely-there gap; the other tab's label is muted and brightens on hover. `aria-checked` sets the active look, so
- * both tabs share one class list.
- */
+/** A tab: the same width and classes whatever its label and state, so switching never moves the logo, the nav or the icons. */
 const TAB_CLASS =
   "group inline-flex h-full shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full px-1.5 text-[13px] leading-none text-muted-foreground outline-none transition-[color,background-color] duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40 aria-checked:bg-brand aria-checked:text-white aria-checked:hover:text-white group-data-[slide=ready]/switch:aria-checked:bg-transparent"
 
-/** The Ethereum mark alone, without the coin's circle, in the tab's text colour. */
 function EthereumGlyph() {
   return (
     <svg aria-hidden viewBox="0 0 16 16" className="size-3.5 shrink-0" fill="currentColor">
@@ -75,23 +63,13 @@ function TabIcon({ id, src }: { id: NetworkModeId; src: string }) {
   return <EthereumGlyph />
 }
 
-/**
- * Header tabs show only their logo below 1440px, where the nav needs the room in its longer languages; the label
- * stays for screen readers. Each width is fixed per breakpoint, whatever the label or the active tab.
- */
 const TAB_WIDTH = { header: "w-[34px] min-[1440px]:w-[88px]", menu: "w-[88px]" } as const
 
-/**
- * Sandbox | chain mode, as a two-tab switch on a round light grey track (the search field's fill and hairline border), as
- * tall as the header's icon buttons. A pick runs the in-place network switch (`useNetworkMenu().select`): the tab
- * shows the destination at once, the page stays, and the mode's notice shows when the switch lands. Nothing renders
- * with the network-mode rollout off.
- */
+/** Sandbox | chain mode, as a two-tab switch on a round light grey track (the search field's fill and hairline border), as tall as the header's icon buttons. */
 export function NetworkModeSwitch({ variant = "header" }: { variant?: "header" | "menu" }) {
   const { t } = useTranslation()
   const mode = useNetworkMode()
   const network = useNetworkMenu()
-  // The cyan pill slides to the picked tab. Until it is placed (the server's page), the active tab paints its own pill.
   const pill = useSlidingIndicator<HTMLDivElement>(network.current)
   if (!mode) return null
 
@@ -119,7 +97,6 @@ export function NetworkModeSwitch({ variant = "header" }: { variant?: "header" |
             role="radio"
             aria-checked={active}
             title={tab.label}
-            // One Tab stop for the pair, the arrows move between them; Enter or Space switches.
             tabIndex={active ? 0 : -1}
             onKeyDown={(event) => {
               if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return
@@ -130,7 +107,6 @@ export function NetworkModeSwitch({ variant = "header" }: { variant?: "header" |
             }}
             onClick={() => {
               if (active || network.switching) return
-              // A request still on the wallet's screen stays there: the network notice says so (check 113).
               leaveOpenWalletRequest()
               network.select(tab.id)
             }}

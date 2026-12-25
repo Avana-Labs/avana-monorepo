@@ -35,13 +35,8 @@ import {
 } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 
-/**
- * The quest cards' type. "default" is their own look. "compact" is the Rewards page's, on the shared type scale: a
- * 16px medium section title, 13px titles over 12px descriptions, the prize a 13px row figure (so the page's points
- * balance stays its one large figure) and an h-8 13px button.
- */
+/** "compact" is the Rewards page's, on the shared type scale: a 16px medium section title, 13px titles over 12px descriptions, the prize a 13px row figure (so the page's points balance stays its one large figure) and an h-8 13px button. */
 export type QuestCardsVariant = "default" | "compact"
-/** The most cards the carousel shows at once (its `xl` width). */
 const CARDS_IN_VIEW = 3
 
 const QUEST_ICON_MAP: Record<RewardsQuestIconId, typeof Wallet> = {
@@ -86,11 +81,8 @@ function AvanaQuestCard({
 }: {
   quest: RewardsQuest & { status?: string; progressLabel?: string }
   onTaskAction: (taskId: string) => Promise<unknown>
-  /** One of the cards the carousel opens on: its picture is not left for later. */
   inView: boolean
-  /** The page's first card: its picture is the largest first paint, so it is asked for ahead of everything else. */
   lead?: boolean
-  /** The wallet's record is still on its way: the card is whole but its button, which would say a wrong state. */
   loading?: boolean
   variant?: QuestCardsVariant
 }) {
@@ -175,7 +167,6 @@ function AvanaQuestCard({
           aria-label={loading ? t("Loading…") : undefined}
           className={cn(
             "mt-3 inline-flex h-9 w-full items-center justify-center gap-1.5 px-3 text-[13px] font-normal transition-colors [&_svg]:size-4",
-            // The row buttons' h-8 and 13px, across the card.
             compact && cn(ROW_BUTTON_CLASS, "w-full"),
             // An open quest's button is the shared gray secondary look, never a cyan tint; only Claim is brand.
             loading
@@ -185,7 +176,6 @@ function AvanaQuestCard({
                 : isDisabled
                   ? "rounded-radius-sm bg-muted/60 text-muted-foreground"
                   : SECONDARY_BUTTON_LOOK_CLASS,
-            // Phones read the card's state as a line, not a button (the card is the button there).
             "hidden sm:inline-flex",
           )}
         >
@@ -263,9 +253,7 @@ export function RewardsQuestSection({
   loading = false,
   variant = "default",
 }: {
-  /** The page's first section: its first picture loads ahead of the rest. */
   lead?: boolean
-  /** The wallet's record is still on its way: the cards stand in place, each with its button still a placeholder. */
   loading?: boolean
   title?: string | null
   quests: Array<RewardsQuest & { status?: string; progressLabel?: string }>

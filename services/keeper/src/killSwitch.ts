@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Authenticated halt and resume endpoint (mutual TLS, on its own port). A halt stops new submissions at once and
-// is written to disk before it is acknowledged, so it survives a restart. A halted bot runner keeps discovering accounts,
-// posting its heartbeat and logging, and sends nothing.
+// Authenticated halt and resume endpoint (mutual TLS, on its own port).
 
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { createServer } from "node:https";
@@ -14,7 +12,6 @@ interface HaltRecord {
   readonly at: string;
 }
 
-/** Reads the persisted flag; an unreadable file counts as halted (fail closed). */
 export function readHalt(path: string): boolean {
   if (!existsSync(path)) return false;
   try {
@@ -38,7 +35,6 @@ export interface KillSwitchOptions {
   readonly statePath: string;
 }
 
-/** Starts the endpoint. `POST /halt`, `POST /resume`, `GET /state`; every request needs a client certificate from the CA. */
 export function startKillSwitch(opts: KillSwitchOptions, state: { halted: boolean }, onChange: (halted: boolean, by: string) => void) {
   state.halted = readHalt(opts.statePath);
   const server = createServer(
@@ -52,7 +48,6 @@ export function startKillSwitch(opts: KillSwitchOptions, state: { halted: boolea
     },
     (req, res) => {
       const peer = (req.socket as TLSSocket).getPeerCertificate();
-      // A subject may carry several CN attributes (Node returns them as an array); the audit record names them all.
       const cn = peer?.subject?.CN;
       const by = (Array.isArray(cn) ? cn.join("+") : cn) || "unknown";
       const route = `${req.method} ${req.url}`;

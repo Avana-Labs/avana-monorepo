@@ -35,7 +35,6 @@ export function MarketSidebar({ detail, className, hideActions = false }: Props)
   )
 }
 
-/** The rail draws the frame the page's loading shell copies (DetailRailFrame), so the shell's tabs sit where these do. */
 function MarketActionRail({ detail, className, embedActions = false }: Props & { embedActions?: boolean }) {
   const marketId = detail.id
   const closeHref = `/loop/markets/${marketId}`

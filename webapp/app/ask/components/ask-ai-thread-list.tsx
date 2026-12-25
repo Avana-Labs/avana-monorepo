@@ -34,31 +34,24 @@ type AskAIThreadSummary = {
   threadId: string
   title: string
   updatedAt: number
-  /** The project the chat sits in (askAI projects); none: it lists under Recents. */
   projectId?: string
 }
 
-/** The drag data type a chat row carries, and the two drop targets that are not a project. */
 const CHAT_DRAG_TYPE = "application/x-avana-chat"
 const NEW_PROJECT_DROP = "new-project"
 const RECENTS_DROP = "recents"
 
-/** A project in the list: a named group of chats on this network. */
 export type AskAIProjectSummary = { projectId: string; name: string }
 export type AskAIProjectThread = AskAIThreadSummary
-/** The chats an open project has read so far. */
 export type AskAIProjectChats = { threads: AskAIProjectThread[]; canLoadMore: boolean }
 
-/** The Projects section's actions; absent (a backend without projects) the list has no Projects section. */
 export type AskAIProjectListProps = {
   projects?: AskAIProjectSummary[]
   projectChats?: Record<string, AskAIProjectChats>
   expandedProjectIds?: string[]
-  /** The project a new chat started from its menu will open in. */
   draftProjectId?: string | null
   onExpandProject?: (projectId: string, open: boolean) => void
   onLoadMoreProject?: (projectId: string) => void
-  /** Returns the new project's id. */
   onCreateProject?: (name: string) => Promise<string>
   onRenameProject?: (projectId: string, name: string) => Promise<void>
   onDeleteProject?: (projectId: string) => Promise<void>
@@ -66,14 +59,11 @@ export type AskAIProjectListProps = {
   onNewThreadInProject?: (projectId: string) => void
 }
 
-/** Pinned chats and the chat menu's actions (ask-ai-chat-options-data.tsx); absent on a backend without them. */
 export type AskAIChatListProps = {
   chatActions?: AskAIChatActions
-  /** Newest pin first. */
   pinnedThreads?: AskAIThreadSummary[]
 }
 
-/** The chats Recents lists: those in no project the list shows (a chat of a deleted project is back in Recents). */
 export function recentThreads<T extends { projectId?: string }>(threads: readonly T[], projects: readonly AskAIProjectSummary[] | undefined) {
   if (!projects) return [...threads]
   const live = new Set(projects.map((project) => project.projectId))
@@ -85,11 +75,9 @@ const NAV_ROW =
   "group/nav flex h-11 lg:h-9 min-w-0 items-center gap-3 rounded-lg px-2.5 text-left text-[14px] font-normal leading-5 text-foreground transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
 const NAV_ICON = "size-[18px] shrink-0 text-foreground/70 transition-colors group-hover/nav:text-foreground"
 const THREAD_ROW = "group flex min-h-11 lg:min-h-9 min-w-0 items-center rounded-lg transition-colors hover:bg-muted"
-// A row's "…" shows on hover only; hidden (not just transparent) on desktop so a title keeps its full width.
 const THREAD_ACTION =
   "mr-1 inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground lg:hidden lg:size-7 lg:group-focus-within:inline-flex lg:group-hover:inline-flex"
 
-// A chat's and a project's "…" menu: shown on hover from 1024px, and kept while its menu is open.
 const ROW_MENU_TRIGGER = `${THREAD_ACTION} lg:data-[state=open]:inline-flex`
 const ROW_MENU = "max-h-[min(70vh,420px)] min-w-[180px] max-w-[260px] overflow-y-auto"
 
@@ -131,7 +119,6 @@ export function AskAIThreadList({
   activeThreadId: string | null
   threads: AskAIThreadSummary[]
   onClose: () => void
-  /** Opens the list from the rail of icons it leaves when closed (from 768px). */
   onOpen?: () => void
   onNewThread: () => void | Promise<void>
   onSelectThread: (threadId: string) => void
@@ -147,36 +134,28 @@ export function AskAIThreadList({
 } & AskAIProjectListProps &
   AskAIChatListProps) {
   const { t } = useTranslation()
-  // Search and Check-ins open the header Search's pop-up, not an inline box.
   const [searchOpen, setSearchOpen] = useState(false)
   const [checkinsOpen, setCheckinsOpen] = useState(false)
-  // A click made on the loading view's row, before this list existed, opens its pop-up now.
   useEffect(() => {
     const early = takeAskAIEarlyClick()
     if (early === "search") setSearchOpen(true)
     if (early === "checkins") setCheckinsOpen(true)
   }, [])
-  // A chat in a project lists under it, not also in Recents (F25).
-  // Nor a pinned one, which lists above it.
   const shownThreads = useMemo(() => {
     const pinned = new Set(pinnedThreads.map((thread) => thread.threadId))
     return recentThreads(threads, projects).filter((thread) => !pinned.has(thread.threadId))
   }, [threads, projects, pinnedThreads])
-  // Search finds the pinned chats too: an old one may sit past the chats Recents has loaded.
   const searchableThreads = useMemo(() => {
     const listed = new Set(threads.map((thread) => thread.threadId))
     return [...threads, ...pinnedThreads.filter((thread) => !listed.has(thread.threadId))]
   }, [threads, pinnedThreads])
-  // One row is renamed at a time: a chat can show twice (pinned, and in its project), so its place is part of the key.
   const [renaming, setRenaming] = useState<string | null>(null)
   const [draftTitle, setDraftTitle] = useState("")
   const [showArchived, setShowArchived] = useState(false)
-  // Projects: the inline name field (a new project, or renaming one), the chat a new one takes, and the delete pop-up.
   const [projectForm, setProjectForm] = useState<{ projectId: string | null; moveThreadId?: string } | null>(null)
   const [projectName, setProjectName] = useState("")
   const [projectBusy, setProjectBusy] = useState(false)
   const [deletingProject, setDeletingProject] = useState<AskAIProjectSummary | null>(null)
-  // A menu item that opens a name field keeps the caret there: the menu would hand focus back to its button.
   const keepFocusRef = useRef(false)
   const keepFocus = (event: Event) => {
     if (!keepFocusRef.current) return
@@ -184,8 +163,6 @@ export function AskAIThreadList({
     event.preventDefault()
   }
   const projectsOn = Boolean(projects && onCreateProject)
-  // Drag a chat onto a project, onto New project, or back onto Recents (F27), on desktop: a phone keeps the
-  // chat's ⋯ menu. The chat travels under its own data type, so a drop on the message box writes nothing there.
   const dragOn = Boolean(projectsOn && onMoveThread)
   const [dragged, setDragged] = useState<{ threadId: string; projectId?: string } | null>(null)
   const [dropOn, setDropOn] = useState<string | null>(null)
@@ -223,20 +200,16 @@ export function AskAIThreadList({
       : {}
   const dropClass = (target: string) => (dropOn === target ? "bg-muted ring-1 ring-inset ring-ring" : "")
   const expanded = new Set(expandedProjectIds ?? [])
-  // The open chat's project opens with it.
   const activeProjectId = threads.find((thread) => thread.threadId === activeThreadId)?.projectId
   const activeProjectListed = Boolean(activeProjectId && projects?.some((project) => project.projectId === activeProjectId))
   useEffect(() => {
     if (activeProjectId && activeProjectListed) onExpandProject?.(activeProjectId, true)
   }, [activeProjectId, activeProjectListed, onExpandProject])
-  // The right panel's usage card draws the last count this device saw until the live one arrives.
   useEffect(() => {
     if (quota) saveAskAIQuota(quota)
   }, [quota])
   const asideRef = useRef<HTMLElement>(null)
-  // When closed, the drawer is only translated/collapsed offscreen but stays in the DOM, so
-  // without `inert` its New Thread / rename / archive controls remain focusable and exposed to
-  // assistive tech. Toggle it imperatively — React 18 has no typed `inert` prop.
+  // When closed, the drawer is only translated/collapsed offscreen but stays in the DOM, so without `inert` its New Thread / rename / archive controls remain focusable and exposed to assistive tech.
   useEffect(() => {
     const node = asideRef.current
     if (!node) return
@@ -244,7 +217,6 @@ export function AskAIThreadList({
     else node.setAttribute("inert", "")
   }, [open])
 
-  // Only collapse the sidebar on mobile, where it's an overlay; on desktop it is a static column and stays open.
   const closeOnPhone = () => {
     if (typeof window !== "undefined" && window.matchMedia?.("(max-width: 1023px)").matches) onClose()
   }

@@ -1,7 +1,4 @@
-/**
- * This browser's one Web Push subscription and the wallet it was turned on for. A browser is shared by whoever signs in
- * on it, so the subscription ends with the wallet's sign-in: the next person must never see its notifications.
- */
+/** A browser is shared by whoever signs in on it, so the subscription ends with the wallet's sign-in: the next person must never see its notifications. */
 const OWNER_KEY = "avana.push-wallet"
 
 export function pushWallet(): string | null {
@@ -20,10 +17,7 @@ export function rememberPushWallet(wallet: string) {
   }
 }
 
-/**
- * Ends the browser's subscription. The push service then refuses its address, so nothing sent to the wallet reaches
- * this browser, and the backend drops the row on the next send (404/410).
- */
+/** Ends the browser's subscription. The push service then refuses its address, so nothing sent to the wallet reaches this browser, and the backend drops the row on the next send (404/410). */
 export async function forgetPush(): Promise<void> {
   try {
     window.localStorage.removeItem(OWNER_KEY)

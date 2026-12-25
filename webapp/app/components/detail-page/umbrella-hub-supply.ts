@@ -1,10 +1,8 @@
 import type { UmbrellaMarketFigures } from "@/app/components/hot-markets/use-umbrella-markets"
 import type { TopHolder } from "./top-holders"
 
-/** A Spoke's part of one Hub asset, as `hubAssets:allocationBySlug` returns it (the fields read here). */
 type HubSlice = { chainId: number; hub: string; assetId: string; kind?: string; added?: string }
 
-/** The USD staked as cover on one Hub asset, over its active stake markets. */
 export function umbrellaCoverUsd(
   markets: readonly UmbrellaMarketFigures[],
   key: Pick<HubSlice, "chainId" | "hub" | "assetId"> | undefined,
@@ -21,11 +19,6 @@ export function umbrellaCoverUsd(
     .reduce((sum, market) => sum + (market.tvlUsd > 0 ? market.tvlUsd : 0), 0)
 }
 
-/**
- * Umbrella as a depositor of a Hub asset it covers. Its stake and its deficit offset are supplied to the Hub directly,
- * not through the Lend Spoke, so the page's Total Deposits counts them and the Spoke's own ledger lists no holder for
- * them: GHO's Top Depositors added up to 98.6%. Null where Umbrella covers nothing or the split is not read.
- */
 export function umbrellaHolder(input: {
   slices: readonly HubSlice[] | undefined
   markets: readonly UmbrellaMarketFigures[]

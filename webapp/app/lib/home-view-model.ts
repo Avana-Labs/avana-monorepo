@@ -1,5 +1,3 @@
-// View-model types and formatters of the home Swap card. The card reads markets and
-// wallet positions from the session; there are no built-in pools, tokens or previews.
 import { getActiveCurrency, withCurrencySymbol } from "@/app/lib/currency/active-rate"
 import { formatNumber } from "@/app/lib/currency/format"
 import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
@@ -18,10 +16,8 @@ export type HomeCollateralPool = {
   name: string
   venue: string
   category: string
-  /** The pool's fee tier as its market lists it ("0.05%"); absent where the market names none. */
   feeTier?: string
   collateralUsd: number
-  /** This pool's own pledged LP; `collateralUsd` is the credit shared across its group. */
   ownCollateralUsd?: number
   maxLtv: number
   borrowPowerUsd: number
@@ -125,8 +121,6 @@ export type RemovePreview = {
 }
 
 export function formatUsd(value: number) {
-  // Currency-aware (matches the sibling formatCompactUsd and the header switcher).
-  // In the viewer's digits, the minus outside the symbol, as every dollar figure.
   const { rate } = getActiveCurrency()
   const converted = value * rate
   return withCurrencySymbol(converted, formatNumber(Math.abs(converted), { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
@@ -137,9 +131,7 @@ export function formatCompactUsd(usdValue: number) {
   return formatUsd(usdValue)
 }
 
-// A position whose debt is a rounding-dust fraction of its collateral produces a
-// mathematically-finite but meaninglessly-large health factor (e.g. 18369.7).
-// At or above this a finite factor reads compact; only no debt reads "∞".
+// A position whose debt is a rounding-dust fraction of its collateral produces a mathematically-finite but meaninglessly-large health factor (e.g.
 const HEALTH_FACTOR_INFINITE_THRESHOLD = 1_000
 
 export function formatHealthFactor(value: number | null) {
@@ -155,8 +147,7 @@ export function formatHealthFactor(value: number | null) {
     return `${formatNumber(value / 1_000, { maximumFractionDigits: 1 })}K`
   }
 
-  // In the viewer's digits ("1,85" in German), as every figure beside it (toFixed wrote "1.85").
-  // Never rounded up onto a line it is under: 1.0957 read "1.10" beside "below 1.10", and 0.996 would read as safe.
+  // In the viewer's digits ("1,85" in German), as every figure beside it (toFixed wrote "1.85"). Never rounded up onto a line it is under: 1.0957 read "1.10" beside "below 1.10", and 0.996 would read as safe.
   const line = [1, 1.1].find((limit) => value < limit && Number(value.toFixed(2)) >= limit)
   return formatNumber(line ? line - 0.01 : value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
@@ -186,7 +177,6 @@ export function getHealthStatus(hf: number): HealthStatus {
   }
 }
 
-/** Totals of the selected fee-claim positions (pure arithmetic over the selection). */
 export function calculateClaimPreview(
   positions: HomeClaimPosition[],
   claimableTotals: Record<string, number>,
@@ -197,8 +187,7 @@ export function calculateClaimPreview(
   const selectedTotalUsd = selectedPositionIds.reduce((sum, positionId) => sum + (claimableTotals[positionId] ?? 0), 0)
   const hasCustomAmount = partialAmountUsd !== null && partialAmountUsd > 0
   const effectiveClaimUsd = hasCustomAmount ? Math.min(partialAmountUsd ?? 0, selectedTotalUsd) : selectedTotalUsd
-  // Claim breakdown is token harvest only — never list "Fees" as a green claimable
-  // reward leg beside ETH/USDC (that confused fee cost with rewards).
+  // Claim breakdown is token harvest only — never list "Fees" as a green claimable reward leg beside ETH/USDC (that confused fee cost with rewards).
   const tokenTotals = positions.reduce<Record<string, number>>((accumulator, position) => {
     if (!selections[position.id]) {
       return accumulator

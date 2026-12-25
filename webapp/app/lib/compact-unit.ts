@@ -8,11 +8,7 @@ const COMPACT_UNITS = [
 
 export type CompactUnit = (typeof COMPACT_UNITS)[number]
 
-/**
- * The K/M/B/T unit a compact figure of magnitude `abs` reads in, or null below 1,000. The unit is chosen after rounding:
- * a mantissa that rounds to 1,000 at the formatter's decimals moves up one unit, so 999,950 at one decimal reads
- * "1.0M", not "1000.0K". `fractionDigits` can depend on the unit, for a formatter with more decimals in K than in M.
- */
+/** The K/M/B/T unit a compact figure of magnitude `abs` reads in, or null below 1,000. */
 export function compactUnit(abs: number, fractionDigits: number | ((unit: CompactUnit) => number)): CompactUnit | null {
   const digitsFor = typeof fractionDigits === "number" ? () => fractionDigits : fractionDigits
   for (const [index, unit] of COMPACT_UNITS.entries()) {

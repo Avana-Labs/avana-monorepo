@@ -1,17 +1,5 @@
-/**
- * Shared static-content generators (FAQs) for the detail pages. Pure and
- * deterministic — the single source for BOTH the UI fallback and the Convex content
- * seed (so seeded FAQs are identical to the fallback). Answers are plain text; the
- * UI wraps them in a <p>.
- *
- * Each product page ships five questions that answer the decisions people actually
- * make on that page: what the market is, how yield or leverage is formed, how to
- * enter/exit, and what can go wrong.
- */
-
 export type FaqContent = { question: string; answer: string }
 
-/** General FAQs for a borrowable asset (templated by symbol + name). */
 export function buildAssetFaqs(symbol: string, name: string): FaqContent[] {
   return [
     {
@@ -38,7 +26,6 @@ export function buildAssetFaqs(symbol: string, name: string): FaqContent[] {
   ]
 }
 
-/** General FAQs for a lend (single-asset supply) market (templated by symbol + name). */
 export function buildLendFaqs(symbol: string, name: string): FaqContent[] {
   return [
     {
@@ -65,7 +52,6 @@ export function buildLendFaqs(symbol: string, name: string): FaqContent[] {
   ]
 }
 
-/** General FAQs for an LP collateral pool (templated by pair name). */
 export function buildPoolFaqs(name: string, options: { fullRangeOnly?: boolean } = {}): FaqContent[] {
   const faqs: FaqContent[] = [
     {
@@ -93,6 +79,5 @@ export function buildPoolFaqs(name: string, options: { fullRangeOnly?: boolean }
         "In concentrated-liquidity pools, the position can stop earning fees until price returns to range. Collateral value can also concentrate into one token, which changes health factor. Tighter ranges can earn more but need more active management.",
     },
   ]
-  // A venue that only has full-range positions (Uniswap v2, Aerodrome Basic) has no range for the price to leave.
   return options.fullRangeOnly ? faqs.slice(0, -1) : faqs
 }

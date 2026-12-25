@@ -9,9 +9,6 @@ import type { LendMarket } from "@/app/lib/lend-system/model/types"
 import { earnApyFigures } from "@/app/lib/lend-system/earn-apy"
 import type { LendMarketDetail, LendTokenVisual } from "./types"
 
-// The empty shape of a Lend detail page, built from its services/convex row. Values without a
-// source are "—" or empty; `convex-detail.ts` fills what services/convex serves.
-
 const UNAVAILABLE = "—"
 
 function getVisual(symbol: string): LendTokenVisual {
@@ -37,9 +34,7 @@ function pct(value: number | undefined, digits = 2) {
   return value !== undefined && Number.isFinite(value) ? formatPct(value, digits) : UNAVAILABLE
 }
 
-/** Lend market page shape from its market and services/convex reference values. */
 export function buildLendMarketDetail(market: LendMarket, ref: LendDetailReference): LendMarketDetail {
-  // The row's rate: the base Deposit APY as the headline, the green "+X%" on top (`earnApyFigures`).
   const rate = earnApyFigures(ref.supplyApyPct, market.riskPremiumApy != null ? market.riskPremiumApy * 100 : null)
   const premiumLabel = riskPremiumLabel(rate.premiumApyPct)
   const quickStats: QuickStat[] = [
@@ -49,7 +44,6 @@ export function buildLendMarketDetail(market: LendMarket, ref: LendDetailReferen
       id: "supplyApy",
       label: "Deposit APY",
       value: pct(rate.baseApyPct),
-      // The Earn row's green "+X%": what borrowers' risk premiums add on top of it.
       ...(premiumLabel ? { riskPremiumLabel: premiumLabel } : {}),
     },
     {
@@ -86,7 +80,6 @@ export function buildLendMarketDetail(market: LendMarket, ref: LendDetailReferen
       utilization: { id: `${market.marketId}:sb:utilization`, label: "Utilization", points: [] },
     },
     risk: EMPTY_RISK_ASSESSMENT,
-    // The About text when the listing has none (the About card translates it).
     about: {
       description: `${market.asset.name} (${market.asset.symbol}) is a deposit market on Avana. Depositors earn interest paid by borrowers, and the rate follows how much of the asset is borrowed.`,
       stats: [],
@@ -98,7 +91,6 @@ export function buildLendMarketDetail(market: LendMarket, ref: LendDetailReferen
   }
 }
 
-/** Keep the risk card's Supply APY metric equal to the headline quick stat. */
 export function alignRiskSupplyApyMetric(risk: RiskAssessment, quickStats: QuickStat[]): RiskAssessment {
   const headline = quickStats.find((stat) => stat.id === "supplyApy")?.value
   if (!headline || !risk.metrics.some((metric) => metric.id === "supplyApy" && metric.value !== headline)) {
@@ -110,11 +102,7 @@ export function alignRiskSupplyApyMetric(risk: RiskAssessment, quickStats: Quick
   }
 }
 
-/**
- * The Risk Module's premium on an Earn page, in bps of APY, read from the market row the green "+X%" reads
- * (`earnMarketApyFigures`). services/convex prices it from the chain's own supply rate, ~0 on a fixture Hub, so Sepolia's
- * WETH read "+0.20%" beside "0 bps (0.00%)". Unchanged when the row states no premium or the card a range.
- */
+/** The Risk Module's premium on an Earn page, in bps of APY, read from the market row the green "+X%" reads (`earnMarketApyFigures`). services/convex prices it from the chain's own supply rate, ~0 on a fixture Hub, so Sepolia's WETH read "+0.20%" beside "0 bps (0.00%)". */
 export function alignRiskPremiumYield(risk: RiskAssessment, market: LendMarket): RiskAssessment {
   if (market.riskPremiumApy == null || risk.premiumMaxBps != null) return risk
   const premiumApyPct = earnApyFigures(market.supplyApy * 100, market.riskPremiumApy * 100).premiumApyPct
@@ -128,10 +116,6 @@ export function alignRiskPremiumYield(risk: RiskAssessment, market: LendMarket):
   }
 }
 
-/**
- * Key Statistics' Deposit APY kept on the market's own base rate: a quick-stat overlay (services/convex `getQuickStats`)
- * states the rate a deposit earns, premium included, which would print the total above the green "+X%" again.
- */
 export function withBaseDepositApy<T extends { id: string; value: string }>(quickStats: T[], market: LendMarket): T[] {
   const rate = earnApyFigures(market.supplyApy * 100, market.riskPremiumApy != null ? market.riskPremiumApy * 100 : null)
   if (!Number.isFinite(rate.baseApyPct)) return quickStats

@@ -24,7 +24,6 @@ const ProductSessionRuntime = lazy(() =>
   loadProductSessionRuntime().then((mod) => ({ default: mod.ProductSessionRuntime })),
 )
 
-// A direct visit starts the load as the page's code runs; a list → detail navigation already did in the loading shell.
 preloadProductSessionRuntime()
 
 function subscribeDesktop(onChange: () => void) {
@@ -40,27 +39,16 @@ function readDesktop() {
     : false
 }
 
-/** The server does not know the screen: it renders the sidebar without a session, as phones do. */
 function readServerDesktop() {
   return false
 }
 
-/** Mounts with the session's children: the session has drawn the sidebar. Before paint, so no frame shows neither. */
 function SessionDrawn({ onDrawn }: { onDrawn: () => void }) {
   useLayoutEffect(onDrawn, [onDrawn])
   return null
 }
 
-/**
- * Guests browse market details on public prices; the desktop sidebar's embedded actions mount
- * their own session here so the page itself never swaps providers or remounts across 1024px.
- *
- * The sidebar is on screen, at its size, from the page's first paint (on a first visit it vanished and dropped in
- * late). Until the session has drawn it, the sidebar shows as it does without one (its tabs and its action card's
- * loading state, the same boxes); the session's copy is built out of sight and takes its place within one frame. The
- * session's code, its mode's session tree and the Sandbox engine all load first, and each drew nothing meanwhile.
- * The screen width is read at once on a client navigation; only a hydration starts from the server's answer.
- */
+/** Guests browse market details on public prices; the desktop sidebar's embedded actions mount their own session here so the page itself never swaps providers or remounts across 1024px. */
 export function DetailSidebarSession({ children }: { children: ReactNode }) {
   const session = useOptionalAvanaSessions()
   const prices = useContext(TokenPricesContext)

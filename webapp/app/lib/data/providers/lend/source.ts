@@ -24,25 +24,19 @@ export type LendPageSource = {
   getLendPageData(context?: DataSourceRequestContext): Promise<DataSourceResponse<LendPageData>>
 }
 
-/**
- * Seconds the Lend list's public data is shared across requests, per network mode: the same freshness as the edge copy
- * of public reads (EDGE_FRESH_SECONDS). The page then streams its rows, and their token icons, without waiting on
- * Convex; the client's live subscription keeps the figures current.
- */
+/** Seconds the Lend list's public data is shared across requests, per network mode: the same freshness as the edge copy of public reads (EDGE_FRESH_SECONDS). */
 export const LEND_PAGE_FRESH_SECONDS = 10
 
 const WALLET_ID = "guest-wallet"
 
 type LendSystemState = ReturnType<typeof emptyLendSystemState>
 
-/** The page from its market rows, then the featured cards' sparklines. */
 async function lendPageFromState(
   state: LendSystemState,
   sparklines: (slugs: readonly string[]) => ReturnType<typeof fetchLendSparklines>,
 ): Promise<LendPageData> {
   const page = buildLendPageData(WALLET_ID, state)
   const lines = await sparklines(page.featuredSequence)
-  // A test network's fixture Hub: its stored line was drawn at ~0% usage; it ends at the APY the card shows instead.
   const shown = Object.fromEntries(
     Object.entries(lines).map(([id, line]) => {
       const market = state.markets[id]

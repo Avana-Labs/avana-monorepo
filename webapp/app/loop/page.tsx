@@ -20,7 +20,6 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function LoopPage() {
-  // Render per request (see `instant` in app/layout.tsx).
   await connection()
   const schema = (
     <SchemaMarkup data={buildWebPageSchema({ name: "Loop", description: DESCRIPTION, url: `${SITE_URL}/loop` })} />

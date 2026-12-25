@@ -9,10 +9,7 @@ import { NotificationsPanel } from "./notifications-panel"
 import { useUnreadNotifications } from "./unread-notifications"
 import { useOneOverlay } from "./one-overlay"
 
-/**
- * The notifications drawer: on the right edge (the left one in Arabic, where the bell is) between the header and the footer, 380px wide, flat, no overlay. It
- * closes on Escape, on a click outside and from the bell (no close or gear icon inside it).
- */
+/** It closes on Escape, on a click outside and from the bell (no close or gear icon inside it). */
 export function NotificationsDrawer({ initialOpen = false }: { initialOpen?: boolean }) {
   const { t } = useTranslation()
   const unread = useUnreadNotifications()

@@ -10,7 +10,6 @@ export type NetworkMenuOption = {
   code: string
   label: string
   unavailable: boolean
-  /** A practice mode shows a short hint under its label. */
   hint?: string
 }
 
@@ -22,12 +21,6 @@ const LEGACY_OPTIONS: readonly NetworkMenuOption[] = [
   { code: "Robinhood", label: "Robinhood", unavailable: true },
 ]
 
-/**
- * The Network list both menus render (desktop Preferences and the mobile menu), and the one
- * handler they call. With the rollout flag on it lists this build's modes and switches in place
- * through `useSwitchNetworkMode`; off, it keeps the build's chain list. A pick shows as current at
- * once, and the list waits while that switch loads.
- */
 export function useNetworkMenu(): {
   options: readonly NetworkMenuOption[]
   current: string

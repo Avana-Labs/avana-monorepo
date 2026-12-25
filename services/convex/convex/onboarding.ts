@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The /onboarding flow's state per wallet, as the reference app keeps it: wallet → analyzing → eligible → (xPending →
-// xConfirmed) → claimPending → done. Every wallet can enter: there is no seat cap. "waitlisted" remains only on
-// profiles from when there was one, and those enter like any other. The funds themselves are real: the page asks the
-// faucet (`/api/faucet/grant`) for the wallet's test funds, so this module never writes balances or positions (the
-// chain and the indexer own those).
+// The funds themselves are real: the page asks the faucet (`/api/faucet/grant`) for the wallet's test funds, so this module never writes balances or positions (the chain and the indexer own those).
 
 import { v } from "convex/values";
 import { codedError } from "./codedError";
@@ -48,7 +44,6 @@ export const DEFAULT_CONFIG = {
 
 export type OnboardingStep = "wallet" | "analyzing" | "eligible" | "xPending" | "xConfirmed" | "claimPending" | "done" | "waitlisted";
 
-/** Deterministic pseudo-tier in [min, max] from the wallet (FNV-1a), as the reference derives it. */
 export function deriveTier(wallet: string, min: number, max: number): { tier: number; seed: string } {
   let hash = 2166136261;
   for (let i = 0; i < wallet.length; i++) {
@@ -73,7 +68,6 @@ async function requireWritingWallet(ctx: MutationCtx, requested: string): Promis
   return wallet;
 }
 
-/** The networks the app onboards on (webapp/app/lib/network-mode/modes.ts NetworkModeId). */
 const onboardingNetwork = v.union(v.literal("sandbox"), v.literal("ethereum-sepolia"), v.literal("base-sepolia"), v.literal("anvil"));
 
 function profileForWallet(ctx: QueryCtx | MutationCtx, wallet: string) {
@@ -91,19 +85,13 @@ async function economyCounts(ctx: QueryCtx | MutationCtx) {
 
 type Profile = NonNullable<Awaited<ReturnType<typeof profileForWallet>>>;
 
-/** The network a "done" recorded before per-network onboarding belongs to: Sandbox, the default mode then. */
 export const LEGACY_DONE_NETWORK = "sandbox";
 
-/** The networks a profile finished onboarding on. */
 function doneNetworksOf(profile: Profile): string[] {
   if (profile.onboardingStep !== "done") return [];
   return profile.doneNetworks ?? [LEGACY_DONE_NETWORK];
 }
 
-/**
- * The profile's step on one network: a wallet done on Sandbox still meets the Sepolia welcome and faucet (Sepolia run
- * S2), so a "done" for another network reads as "eligible" (ready to enter with its funds). No network: the stored step.
- */
 function stepOn(profile: Profile | null, network: string | undefined): OnboardingStep {
   const stored = (profile?.onboardingStep ?? "wallet") as OnboardingStep;
   if (!profile || !network || stored !== "done") return stored;
@@ -129,10 +117,7 @@ function profileView(profile: Profile | null) {
   };
 }
 
-/**
- * The signed-in gate in one read: the wallet's step and profile always, the wallet count only while onboarding (a
- * finished wallet stops reading the shared counter, so other wallets' entries never invalidate it).
- */
+/** The signed-in gate in one read: the wallet's step and profile always, the wallet count only while onboarding (a finished wallet stops reading the shared counter, so other wallets' entries never invalidate it). */
 export const getOnboardingGateState = query({
   args: { wallet: v.string(), network: v.optional(v.string()) },
   handler: async (ctx, args) => {
@@ -150,10 +135,8 @@ export const getOnboardingGateState = query({
 
 const FINAL = new Set<OnboardingStep>(["done"]);
 
-/** The steps a wallet enters from with its existing funds: past the eligibility check, or waitlisted under the old cap. */
 const ENTERABLE = new Set<string>(["eligible", "xPending", "xConfirmed", "claimPending", "waitlisted"]);
 
-/** Moves the profile to `step` (creating it), unless it is finished. */
 async function advance(ctx: MutationCtx, wallet: string, step: OnboardingStep, patch: Partial<Profile> = {}): Promise<OnboardingStep> {
   const existing = await profileForWallet(ctx, wallet);
   if (existing) {
@@ -171,13 +154,11 @@ async function requireProfile(ctx: MutationCtx, wallet: string, what: string): P
   return profile;
 }
 
-/** Step 1: the analysis loading state. */
 export const beginAnalysis = mutation({
   args: { wallet: v.string() },
   handler: async (ctx, args) => advance(ctx, await requireWritingWallet(ctx, args.wallet), "analyzing"),
 });
 
-/** Step 2: the eligibility tier, and on to "eligible". */
 export const startAnalysis = mutation({
   args: { wallet: v.string() },
   handler: async (ctx, args) => {
@@ -187,7 +168,6 @@ export const startAnalysis = mutation({
   },
 });
 
-/** The optional share on X (eligible → xPending). */
 export const startTweet = mutation({
   args: { wallet: v.string() },
   handler: async (ctx, args) => {
@@ -210,7 +190,6 @@ export const confirmTweet = mutation({
   },
 });
 
-/** Skips the share. */
 export const skipTweet = mutation({
   args: { wallet: v.string() },
   handler: async (ctx, args) => {
@@ -220,7 +199,6 @@ export const skipTweet = mutation({
   },
 });
 
-/** The claim loading state, while the page asks the faucet for the wallet's funds. */
 export const beginClaim = mutation({
   args: { wallet: v.string() },
   handler: async (ctx, args) => {
@@ -230,25 +208,19 @@ export const beginClaim = mutation({
   },
 });
 
-/**
- * Completes onboarding: with the wallet's existing funds (the testnet's one-click entry, after the faucet's grant), or
- * with the legacy starter grant. Every wallet enters; nothing caps the count. The faucet keeps its own per-wallet and
- * per-network limits.
- */
+/** Completes onboarding: with the wallet's existing funds (the testnet's one-click entry, after the faucet's grant), or with the legacy starter grant. The faucet keeps its own per-wallet and per-network limits. */
 export const claim = mutation({
   args: { wallet: v.string(), useExistingFunds: v.optional(v.boolean()), network: v.optional(onboardingNetwork) },
   handler: async (ctx, args) => {
     const wallet = await requireWritingWallet(ctx, args.wallet);
     const profile = await requireProfile(ctx, wallet, "entering");
     if (profile.onboardingStep === "done") {
-      // Done elsewhere: this network is added; the wallet takes no second seat.
       const networks = doneNetworksOf(profile);
       if (args.network && !networks.includes(args.network)) {
         await ctx.db.patch(profile._id, { doneNetworks: [...networks, args.network] });
       }
       return { status: "done" as const, allocatedUsd: profile.allocatedUsd ?? 0 };
     }
-    // A coded reason, so the page can say what is missing instead of a generic server error.
     if (args.useExistingFunds && !ENTERABLE.has(profile.onboardingStep ?? "")) {
       throw codedError("SETUP_INCOMPLETE: run the wallet check before entering.");
     }
@@ -261,7 +233,6 @@ export const claim = mutation({
       ...(args.network ? { doneNetworks: [args.network] } : {}),
     });
     const next = { userCount: counts.userCount + 1, totalGrantedUsd: counts.totalGrantedUsd + allocatedUsd };
-    // `status` stays "open": a row closed under the old cap reopens on the next entry.
     if (counts.row) await ctx.db.patch(counts.row._id, { ...next, status: "open" as const });
     else await ctx.db.insert("onboardingEconomy", { ...next, status: "open" });
     return { status: "done" as const, allocatedUsd };

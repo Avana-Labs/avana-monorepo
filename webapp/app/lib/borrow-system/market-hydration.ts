@@ -16,11 +16,6 @@ import { marketTokenName } from "@/app/lib/markets/token-names"
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 import { borrowSpokeName } from "@/app/lib/borrow-market-rows"
 
-/**
- * One Borrow row from services/convex `markets.listMarketSnapshots`: a collateral market
- * (`pool`, one per marketId) or a CDP Spoke debt reserve (`asset`). Loose `scope: string` so the
- * raw query result (which also carries lend rows) is assignable without a cast.
- */
 export type ConvexMarketSnapshot = {
   slug: string
   scope: string
@@ -57,9 +52,7 @@ export type ConvexMarketSnapshot = {
   tvlUsd: number
   volumeUsd: number
   feesUsd: number
-  /** Pools: the market's accepted LP price (LPOracle). */
   lpPriceUsd?: number
-  /** Debt assets: the token's USD price from the app's price snapshot (`prices.getPriceSnapshot`), when it has one. */
   assetPriceUsd?: number
 }
 
@@ -71,7 +64,6 @@ function usd6(value: number | undefined) {
   return parseFixed(Math.max(0, Number.isFinite(value) ? (value as number) : 0).toFixed(6), 6)
 }
 
-// From the ratio's printed digits: toFixed(18) reads the float's binary digits (80 % gave 0.800000000000000044).
 function wadFromPct(pct: number | undefined) {
   return amountToUnits(Math.max(0, Number.isFinite(pct) ? (pct as number) : 0) / 100, 18)
 }
@@ -94,7 +86,6 @@ function pairVisuals(snap: ConvexMarketSnapshot): [BorrowVisual, BorrowVisual] {
   const listed = snap.visuals ?? []
   if (listed.length >= 2) {
     const [a, b] = listed
-    // The app's icon file wins over the snapshot's URL, which can name a file the app does not ship.
     return [
       { ...a, iconUrl: titleIconUrl(a.symbol, a.iconUrl) },
       { ...b, iconUrl: titleIconUrl(b.symbol, b.iconUrl) },
@@ -120,10 +111,8 @@ function category(value: string | undefined, symbol: string): BorrowAssetRecord[
   return "crypto"
 }
 
-/** A CDP Spoke's name as Borrow writes it (`borrowSpokeName`, kept beside the Borrow section titles). */
 export { borrowSpokeName }
 
-/** A collateral market as services/convex reports it. Fields it does not report stay empty. */
 export function borrowMarketFromSnapshot(
   row: ConvexMarketSnapshot,
   related: readonly ConvexMarketSnapshot[],
@@ -181,22 +170,16 @@ export function borrowMarketFromSnapshot(
   }
 }
 
-/**
- * A market's collateral borrows only the debt reserves of its own CDP Spoke. The chain is the
- * match only when a row does not name its Spoke.
- */
 function sameSpokeOrChain(asset: ConvexMarketSnapshot, pool: ConvexMarketSnapshot) {
   if (asset.spokeId && pool.spokeId) return asset.spokeId.toLowerCase() === pool.spokeId.toLowerCase()
   return asset.chainId !== undefined && asset.chainId === pool.chainId
 }
 
-/** A CDP Spoke debt reserve as services/convex reports it. */
 export function borrowAssetFromSnapshot(
   row: ConvexMarketSnapshot,
   related: readonly ConvexMarketSnapshot[],
 ): BorrowAssetRecord {
   const snap = withDebtReserveFixture(row)
-  // A debt reserve's slug is scoped to its Spoke ("uni-v3-stable:dai"): its token is the part after the colon.
   const symbol = snap.symbol?.trim() || assetIdSymbol(snap.slug)
   const borrowed = usd6(snap.borrowedUsd)
   return {
@@ -220,7 +203,6 @@ export function borrowAssetFromSnapshot(
     ...(snap.fixture ? { fixture: true } : {}),
     reserveFactorPct: finite(snap.reserveFactorPct),
     snapshot: {
-      // 0 when the price snapshot has no price for the token: the action pages treat it as unpriced.
       priceUsd6: snap.assetPriceUsd !== undefined && snap.assetPriceUsd > 0 ? usd6(snap.assetPriceUsd) : 0n,
       priceChange24hWad: 0n,
       availableLiquidityUsd6: usd6(snap.availableUsd),
@@ -234,11 +216,6 @@ export function borrowAssetFromSnapshot(
   }
 }
 
-/**
- * Replace the Borrow markets and debt reserves of a state with what services/convex reports, so
- * lists, detail pages and the action pages all read the markets listed on chain and nothing else.
- * Wallet accounts are untouched. Returns the SAME state reference when nothing changed.
- */
 export function mergeConvexMarketSnapshots(
   state: BorrowSystemState,
   snapshots: readonly ConvexMarketSnapshot[],
@@ -256,7 +233,6 @@ export function mergeConvexMarketSnapshots(
   return { ...state, markets, assets }
 }
 
-/** A Borrow state with no markets yet and an empty account for the wallet. */
 export function emptyBorrowSystemState(walletId: string, now = Date.now()): BorrowSystemState {
   return {
     now,

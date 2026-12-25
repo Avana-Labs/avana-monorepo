@@ -1,9 +1,3 @@
-/**
- * The Uniswap V4Quoter read that prices a GHO Loop's multi-hop legs (`chain.ts`): `quoteExactInput` over hookless
- * pools keyed by (fee, tick spacing). Native ETH is the currency address(0).
- */
-
-/** Hookless Uniswap v4 pools tried for each hop. */
 export const V4_POOL_KEYS: readonly { fee: number; tickSpacing: number }[] = [
   { fee: 100, tickSpacing: 1 },
   { fee: 500, tickSpacing: 10 },
