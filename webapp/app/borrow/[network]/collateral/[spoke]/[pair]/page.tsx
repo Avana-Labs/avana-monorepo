@@ -48,13 +48,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function MarketDetailPage({ params }: PageProps) {
   await connection()
+  // The pool lists name no market: they are read while the address is looked up.
+  const docsPromise = fetchCollateralMarketDocs()
+  const borrowPromise = fetchBorrowPage().catch(() => null)
   const market = await marketOfPage(params)
   if (!market.found) {
     if (market.otherNetwork) return <NotFoundContent otherNetwork={market.otherNetwork} />
     notFound()
   }
 
-  const docs = await fetchCollateralMarketDocs()
+  const docs = await docsPromise
   // A pool's bands share its address; the page is its canonical band's.
   const slug = canonicalBandSlug(market.id, docs)
   const marketId = slug
@@ -65,7 +68,7 @@ export default async function MarketDetailPage({ params }: PageProps) {
     loadPoolBandsHeroHistory([slug, ...bandSlugs.filter((band) => band !== slug)]),
     preloadDetailQuickStats("pool", marketId),
     detailPromise,
-    fetchBorrowPage().catch(() => null),
+    borrowPromise,
   ])
   if (!detailRaw) notFound()
   const bands = await fetchCollateralBands(slug, { docs, borrow })
