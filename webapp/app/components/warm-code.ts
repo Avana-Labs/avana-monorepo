@@ -27,7 +27,7 @@ const LATE_PARTS: readonly (() => Promise<unknown>)[] = [
   () => import("@/app/components/action-page/action-page-client"),
   () => import("@/app/components/action-page/asset-menu-sheet"),
   () => import("@/app/components/home/token-picker-dialog"),
-  () => import("@/app/swap/swap-asset-picker-dialog"),
+  () => import("@/app/actions/swap/swap-asset-picker-dialog"),
   () => import("@/app/portfolio-2/portfolio-2-client"),
   () => import("@/app/ask/ask-ai-page-client"),
   () => import("@/app/components/search-command"),

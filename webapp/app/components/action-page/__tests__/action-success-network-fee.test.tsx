@@ -78,7 +78,7 @@ describe("ActionSuccessStage platform fee", () => {
   it("keeps the fee a swap receipt carries", () => {
     render(
       <ActionSuccessStage
-        closeHref="/swap"
+        closeHref="/actions/swap"
         success={{
           ...base,
           title: "Swap successful.",

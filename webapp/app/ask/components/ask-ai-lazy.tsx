@@ -49,7 +49,7 @@ function lazyPart<Props extends object>(load: () => Promise<ComponentType<Props>
 const FORM_PLACEHOLDER = <Skeleton className="h-[300px] w-full rounded-radius-xl" />
 
 const action = lazyPart(() => import("@/app/components/action-page/action-page-client").then((mod) => mod.ActionPageClient), FORM_PLACEHOLDER)
-const swap = lazyPart(() => import("@/app/swap/swap-page-client").then((mod) => mod.SwapPageClient), FORM_PLACEHOLDER)
+const swap = lazyPart(() => import("@/app/actions/swap/swap-page-client").then((mod) => mod.SwapPageClient), FORM_PLACEHOLDER)
 const umbrella = lazyPart(() => import("@/app/umbrella/umbrella-stake-card").then((mod) => mod.UmbrellaStakeCard), FORM_PLACEHOLDER)
 const runCards = lazyPart(() => import("./ask-ai-run-cards").then((mod) => mod.AskAiRunCards))
 const markdown = lazyPart(() =>

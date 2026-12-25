@@ -11,7 +11,7 @@ if (!/^(https:\/\/[a-z0-9.-]+|http:\/\/localhost:\d+)$/.test(origin)) {
 }
 
 // WARM_PAGES (comma-separated paths) narrows the list for a local dry run.
-const PAGES = process.env.WARM_PAGES?.split(",") ?? ["/", "/earn", "/borrow", "/loop", "/portfolio", "/rewards", "/umbrella", "/ask", "/swap"]
+const PAGES = process.env.WARM_PAGES?.split(",") ?? ["/", "/earn", "/borrow", "/loop", "/portfolio", "/rewards", "/umbrella", "/ask", "/actions/swap"]
 const HEADERS = { "user-agent": "Mozilla/5.0 (compatible; avana-deploy-warm)" }
 
 async function timed(url, init) {

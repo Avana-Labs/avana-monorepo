@@ -233,7 +233,7 @@ export function swapFromHref(symbol: string, returnHref: MenuReturn): string | n
   const asset = SWAP_ASSETS.find(
     (item) => item.isSwapEnabled && !item.isLpToken && (item.symbol.toLowerCase() === wanted || item.id === wanted),
   )
-  return asset ? `/swap?${new URLSearchParams({ from: asset.id, return: returnHref }).toString()}` : null
+  return asset ? `/actions/swap?${new URLSearchParams({ from: asset.id, return: returnHref }).toString()}` : null
 }
 
 export function repayDebtHref(debt: { marketId: string; debtId: string }, returnHref: MenuReturn): string {

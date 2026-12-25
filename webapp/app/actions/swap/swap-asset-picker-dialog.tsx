@@ -3,7 +3,7 @@
 import { useRef, useState } from "react"
 import { canFocusTypingOnOpen } from "@/app/lib/ui/typing-focus"
 import { Wallet, X } from "@/app/components/icons"
-import { SwapAssetIcon } from "@/app/swap/swap-asset-icon"
+import { SwapAssetIcon } from "@/app/actions/swap/swap-asset-icon"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import type { SwapAsset, UserAssetBalance } from "@/app/lib/swap-system"
 import { useCurrency } from "@/app/lib/currency/use-currency"

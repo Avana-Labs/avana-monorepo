@@ -96,13 +96,13 @@ const mainButton = () => screen.getByTestId("action-footer-primary")
 
 // Empty-states spec, sections 3 and 4, on Umbrella's action card.
 describe("Umbrella action card states", () => {
-  it("Stake with no GHO in the wallet buys GHO on /swap, with no line over the button and at most the details line under it", () => {
+  it("Stake with no GHO in the wallet buys GHO on /actions/swap, with no line over the button and at most the details line under it", () => {
     renderSidebar(session([entry({ position: position({ balance: 0n }) })]))
     // "Swap for GHO" says it; no "No GHO yet" line repeats it.
     expect(screen.queryByTestId("action-status-line")).not.toBeInTheDocument()
     expect(mainButton()).toHaveTextContent("Swap for GHO")
     expect(mainButton()).toHaveAttribute("href", umbrellaSwapHref("GHO"))
-    expect(umbrellaSwapHref("GHO")).toBe("/swap?to=gho&return=%2Fumbrella")
+    expect(umbrellaSwapHref("GHO")).toBe("/actions/swap?to=gho&return=%2Fumbrella")
     // Under the button only the one details line may follow (the Swap pattern), never a status or note.
     // It sits in the held min-h-5 slot, which is empty or holds that line alone.
     const under = mainButton().nextElementSibling

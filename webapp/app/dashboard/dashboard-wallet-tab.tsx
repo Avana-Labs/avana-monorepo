@@ -417,7 +417,7 @@ export function SwapAction({ assetId, label }: { assetId: string; label: string 
   return (
     <div className="flex justify-end">
       <Button asChild size="table" variant="table-secondary" className={TABLE_ACTION_BUTTON}>
-        <Link href={`/swap?from=${encodeURIComponent(assetId)}`} aria-label={label}>
+        <Link href={`/actions/swap?from=${encodeURIComponent(assetId)}`} aria-label={label}>
           <ActionIcon label="swap" />
           {label}
         </Link>

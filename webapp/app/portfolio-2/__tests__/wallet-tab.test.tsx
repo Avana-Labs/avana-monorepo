@@ -209,7 +209,7 @@ describe("Portfolio 2 WalletTab", () => {
       within(tokens[1]).getByRole("link", { name: "Swap USDC" }),
     ]
     expect(swaps).toHaveLength(2)
-    for (const swap of swaps) expect(swap.getAttribute("href")).toBe("/swap?from=usdc")
+    for (const swap of swaps) expect(swap.getAttribute("href")).toBe("/actions/swap?from=usdc")
   })
 
   // Below sm the token table keeps the Asset and the value, right-aligned with the amount under it; Balance comes
@@ -242,7 +242,7 @@ describe("Portfolio 2 WalletTab", () => {
     const swaps = within(token).getAllByRole("link", { name: "Swap" })
     expect(swaps).toHaveLength(1)
     expect(swaps[0]?.closest("td")?.className).toContain("max-xl:hidden")
-    expect(within(token).getByRole("link", { name: "Swap USDC" }).getAttribute("href")).toBe("/swap?from=usdc")
+    expect(within(token).getByRole("link", { name: "Swap USDC" }).getAttribute("href")).toBe("/actions/swap?from=usdc")
     // The phone header is the figure menu: Value first, then Balance for every row.
     const trigger = within(table).getAllByRole("columnheader")[3]!.querySelector("[data-testid=phone-figure-menu]")!
     expect(trigger.textContent).toBe("Value")

@@ -28,7 +28,7 @@ vi.mock("@/app/lib/currency/use-currency", () => ({
   useCurrency: () => ({ exact: (value: number) => `$${value.toFixed(2)}` }),
 }))
 
-import { SwapPageClient } from "@/app/swap/swap-page-client"
+import { SwapPageClient } from "@/app/actions/swap/swap-page-client"
 import { SwapSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
 import { useSwapSession } from "@/app/lib/swap-system/use-swap-session"
 import { setSwapContracts } from "@/app/lib/swap-system/swap-contracts-sync"

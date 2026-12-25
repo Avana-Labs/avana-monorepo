@@ -34,7 +34,7 @@ export function DashboardQuickActions(_: { activeTab?: DashboardQuickActionsTab 
       id: "swap",
       label: t("Swap"),
       icon: Repeat2,
-      href: withReturn("/swap"),
+      href: withReturn("/actions/swap"),
     },
   ]
 

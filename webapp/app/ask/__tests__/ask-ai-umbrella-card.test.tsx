@@ -10,7 +10,7 @@ vi.mock("@/app/lib/avana-session/avana-sessions-context", async (original) => {
   return { ...(await original<object>()), AvanaIdentityContext: createContext<unknown>({ walletId: "0x00000000000000000000000000000000000000c1" }) }
 })
 vi.mock("@/app/components/action-page/action-page-client", () => ({ ActionPageClient: () => null }))
-vi.mock("@/app/swap/swap-page-client", () => ({ SwapPageClient: () => null }))
+vi.mock("@/app/actions/swap/swap-page-client", () => ({ SwapPageClient: () => null }))
 vi.mock("@/app/umbrella/umbrella-card-available", () => ({ umbrellaCardAvailable: () => available() }))
 vi.mock("@/app/umbrella/umbrella-stake-card", () => ({
   UmbrellaStakeCard: (p: { tab?: string; asset?: string; amount?: string }) => (

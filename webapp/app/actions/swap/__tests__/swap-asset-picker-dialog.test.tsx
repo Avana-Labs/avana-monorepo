@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { SwapAssetPickerDialog } from "@/app/swap/swap-asset-picker-dialog"
+import { SwapAssetPickerDialog } from "@/app/actions/swap/swap-asset-picker-dialog"
 import type { SwapAsset } from "@/app/lib/swap-system"
 
 vi.mock("@/app/lib/i18n/use-translation", () => ({

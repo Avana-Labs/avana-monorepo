@@ -18,7 +18,7 @@ vi.mock("@/app/components/action-page/action-page-client", () => ({
     </>
   ),
 }))
-vi.mock("@/app/swap/swap-page-client", () => ({ SwapPageClient: () => null }))
+vi.mock("@/app/actions/swap/swap-page-client", () => ({ SwapPageClient: () => null }))
 // The saved outcome goes to Convex (askAI.recordProposalOutcome); here a fake backend answers it.
 const mutation = vi.fn()
 vi.mock("../ask-ai-convex-boundary", () => ({ askAIBackendClient: () => ({ mutation }) }))

@@ -101,7 +101,7 @@ it("previews a guest swap at oracle prices without loading a wallet session", as
   expect(screen.getByText("Estimate at oracle prices")).toBeInTheDocument()
 })
 
-// The home Swap card shows the same collapsed quote row as /swap once its server quote is in.
+// The home Swap card shows the same collapsed quote row as /actions/swap once its server quote is in.
 it("shows the collapsed quote row after the quote, opening to the three rows", async () => {
   const engine = new MockSwapProvider()
   const quote = vi.fn((request: Record<string, unknown>) => engine.getQuote({ ...(request as never), walletId: "w" }))
@@ -140,7 +140,7 @@ it("shows the collapsed quote row after the quote, opening to the three rows", a
   ).toEqual(["Price impact", "Max slippage", "Provider"])
 })
 
-it("fills Max with the ETH balance less the gas reserve, as /swap does", () => {
+it("fills Max with the ETH balance less the gas reserve, as /actions/swap does", () => {
   const engine = new MockSwapProvider()
   const quote = vi.fn((request: Record<string, unknown>) => engine.getQuote({ ...(request as never), walletId: "w" }))
   const session = {

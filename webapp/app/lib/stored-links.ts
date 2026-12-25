@@ -5,6 +5,7 @@ const MOVED: ReadonlyArray<readonly [RegExp, string]> = [
   [/^\/(?:lend|hub)(?=[?#]|$)/, "/earn"],
   [/^\/borrow\/markets(?=\/[^/?#])/, "/borrow/collateral"],
   [/^\/dashboard(?=[/?#]|$)/, "/portfolio"],
+  [/^\/swap(?=[/?#]|$)/, "/actions/swap"],
 ]
 
 /** Today's address of a stored link, its id, query and hash kept; any other link as it is. */

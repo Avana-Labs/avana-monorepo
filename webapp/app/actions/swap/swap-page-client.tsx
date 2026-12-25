@@ -16,7 +16,7 @@ import { ActionProcessingStage } from "@/app/components/action-page/action-proce
 import { ActionSuccessStage } from "@/app/components/action-page/action-success-stage"
 
 import { useCallback, useEffect, useMemo, useState, useRef } from "react"
-import { SwapAssetIcon } from "@/app/swap/swap-asset-icon"
+import { SwapAssetIcon } from "@/app/actions/swap/swap-asset-icon"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
 import { PercentChips, QuickPickIcons, fractionAmount } from "@/app/components/action-page/field-quick-chips"

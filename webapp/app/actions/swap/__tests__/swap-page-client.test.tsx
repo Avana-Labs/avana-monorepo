@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { SwapPageClient } from "@/app/swap/swap-page-client"
+import { SwapPageClient } from "@/app/actions/swap/swap-page-client"
 import { AvanaSessionsProvider } from "@/app/lib/avana-session/chain-sessions-provider"
 import { TransactAccessContext } from "@/app/lib/transact-access"
 
@@ -27,7 +27,7 @@ function renderSwap() {
 }
 
 describe("SwapPageClient", () => {
-  // Prod 2026-09-23: a guest on /swap saw only a disabled "Select assets" button.
+  // Prod 2026-09-23: a guest on /actions/swap saw only a disabled "Select assets" button.
   it("offers a guest Get Started instead of a disabled button", () => {
     render(
       <TransactAccessContext.Provider value="guest">

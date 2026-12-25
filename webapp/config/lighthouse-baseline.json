@@ -13,7 +13,7 @@
       "domNodes": 242,
       "mainThreadWorkMs": 2925
     },
-    "/swap": {
+    "/actions/swap": {
       "performance": 62,
       "accessibility": 96,
       "best-practices": 100,

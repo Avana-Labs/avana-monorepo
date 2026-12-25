@@ -48,11 +48,11 @@ describe("ActionSelectStage empty state access", () => {
   })
 
   it("makes the empty list's next step the main button for a ready wallet", () => {
-    renderPicker("ready", [], { label: "Get LP on Swap", href: "/swap" })
+    renderPicker("ready", [], { label: "Get LP on Swap", href: "/actions/swap" })
     expect(screen.queryByText("No assets in your wallet")).toBeNull()
     const cta = screen.getByTestId("action-footer-primary")
     expect(cta).toHaveTextContent("Get LP on Swap")
-    expect(cta).toHaveAttribute("href", "/swap")
+    expect(cta).toHaveAttribute("href", "/actions/swap")
     expect(screen.queryByTestId("action-select-setup-notice")).toBeNull()
   })
 })
@@ -74,7 +74,7 @@ describe("ActionSelectStage before onboarding is finished", () => {
   })
 
   it("gives an empty wallet one Enter the testnet button, not a second onboarding CTA", () => {
-    renderPicker("needs-onboarding", [], { label: "Get LP on Swap", href: "/swap" })
+    renderPicker("needs-onboarding", [], { label: "Get LP on Swap", href: "/actions/swap" })
     expect(screen.getByText("No assets in your wallet")).toBeInTheDocument()
     expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["Enter the testnet"])
   })

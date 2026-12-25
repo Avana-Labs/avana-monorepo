@@ -49,13 +49,13 @@ test.describe("cold visits on slow connections", () => {
     await expect(page.getByRole("option").first()).toContainText("USDC")
   })
 
-  for (const route of ["/earn", "/portfolio", "/swap"]) {
+  for (const route of ["/earn", "/portfolio", "/actions/swap"]) {
     test(`${route} renders on a cold connection`, async ({ page }) => {
       const errors: string[] = []
       page.on("pageerror", (error) => errors.push(error.message))
       await page.goto(route, { waitUntil: "domcontentloaded" })
       const content =
-        route === "/swap" ? page.getByRole("button", { name: /^Sell asset/ }) : page.getByRole("main").first()
+        route === "/actions/swap" ? page.getByRole("button", { name: /^Sell asset/ }) : page.getByRole("main").first()
       await expect(content).toBeVisible({ timeout: 20_000 })
       expect(errors).toEqual([])
     })

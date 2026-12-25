@@ -34,12 +34,13 @@ export function safeInternalHref(value: string | null | undefined): string | nul
   return `${url.pathname}${url.search}${url.hash}`
 }
 
-/** Those open only from inside the app (lib/opened-from-app.ts), so a `return` in an outside link must not name one: Close would open it from inside. */
+/** Those open only from inside the app (lib/opened-from-app.ts), so a `return` in an outside link must not name one: Close would open it from inside. The plain Swap form (/actions/swap with no query) is a page like any other. */
 export function opensAction(href: string): boolean {
   try {
     const url = new URL(href, INTERNAL_BASE)
     const path = decodeURIComponent(url.pathname)
-    return /^\/+actions(?:\/|$)/i.test(path) || (/^\/+swap\/*$/i.test(path) && url.search !== "") || (/^\/+umbrella\/*$/i.test(path) && url.searchParams.has("amount"))
+    if (/^\/+actions\/+swap\/*$/i.test(path)) return url.search !== ""
+    return /^\/+actions(?:\/|$)/i.test(path) || (/^\/+umbrella\/*$/i.test(path) && url.searchParams.has("amount"))
   } catch {
     return true
   }

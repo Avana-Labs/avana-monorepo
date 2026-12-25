@@ -1,7 +1,7 @@
 "use client"
 
 import { SWAP_ASSETS } from "@/app/lib/swap-system"
-import { SwapPageClient } from "@/app/swap/swap-page-client"
+import { SwapPageClient } from "@/app/actions/swap/swap-page-client"
 import { FreshOnEachVisit } from "@/app/components/action-page/fresh-on-each-visit"
 
 /** The Swap asset a token symbol names, when the Swap form trades it (an LP token never). */

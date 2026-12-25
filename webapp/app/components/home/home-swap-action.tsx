@@ -67,7 +67,7 @@ const ActionProcessingStage = preloadedComponent(
   () => null,
 )
 const SwapAssetPickerDialog = preloadedComponent(
-  () => import("@/app/swap/swap-asset-picker-dialog").then((mod) => mod.SwapAssetPickerDialog),
+  () => import("@/app/actions/swap/swap-asset-picker-dialog").then((mod) => mod.SwapAssetPickerDialog),
   () => null,
 )
 
@@ -267,7 +267,7 @@ export function HomeSwapAction() {
       balanceLabel: t("Balance"),
       balanceValue: `${formatAmount(validation.maxAmount)} ${inputAsset.symbol}`,
       maxAmount: validation.maxAmount,
-      // The review's key rows, as on /swap: Rate, Minimum received, Price impact, Provider and the fees.
+      // The review's key rows, as on /actions/swap: Rate, Minimum received, Price impact, Provider and the fees.
       metrics: [
         {
           id: "minimum-received",
@@ -339,7 +339,7 @@ export function HomeSwapAction() {
       setStage("configure")
       return
     }
-    // Safety parity with /swap: never submit on the wrong network, and require an explicit acknowledgement for a high price-impact swap.
+    // Safety parity with /actions/swap: never submit on the wrong network, and require an explicit acknowledgement for a high price-impact swap.
     if (networkGuard.isWrongNetwork && !(await networkGuard.switchToTarget())) return
     if (priceImpactPct >= HIGH_PRICE_IMPACT_PCT && !acceptedPriceImpact) return
     setIsPending(true)
@@ -641,7 +641,7 @@ export function HomeSwapAction() {
 
           {/* Below the button, so the quote landing never moves it (as on Uniswap). */}
           {restriction ? (
-            // An amount the button refuses ("Insufficient ETH") sends nothing, so it charges nothing: the resting $0.00 fee, as on /swap and a refused Earn or Borrow amount, never the refused amount's fee once its quote lands (Trade: "Insufficient ETH · 1 ETH = 4.44 AAPL · Avana fee $15.25").
+            // An amount the button refuses ("Insufficient ETH") sends nothing, so it charges nothing: the resting $0.00 fee, as on /actions/swap and a refused Earn or Borrow amount, never the refused amount's fee once its quote lands (Trade: "Insufficient ETH · 1 ETH = 4.44 AAPL · Avana fee $15.25").
             <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
               <ActionCostLine conversion={fallbackConversion} fee={exact(0)} cost={gasCostLabel} />
             </div>

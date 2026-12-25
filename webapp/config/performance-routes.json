@@ -1,7 +1,7 @@
 {
   "primaryRoutes": [
     { "route": "/", "heroText": "Borrow TVL", "marker": "Borrow" },
-    { "route": "/swap", "heroText": "Swap", "heroRole": "heading", "marker": "Swap | Avana" },
+    { "route": "/actions/swap", "heroText": "Swap", "heroRole": "heading", "marker": "Swap | Avana" },
     { "route": "/borrow", "heroText": "Borrow TVL", "marker": "Borrow | Avana" },
     { "route": "/borrow/collateral/uni-v3-bluechip-weth-usdc", "heroText": "Market on", "marker": "About WETH / USDC" },
     { "route": "/borrow/assets/uni-v3-bluechip%3Ausdc", "heroText": "USDC", "marker": "About USD Coin" },

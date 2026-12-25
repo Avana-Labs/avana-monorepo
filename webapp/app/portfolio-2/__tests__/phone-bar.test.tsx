@@ -77,7 +77,7 @@ describe("the Portfolio's phone bar, by tab", () => {
     expect(labels(bar("wallet", {}))).toEqual(["Swap"])
     const model = bar("wallet", { depositable: ["usdc", "gho"] })
     expect(labels(model)).toEqual(["Swap", "Deposit"])
-    expect(model.main.href).toBe("/swap")
+    expect(model.main.href).toBe("/actions/swap")
     expect(query(model.more[0]!.href).get("return")).toBe("/portfolio?tab=wallet")
   })
 })

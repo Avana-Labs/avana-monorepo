@@ -96,8 +96,8 @@ describe("the gap under the network notice", () => {
     expect(close.parentElement!.className).not.toContain("flex-wrap")
   })
 
-  it("/swap keeps its own layout", () => {
-    nav.pathname = "/swap"
+  it("/actions/swap keeps its own layout", () => {
+    nav.pathname = "/actions/swap"
     renderSlot("sandbox")
     expect(screen.getByTestId("network-notice-slot").className).not.toContain("mb-10")
   })

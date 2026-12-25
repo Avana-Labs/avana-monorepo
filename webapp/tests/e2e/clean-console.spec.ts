@@ -8,7 +8,7 @@ import { expect, test, type Page } from "@playwright/test"
  * `STRICT_CONSOLE=1 PLAYWRIGHT_BASE_URL=https://... npx playwright test clean-console`.
  */
 
-const ROUTES = ["/", "/borrow", "/earn", "/loop", "/portfolio", "/umbrella", "/swap", "/rewards", "/activity", "/ask"]
+const ROUTES = ["/", "/borrow", "/earn", "/loop", "/portfolio", "/umbrella", "/actions/swap", "/rewards", "/activity", "/ask"]
 const NETWORKS = ["sandbox", "ethereum-sepolia"] as const
 const VIEWPORTS = { desktop: { width: 1440, height: 900 }, phone: { width: 375, height: 812 } }
 /** Long enough for what waits for an idle page (prices, preloaded tabs) and for the browser's unused-preload warning. */

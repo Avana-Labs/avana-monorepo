@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/app/components/action-page/action-page-client", () => ({ ActionPageClient: () => <div data-testid="action" /> }))
-vi.mock("@/app/swap/swap-page-client", () => ({ SwapPageClient: () => <div data-testid="swap" /> }))
+vi.mock("@/app/actions/swap/swap-page-client", () => ({ SwapPageClient: () => <div data-testid="swap" /> }))
 const getStarted = vi.fn()
 vi.mock("@/app/lib/transact-access", () => ({
   useTransactAccessCta: () => ({ label: "Get Started", href: "/get-started", onClick: (event?: { preventDefault: () => void }) => (event?.preventDefault(), getStarted()) }),

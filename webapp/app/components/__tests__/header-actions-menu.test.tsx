@@ -42,7 +42,7 @@ describe("quick actions list", () => {
       ["Borrow", "borrow", "/actions/borrow"],
       ["Repay", "repay", "/actions/repay"],
       ["Loop", "loop", "/actions/loop"],
-      ["Swap", "swap", "/swap"],
+      ["Swap", "swap", "/actions/swap"],
       ["Pledge LP", "pledge", "/actions/pledge"],
       ["Stake", "stake", "/umbrella?tab=stake"],
       ["Rewards", "claim", "/rewards"],
@@ -53,7 +53,7 @@ describe("quick actions list", () => {
     for (const { label, href } of QUICK_ACTIONS) {
       expect(label.split(" ").length, label).toBeLessThanOrEqual(2)
       const umbrella = /^\/umbrella\?tab=([a-z]+)$/.exec(href)
-      if (href.startsWith("/actions/")) expect(actionOfHref(href), href).not.toBeNull()
+      if (href.startsWith("/actions/") && !existsSync(resolve(__dirname, `../..${href}/page.tsx`))) expect(actionOfHref(href), href).not.toBeNull()
       else if (umbrella) expect(parseUmbrellaTab(umbrella[1]), href).toBe(umbrella[1])
       else expect(existsSync(resolve(__dirname, `../..${href}/page.tsx`)), href).toBe(true)
     }

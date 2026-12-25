@@ -72,7 +72,7 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
     }
   }
 
-  if (pathPrefix(pathname, "/swap")) {
+  if (pathPrefix(pathname, "/actions/swap")) {
     return {
       ...IDLE,
       walletSession: true,

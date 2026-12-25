@@ -80,8 +80,8 @@ describe("Lighthouse baseline gate", () => {
   })
 
   it("fails a route with no recorded baseline rather than letting it through", () => {
-    expect(compareToBaseline("/swap", summarizeRuns([report()]), undefined)).toEqual([
-      "/swap: no baseline recorded (run with --update-baseline)",
+    expect(compareToBaseline("/actions/swap", summarizeRuns([report()]), undefined)).toEqual([
+      "/actions/swap: no baseline recorded (run with --update-baseline)",
     ])
   })
 })

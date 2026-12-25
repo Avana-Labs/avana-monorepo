@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
-import { SwapPageClient } from "@/app/swap/swap-page-client"
+import { SwapPageClient } from "@/app/actions/swap/swap-page-client"
 import { SwapSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
 import { resetAppSettingsForTests, setAppSettings } from "@/app/lib/settings/app-settings"
 import type { SwapQuoteRequest } from "@/app/lib/swap-system/quote-types"

@@ -77,7 +77,7 @@ describe("Portfolio lend market scope", () => {
 // AN-11: while the account panel is open, every page opens at least Portfolio's subscriptions (chain and Sandbox), so
 // the panel's total and Activity read the same sessions everywhere; a closed panel leaves the route's scope alone.
 describe("account panel scope", () => {
-  const ROUTES = ["/portfolio", "/earn", "/umbrella", "/borrow", "/loop", "/swap", "/rewards", "/", "/ask"]
+  const ROUTES = ["/portfolio", "/earn", "/umbrella", "/borrow", "/loop", "/actions/swap", "/rewards", "/", "/ask"]
 
   it.each(["chain", "sandbox"] as const)("widens every route to Portfolio's scope while the panel is open (%s)", async (kind) => {
     const scopes =

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { mainButtonLook, mainButtonState } from "../main-button"
 
 const action = { label: "Deposit" }
-const step = { label: "Get LP", href: "/swap" }
+const step = { label: "Get LP", href: "/actions/swap" }
 
 describe("mainButtonState next step", () => {
   it("is the gray neutral button before an amount", () => {

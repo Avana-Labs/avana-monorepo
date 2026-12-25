@@ -330,7 +330,7 @@ function transactionCopy(tx: FeedTransaction, names: FeedNames): Copy {
         tx.swapInputSymbol && tx.swapOutputSymbol
           ? `${tokens(tx.swapInputAmount ?? 0)} ${tx.swapInputSymbol} → ${tokens(tx.swapOutputAmount ?? 0)} ${tx.swapOutputSymbol}`
           : amount
-      return { category: "earn", title: "Swap filled", body, href: "/swap" }
+      return { category: "earn", title: "Swap filled", body, href: "/actions/swap" }
     }
     case "umbrella": {
       const titles: Record<string, Phrase> = {
@@ -523,7 +523,7 @@ function starterHistory(startAt: number): FeedItem[] {
       kind: "tx",
       title: "Swap filled" satisfies Phrase,
       body: "2,500 USDC → 2,497.10 USDT",
-      href: "/swap",
+      href: "/actions/swap",
       createdAt: startAt - 9 * HOUR_MS,
       readByDefault: false,
     },

@@ -1359,7 +1359,7 @@ function loopSwapHref(symbol: string, returnHref: string) {
   const asset = SWAP_ASSETS.find(
     (item) => item.symbol.toUpperCase() === symbol.toUpperCase() && item.isSwapEnabled && !item.isLpToken,
   )
-  return asset ? `/swap?${new URLSearchParams({ to: asset.id, return: returnHref })}` : null
+  return asset ? `/actions/swap?${new URLSearchParams({ to: asset.id, return: returnHref })}` : null
 }
 
 /** A leverage rounded down to the hundredth it shows: 3.683× reads 3.68×, never a 3.70× the figures do not reach. */

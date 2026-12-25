@@ -151,7 +151,7 @@ const QUEST_ACTIONS: Record<string, { href?: string; dialog?: QuestDialog; cta: 
   "first-borrow": { href: "/borrow", cta: "Borrow" },
   "first-repay": { href: "/borrow", cta: "Repay" },
   "pledge-uniswap-v3-position": { href: "/borrow", cta: "Pledge" },
-  "first-swap": { href: "/swap", cta: "Swap" },
+  "first-swap": { href: "/actions/swap", cta: "Swap" },
   "stake-umbrella": { href: "/umbrella", cta: "Stake" },
   "first-loop": { href: "/loop", cta: "Loop" },
 }

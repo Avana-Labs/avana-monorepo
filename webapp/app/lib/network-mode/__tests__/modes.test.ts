@@ -100,6 +100,7 @@ describe("network modes", () => {
     expect(networkSwitchDestination("/borrow", "sandbox")).toBe("/borrow")
     expect(networkSwitchDestination("/portfolio", "ethereum-sepolia")).toBe("/portfolio")
     expect(networkSwitchDestination("/umbrella", "ethereum-sepolia")).toBe("/umbrella")
+    expect(networkSwitchDestination("/actions/swap", "ethereum-sepolia")).toBe("/actions/swap")
     expect(networkSwitchDestination("/borrow/collateral/raydium-sol-usdc", "ethereum-sepolia")).toBe("/borrow")
     expect(networkSwitchDestination("/borrow/assets/uni-v3-stable:dai", "ethereum-sepolia")).toBe("/borrow")
     expect(networkSwitchDestination("/earn/assets/usdc", "sandbox")).toBe("/earn")
