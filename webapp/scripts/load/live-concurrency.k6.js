@@ -54,11 +54,30 @@ const MAX_ERROR_RATE = Number(__ENV.MAX_ERROR_RATE || 0.01)
 // Read-only endpoints that model what a browsing/authenticated user polls. Adjust the
 // paths to match the deployment under test; these are the app's balance/market reads.
 const READ_ENDPOINTS = [
-  "/", // home / market overview shell
-  "/borrow", // market list read path
-  "/earn", // supply market read path
-  "/portfolio", // portfolio/balance read path
+  "/", // Home
+  "/earn",
+  "/borrow",
+  "/loop",
+  "/portfolio",
+  "/rewards",
+  "/umbrella",
+  "/ask",
+  "/earn/assets/usdc",
+  "/borrow/collateral/uni-v3-bluechip-weth-usdc",
+  "/loop/markets/eth-usdt--usdt",
 ]
+
+// A protected preview deployment is reached with Vercel's automation bypass secret (never logged).
+const BYPASS = __ENV.VERCEL_AUTOMATION_BYPASS_SECRET || ""
+// Pages travel compressed, as a browser asks for them: a 465 KB page is about 35 KB on the wire.
+const HEADERS = {
+  "accept-encoding": "br, gzip",
+  ...(BYPASS ? { "x-vercel-protection-bypass": BYPASS, "x-vercel-set-bypass-cookie": "true" } : {}),
+}
+// USERS people browsing at once, each opening a page every THINK_S seconds on average: modelled as a request rate,
+// so the load of 10,000 people does not need 10,000 virtual users on the machine that sends it.
+const USERS = Number(__ENV.USERS || 0)
+const THINK_S = Number(__ENV.THINK_S || 3)
 
 // --- Custom metrics ----------------------------------------------------------------
 
@@ -97,9 +116,25 @@ const wsScenario = CONVEX_WS_URL
     }
   : {}
 
+const arrivalScenario = {
+  executor: "ramping-arrival-rate",
+  exec: "httpOpen",
+  startRate: 0,
+  timeUnit: "1s",
+  preAllocatedVUs: Math.min(Number(__ENV.MAX_VUS || 2000), Math.ceil(USERS / THINK_S)),
+  maxVUs: Number(__ENV.MAX_VUS || Math.min(4000, Math.ceil((USERS / THINK_S) * 2))),
+  stages: [
+    { duration: "1m", target: Math.ceil(USERS / THINK_S / 10) },
+    { duration: "2m", target: Math.ceil(USERS / THINK_S / 2) },
+    { duration: "2m", target: Math.ceil(USERS / THINK_S) },
+    { duration: "3m", target: Math.ceil(USERS / THINK_S) },
+  ],
+}
+
 export const options = {
+  discardResponseBodies: true,
   scenarios: {
-    live_concurrency: httpScenario,
+    ...(USERS ? { browsing_people: arrivalScenario } : { live_concurrency: httpScenario }),
     ...wsScenario,
   },
   thresholds: {
@@ -142,18 +177,18 @@ export function setup() {
     )
   }
   // Smoke the target once so a misconfigured BASE_URL fails before the ramp starts.
-  const res = http.get(`${BASE_URL}/`, { tags: { name: "setup" } })
+  const res = http.get(`${BASE_URL}/`, { tags: { name: "setup" }, headers: HEADERS })
   check(res, { "target reachable": (r) => r.status !== 0 })
   return { baseUrl: BASE_URL, convexWsUrl: CONVEX_WS_URL }
 }
 
 // --- Virtual user loops -------------------------------------------------------------
 
-export function httpBrowse(data) {
-  const base = data.baseUrl
+function open(base) {
   const path = READ_ENDPOINTS[Math.floor(Math.random() * READ_ENDPOINTS.length)]
   const res = http.get(`${base}${path}`, {
     tags: { name: path },
+    headers: HEADERS,
     // A user waiting >P95_MS on a read is effectively a dropped experience.
     timeout: `${Math.max(P95_MS * 5, 5000)}ms`,
   })
@@ -168,9 +203,17 @@ export function httpBrowse(data) {
     "status is 2xx/3xx": () => ok,
     "not dropped": () => res.status !== 0,
   })
+}
 
+export function httpBrowse(data) {
+  open(data.baseUrl)
   // Model a browsing user's think-time between reads.
   sleep(Math.random() * 2 + 1)
+}
+
+/** One page opened by one of USERS people: the arrival rate carries the think time. */
+export function httpOpen(data) {
+  open(data.baseUrl)
 }
 
 // Retained for scripts that still call the default export (compatibility shim).
