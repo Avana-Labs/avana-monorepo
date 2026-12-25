@@ -166,6 +166,25 @@ describe("faucetQueue", () => {
     expect((await q.view(walletOf(7))).jobs).toHaveLength(2);
   });
 
+  test("a hundred wallets asking at once: each is queued once and gets its ETH once", async () => {
+    const q = setup();
+    const wallets = Array.from({ length: 100 }, (_, i) => walletOf(i + 1));
+    // Twenty of them press twice.
+    const joined = await Promise.all([...wallets, ...wallets.slice(0, 20)].map((wallet) => q.join(wallet)));
+    expect(joined.every((answer) => answer.state === "queued")).toBe(true);
+    const funded: string[] = [];
+    for (let round = 0; round < 30; round++) {
+      const got = await q.lease(0, 1);
+      if (got.state !== "leased" || got.jobs.length === 0) break;
+      funded.push(...got.jobs.map((job) => job.wallet));
+      const tx = hash(1_000 + round);
+      await q.sent(0, 1, { hash: tx, nonce: round, jobs: got.jobs.map((job) => ({ id: job.id, steps: [{ step: "gas", detail: "topped up to 0.025 ETH (1 wei)" }] })) });
+      await q.settle(0, 1, tx);
+    }
+    expect(funded).toHaveLength(100);
+    expect([...funded].sort()).toEqual([...wallets].sort());
+  });
+
   test("every new wallet from one network is queued, however many", async () => {
     const q = setup();
     const network = "203.0.113.7";
