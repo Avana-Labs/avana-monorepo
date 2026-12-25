@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { sandboxMarketRows, withoutRowLinks } from "../sandbox-market-rows"
 import { buildFinancialCard } from "../ask-ai-page-client"
-import { appMarketLink, markdownTableRows } from "../components/ask-ai-markdown"
+import { appMarketLink, holdsLongText, markdownTableRows } from "../components/ask-ai-markdown"
 import { pageMarketsAnswer } from "@/convex/lib/askAI/sandboxSnapshot"
 
 describe("the Loop rows Ask AI is sent", () => {
@@ -27,6 +27,13 @@ describe("the Loop rows Ask AI is sent", () => {
       slug: "dai-gho--gho",
       netApyPct: 9,
     })
+  })
+})
+
+describe("a table in an answer", () => {
+  it("shows a cell with a list in it as text, whole, and short figures as a table", () => {
+    expect(holdsLongText([["Earn", "13.01 wstETH ($25,644.79), 209,416.60 ARB ($22,284.52), 14.38 cbETH ($25,920.70)"]])).toBe(true)
+    expect(holdsLongText([["DAI / GHO", "18.40% at 5.50×", "5.02% APY + 0.51% risk premium"]])).toBe(false)
   })
 })
 

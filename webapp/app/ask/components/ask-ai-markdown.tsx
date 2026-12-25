@@ -74,9 +74,34 @@ export function figureColumns(rows: string[][], count: number): number[] {
   return right
 }
 
+/** The longest text a figure column holds on one line; a longer cell reads as text under its row's name. */
+const LONGEST_CELL = 48
+export const holdsLongText = (rows: string[][]): boolean => rows.some((cells) => cells.slice(1).some((cell) => cell.length > LONGEST_CELL))
+
 function MarkdownTable({ node }: { node?: HastNode }) {
   const { columns, rows, links } = markdownTableRows(node)
   if (columns.length < 2) return null
+  if (holdsLongText(rows))
+    return (
+      <dl className="my-4 space-y-3" data-testid="ask-ai-text-rows">
+        {rows.map((cells, index) => (
+          <div key={`md-row-${index}`}>
+            <dt className="font-semibold">
+              {links[index] ? (
+                <Link href={links[index]!} className="text-primary underline underline-offset-2">
+                  {cells[0] ?? ""}
+                </Link>
+              ) : (
+                (cells[0] ?? "")
+              )}
+            </dt>
+            {cells.slice(1).map((cell, column) =>
+              cell ? <dd key={column}>{columns.length > 2 ? `${columns[column + 1] ?? ""}: ${cell}` : cell}</dd> : null,
+            )}
+          </div>
+        ))}
+      </dl>
+    )
   return (
     <AskAIFitTable
       variant="prose"
