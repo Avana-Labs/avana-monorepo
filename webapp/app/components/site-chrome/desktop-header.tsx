@@ -18,8 +18,9 @@ import { NetworkModeSwitch } from "./network-switch"
 import { VoiceLiveDot } from "@/app/components/voice-live-dot"
 import { HEADER_NAV_LINKS, isNavLinkActive } from "./site-links"
 
+// Under 1280px the links get 8px each side; Portuguese, the longest set of labels, only fits at 1024px with 4px.
 const NAV_LINK_CLASS =
-  "relative inline-flex h-full shrink-0 items-center whitespace-nowrap px-1 text-[13px] leading-5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40 xl:px-[9px] xl:text-[14px]"
+  "relative inline-flex h-full shrink-0 items-center whitespace-nowrap px-2 text-[13px] leading-5 [&:lang(pt)]:px-1 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40 xl:px-[9px] xl:text-[14px] xl:[&:lang(pt)]:px-[9px]"
 
 export function ThemeToggleButton() {
   const { t } = useTranslation()
@@ -138,7 +139,7 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
               {t(link.label)}
               {link.href === "/ask" ? <VoiceLiveDot className="end-0 top-1/2 -translate-y-[9px]" /> : null}
               {active && !underline.bar ? (
-                <span aria-hidden className="absolute inset-x-1 -bottom-px h-0.5 bg-brand xl:inset-x-[9px]" />
+                <span aria-hidden className="absolute inset-x-2 -bottom-px h-0.5 bg-brand [&:lang(pt)]:inset-x-1 xl:inset-x-[9px] xl:[&:lang(pt)]:inset-x-[9px]" />
               ) : null}
             </Link>
           )
