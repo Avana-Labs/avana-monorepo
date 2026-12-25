@@ -1,35 +1,30 @@
 "use client"
 
-import { useState } from "react"
-import { Check, GlobeOutline } from "@/app/components/icons"
+import { Check } from "@/app/components/icons"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { LANGUAGE_OPTIONS, useLocaleDisplayPreferences } from "@/app/components/display-preferences"
 import { LANGUAGE_NATIVE_NAMES, LanguageFlag } from "@/app/components/language-flag"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 import { HEADER_PANEL_CLASS, HEADER_PANEL_ITEM_CLASS, ICON_PANEL_OFFSET } from "./chrome-styles"
-import { IconTrigger } from "./chrome-triggers"
-import { useOneOverlay } from "./one-overlay"
+import { usePanelDismiss, type PanelControl } from "./use-deferred-panel"
 
-
-export function LanguageMenu({ initialOpen = false }: { initialOpen?: boolean }) {
+/** The header's globe sits in the same box (see DeferredLanguageMenu), so the hidden trigger only says where the menu hangs from. */
+export function LanguageMenu({ control }: { control: PanelControl }) {
   const { t } = useTranslation()
   const { language, setLanguage } = useLocaleDisplayPreferences()
-  const [open, setOpen] = useState(initialOpen)
-  const overlay = useOneOverlay(open, () => setOpen(false))
+  const dismiss = usePanelDismiss(control)
 
   return (
-    <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
+    <DropdownMenu modal={false} open={control.open} onOpenChange={control.onOpenChange}>
       <DropdownMenuTrigger asChild>
-        <IconTrigger label={t("Language")}>
-          <GlobeOutline className="size-[18px]" />
-        </IconTrigger>
+        <span aria-hidden aria-label={t("Language")} className="pointer-events-none absolute inset-0" />
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
         sideOffset={ICON_PANEL_OFFSET}
-        onCloseAutoFocus={overlay.onCloseAutoFocus}
-        {...overlay.instantProps}
+        {...dismiss}
+        {...control.overlay.instantProps}
         className={cn(HEADER_PANEL_CLASS, "max-h-[min(520px,calc(100dvh-96px))] w-56 overflow-y-auto")}
       >
         {LANGUAGE_OPTIONS.map((option) => (

@@ -47,6 +47,12 @@ export const marketRowValidator = v.object({
   listBorrowedUsd: optionalNumber,
   /** Borrow: the LPs that can be pledged on this row's Spoke ("WETH / cbBTC (Max LTV 77.5%)"), when the question asks. */
   collaterals: v.optional(v.array(v.string())),
+  /** Loop: the Loop page's section the market is listed under ("Stable Loops", "Blue-chip Loops", "Smart Loops"). */
+  category: v.optional(v.string()),
+  /** Loop: the token the loop borrows ("GHO"). */
+  debt: v.optional(v.string()),
+  /** The market's page in the app (lib/marketPaths.ts): `/loop/sepolia/uniswap-v4-loop-stable/usdc-usdt?borrow=gho`. */
+  path: v.optional(v.string()),
 })
 
 export const pageMarketsValidator = v.array(marketRowValidator)
@@ -497,6 +503,10 @@ export function sandboxPortfolio(snapshot: SandboxSnapshot) {
   const loopNet = cents(loopEquityUsd)
   const net = cents(snapshot.netValueUsd)
   const staked = cents(sum((snapshot.umbrella ?? []).map((row) => row.valueUsd)))
+  const liquid = cents(Math.max(0, net - lend - borrowNet - loopNet - staked))
+  // The wallet's part of the net value holds its tokens and its unpledged LPs: "what do I hold" left $286K of LPs out.
+  const lpUsd = snapshot.walletLpTotals?.valueUsd ?? (snapshot.walletLps ? sum(snapshot.walletLps.map((row) => row.valueUsd)) : 0)
+  const walletSplit = lpUsd > 0 && lpUsd <= liquid + 0.01 ? { walletTokensUsd: cents(Math.max(0, liquid - lpUsd)), walletLpsUsd: cents(lpUsd) } : {}
   return {
     ...sandboxBase(snapshot),
     totals: {
@@ -506,7 +516,8 @@ export function sandboxPortfolio(snapshot: SandboxSnapshot) {
       borrowNetValueUsd: borrowNet,
       ...(snapshot.loops.length ? { loopNetValueUsd: loopNet } : {}),
       ...(staked > 0 ? { umbrellaNetValueUsd: staked } : {}),
-      liquidNetValueUsd: cents(Math.max(0, net - lend - borrowNet - loopNet - staked)),
+      liquidNetValueUsd: liquid,
+      ...walletSplit,
       netValueUsd: net,
       totalDebtUsd: cents(snapshot.borrowedUsd),
       availableToBorrowUsd: cents(snapshot.availableToBorrowUsd),
@@ -787,6 +798,23 @@ function earnTotalsNote(rows: readonly SandboxMarketRow[]): string {
   return ` Earn in all, as the Earn page counts it: ${row.listCount} markets, ${wholeUsd(row.listSuppliedUsd!)} deposited${row.listBorrowedUsd !== undefined ? ` and ${wholeUsd(row.listBorrowedUsd)} borrowed` : ""}. Quote these for any Earn total, and never add up the listed rows.`
 }
 
+/** "Stablecoin loops", "the best stable loop": the Loop page's Stable Loops, never a pick among the loops of one token. */
+const STABLE_WORDS = /\bstable(?:coin)?s?\b|\bstable[- ]?loops?\b/
+const STABLECOINS = new Set(["usdc", "usdt", "dai", "gho", "eurc", "usds", "crvusd", "frax", "lusd", "pyusd", "usde", "tusd"])
+export const STABLE_LOOPS = "Stable Loops"
+
+/** A loop on two stablecoins: the Loop page's Stable Loops, or, on a row without its section, one whose two tokens are stablecoins. */
+export function isStablecoinLoop(row: Pick<SandboxMarketRow, "kind" | "name" | "category">): boolean {
+  if (row.kind !== "loop") return false
+  if (row.category === STABLE_LOOPS) return true
+  const symbols = pairSymbols(row.name)
+  return symbols.length === 2 && symbols.every((symbol) => STABLECOINS.has(symbol))
+}
+
+/** Only an address inside the app's own market pages is passed on as a link. */
+const APP_MARKET_PATH = /^\/(?:earn|borrow|loop)\/[a-z0-9.\-/]+(?:\?borrow=[a-z0-9.\-]+)?$/i
+export const appMarketPath = (path: string | undefined): string | undefined => (path && APP_MARKET_PATH.test(path) && !path.includes("..") ? path : undefined)
+
 function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, source: string) {
   const text = prompt.toLowerCase()
   const words = new Set(text.split(/[^a-z0-9.]+/).filter(Boolean))
@@ -824,13 +852,24 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
   const wantsAll = kindWanted !== null && /\b(?:all|every|each|spokes|loops|markets|assets|tokens|list|how many)\b/.test(text)
   // A token named elsewhere in the question never narrows the Loops ("best Loop" said USDC / WETH 17.85% while the Loop page's top was USDT / WETH 20.12%); a Borrow or Earn question that names its token stays that token's ("the cheapest WBTC").
   const superlative = /\b(?:best|top|highest|lowest|cheapest|biggest|largest|most|least|rank\w*)\b/.test(text)
+  // Every Loop on two stablecoins, whatever token each borrows, the Loop page's Stable Loops first: "the best loop for stablecoins" said USDC / GHO 22.81% beside USDC / USDT at 26.23%.
+  const byLoopRate = (a: (typeof scored)[number], b: (typeof scored)[number]) => rate(a.row) - rate(b.row) || a.index - b.index
+  const stableLoops =
+    kindWanted === "loop" && STABLE_WORDS.test(text)
+      ? [
+          ...scored.filter((entry) => entry.row.kind === "loop" && entry.row.category === STABLE_LOOPS).sort(byLoopRate),
+          ...scored.filter((entry) => entry.row.category !== STABLE_LOOPS && isStablecoinLoop(entry.row)).sort(byLoopRate),
+        ]
+      : []
   const wholeKind =
     kindWanted !== null &&
-    superlative &&
+    (superlative || stableLoops.length > 0) &&
     (kindWanted === "loop" || !scored.some((entry) => entry.row.kind === kindWanted && entry.exact > 0))
   const collateralRows = wholeKind ? [] : scored.filter((entry) => entry.row.collateral && entry.exact > 0)
   const oneMarket = collateralRows.length > 0 && namesPairAsMarket(text, collateralRows[0]!.row.collateral!)
-  const relevant = oneMarket
+  const relevant = stableLoops.length
+    ? stableLoops
+    : oneMarket
     ? [
         ...collateralRows,
         ...(kindWanted === "loop" ? scored.filter((entry) => entry.row.kind === "loop" && samePair(entry.row.name, collateralRows[0]!.row.collateral!)) : []),
@@ -863,13 +902,21 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
       ...(loops
         ? [
             "A Loop row's netApyPct is the Net APY the Loop list shows, at its targetLeverage (say both), and maxLtvPct its Max LTV. That is the market at its highest multiple, never what the user's own loop earns: their loop's own multiple and Net APY are in their positions. Its borrowApyPct is the base borrow APY the Loop page shows and riskPremiumPct the \"+X%\" its risk premium adds beside it (\"5.02% APY + 1.30% risk premium\"): call it the borrow APY, never an APY.",
+            "A Loop row's category is the Loop page's section it is listed under (Stable Loops, Blue-chip Loops, Smart Loops) and debt the token it borrows: one pair can be listed once for each token it borrows, so name the token when two rows share a pair.",
           ]
         : []),
-      ...(wholeKind
+      ...(ranked.some(({ row }) => appMarketPath(row.path))
+        ? ["path is the market's page in the app. Each market you name or list links to it as a markdown link: [USDC / USDT](its path). Asked to open, show or link a market, give that link; never say you cannot open a page. Never write a path a row does not give."]
+        : []),
+      ...(stableLoops.length
         ? [
-            `Every ${kindWanted === "loop" ? "Loop" : kindWanted === "earn" ? "Earn" : "Borrow"} market is listed, best first: the first one is the best of all of them. When the user names a token for it, the best is the first row holding that token.`,
+            `These are every Loop on two stablecoins, whatever token each borrows: the ${STABLE_LOOPS} first, best Net APY first, then any other loop on two stablecoins. The best stablecoin loop is the first row. Asked which loops are stablecoin loops, name every ${STABLE_LOOPS} row.`,
           ]
-        : []),
+        : wholeKind
+          ? [
+              `Every ${kindWanted === "loop" ? "Loop" : kindWanted === "earn" ? "Earn" : "Borrow"} market is listed, best first: the first one is the best of all of them. When the user names a token for it, the best is the first row holding that token.`,
+            ]
+          : []),
       ...(earnRates.length
         ? [`An Earn row pays supplyApyPct plus riskPremiumPct in all, and Earn is ranked by that total: ${earnRates.join(", ")}. For the best rate, give the total with its two parts.`]
         : []),
@@ -897,6 +944,8 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
               ...(row.targetLeverage !== undefined ? { targetLeverage: row.targetLeverage } : {}),
               ...(loopBorrowApy(row) !== undefined ? { borrowApyPct: loopBorrowApy(row) } : {}),
               ...(row.riskPremiumPct !== undefined ? { riskPremiumPct: row.riskPremiumPct } : {}),
+              ...(row.category ? { category: row.category } : {}),
+              ...(row.debt ? { debt: row.debt } : {}),
             }
           : row.borrowApyPct !== undefined
             ? {
@@ -915,6 +964,7 @@ function marketRowsAnswer(rows: readonly SandboxMarketRow[], prompt: string, sou
       ...usd("availableUsd", row.availableUsd),
       ...(row.utilizationPct !== undefined ? { utilizationPct: Math.round(row.utilizationPct * 100) / 100 } : {}),
       ...(row.maxLeverage !== undefined ? { maxLeverage: row.maxLeverage } : {}),
+      ...(appMarketPath(row.path) ? { path: appMarketPath(row.path) } : {}),
     })),
   }
 }

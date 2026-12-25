@@ -13,7 +13,7 @@ describe("links saved with an old address", () => {
     ["/lend/markets/usdc", "/earn/sandbox/usdc"],
     ["/hub/assets/usdc", "/earn/sandbox/usdc"],
     ["/earn/assets/usdc", "/earn/sandbox/usdc"],
-    ["/loop/markets/eth-usdt--usdt?tab=risk", "/loop/sandbox/uniswap-v3-blue-chip/eth-usdt?borrow=usdt&tab=risk"],
+    ["/loop/markets/eth-usdt--usdt?tab=risk", "/loop/sandbox/uniswap-v4-loop-blue-chip/eth-usdt?borrow=usdt&tab=risk"],
     ["/lend", "/earn"],
     ["/hub?view=all", "/earn?view=all"],
     ["/borrow/markets/uni-v3-bluechip-weth-usdc", "/borrow/sandbox/collateral/uniswap-v3-blue-chip/weth-usdc"],
@@ -62,7 +62,19 @@ describe("links saved with an old address", () => {
       return openWindow.mock.lastCall as unknown as [string]
     }
     expect(await click({ href: "/transactions/0x1" })).toEqual(["/activity/0x1"])
-    expect(await click({ href: "/earn/assets/usdc" })).toEqual(["/earn/assets/usdc"])
+    // An old market link names an id only the app can read: its list opens, never a missing page.
+    for (const [old, list] of [
+      ["/earn/assets/sepolia-usdc", "/earn"],
+      ["/lend/markets/usdc?tab=withdraw", "/earn"],
+      ["/hub/assets/usdc", "/earn"],
+      ["/borrow/assets/uni-v3-stable:usdc", "/borrow"],
+      ["/borrow/collateral/uni-v3-bluechip-weth-usdc#risk", "/borrow"],
+      ["/borrow/markets/uni-v3-bluechip-weth-usdc", "/borrow"],
+      ["/loop/markets/eth-usdt--usdt", "/loop"],
+    ]) expect(await click({ href: old })).toEqual([list])
+    // Today's addresses open as they are.
+    for (const href of ["/earn/sepolia/usdc", "/borrow/sepolia/collateral/uniswap-v3-stable/gho-usdc", "/loop/sandbox/uniswap-v3-blue-chip/eth-usdt?borrow=usdt"])
+      expect(await click({ href })).toEqual([href])
     expect(await click({ href: "/swap?to=gho" })).toEqual(["/actions/swap?to=gho"])
     expect(await click(null)).toEqual(["/portfolio"])
     // Never another site.

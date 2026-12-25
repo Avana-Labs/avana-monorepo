@@ -9,12 +9,13 @@ import { useNetworkMode, useNetworkSwitch } from "@/app/lib/network-mode/client"
 import { networkModeFor, type NetworkModeId } from "@/app/lib/network-mode/modes"
 import { tryTestnetName, useConnectAfterSwitch, useTryRealTestnet } from "@/app/lib/network-mode/try-testnet"
 import { dismissLeftOpenWalletRequest, subscribeWalletRequestLeftOpen, walletRequestLeftOpen } from "@/app/lib/routers/wallet-steps"
+import { readClosedNetworkNotices, writeClosedNetworkNotice } from "@/app/lib/network-mode/notice-closed"
 import { cn } from "@/lib/utils"
 
 /**
  * Publishes the pinned strip's height as --notice-band, so the list pages' sticky section bars stop under it instead
  * of behind it (a tablet showed the strip over the top 41px of Earn's and Borrow's section titles). 0 where the strip
- * is not pinned (phones) or takes no room (desktop shows the network in the header).
+ * is not pinned (phones) or takes no room (closed, or stepped aside on a full-screen flow).
  */
 function trackNoticeBand(slot: HTMLDivElement | null) {
   if (!slot) return
@@ -43,17 +44,18 @@ export function networkNoticeText(mode: NetworkModeId, t: (key: string) => strin
   return null
 }
 
-// Whether the notice is showing. It starts shown, so every page load (and the server render) carries it;
-// a network switch that lands shows it again, and its close button hides it (Escape never does: it only closes an
-// open panel). Only the browser
-// changes this value, so the server always renders the page-load state.
-let noticeVisible = true
+// The networks whose notice this browser closed (lib/network-mode/notice-closed.ts). The server and the first client
+// render draw every notice; the inline script in the root layout has already marked <html>, so globals.css keeps a
+// closed one from painting until this store takes over after hydration.
+const NO_CLOSED_NOTICES: readonly string[] = []
+let closedNotices: readonly string[] = NO_CLOSED_NOTICES
 const noticeListeners = new Set<() => void>()
 
-function setNoticeVisible(next: boolean) {
-  if (noticeVisible === next) return
-  noticeVisible = next
-  for (const listener of noticeListeners) listener()
+/** The stored list, the same array while it has not changed (useSyncExternalStore compares by identity). */
+function closedNoticesSnapshot(): readonly string[] {
+  const read = readClosedNetworkNotices()
+  if (read.length !== closedNotices.length || read.some((mode, index) => mode !== closedNotices[index])) closedNotices = read
+  return closedNotices
 }
 
 function subscribeNotice(listener: () => void) {
@@ -63,22 +65,15 @@ function subscribeNotice(listener: () => void) {
   }
 }
 
-/** Shows the current mode's notice again (a network switch that landed). */
-export function showNetworkNotice() {
-  setNoticeVisible(true)
+/** Closes `mode`'s notice in this browser for good; the other network's notice keeps its own choice. */
+export function dismissNetworkNotice(mode: NetworkModeId) {
+  writeClosedNetworkNotice(mode)
+  for (const listener of [...noticeListeners]) listener()
 }
 
-/** Hides the notice until the next page load or network switch. */
-export function dismissNetworkNotice() {
-  setNoticeVisible(false)
-}
-
-function useNetworkNoticeVisible(): boolean {
-  return useSyncExternalStore(
-    subscribeNotice,
-    () => noticeVisible,
-    () => true,
-  )
+function useNetworkNoticeClosed(mode: NetworkModeId | null): boolean {
+  const closed = useSyncExternalStore(subscribeNotice, closedNoticesSnapshot, () => NO_CLOSED_NOTICES)
+  return mode !== null && closed.includes(mode)
 }
 
 // The strip's place holds one notice at a time. A notice more urgent than the network's takes the place while it
@@ -176,7 +171,8 @@ export function NoticeStrip({
  * "You're in Sandbox. All activity is simulated." / "You're on Ethereum Sepolia. Testnet tokens have
  * no real value." A slim strip in the page flow under the header, so it takes its own space and never
  * covers a heading, breadcrumb or button. Only its close button dismisses it; Escape and a tap elsewhere
- * does not, since the strip leaving would move the page under that tap.
+ * does not, since the strip leaving would move the page under that tap. Closed, it stays away in this browser for
+ * that network.
  */
 export function NetworkNotice({
   mode,
@@ -308,10 +304,10 @@ export function NetworkNoticeSlot({
   const pathname = usePathname() ?? ""
   const mode = useNetworkMode()
   const pending = useNetworkSwitch()
-  const visible = useNetworkNoticeVisible()
   const tryRealTestnet = useTryRealTestnet()
   useConnectAfterSwitch(connectAfterSwitch)
   const shown = pending?.target ?? mode
+  const closed = useNetworkNoticeClosed(shown)
   // Only a switch fades the text in. The page-load notice paints with the page: fading it in from opacity 0 kept it
   // out of the Largest Contentful Paint until after hydration, and it is the largest text on a phone (mobile LCP 4.2–7.4 s).
   const [pageLoadMode] = useState(shown)
@@ -329,10 +325,7 @@ export function NetworkNoticeSlot({
       </>
     )
   }
-  // A closed notice leaves its place empty from md up: the strip fades out and the page stays where it
-  // was, so closing it never lifts everything under it. Phones give the room back.
   const stepsAside = placeTaken || walletNotice !== null
-  const dismissed = !visible && !pending && !stepsAside
   // Ask AI keeps its own full-height layout: the right panel's Environment section already names the network.
   if (isAskAIPath(pathname)) {
     return (
@@ -356,30 +349,31 @@ export function NetworkNoticeSlot({
       // An action flow is full screen below lg with its own "Step 2 of 4" header, which the strip sat above (MB6):
       // there the strip steps aside, and comes back from lg where the flow sits under the site header.
       className={cn(
-        // From md the strip's place stays pinned under the header while the page scrolls, shown or closed: a closed strip leaves an invisible band there, so scrolled content stops short of the header.
+        // From md the strip's place stays pinned under the header while the page scrolls. A closed strip takes no room
+        // there; the page keeps its spacing under the header.
         "md:sticky md:top-14 md:z-30 md:bg-background lg:top-12",
         fade && "network-notice-swap",
         spaced && (listPage ? "mb-4 md:mb-6" : "mb-10 md:mb-6"),
         fullScreenFlow && "max-lg:hidden",
-        dismissed && "max-md:hidden",
+        // Phones give a closed strip's room back, its spacing too.
+        closed && !stepsAside && "max-md:hidden",
       )}
       data-testid="network-notice-slot"
-      data-dismissed={dismissed || undefined}
+      data-network-notice-slot={shown}
+      data-dismissed={closed || undefined}
     >
-      {/* Urgent notices show at every width: from lg too, where the network's own notice is left to the header. */}
       {urgent}
       {walletNotice}
-      <div
-        aria-hidden={dismissed || undefined}
-        // From lg the header's own switch names the network, so the strip shows only below it.
-        className={cn(
-          "transition-[opacity,visibility] duration-300 lg:hidden",
-          dismissed && "invisible opacity-0",
-          stepsAside && "hidden",
-        )}
-      >
-        <NetworkNotice mode={shown} onDismiss={dismissNetworkNotice} onTryTestnet={pending ? null : tryRealTestnet} />
-      </div>
+      {closed ? null : (
+        // data-network-notice-mode: globals.css hides a strip this browser closed before hydration reads the choice.
+        <div data-network-notice-mode={shown} className={cn(stepsAside && "hidden")}>
+          <NetworkNotice
+            mode={shown}
+            onDismiss={() => dismissNetworkNotice(shown)}
+            onTryTestnet={pending ? null : tryRealTestnet}
+          />
+        </div>
+      )}
     </div>
   )
 }

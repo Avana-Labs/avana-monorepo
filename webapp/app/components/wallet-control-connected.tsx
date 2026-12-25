@@ -248,14 +248,9 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
             </span>
           )
         }
-        return <SignedInAccountMenu size={size} address={address} label={ensName ?? undefined} />
+        // The same element as the restoring wallet's menu above, so a panel open meanwhile stays open. Its Disconnect disconnects the wallet, and so signs out.
+        return <AccountPanelMenu size={size} address={address} label={ensName ?? undefined} onDisconnect={() => disconnect()} />
       }}
     </ConnectKitButton.Custom>
   )
-}
-
-/** A signed-in wallet's account panel, whose Disconnect disconnects the wallet (and so signs out). */
-function SignedInAccountMenu({ size, address, label }: { size: WalletControlSize; address: string; label?: string }) {
-  const { disconnect } = useDisconnect()
-  return <AccountPanelMenu size={size} address={address} label={label} onDisconnect={() => disconnect()} />
 }

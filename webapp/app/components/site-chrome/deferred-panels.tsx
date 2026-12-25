@@ -1,7 +1,6 @@
 "use client"
 
-import dynamic from "next/dynamic"
-import { useEffect, useState } from "react"
+import { useEffect } from "react"
 import type { Address } from "viem"
 import { Bell, GlobeOutline, Settings } from "@/app/components/icons"
 import { whenPageIdle } from "@/app/components/deferred-render"
@@ -13,59 +12,37 @@ import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { useActiveChainKey } from "@/app/lib/web3/active-chain"
 import { IconTrigger } from "./chrome-triggers"
 import { UnreadNotificationsSource, useUnreadNotifications } from "./unread-notifications"
+import { useDeferredPanel } from "./use-deferred-panel"
 
-const loadLanguage = () => import("./language-menu").then((mod) => mod.LanguageMenu)
-const loadSettings = () => import("./settings-menu").then((mod) => mod.SettingsMenu)
-const loadNotifications = () => import("./notifications-drawer").then((mod) => mod.NotificationsDrawer)
-
-function IconPlaceholder({
-  label,
-  icon,
-  onClick,
-  onIntent,
-  dot = false,
-  name,
-}: {
-  label: string
-  icon: React.ReactNode
-  onClick?: () => void
-  onIntent?: () => void
-  dot?: boolean
-  name?: string
-}) {
-  return (
-    <IconTrigger
-      label={label}
-      aria-haspopup="dialog"
-      aria-expanded="false"
-      data-header-trigger={name}
-      onClick={onClick}
-      onPointerEnter={onIntent}
-      onFocus={onIntent}
-    >
-      {icon}
-      {dot ? <span aria-hidden className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-brand" /> : null}
-    </IconTrigger>
-  )
-}
-
-const Language = preloadedComponent(loadLanguage, () => <IconPlaceholder label="" icon={<GlobeOutline className="size-[18px]" />} />)
+const nothing = () => null
+const Language = preloadedComponent(() => import("./language-menu").then((mod) => mod.LanguageMenu), nothing)
+const SettingsPanel = preloadedComponent(() => import("./settings-menu").then((mod) => mod.SettingsMenu), nothing)
+const Notifications = preloadedComponent(
+  () => import("./notifications-drawer").then((mod) => mod.NotificationsDrawer),
+  nothing,
+)
 
 export function DeferredLanguageMenu() {
   const { t } = useTranslation()
-  const [requested, setRequested] = useState(false)
-  if (requested) return <Language initialOpen />
+  const panel = useDeferredPanel(Language)
   return (
-    <IconPlaceholder
-      label={t("Language")}
-      icon={<GlobeOutline className="size-[18px]" />}
-      onClick={() => setRequested(true)}
-      onIntent={() => void Language.preload().catch(() => undefined)}
-    />
+    <span className="relative inline-flex shrink-0">
+      <IconTrigger
+        label={t("Language")}
+        {...panel.triggerProps}
+        aria-haspopup="menu"
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowDown") return
+          event.preventDefault()
+          panel.control.onOpenChange(true)
+        }}
+      >
+        <GlobeOutline className="size-[18px]" />
+      </IconTrigger>
+      {panel.used ? <Language control={panel.control} /> : null}
+    </span>
   )
 }
-
-const SettingsPanel = preloadedComponent(loadSettings, () => <IconPlaceholder label="" icon={<Settings className="size-[18px]" />} />)
 
 /** How long after the page's load the idle read of the router approvals may wait at most. */
 const APPROVALS_IDLE_TIMEOUT_MS = 4000
@@ -88,45 +65,31 @@ function useIdleRouterApprovals() {
 
 export function DeferredSettingsMenu() {
   const { t } = useTranslation()
-  const [requested, setRequested] = useState(false)
+  const panel = useDeferredPanel(SettingsPanel)
   useIdleRouterApprovals()
-  if (requested) return <SettingsPanel initialOpen />
   return (
-    <IconPlaceholder
-      label={t("Settings")}
-      name="settings"
-      icon={<Settings className="size-[18px]" />}
-      onClick={() => setRequested(true)}
-      onIntent={() => void SettingsPanel.preload().catch(() => undefined)}
-    />
+    <>
+      <IconTrigger label={t("Settings")} data-header-trigger="settings" {...panel.triggerProps}>
+        <Settings className="size-[18px]" />
+      </IconTrigger>
+      {panel.used ? <SettingsPanel control={panel.control} /> : null}
+    </>
   )
 }
 
-const Notifications = dynamic(loadNotifications, {
-  ssr: false,
-  loading: () => <IconPlaceholder label="" icon={<Bell className="size-[18px]" />} />,
-})
-
-/** The bell: an unread dot when the signed-in wallet has unread notifications; the drawer loads on first use. */
+/** The bell: an unread dot when the signed-in wallet has unread notifications. */
 export function NotificationsButton() {
   const { t } = useTranslation()
   const unread = useUnreadNotifications()
-  const [requested, setRequested] = useState(false)
+  const panel = useDeferredPanel(Notifications)
   return (
     <>
       <UnreadNotificationsSource />
-      {requested ? (
-        <Notifications initialOpen />
-      ) : (
-        <IconPlaceholder
-          label={t("Notifications")}
-          icon={<Bell className="size-[18px]" />}
-          dot={unread > 0}
-          name="notifications"
-          onClick={() => setRequested(true)}
-          onIntent={() => void loadNotifications()}
-        />
-      )}
+      <IconTrigger label={t("Notifications")} data-header-trigger="notifications" {...panel.triggerProps}>
+        <Bell className="size-[18px]" />
+        {unread > 0 ? <span aria-hidden className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-brand" /> : null}
+      </IconTrigger>
+      {panel.used ? <Notifications control={panel.control} /> : null}
     </>
   )
 }

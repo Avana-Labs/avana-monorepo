@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: BUSL-1.1
+// Copyright (c) 2026 Avana Labs
+import { describe, expect, it } from "vitest"
+import { ASK_AI_AGENT_INSTRUCTIONS } from "../../convex/lib/askAI/agentInstructions"
+import { actionAskFromPrompt, actionCardFacts, actionCardGuidance, CONNECT_FIRST_GUIDANCE, normalizeAskAIPrompt } from "../../convex/lib/askAI/actionIntent"
+import { forVisitor, proposeAction } from "../../convex/lib/askAI/actionTools"
+import { routeAskAITurn } from "../../convex/lib/askAI/domainGate"
+import { loopProposal } from "../../convex/lib/askAI/pledge"
+import { isStablecoinLoop, pageMarketsAnswer, sandboxPortfolio, type SandboxSnapshot } from "../../convex/lib/askAI/sandboxSnapshot"
+import { compactMarketContext, MARKET_RATES_NOTE } from "../../convex/askAIAgent"
+import { toCentsTotals } from "../../convex/askAITools"
+
+type Row = NonNullable<SandboxSnapshot["markets"]>[number]
+
+const loopRow = (name: string, debt: string, netApyPct: number, category: string, path?: string): Row => ({
+  kind: "loop",
+  name,
+  slug: `${name.toLowerCase().replace(/\s*\/\s*/g, "-")}--${debt.toLowerCase()}`,
+  netApyPct,
+  targetLeverage: 5.5,
+  borrowApyPct: 5.02,
+  category,
+  debt,
+  ...(path ? { path } : {}),
+})
+
+/** The Sepolia Loop list as its page groups it: four Stable Loops, a Smart loop on two stablecoins, a Blue-chip loop. */
+const LOOPS: Row[] = [
+  loopRow("ETH / GHO", "GHO", 41.2, "Blue-chip Loops"),
+  loopRow("USDC / GHO", "GHO", 22.81, "Stable Loops", "/loop/sepolia/uniswap-v4-loop-stable/usdc-gho?borrow=gho"),
+  loopRow("USDC / USDT", "USDT", 28.4, "Smart Loops"),
+  loopRow("USDC / USDT", "GHO", 26.23, "Stable Loops", "/loop/sepolia/uniswap-v4-loop-stable/usdc-usdt?borrow=gho"),
+  loopRow("DAI / GHO", "GHO", 19.4, "Stable Loops"),
+  loopRow("EURC / GHO", "GHO", 12.05, "Stable Loops"),
+]
+
+const SNAPSHOT: SandboxSnapshot = {
+  asOf: 1,
+  source: "wallet",
+  netValueUsd: 300_000,
+  walletUsd: 14_000,
+  suppliedUsd: 0,
+  borrowedUsd: 0,
+  availableToBorrowUsd: 0,
+  wallet: [
+    { symbol: "USDC", amount: 10_000, valueUsd: 10_000 },
+    { symbol: "GHO", amount: 4_000, valueUsd: 4_000 },
+  ],
+  umbrella: [{ symbol: "GHO", amount: 100, valueUsd: 100 }],
+  lend: [],
+  borrow: [],
+  loops: [],
+  walletLps: Array.from({ length: 20 }, (_, i) => ({ pair: "USDC / GHO", venue: "Uniswap v3", marketId: `m-${i}`, valueUsd: 8_000 })),
+  walletLpTotals: { count: 35, valueUsd: 285_900, canBorrowUsd: 200_000 },
+}
+
+describe("an action request gets one or two short sentences and its card, never a paragraph of figures", () => {
+  const prompt = "loop 500 USDC ETH/USDT at 2x"
+
+  it("opens the Loop card on ETH / USDT with $500 at 2x", () => {
+    expect(routeAskAITurn(prompt).tools).toEqual(["propose_action"])
+    expect(actionAskFromPrompt(normalizeAskAIPrompt(prompt))).toMatchObject({ product: "loop", kind: "loop", leverage: "2" })
+    const pick = loopProposal(normalizeAskAIPrompt(prompt), [{ pair: "ETH / GHO", marketId: "eth-gho--gho" }, { pair: "ETH / USDT", marketId: "eth-usdt--usdt" }])
+    expect(pick?.proposal).toMatchObject({ marketId: "eth-usdt--usdt", amount: "500", leverage: "2" })
+  })
+
+  it("puts the card's figures in a small table, never inside a sentence", () => {
+    const guidance = actionCardGuidance(
+      { avanaFeeUsd: 0.5, avanaFeeRate: "0.10%", feeBase: "debt it adds", blockers: [], loop: { leverage: 2, equityUsd: 500, debtAddedUsd: 500, debtAfterUsd: 500, debtToken: "USDT", healthFactorAfter: 1.9 } },
+      false,
+    )
+    expect(guidance).toMatch(/small two-column markdown table/)
+    expect(guidance).toMatch(/never inside a sentence/)
+    for (const row of ["Leverage: 2x", "Debt after: about $500.00 of USDT", "Health factor: about 1.9", "Avana fee: about $0.50 (0.10% of the debt it adds)"]) expect(guidance).toContain(row)
+    expect(guidance).toMatch(/your wallet asks you to confirm/)
+    expect(guidance).toMatch(/no follow-up line/)
+  })
+
+  it("keeps a single figure in the sentence: a one-row table is no table", () => {
+    const guidance = actionCardGuidance({ avanaFeeUsd: 0.05, avanaFeeRate: "0.10%", blockers: [] }, true)
+    expect(guidance).toContain("Give this figure in that sentence: Avana fee: $0.05 (0.10%)")
+    expect(guidance).not.toMatch(/markdown table/)
+  })
+
+  it("is the system prompt's rule for every answer", () => {
+    expect(ASK_AI_AGENT_INSTRUCTIONS).toMatch(/an action request gets one or two short sentences, and the action card holds the numbers/)
+    expect(ASK_AI_AGENT_INSTRUCTIONS).toMatch(/Never a paragraph with figures strung through it/)
+    expect(MARKET_RATES_NOTE).toMatch(/small markdown table, one row a market/)
+  })
+})
+
+describe("the best stablecoin loop is read over every loop, whatever token it borrows", () => {
+  const answer = pageMarketsAnswer(LOOPS, "whats the best loop rn for stablecoins?")
+
+  it("lists every Stable Loop best first, then the other loops on two stablecoins, and no other loop", () => {
+    expect(answer.markets.map((row) => `${row.name} ${(row as { debt?: string }).debt}`)).toEqual([
+      "USDC / USDT GHO",
+      "USDC / GHO GHO",
+      "DAI / GHO GHO",
+      "EURC / GHO GHO",
+      "USDC / USDT USDT",
+    ])
+    expect(answer.markets[0]).toMatchObject({ netApyPct: 26.23, category: "Stable Loops" })
+    expect(answer.note.join(" ")).toMatch(/The best stablecoin loop is the first row/)
+  })
+
+  it("names all four Stable Loops when asked which are stablecoin loops", () => {
+    const which = pageMarketsAnswer(LOOPS, "which of these are stablecoin loops? is this rate current?")
+    expect(which.markets.filter((row) => (row as { category?: string }).category === "Stable Loops").map((row) => row.name)).toEqual(["USDC / USDT", "USDC / GHO", "DAI / GHO", "EURC / GHO"])
+  })
+
+  it("tells a stablecoin loop by its tokens when a row carries no section", () => {
+    expect(isStablecoinLoop({ kind: "loop", name: "DAI / GHO" })).toBe(true)
+    expect(isStablecoinLoop({ kind: "loop", name: "ETH / GHO" })).toBe(false)
+  })
+
+  it("keeps the section and the borrowed token in what the model reads", () => {
+    const context = compactMarketContext(answer) as { markets: Array<Record<string, unknown>> }
+    expect(context.markets[0]).toMatchObject({ category: "Stable Loops", debt: "GHO", path: "/loop/sepolia/uniswap-v4-loop-stable/usdc-usdt?borrow=gho" })
+  })
+})
+
+describe("a loop row links to its page in the new address form", () => {
+  it("carries the path, and the note says to link every market named", () => {
+    const answer = pageMarketsAnswer(LOOPS, "USDC / GHO loop rate")
+    const row = answer.markets.find((entry) => entry.name === "USDC / GHO")
+    expect(row).toMatchObject({ path: "/loop/sepolia/uniswap-v4-loop-stable/usdc-gho?borrow=gho" })
+    expect(answer.note.join(" ")).toMatch(/markdown link: \[USDC \/ USDT\]\(its path\)/)
+    expect(answer.note.join(" ")).toMatch(/never say you cannot open a page/)
+  })
+
+  it("passes on only an address inside the app's own market pages", () => {
+    const odd = [{ ...LOOPS[1]!, path: "https://evil.example/loop" }, { ...LOOPS[3]!, path: "/loop/../admin" }]
+    for (const row of pageMarketsAnswer(odd, "USDC loops").markets) expect(row).not.toHaveProperty("path")
+  })
+
+  it("sends an 'open the loop details' request to the market rows, never to no data", () => {
+    for (const prompt of ["Open the USDC / GHO loop details", "Give me the link to the USDC / GHO loop", "link to the GHO Earn page"])
+      expect(routeAskAITurn(prompt)).toMatchObject({ intent: "market", tools: ["search_markets"] })
+    expect(routeAskAITurn("show my loops").tools).not.toEqual(["search_markets"])
+    expect(routeAskAITurn("How do I open a loop?").intent).not.toBe("market")
+  })
+
+  it("never offers a follow-up it cannot do, and never takes back a figure it read", () => {
+    expect(ASK_AI_AGENT_INSTRUCTIONS).toMatch(/never "Open…", "Go to…" or "View…" a page/)
+    expect(ASK_AI_AGENT_INSTRUCTIONS).toMatch(/Never take back a figure this chat already gave/)
+  })
+})
+
+describe("what the wallet holds includes its unpledged LPs", () => {
+  it("splits the wallet's part of the net value into tokens and LPs, and the parts still add up", () => {
+    const totals = toCentsTotals(sandboxPortfolio(SNAPSHOT).totals)
+    expect(totals).toMatchObject({ netValueUsd: 300_000, umbrellaNetValueUsd: 100, liquidNetValueUsd: 299_900, walletLpsUsd: 285_900, walletTokensUsd: 14_000 })
+    expect(totals.walletLpsUsd! + totals.walletTokensUsd!).toBe(totals.liquidNetValueUsd)
+  })
+
+  it("leaves the split out when the net value does not hold the LPs", () => {
+    expect(sandboxPortfolio({ ...SNAPSHOT, netValueUsd: 14_100 }).totals).not.toHaveProperty("walletLpsUsd")
+  })
+
+  it("lists every holding under its own label", () => {
+    expect(ASK_AI_AGENT_INSTRUCTIONS).toMatch(/Wallet tokens, and Wallet LPs \(unpledgedLps, not pledged\)/)
+    expect(ASK_AI_AGENT_INSTRUCTIONS).toMatch(/named under each label, never as one line/)
+  })
+})
+
+describe("a chain card for a visitor with no wallet", () => {
+  const facts = actionCardFacts({ type: "action", product: "loop", kind: "loop", marketId: "usdc-usdt--gho", amount: "200", leverage: "5.5" }, null)
+
+  it("says to connect a wallet first, as the card does, never that a wallet confirms it", () => {
+    const guidance = actionCardGuidance(facts, false, undefined, false)
+    expect(guidance).toBe(CONNECT_FIRST_GUIDANCE)
+    expect(guidance).toMatch(/connect a wallet first/)
+    expect(guidance).not.toMatch(/your wallet asks you to confirm/)
+  })
+
+  it("keeps the Sandbox's own words, where no wallet is needed", () => {
+    expect(actionCardGuidance(facts, true, undefined, false)).toMatch(/say or type yes and it runs/)
+  })
+
+  it("marks the model's own proposal for a visitor, and only for a visitor on a chain", () => {
+    const proposal = proposeAction({ product: "loop", kind: "loop", marketId: "usdc-usdt--gho", amount: "200", leverage: "5.5" })
+    expect(forVisitor(proposal, { sandbox: false, wallet: null })).toMatchObject({ walletConnected: false, say: CONNECT_FIRST_GUIDANCE })
+    expect(forVisitor(proposal, { sandbox: false, wallet: "0xabc" })).not.toHaveProperty("walletConnected")
+    expect(forVisitor(proposal, { sandbox: true })).not.toHaveProperty("walletConnected")
+    expect(ASK_AI_AGENT_INSTRUCTIONS).toMatch(/walletConnected false, the card asks them to connect a wallet first/)
+  })
+})

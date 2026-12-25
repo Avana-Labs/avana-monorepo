@@ -1,64 +1,30 @@
 "use client"
 
-import { useEffect, useState, type ComponentType } from "react"
-import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
 import { MenuToggleIcon } from "@/app/components/menu-toggle-icon"
-import { whenPageIdle } from "@/app/components/deferred-render"
+import { preloadedComponent } from "@/app/components/preloaded-component"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useDeferredPanel } from "./site-chrome/use-deferred-panel"
 
-type MobileMenuComponent = ComponentType<{ initialOpen?: boolean }>
-let mobileMenuPromise: Promise<MobileMenuComponent> | null = null
-const loadMobileMenu = () => {
-  mobileMenuPromise ??= import("./mobile-menu").then(
-    (mod) => mod.MobileMenu,
-    (error: unknown) => {
-      mobileMenuPromise = null
-      throw error
-    },
-  )
-  return mobileMenuPromise
-}
-
-function MobileMenuTrigger({ onIntent, onOpen }: { onIntent: () => void; onOpen: () => void }) {
-  const { t } = useTranslation()
-  const hydrated = useHydrated()
-  return (
-    <button
-      type="button"
-      aria-label={t("Toggle menu")}
-      aria-expanded={false}
-      disabled={!hydrated}
-      onPointerEnter={onIntent}
-      onFocus={onIntent}
-      onTouchStart={onIntent}
-      onClick={onOpen}
-      className="inline-flex h-10 w-10 items-center justify-center text-foreground transition hover:text-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-95 [-webkit-tap-highlight-color:transparent] xl:hidden"
-    >
-      <MenuToggleIcon open={false} />
-    </button>
-  )
-}
-
-/** How long after the page's load the idle download of the menu may wait at most. */
-const MENU_IDLE_TIMEOUT_MS = 4000
+const Menu = preloadedComponent(
+  () => import("./mobile-menu").then((mod) => mod.MobileMenu),
+  () => null,
+)
 
 export function LazyMobileMenu() {
-  const [requested, setRequested] = useState(false)
-  const [Loaded, setLoaded] = useState<MobileMenuComponent | null>(null)
-
-  useEffect(() => whenPageIdle(() => void loadMobileMenu().catch(() => undefined), MENU_IDLE_TIMEOUT_MS), [])
-
-  useEffect(() => {
-    if (!requested) return
-    let active = true
-    void loadMobileMenu().then((Component) => {
-      if (active) setLoaded(() => Component)
-    })
-    return () => {
-      active = false
-    }
-  }, [requested])
-
-  if (Loaded) return <Loaded initialOpen />
-  return <MobileMenuTrigger onIntent={() => void loadMobileMenu().catch(() => undefined)} onOpen={() => setRequested(true)} />
+  const { t } = useTranslation()
+  const panel = useDeferredPanel(Menu)
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={t("Toggle menu")}
+        aria-controls="mobile-site-nav"
+        className="inline-flex h-10 w-10 items-center justify-center text-foreground transition hover:text-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-95 [-webkit-tap-highlight-color:transparent] xl:hidden"
+        {...panel.triggerProps}
+      >
+        <MenuToggleIcon open={panel.control.open && panel.loaded} />
+      </button>
+      {panel.used ? <Menu control={panel.control} /> : null}
+    </>
+  )
 }

@@ -445,6 +445,55 @@ describe("testnet onboarding: the questions while the LPs arrive", () => {
     expect(card()).toHaveAttribute("data-state", "complete")
     await act(async () => releaseGrant())
   })
+
+  describe("when the read of the saved answers is slow", () => {
+    afterEach(() => vi.useRealTimers())
+
+    /** The wait is over and the read has not answered. */
+    async function pastTheWait() {
+      profile = undefined
+      holdings = { gas: true, tokens: true, positions: false }
+      const releaseGrant = holdGrant()
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      const view = render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
+      fireEvent.click(enterButton())
+      // The setup finishes first; the wait starts then.
+      await act(async () => vi.advanceTimersByTimeAsync(200))
+      expect(screen.queryByTestId("onboarding-personalize")).toBeNull()
+      await act(async () => vi.advanceTimersByTimeAsync(SAVED_ANSWERS_WAIT_MS))
+      const read = async (saved: typeof profile) => {
+        profile = saved
+        view.rerender(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
+        await act(async () => vi.advanceTimersByTimeAsync(50))
+      }
+      return { read, releaseGrant }
+    }
+
+    it("asks the questions, and never opens the app as if they were answered", async () => {
+      const { read, releaseGrant } = await pastTheWait()
+      expect(screen.getByTestId("onboarding-personalize")).toBeInTheDocument()
+      await act(async () => vi.advanceTimersByTimeAsync(ENTER_APP_AFTER_MS * 2))
+      await read(null)
+      expect(screen.getByTestId("onboarding-personalize")).toBeInTheDocument()
+      expect(push).not.toHaveBeenCalled()
+      await act(async () => releaseGrant())
+    })
+
+    it("ends the questions when the read then says the wallet answered before", async () => {
+      const { read, releaseGrant } = await pastTheWait()
+      await read(ANSWERED_BEFORE)
+      expect(screen.getByTestId("onboarding-opening")).toBeInTheDocument()
+      await act(async () => releaseGrant())
+    })
+
+    it("keeps the questions once the user started to answer", async () => {
+      const { read, releaseGrant } = await pastTheWait()
+      fireEvent.change(screen.getByLabelText("What should we call you?"), { target: { value: "Ad" } })
+      await read(ANSWERED_BEFORE)
+      expect(screen.getByLabelText("What should we call you?")).toHaveValue("Ad")
+      await act(async () => releaseGrant())
+    })
+  })
 })
 
 // The done screen opens the app by itself, with or without the last LPs.

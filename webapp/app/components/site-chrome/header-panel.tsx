@@ -10,6 +10,7 @@ import { OVERLAY_SCRIM_CLASS } from "@/app/components/card-surface-tokens"
 import { HEADER_PANEL_CLASS, ICON_PANEL_OFFSET } from "./chrome-styles"
 import { useHeaderEndAnchor } from "./header-end-anchor"
 import { useOneOverlay } from "./one-overlay"
+import type { PanelControl } from "./use-deferred-panel"
 
 export type HeaderPanelVariant = "popover" | "sheet"
 
@@ -21,12 +22,13 @@ const SHEET_FRAME_CLASS = "app-sheet app-sheet-framed fixed inset-x-0 bottom-0 z
 
 const SHEET_SCRIM_CLASS = cn("app-sheet-scrim fixed inset-0 z-[70]", OVERLAY_SCRIM_CLASS)
 
-/** A wallet panel (Connect a wallet, the account panel) around its trigger, the header's wallet control. */
+/** A header panel around its `trigger`, or, with `control`, opened by a button the header itself keeps mounted. */
 export function HeaderPanel({
   variant,
   open,
   onOpenChange,
   trigger,
+  control,
   title,
   labelledBy,
   testId,
@@ -37,7 +39,8 @@ export function HeaderPanel({
   variant: HeaderPanelVariant
   open: boolean
   onOpenChange: (open: boolean) => void
-  trigger: ReactNode
+  trigger?: ReactNode
+  control?: PanelControl
   title: string
   labelledBy: string
   testId: string
@@ -45,20 +48,24 @@ export function HeaderPanel({
   view?: string
   children: ReactNode
 }) {
-  const { trigger: anchorTrigger, anchor, contentProps } = useHeaderEndAnchor()
+  const { trigger: anchorTrigger, anchor, contentProps } = useHeaderEndAnchor(control?.triggerRef)
   const sheet = useSheetDrag(() => onOpenChange(false), { restMax, view })
-  const sheetTrigger = useRef<HTMLButtonElement | null>(null)
+  const ownSheetTrigger = useRef<HTMLButtonElement | null>(null)
+  const sheetTrigger = control?.triggerRef ?? ownSheetTrigger
 
   const closeNow = () => onOpenChange(false)
-  const overlay = useOneOverlay(open, closeNow)
+  const ownOverlay = useOneOverlay(!control && open, closeNow)
+  const overlay = control?.overlay ?? ownOverlay
   const instantProps = overlay.instantProps
 
   if (variant === "sheet") {
     return (
       <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
-        <DialogPrimitive.Trigger asChild ref={sheetTrigger}>
-          {trigger}
-        </DialogPrimitive.Trigger>
+        {control ? null : (
+          <DialogPrimitive.Trigger asChild ref={ownSheetTrigger}>
+            {trigger}
+          </DialogPrimitive.Trigger>
+        )}
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className={SHEET_SCRIM_CLASS} data-testid={`${testId}-scrim`} {...instantProps} />
           <DialogPrimitive.Content
@@ -66,7 +73,12 @@ export function HeaderPanel({
             data-header-sheet=""
             {...instantProps}
             onOpenAutoFocus={(event) => event.preventDefault()}
-            onCloseAutoFocus={overlay.onCloseAutoFocus}
+            onCloseAutoFocus={(event) => {
+              overlay.onCloseAutoFocus(event)
+              if (event.defaultPrevented) return
+              event.preventDefault()
+              sheetTrigger.current?.focus()
+            }}
             onPointerDownOutside={(event) => {
               const target = event.target
               if (!(target instanceof Element) || !target.closest("[data-site-header]")) return
@@ -93,15 +105,17 @@ export function HeaderPanel({
   return (
     <PopoverPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <PopoverPrimitive.Anchor virtualRef={anchor} />
-      <Slot.Root
-        ref={anchorTrigger}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        data-state={open ? "open" : "closed"}
-        onClick={() => onOpenChange(!open)}
-      >
-        {trigger}
-      </Slot.Root>
+      {control ? null : (
+        <Slot.Root
+          ref={anchorTrigger}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          data-state={open ? "open" : "closed"}
+          onClick={() => onOpenChange(!open)}
+        >
+          {trigger}
+        </Slot.Root>
+      )}
       <PopoverPrimitive.Portal>
         <PopoverPrimitive.Content
           align="end"

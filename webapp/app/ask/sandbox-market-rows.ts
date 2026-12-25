@@ -9,6 +9,8 @@ import { loopMarketsFromRows, type ServerLoopMarketRow } from "@/app/lib/loop-sy
 import { withDebtReserveFixture, withLendFixture } from "@/app/lib/market-fixtures"
 import { BORROW_WORDS, DEPOSIT_WORDS, RATE_WORDS } from "@/convex/lib/askAI/moneyWords"
 import { SANDBOX_SNAPSHOT_LIMITS, asksDepositRate, asksUmbrellaRates, type SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
+import { LOOP_CATEGORIES } from "@/app/lib/loop-system/categories"
+import { knownMarketHref, type MarketAddressKind } from "@/app/lib/market-address/book"
 
 export type SandboxMarketRow = NonNullable<SandboxSnapshot["markets"]>[number]
 
@@ -46,6 +48,14 @@ const FAMILIES = [
 
 const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : undefined)
 const text = (value: string) => value.slice(0, SANDBOX_SNAPSHOT_LIMITS.text)
+
+/** The market's page, for the answer to link it: only an address the app's book holds, whole, never a cut one. */
+function pathOf(kind: MarketAddressKind, id: string): { path: string } | Record<string, never> {
+  const path = knownMarketHref(kind, id)
+  return path && path.length <= SANDBOX_SNAPSHOT_LIMITS.text ? { path } : {}
+}
+
+const LOOP_CATEGORY_TITLES = new Map(LOOP_CATEGORIES.map((category) => [category.id, category.title]))
 const symbolsOf = (name: string) =>
   name
     .split(/[/\-–]/)
@@ -209,6 +219,7 @@ export function sandboxMarketRowsFor(
         slug: text(slug),
         ...(spoke ? { spoke: text(spoke) } : {}),
         ...(row.spokeId && lpsBySpoke?.get(row.spokeId)?.length ? { collaterals: lpsBySpoke.get(row.spokeId)! } : {}),
+        ...pathOf("asset", slug),
         ...optional({
           borrowApyPct: num(rate?.apyPct),
           riskPremiumPct: rate?.premiumApyPct !== undefined && rate.premiumApyPct >= 0.005 ? rate.premiumApyPct : undefined,
@@ -229,11 +240,15 @@ export function sandboxMarketRowsFor(
     const spokeLine = loopSpokes?.get(market.poolSlug)
     // The Loop page's Borrow APY: the base rate and the green "+X%" this market's risk premium adds (`loopBorrowApyParts`), never the total in one figure (Ask AI said 6.32% where the Loop page read 5.02% +1.30%).
     const borrowRate = loopBorrowRate(market.debt)
+    const category = market.category ? LOOP_CATEGORY_TITLES.get(market.category) : undefined
     rows.push({
       kind: "loop",
       name: text(market.pairLabel),
       slug: text(market.id),
       ...(spoke ? { spoke } : {}),
+      ...(category ? { category } : {}),
+      ...(market.debt.symbol ? { debt: text(market.debt.symbol) } : {}),
+      ...pathOf("loop", market.id),
       ...optional({
         netApyPct: pct(market.netApyAtMax),
         targetLeverage: num(market.targetLeverage) !== undefined ? Math.round(market.targetLeverage! * 100) / 100 : undefined,
@@ -291,6 +306,8 @@ export function sandboxMarketRowsFor(
     return [...collateral, ...everyOfKind, ...named].slice(0, SANDBOX_SNAPSHOT_LIMITS.rows)
   }
   const top = (kind: SandboxMarketRow["kind"], count: number) => rows.filter((row) => row.kind === kind).sort(best).slice(0, count)
+  // "The best loop for stablecoins" names no token: every Loop goes, best first, never only the top 20 behind Borrow and Earn.
+  if (everyOfKind.length) return [...everyOfKind, ...rows.filter((row) => row.kind !== wanted).sort(best)].slice(0, SANDBOX_SNAPSHOT_LIMITS.rows)
   if (wanted === "earn") return [...top("earn", rows.length), ...top("borrow", 12), ...top("loop", 20)].slice(0, SANDBOX_SNAPSHOT_LIMITS.rows)
   return [...top("borrow", 12), ...top("earn", 8), ...top("loop", 20)].slice(0, SANDBOX_SNAPSHOT_LIMITS.rows)
 }
@@ -301,6 +318,7 @@ function earnRow(listRow: ListRow): SandboxMarketRow {
     kind: "earn",
     name: text(row.symbol ?? ""),
     slug: text(row.slug ?? ""),
+    ...(row.slug ? pathOf("earn", row.slug) : {}),
     ...optional({
       supplyApyPct: row.supplyApyPct != null && Number.isFinite(row.supplyApyPct) ? earnApyFigures(row.supplyApyPct, row.riskPremiumApyPct).baseApyPct : undefined,
       riskPremiumPct: earnPremiumPct(row.riskPremiumApyPct),
@@ -399,11 +417,20 @@ export function marketRowsForOlderBackend(rows: readonly SandboxMarketRow[]): Sa
       listSuppliedUsd: _supplied,
       listBorrowedUsd: _borrowed,
       collaterals: _collaterals,
+      category: _category,
+      debt: _debt,
+      path: _path,
       ...older
     } = row
     const loopTotal = row.kind === "loop" && borrowApyPct !== undefined ? Math.round((borrowApyPct + (riskPremiumPct ?? 0)) * 100) / 100 : borrowApyPct
     return row.kind !== "earn" && loopTotal !== undefined ? { ...older, borrowAprPct: loopTotal } : older
   })
+}
+
+/** A market row as a backend from before a row's Loop section, borrowed token and page address takes it. */
+export function withoutRowLinks(row: SandboxMarketRow): SandboxMarketRow {
+  const { category: _category, debt: _debt, path: _path, ...older } = row
+  return older
 }
 
 /** Only the figures that are there: an absent one is left out, never sent as zero. */

@@ -26,6 +26,7 @@ import {
 import { TABLE_ACTION_BUTTON } from "@/app/lib/ui/table-row-hover"
 import { asViewer } from "@/app/components/__tests__/wallet-viewer-test-utils"
 import { ActionIcon } from "@/app/components/action-icon"
+import { marketHref } from "@/app/lib/market-address/book"
 
 const row = (overrides: Partial<LoopMarketRow> = {}): LoopMarketRow => ({
   href: "/loop/markets/usdc-usdt",
@@ -77,7 +78,7 @@ describe("Loop markets table columns and row action", () => {
 
   it("ends each row on a Loop button styled as Lend's Deposit and Borrow's Pledge, opening that market's Loop", () => {
     router.push.mockClear()
-    const { container } = renderTable([row({ href: "/loop/markets/usdc-usdt--gho" })])
+    const { container } = renderTable([row({ href: marketHref("loop", "usdc-usdt--usdt") })])
     const cell = container.querySelector("tbody tr")!.lastElementChild!
     expect(cell.getAttribute("class")).toContain("lg:table-cell")
     const button = cell.querySelector("button")!
@@ -93,10 +94,11 @@ describe("Loop markets table columns and row action", () => {
       render(<ActionIcon label="loop" className="size-3.5 shrink-0" />).container.innerHTML,
     )
     fireEvent.click(button)
-    expect(router.push).toHaveBeenCalledWith("/actions/loop?market=usdc-usdt--gho")
+    expect(router.push).toHaveBeenCalledWith("/actions/loop?market=usdc-usdt--usdt")
   })
 
   it("reads the market's id from its page link", () => {
+    expect(loopMarketIdOf(marketHref("loop", "eth-usdt--usdt"))).toBe("eth-usdt--usdt")
     expect(loopMarketIdOf("/loop/markets/eth-usdt--usdt")).toBe("eth-usdt--usdt")
     expect(loopMarketIdOf("/loop/markets/a%3Ab--c")).toBe("a:b--c")
   })

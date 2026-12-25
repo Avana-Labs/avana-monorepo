@@ -15,14 +15,13 @@ export function anyOverlayOpen(): boolean {
   return openOverlays.size > 0
 }
 
-/** What it returns goes on the overlay's content (and, for search, is mirrored on its scrim): - `instantProps`: `data-instant-close` while this overlay leaves because another took over, so it is hidden at once (globals.css) instead of fading out under the new one. */
-export function useOneOverlay(
-  open: boolean,
-  closeNow: () => void,
-): {
+export type OneOverlay = {
   instantProps: { "data-instant-close": "" | undefined }
   onCloseAutoFocus: (event: Event) => void
-} {
+}
+
+/** What it returns goes on the overlay's content (and, for search, is mirrored on its scrim): - `instantProps`: `data-instant-close` while this overlay leaves because another took over, so it is hidden at once (globals.css) instead of fading out under the new one. */
+export function useOneOverlay(open: boolean, closeNow: () => void): OneOverlay {
   const id = useId()
   const openRef = useRef(open)
   const closeRef = useRef(closeNow)

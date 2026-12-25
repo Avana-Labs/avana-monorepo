@@ -6,6 +6,7 @@ import type { Id } from "../../_generated/dataModel"
 import { internal } from "../../_generated/api"
 import { healthWatchName, positionsNamed, type WatchablePosition } from "./sandboxSnapshot"
 import { ASK_AI_PRICE_SYMBOLS } from "./symbols"
+import { CONNECT_FIRST_GUIDANCE } from "./actionIntent"
 
 /**
  * Ask AI's action tools. A proposal is structured intent only (what, which asset, how much, where): never calldata,
@@ -96,6 +97,11 @@ export function sandboxCheckin(input: z.infer<typeof checkinInput>, position?: W
 
 const CHECKIN_SET = "The check-in IS set. Confirm it in one sentence, with what it watches. Never say it could not be set."
 
+/** A proposal for a chain visitor with no wallet signed in: its card asks them to connect one first, and the reply says so. */
+export function forVisitor<T extends { proposed: boolean }>(proposal: T, owner: { sandbox: boolean; wallet?: string | null }): T | (T & { walletConnected: false; say: string }) {
+  return proposal.proposed && !owner.sandbox && !owner.wallet ? { ...proposal, walletConnected: false as const, say: CONNECT_FIRST_GUIDANCE } : proposal
+}
+
 export function sameActiveCheckin(description: string, rows: ReadonlyArray<{ description: string; paused: boolean }>) {
   return rows.some((row) => !row.paused && row.description === description)
     ? { ok: true as const, alreadySet: true as const, description, say: "This check-in was already on, so nothing was added. Say in one sentence that it is already set, with what it watches." }
@@ -111,13 +117,13 @@ export function createAskAIActionTools(turnId: Id<"askAITurns">) {
       description:
         "Propose an action on Avana's own contracts (Lend deposit/withdraw, Borrow supply/borrow/repay/remove/claim, Loop loop/deleverage/close, Umbrella stake/cooldown/unstake/claim). Returns intent only; the app shows its action card prefilled and the user confirms in their wallet. Use asset and market ids from search_markets or the portfolio.",
       inputSchema: proposeActionInput,
-      execute: async (_ctx, input): Promise<unknown> => proposeAction(input),
+      execute: async (ctx, input): Promise<unknown> => forVisitor(proposeAction(input), await ownerOf(ctx)),
     }),
     propose_swap: createTool({
       description:
         "Propose a token swap. Returns intent only; the app shows its Swap form prefilled (best route for the network) and the user confirms in their wallet. Token ids are lowercase symbols like eth, usdc.",
       inputSchema: proposeSwapInput,
-      execute: async (_ctx, input): Promise<unknown> => proposeSwap(input),
+      execute: async (ctx, input): Promise<unknown> => forVisitor(proposeSwap(input), await ownerOf(ctx)),
     }),
     create_checkin: createTool({
       description:

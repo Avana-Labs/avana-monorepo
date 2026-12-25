@@ -21,6 +21,7 @@ export function SearchTrigger({
   onIntent,
   onAskClick,
   open = false,
+  loading = false,
 }: {
   iconOnly?: boolean
   tone?: "nav" | "brand" | "header"
@@ -28,10 +29,12 @@ export function SearchTrigger({
   onIntent?: () => void
   onAskClick?: () => void
   open?: boolean
+  loading?: boolean
 }) {
   const { t } = useTranslation()
   const hydrated = useHydrated()
-  const dialogState = { "aria-haspopup": "dialog", "aria-expanded": open, "data-state": open ? "open" : "closed" } as const
+  const waiting = { "aria-busy": loading || undefined, "data-panel-loading": loading ? "" : undefined } as const
+  const dialogState = { "aria-haspopup": "dialog", "aria-expanded": open, "data-state": open ? "open" : "closed", ...waiting } as const
 
   if (tone === "header" && !iconOnly) {
     return (
@@ -42,7 +45,6 @@ export function SearchTrigger({
           aria-label={t("Search")}
           aria-keyshortcuts="/ Control+K Meta+K"
           {...dialogState}
-          disabled={!hydrated}
           onClick={onClick}
           onPointerEnter={onIntent}
           onFocus={onIntent}
@@ -63,7 +65,6 @@ export function SearchTrigger({
           aria-label={t("Explore Avana")}
           aria-keyshortcuts="/ Control+K Meta+K"
           {...dialogState}
-          disabled={!hydrated}
           onClick={onClick}
           onPointerEnter={onIntent}
           onFocus={onIntent}
@@ -80,7 +81,7 @@ export function SearchTrigger({
       <button
         type="button"
         aria-label={t("Explore Avana")}
-        disabled={!hydrated}
+        {...waiting}
         onClick={onClick}
         onPointerEnter={onIntent}
         onFocus={onIntent}
@@ -104,7 +105,7 @@ export function SearchTrigger({
         type="button"
         data-search-area=""
         aria-label={t("Explore Avana")}
-        disabled={!hydrated}
+        {...waiting}
         onClick={onClick}
         onPointerEnter={onIntent}
         onFocus={onIntent}

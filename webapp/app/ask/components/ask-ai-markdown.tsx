@@ -1,6 +1,7 @@
 "use client"
 
 import { memo } from "react"
+import Link from "next/link"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 import { safeAskAIUrl } from "@/convex/lib/askAI/sources"
@@ -45,9 +46,22 @@ function textOf(node: HastNode | undefined): string {
 const elements = (node: HastNode | undefined, tagName: string): HastNode[] =>
   (node?.children ?? []).flatMap((child) => (child.tagName === tagName ? [child] : child.type === "element" ? elements(child, tagName) : []))
 
-export function markdownTableRows(node: HastNode | undefined): { columns: string[]; rows: string[][] } {
-  const [header, ...body] = elements(node, "tr").map((row) => (row.children ?? []).filter((cell) => cell.tagName === "th" || cell.tagName === "td").map((cell) => textOf(cell).trim()))
-  return { columns: header ?? [], rows: body }
+/** A link to one of the app's own market pages ("/loop/sepolia/uniswap-v4-loop-stable/usdc-usdt?borrow=gho"), at today's address; any other relative link is none. */
+export function appMarketLink(href: unknown): string | undefined {
+  if (typeof href !== "string" || !/^\/(?:earn|borrow|loop)\/[A-Za-z0-9.\-/]+(?:\?borrow=[A-Za-z0-9.-]+)?$/.test(href) || href.includes("..")) return undefined
+  return currentHref(href)
+}
+
+export function markdownTableRows(node: HastNode | undefined): { columns: string[]; rows: string[][]; links: (string | undefined)[] } {
+  const cellsOf = (row: HastNode) => (row.children ?? []).filter((cell) => cell.tagName === "th" || cell.tagName === "td")
+  const [header, ...body] = elements(node, "tr")
+  // The first cell's link, when the answer linked the market it names.
+  const links = body.map((row) => {
+    const first = cellsOf(row)[0]
+    const anchor = first?.tagName === "a" ? first : elements(first, "a")[0]
+    return appMarketLink(anchor?.properties?.href)
+  })
+  return { columns: header ? cellsOf(header).map((cell) => textOf(cell).trim()) : [], rows: body.map((row) => cellsOf(row).map((cell) => textOf(cell).trim())), links }
 }
 
 const FIGURE = /^[-+−~≈<>]?\s?[$€£¥]?\s?[-+−]?\d[\d,.\s]*(?:%|[kKmMbB]|x|×|\s?[A-Za-z]{2,6})?$/
@@ -61,7 +75,7 @@ export function figureColumns(rows: string[][], count: number): number[] {
 }
 
 function MarkdownTable({ node }: { node?: HastNode }) {
-  const { columns, rows } = markdownTableRows(node)
+  const { columns, rows, links } = markdownTableRows(node)
   if (columns.length < 2) return null
   return (
     <AskAIFitTable
@@ -72,7 +86,13 @@ function MarkdownTable({ node }: { node?: HastNode }) {
       contentKey={JSON.stringify([columns, rows])}
       rows={rows.map((cells, index) => ({
         id: `md-row-${index}`,
-        name: <span className="block truncate">{cells[0] ?? ""}</span>,
+        name: links[index] ? (
+          <Link href={links[index]!} className="block truncate text-primary underline underline-offset-2">
+            {cells[0] ?? ""}
+          </Link>
+        ) : (
+          <span className="block truncate">{cells[0] ?? ""}</span>
+        ),
         figures: columns.slice(1).map((_, column) => cells[column + 1] ?? ""),
       }))}
     />
@@ -115,6 +135,13 @@ export const AskAIMarkdown = memo(function AskAIMarkdown({ text, fade = false }:
         rehypePlugins={fade ? FADE_WORDS : undefined}
         components={{
           a: ({ href, children }) => {
+            const inApp = appMarketLink(href)
+            if (inApp)
+              return (
+                <Link href={inApp} className="text-primary underline underline-offset-2">
+                  {children}
+                </Link>
+              )
             const safe = withTodaysAddress(safeAskAIUrl(href, true))
             return safe ? (
               <a

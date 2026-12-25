@@ -118,9 +118,12 @@ function StepActions({
 
 export function PersonalizeStep({
   existing,
+  onStart,
   onContinue,
 }: {
   existing: LpGreeting | null
+  /** The first letter of a name: from here the questions are the user's to finish. */
+  onStart?: () => void
   onContinue: (answers: LpGreeting) => void
 }) {
   const { t } = useTranslation()
@@ -165,7 +168,10 @@ export function PersonalizeStep({
               className={FIELD_CONTROL}
               value={name}
               maxLength={MAX_NAME_LENGTH}
-              onChange={(event) => setName(event.target.value)}
+              onChange={(event) => {
+                onStart?.()
+                setName(event.target.value)
+              }}
               placeholder={t("Your name")}
               autoComplete="off"
               required

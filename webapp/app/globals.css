@@ -960,6 +960,21 @@ button,
   animation: network-mode-enter 200ms ease-out;
 }
 
+/* A network notice this browser closed (lib/network-mode/notice-closed.ts): the root layout's inline script marks
+   <html> before the first paint, so the strip never shows before hydration reads the choice. */
+html[data-network-notice-closed~="sandbox"] [data-network-notice-mode="sandbox"],
+html[data-network-notice-closed~="ethereum-sepolia"] [data-network-notice-mode="ethereum-sepolia"],
+html[data-network-notice-closed~="base-sepolia"] [data-network-notice-mode="base-sepolia"] {
+  display: none;
+}
+@media (max-width: 767.98px) {
+  html[data-network-notice-closed~="sandbox"] [data-network-notice-slot="sandbox"]:has(> [data-network-notice-mode]:only-child),
+  html[data-network-notice-closed~="ethereum-sepolia"] [data-network-notice-slot="ethereum-sepolia"]:has(> [data-network-notice-mode]:only-child),
+  html[data-network-notice-closed~="base-sepolia"] [data-network-notice-slot="base-sepolia"]:has(> [data-network-notice-mode]:only-child) {
+    display: none;
+  }
+}
+
 @keyframes network-mode-enter {
   from {
     opacity: 0;
@@ -1009,10 +1024,10 @@ button,
  * and title fly into the detail hero, so a navigation reads as one continuous surface.
  */
 :root {
-  --page-exit-duration: 140ms;
-  --page-enter-duration: 260ms;
-  --page-rise: 14px;
-  --morph-duration: 420ms;
+  --page-exit-duration: 90ms;
+  --page-enter-duration: 130ms;
+  --page-rise: 8px;
+  --morph-duration: 150ms;
   --morph-ease: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
@@ -1063,7 +1078,7 @@ button,
 
 ::view-transition-new(.nav-forward) {
   animation:
-    var(--page-enter-duration) var(--morph-ease) 60ms both page-fade,
+    var(--page-enter-duration) var(--morph-ease) both page-fade,
     var(--morph-duration) var(--morph-ease) both page-rise;
 }
 
@@ -1106,16 +1121,15 @@ button,
 ::view-transition-group(.morph-figure) {
   animation-duration: var(--morph-duration);
   animation-timing-function: var(--morph-ease);
-  animation-delay: 40ms;
   z-index: 50;
 }
 
 ::view-transition-old(.morph-figure) {
-  animation: calc(var(--morph-duration) * 0.4) ease-out 40ms both page-fade reverse;
+  animation: calc(var(--morph-duration) * 0.4) ease-out both page-fade reverse;
 }
 
 ::view-transition-new(.morph-figure) {
-  animation: var(--morph-duration) var(--morph-ease) 40ms both page-fade;
+  animation: var(--morph-duration) var(--morph-ease) both page-fade;
   height: 100%;
   object-fit: none;
   object-position: left center;
@@ -1133,7 +1147,7 @@ button,
 
 /* Header tab indicator glides between tabs. */
 ::view-transition-group(.nav-indicator) {
-  animation-duration: 260ms;
+  animation-duration: 150ms;
   animation-timing-function: var(--morph-ease);
   z-index: 60;
 }
@@ -1251,6 +1265,25 @@ button,
   animation-duration: 1ms !important;
   animation-delay: 0s !important;
   transition: none !important;
+}
+
+/* A header button whose panel is still loading: dimmed from the first frame, pulsing until the panel shows. The same
+   motion as a press made before the page is live (site-chrome/early-press.ts). */
+@keyframes panel-loading {
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 1;
+  }
+}
+[data-panel-loading] {
+  opacity: 0.4;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-panel-loading] {
+    animation: panel-loading 700ms ease-in-out infinite alternate;
+  }
 }
 
 /* A wallet sheet (site-chrome/header-panel.tsx) keeps the phone header live above its backdrop, as the phone menu

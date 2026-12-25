@@ -9,6 +9,7 @@ import { SEARCH_MODAL_CLASS } from "./search-modal-class"
 import { registerSearchShortcut } from "./search-shortcut"
 import { SearchTrigger } from "./search-trigger"
 import { useOneOverlay } from "./site-chrome/one-overlay"
+import type { PanelControl } from "./site-chrome/use-deferred-panel"
 import { useSlidingIndicator } from "@/app/components/motion/use-sliding-indicator"
 import { triggerPageLoading } from "@/app/lib/page-loading"
 import { borrowAssetDetailPath } from "@/app/lib/borrow-routes"
@@ -43,6 +44,7 @@ import { fetchSearchIndex, readyClientSearchIndex, searchIndexNetworkKey } from 
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import type { SearchIndex, SearchPoolRow } from "@/app/lib/search/search-index-server"
 import { marketHref } from "@/app/lib/market-address/book"
+import { RECENT_KEY, readRecentIds, rememberRecent } from "@/app/lib/search/recent-markets"
 
 type SearchTab = "all" | "pools" | "borrow" | "lend" | "loops"
 
@@ -317,28 +319,6 @@ function ResultIcon({ result }: { result: SearchResult }) {
   return <TokenAvatar visual={result.visual} />
 }
 
-const RECENT_KEY = "avana.search.recent"
-const RECENT_LIMIT = 5
-
-function readRecentIds(): string[] {
-  try {
-    const parsed: unknown = JSON.parse(window.localStorage.getItem(RECENT_KEY) ?? "[]")
-    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string").slice(0, RECENT_LIMIT) : []
-  } catch {
-    return []
-  }
-}
-
-function rememberRecent(id: string) {
-  if (id.startsWith("page:")) return
-  try {
-    const next = [id, ...readRecentIds().filter((item) => item !== id)].slice(0, RECENT_LIMIT)
-    window.localStorage.setItem(RECENT_KEY, JSON.stringify(next))
-  } catch {
-    // Private mode: recent chips are a convenience only.
-  }
-}
-
 const SECTION_TITLES: Record<SearchResult["tab"], string> = {
   pages: "Pages",
   pools: "Pools to use as collateral",
@@ -410,14 +390,24 @@ export function SearchCommand({
   iconOnly = false,
   tone = "nav",
   initialOpen = false,
-}: { iconOnly?: boolean; tone?: "nav" | "brand" | "header"; initialOpen?: boolean } = {}) {
+  control,
+}: {
+  iconOnly?: boolean
+  tone?: "nav" | "brand" | "header"
+  initialOpen?: boolean
+  /** Set when the header draws the trigger itself (LazySearchCommand). */
+  control?: PanelControl
+} = {}) {
   const router = useRouter()
   const { t } = useTranslation()
   const { compact } = useCurrency()
   const borrowSession = useBorrowSessionContextOptional()
   const lendSession = useLendSessionContextOptional()
-  const [open, setOpen] = useState(initialOpen)
-  const overlay = useOneOverlay(open, () => setOpen(false))
+  const [ownOpen, setOwnOpen] = useState(initialOpen)
+  const open = control?.open ?? ownOpen
+  const setOpen = control?.onOpenChange ?? setOwnOpen
+  const ownOverlay = useOneOverlay(ownOpen, () => setOwnOpen(false))
+  const overlay = control?.overlay ?? ownOverlay
   const headerPress = useRef(false)
   const [query, setQuery] = useState("")
   const [activeTab, setActiveTab] = useState<SearchTab>("all")
@@ -469,11 +459,12 @@ export function SearchCommand({
   }, [compact])
 
   useEffect(() => {
+    if (control) return
     return registerSearchShortcut(() => {
       void loadResults()
-      setOpen(true)
+      setOwnOpen(true)
     })
-  }, [loadResults])
+  }, [control, loadResults])
 
   useEffect(() => {
     if (!open) {
@@ -587,17 +578,19 @@ export function SearchCommand({
   return (
     <>
       {/* `contents`: the wrapper adds no box; it only tells a press on a search trigger from one elsewhere in the header. */}
-      <span data-search-trigger="" className="contents">
-        <SearchTrigger
-          iconOnly={iconOnly}
-          tone={tone}
-          open={open}
-          onClick={() => {
-            void loadResults()
-            setOpen(true)
-          }}
-        />
-      </span>
+      {control ? null : (
+        <span data-search-trigger="" className="contents">
+          <SearchTrigger
+            iconOnly={iconOnly}
+            tone={tone}
+            open={open}
+            onClick={() => {
+              void loadResults()
+              setOpen(true)
+            }}
+          />
+        </span>
+      )}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent

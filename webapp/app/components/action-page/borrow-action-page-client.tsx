@@ -1,5 +1,6 @@
 "use client"
 
+import { replaceAddress } from "@/app/lib/navigation/replace-address"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useKeptDraft } from "@/app/lib/action-system/use-kept-draft"
 import { useActionStage } from "@/app/lib/action-system/use-action-stage"
@@ -532,7 +533,7 @@ export function BorrowActionPageClient({
     (market: string, asset: string) => {
       if (embedded || typeof window === "undefined") return
       const url = actionPagePath("borrow", "borrow", { market, ...(asset ? { asset } : {}), ...actionReturnParams() })
-      window.history.replaceState(window.history.state, "", url)
+      replaceAddress(url)
     },
     [embedded],
   )
@@ -572,7 +573,7 @@ export function BorrowActionPageClient({
       }
       if ((kind === "supply" || kind === "remove" || kind === "claim") && !embedded && typeof window !== "undefined") {
         const url = actionPagePath("borrow", kind, { market: poolId, ...actionReturnParams() })
-        window.history.replaceState(window.history.state, "", url)
+        replaceAddress(url)
       }
     },
     [

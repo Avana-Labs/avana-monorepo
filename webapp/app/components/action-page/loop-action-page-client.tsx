@@ -5,7 +5,7 @@ import { useKeptDraft } from "@/app/lib/action-system/use-kept-draft"
 import { useActionStage } from "@/app/lib/action-system/use-action-stage"
 import { defaultLoopDebtMarket } from "@/app/lib/loop-system/data"
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react"
-import { usePathname, useRouter } from "next/navigation"
+import { useRouter } from "next/navigation"
 import { rememberLoopShellShape } from "@/app/borrow/_detail/sidebars/SidebarShell"
 import { useLoopSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
 import type { ActionMetricRow, ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
@@ -929,15 +929,14 @@ export function LoopActionPageClient({
     kind === "loop"
       ? market != null
       : kind === "deleverage" && (reading || (position != null && deleverageRoom > leverageMin + 1e-9))
-  const detailPath = usePathname() ?? ""
   const neutralShape = sidebar && kind === "loop" && session.positionsLoaded && !openAmount.trim()
   useEffect(() => {
-    if (!neutralShape) return
-    rememberLoopShellShape(detailPath, {
+    if (!neutralShape || !initialMarketId) return
+    rememberLoopShellShape(initialMarketId, {
       adding,
       ruler: showRuler ? { min: leverageMin, max: effectiveLeverageMax, step: leverageStep } : null,
     })
-  }, [adding, detailPath, effectiveLeverageMax, leverageMin, leverageStep, neutralShape, showRuler])
+  }, [adding, initialMarketId, effectiveLeverageMax, leverageMin, leverageStep, neutralShape, showRuler])
   // Every hook is above this line: the loading view below returns early, and a hook after it ran on some renders
   // only (React #310 on the Loop page).
   // The testnet's Get LP: a funded wallet with no LP in this pool gets one from the faucet, then pledges and loops it in

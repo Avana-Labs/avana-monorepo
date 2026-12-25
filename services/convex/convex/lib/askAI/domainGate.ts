@@ -534,6 +534,12 @@ const WANTS_A_FIGURE = /\b(?:how (?:much|many)|which|list|show)\b/i
 const asksHowItWorks = (message: string) =>
   HOW_IT_WORKS_PATTERN.test(message) && !WANTS_A_FIGURE.test(message) && !MOVE_PATTERN.test(message) && shocksFromPrompt(message).length === 0
 
+/** "Open the USDC / GHO loop details", "link to the GHO Earn page": the market's row, whose path the answer links, never "I can't open a page". */
+const OPEN_MARKET_PATTERN = /\b(?:open|go to|take me to|links?|url|details?|page)\b/i
+const MARKET_NAMED_PATTERN = /\b(?:loops?|earn|borrow|markets?|pools?|spokes?)\b|[a-z][a-z0-9.]{1,9}\s*\/\s*[a-z][a-z0-9.]{1,9}/i
+export const asksMarketPage = (message: string) =>
+  OPEN_MARKET_PATTERN.test(message) && MARKET_NAMED_PATTERN.test(message) && !/\b(?:how|why|i|we|my|our|mine)\b/i.test(message) && !EXPLAINS_PATTERN.test(message)
+
 function routeQuestion(message: string): AskAITurnRoute {
   const normalized = normalizeAskAIPrompt(message.trim())
   const { category, intent, confidence } = classifyAskAIDomain(normalized)
@@ -567,6 +573,7 @@ function routeQuestion(message: string): AskAITurnRoute {
     return { ...plan(["read_portfolio", "propose_action"], 3, "fast"), toolChoice: { type: "tool", toolName: "read_portfolio" }, intent: "position" }
   if (SWAP_ACTION_PATTERN.test(normalized)) return { ...plan(["propose_swap"], 2, "fast"), intent: "market" }
   if (ACTION_PATTERN.test(normalized) || isLoopRequest(normalized)) return { ...plan(["propose_action"], 2, "fast"), intent: "position" }
+  if (!namesAave && asksMarketPage(normalized)) return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
   if (!namesAave && asksCheapestBorrow(normalized) && !MOVE_PATTERN.test(normalized))
     return { ...plan(["search_markets"], 2, "fast"), category: "crypto_market", intent: "market" }
   if (!namesAave && asksMarketTotals(normalized) && !EXPLAINS_PATTERN.test(normalized.replace(/^what(?:'s| is| are)\b/i, "")))

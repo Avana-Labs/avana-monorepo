@@ -8,7 +8,8 @@ import { alignRiskPremiumYield, alignRiskSupplyApyMetric, withBaseDepositApy } f
 import { earnMarketApyFigures } from "./earn-apy"
 import { formatTokenQuantity } from "./read-model"
 
-export type OwnDeposit = { marketId: string; amount: number }
+/** `amountUsd` states a deposit in dollars where its tokens are not read yet; the row's own price turns it into tokens. */
+export type OwnDeposit = { marketId: string; amount: number; amountUsd?: number }
 
 type Row = LendPageData["assetGroups"][number]["rows"][number] & {
   marketId?: string
@@ -26,12 +27,17 @@ type Row = LendPageData["assetGroups"][number]["rows"][number] & {
 
 const usdLabel = (value: number) => (value > 0 && value < 0.01 ? "<$0.01" : formatCompactUsd(value))
 
+export function ownDepositTokens(deposit: OwnDeposit, priceUsd: number | undefined): number {
+  if (deposit.amountUsd === undefined) return deposit.amount
+  return priceUsd && priceUsd > 0 ? deposit.amountUsd / priceUsd : 0
+}
+
 export function withOwnDeposits(page: LendPageData, deposits: readonly OwnDeposit[]): LendPageData {
-  const added = new Map<string, number>()
+  const added = new Map<string, OwnDeposit[]>()
   for (const deposit of deposits) {
-    if (!(deposit.amount > 0)) continue
+    if (!(deposit.amount > 0) && !(deposit.amountUsd! > 0)) continue
     const id = deposit.marketId.toLowerCase()
-    added.set(id, (added.get(id) ?? 0) + deposit.amount)
+    added.set(id, [...(added.get(id) ?? []), deposit])
   }
   if (added.size === 0) return page
 
@@ -41,12 +47,13 @@ export function withOwnDeposits(page: LendPageData, deposits: readonly OwnDeposi
     ...group,
     rows: group.rows.map((plain) => {
       const row = plain as Row
-      const amount = row.marketId ? added.get(row.marketId.toLowerCase()) : undefined
+      const own = row.marketId ? added.get(row.marketId.toLowerCase()) : undefined
       const tokens = row.totalDepositsTokens
       const usd = row.totalDepositsSortValue ?? row.totalDepositsValue
-      if (!amount || tokens === undefined || !Number.isFinite(tokens) || !Number.isFinite(usd)) return plain
+      if (!own || tokens === undefined || !Number.isFinite(tokens) || !Number.isFinite(usd)) return plain
       const price = row.unitPriceUsd ?? (tokens > 0 ? usd / tokens : 0)
       if (!(price > 0)) return plain
+      const amount = own.reduce((sum, deposit) => sum + ownDepositTokens(deposit, price), 0)
       const addUsd = amount * price
       addedUsdBySymbol.set(row.symbol.toUpperCase(), (addedUsdBySymbol.get(row.symbol.toUpperCase()) ?? 0) + addUsd)
       addedByMarket.set(row.marketId!.toLowerCase(), { tokens: amount, usd: addUsd })

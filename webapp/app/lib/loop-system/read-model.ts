@@ -40,6 +40,7 @@ export function loopMarketToRow(market: LoopMarket): LoopMarketRow {
   const leverage = loopQuotedLeverage(market)
   return {
     href: loopMarketHref(market),
+    marketId: market.id,
     category: market.category ?? null,
     protocol: market.pairLabel,
     protocolIconSymbol: loopCollateralIconSymbol(market),

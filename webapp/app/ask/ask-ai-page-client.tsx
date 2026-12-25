@@ -80,7 +80,7 @@ import {
   snapshotForOlderBackend,
   snapshotWhenRead,
 } from "./sandbox-portfolio-snapshot"
-import { chainMarketRows, sandboxEarnMarkets, sandboxMarketRows, type SandboxMarketRow } from "./sandbox-market-rows"
+import { chainMarketRows, sandboxEarnMarkets, sandboxMarketRows, withoutRowLinks, type SandboxMarketRow } from "./sandbox-market-rows"
 import { applySandboxCheckinChanges, sandboxCheckinRows } from "./ask-ai-sandbox-checkins"
 import { borrowApyPct, formatLtvPct, riskPremiumRangeLabel } from "@/app/lib/borrow-market-rows"
 import { marketHref as marketPageHref } from "@/app/lib/market-address/book"
@@ -359,7 +359,20 @@ function marketHref(market: Record<string, unknown>): string | undefined {
   if (market.scope === "lend") return marketPageHref("earn", slug)
   if (market.scope === "pool") return marketPageHref("pool", slug)
   if (market.scope === "asset") return marketPageHref("asset", slug)
+  if (market.scope === "multiply" || market.kind === "loop") return marketPageHref("loop", slug)
   return undefined
+}
+
+/** The unpledged LPs the read counts beyond the rows it lists (it lists 20 of 35): one line, so the table still adds up. */
+function unlistedLps(payload: Record<string, unknown>): Array<{ label: string; type: string; value: number; rate: null; premium: undefined }> {
+  const totals = asObject(payload.unpledgedLpTotals)
+  const listed = Array.isArray(payload.unpledgedLps) ? payload.unpledgedLps.map(asObject) : []
+  const count = typeof totals.count === "number" ? totals.count : 0
+  const valueUsd = typeof totals.valueUsd === "number" ? totals.valueUsd : 0
+  const listedUsd = listed.reduce((sum, row) => sum + (typeof row.valueUsd === "number" ? row.valueUsd : 0), 0)
+  const more = count - listed.length
+  const rest = Math.round((valueUsd - listedUsd) * 100) / 100
+  return more > 0 && rest > 0 ? [{ label: `${more} more ${more === 1 ? "LP" : "LPs"}`, type: "Wallet LP", value: rest, rate: null, premium: undefined }] : []
 }
 
 const metricOf = (label: string, value: string | null, after?: string | null): AskAIMetric | null =>
@@ -495,6 +508,9 @@ export function buildFinancialCard(
         ...named(rowsFor("loops"), (row) => (typeof row.leverage === "number" ? `Loop · ${formatMultiple(row.leverage)}` : "Loop")),
         ...named(rowsFor("umbrella"), () => "Umbrella"),
         ...named(rawLiquid, () => "Wallet"),
+        // The LPs the wallet holds and has not pledged: part of the net value, so part of what it holds.
+        ...named(rowsFor("unpledgedLps"), () => "Wallet LP"),
+        ...unlistedLps(p),
       ]
       const withRates = listed.some((row) => row.rate)
       const positions = listed.map((row, index) => ({
@@ -703,11 +719,12 @@ export function buildFinancialCard(
               withPremium(pctApy(m.borrowApyPct, ""), m.riskPremiumPct) ?? NOT_APPLICABLE,
               // The Loop page's Max LTV, as it writes it (73.5%).
               typeof m.maxLtvPct === "number" && Number.isFinite(m.maxLtvPct) ? formatLtvPct(m.maxLtvPct) : NOT_APPLICABLE,
-              String(m.venueLabel ?? m.hubLabel ?? "Avana"),
+              // The Loop page's section ("Stable Loops") where the row names it, as the list groups them.
+              String(m.category ?? m.venueLabel ?? m.hubLabel ?? "Avana"),
             ],
           }
         })
-        return table("market", "Loop rates", ...withoutEmptyColumns(["Market", "Net APY", "Leverage", "Borrow APY", "Max LTV", "Venue"], loopRows))
+        return table("market", "Loop rates", ...withoutEmptyColumns(["Market", "Net APY", "Leverage", "Borrow APY", "Max LTV", marketRows.some((m) => typeof m.category === "string") ? "Category" : "Venue"], loopRows))
       }
       markets.forEach((entry, index) => {
         const m = asObject(entry)
@@ -1055,6 +1072,9 @@ export function AskAIPageClient({
   const quota = liveQuota ? currentAskAIQuota(liveQuota) : liveQuota
   const backendRef = useRef<"older" | "current" | "unknown">("unknown")
   backendRef.current = !liveQuota ? "unknown" : (liveQuota.sendShape ?? 0) >= 2 ? "current" : "older"
+  // A market row's Loop section, borrowed token and page address go only to a backend that takes them (send shape 3).
+  const rowLinksRef = useRef(false)
+  rowLinksRef.current = (liveQuota?.sendShape ?? 0) >= 3
   const openingChatRef = useRef<{ view: number; threadId: Promise<string | null> } | null>(null)
   const siwe = useLiveSiweToken()
   const walletProfile = useQuery(api.wallet.profiles.getMine, siwe?.wallet ? {} : "skip") as
@@ -1364,7 +1384,8 @@ export function AskAIPageClient({
           sandbox && positions && positions.source !== "wallet"
             ? (await sandboxCheckinRows().catch(() => [])).map(({ id, description, paused }) => ({ id, description, paused }))
             : []
-        const withMarkets = positions && markets.length ? { ...positions, markets } : positions
+        const shaped = (rows: SandboxMarketRow[]) => (rowLinksRef.current ? rows : rows.map(withoutRowLinks))
+        const withMarkets = positions && markets.length ? { ...positions, markets: shaped(markets) } : positions
         const withCheckins = withMarkets && checkins.length ? { ...withMarkets, checkins } : withMarkets
         const standingSnapshot = withCheckins && earnMarkets.length && !positionsStillLoading(withCheckins) ? { ...withCheckins, earnMarkets } : withCheckins
         const sandboxSnapshot = withCheckins && !positionsStillLoading(withCheckins) ? snapshotBeforeStanding(withCheckins) : withCheckins
@@ -1399,7 +1420,7 @@ export function AskAIPageClient({
           }
         } else if (askAiMemory) attempts.push(turn)
         attempts.push(base)
-        const pageMarkets = sandbox ? [] : await chainMarketRows(prompt, CHAIN_MARKET_READS).catch(() => [])
+        const pageMarkets = sandbox ? [] : shaped(await chainMarketRows(prompt, CHAIN_MARKET_READS).catch(() => []))
         if (pageMarkets.length) attempts.unshift({ ...attempts[0]!, pageMarkets })
         const timeZone = askerTimeZone()
         if (timeZone) attempts.unshift({ ...attempts[0]!, timeZone })

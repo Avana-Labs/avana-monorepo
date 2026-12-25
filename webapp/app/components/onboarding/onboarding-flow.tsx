@@ -92,7 +92,7 @@ type GrantPhase = Exclude<TestnetFunding["status"], "idle"> | "partial"
 
 type QuestionStep = "personalize" | "dexSources" | "answered"
 
-/** How long the card waits to learn whether the wallet answered before; after it, the questions are skipped. */
+/** How long the card waits to learn whether the wallet answered before; after it, the questions show without the answer. */
 export const SAVED_ANSWERS_WAIT_MS = 1_500
 
 /** How long the done screen shows before the app opens by itself: the logo unfolds once (2.4 s) and rests a moment. */
@@ -236,13 +236,24 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
   // Once the gas and tokens are in and the LPs are on their way: the questions, unless the wallet answered them before (the first onboarding's rule: a saved name or DEX).
   const saved = profile?.preferences
   const answeredBefore = Boolean(saved?.name || (saved?.dexSources && saved.dexSources.length > 0))
+  // The questions showed before the read answered: a late "answered before" still ends them, until the user starts.
+  const askedUnread = useRef(false)
   useEffect(() => {
-    if (!complete || question !== null) return
+    if (!complete) return
+    if (question === "personalize" && askedUnread.current && profile !== undefined) {
+      askedUnread.current = false
+      if (answeredBefore) setQuestion("answered")
+      return
+    }
+    if (question !== null) return
     if (profile !== undefined) {
       setQuestion(answeredBefore ? "answered" : "personalize")
       return
     }
-    const timer = window.setTimeout(() => setQuestion((current) => current ?? "answered"), SAVED_ANSWERS_WAIT_MS)
+    const timer = window.setTimeout(() => {
+      askedUnread.current = true
+      setQuestion("personalize")
+    }, SAVED_ANSWERS_WAIT_MS)
     return () => window.clearTimeout(timer)
   }, [answeredBefore, complete, profile, question])
   const asking = complete && (question === "personalize" || question === "dexSources")
@@ -287,6 +298,9 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
               <PersonalizeStep
                 key="personalize"
                 existing={{ name: answers.name ?? saved?.name }}
+                onStart={() => {
+                  askedUnread.current = false
+                }}
                 onContinue={(given) => {
                   setAnswers((current) => ({ ...current, ...given }))
                   setQuestion("dexSources")

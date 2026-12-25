@@ -31,8 +31,10 @@ import { SchemaMarkup, buildOrganizationSchema, buildWebSiteSchema } from "./com
 import { loadServerTokenPrices } from "./lib/prices/server-hydrate"
 import { readNetworkMode } from "./lib/network-mode/server"
 import { networkModeBootstrapScript } from "./lib/network-mode/bootstrap-script"
+import { networkNoticeClosedBootstrapScript } from "./lib/network-mode/notice-closed"
 import { NetworkModeProvider } from "./lib/network-mode/client"
 import { NetworkSwitchStatus } from "./components/network-mode/network-switch-status"
+import { earlyPressScript } from "./components/site-chrome/early-press"
 import { diatypeFontFaceCss } from "./lib/fonts/diatype"
 import { DiatypePreload } from "./lib/fonts/diatype-preload"
 import { CspNonceProvider } from "./lib/csp-nonce"
@@ -143,6 +145,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {/* Inline so theme/color-scheme apply before first paint — external src added a
             network hop and could shift scrollbar-gutter when overlays open. */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeBootstrapScript }} suppressHydrationWarning />
+        {/* Keeps a press on a header button made before the page's code has loaded, for the header to act on. */}
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: earlyPressScript }} suppressHydrationWarning />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: networkNoticeClosedBootstrapScript() }} suppressHydrationWarning />
         {networkMode ? (
           <script
             nonce={nonce}

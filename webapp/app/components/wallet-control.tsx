@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect, useState, type ComponentProps } from "react"
+import { useEffect, useState } from "react"
+import { preloadedComponent } from "@/app/components/preloaded-component"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { IS_DEV_SHORTCUT_MODE, TEST_MODE_WALLET_ADDRESS } from "@/app/lib/test-mode"
 import { loadWeb3Module, useWalletGate } from "@/app/lib/web3/wallet-gate"
@@ -14,6 +15,8 @@ import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
 import { AccountTrigger } from "@/app/components/wallet-account-trigger"
 import { WalletCtaText } from "@/app/components/wallet-cta-text"
 import { warmAccountPanel } from "@/app/components/site-chrome/account-panel-slots"
+import { carryAccountPanel, useCarriedAccountPanel } from "@/app/components/site-chrome/account-panel-carry"
+import { useDeferredPanel } from "@/app/components/site-chrome/use-deferred-panel"
 import {
   WALLET_CTA_BUTTON,
   WALLET_CTA_LABEL,
@@ -29,8 +32,18 @@ function ConnectedWalletSlot({ size }: { size: WalletControlSize }) {
   const token = useSiweToken()
   const { cta } = walletButtonClasses(size)
   // Until the SDK's control lands in the slot (the first click of a visit downloads it), the header keeps a control in its place: "Connecting…" in the Connect button's box, or the signed-in wallet's pill.
+  const [asked, setAsked] = useState(false)
   const fallback = token?.wallet ? (
-    <AccountTrigger size={size} address={token.wallet} aria-hidden tabIndex={-1} />
+    <AccountTrigger
+      size={size}
+      address={token.wallet}
+      aria-haspopup="dialog"
+      data-panel-loading={asked ? "" : undefined}
+      onClick={() => {
+        setAsked(true)
+        carryAccountPanel(size)
+      }}
+    />
   ) : (
     <span className={buttonVariants({ ...WALLET_CTA_BUTTON, className: cta })} aria-hidden>
       <WalletCtaText size={size} connecting />
@@ -70,39 +83,46 @@ export function WalletControl({ size = "desktop" }: { size?: WalletControlSize }
   )
 }
 
-type AccountPanelMenu = typeof import("@/app/components/site-chrome/account-panel").AccountPanelMenu
+const AccountPanel = preloadedComponent(
+  () => import("@/app/components/site-chrome/account-panel").then((mod) => mod.AccountPanelMenu),
+  () => null,
+)
 
-const loadAccountPanel = () => import("@/app/components/site-chrome/account-panel").then((mod) => mod.AccountPanelMenu)
-
-function DeferredAccountMenu(props: Omit<ComponentProps<AccountPanelMenu>, "initialOpen">) {
-  const [Menu, setMenu] = useState<AccountPanelMenu | null>(null)
-  const [requested, setRequested] = useState(false)
-  if (Menu && requested) return <Menu {...props} initialOpen />
+function DeferredAccountMenu({
+  testId,
+  ...props
+}: {
+  size: WalletControlSize
+  address: string
+  label?: string
+  title?: string
+  chip?: boolean
+  sandbox?: boolean
+  onDisconnect?: () => void
+  testId?: string
+}) {
+  const panel = useDeferredPanel(AccountPanel)
+  const onOpenChange = useCarriedAccountPanel(props.size, panel.control.open, panel.control.onOpenChange)
+  const warm = () => {
+    panel.onIntent()
+    warmAccountPanel()
+  }
   return (
-    <AccountTrigger
-      size={props.size}
-      address={props.address}
-      label={props.label}
-      chip={props.chip}
-      title={props.title}
-      data-testid={props.testId}
-      aria-haspopup="dialog"
-      aria-expanded={false}
-      onClick={() => {
-        setRequested(true)
-        loadAccountPanel()
-          .then((component) => setMenu(() => component))
-          .catch(() => undefined)
-      }}
-      onPointerEnter={preloadAccountPanel}
-      onFocus={preloadAccountPanel}
-    />
+    <>
+      <AccountTrigger
+        size={props.size}
+        address={props.address}
+        label={props.label}
+        chip={props.chip}
+        title={props.title}
+        data-testid={testId}
+        {...panel.triggerProps}
+        onPointerEnter={warm}
+        onFocus={warm}
+      />
+      {panel.used ? <AccountPanel {...props} control={{ ...panel.control, onOpenChange }} /> : null}
+    </>
   )
-}
-
-function preloadAccountPanel() {
-  void loadAccountPanel().catch(() => undefined)
-  warmAccountPanel()
 }
 
 /** Dev open-gate: the shared dev wallet reads+writes real Convex just like any user. Render it as a normal connected wallet — truncated address + gradient icon — so the dev environment matches production. */

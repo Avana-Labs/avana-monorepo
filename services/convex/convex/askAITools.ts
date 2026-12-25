@@ -509,14 +509,16 @@ export const pledgeTargetsForTurn = internalQuery({
 export const loopMarketsForTurn = internalQuery({
   args: { turnId: v.id("askAITurns") },
   handler: async (ctx, { turnId }) => {
-    const shot = (await readRunningTurn(ctx, turnId)).sandboxSnapshot
-    if (!shot) return { markets: [], listed: false }
+    const turn = await readRunningTurn(ctx, turnId)
+    const shot = turn.sandboxSnapshot
+    // A chain tab sends its Loop list as the page's rows, a guest's too: "Loop $200 on USDC/USDT" on Sepolia found no market to open its card on.
+    const listedRows = [...(shot?.markets ?? []), ...(shot && shot.source !== "wallet" ? [] : (turn.pageMarkets ?? []))].filter((row) => row.kind === "loop")
     return {
       markets: [
-        ...shot.loops.flatMap((row) => (row.marketId ? [{ pair: row.pair, marketId: row.marketId, held: true }] : [])),
-        ...(shot.markets ?? []).flatMap((row) => (row.kind === "loop" ? [{ pair: row.name, marketId: row.slug, held: false }] : [])),
+        ...(shot?.loops ?? []).flatMap((row) => (row.marketId ? [{ pair: row.pair, marketId: row.marketId, held: true }] : [])),
+        ...listedRows.map((row) => ({ pair: row.name, marketId: row.slug, held: false })),
       ],
-      listed: Boolean(shot.markets?.some((row) => row.kind === "loop")),
+      listed: listedRows.length > 0,
     }
   },
 })

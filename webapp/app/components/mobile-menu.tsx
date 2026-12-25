@@ -8,24 +8,21 @@ import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { useIntentPrefetch, useNavigationPrefetch } from "./navigation-prefetch"
-import { MenuToggleIcon } from "./menu-toggle-icon"
-import { useOneOverlay } from "./site-chrome/one-overlay"
 import { ResourceLinkRows } from "./site-chrome/resource-links"
+import type { PanelControl } from "./site-chrome/use-deferred-panel"
 
-type MobileMenuProps = {
-  initialOpen?: boolean
-}
+/** The fade the closing menu keeps mounted for. */
+const CLOSE_MS = 300
 
-export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
+/** The phone menu's page; the header keeps its button (LazyMobileMenu). */
+export function MobileMenu({ control }: { control: PanelControl }) {
   const { isSignedIn } = useSiweAuth()
   const prefetchNavigation = useNavigationPrefetch(isSignedIn)
   const intentPrefetch = useIntentPrefetch()
-  const [open, setOpen] = useState(initialOpen)
-  const [renderMenu, setRenderMenu] = useState(initialOpen)
+  const { open, onOpenChange, triggerRef } = control
+  const [renderMenu, setRenderMenu] = useState(open)
   const [isShown, setIsShown] = useState(false)
-  const menuButtonRef = useRef<HTMLButtonElement | null>(null)
   const menuPageRef = useRef<HTMLDivElement | null>(null)
-  const restoreFocusRef = useRef<HTMLElement | null>(null)
   const onCloseRef = useRef<() => void>(() => {})
   const pathname = usePathname()
   const previousPathnameRef = useRef(pathname)
@@ -34,16 +31,35 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
   useEffect(() => {
     if (previousPathnameRef.current === pathname) return
     previousPathnameRef.current = pathname
-    setOpen(false)
+    onCloseRef.current()
     setRenderMenu(false)
-    setIsShown(false)
   }, [pathname])
 
+  // Another panel opened: gone at once. Otherwise it stays for its fade; opened again meanwhile, it just stays.
+  const instant = control.overlay.instantProps["data-instant-close"] === ""
   useEffect(() => {
-    if (!open) {
-      if (!renderMenu) setIsShown(false)
+    if (open) {
+      setRenderMenu(true)
       return
     }
+    if (!renderMenu) return
+    if (instant) {
+      setRenderMenu(false)
+      return
+    }
+    const timer = window.setTimeout(() => {
+      setRenderMenu(false)
+      triggerRef.current?.focus()
+    }, CLOSE_MS)
+    return () => window.clearTimeout(timer)
+  }, [open, renderMenu, instant, triggerRef])
+
+  useEffect(() => {
+    if (!renderMenu) {
+      setIsShown(false)
+      return
+    }
+    if (!open) return
     const frame = window.requestAnimationFrame(() => setIsShown(true))
     return () => window.cancelAnimationFrame(frame)
   }, [open, renderMenu])
@@ -72,31 +88,8 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
     }
   }, [renderMenu])
 
-  const onClose = () => {
-    setOpen(false)
-    setIsShown(false)
-    window.setTimeout(() => {
-      setRenderMenu(false)
-      restoreFocusRef.current?.focus()
-    }, 300)
-  }
+  const onClose = () => onOpenChange(false)
   onCloseRef.current = onClose
-
-  const closeNow = () => {
-    setOpen(false)
-    setRenderMenu(false)
-    setIsShown(false)
-  }
-  useOneOverlay(renderMenu, closeNow)
-
-  const onOpen = () => {
-    restoreFocusRef.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : menuButtonRef.current
-    setRenderMenu(true)
-    window.requestAnimationFrame(() => {
-      setOpen(true)
-    })
-  }
 
   const isVisible = open && isShown
 
@@ -113,20 +106,6 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
 
   return (
     <>
-      <button
-        ref={menuButtonRef}
-        type="button"
-        className="inline-flex h-10 w-10 items-center justify-center text-foreground transition hover:text-foreground/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-95 [-webkit-tap-highlight-color:transparent] xl:hidden"
-        aria-label={t("Toggle menu")}
-        aria-expanded={open}
-        aria-controls="mobile-site-nav"
-        onClick={() => (open ? onClose() : onOpen())}
-      >
-        {/* Follows `isVisible` (a frame after mount), so a lazy first open still animates. */}
-        <MenuToggleIcon open={isVisible} />
-        <span className="sr-only">{t("Toggle menu")}</span>
-      </button>
-
       {renderMenu ? (
         <div
           className={`fixed inset-x-0 bottom-0 top-14 z-[60] bg-background text-foreground transition-opacity duration-300 ease-out xl:hidden ${

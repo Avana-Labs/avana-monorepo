@@ -13,7 +13,6 @@ import {
 } from "@/app/lib/network-mode/client"
 import { networkModeFor } from "@/app/lib/network-mode/modes"
 import { SANDBOX_FAILURE_EVENT } from "@/app/lib/sandbox-mode/session-signals"
-import { showNetworkNotice } from "./network-notice"
 
 /** After this long the switch banner offers Retry and a way back; the switch keeps waiting meanwhile. */
 export const NETWORK_SWITCH_SLOW_MS = 20_000
@@ -45,7 +44,6 @@ export function NetworkSwitchStatus() {
     const land = () => {
       if (cancelled) return
       finishNetworkSwitch()
-      showNetworkNotice()
     }
     if (target !== "sandbox") {
       land()
