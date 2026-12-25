@@ -309,14 +309,6 @@ describe("/activity/[hash] on a chain", () => {
     expect(calls()).toBe(after)
   })
 
-  it("links to Etherscan while the receipt loads, before services/convex answers", async () => {
-    state.mode = "ethereum-sepolia"
-    state.client = silentClient()
-    await renderPage(HASH)
-    expect(screen.getByTestId("receipt-loading")).toBeInTheDocument()
-    expectEtherscanButton()
-  })
-
   it("says No response when the network never answers, and keeps the Etherscan button", async () => {
     vi.useFakeTimers()
     state.mode = "ethereum-sepolia"

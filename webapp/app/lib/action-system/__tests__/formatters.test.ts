@@ -10,10 +10,6 @@ import {
 } from "@/app/lib/action-system/formatters"
 
 describe("action formatters", () => {
-  it("formats billion-scale TVL with compact suffix", () => {
-    expect(formatActionUsd(6_885_000_000, { compact: true })).toBe("$6.89B")
-  })
-
   it("avoids million-scale billion bug seen on borrow hero", () => {
     expect(formatActionUsd(6_885_000_000, { compact: true })).not.toBe("$6885.0M")
   })

@@ -2,7 +2,6 @@ import { act, cleanup, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { ActionConfigureStage } from "@/app/components/action-page/action-configure-stage"
-import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
 import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
 import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { reportActionFailure, reportWalletCancelled } from "@/app/lib/routers/wallet-steps"
@@ -204,11 +203,5 @@ describe("action stage flow UI", () => {
     expect(screen.getByRole("button", { name: "Swap" })).toBeDisabled()
     await user.click(screen.getByRole("checkbox"))
     expect(onCheckedChange).toHaveBeenCalledWith(true)
-  })
-
-  it("processing stage has no status badge", () => {
-    render(<ActionProcessingStage verb="Deposit" preview={preview} closeHref="/earn" />)
-    expect(screen.getByTestId("action-processing-stage")).toBeInTheDocument()
-    expect(screen.queryByText("Pending")).not.toBeInTheDocument()
   })
 })

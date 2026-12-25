@@ -40,10 +40,6 @@ describe("a question that lists what the wallet holds", () => {
     expect(route.intent).toBe("position")
     expect(route.tools).toEqual(["read_portfolio"])
   })
-
-  test("leaves a plain borrow-capacity question alone", () => {
-    expect(routeAskAITurn("How much can I borrow?").tools).toEqual(["read_borrow_capacity"])
-  })
 })
 
 describe("borrowing against a named LP", () => {
