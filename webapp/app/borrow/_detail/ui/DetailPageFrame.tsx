@@ -72,7 +72,9 @@ export function DetailPageFrame({
   const { t } = useTranslation()
   return (
     <div className={rootClassName} ref={rootRef}>
-      <main className="pb-24 pt-6 md:pb-12 md:pt-10" data-testid={mainTestId}>
+      {/* Clipped sideways, never scrolled (clip keeps the sticky aside working): an info icon at the content's edge
+          has a 44 px touch area that reached past a phone's screen and let the page slide 2 px. */}
+      <main className="overflow-x-clip pb-24 pt-6 md:pb-12 md:pt-10" data-testid={mainTestId}>
         <div className="container mx-auto px-4">
           <DetailPageWidth>
             {/* The breadcrumb; a long name truncates. Phones show only a back link, "‹ Loop": the page's name is the
@@ -123,8 +125,9 @@ export function DetailPageFrame({
                   stickySidebar && "lg:sticky lg:top-[112px]",
                   // Never taller than the screen under it and above the 48px footer bar: a Remove review at 1024×768 ran
                   // 75px past the window with its button out of reach. The review folds to fit this box first
-                  // (use-fits-screen measures a scroll box's bottom); anything left scrolls inside it.
-                  stickySidebar && "lg:max-h-[calc(100dvh-176px)] lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:thin]",
+                  // (use-fits-screen measures a scroll box's bottom); anything left scrolls inside it. No overscroll-contain:
+                  // it kept the wheel from reaching the page while the pointer was over the card.
+                  stickySidebar && "lg:max-h-[calc(100dvh-176px)] lg:overflow-y-auto lg:[scrollbar-width:thin]",
                 )}
                 data-frame="sidebar"
                 data-testid={sidebarTestId}

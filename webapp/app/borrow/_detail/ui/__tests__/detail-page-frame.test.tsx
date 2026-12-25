@@ -156,7 +156,8 @@ describe("detail page frame", () => {
     ).container.firstElementChild!
     expect(frameBoxes(root)).toEqual({
       root: "bg-background",
-      main: "pb-24 pt-6 md:pb-12 md:pt-10",
+      // Clipped sideways so an edge icon's touch area never slides a phone's page; clip keeps the sticky aside.
+      main: "overflow-x-clip pb-24 pt-6 md:pb-12 md:pt-10",
       container: "container mx-auto px-4",
       width: "mx-auto max-w-[1120px]",
       crumbRow: "mb-4 flex items-center justify-between gap-3",
@@ -170,7 +171,7 @@ describe("detail page frame", () => {
       grid: "grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-20",
       identity: "min-w-0 border-b border-border pb-5 lg:col-start-1 lg:row-start-1",
       content: "min-w-0 lg:col-start-1 lg:row-start-2",
-      sidebar: ["ASIDE", "hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start lg:sticky lg:top-[112px] lg:max-h-[calc(100dvh-176px)] lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:thin]"],
+      sidebar: ["ASIDE", "hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start lg:sticky lg:top-[112px] lg:max-h-[calc(100dvh-176px)] lg:overflow-y-auto lg:[scrollbar-width:thin]"],
       sidebarWrapper: "",
       sticky: true,
       bar: null,
@@ -215,7 +216,9 @@ describe("detail sidebar at 1024px", () => {
     const maxHeight = /^lg:max-h-\[calc\(100dvh-(\d+)px\)\]$/.exec(sidebar.find((name) => name.startsWith("lg:max-h-")) ?? "")
     expect(maxHeight, "the sidebar has a screen-high cap").not.toBeNull()
     expect(Number(maxHeight![1])).toBeGreaterThanOrEqual(top + 48)
-    expect(sidebar).toEqual(expect.arrayContaining(["lg:sticky", "lg:overflow-y-auto", "lg:overscroll-contain"]))
+    expect(sidebar).toEqual(expect.arrayContaining(["lg:sticky", "lg:overflow-y-auto"]))
+    // The wheel over the card reaches the page: overscroll-contain held it in the card even with nothing to scroll.
+    expect(sidebar).not.toContain("lg:overscroll-contain")
     // At 1024×768 that is a box of at most 592px, its bottom 16px over the footer bar.
     expect(768 - Number(maxHeight![1])).toBe(592)
     expect(top + 768 - Number(maxHeight![1])).toBe(768 - 48 - 16)
