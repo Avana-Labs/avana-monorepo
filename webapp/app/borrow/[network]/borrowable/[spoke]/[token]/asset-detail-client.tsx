@@ -28,6 +28,7 @@ import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { borrowApyPct, premiumApyRange, riskPremiumRangeLabel } from "@/app/lib/borrow-market-rows"
 import { fixedDigits } from "@/app/lib/format"
 import { plainFigure } from "@/app/lib/currency/locale-digits"
+import { marketHref } from "@/app/lib/market-address/book"
 
 /** `exactAprPct` is the unrounded base APR (the rate model's), so the APY is not compounded from the stat's two-decimal text (7.03% beside Loop's and the list's 7.02%). */
 function borrowApyStat<T extends { label: string; value: string; riskPremiumLabel?: string }>(
@@ -81,7 +82,7 @@ export function AssetDetailClient({ detail: serverDetail }: Props) {
   const detail = React.useMemo(() => localizeHeroFeeds(serverDetail), [serverDetail])
   const { walletAddress } = React.useContext(AvanaIdentityContext) ?? {}
   const session = useBorrowSessionContextOptional()
-  const closeHref = `/borrow/assets/${detail.row.id}`
+  const closeHref = marketHref("asset", detail.row.id)
   const spokeName = React.useMemo(() => {
     const markets = session?.state?.markets
     if (!markets) return null

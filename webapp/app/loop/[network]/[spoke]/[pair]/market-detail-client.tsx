@@ -32,6 +32,7 @@ import { chainName } from "@/app/lib/chains"
 import { useActiveChainExplorerBase } from "@/app/lib/activity/receipt-links"
 import { explorerAddressUrl } from "@/app/lib/detail-page/oracle-view"
 import type { AboutCard } from "@/app/lib/borrow-detail/types"
+import { marketHref } from "@/app/lib/market-address/book"
 
 const RiskSection = dynamic(
   () => import("@/app/borrow/_detail/pool-sections/RiskSection").then((mod) => mod.RiskSection),
@@ -130,7 +131,7 @@ export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetai
       mobileBar={
         <DetailMobileActions
           product="loop"
-          href={(kind) => actionPagePath("loop", kind, { market: marketId, return: `/loop/markets/${marketId}` })}
+          href={(kind) => actionPagePath("loop", kind, { market: marketId, return: marketHref("loop", marketId) })}
         />
       }
     >

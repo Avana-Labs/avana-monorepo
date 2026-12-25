@@ -3292,6 +3292,8 @@ const dict: TranslationDictionary = {
   "Interest rate strategy": "Faiz oranı stratejisi",
   "What your position earns in a year, after its borrow cost.": "Pozisyonunuzun borç maliyeti düşüldükten sonra bir yılda kazandırdığı.",
   "Oops, this market is only in the Sandbox.": "Bu piyasa yalnızca Sandbox'ta var.",
+  "This is a Sandbox asset.": "Bu bir Sandbox varlığı.",
+  "This is a Sepolia asset.": "Bu bir Sepolia varlığı.",
   "It's a practice market with simulated funds, so it isn't on {network}.": "Simüle fonlarla çalışan bir alıştırma piyasası olduğu için {network} ağında yok.",
   "Skip to content": "İçeriğe geç",
   "APY leverage": "APY kaldıracı",

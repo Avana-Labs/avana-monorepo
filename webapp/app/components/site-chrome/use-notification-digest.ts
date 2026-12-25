@@ -130,7 +130,8 @@ function useDigestRead(wallet: string | null, sandbox: boolean, alerts: Record<s
     if (sandbox || key === null) return
     void askDigest(key)
   }, [sandbox, key, feed, tick])
-  if (sandbox) return live
+  const liveToday = useMemo(() => (live ? withCurrentHrefs(live) : live), [live])
+  if (sandbox) return liveToday
   return answer
 }
 

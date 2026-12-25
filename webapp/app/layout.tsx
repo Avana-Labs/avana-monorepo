@@ -36,6 +36,8 @@ import { NetworkSwitchStatus } from "./components/network-mode/network-switch-st
 import { diatypeFontFaceCss } from "./lib/fonts/diatype"
 import { DiatypePreload } from "./lib/fonts/diatype-preload"
 import { CspNonceProvider } from "./lib/csp-nonce"
+import { loadChainMarketAddresses } from "./lib/market-address/server"
+import { MarketAddressesInstaller } from "./lib/market-address/installer"
 const enableProductionAnalytics = process.env.NODE_ENV === "production" && Boolean(process.env.VERCEL)
 
 const themeBootstrapScript = `(()=>{const storageKey="avana-theme";const root=document.documentElement;const storedTheme=window.localStorage.getItem(storageKey);const theme=storedTheme==="light"||storedTheme==="dark"||storedTheme==="system"?storedTheme:"light";const systemTheme=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";const resolvedTheme=theme==="system"?systemTheme:theme;root.classList.toggle("dark",resolvedTheme==="dark");root.style.colorScheme=resolvedTheme})()`
@@ -97,11 +99,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const jar = await cookies()
   const sessionJwt = jar.get("avana_siwe")?.value
   // The per-request CSP nonce (set by middleware) is for the inline scripts.
-  const [networkMode, initialTokenPrices, verified, requestHeaders] = await Promise.all([
+  const [networkMode, initialTokenPrices, verified, requestHeaders, chainMarketAddresses] = await Promise.all([
     readNetworkMode(),
     loadServerTokenPrices(),
     readActiveSiweSession(sessionJwt),
     headers(),
+    loadChainMarketAddresses(),
   ])
   const nonce = requestHeaders.get("x-nonce") ?? undefined
   // A wallet the browser disconnected keeps its sign-in for a quick reconnect (#40), but is not painted meanwhile.
@@ -152,6 +155,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <SchemaMarkup data={[buildWebSiteSchema(), buildOrganizationSchema()]} />
       </head>
       <body className="min-h-screen bg-background">
+        <MarketAddressesInstaller entries={chainMarketAddresses} />
         <ReferralCapture />
         <IconWarmup />
         <PageWarmup />

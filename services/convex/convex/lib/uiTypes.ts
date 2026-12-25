@@ -68,6 +68,8 @@ export interface PageContent {
 export interface MarketSnapshotRow {
   readonly slug: string;
   readonly scope: PageScope;
+  /** The page's readable address (lib/marketPaths.ts): `/earn/sepolia/usdc`, `/borrow/sepolia/collateral/uniswap-v3-stable/gho-usdc`. */
+  readonly path?: string;
   readonly name: string;
   readonly symbol: string;
   readonly chainId: number;

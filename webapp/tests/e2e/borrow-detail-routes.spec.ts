@@ -2,10 +2,10 @@ import { expect, test } from "@playwright/test"
 import { deployedMarkets, marketPath } from "./helpers/market-routes"
 
 const routes = [
-  "/borrow/collateral/uni-v2-wbtc-usdc",
-  "/borrow/collateral/uni-v3-bluechip-weth-usdc",
-  "/borrow/assets/usdc",
-  "/borrow/assets/wbtc",
+  "/borrow/sandbox/collateral/uniswap-v2/wbtc-usdc",
+  "/borrow/sandbox/collateral/uniswap-v3-blue-chip/weth-usdc",
+  "/borrow/sandbox/borrowable/uniswap-v3-blue-chip/usdc",
+  "/borrow/sandbox/borrowable/uniswap-v3-blue-chip/wbtc",
 ]
 
 test("every Borrow detail route family compiles and renders without a route error", async ({ page }) => {

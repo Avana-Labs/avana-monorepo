@@ -53,6 +53,7 @@ import {
 import type { AllocationRow, AssetDetail, PoolDetail, QuickStat } from "./types"
 import { buildPoolKeyStatistics } from "./pool-key-stats"
 import { plainFigure } from "@/app/lib/currency/locale-digits"
+import { marketHref } from "@/app/lib/market-address/book"
 
 /** Server-only detail builders. Kept OUT of `./index.ts` because that module is also imported by client components, and `market-hydration-server.ts` is `server-only`. */
 const detailWalletId = GUEST_WALLET_ID
@@ -319,7 +320,7 @@ function applyRiskParametersToAbout<T extends { about: AssetDetail["about"] | Po
 
 async function getPoolDetailFromConvexUncached(id: string): Promise<PoolDetail | null> {
   const routeId = normalizeBorrowMarketRouteId(id)
-  const hydration = await fetchBorrowPoolDetailHydration(routeId, `/borrow/collateral/${id}`)
+  const hydration = await fetchBorrowPoolDetailHydration(routeId, marketHref("pool", id))
   const {
     snapshot,
     transactions,
@@ -390,7 +391,7 @@ async function getPoolDetailFromConvexUncached(id: string): Promise<PoolDetail |
 
 async function getAssetDetailFromConvexUncached(id: string): Promise<AssetDetail | null> {
   const slug = normalizeBorrowAssetRouteId(id)
-  const hydration = await fetchBorrowAssetDetailHydration(slug, `/borrow/assets/${id}`)
+  const hydration = await fetchBorrowAssetDetailHydration(slug, marketHref("asset", id))
   const {
     snapshot,
     supplyBorrow,

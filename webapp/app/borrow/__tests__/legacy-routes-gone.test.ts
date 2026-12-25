@@ -7,6 +7,7 @@ import { MULTIPLY_MARKET_ROWS } from "@sandbox/app/lib/multiply-sim"
 import { MULTIPLY_MARKET_CATALOG } from "@sandbox/app/lib/multiply-system/catalog"
 import { buildMultiplyTrendingSnapshots, catalogMarketToRow } from "@sandbox/app/lib/multiply-system/read-model"
 import { REWARD_TASK_DEEP_LINKS } from "@sandbox/app/lib/rewards-engine/catalog"
+import { marketIdAt } from "@/app/lib/market-address/book"
 
 /**
  * The old routes are gone: /multiply (Loop lives at /loop), /borrow/asset (asset pages are /borrow/assets/<id>) and
@@ -20,10 +21,14 @@ import { REWARD_TASK_DEEP_LINKS } from "@sandbox/app/lib/rewards-engine/catalog"
 const THIS_FILE = fileURLToPath(import.meta.url)
 const WEBAPP = path.resolve(path.dirname(THIS_FILE), "../../..")
 
-const GONE_ROUTES = ["app/multiply", "app/borrow/asset", "app/borrow/pool", "app/lend", "app/hub", "app/transactions", "app/borrow/markets", "app/swap"]
+const GONE_ROUTES = ["app/multiply", "app/borrow/asset", "app/borrow/pool", "app/lend", "app/hub", "app/transactions", "app/borrow/markets", "app/swap", "app/earn/assets", "app/borrow/assets", "app/borrow/collateral", "app/loop/markets"]
 
 /** A quoted or templated path into an old Borrow route: "/borrow/pool/…", `/borrow/asset/${id}`. */
 const OLD_BORROW_LINK = /["'`(]\/borrow\/(?:pool|asset)(?:[/?#"'`)])/
+/** A quoted or templated path into a market page's older form: "/earn/assets/…", `/loop/markets/${id}`. */
+const OLD_MARKET_LINK = /["'`(]\/(?:earn\/assets|borrow\/assets|borrow\/collateral|loop\/markets)\//
+const MARKET_LINK_READERS = /(?:^|[\\/])(?:stored-links|book)(?:\.test)?\.tsx?:/
+
 /** A quoted or templated path to /multiply. */
 const OLD_MULTIPLY_LINK = /["'`(]\/multiply(?:[/?#"'`)])/
 
@@ -76,6 +81,12 @@ describe("old routes", () => {
     expect(linksIn("tests/e2e", OLD_MOVED_LINK)).toEqual([])
   })
 
+  it("leave no market link in an older form", () => {
+    for (const root of ["app", "sandbox", "components", "tests/e2e"]) {
+      expect(linksIn(root, OLD_MARKET_LINK).filter((at) => !MARKET_LINK_READERS.test(at) && !/__tests__/.test(at))).toEqual([])
+    }
+  })
+
   it("are linked from no Sandbox code", () => {
     expect(linksIn("sandbox", OLD_BORROW_LINK)).toEqual([])
     expect(linksIn("sandbox", OLD_MULTIPLY_LINK)).toEqual([])
@@ -93,10 +104,10 @@ describe("old routes", () => {
     expect(links.length).toBeGreaterThan(MULTIPLY_MARKET_CATALOG.length)
     for (const href of new Set(links)) {
       if (href === "/loop") continue
-      expect(href, href).toMatch(/^\/loop\/markets\/[^/]+$/)
-      // The Loop detail route's own Sandbox lookup (app/loop/markets/[marketId] in Sandbox) finds the market.
-      const detail = await fetchSandboxLoopMarketDetail(href.slice("/loop/markets/".length))
-      expect(detail?.id, href).toBe(href.slice("/loop/markets/".length))
+      expect(href, href).toMatch(/^\/loop\/sandbox\/[^/]+\/[^/]+\?borrow=[a-z0-9]+$/)
+      const id = marketIdAt("loop", href)
+      const detail = id ? await fetchSandboxLoopMarketDetail(id) : null
+      expect(detail?.id, href).toBe(id)
     }
   }, 60_000)
 })

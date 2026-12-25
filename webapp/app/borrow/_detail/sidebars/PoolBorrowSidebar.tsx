@@ -21,6 +21,7 @@ import {
   SIDEBAR_CLASS,
   useDetailRailTab,
 } from "./SidebarShell"
+import { marketHref } from "@/app/lib/market-address/book"
 
 // Drawn in place once downloaded: never suspends the sidebar to the page's loading stand-in.
 const PledgedLiquidityIncrease = preloadedComponent(
@@ -148,7 +149,7 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
     tab !== "increase" && band.bands.length > 1 && new Set(tabOptions.map((option) => option.marketId)).size > 1
   const sandbox = useIsSandbox()
   const tabs: readonly { id: SidebarTab; label: string }[] = poolTabItems(sandbox)
-  const closeHref = `/borrow/collateral/${detail.id}`
+  const closeHref = marketHref("pool", detail.id)
 
   const pool = React.useMemo(
     () =>

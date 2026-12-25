@@ -120,7 +120,7 @@ describe("in-place network switch", () => {
   })
 
   it("opens the product's list with a client navigation from a market of one deployment", () => {
-    nav.pathname = "/borrow/collateral/raydium-sol-usdc"
+    nav.pathname = "/borrow/sandbox/collateral/raydium-concentrated/sol-usdc"
     const { result } = renderHook(() => useSwitchNetworkMode(), {
       wrapper: ({ children }) => <NetworkModeProvider mode="sandbox">{children}</NetworkModeProvider>,
     })

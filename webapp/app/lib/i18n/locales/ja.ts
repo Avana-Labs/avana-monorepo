@@ -3289,6 +3289,8 @@ const dict: TranslationDictionary = {
   "Interest rate strategy": "金利戦略",
   "What your position earns in a year, after its borrow cost.": "借入コストを差し引いた、ポジションの年間収益です。",
   "Oops, this market is only in the Sandbox.": "このマーケットはサンドボックスにしかありません。",
+  "This is a Sandbox asset.": "これはサンドボックスの資産です。",
+  "This is a Sepolia asset.": "これは Sepolia の資産です。",
   "It's a practice market with simulated funds, so it isn't on {network}.": "模擬資金を使う練習用マーケットのため、{network}にはありません。",
   "Skip to content": "コンテンツへスキップ",
   "APY leverage": "APYのレバレッジ",

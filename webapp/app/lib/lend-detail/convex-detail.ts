@@ -34,6 +34,7 @@ import type { LendMarketDetail } from "./types"
 import type { QuickStat } from "@/app/lib/borrow-detail"
 import { formatPercent } from "@/app/lib/format"
 import { tokenDisplayName } from "@/app/lib/markets/token-names"
+import { marketHref } from "@/app/lib/market-address/book"
 
 /** Server-only lend detail builder. Kept OUT of `./index.ts` because that barrel is also imported by client components. */
 
@@ -126,7 +127,7 @@ function injectLendContractAddressStats(
 
 async function getLendMarketDetailFromConvexUncached(id: string): Promise<LendMarketDetail | null> {
   const slug = id
-  const hydration = await fetchLendDetailHydration(slug, `/earn/assets/${id}`)
+  const hydration = await fetchLendDetailHydration(slug, marketHref("earn", id))
   const {
     snapshot: row,
     transactions,

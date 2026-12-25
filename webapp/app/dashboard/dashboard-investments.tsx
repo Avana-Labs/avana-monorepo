@@ -41,6 +41,7 @@ import { cn } from "@/lib/utils"
 import { TokenTickerPriceLabel } from "@/app/lib/ui/token-ticker-price-label"
 import { NAV_FORWARD } from "@/app/components/page-transition"
 import { MorphPart, MorphSource, morphIcon } from "@/app/components/morph"
+import { marketHref } from "@/app/lib/market-address/book"
 
 const MASK = "••••"
 
@@ -201,7 +202,7 @@ export function DashboardInvestments({
               <tbody className="divide-y divide-border dark:divide-white/6">
                 {investments.map((token, index) => {
                   const marketId = resolveMarketId(token)
-                  const detailHref = `/earn/assets/${marketId}`
+                  const detailHref = marketHref("earn", marketId)
                   return (
                     <MorphSource
                       key={token.id}

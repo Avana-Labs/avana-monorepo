@@ -5,6 +5,7 @@ import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 import { safeAskAIUrl } from "@/convex/lib/askAI/sources"
 import { AskAIFitTable } from "./ask-ai-fit-table"
+import { currentHref } from "@/app/lib/stored-links"
 
 const REMARK_PLUGINS = [remarkGfm]
 
@@ -95,6 +96,16 @@ export function withoutEmptyCents(text: string): string {
     .join("")
 }
 
+/** A saved answer keeps the Avana links it was written with: a market's opens at today's address. */
+function withTodaysAddress(href: string | undefined): string | undefined {
+  if (!href) return href
+  const url = new URL(href)
+  if (url.hostname !== "avana.cc" && url.hostname !== "www.avana.cc") return href
+  const path = `${url.pathname}${url.search}${url.hash}`
+  const today = currentHref(path)
+  return today === path ? href : `${url.origin}${today}`
+}
+
 /** Streamed prose is also an untrusted surface. Never load images. */
 export const AskAIMarkdown = memo(function AskAIMarkdown({ text, fade = false }: { text: string; fade?: boolean }) {
   return (
@@ -104,7 +115,7 @@ export const AskAIMarkdown = memo(function AskAIMarkdown({ text, fade = false }:
         rehypePlugins={fade ? FADE_WORDS : undefined}
         components={{
           a: ({ href, children }) => {
-            const safe = safeAskAIUrl(href, true)
+            const safe = withTodaysAddress(safeAskAIUrl(href, true))
             return safe ? (
               <a
                 href={safe}

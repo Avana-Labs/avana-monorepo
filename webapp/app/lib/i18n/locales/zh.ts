@@ -3269,6 +3269,8 @@ const dict: TranslationDictionary = {
   "Interest rate strategy": "利率策略",
   "What your position earns in a year, after its borrow cost.": "扣除借款成本后，您的仓位一年的收益。",
   "Oops, this market is only in the Sandbox.": "抱歉，该市场仅存在于沙盒中。",
+  "This is a Sandbox asset.": "这是沙盒中的资产。",
+  "This is a Sepolia asset.": "这是 Sepolia 上的资产。",
   "It's a practice market with simulated funds, so it isn't on {network}.": "这是使用模拟资金的练习市场，因此不在 {network} 上。",
   "Skip to content": "跳到内容",
   "APY leverage": "APY 杠杆",

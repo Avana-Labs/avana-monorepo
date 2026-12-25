@@ -50,6 +50,7 @@ import { PhonePositionCard, useIsPhone } from "./phone-list"
 import { PoolsTable } from "./pool-rows"
 import { SpokeTabLoading } from "./tab-loading"
 import { bandRangeOf, lpRangeKey, walletPoolFacts } from "./wallet-tab-model"
+import { marketHref } from "@/app/lib/market-address/book"
 
 const RETURN_HREF = "/portfolio?tab=borrow"
 const MASK = "••••"
@@ -307,7 +308,7 @@ function BorrowAccountRow({
         ]}
         usage={figures}
         liquidationThresholdPct={liquidationThresholdPct}
-        href={`/borrow/collateral/${pool.id}`}
+        href={marketHref("pool", pool.id)}
       />
     )
   }

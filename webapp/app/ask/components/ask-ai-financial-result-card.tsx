@@ -8,6 +8,7 @@ import { formatDate } from "@/app/lib/format"
 import { riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { AskAIFitTable } from "./ask-ai-fit-table"
+import { currentHref } from "@/app/lib/stored-links"
 
 export type AskAIFinancialResult = {
   kind: "portfolio" | "borrow_capacity" | "position_risk" | "market" | "pool"
@@ -58,7 +59,7 @@ function RowName({ row, label = row.cells[0], sub }: { row: ResultRow; label?: s
   )
   if (!row.href) return name
   return (
-    <Link href={row.href} className="flex min-w-0 after:absolute after:inset-0 hover:underline" data-testid="ask-ai-result-row-link">
+    <Link href={currentHref(row.href)} className="flex min-w-0 after:absolute after:inset-0 hover:underline" data-testid="ask-ai-result-row-link">
       {name}
     </Link>
   )

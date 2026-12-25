@@ -3261,6 +3261,8 @@ const dict: TranslationDictionary = {
   "Interest rate strategy": "استراتيجية سعر الفائدة",
   "What your position earns in a year, after its borrow cost.": "ما يكسبه مركزك في السنة بعد تكلفة الاقتراض.",
   "Oops, this market is only in the Sandbox.": "عذرًا، هذا السوق موجود في بيئة التجربة فقط.",
+  "This is a Sandbox asset.": "هذا أصل في بيئة التجربة.",
+  "This is a Sepolia asset.": "هذا أصل على Sepolia.",
   "It's a practice market with simulated funds, so it isn't on {network}.": "إنه سوق للتجربة بأموال وهمية، لذلك لا يوجد على {network}.",
   "Skip to content": "تخطَّ إلى المحتوى",
   "APY leverage": "الرافعة لحساب APY",

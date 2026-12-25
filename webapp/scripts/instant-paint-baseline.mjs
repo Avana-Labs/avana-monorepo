@@ -32,10 +32,10 @@ const WARMUP = process.env.WARMUP !== "0"
 
 const ROUTES = [
   { route: "/borrow", label: "borrow-catalog" },
-  { route: "/borrow/collateral/uni-v3-bluechip-weth-usdc", label: "borrow-market-detail" },
-  { route: "/borrow/assets/usdc", label: "borrow-asset-detail" },
+  { route: "/borrow/sandbox/collateral/uniswap-v3-blue-chip/weth-usdc", label: "borrow-market-detail" },
+  { route: "/borrow/sandbox/borrowable/uniswap-v3-blue-chip/usdc", label: "borrow-asset-detail" },
   { route: "/earn", label: "lend-catalog" },
-  { route: "/earn/assets/usdc", label: "lend-market-detail" },
+  { route: "/earn/sandbox/usdc", label: "lend-market-detail" },
   { route: "/portfolio", label: "portfolio" },
 ]
 

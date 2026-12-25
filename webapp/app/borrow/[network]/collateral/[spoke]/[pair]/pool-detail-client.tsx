@@ -34,6 +34,7 @@ import {
   detailAnalyticsStackClass,
 } from "@/app/components/detail-page-primitives"
 import { DetailOracle } from "@/app/components/detail-page/detail-market-insights"
+import { marketHref } from "@/app/lib/market-address/book"
 
 // The sidebar's forms draw in place once downloaded: never suspend the page to its loading stand-in.
 const PledgedLiquidityIncrease = preloadedComponent(
@@ -118,7 +119,7 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
             href={(kind) =>
               actionPagePath("borrow", kind, {
                 market: band.bandFor(kind) || detail.id,
-                return: `/borrow/collateral/${detail.id}`,
+                return: marketHref("pool", detail.id),
               })
             }
             more={
@@ -137,7 +138,7 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
                   marketId={detail.id}
                   positions={pledgedPositions}
                   valuesUsd={pledgedValuesUsd}
-                  closeHref={`/borrow/collateral/${detail.id}`}
+                  closeHref={marketHref("pool", detail.id)}
                 />
               </SheetContent>
             </Dialog>

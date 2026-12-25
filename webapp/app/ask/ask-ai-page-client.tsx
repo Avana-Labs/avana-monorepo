@@ -83,6 +83,7 @@ import {
 import { chainMarketRows, sandboxEarnMarkets, sandboxMarketRows, type SandboxMarketRow } from "./sandbox-market-rows"
 import { applySandboxCheckinChanges, sandboxCheckinRows } from "./ask-ai-sandbox-checkins"
 import { borrowApyPct, formatLtvPct, riskPremiumRangeLabel } from "@/app/lib/borrow-market-rows"
+import { marketHref as marketPageHref } from "@/app/lib/market-address/book"
 
 type EnqueueTurnArgs = FunctionArgs<typeof api.askAI.enqueueTurn>
 
@@ -355,9 +356,9 @@ export function marketIcons(label: string): string[] {
 function marketHref(market: Record<string, unknown>): string | undefined {
   const slug = typeof market.slug === "string" && /^[a-z0-9:_-]+$/i.test(market.slug) ? market.slug : null
   if (!slug) return undefined
-  if (market.scope === "lend") return `/earn/assets/${slug}`
-  if (market.scope === "pool") return `/borrow/collateral/${slug}`
-  if (market.scope === "asset") return `/borrow/assets/${slug}`
+  if (market.scope === "lend") return marketPageHref("earn", slug)
+  if (market.scope === "pool") return marketPageHref("pool", slug)
+  if (market.scope === "asset") return marketPageHref("asset", slug)
   return undefined
 }
 

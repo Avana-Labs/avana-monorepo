@@ -7,6 +7,8 @@ import { groupBorrowRowsByPool } from "@/app/lib/detail-page/collateral-bands-se
 import { fetchLoopPage } from "@/app/lib/loop-system/data-server"
 import { borrowAssetDetailPath, borrowMarketDetailPath } from "@/app/lib/borrow-routes"
 import { readNetworkMode } from "@/app/lib/network-mode/server"
+import { marketHref } from "@/app/lib/market-address/book"
+import { loadChainMarketAddresses } from "@/app/lib/market-address/server"
 
 const baseUrl = SITE_URL
 
@@ -24,20 +26,22 @@ async function detailPaths(): Promise<string[]> {
     fetchLendPage().catch(() => null),
     fetchBorrowPage().catch(() => null),
     fetchLoopPage().catch(() => null),
+    loadChainMarketAddresses(),
   ])
   const pools = borrow ? await groupBorrowRowsByPool(borrow.poolCatalog).catch(() => []) : []
   const paths = new Set<string>()
   for (const group of lend?.assetGroups ?? []) {
     for (const row of group.rows as ReadonlyArray<{ symbol: string; marketId?: unknown; href?: unknown }>) {
       const marketId = typeof row.marketId === "string" ? row.marketId : row.symbol.toLowerCase()
-      paths.add(typeof row.href === "string" ? row.href : `/earn/assets/${marketId}`)
+      paths.add(typeof row.href === "string" ? row.href : marketHref("earn", marketId))
     }
   }
   for (const pool of pools) paths.add(borrowMarketDetailPath(pool.id))
   for (const asset of borrow?.borrowableAssets ?? []) paths.add(borrowAssetDetailPath(asset.id))
-  for (const market of loop?.markets ?? []) paths.add(`/loop/markets/${market.id}`)
+  for (const market of loop?.markets ?? []) paths.add(marketHref("loop", market.id))
 
-  const list = [...paths].filter((path) => path.startsWith("/"))
+  // A market the address book does not know links its list page, which the route list already has.
+  const list = [...paths].filter((path) => /^\/(earn|borrow|loop)\/[^/]+\/./.test(path))
   if (lend && borrow && loop && list.length > 0) detailPathsCache.set(mode, { at: Date.now(), paths: list })
   return list
 }

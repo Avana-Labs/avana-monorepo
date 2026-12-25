@@ -94,16 +94,16 @@ type DetailFlow = {
 }
 
 const DETAIL_FLOWS: readonly DetailFlow[] = [
-  { name: "Lend", list: "/earn", detailPrefix: "/earn/assets/", shellTestId: "lend-market-detail-skeleton" },
-  { name: "Borrow pool", list: "/borrow", detailPrefix: "/borrow/collateral/", shellTestId: "borrow-pool-detail-skeleton" },
+  { name: "Lend", list: "/earn", detailPrefix: "/earn/sandbox/", shellTestId: "lend-market-detail-skeleton" },
+  { name: "Borrow pool", list: "/borrow", detailPrefix: "/borrow/sandbox/collateral/", shellTestId: "borrow-pool-detail-skeleton" },
   {
     name: "Borrow asset",
     list: "/borrow",
-    detailPrefix: "/borrow/assets/",
+    detailPrefix: "/borrow/sandbox/borrowable/",
     shellTestId: "borrow-asset-detail-skeleton",
     reveal: /^Borrowable/,
   },
-  { name: "Loop", list: "/loop", detailPrefix: "/loop/markets/", shellTestId: "loop-market-detail-skeleton" },
+  { name: "Loop", list: "/loop", detailPrefix: "/loop/sandbox/", shellTestId: "loop-market-detail-skeleton" },
 ]
 
 const ASK_BOXES: readonly BoxSpec[] = [

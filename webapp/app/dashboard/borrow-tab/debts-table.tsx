@@ -45,6 +45,7 @@ import {
 import { NAV_FORWARD } from "@/app/components/page-transition"
 import { MorphPart, MorphSource, morphIcon } from "@/app/components/morph"
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
+import { marketHref } from "@/app/lib/market-address/book"
 
 type DebtsTableProps = {
   rows: DebtRowContext[]
@@ -174,7 +175,7 @@ export function DebtsPanel({
                 {rows.map((row, index) => {
                   const detailHref = row.debtAssetId
                     ? borrowAssetDetailPath(row.debtAssetId)
-                    : `/borrow/collateral/${row.pool.id}`
+                    : marketHref("pool", row.pool.id)
                   const debtSymbol = row.debtAssetSymbol
                   // `borrowedUsd` is a USD amount (currentDebtValueUsd6). Never render the USD amount as a token count, and never multiply a *Usd field by price again.
                   const debtPrice = priceFor(debtSymbol)

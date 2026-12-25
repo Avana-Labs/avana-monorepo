@@ -8,10 +8,10 @@ import { expect, test, type Page } from "@playwright/test"
 type Flow = { name: string; list: string; detailPrefix: string; reveal?: RegExp }
 
 const flows: Flow[] = [
-  { name: "Borrow asset", list: "/borrow", detailPrefix: "/borrow/assets/", reveal: /^Borrowable/ },
-  { name: "Borrow pool", list: "/borrow", detailPrefix: "/borrow/collateral/" },
-  { name: "Lend", list: "/earn", detailPrefix: "/earn/assets/" },
-  { name: "Loop", list: "/loop", detailPrefix: "/loop/markets/" },
+  { name: "Borrow asset", list: "/borrow", detailPrefix: "/borrow/sandbox/borrowable/", reveal: /^Borrowable/ },
+  { name: "Borrow pool", list: "/borrow", detailPrefix: "/borrow/sandbox/collateral/" },
+  { name: "Lend", list: "/earn", detailPrefix: "/earn/sandbox/" },
+  { name: "Loop", list: "/loop", detailPrefix: "/loop/sandbox/" },
 ]
 
 /** Records every view-transition pseudo-element that animates in the next few seconds. */

@@ -12,7 +12,7 @@ describe("borrow asset routes", () => {
   })
 
   it("builds encoded detail paths for spoke asset ids", () => {
-    expect(borrowAssetDetailPath("uni-v2:dai")).toBe("/borrow/assets/uni-v2%3Adai")
+    expect(borrowAssetDetailPath("uni-v2:dai")).toBe("/borrow/sandbox/borrowable/uniswap-v2/dai")
   })
 })
 

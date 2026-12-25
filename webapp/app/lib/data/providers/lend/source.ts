@@ -18,6 +18,7 @@ import { scopedPublicConvexClient } from "@/app/lib/convex/server-client"
 import { shareMarketRead } from "@/app/lib/detail-page/shared-market-read"
 import { withSupplyApyLineFixture } from "@/app/lib/market-fixtures"
 import type { LendPageData } from "./types"
+import { loadChainMarketAddresses } from "@/app/lib/market-address/server"
 
 export type LendPageSource = {
   adapter: DataSourceAdapter
@@ -67,7 +68,9 @@ export const liveLendPageSource: LendPageSource = {
       // The network mode is read here, outside the cross-request cache (which cannot read cookies).
       const { client, scopeKey } = await scopedPublicConvexClient()
       if (!client) return live.getPageData(context)
-      const keyParts = ["lend-page-v2", scopeKey]
+      // The rows' links are the markets' page addresses, from the address book.
+      await loadChainMarketAddresses()
+      const keyParts = ["lend-page-v3", scopeKey]
       const cached = unstable_cache(
         async () =>
           lendPageFromState(

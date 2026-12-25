@@ -1,38 +1,40 @@
 import { connection } from "next/server"
-import { OpenInNetwork } from "@/app/components/network-mode/open-in-network"
-import { SandboxOnlyMarket } from "@/app/components/network-mode/sandbox-only-market"
-import { networkWithoutSandboxMarket } from "@/app/lib/sandbox-mode/sandbox-only-market"
-import { networkOfMissingMarket } from "@/app/lib/network-mode/server"
 import { notFound } from "next/navigation"
 import type { Metadata } from "next"
 import { localizedTitle } from "@/app/lib/i18n/server-title"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
 import { applyAssetPreloadedOverlays, getAssetDetailFromConvex } from "@/app/lib/borrow-detail/convex-detail"
-import { normalizeBorrowAssetRouteId } from "@/app/lib/borrow-routes"
 import { withUtilizationFeedFixture } from "@/app/lib/market-fixtures"
 import { loadMarketHeroHistory } from "@/app/lib/detail-page/market-hero-history"
 import { preloadDetailQuickStats } from "@/app/lib/detail-page/quick-stats-preload"
 import { readPreloadedQuickStats } from "@/app/lib/detail-page/apply-preloaded-overlays"
-import { AssetDetailClient } from "@/app/borrow/assets/[assetId]/asset-detail-client"
+import { AssetDetailClient } from "@/app/borrow/[network]/borrowable/[spoke]/[token]/asset-detail-client"
 import { SiweConvexProvider } from "@/app/lib/convex/siwe-convex-provider"
+import { marketOfRoute } from "@/app/lib/market-address/route"
+import { NotFoundContent } from "@/app/not-found-content"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { SITE_URL } from "@/app/lib/site-url"
 import { PageTransition } from "@/app/components/page-transition"
 
 type PageProps = {
-  params: Promise<{ assetId: string }>
+  params: Promise<{ network: string; spoke: string; token: string }>
+}
+
+async function marketOfPage(params: PageProps["params"]) {
+  const { network, spoke, token } = await params
+  return marketOfRoute("asset", network, [spoke, token])
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   await connection()
-  const { assetId } = await params
-  const detail = await getAssetDetailFromConvex(assetId)
+  const market = await marketOfPage(params)
+  const detail = market.found ? await getAssetDetailFromConvex(market.id) : null
   if (!detail)
     return { title: await localizedTitle("Page not found"), description: "View asset details, borrow rates, and deposit data on Avana." }
   return buildSeoMetadata({
     title: `${detail.hero.symbol} · Borrow`,
     description: detail.about.description,
-    path: `/borrow/assets/${assetId}`,
+    path: market.path,
     index: true,
     keywords: [detail.hero.symbol, detail.hero.name, "borrow against LP tokens"],
   })
@@ -40,21 +42,18 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function BorrowAssetPage({ params }: PageProps) {
   await connection()
-  const { assetId } = await params
-
-  const canonicalSlug = normalizeBorrowAssetRouteId(assetId)
+  const market = await marketOfPage(params)
+  if (!market.found) {
+    if (market.otherNetwork) return <NotFoundContent otherNetwork={market.otherNetwork} />
+    notFound()
+  }
+  const canonicalSlug = market.id
   const [detailRawConvex, feeds, quickStatsPreload] = await Promise.all([
-    getAssetDetailFromConvex(assetId),
+    getAssetDetailFromConvex(canonicalSlug),
     loadMarketHeroHistory("asset", canonicalSlug),
     preloadDetailQuickStats("asset", canonicalSlug),
   ])
-  if (!detailRawConvex) {
-    const elsewhere = await networkOfMissingMarket(assetId)
-    if (elsewhere) return <OpenInNetwork mode={elsewhere} />
-    const network = await networkWithoutSandboxMarket("asset", assetId)
-    if (network) return <SandboxOnlyMarket product="borrow" network={network} />
-    notFound()
-  }
+  if (!detailRawConvex) notFound()
   const detailBase = detailRawConvex
   const detail = applyAssetPreloadedOverlays(detailBase, {
     quickStats: readPreloadedQuickStats(quickStatsPreload),
@@ -69,7 +68,7 @@ export default async function BorrowAssetPage({ params }: PageProps) {
       utilizationPct: detail.row.utilization,
     }),
   }
-  const canonicalUrl = `${SITE_URL}/borrow/assets/${assetId}`
+  const canonicalUrl = `${SITE_URL}${market.path}`
   return (
     <PageTransition>
       <>

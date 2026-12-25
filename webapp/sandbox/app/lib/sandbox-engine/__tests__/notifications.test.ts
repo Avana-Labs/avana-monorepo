@@ -336,7 +336,7 @@ describe("buildDigest", () => {
     expect(d.critical).toMatchObject({ subject: "WBTC/USDC" })
     expect(d.critical?.preview).toBeUndefined()
     expect(d.watch.map((w) => w.kind)).toContain("earn-idle")
-    expect(d.watch.find((w) => w.kind === "earn-idle")?.href).toBe("/earn/assets/usdt")
+    expect(d.watch.find((w) => w.kind === "earn-idle")?.href).toBe("/earn/sandbox/usdt")
   })
 
   // "Loop USDC/GHO up to 11.05%" (the catalog's estimate) beside the Loop list's 20.81%.

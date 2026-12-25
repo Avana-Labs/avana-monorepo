@@ -28,6 +28,7 @@ import { NO_SANDBOX_LEND_FIGURES, SandboxLendFiguresReader } from "@/app/lib/san
 import { mainnetFeedFor } from "@/app/lib/sandbox-mode/oracle"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
+import { marketHref } from "@/app/lib/market-address/book"
 
 const RiskSection = dynamic(
   () => import("@/app/borrow/_detail/pool-sections/RiskSection").then((mod) => mod.RiskSection),
@@ -103,7 +104,7 @@ export function LendMarketDetailClient({ detail: served }: Props) {
   )
   const seedRows = React.useMemo(() => detail.transactions.map(mapBorrowTxRow), [detail.transactions])
 
-  const closeHref = `/earn/assets/${marketId}`
+  const closeHref = marketHref("earn", marketId)
 
   return (
     <DetailPageFrame

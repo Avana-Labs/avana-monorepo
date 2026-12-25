@@ -3358,6 +3358,8 @@ const dict: TranslationDictionary = {
   "Interest rate strategy": "Estrategia de tipo de interés",
   "What your position earns in a year, after its borrow cost.": "Lo que tu posición gana en un año, después del costo del préstamo.",
   "Oops, this market is only in the Sandbox.": "Vaya, este mercado solo existe en Sandbox.",
+  "This is a Sandbox asset.": "Este es un activo de Sandbox.",
+  "This is a Sepolia asset.": "Este es un activo de Sepolia.",
   "It's a practice market with simulated funds, so it isn't on {network}.": "Es un mercado de práctica con fondos simulados, por eso no está en {network}.",
   "Skip to content": "Saltar al contenido",
   "APY leverage": "Apalancamiento del APY",

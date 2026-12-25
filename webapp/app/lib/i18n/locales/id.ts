@@ -3295,6 +3295,8 @@ const dict: TranslationDictionary = {
   "Interest rate strategy": "Strategi suku bunga",
   "What your position earns in a year, after its borrow cost.": "Yang dihasilkan posisi Anda dalam setahun, setelah biaya pinjaman.",
   "Oops, this market is only in the Sandbox.": "Ups, pasar ini hanya ada di Sandbox.",
+  "This is a Sandbox asset.": "Ini aset Sandbox.",
+  "This is a Sepolia asset.": "Ini aset Sepolia.",
   "It's a practice market with simulated funds, so it isn't on {network}.": "Ini pasar latihan dengan dana simulasi, jadi tidak ada di {network}.",
   "Skip to content": "Lewati ke konten",
   "APY leverage": "Leverage APY",

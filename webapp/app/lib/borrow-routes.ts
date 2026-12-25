@@ -1,3 +1,5 @@
+import { marketHref } from "@/app/lib/market-address/book"
+
 export function normalizeBorrowAssetRouteId(raw: string): string {
   try {
     return decodeURIComponent(raw)
@@ -7,7 +9,7 @@ export function normalizeBorrowAssetRouteId(raw: string): string {
 }
 
 export function borrowAssetDetailPath(assetId: string): string {
-  return `/borrow/assets/${encodeURIComponent(assetId)}`
+  return marketHref("asset", assetId)
 }
 
 export function normalizeBorrowMarketRouteId(raw: string): string {
@@ -19,5 +21,5 @@ export function normalizeBorrowMarketRouteId(raw: string): string {
 }
 
 export function borrowMarketDetailPath(marketId: string): string {
-  return `/borrow/collateral/${encodeURIComponent(marketId)}`
+  return marketHref("pool", marketId)
 }
