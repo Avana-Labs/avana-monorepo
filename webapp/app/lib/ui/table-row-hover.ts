@@ -568,10 +568,11 @@ export const TABLE_DASHBOARD_INDEX_PADDING = "pl-6 pr-1"
 
 /**
  * A list section's sticky title bar (Borrow's Spokes, Earn's asset groups): flush under the site header (56px, 48px
- * from lg), on the page's opaque background with square corners, so no row scrolling under it shows above or beside
+ * from lg) and, from md, under the pinned network strip (--notice-band), on the page's opaque background with square corners, so no row scrolling under it shows above or beside
  * it. Each bar sticks inside its own section, so one is pinned at a time.
  */
-export const SECTION_STICKY_BAR_CLASS = "sticky top-14 z-20 bg-background lg:top-12"
+export const SECTION_STICKY_BAR_CLASS =
+  "sticky top-14 z-20 bg-background md:top-[calc(3.5rem+var(--notice-band,0px))] lg:top-[calc(3rem+var(--notice-band,0px))]"
 
 /**
  * Row action pill: one minimum width so Pledge / Deposit / Borrow line up; Portfolio's 88px on every page.
