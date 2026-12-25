@@ -35,12 +35,12 @@ const pool = (id: string, poolName: string, feeTier: string, sharePct: number, c
 const detail = {
   row: { id: "usdc", marketIds: [] },
   hero: { symbol: "USDC" },
-  allocation: [pool("weth-usdc", "WETH / USDC", "0.05%", 62.5, 80), pool("wbtc-usdc", "WBTC / USDC", "0.30%", 37.5, 75)],
+  allocation: [pool("uni-v2-weth-usdc", "WETH / USDC", "0.05%", 62.5, 80), pool("uni-v2-wbtc-usdc", "WBTC / USDC", "0.30%", 37.5, 75)],
 } as unknown as AssetDetail
 
 /** The connected wallet holds $2,500 of the WETH / USDC pool's LP and none of the other. */
 function renderCard(access: TransactAccess) {
-  const borrow = { state: { accounts: { w1: { walletLpBalancesUsd6: { "weth-usdc": 2_500_000_000n } } } } }
+  const borrow = { state: { accounts: { w1: { walletLpBalancesUsd6: { "uni-v2-weth-usdc": 2_500_000_000n } } } } }
   return render(
     <TransactAccessContext.Provider value={access}>
       <AvanaIdentityContext.Provider value={{ walletId: "w1", walletAddress: "0x1" }}>
@@ -65,7 +65,7 @@ describe("Supported Collateral in the Activity History's look", () => {
     const none = within(table).getByText("WBTC / USDC").closest("tr")!
     expect(classesOf(within(none).getByText("—"))).toContain("text-muted-foreground")
     fireEvent.click(held.children[2]!)
-    expect(navigation.push).toHaveBeenCalledWith("/borrow/collateral/weth-usdc")
+    expect(navigation.push).toHaveBeenCalledWith("/borrow/sandbox/collateral/uniswap-v2/weth-usdc")
   })
 })
 
