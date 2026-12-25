@@ -221,7 +221,7 @@ jobs:
           fi
 
   web:
-    # Five parallel parts instead of one serial job (8.8 min): lint and types, three test shards, and the build.
+    # Six parallel parts instead of one serial job (8.8 min): lint and types, four test shards, and the build.
     name: web (${{ matrix.part }})
     needs: changes
     if: needs.changes.outputs.web == 'true'
@@ -230,7 +230,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [checks, test-1, test-2, test-3, build]
+        part: [checks, test-1, test-2, test-3, test-4, build]
     defaults:
       run:
         working-directory: webapp
@@ -259,9 +259,21 @@ jobs:
         if: matrix.part == 'checks'
         run: npm run security:check
 
+      # ESLint's per-file results (by content) and tsc's incremental state from this branch's last run: only the
+      # changed files are checked again. A changed lock file starts both from nothing.
+      - name: Lint and type-check caches
+        if: matrix.part == 'checks'
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            webapp/.eslintcache
+            webapp/tsconfig.tsbuildinfo
+          key: web-checks-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: web-checks-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+
       - name: Lint
         if: matrix.part == 'checks'
-        run: npm run lint
+        run: npm run lint -- --cache --cache-location .eslintcache --cache-strategy content
 
       - name: Typecheck
         if: matrix.part == 'checks'
@@ -271,10 +283,13 @@ jobs:
         if: startsWith(matrix.part, 'test-')
         env:
           SHARD: ${{ matrix.part }}
-        run: npm test -- --shard="${SHARD#test-}/3"
+        run: npm test -- --shard="${SHARD#test-}/4"
 
       - name: Build
         if: matrix.part == 'build'
+        env:
+          # The checks job runs the same tsc in parallel; next build's own type check added about 56 s here.
+          AVANA_SKIP_BUILD_TYPECHECK: "1"
         run: npm run build
 
       - name: Bundle budgets (home and every budgeted route, from the build above)

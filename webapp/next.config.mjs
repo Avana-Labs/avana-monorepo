@@ -90,7 +90,8 @@ const nextConfig = {
   typescript: {
     // Skipped on every Vercel build: the type check ran the production build out of memory (SIGKILL), and CI
     // (services.yml) already runs `tsc --noEmit` on every pull request that changes webapp/ before it reaches main.
-    ignoreBuildErrors: !!process.env.VERCEL,
+    // The CI build job skips it too (AVANA_SKIP_BUILD_TYPECHECK): its checks job runs the same tsc in parallel.
+    ignoreBuildErrors: !!process.env.VERCEL || process.env.AVANA_SKIP_BUILD_TYPECHECK === "1",
   },
   // Playwright and local mobile-device testing use the loopback host while the
   // dev server may bind as localhost. Next otherwise blocks the client chunks/HMR
