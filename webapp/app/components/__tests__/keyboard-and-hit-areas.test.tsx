@@ -8,7 +8,7 @@ vi.mock("next/dynamic", () => ({ default: () => () => null }))
 vi.mock("@/app/components/header", () => ({ Header: () => <button type="button">Menu</button> }))
 vi.mock("@/app/components/wrong-network-banner", () => ({ WrongNetworkBanner: () => null }))
 vi.mock("@/app/components/network-mode/network-switch-banner", () => ({ NetworkSwitchBanner: () => null }))
-vi.mock("@/app/components/network-mode/network-notice", () => ({ NetworkNoticeSlot: () => null }))
+vi.mock("@/app/components/network-mode/network-notice", () => ({ NetworkNoticeSlot: () => null, PageNoticeStrip: () => null }))
 
 import { ConditionalSiteChrome } from "../conditional-site-chrome"
 

@@ -4,7 +4,6 @@ import { useMemo } from "react"
 import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { useAvanaIdentity, useLoopSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
-import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { requestBorrowPositionsRefresh } from "@/app/lib/borrow-system/chain-refs"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -24,7 +23,6 @@ import {
 } from "./_rewards-components/account-sections-shared"
 import { DashboardLoopBalanceSection } from "./dashboard-metric-section"
 import { buildLoopBalanceMetrics, buildLoopPositionLiveApy, type LoopBalanceRow } from "./dashboard-tab-metrics"
-import { HealthRiskBanner } from "./health-risk-banner"
 import { LoopCollateralTable, type DashboardLoopRow } from "./loop-collateral-table"
 
 export type { DashboardLoopRow } from "./loop-collateral-table"
@@ -107,20 +105,6 @@ export function DashboardLoopTab({ returnHref = "/portfolio?tab=loop" }: { retur
           }),
     [priceFor, sandboxBalances, session.markets, session.positions],
   )
-  // The banner's Deleverage opens the loop closest to liquidation.
-  const riskiest = useMemo(
-    () =>
-      rows
-        .filter((row) => row.position.healthFactor != null)
-        .reduce<DashboardLoopRow | null>(
-          (lowest, row) =>
-            lowest == null || (row.position.healthFactor as number) < (lowest.position.healthFactor as number)
-              ? row
-              : lowest,
-          null,
-        ),
-    [rows],
-  )
 
   // Positions are read only once the markets name their pools; with no Loop market there is nothing to read.
   const loading =
@@ -134,19 +118,6 @@ export function DashboardLoopTab({ returnHref = "/portfolio?tab=loop" }: { retur
       <DashboardLoopBalanceSection title={t("Loop Balance")} metrics={metrics} />
       <div className="space-y-4">
         <h3 className="text-[18px] font-medium tracking-tight text-foreground md:text-[20px]">{t("Loop Health")}</h3>
-        <HealthRiskBanner
-          healthFactor={metrics.lowestHealthFactor}
-          product="loop"
-          href={
-            riskiest
-              ? actionPagePath("loop", "deleverage", {
-                  market: riskiest.market.id,
-                  position: riskiest.position.id,
-                  return: returnHref,
-                })
-              : undefined
-          }
-        />
         <div className="grid gap-4 xl:grid-cols-2">
           <SuppliesHealthFactorCard
             averageHealthFactor={metrics.lowestHealthFactor}

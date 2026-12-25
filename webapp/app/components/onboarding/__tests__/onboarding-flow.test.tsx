@@ -12,7 +12,7 @@ import {
 import { ENTER_APP_AFTER_MS, OnboardingFlow, SAVED_ANSWERS_WAIT_MS, type OnboardingGateState } from "../onboarding-flow"
 import { LOGO_UNFOLDS_ONCE } from "@/app/components/motion/logo-unfolds"
 import { ONBOARDING_CARD_BOX_CLASS } from "../testnet-welcome"
-import { TestnetFundingToast } from "../testnet-funding-toast"
+import { TestnetFundingNotice } from "../testnet-funding-toast"
 import { GuestOnboardingFlow } from "../guest-onboarding-flow"
 
 // The onboarding mutations, keyed by the api reference `useMutation` is called with.
@@ -724,17 +724,17 @@ describe("testnet onboarding: the done screen opens the app", () => {
     await act(async () => releaseGrant())
   })
 
-  it("greets by name and DEX on the funding toast in the app, then the landed note", async () => {
+  it("greets by name and DEX on the funding notice in the app, then the landed note", async () => {
     const releaseGrant = await untilDone({ preferences: { name: "Ada", dexSources: ["uniswap"] } })
     await act(async () => {
       vi.advanceTimersByTime(ENTER_APP_AFTER_MS)
     })
     cleanup()
     pathname = "/"
-    render(<TestnetFundingToast />)
-    expect(screen.getByTestId("testnet-funding-toast")).toHaveTextContent("Spoken like an LP, Ada. Your last Uniswap position is on its way.")
+    render(<TestnetFundingNotice />)
+    expect(screen.getByTestId("testnet-funding-notice")).toHaveTextContent("Spoken like an LP, Ada. Your last Uniswap position is on its way.")
     await act(async () => releaseGrant())
-    await waitFor(() => expect(screen.getByTestId("testnet-funding-toast")).toHaveTextContent("Your test funds are in your wallet."))
+    await waitFor(() => expect(screen.getByTestId("testnet-funding-notice")).toHaveTextContent("Your test funds are in your wallet."))
   })
 
   it("never asks questions or opens the app while the wallet waits for its gas and tokens", async () => {

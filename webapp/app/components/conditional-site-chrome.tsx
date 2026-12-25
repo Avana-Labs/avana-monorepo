@@ -8,7 +8,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { Header } from "@/app/components/header"
 import { WrongNetworkBanner } from "@/app/components/wrong-network-banner"
 import { NetworkSwitchBanner } from "@/app/components/network-mode/network-switch-banner"
-import { NetworkNoticeSlot } from "@/app/components/network-mode/network-notice"
+import { NetworkNoticeSlot, PageNoticeStrip } from "@/app/components/network-mode/network-notice"
 import { NetworkNotConnected, routeNeedsDeployment } from "@/app/components/network-mode/network-not-connected"
 import { CompactFooter, DesktopFooter } from "@/app/components/site-chrome/desktop-footer"
 // Out of first-load JS too: it reads the wallet's digest and paints only when a position is close to liquidation.
@@ -17,10 +17,10 @@ const CriticalMomentBanner = dynamic(
   { ssr: false },
 )
 
-// Out of every page's first-load JS: it paints nothing on first load (the toast follows a grant a click starts), so it
-// loads after hydration.
-const TestnetFundingToast = dynamic(
-  () => import("@/app/components/onboarding/testnet-funding-toast").then((mod) => mod.TestnetFundingToast),
+// Out of every page's first-load JS: it paints nothing on first load (it follows a grant a click starts), so it loads
+// after hydration.
+const TestnetFundingNotice = dynamic(
+  () => import("@/app/components/onboarding/testnet-funding-toast").then((mod) => mod.TestnetFundingNotice),
   { ssr: false },
 )
 import {
@@ -91,12 +91,23 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
       {/* Ask AI keeps the site header on phones too; other focused routes draw their own. */}
       <Header desktopOnly={isActionRoute && pathname !== "/ask"} />
       <WrongNetworkBanner />
-      <NetworkSwitchBanner />
-      <CriticalMomentBanner />
       {/* In the flow under the header, so the Sandbox / testnet notice never covers page content. An action page's
           full-screen flow on phones (Swap too, and Ask AI) has its own header, which the strip would sit above: it shows from lg
-          only, and Ask AI draws it under its own phone header. */}
-      <NetworkNoticeSlot fullScreenFlow={pathname.startsWith("/actions/") || pathname === "/swap" || pathname.startsWith("/ask")} />
+          only, and Ask AI draws it under its own phone header. Every notice shows there, one at a time: a slow network
+          switch, a position close to liquidation, test funds on their way or a page's own notice takes the network notice's
+          place, the most urgent first. The test-funds notice is outside the page tree, so it outlives the onboarding
+          page and a network switch. */}
+      <NetworkNoticeSlot
+        fullScreenFlow={pathname.startsWith("/actions/") || pathname === "/swap" || pathname.startsWith("/ask")}
+        urgent={
+          <>
+            <NetworkSwitchBanner />
+            <CriticalMomentBanner />
+            <TestnetFundingNotice />
+            <PageNoticeStrip />
+          </>
+        }
+      />
       <div
         key={treeKey}
         ref={contentRef}
@@ -120,8 +131,6 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
       {isActionRoute ? null : <CompactFooter />}
       {/* Desktop only, fixed: the wrapper's lg:pb-8 keeps the last row of every page above it. */}
       <DesktopFooter />
-      {/* Outside the page tree, so it outlives the onboarding page and a network switch. */}
-      <TestnetFundingToast />
     </div>
   )
 }
