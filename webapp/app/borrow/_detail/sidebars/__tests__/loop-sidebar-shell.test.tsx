@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({
 import { installMarketAddresses } from "@/app/lib/market-address/book"
 import { LoopSidebarShell, rememberLoopShellShape } from "../SidebarShell"
 
-const ETH_USDT = "/loop/sandbox/uniswap-v3-blue-chip/eth-usdt"
+const ETH_USDT = "/loop/sandbox/uniswap-v4-loop-blue-chip/eth-usdt"
 
 beforeEach(() => {
   window.sessionStorage.clear()

@@ -333,7 +333,6 @@ function DetailSidebarShell({
 
 export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
   const { t } = useTranslation()
-  const pathname = usePathname() ?? ""
   const { key, hero } = useHereArmedMorph()
   const networkMode = useNetworkMode()
   const spec = DETAIL_SHELLS[product]
