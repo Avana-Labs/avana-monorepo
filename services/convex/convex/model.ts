@@ -6,7 +6,7 @@ import type { Doc } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { combineSources, sumOver, type StoredPoint, type Values } from "./lib/charts.ts";
 import { hubLabel, marketKey, poolSeriesKey } from "./lib/format.ts";
-import { once } from "./lib/shareReads.ts";
+import { once, sharesReads } from "./lib/shareReads.ts";
 import { type PoolPricing, lpFeeAprPct } from "./lib/windows.ts";
 import { hubAssetKey, lendSnapshot, assetSnapshot, poolSnapshot } from "./lib/pages.ts";
 import type { MarketSnapshotRow, PageContent, PageScope, Visual } from "./lib/uiTypes.ts";
@@ -57,8 +57,9 @@ export function checkedRows<R extends { chainId: number; updatedAt: number; time
   });
 }
 
-export async function loadWorld(ctx: QueryCtx): Promise<World> {
-  const [w, samples] = await Promise.all([loadValues(ctx), once(ctx, "samples", () => ctx.db.query("chainGas").collect())]);
+/** `visuals: false` for the lists, which drop every row's visuals (markets.ts `listRow`). */
+export async function loadWorld(ctx: QueryCtx, { visuals = true }: { visuals?: boolean } = {}): Promise<World> {
+  const [w, samples] = await Promise.all([visuals || sharesReads(ctx) ? loadValues(ctx) : readWorld(ctx, false), once(ctx, "samples", () => ctx.db.query("chainGas").collect())]);
   const hubAssets = checkedRows(w.hubAssets, samples);
   return { ...w, hubAssets, markets: checkedRows(w.markets, samples), assetsByKey: new Map(hubAssets.map((a) => [hubAssetKey(a), a])) };
 }
@@ -95,8 +96,31 @@ export function loadValues(ctx: QueryCtx): Promise<World> {
 
 export const allDeployments = (ctx: QueryCtx) => once(ctx, "deployments", () => ctx.db.query("deployments").collect());
 
-async function readWorld(ctx: QueryCtx): Promise<World> {
-  const [hubs, hubAssets, slices, reserves, markets, debts, contentRows, visuals] = await Promise.all([
+/** Hubs, Hub assets, Spoke reserves and markets, with the token names when `tokens`: what prices a pool and names its tokens. */
+export async function loadMarkets(ctx: QueryCtx, { tokens }: { tokens: boolean }): Promise<World> {
+  const [hubs, hubAssets, reserves, markets, content] = await Promise.all([
+    ctx.db.query("hubs").collect(),
+    ctx.db.query("hubAssets").collect(),
+    ctx.db.query("spokeReserves").collect(),
+    ctx.db.query("markets").collect(),
+    tokens ? ctx.db.query("marketContent").withIndex("by_key", (q) => q.eq("scope", "token")).collect() : [],
+  ]);
+  const assets = asRows.hubAssets(hubAssets);
+  const hubRows = asRows.hubs(hubs);
+  return {
+    ...EMPTY_WORLD,
+    hubs: hubRows,
+    hubAssets: assets,
+    reserves: asRows.reserves(reserves),
+    markets: asRows.markets(markets),
+    content,
+    assetsByKey: new Map(assets.map((a) => [hubAssetKey(a), a])),
+    hubsByKey: new Map(hubRows.map((h) => [`${h.chainId}:${h.hub}`, h])),
+  };
+}
+
+async function readWorld(ctx: QueryCtx, visuals = true): Promise<World> {
+  const [hubs, hubAssets, slices, reserves, markets, debts, contentRows, visualRows] = await Promise.all([
     ctx.db.query("hubs").collect(),
     ctx.db.query("hubAssets").collect(),
     ctx.db.query("hubAssetSpokes").collect(),
@@ -104,9 +128,9 @@ async function readWorld(ctx: QueryCtx): Promise<World> {
     ctx.db.query("markets").collect(),
     ctx.db.query("marketReserveDebt").collect(),
     ctx.db.query("marketContent").collect(),
-    ctx.db.query("marketVisuals").collect(),
+    visuals ? ctx.db.query("marketVisuals").collect() : [],
   ]);
-  const content = withVisuals(contentRows, visuals);
+  const content = withVisuals(contentRows, visualRows);
   const assets = asRows.hubAssets(hubAssets);
   const hubRows = asRows.hubs(hubs);
   return {
@@ -170,14 +194,29 @@ export function lastPoolState(buckets: ReadonlyMap<number, Values>): { sqrtPrice
   return v?.sqrtPriceX96 ? { sqrtPriceX96: v.sqrtPriceX96, liquidity: v.liquidity ?? "0" } : null;
 }
 
+const poolHourRows = new WeakMap<object, Map<string, Promise<Doc<"poolHours"> | null>>>();
+
+/** A pool's combined hourly buckets from `from` (list metrics only, lib/poolHours.ts), or null while its row is missing or starts later. */
+export async function recentPoolHours(ctx: QueryCtx, key: string, from: number): Promise<Map<number, Values> | null> {
+  let rows = poolHourRows.get(ctx);
+  if (!rows) poolHourRows.set(ctx, (rows = new Map()));
+  let read = rows.get(key);
+  if (!read) rows.set(key, (read = ctx.db.query("poolHours").withIndex("by_key", (q) => q.eq("scopeKey", key)).unique()));
+  const row = await read;
+  if (!row || row.from > from) return null;
+  return new Map(row.buckets.filter((b) => b.t >= from).map((b) => [b.t, b.values]));
+}
+
+export async function poolHoursFrom(ctx: QueryCtx, key: string, from: number): Promise<Map<number, Values>> {
+  const recent = await recentPoolHours(ctx, key, from);
+  if (recent) return recent;
+  const rows = await once(ctx, `pool ${key} ${from}`, () => scopePoints(ctx, "pool", key, "hour", from));
+  return combineSources("pool", rows);
+}
+
 export async function pool24h(ctx: QueryCtx, w: World, m: MarketDoc, now: number): Promise<{ volumeUsd: number; feesUsd: number; lpFeeAprPct?: number }> {
-  const key = poolSeriesKey(m);
   const from = Math.floor(now / 3_600) * 3_600 - 24 * 3_600;
-  const rows = await once(ctx, `pool ${key} ${from}`, () => ctx.db
-    .query("series")
-    .withIndex("by_scope", (q) => q.eq("scopeKind", "pool").eq("scopeKey", key).eq("resolution", "hour").gte("bucketStart", from))
-    .collect());
-  const buckets = combineSources("pool", rows as StoredPoint[]);
+  const buckets = await poolHoursFrom(ctx, poolSeriesKey(m), from);
   const pricing = poolPricing(w, m);
   if (!pricing) return { volumeUsd: 0, feesUsd: 0 };
   const volumeSide = priceAsset(w, m.chainId, m.tokens[0]!, m.hub) ? 0 : 1;

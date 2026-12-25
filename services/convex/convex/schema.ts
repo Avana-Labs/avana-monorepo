@@ -278,6 +278,14 @@ export default defineSchema({
     .index("by_bucket", ["scopeKind", "scopeKey", "resolution", "bucketStart", "source"])
     .index("by_resolution_time", ["resolution", "bucketStart"]),
 
+  /** Per pool, its hourly `series` buckets since `from` with the list metrics only (lib/poolHours.ts). */
+  poolHours: defineTable({
+    chainId: v.number(),
+    scopeKey: v.string(),
+    from: v.number(),
+    buckets: v.array(v.object({ t: v.number(), values: v.record(v.string(), dec) })),
+  }).index("by_key", ["scopeKey"]),
+
   /** Editorial content of one page, loaded from the listing metadata file whose hash the governance operation commits to. */
   marketContentText: defineTable({
     scope: v.union(v.literal("lend"), v.literal("asset"), v.literal("pool"), v.literal("spoke"), v.literal("token"), v.literal("hub")),

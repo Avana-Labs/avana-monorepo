@@ -43,7 +43,7 @@ import { walletAndReserve } from "./lib/loopIngest.ts";
 import { hubAssetKey } from "./lib/pages.ts";
 import { readPoolBands } from "./lib/poolBands.ts";
 import { lpFeeAprPct } from "./lib/windows.ts";
-import { type MarketDoc, type World, lastPoolState, loadValues, loadWorldOf, pool24h, poolPricing, scopePoints, seriesNow, symbolOf } from "./model.ts";
+import { EMPTY_WORLD, type MarketDoc, type World, allDeployments, lastPoolState, loadMarkets, loadValues, loadWorldOf, pool24h, poolHoursFrom, poolPricing, scopePoints, seriesNow, symbolOf } from "./model.ts";
 
 export type { LoopCashflow, LoopExecution, LoopLedger, LoopMarketDetail, LoopMarketRow, LoopRateHistory, LoopRatePoint } from "./lib/loop.ts";
 export type { PoolBand, PoolBands } from "./lib/poolBands.ts";
@@ -119,7 +119,7 @@ function donationsUsd(w: World, m: MarketDoc, buckets: ReadonlyMap<number, Value
 
 async function marketRow(ctx: QueryCtx, w: World, m: MarketDoc, pool: LoopPoolDoc, now: number): Promise<LoopMarketRow> {
   const from = Math.floor(now / HOUR) * HOUR - 24 * HOUR;
-  const [day, hourly] = await Promise.all([pool24h(ctx, w, m, now), poolBuckets(ctx, m, "hour", from)]);
+  const [day, hourly] = await Promise.all([pool24h(ctx, w, m, now), poolHoursFrom(ctx, poolSeriesKey(m), from)]);
   const borrow = m.borrow.map((b) => {
     const reserve = w.reserves.find((r) => r.chainId === m.chainId && r.spoke === m.spoke && r.reserveId === b.reserveId);
     return { reserveId: b.reserveId, asset: reserve?.asset ?? null, symbol: reserve ? symbolOf(w, m.chainId, reserve.asset) : null, borrowApyPct: rayToApyPct(b.borrowRateRay) };
@@ -188,7 +188,8 @@ async function loopMarkets(ctx: QueryCtx, w: World, chainId?: number): Promise<{
 }
 
 export async function readLoopMarkets(ctx: QueryCtx, chainId?: number): Promise<LoopMarketRow[]> {
-  const w = await loadWorldOf(ctx, chainId === undefined ? {} : { chainId });
+  const served = chainId === undefined || (await allDeployments(ctx)).some((d) => d.chainId === chainId);
+  const w = served ? await loadMarkets(ctx, { tokens: true }) : EMPTY_WORLD;
   const hits = await loopMarkets(ctx, w, chainId);
   const chains = [...new Set(hits.map(({ m }) => m.chainId))];
   const nowByChain = new Map(await Promise.all(chains.map(async (id) => [id, await seriesNow(ctx, id)] as const)));
@@ -234,21 +235,53 @@ export const market = query({
 const HISTORY_DAYS = 7;
 const HISTORY_STEP = 6 * HOUR;
 
-/** A day bucket is keyed at its last second, so it never stands for a time inside it. */
-async function debtRateBuckets(ctx: QueryCtx, key: string, from: number): Promise<Map<number, Values>> {
-  const [hourly, daily] = await Promise.all([
-    scopePoints(ctx, "hubAsset", key, "hour", from - 2 * DAY),
-    scopePoints(ctx, "hubAsset", key, "day", from - 90 * DAY),
-  ]);
-  const merged = combineSources("hubAsset", hourly);
-  for (const [start, values] of combineSources("hubAsset", daily)) if (!merged.has(start + DAY - 1)) merged.set(start + DAY - 1, values);
-  return merged;
+/** The newest bucket in [from, below) whose sources combined carry a drawn rate. A bucket has at most two rows, one per source. */
+async function newestRate(ctx: QueryCtx, key: string, resolution: "hour" | "day", from: number, below: number): Promise<[number, Values] | null> {
+  let group: StoredPoint[] = [];
+  const rated = () => {
+    const values = group.length ? combineSources("hubAsset", group).get(group[0]!.bucketStart) : undefined;
+    return values?.drawnRateRay !== undefined ? ([group[0]!.bucketStart, values] as [number, Values]) : null;
+  };
+  const rows = () => ctx.db
+    .query("series")
+    .withIndex("by_scope", (q) => q.eq("scopeKind", "hubAsset").eq("scopeKey", key).eq("resolution", resolution).gte("bucketStart", from).lt("bucketStart", below))
+    .order("desc");
+  const head = (await rows().take(2)) as StoredPoint[];
+  group = head.filter((r) => r.bucketStart === head[0]!.bucketStart);
+  if (head.length < 2 || rated()) return rated();
+  group = [];
+  for await (const row of rows()) {
+    if (group.length && group[0]!.bucketStart !== row.bucketStart) {
+      const found = rated();
+      if (found) return found;
+      group = [];
+    }
+    group.push(row as StoredPoint);
+  }
+  return rated();
 }
+
+/**
+ * The Hub asset buckets the rate chart reads at each of `times`: the newest before it with a drawn rate, of the hourly
+ * buckets from `from` − 2 days and the daily ones from `from` − 90 days, a day keyed at its last second so it never
+ * stands for a time inside it. Reads a few rows per time rather than every bucket of the 90 days.
+ */
+async function debtRatesAt(ctx: QueryCtx, key: string, from: number, times: readonly number[]): Promise<Map<number, Values>> {
+  const out = new Map<number, Values>();
+  for (const t of times) {
+    const [hour, day] = await Promise.all([newestRate(ctx, key, "hour", from - 2 * DAY, t), newestRate(ctx, key, "day", from - 90 * DAY, t - DAY + 1)]);
+    const best = hour && (!day || hour[0] > day[0] + DAY - 1) ? hour : day ? ([day[0] + DAY - 1, day[1]] as [number, Values]) : null;
+    if (best) out.set(best[0], best[1]);
+  }
+  return new Map([...out.entries()].sort((a, b) => a[0] - b[0]));
+}
+
+const stepsFrom = (from: number, now: number, step: number) => Array.from({ length: Math.max(0, Math.ceil((now - from) / step)) }, (_, i) => from + i * step);
 
 export const rateHistory = query({
   args: { markets: v.array(v.object({ slug: v.string(), reserveId: v.string() })) },
   handler: async (ctx, { markets }): Promise<LoopRateHistory[]> => {
-    const w = await loadValues(ctx);
+    const w = await loadMarkets(ctx, { tokens: false });
     const listed = await loopMarkets(ctx, w);
     const out: LoopRateHistory[] = [];
     for (const { slug, reserveId } of markets.slice(0, 12)) {
@@ -257,20 +290,25 @@ export const rateHistory = query({
       if (!m || !reserve) continue;
       const now = await seriesNow(ctx, m.chainId);
       const from = Math.floor(now / HISTORY_STEP) * HISTORY_STEP - HISTORY_DAYS * DAY;
+      const key = hubAssetKey(reserve);
       const [pool, debt] = await Promise.all([
         poolBuckets(ctx, m, "hour", from - DAY),
-        debtRateBuckets(ctx, hubAssetKey(reserve), from),
+        debtRatesAt(ctx, key, from, stepsFrom(from, now, HISTORY_STEP)),
+        // The rows since the last step answer nothing, but a new one moves the chart on.
+        scopePoints(ctx, "hubAsset", key, "hour", Math.floor(now / HISTORY_STEP) * HISTORY_STEP),
       ]);
       const input = {
         pool,
-        debt,
         band: { tickLower: m.bandLower, tickUpper: m.bandUpper },
         pricing: poolPricing(w, m),
         collateralRiskBps: m.collateralRiskBps,
         now,
       };
-      let points = loopRateHistory({ ...input, from, step: HISTORY_STEP });
-      if (points.length < 2) points = loopRateHistory({ ...input, from: Math.floor(now / HOUR) * HOUR - 23 * HOUR, step: HOUR, partialWindow: true });
+      let points = loopRateHistory({ ...input, debt, from, step: HISTORY_STEP });
+      if (points.length < 2) {
+        const hourly = Math.floor(now / HOUR) * HOUR - 23 * HOUR;
+        points = loopRateHistory({ ...input, debt: await debtRatesAt(ctx, key, from, stepsFrom(hourly, now, HOUR)), from: hourly, step: HOUR, partialWindow: true });
+      }
       out.push({ slug, reserveId, points });
     }
     return out;

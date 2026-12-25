@@ -53,16 +53,16 @@ export function listVisuals(w: World): { slug: string; scope: PageScope; visuals
 
 export const listMarketVisuals = query({ args: {}, handler: async (ctx) => listVisuals(await loadValues(ctx)) });
 
-export const readMarketSnapshots = async (ctx: QueryCtx) => (await snapshotRows(ctx, await loadWorld(ctx), nowSeconds())).map(listRow);
+export const readMarketSnapshots = async (ctx: QueryCtx) => (await snapshotRows(ctx, await loadWorld(ctx, { visuals: false }), nowSeconds())).map(listRow);
 
 export const listMarketSnapshots = query({ args: {}, handler: (ctx) => readMarketSnapshots(ctx) });
 
 export const listBorrowMarketSnapshots = query({
   args: {},
-  handler: async (ctx) => (await snapshotRows(ctx, await loadWorld(ctx), nowSeconds())).filter((r) => r.scope === "pool" || r.scope === "asset").map(listRow),
+  handler: async (ctx) => (await snapshotRows(ctx, await loadWorld(ctx, { visuals: false }), nowSeconds())).filter((r) => r.scope === "pool" || r.scope === "asset").map(listRow),
 });
 
-export const listLendMarketSnapshots = query({ args: {}, handler: async (ctx) => (await snapshotRows(ctx, await loadWorld(ctx), nowSeconds(), "lend")).map(listRow) });
+export const listLendMarketSnapshots = query({ args: {}, handler: async (ctx) => (await snapshotRows(ctx, await loadWorld(ctx, { visuals: false }), nowSeconds(), "lend")).map(listRow) });
 
 export const getLendTotals = query({
   args: { chainId: v.optional(v.number()) },

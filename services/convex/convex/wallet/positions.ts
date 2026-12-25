@@ -48,18 +48,19 @@ export const borrowAccountPointers = query({
   },
 });
 
+const BORROW_LOG_KINDS = ["AaveSpoke.Borrow", "AaveSpoke.Repay", "AaveSpoke.LiquidationCall", "AaveSpoke.ReportDeficit"];
+
 export const borrowPrincipal = query({
   args: { wallet: v.string() },
   handler: async (ctx, { wallet }) => {
     const owner = wallet.toLowerCase();
     if (await getSessionWallet(ctx) !== owner) return [];
-    const logs = await ctx.db.query("ingestedLogs").withIndex("by_wallet", (q) => q.eq("wallet", owner)).order("desc").take(501);
+    const logs = (await Promise.all(BORROW_LOG_KINDS.map((kind) => ctx.db.query("ingestedLogs").withIndex("by_wallet_kind", (q) => q.eq("wallet", owner).eq("kind", kind)).take(501)))).flat();
     if (logs.length > 500) return [];
     const basis = new Map<string, { key: string; principal: bigint; shares: bigint; openedAt: number }>();
     const unknown = new Set<string>();
     logs.sort((a, b) => a.chainId - b.chainId || (a.blockNumber === b.blockNumber ? a.logIndex - b.logIndex : BigInt(a.blockNumber) < BigInt(b.blockNumber) ? -1 : 1));
     for (const log of logs) {
-      if (!["AaveSpoke.Borrow", "AaveSpoke.Repay", "AaveSpoke.LiquidationCall", "AaveSpoke.ReportDeficit"].includes(log.kind)) continue;
       const args = log.args;
       const reserve = log.kind === "AaveSpoke.LiquidationCall" ? args.debtReserveId : args.reserveId;
       const key = `${log.chainId}:${log.address.toLowerCase()}:${String(args.user).toLowerCase()}:${String(reserve)}`;

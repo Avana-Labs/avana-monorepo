@@ -20,6 +20,7 @@ import { undoDerivedOfLog } from "../lib/rewindDerived.ts";
 import { assetSlugs, chainMarketKey, defaultSlug, hubLabel, marketKey, poolSeriesKey } from "../lib/format.ts";
 import { recordLoopLog, rewindLoopRows } from "../lib/loopIngest.ts";
 import { recordShareLog, rewindShareRows } from "../lib/holders.ts";
+import { notePoolHours } from "../lib/poolHours.ts";
 import { movePositionTotals } from "../lib/riskTotals.ts";
 import { walletField } from "../lib/wallet.ts";
 import { recordWalletActivity } from "../lib/walletActivity.ts";
@@ -384,13 +385,14 @@ export const applyV2Replay = internalMutation({
     const integrations = new Set(deployment?.integrations?.filter((i) => i.kind === "uniswap-v2").map((i) => i.integrationId));
     const markets = await ctx.db.query("markets").withIndex("by_key", (q) => q.eq("chainId", chainId)).collect();
     const keys = new Set(markets.filter((m) => integrations.has(m.integrationId)).map(poolSeriesKey));
-    let written = 0;
+    const written: SeriesRecord[] = [];
     for (const row of records as SeriesRecord[]) {
       if (row.chainId !== chainId || row.scopeKind !== "pool" || !keys.has(row.scopeKey)) continue;
       await upsertSeries(ctx, row, "live");
-      written++;
+      written.push(row);
     }
-    return written;
+    await notePoolHours(ctx, written);
+    return written.length;
   },
 });
 
@@ -463,6 +465,7 @@ export const applySeriesPage = internalMutation({
       }
     }
     await ctx.db.patch(cp._id, { seriesThroughTime: page.next.throughTime, updatedAt: Date.now() });
+    await notePoolHours(ctx, page.records);
     return { applied: true };
   },
 });
@@ -484,6 +487,7 @@ export const applyPoolHistory = internalMutation({
     const progress = await ctx.db.query("poolBackfills").withIndex("by_pool", (q) => q.eq("chainId", a.chainId).eq("pool", a.pool)).unique();
     if (!progress || BigInt(progress.throughBlock) + 1n !== BigInt(a.fromBlock)) return { applied: false };
     for (const r of a.records as SeriesRecord[]) await upsertSeries(ctx, r, "history");
+    await notePoolHours(ctx, a.records as SeriesRecord[]);
     await ctx.db.patch(progress._id, { throughBlock: a.toBlock, updatedAt: Date.now() });
     return { applied: true };
   },
