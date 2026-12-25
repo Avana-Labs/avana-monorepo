@@ -363,6 +363,18 @@ function marketHref(market: Record<string, unknown>): string | undefined {
   return undefined
 }
 
+/** The unpledged LPs the read counts beyond the rows it lists (it lists 20 of 35): one line, so the table still adds up. */
+function unlistedLps(payload: Record<string, unknown>): Array<{ label: string; type: string; value: number; rate: null; premium: undefined }> {
+  const totals = asObject(payload.unpledgedLpTotals)
+  const listed = Array.isArray(payload.unpledgedLps) ? payload.unpledgedLps.map(asObject) : []
+  const count = typeof totals.count === "number" ? totals.count : 0
+  const valueUsd = typeof totals.valueUsd === "number" ? totals.valueUsd : 0
+  const listedUsd = listed.reduce((sum, row) => sum + (typeof row.valueUsd === "number" ? row.valueUsd : 0), 0)
+  const more = count - listed.length
+  const rest = Math.round((valueUsd - listedUsd) * 100) / 100
+  return more > 0 && rest > 0 ? [{ label: `${more} more ${more === 1 ? "LP" : "LPs"}`, type: "Wallet LP", value: rest, rate: null, premium: undefined }] : []
+}
+
 const metricOf = (label: string, value: string | null, after?: string | null): AskAIMetric | null =>
   value == null ? null : after != null ? { label, value, after } : { label, value }
 
@@ -496,6 +508,9 @@ export function buildFinancialCard(
         ...named(rowsFor("loops"), (row) => (typeof row.leverage === "number" ? `Loop · ${formatMultiple(row.leverage)}` : "Loop")),
         ...named(rowsFor("umbrella"), () => "Umbrella"),
         ...named(rawLiquid, () => "Wallet"),
+        // The LPs the wallet holds and has not pledged: part of the net value, so part of what it holds.
+        ...named(rowsFor("unpledgedLps"), () => "Wallet LP"),
+        ...unlistedLps(p),
       ]
       const withRates = listed.some((row) => row.rate)
       const positions = listed.map((row, index) => ({

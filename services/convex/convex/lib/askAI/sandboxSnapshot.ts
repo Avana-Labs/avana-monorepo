@@ -503,6 +503,10 @@ export function sandboxPortfolio(snapshot: SandboxSnapshot) {
   const loopNet = cents(loopEquityUsd)
   const net = cents(snapshot.netValueUsd)
   const staked = cents(sum((snapshot.umbrella ?? []).map((row) => row.valueUsd)))
+  const liquid = cents(Math.max(0, net - lend - borrowNet - loopNet - staked))
+  // The wallet's part of the net value holds its tokens and its unpledged LPs: "what do I hold" left $286K of LPs out.
+  const lpUsd = snapshot.walletLpTotals?.valueUsd ?? (snapshot.walletLps ? sum(snapshot.walletLps.map((row) => row.valueUsd)) : 0)
+  const walletSplit = lpUsd > 0 && lpUsd <= liquid + 0.01 ? { walletTokensUsd: cents(Math.max(0, liquid - lpUsd)), walletLpsUsd: cents(lpUsd) } : {}
   return {
     ...sandboxBase(snapshot),
     totals: {
@@ -512,7 +516,8 @@ export function sandboxPortfolio(snapshot: SandboxSnapshot) {
       borrowNetValueUsd: borrowNet,
       ...(snapshot.loops.length ? { loopNetValueUsd: loopNet } : {}),
       ...(staked > 0 ? { umbrellaNetValueUsd: staked } : {}),
-      liquidNetValueUsd: cents(Math.max(0, net - lend - borrowNet - loopNet - staked)),
+      liquidNetValueUsd: liquid,
+      ...walletSplit,
       netValueUsd: net,
       totalDebtUsd: cents(snapshot.borrowedUsd),
       availableToBorrowUsd: cents(snapshot.availableToBorrowUsd),

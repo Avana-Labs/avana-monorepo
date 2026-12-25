@@ -467,6 +467,9 @@ function unpledgedGuidance(context: unknown) {
     has(data, "unpledgedLps")
       ? "unpledgedLps are the LPs in the wallet that are not pledged yet: only these answer \"which LPs can I pledge\", never the collateral rows. canBorrowIfPledgedUsd is how much pledging that LP lets the user borrow, at a health factor of 1.10. When they ask what they can borrow by pledging, always give that number, with the total when they mean all of them. An empty list means the wallet has no LP to pledge."
       : "",
+    has((data as { totals?: unknown } | null)?.totals, "walletLpsUsd")
+      ? "liquidNetValueUsd is the wallet's part of the net value: walletTokensUsd in tokens (the liquid rows) plus walletLpsUsd in LPs not pledged (unpledgedLps; unpledgedLpTotals counts every one). List them apart, as Wallet tokens and Wallet LPs."
+      : "",
     has(data, "notReadYet") && (data as { notReadYet?: unknown }).notReadYet
       ? "notReadYet names what the app is still loading: say that part is still loading, never that there is none."
       : "",
