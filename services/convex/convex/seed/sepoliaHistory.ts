@@ -9,6 +9,7 @@ import { internalAction, internalMutation, type MutationCtx } from "../_generate
 import { type StoredPoint, type Values, combineSources } from "../lib/charts.ts";
 import { chainMarketKey, poolSeriesKey } from "../lib/format.ts";
 import { hubAssetKey } from "../lib/pages.ts";
+import { refreshPoolHours } from "../lib/poolHours.ts";
 import { type SeedBucket, type SeedKind, SEED_CHAIN_IDS, activeFrom, poolJoin, seedHubAsset, seedMarket, seedPool, seedRefusal, seedSlice, seedWindow } from "../lib/seedHistory.ts";
 import { poolAddressOfKey } from "../poolBalances.ts";
 
@@ -210,6 +211,7 @@ async function write(ctx: MutationCtx, chainId: number, t: Target, buckets: read
       until = Math.max(until, b.bucketStart + 1);
     }
   }
+  if (t.kind === "pool" && written > 0) await refreshPoolHours(ctx, chainId, t.scopeKey, "all");
   return { written, until };
 }
 
@@ -313,6 +315,7 @@ export const removeBatch = internalMutation({
         else await ctx.db.delete(r._id);
       }
       await ctx.db.delete(mark._id);
+      if (kind === "pool" && rowsToClear.length > 0) await refreshPoolHours(ctx, chainId, scopeKey, "all");
       deleted += rowsToClear.length;
     }
     const chain = marks.find((m) => m.key === CHAIN_MARK);
