@@ -26,7 +26,7 @@ export type SetupFailure = { reason: string; signIn: boolean }
 /** The page around the onboarding: close under the header, so the rail and a grant's whole card fit one screen (S7-04). */
 export function OnboardingFrame({ children }: { children: ReactNode }) {
   return (
-    <section className="flex min-h-[calc(100dvh-4rem)] justify-center px-4 pb-10 pt-1 md:px-8 md:pb-12 md:pt-2 lg:min-h-[calc(100dvh-5rem)]">
+    <section className="flex min-h-[calc(100dvh-4rem)] justify-center px-4 pb-10 pt-1 md:px-8 md:pb-12 md:pt-2 lg:min-h-[calc(100dvh-104px)]">
       {children}
     </section>
   )
