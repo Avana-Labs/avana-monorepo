@@ -2010,7 +2010,10 @@ export const claimGuestThreads = mutation({
           .query("askAITurns")
           .withIndex("by_thread_status_created", (q) => q.eq("threadId", thread.threadId).eq("status", status))
           .take(QUEUED_TURNS_READ_LIMIT))
-          if (turn.ownerSubject === guestSubject) await moveTurn(turn)
+          if (turn.ownerSubject === guestSubject) {
+            await moveTurn(turn)
+            moved += 1
+          }
     }
     moved += threads.length
     budget -= threads.length
