@@ -1,0 +1,42 @@
+name: warm
+
+# After Vercel finishes a production deployment of main, requests each main page once (documents, client-navigation
+# payloads and their scripts) so the first visitor after a deploy does not wait for a cold copy. Vercel's GitHub app
+# reports each deployment as a commit status named "Vercel"; only a successful one on the current head of main runs
+# this. No secret is used: the pages are public. A page that does not answer is logged, never a failure.
+
+on:
+  status:
+
+permissions:
+  contents: read
+
+jobs:
+  warm:
+    # branches lists the branches that contain the commit: a pull request's preview deployment is skipped here.
+    if: github.event.context == 'Vercel' && github.event.state == 'success' && contains(github.event.branches.*.name, 'main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Only the current head of main (the production deployment)
+        id: head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.sha }}
+        run: |
+          head=$(gh api "repos/$REPO/commits/main" --jq .sha)
+          if [ "$head" = "$SHA" ]; then echo "main=true" >> "$GITHUB_OUTPUT"; else echo "not main's head ($SHA), nothing to warm"; fi
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: steps.head.outputs.main == 'true'
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - name: Warm the main pages
+        if: steps.head.outputs.main == 'true'
+        run: |
+          # The production alias moves to the new deployment right after it is ready.
+          sleep 20
+          node .github/scripts/warm-pages.mjs https://app.avana.cc
