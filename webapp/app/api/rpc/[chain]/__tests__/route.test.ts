@@ -84,12 +84,12 @@ describe("browser RPC relay", () => {
     expect(upstream).not.toHaveBeenCalled()
   })
 
-  it("limits one visitor's calls a minute", async () => {
+  it("answers every call from one network address, however many people share it", async () => {
     const { POST } = await import("../route")
     const batch = Array.from({ length: 50 }, (_, i) => ({ jsonrpc: "2.0", id: i, method: "eth_call", params: [{ to: "0x1", data: `0x${i}` }, "latest"] }))
-    let last = 200
-    for (let i = 0; i < 13; i++) last = (await POST(call(batch, "9.9.9.9"), ctx)).status
-    expect(last).toBe(429)
+    const statuses: number[] = []
+    for (let i = 0; i < 40; i++) statuses.push((await POST(call(batch, "9.9.9.9"), ctx)).status)
+    expect(statuses.every((status) => status === 200)).toBe(true)
   })
 
   it("passes over a failing node for 30 s, then asks it again", async () => {

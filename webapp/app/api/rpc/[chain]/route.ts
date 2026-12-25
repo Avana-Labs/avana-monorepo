@@ -88,8 +88,6 @@ const paidMayAnswer = (method: string) => PAID_METHODS.has(method) || process.en
 
 const MAX_BODY_BYTES = 256_000
 const MAX_BATCH = 50
-/** Calls one visitor may make a minute on one server instance: a page needs a few dozen, a script draining the plan more. */
-const CALLS_PER_MINUTE = 600
 /** How long one node may take on a read before the next is asked: a read answers in well under a second. */
 const NODE_TIMEOUT_MS = 2_500
 /** A node that failed, timed out or rate limited is passed over this long, so a down node costs each call nothing. */
@@ -138,15 +136,18 @@ function spendPaid(visitor: string, now = Date.now()): boolean {
   return true
 }
 
-function allowed(visitor: string, calls: number, now = Date.now()): boolean {
+/**
+ * Counts a visitor's calls for its share of the paid node (spendPaid). Never a refusal: an office or a carrier puts
+ * hundreds of people behind one address, and past its share a visitor's reads go to the free node(s) only.
+ */
+function countVisitor(visitor: string, calls: number, now = Date.now()) {
   const v = visitors.get(visitor)
   if (!v || now - v.windowStart >= 60_000) {
     if (visitors.size > 10_000) visitors.clear()
     visitors.set(visitor, { windowStart: now, calls, paid: 0 })
-    return calls <= CALLS_PER_MINUTE
+    return
   }
   v.calls += calls
-  return v.calls <= CALLS_PER_MINUTE
 }
 
 /** A node that does not have the block asked for yet: the next one may, and this one will in a moment. */
@@ -307,9 +308,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ chain: 
   }
   if (Array.isArray(body) && body.length > MAX_BATCH) return NextResponse.json({ error: "Batch too large" }, { status: 413 })
   const visitor = clientKey(req)
-  if (!allowed(visitor, Array.isArray(body) ? body.length : 1)) {
-    return NextResponse.json({ jsonrpc: "2.0", id: null, error: { code: -32005, message: "Too many requests" } }, { status: 429 })
-  }
+  countVisitor(visitor, Array.isArray(body) ? body.length : 1)
   if (Array.isArray(body)) {
     return NextResponse.json(await Promise.all(body.map((call) => answerOne(url, free, call, visitor))))
   }
