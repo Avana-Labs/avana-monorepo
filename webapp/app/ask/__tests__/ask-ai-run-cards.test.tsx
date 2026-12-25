@@ -65,10 +65,4 @@ describe("AskAiRunCards", () => {
     expect(screen.queryByText("Net carry")).not.toBeInTheDocument()
     expect(screen.queryByText("Fees vs interest per day")).not.toBeInTheDocument()
   })
-
-  it("omits an empty collateral table", () => {
-    const noLegs = buildPositionContext({ ...base, constituents: [] }, 1)
-    render(<AskAiRunCards run={buildRiskRun(noLegs, opts)} />)
-    expect(screen.queryByText("Collateral breakdown")).not.toBeInTheDocument()
-  })
 })

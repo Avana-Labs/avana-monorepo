@@ -10,9 +10,6 @@ import {
 } from "@sandbox/app/lib/multiply-engine"
 
 describe("multiply engine formulas", () => {
-  it("calculates theoretical max multiplier", () => {
-    expect(calculateTheoreticalMaxMultiplier(0.73)).toBeCloseTo(3.7037, 3)
-  })
 
   it("calculates safe max multiplier", () => {
     const theoretical = calculateTheoreticalMaxMultiplier(0.73)

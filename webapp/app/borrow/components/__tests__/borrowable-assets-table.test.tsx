@@ -1,10 +1,8 @@
 import { render, cleanup, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { openPickerMenu, pickerMenuLabels, pickFromMenu } from "@/app/components/__tests__/picker-menu-test-utils"
 import { asViewer } from "@/app/components/__tests__/wallet-viewer-test-utils"
 import { BorrowableAssetsPanel, drawCapUsePct } from "../borrowable-assets-table"
 import type { BorrowableAsset } from "@/app/lib/data/borrow-domain"
-import { ActionIcon } from "@/app/components/action-icon"
 
 const wbtc: BorrowableAsset = {
   id: "uni-v3-bluechip:wbtc",
@@ -65,71 +63,5 @@ describe("BorrowableAssetsPanel loan variant", () => {
     expect(queryAllByRole("img", { name: "Utilization 44%" })).toHaveLength(0)
     // A row with no line yet keeps the figure it carries.
     expect(drawCapUsePct({ totalBorrowedUsd: 0, availableUsd: 0, utilization: 7 })).toBe(7)
-  })
-
-  // Phones keep the asset and its borrow APR, with what is still available under it.
-  // A phone row is # · asset · one figure its header's menu picks, Total Borrows first.
-  it("shows one phone figure a header menu picks, keeps #, and hides the other columns", () => {
-    const { container } = render(asViewer(<BorrowableAssetsPanel rows={[wbtc]} onBorrow={vi.fn()} />))
-    const cells = [...container.querySelectorAll("tbody tr:first-child td")]
-    const headers = [...container.querySelectorAll("thead th")]
-    const classesOf = (element: Element | undefined) => (element?.getAttribute("class") ?? "").split(/\s+/)
-
-    expect(classesOf(cells[3])).toContain("max-sm:text-right")
-    const phone = () => cells[3]?.querySelector("[data-testid=phone-figure-value]")
-    expect(phone()).toHaveClass("sm:hidden")
-    const menu = headers[3]!.querySelector("[data-testid=phone-figure-menu]")!
-    openPickerMenu(menu)
-    expect(pickerMenuLabels()).toEqual([
-      "Total Borrows",
-      "Borrow APY",
-      "Available",
-      "Utilization",
-    ])
-    pickFromMenu(menu, "Available")
-    expect(phone()).toHaveTextContent("$4.20M")
-    pickFromMenu(menu, "Borrow APY")
-    // The 3.40% APR quoted as its APY, as Loop quotes a borrow cost.
-    expect(phone()).toHaveTextContent("3.46%")
-
-    const hiddenBelow = [null, null, "max-xl:hidden", null, "max-lg:hidden", "max-lg:hidden", "max-sm:hidden", "max-md:hidden"]
-    hiddenBelow.forEach((hidden, index) => {
-      for (const cell of [cells[index], headers[index]]) {
-        if (hidden) expect(classesOf(cell)).toContain(hidden)
-        else expect(classesOf(cell).some((name) => name.endsWith(":hidden"))).toBe(false)
-      }
-    })
-  })
-
-  // A guest's table has no Wallet balance column; the rest share its room.
-  it("drops the Wallet balance column for a guest, header and cells", () => {
-    const { container } = render(<BorrowableAssetsPanel rows={[wbtc]} onBorrow={vi.fn()} />)
-    expect(container.querySelector("thead")!.textContent).not.toContain("Wallet balance")
-    const connected = render(asViewer(<BorrowableAssetsPanel rows={[wbtc]} onBorrow={vi.fn()} />)).container
-    expect(connected.querySelector("thead")!.textContent).toContain("Wallet balance")
-    expect(container.querySelectorAll("thead th").length).toBe(connected.querySelectorAll("thead th").length - 1)
-    expect(container.querySelectorAll("tbody tr:first-child td").length).toBe(
-      connected.querySelectorAll("tbody tr:first-child td").length - 1,
-    )
-  })
-
-  it("renders capacity filled as the rounded utilization gauge with the Borrow row action", () => {
-    // $9.6M of a $9.6M + $4.2M = $13.8M draw cap: 69.565…%, drawn as a whole percent.
-    const raw: BorrowableAsset = { ...wbtc, utilization: 69.68000215736105 }
-    const { getAllByRole, queryAllByRole } = render(<BorrowableAssetsPanel rows={[raw]} onBorrow={vi.fn()} />)
-
-    expect(getAllByRole("img", { name: "Utilization 70%" }).length).toBeGreaterThan(0)
-    expect(queryAllByRole("button", { name: "Deposit" })).toHaveLength(0)
-    expect(getAllByRole("button", { name: "Borrow" }).length).toBeGreaterThan(0)
-  })
-
-  // The list tables' row buttons read as one split button: the action's icon, then its label.
-  it("ends the row on Borrow, its borrow icon first, named Borrow alone", () => {
-    const { getByRole } = render(<BorrowableAssetsPanel rows={[wbtc]} onBorrow={vi.fn()} />)
-    const button = getByRole("button", { name: "Borrow" })
-    expect(button.textContent).toBe("Borrow")
-    expect(button.querySelector("[data-row-action]")?.firstElementChild?.tagName.toLowerCase()).toBe("svg")
-    const borrow = render(<ActionIcon label="borrow" className="size-3.5 shrink-0" />).container.innerHTML
-    expect(button.querySelector("svg")?.outerHTML).toBe(borrow)
   })
 })

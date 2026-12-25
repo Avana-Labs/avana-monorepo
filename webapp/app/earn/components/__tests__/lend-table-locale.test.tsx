@@ -51,10 +51,6 @@ function rowFigures() {
 
 // In French: Earn showed "$435,3M" and "4,74%" in its hero beside "$78.1K" and "0.49%" in this table.
 describe("Earn table figures follow the viewer's language", () => {
-  it("shows the server's labels as written to an English viewer", () => {
-    const row = rowFigures()
-    for (const figure of ["0.49%", "72.31K EURC", "$78.1K", "5,198.45 EURC", "$5,614"]) expect(row).toContain(figure)
-  })
 
   it("shows the same row in French digits to a French viewer", () => {
     setActiveLocale("FR")

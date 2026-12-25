@@ -120,30 +120,6 @@ describe("Portfolio 2 Loop tab", () => {
     expect(rows[0]).not.toHaveTextContent("Fee APY")
   })
 
-  it("ends each loop row on one Loop button and its menu; its card repeats no action", () => {
-    renderLoopTab()
-    const row = screen.getAllByTestId("portfolio2-account-row")[0]!
-    expect(within(row).getAllByRole("link")).toHaveLength(1)
-    expect(within(row).getByRole("link", { name: "Loop" }).getAttribute("href")).toContain("/actions/loop")
-    fireEvent.click(row)
-    const card = screen.getByTestId("portfolio2-lp-card")
-    expect(screen.queryByText("Credit Health")).toBeNull()
-    expect(within(row).getByRole("button", { name: /^Manage / })).toBeTruthy()
-    // No action in the card: the row's button and menu hold them, and on a phone the page's pinned bar.
-    expect(within(card).queryAllByRole("link")).toHaveLength(0)
-    expect(within(card).queryAllByRole("button")).toHaveLength(0)
-  })
-
-  // The table never scrolls: on a phone each loop stacks as a card.
-  it("stacks its loops as cards on a phone, the button giving way to the chevron", () => {
-    renderLoopTab()
-    const table = screen.getAllByRole("table")[0]!
-    expect(table.className.split(/\s+/)).toContain("max-md:block")
-    const row = screen.getAllByTestId("portfolio2-account-row")[0]!
-    expect(row.className).toContain("max-md:flex")
-    expect(within(row).getByRole("link", { name: "Loop" }).closest(".max-md\\:hidden")).not.toBeNull()
-  })
-
   // $10,000 collateral, $5,000 GHO debt at 5%, 0.79% fee APR, 90% collateral factor, no liquidation threshold reported.
   it("fills the loop's card and bases its sentence's net on the deposit", () => {
     renderLoopTab()

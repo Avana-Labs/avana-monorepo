@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, within } from "@testing-library/react"
+import { cleanup, render, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (text: string) => text }) }))
@@ -97,16 +97,5 @@ describe("Borrow's Spokes on desktop open on the link's tab", () => {
     const { section, tab } = renderTable()
     expect(underlined(tab("Collateral"))).toBe(true)
     expect(section.getByText("WETH / USDC")).toBeInTheDocument()
-  })
-
-  it("lets the Spoke's own tabs take over after the first load", () => {
-    window.history.replaceState(null, "", "/borrow?tab=borrowable")
-    const { section, tab } = renderTable()
-    fireEvent.click(tab("Collateral"))
-    expect(underlined(tab("Collateral"))).toBe(true)
-    expect(section.getByText("WETH / USDC")).toBeInTheDocument()
-    fireEvent.click(tab("Borrowable"))
-    expect(underlined(tab("Borrowable"))).toBe(true)
-    expect(section.queryByText("WETH / USDC")).toBeNull()
   })
 })

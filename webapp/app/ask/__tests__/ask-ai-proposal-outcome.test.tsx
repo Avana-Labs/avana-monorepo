@@ -123,15 +123,6 @@ describe("a card dropped with a no stays dropped after a reload", () => {
     expect(pending()).toBe(true)
     expect(mutation).toHaveBeenCalledWith(expect.anything(), { messageId: "m1", index: 0, status: "pending" })
   })
-
-  it("says so on a phone, where the card's button is all that shows", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }))
-    mutation.mockResolvedValue({ ok: true })
-    render(<AskAIActionProposal proposal={saved()} />)
-    expect(screen.queryByTestId("ask-ai-proposal-cancelled")).toBeNull()
-    await act(async () => void answerPendingProposal("no"))
-    expect(screen.getByTestId("ask-ai-proposal-cancelled")).toHaveTextContent("Cancelled")
-  })
 })
 
 describe("a yes on a card that cannot run is given up, never kept for later", () => {

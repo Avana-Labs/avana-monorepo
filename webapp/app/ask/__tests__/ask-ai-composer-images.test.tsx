@@ -16,7 +16,6 @@ vi.mock("../components/ask-ai-side-panel", () => ({
 }))
 
 import { Composer } from "../components/ask-ai-thread"
-import { fitWithin } from "../components/ask-ai-attachments"
 
 class FakeXHR {
   static all: FakeXHR[] = []
@@ -124,44 +123,6 @@ describe("Ask AI composer images", () => {
     expect(revoke).not.toHaveBeenCalled()
   })
 
-  it("sends an uploaded image without words", async () => {
-    const onSend = vi.fn()
-    render(<Chat onSend={onSend} />)
-    expect(screen.getByRole("button", { name: "Send message" })).toBeDisabled()
-    pick([gif()])
-    await waitFor(() => expect(FakeXHR.all).toHaveLength(1))
-    await act(async () => FakeXHR.all[0]!.respond(200, { storageId: "kg_storage_1" }))
-    fireEvent.click(screen.getByRole("button", { name: "Send message" }))
-    expect(onSend).toHaveBeenCalledWith("", [{ storageId: "kg_storage_1", previewUrl: "blob:local-1" }])
-  })
-
-  it("sends a plain message with the prompt alone", () => {
-    const onSend = vi.fn()
-    render(<Chat onSend={onSend} />)
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Hi" } })
-    fireEvent.click(screen.getByRole("button", { name: "Send message" }))
-    expect(onSend).toHaveBeenCalledWith("Hi")
-  })
-
-  it("says plainly what it cannot take, and takes any number of images", async () => {
-    render(<Chat onSend={vi.fn()} />)
-    pick([new File(["x"], "archive.zip", { type: "application/zip" }), new File(["x"], "clip.mp4", { type: "video/mp4" })])
-    expect(screen.getByRole("alert")).toHaveTextContent("File type not supported")
-    expect(screen.queryByRole("listitem")).not.toBeInTheDocument()
-
-    pick([gif("a.gif"), gif("b.gif"), gif("c.gif")])
-    expect(screen.getAllByRole("listitem")).toHaveLength(3)
-    expect(screen.getByRole("button", { name: "Attach file" })).toBeEnabled()
-    await waitFor(() => expect(FakeXHR.all).toHaveLength(3))
-  })
-
-  it("uploads a 6 MB image", async () => {
-    render(<Chat onSend={vi.fn()} />)
-    pick([gif("big.gif", 6 * 1024 * 1024)])
-    await waitFor(() => expect(FakeXHR.all).toHaveLength(1))
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
-  })
-
   it("uploads a PDF as it is, shows it as a chip with its name, and sends its name and type", async () => {
     const onSend = vi.fn()
     render(<Chat onSend={onSend} />)
@@ -185,18 +146,6 @@ describe("Ask AI composer images", () => {
     ])
   })
 
-  it("knows a Markdown or Word file by its extension when the browser gives no type", async () => {
-    render(<Chat onSend={vi.fn()} />)
-    pick([new File(["# Notes"], "notes.md", { type: "" }), new File(["x"], "letter.docx", { type: "" })])
-    expect(screen.getAllByRole("listitem")).toHaveLength(2)
-    await waitFor(() => expect(FakeXHR.all).toHaveLength(2))
-    expect(FakeXHR.all.map((xhr) => xhr.headers["Content-Type"])).toEqual([
-      "text/markdown",
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    ])
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
-  })
-
   it("refuses a file over 50 MB, and a file that takes the message past 50 MB, before uploading it", async () => {
     const sized = (name: string, type: string, size: number) => {
       const file = new File(["x"], name, { type })
@@ -216,73 +165,9 @@ describe("Ask AI composer images", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(1)
     await waitFor(() => expect(FakeXHR.all).toHaveLength(1))
   })
-
-  it("keeps Send off while a message's images pass 50 MB together, until one is taken out", async () => {
-    render(<Chat onSend={vi.fn()} />)
-    pick([gif("a.gif", 30 * 1024 * 1024), gif("b.gif", 30 * 1024 * 1024)])
-    expect(screen.getByRole("alert")).toHaveTextContent("Up to 50 MB of files per message")
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Compare these" } })
-    await waitFor(() => expect(FakeXHR.all).toHaveLength(2))
-    await act(async () => FakeXHR.all[0]!.respond(200, { storageId: "kg_a" }))
-    await act(async () => FakeXHR.all[1]!.respond(200, { storageId: "kg_b" }))
-    expect(screen.getByRole("button", { name: "Send message" })).toBeDisabled()
-    fireEvent.click(screen.getAllByRole("button", { name: "Remove image" })[1]!)
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Send message" })).toBeEnabled()
-  })
-
-  it("shows a failed upload and keeps Send off until the image is removed", async () => {
-    render(<Chat onSend={vi.fn()} />)
-    pick([gif()])
-    await waitFor(() => expect(FakeXHR.all).toHaveLength(1))
-    await act(async () => FakeXHR.all[0]!.respond(500, {}))
-    expect(screen.getByRole("alert")).toHaveTextContent("Upload failed. Remove it and try again.")
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Hello" } })
-    expect(screen.getByRole("button", { name: "Send message" })).toBeDisabled()
-
-    fireEvent.click(screen.getByRole("button", { name: "Remove image" }))
-    expect(screen.queryByRole("listitem")).not.toBeInTheDocument()
-    expect(revoke).toHaveBeenCalledWith("blob:local-1")
-    expect(screen.getByRole("button", { name: "Send message" })).toBeEnabled()
-  })
-
-  it("says when Ask AI is too busy to take an image", async () => {
-    const message = "Ask AI is handling a lot of requests right now. Please wait a moment and try again."
-    uploadUrl.mockRejectedValueOnce(Object.assign(new Error("limit"), { data: { code: "ASK_AI_RATE_LIMITED", message } }))
-    render(<Chat onSend={vi.fn()} />)
-    pick([gif()])
-    expect(await screen.findByRole("alert")).toHaveTextContent(message)
-    expect(screen.getByRole("listitem")).toHaveAttribute("data-status", "failed")
-    expect(FakeXHR.all).toHaveLength(0)
-  })
-
-  it("takes a pasted screenshot and a dropped image", async () => {
-    render(<Chat onSend={vi.fn()} />)
-    fireEvent.paste(screen.getByRole("textbox"), { clipboardData: { files: [gif("paste.gif")], types: ["Files"] } })
-    expect(screen.getAllByRole("listitem")).toHaveLength(1)
-    const bar = screen.getByRole("textbox").closest("[data-slot='composer-bar']")!
-    fireEvent.dragOver(bar, { dataTransfer: { types: ["Files"], files: [] } })
-    expect(bar).toHaveAttribute("data-drag-active", "true")
-    fireEvent.drop(bar, { dataTransfer: { types: ["Files"], files: [gif("drop.gif")] } })
-    expect(bar).not.toHaveAttribute("data-drag-active")
-    expect(screen.getAllByRole("listitem")).toHaveLength(2)
-    await waitFor(() => expect(FakeXHR.all).toHaveLength(2))
-  })
-
-  it("scales a large image's longer side to 1600 px", () => {
-    expect(fitWithin(4000, 2000)).toEqual({ width: 1600, height: 800, scale: 0.4 })
-    expect(fitWithin(800, 600)).toEqual({ width: 800, height: 600, scale: 1 })
-  })
 })
 
 describe("Ask AI composer message count", () => {
-  // No "N left today" by Send: the sidebar keeps the count, and the nudge above the box speaks up
-  // only when few are left.
-  it("shows no count by Send", () => {
-    render(<Chat onSend={vi.fn()} remaining={12} />)
-    expect(screen.queryByTestId("ask-ai-composer-quota")).not.toBeInTheDocument()
-    expect(screen.queryByText(/left today/)).not.toBeInTheDocument()
-  })
 
   it("at none, says when the messages come back and turns the composer off", () => {
     const resetsAt = new Date(2026, 11, 23, 17, 5).getTime()

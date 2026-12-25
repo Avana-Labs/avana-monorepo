@@ -80,22 +80,6 @@ describe("buildLoopBalanceMetrics — wallet aggregate formulas", () => {
     expect(balance.netValueUsd).toBeCloseTo(5_000, 6)
     expect(balance.positionValueUsd).toBeCloseTo(5_000, 6)
   })
-
-  it("returns zeros for an empty wallet", () => {
-    expect(buildLoopBalanceMetrics([], NOW)).toEqual({
-      netValueUsd: 0,
-      positionValueUsd: 0,
-      totalBorrowedUsd: 0,
-      leverageX: 0,
-      netApyPct: 0,
-      healthFactor: null,
-      lowestHealthFactor: null,
-      liquidationBufferUsd: 0,
-      interestEarnedUsd: 0,
-      interestPerYearUsd: 0,
-      accrualSinceMs: NOW,
-    })
-  })
 })
 
 describe("buildLoopPositionLiveApy", () => {

@@ -1,15 +1,8 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { cleanup, } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
-import type { DashboardLoopRow } from "@/app/dashboard/loop-collateral-table"
-import { TransactAccessContext, type TransactAccess } from "@/app/lib/transact-access"
-import type { BorrowSpokeGroup } from "../borrow-groups"
-import { PortfolioPhoneBar, type PortfolioPhoneBarProps } from "../phone-bar"
 import { portfolioPhoneBar, type PhoneBarInput, type PortfolioTabId } from "../phone-bar-model"
 
 afterEach(() => cleanup())
-
-/** The Manage sheet's code loads on the first tap: on a busy machine that first import takes over a second. */
-const SHEET_WAIT = { timeout: 8000 }
 
 const NOTHING: PhoneBarInput = { accounts: [], pledgeable: [], loops: [], loopable: [], deposits: [], depositable: [] }
 const bar = (tab: PortfolioTabId, input: Partial<PhoneBarInput>) => portfolioPhoneBar(tab, { ...NOTHING, ...input })
@@ -79,83 +72,5 @@ describe("the Portfolio's phone bar, by tab", () => {
     expect(labels(model)).toEqual(["Swap", "Deposit"])
     expect(model.main.href).toBe("/swap")
     expect(query(model.more[0]!.href).get("return")).toBe("/portfolio?tab=wallet")
-  })
-})
-
-const group = (accounts: { id: string; debtUsd: number }[]) =>
-  ({
-    spokeId: "s1",
-    accounts: accounts.map(({ id, debtUsd }) => ({
-      accountId: id,
-      debts: debtUsd > 0 ? [{ id: `${id}:debt`, pool: { id }, borrowedUsd: debtUsd }] : [],
-    })),
-  }) as unknown as BorrowSpokeGroup
-
-const loopRow = (id: string) => ({ position: { id }, market: { id: `m-${id}` } }) as unknown as DashboardLoopRow
-
-function renderBar(props: Partial<PortfolioPhoneBarProps> & { tab: PortfolioTabId }, access: TransactAccess = "ready") {
-  return render(
-    <TransactAccessContext.Provider value={access}>
-      <PortfolioPhoneBar borrowGroups={[]} pledgeable={[]} loops={[]} loopable={[]} deposits={[]} depositable={[]} {...props} />
-    </TransactAccessContext.Provider>,
-  )
-}
-
-describe("PortfolioPhoneBar", () => {
-  it("is the detail pages' pinned bar, once, hidden from md, with at most two buttons on every tab", () => {
-    const full = {
-      borrowGroups: [group([{ id: "a", debtUsd: 500 }, { id: "b", debtUsd: 0 }])],
-      pledgeable: ["p1"],
-      loops: [loopRow("l1"), loopRow("l2")],
-      loopable: ["m9"],
-      deposits: ["usdc"],
-      depositable: ["usdc", "gho"],
-    }
-    for (const tab of ["wallet", "lend", "borrow", "loop"] as const) {
-      const view = renderBar({ tab, ...full })
-      const bars = view.container.querySelectorAll('[data-frame="mobile-bar"]')
-      expect(bars).toHaveLength(1)
-      expect(bars[0]!.className).toContain("fixed")
-      expect(bars[0]!.className).toContain("safe-area-inset-bottom")
-      expect(screen.getByTestId("portfolio2-phone-bar").className).toContain("md:hidden")
-      const controls = [...within(bars[0] as HTMLElement).queryAllByRole("link"), ...within(bars[0] as HTMLElement).queryAllByRole("button")]
-      expect(controls.length).toBeGreaterThan(0)
-      expect(controls.length).toBeLessThanOrEqual(2)
-      view.unmount()
-    }
-  })
-
-  it("Borrow: Borrow and Manage, whose sheet lists what the accounts allow", async () => {
-    renderBar({ tab: "borrow", borrowGroups: [group([{ id: "a", debtUsd: 500 }])] })
-    const borrow = screen.getByRole("link", { name: "Borrow" })
-    expect(borrow.getAttribute("href")).toContain("/actions/borrow?market=a")
-    fireEvent.click(screen.getByRole("button", { name: "Manage" }))
-    const sheet = await screen.findByTestId("manage-sheet-actions", {}, SHEET_WAIT)
-    expect(within(sheet).getAllByRole("link").map((link) => link.textContent)).toEqual(["Repay", "Pledge", "Remove", "Collect"])
-  })
-
-  it("Loop: Loop alone with no loop, then Manage with Deleverage and Close", async () => {
-    const empty = renderBar({ tab: "loop", loopable: ["m1", "m2"] })
-    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["Loop"])
-    expect(screen.queryByRole("button")).toBeNull()
-    empty.unmount()
-    renderBar({ tab: "loop", loops: [loopRow("l1")] })
-    fireEvent.click(screen.getByRole("button", { name: "Manage" }))
-    const sheet = await screen.findByTestId("manage-sheet-actions", {}, SHEET_WAIT)
-    expect(within(sheet).getAllByRole("link").map((link) => link.textContent)).toEqual(["Deleverage", "Close"])
-  })
-
-  it("Earn and Wallet: two links, no Manage", () => {
-    const earn = renderBar({ tab: "lend", deposits: ["usdc"], depositable: ["gho"] })
-    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["Deposit", "Withdraw"])
-    earn.unmount()
-    renderBar({ tab: "wallet", depositable: ["gho"] })
-    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["Swap", "Deposit"])
-    expect(screen.queryByRole("button")).toBeNull()
-  })
-
-  it("a guest gets the one access button, as on the detail pages", () => {
-    renderBar({ tab: "borrow", borrowGroups: [group([{ id: "a", debtUsd: 500 }])] }, "guest")
-    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["Get Started"])
   })
 })

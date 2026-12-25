@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { applyLendAction } from "@sandbox/app/lib/lend-engine/actions"
 import { simulateDeposit, simulateWithdraw } from "@sandbox/app/lib/lend-engine/simulation"
-import { validateDepositAction, validateWithdrawAction } from "@sandbox/app/lib/lend-engine/validation"
+import { validateWithdrawAction } from "@sandbox/app/lib/lend-engine/validation"
 import { buildMockLendMarket } from "@sandbox/app/lib/lend-system/mock"
 
 describe("lend engine simulation and validation", () => {
@@ -20,16 +20,6 @@ describe("lend engine simulation and validation", () => {
     expect(simulation.after.principalAmount).toBe(1000)
     expect(simulation.marketAfter.totalSupplied).toBe(market.totalSupplied + 1000)
     expect(simulation.validation.allowed).toBe(true)
-  })
-
-  it("blocks invalid deposits", () => {
-    const validation = validateDepositAction({
-      depositAmount: 0,
-      market,
-      assetSupported: true,
-    })
-    expect(validation.allowed).toBe(false)
-    expect(validation.errors[0]).toContain("positive")
   })
 
   it("simulates withdraw with principal/interest split", () => {

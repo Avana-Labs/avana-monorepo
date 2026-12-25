@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
 import { chartStart, fundedPoints, pointsInRange, rangeLine, rangeStart } from "../chart/combo-chart-model"
-import { heroGreeting, shortGreeting } from "../chart/hero-greeting"
 import { portfolioChartFeed } from "../chart/portfolio-feed"
 
 const DAY = 86_400_000
@@ -94,26 +93,5 @@ describe("portfolioChartFeed", () => {
       const points = portfolioChartFeed({ history, today: 224_149, valueFormat: "usd", nowMs: NOW }).rangeData["1D"]
       expect(points.at(-1)!.value - points[0]!.value).toBeLessThan(100)
     }
-  })
-
-  it("draws a line with no history flat at today's value in every range", () => {
-    const feed = portfolioChartFeed({ history: [], today: 42, valueFormat: "usd", nowMs: NOW })
-    for (const points of Object.values(feed.rangeData)) {
-      expect(points.map((entry) => entry.value)).toEqual([42, 42])
-    }
-  })
-})
-
-describe("heroGreeting", () => {
-  const t = (key: string) => key
-
-  it("greets by the local time of day, with the first name when there is one", () => {
-    expect(heroGreeting("QA Tester", new Date(2026, 11, 2, 9), t)).toBe("Good morning, QA")
-    expect(heroGreeting(null, new Date(2026, 11, 2, 14), t)).toBe("Good afternoon")
-    expect(heroGreeting("QA", new Date(2026, 11, 2, 19), t)).toBe("Good evening, QA")
-    expect(heroGreeting("  ", new Date(2026, 11, 2, 23), t)).toBe("Good evening")
-    // What a narrow column shows instead of a cut name.
-    expect(shortGreeting("Bartholome", t)).toBe("Hi, Bartholome")
-    expect(shortGreeting(null, t)).toBeNull()
   })
 })

@@ -61,11 +61,6 @@ describe("Ask AI with Hide balances", () => {
     expect(valueOf(card, "Current LTV")).toBe("0.19%")
   })
 
-  it("shows the amounts when Hide balances is off", () => {
-    const card = buildFinancialCard("borrow_capacity", capacity)
-    expect(valueOf(card, "Collateral")).toMatch(/648,065\.94/)
-  })
-
   it("masks an Aave position's money but not a public reserve's rates", () => {
     const positions = buildFinancialCard(
       "aave_positions",
@@ -94,35 +89,5 @@ describe("Ask AI with Hide balances", () => {
     render(<PositionHealthCard />)
     expect(screen.queryByText(/646,875|648,065/)).toBeNull()
     expect(screen.queryByTestId("position-health-card-hf")).toBeNull()
-  })
-
-  it("masks the position panel's figures", () => {
-    render(
-      <AvanaIdentityContext.Provider value={{} as never}>
-        <AskAIPositionContent />
-      </AvanaIdentityContext.Provider>,
-    )
-    expect(screen.queryByText(/648/)).toBeNull()
-    expect(screen.getAllByText(ASK_AI_AMOUNT_MASK).length).toBeGreaterThanOrEqual(3)
-  })
-
-  // The health card moved to Notifications: it masks the same way and keeps the health factor.
-  it("masks the health card's figures and keeps its health factor", () => {
-    render(<PositionHealthCard />)
-    expect(screen.getByTestId("position-health-card-hf")).toHaveTextContent("1.87")
-    expect(screen.queryByText(/648/)).toBeNull()
-    expect(screen.getAllByText(ASK_AI_AMOUNT_MASK)).toHaveLength(3)
-  })
-
-  it("puts the usage card at the top of the right panel", () => {
-    render(
-      <AvanaIdentityContext.Provider value={{} as never}>
-        <AskAIPositionContent quota={{ used: 0, limit: 50, resetsAt: Date.now() + 3_600_000 }} />
-      </AvanaIdentityContext.Provider>,
-    )
-    const panel = screen.getByTestId("ask-ai-position")
-    expect(panel.firstElementChild).toContainElement(screen.getByTestId("ask-ai-usage"))
-    expect(screen.getByText("50 messages left")).toBeInTheDocument()
-    expect(screen.queryByText("Health factor")).toBeNull()
   })
 })

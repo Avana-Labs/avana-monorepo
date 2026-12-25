@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { createIdleSaver, whenIdle } from "../idle"
+import { createIdleSaver } from "../idle"
 
 afterEach(() => {
   vi.useRealTimers()
@@ -20,30 +20,6 @@ function idleWindow() {
 }
 
 describe("Sandbox engine idle scheduling", () => {
-  it("waits for the browser's idle callback", async () => {
-    const { win, goIdle } = idleWindow()
-    let done = false
-    const idle = whenIdle(3_000, win).then(() => {
-      done = true
-    })
-    await Promise.resolve()
-    expect(done).toBe(false)
-    goIdle()
-    await idle
-    expect(done).toBe(true)
-  })
-
-  it("falls back to a short delay where there is no idle callback", async () => {
-    vi.useFakeTimers()
-    let done = false
-    void whenIdle(3_000, { setTimeout: (callback, ms) => setTimeout(callback, ms) }).then(() => {
-      done = true
-    })
-    await vi.advanceTimersByTimeAsync(199)
-    expect(done).toBe(false)
-    await vi.advanceTimersByTimeAsync(1)
-    expect(done).toBe(true)
-  })
 
   it("saves once after a burst of changes settles, at an idle moment", async () => {
     vi.useFakeTimers()

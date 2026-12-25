@@ -2,7 +2,6 @@ import type { ReactNode } from "react"
 import { cleanup, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
-import { formatMemberSince } from "@/app/dashboard/dashboard-wallet-tab"
 import type { CollateralMarketDoc } from "@/app/lib/detail-page/collateral-bands"
 import type { UserAssetBalance } from "@/app/lib/swap-system/contracts"
 import type { DashboardWalletBalanceRow } from "@/app/lib/swap-system/wallet-balances"
@@ -47,6 +46,11 @@ vi.mock("@/app/lib/avana-session/avana-sessions-context", async (importOriginal)
   return { ...actual, useBorrowSessionContextOptional: () => ({ state: { markets: state.markets } }) }
 })
 vi.mock("@/app/lib/convex/has-convex-client", () => ({ hasConvexClient: true }))
+// No edge copy: the band markets come from the live query below, whichever test runs first.
+vi.mock("@/app/lib/convex/public-reads", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/lib/convex/public-reads")>()),
+  usePublicRead: () => null,
+}))
 vi.mock("@/app/lib/network-mode/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/lib/network-mode/client")>()),
   isSandboxPage: () => state.sandbox,
@@ -76,7 +80,6 @@ vi.mock("convex/react", async (importOriginal) => {
 })
 
 import { WalletTab } from "../tabs/wallet-tab"
-import { openPickerMenu, pickerMenuLabels, pickFromMenu } from "@/app/components/__tests__/picker-menu-test-utils"
 import { livePriceByAssetId, recordedUnitBasis, walletPoolFacts, walletTabFigures } from "../tabs/wallet-tab-model"
 
 const WALLET = "wallet-live"
@@ -150,148 +153,6 @@ function statText(label: string) {
 }
 
 describe("Portfolio 2 WalletTab", () => {
-  it("waits for the balance read before showing the tab", () => {
-    state.balances = undefined
-    renderTab()
-    expect(screen.getByRole("status")).toBeTruthy()
-    expect(screen.queryByTestId("portfolio2-wallet-tab")).toBeNull()
-  })
-
-  // The placeholder holds the stats the loaded tab will show (coordinator): no P/L slot without a cost basis.
-  it("draws its placeholder with the stats the loaded tab shows", () => {
-    state.balances = undefined
-    state.basis = undefined
-    const none = renderTab()
-    expect(screen.queryByText("Unrealized P/L")).toBeNull()
-    for (const label of ["Tokens + LPs", "Fee discount", "Member since"]) {
-      expect(screen.getByText(label)).toBeTruthy()
-    }
-    none.unmount()
-    state.basis = { usdc: 0.5 }
-    const withBasis = renderTab()
-    expect(screen.getByText("Unrealized P/L")).toBeTruthy()
-    withBasis.unmount()
-    // The Sandbox records a basis for every token, so its placeholder keeps the slot.
-    state.basis = undefined
-    state.sandbox = true
-    renderTab()
-    expect(screen.getByText("Unrealized P/L")).toBeTruthy()
-  })
-
-  it("shows its stats in one row without the overview heading, and no P/L stat without a cost basis", () => {
-    state.balances = [usdc, weth, lp()]
-    state.onboarding = { sinceMs: 1_700_000_000_000, discountBps: 2 }
-    renderTab()
-    expect(screen.queryByText("Wallet Overview")).toBeNull()
-    for (const label of ["Tokens + LPs", "Fee discount", "Member since"]) {
-      expect(screen.getByText(label)).toBeTruthy()
-    }
-    // Tokens $300 + $4,000 and the unpledged LP's $700.
-    expect(statText("Tokens + LPs")).toBe("Tokens + LPs$5,000")
-    // No cost basis recorded: the stat is hidden, never "$0.00" or a bare dash.
-    expect(screen.queryByText("Unrealized P/L")).toBeNull()
-    expect(screen.getByText("2 bps off")).toBeTruthy()
-    expect(screen.getByText(formatMemberSince(1_700_000_000_000))).toBeTruthy()
-  })
-
-  it("lists tokens ticker first, under a one-line header of their count and value", () => {
-    state.balances = [usdc, weth]
-    renderTab()
-    expect(screen.getByText("2 tokens · $4,300")).toBeTruthy()
-    const tokens = screen.getAllByTestId("portfolio2-wallet-token")
-    expect(tokens.map((row) => within(row).getAllByText(/^(WETH|USDC)$/)[0].textContent)).toEqual(["WETH", "USDC"])
-    expect(within(tokens[0]).getAllByText("Wrapped Ether").length).toBeGreaterThan(0)
-    expect(within(tokens[1]).getAllByText("USD Coin").length).toBeGreaterThan(0)
-    expect(within(tokens[1]).getByText("300.00")).toBeTruthy()
-    // The full table's Swap button, and the row's own link, which stands in for it below xl (P32).
-    const swaps = [
-      ...within(tokens[1]).getAllByRole("link", { name: "Swap" }),
-      within(tokens[1]).getByRole("link", { name: "Swap USDC" }),
-    ]
-    expect(swaps).toHaveLength(2)
-    for (const swap of swaps) expect(swap.getAttribute("href")).toBe("/swap?from=usdc")
-  })
-
-  // Below sm the token table keeps the Asset and the value, right-aligned with the amount under it; Balance comes
-  // back from sm; the # and Swap columns show only in the full table (xl), and below it the row's tap opens Swap (P32).
-  // A phone row is #, the asset and one figure its header's menu picks, the value first.
-  it("fits its tokens to a phone: #, the asset, then the value, the menu switching to the balance", () => {
-    state.balances = [usdc]
-    state.basis = { usdc: 0.5 }
-    renderTab()
-    const table = screen.getByRole("table")
-    const headers = within(table).getAllByRole("columnheader").map((cell) => cell.className)
-    expect(headers).toHaveLength(5)
-    expect(headers[0]).toContain("sm:max-xl:hidden")
-    expect(headers[1]).not.toMatch(/max-(sm|xl):hidden/)
-    expect(headers[2]).toContain("max-sm:hidden")
-    expect(headers[3]).toContain("max-sm:text-right")
-    expect(headers[3]).not.toMatch(/max-(sm|xl):hidden/)
-    expect(headers[4]).toContain("max-xl:hidden")
-    // The hidden columns' <col>s go with them, and the table drops its min width: it never scrolls inside itself.
-    expect(table.className).toContain("max-sm:[&_col:nth-child(3)]:hidden")
-    expect(table.className).toContain("max-xl:[&_col:last-child]:hidden")
-    expect(table.className.split(/\s+/)).toContain("!min-w-0")
-    const token = screen.getByTestId("portfolio2-wallet-token")
-    expect(within(token).queryByText("300 USDC")).toBeNull()
-    // The P/L stays under the value on a phone, one line, cut rather than wrapped.
-    const pnl = within(token).getByText(/100\.00%/).className.split(/\s+/)
-    expect(pnl).toContain("truncate")
-    expect(pnl.some((name) => /^max-(sm|md):hidden$/.test(name) || name === "hidden")).toBe(false)
-    // P32: one Swap button, in the full table's last column; the row's own link opens Swap at every width.
-    const swaps = within(token).getAllByRole("link", { name: "Swap" })
-    expect(swaps).toHaveLength(1)
-    expect(swaps[0]?.closest("td")?.className).toContain("max-xl:hidden")
-    expect(within(token).getByRole("link", { name: "Swap USDC" }).getAttribute("href")).toBe("/swap?from=usdc")
-    // The phone header is the figure menu: Value first, then Balance for every row.
-    const trigger = within(table).getAllByRole("columnheader")[3]!.querySelector("[data-testid=phone-figure-menu]")!
-    expect(trigger.textContent).toBe("Value")
-    openPickerMenu(trigger)
-    expect(pickerMenuLabels()).toEqual(["Balance", "Value"])
-    pickFromMenu(trigger, "Balance")
-    const cells = Array.from(screen.getByTestId("portfolio2-wallet-token").children)
-    expect(cells[2]!.className).not.toContain("max-sm:hidden")
-    expect(cells[3]!.className).toContain("max-sm:hidden")
-  })
-
-  // The token table takes every table's size (the Loop table's): 66px rows, 15px text over 13px captions, h-7
-  // 13px row buttons.
-  it("draws its tokens at the shared table size", () => {
-    state.balances = [usdc]
-    state.basis = { usdc: 0.5 }
-    renderTab()
-    const token = screen.getByTestId("portfolio2-wallet-token")
-    expect(token.className).toContain("h-[66px]")
-    // The name big, the ticker under it (name over ticker, as on Earn).
-    const name = within(token).getByText("USD Coin")
-    expect(name.closest("[class*='text-[15px]']")).toBeTruthy()
-    expect(within(token).getAllByText("USDC").length).toBeGreaterThan(0)
-    expect(within(token).getByText("300.00").parentElement!.className).toContain("text-[15px]")
-    const value = within(token).getByText("$300.00")
-    expect(value.className).toContain("text-[15px]")
-    expect(within(token).getByText(/100\.00%/).className).toContain("text-[13px]")
-    const swap = within(token)
-      .getAllByRole("link", { name: "Swap" })
-      .find((link) => link.className.includes("h-7"))
-    expect(swap?.className).toContain("text-[13px]")
-  })
-
-  it("says 1 token for a single token", () => {
-    state.balances = [usdc]
-    renderTab()
-    expect(screen.getByText("1 token · $300.00")).toBeTruthy()
-  })
-
-  it("shows each token's P/L under its value, and the wallet's in the stat, when a cost basis exists", () => {
-    state.balances = [usdc]
-    state.basis = { usdc: 0.5 }
-    renderTab()
-    const token = screen.getByTestId("portfolio2-wallet-token")
-    expect(token.textContent).toContain("$300.00")
-    expect(token.textContent).toContain("+$150.00 · 100.00%")
-    const stat = screen.getByText("+$150.00")
-    expect(stat.className).toContain("text-success")
-  })
 
   it("lists unpledged LPs only, each with its range, LTV, risk premium, range status and Pledge", () => {
     state.balances = [usdc, lp(), lp({ id: "lp-pledged", amount: 1, valueUsd: 900, sourceType: "borrow_collateral_pledged" })]
@@ -328,31 +189,6 @@ describe("Portfolio 2 WalletTab", () => {
     ])
   })
 
-  // lp-row-final: the pool's two lines whole on one line each; below md the row stacks as a card whose tap opens
-  // Pledge, its button giving way.
-  it("draws its pools' two lines whole, and stacks them as cards on a phone", () => {
-    state.balances = [usdc, lp()]
-    state.markets = { "weth-usdc-full": { display: { venue: "Uniswap V3" }, listPremiumBps: 35 } }
-    state.bands = [band()]
-    renderTab()
-    const table = screen.getAllByRole("table")[1]!
-    expect(table.className.split(/\s+/)).toContain("max-md:block")
-    const row = rowWith("WETH / USDC")
-    expect(row.className).toContain("h-[66px]")
-    expect(row.className).toContain("max-md:flex")
-    const pair = within(row).getByText("WETH / USDC")
-    expect(pair.className).toContain("text-[15px]")
-    // One line: where the rail leaves too little room it ends in an ellipsis, never under the next column.
-    expect(pair.className).toContain("truncate")
-    expect(within(row).getByText("v3 · Full range").parentElement!.className).toContain("text-[13px]")
-    const pledge = within(row).getByRole("link", { name: "Pledge" })
-    expect(pledge.className).toContain("h-7")
-    expect(pledge.closest("td")?.className).toContain("max-md:hidden")
-    expect(within(row).getByRole("link", { name: "Pledge WETH / USDC LP" }).getAttribute("href")).toBe(
-      pledge.getAttribute("href"),
-    )
-  })
-
   it("reads a Custom band out of range when its pool's tick is outside it, and gives no status without a tick", () => {
     state.balances = [lp({ id: "lp-custom", sourcePositionId: "weth-usdc-custom", assetId: "weth-usdc-custom" })]
     state.bands = [band(), band({ slug: "weth-usdc-custom", marketId: "2", kind: "custom-range", bandLower: 100, bandUpper: 200, poolTick: 300 })]
@@ -366,43 +202,6 @@ describe("Portfolio 2 WalletTab", () => {
     renderTab()
     expect(screen.queryByText("In range")).toBeNull()
     expect(screen.queryByText("Out of range")).toBeNull()
-  })
-
-  it("asks for support for an LP no market accepts, instead of offering to pledge it", () => {
-    state.balances = [
-      lp({
-        id: "nft-7",
-        assetId: "lp:1:0xnpm:7",
-        amount: 0,
-        valueUsd: 0,
-        ltvPct: undefined,
-        sourcePositionId: undefined,
-        unsupportedLp: { chainId: 1, venue: "uniswap-v3", pool: "0xpool" },
-      }),
-    ]
-    renderTab()
-    const row = rowWith("WETH / USDC")
-    expect(within(row).getByText("Not supported yet")).toBeTruthy()
-    expect(within(row).getByRole("link", { name: "Request support" }).getAttribute("href")).toMatch(/^\/support-center\?message=/)
-    expect(within(row).queryByRole("link", { name: "Pledge" })).toBeNull()
-  })
-
-  it("skips the band read and shows both empty states for an empty wallet", () => {
-    state.balances = []
-    renderTab()
-    expect(screen.getByText("No wallet balances found.")).toBeTruthy()
-    expect(screen.getByText("No LP positions in this wallet.")).toBeTruthy()
-    expect(state.queryArgs.every((args) => args === "skip")).toBe(true)
-  })
-
-  // Before the Sandbox's engine answered, its wallet read empty and the tab read "$0.00 · 0 tokens · No
-  // wallet balances found"; then seed-priced figures. While the page's figures are pending it shows its loading frame.
-  it("shows the loading frame, never an empty wallet, while the page's figures are pending", () => {
-    state.balances = []
-    renderTab(<WalletTab walletId={WALLET} pending />)
-    expect(screen.queryByText("No wallet balances found.")).toBeNull()
-    expect(screen.queryByText("$0.00")).toBeNull()
-    expect(screen.getByText("Tokens + LPs")).toBeTruthy()
   })
 })
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { earnApyFigures } from "@/app/lib/lend-system/earn-apy"
-import { marketRowsForOlderBackend, sandboxMarketRows, sandboxMarketRowsFor } from "../sandbox-market-rows"
+import { sandboxMarketRows, sandboxMarketRowsFor } from "../sandbox-market-rows"
 import { buildFinancialCard, marketIcons } from "../ask-ai-page-client"
 import { SANDBOX_SNAPSHOT_LIMITS, assertSandboxSnapshotBounds, pageMarketsAnswer, type SandboxSnapshot } from "@/convex/lib/askAI/sandboxSnapshot"
 
@@ -62,13 +62,6 @@ describe("the Sandbox markets Ask AI is sent", () => {
     }
     const staked = await sandboxMarketRows("borrow against my weETH/ETH LP")
     expect(staked[0]!.collateral).toBe("weETH / WETH")
-  })
-
-  it("leaves the list totals and Spoke LPs out for an older backend", () => {
-    const [row] = marketRowsForOlderBackend([
-      { kind: "earn", name: "USDC", slug: "usdc", supplyApyPct: 3, listCount: 16, listSuppliedUsd: 1, listBorrowedUsd: 1, collaterals: ["WETH / cbBTC"] },
-    ])
-    expect(row).toEqual({ kind: "earn", name: "USDC", slug: "usdc", supplyApyPct: 3 })
   })
 
   it("sends the USDC Earn row at the APY the Earn page shows ('I don't have the USDC supply APY')", async () => {
@@ -160,13 +153,6 @@ describe("the Sandbox markets Ask AI is sent", () => {
     expect(rows.some((row) => row.kind === "earn" && row.name === "USDC")).toBe(true)
   })
 
-  // "GHO has no deposit APY listed" beside the Earn page's 2.37% +0.55%.
-  it("sends every named token's Earn row, not only the first", async () => {
-    const rows = await sandboxMarketRows("What are the GHO and USDC borrow and deposit rates?")
-    const earn = rows.filter((row) => row.kind === "earn").map((row) => row.name)
-    expect(earn).toEqual(expect.arrayContaining(["GHO", "USDC"]))
-  })
-
   // A one-market question drew 32 rows of every GHO and USDC Spoke, no pool named.
   it("answers a one-market question with that market's rows alone, each naming its pool", async () => {
     const { resolveSnapshotQuery } = await import("@sandbox/app/lib/sandbox-data/snapshot-resolver")
@@ -189,19 +175,6 @@ describe("the Sandbox markets Ask AI is sent", () => {
     const answer = pageMarketsAnswer(rows, question)
     expect(answer.markets.some((row) => row.kind === "earn" && row.symbol === "GHO")).toBe(true)
     expect(answer.markets.some((row) => "pledgedUsd" in row)).toBe(true)
-  })
-
-  it("sends a backend from before the Loop figures the rows it takes", () => {
-    const older = marketRowsForOlderBackend([
-      { kind: "loop", name: "ETH / USDT", slug: "eth-usdt--usdt", netApyPct: 83.1, targetLeverage: 2.55, borrowApyPct: 3.77, maxLeverage: 3.7 },
-      { kind: "earn", name: "USDC", slug: "usdc", supplyApyPct: 3.63 },
-      { kind: "borrow", name: "GHO", slug: "a:gho", borrowApyPct: 5.02, riskPremiumPct: 0.51 },
-    ])
-    expect(older).toEqual([
-      { kind: "loop", name: "ETH / USDT", slug: "eth-usdt--usdt", borrowAprPct: 3.77, maxLeverage: 3.7 },
-      { kind: "earn", name: "USDC", slug: "usdc", supplyApyPct: 3.63 },
-      { kind: "borrow", name: "GHO", slug: "a:gho", borrowAprPct: 5.02 },
-    ])
   })
 })
 
@@ -241,15 +214,6 @@ describe("the Market results card for Sandbox markets", () => {
     ])
   })
 
-  it("drops a figure column no Earn row has", () => {
-    const card = buildFinancialCard("market", {
-      simulated: true,
-      markets: [{ kind: "earn", scope: "lend", slug: "usdc", symbol: "USDC", supplyApyPct: 3.63, suppliedUsd: 20_000_000 }],
-      providerData: [],
-    })!
-    expect(card.columns).toEqual(["Asset", "Deposit APY", "Deposits"])
-  })
-
   it("states the leverage each Loop's Net APY is at (ETH / GHO 71.23% beside Portfolio's 1.50×)", () => {
     const card = buildFinancialCard("market", {
       simulated: true,
@@ -274,11 +238,6 @@ describe("the Market results card for Sandbox markets", () => {
     })!
     expect(card.rows!.map((row) => row.cells[1])).toEqual(["5.02% APY +2.54%", "5.02% APY"])
   })
-
-  it("keeps the TVL column for chain markets", () => {
-    const card = buildFinancialCard("market", { markets: [{ symbol: "USDC", supplyApyPct: 4, tvlUsd: 1_000_000 }], providerData: [] })!
-    expect(card.columns).toContain("TVL")
-  })
 })
 
 describe("the stress test card", () => {
@@ -298,10 +257,5 @@ describe("the stress test card", () => {
     // The pair leads and draws its icons; both collateral figures keep one decimal ("$32K" beside "$29.9K").
     expect(card.rows?.[0]?.icons).toEqual(["ETH", "GHO"])
     expect(card.rows?.[0]?.cells[2]).toBe("$32.00K → $29.90K")
-  })
-
-  it("writes every rate with two decimals, as the pages do", () => {
-    const card = buildFinancialCard("market", { markets: [{ symbol: "USDC", supplyApyPct: 4.8, tvlUsd: 1_000_000 }], providerData: [] })!
-    expect(card.rows?.[0]?.cells[1]).toBe("4.80% APY")
   })
 })

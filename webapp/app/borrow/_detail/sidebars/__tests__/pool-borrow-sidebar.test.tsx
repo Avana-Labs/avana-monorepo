@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import { render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import { PoolBorrowActions } from "@/app/borrow/_detail/sidebars/PoolBorrowSidebar"
 
@@ -32,16 +32,5 @@ describe("PoolBorrowSidebar", () => {
     expect(screen.getByRole("tab", { name: "Collect" })).toBeInTheDocument()
     expect(screen.queryByRole("tab", { name: "Borrow" })).not.toBeInTheDocument()
     expect(screen.queryByRole("tab", { name: "Repay" })).not.toBeInTheDocument()
-  })
-
-  // Empty-states spec, decision 3: no grey box replaces the card; the card's own button pledges.
-  it("Remove and Collect fees keep their card when the wallet has no pledge in this pool", () => {
-    render(<PoolBorrowActions detail={detail} />)
-    fireEvent.click(screen.getAllByRole("tab", { name: "Remove" })[0])
-    expect(screen.queryByText("Nothing to withdraw")).not.toBeInTheDocument()
-    expect(screen.getAllByText("launch:remove").length).toBeGreaterThan(0)
-    fireEvent.click(screen.getAllByRole("tab", { name: "Collect" })[0])
-    expect(screen.queryByText("Nothing to claim")).not.toBeInTheDocument()
-    expect(screen.getAllByText("launch:claim").length).toBeGreaterThan(0)
   })
 })

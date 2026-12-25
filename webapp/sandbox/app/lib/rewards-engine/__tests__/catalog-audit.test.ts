@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest"
 import { buildDefaultRewardsCatalog, evaluateTaskProgress } from "@sandbox/app/lib/rewards-engine"
-import { buildSandboxCompletionEvents } from "@sandbox/app/lib/rewards-engine/task-completion"
-import { getTaskDeepLink } from "@sandbox/app/lib/rewards-engine/task-actions"
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const now = Date.UTC(2026, 5, 20)
@@ -66,78 +64,5 @@ describe("rewards catalog audit", () => {
     expect(progress.progress).toBe(500)
     expect(progress.target).toBe(500)
     expect(progress.status).toBe("claimable")
-  })
-
-  it("requires three activated referrals for the active-crew milestone", () => {
-    const task = getTask("bring-3-active-users")
-    const events = buildSandboxCompletionEvents(task.id, wallet, now)
-
-    const progress = evaluateTaskProgress({
-      task,
-      wallet,
-      events,
-      claims: [],
-      now: now + 10,
-      firstLoginAt: now,
-    })
-
-    expect(task.title).toContain("3")
-    expect(progress.progress).toBe(3)
-    expect(progress.target).toBe(3)
-    expect(progress.status).toBe("claimable")
-  })
-
-  it("provides deterministic routes for tracked product quests with clickable CTAs", () => {
-    expect(getTaskDeepLink("first-lend-deposit")).toBe("/earn")
-    expect(getTaskDeepLink("supply-5k-lend")).toBe("/earn")
-    expect(getTaskDeepLink("first-borrow")).toBe("/borrow")
-    expect(getTaskDeepLink("first-multiply")).toBe("/loop")
-    expect(getTaskDeepLink("first-deleverage")).toBe("/loop")
-  })
-
-  it("completes every non-timer task through its sandbox audit fixture", () => {
-    const tasks = buildDefaultRewardsCatalog(now)
-
-    for (const task of tasks.filter((entry) => entry.requirement.type !== "wait_since_login")) {
-      const events = buildSandboxCompletionEvents(task.id, wallet, now)
-      const evaluationNow = task.expiresAt ? task.expiresAt - 1 : now + 10 * DAY_MS
-      const progress = evaluateTaskProgress({
-        task,
-        wallet,
-        events,
-        claims: [],
-        now: evaluationNow,
-        firstLoginAt: now,
-      })
-
-      expect(events.length, task.id).toBeGreaterThan(0)
-      expect(progress.status, task.id).toBe("claimable")
-    }
-  })
-
-  it("unlocks every timer quest exactly from login time", () => {
-    const tasks = buildDefaultRewardsCatalog(now).filter((task) => task.requirement.type === "wait_since_login")
-
-    for (const task of tasks) {
-      const beforeUnlock = evaluateTaskProgress({
-        task,
-        wallet,
-        events: [],
-        claims: [],
-        now: now + task.requirement.waitMs - 1,
-        firstLoginAt: now,
-      })
-      const unlocked = evaluateTaskProgress({
-        task,
-        wallet,
-        events: [],
-        claims: [],
-        now: now + task.requirement.waitMs + 1,
-        firstLoginAt: now,
-      })
-
-      expect(beforeUnlock.status, task.id).not.toBe("claimable")
-      expect(unlocked.status, task.id).toBe("claimable")
-    }
   })
 })

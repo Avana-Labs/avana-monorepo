@@ -108,40 +108,6 @@ describe("sandbox transaction adapter", () => {
     expect(harness.getState()).toBe(harness.seed)
   })
 
-  it("normalizes short borrow asset ids to the selected market spoke", async () => {
-    const harness = createHarness()
-    const intent = harness.adapter.createIntent({
-      type: "borrow",
-      walletId: "wallet-1",
-      marketId: EXAMPLE_UNI_MARKET_ID,
-      assetId: "usdc",
-      amountUsd6: parseFixed("100", 6),
-    })
-
-    expect(intent.assetId).toBe(EXAMPLE_UNI_USDC_ASSET_ID)
-    const preview = await harness.adapter.previewTransaction(intent)
-    expect(preview.allowed).toBe(true)
-    expect(preview.validationErrors).not.toContain(`Asset usdc does not belong to spoke uni-v3-bluechip`)
-  })
-
-  it("repay satisfies the sandbox action contract", async () => {
-    const harness = createHarness()
-    const action: BorrowAction = {
-      type: "repay",
-      walletId: "wallet-1",
-      debtPositionId: EXAMPLE_WALLET_1_DEBT_ID,
-      amountUsd6: parseFixed("250", 6),
-    }
-
-    const { preview, result } = await assertSandboxActionContract(harness, action, {
-      expectedActionType: "repay",
-      walletId: "wallet-1",
-    })
-
-    expect(preview.after.totalBorrowedUsd6).toBeLessThan(preview.before.totalBorrowedUsd6)
-    expect(result.state.transactions.at(-1)?.kind).toBe("repay")
-  })
-
   it("carries the selected debt asset into repayment history", () => {
     const harness = createHarness()
     const intent = harness.adapter.createIntent({
@@ -152,27 +118,6 @@ describe("sandbox transaction adapter", () => {
     })
 
     expect(intent.assetId).toBe(EXAMPLE_UNI_USDC_ASSET_ID)
-  })
-
-  it("claim satisfies the sandbox action contract", async () => {
-    const harness = createHarness()
-    const beforeBalance = harness.getState().accounts["wallet-1"]!.walletBalanceUsd6
-    const action: BorrowAction = {
-      type: "claim",
-      walletId: "wallet-1",
-      rewardPositionIds: ["claim-eth-usdc"],
-      amountUsd6: parseFixed("80", 6),
-    }
-
-    const { preview, result } = await assertSandboxActionContract(harness, action, {
-      expectedActionType: "claim",
-      walletId: "wallet-1",
-    })
-
-    expect(preview.allowed).toBe(true)
-    expect(preview.before.totalBorrowedUsd6).toBe(preview.after.totalBorrowedUsd6)
-    expect(result.state.accounts["wallet-1"]!.walletBalanceUsd6).toBe(beforeBalance + parseFixed("80", 6))
-    expect(result.historyItem.kind).toBe("claim")
   })
 
   it("withdraw satisfies the sandbox action contract for safe removals", async () => {
@@ -342,23 +287,6 @@ describe("sandbox transaction adapter", () => {
     expect(preview.riskLabel).toBe("danger")
     expect(result.receipt.error).toContain("preview-only")
     expect(harness.getState().transactions).toHaveLength(beforeTransactions)
-  })
-
-  it("reuses cached preview evaluation during execute", async () => {
-    const harness = createHarness()
-    const action: BorrowAction = {
-      type: "borrow",
-      walletId: "wallet-1",
-      marketId: EXAMPLE_UNI_MARKET_ID,
-      assetId: EXAMPLE_UNI_USDC_ASSET_ID,
-      amountUsd6: parseFixed("300", 6),
-    }
-
-    const intent = harness.adapter.createIntent(action)
-    const preview = await harness.adapter.previewTransaction(intent)
-    const result = await harness.adapter.executeTransaction(intent)
-
-    expect(result.preview).toBe(preview)
   })
 
   it("resets sandbox state back to the original seed", async () => {

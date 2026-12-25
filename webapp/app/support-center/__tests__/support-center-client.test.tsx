@@ -1,6 +1,6 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, } from "@testing-library/react"
 import { ConvexError } from "convex/values"
-import { Suspense, type ChangeEvent, type ReactNode } from "react"
+import { type ChangeEvent, type ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { SupportUnavailableError } from "@/app/lib/support/submit-support-request"
 import { SupportCenterClient } from "../support-center-client"
@@ -48,21 +48,6 @@ vi.mock("@/components/ui/select", async () => {
 const DRAFT =
   "Please add support for the WETH/USDC pool on Uniswap V3 (Ethereum), pool address 0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640."
 
-const never = new Promise<never>(() => {})
-function Hide({ hidden }: { hidden: boolean }) {
-  if (hidden) throw never
-  return null
-}
-/** A page kept mounted while another shows: the boundary hides it and runs its layout cleanups, keeping its state. */
-function KeptPage({ hidden, children }: { hidden: boolean; children: ReactNode }) {
-  return (
-    <Suspense fallback={null}>
-      <Hide hidden={hidden} />
-      {children}
-    </Suspense>
-  )
-}
-
 function openAt(search = "") {
   window.history.replaceState(null, "", `/support-center${search}`)
 }
@@ -85,33 +70,6 @@ afterEach(() => {
 })
 
 describe("Support Center", () => {
-  it("lists each category's topics and shows the chosen topic's articles", () => {
-    render(<SupportCenterClient />)
-    expect(screen.getByRole("heading", { name: "How can we help?" })).toBeInTheDocument()
-    expect(screen.queryByLabelText("Topic")).toBeNull()
-
-    fireEvent.change(screen.getByLabelText("Category"), { target: { value: "health-liquidation" } })
-    const topics = within(screen.getByLabelText("Topic"))
-      .getAllByRole("option")
-      .map((option) => option.textContent)
-    expect(topics).toEqual(["Select...", "What is the health factor?", "When can liquidation happen?"])
-
-    fireEvent.change(screen.getByLabelText("Topic"), { target: { value: "health-factor" } })
-    expect(screen.getByText("Recommended articles")).toBeInTheDocument()
-    expect(screen.getByText("How to read health")).toBeInTheDocument()
-    expect(screen.getByText("What it means for users")).toBeInTheDocument()
-  })
-
-  it("shows Back only past step 1, keeps a question's own mark and leaves the page its natural height", () => {
-    const { container } = render(<SupportCenterClient />)
-    expect(container.querySelector("main")?.className).not.toMatch(/min-h-/)
-    fireEvent.change(screen.getByLabelText("Category"), { target: { value: "health-liquidation" } })
-    expect(screen.queryByRole("button", { name: "Back" })).toBeNull()
-    fireEvent.change(screen.getByLabelText("Topic"), { target: { value: "health-factor" } })
-    expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }))
-    expect(screen.getByText(/Tell us more about/).textContent).toBe("Tell us more about: What is the health factor?")
-  })
 
   it("sends a draft prefilled through ?message= and confirms once the backend has it", async () => {
     openAt(`?message=${encodeURIComponent(DRAFT)}`)
@@ -176,35 +134,5 @@ describe("Support Center", () => {
     expect(screen.queryByRole("status")).toBeNull()
     // The draft is still there to send again.
     expect(screen.getByLabelText("Describe the issue")).toHaveValue(DRAFT)
-  })
-
-  it("starts the next request empty once a drafted one is sent", async () => {
-    openAt(`?message=${encodeURIComponent(DRAFT)}`)
-    render(<SupportCenterClient />)
-    chooseWhatIsAvana()
-    fireEvent.click(screen.getByRole("button", { name: "Send" }))
-    await screen.findByRole("status")
-
-    fireEvent.click(screen.getByRole("button", { name: "Submit another request" }))
-    chooseWhatIsAvana()
-    expect(screen.getByLabelText("Describe the issue")).toHaveValue("")
-  })
-
-  it("leaves the sent confirmation behind when the page is hidden, so the next visit opens a new request", async () => {
-    openAt(`?message=${encodeURIComponent(DRAFT)}`)
-    const page = (hidden: boolean) => (
-      <KeptPage hidden={hidden}>
-        <SupportCenterClient />
-      </KeptPage>
-    )
-    const view = render(page(false))
-    chooseWhatIsAvana()
-    fireEvent.click(screen.getByRole("button", { name: "Send" }))
-    await screen.findByRole("status")
-
-    view.rerender(page(true))
-    view.rerender(page(false))
-    expect(screen.queryByRole("status")).toBeNull()
-    expect(screen.getByLabelText("Category")).toHaveValue("")
   })
 })

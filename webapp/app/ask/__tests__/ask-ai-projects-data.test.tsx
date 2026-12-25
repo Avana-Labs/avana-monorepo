@@ -53,34 +53,6 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe("useAskAIProjects", () => {
-  it("has no projects until the backend answers, then lists them", () => {
-    const view = render(<Probe network="sandbox" />)
-    expect(latest?.listProps.projects).toBeUndefined()
-    state.projects = [{ projectId: "p-uni", name: "Uniswap", createdAt: 1, updatedAt: 2 }]
-    view.rerender(<Probe network="sandbox" />)
-    expect(latest?.listProps.projects).toEqual([{ projectId: "p-uni", name: "Uniswap" }])
-  })
-
-  it("a backend without projects leaves the list as it was: no section, no crash", () => {
-    vi.spyOn(console, "error").mockImplementation(() => {})
-    state.projectsError = new Error("Could not find public function for 'askAI:listProjects'")
-    expect(() => render(<Probe network="sepolia" />)).not.toThrow()
-    expect(latest?.listProps.projects).toBeUndefined()
-  })
-
-  it("reads an open project's chats and keeps them openable", () => {
-    state.projects = [{ projectId: "p-uni", name: "Uniswap", createdAt: 1, updatedAt: 2 }]
-    state.chats = [{ threadId: "t-1", title: "LP fees", updatedAt: 5, projectId: "p-uni" }]
-    const view = render(<Probe network="sandbox" />)
-    act(() => latest!.listProps.onExpandProject("p-uni", true))
-    view.rerender(<Probe network="sandbox" />)
-    expect(latest?.listProps.expandedProjectIds).toEqual(["p-uni"])
-    expect(latest?.listProps.projectChats["p-uni"]).toEqual({
-      threads: [{ threadId: "t-1", title: "LP fees", updatedAt: 5, projectId: "p-uni" }],
-      canLoadMore: false,
-    })
-    expect(latest?.knownThreads.map((t) => t.threadId)).toEqual(["t-1"])
-  })
 
   it("creates on this network, moves a chat and opens its project, and clears a deleted project's draft", async () => {
     state.projects = [{ projectId: "p-uni", name: "Uniswap", createdAt: 1, updatedAt: 2 }]

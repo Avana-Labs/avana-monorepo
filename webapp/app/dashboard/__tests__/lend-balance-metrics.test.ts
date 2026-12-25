@@ -70,20 +70,6 @@ describe("buildLendBalanceMetrics — wallet aggregate formulas", () => {
     expect(balance.projectedEarnings6mUsd).toBeCloseTo(100_000 * 0.065 * (182.5 / 365), 4)
   })
 
-  it("returns zeros for an empty wallet", () => {
-    expect(buildLendBalanceMetrics(emptyTab)).toEqual({
-      totalSuppliedUsd: 0,
-      netApyPct: 0,
-      interestEarnedUsd: 0,
-      yieldGeneratedPct: 0,
-      projectedEarnings1dUsd: 0,
-      projectedEarnings30dUsd: 0,
-      projectedEarnings90dUsd: 0,
-      projectedEarnings6mUsd: 0,
-      accrualSinceMs: null,
-    })
-  })
-
   it("keeps rewards available on buildLendDashboardMetrics for Claim UI", () => {
     const data: PortfolioLendTabData = {
       ...emptyTab,

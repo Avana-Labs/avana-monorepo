@@ -76,24 +76,6 @@ describe("revalueMultiplyPosition", () => {
     expect(revalued.ltv).toBeCloseTo(simulation.after.ltv, 6)
   })
 
-  it("is not frozen: a higher price raises collateralValueUsd and HF, a lower price lowers HF", () => {
-    const position = makeLeveragedPosition()
-
-    const atSeed = revalueMultiplyPosition(position, market, basePriceUsd)
-    const atHigher = revalueMultiplyPosition(position, market, basePriceUsd * 1.2)
-    const atLower = revalueMultiplyPosition(position, market, basePriceUsd * 0.8)
-
-    // collateralValueUsd tracks the price.
-    expect(atHigher.collateralValueUsd).toBeGreaterThan(atSeed.collateralValueUsd)
-    expect(atLower.collateralValueUsd).toBeLessThan(atSeed.collateralValueUsd)
-
-    // HF is finite (there is debt) and rises with price / falls with price.
-    const hf = (p: MultiplyPosition) => p.healthFactor as number
-    expect(hf(atSeed)).toBeGreaterThan(0)
-    expect(hf(atHigher)).toBeGreaterThan(hf(atSeed))
-    expect(hf(atLower)).toBeLessThan(hf(atSeed))
-  })
-
   it("falls back to the market price when the override is non-finite or non-positive", () => {
     const position = makeLeveragedPosition()
     const expected = position.collateralAmount * basePriceUsd

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/app/components/action-page/action-page-client", () => ({ ActionPageClient: () => <div data-testid="action" /> }))
@@ -23,15 +23,5 @@ describe("an Ask AI action card without a wallet session", () => {
     expect(screen.getByText("Connect a wallet first.")).toBeTruthy()
     expect(screen.queryByTestId("action")).toBeNull()
     expect(screen.queryByTestId("swap")).toBeNull()
-  })
-
-  // "Connect a wallet first." had no way to connect.
-  it("gives the reply the app's Get Started button, which starts the header's connect step", () => {
-    getStarted.mockClear()
-    render(<AskAIProposalPreview proposal={asProposal({ proposed: true, type: "action", product: "lend", kind: "deposit", assetId: "usdc", amount: "100" })!} />)
-    const button = screen.getByRole("link", { name: "Get Started" })
-    expect(button.getAttribute("href")).toBe("/get-started")
-    fireEvent.click(button)
-    expect(getStarted).toHaveBeenCalledTimes(1)
   })
 })

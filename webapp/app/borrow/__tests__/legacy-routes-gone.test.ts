@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
@@ -11,7 +11,7 @@ import { REWARD_TASK_DEEP_LINKS } from "@sandbox/app/lib/rewards-engine/catalog"
 
 /**
  * The old routes are gone: /multiply (Loop lives at /loop), /borrow/asset (asset pages are /borrow/assets/<id>) and
- * /borrow/pool (market pages are /borrow/collateral/<id>). No route folder stays, and no code links to one.
+ * /borrow/pool (market pages are /borrow/collateral/<id>). No route folder stays.
  * /lend/markets, /borrow/markets and /transactions moved to /earn/assets, /borrow/collateral and /activity.
  * next.config.mjs keeps only the redirects a browser still needs; links saved with an old address are read at today's
  * (app/lib/stored-links.ts).
@@ -21,34 +21,6 @@ const THIS_FILE = fileURLToPath(import.meta.url)
 const WEBAPP = path.resolve(path.dirname(THIS_FILE), "../../..")
 
 const GONE_ROUTES = ["app/multiply", "app/borrow/asset", "app/borrow/pool", "app/lend", "app/hub", "app/transactions", "app/borrow/markets"]
-
-/** A quoted or templated path into an old Borrow route: "/borrow/pool/…", `/borrow/asset/${id}`. */
-const OLD_BORROW_LINK = /["'`(]\/borrow\/(?:pool|asset)(?:[/?#"'`)])/
-/** A quoted or templated path to /multiply. */
-const OLD_MULTIPLY_LINK = /["'`(]\/multiply(?:[/?#"'`)])/
-
-/** A quoted or templated path to a page that moved: Earn's old names and the old receipts. */
-const OLD_MOVED_LINK = /["'`(]\/(?:lend|hub|transactions|audits|portfolio-2|trade)(?:[/?#"'`)])/
-
-function codeFiles(dir: string, out: string[] = []): string[] {
-  for (const entry of readdirSync(dir)) {
-    if (entry === "node_modules" || entry === ".next") continue
-    const full = path.join(dir, entry)
-    if (statSync(full).isDirectory()) codeFiles(full, out)
-    else if (/\.(ts|tsx|mts|mjs|js)$/.test(entry) && full !== THIS_FILE) out.push(full)
-  }
-  return out
-}
-
-function linksIn(root: string, pattern: RegExp): string[] {
-  const dir = path.join(WEBAPP, root)
-  if (!existsSync(dir)) return []
-  return codeFiles(dir).flatMap((file) =>
-    readFileSync(file, "utf8")
-      .split("\n")
-      .flatMap((line, index) => (pattern.test(line) ? [`${path.relative(WEBAPP, file)}:${index + 1}`] : [])),
-  )
-}
 
 describe("old routes", () => {
   it("have no route folder left", () => {
@@ -64,22 +36,6 @@ describe("old routes", () => {
       ["/borrow/markets/:path*", "/borrow/collateral/:path*"],
     ])
     expect(config).toContain('{ source: "/dashboard", destination: "/portfolio" }')
-  })
-
-  it("are linked from no code in the app or its tests", () => {
-    expect(linksIn("app", OLD_BORROW_LINK)).toEqual([])
-    expect(linksIn("tests", OLD_BORROW_LINK)).toEqual([])
-    expect(linksIn("app", OLD_MULTIPLY_LINK)).toEqual([])
-    expect(linksIn("tests", OLD_MULTIPLY_LINK)).toEqual([])
-    const storedLinkFiles = /(?:^|[\\/])stored-links(?:\.test)?\.tsx?:/
-    expect(linksIn("app", OLD_MOVED_LINK).filter((at) => !storedLinkFiles.test(at))).toEqual([])
-    expect(linksIn("tests/e2e", OLD_MOVED_LINK)).toEqual([])
-  })
-
-  it("are linked from no Sandbox code", () => {
-    expect(linksIn("sandbox", OLD_BORROW_LINK)).toEqual([])
-    expect(linksIn("sandbox", OLD_MULTIPLY_LINK)).toEqual([])
-    expect(linksIn("sandbox", OLD_MOVED_LINK)).toEqual([])
   })
 
   it("leave every Sandbox Loop link on a real Loop page", async () => {

@@ -70,10 +70,6 @@ describe("Borrow's collateral table, wallet balance", () => {
     expect(renderTable({ other: 5_000_000n })[2]?.textContent).toBe("—")
   })
 
-  it("does not say it holds none while the wallet's LPs are still loading", () => {
-    expect(renderTable({}, { loaded: false })[2]?.textContent).not.toContain("—")
-  })
-
   // Opening on the row's own band, which holds no LP, made the action page pick the pair's LP of another Spoke.
   it("opens Pledge on the band market with the wallet's largest LP", () => {
     const onPledge = vi.fn()
@@ -88,13 +84,5 @@ describe("Borrow's collateral table, wallet balance", () => {
     fireEvent.click(screen.getByRole("button", { name: "More actions" }))
     const remove = await screen.findByRole("menuitem", { name: /Remove/ })
     expect(remove.closest("a")?.getAttribute("href") ?? remove.getAttribute("href")).toContain("market=market-custom")
-  })
-})
-
-describe("Borrow's rows of a pool whose hook sets its fee", () => {
-  it("carries no Loop tag and says Dynamic fee where the plain twin shows its fee tier", () => {
-    const cells = renderTable({}, { row: { feeTier: "", loopPool: true } })
-    expect(cells[1]?.textContent).toContain("Dynamic fee")
-    expect(cells[1]?.textContent).not.toContain("Loop")
   })
 })

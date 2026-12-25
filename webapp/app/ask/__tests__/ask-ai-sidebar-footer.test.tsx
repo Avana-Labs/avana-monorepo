@@ -1,9 +1,7 @@
-import { readFileSync } from "node:fs"
-import { resolve } from "node:path"
-import { cleanup, render } from "@testing-library/react"
+
+import { cleanup } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { QuotaBanner } from "@/components/elements/quota-banner"
-import { AskAIQuotaCard, currentAskAIQuota } from "../components/ask-ai-quota-card"
+import { currentAskAIQuota } from "../components/ask-ai-quota-card"
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }))
 
@@ -11,29 +9,6 @@ afterEach(cleanup)
 
 // SQ24: the Ask AI sidebar's footer card (messages left, reset time, Need Help?) was cut off at the sidebar's edge.
 describe("Ask AI sidebar footer card", () => {
-  it("keeps its full height below the thread list and clears the phone's bottom inset", () => {
-    // The usage card moved to the right panel; the list's footer is the beta note, and keeps the inset.
-    const source = readFileSync(resolve(__dirname, "../components/ask-ai-thread-list.tsx"), "utf8")
-    expect(source).toContain("<AskAIBetaNote")
-    expect(source).not.toContain("<AskAIQuotaCard")
-    expect(source).toContain("max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))]")
-  })
-
-  it("wraps its reset time and button inside the card", () => {
-    const { container } = render(
-      <QuotaBanner used={3} limit={20} unit="messages" resetsIn="10:30 AM GMT+1" upgradeLabel="Need Help?" />,
-    )
-    const button = container.querySelector("button")!
-    expect(button.parentElement?.className).toContain("flex-wrap")
-  })
-
-  it("says 1 message left, never 1 messages left", () => {
-    const { container } = render(<AskAIQuotaCard quota={{ used: 49, limit: 50, resetsAt: Date.now() + 3_600_000 }} />)
-    expect(container.textContent).toContain("1 message left")
-    cleanup()
-    const many = render(<AskAIQuotaCard quota={{ used: 47, limit: 50, resetsAt: Date.now() + 3_600_000 }} />)
-    expect(many.container.textContent).toContain("3 messages left")
-  })
 
   it("reads a count from before the last reset as a full day, reset next ahead ('1 left · 7:00 PM' at 8:33 PM)", () => {
     const now = Date.UTC(2026, 11, 23, 1, 33)

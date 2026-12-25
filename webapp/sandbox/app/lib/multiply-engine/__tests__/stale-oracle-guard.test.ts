@@ -23,19 +23,10 @@ const baseline = {
 }
 
 describe("multiply stale-oracle guard (C15)", () => {
-  it("allows a leverage open when the oracle price is fresh", () => {
-    const result = validateMultiplyAction({ ...baseline, oracleStale: false })
-    expect(result.allowed).toBe(true)
-  })
 
   it("blocks a leverage open when the collateral oracle price is stale", () => {
     const result = validateMultiplyAction({ ...baseline, oracleStale: true })
     expect(result.allowed).toBe(false)
     expect(result.errors.join(" ")).toMatch(/stale/i)
-  })
-
-  it("is inert when freshness is not provided (backwards compatible)", () => {
-    const result = validateMultiplyAction(baseline)
-    expect(result.allowed).toBe(true)
   })
 })

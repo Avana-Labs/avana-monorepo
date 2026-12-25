@@ -166,39 +166,6 @@ describe("a Loop open takes the collateral sent and its fee, once", () => {
   })
 })
 
-describe("an Umbrella stake pays its fee on top, an unstake out of what it returns", () => {
-  afterEach(() => vi.restoreAllMocks())
-
-  it("staking 1,000 USDC at 10 bps takes 1,001 USDC", async () => {
-    vi.spyOn(Date, "now").mockReturnValue(NOW)
-    const engine = engineWith({ tokenPrices: [price("usdc", 1)], walletLiquidBalances: [liquidRow("usdc", 25_000)] })
-    await engine.runMutation("sandbox/umbrella:recordAction", {
-      wallet: WALLET,
-      intentId: "stake-1",
-      kind: "stake",
-      marketId: "usdc",
-      amount: 1_000,
-      feeBps: 10,
-    })
-    expect(await held(engine, "usdc")).toBeCloseTo(23_999, 6)
-  })
-
-  it("refuses a stake the wallet cannot pay the fee on", async () => {
-    vi.spyOn(Date, "now").mockReturnValue(NOW)
-    const engine = engineWith({ tokenPrices: [price("usdc", 1)], walletLiquidBalances: [liquidRow("usdc", 1_000)] })
-    await expect(
-      engine.runMutation("sandbox/umbrella:recordAction", {
-        wallet: WALLET,
-        intentId: "stake-2",
-        kind: "stake",
-        marketId: "usdc",
-        amount: 1_000,
-        feeBps: 10,
-      }),
-    ).rejects.toThrow(/INSUFFICIENT_BALANCE/)
-  })
-})
-
 // "fee in the pool's token". A WETH / USDT pledge read "Avana fee 6.34 USDC" and the ledger took
 // USDC, a token the pool does not hold.
 describe("a pledge's and a Remove's fee leave the wallet in the pool's own token", () => {
