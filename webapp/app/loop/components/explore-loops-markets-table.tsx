@@ -641,7 +641,8 @@ function LoopDepositCell({
   const session = useLoopSessionContextOptional()
   const loading = session != null && !session.positionsLoaded
   const held = (session?.positions ?? []).filter((position) => poolSlug && position.marketSlug === poolSlug)
-  const usd = held.reduce((sum, position) => sum + position.collateralValueUsd, 0)
+  // What the user has in the loop: collateral less what it owes, the equity Portfolio and Activity show.
+  const usd = held.reduce((sum, position) => sum + Math.max(0, position.collateralValueUsd - position.debtValueUsd), 0)
   const unpledged = held.length > 0 && held.every((position) => position.unpledged)
   if (phone) {
     const ticker = formatTokenDisplaySymbol(debtSymbol)
