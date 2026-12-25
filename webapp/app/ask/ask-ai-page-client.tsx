@@ -906,15 +906,36 @@ export function hasMarkdownTable(text: string): boolean {
   return /^\s*\|?[^\n|]*\|[^\n]*\n\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/m.test(text)
 }
 
+/** The reply without the tables it wrote: used where the app shows its own table for the same rows. */
+export function withoutMarkdownTables(text: string): string {
+  const lines = text.split("\n")
+  const kept: string[] = []
+  for (let index = 0; index < lines.length; index++) {
+    if (hasMarkdownTable(lines.slice(index, index + 2).join("\n"))) {
+      index += 1
+      while (index + 1 < lines.length && lines[index + 1]!.includes("|")) index += 1
+      continue
+    }
+    kept.push(lines[index]!)
+  }
+  return kept.join("\n").replace(/\n{3,}/g, "\n\n").trim()
+}
+
 export function persistedAssistantParts(
   messageId: string,
-  text: string,
+  written: string,
   rich?: PersistedRichParts,
   question?: string,
   streamedParts?: unknown,
   hideAmounts = false,
 ) {
   const steps = toolStepsFromParts(streamedParts)
+  // Asked what they hold, the app's own holdings table shows, one row a holding, and never a second one in the reply.
+  const listsHoldings =
+    hasMarkdownTable(written) &&
+    portfolioCardFor(question).show &&
+    (rich?.financialResults ?? []).some((entry) => entry.kind === "portfolio" && buildFinancialCard("portfolio", entry.payload, question, { hideAmounts })?.rows?.length)
+  const text = (listsHoldings && withoutMarkdownTables(written)) || written
   const parts: ThreadAssistantMessagePart[] = [
     ...(steps.length ? [{ type: "data" as const, name: "tool-activity", data: steps }] : []),
     { type: "text", text },
