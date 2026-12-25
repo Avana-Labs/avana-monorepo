@@ -184,17 +184,6 @@ const rateNotice = v.object({
   at: v.number(),
 });
 
-/** One batch of a rate-change notification (scheduled by `scanRates`). */
-export const notifyRateBatch = internalMutation({
-  args: { wallets: v.array(v.string()), notice: rateNotice },
-  handler: async (ctx, { wallets, notice }): Promise<{ notified: number }> => {
-    let notified = 0;
-    for (const wallet of wallets.slice(0, RATE_NOTIFY_BATCH)) {
-      if (await notify(ctx, { wallet, kind: "rate-change", ...notice })) notified++;
-    }
-    return { notified };
-  },
-});
 
 /** A RAY rate as a percentage. */
 export function ratePctOf(ray: string): number | null {
