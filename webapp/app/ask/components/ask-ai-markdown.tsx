@@ -48,7 +48,7 @@ const elements = (node: HastNode | undefined, tagName: string): HastNode[] =>
 
 /** A link to one of the app's own market pages ("/loop/sepolia/uniswap-v4-loop-stable/usdc-usdt?borrow=gho"), at today's address; any other relative link is none. */
 export function appMarketLink(href: unknown): string | undefined {
-  if (typeof href !== "string" || !/^\/(?:earn|borrow|loop)\/[A-Za-z0-9.\-/]+(?:\?borrow=[A-Za-z0-9.\-]+)?$/.test(href) || href.includes("..")) return undefined
+  if (typeof href !== "string" || !/^\/(?:earn|borrow|loop)\/[A-Za-z0-9.\-/]+(?:\?borrow=[A-Za-z0-9.-]+)?$/.test(href) || href.includes("..")) return undefined
   return currentHref(href)
 }
 
