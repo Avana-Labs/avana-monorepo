@@ -754,7 +754,7 @@ export function Composer({
     if (submittingRef.current) return
     const spoken = voice.recording
     submittingRef.current = true
-    const typed = (spoken ? await voice.stop() : value).trim()
+    const typed = (spoken ? await voice.stop({ now: true }) : value).trim()
     const prompt = quotes.length ? formatAskAIQuotes(quotes, typed).trim() : typed
     // An uploaded image may go without words.
     if ((!prompt && !hasReadyImage) || disabled || running || imagesBlock || isOverAskAILimit(prompt)) {

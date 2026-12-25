@@ -179,8 +179,11 @@ export type VoiceInput = {
   wave: number[]
   /** `quiet`: opened by the app to hear a yes or no, so silence is not an error. */
   start: (options?: { quiet?: boolean }) => Promise<void>
-  /** Stops and keeps the words; resolves with the input's text once the last words are in. */
-  stop: () => Promise<string>
+  /**
+   * Stops and keeps the words; resolves with the input's text once the last words are in. `now`: the person pressed
+   * Stop or Send, so the words already on screen are kept at once, without waiting for the server's transcript.
+   */
+  stop: (options?: { now?: boolean }) => Promise<string>
   /** Stops listening and leaves the input alone: the user started typing, and typing wins over dictation. */
   takeOver: () => void
 }
@@ -208,7 +211,7 @@ export function useVoiceInput({
   valueRef.current = value
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
-  const session = useRef<{ stop: () => Promise<string>; takeOver: () => void } | null>(null)
+  const session = useRef<{ stop: (now?: boolean) => Promise<string>; takeOver: () => void } | null>(null)
   // The browser is asking for the mic: a second tap must not open another one.
   const opening = useRef(false)
   const mounted = useRef(true)
@@ -234,7 +237,7 @@ export function useVoiceInput({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return
       event.preventDefault()
-      void session.current?.stop()
+      void session.current?.stop(true)
     }
     window.addEventListener("keydown", onKeyDown, true)
     return () => window.removeEventListener("keydown", onKeyDown, true)
@@ -362,13 +365,25 @@ export function useVoiceInput({
       },
     }
     session.current = {
-      stop: () => {
+      stop: (now = false) => {
         if (!over) {
           over = "kept"
-          setFinishing(true)
           clearTimeout(answerTimer)
           clearTimeout(reopenTimer)
-          stopListening()
+          // Pressed by the person while the browser shows their words: those words go at once. Waiting up to
+          // POLISH_TIMEOUT_MS for the server's version held Send and Stop on a spinner. With no browser words
+          // (the server writes everything), the last part is only on the tape, so that path still waits.
+          if (now && recognition && spoken) {
+            const engine = recognition
+            recognition = null
+            engine.onend = null
+            ;(engine.abort ?? engine.stop).call(engine)
+            tape?.drop()
+            finish(spoken)
+          } else {
+            setFinishing(true)
+            stopListening()
+          }
         }
         return ended
       },
@@ -484,7 +499,10 @@ export function useVoiceInput({
     open()
   }, [])
 
-  const stop = useCallback(() => session.current?.stop() ?? Promise.resolve(valueRef.current), [])
+  const stop = useCallback(
+    (options?: { now?: boolean }) => session.current?.stop(options?.now) ?? Promise.resolve(valueRef.current),
+    [],
+  )
   const takeOver = useCallback(() => session.current?.takeOver(), [])
   return { supported, recording, finishing, error, wave, start, stop, takeOver }
 }
@@ -567,7 +585,7 @@ export function AskAIVoiceBar({ voice }: { voice: VoiceInput }) {
         title={t("Stop listening")}
         aria-pressed
         data-testid="ask-ai-voice-stop"
-        onClick={() => void voice.stop()}
+        onClick={() => void voice.stop({ now: true })}
         className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground transition hover:bg-muted-foreground/20"
       >
         {voice.finishing ? <LoaderCircle aria-hidden className="size-4 animate-spin" /> : <Square className="size-3 fill-current" />}

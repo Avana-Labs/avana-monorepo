@@ -24,7 +24,7 @@ function Harness({ initial = "", onSend = vi.fn() }: { initial?: string; onSend?
       {voice.recording ? (
         <>
           <AskAIVoiceBar voice={voice} />
-          <button data-testid="send" onClick={async () => onSend(await voice.stop())} />
+          <button data-testid="send" onClick={async () => onSend(await voice.stop({ now: true }))} />
         </>
       ) : (
         <AskAIVoiceButton voice={voice} />
@@ -186,11 +186,24 @@ describe("Ask AI voice", () => {
       await act(async () => fireEvent.click(screen.getByTestId("send")))
     }
 
-    it("replaces the browser's misheard words", async () => {
-      backend.action.mockResolvedValue({ text: "Does Aave have the best rate?" })
+    it("Send goes at once with the words on screen, never waiting for the server's version", async () => {
+      backend.action.mockReturnValue(new Promise(() => {}))
       const onSend = vi.fn()
       await say("does a a v e have the best rate", onSend)
-      await vi.waitFor(() => expect(onSend).toHaveBeenCalledWith("Does Aave have the best rate?"))
+      // Within a second; the server's version never comes here, and the old wait held Send for 6 s.
+      // The browser's words, with Avana's own names put right ("a a v e" is Aave).
+      await vi.waitFor(() => expect(onSend).toHaveBeenCalledWith("does Aave have the best rate"), { timeout: 1_000 })
+      expect(backend.action).not.toHaveBeenCalled()
+    })
+
+    it("Stop keeps the words on screen at once, with no spinner", async () => {
+      backend.action.mockReturnValue(new Promise(() => {}))
+      render(<Harness onSend={vi.fn()} />)
+      await act(async () => fireEvent.click(screen.getByTestId("ask-ai-mic")))
+      act(() => FakeRecognition.last.onresult?.({ results: [result("supply 5 ETH", false)] }))
+      await act(async () => fireEvent.click(screen.getByTestId("ask-ai-voice-stop")))
+      expect(screen.queryByTestId("ask-ai-voice-wave")).toBeNull()
+      expect((screen.getByTestId("input") as HTMLTextAreaElement).value).toBe("supply 5 ETH")
     })
 
     it("keeps recording when the browser's speech service fails, and writes the recording", async () => {
@@ -214,12 +227,6 @@ describe("Ask AI voice", () => {
       await vi.waitFor(() => expect(onSend).toHaveBeenCalledWith("supply 5 ETH"))
     })
 
-    it("writes the message even when the browser caught almost none of it", async () => {
-      backend.action.mockResolvedValue({ text: "Pledge my USDC/USDT LP and borrow 10 USDC against it, please." })
-      const onSend = vi.fn()
-      await say("pledge", onSend)
-      await vi.waitFor(() => expect(onSend).toHaveBeenCalledWith("Pledge my USDC/USDT LP and borrow 10 USDC against it, please."))
-    })
   })
 
   it("labels the button when the mic is denied", async () => {
