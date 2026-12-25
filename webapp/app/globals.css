@@ -1024,10 +1024,10 @@ html[data-network-notice-closed~="base-sepolia"] [data-network-notice-mode="base
  * and title fly into the detail hero, so a navigation reads as one continuous surface.
  */
 :root {
-  --page-exit-duration: 140ms;
-  --page-enter-duration: 260ms;
-  --page-rise: 14px;
-  --morph-duration: 420ms;
+  --page-exit-duration: 90ms;
+  --page-enter-duration: 130ms;
+  --page-rise: 8px;
+  --morph-duration: 150ms;
   --morph-ease: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
@@ -1078,7 +1078,7 @@ html[data-network-notice-closed~="base-sepolia"] [data-network-notice-mode="base
 
 ::view-transition-new(.nav-forward) {
   animation:
-    var(--page-enter-duration) var(--morph-ease) 60ms both page-fade,
+    var(--page-enter-duration) var(--morph-ease) both page-fade,
     var(--morph-duration) var(--morph-ease) both page-rise;
 }
 
@@ -1121,16 +1121,15 @@ html[data-network-notice-closed~="base-sepolia"] [data-network-notice-mode="base
 ::view-transition-group(.morph-figure) {
   animation-duration: var(--morph-duration);
   animation-timing-function: var(--morph-ease);
-  animation-delay: 40ms;
   z-index: 50;
 }
 
 ::view-transition-old(.morph-figure) {
-  animation: calc(var(--morph-duration) * 0.4) ease-out 40ms both page-fade reverse;
+  animation: calc(var(--morph-duration) * 0.4) ease-out both page-fade reverse;
 }
 
 ::view-transition-new(.morph-figure) {
-  animation: var(--morph-duration) var(--morph-ease) 40ms both page-fade;
+  animation: var(--morph-duration) var(--morph-ease) both page-fade;
   height: 100%;
   object-fit: none;
   object-position: left center;
@@ -1148,7 +1147,7 @@ html[data-network-notice-closed~="base-sepolia"] [data-network-notice-mode="base
 
 /* Header tab indicator glides between tabs. */
 ::view-transition-group(.nav-indicator) {
-  animation-duration: 260ms;
+  animation-duration: 150ms;
   animation-timing-function: var(--morph-ease);
   z-index: 60;
 }

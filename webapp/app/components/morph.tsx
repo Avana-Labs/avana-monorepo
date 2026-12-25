@@ -207,8 +207,8 @@ function releaseHandoff(key: string) {
   notify()
 }
 
-/** Slightly longer than the arrival morph (`--morph-duration`, 420ms), so it never cuts the flight short. */
-const MORPH_HANDOFF_MS = 480
+/** Slightly longer than the arrival morph (`--morph-duration`, 150ms), so it never cuts the flight short. */
+const MORPH_HANDOFF_MS = 200
 
 export function MorphHandoff({ children }: { children: ReactNode }) {
   const key = useHereMorphKey()
