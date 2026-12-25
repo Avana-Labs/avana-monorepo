@@ -34,7 +34,7 @@ export const ASK_AI_CONFIG = {
   maxToolSteps: 5,
   recentMessageLimit: 8,
   ragResultLimit: 6,
-  // How often a streaming answer is saved and sent. The page plays the words out on its own frames, about 0.6 s behind
+  // How often a streaming answer is saved and sent. The page plays the words out on its own frames, about 0.3 s behind
   // (ask-ai-reveal.ts), so they flow at half the writes of 150 ms. At 400 the first word stood alone for 0.35 s.
   streamThrottleMs: 300,
   // The same while every job is taken and people wait in line (a job then writes several answers at once): half the

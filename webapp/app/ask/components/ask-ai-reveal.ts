@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 
 /** The reveal drains what has arrived in about this long, so it keeps pace with the model without bursts. */
-const CATCH_UP_SECONDS = 0.6
+const CATCH_UP_SECONDS = 0.3
 /** Once the reply is whole, what is left of it plays out in this long: nothing more is coming to keep pace with. */
 const FINISH_SECONDS = 0.3
 const MIN_CHARS_PER_SECOND = 60

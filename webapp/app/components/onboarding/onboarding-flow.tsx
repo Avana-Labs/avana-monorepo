@@ -104,7 +104,7 @@ type GrantPhase = Exclude<TestnetFunding["status"], "idle"> | "partial"
 type QuestionStep = "personalize" | "dexSources" | "answered"
 
 /** How long the card waits to learn whether the wallet answered before; after it, the questions are skipped. */
-export const SAVED_ANSWERS_WAIT_MS = 4_000
+export const SAVED_ANSWERS_WAIT_MS = 1_500
 
 /** How long the done screen shows before the app opens by itself: the logo unfolds once (2.4 s) and rests a moment. */
 export const ENTER_APP_AFTER_MS = 3_000
