@@ -42,6 +42,7 @@ import { localIconSrc } from "@/app/lib/local-asset-icons"
 import { fetchSearchIndex, readyClientSearchIndex, searchIndexNetworkKey } from "@/app/lib/search/search-index-client"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import type { SearchIndex, SearchPoolRow } from "@/app/lib/search/search-index-server"
+import { marketHref } from "@/app/lib/market-address/book"
 
 type SearchTab = "all" | "pools" | "borrow" | "lend" | "loops"
 
@@ -152,7 +153,7 @@ function getSearchResults(
       .join(" / "),
     eyebrow: "Collateral pool",
     metric: `${formatLtvPct(pool.ltv)} ${t("Max LTV")}`,
-    href: `/borrow/collateral/${pool.id}`,
+    href: marketHref("pool", pool.id),
     keywords: `${pool.name} ${pool.venue} ${pool.spoke} collateral lp pool liquidity ${pool.borrowableTokens
       .map((token) => token.symbol)
       .join(" ")}`,
@@ -187,7 +188,7 @@ function getSearchResults(
     eyebrow: "Deposit asset",
     metric: `${formatApy(earnMarketApyFigures(market).baseApyPct)} APY`,
     ...premiumNote(earnMarketApyFigures(market).premiumApyPct),
-    href: `/earn/assets/${market.marketId}`,
+    href: marketHref("earn", market.marketId),
     keywords: `${market.marketId} ${market.asset.symbol} ${market.asset.name} lend deposit supply yield apy`,
     visual: tokenVisual(market.asset.symbol),
   }))
@@ -202,7 +203,7 @@ function getSearchResults(
     ),
     eyebrow: "Loop",
     metric: `${formatApy(market.netApyAtMax * 100)} ${t("Net APY")}`,
-    href: `/loop/markets/${market.id}`,
+    href: marketHref("loop", market.id),
     keywords: `${market.id} ${market.pairLabel} ${market.token0.symbol} ${market.token1.symbol} ${market.debt.symbol} loop leverage multiply`,
     visual: [tokenVisual(market.token0.symbol), tokenVisual(market.token1.symbol)] as [BorrowAssetVisual, BorrowAssetVisual],
   }))

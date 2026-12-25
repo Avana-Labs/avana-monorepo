@@ -126,10 +126,12 @@ export function networkModeOfMarketSlug(slug: string): NetworkModeId | null {
 
 const MODE_SCOPED_ROUTES = [
   "/actions/",
-  "/borrow/assets/",
-  "/borrow/collateral/",
-  "/earn/assets/",
-  "/loop/markets/",
+  "/borrow/sandbox/",
+  "/borrow/sepolia/",
+  "/earn/sandbox/",
+  "/earn/sepolia/",
+  "/loop/sandbox/",
+  "/loop/sepolia/",
   "/activity/",
 ]
 

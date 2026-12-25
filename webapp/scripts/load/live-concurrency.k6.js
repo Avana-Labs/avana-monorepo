@@ -29,9 +29,9 @@ const READ_ENDPOINTS = [
   "/rewards",
   "/umbrella",
   "/ask",
-  "/earn/assets/usdc",
-  "/borrow/collateral/uni-v3-bluechip-weth-usdc",
-  "/loop/markets/eth-usdt--usdt",
+  "/earn/sandbox/usdc",
+  "/borrow/sandbox/collateral/uniswap-v3-blue-chip/weth-usdc",
+  "/loop/sandbox/uniswap-v3-blue-chip/eth-usdt?borrow=usdt",
 ]
 
 // A protected preview deployment is reached with Vercel's automation bypass secret (never logged).

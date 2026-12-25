@@ -34,7 +34,7 @@ export const config = {
         { type: "header", key: "next-router-prefetch" },
       ],
     },
-    // The pages whose address holds a visitor's own words: "/earn/assets/x.txt" is a page, not a file.
+    // The pages whose address holds a visitor's own words: "/earn/sandbox/x.txt" is a page, not a file.
     {
       source: "/(actions|activity|ask|borrow|earn|loop|share|umbrella)/(.*)",
       missing: [

@@ -225,7 +225,7 @@ test.describe("Borrow pages", () => {
     if (await clearAll.isVisible().catch(() => false)) await clearAll.click()
 
     // Click first pool link if available
-    const poolLink = page.locator("a[href*='/borrow/collateral/']:visible").first()
+    const poolLink = page.locator("a[href*='/borrow/sandbox/collateral/']:visible").first()
     await expect(poolLink).toBeVisible()
     await poolLink.click()
     await expect(page).toHaveURL(/\/borrow\/(pool|markets)\//, { timeout: 30_000 })
@@ -247,7 +247,7 @@ test.describe("Lend pages", () => {
     const viewport = testInfo.project.name
     await browseRoute(page, viewport, "/earn", { clickTabs: true })
 
-    const marketHref = await page.locator("a[href*='/earn/assets/']:visible").first().getAttribute("href")
+    const marketHref = await page.locator("a[href*='/earn/sandbox/']:visible").first().getAttribute("href")
     expect(marketHref).toBeTruthy()
     const marketLink = page.locator(`a[href="${marketHref}"]:visible`).last()
     await expect(marketLink).toBeVisible()

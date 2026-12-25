@@ -13,6 +13,7 @@ import type { LendTransactionHistoryItem, LendWalletReadSnapshot, LendYieldSnaps
 import { formatPercent, fixedDigits } from "@/app/lib/format"
 import { categorizeMarket, type MarketCategory } from "@/app/lib/markets/category"
 import { tokenDisplayName } from "@/app/lib/markets/token-names"
+import { marketHref } from "@/app/lib/market-address/book"
 
 export function formatTokenQuantity(value: number, symbol: string) {
   if (!Number.isFinite(value)) return `— ${symbol}`
@@ -146,7 +147,7 @@ export function buildLendFeaturedSnapshots(markets: LendMarket[]): LendFeaturedS
     supplyApyPct: market.supplyApy * 100,
     tone: market.category === "stable" ? "green" : "blue",
     iconUrl: getLocalAssetIcon(market.asset.symbol) ?? "",
-    href: `/earn/assets/${market.marketId}`,
+    href: marketHref("earn", market.marketId),
   }))
 }
 
@@ -273,7 +274,7 @@ export function catalogMarketToRow(market: LendMarket): LendMarketRow {
   const baseApy = earnMarketApyFigures(market).baseApyPct / 100
   return {
     marketId: market.marketId,
-    href: `/earn/assets/${market.marketId}`,
+    href: marketHref("earn", market.marketId),
     asset: market.asset.symbol,
     assetName: market.asset.name,
     logoSrc: getLocalAssetIcon(market.asset.symbol),

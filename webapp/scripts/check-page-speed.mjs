@@ -78,7 +78,7 @@ for (const [name, viewport] of [["desktop", { width: 1440, height: 900 }]]) {
       await page.waitForTimeout(1_200)
     }
   }
-  for (const [list, prefix] of [["/borrow", "/borrow/collateral/"], ["/earn", "/earn/assets/"], ["/loop", "/loop/markets/"]]) {
+  for (const [list, prefix] of [["/borrow", "/borrow/sandbox/collateral/"], ["/earn", "/earn/sandbox/"], ["/loop", "/loop/sandbox/"]]) {
     await open(page, `header a[href="${list}"]`)
     await page.waitForTimeout(1_500)
     const link = `main a[href^="${prefix}"]`

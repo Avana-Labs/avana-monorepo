@@ -29,6 +29,7 @@ import { sandboxLoopCategory } from "@/app/lib/sandbox-mode/loop-markets"
 import { aaveCurveOf, curveBorrowAprPct, curveSupplyApyPct, type AaveCurve } from "@/app/lib/rates/aave-reference"
 import { parseUsdLabel } from "./risk-module"
 import { earnApyFigures } from "@/app/lib/lend-system/earn-apy"
+import { marketHref } from "@/app/lib/market-address/book"
 
 type Row = Record<string, any>
 
@@ -287,7 +288,7 @@ function derivedRow(template: Row, slug: string): Row {
     symbol: spec.symbol,
     name: spec.name,
     description: `Deposit ${spec.symbol} to the Avana lending market.`,
-    resources: [{ href: `/earn/assets/${slug}`, label: "Open market" }],
+    resources: [{ href: marketHref("earn", slug), label: "Open market" }],
   }
 }
 

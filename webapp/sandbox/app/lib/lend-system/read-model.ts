@@ -12,6 +12,7 @@ import { formatReliableLendApyLabel } from "@/app/lib/lend-system/illiquid-apy"
 import { earnMarketApyFigures } from "@/app/lib/lend-system/earn-apy"
 import type { LendTransactionHistoryItem, LendWalletReadSnapshot, LendYieldSnapshot } from "./contracts"
 import { formatPercent } from "@sandbox/app/lib/format"
+import { marketHref } from "@/app/lib/market-address/book"
 
 function formatTokenQuantity(value: number, symbol: string) {
   if (value > 0 && value < 0.01) return `<0.01 ${symbol}`
@@ -78,7 +79,7 @@ export function buildLendFeaturedSnapshots(markets: LendMarket[]): LendFeaturedS
       supplyApyPct: supplyApy * 100,
       tone: featured.tone,
       iconUrl: featured.iconUrl,
-      href: `/earn/assets/${market?.marketId ?? featuredId}`,
+      href: marketHref("earn", market?.marketId ?? featuredId),
       sparklinePath: featured.path,
     }
   })
@@ -100,7 +101,7 @@ export function catalogMarketToRow(market: LendMarket): LendMarketRow {
   const baseApy = earnMarketApyFigures(market).baseApyPct / 100
   return {
     marketId: market.marketId,
-    href: `/earn/assets/${market.marketId}`,
+    href: marketHref("earn", market.marketId),
     asset: market.asset.symbol,
     assetName: market.asset.name,
     logoSrc: getLocalAssetIcon(market.asset.symbol),

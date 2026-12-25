@@ -26,7 +26,7 @@ export const NAVIGATION_TIMING_BUDGETS: NavigationTimingBudget = {
 }
 
 export const ROUTE_TIMING_OVERRIDES: Partial<Record<LighthouseRoute, Partial<NavigationTimingBudget>>> = {
-  "/earn/assets/usdc": {
+  "/earn/sandbox/usdc": {
     domContentLoadedMs: 7_000,
   },
 }

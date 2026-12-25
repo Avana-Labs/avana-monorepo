@@ -46,6 +46,7 @@ import {
   tableStickyCell,
 } from "@/app/lib/ui/table-row-hover"
 import { NAV_FORWARD } from "@/app/components/page-transition"
+import { marketHref } from "@/app/lib/market-address/book"
 
 const SUPPLIES_LAYOUT = tableColumnLayout(
   [
@@ -160,7 +161,7 @@ export function SuppliesPanel({
                     ReturnType<typeof homeVisualToBorrowVisual>,
                   ]
                   const hfTone = healthFactorToneClass(row.healthFactor)
-                  const detailHref = `/borrow/collateral/${row.pool.id}`
+                  const detailHref = marketHref("pool", row.pool.id)
                   // Per-collateral borrow-power utilization, computed the same way as the global Borrow Health card (borrowed ÷ liquidation value) and tinted with its palette.
                   const usedPct =
                     row.liquidationThresholdUsd > 0

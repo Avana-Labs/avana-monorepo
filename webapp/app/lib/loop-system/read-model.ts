@@ -13,6 +13,7 @@ import type {
   LoopNetApySeries,
   LoopPageData,
 } from "./types"
+import { marketHref } from "@/app/lib/market-address/book"
 
 export const LOOP_PAGE_SIZE = 12
 
@@ -32,7 +33,7 @@ export function loopCollateralIconSymbol(market: Pick<LoopMarket, "token0" | "to
 }
 
 export function loopMarketHref(market: Pick<LoopMarket, "id">) {
-  return `/loop/markets/${market.id}`
+  return marketHref("loop", market.id)
 }
 
 export function loopMarketToRow(market: LoopMarket): LoopMarketRow {

@@ -461,10 +461,10 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
 
 export function RouteContentSkeleton() {
   const pathname = usePathname() ?? ""
-  if (pathname.startsWith("/borrow/collateral/")) return <DetailPageSkeleton product="pool" />
-  if (pathname.startsWith("/borrow/assets/")) return <DetailPageSkeleton product="asset" />
-  if (pathname.startsWith("/earn/assets/")) return <DetailPageSkeleton product="lend" />
-  if (pathname.startsWith("/loop/markets/")) return <DetailPageSkeleton product="loop" />
+  if (/^\/borrow\/[^/]+\/collateral\/[^/]+\/[^/]+/.test(pathname)) return <DetailPageSkeleton product="pool" />
+  if (/^\/borrow\/[^/]+\/borrowable\/[^/]+\/[^/]+/.test(pathname)) return <DetailPageSkeleton product="asset" />
+  if (/^\/earn\/[^/]+\/[^/]+/.test(pathname)) return <DetailPageSkeleton product="lend" />
+  if (/^\/loop\/[^/]+\/[^/]+\/[^/]+/.test(pathname)) return <DetailPageSkeleton product="loop" />
   if (["/portfolio", "/dashboard"].some((route) => pathname === route || pathname.startsWith(`${route}/`))) {
     // Must match the Portfolio route's own wrapper (app/portfolio/page.tsx) so the route skeleton and the real content paint at the identical position.
     return (

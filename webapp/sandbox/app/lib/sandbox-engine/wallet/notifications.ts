@@ -37,6 +37,7 @@ import {
   type Digest,
   type DigestItem,
 } from "@/convex/lib/digest"
+import { marketHref } from "@/app/lib/market-address/book"
 
 export type NotificationCategory = "earn" | "borrow" | "loop" | "rewards" | "positions"
 
@@ -989,7 +990,7 @@ export function buildDigest(input: DigestInputs): Digest {
       kind: "earn-idle",
       urgency: supplied.has(rate.slug) ? 15 : 25,
       subject: h.symbol.toUpperCase(),
-      href: `/earn/assets/${rate.slug}`,
+      href: marketHref("earn", rate.slug),
       at: now,
       amountUsd: h.valueUsd,
       ratePct: rate.apyPct,
@@ -1020,7 +1021,7 @@ export function buildDigest(input: DigestInputs): Digest {
     input.supplies.reduce((sum, s) => sum + (s.valueUsd * s.apyPct) / 100, 0) / 365 +
     input.loops.reduce((sum, l) => sum + (l.equityUsd * Math.max(0, l.netApyPct ?? 0)) / 100, 0) / 365
   const performers = [
-    ...input.supplies.map((s) => ({ subject: s.subject, apyPct: s.apyPct, href: `/earn/assets/${s.slug}`, weight: s.valueUsd })),
+    ...input.supplies.map((s) => ({ subject: s.subject, apyPct: s.apyPct, href: marketHref("earn", s.slug), weight: s.valueUsd })),
     ...input.loops.flatMap((l) =>
       l.netApyPct === null ? [] : [{ subject: l.subject, apyPct: l.netApyPct, href: loopHref(l.slug), weight: l.equityUsd }],
     ),
@@ -1038,7 +1039,7 @@ export function buildDigest(input: DigestInputs): Digest {
       kind: "rate-move",
       urgency: delta < 0 ? 30 : 20,
       subject: s.subject,
-      href: `/earn/assets/${rate.slug}`,
+      href: marketHref("earn", rate.slug),
       at: now,
       side: "supply",
       ratePct: rate.apyPct,

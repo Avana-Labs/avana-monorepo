@@ -6,6 +6,7 @@ import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { normalizeBorrowTokenSymbol } from "@/app/lib/borrow-market-rows"
 import { compactPairLabel, hasDepeggedToken, pairName, type HotMarketCandidate } from "./hot-markets-model"
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
+import { marketHref } from "@/app/lib/market-address/book"
 
 const borrowPairSymbol = (symbol: string) => formatTokenDisplaySymbol(normalizeBorrowTokenSymbol(symbol))
 
@@ -57,7 +58,7 @@ export function snapshotCandidates(rows: readonly MarketSnapshotRowLike[], price
           active: true,
           depegged: hasDepeggedToken([symbol], priceFor),
           iconSymbols: [symbol],
-          href: `/earn/assets/${row.slug}`,
+          href: marketHref("earn", row.slug),
           ...(row.fixture ? { fixture: true } : {}),
         },
       ]
@@ -78,7 +79,7 @@ export function snapshotCandidates(rows: readonly MarketSnapshotRowLike[], price
           active: true,
           depegged: hasDepeggedToken(symbols, priceFor),
           iconSymbols: symbols.slice(0, 2),
-          href: `/borrow/collateral/${row.slug}`,
+          href: marketHref("pool", row.slug),
           ...(row.fixture ? { fixture: true } : {}),
         },
       ]
@@ -110,7 +111,7 @@ export function lendSessionCandidate(slug: string, market: LendMarketLike, price
     active: market.status === "active",
     depegged: hasDepeggedToken([market.asset.symbol], priceFor),
     iconSymbols: [market.asset.symbol],
-    href: `/earn/assets/${slug}`,
+    href: marketHref("earn", slug),
   }
 }
 
@@ -138,7 +139,7 @@ export function poolSessionCandidate(pool: PoolSummaryLike, priceFor: PriceFor):
     depegged: hasDepeggedToken(symbols, priceFor),
     series: pool.trendValues,
     iconSymbols: symbols.slice(0, 2),
-    href: `/borrow/collateral/${pool.id}`,
+    href: marketHref("pool", pool.id),
   }
 }
 
