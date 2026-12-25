@@ -32,7 +32,7 @@ afterEach(() => {
 
 function expectShort() {
   const text = printed.join("\n")
-  expect(text).toContain("0x12ab…f3c1")
+  expect(text).toContain("0x12aB…f3C1")
   expect(text).not.toContain(WALLET)
 }
 

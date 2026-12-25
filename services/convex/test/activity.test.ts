@@ -62,7 +62,7 @@ describe("feeds by page", () => {
 
   it("shows Lend Spoke supplies on the Lend page and ignores supplies on other Spokes", async () => {
     const lend = await decodeRecord(rec("AaveSpoke.Supply", LEND, { reserveId: "0", user: WALLET, suppliedShares: "1", suppliedAmount: "1000000" }), 1_000, res);
-    expect(feedRow(lend.log, "lend", price)).toMatchObject({ kind: "supply", walletLabel: "0xaaaa…beef" });
+    expect(feedRow(lend.log, "lend", price)).toMatchObject({ kind: "supply", walletLabel: "0xaaaa…BeEf" });
     const collateral = await decodeRecord(rec("AaveSpoke.Supply", CDP, { reserveId: "11", user: PROXY, suppliedShares: "1", suppliedAmount: "1" }), 1_000, res);
     expect(collateral.log.hubAssetKey).toBeUndefined();
   });
