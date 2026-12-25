@@ -26,6 +26,7 @@ import type { Doc } from "./_generated/dataModel";
 import { internalMutation, query, type QueryCtx } from "./_generated/server";
 import { combineSources, sumOver, type StoredPoint, type Values } from "./lib/charts.ts";
 import { poolSeriesKey } from "./lib/format.ts";
+import { marketPath, networkSegment, pairSegment, spokeSegment } from "./lib/marketPaths.ts";
 import {
   type LoopCashflow,
   type LoopExecution,
@@ -43,7 +44,7 @@ import { walletAndReserve } from "./lib/loopIngest.ts";
 import { hubAssetKey } from "./lib/pages.ts";
 import { readPoolBands } from "./lib/poolBands.ts";
 import { lpFeeAprPct } from "./lib/windows.ts";
-import { EMPTY_WORLD, type MarketDoc, type World, allDeployments, lastPoolState, loadMarkets, loadValues, loadWorldOf, pool24h, poolHoursFrom, poolPricing, scopePoints, seriesNow, symbolOf } from "./model.ts";
+import { EMPTY_WORLD, type MarketDoc, type World, allDeployments, lastPoolState, loadMarkets, loadValues, loadWorldOf, pool24h, poolHoursFrom, poolPricing, scopePoints, seriesNow, spokeNameOf, symbolOf } from "./model.ts";
 
 export type { LoopCashflow, LoopExecution, LoopLedger, LoopMarketDetail, LoopMarketRow, LoopRateHistory, LoopRatePoint } from "./lib/loop.ts";
 export type { PoolBand, PoolBands } from "./lib/poolBands.ts";
@@ -124,11 +125,14 @@ async function marketRow(ctx: QueryCtx, w: World, m: MarketDoc, pool: LoopPoolDo
     const reserve = w.reserves.find((r) => r.chainId === m.chainId && r.spoke === m.spoke && r.reserveId === b.reserveId);
     return { reserveId: b.reserveId, asset: reserve?.asset ?? null, symbol: reserve ? symbolOf(w, m.chainId, reserve.asset) : null, borrowApyPct: rayToApyPct(b.borrowRateRay) };
   });
+  // The Spoke's listed name, when this read loaded it: a page address is never built from a stand-in name.
+  const spoke = spokeNameOf(w, m.chainId, m.spoke);
   return {
     chainId: m.chainId,
     integrationId: m.integrationId,
     marketId: m.marketId,
     slug: m.slug,
+    ...(spoke ? { path: marketPath.loop(networkSegment(m.chainId), spokeSegment(spoke, "loop"), pairSegment([symbolOf(w, m.chainId, m.tokens[0]!), symbolOf(w, m.chainId, m.tokens[1]!)])) } : {}),
     name: m.name,
     kind: m.kind,
     active: m.active,
@@ -189,7 +193,7 @@ async function loopMarkets(ctx: QueryCtx, w: World, chainId?: number): Promise<{
 
 export async function readLoopMarkets(ctx: QueryCtx, chainId?: number): Promise<LoopMarketRow[]> {
   const served = chainId === undefined || (await allDeployments(ctx)).some((d) => d.chainId === chainId);
-  const w = served ? await loadMarkets(ctx, { tokens: true }) : EMPTY_WORLD;
+  const w = served ? await loadMarkets(ctx, { tokens: true, spokes: true }) : EMPTY_WORLD;
   const hits = await loopMarkets(ctx, w, chainId);
   const chains = [...new Set(hits.map(({ m }) => m.chainId))];
   const nowByChain = new Map(await Promise.all(chains.map(async (id) => [id, await seriesNow(ctx, id)] as const)));

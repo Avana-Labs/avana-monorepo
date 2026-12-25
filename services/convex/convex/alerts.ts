@@ -11,6 +11,7 @@ import { checkRewardsReady } from "./lib/redemption.ts";
 import { type AlertSettings, alertSettingsFor, positionAlertBelow } from "./lib/preferences.ts";
 import { type HealthRange, type HealthReport, healthAccountKey } from "./lib/keeperHealth.ts";
 import { tryNormalizeWallet } from "./lib/wallet.ts";
+import { marketPath, networkSegment } from "./lib/marketPaths.ts";
 
 /** Below this health factor a liquidation is near. */
 export const LIQUIDATION_RISK_HF = 1.05;
@@ -247,14 +248,15 @@ export const scanRates = internalMutation({
         }
         if (!rateMoved(row.ratePct, current) || now - row.notifiedAt < RATE_NOTIFY_EVERY_MS) continue;
         moved++;
-        const symbol = (await ctx.db.query("marketContent").withIndex("by_key", (q) => q.eq("scope", "token").eq("chainId", a.chainId).eq("key", a.underlying)).unique())?.symbol ?? "Asset";
+        const listed = (await ctx.db.query("marketContent").withIndex("by_key", (q) => q.eq("scope", "token").eq("chainId", a.chainId).eq("key", a.underlying)).unique())?.symbol;
+        const symbol = listed ?? "Asset";
         const what = side === "supply" ? "supply rate" : "borrow rate";
         const direction = current > row.ratePct ? "rose" : "fell";
         const notice = {
           category: side === "supply" ? ("earn" as const) : ("borrow" as const),
           title: `${symbol} ${what} ${direction}`,
           body: `${symbol} ${what} ${direction} from ${row.ratePct.toFixed(2)}% to ${current.toFixed(2)}%.`,
-          href: side === "supply" ? `/earn/assets/${a.slug}` : "/borrow",
+          href: side === "supply" && listed ? marketPath.earn(networkSegment(a.chainId), listed) : side === "supply" ? "/earn" : "/borrow",
           dedupeKey: `rate:${key}:${now}`,
           at: now,
         };

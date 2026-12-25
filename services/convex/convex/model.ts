@@ -6,6 +6,7 @@ import type { Doc } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { combineSources, sumOver, type StoredPoint, type Values } from "./lib/charts.ts";
 import { hubLabel, marketKey, poolSeriesKey } from "./lib/format.ts";
+import { feeTierOfMarketName, marketPath, networkSegment, pairSegment, spokeSegment, withFeeTierWhereShared } from "./lib/marketPaths.ts";
 import { once, sharesReads } from "./lib/shareReads.ts";
 import { type PoolPricing, lpFeeAprPct } from "./lib/windows.ts";
 import { hubAssetKey, lendSnapshot, assetSnapshot, poolSnapshot } from "./lib/pages.ts";
@@ -97,14 +98,16 @@ export function loadValues(ctx: QueryCtx): Promise<World> {
 export const allDeployments = (ctx: QueryCtx) => once(ctx, "deployments", () => ctx.db.query("deployments").collect());
 
 /** Hubs, Hub assets, Spoke reserves and markets, with the token names when `tokens`: what prices a pool and names its tokens. */
-export async function loadMarkets(ctx: QueryCtx, { tokens }: { tokens: boolean }): Promise<World> {
-  const [hubs, hubAssets, reserves, markets, content] = await Promise.all([
+export async function loadMarkets(ctx: QueryCtx, { tokens, spokes = false }: { tokens: boolean; spokes?: boolean }): Promise<World> {
+  const [hubs, hubAssets, reserves, markets, tokenContent, spokeContent] = await Promise.all([
     ctx.db.query("hubs").collect(),
     ctx.db.query("hubAssets").collect(),
     ctx.db.query("spokeReserves").collect(),
     ctx.db.query("markets").collect(),
     tokens ? ctx.db.query("marketContent").withIndex("by_key", (q) => q.eq("scope", "token")).collect() : [],
+    spokes ? ctx.db.query("marketContent").withIndex("by_key", (q) => q.eq("scope", "spoke")).collect() : [],
   ]);
+  const content = spokeContent.length ? [...tokenContent, ...spokeContent] : tokenContent;
   const assets = asRows.hubAssets(hubAssets);
   const hubRows = asRows.hubs(hubs);
   return {
@@ -262,7 +265,8 @@ export async function snapshotRows(ctx: QueryCtx, w: World, now: number, only?: 
   if (!only || only === "lend") {
     for (const a of w.hubAssets) {
       if (slug !== undefined && a.slug !== slug) continue;
-      rows.push(lendSnapshot(a, contentOf(w, "lend", a.chainId, lendKey(a)), symbolOf(w, a.chainId, a.underlying), hubLabelOf(w, a.chainId, a.hub)));
+      const symbol = symbolOf(w, a.chainId, a.underlying);
+      rows.push({ ...lendSnapshot(a, contentOf(w, "lend", a.chainId, lendKey(a)), symbol, hubLabelOf(w, a.chainId, a.hub)), path: marketPath.earn(networkSegment(a.chainId), symbol) });
     }
   }
   if (!only || only === "asset") {
@@ -271,11 +275,15 @@ export async function snapshotRows(ctx: QueryCtx, w: World, now: number, only?: 
       const asset = w.assetsByKey.get(hubAssetKey(r));
       const slice = sliceOf(w, r);
       if (!asset || !slice) continue;
-      rows.push(
-        assetSnapshot(r, slice, asset, contentOf(w, "asset", r.chainId, reserveKey(r)), symbolOf(w, r.chainId, r.asset), hubLabelOf(w, r.chainId, r.hub)),
-      );
+      const symbol = symbolOf(w, r.chainId, r.asset);
+      const spoke = spokeSegment(spokeNameOf(w, r.chainId, r.spoke) ?? `spoke-${r.spoke.slice(2, 8).toLowerCase()}`, "borrow");
+      rows.push({
+        ...assetSnapshot(r, slice, asset, contentOf(w, "asset", r.chainId, reserveKey(r)), symbol, hubLabelOf(w, r.chainId, r.hub)),
+        path: marketPath.asset(networkSegment(r.chainId), spoke, symbol),
+      });
     }
   }
+  const poolTiers = new Map<string, string | undefined>();
   if (!only || only === "pool") {
     const chainNow = new Map<number, number>();
     const integrations = new Map<number, Doc<"deployments">["integrations"]>();
@@ -294,10 +302,21 @@ export async function snapshotRows(ctx: QueryCtx, w: World, now: number, only?: 
       const venueLabel = row.venueLabel ?? integrationLabel(integrations.get(m.chainId)?.find((i) => i.integrationId === m.integrationId)?.kind);
       const hub = hubLabelOf(w, m.chainId, m.hub);
       const spokeName = spokeNameOf(w, m.chainId, m.spoke) ?? [venueLabel, hub].filter(Boolean).join(" · ");
-      rows.push({ ...row, ...(venueLabel ? { venueLabel } : {}), ...(spokeName ? { spokeName } : {}) });
+      const path = marketPath.pool(networkSegment(m.chainId), spokeSegment(spokeName || "spoke", "borrow"), pairSegment(pair));
+      rows.push({ ...row, path, ...(venueLabel ? { venueLabel } : {}), ...(spokeName ? { spokeName } : {}) });
+      poolTiers.set(row.slug, feeTierOfMarketName(m.name));
     }
   }
-  return rows;
+  // Two pools of one pair on one Spoke at different fee tiers: each address ends with its tier. Only a full list
+  // sees both pools, so a one-market read leaves its address out.
+  const pools = rows.filter((r) => r.scope === "pool" && r.path);
+  const told = withFeeTierWhereShared(pools.map((r) => ({ slug: r.slug, path: r.path!, feeTier: poolTiers.get(r.slug) })));
+  const bySlug = new Map(told.map((r) => [r.slug, r.path]));
+  return rows.map((r) => {
+    if (r.scope !== "pool") return r;
+    const { path, ...rest } = r;
+    return slug !== undefined ? rest : { ...rest, path: bySlug.get(r.slug) ?? path };
+  });
 }
 
 export function bySlug(w: World, scope: PageScope, slug: string): HubAssetDoc | SpokeReserveDoc | MarketDoc | null {
