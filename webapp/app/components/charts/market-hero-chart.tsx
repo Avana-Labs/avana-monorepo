@@ -363,8 +363,9 @@ function ChartMetricSelector({
     <div
       className={cn(
         "inline-flex w-fit items-center gap-0.5 rounded-full border border-border bg-background p-0.5",
-        // Where a language's labels outgrow a phone's row, the tabs scroll instead.
-        tight && "min-w-0 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden",
+        // Where a language's labels outgrow a phone's row, the tabs scroll sideways instead; never up and down (the
+        // buttons' touch areas are taller than the pill, and overflow-x alone made it scroll vertically).
+        tight && "min-w-0 max-sm:overflow-x-auto max-sm:overflow-y-hidden max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden",
       )}
     >
       {tabs.map((tab) => {
