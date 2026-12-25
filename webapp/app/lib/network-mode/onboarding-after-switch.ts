@@ -35,6 +35,13 @@ function subscribe(listener: () => void) {
   }
 }
 
+/** True when the onboarding page was on its way: the caller opens the page it left instead, or it would still land (and, in the Sandbox, switch the tab back to the chain). */
+export function cancelOnboardingRedirect(): boolean {
+  const wasRedirecting = redirecting
+  setRedirecting(false)
+  return wasRedirecting
+}
+
 export function requestOnboardingAfterSwitch(mode: NetworkModeId | null) {
   setRequest(mode)
 }
