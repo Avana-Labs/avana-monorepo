@@ -16,16 +16,10 @@ function actionFlowStepIndex(stage: ActionStage) {
   return 3
 }
 
-/** Flows without a Select stage (swap picks assets inline) count only their own steps. */
 function flowSteps(hasSelectStep: boolean) {
   return hasSelectStep ? ACTION_FLOW_STEPS : ACTION_FLOW_STEPS.slice(1)
 }
 
-/**
- * The top bar of a full-page action (/swap and /actions/*) below the site header's breakpoint. The step and its
- * progress bar are for phones only: from md up the page shows the card without a stepper. The logo and
- * Close show at every width below lg, so a tablet can leave the flow too until the site header takes over.
- */
 export function ActionFlowHeader({
   stage,
   onClose,
@@ -33,7 +27,6 @@ export function ActionFlowHeader({
 }: {
   stage: ActionStage
   onClose: () => void
-  /** Whether the flow counts its picker; by default only once the picker was shown, so a form that opens ready is step 1. */
   hasSelectStep?: boolean
 }) {
   const { t } = useTranslation()

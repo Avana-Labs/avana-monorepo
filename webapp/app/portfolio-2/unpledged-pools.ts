@@ -14,17 +14,12 @@ import {
   type DashboardWalletBalanceRow,
 } from "@/app/lib/swap-system/wallet-balances"
 
-/** An LP in the wallet that a market accepts, and what pledging it would let the wallet borrow. */
 export type UnpledgedPool = { row: DashboardWalletBalanceRow; marketId: string; borrowUsd: number }
 
 const usd6 = (value: number) => BigInt(Math.max(0, Math.round(value * 1_000_000)))
 const wadToNumber = (value: bigint) => Number(value) / 1e18
 
-/**
- * What pledging `valueUsd` of LP into a market adds to "Available to borrow": the borrow form's own limits (a health
- * factor of 1.10, within the borrowing power), so this figure, the form's Max and the pledged account agree. Null when
- * the market is not loaded.
- */
+/** What pledging `valueUsd` of LP into a market adds to "Available to borrow": the borrow form's own limits (a health factor of 1.10, within the borrowing power), so this figure, the form's Max and the pledged account agree. */
 export function pledgeBorrowUsd(
   state: BorrowSystemState | undefined,
   walletId: string,
@@ -46,7 +41,6 @@ export function pledgeBorrowUsd(
   }).safeUsd
 }
 
-/** The wallet's LPs a loaded market accepts, the one that would unlock the most first. */
 export function unpledgedPools(
   rows: readonly DashboardWalletBalanceRow[],
   state: BorrowSystemState | undefined,
@@ -62,7 +56,6 @@ export function unpledgedPools(
     .sort((left, right) => right.borrowUsd - left.borrowUsd || right.row.valueUsd - left.row.valueUsd)
 }
 
-/** The wallet's unpledged LPs, and what they could borrow together. */
 export function useUnpledgedPools(walletId: string | null | undefined): { pools: UnpledgedPool[]; borrowUsd: number } {
   const balances = useConvexProductWalletBalances(walletId)
   const priceFor = useCanonicalPriceFor()

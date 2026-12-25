@@ -4,13 +4,8 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 import { ASK_AI_SUGGESTIONS } from "./ask-ai-suggestions"
 
-/** The three starters a new chat offers on a phone: markets, positions, borrowing. */
 export const ASK_AI_STARTERS = ASK_AI_SUGGESTIONS.slice(0, 3)
 
-/**
- * Plain rows (an icon and the question, no cards) just above the input of a new chat on a phone. A tap asks it. The
- * loading view draws the same rows without `onPick`, so nothing moves when the page takes over.
- */
 export function AskAIStarterRows({ onPick, className }: { onPick?: (prompt: string) => void; className?: string }) {
   const { t } = useTranslation()
   return (

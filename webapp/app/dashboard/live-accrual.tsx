@@ -7,19 +7,7 @@ import { FitFigure } from "@/app/lib/ui/fit-figure"
 
 const YEAR_MS = 365 * 24 * 60 * 60 * 1000
 
-/**
- * Live, real-time interest accrual — computed ENTIRELY on the client from stable inputs
- * (principal-derived yearly USD rate + the moment supply started) plus the wall clock, and
- * re-rendered on requestAnimationFrame so it counts up continuously. The value shows its
- * settled amount immediately (no flash to zero) and then ticks upward.
- *
- * WHY NOT read the Convex "earned" value: the ledger materialises interest lazily, so the
- * server snapshot is $0 for a freshly-supplied position — binding the display to it froze the
- * field at $0. Any interest the ledger HAS recorded is passed as `baseUsd`; the live accrual
- * adds on top, so the animation and the server number never fight (the caveat to watch for).
- * Because every input is read through a ref, a Convex re-render (fresh rate/anchor) is picked
- * up on the next frame without restarting the counter.
- */
+/** Live, real-time interest accrual — computed ENTIRELY on the client from stable inputs (principal-derived yearly USD rate + the moment supply started) plus the wall clock, and re-rendered on requestAnimationFrame so it counts up continuously. */
 function useAccruedUsd(anchorMs: number | null, ratePerYearUsd: number, baseUsd: number): number {
   const inputs = React.useRef({ anchorMs, ratePerYearUsd, baseUsd })
   inputs.current = { anchorMs, ratePerYearUsd, baseUsd }
@@ -45,22 +33,16 @@ function useAccruedUsd(anchorMs: number | null, ratePerYearUsd: number, baseUsd:
   return base + Math.max(0, (Date.now() - anchor) / YEAR_MS) * rate
 }
 
-/** The counter in the Preferences currency; `fit` shrinks it into a narrow cell as `FitFigure` does a still figure. */
 function LiveUsd({ value, fractionDigits, fit = false }: { value: number; fractionDigits: number; fit?: boolean }) {
   const { ctx } = useCurrency()
   // The extra ticking decimals stop at 1,000: past it the counter reads like every other amount ("$18,464.53").
   const digits = Math.abs(value) >= 1_000 ? Math.min(fractionDigits, 2) : fractionDigits
   const text = formatFixedCurrency(value, ctx, digits)
-  // FitFigure measures only when the text changes, not on every frame.
   if (fit) return <FitFigure value={text} className="tabular-nums" />
   return <span className="tabular-nums">{text}</span>
 }
 
-/**
- * Interest accrued in real time. `ratePerYearUsd` = principal × APY (e.g. $300k × 4.51%);
- * `anchorMs` is when the earliest position was supplied. Extra decimals are intentional — a
- * live counter that visibly ticks reads as "earning right now" rather than a static figure.
- */
+/** Interest accrued in real time. */
 export function LiveInterestEarnedUsd({
   anchorMs,
   ratePerYearUsd,
@@ -76,13 +58,7 @@ export function LiveInterestEarnedUsd({
   return <LiveUsd value={value} fractionDigits={fractionDigits} />
 }
 
-/**
- * Debt interest accruing in real time — the same client-side accumulator as
- * {@link LiveInterestEarnedUsd}, for the owed (cost) side. `baseUsd` is the interest already
- * accrued to the snapshot moment, `anchorMs` is that moment, and `ratePerYearUsd` = debt × borrow
- * APY, so the figure ticks up from the current amount without double-counting. The red tone is
- * applied by the caller.
- */
+/** Debt interest accruing in real time — the same client-side accumulator as {@link LiveInterestEarnedUsd}, for the owed (cost) side. */
 export function LiveInterestOwedUsd({
   anchorMs,
   ratePerYearUsd,
@@ -98,11 +74,7 @@ export function LiveInterestOwedUsd({
   return <LiveUsd value={value} fractionDigits={fractionDigits} />
 }
 
-/**
- * Yield generated so far as a percentage of principal, ticking in real time. Small on a fresh
- * position, so precision adapts (more decimals while it is under a hundredth of a percent) — it
- * still reads as a live, non-zero number instead of a flat 0.00%.
- */
+/** Yield generated so far as a percentage of principal, ticking in real time. */
 export function LiveYieldGeneratedPct({
   anchorMs,
   ratePerYearUsd,
@@ -124,10 +96,6 @@ export function LiveYieldGeneratedPct({
   )
 }
 
-/**
- * The time a sum of figures, each right as of its own time, is right as of when it grows at their summed rate:
- * `Σ base + (now − asOf) × Σ rate` equals `Σ (base + (now − asOfᵢ) × rateᵢ)`. Null when none carries a time.
- */
 export function blendedAsOfMs(items: ReadonlyArray<{ asOfMs?: number | null; ratePerYearUsd: number }>): number | null {
   let rate = 0
   let weighted = 0
@@ -139,13 +107,7 @@ export function blendedAsOfMs(items: ReadonlyArray<{ asOfMs?: number | null; rat
   return rate > 0 ? weighted / rate : null
 }
 
-/**
- * A figure that grows at `ratePerYearUsd`: interest earned or owed, counting up from the recorded amount. It counts
- * from `asOfMs`, when `baseUsd` was right (the position's last accrual), else from when the figure arrives, so the
- * interest already in `baseUsd` is never counted twice and a reload never reads less than before it ($211.69 fell
- * to $206.39 on reload when it counted from the page's load). With `monotonic` it never steps back while its rate holds
- * (a new rate is a deposit or a withdrawal, where it may). Portfolio's Earn and Borrow tabs.
- */
+/** It counts from `asOfMs`, when `baseUsd` was right (the position's last accrual), else from when the figure arrives, so the interest already in `baseUsd` is never counted twice and a reload never reads less than before it ($211.69 fell to $206.39 on reload when it counted from the page's load). */
 export function LiveAccruingUsd({
   baseUsd,
   ratePerYearUsd,
@@ -178,11 +140,7 @@ export function LiveAccruingUsd({
 /** A "today" line's decimals: the app's two for every $ amount ("+$4.11", never "+$4.1119" or "+$0.0000"). */
 const TODAY_DIGITS = 2
 
-/**
- * What a position has earned since midnight, counting up live: the line under Portfolio's Earned figure, as the 24h
- * change sits under a token's Value. `ratePerYearUsd` = supplied × APY. Never more than the position's
- * whole interest (`totalUsd`, as of when it arrived): a deposit made this morning has earned only since then.
- */
+/** Never more than the position's whole interest (`totalUsd`, as of when it arrived): a deposit made this morning has earned only since then. */
 export function LiveEarnedTodayUsd({
   ratePerYearUsd,
   totalUsd,
@@ -209,11 +167,7 @@ export function LiveEarnedTodayUsd({
   )
 }
 
-/**
- * The interest a debt has added since midnight, counting up live: the line under Portfolio's Debt figure. A cost, so
- * it reads "+$0.01" in the borrow APR's orange, with no up arrow. `ratePerYearUsd` = debt × borrow APR; `totalUsd`
- * is the debt's whole accrued interest, so a loan taken this morning counts only since then.
- */
+/** `ratePerYearUsd` = debt × borrow APR; `totalUsd` is the debt's whole accrued interest, so a loan taken this morning counts only since then. */
 export function LiveOwedTodayUsd({ ratePerYearUsd, totalUsd }: { ratePerYearUsd: number; totalUsd: number }) {
   const today = useTodayUsd(ratePerYearUsd, totalUsd)
   return (

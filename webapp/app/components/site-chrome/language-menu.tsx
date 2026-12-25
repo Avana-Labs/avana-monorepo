@@ -12,7 +12,6 @@ import { IconTrigger } from "./chrome-triggers"
 import { useOneOverlay } from "./one-overlay"
 
 
-/** Header globe: every language of the app, a ✓ on the current one. */
 export function LanguageMenu({ initialOpen = false }: { initialOpen?: boolean }) {
   const { t } = useTranslation()
   const { language, setLanguage } = useLocaleDisplayPreferences()

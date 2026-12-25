@@ -38,7 +38,6 @@ function fixedToNumber(value: bigint, decimals: number) {
 }
 
 function healthFactorToNumber(healthFactorWad: bigint, totalBorrowedUsd6: bigint) {
-  // Raw metrics use 0n both for no-debt and for underwater zero-liq. Only no-debt is ∞.
   if (totalBorrowedUsd6 === 0n) return Number.POSITIVE_INFINITY
   return fixedToNumber(healthFactorWad, 18)
 }
@@ -79,7 +78,6 @@ function collateralPositionForMarket(
   return state.accounts[walletId]?.collateralPositions.find((position) => position.marketId === marketId) ?? null
 }
 
-/** The debts of the wallet's account on this market; other markets of its Spoke are other accounts. */
 function debtPositionsForMarket(state: BorrowSystemState, walletId: string, marketId: string): UserDebtPosition[] {
   return state.accounts[walletId]?.debtPositions.filter((position) => position.marketId === marketId) ?? []
 }
@@ -222,7 +220,6 @@ export function buildHomeRepayPreview(
     ? (state.accounts[walletId]?.debtPositions.find((position) => position.id === debtPositionId) ?? null)
     : null
   const currentDebtUsd = debtPosition ? fixedToNumber(currentDebtValueUsd6(debtPosition), 6) : 0
-  // The debt's own account (its market); a debt without one falls back to its Spoke.
   const spokeId = debtPosition?.spokeId
   const currentMetrics = debtPosition?.marketId
     ? calculateMarketCreditMetrics(state, walletId, debtPosition.marketId)
@@ -351,9 +348,7 @@ export function buildHomeRemovePreview(
   const healthFactorAfter =
     model.healthFactorAfter ?? healthFactorToNumber(currentMetrics.healthFactorWad, currentMetrics.totalBorrowedUsd6)
 
-  // Block removals that breach the safe headroom or would leave the position
-  // insolvent (HF-after < 1.0). Consistent with the credit engine, which throws
-  // on unsafe collateral removal — surface it as a blocked CTA, not a live one.
+  // Block removals that breach the safe headroom or would leave the position insolvent (HF-after < 1.0).
   const isValid = !model.isUnsafe && (healthFactorAfter == null || healthFactorAfter >= 1.0)
 
   return {
@@ -371,9 +366,6 @@ export function buildHomeRemovePreview(
   }
 }
 
-/**
- * Adapter-backed claim preview sourced from engine reward positions.
- */
 export function selectRewardClaimableTotals(state: BorrowSystemState, walletId: string): Record<string, number> {
   const account = state.accounts[walletId]
   if (!account) return {}

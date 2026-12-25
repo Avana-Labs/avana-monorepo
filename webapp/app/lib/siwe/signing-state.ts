@@ -1,9 +1,6 @@
 import { useSyncExternalStore } from "react"
 
-/**
- * Whether a sign-in signature is waiting in the wallet. The header's wallet control sets it; buttons outside the wallet
- * SDK's tree (the onboarding card, a blocked trade card) read it to say "Confirm in wallet" instead of sitting idle.
- */
+/** Whether a sign-in signature is waiting in the wallet. */
 let signing = false
 const listeners = new Set<() => void>()
 

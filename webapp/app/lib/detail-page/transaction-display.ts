@@ -5,15 +5,8 @@ import { canonicalPriceUsd } from "@/app/lib/prices/canonical"
 import { formatTokenAmount } from "@/app/lib/format"
 import { plainFigure } from "@/app/lib/currency/locale-digits"
 
-/**
- * Format a token quantity for transaction and holder tables. With the token's USD price, every amount of that token
- * shows the same decimals, enough for about a cent of value: two for a dollar token ("163.10", "54.13", "28.98 DAI"),
- * up to four for a dear one ("1.0086 WETH"). Without a price, the shared token formatter's precision.
- */
-/**
- * A token amount short enough for a narrow column (Portfolio's Activity rail): two decimals under 1 ("0.96"), else at
- * most three significant digits ("12.4", "1.5K", "25.4K"). A positive amount under a cent reads "<0.01".
- */
+/** With the token's USD price, every amount of that token shows the same decimals, enough for about a cent of value: two for a dollar token ("163.10", "54.13", "28.98 DAI"), up to four for a dear one ("1.0086 WETH"). */
+/** A token amount short enough for a narrow column (Portfolio's Activity rail): two decimals under 1 ("0.96"), else at most three significant digits ("12.4", "1.5K", "25.4K"). */
 export function formatCompactTokenAmount(value: number): string {
   if (!Number.isFinite(value)) return "—"
   const abs = Math.abs(value)
@@ -26,10 +19,8 @@ export function formatCompactTokenAmount(value: number): string {
 }
 
 export function formatDetailTokenAmount(value: number, _priceUsd?: number): string {
-  // An amount with no price to derive it from is unknown, not 0.
   if (!Number.isFinite(value)) return "—"
-  // Two decimals, as every token amount on the app ("11,714.10", "21.54 ETH"); under a hundredth it reads as under it
-  // ("<0.01"), never at six places ("0.009999 USDC" in Top Depositors).
+  // Two decimals, as every token amount on the app ("11,714.10", "21.54 ETH"); under a hundredth it reads as under it ("<0.01"), never at six places ("0.009999 USDC" in Top Depositors).
   const abs = Math.abs(value)
   if (abs > 0 && abs < 0.01) return `<${formatNumber(0.01, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
   return formatTokenAmount(abs)
@@ -45,7 +36,6 @@ export function normalizeDetailTokenAmount(label: string, priceUsd?: number): st
 
 const COMPACT_USD_RE = /^(<?)([+-]?)\$([\d,]+(?:\.\d+)?)([BMK]?)$/
 
-/** Parse a compact USD label (e.g. "$37.50K", "-$1.2K") back to a USD number. */
 export function parseCompactUsdLabel(label: string): number | null {
   const trimmed = plainFigure(label.trim()).replace(/^\+/, "")
   const match = COMPACT_USD_RE.exec(trimmed)
@@ -62,26 +52,19 @@ function compactUsdDigits(label: string): string {
   return plainFigure(label).replace(/^\$/, "").replace(/,/g, "").trim()
 }
 
-/** True when tokenAmountLabel is just the USD compact string without "$". */
 export function isUsdMirroredTokenLabel(row: DetailTransactionRow): boolean {
   if (!row.tokenAmountLabel || !row.amountLabel.startsWith("$")) return false
   return compactUsdDigits(row.amountLabel) === plainFigure(row.tokenAmountLabel).replace(/,/g, "").trim()
 }
 
 export type TransactionPriceContext = {
-  /** Frozen seed price for bootstrapping token qty from historical USD. */
   seedPriceUsd?: number
   /** Live oracle price for USD valuation at render time. */
   getLivePriceUsd?: (symbol: string) => number | undefined
-  /** Pool constituent weight split when bootstrapping paired amounts (defaults 0.5/0.5). */
   token0Weight?: number
   token1Weight?: number
 }
 
-/**
- * Price used to turn a recorded USD amount into a token quantity: the override, else the live price, else NaN (no
- * price: the quantity is unknown and shows "—").
- */
 export function seedPriceUsdForSymbol(symbol: string, seedOverride?: number): number {
   if (seedOverride != null && seedOverride > 0) return seedOverride
   return canonicalPriceUsd(symbol) ?? Number.NaN
@@ -144,11 +127,6 @@ export function resolveTransactionTokenDisplay(
   const symbol = row.tokenSymbol
   if (!symbol) return null
 
-  // Debt/asset feed: the transaction record stores only USD, so any baked token amount is a
-  // reconstruction at a FROZEN seed price that will not reconcile with the live-priced USD column
-  // (a $2,471 WETH borrow bootstrapped at the $1,934 fixture reads "1.2776 WETH", which then
-  // re-values to ~$3.1K). Re-derive the quantity from the recorded USD at the SAME live price the
-  // USD cell uses, so token qty × price === recorded USD — matching the dashboard debt row.
   if (reconcileToLiveUsd && !row.txHash && !isPairedPoolRow(row)) {
     const usd = row.amountUsd ?? parseCompactUsdLabel(row.amountLabel)
     if (usd != null) {
@@ -240,9 +218,6 @@ export function resolveTransactionUsdValue(
   if (trimmed.includes("→") || trimmed.endsWith("x") || trimmed.endsWith("×")) return null
   if (row.txHash && row.amountUsd !== undefined) return signedUsdValue(row.amountUsd, row)
 
-  // Debt/asset feed: show the recorded USD of the action (frozen at execution) instead of a
-  // re-valuation of a seed-bootstrapped token quantity, which overshoots the record. Paired with
-  // the token cell's live-price reconstruction, the row reconciles: qty × price === this USD.
   if (reconcileToLiveUsd && !isPairedPoolRow(row)) {
     const usd = row.amountUsd ?? parseCompactUsdLabel(row.amountLabel)
     if (usd != null) return signedUsdValue(usd, row)

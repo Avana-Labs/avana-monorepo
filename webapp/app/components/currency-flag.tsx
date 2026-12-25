@@ -200,7 +200,6 @@ function JpyFlag() {
 }
 
 function KrwFlag() {
-  // The taegeuk (red above, blue below, joined by an S) and a trigram at each corner, turned along the diagonals.
   const bars = (x: number, y: number, angle: number) => (
     <g transform={`rotate(${angle} ${x} ${y})`} stroke="#111827" strokeWidth="0.9" strokeLinecap="butt">
       <path d={`M${x - 2} ${y - 1.3}h4M${x - 2} ${y}h4M${x - 2} ${y + 1.3}h4`} />

@@ -26,9 +26,7 @@ export function ActionContextSelectorCard({
   switchable?: boolean
   /** No pool picked: a "Select pool" pill, never a bare "LP" badge beside a "0". */
   placeholder?: boolean
-  /** Retained for call-site compatibility; the card now matches SwapStyleField
-   *  padding/label in every layout so the collateral card is flush with the
-   *  amount fields around it. */
+  /** Retained for call-site compatibility; the card now matches SwapStyleField padding/label in every layout so the collateral card is flush with the amount fields around it. */
   workspace?: boolean
 }) {
   const { t } = useTranslation()

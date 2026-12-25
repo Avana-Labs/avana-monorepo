@@ -19,17 +19,8 @@ import { formatPct, formatUsd } from "./format"
 
 type Tile = { label: string; hint: string; value: string }
 
-/**
- * A stat's grey bar while it is read: as tall as a 20px stat value. It sits on the bottom of a line of the figure's own
- * type, so the line is as tall as the figure that replaces it (the phone's large figure moved the page 10px when it
- * arrived).
- */
 const STAT_BAR_CLASS = "h-5 w-20 align-bottom"
 
-/**
- * U4: from sm, the four stats in one row at one size, thin vertical lines between them. A phone shows three of them in
- * one row instead (PhoneHeroStats).
- */
 const STAT_GRID_CLASS = "grid grid-cols-4"
 const STAT_CELL_CLASS = "flex min-w-0 flex-col border-border px-3 xl:px-4 first:pl-0 last:pr-0 [&:nth-child(n+2)]:border-l"
 
@@ -39,11 +30,7 @@ export function UmbrellaHero() {
   const { showDollarAmounts } = useDisplayPreferences()
   const { entries, loaded } = useUmbrella()
   const readable = entries.filter((entry) => entry.market && entry.position)
-  // Empty-states spec, section 5: grey bars while the reserves and the wallet's stake in them are
-  // read; "Not available" when a read failed or there is no reserve to read, never a total that leaves one out; a real
-  // zero reads "$0.00". A guest has no wallet values: one line replaces them. A guest by access, which is right from
-  // the first render: a Sandbox or signed-in wallet still being read gets the grey bars, not the shorter guest line
-  // first (the swap moved the page below it, CLS 0.48 on a phone).
+  // Empty-states spec, section 5: grey bars while the reserves and the wallet's stake in them are read; "Not available" when a read failed or there is no reserve to read, never a total that leaves one out; a real zero reads "$0.00".
   const guest = useTransactAccess() === "guest"
   const loading = !loaded || entries.some((entry) => entry.market && !entry.position && !entry.walletError)
   const unavailable =
@@ -73,8 +60,6 @@ export function UmbrellaHero() {
     0,
   )
   const rateKnown = readable.every((entry) => !entry.position!.staked || entry.market!.rewardApr !== null)
-  // Nothing staked is a real zero ("0.00%"), as the dollar figures read "$0.00"; "—" only for a stake whose rate is
-  // not known.
   const stakedApr =
     value > 0 && rateKnown
       ? readable.reduce(
@@ -105,8 +90,6 @@ export function UmbrellaHero() {
     },
   ]
 
-  // A figure's line in each state: a grey bar while it is read, "Not available" when it can't be, else the figure.
-  // `size` is the figure's own type (the phone's large Net value, its rows); the stat size by default.
   const statValue = cn(STAT_VALUE_CLASS, "text-[20px]")
   const figure = (tile: Tile, size?: string, tone = "text-foreground") =>
     loading ? (

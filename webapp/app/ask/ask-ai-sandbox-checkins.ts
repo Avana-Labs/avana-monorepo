@@ -3,13 +3,6 @@
 import { useEffect, useState } from "react"
 import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
 
-/**
- * Sandbox check-ins. The Sandbox has no wallet for Ask AI's backend to keep a check-in under, so its tab keeps them
- * (the engine's wallet/askCheckins.ts, checked each time prices refresh; an alert shows in the Sandbox bell). Ask AI's
- * create_checkin and update_checkin tools hand a Sandbox change back (services/convex lib/askAI/actionTools.ts), and the
- * tab applies it here once; each question sends the list, so Ask AI can name and change them.
- */
-
 export type SandboxCheckinRow = { id: string; kind: string; symbol?: string; direction: string; threshold: number; paused: boolean; description: string }
 
 const MINE = "wallet/askCheckins:mine"
@@ -35,7 +28,6 @@ type SandboxUpdate = { sandbox: true; id: string; change: "pause" | "resume" | "
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null
 
-/** The Sandbox check-in changes in a message's tool parts, each with the tool call it came from. */
 type CheckinChange = { key: string; create?: SandboxCreate["checkin"]; update?: Omit<SandboxUpdate, "sandbox"> }
 
 export function sandboxCheckinChanges(parts: unknown): CheckinChange[] {
@@ -77,7 +69,6 @@ function markApplied(key: string) {
   }
 }
 
-/** Whether the tab already keeps this check-in, on: two answers that set the same one leave one. */
 export function alreadyWatched(checkin: SandboxCreate["checkin"], rows: readonly SandboxCheckinRow[]): boolean {
   const health = checkin.position ? `${checkin.position.label} health factor` : "Lowest health factor of all positions"
   return rows.some(
@@ -90,11 +81,9 @@ export function alreadyWatched(checkin: SandboxCreate["checkin"], rows: readonly
   )
 }
 
-/** Applies the Sandbox check-in changes in the latest answers to the tab's engine, once each. */
 export async function applySandboxCheckinChanges(
   messages: ReadonlyArray<{ parts?: unknown; _creationTime?: number }>,
   now = Date.now(),
-  /** The chat the answers are in: the check-in's alert opens it. */
   threadId?: string | null,
 ) {
   const done = readApplied()
@@ -117,7 +106,6 @@ export async function applySandboxCheckinChanges(
   }
 }
 
-/** The Sandbox's check-ins, live: read again after every engine change (a new one set, one paused). */
 export function useSandboxCheckinList(enabled: boolean): SandboxCheckinRow[] {
   const [rows, setRows] = useState<SandboxCheckinRow[]>([])
   useEffect(() => {

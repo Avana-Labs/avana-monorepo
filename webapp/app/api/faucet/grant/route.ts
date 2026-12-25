@@ -6,24 +6,7 @@ import { readActiveSiweSession } from "@/app/lib/siwe/session-store"
 import { rejectBots } from "../../_lib/bot-check"
 import { assertSameOrigin, assertSameOriginRead, clientNetwork, rateLimitShared } from "../../_lib/request-guards"
 
-/**
- * Test funds for the signed-in wallet, granted here on the server (app/lib/faucet): the faucet's wallets send the ETH,
- * the test tokens and the LP positions, for the wallet of the session cookie, never for an address the browser names.
- * Grant records and the queue that serves a crowd side by side are in Convex (faucetGrants, faucetQueue). A deployment without
- * the faucet's server-only settings (app/lib/faucet/server.ts) answers 404.
- *
- *   POST {}                                  every chain the faucet serves, once each, safe to repeat (the one-click
- *                                            onboarding button): { wallet, grants, failed }, 201 when this call granted
- *                                            a chain, 200 when all were granted already, 500 when one failed (the others
- *                                            are kept; the next call retries only the failed one)
- *   POST { "chain": "ethereum" | "base" }   one chain: grants once per wallet and chain; a repeat returns the record,
- *                                            after re-running the token and LP lines that failed (a busy RPC). Any number
- *                                            of wallets may be funded from one network
- *   POST { "chain", "lp": "3-105" }         "Get LP": a granted wallet gets one LP of that market (integrationId-marketId)
- *   GET                                      the recorded grants
- *   GET  ?chain=ethereum|base               one chain's recorded grant, or 404
- *   GET  ?chains                            the chains this deployment's faucet serves
- */
+/** Test funds for the signed-in wallet, granted here on the server (app/lib/faucet): the faucet's wallets send the ETH, the test tokens and the LP positions, for the wallet of the session cookie, never for an address the browser names. */
 
 /** A request follows its wallet through the queue, and works the queue for others: the function stays up for both. */
 export const maxDuration = 300
@@ -57,7 +40,6 @@ export async function POST(req: Request) {
   } catch {
     body = {}
   }
-  // The batches this request started serve other wallets too: they are seen through after it answered.
   after(() => faucet.idle())
   const { chain } = body
   const network = clientNetwork(req)
@@ -68,7 +50,6 @@ export async function POST(req: Request) {
   }
   if (typeof chain !== "string" || !(faucet.chains() as string[]).includes(chain)) return json({ error: "unknown chain" }, 400)
   if (typeof body.lp === "string") {
-    // "Get LP" for one market: a few an hour per wallet (each mints two test tokens and an LP).
     if (!(await rateLimitShared(`faucet-lp-wallet:${wallet.toLowerCase()}`, 12, 60 * 60_000))) {
       return json({ error: "too many LP requests: try again later" }, 429)
     }
@@ -80,8 +61,6 @@ export async function POST(req: Request) {
     result.ok
       ? { status: result.existing ? 200 : 201, body: result.record }
       : { status: result.status, body: { error: result.error, ...(result.failedStep ? { failedStep: result.failedStep } : {}) } }
-  // The onboarding card asks for the grant's lines as they happen (B1b): one JSON line per sent or confirmed
-  // transaction, then the answer the plain request gets, as `{ type: "result", status, body }`.
   if ((req.headers.get("accept") ?? "").includes("application/x-ndjson")) {
     const encoder = new TextEncoder()
     const stream = new ReadableStream<Uint8Array>({

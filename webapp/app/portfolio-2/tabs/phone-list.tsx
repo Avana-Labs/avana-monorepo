@@ -13,13 +13,6 @@ import { usageLevel, type LpAccountFigures } from "../lp-account-model"
 import { BAND_FILL, StatusPill, VenueIcon } from "./group-primitives"
 import { shortPct, usageClasses } from "./lp-table"
 
-/*
- * The Portfolio's phone lists: their own designs, not the desktop table stacked. A row is the asset on
- * the left and the one figure that matters on the right; an open position is a card with its health on top, each figure
- * once and one bar. No row carries a button: a position opens its market's page, a row of an "Available to" list
- * its action, and the page's one pinned bar (phone-bar.tsx) holds the tab's actions. From md the tabs draw LpTable.
- */
-
 const PHONE_QUERY = "(max-width: 767.98px)"
 
 function subscribePhone(listener: () => void) {
@@ -29,7 +22,6 @@ function subscribePhone(listener: () => void) {
   return () => query.removeEventListener("change", listener)
 }
 
-/** Below md: the tabs draw their phone lists. The server and the first paint of a full load take the table. */
 export function useIsPhone(): boolean {
   return useSyncExternalStore(
     subscribePhone,
@@ -38,7 +30,6 @@ export function useIsPhone(): boolean {
   )
 }
 
-/** A phone list: the tables' grey header strip with its two labels, over its rows. */
 export function PhoneList({ assetLabel, figureLabel, children }: { assetLabel: string; figureLabel: string; children: ReactNode }) {
   return (
     <div data-testid="portfolio2-phone-list">
@@ -63,10 +54,6 @@ function VenueLine({ venue, detail }: { venue: string; detail: ReactNode }) {
   )
 }
 
-/**
- * One row of a phone list: the pair's icons and name over one line of detail, and its figure on the right over a
- * short caption. The whole row is the link.
- */
 export function PhoneListRow({
   icon,
   title,
@@ -114,17 +101,8 @@ export function PhoneListRow({
   )
 }
 
-/**
- * One figure of a position's card, whole at any balance and currency. A live figure (debt counting up) comes as a node
- * that fits itself; `caption` is a quiet line under it.
- */
 export type PhoneFigure = { label: string; value: ReactNode; toneClassName?: string; caption?: ReactNode }
 
-/**
- * An open position on a phone: the pair with its health on top, three figures and one health bar, each figure once.
- * The whole card is one tap target to the market's page, which has its own two-button bar: its link is the pair's name,
- * stretched over the card, so a screen reader still reads the figures.
- */
 export function PhonePositionCard({
   icon,
   title,
@@ -140,12 +118,10 @@ export function PhonePositionCard({
   title: ReactNode
   venue: string
   detail: ReactNode
-  /** Null without debt. */
   healthFactor: number | null
   figures: readonly PhoneFigure[]
   usage: LpAccountFigures
   liquidationThresholdPct: number | null
-  /** The market's detail page. */
   href: string
 }) {
   const { t } = useTranslation()
@@ -202,10 +178,7 @@ export function PhonePositionCard({
   )
 }
 
-/**
- * The card's one bar: the debt on a scale that ends at liquidation, a tick at the borrow limit. Under it, how much of
- * the limit the debt uses, and where liquidation starts.
- */
+/** The card's one bar: the debt on a scale that ends at liquidation, a tick at the borrow limit. */
 function PhoneHealthBar({ usage, liquidationThresholdPct }: { usage: LpAccountFigures; liquidationThresholdPct: number | null }) {
   const { t } = useTranslation()
   if (usage.barFillPct == null) return null

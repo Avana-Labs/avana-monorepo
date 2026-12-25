@@ -67,7 +67,6 @@ type DisplayPreferencesContextValue = {
   setLanguage: (value: LanguageCode) => void
   currency: CurrencyCode
   setCurrency: (value: CurrencyCode) => void
-  /** Bumps whenever live FX rates are (re)applied or the compact-numbers setting changes, so consumers re-format. */
   ratesVersion: number
 }
 
@@ -77,19 +76,9 @@ type AmountDisplayPreferences = Pick<
 >
 type LocaleDisplayPreferences = Omit<DisplayPreferencesContextValue, keyof AmountDisplayPreferences>
 
-/**
- * React's `use`, which waits for a promise during render. The app runs on the React that Next ships, which has it; the
- * installed React 18 (its types, and the unit tests) does not, so it is read off the module and may be absent.
- */
+/** The app runs on the React that Next ships, which has it; the installed React 18 (its types, and the unit tests) does not, so it is read off the module and may be absent. */
 const reactUse = (ReactRuntime as unknown as { use?: <T>(promise: Promise<T>) => T }).use
 
-/**
- * The page's locale for the server's number and date formatters (currency/active-rate.ts `getActiveLocale`). React
- * sets a context's current value as it renders each page, and restores it when it moves to another page's work, so the
- * formatters read the language of the page being rendered even with several visitors' pages in flight. The server
- * renderer keeps it in `_currentValue2` (it runs as React's secondary renderer); `_currentValue` covers a server
- * renderer that runs as the primary one. Off the server nothing reads it.
- */
 const ServerLocaleContext = createContext<string | null>(null)
 registerServerLocaleReader(() => {
   const context = ServerLocaleContext as unknown as { _currentValue?: string | null; _currentValue2?: string | null }
@@ -99,11 +88,7 @@ registerServerLocaleReader(() => {
 const AmountDisplayPreferencesContext = createContext<AmountDisplayPreferences | null>(null)
 const LocaleDisplayPreferencesContext = createContext<LocaleDisplayPreferences | null>(null)
 
-/**
- * `initialLanguage` is the language the server read from the language cookie (lib/i18n/language-cookie.ts). With it
- * the first HTML is already in that language, words and digits, and the browser hydrates the same page; without it
- * the page starts in English and switches once the stored choice is read.
- */
+/** `initialLanguage` is the language the server read from the language cookie (lib/i18n/language-cookie.ts). */
 export function DisplayPreferencesProvider({
   children,
   initialLanguage = "EN",
@@ -112,13 +97,10 @@ export function DisplayPreferencesProvider({
   initialLanguage?: LanguageCode
 }) {
   const [showDollarAmounts, setShowDollarAmountsState] = useState(true)
-  // Point the shared number formatters at the page's language before any child formats a figure, on the server and
-  // in the browser alike, so the two renders agree.
   const [language, setLanguageState] = useState<LanguageCode>(() => {
     setActiveLocale(initialLanguage)
     return initialLanguage
   })
-  // The server renders many viewers from one process: name this page's language again on every server render.
   if (typeof window === "undefined") setActiveLocale(language)
   // The server-rendered language's words must be in memory before its page renders or hydrates: wait for them here
   // (the server's import, or the download locale-loader started as it loaded) instead of hydrating in English.
@@ -129,11 +111,7 @@ export function DisplayPreferencesProvider({
   const [currency, setCurrencyState] = useState<CurrencyCode>("USD")
   const needsLiveFx = currency !== "USD"
   const [ratesVersion, setRatesVersion] = useState(0)
-  // State, not a ref: the persist effects run in the same commit as the restore effect, so a
-  // ref set there let them write the defaults over the stored preferences.
   const [hydrated, setHydrated] = useState(false)
-  // Mirrors the current currency for the async live-rate callback, which resolves
-  // after the user may have switched again.
   const currencyRef = useRef<CurrencyCode>("USD")
 
   useEffect(() => {
@@ -153,17 +131,13 @@ export function DisplayPreferencesProvider({
         ? "ZH"
         : storedLanguage
     if (migratedLanguage && LANGUAGE_OPTIONS.some((option) => option.code === migratedLanguage)) {
-      // The formatters first, as for the currency below: the re-render this state change starts must already format
-      // in the stored language, or figures built in it keep English digits beside the ones built later.
+      // The formatters first, as for the currency below: the re-render this state change starts must already format in the stored language, or figures built in it keep English digits beside the ones built later.
       setActiveLocale(migratedLanguage as LanguageCode)
       setLanguageState(migratedLanguage as LanguageCode)
     }
-    // Apply any cached live rates before pinning the active rate, so a repeat
-    // visitor renders at the last-known live rate with no baseline flash.
+    // Apply any cached live rates before pinning the active rate, so a repeat visitor renders at the last-known live rate with no baseline flash.
     applyCachedLiveRates()
     if (storedCurrency && CURRENCY_OPTIONS.some((option) => option.code === storedCurrency)) {
-      // Update the module-level rate first so the shared USD formatters convert on the
-      // very next render (no one-frame lag in the wrong currency).
       setActiveCurrency(storedCurrency)
       setCurrencyState(storedCurrency)
       currencyRef.current = storedCurrency
@@ -186,8 +160,6 @@ export function DisplayPreferencesProvider({
     }
   }, [needsLiveFx])
 
-  // Re-render currency consumers when live FX rates are applied from ANY source — the client poll
-  // above or the validated Convex FX subscription (which dispatches FX_RATES_UPDATED_EVENT).
   useEffect(() => {
     const onFxUpdated = () => {
       setActiveCurrency(currencyRef.current)
@@ -197,7 +169,6 @@ export function DisplayPreferencesProvider({
     return () => window.removeEventListener(FX_RATES_UPDATED_EVENT, onFxUpdated)
   }, [])
 
-  // Settings → Compact numbers: point the shared formatters at it and re-render their consumers.
   useEffect(() => {
     const applyCompact = () => {
       const next = getAppSettings().compactNumbers
@@ -223,22 +194,13 @@ export function DisplayPreferencesProvider({
     }
 
     window.localStorage.setItem(LANGUAGE_STORAGE_KEY, language)
-    // The server's copy, so the next page is rendered in this language from its first HTML.
     writeLanguageCookie(language)
   }, [hydrated, language])
 
-  // Keep the document language attribute in sync so the browser (and assistive
-  // tech) treat the page as the selected locale. Mirror the RTL flag onto `dir`
-  // so Arabic renders right-to-left — Tailwind's `logical` utilities we've
-  // migrated to (ms-/me-/ps-/pe-/text-start/end) flip automatically once `dir`
-  // is set. LTR locales keep `dir="ltr"` explicitly so a stale RTL bit from a
-  // language swap doesn't linger.
+  // Keep the document language attribute in sync so the browser (and assistive tech) treat the page as the selected locale. LTR locales keep `dir="ltr"` explicitly so a stale RTL bit from a language swap doesn't linger.
   useEffect(() => {
     document.documentElement.lang = LANGUAGE_HTML_LANG[language] ?? "en"
     document.documentElement.dir = isRtlLanguage(language) ? "rtl" : "ltr"
-    // The shared number formatters are not set here: every change of language sets them before the render that shows
-    // it. Setting them from this effect put them back to the previous language (this effect's own, read when it was
-    // created) right after the stored choice was applied, so the page it then rendered kept English digits.
   }, [language])
 
   useEffect(() => {
@@ -249,8 +211,6 @@ export function DisplayPreferencesProvider({
     window.localStorage.setItem(CURRENCY_STORAGE_KEY, currency)
   }, [currency, hydrated])
 
-  // Sibling tabs write the same preference keys; `storage` only fires in other
-  // documents, so this mirrors language/currency/amount visibility without loops.
   useEffect(() => {
     const handleStorage = (event: StorageEvent) => {
       if (event.key == null || event.newValue == null) return
@@ -297,13 +257,11 @@ export function DisplayPreferencesProvider({
   }, [])
 
   const setLanguage = useCallback((value: LanguageCode) => {
-    // Sync the shared formatters' locale before the state-driven re-render, as setCurrency does for the rate.
     setActiveLocale(value)
     setLanguageState(value)
   }, [])
 
   const setCurrency = useCallback((value: CurrencyCode) => {
-    // Sync the shared formatters' rate before the state-driven re-render.
     setActiveCurrency(value)
     setCurrencyState(value)
     currencyRef.current = value
@@ -362,7 +320,6 @@ export function useAmountDisplayPreferences() {
   return context
 }
 
-/** Whether Hide balances is off, for shared cells that may render outside the provider (tests, isolated trees): true there. */
 export function useShowDollarAmounts(): boolean {
   return useContext(AmountDisplayPreferencesContext)?.showDollarAmounts ?? true
 }

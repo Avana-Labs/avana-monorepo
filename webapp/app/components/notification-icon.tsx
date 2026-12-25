@@ -6,12 +6,6 @@ import { TokenIcon } from "@/app/components/token-icon"
 import { resolveNotificationIcon } from "@/app/lib/notifications/notification-icon"
 import { cn } from "@/lib/utils"
 
-/**
- * A notification's icon, drawn from the shared resolver (`app/lib/notifications/notification-icon.ts`) with the
- * `TokenIcon` Activity and the market lists use: one token, or a pair overlapping as Activity draws pools. A health
- * alert or a failure keeps its amber or red badge on the icon. Only a notification that names no token (a backend
- * sentence) falls back to its category's glyph.
- */
 export function NotificationIcon({
   row,
   className,

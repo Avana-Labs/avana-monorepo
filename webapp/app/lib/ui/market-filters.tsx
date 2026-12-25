@@ -78,7 +78,6 @@ function OptionIcon({ option, size }: { option: FilterOption; size: number }) {
   )
 }
 
-/** Use a single centered row for a one- or two-chain deployment. */
 function ChainCluster({ chains }: { chains: ReadonlyArray<FilterOption> }) {
   const shown = chains.slice(0, 4)
   return (
@@ -89,8 +88,6 @@ function ChainCluster({ chains }: { chains: ReadonlyArray<FilterOption> }) {
     </span>
   )
 }
-
-// ----- Pieces --------------------------------------------------------------------------------
 
 function useLabel() {
   const { t } = useTranslation()
@@ -163,7 +160,6 @@ function OptionRow({
   soon,
   index = 0,
 }: {
-  /** Its place in the list: the rows settle in one after another as the panel opens. */
   index?: number
   checked: boolean
   disabled?: boolean
@@ -172,7 +168,6 @@ function OptionRow({
   label: string
   secondary?: string
   count?: number
-  /** Hide the number but keep dimming zero-match rows. */
   showCount?: boolean
   soon?: boolean
 }) {
@@ -189,7 +184,6 @@ function OptionRow({
       className={cn(
         "flex min-h-8 w-full items-center gap-2.5 rounded-lg px-2.5 py-1 text-left outline-none transition-colors [@media(pointer:coarse)]:min-h-10",
         MENU_ROW_TEXT,
-        // As the row menu's items: grey, dark on a soft fill when pointed at, and dark while picked.
         "hover:bg-hover hover:text-foreground focus-visible:bg-hover focus-visible:text-foreground",
         "disabled:cursor-default disabled:hover:bg-transparent disabled:hover:text-muted-foreground",
         checked && "text-foreground",
@@ -234,15 +228,10 @@ function EmptyMatches() {
   return <p className="px-3 py-4 text-center text-[13px] text-muted-foreground">{t("No matches")}</p>
 }
 
-// ----- Facet popover -------------------------------------------------------------------------
-
-// Radix Popover is ~19 KiB gzip and nothing else on these pages uses it, so it loads after mount;
-// the server and the first client render show the identical closed pill.
 const LazyFacetPopover = lazy(() => import("@/app/lib/ui/market-filter-popover"))
 
 function FacetPopover(props: FacetPopoverProps) {
   const mounted = useHasMounted()
-  // A click on the stand-in pill while the chunk loads opens the panel once it arrives.
   const [openOnLoad, setOpenOnLoad] = useState(false)
   const pill = <StaticFacetPill {...props} onOpen={() => setOpenOnLoad(true)} />
   if (!mounted) return pill
@@ -261,14 +250,9 @@ function matchesQuery(query: string, ...values: string[]) {
 /** A facet's selection, updated functionally so rapid toggles never read a stale selection. */
 type FacetChange = (update: (current: readonly string[]) => string[]) => void
 
-/** The options list scrolls inside its pill's panel; in the phone sheet the sheet scrolls instead. */
 const PANEL_LIST_CLASS = "min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pb-1"
 const SHEET_LIST_CLASS = "px-1 pb-1"
 
-/**
- * A facet's options: its search (when given), heading with Clear, and checkbox rows. Its pill's panel shows it, and
- * the Markets section of the phone sheet, which leaves out the search: a facet there lists a handful of options.
- */
 function OptionListBody({
   facet,
   heading,
@@ -295,7 +279,6 @@ function OptionListBody({
 }) {
   const label = useLabel()
   const visible = options.filter((option) => matchesQuery(search?.query ?? "", label(option), option.label))
-  // One logo column for the whole list, so a logo-less row (CoW Swap) still lines up.
   const withIcons = facet === "chains" || options.some((option) => option.iconSrc)
   const toggle = (id: string) =>
     onChange((current) => (current.includes(id) ? current.filter((value) => value !== id) : [...current, id]))
@@ -356,8 +339,7 @@ function OptionListFacet({
     <FacetPopover
       facet={facet}
       trigger={trigger}
-      // Markets lists long Spoke names ("Aerodrome Concentrated 100 (Slipstream) LPs"): its panel grows to fit each on
-      // one line, never wrapping or cutting one. Chains keep the narrow panel.
+      // Markets lists long Spoke names ("Aerodrome Concentrated 100 (Slipstream) LPs"): its panel grows to fit each on one line, never wrapping or cutting one.
       panelWidth={facet === "markets" ? 440 : 288}
       fitContent
       rowCount={options.length}
@@ -379,10 +361,6 @@ function OptionListFacet({
   )
 }
 
-/**
- * The Assets facet's options: search, asset-type tabs, heading with Clear, and checkbox rows. Its pill's panel shows
- * it, and the Assets section of the phone sheet, where the heading comes first as the section's title.
- */
 function AssetBody({
   options,
   selected,
@@ -406,7 +384,6 @@ function AssetBody({
   onTabChange: (tab: AssetTabId) => void
   inputRef: React.MutableRefObject<HTMLInputElement | null>
   inSheet?: boolean
-  /** Only the options scroll, under the search and tabs (the pill's panel, and the Assets-only phone sheet). */
   listScrolls?: boolean
 }) {
   const { t } = useTranslation()
@@ -415,7 +392,6 @@ function AssetBody({
     (option) => (tab === "all" || option.tab === tab) && matchesQuery(query, option.name, option.symbol),
   )
   const selectedKeys = new Set(selected.map((symbol) => symbol.toUpperCase()))
-  // One market per asset (Lend) makes every count a "1": noise, so only show counts that vary.
   const showCounts = options.some((option) => (counts.get(option.symbol.toUpperCase()) ?? 0) > 1)
   const toggle = (symbol: string) => {
     const key = symbol.toUpperCase()
@@ -534,12 +510,6 @@ function AssetFacet({
   )
 }
 
-/**
- * Phones' filters: below sm the filter row is the search, How it works and one Filters button, which opens this
- * bottom sheet (the shared dialog, a bottom sheet on phones). Choices apply as they are made, as in the pills' panels;
- * Done closes it. On Lend, Borrow and Loop the sheet holds Assets alone, its search and tabs pinned over the scrolling
- * list (the network and Markets lists add nothing there); the Activity page keeps every section.
- */
 function FiltersSheet({
   open,
   onOpenChange,
@@ -555,7 +525,6 @@ function FiltersSheet({
   facets,
   marketsTitle = "Markets",
 }: {
-  /** The Markets facet's English heading (the Activity page lists actions there). */
   marketsTitle?: string
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -565,11 +534,9 @@ function FiltersSheet({
   counts: { markets: Map<string, number>; assets: Map<string, number> }
   onMarketsChange: FacetChange
   onAssetsChange: FacetChange
-  /** The network picker, first in the sheet (phones have no chain pill). */
   chainOptions: ReadonlyArray<FilterOption>
   chainCounts: Map<string, number>
   onChainsChange: FacetChange
-  /** "assets": the Assets list alone, its search and tabs pinned; "all": network, Markets and Assets in one scroll. */
   facets: "assets" | "all"
 }) {
   const { t } = useTranslation()
@@ -596,14 +563,12 @@ function FiltersSheet({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         aria-describedby={undefined}
-        // The app's one sheet: grabber only, no title row or ×; the lists scroll inside it, Done stays put.
         className="flex flex-col gap-0 bg-background p-0 sm:max-w-[420px] sm:p-0 md:max-h-[min(86dvh,calc(100dvh-2.75rem))]"
         data-testid="market-filters-sheet"
         data-sheet-facets={facets}
       >
         <DialogTitle className="sr-only">{t("Filters")}</DialogTitle>
         {facets === "assets" ? (
-          // The heading, search and tabs stay put; only the asset list scrolls under them.
           assets(true)
         ) : (
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-0 pb-2">
@@ -642,20 +607,8 @@ function FiltersSheet({
   )
 }
 
-// ----- Bar -----------------------------------------------------------------------------------
-
-/**
- * Below md the pill rail bleeds through the page's 12px gutter and keeps it as inner padding, so the pills scroll to
- * the screen's edges and the first one still lines up with the content at rest. Its edge fade is `RAIL_FADE_CLASS`,
- * which follows the scroll position (the shared rail's static fade also faded the end of a row already scrolled to).
- */
 const FILTER_RAIL_BLEED_CLASS = "max-md:-mx-3 max-md:px-3 max-md:scroll-px-3 max-md:overscroll-x-contain"
 
-/**
- * Below sm the row is the chain pill and one Filters button: its third pill was cut at a phone's edge. The
- * Markets and Assets pills hide there (by their `data-facet`, on the static and the loaded pill alike) and open from
- * the Filters sheet instead. Literal for Tailwind.
- */
 const PHONE_HIDDEN_PILLS_CLASS = "max-sm:[&>[data-facet=markets]]:hidden max-sm:[&>[data-facet=assets]]:hidden"
 
 function PageSearch({
@@ -670,8 +623,6 @@ function PageSearch({
   className?: string
 }) {
   const { t } = useTranslation()
-  // As tall as the pills beside it, on phones and desktop.
-  // The words just cleared: they dissolve, one after another, where they were typed.
   const [cleared, setCleared] = useState<string | null>(null)
   const clear = () => {
     setCleared(value)
@@ -720,7 +671,6 @@ function PageSearch({
 }
 
 export type MarketFiltersBarProps = {
-  /** Every row on the page, reduced to its facets (drives the per-option counts). */
   items: readonly FilterableItem[]
   value: MarketFilterState
   onChange: Dispatch<SetStateAction<MarketFilterState>>
@@ -729,23 +679,13 @@ export type MarketFiltersBarProps = {
   search: string
   onSearchChange: (value: string) => void
   searchPlaceholder: string
-  /** Shown beside the search (the page's "How it works"): before it from sm up, between it and Filters on phones. */
   trailing?: ReactNode
   className?: string
-  /** Hide the chain pill and the sheet's network list (a feed whose rows carry no chain). */
   showChains?: boolean
-  /** The Markets facet's English title, search placeholder included ("Actions" on the Activity page). */
   marketsTitle?: string
-  /** The phone sheet's sections: Assets alone (Lend, Borrow, Loop), or network, Markets and Assets (Activity). */
   sheetFacets?: "assets" | "all"
 }
 
-/**
- * Lend / Borrow filter row: [All Chains] | [Markets] [Assets] … [search]. A chain has one Hub, so the chain
- * filter covers Hubs.
- * Each pill opens a searchable multi-select panel (portaled, so the horizontally scrolling
- * mobile rail can't clip it). A pill with a selection reads "Markets (2)" and gains an ×.
- */
 export function MarketFiltersBar({
   items,
   value,
@@ -775,13 +715,10 @@ export function MarketFiltersBar({
     [items, value],
   )
 
-  // Each network mode lists its own chain: a chain mode its network (Ethereum Sepolia, Base Sepolia,
-  // Anvil); Sandbox its catalog's chains (Ethereum, Base and Solana).
   const networkMode = useNetworkMode()
   const modeChain = networkMode ? (networkModeFor(networkMode).chainKey ?? "ethereum") : null
   const enabled: readonly ChainId[] =
     networkMode === "sandbox" ? SANDBOX_CHAINS : modeChain ? [modeChain] : enabledChainKeys()
-  // A chain no row lists ("Base 0", "Solana 0") is hidden, unless it is selected or nothing loaded yet.
   const listedChains = new Set(items.flatMap((item) => item.chains))
   const chainOptions = CHAIN_OPTIONS.filter(
     (chain) =>
@@ -810,7 +747,6 @@ export function MarketFiltersBar({
         <span className="whitespace-nowrap">{t(facet === "markets" ? marketsTitle : FACET_TITLES[facet])}</span>
       )}
       {value[facet].length > 0 ? (
-        // The count as a small cyan badge that pops each time it changes.
         <span
           aria-hidden
           key={value[facet].length}
@@ -843,7 +779,6 @@ export function MarketFiltersBar({
 
   const anyActive = activeFilterCount(value) > 0
   const rail = useRailFade<HTMLDivElement>()
-  // Phones: the Markets and Assets choices behind one Filters button, its label counting them.
   const [sheetOpen, setSheetOpen] = useState(false)
 
   const pills = (
@@ -884,7 +819,6 @@ export function MarketFiltersBar({
         <button
           type="button"
           onClick={() => onChange(EMPTY_MARKET_FILTERS)}
-          // Phones clear from the sheet's Markets and Assets headings and the chain panel instead.
           className="ml-1 shrink-0 whitespace-nowrap rounded-full px-2 py-1 text-[14px] font-medium text-muted-foreground transition-colors hover:text-foreground max-sm:hidden dark:hover:text-white"
         >
           {t("Clear all")}
@@ -894,8 +828,7 @@ export function MarketFiltersBar({
   )
 
   return (
-    // One render for every width: phones show the search and a Filters button; from sm up it is one line, the pills
-    // left and How it works + the search right, the search taking only the room left (never two rows).
+    // One render for every width: phones show the search and a Filters button; from sm up it is one line, the pills left and How it works + the search right, the search taking only the room left (never two rows).
     <div
       className={cn("flex w-full flex-col gap-3 sm:flex-row sm:items-center", className)}
       data-testid="market-filters"
@@ -940,7 +873,6 @@ export function MarketFiltersBar({
           value={search}
           onChange={onSearchChange}
           placeholder={searchPlaceholder}
-          // Phones: the search first, then How it works and Filters; from sm How it works leads.
           className="w-full min-w-0 max-sm:order-first sm:max-w-[260px] lg:w-[260px] xl:w-[300px] xl:max-w-[300px]"
         />
         {/* Phones: one row, the search, How it works and this toggle, which opens the filters sheet. */}
@@ -967,7 +899,6 @@ export function MarketFiltersBar({
   )
 }
 
-/** Empty result for a filtered market list, with a one-click reset of every filter and the search. */
 export function MarketFiltersEmptyState({ message, onClear }: { message: string; onClear?: () => void }) {
   const { t } = useTranslation()
   return (

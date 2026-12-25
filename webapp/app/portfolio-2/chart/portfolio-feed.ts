@@ -8,12 +8,6 @@ import {
 } from "@/app/components/charts/types"
 import { chartStart, fundedPoints, rangeLine } from "./combo-chart-model"
 
-/**
- * One Portfolio line as the detail pages' hero chart (`MarketHeroChart`) takes it: every range's points, ending on
- * today's live figure. A line with nothing recorded yet runs flat at that figure across the range (`rangeLine`), so
- * the chart always draws. The headline value and its change come from the points, as on the detail pages; `meta`
- * follows the change (Portfolio: the Net APY).
- */
 export function portfolioChartFeed({
   history,
   today,
@@ -34,7 +28,6 @@ export function portfolioChartFeed({
     rangeData[range] = rangeLine(points, today, chartStart(range, nowMs, points), nowMs, label)
   }
   return {
-    // The chart works its headline out from the points; these are its resting fallbacks.
     headlineValue: "",
     headlineDelta: "",
     deltaTone: "positive",

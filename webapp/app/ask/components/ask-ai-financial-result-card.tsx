@@ -17,18 +17,11 @@ export type AskAIFinancialResult = {
   metrics: Array<{ label: string; value: string; after?: string }>
   badges?: string[]
   columns?: string[]
-  /**
-   * `icons`: the row's token (one) or pair (two), drawn before its name as in the app's market lists. `href`: the
-   * market's page; the whole row opens it. `tag`: a small label after the name ("Reference": a market of another protocol).
-   * `premiums`: by cell index, the risk premium a rate cell's base APY has on top, shown as the green "+X%" under it.
-   */
   rows?: Array<{ id: string; cells: string[]; icons?: string[]; href?: string; tag?: string; premiums?: Record<number, number> }>
 }
 
-/** A wallet amount under Settings → Hide balances: the same dots Portfolio shows. */
 export const ASK_AI_AMOUNT_MASK = "••••"
 
-/** The column that holds a rate: shown in the brand colour, as the market lists do. */
 const RATE_COLUMN = /rate|apy|apr/i
 
 type ResultRow = NonNullable<AskAIFinancialResult["rows"]>[number]
@@ -65,7 +58,6 @@ function RowName({ row, label = row.cells[0], sub }: { row: ResultRow; label?: s
   )
   if (!row.href) return name
   return (
-    // The link covers the whole row (the row is `relative`), so a click anywhere on it opens the market.
     <Link href={row.href} className="flex min-w-0 after:absolute after:inset-0 hover:underline" data-testid="ask-ai-result-row-link">
       {name}
     </Link>
@@ -80,11 +72,8 @@ function defaultFigureOf(columns: string[]): number {
 
 function ResultTable({ columns, rows }: { columns: string[]; rows: ResultRow[] }) {
   const { t } = useTranslation()
-  // "71.23% at 4.78×": the figures stay, the words between them are the viewer's.
   const figureText = (cell: string) =>
     cell.replace(/ at ([\d.,]+\s?[x×])$/, (_, leverage: string) => ` ${t("at {leverage}").replace("{leverage}", leverage)}`)
-  // Rows that share a name and differ only by venue (one asset on several Spokes) read the same in the one-figure
-  // table ("USDC · 4.69% borrow" on every row): there the venue joins the name and leaves the menu.
   const venue = columns.findIndex((column) => /^venue$/i.test(column))
   const names = rows.map((row) => row.cells[0])
   const venueInName = venue > 0 && names.some((name, index) => names.indexOf(name) !== index)
@@ -103,7 +92,6 @@ function ResultTable({ columns, rows }: { columns: string[]; rows: ResultRow[] }
         oneFigureName: venueInName && row.cells[venue] ? <RowName row={row} sub={row.cells[venue]} /> : undefined,
         figures: row.cells.slice(1).map((cell, index) => {
           if (!RATE_COLUMN.test(columns[index + 1] ?? "") || cell === "—") return figureText(cell)
-          // The base APY with the green "+X%" of its risk premium under it, as Portfolio's For you cards show it.
           const premium = riskPremiumLabel(row.premiums?.[index + 1])
           return (
             <>
@@ -123,7 +111,6 @@ function ResultTable({ columns, rows }: { columns: string[]; rows: ResultRow[] }
 
 export function AskAIFinancialResultCard({ result }: { result: AskAIFinancialResult }) {
   const { t } = useTranslation()
-  // A title names its subject after " · " ("Stress test · ETH -20%"): the label is translated, the subject kept.
   const label = (text: string) => {
     const [head = "", ...rest] = text.split(" · ")
     return [t(head), ...rest].join(" · ")
@@ -166,9 +153,6 @@ export function AskAIFinancialResultCard({ result }: { result: AskAIFinancialRes
             key={metric.label}
             className={cn(
               "min-w-0 border-t border-border/50 pt-2",
-              // Metric 0 is the figure the question actually asked for. Give it
-              // the full width and a larger value so the answer reads as the
-              // answer instead of sitting flat among its own inputs.
               index === 0 && result.metrics.length > 1 && "sm:col-span-2",
             )}
           >

@@ -18,21 +18,14 @@ export function isSimulatedTxHash(txHash: string) {
   return !REAL_TX_HASH.test(txHash)
 }
 
-/**
- * The in-app receipt page of a transaction. One route serves every mode: Sandbox reads the tab's Sandbox engine, a
- * chain mode reads the network's RPC. A simulated hash is encoded so it stays one path segment.
- */
+/** The in-app receipt page of a transaction. One route serves every mode: Sandbox reads the tab's Sandbox engine, a chain mode reads the network's RPC. */
 export function transactionReceiptPath(txHash: string) {
   return `/activity/${encodeURIComponent(txHash)}`
 }
 
 export type ReceiptLink = { href: string; external: boolean }
 
-/**
- * Where an activity row, toast or notification opens its receipt: the in-app receipt page, in every mode. The
- * network's block explorer is one click further, from that page. Null when there is nothing to show: an empty hash,
- * or a hash no chain mined outside Sandbox. `explorerBase` is no longer read; callers may still pass it.
- */
+/** Where an activity row, toast or notification opens its receipt: the in-app receipt page, in every mode. Null when there is nothing to show: an empty hash, or a hash no chain mined outside Sandbox. */
 export function activityReceiptLink(
   txHash: string,
   { sandbox }: { sandbox: boolean; explorerBase?: string | null },
@@ -42,7 +35,6 @@ export function activityReceiptLink(
   return { href: transactionReceiptPath(sandbox ? txHash : txHash.toLowerCase()), external: false }
 }
 
-/** The EVM chain id of the tab's network: the chain mode's, or the build's active chain with network modes off. */
 export function useActiveChainId(): number | null {
   const mode = useNetworkMode()
   const activeChainKey = useActiveChainKey()
@@ -50,11 +42,6 @@ export function useActiveChainId(): number | null {
   return (mode ? networkModeFor(mode).chainId : chainIds()[activeChainKey]) ?? null
 }
 
-/**
- * The block explorer of the tab's chain (services/convex `deployments.explorers`, else the network's public one), e.g.
- * https://sepolia.etherscan.io on Ethereum Sepolia; null in Sandbox and on a chain without one (Anvil). Call it under a
- * Convex provider.
- */
 export function useActiveChainExplorerBase(): string | null {
   const chainId = useActiveChainId()
   const explorers = useFastQuery(api.deployments.explorers, chainId === null ? "skip" : {})

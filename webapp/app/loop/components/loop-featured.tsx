@@ -16,10 +16,7 @@ import { cn } from "@/lib/utils"
 import { HighlightCarousel, type HighlightCarouselHandle } from "@/app/components/highlight-carousel"
 import { shownBelow, shownFrom, useWindowTier } from "@/app/lib/ui/use-window-tier"
 
-/**
- * The Loop page's Featured carousel: the card of the former Lend Featured carousel (pair icons, label, APY and a
- * sparkline with a hover tooltip), with each market's Net APY at max leverage and its history.
- */
+/** The Loop page's Featured carousel: the card of the former Lend Featured carousel (pair icons, label, APY and a sparkline with a hover tooltip), with each market's Net APY at max leverage and its history. */
 
 type HoverState = { marketId: string; pointIndex: number; tooltipLeft: number }
 
@@ -32,7 +29,6 @@ function parsePathPoints(path: string) {
   return Array.from(path.matchAll(/[ML]([\d.]+),([\d.]+)/g), (match) => ({ x: Number(match[1]), y: Number(match[2]) }))
 }
 
-/** The sparkline path in the graph box: the series from its low to its high over the box height, with padding. */
 function graphOf(values: readonly number[]) {
   const xs = parsePathPoints(lendSparklinePath(values)).map((point) => point.x)
   const finite = values.filter((value) => Number.isFinite(value))
@@ -46,7 +42,6 @@ function graphOf(values: readonly number[]) {
   return { path, points: scaled }
 }
 
-/** Every Featured card's line is Avana cyan. */
 function strokeOf(_index: number, _netApyPct: number) {
   return "hsl(var(--brand))"
 }
@@ -59,7 +54,6 @@ function HoverTooltip({ market, pointIndex, left }: { market: LoopFeaturedMarket
   const timestamp = market.series.timestamps[pointIndex]
   if (value === undefined) return null
   return (
-    // Under the pair and its rate, which it covered from the card's top.
     <div
       className="pointer-events-none absolute top-[82px] z-30 w-[168px] -translate-x-1/2 rounded-radius-sm border border-border bg-card/95 px-2.5 py-2 text-foreground shadow-md backdrop-blur-sm dark:border-white/15 dark:bg-[#1b1b1c]/95"
       style={{ left }}
@@ -97,9 +91,7 @@ function FeaturedLoopCard({
   onLeave: () => void
   eager: boolean
   index: number
-  /** False on the carousel's hidden second copy: its card stays clickable but leaves the tab order. */
   interactive: boolean
-  /** The desktop grid's card fills its column; the rail's card keeps the carousel's own width. */
   layout?: "rail" | "grid"
 }) {
   const { t } = useTranslation()
@@ -107,7 +99,6 @@ function FeaturedLoopCard({
   const activeIndex = hover?.marketId === market.marketId ? hover.pointIndex : null
   const point = activeIndex == null ? null : graph.points[activeIndex]
   const stroke = strokeOf(index, market.netApyPct)
-  // Featured cards do not morph: only the markets table below flies into the detail hero.
 
   return (
     <MarketDetailLink
@@ -191,26 +182,18 @@ function FeaturedLoopCard({
   )
 }
 
-/**
- * One pass of the carousel, at the old Sandbox's pace: its Featured and Trending rows scrolled three 372px cards in
- * 38 s (about 30 px/s). The same seconds per card hold that pace however many loops are featured, and never faster.
- */
+/** The same seconds per card hold that pace however many loops are featured, and never faster. */
 export function featuredCarouselSeconds(cardCount: number): number {
   return Math.max(38, cardCount * (38 / 3))
 }
 
-/** The desktop grid shows this many featured loops, the count of Borrow's Trending cards. */
 export const LOOP_FEATURED_GRID_CARDS = 3
 
 export function LoopFeatured({ markets }: { markets: readonly LoopFeaturedMarket[] }) {
   const { t } = useTranslation()
   const [hover, setHover] = useState<HoverState | null>(null)
-  // The page stays mounted while hidden, and a card left by a click gets no mouseleave: its chart tooltip was still on
-  // when the visitor came back. It clears when the page is hidden.
   useLayoutEffect(() => () => setHover(null), [])
   const carouselRef = useRef<HighlightCarouselHandle>(null)
-  // Only the layout this window shows is drawn (both in the server's HTML, where CSS picks): the grid from 1024, the
-  // moving rail and its arrows below.
   const tier = useWindowTier()
   const grid = shownFrom(tier, "lg")
   const rail = shownBelow(tier, "lg")

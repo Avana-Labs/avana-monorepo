@@ -12,11 +12,6 @@ export const ASK_AI_NAME_MIN_PX = 128
 /** The most room the full table keeps for a name before it drops to one figure: a pair with its icons, whole. */
 export const ASK_AI_NAME_MAX_PX = 240
 
-/**
- * The width the widest row name needs whole: its cell as drawn plus what its one-line text is cut by. A token or pair
- * name keeps its letters ("cbETH", "ETH / USDT"), so the table drops to one figure before it cuts one ("cb…",
- * "ETH / US…").
- */
 export function widestName(table: HTMLTableElement, column: number): number {
   let widest = 0
   for (const row of Array.from(table.tBodies[0]?.rows ?? [])) {
@@ -31,22 +26,15 @@ export function widestName(table: HTMLTableElement, column: number): number {
 
 export type AskAIFitTableRow = {
   id: string
-  /** The first column: the row's name, cut to one line with an ellipsis. */
   name: ReactNode
   /** The name in the one-figure table, when it must carry a figure the menu leaves out (`oneFigureHidden`). */
   oneFigureName?: ReactNode
-  /** One cell per figure column, in the order of `columns.slice(1)`. */
   figures: ReactNode[]
   className?: string
   testId?: string
 }
 
-/**
- * An Ask AI card's table, sized by the card rather than the screen (A4: a 641 px table in a 360 px chat column
- * at 1024, its Value column behind a sideways scroll). It shows every column while they fit beside a name of at least
- * `ASK_AI_NAME_MIN_PX`; when they don't, it shows the name and one figure, picked from the header's menu, as the app's
- * phone tables do (C41). Names never wrap, figures never break, and the table never scrolls sideways.
- */
+/** Names never wrap, figures never break, and the table never scrolls sideways. */
 export function AskAIFitTable({
   columns,
   rows,
@@ -58,20 +46,14 @@ export function AskAIFitTable({
   rightFigures,
   className,
 }: {
-  /** Header labels: the name column first, then one per figure. */
   columns: string[]
   rows: AskAIFitTableRow[]
-  /** Changes whenever a cell's text changes, so the fit is measured again. */
   contentKey: string
-  /** The figure (an index into `columns.slice(1)`) the one-figure table starts on. */
   defaultFigure?: number
-  /** A `#` column before the name, in the full table only. */
   numbered?: boolean
   /** Figures (indices into `columns.slice(1)`) the one-figure menu leaves out because the rows' names carry them. */
   oneFigureHidden?: number[]
-  /** "prose": a table written in an answer: no box, a plain header row, thin lines. */
   variant?: "card" | "prose"
-  /** Figures (indices into `columns.slice(1)`) set right, as numbers are. */
   rightFigures?: number[]
   className?: string
 }) {
@@ -81,10 +63,8 @@ export function AskAIFitTable({
   const boxRef = useRef<HTMLDivElement | null>(null)
   const tableRef = useRef<HTMLTableElement | null>(null)
   const nameRef = useRef<HTMLTableCellElement | null>(null)
-  // Header labels are the card's English names ("Asset", "Deposit APY"): shown in the viewer's language.
   const figureLabels = columns.slice(1).map((label) => t(label))
   const [width, setWidth] = useState(0)
-  // The box width the full table needs, measured from the full table itself for this content.
   const [fit, setFit] = useState<{ key: string; needPx: number } | null>(null)
   const [picked, setPicked] = useState<number | null>(null)
   const needPx = fit?.key === contentKey ? fit.needPx : null
@@ -101,14 +81,11 @@ export function AskAIFitTable({
     return () => observer.disconnect()
   }, [])
 
-  // Measure only the full table: its figures keep their natural width and the name takes what is left, so the room
-  // the figures need is the table's width less the name's.
   useLayoutEffect(() => {
     if (oneFigure || width === 0) return
     const table = tableRef.current
     const name = nameRef.current
     if (!table || !name) return
-    // A long name (a sentence in a written table) is still cut past ASK_AI_NAME_MAX_PX rather than hide every figure.
     const nameNeeds = Math.min(ASK_AI_NAME_MAX_PX, Math.max(ASK_AI_NAME_MIN_PX, widestName(table, name.cellIndex)))
     const next = table.scrollWidth - name.getBoundingClientRect().width + nameNeeds
     setFit((current) => (current?.key === contentKey && Math.abs(current.needPx - next) < 1 ? current : { key: contentKey, needPx: next }))
@@ -137,7 +114,6 @@ export function AskAIFitTable({
               {columns[0] ? t(columns[0]) : null}
             </th>
             {oneFigure ? (
-              // The header gives way to the names: a long label is cut before a pair is.
               <th scope="col" className="pl-1 pr-3 text-right">
                 <span className="inline-flex min-w-0 max-w-[6.5rem] justify-end">
                   <PickerMenu

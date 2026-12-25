@@ -13,12 +13,7 @@ function normalizeBorrowAssetKey(value: string) {
   return value.trim().toLowerCase()
 }
 
-/**
- * The borrow asset once the collateral changes to `poolId`: the same base asset on the new pool's Spoke when that
- * collateral can lend it; none when it cannot, with the asset's symbol so the page can ask for another one (it must
- * never switch silently: USDC became GHO and the GHO borrow was executed, anvil-qa F-056); and the market's first
- * borrowable token when nothing was chosen.
- */
+/** The borrow asset once the collateral changes to `poolId`: the same base asset on the new pool's Spoke when that collateral can lend it; none when it cannot, with the asset's symbol so the page can ask for another one (it must never switch silently: USDC became GHO and the GHO borrow was executed, anvil-qa F-056); and the market's first borrowable token when nothing was chosen. */
 export function borrowAssetForPool(
   state: BorrowSystemState,
   currentAssetId: string,
@@ -36,10 +31,6 @@ export function borrowAssetForPool(
   return { assetId: firstTokenId ? resolveBorrowAssetId(state, firstTokenId, poolId) : "", unavailableSymbol: null }
 }
 
-/**
- * Whether a debt is in `rawAssetId`: its scoped id, base asset or symbol. Ask AI's Repay names the asset (`gho`), which
- * resolves to one Spoke's id; a debt on another Spoke's GHO was missed and the card fell back to "Borrow GHO".
- */
 export function debtMatchesAsset(state: BorrowSystemState, debtAssetId: string, rawAssetId: string) {
   const wanted = normalizeBorrowAssetKey(rawAssetId)
   if (!wanted) return false
@@ -50,7 +41,6 @@ export function debtMatchesAsset(state: BorrowSystemState, debtAssetId: string, 
   return own.some((key) => keys.has(key)) || keys.has(normalizeBorrowAssetKey(debtAssetId.split(":").pop() ?? ""))
 }
 
-/** Map short route params (`usdc`) to scoped engine asset ids (`uni-v3-bluechip:usdc`). */
 export function resolveBorrowAssetId(state: BorrowSystemState, rawAssetId: string, marketId?: string) {
   const trimmed = rawAssetId.trim()
   if (!trimmed) return trimmed
@@ -117,7 +107,6 @@ type BorrowContextSession = {
   borrowableAssets: Array<BorrowContextAsset>
 }
 
-/** A borrowable as the picker reads it: its rate with the premium fields the Borrow list reads (`BorrowableAsset`). */
 type BorrowContextAsset = {
   id: string
   name: string
@@ -161,21 +150,13 @@ export function resolveBorrowMarketForAsset(
   preferredMarketId?: string,
 ) {
   const scopedAsset = session.state.assets[assetId]
-  // The base token (`usdc`) re-scopes cleanly into any market's spoke; the full
-  // scoped id (`uni-v3-stable:usdc`) does not, so match the explicit choice on it.
   const baseToken = scopedAsset?.baseAssetId ?? assetId
 
-  // Honor an explicit, valid market choice first (e.g. the user picked a
-  // collateral pool). Re-scoping the debt to that market's spoke is intentional
-  // when the user changes venue.
   if (preferredMarketId && resolveBorrowSelectionInMarket(session, baseToken, preferredMarketId)) {
     return preferredMarketId
   }
 
-  // Otherwise keep a venue-scoped asset on its OWN venue. Borrowing
-  // `uni-v3-stable:usdt` must default to a uni-v3-stable collateral market — not
-  // whatever `:usdt` pool happens to sort first (which would silently re-scope
-  // the debt to e.g. `curve-stable:usdt` and surface it on the wrong asset page).
+  // Otherwise keep a venue-scoped asset on its OWN venue.
   if (scopedAsset) {
     for (const marketId of borrowMarketCandidates(session, preferredMarketId)) {
       const market = session.state.markets[marketId]
@@ -222,17 +203,11 @@ export function resolveBorrowTokenSelection(
 const sameLabel = (a: string | undefined, b: string | undefined) =>
   (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase()
 
-/** Whether two markets list the same pair ("USDC / USDT"), whatever Spoke they sit on. */
 function samePair(state: BorrowSystemState, a: string, b: string) {
   return sameLabel(state.markets[a]?.display.name, state.markets[b]?.display.name)
 }
 
-/**
- * Whether the wallet's LP in `candidateId` can be pledged on the pinned market's page: same chain and venue (a v4
- * market never offers v3 or Slipstream LP), and either the same integration (the CDP Spoke) or the pinned market's own
- * pair. A Stable USDC/USDT page offered a USDC/DAI LP and said "No LP yet" while the wallet held USDC/USDT LP of the
- * Smart Loop Spoke (Sepolia run S3).
- */
+/** Whether the wallet's LP in `candidateId` can be pledged on the pinned market's page: same chain and venue (a v4 market never offers v3 or Slipstream LP), and either the same integration (the CDP Spoke) or the pinned market's own pair. */
 function matchesPinnedMarket(state: BorrowSystemState, pinnedMarketId: string, candidateId: string) {
   const pinned = state.markets[pinnedMarketId]
   const candidate = state.markets[candidateId]
@@ -244,10 +219,6 @@ function matchesPinnedMarket(state: BorrowSystemState, pinnedMarketId: string, c
   )
 }
 
-/**
- * The markets the wallet holds LP in, one item per market. With `pinnedMarketId` (a page opened on one market), only
- * markets of the same integration and venue are kept.
- */
 export function supplySelectItemsForWallet(session: BorrowContextSession, walletId: string, pinnedMarketId?: string) {
   return session.marketSummaries
     .filter((pool) => !pinnedMarketId || matchesPinnedMarket(session.state, pinnedMarketId, pool.id))
@@ -267,7 +238,6 @@ export function supplySelectItemsForWallet(session: BorrowContextSession, wallet
       }
     })
     .filter((item) => item.walletLpUsd > 0)
-    // The pinned market's own pair leads.
     .sort((a, b) =>
       pinnedMarketId
         ? Number(samePair(session.state, pinnedMarketId, b.id)) - Number(samePair(session.state, pinnedMarketId, a.id))
@@ -300,7 +270,6 @@ export function removeSelectItemsForWallet(session: BorrowContextSession, wallet
       }
     })
     .filter((item): item is NonNullable<typeof item> => Boolean(item && item.collateralUsd > 0))
-    // C15: the largest pledge first, as every collateral picker lists them.
     .sort((a, b) => b.collateralUsd - a.collateralUsd)
     .map(({ collateralUsd: _collateralUsd, ...item }) => item)
 }
@@ -316,8 +285,6 @@ export function borrowSelectItemsForMarket(
   const symbolCount = new Map<string, number>()
   for (const asset of assets) symbolCount.set(asset.symbol, (symbolCount.get(asset.symbol) ?? 0) + 1)
   return assets.map((asset) => {
-    // The asset's OWN available liquidity, under the rate. Every action's picker reads the same two lines: the APY,
-    // then the liquidity: no green premium, no position room in its place.
     const liquidityUsd = assetAvailableUsd(session.state, asset.id)
     const spokeId = session.state.assets[asset.id]?.spokeId ?? asset.id.split(":")[0]
     const spokeName =
@@ -328,8 +295,6 @@ export function borrowSelectItemsForMarket(
       id: asset.id,
       name: asset.name,
       symbol: asset.symbol,
-      // Laid out as Withdraw: the asset's kind under its name ("Stable · Core"), the cost in bold on the right, what
-      // can be borrowed under it. The Spoke's long name cut off mid-word ("GHO on Uniswap v3 Blue-…").
       sublabel:
         (symbolCount.get(asset.symbol) ?? 0) > 1 && spokeName
           ? // "Uniswap v2 LPs", not "GHO on Uniswap v2 LPs" under "GHO".
@@ -338,9 +303,7 @@ export function borrowSelectItemsForMarket(
               spokeName,
             )
           : formatLendMarketDropdownSublabel(asset.symbol) || spokeName || undefined,
-      // The base Borrow APY, as the Borrow list quotes it (`borrowApyFigures`); the premium is on the review.
       trailingLabel: `${fixedDigits(borrowApyFigures(asset.borrowApr, asset.riskPremiumAprPct).baseApyPct, 2)}% APY`,
-      // These are the market's own figures: a guest sees them too.
       marketFigures: true,
       // The asset's liquidity on its Spoke, under that name, so it never reads as "Available to borrow".
       ...(liquidityUsd != null
@@ -350,7 +313,6 @@ export function borrowSelectItemsForMarket(
   })
 }
 
-/** The listing name of a Spoke, from any of its markets; empty when none names it. */
 function spokeNameOf(session: BorrowContextSession, spokeId: string | undefined): string {
   if (!spokeId) return ""
   return Object.values(session.state.markets).find((market) => market.spokeId === spokeId && market.spokeName)?.spokeName?.trim() ?? ""
@@ -372,10 +334,8 @@ export function claimSelectItemsForWallet(session: BorrowContextSession, walletI
         id: position.id,
         name: market?.display.name ?? position.marketId,
         symbol: visuals[0]?.symbol ?? "Fees",
-        // Both tokens and the venue, as every other LP list: one token's logo and name read as a single-token position.
         sublabel: market ? formatBorrowMarketContext({ venue: market.display.venue, feeTier: market.display.feeTier }) : undefined,
         pairSymbols: visuals.length >= 2 ? ([visuals[0]!.symbol, visuals[1]!.symbol] as [string, string]) : undefined,
-        // The figure alone, as Pledge's list: the page's title already says what it is.
         trailingLabel: formatActionUsd(claimableUsd),
         claimableUsd,
         marketId: position.marketId,
@@ -394,7 +354,6 @@ export function repaySelectItemsForWallet(session: BorrowContextSession, walletI
   const account = session.state.accounts[walletId]
   if (!account) return []
 
-  // Only the debts still owed, the largest first.
   return account.debtPositions
     .map((position) => {
       const asset = session.state.assets[position.assetId]

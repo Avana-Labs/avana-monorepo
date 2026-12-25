@@ -9,7 +9,6 @@ import { BORROW_MARKET_OPTIONS, borrowMarketForSpoke } from "@/app/lib/markets/f
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 
-/** The chip's soft fill per health band, in the band's own color, as the app's other tinted status pills use. */
 export const BAND_FILL: Readonly<Record<string, string>> = {
   safe: "bg-emerald-500/10",
   moderate: "bg-amber-500/10",
@@ -17,10 +16,7 @@ export const BAND_FILL: Readonly<Record<string, string>> = {
   danger: "bg-rose-500/10",
 }
 
-/**
- * "Health 1.74 · Watch" (one account) or "Lowest health 2.11 · Moderate" (several), tinted by its band. A group whose
- * accounts owe nothing has no health factor: it reads "No debt", in the safe band's tint, so every group keeps a pill.
- */
+/** A group whose accounts owe nothing has no health factor: it reads "No debt", in the safe band's tint, so every group keeps a pill. */
 export function HealthChip({
   value,
   lowest = false,
@@ -28,7 +24,6 @@ export function HealthChip({
 }: {
   value: number | null
   lowest?: boolean
-  /** Only the band ("Moderate"), where the card beside it already shows the figure. */
   bandOnly?: boolean
 }) {
   const { t } = useTranslation()
@@ -48,7 +43,6 @@ export function HealthChip({
   )
 }
 
-/** The page's tinted status pill (a group's health, an account card's status): a dot, then its words. */
 export function StatusPill({
   className,
   dotClassName,
@@ -74,10 +68,7 @@ export function StatusPill({
   )
 }
 
-/**
- * A Spoke group: its title, then its accounts' table, always open. It has no card or border around it: like Earn's
- * "My deposits", the title sits over the table's header strip and rows.
- */
+/** A Spoke group: its title, then its accounts' table, always open. It has no card or border around it: like Earn's "My deposits", the title sits over the table's header strip and rows. */
 export function SpokeGroupSection({ header, children }: { header: ReactNode; children: ReactNode }) {
   return (
     <section>
@@ -89,11 +80,6 @@ export function SpokeGroupSection({ header, children }: { header: ReactNode; chi
 
 const VENUE_ICON_PX = { md: 22, sm: 16 } as const
 
-/**
- * The logo of the DEX a group's positions come from (Uniswap, Aerodrome...), read from its venue label. A venue no
- * DEX matches gets its first letter in a plain circle, so every header keeps the same shape. `sm` is the 16px logo an
- * LP row's second line starts with.
- */
 export function VenueIcon({ venue, size = "md" }: { venue: string; size?: keyof typeof VENUE_ICON_PX }) {
   const market = borrowMarketForSpoke(venue)
   const src = market ? BORROW_MARKET_OPTIONS.find((option) => option.id === market)?.iconSrc : undefined
@@ -128,11 +114,6 @@ export function VenueIcon({ venue, size = "md" }: { venue: string; size?: keyof 
   )
 }
 
-/**
- * The group's title: the venue's logo and name, in the section title's type (Earn's "My deposits"), then any details.
- * The Borrow groups show the name alone (no Hub or count: the rows under it say what is there). `dex` names the DEX when
- * the venue is a Spoke's own name, so the logo still matches.
- */
 export function GroupTitle({ venue, details = [], dex }: { venue: string; details?: string[]; dex?: string }) {
   return (
     <div className="flex min-w-0 items-center gap-2">

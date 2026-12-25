@@ -20,26 +20,16 @@ export const NETWORK_SWITCH_SLOW_MS = 20_000
 /** A switch that lands sooner than this never shows its status line next to the wallet pill. */
 const STATUS_DELAY_MS = 200
 
-/** The compact status a switch shows while it loads. */
 export function networkSwitchStatusText(pending: NetworkSwitch, t: (key: string) => string): string {
   if (pending.funding) return t("Funding your Sandbox…")
   return t("Switching to {network}…").replace("{network}", networkModeFor(pending.target).label)
 }
 
-/** The tab's Sandbox engine, booted (or failed). */
 async function sandboxEngineReady(): Promise<void> {
   const reads = await import("@/app/lib/sandbox-mode/reads")
   await reads.getSandboxEngine()
 }
 
-/**
- * The network switch's progress, landing and notice. The page stays in place: a slim brand line
- * runs along the top of the viewport and a short status sits under the wallet pill ("Switching to
- * Base Sepolia…", or "Funding your Sandbox…" on a tab's first Sandbox visit) while the sections
- * below show their own loading states. The switch lands once the server render for the new mode is
- * on screen and, in Sandbox, the tab's engine is up; the mode's notice (`NetworkNoticeSlot`, under the
- * header) then shows again. Each page load shows it too.
- */
 export function NetworkSwitchStatus() {
   const mode = useNetworkMode()
   const pending = useNetworkSwitch()
@@ -49,7 +39,6 @@ export function NetworkSwitchStatus() {
   const startedAt = pending?.startedAt ?? 0
   const arrived = target !== null && mode === target
 
-  // Landing: the new mode is on screen (and the Sandbox engine is up).
   useEffect(() => {
     if (!target || failed || !arrived) return
     let cancelled = false
@@ -70,7 +59,6 @@ export function NetworkSwitchStatus() {
     }
   }, [arrived, failed, startedAt, target])
 
-  // Slow after 20 seconds; a Sandbox that fails to start fails the switch.
   useEffect(() => {
     if (!target || failed) return
     const slow = window.setTimeout(
@@ -93,11 +81,6 @@ export function NetworkSwitchStatus() {
   )
 }
 
-/**
- * Slim brand line at the top of the viewport (the page-loading bar's look): it starts at once,
- * moves on when the new server render arrives, creeps while the Sandbox engine starts, and fills
- * and fades when the switch lands.
- */
 function NetworkSwitchProgress({ loading, arrived }: { loading: boolean; arrived: boolean }) {
   const [shown, setShown] = useState(false)
   const [started, setStarted] = useState(false)
@@ -107,7 +90,6 @@ function NetworkSwitchProgress({ loading, arrived }: { loading: boolean; arrived
     if (loading) {
       wasLoading.current = true
       setShown(true)
-      // One frame at the start position, so the first step animates.
       const frame = window.requestAnimationFrame(() => setStarted(true))
       return () => window.cancelAnimationFrame(frame)
     }
@@ -121,7 +103,6 @@ function NetworkSwitchProgress({ loading, arrived }: { loading: boolean; arrived
   }, [loading])
 
   const progress = !loading ? 100 : !started ? 8 : arrived ? 90 : 40
-  // Waiting on the Sandbox engine, the line creeps instead of stopping.
   const duration = loading && arrived ? 8000 : 500
 
   return (

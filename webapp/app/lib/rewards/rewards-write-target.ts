@@ -4,11 +4,7 @@ import { isSandboxPage } from "@/app/lib/network-mode/client"
 import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
 import { getSiweSession } from "@/app/lib/siwe/auth-store"
 
-/**
- * Where a rewards write goes, and for which wallet. On a Sandbox page it is the tab's Sandbox engine, for the Sandbox
- * wallet, which is always signed in: redeeming, recording a quest and pinning are simulated actions there. Otherwise it
- * is the deployment, for the signed-in wallet. Null without a sign-in, a deployment or a client.
- */
+/** Where a rewards write goes, and for which wallet. On a Sandbox page it is the tab's Sandbox engine, for the Sandbox wallet, which is always signed in: redeeming, recording a quest and pinning are simulated actions there. */
 export async function rewardsWriteTarget(): Promise<{ client: ConvexReactClient; wallet: string } | null> {
   const sandbox = isSandboxPage()
   if (!sandbox && !hasConvexClient) return null

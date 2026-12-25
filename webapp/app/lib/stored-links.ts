@@ -1,8 +1,4 @@
-/**
- * Links already saved in the database keep the address their page had when they were written: a notification's receipt
- * at /transactions/<hash>, a rate alert's market at /lend/markets/<id>. They are read as today's address here, so the
- * old addresses need no redirect rule. Ask AI's messages save no page address: its cards build theirs when drawn.
- */
+/** Links already saved in the database keep the address their page had when they were written: a notification's receipt at /transactions/<hash>, a rate alert's market at /lend/markets/<id>. */
 const MOVED: ReadonlyArray<readonly [RegExp, string]> = [
   [/^\/transactions(?=[/?#]|$)/, "/activity"],
   [/^\/(?:lend\/markets|hub\/assets)(?=\/[^/?#])/, "/earn/assets"],

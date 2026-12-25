@@ -23,13 +23,7 @@ export function DesktopTableSurface({ children, className }: { children: ReactNo
   return <div className={cn("overflow-hidden rounded-radius-xl bg-transparent", className)}>{children}</div>
 }
 
-/**
- * Sortable column header (the Loop table's): a plain label button in the header strip's sentence
- * case that never wraps; the active column turns foreground and shows a small arrow for its
- * direction. Pair the `<th>` with `aria-sort={tableAriaSort(active, direction)}`. `hint`
- * explains the column on hover. `truncate` lets the label end in an ellipsis when its box is too
- * narrow (a phone header's second label) instead of running past it.
- */
+/** Sortable column header (the Loop table's): a plain label button in the header strip's sentence case that never wraps; the active column turns foreground and shows a small arrow for its direction. */
 export function SortHeaderButton({
   label,
   active,
@@ -45,7 +39,6 @@ export function SortHeaderButton({
   onClick: () => void
   hint?: string
   truncate?: boolean
-  /** Let a long label (a translation) break onto a second line instead of an ellipsis; the column keeps its width. */
   wrap?: boolean
 }) {
   const fit = truncate || wrap
@@ -84,12 +77,7 @@ export function SortHeaderButton({
   )
 }
 
-/**
- * Header of a fitted table's phone figure column (`fittedTableLayout`): its own sort button from sm, and on phones
- * "Primary · Secondary", right-aligned, the second label naming the figure's sub-line (`PhoneSubline`), as the Loop
- * table's "Collateral · CF" names its sub-line. Pass the two columns' sort buttons; give `secondary` `truncate`, so a
- * long translation ends in an ellipsis rather than running into the Asset label.
- */
+/** Pass the two columns' sort buttons; give `secondary` `truncate`, so a long translation ends in an ellipsis rather than running into the Asset label. */
 export function PhoneFigureHeader({ primary, secondary }: { primary: ReactNode; secondary: ReactNode }) {
   return (
     <>
@@ -105,15 +93,8 @@ export function PhoneFigureHeader({ primary, secondary }: { primary: ReactNode; 
   )
 }
 
-/** One figure a phone table's switchable column can show. */
 export type PhoneFigureOption<K extends string> = { id: K; label: string }
 
-/**
- * A phone table's switchable figure: on a phone each list keeps `#`, the asset and one
- * figure, and the figure's header is a small menu (the app's dropdown) that switches the figure for every row at once.
- * From sm the table's own header shows instead (`desktop`). Labels are passed translated: one wider than its figures
- * ("Gebühren-APY") reads whole over the free end of the asset's header beside it, up to 11rem.
- */
 export function PhoneFigureMenu<K extends string>({
   options,
   value,
@@ -123,7 +104,6 @@ export function PhoneFigureMenu<K extends string>({
   options: readonly PhoneFigureOption<K>[]
   value: K
   onChange: (value: K) => void
-  /** The header shown from sm; omitted in a phone-only column (`PhoneFigureColumnHeader`). */
   desktop?: ReactNode
 }) {
   const { t } = useTranslation()
@@ -138,7 +118,6 @@ export function PhoneFigureMenu<K extends string>({
           onChange={onChange}
           label={t("Figure shown")}
           testId="phone-figure-menu"
-          // A 32px touch area like the sort headers beside it (drawn 18px tall).
           triggerClassName="tap-area-y relative max-w-44 shrink-0 gap-1 rounded-sm text-right text-inherit [--tap-min:32px]"
           trigger={
             <>
@@ -152,10 +131,6 @@ export function PhoneFigureMenu<K extends string>({
   )
 }
 
-/**
- * The header of a detail or Portfolio table's phone figure column: phones only, the figure
- * menu right-aligned at the strip's end. Put it right after the name's header; `PhoneFigureColumnCell` fills the rows.
- */
 export function PhoneFigureColumnHeader<K extends string>({
   options,
   value,
@@ -174,7 +149,6 @@ export function PhoneFigureColumnHeader<K extends string>({
   )
 }
 
-/** A row's cell in a phone figure column: phones only, the figure the header's menu picked, right-aligned. */
 export function PhoneFigureColumnCell({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <td className={cn(PHONE_FIGURE_BODY, className)} data-testid="phone-figure-value">
@@ -184,7 +158,6 @@ export function PhoneFigureColumnCell({ children, className }: { children: React
   )
 }
 
-/** A row's cell in a phone table's switchable column: the picked figure on a phone, the table's own value from sm. */
 export function PhoneFigureCell({ phone, desktop }: { phone: ReactNode; desktop: ReactNode }) {
   return (
     <>
@@ -196,10 +169,7 @@ export function PhoneFigureCell({ phone, desktop }: { phone: ReactNode; desktop:
   )
 }
 
-/**
- * The second figure under a fitted table's phone figure: a 12px muted line on phones only (`TABLE_PHONE_SUBLINE`).
- * `className` adds to it (Portfolio 2 cuts a long line with `truncate`).
- */
+/** The second figure under a fitted table's phone figure: a 12px muted line on phones only (`TABLE_PHONE_SUBLINE`). `className` adds to it (Portfolio 2 cuts a long line with `truncate`). */
 export function PhoneSubline({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={cn(TABLE_PHONE_SUBLINE, className)}>{children}</div>
 }
@@ -207,15 +177,6 @@ export function PhoneSubline({ children, className }: { children: ReactNode; cla
 const TABLE_SCROLL_ARROW_CLASS =
   "inline-flex size-6 items-center justify-center rounded-full text-foreground transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-30 dark:text-white"
 
-/**
- * Shared desktop table shell: a `table-fixed` table sized by `tableColumnLayout`. It fills its
- * container above `layout.minWidth`; below that the columns scroll horizontally under the
- * pinned identity column (`tableStickyCell`), and prev/next arrows appear in the header strip.
- *
- * A `fittedTableLayout` (it sets `layout.fit`) drops columns below xl instead: each width shows
- * only the columns that fit whole, and phones the identity column and one figure, so the table
- * does not scroll and no arrows show. Its cells hide with the layout's `cell` / `header` classes.
- */
 export function ScrollableTable({
   layout,
   children,
@@ -242,11 +203,9 @@ export function ScrollableTable({
     if (!scroller) return
     scroller.addEventListener("scroll", measure, { passive: true })
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure)
-    // The observer reports the first size by itself, after layout: measuring here would force one in the page's first frame.
     if (!observer) measure()
     observer?.observe(scroller)
-    // The table can change width while the scroller doesn't (fonts, columns settling): re-measure then too,
-    // so stale scroll arrows never sit on a table that fits.
+    // The table can change width while the scroller doesn't (fonts, columns settling): re-measure then too, so stale scroll arrows never sit on a table that fits.
     if (scroller.firstElementChild) observer?.observe(scroller.firstElementChild)
     return () => {
       scroller.removeEventListener("scroll", measure)
@@ -257,7 +216,6 @@ export function ScrollableTable({
   const scrollByPage = (direction: 1 | -1) => {
     const scroller = scrollerRef.current
     if (!scroller) return
-    // Page by the scrolled region (the viewport minus the pinned identity column).
     const pinned = scroller.querySelector<HTMLElement>("thead th.sticky")
     const step = Math.max(120, scroller.clientWidth - (pinned?.offsetWidth ?? 0) - 48)
     scroller.scrollBy({ left: direction * step, behavior: "smooth" })
@@ -267,15 +225,11 @@ export function ScrollableTable({
   const fit = layout.fit
 
   return (
-    // overflow-hidden: without it a phone's layout viewport widens to the table's scroll width
-    // (the whole page then scrolls sideways) even though the inner scroller clips it.
+    // overflow-hidden: without it a phone's layout viewport widens to the table's scroll width (the whole page then scrolls sideways) even though the inner scroller clips it.
     <div className="relative overflow-hidden">
       <div
         ref={scrollerRef}
         tabIndex={overflowing ? 0 : undefined}
-        // Phones: the data columns snap to the pinned identity column's edge (its phone width is 204px, see
-        // TABLE_COLUMN_PHONE_CLASS), so a swipe always rests on whole columns instead of a figure cut in half.
-        // A fitted table does not scroll on phones, so it has no snapping.
         className={
           fit
             ? "overflow-x-auto overscroll-x-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -341,7 +295,6 @@ export function ScrollableTable({
   )
 }
 
-/** Unlabelled header over a row-action column; the header strip (`TABLE_HEADER_ROW`) styles it. */
 export function SilentActionHeader({ className }: { className?: string }) {
   return <th className={cn("px-4", className)} />
 }
@@ -361,7 +314,6 @@ export function HoverActionGroup({
   return (
     <div
       className={cn(
-        // Touch screens have no hover, so the pills stay at full strength there.
         "flex gap-1.5 opacity-60 transition-opacity duration-200 ease-out group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100",
         align === "start" ? "justify-start" : "justify-end",
         className,
@@ -372,21 +324,11 @@ export function HoverActionGroup({
   )
 }
 
-/**
- * Shared classes for the bare "open this row" affordance at the end of a desktop
- * table row: a long diagonal arrow that rests muted and sharpens to full
- * contrast on row hover or keyboard focus (same read as the borrow detail
- * tables). Replaces the round chevron chip, which looked like a control rather
- * than a pointer to the detail page the whole row already opens.
- */
+/** Replaces the round chevron chip, which looked like a control rather than a pointer to the detail page the whole row already opens. */
 export const ROW_OPEN_ARROW_CLASS =
   "inline-flex size-9 items-center justify-center rounded-full text-muted-foreground/60 transition-colors duration-200 ease-out hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background group-hover:text-foreground group-focus-within:text-foreground"
 
-/**
- * The arrow itself. Rendered well above the 14px table-icon default: hugeicons
- * draws the diagonal inside the middle ~13 units of its 24-unit box, so the
- * glyph has to be sized up before the shaft reads as long rather than stubby.
- */
+/** Rendered well above the 14px table-icon default: hugeicons draws the diagonal inside the middle ~13 units of its 24-unit box, so the glyph has to be sized up before the shaft reads as long rather than stubby. */
 export function RowOpenArrowIcon({ className }: { className?: string }) {
   return <ArrowUpRightLong className={cn("!size-[26px]", className)} strokeWidth={1.5} aria-hidden />
 }

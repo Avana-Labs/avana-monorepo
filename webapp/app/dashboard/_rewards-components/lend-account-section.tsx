@@ -17,11 +17,6 @@ import { useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 
 const EMPTY_LEND_TAB: PortfolioLendTabData = { investments: [], positions: [], strategyBuckets: [], history: [] }
 
-/**
- * The lend account overview (performance metrics + supplied-asset table) that used
- * to live on the dashboard. Self-contained: it reads the live lend session directly
- * so it can be dropped onto the rewards Lend tab with no prop wiring.
- */
 export function LendAccountSection({ returnHref = "/portfolio" }: { returnHref?: string }) {
   const { t } = useTranslation()
   const { walletId } = useAvanaIdentity()
@@ -29,10 +24,7 @@ export function LendAccountSection({ returnHref = "/portfolio" }: { returnHref?:
   const priceFor = useCanonicalPriceFor()
   const dashboardLend = useDashboardLendLive(walletId, lendSession)
   const lendMarketIds = useMemo(() => new Set(Object.keys(lendSession.state.markets)), [lendSession.state.markets])
-  // Value every supplied position at the live oracle price so the Deposited column,
-  // "Total Supplied", Net APY weighting and interest accrual all agree to the cent
-  // (financial app — the sum of the table MUST equal the headline). Unpriced tokens
-  // keep their stored supplied value.
+  // Value every supplied position at the live oracle price so the Deposited column, "Total Supplied", Net APY weighting and interest accrual all agree to the cent (financial app — the sum of the table MUST equal the headline).
   const lendTabData = useMemo<PortfolioLendTabData>(() => {
     const base = dashboardLend ?? EMPTY_LEND_TAB
     return {
@@ -44,7 +36,6 @@ export function LendAccountSection({ returnHref = "/portfolio" }: { returnHref?:
     }
   }, [dashboardLend, priceFor])
   const balanceMetrics = buildLendBalanceMetrics(lendTabData)
-  // Rewards/claimable stay on the assets Claim path — not on Lend Balance cards.
   const claimMetrics = buildLendDashboardMetrics(lendTabData)
   const [isClaiming, setIsClaiming] = useState(false)
 

@@ -7,7 +7,6 @@ export type LendMarket = {
   apy: number
   apyChange24h: number
   tvl: string
-  /** Raw USD TVL — the hero aggregates this directly instead of re-parsing `tvl`. */
   tvlUsd?: number
   utilization: number
   type: string
@@ -23,7 +22,6 @@ export type LendPageData = {
   featuredAssets: Readonly<Record<string, LendFeaturedAsset>>
   featuredSequence: ReadonlyArray<LendFeaturedAssetId>
   featuredSnapshots: ReadonlyArray<LendFeaturedSnapshot>
-  /** The featured GHO card; null when GHO is not listed. */
   featuredGho?: LendFeaturedGho | null
   assetGroups: ReadonlyArray<LendAssetGroup>
 }

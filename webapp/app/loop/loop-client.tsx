@@ -9,8 +9,6 @@ import { LoopFeatured } from "./components/loop-featured"
 
 export function LoopClient({ pageData }: { pageData: LoopPageData }) {
   const { t } = useTranslation()
-  // Render the server-provided page data as-is: it already carries the live Convex markets, so the first paint is
-  // real and nothing swaps underneath the reader. Wallet positions are shown on the detail and action pages.
   return (
     <main className="container mx-auto px-4 pb-8 pt-6 md:pt-10">
       <div className="mx-auto max-w-[1120px]">

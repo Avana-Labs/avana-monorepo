@@ -16,15 +16,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 import { DrawnCheck } from "@/app/components/motion/drawn-check"
 
-/**
- * The processing stage narrates its (synthetic) work like a reasoning stream — one
- * readable line at a time — instead of a bare spinner. Lines are per-action and flow
- * through `t()`, so they translate with the header language switcher.
- *
- * Cadence is tuned so a 5-line script fully reveals within PROCESSING_SIMULATED_MS
- * (see action-submit-runtime.ts); the last line keeps spinning until the flow advances
- * to `success` and this component unmounts.
- */
+/** The processing stage narrates its (synthetic) work like a reasoning stream — one readable line at a time — instead of a bare spinner. */
 const LINE_MS = 360
 const WALLET_LINE = "Confirm in your wallet"
 const CHAIN_LINE = "Confirming on-chain"
@@ -87,7 +79,6 @@ const SCRIPTS: Record<string, string[]> = {
     "Boosting your borrowing power",
     "Finalizing your position",
   ],
-  // A points redemption buys a fee discount: no market to connect to, nothing sent to the wallet.
   redeem: [
     "Tallying your rewards",
     "Verifying eligibility",
@@ -104,11 +95,7 @@ const SCRIPTS: Record<string, string[]> = {
   ],
 }
 
-/**
- * Pick the narration script for an action from its verb. Order matters: "supply" (pledge
- * collateral) must not fall into the lend-deposit branch. Covers all descriptor verbs —
- * Borrow, Repay, Supply, Remove, Claim, Deposit, Withdraw, Swap — with a generic fallback.
- */
+/** Pick the narration script for an action from its verb. Order matters: "supply" (pledge collateral) must not fall into the lend-deposit branch. */
 export function processingNarrationScript(verb: string): string[] {
   const v = (verb || "").trim().toLowerCase()
   if (v.includes("borrow")) return SCRIPTS.borrow
@@ -155,7 +142,6 @@ function useWalletSigned(): boolean {
   return log.some((event) => event.kind === "transaction" && event.phase === "done")
 }
 
-/** Whether the wallet has answered for the action in flight: its button then stops asking for the wallet. */
 export function useActionSigned(): boolean {
   const signed = useWalletSigned()
   return Boolean(useChainProgress().sentAt) || signed
@@ -180,7 +166,6 @@ function NarrationLine({ done, children }: { done: boolean; children: ReactNode 
       )}
     >
       {done ? (
-        // The step's spinner gives way to a tick that draws itself on.
         <span className="check-pop inline-flex" data-checked="true">
           <DrawnCheck drawn drawIn className="size-4 shrink-0 text-brand" />
         </span>
@@ -194,7 +179,6 @@ function NarrationLine({ done, children }: { done: boolean; children: ReactNode 
 
 function LiveChainNarration() {
   const { t } = useTranslation()
-  // The card opens before the wallet does: whatever a previous action left is cleared here.
   useLayoutEffect(() => resetChainProgress(), [])
   const progress = useChainProgress()
   const signed = useWalletSigned() || Boolean(progress.sentAt)
@@ -241,7 +225,6 @@ function LiveChainNarration() {
 
 function TimedNarration({ verb }: { verb: string }) {
   const { t } = useTranslation()
-  // One chain line at the end, even when the verb's script already names it (Loop did: a duplicate React key).
   const lines = useMemo(() => [...processingNarrationScript(verb).slice(0, -1).filter((line) => line !== CHAIN_LINE), CHAIN_LINE], [verb])
   const reduceMotion = usePrefersReducedMotion()
   const [shown, setShown] = useState(1)

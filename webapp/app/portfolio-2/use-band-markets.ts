@@ -7,9 +7,7 @@ import type { CollateralMarketDoc } from "@/app/lib/detail-page/collateral-bands
 
 const NO_BANDS: readonly CollateralMarketDoc[] = []
 
-/** The listed band markets (`collateralMarkets.list`), read only while the wallet holds an LP to describe. */
 export function useBandMarkets(needed: boolean): readonly CollateralMarketDoc[] {
-  // `hasConvexClient` is a build-time constant, so every render takes the same branch.
   if (!hasConvexClient) return NO_BANDS
   return useListedBandMarkets(needed)
 }

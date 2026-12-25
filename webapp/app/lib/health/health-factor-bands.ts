@@ -1,39 +1,24 @@
 import type { ActionMetricTone } from "@/app/lib/action-system/contracts"
 import { parseLocaleNumber } from "@/app/lib/currency/locale-digits"
 
-/**
- * Single source of truth for health-factor band, label, tone and colour. EVERY surface must
- * derive HF presentation from here, so one number never reads "Safe/green" on one screen and
- * "Watch/orange" on another. Bands sit deliberately above the engine's 1.0 liquidation floor
- * to warn early: danger < 1.2, watch < 1.75, moderate < 2.5, safe ≥ 2.5, unknown for null/NaN.
- */
+/** Single source of truth for health-factor band, label, tone and colour. EVERY surface must derive HF presentation from here, so one number never reads "Safe/green" on one screen and "Watch/orange" on another. */
 
 type HealthBandId = "safe" | "moderate" | "watch" | "danger" | "unknown"
 
 type HealthBand = {
   id: HealthBandId
-  /** Inclusive lower bound on the health-factor axis. */
   min: number
-  /** Exclusive upper bound. */
   max: number
-  /** Canonical, translation-key-friendly label (Title case). */
   label: string
-  /** Coarse tone used by action metric rows / badges. */
   tone: ActionMetricTone
-  /** Single text-colour class used by dashboard tables + borrow-sim. */
   textClass: string
-  /** Classes for the small status pill on home / dashboard cards. */
   status: { dotClass: string; textClass: string; barClass: string }
-  /** Classes for the health-factor position bar fill + thumb. */
   bar: { text: string; fill: string; border: string }
-  /** Segment colour for the labelled zone strip under the bar. */
   segmentColor: string
-  /** Relative width of this band's segment in the zone strip (bands sum to 100). */
   widthPct: number
 }
 
-// Ordered safest → riskiest so the labelled zone strip reads left (safe) to
-// right (liquidation).
+// Ordered safest → riskiest so the labelled zone strip reads left (safe) to right (liquidation).
 export const HEALTH_BANDS: readonly HealthBand[] = [
   {
     id: "safe",
@@ -110,27 +95,18 @@ export function healthFactorLabel(hf: number | null | undefined): string {
   return healthFactorBand(hf).label
 }
 
-/**
- * A health-factor label ("1.60", "1,60" in German, "3.5K", "∞", "—") back to a number, for a row that carries no number
- * of its own (a stored receipt). Read in the viewer's digits: the label was written by formatHealthFactor in the same
- * language. A reader that has the number (ActionMetricRow.rawAfter) uses healthFactorOfRow and never comes here:
- * stripping everything but digits and "." read the German "3,15" as 315 and banded every position "Safe".
- */
+/** A reader that has the number (ActionMetricRow.rawAfter) uses healthFactorOfRow and never comes here: stripping everything but digits and "." read the German "3,15" as 315 and banded every position "Safe". */
 export function parseHealthFactorValue(value: string | undefined | null, locale?: string): number | null {
   if (!value || value === "—") return null
   if (value.includes("∞")) return Number.POSITIVE_INFINITY
   const parsed = parseLocaleNumber(value, locale)
   if (!Number.isFinite(parsed)) return null
-  // formatHealthFactor writes a large factor compact ("3.5K"); read the suffix back.
   const suffix = /([KMB])\s*$/i.exec(value.trim())?.[1]?.toUpperCase()
   const scale = suffix === "K" ? 1e3 : suffix === "M" ? 1e6 : suffix === "B" ? 1e9 : 1
   return parsed * scale
 }
 
-/**
- * The health factor a metric row stands for: the number the row carries (`rawAfter`), else its label read in the
- * viewer's digits. Infinity is "no debt"; null is unknown.
- */
+/** The health factor a metric row stands for: the number the row carries (`rawAfter`), else its label read in the viewer's digits. */
 export function healthFactorOfRow(
   row: { value: string; after?: string; rawAfter?: number | null } | null | undefined,
 ): number | null {

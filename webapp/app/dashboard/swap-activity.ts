@@ -27,9 +27,7 @@ export function mapSwapTransactionHistoryToActivityRows(transactions: SwapTransa
       product: "swap",
       kind: "swap",
       status: activityStatus(transaction.status),
-      // Only a confirmed swap actually debits the wallet; a failed/expired/rejected
-      // (or still-pending) swap moved no funds, so it must not show a debit.
-      // At the sold token's live price; with no price the amount is unknown (NaN reads "—").
+      // Only a confirmed swap actually debits the wallet; a failed/expired/rejected (or still-pending) swap moved no funds, so it must not show a debit.
       amountUsd:
         transaction.status === "confirmed"
           ? -(transaction.inputAmount * (canonicalPriceUsd(inputSymbol) ?? Number.NaN))
@@ -40,8 +38,6 @@ export function mapSwapTransactionHistoryToActivityRows(transactions: SwapTransa
           ? transaction.provider
           : (transaction.failureReason ?? transaction.status.replaceAll("_", " ")),
       txHash,
-      // The row is named by the token sold ("Swap ETH"), as the Sandbox engine's copy of the same swap names it; the
-      // label's last word (the token bought) named it until a reload swapped in the engine's row.
       marketId: inputSymbol.toLowerCase(),
     }
   })

@@ -20,10 +20,7 @@ import { useSteadyFigures } from "./use-steady-figures"
 import { useUnpledgedPools } from "./unpledged-pools"
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 
-/**
- * The Portfolio's data and its hero figures (net value, supplied, borrowed, lowest health factor...), read once so the
- * Portfolio page and Ask AI's Sandbox snapshot show the same numbers.
- */
+/** The Portfolio's data and its hero figures (net value, supplied, borrowed, lowest health factor...), read once so the Portfolio page and Ask AI's Sandbox snapshot show the same numbers. */
 export function usePortfolioFigures(walletId: string | null | undefined) {
   const summary = useDashboardPortfolioSummary(walletId ?? undefined)
   const netValue = usePortfolioNetValue(walletId)
@@ -36,8 +33,6 @@ export function usePortfolioFigures(walletId: string | null | undefined) {
   const umbrella = useUmbrellaStakes()
   const stakeUsd = umbrella.totalUsd
 
-  // Loop debt and collateral the Borrow accounts do not already hold (the Sandbox's loops), so the hero's Borrowed counts
-  // every loan. The Borrow tab's own totals leave them to the Loop tab.
   const sandbox = useIsSandbox()
   const loopsOutside = useMemo(() => {
     const accountsWithDebt = new Set(
@@ -81,21 +76,16 @@ export function usePortfolioFigures(walletId: string | null | undefined) {
       pledgedUsd: borrow.groups.reduce((sum, group) => sum + group.collateralUsd, 0),
       stakedUsd: stakeUsd,
       lpBorrowUsd: unpledged.borrowUsd,
-      // The rest of net value, so the summary's rows add up to it: the wallet, and the loops' collateral whose
-      // debt Borrowed already counts.
       walletUsd: summary.walletBalanceUsd,
       loopUsd: loopsOutside.collateralUsd,
       spokeCount: borrow.groups.length,
     }
   }, [borrow.groups, lendMetrics.netApyPct, lendMetrics.totalSuppliedUsd, loops.rows, loopsOutside.collateralUsd, loopsOutside.debts, netValue.netValueUsd, stakeUsd, summary, unpledged.borrowUsd])
 
-  // One number only: the hero shows the figures once the wallet, Lend, Borrow, Loop and Umbrella parts are all
-  // in. On a chain, this device's last full figures stand in until then. The Sandbox keeps no copy (its wallet is the
-  // tab's), so it shows the loading frame until its sessions have hydrated, never their seed's $0.
+  // The Sandbox keeps no copy (its wallet is the tab's), so it shows the loading frame until its sessions have hydrated, never their seed's $0.
   const mode = useNetworkMode()
   const scope = figuresScope(mode, walletId)
-  // The live prices too: figures priced from the server's seed are provisional (the Wallet tab read $466,419, then
-  // $463,263 once the Sandbox's prices answered), so they never show.
+  // The live prices too: figures priced from the server's seed are provisional (the Wallet tab read $466,419, then $463,263 once the Sandbox's prices answered), so they never show.
   const pricesLive = usePricesLive()
   const settled = netValue.ready && !loops.loading && pricesLive
   const steady = useSteadyFigures(scope ?? (sandbox ? "sandbox" : null), figures, settled, { keepCopy: scope !== null })
@@ -115,10 +105,7 @@ export function usePortfolioFigures(walletId: string | null | undefined) {
   }
 }
 
-/**
- * Where the hero keeps its last full figures: a wallet on a network. None in the Sandbox, and none for a guest
- * ("guest-wallet", no address): it has nothing to wait for, so its $0 figures show at once, never the loading frame.
- */
+/** None in the Sandbox, and none for a guest ("guest-wallet", no address): it has nothing to wait for, so its $0 figures show at once, never the loading frame. */
 export function figuresScope(mode: string | null | undefined, walletId: string | null | undefined): string | null {
   return walletId && isAddress(walletId) && mode && mode !== "sandbox" ? `${mode}:${walletId}` : null
 }

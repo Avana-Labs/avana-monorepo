@@ -55,11 +55,7 @@ function ensureOpenGateToken(): Promise<OpenGateTokenResponse> {
   return openGateTokenPromise
 }
 
-/**
- * Open-gate bootstrap: ensure sessionStorage has a live Convex JWT for the
- * shared dev wallet so ConvexProviderWithAuth can authenticate wallet queries.
- * No-ops when open-gate is off or a valid non-loopback token already exists.
- */
+/** Open-gate bootstrap: ensure sessionStorage has a live Convex JWT for the shared dev wallet so ConvexProviderWithAuth can authenticate wallet queries. */
 export function useOpenGateAuthBootstrap(): { ready: boolean; error: string | null } {
   const [ready, setReady] = useState(false)
   const [error, setError] = useState<string | null>(null)

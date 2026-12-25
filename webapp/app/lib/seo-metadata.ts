@@ -6,17 +6,9 @@ type SeoMetadataInput = {
   description: string
   path: string
   keywords?: string[]
-  // Opt a route back into indexing. The root layout defaults every app route to noindex; routes
-  // that render public content for guests (/, /ask, Borrow, Lend and their detail pages)
-  // pass index: true. The wallet dashboard stays noindex.
   index?: boolean
 }
 
-/**
- * The share card (app/opengraph-image.tsx). A page's own `openGraph` replaces the root layout's whole, image included,
- * so every page below the home page names it again; the address is resolved against `metadataBase`. The home page
- * sits beside the image file and keeps the one Next writes for it (served from whichever host serves the app).
- */
 const SHARE_IMAGE = {
   url: "/opengraph-image",
   width: 1200,

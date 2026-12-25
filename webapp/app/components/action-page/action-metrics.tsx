@@ -39,7 +39,6 @@ export function ActionCard({
 } & ComponentPropsWithoutRef<"div">) {
   return (
     <div
-      // A secondary box: the shared neutral fill with no border or shadow, as Uniswap's swap summary.
       className={cn(ACTION_FIELD_RADIUS_CLASS, ACTION_SECONDARY_SURFACE_CLASS, "text-card-foreground", className)}
       {...props}
     >
@@ -48,7 +47,6 @@ export function ActionCard({
   )
 }
 
-/** A review's and a receipt's row: 13px in the regular weight, 36px tall, so a card reads quiet and close. */
 const ROW_CLASS =
   "flex items-center justify-between gap-4 px-4 py-2 text-[13px] leading-5 max-[360px]:flex-col max-[360px]:items-start max-[360px]:gap-1"
 
@@ -134,10 +132,8 @@ function MetricValue({
 
   const resolvedTone = resolveMetricTone(label, tone, after, id, rawAfter)
   const showHeart = isHealthFactorMetric(label, id)
-  // A figure the action leaves unchanged reads once ("$1,000"), not "$1,000 → $1,000".
   const unchanged = Boolean(before && after && before === after && !liveUsd)
 
-  // A live figure the action leaves as it is (a withdrawal's interest earned so far) reads once, counting up.
   if (liveUsd && !(before && after)) {
     return (
       <div className={cn("inline-flex items-center gap-1 tabular-nums", toneClassName(resolvedTone))}>
@@ -152,11 +148,9 @@ function MetricValue({
   }
 
   if (before && after && !unchanged) {
-    // One line at any width: compact figures, a token's symbol once at the end (compactBeforeAfter).
     if (!liveUsd) ({ before, after } = compactBeforeAfter(before, after))
     return (
       <div
-        // "before → after" reads left to right in Arabic too.
         dir="ltr"
         className={cn("inline-flex items-center gap-1.5 whitespace-nowrap tabular-nums", toneClassName(resolvedTone))}
       >
@@ -241,7 +235,6 @@ export function ActionMetricRow({
   )
 }
 
-/** One row of an action's summary: the label muted on the left, the value on the right, in small text, no fill. */
 function SummaryRow({ label, value, before, after, rawAfter, tone = "default", tooltip, id, tokenSymbols, liveUsd }: ActionMetricRow) {
   const { t } = useTranslation()
   const tip = resolveMetricTooltip(id, label, tooltip)
@@ -271,7 +264,6 @@ function SummaryRow({ label, value, before, after, rawAfter, tone = "default", t
   )
 }
 
-/** "── eye Position preview ──": the review's preview named in the middle of its own line, the eye blinking now and then. */
 function PreviewDivider() {
   const { t } = useTranslation()
   return (
@@ -289,11 +281,7 @@ function PreviewDivider() {
 /** A review's rows that stay longest, the first named last to go: the health factor and what the action costs. */
 const KEPT_ROW_IDS: readonly string[] = ["hf", "health-factor", "summary-claim-total", "summary-fee", "summary-network-cost"]
 
-/**
- * A review's facts as pro.aave.com shows them: a "Position preview" line, then one bordered card of
- * before → after rows in its names and order (`orderPreviewRows`), the health factor a row among them and the fees last.
- * A long list folds under "Show more".
- */
+/** A review's facts as pro.aave.com shows them: a "Position preview" line, then one bordered card of before → after rows in its names and order (`orderPreviewRows`), the health factor a row among them and the fees last. */
 export function PositionPreview({ rows }: { rows: ActionMetricRow[] }) {
   if (rows.length === 0) return null
   return (
@@ -310,12 +298,7 @@ export function PositionPreview({ rows }: { rows: ActionMetricRow[] }) {
   )
 }
 
-/**
- * A swap's quote on its configure step, as Uniswap's collapsed row: closed, one line with the conversion, the
- * Avana fee and the gas ("1 ETH = 1,581.84 USDC · Avana fee $1.84 · ⛽ $0.29"); opened, the price impact, max slippage
- * and provider, in the summary's plain rows. Its figures are the ones the review states (the same `ActionPreviewUi`), so the two agree.
- * The /swap page, the home Swap card and every Swap tab render it once their quote is in.
- */
+/** A swap's quote on its configure step, as Uniswap's collapsed row: closed, one line with the conversion, the Avana fee and the gas ("1 ETH = 1,581.84 USDC · Avana fee $1.84 · ⛽ $0.29"); opened, the price impact, max slippage and provider, in the summary's plain rows. */
 export function SwapQuoteSummary({ preview }: { preview: ActionPreviewUi }) {
   const [open, setOpen] = useState(false)
   const detailsId = useId()
@@ -351,14 +334,9 @@ export function SwapQuoteSummary({ preview }: { preview: ActionPreviewUi }) {
   )
 }
 
-/**
- * A claim's summary (Borrow's Collect fees, a rewards claim): the claim total and the tokens claimed, the platform fee
- * and the network cost always show; the market and any further tokens open under "Show more".
- */
 export function claimSummaryRows(preview: ActionPreviewUi): ActionMetricRow[] {
   const rows: ActionMetricRow[] = []
   if (preview.rateLabel && preview.rateValue) {
-    // A fee claim's "Total fees" is the LP fees it collects, not rewards: it gets its own tooltip.
     const tooltip =
       preview.rateLabel === CLAIM_FEES_TOTAL_LABEL ? ACTION_INFO_TOOLTIPS.feesTotal : ACTION_INFO_TOOLTIPS.claimTotal
     rows.push({ id: "summary-claim-total", label: preview.rateLabel, value: preview.rateValue, tooltip })
@@ -366,8 +344,7 @@ export function claimSummaryRows(preview: ActionPreviewUi): ActionMetricRow[] {
   rows.push(...preview.metrics.filter((row) => row.priority !== "detail"))
   rows.push(...walletRows(preview))
   rows.push({ id: "summary-fee", label: "Avana fee", value: preview.platformFeeLabel, tooltip: ACTION_INFO_TOOLTIPS.fee })
-  // The row waits for its estimate: no bare "—" while the gas price loads (coordinator), and none at all
-  // where no estimate ever comes.
+  // The row waits for its estimate: no bare "—" while the gas price loads (coordinator), and none at all where no estimate ever comes.
   if (preview.networkCostLabel !== undefined && preview.networkCostLabel !== NETWORK_COST_UNAVAILABLE) {
     rows.push({
       id: "summary-network-cost",
@@ -389,7 +366,6 @@ export function claimSummaryRows(preview: ActionPreviewUi): ActionMetricRow[] {
   return rows
 }
 
-/** What leaves and what reaches the wallet, fees counted, as the wallet's own preview lists them. */
 function walletRows(preview: ActionPreviewUi): ActionMetricRow[] {
   return [
     ...(preview.walletSends ? [{ id: "wallet-sends", label: "You send", value: preview.walletSends }] : []),
@@ -397,30 +373,20 @@ function walletRows(preview: ActionPreviewUi): ActionMetricRow[] {
   ]
 }
 
-/**
- * A Lend or Borrow review's lead rows, as Loop's (pro.aave.com's position preview): one before → after row per
- * fact the action changes, the health factor with its bar (always, changed or not). `rest` is the summary without those
- * rows and without the before → after facts the action leaves as they were.
- */
+/** A Lend or Borrow review's lead rows, as Loop's (pro.aave.com's position preview): one before → after row per fact the action changes, the health factor with its bar (always, changed or not). */
 export function splitBeforeAfterRows(metrics: ActionMetricRow[]): { lead: ActionMetricRow[]; rest: ActionMetricRow[] } {
   const lead: ActionMetricRow[] = []
   const rest: ActionMetricRow[] = []
   for (const row of metrics) {
     if (!row.before || !row.after) rest.push(row)
-    // The health factor stays even when the action leaves it as it was (a pledge with no debt, "∞ → ∞"): the configure
-    // screen showed it, so Review keeps it.
+    // The health factor stays even when the action leaves it as it was (a pledge with no debt, "∞ → ∞"): the configure screen showed it, so Review keeps it.
     else if (row.before !== row.after || row.liveUsd || isHealthFactorMetric(row.label, row.id))
       lead.push({ ...row, priority: undefined })
   }
   return { lead, rest }
 }
 
-/**
- * The summary of an action card and of its review. First what the action changes (the product's key rows), then what the
- * wallet sends and receives, every fee and the network cost, always shown; then the rate or APY (unless it repeats a
- * figure shown, as Repay's "Repay amount" does), the market and the product's detail rows in its order. The health
- * factor keeps its own bar above the rows.
- */
+/** The summary of an action card and of its review. The health factor keeps its own bar above the rows. */
 export function actionSummaryRows(
   preview: ActionPreviewUi,
   options: { showMetrics?: boolean; showFee?: boolean } = {},
@@ -431,8 +397,6 @@ export function actionSummaryRows(
   const shown = metrics.filter((row) => row.priority !== "detail")
   const more = metrics.filter((row) => row.priority === "detail")
   const rows: ActionMetricRow[] = []
-  // A rate row that only repeats a figure shown with it (the amount, or a primary row's result such as Withdraw's
-  // "Remaining supply") is left out.
   const rateValue = preview.rateValue?.trim()
   const rateRepeats =
     rateValue === preview.amountLabel?.trim() || shown.some((row) => (row.after ?? row.value)?.trim() === rateValue)
@@ -487,7 +451,6 @@ export function actionSummaryRows(
       ? [
           {
             id: "summary-market",
-            // The product's own name for it ("Market", a swap's "Buy", Umbrella's "Covered reserve").
             label: preview.marketLabel || "Market",
             value: preview.marketValue,
             tooltip: ACTION_INFO_TOOLTIPS.market,
@@ -495,7 +458,6 @@ export function actionSummaryRows(
           },
         ]
       : []
-  // A rate's "Risk premium" row (the green "+X%" it adds) sits right under the rate.
   const premium = more.filter((row) => row.id === "risk-premium")
   return [...rows, ...rate, ...premium, ...market, ...more.filter((row) => row.id !== "risk-premium")]
 }
@@ -521,10 +483,6 @@ function MetricRows({ rows }: { rows: ActionMetricRow[] }) {
   )
 }
 
-/**
- * The summary card of an action (Uniswap's swap summary): the health-factor bar, the rows that always show, then a
- * closed "Show more" toggle under them; the rows marked `priority: "detail"` and any `more` content open below it.
- */
 export function ActionMetricsBlock({ rows, more }: { rows: ActionMetricRow[]; more?: ReactNode }) {
   const { t } = useTranslation()
   const [moreOpen, setMoreOpen] = useState(false)
@@ -534,7 +492,6 @@ export function ActionMetricsBlock({ rows, more }: { rows: ActionMetricRow[]; mo
   const hfRow = rows.find((row) => isHealthFactorMetric(row.label, row.id))
   const hfValue = healthFactorOfRow(hfRow)
   const listedRows = rows.filter((row) => !isHealthFactorMetric(row.label, row.id))
-  // The same rule as the action summary: "Show more" only over three hidden lines or more.
   const visibility = summaryVisibility(listedRows, { extraHidden: more ? 1 : 0 })
   const shownRows = visibility.shown
   const moreRows = visibility.hidden
@@ -585,19 +542,12 @@ export function ActionMetricsBlock({ rows, more }: { rows: ActionMetricRow[]; mo
 /** The cost rows the closed line states; the open rows never repeat them (no second Avana fee). */
 const LINE_COST_IDS = new Set(["summary-fee", "summary-network-cost"])
 
-// The line lives in its own module, so a waiting form can draw it without this one (RestingCostLine).
 export { ActionCostLine }
 
-/** An exchange rate ("1 ETH = 1,464.26 USDC"), the only figure besides the costs the closed line may state. */
 function conversionOf(rows: ActionMetricRow[]): ActionMetricRow | undefined {
   return rows.find((row) => row.id === "summary-rate" && /=/.test(row.after ?? row.value ?? ""))
 }
 
-/**
- * Everything read-only on an action's configure step, under its button: the cost line (`ActionCostLine`), and behind
- * its chevron what the action changes (the health-factor bar and the product's rows). It sits under the button, so
- * nothing above the button changes height while an amount is typed.
- */
 export function ActionDetailsLine({ rows, more }: { rows: ActionMetricRow[]; more?: ReactNode }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)

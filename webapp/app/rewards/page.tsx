@@ -15,7 +15,6 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RewardsPage() {
-  // Render per request (see `instant` in app/layout.tsx).
   await connection()
   return (
     <PageTransition>

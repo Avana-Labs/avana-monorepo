@@ -12,40 +12,18 @@ import { retryingRpc } from "./retry"
 import { convexFaucetQueue } from "./store"
 import { faucetWallets } from "./wallets"
 
-/**
- * The faucet of this deployment, from its server-only environment, or null when it has none:
- *
- *   FAUCET_SIGNER_PRIVATE_KEY   the faucet wallet's key (0x + 64 hex): a fresh wallet holding a stock of the test tokens
- *                               (scripts/faucet-stock.mjs), never the deployer's; it also pays the ETH
- *                               top-ups, and the keys of the sending wallets come from it (wallets.ts). Read here only, never logged, never in a NEXT_PUBLIC_ name.
- *   FAUCET_RPC_URL              the RPC of the app's main chain (NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID) for the faucet's
- *                               reads and sends; without it the faucet is off. Several URLs, comma-separated, are
- *                               tried in order (the first is the faucet's own server endpoint, the rest fallbacks).
- *   FAUCET_GAS_ETH              optional: the ETH a wallet is topped up to on its first grant
- *                               (grants.ts DEFAULT_GAS_ETH otherwise; "0" gives none).
- *   CONVEX_FAUCET_SECRET        the secret Convex's faucetGrants functions require (set on the Convex deployment too).
- *
- * The chain id is the app's own; the token,
- * feed and market addresses come from the chain's release manifest as Convex keeps it.
- */
+/** The faucet of this deployment, from its server-only environment, or null when it has none: FAUCET_SIGNER_PRIVATE_KEY   the faucet wallet's key (0x + 64 hex): a fresh wallet holding a stock of the test tokens (scripts/faucet-stock.mjs), never the deployer's; it also pays the ETH top-ups, and the keys of the sending wallets come from it (wallets.ts). */
 
 const PRIVATE_KEY = /^0x[0-9a-fA-F]{64}$/
 const ETH_AMOUNT = /^\d+(\.\d{1,18})?$/
-/**
- * The wallets that send tokens and LPs side by side: together they fill more than one Ethereum block. Sixteen gave a
- * crowd of 1,000 its first share in half the time thirty-two did, with fewer node requests; sixty-four filled the
- * blocks past their room and waited longest.
- */
+/** The wallets that send tokens and LPs side by side: together they fill more than one Ethereum block. */
 export const SENDING_WALLETS = 16
 /** How long a read every wallet's grant shares is kept. */
 const SHARED_FOR_MS = 30_000
 
 type Env = Readonly<Record<string, string | undefined>>
 
-/**
- * The faucet's RPC URLs per chain: FAUCET_RPC_URL (comma-separated) serves the app's main chain; no other chain has one.
- * The keyless RPC_ETHEREUM_FREE goes first when the faucet is on, so the paid endpoint serves only what it refuses.
- */
+/** The faucet's RPC URLs per chain: FAUCET_RPC_URL (comma-separated) serves the app's main chain; no other chain has one. */
 export function rpcUrls(env: Env): Readonly<Record<ChainKey, readonly string[] | undefined>> {
   const split = (v: string | undefined) => (v ?? "").split(",").map((u) => u.trim()).filter(Boolean)
   const paid = split(env.FAUCET_RPC_URL)
@@ -70,7 +48,6 @@ function signerKey(env: Env): Hex | null {
   return key as Hex
 }
 
-/** The app's public Umbrella records; none when they are absent or cannot be read, and the grant then stakes nothing. */
 function umbrellaOf(env: Env): UmbrellaDeployment[] {
   try {
     return umbrellaDeployments(env.NEXT_PUBLIC_AVANA_UMBRELLA_DEPLOYMENTS || "[]")
@@ -124,7 +101,6 @@ function build(env: Env): Faucet | null {
 
 let running: Faucet | null | undefined
 
-/** This server's one faucet: its workers and shared reads serve every request it takes. */
 export function faucetFromEnv(env?: Env): Faucet | null {
   if (env) return build(env)
   if (running === undefined) running = build(process.env)

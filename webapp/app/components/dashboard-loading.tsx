@@ -3,12 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 
-/**
- * A Portfolio section's loading state (its tabs, tabs/tab-loading.tsx, and the account sections Rewards shares).
- * Surfaces a retry notice after ~12s so a stuck snapshot does not spin silently forever. Rendered bare (no `Page`
- * wrapper): the route already supplies `main.container > div`. Apart from loading-states.tsx, which brings every detail
- * page's frame along.
- */
+/** A Portfolio section's loading state (its tabs, tabs/tab-loading.tsx, and the account sections Rewards shares). Surfaces a retry notice after ~12s so a stuck snapshot does not spin silently forever. */
 export function DashboardLoading({ onRetry, children }: { onRetry?: () => void; children: ReactNode }) {
   const { t } = useTranslation()
   const [slow, setSlow] = useState(false)

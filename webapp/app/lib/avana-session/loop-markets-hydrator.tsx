@@ -8,7 +8,6 @@ import { useFastQuery } from "@/app/lib/convex/use-fast-query"
 
 function LoopMarketsSubscription() {
   const { hydrateMarkets } = useLoopSessionContext()
-  // A Loop market is a Borrow LP market × a debt reserve: its debt figures are the Borrow session's.
   const { getBorrowableAssetsForMarket } = useBorrowSessionContext()
   const rows = useFastQuery(api.loop.markets, {})
   useEffect(() => {
@@ -17,7 +16,6 @@ function LoopMarketsSubscription() {
   return null
 }
 
-/** A failing subscription leaves the Loop pages on their empty state instead of breaking them. */
 class LoopMarketsBoundary extends Component<{ children: ReactNode; onFailed: () => void }, { failed: boolean }> {
   state = { failed: false }
   static getDerivedStateFromError() {
@@ -31,10 +29,6 @@ class LoopMarketsBoundary extends Component<{ children: ReactNode; onFailed: () 
   }
 }
 
-/**
- * Fills the Loop session with the Loop markets (`loop.markets`). The wallet's loops come from the chain alone: the index
- * trails it by the blocks a chain takes to finalize. Renders nothing.
- */
 export function LoopMarketsHydrator() {
   const { hydrateMarkets } = useLoopSessionContext()
   return (

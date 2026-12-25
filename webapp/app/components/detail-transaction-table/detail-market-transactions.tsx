@@ -30,9 +30,7 @@ type Props = {
   kindConfig: TransactionKindConfig
   context?: Record<string, string>
   title?: string
-  /** An Earn market: the wallet's Umbrella actions on its asset join its own Supply and Withdraw rows. */
   umbrella?: UmbrellaActivityTarget
-  /** `seedRows` are listed with the market's indexed rows, not only without them (a Loop market's executions). */
   keepSeedRows?: boolean
 }
 
@@ -88,7 +86,6 @@ function MarketTransactions({
     }),
   })
 
-  // Indexed rows carry block times: their ages run on the chain's clock (session rows bring their own `timeLabel`).
   const nowMs = useChainNowMs()
   const enrichedTransactions = React.useMemo(
     () => transactions.map((row) => enrichDetailTransactionRow(row, context ?? {}, preset)),
@@ -107,11 +104,7 @@ function MarketTransactions({
       context={context}
       title={title}
       nowMs={nowMs}
-      // Borrow DEBT feed: each row is a single borrowed token whose record stores only USD, so
-      // reconcile the token quantity to that USD at the live price. Pool/lend carry real
-      // recorded amounts and keep the frozen-of-record display.
       reconcileTokenToLiveUsd={scope === "asset"}
-      // Older rows than the first page, a page at a time (the page stopped at its newest 25).
       {...(hasMore ? { onShowMore: showMore } : {})}
       loadingMore={loadingMore}
     />

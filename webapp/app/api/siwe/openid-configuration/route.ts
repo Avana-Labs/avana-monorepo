@@ -1,9 +1,6 @@
 import { resolveIssuer } from "@/app/lib/siwe/jwt"
 
-/**
- * OIDC discovery doc. Convex fetches `${domain}/.well-known/openid-configuration`
- * (rewritten here) to discover the JWKS and verify the app's JWTs.
- */
+/** OIDC discovery doc. Convex fetches `${domain}/.well-known/openid-configuration` (rewritten here) to discover the JWKS and verify the app's JWTs. */
 export async function GET(req: Request) {
   const origin = new URL(req.url).origin
   const issuer = resolveIssuer(origin)

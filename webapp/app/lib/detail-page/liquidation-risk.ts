@@ -7,7 +7,6 @@ export type LiquidationRiskStat = {
   deltaValue: number
   /** Pre-formatted absolute delta label without sign (UI adds ▲/▼). */
   deltaLabel: string
-  /** For risk metrics, down is good. */
   goodDirection: "up" | "down"
   format: "usd" | "number"
 }

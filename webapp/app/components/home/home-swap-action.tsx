@@ -54,9 +54,6 @@ import { reportActionFailure, reportWalletCancelled } from "@/app/lib/routers/wa
 
 
 
-// Each piece downloads once the page is idle and then draws in place (`preloadedComponent`). A `next/dynamic` piece
-// first drawn mid-form (the quote summary when the Buy token is picked) suspended to the page's loading boundary, whose
-// stand-in is an empty Swap form: the card flashed to 0 and back.
 const ActionReviewStage = preloadedComponent(
   () => import("@/app/components/action-page/action-review-stage").then((mod) => mod.ActionReviewStage),
   () => null,
@@ -74,7 +71,6 @@ const SwapAssetPickerDialog = preloadedComponent(
   () => null,
 )
 
-// Loaded once a quote is in, so the home page's first load keeps the metrics module (and its fee-rule reads) out.
 const SwapQuoteSummary = preloadedComponent(
   () => import("@/app/components/action-page/action-metrics").then((mod) => mod.SwapQuoteSummary),
   () => null,
@@ -96,11 +92,8 @@ export function HomeSwapAction() {
   const { exact } = useCurrency()
   const swap = useContext(SwapSessionContext)
   const swappableAssets = SWAP_ASSETS.filter((asset) => asset.isSwapEnabled && !asset.isLpToken)
-  // Sell starts on ETH as a neutral base (guests see a 0 amount; connected wallets see their
-  // ETH balance). Buy still starts empty so the user picks the destination.
   const [outputAssetId, setOutputAssetId] = useKeptDraft("home-swap:buy", "")
   const [pickedInputAssetId, setInputAssetId] = useKeptDraft("home-swap:sell", DEFAULT_SELL_ASSET_ID)
-  // No ETH on Sepolia, on either side (test WETH cannot unwrap, so a buy reads "Pair unavailable"); Sandbox keeps ETH.
   const networkMode = useNetworkMode()
   const noEthSells = networkMode === "ethereum-sepolia"
   const sellableAssets = !noEthSells ? swappableAssets : swappableAssets.filter((asset) => !asset.isNative)
@@ -116,12 +109,8 @@ export function HomeSwapAction() {
   // The failed quote's status ("unsupported", "expired", "error"), for the status line's reason.
   const [quoteRetry, setQuoteRetry] = useState(0)
   const [pickerSide, setPickerSide] = useState<"input" | "output" | null>(null)
-  // The side the picker last opened for, kept while it closes: unmounted with `pickerSide`, the sheet vanished at once
-  // instead of sliding down.
   const [shownSide, setShownSide] = useState<"input" | "output" | null>(null)
   if (pickerSide !== null && pickerSide !== shownSide) setShownSide(pickerSide)
-  // The click that picks a token closes the pop-up and could land on "Select token" under it, opening the picker
-  // again by itself (B1z4): the button ignores clicks just after the pop-up closes.
   const pickerClosedAt = useRef(0)
   const [stage, setStage] = useActionStage<ActionStage>("configure")
   const [isPending, setIsPending] = useState(false)
@@ -144,7 +133,6 @@ export function HomeSwapAction() {
   // The gas comes in en-US digits ("~ $0.24"); it takes the viewer's, as the fee beside it does ("$0,00 · ~ $0,24").
   const gasCostLabelEn = useNetworkCostLabel("swap")
   const gasCostLabel = gasCostLabelEn ? localizeFigureLabel(gasCostLabelEn) : gasCostLabelEn
-  // What the swap sells: the typed amount, or in the Sandbox the exact balance when the field holds Max.
   const soldText =
     networkMode === "sandbox" && inputBalance
       ? sandboxSoldText(
@@ -165,11 +153,8 @@ export function HomeSwapAction() {
         : ({ valid: false, reason: "unsupported_asset", amount: null, maxAmount: 0 } as const),
     [inputAsset, inputBalance, outputAsset, outputAssetId, soldText],
   )
-  // The amount Buy is quoted for: the typed number as soon as there is one, even past the balance, so the output shows
-  // while the user types (the quote waits 250 ms for the typing to settle). Review still needs a valid amount.
   const quoteAmount = swapQuoteAmount(soldText)
-  // The quote the inputs on screen ask for. A quote for another amount, pair or slippage is never shown or sent, and
-  // the local estimate shown first is never reviewed: Review waits for the server quote of the same request.
+  // The quote the inputs on screen ask for. A quote for another amount, pair or slippage is never shown or sent, and the local estimate shown first is never reviewed: Review waits for the server quote of the same request.
   const requestKey =
     inputAsset && outputAsset && quoteAmount !== null
       ? swapQuoteKey({
@@ -184,13 +169,11 @@ export function HomeSwapAction() {
   const current = quoted && quoted.key === requestKey ? quoted : null
   const quote = current?.quote ?? null
   const quoteReviewable = Boolean(current && !current.indicative)
-  // CoW quotes carry no market price: the impact is the USD value out against the USD value in.
   const priceImpactPct = quote ? shownPriceImpactPct(quote, inputPriceUsd, outputPriceUsd) : 0
   const getQuote = swap?.getQuote
   const getIndicativeQuote = swap?.getIndicativeQuote
 
   useEffect(() => {
-    // A fresh quote invalidates any prior high-impact acknowledgement.
     setAcceptedPriceImpact(false)
     if (!getQuote || !getIndicativeQuote || quoteAmount === null || !inputAsset || !outputAsset) {
       setQuoted(null)
@@ -211,9 +194,7 @@ export function HomeSwapAction() {
     setQuoted(null)
     setQuoteState("loading")
 
-    // Update the Buy card from the local shared swap engine immediately. Convex remains
-    // authoritative: review stays disabled until the server quote replaces this estimate, and an
-    // estimate that lands after the server quote never replaces it.
+    // Convex remains authoritative: review stays disabled until the server quote replaces this estimate, and an estimate that lands after the server quote never replaces it.
     void getIndicativeQuote(request).then((indicativeQuote) => {
       if (cancelled || indicativeQuote.status !== "valid") return
       setQuoted((latest) =>
@@ -251,8 +232,7 @@ export function HomeSwapAction() {
     slippageBps,
   ])
 
-  // Load the review, pending and receipt steps once an amount is typed, so pressing Swap never flashes the generic
-  // "Amount / Continue" loading form between steps.
+  // Load the review, pending and receipt steps once an amount is typed, so pressing Swap never flashes the generic "Amount / Continue" loading form between steps.
   const hasAmount = amount.trim() !== ""
   useEffect(() => {
     if (!hasAmount) return
@@ -282,7 +262,6 @@ export function HomeSwapAction() {
       amountUsdLabel: exact(validation.amount * inputPriceUsd),
       rateLabel: t("Exchange rate"),
       rateValue: `1 ${inputAsset.symbol} = ${formatQuoteAmount(quote.exchangeRate)} ${outputAsset.symbol}`,
-      // No Buy row: the review shows the Buy field just above.
       marketLabel: "",
       marketValue: "",
       balanceLabel: t("Balance"),
@@ -316,7 +295,6 @@ export function HomeSwapAction() {
         const stated = swapNetworkCostLabel(quote, inputPriceUsd, exact)
         return stated === "—" && gasCostLabel ? gasCostLabel : stated
       })(),
-      // High impact: the amber button names it and Review keeps the "I understand" tick; no red box (reasons on the button).
       risk: null,
       blockedReason: networkGuard.blockedReason,
       validationErrors: [],
@@ -361,9 +339,7 @@ export function HomeSwapAction() {
       setStage("configure")
       return
     }
-    // Safety parity with /swap: never submit on the wrong network, and require an
-    // explicit acknowledgement for a high price-impact swap.
-    // On another chain the same click asks the wallet to switch first; a rejected switch just stops, like a cancel.
+    // Safety parity with /swap: never submit on the wrong network, and require an explicit acknowledgement for a high price-impact swap.
     if (networkGuard.isWrongNetwork && !(await networkGuard.switchToTarget())) return
     if (priceImpactPct >= HIGH_PRICE_IMPACT_PCT && !acceptedPriceImpact) return
     setIsPending(true)
@@ -418,14 +394,12 @@ export function HomeSwapAction() {
           rateLabel: t("Received"),
           rateValue: `${formatQuoteAmount(received)} ${outputAsset.symbol}`,
           marketValue: quote.provider,
-          // Carry the real quote fee so the inline receipt matches the estimate
-          // and the permalink receipt instead of a hash-derived amount.
+          // Carry the real quote fee so the inline receipt matches the estimate and the permalink receipt instead of a hash-derived amount.
           platformFeeUsd: quote.feeAmount * inputPriceUsd,
         },
       })
       setStage("success")
     } catch (error) {
-      // Every failure reads the same: the review again with the amounts kept, and the failure notice under its buttons.
       const message = error instanceof Error ? error.message : ""
       if (/user rejected|user denied|rejected the request|cancelled in wallet/i.test(message)) reportWalletCancelled(true)
       else reportActionFailure(actionErrorMessage(error, t("Swap failed.")))
@@ -464,13 +438,11 @@ export function HomeSwapAction() {
     setStage("configure")
   }, [])
 
-  // Guests keep the quote form but are sent to the dashboard onboarding instead of review.
   const accessCta = useTransactAccessCta()
   // A guest has no wallet: no balance line at all, never "Balance: 0" (empty-states spec, section 5).
   const guest = useTransactAccess() === "guest"
   const accessLabel = accessCta.label
-  // No quote for the amount: a transient failure ("Try again") or a pair no venue quotes.
-  // A guest's estimate needs both prices: without one Buy reads "Not available", never "0" for the amount typed.
+  // No quote for the amount: a transient failure ("Try again") or a pair no venue quotes. A guest's estimate needs both prices: without one Buy reads "Not available", never "0" for the amount typed.
   const unpricedForGuest =
     guest && Boolean(inputAssetId && outputAssetId) && Number(amount) > 0 && !(inputPriceUsd > 0 && outputPriceUsd > 0)
   const quoteFailed = quoteState === "error" || quoteState === "unsupported" || unpricedForGuest
@@ -498,15 +470,12 @@ export function HomeSwapAction() {
       : null
   const outputAmount = steady.outputAmount ?? oracleEstimate
 
-  // A guest has no balance to fall short of: the line states the fee of the amount typed, as the wallet's would.
   const restriction =
     !guest &&
     !validation.valid && inputAsset && validation.reason !== "invalid_amount" && validation.reason !== "unsupported_asset"
       ? swapRestrictionLabel(validation.reason, inputAsset, t, formatAmount, NATIVE_GAS_RESERVE_ETH)
       : null
 
-  // The card's only text is its main button (`swapButtonState`, shared with /swap and the Swap tabs). With Sell
-  // prefilled it asks for the Buy token first: a wallet without ETH sees "Select token" before "Insufficient ETH".
   const buttonState = swapButtonState({
     access: accessLabel ? { label: accessLabel, href: TRANSACT_ACCESS_HREF, onClick: accessCta.onClick } : null,
     wrongNetwork: null,
@@ -554,10 +523,8 @@ export function HomeSwapAction() {
       {stage === "review" && (reviewPreviewUi ?? previewUi) ? (
         <ActionReviewStage
           title={t("Review swap")}
-          // No title inside the action card.
           hideHeader
           preview={(reviewPreviewUi ?? previewUi)!}
-          // Both sides of the swap, as on /swap and the Swap tabs.
           buy={
             quote && outputAsset
               ? {
@@ -599,8 +566,7 @@ export function HomeSwapAction() {
               onBalanceClick={
                 inputBalance
                   ? () => {
-                      // The Swap page's Max: the exact chain balance, less the ETH gas reserve in base units. With
-                      // nothing to fill (an ineligible balance, or ETH under its reserve) the field stays as it is.
+                      // The Swap page's Max: the exact chain balance, less the ETH gas reserve in base units.
                       const maxText = getMaxSwapInputText(inputBalance, {
                         originProduct: "wallet",
                         chainId: SWAP_CHAIN_ID,
@@ -675,9 +641,7 @@ export function HomeSwapAction() {
 
           {/* Below the button, so the quote landing never moves it (as on Uniswap). */}
           {restriction ? (
-            // An amount the button refuses ("Insufficient ETH") sends nothing, so it charges nothing: the resting $0.00
-            // fee, as on /swap and a refused Earn or Borrow amount, never the refused amount's fee once its quote lands
-            // (Trade: "Insufficient ETH · 1 ETH = 4.44 AAPL · Avana fee $15.25").
+            // An amount the button refuses ("Insufficient ETH") sends nothing, so it charges nothing: the resting $0.00 fee, as on /swap and a refused Earn or Borrow amount, never the refused amount's fee once its quote lands (Trade: "Insufficient ETH · 1 ETH = 4.44 AAPL · Avana fee $15.25").
             <div className={cn(ACTION_INSET_CLASS, "py-1.5 text-[13px] leading-5 tabular-nums text-foreground")}>
               <ActionCostLine conversion={fallbackConversion} fee={exact(0)} cost={gasCostLabel} />
             </div>
@@ -775,9 +739,6 @@ function HomeSwapAssetField({
             readOnly={readOnly}
             onChange={(event) => onAmountChange?.(typedAmount(event.target.value, asset?.decimals))}
             inputMode="decimal"
-            // h-[1em] makes the <input> size to its line box exactly like the borrow tab's
-            // amount <div>, so the Sell/Buy cards are the SAME height as the borrow cards and
-            // there's no card-size shift when toggling home tabs.
             className={`h-[1em] w-full min-w-0 border-0 bg-transparent p-0 text-[clamp(1.5rem,4vw,2rem)] font-normal leading-none tracking-[-0.02em] outline-none placeholder:text-muted-foreground/80 ${
               amount && amount !== "0" ? "text-foreground" : "text-muted-foreground/80"
             }`}
@@ -803,7 +764,6 @@ function HomeSwapAssetField({
                 <span className="truncate">{asset.symbol}</span>
               </>
             ) : (
-              // The empty pill reads as /swap's does ("Select asset"); the button under it keeps "Select token".
               <span>{t("Select token")}</span>
             )}
           </span>
@@ -816,7 +776,6 @@ function HomeSwapAssetField({
           <button
             type="button"
             onClick={onBalanceClick}
-            // The padding is hit area only (28px): its own ellipsis would clip a `tap-area` box.
             className="-my-1 max-w-[12rem] shrink-0 truncate py-1 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
           >
             {t("Balance")}: <span className="text-foreground">{showDollarAmounts ? balanceLabel : BALANCE_MASK}</span>

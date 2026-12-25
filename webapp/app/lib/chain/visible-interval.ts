@@ -2,10 +2,6 @@
 export const IN_USE_MS = 60_000
 const INPUTS = ["pointerdown", "pointermove", "keydown", "scroll"] as const
 
-/**
- * Calls `tick` every `ms` while someone uses the page. A hidden tab and one nobody has touched for {@link IN_USE_MS} ask
- * for nothing; the first touch (or the tab showing) after that ticks at once when the last tick is over `ms` old.
- */
 export function everyWhileInUse(tick: () => void, ms: number): { stop: () => void; ticked: () => void } {
   let last = Date.now()
   let lastInput = Date.now()
@@ -37,10 +33,6 @@ export function everyWhileInUse(tick: () => void, ms: number): { stop: () => voi
   }
 }
 
-/**
- * Calls `tick` every `ms` while the page is visible, and once more as soon as it becomes visible again; a hidden tab
- * makes no request. Returns the function that stops it. Without a document (server render) it only runs the timer.
- */
 export function everyWhileVisible(tick: () => void, ms: number): () => void {
   const visible = () => typeof document === "undefined" || document.visibilityState === "visible"
   const timer = setInterval(() => {

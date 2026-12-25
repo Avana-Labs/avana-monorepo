@@ -40,18 +40,10 @@ import {
 
 function noop() {}
 
-/**
- * A grey bar in a line of text. On a `leading-none` line it sits at the top (`flush`), so the line keeps its height;
- * on a taller line it is centred.
- */
 function TextBar({ className, flush = false }: { className?: string; flush?: boolean }) {
   return <Skeleton className={cn("inline-block rounded-xs", flush ? "align-top" : "align-middle", className)} />
 }
 
-/**
- * A fact chip of the identity row with a grey bar where its text goes. A venue chip is a tinted chip with its logo's
- * box first, as the page's (its colour is not known yet, so the tint is grey); a fee tier chip is neutral.
- */
 function IdentityChipBar({ kind, className }: { kind: FactChipBar["kind"]; className: string }) {
   if (kind === "fee") {
     return (
@@ -75,11 +67,6 @@ function IdentityChipBar({ kind, className }: { kind: FactChipBar["kind"]; class
  */
 export const SHORT_ADDRESS_SHAPE_CLASS = "short-address-shape"
 
-/**
- * The address chip before the address is known: its short address laid out but not shown (the text's own width), the
- * copy button's box and, on a network with an explorer, the explorer link's box. Every detail page has the chip; a
- * Sandbox market's simulated address has no explorer link, nor has Anvil's.
- */
 function AddressChipPlaceholder({ explorer }: { explorer: boolean }) {
   return (
     <span className={cn(IDENTITY_NEUTRAL_CHIP_CLASS, "pr-1")}>
@@ -92,24 +79,13 @@ function AddressChipPlaceholder({ explorer }: { explorer: boolean }) {
   )
 }
 
-/**
- * Whether the page's address chip ends with an explorer link: on the public testnets, and on real chains (no network
- * modes); never on the Sandbox, whose addresses are simulated, or on Anvil.
- */
+/** Whether the page's address chip ends with an explorer link: on the public testnets, and on real chains (no network modes); never on the Sandbox, whose addresses are simulated, or on Anvil. */
 function hasExplorer(mode: string | null) {
   return mode === null || mode === "ethereum-sepolia" || mode === "base-sepolia"
 }
 
-/** One fact chip of the shell's identity row: a venue (logo, then text) or a fee tier, and its text's width. */
 type FactChipBar = { kind: "venue" | "fee"; width: string }
 
-/**
- * The fact chips each page's identity row lists after the network, as the pages draw them on the Sandbox:
- * Lend's market (Avana's mark, then "Earn"), a Borrow pool's venue and fee tier (Uniswap's mark, then "v3 Blue-Chip";
- * "0.30%"), a Loop's venue (Avana's mark, then "Sandbox Loop"); a Borrow asset shows the network alone. Each bar is its
- * chip's text, in the row's 12px Diatype (24, 68, 33 and 76px): the chip adds 8px on each side, and a venue its 14px
- * logo and a 4px gap.
- */
 export const FACT_CHIP_BARS: Record<DetailProduct, readonly FactChipBar[]> = {
   lend: [],
   asset: [],
@@ -117,14 +93,6 @@ export const FACT_CHIP_BARS: Record<DetailProduct, readonly FactChipBar[]> = {
   loop: [],
 }
 
-/**
- * HeroContractLine, the identity row: the network chip (the selected mode is known before the data, and with it the
- * chip's name and colour; the market's chain icon is not, so the generic network mark stands in), the fact chips, then
- * the address chip. Every chip and the row are one chip tall (h-6, min-h-6), as on the page, so the panel and the chart
- * under the row start where the page's do. On a phone the row wraps chip by chip: the chips here are the pages' own
- * widths, so the row wraps where the page's does (the shell's wider bars wrapped its row onto a second
- * line at 390px where the page's fit on one, and everything under it moved up 30px when the page came in).
- */
 export function HeroContractLinePlaceholder({ product }: { product: DetailProduct }) {
   const network = useIdentityNetworkName("")
   const tone = useIdentityNetworkTone("")
@@ -151,11 +119,7 @@ export function HeroContractLinePlaceholder({ product }: { product: DetailProduc
   )
 }
 
-/**
- * The hero figure's text box (HeroBalanceDisplay, "strong"): a known figure is drawn in it, otherwise a bar. The
- * figure's own `leading-none` is dropped there by the class merge (its font size wins), so the line keeps the page's
- * 1.5 line height; the copy does the same.
- */
+/** The hero figure's text box (HeroBalanceDisplay, "strong"): a known figure is drawn in it, otherwise a bar. */
 export const HERO_FIGURE_CLASS =
   "min-w-0 text-foreground text-[29px] font-normal tracking-[-0.015em] sm:text-[32px] md:text-[34px]"
 
@@ -166,7 +130,6 @@ const CHART_HEIGHT = 310
 export const CHART_PLOT_TOP = 58
 export const CHART_PLOT_BOTTOM = 34
 
-/** The gridlines' heights: six on a chart 640px wide or more, five below (HeroAreaChart). */
 export function chartGridlineYs(count: number): number[] {
   const plot = CHART_HEIGHT - CHART_PLOT_TOP - CHART_PLOT_BOTTOM
   return Array.from({ length: count }, (_, index) => CHART_PLOT_TOP + (plot * index) / (count - 1))
@@ -175,11 +138,9 @@ export function chartGridlineYs(count: number): number[] {
 const WIDE_GRIDLINES = chartGridlineYs(6)
 const NARROW_GRIDLINES = chartGridlineYs(5)
 
-/** HeroAreaChart's frame at 310px: its dotted backdrop. */
 const CHART_FRAME_CLASS =
   "relative before:pointer-events-none before:absolute before:inset-0 before:bg-[radial-gradient(circle_at_1px_1px,rgba(0,0,0,0.12)_1px,transparent_0)] before:[background-size:18px_18px] before:[mask-image:radial-gradient(ellipse_at_center,black_58%,transparent_100%)] before:content-[''] dark:before:bg-[radial-gradient(circle_at_1px_1px,rgba(255,255,255,0.12)_1px,transparent_0)]"
 
-/** The chart before its series: the gridlines, and bars where the axis labels go. No line is drawn: it is data. */
 function ChartFramePlaceholder() {
   return (
     <div className={CHART_FRAME_CLASS} style={{ height: CHART_HEIGHT }} data-testid="hero-chart-frame-skeleton">
@@ -227,7 +188,6 @@ function gridline(y: number) {
   }
 }
 
-/** MarketHeroChart's metric switch (Deposited, Borrowed, Utilization), the first one selected. */
 function MetricTabsCopy({ tabs }: { tabs: readonly string[] }) {
   // As ChartMetricSelector: four or more (Loop's) never wrap a label, and scroll on a phone.
   const tight = tabs.length >= 4
@@ -256,11 +216,6 @@ function MetricTabsCopy({ tabs }: { tabs: readonly string[] }) {
   )
 }
 
-/**
- * MarketHeroChart as the detail heroes draw it (310px, the "strong" figure over the chart's top-left corner, the
- * range pills and the metric switch under it), with bars for the figure, its change line and the axis labels.
- * `figure` is the pressed row's figure, drawn in the figure's own box when known.
- */
 export function HeroChartPlaceholder({
   figure,
   ranges,
@@ -270,7 +225,6 @@ export function HeroChartPlaceholder({
   figure?: ReactNode
   ranges: readonly ChartRangeOption[]
   activeRange?: ChartRangeOption
-  /** The page's own chart tabs (a Borrow asset page leads with its Spoke's borrows); Deposited / Borrowed / Utilization by default. */
   metricTabs?: readonly string[]
 }) {
   const { t } = useTranslation()
@@ -303,7 +257,6 @@ export function HeroChartPlaceholder({
   )
 }
 
-/** FlatStatsGrid / QuickStatsGrid's grid: a bar for each label and value, in the grid's columns and gaps. */
 export function StatsGridPlaceholder({
   count,
   columns = 3,
@@ -311,7 +264,6 @@ export function StatsGridPlaceholder({
 }: {
   count: number
   columns?: 3 | 4
-  /** The figure with the green risk-premium line under it (Supply / Borrow APY), drawn as the page's 13px line. */
   premiumAt?: number
 }) {
   return (
@@ -342,7 +294,6 @@ export function StatsGridPlaceholder({
   )
 }
 
-/** The About text's line boxes: the paragraph is cut at 280 characters, about four lines in the page's column. */
 const ABOUT_LINE_WIDTHS = ["w-full", "w-full", "w-11/12", "w-3/5"]
 
 /**
@@ -353,20 +304,14 @@ const ABOUT_LINE_WIDTHS = ["w-full", "w-full", "w-11/12", "w-3/5"]
  */
 const ABOUT_CHIP_WIDTHS = ["w-36", "w-24", "w-56", "w-64"]
 
-/**
- * A detail page's Key Statistics in the shell: its title class and figure count, and, on a page with more than four
- * figures (KeyStatisticsPanel, L10), the rows of each group in the card under the top row of four.
- */
 export type DetailStatisticsShell = {
   count: number
   titleClassName: string
   columns?: 3 | 4
   cardGroups?: readonly number[]
-  /** The figure the page draws its green risk-premium line under. */
   premiumAt?: number
 }
 
-/** KeyStatisticsPanel in the shell: the top row's figures, then the card's group labels and rows. */
 function KeyStatsPanelPlaceholder({ count, cardGroups }: { count: number; cardGroups: readonly number[] }) {
   return (
     <>
@@ -406,10 +351,6 @@ function KeyStatsPanelPlaceholder({ count, cardGroups }: { count: number; cardGr
   )
 }
 
-/**
- * AboutNewsSection's top: the About block (heading, text, link chips) and, on Lend, Borrow and Loop pages, Key
- * Statistics after it, in the section stack with its dividers.
- */
 export function DetailAboutPlaceholder({
   statistics,
   title,
@@ -417,7 +358,6 @@ export function DetailAboutPlaceholder({
 }: {
   statistics?: DetailStatisticsShell
   title?: string
-  /** The text's lines from sm up, where it is not folded: 5 on token pages, 6 on pool and Loop pages (about 500 characters). */
   wideLines?: number
 }) {
   const { t } = useTranslation()

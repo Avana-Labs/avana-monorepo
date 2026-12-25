@@ -76,10 +76,7 @@ export function BorrowableAssetsPanel({ rows, onBorrow }: BorrowableAssetsTableP
 // Memoized loan-variant row: reads price via the reactive `useCanonicalPriceFor` hook
 // and pulls router/currency/translation from hooks internally, so the only props are
 // stable (asset, index, onBorrow) and React.memo can skip unchanged rows.
-/**
- * The share of this Spoke's draw cap it has borrowed: borrowed ÷ (borrowed + still drawable), the same two figures
- * as the row's "Draw cap" caption and services/convex `assetSnapshot`, never the Hub-wide utilization.
- */
+/** The share of this Spoke's draw cap it has borrowed: borrowed ÷ (borrowed + still drawable), the same two figures as the row's "Draw cap" caption and services/convex `assetSnapshot`, never the Hub-wide utilization. */
 export function drawCapUsePct(asset: Pick<BorrowableAsset, "totalBorrowedUsd" | "availableUsd" | "utilization">): number {
   const borrowed = Math.max(0, asset.totalBorrowedUsd)
   const line = borrowed + Math.max(0, asset.availableUsd)
@@ -87,7 +84,6 @@ export function drawCapUsePct(asset: Pick<BorrowableAsset, "totalBorrowedUsd" | 
   return Math.min(100, (borrowed / line) * 100)
 }
 
-/** The figure a phone's Borrowable table shows beside each asset. */
 type LoanPhoneFigure = "borrows" | "apr" | "available" | "utilization"
 
 const LoanAssetsRow = memo(function LoanAssetsRow({
@@ -107,11 +103,7 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
   const { t } = useTranslation()
   const wallet = useDetailWalletBalances()
   const debt = wallet.debtIn(asset.id) ?? wallet.debtIn(asset.symbol)
-  // The rate as an APY, as Loop quotes it, and the green "+X%" under it: what the collateral risk premium adds (hidden
-  // at none, Sepolia today), so the base rate and the premium add up to the figure shown.
   const rate = { apyPct: borrowApyPct(asset.borrowApr) }
-  // The range across the Spoke's collaterals (`borrowableListPremiumLabel`): no collateral is picked on this list, so
-  // one figure would be a premium nobody pays. While the range is not known the line holds its place, empty.
   const premiumLabel = borrowableListPremiumLabel(asset)
   const premium =
     premiumLabel === undefined ? (
@@ -130,8 +122,6 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
     title: asset.name,
     subtitle: asset.symbol.trim().toLowerCase() === asset.name.trim().toLowerCase() ? undefined : asset.symbol,
     icons: [{ url: asset.visual.iconUrl, label: asset.symbol, textClass: asset.visual.textClass }],
-    // The hero's figure (what this Spoke borrowed, the chart's first tab) and its chips as AssetHero derives them
-    // (the Spoke's label, the asset's chain), for the detail page's loading shell on a first visit.
     figureUsd: asset.totalBorrowedUsd,
     identity: {
       chainLabel: asset.chain ?? "—",
@@ -184,12 +174,10 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
           caption={
             <TickerPriceFlip
               symbol={asset.symbol}
-              // This Spoke's draw cap on the Hub (borrowed + still drawable), not a supply: the Hub's is on Earn.
               detail={`${compact(asset.totalBorrowedUsd + asset.availableUsd)} ${t("Draw cap")}`}
             />
           }
           captionClassName="tabular-nums"
-          // A long name wraps rather than ending in an ellipsis.
           wrap
         />
       </MarketDetailLink>
@@ -273,11 +261,6 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
   )
 })
 
-/**
- * The Borrowable table's columns: the full table from xl, and below it only what fits whole. Phones keep the
- * asset and the borrow APY, with what is still available under it; sm adds Available, md the Borrow action, lg Total
- * borrows and Utilization, xl the # column. A phone reaches Borrow on the asset's page, which the row opens.
- */
 const LOAN_LAYOUTS = fittedTableLayouts(
   {
     index: { kind: "index", phonePx: 28 },
@@ -289,7 +272,6 @@ const LOAN_LAYOUTS = fittedTableLayouts(
     available: { kind: "amount", from: "sm", contentPx: 136 },
     action: { kind: "actionMore", from: "md" },
   },
-  // Wallet balance shows only to a connected wallet; a guest's table shares its room among the rest.
   "wallet",
 )
 export const LOAN_TABLE_LAYOUT = LOAN_LAYOUTS.full

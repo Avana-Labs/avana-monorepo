@@ -34,10 +34,8 @@ function safeReturnHref(value: string | undefined, fromApp: boolean) {
 }
 
 export default async function SwapPage({ searchParams }: SwapPageProps) {
-  // Render per request (see `instant` in app/layout.tsx).
   await connection()
   const query = await searchParams
-  // Swap itself is a page anyone may open; one with its tokens chosen is an action, which only the app opens.
   const fromApp = openedFromApp(await headers())
   if ((query.from || query.to) && !fromApp) return <ActionLinkGate />
   return (

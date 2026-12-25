@@ -23,7 +23,6 @@ function readParam(value: string | string[] | undefined) {
   return typeof value === "string" ? value : undefined
 }
 
-/** The address query as one string, for telling one link's visit from the next. */
 function queryKey(query: Record<string, string | string[] | undefined>): string {
   return new URLSearchParams(
     Object.entries(query).flatMap(([key, value]) => (Array.isArray(value) ? value.map((v) => [key, v]) : value === undefined ? [] : [[key, value]])),
@@ -44,7 +43,6 @@ const ACTION_TITLES: Record<ActionProduct, Partial<Record<ActionKind, string>>> 
     repay: "Repay",
     supply: "Pledge collateral",
     remove: "Remove collateral",
-    // Every fee claim reads "Collect fees" (empty-states spec, decision 10); only the internal kind is "claim".
     claim: "Collect fees",
   },
   lend: {
@@ -62,12 +60,10 @@ const ACTION_TITLES: Record<ActionProduct, Partial<Record<ActionKind, string>>> 
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  // Render per request (see `instant` in app/layout.tsx).
   await connection()
   const { action: word } = await params
   const action = actionOfWord(word)
   if (!action) {
-    // Invalid routes 404 in the page; keep the tab title static instead of echoing the raw URL segment.
     return buildSeoMetadata({
       title: "Action unavailable",
       description: "This action is not available on Avana.",
@@ -77,7 +73,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!openedFromApp(await headers())) return { title: await localizedTitle("Page not found"), robots: { index: false } }
   const title = ACTION_TITLES[action.product]?.[action.kind] ?? "Action"
   return buildSeoMetadata({
-    // The tab in the viewer's language ("Einzahlung | Avana"); the description stays English for search engines.
     title: await localizedTitle(title),
     description: `Complete your ${title.toLowerCase()} transaction on Avana.`,
     path: actionPagePath(action.product, action.kind),
@@ -85,17 +80,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function ActionPage({ params, searchParams }: PageProps) {
-  // Render per request (see `instant` in app/layout.tsx).
   await connection()
   const action = actionOfWord((await params).action)
-  // An unknown action is a real 404, not a soft 200 with an <ActionNotFound> body.
   if (!action) notFound()
-  // Only the app opens an action: a link from anywhere else is not found.
   if (!openedFromApp(await headers())) return <ActionLinkGate />
   const { product, kind } = action
   const query = await searchParams
-  // A link to a new pledge or loop on a frozen old band opens on its pool's active band, as the band's
-  // detail page moves to the active one. Read only for the actions a frozen market refuses.
+  // A link to a new pledge or loop on a frozen old band opens on its pool's active band, as the band's detail page moves to the active one. Read only for the actions a frozen market refuses.
   const market = readParam(query.market)
   if (market && frozenRefuses(product, kind)) {
     const moved = frozenMarketRedirect(product, kind, market, await fetchCollateralMarketDocs())

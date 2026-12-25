@@ -1,7 +1,4 @@
-// The browser's RPC URLs (NEXT_PUBLIC_RPC_ETHEREUM, NEXT_PUBLIC_RPC_BASE) are inlined into the page code, where anyone
-// can read them. Each must use a provider key of its own, restricted at the provider to the app's domains and capped
-// in requests, never the services' key: a build whose browser URL carries a server credential found in the build's
-// environment is refused (next.config.mjs). Messages name the variables only, never a value.
+// The browser's RPC URLs (NEXT_PUBLIC_RPC_ETHEREUM, NEXT_PUBLIC_RPC_BASE) are inlined into the page code, where anyone can read them.
 
 /** Server credentials of the RPC providers (packages/rpc, contracts/.env.example). */
 const SERVER_KEYS = ["ALCHEMY_API_KEY", "QUICKNODE_TOKEN"]

@@ -10,11 +10,6 @@ import { cn } from "@/lib/utils"
 const ROUND_BUTTON =
   "grid size-10 place-items-center rounded-full bg-black/55 text-white backdrop-blur transition hover:bg-black/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
 
-/**
- * A sent image opened over the chat (a tap opened the raw file in a new tab).
- * The whole picture, fit to the screen; ← and → (or the side buttons) step through the message's images; Esc, ✕ or a
- * tap outside closes it. Esc closes only the viewer: /ask leaves an open dialog's Esc to the dialog.
- */
 export function AskAIImageViewer({
   images,
   index,
@@ -105,7 +100,6 @@ export function AskAIImageViewer({
   )
 }
 
-/** The viewer's open picture: which of a message's images is showing, or none. */
 export function useImageViewer() {
   const [index, setIndex] = useState<number | null>(null)
   return { index, open: setIndex, close: () => setIndex(null) }

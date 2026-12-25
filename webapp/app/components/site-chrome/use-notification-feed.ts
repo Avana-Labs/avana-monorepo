@@ -22,10 +22,6 @@ import { addReadIds, NOTIFICATION_FEED_LIMIT, withLocalReads, type NotificationR
 /** The backend's cap on ids per `markRead` call. */
 const MARK_READ_MAX_IDS = 100
 
-/*
- * Reads made in this tab, per wallet. They show at once, before the backend (or the Sandbox engine) answers, and they
- * hold for the rest of the visit if a call fails. The lasting record is the backend's (or the engine's).
- */
 const EMPTY: ReadonlySet<string> = new Set()
 const localReads = new Map<string, ReadonlySet<string>>()
 const listeners = new Set<() => void>()
@@ -46,10 +42,6 @@ function subscribe(listener: () => void) {
   }
 }
 
-/**
- * The optimistic side of `markRead` on a chain: the wallet's loaded lists show the rows read and the bell's unread
- * count drops by the rows that were unread, until the backend's answer replaces both.
- */
 export function markReadOptimistically(store: OptimisticLocalStore, { wallet, ids }: { wallet: string; ids: string[] }) {
   const wanted = new Set(ids)
   const newlyRead = new Set<string>()
@@ -71,12 +63,6 @@ export function markReadOptimistically(store: OptimisticLocalStore, { wallet, id
   }
 }
 
-/*
- * The Sandbox wallet's per-position alert levels (Things to watch's chips). They are the wallet's, not the device's:
- * kept in this tab's sessionStorage beside the Sandbox session, they end with that wallet (a new tab, a reset). Kept in
- * the device's Settings they outlived it, and every fresh wallet's starter CRV / crvUSD loop read "under your 2.00
- * alert" beside Settings' 1.50 from a level an earlier wallet had set.
- */
 let sandboxPositions: PositionAlert[] | undefined
 let sandboxPositionsLoaded = false
 const sandboxPositionListeners = new Set<() => void>()
@@ -119,12 +105,7 @@ export function resetSandboxPositionAlertsForTests(): void {
   sandboxPositionListeners.clear()
 }
 
-/**
- * Settings → Alerts for the Sandbox engine's feed, which builds the feed on every read and so applies them itself (it
- * takes them as an argument: a change re-reads the feed at once). On a chain the backend reads them from the wallet
- * profile when it writes a notification, and its `list` takes no such argument. In the Sandbox the per-position levels
- * are the Sandbox wallet's own (above), never the device Settings' `positions`.
- */
+/** In the Sandbox the per-position levels are the Sandbox wallet's own (above), never the device Settings' `positions`. */
 export function useSandboxAlertArgs(): { alerts?: AlertSettings } {
   const sandbox = useIsSandbox()
   const { alerts } = useAppSettings()
@@ -139,14 +120,12 @@ export function useSandboxAlertArgs(): { alerts?: AlertSettings } {
 export type NotificationFeed = {
   /** The wallet the feed belongs to: the signed-in wallet on a chain, always the Sandbox wallet in Sandbox. */
   wallet: string | null
-  /** Newest first; undefined while loading, null when the read failed. */
   rows: NotificationRow[] | null | undefined
   markRead(ids: readonly string[]): void
   markAllRead(): void
   clearAll(): void
 }
 
-/** The wallet's notification feed and its read actions, shared by the bell's panel and Portfolio 2's For you. */
 export function useNotificationFeed(): NotificationFeed {
   const sandbox = useIsSandbox()
   const { authedWallet, isSignedIn } = useSiweAuth()
@@ -168,7 +147,6 @@ export function useNotificationFeed(): NotificationFeed {
     (ids: readonly string[]) => {
       if (!wallet || ids.length === 0) return
       addLocalReads(wallet, ids)
-      // The Sandbox engine answers the same function in this tab (it takes no optimistic update, and needs none).
       void getSiweConvexClient()
         ?.mutation(
           api.wallet.notifications.markRead,

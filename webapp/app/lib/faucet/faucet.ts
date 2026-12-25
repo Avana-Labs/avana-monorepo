@@ -8,17 +8,8 @@ import { readStock, type FaucetStock } from "./stock"
 import type { FaucetQueue, JoinResult, QueueView, StoredGrant } from "./store"
 import { Worker } from "./worker"
 
-/**
- * One grant per (chain, wallet). A request joins the faucet's queue in Convex, then follows its wallet's jobs until they
- * are done; meanwhile it works the lanes its jobs are in (worker.ts) whenever nobody else does, for everyone in them. So
- * a crowd is served side by side, and a request that is gone leaves its wallet in the queue for the others' workers.
- *
- * A repeat returns the record, after sending the lines that failed; what arrived is never sent twice. A request answers
- * within `runMs`: lines still in the queue then read "Not sent yet", and the app asks again. `grantAll` grants a wallet
- * on every configured chain in one idempotent call. ETH is given once, with the grant: there is no refill.
- */
+/** One grant per (chain, wallet). A repeat returns the record, after sending the lines that failed; what arrived is never sent twice. */
 
-/** A grant as the route answers it. */
 export interface GrantRecord {
   readonly chain: ChainKey
   readonly wallet: string
@@ -34,8 +25,6 @@ export type GrantResult =
   | { readonly ok: true; readonly record: GrantRecord; readonly existing: boolean }
   | { readonly ok: false; readonly status: 400 | 409 | 429 | 500 | 503; readonly error: string; readonly failedStep?: string }
 
-/** The answer of a grant on every configured chain: 201 when one chain granted now, 200 when every chain had its
- * grant already, 500 when a chain failed (its grant is retried by the next call), 400 for a bad wallet. */
 export interface AllGrantsResult {
   readonly status: 200 | 201 | 400 | 500
   readonly wallet: string
@@ -45,16 +34,13 @@ export interface AllGrantsResult {
 }
 
 export interface FaucetOptions {
-  /** How long a request follows its wallet, and until when the workers it started take new batches: under the route's 300 s. */
   readonly runMs?: number
   readonly workMs?: number
-  /** How often a request asks where its wallet stands: often at first, then less, for the crowd's sake. */
   readonly pollMs?: number
   readonly receiptMs?: number
   readonly sleep?: (ms: number) => Promise<void>
   readonly now?: () => number
   readonly id?: () => string
-  /** Where a failure's cause goes; the answer carries its plain reason only. */
   readonly log?: (message: string) => void
 }
 
@@ -66,7 +52,6 @@ const recordOf = (chain: ChainKey, stored: StoredGrant): GrantRecord => ({
   grantedAt: new Date(stored.grantedAt).toISOString(),
   steps: stored.steps.map((s) => ({
     step: s.step,
-    // A record from before may hold a raw error; the answer names its plain reason.
     detail: s.failed ? plainGrantReason(s.detail) : s.detail,
     ...(s.txHash ? { txHash: s.txHash as `0x${string}` } : {}),
     ...(s.failed ? { failed: true as const } : {}),
@@ -99,18 +84,15 @@ export class Faucet {
     for (const chain of this.chains()) this.workers.set(chain, new Worker(options[chain]!, queue, worker))
   }
 
-  /** The chains this faucet grants on, in a fixed order. */
   chains(): ChainKey[] {
     return CHAIN_KEYS.filter((c) => this.options[c] !== undefined)
   }
 
-  /** What the faucet wallet can still pay on one chain (the low-balance alert), or null when it has no faucet there. */
   async stock(chain: ChainKey): Promise<FaucetStock | null> {
     const options = this.options[chain]
     return options ? readStock(options) : null
   }
 
-  /** The recorded grant of a wallet on one chain, or null. */
   async lookup(chain: ChainKey, wallet: string): Promise<GrantRecord | null> {
     const options = this.options[chain]
     if (!options || !isAddress(wallet)) return null
@@ -118,7 +100,6 @@ export class Faucet {
     return stored ? recordOf(chain, stored) : null
   }
 
-  /** The recorded grants of a wallet on every configured chain. */
   async lookupAll(wallet: string): Promise<GrantRecord[]> {
     if (!isAddress(wallet)) return []
     const stored = await this.queue.recorded(getAddress(wallet))
@@ -128,12 +109,10 @@ export class Faucet {
     })
   }
 
-  /** Settles once the lanes this server works are done: the route keeps the function up for it after it answered. */
   async idle(): Promise<void> {
     await Promise.all([...this.workers.values()].map((worker) => worker.idle()))
   }
 
-  /** Grants `wallet` on every configured chain, each chain once; the chains run side by side. */
   async grantAll(wallet: string, network?: string): Promise<AllGrantsResult> {
     if (!isAddress(wallet)) return { status: 400, wallet, grants: [], failed: [], error: "wallet is not an address" }
     const address = getAddress(wallet)
@@ -162,7 +141,6 @@ export class Faucet {
     const startedAt = this.now()
     let lines: GrantLines
     try {
-      // The right chain and a listed deployment come first: nobody waits in a queue that cannot be served.
       lines = await this.workers.get(key)!.lines()
     } catch (error) {
       this.log(`faucet: ${chain} cannot grant: ${messageOf(error)}`)
@@ -185,17 +163,13 @@ export class Faucet {
     const named = before.granted ? before.jobs.flatMap((job) => job.lines ?? []) : [...(gas ? ["gas"] : []), ...shares.first, ...shares.rest]
     const view = await this.follow(key, address, before, startedAt, named, onProgress)
     if (!view.granted || !view.record) return { ok: false, status: 503, error: "the faucet is busy: try again shortly" }
-    // What is still in the queue is on its way: the app asks for it again.
     const waiting = view.jobs.flatMap((job) => job.lines ?? shares.first)
     const record = recordOf(key, view.record)
     const steps = [...record.steps.filter((s) => !waiting.includes(s.step)), ...waiting.map((step) => ({ step, detail: GRANT_REASONS.time, failed: true as const }))]
     return { ok: true, record: { ...record, steps }, existing: before.granted }
   }
 
-  /**
-   * Follows a wallet's jobs until none is left or the request's time is up, working their lanes when nobody does, and
-   * tells each line's news once: named, sent with its hash, then arrived or failed.
-   */
+  /** Follows a wallet's jobs until none is left or the request's time is up, working their lanes when nobody does, and tells each line's news once: named, sent with its hash, then arrived or failed. */
   private async follow(chain: ChainKey, wallet: Address, first: QueueView, startedAt: number, named: readonly string[], onProgress?: (event: GrantProgress) => void): Promise<QueueView> {
     const { chainId } = this.options[chain]!
     const worker = this.workers.get(chain)!
@@ -223,8 +197,7 @@ export class Faucet {
     let view = first
     for (let asks = 0; view.jobs.length > 0 && this.now() - startedAt < this.runMs; asks++) {
       const free = view.jobs.filter((job) => job.leasedUntil <= this.now())
-      // Past its work time this server takes no new batch, and nobody else works these lanes: the app asks again now, and
-      // its next request does. A crowd that came in together would otherwise wait out this one's time with it.
+      // Past its work time this server takes no new batch, and nobody else works these lanes: the app asks again now, and its next request does. A crowd that came in together would otherwise wait out this one's time with it.
       if (this.now() - startedAt >= this.workMs) {
         if (free.length > 0) break
       } else for (const lane of new Set(free.map((job) => job.lane))) void worker.drive(lane, startedAt + this.workMs)
@@ -240,10 +213,6 @@ export class Faucet {
     return view
   }
 
-  /**
-   * "Get LP": mints the wallet one LP of one listed market (`ref` = `<integrationId>-<marketId>`), for a granted wallet
-   * whose grant covered other pools, so no Pledge or Loop card ends on "No LP yet". Recorded with the grant's lines.
-   */
   async grantLp(chain: string, wallet: string, ref: string): Promise<LpResult> {
     if (!/^\d+-\d+$/.test(ref)) return { ok: false, status: 400, error: "unknown market" }
     const target = this.target(chain, wallet)

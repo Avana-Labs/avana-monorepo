@@ -41,16 +41,10 @@ import {
 type Props = { detail: AssetDetail; id?: string }
 type SortKey = "pool" | "cf" | "allocation"
 
-/**
- * The # shows on phones (`#` · pair · one figure, the list tables' phone look) and from xl: from sm to xl the
- * row has no room to spare beside the sidebar.
- */
 const INDEX_XL_ONLY = "sm:max-xl:hidden"
 
-/** The pair's name, a link: the row's 14px text, with a focus ring of its own. */
 const NAME_LINK_CLASS = cn(DETAIL_TEXT_CLASS, "rounded-sm focus-visible:outline-2 focus-visible:outline-ring")
 
-/** A pair's token icon: 20px, bare (no ring or plate). */
 const PAIR_ICON_CLASS = cn("bg-transparent", DETAIL_ICON_CLASS)
 
 function poolIdFromAllocationRow(assetId: string, rowId: string) {
@@ -62,11 +56,6 @@ function marketHrefForAllocationRow(assetId: string, rowId: string) {
   return borrowMarketDetailPath(poolIdFromAllocationRow(assetId, rowId))
 }
 
-/**
- * The pair's two symbols from a pair name ("USDC / GHO") or a manifest id ("univ4-USDC-USDe-100",
- * "uni-loop-cbBTC-WBTC-500"): every id part with a capital letter is a token, so mixed-case symbols (USDe, cbBTC,
- * wstETH) read too, where `poolSymbolsFromId` keeps only all-caps ones and left "univ4-USDC-USDe-100" raw.
- */
 export function allocationPairSymbols(name: string): [string, string] | null {
   if (name.includes("/")) return poolSymbolsFromId(name)
   const parts = name
@@ -75,7 +64,6 @@ export function allocationPairSymbols(name: string): [string, string] | null {
   return parts.length >= 2 ? [parts[0]!, parts[1]!] : null
 }
 
-/** "Uniswap v4", kept; a label written all in lower case ("ethereum") starts with a capital. */
 function displayLabel(label: string | undefined): string {
   const text = label?.trim() ?? ""
   return text && text === text.toLowerCase() ? text.charAt(0).toUpperCase() + text.slice(1) : text
@@ -83,11 +71,6 @@ function displayLabel(label: string | undefined): string {
 
 type FoldableRow = AssetDetail["allocation"][number]
 
-/**
- * One row per pair (42 rows, "USDC / GHO" six times, raw "univ4-USDC-USDe-100"): a pair's bands and
- * fee tiers on this Spoke fold into one row, as the Borrow list folds them. Its share and value add up; its collateral
- * factor is its best band's, as the list's LTV; it opens its largest pool; its fee tiers read lowest first.
- */
 export function foldAllocationRows(rows: readonly FoldableRow[]): Array<FoldableRow & { rowIds: string[] }> {
   const groups = new Map<string, FoldableRow[]>()
   for (const row of rows) {
@@ -97,7 +80,6 @@ export function foldAllocationRows(rows: readonly FoldableRow[]): Array<Foldable
   }
   return [...groups.values()].map((group) => {
     const lead = [...group].sort((a, b) => b.valueUsd - a.valueUsd || b.sharePct - a.sharePct)[0]!
-    // A listing name ("GHO / USDC") over one read out of a manifest id.
     const named = group.find((row) => row.poolName.includes("/"))
     const symbols = allocationPairSymbols(named?.poolName ?? lead.poolName)
     const poolName = named
@@ -126,7 +108,6 @@ export function foldAllocationRows(rows: readonly FoldableRow[]): Array<Foldable
   })
 }
 
-/** A token's bubble visual with its real icon. */
 function tokenVisual(symbol: string) {
   const meta = getTokenIconMeta(symbol)
   return {
@@ -180,7 +161,6 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
         const cfs = poolIds.map((id) => collateralFactorByPoolId.get(id)).filter((cf): cf is number => cf !== undefined)
         return {
           ...row,
-          // A row's own visuals without an icon take the token's icon by symbol, so no pair shows bare letters.
           visuals: row.visuals.map((visual) =>
             visual.iconUrl || !visual.symbol ? visual : { ...visual, ...tokenVisual(visual.symbol) },
           ) as typeof row.visuals,

@@ -9,7 +9,6 @@ const MAX_TOKEN_DECIMALS = 6
 type Figure = { usd: boolean; amount: number; symbol: string | null; decimals: number }
 
 function parseFigure(text: string): Figure | null {
-  // The figures are written in the viewer's digits ("25.990,00 GHO" in German): read them back as plain digits first.
   const match = FIGURE.exec(toPlainDigits(text.trim()))
   if (!match) return null
   const amount = Number(match[2].replace(/,/g, "")) * (match[4] ? SCALE[match[4]] : 1)
@@ -19,10 +18,7 @@ function parseFigure(text: string): Figure | null {
   return { usd: Boolean(match[1]), amount, symbol: match[5] ?? null, decimals }
 }
 
-/**
- * A figure in one short piece: 10,000 and up as 26.00K, 1.23M, 12.50M; below, 2 decimals ("912.50"). Rounded, as every
- * figure in the app (a Max deposit of 24,975.02 read "0 → 24.97K" beside its 24,975.02).
- */
+/** A figure in one short piece: 10,000 and up as 26.00K, 1.23M, 12.50M; below, 2 decimals ("912.50"). */
 export function compactFigure(amount: number): string {
   const abs = Math.abs(amount)
   const sign = amount < 0 ? "-" : ""
@@ -36,13 +32,7 @@ export function compactFigure(amount: number): string {
   return `${sign}${formatNumber(Math.round(abs * 100) / 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
-/**
- * A before → after pair, both sides in one full format: "Position exposure $5,555.56 → $14.13K" and
- * "Deposited 0.00 → 24.98K USDC" beside "Deposit 24,975.02 USDC" mixed full and compact figures. Dollars to the cent,
- * a token in its decimals (2 to 6, the more precise side's), grouped in the viewer's locale; a token row's symbol once
- * at the end ("25,997.04 → 26,997.04 GHO") with no "($…)". Anything else (a health factor, a percent, a leverage) is
- * left as it reads.
- */
+/** Dollars to the cent, a token in its decimals (2 to 6, the more precise side's), grouped in the viewer's locale; a token row's symbol once at the end ("25,997.04 → 26,997.04 GHO") with no "($…)". */
 export function compactBeforeAfter(before: string, after: string): { before: string; after: string } {
   const a = parseFigure(before)
   const b = parseFigure(after)

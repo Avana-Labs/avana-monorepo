@@ -18,11 +18,6 @@ import { NetworkModeSwitch } from "./network-switch"
 import { VoiceLiveDot } from "@/app/components/voice-live-dot"
 import { HEADER_NAV_LINKS, isNavLinkActive } from "./site-links"
 
-/**
- * A menu link. Its side padding (4px, 9px from xl) is the most the header can give: every item is text at every width
- * (Umbrella too), and with the network switch, every icon and the widest wallet chip the longest menu (Portuguese)
- * still fits at 1024px with ~5px to spare.
- */
 const NAV_LINK_CLASS =
   "relative inline-flex h-full shrink-0 items-center whitespace-nowrap px-1 text-[13px] leading-5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40 xl:px-[9px] xl:text-[14px]"
 
@@ -59,11 +54,6 @@ export function ThemeToggleButton() {
 
 type Bar = { left: number; width: number; jump: boolean }
 
-/**
- * The menu's brand underline as one bar under the current page. It moves only when a link is clicked (it glides to
- * the new page); hovering a link only darkens its text. Until it has measured, the current link keeps
- * its own underline, so the first frame already shows it.
- */
 function useSlidingUnderline(pathname: string) {
   const navRef = useRef<HTMLElement>(null)
   const [bar, setBar] = useState<Bar | null>(null)
@@ -84,12 +74,9 @@ function useSlidingUnderline(pathname: string) {
   )
   useLayoutEffect(() => {
     toCurrent(false)
-    // A resize moves the bar at once: it glided behind the links while the window was dragged.
     const onResize = () => toCurrent(true)
     window.addEventListener("resize", onResize)
-    // The menu also moves when something before it changes width (the network switch shows its words from 1440px).
     const nav = navRef.current
-    // Its first call is the observe itself, not a change: skipped, so a click's glide is not cut short.
     let first = true
     const observer =
       nav && typeof ResizeObserver !== "undefined"
@@ -107,11 +94,6 @@ function useSlidingUnderline(pathname: string) {
   return { navRef, bar }
 }
 
-/**
- * The desktop header (lg and up): 48px, a solid full-width bottom line. Wordmark, the Sandbox | chain network switch
- * (its grey track sets it apart from the menu, so no divider follows it), the product menu with a 2px brand underline
- * on the current page, then the icon buttons and the wallet control.
- */
 export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
   const pathname = usePathname() || "/"
   const { t } = useTranslation()

@@ -32,7 +32,6 @@ export type UmbrellaTransaction = {
   error?: string
 }
 
-/** The intent kind each Umbrella action is recorded as (services/convex INTENT_KINDS). */
 const UMBRELLA_INTENT_KIND: Partial<Record<UmbrellaAction, string>> = {
   stake: "stake",
   stakeSupply: "stake",
@@ -104,7 +103,6 @@ function useUmbrellaSession(deployments: UmbrellaDeployment[]) {
   }, [account, groups])
 
   useEffect(() => {
-    // No timer: read on open, when the tab comes back, and after this wallet's own transactions move.
     const refreshVisible = () => {
       if (!document.hidden) void refresh()
     }
@@ -140,7 +138,6 @@ function useUmbrellaSession(deployments: UmbrellaDeployment[]) {
           (hash, step) => {
             status = { ...status, hash, phase: "pending" }
             setTransaction(status)
-            // The intent is the action's Activity row: the indexer does not export Umbrella's events.
             const kind = step === "Approval" ? undefined : UMBRELLA_INTENT_KIND[action]
             if (kind) {
               void import("@/app/lib/intents/record-intent").then(({ recordSubmittedIntent }) =>
@@ -163,8 +160,7 @@ function useUmbrellaSession(deployments: UmbrellaDeployment[]) {
       } finally {
         sending.current = false
         void refresh()
-        // A load-balanced RPC can answer the first read from a node a block behind the receipt, leaving the old
-        // wallet balance on screen: read again once the next blocks are in.
+        // A load-balanced RPC can answer the first read from a node a block behind the receipt, leaving the old wallet balance on screen: read again once the next blocks are in.
         for (const delay of [4_000, 12_000]) setTimeout(() => void refresh(), delay)
       }
     },
@@ -185,7 +181,6 @@ function useUmbrellaSession(deployments: UmbrellaDeployment[]) {
 }
 
 export type UmbrellaSession = ReturnType<typeof useUmbrellaSession>
-/** Provided by UmbrellaProvider (chain) or, on Sandbox pages, by the Sandbox Umbrella provider. */
 export const UmbrellaContext = createContext<UmbrellaSession | null>(null)
 
 export function UmbrellaProvider({

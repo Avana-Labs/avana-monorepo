@@ -21,11 +21,7 @@ export const HERO_AXIS_MASK = "••"
 
 const NO_POINTS: ChartPoint[] = []
 
-/**
- * Y-axis label formatter. When the privacy toggle hides amounts (`hideValue`), the
- * axis is masked too — otherwise the chart still leaks the portfolio magnitude via
- * its "$40.7K" gridline labels while the headline reads "••••".
- */
+/** When the privacy toggle hides amounts (`hideValue`), the axis is masked too — otherwise the chart still leaks the portfolio magnitude via its "$40.7K" gridline labels while the headline reads "••••". */
 export function heroAxisFormatter(valueFormat: ChartValueFormat, hideValue: boolean): (value: number) => string {
   if (hideValue) return () => HERO_AXIS_MASK
   return (value: number) => formatChartAxis(valueFormat, value)
@@ -51,7 +47,6 @@ type MarketHeroChartProps = {
   hideValue?: boolean
   height?: number
   gradientId?: string
-  /** Small uppercase label naming the metric (e.g. "Total borrows"). */
   label?: string
   showMeta?: boolean
   metricTabs?: readonly string[]
@@ -60,13 +55,10 @@ type MarketHeroChartProps = {
   chartTone?: "positive" | "negative" | "neutral"
   balanceVariant?: HeroBalanceVariant
   balanceClassName?: string
-  /** Inline node next to the headline value (e.g. an info tooltip). */
   balanceSuffix?: ReactNode
-  /** Node under the headline delta (e.g. an "Assets · Debt" breakdown). */
   balanceSubtitle?: ReactNode
   /** When false, lock to `defaultRange` and hide the 1D/1W/… pills. */
   showRangeSelector?: boolean
-  /** Keep the range controls visible while the market is collecting history. */
   showEmptyRanges?: boolean
   /**
    * Drop the intraday "1D" range from the selector. Daily-granularity (live/Convex-backed)
@@ -74,39 +66,13 @@ type MarketHeroChartProps = {
    * values that never happened. Longer ranges still slice real history.
    */
   hideIntradayRange?: boolean
-  /**
-   * Shown over an empty chart in place of the series (e.g. "No position in this market"), so a feed with nothing to
-   * draw reads as empty instead of as a flat $0 line.
-   */
   emptyMessage?: string
-  /**
-   * The chart's value axis, its dates and the value pill on the axis (HeroAreaChart `showAxes`). The detail pages keep
-   * them (the default); Portfolio 2 turns them off and keeps the ranges, the metric tabs and the hover readout (P24).
-   */
   showAxes?: boolean
-  /**
-   * A panel for a left column (Portfolio's hero as Aave Pro's home): the balance and this panel sit on the left,
-   * the chart on the right under its range menu, stacked on a phone. The balance keeps following the hover.
-   */
   aside?: ReactNode
-  /** With an aside: the balance's own name over it ("Net value"). */
   asideLabel?: ReactNode
-  /**
-   * The history is still loading: the plot shows the detail pages' loading wave (ChartSkeleton) and the balance no
-   * change, instead of a flat line at today's figure whose color then flips once the history lands (one loading look).
-   */
   loading?: boolean
-  /**
-   * How `loading` looks: the detail pages' drifting wave (the default), or calm skeleton bars where the plot and the
-   * balance's change line will be (Portfolio: no fake wave before the wallet's own chart).
-   */
   loadingLook?: "wave" | "skeleton"
-  /** The balance is not complete yet: it reads as a gray pill until it is. */
   valuePending?: boolean
-  /**
-   * Draws the plot in place of the single-line HeroAreaChart (Portfolio's combined chart), for the active range. It
-   * reports hover with `onScrub` so the balance still follows it.
-   */
   renderPlot?: (plot: {
     range: ChartRangeOption
     height: number | undefined
@@ -147,19 +113,13 @@ export function MarketHeroChart({
   valuePending = false,
   renderPlot,
 }: MarketHeroChartProps) {
-  // Only offer ranges the feed can actually populate. Daily-granularity feeds omit
-  // 1H/1D (which would render as duplicate sparse 2-point lines). Live heroes also opt
-  // out of the synthetic 1D via `hideIntradayRange` so the headline can't jump to it.
   const availableRanges = useMemo(() => {
     const resolved = showEmptyRanges ? [...CHART_RANGE_OPTIONS] : resolveAvailableRanges(feed.rangeData)
     if (!hideIntradayRange) return resolved
     const withoutIntraday = resolved.filter((range) => range !== "1D")
-    // Keep 1D when it is the only range with a real line (a market with about a day of history), so the chart
-    // shows that day instead of "Not enough history".
     const longerHasLine = withoutIntraday.some((range) => distinctPointCount(feed.rangeData[range] ?? []) >= 2)
     return withoutIntraday.length > 0 && longerHasLine ? withoutIntraday : resolved
   }, [feed.rangeData, hideIntradayRange, showEmptyRanges])
-  // Until the viewer picks a range, open on `defaultRange`, or on 1D/1W when the default would be mostly empty.
   const [requestedRange, setRequestedRange] = useState<ChartRangeOption | null>(null)
   const openingRange = useMemo(
     () => resolveOpeningRange(feed.rangeData, availableRanges, defaultRange),
@@ -172,19 +132,14 @@ export function MarketHeroChart({
       : availableRanges[0]
     : defaultRange
   const [scrub, setScrub] = useState<HeroScrubSample | null>(null)
-  // Subscribe so headline / delta / axis re-render when the active currency changes.
   useCurrency()
   const { t } = useTranslation()
 
   const rangePoints = feed.rangeData[activeRange]
-  // A line that is zero all along (a Spoke nothing was ever borrowed from) is the empty state, not a flat $0 line on a
-  // made-up $0–$6 axis under "$0.00 ▲ $0.00".
   const allZero = !renderPlot && rangePoints.length > 0 && rangePoints.every((point) => point.value === 0)
   const points = emptyMessage || allZero ? NO_POINTS : rangePoints
   const tipValue = points[points.length - 1]?.value ?? feed.rangeData.All.at(-1)?.value ?? 0
 
-  // The chart color and the headline delta both follow the active range's
-  // real trend (first → last), so a dip shows red everywhere.
   const rangeTone = resolveSeriesTone(points)
   const rangeChange = useMemo(() => resolveSeriesChange(points), [points])
 
@@ -209,8 +164,6 @@ export function MarketHeroChart({
     ? formatDeltaAbs(deltaAbs)
     : `${formatDeltaAbs(deltaAbs)} (${formatDeltaPct(deltaPct)})`
 
-  // While scrubbing, always surface the sample timestamp (Uniswap header-as-tooltip).
-  // At rest, respect `showMeta` for the feed's headline meta.
   const meta = scrub ? scrub.label || undefined : showMeta ? feed.headlineMeta : undefined
 
   const showFooter = !aside && (showRangeSelector || Boolean(metricTabs?.length))
@@ -242,8 +195,7 @@ export function MarketHeroChart({
     />
   ) : null
   const footer = showFooter ? (
-    // Every chart, phones and desktop, puts its line tabs on the left of the row and its ranges
-    // on the right, so the two never trade sides between pages.
+    // Every chart, phones and desktop, puts its line tabs on the left of the row and its ranges on the right, so the two never trade sides between pages.
     <div
       className={cn("mt-3", CHART_CONTROLS_ROW_CLASS)}
       data-hero-chart-footer=""
@@ -268,7 +220,6 @@ export function MarketHeroChart({
       {loading ? (
         <div aria-hidden className="relative h-[210px] sm:h-[240px]" style={height ? { height } : undefined}>
           {loadingLook === "skeleton" ? (
-            // The plot's own box, so nothing moves when the chart lands.
             <Skeleton data-testid="hero-chart-pending" className="absolute inset-x-0 bottom-0 top-2 rounded-[10px]" />
           ) : (
             <ChartSkeleton />
@@ -307,8 +258,6 @@ export function MarketHeroChart({
 
   if (aside) {
     return (
-      // A phone reads the balance, the chart, then the panel; from md the balance and the panel
-      // stack on the chart's left. The chart sits on the detail pages' dots, with no fill, its range menu inside.
       <div
         className="grid gap-y-6 max-md:gap-y-4 md:grid-cols-[minmax(0,13rem)_minmax(0,1fr)] md:grid-rows-[auto_1fr] md:gap-x-10 md:gap-y-0"
         data-hero-chart-split=""
@@ -363,7 +312,6 @@ function ChartMetricSelector({
     <div
       className={cn(
         "inline-flex w-fit items-center gap-0.5 rounded-full border border-border bg-background p-0.5",
-        // Where a language's labels outgrow a phone's row, the tabs scroll instead.
         tight && "min-w-0 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden",
       )}
     >
@@ -373,12 +321,10 @@ function ChartMetricSelector({
           <button
             key={tab}
             type="button"
-            // Which line the chart draws, for screen readers too.
             aria-pressed={active}
             onClick={() => onTabChange?.(tab)}
             className={cn(
               CHART_TAB_CLASS,
-              // Each keeps to its label's width, so four still fit beside the ranges (on a phone, a notch smaller).
               tight && "shrink-0 gap-1 whitespace-nowrap px-1.5 max-sm:px-[5px] max-sm:text-[11px]",
               active ? "bg-muted text-foreground" : "text-foreground/75 hover:text-foreground",
             )}

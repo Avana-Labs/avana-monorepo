@@ -1,11 +1,6 @@
 import { useSyncExternalStore } from "react"
 
-/**
- * The Settings panel's values that are not display preferences (theme, language, currency and hide
- * balances stay in their providers). One store for React and non-React readers: the swap and router
- * code read slippage and the deadline at execution time, the formatters read compact numbers.
- * Persisted in local storage and mirrored into the Convex wallet profile by the preferences sync.
- */
+/** One store for React and non-React readers: the swap and router code read slippage and the deadline at execution time, the formatters read compact numbers. */
 export const HEALTH_FACTOR_ALERT_OPTIONS = [1.1, 1.25, 1.5, 2] as const
 export type HealthFactorAlert = (typeof HEALTH_FACTOR_ALERT_OPTIONS)[number]
 export const ASK_AI_MODEL_OPTIONS = ["auto", "fast", "thorough"] as const
@@ -17,14 +12,12 @@ export type AlertSettings = {
   rewardsReady: boolean
   rateChanges: boolean
   transactionUpdates: boolean
-  /** Per-position alert levels set in the notifications drawer (services/convex lib/preferences.ts). */
   positions?: PositionAlert[]
 }
 
 export type PositionAlert = { key: string; below: HealthFactorAlert }
 export const MAX_POSITION_ALERTS = 50
 
-/** Known levels and keys only, the last `MAX_POSITION_ALERTS` kept; undefined when none is left. */
 export function positionAlertsOf(raw: unknown): PositionAlert[] | undefined {
   if (!Array.isArray(raw)) return undefined
   const kept = new Map<string, HealthFactorAlert>()
@@ -45,9 +38,7 @@ export type AppSettings = {
   alerts: AlertSettings
   askAiModel: AskAiModel
   askAiAaveData: boolean
-  /** The mic in Ask AI's input and saying "confirm" to open the wallet; kept on this device. */
   askAiVoice: boolean
-  /** Ask AI keeps chats only when on: off, a chat is deleted once you leave it (B1z15). */
   askAiMemory: boolean
 }
 
@@ -62,7 +53,6 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   deadlineMinutes: 30,
   oneApprovalPerToken: false,
   alerts: {
-    // Alert at health below 2 by default, so a position shows up well before it is at risk.
     healthFactorBelow: 2,
     liquidationRisk: true,
     rewardsReady: true,
@@ -85,7 +75,6 @@ function integerIn(value: unknown, min: number, max: number): number | null {
   return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max ? value : null
 }
 
-/** Keep only known, in-range fields of a stored or remote settings blob; everything else takes its default. */
 export function normalizeAppSettings(raw: unknown): AppSettings {
   const input = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>
   const alerts = (input.alerts && typeof input.alerts === "object" ? input.alerts : {}) as Record<string, unknown>
@@ -112,7 +101,6 @@ export function normalizeAppSettings(raw: unknown): AppSettings {
   }
 }
 
-/** Stable identity string for echo detection in the profile sync. */
 export function serializeAppSettings(settings: AppSettings): string {
   return JSON.stringify(normalizeAppSettings(settings))
 }
@@ -191,10 +179,7 @@ export function resetAppSettingsForTests(): void {
   listeners.clear()
 }
 
-/**
- * Settings kept on this device only: the wallet profile's preferences validator has no field for them, so a save that
- * carried them would be refused whole, and a profile never resets them.
- */
+/** Settings kept on this device only: the wallet profile's preferences validator has no field for them, so a save that carried them would be refused whole, and a profile never resets them. */
 type DeviceOnlyKey = "askAiVoice" | "askAiMemory"
 
 /** The settings fields of the Convex wallet profile's preferences (slippage 0 is Auto). */
@@ -215,10 +200,6 @@ export function toRemoteAppSettings(settings: AppSettings): RemoteAppSettings {
   return { ...synced, slippageBps: settings.slippageBps ?? 0 }
 }
 
-/**
- * The settings a profile holds, or null when it holds none of them yet (then the local ones seed it). The device-only
- * ones keep their value on this device.
- */
 export function fromRemoteAppSettings(
   preferences: Record<string, unknown> | null | undefined,
   device: Pick<AppSettings, DeviceOnlyKey> = getAppSettings(),

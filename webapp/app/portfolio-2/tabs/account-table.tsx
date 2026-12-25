@@ -35,31 +35,17 @@ import { AssetCell } from "@/app/components/asset-cell"
 import { RowActionContent } from "@/app/components/row-action-content"
 import { RowMoreMenu, type RowMoreItem } from "@/app/components/row-more-menu"
 
-// Portfolio 2's one table (P32): every tab's list (Wallet's tokens and pools, Earn's deposits, Borrow's and Loop's
-// accounts, Loop's markets) is this table, built from the /lend, /borrow and /loop tables' pieces (their header strip,
-// # column, rows, cells, phone figure menu, and row buttons) at the tables' type scale
-// (`@/app/lib/ui/type-scale`): 15px text over 13px captions in 66px rows under the 34px header strip, 32px icons.
-// Every table is numbered, as /lend's, /borrow's and the detail pages' are.
+// Portfolio 2's one table (P32): every tab's list (Wallet's tokens and pools, Earn's deposits, Borrow's and Loop's accounts, Loop's markets) is this table, built from the /lend, /borrow and /loop tables' pieces (their header strip, # column, rows, cells, phone figure menu, and row buttons) at the tables' type scale (`@/app/lib/ui/type-scale`): 15px text over 13px captions in 66px rows under the 34px header strip, 32px icons.
 
-/**
- * Where a table's value column shows. "phone": the figure a phone shows first; "sm": from 640px. A phone keeps
- * #, the asset and one value column, which its header's menu switches for every row (the list
- * tables' phone look); "phone" names the one shown first. A table shows only columns that fit whole and never scrolls
- * inside itself: from sm to xl the # and below xl the actions column give way too, the row's tap opening its action
- * (or, for an account, all its actions).
- */
+/** A table shows only columns that fit whole and never scrolls inside itself: from sm to xl the # and below xl the actions column give way too, the row's tap opening its action (or, for an account, all its actions). */
 export type ColumnShowFrom = "phone" | "sm"
 
-/** The actions cells: from xl only. */
 export const FULL_TABLE_ONLY = "max-xl:hidden"
-/** The # cells: on phones and from xl. */
 export const INDEX_CELL_SHOWN = cn("sm:max-xl:hidden", TABLE_PHONE_INDEX_CELL)
 /** The Asset header's rounded left end from sm to xl, where a # header before it is hidden. */
 export const NARROW_ASSET_HEADER = "sm:max-xl:rounded-s-lg"
 
-/** A value column's header and body cells at the widths it shows: on phones only the column picked (`phoneIndex`). */
 export function columnCellClass(index: number, phoneIndex: number): string {
-  // The phone figure's cell, as on /lend and /borrow: right-aligned on phones, flush to the Asset column's padding.
   return index === phoneIndex ? TABLE_PHONE_FIGURE_CELL : "max-sm:hidden"
 }
 
@@ -72,12 +58,10 @@ export function columnHeaderClass(columnCount: number, index: number, phoneIndex
   )
 }
 
-/** The column a phone shows first: the one marked "phone", or the first. */
 export function defaultPhoneIndex(showFrom: readonly ColumnShowFrom[]): number {
   return Math.max(0, showFrom.indexOf("phone"))
 }
 
-// Whole class names, so Tailwind sees them: the n-th `<col>` hidden below sm, with its column's cells.
 const COL_HIDDEN_BELOW_SM: Readonly<Record<number, string>> = {
   2: "max-sm:[&_col:nth-child(2)]:hidden",
   3: "max-sm:[&_col:nth-child(3)]:hidden",
@@ -85,25 +69,13 @@ const COL_HIDDEN_BELOW_SM: Readonly<Record<number, string>> = {
   5: "max-sm:[&_col:nth-child(5)]:hidden",
   6: "max-sm:[&_col:nth-child(6)]:hidden",
 }
-/**
- * The Asset column (the second, after the #) where the columns kept split the width: 56% on phones; from md to xl 27% of
- * the kept columns' percentages, which the browser scales up once the # and the row button hide (about 37% of the row),
- * so the value columns keep their xl proportions and their sub-lines ("$18,297 available") stay whole.
- */
+/** The Asset column (the second, after the #) where the columns kept split the width: 56% on phones; from md to xl 27% of the kept columns' percentages, which the browser scales up once the # and the row button hide (about 37% of the row), so the value columns keep their xl proportions and their sub-lines ("$18,297 available") stay whole. */
 const ASSET_COL_WIDTH = "max-sm:[&_col:nth-child(2)]:!w-[56%] md:max-xl:[&_col:nth-child(2)]:!w-[27%]"
 
-/**
- * The `<table>` classes that fit a table whole at every width, for its columns: the #, Asset, its value columns
- * (`columnCount`, the one a phone shows being `phoneIndex`) and its actions. It drops the table's min width, so it never
- * scrolls inside itself or draws arrows; the hidden columns' `<col>`s go with their cells (from sm to xl the #, below
- * xl the actions, on phones every value column but one); a phone's # is 28px; and below xl the columns kept
- * share the width (from sm to md ScrollableTable's phone widths already fit them). From xl every column shows, at the
- * layout's widths.
- */
+/** It drops the table's min width, so it never scrolls inside itself or draws arrows; the hidden columns' `<col>`s go with their cells (from sm to xl the #, below xl the actions, on phones every value column but one); a phone's # is 28px; and below xl the columns kept share the width (from sm to md ScrollableTable's phone widths already fit them). */
 export function narrowTableClass(columnCount: number, phoneIndex: number) {
   return cn(
     "!min-w-0 sm:max-xl:[&_col:first-child]:hidden max-xl:[&_col:last-child]:hidden max-sm:[&_col]:!w-auto",
-    // ScrollableTable's layout hides the # `<col>` below md; a phone shows it again, 28px, with its cells.
     "max-sm:[&_col:first-child]:!table-column max-sm:[&_col:first-child]:!w-7",
     ASSET_COL_WIDTH,
     Array.from({ length: columnCount }, (_, index) =>
@@ -112,31 +84,16 @@ export function narrowTableClass(columnCount: number, phoneIndex: number) {
   )
 }
 
-/**
- * Portfolio 2's main column at the page's full width (1120 - 340 rail - 48 gap): every table's columns are sized to fit
- * it whole, from xl.
- */
+/** Portfolio 2's main column at the page's full width (1120 - 340 rail - 48 gap): every table's columns are sized to fit it whole, from xl. */
 export const ACCOUNT_TABLE_REFERENCE_PX = 732
 
-/**
- * The row button's column: /lend's room for its button, 124px, which holds the widest split button whole ("Withdraw",
- * about 122px: its label, the divider and icon, its padding and border), and the cell's 20px right padding. The cell
- * has no left padding: the value cell before it keeps its own 16px.
- */
 export const ACCOUNT_ACTION_PX = TABLE_COLUMN_MIN_PX.actionCompact
 
 /** The Asset column's content: a pair's icons and "WBTC / cbBTC" (a longer name ends in an ellipsis). */
 const ASSET_CONTENT_PX = 201
-/** Each value column's widest content, its padding included: "25.00K USDC", "4.80%", "+$17,482.96" over its P/L. */
 export const VALUE_CONTENT_PX: Partial<Record<TableColumnKind, number>> = { compact: 76, metric: 122, metricWide: 146 }
 
-/**
- * A Portfolio table's columns at the reference width: the # (from xl), the Asset column, the value columns and the
- * row button's column. One even column system with the market lists (`evenGapWidths`): each value column takes its
- * widest content (`VALUE_CONTENT_PX`) plus one equal share of the room, Asset the same after its name. The widths come
- * from the columns alone, so the loading frame and the filled table hold the same positions.
- * The table never scrolls (narrowTableClass), so `minWidth` is the reference width.
- */
+/** A Portfolio table's columns at the reference width: the # (from xl), the Asset column, the value columns and the row button's column. The table never scrolls (narrowTableClass), so `minWidth` is the reference width. */
 export function accountTableLayout(valueKinds: readonly TableColumnKind[]): TableColumnLayout {
   const indexPx = TABLE_COLUMN_MIN_PX.indexCompact
   const sized: EvenGapColumn[] = [
@@ -160,10 +117,6 @@ export function accountTableLayout(valueKinds: readonly TableColumnKind[]): Tabl
   }
 }
 
-/**
- * A value column of a Portfolio table: its header, its width in the table's layout, and where it shows. A phone's
- * figure menu names it `menuLabel`, or its `label` when that is text.
- */
 export type AccountTableColumn = {
   id: string
   label: ReactNode
@@ -172,36 +125,24 @@ export type AccountTableColumn = {
   menuLabel?: string
 }
 
-/** The table's shape, for its rows' cells: where its value columns show, and the one a phone shows. */
 type TableShape = { showFrom: readonly ColumnShowFrom[]; phoneIndex: number }
 
 const TableShapeContext = createContext<TableShape>({ showFrom: [], phoneIndex: 0 })
 
-/** The shape of the table a row sits in. */
 export function useAccountTableShape(): TableShape {
   return useContext(TableShapeContext)
 }
 
-/** The classes of a row's value cell `index` at the widths its column shows. */
 export function useAccountCellClass(): (index: number) => string {
   const { phoneIndex } = useContext(TableShapeContext)
   return (index) => columnCellClass(index, phoneIndex)
 }
 
-/**
- * The Asset cell's padding: after the # cell on phones and from xl; from sm to xl, where the # is hidden, the row's
- * leading inset.
- */
 export const ASSET_CELL_PADDING_CLASS = cn(TABLE_CELL_PADDING_CLASS, "max-sm:pl-2 sm:max-xl:pl-6")
 
-/** The row button's cell: the trailing padding on its right and none on its left (ACCOUNT_ACTION_PX). */
 export const ACTION_CELL_PADDING_CLASS = cn(TABLE_CELL_PADDING_TRAILING_CLASS, "pl-0")
 
-/**
- * A Portfolio table (P32): its header strip with the # (from xl), Asset, the value columns and the row's button, built
- * from the same table pieces as /lend's and /borrow's tables. Its columns fit the page's main column whole, so it
- * never scrolls inside itself.
- */
+/** Its columns fit the page's main column whole, so it never scrolls inside itself. */
 export function AccountTable({
   columns,
   assetLabel,
@@ -209,18 +150,14 @@ export function AccountTable({
   children,
 }: {
   columns: readonly AccountTableColumn[]
-  /** The first column's header: "Asset" unless given ("Pool", "Market"). */
   assetLabel?: ReactNode
-  /** The row buttons' column, named for screen readers: "Quick actions" unless given. */
   actionLabel?: string
   children: ReactNode
 }) {
   const { t } = useTranslation()
   const layout = useMemo(() => accountTableLayout(columns.map((column) => column.kind)), [columns])
-  // By its content: the callers build `columns` anew each time, and a new shape would draw every row again.
   const showFromKey = columns.map((column) => column.showFrom).join()
   const showFrom = useMemo(() => (showFromKey ? showFromKey.split(",") : []) as ColumnShowFrom[], [showFromKey])
-  // The value column a phone shows, picked from its header's menu; the one marked "phone" first.
   const [pickedId, setPickedId] = useState<string | null>(null)
   const pickedIndex = columns.findIndex((column) => column.id === pickedId)
   const phoneIndex = pickedIndex >= 0 ? pickedIndex : defaultPhoneIndex(showFrom)
@@ -230,7 +167,6 @@ export function AccountTable({
     label: column.menuLabel ?? (typeof column.label === "string" ? column.label : column.id),
   }))
   return (
-    // A tab's stacked tables with the same columns (Deposits over Available to deposit) line up under each other.
     <ScrollableTable
       layout={layout}
       className={narrowTableClass(columns.length, phoneIndex)}
@@ -277,11 +213,6 @@ export function AccountTable({
   )
 }
 
-/**
- * A figure in a table's cell, over its caption. A tone colours the figure itself, so it holds in dark mode, where the
- * cell's text is white. A phone shows one figure, its row's other figures a pick away in the header's menu, with
- * its caption under it as at every width (the green "+X%", "+$4.11 today").
- */
 export function AccountFigure({
   value,
   caption,
@@ -304,8 +235,7 @@ export function AccountFigure({
       </div>
       {caption != null ? (
         <div
-          // One line, never a third: a caption longer than its column ends in an ellipsis. Phones
-          // show it too.
+          // One line, never a third: a caption longer than its column ends in an ellipsis.
           className={cn(TABLE_CAPTION_CLASS, "truncate")}
         >
           {caption}
@@ -327,10 +257,6 @@ export function AccountHealthFigure({ value, caption }: { value: number | null |
   )
 }
 
-/**
- * A row's action, as /lend's Deposit and /borrow's Pledge buttons: the table chip, its action icon before its label
- * (RowActionContent), and with a `menu` the row's "⋯" menu beside it.
- */
 export function AccountAction({
   href,
   icon = "",
@@ -340,17 +266,10 @@ export function AccountAction({
   menuLabel,
 }: {
   href: string
-  /**
-   * The action's English name in ActionIcon ("borrow", "repay", "loop", "deleverage", "swap", "withdraw"...), never
-   * the translated label: the icon the button ends on, after the divider. One with no icon keeps the label alone.
-   */
+  /** The action's English name in ActionIcon ("borrow", "repay", "loop", "deleverage", "swap", "withdraw"...), never the translated label: the icon the button ends on, after the divider. */
   icon?: string
   label: string
   primary?: boolean
-  /**
-   * The row's other actions (Repay, Pledge, Remove, Collect; Deleverage, Close): a "⋯" button beside the chip opens
-   * them (RowMoreMenu), named `menuLabel` for screen readers.
-   */
   menu?: readonly RowMoreItem[]
   menuLabel?: string
 }) {
@@ -378,11 +297,7 @@ export function AccountAction({
 const IDENTITY_CLASS =
   "flex w-full min-w-0 items-center rounded-radius-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 
-/**
- * One row: its icon and two-line name, its figures and, from xl, its button, in /lend's and /borrow's row at the
- * page's compact scale. The row (`href`) opens its action, as its button does, so a width without the button still
- * reaches it.
- */
+/** One row: its icon and two-line name, its figures and, from xl, its button, in /lend's and /borrow's row at the page's compact scale. */
 export function AccountTableRow({
   icon,
   title,
@@ -398,21 +313,15 @@ export function AccountTableRow({
   title: ReactNode
   subtitle: ReactNode
   cells: readonly ReactNode[]
-  /** The row's own button, from xl. */
   action?: ReactNode
-  /** Where the row's tap goes: its action's page. */
   href?: string
-  /** The row's link names where it goes ("Swap USDC"). */
   linkLabel?: string
-  /** The row's place in its table, for its # cell. */
   index?: number
   testId?: string
 }) {
   const linkRef = useRef<HTMLAnchorElement | null>(null)
   const { phoneIndex } = useAccountTableShape()
-  // The shared asset cell: the 32px icon or pair, the name over its caption. Never cut: a name or caption too long for
-  // the column ("80/20 WETH/AAVE", "Uniswap v3 Blue-Chip · Full range") wraps onto a further line, as the list tables'
-  // asset cells do, rather than ending in an ellipsis.
+  // Never cut: a name or caption too long for the column ("80/20 WETH/AAVE", "Uniswap v3 Blue-Chip · Full range") wraps onto a further line, as the list tables' asset cells do, rather than ending in an ellipsis.
   const identity = <AssetCell icon={icon} name={title} caption={subtitle} className="w-full" wrap />
   return (
     <tr

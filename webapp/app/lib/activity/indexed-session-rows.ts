@@ -7,14 +7,12 @@
 
 const TX_HASH = /^0x[0-9a-fA-F]{64}$/
 
-/** Indexed kinds the session names differently: a reduced collateral is the session's withdrawal. */
 const SESSION_KIND: Readonly<Record<string, string>> = { reduce: "withdraw" }
 
 export type ActionRef = { txHash?: string | null; kind: string }
 
 const actionKey = (txHash: string, kind: string) => `${txHash.toLowerCase()}\u0000${SESSION_KIND[kind] ?? kind}`
 
-/** The session rows no indexed row covers, in their order. */
 export function withoutIndexedSessionRows<S extends ActionRef>(
   sessionRows: readonly S[],
   indexedRows: readonly ActionRef[],

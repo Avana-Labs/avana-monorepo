@@ -9,14 +9,7 @@ import { NETWORK_COST_UNAVAILABLE, useNetworkCostLabel, type NetworkCostAction }
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 
-/**
- * The one line under every action's button, on its page and in its sidebar: ONE line, and only what
- * it costs. A swap-like action with a conversion leads with it ("1 ETH = 1,464.26 USDC"), then the Avana fee and
- * a gas pump before the network cost; every other action is the Avana fee and the gas. Where the three do not fit (a
- * phone, a sidebar), the fee and the gas go under the conversion: cut to "1 U…" it told nobody the rate. Only
- * a conversion longer than the whole line truncates. The chevron opens what the action changes (the health
- * factor's bar, the product's rows), never the fee or gas again.
- */
+/** A swap-like action with a conversion leads with it ("1 ETH = 1,464.26 USDC"), then the Avana fee and a gas pump before the network cost; every other action is the Avana fee and the gas. */
 export function ActionCostLine({
   conversion,
   fee,
@@ -27,7 +20,6 @@ export function ActionCostLine({
   cost?: string | null
 }) {
   const { t } = useTranslation()
-  // The line states the fee in dollars only ("0.000999 USDC (<$0.01)" → "<$0.01"), so it fits a phone on one line.
   const shownFee = fee && fee !== "—" ? (fee.match(/\(([^()]*\$[^()]*)\)\s*$/)?.[1] ?? fee) : null
   const shownCost = cost && cost !== "—" && cost !== NETWORK_COST_UNAVAILABLE ? cost : null
   if (!conversion && !shownFee && !shownCost) return null
@@ -74,11 +66,7 @@ export function restingCostAction(product: ActionProduct, kind: ActionKind): Net
   return RESTING_COST[product]?.[kind] ?? null
 }
 
-/**
- * The cost line as a form shows it under its button before any amount (ActionConfigureStage): the fee at $0.00 and the
- * action's gas, in the same 20px slot, so a waiting form has the line from its first paint and nothing moves when the
- * form takes over. Without an action (the page's loading shell) it states the fee only; the gas fills in later.
- */
+/** The cost line as a form shows it under its button before any amount (ActionConfigureStage): the fee at $0.00 and the action's gas, in the same 20px slot, so a waiting form has the line from its first paint and nothing moves when the form takes over. */
 export function RestingCostLine({ action }: { action?: NetworkCostAction | null }) {
   const cost = useNetworkCostLabel(action ?? undefined)
   return (

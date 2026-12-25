@@ -13,7 +13,6 @@ type SparklinePoint = {
   y: number
 }
 
-/** A flat line: what a sparkline shows when its series has no values yet. */
 export function buildSparklinePoints(totalPoints: number, _isPositive: boolean, _seed: string): SparklinePoint[] {
   return Array.from({ length: Math.max(1, totalPoints) }, (_, index) => ({
     x: totalPoints <= 1 ? 50 : (index / (totalPoints - 1)) * 100,

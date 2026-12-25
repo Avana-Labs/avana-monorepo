@@ -32,15 +32,11 @@ import type { Address } from "viem"
 import { ResourceLinkRows } from "./resource-links"
 import { RouterApprovals } from "./router-approvals"
 
-/** Labels picked by lookup, so every key handed to `t()` is a literal. */
 export const MODEL_LABELS: Record<AskAiModel, string> = { auto: "Auto", fast: "Fast", thorough: "Thorough" }
-/** An existing key whose form is "Auto" in several locales by design; looked up as is. */
 const AUTO_LABEL = MODEL_LABELS.auto
 
-/** The wallet's Ask AI check-ins, each with Pause/Resume and Delete; they are created by asking Ask AI. */
 export function AskAiCheckinRows() {
   const { t } = useTranslation()
-  // Read through Ask AI's own Convex provider (this list sits inside Ask AI), where Ask AI writes them.
   const checkins = useQuery(api.askAICheckins.mine, {})
   const updateCheckin = useMutation(api.askAICheckins.update)
   if (!checkins?.length) return null
@@ -150,8 +146,7 @@ export function DisplayNameRow() {
     )
   }
 
-  // The stored name is still being read: never "Not set", and no field to open. Saved from there, an empty
-  // draft erased the name.
+  // The stored name is still being read: never "Not set", and no field to open.
   if (profile === undefined && !editing) {
     return (
       <Row label={t("Display name")}>
@@ -322,11 +317,6 @@ function VersionLine() {
   return <p className="mb-0 px-3 pb-2 pt-3 text-[11px] text-muted-foreground">{parts.filter(Boolean).join(" · ")}</p>
 }
 
-/**
- * The Settings sections (Account, Transactions, Alerts, Resources; Ask AI keeps its own in its page's panel) and the
- * version line, as the desktop gear panel shows them. `slim` is the phone "⋯" sheet's Settings:
- * Currency sits on the sheet itself and Resources under the ☰ menu's pages.
- */
 export function SettingsSections({ slim = false }: { slim?: boolean }) {
   const { t } = useTranslation()
   const settings = useAppSettings()
@@ -428,10 +418,7 @@ function AlertSettings() {
   )
 }
 
-/**
- * A settings value picked from the header's own dropdown (rounded panel, hover rows, a ✓ on the current one), not a
- * browser select. The trigger is a small pill with the current value and its icon.
- */
+/** A settings value picked from the header's own dropdown (rounded panel, hover rows, a ✓ on the current one), not a browser select. */
 function SettingsPicker({
   id,
   label,

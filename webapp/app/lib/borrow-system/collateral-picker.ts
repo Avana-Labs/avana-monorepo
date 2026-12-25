@@ -1,18 +1,11 @@
 import type { HomeCollateralPool } from "@/app/lib/borrow-system/home-contracts"
 import type { DebtRowContext, SupplyRowContext } from "@/app/lib/data/borrow-position-types"
 
-/** The Borrow actions whose collateral card picks one of the wallet's accounts. */
 export type CollateralPickerKind = "borrow" | "repay" | "remove" | "claim"
 
-/** One row of a collateral or position picker. */
 export type CollateralPickerRow = {
   pool: HomeCollateralPool
-  /** "pledged": one of the wallet's Borrow accounts. "wallet": LP the wallet holds in a market it has not pledged in. */
   source: "pledged" | "wallet"
-  /**
-   * The row's figure: the account's pledged collateral (Borrow, Remove), its debt (Repay) or its fees to collect
-   * (Collect fees); the wallet's LP on a "wallet" row. Null when the account's price is unavailable.
-   */
   valueUsd: number | null
   /** The account's health factor: infinite (or null) without debt, null when it cannot be read. */
   healthFactor: number | null
@@ -21,31 +14,19 @@ export type CollateralPickerRow = {
 }
 
 export type CollateralPicker = {
-  /** The wallet's accounts the action can use, largest first, then (Borrow) the LP it holds unpledged. */
   rows: CollateralPickerRow[]
   /** The wallet's largest account the action acts on; null when it has none. Never a market it holds nothing in. */
   defaultId: string | null
-  /** Whether the wallet holds something the action can use in this market: a linked `market=` is kept only then. */
   holds: (marketId: string) => boolean
 }
 
 const byValue = (a: CollateralPickerRow, b: CollateralPickerRow) => (b.valueUsd ?? -1) - (a.valueUsd ?? -1)
 
-/** A market the wallet has not pledged in carries no collateral, credit or debt of its own. */
 function unpledgedPool(pool: HomeCollateralPool): HomeCollateralPool {
   return { ...pool, collateralUsd: 0, ownCollateralUsd: 0, borrowPowerUsd: 0, liquidationUsd: 0 }
 }
 
-/**
- * What a Borrow action's collateral picker lists, from the wallet's accounts as Portfolio reads them
- * (`useWalletBorrowAccounts`):
- * - Borrow: the pledged accounts, largest collateral first, each with its value and health factor; then "In your
- *   wallet", the LP the wallet holds in markets it has not pledged in (choosing one leads to Pledge).
- * - Remove: the pledged accounts, largest first.
- * - Collect fees: the pledged accounts with fees to collect, most fees first.
- * - Repay: the accounts that owe, largest debt first.
- * A market the wallet holds nothing in is never listed, and never the default.
- */
+/** What a Borrow action's collateral picker lists, from the wallet's accounts as Portfolio reads them (`useWalletBorrowAccounts`): - Borrow: the pledged accounts, largest collateral first, each with its value and health factor; then "In your wallet", the LP the wallet holds in markets it has not pledged in (choosing one leads to Pledge). - Remove: the pledged accounts, largest first. - Collect fees: the pledged accounts with fees to collect, most fees first. - Repay: the accounts that owe, largest debt first. */
 export function buildCollateralPicker({
   kind,
   supplies,
@@ -57,16 +38,11 @@ export function buildCollateralPicker({
   dynamicFeeIds,
 }: {
   kind: CollateralPickerKind
-  /** The wallet's Borrow accounts and their debts, as `useWalletBorrowAccounts` reads them. */
   supplies: readonly SupplyRowContext[]
   debts: readonly DebtRowContext[]
-  /** The wallet's unpledged LP by market, in USD. */
   walletLpUsd?: Readonly<Record<string, number>>
-  /** Fees to collect by market, in USD. */
   feesUsd?: Readonly<Record<string, number>>
-  /** The listed markets: the name and look of a market the wallet holds LP in but has not pledged in. */
   catalog?: readonly HomeCollateralPool[]
-  /** Only these markets (an asset page lists the markets that can lend its asset). */
   marketIds?: readonly string[]
   /** The markets whose pool's hook sets the fee. */
   dynamicFeeIds?: ReadonlySet<string>
@@ -112,8 +88,7 @@ export function buildCollateralPicker({
   }
 
   if (kind === "claim") {
-    // Every pledged pool is listed, its fees as its figure (0 until they accrue): "No fees yet" over a wallet with
-    // pledged LP read as if it held none. Pools with fees lead.
+    // Every pledged pool is listed, its fees as its figure (0 until they accrue): "No fees yet" over a wallet with pledged LP read as if it held none.
     const rows = pledgedRows
       .map((row) => ({ ...row, valueUsd: feesUsd[row.pool.id] ?? 0 }))
       .sort(byValue)

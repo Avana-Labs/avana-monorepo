@@ -14,18 +14,12 @@ import { TARGET_CHAIN_ID, TARGET_CHAIN_NAME } from "@/app/lib/web3/target-chain"
  * inert default (a guest with no wallet can't be on the wrong network).
  */
 export type WrongNetworkState = {
-  /** True only when a wallet is connected AND on a chain other than the target. */
   isWrongNetwork: boolean
-  /** The chain the app requires (e.g. "Ethereum"). */
   targetChainName: string
   targetChainId: number
-  /** The chain the connected wallet is on, by name ("Base", "Chain 10" when unknown), or null without a wallet. */
   walletChainName: string | null
-  /** A switch request is in flight (wallet prompt open). */
   isSwitching: boolean
-  /** Human-readable reason the last switch attempt failed, or null. */
   switchError: string | null
-  /** Ask the wallet to switch to the target chain; resolves true on success. */
   switchToTargetChain: () => Promise<boolean>
 }
 
@@ -45,8 +39,7 @@ export function WrongNetworkStateProvider({ value, children }: { value: WrongNet
   return <WrongNetworkContext.Provider value={value}>{children}</WrongNetworkContext.Provider>
 }
 
-// The wallet SDK is mounted as a SIBLING of the app (so mounting it never remounts the app), which
-// means it cannot be an ancestor of the action pages. It publishes its state here instead.
+// The wallet SDK is mounted as a SIBLING of the app (so mounting it never remounts the app), which means it cannot be an ancestor of the action pages.
 let published: WrongNetworkState | null = null
 const listeners = new Set<() => void>()
 const subscribe = (listener: () => void) => {
@@ -56,13 +49,11 @@ const subscribe = (listener: () => void) => {
 const getSnapshot = () => published
 const getServerSnapshot = () => null
 
-/** Called by the mounted wallet provider whenever wagmi-backed wrong-network state changes. */
 export function publishWrongNetworkState(state: WrongNetworkState | null) {
   published = state
   for (const listener of listeners) listener()
 }
 
-/** Read wrong-network state. Returns the inert default when no wallet provider is mounted. */
 export function useWrongNetworkState(): WrongNetworkState {
   const fromContext = useContext(WrongNetworkContext)
   const fromStore = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)

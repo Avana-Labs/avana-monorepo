@@ -19,10 +19,6 @@ export function accountScopeKey(account: AccountPointer) {
   return `${account.chainId}:${account.spoke}:${account.proxy}`.toLowerCase()
 }
 
-/**
- * Sums per-account daily series into one wallet series: each day's value is the sum over the accounts that have a
- * point that day, carrying an account's last value forward over days it has none (a balance holds until it changes).
- */
 export function sumAccountSeries(series: readonly (SeriesResult | null)[], label: (time: number) => string): ChartPoint[] {
   const perAccount = series
     .filter((entry): entry is NonNullable<SeriesResult> => Boolean(entry))
@@ -48,10 +44,7 @@ export function sumAccountSeries(series: readonly (SeriesResult | null)[], label
 
 const NO_HISTORY = { borrowed: [] as ChartPoint[], loading: false }
 
-/**
- * The wallet's Borrowed history: the daily debt of each borrow account (Convex `series`, scope `position`), summed.
- * It is the only per-wallet history Convex keeps; net value, Lend supply and health factor have none.
- */
+/** The wallet's Borrowed history: the daily debt of each borrow account (Convex `series`, scope `position`), summed. It is the only per-wallet history Convex keeps; net value, Lend supply and health factor have none. */
 export function useBorrowHistory(wallet: string | null | undefined, label: (time: number) => string) {
   if (!hasConvexClient) return NO_HISTORY
   return useBorrowHistoryWithConvex(wallet, label)
@@ -73,7 +66,6 @@ function useBorrowHistoryWithConvex(wallet: string | null | undefined, label: (t
     }
     return entries
   }, [pointers])
-  // `useQueries` takes the requests as data, so the number of accounts may change between renders.
   const results = useQueries(requests as Parameters<typeof useQueries>[0]) as Record<string, SeriesResult | Error>
   return useMemo(() => {
     const series = Object.values(results).map((entry) => (entry instanceof Error ? null : entry))

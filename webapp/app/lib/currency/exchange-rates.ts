@@ -1,23 +1,12 @@
 import type { CurrencyCode } from "@/app/components/display-preferences"
 import { applyLiveRates, USD_PER_UNIT_BASELINE } from "@/app/lib/currency/rates"
 
-/**
- * Live FX rates for the display-currency switcher. The app stores everything in
- * USD; this fetches real "units per 1 USD" rates so a non-USD selection shows the
- * amount at today's rate instead of the static baseline in `rates.ts`.
- *
- * Source: open.er-api.com — a free, key-less, CORS-enabled endpoint that returns
- * USD-based rates for 160+ currencies (updated daily). The baseline in `rates.ts`
- * remains the fallback when the network is unavailable, so the switcher never
- * breaks offline.
- */
+/** The app stores everything in USD; this fetches real "units per 1 USD" rates so a non-USD selection shows the amount at today's rate instead of the static baseline in `rates.ts`. */
 const ENDPOINT = "/api/fx-rates"
 const CACHE_KEY = "avana-fx-rates"
-// Rates refresh at most this often; a fresh cache short-circuits the network so
-// switching currencies stays instant on repeat visits.
+// Rates refresh at most this often; a fresh cache short-circuits the network so switching currencies stays instant on repeat visits.
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000 // 6 hours
 
-// Only pull the currencies the switcher actually offers, keyed off the baseline.
 const SUPPORTED = Object.keys(USD_PER_UNIT_BASELINE) as CurrencyCode[]
 
 type LiveRateMap = Partial<Record<CurrencyCode, number>>
@@ -47,11 +36,7 @@ function readCache(): CachedRates | null {
   }
 }
 
-/**
- * Apply the last cached live rates synchronously (client only). Lets a repeat
- * visitor render in their currency at the last-known live rate immediately, before
- * the network round-trip. Returns true if any rates were applied.
- */
+/** Apply the last cached live rates synchronously (client only). */
 export function applyCachedLiveRates(): boolean {
   const cached = readCache()
   if (!cached) return false
@@ -59,12 +44,7 @@ export function applyCachedLiveRates(): boolean {
   return Object.keys(cached.rates).length > 0
 }
 
-/**
- * Fetch live USD-based FX rates and overlay them on the baseline. Skips the
- * network when the cache is still fresh (unless `force`). Never throws — on any
- * failure the baseline (or last cache) stays in effect. Resolves true only when
- * fresh rates were applied from the network, so the caller can trigger a re-render.
- */
+/** Fetch live USD-based FX rates and overlay them on the baseline. Skips the network when the cache is still fresh (unless `force`). */
 export async function fetchLiveRates(options?: { force?: boolean }): Promise<boolean> {
   if (typeof window === "undefined") return false
 

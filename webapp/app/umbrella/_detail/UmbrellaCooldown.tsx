@@ -16,7 +16,6 @@ import { cn } from "@/lib/utils"
 import { cooldownStatus, cooldownView } from "./cooldown"
 import { duration } from "./format"
 
-/** Cooldown cards use the chain's timestamps, including during local Anvil time advancement. */
 export function UmbrellaCooldown({ onAction }: { onAction: (id: string, action: UmbrellaActionKind) => void }) {
   const { t } = useTranslation()
   const { entries } = useUmbrella()

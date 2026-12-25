@@ -136,10 +136,8 @@ const QUESTS: Record<RewardsPromoTabId, PlaceholderQuest[]> = {
   ],
 }
 
-/** The dialogs a quest's button can open, in the Rewards tab. */
 export type QuestDialog = "primer" | "pin-pool" | "pin-lend" | "referral"
 
-/** What each live quest's button does (open a page or a dialog), and its label. */
 const QUEST_ACTIONS: Record<string, { href?: string; dialog?: QuestDialog; cta: string }> = {
   "connect-wallet": { href: "/portfolio", cta: "Get Started" },
   "review-risk-basics": { dialog: "primer", cta: "Read" },
@@ -158,17 +156,14 @@ const QUEST_ACTIONS: Record<string, { href?: string; dialog?: QuestDialog; cta: 
   "first-loop": { href: "/loop", cta: "Loop" },
 }
 
-/** A quest's title by id ("Supply $500"): what a points history row is named after; undefined for an unknown id. */
 export function questTitle(questId: string): string | undefined {
   return Object.values(QUESTS).flat().find((quest) => quest.id === questId)?.title
 }
 
-/** The page a real quest's button opens; undefined for a quest that opens a dialog or is not live yet. */
 export function questHref(questId: string): string | undefined {
   return QUEST_ACTIONS[questId]?.href
 }
 
-/** The dialog a quest's button opens; undefined for a quest that opens a page or is not live yet. */
 export function questDialog(questId: string): QuestDialog | undefined {
   return QUEST_ACTIONS[questId]?.dialog
 }

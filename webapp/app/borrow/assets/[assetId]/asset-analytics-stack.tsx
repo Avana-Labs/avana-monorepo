@@ -15,11 +15,6 @@ import { DetailTopHolders } from "@/app/components/detail-page/detail-market-ins
 
 type TransactionProps = ComponentProps<typeof DetailMarketTransactions>
 
-/**
- * The deferred analytics stack, as ONE lazily loaded module with plain imports. Each section used
- * to be its own lazy chunk that popped in at full height above content already on screen; loading
- * the stack whole lets it arrive at once, off screen, behind the shared placeholder.
- */
 export function AssetAnalyticsStack({
   detail,
   seedRows,

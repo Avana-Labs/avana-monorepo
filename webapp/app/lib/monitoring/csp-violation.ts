@@ -12,9 +12,7 @@ export function describeBlockedEval(event: CspViolation) {
     return null
   }
 
-  // Only a script the page loaded over http(s) is actionable. Browser extensions (e.g. the Backpack
-  // wallet) inject code with no source file or an extension URL; the bundle ships no eval, so those
-  // reports were pure noise in production.
+  // Browser extensions (e.g. the Backpack wallet) inject code with no source file or an extension URL; the bundle ships no eval, so those reports were pure noise in production.
   let source: URL
   try {
     source = new URL(event.sourceFile)

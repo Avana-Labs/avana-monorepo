@@ -9,9 +9,7 @@ export type PickerMenuProps<K extends string> = {
   options: readonly PickerMenuOption<K>[]
   value: K
   onChange: (value: K) => void
-  /** The trigger's accessible name ("Time range", "Figure shown"). */
   label: string
-  /** What the trigger shows: the active option and a chevron. */
   trigger: ReactNode
   triggerClassName?: string
   testId?: string
@@ -25,24 +23,16 @@ type RadixMenu = typeof import("./picker-menu-radix").PickerMenuRadix
 let radixMenu: RadixMenu | null = null
 let radixLoad: Promise<RadixMenu> | null = null
 
-/** Loads the Radix menu once; every PickerMenu renders it directly from then on. */
 export function preloadPickerMenu(): Promise<RadixMenu> {
   radixLoad ??= import("./picker-menu-radix").then((mod) => (radixMenu = mod.PickerMenuRadix))
   return radixLoad
 }
 
-/** Tests only: back to the not-yet-loaded state, to drive the plain trigger. */
 export function forgetPickerMenuForTests(): void {
   radixMenu = null
   radixLoad = null
 }
 
-/**
- * A small pick-one menu in the app's own dropdown (the phone's native picker did not match the
- * UI). Used by the phone tables' switchable figure and the phone chart's range. Until first use it is a plain trigger,
- * so the Radix dropdown stays out of every table page's first load (it added 27 KiB gzip to each): hover or
- * focus loads it, a tap mounts it open. Once loaded, it renders straight away.
- */
 export function PickerMenu<K extends string>(props: PickerMenuProps<K>) {
   const [openOnLoad, setOpenOnLoad] = useState(false)
   const [, setLoaded] = useState(false)

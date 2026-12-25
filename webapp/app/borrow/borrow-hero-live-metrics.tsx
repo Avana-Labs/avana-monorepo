@@ -19,11 +19,9 @@ type BorrowHeroMetrics = {
 function MetricsView({ metrics }: { metrics: BorrowHeroMetrics }) {
   const fc = useCurrency()
   const { t } = useTranslation()
-  // Pledged and loans leave Loop's pools out (`borrowOnlyTotals`): Loop's own page counts those. Credit is the Hub's.
   const pledged = fc.compact(metrics.totalTvlUsd)
   const available = fc.compact(metrics.availableCreditUsd)
   const loans = fc.compact(metrics.outstandingLoansUsd)
-  // Only the layout this window shows is drawn (both in the server's HTML, where CSS picks).
   const tier = useWindowTier()
   return (
     <div className="pb-4">
@@ -77,11 +75,6 @@ function MetricsView({ metrics }: { metrics: BorrowHeroMetrics }) {
   )
 }
 
-/**
- * Borrow hero headline metrics. The caller owns which page-data snapshot is
- * current (server fallback vs session-backed client refresh), so this stays a
- * pure view over one consistent metrics object.
- */
 export function BorrowHeroLiveMetrics({ metrics }: { metrics: BorrowHeroMetrics }) {
   return <MetricsView metrics={metrics} />
 }

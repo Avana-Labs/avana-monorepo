@@ -15,10 +15,7 @@ import { cn } from "@/lib/utils"
 const MASK = "••••"
 const hfText = (hf: number | null) => (hf != null && Number.isFinite(hf) ? fixedDigits(hf, 2) : "∞")
 
-/**
- * The wallet's health at a glance: the lowest health factor large over its bar (only with debt), then Net value,
- * Deposited and Borrowed. It sat at the top of Ask AI's right panel and moved to Notifications, under Needs you. Settings → Hide balances turns the amounts to dots; the health factor stays.
- */
+/** The wallet's health at a glance: the lowest health factor large over its bar (only with debt), then Net value, Deposited and Borrowed. */
 export function PositionHealthCard({ className }: { className?: string }) {
   const { t } = useTranslation()
   const { walletId, figures, pending } = usePositionSummary()

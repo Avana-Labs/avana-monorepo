@@ -3,10 +3,6 @@ import { revertCta } from "@/app/lib/routers/revert-reason"
 
 type Translate = (key: string) => string
 
-/**
- * The quote's and the executor's messages through `t()`. They are produced in English by the pure quote and chain
- * code; the UI translates them here, every message a literal key so the locale tests cover all of them.
- */
 export function translateLoopMessage(t: Translate, message: string): string {
   switch (message) {
     case "Choose a leverage above the position's current leverage.":
@@ -104,10 +100,6 @@ export function translateLoopMessage(t: Translate, message: string): string {
   }
 }
 
-/**
- * The CTA's short label for a blocked quote, from its first (English) reason. The full reason shows in the banner
- * under the form; the button names the cause instead of a generic block.
- */
 export function loopBlockedCta(t: Translate, reason: string | undefined): string {
   const fee = parseFeeNeeded(reason)
   if (fee) return t("Insufficient {symbol}").replace("{symbol}", fee.symbol)
@@ -129,7 +121,6 @@ export function loopBlockedCta(t: Translate, reason: string | undefined): string
   if (r.includes("leverage above the position") || r.includes("leverage below the position"))
     return t("Choose a new leverage")
   if (r.includes("full close")) return t("Use Close")
-  // One wording for every amount too small to act on (P11: "Below minimum", "Too small", "Unavailable").
   if (r.includes("too small to unwind")) return t("Amount too small")
   if (r === "amount too small" || r.includes("must be positive")) return t("Amount too small")
   if (r.includes("no debt to repay")) return t("Nothing to repay")

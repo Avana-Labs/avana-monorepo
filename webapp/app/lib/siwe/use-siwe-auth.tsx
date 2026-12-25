@@ -6,11 +6,7 @@ import { IS_DEV_SHORTCUT_MODE, TEST_MODE_WALLET_ADDRESS } from "@/app/lib/test-m
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
 
-/**
- * The session the SERVER verified from the `avana_siwe` cookie, used as the store's hydration
- * snapshot so signed-in users never hydrate through a signed-out frame. MUST be context, not
- * module state — the server renders many requests in one process.
- */
+/** The session the SERVER verified from the `avana_siwe` cookie, used as the store's hydration snapshot so signed-in users never hydrate through a signed-out frame. */
 const ServerSiweSessionContext = createContext<SiweSession | null>(null)
 
 export function SiweServerSessionProvider({ session, children }: { session: SiweSession | null; children: ReactNode }) {
@@ -26,12 +22,7 @@ export function useSiweToken(): SiweSession | null {
 
 const noopSubscribe = () => () => {}
 
-/**
- * `false` on the server and the FIRST client render, then `true`. Gates hold a neutral
- * placeholder in that window instead of flashing onboarding at a signed-in user, since the
- * session store's server snapshot is `null`. Unlike a `useState`+`useEffect` mounted flag this
- * returns `true` immediately on any later remount, so a remounting parent can't reflash.
- */
+/** `false` on the server and the FIRST client render, then `true`. Gates hold a neutral placeholder in that window instead of flashing onboarding at a signed-in user, since the session store's server snapshot is `null`. */
 export function useHydrated(): boolean {
   return useSyncExternalStore(
     noopSubscribe,
@@ -40,10 +31,7 @@ export function useHydrated(): boolean {
   )
 }
 
-/**
- * Compatibility name retained for callers that only need the authenticated wallet.
- * Access tokens are now private, memory-only implementation details.
- */
+/** Compatibility name retained for callers that only need the authenticated wallet. */
 export function useLiveSiweToken(): SiweSession | null {
   return useSiweToken()
 }
@@ -59,7 +47,6 @@ export function useConvexSiweAuth() {
     async ({ forceRefreshToken }: { forceRefreshToken: boolean }) => fetchSiweAccessToken(forceRefreshToken),
     [],
   )
-  // The Sandbox wallet needs no token: its reads are answered in this tab.
   return { isLoading: false, isAuthenticated: sandbox || session != null, fetchAccessToken }
 }
 

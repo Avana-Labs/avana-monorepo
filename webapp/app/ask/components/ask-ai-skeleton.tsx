@@ -22,12 +22,10 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
 import { useCspNonce } from "@/app/lib/csp-nonce"
 
-// Matches the live list's rows (ask-ai-thread-list.tsx NAV_ROW), so the page swaps in without a shift.
 const SKELETON_NAV_ROW = "flex h-9 items-center gap-3 rounded-lg px-2.5 text-left text-[14px] font-normal leading-5 text-foreground"
 const SKELETON_NAV_ICON = "size-[18px] shrink-0 text-foreground/70"
 
-// A click on the loading view's Search or Check-ins row is kept and opened by the live list when it mounts, so a
-// click made before the page is ready is never lost ("the first click did nothing").
+// A click on the loading view's Search or Check-ins row is kept and opened by the live list when it mounts, so a click made before the page is ready is never lost ("the first click did nothing").
 type EarlyClick = "search" | "checkins"
 let earlyClick: EarlyClick | null = null
 export function takeAskAIEarlyClick(): EarlyClick | null {
@@ -40,8 +38,6 @@ export function AskAIHeaderTitleSkeleton() {
   return <Skeleton data-testid="ask-ai-header-skeleton" className="mx-auto h-5 w-24 rounded-full" />
 }
 
-// Message-only fallback used after Ask AI has initialized, such as when the user
-// switches threads. Initial page loading uses the complete shell below.
 export function AskAIThreadSkeleton() {
   return (
     <div data-testid="ask-ai-thread-skeleton" className="flex w-full flex-col gap-7 pt-10" aria-hidden>
@@ -60,18 +56,12 @@ export function AskAIThreadSkeleton() {
   )
 }
 
-// Where the page keeps the open chat between visits (ask-ai-page-client). With one stored, the page is reopening an
-// old chat, so the load shows the message skeleton; otherwise it shows the real empty view straight away.
+// Where the page keeps the open chat between visits (ask-ai-page-client). With one stored, the page is reopening an old chat, so the load shows the message skeleton; otherwise it shows the real empty view straight away.
 const ACTIVE_THREAD_STORAGE_KEY = "avana.ask-ai.active-thread"
-/** Set on this device while it has chats (a guest's welcome waits for its list when set). */
 export const ASK_AI_HAS_CHATS_KEY = "avana.ask-ai.has-chats"
 
 let loadingViewReady = false
 
-/**
- * When this visit's loading view first showed. The view is drawn up to five times as the page boots, so the wait is
- * timed across those copies; the live page clears it (`resetAskAILoadingClock`) so the next visit starts afresh.
- */
 let loadingSince: number | null = null
 /** A wait shorter than this shows no hint, so a quick load never flashes one. */
 const SLOW_LOAD_MS = 1_500
@@ -83,7 +73,6 @@ export function resetAskAILoadingClock(): void {
 function readResuming(): boolean {
   try {
     // Only a chat this tab had open is reopened: otherwise Ask AI lands on a new chat, the empty view.
-    // Kept per network (ask-ai-page-client `askActiveThreadKey`); a reload that lands on /ask clears them before the page reads them.
     return [ACTIVE_THREAD_STORAGE_KEY, `${ACTIVE_THREAD_STORAGE_KEY}.sandbox`, `${ACTIVE_THREAD_STORAGE_KEY}.sepolia`].some((key) =>
       Boolean(window.sessionStorage.getItem(key)),
     )
@@ -92,9 +81,6 @@ function readResuming(): boolean {
   }
 }
 
-// Runs as the HTML is read, before the first paint: this visit's greeting (greeting.ts), in the page's language. It
-// picks one line, by the visitor's own clock when it is the time-of-day line, and leaves the pick on `window` for the
-// page, which then says the same words (`askAIGreetingPick`).
 const greetingScript = (dayLines: readonly string[], anytime: readonly string[]) => {
   const quote = (line: string) => JSON.stringify(line).replace(/</g, "\\u003c")
   const [morning, afternoon, evening, late] = dayLines.map(quote)
@@ -102,31 +88,20 @@ const greetingScript = (dayLines: readonly string[], anytime: readonly string[])
   return `(function(){var s=document.currentScript,h=s&&s.previousElementSibling;if(!h||h.textContent)return;var w=window,i=w[${key}],c=${ASK_AI_GREETING_COUNT};if(typeof i!=="number"||i<0||i>=c||i%1){i=Math.floor(Math.random()*c);w[${key}]=i}var a=[${anytime.map(quote).join(",")}],n=new Date().getHours();h.textContent=i>0?a[i-1]:n>=5&&n<12?${morning}:n>=12&&n<17?${afternoon}:n>=17&&n<22?${evening}:${late}})()`
 }
 
-// The first load draws the empty view itself (greeting, composer, starter chips), not a skeleton of it, so opening Ask
-// AI shows the page at once and the live page replaces it in place. Its main is the page's (ASK_AI_MAIN_CLASS).
 export function AskAILoadingBody() {
   const { t } = useTranslation()
   const hydrated = useHydrated()
   // The greeting script runs under the page's strict CSP only with the request's nonce.
   const nonce = useCspNonce()
-  // The same words the live page says (no name yet), so the heading never swaps. Written on the first paint: the
-  // server cannot know the visitor's clock, so the HTML carries a one-line script that writes the local greeting
-  // before the page shows, and the client renders take it from their own clock (the empty heading).
-  // The first copy hydrates the server's HTML, so it starts as the server drew it and reads the device in its effect;
-  // the copies after it (the page draws this view up to five times as it boots) start from the device at once, so
-  // none of them blinks an empty heading or moves the box.
+  // The same words the live page says (no name yet), so the heading never swaps.
   const [greetingAt, setGreetingAt] = useState<Date | null>(() => (loadingViewReady ? new Date() : null))
   const greeting = greetingAt ? formatAskAIGreeting(null, greetingAt, { guest: true, t, pick: askAIGreetingPick() }) : ""
   const [resuming, setResuming] = useState(() => (loadingViewReady ? readResuming() : false))
-  // A wait past SLOW_LOAD_MS (A8: a guest's session and chat list took 17-45 s on Sepolia, behind a box that
-  // could not be typed in and said nothing) says so in the box itself, so nothing on the page moves.
   const [slow, setSlow] = useState(() => loadingSince !== null && Date.now() - loadingSince >= SLOW_LOAD_MS)
-  // The box takes words from the first paint: what is typed goes to the next copy, then to the live composer.
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const [typed, setTyped] = useState(() => (loadingViewReady ? readAskAIEarlyText() : ""))
   useLayoutEffect(() => {
     const el = inputRef.current
-    // Words typed in the server's HTML before React took it over are only in the box itself.
     if (el?.value && !readAskAIEarlyText()) writeAskAIEarlyText(el.value)
     setTyped(readAskAIEarlyText())
     resumeAskAIEarlyInput(el)
@@ -230,7 +205,6 @@ export function AskAILoadingBody() {
                         writeAskAIEarlyText(event.currentTarget.value)
                         setTyped(event.currentTarget.value)
                       }}
-                      // Nothing can be sent yet: Enter keeps the words as they are rather than breaking the line.
                       onKeyDown={(event) => {
                         if (event.key === "Enter" && !event.shiftKey) event.preventDefault()
                       }}

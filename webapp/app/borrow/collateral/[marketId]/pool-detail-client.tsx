@@ -53,32 +53,21 @@ const UniswapV2PositionActions = preloadedComponent(
   () => null,
 )
 
-/** Key Statistics at the chart's latest Total Pledged and Total Borrowed, with the market's Borrow capacity. */
 function poolKeyStatistics(detail: PoolDetail, about: AboutCard) {
   return poolPageKeyStatistics(detail.keyStatistics ?? detail.quickStats, {
     pledgedUsd: detail.heroFeed?.rangeData.All.at(-1)?.value,
     borrowedUsd: detail.heroBorrowedFeed?.rangeData.All.at(-1)?.value,
     borrowCapacity: about.governanceParameters?.parameters.find((parameter) => parameter.id === "borrowCapacity")?.value,
-    // A test network's stand-in Fee APR, the list's own figure.
     feeAprPct: detail.row.fixture ? (detail.row.aprMin + detail.row.aprMax) / 2 : null,
   })
 }
 
 type Props = {
   detail: PoolDetail
-  /** The pair's collateral markets, one per fee tier and range (the Collateral section). */
   bands?: readonly CollateralBand[]
-  /** The pool's band market slugs, canonical first. */
   bandSlugs?: readonly string[]
 }
 
-/**
- * Two-column detail page for a single LP collateral pool.
- *
- * Desktop: sections fill the left column; `PoolBorrowSidebar` (homepage
- * CompactBorrowCard reused) sticks on the right. Mobile: sections stack and
- * the sidebar collapses into a bottom sheet triggered by a fixed button.
- */
 export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
   const { t } = useTranslation()
   const { walletAddress } = React.useContext(AvanaIdentityContext) ?? {}
@@ -90,7 +79,6 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
   const session = useBorrowSessionContextOptional()
   const about = withGovernanceParameterView(detail.about, detail.protocolParameters)
   const keyStatistics = React.useMemo(() => poolKeyStatistics(detail, about), [about, detail])
-  // More than four figures: the pledged and borrowed totals, the borrow capacity and the fee APR on top (L10).
   const keyStats = React.useMemo(
     () => splitKeyStats(keyStatistics, ["totalPledged", "totalBorrowed", "borrowCapacity", "feeApr24h"]),
     [keyStatistics],
@@ -100,8 +88,6 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
     () => mapBorrowSessionRows(session?.transactionHistory ?? [], detail.row.id, undefined, "pool", walletAddress),
     [detail.row.id, session?.transactionHistory, walletAddress],
   )
-  // A confirmed action here (Increase, Borrow...) changes the pool's totals: reload the page's data now and again
-  // once the indexer has it, so Key Statistics and the header follow.
   const router = useRouter()
   const actionCount = sessionRows.length
   const seenActions = React.useRef(actionCount)
@@ -113,7 +99,6 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
     return () => timers.forEach((timer) => window.clearTimeout(timer))
   }, [actionCount, router])
 
-  // The frame and the phone bar are the loading shell's too (DetailPageFrame), so the page replaces it in place.
   return (
     <DetailPageFrame
       crumbLabel={t("Borrow")}
@@ -127,8 +112,6 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
         </DetailSidebarSession>
       }
       mobileBar={
-        // Pledge, then Manage with the sidebar's other actions (Remove, Collect fees, and Increase when the wallet
-        // has a pledged position, which opens its dialog on this page).
         <>
           <DetailMobileActions
             product="pool"

@@ -1,8 +1,4 @@
 import { formatPercent } from "@/app/lib/format"
-/**
- * Pure helpers for overlaying siloed Convex market identity + key-stat leftovers
- * (reserve factor, rewards APY, available) onto Dual detail objects.
- */
 
 type SiloedMarketIdentity = {
   name: string
@@ -22,7 +18,6 @@ type OverlayQuickStat = {
   value: string
 }
 
-/** Format rewards APY for Key Statistics (`"No rewards"` when zero/missing). */
 export function formatRewardsApyLabel(rewardsApyPct: number | undefined | null): string {
   if (rewardsApyPct === undefined || rewardsApyPct === null || !Number.isFinite(rewardsApyPct) || rewardsApyPct <= 0) {
     return "No rewards"
@@ -30,12 +25,10 @@ export function formatRewardsApyLabel(rewardsApyPct: number | undefined | null):
   return formatPercent(rewardsApyPct, { dp: 2 })
 }
 
-/** Overlay reserveFactor + rewardsApy quick stats from a siloed market row. */
 export function injectSiloedMarketQuickStats<T extends OverlayQuickStat>(
   quickStats: T[],
   siloed: object | null | undefined,
 ): T[] {
-  // services/convex may omit both fields; read them as optional.
   const market = siloed as Pick<SiloedMarketIdentity, "reserveFactorPct" | "rewardsApyPct"> | null | undefined
   if (!market) return quickStats
   return quickStats.map((stat) => {
@@ -53,7 +46,6 @@ export function injectSiloedMarketQuickStats<T extends OverlayQuickStat>(
   })
 }
 
-/** Overlay available liquidity from a snapshot `availableUsd`. */
 export function injectAvailableUsdQuickStat<T extends OverlayQuickStat>(
   quickStats: T[],
   availableUsd: number | null | undefined,
@@ -73,7 +65,6 @@ type HeroNameFields = {
   subtitle?: string
 }
 
-/** Prefer siloed market identity fields on a detail hero; keep catalog for missing fields. */
 export function overlayHeroIdentity<T extends HeroNameFields>(
   hero: T,
   market: SiloedMarketIdentity | null | undefined,

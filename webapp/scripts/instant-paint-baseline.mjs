@@ -30,7 +30,6 @@ const BASE_URL = (process.env.BASE_URL || "http://localhost:3000").replace(/\/+$
 const RUNS = Math.max(1, Number(process.env.RUNS || 2))
 const WARMUP = process.env.WARMUP !== "0"
 
-/** Routes Instant Paint cares about most (subset of config/performance-routes.json). */
 const ROUTES = [
   { route: "/borrow", label: "borrow-catalog" },
   { route: "/borrow/collateral/uni-v3-bluechip-weth-usdc", label: "borrow-market-detail" },
@@ -73,7 +72,6 @@ async function measureOnce(path) {
   const html = buf.toString("utf8")
   const looksBlankShell =
     html.includes("Open-gate Convex auth failed") ||
-    // Extremely small bodies usually mean blank/error shells
     buf.byteLength < 2_000
   return {
     status: res.status,

@@ -8,17 +8,11 @@ import { markEnterTestnetIntent } from "@/app/lib/onboarding/enter-testnet-inten
 import { useSiweSigning } from "@/app/lib/siwe/signing-state"
 import { OnboardingFrame, TestnetWelcome } from "./testnet-welcome"
 
-/**
- * The testnet's onboarding card before a wallet is signed in. Its button opens the wallet's connect and sign-in, and
- * the click carries through: once signed in, the wallet enters the testnet without a second click (`OnboardingFlow`),
- * in the same card. Sandbox never shows it: /onboarding switches the tab to Ethereum Sepolia first.
- */
+/** The testnet's onboarding card before a wallet is signed in. */
 export function GuestOnboardingFlow() {
   const mode = useNetworkMode()
   const getStarted = useGetStarted()
   const signing = useSiweSigning()
-  // "Connecting…" from the click while the wallet modal opens and stays open, as the header's button says; closing the
-  // modal brings "Get Started" back. The SDK's first load takes about a second before the modal shows.
   const modalOpen = Boolean(useOptionalWalletGate()?.modalOpen)
   const [asked, setAsked] = useState(false)
   const wasOpen = useRef(false)
@@ -42,7 +36,6 @@ export function GuestOnboardingFlow() {
         mode={mode}
         signing={signing}
         connecting={asked || modalOpen}
-        // The guest's click connects first: one label for that step everywhere.
         enterLabel="Get Started"
         onEnter={() => {
           markEnterTestnetIntent()
@@ -54,7 +47,6 @@ export function GuestOnboardingFlow() {
   )
 }
 
-/** /onboarding's guest page, on a route a guest cannot open without a wallet (`requiresWallet`): the same frame and card. */
 export function GuestOnboardingPage() {
   return (
     <main className="bg-background">

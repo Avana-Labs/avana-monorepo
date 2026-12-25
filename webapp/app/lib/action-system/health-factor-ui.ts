@@ -11,11 +11,7 @@ export function isHealthFactorMetric(label: string, id?: string) {
   return /health factor/i.test(label)
 }
 
-/**
- * Tone for a health factor after the action. No value / ∞ / — read as positive (nothing to warn about yet); otherwise
- * defer to the shared band scale so the thresholds match every other surface. `rawAfter` is the number the label was
- * written from (ActionMetricRow.rawAfter): with it the label is not read back at all.
- */
+/** Tone for a health factor after the action. */
 export function healthFactorToneFromAfter(after: string | undefined, rawAfter?: number | null): ActionMetricTone {
   if (typeof rawAfter === "number" && !Number.isNaN(rawAfter)) {
     return Number.isFinite(rawAfter) ? healthFactorBand(rawAfter).tone : "positive"
@@ -73,17 +69,9 @@ export function healthFactorBarPositionPct(value: number | null): number {
   const zone = HF_ZONES[zoneIdx]
   const zoneStart = HF_ZONES.slice(0, zoneIdx).reduce((sum, z) => sum + z.widthPct, 0)
 
-  // Within the active zone, the safer (higher-HF) edge is on the left. As HF
-  // falls toward the zone's lower bound, the thumb slides right.
   let fraction: number
   if (zone.id === "safe") {
-    // The safe zone is unbounded above (max = ∞). A hard cutoff pinned every
-    // HF above it to the same spot, so the thumb never moved while a position
-    // stayed comfortably safe (e.g. repaying 6.6 → 6.9 → ∞). Use an asymptotic
-    // curve instead: HF at the zone floor sits at the right edge (fraction 1),
-    // and higher HF slides continuously toward the left edge (fraction → 0),
-    // reaching 0 only at infinity (no debt). Movement stays visible across the
-    // entire safe range.
+    // The safe zone is unbounded above (max = ∞).
     if (!Number.isFinite(value)) {
       fraction = 0
     } else {

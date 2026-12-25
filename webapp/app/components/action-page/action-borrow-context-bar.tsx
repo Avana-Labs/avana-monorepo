@@ -34,30 +34,21 @@ export function ActionBorrowContextBar({
 }: {
   kind: "supply" | "borrow" | "repay" | "remove" | "claim"
   pool: HomeCollateralPool | null
-  /** The pools to pick from when no `rows` are given (Pledge lists the supported pools). */
   pools: HomeCollateralPool[]
   debts: Record<string, number>
-  /** The wallet's accounts and unpledged LP (`buildCollateralPicker`); when given, the picker lists these only. */
   rows?: readonly CollateralPickerRow[]
   onPoolChange: (poolId: string) => void
-  /** Chosen LP in the wallet: open Pledge on that market. */
   onPledge?: (poolId: string) => void
-  /** The Borrow list, linked once under the picker's rows. */
   browseHref?: string
   variant?: "card" | "inset"
   workspace?: boolean
   amountField?: React.ReactNode
-  /** When false the collateral is fixed (no picker) — e.g. a market detail page
-   *  where the action is scoped to the market you're viewing. */
   switchable?: boolean
-  /** The form still reads its markets and wallet: no pool yet means not known yet. */
   waiting?: boolean
 }) {
   const { t } = useTranslation()
   const [poolDialogOpen, setPoolDialogOpen] = useState(false)
   const poolDialogMode = poolDialogModeForKind(kind)
-  // The card names one pool, so it shows that pool's own pledge (as Repay does), not the total across its Spoke.
-  // A pool with no pledge of its own whose borrowing rests on the rest of its Spoke shows that shared credit, named so.
   const ownCollateralUsd = pool?.ownCollateralUsd
   const sharedCreditOnly = ownCollateralUsd === 0 && (pool?.collateralUsd ?? 0) > 0
   const shownPool = pool && ownCollateralUsd != null && ownCollateralUsd > 0 ? { ...pool, collateralUsd: ownCollateralUsd } : pool
@@ -73,9 +64,6 @@ export function ActionBorrowContextBar({
     [debts, pools, rows],
   )
 
-  // One collateral card in every state (pool selected or not) so the input does
-  // not visibly switch between two different card layouts. HomeActionContextBar
-  // handles the null-pool placeholder itself.
   const poolField = (
     <HomeActionContextBar
       pool={shownPool}
@@ -84,8 +72,7 @@ export function ActionBorrowContextBar({
       workspace={workspace}
       label={sharedCreditOnly ? t("Shared credit") : t("Collateral")}
       switchable={switchable}
-      // Collect shows the card Repay and Remove show: the pool and its $ value, or "0" and "$0.00" before a pick,
-      // never an empty box with a label and a button only.
+      // Collect shows the card Repay and Remove show: the pool and its $ value, or "0" and "$0.00" before a pick, never an empty box with a label and a button only.
       showValue={kind !== "supply"}
       waiting={waiting}
     />

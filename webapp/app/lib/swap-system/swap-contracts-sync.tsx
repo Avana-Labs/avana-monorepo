@@ -7,7 +7,6 @@ import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { SWAP_CHAIN_ID } from "./catalog"
 import { swapProviderFor } from "./providers"
 
-/** A pool Avana deployed for swaps, as the manifest lists it (Ethereum Sepolia's Uniswap swaps). */
 export type ManifestSwapPool =
   | { venue: "uniswap-v4"; currency0: string; currency1: string; fee: number; tickSpacing: number; hooks: string }
   | { venue: "uniswap-v3"; token0: string; token1: string; fee: number }
@@ -25,7 +24,6 @@ export type SwapContracts = {
   venues?: ReadonlyArray<{ venue: string; router: string; quoter: string }>
   /** Permit2 on the chain; the routers' Permit2 (`routerAddresses`) stands in while the query does not serve it. */
   permit2?: string | null
-  /** The v3 QuoterV2 when the manifest names one without a v3 router (`venues` lists a venue only with both). */
   v3Quoter?: string | null
   pools?: ReadonlyArray<ManifestSwapPool>
 }
@@ -47,7 +45,6 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener)
 }
 
-/** The A11 fields `swapContractsOf` is to serve; read loosely, since a deployment may not serve them yet. */
 type ServedSwapExtras = { permit2?: string | null; v3Quoter?: string | null; pools?: ManifestSwapPool[] }
 
 function SwapContractsQuery() {

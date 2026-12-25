@@ -32,8 +32,6 @@ export function DetailFaqSection({ title, items, className, id }: DetailFaqSecti
             key={item.question}
             value={`faq-${index}`}
             className={cn(
-              // AccordionItem defaults to border-b; keep separators between items only so
-              // this section doesn't double-up with detail page section dividers.
               "border-b-0",
               index > 0 && "border-t border-border/70 dark:border-white/10",
             )}

@@ -11,8 +11,7 @@ type AskAINetwork = "sandbox" | "sepolia"
 /** Chats an open project lists at first, and each "Load older threads" adds. */
 const PROJECT_PAGE = 30
 
-// Projects are layered on the chat list: a backend without them (or a failed read) leaves the list as it was, never
-// blank. Each live read runs behind a boundary that renders nothing on error.
+// Projects are layered on the chat list: a backend without them (or a failed read) leaves the list as it was, never blank.
 class ProjectsBoundary extends React.Component<{ children: React.ReactNode }, { errored: boolean }> {
   state = { errored: false }
   static getDerivedStateFromError() {
@@ -59,17 +58,11 @@ function ProjectChatsQuery({
   return null
 }
 
-/**
- * Ask AI projects for this network: the live list, the chats of each open project, and the actions the chat list
- * offers (askAI.createProject, renameProject, deleteProject, moveThreadToProject). Render `source` once; it draws nothing.
- * `projects` stays undefined until the backend answers, so the list shows no Projects section without one.
- */
 export function useAskAIProjects(network: AskAINetwork) {
   const [listed, setListed] = React.useState<{ network: AskAINetwork; rows: AskAIProjectSummary[] } | null>(null)
   const [expanded, setExpanded] = React.useState<{ network: AskAINetwork; ids: string[] }>({ network, ids: [] })
   const [chats, setChats] = React.useState<Record<string, AskAIProjectChats>>({})
   const loadMoreRef = React.useRef(new Map<string, () => void>())
-  // A new chat started from a project's menu opens in that project (askAI.create's projectId).
   const [draftProjectId, setDraftProjectId] = React.useState<string | null>(null)
   const draftProjectIdRef = React.useRef<string | null>(null)
 
@@ -104,7 +97,6 @@ export function useAskAIProjects(network: AskAINetwork) {
     setDraftProjectId(projectId)
   }, [])
 
-  // Every chat a project has listed, so a chat opened from a project resolves even when Recents has not loaded it.
   const knownThreads = React.useMemo(
     () => (projects ? Object.values(chats).flatMap((entry) => entry.threads) : []),
     [chats, projects],
@@ -126,7 +118,6 @@ export function useAskAIProjects(network: AskAINetwork) {
   return {
     source,
     knownThreads,
-    /** The project a new chat will open in, if one was started from a project's menu. */
     draftProjectIdRef,
     setDraftProject: setDraft,
     listProps: {

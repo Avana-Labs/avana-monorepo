@@ -22,23 +22,11 @@ import {
   type AppSettings,
 } from "@/app/lib/settings/app-settings"
 
-/**
- * A profile's settings as a patch that replaces the per-position alert levels too: `setAppSettings` merges the alerts,
- * so a profile without any kept the previous wallet's, and its "under your 2.00 alert" beside Settings' own level.
- */
 function withOwnPositionAlerts(remote: AppSettings): AppSettings {
   return { ...remote, alerts: { ...remote.alerts, positions: remote.alerts.positions } }
 }
 
-/**
- * Keeps signed-in display preferences (theme / language / currency / show-$) aligned
- * with the Convex wallet profile across devices.
- *
- * - Bootstrap once per wallet: pull remote if present, otherwise seed from local.
- * - After bootstrap: apply any later remote preference updates (other device / tab via Convex).
- * - Local changes debounce-push to Convex; lastSavedKeyRef prevents echo loops.
- * - Applying remote updates local React state → localStorage → same-browser tab sync.
- */
+/** Keeps signed-in display preferences (theme / language / currency / show-$) aligned with the Convex wallet profile across devices. - Bootstrap once per wallet: pull remote if present, otherwise seed from local. - After bootstrap: apply any later remote preference updates (other device / tab via Convex). - Local changes debounce-push to Convex; lastSavedKeyRef prevents echo loops. - Applying remote updates local React state → localStorage → same-browser tab sync. */
 export function PreferencesProfileSyncConnected({ wallet }: { wallet: string }) {
   const { isAuthenticated } = useConvexAuth()
   const { theme, setTheme } = useTheme()
@@ -49,15 +37,10 @@ export function PreferencesProfileSyncConnected({ wallet }: { wallet: string }) 
   const savePreferences = useMutation(api.wallet.profiles.savePreferences)
   const bootstrappedWalletRef = useRef<string | null>(null)
   const lastSavedKeyRef = useRef<string | null>(null)
-  // When this browser last changed a preference. A remote row older than that is the echo of an earlier push
-  // (two quick changes): applying it would undo the newer change, so it is skipped until the newer push lands.
   const lastLocalChangeAtRef = useRef(0)
-  // Only for a few seconds after a local change: device clocks differ, so an older stamp from another device later on
-  // is a real change, not an echo.
   const remoteIsStale = (updatedAt: number | undefined) =>
     Date.now() - lastLocalChangeAtRef.current < 5_000 && (updatedAt ?? 0) < lastLocalChangeAtRef.current
 
-  // Pull: bootstrap + live remote updates for the active wallet.
   useEffect(() => {
     if (!isAuthenticated || profile === undefined) return
 
@@ -85,7 +68,6 @@ export function PreferencesProfileSyncConnected({ wallet }: { wallet: string }) 
       return
     }
 
-    // Live multi-device: another client wrote preferences; apply if they differ from our echo key.
     if (!remote) return
     const remoteKey = serializePreferences(remote)
     if (remoteKey === lastSavedKeyRef.current) return
@@ -108,7 +90,6 @@ export function PreferencesProfileSyncConnected({ wallet }: { wallet: string }) 
     wallet,
   ])
 
-  // Push: local UI changes → Convex (skipped when key matches what we last pulled/pushed).
   useEffect(() => {
     if (!isAuthenticated || bootstrappedWalletRef.current !== wallet) return
     const nextPreferences = snapshotLocalPreferences({ theme, language, currency, showDollarAmounts })
@@ -129,8 +110,7 @@ export function PreferencesProfileSyncConnected({ wallet }: { wallet: string }) 
     return () => window.clearTimeout(timeoutId)
   }, [currency, isAuthenticated, language, savePreferences, showDollarAmounts, theme, wallet])
 
-  // The Settings panel's other values (compact numbers, slippage, deadline, approvals, alerts, Ask AI): the same
-  // bootstrap / live pull / debounced push, keyed separately so either side can change without echoing the other.
+  // The Settings panel's other values (compact numbers, slippage, deadline, approvals, alerts, Ask AI): the same bootstrap / live pull / debounced push, keyed separately so either side can change without echoing the other.
   const settings = useAppSettings()
   const settingsBootstrappedRef = useRef<string | null>(null)
   const lastSettingsKeyRef = useRef<string | null>(null)
@@ -144,8 +124,7 @@ export function PreferencesProfileSyncConnected({ wallet }: { wallet: string }) 
         lastSettingsKeyRef.current = serializeAppSettings(remote)
         setAppSettings(withOwnPositionAlerts(remote))
       } else {
-        // No remote settings yet: the push below seeds them from this browser, but never with the per-position alert
-        // levels another wallet set here (they are that wallet's positions, not this one's).
+        // No remote settings yet: the push below seeds them from this browser, but never with the per-position alert levels another wallet set here (they are that wallet's positions, not this one's).
         setAppSettings({ alerts: { positions: undefined } })
       }
       return

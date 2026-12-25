@@ -5,7 +5,6 @@ import { TokenPricesContext, TokenPricesProvider } from "@/app/lib/prices/token-
 import { AvanaSessionProviders } from "./avana-session-providers"
 import { HomePageWorkspaceRuntime } from "./home-page-workspace-runtime"
 
-/** Loaded only when a guest asks for Borrow, Repay, Claim, or Remove. */
 export function HomePageGuestRuntime({
   initialMode,
 }: {

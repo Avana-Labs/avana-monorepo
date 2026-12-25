@@ -84,8 +84,6 @@ export function buildAaveCard(
   payload: unknown,
   { hideAmounts = false }: { hideAmounts?: boolean } = {},
 ): AskAIFinancialResult | null {
-  // Settings → Hide balances: the wallet's own Aave amounts (positions, rewards, a preview) read as dots, as on
-  // Portfolio. Reserve, governance, eMode and hub figures are public and stay.
   const ownMoney = (value: unknown) => (hideAmounts && dollars(value) !== "Unavailable" ? ASK_AI_AMOUNT_MASK : dollars(value))
   const ownTokens = (value: unknown) => (hideAmounts && tokens(value) !== "Unavailable" ? ASK_AI_AMOUNT_MASK : tokens(value))
   const p = aaveObject(payload)
@@ -186,8 +184,6 @@ export function buildAaveCard(
         .forEach((item) => collect(item, row.chainId ?? chain, depth + 1))
     }
     collect(data, undefined)
-    // No rewards: the answer says so, and an empty card reading "No claimable rewards returned" under a question about
-    // something else was noise.
     if (!rewards.length) return null
     return {
       ...base,
@@ -232,7 +228,6 @@ export function buildAaveCard(
       })),
     }
   }
-  // A preview is the wallet's own position after the action; the hubs card is public.
   const metrics = metricsIn(p.data, "", 0, kind === "aave_preview" ? ownMoney : dollars)
   return metrics.length
     ? {

@@ -4,18 +4,14 @@ import { useEffect, useRef, useState } from "react"
 import { MoreHorizontal } from "@/app/components/icons"
 import { cn } from "@/lib/utils"
 
-/** One entry of a row's "more" menu: its translated label, its icon's name in ActionIcon, its page. */
 export type RowMoreItem = {
   label: string
   icon: string
   href: string
-  /** "action": the row's other actions, first, as the phone's Manage sheet lists them; "navigate": its pages. */
   group?: "navigate" | "action"
-  /** A page off Avana (the pool on its venue): opens in a new tab, marked with ↗. */
   external?: boolean
 }
 
-/** The product's page on avana.cc, the menu's closing "More information" link (straight to the site). */
 export const PRODUCT_INFO_LINKS = {
   earn: "https://avana.cc/lend",
   borrow: "https://avana.cc/borrow",
@@ -32,9 +28,7 @@ type PanelComponent = Awaited<ReturnType<typeof loadPanel>>
 
 type Props = {
   items: readonly RowMoreItem[]
-  /** The button's name for screen readers. */
   label: string
-  /** Which avana.cc page "More information" opens. */
   product?: RowMoreProduct
   className?: string
 }
@@ -59,17 +53,9 @@ function PlainTrigger({ label, className, onIntent }: Props & { onIntent?: (open
   )
 }
 
-/**
- * A list row's other actions: a "⋯" button beside the row's main button, opening a menu of the row's other actions
- * (as the phone's Manage sheet), its pages (View details, Swap), and "More information ↗", the product's page on
- * avana.cc in one click. The one pattern on
- * Earn, Borrow, Loop and Portfolio, at every width. Portalled (never cut by the table); Radix gives it Escape, outside
- * click and arrow keys. Radix loads on first hover, focus or click, like the header's menus.
- */
+/** Portalled (never cut by the table); Radix gives it Escape, outside click and arrow keys. */
 export function RowMoreMenu(props: Props) {
-  // Hover and focus only preload; the swap happens on click, so keyboard focus never lands on a removed button. The
-  // named button stays until the menu has loaded, so the first click always opens it; if the load fails, the
-  // next click tries again.
+  // Hover and focus only preload; the swap happens on click, so keyboard focus never lands on a removed button.
   const [Panel, setPanel] = useState<PanelComponent | null>(null)
   const mounted = useRef(true)
   useEffect(() => {

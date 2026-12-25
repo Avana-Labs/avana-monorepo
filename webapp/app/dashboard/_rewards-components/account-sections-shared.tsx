@@ -62,11 +62,8 @@ export function AccountPositionsLoading({ onRetry }: { onRetry: () => void }) {
 
 const formatAvailableAmount = (value: number, symbol: string) => formatTokenAmount(value, symbol, { display: true })
 
-/** Per-row CTA for an available balance (e.g. Deposit on Lend). */
 type AvailableRowAction = {
-  /** ActionIcon label, e.g. "deposit". */
   icon: string
-  /** Already-translated button text. */
   label: string
   href: (row: { assetId: string; symbol: string }) => string
 }
@@ -92,12 +89,6 @@ const AVAILABLE_WITH_ACTION_LAYOUT = tableColumnLayout(["identityCompact", "metr
 })
 const MASK = "••••"
 
-/**
- * Idle "available to use" funds for a product — the buckets that were moved off the
- * Wallet tab (which now shows only unallocated funds). Rendering them here keeps the
- * money visible on the product it belongs to, and lets the global Net Value reconcile
- * with the per-tab totals. Renders nothing when the wallet has no such balance.
- */
 export function ProductAvailableCard({
   walletId,
   sourceTypes,
@@ -107,11 +98,8 @@ export function ProductAvailableCard({
 }: {
   walletId: string
   sourceTypes: ReadonlyArray<UserAssetBalance["sourceType"]>
-  /** Optional product catalog filter for shared wallet rows. */
   allowedAssetIds?: ReadonlySet<string>
-  /** Already-translated heading (translate at the call site so i18n parity can see the key). */
   title: string
-  /** Optional per-row CTA (e.g. Deposit). */
   action?: AvailableRowAction
 }) {
   const { t } = useTranslation()
@@ -119,16 +107,13 @@ export function ProductAvailableCard({
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const priceFor = useCanonicalPriceFor()
   const balances = useConvexProductWalletBalances(walletId)
-  // Do not invoke buildDashboardWalletBalanceRows without an explicit result: its
-  // default is a test fixture, and a loading Convex query must never render demo money.
+  // Do not invoke buildDashboardWalletBalanceRows without an explicit result: its default is a test fixture, and a loading Convex query must never render demo money.
   if (balances === undefined) return null
   const allow = new Set(sourceTypes)
   const matchingRows = buildDashboardWalletBalanceRows({ walletId, balances, priceFor }).filter(
     (row) => allow.has(row.sourceType) && (!allowedAssetIds || allowedAssetIds.has(row.assetId)),
   )
-  // Prefer canonical unallocated wallet rows when a legacy product-available row for
-  // the same asset still exists. This prevents one balance from appearing twice and
-  // prevents stale product buckets from masking the real wallet amount.
+  // Prefer canonical unallocated wallet rows when a legacy product-available row for the same asset still exists.
   const canonicalAssetIds = new Set(matchingRows.filter((row) => row.sourceType === "wallet").map((row) => row.assetId))
   const rows = matchingRows.filter((row) => row.sourceType === "wallet" || !canonicalAssetIds.has(row.assetId))
   if (rows.length === 0) return null
@@ -207,20 +192,11 @@ const LOOP_AVAILABLE_LAYOUT = tableColumnLayout(
 
 export type LoopAvailableMarketRow = {
   market: LoopMarket
-  /** Collateral-token quantity; null for pledged LP positions, which are valued in USD only. */
   amount: number | null
   valueUsd: number
-  /** The pledged position to loop, when the row stands for exactly one. */
   positionId?: string
 }
 
-/**
- * What the wallet can loop, by Loop market:
- * - Sandbox: the engine's Loop-available buckets (equity set aside when a loop was reduced or closed), each in the
- *   market it names, or the first market looping its token.
- * - Chain modes: pledged LP positions in a Loop pool that carry no debt yet, in the market of the debt a loop of
- *   them would borrow (the Loop action page's pick).
- */
 export function buildLoopAvailableMarketRows({
   sandboxBalances = [],
   positions = [],
@@ -248,8 +224,6 @@ export function buildLoopAvailableMarketRows({
     })
   }
 
-  // A pool the wallet already loops is managed from its loop row, not opened again: a few dollars an
-  // old deleverage left in its bucket listed USDC/GHO as "Available to loop" beside the open loop.
   const loopedPools = new Set(
     positions.filter((position) => position.debtValueUsd > 0).map((position) => position.marketSlug.toLowerCase()),
   )
@@ -269,7 +243,6 @@ export function buildLoopAvailableMarketRows({
         : (collateralToken.priceUsd ?? 0)
     const hasStoredValue = Number.isFinite(balance.valueUsd) && balance.valueUsd > 0
     const valueUsd = hasStoredValue ? balance.valueUsd : Math.max(0, balance.amount * priceUsd)
-    // Older buckets stored USD in the amount: the token quantity is derived from the value when a price is known.
     const amount = priceUsd > 0 ? valueUsd / priceUsd : balance.amount
     if (!(valueUsd > 0)) continue
     add(market, amount, valueUsd)
@@ -287,13 +260,11 @@ export function buildLoopAvailableMarketRows({
     .map(({ positionIds, ...row }) => (positionIds.length === 1 ? { ...row, positionId: positionIds[0] } : row))
 }
 
-/** Market-scoped available funds for the Dashboard's Loop tab: what the wallet can loop, by Loop market. */
 export function LoopAvailableMarketsCard({
   rows,
   title,
   returnHref,
 }: {
-  /** Undefined while loading. */
   rows: readonly LoopAvailableMarketRow[] | undefined
   title: string
   returnHref?: string

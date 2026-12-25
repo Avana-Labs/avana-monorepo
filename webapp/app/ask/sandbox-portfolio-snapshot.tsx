@@ -29,11 +29,7 @@ import { LOOP_SPOKES, loopBorrowRate, marketRowsForOlderBackend } from "./sandbo
 /** An LP the wallet holds and has not pledged, with the most it could borrow at the app's safe maximum. */
 export type WalletLpRow = { pair: string; venue: string; marketId: string; valueUsd: number; canBorrowUsd?: number }
 
-/**
- * The wallet's unpledged LPs from the Borrow session, the read the Pledge card and the pickers use, largest first. What
- * each could borrow is the Portfolio's own figure (`pledgeBorrowUsd`): the lesser of Max LTV × value and the liquidation
- * value at a health factor of 1.10. Dividing the Max LTV by 1.10 read $7,216.53 beside the app's $7,938.19.
- */
+/** What each could borrow is the Portfolio's own figure (`pledgeBorrowUsd`): the lesser of Max LTV × value and the liquidation value at a health factor of 1.10. */
 export function walletLpRows(state: Pick<BorrowSystemState, "accounts" | "markets">, walletId: string | null | undefined): WalletLpRow[] {
   const balances = walletId ? state.accounts[walletId]?.walletLpBalancesUsd6 : undefined
   return Object.entries(balances ?? {})
@@ -55,25 +51,17 @@ export function walletLpRows(state: Pick<BorrowSystemState, "accounts" | "market
     .sort((a, b) => b.valueUsd - a.valueUsd)
 }
 
-/** What the snapshot is built from: the Sandbox Portfolio's own figures and rows. */
 export type SandboxSnapshotInput = {
   figures: PortfolioFigures
   walletUsd: number
   holdings: readonly WalletHolding[]
-  /**
-   * The Earn deposits; `baseApyPct` and `premiumApyPct` are the Portfolio's own figures for each (`depositApyFigures`):
-   * the base APY and the green "+X%" on top, which add up to `apyPct`.
-   */
   supplies: ReadonlyArray<{ symbol: string; balance: number; suppliedUsd: number; apyPct: number; baseApyPct?: number; premiumApyPct?: number }>
   groups: readonly BorrowSpokeGroup[]
   loops: ReadonlyArray<Pick<DashboardLoopRow, "position" | "market">>
   /** The wallet's unpledged LPs (walletLpRows); absent while they are still being read, so they are never sent as none. */
   walletLps?: readonly WalletLpRow[]
-  /** What the tab is still reading ("loops", "wallet LPs"). */
   notReadYet?: readonly string[]
-  /** The Portfolio's Activity rows (useSessionActivityRows), so Ask AI can read Sandbox Activity. */
   activity?: readonly PortfolioActivityRow[]
-  /** The wallet's Umbrella stakes, with the reserve's APY, the cooldown's end and the claimable rewards when known. */
   umbrella?: ReadonlyArray<{
     symbol: string
     amount: number
@@ -84,22 +72,16 @@ export type SandboxSnapshotInput = {
     windowEndsAt?: number
     rewardsUsd?: number
   }>
-  /** Every Umbrella reserve as the Umbrella page lists it: its APY, cooldown and unstake window. */
   umbrellaReserves?: ReadonlyArray<{ symbol: string; apyPct?: number; cooldownDays?: number; unstakeWindowDays?: number }>
-  /** The Rewards page's AVA points. */
   rewards?: { availablePoints: number; earnedPoints: number }
-  /** The app's token prices for the tokens the snapshot names. */
   prices?: ReadonlyArray<{ symbol: string; priceUsd: number }>
-  /** "wallet": a connected wallet's live positions on a chain (not simulated). Absent or "sandbox": the Sandbox tab's. */
   source?: "sandbox" | "wallet"
   /** The asker's time zone, so Activity times are given as their app shows them (never UTC). */
   timeZone?: string
-  /** The markets, so each Borrow account says which tokens it lends (a Borrow card opens only where the token is lent). */
   borrowState?: Pick<BorrowSystemState, "markets" | "assets">
   now: number
 }
 
-/** The tokens an account's market lends ("USDC", "GHO"), or undefined when the market is not known here. */
 function lentBy(state: SandboxSnapshotInput["borrowState"], marketId: string): string[] | undefined {
   const market = state?.markets[marketId]
   if (!market) return undefined
@@ -118,32 +100,25 @@ const optionalFigures = <T extends Record<string, number | undefined>>(fields: T
 
 const pairLabel = (name: string | undefined) => (name?.includes("/") ? formatBorrowPairLabel({ name }) : name)
 
-/** The Spoke a loop borrows from: the Sandbox ledger's Loop Spoke, or on a chain its pool's own. */
 function loopSpoke(market: DashboardLoopRow["market"], input: SandboxSnapshotInput): { spoke?: string } {
   const chainName = input.borrowState?.markets[market.poolSlug]?.spokeName
   const name = input.source === "wallet" ? chainName && borrowSpokeName(chainName) : market.category ? LOOP_SPOKES[market.category] : undefined
   return name ? { spoke: label(name) } : {}
 }
 
-/** A debt's borrow APY and green "+X%" from its APR and its market's premium, the Portfolio's `marketBorrowApyFigures`. */
 function debtBorrowRate(aprPct: number, premiumBps: number | undefined): { borrowApyPct?: number; riskPremiumPct?: number } {
   if (finite(aprPct) == null) return {}
   const rate = marketBorrowApyFigures(aprPct, premiumBps)
   return optionalFigures({ borrowApyPct: rate.baseApyPct, riskPremiumPct: rate.premiumApyPct >= 0.005 ? rate.premiumApyPct : undefined })
 }
 
-/** The account's borrow APY and "+X%": its debts' weighted APR, split by its market's premium, as the Borrow tab does. */
 function accountBorrowRate(block: BorrowSpokeGroup["accounts"][number], state: SandboxSnapshotInput["borrowState"]) {
   if (!(block.borrowedUsd > 0)) return {}
   const aprPct = weightedBorrowAprPct(block.debts.map((row) => ({ usd: row.borrowedUsd, aprPct: row.borrowApr })))
   return aprPct == null ? {} : debtBorrowRate(aprPct, state?.markets[block.accountId]?.listPremiumBps)
 }
 
-/**
- * The Sandbox positions Ask AI is sent with each question, since they exist only in this tab: the Portfolio hero's
- * figures, then its wallet, Earn, Borrow and Loop rows. Within the server's bounds (row counts, label length, finite
- * numbers), so a large Sandbox never fails a question.
- */
+/** Within the server's bounds (row counts, label length, finite numbers), so a large Sandbox never fails a question. */
 export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapshot {
   const { figures } = input
   return {
@@ -232,7 +207,6 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
       amount: money(row.balance),
       valueUsd: money(row.suppliedUsd),
       apyPct: finite(row.apyPct),
-      // The Portfolio's base APY and green "+X%" ("List my Earn deposits" read GHO 5.05%, Portfolio 4.06% +0.99%).
       ...optionalFigures({ baseApyPct: row.baseApyPct, riskPremiumPct: row.premiumApyPct }),
     })),
     borrow: rows(
@@ -241,7 +215,6 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
           .filter((block) => block.collateralUsd > 0 || block.borrowedUsd > 0)
           .map((block) => ({
             venue: label(group.venue),
-            // The account's market: what a Repay, Borrow or Remove card for this row is opened on.
             marketId: label(block.accountId),
             // The pair as Borrow and Portfolio write it: "weETH / WETH", never "weETH / ETH".
             pair: label(pairLabel(block.supply?.pool.name ?? block.debts[0]?.pool.name) ?? group.venue),
@@ -250,7 +223,6 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
             availableUsd: money(block.availableUsd),
             ...(lentBy(input.borrowState, block.accountId) ? { lends: lentBy(input.borrowState, block.accountId) } : {}),
             healthFactor: finite(block.healthFactor),
-            // The account's borrow APY and "+X%" as the Portfolio's Borrow tab shows them (one market, one premium).
             ...accountBorrowRate(block, input.borrowState),
             debts: block.debts
               .filter((debt) => debt.borrowedUsd > 0)
@@ -273,14 +245,12 @@ export function buildSandboxSnapshot(input: SandboxSnapshotInput): SandboxSnapsh
       leverage: finite(position.leverage),
       healthFactor: finite(position.healthFactor),
       ...(market.id ? { marketId: label(market.id) } : {}),
-      // A loop's debt is a loan: its rate as the Loop page shows it, and the Spoke it is borrowed from.
       ...(finite(market.debt.borrowApy) != null ? loopBorrowRate(market.debt) : {}),
       ...loopSpoke(market, input),
     })),
   }
 }
 
-/** The asker's own time zone ("America/New_York"), or none where the browser does not say. */
 export function askerTimeZone(): string | undefined {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined
@@ -289,11 +259,6 @@ export function askerTimeZone(): string | undefined {
   }
 }
 
-/**
- * What a question carries while the Portfolio is still loading the positions: that they are loading, and no figure,
- * so Ask AI says "still loading" instead of answering from a part of them ("$55,777.62 deposited" 4 s
- * after the page opened, while Portfolio read $301,234.00).
- */
 export function positionsLoadingSnapshot({ now, source, timeZone }: { now: number; source?: "sandbox" | "wallet"; timeZone?: string }): SandboxSnapshot {
   return {
     asOf: now,
@@ -312,16 +277,10 @@ export function positionsLoadingSnapshot({ now, source, timeZone }: { now: numbe
   }
 }
 
-/** Whether the snapshot only says the positions are still loading (positionsLoadingSnapshot): it holds no figure. */
 export function positionsStillLoading(snapshot: SandboxSnapshot | null | undefined): boolean {
   return Boolean(snapshot?.notReadYet?.some((part) => part === "positions"))
 }
 
-/**
- * The snapshot for a backend from before the standing context: without each row's base APY and premium,
- * the Umbrella APYs and cooldowns, the Rewards points, the prices and the Earn market list its validator rejects, so it
- * still gets every position until it is deployed.
- */
 export function snapshotBeforeStanding(snapshot: SandboxSnapshot): SandboxSnapshot {
   const { umbrellaReserves: _reserves, rewards: _rewards, prices: _prices, earnMarkets: _earnMarkets, ...older } = snapshot
   return {
@@ -342,17 +301,11 @@ export function snapshotBeforeStanding(snapshot: SandboxSnapshot): SandboxSnapsh
   }
 }
 
-/**
- * The snapshot for a backend from before 23 Dec: the Sandbox market rows in their first shape, without the Loop net
- * APY, leverage and borrow APY its validator rejects, so its market answers keep every row until it is deployed. The
- * time zone too, which it does not know.
- */
 export function snapshotBeforeMarkets(snapshot: SandboxSnapshot): SandboxSnapshot {
   const { timeZone: _timeZone, checkins: _checkins, ...older } = snapshot
   return older.markets ? { ...older, markets: marketRowsForOlderBackend(older.markets) } : older
 }
 
-/** The snapshot with the fields a backend from before 21 Dec rejects left out (the markets and LP totals too). */
 export function snapshotForOlderBackend(snapshot: SandboxSnapshot): SandboxSnapshot {
   const { walletLps: _walletLps, notReadYet: _notReadYet, markets: _markets, walletLpTotals: _walletLpTotals, timeZone: _timeZone, checkins: _checkins, ...older } = snapshot
   return {
@@ -365,11 +318,7 @@ export function snapshotForOlderBackend(snapshot: SandboxSnapshot): SandboxSnaps
 /** How long a question waits for positions that are still loading. */
 const SNAPSHOT_WAIT_MS = 15_000
 
-/**
- * The asker's positions for this question. Just after the page opens they are still being read: every question waits
- * until they are (in any language, worded any way: "Combien j'ai emprunté ?" is as much about the wallet as "my debt"),
- * so an answer never comes from a part of them. Still loading after the wait: the snapshot says so, never a part.
- */
+/** Just after the page opens they are still being read: every question waits until they are (in any language, worded any way: "Combien j'ai emprunté ?" is as much about the wallet as "my debt"), so an answer never comes from a part of them. */
 export async function snapshotWhenRead(
   read: () => SandboxSnapshot | null,
   { expected, waitMs = SNAPSHOT_WAIT_MS, everyMs = 100 }: { expected: boolean; waitMs?: number; everyMs?: number },
@@ -400,7 +349,6 @@ class ActivityBoundary extends Component<{ children: ReactNode; onFailed: () => 
     return { failed: true }
   }
   componentDidCatch() {
-    // A failed read is not a loading one: questions stop waiting for it.
     this.props.onFailed()
   }
   render() {
@@ -411,7 +359,6 @@ class ActivityBoundary extends Component<{ children: ReactNode; onFailed: () => 
 const sandboxClient = (): ConvexReactClient => getSandboxConvexClient()
 const noop = () => undefined
 
-/** Hands up the Rewards page's AVA points for the wallet that page shows (the Sandbox wallet in Sandbox). */
 function RewardsReader({ walletId, onRead }: { walletId: string | null | undefined; onRead: (rewards: SandboxSnapshotInput["rewards"]) => void }) {
   const pageWallet = useRewardsWallet()
   const rewards = useWalletRewards(walletId ?? pageWallet)
@@ -424,15 +371,10 @@ function RewardsReader({ walletId, onRead }: { walletId: string | null | undefin
   return null
 }
 
-/** The Sandbox's Umbrella session, as `SandboxUmbrellaProvider` reads it. */
 type SandboxUmbrellaSession = Parameters<typeof entryOf>[0] & { markets?: Record<string, { symbol: string }>; positions?: Record<string, { pendingRewardsUsd?: number }> }
 
 const SECONDS_PER_DAY = 86_400
 
-/**
- * Each Sandbox Umbrella reserve as the Umbrella page shows it, through the page's own `entryOf`: its APY
- * (`market.rewardApr`, "6.61% APY"), its cooldown and unstake window in days, and each stake's claimable rewards.
- */
 export function sandboxUmbrellaFigures(session: SandboxUmbrellaSession | null | undefined) {
   const reserves: Array<{ symbol: string; apyPct?: number; cooldownDays?: number; unstakeWindowDays?: number }> = []
   const byStakeId = new Map<string, { apyPct?: number; rewardsUsd?: number }>()
@@ -449,11 +391,7 @@ export function sandboxUmbrellaFigures(session: SandboxUmbrellaSession | null | 
   return { reserves, byStakeId }
 }
 
-/**
- * The app's price of each token the snapshot names (a pair or a pool name is split into its tokens: "cbBTC / WETH",
- * "Uniswap v4 ETH/USDC 0.05%"), each once, ETH and BTC always: what liquidation math needs. A word with no price is
- * left out.
- */
+/** The app's price of each token the snapshot names (a pair or a pool name is split into its tokens: "cbBTC / WETH", "Uniswap v4 ETH/USDC 0.05%"), each once, ETH and BTC always: what liquidation math needs. */
 export function snapshotPrices(priceFor: (symbol: string) => number | undefined, names: readonly string[]) {
   const symbols = new Map<string, string>()
   for (const name of ["ETH", "BTC", ...names])
@@ -468,34 +406,26 @@ export function snapshotPrices(priceFor: (symbol: string) => number | undefined,
 const ACTIVITY_LOADING: ActivityRead = { rows: [], loading: true }
 const ACTIVITY_FAILED: ActivityRead = { rows: [], loading: false }
 
-/**
- * Keeps `snapshotRef` on the Portfolio's current figures (the Sandbox tab's, or a connected wallet's live read), so
- * the next question carries them. Holds null until the Portfolio has loaded, so a question never carries zeros that are not the user's.
- */
+/** Holds null until the Portfolio has loaded, so a question never carries zeros that are not the user's. */
 export function SandboxPortfolioSnapshotSource({
   snapshotRef,
   source = "sandbox",
 }: {
   snapshotRef: MutableRefObject<SandboxSnapshot | null>
-  /** "wallet" on a chain: the same live read the side panel and the Portfolio show. */
   source?: "sandbox" | "wallet"
 }) {
   const { walletId } = useAvanaIdentity()
-  // The hero's own figures, so Ask AI states the net value the Portfolio shows, to the cent (S7-124). While the hero
-  // still shows its loading frame, the net value is named as not read yet.
+  // The hero's own figures, so Ask AI states the net value the Portfolio shows, to the cent (S7-124).
   const { summary, lend, borrow, loops, wallet, umbrella, heroFigures: figures, figuresSettled } = usePortfolioFigures(walletId)
-  // The wallet rows too: built before balances and prices load, the snapshot told Ask AI "0 GHO" beside 50,892 GHO. A funded wallet with no priced row yet is still loading.
   const walletReady = wallet.loaded && !(summary.walletBalanceUsd > 0 && wallet.holdings.length === 0)
   const ready = summary.ready && lend.loaded && borrow.loaded && walletReady && umbrella.loaded
   const lpsLoaded = borrow.session.lpBalancesLoaded !== false
   const borrowState = borrow.session.state
   const walletLps = useMemo(() => (lpsLoaded ? walletLpRows(borrowState, walletId) : undefined), [borrowState, lpsLoaded, walletId])
   const loopsLoading = loops.loading
-  // Without Activity (its read failed), the snapshot still carries the positions; while it loads, it says so.
   const [activity, setActivity] = useState<ActivityRead>(ACTIVITY_LOADING)
   const activityFailed = useCallback(() => setActivity(ACTIVITY_FAILED), [])
   const timeZone = useMemo(() => askerTimeZone(), [])
-  // Each deposit's base APY and green "+X%" as Portfolio's Earn tab shows them (`depositApyFigures` on its market).
   const lendMarkets = lend.lendSession?.state.markets
   const supplies = useMemo(
     () =>
@@ -505,7 +435,6 @@ export function SandboxPortfolioSnapshotSource({
       }),
     [lend.data.investments, lendMarkets],
   )
-  // The Umbrella page's figures: each reserve's APY, cooldown and unstake window, and each stake's claimable rewards.
   const sandboxUmbrella = (useOptionalSandboxSessions() as { umbrella?: SandboxUmbrellaSession } | null | undefined)?.umbrella
   const umbrellaFigures = useMemo(() => (source === "sandbox" ? sandboxUmbrellaFigures(sandboxUmbrella) : null), [sandboxUmbrella, source])
   const stakes = useMemo(
@@ -520,8 +449,7 @@ export function SandboxPortfolioSnapshotSource({
   const priceFor = useCanonicalPriceFor()
 
   useEffect(() => {
-    // Until the Portfolio has loaded, a question says the positions are loading, never a part of them. The figures are
-    // the hero's only once they are settled: a stored copy, or prices from the server's seed, are not yet the user's.
+    // Until the Portfolio has loaded, a question says the positions are loading, never a part of them.
     snapshotRef.current = ready
       ? buildSandboxSnapshot({
           figures,
@@ -558,7 +486,6 @@ export function SandboxPortfolioSnapshotSource({
 
   useEffect(() => () => void (snapshotRef.current = null), [snapshotRef])
   const reader = <ActivityRowsReader onRead={setActivity} />
-  // The Rewards page's AVA points, read where that page reads them; a failed read leaves them out.
   const rewardsReader = (
     <ActivityBoundary onFailed={noop}>
       <RewardsReader walletId={walletId} onRead={setRewards} />

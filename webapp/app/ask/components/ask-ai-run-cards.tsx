@@ -16,18 +16,6 @@ import type { RiskLevel } from "@/convex/lib/askAI/positionContext"
 import { isPriceChartWidget, LazyAskAIPriceChart } from "./ask-ai-price-chart-lazy"
 import { AskAIFitTable } from "./ask-ai-fit-table"
 
-/**
- * Renders a deterministic Ask AI mode-run as native detail-page cards, inline in the
- * chat thread. Every number comes from the run's typed widgets (engine-sourced on one
- * snapshot); this file only formats and lays them out using the app's own components
- * (SectionCard, ActionMetricsBlock, RiskLevelPill, TokenIcon), so the cards look
- * identical to the rest of the app. Unknown values render "—" rather than a fake $0.
- *
- * Copy is routed through `t(COPY.x)` (dynamic) so it translates when a key exists and
- * stays clear of the literal-key parity gate until the translation backfill.
- */
-
-// User-facing strings. Kept as data so `t(COPY.x)` is a dynamic (non-literal) call.
 const COPY = {
   positionRisk: "Position risk",
   borrowCapacity: "Borrow capacity",
@@ -120,7 +108,6 @@ type Fmt = {
 
 function Widget({ widget, ...fmt }: { widget: AskAiWidget } & Fmt) {
   const { t, money, pct, ratioPct, hf } = fmt
-  // The price chart (CoinGecko prices), its code loaded with the first one shown.
   if (isPriceChartWidget(widget)) return <LazyAskAIPriceChart widget={widget} />
   switch (widget.type) {
     case "risk_summary": {
@@ -281,7 +268,6 @@ function Widget({ widget, ...fmt }: { widget: AskAiWidget } & Fmt) {
             contentKey={JSON.stringify(
               widget.rows.map((row) => [row.id, row.label, pct(row.feeApr7dPct), pct(row.borrowApyPct ?? 0), pct(row.netApyPct)]),
             )}
-            // Ranked by net APY, so a one-figure table shows it.
             defaultFigure={2}
             rows={widget.rows.map((row) => ({
               id: row.id,

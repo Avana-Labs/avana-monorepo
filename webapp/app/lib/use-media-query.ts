@@ -11,9 +11,7 @@ function getInitialMatch(query: string, defaultValue: boolean) {
 }
 
 export function useMediaQuery(query: string, defaultValue = false, hydrateFromDefault = false): boolean {
-  // Components rendered on the server can opt into the server-selected default
-  // for their first client render. The effect reconciles the real media query
-  // immediately after hydration without producing mismatched responsive markup.
+  // The effect reconciles the real media query immediately after hydration without producing mismatched responsive markup.
   const [matches, setMatches] = useState(() =>
     hydrateFromDefault ? defaultValue : getInitialMatch(query, defaultValue),
   )

@@ -2,9 +2,7 @@ import { mintDevConvexJwt, resolveIssuer } from "@/app/lib/siwe/jwt"
 import { shouldUseOpenGateSession, TEST_MODE_WALLET_ADDRESS } from "@/app/lib/test-mode"
 import { assertSameOrigin, clientKey, rateLimitShared } from "../../_lib/request-guards"
 
-// A full product sweep remounts the Convex provider across many routes. Keep the
-// development-only open-gate refresh budget high enough for that workflow while
-// retaining a bounded per-client limit.
+// A full product sweep remounts the Convex provider across many routes. Keep the development-only open-gate refresh budget high enough for that workflow while retaining a bounded per-client limit.
 const OPEN_GATE_TOKEN_LIMIT_PER_MINUTE = 120
 
 function isLoopbackIssuer(issuer: string) {
@@ -16,17 +14,7 @@ function isLoopbackIssuer(issuer: string) {
   }
 }
 
-/**
- * Dev/open-gate only: mint a Convex JWT for TEST_MODE_WALLET_ADDRESS so Convex
- * wallet queries/mutations authenticate without a real SIWE signature.
- *
- * Hard-refuses in production builds (shouldUseOpenGateSession is structurally false
- * there). Same issuer/JWKS path as /api/siwe/verify — no auth fork.
- *
- * When the request origin is loopback but the app talks to cloud Convex, mint with
- * NEXT_PUBLIC_SIWE_ISSUER (public JWKS origin) so Convex can fetch keys. Loopback
- * issuers are unreachable from Convex cloud and leave open-gate stuck authenticating.
- */
+/** Dev/open-gate only: mint a Convex JWT for TEST_MODE_WALLET_ADDRESS so Convex wallet queries/mutations authenticate without a real SIWE signature. */
 export async function POST(req: Request) {
   if (!shouldUseOpenGateSession()) {
     return Response.json({ error: "dev token unavailable" }, { status: 404 })

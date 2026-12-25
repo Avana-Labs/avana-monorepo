@@ -6,7 +6,6 @@
 export type QuickStatsProduct = "borrow" | "lend"
 
 export const QUICK_STAT_ALIASES: Record<QuickStatsProduct, Record<string, string[]>> = {
-  // Borrow covers both pool and asset scopes (shared map).
   borrow: {
     supplied: ["supplied", "totalSupplied"],
     borrowed: ["borrowed", "totalBorrowed"],

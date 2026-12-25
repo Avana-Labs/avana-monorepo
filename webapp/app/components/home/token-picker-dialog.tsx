@@ -9,7 +9,6 @@ import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { usePickerPrices } from "@/app/components/home/picker-price"
 
-// The same box as the swap token picker (swap-asset-picker-dialog.tsx): 420 px, as tall as its rows up to the cap.
 const PICKER_CONTENT_CLASS =
   "flex max-h-[min(700px,calc(100dvh-64px))] w-[calc(100vw-24px)] max-w-[420px] flex-col gap-0 overflow-hidden rounded-radius-xl border-border bg-background p-0 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:rounded-radius-xl"
 
@@ -28,7 +27,6 @@ export function TokenPickerDialog({
 }) {
   const { t } = useTranslation()
   const pickerPrice = usePickerPrices(open, tokens.map((token) => token.symbol))
-  // No search, as on the Swap picker; the list is a few tokens.
   const emptyLabel = t(STATUS_LINES.nothingToBorrow)
 
   return (

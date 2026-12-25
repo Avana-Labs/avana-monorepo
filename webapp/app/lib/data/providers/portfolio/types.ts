@@ -88,7 +88,6 @@ export type PortfolioSupplyPosition = {
   dailyEarnedUsd: number
   /** What the deposit earns, a percent: the base Deposit APY plus the risk premium on top. Earnings use this. */
   apyPct: number
-  /** The rate as Earn prints it (`earnApyFigures`): the base Deposit APY headline and the green "+X%" on top. */
   baseApyPct?: number
   riskPremiumApyPct?: number
   principalAmount?: number
@@ -156,14 +155,11 @@ export type PortfolioActivityRow = {
   product: PortfolioActivityProduct
   kind: PortfolioActivityKind
   status: PortfolioActivityStatus
-  /** Absent for activity older than the indexed window, whose USD value at the time is not known. */
   amountUsd?: number
-  /** The token amount with its symbol ("1,500 USDC"), shown in place of the USD value when there is none. */
   tokenAmountLabel?: string
   primaryLabel: string
   secondaryLabel: string
   txHash: string
-  /** Stable action-market identity used to deduplicate persisted/session copies. */
   marketId?: string
 }
 

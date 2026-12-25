@@ -2,16 +2,10 @@
 
 import { useSyncExternalStore } from "react"
 
-/**
- * The token (and amount) of a transaction this browser sent, by hash: what an in-flight Activity row shows until the
- * indexer names it ("Supply GHO", the GHO icon). services/convex keeps no amount or token for an intent (REQ-ARCH-140),
- * so the hint stays in this browser. The success receipt writes it.
- */
+/** The token (and amount) of a transaction this browser sent, by hash: what an in-flight Activity row shows until the indexer names it ("Supply GHO", the GHO icon). services/convex keeps no amount or token for an intent (REQ-ARCH-140), so the hint stays in this browser. */
 export type IntentTokenHint = {
   symbol: string
-  /** The second token of a pair (an LP pool, a Loop). */
   pairSymbol?: string
-  /** The amount as the receipt shows it ("100 GHO"). */
   amountLabel?: string
 }
 
@@ -40,7 +34,6 @@ function notify() {
   for (const listener of listeners) listener()
 }
 
-/** Remembers the token of a sent transaction. Best effort: storage may be full or blocked. */
 export function rememberIntentToken(txHash: string, hint: IntentTokenHint): void {
   if (typeof window === "undefined" || !txHash || !hint.symbol) return
   const hash = txHash.toLowerCase()

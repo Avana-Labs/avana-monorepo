@@ -22,12 +22,9 @@ import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { isNetworkModeDeployed } from "@/app/lib/network-mode/modes"
 import { CONVEX_CLIENT_OPTIONS } from "@/app/lib/convex/client-options"
 
-// Dev open-gate / Playwright: a Convex client is always mounted so queries resolve to "loading"
-// instead of throwing when no deployment URL is configured (CI, Lighthouse).
 const OFFLINE_CONVEX_URL = "http://127.0.0.1:0"
 let offlineOpenGateClient: ConvexReactClient | null = null
 
-/** The page mode's client (read per mount: a network switch mounts this tree again for its mode). */
 function openGateConvexClient(): ConvexReactClient {
   const client = getSiweConvexClient()
   if (client) return client
@@ -47,7 +44,6 @@ function OpenGateConvexProvider({ children }: { children: ReactNode }) {
 
 function SessionTree({ walletId, live, children }: { walletId: string; live: boolean; children: ReactNode }) {
   const pathname = usePathname()
-  // While the account panel is open it reads Portfolio's sessions on any page (AN-11).
   const scope = withAccountPanelScope(resolveProductRuntimeScope(pathname), useAccountPanelOpen())
   return (
     <AvanaSessionsProvider walletId={walletId}>
@@ -72,7 +68,6 @@ function SessionTree({ walletId, live, children }: { walletId: string; live: boo
 export function ChainSessionProviders({ walletId, children }: { walletId?: string; children: ReactNode }) {
   const { authedWallet, isSignedIn } = useSiweAuth()
   const mode = useNetworkMode()
-  // A chain mode this build has no deployment for: sessions stay empty (read-only).
   const live = hasConvexClient && (!mode || isNetworkModeDeployed(mode))
   if (isPlaywrightTestMode() || shouldUseOpenGateSession()) {
     return (

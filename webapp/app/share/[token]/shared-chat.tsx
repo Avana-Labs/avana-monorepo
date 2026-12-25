@@ -7,7 +7,6 @@ import { AskAIQuoteBlock, splitAskAIQuotes } from "@/app/ask/components/ask-ai-q
 import { formatDate } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 
-/** What the backend gives of a shared chat's message (askAIChats.shared). */
 export type SharedChatMessage =
   | { role: "user"; text: string; files: number }
   | { role: "assistant"; text: string; cards: number; charts: unknown[] }
@@ -16,7 +15,6 @@ function Left({ children }: { children: string }) {
   return <p className="text-[13px] leading-5 text-muted-foreground">{children}</p>
 }
 
-/** A chat its owner shared by link: the words and the price charts, to read only. Nothing here acts or asks. */
 export function SharedChat({ title, sharedAt, messages }: { title: string; sharedAt: number; messages: SharedChatMessage[] }) {
   const { t } = useTranslation()
   return (

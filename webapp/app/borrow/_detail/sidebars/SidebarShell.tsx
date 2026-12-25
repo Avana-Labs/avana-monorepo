@@ -19,22 +19,10 @@ import { AvanaIdentityContext, LoopSessionContext } from "@/app/lib/avana-sessio
 import { LOOP_ACTION_MIN_LEVERAGE, LOOP_ACTION_SLIDER_STEP, LOOP_DEFAULT_LEVERAGE, loopRulerMax } from "@/app/lib/loop-system/leverage-limits"
 import { transactAccessCtaLabel, useTransactAccess } from "@/app/lib/transact-access"
 
-/**
- * The detail sidebars' frame (their tab rows and the panel under them) and the loading shell's copy of each sidebar.
- * The sidebars (Lend, Loop, Borrow pool, Borrow asset) and the pages' loading shell (app/components/loading-states.tsx)
- * draw the same frame and tabs, so the shell's tabs and panel sit where the page's do. Kept apart from the sidebars'
- * own modules, which bring the actions in, so the loading shell stays small.
- */
-
 export function noop() {}
 
-/** The sidebar column's stack. */
 export const SIDEBAR_CLASS = "flex w-full flex-col gap-12"
 
-/**
- * Where the tab row starts: on the title's divider line, every detail page alike (the sidebar card
- * starts where the identity row's line is, as tokens.xyz's). Lend keeps its own name for the same top.
- */
 export const LEND_RAIL_TOP = "mt-0"
 export const RAIL_TOP = "mt-0"
 
@@ -53,17 +41,12 @@ export const LOOP_TAB_ITEMS = [
   { id: "swap", label: "Swap" },
 ] as const
 
-// Every action panel has a Swap tab (empty-states spec, decision 9): the detail pages' Swap form, buying this asset.
 export const ASSET_TAB_ITEMS = [
   { id: "borrow", label: "Borrow" },
   { id: "repay", label: "Repay" },
   { id: "swap", label: "Swap" },
 ] as const
 
-/**
- * The pool's tab row: four one-word tabs, always the same (at most four tabs, one word each; no
- * Swap tab on a pool). With nothing pledged, Remove, Increase and Collect still show their card: its button pledges.
- */
 export const POOL_TAB_ITEMS = [
   { id: "pledge", label: "Pledge" },
   { id: "remove", label: "Remove" },
@@ -71,19 +54,11 @@ export const POOL_TAB_ITEMS = [
   { id: "claim", label: "Collect" },
 ] as const
 
-/**
- * The pool's tabs for the page's mode. Sandbox pledges have no Uniswap NFT to add to, so Sandbox has no Increase tab
- *. The loading shell and the loaded sidebar both call this, so the row never jumps from four tabs to three.
- */
+/** The pool's tabs for the page's mode. The loading shell and the loaded sidebar both call this, so the row never jumps from four tabs to three. */
 export function poolTabItems(sandbox: boolean) {
   return sandbox ? POOL_TAB_ITEMS.filter((item) => item.id !== "increase") : POOL_TAB_ITEMS
 }
 
-/**
- * The detail page's selected sidebar tab, shared by every copy of its sidebar: a guest's sidebar draws a copy
- * without a session first and the session's copy then takes its place (DetailSidebarSession), so a tab picked before
- * the swap stays picked. Kept per page while a sidebar shows it; a new visit opens on the default tab.
- */
 const railTabs = new Map<string, { tab: string | null; users: number }>()
 const railListeners = new Set<() => void>()
 let railVersion = 0
@@ -132,7 +107,6 @@ export function useDetailRailTab<T extends string>(defaultTab: T, ids: readonly 
   return [tab, setTab]
 }
 
-/** A sidebar's tab row and the panel under it. */
 export function DetailRailFrame<T extends string>({
   items,
   tab,
@@ -158,7 +132,6 @@ export function DetailRailFrame<T extends string>({
   )
 }
 
-/** The last part of a detail page's path, decoded ("uni-v3-stable:crvusd"). */
 function lastPathPart(path: string): string {
   const part = path.split("/").filter(Boolean).at(-1) ?? ""
   try {
@@ -168,18 +141,8 @@ function lastPathPart(path: string): string {
   }
 }
 
-/** A pill with no token in it, the height of the loaded pill, for a shell that does not know the token yet. */
 const EMPTY_PILL = " "
 
-/**
- * The action panel before any input, as the sidebar shows it: the sidebar card, the embedded action shell's two
- * wrappers at the sidebar's density (ActionPageShell: mode "embedded", density "sidebar", no title or close), then
- * the cards and the main button. The wrappers are copied rather than rendered, to keep the action shell's flow header
- * out of the loading shell; the parity test compares them with ActionPageShell.
- *
- * While the shell shows, the code of a guest's sidebar session starts loading (DetailSidebarSession), so the page that
- * replaces the shell finds it there.
- */
 export function SidebarShellPanel({ children, button }: { children: ReactNode; button?: string }) {
   useEffect(() => {
     preloadProductSessionRuntime()
@@ -203,17 +166,12 @@ export function SidebarShellPanel({ children, button }: { children: ReactNode; b
   )
 }
 
-/**
- * One amount card of the panel as the form draws it before its data: its label, the amount at "0", "$0.00" and
- * the token pill. No bars.
- */
 export function SidebarShellAmountCard({
   label,
   symbols = [],
   variant = "raised",
 }: {
   label: string
-  /** The token(s) the pill shows: one asset, or a pair's two tokens (the pill is then the two icons, as on the page). */
   symbols?: readonly string[]
   variant?: "raised" | "inset"
 }) {
@@ -235,12 +193,6 @@ export function SidebarShellAmountCard({
   )
 }
 
-/**
- * The main button as the panel draws it while its data loads (WaitingButton in action-session-loading.tsx): the
- * words the form opens on ("Enter amount", or `button`) on the grey disabled button, or, for a viewer who can't transact
- * yet, the brand access button ("Enter the testnet", as ActionAccessPanel). The shell drew an empty brand bar that then turned grey or gained its
- * text; it is now the panel's own first frame. Nothing in the shell can be clicked (aria-disabled, no pointer events).
- */
 function SidebarShellButton({ button }: { button?: string }) {
   const accessLabel = transactAccessCtaLabel(useTransactAccess())
   return (
@@ -258,7 +210,6 @@ function SidebarShellButton({ button }: { button?: string }) {
   )
 }
 
-/** The Lend sidebar in the loading shell: Deposit selected, its card with bars. `symbol` is the asset, when known. */
 export function LendSidebarShell({ symbol }: { symbol?: string }) {
   return (
     <div className={SIDEBAR_CLASS}>
@@ -277,10 +228,6 @@ export function LendSidebarShell({ symbol }: { symbol?: string }) {
   )
 }
 
-/**
- * What a Loop sidebar drew before any input, per detail page, for this tab: its card's label and, for an open loop, its
- * leverage ruler. The page's shell draws the same rows on the next visit, so the form does not grow under it.
- */
 export type LoopShellShape = {
   adding: boolean
   ruler: { min: number; max: number; step: number } | null
@@ -299,7 +246,6 @@ function readLoopShapes(): Record<string, LoopShellShape> {
   return loopShapes
 }
 
-/** Kept by the Loop sidebar (loop-action-page-client) under its detail page's path. */
 export function rememberLoopShellShape(path: string, shape: LoopShellShape) {
   if (typeof window === "undefined" || !path) return
   const shapes = readLoopShapes()
@@ -314,11 +260,6 @@ export function rememberLoopShellShape(path: string, shape: LoopShellShape) {
 
 const noSubscribe = () => () => {}
 
-/**
- * The pool a Borrow asset sidebar's form opened on for a wallet (the pool it has pledged), per detail page, in this tab:
- * its name and two tokens. Until the wallet is read on the next visit, the waiting card names that pool instead of
- * "Select Pool", and the form only fills in its figure (no pool step, no pool jumping).
- */
 export type AssetShellPool = { wallet: string; name: string; symbols: readonly [string, string] }
 
 const ASSET_POOLS_KEY = "avana.borrow.sidebar-pool.v1"
@@ -334,7 +275,6 @@ function readAssetPools(): Record<string, AssetShellPool> {
   return assetPools
 }
 
-/** Kept by the sidebar's Borrow form (borrow-action-page-client) once the wallet is read: the pool it opened on, or null. */
 export function rememberAssetShellPool(path: string, pool: AssetShellPool | null) {
   if (typeof window === "undefined" || !path) return
   const pools = readAssetPools()
@@ -350,7 +290,6 @@ export function rememberAssetShellPool(path: string, pool: AssetShellPool | null
   }
 }
 
-/** The pool this page's sidebar opened on last in this tab; null for another wallet (when `wallet` is known). */
 export function useAssetShellPool(path: string, wallet?: string): AssetShellPool | null {
   const remembered = useSyncExternalStore(
     noSubscribe,
@@ -360,10 +299,6 @@ export function useAssetShellPool(path: string, wallet?: string): AssetShellPool
   return remembered && (!wallet || remembered.wallet.toLowerCase() === wallet.toLowerCase()) ? remembered : null
 }
 
-/**
- * The shape the Loop sidebar will draw: from the wallet's loops when the session has read them (a loop in this pool
- * shows the ruler, as the sidebar does), else what this page's sidebar drew last in this tab.
- */
 function useLoopShellShape(path: string): LoopShellShape | null {
   const remembered = useSyncExternalStore(
     noSubscribe,
@@ -382,17 +317,10 @@ function useLoopShellShape(path: string): LoopShellShape | null {
   }
 }
 
-/**
- * The Loop sidebar in the loading shell: Loop selected, its two cards (the pledged pair and its debt) and the leverage
- * ruler, which the form always shows: at this page's own range when it is known, else at rest without figures,
- * as the waiting form draws it (LoopLoadingPanel). A Sandbox loop opens on a typed amount, a real one on its leverage.
- * `pair` and `debt` are the market's tokens, when known.
- */
 export function LoopSidebarShell({ pair: givenPair = [], debt: givenDebt }: { pair?: readonly string[]; debt?: string }) {
   const path = usePathname() ?? ""
   const shape = useLoopShellShape(path)
   const sandbox = useIsSandbox()
-  // A reload has no row that named the tokens: the page's address does ("eth-gho--gho" is ETH / GHO, borrowing GHO).
   const fromPath = loopTokensOfId(lastPathPart(path))
   const pair = givenPair.length > 0 ? givenPair : (fromPath.pair ?? [])
   const debt = givenDebt ?? fromPath.debt
@@ -436,7 +364,6 @@ export function LoopSidebarShell({ pair: givenPair = [], debt: givenDebt }: { pa
   )
 }
 
-/** The Borrow pool sidebar in the loading shell: Pledge selected, its card with bars. `pair` is the pool's tokens. */
 export function PoolSidebarShell({ pair = [] }: { pair?: readonly string[] }) {
   const sandbox = useIsSandbox()
   return (
@@ -456,12 +383,9 @@ export function PoolSidebarShell({ pair = [] }: { pair?: readonly string[] }) {
   )
 }
 
-/** The Borrow asset sidebar in the loading shell: Borrow selected, its card with bars. `symbol` is the asset. */
 export function AssetSidebarShell({ symbol: givenSymbol }: { symbol?: string }) {
   const path = usePathname() ?? ""
-  // A reload has no row that named the asset: the page's address does ("uni-v3-stable:crvusd" is crvUSD).
   const symbol = givenSymbol ?? knownTokenSymbol(lastPathPart(path).split(":").at(-1) ?? "")
-  // The pool the wallet's form opened on last in this tab; a guest has none.
   const guest = useTransactAccess() === "guest"
   const remembered = useAssetShellPool(path, useContext(AvanaIdentityContext)?.walletId || undefined)
   const pool = guest ? null : remembered

@@ -28,20 +28,12 @@ export function HomeActionContextBar({
   workspace?: boolean
   label?: string
   switchable?: boolean
-  /** False on Pledge, whose amount card states the LP it moves. */
   showValue?: boolean
-  /** The form is still reading its markets: a missing pool is not known yet, not "none picked". */
   waiting?: boolean
 }) {
   const { t } = useTranslation()
-  // Render one card in every state so the collateral input looks identical whether
-  // or not the wallet already holds collateral in the selected market. When no pool
-  // is selected yet, show a clear placeholder + $0 instead of a different card.
   const [collateralSymbol, borrowSymbol] = pool ? pool.visuals.map((visual) => visual.symbol) : []
-  // A card with no figure (Pledge, whose amount card states the LP) shows no "0" placeholder either, only "Select pool".
-  // The pair as the picker names it ("weETH / WETH" in the picker read "weETH / ETH" here once picked).
   const valueLabel = pool ? lpPickerLabel({ name: pool.name, venue: pool.venue }).pair : showValue ? "0" : ""
-  // A pool with nothing pledged shows no figure: not "$0.00", and no "Nothing pledged yet" line.
   const approxUsdLabel =
     (!showValue && !pool) || (pool && !(pool.collateralUsd > 0)) ? "" : formatActionApproxUsd(pool?.collateralUsd ?? 0)
 
@@ -84,13 +76,9 @@ export function HomeActionContextBar({
     )
   }
 
-  // No pool known yet while the form still reads its markets: the waiting card's empty boxes, never "0" with a bare
-  // "LP" badge that then turns into the pool's name.
+  // No pool known yet while the form still reads its markets: the waiting card's empty boxes, never "0" with a bare "LP" badge that then turns into the pool's name.
   if (!pool && waiting) return <WaitingCollateralCard />
 
-  // No wrapper margin: the card stack (ActionPageShell) already spaces this card
-  // from the next with gap-2. A stray mb-3 here made the collateral→amount gap
-  // bigger than every other card gap.
   return (
     <ActionContextSelectorCard
       label={t(label)}

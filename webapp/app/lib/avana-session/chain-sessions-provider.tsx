@@ -16,11 +16,7 @@ import {
 } from "./avana-sessions-context"
 import type { AvanaIdentity, AvanaSessions } from "./avana-sessions-provider"
 
-/**
- * Mounts the per-wallet Borrow, Lend, Swap and Loop state. Markets are filled from services/convex by
- * `ConvexMarketSnapshotHydrators`; wallet positions and balances stay empty until the chain reads
- * are wired.
- */
+/** Mounts the per-wallet Borrow, Lend, Swap and Loop state. Markets are filled from services/convex by `ConvexMarketSnapshotHydrators`; wallet positions and balances stay empty until the chain reads are wired. */
 export function AvanaSessionsProvider({ walletId, children }: { walletId?: string; children: ReactNode }) {
   const avana = useAvanaSession(walletId)
   const borrow = useBorrowSession({ walletId: avana.walletId })

@@ -24,7 +24,6 @@ type DashboardTabMetrics = {
   performance: DashboardPerformanceMetrics
 }
 
-/** Canonical wallet-level Borrow Balance snapshot. */
 export type BorrowBalanceMetrics = {
   netValueUsd: number
   collateralValueUsd: number
@@ -35,12 +34,7 @@ export type BorrowBalanceMetrics = {
   netApyPct: number
   interestOwedUsd: number
   interestKnown?: boolean
-  /**
-   * Debt interest accruing per year (Σ debt × borrow APY) plus the snapshot moment
-   * `interestOwedUsd` is accrued to — together they drive the live Interest Owed counter, which
-   * ticks up from the current amount. Optional: the snapshot/loading fallback omits them and the
-   * figure stays static.
-   */
+  /** Debt interest accruing per year (Σ debt × borrow APY) plus the snapshot moment `interestOwedUsd` is accrued to — together they drive the live Interest Owed counter, which ticks up from the current amount. */
   interestOwedPerYearUsd?: number
   accrualSinceMs?: number
 }
@@ -56,10 +50,7 @@ function wadToNumber(value: bigint) {
   return Number(value) / Number(WAD)
 }
 
-/**
- * Snapshot-path Net APY: (Σ collateral×pairApr − Σ debt×borrowApr) / equity.
- * Never arithmetic-averages position APYs — that misstates multi-position wallets.
- */
+/** Snapshot-path Net APY: (Σ collateral×pairApr − Σ debt×borrowApr) / equity. Never arithmetic-averages position APYs — that misstates multi-position wallets. */
 export function estimateBorrowNetApyPctFromRows(
   totalCollateralUsd: number,
   totalBorrowedUsd: number,
@@ -105,12 +96,7 @@ export function buildBorrowDashboardMetricsFromSnapshot(
   }
 }
 
-/**
- * Single aggregation pass over the credit engine for the wallet's Borrow Balance.
- * Available to Borrow uses collateral-factor credit limit − debt (protocol capacity),
- * never a liquidation-threshold heuristic. Health Factor is wallet-wide
- * liquidationValue / totalBorrowed (null when debt-free).
- */
+/** Single aggregation pass over the credit engine for the wallet's Borrow Balance. Available to Borrow uses collateral-factor credit limit − debt (protocol capacity), never a liquidation-threshold heuristic. */
 export function buildBorrowBalanceMetrics(
   state: BorrowSystemState,
   walletId: string,
@@ -124,11 +110,7 @@ export function buildBorrowBalanceMetrics(
       ? ((metrics.annualYieldEarnedUsd6 - metrics.annualBorrowCostUsd6) * WAD) / netPositionValueUsd6
       : 0n
 
-  // Interest Owed as a per-position display, accrued from each debt's own `openedAt`, NOT the
-  // engine index. The index only advances while the app
-  // computes on read and shares one account clock, so any action reset every loan's interest to ~0.
-  // Debt × its borrow rate × (now − openedAt). The engine's index-based debt VALUE (health factor,
-  // borrow power) is deliberately left untouched — this is the display/ticker figure only.
+  // Interest Owed as a per-position display, accrued from each debt's own `openedAt`, NOT the engine index.
   const debtPositions = accrued.accounts[walletId]?.debtPositions ?? []
   let interestOwedUsd = 0
   let interestOwedPerYearUsd = 0
@@ -146,8 +128,7 @@ export function buildBorrowBalanceMetrics(
   }
 
   return {
-    // Borrow Balance is protocol-position equity. The account's liquid wallet balance
-    // is shown separately on the dashboard and must not be counted again here.
+    // Borrow Balance is protocol-position equity. The account's liquid wallet balance is shown separately on the dashboard and must not be counted again here.
     netValueUsd: usd6ToNumber(netPositionValueUsd6),
     collateralValueUsd: usd6ToNumber(metrics.poolCollateralValueUsd6),
     totalBorrowedUsd: usd6ToNumber(metrics.totalBorrowedUsd6),
@@ -181,7 +162,6 @@ export function buildLendDashboardMetrics(data: PortfolioLendTabData) {
   }
 }
 
-/** Canonical wallet-level Lend Balance snapshot (8 growth-focused metrics). */
 export type LendBalanceMetrics = {
   totalSuppliedUsd: number
   netApyPct: number
@@ -193,10 +173,7 @@ export type LendBalanceMetrics = {
   projectedEarnings30dUsd: number
   projectedEarnings90dUsd: number
   projectedEarnings6mUsd: number
-  /**
-   * When supply started (earliest supply tx), for the real-time Interest Earned / Yield
-   * Generated counters to accrue from. `null` when there is no supply history to anchor on.
-   */
+  /** When supply started (earliest supply tx), for the real-time Interest Earned / Yield Generated counters to accrue from. */
   accrualSinceMs: number | null
 }
 
@@ -208,19 +185,12 @@ const LEND_PROJECTION_HORIZONS_DAYS = {
   m6: 182.5,
 } as const
 
-/**
- * Simple forward earnings for one position — matches lend-engine / Ask AI accrual
- * (linear in time), not compound (1+apy)^(t/365).
- */
+/** Simple forward earnings for one position — matches lend-engine / Ask AI accrual (linear in time), not compound (1+apy)^(t/365). */
 export function projectLendSimpleEarningsUsd(suppliedUsd: number, apyPct: number, days: number): number {
   if (!(suppliedUsd > 0) || !Number.isFinite(apyPct) || !(days > 0)) return 0
   return suppliedUsd * (apyPct / 100) * (days / 365)
 }
 
-/**
- * Portfolio projected earnings: Σ per-position simple projections.
- * Equivalent to TotalSupplied × NetAPY × (days/365) when Net APY is supplied-weighted.
- */
 export function projectLendPortfolioEarningsUsd(
   investments: ReadonlyArray<{ suppliedUsd: number; apyPct: number }>,
   days: number,
@@ -228,11 +198,7 @@ export function projectLendPortfolioEarningsUsd(
   return investments.reduce((sum, item) => sum + projectLendSimpleEarningsUsd(item.suppliedUsd, item.apyPct, days), 0)
 }
 
-/**
- * Yield Generated = Interest Earned / Principal Supplied.
- * Principal prefers engine principalUsd (deposits − withdrawn principal), not current
- * Total Supplied (which already includes accrued interest).
- */
+/** Yield Generated = Interest Earned / Principal Supplied. Principal prefers engine principalUsd (deposits − withdrawn principal), not current Total Supplied (which already includes accrued interest). */
 export function lendYieldGeneratedPct(
   interestEarnedUsd: number,
   investments: ReadonlyArray<{ suppliedUsd: number; principalUsd?: number; interestUsd?: number; earnedUsd?: number }>,
@@ -248,10 +214,6 @@ export function lendYieldGeneratedPct(
   return (interestEarnedUsd / principalUsd) * 100
 }
 
-/**
- * Single aggregation pass for the Lend Balance dashboard.
- * Rewards remain available via buildLendDashboardMetrics for Claim UI — not on these cards.
- */
 export function buildLendBalanceMetrics(data: PortfolioLendTabData): LendBalanceMetrics {
   const investments = data.investments ?? []
   const totalSuppliedUsd = investments.reduce((sum, item) => sum + item.suppliedUsd, 0)
@@ -262,8 +224,7 @@ export function buildLendBalanceMetrics(data: PortfolioLendTabData): LendBalance
   )
   const yieldGeneratedPct = lendYieldGeneratedPct(interestEarnedUsd, investments)
 
-  // Anchor the live counters at the earliest supply so interest accrues from when funds were
-  // actually supplied (not from page load, which would start every counter at $0).
+  // Anchor the live counters at the earliest supply so interest accrues from when funds were actually supplied (not from page load, which would start every counter at $0).
   const supplyStartMs = (data.history ?? [])
     .filter((row) => row.kind === "supply")
     .map((row) => Date.parse(row.at))
@@ -284,10 +245,6 @@ export function buildLendBalanceMetrics(data: PortfolioLendTabData): LendBalance
   }
 }
 
-/**
- * Deposits at today's token price, the one value every surface shows for them. The session's own `suppliedUsd` keeps
- * the price of its last read, which left net value $2,280 under the Supplied figure beside it.
- */
 export function repriceLendInvestments<T extends PortfolioLendTabData>(
   data: T,
   priceFor: (symbol: string) => number | undefined,
@@ -301,7 +258,6 @@ export function repriceLendInvestments<T extends PortfolioLendTabData>(
   }
 }
 
-/** One active loop, as the Loop Balance and the My Loops table read it. */
 export type LoopBalanceRow = {
   /** Groups NFTs of one account: they all report the account's debt and health factor. */
   accountKey: string
@@ -311,17 +267,13 @@ export type LoopBalanceRow = {
   healthFactor: number | null
   /** Net APY at the loop's own leverage (percent). */
   netApyPct: number
-  /** When the loop was opened (ms); absent where the chain read does not record it. */
   openedAtMs?: number
 }
 
-/** Wallet-level Loop Balance across every active loop (8 product metrics). */
 export type LoopBalanceMetrics = {
   netValueUsd: number
-  /** Gross exposure: Σ collateral of the loops. */
   positionValueUsd: number
   totalBorrowedUsd: number
-  /** Position value ÷ net value; 1 when only equity, 0 without loops. */
   leverageX: number
   /** Equity-weighted net APY (percent); 0 without equity. */
   netApyPct: number
@@ -331,10 +283,7 @@ export type LoopBalanceMetrics = {
   lowestHealthFactor: number | null
   /** Σ liquidation value − Σ debt, never below 0. */
   liquidationBufferUsd: number
-  /**
-   * Net carry earned so far (Σ equity × net APY × time since opened), its yearly rate and the moment it is accrued
-   * to, for the live Interest Earned counter. Null when a loop's opening time is unknown.
-   */
+  /** Net carry earned so far (Σ equity × net APY × time since opened), its yearly rate and the moment it is accrued to, for the live Interest Earned counter. */
   interestEarnedUsd: number | null
   interestPerYearUsd: number
   accrualSinceMs: number
@@ -352,12 +301,7 @@ function accountTotals(rows: readonly LoopBalanceRow[]) {
   return [...accounts.values()]
 }
 
-/**
- * Single aggregation pass for the Loop Balance.
- * Position Value = gross loop collateral; Leverage = Position Value / Net Value (1× when equity ≤ 0).
- * Health Factor = combined liquidation value / debt (each account's health factor × its debt), not the min or
- * average of the position health factors; the lowest one is reported apart for Lowest Position Health.
- */
+/** Health Factor = combined liquidation value / debt (each account's health factor × its debt), not the min or average of the position health factors; the lowest one is reported apart for Lowest Position Health. */
 export function buildLoopBalanceMetrics(rows: readonly LoopBalanceRow[], now: number = Date.now()): LoopBalanceMetrics {
   const positionValueUsd = rows.reduce((sum, row) => sum + row.collateralValueUsd, 0)
   const accounts = accountTotals(rows)
@@ -399,16 +343,12 @@ export function buildLoopBalanceMetrics(rows: readonly LoopBalanceRow[], now: nu
   }
 }
 
-/** One loop's Net APY plus the terms that drive its live carry counter (null when its opening time is unknown). */
 export type LoopPositionLiveApy = {
   netApyPct: number
   carry: { ratePerYearUsd: number; baseUsd: number; accrualSinceMs: number } | null
 }
 
-/**
- * Per-loop Net APY and live carry, from the same rows as the Loop Balance so a row of My Loops never disagrees with
- * the headline. `baseUsd` is the carry accrued to `accrualSinceMs` (now); the row's counter ticks up from there.
- */
+/** Per-loop Net APY and live carry, from the same rows as the Loop Balance so a row of My Loops never disagrees with the headline. */
 export function buildLoopPositionLiveApy(
   row: Pick<LoopBalanceRow, "collateralValueUsd" | "debtValueUsd" | "netApyPct" | "openedAtMs">,
   now: number = Date.now(),

@@ -10,7 +10,6 @@ const WARMUP_TIMEOUT_MS = 4_000
 /** Kept for the tab's life: an icon nothing holds may be dropped from memory and decoded again. */
 const held: HTMLImageElement[] = []
 
-/** Loads and decodes every icon the app can draw, once per tab, so no later page, picker or dialog waits for one. */
 export function warmIcons() {
   if (held.length > 0) return
   if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return

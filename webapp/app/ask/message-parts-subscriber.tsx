@@ -6,10 +6,7 @@ import { api } from "@/convex/_generated/api"
 
 export type AskAIMessagePartsRow = { messageId: string; parts: unknown }
 
-// Rich assistant parts (result cards, sources, retrieval chunks) are enhancement
-// data layered onto the streamed answer. A fetch failure should degrade to "no
-// cards", never blank the whole chat — so the live subscription runs behind an
-// error boundary that reports empty on error and recovers on the next success.
+// A fetch failure should degrade to "no cards", never blank the whole chat — so the live subscription runs behind an error boundary that reports empty on error and recovers on the next success.
 class MessagePartsBoundary extends React.Component<{ children: React.ReactNode }, { errored: boolean }> {
   state = { errored: false }
   static getDerivedStateFromError() {
@@ -28,7 +25,6 @@ function MessagePartsQuery({ threadId, onData }: { threadId: string; onData: (ro
   return null
 }
 
-/** The images each question carried (askAI.messageImages); `url` is null once the file is pruned. */
 export type AskAIMessageImagesRow = {
   promptMessageId: string
   images: Array<{ storageId: string; url: string | null; contentType: string }>
@@ -42,7 +38,6 @@ function MessageImagesQuery({ threadId, onData }: { threadId: string; onData: (r
   return null
 }
 
-/** Renders nothing; pushes the thread's question images to `onData`, fail-soft like the rich parts. */
 export function AskAIMessageImagesSubscriber({
   threadId,
   onData,
@@ -58,7 +53,6 @@ export function AskAIMessageImagesSubscriber({
   )
 }
 
-/** Renders nothing; pushes the thread's rich parts to `onData`, fail-soft. */
 export function AskAIMessagePartsSubscriber({
   threadId,
   onData,
@@ -67,7 +61,6 @@ export function AskAIMessagePartsSubscriber({
   onData: (rows: AskAIMessagePartsRow[]) => void
 }) {
   if (!threadId) return null
-  // key resets the boundary + query when the thread changes.
   return (
     <MessagePartsBoundary key={threadId}>
       <MessagePartsQuery threadId={threadId} onData={onData} />

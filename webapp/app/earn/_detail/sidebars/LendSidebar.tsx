@@ -35,7 +35,6 @@ export function LendSidebar({ detail, className }: Props) {
   )
 }
 
-/** The rail draws the frame the page's loading shell copies (DetailRailFrame), so the shell's tabs sit where these do. */
 function LendActionRail({ detail, className }: Props) {
   const marketId = detail.row.marketId
   const closeHref = `/earn/assets/${marketId}`

@@ -43,7 +43,6 @@ export function useLendSession({
   const [transactionReceipts] = useState<LendTransactionResult[]>([])
   const [isPending, setIsPending] = useState(false)
   const [loadedPositions, setLoadedPositions] = useState<{ wallet: string; unread: readonly string[] } | null>(null)
-  // The latest state, for the adapters' builders without re-creating them on every change.
   const stateRef = useRef(state)
   stateRef.current = state
 
@@ -76,7 +75,6 @@ export function useLendSession({
   const hydrateMarketData = useCallback((snapshots: readonly LendConvexSnapshot[]) => {
     setState((prev) => mergeConvexLendSnapshots(prev, snapshots))
   }, [])
-  /** The wallet's supplies and token balances, read from the chain (`chain-lend-positions.ts`); `unread` names the markets the read could not show. */
   const hydratePositions = useCallback(
     (read: ChainLendRead, unread: readonly string[] = []) => {
       setState((prev) => mergeChainLendPositions(prev, walletId, read))

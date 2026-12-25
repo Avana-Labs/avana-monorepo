@@ -50,7 +50,6 @@ export function buildFeedFromRangeSeries(
   }
 }
 
-/** The address in an explorer link: an EVM `0x` address, or the base58 account in a Solscan `/account/` link. */
 export function addressFromExplorerUrl(url?: string | null): string | null {
   return url?.match(/0x[a-fA-F0-9]{40}/)?.[0] ?? solscanAccountAddress(url)
 }
@@ -66,7 +65,6 @@ export function isPlaceholderHeroContractAddress(address?: string | null): boole
   return body.toLowerCase() === chunk.repeat(5)
 }
 
-/** A hero link is shown only when it is an https URL that does not wrap a synthetic placeholder address. */
 export function isSafeHeroLink(url?: string | null): url is string {
   if (!isSafeExternalUrl(url)) return false
   return !isPlaceholderHeroContractAddress(addressFromExplorerUrl(url))

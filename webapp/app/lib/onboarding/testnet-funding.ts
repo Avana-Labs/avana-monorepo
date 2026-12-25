@@ -2,19 +2,7 @@ import { useSyncExternalStore } from "react"
 import { refreshBorrowAccountsAfterFunding } from "@/app/lib/borrow-system/chain-refs"
 import { isGrantLine, plainGrantReason } from "./grant-lines"
 
-/**
- * Test funds for a wallet entering the testnet ("Enter the testnet", one click). The grant runs in the background
- * while the app opens, so its state lives here, outside the onboarding page that starts it; the site chrome shows it
- * (`TestnetFundingToast`).
- *
- * One call per network the testnet runs on (`TESTNET_GRANT_CHAINS`): `POST /api/faucet/grant { chain }`, which the
- * webapp forwards to the faucet's `POST /v1/grant` for the session's wallet. The faucet grants each network once and is
- * safe to repeat: 201 when the call granted it, 200 when it was granted already, 500 when it failed (the next call
- * retries it), 404 from the webapp when this deployment has no faucet.
- *
- * A grant that stops short is asked again by itself (`RETRY_WAITS_MS`), so nobody is shown a list of what is missing.
- * One that is running or failed is remembered in this browser (localStorage), and a reload goes on with it.
- */
+/** The grant runs in the background while the app opens, so its state lives here, outside the onboarding page that starts it; the site chrome shows it (`TestnetFundingToast`). */
 
 export type TestnetFunding =
   | { status: "idle" }
@@ -22,18 +10,11 @@ export type TestnetFunding =
   | { status: "funding"; wallet: string; partial?: true }
   | { status: "funded"; wallet: string }
   | { status: "unavailable"; wallet: string }
-  /**
-   * `lines`: the grant's lines that did not arrive; Retry re-runs them alone. `partial`: the wallet has its gas and
-   * tokens all the same, so it can go on. `reason`: why nothing arrived, in plain words; `signIn`: signing in fixes it.
-   */
+  /** `lines`: the grant's lines that did not arrive; Retry re-runs them alone. */
   | { status: "failed"; wallet: string; lines?: readonly string[]; partial?: true; reason?: string; signIn?: true }
 
 export const TESTNET_FUNDING_STORAGE_KEY = "avana.testnet-funding"
 export const TESTNET_GRANT_URL = "/api/faucet/grant"
-/**
- * The faucet networks onboarding asks for: the testnet is Sandbox and Ethereum Sepolia. The faucet
- * may still serve Base Sepolia, whose grant the app no longer requests.
- */
 export const TESTNET_GRANT_CHAINS: readonly string[] = ["ethereum"]
 
 const IDLE: TestnetFunding = { status: "idle" }
@@ -79,7 +60,6 @@ export function useTestnetFunding(): TestnetFunding {
   return useSyncExternalStore(subscribe, testnetFundingState, () => IDLE)
 }
 
-/** Balances and positions read again once the grant landed, so the app shows the new funds without a reload. */
 function refreshAfterFunding(wallet: string) {
   refreshBorrowAccountsAfterFunding(wallet)
   void import("@/app/lib/lend-system/use-chain-lend-positions")
@@ -90,17 +70,11 @@ function refreshAfterFunding(wallet: string) {
     .catch(() => undefined)
 }
 
-/**
- * The grant's outcome for the networks this app runs on (`chains`, the faucet's names). The faucet answers for every
- * network it serves, 500 when one of them failed; a network the app no longer runs on (Base Sepolia, dropped on
- * 2 Dec 2026) failing must not call a funded wallet's grant failed (empty-states capture: "Test funds could not be
- * sent." on a funded wallet).
- */
+/** The grant's outcome for the networks this app runs on (`chains`, the faucet's names). */
 async function grantOutcome(response: Response, wallet: string, chains: readonly string[]): Promise<TestnetFunding> {
   if (response.status === 404) return { status: "unavailable", wallet }
   const body = (await response.json().catch(() => null)) as { failed?: unknown; steps?: unknown; failedStep?: unknown } | null
-  // A recorded grant whose LP or token line failed (a busy RPC) did not fund the wallet: Retry and "Get
-  // test funds" ask again, and the faucet re-runs those lines.
+  // A recorded grant whose LP or token line failed (a busy RPC) did not fund the wallet: Retry and "Get test funds" ask again, and the faucet re-runs those lines.
   if (response.ok) publishSteps(wallet, body?.steps)
   const missing = response.ok ? missingLines(body?.steps) : null
   if (missing) return { status: "failed", wallet, ...missing }
@@ -111,7 +85,6 @@ async function grantOutcome(response: Response, wallet: string, chains: readonly
   return response.ok ? { status: "funded", wallet } : { status: "failed", wallet, ...failureOf(response.status, body?.failedStep) }
 }
 
-/** Why a grant failed as a whole, in plain words (the page translates them). */
 const GRANT_NOT_SENT = "Test funds could not be sent."
 const CONNECTION_LOST = "The connection dropped before your test funds arrived."
 
@@ -125,7 +98,6 @@ function failureOf(status: number, failedStep: unknown): { reason: string; signI
   return { reason: GRANT_NOT_SENT }
 }
 
-/** The lines of a grant record that did not arrive, and whether the wallet can go on without them; null when none. */
 function missingLines(steps: unknown): { lines: string[]; partial?: true } | null {
   const lines = failedGrantLines(steps)
   if (lines.length === 0) return null
@@ -133,7 +105,6 @@ function missingLines(steps: unknown): { lines: string[]; partial?: true } | nul
   return { lines, ...(token && !lines.includes("gas") ? { partial: true as const } : {}) }
 }
 
-/** The lines of a grant record's steps that failed. */
 export function failedGrantLines(steps: unknown): string[] {
   if (!Array.isArray(steps)) return []
   return steps.flatMap((s) => {
@@ -143,12 +114,7 @@ export function failedGrantLines(steps: unknown): string[] {
   })
 }
 
-/**
- * The faucet's own record of the wallet's grant (`GET /api/faucet/grant?chain=`): funded when every network the app
- * runs on is recorded, null otherwise or when it can't be asked. A grant takes about two minutes on the local stack, so
- * a page load or a dropped connection can lose its answer while the faucet still finishes it (the window's capture,
- * "Test funds could not be sent." on a funded wallet).
- */
+/** The faucet's own record of the wallet's grant (`GET /api/faucet/grant?chain=`): funded when every network the app runs on is recorded, null otherwise or when it can't be asked. */
 async function recordedFunding(
   wallet: string,
   request: typeof fetch,
@@ -171,21 +137,13 @@ async function recordedFunding(
   }
 }
 
-/** How often a busy faucet (503: it grants one wallet at a time) is asked again by itself, and how far apart. */
 const BUSY_ASKS = 4
 const BUSY_WAIT_MS = 5_000
 
-/**
- * The waits before a grant that stopped short is asked again: at once, then further and further apart (missing LPs are retried in the background, never a page about them). About five minutes in all; the faucet
- * sends only what has not arrived, and takes five asks a minute from a wallet.
- */
+/** The waits before a grant that stopped short is asked again: at once, then further and further apart (missing LPs are retried in the background, never a page about them). */
 export const RETRY_WAITS_MS: readonly number[] = [0, 10_000, 20_000, 40_000, 60_000, 60_000, 60_000, 60_000]
 
-/**
- * Asks the faucet for the wallet's test funds on every network it serves, and asks again by itself while something did
- * not arrive: the promise settles once everything is in or the tries are used up. A second call for the same wallet
- * while one runs returns that one; a call after a failure asks again (the faucet retries only what failed).
- */
+/** A second call for the same wallet while one runs returns that one; a call after a failure asks again (the faucet retries only what failed). */
 export function fundTestnetWallet(
   wallet: string,
   request: typeof fetch = fetch,
@@ -212,14 +170,12 @@ export function fundTestnetWallet(
           }
         }),
       )
-      // Funded only when every network the app runs on is; no faucet at all reads unavailable.
       return (
         outcomes.find((outcome) => outcome.status === "failed") ??
         outcomes.find((outcome) => outcome.status === "unavailable") ??
         { status: "funded", wallet: key }
       )
     } catch {
-      // No answer (a reload or a dropped connection): the faucet may have finished the grant anyway.
       return (await recordedFunding(key, request, chains)) ?? { status: "failed", wallet: key, reason: CONNECTION_LOST }
     }
   }
@@ -228,16 +184,13 @@ export function fundTestnetWallet(
     for (const wait of RETRY_WAITS_MS) {
       // An expired sign-in needs the person; another wallet's grant took this one's place.
       if (next.status !== "failed" || next.signIn || inFlight !== entry) break
-      // The lines that did not arrive wait their turn again, and a wallet that can go in is told so.
       if (linesWallet === key) startLines(key)
       if (next.partial) setState({ status: "funding", wallet: key, partial: true })
       if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
       next = await ask()
     }
     if (inFlight === entry) inFlight = null
-    // Nothing more is on its way: a line still named as coming would spin for good.
     if (linesWallet === key) setLines(lines.filter((line) => line.phase === "confirmed" || line.phase === "failed"))
-    // A grant for another wallet may have started meanwhile; it owns the state now.
     if (state.status === "funding" && state.wallet === key) setState(next)
     if (next.status === "funded") refreshAfterFunding(key)
     return next
@@ -246,10 +199,6 @@ export function fundTestnetWallet(
   return entry.done
 }
 
-/**
- * A grant line as the onboarding card shows it: what is being sent, its transaction, since when, and the plain reason of
- * one that did not arrive. `queued`: named, not sent yet.
- */
 export type GrantLine = {
   line: string
   phase: "queued" | "sending" | "sent" | "confirmed" | "failed"
@@ -282,7 +231,6 @@ function publishLine(event: Omit<GrantLine, "startedAt">) {
   setLines(existing ? lines.map((entry) => (entry === existing ? next : entry)) : [...lines, next])
 }
 
-/** The lines of a grant the faucet recorded: a page that missed the live list (a reload) still names what arrived. */
 function publishSteps(wallet: string, steps: unknown) {
   if (!Array.isArray(steps)) return
   if (linesWallet !== wallet) {
@@ -300,7 +248,6 @@ function publishSteps(wallet: string, steps: unknown) {
   }
 }
 
-/** A grant starts: the lines the wallet has stay received, the others wait their turn again. */
 function startLines(wallet: string) {
   const kept = linesWallet === wallet ? lines : []
   linesWallet = wallet
@@ -311,7 +258,6 @@ export function grantLines(): readonly GrantLine[] {
   return lines
 }
 
-/** The grant's lines as the faucet names and sends them (B1b), live. Empty before a grant. */
 export function useGrantLines(): readonly GrantLine[] {
   return useSyncExternalStore(
     (listener) => {
@@ -326,10 +272,6 @@ export function useGrantLines(): readonly GrantLine[] {
 }
 const NO_LINES: readonly GrantLine[] = []
 
-/**
- * Reads a streamed grant answer: each `progress` line updates the card's list as it happens, and the `result` line is
- * the answer the plain request gets. A plain JSON answer (an error, an older server) passes through as it is.
- */
 async function followGrantStream(response: Response): Promise<Response> {
   if (!(response.headers.get("content-type") ?? "").includes("application/x-ndjson") || !response.body) return response
   const reader = response.body.getReader()
@@ -357,7 +299,6 @@ async function followGrantStream(response: Response): Promise<Response> {
     if (done) break
   }
   handle(buffer)
-  // The stream ended without its answer (a dropped connection): read the faucet's record instead.
   if (!result) throw new Error("the grant stream ended early")
   const { status, body } = result as { status: number; body: unknown }
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
@@ -373,10 +314,7 @@ export function dismissTestnetFunding() {
   setState(IDLE)
 }
 
-/**
- * On page load for a signed-in wallet: a grant this browser left running or failed is asked again (the faucet answers
- * 200 when it already landed, waits for one still running, and sends only what is missing).
- */
+/** On page load for a signed-in wallet: a grant this browser left running or failed is asked again (the faucet answers 200 when it already landed, waits for one still running, and sends only what is missing). */
 export function resumeTestnetFunding(
   wallet: string,
   request: typeof fetch = fetch,
@@ -394,7 +332,6 @@ export function resumeTestnetFunding(
   if (saved.status === "funding" || saved.status === "failed") void fundTestnetWallet(key, request, chains)
 }
 
-/** Test reset. */
 export function resetTestnetFundingForTests() {
   state = IDLE
   inFlight = null

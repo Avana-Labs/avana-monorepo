@@ -17,7 +17,6 @@ import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
 import { useSiweToken } from "@/app/lib/siwe/use-siwe-auth"
 
-/** The Sandbox wallet's own actions, Umbrella's among them (the read Portfolio's Activity makes, so one subscription). */
 const sandboxActivityRef = makeFunctionReference<"query">("sandbox/transactions:getActivity")
 
 export type UmbrellaActivityTarget = {
@@ -29,12 +28,7 @@ export type UmbrellaActivityTarget = {
 
 const NO_ROWS: DetailTransactionRow[] = []
 
-/**
- * The wallet's Umbrella stakes, cooldowns, unstakes and claims on one asset, as its Earn page's Activity History rows
- * (`mapUmbrellaActivityRows`). Needs a Convex client above it (the table's SiweConvexProvider); pass null to read
- * nothing. A read that fails (a wallet not signed in yet, a deployment without the query) reads as no rows: it never
- * takes the page down, which is why this reads with `useQueries` (errors returned, not thrown).
- */
+/** A read that fails (a wallet not signed in yet, a deployment without the query) reads as no rows: it never takes the page down, which is why this reads with `useQueries` (errors returned, not thrown). */
 export function useUmbrellaActivityRows(target: UmbrellaActivityTarget | null): DetailTransactionRow[] {
   const sandbox = useIsSandbox()
   const signedWallet = useSiweToken()?.wallet

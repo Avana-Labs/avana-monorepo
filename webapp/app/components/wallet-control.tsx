@@ -24,18 +24,11 @@ import {
 import { Button, buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
-/**
- * Once the wallet SDK is active, the real ConnectKit control is rendered by the SDK runtime
- * (a sibling of the app tree) into this slot via a portal — see `wallet-slots.ts`. Keeping
- * wagmi out of the app tree is what stops SDK mount from remounting the whole page.
- */
 function ConnectedWalletSlot({ size }: { size: WalletControlSize }) {
   const ref = useWalletSlotRef(size === "mobile" ? "wallet-control-mobile" : "wallet-control-desktop")
   const token = useSiweToken()
   const { cta } = walletButtonClasses(size)
-  // Until the SDK's control lands in the slot (the first click of a visit downloads it), the header keeps a control in
-  // its place: "Connecting…" in the Connect button's box, or the signed-in wallet's pill. It hides itself the moment the
-  // slot has content, so the header never loses the button and nothing shifts.
+  // Until the SDK's control lands in the slot (the first click of a visit downloads it), the header keeps a control in its place: "Connecting…" in the Connect button's box, or the signed-in wallet's pill.
   const fallback = token?.wallet ? (
     <AccountTrigger size={size} address={token.wallet} aria-hidden tabIndex={-1} />
   ) : (
@@ -53,20 +46,10 @@ function ConnectedWalletSlot({ size }: { size: WalletControlSize }) {
   )
 }
 
-/**
- * Single wallet control for the whole app. It picks one of three implementations:
- *   - dev open-gate/test mode  → the shared dev wallet rendered as a real address pill
- *   - wallet SDK not mounted   → the lightweight idle control (Connect / token account pill)
- *   - wallet SDK mounted       → the full ConnectKit + SIWE flow (dynamically loaded)
- *
- * This module has NO static wagmi/connectkit imports, so a guest never downloads the wallet
- * SDK just to render the header's Connect button.
- */
+/** It picks one of three implementations: - dev open-gate/test mode  → the shared dev wallet rendered as a real address pill - wallet SDK not mounted   → the lightweight idle control (Connect / token account pill) - wallet SDK mounted       → the full ConnectKit + SIWE flow (dynamically loaded) This module has NO static wagmi/connectkit imports, so a guest never downloads the wallet SDK just to render the header's Connect button. */
 export function WalletControl({ size = "desktop" }: { size?: WalletControlSize }) {
   const { active } = useWalletGate()
-  // A switch shows its destination's control as soon as it is picked.
   const sandbox = useDisplayedNetworkMode() === "sandbox"
-  // The desktop control is as wide as the state it shows, up to the shared cap (WALLET_TRIGGER_WIDTH).
   return (
     <span
       data-wallet-control={size}
@@ -91,10 +74,6 @@ type AccountPanelMenu = typeof import("@/app/components/site-chrome/account-pane
 
 const loadAccountPanel = () => import("@/app/components/site-chrome/account-panel").then((mod) => mod.AccountPanelMenu)
 
-/**
- * The account panel before its code loads: the account trigger alone. Hover or focus downloads the panel and
- * settles its total, a click mounts it already open; the trigger is the same either way, so nothing moves.
- */
 function DeferredAccountMenu(props: Omit<ComponentProps<AccountPanelMenu>, "initialOpen">) {
   const [Menu, setMenu] = useState<AccountPanelMenu | null>(null)
   const [requested, setRequested] = useState(false)
@@ -121,25 +100,17 @@ function DeferredAccountMenu(props: Omit<ComponentProps<AccountPanelMenu>, "init
   )
 }
 
-/** Hover or focus on the trigger: the panel's code downloads and its total settles, so a click opens on it. */
 function preloadAccountPanel() {
   void loadAccountPanel().catch(() => undefined)
   warmAccountPanel()
 }
 
-/**
- * Dev open-gate: the shared dev wallet reads+writes real Convex just like any user.
- * Render it as a normal connected wallet — truncated address + gradient icon — so the
- * dev environment matches production. No amber "Test wallet" label, and no wallet to disconnect.
- */
+/** Dev open-gate: the shared dev wallet reads+writes real Convex just like any user. Render it as a normal connected wallet — truncated address + gradient icon — so the dev environment matches production. */
 function DevWalletControl({ size }: { size: WalletControlSize }) {
   return <DeferredAccountMenu size={size} address={TEST_MODE_WALLET_ADDRESS} testId="test-mode-wallet" />
 }
 
-/**
- * Sandbox: the tab's simulated wallet, labelled so the active mode stays visible, opening the same account panel
- * with the Sandbox's figures. No wallet SDK, connection or signature, so nothing to disconnect.
- */
+/** Sandbox: the tab's simulated wallet, labelled so the active mode stays visible, opening the same account panel with the Sandbox's figures. No wallet SDK, connection or signature, so nothing to disconnect. */
 function SandboxWalletControl({ size }: { size: WalletControlSize }) {
   const { t } = useTranslation()
   return (
@@ -155,15 +126,7 @@ function SandboxWalletControl({ size }: { size: WalletControlSize }) {
   )
 }
 
-/**
- * Wagmi-free control shown before the wallet SDK mounts. Reads only the persisted SIWE
- * token. Connect calls `connect()`, which loads the SDK and opens the Connect a wallet panel;
- * a signed-in wallet's control opens its account panel without the SDK (whose restore is
- * already under way via the gate).
- *
- * Anti-flicker: wallet/token state is client-only, so SSR + the first client render show a
- * "Get Started" placeholder with the same classes as the real button.
- */
+/** Connect calls `connect()`, which loads the SDK and opens the Connect a wallet panel; a signed-in wallet's control opens its account panel without the SDK (whose restore is already under way via the gate). */
 function IdleWalletControl({ size }: { size: WalletControlSize }) {
   const { t } = useTranslation()
   const { activate } = useWalletGate()
@@ -175,7 +138,6 @@ function IdleWalletControl({ size }: { size: WalletControlSize }) {
   const { cta } = walletButtonClasses(size)
 
   if (!mounted) {
-    // The shared Button's own classes, on a span: the same box as the button that replaces it.
     return (
       <span className={buttonVariants({ ...WALLET_CTA_BUTTON, className: cta })} aria-hidden>
         <WalletCtaText size={size} connecting={false} />
@@ -189,8 +151,7 @@ function IdleWalletControl({ size }: { size: WalletControlSize }) {
         size={size}
         address={token.wallet}
         onDisconnect={() => {
-          // The page forgets the wallet at once; the SDK, mounted for it, then disconnects it. The sign-in itself stays
-          // until it expires, so reconnecting the same address does not ask for a signature again.
+          // The page forgets the wallet at once; the SDK, mounted for it, then disconnects it.
           requestWalletDisconnect()
           activate()
           parkSiweSession()
@@ -199,7 +160,6 @@ function IdleWalletControl({ size }: { size: WalletControlSize }) {
     )
   }
 
-  // Hover or focus downloads the wallet SDK, so the Connect a wallet panel opens soon after the click.
   return (
     <Button
       type="button"

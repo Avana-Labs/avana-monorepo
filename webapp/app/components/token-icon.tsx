@@ -33,7 +33,6 @@ export function TokenIcon({
   ring?: boolean
   meta?: TokenIconMeta
   eager?: boolean
-  /** Overrides the preset size box and image resolution (paired-loop layouts). */
   pixelSize?: number
 }) {
   const meta = metaOverride ?? getTokenIconMeta(symbol)
@@ -46,12 +45,10 @@ export function TokenIcon({
   return (
     <span
       className={cn(
-        // Round even around a bare icon: a ring or background a caller adds (a pair's overlapped icon) is then a
-        // circle, never a square box whose edge shows as a thin line across the icon underneath.
+        // Round even around a bare icon: a ring or background a caller adds (a pair's overlapped icon) is then a circle, never a square box whose edge shows as a thin line across the icon underneath.
         "relative inline-flex shrink-0 items-center justify-center rounded-full font-semibold",
         pixelSize == null ? box : null,
-        // A real token icon renders as a bare transparent PNG — no circular plate, card
-        // background, ring or clip. Only the letter fallback keeps the colored avatar circle.
+        // A real token icon renders as a bare transparent PNG — no circular plate, card background, ring or clip.
         showIcon
           ? null
           : cn("overflow-hidden", ring && "ring-2 ring-background", meta.bgClass, meta.textClass, text),
@@ -67,7 +64,6 @@ export function TokenIcon({
           width={px}
           height={px}
           className="h-full w-full object-contain"
-          // In the same frame as its row, not one later: the file is small and shared by every place that draws the token.
           decoding="sync"
           fetchPriority={eager ? "high" : undefined}
           onError={() => setFailed(true)}

@@ -36,18 +36,10 @@ async function readHistory(client: PublicReadClient, scope: MarketHistoryScope, 
   return { heroFeed: feed(supplied), heroBorrowedFeed: feed(borrowed), heroUtilizationFeed: feed(utilization, "percent") }
 }
 
-/**
- * The oldest cached history a page may show. Past its five minutes the cache still answers with what it holds, however
- * old, and refreshes behind that answer: a market nobody had opened for two days showed its first visitor a two-day-old
- * chart and a $0.00 headline from before the pools were funded (USDC/WETH on Sepolia).
- * An answer older than this is read again before the page is drawn.
- */
+/** The oldest cached history a page may show. */
 export const MAX_HISTORY_AGE_MS = 15 * 60_000
 
-/**
- * Cache only public chart history. Action quotes, risk parameters and balances stay live. Five minutes, as often as
- * Convex samples the chain: read again every 30 s, a whole history (its points by the hundred) never held anything newer.
- */
+/** Cache only public chart history. */
 function cachedHistory(keyParts: string[], tags: string[], readFeeds: () => Promise<HeroFeeds>): Promise<HeroFeeds> {
   const read = unstable_cache(async () => ({ feeds: await readFeeds(), readAt: Date.now() }), keyParts, { revalidate: 300, tags })
   // Catch outside the cache so a failed read is never cached as an empty result.
@@ -66,11 +58,6 @@ export async function loadMarketHeroHistory(scope: MarketHistoryScope, slug: str
   )
 }
 
-/**
- * The hero series of one pool over its band markets (a Loop page covers the pool's Full range and Custom range bands):
- * supplied and borrowed summed point-wise, utilization as summed borrowed over summed supplied. One band reads as
- * `loadMarketHeroHistory("pool", slug)`.
- */
 export async function loadPoolBandsHeroHistory(slugs: readonly string[]): Promise<HeroFeeds> {
   if (slugs.length <= 1) return slugs[0] ? loadMarketHeroHistory("pool", slugs[0]) : {}
   const { client, scopeKey } = await scopedPublicConvexClient()

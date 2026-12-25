@@ -237,7 +237,6 @@ const TOKEN_MAP: Record<string, TokenIconMeta> = {
     bgClass: "bg-teal-100",
     textClass: "text-teal-700",
   },
-  // Solana DEX Spoke tokens
   RAY: {
     symbol: "RAY",
     iconUrl: getLocalAssetIcon("RAY"),
@@ -337,7 +336,6 @@ const TOKEN_MAP: Record<string, TokenIconMeta> = {
  * so a symbol missing from LOCAL_ASSET_ICON_SLUGS silently pins to the gray placeholder
  * forever. The guardrail asserts no entry falls through that way.
  */
-/** Canonical uppercase symbols → user-facing ticker casing. */
 const DISPLAY_SYMBOL_ALIASES: Record<string, string> = {
   CRVUSD: "crvUSD",
   FRXUSD: "frxUSD",
@@ -378,15 +376,10 @@ export function allTokenIconMetas(): readonly TokenIconMeta[] {
 }
 
 export function getTokenIconMeta(symbol: string): TokenIconMeta {
-  // Reward points were called PTS before they became AVA: a row or receipt saved then shows the same logo.
   if (symbol.toUpperCase() === "PTS") return TOKEN_MAP.AVA!
   const mapped = TOKEN_MAP[symbol] ?? TOKEN_MAP[symbol.toUpperCase()]
   if (mapped) return mapped
 
-  // Symbol absent from the curated map: fall back to the complete, case-insensitive
-  // local-asset alias map so it still resolves its real icon instead of dropping to
-  // a text glyph. getLocalAssetIcon returns the neutral placeholder for a truly
-  // unknown symbol — treat that as "no icon" so the colored-letter fallback renders.
   const localIcon = getLocalAssetIcon(symbol)
   const registryToken = getRegistryToken(symbol)
   return {

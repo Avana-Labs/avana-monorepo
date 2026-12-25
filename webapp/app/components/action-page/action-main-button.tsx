@@ -11,13 +11,11 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { mainButtonLook, MAIN_BUTTON_LABELS, type MainButtonState } from "@/app/lib/action-system/main-button"
 import { actionWaveSurface, playDistortionWave } from "@/app/lib/motion/distortion-wave"
 
-/** The footer's second button, a real step back (to the picker, Cancel, Back). */
 export type MainButtonSecondary = { label: string; onClick?: () => void; href?: string }
 
 const AMBER_CLASS =
   "bg-warning text-warning-foreground hover:bg-warning/90 active:bg-warning/80 focus-visible:ring-warning/40"
 
-/** A step's logo before its label: the DEX's mark on a white disc, so it reads on the cyan button. */
 function StepIcon({ src }: { src?: string }) {
   if (!src) return null
   return (
@@ -28,10 +26,7 @@ function StepIcon({ src }: { src?: string }) {
   )
 }
 
-/**
- * True while a phone's sticky footer is held at the bottom of the screen with content under it. The root ends one
- * pixel above the screen's edge, so a pinned bar is never wholly inside it and a bar that just follows its card is.
- */
+/** The root ends one pixel above the screen's edge, so a pinned bar is never wholly inside it and a bar that just follows its card is. */
 function usePinnedFooter(sticky: boolean) {
   const footerRef = useRef<HTMLDivElement>(null)
   const [pinned, setPinned] = useState(false)
@@ -48,11 +43,6 @@ function usePinnedFooter(sticky: boolean) {
   return { footerRef, pinned }
 }
 
-/**
- * The main button of every action form (`lib/action-system/main-button.ts`): the only place on an action card that
- * says anything. Forms pass their state; this draws it, with an optional step back beside it and, on mobile, a sticky
- * bottom bar.
- */
 export function ActionMainButton({
   state,
   vars,
@@ -69,13 +59,10 @@ export function ActionMainButton({
   sticky?: boolean
   /** Keep the footer row around a lone button (the review and success footers). */
   framed?: boolean
-  /** The button that sends the transaction: one click sends it and plays the wave (hold to confirm removed). */
   hold?: boolean
   className?: string
 }) {
   const { t } = useTranslation()
-  // On a full-screen action page the phone's bar is fixed to the screen's bottom at all times; in a
-  // sheet it sticks only once the form runs under it.
   const pinnedToScreen = useContext(PhonePinnedButtonContext)
   const sticky = stickyProp || pinnedToScreen
   const { footerRef, pinned } = usePinnedFooter(sticky && !pinnedToScreen)
@@ -83,7 +70,6 @@ export function ActionMainButton({
   const fill = (key: string) =>
     Object.entries(vars ?? {}).reduce((text, [name, value]) => text.replace(`{${name}}`, value === undefined ? "" : String(value)), t(key))
   const label = look.risk ? `${fill(look.label)} · ${fill(look.risk)}` : fill(look.label)
-  // A quote loading for the new amount: the button looks as it did and ignores presses until the quote is in.
   const refreshing = state.kind === "ready" && Boolean(state.refreshing)
   const href = state.kind === "ready" || state.kind === "step" || state.kind === "warning" ? state.href : undefined
   const onClick = refreshing
@@ -91,8 +77,6 @@ export function ActionMainButton({
     : state.kind === "ready" || state.kind === "step" || state.kind === "warning" || state.kind === "retry"
       ? state.onClick
       : undefined
-  // A send sends the cyan wave out from the button: through its card on desktop, through the whole page
-  // on a phone. One click; no hold.
   const buttonRef = useRef<HTMLButtonElement>(null)
   const sendable = hold && !href && !look.disabled && !look.spinner && (state.kind === "ready" || state.kind === "warning")
   const pressed =
@@ -105,7 +89,6 @@ export function ActionMainButton({
   const primaryClassName = cn(
     primaryCtaClass({ disabled: look.disabled && !look.spinner, pending: look.spinner, className: "gap-2" }),
     look.tone === "amber" && AMBER_CLASS,
-    // A gray step: the neutral look, still pressable.
     look.tone === "muted" && !look.disabled && "bg-field-bottom text-foreground hover:bg-hover active:bg-hover",
     !secondary && !sticky && !framed && className,
     // While the wallet confirms or the transaction lands, a light runs round the button (the Ask AI box's beam).
@@ -118,8 +101,6 @@ export function ActionMainButton({
       {label}
     </>
   )
-  // A state with an href is a link, its click handler on it (a guest's Enter the testnet cancels the navigation and
-  // opens the wallet connect instead: `useTransactAccessCta`).
   const primary =
     href && !look.disabled && !refreshing ? (
       <Link
@@ -133,7 +114,6 @@ export function ActionMainButton({
         {content}
       </Link>
     ) : (
-      // A working button stays cyan: it ignores presses instead of taking the gray `disabled` look.
       <button
         ref={buttonRef}
         type="button"
@@ -160,8 +140,7 @@ export function ActionMainButton({
         secondary ? "grid-cols-2" : "grid-cols-1",
         sticky &&
           "sticky bottom-0 z-20 -mx-4 bg-background px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:static md:mx-0 md:bg-transparent md:p-0",
-        // The line and the bar's own ground belong to a bar with content under it, never to a button that simply
-        // follows its card (SPM-7). They take no room, so pinning moves nothing.
+        // The line and the bar's own ground belong to a bar with content under it, never to a button that simply follows its card (SPM-7).
         sticky &&
           pinned &&
           "before:absolute before:inset-x-0 before:-top-3 before:h-3 before:border-t before:border-border before:bg-background md:before:hidden",

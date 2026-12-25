@@ -3,13 +3,8 @@ import { formatActionApproxUsd, formatActionUsd } from "@/app/lib/action-system/
 import { feeUsdLabel } from "@/app/lib/action-system/wallet-flow"
 import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
 
-/** The summary's total of a fee claim. The review tells a claim apart by it, as by Umbrella's "Claim total". */
 export const CLAIM_FEES_TOTAL_LABEL = "Total fees"
 
-/**
- * The fee of an LP fee claim as `AvanaBorrowRouter.collectFees` takes it: one fee per claimed token, in that token, so
- * each token's USD cap applies to that token alone. The sum of the per-token fees, in USD.
- */
 export function claimFeesPlatformFeeUsd(tokenTotals: Record<string, number>): number {
   return Object.values(tokenTotals).reduce((sum, usd) => sum + (usd > 0 ? frontendFeeUsd("claimFees", usd) : 0), 0)
 }
@@ -20,7 +15,6 @@ export function mapBorrowRewardsClaimPreviewToActionUi(options: {
   marketLabel: string
   tokenTotals: Record<string, number>
   blockedReason?: string | null
-  /** The network cost now, once known: collecting less than it costs loses money, and the review says so. */
   networkCostUsd?: number | null
 }): ActionPreviewUi {
   const tokenRows = Object.entries(options.tokenTotals)
@@ -31,13 +25,10 @@ export function mapBorrowRewardsClaimPreviewToActionUi(options: {
       label: symbol,
       value: formatActionUsd(usd),
       tone: "positive" as const,
-      // The four largest tokens show; any further ones sit behind "Details".
       ...(index >= 4 ? { priority: "detail" as const } : {}),
     }))
 
-  // The claim total sits next to per-token rows that always show cents (each is
-  // < $100). Format the total exactly too, so $68.99 + $42.11 reads "$111.10" and
-  // not a cents-dropping "$111".
+  // The claim total sits next to per-token rows that always show cents (each is < $100).
   const claimTotalLabel = formatActionUsd(options.claimUsd, { exact: true })
 
   const feeUsd =
@@ -53,7 +44,6 @@ export function mapBorrowRewardsClaimPreviewToActionUi(options: {
     amountUsdLabel: formatActionApproxUsd(options.claimUsd),
     assetLabel: options.marketLabel,
     assetSymbol: Object.keys(options.tokenTotals)[0] ?? "Rewards",
-    // A fee claim reads "Collect fees" everywhere (decision 10), so its total is "Total fees"; Umbrella keeps "Claim total".
     rateLabel: CLAIM_FEES_TOTAL_LABEL,
     rateValue: claimTotalLabel,
     marketLabel: "Market",

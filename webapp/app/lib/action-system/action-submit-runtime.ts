@@ -14,14 +14,9 @@ const WALLET_SIGN_SIMULATED_MS = 400
 export const PROCESSING_SIMULATED_MS = 1800
 const RECONCILIATION_STAGE_SIMULATED_MS = 150
 
-// Vitest drives this flow with real timers, so skip the UX pacing there; the real app and
-// Playwright E2E keep the readable delays.
 const SKIP_SIMULATED_DELAYS = typeof process !== "undefined" && process.env?.VITEST === "true"
 
-/**
- * Ceiling on the "processing" wait for execute(); without it a stalled Convex socket leaves the
- * CTA disabled forever. On timeout we reject so the caller reaches the error stage.
- */
+/** Ceiling on the "processing" wait for execute(); without it a stalled Convex socket leaves the CTA disabled forever. */
 const EXECUTE_TIMEOUT_MS = 30_000
 const EXECUTE_TIMEOUT_MESSAGE = "The transaction timed out. Check your connection and try again."
 
@@ -32,10 +27,7 @@ function delay(ms: number) {
   })
 }
 
-/**
- * Reject after `ms` if `promise` hasn't settled. A timeout does NOT cancel the underlying write —
- * the intentId idempotency key collapses a late commit or a retry onto one row.
- */
+/** Reject after `ms` if `promise` hasn't settled. A timeout does NOT cancel the underlying write — the intentId idempotency key collapses a late commit or a retry onto one row. */
 function raceWithTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   if (!ms || ms <= 0) return promise
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -55,7 +47,6 @@ export async function runActionSubmitFlow<T extends ActionSubmitResult>(options:
   onStage: (stage: import("./contracts").ActionStage) => void
   execute: () => Promise<T>
 }): Promise<T> {
-  // The wallet-step list of the processing stage follows this action's prompts only.
   resetWalletStepProgress()
   if (options.needsAllowance) {
     options.onStage("approve_allowance")
@@ -68,8 +59,7 @@ export async function runActionSubmitFlow<T extends ActionSubmitResult>(options:
   options.onStage("processing")
   if (options.simulated) await delay(PROCESSING_SIMULATED_MS)
 
-  // On chain the wallet signs inside `execute`: the card stays "Pending" until it answers, never "Submitted" with its
-  // steps ticked before the signature. The Sandbox has no wallet, and submits at once.
+  // On chain the wallet signs inside `execute`: the card stays "Pending" until it answers, never "Submitted" with its steps ticked before the signature.
   if (options.simulated) options.onStage("submitted")
   const result = await raceWithTimeout(options.execute(), options.timeoutMs ?? EXECUTE_TIMEOUT_MS)
   options.onStage("confirmed")

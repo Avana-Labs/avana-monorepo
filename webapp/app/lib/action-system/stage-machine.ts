@@ -9,11 +9,7 @@ export function isProcessingStage(stage: ActionStage) {
   return ["processing", "submitted", "confirmed", "refreshing_position", "reconciled"].includes(stage)
 }
 
-/**
- * Post-review stages where the pending view owns the screen and the editable amount card must NOT
- * re-render. Kept distinct from `isProcessingStage` so CTA labels stay signature-specific while
- * the wallet is signing.
- */
+/** Post-review stages where the pending view owns the screen and the editable amount card must NOT re-render. */
 export function isSubmittingStage(stage: ActionStage) {
   return stage === "approve_allowance" || stage === "wallet_sign" || isProcessingStage(stage)
 }
@@ -29,13 +25,10 @@ export function primaryCtaLabel(options: {
   stage: ActionStage
   verb: string
   blockedReason: string | null
-  /** The product's own short label for the block, used instead of mapping `blockedReason`. */
   blockedCta?: string | null
   isValid: boolean
   amountEntered?: boolean
-  /** The action takes a typed amount: with none typed, an amount-size block reads "Enter an amount". */
   amountExpected?: boolean
-  /** Asset spent by the action, used for "Insufficient {SYMBOL}" labels. */
   blockedSymbol?: string
 }) {
   if (options.stage === "success") return "View portfolio"
@@ -43,12 +36,9 @@ export function primaryCtaLabel(options: {
   if (options.stage === "wallet_sign" || options.stage === "approve_allowance") return options.verb
   if (options.stage === "error") return options.verb
   if (options.stage === "review") return options.verb
-  // The button IS the gate: a blocked action shows a short reason in-place
-  // instead of a pop-up. See blockedCtaLabel for the full mapping.
   if (options.blockedReason) {
     const label =
       options.blockedCta ?? blockedCtaLabel(options.blockedReason, { symbol: options.blockedSymbol }).label
-    // Before anything is typed, an amount-size or unknown block reads like a bug: ask for the amount instead.
     if ((label === "Reduce amount" || label === "Not available") && options.amountExpected && !options.amountEntered)
       return "Enter an amount"
     return label

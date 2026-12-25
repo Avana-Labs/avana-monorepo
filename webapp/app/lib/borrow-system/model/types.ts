@@ -1,4 +1,3 @@
-/** A CDP Spoke, keyed by the id services/convex reports for it. */
 export type BorrowSpokeId = string
 
 export type BorrowVisual = {
@@ -61,17 +60,12 @@ export type BorrowMarketRecord = {
     liquidationThresholdWad: bigint
     riskScoreWad: bigint
   }
-  /** Its rate or utilization is the test network's stand-in (lib/market-fixtures). */
   fixture?: boolean
-  /** List/Explore overlay from Convex `premiumBps` when snapshots carry it. */
   listPremiumBps?: number
-  /** The Hub the market's Spoke borrows from (address), and its label: the Hubs filter lists these. */
   hubId?: string
   hubLabel?: string
-  /** The Spoke's name from its listing entry, when it has one: the Borrow Markets filter lists it. */
   spokeName?: string
-  /** Reserve factor as a percentage (0–100). Overlaid from Convex when the snapshot
-   *  carries it; detail QuickStats prefer this over the isStablePool heuristic. */
+  /** Reserve factor as a percentage (0–100). */
   reserveFactorPct?: number
   relations: {
     supportedBorrowAssetIds: string[]
@@ -118,10 +112,8 @@ export type BorrowAssetRecord = {
   borrowConfig: {
     baseBorrowAprWad: bigint
   }
-  /** Its rate or utilization is the test network's stand-in (lib/market-fixtures). */
   fixture?: boolean
-  /** Reserve factor as a percentage (0–100). Overlaid from Convex when the snapshot
-   *  carries it; asset detail QuickStats prefer this over the catalog heuristic. */
+  /** Reserve factor as a percentage (0–100). */
   reserveFactorPct?: number
   snapshot: {
     priceUsd6: bigint
@@ -167,18 +159,8 @@ export type UserDebtPosition = {
   debtIndexRay: bigint
   borrowRateWad: bigint
   principalBorrowedUsd6: bigint
-  /**
-   * USD6 price of the borrowed asset captured at borrow time. Lets the debt USD value be repriced
-   * to the borrowed token's current spot price (§7 / D2) via the ratio currentPrice/priceAtBorrow.
-   * Optional: legacy positions without it reprice as a no-op (value stays fixed-USD).
-   */
   priceAtBorrowUsd6?: bigint
-  /**
-   * Epoch ms this debt was first borrowed (from the durable transaction ledger). Powers the
-   * per-position "Interest Owed" display (debt × rate × elapsed-since-open), the way Lend accrues from
-   * `openedAt` — so a loan's interest reflects its OWN age, not the account-wide engine
-   * clock that any action resets. Optional: a debt with no ledgered open time shows no interest.
-   */
+  /** Powers the per-position "Interest Owed" display (debt × rate × elapsed-since-open), the way Lend accrues from `openedAt` — so a loan's interest reflects its OWN age, not the account-wide engine clock that any action resets. */
   openedAt?: number
 }
 
@@ -200,10 +182,7 @@ export type BorrowAccountState = {
   collateralPositions: UserCollateralPosition[]
   debtPositions: UserDebtPosition[]
   rewardPositions: UserRewardPosition[]
-  /**
-   * Markets whose account could not be read at the last refresh, typically because a price feed it depends on fails.
-   * Their positions are unknown, so they are absent above; the Portfolio shows them as "Price unavailable".
-   */
+  /** Markets whose account could not be read at the last refresh, typically because a price feed it depends on fails. */
   unavailableMarketIds?: string[]
 }
 
@@ -215,14 +194,12 @@ export type BorrowAction =
       assetId: string
       amountUsd6: bigint
       at?: number
-      /** Home Borrow with a wallet LP: the same batch pledges this much of the market's LP first. */
       pledgeLpUsd6?: bigint
     }
   | {
       type: "repay"
       walletId: string
       debtPositionId: string
-      /** Borrowed asset used for activity/receipt labeling; the engine resolves the debt by ID. */
       assetId?: string
       amountUsd6: bigint
       at?: number
@@ -232,7 +209,6 @@ export type BorrowAction =
       walletId: string
       marketId: string
       amountUsd6: bigint
-      /** The one LP NFT pledged (bytes32 position key), when one covers the amount; set by the production adapter. */
       positionKey?: `0x${string}`
       at?: number
     }

@@ -39,7 +39,6 @@ export function AssetHeroIdentity({
   leading?: React.ReactNode
   actions?: React.ReactNode
   className?: string
-  /** The Spoke's listing name from a market on it ("Uniswap v3 Stable"), when the asset's own labels carry none. */
   spokeName?: string | null
 }) {
   const heroMorphKey = useHereMorphKey()
@@ -48,9 +47,6 @@ export function AssetHeroIdentity({
     detail.hero.symbol.trim().length > 0 &&
     detail.hero.symbol.trim().toLowerCase() !== detail.hero.name.trim().toLowerCase()
   const { visual } = detail.hero
-  // The identity row's chips, also handed to this page's next loading shell. The Spoke the asset is borrowed
-  // from ("Uniswap v4 · Stable"); a raw Spoke id is not a name, nor is a slug (heroVenueLabel skips Sepolia's Hub
-  // label "ethereum", so the Spoke's name from its markets shows).
   const identity = {
     venueLabel: heroVenueLabel(
       detail.row?.contextLabel,
@@ -88,36 +84,27 @@ export function AssetHeroIdentity({
       contractLine={
         <HeroContractLine {...identity} />
       }
-      // CoinGecko, X and Google News on the token.
       links={<AssetHeroLinks detail={detail} />}
       actions={actions}
     />
   )
 }
 
-/** The token's three links: CoinGecko, X and Google News; the page also puts them on a phone's back row. */
 export function AssetHeroLinks({ detail }: { detail: AssetDetail }) {
   return <HeroLinks links={tokenLearnLinks({ symbol: detail.hero.symbol, name: detail.hero.name })} />
 }
 
 export function AssetHero(props: Props) {
-  // `detail` already contains the server-preloaded Convex snapshot. Rendering it
-  // directly prevents a second client-side series from replacing visible values.
   return <AssetHeroView {...props} />
 }
 
 function AssetHeroView({ detail, leading, actions, className, hideIdentity = false }: Props) {
   const { t } = useTranslation()
-  // One Spoke's page, its own three figures: what its users borrowed, its draw cap (what the Hub lets it
-  // borrow: borrowed + what it can still draw) and its utilization (borrowed ÷ draw cap). They equal its row in the Hub
-  // asset's Spoke distribution. The Hub's totals are on the Hub asset's own page.
   const metricTabs = React.useMemo(() => [t("Borrowed"), t("Draw cap"), t("Utilization")], [t])
   const [activeMetricTab, setActiveMetricTab] = React.useState(metricTabs[0])
   React.useEffect(() => {
     setActiveMetricTab(metricTabs[0])
   }, [metricTabs])
-  // Every hero tab prefers the Convex-backed feed (as PoolHero does) and falls back to the PRNG mock series only
-  // when Convex is unseeded, so all three tabs agree with the live market size.
   const feed = React.useMemo(() => {
     const fallback = detail.heroFeed ?? getAssetHeroFeed(detail.id)
     if (activeMetricTab === metricTabs[0]) {
@@ -134,7 +121,6 @@ function AssetHeroView({ detail, leading, actions, className, hideIdentity = fal
         buildFeedFromRangeSeries(detail.heroMetric.series.utilization, "percent", fallback)
       )
     }
-    // metricTabs[1]: this Spoke's draw cap.
     return (
       detail.heroFeed ??
       buildFeedFromRangeSeries(detail.heroMetric.series.supply, "usdCompact", getAssetHeroFeed(detail.id))

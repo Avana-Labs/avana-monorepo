@@ -5,11 +5,6 @@ import { cn } from "@/lib/utils"
 import { HEADER_ICON_BUTTON_CLASS } from "./chrome-styles"
 import { localIconSrc } from "@/app/lib/local-asset-icons"
 
-/**
- * The header's panel triggers, with no menu code: the header renders these on first paint, and the Radix menu that
- * replaces one is downloaded only when the user shows intent (hover or focus) and mounted on click. The menus render
- * the same components as their Radix triggers, so nothing moves when one mounts.
- */
 type TriggerProps = ButtonHTMLAttributes<HTMLButtonElement>
 
 export const IconTrigger = forwardRef<HTMLButtonElement, TriggerProps & { label: string; children: ReactNode }>(

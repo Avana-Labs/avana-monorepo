@@ -21,7 +21,6 @@ import { UmbrellaSidebar } from "./_detail/UmbrellaSidebar"
 import { UmbrellaSuppliedShares } from "./_detail/SuppliedShares"
 import { UmbrellaMobileSidebarSheet } from "./_detail/UmbrellaMobileSidebarSheet"
 
-/** The phone bar's Manage sheet on Umbrella: every action but Stake, in the sidebar's order. */
 const UMBRELLA_MORE_ACTIONS: readonly { kind: UmbrellaActionKind; label: string }[] = [
   { kind: "claim", label: "Claim" },
   { kind: "cooldown", label: "Cooldown" },
@@ -30,22 +29,14 @@ const UMBRELLA_MORE_ACTIONS: readonly { kind: UmbrellaActionKind; label: string 
 
 type UmbrellaWorkspaceProps = { initialAction?: UmbrellaActionKind; initialAsset?: string; initialAmount?: string }
 
-/**
- * The sandbox Umbrella page layout, with live coverage and per-wallet positions. `initialAction` (the page's
- * `?tab=` link) picks the action sidebar's first tab; without it the sidebar opens on Stake.
- */
 export function UmbrellaWorkspace(props: UmbrellaWorkspaceProps = {}) {
   const { bfcacheId } = useRouter()
   const { busy, clearTransaction } = useUmbrella()
-  // A visited page stays mounted while hidden, so a later link (Portfolio's "Unstake", an Ask AI proposal, Quick
-  // action "Stake") found the last tab, reserve and amount, and the last receipt. Each new visit, or a link to another
-  // tab, reserve or amount, starts the layout afresh; back and forward keep it as it was.
   const visit = [bfcacheId, props.initialAction, props.initialAsset, props.initialAmount].join("|")
   const shownVisit = useRef(visit)
   useLayoutEffect(() => {
     if (shownVisit.current === visit) return
     shownVisit.current = visit
-    // A finished stake's receipt belongs to the last visit; one still in the wallet stays on screen.
     if (!busy) clearTransaction()
   }, [busy, clearTransaction, visit])
   return <UmbrellaWorkspaceLayout key={visit} {...props} />
@@ -59,25 +50,19 @@ function UmbrellaWorkspaceLayout({ initialAction, initialAsset, initialAmount }:
   const [sheet, setSheet] = useState(false)
   const [action, setAction] = useState<UmbrellaActionKind>(initialAction ?? "stake")
   const [actionKey, setActionKey] = useState(0)
-  // The wallet's positions are still being read (the same test as the hero's grey bars). They arrive above the
-  // overview, so it waits for them rather than being pushed down the page (a phone's layout shift of 0.29).
   const guest = useTransactAccess() === "guest"
   const reading = !guest && (!loaded || entries.some((entry) => entry.market && !entry.position && !entry.walletError))
 
-  // The phone's Stake sheet closes when the page is hidden, so it is not still open over the page on the way back.
   useLayoutEffect(() => () => setSheet(false), [])
-  // On a phone the sidebar lives in a sheet: a link to a tab opens it there, as the page's own buttons do.
   useEffect(() => {
     if (initialAction && window.innerWidth < 1024) setSheet(true)
   }, [initialAction])
-  // Until the visitor picks a reserve, a linked asset's reserve is selected, else the first.
   const linkedId = initialAsset
     ? entries.find((entry) => entry.market?.symbol.toUpperCase() === initialAsset)?.id
     : undefined
   const picked = entries.some((entry) => entry.id === selected) ? selected : linkedId
   const selectedId = picked ?? entries[0]?.id ?? ""
 
-  /** Manage's action opens on the reserve picked, else the first one it can act on (Claim where there are rewards). */
   function reserveFor(kind: UmbrellaActionKind) {
     if (picked) return picked
     const usable = entries.find(({ position }) =>

@@ -10,10 +10,7 @@ import { ActionFlowHeader } from "@/app/components/action-page/action-flow-heade
 import { useActionClose } from "@/app/components/action-page/action-close"
 import { MorphScope } from "@/app/components/morph"
 
-/**
- * True when an action form renders inside the app's bottom sheet or pop-up (portfolio buttons, Ask AI): the shell drops
- * its page chrome (step bar, logo, Close, title, full height) so only the form cards and the main button show.
- */
+/** True when an action form renders inside the app's bottom sheet or pop-up (portfolio buttons, Ask AI): the shell drops its page chrome (step bar, logo, Close, title, full height) so only the form cards and the main button show. */
 export const ActionInSheetContext = createContext(false)
 
 type ActionPageShellProps = {
@@ -23,7 +20,6 @@ type ActionPageShellProps = {
   hideTitle?: boolean
   hideClose?: boolean
   flowHeaderStage?: ActionStage
-  /** False for flows with no Select stage, so the header reads "Step 1 of 3". */
   flowHeaderHasSelectStep?: boolean
   onClose?: () => void
   closeHref?: string
@@ -54,10 +50,6 @@ export function ActionPageShell({
   const showTitleBlock = showChrome && !hideTitle
   const showFlowHeader = showChrome && !hideClose && flowHeaderStage != null
 
-  // Full-screen action flows open as their own route (the table/hero "popup" CTAs
-  // navigate here), but Next preserves the launching page's window scroll — so the
-  // flow would open mid-scroll with its header cut off. Reset to the top on mount.
-  // Embedded flows live inside another scroll context, so leave those untouched.
   useEffect(() => {
     if (mode === "page" || mode === "overlay") {
       window.scrollTo(0, 0)
@@ -76,10 +68,7 @@ export function ActionPageShell({
     <div
       className={cn(
         "group/action flex min-h-0 w-full flex-col bg-background text-foreground",
-        // Desktop: under the site header (48px), the notice band (24px) and above the footer's room (32px), so the page
-        // fills what is between them and a page that fits never scrolls.
-        // The page's first line sits where every page's does (Umbrella's top padding). On a short window (a 1280x720
-        // laptop, under 630px of page) that space gives way first, so the main button clears the footer bar unscrolled.
+        // Desktop: under the site header (48px), the notice band (24px) and above the footer's room (32px), so the page fills what is between them and a page that fits never scrolls.
         mode === "page" && !inSheet && "min-h-[100dvh] lg:min-h-[calc(100dvh-104px)] lg:pt-[clamp(0px,calc(100dvh-630px),40px)]",
         inSheet && "bg-transparent",
         mode === "overlay" && "fixed inset-0 z-50 min-h-[100dvh]",
@@ -90,7 +79,6 @@ export function ActionPageShell({
       )}
       data-testid="action-page-shell"
       data-mode={mode}
-      // The shared action surfaces size off this (group/action): the sidebar and the full page are one design.
       data-density={density}
     >
       {showFlowHeader ? (
@@ -98,8 +86,6 @@ export function ActionPageShell({
       ) : null}
 
       {showChrome && !hideClose && !showFlowHeader ? (
-        // Close shows at every width below lg, as in the step bar: the site header, which leads away from lg up,
-        // is hidden below it on a full-page action and /swap.
         <div className="flex items-center justify-end gap-1.5 px-4 pb-1 pt-3 sm:px-6 lg:hidden" data-testid="action-page-close-row">
           <PageCloseButton onClick={handleClose} />
         </div>
@@ -112,10 +98,8 @@ export function ActionPageShell({
           density === "sidebar" && "max-w-none gap-4 px-0 pb-0",
           density === "default" && !inSheet && "max-w-[560px] gap-4 px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:px-6",
           density === "default" && inSheet && "max-w-none gap-4 px-0 pb-0",
-          // Desktop standalone pages match the home Swap box (460px of content); phones and the sidebar keep theirs.
           mode === "page" && density === "default" && !inSheet && "lg:max-w-[460px] lg:px-0",
           showFlowHeader && density === "default" && "pt-12 lg:pt-0",
-          // The phone's pinned button covers the screen's last strip: the content ends above it.
           pinPhoneButton && "max-md:pb-[calc(env(safe-area-inset-bottom)+6rem)]",
         )}
       >

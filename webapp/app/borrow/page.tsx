@@ -24,15 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
   })
 }
 
-/**
- * The list's public data (its markets, one row per pool) shared across requests for as long as Lend's (P7: every
- * request made four Convex reads). The network mode is read outside the cache, which cannot read cookies; a failed
- * read is never cached: the request reads again on its own.
- *
- * The key carries the rows' version: the cache outlives a deploy, so rows built by an older build are served on the
- * first load after it. Bump `BORROW_LIST_ROWS_VERSION` whenever a row's fields or their meaning change (v1 rows held a
- * debt-weighted premium and no range: Sepolia's first load read "+1.97%" for "+1.83–2.20%").
- */
+/** The network mode is read outside the cache, which cannot read cookies; a failed read is never cached: the request reads again on its own. */
 const BORROW_LIST_ROWS_VERSION = "borrow-page-v3"
 
 async function readBorrowList() {
@@ -53,7 +45,6 @@ async function readBorrowList() {
 }
 
 export default async function BorrowPage() {
-  // Render per request (see `instant` in app/layout.tsx).
   await connection()
 
   const [{ pageData, poolCatalog }, requestHeaders] = await Promise.all([readBorrowList(), headers()])

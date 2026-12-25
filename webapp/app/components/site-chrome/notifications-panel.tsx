@@ -29,7 +29,6 @@ import { useNotificationDigest } from "./use-notification-digest"
 import { useAccountPanelSlotRef } from "./account-panel-slots"
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton"
 
-/** Where the page tree draws the health card; empty (no height) until it does. */
 function HealthSlot() {
   const ref = useAccountPanelSlotRef("health")
   return <div ref={ref} data-testid="notifications-health" className="empty:hidden" />
@@ -40,7 +39,6 @@ export { relativeTime } from "./notification-feed"
 
 type T = (key: string) => string
 
-/** Formats money in the visitor's currency (hidden as •••• when they hide amounts) and a time as "in 2 days". */
 export function useDigestFormatters() {
   const { exact } = useCurrency()
   const hide = !(useOptionalDisplayPreferences()?.showDollarAmounts ?? true)
@@ -53,7 +51,6 @@ export function useDigestFormatters() {
     return {
       alertBelow,
       money: (usd: number) => (hide ? "••••" : exact(usd)),
-      /** How long ago, short: "now", "2m ago", "3h ago". */
       ago: (at: number, now: number) => {
         const minutes = Math.floor(Math.max(0, now - at) / 60_000)
         if (minutes < 1) return narrow.format(0, "second")
@@ -89,7 +86,6 @@ const TONE_TEXT: Record<Tone, string> = { danger: "text-destructive", warning: "
 export function HealthBar({ value, alertBelow, t }: { value: number | null; alertBelow: number; t: T }) {
   const at = value === null ? 1 : healthBarPosition(value)
   return (
-    // Left to right in Arabic too, bar and labels alike; each label keeps its own direction.
     <div dir="ltr" className="mt-2">
       <div className="relative h-1.5 rounded-full bg-surface-inset" role="img" aria-label={fill(t("Health {hf}"), { hf: value === null ? `${hf(2)}+` : hf(value) })}>
         <div className={cn("absolute inset-y-0 left-0 rounded-full", TONE_BAR[healthTone(value, alertBelow)])} style={{ width: `${Math.max(4, at * 100)}%` }} />
@@ -119,7 +115,6 @@ function Card({ icon: Icon, title, aside, testId, children }: { icon: IconCompon
   )
 }
 
-/** A position's alert levels, opened from its health (one position at a time). */
 function AlertLevels({ item, level, t, onSetAlert }: { item: DigestItem; level: number; t: T; onSetAlert: (key: string, below: HealthFactorAlert) => void }) {
   return (
     <div id={`alert-level-${item.id}`} className="mb-1 mt-2 flex items-center justify-between gap-2">
@@ -151,7 +146,6 @@ function AlertLevels({ item, level, t, onSetAlert }: { item: DigestItem; level: 
 }
 
 type RowProps = {
-  /** Whether this position's alert-level row is open (one at a time, set by the panel). */
   expanded?: boolean
   onToggle?: () => void
   item: DigestItem
@@ -163,10 +157,6 @@ type RowProps = {
 
 const isPositionOf = (item: DigestItem) => typeof item.healthFactor !== "undefined" && item.positionKey !== undefined
 
-/**
- * A Needs you row, one line: a status dot, the name (a position adds its health and opens its alert level), the action
- * as a text link. The item's sentence is the row's tooltip.
- */
 function NeedRow({ item, t, formatters, onNavigate, onSetAlert, expanded = false, onToggle }: RowProps) {
   const copy = itemCopy(item, t, formatters)
   const isPosition = isPositionOf(item)
@@ -206,10 +196,6 @@ function NeedRow({ item, t, formatters, onNavigate, onSetAlert, expanded = false
   )
 }
 
-/**
- * A Things to watch row, as on main: the subject's token icons, its name and one line under it, an outlined button
- * (only Needs you carries the brand colour), and for a position its health bar, which opens its alert level.
- */
 function WatchRow({ item, t, formatters, onNavigate, onSetAlert, expanded = false, onToggle }: RowProps) {
   const copy = itemCopy(item, t, formatters)
   const isPosition = isPositionOf(item)
@@ -254,29 +240,15 @@ function WatchRow({ item, t, formatters, onNavigate, onSetAlert, expanded = fals
   )
 }
 
-/**
- * Things to watch: every position not under its alert (those are in Needs you), lowest health first, then the
- * offers (a loop the wallet already holds the collateral for, idle funds, rate moves) in the digest's order.
- */
 function thingsToWatch(watch: readonly DigestItem[]): DigestItem[] {
   const health = (item: DigestItem) => (typeof item.healthFactor === "number" ? item.healthFactor : Number.POSITIVE_INFINITY)
   const positions = watch.filter((item) => item.kind === "position").sort((a, b) => health(a) - health(b))
   return [...positions, ...watch.filter((item) => item.kind !== "position")]
 }
 
-/**
- * The notifications drawer's content, top to bottom (the approved mock): the title, the Summary card (one
- * sentence from the wallet's numbers), the Needs you card (one line and one action each, most urgent first) and Things
- * to watch (every other position with its health bar and the visitor's own alert level, then the offers). Transaction
- * receipts stay in Activity. The desktop drawer and the mobile menu's sheet render it; the digest is read before it
- * opens (use-notification-digest.ts), so it opens on its numbers.
- */
-/** The panel's numbers and row state, shared by the desktop drawer and the phone "⋯" sheet's sections. */
 function useNotificationsState(onClose: () => void) {
   const { t } = useTranslation()
   const { wallet, digest: readDigest, quota, setPositionAlert } = useNotificationDigest()
-  // The brief's earnings and best performer as the Portfolio shows them, where its sessions publish them (the
-  // Sandbox): its engine's digest priced loops from another catalog (9.39% beside the Loop tab's 25.59%).
   const portfolioBrief = usePublishedPortfolioBrief()
   const digest = useMemo(() => {
     if (!readDigest || portfolioBrief === null) return readDigest
@@ -285,14 +257,11 @@ function useNotificationsState(onClose: () => void) {
   const push = usePushNotifications(wallet)
   const formatters = useDigestFormatters()
 
-  // The engine's digest while only the Portfolio's brief is still on its way: its Needs you and Things to watch are
-  // already the final ones (the brief changes the Summary's earnings alone), so the "⋯" sheet lays them out at once.
   const briefPending = digest === undefined && readDigest ? readDigest : null
   const [openAlert, setOpenAlert] = useState<string | null>(null)
   const toggle = (id: string) => setOpenAlert((current) => (current === id ? null : id))
   const needs = (digest ?? briefPending)?.needs ?? []
   const watch = thingsToWatch((digest ?? briefPending)?.watch ?? [])
-  // When the numbers last arrived, for the Summary's "now" or "2m ago", and a clock that moves it on.
   const [stamp, setStamp] = useState<number | null>(null)
   const [now, setNow] = useState(0)
   useEffect(() => {
@@ -310,7 +279,6 @@ function useNotificationsState(onClose: () => void) {
 
 type NotificationsState = ReturnType<typeof useNotificationsState>
 
-/** The Summary card (one sentence from the wallet's numbers, and the Ask AI questions left today). */
 function SummaryCard({ state }: { state: NotificationsState }) {
   const { t, stamp, now, formatters, summary, quota } = state
   return (
@@ -328,7 +296,6 @@ function SummaryCard({ state }: { state: NotificationsState }) {
   )
 }
 
-/** The Needs you card: one line and one action each, most urgent first; nothing when nothing needs the visitor. */
 function NeedsCard({ state }: { state: NotificationsState }) {
   const { t, needs, rowProps, openAlert, toggle } = state
   if (needs.length === 0) return null
@@ -360,14 +327,9 @@ function WatchList({ state, limit }: { state: NotificationsState; limit?: number
   )
 }
 
-/** The line between the "⋯" sheet's groups. */
 const SHEET_SEPARATOR = <div aria-hidden className={PANEL_SEPARATOR_CLASS} />
 
-/**
- * The phone "⋯" sheet's notifications, around the sheet's own setting rows (`middle`): with a wallet
- * (the Sandbox always has one), the Summary and Needs you, a line, the setting rows, a line, then the health card and
- * two Things to watch with a link to the Portfolio. Without a wallet, the setting rows alone.
- */
+/** The phone "⋯" sheet's notifications, around the sheet's own setting rows (`middle`): with a wallet (the Sandbox always has one), the Summary and Needs you, a line, the setting rows, a line, then the health card and two Things to watch with a link to the Portfolio. */
 export function NotificationsSheetSections({ onClose, middle }: { onClose: () => void; middle: React.ReactNode }) {
   const state = useNotificationsState(onClose)
   const { t, wallet, digest, briefPending, formatters } = state
@@ -383,8 +345,6 @@ export function NotificationsSheetSections({ onClose, middle }: { onClose: () =>
       </>
     )
   }
-  // Still on its way (the Sandbox's Portfolio figures load after the page): the same layout, with placeholders of the
-  // same size for what is not known yet, so the sheet opens at its full height and nothing grows mid-slide. With only the brief missing, Needs you and Things to watch are already the final rows.
   const loading = digest === undefined
   const rowsKnown = !loading || briefPending !== null
   return (
@@ -413,11 +373,7 @@ export function NotificationsSheetSections({ onClose, middle }: { onClose: () =>
   )
 }
 
-/**
- * The Summary card while its sentence is on its way: the card and its title, then bars where the sentence goes. With
- * the engine's own sentence known (only the Portfolio's earnings missing), the bars are its line boxes, so the final
- * sentence lands on as many lines; otherwise two lines' room.
- */
+/** With the engine's own sentence known (only the Portfolio's earnings missing), the bars are its line boxes, so the final sentence lands on as many lines; otherwise two lines' room. */
 function SummaryPlaceholder({ t, sentence }: { t: T; sentence?: string }) {
   return (
     <Card icon={Sparkles} title={t("Summary")} testId="notifications-brief-placeholder">
@@ -435,10 +391,6 @@ function SummaryPlaceholder({ t, sentence }: { t: T; sentence?: string }) {
   )
 }
 
-/**
- * Things to watch while on its way: the heading and two position rows' room. A row's body is 82px, as a position
- * row's: the 32px name line, a 16px line under it, and the health bar with its labels.
- */
 function WatchPlaceholder({ t }: { t: T }) {
   return (
     <section data-testid="notifications-watch-placeholder">
@@ -463,10 +415,6 @@ function WatchPlaceholder({ t }: { t: T }) {
   )
 }
 
-/**
- * Keeps the "⋯" sheet's numbers read while the sheet is closed (it mounts when the page is idle): the digest is one
- * shared read with the bell and the banner, so the first open finds it and shows the full layout at once.
- */
 export function useWarmNotificationsSheet(): void {
   useNotificationDigest()
 }
@@ -476,7 +424,6 @@ export function NotificationsPanel({
   showHeader = true,
 }: {
   onClose: () => void
-  /** The mobile sheet has its own title and back button. */
   showHeader?: boolean
 }) {
   const state = useNotificationsState(onClose)

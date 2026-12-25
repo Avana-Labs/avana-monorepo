@@ -15,53 +15,33 @@ import { feeText } from "@/app/lib/action-system/wallet-flow"
 import { orderPreviewRows } from "@/app/lib/action-system/preview-rows"
 import { LongRows } from "@/app/components/action-page/long-rows"
 
-/**
- * The single receipt design, shared by the inline success stage and the standalone
- * transaction permalink so there is exactly one "receipt" in the app.
- *
- * Everything localizes: labels flow through `ActionInfoRow` -> `t()`, and the fiat
- * figures (Value, Avana fee) format through `useCurrency`, so both react live to the
- * header language/currency switchers. Token amounts stay in their own units.
- */
+/** The single receipt design, shared by the inline success stage and the standalone transaction permalink so there is exactly one "receipt" in the app. Token amounts stay in their own units. */
 export type TransactionReceiptData = {
-  /** Status pill text; defaults to "Confirmed". */
   statusLabel?: string
   /**
    * The status pill's color and icon, and the card's accent: a chain receipt can be pending or reverted, which a
    * green check would misstate. Defaults to confirmed.
    */
   tone?: "confirmed" | "pending" | "failed"
-  /** Headline, e.g. "Borrow successful" (composed English keys translate automatically). */
   title: string
-  /** Only what the rows do not say: why a transaction failed. A receipt that went through needs none. */
   description?: string | null
-  /** Token symbol driving the icon; empty shows a check mark (an amount in dollars has no token). */
   symbol: string
-  /** The pair's second token when the amount is an LP pair: the icon shows both tokens, overlapping. */
   pairSymbol?: string
-  /** Label for the amount row (the action verb, e.g. "Borrow"). */
   amountRowLabel?: string
   /** Token amount, already unit-formatted (e.g. "1000.00 USDC") — not currency-converted. Row hidden when absent. */
   amountLabel?: string
-  /** Raw USD value of the action; rendered as a currency-reactive "Value" row when present. */
   amountUsd?: number | null
   rateLabel?: string | null
   rateValue?: string | null
-  /** The green "+X%" risk premium the review showed under the rate; a row right under the rate, as on Review. */
   ratePremium?: string | null
   marketValue?: string | null
   quoteId?: string | null
-  /** Raw USD network fee; rendered as a currency-reactive "Avana fee" row when present. */
   platformFeeUsd?: number | null
-  /** The same fee in its token ("1 DAI"). */
   platformFeeTokens?: string | null
-  /** What left and what reached the wallet, fees counted ("1,001 DAI", "USDC / USDT LP + 9.67 USDC"). */
   walletSends?: string | null
   walletReceives?: string | null
-  /** The Network cost row's value ("~ $0.42"), the same label Configure and Review showed; row hidden when absent. */
   networkCostLabel?: string | null
   block?: number | string | null
-  /** Epoch ms; rendered as a localized date row when present. */
   dateMs?: number | null
   hash?: string | null
   /** Where the hash + explorer link point; omit to render the hash as plain text. */
@@ -70,15 +50,12 @@ export type TransactionReceiptData = {
   hashExternal?: boolean
   /** The block explorer's page for the hash, behind the Explorer button, when the hash itself links in-app. */
   explorerHref?: string | null
-  /** The external link's button text ("View on Etherscan"); "Explorer" when absent. */
   explorerLabel?: string | null
   /** Extra plain result rows (minimum received, price impact, …) rendered below the receipt card. */
   metrics?: ActionMetricRow[]
-  /** The action's own small receipt: no market, block, date or barcode. */
   compact?: boolean
   /** Result rows the small receipt keeps, after the costs (Withdraw's Deposited, Market and interest earned; a health factor). */
   receiptRows?: Array<{ id: string; label: string; value: string }>
-  /** Play the reveal animation on mount (default true). */
   animate?: boolean
 }
 
@@ -94,10 +71,7 @@ function barcodeBars(hash: string) {
   return bars
 }
 
-/**
- * A transaction hash as every receipt shows it: 0x1234…abcd. A simulated hash (`sim-…`, never sent to a chain) is
- * shown in the same form, from a stable digest of it, so every receipt reads alike.
- */
+/** A transaction hash as every receipt shows it: 0x1234…abcd. */
 export function shortReceiptHash(hash: string): string {
   if (/^0x[0-9a-fA-F]{9,}$/.test(hash)) return `${hash.slice(0, 6)}…${hash.slice(-4)}`
   if (/^0x[0-9a-fA-F]*$/.test(hash)) return hash
@@ -117,7 +91,6 @@ function formatReceiptDate(ms: number) {
 const TONES = {
   confirmed: {
     icon: CheckCircle2,
-    // Avana cyan with white text (B1l): the pale green pill was unreadable.
     accent: "border-t-brand",
     pill: "border-brand bg-brand text-white",
     glyph: "bg-brand text-white",
@@ -138,7 +111,6 @@ const TONES = {
 
 type ReceiptRow = { id: string; label: string; value: ReactNode; tooltip?: string }
 
-/** The rows a folded receipt keeps longest, the first named last to go. */
 const KEPT_ROWS: readonly string[] = ["amount", "hf", "health-factor", "fee", "network"]
 
 export function TransactionReceipt({ data, className }: { data: TransactionReceiptData; className?: string }) {
@@ -148,13 +120,11 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
   const tone = TONES[data.tone ?? "confirmed"]
   const StatusIcon = tone.icon
   const spin = data.tone === "pending" && "animate-spin motion-reduce:animate-none"
-  // The long form (`compactReceipt: false`) also lists the value, block and date.
   const details = !data.compact
   // A fee under a cent reads "<$0.01", never "$0.00" (a fee was paid).
   const fee = (usd: number) => (usd > 0 && usd < 0.01 ? `<${exact(0.01)}` : exact(usd))
 
-  // One way to the block explorer: the receipt page (`hashExternal`) has its own button under the receipt, so there the
-  // hash is plain text and the corner link stays off.
+  // One way to the block explorer: the receipt page (`hashExternal`) has its own button under the receipt, so there the hash is plain text and the corner link stays off.
   const hashLink = data.hash && data.hashHref && !data.hashExternal
   const explorerHref = data.hashExternal ? null : data.explorerHref
   const linkClass =
@@ -176,18 +146,13 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
     )
   ) : null
 
-  // The review's rows, in its names and order (`orderPreviewRows`), what the action did first and its costs last.
-  // A rate row that repeats the amount (Repay's "Repay amount") would list the same figure twice.
   const rate =
     data.rateLabel && data.rateValue && data.rateValue.trim() !== data.amountLabel?.trim()
       ? [{ id: "rate", label: data.rateLabel, value: data.rateValue, tooltip: "rate" }]
       : []
-  // What a swap bought reads right under what it sold; a position's own APY among its figures.
   const bought = data.rateLabel === "Received" || data.rateLabel === "Minimum received"
   const positionRate = data.rateLabel === "Position APY"
-  // "Pledge $5,158.10" over "You sent FRAX / USDC LP ($5,158.10)" says it twice: one row, with what was sent.
   const amount = data.amountLabel?.trim()
-  // The whole figure, not its last digits: "1 ETH" is not in "1.001 ETH" or "0.1 ETH".
   const states = (flow: string | null | undefined) => Boolean(flow && amount) && ` ${flow}`.replace("(", " ").includes(` ${amount}`)
   const moved = amount ? [data.walletSends, data.walletReceives].find((flow) => states(flow)) : undefined
   const rows: ReceiptRow[] = [
@@ -197,12 +162,10 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
     ...(bought ? rate : []),
     ...(data.walletSends && data.walletSends !== moved ? [{ id: "sent", label: "You sent", value: data.walletSends }] : []),
     ...(data.walletReceives && data.walletReceives !== moved ? [{ id: "received", label: "You received", value: data.walletReceives }] : []),
-    // An amount already in dollars needs no separate Value row.
     ...(details && typeof data.amountUsd === "number" && !data.amountLabel?.trim().startsWith("$")
       ? [{ id: "value", label: "Value", value: exact(data.amountUsd) }]
       : []),
     ...(bought || positionRate ? [] : rate),
-    // The review's green "Risk premium +X%" beside its rate, the same on the receipt (18 and 29).
     ...(data.ratePremium
       ? [{ id: "risk-premium", label: "Risk premium", value: <span className="text-emerald-500">{data.ratePremium}</span> }]
       : []),
@@ -236,7 +199,6 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
               )}
             >
               {data.tone === undefined || data.tone === "confirmed" ? (
-                // Confirmed: the tick draws itself on and the pill pops, once, as the receipt lands.
                 <span className={cn("inline-flex", animate && "check-pop")} data-checked="true">
                   <DrawnCheck drawn drawIn={animate} className="size-3.5" strokeWidth={3} />
                 </span>

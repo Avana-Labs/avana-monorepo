@@ -35,17 +35,7 @@ import type { QuickStat } from "@/app/lib/borrow-detail"
 import { formatPercent } from "@/app/lib/format"
 import { tokenDisplayName } from "@/app/lib/markets/token-names"
 
-/**
- * Server-only lend detail builder. The lend detail page calls this so its numbers come from
- * services/convex and match the list/hero:
- *   - the page is resolved from its services/convex snapshot row (no row -> 404)
- *   - reference values (supplied / borrowed / utilization / APY) <- snapshot
- *   - HERO chart (total supplied) <- daily series, preloaded on the page
- *   - risk / about / faqs / transactions / IRM <- services/convex queries
- *   - "Price" quick stat <- live price snapshot
- * A section services/convex does not serve renders its empty state. Kept OUT of `./index.ts`
- * because that barrel is also imported by client components.
- */
+/** Server-only lend detail builder. Kept OUT of `./index.ts` because that barrel is also imported by client components. */
 
 /** Convex `getQuickStats` emits asset-style ids; map each to the mock ids it overrides. */
 function mergeConvexQuickStats(
@@ -83,7 +73,6 @@ function applyRiskParametersToAbout(
     about: {
       ...detail.about,
       governanceParameters: {
-        // A fixture Hub's reserve factor is the one its Deposit APY is priced with, as Key Statistics states it.
         parameters: withFixtureReserveFactor(riskParameters.parameters, fixtureRates).map((parameter) => ({
           id: parameter.id,
           label: parameter.label,
@@ -96,7 +85,6 @@ function applyRiskParametersToAbout(
   }, fixtureRates)
 }
 
-/** A fixture Hub's Governance activity names the reserve factor its Deposit APY is priced with. */
 function withFixtureChangelog(
   detail: LendMarketDetail,
   fixtureRates: ReturnType<typeof lendFixtureRates>,
@@ -138,7 +126,6 @@ function injectLendContractAddressStats(
 
 async function getLendMarketDetailFromConvexUncached(id: string): Promise<LendMarketDetail | null> {
   const slug = id
-  // Supply hero and quick stats are loaded on the page.
   const hydration = await fetchLendDetailHydration(slug, `/earn/assets/${id}`)
   const {
     snapshot: row,
@@ -151,10 +138,8 @@ async function getLendMarketDetailFromConvexUncached(id: string): Promise<LendMa
     contractAddresses,
     supplyBorrow,
   } = hydration ?? {}
-  // The page exists only for a Hub asset services/convex reports.
   if (!row) return null
   const snapshot = withLendFixture(row)
-  // A test network's made-up usage is priced on Aave's curve: the rate card draws that curve, not the chain's.
   const fixtureRates = lendFixtureRates(row)
   const rateModel = fixtureRates ? fixtureInterestRateModel(fixtureRates) : interestRateModel
   const market = lendMarketFromSnapshot({ ...row, scope: "lend" }, 1, Date.now())
@@ -187,10 +172,8 @@ async function getLendMarketDetailFromConvexUncached(id: string): Promise<LendMa
         (supplyBorrow as typeof detail.supplyBorrow | null) ?? detail.supplyBorrow,
         snapshot,
       ),
-      // The client overlays the wallet's own session transactions on top of this.
       transactions: (transactions as typeof detail.transactions | null) ?? [],
-      // Single-source Supply APY: the risk metric is realigned to the headline value Key
-      // Statistics shows, so the page never renders two different rates; the premium is the row's green "+X%".
+      // Single-source Supply APY: the risk metric is realigned to the headline value Key Statistics shows, so the page never renders two different rates; the premium is the row's green "+X%".
       risk: alignRiskPremiumYield(
         alignRiskSupplyApyMetric(
           withRiskFixture((risk as typeof detail.risk | null) ?? EMPTY_RISK_ASSESSMENT, row.chainId, market.asset.symbol),
@@ -200,7 +183,6 @@ async function getLendMarketDetailFromConvexUncached(id: string): Promise<LendMa
       ),
       utilizationPct: headline.utilizationPct,
       borrowAprPct: headline.borrowAprPct,
-      // Without the services/convex rate curve the IRM card shows its empty state.
       protocolParameters: rateModel ? irmProtocolParameters(rateModel) : [],
     },
     content,
@@ -228,11 +210,9 @@ async function getLendMarketDetailFromConvexUncached(id: string): Promise<LendMa
   )
 }
 
-// Request-scoped memoization keeps the detail builder safe if the route is rendered
-// more than once during the same RSC request.
+// Request-scoped memoization keeps the detail builder safe if the route is rendered more than once during the same RSC request.
 export const getLendMarketDetailFromConvex = cache(getLendMarketDetailFromConvexUncached)
 
-/** Merge page preloadQuery results onto lend detail (C03 — avoid double HTTP fetch). */
 export function applyLendPreloadedOverlays(
   detail: LendMarketDetail,
   overlays: {

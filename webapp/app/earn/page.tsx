@@ -19,7 +19,6 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function LendPage() {
-  // Render per request (see `instant` in app/layout.tsx).
   await connection()
 
   const pageData = await fetchLendPage()

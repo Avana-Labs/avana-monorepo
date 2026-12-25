@@ -14,17 +14,12 @@ type BandDoc = Pick<CollateralMarketDoc, "chainId" | "slug" | "marketId" | "kind
 
 const poolKeyOf = (doc: BandDoc) => `${doc.chainId}:${doc.pool.toLowerCase()}`
 
-/**
- * The market a band belongs to: its pair on its Spoke, so every pool of the same two tokens there (one per fee tier)
- * reads as one. A band whose doc does not name its Spoke and tokens (the Sandbox's) keeps its pool's key.
- */
 export function pairKeyOf(doc: BandDoc): string {
   const tokens = doc.tokens
   if (!doc.spoke || !tokens || tokens.length !== 2) return poolKeyOf(doc)
   return `${doc.chainId}:${doc.spoke.toLowerCase()}:${tokens.map((token) => token.toLowerCase()).sort().join("/")}`
 }
 
-/** The pools' fee tiers of a pair's bands, lowest first ("0.01%", "0.05%"); empty when their names do not give them. */
 function pairFeeTiers(bandDocs: readonly BandDoc[]): string[] {
   const fees = new Map<string, number>()
   for (const doc of bandDocs) {
@@ -37,10 +32,6 @@ function pairFeeTiers(bandDocs: readonly BandDoc[]): string[] {
 const canonicalFirst = (a: BandDoc, b: BandDoc) =>
   Number(b.kind === "full-range") - Number(a.kind === "full-range") || Number(a.marketId) - Number(b.marketId)
 
-/**
- * The band market slugs of the market `slug` belongs to (every band of every pool of its pair on its Spoke),
- * canonical first; just `slug` when it is not listed.
- */
 export function poolBandSlugs(slug: string, docs: readonly BandDoc[]): string[] {
   const doc = docs.find((entry) => entry.slug === slug)
   if (!doc) return [slug]
@@ -51,17 +42,10 @@ export function poolBandSlugs(slug: string, docs: readonly BandDoc[]): string[] 
     .map((entry) => entry.slug)
 }
 
-/** The market's canonical band slug (its page's URL). */
 export function canonicalBandSlug(slug: string, docs: readonly BandDoc[]): string {
   return poolBandSlugs(slug, docs)[0] ?? slug
 }
 
-/**
- * One row per pair on its Spoke (each of its pools' bands, listed in `bandIds`). TVL and the wallet's collateral are summed over the bands;
- * LTV is up to the best band's; the debt reserves (and so the available liquidity) are the Spoke's, shared by the
- * bands; the fee APR and premium are the canonical band's; capacity filled is weighted by TVL. The band label gives way
- * to the pair's fee tiers ("0.01% · 0.05%") when the bands' names give them, else it is dropped.
- */
 export function groupBorrowPoolRows(rows: readonly BorrowPoolRow[], docs: readonly BandDoc[]): BorrowPoolRow[] {
   const groups = new Map<string, BorrowPoolRow[]>()
   for (const row of rows) {
@@ -108,13 +92,7 @@ export function groupBorrowPoolRows(rows: readonly BorrowPoolRow[], docs: readon
   })
 }
 
-/**
- * The Borrow figures (TVL, capacity filled) of each band market, by slug, for the Collateral bands section. A chain lists
- * every band market as a Borrow row of its own. The Sandbox lists one row per pool and cuts both bands from it
- * (`sandbox-mode/collateral-bands`), so its Custom band has no row: with `poolRowFallback`, a band without a row reads
- * its pool's capacity filled, and so carries the same share of the pool's debt as of its TVL. Its TVL stays the band's
- * own. Without the option a band without a row has no figures, so a chain never shows one band's debt for another.
- */
+/** The Borrow figures (TVL, capacity filled) of each band market, by slug, for the Collateral bands section. Without the option a band without a row has no figures, so a chain never shows one band's debt for another. */
 export function bandFiguresFromRows(
   rows: readonly Pick<BorrowPoolRow, "id" | "tvlUsd" | "capacityFilledPct">[],
   docs: readonly BandDoc[],
@@ -129,11 +107,9 @@ export function bandFiguresFromRows(
   }
 }
 
-/** An NFT the pool sidebar can act on, and the band market it runs in. */
 export type PoolNftOption = {
   id: string
   marketId: string
-  /** A pledged NFT (its recorded market) or the wallet's LP not yet pledged (the market routeOf gives its ticks). */
   source: "pledged" | "wallet"
   positionKey?: `0x${string}`
   walletUsd6?: bigint
@@ -141,18 +117,12 @@ export type PoolNftOption = {
   valueUsd6?: bigint
 }
 
-/** Largest first; an NFT whose value is unknown last. */
 const largestFirst = (a?: bigint, b?: bigint) => {
   const left = a ?? -1n
   const right = b ?? -1n
   return right > left ? 1 : right < left ? -1 : 0
 }
 
-/**
- * The wallet's NFTs in a pool's bands: each pledged NFT with its recorded market, and the wallet's unpledged LP per
- * band (the balance reader routes each NFT with routeOf on its ticks). Each kind is listed largest first (a
- * pledged NFT valued in its market when `markets` is given), so an action's default NFT is the wallet's largest.
- */
 export function poolNftOptions(
   account: BorrowAccountState | null | undefined,
   bandSlugs: readonly string[],
@@ -185,10 +155,6 @@ export function poolNftOptions(
   return [...pledged, ...wallet]
 }
 
-/**
- * The band an action on the pool page runs in: the selected NFT's, else the band of the wallet's first NFT the action
- * needs (unpledged LP to pledge, a pledged NFT to remove, claim or increase), else the canonical band.
- */
 export function bandForAction(
   kind: "supply" | "remove" | "claim" | "increase",
   options: readonly PoolNftOption[],

@@ -3,10 +3,7 @@ import type { DashboardWalletBalanceRow } from "@/app/lib/swap-system/wallet-bal
 type StakeMarket = { symbol: string; priceUsd: number }
 type StakePosition = { amount: number }
 
-/**
- * The Sandbox wallet's Umbrella stake tokens (stkGHO, stkUSDC, …) as Dashboard wallet rows: one per staked market,
- * valued at the market's price. Stake tokens cannot be swapped, so each row is marked protocol-locked.
- */
+/** The Sandbox wallet's Umbrella stake tokens (stkGHO, stkUSDC, …) as Dashboard wallet rows: one per staked market, valued at the market's price. Stake tokens cannot be swapped, so each row is marked protocol-locked. */
 export function sandboxUmbrellaStakeRows(
   umbrella: { markets?: Record<string, StakeMarket>; positions?: Record<string, StakePosition> } | null | undefined,
   priceFor?: (symbol: string) => number | undefined,
@@ -21,10 +18,6 @@ export function sandboxUmbrellaStakeRows(
   })
 }
 
-/**
- * One Umbrella stake as a wallet row, in Sandbox and on a chain alike (check 105: the Sepolia Portfolio had no row for
- * a 100 GHO stake). The row's icon is the staked asset's; its action is Unstake, since a stake token cannot be swapped.
- */
 export function umbrellaStakeWalletRow(stake: {
   id: string
   symbol: string

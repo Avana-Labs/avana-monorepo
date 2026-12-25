@@ -10,17 +10,10 @@ import { WalletAvatar } from "./wallet-avatar"
 type AccountTriggerProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   size: WalletControlSize
   address: string
-  /** Shown in place of the short address: "Sandbox" on the Sandbox's chip, or the wallet's ENS name. */
   label?: string
-  /** The Sandbox's control: frameless like the connected wallet, with a gray hover in place of the cyan one. */
   chip?: boolean
 }
 
-/**
- * The header's control for a connected wallet: its avatar, short address and a small chevron, or the Sandbox's
- * chip, opening the account panel. It is as wide as its content, up to the shared cap (WALLET_TRIGGER_WIDTH). The
- * SDK-free control and the wallet SDK's control both render it, so nothing moves when one takes over from the other. It has no menu code of its own: the panel's Radix trigger wraps it, and the chevron turns while it is open.
- */
 export const AccountTrigger = forwardRef<HTMLButtonElement, AccountTriggerProps>(function AccountTrigger(
   { size, address, label, chip = false, title, className, ...props },
   ref,

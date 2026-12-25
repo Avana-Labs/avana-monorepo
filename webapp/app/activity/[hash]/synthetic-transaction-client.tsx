@@ -20,17 +20,10 @@ import {
   type SandboxReceiptRow,
 } from "@/app/lib/transactions/stored-receipt-view"
 
-/** One stored Sandbox transaction, answered in this tab by the Sandbox engine. */
 const transactionByHashRef = makeFunctionReference<"query">("sandbox/transactions:getTransactionByHash")
 /** How long the Sandbox engine may take to answer before the page says it is not answering. */
 export const SANDBOX_RECEIPT_TIMEOUT_MS = 8_000
 
-/**
- * The receipt of a simulated Sandbox transaction, in the one receipt every action ends on: the receipt the action
- * showed when this browser kept it, else the same layout rebuilt from the Sandbox engine running in this tab (or the
- * swap session's own record). Outside Sandbox there is no simulated transaction to show; the page renders the chain
- * receipt there instead (`ChainTransactionClient`).
- */
 export function SyntheticTransactionClient({ hash }: { hash: string }) {
   const { t } = useTranslation()
   const sandbox = useIsSandbox()
@@ -46,8 +39,6 @@ export function SyntheticTransactionClient({ hash }: { hash: string }) {
       transaction.approvalTransactionHash === hash,
   )
 
-  // When the engine cannot answer, the query stays `undefined`: time out so the user gets a status line instead of
-  // an empty card under the title. The lines are the chain receipt's, so both modes read the same.
   const [timedOut, setTimedOut] = useState(false)
   useEffect(() => {
     if (!sandbox || remembered || receipt !== undefined) return

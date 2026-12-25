@@ -11,7 +11,6 @@ import {
 } from "@/app/lib/swap-system/wallet-balances"
 import { useConvexProductWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
 
-/** A wallet token a Lend market accepts, with that market's APY. */
 export type DepositableToken = {
   marketId: string
   symbol: string
@@ -24,11 +23,6 @@ export type DepositableToken = {
 /** Below this a token is dust: not worth a deposit suggestion. */
 const MIN_DEPOSIT_VALUE_USD = 1
 
-/**
- * Wallet tokens × Lend markets: each liquid token a live Lend market takes, with its APY, largest yearly earnings
- * first, then largest value. LP tokens and unpriced tokens are left out. A market at 0% still takes deposits (a fresh
- * test network has no borrowers yet), so it stays in the list.
- */
 export function joinDepositableTokens(
   rows: readonly DashboardWalletBalanceRow[],
   markets: Readonly<Record<string, LendMarket>>,
@@ -52,8 +46,6 @@ export function joinDepositableTokens(
       symbol: match.market.asset.symbol,
       balance: (current?.balance ?? 0) + row.amount,
       valueUsd: (current?.valueUsd ?? 0) + row.valueUsd,
-      // Supply APY, the rate My deposits, /lend and the deposit form show: totalApy added the rewards APR on top, so
-      // frxUSD read 4.99% deposited and 5.99% available.
       apyPct: match.market.supplyApy * 100,
     })
   }
@@ -64,10 +56,8 @@ export function joinDepositableTokens(
     )
 }
 
-/** A liquid token the wallet holds (no LP tokens), its balances summed. */
 export type WalletHolding = { symbol: string; balance: number; valueUsd: number }
 
-/** The wallet's liquid priced tokens, largest value first. */
 export function walletHoldings(rows: readonly DashboardWalletBalanceRow[]): WalletHolding[] {
   const bySymbol = new Map<string, WalletHolding>()
   for (const row of rows) {
@@ -84,13 +74,11 @@ export function walletHoldings(rows: readonly DashboardWalletBalanceRow[]): Wall
   return [...bySymbol.values()].sort((left, right) => right.valueUsd - left.valueUsd)
 }
 
-/** The wallet's depositable tokens, its liquid holdings, and how many priced holdings the Wallet tab lists. */
 export function useDepositableTokens(walletId: string | null | undefined): {
   tokens: DepositableToken[]
   holdings: WalletHolding[]
   walletRowCount: number
   walletValueUsd: number
-  /** False while the wallet's balances load. */
   loaded: boolean
 } {
   const balances = useConvexProductWalletBalances(walletId)

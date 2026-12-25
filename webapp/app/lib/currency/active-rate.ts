@@ -46,13 +46,7 @@ export function setActiveLocale(language: LanguageCode): void {
   activeLocale = LANGUAGE_HTML_LANG[language] ?? "en-US"
 }
 
-/**
- * The server renders many visitors' pages at once from one process, and React interleaves them, so a module value
- * cannot hold one page's language there: on the server the locale is read from the page's own React context, which
- * React keeps per page while it renders (DisplayPreferencesProvider registers the reader), en-US outside a provider.
- * Where no provider module is loaded (Server Components, which never set the module value, and plain unit tests) and
- * in the browser, where there is one page, it is the module value.
- */
+/** Where no provider module is loaded (Server Components, which never set the module value, and plain unit tests) and in the browser, where there is one page, it is the module value. */
 let serverLocaleReader: (() => string | null | undefined) | null = null
 
 export function registerServerLocaleReader(read: () => string | null | undefined): void {
@@ -64,19 +58,12 @@ export function getActiveLocale(): string {
   return activeLocale
 }
 
-/** Convert a USD amount to the active currency (identity when USD). */
 export function toActive(usdValue: number): number {
   return usdValue * active.rate
 }
 
-/**
- * Compose an already-formatted numeric body with the active currency symbol,
- * placing the minus sign OUTSIDE the symbol ("-$500", never "$-500") and never
- * emitting a negative sign for a value that rounds to zero ("$0.00", never
- * "$-0.00"). Shared by every USD formatter so negative handling is uniform.
- */
+/** Compose an already-formatted numeric body with the active currency symbol, placing the minus sign OUTSIDE the symbol ("-$500", never "$-500") and never emitting a negative sign for a value that rounds to zero ("$0.00", never "$-0.00"). */
 export function withCurrencySymbol(value: number, formattedAbs: string): string {
-  // Any non-zero digit, in any locale's separators ("0,00" in German is zero; Number() would read NaN).
   const negative = value < 0 && /[1-9]/.test(formattedAbs)
   const text = `${negative ? "-" : ""}${active.symbol}${formattedAbs}`
   // Arabic: held left to right, never "$5-" or "7.4M$" (locale-digits bidiFigure; inlined, as that module reads this one).

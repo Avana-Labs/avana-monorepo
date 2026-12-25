@@ -1,8 +1,4 @@
-/**
- * The "Enter the testnet" click made before sign-in: the welcome page marks it, and the onboarding page enters the
- * testnet by itself once the wallet is signed in. Kept apart from the funding store so the guest welcome page, which
- * every route can show, carries no more than this.
- */
+/** The "Enter the testnet" click made before sign-in: the welcome page marks it, and the onboarding page enters the testnet by itself once the wallet is signed in. */
 
 const ENTER_INTENT_KEY = "avana.enter-testnet-intent"
 /** A connect abandoned in the modal should not enter the testnet much later. */

@@ -5,12 +5,6 @@ import { X } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 
-/**
- * Close at the right end of a full-page flow's top bar below lg (/swap, /actions/*, /ask): a plain × in a 40px hit
- * area, muted until hovered. It was a filled Avana-cyan circle that read as the page's main button.
- * The -mr-2.5 pulls the box out by the icon's inset, so the × lines up with the page's gutter as the logo does on the
- * left.
- */
 export const PAGE_CLOSE_BUTTON_CLASS =
   "-mr-2.5 inline-flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
 
@@ -20,7 +14,6 @@ export function PageCloseButton({
   className,
 }: {
   onClick?: () => void
-  /** Without a handler (a loading state), Close is a link to this page. */
   href?: string
   className?: string
 }) {

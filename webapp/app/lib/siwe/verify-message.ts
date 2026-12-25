@@ -11,7 +11,6 @@ export type SiweCheck = {
   host: string
   /** The nonce issued to this browser. */
   nonce: string
-  /** The app's chain, or its chains (Ethereum and Base of this network). */
   chainId: number | readonly number[]
   now?: Date
 }

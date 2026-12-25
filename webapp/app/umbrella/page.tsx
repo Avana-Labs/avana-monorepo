@@ -32,16 +32,12 @@ export default async function UmbrellaPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
-  // Render per request (see `instant` in app/layout.tsx).
   await connection()
-  // `?tab=cooldown` (the header's "+" menu) opens the action sidebar on that tab; anything else opens on Stake.
   const params = await searchParams
   const initialAction = parseUmbrellaTab(params[UMBRELLA_TAB_PARAM])
-  // `&asset=USDC` (a Portfolio stake row's Unstake) opens on that reserve.
   const initialAsset = parseUmbrellaAsset(params[UMBRELLA_ASSET_PARAM])
   // `&amount=100` (an Ask AI stake proposal) prefills the action's amount; an outside link never does.
   const initialAmount = openedFromApp(await headers()) ? parseUmbrellaAmount(params[UMBRELLA_AMOUNT_PARAM]) : undefined
-  // Sandbox: the Sandbox's Umbrella markets and the simulated wallet's stakes.
   if (await isSandboxRequest()) {
     return (
       <PageTransition>

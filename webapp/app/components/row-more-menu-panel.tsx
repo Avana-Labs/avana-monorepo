@@ -33,7 +33,6 @@ function ItemLink({ item }: { item: RowMoreItem }) {
   )
 }
 
-/** The Radix half of RowMoreMenu, loaded on first intent so Earn and Borrow don't ship it on first load. */
 export function RowMoreMenuPanel({
   items,
   label,
@@ -48,7 +47,6 @@ export function RowMoreMenuPanel({
   defaultOpen?: boolean
 }) {
   const { t } = useTranslation()
-  // Closed on any navigation: the page keeps its hidden previous route, and its open menu with it.
   const [open, setOpen] = useState(Boolean(defaultOpen))
   const pathname = usePathname()
   const [openedOn] = useState(pathname)

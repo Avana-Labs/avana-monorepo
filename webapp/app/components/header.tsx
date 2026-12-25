@@ -14,25 +14,19 @@ import { useNavigationPrefetch } from "./navigation-prefetch"
 import { DesktopHeader } from "./site-chrome/desktop-header"
 import { LazyHeaderMore } from "./lazy-header-more"
 
-/**
- * The phone header's round buttons (header B after pro.aave.com): each icon in a 36px circle with the
- * hairline border, black in light mode and white in dark, like the Connect pill beside them.
- */
+/** The phone header's round buttons (header B after pro.aave.com): each icon in a 36px circle with the hairline border, black in light mode and white in dark, like the Connect pill beside them. */
 const ROUND_ICON =
   "inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border text-foreground [&>button]:size-full [&>button]:rounded-full [&_svg]:size-[18px] [&>button:hover]:bg-hover"
 
-/** `desktopOnly`: a focused route (Ask AI, swap, an action page) that keeps its own header on phones. */
 export function Header({ desktopOnly = false }: { desktopOnly?: boolean } = {}) {
   const { t } = useTranslation()
-  // Warm eligible routes only after the current page loads and the connection allows it.
   const { isSignedIn } = useSiweAuth()
   const prefetchNavigation = useNavigationPrefetch(isSignedIn)
   const [mounted, setMounted] = useState(false)
   const [showDivider, setShowDivider] = useState(false)
   const headerRef = useRef<HTMLElement | null>(null)
   const renderMobileBrand = () => <MobileHeaderBrand />
-  // Ask AI, "⋯" (network, theme, Settings), the wallet, Search, then the menu at the far end, as pro.aave.com orders
-  // its phone header. Below 360px Ask AI gives way (the menu lists it), so the row never wraps.
+  // Ask AI, "⋯" (network, theme, Settings), the wallet, Search, then the menu at the far end, as pro.aave.com orders its phone header. Below 360px Ask AI gives way (the menu lists it), so the row never wraps.
   const renderMobileActions = () => (
     <>
       <span className={cn(ROUND_ICON, "max-[359px]:hidden")}>
@@ -56,9 +50,6 @@ export function Header({ desktopOnly = false }: { desktopOnly?: boolean } = {}) 
   }, [])
 
   // Phone chrome: divider only after the page scrolls past the header (desktop always shows it).
-  // Ask / action flow headers keep a permanent border-b on their own sticky bars.
-  // Use border-b (not inset shadow) so the line stays visible above the inner
-  // chrome rows on mobile — inset shadows paint under descendant content.
   useEffect(() => {
     if (!mounted) return
 
@@ -108,7 +99,6 @@ export function Header({ desktopOnly = false }: { desktopOnly?: boolean } = {}) 
   return (
     <header
       ref={headerRef}
-      // A wallet sheet keeps this header live above its backdrop (globals.css), as the phone menu does.
       data-site-header=""
       className={cn(
         "sticky top-0 z-40 flex h-14 items-center border-b bg-background text-foreground transition-[border-color] duration-200 lg:h-12 lg:border-border",

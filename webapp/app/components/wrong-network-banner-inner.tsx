@@ -20,7 +20,6 @@ export function WrongNetworkBannerInner() {
       askedFor.current = null
       return
     }
-    // One request per wrong chain, so a dismissed prompt does not reopen in a loop.
     const key = walletChainName ?? "unknown"
     if (askedFor.current === key) return
     askedFor.current = key

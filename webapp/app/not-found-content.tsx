@@ -4,7 +4,6 @@ import Link from "next/link"
 import { MESSAGE_PAGE_MAIN_ACTION, MessagePage } from "@/app/components/message-page"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 
-/** The not-found page's copy, in the viewer's language (it stayed English on every language). */
 export function NotFoundContent() {
   const { t } = useTranslation()
   return (

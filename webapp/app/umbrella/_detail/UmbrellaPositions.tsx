@@ -46,52 +46,28 @@ import { formatPct, formatUsd, tokenFigure } from "./format"
 
 type SelectAction = (marketId: string, action: UmbrellaActionKind) => void
 
-/**
- * A figure in a tone: the tone colours the figure itself, so the cell's white text in dark mode does not cover it (as
- * Portfolio 2's account tables do).
- */
 function Toned({ tone, children }: { tone?: string; children: ReactNode }) {
   return tone ? <span className={tone}>{children}</span> : <>{children}</>
 }
 
-/** The asset's name under its reserve, without a testnet token's "Test" ("Test GHO" reads "GHO"). */
 export function reserveCaption(assetName: string | null | undefined): string | null {
   return assetName?.replace(/^Test\s+/i, "") || null
 }
 
-/**
- * Each column's narrowest whole width at the type scale, padding included: the #; the reserve's 32px icon by
- * "WETH reserve"; Deposited's "99,999.99 USDC"; In cooldown's and Rewards' headers with their help icons; the h-8 Claim
- * button. The table takes them as shares of its width, so its columns never add up to more than the section. The reserve
- * column has the room the figures' columns spare ("USDC rese…" cut by 5px at 1440, where the
- * section is the table's 680px). The cells inset 12px rather than the lists' 16px (CELL_X below), and In cooldown has the
- * room "In cooldown ⓘ" needs on one line (P9: it wrapped at 1440), as do the German, French, Portuguese,
- * Russian and Turkish headings; a longer translation still wraps to two lines at most inside its strip. T10:
- * with the shorter reserve words ("WETH Reserve", the longest at ~101px) the reserve column gives 4px and In cooldown
- * 1px to Rewards, so "Recompensas" and "Récompenses" (~82px) stay inside their column instead of running into Claim's.
- */
-// No In cooldown column (redundant): a tag beside the reserve's name says "Cooldown", and the reserve
-// column takes its room.
+/** Each column's narrowest whole width at the type scale, padding included: the #; the reserve's 32px icon by "WETH reserve"; Deposited's "99,999.99 USDC"; In cooldown's and Rewards' headers with their help icons; the h-8 Claim button. */
 export const POSITION_COLUMN_MIN_PX = [40, 295, 124, 107, 108] as const
 
-/** The cells' side padding: 12px, so the six columns' headings and figures fit the 680px section (P9). */
 const CELL_X = "px-3"
 
-/**
- * The narrowest section the table draws whole in, the sum of those columns. A narrower section (a phone, and the main
- * column beside the action card from lg until it reaches this) shows the phone cards instead, by a container query
- * on the section, so no column is ever cut. Literal in the classes below for Tailwind.
- */
+/** The narrowest section the table draws whole in, the sum of those columns. */
 export const POSITIONS_TABLE_MIN_PX = 674
 const TABLE_VIEW_CLASS = "hidden [@container_(min-width:674px)]:block"
 const CARDS_VIEW_CLASS = "space-y-4 [@container_(min-width:674px)]:hidden"
 
 const HEADER_ROW_CLASS = cn(TABLE_HEADER_ROW_CLASS, "[&>th]:whitespace-normal [&>th]:leading-4")
 
-/** A column's share of the table's width. */
 const columnShare = (px: number) => `${((px / POSITIONS_TABLE_MIN_PX) * 100).toFixed(3)}%`
 
-/** The sandbox positions table and mobile cards backed by live shares and rewards. */
 export function UmbrellaPositions({
   onSelectMarket,
   onAction,
@@ -101,12 +77,10 @@ export function UmbrellaPositions({
 }) {
   const { t } = useTranslation()
   const { entries, loaded } = useUmbrella()
-  // A guest by access, which is right from the first render: a signed-in or Sandbox wallet still being read reads
-  // "Loading your positions…", never the guest line first.
+  // A guest by access, which is right from the first render: a signed-in or Sandbox wallet still being read reads "Loading your positions…", never the guest line first.
   const guest = useTransactAccess() === "guest"
   const showAmounts = useOptionalDisplayPreferences()?.showDollarAmounts ?? true
   const masked = (value: string) => (showAmounts ? value : "••••")
-  // Only reserves the wallet has a stake, unstaked supply or rewards in; a wallet balance alone is not a position.
   const rows = entries.filter(
     (entry) =>
       entry.market &&
@@ -121,10 +95,7 @@ export function UmbrellaPositions({
       <ActionMetricHelp text={t(hint)} topic={t(label)} />
     </span>
   )
-  // Empty-states spec, section 5: a guest gets one line, a read in flight or one that failed says
-  // so, and only a wallet whose reserves all read with nothing in them has "no positions yet", with Stake.
   const loading = !loaded || entries.some((entry) => entry.market && !entry.position && !entry.walletError)
-  // A guest's one connect line is in the hero above; the table stays empty rather than repeating it.
   const notice = loading
       ? t("Loading your positions…")
       : entries.length === 0 || entries.some((entry) => !entry.market)
@@ -206,7 +177,6 @@ export function UmbrellaPositions({
       </div>
       <div className={CARDS_VIEW_CLASS}>
         {!rows.length ? (
-          // A guest's phone shows no empty gray box: the hero's connect line above already says it.
           emptyContent ? <div className="rounded-radius-lg border border-border bg-card px-4 py-6">{emptyContent}</div> : null
         ) : (
           rows.map((entry) => (
@@ -223,10 +193,6 @@ export function UmbrellaPositions({
   )
 }
 
-/**
- * A position on a phone: the table's row as a card, its figures alone. Its actions are the page's one bottom bar, Stake
- * and Manage: Claim lives in Manage, so no button repeats.
- */
 function UmbrellaPositionCard({
   entry,
   masked,
@@ -288,7 +254,6 @@ function UmbrellaPositionCard({
   )
 }
 
-/** The small tag beside a reserve's name while its stake cools down, or once it can be unstaken. */
 function CooldownTag({ status }: { status: ReturnType<typeof cooldownStatus> }) {
   const { t } = useTranslation()
   if (status !== "cooling" && status !== "ready") return null
@@ -304,7 +269,6 @@ function CooldownTag({ status }: { status: ReturnType<typeof cooldownStatus> }) 
   )
 }
 
-/** A position in the table: its reserve (with its cooldown tag), stake and rewards, with Claim on hover. */
 function UmbrellaPositionRow({
   entry,
   index,
@@ -376,7 +340,6 @@ function UmbrellaPositionRow({
           <Button
             size="table"
             variant="table-secondary"
-            // Below lg the pinned bar's Manage holds Claim: no second button in the row (768px).
             className={cn(ROW_BUTTON_CLASS, "max-lg:hidden")}
             disabled={!position.rewards.some((reward) => reward.amount > 0n)}
             onClick={() => onAction(entry.id, "claim")}

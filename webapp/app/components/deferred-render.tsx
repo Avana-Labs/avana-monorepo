@@ -8,11 +8,7 @@ type DeferredRenderProps = {
   className?: string
   initiallyVisible?: boolean
   rootMargin?: string
-  /**
-   * Also mount once the page has loaded and the browser is idle, at the latest this many ms after that, even if the
-   * section never nears the viewport. Without it the section waits for the viewport alone, and a page nobody scrolls
-   * (a full-page screenshot, a reader who stops halfway) keeps the fallback for good.
-   */
+  /** Also mount once the page has loaded and the browser is idle, at the latest this many ms after that, even if the section never nears the viewport. */
   idleTimeoutMs?: number
 }
 

@@ -1,12 +1,4 @@
-/**
- * The SINGLE LP-collateral valuation model: LPPriceUSD = Σ (weightᵢ × TokenPriceUSDᵢ), with
- * Σ weightᵢ = 1 and any number of constituents. Deliberately NOT the constant-product
- * 2·√(P0·P1), and no reserves / LP-total-supply derivation.
- *
- * One unpriced constituent makes the whole LP price `unavailable` — never a number derived
- * from incomplete data. Float here (display/collateral USD); position math stays bigint
- * fixed-point (credit-engine/units.ts).
- */
+/** Deliberately NOT the constant-product 2·√(P0·P1), and no reserves / LP-total-supply derivation. */
 
 /** A pool constituent with its NORMALIZED weight (fraction of 1). */
 export type WeightedConstituent = { symbol: string; weight: number }
@@ -17,11 +9,7 @@ export const WEIGHT_SUM_TOLERANCE = 1e-6
 type LpPriceResult =
   { ok: true; priceUsd: number } | { ok: false; reason: "empty" | "weights" | "unpriced"; detail?: string }
 
-/**
- * Weighted-average LP token USD price. `priceOf` resolves a constituent symbol to its
- * canonical USD price (undefined when unpriced). Returns `unavailable` — never a partial
- * number — when there are no constituents, the weights don't sum to 1, or any leg is unpriced.
- */
+/** Weighted-average LP token USD price. Returns `unavailable` — never a partial number — when there are no constituents, the weights don't sum to 1, or any leg is unpriced. */
 export function lpTokenPriceUsd(
   constituents: readonly WeightedConstituent[],
   priceOf: (symbol: string) => number | undefined,
@@ -50,11 +38,7 @@ export function lpTokenPriceUsd(
   return { ok: true, priceUsd }
 }
 
-/**
- * Normalize raw proportional weights into fractions summing to 1. Author pool weights as small
- * integers — equal-weight `[1,1,1]`, 50/25/25 as `[2,1,1]`, 80/20 as `[4,1]` — and this yields
- * exact fractions (unlike integer basis-points, which can't represent equal thirds exactly).
- */
+/** Normalize raw proportional weights into fractions summing to 1. */
 export function normalizeWeights<T extends { weight: number }>(items: readonly T[]): T[] {
   const total = items.reduce((sum, i) => sum + i.weight, 0)
   if (!(total > 0)) throw new Error("pool weights must be positive and sum to > 0")

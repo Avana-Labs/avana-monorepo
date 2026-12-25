@@ -2,10 +2,6 @@ import type { BorrowPageData } from "@/app/lib/data/providers/borrow/types"
 
 type HeroMetrics = BorrowPageData["heroMetrics"]
 
-/**
- * Borrow's headline without Loop: a Loop pool's collateral and what its Spoke's borrowers owe are Loop's own totals, so
- * Pledged and Outstanding Loans cover the same pools and Borrow + Loop counts every pledge and loan once. The rows stay listed: a loop is a pledge on its Spoke. "Available to borrow" is the Hub's, shared by both.
- */
 export function borrowOnlyTotals(
   metrics: HeroMetrics,
   pools: ReadonlyArray<{ loopPool?: boolean; tvlUsd: number; spoke: string }>,

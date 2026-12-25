@@ -5,14 +5,7 @@ import { TARGET_CHAIN_ID } from "@/app/lib/web3/target-chain"
 import { buildSiweMessage } from "./message"
 import { getSiweSession, parkSiweSession, resumeSiweSession, setSiweSession } from "./auth-store"
 
-/**
- * ConnectKit SIWE configuration. This unifies wallet connection and Sign-In With
- * Ethereum into a single ConnectKit flow: the modal connects the wallet, prompts the
- * SIWE signature, and only then reports "signed in". It is wired to the app's existing
- * SIWE endpoints establish an HttpOnly browser session. Convex access tokens are
- * minted on demand and retained only in memory.
- */
-/** Reads the wallet connected now (wagmi); set by the wallet runtime, which owns the wagmi config. */
+/** ConnectKit SIWE configuration. This unifies wallet connection and Sign-In With Ethereum into a single ConnectKit flow: the modal connects the wallet, prompts the SIWE signature, and only then reports "signed in". */
 let readConnectedWallet: () => string | undefined = () => undefined
 
 export function setConnectedWalletReader(read: () => string | undefined): void {
@@ -30,11 +23,9 @@ async function fetchNonce(): Promise<string> {
 const NONCE_WHEN_NEEDED = "when-needed"
 
 export const siweConfig: SIWEConfig = {
-  // ConnectKit asks for a nonce on every page and every 5 minutes, signed in or not. A signed-in wallet signs nothing,
-  // so it gets one only if it is asked to sign in again.
+  // ConnectKit asks for a nonce on every page and every 5 minutes, signed in or not.
   getNonce: async () => (getSiweSession() ? NONCE_WHEN_NEEDED : fetchNonce()),
 
-  // ConnectKit awaits this, though its type says a plain string.
   createMessage: (async ({ nonce, address, chainId }: Parameters<SIWEConfig["createMessage"]>[0]) =>
     buildSiweMessage({
       address,
@@ -57,12 +48,9 @@ export const siweConfig: SIWEConfig = {
     return true
   },
 
-  // ConnectKit polls this to know whether the wallet is already signed in. The root
-  // layout hydrates this non-secret wallet metadata from the HttpOnly session.
+  // ConnectKit polls this to know whether the wallet is already signed in.
   getSession: async () => {
-    // After a disconnect the server session stays: reconnecting the same wallet reads it back instead of asking
-    // to sign again. ConnectKit also asks right after a disconnect and every 5 minutes, so it is read back only for the
-    // wallet connected now; with none connected the page stays signed out.
+    // After a disconnect the server session stays: reconnecting the same wallet reads it back instead of asking to sign again.
     const session = getSiweSession() ?? (await resumeSiweSession(readConnectedWallet()))
     if (!session?.wallet) return null
     return { address: session.wallet as `0x${string}`, chainId: TARGET_CHAIN_ID }

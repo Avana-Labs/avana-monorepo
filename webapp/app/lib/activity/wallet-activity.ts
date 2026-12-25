@@ -18,10 +18,6 @@ import { plainFigure } from "@/app/lib/currency/locale-digits"
  * TODO(activity): index a wallet's swaps from the front-end fee transfer every Avana swap pays to `feeRecipient`.
  */
 
-/**
- * One row of `wallet.activity.listForWallet` or `wallet.history.older` (services/convex `WalletActivityRow`), the
- * fields read here.
- */
 export type WalletActivityRowLike = {
   id: string
   at: string
@@ -47,16 +43,11 @@ const BORROW_KINDS: Record<string, PortfolioActivityRow["kind"]> = {
 
 const LEND_KINDS: Record<string, PortfolioActivityRow["kind"]> = { supply: "supply", withdraw: "withdraw" }
 
-/** "1,234.5 USDC" → 1234.5. */
 function tokenAmount(label: string | undefined): number {
   const value = Number(plainFigure((label ?? "").split(" ")[0] ?? ""))
   return Number.isFinite(value) ? value : 0
 }
 
-/**
- * A row older than the indexed window (`wallet.history.older`) has no USD value; its amount cell shows the token
- * amount instead.
- */
 function withoutUsd(row: WalletActivityRowLike): Pick<PortfolioActivityRow, "tokenAmountLabel"> | null {
   if (row.amountUsd !== undefined) return null
   const symbol = row.tokenSymbol ?? row.tokenAmountLabel?.split(" ").slice(1).join(" ")
@@ -75,7 +66,6 @@ function borrowRow(
   const older = withoutUsd(row)
   const amountUsd = Math.abs(row.amountUsd ?? 0)
   const signed = kind === "borrow" || kind === "withdraw" || kind === "liquidation" ? -amountUsd : amountUsd
-  // Debt actions label by the borrowed asset, collateral actions by the pool, with the pool as context on debt rows.
   const isDebtAction = kind === "borrow" || kind === "repay"
   const market = markets[slug]
   const poolLabel = market ? formatBorrowLpSymbolLabel(market) : undefined
@@ -97,7 +87,6 @@ function borrowRow(
 
 const LOOP_KINDS: Record<string, PortfolioActivityRow["kind"]> = { loop: "loop", deleverage: "deleverage", close: "close" }
 
-/** One loop transaction: "WETH / USDC", "Loop · 14,612.5 GHO", with the total borrowed (or repaid) in USD. */
 function loopRow(row: WalletActivityRowLike, slug: string, markets: MarketDisplayLookup): PortfolioActivityRow | null {
   const kind = LOOP_KINDS[row.kind]
   if (!kind) return null
@@ -138,7 +127,6 @@ function lendRow(row: WalletActivityRowLike, slug: string): PortfolioActivityRow
 function grantRow(row: WalletActivityRowLike): PortfolioActivityRow {
   // Never a made-up "ETH": an LP grant names its pair ("USDC/USDT LP"); a row without a symbol says what it was.
   const symbol = row.tokenSymbol ?? row.tokenAmountLabel?.split(" ").slice(1).join(" ") ?? "Test funds"
-  // "USDC/USDT LP" as the pools' own rows write a pair.
   const name = symbol.replace(/\//, " / ")
   return {
     id: row.id,
@@ -153,18 +141,13 @@ function grantRow(row: WalletActivityRowLike): PortfolioActivityRow {
   }
 }
 
-/**
- * A row worth more than nothing and less than a cent (a 1-unit borrow, a loop's 1-unit refund): "Borrow <0.01 USDC
- * $0.00" said nothing, so the feed leaves it out, as services/convex `feedRow` now does for new rows. Its receipt
- * still names it. A row with no USD value (an older one, a faucet grant) is kept.
- */
+/** A row worth more than nothing and less than a cent (a 1-unit borrow, a loop's 1-unit refund): "Borrow <0.01 USDC $0.00" said nothing, so the feed leaves it out, as services/convex `feedRow` now does for new rows. */
 function isDust(row: WalletActivityRowLike): boolean {
   if (row.kind === "grant" || row.amountUsd === undefined) return false
   const usd = Math.abs(row.amountUsd)
   return usd > 0 && usd < 0.01
 }
 
-/** Feed rows of indexed activity; events no feed row shows (asset-page copies, Lend-page borrows) are left out. */
 export function mapWalletActivityRows(
   rows: readonly WalletActivityRowLike[],
   borrowMarkets: MarketDisplayLookup = {},

@@ -1,18 +1,14 @@
 import { parseFeeNeeded } from "@/app/lib/routers/fee-balance"
 import { revertCta } from "@/app/lib/routers/revert-reason"
 
-// Credit-engine failures are raw internal errors (they embed the wallet id, the
-// "spoke" id, and the word "insolvent"). Those must never reach end users — map
-// the known ones to plain-language copy and scrub anything unmapped that still
-// leaks an identifier or internal term.
+// Credit-engine failures are raw internal errors (they embed the wallet id, the "spoke" id, and the word "insolvent").
 
 const GENERIC_BLOCKED_MESSAGE = "This action can't be completed right now. Try a smaller amount or a different market."
 
 type ReasonRule = { match: RegExp; message: string }
 
 const REASON_RULES: ReasonRule[] = [
-  // Backend error codes (services/convex walletAuth.ts) are thrown with an
-  // uppercase CODE: prefix and must never reach users verbatim.
+  // Backend error codes (services/convex walletAuth.ts) are thrown with an uppercase CODE: prefix and must never reach users verbatim.
   {
     match: /\bUNAUTHENTICATED\b/i,
     message: "Your session has expired. Reconnect your wallet and sign in to continue.",
@@ -63,20 +59,16 @@ const REASON_RULES: ReasonRule[] = [
     match: /\bINVALID_TRANSITION\b/,
     message: "Your balance changed before this could be confirmed. Reload the page and try again.",
   },
-  // A Convex failure with no code: "[CONVEX M(module:fn)] [Request ID: …] Server Error".
   {
     match: /\[CONVEX [QMA]\(|\bServer Error\b|\bRequest ID\b/,
     message: "Something went wrong on our side and nothing was changed. Try again in a moment.",
   },
 ]
 
-// Anything that still exposes an internal identifier: a hex wallet address, the
-// literal "spoke" internal grouping term, the raw "Wallet <id>" prefix, or the
-// jargon "insolvent".
+// Anything that still exposes an internal identifier: a hex wallet address, the literal "spoke" internal grouping term, the raw "Wallet <id>" prefix, or the jargon "insolvent".
 const LEAKS_INTERNAL = /(0x[a-f0-9]{6,})|\bspoke\b|\binsolvent\b|\bwallet\s+[\w-]+/i
 
-// A raw backend error code prefix, e.g. "RATE_LIMITED: ..." or "INVALID_TRANSITION: ...".
-// Any unmapped one still leaks an internal code, so it's scrubbed to the generic copy.
+// A raw backend error code prefix, e.g. Any unmapped one still leaks an internal code, so it's scrubbed to the generic copy.
 const RAW_CODE_PREFIX = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\s*:/
 
 /** Turn a raw credit-engine / backend error into safe, user-facing copy. */
@@ -91,11 +83,6 @@ export function humanizeBlockedReason(reason: string | null | undefined): string
   return reason
 }
 
-/**
- * User-facing copy for an error thrown by a submit. Reads the ConvexError payload
- * (`error.data`, which carries the backend code) before the message, which for a
- * Convex failure is the raw "[CONVEX M(...)] Server Error" string.
- */
 export function actionErrorMessage(error: unknown, fallback: string): string {
   const data = (error as { data?: unknown } | null | undefined)?.data
   const payload =

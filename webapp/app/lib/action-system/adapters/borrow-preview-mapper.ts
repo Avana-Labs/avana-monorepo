@@ -53,8 +53,7 @@ function riskFromPreview(preview: TransactionPreview, healthAfter: number) {
       message: `Health factor will drop to ${formatActionHealthFactor(healthAfter)} after this transaction. You are at risk of liquidation.`,
     }
   }
-  // One scale with the health badge: "Moderate" (1.75 to 2.5) is no risk, so the button never reads "Risky" beside a
-  // Moderate badge. The warning starts where the badge turns "Watch".
+  // One scale with the health badge: "Moderate" (1.75 to 2.5) is no risk, so the button never reads "Risky" beside a Moderate badge.
   if (preview.riskLabel === "warning" || band.id === "watch") {
     return {
       level: "warning" as const,
@@ -65,7 +64,6 @@ function riskFromPreview(preview: TransactionPreview, healthAfter: number) {
   return null
 }
 
-/** Collateral less debt: the "Net balance" row. */
 function netBalanceUsd(preview: TransactionPreview, side: "before" | "after") {
   const snapshot = side === "before" ? preview.before : preview.after
   const collateral = fixedToNumber(snapshot.collateralValueUsd6, 6)
@@ -73,10 +71,8 @@ function netBalanceUsd(preview: TransactionPreview, side: "before" | "after") {
   return collateral - borrowed
 }
 
-/** What the position earns and pays in a year, and the rates its collateral and the action's debt add (`positionYield`). */
 export type PositionYield = { earnsUsd: number; costsUsd: number; collateralApy: number; debtRate: number }
 
-/** pro.aave.com's figures of the position an action leaves: its APY, yearly earnings and net balance, before → after. */
 function positionRows(preview: TransactionPreview, position: PositionYield | undefined): ActionMetricRow[] {
   const equity = { before: netBalanceUsd(preview, "before"), after: netBalanceUsd(preview, "after") }
   const balance: ActionMetricRow = {
@@ -144,11 +140,7 @@ function borrowingPowerUsd(preview: TransactionPreview, side: "before" | "after"
   return fixedToNumber(snapshot.availableBorrowCapacityUsd6, 6)
 }
 
-/**
- * "Borrowing power" as every form and list names it: the safe maximum (`borrowLimits`, a health factor of 1.10 within
- * the collateral factor's capacity), the Borrow form's Max and the Borrow list's "Available" (`availableToBorrowUsd`).
- * Remove read the full capacity under the same name: $2,745.45 beside the Borrow page's 2,454.72 (XM2).
- */
+/** "Borrowing power" as every form and list names it: the safe maximum (`borrowLimits`, a health factor of 1.10 within the collateral factor's capacity), the Borrow form's Max and the Borrow list's "Available" (`availableToBorrowUsd`). */
 function safeBorrowingPowerUsd(preview: TransactionPreview, side: "before" | "after") {
   const snapshot = side === "before" ? preview.before : preview.after
   return borrowLimits({
@@ -159,16 +151,11 @@ function safeBorrowingPowerUsd(preview: TransactionPreview, side: "before" | "af
   }).safeUsd
 }
 
-/** A fee charged in the action's own token, on its dollar value: what the router takes of it. */
 function feeInToken(action: string, amountUsd: number, symbol: string, priceUsd: number | null): TokenFigure {
   const usd = frontendFeeUsd(action, amountUsd)
   return { symbol, amount: usd / (priceUsd ?? 1), usd }
 }
 
-/**
- * What the wallet holds, by token, and the pool's two tokens: the Sandbox's LP-value fee leaves the wallet in the
- * first of the pool's tokens it holds enough of, its stable side first (`lpValueFeeSymbols`).
- */
 export type LpFeeHoldings =
   | {
       rows: ReadonlyArray<{ assetId?: string; symbol?: string; amount: number; valueUsd?: number }>
@@ -177,17 +164,12 @@ export type LpFeeHoldings =
   | null
   | undefined
 
-/**
- * A pledge's or a Remove's fee, on the LP's value: named in the pool's token the wallet pays it in when the holdings
- * say (the Sandbox ledger takes the same one), else in dollars only.
- */
 function lpValueFeeFlow(action: string, lpUsd: number, holdings: LpFeeHoldings): { fees: TokenFigure[] } | { feesUsd: number } {
   const usd = frontendFeeUsd(action, lpUsd)
   const token = holdings ? lpValueFeeToken(holdings.rows, usd, holdings.poolSymbols) : null
   return token ? { fees: [token] } : { feesUsd: usd }
 }
 
-/** Moves rows behind the summary's "Show more" toggle. */
 function details(rows: ActionMetricRow[]): ActionMetricRow[] {
   return rows.map((row) => ({ ...row, priority: "detail" as const }))
 }
@@ -207,7 +189,6 @@ function creditScopeMetric(scopeLabel?: string): ActionMetricRow[] {
 export function mapBorrowTransactionPreviewToActionUi(
   preview: TransactionPreview,
   options: {
-    /** The position's yearly yield and cost, for its APY and earnings rows. */
     position?: PositionYield
     symbol: string
     amountUsd: number
@@ -223,16 +204,10 @@ export function mapBorrowTransactionPreviewToActionUi(
     maxBorrowUsd?: number
     /** The same batch pledges a wallet LP first: the safe maximum counts its collateral (the account after it). */
     pledging?: boolean
-    /** That LP: its pair and its value, so the review states it leaves the wallet and the fee on it. */
     pledge?: { pairLabel: string; valueUsd: number }
-    /** The wallet's tokens, so the pledge's fee is named in the one it is paid in (Sandbox). */
     lpFeeHoldings?: LpFeeHoldings
-    /** The borrow asset's available market liquidity (USD). Max, "Available to borrow" and the blocked message use
-     * the smaller of this and the borrowing power. */
     availableLiquidityUsd?: number | null
-    /** Live oracle price of the borrow asset. The amount the user types is a TOKEN
-     * quantity, so the pill/review label and the Max amount are in tokens while the
-     * engine (and amountUsd) stay in USD. Omitted -> falls back to USD-denominated. */
+    /** Live oracle price of the borrow asset. */
     priceUsd?: number
   },
 ): ActionPreviewUi {
@@ -246,8 +221,7 @@ export function mapBorrowTransactionPreviewToActionUi(
   const debtAfter = fixedToNumber(preview.after.totalBorrowedUsd6, 6)
   const beforeLtvPct = fixedToNumber(preview.before.currentLtvWad, 18) * 100
   const afterLtvPct = fixedToNumber(preview.after.currentLtvWad, 18) * 100
-  // Max and "Maximum safe borrow" stop at a health factor of 1.10 (F-055), within the borrowing power (the collateral
-  // factor, which in Aave V4 also ends at a health factor of 1.00) and the asset's available market liquidity.
+  // Max and "Maximum safe borrow" stop at a health factor of 1.10 (F-055), within the borrowing power (the collateral factor, which in Aave V4 also ends at a health factor of 1.00) and the asset's available market liquidity.
   const borrowPowerCapUsd = options.maxBorrowUsd ?? borrowingPowerUsd(preview, "before")
   const liquidityUsd =
     options.availableLiquidityUsd != null && Number.isFinite(options.availableLiquidityUsd)
@@ -287,9 +261,7 @@ export function mapBorrowTransactionPreviewToActionUi(
         message: `Maximum safe borrow is ${formatActionUsd(maxBorrowUsd, { exact: true })}. This amount takes the health factor to ${formatActionHealthFactor(healthAfter)}, and Review asks you to accept the liquidation risk.`,
       }
     : riskFromPreview(preview, healthAfter)
-  // The rate is the Hub's × (1 + the market's collateral risk): the green row under it is the part the risk adds.
-  // Quoted as an APY, as Loop quotes the same debt, each rate rounded once: the premium is the rounded total less the
-  // rounded base, so the two figures shown add up (4.69% + 0.47% read as 5.15%).
+  // Quoted as an APY, as Loop quotes the same debt, each rate rounded once: the premium is the rounded total less the rounded base, so the two figures shown add up (4.69% + 0.47% read as 5.15%).
   const rate = marketBorrowApyFigures(options.ratePct, options.riskPremiumBps)
   const premiumLabel = riskPremiumLabel(rate.premiumApyPct)
 
@@ -299,9 +271,6 @@ export function mapBorrowTransactionPreviewToActionUi(
     amountLabel: formatActionAmount(amountTokens, options.symbol),
     amountUsd: options.amountUsd,
     amountUsdLabel: formatActionApproxUsd(options.amountUsd),
-    // The chain's simple-interest APR (baseBorrowAprWad) compounded into the APY every borrow figure quotes, Loop's too:
-    // the base rate, as the asset page and the lists show a Borrow APY; the "Risk premium" row adds this market's
-    // collateral risk on top. Without a premium the two are the same figure.
     rateLabel: options.rateLabel ?? "Borrow APY",
     rateValue: formatActionPercent(rate.baseApyPct),
     marketLabel: "Market",
@@ -311,9 +280,7 @@ export function mapBorrowTransactionPreviewToActionUi(
     balanceValue: formatActionUsd(Math.min(options.balanceUsd, maxBorrowUsd)),
     // Max is the safe maximum expressed in the same TOKEN unit the user types.
     maxAmount: price ? maxBorrowUsd / price : maxBorrowUsd,
-    // The summary's key rows: the Borrow APY (the position's rate, so no "Position APY" row),
-    // the debt before → after and the fees, with the health factor's bar; the borrowing power and the rest open under
-    // "Show more".
+    // The summary's key rows: the Borrow APY (the position's rate, so no "Position APY" row), the debt before → after and the fees, with the health factor's bar; the borrowing power and the rest open under "Show more".
     metrics: [
       ...(premiumLabel
         ? [{ id: "risk-premium", label: "Risk premium", value: premiumLabel, tone: "positive" as const, priority: "detail" as const }]
@@ -337,8 +304,7 @@ export function mapBorrowTransactionPreviewToActionUi(
       },
       ...positionRows(preview, options.position).filter((row) => row.id !== "annual-earnings"),
       liquidationPriceRow(preview, healthBefore, healthAfter),
-      // On the basis of "Available to borrow" and Max: the safe maximum (a health factor of 1.10), not the collateral
-      // factor's full capacity, so the form and its summary name one figure ($3,984 read as $4,175).
+      // On the basis of "Available to borrow" and Max: the safe maximum (a health factor of 1.10), not the collateral factor's full capacity, so the form and its summary name one figure ($3,984 read as $4,175).
       ...details([
         {
           id: "borrowing-power",
@@ -404,7 +370,6 @@ export function repayMaxTokens(debtTokens: number, priceUsd: number, walletBalan
 export function mapBorrowRepayPreviewToActionUi(
   preview: TransactionPreview,
   options: {
-    /** The position's yearly yield and cost, for its APY and earnings rows. */
     position?: PositionYield
     symbol: string
     amountUsd: number
@@ -415,7 +380,6 @@ export function mapBorrowRepayPreviewToActionUi(
     yearlyInterestSavedUsd: number
     creditScopeLabel?: string
     exceedsDebt?: boolean
-    /** The debt token the wallet holds; null or omitted while it is not known. */
     walletBalance?: number | null
   },
 ): ActionPreviewUi {
@@ -424,17 +388,14 @@ export function mapBorrowRepayPreviewToActionUi(
   const afterDebt = Math.max(0, beforeDebt - repaidUsd)
   const healthBefore = hfToNumber(preview.before.healthFactorWad)
   // Repaying it all leaves no debt: "∞", not the engine's rounding remainder (a Max repay showed "859.3M").
-  // Only when no other debt is left on the position: clearing USDC while GHO is still owed is not ∞.
   const otherDebtAfter = Math.max(0, fixedToNumber(preview.after.totalBorrowedUsd6, 6) - afterDebt)
   const healthAfter =
     afterDebt < 0.01 && otherDebtAfter < 0.01 ? Number.POSITIVE_INFINITY : hfToNumber(preview.after.healthFactorWad)
-  // Block over-debt repays here: the engine silently caps them instead of throwing, so an
-  // inflated amount would otherwise reach the CTA and persist as the processed amount.
+  // Block over-debt repays here: the engine silently caps them instead of throwing, so an inflated amount would otherwise reach the CTA and persist as the processed amount.
   const exceedsDebt = options.exceedsDebt ?? false
   const price = options.priceUsd && options.priceUsd > 0 ? options.priceUsd : null
   const amountTokens = price ? options.amountUsd / price : options.amountUsd
   const maxAmount = repayMaxTokens(price ? beforeDebt / price : beforeDebt, price ?? 1, options.walletBalance)
-  // The wallet pays the repayment and the fee on top: an amount over what it holds failed after Review.
   const exceedsWallet = !exceedsDebt && options.walletBalance != null && amountTokens > maxAmount * (1 + 1e-9)
   const allowed = preview.allowed && !exceedsDebt && !exceedsWallet
 
@@ -445,7 +406,6 @@ export function mapBorrowRepayPreviewToActionUi(
     amountLabel: formatActionAmount(amountTokens, options.symbol, 4),
     amountUsd: options.amountUsd,
     amountUsdLabel: formatActionApproxUsd(options.amountUsd),
-    // In the debt token, like the amount typed; the USD equivalent sits under the input.
     rateLabel: "Repay amount",
     rateValue: formatActionAmount(amountTokens, options.symbol, 4),
     marketLabel: "Market",
@@ -507,7 +467,6 @@ export function mapBorrowRepayPreviewToActionUi(
 export function mapBorrowSupplyPreviewToActionUi(
   preview: TransactionPreview,
   options: {
-    /** The position's yearly yield and cost, for its APY and earnings rows. */
     position?: PositionYield
     symbol: string
     amountUsd: number
@@ -516,15 +475,12 @@ export function mapBorrowSupplyPreviewToActionUi(
     collateralSymbol: string
     borrowSymbol: string
     collateralFactorPct: number
-    /** The LP's collateral risk premium, as the market page states it; null when it is not known. */
     riskPremiumPct?: number | null
-    /** What the wallet can borrow in the market before and after the pledge, as the Borrow form offers it. */
     availableUsd: readonly [number, number]
     borrowableAssetsLabel: string
     borrowableAssetSymbols: string[]
     creditScopeLabel?: string
     walletBalanceUsd?: number
-    /** The wallet's tokens, so the fee is named in the one it is paid in (Sandbox). */
     lpFeeHoldings?: LpFeeHoldings
   },
 ): ActionPreviewUi {
@@ -534,9 +490,7 @@ export function mapBorrowSupplyPreviewToActionUi(
   const maxPledgeUsd = options.walletBalanceUsd ?? 0
   const creditedUsd = fixedToNumber(preview.after.collateralValueUsd6 - preview.before.collateralValueUsd6, 6)
   const pledgeUsdRaw = preview.allowed && creditedUsd > 0 ? creditedUsd : options.amountUsd
-  // The amount typed when the engine credits it to the cent: typing 4,000 read "$3,999.99" after the USD → LP → USD
-  // round trip lost a micro-dollar. The Pledge field's Max fills the value rounded to the cent (`pledgeFillAmount`), so a
-  // $9,999.996 LP filled 10,000 reads 10,000.00. Any other credited figure is rounded to the cent, never cut.
+  // The amount typed when the engine credits it to the cent: typing 4,000 read "$3,999.99" after the USD → LP → USD round trip lost a micro-dollar.
   const pledgeUsd =
     Math.abs(pledgeUsdRaw - options.amountUsd) < 0.01 && options.amountUsd > 0
       ? Math.round(options.amountUsd * 100) / 100
@@ -559,10 +513,7 @@ export function mapBorrowSupplyPreviewToActionUi(
     quoteId: preview.intent.id,
     allowed: preview.allowed && !exceedsBalance && !dust,
     amountLabel: formatActionUsd(pledgeUsd, { exact: true }),
-    // The whole NFT is pledged, so the review shows its value in USD, not the typed figure under an "LP" pill: a
-    // typed 1,000 read "1,000 LP" while a $43,749 position was pledged (AN-12, F-059).
     amountValue: formatActionInputAmount(pledgeUsd, 2),
-    // No "USD" pill: the chip keeps the LP pair's icon and name, the dollar figure sits under the amount.
     assetLabel: options.poolLabel,
     assetSymbol: options.collateralSymbol,
     borrowSymbol: options.borrowSymbol,
@@ -576,9 +527,7 @@ export function mapBorrowSupplyPreviewToActionUi(
     balanceLabel: maxPledgeUsd > 0 ? "Wallet balance" : "Borrow power",
     balanceValue: maxPledgeUsd > 0 ? formatActionUsd(maxPledgeUsd) : formatActionUsd(availableAfter),
     maxAmount: maxPledgeUsd > 0 ? maxPledgeUsd : null,
-    // The collateral factor is the rate row already: no metric row repeats it. The summary shows it, the borrowing
-    // power before → after and the fees with the health factor's bar; the assets it unlocks and the rest open under
-    // "Show more".
+    // The summary shows it, the borrowing power before → after and the fees with the health factor's bar; the assets it unlocks and the rest open under "Show more".
     metrics: [
       {
         id: "available-to-borrow",
@@ -620,7 +569,6 @@ export function mapBorrowSupplyPreviewToActionUi(
             ],
       ),
     ],
-    // The LP itself leaves the wallet, and the fee on its dollar value (what the router charges) with it.
     ...walletFlowUi({
       lpSent: options.poolLabel,
       lpSentUsd: pledgeUsd,
@@ -637,24 +585,20 @@ export function mapBorrowSupplyPreviewToActionUi(
 export function mapBorrowRemovePreviewToActionUi(
   preview: TransactionPreview,
   options: {
-    /** The position's yearly yield and cost, for its APY and earnings rows. */
     position?: PositionYield
     percent: number
     safePercent: number
     removeUsd: number
     marketLabel: string
     creditScopeLabel?: string
-    /** The LP's pair name and first token, so the button, pending view and receipt show the pair icon and the amount. */
     poolLabel?: string
     collateralSymbol?: string
-    /** The wallet's tokens, so the fee is named in the one it is paid in (Sandbox). */
     lpFeeHoldings?: LpFeeHoldings
   },
 ): ActionPreviewUi {
   const beforeCollateral = fixedToNumber(preview.before.collateralValueUsd6, 6)
   const afterCollateral = fixedToNumber(preview.after.collateralValueUsd6, 6)
-  // Blocked simulations keep `after` equal to `before`, so the state delta would render an
-  // unsafe request as $0.00. Blocked previews use the requested amount instead.
+  // Blocked simulations keep `after` equal to `before`, so the state delta would render an unsafe request as $0.00.
   const simulatedRemoveUsd = Math.max(0, beforeCollateral - afterCollateral)
   const removeUsd = preview.allowed ? simulatedRemoveUsd : Math.max(0, options.removeUsd)
   const healthBefore = hfToNumber(preview.before.healthFactorWad)
@@ -666,15 +610,12 @@ export function mapBorrowRemovePreviewToActionUi(
     // The amount in dollars on the button ("Remove $499.97"); the slider already says the percentage.
     amountLabel: formatActionUsd(removeUsd, { exact: true }),
     amountValue: String(options.percent),
-    // The figure is a percentage of the position, so its pill reads "%" (it read "49 LP"); the Collateral card above
-    // names the pair.
+    // The figure is a percentage of the position, so its pill reads "%" (it read "49 LP"); the Collateral card above names the pair.
     amountUnitLabel: "%",
-    // No "USD" pill: the chip keeps the LP pair's icon and name, the dollar figure sits under the amount.
     assetLabel: options.poolLabel ?? "LP",
     assetSymbol: options.collateralSymbol ?? "LP",
     amountUsd: removeUsd,
     amountUsdLabel: formatActionUsd(removeUsd, { exact: true }),
-    // No rate: the APY of a position on its way out says nothing about the Remove.
     rateLabel: "",
     rateValue: "",
     marketLabel: "Market",
@@ -706,9 +647,7 @@ export function mapBorrowRemovePreviewToActionUi(
       ...creditScopeMetric(options.creditScopeLabel),
     ],
     ...walletFlowUi({
-      // The whole position comes back as the LP it was. A part of it comes back as the pool's tokens on chain (the
-      // quote's `receives`), and as that share of the LP, unpledged, in Sandbox, which quotes no tokens: it read
-      // "You receive WBTC + WETH" with no amounts while the wallet got $1,360.54 of LP and no token moved.
+      // The whole position comes back as the LP it was.
       ...(options.percent >= 100 || !preview.receives
         ? { lpReceived: options.poolLabel ?? "LP", lpReceivedUsd: removeUsd }
         : { receives: preview.receives }),
@@ -724,13 +663,9 @@ export function mapBorrowRemovePreviewToActionUi(
   }
 }
 
-/** Rows the receipt already states: the premium under its rate, the wallet's own rows and the fee. */
 const RECEIPT_STATED_ROWS = new Set(["risk-premium", "loop-risk-premium"])
 
-/**
- * The review's rows on the receipt, each as the action left it, in the review's order with the market between the key
- * rows and the detail ones (as Earn's receipt, `lendReceiptRows`). An endless or unknown health factor has no row.
- */
+/** An endless or unknown health factor has no row. */
 export function reviewReceiptRows(
   preview: Pick<ActionPreviewUi, "metrics" | "marketValue">,
   skip: readonly string[] = [],
@@ -753,7 +688,6 @@ export function reviewReceiptRows(
 
 export function mapBorrowSuccessToActionUi(options: {
   title: string
-  /** Only what the rows below it do not say; a receipt needs none. */
   description?: string
   receiptHash: string | null
   receiptChainId?: number
@@ -774,14 +708,12 @@ export function mapBorrowSuccessToActionUi(options: {
     | "walletReceives"
   > | null
   verb?: string
-  /** Q-409 action of the receipt's fee row; none (no fee) for claim. */
   feeAction?: string | null
   feeIncluded?: boolean
 }): ActionSuccessUi {
   const healthFactor = options.metrics.find((row) => row.id === "hf" || row.id === "health-factor")
   const health = healthFactor?.after ?? healthFactor?.value
-  // The review's risk premium under the rate (Deposit, Borrow, Loop), on the receipt too: the receipt never shows a
-  // rate without the "+X%" the review added to it. One builder for both networks.
+  // The review's risk premium under the rate (Deposit, Borrow, Loop), on the receipt too: the receipt never shows a rate without the "+X%" the review added to it.
   const premiumRow = options.metrics.find((row) => row.id === "risk-premium" || row.id === "loop-risk-premium")
   const ratePremium = options.preview?.rateValue?.trim() ? (premiumRow?.after ?? premiumRow?.value)?.trim() : undefined
   return {
@@ -806,7 +738,6 @@ export function mapBorrowSuccessToActionUi(options: {
           rateValue: options.preview.rateValue,
           ...(ratePremium ? { ratePremium } : {}),
           marketValue: options.preview.marketValue,
-          // The review's own fee and wallet rows, so the two cannot disagree.
           platformFeeUsd:
             options.feeIncluded === false
               ? 0

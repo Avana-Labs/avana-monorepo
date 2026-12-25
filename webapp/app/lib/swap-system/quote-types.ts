@@ -1,8 +1,5 @@
 import type { SwapRestrictionReason, UserAssetBalance } from "./contracts"
 
-// Quote and transaction shapes of the Swap UI. Quotes and orders come from CoW Protocol (`providers/cow-swap.ts`,
-// `swap-execution.ts`).
-
 export type SwapQuoteStatus = "idle" | "loading" | "valid" | "stale" | "expired" | "unsupported" | "error"
 
 export type SwapQuoteRequest = {
@@ -13,19 +10,12 @@ export type SwapQuoteRequest = {
   inputAmount: number
   /** Settings → Max slippage, in bps: the value set there, or the Auto default when none is set. */
   slippageBps: number
-  /**
-   * False when the user set Max slippage in Settings: the order then uses exactly `slippageBps`. True or absent is
-   * Auto, where a provider may use its own suggestion for the pair when that is higher (CoW does).
-   */
+  /** False when the user set Max slippage in Settings: the order then uses exactly `slippageBps`. */
   autoSlippage?: boolean
   requestedAt?: number
 }
 
-/**
- * The key a quote is kept under: its chain, pair, input amount and max slippage (with whether it is Auto). A swap form
- * shows, reviews and sends a quote only while its inputs make the same key, so a quote for an amount or a slippage the
- * user has since changed is never sent.
- */
+/** The key a quote is kept under: its chain, pair, input amount and max slippage (with whether it is Auto). */
 export function swapQuoteKey(
   request: Pick<
     SwapQuoteRequest,
@@ -75,7 +65,6 @@ export function isQuoteUsable(quote: SwapQuote, now = Date.now()) {
   return getQuoteStatus(quote, now) === "valid"
 }
 
-/** A quote with no route and no amounts: the pair or the network has no swap. */
 export function unsupportedSwapQuote(request: SwapQuoteRequest, now = Date.now()): SwapQuote {
   return {
     id: `quote-${request.inputAssetId}-${request.outputAssetId}-${now}`,
@@ -119,11 +108,8 @@ export type SwapTransactionRecord = {
   networkFeeUsd: number
   route: string[]
   approvalTransactionHash?: string
-  /** The CoW order's settlement transaction, once filled. */
   swapTransactionHash?: string
-  /** The CoW order's uid. */
   orderId?: string
-  /** The order on CoW Explorer, on a chain it serves. */
   orderUrl?: string
   /** The transaction that placed the order on chain: EthFlow's `createOrder` (native input) or `setPreSignature`. */
   orderTransactionHash?: string

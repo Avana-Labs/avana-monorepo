@@ -7,17 +7,12 @@ import { foldLongList, longListSteps } from "@/app/lib/action-system/summary-vis
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 
-/**
- * A review's or a receipt's rows, one line between them: a long list folds under "Show more", and on a
- * phone it shows only what fits above the buttons at the bottom of the screen (`useRoomForRows`). `keep` names the keys
- * that stay longest (the health factor and the costs), the first named last to go; the rest show in order while there is room.
- */
+/** `keep` names the keys that stay longest (the health factor and the costs), the first named last to go; the rest show in order while there is room. */
 export function LongRows({ children, keep }: { children: ReactNode; keep: readonly string[] }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const listId = useId()
   const rows = Children.toArray(children).flatMap((child) =>
-    // Children.toArray prefixes a given key with ".$".
     isValidElement(child) ? [{ id: String(child.key).replace(/^\.\$/, ""), node: child }] : [],
   )
   const { ref, step } = useRoomForRows<HTMLDivElement>(rows.map((row) => row.id).join("|"), {

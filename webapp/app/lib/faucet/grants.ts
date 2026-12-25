@@ -2,15 +2,6 @@ import "server-only"
 import type { Address } from "viem"
 import type { ChainKey } from "@/app/lib/chains"
 
-/**
- * What a wallet receives on each chain: every test token of the world, so each Earn, Borrow and Loop market's tokens
- * are in the wallet. Each is worth about $6,250, with more of the ones that are borrowed and paid with (USDC, GHO, USDT,
- * WETH): half of what the reference app starts a wallet with, so the stock serves twice as many people. Tokens are named by symbol; their addresses come from the chain's release manifest
- * (its "token" group) when the grant runs. A USD line is turned into tokens at the token's "<SYMBOL> / USD (primary)"
- * feed when the grant runs. A token the chain does not list fails its line only.
- */
-
-/** One token line: whole tokens, or a USD value priced at grant time. */
 export type TokenLine = { readonly symbol: string; readonly amount: string } | { readonly symbol: string; readonly usd: number }
 
 /** A token line resolved against the chain: its address and whole tokens, as a decimal string. */
@@ -20,12 +11,7 @@ export interface TokenGrant {
   readonly amount: string
 }
 
-/**
- * The ETH a wallet is topped up to with its grant, from the faucet wallet, when it holds less: it pays the wallet's
- * transactions, and it is given once. On Ethereum Sepolia an action costs about 0.001, a pledge or a loop up to 0.005,
- * and a wallet app holds back somewhat more than that before it signs: 0.025 is a visit of about twenty-five actions.
- * FAUCET_GAS_ETH replaces it; "0" gives none.
- */
+/** On Ethereum Sepolia an action costs about 0.001, a pledge or a loop up to 0.005, and a wallet app holds back somewhat more than that before it signs: 0.025 is a visit of about twenty-five actions. */
 export const DEFAULT_GAS_ETH: Readonly<Record<ChainKey, string>> = { ethereum: "0.025", base: "0.0005" }
 
 export const GRANT_TOKENS: Readonly<Record<ChainKey, readonly TokenLine[]>> = {
