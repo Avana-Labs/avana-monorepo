@@ -26,8 +26,6 @@ export interface LoopMarketRow {
   readonly integrationId: number;
   readonly marketId: string;
   readonly slug: string;
-  /** The pool's Loop page without the debt token (lib/marketPaths.ts): `/loop/sepolia/uniswap-v4-loop-stable/gho-usdc`. */
-  readonly path?: string;
   readonly name: string;
   readonly kind: "full-range" | "custom-range";
   readonly active: boolean;

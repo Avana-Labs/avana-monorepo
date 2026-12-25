@@ -98,16 +98,14 @@ export function loadValues(ctx: QueryCtx): Promise<World> {
 export const allDeployments = (ctx: QueryCtx) => once(ctx, "deployments", () => ctx.db.query("deployments").collect());
 
 /** Hubs, Hub assets, Spoke reserves and markets, with the token names when `tokens`: what prices a pool and names its tokens. */
-export async function loadMarkets(ctx: QueryCtx, { tokens, spokes = false }: { tokens: boolean; spokes?: boolean }): Promise<World> {
-  const [hubs, hubAssets, reserves, markets, tokenContent, spokeContent] = await Promise.all([
+export async function loadMarkets(ctx: QueryCtx, { tokens }: { tokens: boolean }): Promise<World> {
+  const [hubs, hubAssets, reserves, markets, content] = await Promise.all([
     ctx.db.query("hubs").collect(),
     ctx.db.query("hubAssets").collect(),
     ctx.db.query("spokeReserves").collect(),
     ctx.db.query("markets").collect(),
     tokens ? ctx.db.query("marketContent").withIndex("by_key", (q) => q.eq("scope", "token")).collect() : [],
-    spokes ? ctx.db.query("marketContent").withIndex("by_key", (q) => q.eq("scope", "spoke")).collect() : [],
   ]);
-  const content = spokeContent.length ? [...tokenContent, ...spokeContent] : tokenContent;
   const assets = asRows.hubAssets(hubAssets);
   const hubRows = asRows.hubs(hubs);
   return {

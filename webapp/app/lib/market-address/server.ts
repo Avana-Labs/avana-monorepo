@@ -27,12 +27,11 @@ async function readChainAddresses(): Promise<MarketAddressEntry[]> {
       (client.query(api.loop.markets, {}) as Promise<ServerLoopMarketRow[]>).catch(() => [] as ServerLoopMarketRow[]),
       fetchCollateralMarketDocs(client),
     ])
-    const loopPaths = new Map(loopRows.flatMap((row) => (row.path ? [[row.slug, row.path] as const] : [])))
     const feeTiers = new Map(docs.flatMap((doc) => {
       const tier = feeTierOfMarketName(doc.name)
       return tier ? [[doc.slug, tier] as const] : []
     }))
-    const entries = chainMarketAddresses(rows ?? [], loopMarketsFromRows(loopRows ?? []), loopPaths, feeTiers)
+    const entries = chainMarketAddresses(rows ?? [], loopMarketsFromRows(loopRows ?? []), new Map(), feeTiers)
     installMarketAddresses(entries)
     return entries
   } catch (error) {

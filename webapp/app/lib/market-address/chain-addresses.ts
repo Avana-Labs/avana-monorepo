@@ -12,7 +12,7 @@ export type ChainSnapshotRow = {
   path?: string
 }
 
-/** A chain Loop market as the app lists it (`loopMarketsFromRows`), with its pool row's address when Convex gave one. */
+/** A chain Loop market as the app lists it (`loopMarketsFromRows`). */
 export type ChainLoopMarket = {
   id: string
   chainId: number
