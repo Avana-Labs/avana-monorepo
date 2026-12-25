@@ -56,12 +56,11 @@ describe("old routes", () => {
   })
 
   // Browsers keep a permanent redirect for good: /borrow/markets/<band> once sent them to /borrow/markets/<pair's band>,
-  // and /portfolio to /dashboard, so those two addresses stay open. /lend is Earn's old name. Nothing else redirects.
+  // and /portfolio to /dashboard, so those two addresses stay open. Nothing else redirects: /lend is "Page not found".
   it("keep only the redirects a browser still needs", () => {
     const config = readFileSync(path.join(WEBAPP, "next.config.mjs"), "utf8")
     const redirects = config.slice(config.indexOf("async redirects()"), config.indexOf("async rewrites()"))
     expect([...redirects.matchAll(/source: "([^"]+)", destination: "([^"]+)"/g)].map(([, from, to]) => [from, to])).toEqual([
-      ["/lend", "/earn"],
       ["/borrow/markets/:path*", "/borrow/collateral/:path*"],
     ])
     expect(config).toContain('{ source: "/dashboard", destination: "/portfolio" }')
