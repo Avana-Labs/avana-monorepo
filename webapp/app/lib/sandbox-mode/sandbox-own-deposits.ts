@@ -1,10 +1,11 @@
 "use client"
 
-import { useEffect, useMemo } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react"
 import { useQuery } from "convex/react"
 import { makeFunctionReference } from "convex/server"
 import { lendRatesOf, type LendRate, type OwnDeposit } from "@/app/lib/lend-system/own-deposits"
 import { SANDBOX_WALLET_ADDRESS } from "./identity"
+import { hasSavedSandboxSession } from "./session-signals"
 import { STARTER_LEND_DEPOSITS } from "./starter-deposits"
 
 const productBalancesRef = makeFunctionReference<"query">("wallet/productBalances:listForWallet")
@@ -50,6 +51,53 @@ export const NO_SANDBOX_LEND_FIGURES: SandboxLendFigures = { own: NONE, rates: N
 
 /** What a Sandbox Earn page shows until this tab's session is read. */
 export const STARTER_SANDBOX_LEND_FIGURES: SandboxLendFigures = { own: STARTER_LEND_DEPOSITS, rates: NO_RATES }
+
+const LAST_FIGURES_KEY = "avana.sandbox.lend-figures.v1"
+
+function lastFigures(): SandboxLendFigures | null {
+  // The figures belong to the tab's saved session: a tab with no session starts from the served rates.
+  if (!hasSavedSandboxSession()) return null
+  try {
+    const stored = JSON.parse(window.sessionStorage.getItem(LAST_FIGURES_KEY) ?? "null") as { own?: OwnDeposit[]; rates?: Array<[string, LendRate]> } | null
+    if (!stored || !Array.isArray(stored.own) || !Array.isArray(stored.rates) || stored.rates.length === 0) return null
+    return { own: stored.own, rates: new Map(stored.rates) }
+  } catch {
+    return null
+  }
+}
+
+function rememberFigures(figures: SandboxLendFigures): void {
+  try {
+    window.sessionStorage.setItem(LAST_FIGURES_KEY, JSON.stringify({ own: figures.own, rates: [...figures.rates] }))
+  } catch {
+    // Storage blocked: the page shows the served rates until the session is read.
+  }
+}
+
+/**
+ * A Sandbox Earn page's figures, and the setter its reader calls. A visitor's own deposits and loans move the
+ * Sandbox's rates, so the served rates are theirs only until they act. The tab keeps the session's last answer and
+ * the page shows it before it paints again, so a rate does not change a second after the page opens.
+ */
+export function useSandboxLendFigures(sandbox: boolean): readonly [SandboxLendFigures, (next: SandboxLendFigures) => void] {
+  const [figures, setFigures] = useState(STARTER_SANDBOX_LEND_FIGURES)
+  useLayoutEffect(() => {
+    const last = sandbox ? lastFigures() : null
+    if (last) setFigures(last)
+  }, [sandbox])
+  const onChange = useCallback((next: SandboxLendFigures) => {
+    const answered = next.rates.size > 0
+    // Until each query answers, what is shown for it stays: the starter figures would put the served ones back.
+    setFigures((shown) => {
+      const own = next.own === STARTER_LEND_DEPOSITS ? shown.own : next.own
+      if (!answered) return own === shown.own ? shown : { own, rates: shown.rates }
+      const merged = own === next.own ? next : { own, rates: next.rates }
+      rememberFigures(merged)
+      return merged
+    })
+  }, [])
+  return [figures, onChange]
+}
 
 /**
  * Reads the Sandbox's own Earn deposits and rates and hands them up. Mount it only in Sandbox: the queries need a
