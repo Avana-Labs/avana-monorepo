@@ -91,11 +91,19 @@ for (const [name, viewport] of [["desktop", { width: 1440, height: 900 }]]) {
     await open(page, `header a[href="${list}"]`)
     await page.waitForTimeout(1_500)
     const link = `main a[href^="${prefix}"]`
+    // The list's first row, scrolled into view as a person would: on a short window it starts under the hero.
+    await page.evaluate((query) => {
+      const row = [...document.querySelectorAll(query)].find((e) => e.getBoundingClientRect().width > 2)
+      row?.scrollIntoView({ block: "center" })
+    }, link)
+    await page.waitForTimeout(300)
     // A person's pointer is on a row well before the press.
     const box = await page.locator(link).evaluateAll((all) => all.map((e) => e.getBoundingClientRect()).find((r) => r.width > 2 && r.top > 0 && r.bottom < innerHeight))
     if (box) await page.mouse.move(box.x + 5, box.y + 5)
     await page.waitForTimeout(300)
-    console.log(`${name} detail of ${list}: ${JSON.stringify(await open(page, link))}`)
+    const detail = await open(page, link)
+    console.log(`${name} detail of ${list}: ${JSON.stringify(detail)}`)
+    if (!detail?.content || detail.content > BUDGET_MS) failures.push(`${name} detail of ${list}`)
     await page.waitForTimeout(1_200)
   }
   for (const href of PAGES) {
