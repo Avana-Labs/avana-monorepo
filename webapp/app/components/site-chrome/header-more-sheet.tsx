@@ -9,7 +9,6 @@ import {
   GlobeOutline,
   Monitor,
   Moon,
-  MoreHorizontal,
   Settings,
   SunMedium,
 } from "@/app/components/icons"
@@ -24,13 +23,10 @@ import { cn } from "@/lib/utils"
 import { HeaderPanel } from "./header-panel"
 import { NetworkModeSwitch } from "./network-switch"
 import { NotificationsSheetSections, useWarmNotificationsSheet } from "./notifications-panel"
+import type { PanelControl } from "./use-deferred-panel"
 
 const loadSettingsSections = () => import("./settings-sections")
 const SettingsSections = lazy(() => loadSettingsSections().then((mod) => ({ default: mod.SettingsSections })))
-
-/** The phone header's round buttons: a 36px circle with the hairline border, the icon in the text colour. */
-export const HEADER_ROUND_BUTTON_CLASS =
-  "inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border text-foreground outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-brand/40 data-[state=open]:bg-hover [-webkit-tap-highlight-color:transparent]"
 
 const THEMES: { id: Theme; label: string; Icon: typeof Monitor }[] = [
   { id: "system", label: "System", Icon: Monitor },
@@ -58,10 +54,15 @@ const ICON_CLASS = "size-[18px] shrink-0 text-muted-foreground"
 type PickItem = { id: string; label: ReactNode; icon: ReactNode; lang?: string }
 
 /** Signed out it is Network and the four rows. */
-export function HeaderMoreSheet({ initialOpen = false }: { initialOpen?: boolean }) {
+export function HeaderMoreSheet({ control }: { control: PanelControl }) {
   const { t } = useTranslation()
-  const [open, setOpen] = useState(initialOpen)
+  const { open } = control
   const [view, setView] = useState<View>("root")
+  const [shownOpen, setShownOpen] = useState(open)
+  if (shownOpen !== open) {
+    setShownOpen(open)
+    if (open) setView("root")
+  }
   const { theme, setTheme } = useTheme()
   const { language, setLanguage, currency, setCurrency } = useLocaleDisplayPreferences()
   const networkMode = useNetworkMode()
@@ -71,11 +72,7 @@ export function HeaderMoreSheet({ initialOpen = false }: { initialOpen?: boolean
     void loadSettingsSections().catch(() => undefined)
   }, [])
 
-  const onOpenChange = (next: boolean) => {
-    setOpen(next)
-    if (next) setView("root")
-  }
-  const close = () => onOpenChange(false)
+  const close = () => control.onOpenChange(false)
   const currentLanguage = LANGUAGE_OPTIONS.find((option) => option.code === language) ?? LANGUAGE_OPTIONS[0]
   const currentTheme = THEMES.find((option) => option.id === theme) ?? THEMES[0]
 
@@ -192,17 +189,13 @@ export function HeaderMoreSheet({ initialOpen = false }: { initialOpen?: boolean
     <HeaderPanel
       variant="sheet"
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={control.onOpenChange}
+      control={control}
       title={t(TITLES[view])}
       labelledBy="header-more-title"
       testId="header-more-sheet"
       restMax={MORE_SHEET_REST_MAX}
       view={`${view}:${networkMode ?? ""}`}
-      trigger={
-        <button type="button" aria-label={t("More")} title={t("More")} className={HEADER_ROUND_BUTTON_CLASS}>
-          <MoreHorizontal aria-hidden className="size-[18px]" />
-        </button>
-      }
     >
       <div className="px-2">{body()}</div>
     </HeaderPanel>

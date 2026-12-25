@@ -9,6 +9,7 @@ import { SEARCH_MODAL_CLASS } from "./search-modal-class"
 import { registerSearchShortcut } from "./search-shortcut"
 import { SearchTrigger } from "./search-trigger"
 import { useOneOverlay } from "./site-chrome/one-overlay"
+import type { PanelControl } from "./site-chrome/use-deferred-panel"
 import { useSlidingIndicator } from "@/app/components/motion/use-sliding-indicator"
 import { triggerPageLoading } from "@/app/lib/page-loading"
 import { borrowAssetDetailPath } from "@/app/lib/borrow-routes"
@@ -410,14 +411,24 @@ export function SearchCommand({
   iconOnly = false,
   tone = "nav",
   initialOpen = false,
-}: { iconOnly?: boolean; tone?: "nav" | "brand" | "header"; initialOpen?: boolean } = {}) {
+  control,
+}: {
+  iconOnly?: boolean
+  tone?: "nav" | "brand" | "header"
+  initialOpen?: boolean
+  /** Set when the header draws the trigger itself (LazySearchCommand). */
+  control?: PanelControl
+} = {}) {
   const router = useRouter()
   const { t } = useTranslation()
   const { compact } = useCurrency()
   const borrowSession = useBorrowSessionContextOptional()
   const lendSession = useLendSessionContextOptional()
-  const [open, setOpen] = useState(initialOpen)
-  const overlay = useOneOverlay(open, () => setOpen(false))
+  const [ownOpen, setOwnOpen] = useState(initialOpen)
+  const open = control?.open ?? ownOpen
+  const setOpen = control?.onOpenChange ?? setOwnOpen
+  const ownOverlay = useOneOverlay(ownOpen, () => setOwnOpen(false))
+  const overlay = control?.overlay ?? ownOverlay
   const headerPress = useRef(false)
   const [query, setQuery] = useState("")
   const [activeTab, setActiveTab] = useState<SearchTab>("all")
@@ -469,11 +480,12 @@ export function SearchCommand({
   }, [compact])
 
   useEffect(() => {
+    if (control) return
     return registerSearchShortcut(() => {
       void loadResults()
-      setOpen(true)
+      setOwnOpen(true)
     })
-  }, [loadResults])
+  }, [control, loadResults])
 
   useEffect(() => {
     if (!open) {
@@ -587,17 +599,19 @@ export function SearchCommand({
   return (
     <>
       {/* `contents`: the wrapper adds no box; it only tells a press on a search trigger from one elsewhere in the header. */}
-      <span data-search-trigger="" className="contents">
-        <SearchTrigger
-          iconOnly={iconOnly}
-          tone={tone}
-          open={open}
-          onClick={() => {
-            void loadResults()
-            setOpen(true)
-          }}
-        />
-      </span>
+      {control ? null : (
+        <span data-search-trigger="" className="contents">
+          <SearchTrigger
+            iconOnly={iconOnly}
+            tone={tone}
+            open={open}
+            onClick={() => {
+              void loadResults()
+              setOpen(true)
+            }}
+          />
+        </span>
+      )}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent

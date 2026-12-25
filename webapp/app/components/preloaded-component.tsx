@@ -6,7 +6,11 @@ import { whenPageIdle } from "@/app/components/deferred-render"
 /** How long after the page's load the idle download may wait at most. */
 const PRELOAD_IDLE_TIMEOUT_MS = 3000
 
-export type PreloadedComponent<P> = ComponentType<P> & { preload: () => Promise<void> }
+export type PreloadedComponent<P> = ComponentType<P> & {
+  preload: () => Promise<void>
+  /** True once the code is in: the component then draws itself, not its fallback. */
+  useLoaded: () => boolean
+}
 
 /** `fallback` still covers the server render, hydration and a click before the download has finished. */
 export function preloadedComponent<P extends object>(
@@ -48,9 +52,11 @@ export function preloadedComponent<P extends object>(
     return Component ? <Component {...props} /> : <>{fallback(props)}</>
   }
 
+  const useLoaded = () => useSyncExternalStore(subscribe, getLoaded, getServerLoaded) !== null
+
   if (typeof window !== "undefined") {
     whenPageIdle(() => void preload().catch(() => undefined), PRELOAD_IDLE_TIMEOUT_MS)
   }
 
-  return Object.assign(Preloaded, { preload })
+  return Object.assign(Preloaded, { preload, useLoaded })
 }

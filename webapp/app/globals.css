@@ -1253,6 +1253,25 @@ button,
   transition: none !important;
 }
 
+/* A header button whose panel is still loading: dimmed from the first frame, pulsing until the panel shows. The same
+   motion as a press made before the page is live (site-chrome/early-press.ts). */
+@keyframes panel-loading {
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 1;
+  }
+}
+[data-panel-loading] {
+  opacity: 0.4;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-panel-loading] {
+    animation: panel-loading 700ms ease-in-out infinite alternate;
+  }
+}
+
 /* A wallet sheet (site-chrome/header-panel.tsx) keeps the phone header live above its backdrop, as the phone menu
    does, so Search, the menu and the wallet chip still work while it is open. */
 @media (max-width: 1023px) {

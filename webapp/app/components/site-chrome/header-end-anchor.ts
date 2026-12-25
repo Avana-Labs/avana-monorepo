@@ -22,7 +22,8 @@ export function headerEndRect(trigger: HTMLElement | null): DOMRect {
   } as DOMRect
 }
 
-export function useHeaderEndAnchor(): {
+/** `outside`: the button of a panel that draws no trigger of its own. */
+export function useHeaderEndAnchor(outside?: MutableRefObject<HTMLButtonElement | null>): {
   trigger: MutableRefObject<HTMLButtonElement | null>
   anchor: { current: { getBoundingClientRect: () => DOMRect } }
   contentProps: {
@@ -30,8 +31,9 @@ export function useHeaderEndAnchor(): {
     onCloseAutoFocus: (event: Event) => void
   }
 } {
-  const trigger = useRef<HTMLButtonElement | null>(null)
-  const anchor = useMemo(() => ({ current: { getBoundingClientRect: () => headerEndRect(trigger.current) } }), [])
+  const own = useRef<HTMLButtonElement | null>(null)
+  const trigger = outside ?? own
+  const anchor = useMemo(() => ({ current: { getBoundingClientRect: () => headerEndRect(trigger.current) } }), [trigger])
   const contentProps = useMemo(
     () => ({
       onInteractOutside: (event: Event) => {
@@ -42,7 +44,7 @@ export function useHeaderEndAnchor(): {
         if (!anyOverlayOpen()) trigger.current?.focus()
       },
     }),
-    [],
+    [trigger],
   )
   return { trigger, anchor, contentProps }
 }
