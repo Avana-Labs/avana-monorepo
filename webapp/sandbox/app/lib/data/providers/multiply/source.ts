@@ -2,7 +2,7 @@ import {
   type DataSourceAdapter,
   type DataSourceRequestContext,
   type DataSourceResponse,
-} from "@sandbox/app/lib/data/core/source-runtime"
+} from "@/app/lib/data/core/source-runtime"
 import { createCatalogPageSources } from "@sandbox/app/lib/data/providers/catalog-page-source"
 import { buildMultiplyPageData } from "@sandbox/app/lib/multiply-system/read-model"
 import { buildMultiplyCatalogBaselineState } from "@sandbox/app/lib/multiply-system/mock"

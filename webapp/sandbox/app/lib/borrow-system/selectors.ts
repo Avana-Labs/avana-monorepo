@@ -11,7 +11,7 @@ import {
 } from "@sandbox/app/lib/credit-engine"
 import { BORROW_POOL_CATALOG } from "@sandbox/app/lib/borrow-sim"
 import type { BorrowAssetVisual, BorrowPoolRow, BorrowableAsset } from "@sandbox/app/lib/borrow-sim"
-import { normalizeWeights } from "@sandbox/app/lib/prices/lp-token-price"
+import { normalizeWeights } from "@/app/lib/prices/lp-token-price"
 import type { HomeCollateralPool } from "@sandbox/app/lib/borrow-system/home-contracts"
 import { getLocalAssetIcon } from "@sandbox/app/lib/local-asset-icons"
 import { premiumApyRange } from "@/app/lib/borrow-market-rows"

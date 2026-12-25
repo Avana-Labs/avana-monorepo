@@ -1,4 +1,4 @@
-import { DataSourceError } from "@sandbox/app/lib/data/core/source-runtime"
+import { DataSourceError } from "@/app/lib/data/core/source-runtime"
 
 export function resolveDefaultWithAuthFallback<T>(options: {
   loadPrimary: () => T

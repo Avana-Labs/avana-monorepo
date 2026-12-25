@@ -1,4 +1,4 @@
-import { createDataSourceAdapter } from "@sandbox/app/lib/data/core/source-runtime"
+import { createDataSourceAdapter } from "@/app/lib/data/core/source-runtime"
 import { api } from "@sandbox/app/lib/sandbox-engine/_generated/api"
 import { getAuthenticatedConvexClient, getAuthenticatedWallet } from "@sandbox/app/lib/data/providers/live-convex-client"
 import { MULTIPLY_LIQUIDATION_THRESHOLD_FACTOR, worstMultiplyHealthFactor } from "@sandbox/app/lib/multiply-system/read-model"

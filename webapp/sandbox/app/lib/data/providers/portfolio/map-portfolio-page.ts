@@ -4,7 +4,7 @@ import {
   type ChartRangeData,
   type ChartRangeOption,
 } from "@sandbox/app/components/charts"
-import { assertStableRecordIds, dedupeByStableId } from "@sandbox/app/lib/data/core/source-runtime"
+import { assertStableRecordIds, dedupeByStableId } from "@/app/lib/data/core/source-runtime"
 import { getPortfolioHeroFeed } from "@sandbox/app/lib/chart-feeds"
 import { toActive, withCurrencySymbol } from "@sandbox/app/lib/currency/active-rate"
 import { calculateLiquidationNumberUsd } from "./liquidation"

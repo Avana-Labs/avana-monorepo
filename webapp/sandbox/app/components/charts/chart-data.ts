@@ -1,5 +1,5 @@
-import type { ChartPoint, ChartRangeData, ChartRangeOption } from "./types"
-import { CHART_RANGE_OPTIONS } from "./types"
+import type { ChartPoint, ChartRangeData, ChartRangeOption } from "@/app/components/charts/types"
+import { CHART_RANGE_OPTIONS } from "@/app/components/charts/types"
 
 const RANGE_LENGTH: Record<ChartRangeOption, number> = {
   "1D": 63,

@@ -1,7 +1,7 @@
 import { getTokenIconMeta } from "@sandbox/app/lib/token-icons"
 import { getActiveCurrency, withCurrencySymbol } from "@sandbox/app/lib/currency/active-rate"
-import { healthFactorBand } from "@sandbox/app/lib/health/health-factor-bands"
-import { lpTokenPriceUsd, normalizeWeights, type WeightedConstituent } from "@sandbox/app/lib/prices/lp-token-price"
+import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
+import { lpTokenPriceUsd, normalizeWeights, type WeightedConstituent } from "@/app/lib/prices/lp-token-price"
 import { canonicalPriceUsd } from "@sandbox/app/lib/prices/canonical"
 
 export type BorrowDexId = "uniswap" | "curve" | "balancer" | "aerodrome" | "raydium" | "meteora" | "orca" | "pumpswap"

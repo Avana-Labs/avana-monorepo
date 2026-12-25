@@ -8,7 +8,7 @@ import { LEND_ASSET_GROUPS } from "@sandbox/app/lib/data/catalog/lend/asset-grou
 import { LEND_FEATURED_ASSETS, LEND_FEATURED_SEQUENCE } from "@sandbox/app/lib/data/catalog/lend/featured-assets"
 import { getLocalAssetIcon } from "@sandbox/app/lib/local-asset-icons"
 import { LEND_MARKET_CATALOG } from "./catalog"
-import { formatReliableLendApyLabel } from "./illiquid-apy"
+import { formatReliableLendApyLabel } from "@/app/lib/lend-system/illiquid-apy"
 import { earnMarketApyFigures } from "@/app/lib/lend-system/earn-apy"
 import type { LendTransactionHistoryItem, LendWalletReadSnapshot, LendYieldSnapshot } from "./contracts"
 import { formatPercent } from "@sandbox/app/lib/format"

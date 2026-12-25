@@ -16,7 +16,7 @@ import {
 import { liquidationThresholdPctFromMaxLtvPct } from "@sandbox/app/lib/borrow-system/liquidation-threshold"
 import { buildSeriesFamily, prngFromString } from "./prng"
 import { formatBpsAsPct, formatPct } from "./allocation"
-import { formatPairRate } from "./formatters"
+import { formatPairRate } from "@/app/lib/borrow-detail/formatters"
 import { formatTokenAmount as formatSharedTokenAmount } from "@/app/lib/format"
 import { sandboxBaselinePriceUsd } from "@sandbox/app/lib/prices/sandbox-baseline-prices"
 import { buildPoolRiskAssessment } from "./risk-model"

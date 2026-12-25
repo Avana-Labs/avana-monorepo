@@ -19,7 +19,7 @@ import {
 } from "@sandbox/app/lib/borrow-system/selectors"
 import { formatUsdExact } from "@sandbox/app/lib/borrow-sim"
 import { borrowLimits } from "@/app/lib/borrow-system/borrow-limits"
-import type { BorrowSnapshot } from "@sandbox/app/dashboard/borrow-hero-state"
+import type { BorrowSnapshot } from "@/app/dashboard/borrow-hero-state"
 
 function fixedToNumber(value: bigint, decimals: number) {
   return Number.parseFloat(formatFixed(value, decimals))

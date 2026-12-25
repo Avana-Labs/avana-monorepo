@@ -2,7 +2,7 @@ import type {
   DataSourceAdapter,
   DataSourceRequestContext,
   DataSourceResponse,
-} from "@sandbox/app/lib/data/core/source-runtime"
+} from "@/app/lib/data/core/source-runtime"
 import type { PortfolioPageRecords } from "./records"
 
 export type * from "./records"

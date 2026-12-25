@@ -1,7 +1,7 @@
 "use client"
 
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { trackEvent } from "@sandbox/app/lib/analytics/track-event"
+import { trackEvent } from "@/app/lib/analytics/track-event"
 import { usePathname } from "next/navigation"
 import { useConvex, useMutation, useQuery } from "@sandbox/app/lib/sandbox-runtime/react"
 import { api } from "@sandbox/app/lib/sandbox-engine/_generated/api"

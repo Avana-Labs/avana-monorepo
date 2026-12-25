@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { executeSourceLoad, type DataSourceRequestContext } from "@sandbox/app/lib/data/core/source-runtime"
+import { executeSourceLoad, type DataSourceRequestContext } from "@/app/lib/data/core/source-runtime"
 import { resolveDataSourceMode } from "../source-mode"
 import { liveMultiplyPageSource, mockMultiplyPageSource, type MultiplyPageSource } from "./source"
 import type { MultiplyPageData } from "./types"
@@ -51,7 +51,7 @@ export async function fetchMultiplyPage(
     schema: multiplyPageSchema,
     load: (pageSource, requestContext) =>
       pageSource.getMultiplyPageData(requestContext) as Promise<
-        import("@sandbox/app/lib/data/core/source-runtime").DataSourceResponse<unknown>
+        import("@/app/lib/data/core/source-runtime").DataSourceResponse<unknown>
       >,
   })
 

@@ -11,4 +11,4 @@ export {
   CHART_RANGE_LABELS,
 } from "./chart-data"
 export { formatChartPointLabel, formatChartValue } from "./format"
-export type { ChartFeed, ChartPoint, ChartRangeData, ChartRangeOption, ChartValueFormat } from "./types"
+export type { ChartFeed, ChartPoint, ChartRangeData, ChartRangeOption, ChartValueFormat } from "@/app/components/charts/types"

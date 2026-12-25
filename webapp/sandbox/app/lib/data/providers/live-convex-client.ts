@@ -1,4 +1,4 @@
-import { DataSourceError } from "@sandbox/app/lib/data/core/source-runtime"
+import { DataSourceError } from "@/app/lib/data/core/source-runtime"
 import { SANDBOX_WALLET, sandboxClient } from "@sandbox/app/lib/sandbox-runtime/client"
 
 /**

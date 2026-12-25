@@ -1,5 +1,5 @@
 import { getActiveCurrency } from "@sandbox/app/lib/currency/active-rate"
-import { healthFactorBand } from "@sandbox/app/lib/health/health-factor-bands"
+import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
 
 export type HomeAssetVisual = {
   symbol: string
