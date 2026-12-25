@@ -23,8 +23,8 @@ import {
 } from "@/app/components/detail-page-primitives"
 import { DetailOracle } from "@/app/components/detail-page/detail-market-insights"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
-import { withLendRateDetail, withOwnDepositDetail } from "@/app/lib/lend-system/own-deposits"
-import { NO_SANDBOX_LEND_FIGURES, SandboxLendFiguresReader } from "@/app/lib/sandbox-mode/sandbox-own-deposits"
+import { ownDepositTokens, withLendRateDetail, withOwnDepositDetail } from "@/app/lib/lend-system/own-deposits"
+import { NO_SANDBOX_LEND_FIGURES, STARTER_SANDBOX_LEND_FIGURES, SandboxLendFiguresReader } from "@/app/lib/sandbox-mode/sandbox-own-deposits"
 import { mainnetFeedFor } from "@/app/lib/sandbox-mode/oracle"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
@@ -63,18 +63,17 @@ export function LendMarketDetailClient({ detail: served }: Props) {
   const { t } = useTranslation()
   const marketId = served.row.marketId
   const isSandbox = useIsSandbox()
-  const [sandboxFigures, setSandboxFigures] = React.useState(NO_SANDBOX_LEND_FIGURES)
+  const [sandboxFigures, setSandboxFigures] = React.useState(STARTER_SANDBOX_LEND_FIGURES)
   const { own: ownDeposits, rates: sandboxRates } = isSandbox ? sandboxFigures : NO_SANDBOX_LEND_FIGURES
-  const ownDeposit = React.useMemo(
-    () =>
-      ownDeposits
-        .filter((deposit) => deposit.marketId.toLowerCase() === marketId.toLowerCase())
-        .reduce((sum, deposit) => sum + deposit.amount, 0),
-    [marketId, ownDeposits],
-  )
   // One price on the page: the live token price the table row and Key Statistics read, unrounded (parsing the formatted Price stat would hand the oracle section a rounded figure).
   const priceFor = useCanonicalPriceFor()
   const livePriceUsd = priceFor(served.hero.symbol)
+  const ownDeposit = React.useMemo(() => {
+    const price = livePriceUsd !== undefined && livePriceUsd > 0 ? livePriceUsd : served.row.assetPriceUsd
+    return ownDeposits
+      .filter((deposit) => deposit.marketId.toLowerCase() === marketId.toLowerCase())
+      .reduce((sum, deposit) => sum + ownDepositTokens(deposit, price), 0)
+  }, [livePriceUsd, marketId, ownDeposits, served.row.assetPriceUsd])
   const rate = sandboxRates.get(marketId.toLowerCase())
   const detail = React.useMemo(
     () => withLendRateDetail(withOwnDepositDetail(served, ownDeposit, livePriceUsd), rate),

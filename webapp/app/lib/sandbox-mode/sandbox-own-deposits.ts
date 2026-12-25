@@ -5,6 +5,7 @@ import { useQuery } from "convex/react"
 import { makeFunctionReference } from "convex/server"
 import { lendRatesOf, type LendRate, type OwnDeposit } from "@/app/lib/lend-system/own-deposits"
 import { SANDBOX_WALLET_ADDRESS } from "./identity"
+import { STARTER_LEND_DEPOSITS } from "./starter-deposits"
 
 const productBalancesRef = makeFunctionReference<"query">("wallet/productBalances:listForWallet")
 
@@ -24,7 +25,9 @@ export function useSandboxOwnDeposits(sandbox: boolean): readonly OwnDeposit[] {
         ? balances.lend
             .filter((row) => row.state === "deposited" && row.amount > 0)
             .map((row) => ({ marketId: row.marketId, amount: row.amount }))
-        : NONE,
+        : sandbox
+          ? STARTER_LEND_DEPOSITS
+          : NONE,
     [balances, sandbox],
   )
 }
@@ -44,6 +47,9 @@ export function useSandboxLendRates(sandbox: boolean): ReadonlyMap<string, LendR
 export type SandboxLendFigures = { own: readonly OwnDeposit[]; rates: ReadonlyMap<string, LendRate> }
 
 export const NO_SANDBOX_LEND_FIGURES: SandboxLendFigures = { own: NONE, rates: NO_RATES }
+
+/** What a Sandbox Earn page shows until this tab's session is read. */
+export const STARTER_SANDBOX_LEND_FIGURES: SandboxLendFigures = { own: STARTER_LEND_DEPOSITS, rates: NO_RATES }
 
 /**
  * Reads the Sandbox's own Earn deposits and rates and hands them up. Mount it only in Sandbox: the queries need a
