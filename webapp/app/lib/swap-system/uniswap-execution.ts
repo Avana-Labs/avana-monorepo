@@ -30,7 +30,7 @@ import {
 } from "./swap-execution"
 
 /**
- * Sends a quoted Uniswap swap on Ethereum Sepolia (A11) as one Universal Router `execute`, and waits for it.
+ * Sends a quoted Uniswap swap on Ethereum Sepolia as one Universal Router `execute`, and waits for it.
  *
  * 1. An ERC-20 input is paid through Permit2: the token is approved to Permit2 once (unlimited, the one extra
  *    transaction, never again for that token on that chain), and the router's Permit2 allowance is signed for this
@@ -77,7 +77,7 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 export function uniswapSwapCommands(
   order: UniswapOrderQuote,
   permit: SignedPermit | null,
-  /** The input was transferred to the router in the same batch: it pays from its own balance, no Permit2 (#6). */
+  /** The input was transferred to the router in the same batch: it pays from its own balance, no Permit2. */
   prepaid = false,
 ): UniversalRouterCommand[] {
   const commands: UniversalRouterCommand[] = []
@@ -150,7 +150,7 @@ export async function permitForSwap(args: {
     args: [wallet.account, permit2],
   })) as bigint
   // Permit2 is approved once, for good, as Uniswap's own app does: each swap after it is one Permit2 signature for
-  // exactly its amount plus one router transaction, never a wallet batch (S7-54).
+  // exactly its amount plus one router transaction, never a wallet batch.
   if (toPermit2 < amount) await approveExact(chain, wallet, token, permit2, maxUint256, toPermit2, args.onApproval)
 
   const [allowed, expiration, nonce] = (await chain.readContract({

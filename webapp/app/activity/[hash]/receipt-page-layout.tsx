@@ -9,10 +9,6 @@ import { formatDate } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useTransactAccess } from "@/app/lib/transact-access"
 
-/**
- * A receipt as its page shows it: every kind names when it happened, as the Loop receipt does (Swap,
- * Deposit and Pledge receipts had no date). The small receipt leaves the date out, so its page adds it after the rows.
- */
 export function withReceiptDate(data: TransactionReceiptData): TransactionReceiptData {
   if (!data.compact || data.dateMs == null || !Number.isFinite(data.dateMs)) return data
   const rows = data.receiptRows ?? []
@@ -23,19 +19,8 @@ export function withReceiptDate(data: TransactionReceiptData): TransactionReceip
   }
 }
 
-/**
- * The receipt page's frame, shared by Sandbox and chain receipts so both modes look the same: the title, the receipt,
- * then the actions. With a block explorer the brand button opens the transaction there (white text on the brand
- * fill) and the Dashboard link steps back to secondary; without one (Sandbox, Anvil) the Dashboard link is the brand
- * button.
- */
-/** Where a receipt opened from Activity goes back to (`?from=activity`, set by its rows). */
 export const RECEIPT_FROM_ACTIVITY = "activity"
 
-/**
- * The page's way back: to Activity when its row opened the receipt, else to Portfolio (its rail, a toast, a notice or a
- * link). Read after mount, so the server's HTML and the first paint agree.
- */
 function useFromActivity(): boolean {
   const [fromActivity, setFromActivity] = useState(false)
   useEffect(() => {
@@ -53,7 +38,6 @@ export function ReceiptPageLayout({
 }) {
   const { t } = useTranslation()
   const fromActivity = useFromActivity()
-  // Without a wallet there is no Portfolio to go back to.
   const guest = useTransactAccess() === "guest"
   const toActivity = fromActivity || guest
   return (

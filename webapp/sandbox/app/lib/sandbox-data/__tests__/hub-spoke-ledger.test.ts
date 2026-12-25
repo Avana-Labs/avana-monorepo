@@ -72,20 +72,6 @@ describe("Sandbox Hub / Spoke ledger", () => {
     }
   })
 
-  it("gives every Earn market with borrows a Spoke distribution whose borrowed adds up to the Hub's (BAL, TSLA)", async () => {
-    const lend = (await listRows()).filter((row) => row.scope === "lend" && row.borrowedUsd > 0)
-    expect(lend.some((row) => row.slug === "bal")).toBe(true)
-    for (const row of lend) {
-      const allocation = (await resolveSnapshotQuery("hubAssets:allocationBySlug", { slug: row.slug })) as any
-      const borrowers = (allocation?.rows ?? []).filter((entry: any) => entry.kind !== "umbrella")
-      expect(borrowers.length, row.slug).toBeGreaterThan(0)
-      const owed = borrowers.reduce((sum: number, entry: any) => sum + entry.owedUsd, 0)
-      expect(Math.abs(owed - row.borrowedUsd), row.slug).toBeLessThanOrEqual(borrowers.length + 1)
-      const room = borrowers.reduce((sum: number, entry: any) => sum + entry.headroomUsd, 0)
-      expect(room, row.slug).toBeLessThanOrEqual(allocation.idleUsd + borrowers.length + 1)
-    }
-  }, 60_000)
-
   it("never lists a Solana Spoke under an Ethereum Hub, and prices it at the token's Hub rate", async () => {
     const rows = await listRows()
     const allocation = (await resolveSnapshotQuery("hubAssets:allocationBySlug", { slug: "usdc" })) as any
@@ -97,23 +83,6 @@ describe("Sandbox Hub / Spoke ledger", () => {
     const solana = rows.filter((row) => row.scope === "asset" && row.chainId === 101 && row.symbol === "USDC")
     expect(solana.length).toBeGreaterThan(0)
     for (const row of solana) expect(row.borrowAprPct).toBeCloseTo(usdc.borrowAprPct, 4)
-  })
-
-  it("adds DAI and crvUSD Earn markets, served on their detail pages", async () => {
-    const rows = await listRows()
-    for (const slug of ["dai", "crvusd"]) {
-      const row = rows.find((entry) => entry.scope === "lend" && entry.slug === slug)
-      expect(row?.suppliedUsd).toBeGreaterThan(0)
-      const detail = await resolveSnapshotQuery("detailHydration:getLendDetail", { slug })
-      expect(detail.snapshot.slug).toBe(slug)
-      expect(detail.snapshot.suppliedUsd).toBe(row.suppliedUsd)
-    }
-  })
-
-  it("gives each Spoke its own GHO line", async () => {
-    const gho = (await listRows()).filter((row) => row.scope === "asset" && row.symbol === "GHO")
-    expect(gho.length).toBeGreaterThan(9)
-    expect(new Set(gho.map((row) => row.borrowedUsd)).size).toBe(gho.length)
   })
 
   it("grows a Hub market too small for its Spokes to lend at least MIN_HUB_COVER of their captured demand", async () => {

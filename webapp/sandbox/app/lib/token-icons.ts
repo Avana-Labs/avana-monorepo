@@ -372,10 +372,6 @@ export function formatTokenDisplaySymbol(symbol: string): string {
   return trimmed
 }
 
-export function allTokenIconMetas(): readonly TokenIconMeta[] {
-  return Object.values(TOKEN_MAP)
-}
-
 export function getTokenIconMeta(symbol: string): TokenIconMeta {
   const mapped = TOKEN_MAP[symbol] ?? TOKEN_MAP[symbol.toUpperCase()]
   if (mapped) return mapped

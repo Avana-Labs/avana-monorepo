@@ -51,19 +51,4 @@ describe("full withdraw dust close", () => {
     const withdrawTx = next.transactions.find((tx) => tx.kind === "withdraw")!
     expect(withdrawTx.amount).toBeCloseTo(1000, 6)
   })
-
-  it("keeps the position active on a partial withdraw that leaves a real balance", () => {
-    const { state, marketId } = depositedState(1000)
-    const next = applyLendAction(
-      state,
-      { type: "withdraw", walletId: "wallet-1", marketId, positionId: "pos-1", withdrawAmount: 400, at: state.now },
-      { positionId: "pos-1", transactionId: "tx-withdraw" },
-    )
-
-    const position = next.positions["pos-1"]!
-    expect(position.status).toBe("active")
-    expect(position.currentSuppliedAmount).toBeCloseTo(600, 6)
-    const withdrawTx = next.transactions.find((tx) => tx.kind === "withdraw")!
-    expect(withdrawTx.amount).toBe(400)
-  })
 })

@@ -3,18 +3,11 @@ import { formatBorrowPairLabel } from "@/app/lib/borrow-market-rows"
 import { localizeFigureLabel } from "@/app/lib/currency/format"
 
 type LendMarketMeta = {
-  /** The asset's group as Earn's list files it ("Forex Based"), from the list's own chips. */
   category: string
   marketTier: string
   issuerHub: string
 }
 
-/**
- * Each Lend asset's market, as the Lend catalog names it (sandbox/app/lib/data/catalog/lend: ETH and BTC "Native",
- * stETH "Liquid Staking", GHO "Prime", …). Kept here, not imported, so the Lend card does not load the Sandbox catalog;
- * market-tiers.test.ts checks every catalog asset against it. Since becd753 ran Sandbox's Lend on this card, every
- * market read "Core" (A12: ETH said "Native" before).
- */
 export const LEND_MARKET_TIERS: Readonly<Record<string, string>> = {
   USDC: "Core",
   USDT: "Core",
@@ -51,15 +44,10 @@ export const LEND_MARKET_TIERS: Readonly<Record<string, string>> = {
   TSLA: "Stocks",
 }
 
-/** An asset's market tier; "Core" for an asset the catalog does not list. */
 function marketTierOf(symbol: string): string {
   return LEND_MARKET_TIERS[symbol.toUpperCase()] ?? "Core"
 }
 
-/**
- * One category source: an action names an asset's group as the Earn list groups it (`CATEGORY_CHIPS.lend`), so GHO is
- * "Forex Based" in both (it read "Stable" in the Deposit form), then the catalog's market tier.
- */
 function lendCategoryLabel(symbol: string): string {
   const id = categorizeMarket(symbol)
   return CATEGORY_CHIPS.lend.find((chip) => chip.id === id)?.label ?? id
@@ -69,7 +57,6 @@ export function getLendMarketMeta(symbol: string): LendMarketMeta {
   return { category: lendCategoryLabel(symbol), marketTier: marketTierOf(symbol), issuerHub: "Core" }
 }
 
-/** Dropdown sublabel: the Earn list's group and the market tier ("Forex Based · Prime"). */
 export function formatLendMarketDropdownSublabel(symbol: string, t: Translate = asWritten) {
   const meta = getLendMarketMeta(symbol)
   return `${t(meta.category)} · ${t(meta.marketTier)}`
@@ -78,7 +65,6 @@ export function formatLendMarketDropdownSublabel(symbol: string, t: Translate = 
 type Translate = (key: string) => string
 const asWritten: Translate = (key) => key
 
-/** A detail line's parts ("ETH Based · Liquid Staking", "v3 · 0.30%") in the viewer's language and digits. */
 export function translateDetailLine(line: string, t: Translate): string {
   return line
     .split(" · ")
@@ -86,23 +72,17 @@ export function translateDetailLine(line: string, t: Translate): string {
     .join(" · ")
 }
 
-/** Position / review market line (e.g. "GHO · Forex Based · Prime"). */
 export function formatLendMarketValueLabel(symbol: string, t: Translate = asWritten) {
   return `${symbol} · ${formatLendMarketDropdownSublabel(symbol, t)}`
 }
 
-/** A translation key and the values its placeholders take (each value translated in turn: "Full range"). */
 export type LpDetailText = { key: string; vars?: Record<string, string> }
 
-/** An LP's two lines: the pair alone, and what kind of pool it is, without the venue's name (its logo says it). */
 export type LpPoolLabel = { pair: string; detail: LpDetailText | null }
 
 const WEIGHTS = /^(\d{1,2}(?:\/\d{1,2})+)\s+/
 
-/**
- * "WETH/AAVE" → "WETH / AAVE"; a trailing " LP" goes. The pair reads as the Borrow list, its pool page and search name it
- * (`formatBorrowPairLabel`: native ETH as WETH), so one pool never reads "weETH / ETH" here and "weETH / WETH" there (R2#18).
- */
+/** The pair reads as the Borrow list, its pool page and search name it (`formatBorrowPairLabel`: native ETH as WETH), so one pool never reads "weETH / ETH" here and "weETH / WETH" there. */
 function spacedPair(name: string): string {
   const bare = name.replace(/\s*\bLP$/i, "").trim()
   if (!bare.includes("/")) return bare
@@ -117,7 +97,6 @@ function spacedPair(name: string): string {
 
 const FEE = /\d+(?:\.\d+)?%/
 
-/** The pool's kind, as short as its venue allows: a Uniswap version, Aerodrome's Slipstream, Balancer's reCLAMM. */
 function poolKind(place: string): string | null {
   const uniswap = place.match(/uniswap\s*(v\d)/)
   if (uniswap) return uniswap[1]!
@@ -129,12 +108,7 @@ function poolKind(place: string): string | null {
   return null
 }
 
-/**
- * An LP's two lines, short enough never to be cut, the same on every Portfolio row and in every picker: the pair alone,
- * then the pool's kind and fee tier ("v3 · 0.30%", "Slipstream · 0.05%", "Stable · 0.05%"), or a weighted pool's
- * weights ("80/20 weighted", taken out of the name). The venue's logo stands for its name. On a Uniswap pool a band's
- * range takes the fee tier's place ("v3 · Full range"). `feeTier` may be any text that ends in the fee.
- */
+/** An LP's two lines, short enough never to be cut, the same on every Portfolio row and in every picker: the pair alone, then the pool's kind and fee tier ("v3 · 0.30%", "Slipstream · 0.05%", "Stable · 0.05%"), or a weighted pool's weights ("80/20 weighted", taken out of the name). */
 export function lpPoolLabel({
   name,
   venue,
@@ -144,7 +118,6 @@ export function lpPoolLabel({
   name: string
   venue: string | null | undefined
   feeTier?: string | null
-  /** The band's range, as its English translation key ("Full range", "Custom range"). */
   range?: string | null
 }): LpPoolLabel {
   const weights = name.trim().match(WEIGHTS)?.[1]
@@ -157,12 +130,10 @@ export function lpPoolLabel({
   if (kind && fee) return { pair, detail: { key: "{kind} · {fee}", vars: { kind, fee } } }
   if (kind) return { pair, detail: { key: kind } }
   if (range) return { pair, detail: { key: range } }
-  // A fee alone is named (T12: "USDC / MSFTc" read a bare "0.05%").
   if (fee) return { pair, detail: { key: "{fee} fee", vars: { fee } } }
   return { pair, detail: null }
 }
 
-/** The pool detail line as text, in the viewer's language: the key translated, each placeholder's value too. */
 export function formatLpPoolDetail(detail: LpDetailText | null, t: (key: string) => string): string {
   if (!detail) return ""
   return t(detail.key).replace(/\{(\w+)\}/g, (match, name: string) => {

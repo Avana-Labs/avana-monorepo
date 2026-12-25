@@ -22,7 +22,6 @@ const EMPTY_METRICS = {
 export type ProductionBorrowTransactionSource = Partial<{
   previewTransaction: (intent: TransactionIntent) => Promise<TransactionPreview>
   executeTransaction: (intent: TransactionIntent) => Promise<ActionResult>
-  /** The position key of the one LP NFT a pledge would take, when one covers the amount. */
   pledgePositionKey: (action: Extract<BorrowAction, { type: "supplyCollateral" }>) => `0x${string}` | undefined
   now: () => number
   generateId: (prefix: string) => string
@@ -58,7 +57,6 @@ export class ProductionTransactionAdapter implements TransactionAdapter {
   createIntent(action: BorrowAction): TransactionIntent {
     const positionKey =
       action.type === "supplyCollateral" ? (action.positionKey ?? this.source.pledgePositionKey?.(action)) : undefined
-    // A borrow that pledges a wallet LP in the same batch: the LP the Pledge itself would pick for that value.
     const pledgePositionKey =
       action.type === "borrow" && action.pledgeLpUsd6
         ? this.source.pledgePositionKey?.({ type: "supplyCollateral", walletId: action.walletId, marketId: action.marketId, amountUsd6: action.pledgeLpUsd6 })

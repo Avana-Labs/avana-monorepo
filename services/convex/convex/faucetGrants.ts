@@ -1,15 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The faucet's grant records, and the one-at-a-time lock the web app used before the queue (faucetQueue.ts); pages still
-// open on that version call it. The web app's server (app/lib/faucet) grants a signed-in wallet its test
-// funds on a chain once: it claims the (chain, wallet) row, runs the grant, then finishes the row as done (with the
-// steps it recorded) or failed (the next claim retries it). Mutations are serializable, so two requests for one wallet
-// cannot both claim it, and a chain runs one grant at a time: every grant signs from the same faucet wallet, whose
-// nonces two grants side by side would race for. A pending claim whose run ended without finishing (the server
-// function was stopped) holds the lock until `lockedUntil`, then the next claim takes over.
-//
-// The functions are public because their only caller is the web app's server through an external Convex client; each
-// requires `CONVEX_FAUCET_SECRET`, compared in constant time, and fails closed when it is unset or short.
+// The faucet's grant records, and the one-at-a-time lock the web app used before the queue (faucetQueue.ts); pages still open on that version call it.
 
 import { v } from "convex/values";
 import { codedError } from "./codedError";
@@ -21,12 +12,7 @@ import { recordGrantActivity } from "./lib/grantActivity.ts";
 export const LOCK_MS = 6 * 60 * 1000;
 const step = v.object({ step: v.string(), detail: v.string(), txHash: v.optional(v.string()), failed: v.optional(v.boolean()) });
 
-/**
- * Claims the wallet's grant on the chain. "done": the wallet has its grant (the record); "busy": a grant for this wallet
- * or another on the same chain is running, ask again shortly; "claimed": the caller holds the lock under `claimId` and
- * runs the grant, then calls `finish`. A failed grant is retried. `network` is accepted from older web apps and unused:
- * any number of wallets may claim from one network.
- */
+/** "done": the wallet has its grant (the record); "busy": a grant for this wallet or another on the same chain is running, ask again shortly; "claimed": the caller holds the lock under `claimId` and runs the grant, then calls `finish`. */
 export const claim = mutation({
   args: { secret: v.string(), chainId: v.number(), chain: v.string(), wallet: v.string(), claimId: v.string(), network: v.optional(v.string()) },
   handler: async (ctx, { secret, chainId, chain, wallet, claimId }) => {
@@ -38,8 +24,7 @@ export const claim = mutation({
     const now = Date.now();
     const row = await ctx.db.query("faucetGrants").withIndex("by_wallet", (q) => q.eq("wallet", w).eq("chainId", chainId)).unique();
     if (row?.status === "done") return { state: "done" as const, record: recordOf(row) };
-    // A granted row re-claimed (`reclaim`) keeps its grantedAt: while that re-run holds the lock the chain is busy, and
-    // once its lock went stale the row is the done grant it was, never granted again from scratch.
+    // A granted row re-claimed (`reclaim`) keeps its grantedAt: while that re-run holds the lock the chain is busy, and once its lock went stale the row is the done grant it was, never granted again from scratch.
     if (row?.status === "pending" && row.grantedAt !== undefined) {
       if (row.lockedUntil > now) return { state: "busy" as const };
       await ctx.db.patch(row._id, { status: "done", lockedUntil: now });
@@ -54,10 +39,7 @@ export const claim = mutation({
   },
 });
 
-/**
- * Finishes the claimed grant: "done" records the steps, "failed" the error (and the step that failed). Only the claim
- * that holds the row finishes it; a claim that lost the row (it went stale and another took over) changes nothing.
- */
+/** Only the claim that holds the row finishes it; a claim that lost the row (it went stale and another took over) changes nothing. */
 export const finish = mutation({
   args: {
     secret: v.string(),
@@ -92,11 +74,7 @@ export const finish = mutation({
   },
 });
 
-/**
- * Claims a granted (done) row again under the chain's lock, keeping its record: "lines" when lines of it failed (the web
- * app re-runs only those), "lp" to add one market's LP ("Get LP": the grant gives about half of them). "none": no granted
- * row (or, for "lines", nothing failed). ETH is given once, with the grant: an older page's "gas" always answers "wait".
- */
+/** Claims a granted (done) row again under the chain's lock, keeping its record: "lines" when lines of it failed (the web app re-runs only those), "lp" to add one market's LP ("Get LP": the grant gives about half of them). */
 export const reclaim = mutation({
   args: {
     secret: v.string(),
@@ -125,7 +103,6 @@ export const reclaim = mutation({
   },
 });
 
-/** Releases a re-claimed row as done with its merged `steps`. `gasRefilled` is what an older page still sends. */
 export const refinish = mutation({
   args: { secret: v.string(), chainId: v.number(), wallet: v.string(), claimId: v.string(), steps: v.array(step), gasRefilled: v.optional(v.boolean()) },
   handler: async (ctx, { secret, chainId, wallet, claimId, steps }) => {
@@ -141,7 +118,6 @@ export const refinish = mutation({
   },
 });
 
-/** The wallet's recorded (done) grants: on one chain when `chainId` is given, else on every chain. */
 export const recorded = query({
   args: { secret: v.string(), wallet: v.string(), chainId: v.optional(v.number()) },
   handler: async (ctx, { secret, wallet, chainId }) => {
@@ -152,7 +128,6 @@ export const recorded = query({
       .query("faucetGrants")
       .withIndex("by_wallet", (q) => (chainId === undefined ? q.eq("wallet", w) : q.eq("wallet", w).eq("chainId", chainId)))
       .collect();
-    // A granted row being re-run (pending, grantedAt kept) is still the wallet's grant.
     return rows.filter((r) => r.status === "done" || (r.status === "pending" && r.grantedAt !== undefined)).map(recordOf);
   },
 });
@@ -198,7 +173,6 @@ export const chainManifest = query({
   },
 });
 
-/** Writes or corrects the Activity rows of finished grants (a second run changes none); run by hand after a deploy. */
 export const backfillGrantActivity = internalMutation({
   args: {},
   handler: async (ctx) => {

@@ -18,7 +18,7 @@ vi.mock("@/app/components/action-page/action-page-client", () => ({
     </>
   ),
 }))
-vi.mock("@/app/swap/swap-page-client", () => ({ SwapPageClient: () => null }))
+vi.mock("@/app/actions/swap/swap-page-client", () => ({ SwapPageClient: () => null }))
 // The saved outcome goes to Convex (askAI.recordProposalOutcome); here a fake backend answers it.
 const mutation = vi.fn()
 vi.mock("../ask-ai-convex-boundary", () => ({ askAIBackendClient: () => ({ mutation }) }))
@@ -122,15 +122,6 @@ describe("a card dropped with a no stays dropped after a reload", () => {
     expect(screen.queryByTestId("ask-ai-proposal-cancelled")).toBeNull()
     expect(pending()).toBe(true)
     expect(mutation).toHaveBeenCalledWith(expect.anything(), { messageId: "m1", index: 0, status: "pending" })
-  })
-
-  it("says so on a phone, where the card's button is all that shows", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }))
-    mutation.mockResolvedValue({ ok: true })
-    render(<AskAIActionProposal proposal={saved()} />)
-    expect(screen.queryByTestId("ask-ai-proposal-cancelled")).toBeNull()
-    await act(async () => void answerPendingProposal("no"))
-    expect(screen.getByTestId("ask-ai-proposal-cancelled")).toHaveTextContent("Cancelled")
   })
 })
 

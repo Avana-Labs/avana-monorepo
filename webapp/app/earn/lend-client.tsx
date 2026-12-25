@@ -16,21 +16,13 @@ import { LendAssetSpokes } from "./components/lend-asset-spokes"
 export function LendClient({ pageData }: { pageData: LendPageData }) {
   const router = useRouter()
   const { t } = useTranslation()
-  // Render the server-provided (live Convex) page data directly — no client-side
-  // Sandbox #24: the Sandbox's market totals are the server's fixed snapshot; the tab's own simulated deposits are
-  // added on top, so a deposit moves its row and Hub deposits. A chain's totals already hold the wallet's deposits.
-  // The engine's own figure, as the market's page reads it: the two pages state the same numbers.
-  // The rates too (X54): the tab's market list, which the visitor's own actions move, as Portfolio and the forms read.
-  // Read by a Sandbox-only child: a chain's guest page has no Convex client for these queries.
   const sandbox = useIsSandbox()
   const [figures, setFigures] = useState(NO_SANDBOX_LEND_FIGURES)
   const { own, rates } = sandbox ? figures : NO_SANDBOX_LEND_FIGURES
   const shown = useMemo(() => withLendRates(withOwnDeposits(pageData, own), rates), [own, pageData, rates])
   const { markets, assetGroups, featuredGho } = shown
 
-  // Token prices come from the global TokenPricesProvider in ProductRuntimeProviders (seeded
-  // with the live oracle on the server). A local provider here would shadow that seed with an
-  // empty context and pin every price to the fixture.
+  // Token prices come from the global TokenPricesProvider in ProductRuntimeProviders (seeded with the live oracle on the server).
   return (
     <div className="bg-background">
       {sandbox ? <SandboxLendFiguresReader onChange={setFigures} /> : null}

@@ -68,12 +68,10 @@ import { askAIQuestionTops, askAITableUnderPill, isAskAIThreadAtBottom, previous
 const FEEDBACK_REASONS = ["Incorrect", "Outdated data", "Not helpful", "Missing context", "Unsafe", "Other"]
 
 
-// User-facing error copy, keyed by the ConvexError `code` thrown server-side.
-// Never surface raw error text (it can leak function paths / request ids).
+// User-facing error copy, keyed by the ConvexError `code` thrown server-side. Never surface raw error text (it can leak function paths / request ids).
 export const ASK_AI_ERROR_COPY: Record<string, string> = {
   ASK_AI_GENERATION_FAILED: "Avana couldn't finish this answer. Please try again.",
   ASK_AI_ATTACHMENT_FAILED: "We couldn't read that attachment. Remove it and try again.",
-  // A file Ask AI does not take, or over 50 MB (the server's own words name which).
   ASK_AI_ATTACHMENT_REFUSED: "File type not supported",
   // Ask AI's one limit, 50 messages a day per person (the server's own words name the number).
   ASK_AI_RATE_LIMITED:
@@ -102,9 +100,7 @@ export function isOverAskAILimit(prompt: string): boolean {
   return prompt.trim().length > ASK_AI_CONFIG.maxInputCharacters
 }
 
-// Normalizes an unknown thrown value into a user-safe { code, message }. Reads
-// the ConvexError payload (`error.data`) when present; otherwise falls back to
-// generic copy. Never returns raw `String(error)`.
+// Normalizes an unknown thrown value into a user-safe { code, message }.
 export function toFriendlyAskAIError(error: unknown): FriendlyAskAIError {
   const data = (error as { data?: unknown } | null | undefined)?.data
   if (data && typeof data === "object") {
@@ -121,8 +117,6 @@ export function toFriendlyAskAIError(error: unknown): FriendlyAskAIError {
   return { message: FALLBACK_ASK_AI_ERROR }
 }
 
-// Resolves the detail line for the error card from a message `status.error`
-// value (our FriendlyAskAIError, or nothing for a persisted failed turn).
 export function resolveAskAIErrorDetail(rawError: unknown): string {
   if (rawError && typeof rawError === "object") {
     const err = rawError as { code?: unknown; message?: unknown }
@@ -132,20 +126,17 @@ export function resolveAskAIErrorDetail(rawError: unknown): string {
   return FALLBACK_ASK_AI_ERROR
 }
 
-// Live "thinking" status line (assistant-ui element) with elapsed time, shown before the first token.
 const WORKING_IT_OUT = { label: "Working it out…", orb: "solving" } as const
 const STILL_THINKING = { label: "Still thinking…", orb: "composing" } as const
 
 function ThinkingIndicatorLive({ label = "Thinking…", since }: { label?: string; since?: number }) {
   const { t } = useTranslation()
-  // Counts from the question, so the clock does not restart when the saved reply replaces the placeholder.
   const [start] = useState(() => (since !== undefined && since <= Date.now() ? since : Date.now()))
   const [seconds, setSeconds] = useState(() => Math.max(0, Math.round((Date.now() - start) / 1000)))
   useEffect(() => {
     const timer = setInterval(() => setSeconds(Math.max(0, Math.round((Date.now() - start) / 1000))), 1000)
     return () => clearInterval(timer)
   }, [start])
-  // The line moves on while the wait goes on, each stage with its own orb: thinking, then working it out.
   const stage = label !== "Thinking…" ? null : seconds >= 9 ? STILL_THINKING : seconds >= 4 ? WORKING_IT_OUT : null
   return (
     <ThinkingIndicator
@@ -177,16 +168,13 @@ function DirectMessageTimestamp({
   )
 }
 
-/** The images a user message carries (`metadata.custom.images`, set by the page client): storage or local URLs. */
 export function userMessageImages(message: ThreadMessage): string[] {
   const images = (message.metadata?.custom as { images?: unknown } | undefined)?.images
   return Array.isArray(images) ? images.filter((url): url is string => typeof url === "string" && url.length > 0) : []
 }
 
-/** A file sent with a question that is not an image (a PDF, a document, text…), shown as a chip with its name. */
 export type AskAIFileChip = { url: string; name: string }
 
-/** The files a user message carries (`metadata.custom.files`, set by the page client). */
 export function userMessageFiles(message: ThreadMessage): AskAIFileChip[] {
   const files = (message.metadata?.custom as { files?: unknown } | undefined)?.files
   if (!Array.isArray(files)) return []
@@ -201,7 +189,6 @@ const USER_CLAMP_PX = 216
 /** The input at one line of text (24 px and its padding), with a little room for zoom. */
 const ONE_LINE_PX = 44
 
-/** The person's words in the bubble: a long question folds under a fade until "Show more" opens it. */
 function UserBubbleText({ text }: { text: string }) {
   const { t } = useTranslation()
   const ref = useRef<HTMLDivElement>(null)
@@ -246,11 +233,7 @@ function UserBubbleText({ text }: { text: string }) {
   )
 }
 
-/**
- * The person's message: its images first, a row of rounded
- * thumbnails on the right that wraps, then a soft grey bubble with no border, its quotes first (muted, behind a rule)
- * and then the words, a long one folded under "Show more".
- */
+/** The person's message: its images first, a row of rounded thumbnails on the right that wraps, then a soft grey bubble with no border, its quotes first (muted, behind a rule) and then the words, a long one folded under "Show more". */
 export function DirectUserMessage({ message }: { message: ThreadMessage }) {
   const { t } = useTranslation()
   const text = message.content
@@ -283,7 +266,6 @@ export function DirectUserMessage({ message }: { message: ThreadMessage }) {
         </div>
       ) : null}
       {images.length ? (
-        // Three to a row across the column; more wrap to the next row.
         <div className="flex w-full flex-wrap justify-end gap-2" data-testid="ask-ai-user-images">
           {images.map((url, index) => (
             <button
@@ -317,10 +299,6 @@ export function DirectUserMessage({ message }: { message: ThreadMessage }) {
   )
 }
 
-// Sources renders collapsed by default and expands on click. It owns its open state so the
-// disclosure actually works — it was previously rendered with a hardcoded open={false} and a
-// no-op onOpenChange, which left the pill permanently shut and its links unreachable.
-/** Says which figures of an answer the data it read does not account for, so none passes as the wallet's own. */
 function UnverifiedFigures({ figures }: { figures: string[] }) {
   const { t } = useTranslation()
   return (
@@ -335,7 +313,6 @@ function SourcesPart({ sources }: { sources: Source[] }) {
   return <Sources sources={sanitizeAskAISources(sources)} open={open} onOpenChange={setOpen} className="max-w-none" />
 }
 
-/** A reply still being written is played out word by word (`useRevealedText`); a finished one shows whole. */
 function StreamingText({
   text,
   streaming,
@@ -343,11 +320,9 @@ function StreamingText({
 }: {
   text: string
   streaming: boolean
-  /** Told while the words are still playing out, so the reply's actions wait for its last word. */
   onPlayingChange?: (playing: boolean) => void
 }) {
   const [visible, playing] = useRevealedText(text, streaming)
-  // Set once: the reply written in this visit keeps its word spans, so its last words finish fading.
   const written = useRef(streaming).current
   useEffect(() => {
     onPlayingChange?.(playing)
@@ -363,7 +338,6 @@ function DirectAssistantPart({
 }: {
   part: ThreadMessage["content"][number]
   streaming?: boolean
-  /** The thread's latest answer, written a moment ago: only its action card answers a "yes". */
   live?: boolean
   onPlayingChange?: (playing: boolean) => void
 }) {
@@ -405,21 +379,16 @@ function isRenderableAssistantPart(part: ThreadMessage["content"][number]) {
   return ["tool-activity", "financial-result", "action-proposal", "mode-run", "chart", "aave-apy", "price-chart", "sources", "retrieval", "unverified"].includes(part.name)
 }
 
-/** Whether the question still waits for a place (`metadata.custom.waiting`): nothing is thinking about it yet. */
 function waitsInLine(message: ThreadMessage): boolean {
   return (message.metadata?.custom as { waiting?: unknown } | undefined)?.waiting === true
 }
 
-/** A reply's stable key: the same while it streams and once it is saved (its id changes between the two). */
 function messageRenderKey(message: ThreadMessage): string {
   const renderKey = (message.metadata?.custom as { renderKey?: unknown } | undefined)?.renderKey
   return typeof renderKey === "string" && renderKey ? renderKey : message.id
 }
 
-/**
- * An answer stopped with Stop: a neutral "Stopped" with the error's Retry control (a red "The response
- * stopped" read as a fault). Stopped before its first word, the message is given back; with words on screen it counts.
- */
+/** An answer stopped with Stop: a neutral "Stopped" with the error's Retry control (a red "The response stopped" read as a fault). */
 export function AskAIStoppedNote({ onRetry }: { onRetry?: () => void | Promise<void> }) {
   const { t } = useTranslation()
   return (
@@ -459,13 +428,9 @@ function DirectAssistantMessage({
   message: ThreadMessage
   threadId: string | null
   onRetry: () => void | Promise<void>
-  /** Asks a stopped answer's question again; none on an older answer. */
   onRetryStopped?: () => void | Promise<void>
-  /** Sends the answer's suggested next question; only the latest answer gets it. */
   onFollowUp?: (prompt: string) => void
-  /** The last message in the thread. */
   latest?: boolean
-  /** When the question was sent: the thinking clock counts from it. */
   thinkingSince?: number
 }) {
   const { t } = useTranslation()
@@ -478,11 +443,9 @@ function DirectAssistantMessage({
   const [sent, setSent] = useState(false)
   const [copied, setCopied] = useState(false)
   const [helpful, setHelpful] = useState(false)
-  // The copy and feedback row waits until the reply's last word has played out.
   const [playing, setPlaying] = useState(false)
   const copyResetRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => () => void (copyResetRef.current && clearTimeout(copyResetRef.current)), [])
-  // The suggested next question comes off the last text part; everything else renders as written.
   const lastTextIndex = message.content.findLastIndex((part) => part.type === "text")
   const lastText = message.content[lastTextIndex]
   const split = lastText?.type === "text" ? splitAskAIFollowUp(lastText.text) : null
@@ -498,7 +461,6 @@ function DirectAssistantMessage({
   const status = "status" in message ? message.status : undefined
   const complete = status?.type === "complete"
   const failed = status?.type === "incomplete"
-  // Stopped with Stop: a calm "Stopped", not an error.
   const stopped = status?.type === "incomplete" && status.reason === "cancelled"
   const errorValue = failed && status && "error" in status ? status.error : undefined
   // Ask AI's bot guard paused this session: a calm note with the time it ends, no Retry.
@@ -506,19 +468,12 @@ function DirectAssistantMessage({
   const persisted = !message.id.endsWith("-assistant")
   const renderableContent = content.filter(isRenderableAssistantPart)
   return (
-    // No bubble: the answer reads across the column; its words can be quoted.
     <div className="group/msg px-2 text-[15px] leading-[25px] tracking-normal text-foreground md:text-[16px] md:leading-[26px]" {...{ [ASK_AI_ANSWER_ATTR]: "" }}>
       <div className="flex flex-col gap-4" aria-live="polite" aria-atomic="false">
         {renderableContent.length === 0 && !failed ? (
-          // An assistant bubble with no content and no error is always still
-          // working: the transient running turn, a streaming turn before its
-          // first token (a long web search can sit here for many seconds), or
-          // the brief gap before rich parts merge in. Keep the live indicator
-          // for all of them so the chat never shows a blank turn.
+          // Keep the live indicator for all of them so the chat never shows a blank turn.
           <ThinkingIndicatorLive since={thinkingSince} label={waitsInLine(message) ? "One moment." : undefined} />
         ) : (
-          // Keyed by place, not message id: the id changes when the streamed reply is saved, and a remount would show
-          // the rest of the text at once.
           renderableContent.map((part, index) => (
             <DirectAssistantPart
               key={`${part.type}-${index}`}
@@ -550,8 +505,7 @@ function DirectAssistantMessage({
                     type="button"
                     aria-label={t("Copy answer")}
                     onClick={() => {
-                      // As the app's other Copy buttons: a browser that refuses the clipboard (NotAllowedError, an
-                      // unfocused tab) leaves the icon as it was, never an uncaught error.
+                      // As the app's other Copy buttons: a browser that refuses the clipboard (NotAllowedError, an unfocused tab) leaves the icon as it was, never an uncaught error.
                       void navigator.clipboard
                         ?.writeText(responseText)
                         .then(() => {
@@ -627,15 +581,13 @@ function DirectAssistantMessage({
   )
 }
 
-/** When the day's messages reset: "Messages reset at 7:00 PM", or tomorrow when the time is not known. */
 function resetLine(t: (key: string) => string, resetsAt: number | null | undefined): string {
   return resetsAt != null && Number.isFinite(resetsAt)
     ? t("Messages reset at {time}").replace("{time}", formatDate(new Date(resetsAt), { hour: "numeric", minute: "2-digit" }))
     : t("Your messages reset tomorrow")
 }
 
-// Warm, in-voice quota nudge above the composer: a gentle heads-up as messages run low, and, once they're used up, the
-// one card in place of the composer (the greyed-out box beside it said the same thing twice).
+// Warm, in-voice quota nudge above the composer: a gentle heads-up as messages run low, and, once they're used up, the one card in place of the composer (the greyed-out box beside it said the same thing twice).
 export function QuotaNudge({ remaining, resetsAt }: { remaining: number; resetsAt?: number | null }) {
   const { t } = useTranslation()
   if (remaining > 4) return null
@@ -681,14 +633,8 @@ export function Composer({
   footer = null,
 }: {
   usage?: AskAIUsage
-  /** A chat with messages: the input is one thin line while the user reads, and opens up to type. */
   compact?: boolean
-  /**
-   * A new chat: one thin line with its buttons inside it. Words that wrap, a file, a drop
-   * or dictation open the full box, which then only grows with the text and stays open until the message is gone.
-   */
   pill?: boolean
-  /** The status row under the input. */
   footer?: ReactNode
   disabled?: boolean
   running: boolean
@@ -696,7 +642,6 @@ export function Composer({
   onChange: (value: string) => void
   onSend: (prompt: string, images?: AskAISentImage[]) => void | Promise<void>
   onCancel: () => void | Promise<void>
-  /** When the day's messages come back. */
   resetsAt?: number | null
 }) {
   const { t } = useTranslation()
@@ -704,18 +649,13 @@ export function Composer({
   useLayoutEffect(() => resumeAskAIEarlyInput(textareaRef.current), [])
   const attachments = useAskAIImageAttachments()
   const [dragging, setDragging] = useState(false)
-  // Send waits for the images still uploading, and for a failed one to be taken out.
   const imagesBlock = attachments.busy || attachments.failed
   const hasReadyImage = attachments.drafts.some((draft) => draft.status === "ready")
-  // No length limit a person meets (the 2,000 cap went). Past the storage bound (100,000 characters,
-  // ~25 pages) a message stays in the box with a note rather than being sent to fail (G1: "Server Error" lines).
+  // No length limit a person meets (the 2,000 cap went).
   const tooLong = isOverAskAILimit(value)
-  // When a spoken message's answer shows an action card, the mic opens again by itself to hear "yes" or "no". The
-  // message itself waits for Send (a pause was sending half a sentence). Typing at any point takes over.
   const sentByVoiceRef = useRef(false)
   const submittingRef = useRef(false)
   const voice = useVoiceInput({ value, onChange })
-  // Words quoted from an answer (Quote over a selection): they go first in the message, as "> " lines.
   const [quotes, setQuotes] = useState<string[]>([])
   useEffect(() => {
     const onQuote = (event: Event) => {
@@ -738,13 +678,11 @@ export function Composer({
     window.addEventListener(ASK_AI_PROPOSAL_PENDING_EVENT, onPending)
     return () => window.removeEventListener(ASK_AI_PROPOSAL_PENDING_EVENT, onPending)
   }, [])
-  // Stop took the focus with it: with a mouse, the caret goes back to the words (on a touch screen it raises the keyboard).
   const wasRecordingRef = useRef(false)
   useEffect(() => {
     if (wasRecordingRef.current && !voice.recording && document.activeElement === document.body && canFocusTypingOnOpen()) textareaRef.current?.focus()
     wasRecordingRef.current = voice.recording
   }, [voice.recording])
-  // While dictating, keep the newest words in view as the input grows.
   useEffect(() => {
     const el = textareaRef.current
     if (voice.recording && el) el.scrollTop = el.scrollHeight
@@ -754,9 +692,8 @@ export function Composer({
     if (submittingRef.current) return
     const spoken = voice.recording
     submittingRef.current = true
-    const typed = (spoken ? await voice.stop() : value).trim()
+    const typed = (spoken ? await voice.stop({ now: true }) : value).trim()
     const prompt = quotes.length ? formatAskAIQuotes(quotes, typed).trim() : typed
-    // An uploaded image may go without words.
     if ((!prompt && !hasReadyImage) || disabled || running || imagesBlock || isOverAskAILimit(prompt)) {
       // Dictation's last words land in the box, so a message it took past the limit stays there with the note.
       if (spoken && isOverAskAILimit(prompt)) onChange(typed)
@@ -764,7 +701,6 @@ export function Composer({
       return
     }
     sentByVoiceRef.current = spoken
-    // The input is empty on screen before the next press counts, or that press would send the same words again.
     let images: AskAISentImage[] = []
     flushSync(() => {
       onChange("")
@@ -772,19 +708,13 @@ export function Composer({
       images = attachments.takeReady()
     })
     submittingRef.current = false
-    // No wave for a message ("deposit 50 USD into earn" waved before anything ran). The wave plays when
-    // an action is sent: its card's send button plays it (ActionMainButton `hold`), also when a typed "yes" presses it.
     void (images.length ? onSend(prompt, images) : onSend(prompt))
   }
   const attachDisabled = disabled
-  // One thin line while reading a chat: it opens up on a tap, on typing, on
-  // dictation and with a file in it, and goes back once it is empty and left.
   const [focused, setFocused] = useState(false)
   // The mic's error label is long in some languages: the box opens to its two rows, so it never covers the placeholder.
   const thin =
     compact && !focused && !value && quotes.length === 0 && attachments.drafts.length === 0 && !voice.recording && !voice.error && !tooLong && !dragging
-  // Once open the box stays open: it was going back to the line, with its words beside the buttons, each time the mic
-  // stopped. It closes when the message is sent or cleared, or when it is left empty.
   const [opened, setOpened] = useState(false)
   const hadWordsRef = useRef(false)
   const mustOpen = quotes.length > 0 || attachments.drafts.length > 0 || voice.recording || Boolean(voice.error)
@@ -794,13 +724,11 @@ export function Composer({
     hadWordsRef.current = Boolean(value)
     if (mustOpen) return setOpened(true)
     if (cleared) return setOpened(false)
-    // Words past one line open it before the browser paints them between the buttons.
     const el = textareaRef.current
     if (line && el && value && el.scrollHeight > ONE_LINE_PX) setOpened(true)
   }, [line, mustOpen, value])
   const focusComposer = (event: ReactMouseEvent<HTMLElement>) => {
     const target = event.target as HTMLElement
-    // Keep send/stop/context controls clickable; everything else focuses typing.
     if (target.closest("button, a, textarea, input, [role='button']")) return
     if (disabled) return
     textareaRef.current?.focus()
@@ -822,7 +750,6 @@ export function Composer({
       }}
     >
       {running ? (
-        // A small dot on the input's top edge while Ask AI works, seen even with the thread scrolled up.
         <div
           aria-hidden
           data-testid="ask-ai-working"
@@ -887,8 +814,6 @@ export function Composer({
             data-ask-ai-composer
             value={value}
             onChange={(event) => {
-              // Typing wins over dictation: the mic stops and the typed text stays (a typed "yes" was being
-              // replaced by the words still being heard).
               if (voice.recording) voice.takeOver()
               onChange(event.currentTarget.value)
             }}
@@ -899,7 +824,6 @@ export function Composer({
               }
             }}
             onPaste={(event) => {
-              // A pasted screenshot joins the message; pasted text pastes as usual.
               const files = imageFilesFrom(event.clipboardData)
               if (files.length === 0 || attachDisabled) return
               event.preventDefault()
@@ -920,8 +844,6 @@ export function Composer({
             rows={1}
             disabled={disabled}
             enterKeyHint="send"
-            // Textarea fills the card; bottom padding clears the overlaid toolbar so
-            // nearly the whole composer is a real typing hit-target (not just one row).
             className={
               thin
                 ? "h-9 min-h-9 w-full resize-none overflow-hidden whitespace-nowrap bg-transparent py-1.5 ps-11 pe-24 text-base leading-6 outline-none placeholder:text-muted-foreground/60"
@@ -990,10 +912,6 @@ export function Composer({
   )
 }
 
-/**
- * Under the input: where the chat runs and who asks on the left, the
- * model that writes the answers and the day's messages left on the right (the model name matters).
- */
 export function AskAIStatusRow({
   model,
   messagesRemaining,
@@ -1056,20 +974,15 @@ export function AskAIThread({
   title = null,
   model = null,
 }: {
-  /** The model that wrote the latest answer (its stored parts), else the configured one. */
   model?: string | null
   threadsOpen: boolean
   onToggleThreads: () => void
-  /** The right panel (messages left, positions), from 1024px; its toggle sits at the header's right end. */
   panelOpen?: boolean
   onTogglePanel?: () => void
-  /** Starts a fresh chat from the header (B1z15). */
   onNewThread?: () => void
   onRenameThread?: (threadId: string, title: string) => Promise<void>
   onArchiveThread?: (threadId: string) => Promise<void>
-  /** Pin, Share, Copy link and Delete, for the title's menu. */
   chatActions?: AskAIChatActions
-  /** The project the open chat sits in, and the ones it can move to. */
   projectId?: string
   projects?: ReadonlyArray<{ projectId: string; name: string }>
   onMoveThread?: (threadId: string, projectId: string | null) => Promise<void>
@@ -1085,7 +998,6 @@ export function AskAIThread({
   runningPrompt?: string
   messages: readonly ThreadMessage[]
   onRetry: () => void | Promise<void>
-  /** Asks a stopped answer's question again (the latest answer only). */
   onRetryStopped?: () => void | Promise<void>
   onSend: (prompt: string, images?: AskAISentImage[]) => void | Promise<void>
   onCancelRunning: () => void | Promise<void>
@@ -1093,14 +1005,11 @@ export function AskAIThread({
   loading?: boolean
   /** Onboarding `preferences.name` when signed in; guests pass null. */
   displayName?: string | null
-  /** No wallet connected: the greeting leaves out the name. */
   guest?: boolean
-  /** The open chat's subject; none for a new chat. Tapping it opens the chat history. */
   title?: string | null
 }) {
   const { t } = useTranslation()
   const isEmpty = messages.length === 0
-  // An opened chat keeps its skeleton until its answers can be drawn; a new chat fetches that code once the page rests.
   const textReady = useAskAIMarkdownReady()
   const opening = loading ? isEmpty : !textReady && messages.some((message) => message.role === "assistant" && message.status?.type === "complete")
   useEffect(() => {
@@ -1108,35 +1017,28 @@ export function AskAIThread({
     const timer = setTimeout(() => void preloadAskAIMarkdown(), 3_000)
     return () => clearTimeout(timer)
   }, [threadId])
-  // A new chat's welcome: the greeting, the starters on a phone, the one-line input.
   const welcome = isEmpty && !loading
-  // Words typed while the page loaded are already in the box (ask-ai-early-text).
   const [draft, setDraft] = useState(readAskAIEarlyText)
   useEffect(() => takenAskAIEarlyText(), [])
   const [hoveredPrompt, setHoveredPrompt] = useState<string | null>(null)
   const composerValue = hoveredPrompt ?? draft
-  // The position panel's rows and suggestions put their question in the composer, unsent.
   useEffect(() => {
     const onCompose = (event: Event) => {
       const prompt = (event as CustomEvent<string>).detail
       if (typeof prompt !== "string") return
       setHoveredPrompt(null)
       setDraft(prompt)
-      // A chip fills the box; on a phone the keyboard waits for a tap on it (typing-focus.ts).
       if (canFocusTypingOnOpen()) requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>("main textarea")?.focus())
     }
     window.addEventListener(ASK_AI_COMPOSE_EVENT, onCompose)
     return () => window.removeEventListener(ASK_AI_COMPOSE_EVENT, onCompose)
   }, [])
-  // One greeting per new chat: the loading view's own (askAIGreetingPick), then another each time a new chat opens.
-  // The clock is read with it; only the display name, when it arrives from Convex, joins the same words.
   const [greetingAt, setGreetingAt] = useState(() => ({ pick: askAIGreetingPick(), now: new Date() }))
   const [greetedEmpty, setGreetedEmpty] = useState(isEmpty)
   if (greetedEmpty !== isEmpty) {
     setGreetedEmpty(isEmpty)
     if (isEmpty) setGreetingAt({ pick: nextAskAIGreetingPick(greetingAt.pick), now: new Date() })
   }
-  // Leaving Ask AI: the next visit greets afresh.
   useEffect(() => () => forgetAskAIGreetingPick(), [])
   const greeting = useMemo(
     () => formatAskAIGreeting(displayName, greetingAt.now, { guest, t, pick: greetingAt.pick }),
@@ -1153,7 +1055,6 @@ export function AskAIThread({
   const viewportRef = useRef<HTMLDivElement>(null)
   const stickToBottomRef = useRef(true)
   const [showScrollToLatest, setShowScrollToLatest] = useState(false)
-  // Phones: "Previous message" while an answer is read from its middle (F24).
   const [showPreviousMessage, setShowPreviousMessage] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [draftTitle, setDraftTitle] = useState("")
@@ -1169,7 +1070,6 @@ export function AskAIThread({
     setShowPreviousMessage(false)
   }, [])
 
-  // Up to the question above the view; a second tap goes to the one before it.
   const scrollToPreviousMessage = () => {
     const viewport = viewportRef.current
     if (!viewport) return
@@ -1180,8 +1080,6 @@ export function AskAIThread({
     else viewport.scrollTop = top
   }
 
-  // Sending always brings the thread back to the bottom: an action card that scrolled itself into view had left the
-  // thread unstuck, and the next answer arrived below the fold.
   const send = (prompt: string, images?: AskAISentImage[]) => {
     stickToBottomRef.current = true
     setShowScrollToLatest(false)
@@ -1194,8 +1092,7 @@ export function AskAIThread({
     return () => cancelAnimationFrame(frame)
   }, [scrollSignature, runningPrompt, queue.length, scrollToLatest])
 
-  // A card that grows after its answer landed (form → review → receipt) keeps the thread at the bottom, so its
-  // buttons never end up under the composer. So does a thread that shrinks: a phone's keyboard coming up.
+  // A card that grows after its answer landed (form → review → receipt) keeps the thread at the bottom, so its buttons never end up under the composer.
   const contentRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const content = contentRef.current
@@ -1217,7 +1114,6 @@ export function AskAIThread({
           aria-label={threadsOpen ? t("Hide sidebar") : t("Open sidebar")}
           title={threadsOpen ? t("Hide sidebar") : t("Open sidebar")}
           onClick={onToggleThreads}
-          // The list closed, from 768px its toggle is the rail's (ask-ai-rail): one button, where the icons are.
           className={cn(
             "inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
             !threadsOpen && "md:hidden",
@@ -1346,9 +1242,6 @@ export function AskAIThread({
         >
           <div
             ref={contentRef}
-            // A new chat: on a phone the greeting sits in the middle of the room above
-            // three starters and the input at the bottom; from 768px the greeting and the input sit together in the
-            // middle of the page (its bottom padding matches the top row's 48px, so the pair centres on the page).
             className={cn("mx-auto flex w-full max-w-[48rem] flex-1 flex-col px-4", welcome ? "md:pb-12" : "pt-4")}
           >
             {opening ? (
@@ -1376,7 +1269,6 @@ export function AskAIThread({
                   ) : null}
                   {messages.map((message, index) =>
                     message.role === "user" ? (
-                      // A box-less mark, so "Previous message" finds each question (ask-ai-phone-scroll).
                       <div key={message.id} data-ask-ai-question="" className="contents">
                         <DirectUserMessage message={message} />
                       </div>
@@ -1470,7 +1362,6 @@ export function AskAIThread({
   )
 }
 
-/** Hands the thread's token use to the right panel's Environment. */
 function PublishContextUsage({ usage }: { usage: { inputTokens: number; outputTokens: number } | null | undefined }) {
   const input = usage?.inputTokens
   const output = usage?.outputTokens

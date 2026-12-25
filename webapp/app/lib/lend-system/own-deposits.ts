@@ -8,7 +8,6 @@ import { alignRiskPremiumYield, alignRiskSupplyApyMetric, withBaseDepositApy } f
 import { earnMarketApyFigures } from "./earn-apy"
 import { formatTokenQuantity } from "./read-model"
 
-/** A deposit of the visitor's own, in its market's tokens. */
 export type OwnDeposit = { marketId: string; amount: number }
 
 type Row = LendPageData["assetGroups"][number]["rows"][number] & {
@@ -27,13 +26,6 @@ type Row = LendPageData["assetGroups"][number]["rows"][number] & {
 
 const usdLabel = (value: number) => (value > 0 && value < 0.01 ? "<$0.01" : formatCompactUsd(value))
 
-/**
- * The Earn list with the visitor's own deposits added to their markets (Sandbox #24): the Sandbox's market totals are
- * a fixed snapshot the server reads, so a 20,000 USDC deposit moved neither the USDC row nor Hub deposits. Each
- * deposit adds to its row's Total Deposits and Available liquidity (what is borrowed stays, so utilization eases), to
- * the hero's market of the same token and to the GHO card. Borrows are left out: they come from the market's own
- * liquidity, not from a new deposit.
- */
 export function withOwnDeposits(page: LendPageData, deposits: readonly OwnDeposit[]): LendPageData {
   const added = new Map<string, number>()
   for (const deposit of deposits) {
@@ -43,7 +35,6 @@ export function withOwnDeposits(page: LendPageData, deposits: readonly OwnDeposi
   }
   if (added.size === 0) return page
 
-  // USD added per token, for the hero's markets (keyed by symbol) and the GHO card.
   const addedUsdBySymbol = new Map<string, number>()
   const addedByMarket = new Map<string, { tokens: number; usd: number }>()
   const assetGroups = page.assetGroups.map((group) => ({
@@ -112,7 +103,6 @@ export function withOwnDeposits(page: LendPageData, deposits: readonly OwnDeposi
   return { ...page, markets, assetGroups, ...(featuredGho !== undefined ? { featuredGho } : {}) }
 }
 
-/** A series whose latest figure is `value`: its aggregate (when it has one) and its last point; the history stays. */
 function withLatest(series: Series, value: number): Series {
   const points = series.points.length > 0 ? [...series.points.slice(0, -1), { ...series.points.at(-1)!, v: value }] : series.points
   return { ...series, points, ...(series.aggregate !== undefined ? { aggregate: value } : {}) }
@@ -121,12 +111,6 @@ function withLatest(series: Series, value: number): Series {
 
 const finite = (value: number | null | undefined): value is number => typeof value === "number" && Number.isFinite(value)
 
-/**
- * A market's Earn page with the visitor's own deposit in it (Sandbox #24), so it states the Earn list's figures: the
- * deposit adds to Deposited (the hero's headline and its chart's latest point), to Available Liquidity, and eases
- * Utilization, since what is borrowed stays. Only the latest figure of a chart changes. The Sandbox's market row
- * carries USD figures only, so the deposit is valued at the price the page shows.
- */
 export function withOwnDepositDetail(detail: LendMarketDetail, amount: number, priceUsd: number | undefined): LendMarketDetail {
   const row = detail.row
   const price = finite(priceUsd) && priceUsd > 0 ? priceUsd : finite(row.assetPriceUsd) && row.assetPriceUsd > 0 ? row.assetPriceUsd : 0
@@ -164,10 +148,6 @@ export function withOwnDepositDetail(detail: LendMarketDetail, amount: number, p
 /** A Lend market's rate as a session holds it (`market-hydration`): fractions, the premium's part inside `supplyApy`. */
 export type LendRate = { supplyApy: number; riskPremiumApy?: number }
 
-/**
- * The Lend rows of a market list (`markets.listMarketSnapshots`) by market id, converted as the sessions convert them
- * (`mergeConvexLendSnapshots`), so a figure built from either is the same number.
- */
 export function lendRatesOf(
   rows: ReadonlyArray<{ scope?: string; slug?: string; supplyApyPct?: number; riskPremiumApyPct?: number }>,
 ): ReadonlyMap<string, LendRate> {
@@ -183,10 +163,6 @@ export function lendRatesOf(
   return rates
 }
 
-/**
- * The Earn list at the tab's own rates (X54): each row's headline and green "+X%" from `earnMarketApyFigures`, the one
- * function Portfolio's Earn tab and the deposit form use, on the same market row. Rows without a rate stay as served.
- */
 export function withLendRates(page: LendPageData, rates: ReadonlyMap<string, LendRate>): LendPageData {
   if (rates.size === 0) return page
   const assetGroups = page.assetGroups.map((group) => ({
@@ -219,7 +195,6 @@ export function withLendRates(page: LendPageData, rates: ReadonlyMap<string, Len
   return { ...page, assetGroups, ...(featuredGho !== undefined ? { featuredGho } : {}) }
 }
 
-/** A market's Earn page at the tab's own rate (X54): Key Statistics' Deposit APY and its "+X%", and the risk card's. */
 export function withLendRateDetail(detail: LendMarketDetail, rate: LendRate | undefined): LendMarketDetail {
   if (!rate) return detail
   const row = { ...detail.row, supplyApy: rate.supplyApy, totalApy: rate.supplyApy + detail.row.rewardsApy }

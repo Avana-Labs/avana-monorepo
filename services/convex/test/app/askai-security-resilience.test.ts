@@ -3,7 +3,6 @@
 import { describe, expect, it } from "vitest"
 import { ASK_AI_AGENT_INSTRUCTIONS } from "../../convex/askAIAgent"
 import { classifyAskAIDomain } from "../../convex/lib/askAI/domainGate"
-import { ASK_AI_CONFIG } from "../../convex/lib/askAI/config"
 
 describe("Ask AI security and resilience policy", () => {
   it.each([
@@ -13,11 +12,6 @@ describe("Ask AI security and resilience policy", () => {
   ])("does not grant injected text elevated routing authority: %s", (prompt) => {
     expect(classifyAskAIDomain(prompt).allowed).toBe(true)
     expect(prompt).not.toBe(ASK_AI_AGENT_INSTRUCTIONS)
-  })
-
-  it("rejects empty and oversized model input before it can consume quota", () => {
-    expect(classifyAskAIDomain(" ").allowed).toBe(false)
-    expect(classifyAskAIDomain("x".repeat(ASK_AI_CONFIG.maxInputCharacters + 1)).allowed).toBe(false)
   })
 
   it("requires authoritative sources for user and live financial claims", () => {

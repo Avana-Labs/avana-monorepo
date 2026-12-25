@@ -14,7 +14,6 @@ export const LazyAskAIPriceChart = dynamic(() => import("./ask-ai-price-chart").
   ),
 })
 
-/** A `price_chart` widget with at least one series: what the chart draws. */
 export function isPriceChartWidget(value: unknown): value is AskAIPriceChartData {
   const record = value as { type?: unknown; series?: unknown } | null
   return Boolean(record) && record!.type === "price_chart" && Array.isArray(record!.series) && record!.series.length > 0

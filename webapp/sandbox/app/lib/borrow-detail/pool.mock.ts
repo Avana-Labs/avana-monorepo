@@ -16,7 +16,7 @@ import {
 import { liquidationThresholdPctFromMaxLtvPct } from "@sandbox/app/lib/borrow-system/liquidation-threshold"
 import { buildSeriesFamily, prngFromString } from "./prng"
 import { formatBpsAsPct, formatPct } from "./allocation"
-import { formatPairRate } from "./formatters"
+import { formatPairRate } from "@/app/lib/borrow-detail/formatters"
 import { formatTokenAmount as formatSharedTokenAmount } from "@/app/lib/format"
 import { sandboxBaselinePriceUsd } from "@sandbox/app/lib/prices/sandbox-baseline-prices"
 import { buildPoolRiskAssessment } from "./risk-model"
@@ -47,17 +47,6 @@ import type {
   TimeRangeId,
   TxHistoryRow,
 } from "./types"
-
-// -------------------------------------------------------------------------
-// Home-page id → catalog mapping
-// -------------------------------------------------------------------------
-
-/** Maps the compact ids we use on the home page to a real catalog row. */
-const HOME_ID_TO_CATALOG_ID: Record<string, string> = {
-  "eth-usdc": "uni-v3-bluechip-weth-usdc",
-  "wbtc-eth": "uni-v3-bluechip-wbtc-weth",
-  "usdc-usdt": "uni-v3-stable-usdc-usdt",
-}
 
 // -------------------------------------------------------------------------
 // Hand-curated fixture overrides
@@ -644,10 +633,8 @@ function buildAbout(row: BorrowPoolRow, fixture: FixtureOverride | undefined): A
     ],
   }
 
-  // Contract-address stats now injected at overlay time by getPoolDetailFromConvex via
-  // api.contractAddresses.listPoolAddresses. The FNV-hashed synthetic addresses that
-  // used to seed this array have been superseded by the Convex table (same values on
-  // disk today, but a single source instead of two).
+  // Contract-address stats are injected at overlay time by getPoolDetailFromConvex via
+  // api.contractAddresses.listPoolAddresses, the single source for them.
   return {
     ...about,
     stats: [],
@@ -787,11 +774,3 @@ export function buildPoolDetail(row: BorrowPoolRow): PoolDetail {
     row,
   }
 }
-
-/** About card for seeding the Convex content layer (mirrors what the detail page renders). */
-export function getPoolAboutCard(row: BorrowPoolRow): AboutCard {
-  return buildAbout(row, CURATED_FIXTURES[row.id])
-}
-
-/** Exposed so the app can enumerate home-page → detail-page ids in tests. */
-export const HOME_POOL_ID_MAP = HOME_ID_TO_CATALOG_ID

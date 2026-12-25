@@ -13,7 +13,7 @@
       "domNodes": 242,
       "mainThreadWorkMs": 2925
     },
-    "/swap": {
+    "/actions/swap": {
       "performance": 62,
       "accessibility": 96,
       "best-practices": 100,
@@ -39,7 +39,7 @@
       "domNodes": 1051,
       "mainThreadWorkMs": 3255
     },
-    "/borrow/collateral/uni-v3-bluechip-weth-usdc": {
+    "/borrow/sandbox/collateral/uniswap-v3-blue-chip/weth-usdc": {
       "performance": 53,
       "accessibility": 97,
       "best-practices": 96,
@@ -52,7 +52,7 @@
       "domNodes": 1406,
       "mainThreadWorkMs": 6099
     },
-    "/borrow/assets/uni-v3-bluechip%3Ausdc": {
+    "/borrow/sandbox/borrowable/uniswap-v3-blue-chip/usdc": {
       "performance": 53,
       "accessibility": 97,
       "best-practices": 96,
@@ -78,7 +78,7 @@
       "domNodes": 817,
       "mainThreadWorkMs": 3006
     },
-    "/earn/assets/usdc": {
+    "/earn/sandbox/usdc": {
       "performance": 53,
       "accessibility": 97,
       "best-practices": 96,

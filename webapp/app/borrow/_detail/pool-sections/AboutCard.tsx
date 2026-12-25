@@ -20,7 +20,6 @@ import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { aboutTemplateText, type AboutTemplate } from "@/app/lib/detail-page/about-description"
 import { localIconSrc } from "@/app/lib/local-asset-icons"
 
-/** The token's own links, shown as chips only when its metadata has them. */
 export type AboutTokenLinks = { websiteUrl?: string | null; xUrl?: string | null }
 
 type Props = {
@@ -29,7 +28,6 @@ type Props = {
   compact?: boolean
   plain?: boolean
   links?: AboutTokenLinks
-  /** The market type's About template, filled from the page's config; replaces the listing's own text when given. */
   template?: AboutTemplate
 }
 
@@ -40,10 +38,7 @@ const ORACLE_ROW_LABEL = "Oracle Router Address"
 /** Collapsed description length before a "read more" toggle appears. */
 const DESCRIPTION_CLAMP = 280
 
-/**
- * C28: a phone folds any description longer than about four of its lines (15px on a 375px screen,
- * ~45 characters a line), templates included, behind the same Show more as desktop.
- */
+/** A phone folds any description longer than about four of its lines (15px on a 375px screen, ~45 characters a line), templates included, behind the same Show more as desktop. */
 const PHONE_DESCRIPTION_CLAMP = 180
 
 function translateAboutDescription(description: string, t: (key: string) => string) {
@@ -61,7 +56,6 @@ function translateAboutDescription(description: string, t: (key: string) => stri
       .replace("{marketType}", marketType)
   }
 
-  // The Earn page's own text when the listing has none (lend-detail/detail-base.ts).
   const lendBaseMatch = description.match(
     /^(.*?) \((.*?)\) is a (?:supply|deposit) market on Avana\. (?:Suppliers|Depositors) earn interest paid by borrowers, and the rate follows how much of the asset is borrowed\.$/,
   )
@@ -86,11 +80,8 @@ function translateAboutDescription(description: string, t: (key: string) => stri
       .replace("{symbol}", symbol)
   }
 
-  // LP collateral pools: the listing's generic copy ("… is treated as LP collateral inside the …", or the indexer's
-  // "Full range … liquidity on … can be pledged …") reads as one plain description of what the user can do.
   const poolMatch =
     description.match(/^(.+?) on (.+?) is treated as LP collateral inside the .+?\. The pool's depth, fee tier, and pair composition/s) ??
-    // The page's own text when the listing has none (borrow-detail/detail-base.ts).
     description.match(
       /^(.+?) liquidity on (.+?) can be pledged as collateral on Avana\. You borrow Hub assets against your position up to the market's max LTV, and the position keeps earning its share of the pool's swap fees\.$/,
     ) ??
@@ -125,10 +116,6 @@ function translateAboutDescription(description: string, t: (key: string) => stri
 
 type AboutStat = AboutCardData["stats"][number]
 
-/**
- * The row's full address: the one services/convex sent (EVM or Solana base58), else the one in its explorer link
- * (`/address/0x…`, or a Solscan `/account/<base58>`).
- */
 function statAddress(stat: AboutStat): string | null {
   if (isEvmAddress(stat.address) || isBase58Address(stat.address)) return stat.address
   return stat.href?.match(/\/address\/(0x[0-9a-fA-F]{40})\/?$/)?.[1] ?? solscanAccountAddress(stat.href)
@@ -143,7 +130,6 @@ function hostOf(href: string | null): string {
   }
 }
 
-/** The explorer's own name from its host (Etherscan, Basescan, Solscan), else null for the generic "Explorer". */
 function explorerName(href: string): string | null {
   const host = hostOf(href)
   if (/(^|\.)solscan\.io$/.test(host)) return "Solscan"
@@ -152,10 +138,7 @@ function explorerName(href: string): string | null {
   return null
 }
 
-/**
- * The chain's icon: from the explorer host, else the network mode, else the generic network mark. Oracle
- * Configuration's address chips use it too (`aboutChipIconSrc`).
- */
+/** The chain's icon: from the explorer host, else the network mode, else the generic network mark. Oracle Configuration's address chips use it too (`aboutChipIconSrc`). */
 function chainIconSrc(explorerHref: string | null, mode: string | null, address?: string | null): string {
   const host = hostOf(explorerHref)
   if (/(^|\.)solscan\.io$/.test(host) || (address && !isEvmAddress(address) && isBase58Address(address))) {
@@ -166,21 +149,15 @@ function chainIconSrc(explorerHref: string | null, mode: string | null, address?
   return localIconSrc("/asset-icons/network.png")
 }
 
-/** Chip hover: the explorer arrow slides up-right and the copy icon pops, a small cue that the chip acts. */
 const CHIP_ARROW_CLASS = "size-3.5 transition-transform duration-200 group-hover/chip:-translate-y-0.5 group-hover/chip:translate-x-0.5 motion-reduce:transition-none"
 const CHIP_COPY_CLASS = "size-3.5 text-muted-foreground transition-transform duration-200 group-hover/chip:scale-110 motion-reduce:transition-none"
 
 const CHIP_CLASS =
   "group/chip inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-background px-2.5 text-[13px] font-medium leading-none text-foreground transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 
-/** The About card shows at most this many link chips. */
 const MAX_ABOUT_CHIPS = 4
 
-/**
- * The link chips' row. A row too narrow for every chip wraps onto further lines, each chip whole with its full short
- * address, never cut at the screen's edge (at 390px a sideways-scrolling row cut "Vault 0x0E…").
- * `relative` keeps each chip's sr-only status text inside the row.
- */
+/** The link chips' row. A row too narrow for every chip wraps onto further lines, each chip whole with its full short address, never cut at the screen's edge (at 390px a sideways-scrolling row cut "Vault 0x0E…"). */
 const ABOUT_LINK_CHIPS_ROW_CLASS = "relative flex flex-wrap items-center gap-2"
 
 function XGlyph() {
@@ -195,13 +172,11 @@ function XGlyph() {
 function contractChipLabel(label: string, t: (key: string) => string): string {
   if (label === "Vault Contract Address") return t("Vault")
   if (label === "Risk Manager Address") return t("Risk Manager")
-  // A row labelled with its own (shortened) address gets no name: the chip already shows the address.
   if (/^[0-9A-Za-z]{3,10}(\.\.\.|…)[0-9A-Za-z]{3,10}$/.test(label) || /^(0x)?[0-9A-Za-z]{32,64}$/.test(label)) return ""
   const short = label.replace(/ (Contract )?Address$/, "")
   return t(short)
 }
 
-/** True when the About card has at least one chip to show. */
 function hasAboutLinks(token: AboutStat | undefined, others: readonly AboutStat[], links?: AboutTokenLinks): boolean {
   return (
     Boolean(token && (statAddress(token) || isSafeExternalUrl(token.href))) ||
@@ -213,10 +188,7 @@ function hasAboutLinks(token: AboutStat | undefined, others: readonly AboutStat[
 
 export { chainIconSrc as aboutChipIconSrc }
 
-/**
- * One address chip: a leading chain icon (the token) or a short name ("Vault"), the short address and a copy icon,
- * then an explorer arrow when the row has an explorer link. Oracle Configuration's addresses use it too.
- */
+/** One address chip: a leading chain icon (the token) or a short name ("Vault"), the short address and a copy icon, then an explorer arrow when the row has an explorer link. Oracle Configuration's addresses use it too. */
 export function AddressChip({
   address,
   label,
@@ -303,7 +275,6 @@ function AboutLinkChips({
   token: AboutStat | undefined
   others: readonly AboutStat[]
   links?: AboutTokenLinks
-  /** A pool market's token is its LP wrapper: its chip is named so. */
   lpToken?: boolean
 }) {
   const { t } = useTranslation()
@@ -391,11 +362,9 @@ export function AboutCard({ about, title = "About", plain = false, links, templa
   const { t } = useTranslation()
   const [expanded, setExpanded] = React.useState(false)
 
-  // On the testnet the chain reads by its own name ("on Avana on Ethereum Sepolia"); the Sandbox shows mainnet's markets.
   const sandbox = useNetworkMode() === "sandbox"
   const named = template && "chain" in template && !sandbox ? { ...template, chain: networkLabel(template.chain.toLowerCase()) } : template
   const description = named ? aboutTemplateText(named, t) : translateAboutDescription(about.description, t)
-  // A template is written to its full four lines; only a listing's own longer text folds.
   const isLong = !template && typeof description === "string" && description.length > DESCRIPTION_CLAMP
   const shownDescription = !isLong || expanded ? description : `${description.slice(0, DESCRIPTION_CLAMP).trimEnd()}… `
   const isPhoneLong = typeof description === "string" && description.length > PHONE_DESCRIPTION_CLAMP
@@ -443,7 +412,6 @@ export function AboutCard({ about, title = "About", plain = false, links, templa
             aria-expanded={expanded}
             className={cn(
               "font-medium text-foreground transition-colors hover:text-foreground/70 focus-visible:outline-none focus-visible:underline max-sm:mt-1 max-sm:block",
-              // A description only a phone folds shows its Show more on phones only.
               !isLong && "sm:hidden",
             )}
           >

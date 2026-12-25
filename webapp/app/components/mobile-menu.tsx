@@ -1,6 +1,5 @@
 "use client"
 
-// One list drives both menus: the phone menu shows the desktop header's items, in its order.
 import { HEADER_NAV_LINKS, isNavLinkActive } from "./site-chrome/site-links"
 
 import Link from "next/link"
@@ -17,12 +16,6 @@ type MobileMenuProps = {
   initialOpen?: boolean
 }
 
-/**
- * Phone / tablet site menu: the pages only. Notifications, network, theme, language, currency and
- * Settings live in the header's "⋯" sheet. It opens as a full page BELOW the real header (which stays visible and
- * live: search, Ask AI and the wallet control keep working), and its own toggle morphs from three bars to an X in
- * place — there is no second header or separate close button.
- */
 export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
   const { isSignedIn } = useSiweAuth()
   const prefetchNavigation = useNavigationPrefetch(isSignedIn)
@@ -39,8 +32,6 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
   const { t } = useTranslation()
 
   useEffect(() => {
-    // The lazy trigger mounts this component with initialOpen on the first tap.
-    // Close only on an actual navigation, not on that initial mount.
     if (previousPathnameRef.current === pathname) return
     previousPathnameRef.current = pathname
     setOpen(false)
@@ -60,8 +51,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
   useEffect(() => {
     if (!renderMenu) return
 
-    // Escape closes the menu as the toggle does, so the page scrolls again and focus returns. A popover inside that
-    // handled the key first (Radix prevents its default) keeps the menu open.
+    // Escape closes the menu as the toggle does, so the page scrolls again and focus returns.
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented) onCloseRef.current()
     }
@@ -92,7 +82,6 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
   }
   onCloseRef.current = onClose
 
-  // Another popup opening (search, the account sheet, "⋯") closes the menu in the same frame, with no fade-out.
   const closeNow = () => {
     setOpen(false)
     setRenderMenu(false)
@@ -111,8 +100,6 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
 
   const isVisible = open && isShown
 
-  // Focus moves into the menu when it opens (it stayed on the page behind), so a keyboard or a screen
-  // reader starts inside it.
   useEffect(() => {
     if (!isShown) return
     const frame = window.requestAnimationFrame(() => {

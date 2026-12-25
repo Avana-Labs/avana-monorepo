@@ -1,9 +1,7 @@
 export type SiteRoute = {
   route: string
   priority: number
-  // Whether the route belongs in the sitemap: the guest-open product routes. Onboarding-gated and
-  // utility routes are noindex, so they stay in this manifest for perf budgets but are excluded from
-  // the sitemap. Kept in sync with the layout noindex default + buildSeoMetadata({ index: true }).
+  // Whether the route belongs in the sitemap: the guest-open product routes. Onboarding-gated and utility routes are noindex, so they stay in this manifest for perf budgets but are excluded from the sitemap.
   indexable?: boolean
 }
 
@@ -13,7 +11,7 @@ export const SITE_STATIC_ROUTES: SiteRoute[] = [
   { route: "/borrow", priority: 0.9, indexable: true },
   { route: "/earn", priority: 0.85, indexable: true },
   { route: "/loop", priority: 0.84, indexable: true },
-  { route: "/swap", priority: 0.82 },
+  { route: "/actions/swap", priority: 0.82 },
   { route: "/portfolio", priority: 0.72 },
   { route: "/rewards", priority: 0.7 },
   { route: "/support-center", priority: 0.45 },

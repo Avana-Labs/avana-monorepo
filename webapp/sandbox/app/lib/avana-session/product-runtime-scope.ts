@@ -52,7 +52,7 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
     }
   }
 
-  // Earn: its list at /earn and a Hub asset's page at /earn/assets/<id>.
+  // Earn: its list at /earn and a Hub asset's page at /earn/<network>/<token>.
   if (pathPrefix(pathname, "/earn") || action === "lend") {
     return {
       ...IDLE,
@@ -72,7 +72,7 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
     }
   }
 
-  if (pathPrefix(pathname, "/swap")) {
+  if (pathPrefix(pathname, "/actions/swap")) {
     return {
       ...IDLE,
       walletSession: true,

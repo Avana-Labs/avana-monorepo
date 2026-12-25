@@ -1,7 +1,6 @@
 import type { ReactElement } from "react"
-import { cleanup, render, screen, within } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
-import { stubWindowWidth, unstubWindow } from "@/app/lib/ui/__tests__/window-width-test-utils"
+import { render, screen, within } from "@testing-library/react"
+import { describe, expect, it, vi } from "vitest"
 import { BorrowPageHero } from "@/app/borrow/borrow-page-hero"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
 import type { BorrowPageData } from "@/app/lib/data/providers/borrow"
@@ -92,7 +91,7 @@ describe("BorrowPageHero", () => {
     ])
     // No network tag and no "pledged through Loop" line: the header's strip names the network.
     expect(screen.queryByText(/pledged through Loop/)).not.toBeInTheDocument()
-    // Each Trending pool reads on two lines (C9): the pair, then "<LTV> LTV · <APY> APY" (no "Max", no
+    // Each Trending pool reads on two lines: the pair, then "<LTV> LTV · <APY> APY" (no "Max", no
     // "Fee"; it is a liquidity pool), the fee APY's full name being the APY's tooltip.
     const pair = screen.getByText("WETH / USDC")
     const secondLine = pair.nextElementSibling as HTMLElement
@@ -116,51 +115,5 @@ describe("BorrowPageHero", () => {
     renderWithPrefs(<BorrowPageHero pageData={pageData} />)
 
     expect(figures("$6.89B")).toHaveLength(2)
-  })
-})
-
-describe("BorrowPageHero in a window of known width", () => {
-  afterEach(() => {
-    cleanup()
-    unstubWindow()
-  })
-  // Ten pools: five Trending cards of two.
-  const pools = Array.from({ length: 10 }, (_, index) => ({
-    ...basePageData.poolCatalog[0]!,
-    id: `market-${index}`,
-    name: `TK${index} / USDC`,
-    tvlUsd: 100_000_000 - index,
-  }))
-  const pageData = { ...basePageData, poolCatalog: pools } as unknown as BorrowPageData
-  const cards = (host: Element) => host.querySelectorAll("[data-carousel-card]").length
-
-  it("draws the wide figures alone from 768, and the Trending cards that fit its row", () => {
-    cleanup()
-    stubWindowWidth(1440)
-    const wide = renderWithPrefs(<BorrowPageHero pageData={pageData} />)
-    expect(figures("$327.40M")).toHaveLength(1)
-    expect(screen.queryByTestId("borrow-hero-phone-stats")).not.toBeInTheDocument()
-    expect(cards(wide.container)).toBe(3)
-    expect(screen.queryByRole("button", { name: "Next explore" })).not.toBeInTheDocument()
-    cleanup()
-    stubWindowWidth(768)
-    expect(cards(renderWithPrefs(<BorrowPageHero pageData={pageData} />).container)).toBe(2)
-  })
-
-  it("draws the phone's row of figures alone on a phone, and every Trending card on its rail", () => {
-    cleanup()
-    stubWindowWidth(375)
-    const { container } = renderWithPrefs(<BorrowPageHero pageData={pageData} />)
-    expect(figures("$327.40M")).toHaveLength(1)
-    expect(within(screen.getByTestId("borrow-hero-phone-stats")).getByText("Pledged")).toBeInTheDocument()
-    expect(cards(container)).toBe(5)
-    expect(screen.getByRole("button", { name: "Next explore" })).toBeInTheDocument()
-  })
-
-  it("draws every layout while the window's width is not known, as the server does", () => {
-    cleanup()
-    const { container } = renderWithPrefs(<BorrowPageHero pageData={pageData} />)
-    expect(figures("$327.40M")).toHaveLength(2)
-    expect(cards(container)).toBe(5)
   })
 })

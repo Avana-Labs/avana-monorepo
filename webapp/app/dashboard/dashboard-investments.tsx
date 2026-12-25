@@ -41,6 +41,7 @@ import { cn } from "@/lib/utils"
 import { TokenTickerPriceLabel } from "@/app/lib/ui/token-ticker-price-label"
 import { NAV_FORWARD } from "@/app/components/page-transition"
 import { MorphPart, MorphSource, morphIcon } from "@/app/components/morph"
+import { marketHref } from "@/app/lib/market-address/book"
 
 const MASK = "••••"
 
@@ -84,13 +85,7 @@ function resolveMarketId(token: PortfolioSupplyPosition) {
   return token.marketId ?? token.symbol.toLowerCase()
 }
 
-/**
- * Per-asset interest earned. When `anchorMs` is provided it accrues in real time at
- * this position's own rate (suppliedUsd × APY) from the supply moment — so the column
- * ticks live and the rows sum exactly to the "Interest Earned" metric on Lend Balance
- * (whose rate is totalSupplied × net-APY = Σ suppliedᵢ × apyᵢ). Falls back to the
- * static ledger value when no anchor is passed (interest excludes protocol rewards).
- */
+/** When `anchorMs` is provided it accrues in real time at this position's own rate (suppliedUsd × APY) from the supply moment — so the column ticks live and the rows sum exactly to the "Interest Earned" metric on Lend Balance (whose rate is totalSupplied × net-APY = Σ suppliedᵢ × apyᵢ). */
 function EarnedCell({
   token,
   anchorMs,
@@ -135,13 +130,10 @@ export function DashboardInvestments({
   onClaimRewards?: () => void
   isClaimingRewards?: boolean
   showHeading?: boolean
-  // Where the action flow's close button should land. Defaults to the market
-  // detail page; the dashboard passes its own URL so closing returns you here.
   returnHref?: string
   title?: string
   countLabel?: string
-  // When set, the Earned column accrues live from this supply-start anchor (see
-  // EarnedCell). Omit to keep the static ledger value.
+  // When set, the Earned column accrues live from this supply-start anchor (see EarnedCell).
   accrualSinceMs?: number | null
 }) {
   const router = useRouter()
@@ -149,9 +141,7 @@ export function DashboardInvestments({
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const claimableUsd = rewardsSummary?.claimableUsd ?? 0
   const m = (value: string) => (showDollarAmounts ? value : MASK)
-  // `suppliedUsd` is already valued at the live oracle price upstream (LendAccountSection),
-  // so the Deposited column, "Total Supplied" and the interest accrual all read the same
-  // number — the table sums exactly to the headline.
+  // `suppliedUsd` is already valued at the live oracle price upstream (LendAccountSection), so the Deposited column, "Total Supplied" and the interest accrual all read the same number — the table sums exactly to the headline.
 
   return (
     <section className={showHeading ? "mb-8" : undefined}>
@@ -212,7 +202,7 @@ export function DashboardInvestments({
               <tbody className="divide-y divide-border dark:divide-white/6">
                 {investments.map((token, index) => {
                   const marketId = resolveMarketId(token)
-                  const detailHref = `/earn/assets/${marketId}`
+                  const detailHref = marketHref("earn", marketId)
                   return (
                     <MorphSource
                       key={token.id}

@@ -5,25 +5,16 @@ import { HereMorph } from "@/app/components/morph"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { HERO_FIGURE_CLASS, STAT_VALUE_CLASS } from "@/app/lib/ui/type-scale"
 
-/**
- * `hero`: the page's one large figure (Rewards). `stat`: the hero's balance at a stat figure's size, as the Portfolio's
- * tab figures (Wallet balance), its change line as `hero`'s.
- */
 export type HeroBalanceVariant = "default" | "strong" | "quiet" | "hero" | "stat"
 
 type HeroBalanceDisplayProps = {
   value: string
-  /** The change line under the value; without one, the value stands alone (the account panel before its history). */
   delta?: string
   deltaTone?: "positive" | "negative"
-  /** Muted text shown after the delta (e.g. a date). */
   meta?: string
   hidden?: boolean
-  /** Small uppercase metric label shown above the value (e.g. "Total borrows"). */
   label?: string
-  /** Inline node rendered right next to the value (e.g. a show/hide toggle or an info tooltip). */
   valueSuffix?: ReactNode
-  /** Optional node rendered under the delta (e.g. an "Assets · Debt" breakdown). Masked when hidden. */
   subtitle?: ReactNode
   variant?: HeroBalanceVariant
   className?: string
@@ -41,8 +32,6 @@ function HeroDeltaText({
   variant?: HeroBalanceVariant
 }) {
   return (
-    // One line whatever the meta says: hovering the chart swaps the meta for the sample's date, and a wrap there moved
-    // everything under the balance (UX24).
     <div className="flex min-w-0 items-center gap-2">
       <div
         className={
@@ -120,7 +109,7 @@ export function HeroBalanceDisplay({
                 variant === "hero"
                 ? HERO_FIGURE_CLASS
                 : variant === "stat"
-                ? // Portfolio's balance under its greeting: one notch over the tab figures' 20px (C30).
+                ? // Portfolio's balance under its greeting: one notch over the tab figures' 20px.
                   cn(STAT_VALUE_CLASS, "text-[24px]")
                 : variant === "quiet"
                 ? "font-data text-[clamp(1.15rem,1.25vw,1.5rem)] font-normal tracking-[-0.02em]"
@@ -133,7 +122,6 @@ export function HeroBalanceDisplay({
           ) : hidden ? (
             "••••••••"
           ) : (
-            // S7-98: $100M in IDR ran over the chart beside it.
             <FitFigure value={value} render={mutedCents ? withMutedCents : undefined} />
           )}
         </span>
@@ -141,8 +129,7 @@ export function HeroBalanceDisplay({
         {valueSuffix}
       </div>
       {deltaPending ? (
-        // The change line's place while the history loads: an unseen line of its own type holds its exact height under
-        // the bar, so the figures under it never move when it lands.
+        // The change line's place while the history loads: an unseen line of its own type holds its exact height under the bar, so the figures under it never move when it lands.
         <div className="relative flex items-center" data-testid="hero-delta-pending">
           <span aria-hidden className="invisible text-[13px] tabular-nums">
             0
@@ -164,11 +151,7 @@ export function HeroBalanceDisplay({
   )
 }
 
-export function resolveDeltaTone(delta: string): "positive" | "negative" {
-  return delta.trim().startsWith("-") || delta.includes("-$") ? "negative" : "positive"
-}
 
-/** The detail hero's balance figure receives the pressed row's figure (`HereMorph`). */
 /** "$1,058,680" in the figure's own colour, ".26" in gray; the viewer's own decimal mark, the last one with two digits. */
 export function withMutedCents(text: string): ReactNode {
   const cents = /[.,\u066b]\p{Nd}{2}(?=\P{Nd}*$)/u.exec(text)

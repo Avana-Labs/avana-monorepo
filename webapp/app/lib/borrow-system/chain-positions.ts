@@ -9,18 +9,15 @@ import {
 import type { Hex } from "viem"
 import type { PositionRecord } from "./current-account"
 
-/** One account row of services/convex `wallet.positions.borrowAccounts`. */
 export type ChainBorrowAccountRef = {
   chainId: number
   integrationId?: number
   marketId: string
   spoke: string
   proxy: string
-  /** The Borrow list's pool slug of the account's market (the engine's market id), null before the market is listed. */
   poolSlug: string | null
 }
 
-/** One debt reserve row of `wallet.positions.borrowAccounts`. */
 export type ChainDebtReserveRef = {
   chainId: number
   spoke: string
@@ -32,7 +29,6 @@ export type ChainDebtReserveRef = {
   priceUsd8: string | null
 }
 
-/** An account as `readChainAccountViews` reads it: its Spoke's `getUserAccountData`, its debts and its pledged positions. */
 export type AccountViewLike = {
   marketId: bigint
   spoke: string
@@ -49,9 +45,7 @@ export type AccountViewLike = {
 export type ChainBorrowPositions = {
   collateralPositions: UserCollateralPosition[]
   debtPositions: UserDebtPosition[]
-  /** The pledged positions' uncollected LP fees (`readPositionFees`); left as they are when absent. */
   rewardPositions?: UserRewardPosition[]
-  /** Markets whose account could not be read (`readChainAccountViews`). */
   unavailableMarketIds?: string[]
 }
 
@@ -62,12 +56,6 @@ const VALUE_TO_USD6 = 10n ** 20n
 
 const lower = (value: string) => value.toLowerCase()
 
-/**
- * The engine's collateral and debt positions of a wallet, from the accounts of its markets. Values are the chain's:
- * each collateral position is sized so the engine values it at the account's collateral value at the market's LP price,
- * and each debt at its reserve's total owed at the Hub price, so health, credit and rates read the chain's numbers.
- * Accounts of markets the Borrow list does not show are left out.
- */
 export function chainBorrowPositions(
   views: readonly { chainId: number; view: AccountViewLike }[],
   accounts: readonly ChainBorrowAccountRef[],
@@ -121,7 +109,6 @@ export function chainBorrowPositions(
       )
       if (!reserve) continue
       const priceUsd6 = reserve.priceUsd8 ? BigInt(reserve.priceUsd8) / 100n : 0n
-      // A lone debt is the account's whole debt value; several are each valued at their Hub price.
       const usd6 =
         owed.length === 1 ? totalDebtUsd6 : (debt.total * priceUsd6) / 10n ** BigInt(reserve.decimals)
       if (usd6 <= 0n) continue
@@ -137,7 +124,6 @@ export function chainBorrowPositions(
         marketId: poolSlug,
         debtSharesUsd6: usd6,
         debtIndexRay: RAY,
-        // The rate shown is the market's (base × (1 + collateral risk)); the engine's own rate is not used.
         borrowRateWad: 0n,
         principalBorrowedUsd6: principalUsd6 ?? usd6,
         outstandingInterestUsd6: principalUsd6 === null ? null : usd6 > principalUsd6 ? usd6 - principalUsd6 : 0n,

@@ -8,10 +8,11 @@ import { LEND_ASSET_GROUPS } from "@sandbox/app/lib/data/catalog/lend/asset-grou
 import { LEND_FEATURED_ASSETS, LEND_FEATURED_SEQUENCE } from "@sandbox/app/lib/data/catalog/lend/featured-assets"
 import { getLocalAssetIcon } from "@sandbox/app/lib/local-asset-icons"
 import { LEND_MARKET_CATALOG } from "./catalog"
-import { formatReliableLendApyLabel } from "./illiquid-apy"
+import { formatReliableLendApyLabel } from "@/app/lib/lend-system/illiquid-apy"
 import { earnMarketApyFigures } from "@/app/lib/lend-system/earn-apy"
 import type { LendTransactionHistoryItem, LendWalletReadSnapshot, LendYieldSnapshot } from "./contracts"
 import { formatPercent } from "@sandbox/app/lib/format"
+import { marketHref } from "@/app/lib/market-address/book"
 
 function formatTokenQuantity(value: number, symbol: string) {
   if (value > 0 && value < 0.01) return `<0.01 ${symbol}`
@@ -78,7 +79,7 @@ export function buildLendFeaturedSnapshots(markets: LendMarket[]): LendFeaturedS
       supplyApyPct: supplyApy * 100,
       tone: featured.tone,
       iconUrl: featured.iconUrl,
-      href: `/earn/assets/${market?.marketId ?? featuredId}`,
+      href: marketHref("earn", market?.marketId ?? featuredId),
       sparklinePath: featured.path,
     }
   })
@@ -100,7 +101,7 @@ export function catalogMarketToRow(market: LendMarket): LendMarketRow {
   const baseApy = earnMarketApyFigures(market).baseApyPct / 100
   return {
     marketId: market.marketId,
-    href: `/earn/assets/${market.marketId}`,
+    href: marketHref("earn", market.marketId),
     asset: market.asset.symbol,
     assetName: market.asset.name,
     logoSrc: getLocalAssetIcon(market.asset.symbol),
@@ -171,7 +172,7 @@ export function buildLendPageData(_walletId: string, state?: LendSystemState): L
     markets: markets.map((market) => ({
       symbol: market.asset.symbol,
       name: market.asset.name,
-      // The base Deposit APY the rows' APY column shows, as the app's read model (E4: this twin still averaged
+      // The base Deposit APY the rows' APY column shows, as the app's read model (this twin still averaged
       // `totalApy`, so a first load could show another Avg APY than the rows give).
       apy: earnMarketApyFigures(market).baseApyPct,
       apyChange24h: 0,
@@ -279,7 +280,7 @@ export function buildPortfolioLendData(
       principalUsd: position.principalAmount * market.assetPriceUsd,
       earnedUsd: position.interestEarned * market.assetPriceUsd + position.rewardsEarnedUsd,
       interestUsd: position.interestEarned * market.assetPriceUsd,
-      // The interest is as of the position's last accrual, not of this read (N4).
+      // The interest is as of the position's last accrual, not of this read.
       ...(position.updatedAt > 0 ? { interestAsOfMs: position.updatedAt } : {}),
       rewardsEarnedUsd: position.rewardsEarnedUsd,
       // What the deposit earns: the base Deposit APY plus the risk premium on top. Rewards are surfaced separately.

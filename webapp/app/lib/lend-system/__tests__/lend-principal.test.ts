@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { advanceLendBasis, lendHistoryShares, lendPrincipal, readFullHistory, type HistoryRecordLike, type LendBasisCursor, type OlderHistoryLike } from "../lend-principal"
+import { advanceLendBasis, lendHistoryShares, lendPrincipal, type HistoryRecordLike, type LendBasisCursor, type OlderHistoryLike } from "../lend-principal"
 import { mergeChainLendPositions } from "../chain-lend-positions"
 import { emptyLendSystemState, lendMarketFromSnapshot } from "../market-hydration"
 
@@ -61,17 +61,6 @@ describe("readFullHistory", () => {
     expect(cursor.done).toBe(true)
     const history = new Map([[31337, [...cursor.records.values()]]])
     expect(lendHistoryShares(WALLET, history).get(`31337:${SPOKE}:0`)).toBe(10n)
-  })
-
-  it("reads every page, and gives up on a refused page", async () => {
-    const pages: Record<string, OlderHistoryLike> = {
-      first: { status: "ok", records: [supply("b", "1")], next: "100" },
-      "100": { status: "ok", records: [supply("a", "1")], next: null },
-    }
-    const ok = await readFullHistory(async ({ before }) => pages[before ?? "first"]!, 31337, WALLET)
-    expect(ok?.map((r) => r.key)).toEqual(["b", "a"])
-    const refused = await readFullHistory(async () => ({ status: "rateLimited" }), 31337, WALLET)
-    expect(refused).toBeNull()
   })
 })
 

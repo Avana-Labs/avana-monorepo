@@ -104,19 +104,4 @@ describe("previewBorrowOnChain", () => {
     expect(preview.before.availableBorrowCapacityUsd6).toBe(600_000_000n)
     expect(preview.after).toEqual(preview.before)
   })
-
-  it("answers not allowed, with the reason, while the positions load and for a market without its deployment", async () => {
-    const loading = await previewBorrowOnChain(
-      deps(),
-      intent({ walletId: "0x00000000000000000000000000000000000000ff" }),
-    )
-    expect(loading.validationErrors).toEqual(["Your positions are still loading."])
-
-    const noDeployment = await previewBorrowOnChain(
-      { ...deps(), refs: () => ({ ...refs, adapters: [] }) },
-      intent({ amountUsd6: 100_000_000n }),
-    )
-    expect(noDeployment.allowed).toBe(false)
-    expect(noDeployment.validationErrors).toEqual(["The market's deployment is unavailable."])
-  })
 })

@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Liquidation and revenue totals. Liquidations of a market over a time range come from its settled liquidations
-// (`LiquidationModule.Liquidated`: units seized, debt repaid) and reported deficits (`AaveSpoke.ReportDeficit`,
-// drawn shares × drawn index), each valued at the price of the hour the event happened when that hour's bucket is
-// known, else at the current price. Revenue of a Hub asset over one day is the interest borrowers paid that day
-// (owed × drawn rate / 365 at that day's price) and the Hub's share of it (the liquidity fee).
+// Liquidation and revenue totals.
 
 import { rayToAprPct, usd } from "@avana/services-common/views";
 import type { Values } from "./charts.ts";
@@ -49,7 +45,6 @@ export function liquidationTotals(logs: readonly LiquidationLog[], from: number,
   return { liquidations, collateralSeizedUsd, debtRepaidUsd, badDebtUsd };
 }
 
-/** The value of `metric` in the hourly bucket holding `atMs`, from buckets keyed by start second. */
 export function hourValue(hours: ReadonlyMap<number, Values>, atMs: number, metric: string): string | undefined {
   return hours.get(Math.floor(atMs / 1000 / 3_600) * 3_600)?.[metric];
 }
@@ -60,14 +55,12 @@ export interface RevenueDay {
   readonly suppliersUsd: number;
 }
 
-/** One day of a Hub asset's interest from its daily bucket. */
 export function revenueDay(day: Values, decimals: number, liquidityFeeBps: number): RevenueDay {
   const interestUsd = (usd(day.owed ?? "0", decimals, day.priceUsd8 ?? "0") * (rayToAprPct(day.drawnRateRay ?? "0") / 100)) / 365;
   const reserveUsd = (interestUsd * liquidityFeeBps) / 10_000;
   return { interestUsd, reserveUsd, suppliersUsd: interestUsd - reserveUsd };
 }
 
-/** `YYYY-MM-DD` of the UTC day before the one holding `nowMs`, and its bounds in ms. */
 export function previousUtcDay(nowMs: number): { day: string; from: number; to: number } {
   const to = Math.floor(nowMs / 86_400_000) * 86_400_000;
   const from = to - 86_400_000;

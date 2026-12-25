@@ -44,8 +44,6 @@ export function LendHeroIdentity({
   const heroMorphKey = useHereMorphKey()
   const contract = detail.hero.contract ?? null
   const { visual } = detail.hero
-  // The identity row's chips, also handed to this page's next loading shell (T4). UX19: two, the
-  // network and the market's address.
   const identity = {
     chainLabel: detail.hero.chain,
     contract,
@@ -78,21 +76,18 @@ export function LendHeroIdentity({
       contractLine={
         <HeroContractLine {...identity} />
       }
-      // C36: CoinGecko, X and Google News on the token.
       links={<LendHeroLinks detail={detail} />}
       actions={actions}
     />
   )
 }
 
-/** The token's three links (C36): CoinGecko, X and Google News; the page also puts them on a phone's back row (C40). */
 export function LendHeroLinks({ detail }: { detail: LendMarketDetail }) {
   return <HeroLinks links={tokenLearnLinks({ symbol: detail.hero.symbol, name: detail.hero.name })} />
 }
 
 export function LendHero(props: LendHeroProps) {
-  // Match the Lend index strategy: preserve the server-provided market snapshot
-  // through hydration rather than swapping in a second client-built value set.
+  // Match the Lend index strategy: preserve the server-provided market snapshot through hydration rather than swapping in a second client-built value set.
   return <LendHeroView {...props} />
 }
 
@@ -104,8 +99,6 @@ function LendHeroView({ detail, leading, actions, className, hideIdentity = fals
     setActiveMetricTab(metricTabs[0])
   }, [metricTabs])
   const priceFor = useCanonicalPriceFor()
-  // The Deposited headline is the market's supply now, valued as the Earn row and the GHO Savings card value it, not the
-  // chart's last sample (page $68.06M, row $68.09M). The chart's line stays as sampled.
   const row = detail.row as Partial<LendMarketDetail["row"]> | undefined
   const liveSuppliedUsd =
     row && Number.isFinite(row.totalSupplied) && Number.isFinite(row.assetPriceUsd)
@@ -165,10 +158,6 @@ function LendHeroView({ detail, leading, actions, className, hideIdentity = fals
   )
 }
 
-/**
- * The feed with its newest sample in every range set to the live figure: the headline reads the line's end, so the
- * line ends where the Earn row stands. The older samples stay as recorded.
- */
 function withLiveTip(feed: ChartFeed, live: number): ChartFeed {
   const rangeData = Object.fromEntries(
     Object.entries(feed.rangeData).map(([range, points]) => [
@@ -179,11 +168,6 @@ function withLiveTip(feed: ChartFeed, live: number): ChartFeed {
   return { ...feed, rangeData, headlineValue: formatChartValue(feed.valueFormat, live) }
 }
 
-/**
- * Borrowed and Utilization from the market's daily series, cut into ranges the way every hero feed is
- * (buildHeroFeedFromConvexSeries): 1W is the last 7 days, not the whole history. There is no hourly series for them,
- * so the page hides their 1D (R1#3: 1D drew the full history).
- */
 function buildLendMetricFeed(
   series: LendMarketDetail["supplyBorrow"]["supplied"],
   valueFormat: ChartValueFormat,

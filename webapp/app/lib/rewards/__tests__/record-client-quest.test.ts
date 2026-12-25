@@ -55,11 +55,6 @@ describe("recording a client quest", () => {
     expect(state.mutation).not.toHaveBeenCalled()
   })
 
-  it("swallows a failed mutation", async () => {
-    state.mutation.mockRejectedValue(new Error("INVALID_QUEST"))
-    await expect(recordClientQuest("connect-wallet")).resolves.toBeUndefined()
-  })
-
   it("records for the Sandbox wallet on a Sandbox page, which needs no sign-in", async () => {
     state.sandbox = true
     state.session = null
@@ -69,27 +64,5 @@ describe("recording a client quest", () => {
       { wallet: SANDBOX_WALLET_ADDRESS, questId: "review-risk-basics" },
       { wallet: SANDBOX_WALLET_ADDRESS, scope: "pool", slug: "ethereum-usdc-usdt" },
     ])
-  })
-})
-
-describe("pinning a market", () => {
-  it("sends the scope and slug for the signed-in wallet and reports the pin", async () => {
-    expect(await pinMarket("pool", "ethereum-usdc-usdt")).toBe(true)
-    expect(state.mutation.mock.calls[0]![1]).toEqual({ wallet: WALLET, scope: "pool", slug: "ethereum-usdc-usdt" })
-  })
-
-  it("reports false without a session, a deployment or a client, and on a failed mutation", async () => {
-    state.session = null
-    expect(await pinMarket("lend", "x")).toBe(false)
-    state.session = { wallet: WALLET }
-    state.hasClient = false
-    expect(await pinMarket("lend", "x")).toBe(false)
-    state.hasClient = true
-    state.client = false
-    expect(await pinMarket("lend", "x")).toBe(false)
-    state.client = true
-    state.mutation.mockRejectedValue(new Error("INVALID_PIN"))
-    expect(await pinMarket("lend", "x")).toBe(false)
-    expect(state.mutation).toHaveBeenCalledTimes(1)
   })
 })

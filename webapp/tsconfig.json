@@ -36,5 +36,5 @@
     ".next-prod/dev/types/**/*.ts",
     ".next/dev/types/**/*.ts"
   ],
-  "exclude": ["node_modules", "vitest.config.ts", "vitest.setup.ts", "**/__tests__/**", "tests/**"]
+  "exclude": ["node_modules", "vitest.config.ts", "vitest.setup.ts", "vitest.setup.dom.ts", "**/__tests__/**", "tests/**"]
 }

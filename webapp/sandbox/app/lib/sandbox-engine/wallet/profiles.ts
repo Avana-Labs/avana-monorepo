@@ -1,6 +1,6 @@
 import { codedError } from "../codedError"
 import { v } from "../values"
-import { internalMutation, mutation, query } from "../_generated/server"
+import { mutation, query } from "../_generated/server"
 import { getAuthedWallet, getAuthSubject } from "../sandbox/auth"
 
 const preferencesValidator = v.object({
@@ -104,55 +104,3 @@ export const savePreferences = mutation({
   },
 })
 
-/**
- * Idempotent release migration from the temporary Sandbox profile.
- * Existing walletProfiles win, so a newer permanent profile is never overwritten.
- * This mutation is intentionally not scheduled or invoked by application code.
- */
-export const migrateSandboxProfiles = internalMutation({
-  args: {
-    cursor: v.optional(v.union(v.string(), v.null())),
-    batchSize: v.optional(v.number()),
-  },
-  handler: async (ctx, args) => {
-    const page = await ctx.db
-      .query("sandboxProfiles")
-      .paginate({ cursor: args.cursor ?? null, numItems: Math.min(Math.max(args.batchSize ?? 200, 1), 500) })
-    let migrated = 0
-    let skippedEmpty = 0
-    let skippedExisting = 0
-
-    for (const source of page.page) {
-      if (!source.preferences && !source.authSubject) {
-        skippedEmpty++
-        continue
-      }
-      const existing = await ctx.db
-        .query("walletProfiles")
-        .withIndex("by_wallet", (q) => q.eq("wallet", source.wallet))
-        .unique()
-      if (existing) {
-        skippedExisting++
-        continue
-      }
-      const now = Date.now()
-      await ctx.db.insert("walletProfiles", {
-        wallet: source.wallet,
-        authSubject: source.authSubject,
-        preferences: source.preferences,
-        createdAt: source.createdAt,
-        updatedAt: now,
-      })
-      migrated++
-    }
-
-    return {
-      scanned: page.page.length,
-      migrated,
-      skippedEmpty,
-      skippedExisting,
-      isDone: page.isDone,
-      continueCursor: page.continueCursor,
-    }
-  },
-})

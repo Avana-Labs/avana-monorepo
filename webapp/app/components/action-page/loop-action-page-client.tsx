@@ -99,14 +99,12 @@ const DELEVERAGE_STEP = 0.01
 /** Wait this long after the last slider move before quoting: each quote reads the chain and simulates twice. */
 const QUOTE_DEBOUNCE_MS = 250
 
-/** The NFT's short id; empty for a Sandbox position, which has no NFT. */
 function shortPositionLabel(position: LoopPosition) {
   const key = BigInt(position.positionKey)
   if (key === 0n) return ""
   return key < 1_000_000_000_000n ? `#${key.toString()}` : `${position.positionKey.slice(0, 8)}…`
 }
 
-/** The network cost each Loop action's call states in its summary. */
 const LOOP_NETWORK_COST: Readonly<Record<"loop" | "deleverage" | "close", NetworkCostAction>> = {
   loop: "loop-open",
   deleverage: "loop-deleverage",
@@ -116,18 +114,12 @@ const LOOP_NETWORK_COST: Readonly<Record<"loop" | "deleverage" | "close", Networ
 /** A Loop review with the rows it shows above the health factor. */
 type LoopReviewUi = ActionPreviewUi & {
   leadRows?: ActionMetricRow[]
-  /** The amount card is the debt the loop adds, in its token, not the LP (S7-24). */
   leadsWithDebt?: boolean
 }
 
-/**
- * What Loop's form shows under the collateral, as Review rows above the health factor (M18): the debt the loop leaves,
- * in its token as the Debt field reads it, and the leverage the quote runs at. Review showed the Collateral alone.
- */
+/** What Loop's form shows under the collateral, as Review rows above the health factor: the debt the loop leaves, in its token as the Debt field reads it, and the leverage the quote runs at. */
 export function loopReviewLeadRows(quote: LoopTransactionPreview, market: LoopMarket): ActionMetricRow[] {
   const debtUsd = quote.allowed ? quote.after.debtValueUsd : quote.before.debtValueUsd
-  // The collateral the loop leaves beside its debt and leverage: Review kept the collateral as it stood, $40,201.50,
-  // while the leverage went to 3.8x (SQ4).
   const collateralBefore = formatActionUsd(quote.before.collateralValueUsd, { exact: true })
   const collateralAfter = formatActionUsd(
     quote.allowed ? quote.after.collateralValueUsd : quote.before.collateralValueUsd,
@@ -139,7 +131,6 @@ export function loopReviewLeadRows(quote: LoopTransactionPreview, market: LoopMa
     return amount == null ? null : formatActionAmount(Number(amount), market.debt.symbol)
   }
   const debtLabel = (usd: number) => debtTokens(usd) ?? formatActionUsd(usd, { exact: true })
-  // The one Debt row: the debt the action leaves reads in its token and in dollars ("60,014.95 GHO ($60.0K)").
   const debtWithUsd = (usd: number) => {
     const tokens = debtTokens(usd)
     return tokens == null ? formatActionUsd(usd, { exact: true }) : `${tokens} (${formatActionUsd(usd)})`
@@ -148,8 +139,6 @@ export function loopReviewLeadRows(quote: LoopTransactionPreview, market: LoopMa
     quote.allowed && Number.isFinite(quote.after.leverage) && quote.after.leverage >= 1
       ? quote.after.leverage
       : (quote.intent.targetLeverage ?? 1)
-  // Every row reads before → after, as the collateral does (pro.aave.com's position preview); a figure the loop
-  // leaves as it was reads once (MetricValue).
   const debtAfter = debtWithUsd(debtUsd)
   const debtBefore = debtLabel(quote.before.debtValueUsd) === debtLabel(debtUsd) ? debtAfter : debtLabel(quote.before.debtValueUsd)
   const leverageBefore =
@@ -170,7 +159,6 @@ export function loopReviewLeadRows(quote: LoopTransactionPreview, market: LoopMa
       after: collateralAfter,
     },
     { id: "review-debt", label: "Debt", value: moved(debtBefore, debtAfter), before: debtBefore, after: debtAfter },
-    // A Close hands the equity back as the LP: "Net equity $1,978.44 → $0.00" read as losing it (S7-32).
     ...(closing
       ? []
       : [
@@ -180,7 +168,6 @@ export function loopReviewLeadRows(quote: LoopTransactionPreview, market: LoopMa
   ]
 }
 
-/** Summary rows a review's lead rows already state (the collateral, the debt, the leverage, the net equity). */
 const LEAD_ROW_RESTATED_METRICS = new Set([
   "position-debt",
   "debt",
@@ -189,11 +176,9 @@ const LEAD_ROW_RESTATED_METRICS = new Set([
   "net-equity",
   "position-exposure",
   "exposure",
-  // A Close: "Total collateral $3,538 → $0" and "Debt 1,546 → 0" say what was unwound and repaid.
   "debt-repaid",
   "collateral-sold",
 ])
-/** Rows of a Close's receipt that its headline (the pair) and "You received" already say. */
 const CLOSE_RECEIPT_SKIPS = ["minimum-received"]
 
 /** Reviewed rows the receipt's on-chain rows replace. */
@@ -206,8 +191,7 @@ function receiptMetrics(t: (key: string) => string, result: LoopTransactionResul
     totals.healthFactor >= 2n ** 255n || totals.finalDebt === 0n
       ? Number.POSITIVE_INFINITY
       : Number(totals.healthFactor) / 1e18
-  // The receipt reads like Swap, Deposit and Borrow: the reviewed rows with the executed health factor, no raw NFT
-  // liquidity units or extra detail rows (Sepolia run S8 follow-up).
+  // The receipt reads like Swap, Deposit and Borrow: the reviewed rows with the executed health factor, no raw NFT liquidity units or extra detail rows (Sepolia run S8 follow-up).
   return [{ id: "hf", label: t("Health factor"), value: formatActionHealthFactor(healthFactor), rawAfter: healthFactor }]
 }
 
@@ -230,13 +214,10 @@ export function LoopActionPageClient({
   sidebar?: boolean
   layout?: "default" | "home"
   initialMarketId?: string
-  /** The market a detail page already loaded, so its sidebar works before the markets list arrives. */
   initialMarket?: LoopMarket
   initialPositionId?: string
   initialLeverage?: string
-  /** The dollars to put in (the Collateral field of a Sandbox loop it opens or adds to), e.g. from an Ask AI card. */
   initialAmount?: string
-  /** Embedded deleverage hands a close-only position to the Close tab. */
   onRequestClose?: () => void
 }) {
   const descriptor = getActionDescriptor("loop", kind)
@@ -255,8 +236,6 @@ export function LoopActionPageClient({
   const validInitialMarketId = initialMarketId && marketsById.has(initialMarketId) ? initialMarketId : undefined
   const initialPool = validInitialMarketId ? marketsById.get(validInitialMarketId)?.poolSlug : undefined
   const poolsWithMarkets = useMemo(() => new Set(session.markets.map((entry) => entry.poolSlug)), [session.markets])
-  // Every Loop action runs on a pledged NFT of the LP market. Exit kinds need debt on it; a loop does not.
-  // C15: the largest first, so a picker lists it first and an exit page opens on it.
   const walletPositions = useMemo(
     () =>
       session.positions
@@ -279,22 +258,17 @@ export function LoopActionPageClient({
     const selected = selectedPositionId ? walletPositions.find((entry) => entry.id === selectedPositionId) : undefined
     if (selected) return selected
     const inPinnedPool = pinnedPool ? walletPositions.find((entry) => entry.marketSlug === pinnedPool) : undefined
-    // A full Deleverage or Close page linked to a market where the wallet has no loop opens on its largest loop
-    // instead (C15); Loop keeps the market it opens on, and a market page's sidebar keeps its own.
-    // A loop held in the pinned pool with no debt keeps the page on it (nothing to close) and never falls back to
-    // another loop: Close on ETH/USDT at 1.00x closed cbBTC/WBTC.
+    // A loop held in the pinned pool with no debt keeps the page on it (nothing to close) and never falls back to another loop: Close on ETH/USDT at 1.00x closed cbBTC/WBTC.
     const heldInPinnedPool = pinnedPool ? session.positions.some((entry) => entry.marketSlug === pinnedPool) : false
     if (pinnedPool && (inPinnedPool || heldInPinnedPool || !isExitKind || embedded)) return inPinnedPool ?? null
     return walletPositions[0] ?? null
   }, [embedded, isExitKind, pinnedPool, selectedPositionId, session.positions, walletPositions])
-  // The Loop market: the selected debt token of the position's LP market, else one it already owes.
   const priceFor = useCanonicalPriceFor()
   const listedMarket = useMemo(() => {
     const chosen = selectedMarketId ? marketsById.get(selectedMarketId) : undefined
     if (chosen && (!realPosition || chosen.poolSlug === realPosition.marketSlug)) return chosen
     if (realPosition) {
       const inPool = session.markets.filter((entry) => entry.poolSlug === realPosition.marketSlug)
-      // A debt the account already owes first (its debt is shared), else GHO where the pool offers it.
       return (
         inPool.find((entry) => realPosition.debtReserveIds.includes(entry.debt.reserveId)) ??
         defaultLoopDebtMarket(inPool)
@@ -302,23 +276,15 @@ export function LoopActionPageClient({
     }
     return (validInitialMarketId ? marketsById.get(validInitialMarketId) : undefined) ?? session.markets[0] ?? null
   }, [marketsById, realPosition, selectedMarketId, session.markets, validInitialMarketId])
-  // The debt token's price: the market's own, else the app's price for that token. Without it the debt read "—" in its
-  // field and "USD" in its pill, over a dollar figure that was known (S7-21, S7-26).
   const market = useMemo(() => {
     if (!listedMarket || (listedMarket.debt.priceUsd ?? 0) > 0) return listedMarket
     const priceUsd = priceFor(listedMarket.debt.symbol)
     return priceUsd && priceUsd > 0 ? { ...listedMarket, debt: { ...listedMarket.debt, priceUsd } } : listedMarket
   }, [listedMarket, priceFor])
-  // Sandbox opens a loop when the simulated wallet has no position in this market: the Collateral
-  // field then takes the USD value of the pair to pledge, up to what the wallet can put in.
   const openingNew = Boolean(
     sandbox && kind === "loop" && market && !walletPositions.some((entry) => entry.marketSlug === market.poolSlug),
   )
-  // A Sandbox loop the wallet already holds takes more collateral the same way: the field is the USD value to add, and
-  // the loop is rebuilt at the ruler's leverage on its equity plus that (SQ4: the field was read-only, so a loop could
-  // not be added to).
   const adding = Boolean(sandbox && kind === "loop" && market && realPosition && !openingNew)
-  // A frozen band takes no new loop or added leverage: the button says so; Deleverage and Close work.
   const { reason: frozenReason, pending: frozenPending } = useFrozenMarket(
     "loop",
     kind,
@@ -354,7 +320,7 @@ export function LoopActionPageClient({
             : `${entryMarket.pairLabel} LP`,
           symbol: entryMarket.token0.symbol,
           borrowSymbol: entryMarket.token1.symbol,
-          // Its value and health factor, as every position picker shows them (C15).
+          // Its value and health factor, as every position picker shows them.
           sublabel:
             entry.healthFactor != null
               ? `${formatActionUsd(entry.collateralValueUsd)} · ${t("HF")} ${formatActionHealthFactor(entry.healthFactor)}`
@@ -366,20 +332,15 @@ export function LoopActionPageClient({
     return isExitKind || options.length > 1 ? options : undefined
   }, [isExitKind, session.markets, t, walletPositions])
 
-  // The ruler spans 1x … the highest leverage the market allows (its public maximum, collateral factor and minimum
-  // health factor): it never offers, and the quote never asks for, a leverage past it. Below the current leverage it
-  // reduces it (deleverage).
-  // A top-up starts from the leverage the added collateral leaves: below it the loop would have to shrink.
+  // The ruler spans 1x … the highest leverage the market allows (its public maximum, collateral factor and minimum health factor): it never offers, and the quote never asks for, a leverage past it.
   const leverageMin =
     adding && position && addUsd != null ? getLoopLeverageMin(position.leverage) : LOOP_ACTION_MIN_LEVERAGE
   const loopLeverageMax = market ? loopRulerMax(market) : LOOP_ACTION_SLIDER_MAX
-  // The header's Settings → Max slippage sets it (A1), and a change there re-quotes at once, as on Swap. The Loop card
-  // has no gear of its own (C24). Null is Auto: the quote uses LOOP_DEFAULT_SLIPPAGE_BPS.
+  // The header's Settings → Max slippage sets it, and a change there re-quotes at once, as on Swap.
   const slippageBps = useAppSettings().slippageBps
   const [priceAck, setPriceAck] = useState(false)
   const defaultLoopLeverage = useMemo(() => {
     if (kind !== "loop") return ""
-    // An existing position opens at its own leverage: nothing changes until the user moves the ruler.
     const leverageBase = openingNew ? null : adding ? realPosition : position
     // A new loop opens at `loopOpeningLeverage`. The max stays the slider's end.
     const safeDefault = leverageBase
@@ -390,11 +351,9 @@ export function LoopActionPageClient({
     return String(Number(Math.max(leverageMin, Math.min(loopLeverageMax, safeDefault)).toFixed(2)))
   }, [adding, kind, leverageMin, loopLeverageMax, market, openingNew, position?.leverage, realPosition?.leverage])
 
-  // A full page opened without a market or position starts on the picker (step 1), as Lend and Borrow do.
   const [stage, setStage] = useActionStage<ActionStage>(() =>
     !embedded && !initialMarketId && !initialPositionId ? "select" : "configure",
   )
-  // The success screen, the outcome banner, the pending flag and the submit they share with every action page.
   const { successUi, setSuccessUi, outcome, setOutcome, isPending, submit } = useActionSubmit({
     setStage,
     fallbackMessage: "Transaction was cancelled",
@@ -403,15 +362,12 @@ export function LoopActionPageClient({
     kind === "close" ? "1" : (initialLeverage ?? (kind === "deleverage" ? "" : defaultLoopLeverage)),
   )
   useLayoutEffect(() => {
-    // A link to a market that no longer lists falls back to the picker once the markets have loaded.
     if (embedded || initialPositionId || !initialMarketId || !session.marketsLoaded || validInitialMarketId) return
     setStage((current) => (current === "configure" ? "select" : current))
   }, [embedded, initialMarketId, initialPositionId, session.marketsLoaded, validInitialMarketId])
   const deferredLeverage = useDeferredValue(leverage)
   const [hasUserInput, setHasUserInput] = useKeptDraft(`loop:${kind}:${initialMarketId ?? initialPositionId ?? ""}:touched`, () => Boolean(initialLeverage))
-  /** Deleverage: the debt to repay, in the debt token (USD when the token has no price). */
   const [repayInput, setRepayInput] = useState("")
-  /** The latest quote and the key of the inputs it answers (`loopQuoteKey`). */
   const [quoted, setQuoted] = useState<{ key: string; preview: LoopTransactionPreview } | null>(null)
   const quote = quoted?.preview ?? null
   /** The review shown while an expired quote is refreshed. */
@@ -419,16 +375,14 @@ export function LoopActionPageClient({
   const [quoteExpired, setQuoteExpired] = useState(false)
   const [quoteNonce, setQuoteNonce] = useState(0)
   const cashflow = useLoopPositionCashflow(market, adding ? realPosition : position)
-  // The quote the inputs on screen ask for. A quote is reviewed and signed only while it answers them: a changed
-  // amount or target keeps Review disabled until its own quote lands (a stale quote once repaid 10x the typed debt).
+  // A quote is reviewed and signed only while it answers them: a changed amount or target keeps Review disabled until its own quote lands (a stale quote once repaid 10x the typed debt).
   const requested = useMemo(
     () => loopQuoteRequest({ kind, market, position, leverage, hasUserInput, openingNew, slippageBps }),
     [hasUserInput, kind, leverage, market, openingNew, position, slippageBps],
   )
   const requestedKey = requested ? loopQuoteKey(requested) : null
   const quoteCurrent = quoted != null && quoted.key === requestedKey
-  // While the chain's quote for these inputs is read, the page's own arithmetic stands in: the debt and the health
-  // factor follow the slider at once (S7-27, S7-28). Sandbox quotes land within a frame.
+  // While the chain's quote for these inputs is read, the page's own arithmetic stands in: the debt and the health factor follow the slider at once.
   const estimate = useMemo(
     () =>
       quoteCurrent || !requested || !market || !position
@@ -442,8 +396,6 @@ export function LoopActionPageClient({
     requestedKeyRef.current = requestedKey
   }, [requestedKey])
 
-  // Until the user moves the ruler, a Loop stands at the market's default leverage. It follows the leverage too: a pick
-  // on the picker empties it, and a market whose default is the one before left it empty, the button grey for good.
   useEffect(() => {
     if (kind !== "loop" || hasUserInput || !defaultLoopLeverage || leverage === defaultLoopLeverage) return
     setLeverage(defaultLoopLeverage)
@@ -451,18 +403,15 @@ export function LoopActionPageClient({
 
   // Deleverage's field unit: the debt token at its price, else USD (a token without a price cannot be converted).
   const debtPriceUsd = market?.debt.priceUsd && market.debt.priceUsd > 0 ? market.debt.priceUsd : null
-  // A stablecoin debt repays in cents, any other token in about a cent's worth, as the debt card states it: the field
-  // read "17,070.836625" GHO (SQ25).
+  // A stablecoin debt repays in cents, any other token in about a cent's worth, as the debt card states it: the field read "17,070.836625" GHO (SQ25).
   const repayDecimals =
     debtPriceUsd && market && !isStableSymbol(market.debt.symbol) ? tokenInputDecimals(debtPriceUsd) : 2
-  /** The debt to repay as typed, in USD. */
   const repayUsd = useMemo(() => {
     const parsed = parsePositiveActionAmount(repayInput)
     return parsed == null ? null : parsed * (debtPriceUsd ?? 1)
   }, [debtPriceUsd, repayInput])
 
   useEffect(() => {
-    // A target leverage in the link (e.g. from the Dashboard) prefills the repay amount it takes, once per position.
     if (kind !== "deleverage" || !position || !initialLeverage) return
     const target = parsePositiveActionAmount(initialLeverage)
     if (target == null || target >= position.leverage) return
@@ -472,8 +421,6 @@ export function LoopActionPageClient({
   }, [initialLeverage, kind, position?.id])
 
   useEffect(() => {
-    // Snap to the SAME step grid the ruler thumb uses and clamp, so the pill and the projection share one value.
-    // Deleverage's target follows the typed repay amount exactly, so it is not snapped.
     if (stage !== "configure" && stage !== "review" && stage !== "error") return
     const parsed = parsePositiveActionAmount(leverage)
     if (parsed == null || kind !== "loop") return
@@ -481,9 +428,7 @@ export function LoopActionPageClient({
     if (next !== leverage) setLeverage(next)
   }, [kind, leverage, leverageMin, loopLeverageMax, stage])
 
-  // The pair, as the picker names it (M7): the debt is the Review's own Debt row (M18).
   const marketLabel = market ? formatLoopPairLabel(market.token0.symbol, market.token1.symbol) : ""
-  // The Sandbox takes a loop's fee in the collateral token or, short of it, a stablecoin: the review names the same one.
   const { walletId } = useAvanaIdentity()
   const feeBalances = useConvexProductWalletBalances(sandbox ? walletId : null)
   const feeHoldings = useMemo(
@@ -491,7 +436,6 @@ export function LoopActionPageClient({
       sandbox
         ? (feeBalances
             ?.filter((row) => row.sourceType === "wallet")
-            // At today's price, as the ledger weighs them: a stored row's value is what the token cost.
             .map((row) => {
               const price = priceFor(row.assetId)
               return price ? { ...row, valueUsd: row.amount * price } : row
@@ -553,10 +497,7 @@ export function LoopActionPageClient({
     }
     const mapped = mapQuote(shown, target)
     if (!mapped) return mapped
-    // Deleverage and Close reviews lead with the same before → after rows as Loop (coordinator).
     if (kind !== "loop") return { ...mapped, leadRows: loopReviewLeadRows(shown, market) }
-    // A loop on a held Sandbox position leads with what it adds (the quote's own top-up), else the collateral it leaves.
-    // On chain the loop of a pledged position also leads with the debt it adds, not the collateral (Sepolia run).
     const headed =
       shown.intent.actionType === "loop" && (adding || !sandbox)
         ? withLoopExistingPositionAmount(
@@ -570,9 +511,7 @@ export function LoopActionPageClient({
     // The rows travel with the review, so a review kept while its expired quote refreshes keeps them too.
     return { ...headed, leadRows: loopReviewLeadRows(shown, market) }
   }, [adding, expiredUi, kind, mapQuote, market, marketLabel, quote, sandbox, shownQuote, stage, t])
-  // Every Loop review (Loop, Deleverage, Close) names its collateral as the configure card does: the LP pair, with
-  // both tokens' icons, never one token or the debt.
-  // The Sandbox's too, though it pays from the wallet's token: "You send" names that token.
+  // Every Loop review (Loop, Deleverage, Close) names its collateral as the configure card does: the LP pair, with both tokens' icons, never one token or the debt.
   const previewUi = useMemo<LoopReviewUi | null>(
     () =>
       mappedPreviewUi && market && !mappedPreviewUi.leadsWithDebt
@@ -587,20 +526,14 @@ export function LoopActionPageClient({
   )
 
   const largePriceDifference = Boolean(quote?.trade && quote.trade.priceDifferencePct > LOOP_LARGE_PRICE_DIFFERENCE_PCT)
-  // Moving the ruler under the current leverage turns Loop into Reduce leverage (a deleverage).
   const reducing = kind === "loop" && requested?.actionType === "deleverage"
-  // An open position's ruler changes its leverage: the button says which way in two words, no figure or pair (#77).
-  // A Sandbox loop on an open position with no amount added is a leverage change too: it read "Loop $1,300.38", the
-  // position's whole collateral.
   const leverageChange = kind === "loop" && position != null && !openingNew && (!adding || addUsd == null)
-  // An LP with no debt yet is a first loop, not an increase of one (S7-22).
   const firstLoop = leverageChange && !((position?.debtValueUsd ?? 0) > 0)
   const primaryVerb = reducing
     ? t("Reduce leverage")
     : leverageChange && !firstLoop
       ? t("Increase leverage")
       : descriptor.primaryVerb
-  // Receipts use the short one-word verb: Loop, or Deleverage when the ruler reduced it.
   const receiptVerb = kind === "loop" ? (reducing ? "Deleverage" : "Loop") : descriptor.primaryVerb
 
   useEffect(() => {
@@ -619,7 +552,6 @@ export function LoopActionPageClient({
       setQuoted(null)
       return undefined
     }
-    // The last quote stays on screen until this one lands; it is kept under its own inputs' key, so Review waits.
     const key = loopQuoteKey(request)
     let cancelled = false
     const timer = setTimeout(() => {
@@ -631,8 +563,7 @@ export function LoopActionPageClient({
           setExpiredUi(null)
           setPriceAck(false)
         })
-        // A failed re-quote keeps the last review on screen (its key no longer matches, so Review stays disabled):
-        // a session refresh must never blank the review block.
+        // A failed re-quote keeps the last review on screen (its key no longer matches, so Review stays disabled): a session refresh must never blank the review block.
         .catch(() => undefined)
     }, QUOTE_DEBOUNCE_MS)
     return () => {
@@ -689,8 +620,7 @@ export function LoopActionPageClient({
       return
     }
     if (stage !== "review" && stage !== "error") return
-    // Send exactly what the review shows. A re-quote here would sign arguments the LP never reviewed, and a quote
-    // for other inputs than those on screen is never sent.
+    // Send exactly what the review shows. A re-quote here would sign arguments the LP never reviewed, and a quote for other inputs than those on screen is never sent.
     const reviewed = quote?.reviewed
     if (!market || !quote || !reviewed || !previewUi?.allowed || !quoted || !quoteCurrent) return
     const executedKey = quoted.key
@@ -725,8 +655,6 @@ export function LoopActionPageClient({
       })
 
       if (result.expired) {
-        // The deadline passed, the reviewed call no longer simulates, or the inputs changed: back to review with a
-        // fresh quote.
         setQuoteExpired(true)
         setExpiredUi(reviewedUi)
         setQuoted(null)
@@ -758,11 +686,7 @@ export function LoopActionPageClient({
         ],
         href: dashboardHrefForProduct("loop"),
         primaryCtaLabel: successDashboardCtaLabel("loop"),
-        // A loop's headline is the debt it adds, the base of its platform fee, not the $10 top-up (prod-test #21).
-        // Every leverage change shows the debt it moved, never the collateral value (Sepolia run S8).
-        // The row's label says which way the debt moved; its value (the receipt shows amountLabel) is that change.
-        // Like Borrow's receipt: the amount in the debt token (its icon heads the receipt), then the borrow cost: an APY
-        // for a Loop, the rate its Net APY is built on (F5).
+        // A loop's headline is the debt it adds, the base of its platform fee, not the $10 top-up (prod-test #21). Every leverage change shows the debt it moved, never the collateral value (Sepolia run S8).
         preview:
           debtMovedUsd != null
             ? {
@@ -772,8 +696,7 @@ export function LoopActionPageClient({
                   ? formatActionAmount(debtMovedUsd / debtPriceUsd, market.debt.symbol, 2)
                   : formatActionUsd(debtMovedUsd),
                 rateLabel: t("Borrow APY"),
-                // The base rate, the risk premium on its own green row under it, as the review and every Borrow
-                // receipt show them; never the two merged into one figure.
+                // The base rate, the risk premium on its own green row under it, as the review and every Borrow receipt show them; never the two merged into one figure.
                 rateValue: formatActionPercent(loopBaseBorrowApy(quote.rates.borrowApy, market.debt.riskPremiumBps) * 100),
               }
             : reviewedUi,
@@ -784,8 +707,7 @@ export function LoopActionPageClient({
         success.receiptContext
           ? {
               ...success,
-              // The review's own rows in its words ("Total collateral", "Debt"), with the executed health factor; the
-              // rate has its own row above them.
+              // The review's own rows in its words ("Total collateral", "Debt"), with the executed health factor; the rate has its own row above them.
               receiptRows:
                 kind === "close"
                   ? reviewReceiptRows({ metrics: success.metrics, marketValue: "" }, CLOSE_RECEIPT_SKIPS)
@@ -807,7 +729,6 @@ export function LoopActionPageClient({
                 ...(debtMovedUsd != null && loopRiskPremiumLabel(quote.rates.borrowApy, market.debt.riskPremiumBps)
                   ? { ratePremium: loopRiskPremiumLabel(quote.rates.borrowApy, market.debt.riskPremiumBps)! }
                   : {}),
-                // Every receipt of a loop shows its pair, as the Activity row and the rebuilt receipt do.
                 iconPair: market.pairLabel,
               },
             }
@@ -852,15 +773,13 @@ export function LoopActionPageClient({
       const parsed = parsePositiveActionAmount(value)
       setHasUserInput(true)
       setRepayInput(value)
-      // More than is owed keeps what was typed and the button says "Exceeds debt": it was changed to the whole debt
-      // without a word (20,000 over a 10,025.79 debt).
       if (parsed != null && parsed > debtInRepayUnit + 1e-9) {
         setLeverage("")
         return
       }
       const amount = parsed
       const target = amount == null ? null : deleverageTargetForRepayUsd(position, amount * (debtPriceUsd ?? 1))
-      // Twelve figures, so the target repays what was typed: cut to four decimals, 1,000 GHO typed repaid 999.95 (F14).
+      // Twelve figures, so the target repays what was typed: cut to four decimals, 1,000 GHO typed repaid 999.95.
       setLeverage(target == null ? "" : String(Number(target.toPrecision(12))))
     },
     [debtInRepayUnit, debtPriceUsd, position, repayDecimals],
@@ -876,7 +795,6 @@ export function LoopActionPageClient({
     (value: string) => {
       if (!position) return
       const target = parsePositiveActionAmount(value)
-      // The ruler's top is the loop as it stands: back there, nothing is repaid.
       if (target != null && target >= position.leverage - 1e-9) {
         setLeverage("")
         setRepayInput("")
@@ -893,8 +811,6 @@ export function LoopActionPageClient({
     [debtPriceUsd, position, repayDecimals],
   )
 
-  // Step 1 of a full page opened without a market: Loop picks a market (the wallet's own first), Deleverage and
-  // Close pick the loop position they act on.
   const pickerItems = useMemo(() => {
     if (kind === "loop") {
       const owned = (entry: LoopMarket) => walletPositions.find((candidate) => candidate.marketSlug === entry.poolSlug)
@@ -904,15 +820,12 @@ export function LoopActionPageClient({
           const mine = owned(entry)
           return {
             id: entry.id,
-            // The pair alone: the page's title already names the action, and "Supply cbBTC / WB…" cut the pair on a
-            // phone (M7). The line under it leads with the debt, so a pool's markets still tell apart.
             name: formatLoopPairLabel(entry.token0.symbol, entry.token1.symbol),
             symbol: entry.token0.symbol,
             pairSymbols: [entry.token0.symbol, entry.token1.symbol] as [string, string],
             sublabel: mine
               ? `${entry.debt.symbol} · ${t("Position")} · ${formatActionUsd(mine.collateralValueUsd)}`
               : entry.debt.symbol,
-            // The same two lines as every action's picker: the APY (the Loop table's Net APY), then the liquidity.
             trailingLabel: `${fixedDigits(entry.netApyAtMax * 100, 2)}% ${t("Net APY")}`,
             ...(entry.availableLiquidityUsd != null
               ? { trailingSublabel: t("{amount} liquidity").replace("{amount}", formatActionUsd(entry.availableLiquidityUsd, { compact: true })) }
@@ -968,7 +881,6 @@ export function LoopActionPageClient({
     [kind, marketsById, router, session.markets, walletPositions],
   )
 
-  // Opening a loop, the collateral pill switches between the loops on offer: one per LP pool, at its default debt (#29).
   const openMarketOptions = useMemo(() => {
     if (!openingNew) return undefined
     const bySlug = new Map<string, typeof session.markets>()
@@ -982,7 +894,6 @@ export function LoopActionPageClient({
     return options.length > 1 ? options : undefined
   }, [openingNew, session.markets])
 
-  // A link to a market that does not list says so above the picker of the markets that do, instead of a silent picker.
   const marketMissing =
     !embedded && !initialPositionId && Boolean(initialMarketId) && session.marketsLoaded && !validInitialMarketId
   const shellTitle =
@@ -995,24 +906,16 @@ export function LoopActionPageClient({
           : t("Close position")
 
   const step = useActionStep()
-  // The wallet's unpledged LP, by Borrow market: a Loop acts on pledged LP only, so LP the wallet holds in one of this
-  // pool's bands is pledged first, instead of the card saying the wallet has none (empty-states capture).
   const walletLpByMarket = useBorrowSessionContextOptional()?.state.accounts[walletId]?.walletLpBalancesUsd6
-  // The wallet's LP NFTs as the chain read finds them (Uniswap v4 included), for a page where the Borrow session has
-  // not read them yet: the Loop then still sees LP the Borrow picker lists (#30).
   const walletLps = useWalletLpPositions(walletId)
   const unpledgedBand = market?.bands.find(
     (band) =>
       (walletLpByMarket?.[band.slug] ?? 0n) > 0n ||
       Boolean(walletLps?.some((lp) => lp.market?.poolSlug === band.slug && lp.market.valueUsd6 > 0n)),
   )
-  // D5: the pledge comes back to this Loop: the market page that embeds it, or this full page with its own close
-  // target, so the next step opens the loop.
   const pledgeReturnHref =
     embedded || !market ? closeHref : actionPagePath("loop", "loop", { market: market.id, return: closeHref })
 
-  // Deleverage's ruler tops out at the loop's own leverage, where its thumb rests: one step under it, a 3.00x loop
-  // read "2.99x" before anything was moved (F14). There is room to lower it when a step under it is above 1x.
   const deleverageRoom = getDeleverageLeverageMax(position?.leverage ?? Number.NaN, DELEVERAGE_STEP)
   const effectiveLeverageMax =
     kind === "deleverage"
@@ -1021,18 +924,11 @@ export function LoopActionPageClient({
         : deleverageRoom
       : loopLeverageMax
   const leverageStep = kind === "deleverage" ? DELEVERAGE_STEP : LOOP_ACTION_SLIDER_STEP
-  // Every tab shows the same two cards (the pledged pair, then its debt) and then its own control. Deleverage's
-  // ruler follows the repay amount; a position too close to 1x for the ruler still repays through the field. Loop's
-  // ruler is part of the form from the start, at its lowest: it came and went as the position was read, or appeared
-  // under the thumb as an amount was typed (S7-103).
-  // `reading`: the wallet's loops are not read yet, so the form holds its shape at rest and says nothing about them.
   const reading = !session.positionsLoaded && position == null
   const showRuler =
     kind === "loop"
       ? market != null
       : kind === "deleverage" && (reading || (position != null && deleverageRoom > leverageMin + 1e-9))
-  // The detail page's next loading shell draws what this sidebar shows before any input: an open loop's card label
-  // and ruler, so the form does not grow under the shell (the Loop skeleton jumped).
   const detailPath = usePathname() ?? ""
   const neutralShape = sidebar && kind === "loop" && session.positionsLoaded && !openAmount.trim()
   useEffect(() => {
@@ -1063,7 +959,6 @@ export function LoopActionPageClient({
       () => setLpGrant({ pool: market.id, state: "failed" }),
     )
   }, [faucetBand, market, walletId])
-  // Until the markets are read there is no pair or debt to name: the same form, at rest.
   const awaitingMarket =
     !session.marketsLoaded && isConfigureVisibleStage(stage) && (!market || (Boolean(initialMarketId) && !validInitialMarketId))
   if (shouldShowActionSessionLoading(session.isHydrated) || awaitingMarket) {
@@ -1086,13 +981,9 @@ export function LoopActionPageClient({
   const hideTitle = embedded
   const isHomeLayout = embedded && layout === "home"
   const shellDensity = sidebar ? "sidebar" : isHomeLayout ? "home" : "default"
-  // The field shows the pledged NFT's Avana value once, in dollars: the action is driven by the leverage ruler. The same
-  // figure under it and as a "Position" balance read three times (C21).
   const collateralValue = position ? formatActionUsd(position.collateralValueUsd, { exact: true }) : ""
   const leverageLabel = kind === "deleverage" ? t("Target leverage") : t("Your leverage")
-  // A Loop market page has one debt: its token is fixed there. Elsewhere the debt asset is one of the pool's two
-  // tokens, chosen under the debt. A large price difference asks for its acknowledgement there too; the max
-  // slippage sits in the settings gear at the top of the panel.
+  // A Loop market page has one debt: its token is fixed there. A large price difference asks for its acknowledgement there too; the max slippage sits in the settings gear at the top of the panel.
   const debtLocked = Boolean(validInitialMarketId)
   const showDebtSelector = Boolean(market && position && !debtLocked && debtMarkets.length > 1)
   const showPriceNotice = Boolean(largePriceDifference && quote?.trade)
@@ -1123,21 +1014,16 @@ export function LoopActionPageClient({
         ) : null}
       </div>
     ) : null
-  // Loop shows the debt the quoted loop leaves; Deleverage and Close the debt the position carries now.
   const shownDebtUsd =
     kind === "loop" && quote?.allowed ? quote.after.debtValueUsd : (position?.debtValueUsd ?? 0)
-  // Deleverage's debt card is its input: the debt to repay, with Max for all of it. Without a position (still loading,
-  // or none) it stays the same card, read-only, so the tab does not change shape when the position arrives.
+  // Deleverage's debt card is its input: the debt to repay, with Max for all of it.
   const repaying = kind === "deleverage" && position != null
-  // Loop on an open position starts neutral: Debt empty and the ruler at its start until the user moves it or types.
-  // The position's leverage still shows, read-only, under the card.
   const loopNeutral = kind === "loop" && !openingNew && !hasUserInput
   const debtCard = market ? (
     <LoopDebtCard
       debtSymbol={market.debt.symbol}
       debtUsd={shownDebtUsd}
       debtPriceUsd={market.debt.priceUsd}
-      // The leverage the quoted loop runs at, beside the debt it leaves; the position's own until a quote lands (SQ4).
       leverage={
         kind === "loop" && quote?.allowed && quoteCurrent && Number.isFinite(quote.after.leverage)
           ? openingNew && position && position.collateralValueUsd > 0
@@ -1169,11 +1055,7 @@ export function LoopActionPageClient({
     />
   ) : null
   const openUsdLabel = openingNew ? formatActionUsd(position?.collateralValueUsd ?? 0, { exact: true }) : undefined
-  // A top-up's field reads like Borrow's: the typed amount's dollars under it, nothing more (no
-  // "Total collateral → …" detail on the card).
   const addingUsdLabel = adding ? formatActionUsd(parsePositiveActionAmount(openAmount) ?? 0, { exact: true }) : undefined
-  // Until the ruler moves, Loop stands at the position's leverage: a pick on the picker or a new position clears the
-  // typed target, and the ruler showed 1x for a 1.50x loop (C21).
   // Neutral, the ruler stands at the position's own leverage (never its 1x start): a 1.50x loop opened at 1x.
   const rulerValue = loopNeutral
     ? defaultLoopLeverage || String(leverageMin)
@@ -1184,15 +1066,11 @@ export function LoopActionPageClient({
         : kind === "loop" && defaultLoopLeverage
           ? defaultLoopLeverage
           : leverage
-  // What the wallet lacks, as the CTA states it. Getting the pair's tokens is the detail page's Swap tab: nothing sits
-  // under the action card.
   const emptyReason =
     openingNew
       ? undefined
       : position != null
         ? // Loop on an existing position: the CTA asks for a leverage change until the ruler moves. Once it has, and on
-          // Close, which asks for nothing, the button holds the action's own words until the quote lands: it fell back
-          // to "Enter amount" for the seconds a quote takes (S7-28).
           kind === "loop" && !hasUserInput
           ? t("Adjust leverage")
           : requested && !previewUi && kind !== "deleverage" && !(adding && addUsd != null)
@@ -1212,21 +1090,16 @@ export function LoopActionPageClient({
           : market
             ? t(STATUS_LINES.noLp)
             : t("No position")
-  // The button's next step when there is nothing to act on (empty-states spec, section 4): the button is the only text.
-  // Over the wallet's budget the button says why, not "Invalid amount" (prod-test #26).
+  // The button's next step when there is nothing to act on (empty-states spec, section 4): the button is the only text. Over the wallet's budget the button says why, not "Invalid amount" (prod-test #26).
   const overBudget =
     takesAmount && session.positionsLoaded && Number.parseFloat(openAmount.replace(/,/g, "")) > openBudgetUsd + 0.005
-  // Nothing to loop with in this market (#73), shown before an amount is typed: the next step gets some, then comes
-  // back to this loop. A Sandbox loop is funded from the wallet's collateral token, so it swaps for it; a real loop
-  // pledges this pool's LP.
   const pledgeBand = unpledgedBand ?? market?.bands[0]
   const faucetLpStep: ActionNextStep | null = faucetBand
     ? lpGrantState === "failed"
       ? { retry: getFaucetLp }
       : { action: { label: t("Get LP"), onSelect: getFaucetLp, pending: lpGrantState === "pending" } }
     : null
-  // Under a dollar is dust a Max swap leaves behind (0.000057 AAVE), not something to loop. In the Sandbox, an amount
-  // over the budget is also met by swapping for more.
+  // Under a dollar is dust a Max swap leaves behind (0.000057 AAVE), not something to loop.
   const sandboxSwapFunds =
     sandbox && market != null && loopSwapHref(market.token0.symbol, pledgeReturnHref) != null && overBudget
   const fundingStep: ActionNextStep | null =
@@ -1281,7 +1154,7 @@ export function LoopActionPageClient({
           : faucetLpStep
             ? faucetLpStep
           : market
-            ? // No LP for this loop: the button names what is missing, not "Get test funds" for a funded wallet (#29).
+            ? // No LP for this loop: the button names what is missing, not "Get test funds" for a funded wallet.
               { reason: t("No {pair} LP").replace("{pair}", market.pairLabel) }
             : null
 
@@ -1303,7 +1176,6 @@ export function LoopActionPageClient({
           emptyDescription={
             kind === "loop" ? STATUS_LINES.noMatchingMarkets : STATUS_LINES.openOneFirst
           }
-          // "No open position" waits for the read: it showed for a wallet with loops (S7-110).
           loading={kind !== "loop" && !session.positionsLoaded}
           emptyAction={
             kind !== "loop" && session.positionsLoaded
@@ -1321,12 +1193,8 @@ export function LoopActionPageClient({
       {stage === "review" && previewUi ? (
         <ActionReviewStage
           title={reviewStageTitle(primaryVerb)}
-          // A loop on a held position takes the preview's own title ("Add collateral" or "Debt added"); a fixed
-          // "Total collateral" here hid the debt-added lead (Sandbox S11).
           amountLabel={previewUi.amountTitle ?? "Collateral"}
           hideHeader
-          // One Debt row: the lead row reads the debt in its token and in dollars, so the older dollar-only debt
-          // row and the second leverage and net equity rows are left out of the review (the same fact twice).
           preview={
             previewUi.leadRows
               ? { ...previewUi, metrics: previewUi.metrics.filter((row) => !LEAD_ROW_RESTATED_METRICS.has(row.id)) }
@@ -1362,7 +1230,6 @@ export function LoopActionPageClient({
           success={successUi}
           closeHref={closeHref}
           networkCost={LOOP_NETWORK_COST[kind]}
-          // In a market page's sidebar the close link is the page itself, so "Done" did nothing: back to the form.
           onSecondary={
             sidebar
               ? () => {
@@ -1388,13 +1255,10 @@ export function LoopActionPageClient({
           nextStep={nextStep}
           unavailableReason={frozenReason}
           unavailablePending={frozenPending}
-          // Deleverage waits for the debt to repay: with none typed the CTA reads "Enter an amount".
           amount={takesAmount ? openAmount : repaying ? repayInput : ""}
-          // A top-up is optional: the ruler alone still re-leverages the loop.
           amountRequired={openingNew || repaying || (reading && kind === "deleverage") ? true : adding ? false : undefined}
           displayAmount={takesAmount ? undefined : collateralValue || "0"}
           amountUsdLabel={
-            // With no loop held, Close keeps the "$0.00" line Deleverage shows, so switching tabs moves nothing.
             openingNew ? openUsdLabel : adding ? addingUsdLabel : position ? "" : formatActionUsd(0, { exact: true })
           }
           onAmountChange={(value) => {
@@ -1412,19 +1276,15 @@ export function LoopActionPageClient({
                 }
               : undefined
           }
-          // A quote for inputs the LP has since changed stays on screen, but Review waits for the fresh one. A blocked
-          // one is dropped at once: its error stayed up for seconds after the amount was corrected (SQ20).
           preview={
             requested && previewUi && (quoteCurrent || previewUi.allowed)
-              ? // The button appends the preview's amount to the verb; a leverage change reads two words alone (#77).
+              ? // The button appends the preview's amount to the verb; a leverage change reads two words alone.
                 leverageChange || kind === "close"
                 ? { ...previewUi, amountLabel: "" }
                 : previewUi
               : null
           }
           previewOutdated={!quoteCurrent}
-          // The pill names what the field holds: the LP pair (both tokens' icons), whether the loop is
-          // opening (the field takes the pair's USD value) or already pledged, as the position picker lists it.
           assetSymbol={market?.token0.symbol}
           borrowSymbol={market?.token1.symbol}
           assetLabel={market?.pairLabel}
@@ -1435,13 +1295,11 @@ export function LoopActionPageClient({
               handlePick(id)
               return
             }
-            // Another position starts at its own leverage, as the page opens (C21): Loop waits for the ruler again.
             setHasUserInput(kind === "close")
             setSelectedPositionId(id)
             setRepayInput("")
             setOpenAmount("")
             setLeverage(kind === "close" ? "1" : "")
-            // The address follows the pick, as the picker's does: a reload or Back opens the loop on screen.
             const held = walletPositions.find((candidate) => candidate.id === id)
             const inPool = held ? session.markets.filter((entry) => entry.poolSlug === held.marketSlug) : []
             const picked = held ? (inPool.find((entry) => held.debtReserveIds.includes(entry.debt.reserveId)) ?? defaultLoopDebtMarket(inPool)) : null
@@ -1463,16 +1321,13 @@ export function LoopActionPageClient({
           multiplierMax={effectiveLeverageMax}
           multiplierStep={leverageStep}
           multiplierLabel={leverageLabel}
-          // A full page on a phone: the action in the one bar pinned to the screen's bottom.
           onPrimary={() => void handlePrimary()}
           onSecondary={handleBack}
           secondaryHref={closeHref}
           isPending={isPending}
           outcome={outcome}
-          // Only a Sandbox loop being opened or topped up has a balance to state: an open position's value is the field.
           showBalance={takesAmount}
           balanceLabel={takesAmount ? t("Available") : undefined}
-          // No figure until the wallet is read: it said "$0.00" for a wallet that holds thousands.
           balanceValue={takesAmount && openBudget != null ? formatActionUsd(openBudget) : undefined}
           amountReadOnly={!takesAmount}
           allowAssetSwitchWhenReadOnly
@@ -1500,12 +1355,11 @@ export function LoopActionPageClient({
   )
 }
 
-/** The swap that buys a Sandbox loop's collateral token, coming back to the loop after; null when it can't be swapped. */
 function loopSwapHref(symbol: string, returnHref: string) {
   const asset = SWAP_ASSETS.find(
     (item) => item.symbol.toUpperCase() === symbol.toUpperCase() && item.isSwapEnabled && !item.isLpToken,
   )
-  return asset ? `/swap?${new URLSearchParams({ to: asset.id, return: returnHref })}` : null
+  return asset ? `/actions/swap?${new URLSearchParams({ to: asset.id, return: returnHref })}` : null
 }
 
 /** A leverage rounded down to the hundredth it shows: 3.683× reads 3.68×, never a 3.70× the figures do not reach. */

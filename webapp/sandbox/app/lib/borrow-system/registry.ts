@@ -203,21 +203,10 @@ function buildRegistry() {
 
 const registry = buildRegistry()
 
-export function listBorrowSpokes() {
-  return [...registry.spokes]
-}
-
-export function listBorrowMarkets() {
-  return [...registry.markets]
-}
-
 export function listSpokeBorrowables() {
   return [...registry.borrowables]
 }
 
-export function getBorrowSpoke(idOrSlug: string) {
-  return registry.spokes.find((spoke) => spoke.id === idOrSlug || spoke.slug === idOrSlug) ?? null
-}
 
 export function getSpokeBorrowable(id: string) {
   return registry.borrowables.find((borrowable) => borrowable.id === id) ?? null

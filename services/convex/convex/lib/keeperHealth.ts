@@ -1,11 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The keeper's health report (`POST /keeper/v1/health`, http.ts). The keeper signs each request with the shared secret
-// `KEEPER_HEALTH_SECRET`: `x-avana-signature` is the hex HMAC-SHA256 of `<timestamp>.<raw body>`, where the timestamp
-// is the `x-avana-timestamp` header in Unix seconds, so a captured request cannot be replayed with another time. A
-// request more than 5 minutes from Convex's clock is refused. The body is
-// `{ chainId, block, accounts: [{ spoke, proxy, healthFactorWad }] }`, every number of the accounts a decimal string. A
-// report longer than one post comes in pages, each with the `range` of accounts it covers.
+// The keeper signs each request with the shared secret `KEEPER_HEALTH_SECRET`: `x-avana-signature` is the hex HMAC-SHA256 of `<timestamp>.<raw body>`, where the timestamp is the `x-avana-timestamp` header in Unix seconds, so a captured request cannot be replayed with another time.
 
 export const SIGNATURE_HEADER = "x-avana-signature";
 export const TIMESTAMP_HEADER = "x-avana-timestamp";
@@ -44,10 +39,8 @@ export async function verifyHealthRequest(
   return sameText(expected, headers.signature.trim().toLowerCase()) ? { ok: true } : { ok: false, reason: "bad signature" };
 }
 
-/** An account's place in a report's order. */
 export const healthAccountKey = (a: { spoke: string; proxy: string }): string => `${a.spoke}:${a.proxy}`;
 
-/** The accounts a page speaks for: those after `after`, up to and with `through` (`healthAccountKey`); open where absent. */
 export interface HealthRange {
   readonly after?: string;
   readonly through?: string;
@@ -62,7 +55,6 @@ export interface HealthReport {
 
 const ACCOUNT_KEY = /^0x[0-9a-f]{40}:0x[0-9a-f]{40}$/;
 
-/** The page's range, undefined for a whole report, or null when it is malformed or does not hold the page's accounts. */
 function parseRange(raw: unknown, accounts: HealthReport["accounts"]): HealthRange | undefined | null {
   if (raw === undefined) return undefined;
   if (!raw || typeof raw !== "object") return null;
@@ -74,7 +66,6 @@ function parseRange(raw: unknown, accounts: HealthReport["accounts"]): HealthRan
   return outside ? null : range;
 }
 
-/** The report in the body, or null when it is not one. */
 export function parseHealthReport(body: string): HealthReport | null {
   let raw: unknown;
   try {

@@ -1,11 +1,5 @@
 import { cn } from "@/lib/utils"
 
-/**
- * Loading state shaped like the chart it stands in for (the Uniswap pattern): a smooth Avana-blue
- * wave where the line will be, drifting left, with short dashes for the y-axis ticks on the right
- * and the x-axis labels along the bottom. The path spans two frame widths so the drift loops
- * seamlessly (globals.css); the page's real chart replaces it in one frame. Reduced motion holds it still.
- */
 const WAVE =
   "M0,100 C60,20 120,20 180,100 C240,180 300,180 360,100 C420,20 480,20 540,100 C600,180 660,180 720,100 " +
   "C780,20 840,20 900,100 C960,180 1020,180 1080,100 C1140,20 1200,20 1260,100 C1320,180 1380,180 1440,100"

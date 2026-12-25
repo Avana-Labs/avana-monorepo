@@ -38,16 +38,10 @@ export const ACTIVITY_PAGE_ROWS = 20
 export type ActivityFilterId = "all" | "swap" | "lend" | "borrow" | "loop" | "umbrella" | "rewards"
 const ACTIVITY_FILTER_IDS: readonly ActivityFilterId[] = ["all", "swap", "lend", "borrow", "loop", "umbrella", "rewards"]
 
-/** Loop actions are Borrow-product rows named by their kind. */
 const LOOP_KINDS: ReadonlySet<string> = new Set(["loop", "deleverage", "closeLoop", "close"])
 
-/** Umbrella actions are Earn-product rows named by their kind; its reward claim is the one Earn claim. */
 const UMBRELLA_KINDS: ReadonlySet<string> = new Set(["stake", "unstake", "startCooldown"])
 
-/**
- * Whether a row belongs under a filter: its product, with a pool's rows under Borrow, a loop's under Loop and Umbrella's
- * under Umbrella. Every action is under exactly one tab; test funds the faucet sent are under All only.
- */
 export function activityRowMatches(filter: ActivityFilterId, row: Pick<PortfolioActivityRow, "product" | "kind">): boolean {
   if (filter === "all") return true
   const loop = LOOP_KINDS.has(row.kind)
@@ -59,12 +53,10 @@ export function activityRowMatches(filter: ActivityFilterId, row: Pick<Portfolio
   return row.product === filter
 }
 
-/** A row's tokens: a pool's pair, else its one token. */
 function rowSymbols(row: PortfolioActivityRow): string[] {
   return inferActivityTokenSymbols(row) ?? [inferActivityTokenSymbol(row)]
 }
 
-/** A row as the shared filter bar reads it: no chain (the feed is one network's), its action as the "market". */
 export function activityFilterItem(row: PortfolioActivityRow): FilterableItem {
   return {
     chains: [],
@@ -74,17 +66,14 @@ export function activityFilterItem(row: PortfolioActivityRow): FilterableItem {
   }
 }
 
-/** The search: the row's labels, its action and its tokens. */
 export function activityRowSearchMatches(row: PortfolioActivityRow, query: string): boolean {
   const q = query.trim().toLowerCase()
   if (!q) return true
-  // A grant's tokens are the ones it names: an icon standing in for an unknown token is not a match.
   return [activityRowTitle(row, (key) => key), row.primaryLabel, row.secondaryLabel, ...(row.kind === "grant" ? [] : rowSymbols(row))].join(" ").toLowerCase().includes(q)
 }
 
 const NO_ROWS: readonly PortfolioActivityRow[] = []
 
-/** A guest's Activity: what a wallet shows here, and the app's one connect step ("Get Started"). */
 function ConnectToSeeActivity({ note = "Connect a wallet to see your activity." }: { note?: string }) {
   const { t } = useTranslation()
   const cta = useTransactAccessCta()
@@ -98,20 +87,13 @@ function ConnectToSeeActivity({ note = "Connect a wallet to see your activity." 
   )
 }
 
-/**
- * The wallet's whole Activity, a page of its own like Rewards: the title, the product tabs, the Earn and Borrow pages'
- * filter bar (actions, assets, a search), then the Portfolio rail's rows under their day, twenty a page.
- */
 export function ActivityPageClient() {
   const { t } = useTranslation()
-  // `loading`: the Sandbox engine's rows on their way draw the skeleton rows, as Portfolio's rail does; without it the
-  // page read "No recent activity." for a moment before the rows.
   const { rows, walletId, loading } = useSessionActivityRows()
   // No wallet on a network: the app's connect step, never "No recent activity.".
   const guest = useTransactAccess() === "guest"
   const rewardsWallet = useRewardsWallet()
-  // The address can open a tab (/activity?tab=rewards); a tap keeps
-  // the address in step without a server round trip.
+  // The address can open a tab (/activity?tab=rewards); a tap keeps the address in step without a server round trip.
   const searchParams = useSearchParams()
   const [tab, setTabState] = useState<ActivityFilterId>(
     () => ACTIVITY_FILTER_IDS.find((id) => id === searchParams.get("tab")) ?? "all",
@@ -128,7 +110,6 @@ export function ActivityPageClient() {
   const [feedRows, setFeedRows] = useState<readonly PortfolioActivityRow[]>(NO_ROWS)
   const onFeedRows = useCallback((next: readonly PortfolioActivityRow[]) => setFeedRows(next), [])
 
-  // The options and their counts come from the chosen tab's rows.
   const tabRows = useMemo(() => feedRows.filter((row) => activityRowMatches(tab, row)), [feedRows, tab])
   const filterItems = useMemo(() => tabRows.map(activityFilterItem), [tabRows])
   const actionOptions = useMemo<FilterOption[]>(() => {
@@ -173,15 +154,11 @@ export function ActivityPageClient() {
           value={tab}
           onChange={setTab}
           ariaLabel={t("Activity filters")}
-          // The Rewards page's tabs (Season 1, Referral, Leaderboard): the same size and gaps at every width. On a phone the
-          // seven tabs run past the screen and the row scrolls sideways inside itself, with no scrollbar (the 14px tabs squeezed to fit were too small).
           listClassName={cn(TAB_LIST_CLASS, "max-sm:px-0")}
           tabClassName={TAB_CLASS}
         />
       </div>
       {tab === "rewards" ? (
-        // Rewards: the wallet's AVA history (moved here from the Rewards page), in the feed's rows; its filters name
-        // transactions, so they stay off.
         <div className="overflow-hidden rounded-radius-md border border-border">
           {!rewardsWallet ? (
             <ConnectToSeeActivity note="Connect a wallet to see your AVA history." />

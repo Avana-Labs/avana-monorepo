@@ -1,9 +1,6 @@
 import { SITE_URL } from "@/app/lib/site-url"
 
-// Agent-readiness guide (https://llmstxt.org). Served as text/plain at /llms.txt so AI agents and
-// crawlers get a concise, authoritative "what this is and when to use it" plus the canonical page
-// list. Middleware skips .txt, so this needs no nonce/CSP. It reads no request data, so Cache
-// Components prerenders it at build time.
+// Agent-readiness guide (https://llmstxt.org). Served as text/plain at /llms.txt so AI agents and crawlers get a concise, authoritative "what this is and when to use it" plus the canonical page list.
 
 const BODY = `# Avana
 

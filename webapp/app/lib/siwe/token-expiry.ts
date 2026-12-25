@@ -1,12 +1,4 @@
-/**
- * Read the `exp` claim out of a SIWE JWT so the client can tell when its session has
- * lapsed. The token is minted server-side (see jwt.ts) with a short TTL; without this
- * the client can't distinguish "signed in" from "holding an expired token", and an
- * expired token silently fails every Convex query.
- *
- * Pure + dependency-free: only base64url-decodes the payload segment, never verifies
- * the signature (Convex does that). Returns null for anything unparseable.
- */
+/** The token is minted server-side (see jwt.ts) with a short TTL; without this the client can't distinguish "signed in" from "holding an expired token", and an expired token silently fails every Convex query. */
 
 /** Expiry (epoch seconds) from a JWT's `exp` claim, or null if absent/unparseable. */
 export function getJwtExpirySeconds(jwt: string | null | undefined): number | null {
@@ -22,12 +14,7 @@ export function getJwtExpirySeconds(jwt: string | null | undefined): number | nu
   }
 }
 
-/**
- * Whether the token is expired (or within `skewSeconds` of expiry). A small skew lets
- * callers treat a nearly-expired token as already gone, so re-auth happens before a
- * Convex call fails rather than after. A token with no readable `exp` is treated as
- * expired — we can't trust it.
- */
+/** Whether the token is expired (or within `skewSeconds` of expiry). */
 export function isJwtExpired(jwt: string | null | undefined, nowMs = Date.now(), skewSeconds = 30): boolean {
   const exp = getJwtExpirySeconds(jwt)
   if (exp == null) return true
@@ -37,6 +24,5 @@ export function isJwtExpired(jwt: string | null | undefined, nowMs = Date.now(),
 function base64UrlDecode(input: string): string {
   const base64 = input.replace(/-/g, "+").replace(/_/g, "/")
   if (typeof atob === "function") return atob(base64)
-  // Node fallback (SSR / non-DOM runtimes).
   return Buffer.from(base64, "base64").toString("binary")
 }

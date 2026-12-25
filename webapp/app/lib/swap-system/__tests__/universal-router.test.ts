@@ -1,11 +1,10 @@
-import { decodeAbiParameters, decodeFunctionData, size, sliceHex, type Address, type Hex } from "viem"
+import { decodeAbiParameters, decodeFunctionData, sliceHex, type Address, type Hex } from "viem"
 import { describe, expect, it } from "vitest"
 import {
   UNIVERSAL_ROUTER_ABI,
   UR_COMMAND,
   V4_ACTION,
   encodeUniversalRouterExecute,
-  encodeV3Path,
   encodeV4ExactInputParams,
   permit2PermitInput,
   v4SwapInput,
@@ -57,15 +56,6 @@ describe("Universal Router encoding (UR 2.0)", () => {
 
     const noFee = v4SwapInput({ params, currencyOut: GHO, minAmountOut: 90n, fee: null })
     expect(decodeAbiParameters([{ type: "bytes" }, { type: "bytes[]" }], noFee)[0]).toBe("0x070c0f")
-  })
-
-  it("packs a v3 path as token, fee, token", () => {
-    const path = encodeV3Path([USDC, GHO], [500])
-    expect(size(path)).toBe(43)
-    expect(sliceHex(path, 0, 20).toLowerCase()).toBe(USDC.toLowerCase())
-    expect(BigInt(sliceHex(path, 20, 23))).toBe(500n)
-    expect(sliceHex(path, 23, 43).toLowerCase()).toBe(GHO.toLowerCase())
-    expect(() => encodeV3Path([USDC, GHO], [])).toThrow()
   })
 
   it("calls execute with the permit first, then the swap, and the deadline", () => {

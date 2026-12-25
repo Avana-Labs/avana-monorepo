@@ -7,6 +7,8 @@ import { groupBorrowRowsByPool } from "@/app/lib/detail-page/collateral-bands-se
 import { fetchLoopPage } from "@/app/lib/loop-system/data-server"
 import { borrowAssetDetailPath, borrowMarketDetailPath } from "@/app/lib/borrow-routes"
 import { readNetworkMode } from "@/app/lib/network-mode/server"
+import { marketHref } from "@/app/lib/market-address/book"
+import { loadChainMarketAddresses } from "@/app/lib/market-address/server"
 
 const baseUrl = SITE_URL
 
@@ -14,12 +16,7 @@ const baseUrl = SITE_URL
 const DETAIL_PATHS_TTL_MS = 60 * 60 * 1000
 const detailPathsCache = new Map<string, { at: number; paths: string[] }>()
 
-/**
- * The detail pages, each `index: true`: every Hub asset, Borrow collateral, borrowable asset and Loop market the list
- * pages show, from the same data and with the same addresses as their rows. Kept an hour per network (a crawler has
- * no network cookie and gets the default one, as on the pages themselves). A list that failed to load is left out and
- * not kept.
- */
+/** Kept an hour per network (a crawler has no network cookie and gets the default one, as on the pages themselves). */
 async function detailPaths(): Promise<string[]> {
   const mode = (await readNetworkMode()) ?? ""
   const kept = detailPathsCache.get(mode)
@@ -29,22 +26,22 @@ async function detailPaths(): Promise<string[]> {
     fetchLendPage().catch(() => null),
     fetchBorrowPage().catch(() => null),
     fetchLoopPage().catch(() => null),
+    loadChainMarketAddresses(),
   ])
-  // One collateral page per pool, as the Borrow list has one row per pool.
   const pools = borrow ? await groupBorrowRowsByPool(borrow.poolCatalog).catch(() => []) : []
   const paths = new Set<string>()
   for (const group of lend?.assetGroups ?? []) {
     for (const row of group.rows as ReadonlyArray<{ symbol: string; marketId?: unknown; href?: unknown }>) {
-      // The Earn row's own link (lend/components/lend-asset-spokes.tsx).
       const marketId = typeof row.marketId === "string" ? row.marketId : row.symbol.toLowerCase()
-      paths.add(typeof row.href === "string" ? row.href : `/earn/assets/${marketId}`)
+      paths.add(typeof row.href === "string" ? row.href : marketHref("earn", marketId))
     }
   }
   for (const pool of pools) paths.add(borrowMarketDetailPath(pool.id))
   for (const asset of borrow?.borrowableAssets ?? []) paths.add(borrowAssetDetailPath(asset.id))
-  for (const market of loop?.markets ?? []) paths.add(`/loop/markets/${market.id}`)
+  for (const market of loop?.markets ?? []) paths.add(marketHref("loop", market.id))
 
-  const list = [...paths].filter((path) => path.startsWith("/"))
+  // A market the address book does not know links its list page, which the route list already has.
+  const list = [...paths].filter((path) => /^\/(earn|borrow|loop)\/[^/]+\/./.test(path))
   if (lend && borrow && loop && list.length > 0) detailPathsCache.set(mode, { at: Date.now(), paths: list })
   return list
 }
@@ -53,7 +50,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [routes, details] = await Promise.all([getCachedRouteManifest(), detailPaths().catch(() => [])])
   const lastModified = new Date()
 
-  // Only indexable routes belong in the sitemap; the rest are noindex (wallet-gated).
   const entries: MetadataRoute.Sitemap = routes
     .filter((route) => route.indexable)
     .map(({ route, priority }) => ({
@@ -63,8 +59,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority,
     }))
 
-  // /ask is the one crawlable product route with real public content, but it isn't part of the
-  // perf-budget manifest, so it's added here.
+  // /ask is the one crawlable product route with real public content, but it isn't part of the perf-budget manifest, so it's added here.
   entries.push({ url: `${baseUrl}/ask`, lastModified, changeFrequency: "daily", priority: 0.9 })
 
   for (const path of details) {

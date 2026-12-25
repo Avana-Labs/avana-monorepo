@@ -35,20 +35,10 @@ import {
 } from "@/app/lib/ui/detail-table"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
-/**
- * The # shows on phones (C49: `#` · asset · one figure, the list tables' phone look) and from xl: from sm to xl the
- * row has no room to spare beside the sidebar.
- */
 const INDEX_XL_ONLY = "sm:max-xl:hidden"
 
-/** The asset's name, a link: the row's 14px text, with a focus ring of its own. */
 const NAME_LINK_CLASS = cn(DETAIL_TEXT_CLASS, "rounded-sm focus-visible:outline-2 focus-visible:outline-ring")
 
-/**
- * A borrowable's rate on this collateral: `apy` is the rate it pays here (an APR, the Hub's × (1 + `premiumBps`)). The
- * row shows the base rate as an APY, the figure the asset page and the Borrowable list show, with the green "+X%" this
- * collateral's premium adds under it (the row read GHO's 6.32% total beside the asset page's 5.02%).
- */
 function rateOn(aprPct: number, premiumBps: number | undefined) {
   const premiumAprPct =
     premiumBps != null && Number.isFinite(premiumBps) && premiumBps > 0 ? (aprPct * premiumBps) / (10_000 + premiumBps) : 0

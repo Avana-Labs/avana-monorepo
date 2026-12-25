@@ -7,11 +7,7 @@ const NO_STORE = { "Cache-Control": "no-store, private" }
 /** How long a claim proof is valid: long enough for the browser to send it to Convex. */
 const CLAIM_PROOF_TTL_MS = 5 * 60 * 1000
 
-/**
- * A proof that this browser's Ask AI guest (the signed HttpOnly cookie) and the signed-in wallet (the SIWE session
- * cookie) are the same person, so Convex can move the guest's threads to the wallet. Both identities are read from
- * HttpOnly cookies here, never from the request body; Convex checks the HMAC with the shared ASK_AI_CLAIM_SECRET.
- */
+/** A proof that this browser's Ask AI guest (the signed HttpOnly cookie) and the signed-in wallet (the SIWE session cookie) are the same person, so Convex can move the guest's threads to the wallet. */
 export async function POST(request: Request) {
   const secret = process.env.ASK_AI_CLAIM_SECRET
   if (!secret) return Response.json({ claim: null }, { headers: NO_STORE })

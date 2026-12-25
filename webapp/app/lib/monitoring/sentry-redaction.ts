@@ -9,7 +9,6 @@ function urlWithoutCredentials(value: string) {
   }
 }
 
-/** Keeps route and status context while stripping client and request identifiers. */
 export function redactSentryEvent<T extends Event>(event: T): T {
   if (event.request) {
     const { method, url } = event.request

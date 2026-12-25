@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The 1D, 30D and 90D windows of a detail page (`windows.getRateWindows`). Lend and Borrow asset pages: the Hub
-// asset's average supply APY, borrow APR and utilization over each window's daily buckets (1D: the last 24 hourly
-// buckets). Pool pages: the LP fee APR of the market's range over each window (lib/windows.ts) and the market's
-// average borrow APR (base rate × (1 + collateral risk)). A window with no buckets yet is null.
 
 import { v } from "convex/values";
 import { query } from "./_generated/server";
@@ -21,7 +17,6 @@ export interface RateWindow {
   readonly supplyApyPct: number | null;
   readonly borrowAprPct: number | null;
   readonly utilizationPct: number | null;
-  /** Pool pages only. */
   readonly lpFeeAprPct?: number | null;
 }
 
@@ -61,7 +56,6 @@ export const getRateWindows = query({
       const pool = await buckets(ctx, "pool", key, days, now);
       const hub = asset ? rateAverages(await buckets(ctx, "hubAsset", hubAssetKey(asset), days, now)) : null;
       const lp = pricing && state && pool.length > 0 ? lpFeeAprPct(pool, days, { sqrtPriceX96: state.sqrtPriceX96, tickLower: m.bandLower, tickUpper: m.bandUpper }, pricing) : null;
-      // The market's borrowers pay the base rate × (1 + collateral risk): Aave V4's risk premium for its one collateral.
       const borrow = hub ? (hub.borrowAprPct * (10_000 + m.collateralRiskBps)) / 10_000 : null;
       out.push({ id, supplyApyPct: null, borrowAprPct: borrow, utilizationPct: null, lpFeeAprPct: lp });
     }

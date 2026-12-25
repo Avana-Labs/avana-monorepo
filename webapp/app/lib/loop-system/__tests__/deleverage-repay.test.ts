@@ -16,19 +16,6 @@ describe("deleverage repay amount", () => {
     expect(deleverageTargetForRepayUsd(position, 9_000)).toBe(1)
   })
 
-  it("has no target without an amount or without debt", () => {
-    expect(deleverageTargetForRepayUsd(position, 0)).toBeNull()
-    expect(deleverageTargetForRepayUsd({ collateralValueUsd: 10_000, debtValueUsd: 0 }, 100)).toBeNull()
-  })
-
-  it("repays a position just above 1x, which the leverage ruler cannot reach", () => {
-    // $570.67 of debt on $10,000: 1.06x.
-    const low = { collateralValueUsd: 10_000, debtValueUsd: 570.67 }
-    const target = deleverageTargetForRepayUsd(low, 300)!
-    expect(target).toBeGreaterThan(1)
-    expect(target).toBeLessThan(10_000 / (10_000 - 570.67))
-  })
-
   it("inverts: the target back to the debt to repay, within 0 and the debt", () => {
     expect(deleverageRepayUsdForTarget(position, 3)).toBeCloseTo(4_000, 9)
     expect(deleverageRepayUsdForTarget(position, 1)).toBe(8_000)

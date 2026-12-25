@@ -5,15 +5,11 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { riskLevelLabel, type RiskLevel } from "@/app/lib/borrow-detail"
 
 type RiskGaugeProps = {
-  /** Score 0..100 (higher = riskier). */
   score: number
   level: RiskLevel
-  /** Optional headline e.g. "Moderate risk" shown under the score. */
   label?: string
-  /** Overall gauge width in px. */
   size?: number
   className?: string
-  /** Number of radial ticks across the half-circle. */
   ticks?: number
 }
 
@@ -31,10 +27,7 @@ const LEVEL_STROKE: Record<RiskLevel, string> = {
   high: "stroke-danger",
 }
 
-/**
- * Half-circle tick-mark gauge. Renders N radial ticks across a 180° arc and
- * fills those up to `score` with the level color; remaining ticks are muted.
- */
+/** Half-circle tick-mark gauge. */
 export function RiskGauge({ score, level, label, size = 220, ticks = 44, className }: RiskGaugeProps) {
   const { t } = useTranslation()
   const clamped = Number.isFinite(score) ? Math.max(0, Math.min(100, score)) : 0
@@ -50,7 +43,6 @@ export function RiskGauge({ score, level, label, size = 220, ticks = 44, classNa
 
   const filledCount = Math.round((clamped / 100) * ticks)
 
-  // Angles sweep from 180° (left, 0 score) to 0° (right, 100 score).
   const angleFor = (i: number) => Math.PI * (1 - i / (ticks - 1))
   const toXY = (angle: number, r: number) => [cx + Math.cos(angle) * r, cy - Math.sin(angle) * r] as const
 

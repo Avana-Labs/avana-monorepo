@@ -76,7 +76,7 @@ function symbolIn(refs: ChainBorrowRefs, chainId: number, token: Address): strin
   return tail ? tail.toUpperCase() : undefined
 }
 
-/** The fees of a planned action in the tokens it pays them in: a borrow that pledges first pays both (S7-54). */
+/** The fees of a planned action in the tokens it pays them in: a borrow that pledges first pays both. */
 function planFees(refs: ChainBorrowRefs, plan: Awaited<ReturnType<typeof planCurrentBorrowAction>>): TokenFigure[] {
   const figure = (reserve: ChainBorrowRefs["debtReserves"][number] | undefined, fee: bigint): TokenFigure[] => {
     if (!reserve || fee <= 0n) return []

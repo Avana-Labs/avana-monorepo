@@ -18,7 +18,6 @@ export type SentRouterCall = {
   hash: Hex
   status: "success" | "reverted"
   logs: readonly Log[]
-  /** The simulated return data of the call . */
   result: Hex
 }
 
@@ -29,12 +28,7 @@ type SendArgs = {
   onSubmitted?: (hash: Hex) => void
 }
 
-/**
- * Sends one router call as the action's one transaction, never inside a wallet batch (`wallet_sendCalls` made wallets
- * warn on every action, S7-54): simulated from the wallet first (a refusal throws `RouterCallRejectedError` and nothing
- * is sent), then sent, then followed to its receipt. The simulation runs right before the wallet is asked, after the
- * wallet's own pending transactions have landed.
- */
+/** Sends one router call as the action's one transaction, never inside a wallet batch (`wallet_sendCalls` made wallets warn on every action): simulated from the wallet first (a refusal throws `RouterCallRejectedError` and nothing is sent), then sent, then followed to its receipt. */
 export async function sendRouterCall(args: SendArgs): Promise<SentRouterCall> {
   // Another transaction of this wallet still pending (a swap sent from a second tab) changes what this one lands on:
   // wait for it, so the simulation right below runs on that state and a call that would revert is never sent.
@@ -47,8 +41,7 @@ async function sendSingle(args: SendArgs): Promise<SentRouterCall> {
   let { call } = args
   const simulated = await chain.call({ account: wallet.account, ...call })
   if (!simulated.ok) throw new RouterCallRejectedError(simulated.error)
-  // A wallet that sends at its exact estimate can run out of gas when the state moves a little between the estimate
-  // and the block (interest accrual, a first transfer to a new holder). Send with headroom; the unused gas is refunded.
+  // A wallet that sends at its exact estimate can run out of gas when the state moves a little between the estimate and the block (interest accrual, a first transfer to a new holder).
   const estimated = call.gas === undefined ? await chain.estimateGas?.({ account: wallet.account, ...call }) : null
   if (estimated) call = { ...call, gas: (estimated * GAS_HEADROOM_PCT) / 100n }
   reportWalletStep({ kind: "transaction", phase: "waiting" })

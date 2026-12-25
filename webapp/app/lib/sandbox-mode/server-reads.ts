@@ -4,10 +4,7 @@ import "server-only"
 import { isSnapshotPath, resolveSnapshotQuery } from "@sandbox/app/lib/sandbox-data/snapshot-resolver"
 import { SANDBOX_TRANSLATIONS, type SandboxReadContext } from "./translations"
 
-/**
- * Server renders of Sandbox pages: market data from the Sandbox snapshot. Wallet reads answer null
- * here; the browser fills them from the tab's engine after hydration.
- */
+/** Server renders of Sandbox pages: market data from the Sandbox snapshot. Wallet reads answer null here; the browser fills them from the tab's engine after hydration. */
 const context: SandboxReadContext = {
   hasEngine: false,
   read: (path, args = {}) => (isSnapshotPath(path) ? resolveSnapshotQuery(path, args as any) : Promise.resolve(null)),

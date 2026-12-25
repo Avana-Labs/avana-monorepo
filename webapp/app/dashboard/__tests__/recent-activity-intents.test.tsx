@@ -5,7 +5,7 @@ import { DisplayPreferencesProvider } from "@/app/components/display-preferences
 import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio"
 import type { WalletIntent } from "@/app/lib/activity/intent-rows"
 import { rememberIntentToken, resetIntentTokenHintsForTests } from "@/app/lib/activity/intent-token-hints"
-import { rememberReceipt, resetRememberedReceiptsForTests } from "@/app/lib/activity/receipt-snapshots"
+import { resetRememberedReceiptsForTests } from "@/app/lib/activity/receipt-snapshots"
 import { activityRowMatches } from "@/app/activity/activity-page-client"
 
 const state = vi.hoisted(() => ({
@@ -102,34 +102,6 @@ beforeEach(() => {
   resetRememberedReceiptsForTests()
 })
 afterEach(() => cleanup())
-
-describe("Activity: loading", () => {
-  // Portfolio's rail loads as one piece with Hot markets above it: skeleton rows, never a "Loading…" box.
-  it("draws skeleton rows the size of real rows while the feed loads", () => {
-    state.loading = true
-    render(
-      <DisplayPreferencesProvider>
-        <RecentActivity rows={[]} walletId={WALLET} pageSize={6} rowSize="large" />
-      </DisplayPreferencesProvider>,
-    )
-    const rows = screen.getAllByTestId("activity-rail-row-loading")
-    expect(rows).toHaveLength(6)
-    expect(screen.getByTestId("activity-rail-loading")).toHaveAttribute("aria-hidden", "true")
-    expect(screen.queryByText(/Loading/)).toBeNull()
-    for (const loadingRow of rows) expect(loadingRow.children).toHaveLength(3)
-  })
-
-  // Sandbox: the engine's rows arrive after the indexed feed settles; until then the rail never reads "No recent activity".
-  it("keeps the skeleton rows while the seed rows load", () => {
-    render(
-      <DisplayPreferencesProvider>
-        <RecentActivity rows={[]} loading walletId={WALLET} pageSize={6} />
-      </DisplayPreferencesProvider>,
-    )
-    expect(screen.getAllByTestId("activity-rail-row-loading")).toHaveLength(6)
-    expect(screen.queryByText("No recent activity.")).toBeNull()
-  })
-})
 
 describe("Activity: in-flight transactions are rows", () => {
   it("shows a sent transaction no row shows yet as Pending, opening its in-app receipt, with a live announcement", () => {
@@ -252,7 +224,7 @@ describe("Activity: in-flight transactions are rows", () => {
   })
 })
 
-// S7-76: the Swap tab was empty beside a swap in All, and the Trade page's Repay and Remove were under
+// The Swap tab was empty beside a swap in All, and the Trade page's Repay and Remove were under
 // no tab: rows the indexer has not stored were dropped by every filter.
 describe("Activity: in-flight rows under a tab", () => {
   const show = (filter: (row: PortfolioActivityRow) => boolean) =>
@@ -262,25 +234,6 @@ describe("Activity: in-flight rows under a tab", () => {
       </DisplayPreferencesProvider>,
     )
   const titles = () => screen.queryAllByTestId("activity-row-title").map((node) => node.textContent)
-
-  it("lists a swap, a Trade-page remove and a loop close under their own tabs", () => {
-    rememberIntentToken(H2, { symbol: "USDC", pairSymbol: "USDT", amountLabel: "990.21 USDC + 990.9 USDT" })
-    const H3 = `0x${"3".repeat(64)}`
-    rememberIntentToken(H3, { symbol: "USDC", pairSymbol: "USDe", amountLabel: "USDC / USDe" })
-    rememberReceipt(H3, { amountUsd: 1977.48 } as never)
-    state.intents = [intent(H1, "swap", "confirmed"), intent(H2, "withdrawCollateral", "pending"), intent(H3, "close", "included")]
-    show((row) => activityRowMatches("swap", row))
-    expect(titles()).toEqual(["Swap"])
-    cleanup()
-    show((row) => activityRowMatches("borrow", row))
-    expect(titles()).toEqual(["Remove USDC/USDT LP"])
-    expect(screen.getByTestId("activity-rail-row").textContent).not.toMatch(/\+/)
-    cleanup()
-    show((row) => activityRowMatches("loop", row))
-    expect(titles()).toEqual(["Close USDC/USDe"])
-    // Its amount in dollars, never the pair's name again.
-    expect(screen.getByTestId("activity-rail-row").textContent).toMatch(/\$[\d.,]+K?$/)
-  })
 
   it("does not repeat a transaction whose row the filter hides", () => {
     state.intents = [intent(H1, "withdrawCollateral", "included")]

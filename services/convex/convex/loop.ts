@@ -43,12 +43,11 @@ import { walletAndReserve } from "./lib/loopIngest.ts";
 import { hubAssetKey } from "./lib/pages.ts";
 import { readPoolBands } from "./lib/poolBands.ts";
 import { lpFeeAprPct } from "./lib/windows.ts";
-import { type MarketDoc, type World, lastPoolState, loadValues, loadWorldOf, pool24h, poolPricing, scopePoints, seriesNow, symbolOf } from "./model.ts";
+import { EMPTY_WORLD, type MarketDoc, type World, allDeployments, lastPoolState, loadMarkets, loadValues, loadWorldOf, pool24h, poolHoursFrom, poolPricing, scopePoints, seriesNow, symbolOf } from "./model.ts";
 
 export type { LoopCashflow, LoopExecution, LoopLedger, LoopMarketDetail, LoopMarketRow, LoopRateHistory, LoopRatePoint } from "./lib/loop.ts";
 export type { PoolBand, PoolBands } from "./lib/poolBands.ts";
 
-/** A wallet's NFT in a Loop market. */
 export interface LoopPositionRef {
   readonly chainId: number;
   readonly lpVault: string;
@@ -59,7 +58,6 @@ export interface LoopPositionRef {
   readonly held: boolean;
 }
 
-/** One line of a position's history, newest first. */
 export interface LoopHistoryItem {
   readonly at: number;
   readonly blockNumber: string;
@@ -78,7 +76,6 @@ export interface LoopPositionView {
     readonly positionKey: string;
     readonly integrationId: number;
     readonly marketId: string;
-    /** The account proxy the NFT is pledged to; borrow interest is the account's, shared by its NFTs in the market. */
     readonly account: string;
     readonly wallet: string | null;
     readonly held: boolean;
@@ -89,7 +86,6 @@ export interface LoopPositionView {
   readonly ledger: LoopLedger;
   readonly executions: readonly LoopExecution[];
   readonly history: readonly LoopHistoryItem[];
-  /** Null unless `live` was passed. */
   readonly cashflow: LoopCashflow | null;
 }
 
@@ -98,7 +94,6 @@ const DAY = 86_400;
 
 type LoopPoolDoc = Doc<"loopPools">;
 
-/** The latest registration or fee-policy row of each hooked pool, by `chainId:poolId`. */
 async function loopPools(ctx: QueryCtx, chainId?: number): Promise<Map<string, LoopPoolDoc>> {
   const rows = await ctx.db.query("loopPools").collect();
   const latest = new Map<string, LoopPoolDoc>();
@@ -112,7 +107,6 @@ async function loopPools(ctx: QueryCtx, chainId?: number): Promise<Map<string, L
   return latest;
 }
 
-/** Pool buckets of one market's pool from `from` (live and pre-listing history merged). */
 async function poolBuckets(ctx: QueryCtx, m: MarketDoc, resolution: "hour" | "day", from: number): Promise<Map<number, Values>> {
   return combineSources("pool", await scopePoints(ctx, "pool", poolSeriesKey(m), resolution, from));
 }
@@ -125,7 +119,7 @@ function donationsUsd(w: World, m: MarketDoc, buckets: ReadonlyMap<number, Value
 
 async function marketRow(ctx: QueryCtx, w: World, m: MarketDoc, pool: LoopPoolDoc, now: number): Promise<LoopMarketRow> {
   const from = Math.floor(now / HOUR) * HOUR - 24 * HOUR;
-  const [day, hourly] = await Promise.all([pool24h(ctx, w, m, now), poolBuckets(ctx, m, "hour", from)]);
+  const [day, hourly] = await Promise.all([pool24h(ctx, w, m, now), poolHoursFrom(ctx, poolSeriesKey(m), from)]);
   const borrow = m.borrow.map((b) => {
     const reserve = w.reserves.find((r) => r.chainId === m.chainId && r.spoke === m.spoke && r.reserveId === b.reserveId);
     return { reserveId: b.reserveId, asset: reserve?.asset ?? null, symbol: reserve ? symbolOf(w, m.chainId, reserve.asset) : null, borrowApyPct: rayToApyPct(b.borrowRateRay) };
@@ -156,10 +150,6 @@ async function marketRow(ctx: QueryCtx, w: World, m: MarketDoc, pool: LoopPoolDo
   };
 }
 
-/**
- * A Loop Spoke's name in a Hub asset's Spoke distribution: its listed name, else its venue's ("Uniswap v4 Loop"),
- * else "Loop · " and a market's pair.
- */
 export function loopSpokeName(listed: string | undefined, venue: string | undefined, pair: string): string {
   return listed ?? (venue ? `${venue} Loop` : `Loop · ${pair}`);
 }
@@ -198,9 +188,9 @@ async function loopMarkets(ctx: QueryCtx, w: World, chainId?: number): Promise<{
 }
 
 export async function readLoopMarkets(ctx: QueryCtx, chainId?: number): Promise<LoopMarketRow[]> {
-  const w = await loadWorldOf(ctx, chainId === undefined ? {} : { chainId });
+  const served = chainId === undefined || (await allDeployments(ctx)).some((d) => d.chainId === chainId);
+  const w = served ? await loadMarkets(ctx, { tokens: true }) : EMPTY_WORLD;
   const hits = await loopMarkets(ctx, w, chainId);
-  // Each row reads its own chain's series clock, as `market` does, so the list and the detail page quote the same window.
   const chains = [...new Set(hits.map(({ m }) => m.chainId))];
   const nowByChain = new Map(await Promise.all(chains.map(async (id) => [id, await seriesNow(ctx, id)] as const)));
   return Promise.all(hits.map(({ m, pool }) => marketRow(ctx, w, m, pool, nowByChain.get(m.chainId)!)));
@@ -245,28 +235,53 @@ export const market = query({
 const HISTORY_DAYS = 7;
 const HISTORY_STEP = 6 * HOUR;
 
-/**
- * The Hub asset's hourly buckets from two days before `from`, with its day buckets before that as a fallback for a rate
- * that has not changed in a while. A day bucket is keyed at its last second, so it never stands for a time inside it.
- */
-async function debtRateBuckets(ctx: QueryCtx, key: string, from: number): Promise<Map<number, Values>> {
-  const [hourly, daily] = await Promise.all([
-    scopePoints(ctx, "hubAsset", key, "hour", from - 2 * DAY),
-    scopePoints(ctx, "hubAsset", key, "day", from - 90 * DAY),
-  ]);
-  const merged = combineSources("hubAsset", hourly);
-  for (const [start, values] of combineSources("hubAsset", daily)) if (!merged.has(start + DAY - 1)) merged.set(start + DAY - 1, values);
-  return merged;
+/** The newest bucket in [from, below) whose sources combined carry a drawn rate. A bucket has at most two rows, one per source. */
+async function newestRate(ctx: QueryCtx, key: string, resolution: "hour" | "day", from: number, below: number): Promise<[number, Values] | null> {
+  let group: StoredPoint[] = [];
+  const rated = () => {
+    const values = group.length ? combineSources("hubAsset", group).get(group[0]!.bucketStart) : undefined;
+    return values?.drawnRateRay !== undefined ? ([group[0]!.bucketStart, values] as [number, Values]) : null;
+  };
+  const rows = () => ctx.db
+    .query("series")
+    .withIndex("by_scope", (q) => q.eq("scopeKind", "hubAsset").eq("scopeKey", key).eq("resolution", resolution).gte("bucketStart", from).lt("bucketStart", below))
+    .order("desc");
+  const head = (await rows().take(2)) as StoredPoint[];
+  group = head.filter((r) => r.bucketStart === head[0]!.bucketStart);
+  if (head.length < 2 || rated()) return rated();
+  group = [];
+  for await (const row of rows()) {
+    if (group.length && group[0]!.bucketStart !== row.bucketStart) {
+      const found = rated();
+      if (found) return found;
+      group = [];
+    }
+    group.push(row as StoredPoint);
+  }
+  return rated();
 }
 
 /**
- * Rate history of up to 12 Loop markets (band slug + debt reserve) for the Loop page's Featured cards. Markets that are
- * not listed, or whose reserve is not on the market's Spoke, are left out; a market without stored series has no points.
+ * The Hub asset buckets the rate chart reads at each of `times`: the newest before it with a drawn rate, of the hourly
+ * buckets from `from` − 2 days and the daily ones from `from` − 90 days, a day keyed at its last second so it never
+ * stands for a time inside it. Reads a few rows per time rather than every bucket of the 90 days.
  */
+async function debtRatesAt(ctx: QueryCtx, key: string, from: number, times: readonly number[]): Promise<Map<number, Values>> {
+  const out = new Map<number, Values>();
+  for (const t of times) {
+    const [hour, day] = await Promise.all([newestRate(ctx, key, "hour", from - 2 * DAY, t), newestRate(ctx, key, "day", from - 90 * DAY, t - DAY + 1)]);
+    const best = hour && (!day || hour[0] > day[0] + DAY - 1) ? hour : day ? ([day[0] + DAY - 1, day[1]] as [number, Values]) : null;
+    if (best) out.set(best[0], best[1]);
+  }
+  return new Map([...out.entries()].sort((a, b) => a[0] - b[0]));
+}
+
+const stepsFrom = (from: number, now: number, step: number) => Array.from({ length: Math.max(0, Math.ceil((now - from) / step)) }, (_, i) => from + i * step);
+
 export const rateHistory = query({
   args: { markets: v.array(v.object({ slug: v.string(), reserveId: v.string() })) },
   handler: async (ctx, { markets }): Promise<LoopRateHistory[]> => {
-    const w = await loadValues(ctx);
+    const w = await loadMarkets(ctx, { tokens: false });
     const listed = await loopMarkets(ctx, w);
     const out: LoopRateHistory[] = [];
     for (const { slug, reserveId } of markets.slice(0, 12)) {
@@ -275,22 +290,25 @@ export const rateHistory = query({
       if (!m || !reserve) continue;
       const now = await seriesNow(ctx, m.chainId);
       const from = Math.floor(now / HISTORY_STEP) * HISTORY_STEP - HISTORY_DAYS * DAY;
+      const key = hubAssetKey(reserve);
       const [pool, debt] = await Promise.all([
         poolBuckets(ctx, m, "hour", from - DAY),
-        debtRateBuckets(ctx, hubAssetKey(reserve), from),
+        debtRatesAt(ctx, key, from, stepsFrom(from, now, HISTORY_STEP)),
+        // The rows since the last step answer nothing, but a new one moves the chart on.
+        scopePoints(ctx, "hubAsset", key, "hour", Math.floor(now / HISTORY_STEP) * HISTORY_STEP),
       ]);
       const input = {
         pool,
-        debt,
         band: { tickLower: m.bandLower, tickUpper: m.bandUpper },
         pricing: poolPricing(w, m),
         collateralRiskBps: m.collateralRiskBps,
         now,
       };
-      let points = loopRateHistory({ ...input, from, step: HISTORY_STEP });
-      // Short history (a new chain or a market listed in the last day): chart what exists, hourly over the last 24 h
-      // like the Lend sparklines, each swap-fee APR over the pool hours before it.
-      if (points.length < 2) points = loopRateHistory({ ...input, from: Math.floor(now / HOUR) * HOUR - 23 * HOUR, step: HOUR, partialWindow: true });
+      let points = loopRateHistory({ ...input, debt, from, step: HISTORY_STEP });
+      if (points.length < 2) {
+        const hourly = Math.floor(now / HOUR) * HOUR - 23 * HOUR;
+        points = loopRateHistory({ ...input, debt: await debtRatesAt(ctx, key, from, stepsFrom(hourly, now, HOUR)), from: hourly, step: HOUR, partialWindow: true });
+      }
       out.push({ slug, reserveId, points });
     }
     return out;
@@ -302,8 +320,7 @@ export const positionsForWallet = query({
   handler: async (ctx, { wallet }): Promise<LoopPositionRef[]> => {
     const owner = wallet.toLowerCase();
     const named = await ctx.db.query("positionEvents").withIndex("by_wallet", (q) => q.eq("wallet", owner)).collect();
-    // Most wallets hold no position: answer without reading any market. Otherwise read only the markets the wallet's
-    // positions are in, so a market sample elsewhere does not rerun this per-wallet subscription.
+    // Most wallets hold no position: answer without reading any market. Otherwise read only the markets the wallet's positions are in, so a market sample elsewhere does not rerun this per-wallet subscription.
     if (named.length === 0) return [];
     const [pools, approved] = await Promise.all([loopPools(ctx), approvedHooks(ctx)]);
     const marketOf = async (chainId: number, integrationId: number, marketId: string) => {
@@ -374,7 +391,6 @@ async function positionEventsOf(ctx: QueryCtx, chainId: number, lpVault: string,
   return ctx.db.query("positionEvents").withIndex("by_position", (q) => q.eq("chainId", chainId).eq("lpVault", lpVault).eq("positionKey", positionKey)).collect();
 }
 
-/** The NFT's current pledge: its account and market, wallet, collected fees and whether it is still held. */
 export function positionState(events: readonly Doc<"positionEvents">[]) {
   const ordered = [...events].sort((a, b) => (a.blockNumber === b.blockNumber ? a.logIndex - b.logIndex : BigInt(a.blockNumber) < BigInt(b.blockNumber) ? -1 : 1));
   const start = ordered.map((e) => e.kind).lastIndexOf("pledged");
@@ -395,10 +411,6 @@ export function positionState(events: readonly Doc<"positionEvents">[]) {
   };
 }
 
-/**
- * The debt token of an execution (its reserve on the market's Spoke) and the USD value of what it borrowed (a loop) or
- * repaid (an unwind) at the reserve's current price; undefined when the row names no reserve or it is not stored.
- */
 function debtOf(w: World, m: MarketDoc, e: Doc<"loopExecutions">): Pick<LoopExecution, "amountUsd" | "debtSymbol" | "debtDecimals"> | undefined {
   if (e.reserveId === undefined) return undefined;
   const r = w.reserves.find((x) => x.chainId === m.chainId && x.spoke === m.spoke && x.reserveId === e.reserveId);
@@ -428,10 +440,6 @@ function executionOf(e: Doc<"loopExecutions">, debt?: Pick<LoopExecution, "amoun
   };
 }
 
-/**
- * Fills the wallet and debt reserve of stored executions that lack them, from the stored log of the same transaction
- * and log index, 200 rows per call; call again with the returned cursor until `done`.
- */
 export const backfillExecutionWallets = internalMutation({
   args: { chainId: v.number(), cursor: v.optional(v.union(v.string(), v.null())) },
   handler: async (ctx, { chainId, cursor }) => {

@@ -9,15 +9,10 @@ type GovernanceParameter = GovernanceParameters["parameters"][number]
 export const LIQUIDATION_BONUS_LABEL = "Liquidation bonus"
 const LIQUIDATION_BONUS_ALIASES = new Set(["liquidation penalty", "liquidation bonus", "max liquidation bonus"])
 
-/** The collateral factor's one display name, as every list, card and action summary says it. */
 export const MAX_LTV_LABEL = "Max LTV"
 const MAX_LTV_ALIASES = new Set(["collateral factor", "max ltv", "ltv", "cf"])
 
-/**
- * A parameter name as the page shows it: the liquidation bonus and the Max LTV under their one names, any other name as
- * reported.
- */
-/** A pool page's name for its cap. */
+/** A parameter name as the page shows it: the liquidation bonus and the Max LTV under their one names, any other name as reported. */
 function pledgeName(name: string, set: GovernanceParameterSet): string {
   return set === "collateral" && /^(deposit capacity|supply cap)$/i.test(name.trim()) ? "Pledge capacity" : name
 }
@@ -28,11 +23,7 @@ export function canonicalParameterName(name: string): string {
   return MAX_LTV_ALIASES.has(key) ? MAX_LTV_LABEL : name
 }
 
-/**
- * Canonical Protocol Parameters: the four a user acts on. The collateral risk premium (Risk Module), the
- * oracle (Oracle Configuration) and the liquidation threshold (equal to the collateral factor in Aave V4)
- * show elsewhere, so they are not repeated here.
- */
+/** The collateral risk premium (Risk Module), the oracle (Oracle Configuration) and the liquidation threshold (equal to the collateral factor in Aave V4) show elsewhere, so they are not repeated here. */
 const LEND_RISK_PARAMETERS = [
   {
     id: "collateralFactor",
@@ -42,8 +33,7 @@ const LEND_RISK_PARAMETERS = [
     fallback: "—",
   },
   {
-    // One name on every surface (Protocol Parameters, Governance Activity, Collateral bands): Aave V4's liquidation
-    // bonus. A range runs from the bonus near a health factor of 1.00 up to the max bonus governance sets.
+    // One name on every surface (Protocol Parameters, Governance Activity, Collateral bands): Aave V4's liquidation bonus.
     id: "liquidationPenalty",
     label: LIQUIDATION_BONUS_LABEL,
     aliases: ["liquidation bonus", "liquidation penalty", "max liquidation bonus"],
@@ -67,14 +57,9 @@ const LEND_RISK_PARAMETERS = [
   },
 ] as const
 
-/** The labels a pool page shows: its cap is what can be pledged. */
 export const RISK_PARAMETER_LABELS = LEND_RISK_PARAMETERS.map((spec) => (spec.label === "Deposit capacity" ? "Pledge capacity" : spec.label))
 
-/**
- * A Borrow asset page's own parameters: what borrowing the asset is bound by (its borrow cap and the Hub's reserve
- * factor), not a collateral's Max LTV, deposit capacity or liquidation bonus (the USDC borrow page listed
- * those). Its rate model has its own card.
- */
+/** A Borrow asset page's own parameters: what borrowing the asset is bound by (its borrow cap and the Hub's reserve factor), not a collateral's Max LTV, deposit capacity or liquidation bonus (the USDC borrow page listed those). */
 const ASSET_RISK_PARAMETERS = [
   LEND_RISK_PARAMETERS[3],
   {
@@ -86,7 +71,6 @@ const ASSET_RISK_PARAMETERS = [
   },
 ] as const
 
-/** Which parameters a page lists: a collateral's four, or a borrowable asset's own. */
 export type GovernanceParameterSet = "collateral" | "asset"
 
 type ParameterSpec = {
@@ -140,10 +124,6 @@ function pickParameter(
   }
 }
 
-/**
- * Always the page's protocol parameters, in order: a collateral's four, or a borrowable asset's own (`set`). Drops IRM
- * rows and fills any gaps; `extra` fills a parameter the about card lacks (the asset's reserve factor from its stats).
- */
 export function normalizeGovernanceParameters(
   about: AboutCard,
   set: GovernanceParameterSet = "collateral",
@@ -154,7 +134,6 @@ export function normalizeGovernanceParameters(
     ...extra.map((parameter) => ({ id: parameter.id, label: parameter.label, value: parameter.value })),
   ]
   const usable = incoming.filter((parameter) => !isIrmLabel(parameter.label))
-  // The about card's own row wins over an `extra` one of the same id or name.
   const byId = new Map([...usable].reverse().map((parameter) => [parameter.id, parameter]))
   const byLabel = new Map([...usable].reverse().map((parameter) => [parameter.label.trim().toLowerCase(), parameter]))
 
@@ -173,16 +152,12 @@ export function normalizeGovernanceParameters(
     .map((spec) => pickParameter(spec, byId, byLabel))
     .map((parameter) => (pledge && parameter.label === "Deposit capacity" ? { ...parameter, label: "Pledge capacity", description: "Maximum total pledged collateral allowed before the cap is reached" } : parameter))
 
-  // The rich governance changelog (services/convex `parameterChanges`):
-  // real previous → current transitions with source/executor/category. This is the
-  // authoritative changelog and drives the paginated detail table.
+  // The rich governance changelog (services/convex `parameterChanges`): real previous → current transitions with source/executor/category. This is the authoritative changelog and drives the paginated detail table.
   const fromGovernance =
     about.governanceParameters?.changelog
       .filter((entry) => !isIrmLabel(entry.parameter))
       .map((entry) => ({ ...entry, parameter: pledgeName(canonicalParameterName(entry.parameter), set) })) ?? []
 
-  // Last-resort fallback: the thin `about.history` timeline (title + description only,
-  // no real transitions). Used when no rich changelog was seeded.
   const fromHistory = about.history.map((entry, index) => ({
     id: `${entry.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${index}`,
     parameter: canonicalParameterName(entry.title),

@@ -18,14 +18,12 @@ import type { LoopTxHistoryRow } from "@/app/lib/loop-system/types"
 import { withoutIndexedSessionRows } from "@/app/lib/activity/indexed-session-rows"
 import { plainFigure } from "@/app/lib/currency/locale-digits"
 
-/** Shared row shape for detail-page transaction tables. */
 export type DetailTransactionRow = {
   id: string
   at: string
   timeLabel?: string
   kind: string
   amountLabel: string
-  /** Historical USD at transaction time — used only to bootstrap frozen token qty. */
   amountUsd?: number
   tokenAmountLabel?: string
   token0AmountLabel?: string
@@ -38,7 +36,6 @@ export type DetailTransactionRow = {
   txHashShort: string
   /** The full transaction hash, when known: a session row an indexed row covers is dropped (indexed-session-rows). */
   txHash?: string
-  /** An LP position with no amount of either token on record (the wallet's Activity): the For cell names the pair. */
   lpPair?: boolean
 }
 
@@ -67,7 +64,6 @@ export function scopedAssetKeysMatch(left: string | undefined, right: string | u
   return a.slice(a.lastIndexOf(":") + 1) === b.slice(b.lastIndexOf(":") + 1)
 }
 
-/** The age of an event at `iso`, measured from `nowMs` (the chain's clock for indexed events: `useChainNowMs`). */
 export function formatRelativeTime(iso: string, language: LanguageCode = "EN", nowMs: number = Date.now()) {
   const locale = LANGUAGE_HTML_LANG[language] ?? "en"
   const elapsedMs = Math.max(0, nowMs - new Date(iso).getTime())
@@ -109,8 +105,6 @@ export function mergeTransactionRows(
     seen.add(row.id)
     merged.push(row)
   }
-  // Newest first across every source: a session row from 10 days ago sat above one from an hour ago (#40). A row
-  // without a readable time keeps its place after the dated ones (the sort is stable).
   const time = (row: DetailTransactionRow) => {
     const ms = Date.parse(row.at)
     return Number.isFinite(ms) ? ms : Number.NEGATIVE_INFINITY
@@ -140,7 +134,6 @@ export function mapBorrowTxRow(row: TxHistoryRow): DetailTransactionRow {
   }
 }
 
-/** A Loop market's indexed activity row (from `loop:getMarketDetail`). */
 export function mapLoopTxRow(row: LoopTxHistoryRow): DetailTransactionRow {
   return {
     id: row.id,
@@ -159,7 +152,6 @@ export function mapLoopTxRow(row: LoopTxHistoryRow): DetailTransactionRow {
   }
 }
 
-/** This session's confirmed Loop actions in a market, until the indexer reports them. Amounts are USD. */
 export function mapLoopSessionRows(
   history: readonly LoopTransactionHistoryItem[],
   marketId: string,
@@ -196,7 +188,6 @@ export function mapLendSessionRows(
   return history
     .filter((item) => detailMarketKeysMatch(item.marketId, marketId))
     .map((item) => {
-      // Unsigned, like the indexed rows beside it (#40): the row's kind already says Withdraw.
       const signedUsd = priceUsd != null && priceUsd > 0 ? formatCompactUsd(item.amount * priceUsd) : undefined
       return {
         id: item.id,
@@ -214,10 +205,8 @@ export function mapLendSessionRows(
     })
 }
 
-/** An Umbrella action as the Earn page's Activity History names it. */
 export type UmbrellaRowKind = "stake" | "unstake" | "cooldown" | "claim"
 
-/** Umbrella's kinds as each source names them: the Sandbox engine's (`startCooldown`) and the app's intents' (`claimRewards`). */
 const UMBRELLA_ROW_KIND: Readonly<Record<string, UmbrellaRowKind>> = {
   stake: "stake",
   unstake: "unstake",
@@ -227,7 +216,6 @@ const UMBRELLA_ROW_KIND: Readonly<Record<string, UmbrellaRowKind>> = {
   claimRewards: "claim",
 }
 
-/** One row of the Sandbox engine's `sandbox/transactions:getActivity` (the fields read here). */
 export type UmbrellaSandboxItem = {
   id: string
   product: string
@@ -239,16 +227,11 @@ export type UmbrellaSandboxItem = {
   at: number
 }
 
-/** A transaction services/convex follows for the wallet (`intents.listForWallet`, the fields read here). */
 export type UmbrellaIntentItem = { chainId: number; txHash: string; kind: string; status: string; submittedAt: number }
 
 /** The token and amount this browser's receipt showed for a hash (intent-token-hints). */
 export type UmbrellaTokenHint = { symbol: string; amountLabel?: string }
 
-/**
- * The Sandbox engine's Umbrella reference prices (sandbox/umbrella.ts `UMBRELLA_MARKETS[m].priceUsd`): $1 for the
- * stables, the app-wide baseline for the rest (WETH 1934, which the engine keeps equal to it).
- */
 const UMBRELLA_SANDBOX_STABLES: ReadonlySet<string> = new Set(["gho", "usdc", "usdt"])
 
 function umbrellaSandboxReferencePrice(slug: string): number | undefined {
@@ -258,7 +241,6 @@ function umbrellaSandboxReferencePrice(slug: string): number | undefined {
   return Number.isFinite(baseline) && baseline > 0 ? baseline : undefined
 }
 
-/** "1,000 GHO" → 1000; null for an amount the receipt did not spell out ("—", "<0.000001 GHO"). */
 function hintTokenAmount(label: string | undefined): number | null {
   const match = (label ? plainFigure(label.trim()) : undefined)?.match(/^([\d,]+(?:\.\d+)?)\s+\S+$/)
   if (!match) return null
@@ -266,13 +248,6 @@ function hintTokenAmount(label: string | undefined): number | null {
   return Number.isFinite(amount) ? amount : null
 }
 
-/**
- * The wallet's Umbrella actions on this asset (stake, cooldown, unstake, claim) as Activity History rows, newest first,
- * beside its Supply and Withdraw. The indexer does not export Umbrella's events, so they come from:
- * - Sandbox: the engine's own activity (`product: "umbrella"`, USD at the engine's price, its market slug the asset);
- * - chain: the intents services/convex keeps for Umbrella actions, named by the token their receipt showed in this
- *   browser (an intent has no token of its own, so one this browser did not send cannot be tied to an asset).
- */
 export function mapUmbrellaActivityRows({
   sandboxItems = [],
   intents = [],
@@ -294,7 +269,6 @@ export function mapUmbrellaActivityRows({
   language?: LanguageCode
   nowMs?: number
 }): DetailTransactionRow[] {
-  // Aged on the wall clock, the clock both sources write ("11d ago", as the indexed rows beside them read).
   const age = (at: number) => formatRelativeTime(new Date(at).toISOString(), language, nowMs)
   const symbol = assetSymbol.trim().toLowerCase()
   const livePrice = priceUsd != null && Number.isFinite(priceUsd) && priceUsd > 0 ? priceUsd : undefined
@@ -314,8 +288,6 @@ export function mapUmbrellaActivityRows({
     const slug = item.marketSlug ?? ""
     if (!scopedAssetKeysMatch(slug, marketId) && slug.toLowerCase() !== symbol) continue
     const ledgerUsd = Math.abs(item.amountUsd)
-    // The engine keeps Umbrella amounts in USD at each market's fixed reference price (its tokens are USD / that), as
-    // the Umbrella page reads them; the dollars are the tokens at the page's live price, as the Supply rows beside them.
     const referencePrice = umbrellaSandboxReferencePrice(slug || symbol)
     const tokens = referencePrice ? ledgerUsd / referencePrice : null
     const usd = tokens != null && livePrice ? tokens * livePrice : ledgerUsd
@@ -361,11 +333,7 @@ export function mapUmbrellaActivityRows({
   return rows.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
 }
 
-/**
- * Borrow splits across two pages: `scope: "pool"` shows the COLLATERAL side (pledge, remove,
- * claim fees, liquidation) and `scope: "asset"` the DEBT side (borrow, repay). Omit `scope`
- * for no side filter.
- */
+/** Borrow splits across two pages: `scope: "pool"` shows the COLLATERAL side (pledge, remove, claim fees, liquidation) and `scope: "asset"` the DEBT side (borrow, repay). */
 export function mapBorrowSessionRows(
   history: TransactionHistoryItem[],
   marketSlug?: string,
@@ -390,7 +358,6 @@ export function mapBorrowSessionRows(
   return history
     .filter(
       (item) =>
-        // A kind the table has no name for (a row a newer build recorded) is left out rather than drawn unnamed.
         item.kind in actionToKind &&
         allowsSide(item.kind) &&
         (!marketSlug ||

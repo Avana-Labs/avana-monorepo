@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Hub assets by scope key: one row per (chain, Hub, asset), so the same token on two Hubs is two rows, read by the
-// Lend page and by the Hub block of every Borrow asset page. `allocation` returns the asset's Spoke slices with the
-// reconciliation of their sums to the Hub totals at the same block.
 
 import { v } from "convex/values";
 import { reconcileHubAsset } from "@avana/services-common/views";
@@ -31,7 +28,6 @@ export const allocation = query({
   handler: (ctx, k) => allocationFor(ctx, k),
 });
 
-/** The same split for a Lend page by its slug (the page knows its slug, not its Hub and asset id). */
 export const allocationBySlug = query({
   args: { slug: v.string() },
   handler: async (ctx, { slug }) => {
@@ -47,8 +43,6 @@ async function allocationFor(ctx: QueryCtx, k: { chainId: number; hub: string; a
     const slices = await ctx.db.query("hubAssetSpokes").withIndex("by_asset", (q) => q.eq("chainId", k.chainId).eq("hub", hub).eq("assetId", k.assetId)).collect();
     const [a] = asRows.hubAssets([asset]);
     const typed = asRows.slices(slices);
-    // The indexer may write a slice at a newer block than its asset: the split is still shown, and only the
-    // reconciliation, which needs one block, is left out (it threw, so the query failed and no page could use it).
     let reconciliation = null;
     try {
       const r = reconcileHubAsset(a!, typed);
@@ -65,7 +59,6 @@ async function allocationFor(ctx: QueryCtx, k: { chainId: number; hub: string; a
     } catch {
       reconciliation = null;
     }
-    // Each Spoke's own Borrow page for this asset and its listed name, for the Lend page's Spoke distribution table.
     const reserves = await ctx.db.query("spokeReserves").withIndex("by_asset", (q) => q.eq("chainId", k.chainId).eq("hub", hub).eq("assetId", k.assetId)).collect();
     const allocation = spokeAllocation(a!, typed);
     const isLoop = await loopMarketTest(ctx, k.chainId);
@@ -87,7 +80,6 @@ async function allocationFor(ctx: QueryCtx, k: { chainId: number; hub: string; a
           .withIndex("by_key", (q) => q.eq("scope", "spoke").eq("chainId", k.chainId).eq("key", row.spoke))
           .first();
         const listed = content?.name?.trim() || undefined;
-        // Loop markets borrow through their own Spoke: the Spoke is named for them, with the pairs whose debt is this asset.
         const loops =
           row.kind === "cdp" && reserve
             ? (await ctx.db.query("markets").withIndex("by_spoke", (q) => q.eq("chainId", k.chainId).eq("spoke", row.spoke)).collect()).filter(

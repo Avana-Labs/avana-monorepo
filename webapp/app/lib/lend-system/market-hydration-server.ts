@@ -8,15 +8,9 @@ import { shareMarketRead } from "@/app/lib/detail-page/shared-market-read"
 import { readScopeKey } from "@/app/lib/convex/server-client"
 import { canonicalPriceUsd } from "@/app/lib/prices/canonical"
 
-/**
- * Server-side Convex fetchers for the lend detail page. Every fetcher degrades to `null`/`[]`
- * when Convex is unconfigured or unreachable, so the page renders off the catalog fallback.
- */
-
 export type { ConvexSeriesPoint } from "@/app/lib/borrow-system/market-hydration-server"
 export { fetchTokenPrices } from "@/app/lib/borrow-system/market-hydration-server"
 
-/** Latest-day reference snapshot for a single lend market. */
 type LendMarketSnapshot = {
   slug: string
   suppliedUsd: number
@@ -77,29 +71,24 @@ export async function readLendMarketSnapshots(client: PublicReadClient): Promise
       scope: row.scope,
       name: row.name,
       symbol: row.symbol,
-      // Without these the list groups every row under "Other Assets" and drops the Hub and chain.
       ...(row.category ? { category: row.category } : {}),
       ...(row.hubId ? { hubId: row.hubId } : {}),
       ...(row.hubLabel ? { hubLabel: row.hubLabel } : {}),
       ...(row.chainId !== undefined ? { chainId: row.chainId } : {}),
       reserveFactorPct: row.reserveFactorPct,
       rewardsApyPct: row.rewardsApyPct,
-      // Then the server price seed (layout's loadServerTokenPrices): Sandbox stocks (GOOGL, AAPL…) are priced there but
-      // not in the oracle snapshot, and without a price their token amounts read NaN.
+      // Then the server price seed (layout's loadServerTokenPrices): Sandbox stocks (GOOGL, AAPL…) are priced there but not in the oracle snapshot, and without a price their token amounts read NaN.
       assetPriceUsd: row.assetPriceUsd ?? price?.priceUsd ?? canonicalPriceUsd(row.symbol),
       priceUpdatedAt: row.priceUpdatedAt ?? price?.updatedAt,
-      // A row without its own price states USD totals only (the Sandbox): its tokens are worked out from them.
       ...(row.assetPriceUsd === undefined ? { usdTotals: true } : {}),
       suppliedUsd: row.suppliedUsd,
       borrowedUsd: row.borrowedUsd,
       availableUsd: row.availableUsd,
       utilizationPct: row.utilizationPct,
       supplyApyPct: row.supplyApyPct,
-      // The part of it borrowers' collateral risk premiums pay: the row's green "+X%" (only where the row states it).
       ...(typeof (row as { riskPremiumApyPct?: unknown }).riskPremiumApyPct === "number"
         ? { riskPremiumApyPct: (row as { riskPremiumApyPct: number }).riskPremiumApyPct }
         : {}),
-      // The rate a test network's supply APY is computed from: without it the list read 2.97% and the page 3.23%.
       borrowAprPct: row.borrowAprPct,
     }
   })
@@ -127,7 +116,6 @@ export async function readLendSparklines(
   return Object.fromEntries(rows.map(({ slug, points, timestamps }) => [slug, { points, timestamps }]))
 }
 
-/** Latest-day reference snapshot for one lend market (slug-scoped). */
 export async function fetchLendMarketSnapshot(slug: string): Promise<LendMarketSnapshot | null> {
   const client = convexClient()
   if (!client) return null
@@ -149,7 +137,6 @@ export async function fetchLendMarketSnapshot(slug: string): Promise<LendMarketS
   }
 }
 
-/** Supply/borrow/utilization series for lend hero secondary tabs. */
 export async function fetchLendSupplyBorrow(slug: string) {
   const client = convexClient()
   if (!client) return null
@@ -161,7 +148,6 @@ export async function fetchLendSupplyBorrow(slug: string) {
   }
 }
 
-/** Recent market transactions (app transactions first, then chain events). */
 export async function fetchLendRecentTransactions(slug: string) {
   const client = convexClient()
   if (!client) return null
@@ -174,7 +160,6 @@ export async function fetchLendRecentTransactions(slug: string) {
   }
 }
 
-/** Latest risk assessment (Risk Premium card) from product-siloed `lendRiskAssessments`. */
 export async function fetchLendRisk(slug: string) {
   const client = convexClient()
   if (!client) return null
@@ -186,7 +171,6 @@ export async function fetchLendRisk(slug: string) {
   }
 }
 
-/** Editorial content (About description/stats/history + FAQs) for a lend market. */
 export async function fetchLendContent(slug: string) {
   const client = convexClient()
   if (!client) return null
@@ -211,7 +195,6 @@ export async function fetchLendContractAddresses(marketSlug: string) {
   }
 }
 
-/** Lend product — Risk Parameters for About / Risk Parameters grid. */
 export async function fetchLendRiskParameters(slug: string) {
   const client = convexClient()
   if (!client) return null
@@ -223,7 +206,6 @@ export async function fetchLendRiskParameters(slug: string) {
   }
 }
 
-/** Lend product — Interest Rate Model curve params + live util/APR. */
 export async function fetchLendInterestRateModel(slug: string) {
   const client = convexClient()
   if (!client) return null
@@ -235,7 +217,6 @@ export async function fetchLendInterestRateModel(slug: string) {
   }
 }
 
-/** Lend product — siloed market identity. */
 export async function fetchLendMarket(slug: string) {
   const client = convexClient()
   if (!client) return null

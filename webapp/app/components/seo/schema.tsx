@@ -2,21 +2,13 @@ import { SITE_URL } from "@/app/lib/site-url"
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
 
-/**
- * Escape the characters that could break out of the `<script>` element when a
- * JSON-LD payload is injected via `dangerouslySetInnerHTML`. `<`, `>` and `&`
- * are rewritten to their `\uXXXX` escapes — still valid JSON, but inert as HTML,
- * so a string value like `</script>` cannot close the tag or inject markup.
- */
+/** Escape the characters that could break out of the `<script>` element when a JSON-LD payload is injected via `dangerouslySetInnerHTML`. */
 function escapeJsonLd(json: string): string {
   return json.replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026")
 }
 
 export function SchemaMarkup({ data }: { data: JsonValue | JsonValue[] }) {
-  // Synchronous on purpose: JSON-LD is a non-executable data block, so CSP script-src does not
-  // gate it and no per-request nonce is needed. Staying sync (no `await headers()`) renders the
-  // tag into the initial HTML shell that static/AI crawlers read, instead of only the streamed
-  // RSC flight payload.
+  // Synchronous on purpose: JSON-LD is a non-executable data block, so CSP script-src does not gate it and no per-request nonce is needed.
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: escapeJsonLd(JSON.stringify(data)) }} />
 }
 

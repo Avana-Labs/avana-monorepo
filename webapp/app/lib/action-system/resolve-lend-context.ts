@@ -8,16 +8,11 @@ type LendContextSession = {
   state: LendSystemState
 }
 
-/**
- * The live oracle price (hydrated on the server, so it is right on first paint) before the
- * market's own price, which starts at the catalog figure until market data merges: the picker
- * flashed "$12,500" (the catalog value) before "$17,360" for the same ETH.
- */
+/** The live oracle price (hydrated on the server, so it is right on first paint) before the market's own price, which starts at the catalog figure until market data merges: the picker flashed "$12,500" (the catalog value) before "$17,360" for the same ETH. */
 function livePriceUsd(market: LendSystemState["markets"][string]) {
   return canonicalPriceUsd(market.asset.symbol) ?? market.assetPriceUsd
 }
 
-/** What the wallet holds, as pro.aave.com's Deposit list: the balance, then its value. Largest first. */
 export function lendDepositSelectItems(session: LendContextSession, walletId: string) {
   return Object.values(session.state.markets)
     .map((market) => {

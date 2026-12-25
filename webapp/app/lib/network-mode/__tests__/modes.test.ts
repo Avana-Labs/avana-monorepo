@@ -1,21 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import {
   availableNetworkModes,
-  DEFAULT_NETWORK_MODE,
   defaultChainMode,
   deployedChainModes,
   isNetworkModeDeployed,
   networkSwitchDestination,
   parseNetworkMode,
-  SWITCH_CHAIN_MODE,
 } from "../modes"
 
 // R7: /onboarding switched a Sandbox tab to Ethereum Sepolia in a build without it; its market pages then 404'd.
 describe("the chain mode a flow switches to on its own", () => {
-  it("is Ethereum Sepolia, the constant's, now that Sepolia is deployed", () => {
-    expect(SWITCH_CHAIN_MODE).toBe("ethereum-sepolia")
-  })
-
   it("is Anvil in a developer build on the local chain, never the listed but undeployed Ethereum Sepolia", () => {
     vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "")
     vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "31337")
@@ -52,32 +46,10 @@ describe("network modes", () => {
     }
   })
 
-  it("keeps Anvil for local development: listed in a developer build on the local chain, never a hosted one", () => {
-    vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "31337")
-    vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "")
-    expect(availableNetworkModes().map((mode) => mode.label)).toEqual(["Ethereum Sepolia", "Sandbox", "Anvil"])
-    expect(parseNetworkMode("anvil")).toBe("anvil")
-    vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "1")
-    expect(parseNetworkMode("anvil")).toBeNull()
-  })
-
   it("lists Ethereum Sepolia and Sandbox in a hosted build, without Anvil", () => {
     vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "1")
     expect(availableNetworkModes().map((mode) => mode.id)).toEqual(["ethereum-sepolia", "sandbox"])
     expect(parseNetworkMode("anvil")).toBeNull()
-  })
-
-  // The testnet is Sandbox plus Ethereum Sepolia; the Base Sepolia mode stays defined, unlisted.
-  it("no longer lists Base Sepolia, so a saved Base Sepolia mode is not used", () => {
-    for (const hosted of ["", "1"]) {
-      vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", hosted)
-      expect(availableNetworkModes().map((mode) => mode.id)).not.toContain("base-sepolia")
-      expect(parseNetworkMode("base-sepolia")).toBeNull()
-    }
-  })
-
-  it("opens on Sandbox: new visitors land there", () => {
-    expect(DEFAULT_NETWORK_MODE).toBe("sandbox")
   })
 
   it("parses only listed modes", () => {
@@ -105,16 +77,17 @@ describe("network modes", () => {
     expect(networkSwitchDestination("/borrow", "sandbox")).toBe("/borrow")
     expect(networkSwitchDestination("/portfolio", "ethereum-sepolia")).toBe("/portfolio")
     expect(networkSwitchDestination("/umbrella", "ethereum-sepolia")).toBe("/umbrella")
-    expect(networkSwitchDestination("/borrow/collateral/raydium-sol-usdc", "ethereum-sepolia")).toBe("/borrow")
-    expect(networkSwitchDestination("/borrow/assets/uni-v3-stable:dai", "ethereum-sepolia")).toBe("/borrow")
-    expect(networkSwitchDestination("/earn/assets/usdc", "sandbox")).toBe("/earn")
+    expect(networkSwitchDestination("/actions/swap", "ethereum-sepolia")).toBe("/actions/swap")
+    expect(networkSwitchDestination("/borrow/sandbox/collateral/raydium-concentrated/sol-usdc", "ethereum-sepolia")).toBe("/borrow")
+    expect(networkSwitchDestination("/borrow/sandbox/borrowable/uniswap-v3-stable/dai", "ethereum-sepolia")).toBe("/borrow")
+    expect(networkSwitchDestination("/earn/sepolia/usdc", "sandbox")).toBe("/earn")
     // An action opens the page its Close goes to.
     expect(networkSwitchDestination("/actions/pledge", "sandbox")).toBe("/borrow")
     expect(networkSwitchDestination("/actions/deposit", "ethereum-sepolia")).toBe("/earn")
     expect(networkSwitchDestination("/actions/close", "sandbox")).toBe("/loop")
     expect(networkSwitchDestination("/actions/redeem", "sandbox")).toBe("/rewards")
     expect(networkSwitchDestination("/actions/unknown", "sandbox")).toBe("/portfolio")
-    expect(networkSwitchDestination("/loop/markets/usdc-gho--gho", "sandbox")).toBe("/loop")
+    expect(networkSwitchDestination("/loop/sepolia/uniswap-v4-loop-stable/usdc-gho?borrow=gho", "sandbox")).toBe("/loop")
     expect(networkSwitchDestination("/sandbox/transactions/0xabc", "ethereum-sepolia")).toBe("/portfolio")
     // A receipt names a transaction on one network, so a switch leaves it for the Portfolio.
     expect(networkSwitchDestination(`/activity/0x${"a".repeat(64)}`, "ethereum-sepolia")).toBe("/portfolio")

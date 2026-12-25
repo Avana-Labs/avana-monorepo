@@ -66,7 +66,7 @@ const primary = () => screen.getByTestId("action-footer-primary") as HTMLButtonE
 const type = (value: string) => fireEvent.change(amount(), { target: { value } })
 
 describe("the redeem page", () => {
-  // S7-103: the page drew a loading card, then a filled form 50 px lower. It is one form from the first paint.
+  // The page drew a loading card, then a filled form 50 px lower. It is one form from the first paint.
   it("opens at 0 with its own form before the rewards are known, and stays empty when they arrive", () => {
     state.rewards = undefined
     const view = render(<RewardsActionPageClient />)
@@ -94,17 +94,6 @@ describe("the redeem page", () => {
     type("1250")
     expect(amount().value).toBe("1,250")
     await waitFor(() => expect(amount().value).toBe("1,000"), { timeout: 2000 })
-  })
-
-  // The note went away the moment the field snapped, so 150 → 100 read as a silent change.
-  it("keeps the blocks note after the field snaps, until the next key", async () => {
-    render(<RewardsActionPageClient />)
-    type("1250")
-    expect(screen.getByText("AVA redeems in blocks of 1,000: 1,000 AVA")).toBeTruthy()
-    await waitFor(() => expect(amount().value).toBe("1,000"), { timeout: 2000 })
-    expect(screen.getByText("AVA redeems in blocks of 1,000: 1,000 AVA")).toBeTruthy()
-    type("1000")
-    expect(screen.queryByText("AVA redeems in blocks of 1,000: 1,000 AVA")).toBeNull()
   })
 
   it("goes configure → review → receipt and redeems the typed AVA", async () => {

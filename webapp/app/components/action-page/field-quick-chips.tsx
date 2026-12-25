@@ -6,17 +6,12 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { parseLocaleNumber } from "@/app/lib/currency/locale-digits"
 import { cn } from "@/lib/utils"
 
-// Hidden chips leave the row to the label: a long one ("Sicherheiten hinzufügen") wrapped beside empty space.
 const HIDDEN_TAKES_NO_ROOM_CLASS =
   "absolute end-0 group-hover/field:static group-focus-within/field:static [@media(hover:none)]:static"
 
-/** The label beside the chips: one line, cut only while the chips show. Touch screens always show them, so it wraps. */
 export const FIELD_LABEL_BESIDE_ASIDE_CLASS = "min-w-0 [@media(hover:hover)]:truncate"
 
-/**
- * Uniswap's hover helpers on a Sell/Buy box: they sit in the label row and show while the box is hovered or focused
- * (always on touch screens, which have no hover). The field must carry the `group/field` class (SwapStyleField does).
- */
+/** The field must carry the `group/field` class (SwapStyleField does). */
 export function FieldHoverAside({ children }: { children: ReactNode }) {
   return (
     <div
@@ -50,7 +45,6 @@ export function PercentChips({ onPercent, onMax }: { onPercent: (fraction: numbe
   )
 }
 
-/** Four token icons that pick the token in one click (Uniswap's Buy box). */
 export function QuickPickIcons({
   items,
   onPick,
@@ -78,7 +72,6 @@ export function QuickPickIcons({
   )
 }
 
-/** A balance label in the viewer's digits → its number: "1,234.5 USDC" in English and "1.234,5 USDC" in German → 1234.5; NaN when it is not a number. */
 export function parseBalanceNumber(value: string | null | undefined): number {
   return parseLocaleNumber(value)
 }

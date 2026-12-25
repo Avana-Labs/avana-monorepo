@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// What the market risk score (lib/riskScore.ts) reads for a collateral market. The hourly job scores every market in
-// one transaction, so a reader keeps what markets share (the chain's manifest, a pool's hourly buckets) and reads it
-// once. A page whose stored score is from an older model scores its one market with the same reader.
 
 import type { Doc } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
@@ -25,13 +22,11 @@ interface ChainFacts {
   readonly heartbeats: ReadonlyMap<string, number>;
 }
 
-/** The shortest heartbeat of the price feeds behind an LP price, seconds; null when the manifest lists none of them. */
 function heartbeatOf(round: Doc<"oracleRounds"> | null, heartbeats: ReadonlyMap<string, number>): number | null {
   const known = (round?.legs ?? []).map((leg) => heartbeats.get(leg.source.toLowerCase())).filter((s): s is number => s !== undefined);
   return known.length > 0 ? Math.min(...known) : null;
 }
 
-/** Scores markets of `w` as of `now` (ms). */
 export function marketScorer(ctx: QueryCtx, w: World, now: number): (m: MarketDoc) => Promise<RiskScore> {
   const chains = new Map<number, Promise<ChainFacts>>();
   const pools = new Map<string, Promise<Doc<"series">[]>>();
@@ -63,7 +58,6 @@ export function marketScorer(ctx: QueryCtx, w: World, now: number): (m: MarketDo
     pools.set(key, read);
     return read;
   };
-  /** The pool's liquidity, as the page's Key Statistics value it (lib/poolKeyStats.ts), from its newest buckets. */
   const depthUsd = async (m: MarketDoc, kind: string | undefined, buckets: Doc<"series">[]): Promise<number | null> => {
     const pricing = poolPricing(w, m);
     if (kind === "uniswap-v2") return poolTvlUsd(lastPoolState(combineSources("pool", buckets as StoredPoint[])), pricing, true);
@@ -80,7 +74,6 @@ export function marketScorer(ctx: QueryCtx, w: World, now: number): (m: MarketDo
       chainFacts(m.chainId),
       poolBuckets(m),
       ctx.db.query("oracleRounds").withIndex("by_key", (q) => q.eq("chainId", m.chainId).eq("address", m.lpOracle)).unique(),
-      // The market's stored sums, not every position (lib/riskTotals.ts).
       marketRisk(ctx, m),
       ctx.db
         .query("dailyRollups")
@@ -99,7 +92,6 @@ export function marketScorer(ctx: QueryCtx, w: World, now: number): (m: MarketDo
       heartbeatSec: heartbeatOf(round, heartbeats),
       priceAvailable: m.priceAvailable,
       collateralRiskBps: m.collateralRiskBps,
-      // A frozen or paused reserve is what the old Hub pause was.
       pauseState: m.paused ? 2 : m.frozen ? 1 : 0,
       atRiskDebtShare: risk.atRiskDebtShare,
       badDebtUsd7d: rollups.reduce((acc, r) => acc + (r.values.badDebtUsd ?? 0), 0),

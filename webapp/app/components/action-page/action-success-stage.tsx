@@ -36,7 +36,6 @@ export function ActionSuccessStage({
   onPrimary?: () => void
   onSecondary?: () => void
   secondaryLabel?: string
-  /** The action whose Network cost Configure and Review stated; the receipt repeats it. None: no row. */
   networkCost?: NetworkCostAction
 }) {
   const receipt = success.receiptContext
@@ -69,27 +68,21 @@ export function ActionSuccessStage({
     }).catch(() => {})
     return () => { cancelled = true }
   }, [chainId, hash])
-  // A simulated receipt's time is when it showed; its block follows from that time, so later receipts sit in later blocks.
   const [simulatedAt] = useState(() => Date.now())
   // Every Sandbox receipt is simulated, a swap's too, though its hash looks mined (it had no Block or date rows).
   const sandbox = useNetworkMode() === "sandbox"
   const simulated =
     hash && (sandbox || isSimulatedHash(hash)) ? { block: syntheticBlockFromTime(simulatedAt), dateMs: simulatedAt } : null
   const mined = confirmed?.hash === hash && confirmed.chainId === chainId ? confirmed : null
-  // What the network charged, once the receipt is read; the estimate until then (S7-25).
+  // What the network charged, once the receipt is read; the estimate until then.
   const ethUsd = useCanonicalPriceFor()("ETH")
   const costLabel = !simulated && mined && mined.paidEth > 0 && ethUsd ? networkCostText(mined.paidEth, ethUsd) : networkCostLabel
   const metadata = simulated ?? mined
 
-  // The amount's token symbol drives the icon; an amount in dollars (a Loop's position value) has none. An LP pair
-  // ("… WETH / USDC") shows both tokens.
-  // A pledge's amount is in dollars: its pool ("WETH / USDC") is the market, so the receipt and the Activity row name
-  // the pair instead of a grey icon and the hash (B1w).
+  // A pledge's amount is in dollars: its pool ("WETH / USDC") is the market, so the receipt and the Activity row name the pair instead of a grey icon and the hash (B1w).
   const PAIR = /([A-Za-z][A-Za-z0-9.-]*)\s\/\s([A-Za-z][A-Za-z0-9.-]*)$/
   const lastWord = receipt?.amountLabel.split(" ").slice(-1)[0] ?? ""
-  // A token amount ("300 GHO" borrowed or repaid) shows that token, not its market's LP pair (#20).
   const tokenAmount = /^[A-Za-z][A-Za-z0-9.-]*$/.test(lastWord)
-  // A removed LP's two payouts ("250.03 USDC + 249.94 USDT") show both tokens too.
   const TWO_TOKENS = /([A-Za-z][A-Za-z0-9.-]*)\s\+\s\S+\s([A-Za-z][A-Za-z0-9.-]*)$/
   const pairMatch =
     receipt?.iconPair?.trim().match(PAIR) ??
@@ -98,12 +91,10 @@ export function ActionSuccessStage({
     (tokenAmount ? null : receipt?.marketValue?.trim().match(PAIR))
   const symbol = pairMatch ? pairMatch[1]! : /^[A-Za-z][A-Za-z0-9.-]*$/.test(lastWord) ? lastWord : ""
 
-  // A mined hash links to its chain's block explorer (Etherscan on Ethereum Sepolia); a simulated Sandbox hash has no
-  // page there and renders as plain text.
-  // Sandbox never links out, even for a swap whose simulated hash looks mined.
+  // A mined hash links to its chain's block explorer (Etherscan on Ethereum Sepolia); a simulated Sandbox hash has no page there and renders as plain text.
   const explorerBase = !sandbox && hash && REAL_TX_HASH.test(hash) ? chainExplorerBase(chainId ?? null, undefined) : null
   const explorerHref = explorerBase && hash ? explorerTxUrl(explorerBase, hash) : null
-  // The hash opens the app's own transaction page (#30); the explorer stays one click away on its button.
+  // The hash opens the app's own transaction page; the explorer stays one click away on its button.
   const hashHref = hash ? `/activity/${encodeURIComponent(hash)}` : null
   const explorerLabel = explorerBase ? explorerButtonLabel(explorerBase) : null
 
@@ -127,7 +118,6 @@ export function ActionSuccessStage({
     rateValue: receipt?.rateValue ?? null,
     ratePremium: receipt?.ratePremium ?? null,
     marketValue: receipt?.marketValue ?? null,
-    // The front-end fee the action's mapper computed (Q-409), the same figure as the review row.
     platformFeeUsd: hash ? (receipt?.platformFeeUsd ?? null) : null,
     platformFeeTokens: receipt?.platformFeeTokens ?? null,
     walletSends: receipt?.walletSends ?? null,
@@ -140,9 +130,7 @@ export function ActionSuccessStage({
     hashExternal: false,
     explorerHref,
     explorerLabel,
-    // Configure and Review already showed the before -> after comparison; the receipt keeps only plain result rows.
-    // Every action ends on Swap's one small receipt (amount, rate, hash): no barcode or rows card. Only an action that
-    // asks for the long form (compactReceipt: false) gets it; the transaction page keeps the full record.
+    // Configure and Review already showed the before -> after comparison; the receipt keeps only plain result rows. Every action ends on Swap's one small receipt (amount, rate, hash): no barcode or rows card.
     compact: success.compactReceipt ?? true,
     receiptRows: success.receiptRows,
     metrics:
@@ -162,7 +150,6 @@ export function ActionSuccessStage({
       ref={successGlowRef}
       data-testid="action-success-stage"
       {...{ [FIT_ROOT_ATTRIBUTE]: "" }}
-      // What ran, for the Ask AI card's own "Done" line and what the chat is told (its amount can be changed before it runs).
       data-receipt={receipt?.amountLabel ? `${t(receipt.verb)} ${receipt.amountLabel}` : undefined}
       data-receipt-fee={data.platformFeeUsd ? (data.platformFeeUsd < 0.01 ? "<$0.01" : `$${data.platformFeeUsd.toFixed(2)}`) : undefined}
       className="space-y-4"

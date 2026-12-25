@@ -1,23 +1,14 @@
-/**
- * Dev "open gate" — injects TEST_MODE_WALLET_ADDRESS and skips onboarding/auth so you can
- * iterate without connecting a wallet (live Convex; Playwright uses its own mock + session).
- *
- * Enable locally with `NEXT_PUBLIC_DEV_OPEN_GATE=1` in `.env.local`; `0` exercises the real
- * auth flow. It can NEVER activate in a deploy: `isProductionBuild()` hard-returns false
- * under NODE_ENV="production" regardless of any env flag.
- */
+/** Dev "open gate" — injects TEST_MODE_WALLET_ADDRESS and skips onboarding/auth so you can iterate without connecting a wallet (live Convex; Playwright uses its own mock + session). */
 
 /** Hard floor: the open gate is impossible in every deploy build. */
 function isProductionBuild(): boolean {
   return process.env.NODE_ENV === "production"
 }
 
-/** Explicit local opt-in for day-to-day coding. Set in `.env.local` (gitignored). */
 function isDevOpenGateEnabled(): boolean {
   return process.env.NEXT_PUBLIC_DEV_OPEN_GATE === "1"
 }
 
-/** e2e opt-in — Playwright sets this on its dev server (see playwright.config.ts). */
 export function isPlaywrightTestMode(): boolean {
   return process.env.NEXT_PUBLIC_PLAYWRIGHT_TEST_MODE === "1"
 }

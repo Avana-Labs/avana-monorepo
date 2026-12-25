@@ -12,13 +12,6 @@ import { SectionCard } from "@/app/borrow/_detail/ui"
 import { linePath, scaleX, scaleY, valueOnLine, type PlotBox } from "@/app/portfolio-2/chart/combo-chart-model"
 import type { ChartPoint } from "@/app/components/charts/types"
 
-/**
- * Ask AI's price chart (the backend's `price_chart` widget, CoinGecko prices): the detail pages' chart look (dotted
- * field, dashed grid, axis labels at 12px, a dashed crosshair with a dot on each line and the readout in the header),
- * one line per asset in its own colour. One asset reads in dollars; two or three are compared by their % change over
- * the range, as their prices sit far apart. Under it: the TradingView link and the data source.
- */
-
 export type AskAIPriceChartRange = "1D" | "7D" | "30D" | "90D" | "1Y"
 
 export type AskAIPriceChartSeries = {
@@ -27,7 +20,6 @@ export type AskAIPriceChartSeries = {
   coingeckoId: string
   tradingViewSymbol: string | null
   points: { t: number; v: number }[]
-  /** Who served the points; charts saved before 22 Dec 2026 carry none (CoinGecko). */
   source?: string
 }
 
@@ -42,10 +34,8 @@ export type AskAIPriceChartData = {
 const MAX_SERIES = 3
 const MAX_POINTS = 1_000
 const HEIGHT = 220
-/** Right gutter for the value labels, bottom for the dates. */
 const GUTTER = { right: 64, bottom: 26, top: 14 }
 
-/** Brand colours of the assets Ask AI charts most; any other takes the next free colour of the app's chart lines. */
 const ASSET_COLORS: Record<string, string> = {
   ETH: "#627EEA",
   WETH: "#627EEA",
@@ -68,7 +58,6 @@ const ASSET_COLORS: Record<string, string> = {
 }
 const FALLBACK_COLORS = [HERO_CHART_TONES.positive.stroke, "#8B5CF6", "#E8870E"]
 
-/** A colour per series: the asset's own, unless an earlier series already drew in it. */
 export function seriesColors(symbols: readonly string[]): string[] {
   const used = new Set<string>()
   return symbols.map((symbol) => {
@@ -79,13 +68,11 @@ export function seriesColors(symbols: readonly string[]): string[] {
   })
 }
 
-/** TradingView's chart for a symbol ("BINANCE:ETHUSDT"); null for anything that is not a plain exchange symbol. */
 export function tradingViewHref(symbol: string | null | undefined): string | null {
   if (!symbol || !/^[A-Za-z0-9_.!:-]{1,40}$/.test(symbol)) return null
   return `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(symbol)}`
 }
 
-/** The series worth drawing: two or more finite points each, in time order, at most three series. */
 export function cleanPriceSeries(series: readonly AskAIPriceChartSeries[] | undefined): AskAIPriceChartSeries[] {
   return (series ?? [])
     .map((entry) => ({
@@ -99,12 +86,10 @@ export function cleanPriceSeries(series: readonly AskAIPriceChartSeries[] | unde
     .slice(0, MAX_SERIES)
 }
 
-/** The footer's source names, once each: CoinGecko, DefiLlama, or Avana's own daily closes. */
 export function chartSources(series: readonly AskAIPriceChartSeries[]): string {
   return [...new Set(series.map((entry) => entry.source || "CoinGecko"))].join(", ")
 }
 
-/** The change over the range, in %, first point to last. */
 export function rangeChangePct(points: readonly { v: number }[]): number | null {
   const first = points[0]?.v
   const last = points.at(-1)?.v
@@ -138,13 +123,11 @@ function axisPct(value: number): string {
 
 export function AskAIPriceChart({ widget }: { widget: AskAIPriceChartData }) {
   const { t } = useTranslation()
-  // Re-render the dollar figures when the viewer's currency changes.
   useCurrency()
   const gradientId = useId().replace(/:/g, "")
   const series = useMemo(() => cleanPriceSeries(widget.series), [widget.series])
   const colors = useMemo(() => seriesColors(series.map((entry) => entry.symbol)), [series])
   const compare = series.length > 1
-  // Each line as the plot draws it: the price for one asset, the % change since the range's start for several.
   const lines = useMemo<ChartPoint[][]>(
     () =>
       series.map((entry) => {

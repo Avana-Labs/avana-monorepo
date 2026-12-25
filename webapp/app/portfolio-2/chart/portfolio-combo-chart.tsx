@@ -18,7 +18,6 @@ import {
   type PlotBox,
 } from "./combo-chart-model"
 
-/** Each line's colour; the figure tiles carry the same colour as their marker. */
 export const COMBO_LINE_COLORS: Record<ComboLineId, string> = {
   netValue: HERO_CHART_TONES.positive.stroke,
   supplied: "#8B5CF6",
@@ -27,7 +26,7 @@ export const COMBO_LINE_COLORS: Record<ComboLineId, string> = {
 }
 
 export const COMBO_CHART_HEIGHT = 240
-/** Kept free right of the last point, so a line never runs into (or is cut by) the edge of the screen (S7-119). */
+/** Kept free right of the last point, so a line never runs into (or is cut by) the edge of the screen. */
 export const COMBO_CHART_END_GAP = 16
 
 /** The bands of the chart: net value and health factor share the top, Supplied and Borrowed each get a thin lane. */
@@ -63,11 +62,7 @@ const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : us
 /** The narrowest the plot is drawn. */
 const MIN_CHART_WIDTH = 240
 
-/**
- * The Portfolio's one chart: the net value area across the top with the health factor dashed over it, and Supplied and
- * Borrowed as thin step lines in their own lanes under it, all on one time axis. One crosshair reads every line; past
- * it the lines fade. `shown` is every line in the neutral state, or the one picked from the figure tiles.
- */
+/** The Portfolio's one chart: the net value area across the top with the health factor dashed over it, and Supplied and Borrowed as thin step lines in their own lanes under it, all on one time axis. */
 export function PortfolioComboChart({
   series,
   shown,
@@ -84,14 +79,10 @@ export function PortfolioComboChart({
   hidden: boolean
   formatUsd: (value: number) => string
   onHover?: (hover: ComboHover) => void
-  /** The hovered time (ms), or null on leave, so the hero's summary can follow the same point. */
   onHoverTime?: (time: number | null) => void
   height?: number
 }) {
   const ref = useRef<HTMLDivElement>(null)
-  // The box's own width, measured before the first paint; until then nothing is drawn. The chart used to open 720px
-  // wide and measure after it had painted: on a phone that one frame made the page 732px wide, so the pinned bar
-  // jumped out of view and back when the figures landed (a 0.09 layout shift on the live Portfolio).
   const [measured, setWidth] = useState<number | null>(null)
   const width = measured ?? MIN_CHART_WIDTH
   const [hoverX, setHoverX] = useState<number | null>(null)
@@ -131,7 +122,6 @@ export function PortfolioComboChart({
 
   const hoverTime = hoverX == null ? null : domain.min + (hoverX / plotWidth) * (domain.max - domain.min)
 
-  // One update per frame: pointer events arrive faster than the screen draws, and each one re-rendered every path.
   const frame = useRef<number | null>(null)
   const pendingX = useRef<number | null>(null)
   useEffect(() => () => {
@@ -150,7 +140,6 @@ export function PortfolioComboChart({
       const time = domain.min + (x / plotEnd) * (domain.max - domain.min)
       const near = nearest(series.netValue, time)
       const value = valueOnLine(series.netValue, time)
-      // The header reads the same figure as the dot on the line, with the nearest point's time.
       onHover?.(near && value != null ? { value, label: near.label } : null)
       onHoverTime?.(near && value != null ? time : null)
     })

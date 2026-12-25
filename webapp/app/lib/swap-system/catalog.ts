@@ -1,7 +1,6 @@
 import { chainIds } from "@/app/lib/chains"
 import type { SwapAsset, SwapPair } from "./contracts"
 
-/** The swap chain: Ethereum on this network (its chain id from env, 1 on mainnet). */
 export const SWAP_CHAIN_ID = chainIds().ethereum
 export const NATIVE_GAS_RESERVE_ETH = 0.002
 
@@ -58,7 +57,6 @@ export const SWAP_ASSETS: SwapAsset[] = [
     isNative: false,
     isLpToken: false,
     isSwapEnabled: true,
-    // Display price comes from the live price layer; 0 means none.
     priceUsd: 0,
     minimumSwapAmount: 0.00001,
     maximumSwapAmount: 50,
@@ -87,7 +85,6 @@ export const SWAP_ASSETS: SwapAsset[] = [
     isNative: false,
     isLpToken: false,
     isSwapEnabled: true,
-    // Display price comes from the live price layer; 0 means none.
     priceUsd: 0,
     minimumSwapAmount: 0.001,
     maximumSwapAmount: 100_000,
@@ -121,7 +118,7 @@ export const SWAP_ASSETS: SwapAsset[] = [
     maximumSwapAmount: 500,
   },
   // The assets Borrow lends that the tokens above do not cover (`BORROW_ASSET_SWAP_IDS`), so Buy lists every token a
-  // borrower may need (R2#15: "DAI" found nothing). A chain swaps the ones its swap contracts list (`swapPickerAssets`).
+  // borrower may need ("DAI" found nothing). A chain swaps the ones its swap contracts list (`swapPickerAssets`).
   {
     id: "dai",
     chainId: SWAP_CHAIN_ID,
@@ -335,7 +332,6 @@ export const SWAP_ASSETS: SwapAsset[] = [
     maximumSwapAmount: 10000,
   },
   {
-    // Collateral surfaced by the wallet/product balance feed, and a swap token.
     id: "wsteth",
     chainId: SWAP_CHAIN_ID,
     symbol: "wstETH",
@@ -366,7 +362,6 @@ export const SWAP_ASSETS: SwapAsset[] = [
   },
 ]
 
-/** The swap tokens listed for Borrow's assets only: they are not Avana's own assets, so the Sandbox seeds none of them. */
 export const BORROW_ASSET_SWAP_IDS: ReadonlySet<string> = new Set(["dai", "crvusd", "eurc", "cbbtc", "uni", "cbeth", "reth", "tbtc", "usde", "usds", "arb", "steth", "frxusd", "aapl", "nvda"])
 
 const ROUTED_ASSET_IDS = SWAP_ASSETS.filter((asset) => asset.isSwapEnabled && !asset.isLpToken).map((asset) => asset.id)

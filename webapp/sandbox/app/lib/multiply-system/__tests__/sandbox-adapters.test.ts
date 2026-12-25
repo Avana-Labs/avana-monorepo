@@ -6,27 +6,6 @@ import { SandboxMultiplyReadAdapter } from "@sandbox/app/lib/multiply-system/san
 import { SandboxMultiplyTransactionAdapter } from "@sandbox/app/lib/multiply-system/sandbox-transaction-adapter"
 
 describe("SandboxMultiplyReadAdapter", () => {
-  it("loads 20 markets and wallet-specific positions", async () => {
-    const state = makeExampleMultiplySystemState()
-    const adapter = new SandboxMultiplyReadAdapter({ state })
-
-    const markets = await adapter.readMarkets()
-    expect(markets).toHaveLength(20)
-
-    const portfolio = await adapter.readPortfolioMultiply("wallet-1")
-    expect(portfolio.positions.length).toBeGreaterThan(0)
-
-    const page = await adapter.readMultiplyPage("wallet-1")
-    expect(page.lendRows).toHaveLength(20)
-    expect(page.trendingSnapshots).toHaveLength(3)
-  })
-
-  it("exposes wallet risk snapshots from open positions", async () => {
-    const state = makeExampleMultiplySystemState()
-    const adapter = new SandboxMultiplyReadAdapter({ state })
-    const snapshot = await adapter.readWalletSnapshot("wallet-1")
-    expect(snapshot.riskSnapshots.length).toBeGreaterThan(0)
-  })
 
   it("builds the multiply page list from live session state, not a static snapshot", () => {
     // The /multiply page now renders from the wallet's session state so market

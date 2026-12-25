@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Daily liquidation and revenue rollups (lib/rollups.ts). Shortly after each UTC midnight a cron writes one row per
-// market (liquidations, collateral seized, debt repaid, bad debt, valued at each event's hour) and one per Hub asset
-// (interest paid, the Hub's reserve share, the suppliers' share) for the day that ended. Logs are kept 30 days, so
-// these rows are what the pages' longer histories read (`rollups.history`). Rerunning a day replaces its rows.
+// Daily liquidation and revenue rollups (lib/rollups.ts).
 
 import { v } from "convex/values";
 import { internalMutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
@@ -17,7 +14,6 @@ async function hours(ctx: QueryCtx, kind: string, key: string, fromMs: number): 
   return combineSources(kind as never, await scopePoints(ctx, kind, key, "hour", Math.floor(fromMs / 1000 / 3_600) * 3_600));
 }
 
-/** Prices at each event's hour from the market and Hub asset hourly buckets, else the current sample. */
 export async function liquidationPricing(ctx: QueryCtx, w: World, m: MarketDoc, fromMs: number): Promise<LiquidationPricing> {
   const marketHours = await hours(ctx, "market", chainMarketKey(m), fromMs);
   const assetHours = new Map<string, Map<number, Values>>();
@@ -86,7 +82,6 @@ export const history = query({
     if (!row) return null;
     const n = Math.min(Math.max(Math.floor(days ?? 90), 1), 365);
     const since = new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
-    // A Borrow asset page reads its Hub asset's revenue: a debt reserve and its Hub asset share chain, Hub and asset id.
     const key = scope === "pool" ? chainMarketKey(row as MarketDoc) : hubAssetKey(row as HubAssetDoc);
     const rows = await ctx.db
       .query("dailyRollups")

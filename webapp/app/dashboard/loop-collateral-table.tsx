@@ -44,8 +44,6 @@ import {
 } from "@/app/lib/ui/table-row-hover"
 import { cn } from "@/lib/utils"
 
-// The four data columns fill the Dashboard column; each loop's three actions sit on a line of their own under
-// its figures, since three pills beside them would push the table into a sideways scroll.
 const LOOP_POSITIONS_LAYOUT = tableColumnLayout(
   [
     "indexCompact",
@@ -56,15 +54,12 @@ const LOOP_POSITIONS_LAYOUT = tableColumnLayout(
   ],
   { referenceWidth: DASHBOARD_TABLE_REFERENCE_PX },
 )
-/** Columns after `#` that the actions line spans. */
 const LOOP_DATA_COLUMNS = 4
 
 const MASK = "••••"
 
-/** The Loop action pages a Dashboard loop opens, in the order its pills show. */
 export const LOOP_POSITION_ACTION_KINDS: readonly LoopActionKind[] = ["loop", "deleverage", "close"]
 
-/** The Loop action page for one of a loop's actions, opened on that position and returning to `returnHref`. */
 export function loopPositionActionHref(
   row: { position: Pick<LoopPosition, "id">; market: Pick<LoopMarket, "id"> },
   kind: LoopActionKind,
@@ -73,7 +68,6 @@ export function loopPositionActionHref(
   return actionPagePath("loop", kind, { market: row.market.id, position: row.position.id, return: returnHref })
 }
 
-/** An active loop on the Dashboard: the position, the Loop market of the debt it owes and its net APY. */
 export type DashboardLoopRow = {
   position: LoopPosition
   market: LoopMarket
@@ -81,14 +75,12 @@ export type DashboardLoopRow = {
   netApyPct: number
 }
 
-/** The token that stands for the collateral in the paired icons: the pool token the loop does not borrow. */
 export function loopCollateralSymbol(market: Pick<LoopMarket, "token0" | "token1" | "debt">) {
   return market.token0.symbol.toUpperCase() === market.debt.symbol.toUpperCase()
     ? market.token1.symbol
     : market.token0.symbol
 }
 
-/** "Collateral / borrow": the pool pair, with the debt appended when it is not one of the pool's tokens (GHO). */
 export function loopPairLabel(market: Pick<LoopMarket, "pairLabel" | "token0" | "token1" | "debt">) {
   const debt = market.debt.symbol.toUpperCase()
   const inPool = market.token0.symbol.toUpperCase() === debt || market.token1.symbol.toUpperCase() === debt
@@ -114,9 +106,7 @@ export function LoopCollateralTable({
   showHeading = true,
 }: {
   rows: DashboardLoopRow[]
-  /** Per-loop Net APY and live carry, keyed by position id. */
   netApyByPosition?: Map<string, LoopPositionLiveApy>
-  /** Where a Loop action page returns once it closes. */
   returnHref?: string
   showHeading?: boolean
 }) {
@@ -226,10 +216,6 @@ export function LoopCollateralTable({
   )
 }
 
-/**
- * A loop's three pills: Loop more (primary), Deleverage and Close, each opening its Loop action page on this
- * position. The row click still opens the Loop market page.
- */
 function LoopPositionActions({ row, returnHref }: { row: DashboardLoopRow; returnHref: string }) {
   const { t } = useTranslation()
   const labels: Record<LoopActionKind, string> = {
@@ -271,7 +257,6 @@ function MetricHeader({ label, help }: { label: string; help: string }) {
   )
 }
 
-/** The collateral's icon with the borrowed asset's smaller icon on its corner. */
 export function LoopPairedTokenIcons({
   collateralSymbol,
   borrowSymbol,
@@ -353,7 +338,6 @@ function NetApyCell({ apy, showDollarAmounts }: { apy: LoopPositionLiveApy | und
           )}
         </span>
       ) : (
-        // The chain read does not record when a loop opened, so the carry earned so far is not known.
         <span className={cn("block", TABLE_CELL_SECONDARY)}>—</span>
       )}
     </td>

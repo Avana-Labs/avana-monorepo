@@ -52,24 +52,14 @@ export type RiskModuleFactorId =
 
 export interface RiskModuleFactor {
   readonly id: RiskModuleFactorId;
-  /** English copy key the app translates. */
   readonly label: string;
-  /** Null when the input is not measured. */
   readonly level: FactorLevel | null;
-  /** Formatted value; null when not measured. */
   readonly value: string | null;
-  /** The value is a copy key ("Live", "No cap", "Full range") the app translates. */
   readonly translateValue?: boolean;
-  /** Plain-words tooltip, an English copy key. */
   readonly description: string;
-  /** True only for the collateral risk premium: the one row that changes the borrow rate. */
   readonly ratesBorrow?: boolean;
 }
 
-/**
- * Tag thresholds, one entry per row. A value at or past `moderate` is Moderate, at or past `high` is High. Ratios run
- * the other way where "more is safer" (depth, band headroom, keepers).
- */
 export const THRESHOLDS = {
   /** Premium in bps: the card's buckets (riskViews `level`), "elevated" folded into Moderate. */
   collateralRiskPremium: { moderate: 2_000, high: 4_000 },
@@ -83,7 +73,6 @@ export const THRESHOLDS = {
   debtLiquidity: { moderate: 80, high: 95 },
   /** Cap used percent. */
   capacityUsed: { moderate: 80, high: 95 },
-  /** Active keepers: below these it is Moderate / High (0 blocks every borrow). */
   keeperCoverage: { moderate: 2, high: 1 },
   /** Deficit over owed, percent: any deficit is Moderate. */
   reportedDeficit: { moderate: 0, high: 1 },
@@ -201,7 +190,6 @@ function capUsedPct(slices: readonly Pick<HubAssetSpokeRow, "addCap" | "drawCap"
   return Number((used * 1_000_000n) / cap) / 10_000;
 }
 
-/** Deficit and owed of slices in USD at their Hub asset's price. */
 function deficitOf(pairs: readonly { slice: Pick<HubAssetSpokeRow, "deficit" | "owed">; asset: Pick<HubAssetRow, "decimals" | "priceUsd8"> }[]) {
   let deficitUsd = 0;
   let owedUsd = 0;
@@ -309,7 +297,6 @@ function lendFactors(w: World, a: HubAssetDoc): RiskModuleFactor[] {
   ];
 }
 
-/** The Risk Module rows of one page. */
 export async function readRiskModuleFactors(ctx: QueryCtx, w: World, scope: PageScope, slug: string, depth: PoolDepthInputs | null = null): Promise<RiskModuleFactor[]> {
   const row = bySlug(w, scope, slug);
   if (!row) return [];
@@ -318,7 +305,6 @@ export async function readRiskModuleFactors(ctx: QueryCtx, w: World, scope: Page
   return lendFactors(w, row as HubAssetDoc);
 }
 
-/** A risk card with its Risk Module rows. Without a card, the rows get a neutral one (no premium, no listed text). */
 export function withRiskModule(card: RiskAssessment | null, factors: readonly RiskModuleFactor[]): RiskAssessment | null {
   if (card) return { ...card, factors };
   if (factors.length === 0) return null;

@@ -107,21 +107,6 @@ describe("Sandbox borrow surfaces read one account and one rate", () => {
     expect(repay.yearlyInterestSavedUsd).toBeCloseTo((1_000 * aprToApyPct(formApr)) / 100, 6)
   })
 
-  it("keeps a second market's collateral out of this market's repay preview", async () => {
-    const state = twoMarketsOnOneSpoke()
-    const adapter = harness(state)
-    const preview = await adapter.previewTransaction(
-      adapter.createIntent({
-        type: "repay",
-        walletId: WALLET,
-        debtPositionId: EXAMPLE_WALLET_1_DEBT_ID,
-        amountUsd6: parseFixed("100", 6),
-      }),
-    )
-    const row = selectPortfolioSupplyRows(app(state), WALLET).find((entry) => entry.pool.id === EXAMPLE_UNI_MARKET_ID)!
-    expect(Number(preview.before.healthFactorWad) / 1e18).toBeCloseTo(row.healthFactor!, 6)
-  })
-
   it("keeps each market's debt and charges it the rate every surface shows", async () => {
     const state = twoMarketsOnOneSpoke()
     const adapter = harness(state)

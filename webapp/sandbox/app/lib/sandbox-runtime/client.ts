@@ -16,7 +16,7 @@ import {
   type FunctionReturnType,
 } from "@sandbox/app/lib/sandbox-engine/_generated/api"
 import type { SandboxEngine } from "@sandbox/app/lib/sandbox-engine/runtime/engine"
-import { SANDBOX_POSITION_ALERTS_KEY, SANDBOX_SESSION_STORAGE_KEY } from "@/app/lib/sandbox-session-key"
+import { SANDBOX_SESSION_STORAGE_KEY } from "@/app/lib/sandbox-session-key"
 import type { EngineSeed, PersistedState } from "@sandbox/app/lib/sandbox-engine/runtime/boot"
 import {
   isSnapshotPath,
@@ -164,20 +164,6 @@ function persist(engine: SandboxEngine, version: number) {
   }
 }
 
-/** Clears the visitor's sandbox session and reloads into a fresh starter wallet. */
-export function resetSandboxSession() {
-  try {
-    window.sessionStorage.removeItem(STORAGE_KEY)
-    // Portfolio 2's seeded history ends on the old wallet's figures (`use-portfolio-history.ts`, SANDBOX_ANCHOR_KEY).
-    window.sessionStorage.removeItem("avana.sandbox.portfolio-anchor.v1")
-    // The old wallet's per-position alert levels end with it: the fresh wallet starts on the Settings level alone.
-    window.sessionStorage.removeItem(SANDBOX_POSITION_ALERTS_KEY)
-  } catch {
-    // Storage blocked: the reload below still starts a fresh in-memory session.
-  }
-  window.location.reload()
-}
-
 export function getSandboxEngine(): Promise<SandboxEngine> {
   if (typeof window === "undefined") return Promise.reject(new Error("The sandbox engine runs in the browser"))
   if (enginePromise) return enginePromise
@@ -224,7 +210,7 @@ export function getSandboxEngine(): Promise<SandboxEngine> {
     else window.setTimeout(refreshVisible, NEW_SESSION_REFRESH_MS)
     window.setInterval(refreshVisible, PRICE_REFRESH_MS)
     if (process.env.NODE_ENV !== "production") (window as any).__avanaSandbox = engine
-    // The market figures follow the visitor's own actions (N3): what a restored session already moved, then every
+    // The market figures follow the visitor's own actions: what a restored session already moved, then every
     // change. Set before the change's readers reload (they are subscribed after the engine resolves).
     await syncLedgerDeltas(engine)
     engine.subscribe(() => void syncLedgerDeltas(engine))
@@ -343,4 +329,3 @@ export const sandboxClient = {
   mutation: runSandboxMutation as Call,
   action: runSandboxAction as Call,
 }
-export type SandboxClient = typeof sandboxClient

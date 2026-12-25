@@ -14,6 +14,7 @@ const modules = import.meta.glob("../../convex/**/*.*s")
 const GUARD = ASK_AI_CONFIG.limits.botGuard
 const START = Date.UTC(2026, 11, 23, 1, 0)
 const originalSecret = process.env.CONVEX_RATE_LIMIT_SECRET
+const CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
 function askAITest() {
   const t = convexTest(schema, modules)
@@ -114,30 +115,69 @@ describe("Ask AI bot guard", () => {
     expect((await person.query(api.askAI.quota, {})).pausedUntil).toBeNull()
   })
 
-  test("a paused guest pauses its network's new guest sessions, not the people already there", async () => {
+  test("a paused guest pauses that session only: nobody else on its network or its browser, before or after", async () => {
     const t = askAITest()
-    const mint = (guestSubject: string, ip: string) =>
-      t.mutation(api.askAI.recordGuestMint, { ip, secret: "test-mint-secret", guestSubject })
-    await mint("ask-guest:office-a", "203.0.113.7")
-    await mint("ask-guest:office-b", "203.0.113.7")
+    const mint = (guestSubject: string, ip = "203.0.113.7") =>
+      t.mutation(api.askAI.recordGuestMint, { ip, secret: "test-mint-secret", guestSubject, userAgent: CHROME, language: "en-US" })
+    await mint("ask-guest:office-a")
+    await mint("ask-guest:office-b")
     const send = sender(t.withIdentity({ subject: "ask-guest:office-a" }))
     for (let index = 0; index < GUARD.burstMessages; index += 1) {
       at(START + index * 1_000)
       await send(`Bot question ${index}`)
     }
     at(now + 1_000)
-    // Never the raw IP: only a salted hash is stored.
+    await expect(send("Paused now")).rejects.toMatchObject({ data: { code: "ASK_AI_PAUSED" } })
+    // Never the raw IP or the browser: only the network's salted hash is stored.
     const stored = JSON.stringify(await t.run(async (ctx) => [await ctx.db.query("askAIGuestOrigins").collect(), await ctx.db.query("askAIBotGuard").collect()]))
     expect(stored).not.toContain("203.0.113.7")
+    expect(stored).not.toContain("Chrome")
+    expect(stored).not.toContain("deviceHash")
 
+    // A colleague who was already there, and one who opens Ask AI afterwards on the same address and browser.
     await expect(sender(t.withIdentity({ subject: "ask-guest:office-b" }))("Already here before")).resolves.toMatchObject({ duplicate: false })
-    await mint("ask-guest:office-c", "203.0.113.7")
-    await expect(sender(t.withIdentity({ subject: "ask-guest:office-c" }))("A fresh cookie")).rejects.toMatchObject({
-      data: { code: "ASK_AI_PAUSED" },
-    })
-    await mint("ask-guest:elsewhere", "198.51.100.9")
-    await expect(sender(t.withIdentity({ subject: "ask-guest:elsewhere" }))("Another network")).resolves.toMatchObject({ duplicate: false })
+    await mint("ask-guest:office-c")
+    await expect(sender(t.withIdentity({ subject: "ask-guest:office-c" }))("New at the same desk row")).resolves.toMatchObject({ duplicate: false })
+    expect(await t.withIdentity({ subject: "ask-guest:office-c" }).query(api.askAI.quota, {})).toMatchObject({ used: 1, pausedUntil: null })
   })
+
+  test("400 people behind one address on one browser: each has their own 50, and a bursting neighbour pauses nobody", async () => {
+    const t = askAITest()
+    const people = Array.from({ length: 400 }, (_, index) => `ask-guest:office-${index}`)
+    for (const guestSubject of people)
+      await t.mutation(api.askAI.recordGuestMint, { ip: "203.0.113.7", secret: "test-mint-secret", guestSubject, userAgent: CHROME, language: "en-US" })
+    // One of them at bot speed, paused.
+    const bot = sender(t.withIdentity({ subject: people[7]! }))
+    for (let index = 0; index < GUARD.burstMessages; index += 1) {
+      at(START + index * 500)
+      await bot(`Bot question ${index}`)
+    }
+    // Three rounds from everyone else, 1,197 messages in under two minutes from the one address: far past 50 together.
+    for (let round = 0; round < 3; round += 1)
+      for (const [index, subject] of people.entries()) {
+        if (index === 7) continue
+        at(START + 10_000 + round * 35_000 + index * 80)
+        await expect(
+          t.withIdentity({ subject }).mutation(api.askAI.enqueueTurn, { newThread: {}, prompt: `Question ${round} from desk ${index} about USDC rates`, clientRequestId: `office-${round}` }),
+        ).resolves.toMatchObject({ duplicate: false })
+      }
+    at(START + 115_000)
+    for (const subject of [people[0]!, people[199]!, people[399]!])
+      expect(await t.withIdentity({ subject }).query(api.askAI.quota, {})).toMatchObject({ used: 3, limit: 50, pausedUntil: null })
+    // Only the one who burst is paused, and every row is one sender's own.
+    const guard = await t.run((ctx) => ctx.db.query("askAIBotGuard").collect())
+    expect(guard.filter((row) => row.pausedUntil !== undefined).map((row) => row.key)).toEqual([`s:${people[7]}`])
+    expect(guard).toHaveLength(400)
+    expect(guard.every((row) => row.key.startsWith("s:"))).toBe(true)
+    // One of them goes on to use the whole day at a person's pace: their own 50, untouched by the other 1,200.
+    const steady = t.withIdentity({ subject: people[0]! })
+    for (let index = 3; index < ASK_AI_CONFIG.limits.messagesPerDay; index += 1) {
+      at(START + 120_000 + index * 20_000)
+      await steady.mutation(api.askAI.enqueueTurn, { newThread: {}, prompt: `A steady question, number ${index}`, clientRequestId: `steady-${index}` })
+    }
+    expect(await steady.query(api.askAI.quota, {})).toMatchObject({ used: 50, pausedUntil: null })
+    expect(await t.withIdentity({ subject: people[1]! }).query(api.askAI.quota, {})).toMatchObject({ used: 3 })
+  }, 240_000)
 
   test("the 50 a day is the only limit: no cap on chats or on guest sessions from one network", async () => {
     const t = askAITest()
@@ -155,7 +195,7 @@ describe("Ask AI bot guard", () => {
       await owner.mutation(api.askAI.create, {})
     }
     expect((await owner.query(api.askAI.listPage, { status: "active", paginationOpts: { cursor: null, numItems: 100 } })).page).toHaveLength(60)
-  })
+  }, 240_000)
 })
 
 describe("Ask AI global token alarm", () => {

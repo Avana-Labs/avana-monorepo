@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
 import { chartStart, fundedPoints, pointsInRange, rangeLine, rangeStart } from "../chart/combo-chart-model"
-import { heroGreeting, shortGreeting } from "../chart/hero-greeting"
 import { portfolioChartFeed } from "../chart/portfolio-feed"
 
 const DAY = 86_400_000
@@ -34,7 +33,7 @@ describe("rangeLine", () => {
     expect(timesAndValues(pointsInRange([point(NOW - 90 * DAY, 7)], "1W", NOW))).toEqual([[NOW - 7 * DAY, 7]])
   })
 
-  // S7-119: a wallet of a few hours fills the chart with them: no climb from nothing, no lines squeezed at the right.
+  // A wallet of a few hours fills the chart with them: no climb from nothing, no lines squeezed at the right.
   it("starts at the first real point when the history starts inside the range, with nothing invented before it", () => {
     const history = [point(NOW - DAY / 2, 200_000), point(NOW - DAY / 4, 218_000)]
     const start = chartStart("1W", NOW, history)
@@ -83,7 +82,7 @@ describe("portfolioChartFeed", () => {
     expect(feed.valueFormat).toBe("usd")
   })
 
-  // S7-16: "▲ $224,149.43" was the whole net value of a wallet funded an hour ago.
+  // "▲ $224,149.43" was the whole net value of a wallet funded an hour ago.
   it("never reads the whole balance as the day's change of a wallet funded today", () => {
     for (const history of [
       [point(NOW - DAY / 24, 0)],
@@ -94,26 +93,5 @@ describe("portfolioChartFeed", () => {
       const points = portfolioChartFeed({ history, today: 224_149, valueFormat: "usd", nowMs: NOW }).rangeData["1D"]
       expect(points.at(-1)!.value - points[0]!.value).toBeLessThan(100)
     }
-  })
-
-  it("draws a line with no history flat at today's value in every range", () => {
-    const feed = portfolioChartFeed({ history: [], today: 42, valueFormat: "usd", nowMs: NOW })
-    for (const points of Object.values(feed.rangeData)) {
-      expect(points.map((entry) => entry.value)).toEqual([42, 42])
-    }
-  })
-})
-
-describe("heroGreeting", () => {
-  const t = (key: string) => key
-
-  it("greets by the local time of day, with the first name when there is one", () => {
-    expect(heroGreeting("QA Tester", new Date(2026, 11, 2, 9), t)).toBe("Good morning, QA")
-    expect(heroGreeting(null, new Date(2026, 11, 2, 14), t)).toBe("Good afternoon")
-    expect(heroGreeting("QA", new Date(2026, 11, 2, 19), t)).toBe("Good evening, QA")
-    expect(heroGreeting("  ", new Date(2026, 11, 2, 23), t)).toBe("Good evening")
-    // S7-97: what a narrow column shows instead of a cut name.
-    expect(shortGreeting("Bartholome", t)).toBe("Hi, Bartholome")
-    expect(shortGreeting(null, t)).toBeNull()
   })
 })

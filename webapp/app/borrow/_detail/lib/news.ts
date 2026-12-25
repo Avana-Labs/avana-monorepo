@@ -34,7 +34,6 @@ export function buildNewsItems(about: AboutCard, _imageUrl?: string, imageLabel?
 
   return items.map((item) => ({
     ...item,
-    // No picsum placeholders — omit images until real editorial assets exist.
     imageUrl: undefined,
     imageLabel,
   }))

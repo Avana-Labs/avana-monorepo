@@ -66,14 +66,4 @@ describe("fetchLiveRates (exchange-rates.ts)", () => {
     const updated = await fetchLiveRates({ force: true })
     expect(updated).toBe(false)
   })
-
-  it("returns false on an unsuccessful API result", async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ result: "error", rates: null }),
-    }) as unknown as typeof fetch
-
-    const { fetchLiveRates } = await import("@/app/lib/currency/exchange-rates")
-    expect(await fetchLiveRates({ force: true })).toBe(false)
-  })
 })

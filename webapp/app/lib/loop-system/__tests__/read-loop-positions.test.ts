@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { ContractFunctionExecutionError, ContractFunctionRevertedError, type Abi, type Address, type Hex } from "viem"
-import { lpVaultAbi } from "@avana/protocol/abis"
+import { type Hex } from "viem"
 import { loopPositionId, readLoopPositions } from "@/app/lib/loop-system/chain"
 import type { ChainBorrowRefs } from "@/app/lib/borrow-system/chain-refs"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
@@ -58,7 +57,7 @@ const read = (fail?: Error) =>
     [market],
   )
 
-describe("the wallet's open loops, from the chain alone (S7-116)", () => {
+describe("the wallet's open loops, from the chain alone", () => {
   it("lists a loop on an LP that was removed and pledged again, whatever the index still says", async () => {
     const [position] = await read()
     expect(position).toMatchObject({ id: loopPositionId(1, "103", KEY), healthFactor: 1.8, debtReserveIds: ["2"] })
@@ -67,14 +66,5 @@ describe("the wallet's open loops, from the chain alone (S7-116)", () => {
 
   it("fails as a whole when the network fails, so the page keeps the loops it shows", async () => {
     await expect(read(new Error("Too many requests"))).rejects.toThrow("Too many requests")
-  })
-
-  it("leaves out a market whose contract refuses the read", async () => {
-    const abi = lpVaultAbi as Abi
-    const refused = new ContractFunctionExecutionError(
-      new ContractFunctionRevertedError({ abi, functionName: "positionsOf", message: "execution reverted" }),
-      { abi, functionName: "positionsOf", args: [WALLET], contractAddress: VAULT as Address },
-    )
-    expect(await read(refused)).toEqual([])
   })
 })

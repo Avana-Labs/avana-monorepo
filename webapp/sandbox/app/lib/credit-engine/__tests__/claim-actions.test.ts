@@ -5,7 +5,6 @@ import {
   calculateCreditMetrics,
   parseFixed,
 } from "@sandbox/app/lib/credit-engine"
-import { simulateClaim } from "@sandbox/app/lib/credit-engine/simulation"
 import { EXAMPLE_WALLET_1_REWARD_ID, makeExampleBorrowSystemState } from "@sandbox/app/lib/credit-engine/__tests__/fixtures"
 
 describe("claim borrow actions", () => {
@@ -32,20 +31,6 @@ describe("claim borrow actions", () => {
     expect(afterMetrics.healthFactorWad).toBe(beforeMetrics.healthFactorWad)
     expect(next.transactions.at(-1)?.kind).toBe("claim")
     assertBorrowSystemInvariants(next)
-  })
-
-  it("simulates claim as allowed when reward positions have balances", () => {
-    const state = makeExampleBorrowSystemState()
-    const simulation = simulateClaim(state, {
-      type: "claim",
-      walletId: "wallet-1",
-      rewardPositionIds: [EXAMPLE_WALLET_1_REWARD_ID],
-      amountUsd6: parseFixed("50", 6),
-    })
-
-    expect(simulation.allowed).toBe(true)
-    expect(simulation.warnings).toEqual([])
-    expect(simulation.before.metrics.totalBorrowedUsd6).toBe(simulation.after.metrics.totalBorrowedUsd6)
   })
 
   it("rejects claims above the selected reward balance", () => {

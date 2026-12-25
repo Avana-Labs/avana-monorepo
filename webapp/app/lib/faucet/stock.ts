@@ -3,12 +3,6 @@ import { getAddress, parseEther, type Hex } from "viem"
 import { tokenBalance, tokenMinter } from "./chain"
 import { grantLines, type ChainGrantOptions } from "./grant"
 
-/**
- * How many more people the faucet wallet can fund, for the low-balance alert (GET /api/faucet/health, watched by Better
- * Stack). ETH pays every wallet's top-up and the grants' own transactions; a token is counted by the most one wallet
- * takes of it, its LPs and stake included, though a wallet gets about half of the tokens: the alert fires early.
- */
-
 /** Fewer people left than this on ETH or any stocked token is "low". */
 export const LOW_AT_GRANTS = 100
 
@@ -17,7 +11,6 @@ export const GRANT_FEES_ETH = "0.0004"
 
 export interface StockLine {
   readonly symbol: string
-  /** Whole grants the stock still covers; null when the faucet mints this token (no stock needed). */
   readonly grantsLeft: number | null
 }
 
@@ -28,7 +21,6 @@ export interface FaucetStock {
   readonly eth: string
   readonly ethGrantsLeft: number
   readonly tokens: readonly StockLine[]
-  /** "ETH" and the symbols below LOW_AT_GRANTS; empty when all is well. */
   readonly low: readonly string[]
 }
 

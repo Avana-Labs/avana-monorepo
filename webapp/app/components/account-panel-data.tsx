@@ -34,10 +34,6 @@ import { SANDBOX_ANCHOR_KEY } from "@/app/portfolio-2/chart/use-portfolio-histor
 const SNAPSHOT_DAYS = 730
 const NO_LABEL = () => ""
 
-/**
- * The portfolio value's change over a day, as Portfolio's chart shows it on its opening range (1D): the line through
- * the recorded history ending on today's value, first point to last.
- */
 export function portfolioDayChange(
   history: readonly ChartPoint[],
   today: number,
@@ -49,12 +45,10 @@ export function portfolioDayChange(
   return { text: pct == null ? abs : `${abs} (${fixedDigits(Math.abs(pct), 2)}%)`, tone: resolveSeriesTone(points) }
 }
 
-/** The day's net values the change is measured on, for the wallet card's little chart (UX30). */
 export function portfolioDaySeries(history: readonly ChartPoint[], today: number, nowMs: number): number[] {
   return portfolioChartFeed({ history, today, valueFormat: "usd", nowMs }).rangeData["1D"].map((point) => point.value)
 }
 
-/** The Sandbox's seeded history, once Portfolio has anchored it for this tab (`use-portfolio-history.ts`). */
 function sandboxAnchor(walletId: string): { at: number; figures: HistoryFigures } | null {
   try {
     const raw = window.sessionStorage.getItem(SANDBOX_ANCHOR_KEY)
@@ -68,7 +62,6 @@ function sandboxAnchor(walletId: string): { at: number; figures: HistoryFigures 
     ) {
       return null
     }
-    // Pledged and staked shape the seeded net value too: read them as Portfolio does, so both draw the same line.
     const kept = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0
     return {
       at: parsed.at,
@@ -87,12 +80,7 @@ function sandboxAnchor(walletId: string): { at: number; figures: HistoryFigures 
   }
 }
 
-/**
- * A chain wallet's stored daily net values (null while they load, or for no wallet). Without a Convex deployment
- * there are none, and the line runs flat at today's value, as on Portfolio's chart.
- */
 function useSnapshotNetValues(wallet: string | null, nowMs: number): ChartPoint[] | null {
-  // `hasConvexClient` is a build-time constant: every render takes the same branch.
   if (!hasConvexClient) return wallet ? [] : null
   return useStoredNetValues(wallet, nowMs)
 }
@@ -106,10 +94,6 @@ function useStoredNetValues(wallet: string | null, nowMs: number): ChartPoint[] 
   return useMemo(() => (rows ? snapshotHistory(rows, [], nowMs, NO_LABEL).netValue : null), [nowMs, rows])
 }
 
-/**
- * The net value line the change is measured on, or null while unknown (no change line then): on a chain the stored
- * days, in the Sandbox the seeded year Portfolio draws once it has anchored it.
- */
 function useNetValueHistory(walletId: string, sandbox: boolean, nowMs: number): ChartPoint[] | null {
   const chainWallet = !sandbox && /^0x[0-9a-fA-F]{40}$/.test(walletId) ? walletId.toLowerCase() : null
   const stored = useSnapshotNetValues(chainWallet, nowMs)
@@ -129,10 +113,6 @@ export function splitCents(text: string): [string, string] {
 /** How long the total must hold still, once every input has arrived, before the panel shows it (AN-11). */
 export const BALANCE_SETTLE_MS = 500
 
-/**
- * True once `ready` has held and `value` has not changed for `settleMs`: the moment market prices finish landing on
- * the positions. It stays true after that, so later live updates show at once.
- */
 export function useSettledValue(value: number, ready: boolean, settleMs = BALANCE_SETTLE_MS): boolean {
   const [settled, setSettled] = useState(false)
   useEffect(() => {
@@ -143,16 +123,9 @@ export function useSettledValue(value: number, ready: boolean, settleMs = BALANC
   return settled
 }
 
-/**
- * The last settled total per wallet. The panel mounts afresh on every open, so without it each open waited out the
- * settle again behind the placeholder; with it, a reopen shows the last total at once and moves to the live one once
- * that has settled. It is kept in localStorage, so a reload or a new tab opens on it too (UX8), and it is a store, so a
- * total settled ahead of the open (the trigger's warm-up) reaches a panel already showing.
- */
 const lastSettledTotals = new Map<string, number>()
 const totalListeners = new Set<() => void>()
 
-/** The same totals in localStorage, so every tab and every reload opens the panel on the last total. */
 const SETTLED_TOTALS_KEY = "avana.account-panel.settled-totals.v1"
 
 function storedTotals(): Record<string, unknown> {
@@ -190,7 +163,6 @@ function subscribeTotals(listener: () => void) {
 
 const noTotal = () => undefined
 
-/** The wallet's last settled total, kept current as later ones settle. */
 function useRememberedTotal(walletId: string): number | undefined {
   return useSyncExternalStore(subscribeTotals, () => rememberedTotal(walletId), noTotal)
 }
@@ -200,39 +172,24 @@ export function resetSettledTotalsForTests(): void {
   lastSettledTotals.clear()
 }
 
-/**
- * The panel's total: the live sum once it has settled, the last settled one meanwhile (undefined before any has). Each
- * settled sum is remembered for the next open.
- */
 function usePanelTotal(walletId: string, walletAddress?: string | null): number | undefined {
-  // The one net value, as the Portfolio hero and Ask AI show it (SM-8: this left out the Umbrella stake).
   const { netValueUsd, ready } = usePortfolioNetValue(walletId)
   const settled = useSettledValue(netValueUsd, ready)
   const remembered = useRememberedTotal(walletId)
   useEffect(() => {
     if (!settled) return
     rememberTotal(walletId, netValueUsd)
-    // The header's account button shows this total in place of the address (Uniswap's "$22.21").
     rememberAddressTotal(walletAddress, netValueUsd)
   }, [settled, netValueUsd, walletAddress, walletId])
   return settled ? netValueUsd : remembered
 }
 
-/**
- * The total settling with the panel closed, once the account trigger has been reached (UX8): the click then opens the
- * panel on it, with no placeholder. It draws nothing.
- */
 function AccountPanelTotalWarmer({ walletId, walletAddress }: { walletId: string; walletAddress?: string | null }) {
   usePanelTotal(walletId, walletAddress)
   return null
 }
 
-/**
- * The panel's balance (H18): the portfolio value at 22px in the app's normal figures, its cents muted, and its 24h
- * change small under it. It is Portfolio's own summary, read on every page (the session providers widen their scope to
- * Portfolio's while the panel is open). Until a total has ever settled a fixed-size placeholder holds its place, so a
- * partial sum never shows (AN-11); after that the panel opens on the last settled total and moves to the live one.
- */
+/** The panel's balance: the portfolio value at 22px in the app's normal figures, its cents muted, and its 24h change small under it. */
 function AccountPanelValue({ walletId, walletAddress }: { walletId: string; walletAddress?: string | null }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
@@ -296,7 +253,7 @@ function AccountPanelValue({ walletId, walletAddress }: { walletId: string; wall
           </p>
         ) : null}
       </div>
-      {/* UX30: the day's net value in small, as a Hot markets row draws its trend. */}
+      {/* The day's net value in small, as a Hot markets row draws its trend. */}
       {showDollarAmounts && series && change ? (
         <span className="mb-0.5 shrink-0" data-account-trend="">
           <HotMarketTrend series={series} up={change.tone === "positive"} width={96} height={36} />
@@ -311,10 +268,6 @@ function AccountPanelActivity() {
   return <RecentActivity rows={rows} walletId={walletId} maxRows={8} variant="panel" />
 }
 
-/**
- * The account panel's live parts, drawn by the page tree into the panel's slots: the portfolio value with its change
- * (Portfolio's net value and its 1D change) and the last eight rows of Activity, in the panel's own rows.
- */
 export function AccountPanelData({ slots }: { slots: readonly AccountPanelSlot[] }) {
   const sessions = useOptionalAvanaSessions()
   if (!sessions) return null

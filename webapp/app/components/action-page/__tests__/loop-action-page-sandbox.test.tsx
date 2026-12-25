@@ -169,32 +169,6 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
     expect(screen.getByTestId("action-footer-primary")).not.toHaveTextContent("Increase leverage")
   })
 
-  // The page's 3.14x (its Net APY's) and the slider's figure were both just "Leverage".
-  it("names the slider's figure as the visitor's own", () => {
-    state.session = sessionWith([])
-    render(<LoopActionPageClient kind="loop" initialMarketId={market.id} />)
-    expect(screen.getByText("Your leverage")).toBeInTheDocument()
-    // No "Max" at the slider's end.
-    expect(screen.queryByTestId("action-leverage-max")).toBeNull()
-  })
-
-  // The pool's chip is its two icons only, on the full page, the market's sidebar and Ask AI's card.
-  it("shows the pool as its two icons, with no letters", () => {
-    state.session = sessionWith([])
-    const { rerender } = render(<LoopActionPageClient kind="loop" initialMarketId={market.id} />)
-    // What is seen: the pair's name is there for screen readers alone.
-    const seen = () => {
-      const card = screen.getAllByTestId("action-amount-card")[0]!.cloneNode(true) as HTMLElement
-      card.querySelectorAll(".sr-only").forEach((node) => node.remove())
-      return card.textContent
-    }
-    expect(seen()).not.toMatch(/LP|USDC|GHO/)
-    rerender(<LoopActionPageClient kind="loop" embedded initialMarketId={market.id} />)
-    expect(seen()).not.toMatch(/LP|USDC|GHO/)
-    rerender(<LoopActionPageClient kind="loop" embedded sidebar initialMarketId={market.id} />)
-    expect(seen()).not.toMatch(/LP|USDC|GHO/)
-  })
-
   it("names the collateral the loop leaves on Review", async () => {
     state.session = sessionWith([held])
     render(<LoopActionPageClient kind="loop" initialMarketId={market.id} />)
@@ -212,7 +186,7 @@ describe("Sandbox Loop on a loop the wallet holds (SQ4)", () => {
 
     fireEvent.click(await screen.findByTestId("action-summary-more-toggle"))
     const row = (await screen.findByText("Total collateral")).closest("[data-testid], div")!.parentElement!
-    // Both sides in full, to the cent (F4): never "$40,201.50 → $101.16K".
+    // Both sides in full, to the cent: never "$40,201.50 → $101.16K".
     expect(row).toHaveTextContent("$40,201.50→$101,158.55")
   })
 

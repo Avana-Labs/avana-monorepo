@@ -9,8 +9,6 @@ const PRODUCT_TAB: Record<ActionProduct, DashboardTabKey> = {
   rewards: "rewards",
 }
 
-// Products that own a dedicated top-level surface get sent back there on
-// action success — the Portfolio tab doesn't reflect their positions yet.
 const PRODUCT_SUCCESS_HREF: Partial<Record<ActionProduct, string>> = { rewards: "/rewards" }
 
 const PRODUCT_SUCCESS_LABEL: Partial<Record<ActionProduct, string>> = { rewards: "View rewards" }

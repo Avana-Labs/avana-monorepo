@@ -266,9 +266,8 @@ export function applyActivityEvent(state: RewardsEngineState, event: RewardActiv
     return state
   }
   // Insert in timestamp order without re-sorting the whole array on every append. Events arrive
-  // roughly monotonically, so scanning from the end finds the slot in O(1) for the common case
-  // (the old `[...events, event].sort()` was O(n log n) on each of potentially thousands of
-  // events per session).
+  // roughly monotonically, so scanning from the end finds the slot in O(1) for the common case,
+  // where a full sort would be O(n log n) on every append.
   const events = state.events.slice()
   let index = events.length
   while (index > 0 && events[index - 1].timestamp > event.timestamp) index -= 1

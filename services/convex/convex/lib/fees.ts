@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The frontend fee and the total shown before signing (Q-409). The app charges 10 bps on every app action that moves
+// The frontend fee and the total shown before signing. The app charges 10 bps on every app action that moves
 // value: supply, withdraw, pledge, withdraw collateral, borrow, repay, repay with collateral, deleverage (also Loop's
 // reduce leverage), swap, loop (on the total borrowed, in the debt token), close (on the debt repaid), Umbrella stake,
 // unstake and reward claims, and LP fee claims (on each claimed token, in that token). Free: actions that move no
@@ -54,12 +54,6 @@ export const FEE_ACTIONS: readonly FeeAction[] = [
 /** Ceiling the listing ARFC commits to: the app never charges more without a new ARFC. */
 export const MAX_FEE_BPS = 25;
 
-/**
- * Whether the user pays the amount (supply, pledge, repay) or receives it (withdraw, borrow). The batch puts the fee
- * first for a paying action and last for a receiving one, whose tokens reach the wallet only during the action. A loop
- * pays: its loan goes into the NFT, so the fee comes from the wallet's debt token before the steps. A close receives:
- * what the repayment leaves comes back to the wallet, and the fee follows it.
- */
 export const DIRECTION: Readonly<Record<FeeAction, "pay" | "receive">> = {
   supply: "pay",
   pledge: "pay",
@@ -78,17 +72,10 @@ export const DIRECTION: Readonly<Record<FeeAction, "pay" | "receive">> = {
   claimFees: "receive",
 };
 
-/**
- * Actions whose basis is a USD value paid in the market's debt stablecoin: pledge and withdraw collateral (the
- * position's oracle value; the router caps it at 25 bps of the credit's oracle value).
- */
+/** Actions whose basis is a USD value paid in the market's debt stablecoin: pledge and withdraw collateral (the position's oracle value; the router caps it at 25 bps of the credit's oracle value). */
 export const LP_VALUE_ACTIONS: ReadonlySet<FeeAction> = new Set<FeeAction>(["pledge", "withdrawCollateral"]);
 
-/**
- * Actions charged once per token: an LP fee claim takes the fee from each claimed token in that token
- * (`AvanaBorrowRouter.collectFees`' `fees[2]`, each capped at 25 bps of that token collected). Quote each token with the
- * amount basis (`quotePerToken`).
- */
+/** Actions charged once per token: an LP fee claim takes the fee from each claimed token in that token (`AvanaBorrowRouter.collectFees`' `fees[2]`, each capped at 25 bps of that token collected). */
 export const PER_TOKEN_ACTIONS: ReadonlySet<FeeAction> = new Set<FeeAction>(["claimFees"]);
 
 export interface FeeRules {
@@ -96,12 +83,8 @@ export interface FeeRules {
   readonly defaultBps: number;
   readonly actionBps: Readonly<Partial<Record<string, number>>>;
   readonly exemptActions: readonly string[];
-  /** Largest fee in USD per action; null for no cap. */
   readonly maxFeeUsd: number | null;
-  /**
-   * Bps taken off every rate for one wallet's membership (`tenureDiscountBps`), never below 0 bps. Absent for a wallet
-   * with no membership. Not stored in `feeConfig`: Convex computes it per wallet and the app adds it to the rules.
-   */
+  /** Bps taken off every rate for one wallet's membership (`tenureDiscountBps`), never below 0 bps. */
   readonly memberDiscountBps?: number;
 }
 
@@ -116,7 +99,6 @@ export interface GasInputs {
   readonly nativeUsd8: bigint;
 }
 
-/** Basis of every action that does not move an LP position: the action amount, fee paid in the same token. */
 export interface AmountBasis {
   readonly kind: "amount";
   /** Action amount in the token's base units. */
@@ -126,7 +108,6 @@ export interface AmountBasis {
   readonly priceUsd8: bigint;
 }
 
-/** Basis of pledge and withdraw collateral: a USD value, fee paid in the debt stablecoin. */
 export interface LpValueBasis {
   readonly kind: "lpValue";
   /** The position's LPOracle value, USD with 8 decimals. */
@@ -211,21 +192,14 @@ export function feeBpsFor(rules: FeeRules, action: FeeAction): number {
   return discounted(rules.actionBps[action] ?? rules.defaultBps, rules);
 }
 
-/**
- * LP-value fee in the stablecoin's base units: `⌊valueUsd8 × bps × 10^decimals / (10⁴ × priceUsd8)⌋`, one division,
- * so it rounds down once and never exceeds `bps` of the position's value.
- */
+/** LP-value fee in the stablecoin's base units: `⌊valueUsd8 × bps × 10^decimals / (10⁴ × priceUsd8)⌋`, one division, so it rounds down once and never exceeds `bps` of the position's value. */
 export function lpValueFee(valueUsd8: bigint, bps: number, decimals: number, priceUsd8: bigint): bigint {
   if (priceUsd8 <= 0n) throw new Error("stablecoin price must be positive");
   const rate = BigInt(Math.round(bps * RATE_UNITS_PER_BPS));
   return (valueUsd8 * rate * 10n ** BigInt(decimals)) / (BigInt(10_000 * RATE_UNITS_PER_BPS) * priceUsd8);
 }
 
-/**
- * Fee `⌊amount × bps / 10⁴⌋` (or the LP-value fee for pledge and withdraw collateral), rounded down so the user never
- * pays above the stated rate, then cut to the USD cap (also rounded down). Gas `gasUnits × (baseFee + priorityFee) +
- * l1Fee`, valued at the native price.
- */
+/** Fee `⌊amount × bps / 10⁴⌋` (or the LP-value fee for pledge and withdraw collateral), rounded down so the user never pays above the stated rate, then cut to the USD cap (also rounded down). */
 export function quoteFee(rules: FeeRules, q: FeeQuoteInput): FeeQuote {
   if (q.gas.gasUnits < 0n) throw new Error("gas must be non-negative");
   const lp = LP_VALUE_ACTIONS.has(q.action);
@@ -273,11 +247,7 @@ export function quoteFee(rules: FeeRules, q: FeeQuoteInput): FeeQuote {
 /** Rules in force until a `feeConfig` row is written: 10 bps on every app action, no exemptions, no USD cap. */
 export const DEFAULT_FEE_RULES: FeeRules = { enabled: true, defaultBps: 10, actionBps: {}, exemptActions: [], maxFeeUsd: null };
 
-/**
- * The fee of an action charged once per token (an LP fee claim): one amount-basis quote per claimed token, each in that
- * token, e.g. 10 bps of 120 USDC and of 0.05 WETH claimed is 0.12 USDC and 0.00005 WETH. Gas is counted once, on the
- * first token's quote; the router call carries both amounts.
- */
+/** The fee of an action charged once per token (an LP fee claim): one amount-basis quote per claimed token, each in that token, e.g. 10 bps of 120 USDC and of 0.05 WETH claimed is 0.12 USDC and 0.00005 WETH. */
 export function quotePerToken(rules: FeeRules, action: FeeAction, bases: readonly AmountBasis[], gas: GasInputs): FeeQuote[] {
   if (!PER_TOKEN_ACTIONS.has(action)) throw new Error(`${action} is not charged per token`);
   const noGas: GasInputs = { ...gas, gasUnits: 0n, l1FeeWei: 0n };

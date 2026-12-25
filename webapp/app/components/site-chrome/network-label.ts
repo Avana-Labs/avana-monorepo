@@ -1,4 +1,3 @@
-/** The current network's block explorer, for Settings → Resources → Explorer (Sandbox and Anvil open Etherscan Sepolia). */
 const EXPLORERS: Record<string, string> = {
   "base-sepolia": "https://sepolia.basescan.org",
   Base: "https://basescan.org",

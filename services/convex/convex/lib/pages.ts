@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Builds each screen's numbers from the scope rows. The Lend row and the Hub block of a Borrow asset row read the
-// same Hub asset row; a Borrow asset row adds only its own Spoke slice; a pool row reads its market and the debt
-// the market backs. "Borrowed" is owed (drawn + premium) everywhere and "available" is the Hub's liquidity bounded
-// by the Spoke's cap room, never supplied − borrowed. Every USD figure of an asset uses its Lend Spoke's price. A
-// Lend or Borrow asset row names its Hub, so the same token on two Hubs gives two rows.
+// Builds each screen's numbers from the scope rows. "Borrowed" is owed (drawn + premium) everywhere and "available" is the Hub's liquidity bounded by the Spoke's cap room, never supplied − borrowed.
 
 import {
   type HubAssetRow,
@@ -27,7 +23,6 @@ import type { MarketSnapshotRow, PageContent, PoolBorrowable, AllocationRow, Int
 
 export type WithSlug<T> = T & { readonly slug: string };
 
-/** `chainId:hub:assetId`, the key a Hub asset is joined by. */
 export const hubAssetKey = (r: { chainId: number; hub: string; assetId: string }) => `${r.chainId}:${r.hub}:${r.assetId}`;
 
 const identity = (content: PageContent | null, fallback: { name: string; symbol: string }) => ({
@@ -43,15 +38,9 @@ const identity = (content: PageContent | null, fallback: { name: string; symbol:
 
 const units = (x: string | undefined) => BigInt(x ?? "0");
 
-/**
- * One Spoke's draw cap of a Hub asset, in the asset's units: what its users owe plus what it can still draw,
- * `owed + min(cap room, Hub liquidity)` (Aave V4's per-Spoke draw cap as the Spoke can use it now). The Hub's
- * liquidity is shared by every Spoke, so these do not add up to the Hub's supply. Reads a slice row or a stored
- * slice bucket (`owed`, `deficit`, `drawCap`) beside the Hub's `liquidity` at the same time.
- */
+/** One Spoke's draw cap of a Hub asset, in the asset's units: what its users owe plus what it can still draw, `owed + min(cap room, Hub liquidity)` (Aave V4's per-Spoke draw cap as the Spoke can use it now). */
 export function drawCapUnits(slice: { readonly owed?: string; readonly deficit?: string; readonly drawCap?: string }, liquidity: string | undefined, decimals: number): bigint {
   const owed = units(slice.owed);
-  // A bucket stored before the series carried `drawCap` has no cap: it reads as uncapped (the Hub's liquidity).
   const room = slice.drawCap === undefined ? null : capRoom({ owed: slice.owed ?? "0", deficit: slice.deficit ?? "0", drawCap: slice.drawCap }, decimals);
   const hub = units(liquidity);
   return owed + (room === null ? hub : room < hub ? room : hub);
@@ -68,17 +57,11 @@ function servedPrice(asset: HubAssetRow & { readonly priceStaleSince?: number },
   return { assetPriceUsd: Number(BigInt(price)) / 1e8, priceUpdatedAt: asset.timestamp * 1000 };
 }
 
-/**
- * The part of a Hub asset's supply APY that borrowers' risk premiums pay: the supply APY (drawn plus premium shares,
- * the stored `supplyRateRay`) minus the supply APY on the drawn part alone, as the Sandbox ledger defines it. 0 with
- * no premium shares.
- */
 export function riskPremiumApyPct(asset: Pick<HubAssetRow, "drawnRateRay" | "drawn" | "added" | "liquidityFeeBps" | "supplyRateRay">): number {
   const withoutPremium = supplyRateRay(BigInt(asset.drawnRateRay), BigInt(asset.drawn), BigInt(asset.added), asset.liquidityFeeBps);
   return Math.max(0, rayToApyPct(asset.supplyRateRay) - rayToApyPct(withoutPremium));
 }
 
-/** Lend list row and Lend page header: one Hub asset. */
 export function lendSnapshot(asset: WithSlug<HubAssetRow>, content: PageContent | null, symbol: string, hubLabel?: string): MarketSnapshotRow {
   const price = asset.priceUsd8;
   const suppliedUsd = usd(asset.added, asset.decimals, price);
@@ -88,8 +71,7 @@ export function lendSnapshot(asset: WithSlug<HubAssetRow>, content: PageContent 
     chainId: asset.chainId,
     ...identity(content, { name: symbol, symbol }),
     hubId: asset.hub,
-    // A price whose oracle read keeps failing is the last good one, kept for the totals; the pages read the asset's
-    // price as unavailable (F-052: partial pricing).
+    // A price whose oracle read keeps failing is the last good one, kept for the totals; the pages read the asset's price as unavailable (F-052: partial pricing).
     ...servedPrice(asset, price),
     ...(hubLabel ? { hubLabel } : {}),
     reserveFactorPct: bpsToPct(asset.liquidityFeeBps),
@@ -106,11 +88,6 @@ export function lendSnapshot(asset: WithSlug<HubAssetRow>, content: PageContent 
   };
 }
 
-/**
- * Borrow list row and Borrow asset page header: one CDP Spoke's debt reserve. Supplied, utilization and rates are
- * the Hub's (the same row the Lend page reads); borrowed is this Spoke's owed amount; available is this Spoke's
- * headroom `min(cap room, Hub liquidity)`.
- */
 export function assetSnapshot(
   reserve: WithSlug<SpokeReserveRow>,
   slice: HubAssetSpokeRow,
@@ -120,9 +97,7 @@ export function assetSnapshot(
   hubLabel?: string,
 ): MarketSnapshotRow {
   const price = asset.priceUsd8;
-  // One Spoke's figures, not the Hub's (a Spoke page showed the Hub's $20M and 44% as its own). Its
-  // draw cap is what it owes the Hub plus what it can still draw (cap room, never past the Hub's idle liquidity,
-  // which every Spoke shares); its utilization is its owed share of that cap.
+  // Its draw cap is what it owes the Hub plus what it can still draw (cap room, never past the Hub's idle liquidity, which every Spoke shares); its utilization is its owed share of that cap.
   const owedUsd = usd(slice.owed, asset.decimals, price);
   const headroomUsd = usd(spokeHeadroom(slice, asset), asset.decimals, price);
   const drawCapUsd = owedUsd + headroomUsd;
@@ -131,13 +106,11 @@ export function assetSnapshot(
     scope: "asset",
     chainId: reserve.chainId,
     ...identity(content, { name: symbol, symbol }),
-    // The Spoke's address, the key pool rows carry too, so the app can join a market to its debt reserves.
     spokeId: reserve.spoke,
     hubId: asset.hub,
     hubAssetKey: hubAssetKey(asset),
     hubLiquidityUsd: usd(asset.liquidity, asset.decimals, price),
-    // A price whose oracle read keeps failing is the last good one, kept for the totals; the pages read the asset's
-    // price as unavailable (F-052: partial pricing).
+    // A price whose oracle read keeps failing is the last good one, kept for the totals; the pages read the asset's price as unavailable (F-052: partial pricing).
     ...servedPrice(asset, price),
     ...(hubLabel ? { hubLabel } : {}),
     reserveFactorPct: bpsToPct(asset.liquidityFeeBps),
@@ -154,7 +127,6 @@ export function assetSnapshot(
   };
 }
 
-/** USD value of the debt a market backs, each reserve at its Hub asset's Lend Spoke price. */
 export function marketDebtUsd(debts: readonly MarketReserveDebtRow[], reserves: readonly SpokeReserveRow[], assets: ReadonlyMap<string, HubAssetRow>): number {
   let total = 0;
   for (const d of debts) {
@@ -165,16 +137,10 @@ export function marketDebtUsd(debts: readonly MarketReserveDebtRow[], reserves: 
   return total;
 }
 
-/** The reserve a market's headline borrow rate is quoted on: the Spoke's first borrowable debt reserve. */
 export function headlineReserve(reserves: readonly SpokeReserveRow[], spoke: string): SpokeReserveRow | undefined {
   return reserves.filter((r) => r.spoke === spoke && r.borrowable).sort((a, b) => Number(BigInt(a.reserveId) - BigInt(b.reserveId)))[0];
 }
 
-/**
- * Borrow list collateral row and pool page header: one market. Supplied is collateral value; borrowed is the debt
- * the market backs; available is the market's cap headroom; utilization is the loan-to-value of the market; the
- * borrow APR is this market's rate `drawnRate × (1 + collateralRisk)` on the Spoke's first debt reserve.
- */
 export function poolSnapshot(
   market: WithSlug<MarketRow>,
   debts: readonly MarketReserveDebtRow[],
@@ -195,7 +161,6 @@ export function poolSnapshot(
     scope: "pool",
     chainId: market.chainId,
     ...identity(content, { name: market.name, symbol: market.symbol }),
-    // The pair's icons from its tokens' listing entries when the market's own entry gives none.
     ...(!content?.visuals && tokenVisuals ? { visuals: tokenVisuals } : {}),
     spokeId: market.spoke,
     hubId: market.hub,
@@ -206,10 +171,8 @@ export function poolSnapshot(
     premiumBps: market.collateralRiskBps,
     suppliedUsd: collateralUsd,
     borrowedUsd: debtUsd,
-    // What the market can borrow now: Σ over its Spoke's debt reserves of what both speed windows allow (not the cap headroom).
     availableUsd: poolBorrowables(market, reserves, assets, () => "", slices).reduce((acc, b) => acc + (b.availableNowUsd ?? 0), 0),
     utilizationPct: collateralUsd > 0 ? Math.min(100, (debtUsd / collateralUsd) * 100) : 0,
-    // The LP fee APR of the market's range over the last 24 h (lib/windows.ts); 0 before the pool's first swap.
     supplyApyPct: pool24h.lpFeeAprPct ?? 0,
     borrowAprPct: headAsset ? rayToAprPct(marketBorrowRateRay(headAsset.drawnRateRay, market.collateralRiskBps)) : 0,
     tvlUsd: collateralUsd,
@@ -219,7 +182,6 @@ export function poolSnapshot(
   };
 }
 
-/** The rate curve card: Hub parameters and the current point, base rate only. */
 export function interestRateModel(slug: string, asset: HubAssetRow): InterestRateModel | null {
   if (!asset.rateCurve) return null;
   return {
@@ -235,10 +197,7 @@ export function interestRateModel(slug: string, asset: HubAssetRow): InterestRat
   };
 }
 
-/**
- * "Assets you can borrow" on a pool page: each debt reserve of the market's Spoke at this market's rate, with what the
- * market can borrow of it now under the speed limits and when more frees up (BOR-024).
- */
+/** "Assets you can borrow" on a pool page: each debt reserve of the market's Spoke at this market's rate, with what the market can borrow of it now under the speed limits and when more frees up (BOR-024). */
 export function poolBorrowables(
   market: MarketRow,
   reserves: readonly WithSlug<SpokeReserveRow>[],
@@ -269,11 +228,7 @@ export function poolBorrowables(
     .sort((x, y) => x.name.localeCompare(y.name));
 }
 
-/**
- * "Collateral markets borrowing this asset" on a Borrow asset page: the Spoke's owed amount split by the market
- * whose accounts owe it. Shares are of the Σ over markets, which equals the Spoke's owed amount up to one unit per
- * account (each account rounds up).
- */
+/** Shares are of the Σ over markets, which equals the Spoke's owed amount up to one unit per account (each account rounds up). */
 export function marketAllocation(
   reserve: SpokeReserveRow,
   asset: HubAssetRow,
@@ -293,8 +248,7 @@ export function marketAllocation(
       const valueUsd = usd(debt, asset.decimals, asset.priceUsd8);
       const collateralUsd = Number(BigInt(m.suppliedUsd8)) / 1e8;
       const content = contentOf(m.slug);
-      // The pair's own symbols ("USDC / USDe"), never the manifest id ("univ4-USDC-USDe-100") a market without its
-      // listing text carried, with icons that could not be split from it.
+      // The pair's own symbols ("USDC / USDe"), never the manifest id ("univ4-USDC-USDe-100") a market without its listing text carried, with icons that could not be split from it.
       const tokenSymbols = symbolOf ? m.tokens.map((token) => symbolOf(token)) : undefined;
       const pairName = tokenSymbols && tokenSymbols.length === 2 ? tokenSymbols.join(" / ") : undefined;
       return [
@@ -314,12 +268,10 @@ export function marketAllocation(
     .sort((a, b) => b.sharePct - a.sharePct);
 }
 
-/** Σ of a CDP Spoke's market rows, for the check that they reconcile to the Spoke's owed amount. */
 export function sumMarketDebt(debts: readonly MarketReserveDebtRow[], spoke: string, reserveId: string): bigint {
   return debts.filter((d) => d.spoke === spoke && d.reserveId === reserveId).reduce((acc, d) => acc + BigInt(d.debt), 0n);
 }
 
-/** The Lend page's allocation by Spoke: every slice with its share of the Hub's owed and added amounts. */
 export function spokeAllocation(asset: HubAssetRow, slices: readonly HubAssetSpokeRow[]) {
   const owed = BigInt(asset.owed);
   const added = BigInt(asset.added);
@@ -328,8 +280,7 @@ export function spokeAllocation(asset: HubAssetRow, slices: readonly HubAssetSpo
     rows: slices.map((s) => {
       const owedUsd = usd(s.owed, asset.decimals, asset.priceUsd8);
       const headroomUsd = s.kind === "cdp" ? usd(spokeHeadroom(s, asset), asset.decimals, asset.priceUsd8) : 0;
-      // The Spoke's own line, as its Borrow asset page shows it: draw cap = owed + what it can still draw, and its
-      // utilization of that line (never the Hub's).
+      // The Spoke's own line, as its Borrow asset page shows it: draw cap = owed + what it can still draw, and its utilization of that line (never the Hub's).
       const drawCapUsd = owedUsd + headroomUsd;
       return {
         spoke: s.spoke,

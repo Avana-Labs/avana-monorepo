@@ -1,24 +1,5 @@
 import { describe, expect, it } from "vitest"
-import {
-  compactPairLabel,
-  HOT_MARKET_LIMIT,
-  hasDepeggedToken,
-  hotMarketCaption,
-  pairName,
-  rankHotMarkets,
-  sparklinePath,
-  sparklinePointAt,
-  umbrellaStakeUsd,
-  type HotMarketCandidate,
-} from "../hot-markets-model"
-
-// P17: a row names its pair or token alone, short enough to show whole.
-describe("row names", () => {
-  it("writes a pair without spaces round the slash", () => {
-    expect(pairName(["WETH", "USDC", "DAI"])).toBe("WETH/USDC")
-    expect(compactPairLabel(" WBTC / USDT ")).toBe("WBTC/USDT")
-  })
-})
+import { HOT_MARKET_LIMIT, hasDepeggedToken, hotMarketCaption, rankHotMarkets, umbrellaStakeUsd, type HotMarketCandidate } from "../hot-markets-model"
 
 const market = (overrides: Partial<HotMarketCandidate>): HotMarketCandidate => ({
   id: "m",
@@ -123,16 +104,6 @@ describe("hasDepeggedToken", () => {
   })
 })
 
-describe("sparklinePath", () => {
-  // P17: every Hot markets row draws a line; a steady APY is a level one.
-  it("draws two or more points, a steady series as a level line, and nothing for fewer", () => {
-    expect(sparklinePath([1, 2], 10, 10)).toBe("M0.00,8.00L10.00,2.00")
-    expect(sparklinePath([1, 1], 10, 10)).toBe("M0.00,5.00L10.00,5.00")
-    expect(sparklinePath([1], 10, 10)).toBe("")
-    expect(sparklinePath(undefined, 10, 10)).toBe("")
-  })
-})
-
 // P34b: the muted line under each row's name.
 describe("hotMarketCaption", () => {
   it("gives a token market its price and a pair its deposits, falling back to deposits without a price", () => {
@@ -144,15 +115,5 @@ describe("hotMarketCaption", () => {
     expect(hotMarketCaption({ product: "loop", tvlUsd: 0 })).toEqual({ kind: "product", product: "loop" })
     expect(hotMarketCaption({ product: "borrow", tvlUsd: 0 })).toEqual({ kind: "product", product: "borrow" })
     expect(hotMarketCaption({ product: "lend", tvlUsd: 0 })).toBeNull()
-  })
-})
-
-describe("sparklinePointAt", () => {
-  it("finds the point nearest the pointer, on the line sparklinePath draws", () => {
-    expect(sparklinePointAt([1, 3, 2], 0, 56, 22)).toEqual({ index: 0, value: 1, x: 0, y: 20 })
-    expect(sparklinePointAt([1, 3, 2], 0.45, 56, 22)).toEqual({ index: 1, value: 3, x: 28, y: 2 })
-    expect(sparklinePointAt([1, 3, 2], 2, 56, 22)?.index).toBe(2)
-    expect(sparklinePointAt([5, 5], 0.5, 56, 22)?.y).toBe(11)
-    expect(sparklinePointAt([5], 0.5, 56, 22)).toBeNull()
   })
 })

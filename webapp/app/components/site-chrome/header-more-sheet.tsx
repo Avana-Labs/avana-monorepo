@@ -23,8 +23,6 @@ import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { cn } from "@/lib/utils"
 import { HeaderPanel } from "./header-panel"
 import { NetworkModeSwitch } from "./network-switch"
-// In this sheet's own chunk, not lazy: a lazy part opened the sheet on its four rows, then grew it to the full layout
-// mid-slide. The chunk loads when the page is idle.
 import { NotificationsSheetSections, useWarmNotificationsSheet } from "./notifications-panel"
 
 const loadSettingsSections = () => import("./settings-sections")
@@ -59,13 +57,7 @@ const ICON_CLASS = "size-[18px] shrink-0 text-muted-foreground"
 
 type PickItem = { id: string; label: ReactNode; icon: ReactNode; lang?: string }
 
-/**
- * The phone header's "⋯" (after pro.aave.com's phone header), in groups split by a line:
- * Network (Sandbox | Sepolia, switched in place); with a wallet, the notifications' Summary and Needs you; Theme,
- * Language, Currency and Settings, each opening its list in the same sheet; with a wallet, the health card, two
- * Things to watch and View portfolio. Signed out it is Network and the four rows. There is no separate
- * Notifications view: this sheet is the phone's notifications.
- */
+/** Signed out it is Network and the four rows. */
 export function HeaderMoreSheet({ initialOpen = false }: { initialOpen?: boolean }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(initialOpen)
@@ -73,15 +65,12 @@ export function HeaderMoreSheet({ initialOpen = false }: { initialOpen?: boolean
   const { theme, setTheme } = useTheme()
   const { language, setLanguage, currency, setCurrency } = useLocaleDisplayPreferences()
   const networkMode = useNetworkMode()
-  // Mounted (closed) from the page's idle moment: the notifications' numbers are read now, so the first open shows them.
   useWarmNotificationsSheet()
   // Settings' list too, so opening it never shows an empty block first.
   useEffect(() => {
     void loadSettingsSections().catch(() => undefined)
   }, [])
 
-  // Back to the root view as the sheet opens, not as it closes: a view swapped during the exit slide resized the sheet
-  // on its way down.
   const onOpenChange = (next: boolean) => {
     setOpen(next)
     if (next) setView("root")
@@ -208,7 +197,6 @@ export function HeaderMoreSheet({ initialOpen = false }: { initialOpen?: boolean
       labelledBy="header-more-title"
       testId="header-more-sheet"
       restMax={MORE_SHEET_REST_MAX}
-      // A view the visitor opens, or a network switched from the sheet, eases it to its new height; nothing else does.
       view={`${view}:${networkMode ?? ""}`}
       trigger={
         <button type="button" aria-label={t("More")} title={t("More")} className={HEADER_ROUND_BUTTON_CLASS}>

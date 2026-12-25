@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Collateral markets by scope key, with the debt each backs per debt reserve.
 
 import { v } from "convex/values";
 import { type QueryCtx, query } from "./_generated/server";
@@ -24,11 +23,7 @@ export const list = query({
   handler: async (ctx, { chainId, spoke }) => listMarkets(ctx, chainId, spoke),
 });
 
-/**
- * `list` with only the fields the live web subscribers read (wallet balances, the Wallet tab, the v2 wrapper). It
- * leaves out the read time (`updatedAt`, `blockNumber`) and the borrow and liquidation blocks, so the sampler's
- * unchanged rewrites leave the result equal and Convex sends subscribers nothing; the payload is about half of `list`.
- */
+/** It leaves out the read time (`updatedAt`, `blockNumber`) and the borrow and liquidation blocks, so the sampler's unchanged rewrites leave the result equal and Convex sends subscribers nothing; the payload is about half of `list`. */
 export const listLite = query({
   args: { chainId: v.optional(v.number()), spoke: v.optional(v.string()) },
   handler: async (ctx, { chainId, spoke }) => (await listMarkets(ctx, chainId, spoke)).map(liteMarket),
@@ -48,10 +43,6 @@ function liteMarket(m: ListedMarket) {
       };
 }
 
-/**
- * Only what the wallet balance reader needs (webapp `BalanceMarket`): every connected page loads this list, so it
- * carries half of `listLite`'s bytes and arrives sooner.
- */
 export const listForWallet = query({
   args: { chainId: v.number() },
   handler: async (ctx, { chainId }) => (await listMarkets(ctx, chainId, undefined)).map(walletMarket),
@@ -64,12 +55,10 @@ function walletMarket(m: ListedMarket) {
         ammProtocol: x.ammProtocol, integrationId: x.integrationId, vaultToken: x.vaultToken, vaultDecimals: x.vaultDecimals,
         acceptedPrice: x.acceptedPrice, collateralFactorBps: x.collateralFactorBps, lpVault: x.lpVault, riskModule: x.riskModule,
         integrationKind: x.integrationKind, pool: x.pool,
-        // A frozen band (the old wide bands after the 21 Dec relist) takes no new pledge or borrow; the action pages block them.
         frozen: x.frozen,
       };
 }
 
-/** `listLite` of every chain and `listForWallet` of one, from one read of the table. */
 export async function readMarketLists(ctx: QueryCtx, chainId: number) {
   const all = await listMarkets(ctx, undefined, undefined);
   return { lite: all.map(liteMarket), wallet: all.filter((m) => m.chainId === chainId).map(walletMarket) };

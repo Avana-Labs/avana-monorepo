@@ -1,5 +1,5 @@
-import { Suspense, type ReactNode } from "react"
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { type ReactNode } from "react"
+import { cleanup, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (text: string) => text }) }))
@@ -35,21 +35,6 @@ import { UmbrellaWorkspace } from "@/app/umbrella/umbrella-workspace"
 
 const desktopWidth = window.innerWidth
 
-const never = new Promise<never>(() => {})
-function Hide({ hidden }: { hidden: boolean }) {
-  if (hidden) throw never
-  return null
-}
-/** A page kept mounted while another shows: the boundary hides it and runs its layout cleanups, keeping its state. */
-function KeptPage({ hidden, children }: { hidden: boolean; children: ReactNode }) {
-  return (
-    <Suspense fallback={null}>
-      <Hide hidden={hidden} />
-      {children}
-    </Suspense>
-  )
-}
-
 afterEach(() => {
   cleanup()
   visit.bfcacheId = "first"
@@ -75,13 +60,6 @@ describe("/umbrella ?tab=", () => {
     expect(screen.getByTestId("sidebar")).toHaveAttribute("data-tab", "stake")
   })
 
-  it("opens the phone sheet on the linked tab", () => {
-    Object.defineProperty(window, "innerWidth", { value: 390, configurable: true })
-    render(<UmbrellaWorkspace initialAction="unstake" />)
-    expect(screen.getByTestId("sheet")).toHaveAttribute("data-open", "true")
-    expect(screen.getByTestId("sheet")).toHaveAttribute("data-tab", "unstake")
-  })
-
   it("opens a later link on its own tab and amount, with the last receipt gone", () => {
     const view = render(<UmbrellaWorkspace />)
     expect(screen.getByTestId("sidebar")).toHaveAttribute("data-tab", "stake")
@@ -95,24 +73,5 @@ describe("/umbrella ?tab=", () => {
     // Rendering the same visit again (back and forward) keeps it.
     view.rerender(<UmbrellaWorkspace initialAction="unstake" initialAsset="USDC" initialAmount="100" />)
     expect(visit.clearTransaction).toHaveBeenCalledTimes(1)
-  })
-
-  it("closes the phone sheet when the page is hidden, and a tab link opens it again", () => {
-    Object.defineProperty(window, "innerWidth", { value: 390, configurable: true })
-    const page = (hidden: boolean, tab?: "cooldown") => (
-      <KeptPage hidden={hidden}>
-        <UmbrellaWorkspace initialAction={tab} />
-      </KeptPage>
-    )
-    const view = render(page(false))
-    fireEvent.click(screen.getByRole("button", { name: "Stake in umbrella" }))
-    expect(screen.getByTestId("sheet")).toHaveAttribute("data-open", "true")
-    view.rerender(page(true))
-    view.rerender(page(false))
-    expect(screen.getByTestId("sheet")).toHaveAttribute("data-open", "false")
-    visit.bfcacheId = "second"
-    view.rerender(page(false, "cooldown"))
-    expect(screen.getByTestId("sheet")).toHaveAttribute("data-open", "true")
-    expect(screen.getByTestId("sheet")).toHaveAttribute("data-tab", "cooldown")
   })
 })

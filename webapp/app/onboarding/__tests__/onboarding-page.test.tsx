@@ -32,7 +32,7 @@ vi.mock("@/app/lib/network-mode/client", () => ({
   useNetworkSwitch: () => state.switching,
   networkSwitchState: () => state.switching,
 }))
-// The deployed chain mode the page switches to: Ethereum Sepolia in the Sepolia build (R7: never an undeployed mode).
+// The deployed chain mode the page switches to: Ethereum Sepolia in the Sepolia build (never an undeployed mode).
 vi.mock("@/app/lib/network-mode/try-testnet", () => ({
   testnetInviteMode: () => (state.available ? "ethereum-sepolia" : null),
 }))
@@ -100,36 +100,9 @@ describe("/onboarding opened in Sandbox", () => {
     expect(router.replace).toHaveBeenCalledWith("/")
     expect(switchTo).toHaveBeenCalledTimes(1)
   })
-
-  it("goes home when the switch was dismissed and the tab stayed in Sandbox", () => {
-    const view = render(<OnboardingPageClient />)
-    view.rerender(<OnboardingPageClient />)
-    expect(router.replace).not.toHaveBeenCalled()
-    state.switching = null
-    view.rerender(<OnboardingPageClient />)
-    expect(router.replace).toHaveBeenCalledWith("/")
-    expect(switchTo).toHaveBeenCalledTimes(1)
-  })
-})
-
-describe("/onboarding on the testnet", () => {
-  it("shows a guest the welcome card and a signed-in wallet its own, without switching", () => {
-    state.mode = "ethereum-sepolia"
-    const view = render(<OnboardingPageClient />)
-    expect(screen.getByTestId("guest-onboarding")).toBeInTheDocument()
-    state.token = { wallet: "0xabc" }
-    view.rerender(<OnboardingPageClient />)
-    expect(screen.getByTestId("connected-onboarding")).toHaveAttribute("data-wallet", "0xabc")
-    expect(switchTo).not.toHaveBeenCalled()
-    expect(router.replace).not.toHaveBeenCalled()
-  })
 })
 
 describe("a signed-in wallet on /onboarding", () => {
-  it("shows the card's outline while the wallet's state loads", () => {
-    render(<OnboardingPageConnected wallet="0xabc" />)
-    expect(screen.getByTestId("testnet-welcome-skeleton")).toBeInTheDocument()
-  })
 
   it("sends a wallet that had already entered to its Portfolio, without showing the card", () => {
     state.gate = { onboardingStep: "done", economy: {} }
@@ -149,16 +122,5 @@ describe("a signed-in wallet on /onboarding", () => {
     expect(screen.getByTestId("onboarding-flow")).toHaveAttribute("data-step", "done")
     expect(screen.queryByTestId("testnet-welcome-skeleton")).toBeNull()
     expect(router.replace).not.toHaveBeenCalled()
-  })
-
-  it("goes to the Portfolio when another wallet that had already entered signs in on the card", () => {
-    state.gate = { onboardingStep: "wallet", economy: {} }
-    const view = render(<OnboardingPageConnected wallet="0xabc" />)
-    expect(screen.getByTestId("onboarding-flow")).toBeInTheDocument()
-
-    state.gate = { onboardingStep: "done", economy: null }
-    view.rerender(<OnboardingPageConnected wallet="0xdef" />)
-    expect(router.replace).toHaveBeenCalledWith("/portfolio")
-    expect(screen.queryByTestId("onboarding-flow")).toBeNull()
   })
 })

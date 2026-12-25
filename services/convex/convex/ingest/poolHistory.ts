@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// A newly listed pool's history before its listing block, so its charts start with data: ranges of the indexer's
-// pool-history endpoint from `POOL_HISTORY_DAYS` (default 90) before the listing to the block before it, applied
-// in order, each once.
 
 import { v } from "convex/values";
 import { chainById } from "@avana/services-common/chains";
@@ -14,7 +11,6 @@ import { exportClient } from "../lib/exportClient.ts";
 /** Blocks per request; the endpoint accepts up to 50,000. */
 const RANGE = 10_000n;
 
-/** Imports v2 buckets omitted by the earlier indexer, independently of the live series cursor. */
 export const replayV2 = internalAction({
   args: { chainId: v.number(), afterTime: v.optional(v.number()) },
   handler: async (ctx, { chainId, afterTime }) => {

@@ -3,7 +3,7 @@ import { estimateLendPreview } from "@/app/lib/action-system/lend-estimate"
 
 const input = { amount: 500, supplied: 1_000, principal: 900, priceUsd: 2, apy: 0.04, availableLiquidity: 1_200 }
 
-// S7-10: a typed amount read "$0.00" with no rows for about two seconds, until the chain preview landed.
+// A typed amount read "$0.00" with no rows for about two seconds, until the chain preview landed.
 describe("estimateLendPreview", () => {
   it("adds a deposit to the supply at once", () => {
     const { before, after } = estimateLendPreview({} as never, { ...input, kind: "deposit" })

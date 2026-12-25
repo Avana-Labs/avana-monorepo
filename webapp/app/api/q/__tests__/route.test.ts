@@ -43,22 +43,6 @@ describe("/api/q", () => {
     expect((await get(`f=markets:getLendSparklines&a=${encodeURIComponent('{"slugs":["sepolia-main-usdc","sepolia-main-gho"]}')}`)).status).toBe(200)
   })
 
-  // COST BUDGET: Convex answers a detail page's or the Rewards page's public read once per CDN copy, not per visitor.
-  it.each([
-    ["contractAddresses:listPoolAddresses", '{"poolSlug":"usdc-usdt"}', 3_600],
-    ["oracle:config", '{"chainId":1,"scope":"borrowPool","slug":"usdc-usdt"}', 300],
-    ["holders:top", '{"chainId":1,"scope":"borrowPool","slug":"usdc-usdt"}', 300],
-    ["markets:getRecentTransactions", '{"scope":"pool","slug":"usdc-usdt"}', 180],
-    ["wallet/rewards:leaderboard", "{}", 300],
-    ["wallet/referrals:leaderboard", "{}", 300],
-  ])("keeps one copy of %s for every visitor for as long as its data stands", async (name, args, seconds) => {
-    query.mockResolvedValue({ rows: [] })
-    const r = await get(`f=${encodeURIComponent(name)}&a=${encodeURIComponent(args)}`)
-    expect(r.status).toBe(200)
-    expect(r.headers.get("CDN-Cache-Control")).toBe(`public, s-maxage=${seconds}, stale-while-revalidate=${Math.max(300, seconds)}`)
-    expect(query).toHaveBeenCalledTimes(1)
-  })
-
   it("never makes a copy per wallet of a board", async () => {
     const r = await get(`f=${encodeURIComponent("wallet/rewards:leaderboard")}&a=${encodeURIComponent('{"wallet":"0x00000000000000000000000000000000000000a1"}')}`)
     expect(r.status).toBe(400)

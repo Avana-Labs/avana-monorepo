@@ -85,7 +85,7 @@ type MarketHeroChartProps = {
    */
   showAxes?: boolean
   /**
-   * A panel for a left column (UX13, Portfolio's hero as Aave Pro's home): the balance and this panel sit on the left,
+   * A panel for a left column (Portfolio's hero as Aave Pro's home): the balance and this panel sit on the left,
    * the chart on the right under its range menu, stacked on a phone. The balance keeps following the hover.
    */
   aside?: ReactNode
@@ -93,12 +93,12 @@ type MarketHeroChartProps = {
   asideLabel?: ReactNode
   /**
    * The history is still loading: the plot shows the detail pages' loading wave (ChartSkeleton) and the balance no
-   * change, instead of a flat line at today's figure whose color then flips once the history lands (C43: one loading look).
+   * change, instead of a flat line at today's figure whose color then flips once the history lands (one loading look).
    */
   loading?: boolean
   /**
    * How `loading` looks: the detail pages' drifting wave (the default), or calm skeleton bars where the plot and the
-   * balance's change line will be (Portfolio, 21 Dec: no fake wave before the wallet's own chart).
+   * balance's change line will be (Portfolio: no fake wave before the wallet's own chart).
    */
   loadingLook?: "wave" | "skeleton"
   /** The balance is not complete yet: it reads as a gray pill until it is. */
@@ -178,7 +178,7 @@ export function MarketHeroChart({
 
   const rangePoints = feed.rangeData[activeRange]
   // A line that is zero all along (a Spoke nothing was ever borrowed from) is the empty state, not a flat $0 line on a
-  // made-up $0–$6 axis under "$0.00 ▲ $0.00" (B18).
+  // made-up $0–$6 axis under "$0.00 ▲ $0.00".
   const allZero = !renderPlot && rangePoints.length > 0 && rangePoints.every((point) => point.value === 0)
   const points = emptyMessage || allZero ? NO_POINTS : rangePoints
   const tipValue = points[points.length - 1]?.value ?? feed.rangeData.All.at(-1)?.value ?? 0
@@ -201,7 +201,7 @@ export function MarketHeroChart({
 
   const deltaAbs = scrub ? displayValue - firstValue : rangeChange.changeAbs
   const deltaPct = scrub ? scrubPct : rangeChange.pct
-  // A rate's change is its points ("45.20% → 47.30%" reads +2.10%), never also a % of a % (R1#18).
+  // A rate's change is its points ("45.20% → 47.30%" reads +2.10%), never also a % of a %.
   const pointsDelta = feed.valueFormat === "percent"
   const deltaText = pointsDelta
     ? `${fixedDigits(Math.abs(deltaAbs), 2)} pp`
@@ -242,7 +242,7 @@ export function MarketHeroChart({
     />
   ) : null
   const footer = showFooter ? (
-    // C26: every chart, phones and desktop, puts its line tabs on the left of the row and its ranges
+    // Every chart, phones and desktop, puts its line tabs on the left of the row and its ranges
     // on the right, so the two never trade sides between pages.
     <div
       className={cn("mt-3", CHART_CONTROLS_ROW_CLASS)}
@@ -363,8 +363,9 @@ function ChartMetricSelector({
     <div
       className={cn(
         "inline-flex w-fit items-center gap-0.5 rounded-full border border-border bg-background p-0.5",
-        // Where a language's labels outgrow a phone's row, the tabs scroll instead.
-        tight && "min-w-0 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden",
+        // Where a language's labels outgrow a phone's row, the tabs scroll sideways instead; never up and down (the
+        // buttons' touch areas are taller than the pill, and overflow-x alone made it scroll vertically).
+        tight && "min-w-0 max-sm:overflow-x-auto max-sm:overflow-y-hidden max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden",
       )}
     >
       {tabs.map((tab) => {
@@ -373,7 +374,7 @@ function ChartMetricSelector({
           <button
             key={tab}
             type="button"
-            // Which line the chart draws, for screen readers too (R2#19).
+            // Which line the chart draws, for screen readers too.
             aria-pressed={active}
             onClick={() => onTabChange?.(tab)}
             className={cn(

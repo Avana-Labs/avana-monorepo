@@ -19,7 +19,6 @@ export function CarouselArrowButtons({
   canNext: boolean
   onPrev: () => void
   onNext: () => void
-  /** Already translated by the caller; without one the arrows read the viewer's "Previous" / "Next". */
   prevLabel?: string
   nextLabel?: string
 }) {
@@ -36,8 +35,6 @@ export function CarouselArrowButtons({
   )
 }
 
-// Snap can cancel `behavior: "smooth"` and jump; lift it for the animation, then restore.
-// `generationRef` lets a newer scroll or drag cancel an older animation's restore.
 function smoothScrollBy(scroller: HTMLDivElement, left: number, generationRef: { current: number }) {
   const generation = ++generationRef.current
   scroller.style.scrollSnapType = "none"
@@ -52,17 +49,10 @@ function smoothScrollBy(scroller: HTMLDivElement, left: number, generationRef: {
   window.setTimeout(restoreSnap, 550)
 }
 
-/** -1 where the cards run right to left: `scrollLeft` then goes from 0 down. */
 const readingSign = (scroller: HTMLElement) => (getComputedStyle(scroller).direction === "rtl" ? -1 : 1)
 
-/** Pointer travel (px) before a mouse press becomes a drag, so clicks on cards still work. */
 const DRAG_THRESHOLD_PX = 6
 
-/**
- * Native horizontal scroller with arrow controls. Trackpad and touch swipes scroll it
- * natively; `dragToScroll` adds click-and-drag for a mouse, snapping to the nearest card
- * on release.
- */
 export function useOverflowCarousel({ dragToScroll = false }: { dragToScroll?: boolean } = {}) {
   const scrollerRef = useRef<HTMLDivElement>(null)
   const scrollGenerationRef = useRef(0)
@@ -110,7 +100,6 @@ export function useOverflowCarousel({ dragToScroll = false }: { dragToScroll?: b
         drag.moved = true
         scrollGenerationRef.current += 1
         scroller.setPointerCapture?.(event.pointerId)
-        // Snap and smooth scrolling would fight the pointer; lift them for the drag.
         scroller.style.scrollSnapType = "none"
         scroller.style.scrollBehavior = "auto"
         scroller.style.cursor = "grabbing"
@@ -133,7 +122,6 @@ export function useOverflowCarousel({ dragToScroll = false }: { dragToScroll?: b
         suppressClick = false
       }, 0)
 
-      // Settle on the card nearest the scroller's start edge, as the snap would.
       const rtl = readingSign(scroller) < 0
       const style = getComputedStyle(scroller)
       const padStart = Number.parseFloat(rtl ? style.scrollPaddingRight : style.scrollPaddingLeft) || 0

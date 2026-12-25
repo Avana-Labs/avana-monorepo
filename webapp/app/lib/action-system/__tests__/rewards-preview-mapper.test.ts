@@ -1,18 +1,9 @@
 import { describe, expect, it } from "vitest"
-import { getActionDescriptor, isValidAction, resolveActionCloseHref } from "@/app/lib/action-system/contracts"
 import { mapRewardsRedeemPreviewToActionUi } from "@/app/lib/action-system/adapters/rewards-preview-mapper"
 
 const labels = { points: "1,300 AVA", discount: "2 bps off", validUntil: "12/16/2026", pointsLeft: "300 AVA" }
 
 describe("the redeem action", () => {
-  it("is the rewards claim action page", () => {
-    expect(isValidAction("rewards", "claim")).toBe(true)
-    expect(isValidAction("rewards", "deposit")).toBe(false)
-    expect(getActionDescriptor("rewards", "claim")).toMatchObject({ title: "Redeem AVA", primaryVerb: "Redeem" })
-    expect(resolveActionCloseHref("rewards")).toBe("/rewards")
-    expect(resolveActionCloseHref("rewards", "/portfolio?tab=wallet")).toBe("/portfolio?tab=wallet")
-  })
-
   it("previews the points spent, the discount, when it ends and the points left", () => {
     const ui = mapRewardsRedeemPreviewToActionUi({ allowed: true, points: 1000, labels })
     expect(ui).toMatchObject({

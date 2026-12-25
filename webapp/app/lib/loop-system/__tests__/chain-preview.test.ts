@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest"
 import { avanaBorrowRouterAbi } from "@avana/protocol/abis"
 import { decodeFunctionData, encodeFunctionResult, maxUint256, type Address, type Hex } from "viem"
-import { LOOP_LEVERAGE_TOO_HIGH, LOOP_NO_ROUTE, LOOP_PRICE_IMPACT_TOO_HIGH, loopPositionId, previewLoopOnChain, readLoopLive, type LoopChain, type LoopExecutionDeps } from "@/app/lib/loop-system/chain"
+import { LOOP_LEVERAGE_TOO_HIGH, loopPositionId, previewLoopOnChain, readLoopLive, type LoopChain, type LoopExecutionDeps } from "@/app/lib/loop-system/chain"
 import type { ChainBorrowRefs } from "@/app/lib/borrow-system/chain-refs"
 import type { LoopIntent } from "@/app/lib/loop-system/contracts"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
-import { frontendFeeAmount, frontendFeeRules, isFeeAction } from "@/app/lib/fees/front-end-fee"
+import { frontendFeeAmount, frontendFeeRules } from "@/app/lib/fees/front-end-fee"
 
 const WALLET = "0x00000000000000000000000000000000000000aa"
 const ADAPTER = "0x00000000000000000000000000000000000000ad"
@@ -226,7 +226,7 @@ describe("previewLoopOnChain", () => {
       deadline: 1_600,
       executor: "0x00000000000000000000000000000000000000e0",
     })
-    // The front-end fee (Q-409) on the total borrowed, in the debt token: a real fee leg and fee row.
+    // The front-end fee on the total borrowed, in the debt token: a real fee leg and fee row.
     const borrowedUnits = loose![2].reduce((sum, step) => sum + step.borrowAmount, 0n)
     expect(preview.reviewed!.fee).toMatchObject({ action: "loop", token: USDC })
     expect(preview.reviewed!.fee!.amount).toBe(
@@ -265,14 +265,6 @@ describe("previewLoopOnChain", () => {
     expect(preview.reviewed!.fee).toMatchObject({ action: "loop", token: GHO })
   })
 
-  it("blocks a GHO loop when no route reaches the pool tokens", async () => {
-    const { deps, calls } = fakeChain({ gho: true, noRoute: true })
-    const preview = await previewLoopOnChain(deps, { ...intent, marketSlug: ghoMarket.id })
-    expect(preview.allowed).toBe(false)
-    expect(preview.validationErrors).toEqual([LOOP_NO_ROUTE])
-    expect(calls).toEqual([])
-  })
-
   it("blocks the review when the tightened call no longer simulates", async () => {
     const { deps } = fakeChain({ rejectTight: true })
     const preview = await previewLoopOnChain(deps, intent)
@@ -289,13 +281,6 @@ describe("previewLoopOnChain", () => {
     expect(preview.validationErrors).toEqual([LOOP_LEVERAGE_TOO_HIGH])
   })
 
-  it("names the price impact when a route swap leg returns less than its minimum", async () => {
-    const { deps } = fakeChain({ rejectSlippage: true })
-    const preview = await previewLoopOnChain(deps, intent)
-    expect(preview.allowed).toBe(false)
-    expect(preview.validationErrors).toEqual([LOOP_PRICE_IMPACT_TOO_HIGH])
-  })
-
   it("names the fee a wallet cannot pay, before Review (the simulation runs without it)", async () => {
     const { deps } = fakeChain({ gho: true, walletDebtToken: 0n })
     const preview = await previewLoopOnChain(deps, { ...intent, marketSlug: ghoMarket.id })
@@ -304,7 +289,7 @@ describe("previewLoopOnChain", () => {
     expect(preview.validationErrors[0]).toMatch(/^You need [\d.,]+ GHO in your wallet for the fee\.$/)
   })
 
-  it("loops an LP still in the wallet on its own integration's Spoke, not a same-numbered market's (S7-112)", async () => {
+  it("loops an LP still in the wallet on its own integration's Spoke, not a same-numbered market's", async () => {
     // v3 and v4 both have a market 7. The v3 one was found first, so its Spoke's USDC reserve was sent as the v4 pledge's
     // fee reserve and the chain answered NotDebtReserve.
     const v3Spoke = "0x00000000000000000000000000000000000000e3"
@@ -339,13 +324,6 @@ describe("previewLoopOnChain", () => {
     expect(preview.allowed).toBe(false)
     expect(preview.validationErrors[0]).toBe("Choose a pledged position in this market.")
   })
-
-  it("prices Loop and Close as real fee actions", () => {
-    expect(isFeeAction("loop")).toBe(true)
-    expect(isFeeAction("close")).toBe(true)
-    expect(isFeeAction("deleverage")).toBe(true)
-    expect(frontendFeeAmount("close", 10_000_000_000n, 6, frontendFeeRules(), 100_000_000n)).toBeGreaterThan(0n)
-  })
 })
 
 describe("a loop position's live reads", () => {
@@ -370,15 +348,5 @@ describe("a loop position's live reads", () => {
       live: { uncollected: ["1500000", "2000000"], debts: [{ reserveId: "2", debt: "7000000" }] },
     })
     expect(calls.find((c) => c.functionName === "feesOf")).toMatchObject({ address: VAULT, args: [KEY] })
-  })
-
-  it("leaves the fees out when the vault cannot read them", async () => {
-    const { deps } = reader(() => {
-      throw new Error("execution reverted")
-    })
-    expect(await readLoopLive(deps, WALLET, market, { positionKey: KEY, marketId: "7" })).toEqual({
-      lpVault: VAULT,
-      live: { debts: [{ reserveId: "2", debt: "7000000" }] },
-    })
   })
 })

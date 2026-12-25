@@ -1,7 +1,4 @@
-/**
- * Keep lend detail headline util/APR on the Convex snapshot path.
- * IRM may supply curve protocol parameters only — never overwrite live tips.
- */
+/** Keep lend detail headline util/APR on the Convex snapshot path. IRM may supply curve protocol parameters only — never overwrite live tips. */
 export function resolveLendHeadlineRates(input: {
   snapshotBacked: boolean
   detailUtilizationPct: number

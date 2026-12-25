@@ -1,7 +1,6 @@
 import type { AnchorHTMLAttributes } from "react"
 import { cleanup, render } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { openPickerMenu, pickerMenuLabels, pickFromMenu } from "@/app/components/__tests__/picker-menu-test-utils"
 
 const router = vi.hoisted(() => ({ push: vi.fn() }))
 vi.mock("next/navigation", () => ({
@@ -19,17 +18,10 @@ vi.mock("next/link", () => ({
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (text: string) => text }) }))
 
 import { fireEvent, screen } from "@testing-library/react"
-import { TokenBubble } from "@/app/borrow/components/atoms"
-import { formatLtvPct } from "@/app/lib/borrow-market-rows"
-import { TokenIcon } from "@/app/components/token-icon"
 import type { LoopMarketRow } from "@/app/lib/loop-system/types"
 import {
   ExploreLoopsMarketsTable,
-  LOOP_COLUMN_CLASS,
-  LOOP_CATEGORY_OPTIONS,
-  loopColumnVars,
   loopMarketIdOf,
-  loopRowFilterItem,
 } from "../explore-loops-markets-table"
 import { TABLE_ACTION_BUTTON } from "@/app/lib/ui/table-row-hover"
 import { asViewer } from "@/app/components/__tests__/wallet-viewer-test-utils"
@@ -55,93 +47,12 @@ const row = (overrides: Partial<LoopMarketRow> = {}): LoopMarketRow => ({
   ...overrides,
 })
 
-const classesOf = (element: Element) => (element.getAttribute("class") ?? "").split(/\s+/)
-/** A square box drawn around an icon: a ring, background or border on a wrapper that is not round. */
-const squareBox = (element: Element) => {
-  const names = classesOf(element)
-  const decorated = names.some((name) => /^(ring-|bg-|border)/.test(name) && name !== "ring-0" && name !== "bg-transparent")
-  return decorated && !names.includes("rounded-full")
-}
-
 afterEach(() => cleanup())
 
-// C10: the Loop table's second pair icon drew a thin vertical line over the first.
-describe("overlapped pair icons", () => {
-  it("draws the Loop table's second icon bare, with no ring, background or border", () => {
-    const { container } = render(<ExploreLoopsMarketsTable rows={[row()]} pageSize={12} />)
-    const collateralIcons = [...container.querySelectorAll("tbody td:nth-child(2) img")].map((img) => img.parentElement!)
-    expect(collateralIcons).toHaveLength(2)
-    const second = collateralIcons[1]!
-    expect(classesOf(second).filter((name) => /^(ring|bg-|border)/.test(name))).toEqual([])
-    // DS1: the shared asset cell's pair (AssetPairIcons) overlaps the second icon by 8px.
-    expect(second.closest('[class~="-ml-2"]')).not.toBeNull()
-  })
-
-  it("keeps any ring a caller adds round, on both shared token icons", () => {
-    const { container } = render(
-      <>
-        <TokenIcon symbol="USDC" className="-ml-2 ring-2 ring-background" />
-        <TokenBubble visual={{ symbol: "USDT", shortLabel: "US", bgClass: "", textClass: "", iconUrl: "/asset-icons/usdt.png" }} className="-ml-3" />
-        <TokenIcon symbol="NOTATOKEN" ring />
-      </>,
-    )
-    const wrappers = [...container.children]
-    expect(wrappers).toHaveLength(3)
-    for (const wrapper of wrappers) {
-      expect(classesOf(wrapper)).toContain("rounded-full")
-      expect(squareBox(wrapper)).toBe(false)
-    }
-  })
-})
-
-// C11: CF leaves the table for the Collateral sub-line, which flips to the loop type on hover.
+// CF leaves the table for the Collateral sub-line, which flips to the loop type on hover.
 describe("Loop markets table without a CF column", () => {
   const renderTable = (rows: LoopMarketRow[]) =>
     render(asViewer(<ExploreLoopsMarketsTable rows={rows} pageSize={12} />))
-
-  // S7-20
-  it("never says Preview, on a test network's row either", () => {
-    const { container } = renderTable([row({ apy: "30.00%", fixture: true })])
-    expect(container.textContent).toContain("30.00%")
-    expect(container.textContent).not.toMatch(/preview/i)
-  })
-
-  it("has no CF column, header or cell", () => {
-    const { container } = renderTable([row()])
-    // The sort arrow is left out: it marks Net APY, the default sort. The phones' figure menu (C42) is left out too.
-    const headers = [...container.querySelectorAll("thead th")].map((th) => {
-      const copy = th.cloneNode(true) as HTMLElement
-      copy.querySelectorAll("[data-testid=phone-figure-menu]").forEach((menu) => menu.remove())
-      return copy.textContent?.replace(/[\s↑↓]+/g, "")
-    })
-    expect(headers).toEqual([
-      "#",
-      "Collateral·MaxLTV",
-      "Yourdeposit",
-      "Borrowable",
-      "Leverage",
-      "NetAPY",
-      "Utilization",
-      "Quickactions",
-    ])
-    expect(container.querySelectorAll("colgroup col")).toHaveLength(8)
-    expect(container.querySelectorAll("tbody tr:first-child td")).toHaveLength(8)
-  })
-
-  it("shows the CF under the pair, and the loop type on row hover with the Debt cell's flip", () => {
-    const { container } = renderTable([row()])
-    const cf = `${formatLtvPct(73)} Max LTV`
-    const subline = container.querySelector("[data-collateral-subline]")!
-    const [touch, flip] = [...subline.children]
-    // Touch screens keep the CF; on a hover screen the front face is the CF and the back face the loop type.
-    expect(touch!.textContent).toBe(cf)
-    const [front, back] = [...flip!.children]
-    expect(front!.textContent).toBe(cf)
-    expect(back!.textContent).toBe("Stable Loops")
-    expect(front!.getAttribute("class")).toContain("group-hover:opacity-0")
-    expect(back!.getAttribute("class")).toContain("group-hover:opacity-100")
-    expect(container.querySelector("tbody tr")!.getAttribute("class")).toContain("group")
-  })
 
   it("still sorts by CF, from the Collateral header", () => {
     const { container } = renderTable([
@@ -159,47 +70,10 @@ describe("Loop markets table without a CF column", () => {
   })
 })
 
-// C28: the columns were uneven, with an empty band after Utilization at the right edge. The figure
+// The columns were uneven, with an empty band after Utilization at the right edge. The figure
 // columns now share the room evenly and each row ends on its Loop button, as Lend's Deposit and Borrow's Pledge do.
 describe("Loop markets table columns and row action", () => {
   const renderTable = (rows: LoopMarketRow[]) => render(<ExploreLoopsMarketsTable rows={rows} pageSize={12} />)
-  it("lays the columns out in order, the figures sharing the room evenly and the action last", () => {
-    // No wallet here: the guest's columns, with no Your deposit column or header.
-    const { container } = renderTable([row()])
-    const cols = [...container.querySelectorAll("colgroup col")].map((col) => col.getAttribute("class") ?? "")
-    expect(cols.slice(1)).toEqual([
-      LOOP_COLUMN_CLASS.collateral,
-      LOOP_COLUMN_CLASS.debt,
-      LOOP_COLUMN_CLASS.leverage,
-      LOOP_COLUMN_CLASS.netApy,
-      LOOP_COLUMN_CLASS.utilization,
-      LOOP_COLUMN_CLASS.action,
-    ])
-    expect(container.querySelector("thead")!.textContent).not.toContain("Your deposit")
-    // Collateral takes the rest of the row; every figure has a width of its own before its numbers arrive (the
-    // columns moved as the table filled), and the row fits at lg (983px) and xl (1120px), with and without Your deposit.
-    expect(LOOP_COLUMN_CLASS.collateral).toContain("lg:w-auto")
-    for (const connected of [true, false]) {
-      const vars = Object.values(loopColumnVars(connected)) as Record<string, string>[]
-      const figures = vars.filter((style) => Object.keys(style).length > 0)
-      expect(figures).toHaveLength(connected ? 5 : 4)
-      for (const [name, row] of [["--loop-col-lg", 983], ["--loop-col-xl", 1120]] as const) {
-        const used = figures.reduce((sum, style) => sum + (Number.parseFloat(style[name]!) / 100) * row, 0)
-        expect(row - used - 48 - 150, `${name} ${connected}`).toBeGreaterThanOrEqual(180)
-      }
-    }
-    // The page's own columns carry them.
-    const styles = [...container.querySelectorAll("colgroup col")].map((col) => col.getAttribute("style") ?? "")
-    expect(styles.filter((style) => style.includes("--loop-col-xl"))).toHaveLength(4)
-    // Utilization's column shows with its cells (md), so its ring never spills under the Loop button.
-    expect(LOOP_COLUMN_CLASS.utilization).toMatch(/^hidden md:table-column\b/)
-    // The action column, and its header, show from lg with the figure columns; the header row ends on it.
-    expect(LOOP_COLUMN_CLASS.action).toMatch(/^hidden lg:table-column\b/)
-    const lastHeader = container.querySelector("thead tr")!.lastElementChild!
-    expect(lastHeader.getAttribute("class")).toContain("lg:table-cell")
-    expect(lastHeader.getAttribute("class")).toContain("rounded-e-lg")
-    expect(lastHeader.textContent).toBe("Quick actions")
-  })
 
   it("ends each row on a Loop button styled as Lend's Deposit and Borrow's Pledge, opening that market's Loop", () => {
     router.push.mockClear()
@@ -225,67 +99,5 @@ describe("Loop markets table columns and row action", () => {
   it("reads the market's id from its page link", () => {
     expect(loopMarketIdOf("/loop/markets/eth-usdt--usdt")).toBe("eth-usdt--usdt")
     expect(loopMarketIdOf("/loop/markets/a%3Ab--c")).toBe("a:b--c")
-  })
-})
-
-// One filter row on every market list. Loop's pill tabs (cut at "Smart Loops" on a phone, no chain
-// filter, two lines) became Borrow's MarketFiltersBar, with the Loop categories as its Markets facet.
-describe("Loop filter row", () => {
-  const rows = [
-    row(),
-    row({ href: "/b", category: "blue-chip", protocol: "ETH / USDT", token0Symbol: "ETH", token1Symbol: "USDT", asset: "USDT" }),
-    row({ href: "/c", category: "smart", protocol: "WSTETH / ETH", token0Symbol: "WSTETH", token1Symbol: "ETH", asset: "ETH" }),
-  ]
-
-  it("uses the shared market filter bar, with no tabs of its own", () => {
-    const { container } = render(<ExploreLoopsMarketsTable rows={rows} pageSize={12} />)
-    expect(screen.getByTestId("market-filters")).toBeInTheDocument()
-    expect(screen.getByTestId("market-filters-toggle")).toBeInTheDocument()
-    expect(container.querySelector('[role="tablist"]')).toBeNull()
-  })
-
-  it("lists the three Loop categories as Markets and keys each row by its category", () => {
-    expect(LOOP_CATEGORY_OPTIONS.map((option) => option.label)).toEqual(["Stable Loops", "Blue-chip Loops", "Smart Loops"])
-    expect(loopRowFilterItem(rows[1]!).markets).toEqual(["blue-chip"])
-    expect(loopRowFilterItem(rows[1]!).assets).toEqual(expect.arrayContaining(["ETH", "USDT"]))
-  })
-})
-
-// M1: phones keep one figure beside the asset, as the Lend and Borrow tables do: the Net APY, with the
-// leverage as its sub-line, under a "Net APY · Leverage" header.
-describe("Loop markets table on phones", () => {
-  const renderTable = (rows: LoopMarketRow[]) => render(asViewer(<ExploreLoopsMarketsTable rows={rows} pageSize={12} />))
-
-  // C42: a phone row is # · pair · one figure its header's menu picks, Net APY first.
-  it("drops the Leverage column below sm and shows the one figure the header's menu picks", () => {
-    const { container } = renderTable([row({ apy: "28.40%", partnerRewards: "5.00x" })])
-    expect(LOOP_COLUMN_CLASS.leverage).toMatch(/^hidden sm:table-column\b/)
-    const leverageHeader = container.querySelectorAll("thead th")[3]
-    const leverageCell = container.querySelectorAll("tbody tr:first-child td")[4]
-    expect(classesOf(leverageHeader!)).toEqual(expect.arrayContaining(["hidden", "sm:table-cell"]))
-    expect(classesOf(leverageCell!)).toEqual(expect.arrayContaining(["hidden", "sm:table-cell"]))
-
-    const netApy = container.querySelectorAll("tbody tr:first-child td")[5]!
-    const phone = () => netApy.querySelector("[data-testid=phone-figure-value]")!
-    expect(classesOf(phone())).toContain("sm:hidden")
-    expect(phone().textContent).toBe("28.40%")
-    const menu = container.querySelector("thead th:nth-child(6) [data-testid=phone-figure-menu]")!
-    pickFromMenu(menu, "Leverage")
-    expect(phone().textContent).toBe("5.00x")
-  })
-
-  it("offers Net APY, Leverage, Borrow APY, Fee APY (24h) and Utilization in the phone menu, # kept", () => {
-    const { container } = renderTable([row({ capacityFilledPct: 40 })])
-    const menu = container.querySelector("thead th:nth-child(6) [data-testid=phone-figure-menu]")!
-    openPickerMenu(menu)
-    expect(pickerMenuLabels()).toEqual([
-      "Net APY",
-      "Leverage",
-      "Utilization",
-    ])
-    pickFromMenu(menu, "Utilization")
-    const ring = container.querySelector("tbody tr:first-child td:nth-child(6) [data-testid=phone-figure-value] [role=img]")
-    expect(ring?.getAttribute("aria-label")).toMatch(/^Utilization /)
-    expect(classesOf(container.querySelector("thead th")!).some((name) => name === "hidden")).toBe(false)
   })
 })

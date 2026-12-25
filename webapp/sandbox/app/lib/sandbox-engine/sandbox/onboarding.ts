@@ -409,18 +409,6 @@ export const getWalletOnboardingState = query({
   },
 })
 
-/**
- * Global economy status (seats left / open|closed). Reads the sharded counters, so EVERY claim
- * invalidates it — subscribe only while onboarding is in progress, never for every authed user.
- * `wallet` authenticates the caller; the result is global.
- */
-export const getEconomyStatus = query({
-  args: { wallet: v.string() },
-  handler: async (ctx, args) => {
-    await requireSandboxWallet(ctx, args.wallet)
-    return await economyStatusView(ctx)
-  },
-})
 
 /**
  * One round-trip for the signed-in gate: wallet state always, economy ONLY while onboarding.
@@ -885,7 +873,7 @@ export const claim = mutation({
         requestedAmountUsd6: amountUsd6,
         executedAmountUsd6: amountUsd6,
         amountUsd: leg.amountUsd,
-        // The leverage it opened at, so its receipt never reads the position's leverage of today (R2#21).
+        // The leverage it opened at, so its receipt never reads the position's leverage of today.
         multiplierBefore: 1,
         multiplierAfter: multiplier,
         syntheticTxHash: hash,

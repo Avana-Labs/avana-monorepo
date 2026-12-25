@@ -42,12 +42,7 @@ function subscribeAskAIGuestToken(listener: () => void) {
   return () => listeners.delete(listener)
 }
 
-/**
- * Re-mint a guest token from the session endpoint. The guest identity lives in a long-lived
- * HttpOnly cookie, so this yields a fresh 1h JWT for the same subject WITHOUT consuming the
- * new-identity mint throttle — this is what keeps a guest session alive past the token TTL.
- * Null on failure, so the caller keeps its existing token.
- */
+/** The guest identity lives in a long-lived HttpOnly cookie, so this yields a fresh 1h JWT for the same subject WITHOUT consuming the new-identity mint throttle — this is what keeps a guest session alive past the token TTL. */
 export async function refreshAskAIGuestToken(signal?: AbortSignal): Promise<string | null> {
   if (typeof window === "undefined") return null
   try {

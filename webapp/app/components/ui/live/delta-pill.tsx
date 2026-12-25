@@ -8,18 +8,12 @@ type Format = "percent" | "number" | "bps"
 type DeltaPillProps = {
   /** The delta value. Sign determines color. */
   value: number
-  /** How to format the number. */
   format?: Format
   /** Which sign is "good" (emerald). Defaults to "up". */
   goodDirection?: "up" | "down"
-  /**
-   * Absolute magnitude above which the pill gets a stronger fill.
-   * Matches Toss's "small move = muted, big move = loud" logic.
-   */
   strongThreshold?: number
   /** Digits after the decimal when formatting. Default varies by format. */
   digits?: number
-  /** Optional prefix/suffix text inside the pill (e.g. "24h"). */
   label?: string
   className?: string
   /** If true, render nothing when value rounds to zero. Default true. */
@@ -44,10 +38,7 @@ function formatDelta(value: number, format: Format, digits?: number): string {
   }
 }
 
-/**
- * Compact directional pill showing a delta with tinted background.
- * Use next to live values to communicate "change since X".
- */
+/** Compact directional pill showing a delta with tinted background. */
 export function DeltaPill({
   value,
   format = "percent",

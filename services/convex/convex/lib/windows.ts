@@ -1,15 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Rates over the 1D, 30D and 90D windows of the detail pages, and the LP fee APR of a market's position range.
-//
-// LP fee APR. A concentrated-liquidity position earns the pool's fees in proportion to its liquidity L while the
-// price is inside its range. Over a window, the fees one unit of in-range liquidity earned are Σ_buckets fees_b / L_b
-// (L_b the pool's active liquidity at the bucket's last swap, the same quantity the pool's fee growth divides by).
-// The value of one unit of L across the market's range [tickLower, tickUpper] at the current price P is
-//   amount0 = 1/√P − 1/√Pb (P below Pb), amount1 = √P − √Pa (P above Pa),
-// in raw units of each token. APR = fees per unit L × 365 / days / value of one unit L. A price outside the market's
-// range earns nothing, so the APR is 0 there. Example: $1,000 of fees a day with L = 1e12 and a range whose unit
-// of L is worth $1e-6 gives 1,000 / 1e12 / 1e-6 × 365 = 36.5 %.
+// Over a window, the fees one unit of in-range liquidity earned are Σ_buckets fees_b / L_b (L_b the pool's active liquidity at the bucket's last swap, the same quantity the pool's fee growth divides by).
 
 import { rayToAprPct, rayToApyPct } from "@avana/services-common/views";
 import type { Values } from "./charts.ts";
@@ -22,7 +13,6 @@ const sqrtAtTick = (tick: number) => Math.pow(1.0001, tick / 2);
 
 export interface PoolPricing {
   readonly decimals: readonly [number, number];
-  /** USD per whole token. */
   readonly priceUsd: readonly [number, number];
 }
 
@@ -56,7 +46,6 @@ export function lpFeeAprPct(buckets: Iterable<Values>, days: number, current: { 
   return (feesPerLiquidityUsd(buckets, p) / unit) * (365 / days) * 100;
 }
 
-/** Average supply APY and borrow APR of a Hub asset's daily buckets (each day weighted equally). */
 export function rateAverages(buckets: readonly Values[]): { supplyApyPct: number; borrowAprPct: number; utilizationPct: number } | null {
   const days = buckets.filter((v) => v.drawnRateRay !== undefined);
   if (days.length === 0) return null;

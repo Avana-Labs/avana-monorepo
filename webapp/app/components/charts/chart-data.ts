@@ -77,11 +77,6 @@ function buildChartPoints(values: number[], labels: string[]): ChartPoint[] {
   })
 }
 
-/**
- * Build demo range data for hero charts. Pass real series per range on live pages.
- * Each range gets a deterministic up/down bias so some windows render green and
- * others red — mirroring how a real market dips on some timeframes.
- */
 export function buildRangeData(base: number, variance: number): ChartRangeData {
   return CHART_RANGE_OPTIONS.reduce((accumulator, range) => {
     const rangeVariance = range === "All" || range === "1Y" ? variance * 1.6 : variance
@@ -116,7 +111,6 @@ export function resolveSeriesChange(points: ChartPoint[]): { changeAbs: number; 
   return { changeAbs, pct }
 }
 
-/** Distinct sample points in a series (by time+value), ignoring repeated stamps. */
 export function distinctPointCount(points: ChartPoint[]): number {
   const seen = new Set<string>()
   for (const point of points) seen.add(`${point.time}:${point.value}`)
@@ -146,12 +140,10 @@ export function resolveAvailableRanges(rangeData: ChartRangeData): ChartRangeOpt
   })
 
   if (available.length > 0) return available
-  // Degenerate feed (every range sparse): fall back to the range with the most points.
   const best = CHART_RANGE_OPTIONS.reduce((a, b) => ((counts.get(b) ?? 0) > (counts.get(a) ?? 0) ? b : a))
   return [best]
 }
 
-/** Each fixed range's window in milliseconds (chart times are epoch milliseconds); `All` has none. */
 const RANGE_WINDOW_MS: Partial<Record<ChartRangeOption, number>> = {
   "1D": 86_400_000,
   "1W": 7 * 86_400_000,
@@ -160,12 +152,6 @@ const RANGE_WINDOW_MS: Partial<Record<ChartRangeOption, number>> = {
   "1Y": 365 * 86_400_000,
 }
 
-/**
- * The range a chart opens on. `preferred` stays unless its points span less than half its window (a market with
- * days of history opened on 1M is mostly empty): then the shortest of 1D and 1W that `available` offers and that has
- * at least two distinct points. Falls back to `preferred` when neither has data, and to the first available range
- * when `preferred` is not offered.
- */
 export function resolveOpeningRange(
   rangeData: ChartRangeData,
   available: readonly ChartRangeOption[],

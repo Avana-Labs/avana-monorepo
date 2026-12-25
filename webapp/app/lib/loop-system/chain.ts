@@ -110,7 +110,6 @@ export const LOOP_SEND_MARGIN_SECONDS = 15
 const POOLS_SLOT = 6n
 const VALUE_TO_USD6 = 10n ** 20n
 const RAY = 10n ** 27n
-const WAD = 10n ** 18n
 const V4_INTEGRATION_ABI = parseAbi([
   "function POOL_MANAGER() view returns (address)",
   "function poolKey(bytes32 poolId) view returns ((address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks) key)",
@@ -257,7 +256,7 @@ export type LoopReadDeps = Pick<LoopExecutionDeps, "refs" | "lps"> & {
 /**
  * The wallet's pledged NFTs in the Loop markets, with the account figures each one's quote starts from. The chain alone
  * decides what is pledged: the index follows finalized blocks, about 15 minutes behind, so an LP removed and looped
- * again still read as released there and its open loop was hidden (S7-116). Rejects when the network fails a read, so
+ * again still read as released there and its open loop was hidden. Rejects when the network fails a read, so
  * the caller keeps the positions it has; a market whose contract refuses the read is left out.
  */
 export async function readLoopPositions(
@@ -972,7 +971,7 @@ async function previewGrow(
     return { ...base, validationErrors: ["The loop borrows more than the market can lend. Lower the target."] }
   }
 
-  // Read alongside the simulation, which takes the longest (S7-28).
+  // Read alongside the simulation, which takes the longest.
   const executor = readLoopExecutor(ctx.chain, market.hook).catch(() => null)
   const feeShort = await loopFeeShortfall(ctx, loopFeeLeg("loop", quote.totals.borrowed, ctx), 0n)
   if (feeShort) return { ...base, validationErrors: [feeShort] }
@@ -1014,7 +1013,7 @@ async function previewGrow(
 
   const debtUnitUsd = ctx.prices.debtUsd / 10 ** market.debt.decimals
   const finalHf = hfFromWad(simulated.healthFactor)
-  // Front-end fee (Q-409) on the total borrowed, paid in the debt token.
+  // Front-end fee on the total borrowed, paid in the debt token.
   const fee = loopFeeLeg("loop", simulated.borrowed, ctx)
   const after = snapshot(
     {
@@ -1234,7 +1233,7 @@ async function previewUnwind(
   const debtUnitUsd = ctx.prices.debtUsd / 10 ** market.debt.decimals
   const finalHf = hfFromWad(simulated.healthFactor)
   const removedUsd = Number(simulated.liquidityRemoved) * ctx.creditPerLiquidity
-  // Front-end fee (Q-409) on the debt repaid: `deleverage` for Reduce leverage, `close` for Close.
+  // Front-end fee on the debt repaid: `deleverage` for Reduce leverage, `close` for Close.
   const fee = loopFeeLeg(kind, simulated.repaid, ctx)
   // The unwind returns the debt token it did not need before the router takes the fee.
   const feeShort = await loopFeeShortfall(ctx, fee, simulated.refundedDebt)
@@ -1426,7 +1425,7 @@ export async function executeLoopReviewed(
       recordSentHashes(recorder, { chainId: reviewed.chainId, wallet: wallet.account, kind, hashes: [hash] })
     const feeLegs = reviewed.fee ? [{ token: reviewed.fee.token, amount: reviewed.fee.amount }] : []
     if (reviewed.pledge) {
-      // The pledge goes first, as its own transaction: never a wallet batch (S7-54). The router has no pledge-and-loop call.
+      // The pledge goes first, as its own transaction: never a wallet batch. The router has no pledge-and-loop call.
       const { adapter, call: pledgeCall } = reviewed.pledge
       const deadline = BigInt(reviewed.deadline)
       const nft = await lpVaultNftPermit({
@@ -1496,7 +1495,3 @@ export async function executeLoopReviewed(
   }
 }
 
-/** Health factor (WAD) as a number, null when no debt remains. */
-export function loopHealthFactorFromWad(wad: bigint) {
-  return wad >= maxUint256 / 2n || wad === 0n ? null : Number((wad * 1_000n) / WAD) / 1_000
-}

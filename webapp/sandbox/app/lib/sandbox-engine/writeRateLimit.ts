@@ -8,8 +8,6 @@
 import type { MutationCtx } from "./_generated/server"
 import { requireSandboxWallet } from "./sandbox/auth"
 
-export async function consumeWriteBudget(_ctx: MutationCtx, _key: string): Promise<void> {}
-
 export async function requireSandboxWalletForWrite(ctx: MutationCtx, requestedWallet: string): Promise<string> {
   return requireSandboxWallet(ctx, requestedWallet)
 }

@@ -3,16 +3,7 @@
 import type { MutationCtx } from "../../_generated/server"
 import { ASK_AI_CONFIG } from "./config"
 
-/**
- * The app-wide Ask AI cost alarm. Every turn's reserved tokens are counted per UTC day, and a tagged console.error
- * (`[ask-ai-cost-alarm]`, once per day and level) is logged at 80% and 100% of `globalTokenAlarm.tokensPerDay`
- * (10,000 people × 50 messages × 25k = 12,500,000,000). It NEVER refuses a turn: nothing app-wide locks people out.
- *
- * The count is spread over shards so the turns of many people do not all write one row: at 250 messages a second a
- * shard is written about once a second. A shard crossing its
- * share of a level sums the day; the day's last shard to cross it is sure to see the total there, so each alarm is
- * raised no later than that and never before the total really reached it.
- */
+/** Every turn's reserved tokens are counted per UTC day, and a tagged console.error (`[ask-ai-cost-alarm]`, once per day and level) is logged at 80% and 100% of `globalTokenAlarm.tokensPerDay` (10,000 people × 50 messages × 25k = 12,500,000,000). */
 const ALARM = ASK_AI_CONFIG.limits.globalTokenAlarm
 export const GLOBAL_TOKEN_SHARDS = 256
 const DAY_MS = 24 * 60 * 60 * 1_000

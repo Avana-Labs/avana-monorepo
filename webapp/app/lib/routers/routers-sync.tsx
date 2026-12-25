@@ -14,7 +14,6 @@ function RoutersQuery() {
   return null
 }
 
-/** Loads every chain's Avana routers from Convex (`deployments.routers`), the manifest's `routers` section. */
 export function RoutersSync() {
   return hasConvexClient ? <RoutersQuery /> : null
 }

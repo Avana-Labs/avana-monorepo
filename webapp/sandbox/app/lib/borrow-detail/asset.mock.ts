@@ -730,12 +730,4 @@ export function buildAssetDetail(asset: SpokeBorrowableRecord): AssetDetail {
   }
 }
 
-/** About card for seeding the Convex content layer (mirrors what the detail page renders). */
-export function getAssetAboutCard(asset: SpokeBorrowableRecord): AboutCard {
-  const fixture = ASSET_FIXTURES[asset.baseAssetId]
-  const supplied = fixture?.baseSuppliedUsd ?? Math.max(asset.totalBorrowedUsd + asset.availableUsd, 1)
-  const borrowed = fixture?.baseBorrowedUsd ?? asset.totalBorrowedUsd
-  return buildAssetAbout(asset, fixture, supplied, borrowed)
-}
-
 for (const id of ALL_ASSET_CHART_METRICS) void id

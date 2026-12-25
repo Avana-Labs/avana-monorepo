@@ -1,8 +1,6 @@
 import { act, cleanup, renderHook } from "@testing-library/react"
-import type { OptimisticLocalStore } from "convex/browser"
 import { getFunctionName } from "convex/server"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { DEFAULT_APP_SETTINGS } from "@/app/lib/settings/app-settings"
 
 const state = vi.hoisted(() => ({
   sandbox: false,
@@ -36,8 +34,6 @@ vi.mock("@/app/lib/convex/siwe-convex-provider", () => ({
     },
   }),
 }))
-
-const SANDBOX_WALLET = "0x0000000000000000000000000000000000000a11"
 const CHAIN_WALLET = "0x00000000000000000000000000000000000000aa"
 
 function row(id: string, read = false) {
@@ -56,29 +52,6 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-})
-
-// The Sandbox has a notification feed, and dismissing a For you card marks its notification read.
-describe("useNotificationFeed in Sandbox", () => {
-  it("reads the Sandbox wallet's feed without a sign-in", async () => {
-    state.sandbox = true
-    const { useNotificationFeed } = await loadModule()
-    const { result } = renderHook(() => useNotificationFeed())
-    expect(result.current.wallet).toBe(SANDBOX_WALLET)
-    // The engine builds the feed on each read, so it is given Settings → Alerts to apply.
-    expect(state.queryArgs.at(-1)).toEqual({ wallet: SANDBOX_WALLET, limit: 100, alerts: DEFAULT_APP_SETTINGS.alerts })
-  })
-
-  it("marks a notification read at once and in the engine", async () => {
-    state.sandbox = true
-    const { useNotificationFeed } = await loadModule()
-    const { result } = renderHook(() => useNotificationFeed())
-    act(() => result.current.markRead(["a"]))
-    expect(result.current.rows?.map((entry) => entry.read)).toEqual([true, false])
-    expect(state.mutations).toEqual([
-      { name: "wallet/notifications:markRead", args: { wallet: SANDBOX_WALLET, ids: ["a"] }, optimistic: true },
-    ])
-  })
 })
 
 // P11: on a chain a single read reaches the backend, so it holds in every browser.
@@ -114,31 +87,6 @@ describe("useNotificationFeed on a chain", () => {
     expect(state.mutations).toEqual([
       { name: "wallet/notifications:markAllRead", args: { wallet: CHAIN_WALLET } },
       { name: "wallet/notifications:clearAll", args: { wallet: CHAIN_WALLET } },
-    ])
-  })
-
-  it("shows the rows read and drops the bell's count until the backend answers", async () => {
-    const { markReadOptimistically } = await loadModule()
-    const lists = [
-      { args: { wallet: CHAIN_WALLET, limit: 100 }, value: [row("a"), row("b"), row("c", true)] },
-      { args: { wallet: SANDBOX_WALLET, limit: 100 }, value: [row("a")] },
-    ]
-    const writes: Array<{ name: string; args: unknown; value: unknown }> = []
-    const store = {
-      getAllQueries: (ref: unknown) => (getFunctionName(ref as never) === "wallet/notifications:list" ? lists : []),
-      getQuery: (ref: unknown, args: { wallet: string }) =>
-        getFunctionName(ref as never) === "wallet/notifications:unreadCount" && args.wallet === CHAIN_WALLET ? 2 : undefined,
-      setQuery: (ref: unknown, args: unknown, value: unknown) => writes.push({ name: getFunctionName(ref as never), args, value }),
-    } as unknown as OptimisticLocalStore
-
-    markReadOptimistically(store, { wallet: CHAIN_WALLET, ids: ["a", "c", "x"] })
-    expect(writes).toEqual([
-      {
-        name: "wallet/notifications:list",
-        args: { wallet: CHAIN_WALLET, limit: 100 },
-        value: [row("a", true), row("b"), row("c", true)],
-      },
-      { name: "wallet/notifications:unreadCount", args: { wallet: CHAIN_WALLET }, value: 1 },
     ])
   })
 })

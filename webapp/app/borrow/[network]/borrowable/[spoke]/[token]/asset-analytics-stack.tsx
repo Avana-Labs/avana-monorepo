@@ -1,0 +1,47 @@
+"use client"
+
+import type { ComponentProps } from "react"
+import { AllocationBreakdownCard } from "@/app/borrow/_detail/asset-sections"
+import { DetailFaqSection } from "@/app/borrow/_detail/ui/DetailFaqSection"
+import {
+  BORROW_ASSET_KIND_CONFIG,
+  DetailMarketTransactions,
+} from "@/app/components/detail-transaction-table/detail-market-transactions"
+import { DetailPageNotice } from "@/app/components/detail-page-primitives"
+import { localizeFaqs } from "@/app/lib/borrow-detail/localize-faqs"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
+import type { AssetDetail } from "@/app/lib/borrow-detail"
+import { DetailTopHolders } from "@/app/components/detail-page/detail-market-insights"
+
+type TransactionProps = ComponentProps<typeof DetailMarketTransactions>
+
+export function AssetAnalyticsStack({
+  detail,
+  seedRows,
+  sessionRows,
+}: {
+  detail: AssetDetail
+  seedRows: TransactionProps["seedRows"]
+  sessionRows: TransactionProps["sessionRows"]
+}) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <AllocationBreakdownCard detail={detail} />
+      <DetailTopHolders scope="asset" slug={detail.id} symbol={detail.hero.symbol} totalUsd={detail.supplyBorrow.borrowed.aggregate ?? detail.supplyBorrow.borrowed.points.at(-1)?.v} />
+      <DetailMarketTransactions
+        scope="asset"
+        slug={detail.row.id}
+        seedRows={seedRows}
+        sessionRows={sessionRows}
+        kindConfig={BORROW_ASSET_KIND_CONFIG}
+        context={{ assetSymbol: detail.hero.symbol }}
+      />
+      <DetailFaqSection
+        title={t("General FAQs")}
+        items={localizeFaqs(detail.faqs, t).map((faq) => ({ question: faq.question, answer: <p>{faq.answer}</p> }))}
+      />
+      <DetailPageNotice product="borrow" />
+    </>
+  )
+}

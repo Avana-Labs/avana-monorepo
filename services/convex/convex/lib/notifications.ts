@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Writing a wallet's notifications. `notify` is idempotent per (wallet, dedupeKey), honours the wallet's alert settings
-// for the kind (lib/preferences.ts) and, when the wallet has a push subscription, schedules the Web Push send. Titles
-// and bodies are plain English text, the app shows them as data, never as markup; the ones written here are fixed
-// sentences (lib/notificationText.ts) that the app and the push show in the reader's language.
+// `notify` is idempotent per (wallet, dedupeKey), honours the wallet's alert settings for the kind (lib/preferences.ts) and, when the wallet has a push subscription, schedules the Web Push send.
 
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
@@ -14,8 +11,6 @@ import { type AlertSettings, alertSettingsFor } from "./preferences.ts";
 
 export type NotificationCategory = "earn" | "borrow" | "loop" | "rewards" | "positions";
 export type NotificationKind = "tx" | "health" | "liquidation-risk" | "liquidation" | "rewards-ready" | "rate-change" | "ask-checkin";
-
-export const NOTIFICATION_CATEGORIES: readonly NotificationCategory[] = ["earn", "borrow", "loop", "rewards", "positions"];
 
 export interface NotificationInput {
   readonly wallet: string;
@@ -28,7 +23,6 @@ export interface NotificationInput {
   readonly at?: number;
 }
 
-/** A mutation context; the scheduler is optional so that ledger helpers typed on `db` alone can still notify (without a push). */
 export type NotifyCtx = Pick<MutationCtx, "db"> & Partial<Pick<MutationCtx, "scheduler">>;
 
 /** Whether the wallet's settings let a notification of this kind through. Liquidations and health alerts always pass. */
@@ -49,7 +43,6 @@ export function alertAllowed(kind: NotificationKind, s: AlertSettings): boolean 
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
-/** Inserts the notification unless the wallet already has one with the key or turned its kind off; returns its id when written. */
 export async function notify(ctx: NotifyCtx, n: NotificationInput): Promise<Id<"notifications"> | null> {
   const wallet = n.wallet.toLowerCase();
   const seen = await ctx.db.query("notifications").withIndex("by_wallet_dedupe", (q) => q.eq("wallet", wallet).eq("dedupeKey", n.dedupeKey)).first();
@@ -72,7 +65,6 @@ export async function notify(ctx: NotifyCtx, n: NotificationInput): Promise<Id<"
   return id;
 }
 
-/** The product an intent kind belongs to, as a notification category (an approval follows the page it was made on). */
 export function categoryOfIntent(kind: string, page?: { scope: "lend" | "asset" | "pool" }): NotificationCategory {
   switch (kind) {
     case "supply":
@@ -93,13 +85,10 @@ export function categoryOfIntent(kind: string, page?: { scope: "lend" | "asset" 
   }
 }
 
-/** The in-app receipt page of a transaction (the webapp's `transactionReceiptPath`). */
 export const txReceiptHref = (txHash: string) => `/activity/${encodeURIComponent(txHash.toLowerCase())}`;
 
-/** The dedupe key a transaction's outcome shares between the intent tracker and the import. */
 export const txDedupeKey = (txHashOrId: string, outcome: "confirmed" | "failed" | "dropped") => `tx:${txHashOrId}:${outcome}`;
 
-/** The notification of an intent reaching a final outcome; null for a state that is not one. */
 export function intentNotice(
   i: { wallet: string; txHash: string; kind: string; page?: { scope: "lend" | "asset" | "pool"; slug: string } },
   status: string,
@@ -119,7 +108,6 @@ export function intentNotice(
   };
 }
 
-/** Imported protocol events that notify the wallet when no intent of its own covers the transaction. */
 const EVENT_NOTICES: Readonly<Record<string, { category: NotificationCategory; title: string; body: string }>> = {
   "AaveSpoke.Supply": { category: "earn", title: "Deposit confirmed", body: "Your deposit to Earn is confirmed on chain." },
   "AaveSpoke.Withdraw": { category: "earn", title: "Withdrawal confirmed", body: "Your withdrawal from Earn is confirmed on chain." },
@@ -138,18 +126,13 @@ const LIQUIDATION_KINDS: ReadonlySet<string> = new Set(["LiquidationModule.Liqui
 /** Imported logs older than this notify nothing: a first import or a replay must not flood a wallet with old news. */
 export const EVENT_NOTICE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
-/** The wallet an imported log notifies: the decoded wallet, else the event's own `wallet` argument. */
 function walletOfLog(log: { wallet?: string; args: unknown }): string | null {
   if (log.wallet) return log.wallet;
   const w = (log.args as { wallet?: unknown } | null)?.wallet;
   return typeof w === "string" && /^0x[0-9a-fA-F]{40}$/.test(w) ? w.toLowerCase() : null;
 }
 
-/**
- * Notifies the wallet of an imported log: a liquidation always; a borrow, repay, pledge, withdrawal or supply only
- * when no intent of the wallet covers the transaction (the tracker notifies those), with the dedupe key the tracker
- * would use, so the two never both write.
- */
+/** Notifies the wallet of an imported log: a liquidation always; a borrow, repay, pledge, withdrawal or supply only when no intent of the wallet covers the transaction (the tracker notifies those), with the dedupe key the tracker would use, so the two never both write. */
 export async function notifyForLog(
   ctx: NotifyCtx,
   log: { kind: string; chainId: number; txHash: string; at: number; wallet?: string; args: unknown },
@@ -178,11 +161,6 @@ export async function notifyForLog(
   await notify(ctx, { wallet, category: notice.category, kind: "tx", title: notice.title, body: notice.body, href: txReceiptHref(log.txHash), dedupeKey: txDedupeKey(log.txHash, "confirmed"), at: log.at });
 }
 
-/**
- * A notification's title and body in `language` (the wallet's saved app language, "FR"), for the Web Push: the fixed
- * sentences translate (an older row's too, as its current sentence), text with figures or names stays as written.
- * English, or a language the app does not have, reads the current English.
- */
 export function notificationInLanguage(n: { title: string; body: string }, language: string | undefined): { title: string; body: string } {
   const code = (language ?? "EN").trim().toUpperCase();
   const translate = (key: string) => NOTIFICATION_TRANSLATIONS[key]?.[code] ?? key;

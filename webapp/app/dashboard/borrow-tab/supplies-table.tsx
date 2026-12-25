@@ -46,6 +46,7 @@ import {
   tableStickyCell,
 } from "@/app/lib/ui/table-row-hover"
 import { NAV_FORWARD } from "@/app/components/page-transition"
+import { marketHref } from "@/app/lib/market-address/book"
 
 const SUPPLIES_LAYOUT = tableColumnLayout(
   [
@@ -160,15 +161,12 @@ export function SuppliesPanel({
                     ReturnType<typeof homeVisualToBorrowVisual>,
                   ]
                   const hfTone = healthFactorToneClass(row.healthFactor)
-                  const detailHref = `/borrow/collateral/${row.pool.id}`
-                  // Per-collateral borrow-power utilization, computed the same way as the global
-                  // Borrow Health card (borrowed ÷ liquidation value) and tinted with its palette.
+                  const detailHref = marketHref("pool", row.pool.id)
+                  // Per-collateral borrow-power utilization, computed the same way as the global Borrow Health card (borrowed ÷ liquidation value) and tinted with its palette.
                   const usedPct =
                     row.liquidationThresholdUsd > 0
                       ? Math.min(100, (row.borrowedUsd / row.liquidationThresholdUsd) * 100)
                       : 0
-                  // Spoke/venue context distinguishes two positions on the same pair but
-                  // different spokes; reuse the borrow market-context helper.
                   const spokeLabel = formatBorrowMarketContext({ venue: row.pool.venue, feeTier: "" })
                   return (
                     <tr
@@ -270,9 +268,7 @@ export function SuppliesHealthFactorCard({
 }: {
   averageHealthFactor: number | null
   showBalance: boolean
-  /** Card title; defaults to the wallet-wide "Credit Health" used on the Borrow tab. */
   title?: string
-  /** Help tooltip; defaults to the wallet-wide aggregate description. */
   helpText?: string
 }) {
   const { t } = useTranslation()

@@ -29,7 +29,7 @@ describe("withdrawEarnedRows", () => {
     expect(rows).toEqual([{ id: "earned", label: "Accrued earnings", value: "$0.30" }])
   })
 
-  it("has no row without earnings (S7-46)", () => {
+  it("has no row without earnings", () => {
     expect(withdrawEarnedRows([{ id: "supplied-remaining", label: "Supplied", value: "25,896.1 GHO" }])).toEqual([])
   })
 })
@@ -129,7 +129,7 @@ describe("lendDepositMax", () => {
     expect(sandboxDepositAmount(0.5, 0, 1)).toBe(0.5)
   })
 
-  it("fills the balance with the deposit and its fee, leaving no dust (R1#10)", () => {
+  it("fills the balance with the deposit and its fee, leaving no dust", () => {
     // 25,000 USDC at 10 bps: 24,975.02 + its fee is the balance to the cent, not 24,975 + 24.98 leaving 0.03 behind.
     const max = lendDepositMax(25_000, 1)
     const total = max + frontendFeeUsd("supply", max)

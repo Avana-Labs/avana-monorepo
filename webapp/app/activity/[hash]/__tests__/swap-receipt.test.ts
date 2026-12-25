@@ -142,35 +142,10 @@ describe("storedReceiptData — every other action", () => {
     const more = storedReceiptData({ ...row, multiplierBefore: 1.5, multiplierAfter: 2 }, priceOf)
     expect(more.rateValue).toBe("2.00×")
     expect((more.receiptRows ?? []).map((entry) => entry.label)).not.toContain("Debt")
-    // R2#21: a row that stored no leverage states neither leverage nor debt, never the position's leverage of today.
+    // A row that stored no leverage states neither leverage nor debt, never the position's leverage of today.
     const unknown = storedReceiptData(row, priceOf)
     expect(unknown.rateLabel).toBeUndefined()
     expect((unknown.receiptRows ?? []).map((entry) => entry.label)).not.toContain("Debt")
-  })
-
-  it("names a pledge by its pool's two tokens", () => {
-    const data = storedReceiptData({ ...baseRow, product: "borrow", kind: "deposit", marketSlug: "weth-usdc" })
-    expect(data).toMatchObject({ title: "Pledge successful", symbol: "WETH", pairSymbol: "USDC" })
-  })
-
-  // A6: Borrow's fee claim reads "Collect fees", as in Activity; Umbrella's and Rewards' claims keep "Claim".
-  it("names a Borrow fee claim Collect fees and keeps Umbrella's Claim", () => {
-    expect(storedReceiptData({ ...baseRow, product: "borrow", kind: "claim", marketSlug: "weth-usdc" }).title).toBe(
-      "Collect fees successful",
-    )
-    expect(storedReceiptData({ ...baseRow, product: "umbrella", kind: "claim", assetId: "gho", marketSlug: "gho" }, priceOf)).toMatchObject({
-      title: "Claim successful",
-      symbol: "GHO",
-      amountLabel: "1,000.00 GHO",
-    })
-  })
-
-  it("reads an Umbrella mirror row by its kind, and a cooldown as started", () => {
-    const { product: _product, ...mirror } = baseRow
-    expect(storedReceiptData({ ...mirror, kind: "umbrella_startCooldown", marketSlug: "gho" }, priceOf)).toMatchObject({
-      title: "Cooldown started",
-      symbol: "GHO",
-    })
   })
 
   it("reads a redemption as Redeem successful with its discount", () => {

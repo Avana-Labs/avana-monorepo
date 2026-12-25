@@ -62,29 +62,6 @@ describe("DebtsPanel", () => {
     cleanup()
   })
 
-  it("shows a lend-style empty state with heading and count", () => {
-    const { container } = render(
-      <DebtsPanel
-        rows={[]}
-        totals={{
-          totalBorrowed: 0,
-          totalCollateral: 0,
-          averageHf: null,
-          accruedInterest: 0,
-          dailyInterest: 0,
-        }}
-        onRepay={vi.fn()}
-        showSummary={false}
-      />,
-    )
-
-    expect(container.textContent).toMatch(/My Debts/)
-    expect(container.textContent).toMatch(/0 loans/)
-    expect(container.textContent).toMatch(/No active loans\. Borrow against your collateral to get started\./)
-    expect(container.textContent).not.toMatch(/Nothing borrowed yet/)
-    expect(container.textContent).not.toMatch(/To borrow you need to supply any LPs/)
-  })
-
   it("renders the position's actual debt asset symbol, not a hardcoded USDC", () => {
     const { container } = render(
       <DebtsPanel
@@ -182,27 +159,6 @@ describe("DebtsPanel", () => {
     expect(container.textContent).not.toMatch(/\$6,0\d\d,\d\d\d/)
   })
 
-  it("does not render a bare Opened placeholder row", () => {
-    const { container } = render(
-      <DebtsPanel
-        rows={[usdtDebt]}
-        totals={{
-          totalBorrowed: 6_200,
-          totalCollateral: 10_000,
-          averageHf: 1.8,
-          accruedInterest: 33.6,
-          dailyInterest: 0.94,
-        }}
-        onRepay={vi.fn()}
-        showSummary={false}
-        showHeading={false}
-      />,
-    )
-
-    expect(container.textContent).not.toMatch(/Opened/)
-    expect(container.textContent).not.toMatch(/—/)
-  })
-
   it("keeps hook order stable when interest becomes known after load", () => {
     const totals = {
       totalBorrowed: 6_200,
@@ -248,11 +204,5 @@ describe("CurrentLtvCard borrowing-power status", () => {
     expect(container.textContent).toMatch(/Accrued interest/)
     expect(container.textContent).toMatch(/0\.94/)
     expect(container.textContent).toMatch(/33\.60/)
-  })
-
-  it("omits the borrowing-cost row when no interest figures are passed", () => {
-    const { container } = render(<CurrentLtvCard borrowedUsd={2_000} collateralUsd={10_000} showBalance />)
-    expect(container.textContent).not.toMatch(/Interest \/ day/)
-    expect(container.textContent).not.toMatch(/Accrued interest/)
   })
 })

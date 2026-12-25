@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// A wallet's reward points for the dashboard (`wallet.rewards.summary`): quest and fee points from the ledger's running
-// totals plus tenure points computed from the membership. `wallet.rewards.history` lists the ledger's awards and the
-// redemptions, newest first, a page at a time. Only the wallet's own session reads either: they name what it did in the
-// app (pinned, shared, joined) and when. Anyone else reads the answer of a wallet with no activity.
 
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
@@ -20,14 +16,10 @@ export interface RewardsSummary {
   readonly tenurePoints: number;
   readonly questPoints: number;
   readonly feePoints: number;
-  /** Ids of the completed quests. */
   readonly completedQuests: readonly string[];
-  /** Whether the wallet's older history was read on every served chain (`wallet.backfill.run`). */
   readonly historyChecked: boolean;
-  /** Points spent on redemptions, and points left to redeem (earned less spent). */
   readonly redeemedPoints: number;
   readonly availablePoints: number;
-  /** The redemption rules, and the discounts the wallet holds now. */
   readonly redemption: RedemptionRules;
   readonly activeRedemptions: readonly { readonly bps: number; readonly endsAt: number }[];
 }
@@ -66,18 +58,13 @@ export const summary = query({
 
 export interface RewardHistoryRow {
   readonly kind: "quest" | "fee" | "redemption";
-  /** The ledger key of an award (`quest:<id>`, `fee:<chain>:<tx>`), or the redemption's id. */
   readonly key: string;
-  /** Points awarded, or points spent by a redemption. */
   readonly points: number;
-  /** When it was awarded or redeemed, ms. */
   readonly at: number;
-  /** A redemption's discount and when it ends. */
   readonly bps?: number;
   readonly endsAt?: number;
 }
 
-/** Position in the merged history: rows at or after `at` with an id in `skip` were already returned. */
 interface HistoryCursor {
   readonly at: number;
   readonly skip: readonly string[];
@@ -92,10 +79,6 @@ function parseCursor(cursor: string | null): HistoryCursor | null {
   throw new Error("invalid cursor");
 }
 
-/**
- * The wallet's reward history newest first: quest and fee awards from the ledger and point redemptions, merged by time.
- * The wallet's own session only, as `summary`. The cursor is this query's own (`continueCursor` of the previous page).
- */
 export const history = query({
   args: { wallet: v.string(), paginationOpts: paginationOptsValidator },
   handler: async (ctx, { wallet, paginationOpts }): Promise<{ page: RewardHistoryRow[]; isDone: boolean; continueCursor: string }> => {
@@ -134,26 +117,17 @@ const BOARD_RANK_SCAN = 1_000;
 export interface PointsBoardRow {
   readonly rank: number;
   readonly wallet: string;
-  /** Quest and fee points together. */
   readonly points: number;
-  /** Quests completed. */
   readonly quests: number;
-  /** Wallets it invited. */
   readonly invited: number;
 }
 
-/**
- * The points leaderboard: every wallet with quest or fee points, the top 100 by those points, ties sharing a rank.
- * `me` is the signed-in wallet's own place, always there when it asks (0 points ranks after every listed wallet), so
- * the board never reads empty to it, and never given for another wallet. Wallets leave shortened (`0x1234…abcd`): full addresses made the board a
- * list of our users.
- */
+/** `me` is the signed-in wallet's own place, always there when it asks (0 points ranks after every listed wallet), so the board never reads empty to it, and never given for another wallet. */
 export const leaderboard = query({
   args: { wallet: v.optional(v.string()) },
   handler: async (ctx, { wallet }): Promise<{ rows: PointsBoardRow[]; me: Omit<PointsBoardRow, "wallet"> | null }> => {
     if (wallet !== undefined && !/^0x[0-9a-fA-F]{40}$/.test(wallet)) throw new Error("wallet is a 20-byte address");
     const pointsOf = (r: { points?: number; questPoints: number; feePoints: number }) => r.points ?? r.questPoints + r.feePoints;
-    // Rows from before `points` was kept sort last in the index: read past the listed size and order by the sum.
     const read = await ctx.db.query("rewardTotals").withIndex("by_points").order("desc").take(BOARD_SIZE * 2);
     const top = read.filter((r) => pointsOf(r) > 0).sort((a, b) => pointsOf(b) - pointsOf(a) || (a.wallet < b.wallet ? -1 : 1)).slice(0, BOARD_SIZE);
     const invitedOf = async (owner: string) =>
@@ -179,10 +153,6 @@ export const leaderboard = query({
   },
 });
 
-/**
- * One-off: fills `rewardTotals.points` on the rows from before it was kept, a page at a time (run once after the field
- * was added; every later award keeps it in step).
- */
 export const backfillPoints = internalMutation({
   args: { cursor: v.optional(v.union(v.string(), v.null())) },
   handler: async (ctx, { cursor }): Promise<{ rows: number; done: boolean }> => {

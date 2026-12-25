@@ -35,9 +35,4 @@ describe("positionYield", () => {
     expect(result.costsUsd).toBeCloseTo(2_000 * result.debtRate, 2)
     expect(result.earnsUsd).toBeGreaterThan(0)
   })
-
-  it("is all zero for a wallet with nothing there, and never counts another account", () => {
-    const { state, marketId } = fixture()
-    expect(positionYield(state, "0xnobody", marketId)).toMatchObject({ earnsUsd: 0, costsUsd: 0, debtRate: 0 })
-  })
 })

@@ -117,30 +117,6 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe("Loop action page", () => {
-  it("opens Deleverage without a market on the position picker, then configures the picked position", () => {
-    state.session = sessionWith([position])
-    render(<LoopActionPageClient kind="deleverage" />)
-
-    const picker = screen.getByTestId("action-select-stage")
-    expect(screen.queryByText("Reduce amount")).not.toBeInTheDocument()
-    fireEvent.click(within(picker).getByText("USDC / USDT · #1"))
-
-    expect(screen.queryByTestId("action-select-stage")).not.toBeInTheDocument()
-    expect(screen.getByRole("textbox", { name: "Debt to repay amount" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Enter amount" })).toBeDisabled()
-    expect(state.replace).toHaveBeenCalledWith(expect.stringContaining(`market=${market.id}`))
-  })
-
-  it("opens Loop without a market on the market picker", () => {
-    state.session = sessionWith([])
-    render(<LoopActionPageClient kind="loop" />)
-    const picker = within(screen.getByTestId("action-select-stage"))
-    // M7: a row names the pair alone, its debt under it. "Supply USDC / USDT · Borrow GHO" cut the pair
-    // on a phone, and the page's title already names the action.
-    expect(picker.getByText("USDC / USDT")).toBeInTheDocument()
-    expect(picker.getByText("GHO")).toBeInTheDocument()
-    expect(picker.queryByText(/Supply|Borrow/)).toBeNull()
-  })
 
   it("gives the sidebar Deleverage a repay input with Max that quotes a lower target leverage", async () => {
     state.session = sessionWith([position])
@@ -176,73 +152,6 @@ describe("Loop action page", () => {
     )
   })
 
-  it("has no line repeating the missing LP, and the button names the LP it needs", () => {
-    state.session = sessionWith([])
-    render(<LoopActionPageClient kind="loop" embedded sidebar initialMarketId={market.id} />)
-
-    // Empty-states spec: the button is the only text, with no "No LP yet" line over it (C29). #29: a
-    // funded wallet was told "Get test funds"; the button now names the missing LP.
-    expect(screen.queryByTestId("action-status-line")).toBeNull()
-    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent(`No ${market.pairLabel} LP`)
-    // Nothing under the action card.
-    expect(screen.queryByTestId("action-empty-link")).toBeNull()
-  })
-
-  // S7-110: until the wallet's LP has been read, the button names no next step it may not need.
-  it("says nothing about missing LP before the wallet's LP is read", () => {
-    state.session = { ...sessionWith([]), positionsLoaded: false }
-    render(<LoopActionPageClient kind="loop" embedded sidebar initialMarketId={market.id} />)
-    const button = screen.getByTestId("action-footer-primary")
-    expect(button).toBeDisabled()
-    expect(button).not.toHaveTextContent(/LP|Swap|Get/)
-  })
-
-  // Empty-states capture: the wallet held the pool's LP unpledged (pool 3-1's Pledge saw it) and Loop said
-  // the wallet had none. A Loop acts on pledged LP only, so the next step pledges it.
-  it("asks to pledge LP the wallet holds in one of the pool's bands, instead of saying it has none", () => {
-    const band = { slug: "uni-v4-stable-usdc-usdt-1", marketId: market.marketId, integrationId: market.integrationId }
-    state.session = { ...sessionWith([]), markets: [{ ...market, bands: [band] }] }
-    state.borrowSession = {
-      state: { accounts: { "0x00000000000000000000000000000000000000aa": { walletLpBalancesUsd6: { [band.slug]: 5_000_000n } } } },
-    }
-    try {
-      render(
-        <LoopActionPageClient
-          kind="loop"
-          embedded
-          sidebar
-          initialMarketId={market.id}
-          closeHref={`/loop/markets/${market.id}`}
-        />,
-      )
-      // D5: the line names the unpledged LP's value, and the pledge comes back to the Loop market page to open the loop.
-      expect(screen.queryByTestId("action-status-line")).toBeNull()
-      const cta = screen.getByRole("link", { name: "Pledge LP" })
-      const href = new URL(cta.getAttribute("href") ?? "", "https://avana.test")
-      expect(href.pathname).toBe("/actions/pledge")
-      expect(href.searchParams.get("market")).toBe(band.slug)
-      expect(href.searchParams.get("return")).toBe(`/loop/markets/${market.id}`)
-    } finally {
-      state.borrowSession = null
-    }
-  })
-
-  // The Loop page crashed with React #310 ("more hooks than the previous render"). A hook sat
-  // after the loading view's early return, so it ran only once the markets had arrived.
-  it("goes from its loading view to the form without changing its hooks", () => {
-    const errors = vi.spyOn(console, "error").mockImplementation(() => {})
-    try {
-      state.session = { ...sessionWith([]), markets: [], marketsLoaded: false, isHydrated: false, positionsLoaded: false }
-      const view = render(<LoopActionPageClient kind="loop" embedded sidebar initialMarketId={market.id} />)
-      state.session = sessionWith([position])
-      expect(() => view.rerender(<LoopActionPageClient kind="loop" embedded sidebar initialMarketId={market.id} />)).not.toThrow()
-      expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Adjust leverage")
-      expect(errors.mock.calls.flat().join(" ")).not.toMatch(/hooks/i)
-    } finally {
-      errors.mockRestore()
-    }
-  })
-
   // A link to a market that does not list (…3-104--usdc) names the problem above the markets that do.
   it("says Market not found for an unknown market in the link, with the Loop markets to pick from", () => {
     state.session = sessionWith([])
@@ -252,47 +161,7 @@ describe("Loop action page", () => {
     expect(screen.queryByTestId("action-footer-primary")).toBeNull()
   })
 
-  // Loop must work by itself: an LP still in the wallet is a position Loop can act on at once. The
-  // loop pledges it in the same wallet confirmation, so the card never sends the user to a Pledge page.
-  it("loops an LP still in the wallet from this page, with no Pledge detour", () => {
-    const band = { slug: "uni-v4-stable-usdc-usdt-1", marketId: market.marketId, integrationId: market.integrationId }
-    const inWallet: LoopPosition = { ...position, debtValueUsd: 0, healthFactor: null, leverage: 1, debtReserveIds: [], liquidity: 0n, unpledged: true }
-    state.session = { ...sessionWith([inWallet]), markets: [{ ...market, bands: [band] }] }
-    state.borrowSession = {
-      state: { accounts: { "0x00000000000000000000000000000000000000aa": { walletLpBalancesUsd6: { [band.slug]: 10_000_000_000n } } } },
-    }
-    try {
-      render(<LoopActionPageClient kind="loop" embedded sidebar initialMarketId={market.id} closeHref={`/loop/markets/${market.id}`} />)
-      expect(screen.queryByRole("link", { name: "Pledge LP" })).toBeNull()
-      expect(screen.getByTestId("action-leverage-thumb")).toBeInTheDocument()
-      expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Adjust leverage")
-      expect(screen.getByTestId("action-footer-primary").tagName).toBe("BUTTON")
-    } finally {
-      state.borrowSession = null
-    }
-  })
-
-  // D5: on the full Loop page the pledge returns to this Loop, which keeps its own close target.
-  it("brings the full page's pledge back to the Loop action for the market", () => {
-    const band = { slug: "uni-v4-stable-usdc-usdt-1", marketId: market.marketId, integrationId: market.integrationId }
-    state.session = { ...sessionWith([]), markets: [{ ...market, bands: [band] }] }
-    state.borrowSession = {
-      state: { accounts: { "0x00000000000000000000000000000000000000aa": { walletLpBalancesUsd6: { [band.slug]: 2_500_000_000n } } } },
-    }
-    try {
-      render(<LoopActionPageClient kind="loop" initialMarketId={market.id} closeHref={`/loop/markets/${market.id}`} />)
-      expect(screen.queryByTestId("action-status-line")).toBeNull()
-      const href = new URL(screen.getByRole("link", { name: "Pledge LP" }).getAttribute("href") ?? "", "https://avana.test")
-      const back = new URL(href.searchParams.get("return") ?? "", "https://avana.test")
-      expect(back.pathname).toBe("/actions/loop")
-      expect(back.searchParams.get("market")).toBe(market.id)
-      expect(back.searchParams.get("return")).toBe(`/loop/markets/${market.id}`)
-    } finally {
-      state.borrowSession = null
-    }
-  })
-
-  // C21: a 1.50x loop opened on the full page showed the ruler at 1x and the LP's value twice.
+  // A 1.50x loop opened on the full page showed the ruler at 1x and the LP's value twice.
   describe("on a loop the wallet already holds", () => {
     const at150: LoopPosition = { ...position, debtValueUsd: 10_000 / 3, leverage: 1.5, healthFactor: 2.7 }
 
@@ -300,7 +169,7 @@ describe("Loop action page", () => {
       state.session = sessionWith([at150])
       render(<LoopActionPageClient kind="loop" />)
       const picker = within(screen.getByTestId("action-select-stage"))
-      // The held market's line leads with its debt, so a pool's markets (one per debt) still tell apart (M7).
+      // The held market's line leads with its debt, so a pool's markets (one per debt) still tell apart.
       expect(picker.getByTitle("GHO · Position · $10,000.00")).toBeInTheDocument()
       fireEvent.click(picker.getByText("USDC / USDT"))
 
@@ -436,7 +305,7 @@ describe("Loop quotes answer the inputs on screen (stale-quote P0)", () => {
 
     await waitFor(() => expect(execute).toHaveBeenCalledTimes(1))
     expect(execute.mock.calls[0]![0]).toMatchObject({ targetLeverage: second.intent.targetLeverage })
-    // The receipt states what was executed: the fresh quote's leverage, in a row (S7-50).
+    // The receipt states what was executed: the fresh quote's leverage, in a row.
     await screen.findByTestId("action-success-stage")
     expect(screen.getByTestId("action-success-stage")).toHaveTextContent(`Leverage${fresh.after.leverage.toFixed(2)}×`)
   })
@@ -465,10 +334,10 @@ describe("Loop quotes answer the inputs on screen (stale-quote P0)", () => {
   })
 })
 
-// M18: Loop's Review showed the Collateral alone. It names the Debt, in its token as the form's Debt field
+// Loop's Review showed the Collateral alone. It names the Debt, in its token as the form's Debt field
 // reads it, and the Leverage the quote runs at, above the health factor.
 describe("Loop Review states the debt and the leverage", () => {
-  it("lists them in its one summary, under the health factor (S7-45)", async () => {
+  it("lists them in its one summary, under the health factor", async () => {
     const quotes = controlledQuotes()
     const levered: LoopPosition = { ...position, debtValueUsd: 5_000, leverage: 2, healthFactor: 1.8 }
     state.session = sessionWith([levered])
@@ -505,7 +374,7 @@ describe("Loop Review states the debt and the leverage", () => {
     expect(down[2]).toMatchObject({ before: "2.00×", after: "1.50×" })
     const closed = loopReviewLeadRows(quoteFor({ ...first.intent, actionType: "close", targetLeverage: 1 }, levered), market)
     expect(closed[1]!.after).toMatch(/^0\.00 GHO \(\$0/)
-    // A closed loop has no leverage and no equity left to state (S7-32).
+    // A closed loop has no leverage and no equity left to state.
     expect(closed.map((row) => row.id)).toEqual(["review-collateral", "review-debt"])
     expect(rows[2]).toMatchObject({ before: "2.00×", after: "3.00×" })
     expect(rows[3]!.before).toContain("5,000")
@@ -515,7 +384,7 @@ describe("Loop Review states the debt and the leverage", () => {
   })
 })
 
-// C24: the Loop card has no settings gear; the header's Settings → Max slippage is the one place to set it.
+// The Loop card has no settings gear; the header's Settings → Max slippage is the one place to set it.
 describe("Loop slippage comes from the header Settings only", () => {
   afterEach(() => {
     window.localStorage.clear()

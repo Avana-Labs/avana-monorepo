@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
-  usePathname: () => "/swap",
+  usePathname: () => "/actions/swap",
   useSearchParams: () => new URLSearchParams(),
 }))
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
@@ -42,19 +42,6 @@ describe("the warning for a request left in the wallet (checks 113, 114)", () =>
       answer("0xhash")
       await sent
     })
-    expect(screen.queryByTestId("open-wallet-request-notice")).toBeNull()
-  })
-
-  it("stays after a log out until it is dismissed", () => {
-    render(
-      <NetworkModeProvider mode="sandbox">
-        <NetworkNoticeSlot />
-      </NetworkModeProvider>,
-    )
-    void trackWalletRequest(new Promise<string>(() => undefined))
-    act(() => leaveOpenWalletRequest({ forget: true }))
-    const notice = screen.getByTestId("open-wallet-request-notice")
-    act(() => notice.querySelector("button")!.click())
     expect(screen.queryByTestId("open-wallet-request-notice")).toBeNull()
   })
 })

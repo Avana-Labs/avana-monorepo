@@ -29,6 +29,7 @@ import { sandboxLoopCategory } from "@/app/lib/sandbox-mode/loop-markets"
 import { aaveCurveOf, curveBorrowAprPct, curveSupplyApyPct, type AaveCurve } from "@/app/lib/rates/aave-reference"
 import { parseUsdLabel } from "./risk-module"
 import { earnApyFigures } from "@/app/lib/lend-system/earn-apy"
+import { marketHref } from "@/app/lib/market-address/book"
 
 type Row = Record<string, any>
 
@@ -171,7 +172,7 @@ export const LOOP_SPOKE_NAMES = {
 
 /**
  * What the visitor's own Sandbox actions moved in one market since the session opened (USD), by market slug: a Hub
- * (Earn) market's deposits, a Spoke asset's borrows, a Loop market's debt and collateral (N3). The engine records
+ * (Earn) market's deposits, a Spoke asset's borrows, a Loop market's debt and collateral. The engine records
  * them (`marketLiquidityDeltas`); the ledger carries them into every figure derived from it.
  */
 export type LedgerDelta = { borrowedDeltaUsd: number; suppliedDeltaUsd: number }
@@ -287,7 +288,7 @@ function derivedRow(template: Row, slug: string): Row {
     symbol: spec.symbol,
     name: spec.name,
     description: `Deposit ${spec.symbol} to the Avana lending market.`,
-    resources: [{ href: `/earn/assets/${slug}`, label: "Open market" }],
+    resources: [{ href: marketHref("earn", slug), label: "Open market" }],
   }
 }
 
@@ -595,7 +596,7 @@ export function buildLedger(rows: readonly Row[], deltas: LedgerDeltas = NO_DELT
 
 /**
  * The one line of a Hub no Spoke asset row draws (BAL, TSLA, frxUSD…): its whole borrowed, at 55-85% of its draw cap,
- * its room never past the Hub's idle liquidity. The Spoke distribution showed nothing for these Hubs (R1#6); no Borrow Spoke lists the asset, so the line is named after none of them (E5).
+ * its room never past the Hub's idle liquidity. The Spoke distribution showed nothing for these Hubs; no Borrow Spoke lists the asset, so the line is named after none of them.
  */
 export function standaloneSpokeLine(hub: HubFigures): {
   borrowedUsd: number
@@ -630,23 +631,6 @@ export function ledgerAssetRow(row: Row, line: SpokeLine | undefined): Row {
   }
 }
 
-/**
- * A Hub row with the visitor's own deposits and debt on top: supplied and borrowed move by them, idle by the
- * difference, and utilization is borrowed ÷ supplied again.
- */
-export function withHubDelta(row: Row, delta: { suppliedUsd: number; borrowedUsd: number } | undefined): Row {
-  if (!row || !delta || (delta.suppliedUsd === 0 && delta.borrowedUsd === 0)) return row
-  const suppliedUsd = Math.max(0, num(row.suppliedUsd) + delta.suppliedUsd)
-  const borrowedUsd = Math.max(0, num(row.borrowedUsd) + delta.borrowedUsd)
-  return {
-    ...row,
-    suppliedUsd,
-    ...(typeof row.tvlUsd === "number" ? { tvlUsd: Math.max(0, row.tvlUsd + delta.suppliedUsd) } : {}),
-    borrowedUsd,
-    availableUsd: Math.max(0, num(row.availableUsd) + delta.suppliedUsd - delta.borrowedUsd),
-    ...(suppliedUsd > 0 ? { utilizationPct: (borrowedUsd / suppliedUsd) * 100 } : {}),
-  }
-}
 
 /** A Hub (lend) row (list row or `markets.getMarketSnapshot`) at its ledger figures: its size, its usage, its rate. */
 export function hubLedgerRow(row: Row, hub: HubFigures | undefined): Row {
@@ -705,7 +689,7 @@ export function ledgerMultiplyRow(row: Row, ledger: Ledger, delta: LedgerDelta |
 /**
  * A collateral pool's debt never passes this share of what its Max LTV lets its pledged LPs borrow. The captured seed
  * had 12 pools owing more than their Max LTV allows and 5 past their liquidation threshold (SOL / USDC 66% against
- * 53.5%), so "Available to borrow" read $0.00 (B10, B11).
+ * 53.5%), so "Available to borrow" read $0.00.
  */
 export const POOL_MAX_LTV_USE = 0.9
 
@@ -736,7 +720,7 @@ function poolRowWithinLtv(row: Row): Row {
     ...row,
     borrowedUsd,
     utilizationPct: debt.utilizationPct,
-    // One "available" on a pool: pledged × Max LTV − borrowed, as its Collateral section and search read it (B11).
+    // One "available" on a pool: pledged × Max LTV − borrowed, as its Collateral section and search read it.
     availableUsd: Math.max(0, Math.round((supplied * num(row.maxLtvPct)) / 100 - borrowedUsd)),
   }
 }
@@ -800,7 +784,7 @@ const HISTORY_UTILIZATION_CEILING_PCT = 95
  * How a utilization history moves to end on `target` (the captured series ended on `captured`): every point times the
  * end's factor, as before, unless that passes `ceiling`; then the points move about the end with the slope that keeps
  * the peak on the ceiling. A Hub sized up from a captured 20% to 80% read 100% for months, its borrowed above its
- * deposits (E3).
+ * deposits.
  */
 function utilizationPath(series: any, captured: number, target: number, ceiling: number): (value: number) => number {
   const top = Math.max(ceiling, target)
@@ -1050,7 +1034,7 @@ function assetAllocationRiskParameters(value: any, line: SpokeLine, ledger: Ledg
 /**
  * A Spoke asset's Risk Module premium: the range across its Spoke's collateral pools, lowest to highest, as a chain's
  * asset page reads it (services/convex riskViews `premiumMaxBps`). The asset's own figure was a debt-weighted mean
- * (28.05%) no borrower pays beside the pools' 25% and 30% (R2#3).
+ * (28.05%) no borrower pays beside the pools' 25% and 30%.
  */
 function assetRiskRange(risk: any, line: SpokeLine, ledger: Ledger): any {
   if (!risk || typeof risk !== "object") return risk
@@ -1206,7 +1190,7 @@ export function ledgerPoolFile(file: Row, ledger: Ledger): Row {
   const snapshotKey = "markets.getMarketSnapshot"
   if (file[snapshotKey]) out[snapshotKey] = ledgerPoolRow(file[snapshotKey], ledger)
   if (Array.isArray(file["markets.getQuickStats"]) && out[snapshotKey]) {
-    // Its debt within its Max LTV, and its one "available": what its pledged LPs can still borrow (B11).
+    // Its debt within its Max LTV, and its one "available": what its pledged LPs can still borrow.
     out["markets.getQuickStats"] = quickStatsFrom(file["markets.getQuickStats"], out[snapshotKey], [
       "borrowApy",
       "borrowed",

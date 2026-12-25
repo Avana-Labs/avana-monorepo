@@ -14,14 +14,10 @@ import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { useOnboardingAfterSwitch } from "@/app/lib/network-mode/onboarding-after-switch"
 import styles from "./onboarding-flow.module.css"
 
-// Signed-in-only module: Convex provider + onboarding checker. A lazy
-// import (React.lazy, not next/dynamic, which preloads files the page never runs) keeps the Convex client runtime out of the guest layout entry while still
-// shipping product HTML for returning wallets. Rendering this only when signed in
-// matters — a dynamic import that always mounts still lands in the initial graph.
+// Signed-in-only module: Convex provider + onboarding checker.
 const SignedInOnboardingGate = lazy(() =>
   import("./signed-in-onboarding-gate").then((mod) => ({ default: mod.SignedInOnboardingGate })),
 )
-// The same for the guest's first page: only a guest on a gated route sees it, server-rendered as before.
 const GuestOnboardingFlow = lazy(() =>
   import("./guest-onboarding-flow").then((mod) => ({ default: mod.GuestOnboardingFlow })),
 )
@@ -29,9 +25,6 @@ const GuestOnboardingPage = lazy(() =>
   import("./guest-onboarding-flow").then((mod) => ({ default: mod.GuestOnboardingPage })),
 )
 
-// Content-only shell for the gate's focused states (onboarding / error). The
-// persistent site header + frame are rendered above the gate, so this only
-// owns the inner content padding.
 function LockedShell({ children }: { children: ReactNode }) {
   return <main className="flex flex-1 px-5 py-6 sm:px-8">{children}</main>
 }
@@ -78,10 +71,6 @@ function OpenGate({ children }: { children: ReactNode }) {
   return <>{children}</>
 }
 
-/**
- * Open routes (see `requiresOnboarding`) render for everyone. The dashboard stays
- * inside the gate until Convex confirms the wallet finished onboarding.
- */
 export function OnboardingGate({
   children,
   onboardedWallet,
@@ -93,8 +82,7 @@ export function OnboardingGate({
   const pathname = usePathname()
   const { authedWallet, isSignedIn } = useSiweAuth()
   const networkMode = useNetworkMode()
-  // After a switch to a chain mode: a guest (and, without Convex, any signed-in wallet) has not entered it yet; with
-  // Convex the signed-in gate decides once it has the wallet's verdict.
+  // After a switch to a chain mode: a guest (and, without Convex, any signed-in wallet) has not entered it yet; with Convex the signed-in gate decides once it has the wallet's verdict.
   useOnboardingAfterSwitch(
     networkMode === "sandbox" || IS_DEV_SHORTCUT_MODE
       ? null
@@ -104,19 +92,15 @@ export function OnboardingGate({
           ? null
           : "blocked",
   )
-  // Sandbox: the simulated wallet is funded and may transact on every route.
   if (networkMode === "sandbox") {
     return <TransactAccessContext.Provider value="ready">{children}</TransactAccessContext.Provider>
   }
-  // Ask AI is public for guests (knowledge / markets without a wallet). Signed-in
-  // users keep the normal gate mounted so closing Ask doesn't tear down the
-  // product shell and flash a blank screen while Convex/session rehydrate.
+  // Ask AI is public for guests (knowledge / markets without a wallet). Signed-in users keep the normal gate mounted so closing Ask doesn't tear down the product shell and flash a blank screen while Convex/session rehydrate.
   const isAskRoute = pathname === "/ask" || pathname.startsWith("/ask/")
   if (isAskRoute && !isSignedIn) return <>{children}</>
   if (IS_DEV_SHORTCUT_MODE) return <OpenGate>{children}</OpenGate>
   const onboardingRoute = requiresOnboarding(pathname)
-  // Without Convex no wallet's onboarding can be confirmed: the gated routes say so, and open
-  // routes stay usable for everyone (signed-in wallets are asked to onboard before transacting).
+  // Without Convex no wallet's onboarding can be confirmed: the gated routes say so, and open routes stay usable for everyone (signed-in wallets are asked to onboard before transacting).
   if (!hasConvexClient) {
     if (onboardingRoute) return <GateUnavailable />
     return (
@@ -125,16 +109,10 @@ export function OnboardingGate({
       </TransactAccessContext.Provider>
     )
   }
-  // Portfolio and Umbrella have nothing to show without a wallet: a guest gets /onboarding's card in their place.
   if ((!isSignedIn || !authedWallet) && requiresWallet(pathname)) return <GuestOnboardingPage />
-  // Guests browse every open route with live, unauthenticated market data; the action CTA
-  // (not this gate) sends them to onboarding when they try to transact.
   if (!isSignedIn && !onboardingRoute)
     return <TransactAccessContext.Provider value="guest">{children}</TransactAccessContext.Provider>
-  // The SIWE store's server/hydration snapshot is seeded from the verified `avana_siwe` cookie
-  // (root layout), so `isSignedIn` is truthful during SSR and the first client render: guests get
-  // the onboarding hero server-rendered (fast LCP, nothing to flash), and signed-in users never
-  // pass through a signed-out frame.
+  // The SIWE store's server/hydration snapshot is seeded from the verified `avana_siwe` cookie (root layout), so `isSignedIn` is truthful during SSR and the first client render: guests get the onboarding hero server-rendered (fast LCP, nothing to flash), and signed-in users never pass through a signed-out frame.
   if (!isSignedIn || !authedWallet) {
     return (
       <LockedShell>

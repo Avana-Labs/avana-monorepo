@@ -1,10 +1,5 @@
 import { safeReadParsed, safeSetItem } from "@/app/lib/safe-local-storage"
 
-/**
- * What the chain last answered about a wallet, kept on this device (S7-07, S7-96): a return visit paints it at once and
- * the chain's own answer replaces it. Only the reading wallet's figures, on its own device; nothing is sent anywhere.
- */
-
 const PREFIX = "avana:chain:v1:"
 /** A copy older than this is not painted. */
 const MAX_AGE_MS = 24 * 60 * 60_000

@@ -29,7 +29,6 @@ type ConvexDetailTx = {
 
 /** Rows a "Show more" adds: the first page's size, so each press reads about as much as the page did. */
 const OLDER_PAGE_ROWS = 25
-/** Pages one press may read when they come back empty (a run of logs the page does not show). */
 const OLDER_PAGE_TRIES = 4
 
 type OlderRows = {
@@ -38,14 +37,12 @@ type OlderRows = {
   /** The first page as it stood at the first press: a row the live first page drops later is kept, never lost. */
   anchor: ConvexDetailTx[]
   rows: ConvexDetailTx[]
-  /** Where the next press starts (a log key); null once the market's stored rows ran out. */
   next: string | null
   loading: boolean
 }
 
 export type DetailMarketTransactions = {
   rows: DetailTransactionRow[]
-  /** More rows are stored under the ones shown: "Show more" reads them. */
   hasMore: boolean
   loadingMore: boolean
   showMore: () => void
@@ -66,15 +63,9 @@ export function useDetailMarketTransactions({
   sessionRows?: DetailTransactionRow[]
   limit?: number
   mapConvexRow: (row: ConvexDetailTx) => DetailTransactionRow
-  /**
-   * The seed rows are a feed of their own, listed with the market's indexed rows rather than in their place (a Loop
-   * market's executions beside its pool's pledges and borrows). An indexed row of an execution's transaction gives way.
-   */
   keepSeedRows?: boolean
 }): DetailMarketTransactions {
-  // Everyone's activity on the market, the same for every visitor: from the CDN, a minute a copy (edge-queries.ts).
   const convexRows = useFastQuery(api.markets.getRecentTransactions, slug ? { scope, slug, limit } : "skip")
-  // Older rows, read on demand a page at a time (B7: the page stopped at its newest 25 rows).
   const convex = useConvex() as ConvexReactClient | undefined
   const pageKey = `${scope}:${slug ?? ""}`
   const [older, setOlder] = React.useState<OlderRows | null>(null)
@@ -99,7 +90,6 @@ export function useDetailMarketTransactions({
             rows: ConvexDetailTx[]
             next: string | null
           } | null
-          // A backend that does not serve the page (an older deployment) has nothing more to show.
           if (!page) {
             after = null
             break
@@ -108,7 +98,6 @@ export function useDetailMarketTransactions({
           after = page.next
         }
       } catch {
-        // A failed read keeps the cursor: the next press tries again.
         setOlder((current) => (current?.key === pageKey ? { ...current, loading: false } : current))
         return
       }
@@ -122,13 +111,9 @@ export function useDetailMarketTransactions({
     if (convexRows === undefined) {
       return mergeTransactionRows(sessionRows, [], seedRows, limit)
     }
-    // The live first page, then the first page as it stood at the first press and the older pages under it.
     const extra = olderHere ? [...olderHere.anchor, ...olderHere.rows] : []
     const indexed = [...convexRows, ...extra]
-    // Once older pages are read, every row read is listed (the table pages them); before, the first page's size.
     const shown = olderHere ? Number.POSITIVE_INFINITY : limit
-    // The query already returns all users' activity when it exists and
-    // seeded walletEvents only as a fallback, so map whatever it chose.
     const fromConvex = indexed.map(mapConvexRow)
     if (keepSeedRows) {
       const seedHashes = new Set(seedRows.flatMap((row) => (row.txHash ? [row.txHash.toLowerCase()] : [])))

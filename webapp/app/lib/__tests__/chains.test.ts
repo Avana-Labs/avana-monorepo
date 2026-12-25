@@ -6,21 +6,13 @@ describe("chains", () => {
     vi.unstubAllEnvs()
   })
 
-  it("maps the mainnet chain ids by default", () => {
-    expect(chainKey(1)).toBe("ethereum")
-    expect(chainKey(8453)).toBe("base")
-    expect(chainName(8453)).toBe("Base")
-    expect(chainKey(31337)).toBeNull()
-    expect(chainKey(undefined)).toBeNull()
-  })
-
   it("takes each chain's id from the environment", () => {
     vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "31337")
     vi.stubEnv("NEXT_PUBLIC_AVANA_BASE_CHAIN_ID", "31338")
     expect(chainName(31337)).toBe("Ethereum")
     expect(chainName(31338)).toBe("Base")
     expect(chainKey(1)).toBeNull()
-    // C18: labels and filters still name the Sandbox's mainnet-id markets on this build; actions keep chainKey's.
+    // Labels and filters still name the Sandbox's mainnet-id markets on this build; actions keep chainKey's.
     expect(displayChainKey(1)).toBe("ethereum")
     expect(chainName(1)).toBe("Ethereum")
     expect(chainName(8453)).toBe("Base")

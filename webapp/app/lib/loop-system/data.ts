@@ -34,11 +34,6 @@ export function loopMaxLeverageFromLtv(maxLtv: number) {
   return maxLtv >= 1 ? LOOP_ACTION_MAX_LEVERAGE : Math.min(LOOP_ACTION_MAX_LEVERAGE, 1 / (1 - maxLtv))
 }
 
-/**
- * The pool's fee mode from services/convex. Every Loop pool has a dynamic fee with one mode: StablePair for pegged
- * pairs (USDC/USDT), VolatilePair for the others (WETH/USDC, wstETH/WETH, WBTC/USDC). Any value that does not name
- * the stable mode reads as volatile.
- */
 export function loopFeeModeOf(feeType: string): LoopFeeMode {
   return /stable/i.test(feeType) ? "stable" : "volatile"
 }
@@ -54,7 +49,6 @@ export function loopRangeOf(row: Pick<ServerLoopMarketRow, "kind" | "band">): Lo
   }
 }
 
-/** The Borrow page's figures a Loop market reuses: its LP pool row and the debt asset's borrow row. */
 export type LoopBorrowData = {
   pool?: {
     tvlUsd: number
@@ -65,7 +59,6 @@ export type LoopBorrowData = {
     /** The market's collateral risk premium (bps): a fixture Hub's rate is paid × (1 + it). */
     riskPremiumBps?: number
   } | null
-  /** The band market's own snapshot figures. */
   band?: { tvlUsd?: number; liquidationThreshold?: number } | null
   /** Borrowable assets of the market's Spoke (`BorrowableAsset`: APR and utilization in percent). */
   assets?: ReadonlyArray<{
@@ -74,12 +67,10 @@ export type LoopBorrowData = {
     availableUsd: number
     utilization: number
     spokeId?: string
-    /** Its Hub's rate is a test network's fixture (lib/market-fixtures): `borrowApr` is that Hub rate. */
     fixture?: boolean
   }>
 }
 
-/** `/loop/markets/<pool slug>--<debt symbol>`: one Loop market per (LP market, debt reserve). */
 export function loopMarketSlug(poolSlug: string, debtSymbol: string) {
   return `${poolSlug}--${debtSymbol.toLowerCase()}`
 }
@@ -99,7 +90,6 @@ export function parseLoopMarketSlug(slug: string): { poolSlug: string; debtSymbo
 /** GHO's decimals (the reserve row names the asset and symbol only). */
 const LOOP_ROUTED_DEBT_DECIMALS = 18
 
-/** The market's headline Net APY and the leverage it is quoted at (`loopHeadline`). */
 function headlineOf(...args: Parameters<typeof loopHeadline>) {
   const { targetLeverage, netApy } = loopHeadline(...args)
   return { netApyAtMax: netApy, targetLeverage }
@@ -120,7 +110,6 @@ export function loopMarketsFromRow(row: ServerLoopMarketRow, borrow: LoopBorrowD
   const seen = new Set<number>()
   return row.borrow.flatMap((reserve): LoopMarket[] => {
     const index = reserve.asset ? tokens.indexOf(lower(reserve.asset)) : -1
-    // GHO is not a pool token: the executor routes it into both tokens (multi-hop swaps).
     const routed = index < 0 && Boolean(reserve.asset) && reserve.symbol?.toUpperCase() === LOOP_ROUTED_DEBT_SYMBOL
     const slot = routed ? -1 : index
     if ((index < 0 && !routed) || seen.has(slot)) return []
@@ -138,17 +127,13 @@ export function loopMarketsFromRow(row: ServerLoopMarketRow, borrow: LoopBorrowD
         lower(entry.symbol) === lower(debtToken.symbol) &&
         (!borrow.pool?.spoke || !entry.spokeId || lower(entry.spokeId) === lower(borrow.pool.spoke)),
     )
-    // The row's own rate (the drawn rate with this market's collateral risk), so every page that builds this market
-    // reads one borrow cost, whichever Borrow figures it holds. The asset's rate only fills a row without one. On a
-    // test network's fixture Hub the chain's rate is at ~0% usage: the Hub's fixture rate × (1 + the collateral risk)
-    // is paid instead, as an APY, the unit the row quotes.
+    // On a test network's fixture Hub the chain's rate is at ~0% usage: the Hub's fixture rate × (1 + the collateral risk) is paid instead, as an APY, the unit the row quotes.
     const borrowApy =
       (asset?.fixture
         ? aprToApyPct(asset.borrowApr * (1 + (borrow.pool?.riskPremiumBps ?? 0) / 10_000))
         : reserve.borrowApyPct > 0
           ? reserve.borrowApyPct
           : (asset?.borrowApr ?? 0)) / 100
-    // Loop lists only the three categories; a pair borrowing an unrelated own token (WETH/USDC borrowing USDC) is not one.
     const category = loopCategoryOf([row.pair.symbols[0], row.pair.symbols[1]], debtToken.symbol)
     if (!category) return []
     return [
@@ -161,7 +146,6 @@ export function loopMarketsFromRow(row: ServerLoopMarketRow, borrow: LoopBorrowD
         poolId: row.poolId as Hex,
         hook: row.hook as Address,
         pairLabel: `${row.pair.symbols[0]} / ${row.pair.symbols[1]}`,
-        // The pool as the detail hero names it (its Borrow pool detail's venue, Spoke label and fee tier).
         ...(borrow.pool?.venue ? { poolVenue: borrow.pool.venue.split(" · ")[0]?.trim() ?? borrow.pool.venue } : {}),
         ...(borrow.pool?.spokeLabel ? { poolMarketLabel: borrow.pool.spokeLabel } : {}),
         ...(borrow.pool?.feeTier ? { poolFeeTier: borrow.pool.feeTier } : {}),
@@ -231,7 +215,6 @@ export function loopMarketsFromRows(
     pools.set(key, [...(pools.get(key) ?? []), row])
   }
   return [...pools.values()].flatMap((bandRows) => {
-    // The route moves when the newer market is activated, so a listed but inactive one replaces nothing yet.
     const newestCustom = Math.max(
       ...bandRows.filter((row) => row.kind !== "full-range" && row.active).map((row) => Number(row.marketId)),
     )
@@ -246,17 +229,14 @@ export function loopMarketsFromRows(
     const canonical = ordered[0]!
     const replacedIds = new Set(ordered.filter(replaced).map((row) => row.marketId))
     const perBand = ordered.map((row) => loopMarketsFromRow(row, borrowFor(row.slug)))
-    // One market per debt token any band lends, read as the canonical band when it lends it too.
     const debts = [...new Set(perBand.flat().map((entry) => entry.debt.symbol))]
     return debts.map((symbol): LoopMarket => {
       const sameDebt = perBand.flatMap((markets) => markets.filter((entry) => entry.debt.symbol === symbol))
       const base = sameDebt[0]!
       const bands = sameDebt.flatMap((entry) => entry.bands)
-      // A replaced Custom range takes no new LP: the row's figures come from the markets that do, when there is one.
       const open = sameDebt.filter((entry) => !replacedIds.has(entry.marketId))
       const quoted = open.length > 0 ? open : sameDebt
       const quotedBands = quoted.flatMap((entry) => entry.bands)
-      // The row quotes one band throughout (the one with the best net APY), so leverage, swap fee APR and net APY agree.
       const best = quoted.reduce((top, entry) => (entry.netApyAtMax > top.netApyAtMax ? entry : top), quoted[0]!)
       return {
         ...base,
@@ -277,7 +257,6 @@ export function loopMarketsFromRows(
   })
 }
 
-/** The Loop market as one of its bands: the band's market id, range and collateral factor, for a quote on an NFT. */
 export function loopMarketForBand(market: LoopMarket, marketId: string): LoopMarket | null {
   const band = market.bands.find((entry) => entry.marketId === marketId)
   if (!band) return null
@@ -295,11 +274,6 @@ export function loopMarketForBand(market: LoopMarket, marketId: string): LoopMar
   }
 }
 
-/** The other Loop market of the same LP market (the pool's other token as debt), when it is listed. */
-export function siblingLoopMarkets(markets: readonly LoopMarket[], market: Pick<LoopMarket, "poolSlug">) {
-  return markets.filter((entry) => entry.poolSlug === market.poolSlug)
-}
-
 type Prices = { token0: number | null; token1: number | null; eth: number | null }
 
 const amount = (units: string | undefined, decimals: number) => Number(units ?? "0") / 10 ** decimals
@@ -307,10 +281,7 @@ const pairUsd = (pair: readonly [string, string], market: LoopMarket, prices: Pr
   amount(pair[0], market.token0.decimals) * (prices.token0 ?? 0) +
   amount(pair[1], market.token1.decimals) * (prices.token1 ?? 0)
 
-/**
- * A position's cash flow in USD from `loop.position`'s base-unit cashflow and ledger. Each part stays apart; the
- * interest is the market's debt reserve's. Gas joins the execution costs only when an ETH price is known.
- */
+/** A position's cash flow in USD from `loop.position`'s base-unit cashflow and ledger. */
 export function loopPositionCashflowUsd(
   view: Pick<LoopPositionView, "cashflow" | "ledger" | "position">,
   market: LoopMarket,
@@ -337,7 +308,6 @@ export function loopPositionCashflowUsd(
   }
 }
 
-/** The debt a pool's Loop defaults to: GHO where the pool offers it, else its first debt market. */
 export function defaultLoopDebtMarket<Market extends { debt: { symbol: string } }>(
   markets: readonly Market[],
 ): Market | null {

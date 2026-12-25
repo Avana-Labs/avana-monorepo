@@ -35,7 +35,7 @@ const marketsOf = (...snaps: ReturnType<typeof snap>[]) => mergeConvexLendSnapsh
 beforeEach(() => vi.stubEnv("NEXT_PUBLIC_MARKET_FIXTURES", "on"))
 afterEach(() => vi.unstubAllEnvs())
 
-describe("Earn markets on a test network (S7-09)", () => {
+describe("Earn markets on a test network", () => {
   it("add up: borrowed and available split the real deposits, and the APY is Aave's curve at Aave's usage", () => {
     // GHO earned "<0.01%" with a few hundred dollars borrowed out of millions.
     const gho = marketsOf(snap("GHO", 0.004, 0.003)).markets.gho!
@@ -46,7 +46,7 @@ describe("Earn markets on a test network (S7-09)", () => {
     expect(gho.totalSuppliedUsd).toBe(1_000_000)
     expect(gho.totalBorrowedUsd! + gho.availableLiquidityUsd!).toBeCloseTo(1_000_000, 3)
     // Not the chain's 5.2% at ~0% usage: Aave's curve at 90.3%, less Aave's 10% fee, compounded; the borrowers' risk
-    // premiums on top (B5), so the base is what the curve gives.
+    // premiums on top, so the base is what the curve gives.
     const base = (gho.supplyApy - gho.riskPremiumApy!) * 100
     expect(base).toBeCloseTo(curveSupplyApyPct(curve, curve.usagePct), 12)
     expect(base).toBeCloseTo(Math.expm1(share * curveBorrowAprPct(curve, curve.usagePct) * 0.9 / 100) * 100, 12)
@@ -68,7 +68,7 @@ describe("Earn markets on a test network (S7-09)", () => {
       expect((market.supplyApy - market.riskPremiumApy!) * 100).toBeCloseTo(curveSupplyApyPct(curve, curve.usagePct), 9)
     }
     for (const row of rows) expect(row.supplyApyValue).toBeGreaterThan(0)
-    // B5: every row carries the green "+X%" (14 of Sepolia's 16 rows had none).
+    // Every row carries the green "+X%" (14 of Sepolia's 16 rows had none).
     for (const row of rows) expect((row as { riskPremiumApyPct?: number }).riskPremiumApyPct).toBeGreaterThanOrEqual(0.01)
     expect(page.featuredGho!.supplyApyPct).toBeGreaterThan(1)
   })
@@ -80,7 +80,7 @@ describe("Earn markets on a test network (S7-09)", () => {
     expect(marketsOf(snap("USDC", 0, 0)).markets.usdc!.supplyApy).toBe(0)
   })
 
-  // B6: WETH's Governance card read the chain's "Reserve factor 0%" beside a Deposit APY priced with Aave's 15%.
+  // WETH's Governance card read the chain's "Reserve factor 0%" beside a Deposit APY priced with Aave's 15%.
   it("state the reserve factor their Deposit APY is priced with, on the Governance card too", () => {
     const row = snap("WETH", 0, 0)
     const rates = lendFixtureRates(row)!
@@ -114,7 +114,7 @@ describe("Earn markets on a test network (S7-09)", () => {
     expect(withoutFixtureStats(stats, {})).toBe(stats)
   })
 
-  // S7-101: the page read 61.80% on its rate card, 0.00% on its chart and 0.00% in its Risk Module.
+  // The page read 61.80% on its rate card, 0.00% on its chart and 0.00% in its Risk Module.
   describe("one utilization on the whole page", () => {
     const days = ["2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21"]
     const flat = (id: string, v: number) => ({ id, label: id, aggregate: v, points: days.map((t) => ({ t, v })) })

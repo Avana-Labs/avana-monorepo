@@ -36,7 +36,6 @@ const NAME_LINE = "block min-w-0 truncate"
 const NAME_LINK = cn(NAME_LINE, "tap-area-y relative text-foreground underline-offset-4 [--tap-min:24px] hover:underline")
 const CAPTION_LINE = cn(NAME_LINE, "mt-0.5 text-[12px] leading-4 text-muted-foreground")
 
-/** One Spoke on a Hub asset, as the Hub reports it: a Borrow or Loop Spoke drawing it, or Umbrella covering it. */
 export type SpokeDistributionRow = {
   spoke: string
   name?: string
@@ -45,26 +44,15 @@ export type SpokeDistributionRow = {
   owedUsd: number
   /** What the Spoke can still draw now: its cap room, never more than the Hub's idle liquidity. */
   headroomUsd: number
-  /** Borrowed plus what it can still draw (Aave V4's draw cap, as far as the Hub's idle liquidity reaches). */
   drawCapUsd?: number
-  /** Borrowed ÷ draw cap. */
   utilizationPct?: number
-  /** A Loop Spoke: the loop markets that borrow through it. */
   loop?: boolean
   loopMarkets?: readonly string[]
-  /** Umbrella: the cover staked on this asset. */
   stakedUsd?: number
-  /** The Hub's borrowing through Spokes no Borrow page lists: named as such, never after a Borrow Spoke (E5). */
+  /** The Hub's borrowing through Spokes no Borrow page lists: named as such, never after a Borrow Spoke. */
   other?: boolean
 }
 
-/**
- * Where a Hub asset's money goes: every Spoke that borrows it — the Borrow Spokes and the Loop Spokes,
- * each with its draw cap (Aave V4's word: what the Hub lets that Spoke take, here borrowed + what it can still draw) and
- * its own utilization (borrowed ÷ draw cap) — then Umbrella, which borrows nothing and holds staked cover. The Borrowed
- * column adds up to the Hub's borrowed figure; the Hub's idle liquidity is stated once under the title. A row's
- * figures are the ones its own page shows.
- */
 export function SpokeDistributionSection({
   rows,
   idleUsd,
@@ -79,9 +67,7 @@ export function SpokeDistributionSection({
   const borrowers = useMemo(() => rows.filter((row) => row.kind !== "umbrella").sort((a, b) => b.owedUsd - a.owedUsd), [rows])
   const umbrella = rows.find((row) => row.kind === "umbrella" && (row.stakedUsd ?? 0) > 0)
   const borrowed = borrowers.reduce((sum, row) => sum + Math.max(0, row.owedUsd), 0)
-  // The sentence counts the Spokes that borrow: a listed Spoke with nothing owed is not "borrowed through".
   const borrowing = borrowers.filter((row) => row.owedUsd > 0).length
-  // Phones keep #, the Spoke and one figure its header's menu picks, as Earn's lists do (C41/C42).
   const [phoneFigure, setPhoneFigure] = useState<PhoneFigure>("borrowed")
   const phoneFigures = [
     { id: "borrowed", label: t("Borrowed") },
@@ -244,10 +230,6 @@ export function SpokeDistributionSection({
   )
 }
 
-/**
- * The section with its data: a chain mode reads the Hub's split from the index and Umbrella's cover from the chain; the
- * Sandbox reads both from its Hub / Spoke ledger.
- */
 export function DetailSpokeDistribution({ slug, symbol }: { slug: string; symbol: string }) {
   return (
     <SiweConvexProvider>
@@ -258,16 +240,13 @@ export function DetailSpokeDistribution({ slug, symbol }: { slug: string; symbol
 
 function ChainSpokeDistribution({ slug, symbol }: { slug: string; symbol: string }) {
   const data = useFastQuery(api.hubAssets.allocationBySlug, !slug ? "skip" : { slug })
-  // Convex keeps no Umbrella figures: on a chain the cover is the stake markets' public read (the stake token's total
-  // assets at the oracle price, as on the Umbrella page), loaded after the table; its row joins at the end.
+  // Convex keeps no Umbrella figures: on a chain the cover is the stake markets' public read (the stake token's total assets at the oracle price, as on the Umbrella page), loaded after the table; its row joins at the end.
   const { markets: umbrellaMarkets } = useUmbrellaMarkets()
   const key = (data as { slices?: { chainId: number; hub: string; assetId: string }[] } | null | undefined)?.slices?.[0]
   const coverUsd = useMemo(() => umbrellaCoverUsd(umbrellaMarkets, key), [key, umbrellaMarkets])
   const rows = useMemo<SpokeDistributionRow[]>(
     () => {
       const indexed = (data?.rows ?? [])
-        // The Spokes that borrow (Borrow and Loop Spokes) and Umbrella; a Lend Spoke supplies the Hub and a fee receiver
-        // takes its fees. Fields the deployed backend does not send yet are worked out from the ones it does.
         .filter(
           (row) =>
             (row.kind === "cdp" && (row.owedUsd > 0 || row.headroomUsd > 0)) ||
@@ -284,8 +263,7 @@ function ChainSpokeDistribution({ slug, symbol }: { slug: string; symbol: string
           }
           return {
             spoke: row.spoke,
-            // Every Spoke reads the name Borrow gives it ("Uniswap v4 Dynamic Blue-chip", never the
-            // listing's "Uniswap v4 Loop Blue-chip" beside it: one Spoke, one name, B13).
+            // Every Spoke reads the name Borrow gives it ("Uniswap v4 Dynamic Blue-chip", never the listing's "Uniswap v4 Loop Blue-chip" beside it: one Spoke, one name).
             ...(row.name ? { name: borrowSpokeName(row.name) } : {}),
             ...(row.slug ? { slug: row.slug } : {}),
             kind: (row.kind as string) === "umbrella" ? ("umbrella" as const) : ("cdp" as const),

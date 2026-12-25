@@ -1,12 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Spoke share ledger behind the top-holder lists (holders.ts). The import (ingest/apply.ts `applyPage`) turns each
-// Aave V4 Spoke log into share movements per user and side, stores one `shareEvents` row per movement and folds it
-// into `shareBalances`; `rewindShareRows` deletes the rows above a checkpoint and refolds the users they touched.
-// Supplied shares come from `Supply`, `Withdraw` and a liquidation's collateral shares; drawn shares from `Borrow`,
-// `Repay`, a liquidation's debt shares and `ReportDeficit` (a reset to zero, as the indexer's `account_debt` does).
-// Each balance written here is summed into its holder's `reserveHolders` row and its reserve's `shareTotals`, so a
-// top-holder list reads the largest holders and the totals, never every holder.
+// Supplied shares come from `Supply`, `Withdraw` and a liquidation's collateral shares; drawn shares from `Borrow`, `Repay`, a liquidation's debt shares and `ReportDeficit` (a reset to zero, as the indexer's `account_debt` does).
 
 import { RAY } from "@avana/services-common/views";
 import type { Doc } from "../_generated/dataModel";
@@ -24,7 +18,6 @@ export interface ShareMove {
   readonly reset?: true;
 }
 
-/** The fields of an export record (or a stored `ingestedLogs` row) the ledger reads. */
 export interface ShareLog {
   readonly kind: string;
   readonly address: string;
@@ -34,7 +27,6 @@ export interface ShareLog {
   readonly txHash: string;
 }
 
-/** Record kinds that move shares. */
 export const SHARE_KINDS: ReadonlySet<string> = new Set([
   "AaveSpoke.Supply",
   "AaveSpoke.Withdraw",
@@ -48,7 +40,6 @@ const lower = (x: unknown) => String(x).toLowerCase();
 const big = (x: unknown) => (x === undefined || x === null || x === "" ? 0n : BigInt(String(x)));
 const truthy = (x: unknown) => x === true || x === "true";
 
-/** The share movements of one Spoke log; none for another kind. */
 export function shareMovesOf(r: Pick<ShareLog, "kind" | "address" | "args">): ShareMove[] {
   const a = r.args;
   const spoke = lower(r.address);
@@ -75,7 +66,6 @@ export function shareMovesOf(r: Pick<ShareLog, "kind" | "address" | "args">): Sh
   }
 }
 
-/** Folds movements in log order: a reset sets the shares to zero, every other movement adds its delta. */
 export function foldShares(moves: readonly { readonly delta: bigint | string; readonly reset?: boolean }[]): bigint {
   let shares = 0n;
   for (const m of moves) shares = m.reset ? 0n : shares + BigInt(m.delta);
@@ -84,7 +74,6 @@ export function foldShares(moves: readonly { readonly delta: bigint | string; re
 
 const holderKey = (m: { spoke: string; reserveId: string; side: ShareSide; user: string }) => `${m.spoke}|${m.reserveId}|${m.side}|${m.user}`;
 
-/** Writes the share rows of one log (once: a log already stored writes nothing). `at` is the block time in ms. */
 export async function recordShareLog(ctx: MutationCtx, chainId: number, r: ShareLog, at: number): Promise<void> {
   if (!SHARE_KINDS.has(r.kind)) return;
   const moves = shareMovesOf(r);
@@ -115,17 +104,12 @@ export async function recordShareLog(ctx: MutationCtx, chainId: number, r: Share
   }
 }
 
-/** Shares as an index key: 78 digits (a uint256 has at most 78). */
 export function rankOf(shares: bigint): string {
   return shares.toString(10).padStart(78, "0");
 }
 
 export type ReserveSide = { readonly spoke: string; readonly reserveId: string; readonly side: ShareSide };
 
-/**
- * Sums a holder's accounts in one reserve into its `reserveHolders` row (positive shares, latest activity) and moves the
- * reserve's `shareTotals` by the change. Read again from the balances each time, so a rerun changes nothing.
- */
 export async function refreshHolder(ctx: MutationCtx, chainId: number, m: ReserveSide, holder: string): Promise<void> {
   const balances = await ctx.db
     .query("shareBalances")
@@ -174,7 +158,6 @@ async function holderOf(ctx: MutationCtx, chainId: number, spoke: string, user: 
   return tryNormalizeWallet(account?.wallet) ?? user;
 }
 
-/** Deletes the share rows above `throughBlock` of one chain and refolds the balances they moved (ingest/apply.ts `rewind`). */
 export async function rewindShareRows(ctx: MutationCtx, chainId: number, throughBlock: string): Promise<void> {
   const later = (b: string) => BigInt(b) > BigInt(throughBlock);
   const touched = new Map<string, { spoke: string; reserveId: string; side: ShareSide; user: string }>();
@@ -206,9 +189,6 @@ const byLog = (x: Doc<"shareEvents">, y: Doc<"shareEvents">) => {
   return d !== 0n ? (d < 0n ? -1 : 1) : x.logIndex - y.logIndex;
 };
 
-// ---- Amounts ----
-
-/** Supplied shares → assets at the Hub's added assets per added share (no Hub row: one share per asset). */
 export function sharesToAddedAssets(shares: bigint, added: string | undefined, addedShares: string | undefined): bigint {
   const total = BigInt(addedShares ?? "0");
   return total > 0n ? (shares * BigInt(added ?? "0")) / total : shares;
@@ -249,28 +229,20 @@ export interface HolderRow {
   /** Whole tokens as a decimal string. */
   readonly amount: string;
   readonly amountUsd: number;
-  /** ms. */
   readonly lastActivityAt: number;
-  /** Loop only: collateral value over equity (collateral − debt); null elsewhere or without positive equity. */
   readonly leverage: number | null;
-  /** Loop only: the account's debt value; null elsewhere. */
   readonly debtUsd: number | null;
 }
 
 export interface TopHolders {
-  /** Holders with a positive amount. */
   readonly total: number;
   readonly decimals: number;
-  /** Sum over every holder, whole tokens. */
   readonly totalAmount: string;
   readonly totalUsd: number;
   readonly rows: readonly HolderRow[];
 }
 
-/**
- * Groups the inputs by holder (amounts add up, the latest activity wins), drops non-positive amounts and returns the
- * page `offset..offset+limit` ranked by amount, each with its share of the total.
- */
+/** Groups the inputs by holder (amounts add up, the latest activity wins), drops non-positive amounts and returns the page `offset..offset+limit` ranked by amount, each with its share of the total. */
 export function rankHolders(
   inputs: readonly HolderInput[],
   o: { decimals: number; priceUsd8: string | bigint; limit: number; offset: number; leverage: boolean; totals?: { readonly holders: number; readonly amount: bigint } },
@@ -284,7 +256,6 @@ export function rankHolders(
     grouped.set(x.holder, g);
   }
   const ranked = [...grouped.entries()].filter(([, g]) => g.amount > 0n).sort(([a, x], [b, y]) => (y.amount > x.amount ? 1 : y.amount < x.amount ? -1 : a.localeCompare(b)));
-  // `totals`: the inputs are only the largest holders, and the scope's stored totals say how many there are and what they hold.
   const total = o.totals?.amount ?? ranked.reduce((s, [, g]) => s + g.amount, 0n);
   const rows = ranked.slice(o.offset, o.offset + o.limit).map(([address, g]): HolderRow => {
     const amountUsd = usdOf(g.amount, o.decimals, o.priceUsd8);
@@ -311,11 +282,7 @@ export interface LoopHolderInput {
 
 const usdUnits = (usd: number) => usd.toFixed(2);
 
-/**
- * The Loop ranking over a pool's band markets: accounts grouped by wallet (collateral and debt add up, the latest
- * activity wins), ranked by collateral value, each with its share of the total and its leverage (collateral over
- * equity). The bands' vault tokens differ, so `amount` and `totalAmount` are USD with 2 decimals.
- */
+/** The bands' vault tokens differ, so `amount` and `totalAmount` are USD with 2 decimals. */
 export function rankLoopers(inputs: readonly LoopHolderInput[], o: { limit: number; offset: number; totals?: { readonly holders: number; readonly usd: number } }): TopHolders {
   const grouped = new Map<string, { usd: number; debtUsd: number; lastActivityAt: number }>();
   for (const x of inputs) {

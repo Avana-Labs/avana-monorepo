@@ -10,20 +10,12 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { RAIL_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 
-/** The rail's rows a page: six, the newest first. */
 const RAIL_PAGE_ROWS = 6
 
-/**
- * The current Portfolio's Activity feed (pending rows included) as a flat rail section (V27): its title and More
- * (the full Activity page), then the newest six rows split by hairlines, with no card around it. A row reads its
- * action's icon, "Supply WBTC" over its age, and the amount; it opens its receipt. Older rows are on further pages,
- * under the detail pages' transaction table pager (UX6): reaching the last page reads the feed's next one, so the rail
- * never grows past six rows.
- */
+/** The current Portfolio's Activity feed (pending rows included) as a flat rail section: its title and More (the full Activity page), then the newest six rows split by hairlines, with no card around it. */
 export function ActivityRail() {
   const { t } = useTranslation()
   const avana = useAvanaSessions()
-  // The account panel's Recent activity reads the same rows (AN-11), so both name every action alike.
   const { rows, loading } = useSessionActivityRows()
 
   return (

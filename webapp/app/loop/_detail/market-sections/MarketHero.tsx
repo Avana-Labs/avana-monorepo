@@ -31,10 +31,6 @@ type MarketHeroProps = {
   hideIdentity?: boolean
 }
 
-/**
- * The pool's three links (C36): the pool on Uniswap (its own v4 page on a real chain, else the pools list), X on the
- * pair and DeFiLlama; the page also puts them on a phone's back row (C40).
- */
 export function MarketHeroLinks({ detail }: { detail: LoopMarketDetail }) {
   const [first, second] = detail.hero.visuals
   const mode = useNetworkMode()
@@ -43,7 +39,6 @@ export function MarketHeroLinks({ detail }: { detail: LoopMarketDetail }) {
     chainLabel: detail.hero.chain,
     poolKey: detail.market.poolId,
     realNetwork: mode === null,
-    // A testnet's pools are on no DEX list (B8).
     testnet: isTestnetMode(mode),
     symbols: [first?.symbol ?? "", second?.symbol ?? ""],
   })
@@ -66,8 +61,6 @@ export function MarketHeroIdentity({
   const contract = detail.hero.contract
   const title = translateLoopMarketTitle(t, detail.market.pairLabel, detail.market.debt.symbol)
   const [first, second] = detail.hero.visuals
-  // The identity row's chips, also handed to this page's next loading shell (T4). UX19: two, the
-  // network and the market's address; the venue and fee tier are in About.
   const identity = {
     chainLabel: detail.hero.chain,
     contract,
@@ -96,7 +89,6 @@ export function MarketHeroIdentity({
       }
       titleMorphKey={heroMorphKey}
       title={
-        // Phones: only the pair on the title line; "Borrow GHO" sits on the chip row (C25).
         <h1 className={HERO_TITLE_CLASS}>
           <HeroTwoPartTitle title={title} />
         </h1>
@@ -109,14 +101,11 @@ export function MarketHeroIdentity({
 }
 
 export function MarketHero(props: MarketHeroProps) {
-  // `detail` is the server snapshot from services/convex: the sole public metric source.
   return <MarketHeroView {...props} />
 }
 
 function MarketHeroView({ detail, leading, actions, className, hideIdentity = false }: MarketHeroProps) {
   const { t } = useTranslation()
-  // The collateral side (Deposited) and the debt side, which is its Loop Spoke on the Hub: what this
-  // market borrowed, the Spoke's draw cap (shared by the loops on that Spoke) and the Spoke's utilization.
   const metricTabs = React.useMemo(() => [t("Deposited"), t("Borrowed"), t("Draw cap"), t("Utilization")], [t])
   const [activeMetricTab, setActiveMetricTab] = React.useState(metricTabs[0])
   React.useEffect(() => {
@@ -148,8 +137,6 @@ function MarketHeroView({ detail, leading, actions, className, hideIdentity = fa
         <MarketHeroChart
           feed={feed}
           defaultRange="1M"
-          // The ranges Borrow's pool page offers, 1D included, on the pool's own lines (B18); the Draw cap and
-          // Utilization lines are the Spoke's, read as the Borrow asset page reads them, without 1D.
           showEmptyRanges
           hideIntradayRange={activeMetricTab === metricTabs[2] || activeMetricTab === metricTabs[3]}
           gradientId={`loopHeroFill-${detail.id}`}

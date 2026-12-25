@@ -28,11 +28,6 @@ const EMPTY_LEND_TAB: PortfolioLendTabData = { investments: [], positions: [], s
 const MASK = "••••"
 const RETURN_HREF = "/portfolio?tab=lend"
 
-/**
- * The deposits table's value columns, which its loading frame draws too (M1). A phone keeps what is supplied, with its
- * APY under it ("Supplied · APY"); from sm the APY and the interest earned join it. Below xl the Withdraw column gives
- * way, and the row's tap opens Withdraw.
- */
 function depositColumns(t: (key: string) => string): AccountTableColumn[] {
   return [
     { id: "supplied", label: t("Deposited"), kind: "metric", showFrom: "phone" },
@@ -41,10 +36,6 @@ function depositColumns(t: (key: string) => string): AccountTableColumn[] {
   ]
 }
 
-/**
- * What the wallet can deposit: its APY over a year's earnings at every width, and from sm the wallet's balance of the
- * token over its value, as the detail pages' tables show it; below xl the row's tap opens Deposit.
- */
 function depositableColumns(t: (key: string) => string): AccountTableColumn[] {
   return [
     { id: "apy", label: t("APY"), kind: "compact", showFrom: "phone" },
@@ -52,7 +43,6 @@ function depositableColumns(t: (key: string) => string): AccountTableColumn[] {
   ]
 }
 
-/** The Lend data the current Portfolio shows, valued at live prices (the table sums to the headline). */
 export function usePortfolioLendData() {
   const { walletId } = useAvanaIdentity()
   const lendSession = useLendSessionContext()
@@ -67,29 +57,21 @@ export function usePortfolioLendData() {
 
 type LendInvestment = PortfolioLendTabData["investments"][number]
 
-/** The wallet's open deposits, largest first: what My deposits lists and the phone bar's Withdraw acts on. */
 export function openDeposits(investments: readonly LendInvestment[]): LendInvestment[] {
   return investments
     .filter((inv) => inv.status !== "closed" && inv.suppliedUsd > 0)
     .sort((left, right) => right.suppliedUsd - left.suppliedUsd)
 }
 
-/**
- * The Lend market a deposit's actions and page open on. A deposit without its market id is found by its token among
- * this network's markets: its bare symbol is a Sandbox id, and on Sepolia "/earn/assets/weth" was a 404 (the market is
- * "sepolia-ethereum-weth").
- */
 export const depositMarketId = (
   inv: LendInvestment,
   markets?: Readonly<Record<string, { asset: { symbol: string } }>>,
 ) => inv.marketId ?? (markets && resolveRequestedLendMarketId(markets, inv.symbol)) ?? inv.symbol.toLowerCase()
 
-/** Yearly earnings of `amountUsd` at `apyPct`. */
 export function yearlyEarningsUsd(amountUsd: number, apyPct: number): number {
   return amountUsd > 0 && apyPct > 0 ? (amountUsd * apyPct) / 100 : 0
 }
 
-/** Earn: four figures, the wallet's deposits, then what it can deposit from its wallet. */
 export function EarnTab({
   lend,
   depositable,
@@ -125,13 +107,12 @@ export function EarnTab({
         <TabStat
           label={t("Interest earned")}
           // Right after a deposit nothing has accrued yet: $0.00, never a dash.
-          // Counts up live at the deposits' blended rate, from the recorded figure.
           value={
             showDollarAmounts ? (
               <LiveAccruingUsd
                 baseUsd={metrics.interestKnown === false ? 0 : metrics.interestEarnedUsd}
                 ratePerYearUsd={metrics.totalSuppliedUsd * (metrics.netApyPct / 100)}
-                // Each deposit's interest is as of its own last accrual: the sum counts from their blended time (N4).
+                // Each deposit's interest is as of its own last accrual: the sum counts from their blended time.
                 asOfMs={blendedAsOfMs(
                   deposits.map((inv) => ({ asOfMs: inv.interestAsOfMs, ratePerYearUsd: inv.suppliedUsd * (inv.apyPct / 100) })),
                 )}
@@ -161,8 +142,7 @@ export function EarnTab({
               const earned = inv.interestKnown === false ? null : (inv.interestUsd ?? inv.earnedUsd)
               const href = actionPagePath("lend", "withdraw", { market: marketId, return: RETURN_HREF })
               const rate = depositApyFigures(lendSession.state.markets[marketId], inv.apyPct)
-              // What today has earned so far, counting up live, to the cent and named, as Borrow's Debt
-              // line ("+$4.11 today").
+              // What today has earned so far, counting up live, to the cent and named, as Borrow's Debt line ("+$4.11 today").
               const today =
                 showDollarAmounts && inv.suppliedUsd * inv.apyPct > 0 ? (
                   <>
@@ -185,14 +165,11 @@ export function EarnTab({
                   title={inv.symbol}
                   subtitle={m(formatTokenQuantity(inv.balance, inv.symbol))}
                   cells={[
-                    // A phone has no Earned column: the green "today" line sits under Deposited there, one line
-                    // (the small green lines show on phones too). From sm it stays under Earned.
                     <AccountFigure
                       key="supplied"
                       value={m(exact(inv.suppliedUsd))}
                       caption={today ? <span className="sm:hidden" data-testid="earn-deposit-today-phone">{today}</span> : undefined}
                     />,
-                    // Earn's own APY cell: the rate, and under it the green "+X%" borrowers' risk premiums add to it.
                     <AccountFigure
                       key="apy"
                       value={formatApy(rate.baseApyPct)}
@@ -243,7 +220,6 @@ export function EarnTab({
                   linkLabel={`${t("Deposit")} ${token.symbol}`}
                   icon={<TokenIcon symbol={token.symbol} size="md" />}
                   title={token.symbol}
-                  // Phones have no Wallet balance column: the amount held stays under the name there.
                   subtitle={
                     <>
                       <span className="sm:hidden">
@@ -253,7 +229,6 @@ export function EarnTab({
                     </>
                   }
                   cells={[
-                    // As My deposits and Earn's list: the base Deposit APY, its green "+X%" on the caption line.
                     <AccountFigure
                       key="apy"
                       value={formatApy(rate.baseApyPct)}
@@ -287,7 +262,6 @@ export function EarnTab({
   )
 }
 
-/** The green "+X%" under a deposit's APY, as Earn's list shows it (`riskPremiumLabel`); none where nothing is added. */
 function depositPremium(premiumApyPct: number) {
   const label = riskPremiumLabel(premiumApyPct)
   return label ? (

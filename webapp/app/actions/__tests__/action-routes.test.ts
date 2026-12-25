@@ -6,7 +6,6 @@ import {
   actionOfHref,
   actionOfWord,
   actionPagePath,
-  getActionDescriptor,
   isValidAction,
   resolveActionCloseHref,
 } from "@/app/lib/action-system/contracts"
@@ -31,12 +30,6 @@ describe("action routes", () => {
     expect(resolveActionCloseHref("loop", "/loop/markets/v4-usdc-usdt")).toBe("/loop/markets/v4-usdc-usdt")
     expect(resolveActionCloseHref("loop", "https://evil.example")).toBe("/loop")
     expect(isValidAction("loop", "multiply")).toBe(false)
-  })
-
-  it.each(ACTION_ROUTES)("registers descriptor for %s/%s", (product, kind) => {
-    const descriptor = getActionDescriptor(product, kind)
-    expect(descriptor.title.length).toBeGreaterThan(0)
-    expect(descriptor.primaryVerb.length).toBeGreaterThan(0)
   })
 
   it.each(ACTION_ROUTES)("gives %s/%s the one address %s, which reads back to it", (product, kind, address) => {

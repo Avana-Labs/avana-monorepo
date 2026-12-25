@@ -13,16 +13,10 @@ const ROUTER_LABELS = { borrow: "Borrow router", action: "Action router" } as co
 
 const rowKey = (row: Pick<RouterAllowance, "token" | "spender">) => `${row.token.toLowerCase()}:${row.spender.toLowerCase()}`
 
-/**
- * Settings → Transactions, with Exact approvals (oneApprovalPerToken) off: the allowances the wallet still gives the Avana routers on
- * the selected network, each with Revoke. The header reads them once per wallet and network when the page is idle
- * (router-approvals-cache), so the list shows at once; without that read, Check reads them. The tokens are the listed
- * markets' pool tokens and debt assets, the ones a router pull can have been approved for.
- */
+/** The header reads them once per wallet and network when the page is idle (router-approvals-cache), so the list shows at once; without that read, Check reads them. */
 export function RouterApprovals({ wallet }: { wallet: Address }) {
   const { t } = useTranslation()
   const chainId = chainIds()[useActiveChainKey()]
-  // Open from the start when the idle read already has this wallet's rows: no Check press, no loading line.
   const [open, setOpen] = useState(() => cachedRouterApprovals(wallet, chainId) !== undefined)
   const key = `${wallet.toLowerCase()}:${chainId}`
   const [read, setRead] = useState<{ key: string; rows: RouterAllowance[] } | null>(null)
@@ -72,7 +66,6 @@ export function RouterApprovals({ wallet }: { wallet: Address }) {
     }
   }
 
-  // The line under the label carries the read's result or the last revoke's outcome, so the row stays 2 lines.
   const hint =
     status ||
     (open && rows === null ? t("Loading…") : open && rows?.length === 0 ? t("None on this network.") : t("Not needed now"))

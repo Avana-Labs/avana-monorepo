@@ -1,6 +1,5 @@
 import type { MetadataRoute } from "next"
 
-/** The app's name and icons for a home screen and for wallets that read them here. It opens as a normal page. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Avana",

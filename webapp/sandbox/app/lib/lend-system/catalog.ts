@@ -81,7 +81,7 @@ function buildMarketFromRow(
   // borrowed (and therefore available) FROM it so the list's "Available" matches
   // the detail page, which computes available = supplied·(1 − utilization). The
   // raw catalog `availableLiquidityValue` was authored as the borrowed amount for
-  // these markets, so trusting it here surfaced borrowed as "Available" (#19).
+  // these markets, so trusting it here surfaced borrowed as "Available".
   const specUtilization = SPEC_UTILIZATION[symbol]
   const totalBorrowed =
     specUtilization !== undefined

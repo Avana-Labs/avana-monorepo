@@ -27,10 +27,6 @@ import {
 } from "./portfolio-history"
 import { useBorrowHistory } from "./use-borrow-history"
 
-/**
- * Portfolio 2's chart history, and whether it is still loading (the chart waits for it instead of showing its note).
- * Besides the drawn lines it carries pledged and staked point by point, which the hero's summary reads on hover.
- */
 export type PortfolioHistory = { history: PortfolioSeries; pending: boolean }
 
 /** After every figure has loaded, the snapshot waits this long, so a balance still settling is not recorded. */
@@ -38,16 +34,13 @@ const RECORD_SETTLE_MS = 5_000
 /** The days the chart may ask for ("All"). */
 const SNAPSHOT_DAYS = 730
 const RECORDED_KEY = (wallet: string) => `avana.portfolio-point.${wallet}`
-/** sessionStorage: the Sandbox figures the seeded history ends on, kept for the tab's Sandbox session. */
 export const SANDBOX_ANCHOR_KEY = "avana.sandbox.portfolio-anchor.v1"
-/** sessionStorage: the Sandbox session's own points after its seeded history (#27). */
 export const SANDBOX_POINTS_KEY = "avana.sandbox.portfolio-points.v1"
 /** The Sandbox points kept: a session's moves, never an unbounded list. */
 const MAX_SANDBOX_POINTS = 500
 
 const isAddress = (value: string | null | undefined): value is string => Boolean(value && /^0x[0-9a-fA-F]{40}$/.test(value))
 
-/** Whether the headline's figures are complete: the wallet's balances and its Lend, Borrow and Loop positions. */
 function useFiguresReady(walletId: string | null | undefined): boolean {
   const borrow = useBorrowSessionContextOptional()
   const lend = useLendSessionContextOptional()
@@ -67,17 +60,12 @@ function finiteFigures(figures: HistoryFigures): HistoryFigures | null {
     suppliedUsd,
     borrowedUsd,
     lowestHealthFactor: lowestHealthFactor != null && Number.isFinite(lowestHealthFactor) && lowestHealthFactor > 0 ? lowestHealthFactor : null,
-    // Left out, not undefined, when unknown: the point is stored and sent as it is.
     ...(keptUsd(pledgedUsd) ? { pledgedUsd } : {}),
     ...(keptUsd(stakedUsd) ? { stakedUsd } : {}),
   }
 }
 
-/**
- * Sandbox: a seeded year ending on the figures this tab's Sandbox session first showed (kept for the session, so a
- * reload draws the same past and later actions move only today's point). Pending until those figures have loaded:
- * the chart never shows its "no history" note in Sandbox.
- */
+/** Pending until those figures have loaded: the chart never shows its "no history" note in Sandbox. */
 function useSandboxHistory(
   walletId: string,
   figures: HistoryFigures,
@@ -88,9 +76,6 @@ function useSandboxHistory(
   const [anchor, setAnchor] = useState<{ at: number; figures: HistoryFigures } | null>(() => readSandboxAnchor(walletId))
   const latest = useRef(figures)
   latest.current = figures
-  // A new session draws its history from the moment its figures are ready, on those figures; it is kept a second
-  // later, on the figures as they then stand (their prices can land just after the balances). The hero used to stay a
-  // loading frame for that whole second: the total showed a second after everything it needs had arrived.
   const opened = useRef<{ at: number; figures: HistoryFigures } | null>(null)
   if (!anchor && ready) {
     const now = finiteFigures(figures)
@@ -98,7 +83,6 @@ function useSandboxHistory(
   }
   useEffect(() => {
     if (anchor || !ready) return
-    // One more frame of settling: the wallet's balances and its positions arrive in the same tick, their prices just after.
     const timer = window.setTimeout(() => {
       const settled = finiteFigures(latest.current)
       if (!settled) return
@@ -126,7 +110,6 @@ function useSandboxHistory(
     })
     return Promise.resolve()
   })
-  // Keyed by the figures themselves: the page hands a new object on every draw, and the year is drawn once per change.
   const drawnAt = drawn?.at ?? null
   const { netValueUsd, suppliedUsd, borrowedUsd, lowestHealthFactor, pledgedUsd, stakedUsd } = drawn?.figures ?? NO_FIGURES
   const history = useMemo(
@@ -172,10 +155,6 @@ function readSandboxPoints(walletId: string): FigurePoint[] {
   }
 }
 
-/**
- * Records a point once the figures have loaded and settled: whenever a transaction moves them, and at least hourly
- * while the page is open (#27). `last` is the latest point already kept, so a reload does not repeat it.
- */
 function useRecordPoints(
   ready: boolean,
   figures: HistoryFigures,
@@ -225,10 +204,6 @@ function readSandboxAnchor(walletId: string): { at: number; figures: HistoryFigu
   }
 }
 
-/**
- * Chain mode: the wallet's snapshots (Convex `wallet.snapshots`), recorded here after every change and hourly from the
- * figures the headline shows once every one of them has loaded, and the accounts' daily debt for Borrowed.
- */
 function useChainHistory(
   walletId: string,
   figures: HistoryFigures,
@@ -236,7 +211,6 @@ function useChainHistory(
   figuresSettled: boolean,
 ): PortfolioHistory {
   const borrow = useBorrowHistory(walletId, label)
-  // `hasConvexClient` is a build-time constant: every render takes the same branch.
   if (!hasConvexClient) return { history: { ...EMPTY_HISTORY, borrowed: borrow.borrowed }, pending: borrow.loading }
   return useSnapshotHistory(walletId, figures, label, borrow, figuresSettled)
 }
@@ -284,15 +258,10 @@ function markRecorded(wallet: string, point: FigurePoint) {
   }
 }
 
-/**
- * Portfolio 2's history: seeded in Sandbox, stored daily snapshots on a chain. A Sandbox page is Sandbox for its whole
- * life (a switch mounts the page again), so every render takes the same branch.
- */
 export function usePortfolioHistory(
   walletId: string,
   figures: HistoryFigures,
   label: (time: number) => string,
-  /** False while any part of `figures` is still loading: nothing is recorded then, or the chart keeps a false point. */
   figuresSettled = true,
 ): PortfolioHistory {
   return useSandboxPage()

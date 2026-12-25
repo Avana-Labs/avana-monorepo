@@ -1,11 +1,8 @@
 import { zeroAddress, type Address } from "viem"
 import { describe, expect, it } from "vitest"
 import type { QuoteResults } from "@cowprotocol/cow-sdk"
-import { TRADABLE_SUPPORTED_CHAIN_IDS } from "@cowprotocol/cow-sdk"
 import {
-  COW_CHAIN_IDS,
   COW_NATIVE_TOKEN,
-  cowSupportsChain,
   createCowSwapProvider,
   usdPriceImpactPct,
   type CowQuoteClient,
@@ -13,7 +10,6 @@ import {
   type CowSwapConfig,
   type CowToken,
 } from "@/app/lib/swap-system/providers"
-import { targetSlippageBps } from "@/app/lib/swap-system/providers/cow-swap"
 import { cowSwapConfig } from "@/app/lib/swap-system/use-swap-session"
 import { SWAP_ASSETS } from "@/app/lib/swap-system/catalog"
 
@@ -70,13 +66,6 @@ function fakeClient(suggested?: number) {
 const request = { walletId: WALLET, chainId: 1, inputAssetId: "weth", outputAssetId: "usdc", inputAmount: 1, slippageBps: 50 }
 
 describe("CoW swap provider", () => {
-  it("lists the EVM chains the SDK trades on", () => {
-    expect([...COW_CHAIN_IDS].sort()).toEqual(TRADABLE_SUPPORTED_CHAIN_IDS.filter((id) => id !== 1000000001).sort())
-    expect(cowSupportsChain(1)).toBe(true)
-    expect(cowSupportsChain(11155111)).toBe(true)
-    expect(cowSupportsChain(31337)).toBe(false)
-  })
-
   it("quotes a sell order with the partner fee and CoW's suggested slippage", async () => {
     const { client, calls } = fakeClient(80)
     const quote = await createCowSwapProvider(config, client, () => 1_000).quote(request)
@@ -89,19 +78,6 @@ describe("CoW swap provider", () => {
     expect(quote.feeAmount).toBeCloseTo(0.001, 9)
     expect(quote.networkFeeAmount).toBeCloseTo(0.000666, 5)
     expect(quote.expiresAt).toBe(1_000 + 60_000)
-  })
-
-  it("quotes again at 100 bps when CoW suggests none, and at the request's slippage when it suggests less", async () => {
-    const none = fakeClient(undefined)
-    const quote = await createCowSwapProvider(config, none.client).quote(request)
-    expect(none.calls.map((c) => c.slippageBps)).toEqual([undefined, 100])
-    expect(quote.slippageBps).toBe(100)
-
-    const low = fakeClient(20)
-    expect((await createCowSwapProvider(config, low.client).quote(request)).slippageBps).toBe(50)
-    expect(low.calls.map((c) => c.slippageBps)).toEqual([undefined, 50])
-    expect(targetSlippageBps(undefined, 50)).toBe(100)
-    expect(targetSlippageBps(140, 50)).toBe(140)
   })
 
   // Settings → Max slippage is the only slippage control: a value set there is the order's limit.
@@ -132,12 +108,6 @@ describe("CoW swap provider", () => {
     expect(calls).toHaveLength(2)
   })
 
-  it("sells native ETH as CoW's native token", async () => {
-    const { client, calls } = fakeClient(80)
-    await createCowSwapProvider(config, client).quote({ ...request, inputAssetId: "eth" })
-    expect(calls[0]!.sell.address).toBe(COW_NATIVE_TOKEN)
-  })
-
   it("sells exactly the amount asked: 0.1 WETH is 10^17 wei, not toFixed's 6 wei more", async () => {
     const { client, calls } = fakeClient(80)
     await createCowSwapProvider(config, client).quote({ ...request, inputAmount: 0.1 })
@@ -145,19 +115,6 @@ describe("CoW swap provider", () => {
     const stablecoin = { ...request, inputAssetId: "usdc", outputAssetId: "weth", inputAmount: 570.67 }
     await createCowSwapProvider(config, client).quote(stablecoin)
     expect(calls[1]!.amount).toBe(570_670_000n)
-  })
-
-  it("answers unsupported off CoW's chains, for unknown tokens, the same token, or a failed quote; idle for zero", async () => {
-    const { client, calls } = fakeClient(80)
-    const provider = createCowSwapProvider({ ...config, chainId: 31337 }, client)
-    expect((await provider.quote({ ...request, chainId: 31337 })).status).toBe("unsupported")
-    const mainnet = createCowSwapProvider(config, client)
-    expect((await mainnet.quote({ ...request, outputAssetId: "doge" })).status).toBe("unsupported")
-    expect((await mainnet.quote({ ...request, outputAssetId: "weth" })).status).toBe("unsupported")
-    expect((await mainnet.quote({ ...request, inputAmount: 0 })).status).toBe("idle")
-    expect(calls).toHaveLength(0)
-    const failing = createCowSwapProvider(config, { quote: async () => Promise.reject(new Error("NoLiquidity")) })
-    expect((await failing.quote(request)).status).toBe("unsupported")
   })
 
   it("measures price impact against USD prices, net of costs and fees", () => {

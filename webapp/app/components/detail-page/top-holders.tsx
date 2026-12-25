@@ -35,15 +35,12 @@ import { cn } from "@/lib/utils"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
-/** One holder in a market: an address and its aggregated position. */
 export type TopHolder = {
   address: string
   /** Token amount (deposited, borrowed, collateral units); null for USD-only positions. */
   amount: number | null
   valueUsd: number
-  /** Unix seconds of the holder's latest activity in this market. */
   lastActivityAt: number | null
-  /** Loop positions: the position's leverage. */
   leverage?: number
   /** Umbrella's own supply of the asset (umbrella-hub-supply.ts): named, never an address. */
   umbrella?: true
@@ -78,26 +75,13 @@ const COPY: Record<TopHoldersVariant, { title: string; share: string; amount: st
   },
 }
 
-/**
- * The columns each width shows (M12: at 390px the 640px-wide table was cut at "Collatera…"). The table
- * fills the detail page's main column: the whole screen below lg, then the column beside the 360px sidebar (535px at
- * 1024, 680px from 1152). Phones show #, the holder and one figure its header's menu picks (C49, the list tables'
- * phone look: `PHONE_FIGURE_COL`); sm and lg show the holder, the share and the position; md and xl every column.
- * Each `<col>` hides with its cells, so the widths left map to the columns left. No width scrolls or cuts a column.
- */
 export const TOP_HOLDERS_COLUMNS = {
   holder: { col: "w-[18%] max-sm:w-auto sm:max-md:w-[22%] lg:max-xl:w-[22%]", hide: "" },
   share: { col: "w-[27%] sm:max-md:w-[34%] lg:max-xl:w-[34%]", hide: "max-sm:hidden" },
   amount: { col: "w-[27%] sm:max-md:w-[36%] lg:max-xl:w-[36%]", hide: "max-sm:hidden" },
-  /** Latest activity: only where every column fits whole (md's full-width column, xl's 680px one). */
   activity: { col: "w-[20%]", hide: "max-md:hidden lg:max-xl:hidden" },
 } as const
 
-/**
- * The columns of a table in token amounts (deposits, borrows): the amount with its token's icon, then its USD value in
- * a column of its own, as the Activity History shows an amount and its USD. The widths each width shows still add up to
- * 92% beside the 48px # column, and 100% on phones.
- */
 export const TOP_HOLDERS_TOKEN_COLUMNS = {
   holder: TOP_HOLDERS_COLUMNS.holder,
   share: { col: "w-[22%] sm:max-md:w-[26%] lg:max-xl:w-[26%]", hide: "max-sm:hidden" },
@@ -106,13 +90,10 @@ export const TOP_HOLDERS_TOKEN_COLUMNS = {
   activity: { col: "w-[14%]", hide: TOP_HOLDERS_COLUMNS.activity.hide },
 } as const
 
-/** The phone figure column's `<col>` (C49): phones only, the rest of the row after # and the holder. */
 const PHONE_FIGURE_COL = "w-[48%] sm:hidden"
 
-/** The figures a phone's menu can show for a holder. */
 type HolderPhoneFigure = "share" | "amount" | "value" | "activity"
 
-/** The holder's latest activity as a relative time in the viewer's language ("3d ago"), like the Activity table. */
 function ago(seconds: number, nowMs: number, language: LanguageCode): string {
   return formatRelativeTime(new Date(seconds * 1000).toISOString(), language, nowMs)
 }
@@ -128,12 +109,6 @@ function amountLabel(amount: number, valueUsd: number): string {
   return formatDetailTokenAmount(amount, amount > 0 ? valueUsd / amount : undefined)
 }
 
-/**
- * Top holders of a market (the Aave Pro "Top Depositors" table in Avana's style): each address's
- * share of the market with a bar, its position and its latest activity. Ten rows a page, with the tables' shared pager.
- * It draws in the Activity History's look (lib/ui/detail-table.ts): 13px text in one-line rows, 14px figures, the
- * token's 20px icon beside an amount, and no line between rows.
- */
 export function TopHoldersSection({
   variant,
   holders,
@@ -143,9 +118,7 @@ export function TopHoldersSection({
 }: {
   variant: TopHoldersVariant
   holders: readonly TopHolder[]
-  /** Token the amounts are in; omitted for USD-only positions. */
   symbol?: string
-  /** The market's whole total when `holders` is a page of it (shares are of this total). */
   totalUsd?: number
   nowMs?: number
 }) {
@@ -165,7 +138,6 @@ export function TopHoldersSection({
     [ascending, holders],
   )
   const { page, pageCount, pageItems: rows, pageStart, setPage } = useTablePagination(sorted)
-  // Token positions show the amount with its icon and the USD value in its own column; USD positions the value alone.
   const tokenSymbol = symbol || null
   const columns = tokenSymbol ? TOP_HOLDERS_TOKEN_COLUMNS : TOP_HOLDERS_COLUMNS
   const valueColumn = tokenSymbol ? TOP_HOLDERS_TOKEN_COLUMNS.value : null
@@ -232,7 +204,6 @@ export function TopHoldersSection({
                 const tokenAmount = holder.amount != null && tokenSymbol ? holder.amount : null
                 const activity = holder.lastActivityAt != null ? ago(holder.lastActivityAt, nowMs, language) : "—"
                 const usdPosition = (
-                  // A USD position: its value, with a loop's leverage beside it.
                   <div className="flex min-w-0 items-center gap-2">
                     <span className={cn(DETAIL_FIGURE_CLASS, "min-w-0")}>
                       <FitFigure value={compact(holder.valueUsd)} />
@@ -246,7 +217,6 @@ export function TopHoldersSection({
                 )
                 const tokenPosition =
                   tokenAmount != null && tokenSymbol ? (
-                    // The amount with its token's icon, as the Activity History's amounts.
                     <div className={DETAIL_ICON_ROW_CLASS}>
                       <TokenIcon symbol={tokenSymbol} size="sm" className={DETAIL_ICON_CLASS} />
                       <span className={cn(DETAIL_FIGURE_CLASS, "min-w-0")}>
@@ -262,7 +232,6 @@ export function TopHoldersSection({
                       title={holder.umbrella ? undefined : holder.address}
                     >
                       {holder.umbrella ? (
-                        // As Spoke distribution names it, in this table's one-line row.
                         <Link href="/umbrella" className="tap-area-y relative underline-offset-4 [--tap-min:24px] hover:underline">
                           {t("Umbrella")}
                         </Link>

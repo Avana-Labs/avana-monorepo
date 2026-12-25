@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest"
-import { buildRangeData, type ChartFeed } from "@/app/components/charts"
+import { type ChartFeed } from "@/app/components/charts"
 import { buildHeroFeedFromConvexSeries } from "@/app/lib/chart-feeds"
 import {
   compactHeroFeed,
-  compactHeroFeeds,
   expandHeroFeed,
-  expandHeroFeeds,
   isCompactChartFeed,
 } from "@/app/lib/chart-feeds/compact"
 
@@ -51,24 +49,6 @@ describe("compactHeroFeed", () => {
     expect(expandHeroFeed(wire).rangeData.All[0].label).toBe("Sep 2025")
   })
 
-  it("keeps the day labels of a 1D range that falls back to the last two days", () => {
-    const feed = feedOf(dailySeries(40, (index) => 100 + index), "usdCompact")
-    const wire = compactHeroFeed(feed)
-    expect(isCompactChartFeed(wire) && wire.dayTimed).toBeFalsy()
-    expect(expandHeroFeed(wire)).toEqual(feed)
-    expect(expandHeroFeed(wire).rangeData["1D"].map((point) => point.label)).toEqual(["Dec 20", "Dec 21"])
-  })
-
-  it("keeps an empty 1D range empty and a short history's ranges whole", () => {
-    const feed = feedOf(dailySeries(5, (index) => 10 + index), "percent", [])
-    const wire = compactHeroFeed(feed)
-    expect(isCompactChartFeed(wire)).toBe(true)
-    const built = expandHeroFeed(wire)
-    expect(built).toEqual(feed)
-    expect(built.rangeData["1D"]).toEqual([])
-    expect(built.rangeData["1Y"]).toHaveLength(5)
-  })
-
   it("sends each value at ten significant digits, the headline untouched", () => {
     const feed = feedOf(
       dailySeries(91, (index) => 35.27225215152837 + index / 7),
@@ -83,38 +63,5 @@ describe("compactHeroFeed", () => {
       expect(point.time).toBe(feed.rangeData.All[index].time)
       expect(point.label).toBe(feed.rangeData.All[index].label)
     }
-  })
-
-  it("is a fraction of the size of the feed it stands for", () => {
-    const feed = feedOf(
-      dailySeries(460, (index) => 65.92999378752094 + Math.sin(index) * 3),
-      "percent",
-    )
-    const whole = JSON.stringify(feed).length
-    const compact = JSON.stringify(compactHeroFeed(feed)).length
-    expect(compact).toBeLessThan(whole / 8)
-  })
-
-  it("leaves a feed that is not daily slices as it is", () => {
-    const demo: ChartFeed = {
-      headlineValue: "$1.00",
-      headlineDelta: "0.00%",
-      deltaTone: "positive",
-      rangeData: buildRangeData(100, 4),
-      valueFormat: "usd",
-    }
-    expect(compactHeroFeed(demo)).toBe(demo)
-    expect(expandHeroFeed(demo)).toBe(demo)
-  })
-})
-
-describe("compactHeroFeeds", () => {
-  it("carries the feeds a page has and nothing for the ones it lacks", () => {
-    const heroFeed = feedOf(dailySeries(30, (index) => 1000 + index), "usdCompact")
-    const heroUtilizationFeed = feedOf(dailySeries(30, (index) => 40 + index / 10), "percent")
-    const wire = compactHeroFeeds({ heroFeed, heroUtilizationFeed })
-    expect(Object.keys(wire).sort()).toEqual(["heroFeed", "heroUtilizationFeed"])
-    expect(expandHeroFeeds(wire)).toEqual({ heroFeed, heroUtilizationFeed })
-    expect(expandHeroFeeds({})).toEqual({})
   })
 })

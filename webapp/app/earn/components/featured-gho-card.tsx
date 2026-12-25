@@ -16,25 +16,16 @@ import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { STAT_LABEL_CLASS, STAT_VALUE_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 
-/**
- * The card's numbers: the GHO market's own live ones on every network, so its APY is the one the Earn table and the
- * Deposit page show (B3: the card read a fixed 5.80% on Sepolia while the deposit read 0.00%).
- */
 export function ghoSavingsShown(gho: LendFeaturedGho, _mode?: NetworkModeId | null): LendFeaturedGho {
   return gho
 }
 
-/**
- * The Lend page's featured card: GHO savings, with GHO's live supply APY and the GHO supplied, and a Deposit button
- * that opens the GHO supply action. Hidden when GHO is not listed.
- */
 export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
   const { t } = useTranslation()
   const { compact } = useCurrency()
   const priceFor = useCanonicalPriceFor()
   if (!gho) return null
   const shown = ghoSavingsShown(gho)
-  // Valued as the Earn table's GHO row is, so the card and the row show one figure.
   const supplied =
     shown.suppliedTokens !== undefined && shown.unitPriceUsd !== undefined
       ? shownSuppliedUsd(
@@ -75,7 +66,7 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
         width={490}
         height={232}
         unoptimized
-        // The phone's largest paint on Earn: fetched at once, not lazily after hydration (Lighthouse 14 Dec: 0.9s late).
+        // The phone's largest paint on Earn: fetched at once, not lazily after hydration.
         loading="eager"
         fetchPriority="high"
         className="pointer-events-none relative mx-auto -mt-1 mb-3 block h-auto w-full max-w-[380px] lg:hidden"

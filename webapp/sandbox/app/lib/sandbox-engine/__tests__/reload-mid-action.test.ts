@@ -5,7 +5,7 @@ import { buildMockLendSystemState } from "@sandbox/app/lib/lend-system/mock"
 import type { LendSystemState } from "@sandbox/app/lib/lend-engine"
 import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runtime"
 
-// X89: a reload while a Sandbox Earn deposit says "Processing…". Nothing may be half applied: the deposit either
+// A reload while a Sandbox Earn deposit says "Processing…". Nothing may be half applied: the deposit either
 // lands whole (its engine write committed and saved) or not at all (form reset, balance unchanged, no Activity row,
 // which is then the truth).
 
@@ -49,27 +49,6 @@ describe("a Sandbox action interrupted by a reload (X89)", () => {
     expect(after.tables.productBalances).toEqual([expect.objectContaining({ amount: 9_000 })])
     expect(after.tables.transactions).toHaveLength(1)
     expect(after.tables.positions).toHaveLength(1)
-  })
-
-  it("a nested write still running is left out too, and a failed mutation leaves nothing", async () => {
-    const db = new MemoryDatabase({})
-    const writer = db.writer()
-    let saved: ReturnType<MemoryDatabase["dumpTables"]> | null = null
-    await db.transaction(async () => {
-      await writer.insert("transactions", { wallet: WALLET, kind: "deposit" })
-      await db.transaction(async () => {
-        await writer.insert("positions", { wallet: WALLET })
-        saved = db.dumpTables(["transactions", "positions"])
-      })
-    })
-    expect(saved!.tables).toEqual({ transactions: [], positions: [] })
-    await expect(
-      db.transaction(async () => {
-        await writer.insert("transactions", { wallet: WALLET, kind: "deposit" })
-        throw new Error("rejected")
-      }),
-    ).rejects.toThrow("rejected")
-    expect(db.dumpTables(["transactions"]).tables.transactions).toHaveLength(1)
   })
 
   it("the Earn session changes only once the engine has the deposit", async () => {

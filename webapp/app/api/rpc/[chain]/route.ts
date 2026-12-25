@@ -3,15 +3,7 @@ import { NextResponse } from "next/server"
 import { serverFreeRpcUrls, serverRpcUrl, serverRpcUrls } from "@/app/lib/web3/server-rpc"
 import { assertSameOrigin, clientKey } from "../../_lib/request-guards"
 
-/**
- * The browser's RPC: forwards read calls to the chain's node, so the node's key stays on the server and never ships in
- * the page (the QuickNode URL was in the public bundle). Only reads pass; a wallet sends through its own RPC.
- * Identical calls within a couple of seconds share one answer, so many open tabs cost one read, not one each. A node
- * that fails is passed over for 30 s, and the paid node has a per-instance budget and an off switch (RPC_PAID_DISABLED).
- *
- * The paid node never answers a read about one wallet (see PAID_METHODS): those are as many as there are visitors, so
- * they go to the free nodes alone and the paid plan's bill does not grow with the number of people using the app.
- */
+/** The browser's RPC: forwards read calls to the chain's node, so the node's key stays on the server and never ships in the page (the QuickNode URL was in the public bundle). */
 
 const READ_METHODS = new Set([
   "eth_blockNumber",
@@ -30,18 +22,11 @@ const READ_METHODS = new Set([
   "eth_getTransactionCount",
   "eth_getTransactionReceipt",
   "eth_maxPriorityFeePerGas",
-  // A read: it runs calls against the head and sends nothing. Loop needs it to check a pledge and a loop together
-  // (one wallet confirmation), and Increase to check its batch.
   "eth_simulateV1",
   "net_version",
 ])
 
-/**
- * How long an answer is shared, by method: what cannot change (the chain id, a mined receipt, a numbered block) for an
- * hour; a read at a numbered block for a minute (only a replaced block changes it, and pages move on by then); the
- * head, fees and reads at the head for 4 s (a third of a Sepolia block). Every user reading the same thing in that
- * window costs the node one call between them, so the node's bill stays flat as users grow.
- */
+/** How long an answer is shared, by method: what cannot change (the chain id, a mined receipt, a numbered block) for an hour; a read at a numbered block for a minute (only a replaced block changes it, and pages move on by then); the head, fees and reads at the head for 4 s (a third of a Sepolia block). */
 const STABLE_MS = 3_600_000
 const NUMBERED_MS = 60_000
 const HEAD_MS = 4_000
@@ -55,22 +40,13 @@ function shareMs(method: string, params: unknown, result: unknown): number {
   if (method === "eth_getBlockByHash") return Array.isArray(params) && params[1] === true ? HEAD_MS : STABLE_MS
   if (method === "eth_getBlockByNumber") {
     const [tag, whole] = Array.isArray(params) ? params : []
-    // With every transaction in it a block is hundreds of KB, and no page asks for one: it is not kept.
     return isNumbered(tag) && whole !== true ? STABLE_MS : HEAD_MS
   }
   if (method === "eth_call" || method === "eth_getBalance") return isNumbered(Array.isArray(params) && params[1]) ? NUMBERED_MS : HEAD_MS
   return HEAD_MS
 }
 
-/**
- * What the paid node may answer when every free node failed: reads that are the same for every visitor (the head, fees,
- * a block, a transaction by its hash), which the sharing above keeps to a few calls a minute per instance whatever the
- * number of visitors, and `eth_getLogs`, because no free node serves history from block 0 and a wallet asks for it once
- * per device (its v4 LP NFTs; the device keeps the answer and later reads only the newer blocks from the free node).
- * Every other read is about one wallet (its calls, balances, simulations, nonce): free nodes only, and an error the page
- * retries when they are all down. RPC_PAID_USER_READS=1 lets the paid node answer those too, within the budget below:
- * a switch for an outage of the free nodes, off by default.
- */
+/** What the paid node may answer when every free node failed: reads that are the same for every visitor (the head, fees, a block, a transaction by its hash), which the sharing above keeps to a few calls a minute per instance whatever the number of visitors, and `eth_getLogs`, because no free node serves history from block 0 and a wallet asks for it once per device (its v4 LP NFTs; the device keeps the answer and later reads only the newer blocks from the free node). */
 const PAID_METHODS = new Set([
   "eth_blockNumber",
   "eth_chainId",
@@ -88,8 +64,6 @@ const paidMayAnswer = (method: string) => PAID_METHODS.has(method) || process.en
 
 const MAX_BODY_BYTES = 256_000
 const MAX_BATCH = 50
-/** Calls one visitor may make a minute on one server instance: a page needs a few dozen, a script draining the plan more. */
-const CALLS_PER_MINUTE = 600
 /** How long one node may take on a read before the next is asked: a read answers in well under a second. */
 const NODE_TIMEOUT_MS = 2_500
 /** A node that failed, timed out or rate limited is passed over this long, so a down node costs each call nothing. */
@@ -99,10 +73,7 @@ const MAX_SHARED = 2_000
 const MAX_SHARED_CHARS = 100_000
 /** A failed answer is shared this long, so one failing read is not re-asked once per visitor. */
 const ERROR_SHARE_MS = 2_000
-/**
- * The paid node's budget on this instance, calls a minute (RPC_PAID_CALLS_PER_MINUTE, default 600): past it, the
- * minute's remaining reads go to the free node(s) only. RPC_PAID_DISABLED=1 turns the paid node off altogether.
- */
+/** The paid node's budget on this instance, calls a minute (RPC_PAID_CALLS_PER_MINUTE, default 600): past it, the minute's remaining reads go to the free node(s) only. */
 const PAID_CALLS_PER_MINUTE = 600
 function paidBudget(): number {
   const n = Number(process.env.RPC_PAID_CALLS_PER_MINUTE)
@@ -112,7 +83,6 @@ function paidBudget(): number {
 /** One visitor's share of it: one script asking for history used the whole minute and left everyone else without. */
 const PAID_CALLS_PER_VISITOR = 60
 
-/** Reads that take no words of the caller's: only one of these going wrong says for sure that the node is in trouble. */
 const FIXED_READS = new Set(["eth_blockNumber", "eth_chainId", "eth_gasPrice", "eth_maxPriorityFeePerGas", "net_version"])
 const callerWrote = (call: RpcRequest) => !FIXED_READS.has(String(call.method)) || (Array.isArray(call.params) ? call.params.length > 0 : call.params != null)
 
@@ -120,7 +90,6 @@ type RpcRequest = { jsonrpc?: string; id?: unknown; method?: unknown; params?: u
 type Reply = { result?: unknown; error?: unknown }
 const shared = new Map<string, { until: number; answer: Promise<Reply> }>()
 const visitors = new Map<string, { windowStart: number; calls: number; paid: number }>()
-/** The last visitor whose own call went wrong on a node, in a way the call itself can cause. */
 const slow = new Map<string, { visitor: string; at: number }>()
 const cooling = new Map<string, number>()
 const paid = { windowStart: 0, calls: 0 }
@@ -138,36 +107,27 @@ function spendPaid(visitor: string, now = Date.now()): boolean {
   return true
 }
 
-function allowed(visitor: string, calls: number, now = Date.now()): boolean {
+/** Counts a visitor's calls for its share of the paid node (spendPaid). Never a refusal: an office or a carrier puts hundreds of people behind one address, and past its share a visitor's reads go to the free node(s) only. */
+function countVisitor(visitor: string, calls: number, now = Date.now()) {
   const v = visitors.get(visitor)
   if (!v || now - v.windowStart >= 60_000) {
     if (visitors.size > 10_000) visitors.clear()
     visitors.set(visitor, { windowStart: now, calls, paid: 0 })
-    return calls <= CALLS_PER_MINUTE
+    return
   }
   v.calls += calls
-  return v.calls <= CALLS_PER_MINUTE
 }
 
-/** A node that does not have the block asked for yet: the next one may, and this one will in a moment. */
 function isBehind(reply: Reply | null): boolean {
   return /header not found|unknown block|block not found|after last accepted block/i.test(JSON.stringify(reply?.error ?? "").slice(0, 300))
 }
 
-/**
- * The call itself failed on the chain ("transfer amount exceeds balance"): every node says the same, so it is the
- * answer. Its text is the caller's to write, so none of it may be read as the node's own trouble: one crafted call used
- * to send every free node to cool down.
- */
 function isExecutionError(reply: Reply): boolean {
   const code = (reply.error as { code?: unknown } | undefined)?.code
   return code === 3 || /revert|gas required exceeds|insufficient funds/i.test(JSON.stringify(reply.error ?? ""))
 }
 
-/**
- * The node itself is down or refusing everyone, not this one request: only that sends it to cool down. "maybe" where the
- * caller's own request can bring it about: a call of theirs that breaks the answer, or their words back in an error.
- */
+/** The node itself is down or refusing everyone, not this one request: only that sends it to cool down. */
 function nodeInTrouble(call: RpcRequest, status: number, reply: Reply | null): boolean | "maybe" {
   if (status === 429) return true
   const refused = status === 401 || status === 403
@@ -182,15 +142,11 @@ function unusable(status: number, reply: Reply | null): boolean {
   if (reply.error !== undefined && isExecutionError(reply)) return false
   if (status === 401 || status === 403 || isBehind(reply)) return true
   const message = JSON.stringify(reply.error ?? "").slice(0, 300)
-  // A node that does not know a method (a free node without eth_simulateV1) hands over to the next one.
   if ((reply.error as { code?: unknown } | undefined)?.code === -32601) return true
   return /rate limit|too many requests|capacity|exceed|limit reached|pruned|method not found|not supported|does not exist/i.test(message)
 }
 
-/**
- * Whether the node is passed over from now. One visitor's crafted calls must not do that to a node for everyone, so a
- * "maybe" counts only when a second visitor met the same there.
- */
+/** Whether the node is passed over from now. One visitor's crafted calls must not do that to a node for everyone, so a "maybe" counts only when a second visitor met the same there. */
 function coolsDown(url: string, trouble: boolean | "maybe", visitor: string, now = Date.now()): boolean {
   if (trouble !== "maybe") return trouble
   const before = slow.get(url)
@@ -204,8 +160,6 @@ async function ask(urls: readonly string[], free: ReadonlySet<string>, call: Rpc
   const now = Date.now()
   const paidAllowed = paidMayAnswer(String(call.method))
   const open = urls.filter((u) => (cooling.get(u) ?? 0) <= now && (paidAllowed || free.has(u)))
-  // The nodes cooling down come last, tried anyway rather than fail outright: one may be back, and the paid node may
-  // have spent its minute.
   for (const url of [...open, ...urls.filter((u) => !open.includes(u))]) {
     if (!free.has(url) && (!paidAllowed || !spendPaid(visitor))) continue
     try {
@@ -227,7 +181,6 @@ async function ask(urls: readonly string[], free: ReadonlySet<string>, call: Rpc
       if (coolsDown(url, nodeInTrouble(call, r.status, reply), visitor)) cooling.set(url, Date.now() + NODE_COOLDOWN_MS)
       if (reply) last = reply
     } catch {
-      // This node is down or slow, or the caller's request made it so: the next one is asked.
       if (coolsDown(url, callerWrote(call) ? "maybe" : true, visitor)) cooling.set(url, Date.now() + NODE_COOLDOWN_MS)
     }
   }
@@ -243,7 +196,6 @@ function forward(urls: readonly string[], free: ReadonlySet<string>, call: RpcRe
   const now = Date.now()
   const hit = shared.get(key)
   if (!pendingNonce && hit && now < hit.until) {
-    // Last asked, last to go: what every page reads stays while a flood of one-off reads passes through.
     shared.delete(key)
     shared.set(key, hit)
     return hit.answer
@@ -264,7 +216,6 @@ function forward(urls: readonly string[], free: ReadonlySet<string>, call: RpcRe
   )
   if (shared.size > MAX_SHARED) {
     for (const [k, v] of shared) if (now >= v.until) shared.delete(k)
-    // Still too many: those not asked for the longest go, so no visitor can grow this without end.
     for (const k of shared.keys()) {
       if (shared.size <= MAX_SHARED) break
       shared.delete(k)
@@ -290,10 +241,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ chain: 
   // The app's own pages only: any other site or script used the relay as a free node of its own.
   if (!assertSameOrigin(req)) return NextResponse.json({ error: "origin not allowed" }, { status: 403 })
   const { chain } = await params
-  // Base answers only on a build that has a Base node: the live app has no Base market to read.
   const known = chain === "ethereum" || (chain === "base" && Boolean(serverRpcUrl("base") || process.env.RPC_BASE_FREE?.trim()))
   const freeUrls = known ? serverFreeRpcUrls(chain) : []
-  // The kill switch: the paid node is skipped and only the free node(s) serve.
   const url = !known ? [] : process.env.RPC_PAID_DISABLED?.trim() === "1" ? freeUrls : serverRpcUrls(chain)
   const free = new Set(freeUrls)
   if (url.length === 0) return NextResponse.json({ error: "Unknown chain" }, { status: 404 })
@@ -307,9 +256,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ chain: 
   }
   if (Array.isArray(body) && body.length > MAX_BATCH) return NextResponse.json({ error: "Batch too large" }, { status: 413 })
   const visitor = clientKey(req)
-  if (!allowed(visitor, Array.isArray(body) ? body.length : 1)) {
-    return NextResponse.json({ jsonrpc: "2.0", id: null, error: { code: -32005, message: "Too many requests" } }, { status: 429 })
-  }
+  countVisitor(visitor, Array.isArray(body) ? body.length : 1)
   if (Array.isArray(body)) {
     return NextResponse.json(await Promise.all(body.map((call) => answerOne(url, free, call, visitor))))
   }

@@ -16,14 +16,9 @@ import { HOT_MARKET_LIMIT, hotMarketCaption, type HotMarket, type HotMarketProdu
 import { HotMarketTrend } from "./hot-market-trend"
 import { useHotMarkets } from "./use-hot-markets"
 
-/** A list in the page's gray panel: the card's fill and corners, rows edge to edge so their hover fills the width. */
 export const PANEL_LIST_CLASS = "overflow-hidden rounded-radius-lg bg-card"
 
-/**
- * One row, in Activity's columns: the icon, the words, the trend and the figures each keep their own
- * column, so the four line up down the list and the trend is never pushed out by a long caption. Its height is fixed,
- * loaded or not. Beside a narrow rail (1024 to 1279) the trend and the gaps give way first.
- */
+/** One row, in Activity's columns: the icon, the words, the trend and the figures each keep their own column, so the four line up down the list and the trend is never pushed out by a long caption. */
 const ROW_CLASS =
   "grid h-[62px] grid-cols-[32px_minmax(0,1fr)_92px_58px] items-center gap-3 px-3 lg:max-xl:grid-cols-[32px_minmax(0,1fr)_42px_54px] lg:max-xl:gap-2"
 
@@ -31,16 +26,10 @@ type HotMarketsCardProps = {
   products?: readonly HotMarketProduct[]
   limit?: number
   className?: string
-  /** The rows sit in the gray panel the page's cards use (Portfolio's rail); the title stays outside. */
   panel?: boolean
 }
 
-/**
- * Hot markets, titled For you on Portfolio's rail: the top active markets by APY, each with its icon, its trend and its APY. By
- * default it ranks every product (Loop, Borrow pools, Umbrella and Lend; each product's best first) and lists the top
- * four (P34b). `products` narrows the ranking (`products={["lend"]}`), `limit` changes the count. A flat section (V27): its
- * title, then rows split by hairlines, with no card around it. A failing read leaves it empty, never the page broken.
- */
+/** Hot markets, titled For you on Portfolio's rail: the top active markets by APY, each with its icon, its trend and its APY. `products` narrows the ranking (`products={["lend"]}`), `limit` changes the count. */
 export function HotMarketsCard(props: HotMarketsCardProps) {
   return (
     <HotMarketsBoundary fallback={<HotMarketsFrame {...props} markets={[]} loading={false} />}>
@@ -127,16 +116,11 @@ function HotMarketsFrame({
   )
 }
 
-/**
- * Phones: one row fills the panel and a swipe (or an arrow) moves one row, stopping on each; the panel's edge hides the
- * next. From md the scroller does nothing and the rows stack, split by hairlines, as before.
- */
 const SCROLLER_CLASS =
   "max-md:snap-x max-md:snap-mandatory max-md:overflow-x-auto max-md:overscroll-x-contain max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden"
 const LIST_CLASS = "flex gap-3 md:block md:divide-y md:divide-border"
 const SLOT_CLASS = "w-full shrink-0 snap-start snap-always"
 
-/** One row's placeholder while the markets load: the icon, the name over its caption, the trend, the APY over its change. */
 function HotMarketRowSkeleton() {
   return (
     <div className={ROW_CLASS}>
@@ -154,7 +138,6 @@ function HotMarketRowSkeleton() {
   )
 }
 
-/** The market's token, or its pair stacked corner to corner in the same square, as Activity draws them. */
 function MarketIcon({ symbols }: { symbols: readonly string[] }) {
   const [first, second] = symbols
   if (!first) return <span className={cn("rounded-full bg-muted", LIST_ROW_ICON.icon)} aria-hidden />
@@ -167,7 +150,6 @@ function MarketIcon({ symbols }: { symbols: readonly string[] }) {
   )
 }
 
-/** The rate each kind of market ranks by, as its own page names it: the rows mix four kinds of rate. */
 const HOT_MARKET_RATE_LABELS: Readonly<Record<HotMarketProduct, string>> = {
   loop: "Net APY",
   borrow: "Fee APY",
@@ -175,11 +157,6 @@ const HOT_MARKET_RATE_LABELS: Readonly<Record<HotMarketProduct, string>> = {
   lend: "Deposit APY",
 }
 
-/**
- * One market: its icon, its name (the pair or token alone) over a muted caption (what the rate is, then the market's
- * figure where the column has room for it whole), its trend, then its APY over the change across the trend (green up,
- * red down). Two lines at most. The whole row opens the market.
- */
 function HotMarketRow({ market }: { market: HotMarket }) {
   const { t } = useTranslation()
   const { compact, price } = useCurrency()
@@ -206,7 +183,7 @@ function HotMarketRow({ market }: { market: HotMarket }) {
           {market.name}
         </div>
         {/* What the rate is (a Loop's net APY, a pool's fee APY, Umbrella's reward APY, Earn's deposit APY), then the
-            market's figure under its own name: a pool's TVL is what is pledged in it (R5#17, R3#9). */}
+            market's figure under its own name: a pool's TVL is what is pledged in it. */}
         <div className={cn("leading-4", LIST_CAPTION_CLASS)} data-hot-market-caption={caption?.kind ?? "rate"}>
           {figure ? (
             <FitText text={`${rateLabel} · ${figure}`} short={rateLabel} />

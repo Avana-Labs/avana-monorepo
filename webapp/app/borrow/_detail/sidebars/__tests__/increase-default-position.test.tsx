@@ -35,7 +35,7 @@ const nft = (id: string, key: string): UserCollateralPosition => ({
 const large = nft("nft-large", "a1b2c3")
 const small = nft("nft-small", "d4e5f6")
 
-it("C15 opens Increase on the wallet's largest pledged NFT, picked by its value, never its id", () => {
+it("opens Increase on the wallet's largest pledged NFT, picked by its value, never its id", () => {
   const view = render(
     <PledgedLiquidityIncrease
       wallet="0x00000000000000000000000000000000000000aa"

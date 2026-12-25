@@ -79,7 +79,6 @@ import {
   Unlock as _Unlock,
   Wallet as _Wallet,
   X as _X,
-  // A dome bell with straight sides and a separate clapper, as in the header reference.
   Notification02Icon as _Bell,
   GithubIcon as _Github,
   NewsIcon as _Newspaper,
@@ -94,20 +93,13 @@ import {
 } from "@hugeicons/core-free-icons"
 import { cn } from "@/lib/utils"
 
-/**
- * Central icon module. Every app icon renders via Hugeicons; this re-exports them
- * under Lucide-compatible component names so call sites keep the <Icon className=…/>
- * API. Generated to drop the lucide-react dependency.
- */
 type IconProps = SVGProps<SVGSVGElement> & { size?: string | number }
 export type IconComponent = ComponentType<IconProps>
-// Back-compat alias for the old lucide type name.
 export type LucideIcon = IconComponent
 
 /** Back, next and "opens" arrows point the other way in Arabic; `rtl:scale-x-100` keeps one that names a side. */
 const READING_ARROW = "rtl:-scale-x-100"
 
-// This factory only creates a component; PURE annotations let unused icons be removed per route.
 function makeIcon(icon: HugeiconsIconProps["icon"], ownClass?: string): IconComponent {
   function Icon({ size, strokeWidth, className, ...rest }: IconProps) {
     return (
@@ -129,11 +121,8 @@ export const ArrowLeft: IconComponent = /*#__PURE__*/ makeIcon(_ArrowLeft, READI
 export const ArrowRight: IconComponent = /*#__PURE__*/ makeIcon(_ArrowRight, READING_ARROW)
 export const ArrowShrink: IconComponent = /*#__PURE__*/ makeIcon(_ArrowShrink)
 export const ArrowUpRight: IconComponent = /*#__PURE__*/ makeIcon(_ArrowUpRight)
-/** Same diagonal as ArrowUpRight with a longer shaft — reads clearly at small sizes. */
 export const ArrowUpRightLong: IconComponent = /*#__PURE__*/ makeIcon(_ArrowUpRightLong)
-/** A down arrow with its shaft (ArrowDown is a chevron): the Swap form's switch between Sell and Buy. */
 export const ArrowDownLong: IconComponent = /*#__PURE__*/ makeIcon(_ArrowDownLong)
-/** A right arrow with its shaft (ArrowRight is a chevron): Recent activities' More. */
 export const ArrowRightLong: IconComponent = /*#__PURE__*/ makeIcon(_ArrowRightLong, READING_ARROW)
 export const ArrowUpRightStack: IconComponent = /*#__PURE__*/ makeIcon(_ArrowUpRightStack)
 export const BadgeDollarSign: IconComponent = /*#__PURE__*/ makeIcon(_DollarCircleIcon)
@@ -150,11 +139,9 @@ export const CircleArrowOutUpLeft: IconComponent = /*#__PURE__*/ makeIcon(_Circl
 export const CircleArrowUp: IconComponent = /*#__PURE__*/ makeIcon(_CircleArrowUp)
 export const CircleDollarSign: IconComponent = /*#__PURE__*/ makeIcon(_DollarCircleIcon)
 export const CircleHelp: IconComponent = /*#__PURE__*/ makeIcon(_HelpCircleIcon)
-export const Code2: IconComponent = /*#__PURE__*/ makeIcon(_Code)
 export const Coins: IconComponent = /*#__PURE__*/ makeIcon(_Coins)
 export const Compass: IconComponent = /*#__PURE__*/ makeIcon(_Compass)
 export const Copy: IconComponent = /*#__PURE__*/ makeIcon(_Copy)
-export const DashboardSquareAdd: IconComponent = /*#__PURE__*/ makeIcon(_DashboardSquareAdd)
 export const Droplets: IconComponent = /*#__PURE__*/ makeIcon(_Droplets)
 export const EnteringGeoFence: IconComponent = /*#__PURE__*/ makeIcon(_EnteringGeoFence)
 export const ExternalLink: IconComponent = /*#__PURE__*/ makeIcon(_ExternalLink)
@@ -180,9 +167,7 @@ export const Mail: IconComponent = /*#__PURE__*/ makeIcon(_Mail)
 export const Menu: IconComponent = /*#__PURE__*/ makeIcon(_Menu)
 export const MessageSquare: IconComponent = /*#__PURE__*/ makeIcon(_MessageSquare)
 export const MoonStar: IconComponent = /*#__PURE__*/ makeIcon(_MoonStar)
-/** A plain crescent outline: the header's dark-mode icon. */
 export const Moon: IconComponent = /*#__PURE__*/ makeIcon(_Moon)
-/** A plain outline globe with a meridian and the equator: the language menu's icon. */
 export const GlobeOutline: IconComponent = /*#__PURE__*/ makeIcon(_GlobeOutline)
 export const Monitor: IconComponent = /*#__PURE__*/ makeIcon(_Monitor)
 export const MoreHorizontal: IconComponent = /*#__PURE__*/ makeIcon(_MoreHorizontal)
@@ -209,14 +194,6 @@ export const Unlock: IconComponent = /*#__PURE__*/ makeIcon(_Unlock)
 export const Wallet: IconComponent = /*#__PURE__*/ makeIcon(_Wallet)
 export const X: IconComponent = /*#__PURE__*/ makeIcon(_X)
 export const Bell: IconComponent = /*#__PURE__*/ makeIcon(_Bell)
-export const Github: IconComponent = /*#__PURE__*/ makeIcon(_Github)
-export const Newspaper: IconComponent = /*#__PURE__*/ makeIcon(_Newspaper)
-export const Palette: IconComponent = /*#__PURE__*/ makeIcon(_Palette)
-export const Landmark: IconComponent = /*#__PURE__*/ makeIcon(_Landmark)
 export const Activity: IconComponent = /*#__PURE__*/ makeIcon(_Activity)
 export const XLogo: IconComponent = /*#__PURE__*/ makeIcon(_XLogo)
-/** A plain speech bubble, no dots or lines: the detail pages' comment link (UX21). */
-export const CommentOutline: IconComponent = /*#__PURE__*/ makeIcon(_CommentOutline)
-export const SearchList: IconComponent = /*#__PURE__*/ makeIcon(_SearchList)
-export const Trash: IconComponent = /*#__PURE__*/ makeIcon(_Trash)
 export const AlertCircle: IconComponent = /*#__PURE__*/ makeIcon(_AlertCircle)

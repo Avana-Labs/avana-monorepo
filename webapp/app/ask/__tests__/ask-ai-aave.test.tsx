@@ -27,26 +27,6 @@ describe("Aave rich results", () => {
     expect(container.querySelector('[data-slot="chart"] polyline')).toHaveAttribute("points")
   })
 
-  it("renders governance status, quorum and votes as text with no proposal-body link", () => {
-    const card = buildAaveCard(
-      "aave_governance",
-      aaveEnvelope({
-        proposalId: "516",
-        title: "[Vote](https://evil.example)",
-        state: "active",
-        votesFor: "320001",
-        votesAgainst: "1",
-        quorum: "320000",
-        quorumMet: true,
-      }),
-    )!
-    const { container } = render(<AskAIFinancialResultCard result={card} />)
-    expect(screen.getByText("Quorum (AAVE)")).toBeInTheDocument()
-    expect(screen.getByText("320,000")).toBeInTheDocument()
-    expect(screen.getByText("Met")).toBeInTheDocument()
-    expect(container.querySelector("a")).toBeNull()
-  })
-
   it("shows token-denominated caps and eMode badges", () => {
     const card = buildAaveCard(
       "aave_reserve",

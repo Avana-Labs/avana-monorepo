@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { clearSiweToken, setSiweSession } from "../auth-store"
 import { siweConfig } from "../connectkit-siwe"
 
-/** S7-109: ConnectKit asks for a sign-in nonce on every page and every 5 minutes, for signed-in wallets too. */
+/** ConnectKit asks for a sign-in nonce on every page and every 5 minutes, for signed-in wallets too. */
 const WALLET = "0x00000000000000000000000000000000000000a1"
 const NONCE = "abcdef1234567890"
 const fetchMock = vi.fn(async () => new Response(JSON.stringify({ nonce: NONCE })))

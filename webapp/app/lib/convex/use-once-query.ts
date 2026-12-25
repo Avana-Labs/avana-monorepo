@@ -4,12 +4,6 @@ import { useEffect, useState } from "react"
 import { useConvex } from "convex/react"
 import { getFunctionName, type FunctionArgs, type FunctionReference, type FunctionReturnType } from "convex/server"
 
-/**
- * One answer from Convex, asked once per page and args: not a subscription. `useQuery` keeps the query live, so Convex
- * runs it again for every open tab whenever a row it read changes; for a figure that need not tick (a wallet's own place
- * on a board every wallet moves) that is one function call per tab per change, against one per visit here.
- * `undefined` while loading, skipped or failed.
- */
 export function useOnceQuery<Query extends FunctionReference<"query">>(
   query: Query,
   args: FunctionArgs<Query> | "skip",
@@ -32,7 +26,6 @@ export function useOnceQuery<Query extends FunctionReference<"query">>(
     return () => {
       current = false
     }
-    // `query` is a new object on every access of `api.x.y`: the read is keyed on its name and args.
   }, [convex, key])
   return answer !== null && answer.key === key ? answer.value : undefined
 }

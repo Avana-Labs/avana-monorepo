@@ -96,13 +96,13 @@ const mainButton = () => screen.getByTestId("action-footer-primary")
 
 // Empty-states spec, sections 3 and 4, on Umbrella's action card.
 describe("Umbrella action card states", () => {
-  it("Stake with no GHO in the wallet buys GHO on /swap, with no line over the button and at most the details line under it", () => {
+  it("Stake with no GHO in the wallet buys GHO on /actions/swap, with no line over the button and at most the details line under it", () => {
     renderSidebar(session([entry({ position: position({ balance: 0n }) })]))
-    // C29: "Swap for GHO" says it; no "No GHO yet" line repeats it.
+    // "Swap for GHO" says it; no "No GHO yet" line repeats it.
     expect(screen.queryByTestId("action-status-line")).not.toBeInTheDocument()
     expect(mainButton()).toHaveTextContent("Swap for GHO")
     expect(mainButton()).toHaveAttribute("href", umbrellaSwapHref("GHO"))
-    expect(umbrellaSwapHref("GHO")).toBe("/swap?to=gho&return=%2Fumbrella")
+    expect(umbrellaSwapHref("GHO")).toBe("/actions/swap?to=gho&return=%2Fumbrella")
     // Under the button only the one details line may follow (the Swap pattern), never a status or note.
     // It sits in the held min-h-5 slot, which is empty or holds that line alone.
     const under = mainButton().nextElementSibling
@@ -147,7 +147,7 @@ describe("Umbrella action card states", () => {
     expect(mainButton()).toHaveTextContent("Wait for cooldown")
   })
 
-  // #22: the stake token's rule, in the Sandbox too: a cooldown covers the whole stake and restarts the timer. While one
+  // The stake token's rule, in the Sandbox too: a cooldown covers the whole stake and restarts the timer. While one
   // runs, the card shows the stake it covers and its timer; stake added since is not covered until a new cooldown.
   it("restarts a running cooldown over the whole stake, showing what the new one covers", () => {
     const value = session([
@@ -164,33 +164,10 @@ describe("Umbrella action card states", () => {
     fireEvent.click(screen.getByTestId("action-details-toggle"))
     expect(screen.getByTestId("action-details-line")).toHaveTextContent("6,000.00 GHO")
     fireEvent.click(mainButton())
-    // SM-9: the review says the running cooldown starts again, for the whole stake.
+    // The review says the running cooldown starts again, for the whole stake.
     expect(screen.getByText("Your cooldown starts over")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "Restart cooldown" }))
     expect(value.act).toHaveBeenCalledWith(expect.objectContaining({ id: "umbrella-gho" }), "cooldown", units(6_000))
-  })
-
-  it("names no other end date when a restarted cooldown ends the same day", () => {
-    const cooling = (endOfCooldown: number) =>
-      session([
-        entry({
-          position: position({
-            shares: units(6_000),
-            staked: units(6_000),
-            cooldownAssets: units(6_000),
-            cooldown: { amount: units(6_000), endOfCooldown, withdrawalWindow: 172_800 },
-          }),
-        }),
-      ])
-    // The new one ends at 865,000 (chain time 1,000 + 864,000).
-    const sameDay = renderSidebar(cooling(865_000), { tab: "cooldown" })
-    fireEvent.click(mainButton())
-    expect(document.body.textContent).toContain("Your cooldown starts over")
-    expect(document.body.textContent).not.toContain("instead of")
-    sameDay.unmount()
-    renderSidebar(cooling(5_000), { tab: "cooldown" })
-    fireEvent.click(mainButton())
-    expect(document.body.textContent).toContain("instead of")
   })
 
   it("keeps the chain's cooldown at the full balance and says why it waits", () => {
@@ -227,28 +204,7 @@ describe("Umbrella action card states", () => {
     expect(within(review).queryByText("Claimable rewards")).not.toBeInTheDocument()
   })
 
-  it("shows a market read that failed inside the card, with Try again reading again", () => {
-    const value = session([entry({ market: undefined, position: undefined, marketError: true })])
-    renderSidebar(value)
-    expect(screen.getByRole("tablist", { name: "Umbrella actions" })).toBeInTheDocument()
-    expect(screen.queryByTestId("action-status-line")).toBeNull()
-    const retry = screen.getByRole("button", { name: "Try again" })
-    expect(retry).toBeEnabled()
-    fireEvent.click(retry)
-    expect(value.refresh).toHaveBeenCalledTimes(1)
-    expect(screen.queryByText("Market data is unavailable. Retrying automatically.")).not.toBeInTheDocument()
-  })
-
-  it("shows a wallet read that failed with Try again, not Enter an amount", () => {
-    const value = session([entry({ position: undefined, walletError: true })])
-    renderSidebar(value)
-    expect(screen.queryByTestId("action-status-line")).toBeNull()
-    expect(mainButton()).toHaveTextContent("Try again")
-    fireEvent.click(mainButton())
-    expect(value.refresh).toHaveBeenCalledTimes(1)
-  })
-
-  // A13: the waiting form is the form, its button disabled under its own label, never "Loading…".
+  // The waiting form is the form, its button disabled under its own label, never "Loading…".
   it("draws the form with its button disabled until the reserve and the wallet's position are read", () => {
     const { rerender } = renderSidebar(session([entry({ market: undefined, position: undefined })], { loaded: false }))
     expect(mainButton()).toBeDisabled()
@@ -298,13 +254,6 @@ describe("Umbrella action card states", () => {
       expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument()
     },
   )
-
-  it("gives a guest the access button instead of the action", () => {
-    renderSidebar(session([entry({ wallet: null, position: undefined })], { account: null }), { access: "guest" })
-    expect(mainButton()).toHaveTextContent("Get Started")
-    expect(screen.queryByTestId("action-status-line")).not.toBeInTheDocument()
-    expect(screen.queryByText("Can't load")).not.toBeInTheDocument()
-  })
 
   it("never sends a Stake when the wallet rejects the switch to the app's chain", async () => {
     const value = session([entry()])

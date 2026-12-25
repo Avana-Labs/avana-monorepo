@@ -14,7 +14,6 @@
 import { keccak256 } from "viem";
 import type { Category, PageContent, PageDisclosures, PageLinks, PageRisk, RiskDependency, RiskLevel } from "./uiTypes.ts";
 
-export const METADATA_VERSION = 2;
 export const METADATA_VERSIONS: readonly number[] = [1, 2];
 export const MAX_FAQS = 30;
 export const MAX_RISK_FACTORS = 12;
@@ -25,7 +24,6 @@ export type MetadataScope = "lend" | "asset" | "pool" | "spoke" | "token" | "hub
 /** One page's content and its on-chain key. */
 export interface MetadataEntry extends PageContent {
   readonly scope: MetadataScope;
-  /** lend: `hub:assetId`; asset: `spoke:reserveId`; pool: `integrationId:marketId`; spoke, token and hub: the address. */
   readonly key: string;
 }
 

@@ -19,8 +19,6 @@ const DOM_TS_TESTS = [
   "app/lib/currency/__tests__/exchange-rates.test.ts",
   "app/lib/siwe/__tests__/auth-store-cross-tab.test.ts",
   "app/lib/siwe/__tests__/parked-session.test.ts",
-  "app/lib/ui/__tests__/use-has-mounted.test.ts",
-  "app/lib/web3/__tests__/schedule-idle.test.ts",
 ]
 
 export default defineConfig({
@@ -41,7 +39,7 @@ export default defineConfig({
     // real path; the specs about the stand-ins turn them on.
     env: { NEXT_PUBLIC_MARKET_FIXTURES: "off" },
     // Split the suite by environment: pure-logic specs run under `node` (no jsdom
-    // spin-up), DOM/React specs run under `jsdom`. Same setup file + aliases for both.
+    // spin-up), DOM/React specs run under `jsdom`. Shared setup + aliases; jsdom adds the DOM setup.
     projects: [
       {
         extends: true,
@@ -58,7 +56,7 @@ export default defineConfig({
         test: {
           name: "jsdom",
           environment: "jsdom",
-          setupFiles: ["./vitest.setup.ts"],
+          setupFiles: ["./vitest.setup.ts", "./vitest.setup.dom.ts"],
           include: ["app/**/__tests__/**/*.{test,spec}.tsx", "sandbox/**/__tests__/**/*.test.tsx", ...DOM_TS_TESTS],
           exclude: sharedExclude,
         },

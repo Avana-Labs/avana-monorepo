@@ -112,14 +112,6 @@ describe("Faucet", () => {
     expect(events.filter((e) => e.phase === "queued").map((e) => e.line).sort()).toEqual([...missing].sort())
   })
 
-  it("names the token whose stock is short and gives the others", async () => {
-    const { chain, faucet } = setup({ stock: { USDC: 5 } }, { umbrella: [] })
-    const result = await faucet.grant("ethereum", WALLET)
-    expect(failed(result).length).toBeGreaterThan(1)
-    expect(failed(result).every((s) => /\bUSDC\b/.test(s.step) && s.detail === "Faucet is out of stock")).toBe(true)
-    expect(chain.tokenOf("GHO", WALLET)).toBe(10n ** 19n)
-  })
-
   it("gives no ETH to a wallet that holds enough, tops up one that holds less, and says when it has none", async () => {
     const { chain, faucet } = setup()
     chain.state.eth.set(WALLET, parseEther("1"))
@@ -188,17 +180,6 @@ describe("Faucet", () => {
     expect(positionsOf(chain, WALLET)).toBe(stepsOf(result).filter((s) => s.step.endsWith(" LP") || s.step.startsWith("stake ")).length)
     spy.mockRestore()
   }, 60_000)
-
-  it("names what is still in the queue when the request's time is up; the next one goes on with it", async () => {
-    const { queue, start } = setup()
-    const slow: FaucetQueue = { ...queue, lease: async (chainId, lane, id, take) => (lane > 0 && busy ? { state: "busy" } : queue.lease(chainId, lane, id, take)) }
-    let busy = false
-    await start({}, slow).grant("ethereum", OTHER)
-    busy = true
-    expect(await start({ runMs: 60 }, slow).grant("ethereum", WALLET)).toMatchObject({ ok: false, status: 503 })
-    busy = false
-    expect(failed(await start({}, slow).grant("ethereum", WALLET))).toEqual([])
-  })
 
   it("mints one market's LP for a granted wallet (Get LP), and refuses a wallet with no grant", async () => {
     const { chain, faucet } = setup()

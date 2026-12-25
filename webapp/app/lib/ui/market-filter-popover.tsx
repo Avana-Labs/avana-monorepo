@@ -18,15 +18,10 @@ import {
 import { MENU_SURFACE } from "@/app/lib/ui/menu-surface"
 import { RAIL_FADE_PX } from "@/app/lib/ui/use-rail-fade"
 
-// Loaded lazily by `market-filters.tsx` after mount, so Radix Popover (~19 KiB gzip) stays out of
-// the Lend / Borrow first load; `StaticFacetPill` renders the closed pill until then.
-
 const PANEL_CLASS =
   "z-[60] flex w-[min(var(--panel-width),calc(100vw-24px))] data-[fit=content]:w-max data-[fit=content]:min-w-[216px] data-[fit=content]:max-w-[min(var(--panel-width),calc(100vw-24px))] flex-col overflow-hidden outline-none " +
-  // The row menu's surface (the tables' ⋯ button): the page's own, a hairline, a faint shadow.
   MENU_SURFACE +
   " max-h-[min(380px,var(--radix-popover-content-available-height))] " +
-  // The panel grows out of its pill and its rows settle in (globals.css, the motion kit).
   "menu-morph"
 
 /** Height of the sticky site header the pills scroll under. */
@@ -42,10 +37,7 @@ function panelHeightFor(rowCount: number) {
   return Math.min(PANEL_MAX_PX, PANEL_CHROME_PX + rowCount * ROW_PX)
 }
 
-/**
- * Scrolls the page only as far as needed for THIS panel to open fully below its pill (the pill's
- * 8px offset + a 12px gutter included); a panel that already fits never moves the page.
- */
+/** Scrolls the page only as far as needed for THIS panel to open fully below its pill (the pill's 8px offset + a 12px gutter included); a panel that already fits never moves the page. */
 function scrollRoomBelow(anchor: HTMLElement | null, panelHeight: number) {
   if (!anchor || typeof window === "undefined") return
   const rect = anchor.getBoundingClientRect()
@@ -56,10 +48,6 @@ function scrollRoomBelow(anchor: HTMLElement | null, panelHeight: number) {
   if (delta > 0) window.scrollBy({ top: delta, behavior: "smooth" })
 }
 
-/**
- * On the phone rail, scroll a partly hidden pill fully into view before its panel anchors to it, clear of the rail's
- * edge fade (M2).
- */
 function revealInRail(anchor: HTMLElement | null) {
   const rail = anchor?.parentElement
   if (!anchor || !rail || rail.scrollWidth <= rail.clientWidth) return
@@ -70,7 +58,6 @@ function revealInRail(anchor: HTMLElement | null) {
   else if (pill.right > box.right - inset) rail.scrollLeft += pill.right - (box.right - inset)
 }
 
-/** Offset from the pill's left edge that keeps a `panelWidth` panel inside a 12px viewport gutter. */
 function horizontalOffset(anchor: HTMLElement | null, panelWidth: number) {
   if (!anchor || typeof window === "undefined") return 0
   const gutter = 12
@@ -96,23 +83,16 @@ export default function FacetPopover({
   const inputRef = useRef<HTMLInputElement | null>(null)
   const anchorRef = useRef<HTMLSpanElement | null>(null)
   const [alignOffset, setAlignOffset] = useState(0)
-  // Radix mounts the portaled panel a render after `open` flips, so measure it when its node
-  // attaches: clamp it inside the viewport gutter using its REAL width (content-sized panels are
-  // narrower than their max), which keeps it under its pill.
-  // An inline ref runs again on every re-render (each option toggle), so position and scroll only
-  // on the first attach of each opening — toggling an option must never move the page.
+  // An inline ref runs again on every re-render (each option toggle), so position and scroll only on the first attach of each opening — toggling an option must never move the page.
   const measuredRef = useRef(false)
   const measurePanel = (node: HTMLDivElement | null) => {
     if (!node?.offsetWidth || measuredRef.current) return
     measuredRef.current = true
     setAlignOffset(horizontalOffset(anchorRef.current, node.offsetWidth))
-    // Make room below only once the panel exists: a smooth scroll started during the click is
-    // cancelled by the mount, which left the panel open short for a beat.
     scrollRoomBelow(anchorRef.current, panelHeightFor(rowCount))
   }
 
-  // Close once the pill scrolls under the sticky site header (or off-screen), so the panel never
-  // floats detached over the header.
+  // Close once the pill scrolls under the sticky site header (or off-screen), so the panel never floats detached over the header.
   useEffect(() => {
     if (!open) return
     const closeWhenHidden = () => {
@@ -155,8 +135,6 @@ export default function FacetPopover({
           side="bottom"
           align="start"
           sideOffset={8}
-          // Always drop DOWN (no flip above the pill); the horizontal offset is computed on open
-          // so a pill near the right edge (phones) still opens fully on-screen.
           avoidCollisions={false}
           alignOffset={alignOffset}
           collisionPadding={12}
@@ -165,7 +143,6 @@ export default function FacetPopover({
           data-fit={fitContent ? "content" : undefined}
           style={{ ["--panel-width" as string]: `${panelWidth}px` }}
           onOpenAutoFocus={(event) => {
-            // Touch screens would pop the keyboard over the list; keep focus on the panel there.
             event.preventDefault()
             if (typeof window !== "undefined" && window.matchMedia?.("(hover: hover)").matches) {
               inputRef.current?.focus()

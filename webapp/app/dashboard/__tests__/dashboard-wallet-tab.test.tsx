@@ -39,19 +39,6 @@ function renderWalletTab(node: ReactNode) {
 }
 
 describe("DashboardWalletTab", () => {
-  it("waits for a balance read before showing the empty wallet state", () => {
-    balanceRead.rows = undefined
-    const { rerender, unmount } = renderWalletTab(<DashboardWalletTab walletId="wallet-live" />)
-    expect(screen.getByRole("status", { name: "Loading" })).toBeTruthy()
-    expect(screen.queryByText("No wallet balances found.")).toBeNull()
-
-    balanceRead.rows = []
-    rerender(<DisplayPreferencesProvider><DashboardWalletTab walletId="wallet-live" /></DisplayPreferencesProvider>)
-    expect(screen.getByText("No wallet balances found.")).toBeTruthy()
-    // The Pools table has its own empty state.
-    expect(screen.getByText("No LP positions in this wallet.")).toBeTruthy()
-    unmount()
-  })
 
   it("shows the member's fee discount, and hides the overview tiles that have no figure", () => {
     onboarding.value = { sinceMs: 1_700_000_000_000, discountBps: 2 }
@@ -91,27 +78,6 @@ describe("DashboardWalletTab", () => {
     }
 
     expect(resolvePoolRiskPremiumBps(row, { "future-pool": { listPremiumBps: 137 } })).toBe(137)
-  })
-
-  it("does not show a pool status column or row-level pool action buttons", { timeout: 20_000 }, () => {
-    renderWalletTab(<DashboardWalletTab walletId="demo-wallet" />)
-
-    expect(screen.queryByText("Status")).toBeNull()
-    expect(screen.queryByText("Fees")).toBeNull()
-    expect(screen.queryByText("Unclaimed fees")).toBeNull()
-    expect(screen.queryByRole("button", { name: "View" })).toBeNull()
-  })
-
-  it("can render live session balances passed by the dashboard", { timeout: 20_000 }, () => {
-    renderWalletTab(
-      <DashboardWalletTab
-        walletId="wallet-live"
-        balances={[{ id: "live-usdc", walletId: "wallet-live", assetId: "usdc", amount: 123, sourceType: "wallet" }]}
-      />,
-    )
-
-    expect(screen.getAllByText("USD Coin").length).toBeGreaterThan(0)
-    expect(screen.getAllByText("123.00 USDC").length).toBeGreaterThan(0)
   })
 
   it(

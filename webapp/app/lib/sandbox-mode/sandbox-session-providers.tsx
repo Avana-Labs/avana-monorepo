@@ -32,29 +32,13 @@ import { SandboxLoopMarketsHydrator } from "./loop-markets-hydrator"
 import { sandboxSwapCalls, sandboxSwapFlags } from "./swap-bridge"
 
 const noop = () => undefined
-/**
- * Draws nothing: it hands the account sheet its net value, which says "loading" until then. It reads through the whole
- * dashboard, so it comes once the page has loaded, not with every Sandbox page's first script.
- */
 const SandboxNetValuePublisher = preloadedComponent<{ walletId: string }>(
   () => import("@/app/portfolio-2/use-net-value").then((module) => module.SandboxNetValuePublisher),
   () => null,
 )
 const NO_UNREAD: readonly string[] = []
 
-/**
- * The Sandbox's product sessions for the app's screens.
- *
- * Borrow, Lend and Swap run on the Sandbox's own sessions (the same state, simulations and
- * receipts as the Sandbox engine), mounted for the tab's simulated wallet and backed by the
- * in-tab engine. Their values are handed to the app's session contexts, so every screen renders
- * them through its one implementation. The Sandbox sessions carry the app sessions' fields;
- * the chain-only ones (position refreshes) are no-ops here, and positions count as loaded once the
- * Sandbox wallet is hydrated.
- *
- * Loop is the app's Loop session with a Sandbox adapter: markets from the Sandbox's multiply
- * catalog, simulated Loop, Deleverage and Close through the Sandbox's multiply engine.
- */
+/** The Sandbox sessions carry the app sessions' fields; the chain-only ones (position refreshes) are no-ops here, and positions count as loaded once the Sandbox wallet is hydrated. */
 export function SandboxSessionProviders({ children }: { children: ReactNode }) {
   return (
     <MarketLiquidityProvider live>
@@ -88,7 +72,6 @@ function SandboxContextBridge({ children }: { children: ReactNode }) {
     } as LendSession
   }, [lendSession])
 
-  // C44: the Pledge card's "Get LP" turns the Sandbox wallet's tokens into the pool's LP (the engine's recordLpMint).
   const recordLpMint = useMutation(api.sandbox.transactions.recordLpMint)
   const borrow = useMemo(() => {
     const session = borrowSession
@@ -103,8 +86,6 @@ function SandboxContextBridge({ children }: { children: ReactNode }) {
     } as BorrowSession
   }, [borrowSession, recordLpMint])
 
-  // The app's swap forms ask on this network's chain and read fees in the input token: `sandboxSwapCalls` hands the
-  // Sandbox's quotes over in those terms.
   const swap = useMemo(() => {
     const session = swapSession
     if (!session) return null

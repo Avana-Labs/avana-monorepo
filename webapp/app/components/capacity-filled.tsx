@@ -5,7 +5,6 @@ type CapacityFilledProps = {
   value?: number | null
   metricLabel?: string
   className?: string
-  /** `sm` fits a 20px mobile stat row, so the Capacity Filled row is as tall as its neighbours. */
   size?: "md" | "sm"
 }
 

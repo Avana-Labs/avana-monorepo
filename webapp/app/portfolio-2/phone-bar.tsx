@@ -8,31 +8,17 @@ import type { DashboardLoopRow } from "@/app/dashboard/loop-collateral-table"
 import type { BorrowSpokeGroup } from "./borrow-groups"
 import { portfolioPhoneBar, type PhoneBarInput, type PortfolioTabId } from "./phone-bar-model"
 
-/** What the bar reads of the wallet: its accounts, loops and deposits, and what it could still pledge, loop or deposit. */
 export type PortfolioPhoneBarProps = {
   tab: PortfolioTabId
   borrowGroups: readonly BorrowSpokeGroup[]
-  /** The markets of the wallet's unpledged LPs. */
   pledgeable: readonly string[]
   loops: readonly DashboardLoopRow[]
-  /** The markets the wallet can open a loop in. */
   loopable: readonly string[]
-  /** The Lend markets the wallet has a deposit in. */
   deposits: readonly string[]
-  /** The Lend markets a wallet token can be deposited in. */
   depositable: readonly string[]
-  /**
-   * The wallet is still loading and will most likely bring a second action (the Sandbox's starter wallet always does):
-   * the bar keeps that button's place until it lands. The first paint's one full-width button halved when the second
-   * came in, and its icon and label jumped to the left.
-   */
   holdSecond?: boolean
 }
 
-/**
- * The Portfolio's one phone bar: the detail pages' own pinned bar (MobileDetailActionBar) and two buttons
- * (PhoneActionPair), for the open tab. Below md only, where the tabs draw their phone lists, whose rows carry no button.
- */
 export function PortfolioPhoneBar({
   tab,
   borrowGroups,

@@ -1,22 +1,12 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-/**
- * Fiat FX rates through the validated Convex layer. A scheduled action pulls rates from
- * open.er-api.com (free, keyless, USD-based), validates them, and upserts the `fxRates` table;
- * queries read them. This mirrors the token-price oracle (convex/prices.ts) so fiat conversion no
- * longer depends on independent client polling, and staleness surfaces the same way.
- *
- * Flow: cron → refreshFxRates (action, fetch) → upsertFxRates (mutation) → getFxRates (query).
- */
+/** Fiat FX rates through the validated Convex layer. */
 
 import { v } from "convex/values"
 import { internalAction, internalMutation, query } from "./_generated/server"
 import { internal } from "./_generated/api"
 
-/**
- * The fiat currencies the app supports (must mirror CURRENCY_OPTIONS in the app; Convex can't
- * import app/ modules). USD is always 1. Drift from the app list is caught by the currency tests.
- */
+/** The fiat currencies the app supports (must mirror CURRENCY_OPTIONS in the app; Convex can't import app/ modules). */
 export const SUPPORTED_FX_CURRENCIES = [
   "USD",
   "ARS",
@@ -48,8 +38,7 @@ export function classifyFxStatus(ageMs: number): "fresh" | "stale" | "invalid" {
 export const getFxRates = query({
   args: {},
   handler: async (ctx) => {
-    // Quote-only read: identical FX refreshes that only patch oracleProviderHealth must not
-    // invalidate this subscription. Provider checkedAt lives on getFxStatus.
+    // Quote-only read: identical FX refreshes that only patch oracleProviderHealth must not invalidate this subscription.
     const rows = await ctx.db.query("fxRates").collect()
     const rates = rows.map((r) => ({
       currency: r.currency,
@@ -151,10 +140,6 @@ type ErApiResponse = {
   time_last_update_unix?: number
 }
 
-/**
- * Fetch current FX rates and upsert them. Internal-only. Failures are re-thrown so the run is
- * recorded FAILED (and the UI surfaces staleness) rather than silently serving old rates as fresh.
- */
 export const refreshFxRates = internalAction({
   args: {},
   handler: async (ctx): Promise<{ written: number }> => {
@@ -168,7 +153,6 @@ export const refreshFxRates = internalAction({
       const status = classifyFxStatus(Math.max(0, now - sourceUpdatedAt))
       const rows = SUPPORTED_FX_CURRENCIES.map((currency) => {
         const usdPerUnit = currency === "USD" ? 1 : json.rates![currency]
-        // Guard the stored value: reject non-finite / non-positive quotes.
         if (usdPerUnit === undefined || !Number.isFinite(usdPerUnit) || usdPerUnit <= 0) return null
         return { currency, usdPerUnit, source: "er-api", status, sourceUpdatedAt, fetchedAt: now, updatedAt: now }
       }).filter((r): r is NonNullable<typeof r> => r !== null)

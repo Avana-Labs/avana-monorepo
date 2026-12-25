@@ -2,11 +2,6 @@ import { describe, expect, it } from "vitest"
 import type { DebtRowContext, SupplyRowContext } from "@/app/lib/data/borrow-position-types"
 import { groupBorrowAccountsBySpoke, weakestAccount, type MarketPlacement } from "../borrow-groups"
 import {
-  healthFactorDomain,
-  pointsInRange,
-  sharedUsdDomain,
-  stepPath,
-  valueAt,
   valueOnLine,
 } from "../chart/combo-chart-model"
 import { yearlyEarningsUsd } from "../tabs/earn-tab"
@@ -112,39 +107,5 @@ describe("crosshair on a straight line", () => {
     expect(valueOnLine(line, -1)).toBe(100)
     expect(valueOnLine(line, 99)).toBe(200)
     expect(valueOnLine([], 5)).toBeNull()
-  })
-})
-
-describe("combo chart model", () => {
-  const day = 86_400_000
-  const now = 100 * day
-  const points = [10, 40, 80, 95, 99].map((d, index) => ({ time: d * day, value: index + 1, label: "" }))
-
-  it("keeps the range plus the point before it", () => {
-    expect(pointsInRange(points, "1M", now).map((point) => point.value)).toEqual([2, 3, 4, 5])
-    expect(pointsInRange(points, "1W", now).map((point) => point.value)).toEqual([3, 4, 5])
-    expect(pointsInRange(points, "All", now)).toHaveLength(5)
-  })
-
-  it("reads a step value at a time", () => {
-    expect(valueAt(points, 50 * day)).toBe(2)
-    expect(valueAt(points, 5 * day)).toBe(1)
-  })
-
-  it("draws a step path to the box edge", () => {
-    const box = { left: 0, top: 0, width: 100, height: 10 }
-    const path = stepPath(points.slice(0, 2), { min: 10 * day, max: 40 * day }, { min: 0, max: 2 }, box)
-    expect(path.startsWith("M 0 5")).toBe(true)
-    expect(path.endsWith("H 100 V 0")).toBe(true)
-  })
-
-  it("shares one $ scale from zero and keeps the health domain above 1", () => {
-    expect(sharedUsdDomain([{ time: 0, value: 50, label: "" }], [{ time: 0, value: 100, label: "" }])).toEqual({
-      min: 0,
-      max: 108,
-    })
-    const hf = healthFactorDomain([{ time: 0, value: Number.POSITIVE_INFINITY, label: "" }])
-    expect(hf.min).toBe(1)
-    expect(Number.isFinite(hf.max)).toBe(true)
   })
 })

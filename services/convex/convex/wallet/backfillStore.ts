@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The database side of the history backfill (wallet/backfill.ts): what to read for a wallet, and the one write that
-// records what its older history showed. Kept apart from the action so the writes can be tested without the indexer client.
 
 import { v } from "convex/values";
 import { internalMutation, internalQuery } from "../_generated/server";
@@ -9,11 +7,9 @@ import { noteFirstSeen } from "../lib/membership.ts";
 import { CLIENT_QUEST_POINTS } from "../lib/clientQuests.ts";
 import { QUEST_POINTS, awardPoints, raiseSupplyVolume } from "../lib/rewards.ts";
 
-/** Backfills done before this time ran older quest rules (no Spoke borrow/repay, repay read the wrong field): they run again. */
 export const QUEST_RULES_SINCE_MS = Date.UTC(2026, 11, 16, 12);
 const current = (b: { doneAt: number }) => b.doneAt >= QUEST_RULES_SINCE_MS;
 
-/** Per served chain: whether the wallet's history was already read, and the Lend reserves with their Hub asset's price. */
 export const plan = internalQuery({
   args: { wallet: v.string() },
   handler: async (ctx, { wallet }) => {
@@ -33,11 +29,7 @@ export const plan = internalQuery({
   },
 });
 
-/**
- * Records what a wallet's older history on one chain showed, once per wallet and chain. The first interaction is noted
- * only when the whole history was read (`truncated` false): a partial walk would date it too late. Quests are awarded
- * under the same keys as the live logs, so nothing is awarded twice; the supply total only ever rises to the history's.
- */
+/** Records what a wallet's older history on one chain showed, once per wallet and chain. The first interaction is noted only when the whole history was read (`truncated` false): a partial walk would date it too late. */
 export const finish = internalMutation({
   args: {
     wallet: v.string(),

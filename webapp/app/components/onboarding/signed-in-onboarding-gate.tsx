@@ -71,12 +71,9 @@ export function SignedInOnboardingGate({
   const pathname = usePathname()
   const mode = useNetworkMode()
   const [verdict, setVerdict] = useState<GateVerdict>("unknown")
-  // After a switch to this chain mode: open onboarding for a wallet still onboarding, once its verdict is known.
   useOnboardingAfterSwitch(verdict)
-  // Open routes stay mounted whatever the verdict; only onboarding routes wait for "done".
   const showChildren = !requiresOnboarding(pathname) || verdict === "done" || (verdict === "unknown" && optimistic)
 
-  // A wallet that finished onboarding here comes back to this chain mode in a new tab, not to Sandbox.
   useEffect(() => {
     if (verdict === "done" && mode) rememberChainMode(mode)
   }, [mode, verdict])

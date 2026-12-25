@@ -65,7 +65,7 @@ export function mergeConvexMultiplySnapshots(
       : existing.economics.utilizationPct
     const supplyApy = snap.supplyApyPct / 100
     // The snapshot's rate is an APR; a Loop quotes its borrow cost as an APY (`sandboxLoopMarket`, Sepolia's
-    // `loop-system/data`). Kept as the APR, the Loop page built its Net APY on 4.93% while the list read 5.05% (F5).
+    // `loop-system/data`). Kept as the APR, the Loop page built its Net APY on 4.93% while the list read 5.05%.
     const borrowApy = aprToApyPct(snap.borrowAprPct) / 100
     const estimatedMaxApy = calculateMaxLeverageApy({
       supplyApy,

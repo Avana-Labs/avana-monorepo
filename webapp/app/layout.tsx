@@ -36,10 +36,8 @@ import { NetworkSwitchStatus } from "./components/network-mode/network-switch-st
 import { diatypeFontFaceCss } from "./lib/fonts/diatype"
 import { DiatypePreload } from "./lib/fonts/diatype-preload"
 import { CspNonceProvider } from "./lib/csp-nonce"
-// Only load Vercel Analytics / Speed Insights when actually running on Vercel — their
-// scripts are served by Vercel's edge (/_vercel/*), so a local `next start` build 404s
-// on them and logs console errors (a Lighthouse best-practices failure). On Vercel the
-// VERCEL env var is set and the scripts resolve normally.
+import { loadChainMarketAddresses } from "./lib/market-address/server"
+import { MarketAddressesInstaller } from "./lib/market-address/installer"
 const enableProductionAnalytics = process.env.NODE_ENV === "production" && Boolean(process.env.VERCEL)
 
 const themeBootstrapScript = `(()=>{const storageKey="avana-theme";const root=document.documentElement;const storedTheme=window.localStorage.getItem(storageKey);const theme=storedTheme==="light"||storedTheme==="dark"||storedTheme==="system"?storedTheme:"light";const systemTheme=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";const resolvedTheme=theme==="system"?systemTheme:theme;root.classList.toggle("dark",resolvedTheme==="dark");root.style.colorScheme=resolvedTheme})()`
@@ -73,9 +71,6 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/",
   },
-  // Default every app route to noindex: the wallet gate serves crawlers the onboarding shell, and
-  // the marketing host (www.avana.cc) owns brand SEO. Routes with real public content opt back in
-  // via buildSeoMetadata({ index: true }) — currently only / and /ask.
   robots: { index: false, follow: true },
   openGraph: {
     type: "website",
@@ -83,56 +78,41 @@ export const metadata: Metadata = {
     siteName: "Avana",
     title: "Avana - Borrow Against LP Positions on Aave v4",
     description: "Unlock liquidity from your LP tokens while continuing to earn trading fees.",
-    // og:image is supplied by app/opengraph-image.tsx (auto-resolved to the serving
-    // origin, so the X share card works on whichever domain hosts the app).
+    // og:image is supplied by app/opengraph-image.tsx (auto-resolved to the serving origin, so the X share card works on whichever domain hosts the app).
   },
   twitter: {
     card: "summary_large_image",
     title: "Avana - Borrow Against LP Positions",
     description: "Unlock liquidity from your LP tokens on Aave v4",
   },
-  // The tab's icon is the bare mark, filling its square: black, or white when the browser is dark; the SVG's own prefers-color-scheme picks. The home-screen icon keeps the white mark on brand cyan (S7-34),
-  // as app/manifest.ts does.
   icons: {
     icon: [{ url: "/favicon.svg", type: "image/svg+xml", sizes: "any" }],
     apple: [{ url: "/icon-192.png", sizes: "192x192" }],
   },
 }
 
-// Every page renders per request: the strict CSP carries a per-request nonce (proxy.ts), which a
-// prerendered static shell cannot hold. This opts the whole app out of static-shell validation.
+// Every page renders per request: the strict CSP carries a per-request nonce (proxy.ts), which a prerendered static shell cannot hold.
 export const instant = false
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  // Fetch the live oracle prices once on the server: this hydrates the server-side canonical
-  // store (server-computed price surfaces render live) AND yields the seed handed to the client
-  // TokenPricesContext, so CLIENT-rendered prices are live from SSR. FX is intentionally not
-  // fetched here: DisplayPreferencesProvider applies its local cache and refreshes in the browser,
-  // while the server always renders USD. A root-level FX request only delayed every route.
-  // Awaited here rather than behind a Suspense boundary: streaming the page body after the shell
-  // turns notFound()/redirect() into soft 200s. The seed's 250ms cold-cache cap bounds the wait.
-  // The tab's network mode (session cookie kept by the head bootstrap); null with the rollout flag off.
-  // Hydrate signed-in state only from a live browser session; only wallet metadata goes to the client.
+  // Fetch the live oracle prices once on the server: this hydrates the server-side canonical store (server-computed price surfaces render live) AND yields the seed handed to the client TokenPricesContext, so CLIENT-rendered prices are live from SSR.
   const jar = await cookies()
   const sessionJwt = jar.get("avana_siwe")?.value
-  // At the same time, not one after the other: a signed-in visitor's session check is a Convex round trip that used
-  // to start only once the prices were in. The per-request CSP nonce (set by middleware) is for the inline scripts.
-  const [networkMode, initialTokenPrices, verified, requestHeaders] = await Promise.all([
+  // The per-request CSP nonce (set by middleware) is for the inline scripts.
+  const [networkMode, initialTokenPrices, verified, requestHeaders, chainMarketAddresses] = await Promise.all([
     readNetworkMode(),
     loadServerTokenPrices(),
     readActiveSiweSession(sessionJwt),
     headers(),
+    loadChainMarketAddresses(),
   ])
   const nonce = requestHeaders.get("x-nonce") ?? undefined
   // A wallet the browser disconnected keeps its sign-in for a quick reconnect (#40), but is not painted meanwhile.
   const serverSession = unparkedSession(verified ? { wallet: verified.wallet } : null, jar.get(SIWE_PARKED_COOKIE)?.value)
-  // The onboarding gate's "done" hint for this browser, trusted only when it names the verified
-  // session wallet, so the product is server-rendered for returning users while a different/new
-  // wallet still waits for Convex behind the skeleton.
+  // The onboarding gate's "done" hint for this browser, trusted only when it names the verified session wallet, so the product is server-rendered for returning users while a different/new wallet still waits for Convex behind the skeleton.
   const onboardedCookie = jar.get(ONBOARDED_COOKIE)?.value?.toLowerCase()
   const onboardedWallet = serverSession && onboardedCookie === serverSession.wallet.toLowerCase() ? onboardedCookie : undefined
-  // The viewer's language (the cookie the browser keeps beside its stored choice): the first HTML is in it, words and
-  // digits, instead of English switched after the page loads.
+  // The viewer's language (the cookie the browser keeps beside its stored choice): the first HTML is in it, words and digits, instead of English switched after the page loads.
   const initialLanguage = languageFromCookie(jar.get(LANGUAGE_COOKIE)?.value)
 
   return (
@@ -175,6 +155,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <SchemaMarkup data={[buildWebSiteSchema(), buildOrganizationSchema()]} />
       </head>
       <body className="min-h-screen bg-background">
+        <MarketAddressesInstaller entries={chainMarketAddresses} />
         <ReferralCapture />
         <IconWarmup />
         <PageWarmup />

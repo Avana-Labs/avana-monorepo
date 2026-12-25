@@ -2,16 +2,11 @@ import "server-only"
 import { keccak256, toHex, type Address } from "viem"
 import { categorizeMarket } from "@/app/lib/markets/category"
 
-/**
- * Which tokens and LPs a wallet's grant holds: about half of every group (a Borrow section's pairs, the stablecoins, the
- * ETH tokens…), so its Earn, Borrow and Loop pages show held and not held rows side by side (S7-44). The pick is a pure
- * function of the wallet's address: a retry or a repeated request picks the same set, another wallet another one.
- */
+/** The pick is a pure function of the wallet's address: a retry or a repeated request picks the same set, another wallet another one. */
 
 export interface HeldGroup {
   readonly id: string
   readonly items: readonly string[]
-  /** Items every wallet holds; they count towards the group's half. */
   readonly must?: readonly string[]
 }
 
@@ -25,7 +20,6 @@ function heldCount(wallet: Address, group: HeldGroup): number {
   return Math.max(1, Math.floor(n / 2) + (up ? 1 : 0))
 }
 
-/** The held items of every group, by group id, each in the group's own order. */
 export function heldSet(wallet: Address, groups: readonly HeldGroup[]): Map<string, string[]> {
   return new Map(
     groups.map((group) => {
@@ -42,7 +36,6 @@ export function heldSet(wallet: Address, groups: readonly HeldGroup[]): Map<stri
   )
 }
 
-/** The token lines as the Earn page groups them: stablecoins, ETH-based, BTC-based and the rest. */
 export function tokenGroups(symbols: readonly string[], must: readonly string[]): HeldGroup[] {
   const groups = new Map<string, string[]>()
   for (const symbol of symbols) {
@@ -52,10 +45,6 @@ export function tokenGroups(symbols: readonly string[], must: readonly string[])
   return [...groups].map(([id, items]) => ({ id, items, must }))
 }
 
-/**
- * The token a Loop on `pair` borrows (loop-system/categories.ts): GHO for a pair with GHO in it or of two price
- * families; USDC for a stable pair. A wallet that holds the LP needs it, since the loop's fee is paid in it.
- */
 export function loopDebtSymbol(pair: readonly [string, string]): string {
   const upper = pair.map((symbol) => symbol.toUpperCase())
   if (upper.includes("GHO") || categorizeMarket(pair[0]) !== categorizeMarket(pair[1])) return "GHO"

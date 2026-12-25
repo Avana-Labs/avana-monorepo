@@ -6,6 +6,7 @@ import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { SITE_URL } from "@/app/lib/site-url"
 import { PageTransition } from "@/app/components/page-transition"
 import { localizedTitle } from "@/app/lib/i18n/server-title"
+import { loadChainMarketAddresses } from "@/app/lib/market-address/server"
 
 const DESCRIPTION = "Lever pledged Uniswap v4 LP positions in one transaction."
 
@@ -20,13 +21,15 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function LoopPage() {
-  // Render per request (see `instant` in app/layout.tsx).
   await connection()
   const schema = (
     <SchemaMarkup data={buildWebPageSchema({ name: "Loop", description: DESCRIPTION, url: `${SITE_URL}/loop` })} />
   )
 
-  const [pageData, { LoopClient }] = await Promise.all([fetchLoopPage(), import("./loop-client")])
+  const [pageData, { LoopClient }] = await Promise.all([
+    loadChainMarketAddresses().then(() => fetchLoopPage()),
+    import("./loop-client"),
+  ])
 
   return (
     <PageTransition>

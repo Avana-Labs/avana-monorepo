@@ -10,13 +10,8 @@ import { notify } from "./lib/notifications"
 import { getSessionWallet } from "./walletAuth"
 import { consumeWriteBudget } from "./writeRateLimit"
 
-/**
- * Ask AI check-ins: read-only watches a wallet sets up in the chat. A cron reads the latest price, the Portfolio's
- * lowest health factor or a market rate and writes an in-app notification when a watch crosses its line. They never
- * sign or send anything.
- */
-// No cap on how many check-ins a wallet keeps (Ask AI's only limit is 50 messages a day); the cron
-// pages through them.
+/** Ask AI check-ins: read-only watches a wallet sets up in the chat. A cron reads the latest price, the Portfolio's lowest health factor or a market rate and writes an in-app notification when a watch crosses its line. */
+// No cap on how many check-ins a wallet keeps (Ask AI's only limit is 50 messages a day); the cron pages through them.
 const REFIRE_MS = 6 * 60 * 60 * 1000
 
 const kind = v.union(v.literal("price"), v.literal("health"), v.literal("rate"))
@@ -37,7 +32,6 @@ export function crossed(c: Pick<Checkin, "direction" | "threshold">, value: numb
   return c.direction === "above" ? value > c.threshold : value < c.threshold
 }
 
-/** The Aave market rows a rate check-in compares, read once per run (`run` passes a shared reader). */
 type MarketRows = () => Promise<Doc<"askAIMarketSnapshots">[]>
 
 const marketRowsOf = (ctx: Pick<QueryCtx, "db">): MarketRows => {
@@ -47,7 +41,6 @@ const marketRowsOf = (ctx: Pick<QueryCtx, "db">): MarketRows => {
 
 async function currentValue(ctx: Pick<QueryCtx, "db">, c: Checkin, markets: MarketRows = marketRowsOf(ctx)): Promise<number | null> {
   if (c.kind === "health" && c.position) {
-    // A loop's LP sits in its market's Borrow account, so "<market>--<debt>" and the market's own id read one account.
     const market = c.position.marketId.split("--")[0]!
     const row = (await chainSnapshot(ctx, c.wallet))?.borrow.find((account) => account.venue === market)
     return row?.healthFactor ?? null
@@ -61,7 +54,6 @@ async function currentValue(ctx: Pick<QueryCtx, "db">, c: Checkin, markets: Mark
     const row = await ctx.db.query("tokenPrices").withIndex("by_symbol", (q) => q.eq("symbol", c.symbol!)).first()
     return row && row.status !== "invalid" ? row.priceUsd : null
   }
-  // Aave rows are keyed `version:chainId:reserveId`; the symbol lives in the payload. Watch the best supply APY.
   const symbol = c.symbol.toLowerCase()
   const rows = await markets()
   let best: number | null = null
@@ -74,7 +66,6 @@ async function currentValue(ctx: Pick<QueryCtx, "db">, c: Checkin, markets: Mark
   return best
 }
 
-/** Creates a check-in for a wallet; the Ask AI turn passes its stamped wallet. */
 export async function createCheckin(
   ctx: Parameters<typeof notify>[0],
   wallet: string,
@@ -142,7 +133,6 @@ export const update = mutation({
   },
 })
 
-/** The one way a check-in is made: by the owner's Ask AI turn, so making one costs a message. */
 export const createForWallet = internalMutation({
   args: {
     wallet: v.string(),
@@ -151,7 +141,6 @@ export const createForWallet = internalMutation({
     direction,
     threshold: v.number(),
     position: v.optional(position),
-    // The Ask AI turn that sets it: the check-in keeps its chat, which its notification opens.
     turnId: v.optional(v.id("askAITurns")),
   },
   handler: async (ctx, { wallet, turnId, ...input }) => {
@@ -160,7 +149,6 @@ export const createForWallet = internalMutation({
   },
 })
 
-/** Where a check-in's notification goes: the chat that set it, or Ask AI's new chat for one set before chats kept. */
 export const checkinHref = (c: Pick<Checkin, "threadId">) => (c.threadId ? `/ask?chat=${encodeURIComponent(c.threadId)}` : "/ask")
 
 export const updateForWallet = internalMutation({
@@ -175,7 +163,6 @@ export const updateForWallet = internalMutation({
 /** Active check-ins one run step reads; a full page schedules the next, so every active check-in is checked. */
 export const CHECKIN_PAGE = 200
 
-/** The cron: every active check-in, a page at a time; a crossing notifies at most once per refire window. */
 export const run = internalMutation({
   args: { cursor: v.optional(v.union(v.string(), v.null())) },
   handler: async (ctx, { cursor }) => {

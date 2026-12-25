@@ -34,7 +34,6 @@ export function usePositionSummary() {
         })),
     ),
   )
-  // Loops' debt the Borrow accounts do not hold (the Sandbox's loops), as Borrowed counts it.
   const withDebt = new Set(
     borrow.groups.flatMap((group) =>
       group.accounts.filter((block) => block.borrowedUsd > 0).map((block) => block.accountId),
@@ -47,13 +46,7 @@ export function usePositionSummary() {
     .map((item) => ({ key: `s:${item.id}`, symbol: item.symbol, usd: item.suppliedUsd, side: "supply" as const }))
   // Debts first (what the health factor hangs on), then the largest supplies.
   const byUsd = (rows: PositionRow[]) => [...rows].sort((a, b) => b.usd - a.usd)
-  // Every position: debts first, then supplies, each by size.
   const positions = [...byUsd(debts), ...byUsd(supplies)]
-  // Four plain rows, not every position. Borrow is the Borrow accounts' value, pledged LPs less their
-  // debt, as the Portfolio counts it; Loop is each loop's equity. So the rows add up to Net value: "Borrow · 8 $0.00"
-  // summed the debt alone.
-  // Borrow counts the pledged positions, as Portfolio's Borrow tab does: 8 pledged LPs with no Borrow debt read "Borrow · 0".
-  // On a chain a loop's NFT and debt sit in its market's Borrow account: they are the Loop row's, not a pledge.
   const loopCollateral = new Map<string, number>()
   const loopDebt = new Map<string, number>()
   if (!sandbox)
@@ -76,7 +69,6 @@ export function usePositionSummary() {
   const loopRows = loops.rows.filter((row) => row.position.collateralValueUsd >= DUST_USD)
   const groups: PositionGroup[] = [
     { key: "wallet", label: "Wallet", count: wallet.holdings.length, usd: sum(wallet.holdings.map((h) => h.valueUsd)) },
-    // The wallet's LPs no market holds yet: part of the net value above, so they need a row.
     ...(unpledged.pools.length > 0
       ? [{ key: "lps", label: "Unpledged LPs", count: unpledged.pools.length, usd: sum(unpledged.pools.map((pool) => pool.row.valueUsd)) }]
       : []),
@@ -88,7 +80,6 @@ export function usePositionSummary() {
       count: loopRows.length,
       usd: sum(loopRows.map((row) => row.position.collateralValueUsd - row.position.debtValueUsd)),
     },
-    // The wallet's Umbrella stakes (a 100 GHO stake had no row here).
     { key: "umbrella", label: "Umbrella", count: umbrella.rows.length, usd: umbrella.totalUsd },
   ]
   return { walletId, figures, pending: figuresPending, positions, debts, supplies, groups }

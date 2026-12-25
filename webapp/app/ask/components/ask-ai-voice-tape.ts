@@ -1,8 +1,4 @@
-/**
- * The recording side of Ask AI's dictation: how loud the mic is, and the recording itself in parts the server's speech
- * model takes. None of it belongs to a component, so the mic goes on while the tab is in the background or the person
- * is on another page of the app.
- */
+/** None of it belongs to a component, so the mic goes on while the tab is in the background or the person is on another page of the app. */
 
 const SAMPLE_MS = 70
 /** Under this loudness (0..1) nobody is talking. */
@@ -12,7 +8,6 @@ const PART_MS = 40_000
 /** …and here at the latest, under the server's size limit (askAIVoice.ts MAX_VOICE_BASE64: about a minute). */
 const PART_MAX_MS = 55_000
 
-/** Reads the mic's loudness (0..1) until the returned stop is called; null when the browser has no Web Audio. */
 export function listenLevel(mic: MediaStream, onLevel: (level: number) => void): (() => void) | null {
   const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
   if (!Ctx) return null
@@ -40,29 +35,23 @@ export function listenLevel(mic: MediaStream, onLevel: (level: number) => void):
     last = now
     let raw = 0
     for (let at = from; at < data.length; at += SLICE) raw = Math.max(raw, loudness(at, at + SLICE))
-    // Lightly smoothed: each bar keeps its own height, so a word reads as a word and a pause as dots.
     smooth += (raw - smooth) * (raw > smooth ? 0.8 : 0.5)
     onLevel(smooth)
   }, SAMPLE_MS)
   return () => {
     clearInterval(timer)
-    // Called again when the words are in (the mic closed at once, before them): a closed context cannot close twice.
     if (ctx.state !== "closed") void ctx.close()
   }
 }
 
 export type Tape = {
-  /** Tells the tape how loud the mic is now: it cuts a part in a pause and skips a part nobody spoke in. */
   level: (level: number) => void
-  /** Words were heard, however quiet the mic is. */
   heard: () => void
-  /** Ends the recording and resolves with everything said; `failed` when a part could not be written. */
   stop: () => Promise<{ text: string; failed: boolean }>
   /** Ends the recording and forgets it. */
   drop: () => void
 }
 
-/** Records `mic` in parts, each written by `transcribe` as it ends; `onText` gets the words so far after each part. */
 export function recordTape(
   mic: MediaStream,
   {
@@ -92,7 +81,6 @@ export function recordTape(
     part.ondataavailable = (event) => chunks.push(event.data)
     part.onstop = () => {
       const last = closing
-      // Ended before the first reading: nobody knows, so it is sent.
       const said = spoke || !sampled
       if (!last && !dropped) {
         try {
@@ -102,7 +90,6 @@ export function recordTape(
           closing = true
         }
       }
-      // A part with nothing in it is not sent: a speech model writes words of its own for silence.
       if (!dropped && said) {
         const words = transcribe(new Blob(chunks, { type: part.mimeType || "audio/webm" }))
         parts = parts.then(async () => {

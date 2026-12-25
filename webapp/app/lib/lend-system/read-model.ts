@@ -13,6 +13,7 @@ import type { LendTransactionHistoryItem, LendWalletReadSnapshot, LendYieldSnaps
 import { formatPercent, fixedDigits } from "@/app/lib/format"
 import { categorizeMarket, type MarketCategory } from "@/app/lib/markets/category"
 import { tokenDisplayName } from "@/app/lib/markets/token-names"
+import { marketHref } from "@/app/lib/market-address/book"
 
 export function formatTokenQuantity(value: number, symbol: string) {
   if (!Number.isFinite(value)) return `— ${symbol}`
@@ -64,17 +65,11 @@ type LendMarketRow = {
   reserveFactor: number
 }
 
-/** A market's supply in USD: services/convex's figure, else tokens × price. */
 function suppliedUsdOf(market: Pick<LendMarket, "totalSuppliedUsd" | "totalSupplied" | "assetPriceUsd">): number {
   return market.totalSuppliedUsd ?? market.totalSupplied * market.assetPriceUsd
 }
 
-/**
- * The supply every page shows for a market: its tokens at the price shown in the app when that price has moved off the
- * market's own (the Earn row's rule, `rowTokenAmounts`), else the market's USD figure. The Earn row, the GHO Savings
- * card and the asset page's Deposited headline all read it, so one market never shows two figures (row $68.09M, card and page $68.06M). Both networks. A market that states USD totals only
- * (the Sandbox) keeps them: repricing its worked-out tokens put the cbBTC row at $5.55M beside its page's $5.54M.
- */
+/** The Earn row, the GHO Savings card and the asset page's Deposited headline all read it, so one market never shows two figures (row $68.09M, card and page $68.06M). */
 export function shownSuppliedUsd(
   market: Pick<LendMarket, "totalSuppliedUsd" | "totalSupplied" | "assetPriceUsd" | "usdTotals">,
   shownPriceUsd: number | undefined,
@@ -86,12 +81,10 @@ export function shownSuppliedUsd(
   return repriced && Number.isFinite(market.totalSupplied) ? market.totalSupplied * shownPriceUsd : suppliedUsdOf(market)
 }
 
-/** A market's available liquidity in USD: services/convex's figure, else tokens × price. */
 function availableUsdOf(market: LendMarket): number {
   return market.availableLiquidityUsd ?? market.availableLiquidity * market.assetPriceUsd
 }
 
-/** Keep the reference's featured token order when those assets are listed on this deployment. */
 const FEATURED_SYMBOLS = ["USDT", "USDC", "GHO"] as const
 
 function featuredMarkets(markets: LendMarket[]): LendMarket[] {
@@ -116,16 +109,11 @@ function displayName(market: LendMarket) {
   return name.toUpperCase() === symbol.toUpperCase() ? (tokenDisplayName(symbol) ?? name) : name
 }
 
-/**
- * The Lend page's featured GHO card: GHO's market (the one with the most supplied), its base Deposit APY, the green
- * "+X%" risk premiums add on top (`earnApyFigures`) and its supply.
- */
 export type LendFeaturedGho = {
   marketId: string
   supplyApyPct: number
   riskPremiumApyPct?: number
   suppliedUsd: number
-  /** The tokens and price behind `suppliedUsd`, so the card values them as the Earn row does (`shownSuppliedUsd`). */
   suppliedTokens?: number
   unitPriceUsd?: number
   usdTotals?: boolean
@@ -159,7 +147,7 @@ export function buildLendFeaturedSnapshots(markets: LendMarket[]): LendFeaturedS
     supplyApyPct: market.supplyApy * 100,
     tone: market.category === "stable" ? "green" : "blue",
     iconUrl: getLocalAssetIcon(market.asset.symbol) ?? "",
-    href: `/earn/assets/${market.marketId}`,
+    href: marketHref("earn", market.marketId),
   }))
 }
 
@@ -183,10 +171,6 @@ function featuredAssetsRecord(markets: LendMarket[]): Record<string, LendFeature
 const SPARKLINE_WIDTH = 396
 const SPARKLINE_HEIGHT = 60
 
-/**
- * A featured card's sparkline path ("M0,60L18.857,30…") from its supply APY points, oldest first: higher APY sits
- * higher. Fewer than two points draw nothing.
- */
 export function lendSparklinePath(points: readonly number[]): string {
   if (points.length < 2) return ""
   const max = Math.max(...points)
@@ -202,7 +186,6 @@ export function lendSparklinePath(points: readonly number[]): string {
     .join("")
 }
 
-/** The page's featured cards with their sparklines (`fetchLendSparklines`), by market id; a card without one is unchanged. */
 export function withFeaturedSparklines(
   page: LendPageData,
   sparklines: Readonly<Record<string, { points: readonly number[]; timestamps?: readonly number[] }>>,
@@ -221,7 +204,6 @@ export function withFeaturedSparklines(
 const UNNAMED_TOKEN = /^0x[0-9a-f]{4}…$/i
 const AAVE_HUBS = new Set(["core", "prime", "plus"])
 
-/** A Hub's name for a row: Aave's Core/Prime/Plus Hubs say Aave, a listed name is kept, any other Hub is Avana's. */
 export function lendHubName(label: string): string {
   const trimmed = label.trim()
   const title = trimmed.charAt(0).toUpperCase() + trimmed.slice(1)
@@ -230,7 +212,6 @@ export function lendHubName(label: string): string {
   return `Avana ${title} Hub`
 }
 
-/** Lend list groups by token family, with separate rows for independently priced Hub markets. */
 function buildAssetGroups(markets: LendMarket[]): LendAssetGroup[] {
   const groups: Record<MarketCategory, LendAssetGroup> = {
     forex: { title: LEND_GROUP_TITLES.stable, rows: [] },
@@ -239,14 +220,12 @@ function buildAssetGroups(markets: LendMarket[]): LendAssetGroup[] {
     utility: { title: LEND_GROUP_TITLES.crypto, rows: [] },
     smart: { title: LEND_GROUP_TITLES.crypto, rows: [] },
   }
-  // A symbol listed on more than one Hub (Avana's and Aave's) names its Hub, so the two rows read apart.
   const hubsBySymbol = new Map<string, Set<string>>()
   for (const market of markets) {
     const key = market.asset.symbol.toUpperCase()
     hubsBySymbol.set(key, (hubsBySymbol.get(key) ?? new Set()).add(market.hubId ?? ""))
   }
   for (const market of markets) {
-    // A token the listing has not named yet comes back as its short address ("0x1aba…"): it has no name or icon to show.
     if (UNNAMED_TOKEN.test(market.asset.symbol)) continue
     const tvlUsd = suppliedUsdOf(market)
     const availableUsd = availableUsdOf(market)
@@ -292,11 +271,10 @@ function formatTotalApyLabel(totalApy: number, tvlUsd: number) {
 
 export function catalogMarketToRow(market: LendMarket): LendMarketRow {
   const tvlUsd = suppliedUsdOf(market)
-  // The row's headline is the base Deposit APY; the green "+X%" under it is the premium on top (`earnApyFigures`).
   const baseApy = earnMarketApyFigures(market).baseApyPct / 100
   return {
     marketId: market.marketId,
-    href: `/earn/assets/${market.marketId}`,
+    href: marketHref("earn", market.marketId),
     asset: market.asset.symbol,
     assetName: market.asset.name,
     logoSrc: getLocalAssetIcon(market.asset.symbol),
@@ -340,7 +318,6 @@ export function buildLendPageData(_walletId: string, state?: LendSystemState): L
         rewardsApyLabel: rowMarket?.rewardsApyLabel ?? "No rewards",
         totalApyLabel: rowMarket?.totalApyLabel ?? row.apy,
         supplyApyValue: rowMarket?.supplyApy ?? row.apyValue / 100,
-        // The green "+X%" under the APY: what borrowers' risk premiums add on top of it (only where the snapshot states it).
         ...(market?.riskPremiumApy != null && !rowMarket?.supplyApyLabel.includes("Illiquid")
           ? { riskPremiumApyPct: earnMarketApyFigures(market).premiumApyPct }
           : {}),
@@ -348,7 +325,6 @@ export function buildLendPageData(_walletId: string, state?: LendSystemState): L
         totalDepositsLabel: market ? formatTokenQuantity(market.totalSupplied, market.asset.symbol) : undefined,
         totalDepositsSecondaryLabel: market ? formatPositiveUsd(suppliedUsdOf(market)) : undefined,
         totalDepositsSortValue: market ? suppliedUsdOf(market) : undefined,
-        // The token amounts themselves: the list values them at the price the detail page uses (one figure on both).
         totalDepositsTokens: market?.totalSupplied,
         availableLiquidityTokens: market?.availableLiquidity,
         utilizationLabel: rowMarket?.utilizationLabel ?? "—",
@@ -369,8 +345,6 @@ export function buildLendPageData(_walletId: string, state?: LendSystemState): L
     markets: markets.map((market) => ({
       symbol: market.asset.symbol,
       name: market.asset.name,
-      // The base Deposit APY the rows' APY column shows (the green "+X%" is on top of it, not in it): the hero's
-      // Avg APY is its deposit-weighted mean, so it can be recomputed from the rows.
       apy: earnMarketApyFigures(market).baseApyPct,
       apyChange24h: 0,
       tvl: formatCompactUsd(suppliedUsdOf(market)),
@@ -413,8 +387,6 @@ const STRATEGY_TIERS = [
   },
 ]
 
-// Buckets by YIELD, not collateral risk tier: a "stable" asset paying 30% APY is not
-// conservative, so bucketing by APY keeps the risk-reward narrative honest.
 function strategyTierForApyPct(apyPct: number): "low" | "medium" | "high" {
   if (apyPct < 8) return "low"
   if (apyPct < 18) return "medium"
@@ -480,10 +452,8 @@ export function buildPortfolioLendData(
       earnedUsd: position.interestEarned * market.assetPriceUsd + position.rewardsEarnedUsd,
       interestUsd: position.interestEarned * market.assetPriceUsd,
       rewardsEarnedUsd: position.rewardsEarnedUsd,
-      // What the deposit earns: the base Deposit APY plus the risk premium on top. Rewards are surfaced separately.
       dailyEarnedUsd: (position.suppliedValueUsd * market.supplyApy) / 365,
       apyPct: market.supplyApy * 100,
-      // The same rate as the Earn row prints it: the base as the headline, the green "+X%" on top (`earnApyFigures`).
       baseApyPct: earnMarketApyFigures(market).baseApyPct,
       riskPremiumApyPct: earnMarketApyFigures(market).premiumApyPct,
       principalAmount: position.principalAmount,
@@ -507,11 +477,7 @@ export function buildPortfolioLendData(
   }
 }
 
-/**
- * Canonical Lend Net APY: supplied-weighted mean of each investment's apyPct, returned as a
- * percent. Weighting must stay supplied-based to match the server blend
- * (computePortfolioNetApyPct) and keep a $1 position from swaying the headline.
- */
+/** Canonical Lend Net APY: supplied-weighted mean of each investment's apyPct, returned as a percent. */
 export function lendNetApyPct(investments: ReadonlyArray<{ suppliedUsd: number; apyPct: number }>): number {
   const totalSuppliedUsd = investments.reduce((sum, item) => sum + item.suppliedUsd, 0)
   if (totalSuppliedUsd <= 0) return 0
@@ -530,8 +496,7 @@ export function buildLendWalletSnapshot(
   const rewardsEarnedUsd =
     portfolio.rewardsSummary?.claimableUsd ??
     portfolio.investments.reduce((sum, item) => sum + (item.earnedUsd - (item.interestEarned ?? 0) * item.priceUsd), 0)
-  // Supplied-weighted, matching the dashboard tab and the server blend. `currentApy` is a
-  // fraction, hence /100.
+  // Supplied-weighted, matching the dashboard tab and the server blend. `currentApy` is a fraction, hence /100.
   const averageApy = lendNetApyPct(portfolio.investments) / 100
 
   return {
@@ -582,8 +547,6 @@ export function buildLendActivityHistory(
             ? ("withdraw" as const)
             : ("claim" as const),
       status: item.status === "success" ? ("confirmed" as const) : ("failed" as const),
-      // The recorded USD when known: tokens × the price that happened to be loaded read the same
-      // deposit as -$68.82 and then -$52.70.
       amountUsd:
         item.kind === "claim"
           ? item.amount

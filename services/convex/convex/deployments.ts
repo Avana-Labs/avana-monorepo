@@ -238,20 +238,15 @@ export const explorers = query({ args: {}, handler: (ctx) => readExplorers(ctx) 
  * and a stale price unflagged (anvil-qa F-053). 0 on a live network, whose blocks are stored after they are made, and
  * for a chain with neither. The app adds it to the wall clock.
  */
-const CLOCK_SCAN = 500;
 export const clocks = query({ args: {}, handler: (ctx) => readClocks(ctx) });
 
 export async function readClocks(ctx: QueryCtx) {
     const chains = (await allDeployments(ctx)).map((d) => d.chainId);
-    const newest = new Map<number, { at: number; storedAt: number }>();
-    for (const l of await ctx.db.query("ingestedLogs").withIndex("by_at").order("desc").take(chains.length > 1 ? CLOCK_SCAN : 1)) {
-      if (!newest.has(l.chainId)) newest.set(l.chainId, { at: l.at, storedAt: l._creationTime });
-      if (newest.size === chains.length) break;
-    }
     return Promise.all(chains.map(async (chainId) => {
       const head = await ctx.db.query("chainGas").withIndex("by_chain", (q) => q.eq("chainId", chainId)).unique();
       const sampled = head?.blockTime === undefined ? null : { at: head.blockTime * 1000, storedAt: head.updatedAt };
-      const log = newest.get(chainId);
+      const newest = await ctx.db.query("ingestedLogs").withIndex("by_chain_at", (q) => q.eq("chainId", chainId)).order("desc").first();
+      const log = newest ? { at: newest.at, storedAt: newest._creationTime } : undefined;
       const observed = sampled && (!log || sampled.storedAt > log.storedAt) ? sampled : log;
       return { chainId, aheadMs: observed ? Math.max(0, Math.round(observed.at - observed.storedAt)) : 0 };
     }));

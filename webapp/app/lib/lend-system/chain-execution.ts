@@ -58,7 +58,7 @@ function toUnits(amount: number, decimals: number): bigint {
 function takesWholeSupply(requested: bigint, supplied: bigint): boolean {
   if (supplied <= 0n) return false
   const gap = requested > supplied ? requested - supplied : supplied - requested
-  // Within 5 bps: Max floors to the token's display digits (599.99 of 600 USDC), which must still withdraw all (#17).
+  // Within 5 bps: Max floors to the token's display digits (599.99 of 600 USDC), which must still withdraw all.
   return gap * 2_000n <= supplied
 }
 

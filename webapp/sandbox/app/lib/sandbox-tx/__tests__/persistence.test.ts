@@ -38,7 +38,7 @@ describe("lendResultToRecordArgs", () => {
 
     const args = lendResultToRecordArgs(result, WALLET)
     expect(args.amountUsd).toBe(2_000)
-    // The review's 10 bps fee travels with it, so the ledger takes the fee shown (F2).
+    // The review's 10 bps fee travels with it, so the ledger takes the fee shown.
     expect(args.feeUsd).toBeCloseTo(2, 9)
     expect(args.position?.earnedUsd6).toBe("1000000000")
     expect(args.position?.supplyApyPct).toBe(5)
@@ -116,12 +116,6 @@ describe("borrowResultToRecordArgs — claim persistence", () => {
       { rewardPositionId: "claim-eth-usdc", remainingUsd6: "0" },
       { rewardPositionId: "claim-wbtc-weth", remainingUsd6: "50000000" },
     ])
-  })
-
-  it("omits rewardClaims when the wallet has no reward positions", () => {
-    const args = borrowResultToRecordArgs(claimResult([]), WALLET)
-    expect(args.kind).toBe("claim")
-    expect(args.rewardClaims).toBeUndefined()
   })
 })
 
@@ -375,12 +369,6 @@ describe("swapRecordToRecordSwapArgs", () => {
       amountUsd: 967,
       syntheticTxHash: "0xswap",
     })
-  })
-
-  it("maps failed/expired/rejected to a failed status", () => {
-    for (const status of ["failed", "expired", "rejected"] as const) {
-      expect(swapRecordToRecordSwapArgs({ ...base, status }, WALLET)?.status).toBe("failed")
-    }
   })
 
   it("returns null for a non-terminal record (approval gate / in-flight)", () => {

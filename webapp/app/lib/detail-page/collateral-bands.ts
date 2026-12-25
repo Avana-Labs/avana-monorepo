@@ -5,7 +5,6 @@
  */
 import { feeTierLabel } from "@/app/lib/borrow-system/fee-tier"
 
-/** The fields of a Convex `markets` row (`collateralMarkets.list`) the bands read. */
 export type CollateralMarketDoc = {
   chainId: number
   integrationId?: number
@@ -13,7 +12,6 @@ export type CollateralMarketDoc = {
   slug: string
   kind: "full-range" | "custom-range"
   active: boolean
-  /** bytes32 pool key: a v2/v3/Slipstream pool address left-padded, or a v4 PoolId. */
   pool: string
   tokenDecimals: readonly number[]
   bandLower: number
@@ -25,22 +23,16 @@ export type CollateralMarketDoc = {
   paused: boolean
   frozen: boolean
   integrationKind?: string
-  /** The pool's current tick, when services/convex reports it. */
   poolTick?: number | null
-  /** NFTs pledged in the band, when services/convex reports it. */
   positionCount?: number | null
-  /** Collateral pledged in the band, USD, when services/convex reports it. */
   tvlUsd?: number | null
   /** The band market's name ("uni-USDC-USDS-100"), which ends on its pool's fee in hundredths of a basis point. */
   name?: string
-  /** The Spoke the band market lists on. */
   spoke?: string
-  /** The pool's two tokens. */
   tokens?: readonly string[]
 }
 
 
-/** services/convex's pool bands (lib/poolBands.ts): the pool's tick and, per band market, positions, TVL and range. */
 export type PoolBandsReport = {
   tick: number | null
   bands: readonly {
@@ -52,9 +44,7 @@ export type PoolBandsReport = {
   }[]
 }
 
-/** The band market's Borrow snapshot figures, when the Borrow data has them. */
 export type CollateralBandFigures = {
-  /** Collateral pledged in the band, USD. */
   tvlUsd?: number
   /** Debt the band's collateral backs over its collateral value, percent. */
   capacityFilledPct?: number
@@ -70,27 +60,18 @@ export type CollateralBand = {
   priceLower: number | null
   priceUpper: number | null
   tvlUsd: number | null
-  /** 0..1. */
   ltv: number
-  /** 0..1: Aave V4's collateral factor, the share of collateral value health counts. */
   liquidationThreshold: number
-  /** 0..1. */
   liquidationBonus: number
-  /** Borrowing the band's collateral backs and what is left at its LTV, USD; null when not reported. */
   capacityUsedUsd: number | null
   capacityRemainingUsd: number | null
-  /** Whether the pool's current price is inside the band; null when the current tick is not reported. */
   priceInside: boolean | null
-  /** Positions pledged in the band; null when not reported. */
   positions: number | null
   status: "active" | "paused" | "frozen" | "inactive"
-  /** The pool's page on its venue; null on a local chain or an unknown venue. */
   venueHref: string | null
-  /** The band's pool fee tier ("0.05%"), when its market's name gives it: a pair can list a pool per fee tier. */
   feeTier?: string | null
 }
 
-/** Uniswap's explore path name per chain. */
 const UNISWAP_CHAINS: Readonly<Record<number, string>> = {
   1: "ethereum",
   10: "optimism",
@@ -104,7 +85,6 @@ const LOCAL_CHAINS: ReadonlySet<number> = new Set([31337, 1337])
 /** Ticks at or past these edges are a full range. */
 const FULL_RANGE_TICK = 887_000
 
-/** The pool's page on its venue: Uniswap explore (v2, v3, v4 by PoolId) or Aerodrome (Slipstream). */
 export function venuePoolHref(integrationKind: string | undefined, chainId: number, pool: string): string | null {
   if (LOCAL_CHAINS.has(chainId) || !/^0x[0-9a-f]{64}$/i.test(pool)) return null
   const address = `0x${pool.slice(-40)}`.toLowerCase()
@@ -137,10 +117,6 @@ const usd8 = (value: string) => {
   }
 }
 
-/**
- * The bands of the pool `pool` on `chainId`, Full range first then by market id. `figures` gives a band market's
- * Borrow snapshot (TVL, capacity filled) by slug; `currentTick` the pool's tick when known.
- */
 export function buildCollateralBands(
   docs: readonly CollateralMarketDoc[],
   options: {
@@ -148,14 +124,12 @@ export function buildCollateralBands(
     pool: string
     figures?: (slug: string) => CollateralBandFigures | null | undefined
     currentTick?: number | null
-    /** Read first when present: the pool's tick and each band's positions, TVL and range state. */
     report?: PoolBandsReport | null
   },
 ): CollateralBand[] {
   const pool = options.pool.toLowerCase()
   return docs
     .filter((doc) => doc.chainId === options.chainId && doc.pool.toLowerCase() === pool)
-    // A Uniswap v2 LP is full range only, so no LP can sit in a Custom range band of its pool (B17).
     .filter((doc) => !(doc.integrationKind === "uniswap-v2" && doc.kind === "custom-range"))
     .sort(
       (a, b) =>
@@ -170,7 +144,6 @@ export function buildCollateralBands(
       const supplied = usd8(doc.suppliedUsd8)
       const tvlUsd = reported?.tvlUsd ?? doc.tvlUsd ?? figures?.tvlUsd ?? (Number.isFinite(supplied) ? supplied : null)
       const ltv = doc.ltvBps / 10_000
-      // Nothing pledged backs no debt: that is a known $0, not a missing figure.
       const capacityUsedUsd =
         tvlUsd === 0
           ? 0
@@ -194,7 +167,6 @@ export function buildCollateralBands(
         capacityUsedUsd,
         capacityRemainingUsd:
           tvlUsd != null && capacityUsedUsd != null ? Math.max(0, tvlUsd * ltv - capacityUsedUsd) : null,
-        // A full range holds every price, so it is inside whether or not the pool's tick is reported.
         priceInside:
           reported?.inRange ??
           (doc.kind === "full-range" ? true : tick == null ? null : tick >= doc.bandLower && tick < doc.bandUpper),
@@ -211,16 +183,10 @@ const feeOf = (tier: string) => {
   return Number.isFinite(fee) ? fee : Number.POSITIVE_INFINITY
 }
 
-/** The pair's fee tiers, lowest first; one empty tier when the markets do not name theirs (the Sandbox). */
 export function bandTiers(bands: readonly CollateralBand[]): string[] {
   return [...new Set(bands.map((band) => band.feeTier ?? ""))].sort((a, b) => feeOf(a) - feeOf(b))
 }
 
-/**
- * The market a tier shows for a range kind: the wallet's own, else the newest active one (a pool listed again routes
- * new LPs to its newest Custom range, the highest market id; the older market keeps its positions), else any. The
- * tier's other kind when it lists only one.
- */
 export function tierBand(
   bands: readonly CollateralBand[],
   tier: string,
@@ -240,12 +206,6 @@ export function tierBand(
   )
 }
 
-/**
- * The market the section opens on: the wallet's own LP's, else the lowest fee tier's (the first pill) Full range, on
- * every pool, so the section opens the same way everywhere (R2#19: WETH/USDC opened on Custom range and WBTC/WETH on
- * Full range, by which held more; B17: one Sepolia pool opened on 0.01%, another on 0.05%, by which tier held more).
- * The Custom range when the tier lists none.
- */
 export function openingBand(bands: readonly CollateralBand[], ownSlug?: string | null): CollateralBand | null {
   const own = bands.find((band) => band.slug === ownSlug)
   if (own) return own

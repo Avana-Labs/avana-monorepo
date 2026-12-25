@@ -38,10 +38,7 @@ class DefiLlamaProvider extends LiveProvider {
     return this.fetchPools()
   }
 
-  // DefiLlama's yields API aggregates pools across every major protocol (Uniswap, Curve, Balancer,
-  // PancakeSwap, Aave, ...), so one request answers "best pools" questions. The endpoint returns
-  // thousands of pools; we keep the top N by TVL (ASK_AI_DEFILLAMA_POOLS_LIMIT, default 250) to
-  // bound the cache — a deliberate cap, not full coverage.
+  // The endpoint returns thousands of pools; we keep the top N by TVL (ASK_AI_DEFILLAMA_POOLS_LIMIT, default 250) to bound the cache — a deliberate cap, not full coverage.
   private async fetchPools(): Promise<AskAIMarketRecord[]> {
     const url = this.options.env.ASK_AI_DEFILLAMA_POOLS_URL ?? "https://yields.llama.fi/pools"
     const limit = Math.min(Math.max(readInt(this.options.env.ASK_AI_DEFILLAMA_POOLS_LIMIT, 250), 1), 1_000)
@@ -113,8 +110,7 @@ export class AaveProvider extends LiveProvider {
 export function createLiveAskAIProviders(env: NodeJS.ProcessEnv, fetcher: AskAIFetch): AskAIMarketProvider[] {
   const options = { env, fetcher }
   return [
-    // Canonical token prices come from convex/prices.ts. This provider stores only cross-protocol
-    // pool data, so Ask AI does not fetch or persist a duplicate price cache.
+    // Canonical token prices come from convex/prices.ts. This provider stores only cross-protocol pool data, so Ask AI does not fetch or persist a duplicate price cache.
     new DefiLlamaProvider(options),
     new AaveProvider(options),
   ]

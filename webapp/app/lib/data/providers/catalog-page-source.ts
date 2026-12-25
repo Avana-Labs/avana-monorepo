@@ -22,10 +22,6 @@ type CreateMarketPageSourceOptions<State, Snapshot, PageData> = {
   walletId?: string
 }
 
-/**
- * A list page's server source: the markets services/convex reports, read into the page shape.
- * With no rows (no deployment configured, or nothing listed yet) the page renders its empty state.
- */
 export function createMarketPageSource<State, Snapshot, PageData>({
   product,
   buildEmptyState,
@@ -41,9 +37,6 @@ export function createMarketPageSource<State, Snapshot, PageData>({
     mode: "live",
   })
 
-  // Only simultaneous public catalog reads share work. The next settled read refreshes data.
-  // Shared per network: `fetchSnapshots` reads the markets of the request that started it, so a Sandbox request and a
-  // Sepolia request arriving together each start their own. Sharing one, the second was served the first one's network.
   const pending = new Map<string, Promise<DataSourceResponse<PageData>>>()
   return {
     adapter,

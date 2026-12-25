@@ -12,13 +12,9 @@ import { SANDBOX_FAILURE_EVENT } from "@/app/lib/sandbox-mode/session-signals"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { useActiveChainKey } from "@/app/lib/web3/active-chain"
 
-/**
- * The site's health as the footer's status link shows it (empty-states spec, section 5), from the
- * signals the action cards use: market data, oracle prices and the wallet's reads.
- */
+/** The site's health as the footer's status link shows it (empty-states spec, section 5), from the signals the action cards use: market data, oracle prices and the wallet's reads. */
 export type SiteHealth = "operational" | "degraded" | "outage"
 
-/** `prices.getPriceStatus`: undefined until it answers, null when the read failed. */
 export type PriceStatusRead = { updatedAt: number | null; staleAfterMs: number; count: number } | null | undefined
 
 const NO_ARGS = {}
@@ -26,12 +22,7 @@ const NO_ARGS = {}
 /** How often the price age and the wallet's chain are checked again while the page is visible. */
 export const SITE_HEALTH_CHECK_MS = 60_000
 
-/**
- * "outage" when market data can't load at all: no answer within the markets timeout (`useMarketsLoadState`), no Convex
- * deployment, no market indexed, or a Sandbox engine that failed to start. "degraded" when it loads but the prices are
- * stale or missing (the rule of `usePriceFreshness`), or the wallet's chain does not answer. "operational" otherwise;
- * null while the market data is still loading.
- */
+/** "outage" when market data can't load at all: no answer within the markets timeout (`useMarketsLoadState`), no Convex deployment, no market indexed, or a Sandbox engine that failed to start. */
 export function siteHealthOf({
   markets,
   priceStatus,
@@ -52,11 +43,7 @@ export function siteHealthOf({
   return pricesStale || walletReadsFailed ? "degraded" : "operational"
 }
 
-/**
- * The site's health, live. Chain modes read the oracle's status through the one shared Convex client (the query the
- * price provider already subscribes to, so a page that reads prices adds nothing) and, for a signed-in wallet, ask its
- * chain for the block number, as its balance reads do. Sandbox runs in this tab: its health is the engine starting.
- */
+/** Chain modes read the oracle's status through the one shared Convex client (the query the price provider already subscribes to, so a page that reads prices adds nothing) and, for a signed-in wallet, ask its chain for the block number, as its balance reads do. */
 export function useSiteHealth(): SiteHealth | null {
   const sandbox = useIsSandbox()
   const sandboxFailed = useSandboxFailed(sandbox)
@@ -71,7 +58,6 @@ export function useSiteHealth(): SiteHealth | null {
   return siteHealthOf({ markets: sandboxFailed ? "failed" : markets, priceStatus, walletReadsFailed, now })
 }
 
-/** Renders nothing: reports the health to the footer, which loads this module only once the page is idle. */
 export function SiteHealthSource({ onChange }: { onChange: (health: SiteHealth | null) => void }) {
   const health = useSiteHealth()
   useEffect(() => {
@@ -92,7 +78,6 @@ function useSandboxFailed(enabled: boolean): boolean {
   return enabled && failed
 }
 
-/** The current time, moved on every `intervalMs` and when the tab shows again; a hidden tab keeps its last time. */
 function useVisibleNow(intervalMs: number): number {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -109,14 +94,10 @@ function useVisibleNow(intervalMs: number): number {
   return now
 }
 
-/** Failed chain checks in a row before the footer says Degraded: one rate-limited read during a faucet burst flipped it (S6). */
+/** Failed chain checks in a row before the footer says Degraded: one rate-limited read during a faucet burst flipped it. */
 export const CHAIN_FAILURES_BEFORE_DEGRADED = 2
 
-/**
- * Whether the active chain failed its last checks (`CHAIN_FAILURES_BEFORE_DEGRADED` in a row), read through the client
- * the wallet's balances and positions use, whenever they are read again (no request of its own: it is the block they are
- * read at), and once more soon after a first failure. A chain without an RPC on this network has nothing to read, so it never fails.
- */
+/** A chain without an RPC on this network has nothing to read, so it never fails. */
 function useChainUnreachable(enabled: boolean): boolean {
   const chainId = chainIds()[useActiveChainKey()]
   const [result, setResult] = useState<{ chainId: number; failures: number } | null>(null)

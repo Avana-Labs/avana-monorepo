@@ -1,7 +1,7 @@
 import { evenGapColWidths, IDENTITY_FLOOR_PX, type EvenGapColumn, type EvenGapRole } from "@/app/lib/ui/even-column-gaps"
 
 /**
- * Canonical desktop table geometry and typography: the app's one table format (DS1), the Loop markets table's rows: a
+ * Canonical desktop table geometry and typography: the app's one table format, the Loop markets table's rows: a
  * 34px header strip with 13px muted labels, 66px rows, 15px text over 13px muted captions, 32px icons.
  * Callers add horizontal padding (px-4 / pl-6 / pr-5) and `text-right` for numeric columns.
  */
@@ -11,7 +11,7 @@ export const TABLE_HEADER_CELL =
   "bg-table-header text-[13px] font-normal normal-case tracking-normal text-muted-foreground"
 
 /**
- * The one header strip every data table uses (DS1): a 34px band, 6px over and under its label, with
+ * The one header strip every data table uses: a 34px band, 6px over and under its label, with
  * rounded ends and 13px regular sentence-case muted labels that never wrap. Header cells add
  * only their horizontal padding (the same as their body cells) and `text-right` on numeric
  * columns. When a column hidden at some breakpoint leaves a middle cell at the strip's edge, that
@@ -73,7 +73,7 @@ export const TABLE_INDEX_HEADER = "hidden pl-4 pr-2 sm:table-cell"
 export const TABLE_INDEX_BODY = `hidden pl-4 pr-2 sm:table-cell ${TABLE_CELL_INDEX}`
 
 /**
- * The `#` column of a detail or Portfolio table, phones included (C49: those tables take the list
+ * The `#` column of a detail or Portfolio table, phones included (those tables take the list
  * tables' phone look, `#` · name · one figure): 28px hugging the table's left edge on a phone, 48px from sm.
  */
 export const PHONE_INDEX_COL = "w-7 sm:w-12"
@@ -81,7 +81,7 @@ export const PHONE_INDEX_HEADER = "pl-1 pr-0 sm:pl-4 sm:pr-2"
 export const PHONE_INDEX_BODY = `pl-1 pr-0 sm:pl-4 sm:pr-2 ${TABLE_CELL_INDEX}`
 
 /**
- * A detail or Portfolio table's phone figure column (C49): phones only, right after the name, ending the row. Its
+ * A detail or Portfolio table's phone figure column: phones only, right after the name, ending the row. Its
  * header is the figure menu (`PhoneFigureColumnHeader`), its cells the figure picked (`PhoneFigureColumnCell`); every
  * other figure column hides on phones (`max-sm:hidden`), so a phone row is `#` · name · one figure.
  */
@@ -96,7 +96,7 @@ export const TABLE_CELL_PADDING = "py-2 px-4"
 export const TABLE_CELL_PADDING_LEADING = "py-2 pl-6 pr-3"
 
 /**
- * The `#` cell and header on a phone (C41: phones number their rows): a narrow column hugging the
+ * The `#` cell and header on a phone (phones number their rows): a narrow column hugging the
  * table's left edge, the asset right after it.
  */
 export const TABLE_PHONE_INDEX_CELL = "max-sm:pl-1 max-sm:pr-0"
@@ -157,7 +157,7 @@ export const TABLE_COLUMN_MIN_PX = {
   rate: 100,
   /**
    * Borrow's "Fee APY", once "Fee APY (24h)" ("Gebühren-APY (24 Std.)", 169px at 13px with its padding, wrapped to two
-   * lines in 11 languages; T10). Desktop tiers now give it the even figure width; the phone tier and tableColumnLayout still use this weight.
+   * lines in 11 languages). Desktop tiers now give it the even figure width; the phone tier and tableColumnLayout still use this weight.
    */
   feeRate: 146,
   ring: 120,
@@ -296,7 +296,7 @@ export function tableColumnLayout(
 export const TABLE_FIGURE_PX = 132
 
 /**
- * One even column system (F17): the # and the row's action columns keep their fixed widths, every figure column takes
+ * One even column system: the # and the row's action columns keep their fixed widths, every figure column takes
  * the same `figurePx`, and the identity (Asset) column takes what is left, never less than its floor (its name truncates
  * on one line). Widths are px with the identity column `auto`, so in a `table-fixed` table the figures stay equal and
  * the identity column alone grows with the row. `minWidth` is the row at which the identity column reaches its floor.
@@ -568,10 +568,11 @@ export const TABLE_DASHBOARD_INDEX_PADDING = "pl-6 pr-1"
 
 /**
  * A list section's sticky title bar (Borrow's Spokes, Earn's asset groups): flush under the site header (56px, 48px
- * from lg), on the page's opaque background with square corners, so no row scrolling under it shows above or beside
+ * from lg) and, from md, under the pinned network strip (--notice-band), on the page's opaque background with square corners, so no row scrolling under it shows above or beside
  * it. Each bar sticks inside its own section, so one is pinned at a time.
  */
-export const SECTION_STICKY_BAR_CLASS = "sticky top-14 z-20 bg-background lg:top-12"
+export const SECTION_STICKY_BAR_CLASS =
+  "sticky top-14 z-20 bg-background md:top-[calc(3.5rem+var(--notice-band,0px))] lg:top-[calc(3rem+var(--notice-band,0px))]"
 
 /**
  * Row action pill: one minimum width so Pledge / Deposit / Borrow line up; Portfolio's 88px on every page.

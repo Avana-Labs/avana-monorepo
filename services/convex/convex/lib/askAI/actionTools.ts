@@ -16,7 +16,6 @@ export const ACTION_PROPOSAL_KINDS = {
   lend: ["deposit", "withdraw"],
   borrow: ["supply", "borrow", "repay", "remove", "claim"],
   loop: ["loop", "deleverage", "close"],
-  // The Umbrella card's four tabs (webapp/app/lib/umbrella/tab-param.ts UMBRELLA_TABS).
   umbrella: ["stake", "cooldown", "unstake", "claim"],
 } as const
 
@@ -58,11 +57,9 @@ const checkinInput = z.object({
   symbol: z.string().min(1).max(16).optional(),
   direction: z.enum(["above", "below"]),
   threshold: z.number().finite(),
-  /** Health only: the one loop or loan the user named, in their words ("USDC/GHO loop", "my WETH loan"). */
   position: z.string().min(1).max(120).optional(),
 })
 
-/** The position a health check-in names: undefined for all of them, else the one it fits, or what to ask. */
 export function watchedPosition(input: { kind: string; position?: string }, positions: readonly WatchablePosition[]) {
   if (input.kind !== "health" || !input.position) return undefined
   const fits = positionsNamed(input.position, positions)
@@ -82,10 +79,6 @@ export function watchedPosition(input: { kind: string; position?: string }, posi
 
 const upper = (symbol?: string) => (symbol ?? "").toUpperCase()
 
-/**
- * A Sandbox check-in: the Sandbox tab keeps it (its engine checks it each time prices refresh and its bell shows the
- * alert), so the tool hands it back and the tab sets it from this answer (webapp ask-ai-sandbox-checkins.ts).
- */
 export function sandboxCheckin(input: z.infer<typeof checkinInput>, position?: WatchablePosition) {
   if (input.kind !== "health" && !input.symbol) return { ok: false as const, message: "Name the token to watch." }
   const symbol = input.symbol?.toLowerCase().slice(0, 16)
@@ -103,7 +96,6 @@ export function sandboxCheckin(input: z.infer<typeof checkinInput>, position?: W
 
 const CHECKIN_SET = "The check-in IS set. Confirm it in one sentence, with what it watches. Never say it could not be set."
 
-/** The same check-in already on: asked for twice, it was added twice and alerted twice. A paused one does not count. */
 export function sameActiveCheckin(description: string, rows: ReadonlyArray<{ description: string; paused: boolean }>) {
   return rows.some((row) => !row.paused && row.description === description)
     ? { ok: true as const, alreadySet: true as const, description, say: "This check-in was already on, so nothing was added. Say in one sentence that it is already set, with what it watches." }
@@ -167,7 +159,6 @@ export function createAskAIActionTools(turnId: Id<"askAITurns">) {
         if (owner.sandbox) {
           const row = owner.checkins.find((c) => c.id === input.id)
           if (!row) return { ok: false, message: "That check-in was not found." }
-          // The tab applies it to its own check-ins (webapp ask-ai-sandbox-checkins.ts).
           return { ok: true, sandbox: true, id: input.id, change: input.change, description: row.description }
         }
         if (!owner.wallet) return { walletRequired: true, message: "Connect a wallet to manage check-ins." }

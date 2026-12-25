@@ -10,11 +10,6 @@ import { internalAction, internalMutation, internalQuery } from "./_generated/se
 
 type UpsertResult = { inserted: number; updated: number; unchanged: number }
 
-// Explicit shape so `ingest`'s handler carries an annotated return type. Its body
-// calls sibling functions through `internal.askAIIngestion.*`, which includes
-// `ingest` itself — without this annotation TypeScript infers the type through
-// that cycle, falls back to `any`, and the `any` cascades across every module
-// that reads the generated `internal`/`api` types.
 type IngestProviderResult =
   | { source: ActiveAskAIMarketSource; status: "deferred"; records: number; retryAt: number }
   | ({ source: ActiveAskAIMarketSource; status: "success"; records: number } & UpsertResult)
@@ -27,9 +22,7 @@ const upsertRecords = makeFunctionReference<"mutation", { records: AskAIMarketRe
 const sourceValidator = v.union(v.literal("coingecko"), v.literal("defillama"), v.literal("aave"))
 const activeSourceValidator = v.union(v.literal("defillama"), v.literal("aave"))
 
-// Keep each upsert transaction bounded so a large provider batch (DefiLlama can
-// return hundreds of pools) does not push one mutation toward Convex's per-txn
-// limits or hold a long OCC window.
+// Keep each upsert transaction bounded so a large provider batch (DefiLlama can return hundreds of pools) does not push one mutation toward Convex's per-txn limits or hold a long OCC window.
 const UPSERT_CHUNK_SIZE = 100
 
 export const ingest = internalAction({
@@ -99,9 +92,7 @@ export const providerCooldown = internalQuery({
   },
 })
 
-// Production still contains legacy provider snapshots. Keep cleanup deployable
-// while the schema accepts those rows; only narrow the schema after an operator
-// has run this action and independently verified that every legacy count is zero.
+// Keep cleanup deployable while the schema accepts those rows; only narrow the schema after an operator has run this action and independently verified that every legacy count is zero.
 const LEGACY_MARKET_SOURCES = ["uniswap", "curve", "balancer"] as const
 
 export const deleteLegacyMarketSnapshotBatch = internalMutation({
@@ -136,7 +127,6 @@ export const purgeLegacyMarketSnapshots = internalAction({
   },
 })
 
-/** Operator-triggered, bounded cleanup for the legacy append-only provider run log. */
 export const deleteProviderRunBatch = internalMutation({
   args: { limit: v.optional(v.number()) },
   handler: async (ctx, { limit }) => {
@@ -147,7 +137,6 @@ export const deleteProviderRunBatch = internalMutation({
   },
 })
 
-// Per-source ingestion health from one bounded state row per active provider.
 export const providerHealth = internalQuery({
   args: {},
   handler: async (ctx) => {
@@ -226,7 +215,6 @@ function stableStringify(value: unknown): string {
     .join(",")}}`
 }
 
-/** Deterministic non-cryptographic fingerprint used only to avoid no-op database patches. */
 function contentHash(record: AskAIMarketRecord): string {
   const input = stableStringify({
     source: record.source,

@@ -3,11 +3,7 @@
 import { useEffect, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react"
 import { Skeleton } from "@/components/ui/skeleton"
 
-/**
- * A part of an answer whose code is not in the Ask AI page's first load. Unlike next/dynamic it draws at once when its
- * code is already here, so a part fetched ahead (`preload`) never shows its placeholder. Code that cannot be fetched
- * throws to the page's error view, whose Retry reloads it.
- */
+/** A part of an answer whose code is not in the Ask AI page's first load. Unlike next/dynamic it draws at once when its code is already here, so a part fetched ahead (`preload`) never shows its placeholder. */
 function lazyPart<Props extends object>(load: () => Promise<ComponentType<Props>>, placeholder: ReactNode = null) {
   let part: ComponentType<Props> | null = null
   let running: Promise<void> | null = null
@@ -19,7 +15,6 @@ function lazyPart<Props extends object>(load: () => Promise<ComponentType<Props>
         for (const listener of listeners) listener()
       },
       (error: unknown) => {
-        // The next part that needs it asks again.
         running = null
         throw error
       },
@@ -54,13 +49,12 @@ function lazyPart<Props extends object>(load: () => Promise<ComponentType<Props>
 const FORM_PLACEHOLDER = <Skeleton className="h-[300px] w-full rounded-radius-xl" />
 
 const action = lazyPart(() => import("@/app/components/action-page/action-page-client").then((mod) => mod.ActionPageClient), FORM_PLACEHOLDER)
-const swap = lazyPart(() => import("@/app/swap/swap-page-client").then((mod) => mod.SwapPageClient), FORM_PLACEHOLDER)
+const swap = lazyPart(() => import("@/app/actions/swap/swap-page-client").then((mod) => mod.SwapPageClient), FORM_PLACEHOLDER)
 const umbrella = lazyPart(() => import("@/app/umbrella/umbrella-stake-card").then((mod) => mod.UmbrellaStakeCard), FORM_PLACEHOLDER)
 const runCards = lazyPart(() => import("./ask-ai-run-cards").then((mod) => mod.AskAiRunCards))
 const markdown = lazyPart(() =>
   import("./ask-ai-markdown").then(
     (mod) => mod.AskAIMarkdown as ComponentType<{ text: string; fade?: boolean }>,
-    // An answer is read as plain text rather than not at all.
     () => PlainAnswer,
   ),
 )
@@ -74,16 +68,13 @@ export const LazySwapPageClient = swap.Part
 export const LazyUmbrellaStakeCard = umbrella.Part
 export const LazyAskAiRunCards = runCards.Part
 export const LazyAskAIMarkdown = markdown.Part
-/** Whether an answer's text can be drawn: a chat being opened keeps its skeleton until then. */
 export const useAskAIMarkdownReady = markdown.useReady
 export const preloadAskAIMarkdown = markdown.preload
 
-/** The three action forms: fetched with a card, before its button opens one. */
 export const preloadAskAIActionForms = async () => {
   await Promise.all([action.preload(), swap.preload(), umbrella.preload()])
 }
 
-/** Everything an answer may draw, fetched while the question is being answered. */
 export const preloadAskAIAnswerParts = async () => {
   await Promise.all([preloadAskAIMarkdown(), preloadAskAIActionForms(), runCards.preload()])
 }

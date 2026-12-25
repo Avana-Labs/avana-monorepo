@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils"
 
 /**
  * The detail pages' frame (Lend, Borrow pool, Borrow asset and Loop): the page's wrappers, the breadcrumb, the two
- * column grid with the identity row over the main column only (UX18, as tokens.xyz: its links end at the column's
+ * column grid with the identity row over the main column only (as tokens.xyz: its links end at the column's
  * edge and the sidebar stands on its own, still starting below the row), the main column, the sidebar column and the phones' action bar. The
  * pages and their loading shell (app/components/loading-states.tsx) both draw this one frame, so every box of the shell
  * is the page's own and the page replaces the shell without moving.
@@ -24,7 +24,7 @@ export type DetailProduct = "lend" | "pool" | "asset" | "loop"
 // On a touch screen the crumb's tap box is 32px tall (it is drawn 21px).
 const CRUMB_LINK_CLASS = "tap-area-y relative inline-flex items-center transition-colors [--tap-min:32px] hover:text-foreground"
 
-/** A phone's back chevron before the list page's name (C25): the breadcrumb is a back link there. */
+/** A phone's back chevron before the list page's name: the breadcrumb is a back link there. */
 const BACK_CHEVRON_CLASS = "-ml-1 size-[18px] sm:hidden"
 
 export function DetailPageFrame({
@@ -53,7 +53,7 @@ export function DetailPageFrame({
   name: ReactNode
   identity: ReactNode
   /**
-   * The page's three round links on the back row's right end, below lg (C40: phones and tablets have
+   * The page's three round links on the back row's right end, below lg (phones and tablets have
    * room there); from lg they sit in the identity row instead.
    */
   crumbLinks?: ReactNode
@@ -72,7 +72,9 @@ export function DetailPageFrame({
   const { t } = useTranslation()
   return (
     <div className={rootClassName} ref={rootRef}>
-      <main className="pb-24 pt-6 md:pb-12 md:pt-10" data-testid={mainTestId}>
+      {/* Clipped sideways, never scrolled (clip keeps the sticky aside working): an info icon at the content's edge
+          has a 44 px touch area that reached past a phone's screen and let the page slide 2 px. */}
+      <main className="overflow-x-clip pb-24 pt-6 md:pb-12 md:pt-10" data-testid={mainTestId}>
         <div className="container mx-auto px-4">
           <DetailPageWidth>
             {/* The breadcrumb; a long name truncates. Phones show only a back link, "‹ Loop": the page's name is the
@@ -123,8 +125,9 @@ export function DetailPageFrame({
                   stickySidebar && "lg:sticky lg:top-[112px]",
                   // Never taller than the screen under it and above the 48px footer bar: a Remove review at 1024×768 ran
                   // 75px past the window with its button out of reach. The review folds to fit this box first
-                  // (use-fits-screen measures a scroll box's bottom); anything left scrolls inside it.
-                  stickySidebar && "lg:max-h-[calc(100dvh-176px)] lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:thin]",
+                  // (use-fits-screen measures a scroll box's bottom); anything left scrolls inside it. No overscroll-contain:
+                  // it kept the wheel from reaching the page while the pointer was over the card.
+                  stickySidebar && "lg:max-h-[calc(100dvh-176px)] lg:overflow-y-auto lg:[scrollbar-width:thin]",
                 )}
                 data-frame="sidebar"
                 data-testid={sidebarTestId}
@@ -146,7 +149,7 @@ type MobileAction = {
 }
 
 /**
- * Each page's phone action bar (C23): its main action, then its other actions, which PhoneActionPair
+ * Each page's phone action bar: its main action, then its other actions, which PhoneActionPair
  * shows as one button when there is one and behind Manage when there are more. The desktop sidebar keeps them all.
  */
 export const DETAIL_MOBILE_BARS = {

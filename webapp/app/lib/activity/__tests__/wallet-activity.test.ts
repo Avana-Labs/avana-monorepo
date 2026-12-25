@@ -53,7 +53,7 @@ describe("mapWalletActivityRows", () => {
     expect(rows[0]!.secondaryLabel).toContain("GHO")
   })
 
-  it("shows a loop's own transaction once: the LP it removed on the way is not a second row (S7-77)", () => {
+  it("shows a loop's own transaction once: the LP it removed on the way is not a second row", () => {
     const page = { scope: "pool" as const, slug: "usdc-usde" }
     const at = "2026-12-21T14:35:00Z"
     const tx = `0x${"7".repeat(64)}`

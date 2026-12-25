@@ -32,7 +32,7 @@ module.exports = {
         data: ["var(--font-body)", "sans-serif"],
         brand: ["var(--font-body)", "sans-serif"],
       },
-      // F1: the Diatype variable font's weight axis. Body text is 360 (normal); medium and semibold
+      // The Diatype variable font's weight axis. Body text is 360 (normal); medium and semibold
       // step above it so headings, active tabs and button labels read as a hierarchy. Nothing draws
       // lighter than body text, and nothing heavier than bold.
       fontWeight: {
@@ -101,7 +101,7 @@ module.exports = {
         "surface-hover": "hsl(var(--surface-hover))",
         "surface-raised": "hsl(var(--surface-raised))",
         "surface-inset": "hsl(var(--surface-inset))",
-        // B2: the secondary button's fill and hover fill (its border is the hairline `border-border`).
+        // The secondary button's fill and hover fill (its border is the hairline `border-border`).
         "control-secondary": {
           DEFAULT: "hsl(var(--control-secondary))",
           hover: "hsl(var(--control-secondary-hover))",
@@ -135,7 +135,7 @@ module.exports = {
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
         xs: "var(--radius-xs)",
-        // B1: `rounded-radius-control` for buttons and the header search field, `rounded-radius-card` for cards.
+        // `rounded-radius-control` for buttons and the header search field, `rounded-radius-card` for cards.
         "radius-control": "var(--radius-control)",
         "radius-card": "var(--radius-card)",
         "radius-control-secondary": "var(--radius-control-secondary)",

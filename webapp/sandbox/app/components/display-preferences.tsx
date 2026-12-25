@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react"
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
-import { LANGUAGE_HTML_LANG, isRtlLanguage } from "@sandbox/app/lib/i18n/language-html-lang"
+import { LANGUAGE_HTML_LANG, isRtlLanguage } from "@/app/lib/i18n/language-html-lang"
 import { setActiveCurrency, setActiveLocale } from "@sandbox/app/lib/currency/active-rate"
 import { applyCachedLiveRates, fetchLiveRates } from "@sandbox/app/lib/currency/exchange-rates"
 import { FX_RATES_UPDATED_EVENT } from "@sandbox/app/lib/currency/rates"
@@ -266,12 +266,6 @@ export function useDisplayPreferences() {
   }
 
   return { ...amount, ...locale }
-}
-
-export function useOptionalDisplayPreferences() {
-  const amount = useContext(AmountDisplayPreferencesContext)
-  const locale = useContext(LocaleDisplayPreferencesContext)
-  return amount && locale ? { ...amount, ...locale } : null
 }
 
 export function useAmountDisplayPreferences() {

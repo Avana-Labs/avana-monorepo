@@ -1,6 +1,3 @@
-// Generates sized WebP variants of the local token/stock icons and of the quest drawings. The app draws icons at 128
-// (localIconSrc); 64 and 96 stay for pages still open from an older build. Re-run after adding an icon:  node scripts/generate-icon-variants.mjs
-// Output: public/<dir>/w<size>/<name>.webp for each size in ICON_VARIANT_WIDTHS.
 import fs from "node:fs"
 import path from "node:path"
 import sharp from "sharp"

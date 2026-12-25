@@ -1,6 +1,5 @@
 "use client"
 
-import { useEffect, useState } from "react"
 import {
   ArrowRight,
   Droplets,
@@ -18,13 +17,9 @@ import {
   Wallet,
 } from "@/app/components/icons"
 import { CarouselArrowButtons, useOverflowCarousel } from "@/app/components/carousel-arrow-buttons"
-import { type RewardsPromoTabId, type RewardsQuestIconId, type RewardsQuest } from "@/app/lib/data/rewards/catalog"
-import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
-import { UnderlineTabStrip } from "@/app/components/tab-primitives"
+import { type RewardsQuestIconId, type RewardsQuest } from "@/app/lib/data/rewards/catalog"
 import { SECONDARY_BUTTON_LOOK_CLASS } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { LendAccountSection } from "./lend-account-section"
-import { BorrowAccountSection } from "./borrow-account-section"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { formatPointsValue } from "@/app/lib/format"
 import { getLocalAssetIcon, localIconSrc } from "@/app/lib/local-asset-icons"
@@ -37,13 +32,8 @@ import {
 } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 
-/**
- * The quest cards' type. "default" is their own look. "compact" is the Rewards page's, on the shared type scale: a
- * 16px medium section title, 13px titles over 12px descriptions, the prize a 13px row figure (so the page's points
- * balance stays its one large figure) and an h-8 13px button.
- */
+/** "compact" is the Rewards page's, on the shared type scale: a 16px medium section title, 13px titles over 12px descriptions, the prize a 13px row figure (so the page's points balance stays its one large figure) and an h-8 13px button. */
 export type QuestCardsVariant = "default" | "compact"
-/** The most cards the carousel shows at once (its `xl` width). */
 const CARDS_IN_VIEW = 3
 
 const QUEST_ICON_MAP: Record<RewardsQuestIconId, typeof Wallet> = {
@@ -88,11 +78,8 @@ function AvanaQuestCard({
 }: {
   quest: RewardsQuest & { status?: string; progressLabel?: string }
   onTaskAction: (taskId: string) => Promise<unknown>
-  /** One of the cards the carousel opens on: its picture is not left for later. */
   inView: boolean
-  /** The page's first card: its picture is the largest first paint, so it is asked for ahead of everything else. */
   lead?: boolean
-  /** The wallet's record is still on its way: the card is whole but its button, which would say a wrong state. */
   loading?: boolean
   variant?: QuestCardsVariant
 }) {
@@ -177,9 +164,8 @@ function AvanaQuestCard({
           aria-label={loading ? t("Loading…") : undefined}
           className={cn(
             "mt-3 inline-flex h-9 w-full items-center justify-center gap-1.5 px-3 text-[13px] font-normal transition-colors [&_svg]:size-4",
-            // The row buttons' h-8 and 13px, across the card.
             compact && cn(ROW_BUTTON_CLASS, "w-full"),
-            // B2: an open quest's button is the shared gray secondary look, never a cyan tint; only Claim is brand.
+            // An open quest's button is the shared gray secondary look, never a cyan tint; only Claim is brand.
             loading
               ? "animate-pulse rounded-radius-sm bg-muted/60 text-transparent"
               : isClaimable
@@ -187,7 +173,6 @@ function AvanaQuestCard({
                 : isDisabled
                   ? "rounded-radius-sm bg-muted/60 text-muted-foreground"
                   : SECONDARY_BUTTON_LOOK_CLASS,
-            // Phones read the card's state as a line, not a button (the card is the button there).
             "hidden sm:inline-flex",
           )}
         >
@@ -225,77 +210,6 @@ function AvanaQuestCard({
   )
 }
 
-function RewardsPromoPanel({
-  promoTabs,
-  questsByTab,
-  onTaskAction,
-}: {
-  promoTabs: ReadonlyArray<{ id: RewardsPromoTabId; label: string }>
-  questsByTab: Record<RewardsPromoTabId, RewardsQuest[]>
-  onTaskAction: (taskId: string) => Promise<unknown>
-}) {
-  const { t } = useTranslation()
-  const [activePromoTab, setActivePromoTab] = useState<RewardsPromoTabId>(promoTabs[0]?.id ?? "getting-started")
-
-  useEffect(() => {
-    const activateFromHash = () => {
-      const hash = window.location.hash.slice(1)
-      if (hash === "dashboard-borrow-account") setActivePromoTab("borrow")
-      if (hash === "dashboard-lend-account") setActivePromoTab("lend")
-    }
-
-    activateFromHash()
-    window.addEventListener("hashchange", activateFromHash)
-    return () => window.removeEventListener("hashchange", activateFromHash)
-  }, [])
-
-  return (
-    <section className="space-y-6">
-      <UnderlineTabStrip
-        items={promoTabs.map((tab) => ({ id: tab.id, label: t(tab.label) }))}
-        value={activePromoTab}
-        onChange={setActivePromoTab}
-        ariaLabel={t("Rewards quest categories")}
-        listClassName="w-max min-w-full gap-6 px-2 sm:gap-9 sm:px-0"
-      />
-
-      <RewardsPromoContent activePromoTab={activePromoTab} questsByTab={questsByTab} onTaskAction={onTaskAction} />
-    </section>
-  )
-}
-
-export function RewardsPromoContent({
-  activePromoTab,
-  questsByTab,
-  onTaskAction,
-  returnHref = "/portfolio",
-  showRewards = true,
-}: {
-  activePromoTab: RewardsPromoTabId
-  questsByTab: Record<RewardsPromoTabId, RewardsQuest[]>
-  onTaskAction: (taskId: string) => Promise<unknown>
-  returnHref?: string
-  showRewards?: boolean
-}) {
-  const { t } = useTranslation()
-  const activeQuests = questsByTab[activePromoTab] ?? []
-  const rewardsSectionTitle =
-    activePromoTab === "lend" ? t("Lend Rewards") : activePromoTab === "borrow" ? t("Borrow Rewards") : null
-
-  return (
-    <div className={detailSectionStackClass}>
-      {activePromoTab === "lend" ? <LendAccountSection returnHref={returnHref} /> : null}
-      {activePromoTab === "borrow" ? <BorrowAccountSection returnHref={returnHref} /> : null}
-
-      {showRewards && activeQuests.length > 0 ? (
-        <RewardsQuestSection title={rewardsSectionTitle} quests={activeQuests} onTaskAction={onTaskAction} />
-      ) : showRewards ? (
-        <p className="text-[13px] text-muted-foreground">{t("No quests here yet — check back soon.")}</p>
-      ) : null}
-    </div>
-  )
-}
-
 export function RewardsQuestSection({
   title,
   quests,
@@ -304,9 +218,7 @@ export function RewardsQuestSection({
   loading = false,
   variant = "default",
 }: {
-  /** The page's first section: its first picture loads ahead of the rest. */
   lead?: boolean
-  /** The wallet's record is still on its way: the cards stand in place, each with its button still a placeholder. */
   loading?: boolean
   title?: string | null
   quests: Array<RewardsQuest & { status?: string; progressLabel?: string }>
@@ -377,23 +289,6 @@ export function RewardsQuestSection({
           </ul>
         </div>
       </div>
-    </div>
-  )
-}
-
-/** Rewards quests surface: Avana-specific onboarding and challenge task tabs. */
-export function QuestsTab({
-  promoTabs,
-  questsByTab,
-  onTaskAction,
-}: {
-  promoTabs: ReadonlyArray<{ id: RewardsPromoTabId; label: string }>
-  questsByTab: Record<RewardsPromoTabId, RewardsQuest[]>
-  onTaskAction: (taskId: string) => Promise<unknown>
-}) {
-  return (
-    <div className="space-y-6">
-      <RewardsPromoPanel promoTabs={promoTabs} questsByTab={questsByTab} onTaskAction={onTaskAction} />
     </div>
   )
 }

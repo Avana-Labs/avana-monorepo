@@ -1,4 +1,4 @@
-import type { ChartValueFormat } from "./types"
+import type { ChartValueFormat } from "@/app/components/charts/types"
 import { getActiveCurrency, toActive } from "@sandbox/app/lib/currency/active-rate"
 
 /** Sign prefix that belongs BEFORE the currency symbol ("-$1.50K", not "$-1.50K"). */

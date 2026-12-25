@@ -18,7 +18,6 @@ type ActionSelectItem = {
   sublabel?: string
   trailingLabel: string
   trailingSublabel?: string
-  /** The trailing figures are the market's own (a rate, its liquidity), not the wallet's: a guest sees them too. */
   marketFigures?: boolean
   pairSymbols?: [string, string]
 }
@@ -44,43 +43,31 @@ export function ActionSelectStage({
   loading = false,
 }: {
   items: ActionSelectItem[]
-  /** The wallet's list is still being read: an empty list then shows nothing, not "No deposits found" for a moment (B1t). */
   loading?: boolean
   onSelect: (id: string) => void
   sectionLabel?: string
   searchPlaceholder?: string
   emptyTitle?: string
   emptyDescription?: string
-  /** The next step out of an empty list (e.g. get an LP to pledge), shown when nothing is searched. */
   emptyAction?: ActionEmptyLink
 }) {
   const { t } = useTranslation()
-  // A guest's empty list (no wallet, so no assets) was a dead end; offer the same CTA as the
-  // configure stage and detail pages.
   const access = useTransactAccess()
   const accessCta = useTransactAccessCta()
   const accessLabel = accessCta.label
   const [query, setQuery] = useState("")
   const searching = query.trim() !== ""
   const filtered = useMemo(() => {
-    // Best match first, as in the Swap picker: ETH before Tether USD for "eth". A sublabel match (a Spoke name) comes last.
     const needle = query.trim().toLowerCase()
     if (!needle) return items
     const ranked = searchTokens(items, needle, (item) => item)
     const bySublabel = items.filter((item) => !ranked.includes(item) && item.sublabel?.toLowerCase().includes(needle))
     return [...ranked, ...bySublabel]
   }, [items, query])
-  // A search that matches nothing is not an empty wallet: its copy ("No assets in your wallet") misled when an amount
-  // was typed into the search box.
   const noMatches = filtered.length === 0 && items.length > 0
-  // One main button under the list (empty-states spec, states 1, 3 and 7): a guest or a wallet still onboarding gets
-  // "Enter the testnet"; a ready wallet with nothing to pick gets the next step. No notice above the list, no link
-  // under an empty one.
   const guest = access === "guest"
   const nextStep = accessLabel ? null : filtered.length === 0 && !searching ? emptyAction : null
 
-  // A guest with an empty list (Repay, Withdraw, Remove: the list is the wallet's own positions) sees one clear state,
-  // not "No debt yet · Borrow first" over a setup button (B1z9): a line and Get Started, no search.
   if (guest && items.length === 0 && !loading) {
     return (
       <div data-testid="action-select-stage">
@@ -108,7 +95,6 @@ export function ActionSelectStage({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
-            // Enter picks the top match, as in the Swap picker.
             if (event.key !== "Enter" || !searching || !filtered[0]) return
             event.preventDefault()
             onSelect(filtered[0].id)
@@ -124,12 +110,10 @@ export function ActionSelectStage({
             <div className="text-[14px] font-medium">{t(STATUS_LINES.noResults)}</div>
           </div>
         ) : filtered.length === 0 && loading ? (
-          // The empty line's own box, blank, so nothing moves when the list lands.
           <div className="px-4 py-8" aria-busy="true" data-testid="action-select-loading">
             <div className="h-[41px]" />
           </div>
         ) : filtered.length === 0 && nextStep ? null : filtered.length === 0 ? (
-          // With a next step, the button says it: no "No LP pledged · Pledge first" over it (reasons on the button).
           <div className="px-4 py-8 text-center">
             <div className="text-[14px] font-medium">{t(emptyTitle)}</div>
             <div className="mt-1 text-[13px] text-muted-foreground">{t(emptyDescription)}</div>

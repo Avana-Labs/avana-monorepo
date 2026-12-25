@@ -22,57 +22,33 @@ import { useAccountPanelSlotRef } from "./account-panel-slots"
 import { QUICK_ACTIONS } from "./header-actions"
 import { HeaderPanel, HeaderPanelClose, type HeaderPanelVariant } from "./header-panel"
 
-/** The panel's short address: its first and last four characters ("0x00…0a11"), a little shorter than the header's, checksummed. */
 export function panelAddress(address: string): string {
   return shortAddress(address, 4)
 }
 
-/** View activity: the full Activity page. */
 export const ACCOUNT_ACTIVITY_HREF = "/activity"
-/** Ethereum and Base mainnet: every other chain the app is built for is a test network. */
 const MAINNET_CHAIN_IDS: ReadonlySet<number> = new Set([1, 8453])
 
-/** A plain icon button of the panel's top row; on a phone every one has a 40px hit area. */
 const ICON_BUTTON_CLASS =
   "inline-flex shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40"
 
-/**
- * A Quick action (H18), drawn like a system quick-settings tile: a gray tile one clear step off the panel (--tile, in
- * both themes), no border, the 6px control corner, its Avana cyan icon at the top left and its label at the bottom left
- * in the text colour. The first action (Deposit) is the accent tile, solid cyan with white icon and label, as a system
- * panel marks its active tile; every other tile takes that same cyan on hover (UX16). Three fit across the 340px panel and a 390px phone with 4px between them: 12px labels
- * and 8px side padding leave each label about 84px, and the longest English one ("Pledge LP") takes 54px; a longer
- * translation wraps and the tile grows.
- */
 export const QUICK_ACTION_TILE_CLASS =
   "flex min-h-[60px] w-full min-w-0 flex-col items-start justify-between gap-2 break-words rounded-radius-control bg-[hsl(var(--tile))] p-2 text-left text-[12px] leading-4 text-foreground outline-none transition-colors hover:bg-brand hover:text-white focus-visible:ring-2 focus-visible:ring-brand/40 [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-brand [&:hover_svg]:text-white"
 
-/** The accent tile (the first action): solid Avana cyan, white icon and label in both themes. */
 export const QUICK_ACTION_ACCENT_TILE_CLASS = cn(
   QUICK_ACTION_TILE_CLASS,
   "bg-brand text-white hover:bg-brand/90 [&_svg]:text-white",
 )
 
-/**
- * The banner at the panel's top: a test network, or nothing. The Sandbox has none: the SANDBOX chip
- * beside the address already says it.
- */
 function useModeBanner(sandbox: boolean): string | null {
   const { t } = useTranslation()
   const mode = useDisplayedNetworkMode()
   if (sandbox || mode === "sandbox") return null
-  // Every chain mode (Anvil, Ethereum Sepolia) is a test network; with modes off the build's chain says so.
   if (mode || !MAINNET_CHAIN_IDS.has(chainIds()[activeChainKey()])) return t("You're on testnet")
   return null
 }
 
-/**
- * The account panel (H18), opened by the wallet's header control: the mode banner (Sandbox or testnet), the avatar,
- * short address (with copy) and Log out; the portfolio value with its 24h change; the nine Quick actions as soft tiles,
- * three across; a line, the last eight rows of Activity, then View activity. The value and the rows read
- * the page's providers, so the page tree draws them into the panel's slots (`account-panel-slots.ts`). The header's
- * panel on desktop, scrolling inside its max height; a full-screen sheet on phones; a page change or a pick closes it.
- */
+/** The header's panel on desktop, scrolling inside its max height; a full-screen sheet on phones; a page change or a pick closes it. */
 export function AccountPanelMenu({
   size,
   address,
@@ -86,14 +62,11 @@ export function AccountPanelMenu({
 }: {
   size: WalletControlSize
   address: string
-  /** The trigger's label in place of the short address ("Sandbox", an ENS name). */
   label?: string
-  /** The trigger's tooltip, the full address by default. */
   title?: string
   chip?: boolean
   sandbox?: boolean
   initialOpen?: boolean
-  /** A chain wallet's disconnect, behind Log out. The Sandbox and the dev wallet have none: nothing to disconnect. */
   onDisconnect?: () => void
   testId?: string
 }) {
@@ -153,8 +126,6 @@ function AccountPanelBody({
   const activitySlot = useAccountPanelSlotRef("activity")
   const activityTitleId = useId()
   const banner = useModeBanner(sandbox)
-  // The Sandbox's simulated wallet has nothing to disconnect, and only the header's network pill changes networks: its
-  // Log out switched the tab to Sepolia, so the Sandbox has none, as the dev wallet has none.
   const logOut = sandbox ? undefined : onDisconnect
   const sheet = variant === "sheet"
   const iconButton = cn(ICON_BUTTON_CLASS, sheet ? "size-10" : "size-9")
@@ -171,7 +142,7 @@ function AccountPanelBody({
         </div>
       ) : null}
 
-      {/* UX30, wireframe B's top: the wallet's mark and address on one line, the network and Log out at
+      {/* The top: the wallet's mark and address on one line, the network and Log out at
           its end, then the net value. */}
       <div className={cn("flex items-center justify-between gap-2 pe-2 ps-4", sheet ? "pt-2" : "pt-3")}>
         <div className="flex min-w-0 items-center gap-2.5">
@@ -192,7 +163,7 @@ function AccountPanelBody({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          {/* UX15: the network the panel's account is on (Sandbox, Local, Sepolia), beside Log out. */}
+          {/* The network the panel's account is on (Sandbox, Local, Sepolia), beside Log out. */}
           <span data-testid="account-network-badge" className="inline-flex empty:hidden">
             <NetworkBadge size="compact" />
           </span>
@@ -204,7 +175,6 @@ function AccountPanelBody({
               className={iconButton}
               onClick={() => {
                 onClose()
-                // A request still on the wallet's screen is left there: the network notice says so (check 114).
                 if (!sandbox) leaveOpenWalletRequest({ forget: true })
                 logOut()
               }}
@@ -253,7 +223,6 @@ function AccountPanelBody({
   )
 }
 
-/** Copies the full address; a check and a screen-reader "Copied" confirm it for a moment. */
 function CopyAddressButton({ address, sheet }: { address: string; sheet: boolean }) {
   const { t } = useTranslation()
   const [copied, setCopied] = useState(false)

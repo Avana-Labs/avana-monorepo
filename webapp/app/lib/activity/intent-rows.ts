@@ -13,7 +13,6 @@ import { withoutIndexedSessionRows, type ActionRef } from "./indexed-session-row
  * gets its own row until it is indexed.
  */
 
-/** An intent as `intents.listForWallet` returns it (the fields this list reads). */
 export type WalletIntent = {
   chainId: number
   txHash: string
@@ -30,24 +29,18 @@ export type IntentActivityRow = {
   id: string
   chainId: number
   txHash: string
-  /** The kind the Activity rows give the same action (`supply` for a Lend deposit), or the intent's own. */
   kind: string
-  /** The product the Activity rows give the same action, so its tab lists it; an approval takes its action's. */
   product?: PortfolioActivityRow["product"]
-  /** English label, translated where it is shown. */
   label: string
   status: InFlightStatus
-  /** ISO time the transaction was sent. */
   at: string
   href?: string
-  /** The token the action moved, from this browser's receipt (intent-token-hints); absent when unknown. */
   token?: IntentToken
 }
 
 /** The token an in-flight row names ("Deposit GHO") and its amount as the receipt showed it. */
 export type IntentToken = { symbol: string; pairSymbol?: string; amountLabel?: string }
 
-/** Intent kinds (the app's fee actions) named as the Activity rows name the same action. */
 const ACTIVITY_KIND: Readonly<Record<string, string>> = {
   deposit: "supply",
   withdrawCollateral: "withdraw",
@@ -57,7 +50,6 @@ const ACTIVITY_KIND: Readonly<Record<string, string>> = {
   claimRewards: "claim",
 }
 
-/** The product of each intent kind (`INTENT_KINDS` in services/convex): the tab its row belongs to. */
 const PRODUCT: Readonly<Record<string, PortfolioActivityRow["product"]>> = {
   supply: "lend",
   deposit: "lend",
@@ -74,17 +66,12 @@ const PRODUCT: Readonly<Record<string, PortfolioActivityRow["product"]>> = {
   deleverage: "pool",
   close: "pool",
   swap: "swap",
-  // Umbrella's rows are Earn-product rows named by their kind, as the Sandbox engine's are.
   stake: "lend",
   unstake: "lend",
   cooldown: "lend",
   claimRewards: "lend",
 }
 
-/**
- * Umbrella actions and swaps are not in the indexer's export, so their intent is their only Activity row after a
- * reload: it stays once the transaction confirms.
- */
 const KEPT_INTENTS: ReadonlySet<string> = new Set(["stake", "unstake", "cooldown", "claimRewards", "swap"])
 
 const LABEL: Readonly<Record<string, string>> = {
@@ -143,11 +130,7 @@ export function intentAsActivityRow(row: IntentActivityRow): PortfolioActivityRo
 
 const lower = (hash: string) => hash.toLowerCase()
 
-/**
- * The in-flight intents against the Activity rows (session and indexed): the hashes whose rows show Pending, and a row
- * for each in-flight transaction no Activity row shows. An intent is shown by a row with its hash and action (the
- * indexed-session-rows rule), or by any row with its hash: one transaction is never two rows.
- */
+/** The in-flight intents against the Activity rows (session and indexed): the hashes whose rows show Pending, and a row for each in-flight transaction no Activity row shows. */
 export function mergeInFlightIntents(
   intents: readonly WalletIntent[] | null | undefined,
   rows: readonly ActionRef[],
@@ -186,11 +169,7 @@ const APPROVAL_FOLLOW_MS = 10 * 60_000
 /** Indexed rows carry block times: allow the chain's clock to run a little behind the wall clock. */
 const CLOCK_SKEW_MS = 60_000
 
-/**
- * The in-flight rows with their tokens: a row's own, from the receipt this browser showed for its hash; an approval
- * (which has no receipt of its own) takes the token of the action it was sent for, the first row with a token sent
- * after it within ten minutes, with that action's product. `others` are the Activity rows' times, tokens and products.
- */
+/** The in-flight rows with their tokens: a row's own, from the receipt this browser showed for its hash; an approval (which has no receipt of its own) takes the token of the action it was sent for, the first row with a token sent after it within ten minutes, with that action's product. */
 export function withIntentTokens(
   rows: readonly IntentActivityRow[],
   hints: Readonly<Record<string, IntentToken>>,

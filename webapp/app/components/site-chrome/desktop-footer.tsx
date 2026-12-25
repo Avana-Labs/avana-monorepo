@@ -13,8 +13,6 @@ import { scheduleIdle } from "@/app/lib/web3/schedule-idle"
 import { cn } from "@/lib/utils"
 import { SITE_LINKS } from "./site-links"
 
-// The health signal reads the shared Convex client and the wallet's chain, so it loads apart from the footer, which is in
-// every page's first load.
 const SiteHealthSource = dynamic(() => import("@/app/lib/site-health").then((mod) => mod.SiteHealthSource), {
   ssr: false,
 })
@@ -32,9 +30,6 @@ function Divider() {
   return <span aria-hidden className="h-3.5 w-px shrink-0 bg-border" />
 }
 
-/**
- * Whether the footer reads the site's health: only where it shows (desktop), once the page is idle.
- */
 function useReadsHealth() {
   const desktop = useMediaQuery("(min-width: 1024px)", false, true)
   const [idle, setIdle] = useState(false)
@@ -45,13 +40,7 @@ function useReadsHealth() {
 const COMPACT_FOOTER_LINK_CLASS =
   "tap-area relative inline-flex items-center gap-1 whitespace-nowrap text-muted-foreground outline-none [--tap-min:28px] transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40"
 
-/**
- * Below lg, where the fixed footer is hidden: the same links in one compact strip at the page's end, in the flow, so
- * Status, Help, Docs, Terms and Privacy stay reachable on phones and tablets. It reads no health (the fixed footer's
- * job), so the status link says Status. Where the page on screen pins its phone action bar (MobileDetailActionBar marks
- * the body with data-mobile-bar), the strip keeps that bar's height below its links, so the bar never covers them; a
- * hidden page's bar leaves no empty band.
- */
+/** Below lg, where the fixed footer is hidden: the same links in one compact strip at the page's end, in the flow, so Status, Help, Docs, Terms and Privacy stay reachable on phones and tablets. */
 export function CompactFooter() {
   const { t } = useTranslation()
   return (
@@ -84,7 +73,6 @@ export function CompactFooter() {
   )
 }
 
-/** The desktop footer: fixed, 32px, a top border; status, help and the operator line left, social and legal right. */
 export function DesktopFooter() {
   const { t } = useTranslation()
   const readsHealth = useReadsHealth()
@@ -92,9 +80,7 @@ export function DesktopFooter() {
   const generation = useNetworkModeGeneration()
   const [health, setHealth] = useState<SiteHealth | null>(null)
   const pageHealth = useStatusPageHealth(readsHealth)
-  // The site's health (empty-states spec, section 5): "Operational" only when markets, wallet reads and prices load,
-  // and only while status.avana.cc says so too: the footer shows the worse of the two, so it never disagrees with the
-  // page it links to. Until a signal is known, and in the server render, the status keeps its default look.
+  // The site's health (empty-states spec, section 5): "Operational" only when markets, wallet reads and prices load, and only while status.avana.cc says so too: the footer shows the worse of the two, so it never disagrees with the page it links to.
   const status = worseHealth(health, pageHealth) ?? "operational"
   const statusLabel = status === "outage" ? t("Outage") : status === "degraded" ? t("Degraded") : t("Operational")
 

@@ -4,10 +4,7 @@ import { useCallback } from "react"
 import { convertFromUsd, formatNumber } from "./format"
 import { useCurrency } from "./use-currency"
 
-/**
- * "$4.97M": a compact figure with two decimals, as the detail pages' headline figures read, in the Preferences
- * currency (tables and statistics show the pages' own figures, never rounded to "$5.0M").
- */
+/** "$4.97M": a compact figure with two decimals, as the detail pages' headline figures read, in the Preferences currency (tables and statistics show the pages' own figures, never rounded to "$5.0M"). */
 export function useExactCompact(): (usd: number) => string {
   const { ctx } = useCurrency()
   return useCallback(

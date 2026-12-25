@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-/**
- * Pages open without waiting for the network. Runs against the
- * build in this folder, with 100 ms put on every request: a page fetched ahead shows at once, one that is not takes
- * at least the 100. Prints every page's time from click to content, and fails when a main page waited for its data.
- *
- *   node scripts/check-page-speed.mjs            starts the built server itself
- *   node scripts/check-page-speed.mjs <url>      measures a running one
- */
 import { spawn } from "node:child_process"
 import process from "node:process"
 import { chromium } from "playwright"
@@ -31,7 +23,6 @@ async function ready() {
   throw new Error(`${base} did not answer`)
 }
 
-/** Clicks a link and times, from the press, when the new page's own words are on screen and its placeholders gone. */
 const open = (page, selector) =>
   page.evaluate(async (query) => {
     const onScreen = (e) => {
@@ -87,24 +78,21 @@ for (const [name, viewport] of [["desktop", { width: 1440, height: 900 }]]) {
       await page.waitForTimeout(1_200)
     }
   }
-  for (const [list, prefix] of [["/borrow", "/borrow/collateral/"], ["/earn", "/earn/assets/"], ["/loop", "/loop/markets/"]]) {
+  for (const [list, prefix] of [["/borrow", "/borrow/sandbox/collateral/"], ["/earn", "/earn/sandbox/"], ["/loop", "/loop/sandbox/"]]) {
     await open(page, `header a[href="${list}"]`)
     await page.waitForTimeout(1_500)
     const link = `main a[href^="${prefix}"]`
-    // The list's first row, scrolled into view as a person would: on a short window it starts under the hero.
     await page.evaluate((query) => {
       const row = [...document.querySelectorAll(query)].find((e) => e.getBoundingClientRect().width > 2)
       row?.scrollIntoView({ block: "center" })
     }, link)
     await page.waitForTimeout(300)
-    // A person's pointer is on a row well before the press.
     const box = await page.locator(link).evaluateAll((all) => all.map((e) => e.getBoundingClientRect()).find((r) => r.width > 2 && r.top > 0 && r.bottom < innerHeight))
     if (box) await page.mouse.move(box.x + 5, box.y + 5)
     await page.waitForTimeout(300)
     const rows = await page.locator(link).count()
     const detail = await open(page, link)
     console.log(`${name} detail of ${list}: ${JSON.stringify(detail)}${detail ? "" : `, ${rows} row links on the page`}`)
-    // A build with no market data (CI's has no environment) lists no rows to open; a row that opens slowly fails.
     if (detail && (!detail.content || detail.content > BUDGET_MS)) failures.push(`${name} detail of ${list}`)
     await page.waitForTimeout(1_200)
   }

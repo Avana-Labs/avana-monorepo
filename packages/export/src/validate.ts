@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The checks a consumer runs on every export response before it uses it (services/indexer/EXPORT.md). Event pages:
-// known version, the range continues the cursor and stays within finality, records ordered and inside the range,
-// each record's block hash equal to the page's entry for its block, well-formed keys and the page hash recomputed
-// from canonical JSON. The caller still compares `toBlockHash` with its own RPC. Series, history, pool-history and
-// premium-refresh responses get the checks their sections of EXPORT.md describe.
+// Event pages: known version, the range continues the cursor and stays within finality, records ordered and inside the range, each record's block hash equal to the page's entry for its block, well-formed keys and the page hash recomputed from canonical JSON.
 
 import { keccak256, toBytes } from "viem";
 import { EXPORT_SCHEMA_VERSION, type ExportPage, type HexString, type HistoryPage, type PremiumRefreshList, canonicalJson } from "@avana/services-common/export";
@@ -23,7 +19,6 @@ export function pageHashOf(page: object): HexString {
   return keccak256(toBytes(canonicalJson(body)));
 }
 
-/** Adds `pageHash` to a page body, as the indexer does when it serves a page. */
 export function withPageHash<B extends object>(body: B): B & { readonly pageHash: HexString } {
   return { ...body, pageHash: pageHashOf(body) };
 }
@@ -33,7 +28,6 @@ function decimal(value: string, what: string): bigint {
   return BigInt(value);
 }
 
-/** `throughBlock` is the consumer's checkpoint; null before the first page. */
 export function validatePage(page: ExportPage, chainId: number, throughBlock: bigint | null): void {
   if (page.schemaVersion !== EXPORT_SCHEMA_VERSION) throw new PageRejected(`schema version ${page.schemaVersion} is not ${EXPORT_SCHEMA_VERSION}`);
   if (page.chainId !== chainId) throw new PageRejected(`page is for chain ${page.chainId}`);
@@ -60,7 +54,6 @@ export function validatePage(page: ExportPage, chainId: number, throughBlock: bi
   if (pageHashOf(page) !== page.pageHash) throw new PageRejected("page hash does not match its content");
 }
 
-/** `throughTime` is the consumer's series cursor; -1 before the first page. */
 export function validateSeriesPage(page: SeriesExportPage, chainId: number, throughTime: number): void {
   if (page.schemaVersion !== SERIES_SCHEMA_VERSION) throw new PageRejected(`series schema version ${page.schemaVersion} is not ${SERIES_SCHEMA_VERSION}`);
   if (page.chainId !== chainId) throw new PageRejected(`series page is for chain ${page.chainId}`);
@@ -71,7 +64,6 @@ export function validateSeriesPage(page: SeriesExportPage, chainId: number, thro
   if (pageHashOf(page) !== page.pageHash) throw new PageRejected("series page hash does not match its content");
 }
 
-/** `before` is the exclusive upper block the request named; null for the newest page. */
 export function validateHistoryPage(page: HistoryPage, chainId: number, wallet: string, before: bigint | null): void {
   if (page.schemaVersion !== EXPORT_SCHEMA_VERSION) throw new PageRejected(`schema version ${page.schemaVersion} is not ${EXPORT_SCHEMA_VERSION}`);
   if (page.chainId !== chainId) throw new PageRejected(`history is for chain ${page.chainId}`);
@@ -88,15 +80,12 @@ export function validateHistoryPage(page: HistoryPage, chainId: number, wallet: 
     prev = [n, r.logIndex];
   }
   if (page.next !== null) {
-    // The next page starts below `next`. A full page drops its cut oldest block and names the block after it, so the
-    // cursor is at most the oldest record served and usually below it (services/indexer/src/lib/history.ts); one above
-    // that record would serve it twice, and one at the page's own bound would never advance.
+    // A full page drops its cut oldest block and names the block after it, so the cursor is at most the oldest record served and usually below it (services/indexer/src/lib/history.ts); one above that record would serve it twice, and one at the page's own bound would never advance.
     const next = decimal(page.next.before, "next");
     if (next >= upper || (prev !== null && next > prev[0])) throw new PageRejected("next cursor is outside the page");
   }
 }
 
-/** `/export/v1/pool-history`: the hourly and daily buckets of one pool over one block range. */
 export interface PoolHistoryPage {
   readonly chainId: number;
   readonly pool: HexString;

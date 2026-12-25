@@ -8,7 +8,7 @@ import { TOKEN_SCALE, mulDiv } from "./units"
  *   BorrowedAssetUSD = BorrowedAmount × TokenPriceUSD
  *   TotalBorrowedUSD = Σ BorrowedAssetUSD
  *
- * Repricing (D2): the engine stores debt in USD6 fixed at borrow time plus an interest index. To
+ * Repricing: the engine stores debt in USD6 fixed at borrow time plus an interest index. To
  * keep the USD value tracking the borrowed token's spot price (so a volatile/depegged debt moves),
  * reprice the whole current debt by the price ratio currentPrice/priceAtBorrow — algebraically
  * identical to holding the debt in token units and valuing at the current price. A no-op when the

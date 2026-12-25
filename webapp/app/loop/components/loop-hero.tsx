@@ -17,11 +17,8 @@ export function LoopHero({ metrics }: { metrics: LoopHeroMetrics }) {
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const fc = useCurrency()
   const { t } = useTranslation()
-  // Only the layout this window shows is drawn (both in the server's HTML, where CSS picks).
   const tier = useWindowTier()
 
-  // Simple means over every market in the table below (all of it, not only the rows revealed so far): the Net APY
-  // column and the Leverage column.
   const stats = [
     {
       label: t("Avg Net APY"),

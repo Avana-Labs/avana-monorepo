@@ -4,10 +4,7 @@ import { getActiveCurrency } from "@/app/lib/currency/active-rate"
 import { currencyContext, formatExactCurrency, formatShortUnit } from "@/app/lib/currency/format"
 import { formatPercent, formatTokenAmount } from "@/app/lib/format"
 
-/**
- * The app-wide USD rule: cents below 1,000 so neighbouring small values align ("$8.40", "$7.88"), whole units from
- * 1,000 up ("$299,448").
- */
+/** The app-wide USD rule: cents below 1,000 so neighbouring small values align ("$8.40", "$7.88"), whole units from 1,000 up ("$299,448"). */
 export function formatUsd(value: number | null) {
   if (value === null) return "—"
   const { currency, rate } = getActiveCurrency()
@@ -17,11 +14,9 @@ export function formatUsd(value: number | null) {
 }
 export const formatCompactUsd = (value: number | null) => (value === null ? "—" : compact(value))
 export const formatPct = (value: number | null) => (value === null ? "—" : formatPercent(value))
-/** A token amount on the sidebar's amount card and its messages: the viewer's digits, which the card reads back. */
 export function tokenAmount(value: bigint, decimals: number, symbol: string) {
   return formatTokenAmount(Number(formatUnits(value, decimals)), symbol)
 }
-/** A token amount that is only read (the positions table): the viewer's digits, as the dollars beside it. */
 export function tokenFigure(value: bigint, decimals: number, symbol: string) {
   return formatTokenAmount(Number(formatUnits(value, decimals)), symbol, { display: true })
 }

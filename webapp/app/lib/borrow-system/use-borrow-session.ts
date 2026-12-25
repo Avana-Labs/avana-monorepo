@@ -31,15 +31,6 @@ import {
   selectWalletBorrowSnapshot,
 } from "@/app/lib/borrow-system/selectors"
 
-/**
- * Borrow state of one wallet: the markets services/convex reports and the wallet's account, whose
- * collateral and debt positions come from the chain (the Spoke and the LP vault, see
- * `use-chain-borrow-positions`). Actions go through the production transaction adapter.
- */
-/**
- * Turns the wallet's tokens into a pool's LP in place (C44's "Get LP"): the Sandbox's engine has it; a chain session has
- * none (null), where the Pledge card links to the pool's DEX or the faucet instead.
- */
 export type GetLp = (marketId: string) => Promise<unknown>
 
 export function useBorrowSession({
@@ -59,7 +50,6 @@ export function useBorrowSession({
   // The wallet's LP balances arrive on their own read: the Pledge list waits for them, never "No LP yet" first (B1t).
   const [loadedLpWallet, setLoadedLpWallet] = useState<string | null>(null)
 
-  // A wallet switch starts from an empty account; the markets are kept.
   useEffect(() => {
     setState((current) =>
       current.accounts[walletId]
@@ -73,7 +63,6 @@ export function useBorrowSession({
     setState((current) => ({ ...emptyBorrowSystemState(walletId), markets: current.markets, assets: current.assets }))
   }, [walletId])
 
-  /** Replace the markets with the rows services/convex reports. Wallet accounts are untouched. */
   const hydrateMarketData = useCallback((snapshots: readonly ConvexMarketSnapshot[]) => {
     setState((prev) => mergeConvexMarketSnapshots(prev, snapshots))
   }, [])
@@ -90,7 +79,6 @@ export function useBorrowSession({
     })
   }, [])
 
-  /** Replace the wallet's collateral and debt positions with what the chain reports. Markets are untouched. */
   const hydrateAccountPositions = useCallback(
     (positionsWalletId: string, positions: ChainBorrowPositions) => {
       setLoadedPositionsWallet(positionsWalletId)
@@ -115,7 +103,6 @@ export function useBorrowSession({
     [],
   )
 
-  // The latest state, for the chain executor's result without re-creating the adapter on every change.
   const stateRef = useRef(state)
   stateRef.current = state
 
@@ -189,7 +176,6 @@ export function useBorrowSession({
   }, [state, walletId])
 
   const lastReceipt = transactionReceipts[0] ?? null
-  // Nothing wallet-specific loads yet, so the session is ready as soon as it mounts.
   const isHydrated = true
 
   return useMemo(

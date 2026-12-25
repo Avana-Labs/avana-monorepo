@@ -1,8 +1,4 @@
-/**
- * localStorage helpers that never throw. Session persistence runs on
- * every action and on hydrate; a single corrupt/old value or a quota / private-mode
- * error must degrade gracefully instead of crashing the page.
- */
+/** localStorage helpers that never throw. */
 
 function safeGetItem(key: string): string | null {
   if (typeof window === "undefined") return null
@@ -31,7 +27,6 @@ export function safeRemoveItem(key: string): void {
   }
 }
 
-/** Parse a persisted value; a missing or corrupt one is dropped and `fallback()` used. */
 export function safeReadParsed<T>(key: string, parse: (raw: string) => T, fallback: () => T): T {
   const raw = safeGetItem(key)
   if (raw == null) return fallback()

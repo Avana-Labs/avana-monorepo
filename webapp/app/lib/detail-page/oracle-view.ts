@@ -21,7 +21,6 @@ export function explorerAddressUrl(explorerBase: string | null | undefined, addr
   return `${explorerBase.replace(/\/+$/, "")}/address/${address}`
 }
 
-/** The pair a feed's `description` names ("ETH / USD", "WETH / USD primary" → "WETH / USD"); null when it names none. */
 export function feedPair(description: string | null | undefined): string | null {
   const match = description?.match(/^\s*([^\s/]+)\s*\/\s*([^\s/]+)/)
   return match ? `${match[1]} / ${match[2]}` : null
@@ -59,13 +58,10 @@ export function chainOracleConfiguration({
   lp: boolean
   symbol: string
   pairSymbol?: string
-  /** The token price the page shows. */
   price: number | null
-  /** LP collateral: the fair value of one vault token from the two token prices. */
   lpPrice: number | null
   /** The page's contract rows (the About card's); its oracle row names the contract until the index answers. */
   rows: readonly ContractRow[] | undefined
-  /** The network's explorer, e.g. https://sepolia.etherscan.io; null on a chain without one. */
   explorerBase: string | null
 }): OracleConfiguration {
   const sourceAddress = config
@@ -81,10 +77,8 @@ export function chainOracleConfiguration({
       : config?.kind === "asset"
         ? [chainFeed(config, symbol, explorerBase)]
         : []
-  // An LP's price is the LPOracle's answer for one vault token; an asset's, its feed's answer.
   const lpOraclePrice = config?.kind === "lp" ? config.priceUsd : null
-  // The market price beside it is the live token price the page shows (for an LP, the fair value of one vault token
-  // from the two token prices), in the same unit as the oracle price. Shown only next to a price the oracle answered.
+  // The market price beside it is the live token price the page shows (for an LP, the fair value of one vault token from the two token prices), in the same unit as the oracle price.
   const marketPriceUsd = lp
     ? lpOraclePrice != null
       ? lpPrice
@@ -92,8 +86,6 @@ export function chainOracleConfiguration({
     : config?.kind === "asset" && config.priceUsd != null
       ? price
       : null
-  // Who can change the price source: the holder of the Spoke's price-source role (the manifest's Aave governance
-  // executor when it holds it), else the Spoke's AccessManager that grants the role.
   const governed = config?.governedBy ?? null
   const adminAddress = governed ? (governed.holder ?? governed.accessManager) : null
   const aaveOracle = config?.aaveOracle ?? null
@@ -111,7 +103,6 @@ export function chainOracleConfiguration({
     symbol: lp && lpOraclePrice != null ? `${symbol} / ${pairSymbol ?? "?"} LP` : symbol,
     oraclePriceUsd: lpOraclePrice ?? (config?.kind === "asset" ? config.priceUsd : null) ?? price,
     oracleUpdatedAt: config?.updatedAt != null ? Math.floor(config.updatedAt / 1000) : null,
-    // The feed's own heartbeat from the release manifest (Sepolia's ETH/USD is 1 h); the panel falls back to a day.
     heartbeatSeconds: config?.heartbeatSeconds ?? null,
     marketPriceUsd: marketPriceUsd != null && marketPriceUsd > 0 ? marketPriceUsd : null,
     oracleContract: sourceAddress

@@ -6,7 +6,6 @@ export function viemLoopChain(chainId: number): LoopChain | null {
   return viemBorrowChain(chainId)
 }
 
-/** The connected wallet on `chainId`, or null when none is connected there. */
 export async function connectedLoopWallet(chainId: number): Promise<LoopWallet | null> {
   return connectedBorrowWallet(chainId)
 }

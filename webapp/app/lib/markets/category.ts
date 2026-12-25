@@ -1,13 +1,3 @@
-/**
- * Shared market categorisation for the filter chips on Lend / Borrow.
- *
- * The user's taxonomy has five buckets — BTC, ETH, Forex, Utility, Smart — but the
- * raw catalog only tags assets btc/eth/stable/crypto. This maps a base-asset symbol
- * to the five buckets (the approved "best-guess" mapping): BTC/ETH by token family,
- * Forex = fiat-pegged stables, Utility = governance/protocol tokens, Smart = the
- * curated remainder. Lend and Borrow share this bucketing so their filter chips agree.
- */
-
 export type MarketCategory = "btc" | "eth" | "forex" | "utility" | "smart"
 
 const BTC_SYMBOLS = new Set(["BTC", "WBTC", "CBBTC", "TBTC", "LBTC", "SOLVBTC", "EBTC"])
@@ -82,13 +72,11 @@ export function categorizeMarket(symbol: string | null | undefined): MarketCateg
   if (ETH_SYMBOLS.has(key)) return "eth"
   if (FOREX_SYMBOLS.has(key)) return "forex"
   if (UTILITY_SYMBOLS.has(key)) return "utility"
-  // Anything not in a named family is a "smart" (curated) market.
   return "smart"
 }
 
 export type CategoryChip = { id: "all" | MarketCategory; label: string }
 
-/** Chip rows per product, labelled to the user's spec. `all` is always first. */
 export const CATEGORY_CHIPS: Record<"lend" | "borrow" | "loop", CategoryChip[]> = {
   lend: [
     { id: "all", label: "All" },

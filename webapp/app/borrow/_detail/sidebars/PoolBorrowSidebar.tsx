@@ -21,6 +21,7 @@ import {
   SIDEBAR_CLASS,
   useDetailRailTab,
 } from "./SidebarShell"
+import { marketHref } from "@/app/lib/market-address/book"
 
 // Drawn in place once downloaded: never suspends the sidebar to the page's loading stand-in.
 const PledgedLiquidityIncrease = preloadedComponent(
@@ -30,7 +31,6 @@ const PledgedLiquidityIncrease = preloadedComponent(
 
 type Props = {
   detail: PoolDetail
-  /** The pool's band market slugs, canonical first; the page's market alone when not given. */
   bandSlugs?: readonly string[]
   className?: string
 }
@@ -59,7 +59,6 @@ export function PoolBorrowActions({ detail, bandSlugs, className }: Props) {
   )
 }
 
-/** The wallet's pledged NFTs in any band of the pool, the largest first (C15), with each one's value in USD. */
 export function useIncreasePositions(detail: PoolDetail, bandSlugs?: readonly string[]) {
   const session = useBorrowSessionContextOptional()
   const { authedWallet } = useSiweAuth()
@@ -81,10 +80,7 @@ export function useIncreasePositions(detail: PoolDetail, bandSlugs?: readonly st
   return { authedWallet, pledgedPositions, pledgedValuesUsd }
 }
 
-/**
- * The band an action on the pool page runs in, from the NFT it acts on: a pledged NFT's recorded market, or the band
- * routeOf gives the wallet's unpledged LP. The user picks an NFT, never a band.
- */
+/** The band an action on the pool page runs in, from the NFT it acts on: a pledged NFT's recorded market, or the band routeOf gives the wallet's unpledged LP. The user picks an NFT, never a band. */
 export function usePoolBand(detail: PoolDetail, bandSlugs?: readonly string[]) {
   const session = useBorrowSessionContextOptional()
   const { authedWallet } = useSiweAuth()
@@ -100,7 +96,6 @@ export function usePoolBand(detail: PoolDetail, bandSlugs?: readonly string[]) {
   return { bands, options, selectedId, setSelectedId, bandFor }
 }
 
-/** The NFT picker of the pool sidebar, shown when the wallet's NFTs sit in more than one band. */
 function PoolNftPicker({
   options,
   selectedId,
@@ -112,7 +107,6 @@ function PoolNftPicker({
 }) {
   const { t } = useTranslation()
   const { compact } = useCurrency()
-  // A pledged NFT shows its value too, as every position picker does (C15).
   const label = (option: PoolNftOption) =>
     option.source === "pledged"
       ? `${t("Pledged NFT {id}").replace("{id}", `${option.positionKey?.slice(0, 6)}…${option.positionKey?.slice(-4)}`)}${
@@ -151,14 +145,11 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
   const bandId = band.bandFor(actionKind)
   // Only the NFTs this tab acts on: unpledged LP to pledge, pledged NFTs otherwise.
   const tabOptions = band.options.filter((option) => (actionKind === "supply") === (option.source === "wallet"))
-  // Increase picks its pledged NFT by value on its own card.
   const showPicker =
     tab !== "increase" && band.bands.length > 1 && new Set(tabOptions.map((option) => option.marketId)).size > 1
-  // Increase adds tokens to a pledged Uniswap NFT on chain; Sandbox pledges have no NFT, so it showed "Pledge LP" with
-  // an LP pledged (S13). Sandbox adds collateral through Pledge.
   const sandbox = useIsSandbox()
   const tabs: readonly { id: SidebarTab; label: string }[] = poolTabItems(sandbox)
-  const closeHref = `/borrow/collateral/${detail.id}`
+  const closeHref = marketHref("pool", detail.id)
 
   const pool = React.useMemo(
     () =>
@@ -174,7 +165,6 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
     return token0?.symbol && token1?.symbol ? ([token0.symbol, token1.symbol] as const) : undefined
   }, [pool.visuals])
 
-  // The rail draws the frame the page's loading shell copies (DetailRailFrame), so the shell's tabs sit where these do.
   return (
     <ActionLoadingSymbolsContext.Provider value={lpPairSymbols ?? null}>
     <DetailRailFrame items={tabs} tab={tab} onTabChange={setTab} ariaLabel="Pool actions" className={className}>
@@ -224,7 +214,6 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
 }
 
 function resolvePool(detail: PoolDetail): HomeCollateralPool {
-  // No wallet position is read yet, so the pool carries no collateral or borrow power.
   return {
     id: detail.id,
     name: detail.hero.name,

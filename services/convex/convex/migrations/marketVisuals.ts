@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// One-off: moves the icons (`visuals`) of each `marketContent` row into `marketVisuals`, so the content rows the list
-// queries read stay small. Run once after the deploy: `npx convex run migrations/marketVisuals:move`, again until it
-// answers `done: true`. Rows stored after the deploy are already split (listing/store.ts).
 
 import { v } from "convex/values";
 import { internalMutation } from "../_generated/server";

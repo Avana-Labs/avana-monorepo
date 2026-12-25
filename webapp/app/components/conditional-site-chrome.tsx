@@ -17,8 +17,7 @@ const CriticalMomentBanner = dynamic(
   { ssr: false },
 )
 
-// Out of every page's first-load JS: it paints nothing on first load (it follows a grant a click starts), so it loads
-// after hydration.
+// Out of every page's first-load JS: it paints nothing on first load (it follows a grant a click starts), so it loads after hydration.
 const TestnetFundingNotice = dynamic(
   () => import("@/app/components/onboarding/testnet-funding-toast").then((mod) => mod.TestnetFundingNotice),
   { ssr: false },
@@ -31,11 +30,7 @@ import {
 } from "@/app/lib/network-mode/client"
 import { useOnboardingSwitchHold } from "@/app/lib/network-mode/onboarding-after-switch"
 
-/**
- * Key of the page's client tree: the network mode (and Retry's generation). A switch that lands
- * mounts the tree again, so Convex clients and subscriptions, product sessions, the Sandbox
- * session providers and unsubmitted reviews all start fresh for the new mode. The header stays.
- */
+/** Key of the page's client tree: the network mode (and Retry's generation). */
 export function useNetworkModeTreeKey(): string {
   const mode = useNetworkMode()
   const generation = useNetworkModeGeneration()
@@ -46,22 +41,14 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname()
   const { t } = useTranslation()
   const contentRef = useRef<HTMLDivElement>(null)
-  // Focused routes (Ask AI, swap, every action page) keep their own full-screen chrome on phones; on desktop they
-  // sit under the site header and above the footer like every other page.
-  const isActionRoute = pathname.startsWith("/actions/") || pathname === "/swap" || pathname === "/ask"
-  // SW5: Ask AI fills the window exactly on desktop, so its thread list ends above the footer whether or not a
-  // network notice sits under the header (a fixed 100dvh − 80px ran the list's footer card under the footer).
+  // Focused routes (Ask AI, swap, every action page) keep their own full-screen chrome on phones; on desktop they sit under the site header and above the footer like every other page.
+  const isActionRoute = pathname.startsWith("/actions/") || pathname === "/ask"
   const fillsWindow = pathname === "/ask"
   const treeKey = useNetworkModeTreeKey()
-  // While a switch loads, the old mode's page dims in place (no layout change); the new one fades in when it lands.
-  // A slow switch keeps the old page dimmed too: at full strength under the new mode's banner it read as the new mode's.
   const switchPhase = useNetworkSwitch()?.phase
   const switching = switchPhase === "loading" || switchPhase === "slow"
-  // A guest's switch to a chain mode opens its onboarding page: the new mode's page is not painted on the way there.
   const onboardingHold = useOnboardingSwitchHold()
-  // The page's first tree paints as served; a tree mounted by a switch fades in.
   const [firstTreeKey] = useState(treeKey)
-  // A chain mode whose deployment data this build lacks shows one "coming soon" panel instead of empty pages and 404s.
   const unconnected = useUnconnectedNetworkMode()
 
   return (
@@ -79,7 +66,6 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
           event.preventDefault()
           const content = contentRef.current
           if (!content) return
-          // Focusable for this move only, or every click on the page's empty space would focus it.
           content.tabIndex = -1
           content.addEventListener("blur", () => content.removeAttribute("tabindex"), { once: true })
           content.focus()
@@ -98,7 +84,7 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
           place, the most urgent first. The test-funds notice is outside the page tree, so it outlives the onboarding
           page and a network switch. */}
       <NetworkNoticeSlot
-        fullScreenFlow={pathname.startsWith("/actions/") || pathname === "/swap" || pathname.startsWith("/ask")}
+        fullScreenFlow={pathname.startsWith("/actions/") || pathname.startsWith("/ask")}
         urgent={
           <>
             <NetworkSwitchBanner />
@@ -115,8 +101,6 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
         className={cn(
           "outline-none",
           isActionRoute ? "min-h-[100dvh] lg:min-h-0 lg:flex-1" : "flex-1",
-          // Ask AI's page is the window less the header on phones (ASK_AI_ROOT_CLASS): a window-tall tree under the
-          // header let the page scroll 56px, and the chat's top row slid under the header (F24).
           fillsWindow && "max-lg:min-h-0 lg:flex lg:flex-col",
           "transition-opacity duration-200 ease-out",
           switching && "pointer-events-none opacity-40",

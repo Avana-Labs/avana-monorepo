@@ -58,7 +58,6 @@ import { cn } from "@/lib/utils"
 const REWARDS_TABS = ["rewards", "referral", "leaderboard"] as const
 type RewardsTab = (typeof REWARDS_TABS)[number]
 const TAB_LABELS: Record<RewardsTab, string> = {
-  // The quests and points of the current season; the tab id stays "rewards" so /rewards links keep working.
   rewards: "Season 1",
   referral: "Referral",
   leaderboard: "Leaderboard",
@@ -74,7 +73,6 @@ const QUEST_SECTIONS: ReadonlyArray<{ id: Extract<RewardsPromoTabId, "getting-st
   { id: "borrow", title: "Borrow Rewards" },
 ]
 
-/** An invited friend's first action, by kind; a kind not listed shows its amount only. */
 const INVITEE_ACTION_LABELS: Record<string, string> = {
   supply: "Deposit",
   pledge: "Pledge",
@@ -84,23 +82,13 @@ const INVITEE_ACTION_LABELS: Record<string, string> = {
 
 type LeaderboardRow = { rank: number; owner: string; invited: number; active: number }
 
-/*
- * The page sets the app's type scale (@/app/lib/ui/type-scale, DS1): the claimable points are its one large figure,
- * section titles are 16px medium, tabs 14px medium, stat labels 12px muted, quest cards 13px text over 12px captions,
- * and the tables take every table's format (the Loop table's: a 44px header strip, 15px text in 66px rows), with h-7
- * 13px buttons; only Claim is brand.
- */
-/** A short muted line: a note, an empty list or a list loading. */
+/* The page sets the app's type scale (@/app/lib/ui/type-scale): the claimable points are its one large figure, section titles are 16px medium, tabs 14px medium, stat labels 12px muted, quest cards 13px text over 12px captions, and the tables take every table's format (the Loop table's: a 44px header strip, 15px text in 66px rows), with h-7 13px buttons; only Claim is brand. */
 const NOTE_CLASS = "text-[13px] text-muted-foreground"
 /** A table: the shared 15px text, its cells separate so the header strip keeps its rounded ends. */
 const TABLE_CLASS = cn("border-separate border-spacing-0", TABLE_CELL_CLASS)
-/** A table's body row: 66px. */
 const BODY_ROW_CLASS = cn(TABLE_ROW_CLASS, "group")
-/** A cell of a 66px row, its line under it (none under the last row). */
 const CELL_CLASS = "border-b border-border px-3 py-2 group-last:border-b-0"
-/** The referral counts: stat figures (20px), under the AVA balance; `FitFigure` steps a long one down. */
 const REFERRAL_STAT_VALUE_CLASS = cn("mt-2 min-w-0 text-foreground", STAT_VALUE_CLASS, "text-[20px]")
-/** A button: the row buttons' h-7 and 13px, in the shared secondary look (B2); only Claim is brand. */
 const OUTLINE_BUTTON_CLASS = cn(
   "inline-flex items-center transition-colors disabled:pointer-events-none disabled:opacity-50",
   SECONDARY_BUTTON_LOOK_CLASS,
@@ -108,7 +96,6 @@ const OUTLINE_BUTTON_CLASS = cn(
 )
 
 const formatDate = formatDisplayDate
-/** An amount of reward points with their name: "1,000 AVA". */
 const avaLabel = (value: number) => `${formatPointsValue(value)} AVA`
 
 function ReferralPanel({ wallet, onCopied }: { wallet: string | null; onCopied: () => Promise<void> }) {
@@ -144,7 +131,6 @@ function ReferralPanel({ wallet, onCopied }: { wallet: string | null; onCopied: 
                 }
               })()
             }}
-            // One width for "Copy link" and "Copied" from sm, so the swap does not move the link.
             className={cn(OUTLINE_BUTTON_CLASS, "sm:w-32")}
           >
             {copied ? t("Copied") : t("Copy link")}
@@ -166,24 +152,17 @@ function ReferralPanel({ wallet, onCopied }: { wallet: string | null; onCopied: 
   )
 }
 
-/**
- * The invited friends' table on a phone: every cell on one line, at the Activity rows' 14px with
- * tighter cells; the Action cell takes the room left and ends in an ellipsis rather than wrapping. From sm, as before.
- */
 const INVITEES_TABLE_CLASS = "max-sm:text-[14px]"
 const INVITEE_HEADER_CELL_CLASS = "px-3 max-sm:px-2"
 const INVITEE_CELL_CLASS = cn(CELL_CLASS, "whitespace-nowrap max-sm:px-2")
-/** The cell that gives way on a narrow phone: the rest, cut with an ellipsis. */
 const INVITEE_FLEX_CELL_CLASS = "max-sm:w-full max-sm:max-w-0 max-sm:truncate"
 
-/** A joined date on a phone: "Dec 21", the charts' day; one from another year keeps its year, in digits ("12/21/25"). */
 function inviteeShortDate(ms: number, nowMs: number = Date.now()): string {
   return new Date(ms).getFullYear() === new Date(nowMs).getFullYear()
     ? formatDateWith(ms, { month: "short", day: "numeric" })
     : formatDateWith(ms, { month: "numeric", day: "numeric", year: "2-digit" })
 }
 
-/** The invited friends, newest first: when each joined, its first action and whether it is active. */
 function InviteesTable({ invitees }: { invitees: readonly ReferralInvitee[] }) {
   const { t } = useTranslation()
   return (
@@ -226,20 +205,13 @@ function InviteesTable({ invitees }: { invitees: readonly ReferralInvitee[] }) {
 
 type PointsBoardRow = { rank: number; wallet: string; points: number; quests: number; invited: number }
 
-/** A board's address as it is shown: a chain's board sends it shortened already, the Sandbox's in full. */
 const boardAddress = (address: string) => (address.includes("…") ? address : truncateAddress(address))
 
-/** Whether a board's row is the connected wallet's. */
 const isOwnRow = (address: string, wallet: string | null) =>
   wallet !== null && boardAddress(address).toLowerCase() === boardAddress(wallet).toLowerCase()
 
 type BoardQuery = typeof api.wallet.rewards.leaderboard | typeof api.wallet.referrals.leaderboard
 
-/**
- * A leaderboard: its rows are the same for every visitor and come from the CDN, one copy a minute for everyone; the
- * connected wallet's own place is read from Convex once a visit. As one live query per tab, any wallet earning a point
- * made Convex run the board again for every open Rewards tab. Sandbox answers both in the tab, as before.
- */
 function useBoard(query: BoardQuery, wallet: string | null) {
   const sandbox = useIsSandbox()
   const shared = useFastQuery(query as typeof api.wallet.rewards.leaderboard, sandbox && wallet ? { wallet } : {}) as
@@ -250,10 +222,7 @@ function useBoard(query: BoardQuery, wallet: string | null) {
   return useMemo(() => (shared && own?.me ? { ...shared, me: own.me } : shared), [shared, own])
 }
 
-/**
- * A chain's leaderboard: every wallet with points, ranked by them (`wallet.rewards.leaderboard`), with the connected
- * wallet's own place pinned on top, so the board is never empty to it. Sandbox keeps its seeded referral board below.
- */
+/** A chain's leaderboard: every wallet with points, ranked by them (`wallet.rewards.leaderboard`), with the connected wallet's own place pinned on top, so the board is never empty to it. */
 export function PointsLeaderboardPanel({ wallet }: { wallet: string | null }) {
   const { t } = useTranslation()
   const board = useBoard(api.wallet.rewards.leaderboard, wallet) as
@@ -264,7 +233,6 @@ export function PointsLeaderboardPanel({ wallet }: { wallet: string | null }) {
   if (board === undefined) return <p className={NOTE_CLASS}>{t("Loading…")}</p>
   const listed = board?.rows ?? []
   const me = wallet && board?.me ? { ...board.me, wallet: wallet.toLowerCase() } : null
-  // The connected wallet's row leads the table when it is not among the listed ones.
   const rows = me && !listed.some((row) => isOwnRow(row.wallet, wallet)) ? [me, ...listed] : listed
 
   return (
@@ -292,8 +260,9 @@ export function PointsLeaderboardPanel({ wallet }: { wallet: string | null }) {
               <th className="px-3 text-start">{t("Rank")}</th>
               <th className="px-3 text-start">{t("Wallet")}</th>
               <th className="px-3 text-end">{t("AVA earned")}</th>
-              <th className="px-3 text-end">{t("Quests done")}</th>
-              <th className="px-3 text-end">{t("Invited")}</th>
+              {/* A phone keeps rank, wallet and AVA: five columns ran past its edge. */}
+              <th className="hidden px-3 text-end sm:table-cell">{t("Quests done")}</th>
+              <th className="hidden px-3 text-end sm:table-cell">{t("Invited")}</th>
             </tr>
           </thead>
           <tbody>
@@ -302,13 +271,13 @@ export function PointsLeaderboardPanel({ wallet }: { wallet: string | null }) {
               return (
                 <tr key={`${row.rank}-${row.wallet}`} data-mine={mine || undefined} className={cn(BODY_ROW_CLASS, mine && "text-brand")}>
                   <td className={cn(CELL_CLASS, "tabular-nums")}>#{row.rank}</td>
-                  <td className={cn(CELL_CLASS, "font-data")}>
+                  <td className={cn(CELL_CLASS, "whitespace-nowrap font-data")}>
                     {boardAddress(row.wallet)}
                     {mine ? <span className="ms-2 text-[12px]">({t("You")})</span> : null}
                   </td>
                   <td className={cn(CELL_CLASS, "text-end tabular-nums")}>{formatPointsValue(row.points)}</td>
-                  <td className={cn(CELL_CLASS, "text-end tabular-nums")}>{row.quests}</td>
-                  <td className={cn(CELL_CLASS, "text-end tabular-nums")}>{row.invited}</td>
+                  <td className={cn(CELL_CLASS, "hidden text-end tabular-nums sm:table-cell")}>{row.quests}</td>
+                  <td className={cn(CELL_CLASS, "hidden text-end tabular-nums sm:table-cell")}>{row.invited}</td>
                 </tr>
               )
             })}
@@ -383,15 +352,10 @@ function LeaderboardPanel({ wallet }: { wallet: string | null }) {
   )
 }
 
-/** Sandbox lists its seeded referrers; a chain ranks every wallet by points. */
 function Leaderboard({ wallet }: { wallet: string | null }) {
   return useIsSandbox() ? <LeaderboardPanel wallet={wallet} /> : <PointsLeaderboardPanel wallet={wallet} />
 }
 
-/**
- * The Rewards page: points earned and claimable with the claim (a fee discount), then the Rewards (quests),
- * Referral and Leaderboard tabs (the AVA history is on Activity's Rewards tab). Replaces the Dashboard's former Rewards tab.
- */
 export function RewardsPageClient() {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -400,26 +364,18 @@ export function RewardsPageClient() {
   const walletId = avana.walletId
   // The Sandbox wallet on a Sandbox page, else the signed-in wallet: the Sandbox never asks for a wallet.
   const wallet = useRewardsWallet()
-  // The address says which tab is open (S7-70): kept in a state of its own, the tab could stay on Leaderboard under a
-  // link to Referral. A tap shows its tab at once, only until the address moves; from then on the address decides.
   const address = searchParams.toString()
   const [tapped, setTapped] = useState<{ tab: RewardsTab; at: string } | null>(null)
   if (tapped && tapped.at !== address) setTapped(null)
   const tab = tapped && tapped.at === address ? tapped.tab : resolveTab(searchParams.get("tab"))
 
-  // The session's wallet, else the page's own (the Sandbox wallet), so the figures load for the wallet the page shows.
   const rewards = useWalletRewards(walletId ?? wallet)
   useHistoryBackfill(walletId, rewards)
-  // Until the wallet's record arrives the figures and each quest's button show skeletons: drawn from an empty record,
-  // every quest read not done and then flipped to Earned a moment later. The rest of a quest card is the same for every
-  // wallet, so it is in the first HTML: its picture is the page's largest paint, and nothing under it moves.
   const rewardsLoading = Boolean(walletId ?? wallet) && rewards === undefined
   const questsByTab = useMemo(
     () => {
-      // A connected wallet has done the connect quest, whether or not Convex has recorded it yet.
       const done = new Set(rewards?.completedQuests ?? [])
       if (wallet) done.add("connect-wallet")
-      // A wallet that invited a friend has shared its link: copying it is the only way to invite.
       if (done.has("invite-first-wallet") || done.has("bring-3-active-users")) done.add("share-referral-link")
       return buildQuestsByTab({ earned: t("Earned") }, done)
     },
@@ -430,7 +386,6 @@ export function RewardsPageClient() {
   useEffect(() => {
     if (wallet && !connectRecorded) void recordClientQuest("connect-wallet")
   }, [wallet, connectRecorded])
-  // Credit the link quest the card shows as Earned for an invite, so its points are counted too.
   const linkOwed = Boolean(
     rewards &&
       !rewards.completedQuests.has("share-referral-link") &&
@@ -441,19 +396,15 @@ export function RewardsPageClient() {
   }, [wallet, linkOwed])
   const heldBps = rewards?.activeRedemptions.reduce((sum, r) => sum + r.bps, 0) ?? 0
   const canRedeem = rewards ? maxRedeemSteps(rewards.availablePoints, heldBps, rewards.redemption) > 0 : false
-  // Redeeming is its own action page, like every other action; it comes back here.
   const redeemHref = canRedeem ? actionPagePath("rewards", "claim", { return: `/rewards?tab=${tab}` }) : undefined
 
   const { onClick: getStarted } = useTransactAccessCta()
   const [dialog, setDialog] = useState<QuestDialog | null>(null)
-  // The pin list stays through the dialog's closing fade: emptied at once, it read "No markets to pin yet.".
   const [pinKind, setPinKind] = useState<QuestDialog | null>(null)
   if ((dialog === "pin-pool" || dialog === "pin-lend") && pinKind !== dialog) setPinKind(dialog)
   const openQuest = useCallback(
     async (questId: string) => {
       const target = questDialog(questId)
-      // A visitor's pin or invite has no wallet to belong to: the quest opens the connect step, not a dialog that
-      // closes with nothing done.
       if (target && target !== "primer" && !wallet && getStarted) {
         getStarted()
         return
@@ -475,7 +426,6 @@ export function RewardsPageClient() {
             id: market.id,
             label: market.display.name,
             symbols: market.display.visuals?.map((visual) => visual.symbol),
-            // Same-pair pools read apart: the venue, the fee tier and the Spoke ("Uniswap v4 · 0.01% · Loop").
             detail: [market.display.venue, market.display.feeTier, market.spokeName].filter(Boolean).join(" · "),
           }))
         : pinKind === "pin-lend"
@@ -540,9 +490,7 @@ export function RewardsPageClient() {
               onChange={changeTab}
               ariaLabel={t("Rewards tabs")}
               className="mb-6"
-              // Portfolio 2's tab strip: its gaps from sm, and 14px medium labels, muted until chosen.
               listClassName={cn(TAB_LIST_CLASS, TAB_FILL_LIST_CLASS)}
-              // Equal columns on a phone (C24), as Portfolio's.
               tabClassName={cn(TAB_CLASS, TAB_FILL_CLASS)}
             />
             {tab === "rewards" ? (
@@ -599,7 +547,6 @@ export function RewardsPageClient() {
         open={dialog === "primer"}
         onOpenChange={(open) => !open && setDialog(null)}
         onComplete={async () => {
-          // Read without a wallet: the AVA needs one, so the next step is to connect.
           if (!wallet) getStarted?.()
           else await recordClientQuest("review-risk-basics")
         }}

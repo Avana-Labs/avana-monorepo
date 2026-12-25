@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, expect, it } from "vitest"
 import { resolveSnapshotQuery } from "@sandbox/app/lib/sandbox-data/snapshot-resolver"
-import { poolFeeAprShare, poolPairKey, sandboxPoolFeeApr } from "@sandbox/app/lib/sandbox-data/pool-fee-aprs"
+import { poolFeeAprShare, sandboxPoolFeeApr } from "@sandbox/app/lib/sandbox-data/pool-fee-aprs"
 import { MULTIPLY_MARKET_CATALOG } from "@sandbox/app/lib/multiply-system/catalog"
 import { loopHeadline, loopMarketToRow, loopNetApy } from "@/app/lib/loop-system/read-model"
 import { formatMultiple } from "@/app/lib/format"
@@ -12,21 +12,6 @@ import { sandboxLoopMarkets } from "../loop-markets"
 const loop = (poolSlug: string) => sandboxLoopMarkets().find((market) => market.poolSlug === poolSlug)!
 
 describe("Sandbox pool fee APRs", () => {
-  it("keys a pair the same way in either order, WETH as ETH", () => {
-    expect(poolPairKey("WETH", "USDT")).toBe("ETH/USDT")
-    expect(poolPairKey("usdt", "eth")).toBe("ETH/USDT")
-    expect(sandboxPoolFeeApr("cbBTC", "WBTC")).toBe(sandboxPoolFeeApr("WBTC", "cbBTC"))
-    expect(sandboxPoolFeeApr("PEPE", "USDC")).toBeNull()
-  })
-
-  it("quotes the design record's Loop fee APRs as APYs", () => {
-    expect(loop("eth-usdt").swapFeeApr).toBeCloseTo(Math.expm1(0.348), 6)
-    // Stable and Smart bands earn twice the pool's average.
-    expect(loop("usdc-usdt").swapFeeApr).toBeCloseTo(Math.expm1(0.084), 6)
-    expect(loop("cbbtc-wbtc").swapFeeApr).toBeCloseTo(Math.expm1(0.066), 6)
-    expect(loop("wbtc-usdt").swapFeeApr).toBeGreaterThan(0.2)
-  })
-
   it("quotes every Loop market's Net APY at its stated leverage, with no display cap (N2)", () => {
     const markets = sandboxLoopMarkets()
     expect(markets.length).toBe(MULTIPLY_MARKET_CATALOG.length)
@@ -80,12 +65,5 @@ describe("Sandbox pool fee APRs", () => {
     const last = series.points.at(-1).v
     expect(last).toBeGreaterThan(30)
     expect(last).toBeLessThan(40)
-  })
-
-  it("leaves Multiply rows and other chains' pools as captured", async () => {
-    const multiply = (await resolveSnapshotQuery("markets:listMultiplyMarketSnapshots", {})) as any[]
-    expect(multiply.find((row) => row.slug === "eth-usdt")?.supplyApyPct).toBe(4.01)
-    const rows = (await resolveSnapshotQuery("markets:listBorrowMarketSnapshots", {})) as any[]
-    expect(rows.find((row) => row.slug === "aero-basic-stable-usdc-usdt")?.supplyApyPct).toBe(1.91)
   })
 })

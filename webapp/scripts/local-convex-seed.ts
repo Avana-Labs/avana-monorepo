@@ -1,12 +1,4 @@
-// Loads fixture data into a local Convex deployment so the web app can run against services/convex
-// without a chain or an indexer. It writes the fixture chain's deployment row and its snapshot (three
-// Hubs: Stable, Core and a third the manifest does not name, with their Lend and CDP Spokes, Hub
-// assets and markets), the same rows the indexer export would produce, plus the token names and symbols the
-// listing metadata would give.
-//
-// Usage, from the repository root, with `npx convex dev` running in services/convex:
-//   node webapp/scripts/local-convex-seed.ts
-// Refuses to run unless services/convex/.env.local points at a local deployment (127.0.0.1 or localhost).
+// Usage, from the repository root, with `npx convex dev` running in services/convex: node webapp/scripts/local-convex-seed.ts Refuses to run unless services/convex/.env.local points at a local deployment (127.0.0.1 or localhost).
 import { execFileSync } from "node:child_process"
 import fs from "node:fs"
 import { createRequire } from "node:module"
@@ -35,7 +27,6 @@ const FIXTURE_ADDRESS = (byte: string) => `0x${byte.repeat(20)}`
 
 const json = (value: unknown) => JSON.stringify(value, (_key, v) => (typeof v === "bigint" ? v.toString() : v))
 
-// The Convex CLI, run by this Node directly: no shell, so the JSON arguments reach it unchanged.
 const convexCli = path.join(
   path.dirname(createRequire(path.join(convexDir, "package.json")).resolve("convex/package.json")),
   "bin",
@@ -62,7 +53,6 @@ run("deployments:setDeployment", {
   release: "v0.0.0-local",
 })
 
-// Token names and symbols, which the snapshot import reads from listing metadata; without them a token shows its address.
 const tokens = [
   { address: USDC, symbol: "USDC", name: "USD Coin" },
   { address: USDT, symbol: "USDT", name: "Tether USD" },

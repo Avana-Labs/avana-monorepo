@@ -4,7 +4,6 @@ import { Clock } from "lucide-react"
 import { formatDate } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 
-/** When a pause ends, in the viewer's language and clock; the weekday too when it is not today. */
 function formatPauseEnd(until: number): string {
   return formatDate(new Date(until), {
     ...(new Date(until).toDateString() === new Date().toDateString() ? {} : { weekday: "short" as const }),
@@ -14,10 +13,7 @@ function formatPauseEnd(until: number): string {
   })
 }
 
-/**
- * The note in place of an answer while Ask AI's bot guard pauses this session (ASK_AI_PAUSED, convex
- * lib/askAI/botGuard.ts). Calm, not an error: the rest of Avana works as normal.
- */
+/** The note in place of an answer while Ask AI's bot guard pauses this session (ASK_AI_PAUSED, convex lib/askAI/botGuard.ts). */
 export function AskAIPausedNote({ until }: { until: number }) {
   const { t } = useTranslation()
   return (

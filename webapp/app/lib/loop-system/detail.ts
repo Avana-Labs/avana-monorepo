@@ -31,25 +31,18 @@ export type LoopMarketHero = {
   visuals: [LoopTokenVisual, LoopTokenVisual]
   name: string
   chain: string
-  /** The DEX and its version, e.g. "Uniswap v4"; absent until the pool's Borrow row is read. */
   venue?: string
-  /** The pool's fee tier, e.g. "0.30%". */
   feeTier?: string
   explorerUrl?: string
-  /** The pool's LoopHook; no explorer link is published for it yet. */
   contract: HeroContract | null
 }
 
-/** The Loop Spoke a Loop market borrows through: its name, draw cap on the debt asset and utilization (borrowed ÷ draw cap). */
 export type LoopDebtSpoke = {
   name: string
-  /** This market's own debt: the chart's Borrowed tab ends on it. */
   marketBorrowedUsd?: number
-  /** Every loop on the Spoke: what its utilization is worked out from. */
   borrowedUsd: number
   drawCapUsd: number
   utilizationPct: number
-  /** The loop markets that share this Spoke's draw cap. */
   loopMarkets?: readonly string[]
 }
 
@@ -61,24 +54,16 @@ export type LoopMarketDetail = {
   heroFeed?: ChartFeed
   heroBorrowedFeed?: ChartFeed
   heroUtilizationFeed?: ChartFeed
-  /** Its Loop Spoke's draw cap on the debt asset over time (shared by the loops on that Spoke). */
   heroDrawCapFeed?: ChartFeed
-  /** Its Loop Spoke's utilization over time: borrowed ÷ draw cap. */
   heroSpokeUtilizationFeed?: ChartFeed
-  /** The Loop Spoke the debt is drawn through, its figures now; null when not read. */
   debtSpoke?: LoopDebtSpoke | null
   cashflow: LoopMarketCashflow
   transactions: LoopTxHistoryRow[]
-  /** 30-day swap-fee APR of the band (0..1), donations excluded. */
   swapFeeApr30d: number
-  /** The fee configuration (StablePair or VolatilePair) as `loop.market` reports it; null when not reported. */
   feeConfig: Readonly<Record<string, string>> | null
   row: LoopMarketRow
-  /** The Borrow market detail of the LP pool (pool and collateral sections); null when it cannot be read. */
   pool: PoolDetail | null
-  /** The Borrow asset detail of the debt reserve (borrow sections); null when it cannot be read. */
   asset: AssetDetail | null
-  /** The pool's collateral bands (the Collateral bands section). */
   bands: CollateralBand[]
 }
 
@@ -94,12 +79,7 @@ export function visual(symbol: string): LoopTokenVisual {
 
 const shortHash = (hash: string) => `${hash.slice(0, 6)}…${hash.slice(-4)}`
 
-/**
- * The pool's recent loops and unwinds over every band (the page covers the pool, like its hero, TVL and Top Loopers),
- * each in its own debt token at that token's decimals and valued at the reserve's current price (`amountUsd`). A row
- * whose debt token is unknown (stored before executions named their reserve) is left out rather than shown in the
- * page's debt token.
- */
+/** The pool's recent loops and unwinds over every band (the page covers the pool, like its hero, TVL and Top Loopers), each in its own debt token at that token's decimals and valued at the reserve's current price (`amountUsd`). */
 function executionRows(docs: readonly ServerLoopMarketDetail[], market: LoopMarket): LoopTxHistoryRow[] {
   const executions = docs
     .flatMap((doc) => doc.recentExecutions)
@@ -121,7 +101,6 @@ function executionRows(docs: readonly ServerLoopMarketDetail[], market: LoopMark
         at: new Date(execution.at).toISOString(),
         kind: execution.kind,
         amountLabel: `${tokenAmountLabel} ${symbol}`,
-        // The USD column reads `amountUsd` (the server's price), so no price is applied here.
         ...(execution.amountUsd != null && Number.isFinite(execution.amountUsd) ? { amountUsd: execution.amountUsd } : {}),
         tokenAmountLabel,
         tokenSymbol: symbol,
@@ -144,7 +123,6 @@ export function buildLoopMarketDetail(
   borrow: {
     pool?: PoolDetail | null
     asset?: AssetDetail | null
-    /** The Borrow figures of one band market, by its slug. */
     data?: LoopBorrowData | ((slug: string) => LoopBorrowData)
     bands?: CollateralBand[]
   } = {},
@@ -156,7 +134,6 @@ export function buildLoopMarketDetail(
     (entry) => entry.debt.symbol.toLowerCase() === debtSymbol.toLowerCase(),
   )
   if (!market) return null
-  // The pool's own figures (swap fees, donations, fee policy) are read once, from the canonical band.
   const doc = bandDocs.find((entry) => entry.slug === market.poolSlug) ?? bandDocs[0]!
   const pool = borrow.pool ?? null
   const swapFeeApr30d = market.fixture ? market.swapFeeApr : aprToApyPct(doc.swapFeeApr30dPct) / 100
@@ -171,13 +148,9 @@ export function buildLoopMarketDetail(
       ...(pool?.hero.feeTier ? { feeTier: pool.hero.feeTier } : {}),
       contract: isAddress(market.hook) ? { address: getAddress(market.hook), explorerHref: null } : null,
     },
-    // Deposited ends at the market's figure now, the one Key Statistics and the Loop list print; the chart's last sample
-    // lags it. The history stays.
     ...(pool?.heroFeed ? { heroFeed: withPledgedTip({ heroFeed: pool.heroFeed }, market.tvlUsd).heroFeed } : {}),
     ...(pool?.heroBorrowedFeed ? { heroBorrowedFeed: pool.heroBorrowedFeed } : {}),
     ...(pool?.heroUtilizationFeed ? { heroUtilizationFeed: pool.heroUtilizationFeed } : {}),
-    // The debt side: the debt asset on this market's own Loop Spoke, whose page series are that Spoke's draw cap and
-    // utilization.
     ...(borrow.asset?.heroFeed ? { heroDrawCapFeed: borrow.asset.heroFeed } : {}),
     ...(borrow.asset?.heroUtilizationFeed ? { heroSpokeUtilizationFeed: borrow.asset.heroUtilizationFeed } : {}),
     debtSpoke: borrow.asset ? loopDebtSpokeFromAsset(borrow.asset, pool?.heroBorrowedFeed) : null,
@@ -198,11 +171,6 @@ export function buildLoopMarketDetail(
   }
 }
 
-/**
- * A Loop debt's borrow APY (0..1, the Hub's APR × (1 + `riskPremiumBps`), compounded) as the app shows a Borrow APY: the
- * base rate, as the asset page and the Borrowable list show it, and the green "+X%" the market's premium adds, so the
- * two add up to the rate the loop pays (the page read GHO's 6.32% total beside the asset page's 5.02%).
- */
 export function loopBorrowApyParts(
   borrowApy: number,
   riskPremiumBps: number | undefined,
@@ -213,23 +181,14 @@ export function loopBorrowApyParts(
   return { baseApy, premiumLabel: riskPremiumLabel(toCents(borrowApy) - toCents(baseApy)) }
 }
 
-/** Borrow-side stats that a Borrow pool detail carries as "—": shown with the debt asset instead. */
-export const DEBT_STAT_IDS: ReadonlySet<string> = new Set(["borrowApy", "reserveFactor"])
-
 const UNAVAILABLE = "—"
 
-/**
- * The debt asset's stats: the Borrow asset detail's when it loaded (its unavailable rows dropped), with the borrow
- * APY, liquidity and utilization from the debt reserve when the asset detail lacks them.
- */
 export function buildLoopDebtStats(
   detail: LoopMarketDetail,
   t: Translate,
   formatUsd: (usd: number) => string,
 ): QuickStat[] {
   const { market } = detail
-  // The debt's Borrow APY is always this market's own: the base rate, with the green "+X%" this market's collateral
-  // risk adds under it (the asset's own row, the Hub's rate, carried no "+X%").
   const fromAsset = (detail.asset?.quickStats ?? []).filter((stat) => stat.value !== UNAVAILABLE && stat.id !== "borrowApy")
   const has = (id: string) => fromAsset.some((stat) => stat.id === id)
   const rate = loopBorrowApyParts(market.debt.borrowApy, market.debt.riskPremiumBps)
@@ -247,12 +206,8 @@ export function buildLoopDebtStats(
       ? [{ id: "utilization", label: t("Utilization"), value: `${fixedDigits(market.utilizationPct, 2)}%` }]
       : []),
   ]
-  // The debt is drawn through this market's Loop Spoke: the figures of its row in the Hub asset's Spoke
-  // distribution take the place of the reserve's own liquidity and utilization.
   const spoke = detail.debtSpoke
   if (spoke) {
-    // N1: this market's own debt first (its chart's Borrowed tab ends on it), then the Spoke's figures, each named as
-    // the Spoke's so they reconcile: Spoke borrowed ÷ Draw cap = Utilization, Draw cap − Spoke borrowed = Available.
     const spokeStats: QuickStat[] = [
       ...(spoke.marketBorrowedUsd != null
         ? [
@@ -295,8 +250,7 @@ export function buildLoopDebtStats(
     )
     return [...spokeStats, ...rest]
   }
-  // The reserve's liquidity is the Hub's, for this one asset: one name and an explanation, so it never reads as the
-  // pool block's "Available to borrow".
+  // The reserve's liquidity is the Hub's, for this one asset: one name and an explanation, so it never reads as the pool block's "Available to borrow".
   return [...reserve, ...fromAsset].map((stat) =>
     stat.id === "available"
       ? { ...stat, label: t("Liquidity"), tooltip: "How much of this asset the Hub can lend right now." }
@@ -318,7 +272,6 @@ export function loopBaseFee(
   return (mode === "stable" ? e6 : e6 / 2) / 1e6
 }
 
-/** "Stable fee 0.01%" or "Volatile fee 0.30%"; the mode alone when the fee is not reported. */
 export function loopFeeModeLabel(
   mode: LoopMarket["feeMode"],
   t: Translate,
@@ -332,7 +285,6 @@ export function loopFeeModeLabel(
 
 const pct = (fraction: number) => (Number.isFinite(fraction) ? `${fixedDigits((fraction * 100), 2)}%` : "—")
 
-/** The Loop group of Key Statistics: the market's size and fee APRs, from the market row; labels through `t()`. */
 export function buildLoopQuickStats(
   detail: LoopMarketDetail,
   t: Translate,
@@ -340,10 +292,7 @@ export function buildLoopQuickStats(
 ): QuickStat[] {
   const { market } = detail
   return [
-    // The Lend pages' name for the same figure (their hero and table): the value deposited in this market (L10).
     { id: "tvl", label: t("Total Deposits"), value: formatUsd(market.tvlUsd) },
-    // "Fee APR": the one name of the LP fee APR on Borrow, Lend and Loop pages; the window is in the label. The 24 h
-    // figure is the one the Loop table and Net APY quote.
     { id: "swapFeeApr", label: t("Fee APY"), value: pct(market.swapFeeApr) },
     { id: "swapFeeApr30d", label: t("Fee APY (30d)"), value: pct(detail.swapFeeApr30d) },
     {
@@ -355,18 +304,12 @@ export function buildLoopQuickStats(
   ]
 }
 
-/**
- * Market Rates: LTV, leverage, Net APY and the pool's fee type. The borrow cost is the debt asset group's Borrow APY,
- * so it is not repeated here (L10).
- */
 export function buildLoopMarketRates(detail: LoopMarketDetail, t: Translate): QuickStat[] {
   const { market } = detail
   return [
-    // The Loop list's precision ("73.5%", "74%"), so the two never read 74.00% and 74% (N9).
+    // The Loop list's precision ("73.5%", "74%"), so the two never read 74.00% and 74%.
     { id: "maxLtv", label: t("Max LTV"), value: formatLtvPct(market.collateralFactor * 100) },
-    // The leverage Net APY is quoted at, as the Loop list's column, so the two figures describe one loop (a max
-    // leverage beside an APY at the target read as that APY at max). The slider may open lower (`loopOpeningLeverage`) and
-    // reach higher, so this one is named for what it is, not "Leverage" a second time.
+    // The leverage Net APY is quoted at, as the Loop list's column, so the two figures describe one loop (a max leverage beside an APY at the target read as that APY at max).
     {
       id: "leverage",
       label: t("APY leverage"),
@@ -374,14 +317,13 @@ export function buildLoopMarketRates(detail: LoopMarketDetail, t: Translate): Qu
       tooltip: "The leverage the Net APY is worked out at. Your own loop runs at the leverage you set on the slider.",
     },
     // Without swap fees yet (a new testnet pool) the Net APY is only the borrow cost: say so, not a bare negative (B1p).
-    // Just "Net APY": no "at 2.61×" beside it.
     {
       id: "netApyAtMax",
       label: t("Net APY"),
       value: pct(market.netApyAtMax),
     },
     // The pool's swap fee with its figure ("Volatile fee 0.30%"); left out when the hook does not report it, never the
-    // mode alone ("Swap fee: Volatile fee", R2#11).
+    // mode alone ("Swap fee: Volatile fee").
     ...(loopBaseFee(market.feeMode, detail.feeConfig) != null
       ? [
           {
@@ -453,13 +395,11 @@ export function buildLoopKeyStatistics(
   }
 }
 
-/** A Loop market's debt Spoke from the debt asset's Borrow detail on that Spoke: draw cap = borrowed + what it can still draw. */
 function loopDebtSpokeFromAsset(asset: AssetDetail, marketBorrowedFeed?: ChartFeed): LoopDebtSpoke | null {
   const borrowedUsd = asset.row.totalBorrowedUsd
   const availableUsd = asset.row.availableUsd
   if (!Number.isFinite(borrowedUsd) || !Number.isFinite(availableUsd)) return null
   const drawCapUsd = borrowedUsd + availableUsd
-  // This market's own debt is where its Borrowed line ends today.
   const marketBorrowedUsd = marketBorrowedFeed?.rangeData.All?.at(-1)?.value
   return {
     name: asset.row.spokeLabel,

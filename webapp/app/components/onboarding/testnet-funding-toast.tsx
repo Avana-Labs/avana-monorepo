@@ -20,11 +20,7 @@ import { DrawnCheck } from "@/app/components/motion/drawn-check"
 /** How long the "funds are in your wallet" and "no faucet" notes stay before they close themselves. */
 export const FUNDING_NOTE_MS = 8_000
 
-/**
- * The grant's line: sending, landed, failed with Retry, or no faucet on this network. A wallet that came in from the
- * onboarding with LPs still on their way reads the done screen's own line while they are sent (`lastLpLine`), then
- * the landed note.
- */
+/** The grant's line: sending, landed, failed with Retry, or no faucet on this network. */
 function FundingStatusLine({ funding }: { funding: Exclude<TestnetFunding, { status: "idle" }> }) {
   const { t } = useTranslation()
   const greeting = useLpGreeting()
@@ -64,12 +60,7 @@ function FundingStatusLine({ funding }: { funding: Exclude<TestnetFunding, { sta
   )
 }
 
-/**
- * The background grant of "Enter the testnet", in the site chrome so it outlives the onboarding page: sending, landed,
- * failed with Retry, or no faucet on this network. A reload picks up a grant this browser left running or failed.
- * It shows in the notice place under the header, in the notices' one look, and keeps running the grant's resume and
- * its self-closing notes on every page. The onboarding page's own card shows the grant there, so it stays hidden.
- */
+/** The background grant of "Enter the testnet", in the site chrome so it outlives the onboarding page: sending, landed, failed with Retry, or no faucet on this network. */
 export function TestnetFundingNotice() {
   const funding = useTestnetFunding()
   const mode = useNetworkMode()

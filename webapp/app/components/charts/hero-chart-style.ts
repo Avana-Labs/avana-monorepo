@@ -1,7 +1,3 @@
-/**
- * The detail pages' hero chart look (HeroAreaChart), shared with its small copies (Hot markets' trends): the line's
- * colour per tone, and the soft fill under the line in that colour, fading downward.
- */
 export const HERO_CHART_TONES = {
   positive: {
     stroke: "#01AACF",
@@ -20,5 +16,4 @@ export const HERO_CHART_TONES = {
   },
 } as const
 
-/** The fill's opacity at the top of the plot and at its foot. */
 export const HERO_CHART_FILL_OPACITY = { top: 0.32, bottom: 0.03 } as const

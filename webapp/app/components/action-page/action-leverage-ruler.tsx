@@ -21,10 +21,7 @@ const SCALE_TICK_COUNT = 5
 /** The thumb's diameter in px: the native slider's (invisible) thumb has the same size, so dragging lands on it. */
 const THUMB_PX = 44
 
-/**
- * Pill / live value: the app's one multiple style, 2 decimals ("5.50×"), as the Loop list shows the same leverage
- * (it read "5.50×" there and "5.5×" on the slider).
- */
+/** Pill / live value: the app's one multiple style, 2 decimals ("5.50×"), as the Loop list shows the same leverage (it read "5.50×" there and "5.5×" on the slider). */
 function formatMultiplier(value: number) {
   return Number.isFinite(value) ? formatMultiple(value) : "—×"
 }
@@ -88,10 +85,6 @@ const FILL_START_ALPHA = 0.4
 
 export type LeverageSegment = { fill: number; startAlpha: number; endAlpha: number }
 
-/**
- * The track's segments, one between each pair of marks, and how much of each the value fills (0–1). The filled part
- * is one gradient from light cyan at the start to full cyan at the value, so each segment carries its slice of it.
- */
 export function leverageSegments(markCount: number, fillFraction: number): LeverageSegment[] {
   const count = Math.max(1, markCount - 1)
   const reach = clamp(fillFraction, 0, 1)
@@ -107,12 +100,7 @@ export function leverageSegments(markCount: number, fillFraction: number): Lever
 
 const cyan = (alpha: number) => `hsl(var(--brand) / ${Math.round(alpha * 1000) / 1000})`
 
-/**
- * A slider in Robinhood's pattern (C25): a segmented track with gaps at its marks, the filled segments in one
- * Avana-cyan gradient from light to full cyan and the rest grey, and a large round cyan thumb holding the value in
- * white, ringed in the page colour. A native range input under the hood keeps drag, the slider role and its ARIA;
- * arrows step and Home and End jump to the ends. The Loop page, the Loop sidebar and Borrow's Remove use it.
- */
+/** A slider in Robinhood's pattern: a segmented track with gaps at its marks, the filled segments in one Avana-cyan gradient from light to full cyan and the rest grey, and a large round cyan thumb holding the value in white, ringed in the page colour. */
 export function ActionLeverageRuler({
   value,
   onChange,
@@ -134,9 +122,7 @@ export function ActionLeverageRuler({
   label?: string
   valueSuffix?: string
   subvalue?: string
-  /** card/embedded: spacing only. field: the gray box of the Trade tabs, so Remove matches the cards above it. */
   variant?: "card" | "embedded" | "field"
-  /** The range is not read yet: the same slider at rest, with no figures and nothing to drag. */
   pending?: boolean
   /** "Max 3.7×" at the slider's end, over its right edge; a click moves the thumb there (the Loop ruler). */
   showMax?: boolean
@@ -146,8 +132,7 @@ export function ActionLeverageRuler({
   const currentValue = Number.isFinite(parsed) ? snapToStep(parsed, min, max, step) : min
   const fraction = max > min ? clamp((currentValue - min) / (max - min), 0, 1) : 0
   const ticks = useMemo(() => buildScaleTicks(min, max), [min, max])
-  // A leverage range writes no figures under the bar: the thumb holds the value, and "1x" and the max underneath read as
-  // clutter on Loop and Deleverage alike (S7-31). A percentage keeps its round, clickable marks.
+  // A leverage range writes no figures under the bar: the thumb holds the value, and "1x" and the max underneath read as clutter on Loop and Deleverage alike.
   const labels = valueSuffix ? ticks : []
   const segments = useMemo(() => leverageSegments(ticks.length, fraction), [fraction, ticks.length])
   const thumbLabel = formatThumbValue(currentValue, valueSuffix)
@@ -159,7 +144,6 @@ export function ActionLeverageRuler({
     [max, min, onChange, step],
   )
 
-  // The same keys in every browser (and in tests): an arrow moves one step, Home and End go to the ends.
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     const next =
       event.key === "ArrowRight" || event.key === "ArrowUp"
@@ -177,14 +161,12 @@ export function ActionLeverageRuler({
   }
 
   return (
-    // Inset as a card's text, with no fill or border, so the label lines up with the cards above it (L9).
     <div
       className={variant === "field" ? cn(ACTION_FIELD_SURFACE_CLASS, ACTION_SECONDARY_SURFACE_CLASS, "pb-5") : cn(ACTION_INSET_CLASS, "pb-3 pt-4")}
       data-testid="action-leverage-ruler"
     >
       {/* The label alone: the thumb holds the value, so no pill repeats it (L9). A screen reader still hears it. */}
       <div
-        // The name of a field, as the cards above it name theirs (S7-31).
         className="flex items-center justify-between gap-3 text-[14px] font-normal leading-5 text-muted-foreground"
       >
         <span>
@@ -269,7 +251,6 @@ export function ActionLeverageRuler({
         {/* Each mark's label sets the value to it (B13: 0/25/50/75/100% on Remove were not clickable). The mark the
             thumb sits on keeps its place but hides: the thumb already reads "0%", so it never shows twice. */}
         {labels.map((tick, index) =>
-          // No "0%" chip (R2#20): removing nothing is no choice. Its column stays, so the other marks keep their places.
           tick === 0 && valueSuffix === "%" ? (
             <span key={`${tick}-${index}`} aria-hidden />
           ) : (

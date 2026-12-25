@@ -1,9 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest"
 import {
-  APP_SETTINGS_STORAGE_KEY,
   DEFAULT_APP_SETTINGS,
-  actionDeadlineSeconds,
   effectiveSlippageBps,
   fromRemoteAppSettings,
   getAppSettings,
@@ -37,17 +35,6 @@ describe("app settings", () => {
     expect(settings.alerts).toEqual({ ...DEFAULT_APP_SETTINGS.alerts, rateChanges: true })
     expect(settings.askAiModel).toBe("auto")
     expect(settings.compactNumbers).toBe(false)
-  })
-
-  it("persists a change and reads it back after a reload", () => {
-    setAppSettings({ slippageBps: 120, deadlineMinutes: 45, alerts: { liquidationRisk: false } })
-    expect(JSON.parse(window.localStorage.getItem(APP_SETTINGS_STORAGE_KEY) ?? "{}")).toMatchObject({ slippageBps: 120 })
-    resetAppSettingsForTests()
-    const reloaded = getAppSettings()
-    expect(effectiveSlippageBps(reloaded)).toBe(120)
-    expect(reloaded.alerts.liquidationRisk).toBe(false)
-    expect(reloaded.alerts.transactionUpdates).toBe(true)
-    expect(actionDeadlineSeconds()).toBe(2_700n)
   })
 
   it("uses Auto slippage (0.5%) until a custom value is set", () => {

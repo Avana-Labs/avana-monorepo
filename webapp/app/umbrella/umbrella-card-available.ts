@@ -9,7 +9,6 @@ export function chainUmbrellaDeployments(): UmbrellaDeployment[] {
   }
 }
 
-/** Whether this deployment can show the Umbrella card: always in Sandbox, else when Umbrella is configured. */
 export function umbrellaCardAvailable(): boolean {
   return isSandboxPage() || chainUmbrellaDeployments().length > 0
 }

@@ -29,14 +29,9 @@ type PoolHeroProps = {
   hideIdentity?: boolean
 }
 
-/**
- * The pool's three links (C36): the pool's DEX (its pools list: the page has no DEX pool address), X on the pair and
- * DeFiLlama, in the identity row on desktop only (C20).
- */
 export function PoolHeroLinks({ detail }: { detail: PoolDetail }) {
   const mode = useNetworkMode()
   const links = poolLearnLinks({
-    // The name that says the DEX's version: the DEX label alone ("Uniswap") read as v3 on a v4 pool (B8).
     venue: versionedVenue(detail.row.dexLabel, detail.hero.venue, detail.hero.marketLabel, detail.row.spokeLabel),
     chainLabel: detail.hero.chain,
     realNetwork: mode === null,
@@ -60,8 +55,6 @@ export function PoolHeroIdentity({
   const heroMorphKey = useHereMorphKey()
   const contract = detail.hero.contract ?? null
   const [first, second] = detail.hero.visuals
-  // The identity row's chips, also handed to this page's next loading shell (T4). UX19: three, the
-  // network, the pool's family ("Uniswap v3 Stable") and its address; the fee tier is in About.
   const identity = {
     chainLabel: detail.hero.chain,
     venueLabel: heroVenueLabel(
@@ -106,23 +99,17 @@ export function PoolHeroIdentity({
 }
 
 export function PoolHero(props: PoolHeroProps) {
-  // The route already merges its server-preloaded Convex series into `detail`.
-  // Keep that first real snapshot through hydration instead of handing the chart
-  // to a second client subscription whose initial result can replace the numbers.
+  // Keep that first real snapshot through hydration instead of handing the chart to a second client subscription whose initial result can replace the numbers.
   return <PoolHeroView {...props} />
 }
 
 function PoolHeroView({ detail, leading, actions, className, hideIdentity = false }: PoolHeroProps) {
   const { t } = useTranslation()
-  // A pool page holds pledged collateral: its first tab is "Pledged", as Key Statistics names it.
   const metricTabs = React.useMemo(() => [t("Pledged"), t("Borrowed"), t("Utilization")], [t])
   const [activeMetricTab, setActiveMetricTab] = React.useState(metricTabs[0])
   React.useEffect(() => {
     setActiveMetricTab(metricTabs[0])
   }, [metricTabs])
-  // Prefer Convex-backed feeds for every hero tab. Borrowed/Utilization used to
-  // read mock series seeded from spoke.liquidityUsd (~$1.25B), which disagreed
-  // with the Convex deposited total (~$63M) on the same page.
   const feed = React.useMemo(() => {
     if (activeMetricTab === metricTabs[1]) {
       return (

@@ -21,7 +21,6 @@ export type DashboardWalletBalanceRow = {
   unitPriceUsd?: number
   ltvPct?: number
   unsupportedLp?: UnsupportedLp
-  /** Held, but no price values it (a failed or zero feed): shown as "Price unavailable", left out of totals. */
   priceUnavailable?: boolean
 }
 
@@ -50,11 +49,6 @@ export function getUserSwapBalances(walletId: string, balances: UserAssetBalance
   return balances.filter((balance) => balance.walletId === walletId)
 }
 
-/**
- * Rows currently available to the wallet owner. Returned product balances are included, while
- * deposited, pledged, and active positions remain on their product tab. A canonical liquid token
- * row wins over an available product mirror so the dashboard cannot double-count it.
- */
 export function selectDashboardWalletValueRows(rows: DashboardWalletBalanceRow[]): DashboardWalletBalanceRow[] {
   const candidates = rows.filter(
     (row) =>
@@ -75,13 +69,7 @@ export function buildDashboardWalletBalanceRows({
   walletId: string
   balances?: UserAssetBalance[]
   context?: SwapContext
-  /**
-   * Live reactive token price lookup (symbol → USD), e.g. `useCanonicalPriceFor()`.
-   * When provided, NON-LP rows are valued at `amount × priceFor(symbol)` so the wallet
-   * reflects the current oracle instead of the frozen `valueUsd` stored at tx time. LP
-   * rows keep their stored value (the canonical LP basis shown on the detail pages);
-   * an unpriced symbol falls back to the stored value / static catalog price.
-   */
+  /** Live reactive token price lookup (symbol → USD), e.g. When provided, NON-LP rows are valued at `amount × priceFor(symbol)` so the wallet reflects the current oracle instead of the frozen `valueUsd` stored at tx time. */
   priceFor?: (symbol: string) => number | undefined
 }): DashboardWalletBalanceRow[] {
   const merged = new Map<string, UserAssetBalance>()
@@ -107,11 +95,9 @@ export function buildDashboardWalletBalanceRows({
     .map((balance) => {
       const asset = getSwapAsset(balance.assetId)
       const eligibility = getSwapEligibility(balance, context)
-      // The catalog's price is a placeholder (0 for ETH): only a real one values a row without a live price.
       const catalogValueUsd = asset?.priceUsd ? balance.amount * asset.priceUsd : null
       const storedValueUsd = balance.valueUsd ?? catalogValueUsd
-      // Reprice NON-LP tokens off the live oracle when available so the wallet is reactive
-      // and never pinned to a frozen stored value. LP rows keep the canonical stored basis.
+      // Reprice NON-LP tokens off the live oracle when available so the wallet is reactive and never pinned to a frozen stored value.
       const isLpToken = balance.isLpToken ?? asset?.isLpToken ?? false
       const livePrice = !isLpToken ? priceFor?.(asset?.symbol ?? balance.assetId) : undefined
       const hasLivePrice = livePrice != null && Number.isFinite(livePrice) && livePrice > 0
@@ -123,8 +109,6 @@ export function buildDashboardWalletBalanceRows({
         (isLpToken ? !(valueUsd > 0) : !hasLivePrice && !(storedValueUsd! > 0))
       const amount = balance.amount
       const symbol = asset?.symbol ?? balance.symbol ?? formatTokenDisplaySymbol(balance.assetId)
-      // Tokens outside the swap catalog (e.g. OP from rewards) are stored with name = ticker;
-      // prefer the catalog-wide token name ("Optimism") over repeating the ticker.
       const storedName = balance.name && balance.name.toUpperCase() !== symbol.toUpperCase() ? balance.name : undefined
       return {
         id: balance.id,

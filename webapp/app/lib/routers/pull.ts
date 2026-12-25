@@ -30,7 +30,7 @@ import { reportWalletStep, TRANSACTION_STEP, type WalletStep } from "./wallet-st
  * call's total: one transaction, no signature. Only Permit2 is ever approved for the maximum, never the router.
  *
  * No action is ever sent as a wallet batch (`wallet_sendCalls`): every batch made wallets warn "multiple transactions
- * … could transfer assets" (S7-54, S7-58), so each action is its signatures plus one transaction.
+ * … could transfer assets", so each action is its signatures plus one transaction.
  */
 
 export type PullLeg = { token: Address; amount: bigint }

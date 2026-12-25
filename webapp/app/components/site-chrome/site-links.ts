@@ -2,21 +2,15 @@ import { AVANA_EXTERNAL_LINKS } from "@/app/components/external-links"
 
 export type HeaderNavLink = {
   href: string
-  /** Translated at the call site. */
   label: string
-  /** Other paths that make this link current. */
   alsoActiveOn?: readonly string[]
 }
 
-/** The desktop header's menu, left to right. Every item looks the same, at every width: Ask AI and Umbrella are plain
- * text items too (Umbrella was an icon below xl, the one item that read differently). */
 export const HEADER_NAV_LINKS: readonly HeaderNavLink[] = [
-  { href: "/", label: "Trade", alsoActiveOn: ["/swap"] },
-  // Also current on a Hub asset's page (/earn/assets/<id>), Earn's detail page.
+  { href: "/", label: "Trade", alsoActiveOn: ["/actions/swap"] },
   { href: "/earn", label: "Earn" },
   { href: "/borrow", label: "Borrow" },
   { href: "/loop", label: "Loop" },
-  // Also current at /dashboard, the old address next.config.mjs rewrites to the Portfolio.
   { href: "/portfolio", label: "Portfolio", alsoActiveOn: ["/dashboard"] },
   { href: "/rewards", label: "Rewards" },
   { href: "/umbrella", label: "Umbrella" },
@@ -46,21 +40,13 @@ export const SITE_LINKS = {
 } as const
 
 export type ResourceLink = {
-  /** Translated at the call site. */
   label: string
-  /** `explorer` resolves to the current network's block explorer. */
   href: string | "explorer"
   external: boolean
 }
 
-/**
- * The Settings panel's Resources section, before its Ask AI section. The desktop gear panel and the phone menu's
- * Settings sheet both render it from this one list, so they always show the same links.
- */
 export const RESOURCE_LINKS: readonly ResourceLink[] = [
-  // First: Avana's own site. It replaced the block-explorer row, which every receipt links already.
   { label: "Explore", href: SITE_LINKS.home, external: true },
-  // "Read the ARFC" comes back here once the post has an address: it opened the forum's front page.
   { label: "Contract addresses", href: SITE_LINKS.contractAddresses, external: true },
   { label: "Developers", href: SITE_LINKS.developers, external: true },
   { label: "GitHub", href: SITE_LINKS.github, external: true },

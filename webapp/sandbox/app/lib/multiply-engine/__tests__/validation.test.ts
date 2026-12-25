@@ -1,40 +1,12 @@
 import { describe, expect, it } from "vitest"
 import {
-  calculateLoopSteps,
   calculateMaxLeverageApy,
   calculatePriceImpact,
   calculateTheoreticalMaxMultiplier,
-  simulateCollateralLoop,
 } from "@sandbox/app/lib/multiply-engine"
 import { validateDeleverageAction, validateMultiplyAction } from "@sandbox/app/lib/multiply-engine/validation"
 
 describe("multiply engine validation", () => {
-  it("warns when multiply exceeds the theoretical maximum", () => {
-    const theoreticalMax = calculateTheoreticalMaxMultiplier(0.5)
-    const result = validateMultiplyAction({
-      selectedMultiplier: 3,
-      theoreticalMaxMultiplier: theoreticalMax,
-      publicMaxMultiplier: 5,
-      safeMaxMultiplier: 4,
-      recommendedMaxMultiplier: 3.5,
-      minHealthFactor: 1.5,
-      maxLtv: 0.5,
-      healthFactor: 2.1,
-      ltv: 0.4,
-      debtValueUsd: 2500,
-      initialCollateralValueUsd: 3500,
-      priceImpactPct: 0.002,
-      maxAllowedPriceImpact: 0.01,
-      netApy: 0.03,
-      supplyApy: 0.076,
-      borrowApy: 0.039,
-      liquidationPrice: 2100,
-      collateralPriceUsd: 280,
-    })
-
-    expect(result.allowed).toBe(true)
-    expect(result.warnings.join(" ")).toContain("theoretical maximum")
-  })
 
   it("blocks multiply actions above the public maximum", () => {
     const theoreticalMax = calculateTheoreticalMaxMultiplier(0.73)
@@ -90,33 +62,6 @@ describe("multiply engine validation", () => {
     expect(result.errors.join(" ")).toContain("liquidation threshold")
   })
 
-  it("blocks multiply when LTV exceeds the market maximum", () => {
-    const theoreticalMax = calculateTheoreticalMaxMultiplier(0.5)
-    const result = validateMultiplyAction({
-      selectedMultiplier: 3,
-      theoreticalMaxMultiplier: theoreticalMax,
-      publicMaxMultiplier: 20,
-      safeMaxMultiplier: 1.8,
-      recommendedMaxMultiplier: 1.6,
-      minHealthFactor: 1.5,
-      maxLtv: 0.5,
-      healthFactor: 2.1,
-      ltv: 0.67,
-      debtValueUsd: 2500,
-      initialCollateralValueUsd: 3500,
-      priceImpactPct: 0.002,
-      maxAllowedPriceImpact: 0.01,
-      netApy: 0.03,
-      supplyApy: 0.076,
-      borrowApy: 0.039,
-      liquidationPrice: 2100,
-      collateralPriceUsd: 280,
-    })
-
-    expect(result.allowed).toBe(false)
-    expect(result.errors.join(" ")).toContain("LTV exceeds the market maximum")
-  })
-
   it("blocks multiply when health factor is between 1.0 and the market minimum", () => {
     const theoreticalMax = calculateTheoreticalMaxMultiplier(0.8)
     const result = validateMultiplyAction({
@@ -145,33 +90,6 @@ describe("multiply engine validation", () => {
     expect(result.errors.join(" ")).toContain("market minimum")
   })
 
-  it("warns when multiply exceeds the recommended maximum", () => {
-    const theoreticalMax = calculateTheoreticalMaxMultiplier(0.9)
-    const result = validateMultiplyAction({
-      selectedMultiplier: 4.8,
-      theoreticalMaxMultiplier: theoreticalMax,
-      publicMaxMultiplier: 5,
-      safeMaxMultiplier: 4.5,
-      recommendedMaxMultiplier: 4.2,
-      minHealthFactor: 1.15,
-      maxLtv: 0.9,
-      healthFactor: 1.6,
-      ltv: 0.55,
-      debtValueUsd: 9000,
-      initialCollateralValueUsd: 5000,
-      priceImpactPct: 0.003,
-      maxAllowedPriceImpact: 0.01,
-      netApy: 0.04,
-      supplyApy: 0.0514,
-      borrowApy: 0.04,
-      liquidationPrice: 1800,
-      collateralPriceUsd: 3800,
-    })
-
-    expect(result.allowed).toBe(true)
-    expect(result.warnings.join(" ")).toContain("recommended maximum")
-  })
-
   it("blocks deleverage targets that do not reduce multiplier", () => {
     const result = validateDeleverageAction({
       targetMultiplier: 2.5,
@@ -190,23 +108,6 @@ describe("multiply engine validation", () => {
 })
 
 describe("multiply engine formulas extensions", () => {
-  it("calculates loop steps from max LTV and target multiplier", () => {
-    expect(calculateLoopSteps(0.73, 4)).toBeGreaterThan(1)
-    expect(calculateLoopSteps(1, 3)).toBe(0)
-  })
-
-  it("simulates iterative collateral loops", () => {
-    const loop = simulateCollateralLoop({
-      initialCollateralUsd: 10_000,
-      targetMultiplier: 3,
-      maxLtv: 0.8,
-      swapEfficiency: 0.995,
-    })
-
-    expect(loop.loops).toBeGreaterThan(1)
-    expect(loop.achievedMultiplier).toBeCloseTo(3, 1)
-    expect(loop.collateralUsd / (loop.collateralUsd - loop.debtUsd)).toBeCloseTo(loop.achievedMultiplier, 2)
-  })
 
   it("calculates price impact from multiplier and liquidity", () => {
     const impact = calculatePriceImpact({

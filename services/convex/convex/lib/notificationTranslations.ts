@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The notification keys of lib/notificationText.ts in the app's 13 other languages, for the Web Push send, which runs
-// here and cannot load the webapp's dictionaries. A copy of webapp/app/lib/i18n/locales: the webapp test
-// notification-translations.test.ts fails when the two differ. "Loop", which no dictionary lists, is the same word in all.
 
-/** Key → language code (the profile's `language`, "FR") → text. */
 export const NOTIFICATION_TRANSLATIONS: Readonly<Record<string, Readonly<Partial<Record<string, string>>>>> = {
   "Deposit confirmed": {
     ZH: "存入已确认",

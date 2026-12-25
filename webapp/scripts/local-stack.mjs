@@ -1,12 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The webapp's dev server on the local stack (the operator local stack starts it as its `webapp` process).
-//
-//   node scripts/local-stack.mjs <path to deployments-local/stack/stack.env>
-//
-// Reads the stack's endpoints from stack.env, sets the webapp's environment from them and runs `next dev` on the
-// stack's webapp origin. The two values the webapp shares with the local Convex deployment (the rate-limit secret and
-// the SIWE signing key) are random files in the stack's secrets folder, made on first use; no value is written here.
+// The webapp's dev server on the local stack (the operator local stack starts it as its `webapp` process). node scripts/local-stack.mjs <path to deployments-local/stack/stack.env> Reads the stack's endpoints from stack.env, sets the webapp's environment from them and runs `next dev` on the stack's webapp origin.
 
 import { spawn } from "node:child_process"
 import crypto from "node:crypto"
@@ -51,7 +45,6 @@ const sessionJwk = () => {
   return JSON.stringify({ ...privateKey.export({ format: "jwk" }), kid: crypto.randomUUID(), alg: "RS256" })
 }
 
-// The stack lists its chains Ethereum first, then Base.
 const [ethereumId, baseId] = need("STACK_CHAIN_IDS").split(",")
 const webapp = new URL(need("STACK_WEBAPP_URL"))
 const env = {

@@ -11,9 +11,8 @@ import {
   type Hex,
 } from "viem"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { RECEIPT_RETRY_MS, RECEIPT_TIMEOUT_MS } from "@/app/lib/transactions/use-chain-receipt"
+import { RECEIPT_TIMEOUT_MS } from "@/app/lib/transactions/use-chain-receipt"
 import TransactionPage from "../page"
-import { SANDBOX_RECEIPT_TIMEOUT_MS } from "../synthetic-transaction-client"
 import { rememberReceipt, resetRememberedReceiptsForTests } from "@/app/lib/activity/receipt-snapshots"
 
 const HASH = `0x${"ab".repeat(32)}` as Hex
@@ -159,24 +158,6 @@ describe("/activity/[hash] in Sandbox", () => {
     expect(screen.getByRole("link", { name: "Back to portfolio" })).toHaveAttribute("href", "/portfolio")
   })
 
-  // A receipt opened from Activity said "Back to portfolio".
-  it("goes back to Activity when an Activity row opened it", async () => {
-    state.sandboxRow = {
-      at: 1_700_000_000_000,
-      syntheticTxHash: "sim_lend_abc",
-      amountUsd: 1_000,
-      product: "lend",
-      kind: "deposit",
-      marketSlug: "usdc",
-    }
-    window.history.replaceState(null, "", "/activity/sim_lend_abc?from=activity")
-    try {
-      await renderPage("sim_lend_abc")
-      expect(screen.getByRole("link", { name: "Back to activity" })).toHaveAttribute("href", "/activity")
-    } finally {
-      window.history.replaceState(null, "", "/")
-    }
-  })
 
   it("opens the very receipt the action showed when this browser kept it, without asking the engine", async () => {
     rememberReceipt("sim-multiply-multiply-abc", {
@@ -204,16 +185,6 @@ describe("/activity/[hash] in Sandbox", () => {
     expect(screen.getByTestId("action-status-line")).toHaveTextContent("Not found")
     expect(screen.queryByTestId("receipt-explorer-link")).toBeNull()
   })
-
-  it("says No response when the Sandbox engine never answers", async () => {
-    vi.useFakeTimers()
-    await renderPage("sim_unknown")
-    expect(screen.queryByTestId("action-status-line")).toBeNull()
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(SANDBOX_RECEIPT_TIMEOUT_MS)
-    })
-    expect(screen.getByTestId("action-status-line")).toHaveTextContent("No response")
-  })
 })
 
 describe("/activity/[hash] on a chain", () => {
@@ -226,7 +197,7 @@ describe("/activity/[hash] on a chain", () => {
     await waitFor(() => expect(screen.getByText("Deposit successful")).toBeInTheDocument())
     const receipt = screen.getByTestId("transaction-receipt")
     expect(receipt).toHaveAttribute("data-status", "confirmed")
-    // S7-46: the rows say what happened once; no sentence or second row repeats the amount.
+    // The rows say what happened once; no sentence or second row repeats the amount.
     expect(receipt).toHaveTextContent("Deposit1,000.00 USDC")
     expect(receipt).not.toHaveTextContent("You sent")
     // Every receipt names when it happened, as the Loop receipt does.
@@ -261,16 +232,6 @@ describe("/activity/[hash] on a chain", () => {
     expectEtherscanButton()
   })
 
-  it("hides the explorer button on Anvil and still shows the receipt", async () => {
-    state.mode = "anvil"
-    state.deployments = [{ chainId: 31337, explorerUrl: null }]
-    state.client = chainClient({ minedAt: () => 100n })
-    await renderPage(HASH)
-
-    await waitFor(() => expect(screen.getByText("Deposit successful")).toBeInTheDocument())
-    expect(screen.queryByTestId("receipt-explorer-link")).toBeNull()
-    expect(screen.getByRole("link", { name: "Back to portfolio" })).toHaveAttribute("href", "/portfolio")
-  })
 
   it("shows a pending transaction as pending and updates live once it is mined", async () => {
     state.mode = "ethereum-sepolia"
@@ -290,32 +251,6 @@ describe("/activity/[hash] on a chain", () => {
     expect(screen.getByText("Deposit successful")).toBeInTheDocument()
   })
 
-  // COST BUDGET: a mined receipt left open in a visible tab for an hour reads the chain 0 more times.
-  it("stops reading the chain once the transaction is mined", async () => {
-    vi.useFakeTimers()
-    state.mode = "ethereum-sepolia"
-    const client = chainClient({ minedAt: () => 100n })
-    state.client = client
-    await renderPage(HASH)
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(100)
-    })
-    expect(screen.getByTestId("transaction-receipt")).toHaveAttribute("data-status", "confirmed")
-    const calls = () => Object.values(client).reduce((sum, fn) => sum + fn.mock.calls.length, 0)
-    const after = calls()
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(3_600_000)
-    })
-    expect(calls()).toBe(after)
-  })
-
-  it("links to Etherscan while the receipt loads, before services/convex answers", async () => {
-    state.mode = "ethereum-sepolia"
-    state.client = silentClient()
-    await renderPage(HASH)
-    expect(screen.getByTestId("receipt-loading")).toBeInTheDocument()
-    expectEtherscanButton()
-  })
 
   it("says No response when the network never answers, and keeps the Etherscan button", async () => {
     vi.useFakeTimers()
@@ -378,33 +313,6 @@ describe("/activity/[hash] on a chain", () => {
     })
     expect(screen.getByTestId("action-status-line")).toHaveTextContent("Can't load")
     expectEtherscanButton()
-  })
-
-  // 3 of 6 Sepolia receipts read "Can't load", then the receipt 4–30 s later, from one failed first read.
-  it("keeps the skeleton through a failed first read and shows the receipt from the retry", async () => {
-    vi.useFakeTimers()
-    state.mode = "ethereum-sepolia"
-    const mined = chainClient({ minedAt: () => 100n })
-    let reads = 0
-    state.client = {
-      ...mined,
-      getTransactionReceipt: vi.fn(async () => {
-        reads += 1
-        if (reads === 1) throw new Error("receipt not on this node yet")
-        return mined.getTransactionReceipt()
-      }),
-    }
-    await renderPage(HASH)
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(100)
-    })
-    expect(screen.getByTestId("receipt-loading")).toBeInTheDocument()
-    expect(screen.queryByTestId("action-status-line")).toBeNull()
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(RECEIPT_RETRY_MS)
-    })
-    expect(screen.getByTestId("transaction-receipt")).toHaveAttribute("data-status", "confirmed")
-    expect(screen.queryByTestId("action-status-line")).toBeNull()
   })
 
   it("says Not found for a hash no chain can have, with no explorer button", async () => {

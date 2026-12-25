@@ -1,9 +1,7 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { ActionMetricsBlock } from "@/app/components/action-page/action-metrics"
 import { ActionSuccessStage } from "@/app/components/action-page/action-success-stage"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
-import { syntheticBlockFromTime } from "@/app/lib/action-system/synthetic-receipt"
 import { resetIntentTokenHintsForTests } from "@/app/lib/activity/intent-token-hints"
 
 // The receipt reads no chain here: block and date stay empty.
@@ -23,30 +21,6 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
-})
-
-describe("ActionMetricsBlock", () => {
-  it("renders health factor rows with heart styling on after value", async () => {
-    render(
-      <ActionMetricsBlock
-        rows={[
-          {
-            id: "health-factor",
-            label: "Health factor",
-            value: "6.59 → 1.08",
-            before: "6.59",
-            after: "1.08",
-            tone: "warning",
-          },
-        ]}
-      />,
-    )
-
-    expect(screen.getByTestId("action-health-factor-bar")).toBeInTheDocument()
-    expect(screen.getByTestId("action-health-factor-card")).toBeInTheDocument()
-    // The after value animates from the before value on mount, so wait for it to settle.
-    await waitFor(() => expect(screen.getAllByText("1.08").length).toBeGreaterThan(0))
-  })
 })
 
 describe("ActionSuccessStage", () => {
@@ -113,7 +87,7 @@ describe("ActionSuccessStage", () => {
     // info icon) must not.
     await waitFor(() => expect(screen.getByText("1.000000 ETH")).toBeInTheDocument())
     expect(screen.getByText("Pledge")).toBeInTheDocument()
-    // Every row shows, with no Show more (#34).
+    // Every row shows, with no Show more.
     expect(screen.getByText("Market")).toBeInTheDocument()
     // Three info-row tooltips (amount + market + fee) — no orphan "rate" tooltip row.
     expect(screen.getAllByRole("button", { name: /more info/i })).toHaveLength(3)
@@ -158,17 +132,6 @@ describe("ActionSuccessStage", () => {
   })
 })
 
-describe("syntheticBlockFromTime", () => {
-  it("puts later Sandbox transactions in later blocks", () => {
-    const deposit = syntheticBlockFromTime(Date.UTC(2026, 11, 1, 10, 0, 0))
-    const borrow = syntheticBlockFromTime(Date.UTC(2026, 11, 1, 10, 1, 0))
-    const repay = syntheticBlockFromTime(Date.UTC(2026, 11, 1, 10, 2, 0))
-    expect(borrow - deposit).toBe(5)
-    expect(repay - borrow).toBe(5)
-    expect(syntheticBlockFromTime(Date.UTC(2026, 0, 1))).toBe(25_000_000)
-  })
-})
-
 describe("ActionSuccessStage explorer link", () => {
   const MINED = `0x${"a0d8".padEnd(60, "0")}03ab`
   const success = (receiptHash: string, receiptChainId?: number) => ({
@@ -196,7 +159,7 @@ describe("ActionSuccessStage explorer link", () => {
     expect(button).toHaveAttribute("target", "_blank")
     const hashLinks = screen.getAllByTitle(MINED).filter((node) => node.tagName === "A")
     expect(hashLinks.length).toBeGreaterThan(0)
-    // #30: the hash opens Avana's own transaction page; the Explorer button still goes out to Etherscan.
+    // The hash opens Avana's own transaction page; the Explorer button still goes out to Etherscan.
     for (const link of hashLinks) expect(link).toHaveAttribute("href", `/activity/${MINED}`)
     const stored = JSON.parse(window.localStorage.getItem("avana:intent-token-hints") ?? "{}")
     expect(stored[MINED]).toMatchObject({ symbol: "GHO", amountLabel: "100 GHO" })

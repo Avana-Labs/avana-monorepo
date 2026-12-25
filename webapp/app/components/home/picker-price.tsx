@@ -7,11 +7,6 @@ import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { priceTrendOf, usePriceTrends } from "@/app/lib/prices/use-price-trends"
 import { cn } from "@/lib/utils"
 
-/**
- * The right side of a token picker's row, for a token that shows no balance: the Hot markets graph over the token's
- * last 24 hours, its price, and the day's change. The price column is as wide as the list's longest price, so every
- * graph ends on one line.
- */
 export function usePickerPrices(open: boolean, symbols: readonly string[]) {
   const { price: format } = useCurrency()
   const priceFor = useCanonicalPriceFor()

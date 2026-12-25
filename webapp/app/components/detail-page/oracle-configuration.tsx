@@ -13,8 +13,6 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatRelativeTime } from "@/app/lib/detail-page/transaction-history"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { STAT_VALUE_CLASS } from "@/app/lib/ui/stat-value-size"
-// The 13px list text and 12px caption: the size this layout was drawn at (the table cell class is now the list pages'
-// 15px), so it matches the page's other detail tables (lib/ui/detail-table.ts).
 import { LIST_TEXT_CLASS, SECTION_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 
@@ -29,7 +27,6 @@ import { cn } from "@/lib/utils"
  */
 export type OracleConfiguration = {
   kind: "lp" | "asset"
-  /** The priced token ("USDC"), or the LP pair label. */
   symbol: string
   oraclePriceUsd: number | null
   /** Unix seconds of the latest recorded oracle price. */
@@ -38,14 +35,10 @@ export type OracleConfiguration = {
   marketPriceUsd: number | null
   /** The contract the protocol reads the price from (LPOracle, or Aave V4's oracle). */
   oracleContract: OracleContract | null
-  /** The feeds behind the price: both tokens' feeds for LP collateral, the reserve's feed for an asset. */
   feeds: readonly OracleFeed[]
   /** The feed's heartbeat in seconds, when known: a price older than this is stale. */
   heartbeatSeconds?: number | null
-  /** The market's side the feeds price: LP collateral, a loan (debt) asset or a supplied asset. */
   role?: { kind: "collateral" | "loan" | "supply"; asset: string }
-  // The fields below are filled by the data layer for richer layouts; this two-column layout does not draw them.
-  /** A Loop market's debt leg: the feed of the asset its loops borrow. */
   loan?: { asset: string; feeds: readonly OracleFeed[] }
   /** The Sandbox's simulated oracle: no contract, creation or administration of its own. */
   sandbox?: boolean
@@ -53,17 +46,12 @@ export type OracleConfiguration = {
   createdHref?: string | null
   /** Chain mode: the oracle's events on the explorer, where each `UpdateReserveSource` dates a feed. */
   sourceHref?: string | null
-  /** Who can change the price source: the holder of the Spoke's price-source role, from the deployment. */
   admin?: { label: string; address: string | null; href: string | null } | null
 }
 
-/**
- * The heartbeat assumed when the feed's own is unknown: a day, the longest Chainlink heartbeat on the listed feeds, so
- * a price is only called stale once every such feed would have updated.
- */
+/** The heartbeat assumed when the feed's own is unknown: a day, the longest Chainlink heartbeat on the listed feeds, so a price is only called stale once every such feed would have updated. */
 export const DEFAULT_FEED_HEARTBEAT_SECONDS = 24 * 60 * 60
 
-/** True when the price at `updatedAt` (Unix seconds) is older than the feed's heartbeat at `nowMs`. */
 export function isOraclePriceStale(
   updatedAt: number | null,
   nowMs: number,
@@ -78,15 +66,10 @@ export type OracleContract = { address: string; href?: string | null }
 
 /** One price source behind the oracle price. */
 export type OracleFeed = {
-  /** The feed's pair, as the feed names it ("ETH / USD"). */
   pair: string
   provider: string
-  /**
-   * What the source is: a price feed with rounds, a fixed price (GHO's $1), or the Sandbox's own market price for a
-   * token the repo records no feed for. Defaults to a price feed.
-   */
+  /** What the source is: a price feed with rounds, a fixed price (GHO's $1), or the Sandbox's own market price for a token the repo records no feed for. */
   source?: "feed" | "fixed" | "sandbox"
-  /** The token the feed prices ("WETH"). */
   token?: string
   /** The feed contract the oracle reads (a Chainlink feed's proxy). */
   address?: string | null
@@ -98,7 +81,6 @@ export type OracleFeed = {
   decimals?: number | null
   /** Unix seconds of the feed's latest round (`latestRoundData`). */
   updatedAt?: number | null
-  /** The feed's latest answer in USD. */
   priceUsd?: number | null
 }
 
@@ -109,13 +91,11 @@ const HELP = {
   assetSource: "Aave V4's oracle. The protocol reads this asset's price from it.",
 } as const
 
-/** Providers with a logo in the asset icons. */
 const PROVIDER_ICON: Record<string, string> = { Chainlink: "CHAINLINK", Aave: "AAVE" }
 
-/** What the Updates column's "24h / 0.25%" means. */
 const UPDATES_HELP = "The feed updates at least this often, or sooner when the price moves by this much."
 
-/** A table cell's text: the Portfolio 2 list text, wrapping when a language needs more room (SM-15: never cut). */
+/** A table cell's text: the Portfolio 2 list text, wrapping when a language needs more room (never cut). */
 const CELL_CLASS = cn(LIST_TEXT_CLASS, "h-8 break-words px-2 align-middle")
 const HEAD_CLASS = cn(
   STAT_LABEL_CLASS,
@@ -132,7 +112,6 @@ function Label({ text, help }: { text: string; help: string }) {
   )
 }
 
-/** A price: the figure on one line at the stat size, then "per {pair}" under it in the muted stat label. */
 function PriceFigure({ value, unit, loading }: { value: number | null; unit: string; loading: boolean }) {
   const { t } = useTranslation()
   const { price } = useCurrency()
@@ -161,7 +140,6 @@ function PriceFigure({ value, unit, loading }: { value: number | null; unit: str
   )
 }
 
-/** "24h", "20m", in the page's language. */
 function formatDuration(seconds: number, locale: string): string {
   const unit = seconds % 3600 === 0 ? "hour" : seconds % 60 === 0 ? "minute" : "second"
   const amount = unit === "hour" ? seconds / 3600 : unit === "minute" ? seconds / 60 : seconds
@@ -219,12 +197,7 @@ function FeedName({ feed }: { feed: OracleFeed }) {
 
 type Row = { feed: OracleFeed; provider: string; cadence: string; latest: string }
 
-/**
- * The feed table: Feed | Provider | Updates (the heartbeat and the deviation that make the feed update) | Latest price;
- * the price's age is the price column's (C29). No group row naming the market's side: the price's unit above says it
- * (C34). From `sm` a table in 32px rows; on a phone each feed is a stacked block, its name then its
- * values in pairs.
- */
+/** No group row naming the market's side: the price's unit above says it . */
 function FeedTable({ oracle, loading }: { oracle: OracleConfiguration; loading: boolean }) {
   const { t, language } = useTranslation()
   const { price } = useCurrency()
@@ -318,10 +291,7 @@ function FeedTable({ oracle, loading }: { oracle: OracleConfiguration; loading: 
   )
 }
 
-/**
- * Counts how often `signal` changed since mount (the "previous value" pattern: state set during
- * render, no effect), so a new oracle read can replay the dot's pulse.
- */
+/** Counts how often `signal` changed since mount (the "previous value" pattern: state set during render, no effect), so a new oracle read can replay the dot's pulse. */
 function useChangeCount(signal: string): number {
   const [seen, setSeen] = useState(signal)
   const [count, setCount] = useState(0)
@@ -332,10 +302,7 @@ function useChangeCount(signal: string): number {
   return count
 }
 
-/**
- * The live dot: a soft ring pings while the oracle price is read live, and a stronger ring
- * plays once each time a new price arrives. No animation under prefers-reduced-motion.
- */
+/** The live dot: a soft ring pings while the oracle price is read live, and a stronger ring plays once each time a new price arrives. */
 function LiveDot({ pulse }: { pulse: number }) {
   return (
     <span className="relative flex size-2 shrink-0" aria-hidden data-testid="oracle-live-dot" data-pulse={pulse}>

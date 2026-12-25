@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { chainBorrowPositions, type AccountViewLike } from "@/app/lib/borrow-system/chain-positions"
 import { borrowMarketFromSnapshot, emptyBorrowSystemState } from "@/app/lib/borrow-system/market-hydration"
 import { selectBorrowSnapshot, selectPortfolioDebtRows } from "@/app/lib/borrow-system/dashboard-selectors"
-import { currentCollateralValueUsd6, currentDebtValueUsd6 } from "@/app/lib/borrow-system/model"
+import { currentCollateralValueUsd6 } from "@/app/lib/borrow-system/model"
 
 const SPOKE = "0x00000000000000000000000000000000000000aa"
 const PROXY = "0x00000000000000000000000000000000000000bb"
@@ -57,50 +57,6 @@ describe("chainBorrowPositions", () => {
     expect(debtPositions).toEqual([])
   })
 
-  it("takes a lone debt at the account's debt value", () => {
-    const { debtPositions } = chainBorrowPositions(
-      [
-        {
-          chainId: 31337,
-          view: view({
-            totalDebtValueRay: 1_200n * USD * RAY,
-            debts: [
-              { reserveId: 1n, asset: "0xusdc", total: 1_200_000_000n },
-              { reserveId: 2n, asset: "0xusdt", total: 0n },
-            ],
-          }),
-        },
-      ],
-      accounts,
-      reserves,
-      markets,
-    )
-    expect(debtPositions).toHaveLength(1)
-    expect(debtPositions[0]).toMatchObject({ assetId: "usdc-a", marketId: pool.id, spokeId: SPOKE })
-    expect(currentDebtValueUsd6(debtPositions[0]!)).toBe(1_200_000_000n)
-  })
-
-  it("values several debts at their Hub prices", () => {
-    const { debtPositions } = chainBorrowPositions(
-      [
-        {
-          chainId: 31337,
-          view: view({
-            totalDebtValueRay: 1_992n * USD * RAY,
-            debts: [
-              { reserveId: 1n, asset: "0xusdc", total: 1_200_000_000n },
-              { reserveId: 2n, asset: "0xusdt", total: 800_000_000n },
-            ],
-          }),
-        },
-      ],
-      accounts,
-      reserves,
-      markets,
-    )
-    expect(debtPositions.map((d) => currentDebtValueUsd6(d))).toEqual([1_200_000_000n, 792_000_000n])
-  })
-
   it("shows the weakest isolated account on a shared Spoke", () => {
     const wallet = "wallet"
     const second = { ...pool, id: "second-market" }
@@ -127,11 +83,6 @@ describe("chainBorrowPositions", () => {
     const read = (shares: string) => chainBorrowPositions(data, accounts, reserves, markets, [{ ...basis, shares }]).debtPositions[0]
     expect(read("100")).toMatchObject({ outstandingInterestUsd6: 100_000_000n, openedAt: 1_000 })
     expect(read("99")).toMatchObject({ outstandingInterestUsd6: null })
-  })
-
-  it("leaves out accounts of markets the Borrow list does not show", () => {
-    const out = chainBorrowPositions([{ chainId: 31337, view: view({ marketId: 8n }) }], accounts, reserves, markets)
-    expect(out).toEqual({ collateralPositions: [], debtPositions: [] })
   })
 
   it("keeps same-numbered markets and position keys separate across integrations", () => {

@@ -8,11 +8,6 @@ import { sparklinePath } from "./hot-markets-model"
 export const TREND_WIDTH = 64
 const TREND_HEIGHT = 28
 
-/**
- * The row's APY trend: the detail pages' chart in small (its line, in the trend's tone, over the soft fill fading
- * downward), with no axes and nothing to point at. The account panel's wallet card draws its net value with it (UX30),
- * at its own size, and the token pickers a token's day of prices.
- */
 export function HotMarketTrend({
   series,
   up,
@@ -24,7 +19,6 @@ export function HotMarketTrend({
   up: boolean
   width?: number
   height?: number
-  /** Drawn across its column instead of at `width` (Hot markets, whose trend column narrows with the rail). */
   fill?: boolean
 }) {
   const gradientId = `hot-trend-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`

@@ -64,7 +64,6 @@ export const BORROW_POOL_KIND_CONFIG: TransactionKindConfig = {
     withdraw: "Remove",
     borrow: "Borrow",
     repay: "Repay",
-    // A pool's rewards are the LP fees its positions collect: "Collect fees" (empty-states spec, decision 10).
     rewards: "Collect fees",
     liquidation: "Liquidation",
   },
@@ -78,10 +77,6 @@ export const BORROW_POOL_KIND_CONFIG: TransactionKindConfig = {
   },
 }
 
-/**
- * Loop market activity: loops and unwinds (`loop.market` recentExecutions), and the pool market's own pledges, borrows,
- * repays and removals (a loop opened by pledging and borrowing showed under Top Loopers but not here).
- */
 export const LOOP_KIND_CONFIG: TransactionKindConfig = {
   labels: {
     ...BORROW_POOL_KIND_CONFIG.labels,
@@ -101,14 +96,9 @@ export const LOOP_KIND_CONFIG: TransactionKindConfig = {
   },
 }
 
-/**
- * The wallet's own activity across products (Portfolio's Activity rail): every kind the feed records, in the detail
- * tables' tones (into a market or a debt paid down reads as the inflow, out of it or a new debt as the outflow).
- */
 export const PORTFOLIO_ACTIVITY_KIND_CONFIG: TransactionKindConfig = {
   labels: {
     swap: "Swap",
-    // An Earn deposit: the feed's kind is "supply", the app's word is Deposit.
     supply: "Deposit",
     withdraw: "Withdraw",
     borrow: "Borrow",
@@ -116,7 +106,6 @@ export const PORTFOLIO_ACTIVITY_KIND_CONFIG: TransactionKindConfig = {
     pledge: "Pledge",
     addLiquidity: "Add liquidity",
     claim: "Claim",
-    // Borrow's fee claim, which shares the feed's "claim" kind with Umbrella's reward claim (`activityKindLabelKey`).
     collectFees: "Collect fees",
     stake: "Stake",
     startCooldown: "Cooldown",
@@ -172,7 +161,6 @@ export const PRESET_COLUMNS: Record<DetailTransactionPreset, DetailTransactionCo
     { id: "usd", label: "USD", align: "right" },
     { id: "wallet", label: "Wallet", align: "right" },
   ],
-  // Uniswap-style: time, action, fiat, then each leg with its own column header.
   pool: [
     { id: "time", label: "Time" },
     { id: "type", label: "Type" },
@@ -206,12 +194,7 @@ export function resolveTransactionKindTone(config: TransactionKindConfig, kind: 
   return config.tones[kind] ?? config.tones[kind.toLowerCase()]
 }
 
-/**
- * The key a wallet Activity row is labeled by in `PORTFOLIO_ACTIVITY_KIND_CONFIG`. The feed records Borrow's fee claim,
- * Umbrella's reward claim and the onboarding grant all as "claim"; only the fee claim reads "Collect fees", and
- * Umbrella keeps "Claim" (empty-states spec, decision 10). An in-flight claim has no product: it is always a fee claim,
- * since Borrow records `claimFees` and Umbrella records no intents.
- */
+/** The key a wallet Activity row is labeled by in `PORTFOLIO_ACTIVITY_KIND_CONFIG`. An in-flight claim has no product: it is always a fee claim, since Borrow records `claimFees` and Umbrella records no intents. */
 export function activityKindLabelKey(kind: string, product: string | undefined): string {
   if (kind !== "claim") return kind
   return product === undefined || product === "borrow" || product === "pool" ? "collectFees" : kind

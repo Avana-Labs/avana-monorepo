@@ -11,6 +11,29 @@ import { tryTestnetName, useConnectAfterSwitch, useTryRealTestnet } from "@/app/
 import { dismissLeftOpenWalletRequest, subscribeWalletRequestLeftOpen, walletRequestLeftOpen } from "@/app/lib/routers/wallet-steps"
 import { cn } from "@/lib/utils"
 
+/**
+ * Publishes the pinned strip's height as --notice-band, so the list pages' sticky section bars stop under it instead
+ * of behind it (a tablet showed the strip over the top 41px of Earn's and Borrow's section titles). 0 where the strip
+ * is not pinned (phones) or takes no room (desktop shows the network in the header).
+ */
+function trackNoticeBand(slot: HTMLDivElement | null) {
+  if (!slot) return
+  const root = document.documentElement
+  const publish = () => {
+    const pinned = getComputedStyle(slot).position === "sticky"
+    root.style.setProperty("--notice-band", `${pinned ? slot.offsetHeight : 0}px`)
+  }
+  publish()
+  const observer = new ResizeObserver(publish)
+  observer.observe(slot)
+  window.addEventListener("resize", publish)
+  return () => {
+    observer.disconnect()
+    window.removeEventListener("resize", publish)
+    root.style.removeProperty("--notice-band")
+  }
+}
+
 /** The notice's text for a mode, or null for a mode that needs none (the local Anvil chain). */
 export function networkNoticeText(mode: NetworkModeId, t: (key: string) => string): string | null {
   if (mode === "sandbox") return t("You're in Sandbox. All activity is simulated.")
@@ -329,6 +352,7 @@ export function NetworkNoticeSlot({
   return (
     <div
       key={shown}
+      ref={trackNoticeBand}
       // An action flow is full screen below lg with its own "Step 2 of 4" header, which the strip sat above (MB6):
       // there the strip steps aside, and comes back from lg where the flow sits under the site header.
       className={cn(

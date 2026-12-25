@@ -1,5 +1,5 @@
 import type { ChartRangeData } from "@sandbox/app/components/charts"
-import type { DataSourcePageInfo } from "@sandbox/app/lib/data/core/source-runtime"
+import type { DataSourcePageInfo } from "@/app/lib/data/core/source-runtime"
 import type {
   PortfolioActivityKind,
   PortfolioActivityProduct,

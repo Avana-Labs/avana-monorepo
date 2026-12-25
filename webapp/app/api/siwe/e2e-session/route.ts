@@ -4,16 +4,7 @@ import { allowsLocalE2E, isIsolatedE2EStaging } from "@/app/lib/siwe/e2e-policy"
 import { cookies } from "next/headers"
 import { assertSameOrigin, clientKey, rateLimitShared } from "../../_lib/request-guards"
 
-/**
- * E2E-only: mint the HttpOnly `avana_siwe` session cookie without a real SIWE signature.
- *
- * Allowed when:
- * - Playwright test mode is on (local suite), OR
- * - `x-avana-e2e-secret` matches `AVANA_E2E_SESSION_SECRET` (staging action lifecycles).
- *
- * Accepts either `{ wallet }` or `{ token }` (Convex/session JWT used only to extract wallet).
- * Never returns a Convex access JWT in the body — clients must call `/api/siwe/token`.
- */
+/** E2E-only: mint the HttpOnly `avana_siwe` session cookie without a real SIWE signature. */
 export async function POST(req: Request) {
   const secret = process.env.AVANA_E2E_SESSION_SECRET?.trim()
   const provided = req.headers.get("x-avana-e2e-secret")?.trim()
@@ -21,8 +12,7 @@ export async function POST(req: Request) {
   if (!allowsLocalE2E() && !secretOk) {
     return Response.json({ error: "e2e session unavailable" }, { status: 404 })
   }
-  // Fail closed without Origin unless an e2e secret authorized the mint (Playwright API
-  // requests always send Origin from the helper; secret-only staging calls may be server-side).
+  // Fail closed without Origin unless an e2e secret authorized the mint (Playwright API requests always send Origin from the helper; secret-only staging calls may be server-side).
   if (!assertSameOrigin(req) && !secretOk) {
     return Response.json({ error: "origin not allowed" }, { status: 403 })
   }

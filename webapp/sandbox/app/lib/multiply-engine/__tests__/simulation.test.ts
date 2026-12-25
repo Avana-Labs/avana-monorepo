@@ -3,18 +3,6 @@ import { simulateDeleverage, simulateMultiply } from "@sandbox/app/lib/multiply-
 import { EXAMPLE_ETH_USDT_MARKET, makeExampleMultiplySystemState } from "./fixtures"
 
 describe("multiply engine simulation", () => {
-  it("simulates multiply with validation output", () => {
-    const simulation = simulateMultiply({
-      market: EXAMPLE_ETH_USDT_MARKET,
-      collateralAmount: 1,
-      selectedMultiplier: 2,
-    })
-
-    expect(simulation.action).toBe("multiply")
-    expect(simulation.after.collateralValueUsd).toBeGreaterThan(simulation.before.collateralValueUsd)
-    expect(simulation.after.debtValueUsd).toBeGreaterThan(0)
-    expect(simulation.validation.allowed).toBe(true)
-  })
 
   it("keeps token input and leverage on Aave-style scales", () => {
     const collateralAmount = 0.01

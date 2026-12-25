@@ -1,14 +1,14 @@
 import { expect, test, type Page } from "@playwright/test"
 
 /**
- * S7-108: a guest's visit prints nothing red or yellow. Unlike app-audit.spec.ts it lets no message through as benign:
+ * A guest's visit prints nothing red or yellow. Unlike app-audit.spec.ts it lets no message through as benign:
  * errors, warnings, uncaught exceptions, failed requests and the DevTools "Issues" (CSP, cookies, deprecations) all
  * fail it, on a phone and a desktop, in the Sandbox and on Ethereum Sepolia. Only what another site's script or
  * extension prints is left out. It runs only when asked, until a deployment passes it once:
  * `STRICT_CONSOLE=1 PLAYWRIGHT_BASE_URL=https://... npx playwright test clean-console`.
  */
 
-const ROUTES = ["/", "/borrow", "/earn", "/loop", "/portfolio", "/umbrella", "/swap", "/rewards", "/activity", "/ask"]
+const ROUTES = ["/", "/borrow", "/earn", "/loop", "/portfolio", "/umbrella", "/actions/swap", "/rewards", "/activity", "/ask"]
 const NETWORKS = ["sandbox", "ethereum-sepolia"] as const
 const VIEWPORTS = { desktop: { width: 1440, height: 900 }, phone: { width: 375, height: 812 } }
 /** Long enough for what waits for an idle page (prices, preloaded tabs) and for the browser's unused-preload warning. */

@@ -32,11 +32,6 @@ const NO_USD = "\u00a0"
 /** How long the Redeem field waits after the last key before it settles on whole blocks. */
 const REDEEM_SNAP_MS = 800
 
-/**
- * The page where points are spent on the temporary fee discount (`/actions/redeem`), on the same stages as every
- * other action: configure, review, processing and the receipt. The amount is typed, in whole blocks of AVA, within the
- * wallet's points and the cap on the discount it may hold at once; Convex checks both again (S7-73).
- */
 export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?: string }) {
   const descriptor = getActionDescriptor("rewards", "claim")
   const { t } = useTranslation()
@@ -45,8 +40,6 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
   const avana = useAvanaSessions()
   const { walletId } = avana
   const sandbox = useIsSandbox()
-  // A Sandbox wallet's points follow its history: read before the session has restored it, the balance showed an
-  // older figure and then moved (1,624, then 1,639 AVA), so it stays a skeleton until the session is in.
   const sessionReady = !sandbox || (avana.lend.positionsLoaded && avana.borrow.positionsLoaded)
   const loadedRewards = useWalletRewards(walletId)
   const rewards = sessionReady ? loadedRewards : undefined
@@ -56,15 +49,12 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
   const [outcome, setOutcome] = useState<{ tone: "error" | "success"; title: string; message: string } | null>(null)
   const [isPending, setIsPending] = useState(false)
   const [amount, setAmount] = useState("")
-  // The figure the field was settled from (150 typed, 100 kept): the note stays until the next key, or the change read
-  // as silent once the field snapped.
   const [snappedFrom, setSnappedFrom] = useState<number | null>(null)
   const typeAmount = useCallback((value: string) => {
     setSnappedFrom(null)
     setAmount(value)
   }, [])
 
-  // What the wallet may redeem now: whole blocks, within its points and the cap on the discount it may hold at once.
   const limits = useMemo(() => {
     if (!rewards) return null
     const { redemption: rules, availablePoints } = rewards
@@ -77,7 +67,6 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
     const typed = parsePositiveActionAmount(amount)
     if (!limits || typed == null) return null
     const { rules, availablePoints, atCap } = limits
-    // A typed amount between two blocks buys the lower one; the field takes that figure once it is left.
     const steps = Math.floor(typed / rules.pointsPerStep)
     const points = steps * rules.pointsPerStep
     const reason =
@@ -98,7 +87,6 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
       pointsLeft: Math.max(0, availablePoints - points),
       availablePoints,
       reason,
-      // Between two blocks: said, not done silently ("150.5" became 100 with no word).
       rounded: reason == null && typed !== points,
     }
   }, [amount, limits, t])
@@ -114,10 +102,8 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
     setSnappedFrom(typed)
     setAmount(String(quote.points))
   }, [amount, quote])
-  // Leaving the field settles it on the whole blocks the button redeems.
   const settleAmount = snapToBlocks
-  // A pause in typing settles it too, so the field never reads 250 while the button redeems 200: leaving the
-  // field was the only trigger, and Enter or a click on the button kept the typed figure.
+  // A pause in typing settles it too, so the field never reads 250 while the button redeems 200: leaving the field was the only trigger, and Enter or a click on the button kept the typed figure.
   useEffect(() => {
     if (!quote || quote.reason || parsePositiveActionAmount(amount) === quote.points) return
     const timer = setTimeout(snapToBlocks, REDEEM_SNAP_MS)
@@ -126,11 +112,8 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
 
   const formatPoints = useCallback((n: number) => `${formatPointsValue(n)} AVA`, [])
   const formatBps = useCallback((n: number) => t("{bps} bps off").replace("{bps}", formatBpsValue(roundBps(n))), [t])
-  // The app's one date format, as the receipt and the Rewards page show dates.
   const formatDate = formatDisplayDate
 
-  // Said under the field, at its full width: the preview's warning is not drawn on the form, so 150 became 100 with no
-  // word at all. The dollar line beside the balance cut it off on a phone.
   const blocksNote =
     quote && limits && (quote.rounded || (quote.reason == null && snappedFrom != null))
       ? t("AVA redeems in blocks of {n}: {points} AVA")
@@ -199,7 +182,6 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
           metrics: reviewQuote.preview.metrics,
           href: dashboardHrefForProduct("rewards"),
           primaryCtaLabel: successDashboardCtaLabel("rewards"),
-          // The discount as it was granted, which may differ from the quote's.
           preview: {
             ...reviewQuote.preview,
             rateValue: t("{bps} bps off").replace("{bps}", formatBpsValue(roundBps(done.result.bps))),
@@ -248,7 +230,6 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
       {stage === "success" && successUi ? <ActionSuccessStage success={successUi} closeHref={closeHref} /> : null}
 
       {isConfigureVisibleStage(stage) ? (
-        // The form itself from the first paint, at 0: the points only bring the balance (S7-103).
         <div className="contents" onBlur={settleAmount}>
           <ActionConfigureStage
             stage={stage === "error" ? "configure" : stage}
@@ -257,7 +238,6 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
             onAmountChange={typeAmount}
             preview={previewUi}
             assetSymbol="AVA"
-            // Points have no dollar value; the line keeps its height for the balance.
             amountUsdLabel={NO_USD}
             belowAmountSlot={
               blocksNote ? (

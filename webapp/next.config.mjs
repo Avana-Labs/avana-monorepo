@@ -90,7 +90,8 @@ const nextConfig = {
   typescript: {
     // Skipped on every Vercel build: the type check ran the production build out of memory (SIGKILL), and CI
     // (services.yml) already runs `tsc --noEmit` on every pull request that changes webapp/ before it reaches main.
-    ignoreBuildErrors: !!process.env.VERCEL,
+    // The CI build job skips it too (AVANA_SKIP_BUILD_TYPECHECK): its checks job runs the same tsc in parallel.
+    ignoreBuildErrors: !!process.env.VERCEL || process.env.AVANA_SKIP_BUILD_TYPECHECK === "1",
   },
   // Playwright and local mobile-device testing use the loopback host while the
   // dev server may bind as localhost. Next otherwise blocks the client chunks/HMR
@@ -122,12 +123,9 @@ const nextConfig = {
   },
   // Kept few on purpose: a moved page's links are changed where they are written, and links saved in the database are
   // read at today's address (app/lib/stored-links.ts). Browsers keep a permanent redirect for good, so the address one
-  // ever sent them to must stay open; the other old ones shipped (/lend, /transactions, /multiply, /rewards,
-  // /portfolio) lead to pages that exist.
+  // ever sent them to must stay open. Every other old address is "Page not found".
   async redirects() {
     return [
-      // Earn's old name, still typed and linked.
-      { source: "/lend", destination: "/earn", permanent: true },
       // From 3 to 23 Dec 2026 a band's page sent browsers permanently to /borrow/markets/<its pair's band>, so that
       // address must still open the collateral page.
       { source: "/borrow/markets/:path*", destination: "/borrow/collateral/:path*", permanent: true },

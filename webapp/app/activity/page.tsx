@@ -5,10 +5,6 @@ import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { ActivityPageContent } from "./activity-page-content"
 import { localizedTitle } from "@/app/lib/i18n/server-title"
 
-/**
- * The wallet's full Activity (check 108: "View all" from the Portfolio's Activity rail): every row, a
- * page at a time, filtered by product. Like every account page it stays out of the index.
- */
 export async function generateMetadata(): Promise<Metadata> {
   return buildSeoMetadata({
     title: await localizedTitle("Activity"),
@@ -19,7 +15,6 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ActivityPage() {
-  // Render per request (see `instant` in app/layout.tsx).
   await connection()
 
   return (

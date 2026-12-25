@@ -45,6 +45,7 @@ import {
 import { NAV_FORWARD } from "@/app/components/page-transition"
 import { MorphPart, MorphSource, morphIcon } from "@/app/components/morph"
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
+import { marketHref } from "@/app/lib/market-address/book"
 
 type DebtsTableProps = {
   rows: DebtRowContext[]
@@ -72,12 +73,7 @@ function DebtsMetricHeader({ label, help, align = "left" }: { label: string; hel
   )
 }
 
-/**
- * Interest owed, ticking in real time — the debt mirror of the My Deposits APY cell's earned
- * counter. Big line is the borrow rate; this small line accrues `borrowed × APR` on top of the
- * interest already owed, in red. The anchor resets whenever the accrued base refreshes so the
- * live tick never double-counts what the ledger has already booked.
- */
+/** Interest owed, ticking in real time — the debt mirror of the My Deposits APY cell's earned counter. Big line is the borrow rate; this small line accrues `borrowed × APR` on top of the interest already owed, in red. */
 function OwedCell({ row, show, className }: { row: DebtRowContext; show: boolean; className?: string }) {
   const baseUsd = row.accruedInterestUsd
   const anchorMs = useMemo(() => Date.now(), [baseUsd])
@@ -177,16 +173,11 @@ export function DebtsPanel({
               </thead>
               <tbody className="divide-y divide-border dark:divide-white/6">
                 {rows.map((row, index) => {
-                  // A debt row is the borrowed asset, so it opens the asset detail page (not the
-                  // collateral pool market); fall back to the pool only when the asset id is absent.
                   const detailHref = row.debtAssetId
                     ? borrowAssetDetailPath(row.debtAssetId)
-                    : `/borrow/collateral/${row.pool.id}`
+                    : marketHref("pool", row.pool.id)
                   const debtSymbol = row.debtAssetSymbol
-                  // `borrowedUsd` is a USD amount (currentDebtValueUsd6). The primary line is the
-                  // token quantity owed — USD ÷ live price — and the secondary line is that USD
-                  // value, mirroring the My Deposits "Deposited" column. Never render the USD
-                  // amount as a token count, and never multiply a *Usd field by price again.
+                  // `borrowedUsd` is a USD amount (currentDebtValueUsd6). Never render the USD amount as a token count, and never multiply a *Usd field by price again.
                   const debtPrice = priceFor(debtSymbol)
                   const debtTokenQty = debtPrice != null && debtPrice > 0 ? row.borrowedUsd / debtPrice : null
                   return (
@@ -287,7 +278,6 @@ export function CurrentLtvCard({
   showBalance: boolean
   /** The account's liquidation threshold (= collateral factor in Aave V4), from its Spoke; 0 when unknown. */
   liquidationThresholdPct?: number
-  // Borrowing cost. Optional so callers that only have the LTV inputs render the card unchanged.
   dailyInterestUsd?: number
   accruedInterestUsd?: number
 }) {
@@ -339,11 +329,7 @@ export function CurrentLtvCard({
   )
 }
 
-/**
- * An account's borrowing power: its liquidation value (collateral × liquidation threshold), what it may still borrow
- * under it, and how much of it the debt uses. With no collateral and no debt there is no position to assess: "none",
- * not the "risk" a zero borrowing power would read as.
- */
+/** An account's borrowing power: its liquidation value (collateral × liquidation threshold), what it may still borrow under it, and how much of it the debt uses. */
 export function borrowingPowerFigures(borrowedUsd: number, collateralUsd: number, liquidationThresholdPct?: number) {
   const hasPosition = collateralUsd > 0 || borrowedUsd > 0
   const liquidationValueUsd = collateralUsd * ((liquidationThresholdPct ?? 0) / 100)
@@ -353,10 +339,7 @@ export function borrowingPowerFigures(borrowedUsd: number, collateralUsd: number
   return { hasPosition, liquidationValueUsd, remainingBorrowingPowerUsd, liqUtilizationPct, status }
 }
 
-/**
- * The share of the liquidation value the debt uses, as ticks with its percentage over them, then Used and Liq. max,
- * and the interest when given.
- */
+/** The share of the liquidation value the debt uses, as ticks with its percentage over them, then Used and Liq. max, and the interest when given. */
 export function BorrowingPowerMeter({
   borrowedUsd,
   collateralUsd,

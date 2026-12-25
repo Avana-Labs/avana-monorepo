@@ -36,7 +36,7 @@ export const SWAP_ENGINE_ASSETS: readonly SwapEngineAsset[] = [
   { id: "aave", symbol: "AAVE", isLpToken: false, isSwapEnabled: true },
   { id: "usdt", symbol: "USDT", isLpToken: false, isSwapEnabled: true },
   { id: "weth", symbol: "WETH", isLpToken: false, isSwapEnabled: true },
-  // The Borrow assets the tokens above do not cover (R2#15).
+  // The Borrow assets the tokens above do not cover.
   { id: "dai", symbol: "DAI", isLpToken: false, isSwapEnabled: true },
   { id: "crvusd", symbol: "crvUSD", isLpToken: false, isSwapEnabled: true },
   { id: "eurc", symbol: "EURC", isLpToken: false, isSwapEnabled: true },

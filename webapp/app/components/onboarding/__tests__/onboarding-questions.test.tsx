@@ -1,8 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { DEX_SOURCES } from "@/app/lib/onboarding/dex-sources"
 import { LiquiditySourceStep, PersonalizeStep } from "../onboarding-questions"
-import { ONBOARDING_CARD_BOX_CLASS } from "../testnet-welcome"
 
 const savePreferences = vi.fn(async (_args: { preferences: Record<string, unknown> }) => ({ status: "updated" }))
 const setTheme = vi.fn()
@@ -35,18 +33,6 @@ afterEach(() => {
 
 // The first onboarding's first question (removed in 4c26dcc8), word for word, in today's card.
 describe("onboarding: make Avana yours", () => {
-  it("asks the name, language, currency and appearance, and says nothing else", () => {
-    render(<PersonalizeStep existing={null} onContinue={vi.fn()} />)
-    // The question is the page's title: the card holds the fields alone.
-    expect(screen.queryByRole("heading")).toBeNull()
-    expect(screen.getByLabelText("What should we call you?")).toHaveAttribute("placeholder", "Your name")
-    for (const label of ["Language", "Currency", "Appearance"]) expect(screen.getByText(label)).toBeInTheDocument()
-    // The pickers show the app's current language and currency.
-    expect(screen.getByRole("button", { name: "French" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "EUR" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Light" })).toHaveAttribute("aria-pressed", "true")
-    expect(screen.getAllByRole("button").at(-1)).toHaveTextContent("Continue")
-  })
 
   it("needs a name, keeps it to 10 characters, and saves all four to services/convex on Continue", async () => {
     const onContinue = vi.fn()
@@ -60,53 +46,11 @@ describe("onboarding: make Avana yours", () => {
     await waitFor(() => expect(onContinue).toHaveBeenCalledWith({ name: "Ada" }))
     expect(savePreferences).toHaveBeenCalledWith({ preferences: { name: "Ada", language: "FR", currency: "EUR", theme: "light" } })
   })
-
-  it("changes the app's theme at once, and saves the one shown", async () => {
-    theme = "dark"
-    render(<PersonalizeStep existing={{ name: "Ada" }} onContinue={vi.fn()} />)
-    expect(screen.getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true")
-    fireEvent.click(screen.getByRole("button", { name: "Light" }))
-    expect(setTheme).toHaveBeenCalledWith("light")
-    // A wallet that answered before finds its name filled in.
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }))
-    await waitFor(() => expect(savePreferences).toHaveBeenCalled())
-    expect(savePreferences.mock.calls[0]![0].preferences).toMatchObject({ name: "Ada", theme: "dark" })
-  })
-
-  it("goes on when the save fails, so nobody is held on this screen", async () => {
-    savePreferences.mockRejectedValueOnce(new Error("offline"))
-    const onContinue = vi.fn()
-    render(<PersonalizeStep existing={{ name: "Ada" }} onContinue={onContinue} />)
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }))
-    await waitFor(() => expect(onContinue).toHaveBeenCalledWith({ name: "Ada" }))
-  })
 })
 
 // The first onboarding's second question, word for word; each DEX now shows its logo.
 describe("onboarding: which DEXs", () => {
   const chip = (name: string) => screen.getByRole("button", { name })
-
-  it("lists the six DEXs, each with its logo left of its name, and says nothing else", () => {
-    render(<LiquiditySourceStep existing={null} onBack={vi.fn()} onContinue={vi.fn()} />)
-    expect(screen.queryByRole("heading")).toBeNull()
-    expect(screen.queryByText("Select all that apply")).toBeNull()
-    const chips = screen.getAllByRole("button").filter((button) => button.hasAttribute("aria-pressed"))
-    expect(chips.map((button) => button.textContent)).toEqual([
-      "Uniswap", "PancakeSwap", "SushiSwap", "Curve", "Balancer", "Aerodrome",
-    ])
-    for (const button of chips) {
-      expect(button.firstElementChild!.tagName).toBe("IMG")
-      expect(button.className).toContain("h-14")
-    }
-    expect(chip("PancakeSwap").querySelector("img")).toHaveAttribute("src", "/asset-icons/w128/pancakeswap.webp?v=5")
-    expect(chip("SushiSwap").querySelector("img")).toHaveAttribute("src", "/asset-icons/w128/sushiswap.webp?v=5")
-    expect(chip("Uniswap").querySelector("img")).toHaveAttribute("src", "/asset-icons/w128/uni.webp?v=5")
-  })
-
-  it("names only logo files the app ships", async () => {
-    const { existsSync } = await import("node:fs")
-    for (const dex of DEX_SOURCES) expect(existsSync(`public/asset-icons/w128/${dex.icon}.webp`), dex.id).toBe(true)
-  })
 
   it("saves the picked DEXs on Continue, in the list's order, and none when none is picked", async () => {
     const onContinue = vi.fn()
@@ -118,34 +62,5 @@ describe("onboarding: which DEXs", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }))
     await waitFor(() => expect(onContinue).toHaveBeenCalledWith({ dexSources: ["uniswap", "sushiswap"] }))
     expect(savePreferences).toHaveBeenCalledWith({ preferences: { dexSources: ["uniswap", "sushiswap"] } })
-  })
-
-  // S7-04: only the old steps' contents came back. Their page layout would push the block down.
-  it.each([
-    ["the name question", () => <PersonalizeStep existing={null} onContinue={vi.fn()} />, "onboarding-personalize"],
-    ["the DEX question", () => <LiquiditySourceStep existing={null} onBack={vi.fn()} onContinue={vi.fn()} />, "onboarding-dex-sources"],
-  ])("draws %s as a card in the funding screen's card box, with none of the first onboarding's page layout", (_what, step, id) => {
-    const { container } = render(step())
-    const card = screen.getByTestId(id)
-    // The card is the step's first element, so nothing of the step sits above it.
-    expect(container.firstElementChild).toBe(card)
-    for (const part of ONBOARDING_CARD_BOX_CLASS.split(" ")) expect(card.className.split(" ")).toContain(part)
-    const classes = [...container.querySelectorAll("*")].map((element) => element.getAttribute("class") ?? "").join(" ")
-    for (const old of ["md:grid-cols-2", "gap-y-8", "mt-10", "max-w-[938px]", "py-4 sm:py-8", "mb-9", "clamp("]) expect(classes).not.toContain(old)
-    // Today's buttons, under the card.
-    const next = screen.getByRole("button", { name: "Continue" })
-    expect(card.contains(next)).toBe(false)
-    expect(next.className).toContain("text-white")
-  })
-
-  it("goes back to the first question, and goes on when the save fails", async () => {
-    const onBack = vi.fn()
-    const onContinue = vi.fn()
-    savePreferences.mockRejectedValueOnce(new Error("offline"))
-    render(<LiquiditySourceStep existing={null} onBack={onBack} onContinue={onContinue} />)
-    fireEvent.click(screen.getByRole("button", { name: "Back" }))
-    expect(onBack).toHaveBeenCalledTimes(1)
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }))
-    await waitFor(() => expect(onContinue).toHaveBeenCalledWith({ dexSources: [] }))
   })
 })

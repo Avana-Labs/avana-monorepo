@@ -20,7 +20,6 @@ const LABEL_CHAR_PX = 6.8
 /** A marker chip's height and inner padding (CSS pixels). */
 const CHIP_H = 20
 const CHIP_PAD = 8
-/** Gap between two chip rows, and between the chips and the plot. */
 const CHIP_GAP = 6
 
 /** An axis tick as text: "0%", "2.5%", "300%"; never "166.67%". */
@@ -32,10 +31,6 @@ function textWidth(text: string): number {
   return text.length * LABEL_CHAR_PX
 }
 
-/**
- * The plot's frame inside a chart of `width` × `height` pixels: a left gutter as wide as the longest APR tick, the
- * marker chips' rows above the plot and the utilization ticks below, so no label overlaps another or leaves the chart.
- */
 function plotFrame(width: number, height: number, yLabels: readonly string[], chipRows: number) {
   const gutter = Math.ceil(Math.max(...yLabels.map(textWidth), textWidth("0%"))) + 10
   // + half a label's height, so the top APR tick never touches the chips' last row.
@@ -53,7 +48,6 @@ function plotY(apr: number, maxApr: number, frame: PlotFrame) {
   return frame.bottom - (apr / Math.max(maxApr, 1e-9)) * (frame.bottom - frame.top)
 }
 
-/** A marker chip centred on its line's x, kept inside the chart's width. */
 function chipBox(x: number, text: string, width: number) {
   const w = textWidth(text) + CHIP_PAD * 2
   const left = Math.min(Math.max(0, x - w / 2), Math.max(0, width - w))
@@ -87,8 +81,7 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
   const { t } = useTranslation()
   const shellRef = React.useRef<HTMLDivElement | null>(null)
   const plotRef = React.useRef<HTMLDivElement | null>(null)
-  // The SVG is drawn at the plot's own pixel size, so its labels keep their CSS size on a phone instead of shrinking
-  // with a scaled viewBox.
+  // The SVG is drawn at the plot's own pixel size, so its labels keep their CSS size on a phone instead of shrinking with a scaled viewBox.
   const [size, setSize] = React.useState({ width: DEFAULT_W, height: DEFAULT_H })
   React.useEffect(() => {
     const node = plotRef.current
@@ -114,7 +107,6 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
     "{value}",
     formatPercent(currentUtilization, { dp: 2 }).replace("%", ""),
   )
-  // One chip row when "Optimal" and "Current" sit apart; a second row for "Current" when they would touch.
   const frame = React.useMemo(() => {
     const oneRow = plotFrame(size.width, size.height, yLabels, 1)
     const optimal = chipBox(plotX(curve.optimalUtilization, oneRow), optimalLabel, size.width)
@@ -168,7 +160,6 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
   return (
     <div
       ref={shellRef}
-      // No grey box: the plot sits on the card itself, as Aave draws it.
       className={cn("relative min-w-0", className)}
       data-testid="interest-rate-model-chart"
     >
@@ -181,7 +172,6 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
       >
         <svg
           viewBox={`0 0 ${size.width} ${size.height}`}
-          // Left to right in an Arabic page too, so the axis labels stay inside the chart.
           className="pointer-events-none absolute inset-0 h-full w-full select-none [direction:ltr]"
           role="img"
           aria-label={t("Borrow APY versus utilization")}

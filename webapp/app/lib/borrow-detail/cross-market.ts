@@ -1,11 +1,3 @@
-/**
- * Cross-market reference lists for borrow detail pages.
- *
- * Pool (collateral market) → assets you can borrow against it.
- * Asset (borrowable) → collateral markets that unlock borrowing it.
- * Both are built from the markets services/convex reports, passed in by the caller.
- */
-
 import type { BorrowAssetVisual, BorrowPoolRow } from "@/app/lib/borrow-market-rows"
 import type { SpokeBorrowableRecord } from "./types"
 import { borrowAssetDetailPath, borrowMarketDetailPath } from "@/app/lib/borrow-routes"
@@ -17,7 +9,6 @@ export type BorrowableAssetRef = {
   visual: BorrowAssetVisual
   /** Borrow APY percent (e.g. 4.2). */
   apy: number
-  /** Total supply-side liquidity in USD (borrowed + available) — for the "… Supply" sub-label. */
   tvlUsd?: number
   href: string
 }
@@ -32,7 +23,6 @@ type CollateralMarketRef = {
   href: string
 }
 
-/** Borrowable assets unlocked by a specific collateral market. */
 export function resolveBorrowablesForPool(
   pool: Pick<BorrowPoolRow, "id" | "spoke">,
   borrowables: readonly SpokeBorrowableRecord[] = [],
@@ -51,7 +41,6 @@ export function resolveBorrowablesForPool(
     .sort((a, b) => a.name.localeCompare(b.name))
 }
 
-/** Collateral markets that can be used to borrow a specific asset. */
 export function resolveCollateralForAsset(
   asset: Pick<SpokeBorrowableRecord, "id" | "marketIds">,
   pools: readonly BorrowPoolRow[] = [],

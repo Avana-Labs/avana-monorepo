@@ -1,8 +1,20 @@
 import type { ReactNode } from "react"
 import { LogoUnfolds } from "@/app/components/motion/logo-unfolds"
 
-/** A page that only says one thing (not found, a Sandbox-only market): the logo unfolding, a line and its actions. */
-export function MessagePage({ title, text, testId, children }: { title: string; text: string; testId?: string; children: ReactNode }) {
+export function MessagePage({
+  title,
+  text,
+  note,
+  testId,
+  children,
+}: {
+  title: string
+  text: string
+  /** One more line under the text. */
+  note?: string
+  testId?: string
+  children: ReactNode
+}) {
   return (
     <main
       data-testid={testId}
@@ -12,6 +24,11 @@ export function MessagePage({ title, text, testId, children }: { title: string; 
         <LogoUnfolds />
         <h1 className="mt-6 text-balance text-[1.25rem] font-medium leading-7 tracking-[-0.01em]">{title}</h1>
         <p className="mx-auto mt-2 max-w-[360px] text-pretty text-[15px] leading-6 text-muted-foreground">{text}</p>
+        {note ? (
+          <p data-testid="message-page-note" className="mx-auto max-w-[360px] text-pretty text-[15px] leading-6 text-muted-foreground">
+            {note}
+          </p>
+        ) : null}
         <div className="mt-7 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">{children}</div>
       </section>
     </main>

@@ -5,20 +5,10 @@ import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { scheduleIdle } from "@/app/lib/web3/schedule-idle"
 import { priceKey } from "./format"
 
-/**
- * Live token prices (base symbol → USD) from the Convex oracle, provided once and
- * read by the borrow-list cells (pair exchange rate / asset price under the logos).
- * Reading once here avoids a useQuery subscription per row. Degrades to an empty
- * map when no Convex client is mounted, so cells fall back to their static labels.
- */
+/** Live token prices (base symbol → USD) from the Convex oracle, provided once and read by the borrow-list cells (pair exchange rate / asset price under the logos). */
 export const TokenPricesContext = React.createContext<Record<string, number>>({})
 
-/**
- * Price freshness, surfaced so the UI can warn when the refresh cron has stalled instead
- * of presenting last-known values as live. `stale` is false until the status query
- * resolves (don't flash a warning during the initial load) and when no Convex client is
- * mounted (static-label fallback, nothing to be stale about).
- */
+/** `stale` is false until the status query resolves (don't flash a warning during the initial load) and when no Convex client is mounted (static-label fallback, nothing to be stale about). */
 export type PriceFreshness = {
   stale: boolean
   updatedAt: number | null
@@ -38,18 +28,11 @@ export type LivePrices = { map: Record<string, number>; status: PriceStatus | un
 
 const ConvexTokenPricesSubscriber = React.lazy(() => import("./convex-token-prices"))
 
-/** A stable lookup: symbol → USD price (undefined when unpriced). */
 export function usePriceFor(): (symbol: string) => number | undefined {
   const map = React.useContext(TokenPricesContext)
   return React.useCallback((symbol: string) => map[priceKey(symbol)], [map])
 }
 
-/**
- * REACTIVE canonical price lookup for client components: the live price from context
- * (re-renders when the snapshot lands). Use this instead of the non-reactive
- * `canonicalPriceUsd` module read, which is captured once at first render. A token the
- * snapshot does not cover resolves to `undefined` (the caller shows its unavailable label).
- */
 export function useCanonicalPriceFor(): (symbol: string) => number | undefined {
   return usePriceFor()
 }
@@ -83,15 +66,7 @@ export function usePriceFreshness(): PriceFreshness {
   }
 }
 
-/**
- * Prices are decorative — a label under the pair logos plus a "may be stale" hint — so a
- * failing Convex prices query must never take down the whole app. `useQuery` re-throws
- * server errors during render (e.g. `getPriceStatus` missing on a stale Convex deploy, or
- * the backend offline), and this provider sits ABOVE the onboarding gate in the root
- * layout, so an uncaught throw here escalates to the global error boundary ("Something
- * went wrong"). Catch it and fall back to the neutral defaults instead — cells show their
- * static labels, no staleness banner. Mirrors `MarketLiquidityErrorBoundary`.
- */
+/** Prices are decorative — a label under the pair logos plus a "may be stale" hint — so a failing Convex prices query must never take down the whole app. */
 const EMPTY_PRICES: Record<string, number> = {}
 
 export function TokenPricesProvider({
@@ -107,30 +82,16 @@ export function TokenPricesProvider({
   publicMarket?: boolean
   deferRealtime?: boolean
 }) {
-  // Base context = the server-seeded live oracle prices (fetched once during SSR, keys in
-  // `priceKey` form). This is what makes CLIENT-rendered prices live even though the realtime
-  // Convex subscription only mounts on authenticated product routes — the client no longer
-  // depends on that subscription for live prices. Token prices are PUBLIC data.
+  // Base context = the server-seeded live oracle prices (fetched once during SSR, keys in `priceKey` form).
   const seed = initialPrices ?? EMPTY_PRICES
 
-  // Skip the realtime subscription when there's no Convex client (nothing to query). Open-gate sessions DO subscribe: otherwise the
-  // dashboard's client price context froze at the initial-load seed while detail pages re-SSR'd
-  // fresh, so the SAME token showed two prices (e.g. AAVE $123.25 on the wallet card vs $123.33 on
-  // the lend detail). The subscription also calls setCanonicalPrices, so the module store the
-  // detail pages / Lend / Borrow tabs read stays in lockstep with the wallet card.
+  // Open-gate sessions DO subscribe: otherwise the dashboard's client price context froze at the initial-load seed while detail pages re-SSR'd fresh, so the SAME token showed two prices (e.g.
   if (!realtime || !hasConvexClient) {
     return <TokenPricesContext.Provider value={seed}>{children}</TokenPricesContext.Provider>
   }
   return <RealtimeTokenPrices seed={seed} publicMarket={publicMarket} deferRealtime={deferRealtime}>{children}</RealtimeTokenPrices>
 }
 
-/**
- * The page renders here once, at a stable position. The lazy Convex subscriber is a SIBLING
- * behind `<Suspense fallback={null}>` that publishes prices up through state. It used to wrap
- * the page with `<Suspense fallback={children}>`, which made SSR stream the whole page twice
- * (fallback copy + hidden resolved copy — two <main> elements, ~2x HTML) and remounted the page
- * subtree when the chunk loaded.
- */
 function RealtimeTokenPrices({ seed, children, publicMarket, deferRealtime }: {
   seed: Record<string, number>
   children: React.ReactNode

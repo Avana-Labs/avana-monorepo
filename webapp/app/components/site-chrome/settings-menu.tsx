@@ -11,7 +11,6 @@ import { headerEndRect, useHeaderEndAnchor } from "./header-end-anchor"
 import { SettingsSections } from "./settings-sections"
 import { useOneOverlay } from "./one-overlay"
 
-// Shared with the wallet panels (header-panel.tsx), which open on the same edge.
 export { headerEndRect }
 
 /** Header gear: the Settings panel. A popover, not a menu, because its rows hold inputs and switches. */

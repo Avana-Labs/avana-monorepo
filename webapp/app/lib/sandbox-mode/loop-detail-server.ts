@@ -35,7 +35,6 @@ type SandboxDebtSpoke = {
   loopMarkets: string[]
 }
 
-// The Sandbox snapshot's reads of one Multiply market (`snapshot/multiply/<slug>.json`).
 type SnapshotContent = NonNullable<Parameters<typeof applyDetailContentOverlay>[1]>
 /** Stored snapshots still carry the old label; the app says "Deposit", never "Supply". */
 const depositWording = <T extends { label: string }>(stat: T): T =>
@@ -43,12 +42,6 @@ const depositWording = <T extends { label: string }>(stat: T): T =>
 
 type SnapshotQuickStat = { id: string; label: string; value: string; delta?: QuickStat["delta"] }
 
-/**
- * The collateral market behind a Sandbox Loop market, as a Borrow pool detail: the collateral /
- * debt pair with the snapshot's market stats, risk assessment (with its Risk Module rows), About
- * content, risk parameters and parameter changelog. A part the snapshot lacks is filled from the
- * market's catalog values (`loop-detail-data`), so every section renders.
- */
 async function sandboxLoopPool(market: LoopMarket): Promise<{ pool: PoolDetail; parameters: SandboxParameter[] }> {
   const slug = market.poolSlug
   const read = (name: string, args: Record<string, unknown> = { slug }) =>
@@ -86,8 +79,6 @@ async function sandboxLoopPool(market: LoopMarket): Promise<{ pool: PoolDetail; 
     trendUp: true,
   }
   const base = buildPoolDetail(row)
-  // The pair price (filled live on the page), then the snapshot's market stats (the same supply APY,
-  // TVL and liquidity the Loop row reads from the market list).
   const stats: QuickStat[] = [...base.quickStats.filter((stat) => stat.id === "price"), ...(quickStats ?? []).map(depositWording)]
   const withContent = applyDetailContentOverlay(
     { ...base, quickStats: stats, risk: sandboxLoopRisk(risk, market, snapshot, parameters) },
@@ -152,8 +143,7 @@ export async function fetchSandboxLoopMarketDetail(slug: string): Promise<LoopMa
   const heroFeed = buildHeroFeedFromConvexSeries(supply?.points ?? [], "usdCompact") ?? undefined
   const heroBorrowedFeed = buildHeroFeedFromConvexSeries(supplyBorrow?.borrowed?.points ?? [], "usdCompact") ?? undefined
   const heroUtilizationFeed = buildHeroFeedFromConvexSeries(utilization?.points ?? [], "percent") ?? undefined
-  // The debt side: its Loop Spoke's draw cap and utilization. The market's own supply and utilization
-  // history, each scaled so it ends on the Spoke's figure today.
+  // The debt side: its Loop Spoke's draw cap and utilization. The market's own supply and utilization history, each scaled so it ends on the Spoke's figure today.
   const endOn = (points: Points, target: number) => {
     const last = points.at(-1)?.v
     return last && last > 0 ? points.map((point) => ({ t: point.t, v: (point.v * target) / last })) : []

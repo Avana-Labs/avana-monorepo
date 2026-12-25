@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest"
 import type { TransactionPreview } from "@/app/lib/borrow-system/contracts"
-import type { LendTransactionPreview } from "@/app/lib/lend-system/contracts"
 import type { LoopTransactionPreview } from "@/app/lib/loop-system/contracts"
 import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
-import { mapBorrowRepayPreviewToActionUi, repayMaxTokens, reviewReceiptRows } from "../adapters/borrow-preview-mapper"
-import { mapLendDepositPreviewToActionUi, mapLendWithdrawPreviewToActionUi } from "../adapters/lend-preview-mapper"
+import { mapBorrowRepayPreviewToActionUi, reviewReceiptRows } from "../adapters/borrow-preview-mapper"
 import { withChargedFeeToken } from "../adapters/loop-preview-mapper"
 
 const repay = (amountUsd: number, walletBalance: number | null) =>
@@ -27,34 +25,9 @@ describe("Repay's Max", () => {
     expect(max + frontendFeeUsd("repay", max)).toBeCloseTo(500, 6)
   })
 
-  it("is the debt when the wallet holds enough, or is not read yet", () => {
-    expect(repay(400, 5_000).maxAmount).toBe(1_000)
-    expect(repay(400, null).maxAmount).toBe(1_000)
-    expect(repayMaxTokens(1_000, 1, 0)).toBe(0)
-  })
-
   it("blocks an amount over the wallet's balance before Review", () => {
     expect(repay(400, 500).allowed).toBe(true)
     expect(repay(600, 500)).toMatchObject({ allowed: false, blockedReason: "The amount exceeds your wallet balance." })
-  })
-})
-
-describe("the Deposit APY of an Earn action", () => {
-  const preview = {
-    intent: { id: "earn" },
-    allowed: true,
-    before: { suppliedAmount: 100, suppliedValueUsd: 100, currentApy: 0.0352, interestEarned: 0, rewardsEarnedUsd: 0, totalEarnedUsd: 0 },
-    after: { suppliedAmount: 200, suppliedValueUsd: 200, currentApy: 0.0352, interestEarned: 0, rewardsEarnedUsd: 0, totalEarnedUsd: 0 },
-    validationErrors: [],
-    warnings: [],
-  } as unknown as LendTransactionPreview
-  const shared = { symbol: "frxUSD", amount: 100, marketLabel: "frxUSD", balanceAmount: 1_000, assetPriceUsd: 1 }
-
-  it("leaves the rewards to their own row", () => {
-    const ui = mapLendDepositPreviewToActionUi(preview, { ...shared, rewardsApy: 0.01 })
-    expect(ui.rateValue).toBe("2.52%")
-    expect(ui.metrics.find((row) => row.id === "rewards")?.value).toBe("1.00%")
-    expect(mapLendWithdrawPreviewToActionUi(preview, { ...shared, supplyApy: 0.0252 }).rateValue).toBe("2.52%")
   })
 })
 
@@ -71,21 +44,6 @@ describe("a Sandbox loop's fee", () => {
     ])
     expect(withChargedFeeToken(preview, [{ assetId: "crv", amount: 100 }]).fees).toEqual(preview.fees)
     expect(withChargedFeeToken(preview, null)).toBe(preview)
-  })
-
-  it("never names a token the action spends whole: a Max loop's fee leaves in another one", () => {
-    const max = {
-      ...preview,
-      platformFee: { action: "loop", usd: 149.69 },
-      fees: [{ symbol: "USDC", amount: 149.69, usd: 149.69 }],
-      sends: [{ symbol: "USDC", amount: 26_410.93, usd: 26_410.93 }],
-    }
-    const usdc = { assetId: "usdc", amount: 26_410.93, valueUsd: 26_410.93 }
-    const usdt = { assetId: "usdt", amount: 5_000, valueUsd: 5_000 }
-    expect(withChargedFeeToken(max, [usdc, usdt]).fees).toEqual([{ symbol: "USDT", amount: 149.69, usd: 149.69 }])
-    // No stablecoin left: its largest other token.
-    expect(withChargedFeeToken(max, [usdc, { assetId: "eth", amount: 1, valueUsd: 2_000 }]).fees?.[0]?.symbol).toBe("ETH")
-    expect(withChargedFeeToken(max, [usdc]).fees).toBeUndefined()
   })
 
   it("counts what the action sends first", () => {

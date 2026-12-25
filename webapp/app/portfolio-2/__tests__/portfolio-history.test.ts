@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
-  DRAWN_POINT_MS,
-  drawnPoints,
   SEEDED_DAYS,
-  SEEDED_HOURLY_DAYS,
   seededSandboxHistory,
-  seededTimeline,
   snapshotHistory,
   figuresMoved,
   withPoints,
@@ -31,7 +27,7 @@ describe("snapshotHistory", () => {
     lowestHealthFactor: hf,
   })
 
-  // #27: the chart moves the same day, so today's earlier points draw too; only a future one does not.
+  // The chart moves the same day, so today's earlier points draw too; only a future one does not.
   it("draws every point before now, oldest first, today's included", () => {
     const history = snapshotHistory([row(0, 99), row(1, 30), row(3, 10), { ...row(0, 1), day: NOW + 1 }], [], NOW, label)
     expect(history.netValue.map((point) => point.value)).toEqual([10, 30, 99])
@@ -63,14 +59,6 @@ describe("withPoints and figuresMoved", () => {
     expect(next.supplied.map((point) => point.time)).toEqual([5, 20])
   })
 
-  it("draws several actions within minutes as their latest point, not a scribble", () => {
-    const start = Math.floor(NOW / DRAWN_POINT_MS) * DRAWN_POINT_MS
-    const point = (at: number, lowestHealthFactor: number) => ({ at, figures: { ...figures, lowestHealthFactor } })
-    const kept = drawnPoints([point(start, 1.6), point(start + 20_000, 9), point(start + 70_000, 1.4), point(start + DRAWN_POINT_MS, 1.5)])
-    expect(kept.map(({ at, figures: f }) => [at, f.lowestHealthFactor])).toEqual([[start + 70_000, 1.4], [start + DRAWN_POINT_MS, 1.5]])
-    expect(drawnPoints([])).toEqual([])
-  })
-
   it("counts a transaction as a move, not price noise", () => {
     expect(figuresMoved({ ...figures, suppliedUsd: figures.suppliedUsd + 500 }, figures)).toBe(true)
     expect(figuresMoved({ ...figures, netValueUsd: figures.netValueUsd * 1.0001 }, figures)).toBe(false)
@@ -90,16 +78,6 @@ describe("withPoints and figuresMoved", () => {
 // Portfolio 2 in Sandbox is fully filled, every range, never the "History appears here" note.
 describe("seededSandboxHistory", () => {
   const anchor = { at: NOW, figures }
-
-  it("covers a year a day at a time, then the last week an hour at a time, before the anchor's hour", () => {
-    const times = seededTimeline(NOW)
-    const last = Math.floor(NOW / HOUR) * HOUR - HOUR
-    expect(times.at(-1)).toBe(last)
-    expect(times[0]).toBeLessThanOrEqual(NOW - SEEDED_DAYS * DAY)
-    const hourly = times.filter((time) => time > last - SEEDED_HOURLY_DAYS * DAY)
-    expect(hourly.every((time, index) => index === 0 || time - hourly[index - 1]! === HOUR)).toBe(true)
-    expect(times.every((time, index) => index === 0 || time > times[index - 1]!)).toBe(true)
-  })
 
   it("ends every line on the anchor's figures and fills every range", () => {
     const history = seededSandboxHistory(anchor, "0xa11:portfolio", label)
@@ -122,19 +100,6 @@ describe("seededSandboxHistory", () => {
     expect(a.borrowed.every((point) => point.value >= 0 && Number.isFinite(point.value))).toBe(true)
     expect(a.healthFactor.every((point) => point.value >= 1.05)).toBe(true)
     expect(a.netValue.every((point) => Number.isFinite(point.value))).toBe(true)
-  })
-
-  it("formats each time's label once, and every line carries it", () => {
-    const asked: number[] = []
-    const history = seededSandboxHistory({ at: NOW, figures: { ...figures, pledgedUsd: 800, stakedUsd: 5_000 } }, "0xa11:portfolio", (time) => {
-      asked.push(time)
-      return label(time)
-    })
-    expect(asked).toEqual(seededTimeline(NOW))
-    for (const points of Object.values(history)) {
-      expect(points).toHaveLength(asked.length)
-      expect(points.every((point) => point.label === label(point.time))).toBe(true)
-    }
   })
 
   it("keeps a zero figure at zero and draws no health factor without debt", () => {

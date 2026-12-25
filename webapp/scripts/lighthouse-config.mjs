@@ -6,10 +6,8 @@ export const LIGHTHOUSE_ROUTES = [
   ...routeConfig.actionRoutes.map(({ path }) => path),
 ]
 
-/** Category scores, 0–100, higher is better. */
 export const LIGHTHOUSE_CATEGORIES = ["performance", "accessibility", "best-practices", "seo"]
 
-/** Numeric metrics, lower is better, keyed by the Lighthouse audit they are read from. */
 export const LIGHTHOUSE_METRIC_AUDITS = {
   firstContentfulPaintMs: "first-contentful-paint",
   largestContentfulPaintMs: "largest-contentful-paint",
@@ -20,11 +18,6 @@ export const LIGHTHOUSE_METRIC_AUDITS = {
   mainThreadWorkMs: "mainthread-work-breakdown",
 }
 
-/**
- * How far a route may move from its recorded baseline before the gate fails. Lighthouse's simulated
- * mobile run varies by a few points between runs, so a score may drop 3 points and a metric may grow
- * 15% (plus a small absolute slack for metrics whose baseline is near zero) before it counts.
- */
 export const BASELINE_TOLERANCE = {
   scorePoints: 3,
   metricRatio: 0.15,
@@ -39,11 +32,7 @@ export const BASELINE_TOLERANCE = {
   },
 }
 
-/**
- * Lighthouse must verify that an audit reached the intended application surface.
- * Without this, an error or loading screen could score in place of the
- * route while appearing to audit Borrow, Lend, or Swap.
- */
+/** Lighthouse must verify that an audit reached the intended application surface. */
 export const LIGHTHOUSE_ROUTE_MARKERS = Object.fromEntries([
   ...routeConfig.primaryRoutes.map(({ route, marker }) => [route, marker]),
   ...routeConfig.actionRoutes.map(({ path, marker }) => [path, marker]),
@@ -51,10 +40,7 @@ export const LIGHTHOUSE_ROUTE_MARKERS = Object.fromEntries([
 
 export const CHROME_FLAGS = "--headless --no-sandbox --disable-dev-shm-usage --disable-gpu"
 
-/**
- * Lighthouse CLI flags. Mobile is Lighthouse's default form factor, with simulated throttling (slow 4G, a 4x
- * slower CPU): the numbers a phone user sees. `desktop` uses the desktop preset.
- */
+/** Lighthouse CLI flags. Mobile is Lighthouse's default form factor, with simulated throttling (slow 4G, a 4x slower CPU): the numbers a phone user sees. */
 export function lighthouseArgs({ url, outputPath, chromeFlags, formFactor = "mobile" }) {
   const args = [url, "--output=json", `--output-path=${outputPath}`, `--chrome-flags=${chromeFlags}`, "--quiet"]
   if (formFactor === "desktop") args.push("--preset=desktop")
@@ -62,7 +48,6 @@ export function lighthouseArgs({ url, outputPath, chromeFlags, formFactor = "mob
   return args
 }
 
-/** Read required numeric data from the pinned Lighthouse report format. */
 export function readLighthouseMetric(report, id) {
   const audit = report.audits[id]
   if (!audit) throw new Error(`Lighthouse report is missing ${id}`)
@@ -72,7 +57,6 @@ export function readLighthouseMetric(report, id) {
   return value
 }
 
-/** A category score from 0 to 100. */
 export function readCategoryScore(report, category) {
   const value = report.categories[category]?.score
   if (!Number.isFinite(value)) throw new Error(`Lighthouse report has no ${category} score`)
@@ -86,7 +70,6 @@ export function median(values) {
   return sorted.length % 2 === 0 ? Math.round((sorted[middle - 1] + sorted[middle]) / 2) : sorted[middle]
 }
 
-/** One route's median scores and metrics over its runs. */
 export function summarizeRuns(reports) {
   const row = {}
   for (const category of LIGHTHOUSE_CATEGORIES) {
@@ -98,7 +81,6 @@ export function summarizeRuns(reports) {
   return row
 }
 
-/** The failures of one route's summary against its baseline; empty when the route holds its baseline. */
 export function compareToBaseline(route, row, baseline, tolerance = BASELINE_TOLERANCE) {
   if (!baseline) return [`${route}: no baseline recorded (run with --update-baseline)`]
   const failures = []

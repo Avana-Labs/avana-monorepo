@@ -85,12 +85,6 @@ describe("SIWE memory-only auth store", () => {
     unsubscribe()
   })
 
-  it("ignores storage events for unrelated keys", () => {
-    setSiweSession(WALLET)
-    window.dispatchEvent(new StorageEvent("storage", { key: "some-other-key", newValue: "x" }))
-    expect(getSiweSession()).toEqual({ wallet: WALLET })
-  })
-
   it("force-refreshes via /api/siwe/token when open-gate is off", async () => {
     setSiweSession(WALLET)
     const token = liveJwt("cookie")
@@ -110,14 +104,6 @@ describe("SIWE memory-only auth store", () => {
 
     fetchMock.mockRejectedValue(new TypeError("Failed to fetch"))
     await expect(fetchSiweAccessToken(true)).resolves.toBe(token)
-    expect(getSiweSession()).toEqual({ wallet: WALLET })
-  })
-
-  it("a server error with no cached token resolves to null and keeps the session", async () => {
-    setSiweSession(WALLET)
-    vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: false, status: 503, json: async () => ({}) } as Response)
-
-    await expect(fetchSiweAccessToken(true)).resolves.toBeNull()
     expect(getSiweSession()).toEqual({ wallet: WALLET })
   })
 

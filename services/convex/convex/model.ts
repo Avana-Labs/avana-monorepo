@@ -1,21 +1,19 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Reads shared by the queries: the scope rows, their content and the joins between them. A Borrow asset page and
-// the Lend page join the same `hubAssets` document; nothing here copies a Hub figure into another row.
 
 import type { HubAssetRow, HubAssetSpokeRow, HubRow, MarketReserveDebtRow, MarketRow, SpokeReserveRow } from "@avana/services-common/views";
 import type { Doc } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { combineSources, sumOver, type StoredPoint, type Values } from "./lib/charts.ts";
 import { hubLabel, marketKey, poolSeriesKey } from "./lib/format.ts";
-import { once } from "./lib/shareReads.ts";
+import { feeTierOfMarketName, marketPath, networkSegment, pairSegment, spokeSegment, withFeeTierWhereShared } from "./lib/marketPaths.ts";
+import { once, sharesReads } from "./lib/shareReads.ts";
 import { type PoolPricing, lpFeeAprPct } from "./lib/windows.ts";
 import { hubAssetKey, lendSnapshot, assetSnapshot, poolSnapshot } from "./lib/pages.ts";
 import type { MarketSnapshotRow, PageContent, PageScope, Visual } from "./lib/uiTypes.ts";
 
 export type ContentScope = Doc<"marketContent">["scope"];
 
-/** A stored row typed as the shared row it was written from (addresses are stored lower-case hex). */
 type Stored<Row> = Row & { readonly slug: string; readonly updatedAt: number };
 export type HubAssetDoc = Stored<HubAssetRow>;
 export type SpokeReserveDoc = Stored<SpokeReserveRow>;
@@ -31,11 +29,9 @@ export interface World {
   readonly debts: MarketReserveDebtRow[];
   readonly content: Doc<"marketContent">[];
   readonly assetsByKey: Map<string, HubAssetDoc>;
-  /** `chainId:hub` → Hub. */
   readonly hubsByKey: Map<string, HubDoc>;
 }
 
-/** The typed view of stored rows; the schema stores exactly these fields. */
 export const asRows = {
   hubs: (d: Doc<"hubs">[]) => d as unknown as HubDoc[],
   hubAssets: (d: Doc<"hubAssets">[]) => d as unknown as HubAssetDoc[],
@@ -45,7 +41,6 @@ export const asRows = {
   debts: (d: Doc<"marketReserveDebt">[]) => d as unknown as MarketReserveDebtRow[],
 };
 
-/** Content rows with their icons from `marketVisuals`; a row not yet moved still carries its own. */
 export function withVisuals(content: Doc<"marketContent">[], visuals: Doc<"marketVisuals">[]): Doc<"marketContent">[] {
   const byKey = new Map(visuals.map((r) => [`${r.scope}:${r.chainId}:${r.key}`, r.visuals]));
   return content.map((c) => {
@@ -54,11 +49,6 @@ export function withVisuals(content: Doc<"marketContent">[], visuals: Doc<"marke
   });
 }
 
-/**
- * A row's values with the time the sampler last found them true. A row is written only when a value changes, so its own
- * time is that change's; the sample's (`chainGas`, written by every completed sample) is the time its price was checked.
- * A price the chain stopped answering keeps the time it was last known.
- */
 export function checkedRows<R extends { chainId: number; updatedAt: number; timestamp?: number; priceStaleSince?: number }>(rows: R[], samples: readonly { chainId: number; updatedAt: number; blockTime?: number }[]): R[] {
   const byChain = new Map(samples.map((g) => [g.chainId, g]));
   return rows.map((row) => {
@@ -68,13 +58,9 @@ export function checkedRows<R extends { chainId: number; updatedAt: number; time
   });
 }
 
-/**
- * Every scope row, each with the time it was last checked. The tables hold one row per Hub, Hub asset, Spoke slice,
- * reserve and market: hundreds of rows. A query on this runs again at every sample; one that shows no such time reads
- * `loadValues`, which runs again only when a value changes.
- */
-export async function loadWorld(ctx: QueryCtx): Promise<World> {
-  const [w, samples] = await Promise.all([loadValues(ctx), once(ctx, "samples", () => ctx.db.query("chainGas").collect())]);
+/** `visuals: false` for the lists, which drop every row's visuals (markets.ts `listRow`). */
+export async function loadWorld(ctx: QueryCtx, { visuals = true }: { visuals?: boolean } = {}): Promise<World> {
+  const [w, samples] = await Promise.all([visuals || sharesReads(ctx) ? loadValues(ctx) : readWorld(ctx, false), once(ctx, "samples", () => ctx.db.query("chainGas").collect())]);
   const hubAssets = checkedRows(w.hubAssets, samples);
   return { ...w, hubAssets, markets: checkedRows(w.markets, samples), assetsByKey: new Map(hubAssets.map((a) => [hubAssetKey(a), a])) };
 }
@@ -86,7 +72,6 @@ export const EMPTY_WORLD: World = {
 /** Names of one query looked up before it counts as unknown. */
 const MAX_NAMED = 50;
 
-/** Whether a page (a pool, a Borrow asset or a Lend market) has this slug: one row read per table at most. */
 async function isPage(ctx: QueryCtx, slug: string): Promise<boolean> {
   return (
     (await ctx.db.query("markets").withIndex("by_slug", (q) => q.eq("slug", slug)).first()) !== null ||
@@ -95,10 +80,7 @@ async function isPage(ctx: QueryCtx, slug: string): Promise<boolean> {
   );
 }
 
-/**
- * `loadWorld` for a query that names a page or a chain: a name nothing has opens an empty world. Anyone may call these
- * queries, and each made-up name is a new one to Convex's cache, so it must not read every table.
- */
+/** `loadWorld` for a query that names a page or a chain: a name nothing has opens an empty world. Anyone may call these queries, and each made-up name is a new one to Convex's cache, so it must not read every table. */
 export async function loadWorldOf(ctx: QueryCtx, named: { slugs?: readonly string[]; chainId?: number }): Promise<World> {
   if (named.chainId !== undefined && !(await allDeployments(ctx)).some((d) => d.chainId === named.chainId)) return EMPTY_WORLD;
   if (named.slugs) {
@@ -115,8 +97,31 @@ export function loadValues(ctx: QueryCtx): Promise<World> {
 
 export const allDeployments = (ctx: QueryCtx) => once(ctx, "deployments", () => ctx.db.query("deployments").collect());
 
-async function readWorld(ctx: QueryCtx): Promise<World> {
-  const [hubs, hubAssets, slices, reserves, markets, debts, contentRows, visuals] = await Promise.all([
+/** Hubs, Hub assets, Spoke reserves and markets, with the token names when `tokens`: what prices a pool and names its tokens. */
+export async function loadMarkets(ctx: QueryCtx, { tokens }: { tokens: boolean }): Promise<World> {
+  const [hubs, hubAssets, reserves, markets, content] = await Promise.all([
+    ctx.db.query("hubs").collect(),
+    ctx.db.query("hubAssets").collect(),
+    ctx.db.query("spokeReserves").collect(),
+    ctx.db.query("markets").collect(),
+    tokens ? ctx.db.query("marketContent").withIndex("by_key", (q) => q.eq("scope", "token")).collect() : [],
+  ]);
+  const assets = asRows.hubAssets(hubAssets);
+  const hubRows = asRows.hubs(hubs);
+  return {
+    ...EMPTY_WORLD,
+    hubs: hubRows,
+    hubAssets: assets,
+    reserves: asRows.reserves(reserves),
+    markets: asRows.markets(markets),
+    content,
+    assetsByKey: new Map(assets.map((a) => [hubAssetKey(a), a])),
+    hubsByKey: new Map(hubRows.map((h) => [`${h.chainId}:${h.hub}`, h])),
+  };
+}
+
+async function readWorld(ctx: QueryCtx, visuals = true): Promise<World> {
+  const [hubs, hubAssets, slices, reserves, markets, debts, contentRows, visualRows] = await Promise.all([
     ctx.db.query("hubs").collect(),
     ctx.db.query("hubAssets").collect(),
     ctx.db.query("hubAssetSpokes").collect(),
@@ -124,9 +129,9 @@ async function readWorld(ctx: QueryCtx): Promise<World> {
     ctx.db.query("markets").collect(),
     ctx.db.query("marketReserveDebt").collect(),
     ctx.db.query("marketContent").collect(),
-    ctx.db.query("marketVisuals").collect(),
+    visuals ? ctx.db.query("marketVisuals").collect() : [],
   ]);
-  const content = withVisuals(contentRows, visuals);
+  const content = withVisuals(contentRows, visualRows);
   const assets = asRows.hubAssets(hubAssets);
   const hubRows = asRows.hubs(hubs);
   return {
@@ -142,7 +147,6 @@ async function readWorld(ctx: QueryCtx): Promise<World> {
   };
 }
 
-/** A Hub's label: its listing content name, else the manifest's label, else its short address. */
 export function hubLabelOf(w: World, chainId: number, hub: string): string {
   const listed = contentOf(w, "hub", chainId, hub)?.name;
   if (listed) return listed;
@@ -152,11 +156,7 @@ export function hubLabelOf(w: World, chainId: number, hub: string): string {
   return /^(stable|correlated|volatile|growth|exotic)$/.test(label) ? label[0]!.toUpperCase() + label.slice(1) : label;
 }
 
-/**
- * The Hub asset whose price values a token on a chain: on `preferHub` when that Hub lists it, else on the Hub of the
- * lowest tier, then the lowest address. A token on several Hubs has one price per Lend Spoke oracle; this picks one
- * deterministically for figures that are not tied to a Hub (pool volume, the price list).
- */
+/** A token on several Hubs has one price per Lend Spoke oracle; this picks one deterministically for figures that are not tied to a Hub (pool volume, the price list). */
 export function priceAsset(w: World, chainId: number, token: string, preferHub?: string): HubAssetDoc | undefined {
   const all = w.hubAssets.filter((a) => a.chainId === chainId && a.underlying === token);
   const tier = (a: HubAssetDoc) => w.hubsByKey.get(`${chainId}:${a.hub}`)?.tier || Number.MAX_SAFE_INTEGER;
@@ -165,11 +165,9 @@ export function priceAsset(w: World, chainId: number, token: string, preferHub?:
 
 export function contentOf(w: World, scope: ContentScope, chainId: number, key: string): PageContent | null {
   const c = w.content.find((c) => c.scope === scope && c.chainId === chainId && c.key === key);
-  // The long text is in `marketContentText` (details.ts reads it); a row not yet moved still carries it.
   return c ? { ...c, stats: c.stats ?? [], history: c.history ?? [], faqs: c.faqs ?? [] } : null;
 }
 
-/** A token's symbol from its content, or its short address until the listing names it. */
 export function symbolOf(w: World, chainId: number, token: string): string {
   return contentOf(w, "token", chainId, token)?.symbol ?? `${token.slice(0, 6)}…`;
 }
@@ -190,7 +188,6 @@ export function poolPricing(w: World, m: MarketDoc): PoolPricing | null {
   return { decimals: [m.tokenDecimals[0] ?? 18, m.tokenDecimals[1] ?? 18], priceUsd: [price0, price1] };
 }
 
-/** The pool's last swap state (price and active liquidity) from its buckets, or null before any swap. */
 export function lastPoolState(buckets: ReadonlyMap<number, Values>): { sqrtPriceX96: string; liquidity: string } | null {
   let best: number | undefined;
   for (const [t, v] of buckets) if (v.sqrtPriceX96 !== undefined && (best === undefined || t > best)) best = t;
@@ -198,15 +195,29 @@ export function lastPoolState(buckets: ReadonlyMap<number, Values>): { sqrtPrice
   return v?.sqrtPriceX96 ? { sqrtPriceX96: v.sqrtPriceX96, liquidity: v.liquidity ?? "0" } : null;
 }
 
-/** Pool volume and fees over the last 24 hourly buckets, valued at the Lend Spoke price of each token (`priceAsset`), and the market range's LP fee APR over them. */
+const poolHourRows = new WeakMap<object, Map<string, Promise<Doc<"poolHours"> | null>>>();
+
+/** A pool's combined hourly buckets from `from` (list metrics only, lib/poolHours.ts), or null while its row is missing or starts later. */
+export async function recentPoolHours(ctx: QueryCtx, key: string, from: number): Promise<Map<number, Values> | null> {
+  let rows = poolHourRows.get(ctx);
+  if (!rows) poolHourRows.set(ctx, (rows = new Map()));
+  let read = rows.get(key);
+  if (!read) rows.set(key, (read = ctx.db.query("poolHours").withIndex("by_key", (q) => q.eq("scopeKey", key)).unique()));
+  const row = await read;
+  if (!row || row.from > from) return null;
+  return new Map(row.buckets.filter((b) => b.t >= from).map((b) => [b.t, b.values]));
+}
+
+export async function poolHoursFrom(ctx: QueryCtx, key: string, from: number): Promise<Map<number, Values>> {
+  const recent = await recentPoolHours(ctx, key, from);
+  if (recent) return recent;
+  const rows = await once(ctx, `pool ${key} ${from}`, () => scopePoints(ctx, "pool", key, "hour", from));
+  return combineSources("pool", rows);
+}
+
 export async function pool24h(ctx: QueryCtx, w: World, m: MarketDoc, now: number): Promise<{ volumeUsd: number; feesUsd: number; lpFeeAprPct?: number }> {
-  const key = poolSeriesKey(m);
   const from = Math.floor(now / 3_600) * 3_600 - 24 * 3_600;
-  const rows = await once(ctx, `pool ${key} ${from}`, () => ctx.db
-    .query("series")
-    .withIndex("by_scope", (q) => q.eq("scopeKind", "pool").eq("scopeKey", key).eq("resolution", "hour").gte("bucketStart", from))
-    .collect());
-  const buckets = combineSources("pool", rows as StoredPoint[]);
+  const buckets = await poolHoursFrom(ctx, poolSeriesKey(m), from);
   const pricing = poolPricing(w, m);
   if (!pricing) return { volumeUsd: 0, feesUsd: 0 };
   const volumeSide = priceAsset(w, m.chainId, m.tokens[0]!, m.hub) ? 0 : 1;
@@ -220,7 +231,6 @@ export async function pool24h(ctx: QueryCtx, w: World, m: MarketDoc, now: number
 
 const lpFeeAprPct24h = (buckets: readonly Values[], current: { sqrtPriceX96: string; tickLower: number; tickUpper: number }, p: PoolPricing) => lpFeeAprPct(buckets, 1, current, p);
 
-/** A Spoke's name from its listing entry; none until the listing names it. */
 export function spokeNameOf(w: World, chainId: number, spoke: string): string | undefined {
   return contentOf(w, "spoke", chainId, spoke.toLowerCase())?.name?.trim() || undefined;
 }
@@ -239,10 +249,6 @@ export async function marketVenue(ctx: QueryCtx, m: MarketDoc): Promise<string |
   return integrationLabel(deployment?.integrations?.find((i) => i.integrationId === m.integrationId)?.kind);
 }
 
-/**
- * A market's pair icons from its two tokens' listing entries (symbol and iconUrl), in the neutral style the app gives
- * a token without a listed visual. None until both tokens have an entry.
- */
 export function pairVisuals(w: World, m: MarketDoc): Visual[] | undefined {
   const entries = m.tokens.map((t) => contentOf(w, "token", m.chainId, t.toLowerCase()));
   if (entries.length < 2 || entries.some((c) => !c)) return undefined;
@@ -252,13 +258,13 @@ export function pairVisuals(w: World, m: MarketDoc): Visual[] | undefined {
   });
 }
 
-/** Every list row, one per Lend asset, CDP debt reserve and market. */
 export async function snapshotRows(ctx: QueryCtx, w: World, now: number, only?: PageScope, slug?: string): Promise<MarketSnapshotRow[]> {
   const rows: MarketSnapshotRow[] = [];
   if (!only || only === "lend") {
     for (const a of w.hubAssets) {
       if (slug !== undefined && a.slug !== slug) continue;
-      rows.push(lendSnapshot(a, contentOf(w, "lend", a.chainId, lendKey(a)), symbolOf(w, a.chainId, a.underlying), hubLabelOf(w, a.chainId, a.hub)));
+      const symbol = symbolOf(w, a.chainId, a.underlying);
+      rows.push({ ...lendSnapshot(a, contentOf(w, "lend", a.chainId, lendKey(a)), symbol, hubLabelOf(w, a.chainId, a.hub)), path: marketPath.earn(networkSegment(a.chainId), symbol) });
     }
   }
   if (!only || only === "asset") {
@@ -267,13 +273,16 @@ export async function snapshotRows(ctx: QueryCtx, w: World, now: number, only?: 
       const asset = w.assetsByKey.get(hubAssetKey(r));
       const slice = sliceOf(w, r);
       if (!asset || !slice) continue;
-      rows.push(
-        assetSnapshot(r, slice, asset, contentOf(w, "asset", r.chainId, reserveKey(r)), symbolOf(w, r.chainId, r.asset), hubLabelOf(w, r.chainId, r.hub)),
-      );
+      const symbol = symbolOf(w, r.chainId, r.asset);
+      const spoke = spokeSegment(spokeNameOf(w, r.chainId, r.spoke) ?? `spoke-${r.spoke.slice(2, 8).toLowerCase()}`, "borrow");
+      rows.push({
+        ...assetSnapshot(r, slice, asset, contentOf(w, "asset", r.chainId, reserveKey(r)), symbol, hubLabelOf(w, r.chainId, r.hub)),
+        path: marketPath.asset(networkSegment(r.chainId), spoke, symbol),
+      });
     }
   }
+  const poolTiers = new Map<string, string | undefined>();
   if (!only || only === "pool") {
-    // The last 24 h of each chain end at its own series clock when that runs ahead (`seriesNow`).
     const chainNow = new Map<number, number>();
     const integrations = new Map<number, Doc<"deployments">["integrations"]>();
     for (const m of w.markets) {
@@ -291,26 +300,29 @@ export async function snapshotRows(ctx: QueryCtx, w: World, now: number, only?: 
       const venueLabel = row.venueLabel ?? integrationLabel(integrations.get(m.chainId)?.find((i) => i.integrationId === m.integrationId)?.kind);
       const hub = hubLabelOf(w, m.chainId, m.hub);
       const spokeName = spokeNameOf(w, m.chainId, m.spoke) ?? [venueLabel, hub].filter(Boolean).join(" · ");
-      rows.push({ ...row, ...(venueLabel ? { venueLabel } : {}), ...(spokeName ? { spokeName } : {}) });
+      const path = marketPath.pool(networkSegment(m.chainId), spokeSegment(spokeName || "spoke", "borrow"), pairSegment(pair));
+      rows.push({ ...row, path, ...(venueLabel ? { venueLabel } : {}), ...(spokeName ? { spokeName } : {}) });
+      poolTiers.set(row.slug, feeTierOfMarketName(m.name));
     }
   }
-  return rows;
+  // Two pools of one pair on one Spoke at different fee tiers: each address ends with its tier. Only a full list
+  // sees both pools, so a one-market read leaves its address out.
+  const pools = rows.filter((r) => r.scope === "pool" && r.path);
+  const told = withFeeTierWhereShared(pools.map((r) => ({ slug: r.slug, path: r.path!, feeTier: poolTiers.get(r.slug) })));
+  const bySlug = new Map(told.map((r) => [r.slug, r.path]));
+  return rows.map((r) => {
+    if (r.scope !== "pool") return r;
+    const { path, ...rest } = r;
+    return slug !== undefined ? rest : { ...rest, path: bySlug.get(r.slug) ?? path };
+  });
 }
 
-/** The scope row behind a page slug. */
 export function bySlug(w: World, scope: PageScope, slug: string): HubAssetDoc | SpokeReserveDoc | MarketDoc | null {
   if (scope === "lend") return w.hubAssets.find((a) => a.slug === slug) ?? null;
   if (scope === "asset") return w.reserves.find((r) => r.slug === slug) ?? null;
   return w.markets.find((m) => m.slug === slug) ?? null;
 }
 
-/**
- * "Now" for one chain's charts, in seconds: the wall clock, or the chain's own clock when its series already run past
- * it. The indexer buckets series by block time, and a local chain whose time was advanced (the deploy's timelock steps)
- * runs ahead of the wall clock: windowing its charts by the wall clock would cut off everything it recorded since.
- * On a live network the chain's clock trails the wall clock, so this is the wall clock, and the checkpoint is not read:
- * the ingest rewrites it every page, and reading it would rerun every chart query each minute for nothing.
- */
 const LOCAL_CHAINS: ReadonlySet<number> = new Set([31337, 31338]);
 
 export async function seriesNow(ctx: QueryCtx, chainId: number | undefined): Promise<number> {
@@ -320,13 +332,11 @@ export async function seriesNow(ctx: QueryCtx, chainId: number | undefined): Pro
   return Math.max(wall, checkpoint?.seriesThroughTime ?? 0);
 }
 
-/** The chain of a series scope key: every key starts with its chain id ("31337:0x…:0"). */
 export const chainOfScopeKey = (key: string): number | undefined => {
   const chainId = Number.parseInt(key.split(":")[0] ?? "", 10);
   return Number.isFinite(chainId) ? chainId : undefined;
 };
 
-/** All stored points of one scope at one resolution, both sources. */
 export async function scopePoints(ctx: QueryCtx, scopeKind: string, scopeKey: string, resolution: "hour" | "day", from = 0): Promise<StoredPoint[]> {
   return (await ctx.db
     .query("series")

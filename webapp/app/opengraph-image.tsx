@@ -2,10 +2,7 @@ import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { ImageResponse } from "next/og"
 
-// Branded share card used for og:image + (via summary_large_image) the X/Twitter card.
-// Served from the app's own origin so the share preview works on any deploy domain.
-// Runs on the default Node.js runtime so the card is statically generated at build
-// time — pinning the edge runtime would disable static generation for this route.
+// Branded share card used for og:image + (via summary_large_image) the X/Twitter card. Served from the app's own origin so the share preview works on any deploy domain.
 export const alt = "Avana: a new Aave v4 lending market built for AMM markets"
 export const size = { width: 1200, height: 630 }
 export const contentType = "image/png"
@@ -20,15 +17,10 @@ function toPngDataUrl(bytes: Buffer) {
 }
 
 export default async function OpengraphImage() {
-  // Keep each path a literal inside join(): output file tracing resolves those statically.
-  // A variable path made the tracer include the whole working directory (1,051 repo files,
-  // README and tests included), and because Next imports this metadata module into every
-  // page, each page function shipped that copy of the repo.
+  // A variable path made the tracer include the whole working directory (1,051 repo files, README and tests included), and because Next imports this metadata module into every page, each page function shipped that copy of the repo.
   const [wordmark, icon, diatype] = await Promise.all([
     readFile(join(process.cwd(), "public/avana-wordmark-440.png")).then(toPngDataUrl),
     readFile(join(process.cwd(), "public/avana-icon.png")).then(toPngDataUrl),
-    // The card is set in Diatype like the app. The renderer reads neither woff2 nor a variable font, so this is the
-    // one-weight TrueType copy scripts/subset-diatype-font.py builds (`share-card`).
     readFile(join(process.cwd(), "assets/fonts/diatype-share-card.ttf")),
   ])
 

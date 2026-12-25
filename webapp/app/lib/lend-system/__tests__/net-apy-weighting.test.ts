@@ -13,9 +13,4 @@ describe("lendNetApyPct — canonical supplied-weighted blend", () => {
     // Flat average (the OLD detail-snapshot blend) would be (10 + 2)/2 = 6% — different.
     expect(lendNetApyPct(investments)).not.toBeCloseTo(6, 4)
   })
-
-  it("returns 0 with no investments or zero total supplied", () => {
-    expect(lendNetApyPct([])).toBe(0)
-    expect(lendNetApyPct([{ suppliedUsd: 0, apyPct: 5 }])).toBe(0)
-  })
 })

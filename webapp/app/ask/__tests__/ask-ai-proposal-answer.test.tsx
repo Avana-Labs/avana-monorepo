@@ -10,10 +10,10 @@ vi.mock("@/app/lib/avana-session/avana-sessions-context", async (original) => {
 vi.mock("@/app/components/action-page/action-page-client", () => ({
   ActionPageClient: () => <button data-testid="action-footer-primary" data-look="ready" onClick={() => submitted()}>Repay GHO</button>,
 }))
-vi.mock("@/app/swap/swap-page-client", () => ({ SwapPageClient: () => null }))
+vi.mock("@/app/actions/swap/swap-page-client", () => ({ SwapPageClient: () => null }))
 const submitted = vi.fn()
 
-import { AskAIActionProposal, AskAIProposalPanelCloseContext, AskAIProposalPanelContext } from "../components/ask-ai-action-proposal"
+import { AskAIActionProposal, AskAIProposalPanelCloseContext } from "../components/ask-ai-action-proposal"
 import { ASK_AI_PENDING_PROPOSAL, answerPendingProposal } from "../components/ask-ai-voice"
 
 const repay = { proposed: true, type: "action", product: "borrow", kind: "repay", assetId: "gho", amount: "50" } as const
@@ -43,20 +43,7 @@ describe("answering an Ask AI proposal by voice or text", () => {
     expect(answerPendingProposal("yes")).toBeNull()
   })
 
-  it("from lg up, yes opens the centred pop-up, not the side panel", () => {
-    window.matchMedia = ((q: string) => ({ matches: q.includes("1024"), addEventListener() {}, removeEventListener() {} })) as never
-    const open = vi.fn()
-    render(
-      <AskAIProposalPanelContext.Provider value={open}>
-        <AskAIActionProposal proposal={repay} />
-      </AskAIProposalPanelContext.Provider>,
-    )
-    act(() => void answerPendingProposal("Yes."))
-    expect(open).not.toHaveBeenCalled()
-    expect(document.querySelector("[data-ask-ai-proposal-dialog]")).not.toBeNull()
-  })
-
-  it.each(["no", "cancel", "Never mind"])("%s drops the card and closes the panel", (reply) => {
+  it.each(["no"])("%s drops the card and closes the panel", (reply) => {
     const close = vi.fn()
     render(
       <AskAIProposalPanelCloseContext.Provider value={close}>

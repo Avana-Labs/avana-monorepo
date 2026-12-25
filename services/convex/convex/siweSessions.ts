@@ -1,13 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// SIWE sessions. The web app's server verifies the SIWE signature, mints the session JWT with a random JWT ID and
-// opens the session here; on logout it revokes it (or every session of the wallet). Convex keeps the SHA-256 of the
-// JWT ID, never the token. A Convex JWT that carries the session's ID as its `sid` claim authorizes a per-wallet
-// feature only while the session is open (`walletAuth.requireWalletSession`), so a logout takes effect before the
-// short Convex JWT expires.
-//
-// The mutations are public because their only caller is the web app's server through an external Convex client; each
-// requires `CONVEX_SESSION_SECRET`, compared in constant time, and fails closed when it is unset.
+// SIWE sessions. The web app's server verifies the SIWE signature, mints the session JWT with a random JWT ID and opens the session here; on logout it revokes it (or every session of the wallet).
 
 import { v } from "convex/values";
 import { awardClientQuest } from "./lib/clientQuests.ts";
@@ -132,8 +125,7 @@ export const consumeNonce = mutation({
 
 const PRUNE_BATCH = 500;
 
-/** Daily: deletes sessions expired more than a day ago and expired nonces, in bounded batches. A full batch schedules
- *  the next one, so a backlog (anyone can request nonces) is cleared the same day instead of growing. */
+/** Daily: deletes sessions expired more than a day ago and expired nonces, in bounded batches. */
 export const prune = internalMutation({
   args: {},
   handler: async (ctx) => {

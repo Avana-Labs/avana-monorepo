@@ -1,33 +1,22 @@
 import { dexLinksFor } from "@/app/lib/detail-page/dex-links"
 import type { BorrowMarketId } from "@/app/lib/markets/filters"
 
-/**
- * A detail page's three "learn more" links, one click each and no menu (C36):
- * - a pool page (Borrow pool, Loop): the pool on its DEX, X's search for the pair, the DEX on DeFiLlama;
- * - a token page (Lend, Borrow asset): the token on CoinGecko, X's search for it, Google News on it.
- */
 export type LearnLinkKind = "dex" | "x" | "defillama" | "coingecko" | "news"
 
 export type LearnLink = {
   kind: LearnLinkKind
-  /** The link's name, read out and shown on hover ("Uniswap pool", "X", "DeFiLlama"). */
   label: string
   href: string
-  /** The site's own logo (C36: real logos, never a generic icon); X draws its own mark. */
+  /** The site's own logo (real logos, never a generic icon); X draws its own mark. */
   logoSrc?: string
 }
 
-/** Each site's logo in public/: CoinGecko's and DeFiLlama's from their own sites, Google's the app's stock icon. */
 const LOGO = {
   coingecko: "/asset-icons/coingecko.png",
   defillama: "/asset-icons/defillama.png",
   news: "/stock-Icons/google.png",
 } as const
 
-/**
- * Each DEX's DeFiLlama page. The slugs are DeFiLlama's own (api.llama.fi/protocols); Aerodrome's Basic
- * pools are Aerodrome V1 and Balancer's v3 pools Balancer V3, read from the venue's name.
- */
 function defiLlamaSlug(dex: BorrowMarketId, venue: string): string {
   switch (dex) {
     case "aerodrome-slipstream":
@@ -47,9 +36,6 @@ function defiLlamaSlug(dex: BorrowMarketId, venue: string): string {
   }
 }
 
-/**
- * CoinGecko's coin ids for the tokens the app lists, checked against api.coingecko.com/api/v3/coins/list. Any other token opens CoinGecko's search for its symbol.
- */
 const COINGECKO_IDS: Readonly<Record<string, string>> = {
   USDC: "usd-coin",
   USDT: "tether",
@@ -86,7 +72,6 @@ const COINGECKO_IDS: Readonly<Record<string, string>> = {
   SKY: "sky",
 }
 
-/** A symbol as X's cashtag ("$WBTC"); a symbol X cannot tag (spaces, symbols) is searched as written. */
 function cashtag(symbol: string): string {
   const clean = symbol.trim()
   return /^[A-Za-z][A-Za-z0-9]{0,11}$/.test(clean) ? `$${clean}` : clean
@@ -100,7 +85,6 @@ function googleNews(query: string): string {
   return `https://news.google.com/search?q=${encodeURIComponent(query)}`
 }
 
-/** A token page's links: CoinGecko, X and Google News. */
 export function tokenLearnLinks({ symbol, name }: { symbol: string; name?: string | null }): LearnLink[] {
   const upper = symbol.trim().toUpperCase()
   const id = COINGECKO_IDS[upper]
@@ -118,12 +102,6 @@ export function tokenLearnLinks({ symbol, name }: { symbol: string; name?: strin
   ]
 }
 
-/**
- * A pool page's links: the pool on its DEX (its own page on a real chain when the pool's id is known, else the DEX's
- * pools list), X's search for the pair, and the DEX on DeFiLlama, at the venue's version (Uniswap v2, v3, v4). A
- * testnet pool is on no DEX list: its pool link is left out (B8). A pool on a venue the app has no DEX for keeps X and
- * swaps the other two for Google News.
- */
 export function poolLearnLinks({
   venue,
   chainLabel,
@@ -136,9 +114,7 @@ export function poolLearnLinks({
   chainLabel: string
   poolKey?: string | null
   realNetwork: boolean
-  /** Sepolia, Anvil (`isTestnetMode`): the DEX lists none of their pools. */
   testnet?: boolean
-  /** The pair's tokens ("WBTC", "USDC"). */
   symbols: readonly string[]
 }): LearnLink[] {
   const pair = symbols.map((symbol) => symbol.trim()).filter(Boolean)

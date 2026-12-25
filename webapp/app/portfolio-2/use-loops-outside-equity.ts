@@ -7,11 +7,7 @@ import { buildPortfolioBorrowData } from "@/app/lib/borrow-system/read-model"
 import type { DebtRowContext } from "@/app/lib/data/borrow-position-types"
 import { loopsOutsideBorrow } from "./loop-groups"
 
-/**
- * The equity of the Sandbox's loops that its Borrow accounts do not hold, as the Portfolio hero adds it to net value
- * (`use-net-value.ts`, S12). Zero outside the session providers. `loaded` is false until the Sandbox's loops are read,
- * so net value never shows without them; a chain counts none here, so it waits for nothing.
- */
+/** `loaded` is false until the Sandbox's loops are read, so net value never shows without them; a chain counts none here, so it waits for nothing. */
 export function useLoopsOutsideEquity(walletId: string | null | undefined): { usd: number; loaded: boolean } {
   const sessions = useOptionalAvanaSessions()
   const loop = sessions?.loop

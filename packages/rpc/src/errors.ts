@@ -46,7 +46,6 @@ export function classifyError(error: unknown): InfraFailure | undefined {
   }
   if (chain.some((e) => e.name === "TimeoutError")) return "timeout";
   if (chain.some((e) => e.name === "SocketClosedError" || e.name === "WebSocketRequestError")) return "connection";
-  // A WebSocket's own error event (the socket failed or closed under a request in flight).
   if (chain.some((e) => e.type === "error" && "target" in e)) return "connection";
   const http = chain.find((e) => e.name === "HttpRequestError");
   if (http) {
@@ -57,7 +56,6 @@ export function classifyError(error: unknown): InfraFailure | undefined {
     if (status >= 500) return "server";
     // 401/403/404: the credential is refused or the network is not enabled for it; another provider may serve.
     if (status === 401 || status === 403 || status === 404) return "auth";
-    // 400, 413 and the rest: the request itself.
     return undefined;
   }
   if (NOT_INFRA.test(text)) return undefined;
@@ -89,7 +87,6 @@ export class InvalidRpcResponseError extends Error {
   }
 }
 
-/** A head behind the best head seen, or too old. */
 export class StaleHeadError extends Error {
   constructor(why: string) {
     super(`stale head: ${why}`);
@@ -97,7 +94,6 @@ export class StaleHeadError extends Error {
   }
 }
 
-/** Every provider of the chain failed the request with an infrastructure failure. */
 export class RpcUnavailableError extends Error {
   readonly chainId: number;
   readonly method: string;
@@ -111,10 +107,7 @@ export class RpcUnavailableError extends Error {
   }
 }
 
-/**
- * A transaction whose sending failed in a way that leaves its fate unknown, and whose hash and nonce the other
- * providers could not settle: it was not sent again. Wait for `hash` (or the sender's nonce) before anything else.
- */
+/** A transaction whose sending failed in a way that leaves its fate unknown, and whose hash and nonce the other providers could not settle: it was not sent again. */
 export class TransactionOutcomeUnknownError extends Error {
   readonly hash: `0x${string}` | undefined;
   readonly nonce: number | undefined;

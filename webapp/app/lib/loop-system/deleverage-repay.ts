@@ -2,14 +2,6 @@ import { maxFillAmount } from "@/app/lib/action-system/amount-input"
 
 type PositionValues = { collateralValueUsd: number; debtValueUsd: number }
 
-/**
- * Deleverage takes the debt to repay; the engine takes a target leverage. A deleverage removes liquidity and repays
- * the debt with it, so the equity (collateral − debt) holds: repaying R USD leaves collateral C − R and debt D − R,
- * a leverage of (C − R) / (C − D). The quote then states what the chain actually repays.
- *
- * The target for repaying `repayUsd` (capped at the debt; repaying all of it reaches 1x). Null without a position
- * that has debt and equity, or without a positive amount.
- */
 export function deleverageTargetForRepayUsd(position: PositionValues, repayUsd: number): number | null {
   const collateral = position.collateralValueUsd
   const debt = position.debtValueUsd
@@ -19,7 +11,6 @@ export function deleverageTargetForRepayUsd(position: PositionValues, repayUsd: 
   return Math.max(1, (collateral - repaid) / equity)
 }
 
-/** The debt (USD) repaid to reach `target`: the inverse of `deleverageTargetForRepayUsd`, within 0 … the debt. */
 export function deleverageRepayUsdForTarget(position: PositionValues, target: number): number {
   const collateral = position.collateralValueUsd
   const debt = position.debtValueUsd

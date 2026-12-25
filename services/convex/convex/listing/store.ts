@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Stores validated listing metadata: one `marketContent` row per entry (a later listing replaces an earlier one for
-// the same key), and the page slug on the scope row it names, so the page is reachable under its listed slug.
 
 import { v } from "convex/values";
 import { internalMutation } from "../_generated/server";

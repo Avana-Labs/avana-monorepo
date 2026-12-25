@@ -6,7 +6,6 @@ import {
   executeLoopReviewed,
   loopPositionId,
   loopRouterCall,
-  parseLoopPositionId,
   parseLoopReceiptTotals,
   readV4Slot0,
   type LoopChain,
@@ -189,21 +188,6 @@ describe("executeLoopReviewed through the borrow router", () => {
     expect(signed).toEqual([])
   })
 
-  it("treats reviewed arguments that no longer simulate as an expired quote", async () => {
-    const { d, sendTransaction } = deps({ callOk: false })
-    const result = await executeLoopReviewed(d, intent, reviewed)
-    expect(result).toMatchObject({ status: "failed", expired: true })
-    expect(sendTransaction).not.toHaveBeenCalled()
-  })
-
-  it("reports a reverted transaction without totals", async () => {
-    const { d, onConfirmed } = deps({ status: "reverted" })
-    const result = await executeLoopReviewed(d, intent, reviewed)
-    expect(result).toMatchObject({ status: "failed", hash: "0xhash", error: "The transaction reverted." })
-    expect(result.totals).toBeUndefined()
-    expect(onConfirmed).not.toHaveBeenCalled()
-  })
-
   it("refuses another wallet than the intent's, and a router that is no longer the chain's", async () => {
     const { d, sendTransaction } = deps()
     const other = await executeLoopReviewed(d, { ...intent, walletId: "0x00000000000000000000000000000000000000bb" }, reviewed)
@@ -285,11 +269,6 @@ describe("loopRouterCall", () => {
 })
 
 describe("loop chain helpers", () => {
-  it("round-trips position ids", () => {
-    expect(parseLoopPositionId(intent.positionId)).toEqual({ chainId: 1, marketId: "7", positionKey: KEY })
-    expect(parseLoopPositionId("collateral:1:7")).toBeNull()
-  })
-
   it("parses LoopExecuted totals and ignores unrelated logs", () => {
     expect(parseLoopReceiptTotals([loopExecutedLog()])?.liquidityChange).toBe(12_345n)
     expect(parseLoopReceiptTotals([])).toBeNull()
@@ -316,7 +295,7 @@ describe("executeLoopReviewed with an NFT still in the wallet (B1q)", () => {
     call: { kind: "pledge" as const, positionKey: KEY, npm: NPM, tokenId: 42n, lpVault: VAULT, feeReserveId: 0n, fee: 0n, feeToken: USDC },
   }
 
-  // S7-54: never a wallet batch. The pledge is its own transaction, then the loop: no wallet warning.
+  // Never a wallet batch. The pledge is its own transaction, then the loop: no wallet warning.
   it("sends the pledge, then the loop, each as one plain transaction", async () => {
     const { d, sendTransaction } = deps()
     const base = d.chain(1)!

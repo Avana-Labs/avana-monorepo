@@ -8,13 +8,6 @@ import type { CollateralBand } from "@/app/lib/detail-page/collateral-bands"
 import type { LoopMarket, LoopTxHistoryRow } from "@/app/lib/loop-system/types"
 import { SANDBOX_CUSTOM_RANGE } from "./collateral-bands"
 
-/**
- * The parts of a Sandbox Loop market's detail page built from the Sandbox snapshot and the market's catalog values:
- * risk parameters, governance changelog, Risk Module rows, recent activity and the two collateral bands. Each part
- * reads the snapshot first and fills what it lacks from the market (fixed per market, no randomness), so no section
- * is empty and no parameter reads "—".
- */
-
 export type SandboxParameter = { id: string; label: string; value: string; description?: string }
 export type SandboxChangelog = NonNullable<PoolDetail["about"]["governanceParameters"]>["changelog"]
 export type SandboxSnapshotTransaction = {
@@ -31,7 +24,6 @@ export type SandboxSnapshotTransaction = {
 
 const UNAVAILABLE = "—"
 
-/** A deterministic number in [0, 1) per seed (FNV-1a). */
 function unit(seed: string): number {
   let h = 0x811c9dc5
   for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193) >>> 0
@@ -65,12 +57,10 @@ function catalogMaxBonusPct(market: LoopMarket): number {
   return market.category === "stable" ? 5 : 7
 }
 
-/** The market's Deposit capacity: $25.0M, or 2.5× its TVL in $5M steps when that is larger. */
 function catalogDepositCapacityUsd(market: LoopMarket): number {
   return Math.max(25_000_000, Math.ceil((market.tvlUsd * 2.5) / 5_000_000) * 5_000_000)
 }
 
-/** The risk parameters a Sandbox Loop market lists from its catalog values. */
 export function catalogLoopParameters(market: LoopMarket): SandboxParameter[] {
   const deposit = catalogDepositCapacityUsd(market)
   return [
@@ -114,11 +104,7 @@ export function catalogLoopParameters(market: LoopMarket): SandboxParameter[] {
   ]
 }
 
-/**
- * The page's risk parameters: the snapshot's, with the Loop row's collateral factor and liquidation threshold (the
- * snapshot was captured before the Sandbox catalog set the listed LTV), and any parameter the snapshot lacks or leaves
- * unreported taken from the market's catalog values.
- */
+/** The page's risk parameters: the snapshot's, with the Loop row's collateral factor and liquidation threshold (the snapshot was captured before the Sandbox catalog set the listed LTV), and any parameter the snapshot lacks or leaves unreported taken from the market's catalog values. */
 export function sandboxLoopParameters(snapshot: readonly SandboxParameter[] | null | undefined, market: LoopMarket) {
   const catalog = catalogLoopParameters(market)
   const listed: Record<string, string> = {
@@ -145,10 +131,8 @@ export function maxLiquidationBonus(parameters: readonly SandboxParameter[], mar
   return top / 100
 }
 
-/** Governance dates of the catalog changelog, newest first. */
 const CHANGELOG_DATES = ["2026-11-12", "2026-09-24", "2026-08-06", "2026-06-18", "2026-04-30"]
 
-/** A changelog of the parameters' listings when the snapshot has none: each parameter's last change, newest first. */
 function catalogChangelog(parameters: readonly SandboxParameter[], market: LoopMarket): SandboxChangelog {
   const steps: Record<string, (value: string) => string> = {
     collateralFactor: (value) => pct(Math.max(0, parseFloat(value) / 100 - 0.02)),
@@ -178,10 +162,6 @@ function parseUsd(label: string): number | null {
   return Number(match[1]) * scale
 }
 
-/**
- * Governance Activity: the snapshot's changelog with the newest entry of each listed parameter ending at the value
- * the page shows; a catalog changelog of the parameters when the snapshot has none.
- */
 export function sandboxLoopChangelog(
   changelog: SandboxChangelog | null | undefined,
   parameters: readonly SandboxParameter[],
@@ -194,7 +174,6 @@ export function sandboxLoopChangelog(
     parameters.filter((parameter) => aligned.has(parameter.id)).map((p) => [p.label.toLowerCase(), p.value] as const),
   )
   const seen = new Set<string>()
-  // Entries are newest first.
   return entries.map((entry) => {
     const key = entry.parameter.toLowerCase()
     const current = byLabel.get(key)
@@ -204,11 +183,7 @@ export function sandboxLoopChangelog(
   })
 }
 
-/**
- * The risk card: the snapshot's assessment (a summary of the market's catalog values when the snapshot has none) with
- * the Loop row's max leverage, collateral factor and threshold, and the Risk Module rows of the market's snapshot
- * figures, its capacity used read against the parameters' Deposit capacity.
- */
+/** The risk card: the snapshot's assessment (a summary of the market's catalog values when the snapshot has none) with the Loop row's max leverage, collateral factor and threshold, and the Risk Module rows of the market's snapshot figures, its capacity used read against the parameters' Deposit capacity. */
 export function sandboxLoopRisk(
   risk: RiskAssessment | null | undefined,
   market: LoopMarket,
@@ -240,7 +215,6 @@ export function sandboxLoopRisk(
       const value = listed[metric.id]
       return value ? { ...metric, value } : metric
     }),
-    // The Risk Module rows the Sandbox Borrow asset pages show: the premium and the market checks.
     ...(snapshot?.slug
       ? {
           factors: sandboxAssetFactors(
@@ -252,7 +226,6 @@ export function sandboxLoopRisk(
   }
 }
 
-/** The Loop kind of a Sandbox Multiply transaction: opening and adding raise leverage, reducing lowers it. */
 const LOOP_KIND: Record<string, LoopTxHistoryRow["kind"]> = {
   open: "loop",
   add: "loop",
@@ -260,7 +233,6 @@ const LOOP_KIND: Record<string, LoopTxHistoryRow["kind"]> = {
   close: "close",
 }
 
-/** The snapshot's recent Multiply activity as Loop rows, amounts in USD (the Sandbox prices every action in USD). */
 export function snapshotLoopTransactions(
   rows: readonly SandboxSnapshotTransaction[],
   market: LoopMarket,
@@ -297,7 +269,6 @@ const ACTIVITY_KINDS: readonly LoopTxHistoryRow["kind"][] = [
   "deleverage",
 ]
 
-/** Ten recent Loop actions on the market when the snapshot has none, newest first, spaced over the last days. */
 export function catalogLoopTransactions(market: LoopMarket, nowMs: number): LoopTxHistoryRow[] {
   const price = market.token0.priceUsd ?? 0
   let at = nowMs - 3_600_000
@@ -320,7 +291,6 @@ export function catalogLoopTransactions(market: LoopMarket, nowMs: number): Loop
   })
 }
 
-/** Activity History: the snapshot's activity, else the market's catalog activity. */
 export function sandboxLoopActivity(
   rows: readonly SandboxSnapshotTransaction[] | null | undefined,
   market: LoopMarket,
@@ -332,11 +302,7 @@ export function sandboxLoopActivity(
 
 const TICK_BASE = Math.log(1.0001)
 
-/**
- * The Sandbox pool's two band markets, as a chain lists them: Full range and a Custom range around the listing
- * price. The market's figures split between them; the Custom range carries the larger share of positions, as
- * concentrated liquidity does. The liquidation bonus is the market's max bonus (its risk parameters).
- */
+/** The Sandbox pool's two band markets, as a chain lists them: Full range and a Custom range around the listing price. */
 export function sandboxLoopCollateralBands(market: LoopMarket, liquidationBonus: number): CollateralBand[] {
   const p0 = market.token0.priceUsd ?? 0
   const p1 = market.token1.priceUsd ?? 0
@@ -345,8 +311,7 @@ export function sandboxLoopCollateralBands(market: LoopMarket, liquidationBonus:
   const full = market.bands[0]
   const tvl = market.tvlUsd ?? 0
   const borrowed = Math.max(0, tvl - (market.availableLiquidityUsd ?? tvl))
-  // Both bands carry the market's own Max LTV and liquidation threshold, the figures Key Statistics, the Loop list and
-  // the max leverage read: a Custom range 3 points lower read "Max LTV 70%" under a 73% market.
+  // Both bands carry the market's own Max LTV and liquidation threshold, the figures Key Statistics, the Loop list and the max leverage read: a Custom range 3 points lower read "Max LTV 70%" under a 73% market.
   const band = (kind: "full" | "custom", share: number, positions: number): CollateralBand => {
     const ltv = Math.max(0, market.collateralFactor)
     const bandTvl = tvl * share

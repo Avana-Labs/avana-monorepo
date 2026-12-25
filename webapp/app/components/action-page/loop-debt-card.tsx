@@ -7,10 +7,7 @@ import { formatActionInputAmount, formatActionUsd } from "@/app/lib/action-syste
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { isStableSymbol } from "@/app/lib/tokens/stable-symbols"
 
-/**
- * The debt in its token at the amount fields' precision (M17): two decimals for a stablecoin, about a cent's worth for
- * any other token (six for ETH). It read "99.989495 USDT". Null without the token's price. The card and Review use it.
- */
+/** The debt in its token at the amount fields' precision: two decimals for a stablecoin, about a cent's worth for any other token (six for ETH). */
 export function loopDebtTokenAmount(debtUsd: number, debtPriceUsd: number | null, debtSymbol: string): string | null {
   if (debtPriceUsd == null || !(debtPriceUsd > 0)) return null
   return formatActionInputAmount(
@@ -19,25 +16,15 @@ export function loopDebtTokenAmount(debtUsd: number, debtPriceUsd: number | null
   )
 }
 
-/** Deleverage's input on the debt card: the debt to repay, in the debt token (USD when it has no price). */
 export type LoopDebtRepayInput = {
   amount: string
-  /** The typed amount in USD. */
   amountUsd: number
   onAmountChange: (value: string) => void
   onMax: () => void
-  /** No position to repay yet (still loading, or none): the same card, read-only, so the tab keeps its shape. */
   readOnly?: boolean
 }
 
-/**
- * The second card of every Loop tab, under the pledged pair: the debt the loop carries in the market's
- * debt token, as the Borrow asset sidebar shows its borrow under the collateral. Loop shows the debt
- * after the quoted loop, Close the current debt; the line under it states the position's current
- * leverage. Deleverage makes the card its input (`repay`): the debt to repay, with the current debt as
- * the Max shortcut. On a Loop market page the debt token is the market's own, so the pill is fixed;
- * `footer` carries the debt-asset choice where there is one.
- */
+/** Deleverage makes the card its input (`repay`): the debt to repay, with the current debt as the Max shortcut. */
 export function LoopDebtCard({
   debtSymbol,
   debtUsd,
@@ -51,15 +38,11 @@ export function LoopDebtCard({
   debtSymbol: string
   debtUsd: number
   debtPriceUsd: number | null
-  /** The position's current leverage; omitted without a position. */
   leverage?: number
-  /** The leverage before the action: when it differs, the card reads "before → after". */
   leverageBefore?: number
-  /** The card shows the debt the position carries now (not a projection). */
   currentDebt?: boolean
   footer?: ReactNode
   repay?: LoopDebtRepayInput
-  /** The neutral state: nothing picked yet, so the field is empty (placeholder 0) like every other amount. */
   empty?: boolean
 }) {
   const { t } = useTranslation()
@@ -86,7 +69,6 @@ export function LoopDebtCard({
           amountReadOnly={repay.readOnly}
           showBalance
           balanceLabel="Current debt"
-          // Grouped as every amount in the app: it read "Current debt: 59747.93" (SQ25).
           balanceValue={groupDecimalInput(owed)}
           onMax={repay.readOnly ? undefined : repay.onMax}
           amountFooter={footer}
@@ -95,8 +77,6 @@ export function LoopDebtCard({
     )
   }
 
-  // Without the token's price the quantity is unknown: the field says so instead of a misleading "0", and the
-  // line under it names the USD figure it states.
   const fieldAmount = empty ? "" : (tokenAmount ?? (debtUsd > 0 ? "—" : "0"))
   const usdLabel = empty
     ? formatActionUsd(0, { exact: true })
@@ -117,7 +97,6 @@ export function LoopDebtCard({
         assetLabel={debtSymbol}
         amountReadOnly
         amountVariant="inset"
-        // No "Leverage: 1.50×" detail on the card: the slider below shows it.
         showBalance={false}
         amountFooter={footer}
       />

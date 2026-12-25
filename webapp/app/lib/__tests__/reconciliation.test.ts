@@ -261,7 +261,7 @@ describe("Loop", () => {
       expect(netApy.value, market.id).toBe(row.apy)
       // The leverage it is quoted at stays on the row's data (no "at X×" is shown beside Net APY).
       if (market.targetLeverage != null) expect(row.apyLeverage, market.id).toBe(formatMultiple(market.targetLeverage))
-      // Max LTV at the list's precision (N9).
+      // Max LTV at the list's precision.
       expect(rates.find((stat) => stat.id === "maxLtv")?.value, market.id).toBe(formatLtvPct(market.collateralFactor * 100))
     }
   })

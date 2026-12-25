@@ -12,7 +12,6 @@ const PRODUCTS = {
   loop: { href: "/loop", label: "Loop" },
 } as const
 
-/** A Sandbox market's address on a chain network: says why it is not here, and leads to this network's own markets. */
 export function SandboxOnlyMarket({ product, network }: { product: keyof typeof PRODUCTS; network: string }) {
   const { t } = useTranslation()
   const [opening, setOpening] = useState(false)

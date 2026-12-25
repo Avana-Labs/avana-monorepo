@@ -31,6 +31,7 @@ import {
   useAssetShellPool,
   useDetailRailTab,
 } from "./SidebarShell"
+import { marketHref } from "@/app/lib/market-address/book"
 
 type Props = { detail: AssetDetail; className?: string }
 
@@ -46,7 +47,6 @@ export function AssetTokenSidebar({ detail, className }: Props) {
   )
 }
 
-/** The rail draws the frame the page's loading shell copies (DetailRailFrame), so the shell's tabs sit where these do. */
 function AssetRailFrame({
   tab,
   onTabChange,
@@ -71,9 +71,6 @@ function AssetRailFrame({
   )
 }
 
-export function AssetTokenActions({ detail, className }: Props) {
-  return <TokenRail detail={detail} className={className} />
-}
 
 function TokenRail({
   detail,
@@ -84,10 +81,8 @@ function TokenRail({
   className?: string
   embedActions?: boolean
 }) {
-  // Borrow-section asset detail: always show the normal Borrow/Repay action card.
-  // Missing collateral is handled inline on the card via ActionOutcomeBanner.
   const [tab, setTab] = useDetailRailTab<SidebarTab>("borrow", ASSET_TAB_IDS)
-  const closeHref = `/borrow/assets/${detail.row.id}`
+  const closeHref = marketHref("asset", detail.row.id)
   const session = useBorrowSessionContextOptional()
   const sessionLoad = useMarketsLoadState(!embedActions || !!session, 0)
   const fallbackMarket = React.useMemo(
@@ -100,9 +95,7 @@ function TokenRail({
     return fallbackMarket ? toHomeCollateralPool(fallbackMarket) : null
   }, [detail.row.marketIds, fallbackMarket, session?.collateralPools])
 
-  // A wallet's own pledged pool is the form's collateral; until its positions are read the form waits, rather than
-  // opening on another pool of the asset and then switching to the wallet's ("USDC / USDT" became
-  // "EURC / USDC"). A guest has no positions to wait for; a read that never answers stops the wait after 5 s.
+  // A guest has no positions to wait for; a read that never answers stops the wait after 5 s.
   const sessions = useOptionalAvanaSessions()
   const walletAddress = sessions?.walletAddress ?? ""
   const [waitedOut, setWaitedOut] = React.useState(false)
@@ -113,14 +106,10 @@ function TokenRail({
     return () => window.clearTimeout(timer)
   }, [awaitingPositions])
 
-  // The pool this wallet's form opened on last in this tab (the form keeps it, rememberAssetShellPool): the waiting
-  // card names it from the start instead of "Select Pool". Before the sessions load the wallet is not known yet, so
-  // the pool stands unless the viewer is a guest.
   const rememberedPool = useAssetShellPool(usePathname() ?? "", sessions?.walletId || undefined)
   const waitingPool = useTransactAccess() === "guest" ? null : rememberedPool
 
   if ((!session || awaitingPositions) && embedActions) {
-    // In the sidebar's card, as the loaded action and the loading shell draw it, so the card keeps its boxes (T3).
     return (
       <ActionLoadingSymbolsContext.Provider value={[detail.hero.symbol]}>
       <ActionLoadingPoolContext.Provider value={tab === "borrow" ? waitingPool : null}>
@@ -128,7 +117,6 @@ function TokenRail({
         {tab === "swap" ? (
           <SidebarSwapAction key="swap" symbols={[detail.hero.symbol]} returnHref={closeHref} />
         ) : (
-          // Under the action the real form keys its amount by (ResponsiveDetailAction), so what is typed carries over.
           <PendingAmountScopeContext.Provider value={`borrow:${tab}:${detail.row.id}`}>
             <DetailSidebarActionCard>
               {sessionLoad === "failed" ? (

@@ -5,10 +5,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { cn } from "@/lib/utils"
 import { PICKER_TRIGGER_CLASS, type PickerMenuProps } from "./picker-menu"
 
-/**
- * The PickerMenu once its code has loaded: the Radix dropdown, in the site's popover, the active option checked.
- * `initialOpen` mounts it open, for the tap that loaded it.
- */
 export function PickerMenuRadix<K extends string>({
   options,
   value,
@@ -24,7 +20,6 @@ export function PickerMenuRadix<K extends string>({
     <DropdownMenu modal={false} defaultOpen={initialOpen}>
       <DropdownMenuTrigger
         aria-label={label}
-        // A row or header under the trigger opens its own page or sorts: the menu keeps the tap to itself.
         onClick={(event) => event.stopPropagation()}
         className={cn(PICKER_TRIGGER_CLASS, triggerClassName)}
         data-testid={testId}

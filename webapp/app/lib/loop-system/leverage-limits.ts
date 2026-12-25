@@ -1,9 +1,7 @@
 import { HEALTH_BANDS } from "@/app/lib/health/health-factor-bands"
 
-/** Market leverage caps are shown as-is; named so the division below stays explicit. */
 export const LOOP_MARKET_LEVERAGE_SCALE = 1
 
-/** Loop action slider range (independent of per-market public caps). */
 export const LOOP_ACTION_MIN_LEVERAGE = 1
 /** Validation hard ceiling. */
 export const LOOP_ACTION_MAX_LEVERAGE = 10
@@ -12,10 +10,7 @@ export const LOOP_ACTION_SLIDER_MAX = LOOP_ACTION_MAX_LEVERAGE
 export const LOOP_ACTION_SLIDER_STEP = 0.01
 export const LOOP_DEFAULT_LEVERAGE = 1.1
 
-/**
- * Per-market public cap clamped to the global action ceiling, for defaults and display. The slider itself always
- * spans the full range; the market cap is enforced by the quote, not a thumb clamp.
- */
+/** Per-market public cap clamped to the global action ceiling, for defaults and display. */
 export function resolveLoopMarketMaxLeverage(publicMaxMultiplier: number | undefined) {
   if (!Number.isFinite(publicMaxMultiplier) || publicMaxMultiplier == null || publicMaxMultiplier < 1) {
     return LOOP_ACTION_MAX_LEVERAGE
@@ -25,10 +20,7 @@ export function resolveLoopMarketMaxLeverage(publicMaxMultiplier: number | undef
   return Math.min(LOOP_ACTION_MAX_LEVERAGE, actionCap)
 }
 
-/**
- * Single source of the per-market "max leverage" figure across the Loop pages: the advertised public cap, not the
- * action-slider clamp.
- */
+/** Single source of the per-market "max leverage" figure across the Loop pages: the advertised public cap, not the action-slider clamp. */
 export function resolveLoopMarketDisplayMaxLeverage(publicMaxMultiplier: number | undefined) {
   if (!Number.isFinite(publicMaxMultiplier) || publicMaxMultiplier == null || publicMaxMultiplier < 1) {
     return 1
@@ -36,19 +28,11 @@ export function resolveLoopMarketDisplayMaxLeverage(publicMaxMultiplier: number 
   return publicMaxMultiplier
 }
 
-/**
- * The leverage a Loop market is quoted at on every list: the Loop table's Leverage column, the detail page's Leverage
- * figure and search (B4: search read the public cap, "Max 10.00×", beside the list's 5.50×). It is the leverage
- * the Net APY is quoted at; the action ruler's end is `loopRulerMax`.
- */
+/** The leverage a Loop market is quoted at on every list: the Loop table's Leverage column, the detail page's Leverage figure and search (search read the public cap, "Max 10.00×", beside the list's 5.50×). */
 export function loopQuotedLeverage(market: { targetLeverage?: number | null; maxLeverage: number }) {
   return market.targetLeverage ?? resolveLoopMarketDisplayMaxLeverage(market.maxLeverage)
 }
 
-/**
- * Default target for growing a loop: a conservative step above the position's current leverage, within the
- * market's caps.
- */
 export function resolveDefaultLoopLeverage(
   publicMaxMultiplier: number | undefined,
   recommendedMaxMultiplier?: number,
@@ -68,10 +52,7 @@ function stepDecimals(step: number) {
   return fraction?.length ?? 0
 }
 
-/**
- * Snap a leverage value to the slider's step grid using the SAME rounding rule as the ruler thumb
- * (`round((v - min) / step)`), then clamp. Keeps the pill and the projection summary on one value.
- */
+/** Snap a leverage value to the slider's step grid using the SAME rounding rule as the ruler thumb (`round((v - min) / step)`), then clamp. */
 export function snapLeverageToStep(value: number, min: number, max: number, step = 0.01): number {
   if (!Number.isFinite(value)) return min
   const safeStep = Number.isFinite(step) && step > 0 ? step : 0.1
@@ -105,7 +86,6 @@ export function isDeleverageCloseOnly(currentLeverage: number, step = 0.1) {
   return getDeleverageLeverageMax(currentLeverage, step) <= LOOP_ACTION_MIN_LEVERAGE + 1e-9
 }
 
-/** Leverage of a position: value / equity. 1 without debt; Infinity when the debt reaches the value. */
 export function loopLeverage(collateralValueUsd: number, debtValueUsd: number) {
   if (!Number.isFinite(collateralValueUsd) || collateralValueUsd <= 0) return LOOP_ACTION_MIN_LEVERAGE
   const debt = Number.isFinite(debtValueUsd) && debtValueUsd > 0 ? debtValueUsd : 0
@@ -120,12 +100,7 @@ export function maxLeverageAtHealthFactor(collateralFactor: number, minHealthFac
   return ratio >= 1 ? LOOP_ACTION_MAX_LEVERAGE : Math.min(LOOP_ACTION_MAX_LEVERAGE, 1 / (1 - ratio))
 }
 
-/**
- * The highest leverage a loop on a market can reach, which the Loop ruler and its quote stop at: the market's public
- * maximum, the leverage its collateral factor allows (debt up to CF × value), and the leverage that keeps the health
- * factor at the market's minimum (health valued with the liquidation threshold where the market states one). Floored to
- * the ruler's step, never at the exact edge.
- */
+/** The highest leverage a loop on a market can reach, which the Loop ruler and its quote stop at: the market's public maximum, the leverage its collateral factor allows (debt up to CF × value), and the leverage that keeps the health factor at the market's minimum (health valued with the liquidation threshold where the market states one). */
 export function loopLeverageCap(market: {
   maxLeverage: number
   collateralFactor: number
@@ -144,27 +119,19 @@ export function loopLeverageCap(market: {
     caps.push(market.maxLeverage)
   const publicMax = Math.min(...caps)
   for (const cap of derived) {
-    // A limit the risk rules derive below the public maximum sits a step inside its exact edge, where the quote
-    // would reject it; one at or above the public maximum leaves that maximum as stated.
+    // A limit the risk rules derive below the public maximum sits a step inside its exact edge, where the quote would reject it; one at or above the public maximum leaves that maximum as stated.
     if (!Number.isFinite(cap) || cap <= 0 || cap >= publicMax - 1e-9) continue
     caps.push(Math.floor((cap - 1e-6) / LOOP_ACTION_SLIDER_STEP) * LOOP_ACTION_SLIDER_STEP)
   }
   return Number(Math.max(LOOP_ACTION_MIN_LEVERAGE, Math.min(...caps)).toFixed(2))
 }
 
-/**
- * The health factor under which a loop reads "Risky" (the action's amber button, `riskOf` in loop-preview-mapper.ts):
- * the "At risk" band's top, or the market's own minimum where that is higher.
- */
+/** The health factor under which a loop reads "Risky" (the action's amber button, `riskOf` in loop-preview-mapper.ts): the "At risk" band's top, or the market's own minimum where that is higher. */
 const LOOP_RISKY_HEALTH_FACTOR = HEALTH_BANDS.find((band) => band.id === "danger")?.max ?? 1.2
 /** Room over that line for the swaps' price impact and the fee, which leave the health factor a little under the formula's. */
 const LOOP_SAFE_HEALTH_MARGIN = 1.05
 
-/**
- * The highest leverage a new loop on a market opens at without reading "Risky" (the Loop page opened on
- * a leverage the button marked Risky): the leverage that keeps the health factor over the Risky line, valued with the
- * liquidation threshold where the market states one, floored to the ruler's step. The ruler still reaches the max.
- */
+/** The highest leverage a new loop on a market opens at without reading "Risky" (the Loop page opened on a leverage the button marked Risky): the leverage that keeps the health factor over the Risky line, valued with the liquidation threshold where the market states one, floored to the ruler's step. */
 export function loopSafeOpeningLeverage(market: {
   collateralFactor: number
   liquidationThreshold?: number
@@ -176,10 +143,6 @@ export function loopSafeOpeningLeverage(market: {
   return Number(Math.max(LOOP_ACTION_MIN_LEVERAGE, floored).toFixed(2))
 }
 
-/**
- * The leverage a new loop on a market opens at: the one the Loop list and the market page quote it at (its target),
- * unless that reads "Risky", then the highest that does not; within what the ruler reaches.
- */
 export function loopOpeningLeverage(
   market: Parameters<typeof loopLeverageCap>[0] & { targetLeverage?: number | null },
 ) {
@@ -188,7 +151,6 @@ export function loopOpeningLeverage(
   return Number(Math.max(LOOP_ACTION_MIN_LEVERAGE, opening).toFixed(2))
 }
 
-/** The Loop ruler's right end on a market: its cap, at least one step past 1x. */
 export function loopRulerMax(market: Parameters<typeof loopLeverageCap>[0]) {
   return Math.max(LOOP_ACTION_MIN_LEVERAGE + LOOP_ACTION_SLIDER_STEP, Math.min(LOOP_ACTION_SLIDER_MAX, loopLeverageCap(market)))
 }

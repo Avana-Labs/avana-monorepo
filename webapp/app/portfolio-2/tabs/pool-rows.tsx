@@ -24,15 +24,9 @@ import { lpRangeKey, type WalletPoolFacts } from "./wallet-tab-model"
 const MASK = "••••"
 const DASH = "—"
 
-/** An unpledged LP, its market's facts and, on the Borrow tab, what pledging it would let the wallet borrow. */
 export type PoolEntry = { row: DashboardWalletBalanceRow; facts: WalletPoolFacts; borrowUsd?: number }
 
-/**
- * The wallet's unpledged LPs with their Pledge buttons: the Wallet tab's Pools (numbered; LTV over the risk premium in
- * bps, then the value; each pair's icons stacked as Activity's) and the
- * Borrow tab's Available to pledge (value, and what each could borrow). A phone shows the pair and the one figure its
- * tab is about; the row opens Pledge.
- */
+/** The wallet's unpledged LPs with their Pledge buttons: the Wallet tab's Pools (numbered; LTV over the risk premium in bps, then the value; each pair's icons stacked as Activity's) and the Borrow tab's Available to pledge (value, and what each could borrow). */
 export function PoolsTable({
   entries,
   returnHref,
@@ -41,20 +35,16 @@ export function PoolsTable({
 }: {
   entries: readonly PoolEntry[]
   returnHref: string
-  /** The Borrow tab: each LP's borrow room in place of its risk premium. */
   showBorrow?: boolean
-  /** The rows a click's first frame draws (those the window shows); every row at once when not given. */
   firstRows?: number
 }) {
   const { t } = useTranslation()
   const phone = useIsPhone()
   const drawn = useFirstScreenCount(entries.length, firstRows ?? entries.length)
-  // The room of the rows that follow the first frame, so the page is its full length from the start.
   const toComePx = (entries.length - drawn) * LIST_ROW_PX
   const rows = entries.slice(0, drawn).map((entry, index) => (
     <PoolRow key={entry.row.id} entry={entry} index={index} returnHref={returnHref} showBorrow={showBorrow} phone={phone} />
   ))
-  // The same columns from one draw to the next: every row reads them, and new ones drew all the rows again.
   const columns = useMemo<LpTableColumn[]>(
     () =>
       showBorrow
@@ -90,11 +80,6 @@ export function PoolsTable({
   )
 }
 
-/**
- * One unpledged LP (lp-row-final): its pair over its venue's logo and its pool's kind ("v3 · Full range", "80/20
- * weighted"), its figures, its value over its range status, then Pledge. Drawn again only when what it shows changed: a
- * wallet can hold 43 of these, and the page above them renders for every part that loads.
- */
 const PoolRow = memo(function PoolRow({
   entry: { row, facts, borrowUsd },
   index,
@@ -116,13 +101,10 @@ const PoolRow = memo(function PoolRow({
   const visuals = lpPairVisuals({ ...row, name })
   const icon = visuals ? showBorrow ? <PairIcon visuals={visuals} /> : <StackedPairIcon visuals={visuals} /> : <TokenIcon symbol={row.symbol} size="md" />
   const venue = facts.venue ?? ""
-  // The range in plain words (#40): two "USDC / USDT" rows read apart by it. The Borrow tab's rows name it alike.
   const label = lpPoolLabel({ name: facts.marketName ?? name, venue, feeTier: facts.feeTier, range: lpRangeKey(facts.range) })
-  // The pair alone; screen readers still hear "LP" in the row's link.
   const linkName = `${label.pair} LP`
   const testId = "portfolio2-wallet-pool"
 
-  // An LP NFT no Avana market accepts cannot be pledged: it says so and links to a support request for its pool.
   if (row.unsupportedLp) {
     const href = supportRequestHref(row)
     const linkLabel = `${t("Request support")} ${linkName}`
@@ -185,7 +167,6 @@ const PoolRow = memo(function PoolRow({
         caption={showBorrow ? t("of {amount}").replace("{amount}", m(summary(row.valueUsd))) : status}
       />
     )
-  // Masked with the amounts, as the current Portfolio's LTV and risk premium cells are.
   const ltv = facts.ltvPct != null ? m(formatLtvPct(facts.ltvPct)) : DASH
   const valueCell = <LpFigure key="value" label={t("Value")} value={value} caption={status} />
   return (

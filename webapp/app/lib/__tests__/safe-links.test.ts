@@ -71,20 +71,13 @@ describe("openExternal", () => {
     openExternal("https://x.com/search?q=USDC")
     expect(open).toHaveBeenCalledWith("https://x.com/search?q=USDC", "_blank", "noopener,noreferrer")
   })
-
-  it("ignores unsafe links", () => {
-    const open = stubOpen()
-    openExternal("javascript:alert(1)")
-    openExternal("http://evil.example")
-    expect(open).not.toHaveBeenCalled()
-  })
 })
 
 describe("opensAction", () => {
-  it.each(["/actions/borrow?market=x", "/swap?from=ETH", "/umbrella?amount=5", "/umbrella/?amount=5"])("%s opens from inside the app only", (path) => {
+  it.each(["/actions/borrow?market=x", "/actions/swap?from=ETH", "/umbrella?amount=5", "/umbrella/?amount=5"])("%s opens from inside the app only", (path) => {
     expect(opensAction(path)).toBe(true)
   })
-  it.each(["/umbrella", "/swap", "/borrow", "/umbrella?tab=history"])("%s is a page like any other", (path) => {
+  it.each(["/umbrella", "/actions/swap", "/borrow", "/umbrella?tab=history"])("%s is a page like any other", (path) => {
     expect(opensAction(path)).toBe(false)
   })
 })

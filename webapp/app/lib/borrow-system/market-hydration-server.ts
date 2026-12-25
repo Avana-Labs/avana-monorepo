@@ -50,11 +50,7 @@ export async function fetchBorrowAssetDetailHydration(slug: string, route?: stri
   }
 }
 
-/**
- * Convex market reference snapshots. Returns [] when unconfigured or unreachable so callers
- * degrade to the catalog base. Detail pages should use `fetchConvexMarketSnapshot` instead;
- * this list path is for catalogs / session hydration.
- */
+/** Convex market reference snapshots. Detail pages should use `fetchConvexMarketSnapshot` instead; this list path is for catalogs / session hydration. */
 export async function fetchConvexMarketSnapshots(): Promise<ConvexMarketSnapshot[]> {
   const client = convexClient()
   if (!client) return []
@@ -66,20 +62,15 @@ export async function fetchConvexMarketSnapshots(): Promise<ConvexMarketSnapshot
   }
 }
 
-/**
- * The Borrow list's snapshots through a reader whose network mode is already resolved (`scopedPublicConvexClient`),
- * for a cross-request cache. Throws on a failed read, so a failure is never cached.
- */
+/** The Borrow list's snapshots through a reader whose network mode is already resolved (`scopedPublicConvexClient`), for a cross-request cache. */
 export async function readConvexMarketSnapshots(client: PublicReadClient): Promise<ConvexMarketSnapshot[]> {
   const [rows, visuals] = await Promise.all([
     client.query(api.markets.listBorrowMarketSnapshots, {}),
-    // An older deployment without the icons query still serves rows that carry their icons.
     client.query(api.markets.listMarketVisuals, {}).catch(() => null),
   ])
   return withMarketVisuals(rows as ConvexMarketSnapshot[], visuals)
 }
 
-/** One slug-scoped borrow pool/asset snapshot for detail builders. */
 export async function fetchConvexMarketSnapshot(
   scope: "pool" | "asset",
   slug: string,
@@ -97,10 +88,6 @@ export async function fetchConvexMarketSnapshot(
 
 export type ConvexSeriesPoint = { t: string; v: number }
 
-/**
- * Row shape from api.contractAddresses.list{Pool,Asset}Addresses, mapped 1:1 into
- * AboutCard.stats. `label`/`href` are seeded; `isSynthetic` is seed-sync metadata, unused in UI.
- */
 export type ConvexContractAddressRow = {
   salt: string
   address: string
@@ -110,38 +97,6 @@ export type ConvexContractAddressRow = {
   isSynthetic: boolean
 }
 
-async function fetchContractAddressRows(
-  key: string,
-  runQuery: (client: PublicReadClient) => Promise<unknown>,
-): Promise<ConvexContractAddressRow[]> {
-  const client = convexClient()
-  if (!client) return []
-  try {
-    // Kept apart per network mode: the cache outlives the request.
-    const scoped = JSON.stringify([await readScopeKey(), key])
-    const rows = (await publicMetadataCache.get(scoped, () => runQuery(client))) as ConvexContractAddressRow[] | null
-    return rows ?? []
-  } catch (error) {
-    reportServerFetchFailure("fetchContractAddressRows", error)
-    return []
-  }
-}
-
-/** Pool contract-address rows for detail.about.stats. Empty when Convex is unreachable. */
-export async function fetchPoolContractAddresses(poolSlug: string): Promise<ConvexContractAddressRow[]> {
-  return fetchContractAddressRows(publicMetadataKey("pool-addresses", poolSlug), (client) =>
-    client.query(api.contractAddresses.listPoolAddresses, { poolSlug }),
-  )
-}
-
-/** Asset contract-address rows for detail.about.stats. */
-export async function fetchAssetContractAddresses(assetSlug: string): Promise<ConvexContractAddressRow[]> {
-  return fetchContractAddressRows(publicMetadataKey("asset-addresses", assetSlug), (client) =>
-    client.query(api.contractAddresses.listAssetAddresses, { assetSlug }),
-  )
-}
-
-/** Recent market transactions (app transactions first, then chain events). */
 export async function fetchRecentTransactions(scope: "pool" | "asset", slug: string) {
   const client = convexClient()
   if (!client) return null
@@ -154,7 +109,6 @@ export async function fetchRecentTransactions(scope: "pool" | "asset", slug: str
   }
 }
 
-/** Latest risk assessment (Risk Premium card) from product-siloed `borrowRiskAssessments`. */
 export async function fetchRisk(_scope: "pool" | "asset", slug: string) {
   const client = convexClient()
   if (!client) return null
@@ -166,7 +120,6 @@ export async function fetchRisk(_scope: "pool" | "asset", slug: string) {
   }
 }
 
-/** Asset SupplyBorrowCard series from Convex daily tips (null when unseeded). */
 export async function fetchSupplyBorrow(slug: string) {
   const client = convexClient()
   if (!client) return null
@@ -178,7 +131,6 @@ export async function fetchSupplyBorrow(slug: string) {
   }
 }
 
-/** Editorial content (About / FAQs / history) from product-siloed `borrowMarketContent`. */
 export async function fetchContent(_scope: "pool" | "asset", slug: string) {
   const client = convexClient()
   if (!client) return null
@@ -192,7 +144,6 @@ export async function fetchContent(_scope: "pool" | "asset", slug: string) {
   }
 }
 
-/** Borrow product Risk Parameters grid (pool/asset). Product-siloed table. */
 export async function fetchBorrowRiskParameters(slug: string) {
   const client = convexClient()
   if (!client) return null
@@ -216,7 +167,6 @@ export async function fetchBorrowRiskParametersForSlugs(slugs: string[]) {
   }
 }
 
-/** Borrow product — Assets You Can Borrow edges for a pool. */
 export async function fetchBorrowPoolBorrowables(poolSlug: string) {
   const client = convexClient()
   if (!client) return null
@@ -229,7 +179,6 @@ export async function fetchBorrowPoolBorrowables(poolSlug: string) {
   }
 }
 
-/** Borrow product — Interest Rate Model for an asset. */
 export async function fetchBorrowInterestRateModel(slug: string) {
   const client = convexClient()
   if (!client) return null
@@ -253,7 +202,6 @@ export async function fetchBorrowLiquidationRisk(slug: string) {
   }
 }
 
-/** Borrow product — siloed market identity (pool or asset). */
 export async function fetchBorrowMarket(slug: string) {
   const client = convexClient()
   if (!client) return null

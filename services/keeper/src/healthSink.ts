@@ -1,13 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Health reports to Convex (`POST /keeper/v1/health`), which turns them into the wallets' health notifications. The
-// LiquidationBots already read every account's health factor each pass (`getUserAccountData` on the market's Spoke);
-// `recordingChain` notes each answer, and after the pass the runner posts the accounts below a health factor of 2:
-// `{ chainId, block, accounts: [{ spoke, proxy, healthFactorWad }] }`. The request is signed with the shared secret:
-// `x-avana-timestamp` is Unix seconds and `x-avana-signature` the hex HMAC-SHA256 of `<timestamp>.<body>`. More than
-// HEALTH_REPORT_PAGE accounts go as several posts, in the order of `spoke:proxy`, each with the `range` it covers.
-//
-// A report is never retried and never blocks the pass: a failure is logged and the next pass sends a fresh one.
+// The LiquidationBots already read every account's health factor each pass (`getUserAccountData` on the market's Spoke); `recordingChain` notes each answer, and after the pass the runner posts the accounts below a health factor of 2: `{ chainId, block, accounts: [{ spoke, proxy, healthFactorWad }] }`.
 
 import { createHmac } from "node:crypto";
 import type { Chain, ReadCall } from "@avana/liquidator/bot";
@@ -38,7 +31,6 @@ export class HealthBook {
     this.seen.set(`${s}:${p}`, { spoke: s, proxy: p, healthFactor });
   }
 
-  /** The pass's readings; the book starts empty for the next pass. */
   take(): { spoke: string; proxy: string; healthFactor: bigint }[] {
     const out = [...this.seen.values()];
     this.seen.clear();
@@ -46,7 +38,6 @@ export class HealthBook {
   }
 }
 
-/** The bots' chain with every `getUserAccountData` answer noted in `book`; everything else passes through. */
 export function recordingChain(chain: Chain, book: HealthBook): Chain {
   return {
     getBlockNumber: () => chain.getBlockNumber(),
@@ -66,11 +57,7 @@ export function recordingChain(chain: Chain, book: HealthBook): Chain {
   };
 }
 
-/**
- * The report's bodies: the readings below a health factor of 2, every number as a decimal string. A report that fits
- * one post has no `range` (it speaks for the whole chain); the posts of a longer one name the accounts each speaks for,
- * after `after` and through `through`, the first and last left open.
- */
+/** The report's bodies: the readings below a health factor of 2, every number as a decimal string. */
 export function healthReportBodies(chainId: number, block: bigint, readings: readonly { spoke: string; proxy: string; healthFactor: bigint }[]): string[] {
   const accounts = readings
     .filter((r) => r.healthFactor < HEALTH_REPORT_BELOW_WAD)
@@ -124,13 +111,11 @@ export function healthPoster(target: HealthTarget, deps: HealthPosterDeps): Heal
   const heartbeat = deps.heartbeatMs ?? HEALTH_REPORT_HEARTBEAT_MS;
   let last = -Infinity;
   let busy = false;
-  /** The fingerprint Convex last accepted, per chain. */
   const sent = new Map<number, string>();
   return {
     async post(chainId, block, readings) {
       const at = now();
       if (busy || at - last < minInterval) return;
-      // An unchanged report only re-sends on the heartbeat: each post is two Convex calls and a write per account.
       const fingerprint = healthReportFingerprint(readings);
       if (sent.get(chainId) === fingerprint && at - last < heartbeat) return;
       busy = true;
@@ -147,7 +132,6 @@ export function healthPoster(target: HealthTarget, deps: HealthPosterDeps): Heal
             signal: AbortSignal.timeout(POST_TIMEOUT_MS),
           });
           if (res.status === 200) continue;
-          // The other pages still go: each stands on its own.
           refused = true;
           deps.log({ type: "keeper.healthSink", event: "refused", status: res.status, body: (await res.text()).slice(0, 200) });
         }

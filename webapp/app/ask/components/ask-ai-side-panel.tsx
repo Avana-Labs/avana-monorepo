@@ -31,7 +31,7 @@ import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { setAppSettings, useAppSettings } from "@/app/lib/settings/app-settings"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
-import { DUST_USD, usePositionSummary, type PositionRow } from "@/app/portfolio-2/use-position-summary"
+import { DUST_USD, usePositionSummary } from "@/app/portfolio-2/use-position-summary"
 import { Dialog } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { SheetContent } from "@/components/ui/sheet"
@@ -43,19 +43,15 @@ import { ASK_AI_AMOUNT_MASK } from "./ask-ai-financial-result-card"
 import { AskAIQuotaCard, readAskAIQuota, type AskAIQuota } from "./ask-ai-quota-card"
 import { useOptionalDisplayPreferences } from "@/app/components/display-preferences"
 
-/** Puts a question in the Ask AI composer (the thread listens), without sending it. */
 export const ASK_AI_COMPOSE_EVENT = "ask-ai:compose"
 export function composeAskAI(prompt: string) {
   window.dispatchEvent(new CustomEvent<string>(ASK_AI_COMPOSE_EVENT, { detail: prompt }))
 }
 
-/** Opens the header's settings menu (the thread list's Check-ins row points here). */
 export const ASK_AI_OPEN_SETTINGS_EVENT = "ask-ai:open-settings"
 
 const SWITCH_CLASS = "data-[state=checked]:bg-brand data-[state=unchecked]:bg-muted-foreground/30"
-// Side-panel rows (S42): a 16px muted icon, a 14px label, the value right-aligned and muted, 36px tall.
 const ROW_BASE = "flex w-full min-w-0 items-center gap-2.5 rounded-lg px-2 text-left text-[14px] leading-5 text-foreground"
-// On a short desktop window the rows and gaps tighten so the whole column fits without scrolling.
 const STATIC_ROW_CLASS = `${ROW_BASE} min-h-9 lg:[@media(max-height:900px)]:min-h-7`
 const ROW_ICON_CLASS = "size-4 shrink-0 text-muted-foreground"
 const ROW_VALUE_CLASS = "ml-auto min-w-0 text-right text-[13px] tabular-nums text-muted-foreground"
@@ -71,7 +67,6 @@ function useWalletAmount() {
 
 function Section({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    // S42: sections like a chat app's right panel: a readable title, 36px rows, a thin divider between sections.
     <section className="border-t border-border/50 px-3 py-3 first:border-t-0 first:pt-0 lg:[@media(max-height:900px)]:py-1.5">
       {title ? (
         <h3 className="flex h-8 items-center px-2 text-[13px] font-medium leading-5 text-foreground lg:[@media(max-height:900px)]:h-7">{title}</h3>
@@ -81,7 +76,6 @@ function Section({ title, children }: { title?: string; children: ReactNode }) {
   )
 }
 
-/** One panel row: icon, label, and the value on the right. */
 function PanelRow({
   icon: Icon,
   label,
@@ -105,31 +99,16 @@ function PanelRow({
 
 export { usePositionSummary } from "@/app/portfolio-2/use-position-summary"
 
-export function positionQuestion(row: PositionRow) {
-  return row.side === "borrow" ? `How safe is my ${row.symbol} borrow?` : `How is my ${row.symbol} deposit doing?`
-}
-
-/** Whether a wallet session is mounted: a guest's Ask AI has none (product-runtime-providers.tsx). */
 export function useHasAvanaSession() {
   return useContext(AvanaIdentityContext) !== null
 }
 
-/**
- * Where Ask AI's answers come from: the sources its Convex agent really reads (services/convex/convex/askAIAgent.ts,
- * lib/askAI/providers/liveAdapters.ts, askAITools.ts, askAIRag.ts). Positions come from the Sandbox tab's own summary
- * in Sandbox and from the connected wallet's live read elsewhere: the same figures this panel and Portfolio show.
- */
 const SOURCES = [
   { name: "Aave MCP", note: "Markets, rates", icon: Plug },
   { name: "DefiLlama", note: "Pool yields", icon: ChartLine },
   { name: "Avana docs", note: "Knowledge", icon: BookOpen },
 ] as const
 
-/**
- * The right panel's first section (B1z15): the connectors Ask AI uses, the voice input switch and
- * the chat's context use, which moved here from the input box. The chat-settings menu no longer repeats the header's
- * network switch or offers a model choice.
- */
 /** "12.3K" tokens: the Context row reads real use, which rounds to "0%" for most chats. */
 function compactTokens(n: number) {
   return n >= 1_000 ? formatTokenAmount(n, undefined, { compact: true }) : formatPointsValue(n)
@@ -206,10 +185,7 @@ function EnvironmentSection() {
   )
 }
 
-/**
- * The day's messages left, when they reset and Need Help?, at the top of the right panel so the limit is in plain
- * sight. The live count when the page has it, else the last one this device saw.
- */
+/** The day's messages left, when they reset and Need Help?, at the top of the right panel so the limit is in plain sight. */
 function UsageSection({ quota }: { quota?: AskAIQuota | null }) {
   const [saved, setSaved] = useState<AskAIQuota | null>(null)
   useEffect(() => setSaved(readAskAIQuota()), [])
@@ -282,7 +258,6 @@ function SessionPositionContent({ quota }: { quota?: AskAIQuota | null }) {
   )
 }
 
-/** Phones: a compact HF · Net value chip under the header; it opens the same content in the shared sheet. */
 export function AskAIPositionChip({ className }: { className?: string }) {
   return useHasAvanaSession() ? <SessionPositionChip className={className} /> : null
 }
@@ -327,10 +302,6 @@ function SessionPositionChip({ className }: { className?: string }) {
   )
 }
 
-/**
- * The Ask AI header's gear: the wallet's check-ins. The network is the header's own switch and voice input lives in the
- * right panel's Environment, so neither is repeated here; the model choice was dropped (B1z15).
- */
 export function AskAISettingsMenu({ hiddenTrigger = false }: { hiddenTrigger?: boolean } = {}) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
@@ -367,7 +338,6 @@ export function AskAISettingsMenu({ hiddenTrigger = false }: { hiddenTrigger?: b
   )
 }
 
-/** Ask AI's right column (lg+): "Your position". A proposed action slides over it, prefilled. */
 export function AskAISidePanel({
   proposal,
   onCloseProposal,
@@ -376,7 +346,6 @@ export function AskAISidePanel({
 }: {
   proposal: AskAIProposal | null
   onCloseProposal: () => void
-  /** The day's message count, shown at the panel's top. */
   quota?: AskAIQuota | null
   className?: string
 }) {

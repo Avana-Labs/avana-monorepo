@@ -39,7 +39,6 @@ export type SwapAsset = {
   priceUsd: number
   minimumSwapAmount: number
   maximumSwapAmount: number
-  /** LP tokens only: the two underlying token symbols, used to render a pair icon. */
   lpUnderlyingSymbols?: readonly [string, string]
 }
 
@@ -58,15 +57,11 @@ export type UserAssetBalance = {
   walletId: string
   assetId: string
   amount: number
-  /**
-   * The same balance as exact decimal text (formatUnits of the chain's base units), on rows read from the chain.
-   * `amount` keeps about 16 digits, so an 18-decimal balance can read a few wei above what the wallet holds.
-   */
+  /** The same balance as exact decimal text (formatUnits of the chain's base units), on rows read from the chain. */
   exactAmount?: string
   valueUsd?: number
   sourceType: SwapBalanceSource
   sourcePositionId?: string
-  /** Product-backed rows can carry their server-resolved display metadata. */
   symbol?: string
   name?: string
   isLpToken?: boolean

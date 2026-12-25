@@ -2,18 +2,10 @@ import { parseFeeNeeded } from "@/app/lib/routers/fee-balance"
 import { revertCta } from "@/app/lib/routers/revert-reason"
 
 type BlockedCta = {
-  /** Short, button-sized label describing why the action can't proceed. */
   label: string
-  /** The token `{symbol}` in the label names, when it is not the one the action spends (its fee's). */
   symbol?: string
 }
 
-/**
- * Map a block reason (raw engine text or a `humanizeBlockedReason` string) to a short
- * primary-button label. The gate lives on the CTA itself, not a dialog.
- *
- * `symbol` is the asset the action spends, used for balance messages.
- */
 export function blockedCtaLabel(reason: string, options?: { symbol?: string }): BlockedCta {
   const fee = parseFeeNeeded(reason)
   if (fee) return { label: "Insufficient {symbol}", symbol: fee.symbol }
@@ -22,8 +14,7 @@ export function blockedCtaLabel(reason: string, options?: { symbol?: string }): 
   const r = reason.toLowerCase()
   const symbol = options?.symbol?.trim()
 
-  // An amount under a cent (DUST_AMOUNT) and an Earn withdrawal over the deposit (R1#9).
-  // Any amount too small to act on ("This withdrawal is too small.") reads one way (P11), never "Not available".
+  // An amount under a cent (DUST_AMOUNT) and an Earn withdrawal over the deposit.
   if (r === "amount too small" || r.includes("too small")) return { label: "Amount too small" }
   if (r.includes("exceeds your deposit")) return { label: "Exceeds deposit" }
   if (r.includes("withdrawal window expired")) return { label: "Restart cooldown" }
@@ -45,14 +36,12 @@ export function blockedCtaLabel(reason: string, options?: { symbol?: string }): 
     return { label: "Borrowing unavailable" }
   }
   if (r.includes("liquidity")) return { label: "Insufficient liquidity" }
-  // A withdrawal over what is deposited (Sepolia's lend preview) reads as every other amount over a balance.
   if (r.includes("exceeds your available withdrawal")) {
     return { label: symbol ? "Insufficient {symbol}" : "Insufficient balance" }
   }
   if (/\blp\b/.test(r)) return { label: "Insufficient LP" }
   if (r.includes("balance") && (r.includes("insufficient") || r.includes("enough") || r.includes("exceed"))) {
-    // Return a translation key with a {symbol} placeholder (interpolated at render)
-    // so the label localizes — token tickers themselves are never translated.
+    // Return a translation key with a {symbol} placeholder (interpolated at render) so the label localizes — token tickers themselves are never translated.
     return { label: symbol ? "Insufficient {symbol}" : "Insufficient balance" }
   }
   if (

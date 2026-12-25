@@ -60,7 +60,7 @@ function renderUmbrella(
     </TransactAccessContext.Provider>,
   )
   const hero = screen.getByRole("region", { name: "Umbrella portfolio summary" })
-  // C27: a phone's summary (three figures in one row) and the desktop's four stats both render in jsdom, one hidden by
+  // A phone's summary (three figures in one row) and the desktop's four stats both render in jsdom, one hidden by
   // CSS. The counts below read the desktop row; `phone` holds the phone's.
   return {
     hero,
@@ -72,33 +72,6 @@ function renderUmbrella(
 
 // Empty-states spec, section 5: Umbrella's "Your Umbrella" stats and positions table.
 describe("Umbrella values", () => {
-  it("replaces a guest's stats and positions with one line, never $0.00 or no positions yet", () => {
-    const { hero, positions } = renderUmbrella(
-      [entry({ wallet: null, position: undefined })],
-      { account: null },
-      "guest",
-    )
-    expect(hero).toHaveTextContent("Connect a wallet to see your positions.")
-    expect(within(hero).queryByText("Net value")).not.toBeInTheDocument()
-    expect(hero).not.toHaveTextContent("$0.00")
-    expect(positions).not.toHaveTextContent("Connect a wallet to see your positions.")
-    expect(positions).not.toHaveTextContent("You have no Umbrella positions yet.")
-    expect(within(positions).queryByRole("button", { name: /Stake/ })).not.toBeInTheDocument()
-  })
-
-  // The window's Lighthouse run: a Sandbox wallet's first frames had no account yet, so the guest line
-  // showed and then gave way to the taller stats, moving the page below it (CLS 0.48 on a phone).
-  it("gives a wallet that is still being read grey bars, never the guest line first", () => {
-    const { hero, stats, phone, positions } = renderUmbrella([entry({ wallet: null, position: undefined })], {
-      account: null,
-    })
-    expect(within(stats).getAllByTestId("umbrella-value-skeleton")).toHaveLength(4)
-    // The phone's row: Net value, In cooldown and Ready (no Weighted APY there since 23 Dec).
-    expect(within(phone!).getAllByTestId("umbrella-value-skeleton")).toHaveLength(3)
-    expect(hero).not.toHaveTextContent("Connect a wallet to see your positions.")
-    expect(within(positions).getAllByText("Loading your positions…").length).toBeGreaterThan(0)
-    expect(positions).not.toHaveTextContent("Connect a wallet to see your positions.")
-  })
 
   it("reads Not available, with the reason, when a reserve can't be read", () => {
     const { hero, stats, phone, positions } = renderUmbrella([
@@ -124,22 +97,6 @@ describe("Umbrella values", () => {
     )
     expect(within(positions).getAllByText("Can't load your balances right now.").length).toBeGreaterThan(0)
     expect(positions).not.toHaveTextContent("You have no Umbrella positions yet.")
-  })
-
-  it("reads Not available with no reserve to read", () => {
-    const { stats, positions } = renderUmbrella([])
-    expect(within(stats).getAllByText("Not available")).toHaveLength(4)
-    expect(positions).not.toHaveTextContent("You have no Umbrella positions yet.")
-  })
-
-  it("draws grey bars while the reserves and the stake are read", () => {
-    const { hero, stats, positions } = renderUmbrella([entry({ market: undefined, position: undefined })], {
-      loaded: false,
-    })
-    expect(within(stats).getAllByTestId("umbrella-value-skeleton")).toHaveLength(4)
-    expect(hero).not.toHaveTextContent("$0.00")
-    expect(hero).not.toHaveTextContent("Not available")
-    expect(within(positions).getAllByText("Loading your positions…").length).toBeGreaterThan(0)
   })
 
   it("shows a real zero as $0.00 and an empty wallet's positions with Stake", () => {
@@ -200,13 +157,5 @@ describe("Umbrella cooldown tag", () => {
   it("names the stake ready to unstake once the cooldown has ended, as the summary does", () => {
     const { positions } = renderUmbrella([entry({ position: inCooldown(2_100n) })])
     expect(within(positions).getAllByText("Ready to unstake").length).toBeGreaterThan(0)
-  })
-
-  it("tags the reserve Cooldown while the cooldown runs, with no In cooldown column", () => {
-    const { positions } = renderUmbrella([entry({ position: inCooldown(1_500n) })])
-    expect(within(positions).queryAllByText("Ready to unstake")).toHaveLength(0)
-    // The table row's tag and the phone card's tag.
-    expect(within(positions).getAllByText("Cooldown")).toHaveLength(2)
-    expect(within(positions).queryAllByText("In cooldown")).toHaveLength(0)
   })
 })

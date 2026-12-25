@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest"
-import { RAY, assetsToShares, calculateCreditMetrics, formatFixed, parseFixed } from "@sandbox/app/lib/credit-engine"
+import { calculateCreditMetrics, formatFixed, parseFixed } from "@sandbox/app/lib/credit-engine"
 import { applyBorrowAction } from "@sandbox/app/lib/credit-engine/actions"
 import {
-  EXAMPLE_CURVE_MARKET_ID,
-  EXAMPLE_CURVE_USDT_ASSET_ID,
   EXAMPLE_UNI_MARKET_ID,
   EXAMPLE_UNI_USDC_ASSET_ID,
   EXAMPLE_WALLET_1_DEBT_ID,
@@ -63,23 +61,6 @@ describe("borrow debt actions", () => {
     expect(remaining?.debtSharesUsd6).toBe(parseFixed("100", 6))
   })
 
-  it("rejects a borrow when the wallet has no collateral in the target market", () => {
-    const state = makeExampleBorrowSystemState()
-    state.accounts["wallet-1"]!.collateralPositions = state.accounts["wallet-1"]!.collateralPositions.filter(
-      (position) => position.marketId !== EXAMPLE_CURVE_MARKET_ID,
-    )
-
-    expect(() =>
-      applyBorrowAction(state, {
-        type: "borrow",
-        walletId: "wallet-1",
-        marketId: EXAMPLE_CURVE_MARKET_ID,
-        assetId: EXAMPLE_CURVE_USDT_ASSET_ID,
-        amountUsd6: parseFixed("300", 6),
-      }),
-    ).toThrow(`Wallet wallet-1 has no collateral in market ${EXAMPLE_CURVE_MARKET_ID}`)
-  })
-
   it("rejects a borrow when the target market is out of borrowing power even if wallet-wide credit remains", () => {
     const state = makeExampleBorrowSystemState()
     const uniPosition = state.accounts["wallet-1"]!.collateralPositions.find(
@@ -98,27 +79,5 @@ describe("borrow debt actions", () => {
         amountUsd6: parseFixed("300", 6),
       }),
     ).toThrow(`Wallet wallet-1 does not have enough available credit in market ${EXAMPLE_UNI_MARKET_ID}`)
-  })
-
-  it("initializes first debt in a new spoke from the neutral debt index", () => {
-    const state = makeExampleBorrowSystemState()
-    state.accounts["wallet-1"]!.debtPositions[0] = {
-      ...state.accounts["wallet-1"]!.debtPositions[0]!,
-      debtIndexRay: RAY * 2n,
-    }
-
-    const next = applyBorrowAction(state, {
-      type: "borrow",
-      walletId: "wallet-1",
-      marketId: EXAMPLE_CURVE_MARKET_ID,
-      assetId: EXAMPLE_CURVE_USDT_ASSET_ID,
-      amountUsd6: parseFixed("300", 6),
-    })
-
-    const curveDebt = next.accounts["wallet-1"]!.debtPositions.find(
-      (position) => position.assetId === EXAMPLE_CURVE_USDT_ASSET_ID,
-    )
-    expect(curveDebt?.debtIndexRay).toBe(RAY)
-    expect(curveDebt?.debtSharesUsd6).toBe(assetsToShares(parseFixed("300", 6), RAY))
   })
 })

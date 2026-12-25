@@ -25,8 +25,6 @@ function ActionTokenIconBase({
   const icon = getTokenIconMeta(symbol)
   const { box, text } = ICON_SIZES[size]
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
-  // No asset picked yet: the default label is the literal word "Asset". Render a neutral
-  // placeholder glyph instead of slicing it to the first three letters ("Ass").
   const isPlaceholder = !symbol || /^asset$/i.test(symbol.trim())
   const fallbackLabel = isPlaceholder
     ? "?"
@@ -38,7 +36,6 @@ function ActionTokenIconBase({
           .slice(0, 2)
       : symbol.slice(0, 3)
 
-  // Avana's own points are no listed token: they carry the app's mark (S7-74).
   if (symbol === "AVA") {
     return (
       // eslint-disable-next-line @next/next/no-img-element -- tiny local icon at a fixed box: the image optimizer adds a request for nothing.

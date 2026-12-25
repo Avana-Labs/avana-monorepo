@@ -55,21 +55,11 @@ export function buildMockLendSystemState(walletId = "demo-wallet", now = Date.UT
   }
 }
 
-export function buildLendCatalogBaselineState(walletId = "catalog", now = Date.UTC(2026, 5, 19)): LendSystemState {
-  return buildMockLendSystemState(walletId, now)
-}
-
 export function buildMockLendMarket(marketId: string): LendMarket {
   const state = buildMockLendSystemState()
   const market = state.markets[marketId]
   if (!market) throw new Error(`Unknown lend market ${marketId}`)
   return market
-}
-
-export function buildMockLendSystemStateWithSeedPosition(walletId = "demo-wallet"): LendSystemState {
-  const state = buildMockLendSystemState(walletId)
-  seedPosition(state, walletId, "eth", 10, 14)
-  return state
 }
 
 export function buildDemoLendSystemState(walletId = "demo-wallet"): LendSystemState {

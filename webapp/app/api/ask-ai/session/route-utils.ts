@@ -36,17 +36,14 @@ export function readAskGuestId(cookieHeader: string | null, secret = guestCookie
     .map((part) => part.trim().split("="))
     .find(([name]) => name === ASK_AI_GUEST_COOKIE)?.[1]
   if (!value) return null
-  // Only a server-signed cookie counts as an existing guest, so a forged valid-format UUID cannot
-  // take over another guest's chats. With no secret configured, accept a well-formed id only
-  // outside production so local dev keeps working.
+  // Only a server-signed cookie counts as an existing guest, so a forged valid-format UUID cannot take over another guest's chats.
   if (secret) return verifySignedGuestId(value, secret)
   if (process.env.NODE_ENV === "production") return null
   return GUEST_ID_PATTERN.test(value) ? value : null
 }
 
 export function readClientIp(request: Request) {
-  // Prefer the platform-set, unforgeable client IP. A raw leftmost X-Forwarded-For is
-  // client-controllable, so it is only the last-resort fallback (local dev / non-Vercel).
+  // Prefer the platform-set, unforgeable client IP.
   const trusted = request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim()
   if (trusted) return trusted
   const realIp = request.headers.get("x-real-ip")?.trim()
@@ -55,14 +52,7 @@ export function readClientIp(request: Request) {
   return forwarded || "unknown"
 }
 
-/**
- * Files a new guest session under its network for Ask AI's bot guard: Convex keeps a salted hash of the IP with the
- * session (never the IP), so bot-speed use from that network's new guests can be paused. With the browser and
- * language it also keeps a salted hash of the device, so a person who clears cookies keeps the same day's 50 messages
- * (never a second limit). Best effort, and never a reason to refuse the session: there is no per-IP limit on guest
- * sessions, and BotID screens bots at the route. Without the backend URL or secret (local dev) it
- * records nothing.
- */
+/** Files a new guest session with Convex (a salted hash of the IP, never the IP). */
 export async function recordGuestOrigin(
   ip: string,
   guestSubject: string,

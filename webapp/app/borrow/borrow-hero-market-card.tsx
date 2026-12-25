@@ -10,8 +10,6 @@ type HeroMarketCardProps = {
   subtitle?: string
   hideTitleOnMobile?: boolean
   className?: string
-  /** Load the first row's icons eagerly at high priority: the first card's first row is the
-   *  mobile LCP element on /borrow. */
   eagerFirstRow?: boolean
   rows: Array<{
     id: string
@@ -20,7 +18,6 @@ type HeroMarketCardProps = {
     title: string
     value: string
     delta: string
-    /** The delta's full name, shown as its tooltip ("Fee APR (24h)"). */
     deltaTitle?: string
     deltaClassName: string
   }>
@@ -67,9 +64,7 @@ export function HeroMarketCard({
 
 type HeroMarketRow = HeroMarketCardProps["rows"][number]
 
-/** One featured market, linking to its market page. */
 function HeroMarketRowLink({ row, eager }: { row: HeroMarketRow; eager: boolean }) {
-  // Trending cards do not morph: only the tables below fly into the detail hero.
   return (
     <MarketDetailLink
       href={row.href}

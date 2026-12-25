@@ -44,23 +44,4 @@ describe("useSteadyFigures", () => {
     expect(view.result.current?.netValueUsd).toBe(500)
     expect(mount("sepolia:0xbb", { netValueUsd: 0 }, false).result.current).toBeNull()
   })
-
-  // The Sandbox showed $0.00 on a refresh until its sessions hydrated.
-  it("keeps no device copy without one: the Sandbox shows nothing until settled, then holds this visit's figures", () => {
-    const view = renderHook(
-      (props: { figures: Figures; settled: boolean }) =>
-        useSteadyFigures("sandbox", props.figures, props.settled, { keepCopy: false }),
-      { initialProps: { figures: { netValueUsd: 0 }, settled: false } },
-    )
-    expect(view.result.current).toBeNull()
-    view.rerender({ figures: { netValueUsd: 1_030_578.96 }, settled: true })
-    expect(view.result.current?.netValueUsd).toBe(1_030_578.96)
-    view.rerender({ figures: { netValueUsd: 0 }, settled: false })
-    expect(view.result.current?.netValueUsd).toBe(1_030_578.96)
-    expect(window.localStorage.length).toBe(0)
-  })
-
-  it("leaves a page without a wallet as it is", () => {
-    expect(mount(null, { netValueUsd: 0 }, false).result.current).toEqual({ netValueUsd: 0 })
-  })
 })

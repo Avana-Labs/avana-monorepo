@@ -1,7 +1,3 @@
-/**
- * The names and the order pro.aave.com gives a position's figures, on every form, review and receipt: its rows first, then Avana's own rows in their product's order, then
- * what the action costs, the network's fee last.
- */
 const POSITION_ROWS: ReadonlyArray<readonly [label: string, ids: readonly string[]]> = [
   ["Remaining Loan", ["remaining-debt"]],
   ["Position APY", ["position-apy", "net-apy"]],
@@ -26,7 +22,6 @@ POSITION_ROWS.forEach(([label, ids], rank) => ids.forEach((id) => byId.set(id, {
 COST_ROWS.forEach(([label, ids], index) => ids.forEach((id) => byId.set(id, { label, rank: COST_RANK + index })))
 const byLabel = new Map(POSITION_ROWS.map(([label], rank) => [label, { label, rank }]))
 
-/** The rows named and ordered as above; of two rows that end with one name, the first stays (Loop's own and its quote's). */
 export function orderPreviewRows<T extends { id?: string; label: string }>(rows: readonly T[]): T[] {
   const seen = new Set<string>()
   return rows

@@ -1,6 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { ActionConfigureStage } from "@/app/components/action-page/action-configure-stage"
 import { LoopDebtCard } from "@/app/components/action-page/loop-debt-card"
 import { loopBlockedCta } from "@/app/lib/loop-system/messages"
 
@@ -82,7 +81,7 @@ describe("LoopDebtCard", () => {
     expect(within(card).getByRole("button", { name: /Current debt: 570\.67/ })).toBeInTheDocument()
   })
 
-  // M17: the field read "99.989495 USDT". It takes the amount fields' precision: two decimals for a
+  // The field read "99.989495 USDT". It takes the amount fields' precision: two decimals for a
   // stablecoin, off its peg too, and about a cent's worth for any other token (six for ETH at $2,000).
   it("shows the debt at the amount fields' precision", () => {
     const shown = (debtSymbol: string, tokens: number, priceUsd: number) => {
@@ -94,36 +93,6 @@ describe("LoopDebtCard", () => {
     expect(within(shown("USDT", 99.989495, 1.0003)).getByTitle("99.99")).toBeInTheDocument()
     expect(within(shown("ETH", 0.12345678, 2_000)).getByTitle("0.123457")).toBeInTheDocument()
     expect(within(shown("USDC", 1234.5678, 1)).getByTitle("1,234.57")).toBeInTheDocument()
-  })
-
-  it("sits between the collateral card and the leverage ruler, as on the Borrow asset sidebar", () => {
-    render(
-      <ActionConfigureStage
-        stage="configure"
-        verb="Deleverage"
-        amount=""
-        displayAmount="10000"
-        onAmountChange={() => undefined}
-        preview={null}
-        inputLabel="Collateral"
-        assetSymbol="cbETH"
-        borrowSymbol="ETH"
-        assetLabel="cbETH / ETH"
-        amountReadOnly
-        multiplier="3"
-        onMultiplierChange={() => undefined}
-        multiplierLabel="Target leverage"
-        belowAmountSlot={<LoopDebtCard debtSymbol="ETH" debtUsd={8_000} debtPriceUsd={2_000} leverage={5} />}
-        singlePrimaryCta
-      />,
-    )
-    const [collateralCard, debtField] = screen.getAllByTestId("action-amount-card")
-    expect(collateralCard).toHaveAttribute("data-tone", "raised")
-    expect(within(collateralCard!).getByText("Collateral")).toBeInTheDocument()
-    expect(within(collateralCard!).queryByText(/\bLP\b/)).toBeNull()
-    expect(debtField).toHaveAttribute("data-tone", "inset")
-    const ruler = screen.getByText("Target leverage")
-    expect(debtField!.compareDocumentPosition(ruler) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })
 

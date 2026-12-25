@@ -1,6 +1,5 @@
 import type { BorrowPoolRow } from "@sandbox/app/lib/borrow-sim"
 import type { SpokeBorrowableRecord } from "@sandbox/app/lib/borrow-system/registry"
-import { plainFigure } from "@/app/lib/currency/locale-digits"
 
 export type ProtocolParameterRow = {
   id: string
@@ -79,22 +78,4 @@ export function buildPoolProtocolParameters(row: BorrowPoolRow): ProtocolParamet
     { id: "collateralFactor", label: "Max LTV", value: `${row.ltv.toFixed(1)}%` },
     ...buildInterestRateModelParameterRows(row.id, borrowApr),
   ]
-}
-
-export function resolveInterestRateModelParams(parameters: ProtocolParameterRow[]): InterestRateModelParams {
-  const byId = Object.fromEntries(parameters.map((row) => [row.id, row.value])) as Record<string, string | undefined>
-
-  const readPct = (id: string, fallback: number) => {
-    const raw = byId[id]
-    if (!raw) return fallback
-    const numeric = Number.parseFloat(plainFigure(raw).replace(/[^0-9.-]/g, ""))
-    return Number.isFinite(numeric) ? numeric : fallback
-  }
-
-  return {
-    optimalUtilizationPct: readPct("optimalUtilization", 80),
-    slopeBelowOptimalPct: readPct("slopeBelowOptimal", 4),
-    slopeAboveOptimalPct: readPct("slopeAboveOptimal", 60),
-    baseBorrowRatePct: readPct("baseBorrowRate", 0.5),
-  }
 }

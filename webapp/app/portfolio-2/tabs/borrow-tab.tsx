@@ -50,6 +50,7 @@ import { PhonePositionCard, useIsPhone } from "./phone-list"
 import { PoolsTable } from "./pool-rows"
 import { SpokeTabLoading } from "./tab-loading"
 import { bandRangeOf, lpRangeKey, walletPoolFacts } from "./wallet-tab-model"
+import { marketHref } from "@/app/lib/market-address/book"
 
 const RETURN_HREF = "/portfolio?tab=borrow"
 const MASK = "••••"
@@ -59,7 +60,6 @@ function borrowMoreHref(marketId: string) {
   return actionPagePath("borrow", "borrow", { market: marketId, return: RETURN_HREF })
 }
 
-/** The pool's own actions, for the Borrow chip's menu (#23): Pledge, Remove and Collect on this market (Repay leads when there is debt). */
 function poolMenuHrefs(marketId: string) {
   return {
     pledge: actionPagePath("borrow", "supply", { market: marketId, return: RETURN_HREF }),
@@ -76,11 +76,7 @@ function repayHref(debt: DebtRowContext) {
   })
 }
 
-/**
- * The Borrow table's value columns (lp-row-final): Asset, Collateral over the room left to borrow, and Debt. Each
- * holds a figure to the cent of $17,482,961.37 on one line; the Asset column keeps the rest, room for "WETH / WBTC /
- * USDC" beside its pair.
- */
+/** Each holds a figure to the cent of $17,482,961.37 on one line; the Asset column keeps the rest, room for "WETH / WBTC / USDC" beside its pair. */
 function borrowColumns(t: (key: string) => string): LpTableColumn[] {
   return [
     { id: "collateral", label: t("Collateral"), px: 144 },
@@ -88,13 +84,8 @@ function borrowColumns(t: (key: string) => string): LpTableColumn[] {
   ]
 }
 
-/** The Borrow tab's four figures, which its loading frame names too. */
 export const BORROW_TAB_STATS = ["Total collateral", "Total debt", "Available to borrow", "Lowest health factor"] as const
 
-/**
- * The Borrow tab's totals over its own accounts: what its four figures show. Loops are the Loop tab's, so their debt and
- * health stay there ("Total debt $125,000" beside rows that owed nothing was the Loop debt).
- */
 export function borrowTabTotals(groups: readonly BorrowSpokeGroup[]) {
   const healths = groups.map((group) => group.lowestHealthFactor).filter((value): value is number => value != null)
   return {
@@ -105,10 +96,6 @@ export function borrowTabTotals(groups: readonly BorrowSpokeGroup[]) {
   }
 }
 
-/**
- * What debts add in interest a year at their borrow APR (debt × APR), and the interest they hold now: the rate the
- * live Debt figures count up at, and the cap on their "today" line.
- */
 export function debtInterest(debts: readonly DebtRowContext[]) {
   let perYearUsd = 0
   let accruedUsd = 0
@@ -120,12 +107,10 @@ export function debtInterest(debts: readonly DebtRowContext[]) {
   return { perYearUsd, accruedUsd }
 }
 
-/** A debt figure that counts up live at its borrow APR, shrinking to fit its cell. */
 function LiveDebtUsd({ debtUsd, perYearUsd }: { debtUsd: number; perYearUsd: number }) {
   return <LiveAccruingUsd baseUsd={debtUsd} ratePerYearUsd={perYearUsd} fractionDigits={2} fit />
 }
 
-/** The line under a Debt figure: the interest it has added since midnight, a cost ("+$0.0123 today"). */
 function DebtToday({ perYearUsd, accruedUsd }: { perYearUsd: number; accruedUsd: number }) {
   const { t } = useTranslation()
   return (
@@ -135,14 +120,12 @@ function DebtToday({ perYearUsd, accruedUsd }: { perYearUsd: number; accruedUsd:
   )
 }
 
-/** The Borrow tab's four figures over every group. */
 function BorrowTabStats({ groups, className }: { groups: readonly BorrowSpokeGroup[]; className?: string }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { summary } = useCurrency()
   const m = (value: string) => (showDollarAmounts ? value : MASK)
   const totals = borrowTabTotals(groups)
-  // Counts up at the accounts' own rate, so it stays the sum of the rows below.
   const perYearUsd = debtInterest(groups.flatMap((group) => group.accounts.flatMap((block) => block.debts))).perYearUsd
   return (
     <div className={cn(TAB_STATS_GRID_CLASS, className)}>
@@ -166,7 +149,6 @@ function BorrowTabStats({ groups, className }: { groups: readonly BorrowSpokeGro
   )
 }
 
-/** Borrow: four figures, as the Earn tab opens, then one group per Spoke, its accounts in the /borrow list table (P23). */
 export function BorrowTab({
   groups,
   loaded,
@@ -174,7 +156,6 @@ export function BorrowTab({
 }: {
   groups: BorrowSpokeGroup[]
   loaded: boolean
-  /** The wallet's LPs it could pledge, with what each would let it borrow (S7-91). */
   unpledged?: readonly UnpledgedPool[]
 }) {
   const { t } = useTranslation()
@@ -202,7 +183,6 @@ export function BorrowTab({
   )
 }
 
-/** The wallet's LPs it can pledge here, as Earn lists its deposits and Loop its markets (S7-91). */
 function AvailableToPledge({ pools }: { pools: readonly UnpledgedPool[] }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
@@ -227,9 +207,7 @@ function AvailableToPledge({ pools }: { pools: readonly UnpledgedPool[] }) {
 
 function BorrowSpokeGroup({ group }: { group: BorrowSpokeGroup }) {
   const { t } = useTranslation()
-  // Always open, no status pill or fold chevron: only each row's chevron opens its card.
   const phone = useIsPhone()
-  // Each row's range, so a pool reads as the Wallet tab's Pools name it ("v3 · Full range").
   const bands = useBandMarkets(group.accounts.length > 0)
   if (phone)
     return (
@@ -252,11 +230,7 @@ function BorrowSpokeGroup({ group }: { group: BorrowSpokeGroup }) {
   )
 }
 
-/**
- * One Borrow account (lp-row-final): its pair over its pool's kind, its collateral over the room left to borrow, its
- * debt, then one Borrow button and the chevron that opens its card: health, collateral factor, how much of its limit
- * the debt uses, its fee and borrow APRs, the bar, and a sentence on its year of fees and interest.
- */
+/** One Borrow account (lp-row-final): its pair over its pool's kind, its collateral over the room left to borrow, its debt, then one Borrow button and the chevron that opens its card: health, collateral factor, how much of its limit the debt uses, its fee and borrow APRs, the bar, and a sentence on its year of fees and interest. */
 function BorrowAccountRow({
   block,
   bands,
@@ -276,7 +250,6 @@ function BorrowAccountRow({
   const pool = supply?.pool ?? block.debts[0]?.pool
   if (!pool) return null
   const debt = block.debts[0]
-  // One name per pool on every tab: the market's own name, fee tier and range, as the Wallet tab's Pools read them.
   const label = lpPoolLabel({
     name: display?.name?.trim() || pool.name,
     venue: display?.venue?.trim() || pool.venue,
@@ -284,8 +257,7 @@ function BorrowAccountRow({
     range: lpRangeKey(bandRangeOf(block.accountId, bands)),
   })
   const liquidationValueUsd = supply?.liquidationThresholdUsd ?? debt?.liquidationThresholdUsd ?? 0
-  // The market's own collateral factor and the account's liquidation threshold (its liquidation value over its
-  // collateral), the figures the Borrowing Power card read.
+  // The market's own collateral factor and the account's liquidation threshold (its liquidation value over its collateral), the figures the Borrowing Power card read.
   const collateralFactorPct = Number.isFinite(pool.maxLtv) && pool.maxLtv > 0 ? pool.maxLtv : null
   const liquidationThresholdPct = accountLiquidationThresholdPct(liquidationValueUsd, block.collateralUsd) ?? null
   const figures = lpAccountFigures({
@@ -296,14 +268,12 @@ function BorrowAccountRow({
   })
   const hasDebt = block.borrowedUsd > 0
   const interest = debtInterest(block.debts)
-  // The debt counts up live at its borrow APR, and under it what today has added (as Earn's Earned).
   const liveDebt = hasDebt && showDollarAmounts && interest.perYearUsd > 0
   const debtValue = liveDebt ? <LiveDebtUsd debtUsd={block.borrowedUsd} perYearUsd={interest.perYearUsd} /> : null
   const debtCaption = liveDebt ? <DebtToday perYearUsd={interest.perYearUsd} accruedUsd={interest.accruedUsd} /> : undefined
   const borrowAprPct = hasDebt
     ? weightedBorrowAprPct(block.debts.map((row) => ({ usd: row.borrowedUsd, aprPct: row.borrowApr })))
     : (block.quoteBorrowAprPct ?? null)
-  // Every debt and quote of the account is in its market, so one collateral risk splits its rate.
   const borrowRate = borrowAprPct == null ? null : marketBorrowApyFigures(borrowAprPct, market?.listPremiumBps)
   const borrowPremium = borrowRate ? riskPremiumLabel(borrowRate.premiumApyPct) : null
   const feeAprPct = supply?.pairApr ?? pool.pairApr
@@ -311,25 +281,19 @@ function BorrowAccountRow({
     collateralUsd: block.collateralUsd,
     debtUsd: block.borrowedUsd,
     feeAprPct,
-    // A year of interest at the APY the row quotes, as Loop reads it.
     borrowAprPct: borrowRate?.apyPct ?? null,
     baseUsd: block.collateralUsd,
   })
   const visuals = pool.visuals.map(homeVisualToBorrowVisual)
   const unpriced = supply?.priceUnavailable === true
   const menuHrefs = poolMenuHrefs(block.accountId)
-  // The row's one button, Borrow, and its "⋯" menu of the account's other actions: in the row from md, in the
-  // card on a phone (the same pair at every width).
   const icon = (
-    // DS1's 32px overlapped pair.
     <AssetPairIcons
       first={<TokenBubble visual={visuals[0]!} size="lg" ring={false} className={cn("bg-transparent", ASSET_ICON_CLASS)} />}
       second={<TokenBubble visual={visuals[1]!} size="lg" ring={false} className={cn("bg-transparent", ASSET_ICON_CLASS)} />}
     />
   )
   if (phone) {
-    // S7-120: health on top, each figure once and one bar. No buttons (C23): the card opens its pool's page, and the
-    // page's pinned bar holds Borrow and Manage.
     return (
       <PhonePositionCard
         icon={icon}
@@ -344,7 +308,7 @@ function BorrowAccountRow({
         ]}
         usage={figures}
         liquidationThresholdPct={liquidationThresholdPct}
-        href={`/borrow/collateral/${pool.id}`}
+        href={marketHref("pool", pool.id)}
       />
     )
   }
@@ -390,8 +354,7 @@ function BorrowAccountRow({
           key="collateral"
           label={t("Collateral")}
           value={unpriced ? t("Price unavailable") : m(exact(block.collateralUsd))}
-          // The tab's and the hero's own "Available to borrow" for this account, the borrow form's Max (S7-120: the
-          // row read $1,584 beside $1,260).
+          // The tab's and the hero's own "Available to borrow" for this account, the borrow form's Max (the row read $1,584 beside $1,260).
           caption={unpriced ? undefined : `${m(summary(block.availableUsd))} ${t("available")}`}
         />,
         <LpFigure
@@ -429,7 +392,6 @@ function BorrowAccountRow({
                     {hasDebt ? (
                       <span>{`\u2212${formatApy(borrowRate.baseApyPct)}`}</span>
                     ) : (
-                      // No debt: the rate a borrow would pay, greyed and unsigned.
                       <span className="text-muted-foreground">{formatApy(borrowRate.baseApyPct)}</span>
                     )}
                     {borrowPremium ? (

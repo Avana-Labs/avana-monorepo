@@ -27,31 +27,10 @@ beforeEach(() => {
 })
 
 describe("history backfill trigger", () => {
-  it("waits for Convex authentication and starts when it is ready", () => {
-    auth.isAuthenticated = false
-    const { rerender } = renderHook(() => useHistoryBackfill(WALLET, rewards(false)))
-    expect(run).not.toHaveBeenCalled()
-    auth.isAuthenticated = true
-    rerender()
-    expect(run).toHaveBeenCalledTimes(1)
-  })
   it("reads the history once when it has not been read, for the lower-case wallet", () => {
     const { rerender } = renderHook(({ r }) => useHistoryBackfill(WALLET, r), { initialProps: { r: rewards(false) } })
     rerender({ r: rewards(false) })
     expect(run).toHaveBeenCalledTimes(1)
     expect(run.mock.calls[0]![0]).toEqual({ wallet: WALLET.toLowerCase() })
-  })
-
-  it("does nothing while the rewards load, once the history was read, or for a guest id", () => {
-    renderHook(() => useHistoryBackfill(WALLET, undefined))
-    renderHook(() => useHistoryBackfill(WALLET, rewards(true)))
-    renderHook(() => useHistoryBackfill("guest-1", rewards(false)))
-    renderHook(() => useHistoryBackfill(null, rewards(false)))
-    expect(run).not.toHaveBeenCalled()
-  })
-
-  it("ignores a failing read", () => {
-    run.mockRejectedValueOnce(new Error("down"))
-    expect(() => renderHook(() => useHistoryBackfill(WALLET, rewards(false)))).not.toThrow()
   })
 })

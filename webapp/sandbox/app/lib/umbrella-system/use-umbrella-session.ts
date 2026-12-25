@@ -68,8 +68,8 @@ export type UmbrellaPosition = {
   /** True when at least one tranche is past its withdrawal window with cooling USD still on it. */
   withdrawalWindowExpired: boolean
   /**
-   * Cumulative USD principal removed by slashes; 0 when never slashed. Convex-driven and
-   * persisted by the `simulateSlash` mutation — "simulate" means no chain, not client-synthetic.
+   * Cumulative USD principal removed by slashes; 0 when never slashed. Convex-driven, not
+   * client-synthetic.
    */
   slashedValueUsd: number
   /**
@@ -118,7 +118,7 @@ export type ConvexUmbrellaSessionState = {
     /** Server-computed: withdrawalWindowEndsAt < now && cooldownUsd > 0. */
     withdrawalWindowExpired: boolean
     /** Cumulative USD principal removed by slashes; persisted in Convex as slashedAmountUsd6
-     *  by the simulateSlash mutation (Convex-driven, not client-synthetic). */
+     *  (Convex-driven, not client-synthetic). */
     slashedAmountUsd?: number
     status: "open" | "closed"
     lastUpdatedAt: number
@@ -153,7 +153,7 @@ export type PersistUmbrellaAction = (args: {
   kind: UmbrellaActionKind
   marketId: UmbrellaMarketId
   amount: number
-  /** The fee rate the review showed (bps), so the ledger takes that fee (F2); absent for a cooldown. */
+  /** The fee rate the review showed (bps), so the ledger takes that fee; absent for a cooldown. */
   feeBps?: number
 }) => Promise<PersistUmbrellaActionResult>
 
@@ -781,7 +781,7 @@ export function useUmbrellaSession({
         const nextLabels = trancheLabels(nextTranches, timestamp)
         const nextCoolingUsd = nextTranches.reduce((sum, t) => sum + t.amountUsd, 0)
 
-        // The fee the form quotes, as the Convex ledger takes it: on top of a stake, out of an unstake (F2).
+        // The fee the form quotes, as the Convex ledger takes it: on top of a stake, out of an unstake.
         const feeRate = umbrellaSessionFeeBps(kind) / 10_000
         const nextBalance =
           kind === "stake" ? balance - amount * (1 + feeRate) : kind === "unstake" ? balance + amount * (1 - feeRate) : balance

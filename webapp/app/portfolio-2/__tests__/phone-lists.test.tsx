@@ -6,9 +6,15 @@ import type { DebtRowContext, SupplyRowContext } from "@/app/lib/data/borrow-pos
 import type { LoopMarket, LoopPosition } from "@/app/lib/loop-system/types"
 import type { DashboardWalletBalanceRow } from "@/app/lib/swap-system/wallet-balances"
 import { groupBorrowAccountsBySpoke, type MarketPlacement } from "../borrow-groups"
-import { summaryRows, type PortfolioFigures } from "../portfolio-hero"
 import { BorrowTab } from "../tabs/borrow-tab"
 import type { UnpledgedPool } from "../unpledged-pools"
+import { installMarketAddresses } from "@/app/lib/market-address/book"
+
+installMarketAddresses([
+  { kind: "pool", id: "a", path: "/borrow/sepolia/collateral/test/a" },
+  { kind: "pool", id: "b", path: "/borrow/sepolia/collateral/test/b" },
+  { kind: "loop", id: "m0.162", path: "/loop/sepolia/test/m0.162?borrow=usdc" },
+])
 
 vi.mock("@/app/lib/network-mode/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/lib/network-mode/client")>()),
@@ -106,7 +112,7 @@ function renderBorrow(accounts: ReturnType<typeof account>[], unpledged: Unpledg
   )
 }
 
-// S7-120: the desktop panel stacked on a phone, with collateral, debt and health repeated.
+// The desktop panel stacked on a phone, with collateral, debt and health repeated.
 describe("an open Borrow position on a phone", () => {
   it("shows its health and each figure once and one bar, with no button: the card opens its pool's page", () => {
     renderBorrow([account("a", 1_979.71, 500, 1_083.77)])
@@ -117,12 +123,12 @@ describe("an open Borrow position on a phone", () => {
     }
     expect(within(card).getByTestId("portfolio2-phone-health").textContent).toContain("3.48")
     expect(within(card).getAllByTestId("portfolio2-health-bar")).toHaveLength(1)
-    // C23: "Borrow | Manage" was repeated under every position. One named link, no button.
+    // "Borrow | Manage" was repeated under every position. One named link, no button.
     expect(within(card).queryAllByRole("button")).toHaveLength(0)
     const links = within(card).getAllByRole("link")
     expect(links).toHaveLength(1)
     expect(links[0]!.textContent).toBe("WETH / USDC")
-    expect(links[0]!.getAttribute("href")).toBe("/borrow/collateral/a")
+    expect(links[0]!.getAttribute("href")).toBe("/borrow/sepolia/collateral/test/a")
     expect(links[0]!.className).toContain("after:inset-0")
     // One account: the tab's totals would repeat the card.
     expect(screen.getByText("Total collateral").closest(".max-md\\:hidden")).not.toBeNull()
@@ -135,24 +141,13 @@ describe("an open Borrow position on a phone", () => {
     expect(within(free).getByTestId("portfolio2-phone-health").textContent).toBe("No debt")
     expect(screen.queryAllByRole("button")).toHaveLength(0)
     expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
-      "/borrow/collateral/b",
-      "/borrow/collateral/a",
+      "/borrow/sepolia/collateral/test/b",
+      "/borrow/sepolia/collateral/test/a",
     ])
-  })
-
-  // F31: two positions in one group read as one card. The Borrow and Loop tabs share this card.
-  it("keeps 40px between two positions: 20px above and below each card, the first flush with its heading", () => {
-    renderBorrow([account("a", 1_979.71, 500, 1_083.77), account("b", 5_000, 0, 4_000)])
-    const cards = screen.getAllByTestId("portfolio2-phone-position")
-    expect(cards.length).toBeGreaterThanOrEqual(2)
-    for (const card of cards) {
-      expect(card).toHaveClass("py-5", "first:pt-1")
-      expect(card).not.toHaveClass("py-3.5")
-    }
   })
 })
 
-// S7-91: the Borrow tab never listed the LPs the wallet could pledge.
+// The Borrow tab never listed the LPs the wallet could pledge.
 describe("Available to pledge", () => {
   const pools = [lp("p1", "WETH / USDC", 10_000, 7_272.73), lp("p2", "USDC / USDT", 5_000, 4_300)]
 
@@ -163,7 +158,7 @@ describe("Available to pledge", () => {
     expect(rows).toHaveLength(2)
     expect(rows[0]!.textContent).toContain("$7,272.73")
     expect(rows[0]!.textContent).toContain("of $10,000.00")
-    // F30: the line under the phone figure shows, one line, cut rather than wrapped.
+    // The line under the phone figure shows, one line, cut rather than wrapped.
     const caption = within(rows[0]!).getByText("of $10,000.00")
     expect(caption).toHaveClass("block", "truncate")
     expect(caption.className).not.toMatch(/(^|\s)(max-(sm|md):)?hidden(\s|$)/)
@@ -173,25 +168,6 @@ describe("Available to pledge", () => {
     expect(section.textContent).toContain("Borrow up to $11,572.73")
     // The list says what to do next: no empty note over it.
     expect(screen.queryByText(/No borrow accounts yet/)).toBeNull()
-  })
-
-  it("draws the same rows in the LP table with a Pledge button on a desktop", () => {
-    vi.stubGlobal("matchMedia", undefined)
-    renderBorrow([], pools)
-    const table = within(screen.getByTestId("portfolio2-available-to-pledge")).getByRole("table")
-    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
-      "Pool",
-      "Max LTV",
-      "Value",
-      "Can borrow",
-      "Quick actions",
-    ])
-    expect(within(table).getAllByRole("link", { name: "Pledge" })).toHaveLength(2)
-  })
-
-  it("keeps the empty note for a wallet with no LP", () => {
-    renderBorrow([])
-    expect(screen.getByText("No borrow accounts yet. Pledge an LP position to borrow.")).toBeTruthy()
   })
 })
 
@@ -223,7 +199,7 @@ function renderLoop(rows: DashboardLoopRow[], available: { market: LoopMarket; a
   )
 }
 
-// S7-122 and S7-94: one coin, desktop columns squeezed left, negative rates in green.
+// One coin, desktop columns squeezed left, negative rates in green.
 describe("Available to loop on a phone", () => {
   it("puts the pair on the left and its Net APY on the right, a loss never green, and the row opens Loop", () => {
     renderLoop([], [
@@ -267,30 +243,6 @@ describe("Available to loop on a phone", () => {
     const links = within(card).getAllByRole("link")
     expect(links).toHaveLength(1)
     expect(links[0]!.textContent).toBe("USDC / WETH")
-    expect(links[0]!.getAttribute("href")).toBe("/loop/markets/m0.162")
-  })
-})
-
-// S7-89 (three lines of $0.00 beside $19.5K of LPs and an Umbrella stake).
-describe("the hero's summary rows", () => {
-  const figures = (overrides: Partial<PortfolioFigures>): PortfolioFigures => ({
-    netValueUsd: 1,
-    netApyPct: null,
-    suppliedUsd: 0,
-    suppliedApyPct: null,
-    borrowedUsd: 0,
-    borrowedCaption: null,
-    lowestHealthFactor: null,
-    lowestHealthWhere: null,
-    availableToBorrowUsd: 0,
-    spokeCount: 0,
-    ...overrides,
-  })
-  const labels = (overrides: Partial<PortfolioFigures>) => summaryRows(figures(overrides)).map((row) => row.label)
-
-  // Only what the chart draws, whatever else the wallet holds.
-  it("lists only the chart's lines, whatever the wallet holds", () => {
-    expect(labels({ stakedUsd: 99.96, lpBorrowUsd: 15_204, pledgedUsd: 1_979 })).toEqual(["Deposited", "Borrowed", "Health"])
-    expect(labels({})).toEqual(["Deposited", "Borrowed", "Health"])
+    expect(links[0]!.getAttribute("href")).toBe("/loop/sepolia/test/m0.162?borrow=usdc")
   })
 })

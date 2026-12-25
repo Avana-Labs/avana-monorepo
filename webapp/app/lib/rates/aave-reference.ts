@@ -27,7 +27,6 @@ export type AaveCurve = {
   feePct: number
   /** Aave's usage of the token on 22 Dec 2026, percent, as its rate reads it: drawn ÷ (drawn + idle liquidity). */
   usagePct: number
-  /** Where the figures come from. */
   source: string
 }
 
@@ -54,21 +53,17 @@ const RLUSD = curve(0, 4, 80, 35, 20, 61.2, "Aave V4 Core")
 const USDE = curve(7, 0.25, 90, 30, 25, 1.19, "Aave V4 Plus (usage: Aave V3 Ethereum)")
 const DAI = curve(0, 5, 92, 35, 30, 75.57, "Aave V3 Ethereum")
 const USDS = curve(5.5, 0.75, 92, 35, 25, 9.56, "Aave V3 Ethereum")
-// V3 lists crvUSD frozen (reserve factor 100%); its fee is a live stablecoin's.
 const CRVUSD = curve(0, 5.5, 80, 50, 10, 43.08, "Aave V3 Ethereum (fee: like USDC)")
-// Aave lends wstETH only in its Lido instance; the other staked ETHs are collateral only there, so they borrow its curve.
 const WSTETH = curve(0, 0.55, 90, 40, 50, 57.39, "Aave V3 Ethereum Lido")
 const LINK = curve(0, 7, 45, 300, 50, 3.71, "Aave V3 Ethereum")
 const UNI = curve(0, 7, 45, 300, 50, 1.33, "Aave V3 Ethereum (fee: like LINK)")
 const LDO = curve(0, 7, 45, 300, 20, 3.62, "Aave V3 Ethereum")
 const BAL = curve(20, 15, 45, 40, 20, 10.88, "Aave V3 Ethereum")
 const CRV = curve(3, 10, 45, 150, 50, 33.18, "Aave V3 Ethereum (fee: like LINK)")
-// Tokenized real-world assets: Aave lends PAXG on its Global Dollar Hub.
 const PAXG = curve(0, 3, 60, 20, 50, 15.22, "Aave V4 Global Dollar")
 
 const like = (of: AaveCurve, name: string): AaveCurve => ({ ...of, source: `${of.source}, as ${name}` })
 
-/** Each token's curve, by upper-case symbol. */
 const CURVES: Readonly<Record<string, AaveCurve>> = {
   USDC,
   USDT,
@@ -112,7 +107,6 @@ const CURVES: Readonly<Record<string, AaveCurve>> = {
   TSLA: like(PAXG, "PAXG"),
   PAXG,
   XAUT: like(PAXG, "PAXG"),
-  // Solana's side: Aave lends none of these. SOL is a chain's own coin, as ETH; its staked tokens are staked ETH's.
   SOL: like(WETH, "WETH"),
   WSOL: like(WETH, "WETH"),
   JITOSOL: like(WSTETH, "wstETH"),
@@ -120,17 +114,10 @@ const CURVES: Readonly<Record<string, AaveCurve>> = {
   JUPSOL: like(WSTETH, "wstETH"),
 }
 
-/** By kind, for a token none of the above names. */
 const STABLE_SYMBOLS = /USD|DAI|GHO|EUR/i
 const BTC_SYMBOLS = /BTC/i
 const ETH_SYMBOLS = /ETH/i
 
-/**
- * No APY reads as nothing. Where Aave's
- * own usage leaves a supply APY under `MIN_SUPPLY_APY_PCT` (BTCs at 0.002%, staked ETHs at 0.1%, governance tokens at
- * 0.01%...), the shown usage rises along the same curve until supply pays the token kind's figure below: the curve
- * stays Aave's, so the borrow rate, rate card and every Spoke follow from the one usage.
- */
 const MIN_SUPPLY_APY_PCT = 1
 const GOLD_AND_STOCKS = new Set(["PAXG", "XAUT", "NVDA", "SPCX", "AAPL", "META", "GOOGL", "TSLA"])
 
@@ -140,7 +127,6 @@ function liftedSupplyApyPct(key: string): number {
   return 2.4
 }
 
-/** The usage the app shows for a token on `c`: Aave's, or higher where Aave's pays under `MIN_SUPPLY_APY_PCT`. */
 function shownUsagePct(c: AaveCurve, key: string): number {
   if (curveSupplyApyPct(c, c.usagePct) >= MIN_SUPPLY_APY_PCT) return c.usagePct
   const target = liftedSupplyApyPct(key)
@@ -155,7 +141,6 @@ function shownUsagePct(c: AaveCurve, key: string): number {
   return Math.ceil(hi * 100) / 100
 }
 
-/** A token's Aave curve: its own, else its nearest match's, at the usage the app shows (`shownUsagePct`). */
 export function aaveCurveOf(symbol: string | undefined): AaveCurve {
   const key = (symbol ?? "").trim().toUpperCase()
   const c = CURVES[key] ??
@@ -168,11 +153,6 @@ export function aaveCurveOf(symbol: string | undefined): AaveCurve {
           : like(LDO, "LDO"))
   const usagePct = shownUsagePct(c, key)
   return usagePct === c.usagePct ? c : { ...c, usagePct, source: `${c.source}; usage raised from Aave's ${c.usagePct}%` }
-}
-
-/** True when the token has a curve of its own here (not a match's). */
-export function hasOwnAaveCurve(symbol: string | undefined): boolean {
-  return Boolean(CURVES[(symbol ?? "").trim().toUpperCase()])
 }
 
 /** Borrow APR (percent) at `usagePct` on `c`, as AssetInterestRateStrategy.calculateInterestRate prices it. */
@@ -194,7 +174,6 @@ export function curveSupplyApyPct(c: AaveCurve, usagePct: number, borrowAprPct =
   return aprToApyPct(u * borrowAprPct * (1 - c.feePct / 100))
 }
 
-/** The token's Hub figures at Aave's own usage: what the Sandbox and the test networks show. */
 export function aaveReferenceRates(symbol: string | undefined): {
   curve: AaveCurve
   usagePct: number

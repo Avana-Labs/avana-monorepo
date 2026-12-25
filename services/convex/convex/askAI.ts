@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-import { queueRetryDelay } from "./lib/askAI/queueBackoff"
+import { providerRetryDelay, queueRetryDelay } from "./lib/askAI/queueBackoff"
 import {
   abortStream,
   createThread,
@@ -35,8 +35,6 @@ import {
   askAIPausedUntil,
   recordAskAIEarlyStop,
   recordAskAIVoice,
-  deviceHashOf,
-  guestDeviceKey,
   networkHashOf,
   recordAskAIMessage,
   recordGuestOrigin,
@@ -49,34 +47,20 @@ import { normalizeWallet, tryNormalizeWallet } from "./lib/wallet"
 
 type AskAICtx = QueryCtx | MutationCtx
 
-/**
- * The per-person daily message limiter's name (renamed from perSubjectDaily when the day went 20 → 50 on 22 Dec 2026,
- * so that day's counts started at 50 at once: a fixed window keeps the count it stored).
- */
 const MESSAGES_DAILY = "messagesDaily"
 
-/**
- * Ask AI's one limit: 50 messages a day per person (a guest session or a wallet). Once they are used the person still
- * reads every chat and sends again after the reset. Nothing else refuses a message: no app-wide, per-IP, per-chat, voice, spacing or token cap.
- * Only the bot guard (lib/askAI/botGuard.ts) pauses bot-speed use, and the day's tokens are counted for an alarm only
- * (lib/askAI/globalTokenAlarm.ts).
- */
+/** Ask AI's one limit: 50 messages a day per person (a guest session or a wallet). */
 const askAIRateLimiter = new RateLimiter(components.rateLimiter, {
   [MESSAGES_DAILY]: {
     kind: "fixed window",
     rate: ASK_AI_CONFIG.limits.messagesPerDay,
     period: 24 * 60 * 60 * 1_000,
-    // Windows start at 00:00 UTC: with no start the limiter picks a random one for a new key, so the quota's
-    // "Resets at" moved after the first message.
+    // Windows start at 00:00 UTC: with no start the limiter picks a random one for a new key, so the quota's "Resets at" moved after the first message.
     start: 0,
   },
 })
 
-/**
- * Generates a one-time upload URL for a file a question will carry (an image, a PDF, a document, a spreadsheet, text or
- * code: lib/askAI/config.ts ASK_AI_FILE_TYPES). No count limit; each file is checked when the question is sent (50 MB
- * a file and a message), and an upload that is not one Ask AI takes is swept (sweepStrayUploads).
- */
+/** No count limit; each file is checked when the question is sent (50 MB a file and a message), and an upload that is not one Ask AI takes is swept (sweepStrayUploads). */
 export const generateImageUploadUrl = mutation({
   args: {},
   handler: async (ctx): Promise<string> => {
@@ -92,11 +76,7 @@ const MESSAGE_FILES_TOO_LARGE = "Up to 50 MB of files per message"
 /** A file's name as the chat shows it: a read bound only, never a refusal. */
 const FILE_NAME_MAX_CHARACTERS = 200
 
-/**
- * Checks the files a question carries (any number): each an upload of a type Ask AI takes (ASK_AI_FILE_TYPES), at
- * most 50 MB, all of them 50 MB at most together (OpenAI's limits), and not claimed by another asker. Returns each
- * one's type, size and name for its `askAIImages` row.
- */
+/** Checks the files a question carries (any number): each an upload of a type Ask AI takes (ASK_AI_FILE_TYPES), at most 50 MB, all of them 50 MB at most together (OpenAI's limits), and not claimed by another asker. */
 async function checkTurnImages(
   ctx: MutationCtx,
   ownerSubject: string,
@@ -128,7 +108,6 @@ async function checkTurnImages(
   return checked
 }
 
-/** The question saved for files sent without words: about "this image" when every one is an image. */
 async function defaultFilesPrompt(ctx: MutationCtx, ids: readonly Id<"_storage">[]) {
   for (const id of ids) {
     const file = await ctx.db.system.get(id)
@@ -142,12 +121,7 @@ const STRAY_UPLOAD_WINDOW_MS = 3 * 60 * 60 * 1_000
 /** Uploads one sweep run reads; a full page schedules the next run from where it stopped. */
 const STRAY_UPLOAD_PAGE = 200
 
-/**
- * Deletes uploads that bypassed the app and that Ask AI would never take: a file of a type not on ASK_AI_FILE_TYPES,
- * or over 50 MB, that no question claimed (no `askAIImages` row). An allowed file is never deleted, sent or not, and
- * neither is any file a question carries (records are kept). Ask AI is the app's only user of
- * file storage; the agent component keeps its own files apart.
- */
+/** Deletes uploads that bypassed the app and that Ask AI would never take: a file of a type not on ASK_AI_FILE_TYPES, or over 50 MB, that no question claimed (no `askAIImages` row). */
 export const sweepStrayUploads = internalMutation({
   args: { after: v.optional(v.number()) },
   handler: async (ctx, { after }) => {
@@ -171,7 +145,6 @@ export const sweepStrayUploads = internalMutation({
   },
 })
 
-/** The files sent in a chat, by the user message they came with; a URL is null once the file was deleted. */
 export const messageImages = query({
   args: { threadId: v.string() },
   handler: async (ctx, { threadId }) => {
@@ -195,28 +168,16 @@ export const messageImages = query({
   },
 })
 
-// User-facing throws MUST be ConvexError: the friendly message then survives Convex's
-// production error redaction and the client renders error.data.message.
-// ASK_AI_PAUSED (lib/askAI/botGuard.ts) carries `pausedUntil` too.
-// ASK_AI_ATTACHMENT_REFUSED: a file of a type Ask AI does not take, or over 50 MB (alone or with the message's others).
+// User-facing throws MUST be ConvexError: the friendly message then survives Convex's production error redaction and the client renders error.data.message.
 type AskAIErrorCode = "ASK_AI_GENERATION_FAILED" | "ASK_AI_RATE_LIMITED" | "ASK_AI_UNAVAILABLE" | "ASK_AI_ATTACHMENT_REFUSED"
 
-/**
- * How long a running turn may go without a sign of life (touchRunningTurn) before it is failed. Counted from its last
- * one, not from the claim: a long answer still streaming at 90 s was failed mid-word and its reply deleted ("The
- * response stopped" on a long quoted question).
- */
+/** How long a running turn may go without a sign of life (touchRunningTurn) before it is failed. */
 export const ASK_AI_RUNNING_TIMEOUT_MS = 90_000
 /** Read bounds only (how many saved rows one query returns), never a limit on what a person sends. */
 const MESSAGE_PARTS_READ_LIMIT = 500
 const MAX_FAILED_TURNS_IN_QUEUE = 50
-/** A chat's waiting messages one read returns: a day's 50, so every queued message shows. */
 const QUEUED_TURNS_READ_LIMIT = ASK_AI_CONFIG.limits.messagesPerDay
-/**
- * How many answers one person has generating at once; the app-wide number is lib/askAI/generationSlots.ts. Never a
- * refusal: a turn over either waits in its queue and starts when a slot frees (claimQueuedTurn retries it with
- * backoff), so OpenAI's rate limits are not hit by a burst.
- */
+/** Never a refusal: a turn over either waits in its queue and starts when a slot frees (claimQueuedTurn retries it with backoff), so OpenAI's rate limits are not hit by a burst. */
 const MAX_CONCURRENT_GENERATIONS_PER_SUBJECT = 2
 const ASK_AI_COST_BUCKET_MS = 60 * 60 * 1_000
 
@@ -234,11 +195,7 @@ function askAIError(code: AskAIErrorCode, message: string): ConvexError<{ code: 
 /** The words a person sees once the day's messages are used: the only "limit reached" text Ask AI has. */
 const ASK_AI_DAILY_LIMIT_MESSAGE = `You've used today's ${ASK_AI_CONFIG.limits.messagesPerDay} Ask AI messages. Your chats stay open to read, and you can send again after the daily reset.`
 
-/**
- * The single atomic gate for EVERY turn submission entry point (enqueue and Retry), before any message or turn row is
- * persisted: the bot guard's pause, then the person's 50 messages a day. Nothing else refuses a turn. The turn's
- * reserved tokens are still recorded (cost tracking and the app-wide alarm), never checked against a budget.
- */
+/** The single atomic gate for EVERY turn submission entry point (enqueue and Retry), before any message or turn row is persisted: the bot guard's pause, then the person's 50 messages a day. */
 async function enforceAskAICostGate(
   ctx: MutationCtx,
   ownerSubject: string,
@@ -247,13 +204,10 @@ async function enforceAskAICostGate(
   const now = Date.now()
   await assertAskAINotPaused(ctx, ownerSubject, now)
   await ensureAskAIQuotaState(ctx, ownerSubject, now)
-  // The rate limiter throws its own ConvexError ({ kind: "RateLimited", … }); re-mapped to the shared Ask AI error
-  // shape so the client gets a friendly, redaction-safe message.
+  // The rate limiter throws its own ConvexError ({ kind: "RateLimited", … }); re-mapped to the shared Ask AI error shape so the client gets a friendly, redaction-safe message.
   try {
-    // A guest's message counts under its session and its device, so clearing cookies keeps the day's count. One full
-    // key refuses the message, and the mutation's rollback keeps the other key's count as it was.
-    for (const key of await messageCountKeys(ctx, ownerSubject))
-      await askAIRateLimiter.limit(ctx, MESSAGES_DAILY, { key, throws: true })
+    // Counted under the sender alone: one guest session or one wallet, never a network or a device.
+    await askAIRateLimiter.limit(ctx, MESSAGES_DAILY, { key: ownerSubject, throws: true })
   } catch (error) {
     if (isRateLimitError(error)) throw askAIError("ASK_AI_RATE_LIMITED", ASK_AI_DAILY_LIMIT_MESSAGE)
     throw error
@@ -273,30 +227,13 @@ async function enforceAskAICostGate(
   return reservationId
 }
 
-/**
- * Today's daily-message window. The limiter stores the count as of its last message, so a count from yesterday's window
- * read "1 message left" and "Resets at 7:00 PM" after that reset had passed, until the next send refilled it.
- */
 async function currentMessagesWindow(ctx: AskAICtx, ownerSubject: string, now: number) {
   const stored = await askAIRateLimiter.getValue(ctx, MESSAGES_DAILY, { key: ownerSubject })
   const { value, ts } = calculateRateLimit(stored, stored.config, now)
   return { value, ts }
 }
 
-/**
- * The keys one person's 50 a day is counted under: the session (a wallet, or a guest session), and for a guest also
- * the device it was minted on (lib/askAI/botGuard.ts guestDeviceKey). The same 50, never a second limit.
- */
-async function messageCountKeys(ctx: AskAICtx, ownerSubject: string): Promise<string[]> {
-  const device = await guestDeviceKey(ctx, ownerSubject)
-  return device ? [ownerSubject, device] : [ownerSubject]
-}
-
-/** The person's day: the fullest of their keys' windows (messageCountKeys). */
-async function personMessagesWindow(ctx: AskAICtx, ownerSubject: string, now: number) {
-  const windows = await Promise.all((await messageCountKeys(ctx, ownerSubject)).map((key) => currentMessagesWindow(ctx, key, now)))
-  return windows.reduce((fullest, window) => (window.value < fullest.value ? window : fullest))
-}
+const personMessagesWindow = currentMessagesWindow
 
 function askAICostBucketStart(timestamp: number) {
   return Math.floor(timestamp / ASK_AI_COST_BUCKET_MS) * ASK_AI_COST_BUCKET_MS
@@ -335,8 +272,7 @@ async function ensureAskAIQuotaState(ctx: MutationCtx, ownerSubject: string, now
   }
   for (const row of usageRows) bucketFor(row.createdAt).usedTokens += row.totalTokens
   for (const row of reservations) bucketFor(row.createdAt).reservedTokens += row.tokens
-  // The ledger is authoritative. Replace any partial pre-initialization buckets
-  // atomically rather than adding their totals again or creating duplicate keys.
+  // The ledger is authoritative.
   for (const row of existingBuckets) await ctx.db.delete(row._id)
   for (const [bucketStart, totals] of buckets) {
     await ctx.db.insert("askAICostBuckets", {
@@ -420,10 +356,6 @@ async function releaseUnstartedReservation(ctx: MutationCtx, reservationId: Id<"
   await adjustAskAICostBucket(ctx, reservation.ownerSubject, reservation.createdAt, 0, -reservation.tokens)
 }
 
-/**
- * Takes a stopped or timed-out attempt's reserved tokens back at once. The attempt stays open: its action still settles
- * it with the tokens it did use (settleBudgetReservation), unless it died.
- */
 async function releaseReservedTokens(ctx: MutationCtx, reservationId: Id<"askAIBudgetReservations"> | undefined) {
   const reservation = reservationId && (await ctx.db.get(reservationId))
   if (!reservation || reservation.settled || reservation.tokens === 0) return
@@ -432,7 +364,6 @@ async function releaseReservedTokens(ctx: MutationCtx, reservationId: Id<"askAIB
   await adjustAskAICostBucket(ctx, reservation.ownerSubject, reservation.createdAt, 0, -reservation.tokens)
 }
 
-/** Whether this person already has as many answers being written as one person gets at a time. */
 async function ownAnswersFull(ctx: MutationCtx, turn: Doc<"askAITurns">): Promise<boolean> {
   const running = await ctx.db
     .query("askAITurns")
@@ -447,17 +378,18 @@ export async function requireOwnerSubject(ctx: AskAICtx): Promise<string> {
   return identity.subject
 }
 
-/**
- * The caller, for a write that spends no message (a new chat, a rename, a pin, feedback): held to the shared write
- * budget (writeRateLimit.ts), far above any person's pace, so a script cannot fill the tables.
- */
+/** An ended wallet sign-in still says so. */
+export async function ownerSubjectIfAny(ctx: AskAICtx): Promise<string | null> {
+  return (await getSessionIdentity(ctx))?.subject || null
+}
+
+/** The caller, for a write that spends no message (a new chat, a rename, a pin, feedback): held to the shared write budget (writeRateLimit.ts), far above any person's pace, so a script cannot fill the tables. */
 export async function requireWritingOwner(ctx: MutationCtx): Promise<string> {
   const ownerSubject = await requireOwnerSubject(ctx)
   await consumeWriteBudget(ctx, `subject:${ownerSubject}`)
   return ownerSubject
 }
 
-/** `requireOwnedThread` for a write to the chat that spends no message (requireWritingOwner). */
 export async function requireWritableThread(ctx: MutationCtx, threadId: string) {
   const owned = await ownedThread(ctx, threadId)
   await consumeWriteBudget(ctx, `subject:${owned.ownerSubject}`)
@@ -470,7 +402,6 @@ async function ownedThread(ctx: AskAICtx, threadId: string, withDeleted = false)
     .query("askAIThreads")
     .withIndex("by_thread", (q) => q.eq("threadId", threadId))
     .unique()
-  // A chat its owner deleted stays stored (every chat is kept as a record) but is gone for them.
   if (!thread || thread.ownerSubject !== ownerSubject || (thread.status === "deleted" && !withDeleted))
     throw new Error("Thread not found")
   return { ownerSubject, thread }
@@ -478,10 +409,7 @@ async function ownedThread(ctx: AskAICtx, threadId: string, withDeleted = false)
 
 export const requireOwnedThread = (ctx: AskAICtx, threadId: string) => ownedThread(ctx, threadId)
 
-/**
- * For the two live reads the open chat stands on: false for a chat its owner deleted meanwhile. They then answer empty
- * instead of throwing, which would crash the page another tab has it open in. Another person's chat still throws.
- */
+/** For the two live reads the open chat stands on: false for a chat its owner deleted meanwhile. They then answer empty instead of throwing, which would crash the page another tab has it open in. */
 async function openChatIsReadable(ctx: AskAICtx, threadId: string): Promise<boolean> {
   return (await ownedThread(ctx, threadId, true)).thread.status !== "deleted"
 }
@@ -489,11 +417,6 @@ async function openChatIsReadable(ctx: AskAICtx, threadId: string): Promise<bool
 export const askAINetworkValidator = v.union(v.literal("sandbox"), v.literal("sepolia"))
 export type AskAINetwork = "sandbox" | "sepolia"
 
-/**
- * Whether a chat belongs on this network's list. Chats started before chats carried a network go where they most
- * likely began: a guest's on Sandbox (the default, and the guest session both networks share), a wallet's on Sepolia.
- * Every chat stays stored; another network only leaves it off this list.
- */
 function legacyNetworkOf(ownerSubject: string): AskAINetwork {
   return ownerSubject.startsWith("ask-guest:") ? "sandbox" : "sepolia"
 }
@@ -506,7 +429,6 @@ export function threadOnNetwork(thread: { ownerSubject: string; network?: AskAIN
 type NewThread = { network?: AskAINetwork; projectId?: Id<"askAIProjects"> }
 
 async function openThread(ctx: MutationCtx, ownerSubject: string, { network, projectId }: NewThread) {
-  // A chat started inside a project opens there: the project is the caller's, live, and on the chat's network.
   if (projectId) {
     const project = await requireOwnedProject(ctx, ownerSubject, projectId)
     if (project.network !== (network ?? legacyNetworkOf(ownerSubject))) throw new Error(PROJECT_OTHER_NETWORK)
@@ -529,7 +451,6 @@ async function openThread(ctx: MutationCtx, ownerSubject: string, { network, pro
   return { rowId, threadId, title, createdAt: now, updatedAt: now, ...(projectId ? { projectId } : {}) }
 }
 
-/** A chat before its first message. The app now opens one with the message itself (enqueueTurn's `newThread`). */
 export const create = mutation({
   args: { network: v.optional(askAINetworkValidator), projectId: v.optional(v.id("askAIProjects")) },
   handler: async (ctx, args) => {
@@ -538,7 +459,6 @@ export const create = mutation({
   },
 })
 
-/** Legacy non-paginated reader retained for older clients, but hard-bounded. */
 export const list = query({
   args: { includeArchived: v.optional(v.boolean()) },
   handler: async (ctx, { includeArchived }) => {
@@ -558,7 +478,6 @@ export const list = query({
   },
 })
 
-/** The Search pop-up: the caller's chats whose questions match, best match first, each once. Titles match client-side. */
 export const searchThreads = query({
   args: { query: v.string(), network: v.optional(askAINetworkValidator) },
   handler: async (ctx, { query: text, network }) => {
@@ -592,13 +511,13 @@ export const listPage = query({
     network: v.optional(askAINetworkValidator),
   },
   handler: async (ctx, { status, paginationOpts, network }) => {
-    const ownerSubject = await requireOwnerSubject(ctx)
+    const ownerSubject = await ownerSubjectIfAny(ctx)
+    if (!ownerSubject) return { page: [], isDone: true, continueCursor: "" }
     const rows = ctx.db
       .query("askAIThreads")
       .withIndex("by_owner_status_updated", (q) => q.eq("ownerSubject", ownerSubject).eq("status", status))
       .order("desc")
     if (!network) return await rows.paginate(paginationOpts)
-    // Sepolia listed the Sandbox's chats (both networks share the guest session): each network lists its own.
     const legacyHere = legacyNetworkOf(ownerSubject) === network
     return await rows
       .filter((q) =>
@@ -610,10 +529,7 @@ export const listPage = query({
   },
 })
 
-/**
- * The stream cursors a page may read: this chat's own. The agent component reads any stream id it is given, whichever
- * chat it belongs to, so another person's answer is refused here.
- */
+/** The stream cursors a page may read: this chat's own. The agent component reads any stream id it is given, whichever chat it belongs to, so another person's answer is refused here. */
 async function ownStreams(ctx: QueryCtx, threadId: string, streamArgs: Infer<typeof vStreamArgs>): Promise<Infer<typeof vStreamArgs>> {
   if (streamArgs?.kind !== "deltas" || streamArgs.cursors.length === 0) return streamArgs
   const own = new Set((await listStreams(ctx, components.agent, { threadId, includeStatuses: ["streaming", "finished", "aborted"] })).map((stream) => stream.streamId))
@@ -641,10 +557,7 @@ export const messages = query({
               : undefined,
       }
     }
-    // Hot path: re-runs on every (throttled) stream delta, so it must return ONLY the
-    // streamed text. Rich parts are written once at turn completion and fetched by the
-    // separate `messageParts` query, never re-collected per token. The page asks for the stream
-    // with no messages (numItems 0): then none are read, twice per delta and reader.
+    // Hot path: re-runs on every (throttled) stream delta, so it must return ONLY the streamed text.
     const streamOnly = args.streamArgs !== undefined && args.paginationOpts.numItems === 0
     const [result, streams] = await Promise.all([
       streamOnly ? { page: [], isDone: true, continueCursor: "" } : listUIMessages(ctx, components.agent, args),
@@ -654,10 +567,6 @@ export const messages = query({
   },
 })
 
-/**
- * Cold companion to `messages`: persisted rich assistant parts (cards, retrieval chunks,
- * sources) by messageId. Not stream-subscribed, so it re-runs only when a turn completes.
- */
 export const messageParts = query({
   args: { threadId: v.string() },
   handler: async (ctx, { threadId }) => {
@@ -674,10 +583,12 @@ export const messageParts = query({
 export const quota = query({
   args: {},
   handler: async (ctx) => {
-    const ownerSubject = await requireOwnerSubject(ctx)
+    const ownerSubject = await ownerSubjectIfAny(ctx)
     const now = Date.now()
-    const window = await personMessagesWindow(ctx, ownerSubject, now)
     const limit = ASK_AI_CONFIG.limits.messagesPerDay
+    // No session yet: a day nobody has used, as its first read with one will say.
+    if (!ownerSubject) return { used: 0, limit, resetsAt: now + 24 * 60 * 60 * 1_000, tokensUsed: 0, pausedUntil: null, sendShape: 2 }
+    const window = await personMessagesWindow(ctx, ownerSubject, now)
     const remaining = Math.max(0, Math.min(limit, Math.floor(window.value)))
     const { usedTokens, reservedTokens } = await readAskAICostTotals(ctx, ownerSubject, now)
     return {
@@ -688,17 +599,12 @@ export const quota = query({
       tokensUsed: usedTokens + reservedTokens,
       // When the bot guard's pause on this session ends (the page shows a note until then), or null.
       pausedUntil: await askAIPausedUntil(ctx, ownerSubject, now),
-      // Tells the page this backend takes the newest message in one request (`newThread`, every snapshot field), so it
-      // neither opens the chat first nor asks again with older shapes. Raise it with the next field an older page lacks.
       sendShape: 2,
     }
   },
 })
 
-/**
- * The session voice (askAIVoice.transcribe) asks for: the same as a message's (a live guest session or wallet sign-in,
- * a signed-out wallet refused) and not paused by the bot guard. Never a count: voice has no limit of its own.
- */
+/** The session voice (askAIVoice.transcribe) asks for: the same as a message's (a live guest session or wallet sign-in, a signed-out wallet refused) and not paused by the bot guard. */
 export const voiceSession = internalQuery({
   args: {},
   handler: async (ctx): Promise<{ ok: boolean }> => {
@@ -718,70 +624,42 @@ export const recordVoice = internalMutation({
   },
 })
 
-// Called by the pre-auth /api/ask-ai/session route (server secret required) for each NEW guest session: files the
-// session under its network's salted hash (never the IP) for the bot guard (lib/askAI/botGuard.ts). It never refuses
-// a session: there is no per-IP limit, and BotID screens bots at the route. Always `ok: true`
-// (the shape the route reads). With the browser and language (userAgent, language) it files the session's device too,
-// so the 50 a day holds when cookies are cleared (lib/askAI/botGuard.ts guestDeviceKey); only salted hashes are kept.
+// Called by the pre-auth /api/ask-ai/session route (server secret required) for each NEW guest session: files the session under its network's salted hash (never the IP), as a record only.
 export const recordGuestMint = mutation({
   args: {
     ip: v.string(),
     secret: v.string(),
     guestSubject: v.optional(v.string()),
     userAgent: v.optional(v.string()),
-    // Still sent by the app; a changed language gave a new 50, so it no longer tells devices apart.
     language: v.optional(v.string()),
   },
-  handler: async (ctx, { ip, secret, guestSubject, userAgent }) => {
+  handler: async (ctx, { ip, secret, guestSubject }) => {
     const requiredSecret = process.env.CONVEX_RATE_LIMIT_SECRET
     if (!requiredSecret || !safeEqual(secret, requiredSecret)) {
       throw new Error("UNAUTHORIZED: guest-mint secret required")
     }
     const network = (ip || "unknown").slice(0, 100)
     if (guestSubject)
-      await recordGuestOrigin(
-        ctx,
-        guestSubject,
-        await networkHashOf(network, requiredSecret),
-        Date.now(),
-        userAgent === undefined ? undefined : await deviceHashOf(network, userAgent, requiredSecret),
-      )
+      await recordGuestOrigin(ctx, guestSubject, await networkHashOf(network, requiredSecret), Date.now())
     return { ok: true, retryAfterMs: 0 }
   },
 })
 
 export const enqueueTurn = mutation({
   args: {
-    /** The chat the message goes to; absent with `newThread`. */
     threadId: v.optional(v.string()),
     /** Opens a chat with this message, in one step: a refused message leaves no empty chat behind. */
     newThread: v.optional(v.object({ network: v.optional(askAINetworkValidator), projectId: v.optional(v.id("askAIProjects")) })),
     prompt: v.string(),
     clientRequestId: v.string(),
-    /** The model choice for this turn; absent uses the wallet's saved choice (default "auto"). */
     model: v.optional(askAiModelValidator),
-    /** False runs the turn without the Aave tools; absent uses the wallet's saved choice (default true). */
     aaveData: v.optional(v.boolean()),
-    /**
-     * The asker's positions as their own tab shows them: the Sandbox tab's simulated ones, or (source "wallet") a
-     * connected wallet's live read, the same one the Portfolio and the side panel show.
-     */
     sandboxSnapshot: v.optional(sandboxSnapshotValidator),
-    /**
-     * A chain tab's market rows, built with its Borrow, Earn and Loop pages' own functions, so a market answer quotes
-     * each figure as those pages show it (test-network rates and premiums included). Bounded as a snapshot's markets.
-     */
     pageMarkets: v.optional(pageMarketsValidator),
     /** The Memory switch: true lets this answer draw on the asker's earlier chats. Chats are kept either way. */
     memory: v.optional(v.boolean()),
-    /**
-     * Files uploaded through generateImageUploadUrl (any number; images, PDFs, documents, spreadsheets, text or code;
-     * 50 MB each and together).
-     */
     imageStorageIds: v.optional(v.array(v.id("_storage"))),
-    /** Each file's name, in the order of imageStorageIds, for its chip in the chat. */
     imageNames: v.optional(v.array(v.string())),
-    /** The asker's IANA time zone ("America/New_York"): times are answered in it, and converted from it when asked. */
     timeZone: v.optional(v.string()),
   },
   handler: async (
@@ -794,7 +672,6 @@ export const enqueueTurn = mutation({
     if (owned && owned.thread.status !== "active") throw new Error("Thread is archived")
     // Opening a chat is a write of its own, from the same budget as `create`.
     const ownerSubject = owned ? owned.ownerSubject : await requireWritingOwner(ctx)
-    // A file sent without words still asks something.
     const text = prompt.trim() || (imageStorageIds?.length ? await defaultFilesPrompt(ctx, imageStorageIds) : "")
     const requestId = clientRequestId.trim()
     if (!requestId || requestId.length > 100)
@@ -829,8 +706,7 @@ export const enqueueTurn = mutation({
     }
     // Checked before the cost gate, so a refused file never spends a message.
     const images = imageStorageIds?.length ? await checkTurnImages(ctx, ownerSubject, imageStorageIds, imageNames) : []
-    // The one gate before any message/turn persistence: the bot guard and the person's 50 a day. No cap on a chat's
-    // length or its queue; generation slots are taken at claim time, where a turn without one waits.
+    // The one gate before any message/turn persistence: the bot guard and the person's 50 a day.
     const budgetReservationId = await enforceAskAICostGate(ctx, ownerSubject, {
       message: { text, hasImages: images.length > 0 },
     })
@@ -844,7 +720,6 @@ export const enqueueTurn = mutation({
       : { model: "auto" as const, aaveData: true }
     const turnModel = model ?? savedChoice.model
     const turnAaveData = aaveData ?? savedChoice.aaveData
-    // The title comes from the first message at once; the job that answers it writes a better one.
     const firstTitle = thread.title === "New Chat" ? titleFromPrompt(text) : undefined
     const turnId = await ctx.db.insert("askAITurns", {
       threadId,
@@ -866,9 +741,7 @@ export const enqueueTurn = mutation({
       updatedAt: now,
     })
     await saveTurnSnapshot(ctx, turnId, {
-      // A connected wallet's live positions ("wallet") are taken only from a turn signed in with a wallet: a guest's
-      // tab could otherwise send any figures as a wallet's real ones. The Sandbox's simulated
-      // positions need no wallet.
+      // A connected wallet's live positions ("wallet") are taken only from a turn signed in with a wallet: a guest's tab could otherwise send any figures as a wallet's real ones.
       ...(sandboxSnapshot && (sandboxSnapshot.source !== "wallet" || wallet) ? { sandboxSnapshot } : {}),
       ...(pageMarkets?.length ? { pageMarkets } : {}),
     })
@@ -892,7 +765,6 @@ export const enqueueTurn = mutation({
   },
 })
 
-/** The chat a message opens: in its project, or in Recents when that was deleted or is another network's meanwhile. */
 async function openThreadForMessage(ctx: MutationCtx, ownerSubject: string, { network, projectId }: NewThread) {
   const project = projectId ? await ctx.db.get(projectId) : null
   const usable = project && project.ownerSubject === ownerSubject && project.status === "active" && project.network === (network ?? legacyNetworkOf(ownerSubject))
@@ -900,7 +772,6 @@ async function openThreadForMessage(ctx: MutationCtx, ownerSubject: string, { ne
   return (await ctx.db.get(rowId))!
 }
 
-/** Puts the model's title on a chat that still has the one its first message gave it (a rename meanwhile wins). */
 export const setThreadTitle = internalMutation({
   args: { threadId: v.string(), from: v.string(), title: v.string() },
   handler: async (ctx, { threadId, from, title }) => {
@@ -918,31 +789,26 @@ export const claimQueuedTurn = internalMutation({
     // A turn in line is started by a job with room, never by a second start of its own.
     if (!turn || turn.status !== "queued" || turn.waitingSince !== undefined) return null
     const claimed = await startQueuedTurn(ctx, turn)
-    // A place given to a turn that does not start goes to the next in line.
     if (!claimed && turn.slotId) await releaseGenerationSlot(ctx, turnId)
     return claimed
   },
 })
 
-/** Whether anyone waits whom this job could answer beside its own turns (askAIAgent.generateTurn asks while it runs). */
 export const someoneWaits = internalQuery({
   args: { slotId: v.id("askAIGenerationSlots"), now: v.number() },
   handler: async (ctx, { slotId, now }): Promise<boolean> => await jobHasTakers(ctx, slotId, now),
 })
 
-/** For a job with room: the next turn in line, now holding its place (lib/askAI/generationSlots.ts). */
 export const nextWaitingTurn = internalMutation({
   args: { slotId: v.id("askAIGenerationSlots") },
   handler: async (ctx, { slotId }): Promise<Id<"askAITurns"> | null> => await takeNextTurn(ctx, slotId),
 })
 
-/** One shard's minute check of the places and the line (lib/askAI/generationSlots.ts), from restartWaitingTurns. */
 export const tidyGenerationSlots = internalMutation({
   args: { shard: v.number() },
   handler: async (ctx, { shard }) => await tidyShard(ctx, shard),
 })
 
-/** Checks a queued turn may start now, takes its place and marks it running; null leaves it queued (or ends it with its chat). */
 async function startQueuedTurn(ctx: MutationCtx, turn: Doc<"askAITurns">) {
   const turnId = turn._id
   if (turn.nextCapacityRetryAt && turn.nextCapacityRetryAt > Date.now()) return null
@@ -965,7 +831,6 @@ async function startQueuedTurn(ctx: MutationCtx, turn: Doc<"askAITurns">) {
     await recordTurnOutcome(ctx, turn, "cancelled")
     await ctx.db.patch(turnId, { status: "cancelled", timeoutOutcome: "cancelled", updatedAt: Date.now() })
     await refundAskAIMessage(ctx, turn.ownerSubject)
-    // The chat's other waiting messages end the same way now, not one a minute.
     await scheduleNextQueuedTurn(ctx, turn.threadId)
     return null
   }
@@ -977,7 +842,6 @@ async function startQueuedTurn(ctx: MutationCtx, turn: Doc<"askAITurns">) {
     await ctx.scheduler.runAfter(delay, internal.askAIAgent.generateTurn, { turnId })
     return null
   }
-  // Every job is taken: the turn waits in line, oldest question first.
   if (!(await takeGenerationSlot(ctx, turn))) return null
   const attempt = (turn.attempt ?? 0) + 1
   await ctx.db.patch(turnId, {
@@ -988,8 +852,6 @@ async function startQueuedTurn(ctx: MutationCtx, turn: Doc<"askAITurns">) {
     updatedAt: Date.now(),
   })
   await ctx.scheduler.runAfter(ASK_AI_RUNNING_TIMEOUT_MS, internal.askAI.timeoutRunningTurn, { turnId })
-  // The model reads each file from its storage URL, with the type it was stored under (an image goes as an image,
-  // any other file as a file); one deleted meanwhile is left out.
   const attachments: Array<{ url: string; contentType: string; name?: string }> = []
   for (const id of turn.imageStorageIds ?? []) {
     const url = await ctx.storage.getUrl(id)
@@ -1016,41 +878,45 @@ async function startQueuedTurn(ctx: MutationCtx, turn: Doc<"askAITurns">) {
     ...(turn.model ? { model: turn.model } : {}),
     ...(turn.aaveData === false ? { aaveData: false } : {}),
     ...(turn.memory ? { memory: true } : {}),
-    // Asked in Sandbox: the chain's market rows are not the Sandbox's markets.
     ...(shot && shot.source !== "wallet" ? { sandbox: true } : {}),
-    // The network the turn is on, said to the model every turn ("Which network am I on?" was web-searched).
-    // The tab's positions say it first; a turn without them goes by its chat's network.
     network: shot
       ? shot.source === "wallet"
         ? ("sepolia" as const)
         : ("sandbox" as const)
       : (thread.network ?? legacyNetworkOf(thread.ownerSubject)),
-    // The asker's own zone, so "what time is it" and "that time in Congo" answer from it.
     ...(knownTimeZone(timeZone) ? { timeZone: timeZone! } : {}),
   }
 }
 
-/** Tries a turn gets when the model's provider is too busy to begin: about a minute and a half, then it fails. */
-export const PROVIDER_RETRIES = 5
+export const ANSWER_RESTARTS = 1
 
-/**
- * Puts a running turn back to wait because the provider refused it for being busy (lib/askAI/providerBusy.ts) before a
- * word was written. Each wait is longer than the last and differs per turn, so the refused ones do not all come back
- * at once. False when the run is over or out of tries: the caller then ends it as failed.
- */
+/** Puts a running turn back to wait because the provider refused it for being busy (lib/askAI/providerBusy.ts). */
 export const waitForProvider = internalMutation({
-  args: { turnId: v.id("askAITurns"), budgetReservationId: v.optional(v.id("askAIBudgetReservations")), attempt: v.optional(v.number()) },
-  handler: async (ctx, { turnId, ...run }): Promise<boolean> => {
+  args: {
+    turnId: v.id("askAITurns"),
+    budgetReservationId: v.optional(v.id("askAIBudgetReservations")),
+    attempt: v.optional(v.number()),
+    /** The wait the provider's refusal asked for. */
+    retryAfterMs: v.optional(v.number()),
+    begun: v.optional(v.boolean()),
+  },
+  handler: async (ctx, { turnId, retryAfterMs, begun, ...run }): Promise<boolean> => {
     const turn = await ctx.db.get(turnId)
     if (!turn || !isCurrentRun(turn, run)) return false
+    const restarts = turn.answerRestarts ?? 0
+    if (begun && restarts >= ANSWER_RESTARTS) return false
     const retries = turn.providerRetries ?? 0
-    if (retries >= PROVIDER_RETRIES) return false
     const now = Date.now()
-    const delay = queueRetryDelay(retries, String(turnId))
+    const delay = providerRetryDelay(retries, String(turnId), retryAfterMs)
+    if (begun) {
+      const streams = await listStreams(ctx, components.agent, { threadId: turn.threadId, includeStatuses: ["streaming"] })
+      await Promise.all(streams.map((stream) => abortStream(ctx, components.agent, { streamId: stream.streamId, reason: "Provider broke off" })))
+    }
     await releaseGenerationSlot(ctx, turnId)
     await ctx.db.patch(turnId, {
       status: "queued",
       providerRetries: retries + 1,
+      ...(begun ? { answerRestarts: restarts + 1 } : {}),
       nextCapacityRetryAt: now + delay,
       lastProgressAt: undefined,
       updatedAt: now,
@@ -1092,17 +958,12 @@ function isCurrentRun(turn: Doc<"askAITurns">, run: { budgetReservationId?: Id<"
   return run.attempt === undefined || turn.attempt === run.attempt
 }
 
-/**
- * A run that ends in an error after its whole answer was saved is an answered turn: it is completed and its message
- * counts. Given back, a prompt written to break the last step was answered in full for free, again and again.
- */
 async function completeWithSavedAnswer(ctx: MutationCtx, turn: Doc<"askAITurns">): Promise<boolean> {
   const { page } = await ctx.runQuery(components.agent.messages.listMessagesByThreadId, {
     threadId: turn.threadId,
     order: "desc",
     paginationOpts: { cursor: null, numItems: 20 },
   })
-  // `updatedAt` of a running turn is when it was claimed. Words before a tool call are not the answer.
   const answered = page.some(
     (message) =>
       message._creationTime >= turn.updatedAt && message.status === "success" && !message.tool && message.message?.role === "assistant" && (message.text ?? "").trim() !== "",
@@ -1116,10 +977,7 @@ async function completeWithSavedAnswer(ctx: MutationCtx, turn: Doc<"askAITurns">
   return true
 }
 
-/**
- * A running turn's sign of life, sent by generateTurn while it reads and streams: the watchdog counts from the last.
- * False once the run is stopped, timed out or replaced: generateTurn then writes no more.
- */
+/** A running turn's sign of life, sent by generateTurn while it reads and streams: the watchdog counts from the last. */
 export const touchRunningTurn = internalMutation({
   args: { turnId: v.id("askAITurns"), budgetReservationId: v.optional(v.id("askAIBudgetReservations")), attempt: v.optional(v.number()) },
   handler: async (ctx, { turnId, ...run }) => {
@@ -1130,7 +988,6 @@ export const touchRunningTurn = internalMutation({
   },
 })
 
-/** Whether the run may go on (isCurrentRun), read often while it has no word out: a Stop then ends its model call. */
 export const turnIsRunning = internalQuery({
   args: { turnId: v.id("askAITurns"), budgetReservationId: v.optional(v.id("askAIBudgetReservations")), attempt: v.optional(v.number()) },
   handler: async (ctx, { turnId, ...run }) => {
@@ -1152,12 +1009,7 @@ export const ASK_AI_QUEUED_TOO_LONG_MS = 60_000
 /** Queued turns one sweep run reads; a longer queue continues in the next run. */
 const WAITING_TURNS_PAGE = 100
 
-/**
- * Every minute: starts again the queued turns whose start was lost (a worker that died, or claims that kept failing),
- * so no message hangs. A turn behind a running answer, behind another in its chat, or already waiting for a slot has a
- * start of its own coming; a second start of one turn is harmless, only one claims it. The first page also has the
- * places and the lines checked, one shard at a time.
- */
+/** Every minute: starts again the queued turns whose start was lost (a worker that died, or claims that kept failing), so no message hangs. */
 export const restartWaitingTurns = internalMutation({
   args: { cursor: v.optional(v.string()), before: v.optional(v.number()) },
   handler: async (ctx, { cursor, before }): Promise<{ restarted: number }> => {
@@ -1174,7 +1026,6 @@ export const restartWaitingTurns = internalMutation({
     for (const turn of page.page) {
       if (seen.has(turn.threadId)) continue
       seen.add(turn.threadId)
-      // In line: tidyGenerationSlots looks after it.
       if (turn.waitingSince !== undefined) continue
       const inThread = (status: "running" | "queued") =>
         ctx.db
@@ -1198,8 +1049,7 @@ export const turnQueue = query({
   args: { threadId: v.string() },
   handler: async (ctx, { threadId }) => {
     if (!(await openChatIsReadable(ctx, threadId))) return []
-    // MUST scope to this thread via the threadId prefix index: an owner-wide scan on a live
-    // subscription let any user's turn write invalidate every open queue.
+    // MUST scope to this thread via the threadId prefix index: an owner-wide scan on a live subscription let any user's turn write invalidate every open queue.
     const rows = (
       await Promise.all([
         ctx.db
@@ -1231,7 +1081,6 @@ export const turnQueue = query({
         promptMessageId: row.promptMessageId,
         prompt: row.prompt,
         status: row.status,
-        // Every place is taken, or the provider is busy: the page says so instead of "Thinking…".
         ...(row.status === "queued" && (row.waitingSince !== undefined || row.providerRetries) ? { waiting: true } : {}),
         ...(row.failureCode ? { failureCode: row.failureCode } : {}),
       }))
@@ -1277,6 +1126,7 @@ export const retryFailedTurn = mutation({
       budgetReservationId,
       failureCode: undefined,
       providerRetries: undefined,
+      answerRestarts: undefined,
       nextCapacityRetryAt: undefined,
       updatedAt: Date.now(),
     })
@@ -1297,13 +1147,8 @@ const isAnswerText = (part: unknown) => {
   return chunk?.type === "text-delta" && typeof chunk.delta === "string" && chunk.delta.trim().length > 0
 }
 
-/**
- * Whether the running attempt has already shown words of its answer: in a stream still being written, or in a message
- * saved since the attempt began (between the last word and the turn's completion the stream is over).
- */
 async function answerHasWords(ctx: MutationCtx, turn: Doc<"askAITurns">, streamIds: readonly string[]): Promise<boolean> {
   for (const streamId of streamIds) {
-    // One read returns a page of the stream; steps with long tool calls can fill the first before any word.
     for (let cursor: number | undefined = 0; cursor !== undefined; ) {
       const deltas: Array<{ end: number; parts: unknown[] }> = await ctx.runQuery(components.agent.streams.listDeltas, { threadId: turn.threadId, cursors: [{ streamId, cursor }] })
       if (deltas.some((delta) => delta.parts.some(isAnswerText))) return true
@@ -1315,7 +1160,6 @@ async function answerHasWords(ctx: MutationCtx, turn: Doc<"askAITurns">, streamI
     order: "desc",
     paginationOpts: { cursor: null, numItems: 20 },
   })
-  // `updatedAt` of a running turn is when it was claimed: an earlier attempt's stopped words are older.
   return page.some((message) => message._creationTime >= turn.updatedAt && message.message?.role === "assistant" && (message.text ?? "").trim() !== "")
 }
 
@@ -1339,8 +1183,7 @@ export const cancelRunningTurn = mutation({
     await releaseReservedTokens(ctx, running.budgetReservationId)
     await releaseGenerationSlot(ctx, running._id)
     await ctx.db.patch(running._id, { status: "cancelled", timeoutOutcome: "cancelled", ...(answered ? {} : { refundedAttempt: running.attempt }), updatedAt: Date.now() })
-    // Stopped before its first word, the message is given back (Stop took 20 → 19). Once words arrived it counts:
-    // a script read each answer, stopped it and never used up its day.
+    // Stopped before its first word, the message is given back (Stop took 20 → 19). Once words arrived it counts: a script read each answer, stopped it and never used up its day.
     if (!answered) {
       await refundAskAIMessage(ctx, running.ownerSubject)
       await recordAskAIEarlyStop(ctx, running.ownerSubject)
@@ -1397,11 +1240,9 @@ export const completeGeneratedTurn = internalMutation({
                 v.literal("swap"),
                 v.literal("checkins"),
               ),
-              // Supplied by Lane D on the tool result; optional until it ships.
               dataProvenance: v.optional(
                 v.union(v.literal("connected_wallet"), v.literal("onchain")),
               ),
-              // The tool's structured result verbatim; genuinely arbitrary shape.
               payload: v.any(),
             }),
           ),
@@ -1429,10 +1270,7 @@ export const completeGeneratedTurn = internalMutation({
             asOf: v.optional(v.number()),
           }),
         ),
-        // Typed widgets shown under the answer; today the CoinGecko price chart (lib/askAI/widgets.ts).
         widgets: v.optional(v.array(priceChartWidgetValidator)),
-        // Deterministic mode-run (Risk / Stress / Returns), stored structurally like
-        // financialResults.payload. Only written when the mode-runs flag is on.
         modeRun: v.optional(v.any()),
         // Figures in the answer that nothing the turn read accounts for (lib/askAI/grounding.ts).
         unverifiedFigures: v.optional(v.array(v.string())),
@@ -1447,10 +1285,8 @@ export const completeGeneratedTurn = internalMutation({
       .withIndex("by_thread", (q) => q.eq("threadId", turn.threadId))
       .unique()
     if (!thread || thread.ownerSubject !== turn.ownerSubject) throw new Error("Ask AI turn not found")
-    // Cancelled while the stream was finishing: cancelRunningTurn already set the terminal
-    // status, so never resurrect it as a completed answer. Mirrors the guard in failTurn.
+    // Cancelled while the stream was finishing: cancelRunningTurn already set the terminal status, so never resurrect it as a completed answer.
     if (!isCurrentRun(turn, { budgetReservationId, attempt })) {
-      // Stopped before a word (or timed out) and its message given back: the answer it wrote all the same goes too.
       if (attempt !== undefined && attempt <= (turn.refundedAttempt ?? 0))
         await ctx.runMutation(components.agent.messages.deleteByIds, { messageIds: [assistantMessageId] })
       return
@@ -1463,7 +1299,6 @@ export const completeGeneratedTurn = internalMutation({
       await ctx.db.insert("askAIMessageParts", {
         threadId: turn.threadId,
         messageId: assistantMessageId,
-        // The model that wrote the answer: the input's status row names it.
         parts: { ...richParts, model },
         createdAt: Date.now(),
       })
@@ -1493,9 +1328,7 @@ export const completeGeneratedTurn = internalMutation({
   },
 })
 
-// A failed turn can leave saveStreamDeltas' partial/empty assistant message persisted, which
-// the list query would return as a normal answer (Copy / feedback controls beside an error
-// card). Remove any assistant message that never settled or has no visible text.
+// Remove any assistant message that never settled or has no visible text.
 async function discardStrayAssistantMessage(ctx: MutationCtx, threadId: string) {
   const { page } = await listMessages(ctx, components.agent, {
     threadId,
@@ -1540,12 +1373,10 @@ export const failTurn = internalMutation({
 
 // A failed answer gives its daily message back (capped at the limit) so a broken reply never uses up quota.
 async function refundAskAIMessage(ctx: MutationCtx, ownerSubject: string) {
-  // Back on each key it was counted under (messageCountKeys), each capped at the limit.
-  for (const key of await messageCountKeys(ctx, ownerSubject)) {
-    const current = await currentMessagesWindow(ctx, key, Date.now())
-    if (current.value + 1 > ASK_AI_CONFIG.limits.messagesPerDay) continue
-    await askAIRateLimiter.limit(ctx, MESSAGES_DAILY, { key, count: -1 })
-  }
+  const current = await currentMessagesWindow(ctx, ownerSubject, Date.now())
+  // Never above the day's 50.
+  if (current.value + 1 > ASK_AI_CONFIG.limits.messagesPerDay) return
+  await askAIRateLimiter.limit(ctx, MESSAGES_DAILY, { key: ownerSubject, count: -1 })
 }
 
 const FEEDBACK_CATEGORIES = [
@@ -1591,11 +1422,7 @@ export const submitFeedback = mutation({
   },
 })
 
-/**
- * What became of an answer's action card, kept with the answer so every device shows it: a run claimed on "yes"
- * ("running"), its receipt ("done") or a "no" ("cancelled"). `index` counts the answer's cards in order. A done card
- * never runs again: a second claim is refused (lib/askAI/actionTools.ts nextProposalOutcome).
- */
+/** A done card never runs again: a second claim is refused (lib/askAI/actionTools.ts nextProposalOutcome). */
 export const recordProposalOutcome = mutation({
   args: {
     messageId: v.string(),
@@ -1681,11 +1508,6 @@ function cleanThreadTitle(value: string) {
   return title
 }
 
-/**
- * Removes one chat for its owner: it disappears from their list, search and links, but nothing is erased. The thread,
- * its messages, rich parts, turns and images all stay stored as a record (deleted and archived
- * chats are kept to study from).
- */
 export const forget = mutation({
   args: { threadId: v.string() },
   handler: async (ctx, { threadId }) => {
@@ -1707,7 +1529,6 @@ export const rename = mutation({
   handler: async (ctx, { threadId, title }) => {
     const { thread } = await requireWritableThread(ctx, threadId)
     const nextTitle = cleanThreadTitle(title)
-    // `updatedAt` stays: a new name is not a new message, and the chat keeps its place in the list.
     await ctx.db.patch(thread._id, { title: nextTitle })
     return { threadId, title: nextTitle }
   },
@@ -1721,15 +1542,11 @@ export const unarchive = mutation({
   },
 })
 
-// Projects: a person's named groups of chats, one network each. No cap on projects or on the chats in one; a deleted project is only hidden and
-// its chats go back to Recents. No chat or image is ever deleted here.
-
 const PROJECT_NOT_FOUND = "Project not found"
 const PROJECT_OTHER_NETWORK = "That project is on another network"
 /** Chats one delete call moves back to Recents; a larger project continues in a scheduled run. */
 const PROJECT_RELEASE_BATCH = 200
 
-/** A project's name: one line, 1 to 80 characters, as a chat's title (cleanThreadTitle). */
 function cleanProjectName(value: string) {
   const name = value
     .replace(/[\r\n]+/g, " ")
@@ -1739,23 +1556,21 @@ function cleanProjectName(value: string) {
   return name
 }
 
-/** The caller's live project, or "Project not found" (another person's, a deleted one, or none). */
 async function requireOwnedProject(ctx: AskAICtx, ownerSubject: string, projectId: Id<"askAIProjects">) {
   const project = await ctx.db.get(projectId)
   if (!project || project.ownerSubject !== ownerSubject || project.status !== "active") throw new Error(PROJECT_NOT_FOUND)
   return project
 }
 
-/** The network a chat lists on: its own, or for a chat from before chats carried one, its owner's likely one. */
 function threadNetworkOf(thread: { ownerSubject: string; network?: AskAINetwork }): AskAINetwork {
   return thread.network ?? legacyNetworkOf(thread.ownerSubject)
 }
 
-/** The caller's projects on this network, the most recently used first. */
 export const listProjects = query({
   args: { network: askAINetworkValidator },
   handler: async (ctx, { network }) => {
-    const ownerSubject = await requireOwnerSubject(ctx)
+    const ownerSubject = await ownerSubjectIfAny(ctx)
+    if (!ownerSubject) return []
     const rows = await ctx.db
       .query("askAIProjects")
       .withIndex("by_owner_network_status_updated", (q) =>
@@ -1767,7 +1582,6 @@ export const listProjects = query({
   },
 })
 
-/** A project's open chats, the most recent first (its archived ones stay under Archived). */
 export const projectThreads = query({
   args: { projectId: v.id("askAIProjects"), paginationOpts: paginationOptsValidator },
   handler: async (ctx, { projectId, paginationOpts }) => {
@@ -1823,10 +1637,6 @@ async function releaseProjectChatsBatch(ctx: MutationCtx, projectId: Id<"askAIPr
   return rows.length
 }
 
-/**
- * Deletes a project for its owner: the project is only hidden ("deleted", kept as a record) and every chat in it goes
- * back to Recents. No chat, message or image is deleted.
- */
 export const deleteProject = mutation({
   args: { projectId: v.id("askAIProjects") },
   handler: async (ctx, { projectId }) => {
@@ -1843,13 +1653,11 @@ export const releaseProjectChats = internalMutation({
   args: { projectId: v.id("askAIProjects") },
   handler: async (ctx, { projectId }): Promise<number> => {
     const project = await ctx.db.get(projectId)
-    // Only a deleted project's chats move: a live one keeps them.
     if (!project || project.status !== "deleted") return 0
     return await releaseProjectChatsBatch(ctx, projectId)
   },
 })
 
-/** Moves one of the caller's chats into one of their projects on the same network, or (null) back to Recents. */
 export const moveThreadToProject = mutation({
   args: { threadId: v.string(), projectId: v.union(v.id("askAIProjects"), v.null()) },
   handler: async (ctx, { threadId, projectId }) => {
@@ -1866,13 +1674,11 @@ export const moveThreadToProject = mutation({
   },
 })
 
-/** Settle the specific attempt, even when its turn was cancelled or retried. */
 export const settleBudgetReservation = internalMutation({
   args: {
     reservationId: v.id("askAIBudgetReservations"),
     threadId: v.string(),
     model: v.string(),
-    /** Unread: a turn still running from before a deploy sends it. */
     complete: v.optional(v.boolean()),
     usage: v.object({ inputTokens: v.number(), outputTokens: v.number(), totalTokens: v.number() }),
   },
@@ -1891,8 +1697,7 @@ export const settleBudgetReservation = internalMutation({
       ...usage,
       createdAt: reservation.createdAt,
     })
-    // The rest is released whether the answer finished or failed: tokens are counted, never a limit, and two failed
-    // turns read as 50,000 used beside no message used.
+    // The rest is released whether the answer finished or failed: tokens are counted, never a limit, and two failed turns read as 50,000 used beside no message used.
     await ctx.db.patch(reservationId, { tokens: 0, settled: true })
     await adjustAskAICostBucket(
       ctx,
@@ -1904,21 +1709,14 @@ export const settleBudgetReservation = internalMutation({
   },
 })
 
-/**
- * How many of a guest's messages today have already been counted on a wallet, so a repeated claim never counts one
- * twice. A tally, not a limit: its rate only has to stay above any day's count. Same 00:00 UTC day as the daily count.
- */
+/** How many of a guest's messages today have already been counted on a wallet, so a repeated claim never counts one twice. */
 const GUEST_CARRIED = "guestMessagesCarried"
 const GUEST_CARRY_TALLY = 1_000_000
 const guestCarryTally = new RateLimiter(components.rateLimiter, {
   [GUEST_CARRIED]: { kind: "fixed window", rate: GUEST_CARRY_TALLY, period: 24 * 60 * 60 * 1_000, start: 0 },
 })
 
-/**
- * A guest's messages today count toward the wallet's daily messages once the guest connects that wallet: asking as a
- * guest and then connecting never gives a second day's worth. Only what was not carried before is
- * added, and never past the wallet's day. Returns how many were added.
- */
+/** A guest's messages today count toward the wallet's daily messages once the guest connects that wallet: asking as a guest and then connecting never gives a second day's worth. */
 export async function carryGuestMessages(ctx: MutationCtx, guestSubject: string, wallet: string, now = Date.now()): Promise<number> {
   const limit = ASK_AI_CONFIG.limits.messagesPerDay
   const guest = await currentMessagesWindow(ctx, guestSubject, now)
@@ -1935,7 +1733,6 @@ export async function carryGuestMessages(ctx: MutationCtx, guestSubject: string,
   return count
 }
 
-/** Prefix of the subject a guest Ask AI session carries (`ask-guest:<uuid>`). */
 const GUEST_SUBJECT_PREFIX = "ask-guest:"
 const GUEST_SUBJECT_MAX = 200
 /** How far ahead a claim proof may expire: the web app signs one for each sign-in. */
@@ -1943,14 +1740,7 @@ const CLAIM_PROOF_MAX_AHEAD_MS = 10 * 60 * 1_000
 /** Rows one claim call moves at most; a larger guest history takes further calls until `done`. */
 const CLAIM_BATCH = 200
 
-/**
- * Moves a guest's Ask AI history to the signed-in wallet, so threads started before sign-in stay with the wallet.
- * The web app holds the guest session and signs `proof` = hex HMAC-SHA256(ASK_AI_CLAIM_SECRET,
- * `${guestSubject}.${wallet}.${expiresAt}`), wallet lower-cased, `expiresAt` in ms at most 10 minutes ahead. Threads
- * (with the message store's thread owner), share links, projects, turns, feedback and usage rows move, at
- * most 200 per call: call again until `done`.
- * A repeated call moves nothing more.
- */
+/** Moves a guest's Ask AI history to the signed-in wallet, so threads started before sign-in stay with the wallet. */
 export const claimGuestThreads = mutation({
   args: { guestSubject: v.string(), expiresAt: v.number(), proof: v.string() },
   handler: async (ctx, { guestSubject, expiresAt, proof }): Promise<{ moved: number; done: boolean }> => {
@@ -1992,20 +1782,20 @@ export const claimGuestThreads = mutation({
     for (const thread of threads) {
       await ctx.db.patch(thread._id, { ownerSubject: wallet })
       await updateThreadMetadata(ctx, components.agent, { threadId: thread.threadId, patch: { userId: wallet } })
-      // The chat's open messages move in the same step: between two calls they had another owner than their chat, which
-      // cancelled the waiting ones and failed the running one.
       for (const status of ["running", "queued"] as const)
         for (const turn of await ctx.db
           .query("askAITurns")
           .withIndex("by_thread_status_created", (q) => q.eq("threadId", thread.threadId).eq("status", status))
           .take(QUEUED_TURNS_READ_LIMIT))
-          if (turn.ownerSubject === guestSubject) await moveTurn(turn)
+          if (turn.ownerSubject === guestSubject) {
+            await moveTurn(turn)
+            moved += 1
+          }
     }
     moved += threads.length
     budget -= threads.length
     if (budget === 0) return { moved, done: false }
 
-    // The guest's projects go with their chats, so a moved chat stays in its project.
     const projects = await ctx.db
       .query("askAIProjects")
       .withIndex("by_owner_network_status_updated", (q) => q.eq("ownerSubject", guestSubject))

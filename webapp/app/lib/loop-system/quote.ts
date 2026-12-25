@@ -37,7 +37,6 @@ export type LoopStep = {
   minSwapOut: bigint
   sqrtPriceLimitX96: bigint
   minLiquidityAdded: bigint
-  /** Routed debt only (GHO): token0's and token1's legs, whose inputs add up to `borrowAmount`. */
   legs?: [LoopRouteLeg, LoopRouteLeg]
 }
 
@@ -49,17 +48,10 @@ export type LoopLimits = {
   deadline: number
 }
 
-/**
- * One swap leg of a routed-debt loop or unwind (GHO): a loop's part of the borrowed debt swapped into one pool token,
- * or an unwind's pool token removed swapped into the debt, through a multi-hop route, with its own signed minimum.
- * The route itself is the chain layer's (`loopRouterCall`); an unwind's `amountIn` is the estimate it is measured at.
- */
+/** One swap leg of a routed-debt loop or unwind (GHO): a loop's part of the borrowed debt swapped into one pool token, or an unwind's pool token removed swapped into the debt, through a multi-hop route, with its own signed minimum. */
 export type LoopRouteLeg = { token: 0 | 1; amountIn: bigint; estAmountOut: bigint; minAmountOut: bigint }
 
-/**
- * How a routed debt (GHO) prices: both pool tokens' USD prices and the routes' expected cost (LP fees and price impact
- * over every hop, bps of the amount in), from the routes the chain layer quoted.
- */
+/** How a routed debt (GHO) prices: both pool tokens' USD prices and the routes' expected cost (LP fees and price impact over every hop, bps of the amount in), from the routes the chain layer quoted. */
 export type RoutedPricing = {
   token0: { usd: number; decimals: number }
   token1: { usd: number; decimals: number }
@@ -76,9 +68,7 @@ export type LoopPositionInput = {
   liquidity: bigint
   tickLower: number
   tickUpper: number
-  /** USD credit Avana gives the NFT. */
   collateralValueUsd: number
-  /** USD of the account's debt in the loop's debt reserve. */
   debtValueUsd: number
   /** Raw debt in debt-token base units, interest included. */
   debtUnits: bigint
@@ -95,10 +85,6 @@ export type LoopPoolInput = {
   debtIsToken0: boolean
   debtDecimals: number
   otherDecimals: number
-  /**
-   * The pool's in-range liquidity. Swaps move the price along it, which changes the token ratio the top-up needs, so
-   * the quote splits each borrow at the price after its own swap. Without it the quote assumes no price impact.
-   */
   activeLiquidity?: bigint
 }
 
@@ -124,7 +110,6 @@ export type LoopQuote = {
   }
   before: LoopQuoteSide
   after: LoopQuoteSide
-  /** One-time costs of this execution: the loop's own swap fees. */
   costs: { swapFeesUsd: number }
   zeroForOne: boolean
   reachedTarget: boolean
@@ -143,23 +128,14 @@ export type LoopUnwindParams = {
   maxFinalDebt: bigint
   minHealthFactor: bigint
   deadline: number
-  /** Routed debt only (GHO): token0's and token1's legs, each swapping all of its token removed into the debt. */
   legs?: [LoopRouteLeg, LoopRouteLeg]
 }
 
-/**
- * An unwind plan. The adapter repays `repayAmount` first with a flash loan, removes `liquidityToRemove`, swaps all of
- * the other token removed into the debt token and pays the loan and its premium back; proceeds left over repay more
- * debt. Close repays the whole debt and releases the NFT with its remaining liquidity to the wallet.
- */
 export type UnwindQuote = {
   kind: "deleverage" | "close"
-  /** NFT liquidity removed. */
   liquidityToRemove: bigint
-  /** Expected token amounts out of the NFT (pool order). */
   estAmount0: bigint
   estAmount1: bigint
-  /** Other-token amount swapped to the debt token (all of the other token removed). */
   swapAmount: bigint
   estSwapOut: bigint
   /** Debt-token units the flash loan repays up front (the whole debt for Close). */
@@ -169,15 +145,10 @@ export type UnwindQuote = {
   flashPremiumBps: number
   before: LoopQuoteSide
   after: LoopQuoteSide
-  /** USD back to the wallet: leftover tokens, and for Close the NFT's remaining liquidity. */
   estReturnedUsd: number
-  /** USD of debt repaid in all. */
   estRepaidUsd: number
-  /** One-time costs: the unwind swap's LP fee and the flash loan's premium. */
   costs: { swapFeesUsd: number; flashPremiumUsd: number }
-  /** Direction of the unwind swap (other token → debt token). */
   zeroForOne: boolean
-  /** Routed debt only: both tokens removed, each swapped into the debt. */
   legs?: [LoopRouteLeg, LoopRouteLeg]
   errors: string[]
   warnings: string[]
@@ -235,19 +206,10 @@ export function leverageOf(collateralValueUsd: number, debtValueUsd: number) {
   return equity <= 0 ? Number.POSITIVE_INFINITY : collateralValueUsd / equity
 }
 
-const toUnits = (amount: number, decimals: number) =>
-  amount > 0 && Number.isFinite(amount)
-    ? BigInt(Math.floor(amount * 10 ** Math.min(decimals, 18))) * 10n ** BigInt(Math.max(0, decimals - 18))
-    : 0n
-const fromUnits = (units: bigint, decimals: number) => Number(units) / 10 ** decimals
-
 /** Raw pool price (token1 base units per token0 base unit). */
 const rawPrice = (sqrtPrice: number) => sqrtPrice * sqrtPrice
 
-/**
- * A swap of `swapIn` base units on the pool's in-range liquidity, after the LP fee: its output and the sqrt price it
- * leaves (no tick crossings). Without liquidity it fills at the current price.
- */
+/** A swap of `swapIn` base units on the pool's in-range liquidity, after the LP fee: its output and the sqrt price it leaves (no tick crossings). */
 export function swapOnPool(swapIn: number, sqrtPrice: number, feePips: number, zeroForOne: boolean, liquidity = 0) {
   const net = Math.max(0, swapIn) * (1 - feePips / PIPS)
   if (!(net > 0)) return { out: 0, sqrtPriceAfter: sqrtPrice }
@@ -278,10 +240,6 @@ export function estimateSwapOut(
   return out > 0 && Number.isFinite(out) ? BigInt(Math.floor(out)) : 0n
 }
 
-/**
- * The split of one borrow: the share swapped so the kept debt token and the swap output match the NFT's token ratio
- * at the price the swap leaves. All or nothing when that price is outside the NFT's range.
- */
 export function splitBorrow(
   borrow: number,
   sqrtPrice: number,
@@ -293,7 +251,6 @@ export function splitBorrow(
     const swap = swapOnPool(borrow * share, sqrtPrice, pool.feePips, pool.debtIsToken0, pool.liquidity)
     const per = amountsPerLiquidity(swap.sqrtPriceAfter, tickLower, tickUpper)
     const keep = borrow * (1 - share)
-    // Positive once the swap output covers what the kept amount needs of the other token.
     const gap = pool.debtIsToken0
       ? swap.out * per.amount0 - keep * per.amount1
       : swap.out * per.amount1 - keep * per.amount0
@@ -323,7 +280,6 @@ type GrowInputs = {
   maxLeverage: number
   slippageBps?: number
   maxSteps?: number
-  /** A routed debt (GHO): each step swaps all of the loan into both tokens instead of part of it through the pool. */
   routed?: RoutedPricing
 }
 
@@ -337,7 +293,6 @@ function side(position: LoopPositionInput, value: number, debt: number, liquidit
   }
 }
 
-/** Plans a loop toward `targetLeverage` on one NFT. Pure: the same reads give the same steps. */
 export function quoteLoop(input: GrowInputs): LoopQuote {
   const { position, pool, prices } = input
   const slippageBps = input.slippageBps ?? LOOP_DEFAULT_SLIPPAGE_BPS
@@ -387,14 +342,11 @@ export function quoteLoop(input: GrowInputs): LoopQuote {
   const targetDebtRatio = 1 - 1 / input.targetLeverage
   const sqrtLower = sqrtAtTick(position.tickLower)
   const sqrtUpper = sqrtAtTick(position.tickUpper)
-  // The pool as the plan moves it: each step's swap shifts the price and its top-up adds in-range liquidity.
   let poolSqrtPrice = sqrtPrice
   let poolLiquidity = Number(pool.activeLiquidity ?? 0n)
   const routeKeep = routed ? 1 - routed.routeCostBps / 10_000 : 1
   const topUp = (borrow: number) => {
     if (routed) {
-      // Routed: all of the loan becomes both tokens in the NFT's ratio, less the routes' cost; the Loop pool's price is
-      // not moved by the quote.
       const per = amountsPerLiquidity(poolSqrtPrice, position.tickLower, position.tickUpper)
       const usdPerLiquidity =
         (per.amount0 * routed.token0.usd) / 10 ** routed.token0.decimals + (per.amount1 * routed.token1.usd) / 10 ** routed.token1.decimals
@@ -413,8 +365,7 @@ export function quoteLoop(input: GrowInputs): LoopQuote {
     return { ...split, added: added > 0 && Number.isFinite(added) ? added : 0 }
   }
 
-  // Credit retained per USD borrowed, from a one-token probe through the same swap and top-up math; each step then
-  // updates it with its own result.
+  // Credit retained per USD borrowed, from a one-token probe through the same swap and top-up math; each step then updates it with its own result.
   const probeUnits = 10 ** pool.debtDecimals
   let retained = (topUp(probeUnits).added * creditPerLiquidity) / (probeUnits * debtUnitUsd)
   if (!(retained > 0) || !Number.isFinite(retained)) {
@@ -436,8 +387,7 @@ export function quoteLoop(input: GrowInputs): LoopQuote {
       remainingUsd = 0
       break
     }
-    // Each draw stays within both the market's borrowing limit and its minimum health factor, at the collateral the
-    // step starts with (the top-up lands after the borrow).
+    // Each draw stays within both the market's borrowing limit and its minimum health factor, at the collateral the step starts with (the top-up lands after the borrow).
     const byHealth = (value * position.collateralFactor) / input.minHealthFactor
     const byLimit = value * (position.borrowCollateralFactor ?? position.collateralFactor)
     const capacityUsd = (Math.min(byHealth, byLimit) - debt) * LOOP_STEP_CAPACITY_USE
@@ -535,13 +485,11 @@ export function quoteLoop(input: GrowInputs): LoopQuote {
   }
 }
 
-/** What the chain reported for the loose plan: `LoopExecuted`'s totals. */
 export type SimulatedLoopTotals = {
   liquidityAdded: bigint
   finalDebt: bigint
   healthFactor: bigint
   swappedOut?: bigint
-  /** Routed: token0 and token1 the legs returned. */
   routedOut?: readonly [bigint, bigint]
 }
 
@@ -562,10 +510,7 @@ export function healthFactorWad(value: number) {
   return BigInt(Math.floor(value * 1e6)) * (WAD / 1_000_000n)
 }
 
-/**
- * A routed step's legs signed: each leg's estimate scaled down to what the chain's legs returned in all (when below the
- * estimate), less `bps`; a leg that swaps keeps a minimum of at least one unit.
- */
+/** A routed step's legs signed: each leg's estimate scaled down to what the chain's legs returned in all (when below the estimate), less `bps`; a leg that swaps keeps a minimum of at least one unit. */
 function tightenLegs(
   legs: [LoopRouteLeg, LoopRouteLeg],
   estTotals: readonly [bigint, bigint],
@@ -581,11 +526,7 @@ function tightenLegs(
   return [one(legs[0]), one(legs[1])]
 }
 
-/**
- * The signed plan: each step's minimums at the quote's estimate scaled down to what the chain simulated, less
- * slippage; the total liquidity and health factor at the simulated values less slippage (never under the market
- * floor); the final debt at the simulated value plus an interest buffer.
- */
+/** The signed plan: each step's minimums at the quote's estimate scaled down to what the chain simulated, less slippage; the total liquidity and health factor at the simulated values less slippage (never under the market floor); the final debt at the simulated value plus an interest buffer. */
 export function tightenLoopQuote(
   quote: Pick<LoopQuote, "steps" | "totals">,
   simulated: SimulatedLoopTotals,
@@ -598,9 +539,7 @@ export function tightenLoopQuote(
     (sum, step) => [sum[0] + (step.legs?.[0].estAmountOut ?? 0n), sum[1] + (step.legs?.[1].estAmountOut ?? 0n)],
     [0n, 0n],
   )
-  // A step's minimums scale its estimate by the whole loop's simulated ratio. Each step's swaps move the pools the
-  // next step trades in, so later steps return less than that average: per-step minimums allow slippage once per
-  // step (as the legs' price limits do), and the totals below hold the loop to a single slippage.
+  // A step's minimums scale its estimate by the whole loop's simulated ratio.
   const stepBps = Math.min(9_000, slippageBps * Math.max(1, quote.steps.length))
   const steps = quote.steps.map((step) => {
     const minSwapOut =
@@ -639,32 +578,22 @@ type UnwindInputs = {
   position: LoopPositionInput
   pool: LoopPoolInput
   prices: LoopPricesInput
-  /** Deleverage only. */
   targetLeverage?: number
   minHealthFactor: number
   slippageBps?: number
   /** The flash pool's premium (bps), `FLASHLOAN_PREMIUM_TOTAL`. */
   flashPremiumBps?: number
-  /**
-   * Close only: USD credit of the account's other NFTs in the market. Zero when this NFT is the only one: Close then
-   * repays all of the debt (`type(uint256).max`); otherwise it repays only what releasing this NFT needs.
-   */
+  /** Close only: USD credit of the account's other NFTs in the market. Zero when this NFT is the only one: Close then repays all of the debt (`type(uint256).max`); otherwise it repays only what releasing this NFT needs. */
   otherCollateralUsd?: number
   /** Close only: the account's whole debt (USD), which the remaining NFTs must carry. */
   accountDebtUsd?: number
-  /** A routed debt (GHO): both tokens removed are swapped into it instead of the other token through the pool. */
   routed?: RoutedPricing
 }
 
 /** `repayAmount` that repays all of the reserve's debt. */
 export const REPAY_ALL = 2n ** 256n - 1n
 
-/**
- * Plans an unwind. The flash loan repays `repayAmount` first; removing liquidity and swapping its other-token leg
- * must then cover the loan and its premium, and what is left repays more debt, so in all the debt falls by the
- * proceeds less the premium. Deleverage removes the share of liquidity that lands on the target leverage; Close
- * removes what covers the whole debt and its premium and releases the NFT with the rest.
- */
+/** The flash loan repays `repayAmount` first; removing liquidity and swapping its other-token leg must then cover the loan and its premium, and what is left repays more debt, so in all the debt falls by the proceeds less the premium. */
 export function quoteUnwind(input: UnwindInputs): UnwindQuote {
   const { position, pool, prices } = input
   const slippageBps = input.slippageBps ?? LOOP_DEFAULT_SLIPPAGE_BPS
@@ -719,7 +648,6 @@ export function quoteUnwind(input: UnwindInputs): UnwindQuote {
   const price = rawPrice(sqrtPrice)
   // Debt-token units one unit of liquidity yields once its other-token leg is swapped (after the LP fee).
   const otherAsDebt = (pool.debtIsToken0 ? otherPer / price : otherPer * price) * (1 - pool.feePips / PIPS)
-  // Routed: both tokens become the debt through their routes, less the routes' cost.
   const routeKeep = routed ? 1 - routed.routeCostBps / 10_000 : 1
   const unitUsd = (token: { usd: number; decimals: number }) => token.usd / 10 ** token.decimals
   const asDebt = (amount: number, token: 0 | 1) =>
@@ -772,7 +700,6 @@ export function quoteUnwind(input: UnwindInputs): UnwindQuote {
       return base
     }
     const ratio = 1 - 1 / target
-    // Debt repaid per USD of credit removed, after the swap fee and the flash premium.
     const h = ((proceedsPerLiquidity * debtUnitUsd) / creditPerLiquidity) * (1 - premium)
     const fraction =
       (ratio * position.collateralValueUsd - position.debtValueUsd) / (position.collateralValueUsd * (ratio - h))
@@ -819,7 +746,6 @@ export function quoteUnwind(input: UnwindInputs): UnwindQuote {
       : REPAY_ALL
     : BigInt(Math.floor(Math.min(debtUnits, coverable)))
   const premiumUnits = (closing ? closeRepay : Number(repayAmount)) * premium
-  // Close repays exactly its amount; a deleverage repays the leftover proceeds too.
   const repaidUnits = closing ? closeRepay : Math.min(debtUnits, proceeds - premiumUnits)
   const estFinalDebt = closing
     ? BigInt(Math.max(0, Math.ceil(debtUnits - closeRepay)))
@@ -874,22 +800,16 @@ export function looseUnwindParams(
   }
 }
 
-/** What the chain reported for the loose unwind: `UnwindExecuted`'s totals. */
 export type SimulatedUnwindTotals = {
   swappedIn: bigint
   swappedOut: bigint
   finalDebt: bigint
   healthFactor: bigint
-  /** Routed: token0 and token1 the legs swapped, and the debt each returned. */
   routedIn?: readonly [bigint, bigint]
   routedOut?: readonly [bigint, bigint]
 }
 
-/**
- * The signed unwind: amounts out of the NFT and the swap output at the simulated values less slippage, the final debt
- * at the simulated value plus an interest buffer (zero when Close repays all), the health factor less slippage (never under the
- * market floor).
- */
+/** The signed unwind: amounts out of the NFT and the swap output at the simulated values less slippage, the final debt at the simulated value plus an interest buffer (zero when Close repays all), the health factor less slippage (never under the market floor). */
 export function tightenUnwindParams(
   quote: UnwindQuote,
   loose: LoopUnwindParams,
@@ -898,14 +818,12 @@ export function tightenUnwindParams(
 ): LoopUnwindParams {
   const slippageBps = options.slippageBps ?? LOOP_DEFAULT_SLIPPAGE_BPS
   const buffer = BigInt(options.interestBufferBps ?? LOOP_INTEREST_BUFFER_BPS)
-  // All of the other token removed is swapped, so the simulation's swap input is its amount out of the NFT.
   const otherMin = applyBps(simulated.swappedIn, slippageBps)
   const debtLeg = options.debtIsToken0 ? quote.estAmount0 : quote.estAmount1
   const debtMin = applyBps(debtLeg, slippageBps)
   const floor = healthFactorWad(Math.max(1, options.minHealthFactor))
   const hf = applyBps(simulated.healthFactor, slippageBps)
   const closing = quote.kind === "close"
-  // Routed: each token removed is all swapped, so its leg's input is its amount out of the NFT.
   const routedIn = loose.legs ? (simulated.routedIn ?? [quote.estAmount0, quote.estAmount1]) : null
   return {
     ...loose,
@@ -928,9 +846,6 @@ export function tightenUnwindParams(
   }
 }
 
-export { fromUnits as loopUnitsToAmount, toUnits as loopAmountToUnits }
-
-/** Inputs of a routed-debt top-up: the borrow, the NFT's range at the pool price, and the tokens' USD prices. */
 export type RoutedTopUpInput = {
   borrowAmount: bigint
   sqrtPriceX96: bigint
@@ -944,10 +859,7 @@ export type RoutedTopUpInput = {
   slippageBps: number
 }
 
-/**
- * Splits a routed borrow (GHO) into the two legs the NFT's token ratio needs at the pool price, each with its expected
- * output after the route cost and the minimum the slippage allows, and the route cost in USD. Pure.
- */
+/** Splits a routed borrow (GHO) into the two legs the NFT's token ratio needs at the pool price, each with its expected output after the route cost and the minimum the slippage allows, and the route cost in USD. */
 export function planRoutedTopUp(input: RoutedTopUpInput) {
   const sqrtPrice = sqrtPriceOf(input.sqrtPriceX96)
   const per = amountsPerLiquidity(sqrtPrice, input.tickLower, input.tickUpper)

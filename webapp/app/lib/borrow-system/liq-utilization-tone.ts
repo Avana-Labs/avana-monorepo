@@ -1,8 +1,4 @@
-/**
- * Maps liquidation utilization (borrowed ÷ liq. max, as a 0–100 percentage) to tone
- * classes for the borrowing-power bar and "% of liq. max" label. Healthy positions
- * stay green; tone escalates as utilization approaches liquidation.
- */
+/** Maps liquidation utilization (borrowed ÷ liq. max, as a 0–100 percentage) to tone classes for the borrowing-power bar and "% of liq. max" label. */
 export function liqUtilizationPercentTextClass(pct: number): string {
   if (!Number.isFinite(pct) || pct < 50) return "text-success"
   if (pct < 75) return "text-amber-600 dark:text-amber-400"

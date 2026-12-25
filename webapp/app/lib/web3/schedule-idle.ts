@@ -1,11 +1,4 @@
-/**
- * Run a callback during browser idle time, falling back to the same deadline on
- * engines without `requestIdleCallback` (Safari). Returns a cancel function.
- *
- * Used to defer the ~1MB wallet SDK mount for returning signed-in users off the
- * hydration / first-interaction critical path (see wallet-gate), so it never competes
- * with first paint or the first INP.
- */
+/** Run a callback during browser idle time, falling back to the same deadline on engines without `requestIdleCallback` (Safari). */
 export function scheduleIdle(callback: () => void, timeoutMs = 2000): () => void {
   if (typeof window === "undefined") return () => {}
 

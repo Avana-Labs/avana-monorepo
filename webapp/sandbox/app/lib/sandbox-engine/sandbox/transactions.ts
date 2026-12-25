@@ -18,7 +18,6 @@ import { codedError } from "../codedError"
 import { ConvexError, v, type Infer } from "../values"
 import type { MutationCtx, QueryCtx } from "../_generated/server"
 import { mutation, query } from "../_generated/server"
-import { appendLiquidityDelta } from "../liquidity"
 import {
   liquidBalanceView,
   liquidCostAfterMove,
@@ -59,7 +58,6 @@ type ProductBalanceTable =
  * Apply a successful swap to the canonical liquid and aggregate wallet ledgers, keeping each token's cost basis
  * (`liquidCostAfterMove`). The tokens received cost what the swap paid for them (its USD over the amount received,
  * fees included), averaged into a held row's cost per unit; the tokens sold leave their row's cost per unit as it was.
- * A held row used to keep its first cost per unit through every later buy.
  */
 async function applySwapBalanceDelta(
   ctx: MutationCtx,
@@ -822,10 +820,10 @@ async function assertBorrowCollateralConserved(
     const exceeds =
       next.tokens !== undefined && ownedTokens !== undefined
         ? // A pledge is typed in USD and turned into tokens at the live LP price, which moves a little between the
-          // balance read and the confirm: Max on a whole USDC/USDT balance came out a hair over and was refused (#48).
+          // balance read and the confirm: Max on a whole USDC/USDT balance came out a hair over and was refused.
           next.tokens > ownedTokens * 1.005 + 1e-12
         : // The stored USD is frozen at claim while the pledge is valued live, so Max at a slightly higher LP price
-          // failed (S14). Allow 1% of drift; LP tokens stay the exact check whenever rows carry them.
+          // failed. Allow 1% of drift; LP tokens stay the exact check whenever rows carry them.
           next.usd > ownedUsd * 1.01 + 0.02
     if (exceeds) {
       throw codedError("INSUFFICIENT_COLLATERAL_BALANCE: pledged collateral exceeds this wallet's pool balance.")
@@ -961,7 +959,7 @@ async function multiplyCollateralPriceUsd(
  * Resolve and validate the wallet-owned equity source for a Multiply increase: the collateral the wallet puts in. That
  * is the transaction's amount (the collateral sent, `recordedAmountUsd`), never less than the equity the position
  * gains: the loop's swaps lose a little of what it borrows, so a $1,000 loop at 3x lands $996.01 of equity, and
- * debiting only that gave $3.99 of collateral back to the wallet (F4, F14).
+ * debiting only that gave $3.99 of collateral back to the wallet.
  */
 async function multiplyLiquidDebit(
   ctx: MutationCtx,
@@ -977,7 +975,7 @@ async function multiplyLiquidDebit(
   const equityGainUsd = nextEquityUsd - previousEquityUsd
   if (equityGainUsd <= 0.02) return null
   // The wallet sends the collateral (`amountUsd`); the equity lands lower by what the swaps cost, which is bounded by
-  // the debt they move: an amount past that is not this loop's deposit, and only the equity gained is taken (F14).
+  // the debt they move: an amount past that is not this loop's deposit, and only the equity gained is taken.
   const debtAddedUsd = Math.max(0, (args.position.debtValueUsd ?? 0) - (existing?.debtValueUsd ?? 0))
   const sentUsd =
     args.kind === "multiply" &&
@@ -1247,25 +1245,6 @@ export async function appendPortfolioSnapshot(ctx: MutationCtx, wallet: string, 
       await ctx.db.delete(expired._id)
     }
   }
-}
-
-/**
- * Append a delta event to the shared liquidity ledger and bump the aggregate cache.
- * Auth-gated callers (liquidation) use this instead of the internal `recordDelta` API.
- */
-export async function applyLedgerDelta(
-  ctx: MutationCtx,
-  marketSlug: string,
-  borrowedDeltaUsd: number,
-  suppliedDeltaUsd: number,
-  now: number,
-) {
-  await appendLiquidityDelta(ctx, {
-    marketSlug,
-    borrowedDeltaUsd,
-    suppliedDeltaUsd,
-    updatedAt: now,
-  })
 }
 
 /**
@@ -1590,7 +1569,7 @@ export const recordTransaction = mutation({
     multiplierBefore: v.optional(v.number()),
     multiplierAfter: v.optional(v.number()),
     /**
-     * The Avana fee the review showed for this action (USD), so the fee shown is the fee charged (N5, F2): out of what
+     * The Avana fee the review showed for this action (USD), so the fee shown is the fee charged: out of what
      * a borrow or an Earn withdrawal pays out, on top of a repayment or an Earn deposit, from the wallet's USDC (else
      * another stablecoin) for a pledge or a Remove, and in the collateral token for a Loop, as the routers charge it on
      * chain. Never more than `MAX_ACTION_FEE_BPS` of the amount (of the debt moved, for a Loop).
@@ -1868,7 +1847,7 @@ export const recordTransaction = mutation({
 
       // Unify products on the shared aggregate ledger (auth-gated, attributed write).
       if (status === "success") {
-        // N3: the market's totals move with the visitor's own action. The delta is worked out here, never taken from
+        // The market's totals move with the visitor's own action. The delta is worked out here, never taken from
         // the client; the row is written directly (no cache rebuild is scheduled: readers fold the rows themselves).
         const ledgerDelta = canonicalLedgerDelta({ ...args, marketSlug }, existingPosition)
         if (ledgerDelta && (ledgerDelta.borrowedDeltaUsd !== 0 || ledgerDelta.suppliedDeltaUsd !== 0)) {
@@ -1884,7 +1863,7 @@ export const recordTransaction = mutation({
         // Keep liquid wallet balances durable for cash-moving actions (lend deposit/withdraw,
         // borrow/repay). The token delta is derived from USD at a real unit price: a missing or
         // zero liquid row used to fall back to $1/token, so withdrawing a $37,500 rETH lend leg
-        // credited 37,500 rETH (~$120M). Same resolution as the product-balance writers (#296):
+        // credited 37,500 rETH (~$120M). Same resolution as the product-balance writers:
         // the row's own price when plausible, else the oracle, else the lend ledger's price for
         // assets the oracle does not cover; $1 only when no source exists at all.
         if (
@@ -1913,7 +1892,7 @@ export const recordTransaction = mutation({
               ? clientTokens
               : args.amountUsd / priceUsd
           // The Avana fee, in the action's own token: a borrow or an Earn withdrawal lands net of it, a repayment or an
-          // Earn deposit pays it on top ("You send 1,001 USDC" for 1,000 deposited, F2). As a share of the tokens moved,
+          // Earn deposit pays it on top ("You send 1,001 USDC" for 1,000 deposited). As a share of the tokens moved,
           // so "borrow 100 USDC" at 10 bps lands 99.9 whatever USDC's quote is.
           const feeTokens =
             args.amountUsd > 0 ? (tokenAmount * boundedFeeUsd(args.feeUsd, args.amountUsd)) / args.amountUsd : 0
@@ -1976,7 +1955,7 @@ export const recordTransaction = mutation({
         }
         await applyProductBucketDelta(ctx, wallet, args, marketSlug, now, existingPosition, lendTokenMove)
         // A Loop's fee (on the debt it borrows or repays) leaves the wallet in the collateral token, the one the loop
-        // sends or a close hands back (credited just above), as the review names it; else in a stablecoin (F2).
+        // sends or a close hands back (credited just above), as the review names it; else in a stablecoin.
         if (args.product === "multiply" && marketSlug) {
           await chargeMultiplyFee(ctx, wallet, args, marketSlug, existingPosition, now)
         }
@@ -2606,13 +2585,13 @@ export const recordSwap = mutation({
   },
 })
 
-/** "Get LP" (C44) mints this much LP, or less when the wallet holds less to fund it. */
+/** "Get LP" mints this much LP, or less when the wallet holds less to fund it. */
 export const LP_MINT_TARGET_USD = 10_000
 /** Funds the rest of a "Get LP" when the wallet holds too little of the pool's own tokens (a zap's stable leg). */
 const LP_MINT_FALLBACK_ASSETS = ["usdc", "usdt"] as const
 
 /**
- * Sandbox "Get LP" (C44): turns the wallet's tokens into this pool's LP, held unpledged, so the
+ * Sandbox "Get LP": turns the wallet's tokens into this pool's LP, held unpledged, so the
  * Pledge card that had no LP to pledge now has some. Half of the target comes from each of the pool's two tokens the
  * wallet holds (when the Sandbox's swap catalog lists them), the rest from USDC then USDT, as a zap would. Every leg is
  * priced at the server oracle and debited at that price; the LP is credited at the same USD, at the pool's LP price,
@@ -2850,7 +2829,7 @@ export const getActivity = query({
       .withIndex("by_wallet_at", (q) => q.eq("wallet", wallet))
       .order("desc")
       .take(limit)
-    // SW3: the feed lists what the notifications list. The starter portfolio (`onboarding-…`) is the
+    // The feed lists what the notifications list. The starter portfolio (`onboarding-…`) is the
     // wallet's history there (its loops, pledges and supplies), so it is here too; only the demo fixtures written as
     // the session opens (`seed-…`) are not the visitor's. A cooldown is listed from its tranche, as the notifications
     // do, which covers the seeded one and the visitor's own alike, so its transaction row is not listed twice.
@@ -3155,138 +3134,6 @@ export const getSessionState = query({
       readSessionTransactions(ctx, wallet),
     ])
     return { ...balances, transactions }
-  },
-})
-
-/** Full wallet-scoped portfolio read model plus the catalog identity rows it references. */
-export const getPortfolioPageState = query({
-  args: { wallet: v.string() },
-  handler: async (ctx, args) => {
-    const wallet = await requireSandboxWallet(ctx, args.wallet)
-    const positions = await ctx.db
-      .query("positions")
-      .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
-      .collect()
-
-    // Hydrate collateral/debt in parallel, not in a per-position await loop.
-    const hydratedPositions = await Promise.all(
-      positions.map(async (position) => {
-        const [collateral, debt] = await Promise.all([
-          ctx.db
-            .query("positionCollateral")
-            .withIndex("by_position", (q) => q.eq("positionId", position._id))
-            .collect(),
-          ctx.db
-            .query("positionDebt")
-            .withIndex("by_position", (q) => q.eq("positionId", position._id))
-            .collect(),
-        ])
-        return { ...position, collateral, debt }
-      }),
-    )
-
-    // Fetch ONLY the catalog rows this wallet's positions reference, not the whole
-    // 173-market catalog per subscriber. Borrow collateral joins `pools`; lend/multiply
-    // join `markets`.
-    const poolSlugs = new Set<string>()
-    const marketRefs = new Map<string, { scope: "lend" | "multiply"; slug: string }>()
-    for (const position of hydratedPositions) {
-      if (position.product === "borrow") {
-        for (const c of position.collateral) poolSlugs.add(c.marketSlug)
-      } else if (position.product === "lend" || position.product === "multiply") {
-        marketRefs.set(`${position.product}:${position.marketSlug}`, {
-          scope: position.product,
-          slug: position.marketSlug,
-        })
-      }
-    }
-
-    const [transactions, snapshotRows, current, risk, rewards, balances, starterAllocation, poolRows, marketRows] =
-      await Promise.all([
-        ctx.db
-          .query("transactions")
-          .withIndex("by_wallet_at", (q) => q.eq("wallet", wallet))
-          .order("desc")
-          .take(500),
-        ctx.db
-          .query("portfolioSnapshots")
-          .withIndex("by_wallet_at", (q) => q.eq("wallet", wallet))
-          .order("desc")
-          .take(MAX_PORTFOLIO_HISTORY_ROWS),
-        latestPortfolioCurrent(ctx, wallet),
-        ctx.db
-          .query("riskSnapshots")
-          .withIndex("by_wallet_at", (q) => q.eq("wallet", wallet))
-          .order("desc")
-          .first(),
-        ctx.db
-          .query("sandboxRewards")
-          .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
-          .unique(),
-        ctx.db
-          .query("walletLiquidBalances")
-          .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
-          .collect(),
-        ctx.db
-          .query("starterAllocations")
-          .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
-          .unique(),
-        Promise.all(
-          [...poolSlugs].map((slug) =>
-            ctx.db
-              .query("pools")
-              .withIndex("by_slug", (q) => q.eq("slug", slug))
-              .unique(),
-          ),
-        ),
-        Promise.all(
-          [...marketRefs.values()].map((ref) =>
-            ctx.db
-              .query("markets")
-              .withIndex("by_scope_slug", (q) => q.eq("scope", ref.scope).eq("slug", ref.slug))
-              .unique(),
-          ),
-        ),
-      ])
-    const pools = poolRows.filter((row): row is NonNullable<typeof row> => row !== null)
-    const markets = marketRows.filter((row): row is NonNullable<typeof row> => row !== null)
-    const snapshots = snapshotRows.reverse()
-    // portfolioCurrent and portfolioSnapshots carry identical value fields; only the branded
-    // _id differs, so appending the live "current" point casts past that nominal mismatch.
-    if (current && snapshots.at(-1)?.at !== current.at) snapshots.push(current as unknown as (typeof snapshots)[number])
-    return {
-      positions: hydratedPositions,
-      transactions,
-      snapshots,
-      risk,
-      pools,
-      markets,
-      rewards,
-      balances: balances.map(liquidBalanceView),
-      starterAllocation,
-    }
-  },
-})
-
-/** Wallet-scoped portfolio: the snapshot time series + position summary. */
-/**
- * Historical health-factor series. `riskSnapshots` are written on every account-touching
- * action, so resolution follows action density, not a fixed cadence. Values ship as
- * decimal-WAD strings; the dashboard converts WAD → hf once and skips null rows so a
- * debt-free window does not render as 0.
- */
-export const getRiskSeries = query({
-  args: { wallet: v.string() },
-  handler: async (ctx, args) => {
-    const wallet = await requireSandboxWallet(ctx, args.wallet)
-    const rows = await ctx.db
-      .query("riskSnapshots")
-      .withIndex("by_wallet_at", (q) => q.eq("wallet", wallet))
-      .order("desc")
-      .take(MAX_PORTFOLIO_HISTORY_ROWS)
-    return rows
-      .reverse()
-      .map((row) => ({ at: row.at, healthFactorWad: row.healthFactorWad, trigger: row.trigger ?? null }))
   },
 })
 

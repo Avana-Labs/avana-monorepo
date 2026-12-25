@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The list, header, quick-stat, chart and activity queries of the Lend and Borrow screens, under the names and
-// shapes the web app calls. A chain has several Hubs: list rows name their Hub, totals add every Hub. Scopes: "lend" =
-// a Hub asset (Lend page), "asset" = one CDP Spoke's debt reserve
-// (Borrow asset page), "pool" = one collateral market (Borrow pool page).
 
 import { loadDetailWorld } from "./detailWorld.ts";
 import { v } from "convex/values";
@@ -26,11 +22,7 @@ const scopeArg = v.union(v.literal("asset"), v.literal("pool"), v.literal("lend"
 const rangeArg = v.union(v.literal("1D"), v.literal("1W"), v.literal("1M"), v.literal("3M"), v.literal("1Y"), v.literal("ALL"));
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
-/**
- * A list row with its rates at 4 decimals of a percent and its USD totals of $10,000 or more at whole dollars, below
- * what the list pages show. Interest accrual moves these a hair every sample; rounded, the result stays equal between
- * real changes, so Convex does not re-send the whole list to every subscriber each minute. Prices are left exact.
- */
+/** A list row with its rates at 4 decimals of a percent and its USD totals of $10,000 or more at whole dollars, below what the list pages show. */
 export function listRow<T extends object>(row: T): T {
   const out = { ...row } as Record<string, unknown>;
   for (const [k, x] of Object.entries(out)) {
@@ -42,7 +34,6 @@ export function listRow<T extends object>(row: T): T {
   return out as T;
 }
 
-/** Each list row's icons by slug, apart from the list rows: this result only changes with a new listing. */
 export function listVisuals(w: World): { slug: string; scope: PageScope; visuals: Visual[] }[] {
   const out: { slug: string; scope: PageScope; visuals: Visual[] }[] = [];
   for (const a of w.hubAssets) {
@@ -62,21 +53,17 @@ export function listVisuals(w: World): { slug: string; scope: PageScope; visuals
 
 export const listMarketVisuals = query({ args: {}, handler: async (ctx) => listVisuals(await loadValues(ctx)) });
 
-export const readMarketSnapshots = async (ctx: QueryCtx) => (await snapshotRows(ctx, await loadWorld(ctx), nowSeconds())).map(listRow);
+export const readMarketSnapshots = async (ctx: QueryCtx) => (await snapshotRows(ctx, await loadWorld(ctx, { visuals: false }), nowSeconds())).map(listRow);
 
 export const listMarketSnapshots = query({ args: {}, handler: (ctx) => readMarketSnapshots(ctx) });
 
 export const listBorrowMarketSnapshots = query({
   args: {},
-  handler: async (ctx) => (await snapshotRows(ctx, await loadWorld(ctx), nowSeconds())).filter((r) => r.scope === "pool" || r.scope === "asset").map(listRow),
+  handler: async (ctx) => (await snapshotRows(ctx, await loadWorld(ctx, { visuals: false }), nowSeconds())).filter((r) => r.scope === "pool" || r.scope === "asset").map(listRow),
 });
 
-export const listLendMarketSnapshots = query({ args: {}, handler: async (ctx) => (await snapshotRows(ctx, await loadWorld(ctx), nowSeconds(), "lend")).map(listRow) });
+export const listLendMarketSnapshots = query({ args: {}, handler: async (ctx) => (await snapshotRows(ctx, await loadWorld(ctx, { visuals: false }), nowSeconds(), "lend")).map(listRow) });
 
-/**
- * The Lend screen's totals: supplied, borrowed, available and utilization over every Hub asset of every Hub, split by
- * Hub and by token (each token's total over its Hubs, one row per Hub). A Hub listed later is included at once.
- */
 export const getLendTotals = query({
   args: { chainId: v.optional(v.number()) },
   handler: async (ctx, { chainId }) => {
@@ -95,15 +82,6 @@ export const getMarketSnapshot = query({
   handler: async (ctx, { scope, slug }) => readMarketSnapshot(ctx, await loadDetailWorld(ctx, scope, slug), scope, slug),
 });
 
-/**
- * Day buckets of a scope, with gaps filled, keyed by bucket start. On a sampled scope with made-up history, the day it
- * joins its real buckets reads its first hour instead (`seededJoinDay`): that hour is seeded too when the scope became
- * active later that day, so the line runs on from the seeded days instead of dropping to the amount from before.
- * Without seeded history, or when the scope was active from the day's start, the first hour is the day's first sample.
- * A scope whose hours start later that day (a band market relisted on 21 Dec, its first hour at 07:00 on 22 Dec while
- * its day bucket kept the empty sample from before its pledges) reads the first hour it has that day. The join is the
- * first real day after the seeded ones even when days lie between (those bands were seeded only up to 2 Dec).
- */
 async function days(ctx: QueryCtx, kind: "hubAsset" | "hubAssetSpoke" | "market" | "pool", key: string): Promise<Map<number, Values>> {
   const stored = await scopePoints(ctx, kind, key, "day");
   const byDay = combineSources(kind, stored);
@@ -122,18 +100,12 @@ async function days(ctx: QueryCtx, kind: "hubAsset" | "hubAssetSpoke" | "market"
 
 const list = (m: Map<number, Values>) => [...m.entries()].map(([t, values]) => ({ t, values }));
 
-/** The last 24 hourly buckets of a scope, gaps filled. */
 async function hourBuckets(ctx: QueryCtx, kind: "hubAsset" | "hubAssetSpoke" | "market" | "pool", key: string, now: number): Promise<{ t: number; values: Values }[]> {
   const from = Math.floor(now / 3600) * 3600 - 23 * 3600;
   const stored = await scopePoints(ctx, kind, key, "hour", from - 48 * 3600);
   return filledBuckets(kind, combineSources(kind, stored), from, now, "hour");
 }
 
-/**
- * A Spoke slice bucket joined with the Hub asset's bucket at the same time: the Hub's price and liquidity (each
- * Spoke's draw cap is bounded by the liquidity every Spoke shares), the current ones before the Hub's series starts.
- * A bucket stored before the slice series carried `drawCap` takes the slice's current cap.
- */
 export function spokeLineJoin(a: HubAssetRow, slice: { readonly drawCap: string }, hub: ReadonlyMap<number, Values>): (t: number, values: Values) => Values {
   return (t, values) => {
     const h = hub.get(t);
@@ -150,10 +122,6 @@ export function spokeLineMetric(metric: "drawCap" | "utilization", decimals: num
   };
 }
 
-/**
- * One Spoke's draw cap or utilization of a Hub asset over a range, from its slice series joined with the Hub's, with
- * the live tip; the ALL range also carries the last 24 hours hour by hour.
- */
 export async function spokeLineSeries(
   ctx: QueryCtx,
   a: HubAssetRow,
@@ -201,7 +169,6 @@ async function intradaySeries(
   return { id, label, points };
 }
 
-/** The previous day's snapshot row of a page, from the hourly bucket 24 hours ago, for the quick-stat deltas. */
 async function snapshot24hAgo(ctx: QueryCtx, w: World, scope: PageScope, slug: string): Promise<MarketSnapshotRow | null> {
   const row = bySlug(w, scope, slug);
   if (!row) return null;
@@ -282,10 +249,7 @@ export const getLendHeroSeries = query({
   },
 });
 
-/**
- * The Lend featured cards' sparklines: each Hub asset's supply APY (percent) for every hour of the last 24, oldest
- * first, ending at its chain's series clock. A slug with no Hub asset is left out; one with no series yet has no points.
- */
+/** The Lend featured cards' sparklines: each Hub asset's supply APY (percent) for every hour of the last 24, oldest first, ending at its chain's series clock. */
 export const getLendSparklines = query({
   args: { slugs: v.array(v.string()) },
   handler: async (ctx, { slugs }) => {
@@ -305,10 +269,6 @@ export const getLendSparklines = query({
   },
 });
 
-/**
- * Borrow asset page: "supply" is this Spoke's draw cap, "utilization" its owed share of it, "borrow" what its users
- * owe; price and base rate are the Hub's.
- */
 export const getAssetHeroSeries = query({
   args: { slug: v.string(), metric: v.union(v.literal("price"), v.literal("supply"), v.literal("borrow"), v.literal("utilization"), v.literal("apy")), range: rangeArg },
   handler: async (ctx, { slug, metric, range }) => {
@@ -321,8 +281,6 @@ export const getAssetHeroSeries = query({
     const hub = await days(ctx, "hubAsset", hubAssetKey(a));
     const id = `${slug}:hero:${metric}:${range}`;
     const now = await seriesNow(ctx, a.chainId);
-    // The ALL range also carries the last 24 hours hour by hour (as the Lend and pool series do), so a reserve with
-    // under two days of history still draws a line instead of a single point.
     if (metric === "borrow") {
       const sliceKey = `${hubAssetKey(a)}:${r.spoke}`;
       const slice = await days(ctx, "hubAssetSpoke", sliceKey);
@@ -333,9 +291,7 @@ export const getAssetHeroSeries = query({
       const intraday = await intradaySeries(ctx, "hubAssetSpoke", sliceKey, id, metric, now, borrowed, live.borrowedUsd);
       return { ...daily, intradayPoints: intraday.points };
     }
-    // "supply" is this Spoke's draw cap and "utilization" its owed share of it (the Spoke's own line,
-    // never the Hub's deposits), from its slice series joined with the Hub's liquidity and price; the tip is the
-    // header's figure. Price and rate stay the Hub's.
+    // "supply" is this Spoke's draw cap and "utilization" its owed share of it (the Spoke's own line, never the Hub's deposits), from its slice series joined with the Hub's liquidity and price; the tip is the header's figure.
     if (metric === "supply" || metric === "utilization") {
       return spokeLineSeries(ctx, a, s, metric === "supply" ? "drawCap" : "utilization", id, metric, range, metric === "supply" ? live.suppliedUsd : live.utilizationPct);
     }
@@ -348,7 +304,6 @@ export const getAssetHeroSeries = query({
   },
 });
 
-/** Pool page: collateral value, debt backed, LTV, and the pool's volume and fees. */
 export const getPoolHeroSeries = query({
   args: {
     slug: v.string(),
@@ -412,7 +367,6 @@ async function supplyBorrow(ctx: QueryCtx, w: World, scope: "lend" | "asset", sl
   const sliceJoined = list(slice).map(({ t, values }) => ({ t, values: { ...values, priceUsd8: hub.get(t)?.priceUsd8 ?? a.priceUsd8 } }));
   const line = spokeLineJoin(a, s, hub);
   const lineDays = list(slice).map(({ t, values }) => ({ t, values: line(t, values) }));
-  // The Spoke's own line: "Supplied" is its draw cap and "Utilization" its owed share of it, as the header shows.
   return {
     supplied: make(daySeries("", "", lineDays, spokeLineMetric("drawCap", a.decimals), "1Y", now, live.suppliedUsd), "Supplied"),
     borrowed: make(daySeries("", "", sliceJoined, hubMetric("borrow", a.decimals), "1Y", now, live.borrowedUsd), "Borrowed"),
@@ -424,7 +378,6 @@ export const getSupplyBorrow = query({ args: { slug: v.string() }, handler: asyn
 export const getLendSupplyBorrow = query({ args: { slug: v.string() }, handler: async (ctx, { slug }) => supplyBorrow(ctx, await loadDetailWorld(ctx, "lend", slug), "lend", slug) });
 export { supplyBorrow as readSupplyBorrow };
 
-/** Price and symbol of the token a feed row is in: the debt asset at its Lend Spoke price, or the vault token. */
 export function pricing(w: World, log: IngestedLog, token: "asset" | "collateral"): Pricing | null {
   if (token === "collateral") {
     const m = w.markets.find((x) => chainMarketKey(x) === log.marketKey);
@@ -445,14 +398,11 @@ export function pricing(w: World, log: IngestedLog, token: "asset" | "collateral
 /** At most this many rows a call (the pages ask for 12 or 25): a call reads 4 logs per row it can show, never 400. */
 const MAX_FEED_ROWS = 50;
 
-/** One page of a detail page's Activity History: its rows, newest first, and the cursor of the next page (null at the end). */
 export interface TransactionsPage {
   readonly rows: DetailTxRow[];
-  /** The key of the last log this page read; the next page starts after it. Null once the market's stored logs ran out. */
   readonly next: string | null;
 }
 
-/** Several newest-first log streams as one, newest first (time, then storage order), each read one log ahead. */
 async function* newestFirst<T extends { at: number; _creationTime: number }>(streams: readonly AsyncIterable<T>[]): AsyncGenerator<T> {
   const readers = streams.map((stream) => stream[Symbol.asyncIterator]());
   const heads = await Promise.all(readers.map((reader) => reader.next()));
@@ -469,12 +419,7 @@ async function* newestFirst<T extends { at: number; _creationTime: number }>(str
   }
 }
 
-/**
- * The market's activity rows after the log `after` (a row's `id`, or a page's `next`), newest first. The feed reads the
- * stored logs of the 30 days `ingest/apply.ts` keeps (B7: the page stopped at its newest 25 rows, so a deposit
- * of two weeks ago could not be reached). A page reads at most 4 logs per row it may show and says where it stopped,
- * so a market whose logs the page does not show never reads its whole history in one call.
- */
+/** A page reads at most 4 logs per row it may show and says where it stopped, so a market whose logs the page does not show never reads its whole history in one call. */
 export async function readTransactionsPage(
   ctx: QueryCtx,
   w: World,
@@ -487,8 +432,6 @@ export async function readTransactionsPage(
   const take = Math.min(Math.max(Math.floor(limit), 1), MAX_FEED_ROWS);
   const index = scope === "lend" ? "by_hub_asset" : scope === "asset" ? "by_spoke_reserve" : "by_market";
   const field = scope === "lend" ? "hubAssetKey" : scope === "asset" ? "spokeReserveKey" : "marketKey";
-  // A pool page is its whole pair, every fee tier and range, as its totals and its top holders are: one range's logs
-  // under them read as the market's only activity.
   const bands = scope === "pool" ? await pairBands(ctx, row as MarketDoc) : [];
   const keys =
     scope === "lend"
@@ -496,7 +439,6 @@ export async function readTransactionsPage(
       : scope === "asset"
         ? [`${row.chainId}:${reserveKey(row as SpokeReserveDoc)}`]
         : bands.map((band) => chainMarketKey(band as MarketDoc));
-  // The cursor's own log: the page goes on below it in the index's order (time, then storage order within one time).
   const cursor = after ? await ctx.db.query("ingestedLogs").withIndex("by_key", (q) => q.eq("key", after)).unique() : null;
   if (after && (!cursor || !keys.includes(String((cursor as unknown as Record<string, unknown>)[field])))) return { rows: [], next: null };
   const logs = newestFirst(
@@ -508,9 +450,6 @@ export async function readTransactionsPage(
     ),
   );
   const links = explorerLinks((await ctx.db.query("deployments").withIndex("by_chain", (q) => q.eq("chainId", row.chainId)).unique())?.explorerUrl);
-  // A Spoke event names the position's proxy (`user`); its wallet was filled in at import only when the proxy's account
-  // was already stored. The wallet is looked up only for the rows the page shows (lib/proxyWallets.ts, the rule the
-  // top-holder lists use too): the stored account's, else the wallet the same transaction's adapter events name.
   const proxyWallets = new Map<string, string | null>();
   const walletOf = async (log: { wallet?: string; args?: unknown; kind: string; txHash: string }): Promise<string | undefined> => {
     const args = log.args as Record<string, unknown> | undefined;
@@ -526,10 +465,8 @@ export async function readTransactionsPage(
   const out: DetailTxRow[] = [];
   let read = 0;
   for await (const stored of logs) {
-    // The cursor's time is shared by its block's other logs: the ones stored after it were on the page before.
     if (cursor && stored.at === cursor.at && stored._creationTime >= cursor._creationTime) continue;
     read += 1;
-    // Rows the page does not show are dropped before any wallet lookup.
     if (feedRow(stored as unknown as IngestedLog, scope, priced)) {
       const wallet = await walletOf(stored);
       const log = wallet === stored.wallet ? stored : { ...stored, wallet };
@@ -551,10 +488,6 @@ export const getRecentTransactions = query({
   handler: async (ctx, { scope, slug, limit }) => readRecentTransactions(ctx, await loadDetailWorld(ctx, scope, slug), scope, slug, limit),
 });
 
-/**
- * The Activity History's next page ("Show more"): the rows after `after` (the last row shown, or the last page's
- * `next`), with the cursor of the page after.
- */
 export const getTransactionsPage = query({
   args: { scope: scopeArg, slug: v.string(), after: v.optional(v.string()), limit: v.optional(v.number()) },
   handler: async (ctx, { scope, slug, after, limit }) =>

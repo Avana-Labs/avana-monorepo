@@ -34,24 +34,11 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { RevealSentinel, useProgressiveReveal } from "@/app/lib/ui/use-progressive-reveal"
 import { NAV_FORWARD } from "@/app/components/page-transition"
 
-// Curated (protocol-strategy) spokes that belong in "smart" regardless of their tokens.
-export const SMART_SPOKES = new Set<string>([
-  "uni-v2",
-  "uni-v3-stable",
-  "uni-v3-bluechip",
-  "pumpswap",
-  "bal-weighted",
-  "orca-stable",
-  "bal-reclamm",
-  "aero-slipstream-bluechip",
-])
-
 const BORROW_MARKETS_PAGE_SIZE = 12
 
 type BorrowWorkspaceProps = {
   pageData: BorrowWorkspaceData
   initialIsDesktop?: boolean
-  /** The chain filter's picks, so the Trending carousel above shows the same chain. */
   onChainsChange?: (chains: readonly string[]) => void
 }
 
@@ -69,8 +56,7 @@ export function BorrowWorkspace({ pageData, initialIsDesktop = true, onChainsCha
     onChainsChange?.(filterChains)
   }, [filterChains, onChainsChange])
 
-  // Keep the search in sync with the URL when a header mega-menu "View all" changes the query on
-  // this same page; the #markets hash on the link handles scrolling to this list.
+  // Keep the search in sync with the URL when a header mega-menu "View all" changes the query on this same page; the #markets hash on the link handles scrolling to this list.
   const queryParam = searchParams?.get("q")
   useEffect(() => {
     if (queryParam) setSearch(queryParam)
@@ -81,7 +67,6 @@ export function BorrowWorkspace({ pageData, initialIsDesktop = true, onChainsCha
     [pageData.poolCatalog],
   )
 
-  // Data for each tab
   const supplies = useMemo<SupplyRowContext[]>(() => {
     return sessionState ? selectPortfolioSupplyRows(sessionState, pageData.walletId) : []
   }, [pageData.walletId, sessionState])
@@ -95,8 +80,7 @@ export function BorrowWorkspace({ pageData, initialIsDesktop = true, onChainsCha
     [pageData.poolCatalog],
   )
   const filterItems = useMemo(() => [...filterItemById.values()], [filterItemById])
-  // Each option named as its section is titled ("Aerodrome Slipstream LPs"), never the raw tick-spacing name the
-  // Spoke reports ("Aerodrome Concentrated 10").
+  // Each option named as its section is titled ("Aerodrome Slipstream LPs"), never the raw tick-spacing name the Spoke reports ("Aerodrome Concentrated 10").
   const marketOptions = useMemo(
     () =>
       borrowSpokeOptions(pageData.poolCatalog)
@@ -115,12 +99,9 @@ export function BorrowWorkspace({ pageData, initialIsDesktop = true, onChainsCha
       const item = filterItemById.get(pool.id)
       return item ? matchesMarketFilters(item, filters) : false
     })
-    // Group order up front, so revealing the next chunk only appends below (see orderPoolsForDexGroups).
     return orderPoolsForDexGroups(matching)
   }, [filterItemById, filteredPools, filters])
 
-  // Reveal markets on scroll instead of paginating: the first chunk renders up
-  // front, then the sentinel eases in the rest as the user scrolls down.
   const { visibleCount, hasMore, isRevealing, sentinelRef } = useProgressiveReveal({
     total: visiblePools.length,
     chunkSize: BORROW_MARKETS_PAGE_SIZE,
@@ -128,10 +109,7 @@ export function BorrowWorkspace({ pageData, initialIsDesktop = true, onChainsCha
   })
   const revealedPools = useMemo(() => visiblePools.slice(0, visibleCount), [visiblePools, visibleCount])
   const poolGroups = useMemo(() => groupByDex(revealedPools), [revealedPools])
-  // The "Borrowable" tab in the UI (labelled "Assets"→"Borrowable") is fed from here:
-  // Keep the server-loaded public market snapshot through hydration. Session data
-  // is wallet-specific and can hydrate later with a different mock snapshot; using
-  // it here makes every public market number visibly swap after first paint.
+  // The "Borrowable" tab in the UI (labelled "Assets"→"Borrowable") is fed from here: Keep the server-loaded public market snapshot through hydration.
   const borrowAssetsBySpoke = useMemo(() => {
     const assetsBySpoke = new Map<string, BorrowableAsset[]>()
     for (const asset of pageData.borrowableAssets) {
@@ -227,7 +205,6 @@ export function BorrowWorkspace({ pageData, initialIsDesktop = true, onChainsCha
         {/* Prices come from the global seeded TokenPricesProvider (ProductRuntimeProviders); a
             local provider here would shadow that seed with an empty context → fixture prices. */}
         {pageData.poolCatalog.length === 0 ? (
-          // Nothing listed on this network yet, not a filter that hid every market.
           <div role="status" className="py-16 text-center text-[14px] text-muted-foreground">
             {t("No liquidity pools are listed yet.")}
           </div>
@@ -240,8 +217,6 @@ export function BorrowWorkspace({ pageData, initialIsDesktop = true, onChainsCha
             pending={pendingRows}
             onViewMarket={handleMarketDetail}
             onUseAsCollateral={handlePoolsSupply}
-            // Desktop Borrow opens the asset page; on phones it jumps straight into the
-            // borrow flow against the healthiest same-spoke collateral.
             onBorrowAsset={isDesktop ? handleAssetBorrowDesktop : handleAssetBorrowMobile}
           />
         )}

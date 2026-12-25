@@ -109,7 +109,7 @@ export function sandboxLoopMessage(engineError: string): string {
   if (reason.includes("no debt")) return SANDBOX_LOOP_MESSAGES.noDebt
   if (reason.includes("price is stale")) return SANDBOX_LOOP_MESSAGES.prices
   if (reason.includes("unknown position") || reason.includes("no open position")) return SANDBOX_LOOP_MESSAGES.closed
-  // A few cents of collateral borrows less than the engine counts as debt (#76): say the amount is too small.
+  // A few cents of collateral borrows less than the engine counts as debt: say the amount is too small.
   if (reason.includes("must be positive")) return SANDBOX_LOOP_MESSAGES.tooSmall
   return SANDBOX_LOOP_MESSAGES.unavailable
 }
@@ -410,12 +410,12 @@ export function useSandboxLoopAdapter(
       const platformFee = sandboxLoopPlatformFee(intent.actionType, Math.max(0, debtDelta), Math.max(0, -debtDelta))
       // The engine's swaps lose a little of what they borrow (its price impact): a $1,000 loop at 3x borrows $1,992.03
       // and adds $1,988.04, so its equity lands at $996.01. That is the swap's cost, not a second fee: the review states
-      // it as the execution cost, as Sepolia's quote states its swap fees, so the equity it shows adds up (F4). A close
+      // it as the execution cost, as Sepolia's quote states its swap fees, so the equity it shows adds up. A close
       // returns the equity less the fee (below), so it has no row here.
       const executionCostUsd =
         intent.actionType === "close" ? 0 : Math.max(0, equity - Math.max(0, afterCollateral - afterDebt))
       // The fee leaves the wallet in the collateral token, the one the action sends or a close hands back, as the
-      // engine charges it (`recordTransaction`): named, so the review says what it takes (F3).
+      // engine charges it (`recordTransaction`): named, so the review says what it takes.
       // The token's own casing: the market row's upper-cased symbol read "0.002034 CBETH".
       const collateralSymbol = canonicalTokenSymbol(record.collateralAsset.symbol as string) ?? (record.collateralAsset.symbol as string)
       const inToken = (usd: number) => (priceUsd > 0 ? [{ symbol: collateralSymbol, amount: usd / priceUsd, usd }] : undefined)

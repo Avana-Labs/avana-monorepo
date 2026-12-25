@@ -14,10 +14,8 @@ import { fetchLendMarketSnapshots } from "@/app/lib/lend-system/market-hydration
 import { fetchLoopPage } from "@/app/lib/loop-system/data-server"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
 
-/** A pool as search lists it: its Borrow row and "Available to borrow" as its page opens on it (null: not known). */
 export type SearchPoolRow = BorrowPoolRow & { availableToBorrowUsd?: number | null }
 
-/** What the header search lists: the same pools, borrowable assets, Lend markets and Loop markets as their pages. */
 export type SearchIndex = {
   pools: SearchPoolRow[]
   assets: BorrowableAsset[]
@@ -25,13 +23,7 @@ export type SearchIndex = {
   loopMarkets: LoopMarket[]
 }
 
-/**
- * The header search's data, read on the server from the same sources as the Borrow and Lend pages. The header sits
- * above the session providers (layout.tsx), so it cannot read the session state the pages use.
- */
 export async function buildSearchIndex(): Promise<SearchIndex> {
-  // Each product is optional in the index: one whose read fails leaves the others searchable (a failed Borrow read
-  // used to fail the whole index, so the Loop markets vanished with it).
   const [borrow, lendSnapshots, loop, docs, sandbox] = await Promise.all([
     fetchBorrowPage().catch(() => null),
     fetchLendMarketSnapshots().catch(() => []),
@@ -48,7 +40,6 @@ export async function buildSearchIndex(): Promise<SearchIndex> {
   }
 }
 
-/** The Borrow pools, one per pair, each with the "Available to borrow" its page's Collateral section opens on. */
 async function searchPools(
   rows: readonly BorrowPoolRow[],
   docs: Awaited<ReturnType<typeof fetchCollateralMarketDocs>>,

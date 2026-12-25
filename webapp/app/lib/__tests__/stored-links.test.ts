@@ -10,20 +10,25 @@ describe("links saved with an old address", () => {
     ["/transactions/0xabc", "/activity/0xabc"],
     ["/transactions", "/activity"],
     ["/transactions/0xabc?from=%2Fearn#top", "/activity/0xabc?from=%2Fearn#top"],
-    ["/lend/markets/usdc", "/earn/assets/usdc"],
-    ["/hub/assets/usdc", "/earn/assets/usdc"],
+    ["/lend/markets/usdc", "/earn/sandbox/usdc"],
+    ["/hub/assets/usdc", "/earn/sandbox/usdc"],
+    ["/earn/assets/usdc", "/earn/sandbox/usdc"],
+    ["/loop/markets/eth-usdt--usdt?tab=risk", "/loop/sandbox/uniswap-v3-blue-chip/eth-usdt?borrow=usdt&tab=risk"],
     ["/lend", "/earn"],
     ["/hub?view=all", "/earn?view=all"],
-    ["/borrow/markets/uni-v3-weth-usdc", "/borrow/collateral/uni-v3-weth-usdc"],
+    ["/borrow/markets/uni-v3-bluechip-weth-usdc", "/borrow/sandbox/collateral/uniswap-v3-blue-chip/weth-usdc"],
+    ["/borrow/collateral/not-a-market", "/borrow"],
     ["/dashboard", "/portfolio"],
     ["/dashboard?tab=loop", "/portfolio?tab=loop"],
+    ["/swap", "/actions/swap"],
+    ["/swap?from=usdc&return=%2Fearn", "/actions/swap?from=usdc&return=%2Fearn"],
   ])("opens %s at %s", (stored, today) => {
     expect(currentHref(stored)).toBe(today)
     // Reading it twice changes nothing.
     expect(currentHref(today)).toBe(today)
   })
 
-  it.each(["/earn/assets/usdc", "/borrow", "/ask?chat=t1", "/rewards", "/transactions-help", "/lending", "/dashboards", "https://etherscan.io/transactions/0x1"])(
+  it.each(["/earn/sandbox/usdc", "/actions/swap", "/swaps", "/borrow", "/ask?chat=t1", "/rewards", "/transactions-help", "/lending", "/dashboards", "https://etherscan.io/transactions/0x1"])(
     "leaves %s as it is",
     (href) => expect(currentHref(href)).toBe(href),
   )
@@ -38,7 +43,7 @@ describe("links saved with an old address", () => {
       critical: item("/dashboard"),
     }
     const read = withCurrentHrefs(digest)
-    expect([...read.needs, ...read.watch, read.critical!].map((row) => row.href)).toEqual(["/activity/0x1", "/earn/assets/gho", "/ask", "/portfolio"])
+    expect([...read.needs, ...read.watch, read.critical!].map((row) => row.href)).toEqual(["/activity/0x1", "/earn/sandbox/gho", "/ask", "/portfolio"])
     expect(withCurrentHrefs({ ...digest, critical: null }).critical).toBeNull()
   })
 
@@ -58,6 +63,7 @@ describe("links saved with an old address", () => {
     }
     expect(await click({ href: "/transactions/0x1" })).toEqual(["/activity/0x1"])
     expect(await click({ href: "/earn/assets/usdc" })).toEqual(["/earn/assets/usdc"])
+    expect(await click({ href: "/swap?to=gho" })).toEqual(["/actions/swap?to=gho"])
     expect(await click(null)).toEqual(["/portfolio"])
     // Never another site.
     for (const href of ["//evil.example", "/\\evil.example", "https://evil.example"]) expect(await click({ href })).toEqual(["/portfolio"])

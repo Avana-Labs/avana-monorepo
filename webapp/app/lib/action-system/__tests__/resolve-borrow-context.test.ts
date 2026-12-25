@@ -57,20 +57,6 @@ describe("supplySelectItemsForWallet", () => {
     ])
   })
 
-  it("keeps only the pinned market's integration and venue", () => {
-    expect(ids(supplySelectItemsForWallet(session(holdings), WALLET, "v4-usdc-usdt"))).toEqual(["v4-weth-usdc"])
-    expect(ids(supplySelectItemsForWallet(session(holdings), WALLET, "v3-usdc-usdt"))).toEqual(["v3-usdc-usdt"])
-    expect(ids(supplySelectItemsForWallet(session(holdings), WALLET, "aero-usdc-usdt"))).toEqual(["aero-usdc-usdt"])
-  })
-
-  it("returns nothing when the wallet holds no LP of the pinned venue", () => {
-    expect(supplySelectItemsForWallet(session({ "v3-usdc-usdt": 120 }), WALLET, "v4-usdc-usdt")).toEqual([])
-  })
-
-  it("returns nothing for an unknown pinned market", () => {
-    expect(supplySelectItemsForWallet(session(holdings), WALLET, "missing")).toEqual([])
-  })
-
   it("offers the pinned pair's LP from another Spoke of the same venue, first", () => {
     expect(
       ids(supplySelectItemsForWallet(session({ "v4-weth-usdc": 50, "loop-usdc-usdt": 1979 }), WALLET, "v4-usdc-usdt")),

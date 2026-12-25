@@ -1,8 +1,4 @@
-/**
- * The notifications drawer's words, composed from the digest's fields (services/convex lib/digest.ts, and the Sandbox
- * engine's `wallet/notifications:digest`). Every sentence is one translation key with named slots, so word order can
- * change per language; names, pairs and amounts fill the slots and are never translated.
- */
+/** Every sentence is one translation key with named slots, so word order can change per language; names, pairs and amounts fill the slots and are never translated. */
 
 import { fixedDigits, localizeFigureLabel } from "@/app/lib/format"
 import type { Digest, DigestItem } from "@/convex/lib/digest"
@@ -15,19 +11,14 @@ type T = (key: string) => string
 type Formatters = {
   money: (usd: number) => string
   when: (at: number) => string
-  /** The wallet's own Settings → Alerts level, for an item that names none (`alertLevelOf`). */
   alertBelow?: number
 }
 
-/**
- * The alert level a position's sentence, health bar and chips all name: its own (set from its row, else the wallet's
- * Settings level, which the digest already resolves), else the wallet's Settings level, never a fixed 2 (XM6).
- */
+/** The alert level a position's sentence, health bar and chips all name: its own (set from its row, else the wallet's Settings level, which the digest already resolves), else the wallet's Settings level, never a fixed 2 (XM6). */
 export function alertLevelOf(item: Pick<DigestItem, "alertBelow">, settingsBelow?: number): number {
   return item.alertBelow ?? settingsBelow ?? DEFAULT_APP_SETTINGS.alerts.healthFactorBelow
 }
 
-/** Fills `{slot}`s of an already translated sentence. */
 export function fill(sentence: string, slots: Record<string, string>): string {
   return sentence.replace(/\{(\w+)\}/g, (whole, name: string) => slots[name] ?? whole)
 }
@@ -36,7 +27,6 @@ export const pct = (value: number) => `${fixedDigits(value, 2)}%`
 // A health factor in the viewer's digits ("1,85" in German), as every figure beside it.
 export const hf = (value: number) => fixedDigits(value, 2)
 
-/** The alert levels a position can take in Things to watch, safest first. */
 export const POSITION_ALERT_PRESETS = [
   { below: 2, label: "Safe" },
   { below: 1.5, label: "Balanced" },
@@ -58,28 +48,12 @@ export function greeting(name: string | null, hour: number, t: T): string {
   return fill(sentence, { name })
 }
 
-/** The brief's sentences, in reading order; empty when there is nothing worth saying. */
-export function briefLines(d: Digest, t: T, f: Formatters): string[] {
-  const lines: string[] = []
-  const { brief } = d
-  if (brief.earnedUsd !== null && brief.earnedUsd >= 0.01) {
-    lines.push(fill(t("In the last 24 hours your positions earned about {amount}."), { amount: f.money(brief.earnedUsd) }))
-  } else if (brief.netValueUsd !== null && brief.changeUsd !== null && Math.abs(brief.changeUsd) >= 0.01) {
-    const key = brief.changeUsd >= 0 ? "Your positions are worth {value}, up {change} in the last 24 hours." : "Your positions are worth {value}, down {change} in the last 24 hours."
-    lines.push(fill(t(key), { value: f.money(brief.netValueUsd), change: f.money(Math.abs(brief.changeUsd)) }))
-  }
-  if (brief.best) lines.push(fill(t("{subject} is your best performer at {rate} APY."), { subject: brief.best.subject, rate: pct(brief.best.apyPct) }))
-  for (const move of brief.rateMoves) lines.push(rateMoveLine(move, t))
-  return lines
-}
 
-/** A pair as the drawer shows it: "CRV / crvUSD". */
 export const pairLabel = (subject: string) => subject.replace(/\s*\/\s*/g, " / ")
 
 const isPositionItem = (item: DigestItem) =>
   (item.kind === "liquidation-risk" || item.kind === "health-low" || item.kind === "position") && typeof item.healthFactor === "number"
 
-/** The wallet's lowest-health position across Needs you and Things to watch; null with none. */
 export function lowestHealth(d: Digest): DigestItem | null {
   let lowest: DigestItem | null = null
   for (const item of [...d.needs, ...d.watch]) {
@@ -88,10 +62,6 @@ export function lowestHealth(d: Digest): DigestItem | null {
   return lowest
 }
 
-/**
- * The Summary card's template sentence, from the same numbers the cards show: what the day earned (or how the value
- * moved), the position nearest its alert (or that nothing needs the wallet), and the first rate move.
- */
 export function summaryLine(d: Digest, t: T, f: Formatters, lead: string | null = null): string {
   const parts: string[] = lead ? [`${lead}.`] : []
   const { brief } = d
@@ -101,8 +71,7 @@ export function summaryLine(d: Digest, t: T, f: Formatters, lead: string | null 
     const key = brief.changeUsd >= 0 ? "Your positions are worth {value}, up {change} in the last 24 hours." : "Your positions are worth {value}, down {change} in the last 24 hours."
     parts.push(fill(t(key), { value: f.money(brief.netValueUsd), change: f.money(Math.abs(brief.changeUsd)) }))
   }
-  // Positions under their alert, lowest health first. The digest carries no debt or collateral amounts, so the
-  // sentence names the action (repay or deleverage) and the level to reach, never a dollar figure.
+  // Positions under their alert, lowest health first. The digest carries no debt or collateral amounts, so the sentence names the action (repay or deleverage) and the level to reach, never a dollar figure.
   const under = d.needs.filter(isPositionItem).sort((a, b) => (a.healthFactor as number) - (b.healthFactor as number))
   const lowest = under[0]
   const near = watchItems(d.watch, f.alertBelow).find(isPositionItem)
@@ -141,7 +110,6 @@ export function rateMoveLine(move: DigestItem, t: T): string {
   return fill(t(key), { subject: move.subject, rate: pct(move.ratePct ?? 0), prev: pct(move.prevRatePct ?? 0) })
 }
 
-/** Whether an item is about a loop (its button lowers leverage) rather than a Borrow market (its button repays). */
 const isLoop = (item: DigestItem) => item.positionKey?.startsWith("loop:") ?? false
 
 export type ItemCopy = { title: string; body: string; button: string; tone: "danger" | "warning" | "neutral" | "good" }
@@ -196,7 +164,6 @@ export function itemCopy(item: DigestItem, t: T, f: Formatters): ItemCopy {
     case "rate-move":
       return { title: item.subject, body: rateMoveLine(item, t), button: t("View market"), tone: "neutral" }
     case "checkin":
-      // The check-in as Ask AI set it ("ETH price above $1"), and its reading when it fired.
       return { title: item.subject, body: item.detail ?? t("Check-in reached"), button: t("Open chat"), tone: "neutral" }
     case "position":
     default:
@@ -204,7 +171,6 @@ export function itemCopy(item: DigestItem, t: T, f: Formatters): ItemCopy {
   }
 }
 
-/** The critical banner's sentence: personal when the wallet saved a name. */
 export function criticalLine(item: DigestItem, name: string | null, t: T): string {
   const health = typeof item.healthFactor === "number" ? hf(item.healthFactor) : "—"
   return name
@@ -217,7 +183,6 @@ export function healthBarPosition(value: number): number {
   return Math.min(1, Math.max(0, (value - 1) / 2))
 }
 
-/** The icon row for an item: the subject's tokens, under the category the icon resolver reads. */
 export function iconRowOf(item: DigestItem): { kind: string; category: "earn" | "borrow" | "loop" | "rewards" | "positions"; body: string } {
   const category =
     item.kind === "rewards-ready"
@@ -233,90 +198,11 @@ export function iconRowOf(item: DigestItem): { kind: string; category: "earn" | 
   return { kind, category, body: item.subject.replace("/", " / ") }
 }
 
-/** Every key this module translates, for the locale files. */
-export const DIGEST_PHRASES = [
-  "Check-in reached",
-  "Open chat",
-  "Good morning",
-  "Good afternoon",
-  "Good evening",
-  "Good morning, {name}",
-  "Good afternoon, {name}",
-  "Good evening, {name}",
-  "In the last 24 hours your positions earned about {amount}.",
-  "Your positions are worth {value}, up {change} in the last 24 hours.",
-  "Your positions are worth {value}, down {change} in the last 24 hours.",
-  "{subject} is your best performer at {rate} APY.",
-  "{subject} borrow rate is up to {rate} (was {prev}).",
-  "{subject} borrow rate is down to {rate} (was {prev}).",
-  "{subject} deposit rate is up to {rate} (was {prev}).",
-  "{subject} deposit rate is down to {rate} (was {prev}).",
-  "Close to liquidation",
-  "{subject} is at {hf} health. Liquidation starts at 1.00.",
-  "Deleverage",
-  "Repay now",
-  "Below your alert level",
-  "{subject} is at {hf} health, under your {level} alert.",
-  "Cooldown complete",
-  "{amount} of {subject} can be withdrawn. The window closes {when}.",
-  "{amount} of {subject} can be withdrawn.",
-  "Withdraw now",
-  "Rewards ready",
-  "Your AVA can be redeemed for lower fees.",
-  "Redeem AVA",
-  "Transaction pending",
-  "It is still waiting to be included in a block.",
-  "View receipt",
-  "Transaction failed",
-  "It did not go through. No funds moved except the gas fee.",
-  "{subject} could earn {rate}",
-  "You hold {amount} of {subject} that is not earning yet.",
-  "Deposit now",
-  "Loop {subject} up to {rate}",
-  "You already hold the collateral for this loop.",
-  "View loop",
-  "View market",
-  "Health {hf}",
-  "View position",
-  "{name}, can you look at this? Your {subject} position is at {hf} health.",
-  "Can you look at this? Your {subject} position is at {hf} health.",
-  "Needs you",
-  "Things to watch",
-  "Nothing needs you right now.",
-  "{left} of {limit} Ask AI questions left today.",
-  "Alert me below",
-  "Safe",
-  "Balanced",
-  "Tight",
-  "Preview",
-  "Preview alert",
-  "Stop preview",
-  "Dismiss",
-  "Connect a wallet to see what needs you.",
-  "Liquidation {hf}",
-  "Your alert",
-  "Summary",
-  "Today",
-  "Watching",
-  "Earned, 24h",
-  "Best position",
-  "Lowest health",
-  "You earned {amount} in the last 24 hours.",
-  "{subject} is nearest your {level} alert, at {hf} health.",
-  "{count} positions are under your alert. {subject} is lowest at {hf}.",
-  "Deleverage to bring it back above {level}.",
-  "Repay some debt to bring it back above {level}.",
-] as const
 
 /** How close above its alert level a healthy position still shows in Things to watch (health under alert × 1.1). */
 export const WATCH_MARGIN = 1.1
-/** Things to watch stays short: the positions nearest their alert, then the rest (offers, rate moves). */
 export const WATCH_LIMIT = 3
 
-/**
- * Things to watch, quiet (it listed every pool): only positions drifting toward their own alert level,
- * nearest first, then any offer or rate move, three rows at most. A position comfortably above its alert says nothing.
- */
 export function watchItems(watch: readonly DigestItem[], settingsBelow?: number): DigestItem[] {
   const near = watch.filter(
     (item) =>

@@ -4,23 +4,15 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { ActionCard } from "@/app/components/action-page/action-metrics"
 import { cn } from "@/lib/utils"
 
-/** A grey bar on a line of text, centred so the line keeps its height. */
 function Bar({ className }: { className?: string }) {
   return <Skeleton className={cn("inline-block h-[1em] rounded-xs align-middle", className)} />
 }
 
-/** TransactionReceipt's info row (ActionInfoRow): the label's line and the value's line, stacked on a narrow phone. */
 export const RECEIPT_ROW_CLASS =
   "flex items-center justify-between gap-4 px-4 py-2 text-[13px] leading-5 max-[360px]:flex-col max-[360px]:items-start max-[360px]:gap-1"
 
-/** The rows a receipt usually lists: amount, value and Avana's fee (the rest show under them). */
 const ROW_VALUE_WIDTHS = ["w-24", "w-16", "w-14"]
 
-/**
- * A receipt before its transaction is read: TransactionReceipt's card (the status pill, the token icon, the title and
- * the receipt line, the rows and the barcode) with grey bars on each line, so the receipt fills in where it was drawn
- * instead of pushing the buttons under it down by the card's height.
- */
 export function ReceiptSkeleton() {
   return (
     <div className="space-y-4" data-testid="receipt-loading" aria-hidden>

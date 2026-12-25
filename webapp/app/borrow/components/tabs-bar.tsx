@@ -8,7 +8,6 @@ import type { AssetOption, FilterableItem, FilterOption, MarketFilterState } fro
 
 type TabsBarProps = {
   items: readonly FilterableItem[]
-  /** The page's CDP Spokes (`borrowSpokeOptions`). */
   marketOptions: ReadonlyArray<FilterOption>
   filters: MarketFilterState
   onFiltersChange: Dispatch<SetStateAction<MarketFilterState>>
@@ -17,7 +16,6 @@ type TabsBarProps = {
   onSearchChange: (value: string) => void
 }
 
-/** Borrow's filter row: chains, hubs, DEX markets and LP assets, then "How it works" and the market search, as Lend's. */
 export function TabsBar({ items, marketOptions, filters, onFiltersChange, assetOptions, search, onSearchChange }: TabsBarProps) {
   const { t } = useTranslation()
 

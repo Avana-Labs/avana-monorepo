@@ -3,7 +3,7 @@ import { setActiveCurrency } from "@/app/lib/currency/active-rate"
 import { formatChartAxis, formatChartValue } from "@/app/components/charts/format"
 
 /**
- * #42 — negative currency values must place the sign BEFORE the symbol
+ * Negative currency values must place the sign BEFORE the symbol
  * ("-$1.50K"), never after it ("$-1.50K"). Default active currency is USD.
  */
 describe("chart currency sign placement", () => {
@@ -47,7 +47,7 @@ describe("chart compact unit boundaries", () => {
   })
 })
 
-// S7-98: "Rp1,234,567.00" is wider than its box and Indonesia's rupiah has no cents in use.
+// "Rp1,234,567.00" is wider than its box and Indonesia's rupiah has no cents in use.
 describe("chart figures in a currency without cents", () => {
   afterEach(() => setActiveCurrency("USD"))
 

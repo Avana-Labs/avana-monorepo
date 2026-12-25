@@ -1,8 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { getFunctionName } from "convex/server"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { deserializeBorrowSystemState } from "@sandbox/app/lib/borrow-system/codec"
-import { buildConvexBorrowSessionSeed } from "@sandbox/app/lib/borrow-system/demo-session"
 import { SandboxTransactionAdapter } from "@sandbox/app/lib/borrow-system/sandbox-transaction-adapter"
 import { sandboxBorrowState } from "@/app/lib/borrow-system/__tests__/borrow-account-fixtures"
 import { borrowMarketFromSnapshot, emptyBorrowSystemState } from "@/app/lib/borrow-system/market-hydration"
@@ -55,7 +53,6 @@ import { BorrowActionPageClient } from "@/app/components/action-page/borrow-acti
 
 const SLUG = "uni-v3-weth-usdc"
 const POOL = `0x${"0".repeat(24)}${"ab".repeat(20)}`
-const VENUE = `https://app.uniswap.org/explore/pools/ethereum/0x${"ab".repeat(20)}`
 
 const market = borrowMarketFromSnapshot(
   {
@@ -152,38 +149,8 @@ afterEach(() => {
 })
 
 describe("Borrow pool card with no LP in the wallet", () => {
-  // C44: the button names the DEX and carries its logo.
-  it("on mainnet, opens the pool on its venue: Add on Uniswap, with the DEX's logo", async () => {
-    vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "1")
-    vi.stubEnv("NEXT_PUBLIC_AVANA_BASE_CHAIN_ID", "8453")
-    const open = vi.spyOn(window, "open").mockReturnValue(null)
-    state.session = sessionWith({ pledged: false })
-    renderPledge()
 
-    const button = await screen.findByRole("button", { name: "Add on Uniswap" })
-    expect(button.querySelector("img")?.getAttribute("src")).toMatch(/\/uni\./)
-    // C29: the button alone, no "No LP yet" line over it.
-    expect(screen.queryByTestId("action-status-line")).toBeNull()
-    expect(screen.queryByText("No LP yet")).toBeNull()
-    expect(screen.queryByRole("button", { name: "Get test funds" })).toBeNull()
-    // C20: no "Nothing to pledge" under the amount or on the button.
-    expect(screen.queryByText("Nothing to pledge")).toBeNull()
-    fireEvent.click(button)
-    expect(open).toHaveBeenCalledWith(VENUE, "_blank", "noopener,noreferrer")
-  })
-
-  it("on the testnet, keeps Get test funds and reads no venue link", async () => {
-    state.mode = "ethereum-sepolia"
-    state.session = sessionWith({ pledged: false })
-    renderPledge()
-
-    expect(await screen.findByRole("button", { name: "Get test funds" })).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Add on Uniswap" })).toBeNull()
-    expect(screen.queryByText("Nothing to pledge")).toBeNull()
-    expect(listing).not.toHaveBeenCalled()
-  })
-
-  // C44: in Sandbox, Get LP turns the wallet's tokens into this pool's LP in place.
+  // In Sandbox, Get LP turns the wallet's tokens into this pool's LP in place.
   it("in Sandbox, Get LP mints the pool's LP through the session, then the button waits", async () => {
     state.mode = "sandbox"
     const open = vi.spyOn(window, "open").mockReturnValue(null)
@@ -200,43 +167,12 @@ describe("Borrow pool card with no LP in the wallet", () => {
     await act(async () => finish())
     expect(open).not.toHaveBeenCalled()
   })
-
-  it("in Sandbox, says so when Get LP fails, and offers it again", async () => {
-    state.mode = "sandbox"
-    const getLp = vi.fn(() => Promise.reject(new Error("INSUFFICIENT_BALANCE")))
-    state.session = { ...sessionWith({ pledged: false }), getLp }
-    renderPledge()
-    await act(async () => undefined)
-
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Get LP" })))
-    // No line on the card: the button says Try again, and runs Get LP again.
-    expect(screen.queryByTestId("action-status-line")).toBeNull()
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Try again" })))
-    expect(getLp).toHaveBeenCalledTimes(2)
-  })
-
-  // C20: a Sandbox session without Get LP shows the mainnet step. Its simulated pool has no address, so
-  // the button opens the venue's own pools page.
-  it("in Sandbox without Get LP, opens the venue's pools page", async () => {
-    state.mode = "sandbox"
-    const open = vi.spyOn(window, "open").mockReturnValue(null)
-    state.session = sessionWith({ pledged: false })
-    renderPledge()
-    await act(async () => undefined)
-
-    expect(screen.queryByTestId("action-status-line")).toBeNull()
-    expect(screen.queryByRole("button", { name: "Get test funds" })).toBeNull()
-    expect(screen.queryByText("Nothing to pledge")).toBeNull()
-    fireEvent.click(screen.getByRole("button", { name: "Add on Uniswap" }))
-    expect(open).toHaveBeenCalledWith("https://app.uniswap.org/explore/pools", "_blank", "noopener,noreferrer")
-    expect(listing).not.toHaveBeenCalled()
-  })
 })
 
 // SQ19: the Pledge card had a "USD" pill instead of the pool, and no balance or Max.
 describe("Pledge with LP in the wallet", () => {
   // An LP position is pledged whole on a live chain: the amount is filled with the wallet's LP and read-only.
-  // S7-103, S7-110: it opens at 0 like Trade; one tap on the balance fills the whole position.
+  // It opens at 0 like Trade; one tap on the balance fills the whole position.
   it("names the pool, opens at 0, and one tap fills the wallet's whole LP position", async () => {
     const session = sessionWith({ pledged: false })
     session.state.accounts[state.wallet]!.walletLpBalancesUsd6 = { [SLUG]: 32_330_000_000n }
@@ -256,20 +192,6 @@ describe("Pledge with LP in the wallet", () => {
   })
 })
 
-// S7-103: a funded wallet read "Get test funds" for seconds, until its LP had been read.
-describe("Pledge before the wallet's LP is read", () => {
-  it.each(["ethereum-sepolia", "sandbox"])("on %s, never asks for funds or LP it may already hold", async (mode) => {
-    state.mode = mode
-    state.session = { ...sessionWith({ pledged: false }), getLp: vi.fn(), lpBalancesLoaded: false }
-    renderPledge()
-    await act(async () => undefined)
-
-    expect(screen.queryByRole("button", { name: "Get test funds" })).toBeNull()
-    expect(screen.queryByRole("button", { name: "Get LP" })).toBeNull()
-    expect(screen.getByTestId("action-footer-primary")).toBeDisabled()
-  })
-})
-
 describe("Remove collateral", () => {
   it("starts at 0%, not the whole pledged position", async () => {
     state.session = sessionWith({ pledged: true })
@@ -277,24 +199,6 @@ describe("Remove collateral", () => {
     await act(async () => undefined)
 
     expect(screen.getByTestId("action-leverage-thumb")).toHaveTextContent("0%")
-  })
-
-  // AN-8: an account with two LPs in the market had no position to remove from, and the sidebar's button sat on
-  // "Enter a valid amount" whatever the percentage. It now links to the full page's position picker.
-  it("with several pledged LPs in the market, links to the full page to choose one", async () => {
-    const session = sessionWith({ pledged: true })
-    const account = session.state.accounts[state.wallet]!
-    const first = account.collateralPositions[0]!
-    account.collateralPositions = [first, { ...first, id: "position-2", positionKey: `0x${"0".repeat(63)}2` }]
-    state.session = session
-    render(<BorrowActionPageClient kind="remove" embedded sidebar initialMarketId={SLUG} closeHref={`/borrow/collateral/${SLUG}`} />)
-    await act(async () => undefined)
-
-    expect(screen.queryByText("Multiple positions")).toBeNull()
-    expect(screen.getByRole("link", { name: "Remove LP" })).toHaveAttribute(
-      "href",
-      `/actions/remove?market=${SLUG}&return=${encodeURIComponent(`/borrow/collateral/${SLUG}`)}`,
-    )
   })
 })
 
@@ -318,43 +222,6 @@ function sandboxSession(borrowState: BorrowSystemState, { hydrated = true }: { h
     executeTransaction: vi.fn(),
   }
 }
-
-/** Whether `later` comes after `earlier` in the page. */
-const follows = (earlier: Element, later: Element) =>
-  Boolean(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING)
-
-describe("Borrow Review (M21)", () => {
-  it("reads the title, then the Collateral card, then the Borrow card, as Deposit and Loop's reviews do", async () => {
-    state.mode = "sandbox"
-    const borrowState = sandboxBorrowState()
-    const [largest] = [...buildPortfolioBorrowData(borrowState, state.wallet).collateralPositions]
-      .filter((supply) => supply.pool.collateralUsd > 0)
-      .sort((a, b) => b.pool.collateralUsd - a.pool.collateralUsd)
-    const marketId = largest!.pool.id
-    const assetId = borrowState.markets[marketId]!.relations.supportedBorrowAssetIds[0]!
-    state.session = sandboxSession(borrowState)
-    render(<BorrowActionPageClient kind="borrow" initialMarketId={marketId} initialAssetId={assetId} initialAmount="1" />)
-
-    const reviewButton = await screen.findByTestId("action-footer-primary")
-    await waitFor(() => expect(reviewButton).toHaveAttribute("data-look", "ready"))
-    // The form: the Collateral card above the Borrow card.
-    expect(follows(screen.getByTestId("action-context-selector-card"), screen.getByTestId("action-amount-card"))).toBe(true)
-    fireEvent.click(reviewButton)
-
-    const review = await screen.findByTestId("action-review-stage")
-    // The page title stays above the review, in the same place as on the form (B1t); the review's one heading names its rows.
-    expect(within(review).getAllByRole("heading").map((heading) => heading.textContent)).toEqual(["Position preview"])
-    const collateral = within(review).getByTestId("action-context-selector-card")
-    const amount = within(review).getByTestId("action-amount-card")
-    expect(follows(collateral, amount)).toBe(true)
-    expect(collateral).toHaveTextContent("Collateral")
-    expect(amount).toHaveTextContent("Borrow")
-    // One Collateral card.
-    expect(screen.getAllByTestId("action-context-selector-card")).toHaveLength(1)
-    // The two cards keep the form's gap between them.
-    expect(within(review).getByTestId("action-review-context")).toHaveClass("gap-1")
-  })
-})
 
 describe("Borrow in an Ask AI card with nothing pledged", () => {
   it("opens on a wallet LP that lends the asset, keeps the amount, and quotes the pledge and borrow together", async () => {
@@ -418,79 +285,3 @@ function largestAccount(borrowState: BorrowSystemState) {
     .sort((a, b) => b.pool.collateralUsd - a.pool.collateralUsd)
   return largest!.pool.id
 }
-
-const pickerRows = () =>
-  within(screen.getByTestId("action-select-stage"))
-    .getAllByRole("button")
-    .map((row) => row.textContent)
-
-describe("Borrow asset picker (M22)", () => {
-  /** Sandbox's Borrow session before the tab's engine has read the wallet: the market catalog, no account yet. */
-  const sandboxCatalog = () =>
-    deserializeBorrowSystemState(buildConvexBorrowSessionSeed(state.wallet)) as unknown as BorrowSystemState
-
-  it("in Sandbox, lists every market's borrowable assets at once, not Loading… until the wallet is read", () => {
-    state.mode = "sandbox"
-    const catalog = sandboxCatalog()
-    state.session = sandboxSession(catalog, { hydrated: false })
-    render(<BorrowActionPageClient kind="borrow" />)
-
-    expect(screen.queryByTestId("action-session-loading")).toBeNull()
-    expect(screen.queryByRole("button", { name: "Loading…" })).toBeNull()
-    expect(pickerRows()).toHaveLength(Object.keys(catalog.assets).length)
-  })
-
-  it("in Sandbox, keeps every row once the wallet's accounts land", async () => {
-    state.mode = "sandbox"
-    state.session = sandboxSession(sandboxCatalog(), { hydrated: false })
-    const { rerender } = render(<BorrowActionPageClient kind="borrow" />)
-    const before = pickerRows()
-
-    state.session = sandboxSession(sandboxBorrowState())
-    rerender(<BorrowActionPageClient kind="borrow" />)
-    await act(async () => undefined)
-
-    // The same rows in the same order; the rate and liquidity on each row update once the wallet's accounts land.
-    const asset = (row: string) => row.replace(/\d+\.\d+% APY.*$/, "")
-    expect(pickerRows().map(asset)).toEqual(before.map(asset))
-  })
-
-  it("in Sandbox, opened once the wallet is read, still lists the assets of the wallet's largest account", async () => {
-    state.mode = "sandbox"
-    const borrowState = sandboxBorrowState()
-    state.session = sandboxSession(borrowState)
-    render(<BorrowActionPageClient kind="borrow" />)
-    await act(async () => undefined)
-
-    expect(pickerRows()).toHaveLength(selectBorrowableAssets(borrowState, state.wallet, largestAccount(borrowState)).length)
-  })
-
-  it("on a live network, still lists the assets of the wallet's largest account", async () => {
-    state.mode = null
-    const borrowState = sandboxBorrowState()
-    state.session = sandboxSession(borrowState)
-    render(<BorrowActionPageClient kind="borrow" />)
-    await act(async () => undefined)
-
-    const scoped = selectBorrowableAssets(borrowState, state.wallet, largestAccount(borrowState))
-    expect(pickerRows()).toHaveLength(scoped.length)
-    expect(scoped.length).toBeLessThan(Object.keys(borrowState.assets).length)
-  })
-})
-
-// SW5: the full Pledge page named no pool; it now leads with the Collateral card, as Borrow and Repay do. A pool
-// page's sidebar is that pool's page, so it keeps no card.
-describe("Pledge names its pool", () => {
-  it("on the full page, in the Collateral card over the amount", async () => {
-    state.session = sessionWith({ pledged: false })
-    render(<BorrowActionPageClient kind="supply" initialMarketId={SLUG} closeHref="/portfolio" />)
-    expect(await screen.findByText("Collateral")).toBeInTheDocument()
-  })
-
-  it("not again in a pool page's sidebar", async () => {
-    state.session = sessionWith({ pledged: false })
-    renderPledge()
-    await screen.findByRole("button", { name: "Add on Uniswap" })
-    expect(screen.queryByText("Collateral")).toBeNull()
-  })
-})

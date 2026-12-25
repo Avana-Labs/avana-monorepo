@@ -14,8 +14,6 @@ function withReturn(href: string) {
 
 export type DashboardQuickActionsTab = "wallet" | "lend" | "borrow" | "loop" | "rewards"
 
-/** Primary dashboard entry actions. Position-management actions such as Repay
- * and Withdraw stay contextual to their position rows. */
 export function DashboardQuickActions(_: { activeTab?: DashboardQuickActionsTab }) {
   const { t } = useTranslation()
 
@@ -36,7 +34,7 @@ export function DashboardQuickActions(_: { activeTab?: DashboardQuickActionsTab 
       id: "swap",
       label: t("Swap"),
       icon: Repeat2,
-      href: withReturn("/swap"),
+      href: withReturn("/actions/swap"),
     },
   ]
 

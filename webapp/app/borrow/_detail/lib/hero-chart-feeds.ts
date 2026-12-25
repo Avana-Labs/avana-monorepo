@@ -21,25 +21,6 @@ const RANGE_MAP = {
 
 type BorrowRangeId = keyof typeof RANGE_MAP
 
-export function buildFeedFromSeries(series: Series, valueFormat: ChartValueFormat, fallback: ChartFeed): ChartFeed {
-  const points = series.points.map((point) => ({
-    time: Date.parse(point.t),
-    value: point.v,
-    label: formatChartPointLabel(point.t),
-  }))
-  const latest = series.aggregate ?? points[points.length - 1]?.value ?? 0
-  const first = points[0]?.value ?? latest
-  const pct = first ? ((latest - first) / first) * 100 : 0
-
-  return {
-    headlineValue: formatChartValue(valueFormat, latest),
-    headlineDelta: `${fixedDigits(Math.abs(pct), 2)}%`,
-    deltaTone: pct < 0 ? "negative" : "positive",
-    rangeData: makeRangeData(points.length ? points : fallback.rangeData["1D"]),
-    valueFormat,
-  }
-}
-
 export function buildFeedFromRangeSeries(
   seriesByRange: Record<TimeRangeId, Series>,
   valueFormat: ChartValueFormat,
@@ -69,7 +50,6 @@ export function buildFeedFromRangeSeries(
   }
 }
 
-/** The address in an explorer link: an EVM `0x` address, or the base58 account in a Solscan `/account/` link. */
 export function addressFromExplorerUrl(url?: string | null): string | null {
   return url?.match(/0x[a-fA-F0-9]{40}/)?.[0] ?? solscanAccountAddress(url)
 }
@@ -85,19 +65,7 @@ export function isPlaceholderHeroContractAddress(address?: string | null): boole
   return body.toLowerCase() === chunk.repeat(5)
 }
 
-/** A hero link is shown only when it is an https URL that does not wrap a synthetic placeholder address. */
 export function isSafeHeroLink(url?: string | null): url is string {
   if (!isSafeExternalUrl(url)) return false
   return !isPlaceholderHeroContractAddress(addressFromExplorerUrl(url))
-}
-
-function makeRangeData(points: ChartFeed["rangeData"]["1D"]): ChartRangeData {
-  return {
-    "1D": points,
-    "1W": points.slice(-7),
-    "1M": points.slice(-30),
-    "3M": points.slice(-90),
-    "1Y": points.slice(-365),
-    All: points,
-  }
 }

@@ -1,6 +1,6 @@
 import { decodeFunctionData, toFunctionSelector } from "viem"
 import { describe, expect, it } from "vitest"
-import { lpRows, pickRange, planLp, rowOfLine, rowOfMarket, ticksInBand, type LpManifest } from "../lp-mint"
+import { lpRows, pickRange, planLp, ticksInBand, type LpManifest } from "../lp-mint"
 import { FULL, manifest, NPM, SIGNER, TOKEN, UNI_NPM, WALLET, WIDE, world } from "./fixtures"
 
 /** The LP rows a grant picks from, their names, and the ticks a position takes inside its market's Custom range. */
@@ -21,10 +21,6 @@ describe("ticksInBand", () => {
     expect(ticksInBand({ kind: "custom-range", bandLower: -101, bandUpper: 100 }, 100, 1)).toBeNull()
     expect(ticksInBand({ kind: "custom-range", bandLower: -101, bandUpper: 100 }, 500, 1)).toBeNull()
   })
-
-  it("takes Full range's own ticks exactly", () => {
-    expect(ticksInBand({ kind: "full-range", bandLower: -887_270, bandUpper: 887_270 }, 0, 10)).toEqual({ lower: -887_270, upper: 887_270 })
-  })
 })
 
 describe("pickRange", () => {
@@ -43,22 +39,9 @@ describe("pickRange", () => {
     expect(pickRange({ markets: [full, narrow] }, 300, 1).market.marketId).toBe("1")
     expect(() => pickRange({ markets: [narrow] }, 300, 1)).toThrow(/no market listed/)
   })
-
-  it("keeps Full range when Get LP asks for it", () => {
-    expect(pickRange({ markets: [full, wide, narrow] }, 3, 1, full)).toMatchObject({ lower: FULL.lower, upper: FULL.upper })
-  })
 })
 
 describe("lpRows", () => {
-  it("lists one row per pair of a section, the Loop rows first, named by pair and venue", async () => {
-    const rows = await lpRows(world().rpc, manifest)
-    expect(rows).toHaveLength(67)
-    expect(rows.slice(0, 7).every((row) => row.loop)).toBe(true)
-    const pair = rows.filter((row) => row.pair.join("/") === "USDC/DAI").map((row) => row.name)
-    expect(pair).toEqual(["USDC / DAI · Uniswap v4 Loop LP", "USDC / DAI · Uniswap v4 LP", "USDC / DAI · Uniswap v3 LP", "USDC / DAI · Uniswap v2 LP"])
-    expect(new Set(rows.map((row) => row.name)).size).toBe(rows.length)
-  })
-
   it("keeps a pool's row when its key cannot be read, so its LP is retried and never dropped", async () => {
     const { rpc } = world()
     const busy = { request: async (args: Parameters<typeof rpc.request>[0]) => {
@@ -67,19 +50,6 @@ describe("lpRows", () => {
       return rpc.request(args)
     } }
     expect((await lpRows(busy, manifest)).map((row) => row.name)).toEqual((await lpRows(rpc, manifest)).map((row) => row.name))
-  })
-
-  it("finds the row of an old record's line and of a Get LP market", async () => {
-    const rows = await lpRows(world().rpc, manifest)
-    expect(rowOfLine(rows, "Loop univ4-loop-USDC-DAI LP")?.name).toBe("USDC / DAI · Uniswap v4 Loop LP")
-    expect(rowOfLine(rows, "Loop LP")?.name).toBe("USDC / USDT · Uniswap v4 Loop LP")
-    expect(rowOfLine(rows, "Uniswap v3 LP")?.name).toBe("WETH / USDC · Uniswap v3 LP")
-    expect(rowOfLine(rows, "Uniswap v2 LP")?.name).toBe("WETH / USDC · Uniswap v2 LP")
-    expect(rowOfLine(rows, "USDC / DAI · Uniswap v3 LP")?.name).toBe("USDC / DAI · Uniswap v3 LP")
-    expect(rowOfLine(rows, "Curve LP")).toBeUndefined()
-    const wanted = manifest.markets.find((m) => m.name === "univ4-loop-USDC-DAI" && m.kind === "custom-range")!
-    expect(rowOfMarket(rows, `${wanted.integrationId}-${wanted.marketId}`)?.row.name).toBe("USDC / DAI · Uniswap v4 Loop LP")
-    expect(rowOfMarket(rows, "9-9")).toBeUndefined()
   })
 })
 

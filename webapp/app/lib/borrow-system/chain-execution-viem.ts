@@ -92,7 +92,7 @@ export async function pendingHashOf(client: Pick<PublicClient, "getBlock"> | nul
 
 /**
  * A router call's wallet over a viem wallet client: one transaction per action, and its EIP-712 signatures. It never
- * sends a wallet batch (`wallet_sendCalls`): every batch made wallets warn (S7-54).
+ * sends a wallet batch (`wallet_sendCalls`): every batch made wallets warn.
  */
 export function viemRouterWallet(client: WalletClient<Transport, Chain, Account>, chainId = client.chain.id): RouterWallet {
   return {

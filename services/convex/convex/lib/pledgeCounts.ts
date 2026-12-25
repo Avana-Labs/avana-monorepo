@@ -21,10 +21,6 @@ async function moveCount(ctx: MutationCtx, chainId: number, market: string, by: 
   else if (by > 0) await ctx.db.insert("marketPledges", { chainId, integrationId, marketId, held: 1 });
 }
 
-/**
- * Folds one NFT's logs into where it is held now and moves the counts from where it was. Read again from its logs each
- * time, so a rerun changes nothing; an NFT without a row (written before the counts were kept) is counted once here.
- */
 export async function refreshNftPledge(ctx: MutationCtx, nft: Nft): Promise<void> {
   const events = await ctx.db
     .query("positionEvents")

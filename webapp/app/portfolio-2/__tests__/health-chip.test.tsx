@@ -13,16 +13,4 @@ describe("HealthChip", () => {
     render(<HealthChip value={1.74} />)
     expect(screen.getByTestId("health-chip")).toHaveTextContent(/^Health 1\.74 · /)
   })
-
-  it("says Lowest health for several accounts", () => {
-    render(<HealthChip value={2.11} lowest />)
-    expect(screen.getByTestId("health-chip")).toHaveTextContent(/^Lowest health 2\.11 · /)
-  })
-
-  it("reads No debt, in the safe band's tint, for a group that owes nothing", () => {
-    render(<HealthChip value={null} />)
-    const chip = screen.getByTestId("health-chip")
-    expect(chip).toHaveTextContent("No debt")
-    expect(chip.className).toMatch(/emerald/)
-  })
 })

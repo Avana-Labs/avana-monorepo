@@ -179,13 +179,7 @@ export const ingestCorpusIfVersionChanged = internalAction({
   },
 })
 
-/**
- * Cost-free deploy/health check: verifies the Avana knowledge corpus is ingested
- * and current. `ok: false` means the model will lose all protocol grounding
- * (search_avana_knowledge returns "unavailable") — run
- * internal.askAIRag.ingestCorpusIfVersionChanged. Wire into a deploy smoke check
- * or a monitor so a missing/ stale ingest is caught before users hit it.
- */
+/** Cost-free deploy/health check: verifies the Avana knowledge corpus is ingested and current. */
 export const corpusHealth = internalQuery({
   args: {},
   handler: async (ctx) => {

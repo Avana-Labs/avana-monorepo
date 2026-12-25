@@ -7,7 +7,6 @@ import { sharedMutation, useSharedQuery } from "@/app/lib/convex/shared-client-q
 
 export type PushState = "idle" | "working" | "enabled" | "denied" | "failed"
 
-/** VAPID public keys travel base64url; `PushManager.subscribe` wants the raw bytes. */
 export function base64UrlToBytes(value: string): Uint8Array<ArrayBuffer> {
   const padded = `${value}${"=".repeat((4 - (value.length % 4)) % 4)}`.replace(/-/g, "+").replace(/_/g, "/")
   const raw = atob(padded)
@@ -27,10 +26,7 @@ function browserSupportsPush(): boolean {
   return typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window
 }
 
-/**
- * Web Push for the signed-in wallet: supported when the browser has Push and the deployment has a VAPID key; enable
- * asks for permission, registers `/sw.js` and stores the subscription in Convex.
- */
+/** Web Push for the signed-in wallet: supported when the browser has Push and the deployment has a VAPID key; enable asks for permission, registers `/sw.js` and stores the subscription in Convex. */
 export function usePushNotifications(wallet: string | null) {
   const publicKey = useSharedQuery(api.wallet.push.publicKey, wallet ? {} : "skip") as string | null | undefined
   const [state, setState] = useState<PushState>("idle")
@@ -47,7 +43,6 @@ export function usePushNotifications(wallet: string | null) {
       .getRegistration("/sw.js")
       .then((registration) => registration?.pushManager.getSubscription())
       .then((subscription) => {
-        // On for this wallet only: a subscription another wallet turned on is not this one's.
         if (!cancelled) setState(subscription && wallet && pushWallet() === wallet.toLowerCase() ? "enabled" : "idle")
       })
       .catch(() => undefined)

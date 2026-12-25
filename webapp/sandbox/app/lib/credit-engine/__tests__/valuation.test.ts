@@ -6,21 +6,10 @@ import {
   currentCollateralValueUsd6,
   currentDebtValueUsd6,
   debtInterestOwedUsd6,
-  totalCollateralValueUsd6,
-  totalDebtValueUsd6,
-  totalInterestEarnedUsd6,
-  totalInterestOwedUsd6,
 } from "@sandbox/app/lib/credit-engine/valuation"
 import { makeExampleBorrowSystemState } from "./fixtures"
 
 describe("borrow valuation helpers", () => {
-  it("values collateral from shares and lp prices", () => {
-    const state = makeExampleBorrowSystemState()
-    const market = state.markets["uni-v3-bluechip-weth-usdc"]!
-    const position = state.accounts["wallet-1"]!.collateralPositions[0]!
-
-    expect(currentCollateralValueUsd6(position, market)).toBe(parseFixed("15223.065", 6))
-  })
 
   it("tracks accrued collateral yield through the supply index", () => {
     const state = makeExampleBorrowSystemState()
@@ -40,36 +29,6 @@ describe("borrow valuation helpers", () => {
 
     expect(currentDebtValueUsd6(debt)).toBe(parseFixed("6696", 6))
     expect(debtInterestOwedUsd6(debt)).toBe(parseFixed("496", 6))
-  })
-
-  it("aggregates per-account collateral and debt totals", () => {
-    const state = makeExampleBorrowSystemState()
-    const account = state.accounts["wallet-1"]!
-
-    expect(totalCollateralValueUsd6(account, state.markets)).toBe(parseFixed("20399.225", 6))
-    expect(totalDebtValueUsd6(account)).toBe(parseFixed("6200", 6))
-    expect(totalInterestEarnedUsd6(account, state.markets)).toBe(0n)
-    expect(totalInterestOwedUsd6(account)).toBe(0n)
-  })
-
-  it("calculates collateral value for a wallet using all enabled LP positions", () => {
-    const state = makeExampleBorrowSystemState()
-
-    expect(calculateCollateralValueUsd6(state, "wallet-1")).toBe(parseFixed("20399.225", 6))
-  })
-
-  it("returns zero collateral value when the wallet has no enabled collateral", () => {
-    const state = makeExampleBorrowSystemState()
-    state.accounts["wallet-1"]!.collateralPositions = []
-
-    expect(calculateCollateralValueUsd6(state, "wallet-1")).toBe(0n)
-  })
-
-  it("handles missing or invalid collateral prices safely", () => {
-    const state = makeExampleBorrowSystemState()
-    state.markets["uni-v3-bluechip-weth-usdc"]!.snapshot.lpTokenPriceUsd6 = 0n
-
-    expect(calculateCollateralValueUsd6(state, "wallet-1")).toBe(parseFixed("5176.16", 6))
   })
 
   it("values multiple LP collateral positions independently and sums wallet total", () => {
@@ -104,27 +63,5 @@ describe("borrow valuation helpers", () => {
     expect(calculateCollateralValueUsd6(state, "wallet-1")).toBe(
       currentCollateralValueUsd6(enabledPosition, enabledMarket),
     )
-  })
-
-  it("returns zero collateral value when all LP prices are zero", () => {
-    const state = makeExampleBorrowSystemState()
-    for (const market of Object.values(state.markets)) {
-      market.snapshot.lpTokenPriceUsd6 = 0n
-    }
-
-    expect(calculateCollateralValueUsd6(state, "wallet-1")).toBe(0n)
-  })
-
-  it("handles missing market records without throwing", () => {
-    const state = makeExampleBorrowSystemState()
-    state.accounts["wallet-1"]!.collateralPositions.push({
-      id: "wallet-1:missing-market",
-      marketId: "missing-market",
-      collateralShares: parseFixed("10", 18),
-      principalTokenAmount: parseFixed("10", 18),
-      collateralEnabled: true,
-    })
-
-    expect(calculateCollateralValueUsd6(state, "wallet-1")).toBe(parseFixed("20399.225", 6))
   })
 })

@@ -12,11 +12,7 @@ const reply = (status: number, code: string, message: string) =>
 
 const text = (value: unknown) => (typeof value === "string" ? value : undefined)
 
-/**
- * A Support Center request from a visitor without a wallet. The backend cannot see who calls it, so this route names
- * the visitor (their IP, with the server's secret) and each one has an hourly limit of their own (support.ts). Without
- * the backend's address or secret it answers `not_configured`, and the form sends straight to the backend instead.
- */
+/** The backend cannot see who calls it, so this route names the visitor (their IP, with the server's secret) and each one has an hourly limit of their own (support.ts). */
 export async function POST(request: Request) {
   if (!assertSameOrigin(request)) return reply(403, "FORBIDDEN", "FORBIDDEN: same-origin requests only.")
   const url = process.env.NEXT_PUBLIC_CONVEX_URL

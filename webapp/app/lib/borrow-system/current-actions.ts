@@ -344,7 +344,7 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
       } else {
         if (!account) throw new CurrentActionError("Pledge collateral in this market first.")
         const owed = await readDebt(chain, account, reserve.reserveId)
-        // An amount within 5 bps of the debt is a full repay (#25): the "Outstanding debt" figure was read a moment ago
+        // An amount within 5 bps of the debt is a full repay: the "Outstanding debt" figure was read a moment ago
         // and interest has grown since, so repaying it exactly left dust (health 59.2M, "Repay debt first" on Remove).
         // A full repay pulls the debt plus a buffer and the router returns what the debt does not take.
         const nearFull = amount * 10_000n >= owed * 9_995n

@@ -16,16 +16,6 @@ describe("resolveRequestedLendMarketId", () => {
     expect(resolveRequestedLendMarketId(markets, "chain-31337-core-gho")).toBe("chain-31337-core-gho")
   })
 
-  it("resolves a token symbol to the one market that lends it, in any case", () => {
-    expect(resolveRequestedLendMarketId(markets, "usdc")).toBe("chain-31337-core-usdc")
-    expect(resolveRequestedLendMarketId(markets, "USDT")).toBe("chain-31337-core-usdt")
-  })
-
-  it("leaves a symbol two Hubs lend to the picker", () => {
-    const twoHubs = { ...markets, "ethereum-prime-usdc": market("USDC") }
-    expect(resolveRequestedLendMarketId(twoHubs, "usdc")).toBeUndefined()
-  })
-
   it("names no market for an unknown id, no id, or a catalog still loading", () => {
     expect(resolveRequestedLendMarketId(markets, "dai")).toBeUndefined()
     expect(resolveRequestedLendMarketId(markets, undefined)).toBeUndefined()

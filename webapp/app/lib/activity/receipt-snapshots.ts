@@ -3,12 +3,7 @@
 import { useCallback, useSyncExternalStore } from "react"
 import type { TransactionReceiptData } from "@/app/components/action-page/transaction-receipt"
 
-/**
- * The receipt each action showed when it finished, by its hash, so its Activity row opens the very same receipt
- * (/activity/[hash]): the title, the token icons and the rows the action itself wrote, which no stored row
- * carries (a Loop's debt added and borrow APR, a Withdraw's earnings). Kept in this browser; a receipt opened elsewhere
- * is rebuilt from the stored transaction in the same layout.
- */
+/** The receipt each action showed when it finished, by its hash, so its Activity row opens the very same receipt (/activity/[hash]): the title, the token icons and the rows the action itself wrote, which no stored row carries (a Loop's debt added and borrow APR, a Withdraw's earnings). */
 export type RememberedReceipt = Omit<TransactionReceiptData, "animate" | "hashHref" | "hashExternal">
 
 const STORAGE_KEY = "avana:receipts"
@@ -41,7 +36,6 @@ function notify() {
   for (const listener of listeners) listener()
 }
 
-/** Remembers the receipt an action showed. Best effort: storage may be full or blocked. */
 export function rememberReceipt(hash: string, data: TransactionReceiptData): void {
   if (typeof window === "undefined" || !hash) return
   const key = receiptKey(hash)

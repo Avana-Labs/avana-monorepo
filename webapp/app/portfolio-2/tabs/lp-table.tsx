@@ -26,41 +26,20 @@ import { cn } from "@/lib/utils"
 import { usageLevel, type LpAccountFigures, type UsageLevel } from "../lp-account-model"
 import { BAND_FILL, HealthChip, StatusPill, VenueIcon } from "./group-primitives"
 
-/*
- * The Portfolio's LP tables (Borrow's accounts, Loop's loops and markets, Wallet's pools)
- * (lp-row-final): a # column only where asked (`numbered`: Wallet's pools); an asset cell of exactly two lines, never cut (the pair, then the venue's
- * logo and the pool's kind); figures sized so the longest real names and numbers ("WETH / WBTC / USDC",
- * "$17,482,961.37") fit whole in the page's 732px main column; one row button, and a chevron that opens the account's
- * own grey card under the row. Below md each row stacks as a card: the asset and its chevron, then its figures, each
- * under its label.
- */
+/* The Portfolio's LP tables (Borrow's accounts, Loop's loops and markets, Wallet's pools) (lp-row-final): a # column only where asked (`numbered`: Wallet's pools); an asset cell of exactly two lines, never cut (the pair, then the venue's logo and the pool's kind); figures sized so the longest real names and numbers ("WETH / WBTC / USDC", "$17,482,961.37") fit whole in the page's 732px main column; one row button, and a chevron that opens the account's own grey card under the row. */
 
-/**
- * The header strip's expand-all chevron: each press bumps `version` and sets `open`, and every account row follows it
- * (a row's own tap still opens or closes it alone).
- */
 const LpExpandAllContext = createContext<{ open: boolean; version: number } | null>(null)
 
-/**
- * A value column: its header and its widest content (px, padding included), which the table spaces out evenly from md. `wideOnly` columns give way between lg and
- * xl, where the rail beside the table leaves the Asset column too little room for a fourth figure.
- */
 export type LpTableColumn = { id: string; label: ReactNode; px: number; wideOnly?: boolean }
 
-/** The table's columns, so each row's cell can give way where its column does. */
 const LpColumnsContext = createContext<readonly LpTableColumn[]>([])
 const LpNumberedContext = createContext(false)
 
 /** The # column, as the Tokens table's above it. */
 const LP_INDEX_PX = 48
 
-/** The class of a `wideOnly` column's col, header and cells. */
 const WIDE_ONLY_CLASS = "lg:max-xl:hidden"
 
-/**
- * The row buttons' column: a table chip (88px) and, on an account, its 32px "more" button and the 32px chevron, then
- * the cell's padding.
- */
 export const LP_ACTION_PX = { chip: 104, chipAndChevron: 180 } as const
 
 const VALUE_CELL_PADDING = "px-3 py-2"
@@ -69,13 +48,8 @@ const ACTION_CELL_PADDING = "py-2 pl-0 pr-4"
 
 /** The longest real pair beside its icons ("WETH / WBTC / USDC"), its padding included. */
 const LP_ASSET_PX = 224
-/** The page's main column from xl, and at 1024 beside the rail. */
 const LP_ROW_PX = { full: 732, lg: 595 } as const
 
-/**
- * The value columns' widths with even gaps (F17), known before the rows are: the pair and its figures share the room,
- * the row buttons keep theirs. The tab's stacked tables (one per Spoke) have the same columns, so they line up.
- */
 export function lpColumnWidths(
   columns: readonly LpTableColumn[],
   actionPx: number,
@@ -97,11 +71,6 @@ export function lpColumnWidths(
   return columns.map((column, index) => ({ base: base[index + first], lg: lg[kept.indexOf(column) + first] }))
 }
 
-/**
- * An LP table: its header strip (Asset, the value columns, the row buttons' column) over its rows. The Asset column
- * takes what the value and button columns leave; from md they keep their widths, so every figure stays on one line.
- * Below md (the columns no longer fit the longest pair whole) the table stacks its rows as cards.
- */
 export function LpTable({
   columns,
   assetLabel,
@@ -111,7 +80,6 @@ export function LpTable({
   children,
 }: {
   columns: readonly LpTableColumn[]
-  /** A # column before the asset; each row then takes its `index`. */
   numbered?: boolean
   assetLabel?: ReactNode
   actionLabel?: string
@@ -174,12 +142,6 @@ export function LpTable({
   )
 }
 
-/**
- * An LP's two lines: the pair alone ("WETH / WBTC / USDC"), then its venue's 16px logo and the pool's kind
- * ("v4 · 0.01% fee tier", "80/20 weighted", "Stable pool", "Blue-chip loop"). Each stays on one line; the table sizes
- * its columns so the longest real pair fits, and where the rail leaves it less (1024, lg with the rail) a line ends in an
- * ellipsis rather than running under the next column ("USDC / USDT$38,505.36").
- */
 export function LpAssetCell({
   icon,
   pair,
@@ -205,7 +167,6 @@ export function LpAssetCell({
   )
 }
 
-/** A figure over its caption in an LP row; stacked (below md), it sits under its column's label. */
 export function LpFigure({
   label,
   value,
@@ -237,14 +198,9 @@ export function LpFigure({
 const ROW_CLASS = cn(
   TABLE_ROW_CLASS,
   "group transition-colors",
-  // Stacked: the row is a card, its asset (and chevron) on the first line and its figures wrapping under it.
   "max-md:flex max-md:h-auto max-md:flex-wrap max-md:items-center max-md:gap-x-6 max-md:gap-y-2 max-md:border-b max-md:border-border max-md:px-1 max-md:py-3",
 )
 
-/**
- * One LP row. An account (`card`) ends on its one button and a chevron that opens its card under the row; the row's
- * tap toggles it too. Any other row (`href`) ends on its button, and its tap opens that action, as the button does.
- */
 export function LpTableRow({
   asset,
   cells,
@@ -257,12 +213,10 @@ export function LpTableRow({
   index,
 }: {
   asset: ReactNode
-  /** The row's place in a `numbered` table, from 0. */
   index?: number
   cells: readonly ReactNode[]
   action?: ReactNode
   card?: ReactNode
-  /** The chevron's name for screen readers ("Show details for WETH / USDC"). */
   toggleLabel?: string
   href?: string
   linkLabel?: string
@@ -309,7 +263,6 @@ export function LpTableRow({
             ASSET_CELL_PADDING,
             numbered && "pl-3",
             TABLE_ROW_HOVER_BG,
-            // Stacked, the asset fills the first line beside the chevron.
             "max-md:min-w-0 max-md:p-0",
             expandable ? "max-md:w-[calc(100%-52px)]" : "max-md:w-full",
           )}
@@ -346,7 +299,6 @@ export function LpTableRow({
             ACTION_CELL_PADDING,
             TABLE_ROW_HOVER_BG,
             "text-right max-md:order-2 max-md:ml-auto max-md:p-0",
-            // Stacked, a row with no card is its own link: its button gives way.
             !expandable && "max-md:hidden",
           )}
           onClick={(event) => event.stopPropagation()}
@@ -393,7 +345,6 @@ export function UsageTag({ pct, level }: { pct: string; level: UsageLevel }) {
   )
 }
 
-/** One labelled figure of the card's top line. */
 export function LpCardCell({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
     <div className="min-w-0">
@@ -421,12 +372,7 @@ export function LpHealthCell({ healthFactor }: { healthFactor: number | null }) 
 export const shortPct = (value: number | null | undefined) =>
   value == null || !Number.isFinite(value) ? "—" : `${formatNumber(value, { maximumFractionDigits: 1 })}%`
 
-/**
- * The account's bar, on a scale from 0 to its liquidation threshold: its debt over its collateral filled in its usage
- * colour, a black tick at the collateral factor (its borrow limit), and the liquidation zone in Avana's cyan from the
- * tick to the end.
- * Under it, the legend: the debt's share of the collateral, the borrow limit, and the liquidation threshold.
- */
+/** The account's bar, on a scale from 0 to its liquidation threshold: its debt over its collateral filled in its usage colour, a black tick at the collateral factor (its borrow limit), and the liquidation zone in Avana's cyan from the tick to the end. */
 export function LpUsageBar({
   figures,
   collateralFactorPct,
@@ -487,7 +433,6 @@ export function LpUsageBar({
   )
 }
 
-/** A translated sentence with its `{name}` placeholders replaced by nodes, in whatever order the language puts them. */
 export function fillSentence(template: string, parts: Readonly<Record<string, ReactNode>>): ReactNode[] {
   return template.split(/(\{\w+\})/).map((piece, index) => {
     const name = /^\{(\w+)\}$/.exec(piece)?.[1]
@@ -495,7 +440,6 @@ export function fillSentence(template: string, parts: Readonly<Record<string, Re
   })
 }
 
-/** The summary's figures: black, and red only for a net that loses money. */
 export const EARN_CLASS = "font-medium text-foreground"
 export const PAY_CLASS = "font-medium text-foreground"
 export const netClass = (netPct: number | null) =>
@@ -509,11 +453,6 @@ export function signedPct(value: number | null): string {
   return `${value > 0 ? "+" : "\u2212"}${body}%`
 }
 
-/**
- * The account's card under its row, in the header strip's light grey: one line of figures, the bar, a centred sentence
- * on its year of fees and interest. Its actions are the row's button and menu; a phone draws its own cards
- * (phone-list.tsx) and holds the actions in the page's pinned bar.
- */
 export function LpAccountCard({
   cells,
   bar,

@@ -17,11 +17,6 @@ function UmbrellaCardBody({ tab = "stake", asset, amount }: CardProps) {
   return <UmbrellaSidebar marketId={marketId} onMarketChange={setPicked} initialTab={tab} initialAmount={amount} />
 }
 
-/**
- * The Umbrella page's action card on its own, for Ask AI: opened on a tab and reserve, with the amount filled in. It
- * brings its own Umbrella provider (the Sandbox one on Sandbox pages), so its main button runs the same one-prompt
- * flow as /umbrella.
- */
 export function UmbrellaStakeCard(props: CardProps) {
   const [deployments] = useState(() => (isSandboxPage() ? [] : chainUmbrellaDeployments()))
   if (isSandboxPage()) {

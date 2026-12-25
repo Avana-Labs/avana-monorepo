@@ -1,15 +1,11 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// One wallet's account in one market as the app shows it, from its Spoke's `getUserAccountData` and debt reads:
-// health factor (null with no debt), collateral and debt in USD, each debt in base units, and the gates that stop
-// an action. Aave values are USD × 1e26 and the debt value that × RAY; the average collateral factor is WAD and the
-// risk premium basis points (Aave V4 `ISpoke.UserAccountData`).
+// One wallet's account in one market as the app shows it, from its Spoke's `getUserAccountData` and debt reads: health factor (null with no debt), collateral and debt in USD, each debt in base units, and the gates that stop an action.
 
 const MAX_UINT = (1n << 256n) - 1n;
 const VALUE_UNIT = 10n ** 26n;
 const RAY = 10n ** 27n;
 
-/** The AccountView fields this summary reads; viem decodes the struct to an object with these names. */
 export interface AccountViewLike {
   readonly blockNumber: bigint;
   readonly integrationId: number;
@@ -33,7 +29,6 @@ export interface AccountSummary {
   readonly marketId: string;
   readonly proxy: string;
   readonly deployed: boolean;
-  /** Null when the account has no debt (Aave reports `2^256 − 1`). */
   readonly healthFactor: number | null;
   readonly collateralUsd: number;
   readonly debtUsd: number;
@@ -42,7 +37,6 @@ export interface AccountSummary {
   readonly walletFrozen: boolean;
   readonly breakerReasons: number;
   readonly debts: readonly { readonly reserveId: string; readonly asset: string; readonly total: string; readonly paused: boolean; readonly priceFresh: boolean }[];
-  /** The gate flags as booleans, by name (`borrowAllowed`, `withdrawWithDebtAllowed`, ...). */
   readonly gates: Readonly<Record<string, boolean>>;
   readonly blockNumber: string;
 }

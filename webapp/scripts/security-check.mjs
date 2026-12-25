@@ -72,7 +72,6 @@ const publicBypassFlags = [
 
 if (process.env.VERCEL || process.env.CI) {
   for (const key of publicBypassFlags) {
-    // Flags are enabled with "1" or "true". Either value is a failure in CI/deploy builds.
     if (process.env[key] === "1" || process.env[key] === "true") {
       fail(`Public bypass flag must not be enabled in CI/deploy builds: ${key}`)
     }

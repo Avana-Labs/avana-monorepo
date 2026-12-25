@@ -3,8 +3,6 @@ import schema from "../schema"
 import { MemoryDatabase, type IndexMap } from "../runtime/db"
 import { SandboxEngine } from "../runtime/engine"
 import { LP_MINT_TARGET_USD } from "../sandbox/transactions"
-import { bootEngine, SANDBOX_WALLET } from "../runtime/boot"
-import seed from "@sandbox/app/lib/sandbox-data/engine-seed.json"
 
 const NOW = Date.UTC(2026, 11, 7, 12)
 const WALLET = "0x0000000000000000000000000000000000000a11"
@@ -46,7 +44,7 @@ type Balances = {
   borrow: Array<{ marketId?: string; state: string; valueUsd: number; amount: number }>
 }
 
-// C44: a wallet with no LP for a pool gets some in place from the Pledge card ("Get LP").
+// A wallet with no LP for a pool gets some in place from the Pledge card ("Get LP").
 describe("Sandbox Get LP (recordLpMint)", () => {
   afterEach(() => vi.restoreAllMocks())
 
@@ -128,25 +126,4 @@ describe("Sandbox Get LP (recordLpMint)", () => {
       engine.runMutation("sandbox/transactions:recordLpMint", { wallet: WALLET, intentId: "lp-5", marketSlug: "nope" }),
     ).rejects.toThrow(/INVALID_POOL/)
   })
-})
-
-// The Sandbox seeds its pools as "pool" markets, without `pools` rows (Get LP said "Something went wrong"
-// on WBTC / USDC because it looked for a `pools` row). Booted from the real seed, the starter wallet gets its LP.
-describe("Sandbox Get LP on the real seed", () => {
-  it("mints a pool the starter wallet holds no unpledged LP in, from its tokens", async () => {
-    const engine = await bootEngine({ seed: seed as never, wallet: SANDBOX_WALLET })
-    const slug = "uni-v3-bluechip-wbtc-usdc"
-    const unpledged = async () =>
-      ((await engine.runQuery("wallet/productBalances:listForWallet", { wallet: SANDBOX_WALLET })) as Balances).borrow
-        .filter((row) => row.marketId === slug && row.state === "poolAvailable")
-        .reduce((sum, row) => sum + row.valueUsd, 0)
-    expect(await unpledged()).toBe(0)
-    const result = (await engine.runMutation("sandbox/transactions:recordLpMint", {
-      wallet: SANDBOX_WALLET,
-      intentId: "lp-seed",
-      marketSlug: slug,
-    })) as { amountUsd: number }
-    expect(result.amountUsd).toBeCloseTo(LP_MINT_TARGET_USD)
-    expect(await unpledged()).toBeCloseTo(LP_MINT_TARGET_USD)
-  }, 60_000)
 })

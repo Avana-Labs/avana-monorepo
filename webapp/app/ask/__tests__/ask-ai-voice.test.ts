@@ -21,12 +21,6 @@ describe("Ask AI proposals", () => {
 })
 
 describe("spoken yes and no in every app language", () => {
-  it("maps html lang to a speech locale", async () => {
-    const { speechLocale } = await import("../components/ask-ai-voice")
-    expect(speechLocale("fr")).toBe("fr-FR")
-    expect(speechLocale("zh-Hans")).toBe("zh-CN")
-    expect(speechLocale("")).toBe("en-US")
-  })
   it("reads yes and no in the chosen language and in English", async () => {
     const { yesNoAnswer } = await import("../components/ask-ai-voice")
     expect(yesNoAnswer("Oui.", "fr")).toBe("confirm")

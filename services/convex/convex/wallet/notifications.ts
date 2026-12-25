@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The signed-in wallet's notifications (written by lib/notifications.ts): `list` newest first with an optional category
-// and text search, `unreadCount`, `markRead`, `markAllRead` and `clearAll`. Every function is gated on the wallet's own
-// session.
+// The signed-in wallet's notifications (written by lib/notifications.ts): `list` newest first with an optional category and text search, `unreadCount`, `markRead`, `markAllRead` and `clearAll`.
 
 import { v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
@@ -83,10 +81,6 @@ export const unreadCount = query({
   },
 });
 
-/**
- * Marks the given notifications read: a For you card dismissed, or a notification opened from the panel. Ids that are
- * not the wallet's own notifications, or are already read or gone, are skipped. Returns how many changed.
- */
 export const markRead = mutation({
   args: { wallet: v.string(), ids: v.array(v.string()) },
   handler: async (ctx, { wallet, ids }): Promise<{ updated: number }> => {
@@ -106,7 +100,6 @@ export const markRead = mutation({
   },
 });
 
-/** Marks every unread notification read; returns how many changed. */
 export const markAllRead = mutation({
   args: { wallet: v.string() },
   handler: async (ctx, { wallet }): Promise<{ updated: number }> => {
@@ -119,7 +112,6 @@ export const markAllRead = mutation({
   },
 });
 
-/** Deletes the wallet's notifications; returns how many were removed. */
 export const clearAll = mutation({
   args: { wallet: v.string() },
   handler: async (ctx, { wallet }): Promise<{ deleted: number }> => {
@@ -136,12 +128,6 @@ const usd8 = (s: string) => (/^\d{1,40}$/.test(s) ? Number(BigInt(s)) / USD8 : 0
 /** Reads per table a digest makes at most: it is computed on every read, so it stays small. */
 const DIGEST_READS = 50;
 
-/**
- * The notifications drawer's digest for the wallet (lib/digest.ts), from what the backend already holds: the keeper's
- * health reports and the indexed positions (Borrow accounts and their alert levels), the rewards alert state, the
- * wallet's own intents (stuck and failed transactions), the rate-change notifications of the last day and the
- * portfolio snapshots (value and its 24-hour change) and the Lend supplies (a day of interest, the best performer). Confirmed transactions are left to Activity.
- */
 export const digest = query({
   args: { wallet: v.string() },
   handler: async (ctx, { wallet }): Promise<Digest> => {
@@ -156,12 +142,10 @@ export const digest = query({
       ctx.db.query("intents").withIndex("by_wallet", (q) => q.eq("wallet", w)).order("desc").take(DIGEST_READS),
       ctx.db.query("notifications").withIndex("by_wallet_created", (q) => q.eq("wallet", w).gt("createdAt", since)).order("desc").take(DIGEST_READS * 2),
       ctx.db.query("walletSnapshots").withIndex("by_wallet_day", (q) => q.eq("wallet", w).gt("day", since - DIGEST_PERIOD_MS)).order("desc").take(DIGEST_READS * 4),
-      // The wallet's Lend supplies, as the indexer folds them (shareBalances): the brief's earned figure and best performer.
       ctx.db.query("shareBalances").withIndex("by_holder", (q) => q.eq("holder", w)).take(DIGEST_READS),
     ]);
     const alerts = alertSettingsFor(profile);
 
-    // Borrow accounts: the keeper reports those below 2; one it does not report is healthier than that.
     const hfByKey = new Map(watched.map((r) => [healthPositionKey(r.chainId, r.spoke, r.proxy), { hf: r.healthFactor, at: r.updatedAt }]));
     const accounts = [];
     for (const p of positions) {
@@ -190,7 +174,6 @@ export const digest = query({
       }
     }
 
-    // Rate moves: the newest per asset side, a move that cost the wallet first.
     const moves = new Map<string, DigestItem>();
     for (const n of recent) {
       if (n.kind !== "rate-change") continue;
@@ -215,7 +198,6 @@ export const digest = query({
       });
     }
     const { earnedUsd, best } = supplyBrief(supplies);
-    // Ask AI check-ins that fired and are still unread.
     needs.push(
       ...checkinItems(
         recent.filter((n) => n.kind === "ask-checkin").map((n) => ({ id: String(n._id), title: n.title, body: n.body, at: n.createdAt, read: n.readAt !== undefined, href: n.href })),
@@ -242,7 +224,6 @@ export const digest = query({
   },
 });
 
-/** Daily: deletes notifications older than 90 days, a batch per run, rescheduling itself until none are left. */
 export const prune = internalMutation({
   args: {},
   handler: async (ctx): Promise<{ deleted: number }> => {

@@ -1,13 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-/**
- * The figures of a request, written the one way the request readers parse: "1500.5". People write "1,5 ETH",
- * "10.000 USDC", "10 000", "1万" and "10 mil"; read as English, "1,5 ETH" filled a card with 15 ETH and "10.000" with
- * 10. A figure that can be read two ways a thousand times apart is not guessed: it is left out, and
- * the card asks for the amount.
- */
 
-/** Arabic-Indic, Persian, Devanagari and full-width digits as plain ones. */
 const DIGIT_ZEROS = [0x0660, 0x06f0, 0x0966, 0xff10]
 function plainDigits(text: string): string {
   return text
@@ -20,13 +13,9 @@ function plainDigits(text: string): string {
     .replace(/(\d)\u066c(?=\d)/g, "$1,")
 }
 
-/**
- * Words and letters only a language with a decimal comma has: the action verbs of the app's languages, their "please"
- * and "I want", and accented letters. One of them settles it, whatever English word stands beside ("Stake 2.500 GHO bitte").
- */
+/** Words and letters only a language with a decimal comma has: the action verbs of the app's languages, their "please" and "I want", and accented letters. */
 const DECIMAL_COMMA =
   /[а-яёğışçäöüßãõñéèêëàâîïôûùœáíóú¿¡]|(?<!\p{L})(?:deposit(?:a|ar|e|en|o)|ingres\p{L}*|aport\p{L}*|retir(?:a|ar|er|e|ez|o)|saca|sacar|saque|sacas|pide|pedir|pido|toma|tomar|presta\p{L}*|prete\p{L}*|emprunt\p{L}*|emprest\p{L}*|devuelv\p{L}*|devolver|devolv\p{L}*|paga|pagar|pago|rembours\p{L}*|reembols\p{L}*|cambi(?:a|ar|o)|intercambi\p{L}*|convert(?:ir|er|e|ie|o)|convierte|compr(?:a|ar|o)|vend(?:e|er|o|re|ez)|achet\p{L}*|vers(?:er|ez)|troc(?:a|ar)|echange\p{L}*|apalanc\p{L}*|alavanc\p{L}*|einzahl\p{L}*|abheb\p{L}*|auszahl\p{L}*|hinterleg\p{L}*|anleg\p{L}*|nehm\p{L}*|kauf\p{L}*|verkauf\p{L}*|umwandel\p{L}*|umtausch\p{L}*|wechsel\p{L}*|zahl\p{L}*|zurueck\p{L}*|leih\p{L}*|ausleih\p{L}*|tausch\p{L}*|hebe|heb|opnem\p{L}*|haal|halen|betaal\p{L}*|terugbetal\p{L}*|aflossen|verkoop|omwissel\p{L}*|inleg\p{L}*|stort\p{L}*|deponeer|leen|lenen|ruil\p{L}*|wissel\p{L}*|neem|yat[iı]r\p{L}*|yatir\p{L}*|setor\p{L}*|simpan|tarik|ambil|pinjam\p{L}*|bayar|lunasi|tukar\p{L}*|haz|faz|mets|mettre|coloc\p{L}*|poner|quiero|quero|veux|voudrais|puedes|puedo|pouvez|peux|m[oö]chte|moechte|bitte|alsjeblieft|graag|tolong|ingin|mau|stp|svp|gegen|tegen|contra|contre|dengan|untuk|avec|dans|saya|mijn|meine?[nmr]?)(?!\p{L})/iu
-/** Little words those languages share with others ("en", "a", "con"): they settle it only with no English request beside them. */
 const MAYBE_DECIMAL_COMMA =
   /(?<!\p{L})(?:mach|pon|bucle|en|em|in|sur|para|pour|voor|con|com|mit|met|mi|meu|mon|mein|di|ke|de|del|da|do|von|van|por|favor)(?!\p{L})/iu
 const ENGLISH_REQUEST =
@@ -36,7 +25,6 @@ function writesDecimalComma(text: string): boolean {
   return DECIMAL_COMMA.test(text) || (MAYBE_DECIMAL_COMMA.test(text) && !ENGLISH_REQUEST.test(text))
 }
 
-/** "10 mil", "10 Tausend", "10 тыс", "10 ألف": a thousand and a million in the app's languages. Not English "mil". */
 const FOREIGN_SCALES: ReadonlyArray<readonly [RegExp, number]> = [
   [/^(?:mil|mille|tausend|tsd|duizend|bin|ribu|rb|тысяч\p{L}*|тыс|к|ألف|آلاف|الف|हज़ार|हजार)(?!\p{L})\.?/iu, 1_000],
   [/^लाख(?!\p{L})/iu, 100_000],
@@ -80,20 +68,13 @@ const hanDigits = (figure: string) => {
   return /^\d/.test(digits) ? digits : `1${digits}`
 }
 
-/**
- * Before a figure: not inside a word or a name ("v3", "0x4a3f"). Chinese, Japanese and Korean put no space there, so a
- * letter of theirs is not one ("存入1万USDC" opened a card for 1 USDC).
- */
 const NOT_IN_WORD = "(?<![\\p{Script=Latin}\\p{Script=Cyrillic}\\p{Script=Arabic}\\p{Script=Devanagari}\\d.,"
 
-/** Tokens nobody writes to a thousandth: "2.500 USDC" is 2,500 to some and 2.5 to others. */
 const DOLLAR_TOKEN_NEXT = /^\s*(?:(?:de|of|von|van)\s+)?(?:usdc|usdt|gho|dai|usds|usde|usdg|eurc|crvusd|frxusd|rlusd|usd|dollars?)(?![a-z])/i
 
-/** "USDC 1.500 einzahlen": the only token named is a dollar one, wherever it stands. */
 const ANY_DOLLAR_TOKEN = /(?<![a-z])(?:usdc|usdt|gho|dai|usds|eurc|crvusd)(?![a-z])/i
 const OTHER_TOKEN = /(?<![a-z])(?:w?eth|w?btc|cbbtc|cbeth|reth|w?steth|weeth|aave|link|crv|uni|sol|arb|op|ldo|bal|pepe)(?![a-z])/i
 
-/** A written figure as a number; null when it can be read two ways ("1,234 ETH" in German is 1.234). */
 function figureOf(raw: string, comma: boolean, dollars: boolean): number | null {
   const dots = raw.split(".").length - 1
   const commas = raw.split(",").length - 1
@@ -106,40 +87,29 @@ function figureOf(raw: string, comma: boolean, dollars: boolean): number | null 
   const separator = dots ? "." : ","
   const parts = raw.split(separator)
   const grouped = parts[0]!.length <= 3 && !/^0/.test(parts[0]!) && parts.slice(1).every((part) => part.length === 3)
-  // "1,00,000": Indian grouping.
   if (parts.length > 2) return grouped || /^\d{1,2}(?:,\d{2})+,\d{3}$/.test(raw) ? Number(parts.join("")) : null
   if (!grouped) return Number(parts.join("."))
   if (separator === ",") return comma ? null : Number(parts.join(""))
-  // "10.000": ten thousand dollars where a comma is the decimal; "1.234 ETH" there is 1,234 to some and, as wallets
-  // write it, 1.234 to others. In English nobody writes ten, or two and a half dollars, that
-  // way, so it is not guessed; "1.234 ETH" is a plain decimal.
+  // "10.000": ten thousand dollars where a comma is the decimal; "1.234 ETH" there is 1,234 to some and, as wallets write it, 1.234 to others.
   if (comma) return dollars ? Number(parts.join("")) : null
   return dollars || parts[1]!.endsWith("0") ? null : Number(raw)
 }
 
 const plain = (value: number) => (Number.isFinite(value) ? String(Number(value.toFixed(12))) : "")
 
-/**
- * The text with every figure written plainly, and whether one was left out because it can be read two ways. `text` is
- * for the request readers only: the model always gets the asker's own words.
- */
+/** The text with every figure written plainly, and whether one was left out because it can be read two ways. */
 export function withPlainAmounts(prompt: string): { text: string; unclear: boolean } {
   let unclear = false
   const comma = writesDecimalComma(prompt)
   const dollarsOnly = ANY_DOLLAR_TOKEN.test(prompt) && !OTHER_TOKEN.test(prompt)
   const source = plainDigits(prompt)
     .replace(HAN_FIGURE, hanDigits)
-    // ".5 ETH", "100USDC".
     .replace(new RegExp(`${NOT_IN_WORD}])\\.(?=\\d)`, "gu"), "0.")
     .replace(/(\d[km]?)(?=(?:usdc|usdt|gho|dai|usds|eurc|usde|usdg|w?eth|w?btc|cbbtc|cbeth|reth|w?steth|weeth|aave|link|crvusd|frxusd|rlusd)(?![\p{L}\d]))/giu, "$1 ")
-    // "10 000", with a plain, no-break or thin space.
     .replace(new RegExp(`${NOT_IN_WORD}])(\\d{1,3})((?:[ \\u00a0\\u2009\\u202f]\\d{3})+)(?!\\d)`, "gu"), (_match, first: string, rest: string) => first + rest.replace(/\D/g, ""))
-    // "1'500", as the Swiss write it.
     .replace(/(?<=\d)['\u2019](?=\d{3}(?!\d))/g, "")
-    // A full-width comma or stop between digits.
     .replace(/(\d)[，](?=\d)/g, "$1,")
     .replace(/(\d)[．](?=\d)/g, "$1.")
-  // A figure inside a word or a name ("v3", "0x4a3f", "80/20") is not an amount.
   const text = source.replace(new RegExp(`${NOT_IN_WORD}/])(\\$?)(\\d+(?:[.,]\\d+)*)((?:\\s*[十십百백千천万萬만億亿억](?:\\d+)?)*)`, "gu"), (match, dollar: string, raw: string, han: string, offset: number) => {
     const value = figureOf(raw, comma, dollar === "$" || dollarsOnly || DOLLAR_TOKEN_NEXT.test(source.slice(offset + match.length)))
     if (value === null) {

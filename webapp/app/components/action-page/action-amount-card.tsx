@@ -34,8 +34,7 @@ import { useMediaQuery } from "@/app/lib/use-media-query"
 import type { HomeBorrowToken } from "@/app/lib/borrow-system/home-contracts"
 import { ScopedMorphIcon } from "@/app/components/morph"
 
-// The asset picker and the phone's asset sheet: Radix Dialog and its focus and scroll locks (about 22 KiB gzip) load
-// after the page is idle, not before the first paint (bundle analysis).
+// The asset picker and the phone's asset sheet: Radix Dialog and its focus and scroll locks (about 22 KiB gzip) load after the page is idle, not before the first paint (bundle analysis).
 const loadTokenPicker = () => import("@/app/components/home/token-picker-dialog")
 const loadAssetSheet = () => import("@/app/components/action-page/asset-menu-sheet")
 const TokenPickerDialog = dynamic(() => loadTokenPicker().then((mod) => mod.TokenPickerDialog), { ssr: false })
@@ -49,10 +48,7 @@ function preloadAssetPickers() {
   else setTimeout(start, 1500)
 }
 
-// The amount text scales down as the number grows so it always stays fully
-// visible (Uniswap-style), rather than clipping under the asset pill. A hidden
-// mirror measures the value's natural width at max size; the visible element
-// scales to fit the available column width, down to a legible floor.
+// The amount text scales down as the number grows so it always stays fully visible (Uniswap-style), rather than clipping under the asset pill.
 const MAX_AMOUNT_FONT_PX = 32
 const MIN_AMOUNT_FONT_PX = 15
 
@@ -86,7 +82,6 @@ function useFitAmountFontSize(text: string) {
     }
 
     recompute()
-    // Refit when the column width changes (asset pill width, viewport, sidebar).
     const observer = new ResizeObserver(recompute)
     observer.observe(container)
     return () => observer.disconnect()
@@ -104,7 +99,6 @@ export type ActionAssetOption = {
   symbol: string
   borrowSymbol?: string
   sublabel?: string
-  /** Wallet balance shown on the right of a token dialog row, as Swap's picker does ("25,000 USDC" over "$24,995"). */
   balanceLabel?: string
   balanceUsdLabel?: string
 }
@@ -123,10 +117,8 @@ type ActionAmountCardProps = {
   balanceLabel?: string
   balanceValue?: string
   onMax?: () => void
-  /** The 25/50/75% chips' own fill, where the balance's plain share is not a valid amount (AVA goes in blocks). */
   onPercent?: (fraction: number) => void
   readOnly?: boolean
-  /** A read-only amount keeps an input's row height, so a card that turns editable (or back) does not move the form. */
   holdInputHeight?: boolean
   /** Values not read yet: grey bars where the amount and its USD value go, never "0" or "$0.00" (empty-states spec). */
   loading?: boolean
@@ -141,19 +133,9 @@ type ActionAmountCardProps = {
   hideAssetSelector?: boolean
   assetPickerVariant?: "menu" | "dialog"
   pickerTokens?: HomeBorrowToken[]
-  /** Gate the asset picker (e.g. no wallet connected, or no collateral chosen yet).
-   *  The pill dims and, when a blocked handler is provided, clicking runs it
-   *  (e.g. open the Connect flow) instead of opening the picker. */
   assetPickerDisabled?: boolean
   onAssetPickerBlocked?: () => void
-  /** Keep the asset picker interactive even when the amount is read-only (e.g. a claim
-   *  whose amount is the fixed pending-rewards total, where the user still chooses which
-   *  market's rewards to claim). */
   allowAssetSwitchWhenReadOnly?: boolean
-  /**
-   * The form waiting for its data (A13): this card keeps what is typed for the real form, which takes it over with
-   * the caret where it was (pending-amount.ts). Every other editable card takes over a waiting card's value.
-   */
   pendingSource?: boolean
 }
 
@@ -191,11 +173,8 @@ export function ActionAmountCard({
   pendingSource = false,
 }: ActionAmountCardProps) {
   const { t } = useTranslation()
-  // A pool's label ("ETH / USDT") holds both its tokens, for a caller that passes only that.
   const pairOfLabel = /^(\S+) \/ (\S+)/.exec(assetLabel)
   const symbol = assetSymbol ?? pairOfLabel?.[1] ?? assetLabel.split(" ").slice(-1)[0] ?? "Asset"
-  // The field shows the amount grouped with commas, like every amount in the app; the value handed
-  // back stays plain ("22232.5"). The caret keeps its place among the digits as commas come and go.
   const displayAmount = groupDecimalInput(amount)
   const inputRef = useRef<HTMLInputElement>(null)
   const caretDigits = useRef<number | null>(null)
@@ -210,8 +189,6 @@ export function ActionAmountCard({
     }
     input.setSelectionRange(position, position)
   }, [displayAmount])
-  // Where the caret or the selection sat just before each edit, so the reader knows which characters are the field's
-  // own grouping and which the person put in (a select-all and "1.5" in German is 1.5, not 15).
   const editSelection = useRef<{ start: number; end: number; text: string } | null>(null)
   useEffect(() => {
     const input = inputRef.current
@@ -228,15 +205,11 @@ export function ActionAmountCard({
   })
   usePendingAmountHandover({ label, amount, onAmountChange, inputRef, source: pendingSource, editable: !readOnly && !loading })
   const fit = useFitAmountFontSize(displayAmount || "0")
-  // No asset picked yet: the default label is the literal word "Asset". Show a clear
-  // "Select token" call-to-action (and drop the neutral "?" glyph) instead.
   const isAssetPlaceholder = /^asset$/i.test(assetLabel.trim())
   // A pool's pill is its two icons only, never "LP" or the pair's name; screen readers hear the pair.
   const borrowSymbol = secondSymbol ?? pairOfLabel?.[2]
   const iconsOnly = Boolean(borrowSymbol)
   const displayAssetLabel = isAssetPlaceholder ? t("Select token") : assetLabel
-  // Every token switch opens the Swap-style token dialog (#20): Borrow passes its own tokens; any other card's single
-  // tokens become the dialog's rows. A pick among LP pairs keeps the list, since a row there shows two icons.
   const optionTokens: HomeBorrowToken[] | undefined =
     assetPickerVariant === "menu" &&
     assetOptions &&
@@ -261,19 +234,15 @@ export function ActionAmountCard({
     !hideAssetSelector &&
     onAssetSelect &&
     (!readOnly || allowAssetSwitchWhenReadOnly) &&
-    // A lone option is still a switch when it isn't the asset already shown.
     (useDialogPicker
       ? true
       : assetOptions &&
         (assetOptions.length > 1 || (assetOptions.length === 1 && assetOptions[0]!.id !== selectedAssetId))),
   )
-  // When gated (no wallet / no collateral), the pill still renders as an interactive
-  // control so it can dim and route a click to the blocked handler (e.g. Connect).
   const gated = assetPickerDisabled
   const gatedClickable = gated && Boolean(onAssetPickerBlocked)
   const [menuOpen, setMenuOpen] = useState(false)
   const [dialogOpen, setDialogOpen] = useState(false)
-  // The picker and sheet mount on first open and stay (their close animation); before that their code is not needed.
   const [pickerMounted, setPickerMounted] = useState(false)
   const [sheetMounted, setSheetMounted] = useState(false)
   if (dialogOpen && !pickerMounted) setPickerMounted(true)
@@ -286,8 +255,7 @@ export function ActionAmountCard({
   const useMenuSheet = switchable && !useDialogPicker && !isDesktop
 
   useEffect(() => {
-    // The mobile sheet is a Radix Dialog and manages its own dismissal; only the
-    // anchored desktop popover needs the manual outside-click/escape handling.
+    // The mobile sheet is a Radix Dialog and manages its own dismissal; only the anchored desktop popover needs the manual outside-click/escape handling.
     if (!menuOpen || useMenuSheet) return undefined
 
     const handlePointer = (event: PointerEvent) => {
@@ -321,11 +289,6 @@ export function ActionAmountCard({
       type="button"
       role="option"
       aria-selected={option.id === selectedAssetId}
-      // Select on pointerdown (fires before the document-level outside-click
-      // handler races to close the menu) AND on click (keyboard / touch
-      // fallback). stopPropagation prevents the document listener from ever
-      // seeing this pointerdown, so the menu closes cleanly through our own
-      // setMenuOpen call.
       onMouseDown={(event) => event.preventDefault()}
       onPointerDown={(event) => {
         event.stopPropagation()
@@ -360,20 +323,15 @@ export function ActionAmountCard({
     </button>
   )
 
-  // Wallet balance shown beside the "$0.00" line. Clicking it fills the max amount
-  // (replaces the separate "Max" button). The token ticker is dropped from the
-  // value — it's already shown in the picker right above it, so repeating it here
-  // ("12500 CRVUSD") is redundant.
+  // Wallet balance shown beside the "$0.00" line. Clicking it fills the max amount (replaces the separate "Max" button).
   const balanceDisplay = balanceValue?.replace(/\s+[A-Za-z][\w.]*$/, "") ?? balanceValue
   const balanceInline =
     balanceValue != null ? (
-      // A read-only amount with a balance to fill is a whole position (a pledge moves the entire LP): one tap fills it.
       onMax ? (
         <button
           type="button"
           onClick={onMax}
           title={t("Use max")}
-          // The padding is hit area only (26px): its own ellipsis would clip a `tap-area` box.
           className="-my-1 max-w-full shrink-0 truncate py-1 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
         >
           {t(balanceLabel ?? "Balance")}: <span className="text-foreground">{balanceDisplay}</span>
@@ -437,12 +395,8 @@ export function ActionAmountCard({
             <input
               type="text"
               inputMode="decimal"
-              // aria-label (not a wrapping <label>) so the measuring mirror below can
-              // live in this container without polluting the input's accessible name.
               aria-label={t("{label} amount").replace("{label}", t(label))}
-              // Numbers-only: numeric keypad on mobile (never the alphabet), and no
-              // OS autofill/spellcheck that could inject letters. Any non-digit is
-              // stripped on change (covers typing AND paste) by readGroupedDecimalInput.
+              // Numbers-only: numeric keypad on mobile (never the alphabet), and no OS autofill/spellcheck that could inject letters.
               autoComplete="off"
               autoCorrect="off"
               autoCapitalize="off"
@@ -479,7 +433,6 @@ export function ActionAmountCard({
       {!hideAssetSelector ? (
         <div className="relative shrink-0 max-[360px]:self-end" ref={switchable ? menuRef : undefined}>
           {unitLabel ? (
-            // A blank label holds the pill's place while the token is not known: nothing is drawn, so no empty chip shows.
             <div className={cn(ASSET_PILL_CLASS, "cursor-default", !unitLabel.trim() && "invisible")}>
               <span>{unitLabel}</span>
             </div>
@@ -495,9 +448,7 @@ export function ActionAmountCard({
                 if (useDialogPicker) setDialogOpen(true)
                 else setMenuOpen((open) => !open)
               }}
-              // Deterministic across SSR/client: the options are a role="listbox"
-              // in both the desktop popover and the mobile sheet, so don't key this
-              // off the client-only viewport query (that caused a hydration mismatch).
+              // Deterministic across SSR/client: the options are a role="listbox" in both the desktop popover and the mobile sheet, so don't key this off the client-only viewport query (that caused a hydration mismatch).
               aria-haspopup={!gated && !useDialogPicker ? "listbox" : undefined}
               aria-expanded={!gated && !useDialogPicker ? menuOpen : undefined}
               aria-label={t("Change asset, current {asset}").replace("{asset}", assetLabel)}
@@ -548,7 +499,6 @@ export function ActionAmountCard({
     </div>
   )
 
-  // A review whose amount has no second line (points, an LP already in dollars) ends at the amount.
   const usdRow = readOnly && !loading && !approxUsdLabel && !balanceInline ? null : (
     <div className="mt-1 flex items-center justify-between gap-3 text-[13px]">
       <div className="min-w-0 truncate text-muted-foreground">
@@ -594,7 +544,6 @@ export function ActionAmountCard({
           label={t(label)}
           tone={variant === "raised" ? "raised" : "inset"}
           aside={aside}
-          // The toggle and footer sit inside the field, so it keeps its one radius on every corner.
           data-testid="action-amount-card"
         >
           {amountRow}
@@ -704,13 +653,9 @@ export function ActionFooter({
   hold = false,
   className,
 }: {
-  /** The primary sends the transaction: one click, with the wave (`ActionMainButton`'s `hold`). */
   hold?: boolean
   primaryLabel: string
-  /** Token ticker for the "Insufficient {symbol}" CTA — interpolated after
-   *  translation so the label localizes while the ticker stays verbatim. */
   primaryLabelSymbol?: string
-  /** `null` renders the primary button alone. */
   secondaryLabel?: string | null
   onPrimary?: () => void
   onSecondary?: () => void
@@ -718,12 +663,9 @@ export function ActionFooter({
   secondaryHref?: string
   primaryDisabled?: boolean
   primaryPending?: boolean
-  /** Pin the CTA row to a sticky bottom bar on mobile so it isn't buried below
-   *  full-width metric cards. Resets to a normal in-flow row at md+. */
   sticky?: boolean
   className?: string
 }) {
-  // The review and success screens' footer: the same main button as every action form (`ActionMainButton`).
   const state: MainButtonState = primaryPending
     ? { kind: "working" }
     : primaryDisabled
@@ -742,12 +684,6 @@ export function ActionFooter({
   )
 }
 
-/**
- * The amount's hand-over between a form waiting for its data and the form that replaces it (A13, pending-amount.ts).
- * A waiting card (source) registers while mounted and, when it leaves, records its input's selection if it had focus.
- * An editable card (target) follows a waiting card's value while one is there and, once none is left, takes the value
- * over, then the focus and caret, in a layout effect, so no frame shows the value missing or the caret elsewhere.
- */
 function usePendingAmountHandover({
   label,
   amount,
@@ -771,7 +707,6 @@ function usePendingAmountHandover({
     if (!source) return undefined
     openPendingAmountSource(key)
     const input = inputRef.current
-    // A waiting card that replaces another (a sidebar's own waiting form after the page's) takes its focus and caret.
     const left = freshPendingSelection(readPendingAmount(key))
     if (left && input) {
       input.focus()
@@ -805,10 +740,8 @@ function usePendingAmountHandover({
     const selection = freshPendingSelection(entry)
     restoreSelection.current = selection ? { selection, amount: entry.amount } : null
     applySelection()
-    // Runs on each store change; applySelection reads refs only, so it is not a dependency.
   }, [editable, key, source, version])
 
-  // Once the taken value is on screen, the input gets the focus and caret the waiting input had.
   useLayoutEffect(() => {
     applySelection()
   })
@@ -816,7 +749,6 @@ function usePendingAmountHandover({
   function applySelection() {
     const pending = restoreSelection.current
     const input = inputRef.current
-    // Only once the taken value is the input's own (the parent has re-rendered with it).
     if (!pending || !input || amountRef.current !== pending.amount || input.value !== groupDecimalInput(pending.amount)) return
     restoreSelection.current = null
     const { selection } = pending

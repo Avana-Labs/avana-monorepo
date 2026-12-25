@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The scheduled pull (README, "Scheduled pull"): checks the checkpoint hash over Convex's own RPC, requests signed
-// export pages after it (the export client validates each), checks `toBlockHash` over the same RPC and applies it in
-// one mutation, up to 20 pages a run; then the series pages after the series cursor. A hash mismatch stops the
-// chain's import and rewinds to the newest stored checkpoint that still matches.
+// The scheduled pull (README, "Scheduled pull"): checks the checkpoint hash over Convex's own RPC, requests signed export pages after it (the export client validates each), checks `toBlockHash` over the same RPC and applies it in one mutation, up to 20 pages a run; then the series pages after the series cursor.
 
 import { v } from "convex/values";
 import { SERIES_SCHEMA_VERSION } from "@avana/services-common/series";
@@ -37,7 +34,6 @@ export const pull = internalAction({
   args: { chainId: v.number() },
   handler: async (ctx, { chainId }) => {
     // A chain without a deployments row is skipped (crons.ts), before its RPC variables are read.
-    // The state is read once and again only after a page was applied: a run with nothing new is one query.
     const state = () => ctx.runQuery(internal.ingest.apply.progress, { chainId });
     const first = await state();
     if (!first.listed) return;
@@ -58,7 +54,6 @@ export const pull = internalAction({
       ({ checkpoint } = await state());
       if (!applied) break; // another run moved the checkpoint
     }
-    // Series rows imported under another series schema version are re-imported from the first bucket.
     if (checkpoint && checkpoint.seriesSchemaVersion !== SERIES_SCHEMA_VERSION) {
       await ctx.runMutation(internal.ingest.apply.resetSeriesCursor, { chainId, version: SERIES_SCHEMA_VERSION });
       ({ checkpoint } = await state());

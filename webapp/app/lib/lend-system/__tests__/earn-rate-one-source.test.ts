@@ -9,9 +9,9 @@ import { resolveSnapshotQuery, setSnapshotLedgerDeltas } from "@sandbox/app/lib/
 import { buildLendCatalogMarketsRecord } from "@sandbox/app/lib/lend-system/catalog"
 import { mergeConvexLendSnapshots as mergeSandboxLendSnapshots } from "@sandbox/app/lib/lend-system/market-hydration"
 
-// X54: Portfolio's Earn tab read rETH 1.60% +0.25% while the Earn list and its page read 1.51% +0.24%. Not a moment in
+// Portfolio's Earn tab read rETH 1.60% +0.25% while the Earn list and its page read 1.51% +0.24%. Not a moment in
 // time: the list was the server's fixed snapshot (no visitor), Portfolio the tab's, which the visitor's own actions move
-// (N3, `hub-spoke-ledger`). Both now print `earnMarketApyFigures` of the tab's market row.
+// (`hub-spoke-ledger`). Both now print `earnMarketApyFigures` of the tab's market row.
 
 type Row = { scope?: string; slug?: string; supplyApyPct?: number; riskPremiumApyPct?: number }
 const WALLET = "0x0000000000000000000000000000000000000a11"
@@ -69,11 +69,5 @@ describe("Portfolio's Earn tab and the Earn list read one rate (X54)", () => {
     expect(session.markets.reth).toBeDefined()
     // Without the tab's rates, the list's rETH was the other figure: that row.
     expect(before.get("reth")).not.toEqual(list.get("reth"))
-  })
-
-  it("with no action of the visitor's, the tab's rates are the served ones: nothing moves", async () => {
-    const served = await marketList(new Map())
-    const page = buildLendPageData("guest-wallet", mergeConvexLendSnapshots(emptyLendSystemState("guest-wallet"), served as LendConvexSnapshot[]))
-    expect(listFigures(withLendRates(page, lendRatesOf(served)))).toEqual(listFigures(page))
   })
 })

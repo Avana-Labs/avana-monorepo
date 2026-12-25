@@ -3,7 +3,6 @@
 // The shapes the web app's screens consume. They are the app's contract: field names, units (float USD, percent
 // as 5.2 = 5.2 %, basis points, `YYYY-MM-DD` days, ISO times) and nullability stay as the screens expect.
 
-/** Page kinds: `lend` = a Hub asset, `asset` = one CDP Spoke's debt reserve, `pool` = one collateral market. */
 export type PageScope = "lend" | "asset" | "pool";
 
 export type Category = "stable" | "crypto" | "stock";
@@ -16,7 +15,6 @@ export interface Visual {
   readonly iconUrl?: string;
 }
 
-/** Project links of a page (listing metadata version 2). */
 export interface PageLinks {
   readonly website?: string;
   readonly x?: string;
@@ -28,7 +26,6 @@ export interface PageLinks {
 /** A contract a market relies on, listed on its risk card: an AMM pool or factory, a price feed, its Hub or CDP Spoke. */
 export interface RiskDependency {
   readonly kind: "amm" | "oracle" | "hub" | "spoke";
-  /** e.g. "Uniswap v3 pool", "USDC / USD (primary)", "Avana Ethereum Hub". */
   readonly label: string;
   readonly address: string;
 }
@@ -39,19 +36,16 @@ export interface RiskDependency {
  */
 export interface PageRisk {
   readonly summary: string;
-  /** `YYYY-MM-DD`. */
   readonly reviewedAt?: string;
   readonly factors: readonly { readonly id: string; readonly label: string; readonly level: RiskLevel; readonly text: string; readonly bps?: number }[];
   readonly dependencies?: readonly RiskDependency[];
 }
 
-/** A Hub page's risk disclosures, shown on every Borrow and Lend page of the Hub. */
 export interface PageDisclosures {
   readonly borrow?: string;
   readonly lend?: string;
 }
 
-/** Editorial content of a page, from its listing metadata. */
 export interface PageContent {
   readonly slug: string;
   readonly name: string;
@@ -68,14 +62,14 @@ export interface PageContent {
   readonly resources?: readonly { readonly label: string; readonly href: string }[];
   readonly links?: PageLinks;
   readonly risk?: PageRisk;
-  /** Hub entries only. */
   readonly disclosures?: PageDisclosures;
 }
 
-/** One row of the market lists and the detail headers (`markets.listMarketSnapshots`). */
 export interface MarketSnapshotRow {
   readonly slug: string;
   readonly scope: PageScope;
+  /** The page's readable address (lib/marketPaths.ts): `/earn/sepolia/usdc`, `/borrow/sepolia/collateral/uniswap-v3-stable/gho-usdc`. */
+  readonly path?: string;
   readonly name: string;
   readonly symbol: string;
   readonly chainId: number;
@@ -84,9 +78,7 @@ export interface MarketSnapshotRow {
   readonly description?: string;
   readonly iconUrl?: string;
   readonly spokeId?: string;
-  /** The name of a Borrow pool's Spoke from the Spoke's listing entry, when it has one. */
   readonly spokeName?: string;
-  /** The Hub of a Lend or Borrow asset row (its address) and the Hub's label: the same token on two Hubs is two rows. */
   readonly hubId?: string;
   readonly hubLabel?: string;
   readonly hubAssetKey?: string;
@@ -103,7 +95,6 @@ export interface MarketSnapshotRow {
   readonly availableUsd: number;
   readonly utilizationPct: number;
   readonly supplyApyPct: number;
-  /** Lend rows: the part of `supplyApyPct` paid by borrowers' risk premiums (the Earn page's green "+X%"). */
   readonly riskPremiumApyPct?: number;
   readonly borrowAprPct: number;
   readonly tvlUsd: number;
@@ -124,7 +115,6 @@ export interface QuickStat {
   readonly delta: { readonly value: number; readonly direction: "up" | "down" | "flat"; readonly label: string };
 }
 
-/** A chart series of daily points (`t` = `YYYY-MM-DD`). */
 export interface DaySeries {
   readonly id: string;
   readonly label: string;
@@ -149,7 +139,6 @@ export interface DetailTxRow {
   readonly counterpartyLabel?: string;
   readonly txHashShort: string;
   readonly txHash?: string;
-  /** The transaction on the chain's block explorer; absent when the chain has none. */
   readonly href?: string;
   /** The app's row origin flag; rows read from the chain are served as "seed". */
   readonly source: "wallet" | "seed";
@@ -180,9 +169,7 @@ export type RiskLevel = "low" | "moderate" | "elevated" | "high";
 
 export interface RiskAssessment {
   readonly premiumBps: number;
-  /** The highest premium when the card covers several (a Borrow asset's markets); `premiumBps` is then the lowest. */
   readonly premiumMaxBps?: number;
-  /** "baseRate" when `premiumBps` is a share of the base rate (collateral risk), not APY points (a Lend premium yield). */
   readonly premiumBasis?: "baseRate";
   readonly level: RiskLevel;
   readonly score: number;
@@ -217,7 +204,6 @@ export interface AllocationRow {
   readonly valueUsd: number;
   readonly utilizationPct: number;
   readonly borrowAprPct: number;
-  /** The pool's two token symbols, so the page shows one row per pair (its bands and fee tiers folded together). */
   readonly tokenSymbols?: readonly string[];
 }
 
@@ -226,13 +212,8 @@ export interface PoolBorrowable {
   readonly name: string;
   readonly symbol: string;
   readonly borrowAprPct: number;
-  /**
-   * "Available to borrow now" (BOR-024): what fits both speed windows, the market's and the (Hub, asset)'s, in whole
-   * tokens and USD at the asset's price; null when the read failed.
-   */
   readonly availableNow: number | null;
   readonly availableNowUsd: number | null;
-  /** "More from": when the next charges stop counting (ISO time); null when nothing is counting. */
   readonly moreFrom: string | null;
 }
 
@@ -252,9 +233,7 @@ export interface ChangelogRow {
   readonly previous: string;
   readonly current: string;
   readonly date: string;
-  /** The change's time, ms: orders two changes of one day. */
   readonly at?: number;
-  /** A band status row's pool fee tier ("0.01%") when the page's pair has bands in several pools. */
   readonly band?: string;
   readonly source: string;
   readonly executor: string;
@@ -262,7 +241,6 @@ export interface ChangelogRow {
   readonly href?: string;
 }
 
-/** USD totals over some Hub assets; utilization is borrowed / supplied of those totals. */
 export interface HubTotals {
   readonly suppliedUsd: number;
   readonly borrowedUsd: number;
@@ -270,35 +248,29 @@ export interface HubTotals {
   readonly utilizationPct: number;
 }
 
-/** One Hub's share of the Lend totals. */
 export interface HubBreakdownRow extends HubTotals {
   readonly chainId: number;
   readonly hub: string;
   readonly slug: string;
   readonly label: string;
-  /** 1 to 3; 0 for a Hub the registry has not recorded. */
   readonly tier: number;
   readonly lendAssets: number;
 }
 
-/** One token's Lend totals over every Hub that lists it, with one row per Hub. */
 export interface LendTokenTotals extends HubTotals {
   readonly chainId: number;
   readonly underlying: string;
   readonly symbol: string;
-  /** Supply-weighted over its Hubs. */
   readonly supplyApyPct: number;
   readonly hubs: readonly (HubTotals & { readonly hub: string; readonly label: string; readonly slug: string; readonly supplyApyPct: number; readonly borrowAprPct: number })[];
 }
 
-/** `markets.getLendTotals`: every Hub asset of every Hub added up, by Hub and by token. */
 export interface LendTotals extends HubTotals {
   readonly hubCount: number;
   readonly byHub: readonly HubBreakdownRow[];
   readonly byToken: readonly LendTokenTotals[];
 }
 
-/** `hubs.get`: one Hub with its totals and Spokes. */
 export interface HubSummary extends HubBreakdownRow {
   readonly recorded: boolean;
   readonly applicationState: number | null;

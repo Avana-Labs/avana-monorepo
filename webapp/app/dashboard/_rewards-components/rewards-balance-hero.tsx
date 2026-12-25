@@ -16,20 +16,13 @@ import { DashboardQuickActions, type DashboardQuickActionsTab } from "@/app/dash
 import { MobileDetailActionBar } from "@/app/components/detail-page-primitives"
 import { PhoneActionPair } from "@/app/components/phone-action-pair"
 
-/**
- * Reward balances are points (not USD, and not a token): format the earned and claimable totals as whole points.
- */
 function formatPoints(amount: number, template: string): string {
   return template.replace("{points}", formatPointsValue(amount))
 }
 
 const CLAIM_BUTTON_CLASS = "w-auto shrink-0 gap-2 font-normal [&_svg]:size-4"
 
-/**
- * A card's type. "default" is the cards' own look: a 13px label over a stat figure, the action beside it. On the
- * Rewards page (the shared type scale): "hero" is the page's one large figure under its 14px muted label, with the
- * action under the figure so a long figure keeps the card's width, and "stat" a 12px muted stat label over the figure.
- */
+/** On the Rewards page (the shared type scale): "hero" is the page's one large figure under its 14px muted label, with the action under the figure so a long figure keeps the card's width, and "stat" a 12px muted stat label over the figure. */
 type FeeCardSize = "default" | "stat" | "hero"
 
 const FEE_CARD_LABEL_CLASS: Record<FeeCardSize, string> = {
@@ -38,7 +31,6 @@ const FEE_CARD_LABEL_CLASS: Record<FeeCardSize, string> = {
   hero: HERO_LABEL_CLASS,
 }
 
-/** The Avana logo: reward points are AVA. */
 function PointsIcon() {
   return (
     // eslint-disable-next-line @next/next/no-img-element -- a local icon already at its size
@@ -63,7 +55,6 @@ function FeeCard({
   loading = false,
   actionFromMd = false,
 }: {
-  /** The action shows from md only: a phone has it in the page's pinned bar (no buttons inside cards). */
   actionFromMd?: boolean
   label: string
   value: string
@@ -106,11 +97,6 @@ function FeeCard({
   )
 }
 
-/**
- * The rewards cards (Total Rewards Earned / Claimable Rewards + Claim Rewards).
- * Rendered as the Rewards page's right column on desktop and under its title,
- * before the tabs, below lg, so the balance and Claim open a phone's page.
- */
 export function PortfolioRewardsCards({
   claimHref,
   redeemMinPoints,
@@ -122,25 +108,15 @@ export function PortfolioRewardsCards({
   loading = false,
   phoneBar = false,
 }: {
-  /** True until the wallet's rewards arrive: the figures show a skeleton instead of 0. */
   loading?: boolean
-  /** The page pins Redeem AVA in a phone bar (`RewardsPhoneBar`): the card's own button shows from md only. */
   phoneBar?: boolean
   claimHref?: string
-  /** Points one redemption step needs: the disabled button says how many unlock it. */
   redeemMinPoints?: number
-  /** Total points earned: tenure, quests and fees. */
   earnedAmount?: number
-  /** Points available to redeem for a fee discount. */
   claimableAmount?: number
   activeTab?: DashboardQuickActionsTab
-  /** When true, render the compact quick-action icon rail under the claim cards. */
   showQuickActions?: boolean
-  /**
-   * "hero" (the Rewards page, on the shared type scale): the claimable points, the balance a redemption spends, come
-   * first as the page's one large figure with Claim under them, then the earned total as a stat. The default keeps
-   * the cards' own look: earned, then claimable with Claim beside it.
-   */
+  /** "hero" (the Rewards page, on the shared type scale): the claimable points, the balance a redemption spends, come first as the page's one large figure with Claim under them, then the earned total as a stat. */
   variant?: "default" | "hero"
 }) {
   const { t } = useTranslation()
@@ -168,7 +144,6 @@ export function PortfolioRewardsCards({
       loading={loading}
       actionFromMd={phoneBar}
       action={
-        // The page's one Claim button (Avana cyan, white text); on a phone the page's pinned bar has it instead.
         claimHref ? (
           <Button asChild variant="brand" size="sm" className={claimClassName}>
             <Link href={claimHref}>
@@ -188,8 +163,6 @@ export function PortfolioRewardsCards({
     />
   )
   return (
-    // No section-level space-y: on desktop only the fee cards render (the rail is
-    // lg:hidden), so the rail's own mb-3 owns the mobile gap and desktop stays flush.
     <section className="min-w-0">
       {/* Mobile only — the desktop rail lives in the "Your Dashboard" header. */}
       {showQuickActions ? (
@@ -205,10 +178,7 @@ export function PortfolioRewardsCards({
   )
 }
 
-/**
- * The Rewards page's phone bar: Redeem AVA pinned at the foot (the detail pages' MobileDetailActionBar and its one
- * button), as every phone page acts, never from inside a card. Below md only; disabled until a redemption step is held.
- */
+/** The Rewards page's phone bar: Redeem AVA pinned at the foot (the detail pages' MobileDetailActionBar and its one button), as every phone page acts, never from inside a card. */
 export function RewardsPhoneBar({
   redeemHref,
   redeemMinPoints,

@@ -27,21 +27,18 @@ export type RatedRow = {
   readonly riskPremiumApyPct?: number
 }
 
-/** One debt asset a collateral market can borrow: the base APY and this collateral's "+X%", which add up to its rate. */
 export type CollateralBorrowRate = { symbol: string; borrowApyPct: number; riskPremiumPct?: number }
 
 const finite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value)
 const toCents = (pct: number) => Math.round(pct * 100) / 100
 const aprToApyPct = (aprPct: number) => Math.expm1(aprPct / 100) * 100
 
-/** A borrow APR as the APY the app quotes and the part of it the premium adds, as webapp `borrowApyFigures`. */
 export function borrowApyParts(totalAprPct: number, premiumAprPct = 0): { apyPct: number; premiumApyPct: number } {
   const premium = finite(premiumAprPct) ? Math.max(0, premiumAprPct) : 0
   const apyPct = toCents(aprToApyPct(totalAprPct))
   return { apyPct, premiumApyPct: toCents(apyPct - toCents(aprToApyPct(totalAprPct - premium))) }
 }
 
-/** A premium as the green "+X%" shows it: none below +0.01%. */
 const shownPremium = (pct: number | undefined) => (finite(pct) && pct >= 0.005 ? { riskPremiumPct: toCents(pct) } : {})
 
 function sameSpoke(a: RatedRow, b: RatedRow) {
@@ -49,14 +46,12 @@ function sameSpoke(a: RatedRow, b: RatedRow) {
   return a.chainId !== undefined && a.chainId === b.chainId
 }
 
-/** A collateral's "+X%" for a borrow at `baseAprPct`, as webapp `collateralPremiumApyPct`: 0 with no premium. */
 export function collateralPremiumApyPct(baseAprPct: number, premiumBps: number): number {
   if (!finite(baseAprPct) || !(baseAprPct > 0) || !finite(premiumBps) || !(premiumBps > 0)) return 0
   const premiumAprPct = (baseAprPct * premiumBps) / 10_000
   return borrowApyParts(baseAprPct + premiumAprPct, premiumAprPct).premiumApyPct
 }
 
-/** The premium a Spoke asset's row shows: one "+X%", the range across its collaterals, or none (webapp `premiumApyRange`). */
 function spokePremium(asset: RatedRow, all: readonly RatedRow[]) {
   const figures = all
     .filter((row) => row.scope === "pool" && sameSpoke(asset, row) && finite(row.premiumBps) && row.premiumBps > 0)
@@ -67,12 +62,6 @@ function spokePremium(asset: RatedRow, all: readonly RatedRow[]) {
   return maxPct - minPct < 0.005 ? shownPremium(maxPct) : { riskPremiumMinPct: minPct, riskPremiumMaxPct: maxPct }
 }
 
-/**
- * The rows with their page rates: a Borrow (asset) row gets `borrowApyPct` and its premium (`riskPremiumPct`, or
- * `riskPremiumMinPct`/`riskPremiumMaxPct`) in place of its APR, a
- * collateral (pool) row the rate of each asset it can borrow (`borrowRates`), an Earn (lend) row its `riskPremiumPct`.
- * `all` is every market row of the network, so a row's Spoke markets are found even when the question named none.
- */
 export function withPageRates<R extends RatedRow>(rows: readonly R[], all: readonly RatedRow[]): R[] {
   return rows.map((row) => {
     if (row.scope === "lend") return { ...row, ...shownPremium(row.riskPremiumApyPct) }
@@ -90,8 +79,7 @@ export function withPageRates<R extends RatedRow>(rows: readonly R[], all: reado
           borrowApyPct: borrowApyParts(asset.borrowAprPct!).apyPct,
           ...shownPremium(collateralPremiumApyPct(asset.borrowAprPct!, premiumBps)),
         }))
-      // A pool's own borrowAprPct is its headline reserve's total rate: the per-asset rates take its place. Its
-      // supplyApyPct is the LP's fee APR (24 h), quoted as an APY and named as such so it is never read as a deposit APY.
+      // A pool's own borrowAprPct is its headline reserve's total rate: the per-asset rates take its place. Its supplyApyPct is the LP's fee APR (24 h), quoted as an APY and named as such so it is never read as a deposit APY.
       const { borrowAprPct: _apr, supplyApyPct, ...rest } = row as R & { supplyApyPct?: number }
       return {
         ...rest,

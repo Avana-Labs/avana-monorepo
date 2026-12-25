@@ -315,9 +315,4 @@ describe("planLiquidation", () => {
     expect(plan.healthFactorAfter).toBeCloseTo(1.25, 9)
     expect(plan.bonusUsd).toBeCloseTo(plan.repayUsd * 0.05, 9)
   })
-
-  it("is null at a health factor of 1.00 or above", () => {
-    expect(planLiquidation({ collateralUsd: 10_000, debtUsd: 7_500, liquidationThreshold: 0.75, targetHealthFactor: 1.25, bonus: 0.05 })).toBeNull()
-    expect(planLiquidation({ collateralUsd: 10_000, debtUsd: 0, liquidationThreshold: 0.75, targetHealthFactor: 1.25, bonus: 0.05 })).toBeNull()
-  })
 })

@@ -1,7 +1,5 @@
 import { getActiveCurrency } from "@sandbox/app/lib/currency/active-rate"
-import { healthFactorBand } from "@sandbox/app/lib/health/health-factor-bands"
-
-export type HomeMode = "borrow" | "swap" | "repay" | "claim" | "remove"
+import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
 
 export type HomeAssetVisual = {
   symbol: string
@@ -381,8 +379,7 @@ export const HOME_DEFAULT_SELECTIONS = {
 }
 
 export function formatUsd(value: number) {
-  // Currency-aware (matches the sibling formatCompactUsd and the header switcher);
-  // previously hardcoded "$", so "Claim $X in fees" stayed USD under EUR/etc.
+  // Currency-aware (matches the sibling formatCompactUsd and the header switcher).
   const { symbol, rate } = getActiveCurrency()
   const converted = value * rate
   return `${symbol}${converted.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -449,70 +446,7 @@ export function getHealthStatus(hf: number): HealthStatus {
   }
 }
 
-export const MAX_LTV = 0.8
-export const LIQUIDATION_LTV = 0.83
 
-export function calculateBorrowPreview(
-  pool: HomeCollateralPool,
-  amountUsd: number,
-  tokenSymbol: string,
-): BorrowPreview {
-  if (amountUsd <= 0) {
-    return {
-      amountUsd,
-      amountLabel: "—",
-      isEmpty: true,
-      isValid: false,
-      exceedsBorrowPower: false,
-      healthFactor: null,
-      healthFactorLabel: "—",
-      riskTone: "neutral",
-      progressPercent: 5,
-      remainingBorrowPowerUsd: pool.borrowPowerUsd,
-      warningTitle: null,
-      warningMessage: null,
-      ctaLabel: "Enter an amount",
-    }
-  }
-
-  // Health factor uses the LIQUIDATION THRESHOLD, not the borrow max-LTV, so it
-  // matches the canonical engine definition (credit-engine/metrics.ts:99):
-  // HF = (collateral * liquidationThreshold) / debt. The pool carries a pre-scaled
-  // liquidation USD figure (collateralUsd * liquidationThreshold), so for a borrow
-  // against the full collateral this is simply liquidationUsd / debt.
-  const healthFactor = pool.liquidationUsd / amountUsd
-  const exceedsBorrowPower = amountUsd > pool.borrowPowerUsd
-  const riskTone = getRiskTone(healthFactor)
-  const progressPercent = Math.max(5, Math.min(90, 90 - (amountUsd / pool.borrowPowerUsd) * 85))
-  const remainingBorrowPowerUsd = Math.max(0, pool.borrowPowerUsd - amountUsd)
-
-  let warningTitle: string | null = null
-  let warningMessage: string | null = null
-
-  if (riskTone === "danger") {
-    warningTitle = "High liquidation risk"
-    warningMessage = `Health factor: ${formatHealthFactor(healthFactor)}.`
-  } else if (riskTone === "warning") {
-    warningTitle = "Borrowing gets tighter"
-    warningMessage = `Health factor: ${formatHealthFactor(healthFactor)}.`
-  }
-
-  return {
-    amountUsd,
-    amountLabel: formatUsd(amountUsd),
-    isEmpty: false,
-    isValid: !exceedsBorrowPower,
-    exceedsBorrowPower,
-    healthFactor,
-    healthFactorLabel: formatHealthFactor(healthFactor),
-    riskTone,
-    progressPercent,
-    remainingBorrowPowerUsd,
-    warningTitle,
-    warningMessage,
-    ctaLabel: exceedsBorrowPower ? "Exceeds borrow power" : `Borrow ${amountUsd.toFixed(0)} ${tokenSymbol}`,
-  }
-}
 
 export function calculateRepayPreview(
   pool: HomeCollateralPool,

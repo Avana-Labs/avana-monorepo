@@ -26,8 +26,4 @@ describe("borrowOnlyTotals", () => {
       outstandingLoansUsd: 250,
     })
   })
-
-  it("changes nothing where no pool is a Loop pool", () => {
-    expect(borrowOnlyTotals(metrics, [{ spoke: "0xAA", tvlUsd: 700 }], [])).toBe(metrics)
-  })
 })

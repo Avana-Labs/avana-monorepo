@@ -23,13 +23,11 @@ export const COW_APP_CODE = "avana-swap"
 export const COW_FALLBACK_SLIPPAGE_BPS = 100
 /** CoW caps a partner's volume fee at 100 bps. */
 export const COW_MAX_PARTNER_FEE_BPS = 100
-/** The address CoW reads as the chain's native token, sold through EthFlow and bought unwrapped. */
 export const COW_NATIVE_TOKEN: Address = "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE"
 /** Seconds a quote is shown before it is quoted again; the order itself stays valid for 30 minutes. */
 export const COW_QUOTE_DISPLAY_SECONDS = 60
 export const COW_PROVIDER_NAME = "CoW Protocol"
 
-/** EVM chains CoW Protocol trades on (`TRADABLE_SUPPORTED_CHAIN_IDS` of @cowprotocol/cow-sdk 9.3.4, Solana left out). */
 export const COW_CHAIN_IDS: readonly number[] = [1, 56, 100, 137, 4663, 8453, 9745, 42161, 43114, 57073, 11155111]
 
 export function cowSupportsChain(chainId: number): boolean {
@@ -57,7 +55,6 @@ export type CowQuoteParams = {
   preHooks?: readonly CowHook[]
 }
 
-/** What the provider asks of CoW: one quote. The default is the SDK's `getQuoteOnly` (`cowQuoteClient`). */
 export type CowQuoteClient = { quote(params: CowQuoteParams): Promise<QuoteResults> }
 
 /** A quote the provider answered, kept so that its order is the one signed. */
@@ -65,9 +62,7 @@ export type CowOrderQuote = { params: CowQuoteParams; results: QuoteResults }
 
 export type CowSwapConfig = {
   chainId: number
-  /** The swap asset's token on the chain, or null when the chain's manifest does not list it. */
   token(assetId: string): CowToken | null
-  /** The partner fee of a swap now: the front-end fee rate and the manifest's fee recipient; null for none. */
   partnerFee(): CowPartnerFee | null
 }
 
@@ -120,7 +115,6 @@ export function cowSwapQuote(
     exchangeRate: request.inputAmount > 0 ? out / request.inputAmount : 0,
     feeAmount: (request.inputAmount * feeBps) / 10_000,
     feeBps,
-    // CoW quotes carry no market price; the Swap page measures the impact against USD prices.
     priceImpactPct: 0,
     slippageBps: quotedSlippageBps(results, params.slippageBps) ?? request.slippageBps,
     networkFeeUsd: 0,
@@ -132,10 +126,6 @@ export function cowSwapQuote(
   }
 }
 
-/**
- * The price impact of a quote in %: the USD value it gives out (after network costs and fees) against the USD value
- * of its input; 0 when either price is unknown.
- */
 export function usdPriceImpactPct(quote: Pick<SwapQuote, "inputAmount" | "estimatedOutputAmount">, inputPriceUsd: number, outputPriceUsd: number): number {
   const valueIn = quote.inputAmount * inputPriceUsd
   const valueOut = quote.estimatedOutputAmount * outputPriceUsd
@@ -143,7 +133,6 @@ export function usdPriceImpactPct(quote: Pick<SwapQuote, "inputAmount" | "estima
   return Math.max(0, (1 - valueOut / valueIn) * 100)
 }
 
-/** The impact a review shows: the quote's own when it states one (Sandbox), so the receipt (which stores it) agrees. */
 export function shownPriceImpactPct(
   quote: Pick<SwapQuote, "inputAmount" | "estimatedOutputAmount" | "priceImpactPct">,
   inputPriceUsd: number,
@@ -187,8 +176,7 @@ export function createCowSwapProvider(
   let sequence = 0
 
   async function quoteAt(params: CowQuoteParams, floorBps: number, auto: boolean): Promise<CowOrderQuote> {
-    // A value set in Settings is the user's limit: one quote at exactly that slippage, so the minimum received is
-    // the one they asked for, even when it is tighter than CoW's suggestion.
+    // A value set in Settings is the user's limit: one quote at exactly that slippage, so the minimum received is the one they asked for, even when it is tighter than CoW's suggestion.
     if (!auto) {
       const fixed = { ...params, slippageBps: floorBps }
       return { params: fixed, results: await client.quote(fixed) }
@@ -235,7 +223,6 @@ export function createCowSwapProvider(
           request.autoSlippage !== false,
         )
       } catch {
-        // No route for the pair or amount (CoW answers NoLiquidity, SellAmountDoesNotCoverFee, …).
         return emptyQuote(request, now, "unsupported")
       }
       const id = `cow-${request.inputAssetId}-${request.outputAssetId}-${now}-${++sequence}`
@@ -245,8 +232,6 @@ export function createCowSwapProvider(
     },
   }
 }
-
-// ─── The SDK, loaded on first use ───
 
 type CowModules = {
   cow: typeof import("@cowprotocol/cow-sdk")
@@ -281,7 +266,6 @@ export function loadCowSdk(): Promise<CowModules> {
   return loaded
 }
 
-/** `TradingSdk.getQuoteOnly` for a sell order, with the appData the order will carry. */
 export function cowQuoteClient(): CowQuoteClient {
   return {
     async quote(params) {

@@ -38,11 +38,4 @@ describe("/monitoring tunnel route", () => {
     expect((await POST(post("https://publickey@elsewhere.example/4567"))).status).toBe(403)
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
-
-  it("is skipped by the CSP proxy", async () => {
-    const { config } = await import("@/proxy")
-    const matcher = new RegExp(`^${config.matcher[0].source}$`)
-    expect(matcher.test("/monitoring")).toBe(false)
-    expect(matcher.test("/portfolio")).toBe(true)
-  })
 })

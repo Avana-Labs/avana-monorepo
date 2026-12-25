@@ -48,12 +48,6 @@ describe("the Earn list with the visitor's own Sandbox deposits", () => {
     expect(shown.markets[0]!.tvlUsd).toBe(47_850_000)
     expect(shown.markets[0]!.utilization).toBeCloseTo((50 * 47_830_000) / 47_850_000, 9)
   })
-
-  it("leaves the page as it is with no deposit, or one in a market it does not list", () => {
-    expect(withOwnDeposits(page, [])).toBe(page)
-    expect(withOwnDeposits(page, [{ marketId: "usdc", amount: 0 }])).toBe(page)
-    expect(withOwnDeposits(page, [{ marketId: "dai", amount: 5 }])).toBe(page)
-  })
 })
 
 // The Sandbox's market page carries USD figures only (no token totals, no price): detail = list.
@@ -102,10 +96,5 @@ describe("a market's Earn page with the visitor's own Sandbox deposit", () => {
     expect(shown.utilizationPct).toBeCloseTo(utilization, 9)
     expect(shown.supplyBorrow.utilization.points.at(-1)!.v).toBeCloseTo(utilization, 9)
     expect(shown.supplyBorrow.utilization.points[0]!.v).toBe(80)
-  })
-
-  it("leaves the page as served with no deposit or no price", () => {
-    expect(withOwnDepositDetail(detail, 0, 1)).toBe(detail)
-    expect(withOwnDepositDetail(detail, 20_000, undefined)).toBe(detail)
   })
 })

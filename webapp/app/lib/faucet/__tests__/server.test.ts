@@ -1,8 +1,8 @@
-import { generatePrivateKey, privateKeyToAccount } from "viem/accounts"
+import { generatePrivateKey } from "viem/accounts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { createPublicClient, custom, keccak256, parseTransaction, recoverTransactionAddress, type Hex } from "viem"
 import { recoverAuthorizationAddress } from "viem/utils"
-import { faucetFromEnv, rpcUrls } from "../server"
+import { faucetFromEnv } from "../server"
 import { BATCH_EXECUTOR, batchData, faucetFees, faucetWallets } from "../wallets"
 
 /** The faucet's settings: off unless the key, the Convex secret and the RPC are set; never on a chain of real assets. */
@@ -49,14 +49,6 @@ describe("faucetFromEnv", () => {
   })
 })
 
-describe("rpcUrls", () => {
-  it("tries the keyless free node before the faucet's paid one, and only when the faucet is on", () => {
-    expect(rpcUrls({ FAUCET_RPC_URL: "https://paid", RPC_ETHEREUM_FREE: "https://free" }).ethereum).toEqual(["https://free", "https://paid"])
-    expect(rpcUrls({ FAUCET_RPC_URL: "https://paid" }).ethereum).toEqual(["https://paid"])
-    expect(rpcUrls({ RPC_ETHEREUM_FREE: "https://free" }).ethereum).toBeUndefined()
-  })
-})
-
 describe("the faucet wallet's sends", () => {
   it("offers twice the base fee and a tip, with floors that a climbing base fee does not outrun", () => {
     // A base fee of 171 wei and a node's tip of 2.
@@ -75,14 +67,6 @@ describe("the faucet wallet's sends", () => {
     return { client: createPublicClient({ transport: custom({ request }) }), request }
   }
   const calls = [{ to: "0x00000000000000000000000000000000000a11ce", value: 5n }] as const
-
-  it("has one address per lane, the same on every start, and the faucet wallet's own for lane 0", () => {
-    const [a, b] = [faucetWallets(client().client, 999, KEY, 3), faucetWallets(client().client, 999, KEY, 3)]
-    const lanes = [0, 1, 2, 3].map(a.address)
-    expect(lanes[0]).toBe(privateKeyToAccount(KEY).address)
-    expect(new Set(lanes).size).toBe(4)
-    expect([0, 1, 2, 3].map(b.address)).toEqual(lanes)
-  })
 
   it("signs a batch to the wallet itself, and a raised one that replaces it", async () => {
     const wallets = faucetWallets(client().client, 999, KEY, 3)

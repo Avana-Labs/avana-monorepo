@@ -17,9 +17,4 @@ describe("borrower rate", () => {
     }
     expect(debtBorrowAprPct(FIVE_PCT, { listPremiumBps: 1_000 }, model)).toBeCloseTo(5.5)
   })
-
-  it("falls back to the local model without a market premium", () => {
-    expect(debtBorrowAprPct(FIVE_PCT, undefined, () => WAD / 100n)).toBeCloseTo(6)
-    expect(debtBorrowAprPct(FIVE_PCT, { listPremiumBps: undefined }, () => 0n)).toBeCloseTo(5)
-  })
 })

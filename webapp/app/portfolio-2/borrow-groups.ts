@@ -1,10 +1,6 @@
 import { weakestAccountHealthFactor } from "@/app/lib/borrow-system/dashboard-selectors"
 import type { DebtRowContext, SupplyRowContext } from "@/app/lib/data/borrow-position-types"
 
-/**
- * Where a borrow market sits: its Spoke, the venue shown for it and the Hub it borrows from. `dex` is the DEX the
- * market's LPs come from, which picks the header's logo when the venue shown is the Spoke's own name.
- */
 export type MarketPlacement = {
   spokeId: string
   venue: string
@@ -21,10 +17,7 @@ export type BorrowAccountBlock = {
   collateralUsd: number
   borrowedUsd: number
   availableUsd: number
-  /**
-   * Without debt, the lowest borrow APR the account's market quotes (percent): what its card shows, greyed, as the
-   * rate a borrow would pay. Undefined while the market's assets are not read.
-   */
+  /** Without debt, the lowest borrow APR the account's market quotes (percent): what its card shows, greyed, as the rate a borrow would pay. */
   quoteBorrowAprPct?: number
 }
 
@@ -39,10 +32,6 @@ export type BorrowSpokeGroup = MarketPlacement & {
 
 const UNKNOWN_SPOKE = "unknown"
 
-/**
- * Groups the Portfolio's collateral and debt rows by Spoke, one block per account. Rows are keyed by `pool.id`, the
- * account's market. A debt whose account has no collateral row still gets a block, so no debt goes unshown.
- */
 export function groupBorrowAccountsBySpoke(
   supplies: readonly SupplyRowContext[],
   debts: readonly DebtRowContext[],
@@ -114,7 +103,6 @@ export function groupBorrowAccountsBySpoke(
     group.lowestHealthFactor = weakestAccountHealthFactor(group.accounts)
   }
 
-  // The riskiest Spoke first; Spokes without debt after, largest first.
   return [...groups.values()].sort((left, right) => {
     const l = left.lowestHealthFactor
     const r = right.lowestHealthFactor

@@ -50,10 +50,6 @@ export default tseslint.config(
     },
   },
   {
-    files: ["lib/deployment-safety.mjs"],
-    languageOptions: { globals: { ...globals.node } },
-  },
-  {
     // CLI/seed scripts legitimately print progress to stdout and use runtime
     // globals (fetch, URL, process) — `.mjs`/`.cjs` scripts miss the main block's
     // globals otherwise, tripping no-undef.

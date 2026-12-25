@@ -4,12 +4,7 @@ import { healthFactorOf } from "@/app/lib/loop-system/quote"
 import { loopNetApy } from "@/app/lib/loop-system/read-model"
 import type { LoopMarket, LoopPosition } from "@/app/lib/loop-system/types"
 
-/**
- * The preview of a loop or a deleverage from the figures the page already holds, shown while the chain's own quote is
- * read (two to four seconds): the debt, the health factor and the leverage of the target on screen, before the swaps'
- * costs. The form kept the last quote's health factor until then, 1.83 for a target whose own is 1.63 (S7-27, S7-28).
- * It carries no reviewed call, so nothing can be sent from it.
- */
+/** The preview of a loop or a deleverage from the figures the page already holds, shown while the chain's own quote is read (two to four seconds): the debt, the health factor and the leverage of the target on screen, before the swaps' costs. */
 export function estimateLoopPreview(
   intent: LoopIntent,
   market: LoopMarket,

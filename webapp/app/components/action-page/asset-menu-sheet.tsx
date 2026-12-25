@@ -3,7 +3,6 @@
 import type { ReactNode } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 
-/** The phone's asset list in a sheet. Its own module, so the dialog code loads off the first paint (action-amount-card). */
 export function AssetMenuSheet({
   open,
   onOpenChange,

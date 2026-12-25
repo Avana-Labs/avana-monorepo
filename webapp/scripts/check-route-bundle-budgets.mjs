@@ -1,13 +1,5 @@
 #!/usr/bin/env node
-/**
- * First-load JS budgets for the product routes. `check-home-bundle-budget.mjs` guards only `/`
- * (the guest entry); the signed-in routes had no ceiling at all.
- *
- * A route's first-load set = the route's shared Next runtime chunks (its build manifest) plus the
- * client entry chunks of every layout on its path and of the page itself (its client-reference
- * manifest). Caps sit ~15 KiB above the sizes measured on 2026-09-22 so a real regression fails
- * CI while normal churn does not; lower a cap when a route gets lighter.
- */
+/** First-load JS budgets for the product routes. */
 import fs from "node:fs"
 import path from "node:path"
 import process from "node:process"
@@ -22,17 +14,16 @@ export const ROUTE_BUDGETS = {
   "borrow/page": 430 * KiB, // 416
   // Not measured yet: set at the old Portfolio page it replaced (443 KiB); lower after the first build.
   "portfolio/page": 460 * KiB,
-  "swap/page": 540 * KiB, // 520 on CI (was 414); back toward 430 is open work
+  "actions/swap/page": 540 * KiB, // 520 on CI (was 414); back toward 430 is open work
   "ask/page": 265 * KiB, // 256 on CI (was 230); back toward 245 is open work
-  "earn/assets/[marketId]/page": 485 * KiB, // 467
-  "borrow/collateral/[marketId]/page": 490 * KiB, // 475
-  "borrow/assets/[assetId]/page": 495 * KiB, // 480
-  // 560 on CI (was 451); back toward 465 is open work. The Loop action client loads dynamically, outside
-  // this set.
+  "earn/[network]/[token]/page": 485 * KiB, // 467
+  "borrow/[network]/collateral/[spoke]/[pair]/page": 490 * KiB, // 475
+  "borrow/[network]/borrowable/[spoke]/[token]/page": 495 * KiB, // 480
+  // 560 on CI (was 451); back toward 465 is open work.
   "actions/[action]/page": 580 * KiB,
   // Loop: not measured yet (no baseline build yet); set at the Lend/Borrow equivalents, lower after the first build.
   "loop/page": 430 * KiB,
-  "loop/markets/[marketId]/page": 490 * KiB,
+  "loop/[network]/[spoke]/[pair]/page": 490 * KiB,
   // First measured on CI on 3 Dec 2026 (485 and 546), over the 455 and 460 first guesses; back toward those is open work.
   "umbrella/page": 500 * KiB,
   "rewards/page": 565 * KiB,

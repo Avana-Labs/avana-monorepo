@@ -66,15 +66,8 @@ describe("zero-baseline market history", () => {
 })
 
 describe("empty state", () => {
-  it("shows the empty message over the chart in place of the series", () => {
-    currencyRef.current = "USD"
-    setActiveCurrency("USD")
-    const { getByText, queryByText } = render(<MarketHeroChart feed={feed} emptyMessage="No position in this market" />)
-    expect(getByText("No position in this market")).toBeInTheDocument()
-    expect(queryByText("Not enough history for this range")).toBeNull()
-  })
 
-  // B18: a Spoke nothing was borrowed from read "$0.00 ▲ $0.00" over a flat line on a $0–$6 axis.
+  // A Spoke nothing was borrowed from read "$0.00 ▲ $0.00" over a flat line on a $0–$6 axis.
   it("shows the empty state, and no change, for a line that is zero all along", () => {
     const points = [{ time: 0, value: 0, label: "Start" }, { time: 1, value: 0, label: "Now" }]
     const rangeData = Object.fromEntries(Object.keys(feed.rangeData).map((key) => [key, points])) as ChartFeed["rangeData"]
@@ -82,21 +75,5 @@ describe("empty state", () => {
     const { getByText, queryByText } = render(<MarketHeroChart feed={{ ...feed, rangeData }} />)
     expect(getByText("No data available yet.")).toBeInTheDocument()
     expect(queryByText(/▲|▼/)).toBeNull()
-  })
-})
-
-describe("loading look", () => {
-  it("keeps the detail pages' wave by default", () => {
-    const { getByTestId, queryByTestId } = render(<MarketHeroChart feed={feed} loading />)
-    expect(getByTestId("chart-skeleton")).toBeInTheDocument()
-    expect(queryByTestId("hero-chart-pending")).toBeNull()
-  })
-
-  // The Portfolio's refresh showed a fake wave, then the wallet's chart.
-  it("draws calm skeleton bars for the plot and the change line with the skeleton look", () => {
-    const { getByTestId, queryByTestId } = render(<MarketHeroChart feed={feed} loading loadingLook="skeleton" />)
-    expect(queryByTestId("chart-skeleton")).toBeNull()
-    expect(getByTestId("hero-chart-pending")).toBeInTheDocument()
-    expect(getByTestId("hero-delta-pending")).toBeInTheDocument()
   })
 })

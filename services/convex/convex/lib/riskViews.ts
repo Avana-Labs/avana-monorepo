@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Risk parameters, the market risk premium card, liquidation activity and cashflow, each for the scope its page
-// owns: a supply market shows supply cap, reserve factor and draw caps (no collateral parameters); a
-// debt reserve shows its Spoke's draw cap and price status; a collateral market shows its collateral factor, bonus,
-// collateral risk and caps.
+// Risk parameters, the market risk premium card, liquidation activity and cashflow, each for the scope its page owns: a supply market shows supply cap, reserve factor and draw caps (no collateral parameters); a debt reserve shows its Spoke's draw cap and price status; a collateral market shows its collateral factor, bonus, collateral risk and caps.
 
 import { type HubAssetRow, type HubAssetSpokeRow, type MarketRow, type SpokeReserveRow, MAX_SPOKE_CAP, bpsToPct, capRoom, marketBorrowRateRay, rayToApyPct, rayToAprPct, spokeHeadroom, tokens } from "@avana/services-common/views";
 import { compactUsd, liquidationBonusBps, pct } from "./format.ts";
@@ -16,15 +13,10 @@ const priceLabel = (m: Pick<MarketRow, "priceAvailable">) => (m.priceAvailable ?
 const cap = (whole: string) => (BigInt(whole) === MAX_SPOKE_CAP ? "Unlimited" : Number(whole).toLocaleString("en-US"));
 const wadHf = (v: string) => (Number(BigInt(v)) / 1e18).toFixed(2);
 
-/**
- * The detail pages' Risk Parameters grid has eight slots with these ids on every page type. Each page fills the slots
- * that mean something for its scope and leaves the rest out (the app shows "—"); its own extra rows follow the slots.
- */
 export const RISK_SLOTS = ["collateralFactor", "collateralRisk", "depositCapacity", "liquidationPenalty", "borrowCapacity", "targetHealthFactor", "liquidationThreshold", "oracle"] as const;
 export type RiskSlot = (typeof RISK_SLOTS)[number];
 
 export function lendRiskParameters(slug: string, asset: HubAssetRow, slices: readonly HubAssetSpokeRow[], symbol: string): RiskParameters {
-  // A Hub asset may have several Lend Spokes: the supply cap is theirs together, unlimited if any one is.
   const lends = slices.filter((s) => s.kind === "lend");
   const supplyCap = lends.some((s) => BigInt(s.addCap) === MAX_SPOKE_CAP) ? MAX_SPOKE_CAP.toString() : lends.reduce((acc, s) => acc + BigInt(s.addCap), 0n).toString();
   const cdps = slices.filter((s) => s.kind === "cdp");
@@ -49,11 +41,7 @@ export function lendRiskParameters(slug: string, asset: HubAssetRow, slices: rea
   };
 }
 
-/**
- * Whether a debt reserve's price is a fixed $1.00: flagged fixed (GHO) and its oracle answering exactly $1. On Sepolia
- * GHO is flagged but its source is Chainlink's GHO / USD feed ($0.99964181, the price health factors use), so the page
- * said "Fixed" beside a $0.999642 price: it shows the oracle's price instead.
- */
+/** Whether a debt reserve's price is a fixed $1.00: flagged fixed (GHO) and its oracle answering exactly $1. */
 export const isFixedDebtPrice = (reserve: Pick<SpokeReserveRow, "fixedPrice" | "debtPrice">) => reserve.fixedPrice && BigInt(reserve.debtPrice) === 100_000_000n;
 
 export function assetRiskParameters(slug: string, reserve: SpokeReserveRow, slice: HubAssetSpokeRow, asset: HubAssetRow, symbol: string): RiskParameters {
@@ -80,10 +68,7 @@ export function assetRiskParameters(slug: string, reserve: SpokeReserveRow, slic
   };
 }
 
-/**
- * Liquidation bonus range from Aave V4's 10,000-based `maxLiquidationBonus`: the bonus scales from
- * `(maxBonus − 100 %) × bonusFactor` near HF 1 to `maxBonus − 100 %` at the max-bonus HF.
- */
+/** Liquidation bonus range from Aave V4's 10,000-based `maxLiquidationBonus`: the bonus scales from `(maxBonus − 100 %) × bonusFactor` near HF 1 to `maxBonus − 100 %` at the max-bonus HF. */
 export function liquidationPenaltyRange(maxLiquidationBonus: number, bonusFactorBps: number | null): string {
   const max = liquidationBonusBps(maxLiquidationBonus);
   if (bonusFactorBps === null) return pct(bpsToPct(max));
@@ -91,7 +76,6 @@ export function liquidationPenaltyRange(maxLiquidationBonus: number, bonusFactor
   return min === max ? pct(bpsToPct(max)) : `${pct(bpsToPct(min))} – ${pct(bpsToPct(max))}`;
 }
 
-/** The most the market's borrowers may draw in USD (its assets' draw caps together); null when one has no cap. */
 export type BorrowCapUsd = number | null;
 
 export function poolRiskParameters(slug: string, market: MarketRow, headRateRay: string | null, borrowCapUsd: BorrowCapUsd = null): RiskParameters {
@@ -127,30 +111,18 @@ const level = (bps: number): RiskLevel => (bps < 2_000 ? "low" : bps < 3_000 ? "
 
 const LEVEL_RANK: Readonly<Record<RiskLevel, number>> = { low: 0, moderate: 1, elevated: 2, high: 3 };
 
-/**
- * The gauge's 0-100 score of a premium on the same scale as `level`: 50 bps a point, so Low ends at 40, Moderate at 60,
- * Elevated at 80 (a 12% premium read "60/100" beside "Low", and 50% read "100/100", on the old 20-bps scale).
- */
+/** The gauge's 0-100 score of a premium on the same scale as `level`: 50 bps a point, so Low ends at 40, Moderate at 60, Elevated at 80 (a 12% premium read "60/100" beside "Low", and 50% read "100/100", on the old 20-bps scale). */
 export const premiumScore = (bps: number): number => Math.min(100, Math.max(0, Math.round(bps / 50)));
 const worst = (levels: readonly RiskLevel[]): RiskLevel => levels.reduce<RiskLevel>((acc, l) => (LEVEL_RANK[l] > LEVEL_RANK[acc] ? l : acc), "low");
 
-/** The factors of a page's listed risk text as card rows, with the share of the premium the listing gives each (else 0). */
 const factorRows = (risk: PageRisk) => risk.factors.map((x) => ({ id: x.id, label: x.label, bps: x.bps ?? 0, level: x.level, description: x.text }));
 
-/**
- * The risk card of a Lend or Borrow asset page, from the risk text its listing published (metadata version 2). The
- * level is the worst rated factor; without listed risk text the card stays hidden (null).
- */
 export function contentRiskAssessment(risk: PageRisk | undefined, headline: string): RiskAssessment | null {
   if (!risk) return null;
   const lvl = worst(risk.factors.map((x) => x.level));
   return { premiumBps: 0, level: lvl, score: LEVEL_RANK[lvl] * 25 + 10, headline, summary: risk.summary, breakdown: factorRows(risk), metrics: [] };
 }
 
-/**
- * The collateral premiums a Borrow asset's borrowers pay: the `collateralRisk` of every market whose CDP Spoke lists the
- * asset as borrowable on the same Hub. Null when no market can borrow it.
- */
 export function debtPremiumRange(
   reserve: { chainId: number; hub: string; assetId: string },
   reserves: readonly SpokeReserveRow[],
@@ -174,7 +146,6 @@ export function spokePremiumRange(reserve: { chainId: number; spoke: string }, m
 
 const pctRange = (r: { min: number; max: number }) => (r.min === r.max ? pct(bpsToPct(r.min)) : `${pct(bpsToPct(r.min))}–${pct(bpsToPct(r.max))}`);
 
-/** A Borrow asset page's premium card: the premiums of the markets that can borrow it, one value when they all match. */
 export function debtRiskAssessment(range: { min: number; max: number }, symbol: string, risk?: PageRisk): RiskAssessment {
   const lvl = level(range.max);
   return {
@@ -195,18 +166,12 @@ export function debtRiskAssessment(range: { min: number; max: number }, symbol: 
 
 type PremiumYieldInput = Pick<HubAssetRow, "drawnRateRay" | "drawn" | "added" | "liquidityFeeBps" | "supplyRateRay">;
 
-/**
- * The part of a Lend asset's supply APY paid by borrowers' collateral premiums, in basis points: the green "+X%" the
- * Earn list and Key Statistics show (`riskPremiumApyPct`, the stored supply APY less its drawn-only part). It read the
- * accrued `premium` before, $0 on Sepolia right after the borrowers' refresh, so the Risk Module said "0.00%" beside
- * "+0.55%".
- */
+/** The part of a Lend asset's supply APY paid by borrowers' collateral premiums, in basis points: the green "+X%" the Earn list and Key Statistics show (`riskPremiumApyPct`, the stored supply APY less its drawn-only part). */
 export function lendPremiumYieldBps(a: PremiumYieldInput): number {
   if (BigInt(a.added) === 0n) return 0;
   return Math.round(riskPremiumApyPct(a) * 100);
 }
 
-/** A Lend asset page's premium card: the yield lenders earn above the base rate from borrowers' collateral premiums. */
 export function lendRiskAssessment(a: PremiumYieldInput, symbol: string, risk?: PageRisk): RiskAssessment {
   const bps = lendPremiumYieldBps(a);
   const listed = risk ? factorRows(risk) : [];
@@ -222,10 +187,6 @@ export function lendRiskAssessment(a: PremiumYieldInput, symbol: string, risk?: 
   };
 }
 
-/**
- * What a collateral premium costs a borrower: the base rate × (1 + premium), so the extra APY points are the base rate ×
- * premium (with today's base rate when known).
- */
 export function collateralRiskDescription(bps: number, baseRateRay?: string | null): string {
   const factor = `×${(1 + bps / 10_000).toFixed(2)}`;
   if (!baseRateRay) return `Aave V4 collateral risk of the market's vault-token reserve: borrowers pay the base rate ${factor}.`;
@@ -234,11 +195,9 @@ export function collateralRiskDescription(bps: number, baseRateRay?: string | nu
   return `Aave V4 collateral risk of the market's vault-token reserve: borrowers pay the base rate ${factor}, ${extra.toFixed(2)} extra APY points at today's ${pct(basePct)} base rate.`;
 }
 
-/** The pool page's premium card: the market's `collateralRisk`, the one premium every borrower of it pays. */
 export function poolRiskAssessment(market: MarketRow, risk?: PageRisk, baseRateRay?: string | null): RiskAssessment {
   const bps = market.collateralRiskBps;
   const listed = risk ? factorRows(risk) : [];
-  // When the listing splits the premium over its factors, the factors are the breakdown; else the premium is one row.
   const split = risk?.factors.some((x) => x.bps !== undefined) ?? false;
   const premiumRow = { id: "collateralRisk", label: "Collateral risk (% of base rate)", bps, level: level(bps), description: collateralRiskDescription(bps, baseRateRay) };
   return {

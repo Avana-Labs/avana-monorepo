@@ -23,7 +23,7 @@ import { localIconSrc } from "@/app/lib/local-asset-icons"
 /** Why entering failed, as the page states it, and whether signing in again (not Retry) is what fixes it. */
 export type SetupFailure = { reason: string; signIn: boolean }
 
-/** The page around the onboarding: close under the header, so the rail and a grant's whole card fit one screen (S7-04). */
+/** The page around the onboarding: close under the header, so the rail and a grant's whole card fit one screen. */
 export function OnboardingFrame({ children }: { children: ReactNode }) {
   return (
     <section className="flex min-h-[calc(100dvh-4rem)] justify-center px-4 pb-10 pt-1 md:px-8 md:pb-12 md:pt-2 lg:min-h-[calc(100dvh-104px)]">
@@ -32,10 +32,6 @@ export function OnboardingFrame({ children }: { children: ReactNode }) {
   )
 }
 
-/**
- * The onboarding's wide panel (the first onboarding's look): no card border, the content at up to 938px, a progress
- * rail across the top and a large two-tone headline under it.
- */
 export function OnboardingCard({ className, children, ...props }: ComponentPropsWithoutRef<"div">) {
   return (
     <div className={cn("mx-auto w-full max-w-[938px] self-start py-2 text-foreground sm:py-3", className)} {...props}>
@@ -45,17 +41,12 @@ export function OnboardingCard({ className, children, ...props }: ComponentProps
 }
 
 const RAIL_CLASS = "mb-6 h-1 w-full overflow-hidden rounded-full bg-muted sm:mb-7"
-/** Every screen's title, one size: 20px on a phone and 22px from 768px. */
 const TITLE_CLASS = "text-[20px] font-medium leading-[1.2] md:text-[22px] tracking-[-0.02em] text-foreground"
 const SUBTITLE_CLASS = "mt-2 max-w-[560px] text-[16px] font-normal leading-6 text-muted-foreground"
 export const ONBOARDING_PRIMARY_CLASS =
   "mt-7 inline-flex min-h-12 items-center justify-center rounded-full bg-brand px-7 text-[15px] font-semibold text-white shadow-elev-1 transition-colors hover:bg-brand/90 disabled:cursor-not-allowed disabled:bg-field-bottom disabled:text-muted-foreground disabled:shadow-none"
 export const ONBOARDING_SECONDARY_CLASS =
   "inline-flex min-h-12 items-center justify-center rounded-full bg-field-bottom px-7 text-[15px] font-semibold text-foreground transition-colors hover:bg-hover"
-/**
- * The box of the card under the funding screen's headline: the grant's rows, and each question asked while the LPs
- * arrive. One class for all of them, so the card keeps its place and width from step to step (S7-04).
- */
 export const ONBOARDING_CARD_BOX_CLASS = "mt-6 max-w-[560px] overflow-hidden rounded-radius-xl border border-border bg-background"
 const GRANT_LIST_CLASS = "mt-6 max-w-[460px] space-y-3.5"
 const GRANT_ROW_CLASS = "flex items-center gap-3"
@@ -63,10 +54,7 @@ const GRANT_ICON_CLASS = "flex w-9 shrink-0 items-center"
 const GRANT_LABEL_CLASS = "min-w-0 flex-1 text-[15px] font-medium leading-6"
 const TERMS_CLASS = "mt-5 max-w-[460px] text-[12px] leading-[18px]"
 
-/**
- * While running, the fill creeps on by itself toward the next step (never past `cap`), so a long wait for a block
- * still moves; a step that lands jumps it to its share.
- */
+/** While running, the fill creeps on by itself toward the next step (never past `cap`), so a long wait for a block still moves; a step that lands jumps it to its share. */
 function useCreep(pct: number, running: boolean, cap: number): number {
   const [shown, setShown] = useState(pct)
   useEffect(() => setShown((s) => Math.max(s, pct)), [pct])
@@ -78,10 +66,7 @@ function useCreep(pct: number, running: boolean, cap: number): number {
   return running ? shown : pct
 }
 
-/**
- * The rail across the top: it fills as the funds arrive; while they are on their way a wave rolls along the whole
- * track and the fill creeps and shimmers, so the page never reads as stuck.
- */
+/** The rail across the top: it fills as the funds arrive; while they are on their way a wave rolls along the whole track and the fill creeps and shimmers, so the page never reads as stuck. */
 function ProgressRail({
   pct,
   running = false,
@@ -91,7 +76,6 @@ function ProgressRail({
   pct: number
   running?: boolean
   cap?: number
-  /** Keeps the running rail's height once it stops, so nothing under it moves. */
   thick?: boolean
 }) {
   const shown = useCreep(pct, running, cap)
@@ -113,7 +97,6 @@ function ProgressRail({
   )
 }
 
-/** The screen's title, and a plain line under it where one helps. */
 function Headline({ title, line, center = false }: { title: string; line?: string; center?: boolean }) {
   return (
     <>
@@ -135,7 +118,6 @@ function TokenImage({ symbol, className }: { symbol: string; className?: string 
   )
 }
 
-/** What a wallet receives, one row each: the page lists them, and its skeleton draws the same rows. */
 function useGrantRowList(): ReadonlyArray<{ id: GrantRowId; label: string; icon: ReactNode }> {
   const { t } = useTranslation()
   return [
@@ -178,7 +160,6 @@ function GrantStatusIcon({ status }: { status: GrantRowStatus }) {
   return <span aria-hidden="true" className="size-4 shrink-0 rounded-full border-[1.5px] border-muted-foreground/40" />
 }
 
-/** Seconds since `from`, ticking once a second. */
 function Elapsed({ from }: { from: number }) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -188,10 +169,8 @@ function Elapsed({ from }: { from: number }) {
   return <span className="shrink-0 font-data text-[12px] tabular-nums text-muted-foreground">{Math.max(0, Math.round((now - from) / 1000))}s</span>
 }
 
-/** Icons whose file is not named by the token's symbol. */
 const ICON_FILE: Readonly<Record<string, string>> = { link: "chainlink" }
 
-/** A line's token, or an LP's two tokens, in the summary rows' icon column. */
 function LineIcon({ symbols }: { symbols: readonly string[] }) {
   return (
     <span aria-hidden="true" className={cn(GRANT_ICON_CLASS, "-space-x-2")}>
@@ -211,7 +190,6 @@ const PHASE_STATUS: Record<GrantLine["phase"], GrantRowStatus> = {
   failed: "failed",
 }
 
-/** One line of the grant: its tokens, its name, where it is and how it stands, and its transaction. */
 function GrantLiveLine({ entry, explorerBase }: { entry: GrantLine; explorerBase: string | null }) {
   const { t } = useTranslation()
   const { name, venue, symbols } = grantLineLabel(entry.line, t)
@@ -251,10 +229,6 @@ function GrantLiveLine({ entry, explorerBase }: { entry: GrantLine; explorerBase
   )
 }
 
-/**
- * The faucet's lines, each with its state, seconds and transaction (B1b): about seven rows, the rest scrolls inside the
- * card (S7-04). The list follows the line being sent, then the first one that failed, until the person scrolls it.
- */
 function GrantLiveLines({ lines, chainId }: { lines: readonly GrantLine[]; chainId?: number }) {
   const { t } = useTranslation()
   const list = useRef<HTMLOListElement>(null)
@@ -292,7 +266,6 @@ function GrantLiveLines({ lines, chainId }: { lines: readonly GrantLine[]; chain
   )
 }
 
-/** The grant's card: what a wallet receives, one row each with how much of it is in, over the faucet's own lines. */
 function GrantProgressCard({ rows, lines, chainId }: { rows: GrantRows; lines: readonly GrantLine[]; chainId?: number }) {
   const { t } = useTranslation()
   const list = useGrantRowList()
@@ -336,17 +309,9 @@ function fundingPct(progress: GrantRows | null, lines: readonly GrantLine[]): nu
   return 20 + Math.round(share * 72)
 }
 
-/** The rows between the click and the first read. */
 const NOTHING_YET: GrantRows = { gas: "waiting", tokens: "pending", positions: "pending" }
 
-/**
- * The testnet's onboarding, three screens in one place: the intro with one button; once clicked, a
- * live screen that follows the funds into the wallet row by row while the rail fills and sweeps; then the done screen
- * that opens the app. A failure says why in plain words, keeps the list of what did arrive, and its button names the fix.
- *
- * The done screen: the logo unfolds once and the app opens, with nothing to press. It never speaks
- * of LPs still on their way or missing: they are sent, and sent again, in the background.
- */
+/** It never speaks of LPs still on their way or missing: they are sent, and sent again, in the background. */
 export function TestnetWelcome({
   mode,
   onEnter,
@@ -364,30 +329,18 @@ export function TestnetWelcome({
 }: {
   mode: NetworkModeId | null
   onEnter: () => void
-  /** The intro button's words: a guest's click connects first, so it reads as every other connect button. */
   enterLabel?: "Enter the testnet" | "Get Started"
-  /** The click is being worked on: the funding screen shows. */
   busy?: boolean
   /** The last click's failure: the intro returns and its button retries (or signs in again). */
   failure?: SetupFailure | null
   onSignIn?: () => void
   /** A sign-in signature waits in the wallet: the button says so. */
   signing?: boolean
-  /** A guest's click is opening the wallet modal, or it is open: "Connecting…", as the header says. */
   connecting?: boolean
-  /** Each row's state after the click, from the wallet's balances; null before it. */
   progress?: GrantRows | null
-  /** The setup finished and the funds are in: the done screen opens the app. */
   complete?: boolean
-  /** This deployment has no faucet: the button says so and stays off. */
   noFaucet?: boolean
-  /**
-   * A question to answer while the LP positions arrive (the wallet's name and settings, then its DEXs): its card takes
-   * the grant card's place on the funding screen and its words the title's, and nothing else is said on it. The rail
-   * keeps following the funds.
-   */
   question?: { title: string; card: ReactNode }
-  /** The faucet is still sending: the rail keeps moving over a question. */
   sending?: boolean
 }) {
   const { t } = useTranslation()
@@ -402,12 +355,9 @@ export function TestnetWelcome({
   const progress = rawProgress ? withGrantLines(rawProgress, liveLines) : rawProgress
   const allReceived = progress ? rows.every((row) => progress[row.id] === "done") : false
   const activeLine = liveLines.find((entry) => entry.phase === "sending" || entry.phase === "sent")
-  // The screen the card first paints is shown as served; only a later screen fades in. Its fade-in held the
-  // server-rendered card at the start of the animation until the page's first animation frame, so a guest's /umbrella
-  // or /portfolio sat faded for seconds while the page hydrated (8 s on the dev server).
+  // Its fade-in held the server-rendered card at the start of the animation until the page's first animation frame, so a guest's /umbrella or /portfolio sat faded for seconds while the page hydrated (8 s on the dev server).
   const [firstScreen] = useState(screen)
   const reveal = screen === firstScreen ? undefined : styles.reveal
-  // The last screen's animation, fetched while the wallet is set up, so it plays from its first frame.
   useEffect(() => {
     if (screen === "entering") new Image().src = LOGO_UNFOLDS_ONCE
   }, [screen])
@@ -425,10 +375,8 @@ export function TestnetWelcome({
 
   if (screen === "entering") {
     const pct = fundingPct(progress, liveLines)
-    // Under a question the screen moves only while the faucet still sends; its parts then stand still in their places.
     const moving = !asking || sending
-    // One title that says what is happening now: the setup, each token and LP as it is sent, or the
-    // question being asked. Between two lines it names the next one, so it never falls back or names one already in.
+    // One title that says what is happening now: the setup, each token and LP as it is sent, or the question being asked. Between two lines it names the next one, so it never falls back or names one already in.
     const next = activeLine ?? (liveLines.some((entry) => entry.phase === "confirmed") ? liveLines.find((entry) => entry.phase === "queued") : undefined)
     const title = asking
       ? question!.title
@@ -483,8 +431,6 @@ export function TestnetWelcome({
           className={ONBOARDING_PRIMARY_CLASS}
           disabled={noFaucet || signing}
           onClick={(event) => {
-            // Entering sends the cyan distortion wave out from the button. A guest's click opens the wallet
-            // modal instead, and the wave warped the page behind it: it plays only when entering.
             if (!failure && enterLabel === "Enter the testnet") void playDistortionWave(event.currentTarget)
             ;(failure?.signIn && onSignIn ? onSignIn : onEnter)()
           }}
@@ -526,11 +472,7 @@ export function TestnetWelcome({
   )
 }
 
-/**
- * The intro's outline at its own place and size while the page learns the wallet's state or switches network: the
- * rail, the headline's two lines, the rows and the button, with bars where the words go (laid out but not
- * shown). It never shows the intro itself: a wallet that already entered goes on to its Dashboard without seeing it.
- */
+/** It never shows the intro itself: a wallet that already entered goes on to its Dashboard without seeing it. */
 export function TestnetWelcomeSkeleton() {
   const { t } = useTranslation()
   const rows = useGrantRowList()

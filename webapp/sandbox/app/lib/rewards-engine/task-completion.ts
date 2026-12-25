@@ -1,4 +1,4 @@
-import type { RewardActivityEvent, RewardTask, RewardTaskCategory } from "./types"
+import type { RewardActivityEvent } from "./types"
 import { buildDefaultRewardsCatalog } from "./catalog"
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -23,13 +23,6 @@ function event(
     timestamp: context.now,
     ...extra,
   }
-}
-
-export function buildProfileBootstrapEvents(context: CompletionContext): RewardActivityEvent[] {
-  return [
-    event(context, "wallet_connected", "profile", "wallet_connected"),
-    event(context, "profile_completed", "profile", "profile_completed", { timestamp: context.now + 1 }),
-  ]
 }
 
 function buildNewUserCompletionEvents(taskId: string, context: CompletionContext): RewardActivityEvent[] {
@@ -264,6 +257,3 @@ export function buildSandboxCompletionEvents(taskId: string, wallet: string, now
   }
 }
 
-export function listTasksByCategory(category: RewardTaskCategory, now = Date.now()): RewardTask[] {
-  return buildDefaultRewardsCatalog(now).filter((task) => task.category === category)
-}

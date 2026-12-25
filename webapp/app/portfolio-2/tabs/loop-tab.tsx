@@ -65,14 +65,12 @@ const RETURN_HREF = "/portfolio?tab=loop"
 const MASK = "••••"
 const NO_SANDBOX_BALANCES: never[] = []
 
-/** The Sandbox's Loop-available buckets; empty in the chain modes (as on the current Portfolio). */
 function useLoopAvailableBalances(walletId: string | null | undefined) {
   const sandbox = useSandboxPage()
   if (!hasConvexClient || !sandbox) return NO_SANDBOX_BALANCES
   return useSandboxLoopAvailableBalances(walletId)
 }
 
-/** The wallet's loops grouped by Spoke, and the markets it can still loop. */
 export function usePortfolioLoops() {
   const session = useLoopSessionContext()
   const borrow = useBorrowSessionContext()
@@ -99,11 +97,7 @@ export function usePortfolioLoops() {
   return { rows, groups, available, loading }
 }
 
-/**
- * My loops' value columns (lp-row-final): Collateral over the loop's debt, Net APY over its leverage, and its health
- * over its band, so the tab's Lowest health factor can be traced to its row (as the phone's cards show it). Health
- * gives way between lg and xl, where the rail leaves the pair too little room; the loop's card still shows it there.
- */
+/** My loops' value columns (lp-row-final): Collateral over the loop's debt, Net APY over its leverage, and its health over its band, so the tab's Lowest health factor can be traced to its row (as the phone's cards show it). */
 function loopColumns(t: (key: string) => string): LpTableColumn[] {
   return [
     { id: "collateral", label: t("Collateral"), px: 130 },
@@ -112,10 +106,6 @@ function loopColumns(t: (key: string) => string): LpTableColumn[] {
   ]
 }
 
-/**
- * The markets the wallet can still loop, in the same LP table: what it has available, the most leverage, and the net
- * APR at the target leverage. Below md each stacks as a card whose tap opens the market.
- */
 function availableColumns(t: (key: string) => string): LpTableColumn[] {
   return [
     { id: "available", label: t("Available"), px: 130 },
@@ -124,10 +114,8 @@ function availableColumns(t: (key: string) => string): LpTableColumn[] {
   ]
 }
 
-/** The Loop tab's four figures, which its loading frame names too. */
 export const LOOP_TAB_STATS = ["Equity", "Net APY", "Total collateral", "Lowest health factor"] as const
 
-/** The Loop tab's totals over every loop: what its four figures show. */
 export function loopTabTotals(rows: readonly DashboardLoopRow[]) {
   const healths = rows.map((row) => row.position.healthFactor).filter((value): value is number => value != null)
   return {
@@ -138,10 +126,6 @@ export function loopTabTotals(rows: readonly DashboardLoopRow[]) {
   }
 }
 
-/**
- * Loop: four figures, as the Earn tab opens, then the wallet's loops in one table (no group card: each loop is its own
- * account, and its row carries its pool and health), riskiest first, then the markets it can still open.
- */
 export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops> }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
@@ -189,13 +173,10 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
             <EmptyList text={t("No open loops.")} />
           </section>
         ) : (
-          // One table per kind of loop, in the Loop page's order (Stable, Blue-chip, Smart), so a wallet sees at a
-          // glance which kind it holds little of.
           loopKindGroups(rows).map((group) => (
             <section key={group.category} data-testid={`portfolio2-loop-group-${group.category}`}>
               <ListHeading
                 title={t(group.title)}
-                // The group's equity, named: its rows show each loop's collateral, so a bare sum read as theirs.
                 note={`${group.rows.length === 1 ? t("1 loop") : t("{count} loops").replace("{count}", String(group.rows.length))} · ${t("Equity")} ${noteFigure(m(summary(group.equityUsd)))}`}
               />
               {phone ? (
@@ -226,13 +207,11 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
                     <PhoneListRow
                       key={row.market.id}
                       testId="portfolio2-loop-available"
-                      // No button in a phone row (C23): the row opens Loop on this market.
                       href={actionPagePath("loop", "loop", { market: row.market.id, return: RETURN_HREF })}
                       linkLabel={`${t("Loop")} ${row.market.pairLabel}`}
                       icon={<LoopPairIcon market={row.market} />}
                       title={row.market.pairLabel}
                       venue={loopVenue(row.market)}
-                      // The leverage its rate is earned at, not the most the market allows.
                       detail={t("{amount} available · at {leverage}×")
                         .replace("{amount}", m(summary(row.valueUsd)))
                         .replace("{leverage}", fixedDigits(row.market.targetLeverage ?? row.market.maxLeverage, 2))}
@@ -295,14 +274,12 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
   )
 }
 
-/** The Loop page's kinds of loop, in its order, each with its table title (literal keys for the locale tests). */
 const LOOP_KIND_GROUPS = [
   { category: "stable", title: "Stable Loops" },
   { category: "blue-chip", title: "Blue-chip Loops" },
   { category: "smart", title: "Smart Loops" },
 ] as const
 
-/** My loops split by kind (rows keep their order, lowest health first); a loop of no known kind goes under "My loops". */
 export function loopKindGroups(rows: readonly DashboardLoopRow[]) {
   const known = new Set<string>(LOOP_KIND_GROUPS.map((group) => group.category))
   const groups = [
@@ -314,12 +291,10 @@ export function loopKindGroups(rows: readonly DashboardLoopRow[]) {
     .map((group) => ({ ...group, equityUsd: group.rows.reduce((sum, row) => sum + loopEquityUsd(row), 0) }))
 }
 
-/** Loop pools are Uniswap v4 pools (LoopHook): the venue whose logo a loop's row shows, when its market names none. */
 function loopVenue(market: DashboardLoopRow["market"]): string {
   return market.poolVenue?.trim() || "Uniswap v4"
 }
 
-/** The pool's two coins, DS1's 32px overlapped pair. */
 function LoopPairIcon({ market }: { market: DashboardLoopRow["market"] }) {
   return (
     <AssetPairIcons
@@ -329,18 +304,13 @@ function LoopPairIcon({ market }: { market: DashboardLoopRow["market"] }) {
   )
 }
 
-/** A loop's second line: its kind, and the coin it borrows when that is not one of the pair (S7-94). */
 function loopDetail(market: DashboardLoopRow["market"], t: (key: string) => string): string {
   const kind = t(loopKindKey(market))
   if (loopPairLabel(market) === market.pairLabel) return kind
   return `${kind} · ${t("borrows {symbol}").replace("{symbol}", formatTokenDisplaySymbol(market.debt.symbol))}`
 }
 
-/**
- * One loop (lp-row-final): its pair over its kind, its collateral over its debt, its net APY over its leverage, then
- * one Loop button and the chevron that opens its card: health, leverage, how much of its limit the debt uses, its fee
- * and borrow APRs, the bar, a sentence on its year of fees and interest over the deposit, then Deleverage and Close.
- */
+/** One loop (lp-row-final): its pair over its kind, its collateral over its debt, its net APY over its leverage, then one Loop button and the chevron that opens its card: health, leverage, how much of its limit the debt uses, its fee and borrow APRs, the bar, a sentence on its year of fees and interest over the deposit, then Deleverage and Close. */
 function LoopAccountRow({ row, phone = false }: { row: DashboardLoopRow; phone?: boolean }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
@@ -365,9 +335,7 @@ function LoopAccountRow({ row, phone = false }: { row: DashboardLoopRow; phone?:
   })
   const feeAprPct = swapFeeApr * 100
   const borrowAprPct = market.debt.borrowApy * 100
-  // Shown as the Loop page shows it: the base rate, with the green "+X%" this market's risk premium adds.
   const borrowRate = loopBorrowApyParts(market.debt.borrowApy, market.debt.riskPremiumBps)
-  // The net over the loop's own deposit (collateral less debt), as its Net APY.
   const cashflow = yearlyCashflow({
     collateralUsd: position.collateralValueUsd,
     debtUsd: position.debtValueUsd,
@@ -379,7 +347,6 @@ function LoopAccountRow({ row, phone = false }: { row: DashboardLoopRow; phone?:
   const health = position.healthFactor ?? Number.POSITIVE_INFINITY
   const healthBand = healthFactorBand(health)
   if (phone) {
-    // S7-122: the Borrow card's design; its third figure is what the loop earns. It opens the market's page (C23).
     return (
       <PhonePositionCard
         icon={<LoopPairIcon market={market} />}
@@ -398,7 +365,6 @@ function LoopAccountRow({ row, phone = false }: { row: DashboardLoopRow; phone?:
       />
     )
   }
-  // From md the row's one button: Loop, and its icon opens Deleverage and Close (no buttons in the card).
   const rowLoop = (
     <AccountAction
       href={loopPositionActionHref(row, "loop", RETURN_HREF)}

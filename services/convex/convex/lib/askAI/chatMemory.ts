@@ -1,12 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-/**
- * Memory: the asker's earlier messages about this question, for the turn's context. The agent library's own search
- * across chats reads every chat stored for the person, deleted ones included, and hands the messages over
- * without saying which chat each is from. So the search runs here, and those chats' messages never reach the model.
- * Only finished messages are used: a stopped or failed answer is stored with words too, and quoting one back failed
- * every Memory turn of its owner (lib/askAI/plainHistory.ts says why).
- */
+/** Memory: the asker's earlier messages about this question, for the turn's context. */
 import { docsToModelMessages, sorted, type MessageDoc } from "@convex-dev/agent"
 import type { ModelMessage } from "ai"
 
@@ -49,7 +43,6 @@ async function searchEarlierChats(ctx: MemoryCtx, turn: MemoryTurn): Promise<Mod
       threadId: turn.threadId,
       threadIds: [...new Set(found.map((message) => message.threadId))],
     }),
-    // This chat's last messages are in the context already.
     ctx.runQuery(components.agent.messages.listMessagesByThreadId, {
       threadId: turn.threadId,
       excludeToolMessages: true,

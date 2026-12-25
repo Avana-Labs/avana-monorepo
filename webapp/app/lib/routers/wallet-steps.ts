@@ -11,7 +11,7 @@ import type { Address } from "viem"
  * - `signature`: the Permit2 batch signature of the pull, or what `purpose` names (no gas);
  * - `transaction`: the router call itself, always last and always one.
  *
- * Never a wallet batch (`wallet_sendCalls`): every batch made wallets warn (S7-54).
+ * Never a wallet batch (`wallet_sendCalls`): every batch made wallets warn.
  */
 export type WalletStepKind = "reset" | "approve" | "permit" | "signature" | "transaction"
 
@@ -31,15 +31,7 @@ export type WalletStepStatus = "pending" | WalletStepPhase
 
 export const TRANSACTION_STEP: WalletStep = { kind: "transaction" }
 
-/** Whether a plan asks the wallet for more than the router transaction (the review shows the list only then). */
-export function hasExtraWalletSteps(steps: readonly WalletStep[] | null | undefined): steps is readonly WalletStep[] {
-  return Boolean(steps && steps.some((step) => step.kind !== "transaction"))
-}
 
-/*
- * The prompts of the action in flight. One action runs at a time in a tab, so one log: the submit flow clears it, the
- * senders append to it, and the processing stage reads it.
- */
 let events: readonly WalletStepEvent[] = []
 const listeners = new Set<() => void>()
 
@@ -69,16 +61,11 @@ export function subscribeActionFailure(listener: () => void): () => void {
     failureListeners.delete(listener)
   }
 }
-/** A cancel in the wallet is a failure like any other; `false` clears the notice. */
 export function reportWalletCancelled(value: boolean) {
   reportActionFailure(value ? CANCELLED_REASON : null)
 }
 
-/*
- * The requests the wallet has not answered yet (a transaction or a signature on its screen). Switching the network or
- * logging out leaves such a request open in the wallet, where it can still be confirmed: `leaveOpenWalletRequest`
- * marks that, and the network notice then says so until the wallet answers or the notice is dismissed (checks 113, 114).
- */
+/* The requests the wallet has not answered yet (a transaction or a signature on its screen). */
 const openRequests = new Set<symbol>()
 let leftOpen = false
 const leftOpenListeners = new Set<() => void>()
@@ -88,7 +75,6 @@ function setLeftOpen(value: boolean) {
   for (const listener of [...leftOpenListeners]) listener()
 }
 
-/** Follows one wallet request from the prompt to the wallet's answer. */
 export async function trackWalletRequest<T>(request: Promise<T>): Promise<T> {
   const id = Symbol("wallet-request")
   openRequests.add(id)
@@ -104,10 +90,7 @@ export function walletRequestOpen(): boolean {
   return openRequests.size > 0
 }
 
-/**
- * Called when the user switches the network or logs out. With a request open in the wallet it raises the warning;
- * `forget` (a log out) also stops following the requests, which a disconnected wallet never answers.
- */
+/** Called when the user switches the network or logs out. With a request open in the wallet it raises the warning; `forget` (a log out) also stops following the requests, which a disconnected wallet never answers. */
 export function leaveOpenWalletRequest({ forget = false }: { forget?: boolean } = {}) {
   if (openRequests.size === 0) return
   if (forget) openRequests.clear()
@@ -152,10 +135,6 @@ export function subscribeWalletStepProgress(listener: () => void): () => void {
 
 const sameToken = (a?: Address, b?: Address) => !a || !b || a.toLowerCase() === b.toLowerCase()
 
-/**
- * The status of each planned step from the reported events, in order: an event moves the first step of its kind (and
- * token) that is still behind it. Events no step matches (a prompt the plan did not predict) are ignored.
- */
 export function walletStepStatuses(steps: readonly WalletStep[], log: readonly WalletStepEvent[]): WalletStepStatus[] {
   const statuses: WalletStepStatus[] = steps.map(() => "pending")
   for (const event of log) {
@@ -170,16 +149,12 @@ export function walletStepStatuses(steps: readonly WalletStep[], log: readonly W
   return statuses
 }
 
-/*
- * The chain side of the action in flight, after the wallet answers: the hash once it is sent, the block once it is
- * mined. The processing stage narrates these real steps instead of timed lines (B1m).
- */
+/* The chain side of the action in flight, after the wallet answers: the hash once it is sent, the block once it is mined. */
 export type ChainProgress = { hash?: string; block?: bigint | number | null; sentAt?: number; chainId?: number }
 let chain: ChainProgress = {}
 const chainListeners = new Set<() => void>()
 
 export function reportChainProgress(next: ChainProgress) {
-  // A new transaction (an approval, then the action) starts its own wait: no block yet, a fresh seconds count.
   chain =
     next.hash && next.hash !== chain.hash
       ? { ...chain, block: undefined, ...next, sentAt: chain.hash || !chain.sentAt ? Date.now() : chain.sentAt }

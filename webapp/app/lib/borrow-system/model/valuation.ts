@@ -28,10 +28,7 @@ export function collateralInterestEarnedUsd6(position: UserCollateralPosition, m
   return tokenAmountToUsd6(earnedAmount, market.snapshot.lpTokenPriceUsd6)
 }
 
-/**
- * Current USD6 debt for a position: fixed-USD (principal + accrued interest) unless
- * `currentPriceUsd6` is supplied, in which case it is repriced to that spot price.
- */
+/** Current USD6 debt for a position: fixed-USD (principal + accrued interest) unless `currentPriceUsd6` is supplied, in which case it is repriced to that spot price. */
 export function currentDebtValueUsd6(position: UserDebtPosition, currentPriceUsd6?: bigint) {
   const atBorrow = sharesToAssets(position.debtSharesUsd6, position.debtIndexRay)
   return repriceDebtValueUsd6(atBorrow, position.priceAtBorrowUsd6, currentPriceUsd6)
@@ -58,10 +55,7 @@ export function totalInterestEarnedUsd6(account: BorrowAccountState, markets: Re
   }, 0n)
 }
 
-/**
- * Σ over borrowed single-token positions. Pass `assets` to reprice each position to its
- * asset's current spot price. Debt is never LP-valued.
- */
+/** Σ over borrowed single-token positions. Debt is never LP-valued. */
 export function totalDebtValueUsd6(account: BorrowAccountState, assets?: Record<string, BorrowAssetRecord>) {
   return account.debtPositions.reduce((sum, position) => {
     const currentPriceUsd6 = assets?.[position.assetId]?.snapshot.priceUsd6

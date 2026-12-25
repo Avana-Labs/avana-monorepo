@@ -26,26 +26,21 @@ import { heroGreeting, shortGreeting } from "./chart/hero-greeting"
 import { portfolioChartFeed } from "./chart/portfolio-feed"
 import type { PortfolioSeries } from "./chart/portfolio-history"
 
-/** Live figures for the headline and readout; the chart's history comes in `history`. */
 export type PortfolioFigures = {
   netValueUsd: number
   netApyPct: number | null
   suppliedUsd: number
   suppliedApyPct: number | null
   borrowedUsd: number
-  /** "GHO · 5.31% APR". */
   borrowedCaption: string | null
   lowestHealthFactor: number | null
   /** Where the lowest health factor is ("Aerodrome Slipstream", "Stable Loop · USDC/USDT"). */
   lowestHealthWhere: string | null
   availableToBorrowUsd: number
   spokeCount: number
-  /** The LPs pledged on Borrow, the Umbrella stake, and what the wallet's unpledged LPs could borrow (S7-89). */
   pledgedUsd?: number
   stakedUsd?: number
   lpBorrowUsd?: number
-  /** The wallet's tokens and unpledged LPs, and the collateral of loops no Borrow account holds (N12): with them the
-   * summary's rows add up to net value (Borrowed, which counts those loops' debt, taken off). */
   walletUsd?: number
   loopUsd?: number
 }
@@ -76,27 +71,17 @@ const ALL_LINES: readonly ComboLineId[] = ["netValue", "healthFactor", "supplied
 /** Every detail hero's chart height (PoolHero, AssetHero, LendHero and Loop's MarketHero: `height={310}`). */
 export const DETAIL_HERO_CHART_HEIGHT = 310
 
-/**
- * The Portfolio chart's height. Its box (the range menu's 36px line, the plot, 8px under it) is as tall as the balance
- * and the summary on its left, and no taller.
- */
+/** The Portfolio chart's height. */
 export const PORTFOLIO_HERO_CHART_HEIGHT = 152
 
-/** Where every detail hero draws its figure: over the chart's top-left corner, 2px up (PoolHero's balanceClassName). */
 export const DETAIL_HERO_BALANCE_CLASS = "absolute left-0 top-0 z-10 -translate-y-0.5"
 
-/**
- * The greeting, alone on the page's first line: the balance, the chart and the rail all start under
- * it. It waits for the figures as the hero does, so the page renders at once.
- */
 export function PortfolioGreeting({ pending = false, className }: { pending?: boolean; className?: string }) {
   const { t } = useTranslation()
   const guest = useTransactAccess() === "guest"
   const displayName = useDisplayName()
   const [greetingNow] = useState(() => new Date())
   // A guest has no wallet, so the greeting never carries a name.
-  // The greeting follows the visitor's clock, which the server does not know (check 118: the server's "Good afternoon"
-  // against the browser's "Good evening" threw React #418 on every load). It is drawn once the page has hydrated.
   const hydrated = useHydrated()
   const greeting = useMemo(
     () => (hydrated ? heroGreeting(guest ? null : displayName.name, greetingNow, t) : "\u00a0"),
@@ -129,24 +114,17 @@ export function PortfolioHero({
   figuresPending = false,
 }: {
   figures: PortfolioFigures
-  /** The drawn lines, and pledged and staked point by point for the summary on hover (not drawn). */
   history: PortfolioSeries
   /** Some part of the figures is still being read and this device has no copy: gray pills, never a partial sum. */
   figuresPending?: boolean
-  /** The history is still loading; the chart draws today's figures meanwhile and fills in once it arrives. */
   historyPending?: boolean
 }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
-  // One ready signal for the whole hero (No $0.00, no fake wave, then a swap): until the wallet's figures
-  // and its chart's history are both in, the balance, summary and chart are skeletons of their own size.
   const pending = figuresPending || historyPending
   const [nowMs] = useState(() => Date.now())
-  // The summary under the balance follows the hovered point; null (live figures) on leave.
   const [hoverSummary, setHoverSummary] = useState<SummaryFigures | null>(null)
 
-  // Every range ends on today's figure, and a line
-  // with nothing recorded yet runs flat at it, so the chart always draws.
   const today = useMemo<Record<ComboLineId, number | null>>(
     () => ({
       netValue: figures.netValueUsd,
@@ -156,10 +134,8 @@ export function PortfolioHero({
     }),
     [figures],
   )
-  // The balance always follows the net value; the plot draws every line.
   const feed = useMemo(() => {
     const valueFormat: ChartValueFormat = "usd"
-    // UX26: no Net APY tag beside the change.
     return portfolioChartFeed({ history: history.netValue, today: today.netValue, valueFormat, nowMs })
   }, [history, nowMs, today])
   const seriesFor = (range: ChartRangeOption): { series: PortfolioSeries; domain: { min: number; max: number } } => {
@@ -183,20 +159,16 @@ export function PortfolioHero({
           feed={feed}
           defaultRange="1D"
           showEmptyRanges
-          // C43: a loading frame until the history is in, never a flat line at today's figure; calm skeleton bars, not
-          // the detail pages' wave.
+          // A loading frame until the history is in, never a flat line at today's figure; calm skeleton bars, not the detail pages' wave.
           loading={pending}
           loadingLook="skeleton"
           valuePending={pending}
           hideValue={!showDollarAmounts}
           gradientId="portfolio2HeroFill"
-          // The balance one notch over the tab figures' 20px (24px, C30), not a page-sized figure.
           balanceVariant="stat"
-          // UX13: the balance and the position summary on the left, the chart on the right.
           height={PORTFOLIO_HERO_CHART_HEIGHT}
           aside={<PortfolioHeroSummary figures={figures} hovered={hoverSummary} hidden={!showDollarAmounts} pending={pending} />}
           asideLabel={t("Net value")}
-          // P24: no value axis, no dates and no value pill on this chart; the ranges and hover readout stay.
           showAxes={false}
           renderPlot={({ range, height, onScrub }) => {
             const { series, domain } = seriesFor(range)
@@ -222,10 +194,6 @@ export function PortfolioHero({
 
 type SummaryFigures = Pick<PortfolioFigures, "suppliedUsd" | "borrowedUsd"> & { healthFactor: number | null }
 
-/**
- * The summary at a hovered time: Supplied, Borrowed and Health read their lines' points (the same values the chart's
- * dots show); with no point there, today's figure.
- */
 export function summaryAtTime(series: PortfolioSeries, time: number | null, live: PortfolioFigures): SummaryFigures {
   const today = { suppliedUsd: live.suppliedUsd, borrowedUsd: live.borrowedUsd, healthFactor: live.lowestHealthFactor }
   if (time == null) return today
@@ -238,18 +206,13 @@ export function summaryAtTime(series: PortfolioSeries, time: number | null, live
 
 type SummaryRowId = keyof SummaryFigures
 
-/**
- * The summary's rows: only the chart's own lines. Net
- * value is the balance above them; Supplied, Borrowed and Health follow, always all three, so the frame never grows
- * as the figures load. Health reads "—" with no debt (the chart draws no health line then).
- */
+/** The summary's rows: only the chart's own lines. Net value is the balance above them; Supplied, Borrowed and Health follow, always all three, so the frame never grows as the figures load. */
 const SUMMARY_ROWS: readonly { id: SummaryRowId; label: string }[] = [
   { id: "suppliedUsd", label: "Deposited" },
   { id: "borrowedUsd", label: "Borrowed" },
   { id: "healthFactor", label: "Health" },
 ]
 
-/** Each row's line in the chart: the dot before its name is that line's colour, so the summary is the chart's legend. */
 const SUMMARY_LINES: Readonly<Record<SummaryRowId, ComboLineId>> = {
   suppliedUsd: "supplied",
   borrowedUsd: "borrowed",
@@ -265,16 +228,14 @@ export function summaryRows(figures: PortfolioFigures): { id: SummaryRowId; labe
   return SUMMARY_ROWS.map((row) => ({ ...row, value: today[row.id] }))
 }
 
-/** The summary's frame while the figures load: the same three rows, each a grey bar. */
 export function pendingSummaryRows(): { id: SummaryRowId; label: string; value: number | null }[] {
   return SUMMARY_ROWS.map((row) => ({ ...row, value: null }))
 }
 
-/** One figure of the summary: its line's dot and its label on the left, its value on the right. */
 function SummaryRow({ line, label, value, pending = false }: { line: ComboLineId; label: string; value: string; pending?: boolean }) {
   return (
     <div className="flex items-center justify-between gap-3 text-[13px] leading-5">
-      {/* The label is never cut: a long amount shrinks beside it (S7-98). */}
+      {/* The label is never cut: a long amount shrinks beside it. */}
       <dt className="flex shrink-0 items-center gap-2 whitespace-nowrap text-muted-foreground">
         <span
           aria-hidden
@@ -293,10 +254,7 @@ function SummaryRow({ line, label, value, pending = false }: { line: ComboLineId
   )
 }
 
-/**
- * UX13: the position under the balance, after Aave Pro's home: the chart's lines at today's figure, or at the hovered
- * time. Amounts mask with the page's hidden amounts; the health factor is not an amount.
- */
+/** The position under the balance, after Aave Pro's home: the chart's lines at today's figure, or at the hovered time. Amounts mask with the page's hidden amounts; the health factor is not an amount. */
 function PortfolioHeroSummary({
   figures,
   hovered,
@@ -304,7 +262,6 @@ function PortfolioHeroSummary({
   pending = false,
 }: {
   figures: PortfolioFigures
-  /** The figures at the chart's hovered time; null for today's. */
   hovered: SummaryFigures | null
   hidden: boolean
   pending?: boolean

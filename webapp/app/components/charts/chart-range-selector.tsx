@@ -10,22 +10,11 @@ type ChartRangeSelectorProps = {
   activeRange: ChartRangeOption
   onRangeChange: (range: ChartRangeOption) => void
   className?: string
-  /** Ranges to render. Defaults to all; pass a subset to hide ranges without real data. */
   ranges?: readonly ChartRangeOption[]
-  /**
-   * C19: beside a chart's metric tabs a narrow row has no room for six range pills, so while the row
-   * (CHART_CONTROLS_ROW_CLASS, a container) is under 480px the ranges collapse into one pill ("1M") that opens a menu,
-   * and the two controls share one row.
-   */
   compactOnPhone?: boolean
-  /** The one pill and its menu at every width (Portfolio's chart, whose pill sits over the plot's top right corner). */
   menu?: boolean
 }
 
-/**
- * A range chip in the viewer's language ("1J", "1S", "1M", "3M", "1A", "Tout" in French). Each key is written out so
- * the key-parity test sees it and holds all 13 languages to it.
- */
 function formatRangeLabel(range: ChartRangeOption, t: (key: string) => string): string {
   switch (range) {
     case "1D":

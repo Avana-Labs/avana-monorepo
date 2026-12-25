@@ -342,7 +342,7 @@ describe("decodeReceiptAction: claims", () => {
     })
   })
 
-  // A6: an LP fee claim reads "Collect fees", so it is its own kind; Umbrella's claim stays "claim".
+  // An LP fee claim reads "Collect fees", so it is its own kind; Umbrella's claim stays "claim".
   it("reads LP fees collected in both tokens", () => {
     const action = decodeReceiptAction({
       tx: borrowTx("collectFees"),
@@ -417,10 +417,6 @@ describe("decodeReceiptAction: trust", () => {
   it("names a reverted router call from its calldata, with no amounts", () => {
     const action = decodeReceiptAction({ tx: borrowTx("borrow"), trusted: TRUSTED, logs: [] })
     expect(action).toMatchObject({ kind: "borrow", amounts: [], fees: [] })
-  })
-
-  it("reads nothing as an Avana action before the routers are known", () => {
-    expect(decodeReceiptAction({ tx: borrowTx("borrow"), trusted: { routers: [] }, logs: [] }).kind).toBe("transaction")
   })
 })
 

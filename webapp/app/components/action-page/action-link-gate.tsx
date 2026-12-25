@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { NotFoundContent } from "@/app/not-found-content"
 
-/** This tab's action addresses the app itself opened, newest last: a reload of one has to work. */
 const OPENED_KEY = "avana.opened-actions"
 const MAX_OPENED = 20
 
@@ -28,7 +27,6 @@ function remember(href: string) {
   }
 }
 
-/** On an action page the app opened: keeps its address, as it stands when the page is left, for this tab's reloads. */
 export function RememberActionLink() {
   useEffect(() => {
     const path = window.location.pathname
@@ -42,10 +40,6 @@ export function RememberActionLink() {
   return null
 }
 
-/**
- * An action page asked for from outside the app (`openedFromApp`). It is the not-found page, unless this tab opened
- * the very same address from inside Avana before (a reload): the page is then read again, by the app itself.
- */
 export function ActionLinkGate() {
   const router = useRouter()
   const asked = useRef(false)

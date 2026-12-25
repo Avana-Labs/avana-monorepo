@@ -33,7 +33,6 @@ import { PHONE_INDEX_BODY, PHONE_INDEX_COL, PHONE_INDEX_HEADER, TABLE_HEADER_ROW
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { plainFigure } from "@/app/lib/currency/locale-digits"
 
-/** Trim role suffixes ("executor"/"multisig") so the changelog second line fits on one line. */
 function shortExecutor(executor: string): string {
   return executor.replace(/\s+(executor|multisig)$/i, "")
 }
@@ -43,24 +42,18 @@ type Props = {
   newsImageUrl?: string
   newsImageLabel?: string
   aboutTitle?: string
-  /** The token's website and X from its metadata, shown as chips under the About text when present. */
   aboutLinks?: AboutTokenLinks
   compactAboutTitle?: boolean
-  /** The market type's About template (lib/detail-page/about-description.ts). */
   aboutTemplate?: AboutTemplate
   newsTitle?: string
   /** Optional outbound link for "View all" / items. Never default to Aave governance. */
   governanceUrl?: string
-  /** Legacy prop; media placement is now fixed to the news-style thumbnail. */
   mediaVariant?: "card" | "icon"
   afterAbout?: React.ReactNode
   /** Rendered right after the parameters, before the changelog (the Oracle Configuration). */
   afterParameters?: React.ReactNode
-  /** Rendered after `afterParameters` and before Governance Activity (the Interest Rate Model). */
   beforeGovernance?: React.ReactNode
-  /** Leaves out the Protocol Parameters grid (Lend pages show the figures a supplier needs in Key Statistics). */
   hideParameters?: boolean
-  /** The token a cap is counted in ("DAI"): a changelog cap of "1000000" reads "1,000,000 DAI". */
   capUnit?: string
   /** The Risk Module's premium (percent): Governance Activity's "Collateral risk" changes read on its scale. */
   collateralRiskPct?: number | null
@@ -69,7 +62,6 @@ type Props = {
 
 const SUFFIX_MULTIPLIER = { K: 1e3, M: 1e6, B: 1e9 } as const
 
-/** A suffixed compact USD label ("$21M", "-$1.5K") as dollars; null for any other value. */
 export function compactUsdAmount(value: string): number | null {
   const match = /^(-?)\$([\d,]+(?:\.\d+)?)([KMB])$/.exec(plainFigure(value.trim()))
   if (!match) return null
@@ -99,14 +91,10 @@ export function AboutNewsSection({
   const { t, language } = useTranslation()
   const locale = LANGUAGE_HTML_LANG[language] ?? "en"
   const { ctx } = useCurrency()
-  // A Sandbox change's transaction is simulated: no explorer has it, so its date carries no link.
   const sandbox = useNetworkMode() === "sandbox"
   const exactCompact = useExactCompact()
-  // Money parameters arrive as compact USD ("$350.00K"): show them in the display currency; a reserve status reads as
-  // words ("Borrowable"); a plain cap amount is grouped ("1,000,000 DAI"); other values translate.
   const shownValue = (value: string, parameter?: string) => {
-    // A suffixed amount reads at one precision, whichever way the change recorded it ("$21M" beside "$25.0M"): the
-    // page's own two decimals, as Key Statistics ("$21.00M").
+    // A suffixed amount reads at one precision, whichever way the change recorded it ("$21M" beside "$25.0M"): the page's own two decimals, as Key Statistics ("$21.00M").
     const compactUsd = compactUsdAmount(value)
     if (compactUsd !== null) return exactCompact(compactUsd)
     const money = redenominateCompactUsd(value, ctx)
@@ -114,7 +102,6 @@ export function AboutNewsSection({
     const status = reserveStatusKeys(value)
     if (status) return status.map((key) => t(key)).join(", ")
     if (isUnlimitedCap(parameter, value)) return t("Unlimited")
-    // "Unlimited USDS", as the risk parameters record a cap at its maximum: the word translates, the token stays.
     if (/^Unlimited \S+$/.test(value)) return value.replace("Unlimited", t("Unlimited"))
     const amount = formatPlainAmount(value, parameter && isCapParameter(parameter) ? capUnit : undefined)
     return amount !== value ? amount : localizeFigureLabel(t(value).replace(/^Unlimited(?= )/, t("Unlimited")))
@@ -122,14 +109,11 @@ export function AboutNewsSection({
   const newsItems = buildNewsItems(about, newsImageUrl, newsImageLabel)
   // An asset page (Borrow or Earn) lists the asset's own changes, never a collateral's Max LTV or liquidation terms.
   const assetPage = aboutTemplate?.kind === "asset" || aboutTemplate?.kind === "lend" || aboutTemplate?.kind === "lendOffChain"
-  // A Borrow asset page lists the asset's own parameters (borrow cap, reserve factor), not a collateral's.
   const governanceParameters = normalizeGovernanceParameters(about, aboutTemplate?.kind === "asset" ? "asset" : "collateral")
   const changelog = useTablePagination(
-    // Only the Sandbox's captured figures are rescaled: a test network's changes are the chain's own.
     rescaleCollateralRiskChanges(uniqueChanges(assetPage ? ownChanges(governanceParameters?.changelog ?? []) : (governanceParameters?.changelog ?? [])), sandbox ? collateralRiskPct : null),
     5,
   )
-  // C49: a phone shows #, the parameter and one figure its header's menu picks (the list tables' phone look).
   const [phoneFigure, setPhoneFigure] = useState<"current" | "previous" | "date">("current")
   const phoneFigures = [
     { id: "current" as const, label: t("Current") },
@@ -257,7 +241,6 @@ export function AboutNewsSection({
                         ) : null}
                       </span>
                     )
-                    // A band status row names its pool's fee tier when the pair has several pools ("Custom range · 0.01%").
                     const parameterLabel = entry.band ? `${t(entry.parameter)} · ${entry.band}` : t(entry.parameter)
                     return (
                     <tr key={entry.id} className="transition-colors hover:bg-hover">

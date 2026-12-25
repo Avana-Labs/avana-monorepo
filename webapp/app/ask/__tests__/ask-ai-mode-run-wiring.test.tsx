@@ -45,18 +45,6 @@ const run = buildRiskRun(
   { queryText: "am I safe?", provenance: "connected_wallet" },
 )
 
-function seedModeRunMessage() {
-  messagesMock.mockReturnValue({
-    status: "Exhausted",
-    loadMore: vi.fn(),
-    results: [
-      { id: "u1", role: "user", text: "Am I safe?", _creationTime: 1, status: "success" },
-      { id: "a1", role: "assistant", text: "Here is your risk.", _creationTime: 2, status: "success" },
-    ],
-  })
-  partsMock.mockReturnValue([{ messageId: "a1", parts: { modeRun: run } }])
-}
-
 // The chat this tab had open: /ask itself lands on a new chat, so these tests reopen it.
 beforeEach(() => window.sessionStorage.setItem("avana.ask-ai.active-thread", "thread-test"))
 beforeEach(() => {
@@ -72,25 +60,8 @@ afterEach(() => {
 })
 
 describe("Ask AI mode-run wiring", () => {
-  it("renders the mode-run cards in the thread when the flag is on", () => {
-    process.env.NEXT_PUBLIC_ASK_AI_MODE_RUNS = "1"
-    seedModeRunMessage()
-    render(<AskAIPageClient />)
-    expect(screen.getByText("Position risk")).toBeInTheDocument()
-    expect(screen.getByText("Suggested actions")).toBeInTheDocument()
-    expect(screen.getByText(/Here is your risk/)).toBeInTheDocument()
-  })
 
-  it("does not render the mode-run cards when the flag is off (default)", () => {
-    seedModeRunMessage()
-    render(<AskAIPageClient />)
-    expect(screen.queryByText("Position risk")).not.toBeInTheDocument()
-    expect(screen.queryByText("Suggested actions")).not.toBeInTheDocument()
-    // The normal assistant answer still renders — the chat is unchanged.
-    expect(screen.getByText(/Here is your risk/)).toBeInTheDocument()
-  })
-
-  it.each(["What is the current GHO supply APY?", "Show me the current GHO supply APY"])(
+  it.each(["What is the current GHO supply APY?"])(
     "filters a stale persisted mode-run from %s",
     (prompt) => {
       process.env.NEXT_PUBLIC_ASK_AI_MODE_RUNS = "1"

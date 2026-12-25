@@ -13,13 +13,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 
-/** The width of the Trade picker (Select a token, Choose collateral), so every small pop-up is one size (S7-66). */
 const POPUP_WIDTH = "w-[calc(100vw-24px)] max-w-[380px]"
 
 const rewardsPrimaryButtonClass =
   "bg-brand font-normal text-white shadow-none hover:bg-brand/90 disabled:bg-muted/60 disabled:text-muted-foreground"
 
-/** The risk primer of the "Read the LP risk primer" quest; finishing it records the quest. */
 export function RewardsEducationDialog({
   open,
   onOpenChange,
@@ -64,7 +62,6 @@ export function RewardsEducationDialog({
   )
 }
 
-/** Picks one of the given markets to pin to the wallet's watchlist; the pin completes the quest of its kind. */
 export function RewardsPinMarketDialog({
   open,
   onOpenChange,
@@ -73,7 +70,6 @@ export function RewardsPinMarketDialog({
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** `symbols` draw the row's token icons (a pool's two); `detail` tells same-pair pools apart (venue, fee tier). */
   markets: ReadonlyArray<{ id: string; label: string; symbols?: readonly string[]; detail?: string }>
   onPin: (marketId: string) => Promise<void>
 }) {
@@ -92,7 +88,6 @@ export function RewardsPinMarketDialog({
         ) : (
           <div className="grid max-h-80 gap-1 overflow-y-auto max-md:max-h-none">
             {markets.map((market) => (
-              // The pool picker's row: the pair's icons, its name, then what tells it from its namesakes.
               <button
                 key={market.id}
                 type="button"
@@ -129,7 +124,6 @@ export function RewardsPinMarketDialog({
   )
 }
 
-/** The wallet's invite link with a Copy button, and how many friends joined and opened a position. */
 export function RewardsReferralDialog({
   open,
   onOpenChange,

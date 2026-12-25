@@ -17,14 +17,9 @@ import {
 import { knownTokenSymbol, loopTokensOfId } from "@/app/components/action-page/link-tokens"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 
-/** The Loop page being loaded, so its placeholder is drawn in the page's own frame. */
 type LoopLoading = { kind: "loop" | "deleverage" | "close"; closeHref: string; picker: boolean }
 const LoopLoadingContext = createContext<LoopLoading | null>(null)
 
-/**
- * The Loop page while its client loads: the page's own shell, title and "Collateral" card with its button, as the
- * loaded page draws its loading state. A bare "Amount / Continue" box filled the screen for ~3 s first (SQ21).
- */
 export function LoopActionLoading() {
   const { t } = useTranslation()
   const loading = useContext(LoopLoadingContext)
@@ -43,7 +38,6 @@ export function LoopActionLoading() {
 }
 
 // The actions route is close to its bundle budget: Loop's client loads only on a Loop action.
-// React.lazy, not next/dynamic, which preloads files the page never runs (`product-runtime-providers.tsx`).
 const LoopActionPageClient = lazy(() =>
   import("@/app/components/action-page/loop-action-page-client").then((mod) => ({ default: mod.LoopActionPageClient })),
 )
@@ -89,8 +83,6 @@ export function ActionPageClient({
     return <RewardsActionPageClient closeHref={closeHref} />
   }
 
-  // A full-page action is the action alone (C16): no tab row and no Swap tab. Swap stays a tab of
-  // the detail pages' panels only.
   if (product === "borrow") {
     return (
       <BorrowActionPageClient
@@ -109,7 +101,6 @@ export function ActionPageClient({
 
   if (product === "loop") {
     const loopKind = resolvedKind as "loop" | "deleverage" | "close"
-    // The link names the pool and its debt: the waiting form shows them at once.
     const { pair, debt } = loopTokensOfId(initialMarketId ?? "")
     return (
       <LoopLoadingContext.Provider

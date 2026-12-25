@@ -53,29 +53,15 @@ import {
 import type { AllocationRow, AssetDetail, PoolDetail, QuickStat } from "./types"
 import { buildPoolKeyStatistics } from "./pool-key-stats"
 import { plainFigure } from "@/app/lib/currency/locale-digits"
+import { marketHref } from "@/app/lib/market-address/book"
 
-/**
- * Server-only detail builders. The borrow detail pages call these so their numbers come from
- * services/convex and match the list/hero:
- *   - the page is resolved from its services/convex snapshot row (no row → 404)
- *   - reference values (TVL, available, utilization, APY, quick stats) ← snapshot
- *   - HERO chart ← daily series, preloaded on the page
- * A section services/convex does not serve renders its empty state.
- *
- * Kept OUT of `./index.ts` because that module is also imported by client
- * components, and `market-hydration-server.ts` is `server-only`.
- */
+/** Server-only detail builders. Kept OUT of `./index.ts` because that module is also imported by client components, and `market-hydration-server.ts` is `server-only`. */
 const detailWalletId = GUEST_WALLET_ID
 
 /**
  * Convex `getQuickStats` emits supplied/borrowed/utilization/supplyApy/borrowApy.
  * Pool pages still use totalSupplied/totalBorrowed/apr; asset pages now follow the
  * lend headline set (available/supplyApy/borrowApy), so unused Convex ids no-op.
- */
-/**
- * Overlay Convex Market-overview quick stats onto the mock headline numbers,
- * keeping mock-only stats (price, rewards, reserve factor, risk exposure) intact.
- * Alias map is the single source in live-quick-stats.ts (shared with the client live grid).
  */
 function mergeConvexQuickStats(
   base: QuickStat[],
@@ -84,18 +70,7 @@ function mergeConvexQuickStats(
   return mergeAliasedQuickStats(base, convex, QUICK_STAT_ALIASES.borrow)
 }
 
-/**
- * Overlay the pool "Price" quick stat with the base asset's USD price (price0) from the
- * canonical per-token prices — a real USD value, NOT the base-in-quote pair ratio.
- *
- * The pair ratio (price0 / price1) is only a USD price when the quote is a USD-pegged asset;
- * for a pool like cbBTC / WETH it is the cross rate (~33.7 WETH per cbBTC), which shown with a
- * "$" prefix reads as a bogus "$33.75" instead of cbBTC's true ~$64k. Showing price0 gives the
- * correct USD figure for every pool and is unchanged for USD-quoted pools (price1 ≈ 1, so
- * price0/price1 ≈ price0). The pair exchange rate still belongs on a dedicated rate line, not
- * on a "$"-formatted USD stat. Both legs must be priced (a fully-priced pool); otherwise the
- * stat is DROPPED rather than surfacing the fabricated mock fallback.
- */
+/** Both legs must be priced (a fully-priced pool); otherwise the stat is DROPPED rather than surfacing the fabricated mock fallback. */
 export function injectPoolOraclePrice(
   quickStats: QuickStat[],
   prices: Record<string, number> | null,
@@ -108,9 +83,7 @@ export function injectPoolOraclePrice(
   if (!pair) {
     return quickStats.filter((s) => s.id !== "price" && s.id !== "oraclePrice")
   }
-  // Pool price = the pair spot rate: the dearer leg priced in the other leg's units (not USD), so it differs per pool
-  // (cbBTC/WETH ≈ 33.7 WETH vs cbBTC/USDC ≈ 64k USDC), never mislabels a non-USD rate with a "$", and never reads as a
-  // tiny inverted figure ("0.000011 WBTC"). The tooltip carries the USD value.
+  // Pool price = the pair spot rate: the dearer leg priced in the other leg's units (not USD), so it differs per pool (cbBTC/WETH ≈ 33.7 WETH vs cbBTC/USDC ≈ 64k USDC), never mislabels a non-USD rate with a "$", and never reads as a tiny inverted figure ("0.000011 WBTC").
   const value = pair.label
   const tooltip =
     `${pair.label} (${formatOraclePrice(pair.baseUsd)}) — the pair spot rate, ` +
@@ -118,27 +91,12 @@ export function injectPoolOraclePrice(
   return quickStats.map((s) => (s.id === "price" || s.id === "oraclePrice" ? { ...s, value, tooltip } : s))
 }
 
-/**
- * Restate the "Risk premium" quick stat (Market data > Risk exposure) from the SAME
- * premium the Risk assessment card renders (detail.risk.premiumBps), so a page never
- * shows two different values for the one metric. The mock quick stat comes from the
- * catalog row while risk is overlaid from Convex; without this they can disagree.
- */
+/** Restate the "Risk premium" quick stat (Market data > Risk exposure) from the SAME premium the Risk assessment card renders (detail.risk.premiumBps), so a page never shows two different values for the one metric. */
 export function syncQuickStatsRiskPremium(quickStats: QuickStat[], premiumBps: number): QuickStat[] {
-  // The collateral premium is a share of the base rate, not APR points.
   const value = formatRiskPremium(premiumBps)
   return quickStats.map((s) => (s.id === "riskPremium" ? { ...s, value } : s))
 }
 
-/**
- * Derive the asset `historicalUtilization` series from the `supplyBorrow` utilization series.
- *
- * `getHistoricalUtilization` used to read a SECOND, identical 1Y window of the same asset's
- * daily rows just to project `utilizationPct` — the exact series `getSupplyBorrow` already
- * builds from those same rows. Convex reported both queries at 16.6 MB: the same bytes,
- * twice, on every asset detail render. The points are identical, so only the id suffix is
- * restated, keeping downstream series keys byte-for-byte what they were.
- */
 export function deriveHistoricalUtilization<T extends { id: string }>(utilization: T | null | undefined): T | null {
   if (!utilization) return null
   return { ...utilization, id: utilization.id.replace(/:sb:utilization$/, ":historical-utilization") }
@@ -173,7 +131,6 @@ function mapConvexBorrowables(
       textClass: "text-foreground",
     },
     apy: row.borrowAprPct,
-    // poolBorrowables carries no liquidity; the "… Supply" sub-label stays empty.
     tvlUsd: undefined,
     href: borrowAssetDetailPath(row.id),
   }))
@@ -224,7 +181,6 @@ function hydrateAllocationRows(
       sharePct: row.sharePct,
       valueUsd: row.valueUsd,
       utilizationPct: row.utilizationPct,
-      // A test network's fixture Hub: its rate × (1 + this market's collateral risk, read off the chain's two rates).
       borrowAprPct: fixture
         ? fixtureMarketBorrowAprPct(fixture.rates, { chainMarketAprPct: row.borrowAprPct, chainHubAprPct: fixture.chainHubAprPct })
         : row.borrowAprPct,
@@ -232,11 +188,6 @@ function hydrateAllocationRows(
   })
 }
 
-/**
- * A pool page's "Assets you can borrow" on a test network: an asset whose Hub is a fixture one pays the Hub's fixture
- * rate × (1 + this market's collateral risk). The rows carry no Hub figures, so each reads its Spoke row's (only on a
- * chain this applies to).
- */
 async function withPoolBorrowablesFixture<Row extends { id: string; symbol: string; borrowAprPct: number }>(
   chainId: number | undefined,
   rows: readonly Row[],
@@ -252,11 +203,6 @@ async function withPoolBorrowablesFixture<Row extends { id: string; symbol: stri
   })
 }
 
-/**
- * One row per pair ("USDC / GHO" twice and raw "univ4-USDC-USDe-100" rows): a pair's bands and fee tiers
- * on this Spoke fold into one row, as the Borrow list folds them. Its value and share add up; its utilization and rate
- * are value-weighted; it links to the pair's largest pool. Rows without their symbols keep their own pool.
- */
 function foldAllocationByPair<
   Row extends { poolSlug: string; poolName: string; sharePct: number; valueUsd: number; utilizationPct: number; borrowAprPct: number; tokenSymbols?: readonly string[] },
 >(rows: readonly Row[]): Row[] {
@@ -273,7 +219,6 @@ function foldAllocationByPair<
       value > 0 ? group.reduce((sum, row) => sum + pick(row) * row.valueUsd, 0) / value : pick(lead)
     return {
       ...lead,
-      // The pair, not one band's own name ("USDC / USDe Narrow").
       poolName: lead.tokenSymbols?.length === 2 ? lead.tokenSymbols.join(" / ") : lead.poolName,
       sharePct: group.reduce((sum, row) => sum + row.sharePct, 0),
       valueUsd: value,
@@ -375,9 +320,7 @@ function applyRiskParametersToAbout<T extends { about: AssetDetail["about"] | Po
 
 async function getPoolDetailFromConvexUncached(id: string): Promise<PoolDetail | null> {
   const routeId = normalizeBorrowMarketRouteId(id)
-  // Hero and quick stats are loaded on the page and merged
-  // via applyPoolPreloadedOverlays — not fetched here.
-  const hydration = await fetchBorrowPoolDetailHydration(routeId, `/borrow/collateral/${id}`)
+  const hydration = await fetchBorrowPoolDetailHydration(routeId, marketHref("pool", id))
   const {
     snapshot,
     transactions,
@@ -391,7 +334,6 @@ async function getPoolDetailFromConvexUncached(id: string): Promise<PoolDetail |
     keyStats,
   } = hydration ?? {}
   const snap = snapshot?.scope === "pool" ? (snapshot as ConvexMarketSnapshot) : null
-  // The page exists only for a market services/convex reports.
   if (!snap) return null
   const borrowables = await withPoolBorrowablesFixture(snap.chainId, poolBorrowables)
   const state = mergeConvexMarketSnapshots(emptyBorrowSystemState(detailWalletId), [snap])
@@ -419,10 +361,8 @@ async function getPoolDetailFromConvexUncached(id: string): Promise<PoolDetail |
         baseQuickStats.find((stat) => stat.id === "price"),
         keyStats ?? null,
       ),
-      // heroFeed / heroBorrowedFeed / heroUtilizationFeed are set by the page from the
-      // cached hero series loaded by the page.
+      // heroFeed / heroBorrowedFeed / heroUtilizationFeed are set by the page from the cached hero series loaded by the page.
       transactions: (transactions as typeof detail.transactions | null) ?? [],
-      // The row is about one of the assets this market can borrow; services/convex does not name it.
       risk: withRiskFixture(convexRisk ?? EMPTY_RISK_ASSESSMENT, snap.chainId, poolBorrowables[0]?.symbol),
       borrowableAssets: mapConvexBorrowables(borrowables),
       // Never fabricate liquidation KPIs: without rows the card renders its empty state.
@@ -451,8 +391,7 @@ async function getPoolDetailFromConvexUncached(id: string): Promise<PoolDetail |
 
 async function getAssetDetailFromConvexUncached(id: string): Promise<AssetDetail | null> {
   const slug = normalizeBorrowAssetRouteId(id)
-  // Hero and quick stats are loaded on the page.
-  const hydration = await fetchBorrowAssetDetailHydration(slug, `/borrow/assets/${id}`)
+  const hydration = await fetchBorrowAssetDetailHydration(slug, marketHref("asset", id))
   const {
     snapshot,
     supplyBorrow,
@@ -467,7 +406,6 @@ async function getAssetDetailFromConvexUncached(id: string): Promise<AssetDetail
     contractAddresses = [],
   } = hydration ?? {}
   const snap = snapshot?.scope === "asset" ? (snapshot as ConvexMarketSnapshot) : null
-  // The page exists only for a debt reserve services/convex reports.
   if (!snap) return null
   const state = mergeConvexMarketSnapshots(emptyBorrowSystemState(detailWalletId), [snap])
   const assetRecord = state.assets[snap.slug]
@@ -477,7 +415,6 @@ async function getAssetDetailFromConvexUncached(id: string): Promise<AssetDetail
 
   const historicalUtilization = deriveHistoricalUtilization(supplyBorrow?.utilization)
 
-  // A fixture Hub (a test network's made-up usage): Aave's curve at that usage, the rate the row shows.
   const fixtureRates = assetRecord.fixture ? debtReserveFixtureRates(snap) : null
   const allocationRows = hydrateAllocationRows(
     allocation,
@@ -533,15 +470,11 @@ async function getAssetDetailFromConvexUncached(id: string): Promise<AssetDetail
   )
 }
 
-// Request-scoped memoization keeps these builders safe if the route is rendered more
-// than once during the same RSC request (the page and its metadata share one fetch).
+// Request-scoped memoization keeps these builders safe if the route is rendered more than once during the same RSC request (the page and its metadata share one fetch).
 export const getPoolDetailFromConvex = cache(getPoolDetailFromConvexUncached)
 export const getAssetDetailFromConvex = cache(getAssetDetailFromConvexUncached)
 
-/**
- * Merge page `preloadQuery` results for quick stats onto a builder detail.
- * Re-applies pool oracle price + risk-premium sync after the Convex merge (C03).
- */
+/** Merge page `preloadQuery` results for quick stats onto a builder detail. Re-applies pool oracle price + risk-premium sync after the Convex merge. */
 export function applyPoolPreloadedOverlays(
   detail: PoolDetail,
   overlays: {
@@ -560,7 +493,6 @@ export function applyPoolPreloadedOverlays(
           detail.row.riskPremiumBps,
         )
       : detail.quickStats
-  // The Key Statistics price follows the restated pair rate; its other figures are the pool's own.
   const price = quickStats.find((stat) => stat.id === "price")
   const keyStatistics =
     price && detail.keyStatistics

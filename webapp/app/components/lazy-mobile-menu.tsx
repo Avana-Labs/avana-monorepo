@@ -12,7 +12,6 @@ const loadMobileMenu = () => {
   mobileMenuPromise ??= import("./mobile-menu").then(
     (mod) => mod.MobileMenu,
     (error: unknown) => {
-      // A failed download is not kept: the next tap tries again.
       mobileMenuPromise = null
       throw error
     },
@@ -47,7 +46,6 @@ export function LazyMobileMenu() {
   const [requested, setRequested] = useState(false)
   const [Loaded, setLoaded] = useState<MobileMenuComponent | null>(null)
 
-  // The menu's code also downloads once the page is idle, so the first tap opens it without waiting on the network.
   useEffect(() => whenPageIdle(() => void loadMobileMenu().catch(() => undefined), MENU_IDLE_TIMEOUT_MS), [])
 
   useEffect(() => {

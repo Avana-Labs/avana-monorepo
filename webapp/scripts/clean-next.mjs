@@ -1,7 +1,4 @@
-/**
- * Remove Next.js output and tool caches that often corrupt on Windows
- * (ENOENT *.pack.gz, missing ./NNN.js, or stale chunk references).
- */
+/** Remove Next.js output and tool caches that often corrupt on Windows (ENOENT *.pack.gz, missing ./NNN.js, or stale chunk references). */
 import fs from "node:fs"
 import path from "node:path"
 import process from "node:process"

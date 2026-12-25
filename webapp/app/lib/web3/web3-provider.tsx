@@ -24,14 +24,9 @@ import { publishWrongNetworkState, WrongNetworkStateProvider } from "@/app/lib/w
 import { clearWalletDisconnectRequest, useWalletDisconnectRequested } from "@/app/lib/web3/wallet-disconnect-request"
 
 const walletConnectProjectId = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID ?? ""
-// The headless QA harness seeds a SIWE token without a live wagmi connection, so the
-// SIWE provider must not auto-sign-out on "disconnect" in that mode.
+// The headless QA harness seeds a SIWE token without a live wagmi connection, so the SIWE provider must not auto-sign-out on "disconnect" in that mode.
 
-// WalletConnect logs a warning (and silently overrides metadata.url) whenever the
-// configured URL differs from the actual page origin. Deriving it from the runtime
-// origin keeps local/preview/prod each matching their own page. This module is
-// client-only ("use client"), but createConfig also runs during SSR/prerender where
-// window is undefined — fall back to the canonical production origin there.
+// WalletConnect logs a warning (and silently overrides metadata.url) whenever the configured URL differs from the actual page origin.
 export function resolveAppOrigin() {
   if (typeof window !== "undefined") return window.location.origin
   return "https://avana.cc"
@@ -39,14 +34,7 @@ export function resolveAppOrigin() {
 
 const appOrigin = resolveAppOrigin()
 
-/**
- * ConnectKit's recommended config (Family getDefaultConfig). It wires WalletConnect via
- * the project id, registers the mainstream wallets, and offers the Coinbase Smart Wallet
- * (`smartWalletOnly`) with its telemetry off: the SDK otherwise loads an analytics script on
- * every page, for people who never pick Coinbase too, whose cookie and blocked beacon
- * (cca-lite.coinbase.com) fill the browser's Issues tab (S7-108). The Aave Account
- * connector (which preloads an app.family.co iframe) is opt-in and left off.
- */
+/** It wires WalletConnect via the project id, registers the mainstream wallets, and offers the Coinbase Smart Wallet (`smartWalletOnly`) with its telemetry off: the SDK otherwise loads an analytics script on every page, for people who never pick Coinbase too, whose cookie and blocked beacon (cca-lite.coinbase.com) fill the browser's Issues tab. */
 /** The app's chains, each naming Multicall3 so the wallet's contract reads can share one call. */
 const WAGMI_CHAINS = APP_CHAINS.map(withMulticall) as [Chain, ...Chain[]]
 
@@ -77,25 +65,14 @@ export const wagmiConfig = createConfig(
   }),
 )
 
-// The sign-in kept after a disconnect is read back only for the wallet connected now (#40).
+// The sign-in kept after a disconnect is read back only for the wallet connected now.
 setConnectedWalletReader(() => getAccount(wagmiConfig).address)
 
-/**
- * Keep the wallet overlay compositor-cheap. ConnectKit 1.9.x still animates the modal with
- * older framer-motion transitions, and any live backdrop blur behind those transitions causes
- * visible ghosting / frame drops while switching wallet screens.
- */
 const connectKitTheme = {
   "--ck-overlay-background": "rgba(7, 9, 12, 0.72)",
   "--ck-overlay-backdrop-filter": "none",
 } as const
 
-/**
- * Mirrors ConnectKit's modal open/closed state out to the always-on wallet gate, so the
- * header can read it without needing wagmi. (Auto-opening the modal after a "Connect" intent
- * is handled in `ConnectedWalletControl` via ConnectKit's own `show`, which reliably routes
- * to the connect screen — `useModal().setOpen(true)` does not.)
- */
 function WalletGateBridge() {
   const { open, setOpen } = useModal()
   const { setModalOpen } = useWalletGate()
@@ -115,11 +92,6 @@ function WalletGateBridge() {
   return null
 }
 
-/**
- * Runs a disconnect the account panel asked for before this SDK mounted (`wallet-disconnect-request.ts`): once wagmi
- * has restored the saved connection it disconnects it. A wallet with nothing to restore, or a new connect started in
- * the meantime, drops the ask.
- */
 function WalletDisconnectBridge() {
   const requested = useWalletDisconnectRequested()
   const { status } = useAccount()
@@ -138,14 +110,9 @@ function WalletDisconnectBridge() {
   return null
 }
 
-/**
- * Publishes wagmi-backed wrong-network state into the wagmi-free context that the action-page
- * submit guard reads. Runs only inside the mounted provider, so the guard stays wagmi-free
- * (and inert) for guests who never load the wallet SDK.
- */
+/** Runs only inside the mounted provider, so the guard stays wagmi-free (and inert) for guests who never load the wallet SDK. */
 function WrongNetworkBridge({ children }: { children: ReactNode }) {
   const state = useWrongNetwork()
-  // The app tree is a sibling, not a descendant, so publish to the store as well as context.
   useEffect(() => {
     publishWrongNetworkState(state)
   }, [state])
@@ -153,7 +120,6 @@ function WrongNetworkBridge({ children }: { children: ReactNode }) {
   return <WrongNetworkStateProvider value={state}>{children}</WrongNetworkStateProvider>
 }
 
-/** Renders the wagmi-backed components into the slots the app tree registered (see wallet-slots). */
 function WalletSlotPortals() {
   const slots = useWalletSlots()
   return (
@@ -173,10 +139,7 @@ function WalletSlotPortals() {
   )
 }
 
-/**
- * Reconnecting the wallet a disconnect parked (#40): ConnectKit reads its session again, which restores the kept sign-in
- * without a new signature. ConnectKit reads it on its own only on load, after a sign-out and every 5 minutes.
- */
+/** Reconnecting the wallet a disconnect parked: ConnectKit reads its session again, which restores the kept sign-in without a new signature. */
 function ParkedSessionResumeBridge() {
   const { address } = useAccount()
   const queryClient = useQueryClient()
@@ -188,11 +151,7 @@ function ParkedSessionResumeBridge() {
   return null
 }
 
-/**
- * A sign-in with no wallet behind it is parked (#40): the page paints a signed-in wallet from its session cookie before
- * the wallet SDK loads, so when wagmi then finishes (re)connecting and finds no wallet, the page signs out at once
- * instead of showing that wallet's figures to whoever uses the browser next. Reconnecting the same wallet resumes it.
- */
+/** A sign-in with no wallet behind it is parked: the page paints a signed-in wallet from its session cookie before the wallet SDK loads, so when wagmi then finishes (re)connecting and finds no wallet, the page signs out at once instead of showing that wallet's figures to whoever uses the browser next. */
 function NoWalletSignOutBridge() {
   const { status } = useAccount()
   const previous = useRef<string | undefined>(undefined)
@@ -203,7 +162,6 @@ function NoWalletSignOutBridge() {
   return null
 }
 
-/** The whole wallet runtime, mounted once as a sibling of the app by `Web3ProviderBoundary`. */
 export function Web3Runtime() {
   return (
     <Web3Provider>
@@ -212,15 +170,7 @@ export function Web3Runtime() {
   )
 }
 
-/**
- * ConnectKit in the app's resolved theme (from our custom ThemeProvider — next-themes is NOT mounted), so the wallet
- * modal matches the in-app light/dark toggle instead of ConnectKit's OS-following default. resolvedTheme is always
- * "light" | "dark".
- *
- * Only this component reads the theme: a light/dark switch hands ConnectKit its new `mode` prop, and only ConnectKit and
- * the components reading its context render again. wagmi, React Query and SIWE are not rendered again, and `children`
- * keeps its elements, so nothing remounts and the wallet stays connected and signed in (M32).
- */
+/** Only this component reads the theme: a light/dark switch hands ConnectKit its new `mode` prop, and only ConnectKit and the components reading its context render again. wagmi, React Query and SIWE are not rendered again, and `children` keeps its elements, so nothing remounts and the wallet stays connected and signed in. */
 function ThemedConnectKitProvider({ children }: { children: ReactNode }) {
   const { resolvedTheme } = useTheme()
   return (
@@ -231,9 +181,6 @@ function ThemedConnectKitProvider({ children }: { children: ReactNode }) {
         enforceSupportedChains: false,
         reducedMotion: true,
         overlayBlur: 0,
-        // The root already reserves a stable scrollbar gutter. ConnectKit's default
-        // body padding adds a second scrollbar-width compensation and shifts the entire
-        // page horizontally whenever the wallet modal opens.
         avoidLayoutShift: false,
         disclaimer: (
           <>
@@ -267,8 +214,7 @@ export function Web3Provider({ children }: { children: ReactNode }) {
   )
 
   return (
-    // No reconnectOnMount override: wagmi restores the wallet session on reload, so a
-    // connected/signed-in wallet survives a refresh instead of appearing signed out.
+    // No reconnectOnMount override: wagmi restores the wallet session on reload, so a connected/signed-in wallet survives a refresh instead of appearing signed out.
     <WagmiProvider config={wagmiConfig}>
       <QueryClientProvider client={queryClient}>
         {IS_DEV_SHORTCUT_MODE ? (

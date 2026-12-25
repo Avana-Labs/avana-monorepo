@@ -1,13 +1,6 @@
 "use client"
 
-/**
- * Public market-reference hydrate only (no wallet / swap / rewards queries).
- * Used by DEV_OPEN_GATE where SIWE is skipped but list/detail must still share
- * Convex snapshot TVLs instead of catalog ~$99M figures.
- *
- * Prices come from TokenPricesContext (the shared oracle subscription) —
- * this module must NOT open a second prices query.
- */
+/** Public market-reference hydrate only (no wallet / swap / rewards queries). */
 import { useContext, useEffect, useMemo } from "react"
 import { api } from "@/convex/_generated/api"
 import type { ConvexMarketSnapshot } from "@/app/lib/borrow-system/market-hydration"
@@ -24,10 +17,7 @@ export function ConvexMarketSnapshotHydrators({ scope }: { scope: ProductRuntime
   const lend = useLendSessionContext()
   const priceFor = usePriceFor()
   const priceStatus = useContext(PriceStatusContext)
-  // One reactive subscription for all products instead of one per product. The rows carry
-  // `scope`, so we partition client-side. Skipped on routes that do not need catalogs.
   const rawSnapshots = useFastQuery(api.markets.listMarketSnapshots, scope.marketSnapshots ? {} : "skip")
-  // The icons come apart from the rows (`markets.listMarketVisuals`), so each sample re-sends only the numbers.
   const visuals = useMarketVisuals(scope.marketSnapshots)
   const snapshots = useMemo(() => (rawSnapshots ? withMarketVisuals(rawSnapshots, visuals) : undefined), [rawSnapshots, visuals])
 

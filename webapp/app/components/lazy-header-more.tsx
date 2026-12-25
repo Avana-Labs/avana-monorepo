@@ -23,12 +23,6 @@ const loadMoreSheet = () => {
 const ROUND_BUTTON_CLASS =
   "inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border text-foreground outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-brand/40 [-webkit-tap-highlight-color:transparent]"
 
-/**
- * The phone header's "⋯" (network, theme, Settings). Its sheet's code (Radix) stays off the header's critical path: it
- * downloads when the page is idle or on intent. Once downloaded the sheet takes this button's place, closed, and reads
- * its notifications from then on, so a tap opens it at its full layout in one motion (it opened on four
- * rows, then grew). A tap before then opens it as soon as its code lands.
- */
 export function LazyHeaderMore() {
   const { t } = useTranslation()
   const hydrated = useHydrated()
@@ -64,7 +58,6 @@ export function LazyHeaderMore() {
     }
   }, [requested])
 
-  // Keyed on `open`: a tap that lands as the idle download finishes still opens the sheet.
   if (Loaded) return <Loaded.Component key={Loaded.open ? "open" : "closed"} initialOpen={Loaded.open} />
   const intent = () => void loadMoreSheet().catch(() => undefined)
   return (

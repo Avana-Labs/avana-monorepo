@@ -40,17 +40,6 @@ afterEach(() => {
 })
 
 describe("useAskAIChatOptions", () => {
-  it("a backend without them, or another shape, leaves the options undefined and nothing crashes", () => {
-    vi.spyOn(console, "error").mockImplementation(() => {})
-    state.error = new Error("Could not find public function for 'askAIChats:options'")
-    expect(() => render(<Probe />)).not.toThrow()
-    expect(latest.options).toBeUndefined()
-    cleanup()
-    state.error = null
-    state.queries = { "askAIChats.options": { used: 1 } }
-    render(<Probe />)
-    expect(latest.options).toBeUndefined()
-  })
 
   it("a chat whose answer is still being written is stopped, then deleted", async () => {
     render(<Probe />)

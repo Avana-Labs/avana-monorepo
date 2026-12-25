@@ -12,12 +12,7 @@ let outageReported = false
 
 export type MarketsLoadState = "loading" | "ready" | "failed"
 
-/**
- * Whether the session's markets arrived. Without a Convex URL they never will (a local
- * misconfiguration, reported nowhere), so the state is "failed" at once; with one, markets still
- * missing after {@link MARKETS_LOAD_TIMEOUT_MS} is an outage, reported once. `attempt`
- * restarts the wait (Try again).
- */
+/** Without a Convex URL they never will (a local misconfiguration, reported nowhere), so the state is "failed" at once; with one, markets still missing after {@link MARKETS_LOAD_TIMEOUT_MS} is an outage, reported once. */
 export function useMarketsLoadState(ready: boolean, attempt: number, convexConfigured = hasConvexClient): MarketsLoadState {
   const [timedOutAttempt, setTimedOutAttempt] = useState<number | null>(null)
 

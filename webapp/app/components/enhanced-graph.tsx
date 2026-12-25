@@ -69,7 +69,6 @@ function GraphSkeleton({ className = "", height = 40 }: Pick<EnhancedGraphProps,
   )
 }
 
-/** Lightweight sparkline that only mounts once its card is near the viewport. */
 export function EnhancedGraph(props: EnhancedGraphProps) {
   return (
     <DeferredRender fallback={<GraphSkeleton className={props.className} height={props.height} />}>

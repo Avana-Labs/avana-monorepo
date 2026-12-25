@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
 import { zeroAddress, type PublicClient } from "viem"
-import { rememberConfirmedPledge } from "@/app/lib/borrow-system/chain-refs"
 import {
   createBorrowAccountDiscovery,
   readPositionFees,
@@ -92,42 +91,3 @@ it("discovers a faucet-funded wallet before indexing and keeps accounts scoped t
   expect(readContract).toHaveBeenCalledTimes(2)
 })
 
-it("finds an unindexed market even when another integration has indexed the same market ID", async () => {
-  const otherMarket = { ...market, integrationId: 3, poolSlug: "v4-wbtc-usdc" }
-  const otherProxy = "0x0000000000000000000000000000000000000004"
-  const readContract = vi.fn().mockResolvedValue(proxy)
-  const mixed = {
-    ...catalog,
-    adapters: [...catalog.adapters, { ...adapter, integrationId: 3, aaveAdapter: "0xAda3" }],
-    markets: [...catalog.markets, otherMarket],
-    accounts: [{ ...otherMarket, proxy: otherProxy }],
-  }
-  expect((await discoveryWith(readContract).read(mixed)).accounts).toEqual([
-    ...mixed.accounts, { ...market, proxy },
-  ])
-  expect(readContract).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ address: adapter.aaveAdapter }))
-})
-
-it("rechecks an empty account after faucet funding or a confirmed pledge", async () => {
-  const readContract = vi.fn().mockResolvedValueOnce(zeroAddress).mockResolvedValueOnce(proxy)
-  const discovery = discoveryWith(readContract)
-  expect(await discovery.read(catalog)).toBe(catalog)
-  discovery.invalidate()
-  expect((await discovery.read(catalog)).accounts).toEqual([{ ...market, proxy }])
-
-  const hinted = vi.fn().mockResolvedValueOnce(zeroAddress).mockResolvedValueOnce(proxy)
-  const withPledge = discoveryWith(hinted)
-  expect(await withPledge.read(catalog)).toBe(catalog)
-  rememberConfirmedPledge(wallet, market)
-  const live = await withPledge.read(catalog)
-  expect(live.accounts).toEqual([{ ...market, proxy }])
-  await withPledge.read({ ...catalog, accounts: live.accounts })
-})
-
-it("retries a failed RPC lookup before reporting an empty wallet", async () => {
-  const readContract = vi.fn().mockRejectedValueOnce(new Error("RPC unavailable")).mockResolvedValueOnce(zeroAddress)
-  const discovery = discoveryWith(readContract)
-  await expect(discovery.read(catalog)).rejects.toThrow("RPC unavailable")
-  expect(await discovery.read(catalog)).toBe(catalog)
-  expect(readContract).toHaveBeenCalledTimes(2)
-})

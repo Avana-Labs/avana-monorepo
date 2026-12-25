@@ -2,38 +2,25 @@ import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { formatActionAmount, formatActionUsd } from "@/app/lib/action-system/formatters"
 import { formatNumber } from "@/app/lib/currency/format"
 
-/** An amount of one token and what it is worth. */
 export type TokenFigure = { symbol: string; amount: number; usd: number }
 
-/** What an action moves in and out of the wallet, before any fee is taken from it. */
 export type WalletFlow = {
   sends?: readonly TokenFigure[]
   receives?: readonly TokenFigure[]
-  /** The LP NFT that leaves or comes back, by its pair ("USDC / USDT"). */
   lpSent?: string | null
   lpReceived?: string | null
-  /** What that LP is worth (USD), stated beside its pair: "USDC / USDT LP ($4,000.00)" (F3). */
   lpSentUsd?: number | null
   lpReceivedUsd?: number | null
-  /** Every fee the batch pays: a borrow that pledges first pays two. */
   fees?: readonly TokenFigure[]
-  /** The fees in dollars, where their token is not known (Sandbox's pledge and Remove). */
   feesUsd?: number
 }
 
-/**
- * "999.00 DAI", "1.98 USDC", "0.000712 ETH": two decimals, as every token amount in the app reads (a
- * Deposit fee of "54.6037 USDT" and a Swap of "2,497.1 USDT"); six for an amount under a hundredth, so dust still shows.
- */
+/** "999.00 DAI", "1.98 USDC", "0.000712 ETH": two decimals, as every token amount in the app reads (a Deposit fee of "54.6037 USDT" and a Swap of "2,497.1 USDT"); six for an amount under a hundredth, so dust still shows. */
 export function tokenFigure(amount: number, symbol: string): string {
   // One token formatter for the whole app: formatActionAmount (two decimals in the viewer's digits, dust kept).
   return formatActionAmount(amount, symbol, 6)
 }
 
-/**
- * A small amount (under 1 token) to 4 significant digits, a larger one as `tokenFigure`: two fees of 0.0028 and 0.0066
- * ETH both read "0.01 ETH" beside $8.59 and $19.93.
- */
 export function smallTokenFigure(amount: number, symbol: string): string {
   const abs = Math.abs(amount)
   if (!(abs > 0 && abs < 1)) return tokenFigure(amount, symbol)
@@ -50,7 +37,6 @@ export function feeUsdLabel(usd: number): string {
   return usd > 0 && usd < 0.01 ? `<${formatActionUsd(0.01, { exact: true })}` : formatActionUsd(usd, { exact: true })
 }
 
-/** "1.70 USDC", not "1.70 USDC ($1.70)": a dollar token's fee is one figure; any other keeps both ("0.0007 WETH ($1.72)"). */
 export function feeText(tokens: string | null | undefined, money: string): string {
   if (!tokens) return money
   const digits = (text: string) => Number(text.replace(/\D/g, ""))
@@ -58,7 +44,6 @@ export function feeText(tokens: string | null | undefined, money: string): strin
   return single && Math.abs(digits(tokens.split(/\s/)[0]!) - digits(money)) <= 1 ? tokens : `${tokens} (${money})`
 }
 
-/** One figure per token, in the order each token first appears. */
 function bySymbol(figures: readonly TokenFigure[]): TokenFigure[] {
   const totals = new Map<string, TokenFigure>()
   for (const figure of figures) {
@@ -77,14 +62,8 @@ const feeFigure = (fee: TokenFigure) =>
     ? tokenFigure(fee.amount, fee.symbol)
     : smallTokenFigure(fee.amount, fee.symbol)
 
-/** Under a millionth of a token: a float's remainder, not a transfer. */
 const NOTHING = 1e-6
 
-/**
- * The "You send", "You receive" and fee rows of a review and its receipt, as the wallet's balances change: a fee in
- * the token received comes out of it (1,000 DAI withdrawn lands 999), one in the token sent goes on top (1,000
- * deposited takes 1,001). "You send" is left out when the fee is all that leaves, since its own row says so.
- */
 export function walletFlowUi(
   flow: WalletFlow,
 ): Pick<ActionPreviewUi, "walletSends" | "walletReceives" | "platformFeeLabel" | "platformFeeUsd" | "platformFeeTokens"> {
@@ -93,10 +72,8 @@ export function walletFlowUi(
     ...(flow.receives ?? []),
     ...[...(flow.sends ?? []), ...fees].map((out) => ({ ...out, amount: -out.amount, usd: -out.usd })),
   ])
-  // Under one token to four significant digits, as "You send" reads: a Remove's 0.0051 WBTC read "0.01 WBTC".
   const incoming = net.filter((figure) => figure.amount > NOTHING).map((figure) => smallTokenFigure(figure.amount, figure.symbol))
-  // A fee in a token the action does not otherwise send (a pledge's 8.08 USDC beside its LP) stays on the fee's own row:
-  // in "You send" too it made the line run long and said the fee twice.
+  // A fee in a token the action does not otherwise send (a pledge's 8.08 USDC beside its LP) stays on the fee's own row: in "You send" too it made the line run long and said the fee twice.
   const sentSymbols = new Set((flow.sends ?? []).filter((figure) => figure.amount > 0).map((figure) => figure.symbol))
   const outgoing = net
     .filter((figure) => figure.amount < -NOTHING && sentSymbols.has(figure.symbol))
@@ -109,7 +86,6 @@ export function walletFlowUi(
   const sends = (flow.sends?.some((figure) => figure.amount > 0) ?? false) || Boolean(flow.lpSent)
   const receives = [...lp(flow.lpReceived, flow.lpReceivedUsd), ...incoming]
   const usd = fees.reduce((sum, fee) => sum + fee.usd, 0) + (flow.feesUsd ?? 0)
-  // A fee known only in dollars beside one known in tokens: the tokens alone would understate it.
   const tokens = flow.feesUsd ? "" : fees.map(feeFigure).join(" + ")
   return {
     ...(sends ? { walletSends: [...lp(flow.lpSent, flow.lpSentUsd), ...outgoing].join(" + ") } : {}),

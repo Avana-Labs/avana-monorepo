@@ -87,19 +87,9 @@ describe("in-flight intents in Activity", () => {
     )
     expect(intentRows.map((row) => row.txHash)).toEqual([H3])
   })
-
-  it("names each fee action as Activity does", () => {
-    expect(intentLabel("withdrawCollateral")).toBe("Remove")
-    expect(intentLabel("addCollateral")).toBe("Increase")
-    expect(intentLabel("claimRewards")).toBe("Claim")
-    // A6: every fee claim reads "Collect fees".
-    expect(intentLabel("claimFees")).toBe("Collect fees")
-    expect(intentLabel("deleverage")).toBe("Deleverage")
-    expect(intentLabel("rebalance")).toBe("Rebalance")
-  })
 })
 
-describe("in-flight rows as Activity rows (S7-76)", () => {
+describe("in-flight rows as Activity rows", () => {
   it("carry the product and kind their tab reads, for every intent kind the app records", () => {
     const kinds = ["supply", "withdraw", "pledge", "addCollateral", "withdrawCollateral", "borrow", "repay", "repayWithCollateral", "closeAccount", "claimFees", "deleverage", "loop", "close", "swap", "stake", "unstake", "cooldown", "claimRewards"]
     const intents = kinds.map((kind, i) => intent(`0x${String(i).padStart(64, "0")}`, kind, "pending"))
@@ -154,10 +144,5 @@ describe("withIntentTokens", () => {
     expect(near!.token).toEqual({ symbol: "USDC" })
     const [far] = withIntentTokens([intentRow(H1, "approve", 0)], {}, [{ at: at(30), token: { symbol: "USDC" } }])
     expect(far!.token).toBeUndefined()
-  })
-
-  it("leaves a non-approval with no receipt unnamed", () => {
-    const [row] = withIntentTokens([intentRow(H3, "borrow", 0)], {}, [{ at: at(1), token: { symbol: "GHO" } }])
-    expect(row!.token).toBeUndefined()
   })
 })

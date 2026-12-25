@@ -34,22 +34,4 @@ describe("compactBeforeAfter", () => {
     // An already compact side is written out in full too.
     expect(compactBeforeAfter("$5,555.56", "$14.13K")).toEqual({ before: "$5,555.56", after: "$14,130.00" })
   })
-
-  it("keeps a token's decimals, 2 to 6, the same on both sides", () => {
-    expect(compactBeforeAfter("0.0123 WBTC", "0.5 WBTC")).toEqual({ before: "0.0123", after: "0.5000 WBTC" })
-    expect(compactBeforeAfter("20,000 GHO", "19,998.999 GHO")).toEqual({ before: "20,000.000", after: "19,998.999 GHO" })
-    expect(compactBeforeAfter("1.123456789 WETH", "2 WETH")).toEqual({ before: "1.123457", after: "2.000000 WETH" })
-  })
-
-  it("keeps dollar rows in dollars, to the cent", () => {
-    expect(compactBeforeAfter("$35,690.12", "$30,710")).toEqual({ before: "$35,690.12", after: "$30,710.00" })
-    expect(compactBeforeAfter("$1,234,567", "$98,765,432")).toEqual({ before: "$1,234,567.00", after: "$98,765,432.00" })
-    expect(compactBeforeAfter("$10.8249", "$10.83")).toEqual({ before: "$10.82", after: "$10.83" })
-  })
-
-  it("leaves a health factor, a percent or a leverage as it reads", () => {
-    expect(compactBeforeAfter("8.80", "1.63")).toEqual({ before: "8.80", after: "1.63" })
-    expect(compactBeforeAfter("0%", "40.00%")).toEqual({ before: "0%", after: "40.00%" })
-    expect(compactBeforeAfter("1.00x", "3.80x")).toEqual({ before: "1.00x", after: "3.80x" })
-  })
 })

@@ -28,7 +28,7 @@ describe("umbrellaRewardApy", () => {
   })
 })
 
-// R9: the list pages read Umbrella's records without the Umbrella page's zod schema.
+// The list pages read Umbrella's records without the Umbrella page's zod schema.
 describe("parseUmbrellaDeployments", () => {
   it("keeps well-formed records, one or many", () => {
     expect(parseUmbrellaDeployments(JSON.stringify([record]))).toHaveLength(1)

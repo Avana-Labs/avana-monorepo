@@ -8,23 +8,11 @@ import { cn } from "@/lib/utils"
 import { AskAssistantTrigger } from "./ask-assistant-trigger"
 import { HEADER_ICON_BUTTON_CLASS } from "./site-chrome/chrome-styles"
 
-/**
- * The header's search field: as tall as the header's icon buttons, on the muted input background and the hairline
- * border tokens, on the buttons' corner (`rounded-radius-control`, B1). It is a button that opens the palette, not an
- * input that searches by itself. No hover change: the darker border and text it took on hover read as a dark flash.
- */
+/** The header's search field: as tall as the header's icon buttons, on the muted input background and the hairline border tokens, on the buttons' corner (`rounded-radius-control`). */
 export const HEADER_SEARCH_FIELD_CLASS =
   "hidden h-8 min-w-[140px] max-w-[180px] shrink-0 items-center gap-2 rounded-full border border-border bg-input pe-1.5 ps-3 text-[14px] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40 min-[1440px]:inline-flex min-[1600px]:w-[180px] [-webkit-tap-highlight-color:transparent]"
 
-// The single source of truth for the header search trigger's markup. Both the
-// real SearchCommand and the pre-hydration placeholder (search-command is a
-// `ssr: false` dynamic import) render this, so the swap from placeholder to the
-// hydrated component is visually seamless — no color/text flash on load.
-//
-// The full (non-iconOnly) shape is a pill that nests the "Ask AI" chip on its
-// right edge, YouTube-style. It is therefore a <div> with two sibling buttons —
-// the search area (opens the command dialog) and the Ask AI chip — since a
-// <button> can't legally contain another <button>.
+// Both the real SearchCommand and the pre-hydration placeholder (search-command is a `ssr: false` dynamic import) render this, so the swap from placeholder to the hydrated component is visually seamless — no color/text flash on load.
 export function SearchTrigger({
   iconOnly = false,
   // "nav" matches the Dashboard muted chrome; "brand" is the phone-only cyan.
@@ -36,11 +24,9 @@ export function SearchTrigger({
 }: {
   iconOnly?: boolean
   tone?: "nav" | "brand" | "header"
-  /** Gets the click, so the palette can grow out of the control that was pressed. */
   onClick?: (event?: MouseEvent<HTMLElement>) => void
   onIntent?: () => void
   onAskClick?: () => void
-  /** Whether the palette is open: the header's icon then stays cyan until it closes, like the other header panels. */
   open?: boolean
 }) {
   const { t } = useTranslation()
@@ -48,11 +34,6 @@ export function SearchTrigger({
   const dialogState = { "aria-haspopup": "dialog", "aria-expanded": open, "data-state": open ? "open" : "closed" } as const
 
   if (tone === "header" && !iconOnly) {
-    // The desktop header's search: a field from 1440px as beUI's header has, the icon button below it.
-    // At 1440px the English header leaves ~317px between the menu and the icons; Portuguese, Spanish and French menus
-    // are up to ~190px longer, so the field is at least 140px there (108px more than the icon), as wide as its label up
-    // to 180px (French "Rechercher" whole beside Ctrl K: ~163px, T10), and 180px from 1600px. Both open
-    // the same palette; CSS shows one, so only one is ever focusable.
     return (
       <>
         <button
@@ -117,7 +98,6 @@ export function SearchTrigger({
     )
   }
 
-  // No press bounce: nothing in the header moves when it is clicked or focused.
   return (
     <div className="flex h-9 w-full origin-center items-center rounded-full border border-[#e6e6e6] bg-[#fafafa] pe-1 ps-3.5 shadow-none lg:h-10 lg:pe-1 lg:ps-4 dark:border-border/60 dark:bg-surface-2">
       <button

@@ -2,7 +2,6 @@ import "server-only"
 
 const pending = new Map<string, Promise<unknown>>()
 
-/** Share overlapping public reads without retaining their result after settlement. */
 export function shareMarketRead<T>(keyParts: readonly string[], read: () => Promise<T>): Promise<T> {
   const key = JSON.stringify(keyParts)
   const current = pending.get(key)

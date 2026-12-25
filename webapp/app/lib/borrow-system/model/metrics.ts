@@ -14,11 +14,9 @@ const COLLATERAL_RISK_MULTIPLIER_WAD = parseFixed("0.04", 18)
 const UTILIZATION_PREMIUM_MULTIPLIER_WAD = parseFixed("0.03", 18)
 const LOW_HEALTH_TRIGGER_WAD = parseFixed("1.5", 18)
 const LOW_HEALTH_MULTIPLIER_WAD = parseFixed("0.05", 18)
-// Net APY = annual carry / net equity, so a near-zero equity denominator explodes.
-// ±1000% is above any legitimate net APY here, so real values are never clipped.
+// Net APY = annual carry / net equity, so a near-zero equity denominator explodes. ±1000% is above any legitimate net APY here, so real values are never clipped.
 export const MAX_NET_APY_MAGNITUDE_WAD = parseFixed("10", 18)
 
-/** Bound net APY to ±1000% so a near-zero-equity denominator can't produce an absurd headline. */
 export function clampNetApyWad(rawWad: bigint): bigint {
   if (rawWad > MAX_NET_APY_MAGNITUDE_WAD) return MAX_NET_APY_MAGNITUDE_WAD
   if (rawWad < -MAX_NET_APY_MAGNITUDE_WAD) return -MAX_NET_APY_MAGNITUDE_WAD
@@ -76,10 +74,7 @@ function scopeAccountBySpoke(
   }
 }
 
-/**
- * One isolated account: on chain a wallet borrows on each market through its own account (proxy), so only that market's
- * collateral and the debts borrowed on it make its health factor and limit, even when other markets share its Spoke.
- */
+/** One isolated account: on chain a wallet borrows on each market through its own account (proxy), so only that market's collateral and the debts borrowed on it make its health factor and limit, even when other markets share its Spoke. */
 function scopeAccountByMarket(account: BorrowAccountState, marketId: string): BorrowAccountState {
   return {
     ...account,
@@ -105,8 +100,7 @@ function calculateMetricsForAccount(state: BorrowSystemState, account: BorrowAcc
     const market = state.markets[position.marketId]
     if (!market) continue
     const valueUsd6 = currentCollateralValueUsd6(position, market)
-    // Borrow capacity uses the collateral factor (max LTV), never the (strictly higher)
-    // liquidation threshold — that one only sizes the liquidation value / health factor.
+    // Borrow capacity uses the collateral factor (max LTV), never the (strictly higher) liquidation threshold — that one only sizes the liquidation value / health factor.
     creditLimitUsd6 += mulDiv(valueUsd6, market.riskConfig.collateralFactorWad, WAD)
     liquidationValueUsd6 += mulDiv(valueUsd6, market.riskConfig.liquidationThresholdWad, WAD)
     weightedRiskNumerator += valueUsd6 * market.riskConfig.riskScoreWad

@@ -23,12 +23,6 @@ import {
   type AskAiWidget,
 } from "./widgets"
 
-/**
- * A "mode" is not a prompt string: it is a mode + the run's single snapshot + typed widgets +
- * typed actions. Each `build*Run` composes those off one {@link PositionContext}, so the answer
- * is reproducible. The model fills only `narrative`; every number comes from the engine.
- */
-
 export type AskAiMode = "risk" | "returns" | "stress"
 
 export type AskAiRun = {
@@ -101,8 +95,6 @@ export function buildStressRun(
 ): AskAiRun {
   const shocks = options.shocksPct ?? DEFAULT_STRESS_SHOCKS_PCT
   const actions: AskAiAction[] = []
-  // Defensive action keyed to the deepest preset: how much debt to repay to keep the
-  // position solvent (HF >= 1) even after that shock.
   const worstShock = Math.min(...shocks)
   const worst = simulateStress(ctx, worstShock)
   if (worst.liquidated && ctx.debtValueUsd > 0) {
@@ -153,13 +145,11 @@ export function buildReturnsRun(
   }
 }
 
-// Leverage questions are a risk question, not a returns question: net carry with
-// leverage is dominated by liquidation risk, so a Returns run would be misleading.
+// Leverage questions are a risk question, not a returns question: net carry with leverage is dominated by liquidation risk, so a Returns run would be misleading.
 const LEVERAGE_PATTERN = /\b(leverage|leveraged|lever|loop|looping|fold(?:ing)?|recursive)\b/i
 
 type ModeRoute = { mode: AskAiMode; rerouted: boolean }
 
-/** Deterministically resolve the mode, rerouting leverage questions asked in Returns mode to Risk. */
 export function routeAskAiMode(queryText: string, requestedMode: AskAiMode): ModeRoute {
   if (requestedMode === "returns" && LEVERAGE_PATTERN.test(queryText)) return { mode: "risk", rerouted: true }
   return { mode: requestedMode, rerouted: false }
@@ -171,10 +161,6 @@ const RISK_PATTERN =
   /\b(risk|risky|safe|safety|unsafe|liquidat\w*|health\s*factor|underwater|buffer|margin\s*call|how\s*(safe|risky))\b/i
 const RETURNS_PATTERN = /\b(returns?|carry|yield|apr|apy|profit|earn\w*|income|fees?)\b/i
 
-// Mode runs describe one tool-resolved position. Do not attach that
-// position's cards to public market questions or portfolio-wide questions.
-// Those turns already have a scoped Convex result (market, portfolio, or
-// engine snapshot); a first-position fallback is actively misleading there.
 const PERSONAL_MODE_SCOPE_PATTERN =
   /\b(?:my|mine|our|ours|i|we)\b|\b(?:this|current)\s+(?:position|loan|debt|collateral)\b/i
 const AGGREGATE_MODE_SCOPE_PATTERN =

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The Hub asset's rate curve and current point.
 
 import { v } from "convex/values";
 import { query } from "../_generated/server";

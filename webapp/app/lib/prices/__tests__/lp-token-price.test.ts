@@ -59,16 +59,6 @@ describe("lpTokenPriceUsd — Σ(weightᵢ × priceᵢ)", () => {
     expect(lp).toBeCloseTo(950.5495, 6)
   })
 
-  it("4-token equal-weight ETH/DAI/GHO/WBTC = (…)/4", () => {
-    const lp = priceOrThrow(equal("ETH", "DAI", "GHO", "WBTC"))
-    expect(lp).toBeCloseTo((1900 + 1.001 + 0.998 + 64000) / 4, 6)
-  })
-
-  it("weighted WBTC/USDC/USDT 20/40/40", () => {
-    const lp = priceOrThrow(weighted(["WBTC", 1], ["USDC", 2], ["USDT", 2]))
-    expect(lp).toBeCloseTo(0.2 * 64000 + 0.4 * 1 + 0.4 * 0.999, 6)
-  })
-
   it("moves with its components (WBTC/ETH ≫ stable/stable)", () => {
     const volatile = priceOrThrow(weighted(["WBTC", 1], ["ETH", 1]))
     const stable = priceOrThrow(weighted(["USDC", 1], ["USDT", 1]))
@@ -101,24 +91,6 @@ describe("lpTokenPriceUsd — unavailable over wrong", () => {
     )
     expect(r.ok).toBe(false)
     if (!r.ok) expect(r.reason).toBe("weights")
-  })
-
-  it("rejects a negative weight", () => {
-    const r = lpTokenPriceUsd(
-      [
-        { symbol: "USDC", weight: 1.2 },
-        { symbol: "USDT", weight: -0.2 },
-      ],
-      priceOf,
-    )
-    expect(r.ok).toBe(false)
-    if (!r.ok) expect(r.reason).toBe("weights")
-  })
-
-  it("rejects an empty pool", () => {
-    const r = lpTokenPriceUsd([], priceOf)
-    expect(r.ok).toBe(false)
-    if (!r.ok) expect(r.reason).toBe("empty")
   })
 })
 

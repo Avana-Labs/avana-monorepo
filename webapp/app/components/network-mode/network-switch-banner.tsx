@@ -6,10 +6,7 @@ import { networkModeFor } from "@/app/lib/network-mode/modes"
 import { useSwitchNetworkMode } from "@/app/lib/network-mode/use-switch-network-mode"
 import { NOTICE_LINK_CLASS, NOTICE_RANK, NoticeStrip, useTakeNoticePlace } from "@/app/components/network-mode/network-notice"
 
-/**
- * A network switch that is slow (20 seconds) or failed (the Sandbox engine did not start): Retry, a way back to the
- * previous mode, and a dismiss button. It shows in the network notice's place and look, in place of that notice.
- */
+/** A network switch that is slow (20 seconds) or failed (the Sandbox engine did not start): Retry, a way back to the previous mode, and a dismiss button. */
 export function NetworkSwitchBanner() {
   const pending = useNetworkSwitch()
   const { switchTo, retry } = useSwitchNetworkMode()

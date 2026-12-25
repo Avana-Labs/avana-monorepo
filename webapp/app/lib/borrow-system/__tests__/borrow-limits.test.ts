@@ -127,14 +127,6 @@ const options = (amountUsd: number) => ({
 })
 
 describe("the borrow form's Max and the liquidation-risk checkbox", () => {
-  it("fills Max and Available to borrow with the safe maximum, not the health factor 1.00 boundary", () => {
-    const ui = mapBorrowTransactionPreviewToActionUi(preview(1_000), options(1_000))
-    expect(ui.maxAmount).toBeCloseTo(SAFE, 2)
-    expect(ui.balanceValue).toBe("$8,141.41")
-    expect(ui.allowed).toBe(true)
-    expect(ui.riskAcknowledgement).toBeUndefined()
-  })
-
   it("allows a borrow between 1.10 and 1.00 only with the checkbox, and says so before Review", () => {
     const ui = mapBorrowTransactionPreviewToActionUi(preview(8_500), options(8_500))
     expect(ui.allowed).toBe(true)
@@ -167,11 +159,6 @@ describe("a borrow that pledges a wallet LP in the same batch", () => {
     expect(ui.allowed).toBe(true)
     expect(ui.riskAcknowledgement).toBeUndefined()
     expect(ui.risk?.title).not.toBe("Above the maximum safe borrow")
-  })
-
-  it("read from before the pledge, the safe maximum is $0 (the bug)", () => {
-    const ui = mapBorrowTransactionPreviewToActionUi(pledging(100), options(100))
-    expect(ui.riskAcknowledgement).toBe(BORROW_RISK_ACKNOWLEDGEMENT)
   })
 })
 

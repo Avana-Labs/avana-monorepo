@@ -38,14 +38,9 @@ function DeltaArrow({
   )
 }
 
-/**
- * Market Risk Monitor — Key-Statistics-style grid with small daily ▲/▼ deltas.
- * Borrow pool detail only.
- */
 export function LiquidationRiskSection({ stats, className }: Props) {
   const { t } = useTranslation()
   const { ctx } = useCurrency()
-  // USD stats arrive as compact USD strings (services/convex `compactUsd`).
   const money = (stat: LiquidationRiskStat, label: string) =>
     stat.format === "usd" ? serverCompactUsd(label, ctx) : localizeFigureLabel(label)
   if (stats.length === 0) return null
