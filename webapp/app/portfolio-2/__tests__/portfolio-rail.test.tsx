@@ -37,17 +37,12 @@ import { PortfolioRail } from "../portfolio-rail"
 
 afterEach(cleanup)
 
-// P30: on desktop the rail always sits 88px down under the header, capped to the screen and scrolling inside itself.
 describe("Portfolio 2's rail", () => {
-  it("sticks 88px down on desktop, capped above the footer, scrolling inside itself, with no offset of its own", () => {
+  it("scrolls with the page on every screen: nothing in it sticks, caps its height or scrolls on its own", () => {
     render(<PortfolioRail />)
     const column = screen.getByTestId("portfolio2-rail")
     const classes = column.className.split(/\s+/)
-    expect(classes).toEqual(
-      expect.arrayContaining(["lg:sticky", "lg:top-[88px]", "lg:max-h-[calc(100vh-136px)]", "lg:overflow-y-auto"]),
-    )
-    // One fixed top: no bottom inset, bottom margin or offset that could leave the rail anywhere but 88px down.
-    expect(classes.filter((name) => /(bottom-|:m[by]?-|var\(--rail)/.test(name))).toEqual([])
+    expect(classes.filter((name) => /(^|:)(sticky|fixed|top-|bottom-|max-h-|overflow-|overscroll-)/.test(name))).toEqual([])
     const aside = screen.getByRole("complementary")
     expect(aside.style.cssText).toBe("")
     expect(aside.children).toHaveLength(1)
@@ -73,13 +68,6 @@ describe("Portfolio 2's rail", () => {
 
     render(<PortfolioRail className="lg:row-span-2" />)
     expect(screen.getByRole("complementary").className).toContain("lg:row-span-2")
-  })
-
-  it("sticks nowhere on phones and narrow tablets, where the rail stacks", () => {
-    render(<PortfolioRail />)
-    const classes = screen.getByTestId("portfolio2-rail").className.split(/\s+/)
-    // Every placement, size and scroll class waits for the desktop layout.
-    expect(classes.filter((name) => /^(sticky|fixed|top-|bottom-|max-h-|overflow-|overscroll-)/.test(name))).toEqual([])
   })
 
   // V27: flat rows, nothing scrolling inside. V32: each row opens on its token's icon, as the account panel does. UX6: six
