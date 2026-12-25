@@ -292,8 +292,9 @@ export function PointsLeaderboardPanel({ wallet }: { wallet: string | null }) {
               <th className="px-3 text-start">{t("Rank")}</th>
               <th className="px-3 text-start">{t("Wallet")}</th>
               <th className="px-3 text-end">{t("AVA earned")}</th>
-              <th className="px-3 text-end">{t("Quests done")}</th>
-              <th className="px-3 text-end">{t("Invited")}</th>
+              {/* A phone keeps rank, wallet and AVA: five columns ran past its edge. */}
+              <th className="hidden px-3 text-end sm:table-cell">{t("Quests done")}</th>
+              <th className="hidden px-3 text-end sm:table-cell">{t("Invited")}</th>
             </tr>
           </thead>
           <tbody>
@@ -302,13 +303,13 @@ export function PointsLeaderboardPanel({ wallet }: { wallet: string | null }) {
               return (
                 <tr key={`${row.rank}-${row.wallet}`} data-mine={mine || undefined} className={cn(BODY_ROW_CLASS, mine && "text-brand")}>
                   <td className={cn(CELL_CLASS, "tabular-nums")}>#{row.rank}</td>
-                  <td className={cn(CELL_CLASS, "font-data")}>
+                  <td className={cn(CELL_CLASS, "whitespace-nowrap font-data")}>
                     {boardAddress(row.wallet)}
                     {mine ? <span className="ms-2 text-[12px]">({t("You")})</span> : null}
                   </td>
                   <td className={cn(CELL_CLASS, "text-end tabular-nums")}>{formatPointsValue(row.points)}</td>
-                  <td className={cn(CELL_CLASS, "text-end tabular-nums")}>{row.quests}</td>
-                  <td className={cn(CELL_CLASS, "text-end tabular-nums")}>{row.invited}</td>
+                  <td className={cn(CELL_CLASS, "hidden text-end tabular-nums sm:table-cell")}>{row.quests}</td>
+                  <td className={cn(CELL_CLASS, "hidden text-end tabular-nums sm:table-cell")}>{row.invited}</td>
                 </tr>
               )
             })}
