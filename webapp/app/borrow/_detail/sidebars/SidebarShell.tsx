@@ -1,9 +1,10 @@
 "use client"
 
+import { replaceAddress } from "@/app/lib/navigation/replace-address"
 import { ActionLoadingPoolContext, WaitingCollateralCard } from "@/app/components/action-page/action-session-loading"
 import { RestingCostLine } from "@/app/components/action-page/action-cost-line"
 import { knownTokenSymbol, loopTokensOfId } from "@/app/components/action-page/link-tokens"
-import { useCallback, useContext, useEffect, useLayoutEffect, useSyncExternalStore, type ReactNode } from "react"
+import { useCallback, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react"
 import { usePathname, useSearchParams } from "next/navigation"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { preloadProductSessionRuntime } from "@/app/components/action-page/product-session-runtime-loader"
@@ -59,7 +60,8 @@ export function poolTabItems(sandbox: boolean) {
   return sandbox ? POOL_TAB_ITEMS.filter((item) => item.id !== "increase") : POOL_TAB_ITEMS
 }
 
-const railTabs = new Map<string, { tab: string | null; users: number }>()
+/** The last tab picked, until the router's query names it: the router draws a new address a moment after the click. */
+let railPick: { path: string; tab: string; word: string | null } | null = null
 const railListeners = new Set<() => void>()
 let railVersion = 0
 
@@ -83,36 +85,27 @@ function notifyRailTabs() {
 const TAB_WORDS: Readonly<Record<string, string>> = { claim: "collect" }
 export const detailTabWord = (tab: string) => TAB_WORDS[tab] ?? tab
 
-/** The page's tab: the address's ?tab= when it names one of the page's tabs, else the last one picked here, else the first. A pick writes ?tab= in place (no new history entry); the first tab leaves the address plain. */
+/** The page's tab: the address's ?tab= when it names one of the page's tabs, else the first. A pick shows at once and writes ?tab= in place (no new history entry); the first tab leaves the address plain. */
 export function useDetailRailTab<T extends string>(defaultTab: T, ids: readonly T[]): [T, (tab: T) => void] {
-  const key = usePathname() ?? ""
+  const path = usePathname() ?? ""
   const word = useSearchParams()?.get("tab") ?? null
   useSyncExternalStore(subscribeRailTabs, railTabsVersion, railTabsVersion)
-  useLayoutEffect(() => {
-    const entry = railTabs.get(key)
-    if (entry) entry.users += 1
-    else railTabs.set(key, { tab: null, users: 1 })
-    return () => {
-      const current = railTabs.get(key)
-      if (!current) return
-      current.users -= 1
-      if (current.users <= 0) railTabs.delete(key)
-    }
-  }, [key])
-  const stored = railTabs.get(key)?.tab
-  const tab = (word === null ? undefined : ids.find((id) => detailTabWord(id) === word)) ?? ids.find((id) => id === stored) ?? defaultTab
+  const pick = railPick?.path === path && new URLSearchParams(window.location.search).get("tab") === railPick.word ? railPick : null
+  useEffect(() => {
+    if (railPick?.path === path && railPick.word === word) railPick = null
+  })
+  const tab = ids.find((id) => id === pick?.tab) ?? ids.find((id) => word !== null && detailTabWord(id) === word) ?? defaultTab
   const setTab = useCallback(
     (next: T) => {
-      const entry = railTabs.get(key)
-      if (entry) entry.tab = next
-      else railTabs.set(key, { tab: next, users: 0 })
       const url = new URL(window.location.href)
       if (next === defaultTab) url.searchParams.delete("tab")
       else url.searchParams.set("tab", detailTabWord(next))
-      if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url)
+      if (url.href === window.location.href) return
+      railPick = { path, tab: next, word: url.searchParams.get("tab") }
+      replaceAddress(url)
       notifyRailTabs()
     },
-    [key, defaultTab],
+    [path, defaultTab],
   )
   return [tab, setTab]
 }

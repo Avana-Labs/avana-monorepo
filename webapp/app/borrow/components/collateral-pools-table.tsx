@@ -1,5 +1,6 @@
 "use client"
 
+import { replaceAddress } from "@/app/lib/navigation/replace-address"
 import { memo, useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } from "react"
 import { MarketDetailLink } from "@/app/components/market-detail-link"
 import { useCurrency } from "@/app/lib/currency/use-currency"
@@ -585,7 +586,7 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
     const url = new URL(window.location.href)
     if (tab === "borrow") url.searchParams.set("tab", "borrowable")
     else url.searchParams.delete("tab")
-    window.history.replaceState(window.history.state, "", url)
+    replaceAddress(url)
   }
 
   const parts: ReactNode[] = []

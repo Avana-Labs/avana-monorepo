@@ -1,5 +1,6 @@
 "use client"
 
+import { replaceAddress } from "@/app/lib/navigation/replace-address"
 import { useCallback, useMemo, useState } from "react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
@@ -103,7 +104,7 @@ export function ActivityPageClient() {
     const url = new URL(window.location.href)
     if (next === "all") url.searchParams.delete("tab")
     else url.searchParams.set("tab", next)
-    window.history.replaceState(window.history.state, "", url)
+    replaceAddress(url)
   }, [])
   const [filters, setFilters] = useState<MarketFilterState>(EMPTY_MARKET_FILTERS)
   const [search, setSearch] = useState("")
