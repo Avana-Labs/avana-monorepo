@@ -317,26 +317,18 @@ function shellLearnLinks(product: DetailProduct, hero: ArmedMorph | null, testne
   })
 }
 
-function loopDebtSymbol(pathname: string): string | undefined {
-  const slug = decodeURIComponent(pathname.split("/").filter(Boolean).at(-1) ?? "")
-  const debt = slug.includes("--") ? slug.split("--").at(-1) : undefined
-  return debt ? debt.toUpperCase() : undefined
-}
-
 function DetailSidebarShell({
   product,
   hero,
-  pathname,
 }: {
   product: DetailProduct
   hero: ArmedMorph | null
-  pathname: string
 }) {
   const symbols = hero?.icons.map((icon) => icon.label) ?? []
   if (product === "lend") return <LendSidebarShell symbol={symbols[0]} />
   if (product === "asset") return <AssetSidebarShell symbol={symbols[0]} />
   if (product === "pool") return <PoolSidebarShell pair={symbols} />
-  return <LoopSidebarShell pair={symbols} debt={hero ? loopDebtSymbol(pathname) : undefined} />
+  return <LoopSidebarShell pair={symbols} />
 }
 
 export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
@@ -414,7 +406,7 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
               links={links}
             />
           }
-          sidebar={<DetailSidebarShell product={product} hero={hero} pathname={pathname} />}
+          sidebar={<DetailSidebarShell product={product} hero={hero} />}
           stickySidebar={spec.stickySidebar}
           mobileBar={<DetailMobileActions product={product} />}
         >

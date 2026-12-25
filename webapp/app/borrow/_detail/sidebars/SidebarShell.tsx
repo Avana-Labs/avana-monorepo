@@ -6,6 +6,7 @@ import { RestingCostLine } from "@/app/components/action-page/action-cost-line"
 import { knownTokenSymbol, loopTokensOfId } from "@/app/components/action-page/link-tokens"
 import { useCallback, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react"
 import { usePathname, useSearchParams } from "next/navigation"
+import { marketIdAt } from "@/app/lib/market-address/book"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { preloadProductSessionRuntime } from "@/app/components/action-page/product-session-runtime-loader"
 import { cn } from "@/lib/utils"
@@ -236,7 +237,7 @@ export type LoopShellShape = {
   ruler: { min: number; max: number; step: number } | null
 }
 
-const LOOP_SHAPES_KEY = "avana.loop.sidebar-shape.v1"
+const LOOP_SHAPES_KEY = "avana.loop.sidebar-shape.v2"
 let loopShapes: Record<string, LoopShellShape> | null = null
 
 function readLoopShapes(): Record<string, LoopShellShape> {
@@ -249,11 +250,11 @@ function readLoopShapes(): Record<string, LoopShellShape> {
   return loopShapes
 }
 
-export function rememberLoopShellShape(path: string, shape: LoopShellShape) {
-  if (typeof window === "undefined" || !path) return
+export function rememberLoopShellShape(marketId: string, shape: LoopShellShape) {
+  if (typeof window === "undefined" || !marketId) return
   const shapes = readLoopShapes()
-  if (JSON.stringify(shapes[path]) === JSON.stringify(shape)) return
-  loopShapes = { ...shapes, [path]: shape }
+  if (JSON.stringify(shapes[marketId]) === JSON.stringify(shape)) return
+  loopShapes = { ...shapes, [marketId]: shape }
   try {
     window.sessionStorage.setItem(LOOP_SHAPES_KEY, JSON.stringify(loopShapes))
   } catch {
@@ -302,16 +303,24 @@ export function useAssetShellPool(path: string, wallet?: string): AssetShellPool
   return remembered && (!wallet || remembered.wallet.toLowerCase() === wallet.toLowerCase()) ? remembered : null
 }
 
-function useLoopShellShape(path: string): LoopShellShape | null {
+/** The Loop market the address names (`<pair>?borrow=<debt>`): its id, and its tokens as the address spells them. */
+function useLoopOfAddress() {
+  const path = usePathname() ?? ""
+  const debt = useSearchParams()?.get("borrow") ?? ""
+  // A pair whose pools share an address ends with its fee tier ("gho-usdc-0.05").
+  const pair = lastPathPart(path).replace(/-(?:\d[\d.]*|dynamic)$/, "")
+  return { id: marketIdAt("loop", `${path}?borrow=${debt}`), ...loopTokensOfId(`${pair}--${debt}`) }
+}
+
+function useLoopShellShape(marketId: string | null): LoopShellShape | null {
   const remembered = useSyncExternalStore(
     noSubscribe,
-    () => readLoopShapes()[path] ?? null,
+    () => (marketId ? readLoopShapes()[marketId] : null) ?? null,
     () => null,
   )
   const loop = useContext(LoopSessionContext)
   const sandbox = useIsSandbox()
-  const slug = decodeURIComponent(path.split("/").filter(Boolean).at(-1) ?? "")
-  const market = loop?.markets.find((entry) => entry.id === slug)
+  const market = loop?.markets.find((entry) => entry.id === marketId)
   if (!loop?.positionsLoaded || !market) return remembered
   const held = loop.positions.some((entry) => entry.marketSlug === market.poolSlug)
   return {
@@ -320,13 +329,11 @@ function useLoopShellShape(path: string): LoopShellShape | null {
   }
 }
 
-export function LoopSidebarShell({ pair: givenPair = [], debt: givenDebt }: { pair?: readonly string[]; debt?: string }) {
-  const path = usePathname() ?? ""
-  const shape = useLoopShellShape(path)
+export function LoopSidebarShell({ pair: givenPair = [] }: { pair?: readonly string[] }) {
+  const { id, pair: addressPair, debt } = useLoopOfAddress()
+  const shape = useLoopShellShape(id)
   const sandbox = useIsSandbox()
-  const fromPath = loopTokensOfId(lastPathPart(path))
-  const pair = givenPair.length > 0 ? givenPair : (fromPath.pair ?? [])
-  const debt = givenDebt ?? fromPath.debt
+  const pair = givenPair.length > 0 ? givenPair : (addressPair ?? [])
   return (
     <div className={SIDEBAR_CLASS}>
       <DetailRailFrame
