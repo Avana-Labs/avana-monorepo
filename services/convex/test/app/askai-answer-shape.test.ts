@@ -7,7 +7,7 @@ import { forVisitor, proposeAction } from "../../convex/lib/askAI/actionTools"
 import { routeAskAITurn } from "../../convex/lib/askAI/domainGate"
 import { loopProposal } from "../../convex/lib/askAI/pledge"
 import { isStablecoinLoop, pageMarketsAnswer, sandboxPortfolio, type SandboxSnapshot } from "../../convex/lib/askAI/sandboxSnapshot"
-import { compactMarketContext, MARKET_RATES_NOTE } from "../../convex/askAIAgent"
+import { compactMarketContext, HOLDINGS_LISTED_NOTE, MARKET_RATES_NOTE } from "../../convex/askAIAgent"
 import { toCentsTotals } from "../../convex/askAITools"
 
 type Row = NonNullable<SandboxSnapshot["markets"]>[number]
@@ -54,7 +54,7 @@ const SNAPSHOT: SandboxSnapshot = {
   walletLpTotals: { count: 35, valueUsd: 285_900, canBorrowUsd: 200_000 },
 }
 
-describe("an action request gets one or two short sentences and its card, never a paragraph of figures", () => {
+describe("an action request gets one or two everyday sentences, never a paragraph of figures", () => {
   const prompt = "loop 500 USDC ETH/USDT at 2x"
 
   it("opens the Loop card on ETH / USDT with $500 at 2x", () => {
@@ -66,26 +66,40 @@ describe("an action request gets one or two short sentences and its card, never 
 
   it("puts the card's figures in a small table, never inside a sentence", () => {
     const guidance = actionCardGuidance(
-      { avanaFeeUsd: 0.5, avanaFeeRate: "0.10%", feeBase: "debt it adds", blockers: [], loop: { leverage: 2, equityUsd: 500, debtAddedUsd: 500, debtAfterUsd: 500, debtToken: "USDT", healthFactorAfter: 1.9 } },
+      { avanaFeeUsd: 0.5, avanaFeeRate: "0.10%", feeBase: "debt it adds", blockers: [], loop: { leverage: 2, equityUsd: 500, debtAddedUsd: 500, debtAfterUsd: 1_200, debtToken: "USDT", healthFactorBefore: 1.3, healthFactorAfter: 1.9 } },
       false,
     )
     expect(guidance).toMatch(/small two-column markdown table/)
-    expect(guidance).toMatch(/never inside a sentence/)
-    for (const row of ["Leverage: 2x", "Debt after: about $500.00 of USDT", "Health factor: about 1.9", "Avana fee: about $0.50 (0.10% of the debt it adds)"]) expect(guidance).toContain(row)
-    expect(guidance).toMatch(/your wallet asks you to confirm/)
+    expect(guidance).toMatch(/repeat none of them in a sentence/)
+    for (const row of ["Total debt: about $1,200.00 of USDT", "Newly borrowed: about $500.00", "Avana fee: about $0.50 (0.10% of the debt it adds)"]) expect(guidance).toContain(row)
+    expect(guidance).toContain("health factor: from 1.3 to about 1.9")
+    expect(guidance).toMatch(/then confirm in their wallet/)
     expect(guidance).toMatch(/no follow-up line/)
   })
 
-  it("keeps a single figure in the sentence: a one-row table is no table", () => {
+  it("keeps one or two figures in the sentences: a short table is no table", () => {
     const guidance = actionCardGuidance({ avanaFeeUsd: 0.05, avanaFeeRate: "0.10%", blockers: [] }, true)
-    expect(guidance).toContain("Give this figure in that sentence: Avana fee: $0.05 (0.10%)")
+    expect(guidance).toContain("Work this figure into your sentences, in everyday words and with no table: Avana fee: $0.05 (0.10%)")
     expect(guidance).not.toMatch(/markdown table/)
+    const first = actionCardGuidance({ avanaFeeUsd: 0.5, blockers: [], loop: { leverage: 2, equityUsd: 500, debtAddedUsd: 500, debtAfterUsd: 500, debtToken: "USDT", healthFactorAfter: 1.9 } }, true)
+    expect(first).not.toMatch(/markdown table|Newly borrowed/)
+  })
+
+  it("gives the model no stock lines to repeat", () => {
+    for (const sandbox of [true, false]) expect(actionCardGuidance({ blockers: [] }, sandbox)).not.toMatch(/Once it looks right|card below|Figure \| Value/)
+    expect(actionCardGuidance({ blockers: [] }, true)).toMatch(/words of your own/)
+    expect(ASK_AI_AGENT_INSTRUCTIONS).toMatch(/Never sound like a form or a status message/)
+  })
+
+  it("leaves the holdings to the app's own table", () => {
+    expect(HOLDINGS_LISTED_NOTE).toMatch(/write no table, no list/)
   })
 
   it("is the system prompt's rule for every answer", () => {
-    expect(ASK_AI_AGENT_INSTRUCTIONS).toMatch(/an action request gets one or two short sentences, and the action card holds the numbers/)
+    expect(ASK_AI_AGENT_INSTRUCTIONS).toMatch(/an action request gets one or two short sentences, said the way you would say it out loud/)
     expect(ASK_AI_AGENT_INSTRUCTIONS).toMatch(/Never a paragraph with figures strung through it/)
     expect(MARKET_RATES_NOTE).toMatch(/small markdown table, one row a market/)
+    expect(MARKET_RATES_NOTE).toMatch(/When the answer is one market .* no table/)
   })
 })
 
@@ -171,11 +185,11 @@ describe("a chain card for a visitor with no wallet", () => {
     const guidance = actionCardGuidance(facts, false, undefined, false)
     expect(guidance).toBe(CONNECT_FIRST_GUIDANCE)
     expect(guidance).toMatch(/connect a wallet first/)
-    expect(guidance).not.toMatch(/your wallet asks you to confirm/)
+    expect(guidance).not.toMatch(/then confirm in their wallet/)
   })
 
   it("keeps the Sandbox's own words, where no wallet is needed", () => {
-    expect(actionCardGuidance(facts, true, undefined, false)).toMatch(/say or type yes and it runs/)
+    expect(actionCardGuidance(facts, true, undefined, false)).toMatch(/telling them to say yes to go ahead/)
   })
 
   it("marks the model's own proposal for a visitor, and only for a visitor on a chain", () => {

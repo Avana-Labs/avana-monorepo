@@ -219,7 +219,7 @@ describe("the language of a short request", () => {
 describe("wording a reply may copy", () => {
   it("speaks to the user", () => {
     for (const sandbox of [true, false]) {
-      const closing = /"(Once it looks right[^"]+)"/.exec(actionCardGuidance({ blockers: [] }, sandbox))?.[1]
+      const closing = /such as "([^"]+)"/.exec(actionCardGuidance({ blockers: [] }, sandbox))?.[1]
       expect(closing).toBeTruthy()
       expect(closing).not.toMatch(/\bthey\b|\btheir\b|real network/)
     }
