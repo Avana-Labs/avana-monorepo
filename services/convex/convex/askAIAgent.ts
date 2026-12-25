@@ -188,6 +188,8 @@ type PreparedTurn = {
   slotId?: import("./_generated/dataModel").Id<"askAIGenerationSlots">
   firstTitle?: string
   prompt: string
+  /** The wallet signed in for this turn; none for a guest. */
+  wallet?: string
   model?: "auto" | "fast" | "thorough"
   aaveData?: boolean
   /** True when the asker's Memory switch is on: earlier chats are searched for context. */
@@ -923,6 +925,8 @@ const turnRun = {
       }
     }
     const sandboxTurn = Boolean(turn.sandbox)
+    // A chain card with no wallet signed in reads "Connect a wallet first.", and so does the reply.
+    const connected = Boolean(turn.wallet)
     const cardReply =
       lastCard && lastCard.ageMs < CARD_REPLY_MS && !pickedAsk && !turn.attachments?.length ? yesNoAnyLanguage(ownWords) : null
     const answersCard = cardReply !== null && !asksSomething(lastReply)
@@ -952,7 +956,7 @@ const turnRun = {
           financialKind: lastCard.kind,
           payload: amended,
           modelContext: { card: cardInWords({ payload: amended }), ...(amountWaits ? {} : cardFacts(facts)) },
-          guidance: `${amountWaits ? "They asked for a part of a figure that is not known here: the card below has not run." : "They changed the amount: the card below has the new one and has not run. Say in one short sentence what it is now set to do."} ${actionCardGuidance(facts, sandboxTurn, amountWaits)}`,
+          guidance: `${amountWaits ? "They asked for a part of a figure that is not known here: the card below has not run." : "They changed the amount: the card below has the new one and has not run. Say in one short sentence what it is now set to do."} ${actionCardGuidance(facts, sandboxTurn, amountWaits, connected)}`,
         }
       } else if (answersCard && lastCard) {
         const showAgain = cardReply === "confirm" && (lastCard.status === "waiting" || lastCard.status === "cancelled")
@@ -981,7 +985,7 @@ const turnRun = {
           guidance: facts
             ? [
                 "Their yes reached no waiting card, so nothing has run and nothing was sent. The same card is shown again below. Say in one short sentence that it has not run yet and what it does.",
-                actionCardGuidance(facts, sandboxTurn, cardNeedsAmount(lastCard.payload as Parameters<typeof cardNeedsAmount>[0]) && { unclear: false }),
+                actionCardGuidance(facts, sandboxTurn, cardNeedsAmount(lastCard.payload as Parameters<typeof cardNeedsAmount>[0]) && { unclear: false }, connected),
               ].join(" ")
             : settled,
         }
@@ -1111,7 +1115,7 @@ const turnRun = {
             },
             guidance: [
               "Say in one short sentence that this LP is already pledged and that the card below borrows that amount against it. If availableToBorrowUsd is below the amount in dollars, say this account lets them borrow that much at most.",
-              actionCardGuidance(facts, sandboxTurn),
+              actionCardGuidance(facts, sandboxTurn, undefined, connected),
             ].join(" "),
           }
         } else if (answer?.kind === "card") {
@@ -1135,7 +1139,7 @@ const turnRun = {
               borrows
                 ? "Say in one short sentence that the card below pledges this LP and borrows that amount against it. If canBorrowIfPledgedUsd is below the amount in dollars, say this LP lets them borrow that much at most."
                 : "Say in one short sentence that the card below pledges this LP, with what it lets them borrow. If otherUnpledgedLps is above 0, add that another LP can be chosen on the card.",
-              actionCardGuidance(facts, sandboxTurn),
+              actionCardGuidance(facts, sandboxTurn, undefined, connected),
             ].join(" "),
           }
         } else
@@ -1195,7 +1199,7 @@ const turnRun = {
                   ? "Say in one short sentence that the Loop card below is open on this pair."
                   : "Say in one short sentence that the Loop card below moves their whole existing loop on this pair to the multiple they asked, adding nothing from the wallet.",
               found.proposal.amount ? "If alreadyLooped is true, add that it adds to their existing loop on this pair." : "",
-              actionCardGuidance(facts, sandboxTurn, waits),
+              actionCardGuidance(facts, sandboxTurn, waits, connected),
             ].join(" "),
           }
         }
@@ -1244,7 +1248,7 @@ const turnRun = {
               resolved.choices
                 ? `More than one of their positions fits (choices): ask which one they mean, naming each choice, and say the card is set to ${resolved.choices[0]} for now and that they can switch it on the card.`
                 : "",
-              actionCardGuidance(facts, sandboxTurn, cardNeedsAmount(resolved.proposal) && { unclear: withPlainAmounts(asked).unclear }),
+              actionCardGuidance(facts, sandboxTurn, cardNeedsAmount(resolved.proposal) && { unclear: withPlainAmounts(asked).unclear }, connected),
             ]
               .filter(Boolean)
               .join(" "),
@@ -1409,7 +1413,7 @@ const turnRun = {
           const resolved = resolveActionAsk(ask, targets.snapshot)
           if (resolved.kind === "card") {
             mixedCard = { kind: resolved.proposal.type === "swap" ? "swap" : "action", payload: resolved.proposal }
-            mixedNote = `The user also asked ${clause}: the action card below does it, prefilled (${JSON.stringify(sanitizeAaveData(withoutUndefined(resolved.shown)))}). Answer the rest of the question first, then say in one short sentence what the card does (the action, the amount and token when given, the market). ${actionCardGuidance(actionCardFacts(resolved.proposal, targets.snapshot, await feeRules()), sandboxTurn, cardNeedsAmount(resolved.proposal) && { unclear: withPlainAmounts(mixed.clause).unclear })} Never say it cannot be prepared here.`
+            mixedNote = `The user also asked ${clause}: the action card below does it, prefilled (${JSON.stringify(sanitizeAaveData(withoutUndefined(resolved.shown)))}). Answer the rest of the question first, then say in one short sentence what the card does (the action, the amount and token when given, the market). ${actionCardGuidance(actionCardFacts(resolved.proposal, targets.snapshot, await feeRules()), sandboxTurn, cardNeedsAmount(resolved.proposal) && { unclear: withPlainAmounts(mixed.clause).unclear }, connected)} Never say it cannot be prepared here.`
           } else if (resolved.kind === "none")
             mixedNote = `The user also asked ${clause}, but the wallet has no ${resolved.missing.replace(/^an? /, "")} here, so no card is shown for it: say so in one sentence.`
         }
