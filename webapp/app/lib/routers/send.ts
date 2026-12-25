@@ -31,7 +31,7 @@ type SendArgs = {
 
 /**
  * Sends one router call as the action's one transaction, never inside a wallet batch (`wallet_sendCalls` made wallets
- * warn on every action, S7-54): simulated from the wallet first (a refusal throws `RouterCallRejectedError` and nothing
+ * warn on every action): simulated from the wallet first (a refusal throws `RouterCallRejectedError` and nothing
  * is sent), then sent, then followed to its receipt. The simulation runs right before the wallet is asked, after the
  * wallet's own pending transactions have landed.
  */

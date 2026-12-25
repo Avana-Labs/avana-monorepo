@@ -70,7 +70,7 @@ function buildHeroCards(
       href: borrowMarketDetailPath(pool.id),
       pool,
       title: formatBorrowPairLabel(pool),
-      // One line under the pair (C9): the LTV, then the pool's own trading-fee APR, short; its tooltip names it in
+      // One line under the pair: the LTV, then the pool's own trading-fee APR, short; its tooltip names it in
       // full, "Fee APR (24h)", the name and window the table and detail page use.
       value: `${formatLtvPct(pool.ltv)} ${labels.maxLtv}`,
       delta: `${formatApy(averageApr(pool))} ${labels.feeApr}`,
@@ -163,8 +163,7 @@ export function BorrowPageHero({ pageData, chains = [] }: { pageData: BorrowCata
       <div className="mt-6 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className={SECTION_TITLE_CLASS}>{t("Trending")}</h2>
-          {/* From 768 up the cards fit the row whole: no arrows, no sideways scroll (R5#5; T11, 23 Dec: at 768 the rail
-              scrolled with arrows and cut "4.18% Fee A…"). */}
+          {/* From 768 up the cards fit the row whole: no arrows, no sideways scroll. */}
           {rail ? (
             <div className="flex items-center gap-2.5 md:hidden">
               <CarouselArrowButtons
@@ -187,7 +186,7 @@ export function BorrowPageHero({ pageData, chains = [] }: { pageData: BorrowCata
           )}
         >
           {/* A rail on phones; two whole cards from 768 and three from 1024 (the page is 1,120px wide at most), each wide
-              enough for "90% LTV · 25.10% APY" (a fixed 296px card cut the 4th card and the fee APY, R5#5). */}
+              enough for "90% LTV · 25.10% APY" (a fixed 296px card cut the 4th card and the fee APY). */}
           <div className="flex min-w-max gap-3 md:grid md:min-w-0 md:grid-cols-2 lg:grid-cols-3">
             {cards}
           </div>

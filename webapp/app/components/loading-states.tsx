@@ -212,7 +212,7 @@ type DetailShellSpec = {
   stickySidebar: boolean
 }
 
-/** Key Statistics' title: the section-title token (DS1), as the pages draw it. */
+/** Key Statistics' title: the section-title token, as the pages draw it. */
 const KEY_STATISTICS_TITLE = SECTION_TITLE_CLASS
 
 /** The ranges each hero offers: Lend and Borrow pool keep 1D; Borrow asset and Loop drop it for daily data. */
@@ -322,7 +322,7 @@ function ShellHeroIcons({
         <Skeleton className={cn(HERO_AVATAR_SIZE_CLASS, "rounded-full")} />
       </HeroAvatarPair>
     ) : (
-      // In the page's own icon box (an inline box on the cell's text line), so the cell is the page's height (T3).
+      // In the page's own icon box (an inline box on the cell's text line), so the cell is the page's height.
       <span className={HERO_AVATAR_CLASS}>
         <Skeleton className={cn(HERO_AVATAR_SIZE_CLASS, "rounded-full")} />
       </span>
@@ -357,7 +357,7 @@ function shellLearnLinks(product: DetailProduct, hero: ArmedMorph | null, testne
     venue,
     chainLabel: hero?.identity?.chainLabel ?? "",
     realNetwork: false,
-    // As the page: a testnet's pools are on no DEX list, so the shell draws no pool slot either (B8).
+    // As the page: a testnet's pools are on no DEX list, so the shell draws no pool slot either.
     testnet,
     symbols: hero?.icons.map((icon) => icon.label) ?? [],
   })
@@ -449,7 +449,7 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
               }
               subtitle={subtitle}
               contractLine={
-                // The page's own chips when an earlier visit handed them over (T4); otherwise the chips' boxes.
+                // The page's own chips when an earlier visit handed them over; otherwise the chips' boxes.
                 hero?.identity ? (
                   <HeroContractLine
                     chainLabel={hero.identity.chainLabel}

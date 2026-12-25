@@ -58,7 +58,7 @@ const read = (fail?: Error) =>
     [market],
   )
 
-describe("the wallet's open loops, from the chain alone (S7-116)", () => {
+describe("the wallet's open loops, from the chain alone", () => {
   it("lists a loop on an LP that was removed and pledged again, whatever the index still says", async () => {
     const [position] = await read()
     expect(position).toMatchObject({ id: loopPositionId(1, "103", KEY), healthFactor: 1.8, debtReserveIds: ["2"] })

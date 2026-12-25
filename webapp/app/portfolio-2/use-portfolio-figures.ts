@@ -81,7 +81,7 @@ export function usePortfolioFigures(walletId: string | null | undefined) {
       pledgedUsd: borrow.groups.reduce((sum, group) => sum + group.collateralUsd, 0),
       stakedUsd: stakeUsd,
       lpBorrowUsd: unpledged.borrowUsd,
-      // The rest of net value, so the summary's rows add up to it (N12): the wallet, and the loops' collateral whose
+      // The rest of net value, so the summary's rows add up to it: the wallet, and the loops' collateral whose
       // debt Borrowed already counts.
       walletUsd: summary.walletBalanceUsd,
       loopUsd: loopsOutside.collateralUsd,

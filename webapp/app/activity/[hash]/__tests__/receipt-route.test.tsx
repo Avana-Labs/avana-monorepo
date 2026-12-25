@@ -226,7 +226,7 @@ describe("/activity/[hash] on a chain", () => {
     await waitFor(() => expect(screen.getByText("Deposit successful")).toBeInTheDocument())
     const receipt = screen.getByTestId("transaction-receipt")
     expect(receipt).toHaveAttribute("data-status", "confirmed")
-    // S7-46: the rows say what happened once; no sentence or second row repeats the amount.
+    // The rows say what happened once; no sentence or second row repeats the amount.
     expect(receipt).toHaveTextContent("Deposit1,000.00 USDC")
     expect(receipt).not.toHaveTextContent("You sent")
     // Every receipt names when it happened, as the Loop receipt does.

@@ -5,7 +5,7 @@ import { buildMockLendSystemState } from "@sandbox/app/lib/lend-system/mock"
 import type { LendSystemState } from "@sandbox/app/lib/lend-engine"
 import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runtime"
 
-// X89: a reload while a Sandbox Earn deposit says "Processing…". Nothing may be half applied: the deposit either
+// A reload while a Sandbox Earn deposit says "Processing…". Nothing may be half applied: the deposit either
 // lands whole (its engine write committed and saved) or not at all (form reset, balance unchanged, no Activity row,
 // which is then the truth).
 

@@ -1,12 +1,9 @@
 import { LEND_ASSET_GROUPS } from "./asset-groups"
-import { LEND_FEATURED_ASSETS, LEND_FEATURED_SEQUENCE } from "./featured-assets"
 
-export { LEND_ASSET_GROUPS, type LendAssetGroup, type LendAssetRow } from "./asset-groups"
+export { LEND_ASSET_GROUPS } from "./asset-groups"
 export {
   LEND_FEATURED_ASSETS,
   LEND_FEATURED_SEQUENCE,
-  type LendFeaturedAsset,
-  type LendFeaturedAssetId,
 } from "./featured-assets"
 
 export const TOKENS: Array<{
@@ -171,27 +168,3 @@ export const mockChartData = [
   { time: "20:00", value: 12340 },
   { time: "24:00", value: 12400 },
 ] as const
-
-export const mockLendSharedSource = {
-  getTokens() {
-    return TOKENS
-  },
-  getMarkets() {
-    return MARKETS
-  },
-  getActivity() {
-    return ACTIVITY
-  },
-  getChartSeries() {
-    return mockChartData
-  },
-  getFeaturedAssets() {
-    return LEND_FEATURED_ASSETS
-  },
-  getFeaturedSequence() {
-    return LEND_FEATURED_SEQUENCE
-  },
-  getAssetGroups() {
-    return LEND_ASSET_GROUPS
-  },
-}

@@ -53,8 +53,8 @@ function riskFromPreview(preview: TransactionPreview, healthAfter: number) {
       message: `Health factor will drop to ${formatActionHealthFactor(healthAfter)} after this transaction. You are at risk of liquidation.`,
     }
   }
-  // One scale with the health badge: "Moderate" (1.75 to 2.5) is no risk, so the button no longer read "Risky" beside
-  // a MODERATE badge at 1.90 (F12). The warning starts where the badge turns "Watch".
+  // One scale with the health badge: "Moderate" (1.75 to 2.5) is no risk, so the button never reads "Risky" beside a
+  // Moderate badge. The warning starts where the badge turns "Watch".
   if (preview.riskLabel === "warning" || band.id === "watch") {
     return {
       level: "warning" as const,
@@ -179,7 +179,7 @@ export type LpFeeHoldings =
 
 /**
  * A pledge's or a Remove's fee, on the LP's value: named in the pool's token the wallet pays it in when the holdings
- * say (the Sandbox ledger takes the same one, F3), else in dollars only.
+ * say (the Sandbox ledger takes the same one), else in dollars only.
  */
 function lpValueFeeFlow(action: string, lpUsd: number, holdings: LpFeeHoldings): { fees: TokenFigure[] } | { feesUsd: number } {
   const usd = frontendFeeUsd(action, lpUsd)
@@ -223,7 +223,7 @@ export function mapBorrowTransactionPreviewToActionUi(
     maxBorrowUsd?: number
     /** The same batch pledges a wallet LP first: the safe maximum counts its collateral (the account after it). */
     pledging?: boolean
-    /** That LP: its pair and its value, so the review states it leaves the wallet and the fee on it (S7-54). */
+    /** That LP: its pair and its value, so the review states it leaves the wallet and the fee on it. */
     pledge?: { pairLabel: string; valueUsd: number }
     /** The wallet's tokens, so the pledge's fee is named in the one it is paid in (Sandbox). */
     lpFeeHoldings?: LpFeeHoldings
@@ -311,7 +311,7 @@ export function mapBorrowTransactionPreviewToActionUi(
     balanceValue: formatActionUsd(Math.min(options.balanceUsd, maxBorrowUsd)),
     // Max is the safe maximum expressed in the same TOKEN unit the user types.
     maxAmount: price ? maxBorrowUsd / price : maxBorrowUsd,
-    // The summary's key rows (A12): the Borrow APY (the position's rate, so no "Position APY" row),
+    // The summary's key rows: the Borrow APY (the position's rate, so no "Position APY" row),
     // the debt before → after and the fees, with the health factor's bar; the borrowing power and the rest open under
     // "Show more".
     metrics: [
@@ -535,7 +535,7 @@ export function mapBorrowSupplyPreviewToActionUi(
   const creditedUsd = fixedToNumber(preview.after.collateralValueUsd6 - preview.before.collateralValueUsd6, 6)
   const pledgeUsdRaw = preview.allowed && creditedUsd > 0 ? creditedUsd : options.amountUsd
   // The amount typed when the engine credits it to the cent: typing 4,000 read "$3,999.99" after the USD → LP → USD
-  // round trip lost a micro-dollar (F11). The Pledge field's Max fills the value rounded to the cent (`pledgeFillAmount`), so a
+  // round trip lost a micro-dollar. The Pledge field's Max fills the value rounded to the cent (`pledgeFillAmount`), so a
   // $9,999.996 LP filled 10,000 reads 10,000.00. Any other credited figure is rounded to the cent, never cut.
   const pledgeUsd =
     Math.abs(pledgeUsdRaw - options.amountUsd) < 0.01 && options.amountUsd > 0
@@ -543,7 +543,7 @@ export function mapBorrowSupplyPreviewToActionUi(
       : Math.round(pledgeUsdRaw * 100) / 100
   // The rounded Max can read up to half a cent over the raw balance.
   const exceedsBalance = maxPledgeUsd > 0 && Math.round(options.amountUsd * 100) > Math.round(maxPledgeUsd * 100)
-  // Under a cent the review read "Pledge $0.00" (F13): no such pledge.
+  // Under a cent the review read "Pledge $0.00": no such pledge.
   const dust = preview.allowed && options.amountUsd > 0 && pledgeUsd < 0.01
   const blockedReason = preview.allowed
     ? exceedsBalance
@@ -562,7 +562,7 @@ export function mapBorrowSupplyPreviewToActionUi(
     // The whole NFT is pledged, so the review shows its value in USD, not the typed figure under an "LP" pill: a
     // typed 1,000 read "1,000 LP" while a $43,749 position was pledged (AN-12, F-059).
     amountValue: formatActionInputAmount(pledgeUsd, 2),
-    // No "USD" pill: the chip keeps the LP pair's icon and name, the dollar figure sits under the amount (#32).
+    // No "USD" pill: the chip keeps the LP pair's icon and name, the dollar figure sits under the amount.
     assetLabel: options.poolLabel,
     assetSymbol: options.collateralSymbol,
     borrowSymbol: options.borrowSymbol,
@@ -607,7 +607,7 @@ export function mapBorrowSupplyPreviewToActionUi(
         },
       ]),
       ...creditScopeMetric(options.creditScopeLabel),
-      // The premium the market page shows; "Collateral risk 4.50%" was the liquidation gap under another name (SM-12).
+      // The premium the market page shows; "Collateral risk 4.50%" was the liquidation gap under another name.
       ...details(
         !(options.riskPremiumPct != null && options.riskPremiumPct > 0)
           ? []
@@ -669,12 +669,12 @@ export function mapBorrowRemovePreviewToActionUi(
     // The figure is a percentage of the position, so its pill reads "%" (it read "49 LP"); the Collateral card above
     // names the pair.
     amountUnitLabel: "%",
-    // No "USD" pill: the chip keeps the LP pair's icon and name, the dollar figure sits under the amount (#32).
+    // No "USD" pill: the chip keeps the LP pair's icon and name, the dollar figure sits under the amount.
     assetLabel: options.poolLabel ?? "LP",
     assetSymbol: options.collateralSymbol ?? "LP",
     amountUsd: removeUsd,
     amountUsdLabel: formatActionUsd(removeUsd, { exact: true }),
-    // No rate: the APY of a position on its way out says nothing about the Remove (S7-40).
+    // No rate: the APY of a position on its way out says nothing about the Remove.
     rateLabel: "",
     rateValue: "",
     marketLabel: "Market",
@@ -753,7 +753,7 @@ export function reviewReceiptRows(
 
 export function mapBorrowSuccessToActionUi(options: {
   title: string
-  /** Only what the rows below it do not say; a receipt needs none (S7-50). */
+  /** Only what the rows below it do not say; a receipt needs none. */
   description?: string
   receiptHash: string | null
   receiptChainId?: number

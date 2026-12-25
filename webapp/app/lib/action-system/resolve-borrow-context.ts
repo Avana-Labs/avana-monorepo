@@ -342,7 +342,7 @@ export function borrowSelectItemsForMarket(
       trailingLabel: `${fixedDigits(borrowApyFigures(asset.borrowApr, asset.riskPremiumAprPct).baseApyPct, 2)}% APY`,
       // These are the market's own figures: a guest sees them too.
       marketFigures: true,
-      // The asset's liquidity on its Spoke, under that name, so it never reads as "Available to borrow" (B11).
+      // The asset's liquidity on its Spoke, under that name, so it never reads as "Available to borrow".
       ...(liquidityUsd != null
         ? { trailingSublabel: t("{amount} liquidity").replace("{amount}", formatActionUsd(liquidityUsd, { compact: true })) }
         : {}),
@@ -394,7 +394,7 @@ export function repaySelectItemsForWallet(session: BorrowContextSession, walletI
   const account = session.state.accounts[walletId]
   if (!account) return []
 
-  // C15: only the debts still owed, the largest first.
+  // Only the debts still owed, the largest first.
   return account.debtPositions
     .map((position) => {
       const asset = session.state.assets[position.assetId]

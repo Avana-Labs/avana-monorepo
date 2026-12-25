@@ -38,7 +38,7 @@ type HotMarketsCardProps = {
 /**
  * Hot markets, titled For you on Portfolio's rail: the top active markets by APY, each with its icon, its trend and its APY. By
  * default it ranks every product (Loop, Borrow pools, Umbrella and Lend; each product's best first) and lists the top
- * four (P34b). `products` narrows the ranking (`products={["lend"]}`), `limit` changes the count. A flat section (V27): its
+ * four (P34b). `products` narrows the ranking (`products={["lend"]}`), `limit` changes the count. A flat section: its
  * title, then rows split by hairlines, with no card around it. A failing read leaves it empty, never the page broken.
  */
 export function HotMarketsCard(props: HotMarketsCardProps) {
@@ -206,7 +206,7 @@ function HotMarketRow({ market }: { market: HotMarket }) {
           {market.name}
         </div>
         {/* What the rate is (a Loop's net APY, a pool's fee APY, Umbrella's reward APY, Earn's deposit APY), then the
-            market's figure under its own name: a pool's TVL is what is pledged in it (R5#17, R3#9). */}
+            market's figure under its own name: a pool's TVL is what is pledged in it. */}
         <div className={cn("leading-4", LIST_CAPTION_CLASS)} data-hot-market-caption={caption?.kind ?? "rate"}>
           {figure ? (
             <FitText text={`${rateLabel} · ${figure}`} short={rateLabel} />

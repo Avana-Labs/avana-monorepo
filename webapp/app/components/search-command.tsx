@@ -170,7 +170,7 @@ function getSearchResults(
       .filter((part) => part && part.trim())
       .join(" / "),
     eyebrow: "Collateral pool",
-    // The collateral factor under the name the pool page gives it (R5#8).
+    // The collateral factor under the name the pool page gives it.
     metric: `${formatLtvPct(pool.ltv)} ${t("Max LTV")}`,
     href: `/borrow/collateral/${pool.id}`,
     keywords: `${pool.name} ${pool.venue} ${pool.spoke} collateral lp pool liquidity ${pool.borrowableTokens
@@ -186,14 +186,14 @@ function getSearchResults(
   const venueBySpoke = new Map(
     hydratedPools.map((pool) => [String(pool.spoke).toLowerCase(), pool.spokeName || pool.spokeLabel || pool.venue]),
   )
-  // Named as Borrow names the Spoke (B13: "Uniswap v4 Dynamic Blue-chip", never the listing's "Loop" beside it).
+  // Named as Borrow names the Spoke ("Uniswap v4 Dynamic Blue-chip", never the listing's "Loop" beside it).
   const spokeName = (asset: BorrowableAsset) =>
     borrowSpokeName(heroVenueLabel(asset.contextLabel, venueBySpoke.get(asset.spokeId.toLowerCase())) ?? "")
   const borrowResults = searchBorrowAssets(hydratedAssets).map((asset) => ({
     id: `borrow-${asset.id}`,
     tab: "borrow" as const,
     title: asset.name,
-    // The figure first, so a phone's one-line sub-line keeps it. The Hub's id ("ethereum", R5#7) is left out: the
+    // The figure first, so a phone's one-line sub-line keeps it. The Hub's id ("ethereum") is left out: the
     // header's network switch already names the network.
     subtitle: [`${formatCompactCurrency(asset.availableUsd)} ${t("available")}`, asset.symbol, spokeName(asset)]
       .filter((part) => part && part.trim())
@@ -225,7 +225,7 @@ function getSearchResults(
     tab: "loops" as const,
     title: market.pairLabel,
     // The leverage the Loop list and the market page show beside this Net APY (`loopQuotedLeverage`), never the public
-    // cap: search read "Max 10.00×" beside the list's 5.50× (B4).
+    // cap: search read "Max 10.00×" beside the list's 5.50×.
     subtitle: [`${t("Debt")} ${market.debt.symbol}`, `${t("Leverage")} ${formatMultiple(loopQuotedLeverage(market))}`].join(
       " / ",
     ),
@@ -257,7 +257,7 @@ export function searchBorrowAssets(assets: readonly BorrowableAsset[]): Borrowab
 /**
  * A pool's "$X available": "Available to borrow" as its page's Collateral section opens on it (the index's
  * `availableToBorrowUsd`). Left out when the bands could not say: the Spoke's borrow cap or pledged less borrowed
- * read far above the page's figure (R5#1, R2#8).
+ * read far above the page's figure.
  */
 function poolAvailableLabel(
   pool: SearchPoolRow,
@@ -553,7 +553,7 @@ export function SearchCommand({
   const groupedResults = useMemo<Array<[SearchResult["tab"], SearchResult[], number]>>(() => {
     const tabScoped = resolvedResults.filter((result) => activeTab === "all" || result.tab === activeTab)
     const ranked = rankResults(tabScoped, normalizedQuery)
-    // A tab or a query lists every match ("gho" read "Assets to borrow 12" of 17, R4#9); the landing view the top 4.
+    // A tab or a query lists every match ("gho" read "Assets to borrow 12" of 17); the landing view the top 4.
     const groupLimit = activeTab === "all" && !normalizedQuery ? 4 : Number.POSITIVE_INFINITY
     const tabs = ["pools", "borrow", "lend", "loops"] as const
     // With a query, the group holding the best match comes first, so Enter opens it ("gho" opened a USDC/USDT pool).
@@ -675,7 +675,7 @@ export function SearchCommand({
           // Opens as a plain dialog (no growing-from-the-button animation on search).
           className={SEARCH_MODAL_CLASS}
           // The header stays live under the scrim (globals.css `[data-search-dialog]`): one press on the bell, Settings
-          // or the menu closes search and opens that panel (R5#4: the scrim took the press and only closed search).
+          // or the menu closes search and opens that panel (the scrim took the press and only closed search).
           data-search-dialog=""
           style={sheetStyle}
           onPointerDownOutside={(event) => {

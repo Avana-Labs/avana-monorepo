@@ -64,7 +64,7 @@ function HomePageWorkspace({ initialMode }: { initialMode: HomeMode }) {
         {mode === "swap" ? (
           <HomeSwapAction />
         ) : (
-          // The form waiting on its data is drawn with the action's own label and button (A13).
+          // The form waiting on its data is drawn with the action's own label and button.
           <ActionLoadingLabelContext.Provider value={getActionDescriptor("borrow", mode).primaryVerb}>
             <BorrowWorkspaceAction mode={mode} />
           </ActionLoadingLabelContext.Provider>

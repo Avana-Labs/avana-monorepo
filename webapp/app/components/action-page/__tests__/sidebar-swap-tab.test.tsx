@@ -95,7 +95,7 @@ describe("a detail page's Swap tab", () => {
     expect(screen.queryByTestId("action-status-line")).toBeNull()
   })
 
-  // C14: the Swap tab's review under the page's title.
+  // The Swap tab's review under the page's title.
   it("reviews both sides with no second heading, the plain summary and the Sandbox as provider", async () => {
     await import("@/app/components/action-page/action-review-stage")
     renderTab(["ETH"], { eth: 7.526554, usdc: 2_500 })
@@ -119,7 +119,7 @@ describe("a detail page's Swap tab", () => {
     expect(within(stage).getByTestId("metric-provider")).toHaveTextContent("Sandbox")
   })
 
-  // C23: once the quote is in, one collapsed row under the form; the review keeps its own summary.
+  // Once the quote is in, one collapsed row under the form; the review keeps its own summary.
   it("shows the collapsed quote row only after a quote, opening to the three rows", async () => {
     renderTab(["ETH"], { eth: 7.526554, usdc: 2_500 })
     expect(screen.queryByTestId("swap-quote-summary")).toBeNull()

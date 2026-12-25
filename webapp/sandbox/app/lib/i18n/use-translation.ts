@@ -7,7 +7,7 @@ import type { TranslationDictionary } from "@sandbox/app/lib/i18n/types"
 
 /**
  * Per-locale lazy loading. Each language is its own chunk (see ./locales/*), so a
- * viewer downloads ONLY their active language (~1/13th of the old ~1MB monolith).
+ * viewer downloads ONLY their active language.
  * English is the source language (t(key) === key), so it ships zero locale data.
  * Until a non-English chunk lands, keys fall back to their English source — exactly
  * what the app already does for any untranslated string — and when it lands every

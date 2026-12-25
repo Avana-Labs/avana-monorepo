@@ -73,7 +73,7 @@ const LP_ASSET_PX = 224
 const LP_ROW_PX = { full: 732, lg: 595 } as const
 
 /**
- * The value columns' widths with even gaps (F17), known before the rows are: the pair and its figures share the room,
+ * The value columns' widths with even gaps, known before the rows are: the pair and its figures share the room,
  * the row buttons keep theirs. The tab's stacked tables (one per Spoke) have the same columns, so they line up.
  */
 export function lpColumnWidths(

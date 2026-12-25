@@ -31,7 +31,7 @@ afterEach(() => {
 })
 
 describe("action stage flow UI", () => {
-  it("P1-18 uses FX and APY-specific help for swap rates and the market breakdown", async () => {
+  it("uses FX and APY-specific help for swap rates and the market breakdown", async () => {
     const user = userEvent.setup()
     const swapPreview = {
       ...preview,
@@ -69,7 +69,7 @@ describe("action stage flow UI", () => {
       />,
     )
 
-    // The two market APY rows show flat: two extra lines do not earn "Show more" (A14).
+    // The two market APY rows show flat: two extra lines do not earn "Show more".
     expect(screen.queryByTestId("action-summary-more-toggle")).toBeNull()
     await user.click(screen.getByRole("button", { name: "More information about Collateral APY" }))
     expect(screen.getByRole("tooltip")).toHaveTextContent("Annualized yield earned by the collateral asset")
@@ -142,7 +142,7 @@ describe("action stage flow UI", () => {
     expect(screen.getAllByText(message)).toHaveLength(1)
   })
 
-  // #18, #32: no "Note" box on a review, whatever the warning says.
+  // No "Note" box on a review, whatever the warning says.
   it("shows every failure as one notice under the review's buttons, a cancel in the wallet too", () => {
     const { unmount } = render(
       <ActionReviewStage title="Review deposit" preview={preview} primaryLabel="Deposit" onPrimary={() => undefined} onSecondary={() => undefined} />,

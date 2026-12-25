@@ -225,7 +225,7 @@ function useRowTokenAmounts(row: AssetRow) {
   return rowTokenAmounts(row, priceFor(row.symbol) ?? row.unitPriceUsd)
 }
 
-/** The one figure a phone row shows, picked in the column header's menu (C42). */
+/** The one figure a phone row shows, picked in the column header's menu. */
 type EarnPhoneFigure = "deposits" | "apy" | "available" | "utilization"
 
 function AssetRowView({
@@ -267,11 +267,11 @@ function AssetRowView({
     subtitle: row.symbol,
     icons: [morphIcon(row.symbol, row.logoSrc)],
     figure: depositsUsd,
-    // T4: the hero's figure as a number and its chips (network and venue as the page derives them), so the detail
+    // The hero's figure as a number and its chips (network and venue as the page derives them), so the detail
     // page's loading shell draws them as the page does on a first visit.
     figureUsd: row.totalDepositsValue,
     identity: {
-      // The page's row is the network and the address only (UX19).
+      // The page's row is the network and the address only.
       chainLabel: row.chainId ? (chainName(row.chainId) ?? `Chain ${row.chainId}`) : "—",
     },
   })
@@ -294,7 +294,7 @@ function AssetRowView({
       {index + 1}
     </td>
     <td className={cn(TABLE_CELL_PADDING, tableStickyCell("body"))}>
-      {/* DS1's asset cell: the 32px icon, the name over the ticker (flipping to the price on hover). */}
+      {/* The shared asset cell: the 32px icon, the name over the ticker (flipping to the price on hover). */}
       <AssetCell
         icon={
           <MorphPart morphKey={morph.morphKey} part="icon" on={morph.on}>
@@ -313,7 +313,7 @@ function AssetRowView({
           </MarketDetailLink>
         }
         caption={<TokenTickerPriceLabel symbol={row.symbol} unitPriceUsd={row.unitPriceUsd} />}
-        // DS1: a long name ("Coinbase Wrapped ETH") stays whole on one line; the column widens rather than stack 3 lines.
+        // A long name ("Coinbase Wrapped ETH") stays whole on one line; the column widens rather than stack 3 lines.
         wrap
       />
     </td>
@@ -423,7 +423,7 @@ function lendRowMenu(
 }
 
 /**
- * The Lend table's columns (M1, C42): the full table from xl, and below it only what fits whole. Phones keep the #, the
+ * The Lend table's columns: the full table from xl, and below it only what fits whole. Phones keep the #, the
  * asset and one figure their header's menu picks (APY first, as Loop opens on Net APY, or Total Deposits, Available, Utilization); sm adds Total
  * deposits, md the Deposit action, lg Utilization and Available. A phone reaches Deposit on the asset's page.
  */
@@ -567,7 +567,7 @@ const AssetSection = memo(function AssetSection({
                 className={cn(TABLE_HEADER_CELL, "px-4", TABLE_PHONE_FIGURE_CELL, LEND_TABLE_LAYOUT.header.apy)}
                 aria-sort={tableAriaSort(sortKey === "supplyApy", sortDirection)}
               >
-                {/* Phones: a menu picking the one figure every row shows (C42); APY first (SM-16). */}
+                {/* Phones: a menu picking the one figure every row shows; APY first. */}
                 <PhoneFigureMenu
                   options={phoneFigures}
                   value={phoneFigure}

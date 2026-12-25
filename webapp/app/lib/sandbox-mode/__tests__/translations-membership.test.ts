@@ -24,7 +24,7 @@ describe("Sandbox wallet/membership:get", () => {
     expect(await membership({ wallet: "0xabc" }, ctx(JSON.stringify({ firstLoginAt: at })))).toMatchObject({ sinceMs: at })
   })
 
-  // C2: the Wallet card's Fee discount shows a real figure in the Sandbox, worked out as services/convex does.
+  // The Wallet card's Fee discount shows a real figure in the Sandbox, worked out as services/convex does.
   it("gives the tenure discount of that membership, 0 bps for a new member", async () => {
     const longAgo = NOW - 400 * 86_400_000
     expect(await membership({ wallet: "0xabc" }, ctx(JSON.stringify({ firstLoginAt: longAgo })))).toEqual({

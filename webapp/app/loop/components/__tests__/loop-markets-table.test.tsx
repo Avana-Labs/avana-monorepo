@@ -65,7 +65,7 @@ const squareBox = (element: Element) => {
 
 afterEach(() => cleanup())
 
-// C10: the Loop table's second pair icon drew a thin vertical line over the first.
+// The Loop table's second pair icon drew a thin vertical line over the first.
 describe("overlapped pair icons", () => {
   it("draws the Loop table's second icon bare, with no ring, background or border", () => {
     const { container } = render(<ExploreLoopsMarketsTable rows={[row()]} pageSize={12} />)
@@ -73,7 +73,7 @@ describe("overlapped pair icons", () => {
     expect(collateralIcons).toHaveLength(2)
     const second = collateralIcons[1]!
     expect(classesOf(second).filter((name) => /^(ring|bg-|border)/.test(name))).toEqual([])
-    // DS1: the shared asset cell's pair (AssetPairIcons) overlaps the second icon by 8px.
+    // The shared asset cell's pair (AssetPairIcons) overlaps the second icon by 8px.
     expect(second.closest('[class~="-ml-2"]')).not.toBeNull()
   })
 
@@ -94,12 +94,11 @@ describe("overlapped pair icons", () => {
   })
 })
 
-// C11: CF leaves the table for the Collateral sub-line, which flips to the loop type on hover.
+// CF leaves the table for the Collateral sub-line, which flips to the loop type on hover.
 describe("Loop markets table without a CF column", () => {
   const renderTable = (rows: LoopMarketRow[]) =>
     render(asViewer(<ExploreLoopsMarketsTable rows={rows} pageSize={12} />))
 
-  // S7-20
   it("never says Preview, on a test network's row either", () => {
     const { container } = renderTable([row({ apy: "30.00%", fixture: true })])
     expect(container.textContent).toContain("30.00%")
@@ -108,7 +107,7 @@ describe("Loop markets table without a CF column", () => {
 
   it("has no CF column, header or cell", () => {
     const { container } = renderTable([row()])
-    // The sort arrow is left out: it marks Net APY, the default sort. The phones' figure menu (C42) is left out too.
+    // The sort arrow is left out: it marks Net APY, the default sort. The phones' figure menu is left out too.
     const headers = [...container.querySelectorAll("thead th")].map((th) => {
       const copy = th.cloneNode(true) as HTMLElement
       copy.querySelectorAll("[data-testid=phone-figure-menu]").forEach((menu) => menu.remove())
@@ -159,7 +158,7 @@ describe("Loop markets table without a CF column", () => {
   })
 })
 
-// C28: the columns were uneven, with an empty band after Utilization at the right edge. The figure
+// The columns were uneven, with an empty band after Utilization at the right edge. The figure
 // columns now share the room evenly and each row ends on its Loop button, as Lend's Deposit and Borrow's Pledge do.
 describe("Loop markets table columns and row action", () => {
   const renderTable = (rows: LoopMarketRow[]) => render(<ExploreLoopsMarketsTable rows={rows} pageSize={12} />)
@@ -251,12 +250,12 @@ describe("Loop filter row", () => {
   })
 })
 
-// M1: phones keep one figure beside the asset, as the Lend and Borrow tables do: the Net APY, with the
+// Phones keep one figure beside the asset, as the Lend and Borrow tables do: the Net APY, with the
 // leverage as its sub-line, under a "Net APY · Leverage" header.
 describe("Loop markets table on phones", () => {
   const renderTable = (rows: LoopMarketRow[]) => render(asViewer(<ExploreLoopsMarketsTable rows={rows} pageSize={12} />))
 
-  // C42: a phone row is # · pair · one figure its header's menu picks, Net APY first.
+  // A phone row is # · pair · one figure its header's menu picks, Net APY first.
   it("drops the Leverage column below sm and shows the one figure the header's menu picks", () => {
     const { container } = renderTable([row({ apy: "28.40%", partnerRewards: "5.00x" })])
     expect(LOOP_COLUMN_CLASS.leverage).toMatch(/^hidden sm:table-column\b/)

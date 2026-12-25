@@ -30,7 +30,7 @@ export const KNOWN_UNTRANSLATED: readonly string[] = [
   "Lend Spoke",
   // The Hub-distribution table's column: Aave v4's term; Latin-script locales keep "Spoke", as they keep "Hub".
   "Spoke",
-  // Settings → Ask AI's toggle for the Aave MCP server: a product name, English in every locale (C8).
+  // Settings → Ask AI's toggle for the Aave MCP server: a product name, English in every locale.
   "Aave MCP",
   // Aave's safety module: a product name, English in every locale.
   "Umbrella",

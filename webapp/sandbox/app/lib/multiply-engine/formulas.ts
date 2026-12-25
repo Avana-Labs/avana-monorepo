@@ -115,7 +115,7 @@ export function simulateCollateralLoop(params: {
   maxLoops?: number
 }): CollateralLoopResult {
   // Each pass borrows at most the max LTV of what is there, so near the max leverage the passes shrink by about
-  // `maxLtv` each: 24 stopped a loop to the ruler's 8.33x at 8.02x (F14). 160 reach it, and cost nothing.
+  // `maxLtv` each: 24 stopped a loop to the ruler's 8.33x at 8.02x. 160 reach it, and cost nothing.
   const maxLoops = params.maxLoops ?? 160
   const startDebt = Math.max(0, params.initialDebtUsd ?? 0)
   const equity = params.initialCollateralUsd - startDebt

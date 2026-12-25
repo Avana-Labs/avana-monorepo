@@ -40,7 +40,7 @@ const TESTNET_NAMES: Readonly<Record<number, string>> = { 11155111: "Ethereum Se
 
 /**
  * A chain key as a user reads it: "Ethereum Sepolia" on the testnet, "Ethereum" on mainnet, never the bare key
- * ("ethereum" in the Borrow asset picker, B8). Any other text is returned as it is.
+ * ("ethereum" in the Borrow asset picker). Any other text is returned as it is.
  */
 export function networkLabel(key: string): string {
   if (!(CHAIN_KEYS as readonly string[]).includes(key)) return key
@@ -64,7 +64,7 @@ export const SOLANA_CHAIN_ID = 101
 /**
  * Ethereum's and Base's public chain ids (mainnet and Sepolia), which name the same chain on every build. The Sandbox
  * catalog carries mainnet ids on every build, and on a testnet or developer build `chainKey` knows only that build's
- * own ids: its Ethereum and Base markets then had no chain, so the Ethereum and Base filters hid every one (C18).
+ * own ids: its Ethereum and Base markets then had no chain, so the Ethereum and Base filters hid every one.
  */
 const PUBLIC_CHAIN_KEYS: Readonly<Record<number, ChainKey>> = {
   1: "ethereum",

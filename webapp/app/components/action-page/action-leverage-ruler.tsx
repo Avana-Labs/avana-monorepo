@@ -108,7 +108,7 @@ export function leverageSegments(markCount: number, fillFraction: number): Lever
 const cyan = (alpha: number) => `hsl(var(--brand) / ${Math.round(alpha * 1000) / 1000})`
 
 /**
- * A slider in Robinhood's pattern (C25): a segmented track with gaps at its marks, the filled segments in one
+ * A slider in Robinhood's pattern: a segmented track with gaps at its marks, the filled segments in one
  * Avana-cyan gradient from light to full cyan and the rest grey, and a large round cyan thumb holding the value in
  * white, ringed in the page colour. A native range input under the hood keeps drag, the slider role and its ARIA;
  * arrows step and Home and End jump to the ends. The Loop page, the Loop sidebar and Borrow's Remove use it.
@@ -147,7 +147,7 @@ export function ActionLeverageRuler({
   const fraction = max > min ? clamp((currentValue - min) / (max - min), 0, 1) : 0
   const ticks = useMemo(() => buildScaleTicks(min, max), [min, max])
   // A leverage range writes no figures under the bar: the thumb holds the value, and "1x" and the max underneath read as
-  // clutter on Loop and Deleverage alike (S7-31). A percentage keeps its round, clickable marks.
+  // clutter on Loop and Deleverage alike. A percentage keeps its round, clickable marks.
   const labels = valueSuffix ? ticks : []
   const segments = useMemo(() => leverageSegments(ticks.length, fraction), [fraction, ticks.length])
   const thumbLabel = formatThumbValue(currentValue, valueSuffix)
@@ -184,7 +184,7 @@ export function ActionLeverageRuler({
     >
       {/* The label alone: the thumb holds the value, so no pill repeats it (L9). A screen reader still hears it. */}
       <div
-        // The name of a field, as the cards above it name theirs (S7-31).
+        // The name of a field, as the cards above it name theirs.
         className="flex items-center justify-between gap-3 text-[14px] font-normal leading-5 text-muted-foreground"
       >
         <span>
@@ -269,7 +269,7 @@ export function ActionLeverageRuler({
         {/* Each mark's label sets the value to it (B13: 0/25/50/75/100% on Remove were not clickable). The mark the
             thumb sits on keeps its place but hides: the thumb already reads "0%", so it never shows twice. */}
         {labels.map((tick, index) =>
-          // No "0%" chip (R2#20): removing nothing is no choice. Its column stays, so the other marks keep their places.
+          // No "0%" chip: removing nothing is no choice. Its column stays, so the other marks keep their places.
           tick === 0 && valueSuffix === "%" ? (
             <span key={`${tick}-${index}`} aria-hidden />
           ) : (

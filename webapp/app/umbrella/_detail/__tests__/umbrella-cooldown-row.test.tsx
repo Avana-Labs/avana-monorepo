@@ -27,7 +27,7 @@ function coolingEntry(chainTime: bigint): UmbrellaEntry {
 
 afterEach(cleanup)
 
-// M25: at 1280 and 1440 an equal third left the status 87px, so "In cooldown" (91px) read "In cooldow…".
+// At 1280 and 1440 an equal third left the status 87px, so "In cooldown" (91px) read "In cooldow…".
 describe("Umbrella cooldown row", () => {
   it("keeps the status whole and sizes the reserve's column to fit it", () => {
     state.entries = [coolingEntry(END - 9n * DAY)]

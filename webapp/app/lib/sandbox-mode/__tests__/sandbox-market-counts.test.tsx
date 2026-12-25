@@ -16,7 +16,7 @@ import {
 import { buildDefaultUmbrellaState, UMBRELLA_MARKET_ORDER } from "@sandbox/app/lib/umbrella-system/use-umbrella-session"
 
 /**
- * C18: the markets every Sandbox page shows, per chain filter, read with the pages' own server data builders (the
+ * The markets every Sandbox page shows, per chain filter, read with the pages' own server data builders (the
  * Sandbox snapshot a Sandbox request reads) and their filter adapters. Before C3 (19735f4^) and after it the counts are
  * the same; they are pinned here, Solana included, so no change hides a Sandbox market without failing this test.
  *

@@ -15,7 +15,7 @@ afterEach(() => {
   delete proto.startViewTransition
 })
 
-// UX11: "Transition was aborted because of invalid state. Document hidden" surfaced as an error.
+// "Transition was aborted because of invalid state. Document hidden" surfaced as an error.
 describe("the hidden-tab view transition guard", () => {
   it("lets a visible tab start its view transition as before", () => {
     const native = vi.fn(() => "transition")

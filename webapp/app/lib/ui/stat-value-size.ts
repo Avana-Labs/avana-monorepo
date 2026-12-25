@@ -85,7 +85,7 @@ export function figureForms(text: string): string[] {
 }
 
 /**
- * The one rule for a figure and its box (S7-98): smaller first, then no decimals, then compact; never cut, never over
+ * The one rule for a figure and its box: smaller first, then no decimals, then compact; never cut, never over
  * its neighbour. `widthAt` measures a form at full size.
  */
 export function fitFigure(text: string, boxPx: number, basePx: number, widthAt: (form: string) => number): FittedFigure {

@@ -47,7 +47,7 @@ describe("RiskSection (Risk Module)", () => {
     )
     expect(screen.getByText("Risk module")).toBeInTheDocument()
     // One level for the card, the gauge's: a "Moderate" check keeps its own pill, the card reads its score's "Low". The
-    // premium's bps is the headline, its share of the base rate small beside it; not green (R2#4).
+    // premium's bps is the headline, its share of the base rate small beside it; not green.
     const figure = screen.getByTestId("risk-premium-figure")
     expect(figure).toHaveAttribute("data-risk-level", "low")
     expect(figure).not.toHaveClass("text-success")
@@ -125,7 +125,7 @@ describe("RiskSection (Risk Module)", () => {
     expect(screen.getByText("Deficit.")).toBeInTheDocument()
   })
 
-  // R2#4: one score per card, the gauge's; the market's second "Risk score" row is gone.
+  // One score per card, the gauge's; the market's second "Risk score" row is gone.
   it("shows one score per card, and a zero premium as a plain zero", () => {
     render(
       <RiskSection

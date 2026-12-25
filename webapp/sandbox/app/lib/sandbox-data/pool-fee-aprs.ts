@@ -92,7 +92,7 @@ function slugSeed(slug: string): number {
 }
 
 /**
- * A pool's own share of its pair's fee APR (N8: a pair's v2, v3 and reCLAMM pools all read 34.80%). The Uniswap v3
+ * A pool's own share of its pair's fee APR (a pair's v2, v3 and reCLAMM pools all read 34.80%). The Uniswap v3
  * pool, the one the design record quotes, keeps the pair's figure; every other venue's pool earns 78% to 104% of it,
  * by its slug, as pools of one pair earn different fees on chain.
  */

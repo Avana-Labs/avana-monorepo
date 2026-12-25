@@ -59,7 +59,7 @@ export function changelogDate(date: string, nowMs: number = Date.now()): string 
 }
 
 /**
- * A changelog date for the Governance Activity table (D7): short and on one line, in the page's language, "Apr 1, 2026",
+ * A changelog date for the Governance Activity table: short and on one line, in the page's language, "Apr 1, 2026",
  * or "Jan 4" in the current year. Clamped to today as `changelogDate`; any other text ("Updated") comes back as is.
  */
 export function formatChangelogDate(date: string, locale: string, nowMs: number = Date.now()): string {

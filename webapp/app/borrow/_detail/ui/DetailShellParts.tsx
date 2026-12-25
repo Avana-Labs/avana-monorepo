@@ -71,7 +71,7 @@ function IdentityChipBar({ kind, className }: { kind: FactChipBar["kind"]; class
 /**
  * A short contract address as the address chip writes it (shortContractAddress): "0x1234…abcd". The shape is drawn
  * by CSS (`.short-address-shape::before`, globals.css), never written into the page: a shell whose text held a zero
- * address read as the market's own, with nothing above it, until the data came in (Sepolia Loop, B3).
+ * address read as the market's own, with nothing above it, until the data came in (Sepolia Loop).
  */
 export const SHORT_ADDRESS_SHAPE_CLASS = "short-address-shape"
 

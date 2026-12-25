@@ -27,7 +27,7 @@ const preview = (overrides: Partial<ActionPreviewUi> = {}): ActionPreviewUi =>
 
 afterEach(cleanup)
 
-// C23: Uniswap's collapsed quote row on the swap configure step.
+// Uniswap's collapsed quote row on the swap configure step.
 describe("SwapQuoteSummary", () => {
   it("shows the rate, the Avana fee and the network cost on one closed line", () => {
     render(<SwapQuoteSummary preview={preview()} />)

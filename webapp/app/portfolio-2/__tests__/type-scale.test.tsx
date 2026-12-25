@@ -29,10 +29,10 @@ const read = (file: string) => readFileSync(resolve(__dirname, "..", file), "utf
 
 // P28: one type scale, so nothing competes with the balance. Section titles are 16px medium, the
 // Wallet/Earn/Borrow/Loop tabs 14px medium (muted until chosen), and stat labels 12px muted. It replaces P1's 18/20px
-// sub-headings. DS1: tables take the Loop table's size, 15px text over 13px captions in 66px rows, with h-7 13px row
+// sub-headings. Tables take the Loop table's size, 15px text over 13px captions in 66px rows, with h-7 13px row
 // buttons.
 describe("Portfolio 2's type scale", () => {
-  // UX4, C22: section titles at 17px, 18px from md, normal weight: a notch over the 15/16px text.
+  // Section titles at 17px, 18px from md, normal weight: a notch over the 15/16px text.
   it("titles a list's section at 17/18px regular, a notch over the body text (C22)", () => {
     render(<ListHeading title="Tokens" note="3 assets" />)
     const heading = screen.getByRole("heading", { level: 3, name: "Tokens" })
@@ -51,7 +51,7 @@ describe("Portfolio 2's type scale", () => {
   })
 
   it("draws the Wallet/Earn/Borrow/Loop tabs at the section title's 17/18px regular", () => {
-    // C24: on a phone the four tabs fill the row in equal columns.
+    // On a phone the four tabs fill the row in equal columns.
     expect(read("portfolio-2-client.tsx")).toContain("tabClassName={cn(TAB_CLASS, TAB_FILL_CLASS)}")
     expect(TAB_CLASS).toBe("text-[17px] font-normal md:text-[18px]")
   })
@@ -61,7 +61,7 @@ describe("Portfolio 2's type scale", () => {
     expect(stat.children[0]!.className).toBe("text-[12px] text-muted-foreground")
   })
 
-  // P32: every tab's list is the one table, so a list row is a table row; DS1: 15px over 13px in a 66px row, ending on
+  // P32: every tab's list is the one table, so a list row is a table row; 15px over 13px in a 66px row, ending on
   // a 13px row button.
   it("draws a table row at 15px over 13px in a 66px row, ending on a 13px row button", () => {
     render(
@@ -114,7 +114,7 @@ describe("Portfolio 2's type scale", () => {
 
   // U1: the scale moved to a shared module (lib/ui/type-scale) with the same classes, for every page that
   // takes it.
-  it("keeps P25's and P28's classes in the shared module, with DS1's table size", () => {
+  it("keeps P25's and P28's classes in the shared module, with the shared table size", () => {
     // P29: the balance a quarter smaller than P25's 34/40px.
     expect(HERO_FIGURE_CLASS).toBe("text-[26px] font-normal tracking-[-0.02em] md:text-[30px]")
     expect(HERO_LABEL_CLASS).toBe("text-[14px] font-normal leading-5 text-muted-foreground")

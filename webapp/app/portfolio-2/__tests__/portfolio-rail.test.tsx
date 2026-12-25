@@ -54,7 +54,7 @@ describe("Portfolio 2's rail", () => {
     expect(aside.querySelector('[data-testid="portfolio-switch-link"]')).toBeNull()
   })
 
-  // M4: below lg the page reads the hero, the tabs, then the rail, then Learn; from lg the rail spans
+  // Below lg the page reads the hero, the tabs, then the rail, then Learn; from lg the rail spans
   // both rows on the right, so Learn stays under the tabs.
   it("comes before Learn on phones, and spans both desktop rows", () => {
     const source = readFileSync(resolve(__dirname, "../portfolio-2-client.tsx"), "utf8")
@@ -70,7 +70,7 @@ describe("Portfolio 2's rail", () => {
     expect(screen.getByRole("complementary").className).toContain("lg:row-span-2")
   })
 
-  // V27: flat rows, nothing scrolling inside. V32: each row opens on its token's icon, as the account panel does. UX6: six
+  // Flat rows, nothing scrolling inside. Each row opens on its token's icon, as the account panel does. Six
   // rows a page under the detail pages' transaction table pager (‹, the page, ›), so the rail never grows endlessly.
   it("lists Activity six rows a page, each on its token's icon, under the transaction table's pager", () => {
     const rows: PortfolioActivityRow[] = Array.from({ length: 9 }, (_, index) => ({
@@ -123,7 +123,7 @@ describe("Portfolio 2's rail", () => {
     expect(config).not.toContain('{ source: "/activity", destination: "/portfolio"')
   })
 
-  // M4: a row fits a phone's width. The title gives way (it truncates); the amount keeps its own width, so an older
+  // A row fits a phone's width. The title gives way (it truncates); the amount keeps its own width, so an older
   // row's token amount ("0.9708 WBTC") is never cut.
   it("fits each Activity row to a phone's width without cutting its amount", () => {
     const row: PortfolioActivityRow = {

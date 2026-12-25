@@ -57,7 +57,7 @@ describe("walletActivity", () => {
     expect(page[0]).toMatchObject({ kind: "supply", txHash: TX, at: new Date(at).toISOString(), source: "seed", page: { scope: "lend", slug: "ethereum-usdc" } })
   })
 
-  // S7-77: closing a loop removes LP on the way, and read as two rows: "Close" and "Remove … LP".
+  // Closing a loop removes LP on the way, and read as two rows: "Close" and "Remove … LP".
   test("a loop's own LP removal is part of its one row, whichever log comes first", async () => {
     const t = harness()
     const at = Date.now() - 1000

@@ -8,7 +8,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { isStableSymbol } from "@/app/lib/tokens/stable-symbols"
 
 /**
- * The debt in its token at the amount fields' precision (M17): two decimals for a stablecoin, about a cent's worth for
+ * The debt in its token at the amount fields' precision: two decimals for a stablecoin, about a cent's worth for
  * any other token (six for ETH). It read "99.989495 USDT". Null without the token's price. The card and Review use it.
  */
 export function loopDebtTokenAmount(debtUsd: number, debtPriceUsd: number | null, debtSymbol: string): string | null {

@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils"
  * Every table on a Lend, Borrow, Loop or pool detail page draws in the Activity History table's look
  * (DetailTransactionTable, the reference): 13px text in one-line rows about 40px tall (10px above and below a 20px
  * line), figures in 14px tabular digits, a 20px token icon beside an amount or a name, no line between rows, and the
- * shared header strip (TABLE_HEADER_ROW) and row hover. The list pages keep the larger list-table size (DS1); these
+ * shared header strip (TABLE_HEADER_ROW) and row hover. The list pages keep the larger list-table size; these
  * tables sit in a detail page's narrower column, beside the Activity History, and match it instead.
  */
 
@@ -24,7 +24,7 @@ export const DETAIL_HOVER_FIRST_CLASS = `${TABLE_ROW_HOVER_LEFT} group-hover:rou
 export const DETAIL_HOVER_LAST_CLASS = `${TABLE_ROW_HOVER_RIGHT} group-hover:rounded-e-radius-lg`
 
 /**
- * The # cell: the shared index cell at the table's 13px, with the row's rounded hover start, phones included (C49:
+ * The # cell: the shared index cell at the table's 13px, with the row's rounded hover start, phones included (
  * `PHONE_INDEX_BODY`). Merged, so the 13px replaces the shared cell's 15px rather than both reaching the CSS (where
  * the later rule, 15px, won).
  */

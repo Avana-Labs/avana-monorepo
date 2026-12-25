@@ -113,7 +113,7 @@ describe("ActionSuccessStage", () => {
     // info icon) must not.
     await waitFor(() => expect(screen.getByText("1.000000 ETH")).toBeInTheDocument())
     expect(screen.getByText("Pledge")).toBeInTheDocument()
-    // Every row shows, with no Show more (#34).
+    // Every row shows, with no Show more.
     expect(screen.getByText("Market")).toBeInTheDocument()
     // Three info-row tooltips (amount + market + fee) — no orphan "rate" tooltip row.
     expect(screen.getAllByRole("button", { name: /more info/i })).toHaveLength(3)
@@ -196,7 +196,7 @@ describe("ActionSuccessStage explorer link", () => {
     expect(button).toHaveAttribute("target", "_blank")
     const hashLinks = screen.getAllByTitle(MINED).filter((node) => node.tagName === "A")
     expect(hashLinks.length).toBeGreaterThan(0)
-    // #30: the hash opens Avana's own transaction page; the Explorer button still goes out to Etherscan.
+    // The hash opens Avana's own transaction page; the Explorer button still goes out to Etherscan.
     for (const link of hashLinks) expect(link).toHaveAttribute("href", `/activity/${MINED}`)
     const stored = JSON.parse(window.localStorage.getItem("avana:intent-token-hints") ?? "{}")
     expect(stored[MINED]).toMatchObject({ symbol: "GHO", amountLabel: "100 GHO" })

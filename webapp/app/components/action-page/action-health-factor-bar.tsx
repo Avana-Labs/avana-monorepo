@@ -147,7 +147,7 @@ export function ActionHealthFactorBar({
 }
 
 /**
- * The health factor block in its own card (A16): the amount card's page-colored surface, 1px border, radius and
+ * The health factor block in its own card: the amount card's page-colored surface, 1px border, radius and
  * padding (not the grey fill of the Debt card), so it reads apart from the slider above it and the summary rows below.
  */
 export const ACTION_HEALTH_FACTOR_CARD_CLASS = cn(ACTION_FIELD_SURFACE_CLASS, ACTION_PRIMARY_SURFACE_CLASS, "text-card-foreground")

@@ -214,7 +214,7 @@ describe("RecentActivity whole-row navigation", () => {
     expect(container.querySelector(".max-h-80")).toBeNull()
   })
 
-  // H18: the account panel's rows: no rule between them, the amount as the muted caption, the age on the right.
+  // The account panel's rows: no rule between them, the amount as the muted caption, the age on the right.
   it("draws the account panel's rows with no rules, the amount under the title and the age on the right", () => {
     const { container } = render(
       <DisplayPreferencesProvider>
@@ -279,7 +279,7 @@ describe("RecentActivity whole-row navigation", () => {
     ).toEqual(["AURA", "WETH"])
   })
 
-  // S7-74: reward points are AVA, so a redemption, a row saved while they read PTS included, says AVA.
+  // Reward points are AVA, so a redemption, a row saved while they read PTS included, says AVA.
   it("names a redemption and a claim of rewards AVA, amount included", () => {
     const redeem = makeRow({ id: "redeem", txHash: "", product: "rewards", kind: "redeem", primaryLabel: "PTS", amountUsd: 1000 })
     expect(formatRowAmount(redeem)).toBe("1,000 AVA")
@@ -441,7 +441,7 @@ describe("RecentActivity amount sign convention (#F2)", () => {
   })
 })
 
-// A6: every fee claim reads "Collect fees". The feed records Borrow's fee claim, the reward claims and the
+// Every fee claim reads "Collect fees". The feed records Borrow's fee claim, the reward claims and the
 // onboarding grant all as "claim", and only the fee claim is renamed (decision 10 keeps Umbrella's "Claim").
 describe("Activity labels of a claim", () => {
   /** The rail rows' titles ("Collect fees ETH"), read from each row's accessible name. */
@@ -493,7 +493,7 @@ describe("Activity amounts, one unit", () => {
     expect(formatRowAmount(row({ tokenAmountLabel: "0.000001 USDC" }), priceFor)).toMatch(/^</)
   })
 
-  it("adds up a removed LP's two tokens, and never values a pair's name (S7-36, S7-41)", () => {
+  it("adds up a removed LP's two tokens, and never values a pair's name", () => {
     expect(usdFromTokenAmountLabel("990.21 USDC + 990.9 GHO", priceFor)).toBe(formatRowAmount(row({ amountUsd: 990.21 + 990.9 * 0.9997 })))
     expect(usdFromTokenAmountLabel("5 USDC + 5 XYZ", priceFor)).toBeNull()
     expect(usdFromTokenAmountLabel("USDC / USDe", priceFor)).toBeNull()

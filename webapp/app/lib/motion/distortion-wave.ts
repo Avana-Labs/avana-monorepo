@@ -1,10 +1,10 @@
 "use client"
 
 /**
- * The distortion wave (the first thing he asked for): a click sends a ripple through the page in Avana
+ * The distortion wave: a click sends a ripple through the page in Avana
  * cyan. The surface bends (an SVG turbulence + displacement filter whose strength swells then settles) while a cyan
  * ring runs out from the click and a light pool rises up the surface with it. It takes the whole page
- * everywhere, desktop included (it used to stay in the action's card on desktop). A confirmed
+ * everywhere, desktop included. A confirmed
  * transaction runs a thin cyan light once round the screen's edge (`playSuccessGlow`). Light mode gets more cyan than
  * dark, where the same light already shows (on white the wave and the edge light barely read). People
  * who turn motion off get a plain short fade.
@@ -99,11 +99,11 @@ function overlayHolder(box: Frame): HTMLElement {
 function ringGradient(): string {
   return isDark()
     ? "radial-gradient(circle, transparent 52%, hsl(var(--brand) / 0.26) 60%, hsl(var(--brand) / 0.58) 64%, hsl(var(--brand) / 0.22) 68%, transparent 74%)"
-    : // Only a little over the 22 Dec ring ("just a bit"; the wash inside it had flooded the white page).
+    : // A light wash inside the ring, so it never floods the white page.
       "radial-gradient(circle, hsl(var(--brand) / 0.06) 30%, hsl(var(--brand) / 0.14) 52%, hsl(var(--brand) / 0.5) 60%, hsl(var(--brand) / 0.92) 64%, hsl(var(--brand) / 0.4) 68%, transparent 74%)"
 }
 
-/** The light pool, pre-blurred in its gradient (no live blur): a touch stronger on white than before 23 Dec, never a flood. */
+/** The light pool, pre-blurred in its gradient (no live blur): a touch stronger on white, never a flood. */
 function poolGradient(): string {
   return isDark()
     ? "radial-gradient(ellipse closest-side, hsl(var(--brand) / 0.38), hsl(var(--brand) / 0.16) 45%, hsl(var(--brand) / 0.05) 75%, transparent)"

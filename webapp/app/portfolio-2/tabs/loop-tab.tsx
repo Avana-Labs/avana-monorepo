@@ -226,7 +226,7 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
                     <PhoneListRow
                       key={row.market.id}
                       testId="portfolio2-loop-available"
-                      // No button in a phone row (C23): the row opens Loop on this market.
+                      // No button in a phone row: the row opens Loop on this market.
                       href={actionPagePath("loop", "loop", { market: row.market.id, return: RETURN_HREF })}
                       linkLabel={`${t("Loop")} ${row.market.pairLabel}`}
                       icon={<LoopPairIcon market={row.market} />}
@@ -319,7 +319,7 @@ function loopVenue(market: DashboardLoopRow["market"]): string {
   return market.poolVenue?.trim() || "Uniswap v4"
 }
 
-/** The pool's two coins, DS1's 32px overlapped pair. */
+/** The pool's two coins, the shared 32px overlapped pair. */
 function LoopPairIcon({ market }: { market: DashboardLoopRow["market"] }) {
   return (
     <AssetPairIcons
@@ -329,7 +329,7 @@ function LoopPairIcon({ market }: { market: DashboardLoopRow["market"] }) {
   )
 }
 
-/** A loop's second line: its kind, and the coin it borrows when that is not one of the pair (S7-94). */
+/** A loop's second line: its kind, and the coin it borrows when that is not one of the pair. */
 function loopDetail(market: DashboardLoopRow["market"], t: (key: string) => string): string {
   const kind = t(loopKindKey(market))
   if (loopPairLabel(market) === market.pairLabel) return kind
@@ -379,7 +379,7 @@ function LoopAccountRow({ row, phone = false }: { row: DashboardLoopRow; phone?:
   const health = position.healthFactor ?? Number.POSITIVE_INFINITY
   const healthBand = healthFactorBand(health)
   if (phone) {
-    // S7-122: the Borrow card's design; its third figure is what the loop earns. It opens the market's page (C23).
+    // The Borrow card's design; its third figure is what the loop earns. It opens the market's page.
     return (
       <PhonePositionCard
         icon={<LoopPairIcon market={market} />}

@@ -9,7 +9,7 @@ function loop(marketSlug: string, debtValueUsd: number, collateralValueUsd: numb
   } as unknown as Pick<DashboardLoopRow, "position" | "market">
 }
 
-// C1: Borrowed counts every loan, the loops' too, without counting a chain loop's account twice.
+// Borrowed counts every loan, the loops' too, without counting a chain loop's account twice.
 describe("loopsOutsideBorrow", () => {
   it("counts the Sandbox's loops, whose accounts the Borrow tab does not hold", () => {
     const outside = loopsOutsideBorrow([loop("aave-gho", 4_000, 10_000), loop("weth-usdc", 2_500, 6_000)], new Set())

@@ -7,7 +7,7 @@ import type { BorrowPoolRow } from "@/app/lib/borrow-market-rows"
 /**
  * Guard regression: presentational formatters must never surface "$NaN" / "NaN%"
  * when an upstream value is non-finite (missing oracle price, empty pool, etc.).
- * They fall back to the em-dash placeholder instead. (#22/#28)
+ * They fall back to the em-dash placeholder instead.
  */
 describe("formatter finite guards", () => {
   it("formatOraclePrice returns — for non-finite input", () => {

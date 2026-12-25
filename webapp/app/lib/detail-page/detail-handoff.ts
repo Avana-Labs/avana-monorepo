@@ -1,5 +1,5 @@
 /**
- * The detail pages' hand-over (T3): what a list row already shows about a market (its title, symbol, token icons and
+ * The detail pages' hand-over: what a list row already shows about a market (its title, symbol, token icons and
  * headline figure), kept per detail page so that page's loading shell draws them in their final boxes on its first
  * paint instead of grey bars. A row writes its page's entry when it is pressed or clicked, before the navigation
  * starts (morph.tsx, `useMorphSource`); a detail page that no row opened writes its own, for its next visit. Entries
@@ -28,10 +28,10 @@ export type DetailHandoff = {
   icons: DetailHandoffIcon[]
   /** The row's headline figure (TVL or deposits), drawn in the hero figure's box. */
   figure?: string
-  /** The same figure as a number (USD), for the shell to format with the page's own formatter (T4). */
+  /** The same figure as a number (USD), for the shell to format with the page's own formatter. */
   figureUsd?: number
   /**
-   * The identity row's chips (T4): a row gives the network and the venue or facts; the contract (`undefined` when not
+   * The identity row's chips: a row gives the network and the venue or facts; the contract (`undefined` when not
    * known) comes from the page's own visit, as only the page reads it.
    */
   identity?: DetailHandoffIdentity
@@ -83,7 +83,7 @@ function copyIdentity(identity: DetailHandoffIdentity): DetailHandoffIdentity {
   }
 }
 
-/** The page's own chips for its next loading shell (T4): always the page's, over whatever was there. */
+/** The page's own chips for its next loading shell: always the page's, over whatever was there. */
 export function writeDetailHandoffIdentity(key: string, identity: DetailHandoffIdentity) {
   const entry = entries.get(key)
   if (entry) entry.identity = copyIdentity(identity)

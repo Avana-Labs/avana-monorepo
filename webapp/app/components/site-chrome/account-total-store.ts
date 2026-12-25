@@ -1,7 +1,5 @@
 "use client"
 
-import { useSyncExternalStore } from "react"
-
 /**
  * The connected wallet's last settled net value, by address, for the header's account button (Uniswap shows the
  * wallet's USD total there, "$22.21", in place of the address). The account panel settles the total
@@ -29,28 +27,4 @@ export function rememberAddressTotal(address: string | null | undefined, value: 
     // Storage blocked: the button keeps showing the address.
   }
   for (const listener of [...listeners]) listener()
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener)
-  const onStorage = (event: StorageEvent) => {
-    if (event.key === KEY) listener()
-  }
-  window.addEventListener("storage", onStorage)
-  return () => {
-    listeners.delete(listener)
-    window.removeEventListener("storage", onStorage)
-  }
-}
-
-/** The address's last settled total, or undefined before one has settled (the button then shows the address). */
-export function useAddressTotal(address: string): number | undefined {
-  return useSyncExternalStore(
-    subscribe,
-    () => {
-      const value = stored()[address.toLowerCase()]
-      return typeof value === "number" && Number.isFinite(value) ? value : undefined
-    },
-    () => undefined,
-  )
 }

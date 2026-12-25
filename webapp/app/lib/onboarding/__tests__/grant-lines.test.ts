@@ -3,7 +3,7 @@ import { GRANT_REASONS, grantLineLabel, grantLineRow, isGrantLine, lpLineName, p
 
 const t = (key: string) => key
 
-/** S7-02: a line reads as a person says it ("USDC / DAI LP", Uniswap v4), never as a pool id. */
+/** A line reads as a person says it ("USDC / DAI LP", Uniswap v4), never as a pool id. */
 describe("grantLineLabel", () => {
   it("names an LP by its pair, with its venue apart, so two LPs of one pair differ", () => {
     expect(grantLineLabel(lpLineName(["USDC", "DAI"], "Uniswap v4", false), t)).toEqual({ name: "USDC / DAI LP", venue: "Uniswap v4", symbols: ["USDC", "DAI"] })

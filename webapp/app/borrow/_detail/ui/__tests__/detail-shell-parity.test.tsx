@@ -213,11 +213,11 @@ describe("detail shell contract line", () => {
   // Each page's identity row as the Sandbox draws it (measured 3 Dec 2026, with the simulated address chip of dcea3d3),
   // beside the shell's row for that page: the same chips, the address chip without an explorer link.
   it.each<[DetailProduct, ComponentProps<typeof HeroContractLine>]>([
-    // UX19: Lend and Loop show the network and the address; a Borrow pool adds its family.
+    // Lend and Loop show the network and the address; a Borrow pool adds its family.
     ["lend", { chainLabel: "Ethereum", contract: simulated }],
     ["asset", { venueLabel: null, chainLabel: "Ethereum", contract: simulated }],
     ["pool", { chainLabel: "Ethereum", venueLabel: "Uniswap v3 Blue-Chip", contract: simulated }],
-    // C25: a phone's Loop row starts with the title's "Borrow GHO".
+    // A phone's Loop row starts with the title's "Borrow GHO".
     [
       "loop",
       {
@@ -258,7 +258,7 @@ describe("detail shell contract line", () => {
     ).toEqual(Array.from(address(page).children).map((part) => /\bsize-5\b/.test(part.getAttribute("class") ?? "")))
     // The short address is laid out in the chip's own font, so the chip is the page's width.
     expect(address(shell).firstElementChild!.className).toBe(address(page).firstElementChild!.className)
-    // Its shape is drawn by CSS, never written as text: a shell's zero address read as the market's own (B3).
+    // Its shape is drawn by CSS, never written as text: a shell's zero address read as the market's own.
     expect(address(shell).firstElementChild!.textContent).toBe("")
     expect(address(shell).querySelector(`.${SHORT_ADDRESS_SHAPE_CLASS}`)).not.toBeNull()
   })
@@ -281,7 +281,7 @@ const feed: ChartFeed = {
 function chartFrame(root: Element) {
   const [balance, slot, footer] = Array.from(root.children)
   const [valueRow, deltaRow] = Array.from(balance!.children)
-  // C26: the metric switch on the left, then the ranges on the right: a phone's pill (C19) and the sm-up pills.
+  // The metric switch on the left, then the ranges on the right: a phone's pill and the sm-up pills.
   const [metrics, phoneRange, ranges] = Array.from(footer!.children)
   return {
     phoneRange: phoneRange!.className,
@@ -416,7 +416,7 @@ describe("detail shell sidebar", () => {
   })
 })
 
-// S7-103: the shell is replaced by the waiting form, then by the form. A button or a ruler that differs moves the card.
+// The shell is replaced by the waiting form, then by the form. A button or a ruler that differs moves the card.
 describe("detail shell's Loop form", () => {
   it.each(["sandbox", "ethereum-sepolia"])("%s: the waiting form's cards, ruler and button", (mode) => {
     network.mode = mode
@@ -456,7 +456,7 @@ describe("detail Loop Key Statistics (L10)", () => {
 
 describe("detail Loop title (M24)", () => {
   it("keeps only the pair on a phone's title line and the debt on its chip row, in the shell as on the page", () => {
-    // At 390px "USDC / GHO · Borrow GHO" was cut on its one 24px line. C25: one
+    // At 390px "USDC / GHO · Borrow GHO" was cut on its one 24px line. One
     // title line on a phone, the debt muted on the chip row.
     navigation.pathname = "/loop/markets/eth-usdt--usdt"
     const page = render(<MarketHeroIdentity detail={loopDetail} className="pb-0" />)

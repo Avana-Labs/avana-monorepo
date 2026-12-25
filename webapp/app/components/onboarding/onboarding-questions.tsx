@@ -24,11 +24,10 @@ import styles from "./onboarding-flow.module.css"
 import { localIconSrc } from "@/app/lib/local-asset-icons"
 
 /**
- * The two questions of the first onboarding (removed on 2 Dec 2026, back on 21 Dec 2026 for the wait while a wallet's
- * LP positions arrive): the wallet's name, language, currency and theme, then the DEXs it uses.
+ * The two questions of the first onboarding, asked during the wait while a wallet's LP positions arrive: the wallet's name, language, currency and theme, then the DEXs it uses.
  *
  * Each is a card in the funding screen's card box, where the grant's rows were, with the buttons under it, so the block
- * stays as high as on every other step (S7-04). The question itself is the page's title.
+ * stays as high as on every other step. The question itself is the page's title.
  */
 export const PERSONALIZE_TITLE = "Let's make Avana yours"
 export const DEX_SOURCES_TITLE = "Which DEXs do you use the most?"

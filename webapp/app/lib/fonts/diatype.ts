@@ -1,4 +1,4 @@
-// The body font: the Diatype variable font, one file for every weight on its 100-900 axis (F1).
+// The body font: the Diatype variable font, one file for every weight on its 100-900 axis.
 //
 // It is served from public/ at a fixed address and declared inline in the document head, not through
 // next/font. next/font puts the @font-face in a content-hashed CSS chunk under /_next/static/immutable,
@@ -9,7 +9,7 @@
 //
 // preload puts the file on the critical path, so it is there before first paint. `block`, not `swap`:
 // text waits for that short fetch instead of painting another font and swapping to Diatype's own
-// widths, which moved titles and wrapped lines (T3); `block` paints once, in Diatype.
+// widths, which moved titles and wrapped lines; `block` paints once, in Diatype.
 //
 // Because the main text waits for this file, it is kept small: scripts/subset-diatype-font.py builds it from
 // the full font (assets/fonts/) with only the Latin and Greek letters, symbols and layout features the app uses,

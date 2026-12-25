@@ -8,7 +8,7 @@ const segments = () => screen.getAllByTestId("action-leverage-segment")
 const fills = () => segments().map((segment) => Number(segment.getAttribute("data-fill")))
 
 describe("ActionLeverageRuler", () => {
-  it("shows its label, the value in the thumb, and no figures under the bar (S7-31)", () => {
+  it("shows its label, the value in the thumb, and no figures under the bar", () => {
     render(<ActionLeverageRuler value="1" onChange={() => {}} />)
 
     expect(screen.getByTestId("action-leverage-ruler")).toHaveTextContent("Multiplier")
@@ -53,7 +53,7 @@ describe("ActionLeverageRuler", () => {
 
     expect(screen.queryByTestId("action-leverage-pill")).toBeNull()
     expect(screen.getByTestId("action-leverage-thumb")).toHaveTextContent("25%")
-    // No "0%" chip (R2#20): removing nothing is no choice; the marks after it keep their places.
+    // No "0%" chip: removing nothing is no choice; the marks after it keep their places.
     const chips = [...screen.getByTestId("action-leverage-ticks").querySelectorAll("button")].map((chip) => chip.textContent)
     expect(chips).not.toContain("0%")
     expect(screen.getByTestId("action-leverage-ticks").children).toHaveLength(5)
@@ -79,7 +79,7 @@ describe("ActionLeverageRuler", () => {
   })
 })
 
-// C25: the Robinhood pattern.
+// The Robinhood pattern.
 describe("ActionLeverageRuler as a segmented track", () => {
   it("draws a segment between each pair of marks of the market's range, filled up to the value", () => {
     render(<ActionLeverageRuler value="2" onChange={() => {}} min={1} max={3} />)

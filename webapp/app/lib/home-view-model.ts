@@ -125,8 +125,7 @@ export type RemovePreview = {
 }
 
 export function formatUsd(value: number) {
-  // Currency-aware (matches the sibling formatCompactUsd and the header switcher);
-  // previously hardcoded "$", so "Claim $X in fees" stayed USD under EUR/etc.
+  // Currency-aware (matches the sibling formatCompactUsd and the header switcher).
   // In the viewer's digits, the minus outside the symbol, as every dollar figure.
   const { rate } = getActiveCurrency()
   const converted = value * rate

@@ -171,7 +171,7 @@ describe("Activity rail rows as v4's compact list", () => {
   })
 })
 
-// P31: the feed's large rows, one size up from the account panel's. V27: Portfolio's flat rail draws the compact rows,
+// P31: the feed's large rows, one size up from the account panel's. Portfolio's flat rail draws the compact rows,
 // each opening on its action's small round icon.
 describe("Activity rail's large rows", () => {
   afterEach(cleanup)

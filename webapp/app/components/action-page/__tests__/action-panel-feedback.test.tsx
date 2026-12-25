@@ -44,7 +44,7 @@ afterEach(() => {
 })
 
 describe("action summary rows", () => {
-  // SM-18, S7-115: the results, then the fee and the network cost, always in sight; the rate, the market and the longer
+  // The results, then the fee and the network cost, always in sight; the rate, the market and the longer
   // rows are detail rows.
   it("keeps the key rows, the fee and the network cost first and marks the rate and the market as detail", () => {
     const rows = actionSummaryRows({

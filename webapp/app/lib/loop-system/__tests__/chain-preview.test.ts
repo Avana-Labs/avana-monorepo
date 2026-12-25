@@ -226,7 +226,7 @@ describe("previewLoopOnChain", () => {
       deadline: 1_600,
       executor: "0x00000000000000000000000000000000000000e0",
     })
-    // The front-end fee (Q-409) on the total borrowed, in the debt token: a real fee leg and fee row.
+    // The front-end fee on the total borrowed, in the debt token: a real fee leg and fee row.
     const borrowedUnits = loose![2].reduce((sum, step) => sum + step.borrowAmount, 0n)
     expect(preview.reviewed!.fee).toMatchObject({ action: "loop", token: USDC })
     expect(preview.reviewed!.fee!.amount).toBe(
@@ -304,7 +304,7 @@ describe("previewLoopOnChain", () => {
     expect(preview.validationErrors[0]).toMatch(/^You need [\d.,]+ GHO in your wallet for the fee\.$/)
   })
 
-  it("loops an LP still in the wallet on its own integration's Spoke, not a same-numbered market's (S7-112)", async () => {
+  it("loops an LP still in the wallet on its own integration's Spoke, not a same-numbered market's", async () => {
     // v3 and v4 both have a market 7. The v3 one was found first, so its Spoke's USDC reserve was sent as the v4 pledge's
     // fee reserve and the chain answered NotDebtReserve.
     const v3Spoke = "0x00000000000000000000000000000000000000e3"

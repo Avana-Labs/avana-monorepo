@@ -109,7 +109,7 @@ describe("Borrow: a pool's premium is its Risk section's", () => {
     }
   })
 
-  // R5#9: a row with no one collateral names the range of its Spoke's collateral premiums, from the one shared rule
+  // A row with no one collateral names the range of its Spoke's collateral premiums, from the one shared rule
   // (`premiumApyRange`), so the list, the asset page, search and Ask AI read one figure.
   it("a Borrowable row's +X% is the range of its Spoke's collateral premiums, each its Hub rate × the premium", async () => {
     const rows = (await resolveSnapshotQuery("markets:listBorrowMarketSnapshots", {})) as any[]

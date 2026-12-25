@@ -1,6 +1,6 @@
 import type { CurrencyCode } from "@sandbox/app/components/display-preferences"
 import { getActiveLocale } from "@sandbox/app/lib/currency/active-rate"
-import { currencySymbolFor, exchangeRateFor, ZERO_DECIMAL_CURRENCIES } from "@sandbox/app/lib/currency/rates"
+import { ZERO_DECIMAL_CURRENCIES } from "@sandbox/app/lib/currency/rates"
 
 /**
  * Format the NUMBER part with the viewer's active locale (grouping + decimal separators) via
@@ -17,14 +17,6 @@ export type CurrencyContext = {
   /** Units of `currency` per 1 USD. */
   rate: number
   symbol: string
-}
-
-export function currencyContext(currency: CurrencyCode, rateOverride?: number): CurrencyContext {
-  return {
-    currency,
-    rate: rateOverride && rateOverride > 0 ? rateOverride : exchangeRateFor(currency),
-    symbol: currencySymbolFor(currency),
-  }
 }
 
 /** Convert a USD value into the active currency. */
@@ -92,52 +84,4 @@ export function formatExactCurrency(usd: number, ctx: CurrencyContext): string {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   })}`
-}
-
-/**
- * Per-unit price with adaptive precision, so `amount × displayed price` reconciles with the
- * displayed value instead of rounding a near-$1 token to a flat "$1.00" (13,349.72 USDC @ "$1.00"
- * would read "$13,343.63"). Large prices keep two decimals (unchanged for blue-chips), mid prices
- * show up to four, and sub-$1 prices up to six — capped so nothing runs long, and never fewer than
- * the currency's usual decimals.
- */
-export function formatPriceCurrency(usd: number, ctx: CurrencyContext): string {
-  const value = convertFromUsd(usd, ctx)
-  const abs = Math.abs(value)
-  const minDecimals = ZERO_DECIMAL_CURRENCIES.has(ctx.currency) ? 0 : 2
-  const maxDecimals = ZERO_DECIMAL_CURRENCIES.has(ctx.currency) ? 0 : abs >= 100 ? 2 : abs >= 1 ? 4 : 6
-  return `${value < 0 ? "-" : ""}${ctx.symbol}${formatNumber(abs, {
-    minimumFractionDigits: Math.min(minDecimals, maxDecimals),
-    maximumFractionDigits: maxDecimals,
-  })}`
-}
-
-// A compact USD amount as produced by formatCompactUsd/formatCompactCurrency:
-// optional sign, "$", digits (with optional thousands separators / decimals),
-// and an optional B/M/K suffix. Anything else (percentages, plain text, prices
-// with cents) is left untouched.
-const COMPACT_USD_RE = /^(<?)(-?)\$([\d,]+(?:\.\d+)?)([BMK]?)$/
-
-/**
- * Re-denominate an already-formatted compact USD string (e.g. "$312.4M") into the
- * active currency. Detail surfaces bake their quick-stat values as USD strings at
- * build time; this lets the shared switcher convert them on the client without
- * threading raw numbers through every producer. Non-USD or non-money strings pass
- * through unchanged.
- */
-export function redenominateCompactUsd(value: string, ctx: CurrencyContext): string {
-  if (ctx.currency === "USD") return value
-  const match = COMPACT_USD_RE.exec(value.trim())
-  if (!match) return value
-  const [, lessThan, sign, digits, suffix] = match
-  if (lessThan) {
-    return `<${ctx.symbol}${ZERO_DECIMAL_CURRENCIES.has(ctx.currency) ? "1" : "0.01"}`
-  }
-  const multiplier = suffix === "B" ? 1_000_000_000 : suffix === "M" ? 1_000_000 : suffix === "K" ? 1_000 : 1
-  const usd = Number(digits.replace(/,/g, "")) * multiplier
-  if (!Number.isFinite(usd)) return value
-  const signed = sign === "-" ? -usd : usd
-  // Suffixed magnitudes stay compact; a plain sub-thousand amount (e.g. a token
-  // price "$883.74") keeps its decimals so it matches the live tooltip/axis.
-  return suffix ? formatCompactCurrency(signed, ctx) : formatExactCurrency(signed, ctx)
 }

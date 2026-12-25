@@ -267,7 +267,7 @@ const SHEET_LIST_CLASS = "px-1 pb-1"
 
 /**
  * A facet's options: its search (when given), heading with Clear, and checkbox rows. Its pill's panel shows it, and
- * the Markets section of the phone sheet (M13), which leaves out the search: a facet there lists a handful of options.
+ * the Markets section of the phone sheet, which leaves out the search: a facet there lists a handful of options.
  */
 function OptionListBody({
   facet,
@@ -381,7 +381,7 @@ function OptionListFacet({
 
 /**
  * The Assets facet's options: search, asset-type tabs, heading with Clear, and checkbox rows. Its pill's panel shows
- * it, and the Assets section of the phone sheet (M13), where the heading comes first as the section's title.
+ * it, and the Assets section of the phone sheet, where the heading comes first as the section's title.
  */
 function AssetBody({
   options,
@@ -535,10 +535,10 @@ function AssetFacet({
 }
 
 /**
- * Phones' filters (M13): below sm the filter row is the search, How it works and one Filters button, which opens this
+ * Phones' filters: below sm the filter row is the search, How it works and one Filters button, which opens this
  * bottom sheet (the shared dialog, a bottom sheet on phones). Choices apply as they are made, as in the pills' panels;
  * Done closes it. On Lend, Borrow and Loop the sheet holds Assets alone, its search and tabs pinned over the scrolling
- * list (F29: the network and Markets lists add nothing there); the Activity page keeps every section.
+ * list (the network and Markets lists add nothing there); the Activity page keeps every section.
  */
 function FiltersSheet({
   open,
@@ -652,7 +652,7 @@ function FiltersSheet({
 const FILTER_RAIL_BLEED_CLASS = "max-md:-mx-3 max-md:px-3 max-md:scroll-px-3 max-md:overscroll-x-contain"
 
 /**
- * Below sm the row is the chain pill and one Filters button (M13): its third pill was cut at a phone's edge. The
+ * Below sm the row is the chain pill and one Filters button: its third pill was cut at a phone's edge. The
  * Markets and Assets pills hide there (by their `data-facet`, on the static and the loaded pill alike) and open from
  * the Filters sheet instead. Literal for Tailwind.
  */
@@ -843,7 +843,7 @@ export function MarketFiltersBar({
 
   const anyActive = activeFilterCount(value) > 0
   const rail = useRailFade<HTMLDivElement>()
-  // Phones (M13): the Markets and Assets choices behind one Filters button, its label counting them.
+  // Phones: the Markets and Assets choices behind one Filters button, its label counting them.
   const [sheetOpen, setSheetOpen] = useState(false)
 
   const pills = (
@@ -940,7 +940,7 @@ export function MarketFiltersBar({
           value={search}
           onChange={onSearchChange}
           placeholder={searchPlaceholder}
-          // Phones: the search first, then How it works and Filters (F29); from sm How it works leads.
+          // Phones: the search first, then How it works and Filters; from sm How it works leads.
           className="w-full min-w-0 max-sm:order-first sm:max-w-[260px] lg:w-[260px] xl:w-[300px] xl:max-w-[300px]"
         />
         {/* Phones: one row, the search, How it works and this toggle, which opens the filters sheet. */}

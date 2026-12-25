@@ -22,7 +22,7 @@ const D = 86_400
 const hourOf = (t: number) => Math.floor(t / H) * H
 const dayOf = (t: number) => Math.floor(t / D) * D
 // The run's clock: a live chain's charts read the wall clock. Pinned to midday UTC so samples placed hours back never
-// cross midnight into yesterday's day bucket (the S7-100 case failed in the first hours after 00:00 UTC).
+// cross midnight into yesterday's day bucket (a fresh market's case failed in the first hours after 00:00 UTC).
 vi.useFakeTimers({ toFake: ["Date"], now: Math.floor(Date.now() / 86_400_000) * 86_400_000 + 12 * 3_600_000 })
 const NOW = Math.floor(Date.now() / 1000)
 /** The Hub asset's first real sample, three hours ago. */
@@ -247,7 +247,7 @@ describe("readers", () => {
   })
 })
 
-describe("a market nobody used at first (S7-100)", () => {
+describe("a market nobody used at first", () => {
   /** Real samples of the market: empty for its first four hours, today's figures since the last hour. */
   async function withEmptyStart() {
     const t = await setup()

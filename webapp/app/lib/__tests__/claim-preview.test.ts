@@ -16,7 +16,7 @@ const position: HomeClaimPosition = {
 }
 
 describe("calculateClaimPreview", () => {
-  it("p1-28: itemized token breakdown reconciles without a Fees reward leg", () => {
+  it("itemized token breakdown reconciles without a Fees reward leg", () => {
     const preview = calculateClaimPreview(
       [position],
       { [position.id]: position.totalUsd },
@@ -31,7 +31,7 @@ describe("calculateClaimPreview", () => {
     expect(preview.tokenTotals.Fees).toBeUndefined()
   })
 
-  it("p1-28: drops Fees symbol even if present in breakdown input", () => {
+  it("drops Fees symbol even if present in breakdown input", () => {
     const withFees: HomeClaimPosition = {
       ...position,
       breakdown: [...position.breakdown, { id: "fees", symbol: "Fees", amountLabel: "$30.90", usdValue: 30.9, visual }],

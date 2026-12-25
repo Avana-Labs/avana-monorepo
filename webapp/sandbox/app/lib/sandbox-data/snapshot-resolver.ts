@@ -132,7 +132,7 @@ function loadRawGlobals() {
 }
 
 /**
- * What the visitor's own actions moved, by market slug (N3). Empty on the server and until the browser's engine
+ * What the visitor's own actions moved, by market slug. Empty on the server and until the browser's engine
  * reports them (`sandbox-runtime/client.ts`); every ledger read below carries them, so the Hub, its Spokes and the Loop
  * markets move together on every page.
  */
@@ -266,7 +266,7 @@ const tokenAmount = (label: unknown) => {
 
 /**
  * A market's activity at its tokens' prices. The captured rows priced cbBTC, cbETH, rETH, weETH and GNO at $1: a
- * $14.57K cbBTC / WETH withdrawal read "7,285.33 CBBTC", $344.5M at cbBTC's price on a $66.1M pool (B12).
+ * $14.57K cbBTC / WETH withdrawal read "7,285.33 CBBTC", $344.5M at cbBTC's price on a $66.1M pool.
  * A token amount whose value at the token's price is out of scale with the row's USD is redone from that USD (the
  * pair's other token keeps its share); every symbol is spelt as the market spells it ("CBBTC" → "cbBTC").
  */

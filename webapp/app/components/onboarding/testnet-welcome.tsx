@@ -23,7 +23,7 @@ import { localIconSrc } from "@/app/lib/local-asset-icons"
 /** Why entering failed, as the page states it, and whether signing in again (not Retry) is what fixes it. */
 export type SetupFailure = { reason: string; signIn: boolean }
 
-/** The page around the onboarding: close under the header, so the rail and a grant's whole card fit one screen (S7-04). */
+/** The page around the onboarding: close under the header, so the rail and a grant's whole card fit one screen. */
 export function OnboardingFrame({ children }: { children: ReactNode }) {
   return (
     <section className="flex min-h-[calc(100dvh-4rem)] justify-center px-4 pb-10 pt-1 md:px-8 md:pb-12 md:pt-2 lg:min-h-[calc(100dvh-104px)]">
@@ -54,7 +54,7 @@ export const ONBOARDING_SECONDARY_CLASS =
   "inline-flex min-h-12 items-center justify-center rounded-full bg-field-bottom px-7 text-[15px] font-semibold text-foreground transition-colors hover:bg-hover"
 /**
  * The box of the card under the funding screen's headline: the grant's rows, and each question asked while the LPs
- * arrive. One class for all of them, so the card keeps its place and width from step to step (S7-04).
+ * arrive. One class for all of them, so the card keeps its place and width from step to step.
  */
 export const ONBOARDING_CARD_BOX_CLASS = "mt-6 max-w-[560px] overflow-hidden rounded-radius-xl border border-border bg-background"
 const GRANT_LIST_CLASS = "mt-6 max-w-[460px] space-y-3.5"
@@ -253,7 +253,7 @@ function GrantLiveLine({ entry, explorerBase }: { entry: GrantLine; explorerBase
 
 /**
  * The faucet's lines, each with its state, seconds and transaction (B1b): about seven rows, the rest scrolls inside the
- * card (S7-04). The list follows the line being sent, then the first one that failed, until the person scrolls it.
+ * card. The list follows the line being sent, then the first one that failed, until the person scrolls it.
  */
 function GrantLiveLines({ lines, chainId }: { lines: readonly GrantLine[]; chainId?: number }) {
   const { t } = useTranslation()

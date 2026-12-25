@@ -51,7 +51,7 @@ export function rangeStart(range: ChartRangeOption, nowMs: number, histories: re
 const FUNDED_SHARE = 0.05
 
 /**
- * The net value's points from the wallet's first real one on (S7-16): the empty wallet before it was funded, and its
+ * The net value's points from the wallet's first real one on: the empty wallet before it was funded, and its
  * gas alone on its first day, are not a value it moved from, so the day's change can never read as the whole balance.
  * A small balance held for longer than a day is history and stays.
  */
@@ -67,7 +67,7 @@ export function fundedPoints(points: readonly ChartPoint[], today: number | null
 }
 
 /**
- * Where the chart's lines start (S7-119): the range's start, or the main line's first real point when that is later,
+ * Where the chart's lines start: the range's start, or the main line's first real point when that is later,
  * so a wallet of a few hours fills the chart with those hours instead of a climb from nothing squeezed at the right.
  */
 export function chartStart(

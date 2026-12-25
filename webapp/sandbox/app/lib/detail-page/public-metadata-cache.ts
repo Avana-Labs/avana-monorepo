@@ -24,9 +24,3 @@ export const publicMetadataCache = createPublicMetadataCache()
 export function publicMetadataKey(kind: string, slug: string) {
   return JSON.stringify([process.env.NEXT_PUBLIC_CONVEX_URL, process.env.AVANA_PUBLIC_METADATA_VERSION, kind, slug])
 }
-
-export const fetchWithReadDeadline: typeof fetch = (input, init) =>
-  fetch(input, {
-    ...init,
-    signal: init?.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(8_000)]) : AbortSignal.timeout(8_000),
-  })

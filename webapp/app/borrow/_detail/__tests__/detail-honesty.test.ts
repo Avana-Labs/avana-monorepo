@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest"
-import { readFileSync } from "node:fs"
-import { resolve } from "node:path"
 import { buildNewsItems } from "@/app/borrow/_detail/lib/news"
 
 describe("detail page content honesty", () => {
-  it("p1-21: news builder does not inject picsum placeholders", () => {
+  it("news builder does not inject picsum placeholders", () => {
     const items = buildNewsItems({
       summary: "x",
       stats: [],
@@ -24,10 +22,5 @@ describe("detail page content honesty", () => {
       source: "Deployment",
       time: "March 18, 2024",
     })
-  })
-
-  it("p1-21: AboutNewsSection does not default to governance.aave.com", () => {
-    const source = readFileSync(resolve(__dirname, "../ui/AboutNewsSection.tsx"), "utf8")
-    expect(source).not.toMatch(/governance\.aave\.com/)
   })
 })

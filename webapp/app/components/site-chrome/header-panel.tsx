@@ -14,7 +14,7 @@ import { useOneOverlay } from "./one-overlay"
 /**
  * Where a wallet panel opens. The desktop header (1024px and up) has room beside its last control for the panel
  * Settings opens; the phone and tablet header has none, so there the panel rises from the bottom as a sheet, as the
- * phone menu's Settings, Language, Currency and Notifications sheets do (C46: not a full page).
+ * phone menu's Settings, Language, Currency and Notifications sheets do (not a full page).
  */
 export type HeaderPanelVariant = "popover" | "sheet"
 
@@ -32,7 +32,7 @@ const SHEET_FRAME_CLASS = "app-sheet app-sheet-framed fixed inset-x-0 bottom-0 z
 const SHEET_SCRIM_CLASS = cn("app-sheet-scrim fixed inset-0 z-[70]", OVERLAY_SCRIM_CLASS)
 
 /**
- * A wallet panel (Connect a wallet, the account panel; H15) around its trigger, the header's wallet control. Escape,
+ * A wallet panel (Connect a wallet, the account panel) around its trigger, the header's wallet control. Escape,
  * a click outside (on desktop) and the panel's own close control close it.
  */
 export function HeaderPanel({

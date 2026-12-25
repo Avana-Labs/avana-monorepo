@@ -28,7 +28,7 @@ const OnboardingPageConnected = dynamic(
  * build deploys (`testnetInviteMode`: Ethereum Sepolia; Anvil only in a developer build on the local chain), with the
  * switch the Sandbox notice's "Try the real testnet" makes; the page mounts again on that network and shows the
  * welcome there, so it never shows under the Sandbox header. Where the switch cannot happen (a build that deploys no chain mode, or a visitor who went back to
- * Sandbox), it sends the visitor home. It never picks a mode without a deployment, whose market pages 404 (R7).
+ * Sandbox), it sends the visitor home. It never picks a mode without a deployment, whose market pages 404.
  *
  * It switches without opening the wallet's connect (as the notice's link does): the welcome's own button connects.
  */
@@ -51,7 +51,7 @@ function SwitchToTestnet() {
       switchTo(target)
       return
     }
-    // Back to the page the Sepolia switch left (it went home from /lend, #3).
+    // Back to the page the Sepolia switch left (it went home from /lend).
     // Read once: the effect can run again before the page leaves.
     leaveTo.current ??= takePageBeforeOnboarding()
     router.replace(leaveTo.current)

@@ -8,7 +8,7 @@ import { setFrontendFeeRules } from "@/app/lib/fees/front-end-fee"
 import { translate, TRANSLATIONS } from "@/app/lib/i18n/translations"
 import { DEFAULT_FEE_RULES } from "@/convex/lib/fees"
 
-// A6: a fee claim reads "Collect fees" everywhere, so its summary total is "Total fees", not "Claim total".
+// A fee claim reads "Collect fees" everywhere, so its summary total is "Total fees", not "Claim total".
 describe("LP fee claim total", () => {
   it("is Total fees, translated in every locale", () => {
     const ui = mapBorrowRewardsClaimPreviewToActionUi({
@@ -37,7 +37,7 @@ describe("LP fee claim preview", () => {
     setFrontendFeeRules(DEFAULT_FEE_RULES)
   })
 
-  // SM-3: $0.06 of fees cost about $0.35 to collect, with no word of it.
+  // $0.06 of fees cost about $0.35 to collect, with no word of it.
   it("warns only when collecting costs more than the fees", () => {
     const claim = { allowed: true, claimUsd: 0.06, marketLabel: "WETH / USDC", tokenTotals: { USDC: 0.06 } }
     expect(mapBorrowRewardsClaimPreviewToActionUi({ ...claim, networkCostUsd: 0.35 }).risk).toMatchObject({ about: "cost" })

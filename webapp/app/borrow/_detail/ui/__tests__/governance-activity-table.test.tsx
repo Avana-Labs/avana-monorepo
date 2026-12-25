@@ -56,7 +56,7 @@ describe("Governance Activity's rows", () => {
     expect(classesOf(within(parameter).getByText("Risk parameter review · Governance"))).toContain("text-[12px]")
   })
 
-  // C49: a phone row is #, the parameter and one figure its header's menu picks, Current first.
+  // A phone row is #, the parameter and one figure its header's menu picks, Current first.
   it("fit a phone: #, the parameter and one figure its header's menu picks", () => {
     render(<AboutNewsSection about={about} hideParameters />)
     const table = within(screen.getByRole("region", { name: "Governance activity" })).getByRole("table")
@@ -79,8 +79,8 @@ describe("Governance Activity's rows", () => {
   })
 })
 
-// Rows stacked three lines (F10), caps read "$21M" beside "$25.0M" (F18) and Sandbox dates linked a
-// simulated transaction on Etherscan (F16).
+// Rows stacked three lines, caps read "$21M" beside "$25.0M" and Sandbox dates linked a
+// simulated transaction on Etherscan.
 describe("Governance Activity", () => {
   const mixed: AboutCard = {
     ...about,

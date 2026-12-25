@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
 /**
- * S7-108: a guest's visit prints nothing red or yellow. Unlike app-audit.spec.ts it lets no message through as benign:
+ * A guest's visit prints nothing red or yellow. Unlike app-audit.spec.ts it lets no message through as benign:
  * errors, warnings, uncaught exceptions, failed requests and the DevTools "Issues" (CSP, cookies, deprecations) all
  * fail it, on a phone and a desktop, in the Sandbox and on Ethereum Sepolia. Only what another site's script or
  * extension prints is left out. It runs only when asked, until a deployment passes it once:

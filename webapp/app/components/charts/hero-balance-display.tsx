@@ -42,7 +42,7 @@ function HeroDeltaText({
 }) {
   return (
     // One line whatever the meta says: hovering the chart swaps the meta for the sample's date, and a wrap there moved
-    // everything under the balance (UX24).
+    // everything under the balance.
     <div className="flex min-w-0 items-center gap-2">
       <div
         className={
@@ -120,7 +120,7 @@ export function HeroBalanceDisplay({
                 variant === "hero"
                 ? HERO_FIGURE_CLASS
                 : variant === "stat"
-                ? // Portfolio's balance under its greeting: one notch over the tab figures' 20px (C30).
+                ? // Portfolio's balance under its greeting: one notch over the tab figures' 20px.
                   cn(STAT_VALUE_CLASS, "text-[24px]")
                 : variant === "quiet"
                 ? "font-data text-[clamp(1.15rem,1.25vw,1.5rem)] font-normal tracking-[-0.02em]"
@@ -133,7 +133,7 @@ export function HeroBalanceDisplay({
           ) : hidden ? (
             "••••••••"
           ) : (
-            // S7-98: $100M in IDR ran over the chart beside it.
+            // $100M in IDR ran over the chart beside it.
             <FitFigure value={value} render={mutedCents ? withMutedCents : undefined} />
           )}
         </span>

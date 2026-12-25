@@ -56,7 +56,7 @@ import { useActionSubmit } from "@/app/components/action-page/use-action-submit"
 
 /**
  * What a deposit had earned when it was withdrawn, for the receipt: the review's live figure, frozen at `now`. No row
- * under a cent ("Earned $0.00", S7-46).
+ * under a cent ("Earned $0.00").
  */
 export function withdrawEarnedRows(metrics: ActionPreviewUi["metrics"], now = Date.now()) {
   const earnings = metrics.find((row) => row.id === "earnings")
@@ -121,7 +121,7 @@ export function LendActionPageClient({
   const { walletId } = useAvanaIdentity()
   useWarmActionWallet(!embedded)
   const session = useLendSessionContext()
-  // Preview (M34): a chain market nobody borrows from shows its preview Deposit APY; the session's own state stays real.
+  // Preview: a chain market nobody borrows from shows its preview Deposit APY; the session's own state stays real.
   const isSandbox = useIsSandbox()
   const priceFor = useCanonicalPriceFor()
   const depositItems = useMemo(
@@ -362,7 +362,7 @@ export function LendActionPageClient({
       kind === "deposit"
         ? getWalletBalanceForLendMarket(session.state, walletId, market)
         : (position?.currentSuppliedAmount ?? 0)
-    // The chain preview takes a second or two: the figures the page already knows stand until it lands (S7-10).
+    // The chain preview takes a second or two: the figures the page already knows stand until it lands.
     if (!isSandbox && isAddress(walletId) && session.positionsLoaded && parsed <= spendable) {
       const supplied = position?.currentSuppliedAmount ?? 0
       setPreviewResult((current) =>
@@ -525,7 +525,7 @@ export function LendActionPageClient({
 
       if (result.receipt.status !== "success") throw new Error(result.receipt.error ?? t("Transaction failed"))
       setSuccessUi({
-        // The Swap's one small receipt: the amount, its rate and the hash; no barcode or rows card (#34, #37).
+        // The Swap's one small receipt: the amount, its rate and the hash; no barcode or rows card.
         compactReceipt: true,
         receiptRows: lendReceiptRows(executionPreviewUi),
         ...mapBorrowSuccessToActionUi({

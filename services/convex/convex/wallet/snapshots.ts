@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // The signed-in wallet's Portfolio figures (`wallet.snapshots.record`): net value, supplied, borrowed, pledged, staked
-// and the lowest health factor as the app showed them, a point after every change and once an hour (#27: the 1D chart
+// and the lowest health factor as the app showed them, a point after every change and once an hour (the 1D chart
 // moves the same day). Points older than a week fold down to the day's last one. `list` feeds Portfolio 2's chart.
 // Only the wallet's own session writes or reads its rows.
 

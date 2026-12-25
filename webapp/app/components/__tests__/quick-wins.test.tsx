@@ -71,7 +71,7 @@ describe("labels", () => {
 
   it("calls Umbrella's total Net value", () => {
     const { container } = render(<UmbrellaHero />)
-    // The desktop row and a phone's large figure (C27) both carry the label.
+    // The desktop row and a phone's large figure both carry the label.
     expect(screen.getAllByText("Net value").length).toBeGreaterThan(0)
     expect(container.textContent).not.toMatch(/Total position value/)
   })

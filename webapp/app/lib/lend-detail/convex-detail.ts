@@ -83,7 +83,7 @@ function applyRiskParametersToAbout(
     about: {
       ...detail.about,
       governanceParameters: {
-        // A fixture Hub's reserve factor is the one its Deposit APY is priced with, as Key Statistics states it (B6).
+        // A fixture Hub's reserve factor is the one its Deposit APY is priced with, as Key Statistics states it.
         parameters: withFixtureReserveFactor(riskParameters.parameters, fixtureRates).map((parameter) => ({
           id: parameter.id,
           label: parameter.label,
@@ -96,7 +96,7 @@ function applyRiskParametersToAbout(
   }, fixtureRates)
 }
 
-/** A fixture Hub's Governance activity names the reserve factor its Deposit APY is priced with (B6). */
+/** A fixture Hub's Governance activity names the reserve factor its Deposit APY is priced with. */
 function withFixtureChangelog(
   detail: LendMarketDetail,
   fixtureRates: ReturnType<typeof lendFixtureRates>,

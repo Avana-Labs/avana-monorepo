@@ -40,7 +40,7 @@ import {
 
 const words = (value: string) => value.split(" ")
 
-// DS1: one type scale, from the Rewards page, for every page; and one table format.
+// One type scale, from the Rewards page, for every page; and one table format.
 describe("the app's type scale", () => {
   it("titles a page at Rewards' size: 22px, 24px from md, medium, in the foreground colour", () => {
     expect(PAGE_TITLE_CLASS).toBe(
@@ -48,10 +48,10 @@ describe("the app's type scale", () => {
     )
   })
 
-  // C22: 17px, 18px from md, normal weight, foreground: a notch over the 15/16px paragraphs.
+  // 17px, 18px from md, normal weight, foreground: a notch over the 15/16px paragraphs.
   it("titles a section at 17/18px regular, a notch over the body text (C22) over a 13px muted count, as Rewards' Getting Started", () => {
     expect(SECTION_TITLE_CLASS).toBe("text-[17px] font-normal text-foreground md:text-[18px]")
-    // UX22: the Portfolio rail's titles (Hot markets, Activity) read as For you does, no longer gray.
+    // The Portfolio rail's titles (Hot markets, Activity) read as For you does, no longer gray.
     expect(RAIL_TITLE_CLASS).toBe(SECTION_TITLE_CLASS)
     expect(words(SECTION_COUNT_CLASS)).toEqual(expect.arrayContaining(["mt-1", "text-[13px]", "text-muted-foreground"]))
   })

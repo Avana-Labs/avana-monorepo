@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 /**
- * S7-121: a history page that fails was asked again every 15 seconds for as long as the page stayed open, one red console
+ * A history page that fails was asked again every 15 seconds for as long as the page stayed open, one red console
  * line each time. It now waits longer after each failure, stops after four in a row, and asks nothing in a hidden tab.
  */
 const WALLET = "0x00000000000000000000000000000000000000a1"

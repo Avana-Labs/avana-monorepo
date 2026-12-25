@@ -316,7 +316,7 @@ describe("executeLoopReviewed with an NFT still in the wallet (B1q)", () => {
     call: { kind: "pledge" as const, positionKey: KEY, npm: NPM, tokenId: 42n, lpVault: VAULT, feeReserveId: 0n, fee: 0n, feeToken: USDC },
   }
 
-  // S7-54: never a wallet batch. The pledge is its own transaction, then the loop: no wallet warning.
+  // Never a wallet batch. The pledge is its own transaction, then the loop: no wallet warning.
   it("sends the pledge, then the loop, each as one plain transaction", async () => {
     const { d, sendTransaction } = deps()
     const base = d.chain(1)!

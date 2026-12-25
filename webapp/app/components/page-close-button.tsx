@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils"
 
 /**
  * Close at the right end of a full-page flow's top bar below lg (/swap, /actions/*, /ask): a plain × in a 40px hit
- * area, muted until hovered. It was a filled Avana-cyan circle that read as the page's main button (M7).
+ * area, muted until hovered. It was a filled Avana-cyan circle that read as the page's main button.
  * The -mr-2.5 pulls the box out by the icon's inset, so the × lines up with the page's gutter as the logo does on the
  * left.
  */

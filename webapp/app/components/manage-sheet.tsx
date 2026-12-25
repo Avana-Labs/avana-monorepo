@@ -12,7 +12,7 @@ const ROW_CLASS =
   "flex min-h-[52px] w-full items-center gap-3 rounded-radius-md px-3 text-left text-[15px] text-foreground transition-colors hover:bg-hover [&_svg]:size-5"
 
 /**
- * The phone bar's Manage sheet (C23): the page's other actions as rows, in the app's bottom sheet. A link row goes to
+ * The phone bar's Manage sheet: the page's other actions as rows, in the app's bottom sheet. A link row goes to
  * its action page; a button row closes the sheet and then opens what it opens on this page (the pool's Increase).
  */
 export function ManageSheet({

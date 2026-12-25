@@ -21,7 +21,7 @@ describe("Route content skeleton", () => {
     navigation.pathname = "/ask"
   })
 
-  // T1: only the detail pages have a route loading state, and only the Portfolio waits behind the
+  // Only the detail pages have a route loading state, and only the Portfolio waits behind the
   // onboarding gate. The list pages, home, Rewards, Ask and action pages draw their own page (or keep the one being
   // left) instead of a generic skeleton that looked like none of them.
   it.each(["/", "/earn", "/borrow", "/loop", "/rewards", "/swap", "/ask", "/actions/borrow", "/portfolios"])(

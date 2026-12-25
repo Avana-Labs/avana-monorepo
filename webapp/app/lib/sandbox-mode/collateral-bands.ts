@@ -109,13 +109,13 @@ export function sandboxPoolBandDocs(row: any, index: number): CollateralMarketDo
   const price = pairPrice(token0, token1)
   const range = SANDBOX_CUSTOM_RANGE[kind]
   const tvl = num(row.tvlUsd ?? row.suppliedUsd)
-  // A full-range venue (Uniswap v2, Aerodrome Basic) has no Custom range: its one band holds the whole pool (B17).
+  // A full-range venue (Uniswap v2, Aerodrome Basic) has no Custom range: its one band holds the whole pool.
   const fullRangeOnly = poolAboutKind(String(row.venueLabel ?? row.venue ?? "")) === "poolFullRange"
   // Full range holds 32–46% of the pool's pledged TVL; the Custom range holds the rest, as concentrated liquidity does.
   const fullShare = fullRangeOnly ? 1 : 0.32 + unit(slug, "full-share") * 0.14
   // Both bands carry the pool's own Max LTV and the engine's liquidation threshold (liquidation-threshold.ts), the
   // figures the Borrow action's health factor, Protocol Parameters and the list read: a band at Max LTV + 5 and a
-  // Custom range 3 points lower read 83% / 80% beside an action at 88% (R2#2, R5#9).
+  // Custom range 3 points lower read 83% / 80% beside an action at 88%.
   const ltvBps = Math.round(num(row.maxLtvPct) * 100)
   const ltBps = Math.round(liquidationThresholdPctFromMaxLtvPct(ltvBps / 100) * 100)
   const bonusBps =

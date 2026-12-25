@@ -1,7 +1,7 @@
 import { safeReadParsed, safeSetItem } from "@/app/lib/safe-local-storage"
 
 /**
- * What the chain last answered about a wallet, kept on this device (S7-07, S7-96): a return visit paints it at once and
+ * What the chain last answered about a wallet, kept on this device: a return visit paints it at once and
  * the chain's own answer replaces it. Only the reading wallet's figures, on its own device; nothing is sent anywhere.
  */
 

@@ -36,7 +36,7 @@ const pool = {
 }
 
 describe("DashboardBorrowTab live rows", () => {
-  it("p0-03 renders live collateral and debt rows in the default Borrow tab", () => {
+  it("renders live collateral and debt rows in the default Borrow tab", () => {
     render(
       <DashboardBorrowTab
         collateralPositions={[

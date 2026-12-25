@@ -12,7 +12,7 @@ import { DEFAULT_SELL_ASSET_ID, defaultSellAssetId } from "@/app/lib/swap-system
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
 import { preloadedComponent } from "@/app/components/preloaded-component"
 // Review, pending and receipt are imported, not loaded on demand: a late chunk blanked the card between steps and
-// swallowed the first click on Swap (S8, #5, #11).
+// swallowed the first click on Swap.
 import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
 import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
 import { ActionSuccessStage } from "@/app/components/action-page/action-success-stage"
@@ -331,14 +331,14 @@ export function SwapPageClient({
         const stated = swapNetworkCostLabel(quote, inputPriceUsd, exact)
         return stated === "—" && gasCostLabel ? gasCostLabel : stated
       })(),
-      // High impact: the amber button names it and Review keeps the "I understand" tick; no red box (reasons on the button, #12).
+      // High impact: the amber button names it and Review keeps the "I understand" tick; no red box (reasons on the button).
       risk: null,
       blockedReason: networkGuard.blockedReason,
       validationErrors: [],
       warnings: [],
       // Keep the surfaced steps terse and standard — the same short vocabulary the
       // other actions use — and drop the internal "refresh balances" step, which no
-      // other action exposes. (#39)
+      // other action exposes.
       executionSteps: [
         ...(approvalRequired ? [{ id: "approve", label: `Approve ${inputAsset.symbol}` }] : []),
         { id: "sign", label: t("Confirm in wallet") },
@@ -363,7 +363,7 @@ export function SwapPageClient({
     walletBalanceAmount,
   ])
 
-  // The review's Buy side (C14): what the quote gives, under what it sells, as Uniswap's "You're swapping".
+  // The review's Buy side: what the quote gives, under what it sells, as Uniswap's "You're swapping".
   const reviewBuy =
     quote && outputAsset
       ? {
@@ -438,9 +438,9 @@ export function SwapPageClient({
         receiptHash: result.receipt.hash,
         receiptChainId: SWAP_CHAIN_ID,
         metrics: swapSuccessMetrics(previewUi.metrics, result.transaction, t),
-        // One small swap receipt: Sold, Received and the hash; no second rows card or barcode (S7, S46).
+        // One small swap receipt: Sold, Received and the hash; no second rows card or barcode.
         compactReceipt: true,
-        // A swap a Loop sent the user to ("Swap for AAVE") goes back to that loop (#73).
+        // A swap a Loop sent the user to ("Swap for AAVE") goes back to that loop.
         ...(actionOfHref(returnHref)?.product === "loop"
           ? { primaryCtaLabel: t("Back to loop"), primaryCtaHref: returnHref }
           : { primaryCtaLabel: t("View wallet"), primaryCtaHref: "/portfolio?tab=wallet" }),
@@ -523,7 +523,7 @@ export function SwapPageClient({
     inputAsset && outputAsset && quoteAmount !== null && quoteAmount > 0 && steadyOutput !== null && steadyOutput > 0
       ? `1 ${inputAsset.symbol} = ${formatQuoteAmount(steadyOutput / quoteAmount)} ${outputAsset.symbol}`
       : null
-  // Never "Insufficient WBTC" while the balance is still being read (#47): the button waits for it.
+  // Never "Insufficient WBTC" while the balance is still being read: the button waits for it.
   // A guest has no balance to fall short of: the line states the fee of the amount typed, as the wallet's would.
   const restriction =
     !guest &&
@@ -595,7 +595,7 @@ export function SwapPageClient({
       {stage === "review" && previewUi ? (
         <ActionReviewStage
           title={t("Review swap")}
-          // A detail page's Swap tab sits under the page's own title: no second heading inside its panel (C14).
+          // A detail page's Swap tab sits under the page's own title: no second heading inside its panel.
           hideHeader
           preview={previewUi}
           buy={reviewBuy}

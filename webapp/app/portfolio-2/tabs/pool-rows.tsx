@@ -116,7 +116,7 @@ const PoolRow = memo(function PoolRow({
   const visuals = lpPairVisuals({ ...row, name })
   const icon = visuals ? showBorrow ? <PairIcon visuals={visuals} /> : <StackedPairIcon visuals={visuals} /> : <TokenIcon symbol={row.symbol} size="md" />
   const venue = facts.venue ?? ""
-  // The range in plain words (#40): two "USDC / USDT" rows read apart by it. The Borrow tab's rows name it alike.
+  // The range in plain words: two "USDC / USDT" rows read apart by it. The Borrow tab's rows name it alike.
   const label = lpPoolLabel({ name: facts.marketName ?? name, venue, feeTier: facts.feeTier, range: lpRangeKey(facts.range) })
   // The pair alone; screen readers still hear "LP" in the row's link.
   const linkName = `${label.pair} LP`

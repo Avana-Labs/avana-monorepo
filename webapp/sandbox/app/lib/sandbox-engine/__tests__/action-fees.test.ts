@@ -6,7 +6,7 @@ import { MemoryDatabase, type IndexMap } from "../runtime/db"
 import { SandboxEngine } from "../runtime/engine"
 
 /**
- * F2: the Sandbox ledger takes the Avana fee each review shows. Before, an Earn deposit of 1,000 USDC (review: "You
+ * The Sandbox ledger takes the Avana fee each review shows. Before, an Earn deposit of 1,000 USDC (review: "You
  * send 1,001 USDC") moved the wallet −1,000.00, a withdrawal of 400 ("You receive 399.6") +400.00, an Umbrella stake
  * and a Loop open took no fee at all.
  */
@@ -41,7 +41,7 @@ const held = async (engine: SandboxEngine, assetId: string) => {
   return balances.liquid.filter((row) => row.assetId === assetId).reduce((sum, row) => sum + row.amount, 0)
 }
 
-describe("F2: Earn deposit and withdraw pay the fee the review shows", () => {
+describe("Earn deposit and withdraw pay the fee the review shows", () => {
   afterEach(() => vi.restoreAllMocks())
 
   const lendArgs = (intentId: string, kind: "deposit" | "withdraw", amount: number, suppliedAfter: number) => ({
@@ -93,7 +93,7 @@ describe("F2: Earn deposit and withdraw pay the fee the review shows", () => {
   })
 })
 
-describe("F2, F4, F14: a Loop open takes the collateral sent and its fee, once", () => {
+describe("a Loop open takes the collateral sent and its fee, once", () => {
   afterEach(() => vi.restoreAllMocks())
 
   const ETH = 2_000
@@ -166,7 +166,7 @@ describe("F2, F4, F14: a Loop open takes the collateral sent and its fee, once",
   })
 })
 
-describe("F2: an Umbrella stake pays its fee on top, an unstake out of what it returns", () => {
+describe("an Umbrella stake pays its fee on top, an unstake out of what it returns", () => {
   afterEach(() => vi.restoreAllMocks())
 
   it("staking 1,000 USDC at 10 bps takes 1,001 USDC", async () => {
@@ -201,7 +201,7 @@ describe("F2: an Umbrella stake pays its fee on top, an unstake out of what it r
 
 // "fee in the pool's token". A WETH / USDT pledge read "Avana fee 6.34 USDC" and the ledger took
 // USDC, a token the pool does not hold.
-describe("F3: a pledge's and a Remove's fee leave the wallet in the pool's own token", () => {
+describe("a pledge's and a Remove's fee leave the wallet in the pool's own token", () => {
   afterEach(() => vi.restoreAllMocks())
 
   const visual = (symbol: string) => ({ symbol, shortLabel: symbol[0], bgClassName: "", textClassName: "" })

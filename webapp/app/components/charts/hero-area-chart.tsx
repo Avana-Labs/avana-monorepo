@@ -118,7 +118,7 @@ export function buildHeroAreaGeometry(
   // Without the axes, the line keeps only room for its end dot at the bottom and runs to the right edge.
   const bottom = axes ? 34 : 8
   const left = 0
-  // C35: the gutter holds the value labels ("$118.0M" is about 49px at 12px) plus the end dot's
+  // The gutter holds the value labels ("$118.0M" is about 49px at 12px) plus the end dot's
   // pulse (18px radius), so the line and its live dot stop short of the numbers instead of running into them.
   const right = axes ? (width < 640 ? 68 : 78) : 0
   const values = data.map((point) => point.value)
@@ -133,7 +133,7 @@ export function buildHeroAreaGeometry(
   let min = domainMin ?? (rawMin >= 0 ? Math.max(0, auto) : auto)
   // The 28% headroom is room for that balance too; without the axes the line rises to the top, as it sits on the floor.
   let max = domainMax ?? rawMax + Math.max(4, valueSpan * (axes ? 0.28 : 0.08))
-  // A utilization axis stops at 100%: the headroom over a 95% line read "110%" (R1#18).
+  // A utilization axis stops at 100%: the headroom over a 95% line read "110%".
   const capped = domainMax === undefined && valueCeiling !== undefined && rawMax <= valueCeiling && max > valueCeiling
   if (capped) max = valueCeiling
   const maxFixed = domainMax !== undefined || capped

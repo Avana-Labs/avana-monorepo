@@ -42,12 +42,12 @@ describe("ActionProcessingStage", () => {
     // animation above already conveys the per-verb steps (was duplicated on every action).
     expect(screen.queryByRole("list", { name: "Execution steps" })).not.toBeInTheDocument()
     expect(screen.queryByText("Loop 1: Borrow")).not.toBeInTheDocument()
-    // One pending screen everywhere (#14): no "Wallet steps" list and no "Keep running" button.
+    // One pending screen everywhere: no "Wallet steps" list and no "Keep running" button.
     expect(screen.queryByText("Wallet steps")).toBeNull()
     expect(screen.queryByText("Keep running")).toBeNull()
   })
 
-  // M19: a Loop's amount is in dollars, and the icon circle drew "$1," from "$1,000.00". An LP pair's
+  // A Loop's amount is in dollars, and the icon circle drew "$1," from "$1,000.00". An LP pair's
   // action shows the pair's two icons, as its receipt does.
   it("shows an LP pair's two icons, not a placeholder cut from its dollar amount", () => {
     const { container } = render(

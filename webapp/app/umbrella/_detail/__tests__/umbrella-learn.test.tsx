@@ -24,7 +24,7 @@ describe("UmbrellaLearn", () => {
     expect(section).not.toHaveTextContent(/first-loss/i)
   })
 
-  // M3: on phones the cards are one swipe row of compact cards reaching the screen edges; from sm the grid, which stays
+  // On phones the cards are one swipe row of compact cards reaching the screen edges; from sm the grid, which stays
   // two columns at lg so the four cards make two full rows.
   it("is one edge-to-edge swipe row of 260px cards below sm, and a two-column grid from sm", () => {
     render(<UmbrellaLearn />)

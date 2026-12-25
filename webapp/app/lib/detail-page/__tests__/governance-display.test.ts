@@ -33,7 +33,7 @@ describe("governance display", () => {
   })
 })
 
-// D7: Governance Activity's dates, short and on one line, in the page's language.
+// Governance Activity's dates, short and on one line, in the page's language.
 describe("formatChangelogDate", () => {
   const now = Date.parse("2026-12-03T12:00:00Z")
   it("drops the year in the current year and keeps it otherwise", () => {

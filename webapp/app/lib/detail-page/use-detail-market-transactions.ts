@@ -74,7 +74,7 @@ export function useDetailMarketTransactions({
 }): DetailMarketTransactions {
   // Everyone's activity on the market, the same for every visitor: from the CDN, a minute a copy (edge-queries.ts).
   const convexRows = useFastQuery(api.markets.getRecentTransactions, slug ? { scope, slug, limit } : "skip")
-  // Older rows, read on demand a page at a time (B7: the page stopped at its newest 25 rows).
+  // Older rows, read on demand a page at a time (the page stopped at its newest 25 rows).
   const convex = useConvex() as ConvexReactClient | undefined
   const pageKey = `${scope}:${slug ?? ""}`
   const [older, setOlder] = React.useState<OlderRows | null>(null)

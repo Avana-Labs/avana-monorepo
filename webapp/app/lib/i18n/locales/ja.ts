@@ -2719,7 +2719,7 @@ const dict: TranslationDictionary = {
   "Amount too small": "金額が少なすぎます",
   "New chat": "新しいチャット",
   "Recents": "最近",
-  // Ask AI projects (F25): named groups of chats in the sidebar.
+  // Ask AI projects: named groups of chats in the sidebar.
   "Projects": "プロジェクト",
   "New project": "新しいプロジェクト",
   "Project options": "プロジェクトのオプション",

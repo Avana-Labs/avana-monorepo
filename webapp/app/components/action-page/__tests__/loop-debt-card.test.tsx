@@ -82,7 +82,7 @@ describe("LoopDebtCard", () => {
     expect(within(card).getByRole("button", { name: /Current debt: 570\.67/ })).toBeInTheDocument()
   })
 
-  // M17: the field read "99.989495 USDT". It takes the amount fields' precision: two decimals for a
+  // The field read "99.989495 USDT". It takes the amount fields' precision: two decimals for a
   // stablecoin, off its peg too, and about a cent's worth for any other token (six for ETH at $2,000).
   it("shows the debt at the amount fields' precision", () => {
     const shown = (debtSymbol: string, tokens: number, priceUsd: number) => {

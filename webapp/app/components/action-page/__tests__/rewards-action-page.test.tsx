@@ -66,7 +66,7 @@ const primary = () => screen.getByTestId("action-footer-primary") as HTMLButtonE
 const type = (value: string) => fireEvent.change(amount(), { target: { value } })
 
 describe("the redeem page", () => {
-  // S7-103: the page drew a loading card, then a filled form 50 px lower. It is one form from the first paint.
+  // The page drew a loading card, then a filled form 50 px lower. It is one form from the first paint.
   it("opens at 0 with its own form before the rewards are known, and stays empty when they arrive", () => {
     state.rewards = undefined
     const view = render(<RewardsActionPageClient />)

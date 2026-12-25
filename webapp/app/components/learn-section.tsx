@@ -19,7 +19,7 @@ export type LearnCard = {
  * two columns, from lg three when the cards fill whole rows of three (Portfolio's six) and two otherwise (Umbrella's
  * four), so no card sits alone on a row. Below sm one swipe row of compact 260px cards with a one-line body and Show
  * more, running to the screen's edges with the page's 12px gutter as its padding, so the cards take one row instead of a
- * long scroll (M3). The P28 sizes hold at every width.
+ * long scroll. The P28 sizes hold at every width.
  */
 export function LearnSection({ title, cards }: { title: string; cards: readonly LearnCard[] }) {
   return (

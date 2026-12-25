@@ -10,7 +10,7 @@ const TREND_HEIGHT = 28
 
 /**
  * The row's APY trend: the detail pages' chart in small (its line, in the trend's tone, over the soft fill fading
- * downward), with no axes and nothing to point at. The account panel's wallet card draws its net value with it (UX30),
+ * downward), with no axes and nothing to point at. The account panel's wallet card draws its net value with it,
  * at its own size, and the token pickers a token's day of prices.
  */
 export function HotMarketTrend({

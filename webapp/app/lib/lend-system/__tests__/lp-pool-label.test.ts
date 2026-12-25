@@ -50,7 +50,7 @@ describe("lpPoolLabel", () => {
     expect(text(input)).toEqual(["WETH / USDC", "v3 · 0.30%"])
   })
 
-  // R2#18: a Portfolio row or picker names the pool as the Borrow list, its page and search do.
+  // A Portfolio row or picker names the pool as the Borrow list, its page and search do.
   it("names native ETH as WETH, as the Borrow list does", () => {
     expect(lpPoolLabel({ name: "weETH/ETH LP", venue: "Uniswap v3" }).pair).toBe("weETH / WETH")
   })

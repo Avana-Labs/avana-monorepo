@@ -19,15 +19,6 @@ export function canRunTaskAction(progress: UserRewardProgress, actionKind: Rewar
   return progress.status === "available" || progress.status === "in_progress" || progress.status === "claimable"
 }
 
-export function isReferralTaskAction(actionKind: RewardTaskActionKind) {
-  return (
-    actionKind === "copy_referral" ||
-    actionKind === "sandbox_referral_invite" ||
-    actionKind === "sandbox_referral_activate" ||
-    actionKind === "sandbox_referral_fund"
-  )
-}
-
 export function findTaskById(taskId: string, now = Date.now()) {
   return buildDefaultRewardsCatalog(now).find((task) => task.id === taskId)
 }

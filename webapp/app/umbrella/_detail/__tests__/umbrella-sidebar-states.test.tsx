@@ -98,7 +98,7 @@ const mainButton = () => screen.getByTestId("action-footer-primary")
 describe("Umbrella action card states", () => {
   it("Stake with no GHO in the wallet buys GHO on /swap, with no line over the button and at most the details line under it", () => {
     renderSidebar(session([entry({ position: position({ balance: 0n }) })]))
-    // C29: "Swap for GHO" says it; no "No GHO yet" line repeats it.
+    // "Swap for GHO" says it; no "No GHO yet" line repeats it.
     expect(screen.queryByTestId("action-status-line")).not.toBeInTheDocument()
     expect(mainButton()).toHaveTextContent("Swap for GHO")
     expect(mainButton()).toHaveAttribute("href", umbrellaSwapHref("GHO"))
@@ -147,7 +147,7 @@ describe("Umbrella action card states", () => {
     expect(mainButton()).toHaveTextContent("Wait for cooldown")
   })
 
-  // #22: the stake token's rule, in the Sandbox too: a cooldown covers the whole stake and restarts the timer. While one
+  // The stake token's rule, in the Sandbox too: a cooldown covers the whole stake and restarts the timer. While one
   // runs, the card shows the stake it covers and its timer; stake added since is not covered until a new cooldown.
   it("restarts a running cooldown over the whole stake, showing what the new one covers", () => {
     const value = session([
@@ -164,7 +164,7 @@ describe("Umbrella action card states", () => {
     fireEvent.click(screen.getByTestId("action-details-toggle"))
     expect(screen.getByTestId("action-details-line")).toHaveTextContent("6,000.00 GHO")
     fireEvent.click(mainButton())
-    // SM-9: the review says the running cooldown starts again, for the whole stake.
+    // The review says the running cooldown starts again, for the whole stake.
     expect(screen.getByText("Your cooldown starts over")).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "Restart cooldown" }))
     expect(value.act).toHaveBeenCalledWith(expect.objectContaining({ id: "umbrella-gho" }), "cooldown", units(6_000))
@@ -248,7 +248,7 @@ describe("Umbrella action card states", () => {
     expect(value.refresh).toHaveBeenCalledTimes(1)
   })
 
-  // A13: the waiting form is the form, its button disabled under its own label, never "Loading…".
+  // The waiting form is the form, its button disabled under its own label, never "Loading…".
   it("draws the form with its button disabled until the reserve and the wallet's position are read", () => {
     const { rerender } = renderSidebar(session([entry({ market: undefined, position: undefined })], { loaded: false }))
     expect(mainButton()).toBeDisabled()

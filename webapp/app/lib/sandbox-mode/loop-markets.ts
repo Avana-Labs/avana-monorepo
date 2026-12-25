@@ -97,7 +97,7 @@ export function sandboxLoopMarket(record: MultiplyMarketRecord, row?: SandboxMul
   const available = finite(row?.availableUsd, record.economics.availableLiquidityUsd)
   const category = sandboxLoopCategory(collateral, debtSymbol)
   // The Avana band's fee APR: the Sandbox records the pool's average (`LOOP_BAND_FEE_MULTIPLIER`).
-  // N2: the headline is the chain markets' own (`loopHeadline`): the Net APY at the leverage of the category's target
+  // The headline is the chain markets' own (`loopHeadline`): the Net APY at the leverage of the category's target
   // health factor, and every surface states that leverage beside it. No display cap: a capped figure read below what
   // a position at that leverage earns (ETH / GHO 31.20% listed, 44.79% earned at 1.5x).
   const supplyApy = sandboxLoopBandFeeApr(record, row)

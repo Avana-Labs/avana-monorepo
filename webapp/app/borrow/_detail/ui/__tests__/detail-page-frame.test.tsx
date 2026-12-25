@@ -25,7 +25,7 @@ import { DETAIL_MOBILE_BARS, DetailMobileActions, DetailPageFrame, type DetailPr
 
 afterEach(cleanup)
 
-// T1: a detail page's loading shell is a pixel copy of the page, with nothing moving when the page
+// A detail page's loading shell is a pixel copy of the page, with nothing moving when the page
 // replaces it. The pages and the shell draw one frame (DetailPageFrame) and one phone action bar (DetailMobileActions);
 // these tests pin that both use them the same way.
 
@@ -77,7 +77,7 @@ function frameBoxes(root: Element) {
     crumb: [nav.children[0]!.className, nav.children[0]!.textContent],
     separator: nav.children[1]!.className,
     name: nav.children[2]!.className,
-    // C40: below lg the round links end the back row; the shell's slot is the page's.
+    // Below lg the round links end the back row; the shell's slot is the page's.
     crumbLinks: crumbLinks?.className ?? null,
     grid: grid!.className,
     identity: identity!.className,
@@ -100,7 +100,7 @@ function pageFrameFromSource(product: DetailProduct, source: string) {
   const rootClassName = /rootClassName="([^"]+)"/.exec(frame)?.[1]
   const crumbLabel = /crumbLabel=\{t\("([^"]+)"\)\}/.exec(frame)?.[1]
   const crumbHref = /crumbHref="([^"]+)"/.exec(frame)?.[1]
-  // C40: every page puts its round links on the back row below lg.
+  // Every page puts its round links on the back row below lg.
   expect(frame).toMatch(/crumbLinks=\{<\w+HeroLinks detail=\{detail\} \/>\}/)
   expect(crumbLabel, `${source}: crumb label`).toBeTruthy()
   expect(crumbHref, `${source}: crumb link`).toBeTruthy()
@@ -162,7 +162,7 @@ describe("detail page frame", () => {
       crumbRow: "mb-4 flex items-center justify-between gap-3",
       nav: "flex min-w-0 items-center gap-1.5 text-[15px] text-muted-foreground md:text-[16px]",
       crumb: ["tap-area-y relative inline-flex items-center transition-colors [--tap-min:32px] hover:text-foreground", "Earn"],
-      // C25: a phone's breadcrumb is only the back link ("‹ Earn"); the separator and the name are from sm up.
+      // A phone's breadcrumb is only the back link ("‹ Earn"); the separator and the name are from sm up.
       separator: "font-normal text-muted-foreground max-sm:hidden",
       // A long name truncates.
       name: "min-w-0 truncate font-normal text-foreground max-sm:hidden",
@@ -240,7 +240,7 @@ describe("detail round links on phones", () => {
   }
   const classes = (element: Element | null) => element?.className.split(" ") ?? []
 
-  // C20: website, X and share are a desktop thing; phones and tablets show none, on any detail page.
+  // Website, X and share are a desktop thing; phones and tablets show none, on any detail page.
   it.each([
     ["/borrow/collateral/weth-usdt", "borrow-pool-detail-skeleton"],
     ["/earn/assets/gho", "lend-market-detail-skeleton"],
@@ -269,7 +269,7 @@ describe("detail phone action bar", () => {
     expect(shell.className).toBe(page.className)
     const pageButtons = Array.from(page.children)
     const shellButtons = Array.from(shell.children)
-    // C23: two buttons, the main action a link and the other a link too, or Manage (a button opening its sheet).
+    // Two buttons, the main action a link and the other a link too, or Manage (a button opening its sheet).
     const manage = DETAIL_MOBILE_BARS[product].more.length > 1
     expect(pageButtons.map((button) => button.tagName)).toEqual(["A", manage ? "BUTTON" : "A"])
     expect(shellButtons.map((button) => button.tagName)).toEqual(["SPAN", "SPAN"])
@@ -302,7 +302,7 @@ describe("detail phone action bar", () => {
     expect(shell.innerHTML).toBe(page.innerHTML)
   })
 
-  // C23: never three or four buttons on a phone. The main action stays in brand on the left; two or
+  // Never three or four buttons on a phone. The main action stays in brand on the left; two or
   // more other actions (Loop's Deleverage and Close, the pool's Remove, Collect and Increase) go behind Manage.
   it("keeps two buttons, the rest in the Manage sheet, the pool's Increase among them", async () => {
     const onIncrease = vi.fn()

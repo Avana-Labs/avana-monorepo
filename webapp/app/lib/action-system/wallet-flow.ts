@@ -12,7 +12,7 @@ export type WalletFlow = {
   /** The LP NFT that leaves or comes back, by its pair ("USDC / USDT"). */
   lpSent?: string | null
   lpReceived?: string | null
-  /** What that LP is worth (USD), stated beside its pair: "USDC / USDT LP ($4,000.00)" (F3). */
+  /** What that LP is worth (USD), stated beside its pair: "USDC / USDT LP ($4,000.00)". */
   lpSentUsd?: number | null
   lpReceivedUsd?: number | null
   /** Every fee the batch pays: a borrow that pledges first pays two. */

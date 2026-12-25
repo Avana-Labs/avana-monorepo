@@ -75,7 +75,7 @@ function loadSentry(): Promise<SentryModule> {
       // of KB). Error + performance reporting is unaffected. If replay is ever needed again,
       // load it as a separate bundle (with a CSP script-src allowance).
       // BrowserSession is dropped: it posts a "session" to /monitoring on every page and every
-      // navigation, errors or not, and nothing reads release health in Better Stack (S7-109).
+      // navigation, errors or not, and nothing reads release health in Better Stack.
       integrations: (defaults) => defaults.filter((integration) => integration.name !== "BrowserSession"),
 
       // The visits are sampled before the SDK loads (TRACED_VISITS): those are traced whole, the others not at all.

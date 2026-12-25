@@ -10,7 +10,7 @@ import {
 import { canonicalTokenSymbol } from "@sandbox/app/lib/tokens/canonical-symbol"
 
 /**
- * The Avana front-end fee (Q-409): 10 bps by default of every value-moving action the app builds (the
+ * The Avana front-end fee: 10 bps by default of every value-moving action the app builds (the
  * list is `FEE_ACTIONS`: lending, borrowing, swaps, Loop's loop, reduce leverage and close, Umbrella's
  * stake, unstake and reward claims, LP fee claims), from the rules in Convex `frontendFee.getConfig`.
  * The amount always comes from `quoteFee` in services/convex/convex/lib/fees.ts, the one function
@@ -49,7 +49,7 @@ export function setFrontendFeeRules(rules: FeeRules) {
 
 /**
  * The bps off every rate for the wallet's membership, computed by Convex; 0 for a guest or a wallet with no membership.
- * A discount counts in tenths of a bps: 100 AVA take 0.2 bps off (S7-73).
+ * A discount counts in tenths of a bps: 100 AVA take 0.2 bps off.
  */
 export function setFrontendMemberDiscount(bps: number) {
   const next = Number.isFinite(bps) && bps > 0 ? roundBps(bps) : 0

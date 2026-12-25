@@ -71,7 +71,7 @@ afterEach(() => {
 
 describe("Portfolio 2 hero", () => {
   // P18: the detail pages' hero chart (hover readout, axis labels, range pills), fed with the portfolio's lines.
-  // UX26: no Net APY tag beside the change.
+  // No Net APY tag beside the change.
   it("feeds the detail pages' chart the net value, ending on today's figure, with no Net APY beside its change", () => {
     const now = Date.now()
     renderHero({ ...EMPTY, netValue: [{ time: now - 2 * DAY, value: 1_000, label: "" }] })
@@ -138,7 +138,7 @@ describe("Portfolio 2 hero", () => {
   })
 
   // The greeting heads the page on its own line, over the named net value. The balance under it is the stat figure, one notch over
-  // the tab figures' 20px (24px, C30).
+  // the tab figures' 20px (24px).
   it("heads the page with the greeting, over the named balance at a stat figure's size", () => {
     renderHero(EMPTY)
     const greeting = screen.getByRole("heading", { level: 1 })
@@ -148,7 +148,7 @@ describe("Portfolio 2 hero", () => {
   })
 
   // P31: the detail heroes' chart, read from the Borrow pool hero. With no axis it stays shorter than their 310px.
-  // UX13: a little taller than V33's 160px, now that it has the right of the column to itself.
+  // A little taller than V33's 160px, now that it has the right of the column to itself.
   it("draws a chart shorter than the detail heroes', a little taller than V33's", () => {
     const poolHero = readFileSync(resolve(__dirname, "../../borrow/_detail/pool-sections/PoolHero.tsx"), "utf8")
     expect(poolHero).toContain(`height={${DETAIL_HERO_CHART_HEIGHT}}`)
@@ -160,7 +160,7 @@ describe("Portfolio 2 hero", () => {
     expect(chart.props?.showAxes).toBe(false)
   })
 
-  // UX13: as Aave Pro's home, the balance and the position on the left and the chart across the rest of the column.
+  // As Aave Pro's home, the balance and the position on the left and the chart across the rest of the column.
   it("puts the balance and the position summary in a column on the chart's left, the chart uncapped", () => {
     renderHero(EMPTY)
     expect(chart.props?.balanceClassName).toBeUndefined()

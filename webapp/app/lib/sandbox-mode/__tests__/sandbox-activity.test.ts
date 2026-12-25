@@ -16,7 +16,7 @@ const item = (overrides: Partial<SandboxActivityItem>): SandboxActivityItem => (
   ...overrides,
 })
 
-// V32: Portfolio's Activity listed only the seeded supplies; the visitor's own Sandbox actions never showed.
+// Portfolio's Activity listed only the seeded supplies; the visitor's own Sandbox actions never showed.
 describe("the Sandbox engine's activity as feed rows", () => {
   it("names each action as the indexed feed does, with its pair or token and its receipt hash", () => {
     const rows = mapSandboxActivityRows([
@@ -87,7 +87,7 @@ describe("the Sandbox engine's activity feed", () => {
     at: AT + minutes * 60_000,
   })
 
-  // SW3: the starter history (the onboarding supplies and the notifications' starter swap) is listed too, and a
+  // The starter history (the onboarding supplies and the notifications' starter swap) is listed too, and a
   // cooldown is read from its tranche, so the seeded cooldowns show and a visitor's shows once.
   it("lists Loop, Stake, Cooldown, Claim, Redeem and Swap, and the starter history", async () => {
     const cooldown = tx("umbrella", "startCooldown", 3, "gho")

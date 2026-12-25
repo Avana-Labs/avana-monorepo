@@ -145,7 +145,7 @@ export function selectPortfolioDebtRows(state: BorrowSystemState, walletId: stri
     const borrowedUsd = fixedToNumber(currentDebtValueUsd6(position), 6)
     // Single-source the borrow APR to the current market rate (base × (1 + the market's premium)) via the
     // shared debtBorrowAprPct helper — the SAME source the borrow list and action page use —
-    // instead of the stored position rate, so the three surfaces can never disagree (C2).
+    // instead of the stored position rate, so the three surfaces can never disagree.
     const asset = state.assets[position.assetId]
     const borrowApr =
       asset != null

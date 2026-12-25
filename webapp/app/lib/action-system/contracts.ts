@@ -121,12 +121,12 @@ export type ActionPreviewUi = {
 export type ActionSuccessUi = {
   quoteId?: string
   title: string
-  /** Only what the receipt's rows do not say; none for an action that went through (S7-50). */
+  /** Only what the receipt's rows do not say; none for an action that went through. */
   description?: string
   receiptHash: string | null
   receiptChainId?: number
   metrics: ActionMetricRow[]
-  /** A swap's receipt: the amount and what it received only, no extra rows, barcode or second card (S7, S46). */
+  /** A swap's receipt: the amount and what it received only, no extra rows, barcode or second card. */
   compactReceipt?: boolean
   /** Result rows the small receipt keeps, after the amount (Withdraw's Deposited, Market and interest earned). */
   receiptRows?: Array<{ id: string; label: string; value: string }>

@@ -129,7 +129,7 @@ export function AboutNewsSection({
     rescaleCollateralRiskChanges(uniqueChanges(assetPage ? ownChanges(governanceParameters?.changelog ?? []) : (governanceParameters?.changelog ?? [])), sandbox ? collateralRiskPct : null),
     5,
   )
-  // C49: a phone shows #, the parameter and one figure its header's menu picks (the list tables' phone look).
+  // A phone shows #, the parameter and one figure its header's menu picks (the list tables' phone look).
   const [phoneFigure, setPhoneFigure] = useState<"current" | "previous" | "date">("current")
   const phoneFigures = [
     { id: "current" as const, label: t("Current") },

@@ -3,7 +3,7 @@ import type { ChartFeed, ChartPoint } from "@/app/components/charts/types"
 import { poolPairKey } from "@sandbox/app/lib/sandbox-data/pool-fee-aprs"
 import { categorizeMarket } from "@/app/lib/markets/category"
 import { sandboxFeaturedReferenceSeries } from "@/app/lib/sandbox-mode/featured-reference-paths"
-import { aaveCurveOf, aprToApyPct, curveBorrowAprPct, curveSupplyApyPct, type AaveCurve } from "@/app/lib/rates/aave-reference"
+import { aaveCurveOf, curveBorrowAprPct, curveSupplyApyPct, type AaveCurve } from "@/app/lib/rates/aave-reference"
 
 /**
  * Every invented market figure the web app shows on a test network, in one place.
@@ -192,11 +192,6 @@ export function fixtureMarketBorrowAprPct(
   return rates.borrowAprPct * (1 + risk)
 }
 
-/** As `fixtureMarketBorrowAprPct`, as an APY (percent), the unit a Loop quotes its borrow cost in. */
-export function fixtureMarketBorrowApyPct(...args: Parameters<typeof fixtureMarketBorrowAprPct>): number {
-  return aprToApyPct(fixtureMarketBorrowAprPct(...args))
-}
-
 /** The rate card of a fixture Hub asset: Aave's curve, its current point at the shown usage and rate. */
 export function fixtureInterestRateModel(rates: FixtureHubRates) {
   return {
@@ -272,7 +267,7 @@ export function fixturePremiumShare(symbol: string | undefined): number {
 }
 
 /**
- * A fixture Hub's deposit rate with its borrowers' risk premiums (B5: 14 of Sepolia's 16 Earn rows had no green
+ * A fixture Hub's deposit rate with its borrowers' risk premiums (14 of Sepolia's 16 Earn rows had no green
  * "+X%"): the drawn rate × (1 + the premium share) earned at the Hub's usage less its fee, as the Sandbox ledger prices
  * a Hub (`hubFigures`). `supplyApyPct` is what a deposit earns, premium included; `riskPremiumApyPct` the premium's part.
  */
@@ -309,7 +304,7 @@ export function withLendFixture<Row extends ReserveRow>(row: Row): Row & { fixtu
 }
 
 /**
- * A fixture Earn page's Governance parameters with the reserve factor its APY is priced with (B6: WETH read
+ * A fixture Earn page's Governance parameters with the reserve factor its APY is priced with (WETH read
  * "Reserve factor 0%", the chain's, beside a Deposit APY that takes Aave's 15%). Other rows stay the chain's.
  */
 export function withFixtureReserveFactor<P extends { id: string; value: string }>(
@@ -323,7 +318,7 @@ export function withFixtureReserveFactor<P extends { id: string; value: string }
 }
 
 /**
- * A fixture Earn page's Governance activity with the reserve factor its APY is priced with (B6): the chain's "Reserve
+ * A fixture Earn page's Governance activity with the reserve factor its APY is priced with: the chain's "Reserve
  * factor — 0%" row read beside a Deposit APY that takes Aave's 15%. The row keeps its date and transaction; its
  * Current is the factor used. Other rows stay the chain's.
  */
@@ -384,7 +379,7 @@ const lastOf = <T,>(items: readonly T[]): T | undefined => items[items.length - 
 type HistorySeries = { points: { t: string; v: number }[]; aggregate?: number }
 
 /**
- * An Earn market's borrowed and utilization charts at the utilization its page shows (S7-101: they read $0 and 0%
+ * An Earn market's borrowed and utilization charts at the utilization its page shows (they read $0 and 0%
  * beside "61.80%"): drawn over its real deposits, day by day, ending at the page's own figures.
  */
 export function withLendHistoryFixture<S extends HistorySeries, H extends { supplied: S; borrowed: S; utilization: S }>(

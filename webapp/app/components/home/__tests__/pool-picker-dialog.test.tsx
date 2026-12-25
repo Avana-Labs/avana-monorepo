@@ -33,7 +33,7 @@ describe("PoolPickerDialog", () => {
   it.each([
     ["remove", "Select pool"],
     ["repay", "Select pool"],
-  ] as const)("P1-29 closes the %s picker overlay after selection", (mode, title) => {
+  ] as const)("closes the %s picker overlay after selection", (mode, title) => {
     const onOpenChange = vi.fn()
     const onSelect = vi.fn()
     render(
@@ -46,7 +46,7 @@ describe("PoolPickerDialog", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
-  it("C15 lists the wallet's accounts as given, each with its value and health factor", () => {
+  it("lists the wallet's accounts as given, each with its value and health factor", () => {
     render(
       <PoolPickerDialog
         open
@@ -74,7 +74,7 @@ describe("PoolPickerDialog", () => {
     expect(screen.queryByText("Pledged positions")).toBeNull()
   })
 
-  it("C15 groups the LP in the wallet under its own header, and choosing it leads to Pledge", () => {
+  it("groups the LP in the wallet under its own header, and choosing it leads to Pledge", () => {
     const onSelect = vi.fn()
     const onPledge = vi.fn()
     const onOpenChange = vi.fn()
@@ -97,7 +97,7 @@ describe("PoolPickerDialog", () => {
     expect(text.indexOf("In your wallet")).toBeLessThan(text.indexOf("LINK / WETH"))
 
     const walletRow = within(dialog).getByRole("button", { name: /LINK \/ WETH/ })
-    // Its group's title says where it is: no action word under the pair (SM-1).
+    // Its group's title says where it is: no action word under the pair.
     expect(walletRow).not.toHaveTextContent("Pledge")
     fireEvent.click(walletRow)
     expect(onPledge).toHaveBeenCalledWith("link-weth")
@@ -105,7 +105,7 @@ describe("PoolPickerDialog", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
-  it("C15 links to every market once, under the rows", () => {
+  it("links to every market once, under the rows", () => {
     const onOpenChange = vi.fn()
     render(
       <PoolPickerDialog
@@ -130,7 +130,7 @@ describe("PoolPickerDialog", () => {
     ["repay", "No debt to repay here"],
     ["remove", "No collateral"],
     ["claim", "No fees yet"],
-  ] as const)("C15 says when the %s picker has nothing to list, with no market link", (mode, empty) => {
+  ] as const)("says when the %s picker has nothing to list, with no market link", (mode, empty) => {
     render(<PoolPickerDialog open onOpenChange={() => undefined} selectedPoolId="" onSelect={() => undefined} mode={mode} rows={[]} />)
     expect(screen.getByText(empty)).toBeInTheDocument()
     expect(screen.queryByRole("link", { name: "Browse all markets" })).toBeNull()

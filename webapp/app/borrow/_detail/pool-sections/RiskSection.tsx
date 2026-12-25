@@ -193,7 +193,7 @@ export function RiskSection({ detail, premiumKind = "baseRateShare" }: Props) {
   const headlineLevel = noPremium ? risk.level : riskLevelFromBps(premiumBps)
   const gaugeScore = noPremium ? risk.score : riskScoreFromBps(premiumBps)
   // The premium as a share of the base rate, the same words on both networks and on the premium row: "30.00% of base
-  // rate". Not green: a green "+X%" is the APY points a premium adds elsewhere (R4#10, R2#21).
+  // rate". Not green: a green "+X%" is the APY points a premium adds elsewhere.
   const premiumPct = (bps: number) => fixedDigits(bps / 100, 2)
   const premiumPctText =
     risk.premiumMaxBps != null
@@ -259,7 +259,7 @@ export function RiskSection({ detail, premiumKind = "baseRateShare" }: Props) {
           // components), then the key market checks.
           <ul className="space-y-2" aria-label={t("Risk module checks")}>
             {/* One score per card: the gauge's. A market's composite "Risk score" row read a second score beside it
-                ("24/100 Low" over "Moderate 52/100", R4#7, R2#9). */}
+                ("24/100 Low" over "Moderate 52/100"). */}
             {premiumFactor ? (
               <RiskRow
                 id={premiumFactor.id}

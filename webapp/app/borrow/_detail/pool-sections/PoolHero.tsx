@@ -30,13 +30,13 @@ type PoolHeroProps = {
 }
 
 /**
- * The pool's three links (C36): the pool's DEX (its pools list: the page has no DEX pool address), X on the pair and
- * DeFiLlama, in the identity row on desktop only (C20).
+ * The pool's three links: the pool's DEX (its pools list: the page has no DEX pool address), X on the pair and
+ * DeFiLlama, in the identity row on desktop only.
  */
 export function PoolHeroLinks({ detail }: { detail: PoolDetail }) {
   const mode = useNetworkMode()
   const links = poolLearnLinks({
-    // The name that says the DEX's version: the DEX label alone ("Uniswap") read as v3 on a v4 pool (B8).
+    // The name that says the DEX's version: the DEX label alone ("Uniswap") read as v3 on a v4 pool.
     venue: versionedVenue(detail.row.dexLabel, detail.hero.venue, detail.hero.marketLabel, detail.row.spokeLabel),
     chainLabel: detail.hero.chain,
     realNetwork: mode === null,
@@ -60,7 +60,7 @@ export function PoolHeroIdentity({
   const heroMorphKey = useHereMorphKey()
   const contract = detail.hero.contract ?? null
   const [first, second] = detail.hero.visuals
-  // The identity row's chips, also handed to this page's next loading shell (T4). UX19: three, the
+  // The identity row's chips, also handed to this page's next loading shell. Three, the
   // network, the pool's family ("Uniswap v3 Stable") and its address; the fee tier is in About.
   const identity = {
     chainLabel: detail.hero.chain,
@@ -120,9 +120,8 @@ function PoolHeroView({ detail, leading, actions, className, hideIdentity = fals
   React.useEffect(() => {
     setActiveMetricTab(metricTabs[0])
   }, [metricTabs])
-  // Prefer Convex-backed feeds for every hero tab. Borrowed/Utilization used to
-  // read mock series seeded from spoke.liquidityUsd (~$1.25B), which disagreed
-  // with the Convex deposited total (~$63M) on the same page.
+  // Every hero tab prefers the Convex-backed feed, so Borrowed and Utilization agree with the Convex deposited
+  // total shown on the same page.
   const feed = React.useMemo(() => {
     if (activeMetricTab === metricTabs[1]) {
       return (

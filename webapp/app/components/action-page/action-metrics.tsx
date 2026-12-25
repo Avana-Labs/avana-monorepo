@@ -311,7 +311,7 @@ export function PositionPreview({ rows }: { rows: ActionMetricRow[] }) {
 }
 
 /**
- * A swap's quote on its configure step, as Uniswap's collapsed row (C23): closed, one line with the conversion, the
+ * A swap's quote on its configure step, as Uniswap's collapsed row: closed, one line with the conversion, the
  * Avana fee and the gas ("1 ETH = 1,581.84 USDC · Avana fee $1.84 · ⛽ $0.29"); opened, the price impact, max slippage
  * and provider, in the summary's plain rows. Its figures are the ones the review states (the same `ActionPreviewUi`), so the two agree.
  * The /swap page, the home Swap card and every Swap tab render it once their quote is in.
@@ -389,7 +389,7 @@ export function claimSummaryRows(preview: ActionPreviewUi): ActionMetricRow[] {
   return rows
 }
 
-/** What leaves and what reaches the wallet, fees counted, as the wallet's own preview lists them (S7-33). */
+/** What leaves and what reaches the wallet, fees counted, as the wallet's own preview lists them. */
 function walletRows(preview: ActionPreviewUi): ActionMetricRow[] {
   return [
     ...(preview.walletSends ? [{ id: "wallet-sends", label: "You send", value: preview.walletSends }] : []),
@@ -408,7 +408,7 @@ export function splitBeforeAfterRows(metrics: ActionMetricRow[]): { lead: Action
   for (const row of metrics) {
     if (!row.before || !row.after) rest.push(row)
     // The health factor stays even when the action leaves it as it was (a pledge with no debt, "∞ → ∞"): the configure
-    // screen showed it, so Review keeps it (R2#20).
+    // screen showed it, so Review keeps it.
     else if (row.before !== row.after || row.liveUsd || isHealthFactorMetric(row.label, row.id))
       lead.push({ ...row, priority: undefined })
   }
@@ -534,7 +534,7 @@ export function ActionMetricsBlock({ rows, more }: { rows: ActionMetricRow[]; mo
   const hfRow = rows.find((row) => isHealthFactorMetric(row.label, row.id))
   const hfValue = healthFactorOfRow(hfRow)
   const listedRows = rows.filter((row) => !isHealthFactorMetric(row.label, row.id))
-  // The same rule as the action summary (A14): "Show more" only over three hidden lines or more.
+  // The same rule as the action summary: "Show more" only over three hidden lines or more.
   const visibility = summaryVisibility(listedRows, { extraHidden: more ? 1 : 0 })
   const shownRows = visibility.shown
   const moreRows = visibility.hidden

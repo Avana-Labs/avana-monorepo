@@ -1,8 +1,7 @@
 /**
- * Server fetchers degrade to the catalog (null / []) when a Convex read fails, which is the
- * right render behaviour but used to leave no trace: a deadline, a renamed query or an auth
- * error looked exactly like "no data". Log the fetcher name and cause so the fallback is
- * visible in the server logs. Keep the log to one line with no payload.
+ * Server fetchers degrade to the catalog (null / []) when a Convex read fails. Without a log, a deadline, a
+ * renamed query or an auth error would look exactly like "no data", so this logs the fetcher name and cause on
+ * one line, with no payload.
  */
 export type ServerFetchContext = {
   product?: "borrow" | "lend" | "loop"

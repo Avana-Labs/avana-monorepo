@@ -885,7 +885,7 @@ export const claim = mutation({
         requestedAmountUsd6: amountUsd6,
         executedAmountUsd6: amountUsd6,
         amountUsd: leg.amountUsd,
-        // The leverage it opened at, so its receipt never reads the position's leverage of today (R2#21).
+        // The leverage it opened at, so its receipt never reads the position's leverage of today.
         multiplierBefore: 1,
         multiplierAfter: multiplier,
         syntheticTxHash: hash,

@@ -109,13 +109,13 @@ describe("Lend summaries", () => {
       balanceAmount: 7.6969,
       rewardsApy: 0,
     })
-    // C22: no "APY" row under Show more, which only repeated the Deposit APY.
+    // No "APY" row under Show more, which only repeated the Deposit APY.
     expectSummary(actionSummaryRows(withNetwork(preview)), {
       rows: ["Annual projected earnings", "Net balance", "Wallet balance", "You send", "Deposit APY", "Market", "Avana fee", "Network Fee"],
     })
   })
 
-  // S7-20: no rate is marked "Preview" any more; the summary states the market's own rate.
+  // No rate is marked "Preview" any more; the summary states the market's own rate.
   it("Deposit: the rate is the market's own, with no Preview label", () => {
     const options = { symbol: "USDT", amount: 1, marketLabel: "USDT", balanceAmount: 5, rewardsApy: 0 }
     const real = mapLendDepositPreviewToActionUi(lendPreview(0, 1), options)
@@ -186,7 +186,7 @@ describe("Borrow summaries", () => {
     })
   })
 
-  it("Remove: the position left and the fees, no rate of a position on its way out (S7-40)", () => {
+  it("Remove: the position left and the fees, no rate of a position on its way out", () => {
     const preview = mapBorrowRemovePreviewToActionUi(
       borrowPreview(snapshot(0n, 800_000_000n, 1_000_000_000n), snapshot(0n, 600_000_000n, 750_000_000n)),
       { percent: 25, safePercent: 80, removeUsd: 250, marketLabel: market },
@@ -196,7 +196,7 @@ describe("Borrow summaries", () => {
     })
   })
 
-  // A6: a fee claim's total reads "Total fees"; Umbrella keeps "Claim total" (decision 10).
+  // A fee claim's total reads "Total fees"; Umbrella keeps "Claim total" (decision 10).
   it("Collect fees: the total, each token, the market and the costs", () => {
     const preview = mapBorrowRewardsClaimPreviewToActionUi({
       allowed: true,

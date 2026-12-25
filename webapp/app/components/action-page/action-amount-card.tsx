@@ -151,7 +151,7 @@ type ActionAmountCardProps = {
    *  market's rewards to claim). */
   allowAssetSwitchWhenReadOnly?: boolean
   /**
-   * The form waiting for its data (A13): this card keeps what is typed for the real form, which takes it over with
+   * The form waiting for its data: this card keeps what is typed for the real form, which takes it over with
    * the caret where it was (pending-amount.ts). Every other editable card takes over a waiting card's value.
    */
   pendingSource?: boolean
@@ -235,7 +235,7 @@ export function ActionAmountCard({
   const borrowSymbol = secondSymbol ?? pairOfLabel?.[2]
   const iconsOnly = Boolean(borrowSymbol)
   const displayAssetLabel = isAssetPlaceholder ? t("Select token") : assetLabel
-  // Every token switch opens the Swap-style token dialog (#20): Borrow passes its own tokens; any other card's single
+  // Every token switch opens the Swap-style token dialog: Borrow passes its own tokens; any other card's single
   // tokens become the dialog's rows. A pick among LP pairs keeps the list, since a row there shows two icons.
   const optionTokens: HomeBorrowToken[] | undefined =
     assetPickerVariant === "menu" &&
@@ -743,7 +743,7 @@ export function ActionFooter({
 }
 
 /**
- * The amount's hand-over between a form waiting for its data and the form that replaces it (A13, pending-amount.ts).
+ * The amount's hand-over between a form waiting for its data and the form that replaces it (pending-amount.ts).
  * A waiting card (source) registers while mounted and, when it leaves, records its input's selection if it had focus.
  * An editable card (target) follows a waiting card's value while one is there and, once none is left, takes the value
  * over, then the focus and caret, in a layout effect, so no frame shows the value missing or the caret elsewhere.

@@ -93,7 +93,7 @@ describe("OracleConfigurationSection", () => {
   it("lists a pool's feeds under its collateral, every cell filled and nothing invented", () => {
     render(<OracleConfigurationSection oracle={pool} nowMs={NOW_MS} />)
     const table = screen.getByTestId("oracle-feed-table")
-    // C34: no group row naming the market's side, and the cadence column is "Updates".
+    // No group row naming the market's side, and the cadence column is "Updates".
     expect(within(table).queryByText(/Collateral ·/)).toBeNull()
     expect(within(table).getByRole("columnheader", { name: "Updates" })).toBeInTheDocument()
     expect(tableRows()).toEqual([
@@ -103,7 +103,7 @@ describe("OracleConfigurationSection", () => {
     // No Type column.
     expect(within(table).queryByRole("columnheader", { name: "Type" })).toBeNull()
     expect(screen.queryByText("—")).toBeNull()
-    // C29: no "Last updated · Reported by" line; the price column's "Last price" says the age.
+    // No "Last updated · Reported by" line; the price column's "Last price" says the age.
     expect(within(table).queryByText(/Last updated|Reported by/)).toBeNull()
     // No contract is named without an address.
     expect(screen.queryByTestId("oracle-address-chip")).toBeNull()

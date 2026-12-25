@@ -39,14 +39,6 @@ export function applyBorrowableAssetLiquidity<T extends BorrowableLiquidity>(
   return { ...asset, totalBorrowedUsd, availableUsd, utilization }
 }
 
-/** Convenience: look the delta up by the asset's own id, then apply it. */
-export function applyBorrowableAssetDelta<T extends BorrowableLiquidity & { id: string }>(
-  asset: T,
-  deltas: DeltaMap,
-): T {
-  return applyBorrowableAssetLiquidity(asset, deltas.get(asset.id))
-}
-
 function usdNumberToUsd6(deltaUsd: number): bigint {
   if (!Number.isFinite(deltaUsd) || deltaUsd === 0) return 0n
   return parseFixed(Math.abs(deltaUsd).toFixed(6), 6)

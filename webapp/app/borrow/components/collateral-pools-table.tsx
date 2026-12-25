@@ -106,7 +106,7 @@ const NO_PENDING: PendingMarketRow[] = []
 
 type CollateralSortKey = "asset" | "apy" | "deposits" | "cf" | "capacityFilled"
 
-/** The figure a phone's Collateral table shows beside each pair (C41). */
+/** The figure a phone's Collateral table shows beside each pair. */
 type CollateralPhoneFigure = "pledged" | "apr" | "ltv" | "utilization"
 
 /** How a Spoke's Collateral table is sorted and which figure its phone rows show. */
@@ -129,7 +129,7 @@ function SectionTabs({
 }) {
   const { t } = useTranslation()
   return (
-    // Phones: two equal tabs across the spoke's card (C41, as Portfolio's equal tabs); from md, side by side.
+    // Phones: two equal tabs across the spoke's card (as Portfolio's equal tabs); from md, side by side.
     <div className="grid shrink-0 grid-cols-2 border-b border-border/50 md:flex md:flex-wrap md:gap-8 md:border-b-0">
       {[
         // UI labels only. The tab `id`s are the backend/routing terms and MUST stay
@@ -161,7 +161,7 @@ function SectionTabs({
 
 function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { on: boolean; morphKey: string } }) {
   const { t } = useTranslation()
-  // DS1's asset cell: the overlapped 32px pair, the pair's name over its fee tier ("0.05%"), flipping to the risk
+  // The shared asset cell: the overlapped 32px pair, the pair's name over its fee tier ("0.05%"), flipping to the risk
   // premium on desktop row hover (the premium has no column of its own). The venue is not repeated: the table sits in
   // its Spoke's section, whose header names it ("Uniswap v3 Stable LPs"), so each row keeps to two lines. The pledged
   // total has its own column (Total Pledged; the phone figure's sub-line).
@@ -206,7 +206,7 @@ function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { o
           venue || (pool.riskPremiumBps === 0 ? "" : premium)
         )
       }
-      // DS1: a long pair's name is never cut ("crvUSD / US…"): it wraps.
+      // A long pair's name is never cut ("crvUSD / US…"): it wraps.
       wrap
     />
   )
@@ -235,7 +235,7 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
 }: {
   pool: BorrowPoolRow
   index: number
-  /** The figure a phone shows beside the pair (C41). */
+  /** The figure a phone shows beside the pair. */
   phoneFigure: CollateralPhoneFigure
   /** The window's width tier: the row draws the cells shown there (`drawsColumn`). */
   tier: WindowTier | null
@@ -255,12 +255,12 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
     title: formatBorrowPairLabel(pool),
     icons: pool.visuals.map((visual): MorphIcon => ({ url: visual.iconUrl, label: visual.symbol, textClass: visual.textClass })),
     figure: compact(pool.tvlUsd),
-    // T4: the hero's figure as a number and its chips as PoolHero derives them from the same row, for the detail
+    // The hero's figure as a number and its chips as PoolHero derives them from the same row, for the detail
     // page's loading shell on a first visit.
     figureUsd: pool.tvlUsd,
     identity: {
       chainLabel: pool.chain ?? "—",
-      // The page's row: network, the pool's family, address (UX19); the fee tier is in About.
+      // The page's row: network, the pool's family, address; the fee tier is in About.
       venueLabel: heroVenueLabel(pool.venue.split(" · ")[0], pool.spokeLabel, pool.dexLabel),
     },
   })
@@ -351,7 +351,7 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
           className={TABLE_ACTION_BUTTON}
           onClick={(event) => {
             event.stopPropagation()
-            // Pledge opens on the band market that holds the wallet's LP, so the review names the Spoke of this row (S7-13).
+            // Pledge opens on the band market that holds the wallet's LP, so the review names the Spoke of this row.
             onUseAsCollateral({ ...pool, id: wallet.lpMarketIn(bandIds) ?? pool.id })
           }}
         >
@@ -381,10 +381,10 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
 })
 
 /**
- * The Collateral table's columns (M1): the full table from xl, and below it only what fits whole. Phones keep the pair
+ * The Collateral table's columns: the full table from xl, and below it only what fits whole. Phones keep the pair
  * and its fee APR, with the max LTV under it; sm adds Max LTV, md the Pledge action, lg Total pledged and
  * Utilization, xl the # column. A phone reaches Pledge on the market's page, which the row opens. From sm every figure
- * column is one width (`evenTableColumnLayout`, F17) and the pair takes the rest; the fee column reads "Fee APY" (its
+ * column is one width (`evenTableColumnLayout`) and the pair takes the rest; the fee column reads "Fee APY" (its
  * 24h window is in the hero and the market's Key statistics), so its heading is as short as its neighbours'.
  * Its width is its heading's, not its figure's: "Gebühren-APY" broke onto two lines at 1440.
  */
@@ -726,7 +726,7 @@ function SpokeSectionOutline({ spoke, rows }: { spoke: BorrowSpoke; rows: Borrow
   )
 }
 
-/** A Spoke's bar: its logo and name (C38); on desktop its own Collateral / Borrowable tabs beside the name. */
+/** A Spoke's bar: its logo and name; on desktop its own Collateral / Borrowable tabs beside the name. */
 const SPOKE_BAR_LAYOUT_CLASS =
   "flex flex-col gap-2 py-2 md:flex-row md:items-center md:justify-between md:gap-3 md:py-3"
 
@@ -772,7 +772,7 @@ const SpokeDesktopSection = memo(function SpokeDesktopSection({
   const setOwnTab = (tab: SectionTabId) => onPick(spoke.id, { ...picks, tab })
   const shownTab = desktop ? (ownTab ?? activeTab) : activeTab
   return (
-    // C41: on a phone each spoke is a card: its logo, name and market count, two equal tabs, then
+    // On a phone each spoke is a card: its logo, name and market count, two equal tabs, then
     // its rows. From md the section is open, as before.
     <section ref={sectionRef} className="mb-2" data-testid="borrow-spoke-section">
       <div className="mt-4 rounded-radius-xl bg-transparent max-md:overflow-clip md:shadow-none">

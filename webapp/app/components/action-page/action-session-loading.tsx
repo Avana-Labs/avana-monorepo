@@ -25,7 +25,7 @@ export const ActionLoadingLabelContext = createContext<string | null>(null)
 
 /**
  * Set inside a detail page's sidebar card (DetailSidebarActionCard), whose loaded card always shows the token pill:
- * the loading card there keeps the pill's box, empty (T3).
+ * the loading card there keeps the pill's box, empty.
  */
 // Every action form's loaded card shows a token pill, so the loading card keeps its empty box everywhere: the pill
 // popping in moved the amount and changed the card when the data landed (B1t).
@@ -88,9 +88,9 @@ const EMPTY_PILL = " "
 const useZeroUsd = () => useCurrency().exact(0)
 
 /**
- * The amount card before its market and wallet data are there (A13: no skeletons on action forms): the card itself,
+ * The amount card before its market and wallet data are there (no skeletons on action forms): the card itself,
  * with its label, the amount at "0" and "$0.00", read-only until the form takes over. In a detail sidebar it keeps the
- * token pill's box, empty, as the loaded card shows a pill (T3); elsewhere the pill is left out, as before.
+ * token pill's box, empty, as the loaded card shows a pill; elsewhere the pill is left out, as before.
  */
 function StaticAmountCard({ label, usd }: { label: string; usd?: string }) {
   const zeroUsd = useZeroUsd()
@@ -110,7 +110,7 @@ function StaticAmountCard({ label, usd }: { label: string; usd?: string }) {
 }
 
 /**
- * The waiting form's amount card: a real input from the first paint (A13). What is typed is kept under the action and
+ * The waiting form's amount card: a real input from the first paint. What is typed is kept under the action and
  * the card's label, and the real form's card takes it over with the caret where it was (pending-amount.ts).
  */
 function WaitingAmountCard({ label, variant = "raised" }: { label: string; variant?: "raised" | "inset" }) {
@@ -126,7 +126,7 @@ function WaitingAmountCard({ label, variant = "raised" }: { label: string; varia
       onAmountChange={(value) => writePendingAmount(key, value)}
       approxUsdLabel={zeroUsd}
       {...pill}
-      // The loaded form's own card: the flat one was 2px shorter, so the button moved when the data came in (S7-103).
+      // The loaded form's own card: the flat one was 2px shorter, so the button moved when the data came in.
       variant={variant}
       pendingSource
     />
@@ -167,7 +167,7 @@ export function ActionAccessPanel({ label }: { label?: string }) {
 }
 
 /**
- * The action panel before its market and wallet session are ready, drawn as the form itself (A13): an amount input
+ * The action panel before its market and wallet session are ready, drawn as the form itself: an amount input
  * that takes typing from the first paint, "$0.00" and the action's own button, disabled until the data lands. No grey
  * bars, no "Loading…" button.
  */
@@ -195,7 +195,7 @@ function WaitingButton({ button, page }: { button?: string; page: boolean }) {
 /**
  * The form before its data, with the action's amount label (falls back to the surrounding action's, then "Amount") and
  * its button on the words every form opens on ("Enter amount", or `button`): the form starts at 0, so they stay. The
- * boxes and the gaps between them are the loaded form's, so nothing moves when the values come in (T3, S7-103).
+ * boxes and the gaps between them are the loaded form's, so nothing moves when the values come in.
  */
 export function ActionLoadingPanel({
   label,

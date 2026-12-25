@@ -224,7 +224,7 @@ export function getSandboxEngine(): Promise<SandboxEngine> {
     else window.setTimeout(refreshVisible, NEW_SESSION_REFRESH_MS)
     window.setInterval(refreshVisible, PRICE_REFRESH_MS)
     if (process.env.NODE_ENV !== "production") (window as any).__avanaSandbox = engine
-    // The market figures follow the visitor's own actions (N3): what a restored session already moved, then every
+    // The market figures follow the visitor's own actions: what a restored session already moved, then every
     // change. Set before the change's readers reload (they are subscribed after the engine resolves).
     await syncLedgerDeltas(engine)
     engine.subscribe(() => void syncLedgerDeltas(engine))

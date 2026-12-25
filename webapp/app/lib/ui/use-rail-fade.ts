@@ -9,7 +9,7 @@ export const RAIL_FADE_PX = 32
 export type RailFade = "none" | "left" | "right" | "both"
 
 /**
- * Fades a scroll rail's edges that have more chips beyond them (M2), from its `data-fade` (`useRailFade` sets it):
+ * Fades a scroll rail's edges that have more chips beyond them, from its `data-fade` (`useRailFade` sets it):
  * `sm` for a rail that scrolls on phones only (it wraps from sm), `lg` for one that scrolls until lg. A rail whose
  * chips all fit has no fade. Literal class names so Tailwind can see them.
  */
@@ -55,7 +55,7 @@ function chipOf(rail: HTMLElement, target: EventTarget | null): HTMLElement | nu
 }
 
 /**
- * A horizontal chip rail's edge fade and active chip (M2). Put `ref` on the scrolling element and `data-fade={fade}`
+ * A horizontal chip rail's edge fade and active chip. Put `ref` on the scrolling element and `data-fade={fade}`
  * with a `RAIL_FADE_CLASS` on it. The fade follows the scroll position, the rail's size and its chips (a label that
  * grows, a "Clear all" that appears). The chip matching `activeSelector` (a tab rail's selected tab) comes into view
  * whenever `activeKey` changes, at once on the first render; a chip that takes keyboard focus does too.

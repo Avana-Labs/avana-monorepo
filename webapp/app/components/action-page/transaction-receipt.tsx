@@ -33,7 +33,7 @@ export type TransactionReceiptData = {
   tone?: "confirmed" | "pending" | "failed"
   /** Headline, e.g. "Borrow successful" (composed English keys translate automatically). */
   title: string
-  /** Only what the rows do not say: why a transaction failed. A receipt that went through needs none (S7-50). */
+  /** Only what the rows do not say: why a transaction failed. A receipt that went through needs none. */
   description?: string | null
   /** Token symbol driving the icon; empty shows a check mark (an amount in dollars has no token). */
   symbol: string
@@ -74,7 +74,7 @@ export type TransactionReceiptData = {
   explorerLabel?: string | null
   /** Extra plain result rows (minimum received, price impact, …) rendered below the receipt card. */
   metrics?: ActionMetricRow[]
-  /** The action's own small receipt: no market, block, date or barcode (S46). */
+  /** The action's own small receipt: no market, block, date or barcode. */
   compact?: boolean
   /** Result rows the small receipt keeps, after the costs (Withdraw's Deposited, Market and interest earned; a health factor). */
   receiptRows?: Array<{ id: string; label: string; value: string }>
@@ -154,7 +154,7 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
   const fee = (usd: number) => (usd > 0 && usd < 0.01 ? `<${exact(0.01)}` : exact(usd))
 
   // One way to the block explorer: the receipt page (`hashExternal`) has its own button under the receipt, so there the
-  // hash is plain text and the corner link stays off (S7-46).
+  // hash is plain text and the corner link stays off.
   const hashLink = data.hash && data.hashHref && !data.hashExternal
   const explorerHref = data.hashExternal ? null : data.explorerHref
   const linkClass =
@@ -272,7 +272,7 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
             )}
             <div className="min-w-0">
               <h2 className="text-[1.125rem] font-medium tracking-[-0.03em]">{t(data.title)}</h2>
-              {/* The rows say what happened; the line under the title is the transaction alone, never cut (S7-29, S7-50). */}
+              {/* The rows say what happened; the line under the title is the transaction alone, never cut. */}
               {data.description && data.tone !== undefined && data.tone !== "confirmed" ? (
                 <p className="text-[13px] text-muted-foreground">{t(data.description)}</p>
               ) : null}

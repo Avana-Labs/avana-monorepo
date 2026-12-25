@@ -6,7 +6,7 @@ const key = (id: string): Line => ({ id })
 const detail = (id: string): Line => ({ id, priority: "detail" })
 const ids = (lines: Line[]) => lines.map((line) => line.id)
 
-// A14: "Show more" only appears when it is earned.
+// "Show more" only appears when it is earned.
 describe("summaryVisibility", () => {
   const many = (n: number, prefix = "d") => Array.from({ length: n }, (_, index) => detail(`${prefix}${index}`))
 
@@ -18,7 +18,7 @@ describe("summaryVisibility", () => {
     expect(withAmount.toggle).toBe(true)
   })
 
-  // #34: no "Show more" unless the list is truly long.
+  // No "Show more" unless the list is truly long.
   it.each([1, 3, SUMMARY_MIN_COLLAPSED - 1])("shows %i extra line(s) flat, with no toggle", (extra) => {
     const extras = many(extra)
     const result = summaryVisibility([key("apr"), key("fee"), ...extras])

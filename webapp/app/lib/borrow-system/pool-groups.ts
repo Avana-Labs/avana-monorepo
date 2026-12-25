@@ -150,7 +150,7 @@ const largestFirst = (a?: bigint, b?: bigint) => {
 
 /**
  * The wallet's NFTs in a pool's bands: each pledged NFT with its recorded market, and the wallet's unpledged LP per
- * band (the balance reader routes each NFT with routeOf on its ticks). C15: each kind is listed largest first (a
+ * band (the balance reader routes each NFT with routeOf on its ticks). Each kind is listed largest first (a
  * pledged NFT valued in its market when `markets` is given), so an action's default NFT is the wallet's largest.
  */
 export function poolNftOptions(

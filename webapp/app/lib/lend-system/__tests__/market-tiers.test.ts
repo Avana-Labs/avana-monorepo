@@ -3,7 +3,7 @@ import { LEND_ASSET_GROUPS } from "@sandbox/app/lib/data/catalog/lend/asset-grou
 import { LEND_MARKET_TIERS, formatLendMarketValueLabel } from "@/app/lib/lend-system/market-labels"
 
 describe("Lend market labels", () => {
-  // A12: the ETH deposit's Market row read "ETH · Volatile · Core"; it said "Native" before.
+  // The ETH deposit's Market row read "ETH · Volatile · Core"; it said "Native" before.
   it("names ETH's market Native, as the Lend catalog does", () => {
     expect(formatLendMarketValueLabel("ETH")).toBe("ETH · ETH Based · Native")
     expect(formatLendMarketValueLabel("USDC")).toBe("USDC · Forex Based · Core")

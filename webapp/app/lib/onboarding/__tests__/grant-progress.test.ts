@@ -88,7 +88,7 @@ describe("withGrantLines", () => {
     expect(rowCount([], "tokens")).toBeNull()
   })
 
-  // S7-05: "Try again" put every row back to waiting, though only an LP was missing.
+  // "Try again" put every row back to waiting, though only an LP was missing.
   it("keeps received rows received while a retry sends the missing LP", () => {
     const retry = [at("gas", "confirmed"), at("token USDC", "confirmed"), at("Uniswap v2 LP", "queued")]
     expect(withGrantLines(rows, retry)).toEqual({ gas: "done", tokens: "done", positions: "pending" })

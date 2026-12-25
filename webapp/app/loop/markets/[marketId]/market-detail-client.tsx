@@ -50,7 +50,7 @@ const SANDBOX_DEBT_SPOKE = makeFunctionReference<
 >("loop:debtSpokeBySlug")
 
 export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetail }) {
-  // N3: in the Sandbox the debt Spoke's figures follow the visitor's own loops, as the Hub's Spoke distribution does:
+  // In the Sandbox the debt Spoke's figures follow the visitor's own loops, as the Hub's Spoke distribution does:
   // the browser reads them again (the server's copy cannot know this tab's session).
   const sandbox = useIsSandbox()
   const liveSpoke = useFastQuery(SANDBOX_DEBT_SPOKE, sandbox ? { slug: served.market.poolSlug } : "skip")
@@ -84,7 +84,7 @@ export function MarketDetailClient({ detail: served }: { detail: LoopMarketDetai
       ...base,
       description: loopAboutDescription(detail.market, t),
       // A loop borrows through its Loop Spoke, whose Draw cap the Debt section shows: the pool's own Borrow capacity
-      // ($10.00M beside a $16.03M Draw cap, R2#11) is not this loop's limit, so the page names one figure.
+      // ($10.00M beside a $16.03M Draw cap) is not this loop's limit, so the page names one figure.
       ...(governance && detail.debtSpoke
         ? {
             governanceParameters: {

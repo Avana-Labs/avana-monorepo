@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 
 describe("OnboardingGate first paint", () => {
-  it("p1-23: renders the onboarding hero only on the signed-out branch, never as a pre-hydration guess", () => {
+  it("renders the onboarding hero only on the signed-out branch, never as a pre-hydration guess", () => {
     const source = readFileSync(resolve(__dirname, "../onboarding-gate.tsx"), "utf8")
     // The SIWE store is seeded from the server-verified session cookie, so the gate must not carry a
     // "we don't know yet" hydration branch anymore: signed-out → guest hero; signed-in → host.

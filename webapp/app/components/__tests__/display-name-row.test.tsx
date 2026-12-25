@@ -26,7 +26,7 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-// S7-125: the row read "Not set" while the name was loading, and saving from there erased it.
+// The row read "Not set" while the name was loading, and saving from there erased it.
 describe("the display name in Settings", () => {
   it("shows neither 'Not set' nor a way to edit until the stored name is in", () => {
     const view = render(<DisplayNameRow />)

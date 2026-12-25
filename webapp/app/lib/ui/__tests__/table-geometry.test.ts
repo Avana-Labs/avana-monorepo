@@ -25,7 +25,7 @@ import {
 } from "@/app/lib/ui/table-row-hover"
 
 describe("desktop table geometry", () => {
-  // DS1: every table's format: a 34px strip of 13px labels (6px over and under), 66px rows, 15px text.
+  // Every table's format: a 34px strip of 13px labels (6px over and under), 66px rows, 15px text.
   it("uses one header strip (height, rounded ends, sentence case) and row height", () => {
     expect(TABLE_HEADER_ROW).toContain("[&>th]:h-[34px]")
     expect(TABLE_HEADER_ROW).toContain("[&>th]:py-1.5")
@@ -120,7 +120,7 @@ describe("shared column layout", () => {
 
 })
 
-// M1: phone tables cut their third column mid-number and scrolled under arrows. A fitted table drops
+// Phone tables cut their third column mid-number and scrolled under arrows. A fitted table drops
 // columns instead: phones keep the asset and one figure (the second figure as its sub-line), each wider breakpoint
 // only the columns that fit whole, and from xl it is the full table it was.
 describe("fitted table layout", () => {

@@ -70,9 +70,8 @@ export function useConvexSiweAuth() {
  * short-lived memory-only bearer for authed calls. Signing in / connecting a wallet goes through
  * ConnectKit's own flow in `WalletControl`, so this hook has no wagmi dependency.
  *
- * The wallet-match check that previously gated `isSignedIn` on a live wagmi connection was
- * UI-only defense in depth; Convex is the real authority and rejects a token whose wallet
- * doesn't match. Dropping it lets a returning user's session read as signed-in immediately
+ * `isSignedIn` does not wait for a live wagmi connection: Convex is the real authority and rejects
+ * a token whose wallet doesn't match, so a returning user's session reads as signed-in immediately
  * from storage, with no wallet-reconnect flash.
  */
 export function useSiweAuth() {

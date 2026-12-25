@@ -30,7 +30,7 @@ const doc = (overrides: Partial<CollateralMarketDoc>): CollateralMarketDoc => ({
   ...overrides,
 })
 
-// S7-105: a pool listed again routes to its newest Custom range (RiskModule.marketsOf, the highest market id), whatever
+// A pool listed again routes to its newest Custom range (RiskModule.marketsOf, the highest market id), whatever
 // its width; the older market keeps its positions. The section showed the narrowest, which is wrong once a pool is
 // listed a third time with a wider range.
 describe("the market a tier shows", () => {
@@ -97,7 +97,7 @@ describe("collateral bands", () => {
     expect(band).toMatchObject({ positions: 3, tvlUsd: 42, priceInside: false })
   })
 
-  // B17: a Uniswap v2 LP is full range only, so its pool shows no Custom range.
+  // A Uniswap v2 LP is full range only, so its pool shows no Custom range.
   it("lists only the Full range of a Uniswap v2 pool", () => {
     const bands = buildCollateralBands(
       [

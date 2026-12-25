@@ -14,7 +14,7 @@ const rows: ActionMetricRow[] = [
   { id: "swap-fee-apr", label: "Swap fee APY", value: "8%", priority: "detail" },
 ]
 
-/** A truly long list (eight longer rows past the two shown): only that earns "Show more" (#34). */
+/** A truly long list (eight longer rows past the two shown): only that earns "Show more". */
 const longRows: ActionMetricRow[] = [
   ...rows,
   { id: "borrow-apr", label: "Borrow APY", value: "5%", priority: "detail" },
@@ -93,7 +93,7 @@ function preview(metrics: ActionMetricRow[]): ActionPreviewUi {
   }
 }
 
-// S7-115: the review states each fee on its own line and exactly what the wallet sends and receives.
+// The review states each fee on its own line and exactly what the wallet sends and receives.
 describe("What the wallet moves", () => {
   it("lists it before the fee and the network cost", () => {
     const given = { ...preview(rows), walletSends: "1,001 USDC", walletReceives: "WETH / USDC LP", networkCostLabel: "~ $0.42" }

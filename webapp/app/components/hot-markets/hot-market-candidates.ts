@@ -7,7 +7,7 @@ import { normalizeBorrowTokenSymbol } from "@/app/lib/borrow-market-rows"
 import { compactPairLabel, hasDepeggedToken, pairName, type HotMarketCandidate } from "./hot-markets-model"
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 
-/** A Borrow pool's tokens as its list, page and search name them (`formatBorrowPairLabel`: native ETH as WETH, R2#18). */
+/** A Borrow pool's tokens as its list, page and search name them (`formatBorrowPairLabel`: native ETH as WETH). */
 const borrowPairSymbol = (symbol: string) => formatTokenDisplaySymbol(normalizeBorrowTokenSymbol(symbol))
 
 /**

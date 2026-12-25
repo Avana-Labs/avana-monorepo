@@ -10,7 +10,7 @@ import { sandboxBalanceRows } from "@/app/lib/sandbox-mode/wallet-balances"
 import { recordedUnitBasis } from "@/app/portfolio-2/tabs/wallet-tab-model"
 
 /**
- * M30: Portfolio 2's Wallet tab showed WETH at "-$2,112.99 · 21.85%" beside ETH at -0.98%. The Umbrella seed recorded
+ * Portfolio 2's Wallet tab showed WETH at "-$2,112.99 · 21.85%" beside ETH at -0.98%. The Umbrella seed recorded
  * the starter wallet's 5 WETH at its $1,934 reference ($9,670) while the claim priced ETH at the live quote, and the
  * provider quoted WETH and ETH as two coins. WETH now quotes as ETH, one for one, and is recorded at that price.
  */

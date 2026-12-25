@@ -59,7 +59,7 @@ function borrowMoreHref(marketId: string) {
   return actionPagePath("borrow", "borrow", { market: marketId, return: RETURN_HREF })
 }
 
-/** The pool's own actions, for the Borrow chip's menu (#23): Pledge, Remove and Collect on this market (Repay leads when there is debt). */
+/** The pool's own actions, for the Borrow chip's menu: Pledge, Remove and Collect on this market (Repay leads when there is debt). */
 function poolMenuHrefs(marketId: string) {
   return {
     pledge: actionPagePath("borrow", "supply", { market: marketId, return: RETURN_HREF }),
@@ -174,7 +174,7 @@ export function BorrowTab({
 }: {
   groups: BorrowSpokeGroup[]
   loaded: boolean
-  /** The wallet's LPs it could pledge, with what each would let it borrow (S7-91). */
+  /** The wallet's LPs it could pledge, with what each would let it borrow. */
   unpledged?: readonly UnpledgedPool[]
 }) {
   const { t } = useTranslation()
@@ -202,7 +202,7 @@ export function BorrowTab({
   )
 }
 
-/** The wallet's LPs it can pledge here, as Earn lists its deposits and Loop its markets (S7-91). */
+/** The wallet's LPs it can pledge here, as Earn lists its deposits and Loop its markets. */
 function AvailableToPledge({ pools }: { pools: readonly UnpledgedPool[] }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
@@ -321,14 +321,14 @@ function BorrowAccountRow({
   // The row's one button, Borrow, and its "⋯" menu of the account's other actions: in the row from md, in the
   // card on a phone (the same pair at every width).
   const icon = (
-    // DS1's 32px overlapped pair.
+    // The shared 32px overlapped pair.
     <AssetPairIcons
       first={<TokenBubble visual={visuals[0]!} size="lg" ring={false} className={cn("bg-transparent", ASSET_ICON_CLASS)} />}
       second={<TokenBubble visual={visuals[1]!} size="lg" ring={false} className={cn("bg-transparent", ASSET_ICON_CLASS)} />}
     />
   )
   if (phone) {
-    // S7-120: health on top, each figure once and one bar. No buttons (C23): the card opens its pool's page, and the
+    // Health on top, each figure once and one bar. No buttons: the card opens its pool's page, and the
     // page's pinned bar holds Borrow and Manage.
     return (
       <PhonePositionCard
@@ -390,7 +390,7 @@ function BorrowAccountRow({
           key="collateral"
           label={t("Collateral")}
           value={unpriced ? t("Price unavailable") : m(exact(block.collateralUsd))}
-          // The tab's and the hero's own "Available to borrow" for this account, the borrow form's Max (S7-120: the
+          // The tab's and the hero's own "Available to borrow" for this account, the borrow form's Max (the
           // row read $1,584 beside $1,260).
           caption={unpriced ? undefined : `${m(summary(block.availableUsd))} ${t("available")}`}
         />,

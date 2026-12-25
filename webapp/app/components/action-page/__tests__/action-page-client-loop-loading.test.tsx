@@ -24,7 +24,7 @@ describe("Loop action page while its client loads (SQ21)", () => {
     const loading = screen.getByTestId("action-session-loading")
     expect(loading).toHaveTextContent("Collateral")
     expect(loading).not.toHaveTextContent("Amount")
-    // The grey button already reads what the loaded page's reads at 0, so nothing changes when it loads (S7-103).
+    // The grey button already reads what the loaded page's reads at 0, so nothing changes when it loads.
     expect(screen.getByTestId("action-footer-primary").textContent?.trim()).toBe("Adjust leverage")
     expect(screen.getByTestId("action-footer-primary")).toBeDisabled()
     expect(screen.queryByText("Continue")).not.toBeInTheDocument()

@@ -99,10 +99,6 @@ export type SandboxReadAdapter = BaseReadAdapter & {
   mode: "sandbox"
 }
 
-export type ProductionReadAdapter = BaseReadAdapter & {
-  mode: "production"
-}
-
 export type TransactionAdapter = {
   mode: "sandbox" | "production"
   createIntent(action: BorrowAction): TransactionIntent

@@ -52,7 +52,7 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     const card = screen.getByTestId("hot-markets")
     expect(card).toHaveAttribute("aria-busy", "true")
     expect(card.querySelectorAll("li")).toHaveLength(4)
-    // V27: the title alone, with no "Top 4 by APY" beside it.
+    // The title alone, with no "Top 4 by APY" beside it.
     expect(screen.queryByText("Top 4 by APY")).toBeNull()
     // Each placeholder holds the name's and the caption's lines.
     expect(card.querySelector("li > div > div:nth-child(2)")?.children).toHaveLength(2)
@@ -70,7 +70,7 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     expect(within(list).getByText("5.22%")).toBeInTheDocument()
   })
 
-  // V27: icon, name over its caption, the trend in the middle, then the APY in black over its change.
+  // Icon, name over its caption, the trend in the middle, then the APY in black over its change.
   it("gives every row its icon, its trend and its APY over the change, green up and red down", () => {
     state.result = {
       markets: [
@@ -92,7 +92,7 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     expect(fall.className).toContain("text-danger")
   })
 
-  // V27: each trend is the detail pages' chart in small: its line over the soft fill fading downward, in the trend's
+  // Each trend is the detail pages' chart in small: its line over the soft fill fading downward, in the trend's
   // tone, with no axes and nothing to point at.
   it("draws each trend as the detail chart's line over its fading fill, in the trend's tone, with no tooltip", () => {
     state.result = {
@@ -153,7 +153,6 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     // A name or caption too long for the rail ends in an ellipsis rather than clip the rate beside it (DE "34,8…"): names truncate to one line.
   })
 
-  // S7-20
   it("never says Preview", () => {
     state.result = {
       markets: [{ ...market("pool", 29.6), product: "borrow", name: "WETH/USDC", iconSymbols: ["WETH", "USDC"], fixture: true }, market("usdc", 5.22)],
@@ -195,7 +194,7 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
   })
 
   // P34b: a second figure under each name: a token's price (Lend, Umbrella), a pair's deposits (Borrow pool, Loop).
-  // R5#17, R3#9: each caption first names the rate the row shows, and a pool's TVL reads as what is pledged.
+  // Each caption first names the rate the row shows, and a pool's TVL reads as what is pledged.
   it("captions each row with its kind of rate, a token market with its price and a pool or Loop with its deposits", () => {
     state.result = {
       markets: [
@@ -229,7 +228,7 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     expect(row.querySelector("[data-hot-market-caption]")?.textContent).toMatch(/^Deposit APY/)
   })
 
-  // UX22: titled For you, in the foreground colour.
+  // Titled For you, in the foreground colour.
   it("is a flat section: a section title over its rows, with no card or border around it", () => {
     state.result = { markets: [market("usdc", 5.22)], loading: false }
     render(<HotMarketsCard />)
@@ -238,7 +237,7 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     const title = screen.getByRole("heading", { name: "For you" })
     expect(title.className).toContain("text-foreground")
     expect(title.className).toContain("font-normal")
-    expect(title.className).toContain("md:text-[18px]") // C22: the section title, a notch over its rows
+    expect(title.className).toContain("md:text-[18px]") // The section title, a notch over its rows
   })
 
   // On a phone a small title with Loop Featured's arrows sits over the rows and they go one at a time,

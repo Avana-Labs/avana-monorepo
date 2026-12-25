@@ -64,7 +64,7 @@ function walletMarket(m: ListedMarket) {
         ammProtocol: x.ammProtocol, integrationId: x.integrationId, vaultToken: x.vaultToken, vaultDecimals: x.vaultDecimals,
         acceptedPrice: x.acceptedPrice, collateralFactorBps: x.collateralFactorBps, lpVault: x.lpVault, riskModule: x.riskModule,
         integrationKind: x.integrationKind, pool: x.pool,
-        // A frozen band (the old wide bands after the 21 Dec relist) takes no new pledge or borrow; the action pages block them.
+        // A frozen band takes no new pledge or borrow; the action pages block them.
         frozen: x.frozen,
       };
 }

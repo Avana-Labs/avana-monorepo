@@ -10,7 +10,7 @@ import { networkCostText } from "./network-cost-text"
 import { everyWhileVisible } from "@/app/lib/chain/visible-interval"
 
 /**
- * The "Network cost" row of an action's summary (A12): what the network charges to settle the
+ * The "Network cost" row of an action's summary: what the network charges to settle the
  * action's transaction, in USD, shown with the platform fee on every card and review.
  *
  * On a chain it is the action's gas times the chain's live gas price, valued at the ETH price. The gas is what the
@@ -38,7 +38,7 @@ export type NetworkCostAction =
   | "swap"
 
 /**
- * Gas each action used on Sepolia, from the receipts of the 20 and 21 December runs (S7-25). A loop's gas depends on
+ * Gas each action used on Sepolia, from the receipts of the 20 and 21 December runs. A loop's gas depends on
  * its steps (2.6M to 5.4M), so its card uses the simulation's own figure (`gasUnits`) and this one until it is there.
  */
 export const ACTION_GAS_UNITS: Readonly<Record<NetworkCostAction, number>> = {
@@ -69,7 +69,7 @@ const GAS_PRICE_REFRESH_MS = 60_000
 
 /**
  * What a transaction pays per gas: the block's base fee plus the tip the node suggests. A fixed 1.5 gwei tip read 27
- * times too high while Sepolia asked for 0.05 gwei (S7-25).
+ * times too high while Sepolia asked for 0.05 gwei.
  */
 export function gasPriceNow(fees: { maxFeePerGas?: bigint; maxPriorityFeePerGas?: bigint; gasPrice?: bigint }): bigint | null {
   if (fees.maxFeePerGas === undefined) return fees.gasPrice ?? null

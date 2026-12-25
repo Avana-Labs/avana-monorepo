@@ -194,7 +194,7 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
     <ConnectKitButton.Custom>
       {({ isConnected, truncatedAddress, ensName, address }) => {
         if (!isConnected && sessionWallet && !modalOpen) {
-          // The page knows its signed-in wallet while the SDK is still restoring it (S7-07: the header read "Connect" for
+          // The page knows its signed-in wallet while the SDK is still restoring it (the header read "Connect" for
           // about 3 s after each full page load). Its pill stays, as `IdleWalletControl` drew it; a wallet that does not
           // come back parks the session, and then this is Connect.
           return (
@@ -298,7 +298,7 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
   )
 }
 
-/** A signed-in wallet's account panel (H15), whose Disconnect disconnects the wallet (and so signs out). */
+/** A signed-in wallet's account panel, whose Disconnect disconnects the wallet (and so signs out). */
 function SignedInAccountMenu({ size, address, label }: { size: WalletControlSize; address: string; label?: string }) {
   const { disconnect } = useDisconnect()
   return <AccountPanelMenu size={size} address={address} label={label} onDisconnect={() => disconnect()} />

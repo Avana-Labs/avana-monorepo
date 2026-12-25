@@ -107,20 +107,6 @@ async function fetchContractAddressRows(
   }
 }
 
-/** Pool contract-address rows for detail.about.stats. Empty when Convex is unreachable. */
-export async function fetchPoolContractAddresses(poolSlug: string): Promise<ConvexContractAddressRow[]> {
-  return fetchContractAddressRows(publicMetadataKey("pool-addresses", poolSlug), (client) =>
-    client.query(api.contractAddresses.listPoolAddresses, { poolSlug }),
-  )
-}
-
-/** Asset contract-address rows for detail.about.stats. */
-export async function fetchAssetContractAddresses(assetSlug: string): Promise<ConvexContractAddressRow[]> {
-  return fetchContractAddressRows(publicMetadataKey("asset-addresses", assetSlug), (client) =>
-    client.query(api.contractAddresses.listAssetAddresses, { assetSlug }),
-  )
-}
-
 /** Multiply-market contract-address rows for detail.about.stats. */
 export async function fetchMultiplyContractAddresses(marketSlug: string): Promise<ConvexContractAddressRow[]> {
   return fetchContractAddressRows(publicMetadataKey("multiply-addresses", marketSlug), (client) =>

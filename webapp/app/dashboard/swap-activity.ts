@@ -28,7 +28,7 @@ export function mapSwapTransactionHistoryToActivityRows(transactions: SwapTransa
       kind: "swap",
       status: activityStatus(transaction.status),
       // Only a confirmed swap actually debits the wallet; a failed/expired/rejected
-      // (or still-pending) swap moved no funds, so it must not show a debit. (#31)
+      // (or still-pending) swap moved no funds, so it must not show a debit.
       // At the sold token's live price; with no price the amount is unknown (NaN reads "—").
       amountUsd:
         transaction.status === "confirmed"

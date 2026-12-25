@@ -25,9 +25,6 @@ export const LOOP_HOOK_ABI = parseAbi([
   "error InvalidFeePolicy(bytes32 pool)",
 ])
 
-/** `ILoopHook.FeeMode`. */
-export const LOOP_FEE_MODE = { None: 0, Stable: 1, Volatile: 2 } as const
-
 /** The LoopExecutor: it runs loops, deleverages and closes and emits their totals. */
 export const LOOP_EXECUTOR_ABI = parseAbi([
   ...LOOP_STRUCTS,

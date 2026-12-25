@@ -76,7 +76,7 @@ export function ActionSuccessStage({
   const simulated =
     hash && (sandbox || isSimulatedHash(hash)) ? { block: syntheticBlockFromTime(simulatedAt), dateMs: simulatedAt } : null
   const mined = confirmed?.hash === hash && confirmed.chainId === chainId ? confirmed : null
-  // What the network charged, once the receipt is read; the estimate until then (S7-25).
+  // What the network charged, once the receipt is read; the estimate until then.
   const ethUsd = useCanonicalPriceFor()("ETH")
   const costLabel = !simulated && mined && mined.paidEth > 0 && ethUsd ? networkCostText(mined.paidEth, ethUsd) : networkCostLabel
   const metadata = simulated ?? mined
@@ -87,7 +87,7 @@ export function ActionSuccessStage({
   // the pair instead of a grey icon and the hash (B1w).
   const PAIR = /([A-Za-z][A-Za-z0-9.-]*)\s\/\s([A-Za-z][A-Za-z0-9.-]*)$/
   const lastWord = receipt?.amountLabel.split(" ").slice(-1)[0] ?? ""
-  // A token amount ("300 GHO" borrowed or repaid) shows that token, not its market's LP pair (#20).
+  // A token amount ("300 GHO" borrowed or repaid) shows that token, not its market's LP pair.
   const tokenAmount = /^[A-Za-z][A-Za-z0-9.-]*$/.test(lastWord)
   // A removed LP's two payouts ("250.03 USDC + 249.94 USDT") show both tokens too.
   const TWO_TOKENS = /([A-Za-z][A-Za-z0-9.-]*)\s\+\s\S+\s([A-Za-z][A-Za-z0-9.-]*)$/
@@ -103,7 +103,7 @@ export function ActionSuccessStage({
   // Sandbox never links out, even for a swap whose simulated hash looks mined.
   const explorerBase = !sandbox && hash && REAL_TX_HASH.test(hash) ? chainExplorerBase(chainId ?? null, undefined) : null
   const explorerHref = explorerBase && hash ? explorerTxUrl(explorerBase, hash) : null
-  // The hash opens the app's own transaction page (#30); the explorer stays one click away on its button.
+  // The hash opens the app's own transaction page; the explorer stays one click away on its button.
   const hashHref = hash ? `/activity/${encodeURIComponent(hash)}` : null
   const explorerLabel = explorerBase ? explorerButtonLabel(explorerBase) : null
 
@@ -127,7 +127,7 @@ export function ActionSuccessStage({
     rateValue: receipt?.rateValue ?? null,
     ratePremium: receipt?.ratePremium ?? null,
     marketValue: receipt?.marketValue ?? null,
-    // The front-end fee the action's mapper computed (Q-409), the same figure as the review row.
+    // The front-end fee the action's mapper computed, the same figure as the review row.
     platformFeeUsd: hash ? (receipt?.platformFeeUsd ?? null) : null,
     platformFeeTokens: receipt?.platformFeeTokens ?? null,
     walletSends: receipt?.walletSends ?? null,

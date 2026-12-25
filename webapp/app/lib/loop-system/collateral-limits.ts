@@ -81,7 +81,7 @@ export function buildLoopOverCapPreviewUi(options: {
     balanceValue: formatActionAmount(options.maxBorrowAmount, options.borrowSymbol, 6),
     maxAmount: options.maxBorrowAmount,
     metrics: [],
-    // The front-end fee (Q-409) of a loop is on the total borrowed.
+    // The front-end fee of a loop is on the total borrowed.
     platformFeeLabel: formatActionFeeSummary("loop", options.borrowAmount * options.borrowPriceUsd),
     risk: null,
     blockedReason: reason,

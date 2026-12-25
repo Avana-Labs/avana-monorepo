@@ -109,8 +109,8 @@ export function PhoneFigureHeader({ primary, secondary }: { primary: ReactNode; 
 export type PhoneFigureOption<K extends string> = { id: K; label: string }
 
 /**
- * A phone table's switchable figure (C41/C42): on a phone each list keeps `#`, the asset and one
- * figure, and the figure's header is a small menu (the app's dropdown, C47) that switches the figure for every row at once.
+ * A phone table's switchable figure: on a phone each list keeps `#`, the asset and one
+ * figure, and the figure's header is a small menu (the app's dropdown) that switches the figure for every row at once.
  * From sm the table's own header shows instead (`desktop`). Labels are passed translated: one wider than its figures
  * ("Gebühren-APY") reads whole over the free end of the asset's header beside it, up to 11rem.
  */
@@ -153,7 +153,7 @@ export function PhoneFigureMenu<K extends string>({
 }
 
 /**
- * The header of a detail or Portfolio table's phone figure column (C49): phones only, the figure
+ * The header of a detail or Portfolio table's phone figure column: phones only, the figure
  * menu right-aligned at the strip's end. Put it right after the name's header; `PhoneFigureColumnCell` fills the rows.
  */
 export function PhoneFigureColumnHeader<K extends string>({
@@ -174,7 +174,7 @@ export function PhoneFigureColumnHeader<K extends string>({
   )
 }
 
-/** A row's cell in a phone figure column (C49): phones only, the figure the header's menu picked, right-aligned. */
+/** A row's cell in a phone figure column: phones only, the figure the header's menu picked, right-aligned. */
 export function PhoneFigureColumnCell({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <td className={cn(PHONE_FIGURE_BODY, className)} data-testid="phone-figure-value">

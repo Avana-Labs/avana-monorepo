@@ -39,7 +39,7 @@ describe("Borrow fill amounts (M26)", () => {
     expect(repayMaxFillAmount(0n, 1_000_000n)).toBe("0")
   })
 
-  // S7-37: Max reads "500", not "500.001215", and still repays the rest of that cent, so no dust is owed.
+  // Max reads "500", not "500.001215", and still repays the rest of that cent, so no dust is owed.
   it("repays the whole debt for an amount within a cent of it, and only what is typed otherwise", () => {
     const state = { assets: { "s:gho": { snapshot: { priceUsd6: 1_000_000n } } } } as never
     const position = { assetId: "s:gho" }
@@ -63,7 +63,7 @@ describe("Borrow fill amounts (M26)", () => {
   })
 })
 
-// S7-13: USDC / USDT opened from "Uniswap v4 Stable LPs" was reviewed under "Uniswap v4 Loop Smart".
+// USDC / USDT opened from "Uniswap v4 Stable LPs" was reviewed under "Uniswap v4 Loop Smart".
 describe("the wallet's LP of the opened pool, when the opened market holds none", () => {
   const market = (spokeId: string, name = "USDC / USDT") => ({ spokeId, display: { name } })
   const markets = {

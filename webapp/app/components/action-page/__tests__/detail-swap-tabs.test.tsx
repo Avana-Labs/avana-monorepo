@@ -90,7 +90,7 @@ describe("detail pages: Swap is a tab, the action stays alone", () => {
     expectActionAlone("swap-action")
   })
 
-  // B11: four one-word tabs, no Swap tab on a pool.
+  // Four one-word tabs, no Swap tab on a pool.
   it("Borrow pool: Pledge | Remove | Increase | Collect, with no Swap tab", () => {
     render(<PoolBorrowSidebar detail={poolDetail} />)
     expect(tabLabels()).toEqual(["Pledge", "Remove", "Increase", "Collect"])
@@ -116,7 +116,7 @@ describe("Swap tab prefill", () => {
 
   it("buys a single asset, and leaves a token the Swap form does not trade to its default", () => {
     expect(swapPrefill(["GHO"])).toEqual({ to: "gho" })
-    // cbBTC trades since R2#15 (every borrowable token is on the Buy list); a token it never lists (PEPE) still does not.
+    // cbBTC trades (every borrowable token is on the Buy list); a token it never lists (PEPE) still does not.
     expect(swapPrefill(["cbBTC"])).toEqual({ to: "cbbtc" })
     expect(swapPrefill(["PEPE"])).toEqual({})
     expect(swapPrefill(["PEPE", "USDC"])).toEqual({ to: "usdc" })
@@ -139,7 +139,7 @@ describe("Swap tab bundle", () => {
     }
   })
 
-  // C16: full-page actions have no Swap tab, so their client loads no Swap form at all.
+  // Full-page actions have no Swap tab, so their client loads no Swap form at all.
   it("keeps every Swap form out of the full-page actions' client", () => {
     const source = readFileSync(resolve(__dirname, "../../../..", "app/components/action-page/action-page-client.tsx"), "utf8")
     expect(source).not.toMatch(/swap-action|swap-page-client/)

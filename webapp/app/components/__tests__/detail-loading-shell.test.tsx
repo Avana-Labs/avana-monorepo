@@ -72,19 +72,19 @@ describe("detail page loading shell", () => {
         : "Deposited"
     expect(within(hero).getByText(firstTab)).toBeTruthy()
 
-    // The identity row is one chip tall, as the page's is (C13), so the panel and chart do not move (they sat 19px low when the shell's line was shorter than the page's).
+    // The identity row is one chip tall, as the page's is, so the panel and chart do not move (they sat 19px low when the shell's line was shorter than the page's).
     const identityRow = getByTestId("detail-contract-line-skeleton")
     expect(identityRow.className).toMatch(/\bmin-h-6\b/)
     for (const chip of Array.from(identityRow.children)) expect(chip.className).toMatch(/\bh-6\b/)
 
-    // The sidebar: the page's tabs, Swap included, on the title's divider line as the page's rail is (UX18).
+    // The sidebar: the page's tabs, Swap included, on the title's divider line as the page's rail is.
     const sidebar = getByTestId("detail-sidebar-skeleton")
     expect(within(sidebar).getAllByRole("tab", { hidden: true }).map((tab) => tab.textContent)).toEqual(tabs)
     expect(sidebar.querySelector(`.${railTop}`)).not.toBeNull()
     expect(within(sidebar).getAllByTestId("action-amount-card").length).toBeGreaterThan(0)
   })
 
-  // C32: the shell drew a leverage ruler that then went. S7-103: the form now always shows its
+  // The shell drew a leverage ruler that then went. The form now always shows its
   // ruler, so the shell draws it too, at rest, and nothing appears or goes when the form takes over.
   it("draws Loop's panel with its two cards and the leverage ruler, and no stats strip under the chart", () => {
     navigation.pathname = "/loop/markets/eth-usdt--usdt"

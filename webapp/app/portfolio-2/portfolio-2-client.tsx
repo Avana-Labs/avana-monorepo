@@ -86,7 +86,7 @@ export function Portfolio2Client() {
     figuresSettled,
   )
 
-  // The phone bar's actions follow the wallet's own positions (C23).
+  // The phone bar's actions follow the wallet's own positions.
   const pledgeable = useMemo(() => unpledged.pools.map((pool) => pool.marketId), [unpledged.pools])
   const loopable = useMemo(() => loops.available.map((row) => row.market.id), [loops.available])
   const depositable = useMemo(() => wallet.tokens.map((token) => token.marketId), [wallet.tokens])
@@ -132,7 +132,7 @@ export function Portfolio2Client() {
                 ariaLabel={t("Portfolio tabs")}
                 className="border-b-0 max-sm:w-full"
                 listClassName={cn("w-max gap-6 sm:gap-7", TAB_FILL_LIST_CLASS)}
-                // The section title's type, muted until chosen (P28); four equal columns on a phone (C24).
+                // The section title's type, muted until chosen (P28); four equal columns on a phone.
                 tabClassName={cn(TAB_CLASS, TAB_FILL_CLASS)}
               />
             </div>

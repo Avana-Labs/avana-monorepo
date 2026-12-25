@@ -15,14 +15,6 @@ const MULTIPLY_LOOP_BORROW_VERB = "Borrow" as const
 const MULTIPLY_LOOP_SUPPLY_LABEL = "Supply {collateral}" as const
 const MULTIPLY_LOOP_BORROW_LABEL = "Borrow {borrow}" as const
 
-export function formatMultiplyLoopSupplyLabel(collateralSymbol: string) {
-  return `${MULTIPLY_LOOP_SUPPLY_VERB} ${displaySymbol(collateralSymbol)}`
-}
-
-export function formatMultiplyLoopBorrowLabel(borrowSymbol: string) {
-  return `${MULTIPLY_LOOP_BORROW_VERB} ${displaySymbol(borrowSymbol)}`
-}
-
 /** Resolve the collateral/borrow roles used by Multiply activity and receipt labels. */
 export function getMultiplyActivityMarketSymbols(marketId?: string) {
   if (!marketId) return null
@@ -77,12 +69,4 @@ export function translateMultiplyLoopBorrowLabel(t: (key: string) => string, bor
     "{borrow}",
     displaySymbol(borrowSymbol),
   )
-}
-
-export function translateMultiplyLoopMarketLabel(
-  t: (key: string) => string,
-  collateralSymbol: string,
-  borrowSymbol: string,
-) {
-  return `${translateMultiplyLoopSupplyLabel(t, collateralSymbol)} · ${translateMultiplyLoopBorrowLabel(t, borrowSymbol)}`
 }

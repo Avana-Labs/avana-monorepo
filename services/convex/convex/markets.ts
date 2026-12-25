@@ -471,7 +471,7 @@ async function* newestFirst<T extends { at: number; _creationTime: number }>(str
 
 /**
  * The market's activity rows after the log `after` (a row's `id`, or a page's `next`), newest first. The feed reads the
- * stored logs of the 30 days `ingest/apply.ts` keeps (B7: the page stopped at its newest 25 rows, so a deposit
+ * stored logs of the 30 days `ingest/apply.ts` keeps (the page stopped at its newest 25 rows, so a deposit
  * of two weeks ago could not be reached). A page reads at most 4 logs per row it may show and says where it stopped,
  * so a market whose logs the page does not show never reads its whole history in one call.
  */

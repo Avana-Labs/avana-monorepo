@@ -31,7 +31,7 @@ const NONCE_WHEN_NEEDED = "when-needed"
 
 export const siweConfig: SIWEConfig = {
   // ConnectKit asks for a nonce on every page and every 5 minutes, signed in or not. A signed-in wallet signs nothing,
-  // so it gets one only if it is asked to sign in again (S7-109).
+  // so it gets one only if it is asked to sign in again.
   getNonce: async () => (getSiweSession() ? NONCE_WHEN_NEEDED : fetchNonce()),
 
   // ConnectKit awaits this, though its type says a plain string.
@@ -60,7 +60,7 @@ export const siweConfig: SIWEConfig = {
   // ConnectKit polls this to know whether the wallet is already signed in. The root
   // layout hydrates this non-secret wallet metadata from the HttpOnly session.
   getSession: async () => {
-    // After a disconnect the server session stays (#40): reconnecting the same wallet reads it back instead of asking
+    // After a disconnect the server session stays: reconnecting the same wallet reads it back instead of asking
     // to sign again. ConnectKit also asks right after a disconnect and every 5 minutes, so it is read back only for the
     // wallet connected now; with none connected the page stays signed out.
     const session = getSiweSession() ?? (await resumeSiweSession(readConnectedWallet()))
@@ -68,7 +68,7 @@ export const siweConfig: SIWEConfig = {
     return { address: session.wallet as `0x${string}`, chainId: TARGET_CHAIN_ID }
   },
 
-  // A wallet disconnect keeps the sign-in until it expires (#40); Log out in the account panel ends it.
+  // A wallet disconnect keeps the sign-in until it expires; Log out in the account panel ends it.
   signOut: async () => {
     parkSiweSession()
     return true

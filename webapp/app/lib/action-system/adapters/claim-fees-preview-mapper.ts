@@ -20,7 +20,7 @@ export function mapBorrowRewardsClaimPreviewToActionUi(options: {
   marketLabel: string
   tokenTotals: Record<string, number>
   blockedReason?: string | null
-  /** The network cost now, once known: collecting less than it costs loses money, and the review says so (SM-3). */
+  /** The network cost now, once known: collecting less than it costs loses money, and the review says so. */
   networkCostUsd?: number | null
 }): ActionPreviewUi {
   const tokenRows = Object.entries(options.tokenTotals)
@@ -37,7 +37,7 @@ export function mapBorrowRewardsClaimPreviewToActionUi(options: {
 
   // The claim total sits next to per-token rows that always show cents (each is
   // < $100). Format the total exactly too, so $68.99 + $42.11 reads "$111.10" and
-  // not a cents-dropping "$111". (#25)
+  // not a cents-dropping "$111".
   const claimTotalLabel = formatActionUsd(options.claimUsd, { exact: true })
 
   const feeUsd =

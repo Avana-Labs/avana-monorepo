@@ -58,7 +58,7 @@ function scrollRoomBelow(anchor: HTMLElement | null, panelHeight: number) {
 
 /**
  * On the phone rail, scroll a partly hidden pill fully into view before its panel anchors to it, clear of the rail's
- * edge fade (M2).
+ * edge fade.
  */
 function revealInRail(anchor: HTMLElement | null) {
   const rail = anchor?.parentElement

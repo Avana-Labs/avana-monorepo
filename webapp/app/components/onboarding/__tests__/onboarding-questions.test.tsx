@@ -120,7 +120,7 @@ describe("onboarding: which DEXs", () => {
     expect(savePreferences).toHaveBeenCalledWith({ preferences: { dexSources: ["uniswap", "sushiswap"] } })
   })
 
-  // S7-04: only the old steps' contents came back. Their page layout would push the block down.
+  // Only the old steps' contents came back. Their page layout would push the block down.
   it.each([
     ["the name question", () => <PersonalizeStep existing={null} onContinue={vi.fn()} />, "onboarding-personalize"],
     ["the DEX question", () => <LiquiditySourceStep existing={null} onBack={vi.fn()} onContinue={vi.fn()} />, "onboarding-dex-sources"],

@@ -68,7 +68,7 @@ function PlainTrigger({ label, className, onIntent }: Props & { onIntent?: (open
  */
 export function RowMoreMenu(props: Props) {
   // Hover and focus only preload; the swap happens on click, so keyboard focus never lands on a removed button. The
-  // named button stays until the menu has loaded, so the first click always opens it (S7-39); if the load fails, the
+  // named button stays until the menu has loaded, so the first click always opens it; if the load fails, the
   // next click tries again.
   const [Panel, setPanel] = useState<PanelComponent | null>(null)
   const mounted = useRef(true)

@@ -4,7 +4,7 @@ import { chainPublicClient } from "./public-client"
 import { everyWhileInUse } from "./visible-interval"
 
 /**
- * One reader per chain for everything a page shows about a wallet (S7-107).
+ * One reader per chain for everything a page shows about a wallet.
  *
  * Borrow, Loop, Lend, the wallet's tokens and its LP NFTs each read the chain on their own timers and events, and asked
  * for the same accounts and balances up to 38 times around one action. They now read through one SNAPSHOT: a block and

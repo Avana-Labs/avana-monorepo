@@ -8,7 +8,7 @@ import { TOKEN_SCALE, mulDiv } from "./units"
  *   BorrowedAssetUSD = BorrowedAmount × TokenPriceUSD
  *   TotalBorrowedUSD = Σ BorrowedAssetUSD
  *
- * Repricing (D2): the engine stores debt in USD6 fixed at borrow time plus an interest index. To
+ * Repricing: the engine stores debt in USD6 fixed at borrow time plus an interest index. To
  * keep the USD value tracking the borrowed token's spot price (so a volatile/depegged debt moves),
  * reprice the whole current debt by the price ratio currentPrice/priceAtBorrow — algebraically
  * identical to holding the debt in token units and valuing at the current price. A no-op when the
@@ -19,11 +19,6 @@ import { TOKEN_SCALE, mulDiv } from "./units"
 export function borrowedAssetUsd6(tokenAmountWad: bigint, priceUsd6: bigint): bigint {
   if (tokenAmountWad <= 0n || priceUsd6 <= 0n) return 0n
   return mulDiv(tokenAmountWad, priceUsd6, TOKEN_SCALE)
-}
-
-/** Σ over borrowed single-token positions — the canonical TotalBorrowedUSD. */
-export function totalBorrowedUsd6(positions: ReadonlyArray<{ tokenAmountWad: bigint; priceUsd6: bigint }>): bigint {
-  return positions.reduce((sum, p) => sum + borrowedAssetUsd6(p.tokenAmountWad, p.priceUsd6), 0n)
 }
 
 /**

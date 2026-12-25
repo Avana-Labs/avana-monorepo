@@ -4,7 +4,6 @@ import * as React from "react"
 import { isLighthouseAuditMode } from "@sandbox/app/lib/test-mode"
 import { PriceStatusContext, TokenPricesContext } from "@/app/lib/prices/token-prices-context"
 import { priceKey } from "./format"
-import { PRICE_FIXTURE } from "./price-fixture"
 import { stockPriceMap } from "./canonical"
 import {
   applyCachedStockPrices,
@@ -51,49 +50,6 @@ const ConvexTokenPricesSubscriber = React.lazy(() => import("./convex-token-pric
 export function usePriceFor(): (symbol: string) => number | undefined {
   const map = React.useContext(TokenPricesContext)
   return React.useCallback((symbol: string) => map[priceKey(symbol)], [map])
-}
-
-/**
- * REACTIVE canonical price lookup for client components: the live oracle price from
- * context (re-renders when the overlay lands) with the deterministic PRICE_FIXTURE as a
- * fallback. Use this instead of the non-reactive `canonicalPriceUsd` module read — that
- * one is captured once at first render and never updates when the live prices arrive, so
- * a token stays pinned to the fixture (e.g. AAVE $105) even after the oracle refreshes.
- * The fixture fallback keeps SSR and the first client paint identical (no hydration
- * mismatch) and always resolves a known token to a price rather than its bare symbol.
- */
-export function useCanonicalPriceFor(): (symbol: string) => number | undefined {
-  const live = usePriceFor()
-  return React.useCallback((symbol: string) => live(symbol) ?? PRICE_FIXTURE[symbol.trim().toUpperCase()], [live])
-}
-
-/** Freshness of the oracle prices — read this to show a "prices may be stale" indicator. */
-export function usePriceFreshness(): PriceFreshness {
-  const status = React.useContext(PriceStatusContext)
-  const [now, setNow] = React.useState<number | null>(null)
-  React.useEffect(() => {
-    if (status === undefined) return undefined
-    const tick = () => {
-      if (document.visibilityState === "visible") setNow(Date.now())
-    }
-    tick()
-    const id = window.setInterval(tick, 60_000)
-    document.addEventListener("visibilitychange", tick)
-    return () => {
-      window.clearInterval(id)
-      document.removeEventListener("visibilitychange", tick)
-    }
-  }, [status])
-
-  if (status === undefined) return { stale: false, updatedAt: null, ageMs: null }
-  if (status.updatedAt == null) return { stale: true, updatedAt: null, ageMs: null }
-  if (now == null) return { stale: false, updatedAt: status.updatedAt, ageMs: null }
-  const ageMs = Math.max(0, now - status.updatedAt)
-  return {
-    stale: ageMs > status.staleAfterMs,
-    updatedAt: status.updatedAt,
-    ageMs,
-  }
 }
 
 /**
@@ -176,10 +132,9 @@ export function TokenPricesProvider({
 
 /**
  * The page renders here once, at a stable position. The lazy Convex subscriber is a SIBLING
- * behind `<Suspense fallback={null}>` that publishes prices up through state. It used to wrap
- * the page with `<Suspense fallback={children}>`, which made SSR stream the whole page twice
- * (fallback copy + hidden resolved copy — two <main> elements, ~2x HTML) and remounted the page
- * subtree when the chunk loaded.
+ * behind `<Suspense fallback={null}>` that publishes prices up through state. Wrapping the page in
+ * `<Suspense fallback={children}>` instead would make SSR stream the page twice (fallback copy + hidden
+ * resolved copy) and remount the page subtree when the chunk loads.
  */
 function RealtimeTokenPrices({ seed, children }: { seed: Record<string, number>; children: React.ReactNode }) {
   const [live, setLive] = React.useState<LivePrices | null>(null)

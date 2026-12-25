@@ -51,7 +51,7 @@ function renderSection(access: TransactAccess, balances: Record<string, number>)
   return render(wrap(<AssetsYouCanBorrowSection collateralLabel="WETH / USDC" assets={[usdc, gho]} />))
 }
 
-// D7: Assets You Can Borrow shows the connected wallet's balance of each asset, in the Activity History's look.
+// Assets You Can Borrow shows the connected wallet's balance of each asset, in the Activity History's look.
 describe("a detail table's Wallet balance column", () => {
   it("shows the amount, then its USD value muted, on one line, and a zero amount for an asset the wallet holds none of", () => {
     renderSection("ready", { "chain-1-core-usdc": 1250 })
@@ -112,7 +112,7 @@ describe("Assets You Can Borrow in the Activity History's look", () => {
     expect(classesOf(cells[0])).not.toContain("text-[15px]")
     expect(classesOf(cells[0])).not.toContain("hidden")
     expect(classesOf(within(table).getByRole("columnheader", { name: "#" }))).toContain("sm:max-xl:hidden")
-    // C49: a phone's one figure (APY first), right-aligned; from sm APY's own column, a 14px figure.
+    // A phone's one figure (APY first), right-aligned; from sm APY's own column, a 14px figure.
     expect(classesOf(cells[2])).toEqual(expect.arrayContaining(["sm:hidden", "text-right"]))
     expect(cells[2]!.textContent).toBe(cells[3]!.textContent)
     expect(classesOf(cells[3])).toEqual(

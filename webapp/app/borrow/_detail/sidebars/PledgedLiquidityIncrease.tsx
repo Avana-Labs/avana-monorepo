@@ -36,7 +36,7 @@ import { useFrozenMarket } from "@/app/lib/borrow-system/use-frozen-markets"
 
 /**
  * The pool's Increase: adds both tokens to a pledged LP position, on the same action card as Pledge, Remove and
- * Collect (B10): one amount card per token with its balance and Max, the fee, network cost, collateral and
+ * Collect: one amount card per token with its balance and Max, the fee, network cost, collateral and
  * health factor rows, the brand "Increase" button, then Review, the wallet's one prompt and the receipt.
  */
 
@@ -70,7 +70,7 @@ type Quote = {
 }
 
 /**
- * A reviewed increase's summary rows (A12): the fee and network cost always show; the minimums the call accepts and
+ * A reviewed increase's summary rows: the fee and network cost always show; the minimums the call accepts and
  * the slippage they allow open under "Show more".
  */
 export function increaseSummaryRows(
@@ -135,7 +135,7 @@ export function PledgedLiquidityIncrease({
   const { exact, compact } = useCurrency()
   const session = useBorrowSessionContextOptional()
   const balances = useConvexProductWalletBalances(wallet)
-  // C15: the largest pledged NFT until another is picked.
+  // The largest pledged NFT until another is picked.
   const [pickedId, setPositionId] = useState("")
   const position = positions.find((entry) => entry.id === pickedId) ?? positions[0]
   const [amounts, setAmounts] = useState<[string, string]>(["", ""])
@@ -373,7 +373,7 @@ export function PledgedLiquidityIncrease({
         functionName: "addLiquidity",
         args: [quote.adapter, quote.positionKey, quote.amounts, quote.feeReserveId, quote.fee, pull],
       })
-      // "Submitted" only once the wallet has signed and the chain has the transaction (B5).
+      // "Submitted" only once the wallet has signed and the chain has the transaction.
       const sent = await sendRouterCall({
         chain,
         wallet: signer,

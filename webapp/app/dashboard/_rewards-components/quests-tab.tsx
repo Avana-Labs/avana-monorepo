@@ -1,6 +1,5 @@
 "use client"
 
-import { useEffect, useState } from "react"
 import {
   ArrowRight,
   Droplets,
@@ -20,7 +19,6 @@ import {
 import { CarouselArrowButtons, useOverflowCarousel } from "@/app/components/carousel-arrow-buttons"
 import { type RewardsPromoTabId, type RewardsQuestIconId, type RewardsQuest } from "@/app/lib/data/rewards/catalog"
 import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
-import { UnderlineTabStrip } from "@/app/components/tab-primitives"
 import { SECONDARY_BUTTON_LOOK_CLASS } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { LendAccountSection } from "./lend-account-section"
@@ -179,7 +177,7 @@ function AvanaQuestCard({
             "mt-3 inline-flex h-9 w-full items-center justify-center gap-1.5 px-3 text-[13px] font-normal transition-colors [&_svg]:size-4",
             // The row buttons' h-8 and 13px, across the card.
             compact && cn(ROW_BUTTON_CLASS, "w-full"),
-            // B2: an open quest's button is the shared gray secondary look, never a cyan tint; only Claim is brand.
+            // An open quest's button is the shared gray secondary look, never a cyan tint; only Claim is brand.
             loading
               ? "animate-pulse rounded-radius-sm bg-muted/60 text-transparent"
               : isClaimable
@@ -222,45 +220,6 @@ function AvanaQuestCard({
         ) : null}
       </Card>
     </div>
-  )
-}
-
-function RewardsPromoPanel({
-  promoTabs,
-  questsByTab,
-  onTaskAction,
-}: {
-  promoTabs: ReadonlyArray<{ id: RewardsPromoTabId; label: string }>
-  questsByTab: Record<RewardsPromoTabId, RewardsQuest[]>
-  onTaskAction: (taskId: string) => Promise<unknown>
-}) {
-  const { t } = useTranslation()
-  const [activePromoTab, setActivePromoTab] = useState<RewardsPromoTabId>(promoTabs[0]?.id ?? "getting-started")
-
-  useEffect(() => {
-    const activateFromHash = () => {
-      const hash = window.location.hash.slice(1)
-      if (hash === "dashboard-borrow-account") setActivePromoTab("borrow")
-      if (hash === "dashboard-lend-account") setActivePromoTab("lend")
-    }
-
-    activateFromHash()
-    window.addEventListener("hashchange", activateFromHash)
-    return () => window.removeEventListener("hashchange", activateFromHash)
-  }, [])
-
-  return (
-    <section className="space-y-6">
-      <UnderlineTabStrip
-        items={promoTabs.map((tab) => ({ id: tab.id, label: t(tab.label) }))}
-        value={activePromoTab}
-        onChange={setActivePromoTab}
-        ariaLabel={t("Rewards quest categories")}
-        listClassName="w-max min-w-full gap-6 px-2 sm:gap-9 sm:px-0"
-      />
-
-      <RewardsPromoContent activePromoTab={activePromoTab} questsByTab={questsByTab} onTaskAction={onTaskAction} />
-    </section>
   )
 }
 
@@ -377,23 +336,6 @@ export function RewardsQuestSection({
           </ul>
         </div>
       </div>
-    </div>
-  )
-}
-
-/** Rewards quests surface: Avana-specific onboarding and challenge task tabs. */
-export function QuestsTab({
-  promoTabs,
-  questsByTab,
-  onTaskAction,
-}: {
-  promoTabs: ReadonlyArray<{ id: RewardsPromoTabId; label: string }>
-  questsByTab: Record<RewardsPromoTabId, RewardsQuest[]>
-  onTaskAction: (taskId: string) => Promise<unknown>
-}) {
-  return (
-    <div className="space-y-6">
-      <RewardsPromoPanel promoTabs={promoTabs} questsByTab={questsByTab} onTaskAction={onTaskAction} />
     </div>
   )
 }

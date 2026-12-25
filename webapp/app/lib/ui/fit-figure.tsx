@@ -37,7 +37,7 @@ function textWidth(text: string, style: CSSStyleDeclaration, px: number): number
 }
 
 /**
- * A figure that always fits its box, on one line and in full (S7-98): it steps its size down, then drops its decimals,
+ * A figure that always fits its box, on one line and in full: it steps its size down, then drops its decimals,
  * then goes compact ("$1,234,567.89", "$1,234,568", "$1.23M"). Its size is its parent's, so set the text size there,
  * never in `className`. The box is whatever the parent leaves it, so put it in a cell that can shrink (`min-w-0`)
  * beside a label that cannot. The full figure stays as its title when any digit is dropped.

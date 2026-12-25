@@ -144,8 +144,6 @@ export function useConvex() {
   return sandboxClient
 }
 
-export type { Preloaded } from "./preload"
-
 /** There is no sign-in: the sandbox wallet is always the authenticated identity. */
 export function useConvexAuth() {
   return { isLoading: false, isAuthenticated: true }

@@ -4,7 +4,7 @@ import { borrowMarketFromSnapshot, emptyBorrowSystemState } from "@/app/lib/borr
 import type { BorrowSystemState } from "@/app/lib/borrow-system/model/types"
 import { RAY, WAD } from "@/app/lib/borrow-system/model/units"
 
-/** Wallet accounts for the collateral and position picker tests (C15), on chain and in Sandbox. */
+/** Wallet accounts for the collateral and position picker tests, on chain and in Sandbox. */
 export const WALLET = "0x00000000000000000000000000000000000000aa"
 
 export const CHAIN_MARKETS = {

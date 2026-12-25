@@ -61,7 +61,7 @@ export function useWalletConnected(): boolean {
 }
 
 /**
- * The connected wallet's balances for a detail page's tables (D7), from the session data the detail sidebars already
+ * The connected wallet's balances for a detail page's tables, from the session data the detail sidebars already
  * read: the Lend session's token balances and the Borrow session's LP balances. No query of its own.
  */
 /** A native token and its wrapped form: on a chain Earn's ETH reserve is the wallet's WETH, read under one name. */

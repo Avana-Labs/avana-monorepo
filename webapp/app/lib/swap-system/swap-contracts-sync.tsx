@@ -7,7 +7,7 @@ import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { SWAP_CHAIN_ID } from "./catalog"
 import { swapProviderFor } from "./providers"
 
-/** A pool Avana deployed for swaps, as the manifest lists it (A11: Ethereum Sepolia's Uniswap swaps). */
+/** A pool Avana deployed for swaps, as the manifest lists it (Ethereum Sepolia's Uniswap swaps). */
 export type ManifestSwapPool =
   | { venue: "uniswap-v4"; currency0: string; currency1: string; fee: number; tickSpacing: number; hooks: string }
   | { venue: "uniswap-v3"; token0: string; token1: string; fee: number }

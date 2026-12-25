@@ -1,5 +1,5 @@
 /**
- * Even gaps between a desktop table's columns (F17), worked out before anything paints. Equal column widths still leave
+ * Even gaps between a desktop table's columns, worked out before anything paints. Equal column widths still leave
  * uneven gaps, as one column's figures ("25.00K USDC") fill it while the next ("4.80%") leaves a hole. So each table
  * states how wide each column's widest content is, and the room left in the row is shared out equally.
  *

@@ -56,7 +56,7 @@ describe("borrowMarketFromSnapshot Spoke name", () => {
     expect(borrowMarketFromSnapshot(row("m", "pool", SPOKE_A), [])).not.toHaveProperty("spokeName")
   })
 
-  // S7-102: "Loop" is another product's name; what sets these pools apart on Borrow is their fee.
+  // "Loop" is another product's name; what sets these pools apart on Borrow is their fee.
   it("names the Spoke of the pools whose hook sets the fee without the word Loop", () => {
     const name = (spokeName: string) => borrowMarketFromSnapshot({ ...row("m", "pool", SPOKE_A), spokeName }, []).spokeName
     expect(name("Uniswap v4 Loop Smart")).toBe("Uniswap v4 Dynamic Smart")

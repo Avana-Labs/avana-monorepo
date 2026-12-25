@@ -2,7 +2,7 @@ import { dexLinksFor } from "@/app/lib/detail-page/dex-links"
 import type { BorrowMarketId } from "@/app/lib/markets/filters"
 
 /**
- * A detail page's three "learn more" links, one click each and no menu (C36):
+ * A detail page's three "learn more" links, one click each and no menu:
  * - a pool page (Borrow pool, Loop): the pool on its DEX, X's search for the pair, the DEX on DeFiLlama;
  * - a token page (Lend, Borrow asset): the token on CoinGecko, X's search for it, Google News on it.
  */
@@ -13,7 +13,7 @@ export type LearnLink = {
   /** The link's name, read out and shown on hover ("Uniswap pool", "X", "DeFiLlama"). */
   label: string
   href: string
-  /** The site's own logo (C36: real logos, never a generic icon); X draws its own mark. */
+  /** The site's own logo (real logos, never a generic icon); X draws its own mark. */
   logoSrc?: string
 }
 
@@ -121,7 +121,7 @@ export function tokenLearnLinks({ symbol, name }: { symbol: string; name?: strin
 /**
  * A pool page's links: the pool on its DEX (its own page on a real chain when the pool's id is known, else the DEX's
  * pools list), X's search for the pair, and the DEX on DeFiLlama, at the venue's version (Uniswap v2, v3, v4). A
- * testnet pool is on no DEX list: its pool link is left out (B8). A pool on a venue the app has no DEX for keeps X and
+ * testnet pool is on no DEX list: its pool link is left out. A pool on a venue the app has no DEX for keeps X and
  * swaps the other two for Google News.
  */
 export function poolLearnLinks({

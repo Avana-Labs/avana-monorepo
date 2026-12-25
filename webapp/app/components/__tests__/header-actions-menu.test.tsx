@@ -33,7 +33,7 @@ const source = (path: string) => readFileSync(resolve(__dirname, path), "utf8")
 
 afterEach(() => cleanup())
 
-// H16: the wallet panel's nine Quick actions, with the links the retired header panel (M20) gave the same actions.
+// The wallet panel's nine Quick actions, with the links the retired header panel gave the same actions.
 describe("quick actions list", () => {
   it("lists nine actions in the panel's order, each with its existing link and icon", () => {
     expect(QUICK_ACTIONS.map(({ label, icon, href }) => [label, icon, href])).toEqual([

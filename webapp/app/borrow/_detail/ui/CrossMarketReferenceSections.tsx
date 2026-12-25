@@ -36,7 +36,7 @@ import {
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
 /**
- * The # shows on phones (C49: `#` · asset · one figure, the list tables' phone look) and from xl: from sm to xl the
+ * The # shows on phones (`#` · asset · one figure, the list tables' phone look) and from xl: from sm to xl the
  * row has no room to spare beside the sidebar.
  */
 const INDEX_XL_ONLY = "sm:max-xl:hidden"

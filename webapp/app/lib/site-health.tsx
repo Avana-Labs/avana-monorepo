@@ -109,7 +109,7 @@ function useVisibleNow(intervalMs: number): number {
   return now
 }
 
-/** Failed chain checks in a row before the footer says Degraded: one rate-limited read during a faucet burst flipped it (S6). */
+/** Failed chain checks in a row before the footer says Degraded: one rate-limited read during a faucet burst flipped it. */
 export const CHAIN_FAILURES_BEFORE_DEGRADED = 2
 
 /**

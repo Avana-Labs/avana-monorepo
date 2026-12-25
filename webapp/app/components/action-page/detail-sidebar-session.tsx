@@ -55,7 +55,7 @@ function SessionDrawn({ onDrawn }: { onDrawn: () => void }) {
  * Guests browse market details on public prices; the desktop sidebar's embedded actions mount
  * their own session here so the page itself never swaps providers or remounts across 1024px.
  *
- * The sidebar is on screen, at its size, from the page's first paint (T3: on a first visit it vanished and dropped in
+ * The sidebar is on screen, at its size, from the page's first paint (on a first visit it vanished and dropped in
  * late). Until the session has drawn it, the sidebar shows as it does without one (its tabs and its action card's
  * loading state, the same boxes); the session's copy is built out of sight and takes its place within one frame. The
  * session's code, its mode's session tree and the Sandbox engine all load first, and each drew nothing meanwhile.

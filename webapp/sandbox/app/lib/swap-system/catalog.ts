@@ -120,7 +120,7 @@ export const SWAP_ASSETS: SwapAsset[] = [
     minimumSwapAmount: 0.00001,
     maximumSwapAmount: 500,
   },
-  // Borrow assets the tokens above do not cover, so the Sandbox swaps every token Borrow lends (R2#15).
+  // Borrow assets the tokens above do not cover, so the Sandbox swaps every token Borrow lends.
   {
     id: "dai",
     chainId: SWAP_CHAIN_ID,
@@ -165,7 +165,7 @@ export const SWAP_ASSETS: SwapAsset[] = [
   },
   {
     // Multiply collateral (see multiply-system/catalog markets crv-crvusd, crvusd-usdt) and a Borrow asset: swap-routed
-    // like the other Borrow assets (R2#15).
+    // like the other Borrow assets.
     id: "crvusd",
     chainId: SWAP_CHAIN_ID,
     symbol: "crvUSD",

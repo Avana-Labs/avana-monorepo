@@ -60,9 +60,3 @@ export function normalizeWeights<T extends { weight: number }>(items: readonly T
   if (!(total > 0)) throw new Error("pool weights must be positive and sum to > 0")
   return items.map((i) => ({ ...i, weight: i.weight / total }))
 }
-
-/** SuppliedUSD = SuppliedLPAmount × LPPriceUSD. Rejects a negative/invalid LP amount. */
-export function suppliedUsd(lpAmount: number, lpPriceUsd: number): number {
-  if (!Number.isFinite(lpAmount) || lpAmount < 0) throw new Error(`invalid LP amount: ${lpAmount}`)
-  return lpAmount * lpPriceUsd
-}

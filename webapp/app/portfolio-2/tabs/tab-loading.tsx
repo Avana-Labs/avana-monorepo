@@ -66,7 +66,7 @@ function SpokeGroupLoading({ columns }: { columns: readonly LpTableColumn[] }) {
 
 /**
  * A row as AccountTableRow draws it: from xl its #, a 32px icon over two lines, its figures and, from xl, its button,
- * each at the widths its column shows (M1).
+ * each at the widths its column shows.
  */
 function AccountRowLoading({ cellCount }: { cellCount: number }) {
   const cellClass = useAccountCellClass()

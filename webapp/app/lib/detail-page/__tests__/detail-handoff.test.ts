@@ -13,7 +13,7 @@ function entry(href: string, title: string): DetailHandoff {
 
 afterEach(clearDetailHandoffs)
 
-// T3: what a list row shows is handed to its detail page's loading shell, kept per page.
+// What a list row shows is handed to its detail page's loading shell, kept per page.
 describe("detail hand-over", () => {
   it("keeps each page's entry under its own key", () => {
     writeDetailHandoff("lend-markets-gho", entry("/earn/assets/gho", "Gho Token"))

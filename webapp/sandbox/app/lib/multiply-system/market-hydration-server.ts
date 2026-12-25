@@ -5,14 +5,6 @@ import type { MultiplyConvexSnapshot } from "@sandbox/app/lib/multiply-system/ma
 import type { MultiplyTokenParameterRow } from "@sandbox/app/lib/multiply-system/read-model"
 import { reportServerFetchFailure } from "@sandbox/app/lib/detail-page/report-server-fetch-failure"
 
-/**
- * Server-side Convex fetchers for the multiply detail page + list. Every fetcher degrades to
- * `null`/`[]` when Convex is unconfigured or unreachable, so the page renders off the catalog.
- */
-
-export type { ConvexContractAddressRow, ConvexSeriesPoint } from "@sandbox/app/lib/borrow-system/market-hydration-server"
-export { fetchMultiplyContractAddresses, fetchTokenPrices } from "@sandbox/app/lib/borrow-system/market-hydration-server"
-
 /** Latest-day reference snapshot for a single multiply market. */
 type MultiplyMarketSnapshot = {
   slug: string

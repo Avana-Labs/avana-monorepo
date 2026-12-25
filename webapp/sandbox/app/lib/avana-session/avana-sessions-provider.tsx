@@ -158,7 +158,7 @@ function useRewardsEventBridge({
  *
  * When the shared Convex ledger IS connected, this bridge stays out of the way: the
  * shared ledger is written server-side inside the idempotent recordTransaction (keyed by
- * intent), so folding here as well would double-count a single action (H20). The client
+ * intent), so folding here as well would double-count a single action. The client
  * `recordDelta` is a no-op in connected mode, but we also skip early so the demo bridge
  * can never contribute to the shared cross-user numbers.
  */

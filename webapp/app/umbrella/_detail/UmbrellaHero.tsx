@@ -132,7 +132,7 @@ export function UmbrellaHero() {
       {/* As tall as the action card's tab row beside it, so the two rows share one line. */}
       {/* A phone has no action card beside it: the title sits at the top, 16px over the figures, as Earn's does. */}
       <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 lg:mb-3 lg:min-h-9">
-        {/* DS1: the page's title at Rewards' size; the Learn section below explains how Umbrella works. */}
+        {/* The page's title at Rewards' size; the Learn section below explains how Umbrella works. */}
         <h1 className={PAGE_TITLE_CLASS}>Umbrella</h1>
       </div>
       {/* The grey card at every width: on a phone it holds the three figures, as Rewards' Redeemable AVA card does

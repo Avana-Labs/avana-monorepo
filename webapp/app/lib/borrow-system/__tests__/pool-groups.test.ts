@@ -54,12 +54,12 @@ describe("Borrow pool groups", () => {
     expect(rows[0]).toMatchObject({ tvlUsd: 400, ltv: 90, availableUsd: 1_000, feeTier: "", aprMin: 5 })
     expect(rows[0]!.capacityFilledPct).toBeCloseTo(17.5, 9)
     expect(rows[1]!.feeTier).toBe("Full range")
-    // S7-12: the row names every band market it stands for, so a wallet's LP in any of them counts.
+    // The row names every band market it stands for, so a wallet's LP in any of them counts.
     expect(rows[0]!.bandIds).toEqual(["full", "custom"])
     expect(rows[1]!.bandIds).toBeUndefined()
   })
 
-  // S7-105: a pool listed again has two Custom range markets. It is still one row, and it stands for all three markets,
+  // A pool listed again has two Custom range markets. It is still one row, and it stands for all three markets,
   // so collateral and a wallet's LP in the older market keep counting.
   it("keeps a pool with an older and a newer Custom range as one row over all its markets", () => {
     const relisted = [...docs, { chainId: 1, slug: "newer", marketId: "12", kind: "custom-range" as const, pool: POOL }]
@@ -88,7 +88,7 @@ describe("Borrow pool groups", () => {
       collateralPositions: [{ id: "p", positionKey: `0x${"0".repeat(63)}a`, marketId: "custom" }],
     } as unknown as BorrowAccountState
     const options = poolNftOptions(account, ["full", "custom"])
-    // C15: the unpledged LP largest first.
+    // The unpledged LP largest first.
     expect(options.map((option) => [option.source, option.marketId])).toEqual([
       ["pledged", "custom"],
       ["wallet", "custom"],
@@ -101,7 +101,7 @@ describe("Borrow pool groups", () => {
     expect(bandForAction("claim", [], ["full", "custom"])).toBe("full")
   })
 
-  it("C15 lists the pledged NFTs largest first with their value, so Remove, Collect fees and Increase open on it", () => {
+  it("lists the pledged NFTs largest first with their value, so Remove, Collect fees and Increase open on it", () => {
     const state = chainBorrowState()
     const bands = [CHAIN_MARKETS.small.slug, CHAIN_MARKETS.large.slug]
     const options = poolNftOptions(state.accounts[WALLET], bands, state.markets)

@@ -35,7 +35,7 @@ const REDEEM_SNAP_MS = 800
 /**
  * The page where points are spent on the temporary fee discount (`/actions/redeem`), on the same stages as every
  * other action: configure, review, processing and the receipt. The amount is typed, in whole blocks of AVA, within the
- * wallet's points and the cap on the discount it may hold at once; Convex checks both again (S7-73).
+ * wallet's points and the cap on the discount it may hold at once; Convex checks both again.
  */
 export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?: string }) {
   const descriptor = getActionDescriptor("rewards", "claim")
@@ -248,7 +248,7 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
       {stage === "success" && successUi ? <ActionSuccessStage success={successUi} closeHref={closeHref} /> : null}
 
       {isConfigureVisibleStage(stage) ? (
-        // The form itself from the first paint, at 0: the points only bring the balance (S7-103).
+        // The form itself from the first paint, at 0: the points only bring the balance.
         <div className="contents" onBlur={settleAmount}>
           <ActionConfigureStage
             stage={stage === "error" ? "configure" : stage}

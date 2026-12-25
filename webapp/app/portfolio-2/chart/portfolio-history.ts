@@ -38,7 +38,7 @@ export function utcDayStart(ms: number): number {
 /**
  * Chain mode: the wallet's stored points as chart lines, everything before now (the hero ends every line on the live
  * figure). Points come a day apart before the last week and after every change and hourly within it, so 1D moves the
- * same day (#27). Borrowed prefers the accounts' own daily debt, which reaches back before the first snapshot, with
+ * same day. Borrowed prefers the accounts' own daily debt, which reaches back before the first snapshot, with
  * today's points after it. A point without debt has no health factor. Pledged and staked come from the points that
  * kept them (older rows did not), for the hero's summary only.
  */
@@ -68,7 +68,7 @@ export function snapshotHistory(
   }
 }
 
-/** A recorded point of the figures: a Sandbox session's own moves after its seeded history (#27). */
+/** A recorded point of the figures: a Sandbox session's own moves after its seeded history. */
 export type FigurePoint = { at: number; figures: HistoryFigures }
 
 /** Points closer together than this are one point on the chart: several actions in a row drew a scribble at its edge. */

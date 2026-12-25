@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// What a rewind takes back besides the log itself (B10: notifications and points outlived a rewound log).
+// What a rewind takes back besides the log itself (notifications and points outlived a rewound log).
 // `applyPage` (ingest/apply.ts) does five things per stored log of a wallet: notes its first sign (lib/membership.ts),
 // awards the log's quest and "Connect your wallet" (lib/rewards.ts), activates its referral (lib/referrals.ts), adds a
 // Lend supply's USD to the volume total, and notifies the wallet (lib/notifications.ts). `undoDerivedOfLog` undoes each

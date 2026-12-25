@@ -23,16 +23,6 @@ function fixedToNumber(value: bigint, decimals: number) {
   return Number.parseFloat(formatFixed(value, decimals))
 }
 
-/**
- * Single source of truth for a borrowable asset's displayed/paid borrow APR:
- * the base borrow rate PLUS the risk premium. The borrow list, the dashboard debt
- * rows, and the action page all resolve the headline rate through this one helper so
- * they can never drift to base-only on one surface and base+premium on another (C2).
- */
-export function resolveBorrowAprPct(baseBorrowAprWad: bigint, riskPremiumWad: bigint): number {
-  return fixedToNumber(baseBorrowAprWad + riskPremiumWad, 18) * 100
-}
-
 function visualToUi(visual: BorrowSystemState["markets"][string]["display"]["visuals"][number]): BorrowAssetVisual {
   return {
     symbol: visual.symbol,
@@ -120,7 +110,7 @@ export function selectBorrowMarketSummaries(state: BorrowSystemState, walletId: 
         .filter((asset): asset is NonNullable<typeof asset> => Boolean(asset))
         .slice(0, 5)
         .map((asset) => visualToUi(asset.display.visual)),
-      // The pool's one fee APR, as its list row and page read it (N8: Hot markets read 35.40% for a 34.80% pool).
+      // The pool's one fee APR, as its list row and page read it (Hot markets read 35.40% for a 34.80% pool).
       aprMin: feeApyPct,
       aprMax: feeApyPct,
       availableUsd: fixedToNumber(market.snapshot.availableUsd6, 6),
@@ -175,7 +165,7 @@ export function selectBorrowableAssets(
       // debt of this asset there (borrowRateWadFor: base × (1 + the market's listed premium), the rate Portfolio's
       // debt row and the repay receipt read), with the premium named apart; with no market picked, the base rate and
       // the "+X%" range across the Spoke's collaterals. The wallet's own weighted premium folded into one figure made
-      // the Borrow picker read "5.13% APY" where every other page read 4.80% +1.48% (R2#2).
+      // the Borrow picker read "5.13% APY" where every other page read 4.80% +1.48%.
       const baseAprPct = fixedToNumber(asset.borrowConfig.baseBorrowAprWad, 18) * 100
       const borrowApr = market
         ? fixedToNumber(borrowRateWadFor(state, walletId, asset.id, marketId, asset.spokeId), 18) * 100

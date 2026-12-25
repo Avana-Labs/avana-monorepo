@@ -222,7 +222,7 @@ export async function executeBorrowOnChain(deps: BorrowExecutionDeps, intent: Tr
     if (plan.pledge) {
       // Home Borrow with a wallet LP: the pledge is its own transaction first, its fee inside the router call. The
       // deployed BorrowRouter has no call that pledges and borrows at once, and a wallet batch of the two made every
-      // wallet warn (S7-54), so this is two transactions until the router gains `pledgeAndBorrow`.
+      // wallet warn, so this is two transactions until the router gains `pledgeAndBorrow`.
       const pledgeCall = plan.pledge
       const pledgeNft = await lpVaultNftPermit({
         chain,

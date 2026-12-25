@@ -22,7 +22,7 @@ import { useFastQuery } from "@/app/lib/convex/use-fast-query"
 /** Waits before the history archive is asked again, doubling each time in a row up to the longest. */
 const HISTORY_RETRY_MS = 15_000
 const HISTORY_RETRY_MAX_MS = 300_000
-/** Errors in a row after which the archive is left alone until the wallet's history changes (S7-121). */
+/** Errors in a row after which the archive is left alone until the wallet's history changes. */
 const HISTORY_MAX_ERRORS = 4
 /** Pages read in one go before the archive gets a pause. */
 const HISTORY_PAGES_AT_ONCE = 10

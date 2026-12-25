@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { heroAxisFormatter, HERO_AXIS_MASK } from "@/app/components/charts/market-hero-chart"
 import { formatChartAxis } from "@/app/components/charts/format"
 
-describe("hero chart Y-axis privacy mask (D4)", () => {
+describe("hero chart Y-axis privacy mask", () => {
   it("masks the axis labels when amounts are hidden", () => {
     const fmt = heroAxisFormatter("usdCompact", true)
     expect(fmt(40700)).toBe(HERO_AXIS_MASK)

@@ -59,7 +59,7 @@ export function ResponsiveDetailAction({
   const verb = getActionDescriptor(product, kind).primaryVerb
   const placeholderLabel = loadingLabel ?? verb
 
-  // The amount typed while the form waits is kept per action (A13): a sidebar's tabs share the page's route.
+  // The amount typed while the form waits is kept per action: a sidebar's tabs share the page's route.
   const scope = `${product}:${kind}:${asset ?? market ?? ""}`
   // Borrow's collateral card leads its amount; Repay's sits under it. The waiting form keeps the same boxes (no flicker).
   const collateralPlace = product === "borrow" && kind === "borrow" ? "above" : product === "borrow" && kind === "repay" ? "below" : null
@@ -72,7 +72,7 @@ export function ResponsiveDetailAction({
         <ActionLoadingCollateralContext.Provider value={collateralPlace}>
         <ActionLoadingCostContext.Provider value={cost}>
         <DetailSidebarActionCard>
-          {/* Loop's form has three boxes: one card here moved its button 250px up and back (S7-110). */}
+          {/* Loop's form has three boxes: one card here moved its button 250px up and back. */}
           {product === "loop" && (kind === "loop" || kind === "deleverage" || kind === "close") ? (
             <LoopLoadingPanel kind={kind} />
           ) : (

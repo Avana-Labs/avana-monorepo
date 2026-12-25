@@ -46,7 +46,7 @@ type Balances = {
   borrow: Array<{ marketId?: string; state: string; valueUsd: number; amount: number }>
 }
 
-// C44: a wallet with no LP for a pool gets some in place from the Pledge card ("Get LP").
+// A wallet with no LP for a pool gets some in place from the Pledge card ("Get LP").
 describe("Sandbox Get LP (recordLpMint)", () => {
   afterEach(() => vi.restoreAllMocks())
 

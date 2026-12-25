@@ -92,7 +92,7 @@ describe("cooldownView", () => {
 
 describe("cooldownPlan", () => {
   const TOKEN = 10n ** 18n
-  // The stake token's rule (#22): a cooldown covers the whole stake and restarts the timer; stake added during one is
+  // The stake token's rule: a cooldown covers the whole stake and restarts the timer; stake added during one is
   // not covered. The Sandbox follows it.
   it("covers the whole stake, and shows what the running cooldown covers and what it does not", () => {
     const staked = { ...position(end - DAY, 5n * TOKEN), shares: 5_005n * TOKEN, staked: 5_005n * TOKEN }

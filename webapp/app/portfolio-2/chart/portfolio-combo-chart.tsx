@@ -27,7 +27,7 @@ export const COMBO_LINE_COLORS: Record<ComboLineId, string> = {
 }
 
 export const COMBO_CHART_HEIGHT = 240
-/** Kept free right of the last point, so a line never runs into (or is cut by) the edge of the screen (S7-119). */
+/** Kept free right of the last point, so a line never runs into (or is cut by) the edge of the screen. */
 export const COMBO_CHART_END_GAP = 16
 
 /** The bands of the chart: net value and health factor share the top, Supplied and Borrowed each get a thin lane. */
@@ -89,9 +89,8 @@ export function PortfolioComboChart({
   height?: number
 }) {
   const ref = useRef<HTMLDivElement>(null)
-  // The box's own width, measured before the first paint; until then nothing is drawn. The chart used to open 720px
-  // wide and measure after it had painted: on a phone that one frame made the page 732px wide, so the pinned bar
-  // jumped out of view and back when the figures landed (a 0.09 layout shift on the live Portfolio).
+  // The box's own width, measured before the first paint; until then nothing is drawn. Painting at a fixed width
+  // first would make a phone's page wider than the screen for one frame and shift the layout.
   const [measured, setWidth] = useState<number | null>(null)
   const width = measured ?? MIN_CHART_WIDTH
   const [hoverX, setHoverX] = useState<number | null>(null)

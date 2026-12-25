@@ -243,7 +243,7 @@ describe("Rewards in Sandbox", () => {
     expect(rows[1]).toHaveTextContent("Active")
   })
 
-  // F32: at 393px the wallet, date and action wrapped to two lines in 15px. On a phone every cell is one
+  // At 393px the wallet, date and action wrapped to two lines in 15px. On a phone every cell is one
   // line at 14px, with the short address and a short date; the Action cell gives way with an ellipsis. Desktop as before.
   it("keeps every invited friend's cell to one line on a phone: 14px, the short address and date, cut never wrapped", async () => {
     vi.useFakeTimers({ toFake: ["Date"] })
@@ -288,7 +288,7 @@ describe("Rewards in Sandbox", () => {
     expect(screen.getByText("(You)")).toBeInTheDocument()
   })
 
-  // S7-70: /rewards?tab=referral showed the Leaderboard. The address names the tab, whatever was tapped before.
+  // /rewards?tab=referral showed the Leaderboard. The address names the tab, whatever was tapped before.
   it("opens the tab its address names, and a tap shows its tab until the address moves", () => {
     const selected = () => screen.getByRole("tab", { selected: true }).textContent
     const page = renderPage("referral")
@@ -391,7 +391,7 @@ describe("Rewards on Portfolio 2's type scale", () => {
     expect(figures[0]).toHaveTextContent("1,287 AVA")
   })
 
-  // UX4, C22: tabs and section titles at 17px/18px normal, a notch over the 15/16px body text.
+  // Tabs and section titles at 17px/18px normal, a notch over the 15/16px body text.
   it("draws the tabs at 17px/18px normal, muted until chosen", () => {
     renderPage()
     const tabs = within(screen.getByRole("tablist", { name: "Rewards tabs" })).getAllByRole("tab")
@@ -418,7 +418,7 @@ describe("Rewards on Portfolio 2's type scale", () => {
     }
   })
 
-  // DS1: every table at the Loop table's size (66px rows, 15px text); the rank card stays 13px.
+  // Every table at the Loop table's size (66px rows, 15px text); the rank card stays 13px.
   it("lists the leaderboard in 66px rows of 15px text, the wallet's own row in brand", () => {
     renderPage("leaderboard")
     expect(classesOf(screen.getByText("#2", { selector: "span" }).closest("div"))).toEqual(

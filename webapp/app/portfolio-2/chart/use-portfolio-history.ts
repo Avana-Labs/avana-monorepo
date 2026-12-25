@@ -40,7 +40,7 @@ const SNAPSHOT_DAYS = 730
 const RECORDED_KEY = (wallet: string) => `avana.portfolio-point.${wallet}`
 /** sessionStorage: the Sandbox figures the seeded history ends on, kept for the tab's Sandbox session. */
 export const SANDBOX_ANCHOR_KEY = "avana.sandbox.portfolio-anchor.v1"
-/** sessionStorage: the Sandbox session's own points after its seeded history (#27). */
+/** sessionStorage: the Sandbox session's own points after its seeded history. */
 export const SANDBOX_POINTS_KEY = "avana.sandbox.portfolio-points.v1"
 /** The Sandbox points kept: a session's moves, never an unbounded list. */
 const MAX_SANDBOX_POINTS = 500
@@ -89,8 +89,8 @@ function useSandboxHistory(
   const latest = useRef(figures)
   latest.current = figures
   // A new session draws its history from the moment its figures are ready, on those figures; it is kept a second
-  // later, on the figures as they then stand (their prices can land just after the balances). The hero used to stay a
-  // loading frame for that whole second: the total showed a second after everything it needs had arrived.
+  // later, on the figures as they then stand (their prices can land just after the balances). The hero does not wait
+  // for that second: the total shows as soon as everything it needs has arrived.
   const opened = useRef<{ at: number; figures: HistoryFigures } | null>(null)
   if (!anchor && ready) {
     const now = finiteFigures(figures)
@@ -174,7 +174,7 @@ function readSandboxPoints(walletId: string): FigurePoint[] {
 
 /**
  * Records a point once the figures have loaded and settled: whenever a transaction moves them, and at least hourly
- * while the page is open (#27). `last` is the latest point already kept, so a reload does not repeat it.
+ * while the page is open. `last` is the latest point already kept, so a reload does not repeat it.
  */
 function useRecordPoints(
   ready: boolean,

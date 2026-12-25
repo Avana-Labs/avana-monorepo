@@ -83,7 +83,7 @@ describe("member fee discount", () => {
     }
   })
 
-  // S7-73: 100 AVA take 0.2 bps off. A discount with a tenth was dropped to 0, so the wallet paid the full rate.
+  // 100 AVA take 0.2 bps off. A discount with a tenth was dropped to 0, so the wallet paid the full rate.
   it("takes a discount in tenths of a bps: the rate, the fee row and the amount sent", () => {
     setFrontendMemberDiscount(0.2)
     expect(statedFeeBps()).toBe(9.8)

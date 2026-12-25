@@ -20,7 +20,7 @@ describe("chains", () => {
     expect(chainName(31337)).toBe("Ethereum")
     expect(chainName(31338)).toBe("Base")
     expect(chainKey(1)).toBeNull()
-    // C18: labels and filters still name the Sandbox's mainnet-id markets on this build; actions keep chainKey's.
+    // Labels and filters still name the Sandbox's mainnet-id markets on this build; actions keep chainKey's.
     expect(displayChainKey(1)).toBe("ethereum")
     expect(chainName(1)).toBe("Ethereum")
     expect(chainName(8453)).toBe("Base")

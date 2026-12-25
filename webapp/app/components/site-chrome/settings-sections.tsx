@@ -150,7 +150,7 @@ export function DisplayNameRow() {
     )
   }
 
-  // The stored name is still being read (S7-125): never "Not set", and no field to open. Saved from there, an empty
+  // The stored name is still being read: never "Not set", and no field to open. Saved from there, an empty
   // draft erased the name.
   if (profile === undefined && !editing) {
     return (
@@ -217,7 +217,7 @@ export function DisplayNameRow() {
           }}
           className="h-7 w-full rounded-md border border-border bg-background pl-2 pr-12 text-[13px] outline-none placeholder:text-[12px] focus-visible:ring-2 focus-visible:ring-brand/40"
         />
-        {/* The field stops at the limit, so it says so (S7-97: a longer name was cut with no word). */}
+        {/* The field stops at the limit, so it says so (a longer name was cut with no word). */}
         <span aria-hidden className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-[11px] tabular-nums text-muted-foreground">
           {`${draft.length}/${DISPLAY_NAME_MAX}`}
         </span>

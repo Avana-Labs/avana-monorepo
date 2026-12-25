@@ -77,7 +77,7 @@ describe("loop markets from services/convex", () => {
     expect(market.maxLeverage).toBeCloseTo(5, 9)
     expect(market.minHealthFactor).toBe(LOOP_PROTOCOL_MIN_HEALTH_FACTOR)
     // Quoted at the Smart Loop's target health factor 1.10: L = 1 / (1 − 0.8 / 1.1) = 3.667, floored to the 3.66× the
-    // row and the action's slider show (R2#20), so swap fees on 3.66x the equity minus interest on 2.66x:
+    // row and the action's slider show, so swap fees on 3.66x the equity minus interest on 2.66x:
     // 0.08 × 3.66 − 0.05 × 2.66 = 0.1598, above the pool's own 8%.
     expect(market.targetLeverage).toBe(3.66)
     // The pool's 8% fee APR earns as an APY (8.33%); the borrow rate is already an APY.
@@ -112,7 +112,7 @@ describe("loop markets from services/convex", () => {
     expect(usdc.tvlUsd).toBe(1_400_000)
   })
 
-  // S7-105: a pool listed again has an older Custom range market that takes no new LP. The row quoted its best band,
+  // A pool listed again has an older Custom range market that takes no new LP. The row quoted its best band,
   // which could be that older one; the older market stays in `bands` so a position in it still finds its market.
   it("quotes the pool's newest Custom range, and keeps the replaced one for its positions", () => {
     const full: ServerLoopMarketRow = { ...row, marketId: "8", slug: "full", kind: "full-range", maxLtvPct: 50, tvlUsd: 400_000, band: { lower: -887272, upper: 887272 } }
@@ -315,7 +315,7 @@ describe("loop market detail", () => {
     ])
     // L10: the market's size has the Lend pages' name, and Borrow APY is left to the debt asset group.
     expect(buildLoopQuickStats(detail, t, (usd) => `$${usd}`)[0]?.label).toBe("Total Deposits")
-    // R2#11: without a reported fee the Swap fee row is left out, never the mode alone ("Volatile fee").
+    // Without a reported fee the Swap fee row is left out, never the mode alone ("Volatile fee").
     expect(buildLoopMarketRates(detail, t).map((stat) => stat.id)).toEqual(["maxLtv", "leverage", "netApyAtMax"])
     expect(
       buildLoopMarketRates({ ...detail, feeConfig: { optimalFeeE6: "100" } }, t).find((stat) => stat.id === "feeType")?.value,
@@ -354,7 +354,7 @@ describe("loopHeadline", () => {
     expect(blue.netApy).toBeCloseTo(0.9378, 4)
     // Fees below the borrow rate: the loop still offers its safe leverage, and its Net APY there reads negative.
     const thin = loopHeadline(0.03, 0.0531, 0.85, "blue-chip", 6.67)
-    // The leverage the row and the slider show: two decimals, floored inside the target health factor (R2#20).
+    // The leverage the row and the slider show: two decimals, floored inside the target health factor.
     const L = Math.floor((1 / (1 - 0.85 / 1.2)) * 100) / 100
     expect(thin.targetLeverage).toBe(L)
     expect(thin.netApy).toBeCloseTo(0.03 * L - 0.0531 * (L - 1), 9)

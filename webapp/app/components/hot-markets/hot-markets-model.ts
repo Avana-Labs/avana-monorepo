@@ -168,7 +168,7 @@ export type HotMarketCaption =
 
 /**
  * A Lend market shows its token's price; an Umbrella stake says its rate is the staking reward, so "GHO 9.59%" never
- * reads as GHO's market rate (B3); a Borrow pool or a Loop (a pair, no one price) and a token without a price show their
+ * reads as GHO's market rate; a Borrow pool or a Loop (a pair, no one price) and a token without a price show their
  * deposits (TVL). None when neither is known.
  */
 export function hotMarketCaption(

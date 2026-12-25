@@ -45,7 +45,7 @@ export function humanBandRange(
 
 /**
  * The band's liquidation bonus as the page's Protocol Parameters say it ("3.50% – 7.00%") when that range tops at the
- * band's max bonus, else the band's max bonus, 2 decimals (R5#9: "7.0%" here read "3.50%–7.00%" there).
+ * band's max bonus, else the band's max bonus, 2 decimals ("7.0%" here read "3.50%–7.00%" there).
  */
 export function bandLiquidationBonus(maxBonus: number, pageRange?: string | null): string {
   const top = pageRange?.match(/(\d+(?:[.,]\d+)?)\s*%\s*$/)?.[1]
@@ -58,7 +58,7 @@ const PILL_CLASS =
 
 /**
  * The pair's collateral, one section for the Borrow and Loop detail pages, laid out as Umbrella's reserve section
- * (S7-104): the title left, the pools' fee tiers right, a Full range / Custom range switch and the chosen market's
+ *: the title left, the pools' fee tiers right, a Full range / Custom range switch and the chosen market's
  * eight figures. It opens on the wallet's own LP (`ownSlug`), else on the largest tier. Users never choose a range when
  * they pledge: the contracts route an LP by its own range.
  */
@@ -121,7 +121,7 @@ export function CollateralBandsSection({
       note: priceNote || undefined,
       noteTone: isInside === false ? "text-warning" : undefined,
     },
-    // Protocol Parameters' precision, 2 decimals (R2#19: "73.5%" here read "76.50%" there).
+    // Protocol Parameters' precision, 2 decimals ("73.5%" here read "76.50%" there).
     { label: "Max LTV", value: formatPercent(band.ltv * 100) },
     { label: "Liquidation threshold", value: formatPercent(band.liquidationThreshold * 100) },
     { label: "Liquidation bonus", value: bandLiquidationBonus(band.liquidationBonus, liquidationBonusRange) },

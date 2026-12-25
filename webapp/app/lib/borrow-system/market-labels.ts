@@ -3,7 +3,7 @@ import { localizeFigureLabel } from "@/app/lib/currency/format"
 
 /**
  * Pair label shown on the borrow page (e.g. "WETH / USDC"): the list's, its page's and search's (`formatBorrowPairLabel`),
- * so the action and Activity never read "weETH / ETH" for the list's "weETH / WETH" (R2#18).
+ * so the action and Activity never read "weETH / ETH" for the list's "weETH / WETH".
  */
 export function formatBorrowMarketLabel(market: Pick<BorrowPoolRow, "name">) {
   return formatBorrowPairLabel(market)

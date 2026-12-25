@@ -74,7 +74,7 @@ describe("market risk score", () => {
     expect(s.factors.map((f) => f.id)).toEqual(["pairVolatility", "liquidationBuffer", "poolDepth", "range", "priceAge", "collateralRisk", "hubPause", "atRiskDebt", "badDebt"]);
   });
 
-  it("scores a volatile pair above a stable one at the same zero premium (S7-99)", () => {
+  it("scores a volatile pair above a stable one at the same zero premium", () => {
     const volatile = scoreMarket({ ...calm, pair: "volatile" });
     expect(volatile.score).toBeGreaterThan(scoreMarket(calm).score);
     expect(volatile.level).toBe("moderate");

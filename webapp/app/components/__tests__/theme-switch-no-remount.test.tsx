@@ -3,7 +3,7 @@ import { useEffect, type ComponentProps, type ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 /**
- * M32: a light/dark switch must only swap the theme's classes and variables. Nothing under the providers remounts, in
+ * A light/dark switch must only swap the theme's classes and variables. Nothing under the providers remounts, in
  * Sandbox or in a chain mode, and a connected, signed-in wallet stays as it is.
  */
 

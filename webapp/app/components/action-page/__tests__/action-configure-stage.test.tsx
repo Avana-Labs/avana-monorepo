@@ -297,7 +297,7 @@ describe("ActionConfigureStage", () => {
   })
 
   // Empty-states spec: one main button, which does the next step. An empty state the button names has no status line
-  // over it (C29).
+  // over it.
   it("turns the main button into the next step, with no line repeating it and nothing under the card", () => {
     const onSelect = vi.fn()
     const { container } = render(

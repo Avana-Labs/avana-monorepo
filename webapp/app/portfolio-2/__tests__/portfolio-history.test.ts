@@ -31,7 +31,7 @@ describe("snapshotHistory", () => {
     lowestHealthFactor: hf,
   })
 
-  // #27: the chart moves the same day, so today's earlier points draw too; only a future one does not.
+  // The chart moves the same day, so today's earlier points draw too; only a future one does not.
   it("draws every point before now, oldest first, today's included", () => {
     const history = snapshotHistory([row(0, 99), row(1, 30), row(3, 10), { ...row(0, 1), day: NOW + 1 }], [], NOW, label)
     expect(history.netValue.map((point) => point.value)).toEqual([10, 30, 99])

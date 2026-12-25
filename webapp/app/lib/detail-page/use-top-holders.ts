@@ -4,7 +4,7 @@ import { api } from "@/convex/_generated/api"
 import type { HolderScope, TopHolders } from "@/convex/holders"
 import { useFastQuery } from "@/app/lib/convex/use-fast-query"
 
-export type { HolderRow, HolderScope, TopHolders } from "@/convex/holders"
+export type { HolderScope, TopHolders } from "@/convex/holders"
 
 /**
  * Top holders of a detail page on a chain (`holders.top`). `undefined` while loading or skipped (no slug or chain),

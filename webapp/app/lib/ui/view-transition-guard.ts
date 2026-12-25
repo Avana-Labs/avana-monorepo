@@ -3,7 +3,7 @@
 /**
  * A view transition started while the tab is hidden is refused by the browser ("Transition was aborted because of
  * invalid state. Document hidden"). React means to skip that error quietly, but it matches the message without
- * Chrome's ". Document hidden" ending, so it surfaces as a recoverable error (UX11): a switch or navigation that lands
+ * Chrome's ". Document hidden" ending, so it surfaces as a recoverable error: a switch or navigation that lands
  * while the user is on another tab. While the tab is hidden the guard throws at the start instead, which React already
  * handles by applying the update without an animation, the same result with no error.
  *

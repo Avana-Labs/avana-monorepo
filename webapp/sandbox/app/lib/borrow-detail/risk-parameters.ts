@@ -1,9 +1,7 @@
-import type { AboutCard, QuickStat } from "@sandbox/app/lib/borrow-detail"
-import type { ProtocolParameterRow } from "@sandbox/app/lib/borrow-detail/protocol-parameters"
+import type { AboutCard } from "@sandbox/app/lib/borrow-detail"
 import { liquidationThresholdPctFromMaxLtvPct } from "@sandbox/app/lib/borrow-system/liquidation-threshold"
 import { plainFigure } from "@/app/lib/currency/locale-digits"
 
-type ParameterInput = Pick<ProtocolParameterRow, "id" | "label" | "value"> | Pick<QuickStat, "id" | "label" | "value">
 type GovernanceParameters = NonNullable<AboutCard["governanceParameters"]>
 type GovernanceParameter = GovernanceParameters["parameters"][number]
 
@@ -109,8 +107,6 @@ const LEND_RISK_PARAMETERS = [
     fallback: "Chainlink",
   },
 ] as const
-
-export const RISK_PARAMETER_LABELS = LEND_RISK_PARAMETERS.map((spec) => spec.label)
 
 function isIrmLabel(label: string) {
   const normalized = label.trim().toLowerCase()
@@ -256,28 +252,6 @@ export function normalizeGovernanceParameters(about: AboutCard): GovernanceParam
   }
 }
 
-export function withGovernanceParameterView(about: AboutCard, parameters: readonly ParameterInput[] = []): AboutCard {
-  if (about.governanceParameters?.parameters.length) {
-    return { ...about, governanceParameters: normalizeGovernanceParameters(about) }
-  }
-
-  const seeded: AboutCard = {
-    ...about,
-    governanceParameters: {
-      parameters: parameters
-        .filter((parameter) => !isIrmLabel(parameter.label))
-        .map((parameter) => ({
-          id: parameter.id,
-          label: parameter.label,
-          value: parameter.value,
-        })),
-      changelog: [],
-    },
-  }
-
-  return { ...about, governanceParameters: normalizeGovernanceParameters(seeded) }
-}
-
 /** Build the canonical eight-parameter Risk Parameters set for mock/Convex seeders. */
 export function buildRiskParameterSet(input: {
   collateralFactorPct: number
@@ -345,27 +319,4 @@ export function buildRiskParameterSet(input: {
       description: "Price feed family used by the market risk engine.",
     },
   ]
-}
-
-/**
- * LP collateral is liquidated at the engine's threshold (collateral factor + the fixed spread,
- * see liquidation-threshold.ts), which the Borrow list shows as "LT". The seeded governance row
- * carried collateral factor + 5, so the detail page read 70% where the list and the engine used
- * 75%. Rewrite that row from the collateral factor so every Borrow surface shows one threshold.
- */
-export function withEngineLiquidationThreshold(about: AboutCard): AboutCard {
-  const parameters = about.governanceParameters?.parameters
-  if (!parameters?.length) return about
-  const cf = parsePct(parameters.find((parameter) => parameter.id === "collateralFactor")?.value ?? "")
-  if (cf == null) return about
-  const lt = formatPctValue(Math.round(liquidationThresholdPctFromMaxLtvPct(cf) * 10) / 10)
-  return {
-    ...about,
-    governanceParameters: {
-      ...about.governanceParameters!,
-      parameters: parameters.map((parameter) =>
-        parameter.id === "liquidationThreshold" ? { ...parameter, value: lt } : parameter,
-      ),
-    },
-  }
 }

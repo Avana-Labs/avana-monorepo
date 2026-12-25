@@ -60,7 +60,7 @@ describe("wallet history checks", () => {
     expect(() => validateHistoryPage(page({ records: [], next: { before: "200" } }), 1, WALLET, 200n)).toThrow(/cursor/);
   });
 
-  it("accepts every page the indexer closes, also one whose dropped block is far below the last record (S7-121)", () => {
+  it("accepts every page the indexer closes, also one whose dropped block is far below the last record", () => {
     // 100 records or more: the page is full, so its oldest block (12) is dropped and the next page starts with it.
     const rows = [20, 15, 12, 12].map((block, i) => ({ ...record(block, 9 - i), blockNumber: BigInt(block) }));
     const closed = closeHistoryPage(rows, 4);

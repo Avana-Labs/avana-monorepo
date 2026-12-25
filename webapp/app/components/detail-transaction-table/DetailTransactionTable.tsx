@@ -80,15 +80,15 @@ const FIT_TIME_EDGE = {
   header: "max-sm:hidden sm:max-md:rounded-s-lg sm:max-md:pl-4 lg:max-xl:rounded-s-lg lg:max-xl:pl-4",
   cell: "max-sm:hidden sm:max-md:pl-4 lg:max-xl:pl-4 sm:max-md:group-hover:rounded-s-radius-lg lg:max-xl:group-hover:rounded-s-radius-lg",
 }
-/** The type follows the # on a phone, the phone figure column after it (C49). */
+/** The type follows the # on a phone, the phone figure column after it. */
 const FIT_PHONE_START = { header: "", cell: "" }
 const FIT_PHONE_HIDDEN = { header: "max-sm:hidden", cell: "max-sm:hidden" }
 
 /**
- * The detail pages' Activity History at every width (M23: at 390px the 640px-wide table scrolled
+ * The detail pages' Activity History at every width (at 390px the 640px-wide table scrolled
  * sideways). The table fills the detail page's main column: the whole screen below lg (591px and up at sm, 719px and
  * up at md), then the column beside the 360px sidebar (535 to 680px at lg, 680px from xl). Phones show #, the type and
- * one figure its header's menu picks (C49, the list tables' phone look); sm and lg drop the # (a pool also its wallet,
+ * one figure its header's menu picks (the list tables' phone look); sm and lg drop the # (a pool also its wallet,
  * which shows as the value's sub-line there); md and xl show every column. Each
  * `<col>` hides with its cells, so the widths left map to the columns left, and no width scrolls or cuts a column.
  * The md and xl widths are the table's own; a pool's give its type room for "Collect fees".
@@ -99,7 +99,7 @@ const FIT_INDEX: FitColumn = {
   header: cn("pl-1 pr-0 md:pl-4 md:pr-2", INDEX_PHONE_AND_WIDE),
   cell: cn("pl-1 pr-0 md:pl-4 md:pr-2", INDEX_PHONE_AND_WIDE),
 }
-/** The phone figure column's `<col>` (C49): phones only, the rest of the row after # and the type. */
+/** The phone figure column's `<col>`: phones only, the rest of the row after # and the type. */
 const FIT_PHONE_FIGURE_COL = "w-[50%] sm:hidden"
 const FIT_COLUMNS: Record<DetailTransactionPreset, Partial<Record<DetailTransactionColumnId, FitColumn>>> = {
   standard: {
@@ -127,7 +127,7 @@ const FIT_COLUMNS: Record<DetailTransactionPreset, Partial<Record<DetailTransact
 /**
  * Where the fitted table shows a row's wallet under its value (a pool at sm and lg, where the Wallet column is hidden),
  * and the header's " · Wallet" with it; null where the Wallet column always shows from sm. Phones show no sub-line:
- * their figure menu picks the time or the wallet (C49).
+ * their figure menu picks the time or the wallet.
  */
 const FIT_WALLET_SUBLINE_SHOWN: Record<DetailTransactionPreset, string | null> = {
   standard: null,
@@ -287,7 +287,7 @@ export function DetailTransactionRows({
   )
   // The fitted layout is laid out for the preset's every column; a subset keeps the plain one.
   const fitColumns = fit && !shownColumns ? FIT_COLUMNS[preset] : null
-  // C49: the fitted table's phone figure, picked from its header's menu: the value first, then the preset's others.
+  // The fitted table's phone figure, picked from its header's menu: the value first, then the preset's others.
   const [phoneFigure, setPhoneFigure] = useState<DetailTransactionColumnId>("usd")
   const phoneFigures = [
     ...presetColumns.filter((column) => column.id === "usd"),
@@ -417,7 +417,7 @@ export function DetailTransactionRows({
               <span className="block truncate font-data text-[13px] tabular-nums text-foreground">{walletText}</span>
             )
             const timeClass = "font-data text-[13px] font-medium tabular-nums text-muted-foreground"
-            /** The figure a phone's menu picked, in the phone figure column (C49). */
+            /** The figure a phone's menu picked, in the phone figure column. */
             const phoneFigureCell = (
               <PhoneFigureColumnCell className="py-2.5">
                 {phoneFigure === "time" ? (

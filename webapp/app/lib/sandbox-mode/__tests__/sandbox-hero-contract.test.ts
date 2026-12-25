@@ -7,7 +7,7 @@ import { loopMarketSlug } from "@/app/lib/loop-system/data"
 import { fetchSandboxLoopMarketDetail } from "@/app/lib/sandbox-mode/loop-detail-server"
 
 /**
- * Every Sandbox detail page has the contract chip in its identity row (C13). The Borrow asset, Borrow market and Lend
+ * Every Sandbox detail page has the contract chip in its identity row. The Borrow asset, Borrow market and Lend
  * heroes take it from their hydration's contract rows (`convex-detail.ts`); the Loop hero from its Multiply market's
  * rows. The Sandbox's addresses are simulated, so none links an explorer.
  */

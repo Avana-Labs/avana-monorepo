@@ -15,7 +15,7 @@ afterEach(cleanup)
 
 const read = (file: string) => readFileSync(resolve(__dirname, "..", file), "utf8")
 
-// T1: a Portfolio 2 tab drew the old Dashboard's three generic bars while its positions loaded, nothing
+// A Portfolio 2 tab drew the old Dashboard's three generic bars while its positions loaded, nothing
 // like the tab that replaced them. The placeholder is now the tab's own frame: the row of four figures, the list
 // heading and rows, or the Spoke card, with bars for the values.
 describe("Portfolio 2 tab placeholders", () => {
@@ -50,7 +50,7 @@ describe("Portfolio 2 tab placeholders", () => {
     expect(tab.querySelectorAll("thead th")).toHaveLength(5)
     const rows = screen.getAllByTestId("portfolio2-account-row-loading")
     expect(rows).toHaveLength(3)
-    // DS1: the rows every table has (the Loop table's 66px).
+    // The rows every table has (the Loop table's 66px).
     expect(rows[0]!.className).toBe("h-[66px]")
     // The #, the asset, two figures and the row button.
     expect(rows[0]!.querySelectorAll("td")).toHaveLength(5)
@@ -78,7 +78,7 @@ describe("Portfolio 2 tab placeholders", () => {
   it("draws the Borrow tab's account table under its own columns, in compact rows", () => {
     render(<BorrowTab groups={[]} loaded={false} />)
     const tab = screen.getByTestId("portfolio2-tab-loading")
-    // A header's label from sm: a phone figure's header also names its sub-line on phones (M1, P32).
+    // A header's label from sm: a phone figure's header also names its sub-line on phones (P32).
     const headings = Array.from(tab.querySelectorAll("th")).map(
       (cell) => (cell.querySelector(":scope > span.max-sm\\:hidden") ?? cell).textContent,
     )

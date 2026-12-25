@@ -4,11 +4,8 @@ import { PRICE_FIXTURE } from "./price-fixture"
 /**
  * Single source of truth for sandbox baseline token prices (USD).
  *
- * WHY THIS EXISTS: lend, multiply, swap, and borrow each used to carry their own
- * hardcoded price map, and they disagreed badly — ETH read $3,500 on lend/multiply
- * but $1,934 on swap and ~$2,021 on borrow, so the SAME token balance showed a
- * different USD value depending on which screen you were on (e.g. dashboard Lend
- * vs Wallet). These are the realistic-tier values, aligned with the swap/wallet
+ * Lend, multiply, swap and borrow all read this one map, so the same token balance shows the
+ * same USD value on every screen. These are the realistic-tier values, aligned with the swap/wallet
  * surface and the live DefiLlama oracle used on detail pages (ETH ~$1.9k, not $3.5k).
  *
  * Any product that needs a static USD price for a symbol MUST read it from here.

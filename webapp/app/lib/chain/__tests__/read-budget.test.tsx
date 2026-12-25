@@ -3,7 +3,7 @@ import { getFunctionName, type FunctionReference } from "convex/server"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 /**
- * The page's RPC budget (S7-107). On 21 Dec one Borrow sent 148 requests with 982 contract reads, 101 of them different:
+ * The page's RPC budget. On 21 Dec one Borrow sent 148 requests with 982 contract reads, 101 of them different:
  * Borrow, Loop, Lend and the wallet's balances each read the chain on their own timers and on every step of the action.
  * All of them run here on one wallet with a counting node. The rule: nothing is asked twice at one block, an action costs
  * one round of reads, an idle minute at most one, a hidden tab none.

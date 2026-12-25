@@ -14,9 +14,9 @@ import { BAND_FILL, StatusPill, VenueIcon } from "./group-primitives"
 import { shortPct, usageClasses } from "./lp-table"
 
 /*
- * The Portfolio's phone lists (S7-120, S7-122): their own designs, not the desktop table stacked. A row is the asset on
+ * The Portfolio's phone lists: their own designs, not the desktop table stacked. A row is the asset on
  * the left and the one figure that matters on the right; an open position is a card with its health on top, each figure
- * once and one bar. No row carries a button (C23): a position opens its market's page, a row of an "Available to" list
+ * once and one bar. No row carries a button: a position opens its market's page, a row of an "Available to" list
  * its action, and the page's one pinned bar (phone-bar.tsx) holds the tab's actions. From md the tabs draw LpTable.
  */
 
@@ -152,7 +152,7 @@ export function PhonePositionCard({
   const band = healthFactorBand(healthFactor ?? Number.POSITIVE_INFINITY)
   return (
     <li
-      // 40px between two positions, the gap between two groups on a phone, so cards never read as one (F31).
+      // 40px between two positions, the gap between two groups on a phone, so cards never read as one.
       className="relative py-5 transition-opacity first:pt-1 active:opacity-70"
       data-testid="portfolio2-phone-position"
     >

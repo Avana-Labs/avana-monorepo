@@ -79,9 +79,9 @@ const COPY: Record<TopHoldersVariant, { title: string; share: string; amount: st
 }
 
 /**
- * The columns each width shows (M12: at 390px the 640px-wide table was cut at "Collatera…"). The table
+ * The columns each width shows (at 390px the 640px-wide table was cut at "Collatera…"). The table
  * fills the detail page's main column: the whole screen below lg, then the column beside the 360px sidebar (535px at
- * 1024, 680px from 1152). Phones show #, the holder and one figure its header's menu picks (C49, the list tables'
+ * 1024, 680px from 1152). Phones show #, the holder and one figure its header's menu picks (the list tables'
  * phone look: `PHONE_FIGURE_COL`); sm and lg show the holder, the share and the position; md and xl every column.
  * Each `<col>` hides with its cells, so the widths left map to the columns left. No width scrolls or cuts a column.
  */
@@ -106,7 +106,7 @@ export const TOP_HOLDERS_TOKEN_COLUMNS = {
   activity: { col: "w-[14%]", hide: TOP_HOLDERS_COLUMNS.activity.hide },
 } as const
 
-/** The phone figure column's `<col>` (C49): phones only, the rest of the row after # and the holder. */
+/** The phone figure column's `<col>`: phones only, the rest of the row after # and the holder. */
 const PHONE_FIGURE_COL = "w-[48%] sm:hidden"
 
 /** The figures a phone's menu can show for a holder. */

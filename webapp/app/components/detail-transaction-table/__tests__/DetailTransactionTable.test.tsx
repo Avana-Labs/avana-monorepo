@@ -59,10 +59,10 @@ describe("DetailTransactionTable", () => {
       />,
     )
     expect(screen.getByRole("columnheader", { name: "For" })).toBeInTheDocument()
-    // The USD column and the phone figure column (C49), which shows USD first.
+    // The USD column and the phone figure column, which shows USD first.
     expect(screen.getAllByRole("columnheader", { name: "USD" })).toHaveLength(2)
     expect(screen.getByText("1,200.00 USDC")).toBeInTheDocument()
-    // The USD column's figure, and the phone figure column's (C49), which shows the value first.
+    // The USD column's figure, and the phone figure column's, which shows the value first.
     expect(screen.getAllByText("$1.20K")).toHaveLength(2)
     expect(screen.getAllByRole("img", { name: "USDC" }).length).toBeGreaterThanOrEqual(1)
   })
@@ -162,7 +162,7 @@ describe("DetailTransactionTable on phones and narrow columns (M23)", () => {
     resetCanonicalPrices()
   })
 
-  // C49: a phone row is #, the type and one figure its header's menu picks, as the list tables.
+  // A phone row is #, the type and one figure its header's menu picks, as the list tables.
   it("fits a phone: #, the type and one figure its header's menu picks (the value first)", () => {
     // At 390px the 640px-wide Activity History scrolled sideways.
     render(<DetailTransactionTable transactions={[walletRow]} kindConfig={LEND_KIND_CONFIG} context={{ assetSymbol: "USDC" }} />)
@@ -276,7 +276,7 @@ describe("DetailTransactionTable on phones and narrow columns (M23)", () => {
     expect(screen.getAllByRole("row")[1]!.children[3]!.textContent).toBe(cells[5]!.textContent)
   })
 
-  // B7: older rows than the first page are a "Show more" away, and the press turns to the first of them.
+  // Older rows than the first page are a "Show more" away, and the press turns to the first of them.
   it("reads older rows with Show more and turns to the page of the first one read", () => {
     const onShowMore = vi.fn()
     const { rerender } = render(
