@@ -4,7 +4,7 @@ import {
   type DataSourceAdapter,
   type DataSourceRequestContext,
   type DataSourceResponse,
-} from "@sandbox/app/lib/data/core/source-runtime"
+} from "@/app/lib/data/core/source-runtime"
 
 type CatalogPageReader<State, PageData> = (state: State, walletId: string) => Promise<PageData> | PageData
 

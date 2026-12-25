@@ -6,7 +6,7 @@ import {
   type DataSourceAdapter,
   type DataSourceRequestContext,
   type DataSourceResponse,
-} from "@sandbox/app/lib/data/core/source-runtime"
+} from "@/app/lib/data/core/source-runtime"
 import { createCatalogPageSources } from "@sandbox/app/lib/data/providers/catalog-page-source"
 import { getDefaultWalletProfileId } from "@sandbox/app/lib/data/wallet/profiles"
 import type { BorrowPageData } from "./types"

@@ -12,7 +12,7 @@ import {
   resolveSpokeBorrowable,
   type SpokeBorrowableRecord,
 } from "@sandbox/app/lib/borrow-system/registry"
-import { borrowAssetDetailPath, borrowMarketDetailPath } from "@sandbox/app/lib/borrow-routes"
+import { borrowAssetDetailPath, borrowMarketDetailPath } from "@/app/lib/borrow-routes"
 
 export type BorrowableAssetRef = {
   id: string

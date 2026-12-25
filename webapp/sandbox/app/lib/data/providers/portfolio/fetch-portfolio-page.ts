@@ -2,7 +2,7 @@ import {
   executeSourceLoad,
   normalizeDataSourceError,
   type DataSourceRequestContext,
-} from "@sandbox/app/lib/data/core/source-runtime"
+} from "@/app/lib/data/core/source-runtime"
 import { mockPortfolioPageSource } from "@sandbox/app/lib/data/mock/wallet/portfolio/source"
 import { resolveDefaultWithAuthFallback } from "@sandbox/app/lib/data/providers/live-auth-fallback"
 import { resolveDataSourceMode } from "../source-mode"

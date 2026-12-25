@@ -22,4 +22,4 @@ export {
 export {
   normalizeBorrowAssetRouteId,
   normalizeBorrowMarketRouteId,
-} from "@sandbox/app/lib/borrow-routes"
+} from "@/app/lib/borrow-routes"

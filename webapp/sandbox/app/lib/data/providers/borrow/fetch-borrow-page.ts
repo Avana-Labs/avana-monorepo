@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { executeSourceLoad, type DataSourceRequestContext } from "@sandbox/app/lib/data/core/source-runtime"
+import { executeSourceLoad, type DataSourceRequestContext } from "@/app/lib/data/core/source-runtime"
 import { resolveDataSourceMode } from "../source-mode"
 import { liveBorrowPageSource, mockBorrowPageSource, type BorrowPageSource } from "./source"
 import type { BorrowPageData } from "./types"
@@ -51,7 +51,7 @@ export async function fetchBorrowPage(
     schema: borrowPageSchema,
     load: (pageSource, requestContext) =>
       pageSource.getBorrowPageData(requestContext) as Promise<
-        import("@sandbox/app/lib/data/core/source-runtime").DataSourceResponse<unknown>
+        import("@/app/lib/data/core/source-runtime").DataSourceResponse<unknown>
       >,
   })
 

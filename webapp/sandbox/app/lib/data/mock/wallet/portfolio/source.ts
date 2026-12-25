@@ -1,4 +1,4 @@
-import { createDataSourceAdapter } from "@sandbox/app/lib/data/core/source-runtime"
+import { createDataSourceAdapter } from "@/app/lib/data/core/source-runtime"
 import type { PortfolioPageSource } from "@sandbox/app/lib/data/providers/portfolio/source"
 import { getWalletActivity } from "./activity"
 import { getWalletDebts } from "./debts"

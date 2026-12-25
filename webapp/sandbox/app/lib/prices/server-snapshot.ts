@@ -4,7 +4,7 @@ import { TOKEN_LLAMA_IDS, isPlausibleTokenPrice, PRICE_MIN_CONFIDENCE } from "@s
 import { withPriceAliases } from "@sandbox/app/lib/prices/price-aliases"
 import { publicConvexClient } from "@sandbox/app/lib/convex/server-client"
 import { reportServerFetchFailure } from "@sandbox/app/lib/detail-page/report-server-fetch-failure"
-import { validatedConvexPriceMap } from "./validated-convex-price"
+import { validatedConvexPriceMap } from "@/app/lib/prices/validated-convex-price"
 
 const LIVE_TIMEOUT_MS = 1_500
 
