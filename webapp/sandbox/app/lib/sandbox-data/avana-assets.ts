@@ -19,9 +19,6 @@ export const AVANA_ASSET_SYMBOLS: ReadonlySet<string> = new Set([
   "LINK",
 ])
 
-export function isAvanaAsset(symbol: string): boolean {
-  return AVANA_ASSET_SYMBOLS.has(symbol.trim().toUpperCase())
-}
 
 /**
  * A pool's or a Loop's tokens from its name ("WETH / USDC", "AAVE / GHO", "80/20 WETH/AAVE"): a weighting such as
@@ -35,8 +32,3 @@ export function pairTokens(name: string): string[] {
     .filter(Boolean)
 }
 
-/** Whether every token of a pool or Loop name is one of Avana's assets. */
-export function isAvanaPair(name: string): boolean {
-  const tokens = pairTokens(name)
-  return tokens.length >= 2 && tokens.every(isAvanaAsset)
-}

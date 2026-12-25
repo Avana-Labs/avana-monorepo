@@ -1,6 +1,5 @@
 "use client"
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import {
   getSandboxEngine,
   isEnginePath,
@@ -73,8 +72,4 @@ export function warmSandboxEngine() {
   void getSandboxEngine().catch(reportSandboxFailure)
 }
 
-export function isSandboxPath(path: string) {
-  return Boolean(SANDBOX_TRANSLATIONS[path]) || engineOrSnapshot(path)
-}
 
-export type SandboxQueryValue = any

@@ -1,8 +1,6 @@
 /** Catalog leverage labels are shown as-is; named so the division below stays explicit. */
 export const MULTIPLY_CATALOG_LEVERAGE_SCALE = 1
 
-/** Multiply action modal slider range (independent of per-market public caps). */
-export const MULTIPLY_ACTION_MIN_LEVERAGE = 1
 /** Engine / validation hard ceiling. */
 export const MULTIPLY_ACTION_MAX_LEVERAGE = 10
 
@@ -31,8 +29,3 @@ export function resolveMultiplyMarketDisplayMaxLeverage(publicMaxMultiplier: num
   return publicMaxMultiplier
 }
 
-export function getDeleverageMultiplierMax(currentMultiplier: number, step = 0.1) {
-  if (!Number.isFinite(currentMultiplier)) return MULTIPLY_ACTION_MIN_LEVERAGE
-  const upperBound = Math.max(MULTIPLY_ACTION_MIN_LEVERAGE, currentMultiplier - step)
-  return Number(upperBound.toFixed(2))
-}

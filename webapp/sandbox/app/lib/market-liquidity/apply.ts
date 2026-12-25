@@ -16,29 +16,6 @@ import { parseFixed } from "@sandbox/app/lib/credit-engine/units"
 
 export type DeltaMap = Map<string, MarketLiquidityDelta>
 
-type BorrowableLiquidity = {
-  totalBorrowedUsd: number
-  availableUsd: number
-  utilization: number
-}
-
-/**
- * Apply the borrowed delta for a borrowable asset: borrowing moves USD from
- * available → borrowed (repaying does the reverse). Total liquidity (the sum) is
- * conserved, so utilization is recomputed from the moved amounts.
- */
-export function applyBorrowableAssetLiquidity<T extends BorrowableLiquidity>(
-  asset: T,
-  delta?: MarketLiquidityDelta,
-): T {
-  if (!delta || delta.borrowedDeltaUsd === 0) return asset
-  const totalLiquidityUsd = asset.totalBorrowedUsd + asset.availableUsd
-  const totalBorrowedUsd = Math.max(0, asset.totalBorrowedUsd + delta.borrowedDeltaUsd)
-  const availableUsd = Math.max(0, asset.availableUsd - delta.borrowedDeltaUsd)
-  const utilization = totalLiquidityUsd > 0 ? (totalBorrowedUsd / totalLiquidityUsd) * 100 : asset.utilization
-  return { ...asset, totalBorrowedUsd, availableUsd, utilization }
-}
-
 function usdNumberToUsd6(deltaUsd: number): bigint {
   if (!Number.isFinite(deltaUsd) || deltaUsd === 0) return 0n
   return parseFixed(Math.abs(deltaUsd).toFixed(6), 6)

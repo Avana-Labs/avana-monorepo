@@ -245,7 +245,3 @@ export const REWARD_TASK_DEEP_LINKS: Record<string, string> = {
   "supply-5k-lend": "/earn",
 }
 
-export const REWARD_SANDBOX_TOURS: Record<string, { marketId: string; href: string; label: string }> = {
-  "use-curve-position": { marketId: "curve-sandbox-tour", href: "/borrow", label: "Curve sandbox" },
-  "use-uniswap-v4-position": { marketId: "uniswap-v4-sandbox-tour", href: "/borrow", label: "Uniswap v4 sandbox" },
-}

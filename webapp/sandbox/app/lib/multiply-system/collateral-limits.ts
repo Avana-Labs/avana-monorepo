@@ -1,4 +1,3 @@
-import { formatActionAmount } from "@sandbox/app/lib/action-system/formatters"
 
 /**
  * Resolve the collateral price the action panel should VALUE the position at. Prefer the
@@ -13,7 +12,3 @@ export function resolveMultiplyCollateralPriceUsd(livePriceUsd: number | undefin
   return catalogPriceUsd
 }
 
-/** Human-readable reason for an over-cap collateral amount. */
-export function multiplyOverCapReason(collateralSymbol: string, maxCollateralAmount: number): string {
-  return `Amount exceeds your available balance. Max ${formatActionAmount(maxCollateralAmount, collateralSymbol, 6)}.`
-}

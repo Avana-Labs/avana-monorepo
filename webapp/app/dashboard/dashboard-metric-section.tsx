@@ -10,8 +10,8 @@ import { useAmountDisplayPreferences } from "@/app/components/display-preference
 import { formatUsdExact } from "@/app/lib/borrow-market-rows"
 import { formatHealthFactor } from "@/app/lib/data/borrow-domain"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import type { BorrowBalanceMetrics, LendBalanceMetrics, LoopBalanceMetrics } from "./dashboard-tab-metrics"
-import { formatMultiple, formatPercent } from "@/app/lib/format"
+import type { BorrowBalanceMetrics, LendBalanceMetrics } from "./dashboard-tab-metrics"
+import { formatPercent } from "@/app/lib/format"
 
 const MASK = "••••"
 
@@ -245,88 +245,3 @@ export function DashboardLendPerformanceSection({
   )
 }
 
-function formatLeverage(value: number) {
-  if (!Number.isFinite(value) || value <= 0) return "—"
-  return formatMultiple(value)
-}
-
-export function DashboardLoopBalanceSection({
-  title,
-  metrics,
-  hideHeading = false,
-}: {
-  title: string
-  metrics: LoopBalanceMetrics
-  hideHeading?: boolean
-}) {
-  const { showDollarAmounts } = useAmountDisplayPreferences()
-  const { t } = useTranslation()
-  const m = (value: string) => (showDollarAmounts ? value : MASK)
-  const interestEarnedUsd = metrics.interestEarnedUsd
-
-  const items: MetricItem[] = [
-    {
-      label: t("Net Value"),
-      value: m(formatUsdExact(metrics.netValueUsd)),
-      description: t("Total value of your positions minus outstanding loans"),
-    },
-    {
-      label: t("Gross Exposure"),
-      value: m(formatUsdExact(metrics.positionValueUsd)),
-      description: t("Gross Loop exposure after looping across all positions"),
-    },
-    {
-      label: t("Total Borrowed"),
-      value: m(formatUsdExact(metrics.totalBorrowedUsd)),
-      description: t("Current outstanding loan balance"),
-    },
-    {
-      label: t("Leverage"),
-      value: showDollarAmounts ? formatLeverage(metrics.leverageX) : MASK,
-      description: t("Portfolio leverage as position value divided by equity"),
-    },
-    {
-      label: t("Health Factor"),
-      value: showDollarAmounts ? formatHealthFactor(metrics.healthFactor) : MASK,
-      description: t(
-        "Combined liquidation value divided by total Loop debt. Higher is safer; below 1 risks liquidation.",
-      ),
-    },
-    {
-      label: t("Liquidation Buffer"),
-      value: m(formatUsdExact(metrics.liquidationBufferUsd)),
-      description: t("Distance from liquidation based on current collateral value"),
-    },
-    {
-      label: t("Net APY"),
-      value: showDollarAmounts ? formatPercent(metrics.netApyPct) : MASK,
-      description: t("Equity-weighted net APY: swap fees on the looped value minus borrow interest"),
-    },
-    {
-      label: t("Interest Earned"),
-      tone: interestEarnedUsd == null ? undefined : interestEarnedUsd < 0 ? "down" : "up",
-      value: !showDollarAmounts ? (
-        MASK
-      ) : interestEarnedUsd == null ? (
-        "—"
-      ) : (
-        <LiveInterestEarnedUsd
-          anchorMs={metrics.accrualSinceMs}
-          ratePerYearUsd={metrics.interestPerYearUsd}
-          baseUsd={interestEarnedUsd}
-          fractionDigits={2}
-        />
-      ),
-      description: t("Net carry earned across your loops, accruing in real time (swap fees minus borrow interest)"),
-    },
-  ]
-
-  return (
-    <section className="space-y-4 pb-3">
-      {hideHeading ? null : (
-        <h2 className="text-[20px] font-medium tracking-[-0.01em] text-foreground md:text-[20px]">{title}</h2>
-      )}
-      <MetricGrid labelOnTop metrics={items} />
-    </section>
-  )
-}

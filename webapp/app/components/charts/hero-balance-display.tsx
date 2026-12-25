@@ -151,9 +151,6 @@ export function HeroBalanceDisplay({
   )
 }
 
-export function resolveDeltaTone(delta: string): "positive" | "negative" {
-  return delta.trim().startsWith("-") || delta.includes("-$") ? "negative" : "positive"
-}
 
 /** "$1,058,680" in the figure's own colour, ".26" in gray; the viewer's own decimal mark, the last one with two digits. */
 export function withMutedCents(text: string): ReactNode {

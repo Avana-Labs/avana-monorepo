@@ -2,27 +2,7 @@ import { calculateCreditMetrics, clampNetApyWad, usd6ToNumber } from "@/app/lib/
 import type { BorrowSystemState } from "@/app/lib/borrow-system/model"
 import { lendNetApyPct } from "@/app/lib/lend-system/read-model"
 import type { DebtRowContext, SupplyRowContext } from "@/app/lib/data/borrow-position-types"
-import type { BorrowSnapshot } from "@/app/dashboard/borrow-hero-state"
 import type { PortfolioLendTabData } from "@/app/lib/data/providers/portfolio"
-
-type DashboardOverviewMetrics = {
-  netValueUsd: number
-  totalBorrowedUsd: number
-  liquidationBufferUsd: number
-  riskPremiumPct: number
-}
-
-type DashboardPerformanceMetrics = {
-  poolCollateralUsd: number
-  netApyPct: number
-  interestEarnedUsd: number
-  interestOwedUsd: number
-}
-
-type DashboardTabMetrics = {
-  overview: DashboardOverviewMetrics
-  performance: DashboardPerformanceMetrics
-}
 
 export type BorrowBalanceMetrics = {
   netValueUsd: number
@@ -62,38 +42,6 @@ export function estimateBorrowNetApyPctFromRows(
   const annualYieldUsd = collateralPositions.reduce((sum, row) => sum + row.pool.collateralUsd * (row.pairApr / 100), 0)
   const annualCostUsd = debtPositions.reduce((sum, row) => sum + row.borrowedUsd * (row.borrowApr / 100), 0)
   return ((annualYieldUsd - annualCostUsd) / equityUsd) * 100
-}
-
-export function buildBorrowDashboardMetricsFromSnapshot(
-  snapshot: BorrowSnapshot,
-  collateralPositions: SupplyRowContext[] = [],
-  debtPositions: DebtRowContext[] = [],
-): DashboardTabMetrics {
-  const totalCollateralUsd = snapshot.totalCollateralUsd
-  const totalBorrowedUsd = snapshot.totalBorrowedUsd
-  const interestEarnedUsd = collateralPositions.reduce((sum, row) => sum + row.feesUsd, 0)
-  const interestOwedUsd = debtPositions.reduce((sum, row) => sum + row.accruedInterestUsd, 0)
-  const netApyPct = estimateBorrowNetApyPctFromRows(
-    totalCollateralUsd,
-    totalBorrowedUsd,
-    collateralPositions,
-    debtPositions,
-  )
-
-  return {
-    overview: {
-      netValueUsd: totalCollateralUsd - totalBorrowedUsd,
-      totalBorrowedUsd,
-      liquidationBufferUsd: Math.max(0, snapshot.liquidationThresholdUsd - totalBorrowedUsd),
-      riskPremiumPct: 0,
-    },
-    performance: {
-      poolCollateralUsd: totalCollateralUsd,
-      netApyPct,
-      interestEarnedUsd,
-      interestOwedUsd,
-    },
-  }
 }
 
 /** Single aggregation pass over the credit engine for the wallet's Borrow Balance. Available to Borrow uses collateral-factor credit limit − debt (protocol capacity), never a liquidation-threshold heuristic. */

@@ -630,23 +630,6 @@ export function ledgerAssetRow(row: Row, line: SpokeLine | undefined): Row {
   }
 }
 
-/**
- * A Hub row with the visitor's own deposits and debt on top: supplied and borrowed move by them, idle by the
- * difference, and utilization is borrowed ÷ supplied again.
- */
-export function withHubDelta(row: Row, delta: { suppliedUsd: number; borrowedUsd: number } | undefined): Row {
-  if (!row || !delta || (delta.suppliedUsd === 0 && delta.borrowedUsd === 0)) return row
-  const suppliedUsd = Math.max(0, num(row.suppliedUsd) + delta.suppliedUsd)
-  const borrowedUsd = Math.max(0, num(row.borrowedUsd) + delta.borrowedUsd)
-  return {
-    ...row,
-    suppliedUsd,
-    ...(typeof row.tvlUsd === "number" ? { tvlUsd: Math.max(0, row.tvlUsd + delta.suppliedUsd) } : {}),
-    borrowedUsd,
-    availableUsd: Math.max(0, num(row.availableUsd) + delta.suppliedUsd - delta.borrowedUsd),
-    ...(suppliedUsd > 0 ? { utilizationPct: (borrowedUsd / suppliedUsd) * 100 } : {}),
-  }
-}
 
 /** A Hub (lend) row (list row or `markets.getMarketSnapshot`) at its ledger figures: its size, its usage, its rate. */
 export function hubLedgerRow(row: Row, hub: HubFigures | undefined): Row {

@@ -159,12 +159,3 @@ export const ACTIVITY = [
   { type: "deposit", asset: "USDC", amount: "+500", date: "Mar 14", icon: "↓", bg: "bg-brand/10", color: "text-brand" },
 ] as const
 
-export const mockChartData = [
-  { time: "00:00", value: 11900 },
-  { time: "04:00", value: 12050 },
-  { time: "08:00", value: 12100 },
-  { time: "12:00", value: 12180 },
-  { time: "16:00", value: 12250 },
-  { time: "20:00", value: 12340 },
-  { time: "24:00", value: 12400 },
-] as const

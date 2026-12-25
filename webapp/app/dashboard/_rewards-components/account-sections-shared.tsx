@@ -1,9 +1,7 @@
 "use client"
 
 import { TableHeaderHint } from "@/app/components/table-header-hint"
-import { Suspense, useMemo, type ReactNode } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ActionIcon } from "@/app/components/action-icon"
 import { Button } from "@/components/ui/button"
@@ -37,16 +35,11 @@ import {
 import { cn } from "@/lib/utils"
 import { TokenTickerPriceLabel } from "@/app/lib/ui/token-ticker-price-label"
 import { DashboardLoading } from "@/app/components/dashboard-loading"
-import { formatTokenAmount, fixedDigits } from "@/app/lib/format"
-import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
-import { NAV_FORWARD } from "@/app/components/page-transition"
-import { actionPagePath } from "@/app/lib/action-system/contracts"
+import { formatTokenAmount } from "@/app/lib/format"
 import { defaultLoopDebtMarket } from "@/app/lib/loop-system/data"
-import { resolveLoopMarketDisplayMaxLeverage } from "@/app/lib/loop-system/leverage-limits"
-import { loopMarketHref } from "@/app/lib/loop-system/read-model"
 import type { LoopMarket, LoopPosition } from "@/app/lib/loop-system/types"
 import type { SandboxLoopAvailableBalance } from "@/app/lib/sandbox-mode/wallet-balances"
-import { LoopPairedTokenIcons, loopCollateralSymbol } from "@/app/dashboard/loop-collateral-table"
+import { loopCollateralSymbol } from "@/app/dashboard/loop-collateral-table"
 
 export function AccountPositionsLoading({ onRetry }: { onRetry: () => void }) {
   return (
@@ -180,16 +173,6 @@ export function ProductAvailableCard({
   )
 }
 
-const LOOP_AVAILABLE_LAYOUT = tableColumnLayout(
-  [
-    "identityCompact", // Supply X / Borrow Y
-    "metric", // Available
-    "compact", // Max APY + max leverage
-    "actionCompact", // Loop
-  ],
-  { referenceWidth: DASHBOARD_TABLE_REFERENCE_PX },
-)
-
 export type LoopAvailableMarketRow = {
   market: LoopMarket
   amount: number | null
@@ -260,163 +243,3 @@ export function buildLoopAvailableMarketRows({
     .map(({ positionIds, ...row }) => (positionIds.length === 1 ? { ...row, positionId: positionIds[0] } : row))
 }
 
-export function LoopAvailableMarketsCard({
-  rows,
-  title,
-  returnHref,
-}: {
-  rows: readonly LoopAvailableMarketRow[] | undefined
-  title: string
-  returnHref?: string
-}) {
-  const { t } = useTranslation()
-  const router = useRouter()
-  const { exact } = useCurrency()
-  const { showDollarAmounts } = useAmountDisplayPreferences()
-  const total = useMemo(() => (rows ?? []).reduce((sum, row) => sum + row.valueUsd, 0), [rows])
-
-  if (rows === undefined || rows.length === 0) return null
-
-  const m = (value: string) => (showDollarAmounts ? value : MASK)
-  const open = (market: LoopMarket) => router.push(loopMarketHref(market), { transitionTypes: [NAV_FORWARD] })
-
-  return (
-    <section className="min-w-0 space-y-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-[18px] font-medium tracking-tight text-foreground md:text-[20px]">{title}</h3>
-        <span className="font-data text-[15px] tabular-nums text-foreground">{m(exact(total))}</span>
-      </div>
-
-      <DesktopTableSurface className="!rounded-none">
-        <ScrollableTable layout={LOOP_AVAILABLE_LAYOUT}>
-          <thead>
-            <tr className={TABLE_HEADER_ROW}>
-              <th className={cn(TABLE_HEADER_CELL, "pl-6 pr-4", tableStickyCell("header"))}>
-                <TableHeaderHint
-                  hint={t("The collateral you supply and the asset you borrow against it to build leverage.")}
-                >
-                  {formatTableHeaderLabel(t("Loop"))}
-                </TableHeaderHint>
-              </th>
-              <th className={cn(TABLE_HEADER_CELL, "px-4")}>
-                <TableHeaderHint hint={t("Your wallet balance of this token, ready to use.")}>
-                  {formatTableHeaderLabel(t("Available"))}
-                </TableHeaderHint>
-              </th>
-              <th className={cn(TABLE_HEADER_CELL, "px-4")}>
-                <TableHeaderHint hint={t("Estimated net yield at maximum leverage, after borrow costs.")}>
-                  {formatTableHeaderLabel(t("APY"))}
-                </TableHeaderHint>
-              </th>
-              <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5 text-right")}>
-                <span className="sr-only">{t("Loop")}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border dark:divide-white/6">
-            {rows.map((row) => {
-              const collateral = loopCollateralSymbol(row.market)
-              const params: Record<string, string> = { market: row.market.id }
-              if (row.positionId) params.position = row.positionId
-              if (returnHref) params.return = returnHref
-              return (
-                <tr
-                  key={row.market.id}
-                  className={`${TABLE_BODY_ROW} group cursor-pointer transition-colors`}
-                  role="link"
-                  tabIndex={0}
-                  aria-label={`${t("Open market")}: ${row.market.pairLabel} / ${row.market.debt.symbol}`}
-                  onClick={() => open(row.market)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault()
-                      open(row.market)
-                    }
-                  }}
-                >
-                  <td className={cn(TABLE_CELL_PADDING, "pl-6", tableStickyCell("body"))}>
-                    {/* Same identity as the Loop markets: what you supply over what you borrow. */}
-                    <div className="flex min-w-0 items-center gap-3">
-                      <LoopPairedTokenIcons collateralSymbol={collateral} borrowSymbol={row.market.debt.symbol} />
-                      <div className="min-w-0">
-                        <div className={cn("truncate", TABLE_CELL_PRIMARY)}>
-                          {t("Supply")}{" "}
-                          {row.amount == null ? row.market.pairLabel : formatTokenDisplaySymbol(collateral)}
-                        </div>
-                        <div className={cn("truncate", TABLE_CELL_SECONDARY)}>
-                          {t("Borrow")} {formatTokenDisplaySymbol(row.market.debt.symbol)}
-                        </div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-                    {row.amount == null ? (
-                      <div className={TABLE_CELL_NUMERIC}>{m(exact(row.valueUsd))}</div>
-                    ) : (
-                      <>
-                        <div className={TABLE_CELL_NUMERIC}>
-                          {m(formatAvailableAmount(row.amount, formatTokenDisplaySymbol(collateral)))}
-                        </div>
-                        <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>{m(exact(row.valueUsd))}</div>
-                      </>
-                    )}
-                  </td>
-                  <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-                    <div className={TABLE_CELL_NUMERIC}>{fixedDigits((row.market.netApyAtMax * 100), 2)}%</div>
-                    <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>
-                      {t("Max {value}x").replace(
-                        "{value}",
-                        fixedDigits(resolveLoopMarketDisplayMaxLeverage(row.market.maxLeverage), 2),
-                      )}
-                    </div>
-                  </td>
-                  <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
-                    {/* A labeled pill, not the row-open arrow: this starts a loop, it doesn't open the market. */}
-                    <HoverActionGroup className="gap-2">
-                      <Button asChild size="table" variant="table-primary" className={TABLE_ACTION_BUTTON}>
-                        <Link
-                          href={actionPagePath("loop", "loop", params)}
-                          transitionTypes={[NAV_FORWARD]}
-                          onClick={(event) => event.stopPropagation()}
-                        >
-                          <ActionIcon label="loop" />
-                          {t("Loop")}
-                        </Link>
-                      </Button>
-                    </HoverActionGroup>
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </ScrollableTable>
-      </DesktopTableSurface>
-    </section>
-  )
-}
-
-const ACCOUNT_MODULE_FALLBACK_HEIGHT = {
-  borrow: "h-[520px]",
-  loop: "h-[560px]",
-} as const
-
-export function AccountModuleBoundary({
-  children,
-  product,
-}: {
-  children: ReactNode
-  product: keyof typeof ACCOUNT_MODULE_FALLBACK_HEIGHT
-}) {
-  return (
-    <Suspense
-      fallback={
-        <Skeleton
-          className={cn("w-full rounded-radius-md", ACCOUNT_MODULE_FALLBACK_HEIGHT[product])}
-          data-testid={`${product}-account-module-skeleton`}
-        />
-      }
-    >
-      {children}
-    </Suspense>
-  )
-}

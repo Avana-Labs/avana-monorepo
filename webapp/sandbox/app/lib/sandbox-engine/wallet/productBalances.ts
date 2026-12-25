@@ -1,6 +1,6 @@
-import { v, type Infer } from "../values"
+import { v } from "../values"
 import type { MutationCtx } from "../_generated/server"
-import { internalMutation, mutation, query } from "../_generated/server"
+import { query } from "../_generated/server"
 import { requireSandboxWallet } from "../sandbox/auth"
 
 /**
@@ -26,50 +26,28 @@ export function resolveCollateralRepriceScale(
   return scale
 }
 
-const lendState = v.union(v.literal("available"), v.literal("deposited"))
-const borrowState = v.union(
-  v.literal("poolAvailable"),
-  v.literal("collateral"),
-  v.literal("debt"),
-  v.literal("claimableFees"),
-)
-const multiplyState = v.union(v.literal("available"), v.literal("collateral"), v.literal("debt"), v.literal("position"))
+type LendRow = { marketId: string; assetId: string; symbol: string; amount: number; valueUsd: number; state: "available" | "deposited" }
 
-const lendRow = v.object({
-  marketId: v.string(),
-  assetId: v.string(),
-  symbol: v.string(),
-  amount: v.number(),
-  valueUsd: v.number(),
-  state: lendState,
-})
+type BorrowRow = {
+  marketId?: string
+  assetId?: string
+  poolId?: string
+  symbol: string
+  amount: number
+  valueUsd: number
+  state: "poolAvailable" | "collateral" | "debt" | "claimableFees"
+}
 
-const borrowRow = v.object({
-  marketId: v.optional(v.string()),
-  assetId: v.optional(v.string()),
-  poolId: v.optional(v.string()),
-  symbol: v.string(),
-  amount: v.number(),
-  valueUsd: v.number(),
-  state: borrowState,
-})
+type MultiplyRow = {
+  marketId?: string
+  assetId: string
+  symbol: string
+  amount: number
+  valueUsd: number
+  state: "available" | "collateral" | "debt" | "position"
+}
 
-const multiplyRow = v.object({
-  marketId: v.optional(v.string()),
-  assetId: v.string(),
-  symbol: v.string(),
-  amount: v.number(),
-  valueUsd: v.number(),
-  state: multiplyState,
-})
-
-const liquidRow = v.object({
-  assetId: v.string(),
-  symbol: v.string(),
-  amount: v.number(),
-  valueUsd: v.number(),
-  state: v.literal("available"),
-})
+type LiquidRow = { assetId: string; symbol: string; amount: number; valueUsd: number; state: "available" }
 
 type ProductBucket = "lend" | "borrow" | "multiply" | "liquid"
 
@@ -94,10 +72,10 @@ export async function replaceProductBalanceRows(
   ctx: MutationCtx,
   wallet: string,
   rows: {
-    lend?: Array<Infer<typeof lendRow>>
-    borrow?: Array<Infer<typeof borrowRow>>
-    multiply?: Array<Infer<typeof multiplyRow>>
-    liquid?: Array<Infer<typeof liquidRow>>
+    lend?: LendRow[]
+    borrow?: BorrowRow[]
+    multiply?: MultiplyRow[]
+    liquid?: LiquidRow[]
   },
 ) {
   const now = Date.now()
@@ -322,44 +300,3 @@ export const listForWallet = query({
   },
 })
 
-export const replaceForWallet = internalMutation({
-  args: {
-    wallet: v.string(),
-    lend: v.optional(v.array(lendRow)),
-    borrow: v.optional(v.array(borrowRow)),
-    multiply: v.optional(v.array(multiplyRow)),
-    liquid: v.optional(v.array(liquidRow)),
-  },
-  handler: async (ctx, { wallet, lend, borrow, multiply, liquid }) =>
-    replaceProductBalanceRows(ctx, wallet, { lend, borrow, multiply, liquid }),
-})
-
-export const ensureOpenGateBalances = mutation({
-  args: { wallet: v.string() },
-  handler: async (ctx, args) => {
-    const wallet = await requireSandboxWallet(ctx, args.wallet)
-    const [lend, borrow, multiply, liquid] = await Promise.all([
-      ctx.db
-        .query("walletLendBalances")
-        .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
-        .collect(),
-      ctx.db
-        .query("walletBorrowBalances")
-        .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
-        .collect(),
-      ctx.db
-        .query("walletMultiplyBalances")
-        .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
-        .collect(),
-      ctx.db
-        .query("walletLiquidBalances")
-        .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
-        .collect(),
-    ])
-
-    return {
-      seeded: false as const,
-      initialized: lend.length > 0 || borrow.length > 0 || multiply.length > 0 || liquid.length > 0,
-    }
-  },
-})

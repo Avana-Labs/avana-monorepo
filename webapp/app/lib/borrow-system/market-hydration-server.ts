@@ -97,37 +97,6 @@ export type ConvexContractAddressRow = {
   isSynthetic: boolean
 }
 
-async function fetchContractAddressRows(
-  key: string,
-  runQuery: (client: PublicReadClient) => Promise<unknown>,
-): Promise<ConvexContractAddressRow[]> {
-  const client = convexClient()
-  if (!client) return []
-  try {
-    // Kept apart per network mode: the cache outlives the request.
-    const scoped = JSON.stringify([await readScopeKey(), key])
-    const rows = (await publicMetadataCache.get(scoped, () => runQuery(client))) as ConvexContractAddressRow[] | null
-    return rows ?? []
-  } catch (error) {
-    reportServerFetchFailure("fetchContractAddressRows", error)
-    return []
-  }
-}
-
-/** Pool contract-address rows for detail.about.stats. Empty when Convex is unreachable. */
-export async function fetchPoolContractAddresses(poolSlug: string): Promise<ConvexContractAddressRow[]> {
-  return fetchContractAddressRows(publicMetadataKey("pool-addresses", poolSlug), (client) =>
-    client.query(api.contractAddresses.listPoolAddresses, { poolSlug }),
-  )
-}
-
-/** Asset contract-address rows for detail.about.stats. */
-export async function fetchAssetContractAddresses(assetSlug: string): Promise<ConvexContractAddressRow[]> {
-  return fetchContractAddressRows(publicMetadataKey("asset-addresses", assetSlug), (client) =>
-    client.query(api.contractAddresses.listAssetAddresses, { assetSlug }),
-  )
-}
-
 export async function fetchRecentTransactions(scope: "pool" | "asset", slug: string) {
   const client = convexClient()
   if (!client) return null

@@ -45,14 +45,6 @@ export function scopedAssetKeysMatch(left: string | undefined, right: string | u
   return a.slice(a.lastIndexOf(":") + 1) === b.slice(b.lastIndexOf(":") + 1)
 }
 
-export function mapMultiplyHistoryKind(kind: string): string {
-  if (kind === "multiply" || kind === "open") return "open"
-  if (kind === "close" || kind === "liquidation") return "close"
-  if (kind === "deleverage" || kind === "reduce" || kind === "repay" || kind === "withdraw") return "reduce"
-  if (kind === "borrow" || kind === "supply" || kind === "deposit" || kind === "add") return "add"
-  if (kind === "claim" || kind === "rewards" || kind === "interest") return "interest"
-  return "rebalance"
-}
 
 export function enrichBorrowRowWithAsset(row: DetailTransactionRow, assetSymbol: string): DetailTransactionRow {
   const symbol = row.tokenSymbol ?? assetSymbol

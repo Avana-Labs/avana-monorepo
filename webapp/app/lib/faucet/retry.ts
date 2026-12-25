@@ -65,21 +65,6 @@ export async function withRetry<T>(action: () => Promise<T>, options: RetryOptio
   }
 }
 
-/** The RPC with each read answered once: a grant's lines read the same pools, tokens and feeds. A failed read is asked again. */
-export function onceRpc(rpc: Rpc): Rpc {
-  const answers = new Map<string, Promise<unknown>>()
-  return {
-    request(args) {
-      const key = JSON.stringify([args.method, args.params ?? []])
-      const known = answers.get(key)
-      if (known) return known
-      const asked = rpc.request(args)
-      answers.set(key, asked)
-      asked.catch(() => answers.delete(key))
-      return asked
-    },
-  }
-}
 
 /** The RPC with every request asked again on a transient error. */
 export function retryingRpc(rpc: Rpc, options: RetryOptions = {}): Rpc {

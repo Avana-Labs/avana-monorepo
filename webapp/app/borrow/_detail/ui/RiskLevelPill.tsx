@@ -20,9 +20,6 @@ const TONE: Record<RiskLevel, { bg: string; text: string; dot: string }> = {
   high: { bg: "bg-danger/10", text: "text-danger", dot: "bg-danger" },
 }
 
-export function riskLevelTextClass(level: RiskLevel): string {
-  return TONE[level].text
-}
 
 export function RiskLevelPill({ level, className, prefix, withDot = true, size = "sm" }: RiskLevelPillProps) {
   const { t } = useTranslation()

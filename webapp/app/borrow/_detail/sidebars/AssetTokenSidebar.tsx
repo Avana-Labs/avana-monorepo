@@ -70,9 +70,6 @@ function AssetRailFrame({
   )
 }
 
-export function AssetTokenActions({ detail, className }: Props) {
-  return <TokenRail detail={detail} className={className} />
-}
 
 function TokenRail({
   detail,

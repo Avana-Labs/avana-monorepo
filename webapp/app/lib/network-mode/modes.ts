@@ -114,9 +114,6 @@ export function defaultChainMode(): NetworkModeId | null {
   return deployedChainModes()[0]?.id ?? null
 }
 
-export function isSandboxMode(id: NetworkModeId): boolean {
-  return id === "sandbox"
-}
 
 const MARKET_SLUG_PREFIXES: ReadonlyArray<readonly [string, NetworkModeId]> = [
   ["base-sepolia-", "base-sepolia"],

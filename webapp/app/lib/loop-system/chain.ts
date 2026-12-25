@@ -110,7 +110,6 @@ export const LOOP_SEND_MARGIN_SECONDS = 15
 const POOLS_SLOT = 6n
 const VALUE_TO_USD6 = 10n ** 20n
 const RAY = 10n ** 27n
-const WAD = 10n ** 18n
 const V4_INTEGRATION_ABI = parseAbi([
   "function POOL_MANAGER() view returns (address)",
   "function poolKey(bytes32 poolId) view returns ((address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks) key)",
@@ -1496,7 +1495,3 @@ export async function executeLoopReviewed(
   }
 }
 
-/** Health factor (WAD) as a number, null when no debt remains. */
-export function loopHealthFactorFromWad(wad: bigint) {
-  return wad >= maxUint256 / 2n || wad === 0n ? null : Number((wad * 1_000n) / WAD) / 1_000
-}

@@ -19,23 +19,6 @@ function fixedToNumber(value: bigint, decimals: number) {
   return Number.parseFloat(formatFixed(value, decimals))
 }
 
-export function buildBorrowPreviewModel(
-  _state: BorrowSystemState,
-  _walletId: string,
-  _marketId: string,
-  assetId: string | null,
-  amountUsd: number,
-) {
-  return {
-    isEmpty: amountUsd <= 0,
-    isValid: false,
-    exceedsBorrowPower: false,
-    healthFactor: null as number | null,
-    remainingBorrowPowerUsd: 0,
-    progressPercent: 0,
-    warningMessage: amountUsd > 0 && assetId ? TRANSACTIONS_UNAVAILABLE : (null as string | null),
-  }
-}
 
 /** A repay over the debt by more than rounding. */
 export function repayExceedsDebt(amountUsd: number, debtUsd: number) {
@@ -95,19 +78,3 @@ export function buildWithdrawPreviewModel(
   }
 }
 
-export function buildDepositPreviewModel(
-  _state: BorrowSystemState,
-  _walletId: string,
-  _marketId: string,
-  amountUsd: number,
-) {
-  return {
-    isEmpty: amountUsd <= 0,
-    isValid: false,
-    borrowCapacityUsd: 0,
-    borrowPowerDeltaUsd: 0,
-    collateralValueUsd: 0,
-    healthFactor: null as number | null,
-    warningMessage: amountUsd > 0 ? TRANSACTIONS_UNAVAILABLE : (null as string | null),
-  }
-}

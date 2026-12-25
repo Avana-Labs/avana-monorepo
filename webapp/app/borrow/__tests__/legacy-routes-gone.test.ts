@@ -3,7 +3,6 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 import { fetchSandboxLoopMarketDetail } from "@/app/lib/sandbox-mode/loop-detail-server"
-import { resolveActionCloseHref } from "@sandbox/app/lib/action-system/contracts"
 import { MULTIPLY_MARKET_ROWS } from "@sandbox/app/lib/multiply-sim"
 import { MULTIPLY_MARKET_CATALOG } from "@sandbox/app/lib/multiply-system/catalog"
 import { buildMultiplyTrendingSnapshots, catalogMarketToRow } from "@sandbox/app/lib/multiply-system/read-model"
@@ -89,7 +88,6 @@ describe("old routes", () => {
       ...buildMultiplyTrendingSnapshots([...MULTIPLY_MARKET_CATALOG]).map((snapshot) => snapshot.href),
       REWARD_TASK_DEEP_LINKS["first-multiply"]!,
       REWARD_TASK_DEEP_LINKS["first-deleverage"]!,
-      resolveActionCloseHref("multiply"),
     ]
     expect(links.length).toBeGreaterThan(MULTIPLY_MARKET_CATALOG.length)
     for (const href of new Set(links)) {

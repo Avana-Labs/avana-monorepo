@@ -15,9 +15,6 @@ export function resolveHeroContractAddress(id: string, explorerUrl?: string): st
   return `0x${fallback}`
 }
 
-export function formatHeroContractLabel(address: string): string {
-  return `${address.slice(0, 6)}...${address.slice(-4)}`
-}
 
 /**
  * Seeded synthetic addresses are an 8-hex chunk repeated five times. They point at no

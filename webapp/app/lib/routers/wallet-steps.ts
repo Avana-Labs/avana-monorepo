@@ -31,9 +31,6 @@ export type WalletStepStatus = "pending" | WalletStepPhase
 
 export const TRANSACTION_STEP: WalletStep = { kind: "transaction" }
 
-export function hasExtraWalletSteps(steps: readonly WalletStep[] | null | undefined): steps is readonly WalletStep[] {
-  return Boolean(steps && steps.some((step) => step.kind !== "transaction"))
-}
 
 let events: readonly WalletStepEvent[] = []
 const listeners = new Set<() => void>()

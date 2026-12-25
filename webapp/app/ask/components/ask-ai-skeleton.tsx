@@ -34,9 +34,6 @@ export function takeAskAIEarlyClick(): EarlyClick | null {
   return taken
 }
 
-export function AskAIHeaderTitleSkeleton() {
-  return <Skeleton data-testid="ask-ai-header-skeleton" className="mx-auto h-5 w-24 rounded-full" />
-}
 
 export function AskAIThreadSkeleton() {
   return (

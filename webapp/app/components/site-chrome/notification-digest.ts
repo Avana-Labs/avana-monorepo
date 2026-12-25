@@ -48,19 +48,6 @@ export function greeting(name: string | null, hour: number, t: T): string {
   return fill(sentence, { name })
 }
 
-export function briefLines(d: Digest, t: T, f: Formatters): string[] {
-  const lines: string[] = []
-  const { brief } = d
-  if (brief.earnedUsd !== null && brief.earnedUsd >= 0.01) {
-    lines.push(fill(t("In the last 24 hours your positions earned about {amount}."), { amount: f.money(brief.earnedUsd) }))
-  } else if (brief.netValueUsd !== null && brief.changeUsd !== null && Math.abs(brief.changeUsd) >= 0.01) {
-    const key = brief.changeUsd >= 0 ? "Your positions are worth {value}, up {change} in the last 24 hours." : "Your positions are worth {value}, down {change} in the last 24 hours."
-    lines.push(fill(t(key), { value: f.money(brief.netValueUsd), change: f.money(Math.abs(brief.changeUsd)) }))
-  }
-  if (brief.best) lines.push(fill(t("{subject} is your best performer at {rate} APY."), { subject: brief.best.subject, rate: pct(brief.best.apyPct) }))
-  for (const move of brief.rateMoves) lines.push(rateMoveLine(move, t))
-  return lines
-}
 
 export const pairLabel = (subject: string) => subject.replace(/\s*\/\s*/g, " / ")
 
@@ -211,79 +198,6 @@ export function iconRowOf(item: DigestItem): { kind: string; category: "earn" | 
   return { kind, category, body: item.subject.replace("/", " / ") }
 }
 
-export const DIGEST_PHRASES = [
-  "Check-in reached",
-  "Open chat",
-  "Good morning",
-  "Good afternoon",
-  "Good evening",
-  "Good morning, {name}",
-  "Good afternoon, {name}",
-  "Good evening, {name}",
-  "In the last 24 hours your positions earned about {amount}.",
-  "Your positions are worth {value}, up {change} in the last 24 hours.",
-  "Your positions are worth {value}, down {change} in the last 24 hours.",
-  "{subject} is your best performer at {rate} APY.",
-  "{subject} borrow rate is up to {rate} (was {prev}).",
-  "{subject} borrow rate is down to {rate} (was {prev}).",
-  "{subject} deposit rate is up to {rate} (was {prev}).",
-  "{subject} deposit rate is down to {rate} (was {prev}).",
-  "Close to liquidation",
-  "{subject} is at {hf} health. Liquidation starts at 1.00.",
-  "Deleverage",
-  "Repay now",
-  "Below your alert level",
-  "{subject} is at {hf} health, under your {level} alert.",
-  "Cooldown complete",
-  "{amount} of {subject} can be withdrawn. The window closes {when}.",
-  "{amount} of {subject} can be withdrawn.",
-  "Withdraw now",
-  "Rewards ready",
-  "Your AVA can be redeemed for lower fees.",
-  "Redeem AVA",
-  "Transaction pending",
-  "It is still waiting to be included in a block.",
-  "View receipt",
-  "Transaction failed",
-  "It did not go through. No funds moved except the gas fee.",
-  "{subject} could earn {rate}",
-  "You hold {amount} of {subject} that is not earning yet.",
-  "Deposit now",
-  "Loop {subject} up to {rate}",
-  "You already hold the collateral for this loop.",
-  "View loop",
-  "View market",
-  "Health {hf}",
-  "View position",
-  "{name}, can you look at this? Your {subject} position is at {hf} health.",
-  "Can you look at this? Your {subject} position is at {hf} health.",
-  "Needs you",
-  "Things to watch",
-  "Nothing needs you right now.",
-  "{left} of {limit} Ask AI questions left today.",
-  "Alert me below",
-  "Safe",
-  "Balanced",
-  "Tight",
-  "Preview",
-  "Preview alert",
-  "Stop preview",
-  "Dismiss",
-  "Connect a wallet to see what needs you.",
-  "Liquidation {hf}",
-  "Your alert",
-  "Summary",
-  "Today",
-  "Watching",
-  "Earned, 24h",
-  "Best position",
-  "Lowest health",
-  "You earned {amount} in the last 24 hours.",
-  "{subject} is nearest your {level} alert, at {hf} health.",
-  "{count} positions are under your alert. {subject} is lowest at {hf}.",
-  "Deleverage to bring it back above {level}.",
-  "Repay some debt to bring it back above {level}.",
-] as const
 
 /** How close above its alert level a healthy position still shows in Things to watch (health under alert × 1.1). */
 export const WATCH_MARGIN = 1.1

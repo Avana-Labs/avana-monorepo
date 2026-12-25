@@ -1618,56 +1618,6 @@ export const BORROWABLE_ASSETS: BorrowableAsset[] = [
   },
 ]
 
-const BORROWABLE_ASSET_BY_SYMBOL = new Map(BORROWABLE_ASSETS.map((asset) => [asset.symbol.toUpperCase(), asset]))
-
-export function getBorrowAssetsForSpoke(spokeId: BorrowSpokeId): BorrowableAsset[] {
-  const spoke = SPOKE_BY_ID[spokeId]
-  if (!spoke) return []
-
-  return spoke.borrowableTokens
-    .map((token) => BORROWABLE_ASSET_BY_SYMBOL.get(token.symbol.toUpperCase()))
-    .filter((asset): asset is BorrowableAsset => Boolean(asset))
-}
-
-// ----- Supply meta (unchanged, still keyed to HOME_COLLATERAL_POOLS ids) ---
-
-export const BORROW_SUPPLY_META: Record<
-  string,
-  {
-    venue: string
-    feesLabel: string
-    feesUsd: number
-    feesBreakdown: string
-    accruedInterestUsd: number
-    openedLabel: string
-  }
-> = {
-  "eth-usdc": {
-    venue: "Uni v3 · 0.3% · In Range",
-    feesLabel: "$142.00",
-    feesUsd: 142,
-    feesBreakdown: "0.021 ETH + 42.11 USDC",
-    accruedInterestUsd: 52.4,
-    openedLabel: "May 14, 2026",
-  },
-  "usdc-usdt": {
-    venue: "Uni v3 · 0.01% · Full Range",
-    feesLabel: "$62.40",
-    feesUsd: 62.4,
-    feesBreakdown: "42.11 USDC + 20.29 USDT",
-    accruedInterestUsd: 32.0,
-    openedLabel: "May 19, 2026",
-  },
-  "wbtc-eth": {
-    venue: "Uni v3 · 0.3% · In Range",
-    feesLabel: "$79.60",
-    feesUsd: 79.6,
-    feesBreakdown: "0.0011 WBTC + 0.0094 ETH",
-    accruedInterestUsd: 0,
-    openedLabel: "—",
-  },
-}
-
 // ----- Lookups --------------------------------------------------------------
 
 export function getSpokeById(id: BorrowSpokeId): BorrowSpoke {
@@ -1810,14 +1760,3 @@ export function homeVisualToBorrowVisual(visual: {
   }
 }
 
-export function homePoolSpoke(category: string): BorrowSpokeId {
-  const label = category.toLowerCase()
-  if (label.startsWith("stable")) return "uni-v3-stable"
-  if (label.startsWith("bluechip") || label.startsWith("blue")) return "uni-v3-bluechip"
-  return "aero-basic-volatile"
-}
-
-export const BORROWABLE_TOKEN_OPTIONS: Array<{ id: string; symbol: string }> = BORROWABLE_ASSETS.map((asset) => ({
-  id: asset.id,
-  symbol: asset.symbol,
-}))

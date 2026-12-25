@@ -17,12 +17,9 @@ import {
   Wallet,
 } from "@/app/components/icons"
 import { CarouselArrowButtons, useOverflowCarousel } from "@/app/components/carousel-arrow-buttons"
-import { type RewardsPromoTabId, type RewardsQuestIconId, type RewardsQuest } from "@/app/lib/data/rewards/catalog"
-import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
+import { type RewardsQuestIconId, type RewardsQuest } from "@/app/lib/data/rewards/catalog"
 import { SECONDARY_BUTTON_LOOK_CLASS } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { LendAccountSection } from "./lend-account-section"
-import { BorrowAccountSection } from "./borrow-account-section"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { formatPointsValue } from "@/app/lib/format"
 import { getLocalAssetIcon, localIconSrc } from "@/app/lib/local-asset-icons"
@@ -209,38 +206,6 @@ function AvanaQuestCard({
           />
         ) : null}
       </Card>
-    </div>
-  )
-}
-
-export function RewardsPromoContent({
-  activePromoTab,
-  questsByTab,
-  onTaskAction,
-  returnHref = "/portfolio",
-  showRewards = true,
-}: {
-  activePromoTab: RewardsPromoTabId
-  questsByTab: Record<RewardsPromoTabId, RewardsQuest[]>
-  onTaskAction: (taskId: string) => Promise<unknown>
-  returnHref?: string
-  showRewards?: boolean
-}) {
-  const { t } = useTranslation()
-  const activeQuests = questsByTab[activePromoTab] ?? []
-  const rewardsSectionTitle =
-    activePromoTab === "lend" ? t("Lend Rewards") : activePromoTab === "borrow" ? t("Borrow Rewards") : null
-
-  return (
-    <div className={detailSectionStackClass}>
-      {activePromoTab === "lend" ? <LendAccountSection returnHref={returnHref} /> : null}
-      {activePromoTab === "borrow" ? <BorrowAccountSection returnHref={returnHref} /> : null}
-
-      {showRewards && activeQuests.length > 0 ? (
-        <RewardsQuestSection title={rewardsSectionTitle} quests={activeQuests} onTaskAction={onTaskAction} />
-      ) : showRewards ? (
-        <p className="text-[13px] text-muted-foreground">{t("No quests here yet — check back soon.")}</p>
-      ) : null}
     </div>
   )
 }

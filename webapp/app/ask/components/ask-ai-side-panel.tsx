@@ -31,7 +31,7 @@ import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { setAppSettings, useAppSettings } from "@/app/lib/settings/app-settings"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
-import { DUST_USD, usePositionSummary, type PositionRow } from "@/app/portfolio-2/use-position-summary"
+import { DUST_USD, usePositionSummary } from "@/app/portfolio-2/use-position-summary"
 import { Dialog } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { SheetContent } from "@/components/ui/sheet"
@@ -98,10 +98,6 @@ function PanelRow({
 }
 
 export { usePositionSummary } from "@/app/portfolio-2/use-position-summary"
-
-export function positionQuestion(row: PositionRow) {
-  return row.side === "borrow" ? `How safe is my ${row.symbol} borrow?` : `How is my ${row.symbol} deposit doing?`
-}
 
 export function useHasAvanaSession() {
   return useContext(AvanaIdentityContext) !== null

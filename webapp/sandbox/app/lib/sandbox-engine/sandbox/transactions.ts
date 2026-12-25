@@ -18,7 +18,6 @@ import { codedError } from "../codedError"
 import { ConvexError, v, type Infer } from "../values"
 import type { MutationCtx, QueryCtx } from "../_generated/server"
 import { mutation, query } from "../_generated/server"
-import { appendLiquidityDelta } from "../liquidity"
 import {
   liquidBalanceView,
   liquidCostAfterMove,
@@ -1246,25 +1245,6 @@ export async function appendPortfolioSnapshot(ctx: MutationCtx, wallet: string, 
       await ctx.db.delete(expired._id)
     }
   }
-}
-
-/**
- * Append a delta event to the shared liquidity ledger and bump the aggregate cache.
- * Auth-gated callers (liquidation) use this instead of the internal `recordDelta` API.
- */
-export async function applyLedgerDelta(
-  ctx: MutationCtx,
-  marketSlug: string,
-  borrowedDeltaUsd: number,
-  suppliedDeltaUsd: number,
-  now: number,
-) {
-  await appendLiquidityDelta(ctx, {
-    marketSlug,
-    borrowedDeltaUsd,
-    suppliedDeltaUsd,
-    updatedAt: now,
-  })
 }
 
 /**
@@ -3154,138 +3134,6 @@ export const getSessionState = query({
       readSessionTransactions(ctx, wallet),
     ])
     return { ...balances, transactions }
-  },
-})
-
-/** Full wallet-scoped portfolio read model plus the catalog identity rows it references. */
-export const getPortfolioPageState = query({
-  args: { wallet: v.string() },
-  handler: async (ctx, args) => {
-    const wallet = await requireSandboxWallet(ctx, args.wallet)
-    const positions = await ctx.db
-      .query("positions")
-      .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
-      .collect()
-
-    // Hydrate collateral/debt in parallel, not in a per-position await loop.
-    const hydratedPositions = await Promise.all(
-      positions.map(async (position) => {
-        const [collateral, debt] = await Promise.all([
-          ctx.db
-            .query("positionCollateral")
-            .withIndex("by_position", (q) => q.eq("positionId", position._id))
-            .collect(),
-          ctx.db
-            .query("positionDebt")
-            .withIndex("by_position", (q) => q.eq("positionId", position._id))
-            .collect(),
-        ])
-        return { ...position, collateral, debt }
-      }),
-    )
-
-    // Fetch ONLY the catalog rows this wallet's positions reference, not the whole
-    // 173-market catalog per subscriber. Borrow collateral joins `pools`; lend/multiply
-    // join `markets`.
-    const poolSlugs = new Set<string>()
-    const marketRefs = new Map<string, { scope: "lend" | "multiply"; slug: string }>()
-    for (const position of hydratedPositions) {
-      if (position.product === "borrow") {
-        for (const c of position.collateral) poolSlugs.add(c.marketSlug)
-      } else if (position.product === "lend" || position.product === "multiply") {
-        marketRefs.set(`${position.product}:${position.marketSlug}`, {
-          scope: position.product,
-          slug: position.marketSlug,
-        })
-      }
-    }
-
-    const [transactions, snapshotRows, current, risk, rewards, balances, starterAllocation, poolRows, marketRows] =
-      await Promise.all([
-        ctx.db
-          .query("transactions")
-          .withIndex("by_wallet_at", (q) => q.eq("wallet", wallet))
-          .order("desc")
-          .take(500),
-        ctx.db
-          .query("portfolioSnapshots")
-          .withIndex("by_wallet_at", (q) => q.eq("wallet", wallet))
-          .order("desc")
-          .take(MAX_PORTFOLIO_HISTORY_ROWS),
-        latestPortfolioCurrent(ctx, wallet),
-        ctx.db
-          .query("riskSnapshots")
-          .withIndex("by_wallet_at", (q) => q.eq("wallet", wallet))
-          .order("desc")
-          .first(),
-        ctx.db
-          .query("sandboxRewards")
-          .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
-          .unique(),
-        ctx.db
-          .query("walletLiquidBalances")
-          .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
-          .collect(),
-        ctx.db
-          .query("starterAllocations")
-          .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
-          .unique(),
-        Promise.all(
-          [...poolSlugs].map((slug) =>
-            ctx.db
-              .query("pools")
-              .withIndex("by_slug", (q) => q.eq("slug", slug))
-              .unique(),
-          ),
-        ),
-        Promise.all(
-          [...marketRefs.values()].map((ref) =>
-            ctx.db
-              .query("markets")
-              .withIndex("by_scope_slug", (q) => q.eq("scope", ref.scope).eq("slug", ref.slug))
-              .unique(),
-          ),
-        ),
-      ])
-    const pools = poolRows.filter((row): row is NonNullable<typeof row> => row !== null)
-    const markets = marketRows.filter((row): row is NonNullable<typeof row> => row !== null)
-    const snapshots = snapshotRows.reverse()
-    // portfolioCurrent and portfolioSnapshots carry identical value fields; only the branded
-    // _id differs, so appending the live "current" point casts past that nominal mismatch.
-    if (current && snapshots.at(-1)?.at !== current.at) snapshots.push(current as unknown as (typeof snapshots)[number])
-    return {
-      positions: hydratedPositions,
-      transactions,
-      snapshots,
-      risk,
-      pools,
-      markets,
-      rewards,
-      balances: balances.map(liquidBalanceView),
-      starterAllocation,
-    }
-  },
-})
-
-/** Wallet-scoped portfolio: the snapshot time series + position summary. */
-/**
- * Historical health-factor series. `riskSnapshots` are written on every account-touching
- * action, so resolution follows action density, not a fixed cadence. Values ship as
- * decimal-WAD strings; the dashboard converts WAD → hf once and skips null rows so a
- * debt-free window does not render as 0.
- */
-export const getRiskSeries = query({
-  args: { wallet: v.string() },
-  handler: async (ctx, args) => {
-    const wallet = await requireSandboxWallet(ctx, args.wallet)
-    const rows = await ctx.db
-      .query("riskSnapshots")
-      .withIndex("by_wallet_at", (q) => q.eq("wallet", wallet))
-      .order("desc")
-      .take(MAX_PORTFOLIO_HISTORY_ROWS)
-    return rows
-      .reverse()
-      .map((row) => ({ at: row.at, healthFactorWad: row.healthFactorWad, trigger: row.trigger ?? null }))
   },
 })
 
