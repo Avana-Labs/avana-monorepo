@@ -108,7 +108,7 @@ describe("account trigger", () => {
   )
 })
 
-// Header B (Josue, 23 Dec): on a phone the Sandbox's control is its avatar alone in the round frame, named for readers.
+// Header B: on a phone the Sandbox's control is its avatar alone in the round frame, named for readers.
 it("draws the Sandbox's control on mobile as the avatar in a round frame", () => {
   render(<AccountPanelMenu size="mobile" address={ADDRESS} label="Sandbox" chip sandbox />)
   const chip = screen.getByRole("button", { name: "Account: Sandbox" })
@@ -131,7 +131,7 @@ describe("account panel", () => {
     const content = panel()
     expect(content).toHaveAccessibleName(`Account: ${SHORT}`)
     expect(within(content).getByTestId("account-mode-banner")).toHaveTextContent("You're on testnet")
-    // The address short and small (Josue, 5 Dec): its first and last four characters at 13px, copied whole.
+    // The address short and small: its first and last four characters at 13px, copied whole.
     const heading = within(content).getByRole("heading", { level: 2 })
     expect(heading).toHaveTextContent(/^0x11…0000$/)
     expect(heading).toHaveAttribute("title", ADDRESS)
@@ -145,12 +145,12 @@ describe("account panel", () => {
     const titles = within(content).getAllByRole("heading", { level: 3 })
     expect(titles.map((title) => title.textContent)).toEqual(["Recent activity"])
     expect(classes(titles[0]!)).toEqual(expect.arrayContaining(SECTION_TITLE_CLASS.split(" ")))
-    // One button opens the Activity page (Josue, 22 Dec 2026): View activity, with no View all activity under the rows.
+    // One button opens the Activity page: View activity, with no View all activity under the rows.
     const portfolio = within(content).getByRole("link", { name: "View activity" })
     expect(portfolio).toHaveAttribute("href", ACCOUNT_ACTIVITY_HREF)
     expect(ACCOUNT_ACTIVITY_HREF).toBe("/activity")
     expect(within(content).queryByRole("link", { name: "View all activity" })).toBeNull()
-    // The big round link that ends the panel, the same classes as the "⋯" sheet's View portfolio (Josue, 23 Dec).
+    // The big round link that ends the panel, the same classes as the "⋯" sheet's View portfolio.
     expect(classes(portfolio)).toEqual(PANEL_END_LINK_CLASS.split(" "))
     expect(shownSlots.map((slot) => slot.kind).sort()).toEqual(["activity", "value"])
     for (const slot of shownSlots) expect(content.contains(slot.element)).toBe(true)
@@ -202,10 +202,10 @@ describe("account panel", () => {
     expect(shownSlots).toEqual([])
   })
 
-  // Josue, 23 Dec: the Sandbox's Log out switched the tab to Sepolia; only the network pill changes networks.
+  // The Sandbox's Log out switched the tab to Sepolia; only the network pill changes networks.
   it("has no Log out in the Sandbox, whose simulated wallet has nothing to disconnect, and never switches network", () => {
     const { panel } = open({ label: "Sandbox", chip: true, sandbox: true, onDisconnect: undefined })
-    // No Sandbox banner: the SANDBOX chip beside the address says it (Josue 7 Dec 2026).
+    // No Sandbox banner: the SANDBOX chip beside the address says it.
     expect(within(panel()).queryByTestId("account-mode-banner")).toBeNull()
     expect(within(within(panel()).getByTestId("account-quick-actions")).getAllByRole("link")).toHaveLength(9)
     expect(within(panel()).queryByRole("button", { name: "Log out" })).toBeNull()

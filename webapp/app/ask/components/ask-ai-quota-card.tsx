@@ -10,7 +10,7 @@ import { SITE_LINKS } from "@/app/components/site-chrome/site-links"
 export type AskAIQuota = { used: number; limit: number; resetsAt: number }
 
 // The last count this device saw: the loading view and the list draw the card from it until the live count arrives,
-// so "N messages left · Need Help?" never disappears on a reload (Josue, 22 Dec).
+// so "N messages left · Need Help?" never disappears on a reload.
 const QUOTA_STORAGE_KEY = "avana.ask-ai.quota"
 
 const DAY_MS = 24 * 60 * 60 * 1_000
@@ -85,13 +85,13 @@ export function AskAIQuotaCard({ quota: given, className }: { quota: AskAIQuota;
 }
 
 /**
- * The chat list's footer, where the usage card was (it moved to the right panel, Josue 23 Dec): Ask AI is in beta, can
+ * The chat list's footer, where the usage card was (it moved to the right panel): Ask AI is in beta, can
  * be wrong, and feedback goes to Avana on X.
  */
 export function AskAIBetaNote({ className = "mt-3" }: { className?: string }) {
   const { t } = useTranslation()
   return (
-    // Its own white card at the foot of the sidebar (Josue, 23 Dec), so it reads apart from the chats above it.
+    // Its own white card at the foot of the sidebar, so it reads apart from the chats above it.
     <p
       data-testid="ask-ai-beta-note"
       className={`mb-0 shrink-0 rounded-xl border border-border/60 bg-card p-3 text-[12px] leading-[18px] text-muted-foreground shadow-sm ${className}`}
@@ -100,7 +100,7 @@ export function AskAIBetaNote({ className = "mt-3" }: { className?: string }) {
         {t("Beta")}
       </span>
       {t("Ask AI can make mistakes, so check important figures.")}{" "}
-      <a href={SITE_LINKS.x} target="_blank" rel="noopener noreferrer" className="whitespace-nowrap text-foreground underline-offset-2 hover:underline">
+      <a href={SITE_LINKS.x} target="_blank" rel="noopener noreferrer" className="tap-area-y relative whitespace-nowrap text-foreground underline-offset-2 [--tap-min:32px] hover:underline">
         {t("Share feedback on X")}
       </a>
     </p>

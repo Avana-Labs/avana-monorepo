@@ -51,7 +51,7 @@ describe("currency page lifetime", () => {
     expect(screen.getByLabelText("Draft")).toHaveValue("")
   })
 
-  // Run 9: a figure a table memoised kept its English digits after a switch to French ("$78.1K" beside "$435,3M").
+  // A figure a table memoised kept its English digits after a switch to French ("$78.1K" beside "$435,3M").
   it("rebuilds module-based displays after changing language", () => {
     const { rerender } = render(<Page />)
     fireEvent.change(screen.getByLabelText("Draft"), { target: { value: "100" } })

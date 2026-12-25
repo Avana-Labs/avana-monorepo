@@ -116,7 +116,7 @@ export function applyMultiplyAction(state: MultiplySystemState, action: Multiply
       if (!simulation.validation.allowed) {
         throw new Error(simulation.validation.errors[0] ?? "Multiply action blocked")
       }
-      // The position is rebuilt on its own equity: only the debt (and the collateral it buys) changes.
+      // The position keeps its collateral and debt: only the debt it adds (and the collateral that buys) changes.
       next.positions[existing.id] = buildPosition({
         id: existing.id,
         walletId: action.walletId,

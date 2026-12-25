@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 
-// anvil-qa F-052 (2 Dec 2026): the WETH/USD feed answered 0, so the WETH/USDC account's reads reverted (0xf9632e86).
+// anvil-qa F-052: the WETH/USD feed answered 0, so the WETH/USDC account's reads reverted (0xf9632e86).
 // All accounts were read in one Promise.all, so the Portfolio Borrow tab never loaded and Net Value lost the whole
 // borrow book, USDC/USDT collateral included.
 const BAD = "0x00000000000000000000000000000000000000b2"

@@ -133,7 +133,7 @@ export function formatUsd(value: number) {
   return withCurrencySymbol(converted, formatNumber(Math.abs(converted), { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
 }
 
-/** A dollar amount to the cent, as every dollar figure ("$12,998.00", never "$12,998"; 22 Dec review). */
+/** A dollar amount to the cent, as every dollar figure ("$12,998.00", never "$12,998"). */
 export function formatCompactUsd(usdValue: number) {
   return formatUsd(usdValue)
 }
@@ -156,8 +156,10 @@ export function formatHealthFactor(value: number | null) {
     return `${formatNumber(value / 1_000, { maximumFractionDigits: 1 })}K`
   }
 
-  // In the viewer's digits ("1,85" in German), as every figure beside it (22 Dec review: toFixed wrote "1.85").
-  return formatNumber(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  // In the viewer's digits ("1,85" in German), as every figure beside it (toFixed wrote "1.85").
+  // Never rounded up onto a line it is under: 1.0957 read "1.10" beside "below 1.10", and 0.996 would read as safe.
+  const line = [1, 1.1].find((limit) => value < limit && Number(value.toFixed(2)) >= limit)
+  return formatNumber(line ? line - 0.01 : value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 export function getRiskTone(healthFactor: number | null): HomeRiskTone {

@@ -5,19 +5,19 @@
 import { v } from "convex/values";
 import { query } from "./_generated/server";
 import { readAddresses } from "./details.ts";
-import { loadWorld } from "./model.ts";
+import { loadWorldOf } from "./model.ts";
 
 export const listPoolAddresses = query({
   args: { poolSlug: v.string() },
-  handler: async (ctx, { poolSlug }) => (await readAddresses(ctx, await loadWorld(ctx), "pool", poolSlug)).map(({ slug, ...r }) => ({ poolSlug: slug, ...r })),
+  handler: async (ctx, { poolSlug }) => (await readAddresses(ctx, await loadWorldOf(ctx, { slugs: [poolSlug] }), "pool", poolSlug)).map(({ slug, ...r }) => ({ poolSlug: slug, ...r })),
 });
 
 export const listAssetAddresses = query({
   args: { assetSlug: v.string() },
-  handler: async (ctx, { assetSlug }) => (await readAddresses(ctx, await loadWorld(ctx), "asset", assetSlug)).map(({ slug, ...r }) => ({ assetSlug: slug, ...r })),
+  handler: async (ctx, { assetSlug }) => (await readAddresses(ctx, await loadWorldOf(ctx, { slugs: [assetSlug] }), "asset", assetSlug)).map(({ slug, ...r }) => ({ assetSlug: slug, ...r })),
 });
 
 export const listLendAddresses = query({
   args: { marketSlug: v.string() },
-  handler: async (ctx, { marketSlug }) => (await readAddresses(ctx, await loadWorld(ctx), "lend", marketSlug)).map(({ slug, ...r }) => ({ marketSlug: slug, ...r })),
+  handler: async (ctx, { marketSlug }) => (await readAddresses(ctx, await loadWorldOf(ctx, { slugs: [marketSlug] }), "lend", marketSlug)).map(({ slug, ...r }) => ({ marketSlug: slug, ...r })),
 });

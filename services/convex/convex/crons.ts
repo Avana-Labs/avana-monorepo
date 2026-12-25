@@ -5,8 +5,8 @@
 // risk scores hourly; every 5 minutes a check that each chain with open transaction intents has its tracker running
 // (the tracker itself runs about once a block only while intents are open, intents.ts). Chains are those with a
 // `deployments` row; a chain without one is skipped. The app features add: off-protocol token prices every 10 minutes
-// (and a daily close), FX hourly, the Ask AI market cache (DefiLlama pools hourly, Aave markets twice an hour) and an
-// hourly sweep of stray Ask AI uploads.
+// (and a daily close), FX hourly, the Ask AI market cache (DefiLlama pools hourly, Aave markets twice an hour), an
+// hourly sweep of stray Ask AI uploads and, every minute, a restart of Ask AI messages that lost their start.
 // Notifications add the rate-change scan every 10 minutes and a daily rewards-ready sweep (alerts.ts).
 // The team's weekly report email runs Mondays at 08:00 UTC (weeklyReport.ts).
 // The per-chain jobs run on the chains of AVANA_CHAIN_IDS (lib/cronChains.ts). A deployment without AVANA_CHAIN_IDS (a
@@ -26,6 +26,7 @@ for (const { chainId, sampleSeconds, pullSeconds, merklCron } of chains) {
 }
 if (chains.length > 0) {
   crons.interval("run Ask AI check-ins", { minutes: 10 }, internal.askAICheckins.run, {});
+  crons.interval("restart waiting Ask AI turns", { minutes: 1 }, internal.askAI.restartWaitingTurns, {});
   crons.interval("wake intent trackers", { minutes: 5 }, internal.intents.wake, {});
   crons.cron("score market risk", "5 * * * *", internal.riskScores.score, {});
   crons.daily("roll up liquidations and revenue", { hourUTC: 0, minuteUTC: 30 }, internal.rollups.rollUp, {});

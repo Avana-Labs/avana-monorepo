@@ -13,7 +13,7 @@ const KNOWN: Readonly<Record<ChainKey, Chain>> = { ethereum: mainnet, base }
 
 /**
  * The RPC of a chain on this network. In the browser it is the app's own relay (`/api/rpc/<chain>`), so the node's key
- * never ships in the page (16 Dec: the QuickNode URL was in the public bundle and burned the plan). On the server it is
+ * never ships in the page (the QuickNode URL was in the public bundle and burned the plan). On the server it is
  * the node itself, from RPC_ETHEREUM / RPC_BASE (or the older NEXT_PUBLIC_ names, read by a computed name so Next.js
  * never inlines them into a client bundle).
  */

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 
 /**
- * Quote-reply, as the Claude app does it (Josue, 23 Dec F22): select words in an answer, press Quote, and they go into
+ * Quote-reply it: select words in an answer, press Quote, and they go into
  * the input as a quote; the sent question shows them first, muted behind a rule, then the person's own words. A quote
  * travels in the message itself as markdown ("> …" lines), so the model reads it and a reload shows it the same.
  */

@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // Points for the fee a wallet paid (1 point per $1), verified on chain: the tracker reads the receipt of a confirmed
-// transaction, keeps the ERC-20 Transfer logs from the wallet to the ParameterStore's `feeRecipient`, and prices each
-// token at the Hub asset's price. The amount never comes from the client. Known gaps: a fee paid in native ETH is a plain
-// value transfer with no log (it needs a call trace, so it earns nothing for now), a token that is not a Hub asset has
-// no price here, and a smart account that sends the batch under another address than the signed-in wallet is not matched.
+// transaction, keeps the `FeePaid` events the Avana routers emitted for the wallet, and prices each token at the Hub
+// asset's price. A router caps its fee at 25 bps of what the action moved, so points cannot be bought by sending the fee
+// wallet tokens. The amount never comes from the client. Known gaps: a swap's fee is a share of the pool's output, which
+// no router event names, so it earns nothing; a token that is not a Hub asset has no price here.
 
 import type { MutationCtx } from "../_generated/server";
 import { awardPoints } from "./rewards.ts";
 
-/** keccak256("Transfer(address,address,uint256)"). */
-export const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+/** keccak256("FeePaid(address,bytes4,address,uint256,address)"): wallet, action and token are indexed. */
+export const FEE_PAID_TOPIC = "0xe90e28ae225cb0eb02a72908f13cad6691289e7d4d80c7cc71d8eaf9566b68d2";
 
 export interface ReceiptLog {
   readonly address: string;
@@ -24,19 +24,21 @@ export interface FeeTransfer {
   readonly amount: string;
 }
 
-const padded = (address: string) => `0x${"0".repeat(24)}${address.slice(2).toLowerCase()}`;
+/** An address as an indexed event argument. */
+export const topicOf = (address: string) => `0x${"0".repeat(24)}${address.slice(2).toLowerCase()}`;
 
-/** The ERC-20 transfers in `logs` from `wallet` to `recipient`, summed per token (lower-case address). */
-export function feeTransfers(logs: readonly ReceiptLog[], wallet: string, recipient: string): FeeTransfer[] {
-  const from = padded(wallet);
-  const to = padded(recipient);
+/** The fees `routers` say `wallet` paid in `logs`, summed per token (lower-case address). */
+export function feesPaid(logs: readonly ReceiptLog[], wallet: string, routers: readonly string[]): FeeTransfer[] {
+  const from = topicOf(wallet);
+  const own = new Set(routers.map((router) => router.toLowerCase()));
   const byToken = new Map<string, bigint>();
   for (const log of logs) {
-    if (log.topics.length !== 3 || log.topics[0]?.toLowerCase() !== TRANSFER_TOPIC) continue;
-    if (log.topics[1]?.toLowerCase() !== from || log.topics[2]?.toLowerCase() !== to) continue;
-    if (!/^0x[0-9a-fA-F]{1,64}$/.test(log.data)) continue;
-    const token = log.address.toLowerCase();
-    byToken.set(token, (byToken.get(token) ?? 0n) + BigInt(log.data));
+    if (!own.has(log.address.toLowerCase())) continue;
+    if (log.topics.length !== 4 || log.topics[0]?.toLowerCase() !== FEE_PAID_TOPIC || log.topics[1]?.toLowerCase() !== from) continue;
+    // The amount, then the recipient.
+    if (!/^0x[0-9a-fA-F]{128}$/.test(log.data)) continue;
+    const token = `0x${log.topics[3]!.slice(-40).toLowerCase()}`;
+    byToken.set(token, (byToken.get(token) ?? 0n) + BigInt(log.data.slice(0, 66)));
   }
   return [...byToken].map(([token, amount]) => ({ token, amount: amount.toString() }));
 }

@@ -5,6 +5,7 @@ import {
   positionsLoadingSnapshot,
   positionsStillLoading,
   snapshotBeforeMarkets,
+  snapshotBeforeStanding,
   snapshotForOlderBackend,
   snapshotWhenRead,
   walletLpRows,
@@ -93,13 +94,37 @@ describe("buildSandboxSnapshot", () => {
         debtUsd: 3_000,
         availableUsd: 1_500,
         healthFactor: 1.62,
-        debts: [{ symbol: "GHO", usd: 3_000, aprPct: 6.1 }],
+        // The Borrow tab's APY of the debts' 6.1% APR, never the APR alone (French read "APR 5.15%").
+        borrowApyPct: 6.29,
+        debts: [{ symbol: "GHO", usd: 3_000, aprPct: 6.1, borrowApyPct: 6.29 }],
       },
     ])
     expect(snapshot.loops).toHaveLength(1)
     expect(snapshot.loops[0]).toMatchObject({ pair: "Stable Loop · USDC/USDT", collateralUsd: 4_000, debtUsd: 1_000, debtSymbol: "GHO", leverage: 1.33 })
     // No debt, no health factor: left out, never sent as null or Infinity.
     expect(snapshot.loops[0]?.healthFactor).toBeUndefined()
+  })
+
+  it("sends each loop's loan with its base APY, premium and Spoke, and drops them for an older backend", () => {
+    const loops = [
+      {
+        position: { collateralValueUsd: 4_000, debtValueUsd: 1_000, leverage: 1.33, healthFactor: null },
+        market: { id: "l1", category: "stable", pairLabel: "USDC/USDT", debt: { symbol: "GHO", borrowApy: 0.0632, riskPremiumBps: 2_500 } },
+      },
+    ] as unknown as SandboxSnapshotInput["loops"]
+    const snapshot = buildSandboxSnapshot(input({ loops }))
+    const loop = snapshot.loops[0]!
+    expect(loop.spoke).toBe("Uniswap v4 Loop Stable")
+    expect(loop.riskPremiumPct).toBeGreaterThan(0)
+    expect(loop.borrowApyPct! + loop.riskPremiumPct!).toBeCloseTo(6.32, 6)
+    for (const older of [snapshotBeforeStanding(snapshot), snapshotForOlderBackend(snapshot)])
+      for (const key of ["spoke", "borrowApyPct", "riskPremiumPct"]) expect(older.loops[0]).not.toHaveProperty(key)
+  })
+
+  it("writes a pair as the pages do, ETH as WETH", () => {
+    const groups = structuredClone(input().groups) as unknown as Array<{ accounts: Array<{ supply: { pool: { name: string } } }> }>
+    groups[0]!.accounts[0]!.supply.pool.name = "weETH / ETH"
+    expect(buildSandboxSnapshot(input({ groups: groups as unknown as SandboxSnapshotInput["groups"] })).borrow[0]!.pair).toBe("weETH / WETH")
   })
 
   it("sends no Activity field without rows, so an older backend still takes the question", () => {
@@ -122,10 +147,11 @@ describe("buildSandboxSnapshot", () => {
 
 describe("the wallet's unpledged LPs", () => {
   const state = {
-    accounts: { "0xabc": { walletLpBalancesUsd6: { "sepolia-market-3-1": 1_979_715_000n, "sepolia-market-3-7": 2_500_000_000n, dust: 10n, gone: 5_000_000n } } },
+    accounts: { "0xabc": { walletLpBalancesUsd6: { "sepolia-market-3-1": 1_979_715_000n, "sepolia-market-3-7": 2_500_000_000n, dust: 10n, gone: 5_000_000n }, walletBalanceUsd6: 0n, interestSettledUsd6: 0n, collateralPositions: [], debtPositions: [] } },
+    assets: {},
     markets: {
-      "sepolia-market-3-1": { display: { name: "USDC / USDT", venue: "Uniswap v4" }, spokeName: "Uniswap v4 Stable", riskConfig: { collateralFactorWad: 900_000_000_000_000_000n } },
-      "sepolia-market-3-7": { display: { name: "USDC / WETH", venue: "Uniswap v4" }, riskConfig: { collateralFactorWad: 800_000_000_000_000_000n } },
+      "sepolia-market-3-1": { display: { name: "USDC / USDT", venue: "Uniswap v4" }, spokeName: "Uniswap v4 Stable", riskConfig: { collateralFactorWad: 900_000_000_000_000_000n, liquidationThresholdWad: 900_000_000_000_000_000n } },
+      "sepolia-market-3-7": { display: { name: "USDC / WETH", venue: "Uniswap v4" }, riskConfig: { collateralFactorWad: 775_000_000_000_000_000n, liquidationThresholdWad: 875_000_000_000_000_000n } },
       dust: { display: { name: "Dust", venue: "x" }, riskConfig: { collateralFactorWad: 0n } },
     },
   } as unknown as Parameters<typeof walletLpRows>[0]
@@ -136,8 +162,15 @@ describe("the wallet's unpledged LPs", () => {
       ["USDC / WETH", "Uniswap v4", 2_500],
       ["USDC / USDT", "Uniswap v4 Stable", 1_979.715],
     ])
-    expect(rows[1]!.canBorrowUsd).toBeCloseTo((1_979.715 * 0.9) / 1.1, 6)
+    // One factor for both limits: the health factor of 1.10 sets it.
+    expect(rows[1]!.canBorrowUsd).toBeCloseTo((1_979.715 * 0.9) / 1.1, 5)
+    // A higher liquidation threshold: the Max LTV sets it, never Max LTV / 1.10.
+    expect(rows[0]!.canBorrowUsd).toBeCloseTo(2_500 * 0.775, 5)
+    expect(buildSandboxSnapshot(input({ walletLps: rows })).walletLpTotals!.canBorrowUsd).toBeCloseTo(2_500 * 0.775 + (1_979.715 * 0.9) / 1.1, 5)
     expect(walletLpRows(state, null)).toEqual([])
+    // Sent rounded as the pages show it: the server's cut of the raw value read a cent low in a reply.
+    const sent = buildSandboxSnapshot(input({ walletLps: [{ ...rows[1]!, valueUsd: 10_316.2064 }] })).walletLps!
+    expect(sent[0]!.valueUsd).toBe(10_316.21)
   })
 
   it("sends an empty list for none, nothing while they load, and drops the field for an older backend", () => {
@@ -176,7 +209,7 @@ describe("the wallet's unpledged LPs", () => {
 
 describe("a question sent before the positions have loaded", () => {
   const snapshot = buildSandboxSnapshot(input())
-  // 23 Dec review: a French question about the asker's debt was sent at once, without the positions ("Je n'ai pas accès à
+  // A French question about the asker's debt was sent at once, without the positions ("Je n'ai pas accès à
   // vos emprunts"); an English one sent 4 s after the page opened carried a part of them as the whole.
   it.each(["Do I have a loop open?", "Quel taux je paie sur mes emprunts ?", "price of ETH", "¿Cuánto tengo depositado?"])(
     "waits for them on every question, in any language: %s",

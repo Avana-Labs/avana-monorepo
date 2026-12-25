@@ -65,7 +65,7 @@
       "domNodes": 1234,
       "mainThreadWorkMs": 5650
     },
-    "/lend": {
+    "/earn": {
       "performance": 66,
       "accessibility": 96,
       "best-practices": 100,
@@ -78,7 +78,7 @@
       "domNodes": 817,
       "mainThreadWorkMs": 3006
     },
-    "/hub/assets/usdc": {
+    "/earn/assets/usdc": {
       "performance": 53,
       "accessibility": 97,
       "best-practices": 96,
@@ -143,7 +143,7 @@
       "domNodes": 189,
       "mainThreadWorkMs": 2728
     },
-    "/actions/borrow/borrow": {
+    "/actions/borrow": {
       "performance": 60,
       "accessibility": 100,
       "best-practices": 100,
@@ -156,7 +156,7 @@
       "domNodes": 900,
       "mainThreadWorkMs": 3352
     },
-    "/actions/borrow/borrow?asset=uni-v3-bluechip:usdc&amount=500": {
+    "/actions/borrow?asset=uni-v3-bluechip:usdc&amount=500": {
       "performance": 54,
       "accessibility": 100,
       "best-practices": 100,
@@ -169,7 +169,7 @@
       "domNodes": 208,
       "mainThreadWorkMs": 3217
     },
-    "/actions/borrow/repay": {
+    "/actions/repay": {
       "performance": 71,
       "accessibility": 100,
       "best-practices": 100,
@@ -182,7 +182,7 @@
       "domNodes": 190,
       "mainThreadWorkMs": 2882
     },
-    "/actions/borrow/repay?amount=500": {
+    "/actions/repay?amount=500": {
       "performance": 62,
       "accessibility": 100,
       "best-practices": 100,
@@ -195,7 +195,7 @@
       "domNodes": 190,
       "mainThreadWorkMs": 2906
     },
-    "/actions/borrow/supply?market=uni-v3-bluechip-weth-usdc&amount=1000": {
+    "/actions/pledge?market=uni-v3-bluechip-weth-usdc&amount=1000": {
       "performance": 53,
       "accessibility": 96,
       "best-practices": 100,
@@ -208,7 +208,7 @@
       "domNodes": 260,
       "mainThreadWorkMs": 3425
     },
-    "/actions/borrow/remove?market=uni-v3-bluechip-weth-usdc": {
+    "/actions/remove?market=uni-v3-bluechip-weth-usdc": {
       "performance": 57,
       "accessibility": 100,
       "best-practices": 100,
@@ -221,7 +221,7 @@
       "domNodes": 276,
       "mainThreadWorkMs": 2995
     },
-    "/actions/borrow/claim?market=uni-v3-bluechip-weth-usdc": {
+    "/actions/collect?market=uni-v3-bluechip-weth-usdc": {
       "performance": 62,
       "accessibility": 100,
       "best-practices": 100,
@@ -234,7 +234,7 @@
       "domNodes": 190,
       "mainThreadWorkMs": 2872
     },
-    "/actions/rewards/claim": {
+    "/actions/redeem": {
       "performance": 68,
       "accessibility": 96,
       "best-practices": 100,
@@ -247,7 +247,7 @@
       "domNodes": 244,
       "mainThreadWorkMs": 2892
     },
-    "/actions/lend/deposit?amount=10&market=usdc": {
+    "/actions/deposit?amount=10&market=usdc": {
       "performance": 54,
       "accessibility": 96,
       "best-practices": 100,
@@ -260,7 +260,7 @@
       "domNodes": 260,
       "mainThreadWorkMs": 3217
     },
-    "/actions/lend/withdraw": {
+    "/actions/withdraw": {
       "performance": 69,
       "accessibility": 100,
       "best-practices": 100,
@@ -273,7 +273,7 @@
       "domNodes": 281,
       "mainThreadWorkMs": 2887
     },
-    "/actions/lend/withdraw?market=gho&amount=1": {
+    "/actions/withdraw?market=gho&amount=1": {
       "performance": 66,
       "accessibility": 96,
       "best-practices": 100,
@@ -286,7 +286,7 @@
       "domNodes": 254,
       "mainThreadWorkMs": 3099
     },
-    "/actions/loop/loop": {
+    "/actions/loop": {
       "performance": 39,
       "accessibility": 100,
       "best-practices": 100,
@@ -299,7 +299,7 @@
       "domNodes": 467,
       "mainThreadWorkMs": 3267
     },
-    "/actions/loop/deleverage": {
+    "/actions/deleverage": {
       "performance": 67,
       "accessibility": 100,
       "best-practices": 100,

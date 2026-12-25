@@ -49,7 +49,7 @@ describe("network switch tabs", () => {
     expect(SWITCH_CHAIN_MODE).toBe("ethereum-sepolia")
     expect(availableNetworkModes().map((mode) => mode.id)).toContain(SWITCH_CHAIN_MODE)
     expect(networkSwitchTabs().map((tab) => tab.label)).toEqual(["Sandbox", "Sepolia"])
-    expect(networkSwitchTabs().map((tab) => tab.icon)).toEqual(["/avana-icon-32.png", "/asset-icons/eth.png"])
+    expect(networkSwitchTabs().map((tab) => tab.icon)).toEqual(["/avana-icon-32.png", "/asset-icons/w128/eth.webp?v=5"])
   })
 
   it("are Sandbox and Sepolia in the Sepolia build and in a hosted one, neither listing Anvil", () => {
@@ -90,6 +90,18 @@ describe("network switch", () => {
     expect(switchTo).not.toHaveBeenCalled()
     fireEvent.click(sepolia)
     expect(switchTo).toHaveBeenCalledWith("ethereum-sepolia")
+  })
+
+  it("is one Tab stop: the arrows move between the two networks", () => {
+    render(inMode("sandbox", <NetworkModeSwitch />))
+    const [sandbox, sepolia] = screen.getAllByRole("radio")
+    expect([sandbox!.tabIndex, sepolia!.tabIndex]).toEqual([0, -1])
+    sandbox!.focus()
+    fireEvent.keyDown(sandbox!, { key: "ArrowRight" })
+    expect(sepolia).toHaveFocus()
+    fireEvent.keyDown(sepolia!, { key: "ArrowRight" })
+    expect(sandbox).toHaveFocus()
+    expect(switchTo).not.toHaveBeenCalled()
   })
 
   // H14: the black active block looked heavy. The track takes the search field's grey, the active tab a raised pill.
@@ -135,7 +147,7 @@ describe("desktop header across a switch", () => {
     for (const node of [...nav.parentElement!.children]) {
       if (node === nav) break
       const copy = node.cloneNode(true) as Element
-      for (const marked of copy.querySelectorAll("[aria-checked]")) marked.removeAttribute("aria-checked")
+      for (const marked of copy.querySelectorAll("[aria-checked]")) for (const mark of ["aria-checked", "tabindex"]) marked.removeAttribute(mark)
       before.push(copy.outerHTML)
     }
     return before.join("")
@@ -162,7 +174,7 @@ describe("desktop header across a switch", () => {
   })
 })
 
-// Josue, 23 Dec (after pro.aave.com): the phone's network switch lives in the header's "⋯" sheet, not the menu.
+// The phone's network switch lives in the header's "⋯" sheet, not the menu.
 describe("phone ⋯ sheet", () => {
   it("shows the same two tabs in the Network row, with no list of networks", () => {
     render(inMode("sandbox", <HeaderMoreSheet initialOpen />))

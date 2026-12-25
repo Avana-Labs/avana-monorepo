@@ -19,7 +19,7 @@ const budgetMs = flag("p95-budget-ms", 2500)
 const pages = [
   "/",
   "/borrow",
-  "/lend",
+  "/earn",
   "/earn/assets/usdc",
   "/borrow/collateral/uni-v3-bluechip-weth-usdc",
   "/earn/assets/gho",

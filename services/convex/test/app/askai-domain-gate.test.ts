@@ -176,7 +176,7 @@ describe("routeAskAITurn (per-turn tool + cost routing)", () => {
     expect(route.tools).toEqual(["read_portfolio"])
     expect(route.toolChoice).toEqual({ type: "tool", toolName: "read_portfolio" })
     expect(toolChoiceForAskAIStep(route, 0)).toEqual({ type: "tool", toolName: "read_portfolio" })
-    // Its last step writes the answer: a tool call there ended a turn with no prose (23 Dec review).
+    // Its last step writes the answer: a tool call there ended a turn with no prose.
     expect(route.maxSteps).toBe(2)
     expect(toolChoiceForAskAIStep(route, 1)).toBe("none")
     // A longer turn keeps its tools between the first and the last step.

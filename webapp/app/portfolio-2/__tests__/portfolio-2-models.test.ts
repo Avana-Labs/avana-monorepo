@@ -9,7 +9,7 @@ import {
   valueAt,
   valueOnLine,
 } from "../chart/combo-chart-model"
-import { repayToReachHealthFactor, roundUpSignificant, yearlyEarningsUsd } from "../for-you-model"
+import { yearlyEarningsUsd } from "../tabs/earn-tab"
 
 function pool(id: string, collateralUsd: number) {
   return {
@@ -95,24 +95,7 @@ describe("groupBorrowAccountsBySpoke", () => {
   })
 })
 
-describe("repay nudge", () => {
-  it("names the repayment that lifts health to the target", () => {
-    // HF 1.74 on $8,900 debt → liquidation value $15,486; 2.25 needs debt ≤ $6,882.67.
-    const plan = repayToReachHealthFactor(15_486, 8_900, 2.25)
-    expect(plan?.repayUsd).toBe(2_100)
-    expect(plan?.healthFactorAfter).toBeGreaterThanOrEqual(2.25)
-  })
-
-  it("asks for nothing when the account is already above the target", () => {
-    expect(repayToReachHealthFactor(30_000, 8_900, 2.25)).toBeNull()
-    expect(repayToReachHealthFactor(0, 8_900)).toBeNull()
-  })
-
-  it("rounds up to two significant figures", () => {
-    expect(roundUpSignificant(2017.7, 2)).toBe(2_100)
-    expect(roundUpSignificant(0.0123, 2)).toBeCloseTo(0.013)
-  })
-
+describe("yearly earnings", () => {
   it("computes yearly earnings", () => {
     expect(yearlyEarningsUsd(12_000, 5.22)).toBeCloseTo(626.4)
     expect(yearlyEarningsUsd(-1, 5)).toBe(0)

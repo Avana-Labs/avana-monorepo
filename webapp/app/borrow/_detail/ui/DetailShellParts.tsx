@@ -104,7 +104,7 @@ function hasExplorer(mode: string | null) {
 type FactChipBar = { kind: "venue" | "fee"; width: string }
 
 /**
- * The fact chips each page's identity row lists after the network, as the pages draw them on the Sandbox (3 Dec 2026):
+ * The fact chips each page's identity row lists after the network, as the pages draw them on the Sandbox:
  * Lend's market (Avana's mark, then "Earn"), a Borrow pool's venue and fee tier (Uniswap's mark, then "v3 Blue-Chip";
  * "0.30%"), a Loop's venue (Avana's mark, then "Sandbox Loop"); a Borrow asset shows the network alone. Each bar is its
  * chip's text, in the row's 12px Diatype (24, 68, 33 and 76px): the chip adds 8px on each side, and a venue its 14px
@@ -122,7 +122,7 @@ export const FACT_CHIP_BARS: Record<DetailProduct, readonly FactChipBar[]> = {
  * chip's name and colour; the market's chain icon is not, so the generic network mark stands in), the fact chips, then
  * the address chip. Every chip and the row are one chip tall (h-6, min-h-6), as on the page, so the panel and the chart
  * under the row start where the page's do. On a phone the row wraps chip by chip: the chips here are the pages' own
- * widths, so the row wraps where the page's does (QA, 3 Dec 2026: the shell's wider bars wrapped its row onto a second
+ * widths, so the row wraps where the page's does (the shell's wider bars wrapped its row onto a second
  * line at 390px where the page's fit on one, and everything under it moved up 30px when the page came in).
  */
 export function HeroContractLinePlaceholder({ product }: { product: DetailProduct }) {
@@ -229,17 +229,25 @@ function gridline(y: number) {
 
 /** MarketHeroChart's metric switch (Deposited, Borrowed, Utilization), the first one selected. */
 function MetricTabsCopy({ tabs }: { tabs: readonly string[] }) {
+  // As ChartMetricSelector: four or more (Loop's) never wrap a label, and scroll on a phone.
+  const tight = tabs.length >= 4
   return (
-    <div className="inline-flex w-fit items-center gap-0.5 rounded-full border border-border bg-background p-0.5">
+    <div
+      className={cn(
+        "inline-flex w-fit items-center gap-0.5 rounded-full border border-border bg-background p-0.5",
+        tight && "min-w-0 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden",
+      )}
+    >
       {tabs.map((tab, index) => (
         <button
           key={tab}
           type="button"
           tabIndex={-1}
-          className={[
+          className={cn(
             CHART_TAB_CLASS,
+            tight && "shrink-0 gap-1 whitespace-nowrap px-1.5 max-sm:px-[5px] max-sm:text-[11px]",
             index === 0 ? "bg-muted text-foreground" : "text-foreground/75 hover:text-foreground",
-          ].join(" ")}
+          )}
         >
           {tab}
         </button>
@@ -324,7 +332,7 @@ export function StatsGridPlaceholder({
             <TextBar flush className="h-[1em] w-16" />
           </div>
           {index === premiumAt ? (
-            <div className="mt-1 font-data text-[13px] tabular-nums">
+            <div className="mt-1 font-data text-[13px] tabular-nums rtl:text-right">
               <TextBar className="h-[0.85em] w-20" />
             </div>
           ) : null}
@@ -338,7 +346,7 @@ export function StatsGridPlaceholder({
 const ABOUT_LINE_WIDTHS = ["w-full", "w-full", "w-11/12", "w-3/5"]
 
 /**
- * The About link chips as the Sandbox pages draw them (3 Dec 2026): the token's address chip (~150px), the explorer
+ * The About link chips as the Sandbox pages draw them: the token's address chip (~150px), the explorer
  * chip (~100px) and two labelled contract chips ("Vault 0x…", ~230px; "Staking 0x…" or "Risk Manager 0x…", 240px and
  * up). The row wraps (AboutCard), so the bars are the chips' widths and wrap where the page's chips do: three lines at
  * 390px, two at 768px and in the desktop column.

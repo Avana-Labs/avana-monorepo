@@ -3,10 +3,19 @@
 /** Ask AI's file list and how each file reaches OpenAI: the request body the provider builds, not a live call. */
 import { createOpenAI } from "@ai-sdk/openai"
 import { generateText } from "ai"
+import { register as registerAgent } from "@convex-dev/agent/test"
+import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test"
+import { convexTest } from "convex-test"
 import { describe, expect, it } from "vitest"
+import { api, internal } from "../../convex/_generated/api"
+import schema from "../../convex/schema"
 import { attachmentParts, keepAttachmentUrls } from "../../convex/lib/askAI/attachments"
 import { ASK_AI_FILE_TYPES, askAIFileTypeFor, isAskAIFileType } from "../../convex/lib/askAI/config"
 import { attachmentNotes, FILE_NOTE, IMAGE_NOTE } from "../../convex/askAIAgent"
+
+const modules = import.meta.glob("../../convex/**/*.*s")
+/** Types a browser renders as a page and runs scripts in when its URL is opened. */
+const ACTIVE_TYPES = ["text/html", "application/xhtml+xml", "text/xml", "application/xml", "image/svg+xml"]
 
 /** The body OpenAI would get for one question with these files (the fake fetch refuses, so nothing is sent). */
 async function requestBody(files: Array<{ url: string; contentType: string; name?: string }>) {
@@ -49,6 +58,49 @@ describe("Ask AI file types", () => {
     for (const extension of extensions) expect(extension).toMatch(/^\.[a-z0-9+]+$/)
     expect(isAskAIFileType("text/markdown; charset=utf-8")).toBe(true)
     expect(isAskAIFileType("application/zip")).toBe(false)
+  })
+})
+
+describe("no stored file runs in a browser", () => {
+  it("stores HTML and XML as plain text, so opening one shows its source; the model reads it the same", () => {
+    expect(askAIFileTypeFor("page.html", "text/html")).toBe("text/plain")
+    expect(askAIFileTypeFor("PAGE.HTM", "")).toBe("text/plain")
+    expect(askAIFileTypeFor("feed.xml", "application/xml")).toBe("text/plain")
+    expect(askAIFileTypeFor("pasted", "text/html")).toBe("text/plain")
+    expect(askAIFileTypeFor("pasted", "application/xhtml+xml")).toBe("text/plain")
+    expect(askAIFileTypeFor("logo.svg", "image/svg+xml")).toBeNull()
+  })
+
+  it("never lists a type a browser runs, so the server refuses one and the sweep deletes it", () => {
+    for (const type of ACTIVE_TYPES) expect(isAskAIFileType(type)).toBe(false)
+    expect(isAskAIFileType("text/html; charset=utf-8")).toBe(false)
+    for (const row of ASK_AI_FILE_TYPES) expect(ACTIVE_TYPES).not.toContain(row.mime)
+  })
+
+  it("refuses an upload stored as HTML, XML or SVG (sent around the app) and sweeps it; keeps the plain-text copy", async () => {
+    const t = convexTest(schema, modules)
+    registerAgent(t)
+    registerRateLimiter(t)
+    const guest = t.withIdentity({ subject: "ask-guest:active-types" })
+    const { threadId } = await guest.mutation(api.askAI.create, {})
+    // convex-test keeps no upload type, so the test writes it onto the storage row as the deployment would.
+    const store = (type: string, body: string) =>
+      t.run(async (ctx) => {
+        const id = await ctx.storage.store(new Blob([body], { type }))
+        await (ctx.db as unknown as { patch: (id: string, value: object) => Promise<void> }).patch(id, { contentType: type })
+        return id
+      })
+    const page = "<html><script>alert(document.domain)</script></html>"
+    const active = [await store("text/html", page), await store("image/svg+xml", "<svg onload=alert(1)>"), await store("text/xml", "<x/>")]
+    for (const [index, id] of active.entries())
+      await expect(
+        guest.mutation(api.askAI.enqueueTurn, { threadId, prompt: "Read this", clientRequestId: `active-${index}`, imageStorageIds: [id] }),
+      ).rejects.toMatchObject({ data: { code: "ASK_AI_ATTACHMENT_REFUSED" } })
+    const plain = await store("text/plain", page)
+    await guest.mutation(api.askAI.enqueueTurn, { threadId, prompt: "Read this", clientRequestId: "plain", imageStorageIds: [plain], imageNames: ["page.html"] })
+    expect(await t.mutation(internal.askAI.sweepStrayUploads, {})).toEqual({ scanned: 4, deleted: 3 })
+    const shown = await guest.query(api.askAI.messageImages, { threadId })
+    expect(shown[0]!.images.map((file) => [file.contentType, file.name])).toEqual([["text/plain", "page.html"]])
   })
 })
 

@@ -19,7 +19,7 @@ function askAITest() {
 }
 
 describe("Ask AI atomic cost gate", () => {
-  test("no token budget: heavy token use never refuses a message (Josue, 23 Dec 2026)", async () => {
+  test("no token budget: heavy token use never refuses a message", async () => {
     const t = askAITest()
     const owner = t.withIdentity({ subject: "ask-guest:heavy-tokens" })
     const thread = await owner.mutation(api.askAI.create, {})
@@ -228,7 +228,7 @@ describe("token reservations", () => {
     await owner.mutation(api.askAI.cancelQueuedTurn, { turnId: turn.turnId })
     expect((await owner.query(api.askAI.quota, {})).tokensUsed).toBe(0)
   })
-  test("settles each attempt once and retains unknown failed-stream costs", async () => {
+  test("settles each attempt once and releases what a failed one did not use", async () => {
     const t = askAITest()
     const owner = t.withIdentity({ subject: "ask-guest:settlement" })
     const thread = await owner.mutation(api.askAI.create, {})
@@ -242,12 +242,11 @@ describe("token reservations", () => {
       reservationId: claimed!.budgetReservationId!,
       threadId: thread.threadId,
       model: "test",
-      complete: false,
       usage: { inputTokens: 80, outputTokens: 20, totalTokens: 100 },
     }
     await t.mutation(internal.askAI.settleBudgetReservation, args)
     await t.mutation(internal.askAI.settleBudgetReservation, args)
-    expect((await owner.query(api.askAI.quota, {})).tokensUsed).toBe(ASK_AI_CONFIG.limits.reservedTokensPerTurn)
+    expect((await owner.query(api.askAI.quota, {})).tokensUsed).toBe(100)
     expect(await t.run((ctx) => ctx.db.query("askAIUsage").collect())).toHaveLength(1)
   })
   test("settles a cancelled running attempt to observed complete usage", async () => {
@@ -261,11 +260,12 @@ describe("token reservations", () => {
     })
     const claimed = await t.mutation(internal.askAI.claimQueuedTurn, { turnId: turn.turnId })
     await owner.mutation(api.askAI.cancelRunningTurn, { threadId: thread.threadId })
+    // The hold goes at once; the stopped action still records the tokens it used.
+    expect((await owner.query(api.askAI.quota, {})).tokensUsed).toBe(0)
     await t.mutation(internal.askAI.settleBudgetReservation, {
       reservationId: claimed!.budgetReservationId!,
       threadId: thread.threadId,
       model: "test",
-      complete: true,
       usage: { inputTokens: 80, outputTokens: 20, totalTokens: 100 },
     })
     expect((await owner.query(api.askAI.quota, {})).tokensUsed).toBe(100)
@@ -328,7 +328,6 @@ describe("quota bucket migration", () => {
         reservationId,
         threadId: thread.threadId,
         model: "test",
-        complete: true,
         usage: { inputTokens: 80, outputTokens: 20, totalTokens: 100 },
       }
       await t.mutation(internal.askAI.settleBudgetReservation, settlement)

@@ -12,6 +12,7 @@ import type { RegisteredFunction } from "./server"
 import type * as liquidity from "../liquidity"
 import type * as prices from "../prices"
 import type * as seed from "../seed"
+import type * as liquidations from "../sandbox/liquidations"
 import type * as onboarding from "../sandbox/onboarding"
 import type * as rewards from "../sandbox/rewards"
 import type * as swap from "../sandbox/swap"
@@ -71,6 +72,7 @@ export type SandboxApi = {
   prices: Refs<typeof prices>
   seed: Refs<typeof seed>
   sandbox: {
+    liquidations: Refs<typeof liquidations>
     onboarding: Refs<typeof onboarding>
     rewards: Refs<typeof rewards>
     swap: Refs<typeof swap>

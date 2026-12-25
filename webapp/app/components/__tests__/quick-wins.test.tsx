@@ -44,6 +44,15 @@ describe("header Settings panel", () => {
     expect(headerEndRect(gear)).toMatchObject({ left: 1400, right: 1400, top: 14, bottom: 50, width: 0 })
   })
 
+  it("opens at the header's left edge in a right-to-left page", () => {
+    document.body.innerHTML = '<div data-header-end style="direction: rtl"><button></button></div>'
+    const end = document.querySelector<HTMLElement>("[data-header-end]")!
+    const gear = document.querySelector<HTMLElement>("button")!
+    end.getBoundingClientRect = () => rect(24, 10, 420, 44)
+    gear.getBoundingClientRect = () => rect(141, 14, 36, 36)
+    expect(headerEndRect(gear)).toMatchObject({ x: 24, left: 24, right: 24, width: 0 })
+  })
+
   it("falls back to the gear itself outside the header", () => {
     document.body.innerHTML = "<button></button>"
     const gear = document.querySelector<HTMLElement>("button")!
@@ -52,7 +61,7 @@ describe("header Settings panel", () => {
   })
 })
 
-describe("labels (Josue, 2 Dec 2026)", () => {
+describe("labels", () => {
   it("names the Lend averages without '(deposit-weighted)'", () => {
     const { container } = render(<LendHero markets={[]} />)
     expect(screen.getAllByText("Avg APY").length).toBeGreaterThan(0)

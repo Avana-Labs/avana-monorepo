@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import { closestToLiquidation, sandboxPositionRisk, sandboxStress, type SandboxSnapshot } from "../../convex/lib/askAI/sandboxSnapshot"
 
 /**
- * "Which position is closest to liquidation?" (23 Dec live check): the answer named the AURA / WETH Borrow account at
+ * "Which position is closest to liquidation?": the answer named the AURA / WETH Borrow account at
  * 40.02 while a CRV / crvUSD Loop sat at 1.79 and the risk card beside it read 1.80. Loops count too.
  */
 const snapshot = (over: Partial<SandboxSnapshot> = {}): SandboxSnapshot => ({
@@ -70,7 +70,7 @@ describe("the question reaches the risk read", () => {
 })
 
 describe("a stress test names the closest position", () => {
-  // 24 Dec localhost: "would my closest position get liquidated if ETH drops 40%?" named the loop the move hits
+  // "would my closest position get liquidated if ETH drops 40%?" named the loop the move hits
   // hardest while the card's lowest health factor, 1.79, was a CRV loop the move never touches.
   it("is the lowest health factor today, with whether the move touches it", () => {
     const { stress } = sandboxStress(snapshot(), [{ symbol: "ETH", change: -0.4 }])

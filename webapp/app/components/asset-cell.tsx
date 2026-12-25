@@ -39,7 +39,7 @@ export function AssetCell({
   /** Keep the name whole on one line, never cut with an ellipsis: its column sizes to it (a detail page's tables). */
   fullName?: boolean
   /**
-   * Never stack a third line (Josue, 22 Dec 2026): the name and the caption each keep to one line. The market lists size
+   * Never stack a third line: the name and the caption each keep to one line. The market lists size
    * their asset column so both show whole; a column too narrow for one cuts it with an ellipsis, never a wrap.
    */
   wrap?: boolean

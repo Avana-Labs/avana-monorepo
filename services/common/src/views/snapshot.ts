@@ -213,7 +213,7 @@ export async function readChainSnapshot(client: ViewClient, dep: ChainDeployment
     const a = t.info;
     const owed = t.drawn + t.premium;
     // The Hub's premium shares are its Spokes' (the Hub keeps the two in step); they earn the drawn rate, not the
-    // accrued premium (23 Dec: Sepolia's 232 refreshed borrowers paid suppliers a premium the rate left out).
+    // accrued premium (Sepolia's 232 refreshed borrowers paid suppliers a premium the rate left out).
     const premiumShares = a.spokes.reduce((sum, x) => sum + BigInt(x.data.premiumShares), 0n);
     const earning = t.drawn + premiumEarningAssets(premiumShares, t.drawnIndex);
     const curve = curves[i] as { optimalUsageRatio: number; baseDrawnRate: number; rateGrowthBeforeOptimal: number; rateGrowthAfterOptimal: number } | null;

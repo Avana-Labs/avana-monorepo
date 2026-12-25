@@ -1,14 +1,13 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useSyncExternalStore } from "react"
 
-/** Returns false on the server and first client render, then true after mount. */
-export function useHasMounted() {
-  const [mounted, setMounted] = useState(false)
+const never = () => () => undefined
 
-  useEffect(() => {
-    setMounted(true)
-  }, [])
-
-  return mounted
-}
+/** False on the server and while its page hydrates; true from the first render of a page opened by a click. */
+export const useHasMounted = () =>
+  useSyncExternalStore(
+    never,
+    () => true,
+    () => false,
+  )

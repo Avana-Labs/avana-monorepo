@@ -1,6 +1,7 @@
 import { formatCompactUsd, type BorrowPoolRow } from "@/app/lib/borrow-market-rows"
 import type { BorrowAssetRecord, BorrowSystemState } from "@/app/lib/borrow-system/model"
 import { formatFixed } from "@/app/lib/borrow-system/model"
+import { poolAboutKind } from "@/app/lib/detail-page/about-description"
 import { EMPTY_RISK_ASSESSMENT } from "@/app/lib/detail-page/empty-risk-assessment"
 import { buildAssetFaqs, buildPoolFaqs } from "./content-model"
 import { formatPct } from "./allocation"
@@ -89,7 +90,7 @@ export function buildPoolDetail(row: BorrowPoolRow): PoolDetail {
         ? `${row.name} liquidity on ${row.venue} can be pledged as collateral on Avana. You borrow Hub assets against your position up to the market's max LTV, and the position keeps earning its share of the pool's swap fees.`
         : "",
     ),
-    faqs: buildPoolFaqs(row.name),
+    faqs: buildPoolFaqs(row.name, { fullRangeOnly: poolAboutKind(row.venue ?? "") === "poolFullRange" }),
     transactions: [],
     row,
   }

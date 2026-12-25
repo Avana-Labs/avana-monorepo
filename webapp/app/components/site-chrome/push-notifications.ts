@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { api } from "@/convex/_generated/api"
+import { pushWallet, rememberPushWallet } from "@/app/lib/push/browser-subscription"
 import { sharedMutation, useSharedQuery } from "@/app/lib/convex/shared-client-query"
 
 export type PushState = "idle" | "working" | "enabled" | "denied" | "failed"
@@ -46,13 +47,14 @@ export function usePushNotifications(wallet: string | null) {
       .getRegistration("/sw.js")
       .then((registration) => registration?.pushManager.getSubscription())
       .then((subscription) => {
-        if (!cancelled && subscription) setState("enabled")
+        // On for this wallet only: a subscription another wallet turned on is not this one's.
+        if (!cancelled) setState(subscription && wallet && pushWallet() === wallet.toLowerCase() ? "enabled" : "idle")
       })
       .catch(() => undefined)
     return () => {
       cancelled = true
     }
-  }, [supported])
+  }, [supported, wallet])
 
   const enable = useCallback(async () => {
     if (!supported || !wallet || !publicKey) return
@@ -73,6 +75,7 @@ export function usePushNotifications(wallet: string | null) {
         p256dh: bytesToBase64Url(subscription.getKey("p256dh")),
         auth: bytesToBase64Url(subscription.getKey("auth")),
       })
+      rememberPushWallet(wallet)
       setState("enabled")
     } catch {
       setState("failed")

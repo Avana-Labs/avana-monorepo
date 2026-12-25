@@ -49,7 +49,7 @@ function rowFigures() {
   return cells.join(" | ")
 }
 
-// Run 9, French: Earn showed "$435,3M" and "4,74%" in its hero beside "$78.1K" and "0.49%" in this table.
+// In French: Earn showed "$435,3M" and "4,74%" in its hero beside "$78.1K" and "0.49%" in this table.
 describe("Earn table figures follow the viewer's language", () => {
   it("shows the server's labels as written to an English viewer", () => {
     const row = rowFigures()

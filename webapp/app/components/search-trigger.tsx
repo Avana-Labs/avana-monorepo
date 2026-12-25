@@ -48,7 +48,7 @@ export function SearchTrigger({
   const dialogState = { "aria-haspopup": "dialog", "aria-expanded": open, "data-state": open ? "open" : "closed" } as const
 
   if (tone === "header" && !iconOnly) {
-    // The desktop header's search: a field from 1440px as beUI's header has (Josue, 22 Dec), the icon button below it.
+    // The desktop header's search: a field from 1440px as beUI's header has, the icon button below it.
     // At 1440px the English header leaves ~317px between the menu and the icons; Portuguese, Spanish and French menus
     // are up to ~190px longer, so the field is at least 140px there (108px more than the icon), as wide as its label up
     // to 180px (French "Rechercher" whole beside Ctrl K: ~163px, T10), and 180px from 1600px. Both open

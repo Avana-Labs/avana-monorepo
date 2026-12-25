@@ -178,7 +178,7 @@ export const SWAP_ASSETS: SwapAsset[] = [
     minimumSwapAmount: 0.00001,
     maximumSwapAmount: 50,
   },
-  // The other tokens the wallet holds or Ethereum Sepolia's swap contracts route (23 Dec review: "ARB" found nothing,
+  // The other tokens the wallet holds or Ethereum Sepolia's swap contracts route ("ARB" found nothing,
   // UNI and wstETH were not on the Buy list). A chain lists only those its swap contracts name.
   {
     id: "uni",

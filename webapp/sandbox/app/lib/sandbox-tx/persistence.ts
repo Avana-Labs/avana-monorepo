@@ -228,12 +228,13 @@ function borrowHistoryItemToRecordArgs(item: TransactionHistoryItem, wallet: str
   }
 }
 
-/** The fee action of a Borrow history kind (`front-end-fee`); a claim's fee is taken from the claimed tokens elsewhere. */
+/** The fee action of a Borrow history kind (`front-end-fee`); a claim's comes out of the tokens it collects. */
 const BORROW_FEE_ACTION: Readonly<Record<string, string>> = {
   borrow: "borrow",
   repay: "repay",
   deposit: "pledge",
   withdraw: "withdrawCollateral",
+  claim: "claimFees",
 }
 
 export function borrowResultToRecordArgs(result: SandboxActionResult, wallet: string): RecordTransactionArgs {

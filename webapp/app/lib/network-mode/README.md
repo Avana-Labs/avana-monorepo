@@ -17,7 +17,7 @@ A build serves one deployment per chain view. Ethereum Sepolia mode is deployed 
 
 ## How it works
 
-- **Per-tab state.** The mode lives in `sessionStorage` (`avana.network-mode`), so a refresh keeps it, a new tab starts on the default, and closing the tab ends the Sandbox portfolio. A session cookie (`avana_network_mode`) mirrors it for server renders (`readNetworkMode`); an inline head script (`networkModeBootstrapScript`) keeps the cookie in step with the tab before first paint, reloads once a page whose server render used another tab's mode, and reloads a page restored from the back-forward cache in another mode.
+- **Per-tab state.** The mode lives in `sessionStorage` (`avana.network-mode`), so a refresh keeps it, a new tab starts on the default, and closing the tab ends the Sandbox portfolio. A session cookie (`avana_network_mode`) mirrors it for server renders (`readNetworkMode`); a request without it renders the mode a new tab opens on, from a year-long copy of the last chain mode (`avana_last_chain_mode`), so a returning Sepolia user's first page is not loaded twice; an inline head script (`networkModeBootstrapScript`) keeps the cookie in step with the tab before first paint, reloads once a page whose server render used another tab's mode, and reloads a page restored from the back-forward cache in another mode.
 - **One switch handler, in place.** `useSwitchNetworkMode` (Network menu, mobile menu, switch banner) keeps the user on the current page:
   1. it saves the mode to `sessionStorage` and the cookie, and the switch store (`useNetworkSwitch`) shows the destination in the header and menu at once;
   2. `router.refresh()` renders the server components (and the root layout's `NetworkModeProvider`) for the new cookie;

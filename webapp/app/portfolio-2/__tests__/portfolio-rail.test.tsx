@@ -17,7 +17,7 @@ vi.mock("../activity-rail", () => ({
 }))
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
-  usePathname: () => "/portfolio-2",
+  usePathname: () => "/portfolio",
   useSearchParams: () => new URLSearchParams(),
 }))
 vi.mock("convex/react", () => ({
@@ -37,17 +37,12 @@ import { PortfolioRail } from "../portfolio-rail"
 
 afterEach(cleanup)
 
-// P30: on desktop the rail always sits 88px down under the header, capped to the screen and scrolling inside itself.
 describe("Portfolio 2's rail", () => {
-  it("sticks 88px down on desktop, capped above the footer, scrolling inside itself, with no offset of its own", () => {
+  it("scrolls with the page on every screen: nothing in it sticks, caps its height or scrolls on its own", () => {
     render(<PortfolioRail />)
     const column = screen.getByTestId("portfolio2-rail")
     const classes = column.className.split(/\s+/)
-    expect(classes).toEqual(
-      expect.arrayContaining(["lg:sticky", "lg:top-[88px]", "lg:max-h-[calc(100vh-136px)]", "lg:overflow-y-auto"]),
-    )
-    // One fixed top: no bottom inset, no margin or offset that could leave the rail anywhere but 88px down.
-    expect(classes.filter((name) => /(bottom-|:m[tby]?-|var\(--rail)/.test(name))).toEqual([])
+    expect(classes.filter((name) => /(^|:)(sticky|fixed|top-|bottom-|max-h-|overflow-|overscroll-)/.test(name))).toEqual([])
     const aside = screen.getByRole("complementary")
     expect(aside.style.cssText).toBe("")
     expect(aside.children).toHaveLength(1)
@@ -59,11 +54,11 @@ describe("Portfolio 2's rail", () => {
     expect(aside.querySelector('[data-testid="portfolio-switch-link"]')).toBeNull()
   })
 
-  // M4: below lg the page reads For you, the tabs, then Hot markets and Activity, then Learn; from lg the rail spans
+  // M4: below lg the page reads the hero, the tabs, then the rail, then Learn; from lg the rail spans
   // both rows on the right, so Learn stays under the tabs.
   it("comes before Learn on phones, and spans both desktop rows", () => {
     const source = readFileSync(resolve(__dirname, "../portfolio-2-client.tsx"), "utf8")
-    const order = ["<PortfolioHero", "<ForYouSection", "<UnderlineTabStrip", "<PortfolioRail", "<LearnSection"].map(
+    const order = ["<PortfolioGreeting", "<PortfolioHero", "<UnderlineTabStrip", "<PortfolioRail", "<LearnSection"].map(
       (tag) => source.indexOf(tag),
     )
     expect(order.every((index) => index >= 0)).toBe(true)
@@ -73,13 +68,6 @@ describe("Portfolio 2's rail", () => {
 
     render(<PortfolioRail className="lg:row-span-2" />)
     expect(screen.getByRole("complementary").className).toContain("lg:row-span-2")
-  })
-
-  it("sticks nowhere on phones and narrow tablets, where the rail stacks", () => {
-    render(<PortfolioRail />)
-    const classes = screen.getByTestId("portfolio2-rail").className.split(/\s+/)
-    // Every placement, size and scroll class waits for the desktop layout.
-    expect(classes.filter((name) => /^(sticky|fixed|top-|bottom-|max-h-|overflow-|overscroll-)/.test(name))).toEqual([])
   })
 
   // V27: flat rows, nothing scrolling inside. V32: each row opens on its token's icon, as the account panel does. UX6: six
@@ -120,13 +108,16 @@ describe("Portfolio 2's rail", () => {
     expect(within(pager).getByRole("button", { name: "Next page" })).toBeDisabled()
   })
 
-  // Josue, 21 Dec: no "…" menu; Show more beside the title opens the full Activity page. The rail still pages six rows.
-  it("pages the Portfolio rail's Activity, with Show more opening the full page", () => {
+  // Recent activities, with More and an arrow opening the full Activity page. The rail still pages six rows.
+  it("pages Recent activities, with More and its arrow opening the full page", () => {
     const rail = readFileSync(resolve(__dirname, "../activity-rail.tsx"), "utf8")
-    expect(rail).toContain('pageSize={RAIL_PAGE_ROWS} pager="plain"')
+    expect(rail).toContain("pageSize={RAIL_PAGE_ROWS}")
+    expect(rail).toContain('pager="plain"')
     expect(rail).not.toContain("maxRows")
-    expect(rail).toContain('<Link href="/activity"')
-    expect(rail).toContain('{t("Show more")}')
+    expect(rail).toContain('href="/activity"')
+    expect(rail).toContain('{t("Recent activities")}')
+    expect(rail).toContain('{t("More")}')
+    expect(rail).toContain("<ArrowRightLong")
     expect(rail).not.toContain("MoreHorizontal")
     const config = readFileSync(resolve(__dirname, "../../../next.config.mjs"), "utf8")
     expect(config).not.toContain('{ source: "/activity", destination: "/portfolio"')

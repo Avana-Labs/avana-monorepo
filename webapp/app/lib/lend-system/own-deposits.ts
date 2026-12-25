@@ -1,10 +1,10 @@
 import { formatCompactUsd, riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import type { Series } from "@/app/lib/borrow-detail"
-import { formatChartValue, type ChartFeed } from "@/app/components/charts"
+import { withFeedTip } from "@/app/lib/chart-feeds"
 import type { LendPageData } from "@/app/lib/data/providers/lend/types"
 import type { LendMarketDetail } from "@/app/lib/lend-detail/types"
 import { formatPercent } from "@/app/lib/format"
-import { alignRiskSupplyApyMetric, withBaseDepositApy } from "@/app/lib/lend-detail/detail-base"
+import { alignRiskPremiumYield, alignRiskSupplyApyMetric, withBaseDepositApy } from "@/app/lib/lend-detail/detail-base"
 import { earnMarketApyFigures } from "./earn-apy"
 import { formatTokenQuantity } from "./read-model"
 
@@ -118,16 +118,6 @@ function withLatest(series: Series, value: number): Series {
   return { ...series, points, ...(series.aggregate !== undefined ? { aggregate: value } : {}) }
 }
 
-/** A chart feed whose latest point and headline are `value` (the hero's live tip); the history stays. */
-function withFeedTip(feed: ChartFeed, value: number): ChartFeed {
-  const rangeData = Object.fromEntries(
-    Object.entries(feed.rangeData).map(([range, points]) => [
-      range,
-      points.length > 0 ? [...points.slice(0, -1), { ...points[points.length - 1]!, value }] : points,
-    ]),
-  ) as ChartFeed["rangeData"]
-  return { ...feed, rangeData, headlineValue: formatChartValue(feed.valueFormat, value) }
-}
 
 const finite = (value: number | null | undefined): value is number => typeof value === "number" && Number.isFinite(value)
 
@@ -241,5 +231,5 @@ export function withLendRateDetail(detail: LendMarketDetail, rate: LendRate | un
     const { riskPremiumLabel: _served, ...rest } = stat
     return premium ? { ...rest, riskPremiumLabel: premium } : rest
   })
-  return { ...detail, row, quickStats, risk: alignRiskSupplyApyMetric(detail.risk, quickStats) }
+  return { ...detail, row, quickStats, risk: alignRiskPremiumYield(alignRiskSupplyApyMetric(detail.risk, quickStats), row) }
 }

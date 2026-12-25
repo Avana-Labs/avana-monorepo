@@ -39,7 +39,7 @@ describe("Portfolio's depositable tokens", () => {
     expect(tokens).toEqual([])
   })
 
-  it("shows the supply APY My deposits shows, not supply plus rewards (run 7: frxUSD 4.99% vs 5.99%)", () => {
+  it("shows the supply APY My deposits shows, not supply plus rewards (frxUSD 4.99% vs 5.99%)", () => {
     const [token] = joinDepositableTokens([row("frxUSD", 100, 100)], { "frxusd": market("frxUSD", 0.0499, 0.01) })
     expect(token?.apyPct).toBeCloseTo(4.99, 6)
   })

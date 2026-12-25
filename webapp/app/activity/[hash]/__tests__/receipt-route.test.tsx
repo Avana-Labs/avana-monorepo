@@ -11,7 +11,7 @@ import {
   type Hex,
 } from "viem"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { RECEIPT_TIMEOUT_MS } from "@/app/lib/transactions/use-chain-receipt"
+import { RECEIPT_RETRY_MS, RECEIPT_TIMEOUT_MS } from "@/app/lib/transactions/use-chain-receipt"
 import TransactionPage from "../page"
 import { SANDBOX_RECEIPT_TIMEOUT_MS } from "../synthetic-transaction-client"
 import { rememberReceipt, resetRememberedReceiptsForTests } from "@/app/lib/activity/receipt-snapshots"
@@ -159,7 +159,7 @@ describe("/activity/[hash] in Sandbox", () => {
     expect(screen.getByRole("link", { name: "Back to portfolio" })).toHaveAttribute("href", "/portfolio")
   })
 
-  // Review 22 Dec: a receipt opened from Activity said "Back to portfolio".
+  // A receipt opened from Activity said "Back to portfolio".
   it("goes back to Activity when an Activity row opened it", async () => {
     state.sandboxRow = {
       at: 1_700_000_000_000,
@@ -226,9 +226,10 @@ describe("/activity/[hash] on a chain", () => {
     await waitFor(() => expect(screen.getByText("Deposit successful")).toBeInTheDocument())
     const receipt = screen.getByTestId("transaction-receipt")
     expect(receipt).toHaveAttribute("data-status", "confirmed")
-    // S7-46: the rows say what happened once; no sentence under the title repeats the amount.
-    expect(receipt).toHaveTextContent("You sent1,000.00 USDC")
-    // Every receipt names when it happened, as the Loop receipt does (22 Dec review).
+    // S7-46: the rows say what happened once; no sentence or second row repeats the amount.
+    expect(receipt).toHaveTextContent("Deposit1,000.00 USDC")
+    expect(receipt).not.toHaveTextContent("You sent")
+    // Every receipt names when it happened, as the Loop receipt does.
     expect(receipt).toHaveTextContent("Transaction date")
     expect(receipt).not.toHaveTextContent("processed.")
     // The action's small receipt: the chain's own facts are on Etherscan, not extra rows.
@@ -331,25 +332,35 @@ describe("/activity/[hash] on a chain", () => {
     expectEtherscanButton()
   })
 
-  it("says Not found as soon as the network has no such transaction, and shows it once the node has it", async () => {
+  it("says Not found only once the wait is over, and shows the receipt once a node has it", async () => {
+    vi.useFakeTimers()
     state.mode = "ethereum-sepolia"
     let known = false
     state.client = chainClient({ minedAt: () => 100n, known: () => known })
     await renderPage(HASH)
 
-    await waitFor(() => expect(screen.getByTestId("action-status-line")).toHaveTextContent("Not found"))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(RECEIPT_TIMEOUT_MS - 100)
+    })
+    expect(screen.queryByTestId("action-status-line")).toBeNull()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200)
+    })
+    expect(screen.getByTestId("action-status-line")).toHaveTextContent("Not found")
     expectEtherscanButton()
 
     known = true
     await act(async () => {
       document.dispatchEvent(new Event("visibilitychange"))
+      await vi.advanceTimersByTimeAsync(100)
     })
-    await waitFor(() => expect(screen.getByText("Deposit successful")).toBeInTheDocument())
+    expect(screen.getByText("Deposit successful")).toBeInTheDocument()
     expect(screen.queryByTestId("action-status-line")).toBeNull()
     expectEtherscanButton()
   })
 
-  it("says Can't load when the first read fails, and keeps the Etherscan button", async () => {
+  it("says Can't load only once every read has failed until the timeout, and keeps the Etherscan button", async () => {
+    vi.useFakeTimers()
     state.mode = "ethereum-sepolia"
     state.client = {
       ...chainClient({ minedAt: () => 100n }),
@@ -358,8 +369,42 @@ describe("/activity/[hash] on a chain", () => {
       }),
     }
     await renderPage(HASH)
-    await waitFor(() => expect(screen.getByTestId("action-status-line")).toHaveTextContent("Can't load"))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(RECEIPT_TIMEOUT_MS - 100)
+    })
+    expect(screen.getByTestId("receipt-loading")).toBeInTheDocument()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100)
+    })
+    expect(screen.getByTestId("action-status-line")).toHaveTextContent("Can't load")
     expectEtherscanButton()
+  })
+
+  // 3 of 6 Sepolia receipts read "Can't load", then the receipt 4–30 s later, from one failed first read.
+  it("keeps the skeleton through a failed first read and shows the receipt from the retry", async () => {
+    vi.useFakeTimers()
+    state.mode = "ethereum-sepolia"
+    const mined = chainClient({ minedAt: () => 100n })
+    let reads = 0
+    state.client = {
+      ...mined,
+      getTransactionReceipt: vi.fn(async () => {
+        reads += 1
+        if (reads === 1) throw new Error("receipt not on this node yet")
+        return mined.getTransactionReceipt()
+      }),
+    }
+    await renderPage(HASH)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100)
+    })
+    expect(screen.getByTestId("receipt-loading")).toBeInTheDocument()
+    expect(screen.queryByTestId("action-status-line")).toBeNull()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(RECEIPT_RETRY_MS)
+    })
+    expect(screen.getByTestId("transaction-receipt")).toHaveAttribute("data-status", "confirmed")
+    expect(screen.queryByTestId("action-status-line")).toBeNull()
   })
 
   it("says Not found for a hash no chain can have, with no explorer button", async () => {

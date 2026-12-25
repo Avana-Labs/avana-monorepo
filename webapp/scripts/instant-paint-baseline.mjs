@@ -35,7 +35,7 @@ const ROUTES = [
   { route: "/borrow", label: "borrow-catalog" },
   { route: "/borrow/collateral/uni-v3-bluechip-weth-usdc", label: "borrow-market-detail" },
   { route: "/borrow/assets/usdc", label: "borrow-asset-detail" },
-  { route: "/lend", label: "lend-catalog" },
+  { route: "/earn", label: "lend-catalog" },
   { route: "/earn/assets/usdc", label: "lend-market-detail" },
   { route: "/portfolio", label: "portfolio" },
 ]

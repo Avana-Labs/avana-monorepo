@@ -15,8 +15,9 @@ import type { PoolDialogMode } from "./types"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { FitFigure } from "@/app/lib/ui/fit-figure"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-// The Swap "Select a token" picker's shape (Josue, 17 Dec): its 380 px width, on every Home pool picker. The box fits
-// its rows up to its cap, then the list scrolls (Josue, 21 Dec: no empty block under the last row).
+import { useTransactAccess } from "@/app/lib/transact-access"
+// The Swap "Select a token" picker's shape: its 380 px width, on every Home pool picker. The box fits
+// its rows up to its cap, then the list scrolls (no empty block under the last row).
 const PICKER_CONTENT_CLASS =
   "flex max-h-[min(700px,calc(100dvh-64px))] w-[calc(100vw-24px)] max-w-[380px] flex-col gap-0 overflow-hidden rounded-radius-xl border-border bg-background p-0 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:rounded-radius-xl"
 
@@ -50,6 +51,7 @@ export function PoolPickerDialog({
 }) {
   const { exact } = useCurrency()
   const { t } = useTranslation()
+  const guest = useTransactAccess() === "guest"
 
   // One label from the card's pill to the dialog it opens, whatever the action.
   const title = t("Select pool")
@@ -75,7 +77,7 @@ export function PoolPickerDialog({
     const status = getHealthStatus(hf)
     // A pool whose figure is the credit shared across its group (e.g. every Uniswap v2 pool), not LP held in it.
     const sharedCredit = !isWallet && pool.ownCollateralUsd === 0 && pool.collateralUsd > 0
-    // Josue (21 Dec): two short lines, never cut. The pair alone, then the venue's logo and the pool's kind and fee
+    // Two short lines, never cut. The pair alone, then the venue's logo and the pool's kind and fee
     // tier ("v3 · 0.30%", "80/20 weighted"); the Max LTV is on the review step.
     const label = lpPickerLabel({ name: pool.name, venue: pool.venue, feeTier: pool.category })
     // A pool whose hook sets its fee says so: it read as a second copy of the plain pool of its pair (S7-47).
@@ -152,9 +154,12 @@ export function PoolPickerDialog({
 
         {/* The list is as tall as its rows, up to the box's cap; then it scrolls. */}
         <div className="min-h-0 overflow-y-auto px-2 pb-2 pt-1">
-          {rows.length === 0 && mode === "repay" ? (
+          {rows.length === 0 && guest ? (
+            // Nobody's debt or pledges were read: never "No debt to repay here" to a visitor.
+            <p className="px-4 py-10 text-center text-[14px] text-muted-foreground">{t("Connect your wallet")}</p>
+          ) : rows.length === 0 && mode === "repay" ? (
             // Nothing borrowed here to repay. Debt held inside a loop is never listed: Loop's Deleverage or Close repays
-            // it, so the empty list says so and leads there (Josue, 22 Dec: the bare note read as broken).
+            // it, so the empty list says so and leads there (the bare note read as broken).
             <div className="flex flex-col items-center px-4 pb-6 pt-8 text-center">
               <p className="text-[15px] font-normal leading-6 text-foreground">{t("No debt to repay here")}</p>
               <p className="mt-1 text-[13px] leading-5 text-muted-foreground">{t("Debt inside a loop is repaid from Loop.")}</p>

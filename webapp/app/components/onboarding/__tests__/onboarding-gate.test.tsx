@@ -28,10 +28,11 @@ describe("OnboardingGate first paint", () => {
   it("keeps Convex behind the signed-in-only import boundary", () => {
     const source = readFileSync(resolve(__dirname, "../onboarding-gate.tsx"), "utf8")
     expect(source).toMatch(/import\("\.\/signed-in-onboarding-gate"\)/)
-    expect(source).toMatch(/dynamic\(/)
+    expect(source).toMatch(/\blazy\(/)
     expect(source).not.toMatch(/from ["']convex\/react["']/)
     expect(source).not.toMatch(/siwe-convex-provider/)
-    expect(source).not.toMatch(/\blazy\s*\(/)
+    // next/dynamic writes preloads for files the page never runs.
+    expect(source).not.toMatch(/from "next\/dynamic"/)
   })
 
   it("does not block signed-in pages on the deferred wallet SDK", () => {

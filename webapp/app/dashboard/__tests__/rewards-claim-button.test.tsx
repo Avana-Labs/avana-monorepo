@@ -23,14 +23,14 @@ describe("Redeem AVA button", () => {
   })
 
   it("links to the redeem page when points can be redeemed", () => {
-    cards("/actions/rewards/claim?return=%2Fdashboard%3Ftab%3Dwallet")
+    cards("/actions/redeem?return=%2Fportfolio%3Ftab%3Dwallet")
     expect(screen.getByText("Redeem AVA").closest("a")?.getAttribute("href")).toBe(
-      "/actions/rewards/claim?return=%2Fdashboard%3Ftab%3Dwallet",
+      "/actions/redeem?return=%2Fportfolio%3Ftab%3Dwallet",
     )
   })
 
   it("is an Avana-cyan button with white text, sized to its label", () => {
-    cards("/actions/rewards/claim")
+    cards("/actions/redeem")
     const classes = (screen.getByText("Redeem AVA").closest("a")?.className ?? "").split(/\s+/)
     expect(classes).toEqual(expect.arrayContaining(["bg-brand", "text-brand-foreground", "w-auto"]))
     expect(classes).not.toContain("w-full")

@@ -1,3 +1,4 @@
+import { borrowLimits } from "@/app/lib/borrow-system/borrow-limits"
 import type { LoopPositionCashflow } from "@/app/lib/loop-system/types"
 import type { LoopTransactionPreview } from "@/app/lib/loop-system/contracts"
 import { loopBlockedCta, translateLoopMessage } from "@/app/lib/loop-system/messages"
@@ -12,6 +13,8 @@ import {
 } from "@/app/lib/action-system/formatters"
 import { feeUsdLabel, walletFlowUi } from "@/app/lib/action-system/wallet-flow"
 import { A_CENT, DUST_AMOUNT } from "@/app/lib/action-system/adapters/lend-preview-mapper"
+import { feeTokenInOrder, LP_VALUE_FEE_ASSETS } from "@/app/lib/fees/front-end-fee"
+import type { LpFeeHoldings } from "@/app/lib/action-system/adapters/borrow-preview-mapper"
 import { HEALTH_BANDS } from "@/app/lib/health/health-factor-bands"
 import { riskPremiumLabel } from "@/app/lib/borrow-market-rows"
 import { formatTokenAmount, fixedDigits, formatMultiple } from "@/app/lib/format"
@@ -92,7 +95,7 @@ export function loopSwapCostRows(
  */
 function loopFlow(preview: LoopTransactionPreview, pairLabel: string) {
   // Sandbox loops take and return the collateral token itself: "You send USDC / GHO LP ($1,000.00)" named an LP that
-  // never moved while USDC left the wallet (QA #15, #50).
+  // never moved while USDC left the wallet.
   if (preview.tokenCollateral) {
     return {
       ...walletFlowUi({
@@ -122,6 +125,39 @@ function loopFlow(preview: LoopTransactionPreview, pairLabel: string) {
     }),
     ...(preview.gasUnits ? { gasUnits: preview.gasUnits } : {}),
   }
+}
+
+/**
+ * A Sandbox loop's fee in the token the ledger takes it in (`chargeMultiplyFee`): the collateral token when the wallet
+ * holds enough of it once the action's own transfers are done, else the first stablecoin it holds enough of, else its
+ * largest other token. A deleverage named 48.61 CRV and took 6.50 USDC. Unknown holdings leave the quote as it is; with
+ * no token that covers it, the fee reads in dollars.
+ */
+export function withChargedFeeToken(
+  preview: LoopTransactionPreview,
+  holdings: NonNullable<LpFeeHoldings>["rows"] | null | undefined,
+): LoopTransactionPreview {
+  const fee = preview.fees?.[0]
+  if (!preview.tokenCollateral || !holdings || !fee) return preview
+  const symbol = fee.symbol.toUpperCase()
+  const sum = (figures: LoopTransactionPreview["sends"]) =>
+    (figures ?? []).reduce((total, figure) => total + (figure.symbol.toUpperCase() === symbol ? figure.amount : 0), 0)
+  const held =
+    holdings.reduce(
+      (total, row) =>
+        total + ((row.assetId ?? "").toUpperCase() === symbol || (row.symbol ?? "").toUpperCase() === symbol ? row.amount : 0),
+      0,
+    ) -
+    sum(preview.sends) +
+    sum(preview.receives)
+  if (held + 1e-12 >= fee.amount) return preview
+  // The collateral token is spent: weighed again before the action's own transfers, a Max loop read "You sent
+  // 26,560.62 USDC" from a wallet that held 26,410.93, while the fee left in USDT.
+  const others = holdings.filter(
+    (row) => (row.assetId ?? "").toUpperCase() !== symbol && (row.symbol ?? "").toUpperCase() !== symbol,
+  )
+  const token = feeTokenInOrder(others, fee.usd, LP_VALUE_FEE_ASSETS.map((asset) => asset.toUpperCase()))
+  return { ...preview, fees: token ? [token] : undefined }
 }
 
 const leverageLabel = (value: number) => formatMultiple(value)
@@ -253,6 +289,29 @@ export function loopLowersNetApy(preview: LoopTransactionPreview) {
   return Number.isFinite(preview.after.netApy) && Number.isFinite(unlevered) && preview.after.netApy < unlevered - 1e-9
 }
 
+const equityUsd = (side: LoopTransactionPreview["before"]) => Math.max(0, side.collateralValueUsd - side.debtValueUsd)
+
+/** The safe maximum left to borrow, the same "Borrowing power" as the Borrow form and Remove (`borrowLimits`). */
+function powerUsd(preview: LoopTransactionPreview, at: "before" | "after"): number {
+  const side = preview[at]
+  const health = hfNumber(side.healthFactor)
+  return borrowLimits({
+    liquidationValueUsd: health != null && Number.isFinite(health) ? health * side.debtValueUsd : null,
+    debtUsd: side.debtValueUsd,
+    borrowPowerUsd: side.collateralValueUsd * preview.collateralFactor - side.debtValueUsd,
+    liquidityUsd: null,
+  }).safeUsd
+}
+
+function annualEarningsRow(preview: LoopTransactionPreview, t: Translate): ActionMetricRow {
+  return metricBeforeAfter(
+    "annual-earnings",
+    t("Annual projected earnings"),
+    formatActionUsd(equityUsd(preview.before) * preview.before.netApy),
+    formatActionUsd(equityUsd(preview.after) * preview.after.netApy),
+  )
+}
+
 /**
  * Loop previews. Every label goes through `t()`. The fee row is the front-end fee (Q-409) the batch sends: `loop` on
  * the total borrowed, `deleverage` and `close` on the debt repaid.
@@ -280,10 +339,7 @@ export function mapLoopPreviewToActionUi(
   const borrowCapacityRatio = maxBorrowUsd > 0 ? borrowCapacityUsd / maxBorrowUsd : 1
   const borrowCapacityTone = borrowCapacityRatio < 0.1 ? "danger" : borrowCapacityRatio < 0.25 ? "warning" : "default"
   const stepCount = Math.max(0, preview.stepCount)
-  const equity = (side: LoopTransactionPreview["before"]) => Math.max(0, side.collateralValueUsd - side.debtValueUsd)
-  const power = (side: LoopTransactionPreview["before"]) =>
-    Math.max(0, side.collateralValueUsd * preview.collateralFactor - side.debtValueUsd)
-  // The summary's key rows (Josue, 2 Dec 2026): Loop has no rate row, so the debt (the amount it borrows) and the
+  // The summary's key rows: Loop has no rate row, so the debt (the amount it borrows) and the
   // Net APY stand in for the amount and the rate, with the health factor's bar and the costs. Every other fact once,
   // under "Show more".
   const metrics: ActionMetricRow[] = [
@@ -299,7 +355,7 @@ export function mapLoopPreviewToActionUi(
       formatActionRatioPercent(preview.before.netApy),
       formatActionRatioPercent(preview.after.netApy),
     ),
-    // The number itself rides with the label: the bar never reads "3,15" (German) back as 315 (23 Dec review).
+    // The number itself rides with the label: the bar never reads "3,15" (German) back as 315.
     { ...metricValue("hf", t("Projected health factor"), formatActionHealthFactor(healthAfter), hfTone(healthAfter)), rawAfter: healthAfter },
     ...loopSwapCostRows(preview, t),
     ...[
@@ -312,8 +368,8 @@ export function mapLoopPreviewToActionUi(
       metricBeforeAfter(
         "net-equity",
         t("Net equity"),
-        formatActionUsd(equity(preview.before)),
-        formatActionUsd(equity(preview.after)),
+        formatActionUsd(equityUsd(preview.before)),
+        formatActionUsd(equityUsd(preview.after)),
       ),
       metricBeforeAfter(
         "position-exposure",
@@ -332,20 +388,15 @@ export function mapLoopPreviewToActionUi(
       metricBeforeAfter(
         "borrowing-power",
         t("Borrowing power"),
-        formatActionUsd(power(preview.before)),
-        formatActionUsd(power(preview.after)),
+        formatActionUsd(powerUsd(preview, "before")),
+        formatActionUsd(powerUsd(preview, "after")),
         borrowCapacityTone,
       ),
-      metricBeforeAfter(
-        "annual-earnings",
-        t("Annual projected earnings"),
-        formatActionUsd(equity(preview.before) * preview.before.netApy),
-        formatActionUsd(equity(preview.after) * preview.after.netApy),
-      ),
+      annualEarningsRow(preview, t),
       metricValue("swap-fee-apr", t("Swap fee APY"), formatActionRatioPercent(preview.rates.swapFeeApr)),
       // The Loop's borrow cost is an APY (`LoopMarket.debt.borrowApy`), the rate its Net APY is built on (F5). Shown as
       // every Borrow APY is: the base rate, and right under it, in green, what the market's collateral risk adds (the
-      // Hub's APR × (1 + risk)); the two add up to the rate Net APY uses (22 Dec QA).
+      // Hub's APR × (1 + risk)); the two add up to the rate Net APY uses.
       metricValue(
         "borrow-apy",
         t("Borrow APY"),
@@ -454,7 +505,7 @@ export function mapLoopDeleveragePreviewToActionUi(
   const messages = translatedMessages(preview, t)
   const healthAfter = hfNumber(preview.after.healthFactor)
   // A repay under a cent is dust, as Earn and Borrow refuse it (DUST_AMOUNT): 0.001 GHO opened a review that paid
-  // ~$1.85 of network cost to move nothing (QA #40, #85). A close repays the whole debt, however small.
+  // ~$1.85 of network cost to move nothing. A close repays the whole debt, however small.
   const dust =
     preview.allowed &&
     preview.intent.actionType === "deleverage" &&
@@ -516,6 +567,13 @@ export function mapLoopDeleveragePreviewToActionUi(
           leverageLabel(preview.before.leverage),
           leverageLabel(preview.after.leverage),
         ),
+        annualEarningsRow(preview, t),
+        metricBeforeAfter(
+          "borrowing-power",
+          t("Borrowing power"),
+          formatActionUsd(powerUsd(preview, "before")),
+          formatActionUsd(powerUsd(preview, "after")),
+        ),
         metricBeforeAfter(
           "exposure",
           t("Exposure"),
@@ -543,7 +601,7 @@ export function mapLoopDeleveragePreviewToActionUi(
         : null,
     blockedReason: dust ? t(DUST_AMOUNT) : allowed ? null : (messages.validationErrors[0] ?? t("Action unavailable")),
     // A repay too small to move the leverage is a small amount: "Select new leverage" named a control the
-    // deleverage card does not show (23 Dec review).
+    // deleverage card does not show.
     blockedCta: dust
       ? t("Amount too small")
       : allowed
@@ -594,7 +652,10 @@ export function mapLoopClosePreviewToActionUi(
     // The remaining dust is always zero and the balance row already states it: no metric row for it.
     metrics: [
       metricValue("debt-repaid", t("Debt repaid"), exactUsd(preview.amounts.repaidUsd)),
-      metricValue("minimum-received", t("Minimum received"), exactUsd(minimumReceivedUsd), "positive"),
+      // The Sandbox pays exactly what it quotes, so "You receive" already is the minimum.
+      ...(preview.tokenCollateral
+        ? []
+        : [metricValue("minimum-received", t("Minimum received"), exactUsd(minimumReceivedUsd), "positive")]),
       ...loopSwapCostRows(preview, t, t("Estimated swap loss")),
       detail(
         metricValue(

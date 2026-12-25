@@ -2,6 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { AskAIPageClient, askActiveThreadKey, resetAskLandingForTests, storedActiveThread } from "../ask-ai-page-client"
+import { AskAILoadingBody } from "../components/ask-ai-skeleton"
 
 vi.mock("../components/ask-ai-side-panel", () => ({ AskAISidePanel: () => null, AskAIPositionChip: () => null, AskAISettingsMenu: () => null, ASK_AI_COMPOSE_EVENT: "ask-ai:compose", ASK_AI_OPEN_SETTINGS_EVENT: "ask-ai:open-settings" }))
 const threadListStatus = vi.hoisted(() => ({ value: "Exhausted" }))
@@ -40,15 +41,15 @@ describe("AskAIPageClient", () => {
     render(<AskAIPageClient />)
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(GREETING)
-    // No starter chips; the status row names the model (Josue, 23 Dec: "it's important for me that we see that").
+    // No starter chips; the status row names the model.
     expect(screen.queryByRole("button", { name: /Positions: Analyze my positions/i })).not.toBeInTheDocument()
     expect(screen.getByTestId("ask-ai-status-row")).toHaveTextContent(/gpt-6-luna/i)
     // The + for files sits in the composer; voice shows only where the browser can listen (not in jsdom).
     expect(screen.getByRole("button", { name: "Attach file" })).toBeEnabled()
-    // No messages-left count by Send (Josue, 22 Dec).
+    // No messages-left count by Send.
     expect(screen.queryByText(/left today/)).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /voice input/i })).not.toBeInTheDocument()
-    // No length cap on the box (owner, 23 Dec: no limits but the day's messages).
+    // No length cap on the box (no limits but the day's messages).
     expect(screen.getByRole("textbox", { name: "Ask Avana a question" })).not.toHaveAttribute("maxlength")
   })
 
@@ -90,7 +91,7 @@ describe("AskAIPageClient", () => {
     expect(screen.getByRole("textbox", { name: "Ask Avana a question" }).closest(".mt-auto")).not.toBeNull()
   })
 
-  it("offers three plain starters above a one-line input, the status row with the model under it (Josue, 23 Dec)", async () => {
+  it("offers three plain starters above a one-line input, the status row with the model under it", async () => {
     const user = userEvent.setup()
     render(<AskAIPageClient />)
     const starters = screen.getByTestId("ask-ai-starters")
@@ -151,6 +152,35 @@ describe("AskAIPageClient", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(GREETING)
   })
 
+  it("takes words while it loads and hands them over with the caret", async () => {
+    const user = userEvent.setup()
+    window.localStorage.setItem("avana.ask-ai.has-chats", "1")
+    threadListStatus.value = "LoadingFirstPage"
+    // The view is drawn afresh several times as the page boots: the words go from one copy to the next.
+    const booting = render(<AskAILoadingBody />)
+    await user.type(screen.getByRole("textbox", { name: "Ask Avana a question" }), "Which LP{enter}")
+    booting.unmount()
+    const page = render(<AskAIPageClient />)
+    const loading = screen.getByTestId<HTMLTextAreaElement>("ask-ai-loading-input")
+    expect(loading).toHaveFocus()
+    await user.type(loading, " pays most?")
+    loading.setSelectionRange(5, 5)
+
+    threadListStatus.value = "Exhausted"
+    page.rerender(<AskAIPageClient />)
+    expect(screen.queryByTestId("ask-ai-loading-input")).toBeNull()
+    const live = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Ask Avana a question" })
+    expect(live).toHaveValue("Which LP pays most?")
+    expect(live).toHaveFocus()
+    expect(live.selectionStart).toBe(5)
+
+    // Handed over once: the next visit starts empty.
+    page.unmount()
+    window.localStorage.removeItem("avana.ask-ai.has-chats")
+    render(<AskAIPageClient />)
+    expect(screen.getByRole("textbox", { name: "Ask Avana a question" })).toHaveValue("")
+  })
+
   it("does not expose voice when the browser cannot record audio", () => {
     render(<AskAIPageClient />)
 
@@ -159,8 +189,8 @@ describe("AskAIPageClient", () => {
   })
 })
 
-// 23 Dec review: a reload of /ask reopened the last chat in Sandbox and opened a new one on Sepolia, and the one saved
-// chat served both networks. A reload opening a new chat is the owner's rule (run 11, "reload new chat").
+// A reload of /ask reopened the last chat in Sandbox and opened a new one on Sepolia, and the one saved
+// chat served both networks. A reload opening a new chat is the rule ("reload new chat").
 describe("the chat a tab reopens", () => {
   const landing = (type: string, url = "http://localhost:3220/ask") =>
     vi.spyOn(window.performance, "getEntriesByType").mockReturnValue([{ type, name: url } as unknown as PerformanceEntry])

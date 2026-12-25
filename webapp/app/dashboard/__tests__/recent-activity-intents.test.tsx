@@ -131,7 +131,7 @@ describe("Activity: loading", () => {
   })
 })
 
-describe("Activity: in-flight transactions are rows (QA F-050)", () => {
+describe("Activity: in-flight transactions are rows", () => {
   it("shows a sent transaction no row shows yet as Pending, opening its in-app receipt, with a live announcement", () => {
     state.intents = [intent(H1, "supply", "pending")]
     const openSpy = vi.spyOn(window, "open").mockImplementation(() => null)
@@ -252,7 +252,7 @@ describe("Activity: in-flight transactions are rows (QA F-050)", () => {
   })
 })
 
-// S7-76 (21 Dec, Sepolia): the Swap tab was empty beside a swap in All, and the Trade page's Repay and Remove were under
+// S7-76: the Swap tab was empty beside a swap in All, and the Trade page's Repay and Remove were under
 // no tab: rows the indexer has not stored were dropped by every filter.
 describe("Activity: in-flight rows under a tab", () => {
   const show = (filter: (row: PortfolioActivityRow) => boolean) =>

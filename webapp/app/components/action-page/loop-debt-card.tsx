@@ -117,7 +117,7 @@ export function LoopDebtCard({
         assetLabel={debtSymbol}
         amountReadOnly
         amountVariant="inset"
-        // No "Leverage: 1.50×" detail on the card: the slider below shows it (Josue, 23 Dec).
+        // No "Leverage: 1.50×" detail on the card: the slider below shows it.
         showBalance={false}
         amountFooter={footer}
       />

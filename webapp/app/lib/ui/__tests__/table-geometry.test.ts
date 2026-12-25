@@ -32,8 +32,8 @@ describe("desktop table geometry", () => {
     expect(TABLE_HEADER_ROW).toContain("[&>th]:text-[13px]")
     expect(TABLE_HEADER_ROW).not.toContain("h-11")
     expect(TABLE_HEADER_ROW).toContain("[&>th]:bg-table-header")
-    expect(TABLE_HEADER_ROW).toContain("[&>th:first-child]:rounded-l-lg")
-    expect(TABLE_HEADER_ROW).toContain("[&>th:last-child]:rounded-r-lg")
+    expect(TABLE_HEADER_ROW).toContain("[&>th:first-child]:rounded-s-lg")
+    expect(TABLE_HEADER_ROW).toContain("[&>th:last-child]:rounded-e-lg")
     expect(TABLE_HEADER_ROW).toContain("[&>th]:!normal-case")
     expect(TABLE_HEADER_ROW).toContain("font-normal")
     expect(TABLE_BODY_ROW).toBe("h-[66px]")
@@ -120,7 +120,7 @@ describe("shared column layout", () => {
 
 })
 
-// M1 (3 Dec 2026): phone tables cut their third column mid-number and scrolled under arrows. A fitted table drops
+// M1: phone tables cut their third column mid-number and scrolled under arrows. A fitted table drops
 // columns instead: phones keep the asset and one figure (the second figure as its sub-line), each wider breakpoint
 // only the columns that fit whole, and from xl it is the full table it was.
 describe("fitted table layout", () => {
@@ -231,12 +231,12 @@ describe("fitted table layout", () => {
     const { header } = fittedTableLayout(MARKET_TABLES.lend)
     // The asset cell starts the row below xl (the # column shows from xl).
     expect(header.asset.split(" ")).toEqual(
-      expect.arrayContaining(["max-sm:rounded-l-lg", "sm:max-md:rounded-l-lg", "md:max-lg:rounded-l-lg", "lg:max-xl:rounded-l-lg"]),
+      expect.arrayContaining(["max-sm:rounded-s-lg", "sm:max-md:rounded-s-lg", "md:max-lg:rounded-s-lg", "lg:max-xl:rounded-s-lg"]),
     )
     // The APY ends a phone's row, Total deposits sm's, and the Deposit action md's and lg's.
-    expect(header.apy).toBe("max-sm:rounded-r-lg")
-    expect(header.deposits).toBe("max-sm:hidden sm:max-md:rounded-r-lg")
-    expect(header.action).toBe("max-md:hidden md:max-lg:rounded-r-lg lg:max-xl:rounded-r-lg")
+    expect(header.apy).toBe("max-sm:rounded-e-lg")
+    expect(header.deposits).toBe("max-sm:hidden sm:max-md:rounded-e-lg")
+    expect(header.action).toBe("max-md:hidden md:max-lg:rounded-e-lg lg:max-xl:rounded-e-lg")
     expect(header.index).toBe("max-xl:hidden")
   })
 

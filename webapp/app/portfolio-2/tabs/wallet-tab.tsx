@@ -43,10 +43,12 @@ import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { marketTokenName } from "@/app/lib/markets/token-names"
 import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { TABLE_CELL_NUMERIC_CLASS } from "@/app/lib/ui/type-scale"
+import { useFirstScreenCount } from "@/app/lib/navigation/first-screen"
 import { umbrellaTabPath } from "@/app/lib/umbrella/tab-param"
 import { useUmbrellaStakes } from "@/app/lib/umbrella/use-umbrella-stakes"
 import { cn } from "@/lib/utils"
-import { ListHeading, TAB_STATS_GRID_CLASS, TabStat } from "../list-primitives"
+import { LIST_ROW_PX, walletRowsOnFirstScreen } from "../first-screen-layout"
+import { ListHeading, TAB_STATS_GRID_CLASS, TabStat, noteFigure } from "../list-primitives"
 import { useBandMarkets } from "../use-band-markets"
 import {
   AccountAction,
@@ -71,7 +73,7 @@ const DASH = "—"
 /** The value over its P/L at the shared table size (DS1): 15px over 13px. */
 const WALLET_VALUE_CLASS = "text-[15px] md:text-[15px]"
 /**
- * The P/L under the value at every width, phones included (Josue, 23 Dec): one line, cut with an ellipsis rather than
+ * The P/L under the value at every width, phones included: one line, cut with an ellipsis rather than
  * wrapped. A phone's balance is a pick away in the header's menu (C49).
  */
 const WALLET_PNL_CLASS = "mt-0 max-w-full truncate text-[13px]"
@@ -108,11 +110,14 @@ export function WalletTab({
   walletId,
   balances,
   pending = false,
+  pageOpening = false,
 }: {
   walletId: string
   balances?: UserAssetBalance[]
   /** The page's figures are not all in yet (the hero's own signal): the loading frame, never "$0.00" or seed prices. */
   pending?: boolean
+  /** The page itself is in its first frame (it starts at its top); otherwise the tab is drawn where the page is scrolled to. */
+  pageOpening?: boolean
 }) {
   const { t, language } = useTranslation()
   // Signed out: no dash, the figure reads None.
@@ -138,7 +143,7 @@ export function WalletTab({
   const rows = selectDashboardWalletValueRows(
     buildDashboardWalletBalanceRows({ walletId, balances: effectiveBalances, priceFor }),
   )
-  // Umbrella stake tokens are not listed here: the Umbrella page shows and unstakes them (Josue, 22 Dec). A stake token
+  // Umbrella stake tokens are not listed here: the Umbrella page shows and unstakes them. A stake token
   // the wallet read lists like any other token is left out too.
   const stakes = useUmbrellaStakes()
   const stakeIds = new Set(
@@ -165,6 +170,8 @@ export function WalletTab({
   }
 
   const m = (value: string) => (showDollarAmounts ? value : MASK)
+  // A click's first frame draws the rows the window shows; the rest follow right after it, their room held.
+  const firstScreen = walletRowsOnFirstScreen(tokens.length, pageOpening || typeof window === "undefined" ? 0 : window.scrollY)
   const figures = walletTabFigures(tokens, pools)
   const walletPnl = sumWalletPnl(rows, basisFor)
   // Its sign as shown: a figure that rounds to "$0.00" is neutral, never "-$0.00" in red (pnlDirection).
@@ -180,7 +187,7 @@ export function WalletTab({
   return (
     <section className="space-y-8" aria-label={t("Wallet balances")} data-testid="portfolio2-wallet-tab">
       {/* A wallet with no recorded cost basis has no P/L to show: the stat is left out, never "$0.00" or a bare dash.
-          One with no discount reads "None" (Josue, 17 Dec). */}
+          One with no discount reads "None". */}
       <div className={TAB_STATS_GRID_CLASS}>
         <TabStat label={t("Tokens + LPs")} value={m(summary(figures.balanceUsd))} />
         {walletPnl ? (
@@ -198,18 +205,18 @@ export function WalletTab({
       </div>
 
       <section>
-        <ListHeading title={t("Tokens")} note={`${tokenCount} · ${m(summary(figures.tokensUsd))}`} />
+        <ListHeading title={t("Tokens")} note={`${tokenCount} · ${noteFigure(m(summary(figures.tokensUsd)))}`} />
         {tokens.length === 0 ? (
           <EmptyList text={t("No wallet balances found.")} />
         ) : (
-          <TokensTable rows={tokens} basisFor={basisFor} />
+          <TokensTable rows={tokens} basisFor={basisFor} firstRows={firstScreen.tokens} />
         )}
       </section>
 
       <section>
         <ListHeading
           title={t("Pools")}
-          note={t("Unpledged LP · {value}").replace("{value}", m(summary(figures.poolsUsd)))}
+          note={t("Unpledged LP · {value}").replace("{value}", noteFigure(m(summary(figures.poolsUsd))))}
         />
         {pools.length === 0 ? (
           <EmptyList text={t("No LP positions in this wallet.")} />
@@ -220,6 +227,7 @@ export function WalletTab({
               facts: walletPoolFacts(row, { markets: borrowSession?.state.markets, bands }),
             }))}
             returnHref={RETURN_HREF}
+            firstRows={firstScreen.pools}
           />
         )}
       </section>
@@ -265,20 +273,30 @@ function rowName(row: DashboardWalletBalanceRow) {
 function TokensTable({
   rows,
   basisFor,
+  firstRows,
 }: {
   rows: readonly DashboardWalletBalanceRow[]
   basisFor: (assetId: string) => number | undefined
+  /** The rows a click's first frame draws: those the window shows. */
+  firstRows: number
 }) {
   const { t } = useTranslation()
+  const drawn = useFirstScreenCount(rows.length, firstRows)
   return (
     <AccountTable
       columns={tokenColumns(t)}
       assetLabel={<WalletMetricHeader label={t("Asset")} help={t("A token held directly in your connected wallet.")} />}
       actionLabel={t("Swap")}
     >
-      {rows.map((row, index) => (
+      {rows.slice(0, drawn).map((row, index) => (
         <TokenRow key={row.id} row={row} index={index} unitBasis={basisFor(row.assetId)} />
       ))}
+      {drawn < rows.length ? (
+        // The room of the rows that follow the first frame, so the page is its full length from the start.
+        <tr aria-hidden data-testid="portfolio2-rows-to-come">
+          <td colSpan={5} className="p-0" style={{ height: (rows.length - drawn) * LIST_ROW_PX }} />
+        </tr>
+      ) : null}
     </AccountTable>
   )
 }
@@ -308,7 +326,7 @@ const TokenRow = memo(function TokenRow({
       href={action.href}
       linkLabel={`${action.label} ${rowTicker(row)}`}
       icon={<TokenIcon symbol={row.symbol} size="md" />}
-      // The name big, the ticker small, as on Earn (Josue: name over ticker); the ticker turns to the unit price while
+      // The name big, the ticker small, as on Earn (name over ticker); the ticker turns to the unit price while
       // the row is hovered.
       title={<span title={name}>{name}</span>}
       subtitle={unitPrice ? <HoverFlip front={ticker} back={unitPrice} touch={ticker} /> : ticker}

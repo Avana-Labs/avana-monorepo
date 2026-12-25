@@ -1,3 +1,4 @@
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 import {
   accrueBorrowSystemState,
   calculateSpokeCreditMetrics,
@@ -120,7 +121,7 @@ export function buildRepayPreviewModel(
     remainingDebtUsd: nextPosition ? fixedToNumber(currentDebtValueUsd6(nextPosition), 6) : 0,
     healthFactorAfter: healthFactorToNumber(preview.after.metrics.healthFactorWad),
     yearlyInterestSavedUsd: debtPosition
-      ? Math.min(effectiveAmountUsd, currentDebtUsd) * fixedToNumber(debtPosition.borrowRateWad, 18)
+      ? Math.min(effectiveAmountUsd, currentDebtUsd) * (aprToApyPct(fixedToNumber(debtPosition.borrowRateWad, 18) * 100) / 100)
       : 0,
     warningMessage: preview.validationErrors[0] ?? preview.warnings[0] ?? null,
   }

@@ -370,10 +370,10 @@ describe("ActionConfigureStage", () => {
         onAmountChange={() => undefined}
         preview={null}
         emptyReason="No collateral"
-        nextStep={{ action: { label: "Pledge LP", href: "/actions/borrow/supply" } }}
+        nextStep={{ action: { label: "Pledge LP", href: "/actions/pledge" } }}
       />,
     )
-    expect(screen.getByRole("link", { name: "Pledge LP" })).toHaveAttribute("href", "/actions/borrow/supply")
+    expect(screen.getByRole("link", { name: "Pledge LP" })).toHaveAttribute("href", "/actions/pledge")
     expect(screen.queryByTestId("action-status-line")).toBeNull()
   })
 
@@ -455,11 +455,11 @@ describe("ActionConfigureStage without a transacting wallet", () => {
   it.each([
     ["footer", {}],
     ["home", { homeLayout: true }],
-  ])("starts Connect wallet for a guest from the %s CTA", (_layout, props) => {
+  ])("starts Get Started for a guest from the %s CTA", (_layout, props) => {
     window.sessionStorage.clear()
     const onPrimary = renderWith("guest", props)
     const cta = screen.getByTestId("action-footer-primary")
-    expect(cta).toHaveTextContent("Connect wallet")
+    expect(cta).toHaveTextContent("Get Started")
     fireEvent.click(cta)
     // Records the intent (connect, then onboarding only if needed) instead of submitting.
     expect(window.sessionStorage.getItem("avana_get_started_intent")).not.toBeNull()
@@ -474,7 +474,7 @@ describe("ActionConfigureStage without a transacting wallet", () => {
     })
     // A guest has no wallet: no balance line, never "Balance: 0".
     expect(screen.queryByText("0 USDC")).toBeNull()
-    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Connect wallet")
+    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Get Started")
   })
 
   it("keeps the normal action CTA for a ready wallet", () => {
@@ -482,8 +482,8 @@ describe("ActionConfigureStage without a transacting wallet", () => {
     expect(screen.getByRole("button", { name: "Borrow 100 USDC" })).toBeEnabled()
   })
 
-  // Reviewer, 22 Dec: a frozen band's Pledge form looked normal. Connecting would not make it possible, so the reason
-  // comes before Connect wallet, and a ready wallet cannot press it either.
+  // A frozen band's Pledge form looked normal. Connecting would not make it possible, so the reason
+  // comes before Get Started, and a ready wallet cannot press it either.
   it.each([["guest"], ["ready"]] as const)("says Market frozen on a frozen band, disabled, for a %s wallet", (access) => {
     const onPrimary = renderWith(access, { unavailableReason: "Market frozen" })
     const cta = screen.getByTestId("action-footer-primary")

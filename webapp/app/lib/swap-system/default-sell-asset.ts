@@ -7,7 +7,7 @@ const PREFERRED_SELL_ASSET_ID = "usdc"
 type WalletBalance = { assetId: string; amount: number; sourceType: string }
 
 /**
- * The Sell token of a swap that names only what it buys, such as a market page's Swap tab (Josue, 2 Dec 2026): never
+ * The Sell token of a swap that names only what it buys, such as a market page's Swap tab: never
  * the token bought. USDC while the wallet holds some (or before its balances are known); otherwise the wallet's
  * largest other balance by value; otherwise USDC, or ETH when the swap buys USDC.
  */

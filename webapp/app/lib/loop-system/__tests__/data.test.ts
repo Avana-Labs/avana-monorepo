@@ -1,3 +1,7 @@
+import { readFileSync } from "node:fs"
+import { resolve } from "node:path"
+import type { PoolDetail } from "@/app/lib/borrow-detail"
+import { buildHeroFeedFromConvexSeries } from "@/app/lib/chart-feeds"
 import { describe, expect, it } from "vitest"
 import {
   LOOP_PROTOCOL_MIN_HEALTH_FACTOR,
@@ -16,7 +20,7 @@ import {
 import {
   buildLoopMarketDetail,
   buildLoopMarketRates,
-  buildLoopPoolStats,
+  buildLoopHookStats,
   buildLoopQuickStats,
   loopFeeModeLabel,
 } from "@/app/lib/loop-system/detail"
@@ -257,6 +261,23 @@ describe("loop market detail", () => {
     ],
   }
 
+  it("ends the Deposited chart and headline at the market's current total, not the chart's last sample", () => {
+    const market = buildLoopMarketDetail(detailDoc, "usdc")!.market
+    const sampled = buildHeroFeedFromConvexSeries(
+      [
+        { t: new Date(Date.now() - 86_400_000).toISOString(), v: 1_000 },
+        { t: new Date().toISOString(), v: market.tvlUsd * 0.9 },
+      ],
+      "usdCompact",
+    )!
+    const pool = { hero: {}, row: {}, heroFeed: sampled } as unknown as PoolDetail
+    const { heroFeed } = buildLoopMarketDetail(detailDoc, "usdc", { pool })!
+    expect(market.tvlUsd).toBeGreaterThan(0)
+    expect(heroFeed!.rangeData.All.at(-1)!.value).toBe(market.tvlUsd)
+    expect(heroFeed!.rangeData.All[0]!.value).toBe(1_000)
+    expect(heroFeed!.headlineValue).not.toBe(sampled.headlineValue)
+  })
+
   it("builds the page from loop.market without inventing figures", () => {
     const detail = buildLoopMarketDetail(detailDoc, "usdc")!
     expect(detail.cashflow).toEqual({
@@ -306,19 +327,15 @@ describe("loop market detail", () => {
     )
   })
 
-  it("keeps the Collateral pool block to the pool's own figures", () => {
-    const stats = buildLoopPoolStats([
-      { id: "price", label: "Price", value: "1.00 GHO" },
-      { id: "available", label: "Available Liquidity", value: "$2.78M" },
-      { id: "totalSupplied", label: "Total Supplied", value: "$9.77M" },
-      { id: "totalBorrowed", label: "Total Borrowed", value: "$6.99M" },
-      { id: "utilization", label: "Utilization", value: "71.55%" },
-      { id: "supplyApy", label: "Supply APY", value: "5.30%" },
-      { id: "rewardsApy", label: "Rewards APY", value: "—" },
-      { id: "borrowApy", label: "Borrow APY", value: "—" },
-    ])
-    expect(stats.map((stat) => stat.id)).toEqual(["price", "available", "totalSupplied"])
-    expect(stats[1]).toMatchObject({ label: "Available to borrow", tooltip: expect.stringContaining("Spoke lends") })
+  // LoopHook.getHookPermissions: before and after add liquidity, and before swap; nothing on removal (the page said nothing about the hook).
+  it("says what the pool's hook does at each of its three points", () => {
+    const contract = readFileSync(resolve(__dirname, "../../../../../contracts/src/hooks/LoopHook.sol"), "utf8")
+    const permissions = contract.slice(contract.indexOf("function getHookPermissions"))
+    const on = [...permissions.slice(0, permissions.indexOf("\n    }")).matchAll(/permissions\.(\w+) = true/g)].map((match) => match[1])
+    const rows = buildLoopHookStats((text) => text)
+    expect(rows.map((row) => row.id)).toEqual(["hook", ...on])
+    expect(rows.map((row) => row.value)).toEqual(["LoopHook", "Checks price range", "Records the amount", "Sets the swap fee"])
+    for (const row of rows) expect(row.tooltip).toBeTruthy()
   })
 
   it("fills the static copy with the market", () => {

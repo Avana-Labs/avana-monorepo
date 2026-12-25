@@ -43,7 +43,7 @@ const wallet: SandboxSnapshot = {
   loops: [],
 }
 
-describe("Ask AI answers from the wallet's own position read (17 Dec run)", () => {
+describe("Ask AI answers from the wallet's own position read", () => {
   it("marks a connected wallet's figures as real on-chain data, never simulated", () => {
     const risk = sandboxPositionRisk(wallet)
     expect(risk.simulated).toBe(false)
@@ -77,7 +77,7 @@ describe("Ask AI answers from the wallet's own position read (17 Dec run)", () =
     const loop = { pair: "Smart · USDC / USDT", collateralUsd: 1_500, debtUsd: 49.98, debtSymbol: "GHO", healthFactor: 27.01 }
     const looped: SandboxSnapshot = { ...wallet, netValueUsd: 2_238.1, loops: [loop] }
     expect(sandboxPositionRisk(looped).engine.borrow).toMatchObject({ collateralValueUsd: 1_500, totalBorrowedUsd: 49.98 })
-    // Its equity is the Loop part, as on the Portfolio, never Borrow's too (23 Dec deep dive).
+    // Its equity is the Loop part, as on the Portfolio, never Borrow's too.
     expect(sandboxPortfolio(looped).totals).toMatchObject({ borrowNetValueUsd: 0, loopNetValueUsd: 1_450.02 })
     expect(sandboxStress(looped, [{ symbol: "ETH", change: -0.2 }]).stress.positions).toHaveLength(1)
     // The Sandbox keeps loops beside its Borrow accounts, so there both count.
@@ -207,7 +207,7 @@ describe("market answers stay on this network", () => {
 })
 
 describe("what the model reads of a connected wallet's portfolio", () => {
-  it("keeps Umbrella stakes and loops (it said a 100 GHO stake was not there, 21 Dec)", () => {
+  it("keeps Umbrella stakes and loops (it said a 100 GHO stake was not there)", () => {
     const context = compactPortfolioContext({
       lend: [],
       borrow: [],
@@ -234,7 +234,7 @@ const holder: SandboxSnapshot = {
 }
 const heldLps = (snapshot: SandboxSnapshot) => (sandboxPortfolio(snapshot) as unknown as { unpledgedLps: UnpledgedLp[] }).unpledgedLps
 
-describe("the wallet's LPs (21 Dec run: Ask AI said there were none)", () => {
+describe("the wallet's LPs (Ask AI said there were none)", () => {
   it("opens the Pledge card for 'can you pledge the LP that I have'", () => {
     for (const prompt of ["can you pledge the LP that I have", "Can you pledge the LP that I have?", "pledge my LP", "please pledge an LP for me", "I want to pledge my biggest LP"]) {
       expect(isPledgeRequest(prompt), prompt).toBe(true)
@@ -300,7 +300,7 @@ describe("the wallet's LPs (21 Dec run: Ask AI said there were none)", () => {
     expect(routeAskAITurn(prompt).tools).toEqual(tools)
   })
 
-  // #67 (23 Dec Sandbox QA): "my last 3 activities" said it could not see Activity, while "Can you show my recent
+  // #67: "my last 3 activities" said it could not see Activity, while "Can you show my recent
   // activity?" listed it. Every plain way of asking reads the Activity.
   it.each([
     "my last 3 activities",

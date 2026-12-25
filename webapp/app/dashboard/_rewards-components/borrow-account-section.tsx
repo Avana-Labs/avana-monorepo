@@ -19,7 +19,6 @@ import type { BorrowSnapshot } from "@/app/dashboard/borrow-hero-state"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { useHasMounted } from "@/app/lib/ui/use-has-mounted"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { HealthRiskBanner } from "@/app/dashboard/health-risk-banner"
 import { requestBorrowPositionsRefresh } from "@/app/lib/borrow-system/chain-refs"
 import { AccountModuleBoundary, AccountPositionsLoading } from "./account-sections-shared"
 import { useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
@@ -43,7 +42,7 @@ function creditLinesToSnapshot(creditLines: PortfolioBorrowTabData["creditLines"
  * The borrow account overview + positions that used to live on the dashboard.
  * Self-contained: reads the live borrow session directly, no props.
  */
-export function BorrowAccountSection({ returnHref = "/dashboard" }: { returnHref?: string }) {
+export function BorrowAccountSection({ returnHref = "/portfolio" }: { returnHref?: string }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const hasMounted = useHasMounted()
@@ -104,7 +103,6 @@ export function BorrowAccountSection({ returnHref = "/dashboard" }: { returnHref
 
       <div className="space-y-4">
         <h3 className="text-[18px] font-medium tracking-tight text-foreground md:text-[20px]">{t("Borrow Health")}</h3>
-        <HealthRiskBanner healthFactor={borrowSnapshot.averageHealthFactor} product="borrow" />
         <div className="grid gap-4 xl:grid-cols-2">
           <SuppliesHealthFactorCard
             averageHealthFactor={borrowSnapshot.averageHealthFactor}

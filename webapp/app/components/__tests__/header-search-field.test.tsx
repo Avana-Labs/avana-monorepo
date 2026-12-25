@@ -79,6 +79,19 @@ describe("desktop header search field", () => {
     expect(await screen.findByRole("dialog", { name: "Explore Avana" })).toBeInTheDocument()
   })
 
+  // Search opens on its results, never on "Loading results".
+  it("reads the search index once the page is idle", async () => {
+    vi.stubGlobal("requestIdleCallback", (run: () => void) => (run(), 1))
+    vi.stubGlobal("cancelIdleCallback", () => undefined)
+    vi.resetModules()
+    const { LazySearchCommand: FreshSearch } = await import("@/app/components/lazy-search-command")
+    render(<FreshSearch tone="header" />)
+    await act(async () => undefined)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    fireEvent.pointerEnter(field())
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
   it.each([
     ["/", { key: "/" }],
     ["Ctrl+K", { key: "k", ctrlKey: true }],
@@ -92,13 +105,13 @@ describe("desktop header search field", () => {
     expect(screen.getAllByRole("dialog")).toHaveLength(1)
   })
 
-  it("leaves Ctrl/Cmd+K to the Ask AI page, where it starts a new chat", async () => {
+  it("leaves Ctrl/Cmd+K and / to the Ask AI page, where they start a new chat and focus its box", () => {
     window.history.replaceState({}, "", "/ask")
     render(<SearchCommand tone="header" />)
     fireEvent.keyDown(document.body, { key: "k", ctrlKey: true })
     expect(screen.queryByRole("dialog")).toBeNull()
     fireEvent.keyDown(document.body, { key: "/" })
-    expect(await screen.findByRole("dialog", { name: "Explore Avana" })).toBeInTheDocument()
+    expect(screen.queryByRole("dialog")).toBeNull()
   })
 
   it("ignores / typed in a field", () => {

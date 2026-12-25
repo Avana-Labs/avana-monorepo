@@ -5,6 +5,7 @@ import { ChevronRight, LoaderCircle, X } from "lucide-react"
 import { DrawnCheck } from "@/app/components/motion/drawn-check"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
+import { localIconSrc } from "@/app/lib/local-asset-icons"
 
 /** One tool call of an answer, as the stream reports it. */
 export type AskAIToolStep = { id: string; name: string; state: "running" | "done" | "failed" }
@@ -13,8 +14,8 @@ type Source = "avana" | "aave" | "uniswap" | "web"
 
 const SOURCE: Record<Source, { label: string; icon?: string }> = {
   avana: { label: "Avana", icon: "/avana-icon-32.png" },
-  aave: { label: "Aave", icon: "/asset-icons/aave.png" },
-  uniswap: { label: "Uniswap", icon: "/asset-icons/uni.png" },
+  aave: { label: "Aave", icon: localIconSrc("/asset-icons/aave.png") },
+  uniswap: { label: "Uniswap", icon: localIconSrc("/asset-icons/uni.png") },
   web: { label: "Web" },
 }
 
@@ -88,8 +89,8 @@ function StepMark({ state }: { state: AskAIToolStep["state"] }) {
 }
 
 /**
- * What Ask AI looked at for this answer, as one quiet line between the paragraphs ("Used 2 tools ›", as the Claude app
- * writes "Ran 2 commands ›", Josue 23 Dec F22): a spinner while a tool runs, and a tap opens the steps, each with a
+ * What Ask AI looked at for this answer, as one quiet line between the paragraphs ("Used 2 tools ›"
+ * writes "Ran 2 commands ›"): a spinner while a tool runs, and a tap opens the steps, each with a
  * tick and where it read from. Open while the answer is being written; a finished answer folds it to the line.
  */
 export function AskAIToolActivity({ steps, streaming }: { steps: readonly AskAIToolStep[]; streaming: boolean }) {
@@ -116,7 +117,7 @@ export function AskAIToolActivity({ steps, streaming }: { steps: readonly AskAIT
         <span key={title} className="text-swap-in min-w-0 truncate">
           {title}
         </span>
-        <ChevronRight aria-hidden className={cn("size-3.5 shrink-0 transition-transform duration-200", open && "rotate-90")} />
+        <ChevronRight aria-hidden className={cn("size-3.5 shrink-0 transition-transform duration-200 rtl:-scale-x-100", open && "rotate-90 rtl:-rotate-90")} />
       </button>
       {/* Rows fold with a grid-rows transition, so the line's height moves smoothly. */}
       <div

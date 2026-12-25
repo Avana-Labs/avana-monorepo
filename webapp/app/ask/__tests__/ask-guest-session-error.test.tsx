@@ -26,7 +26,7 @@ const respond = (status: number) =>
   vi.fn(async () => new Response(JSON.stringify({ jwt: "t", subject: "s" }), { status }))
 
 it.each([
-  // No per-network limit (Josue, 23 Dec 2026): even a 429 from in front of the app never reads as a limit.
+  // No per-network limit: even a 429 from in front of the app never reads as a limit.
   [429, "Ask AI is temporarily unavailable. Try again in a moment."],
   [403, "Ask AI is temporarily unavailable. Try again in a moment."],
   [503, "Ask AI is temporarily unavailable. Try again in a moment."],

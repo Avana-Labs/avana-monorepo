@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils"
 import { HeaderPanel } from "./header-panel"
 import { NetworkModeSwitch } from "./network-switch"
 // In this sheet's own chunk, not lazy: a lazy part opened the sheet on its four rows, then grew it to the full layout
-// mid-slide (Josue, 23 Dec: "it gives you a different version first"). The chunk loads when the page is idle.
+// mid-slide. The chunk loads when the page is idle.
 import { NotificationsSheetSections, useWarmNotificationsSheet } from "./notifications-panel"
 
 const loadSettingsSections = () => import("./settings-sections")
@@ -60,7 +60,7 @@ const ICON_CLASS = "size-[18px] shrink-0 text-muted-foreground"
 type PickItem = { id: string; label: ReactNode; icon: ReactNode; lang?: string }
 
 /**
- * The phone header's "⋯" (Josue, 23 Dec, after pro.aave.com's phone header), in groups split by a line:
+ * The phone header's "⋯" (after pro.aave.com's phone header), in groups split by a line:
  * Network (Sandbox | Sepolia, switched in place); with a wallet, the notifications' Summary and Needs you; Theme,
  * Language, Currency and Settings, each opening its list in the same sheet; with a wallet, the health card, two
  * Things to watch and View portfolio. Signed out it is Network and the four rows. There is no separate
@@ -136,7 +136,7 @@ export function HeaderMoreSheet({ initialOpen = false }: { initialOpen?: boolean
   const settingRows = (
     <div data-sheet-rows="">
       {openRow("theme", <currentTheme.Icon aria-hidden className={ICON_CLASS} />, t(currentTheme.label))}
-      {openRow("language", <GlobeOutline aria-hidden className={ICON_CLASS} />, currentLanguage.label)}
+      {openRow("language", <GlobeOutline aria-hidden className={ICON_CLASS} />, LANGUAGE_NATIVE_NAMES[currentLanguage.code])}
       {openRow("currency", <Coins aria-hidden className={ICON_CLASS} />, currency)}
       {openRow("settings", <Settings aria-hidden className={ICON_CLASS} />)}
     </div>
@@ -186,7 +186,7 @@ export function HeaderMoreSheet({ initialOpen = false }: { initialOpen?: boolean
             {networkMode ? (
               <>
                 <div className="flex h-12 items-center justify-between gap-3 px-3" data-network-row="">
-                  {/* "You're on", not "Network" (Josue, 23 Dec): a heading word read as the whole sheet's title. */}
+                  {/* "You're on", not "Network": a heading word read as the whole sheet's title. */}
                   <span className="text-[15px] text-foreground">{t("You're on")}</span>
                   <NetworkModeSwitch variant="menu" />
                 </div>

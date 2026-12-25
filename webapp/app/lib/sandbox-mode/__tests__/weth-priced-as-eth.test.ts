@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import seed from "@sandbox/app/lib/sandbox-data/engine-seed.json"
 import { resolveSnapshotQuery } from "@sandbox/app/lib/sandbox-data/snapshot-resolver"
-import { aliasPriceRows, withPriceAliases } from "@sandbox/app/lib/sandbox-engine/priceAliases"
+import { aliasPriceRows, withPriceAliases } from "@sandbox/app/lib/prices/price-aliases"
 import { bootEngine, PERSIST_VERSION, type PersistedState } from "@sandbox/app/lib/sandbox-engine/runtime/boot"
 import type { SandboxEngine } from "@sandbox/app/lib/sandbox-engine/runtime/engine"
 import { SANDBOX_WALLET } from "@sandbox/app/lib/sandbox-runtime/client"

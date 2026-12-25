@@ -2,12 +2,13 @@
 
 import { ActionLoadingPoolContext, WaitingCollateralCard } from "@/app/components/action-page/action-session-loading"
 import { RestingCostLine } from "@/app/components/action-page/action-cost-line"
-import { getTokenIconMeta } from "@/app/lib/token-icons"
+import { knownTokenSymbol, loopTokensOfId } from "@/app/components/action-page/link-tokens"
 import { useCallback, useContext, useEffect, useLayoutEffect, useSyncExternalStore, type ReactNode } from "react"
 import { usePathname } from "next/navigation"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { preloadProductSessionRuntime } from "@/app/components/action-page/product-session-runtime-loader"
 import { cn } from "@/lib/utils"
+import { useCurrency } from "@/app/lib/currency/use-currency"
 import { ActionAmountCard } from "@/app/components/action-page/action-amount-card"
 import { DetailSidebarActionCard } from "@/app/components/action-page/detail-sidebar-action-card"
 import { ActionMainButton } from "@/app/components/action-page/action-main-button"
@@ -31,7 +32,7 @@ export function noop() {}
 export const SIDEBAR_CLASS = "flex w-full flex-col gap-12"
 
 /**
- * Where the tab row starts: on the title's divider line, every detail page alike (UX18, Josue 5 Dec: the sidebar card
+ * Where the tab row starts: on the title's divider line, every detail page alike (UX18: the sidebar card
  * starts where the identity row's line is, as tokens.xyz's). Lend keeps its own name for the same top.
  */
 export const LEND_RAIL_TOP = "mt-0"
@@ -60,7 +61,7 @@ export const ASSET_TAB_ITEMS = [
 ] as const
 
 /**
- * The pool's tab row: four one-word tabs, always the same (B11, Josue 8 Dec 2026: at most four tabs, one word each; no
+ * The pool's tab row: four one-word tabs, always the same (B11: at most four tabs, one word each; no
  * Swap tab on a pool). With nothing pledged, Remove, Increase and Collect still show their card: its button pledges.
  */
 export const POOL_TAB_ITEMS = [
@@ -167,27 +168,6 @@ function lastPathPart(path: string): string {
   }
 }
 
-/** A token's display symbol ("crvusd" → "crvUSD") when the app knows the token, else undefined: never a guess. */
-function knownTokenSymbol(slug: string): string | undefined {
-  if (!slug) return undefined
-  const meta = getTokenIconMeta(slug)
-  return meta.iconUrl ? meta.symbol : undefined
-}
-
-/**
- * A Loop market's pair and debt from its address ("eth-gho--gho"), each when its tokens are known. A Sepolia market's
- * address names its debt only ("sepolia-market-3-105--usdc"): its debt pill still fills in (22 Dec QA: blank pills).
- */
-function loopTokensFromPath(path: string): { pair: [string, string] | null; debt: string | undefined } {
-  const slug = lastPathPart(path)
-  const at = slug.lastIndexOf("--")
-  if (at <= 0) return { pair: null, debt: undefined }
-  const parts = slug.slice(0, at).split("-").map(knownTokenSymbol)
-  const debt = knownTokenSymbol(slug.slice(at + 2))
-  const [first, second] = parts
-  return { pair: parts.length === 2 && first && second ? [first, second] : null, debt }
-}
-
 /** A pill with no token in it, the height of the loaded pill, for a shell that does not know the token yet. */
 const EMPTY_PILL = " "
 
@@ -233,17 +213,18 @@ export function SidebarShellAmountCard({
   variant = "raised",
 }: {
   label: string
-  /** The token(s) the pill shows: one asset, or a pair's two tokens (the pill then reads "LP", as on the page). */
+  /** The token(s) the pill shows: one asset, or a pair's two tokens (the pill is then the two icons, as on the page). */
   symbols?: readonly string[]
   variant?: "raised" | "inset"
 }) {
   const [first, second] = symbols
+  const { exact } = useCurrency()
   return (
     <ActionAmountCard
       label={label}
       amount=""
       onAmountChange={noop}
-      approxUsdLabel="$0.00"
+      approxUsdLabel={exact(0)}
       assetLabel={first && second ? `${first} / ${second}` : (first ?? "Asset")}
       assetSymbol={first}
       borrowSymbol={second}
@@ -257,7 +238,7 @@ export function SidebarShellAmountCard({
 /**
  * The main button as the panel draws it while its data loads (WaitingButton in action-session-loading.tsx, S7-103): the
  * words the form opens on ("Enter amount", or `button`) on the grey disabled button, or, for a viewer who can't transact
- * yet, the brand access button ("Enter the testnet", as ActionAccessPanel). C33 (Josue, 7 Dec 2026): the shell drew an empty brand bar that then turned grey or gained its
+ * yet, the brand access button ("Enter the testnet", as ActionAccessPanel). C33: the shell drew an empty brand bar that then turned grey or gained its
  * text; it is now the panel's own first frame. Nothing in the shell can be clicked (aria-disabled, no pointer events).
  */
 function SidebarShellButton({ button }: { button?: string }) {
@@ -336,7 +317,7 @@ const noSubscribe = () => () => {}
 /**
  * The pool a Borrow asset sidebar's form opened on for a wallet (the pool it has pledged), per detail page, in this tab:
  * its name and two tokens. Until the wallet is read on the next visit, the waiting card names that pool instead of
- * "Select Pool", and the form only fills in its figure (Josue, 22 Dec: no pool step, no pool jumping).
+ * "Select Pool", and the form only fills in its figure (no pool step, no pool jumping).
  */
 export type AssetShellPool = { wallet: string; name: string; symbols: readonly [string, string] }
 
@@ -412,7 +393,7 @@ export function LoopSidebarShell({ pair: givenPair = [], debt: givenDebt }: { pa
   const shape = useLoopShellShape(path)
   const sandbox = useIsSandbox()
   // A reload has no row that named the tokens: the page's address does ("eth-gho--gho" is ETH / GHO, borrowing GHO).
-  const fromPath = loopTokensFromPath(path)
+  const fromPath = loopTokensOfId(lastPathPart(path))
   const pair = givenPair.length > 0 ? givenPair : (fromPath.pair ?? [])
   const debt = givenDebt ?? fromPath.debt
   return (
@@ -437,7 +418,7 @@ export function LoopSidebarShell({ pair: givenPair = [], debt: givenDebt }: { pa
                 min={shape.ruler.min}
                 max={shape.ruler.max}
                 step={shape.ruler.step}
-                label="Leverage"
+                label="Your leverage"
               />
             ) : (
               <ActionLeverageRuler
@@ -445,7 +426,7 @@ export function LoopSidebarShell({ pair: givenPair = [], debt: givenDebt }: { pa
                 value={sandbox ? String(LOOP_DEFAULT_LEVERAGE) : "1"}
                 onChange={noop}
                 max={2.2}
-                label="Leverage"
+                label="Your leverage"
               />
             )}
           </div>

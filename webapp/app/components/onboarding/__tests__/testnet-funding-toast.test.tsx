@@ -6,7 +6,7 @@ import {
   resetTestnetFundingForTests,
   testnetFundingState,
 } from "@/app/lib/onboarding/testnet-funding"
-import { FUNDING_NOTE_MS, TestnetFundingToast } from "../testnet-funding-toast"
+import { FUNDING_NOTE_MS, TestnetFundingNotice } from "../testnet-funding-toast"
 
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (s: string) => s }) }))
 vi.mock("@/app/lib/borrow-system/chain-refs", () => ({ refreshBorrowAccountsAfterFunding: vi.fn() }))
@@ -33,21 +33,21 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe("testnet funding toast", () => {
+describe("testnet funding notice", () => {
   it("shows nothing until a grant starts", () => {
-    render(<TestnetFundingToast />)
-    expect(screen.queryByTestId("testnet-funding-toast")).toBeNull()
+    render(<TestnetFundingNotice />)
+    expect(screen.queryByTestId("testnet-funding-notice")).toBeNull()
   })
 
   it("follows the grant: sending (no close), then landed, closing itself", async () => {
     let answer: (value: Response) => void = () => undefined
     const request = vi.fn(() => new Promise<Response>((resolve) => (answer = resolve)))
-    render(<TestnetFundingToast />)
+    render(<TestnetFundingNotice />)
     let done: Promise<unknown> = Promise.resolve()
     act(() => {
       done = fundTestnetWallet(WALLET, request as unknown as typeof fetch)
     })
-    expect(screen.getByTestId("testnet-funding-toast")).toHaveTextContent("Sending test funds to your wallet…")
+    expect(screen.getByTestId("testnet-funding-notice")).toHaveTextContent("Sending test funds to your wallet…")
     expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull()
 
     vi.useFakeTimers()
@@ -55,9 +55,9 @@ describe("testnet funding toast", () => {
       answer(response(201))
       await done
     })
-    expect(screen.getByTestId("testnet-funding-toast")).toHaveTextContent("Your test funds are in your wallet.")
+    expect(screen.getByTestId("testnet-funding-notice")).toHaveTextContent("Your test funds are in your wallet.")
     act(() => vi.advanceTimersByTime(FUNDING_NOTE_MS))
-    expect(screen.queryByTestId("testnet-funding-toast")).toBeNull()
+    expect(screen.queryByTestId("testnet-funding-notice")).toBeNull()
   })
 
   it("offers Retry when the grant failed, and Retry asks the faucet again", async () => {
@@ -65,11 +65,16 @@ describe("testnet funding toast", () => {
       "fetch",
       vi.fn(async () => response(201)),
     )
-    render(<TestnetFundingToast />)
+    render(<TestnetFundingNotice />)
+    // Only once the grant's own tries are used up.
+    vi.useFakeTimers()
     await act(async () => {
-      await fundTestnetWallet(WALLET, vi.fn(async () => response(500, ["ethereum"])) as unknown as typeof fetch)
+      const done = fundTestnetWallet(WALLET, vi.fn(async () => response(500, ["ethereum"])) as unknown as typeof fetch)
+      await vi.runAllTimersAsync()
+      await done
     })
-    expect(screen.getByTestId("testnet-funding-toast")).toHaveTextContent("Test funds could not be sent.")
+    vi.useRealTimers()
+    expect(screen.getByTestId("testnet-funding-notice")).toHaveTextContent("Test funds could not be sent.")
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Retry" }))
     })
@@ -78,21 +83,21 @@ describe("testnet funding toast", () => {
   })
 
   it("says when the network has no faucet", async () => {
-    render(<TestnetFundingToast />)
+    render(<TestnetFundingNotice />)
     await act(async () => {
       await fundTestnetWallet(WALLET, vi.fn(async () => new Response("{}", { status: 404 })) as unknown as typeof fetch)
     })
-    expect(screen.getByTestId("testnet-funding-toast")).toHaveTextContent("This network has no faucet yet.")
+    expect(screen.getByTestId("testnet-funding-notice")).toHaveTextContent("This network has no faucet yet.")
     fireEvent.click(screen.getByRole("button", { name: "Dismiss" }))
-    expect(screen.queryByTestId("testnet-funding-toast")).toBeNull()
+    expect(screen.queryByTestId("testnet-funding-notice")).toBeNull()
   })
 
   it("stays out of Sandbox", async () => {
     mode = "sandbox"
-    render(<TestnetFundingToast />)
+    render(<TestnetFundingNotice />)
     await act(async () => {
-      await fundTestnetWallet(WALLET, vi.fn(async () => response(500)) as unknown as typeof fetch)
+      void fundTestnetWallet(WALLET, vi.fn(async () => response(500)) as unknown as typeof fetch)
     })
-    expect(screen.queryByTestId("testnet-funding-toast")).toBeNull()
+    expect(screen.queryByTestId("testnet-funding-notice")).toBeNull()
   })
 })

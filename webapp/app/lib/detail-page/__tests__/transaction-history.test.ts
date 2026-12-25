@@ -77,7 +77,7 @@ describe("transaction-history helpers", () => {
     expect(rows[0]?.walletLabel).toBe("0x1234…5678")
   })
 
-  // 22 Dec 2026: a Sandbox stake of 100 GHO in Umbrella was missing from the GHO Earn page's Activity History.
+  // A Sandbox stake of 100 GHO in Umbrella was missing from the GHO Earn page's Activity History.
   it("mapUmbrellaActivityRows lists the wallet's Umbrella actions on the page's asset, newest first", () => {
     const now = Date.parse("2026-12-22T12:00:00Z")
     const item = (id: string, kind: string, marketSlug: string, amountUsd: number, minutesAgo: number, extra = {}) => ({
@@ -151,7 +151,7 @@ describe("transaction-history helpers", () => {
     ])
   })
 
-  // 7 Dec 2026: a Sandbox Get LP ("addLiquidity") reached a pool's Activity History unnamed and broke the page.
+  // A Sandbox Get LP ("addLiquidity") reached a pool's Activity History unnamed and broke the page.
   it("mapBorrowSessionRows leaves out a kind the table has no name for", () => {
     const item = (id: string, kind: string) =>
       ({ id, marketId: "pool-a", kind, executedAmountUsd6: 1_000_000n, timestamp: Date.now(), hash: "0xabc1234567" }) as never

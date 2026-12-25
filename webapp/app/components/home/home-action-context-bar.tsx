@@ -66,15 +66,11 @@ export function HomeActionContextBar({
           </div>
           <div className={assetPillClass({ empty: !pool, locked: !switchable })}>
             {pool ? (
-              <>
-                <ActionTokenPairIcon
-                  collateralSymbol={collateralSymbol ?? "LP"}
-                  borrowSymbol={borrowSymbol ?? "LP"}
-                  size="pill"
-                />
-                {/* Label so the chevron hugs text like the other selector pills. */}
-                <span>LP</span>
-              </>
+              <ActionTokenPairIcon
+                collateralSymbol={collateralSymbol ?? "LP"}
+                borrowSymbol={borrowSymbol ?? "LP"}
+                size="pill"
+              />
             ) : (
               <span>{t("Select pool")}</span>
             )}
@@ -89,7 +85,7 @@ export function HomeActionContextBar({
   }
 
   // No pool known yet while the form still reads its markets: the waiting card's empty boxes, never "0" with a bare
-  // "LP" badge that then turns into the pool's name (Josue, 22 Dec).
+  // "LP" badge that then turns into the pool's name.
   if (!pool && waiting) return <WaitingCollateralCard />
 
   // No wrapper margin: the card stack (ActionPageShell) already spaces this card

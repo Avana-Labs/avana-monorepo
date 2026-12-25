@@ -69,7 +69,7 @@ afterEach(() => {
   state.mounts = 0
 })
 
-// T3 (3 Dec 2026): on a first visit a guest's desktop sidebar vanished while its session's code loaded and dropped in
+// T3: on a first visit a guest's desktop sidebar vanished while its session's code loaded and dropped in
 // late. It is on screen from the first render, at its boxes, and the session's copy takes its place once drawn.
 describe("DetailSidebarSession", () => {
   it("keeps the sidebar on screen while the session's code loads, then hands it to the session", async () => {

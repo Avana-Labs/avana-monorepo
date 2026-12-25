@@ -55,7 +55,7 @@ describe("BorrowableAssetsPanel loan variant", () => {
     expect(within(cells[5]).getByRole("img", { name: "Utilization 70%" })).toBeInTheDocument()
   })
 
-  // Josue (22 Dec 2026): "$10.0M Credit line · 1.26M GHO borrowed · 44%" read the Hub's utilization beside the
+  // "$10.0M Credit line · 1.26M GHO borrowed · 44%" read the Hub's utilization beside the
   // Spoke's own line; its asset page said 12.6%. The ring is borrowed ÷ the draw cap its caption names.
   it("shows the Spoke's draw cap use, never the Hub-wide utilization", () => {
     const gho: BorrowableAsset = { ...wbtc, id: "v4-stable:gho", symbol: "GHO", name: "GHO", totalBorrowedUsd: 1_260_000, availableUsd: 8_740_000, utilization: 44 }
@@ -67,8 +67,8 @@ describe("BorrowableAssetsPanel loan variant", () => {
     expect(drawCapUsePct({ totalBorrowedUsd: 0, availableUsd: 0, utilization: 7 })).toBe(7)
   })
 
-  // M1 (3 Dec 2026): phones keep the asset and its borrow APR, with what is still available under it.
-  // C41 (7 Dec 2026): a phone row is # · asset · one figure its header's menu picks, Total Borrows first.
+  // M1: phones keep the asset and its borrow APR, with what is still available under it.
+  // C41: a phone row is # · asset · one figure its header's menu picks, Total Borrows first.
   it("shows one phone figure a header menu picks, keeps #, and hides the other columns", () => {
     const { container } = render(asViewer(<BorrowableAssetsPanel rows={[wbtc]} onBorrow={vi.fn()} />))
     const cells = [...container.querySelectorAll("tbody tr:first-child td")]
@@ -101,7 +101,7 @@ describe("BorrowableAssetsPanel loan variant", () => {
     })
   })
 
-  // Josue (22 Dec 2026): a guest's table has no Wallet balance column; the rest share its room.
+  // A guest's table has no Wallet balance column; the rest share its room.
   it("drops the Wallet balance column for a guest, header and cells", () => {
     const { container } = render(<BorrowableAssetsPanel rows={[wbtc]} onBorrow={vi.fn()} />)
     expect(container.querySelector("thead")!.textContent).not.toContain("Wallet balance")

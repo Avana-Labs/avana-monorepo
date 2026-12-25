@@ -123,7 +123,7 @@ export type LoopTransactionPreview = {
   pledgedUsd?: number
   /**
    * Sandbox: the loop's collateral is a token the wallet holds (the Multiply engine's model), not an LP NFT. The wallet
-   * sends that token in (`sends`) and a close hands it back (`receives`), so no LP is named (QA #15, #50).
+   * sends that token in (`sends`) and a close hands it back (`receives`), so no LP is named.
    */
   tokenCollateral?: boolean
   /** The tokens the action takes from the wallet (Sandbox's token collateral). */

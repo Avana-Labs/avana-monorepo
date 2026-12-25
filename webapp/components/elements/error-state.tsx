@@ -4,6 +4,7 @@ import type { ComponentProps } from "react"
 import { CircleAlertIcon, RefreshCwIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { ShimmerLabel } from "@/lib/surfaces"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
 
 interface ErrorStateProps extends Omit<ComponentProps<"div">, "children" | "role"> {
   title: string
@@ -14,6 +15,7 @@ interface ErrorStateProps extends Omit<ComponentProps<"div">, "children" | "role
 }
 
 export function ErrorState({ title, detail, retrying, onRetry, className, ...props }: ErrorStateProps) {
+  const { t } = useTranslation()
   if (retrying) {
     return (
       <div
@@ -28,7 +30,7 @@ export function ErrorState({ title, detail, retrying, onRetry, className, ...pro
         {...props}
       >
         <RefreshCwIcon className="text-foreground/45 size-3.5 shrink-0 animate-spin motion-reduce:animate-none" />
-        <ShimmerLabel className="text-foreground/55 relative inline-block">Retrying</ShimmerLabel>
+        <ShimmerLabel className="text-foreground/55 relative inline-block">{t("Retrying")}</ShimmerLabel>
       </div>
     )
   }
@@ -57,7 +59,7 @@ export function ErrorState({ title, detail, retrying, onRetry, className, ...pro
           className="ms-auto flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-red-600 transition-colors hover:bg-red-500/10 dark:text-red-400"
         >
           <RefreshCwIcon className="size-3" />
-          Retry
+          {t("Retry")}
         </button>
       ) : null}
     </div>

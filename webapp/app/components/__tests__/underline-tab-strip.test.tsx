@@ -9,7 +9,7 @@ afterEach(cleanup)
 const read = (file: string) => readFileSync(resolve(__dirname, "..", "..", file), "utf8")
 const words = (value: string | null | undefined) => (value ?? "").split(/\s+/)
 
-// P34b (3 Dec 2026): every underline tab set takes the header nav's tab style: the active underline in Avana cyan, as
+// P34b: every underline tab set takes the header nav's tab style: the active underline in Avana cyan, as
 // the header's active link, and the counts in light-cyan badges with cyan figures.
 describe("Underline tabs", () => {
   it("underlines the active tab in Avana cyan, not black", () => {
@@ -55,7 +55,7 @@ describe("Underline tabs", () => {
     expect(read("borrow/components/collateral-pools-table.tsx")).toContain('"border-brand text-foreground"')
   })
 
-  // Josue, 23 Dec 2026: a row wider than the screen (Activity's seven tabs on a phone) scrolls inside itself, and the
+  // A row wider than the screen (Activity's seven tabs on a phone) scrolls inside itself, and the
   // picked tab, one opened from the address included, is brought into the row's view; only the row scrolls.
   it("scrolls its own row to bring the picked tab into view when the tabs run past the screen", () => {
     const items = ["All", "Swap", "Earn", "Borrow", "Loop", "Umbrella", "Rewards"].map((label) => ({ id: label, label }))

@@ -2,7 +2,7 @@
 
 import { compactBeforeAfter } from "@/app/lib/action-system/compact-before-after"
 import { useId, useState, type ComponentPropsWithoutRef, type ReactNode } from "react"
-import { ChevronDown, Heart } from "@/app/components/icons"
+import { ChevronDown, Eye, Heart } from "@/app/components/icons"
 import { ActionCostLine } from "@/app/components/action-page/action-cost-line"
 import { cn } from "@/lib/utils"
 import {
@@ -11,8 +11,9 @@ import {
   ACTION_SECONDARY_SURFACE_CLASS,
 } from "@/app/components/action-page/action-surface-tokens"
 import { ActionHealthFactorCard } from "@/app/components/action-page/action-health-factor-bar"
-import { fitMaxLevel, fitVisibility, summaryVisibility } from "@/app/lib/action-system/summary-visibility"
-import { useFitsScreen } from "@/app/components/action-page/use-fits-screen"
+import { summaryVisibility } from "@/app/lib/action-system/summary-visibility"
+import { orderPreviewRows } from "@/app/lib/action-system/preview-rows"
+import { LongRows } from "@/app/components/action-page/long-rows"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { AnimatedTextValue } from "@/app/components/action-page/action-live-value"
@@ -47,6 +48,10 @@ export function ActionCard({
   )
 }
 
+/** A review's and a receipt's row: 13px in the regular weight, 36px tall, so a card reads quiet and close. */
+const ROW_CLASS =
+  "flex items-center justify-between gap-4 px-4 py-2 text-[13px] leading-5 max-[360px]:flex-col max-[360px]:items-start max-[360px]:gap-1"
+
 export function ActionInfoRow({
   label,
   value,
@@ -63,15 +68,15 @@ export function ActionInfoRow({
   return (
     <div
       className={cn(
-        "flex items-center justify-between gap-4 px-4 py-3.5 text-[14px] max-[360px]:flex-col max-[360px]:items-start max-[360px]:gap-1.5",
+        ROW_CLASS,
         className,
       )}
     >
-      <div className="flex items-center gap-1.5 text-[14px] text-muted-foreground">
+      <div className="flex items-center gap-1.5 text-muted-foreground">
         <span>{t(label)}</span>
         {tip ? <ActionMetricHelp text={tip} topic={label} /> : null}
       </div>
-      <div className="font-medium tabular-nums text-foreground max-[360px]:w-full">
+      <div className="tabular-nums text-foreground max-[360px]:w-full">
         {typeof value === "string" || typeof value === "number" ? (
           <AnimatedTextValue text={String(value)} animateOnMount={false} />
         ) : (
@@ -135,7 +140,7 @@ function MetricValue({
   // A live figure the action leaves as it is (a withdrawal's interest earned so far) reads once, counting up.
   if (liveUsd && !(before && after)) {
     return (
-      <div className={cn("inline-flex items-center gap-1 font-medium tabular-nums", toneClassName(resolvedTone))}>
+      <div className={cn("inline-flex items-center gap-1 tabular-nums", toneClassName(resolvedTone))}>
         <LiveInterestEarnedUsd
           anchorMs={liveUsd.anchorMs}
           ratePerYearUsd={liveUsd.before.ratePerYearUsd}
@@ -153,7 +158,7 @@ function MetricValue({
       <div
         // "before → after" reads left to right in Arabic too.
         dir="ltr"
-        className={cn("inline-flex items-center gap-1.5 whitespace-nowrap font-medium tabular-nums", toneClassName(resolvedTone))}
+        className={cn("inline-flex items-center gap-1.5 whitespace-nowrap tabular-nums", toneClassName(resolvedTone))}
       >
         <span className="text-muted-foreground">
           {liveUsd ? (
@@ -188,7 +193,7 @@ function MetricValue({
   }
 
   return (
-    <div className={cn("inline-flex items-center gap-1 font-medium tabular-nums", toneClassName(resolvedTone))}>
+    <div className={cn("inline-flex items-center gap-1 tabular-nums", toneClassName(resolvedTone))}>
       {showHeart ? (
         <Heart className={cn("size-3.5", resolvedTone === "positive" && "fill-emerald-500")} aria-hidden />
       ) : null}
@@ -213,8 +218,8 @@ export function ActionMetricRow({
   const tip = resolveMetricTooltip(id, label, tooltip)
   return (
     <div data-testid={`metric-${label.toLowerCase().replace(/\s+/g, "-")}`}>
-      <div className="flex items-center justify-between gap-4 px-4 py-3.5 text-[14px] max-[360px]:flex-col max-[360px]:items-start max-[360px]:gap-1.5">
-        <div className="flex items-center gap-1.5 text-[14px] text-muted-foreground">
+      <div className={ROW_CLASS}>
+        <div className="flex items-center gap-1.5 text-muted-foreground">
           <span>{t(label)}</span>
           {tip ? <ActionMetricHelp text={tip} topic={label} /> : null}
         </div>
@@ -266,107 +271,42 @@ function SummaryRow({ label, value, before, after, rawAfter, tone = "default", t
   )
 }
 
-/**
- * An action's summary under its input, in Uniswap's "You're swapping" pattern (Josue, 3 Dec 2026): plain rows on the
- * card's own background, with no fill and no band per row, the label muted on the left and the value on the right in
- * small text. The health factor's bar comes first, then the rows `summaryVisibility` shows (A14): before an amount the
- * first key lines only; with one the key rows, and a centered "Show more" between two thin lines only when three or
- * more longer rows (`priority: "detail"`, and any `more` content) would go under it. Fewer show flat.
- *
- * With `fitScreen` (a review, Josue 23 Dec) the toggle follows the room on screen instead: every row shows when the
- * whole stage around it (its `[data-action-fit]` ancestor, title to buttons) fits above the screen's usable bottom; when
- * it does not, its detail rows fold under "Show more", then its other key rows from the bottom up, one at a time, until
- * it fits; the wallet and cost rows never fold (`fitVisibility`, measured by `useFitsScreen`).
- */
-export function ActionSummary({
-  rows,
-  more,
-  className,
-  hasAmount = true,
-  fitScreen = false,
-}: {
-  rows: ActionMetricRow[]
-  more?: ReactNode
-  /** For a summary inside a panel that pads its own content (Borrow's Increase form). */
-  className?: string
-  /** False while the card's amount is empty: the summary then shows its first key lines only, with no toggle. */
-  hasAmount?: boolean
-  /** Fold by the room on screen (the stage marked `data-action-fit` must fit), not by a row count. */
-  fitScreen?: boolean
-}) {
+/** "── eye Position preview ──": the review's preview named in the middle of its own line, the eye blinking now and then. */
+function PreviewDivider() {
   const { t } = useTranslation()
-  const [moreOpen, setMoreOpen] = useState(false)
-  const moreId = useId()
-  const listedRows = rows.filter((row) => !isHealthFactorMetric(row.label, row.id))
-  const hfRow = rows.find((row) => isHealthFactorMetric(row.label, row.id))
-  const { ref: fitRef, level } = useFitsScreen<HTMLDivElement>(
-    fitScreen,
-    `${rows.map((row) => row.id ?? row.label).join("|")}|${more ? 1 : 0}`,
-    { maxLevel: fitMaxLevel(listedRows, { healthCard: Boolean(hfRow) }), paused: moreOpen },
-  )
-  if (rows.length === 0 && !more) return null
-
-  const hfValue = healthFactorOfRow(hfRow)
-  const visibility = fitScreen
-    ? fitVisibility(listedRows, { level, healthCard: Boolean(hfRow) })
-    : { ...summaryVisibility(listedRows, { hasAmount, extraHidden: more ? 1 : 0 }), healthAsRow: false }
-  // On a short screen a review draws the health factor as its plain row, figure and colour kept (`fitVisibility`).
-  const hfAsRow = visibility.healthAsRow
-  const shownRows = visibility.shown
-  const moreRows = visibility.hidden
-  const hasMore = visibility.toggle
-  // Content beside the rows shows flat when there is no toggle to put it under (and only once there is an amount).
-  const flatMore = !hasMore && hasAmount ? more : null
-  if (!hfRow && shownRows.length === 0 && !hasMore && !flatMore) return null
-
   return (
-    <div ref={fitRef} className="space-y-3" data-testid="action-summary">
-      {/* The health factor in its own bordered card, full width as the cards above it (A16). */}
-      {hfRow && !hfAsRow ? <ActionHealthFactorCard value={hfValue} label={hfRow.label} /> : null}
-      {/* The rows line up with the input card's text (its padding at each density). */}
-      <div className={cn("space-y-2 empty:hidden", ACTION_INSET_CLASS, className)} data-testid="action-summary-body">
-      {shownRows.length > 0 || hfAsRow ? (
-        <div data-testid="action-summary-rows">
-          {(hfAsRow && hfRow ? [hfRow, ...shownRows] : shownRows).map((row) => (
-            <SummaryRow key={row.id ?? row.label} {...row} />
-          ))}
-        </div>
-      ) : null}
-      {flatMore ? <div>{flatMore}</div> : null}
-      {hasMore ? (
-        <div>
-          <button
-            type="button"
-            className="flex w-full items-center gap-3 py-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            aria-expanded={moreOpen}
-            aria-controls={moreId}
-            onClick={() => setMoreOpen((open) => !open)}
-            data-testid="action-summary-more-toggle"
-          >
-            <span aria-hidden className="h-px flex-1 bg-border" />
-            <span className="inline-flex items-center gap-1">
-              {moreOpen ? t("Show less") : t("Show more")}
-              <ChevronDown
-                className={cn("size-3.5 transition-transform duration-200", moreOpen && "rotate-180")}
-                aria-hidden
-              />
-            </span>
-            <span aria-hidden className="h-px flex-1 bg-border" />
-          </button>
-          <div id={moreId} hidden={!moreOpen} data-testid="action-summary-more">
-            {moreOpen ? (
-              <>
-                {moreRows.map((row) => (
-                  <SummaryRow key={row.id ?? row.label} {...row} />
-                ))}
-                {more ? <div className="pt-2">{more}</div> : null}
-              </>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-      </div>
+    <div className="mb-3 flex items-center gap-3" data-testid="position-preview-title">
+      <span aria-hidden className="h-px flex-1 bg-border" />
+      <h3 className="mb-0 flex items-center gap-1.5 text-[12px] font-normal leading-4 text-muted-foreground">
+        <Eye aria-hidden className="eye-blink size-4 text-brand" strokeWidth={1.5} />
+        {t("Position preview")}
+      </h3>
+      <span aria-hidden className="h-px flex-1 bg-border" />
     </div>
+  )
+}
+
+/** A review's rows that stay longest, the first named last to go: the health factor and what the action costs. */
+const KEPT_ROW_IDS: readonly string[] = ["hf", "health-factor", "summary-claim-total", "summary-fee", "summary-network-cost"]
+
+/**
+ * A review's facts as pro.aave.com shows them: a "Position preview" line, then one bordered card of
+ * before → after rows in its names and order (`orderPreviewRows`), the health factor a row among them and the fees last.
+ * A long list folds under "Show more".
+ */
+export function PositionPreview({ rows }: { rows: ActionMetricRow[] }) {
+  if (rows.length === 0) return null
+  return (
+    <section data-testid="action-summary">
+      <PreviewDivider />
+      <div className={cn(ACTION_FIELD_RADIUS_CLASS, "border border-border")} data-testid="action-summary-rows">
+        <LongRows keep={KEPT_ROW_IDS}>
+          {orderPreviewRows(rows).map((row) => (
+            <ActionMetricRow key={row.id ?? row.label} {...row} />
+          ))}
+        </LongRows>
+      </div>
+    </section>
   )
 }
 
@@ -380,7 +320,7 @@ export function SwapQuoteSummary({ preview }: { preview: ActionPreviewUi }) {
   const [open, setOpen] = useState(false)
   const detailsId = useId()
   const metric = (id: string) => preview.metrics.find((row) => row.id === id)
-  // The line states the conversion, the Avana fee and the gas (Josue, 22 Dec); the details never repeat them.
+  // The line states the conversion, the Avana fee and the gas; the details never repeat them.
   const rows = [metric("price-impact"), metric("max-slippage"), metric("provider")].filter(
     (row): row is ActionMetricRow => row !== undefined,
   )
@@ -426,7 +366,7 @@ export function claimSummaryRows(preview: ActionPreviewUi): ActionMetricRow[] {
   rows.push(...preview.metrics.filter((row) => row.priority !== "detail"))
   rows.push(...walletRows(preview))
   rows.push({ id: "summary-fee", label: "Avana fee", value: preview.platformFeeLabel, tooltip: ACTION_INFO_TOOLTIPS.fee })
-  // The row waits for its estimate: no bare "—" while the gas price loads (coordinator, 17 Dec), and none at all
+  // The row waits for its estimate: no bare "—" while the gas price loads (coordinator), and none at all
   // where no estimate ever comes.
   if (preview.networkCostLabel !== undefined && preview.networkCostLabel !== NETWORK_COST_UNAVAILABLE) {
     rows.push({
@@ -458,7 +398,7 @@ function walletRows(preview: ActionPreviewUi): ActionMetricRow[] {
 }
 
 /**
- * A Lend or Borrow review's lead rows, as Loop's (pro.aave.com's position preview, 18 Dec): one before → after row per
+ * A Lend or Borrow review's lead rows, as Loop's (pro.aave.com's position preview): one before → after row per
  * fact the action changes, the health factor with its bar (always, changed or not). `rest` is the summary without those
  * rows and without the before → after facts the action leaves as they were.
  */
@@ -595,7 +535,7 @@ export function ActionMetricsBlock({ rows, more }: { rows: ActionMetricRow[]; mo
   const hfValue = healthFactorOfRow(hfRow)
   const listedRows = rows.filter((row) => !isHealthFactorMetric(row.label, row.id))
   // The same rule as the action summary (A14): "Show more" only over three hidden lines or more.
-  const visibility = summaryVisibility(listedRows, { hasAmount: true, extraHidden: more ? 1 : 0 })
+  const visibility = summaryVisibility(listedRows, { extraHidden: more ? 1 : 0 })
   const shownRows = visibility.shown
   const moreRows = visibility.hidden
   const hasMore = visibility.toggle
@@ -642,7 +582,7 @@ export function ActionMetricsBlock({ rows, more }: { rows: ActionMetricRow[]; mo
   )
 }
 
-/** The cost rows the closed line states; the open rows never repeat them (Josue, 22 Dec: no second Avana fee). */
+/** The cost rows the closed line states; the open rows never repeat them (no second Avana fee). */
 const LINE_COST_IDS = new Set(["summary-fee", "summary-network-cost"])
 
 // The line lives in its own module, so a waiting form can draw it without this one (RestingCostLine).
@@ -668,7 +608,9 @@ export function ActionDetailsLine({ rows, more }: { rows: ActionMetricRow[]; mor
   const conversion = conversionOf(rows)
   const feeRow = rows.find((row) => row.id === "summary-fee")
   const costRow = rows.find((row) => row.id === "summary-network-cost")
-  const openRows = rows.filter((row) => row !== hfRow && row !== conversion && !LINE_COST_IDS.has(row.id ?? ""))
+  const openRows = orderPreviewRows(
+    rows.filter((row) => row !== hfRow && row !== conversion && !LINE_COST_IDS.has(row.id ?? "")),
+  )
   const hasDetails = openRows.length > 0 || Boolean(hfRow) || Boolean(more)
   const closedLine = (
     <ActionCostLine

@@ -12,6 +12,34 @@ const rpc = vi.hoisted(() => ({
 vi.mock("../../convex/lib/rpc.ts", () => ({ rpcClient: () => rpc }));
 const modules = import.meta.glob("../../convex/**/*.*s");
 
+test("a full batch reads its receipts a few at a time, and each block once", async () => {
+  const t = convexTest(schema, modules);
+  let reading = 0;
+  let most = 0;
+  rpc.getTransactionReceipt.mockImplementation(async () => {
+    most = Math.max(most, ++reading);
+    await new Promise((resolve) => setTimeout(resolve, 1));
+    reading--;
+    throw new Error("no receipt yet");
+  });
+  rpc.getBlock.mockReset().mockResolvedValue({ number: 5n, hash: "0x" + "a".repeat(64) });
+  await t.run(async (ctx) => {
+    await ctx.db.insert("deployments", { chainId: 1, chainSlug: "ethereum", hubs: [], lendSpokes: [], cdpSpokes: [], explorerUrl: "", nativeUsdFeed: "0x" + "1".repeat(40), release: "local" });
+    for (let i = 1; i <= 120; i++)
+      await ctx.db.insert("intents", {
+        wallet: `0x${i.toString(16).padStart(40, "0")}`, chainId: 1, txHash: `0x${i.toString(16).padStart(64, "0")}`, kind: "approve",
+        status: "included", blockNumber: "9", blockHash: "0x" + "a".repeat(64), submittedAt: Date.now(), open: true, checkedAt: 0, updatedAt: 0,
+      });
+  });
+  await t.action(internal.intents.track, { chainId: 1 });
+  expect(rpc.getTransactionReceipt).toHaveBeenCalledTimes(120);
+  expect(most).toBe(25);
+  // The finalized block, and block 9 once for all 120.
+  expect(rpc.getBlock).toHaveBeenCalledTimes(2);
+  expect(await t.run(async (ctx) => (await ctx.db.query("intents").collect()).filter((i) => i.checkedAt === 0))).toHaveLength(0);
+  rpc.getTransactionReceipt.mockReset();
+});
+
 test("a delayed receipt cannot hold up another wallet's mined transaction", async () => {
   const t = convexTest(schema, modules);
   const wallet = "0x" + "1".repeat(40);

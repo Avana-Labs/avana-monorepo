@@ -10,7 +10,7 @@ const text = (role: "user" | "assistant", tokens: number, tag = ""): ModelMessag
   ({ role, content: `${tag}${"x".repeat(tokens * 4 - tag.length)}` }) as ModelMessage
 const none = { search: [], recent: [], inputMessages: [], inputPrompt: [], existingResponses: [] }
 
-describe("Ask AI context: 50,000 tokens a turn (Josue, 23 Dec)", () => {
+describe("Ask AI context: 50,000 tokens a turn", () => {
   it("the meter and the budget are both 50,000", () => {
     expect(ASK_AI_CONFIG.contextWindowTokens).toBe(50_000)
   })

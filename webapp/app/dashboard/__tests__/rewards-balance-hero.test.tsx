@@ -19,6 +19,6 @@ describe("rewards cards", () => {
     expect(container.textContent).not.toMatch(/pts|PTS/)
     const sources = [...container.querySelectorAll("img")].map((img) => img.getAttribute("src") ?? "")
     expect(sources.length).toBe(2)
-    for (const src of sources) expect(decodeURIComponent(src)).toContain("/asset-icons/ava.png")
+    for (const src of sources) expect(src).toBe("/asset-icons/w128/ava.webp?v=5")
   })
 })

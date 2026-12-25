@@ -1,5 +1,5 @@
 /**
- * The one source of an Earn rate as the app quotes it (owner, 23 Dec: Earn uses Borrow's convention).
+ * The one source of an Earn rate as the app quotes it (Earn uses Borrow's convention).
  *
  * A Hub pays depositors its base Deposit APY (what the rate curve gives at the Hub's utilization) plus what borrowers'
  * collateral risk premiums add. The snapshots report the two together (`supplyApyPct`, the rate a deposit earns) and

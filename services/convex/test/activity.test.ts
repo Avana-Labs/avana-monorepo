@@ -87,7 +87,7 @@ describe("feeds by page", () => {
   });
 });
 
-// QA 23 Dec, row 9: Sepolia's 0x0cf3222c… borrowed 1 unit of USDC and the pool feed showed "Borrow <0.01 USDC $0.00";
+// Sepolia's 0x0cf3222c… borrowed 1 unit of USDC and the pool feed showed "Borrow <0.01 USDC $0.00";
 // a loop's 1-unit refund showed as "repay 0.000001 USDC $0.00".
 describe("rows under a cent", () => {
   it("leaves a priced amount worth less than a cent out of every feed, and keeps a cent", async () => {

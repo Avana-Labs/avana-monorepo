@@ -19,6 +19,7 @@ import { lendSpokesOf, resolver } from "../ingest/apply.ts";
 import { decodeRecord } from "../lib/activity.ts";
 import { type BlockRef, type BlockTime, resolveBlockTimes } from "../lib/exportPage.ts";
 import { exportClient } from "../lib/exportClient.ts";
+import { shortWallet } from "../lib/format.ts";
 import { rpcClient } from "../lib/rpc.ts";
 import { loadValues } from "../model.ts";
 import { type WalletActivityRow, olderActivityRow } from "./activity.ts";
@@ -154,7 +155,7 @@ export const older = action({
       page = await exportClient().history(chainId, w, before === undefined ? null : BigInt(before), PAGE_SIZE);
     } catch (e) {
       if (e instanceof ExportUnavailable) return { status: "unavailable" };
-      if (e instanceof PageRejected) console.error(`history ${chainId} ${w}: ${e.message}`);
+      if (e instanceof PageRejected) console.error(`history ${chainId} ${shortWallet(w)}: ${e.message.replaceAll(w, shortWallet(w))}`);
       throw e;
     }
     const result = { status: "ok" as const, proxies: page.proxies, records: page.records, next: page.next?.before ?? null };
@@ -165,7 +166,7 @@ export const older = action({
     try {
       times = await blockTimesOf(ctx, chainId, candidates.map((c) => ({ number: c.blockNumber, hash: c.blockHash })));
     } catch (e) {
-      console.error(`history ${chainId} ${w}: block times: ${e instanceof Error ? e.message : String(e)}`);
+      console.error(`history ${chainId} ${shortWallet(w)}: block times: ${(e instanceof Error ? e.message : String(e)).replaceAll(w, shortWallet(w))}`);
       return { status: "unavailable" };
     }
     return { ...result, rows: datedRows(candidates, times) };

@@ -6,7 +6,7 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type { Chain } from "@avana/liquidator/bot";
-import { HealthBook, healthPoster, healthReportBody, recordingChain, signHealthReport } from "../src/healthSink.ts";
+import { HEALTH_REPORT_PAGE, HealthBook, healthPoster, healthReportBodies, recordingChain, signHealthReport } from "../src/healthSink.ts";
 
 const WAD = 10n ** 18n;
 const SPOKE = `0x${"A".repeat(40)}` as const;
@@ -26,11 +26,45 @@ describe("health sink", () => {
     const readings = book.take();
     expect(readings).toHaveLength(2);
     expect(book.take()).toEqual([]);
-    expect(JSON.parse(healthReportBody(8453, 123n, readings))).toEqual({
-      chainId: 8453,
-      block: "123",
-      accounts: [{ spoke: SPOKE.toLowerCase(), proxy: P1, healthFactorWad: "1500000000000000000" }],
-    });
+    expect(healthReportBodies(8453, 123n, readings).map((body) => JSON.parse(body))).toEqual([
+      {
+        chainId: 8453,
+        block: "123",
+        accounts: [{ spoke: SPOKE.toLowerCase(), proxy: P1, healthFactorWad: "1500000000000000000" }],
+      },
+    ]);
+  });
+
+  it("sends a long report in pages whose ranges meet, and keeps going past a refused one", async () => {
+    const count = 2 * HEALTH_REPORT_PAGE + 5;
+    // Read in no order: the pages are sorted.
+    const readings = Array.from({ length: count }, (_, i) => ({ spoke: SPOKE, proxy: `0x${((i * 7) % count).toString(16).padStart(40, "0")}`, healthFactor: WAD }));
+    const pages: { accounts: { spoke: string; proxy: string }[]; range: { after?: string; through?: string } }[] = [];
+    const logs: Record<string, unknown>[] = [];
+    let t = 1_700_000_000_000;
+    const poster = healthPoster(
+      { url: "https://example.convex.site/keeper/v1/health", secret: "s" },
+      {
+        fetch: (async (_url: string, init: RequestInit) => {
+          pages.push(JSON.parse(String(init.body)));
+          return new Response("{}", { status: pages.length === 2 ? 500 : 200 });
+        }) as unknown as typeof fetch,
+        log: (r) => void logs.push(r),
+        now: () => t,
+      },
+    );
+    await poster.post(1, 9n, readings);
+    expect(pages.map((p) => p.accounts.length)).toEqual([HEALTH_REPORT_PAGE, HEALTH_REPORT_PAGE, 5]);
+    expect(new Set(pages.flatMap((p) => p.accounts.map((a) => a.proxy))).size).toBe(count);
+    expect(pages[0]!.range.after).toBeUndefined();
+    expect(pages[1]!.range.after).toBe(pages[0]!.range.through);
+    expect(pages[2]!.range.after).toBe(pages[1]!.range.through);
+    expect(pages[2]!.range.through).toBeUndefined();
+    expect(logs.map((l) => l.event)).toEqual(["refused"]);
+    // A page was refused, so the same report goes again at the next interval, not at the heartbeat.
+    t += 30_000;
+    await poster.post(1, 10n, readings);
+    expect(pages).toHaveLength(6);
   });
 
   it("signs the timestamp and the body and posts them once per interval", async () => {

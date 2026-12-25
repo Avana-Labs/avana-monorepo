@@ -38,7 +38,7 @@ import { loopQuotedLeverage } from "@/app/lib/loop-system/leverage-limits"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import type { BorrowableAsset } from "@/app/lib/borrow-market-rows"
 import { earnMarketApyFigures } from "@/app/lib/lend-system/earn-apy"
-import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { localIconSrc } from "@/app/lib/local-asset-icons"
 import { fetchSearchIndex, readyClientSearchIndex, searchIndexNetworkKey } from "@/app/lib/search/search-index-client"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import type { SearchIndex, SearchPoolRow } from "@/app/lib/search/search-index-server"
@@ -112,15 +112,13 @@ const TABS: Array<{ id: SearchTab; label: string }> = [
 
 function SearchResultImage({ src }: { src: string }) {
   return (
-    // Results stay usable even while icons are loading on a slow connection.
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={sizedLocalIconSrc(src, 32)}
+      src={localIconSrc(src)}
       alt=""
       width={TOKEN_ICON_TABLE_PX}
       height={TOKEN_ICON_TABLE_PX}
-      loading="lazy"
-      decoding="async"
+      decoding="sync"
       className="size-full object-contain"
     />
   )
@@ -155,7 +153,7 @@ function getSearchResults(
   // Pools, borrowable assets and Lend markets come from the session state, which holds the
   // markets services/convex reports, so the search box shows the same numbers as the lists.
   // Every row goes in: the dialog ranks them and caps each group after (a cap here hid 3 of Sepolia's 4 USDC / USDT
-  // pools and every v4 pool, 23 Dec).
+  // pools and every v4 pool).
   const poolResults = hydratedPools.map((pool) => ({
     id: `pool-${pool.id}`,
     tab: "pools" as const,
@@ -182,7 +180,7 @@ function getSearchResults(
   }))
 
   // One row per asset as it reads: each Spoke lists USDC as its own asset with the same name, figures and rate, and
-  // search showed seven identical USDC rows (Sepolia run, 20 Dec 2026).
+  // search showed seven identical USDC rows.
   // Its Spoke's name goes on each row: one asset is borrowed from many Spokes, and "gho" listed twelve rows that
   // differed only in their figures. The name is the asset's own label, else that of a pool on the same Spoke.
   const venueBySpoke = new Map(
@@ -227,7 +225,7 @@ function getSearchResults(
     tab: "loops" as const,
     title: market.pairLabel,
     // The leverage the Loop list and the market page show beside this Net APY (`loopQuotedLeverage`), never the public
-    // cap: search read "Max 10.00×" beside the list's 5.50× (B4, 23 Dec).
+    // cap: search read "Max 10.00×" beside the list's 5.50× (B4).
     subtitle: [`${t("Debt")} ${market.debt.symbol}`, `${t("Leverage")} ${formatMultiple(loopQuotedLeverage(market))}`].join(
       " / ",
     ),
@@ -244,8 +242,7 @@ function getSearchResults(
 /**
  * The borrow rows search lists: every row of Borrow → Borrowable, one per asset per Spoke (its Spoke's name is on the
  * row). Nothing is left out: a filter that hid the Solana Spokes, and a key built from the row's figures, listed 12 of
- * Sandbox's 17 GHO rows (Meteora DAMM V2, Meteora DLMM, Orca Stablecoins, PumpSwap and Raydium Concentrated missing,
- * 23 Dec). Only a repeat of the same asset id is dropped.
+ * Sandbox's 17 GHO rows (Meteora DAMM V2, Meteora DLMM, Orca Stablecoins, PumpSwap and Raydium Concentrated missing). Only a repeat of the same asset id is dropped.
  */
 export function searchBorrowAssets(assets: readonly BorrowableAsset[]): BorrowableAsset[] {
   const seen = new Set<string>()
@@ -435,6 +432,28 @@ function keyboardSheetStyle(inset: string): React.CSSProperties | undefined {
   } as React.CSSProperties
 }
 
+/** Its results are normally there within a moment of the press: only a read that takes over a second says it is loading. */
+function SlowResultsNote() {
+  const { t } = useTranslation()
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const id = window.setTimeout(() => setSlow(true), 1_000)
+    return () => window.clearTimeout(id)
+  }, [])
+  return (
+    <div className="flex min-h-[400px] items-center justify-center px-5 py-12 text-center" aria-busy="true">
+      {slow ? (
+        <div>
+          <p className="text-[15px] font-medium text-foreground">{t("Loading results")}</p>
+          <p className="mt-1 text-[13px] text-muted-foreground">
+            {t("Preparing pools, borrow assets, and deposit assets.")}
+          </p>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 /** A key in the palette's footer hints. */
 const SEARCH_KEY_CLASS =
   "inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] border border-border bg-background px-1 font-sans text-[11px] leading-none text-muted-foreground"
@@ -579,10 +598,10 @@ export function SearchCommand({
   }, [activeIndex])
 
   // The highlighted result is fetched ahead, so Enter or a press opens it at once: a page not yet loaded left the
-  // palette closed on the old page while the new one loaded (Enter on "umbrella", 23 Dec).
+  // palette closed on the old page while the new one loaded (Enter on "umbrella").
   const activeHref = open ? flatResults[activeIndex]?.href : undefined
   useEffect(() => {
-    if (activeHref) router.prefetch(activeHref)
+    if (activeHref) router.prefetch(activeHref, { kind: "full" })
   }, [activeHref, router])
 
   // On a phone, while the field has the caret, the sheet sits on top of the keyboard.
@@ -653,7 +672,7 @@ export function SearchCommand({
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
-          // Opens as a plain dialog (Josue, 22 Dec: no growing-from-the-button animation on search).
+          // Opens as a plain dialog (no growing-from-the-button animation on search).
           className={SEARCH_MODAL_CLASS}
           // The header stays live under the scrim (globals.css `[data-search-dialog]`): one press on the bell, Settings
           // or the menu closes search and opens that panel (R5#4: the scrim took the press and only closed search).
@@ -750,14 +769,7 @@ export function SearchCommand({
               style={rowPill.style}
             />
             {resultsPending ? (
-              <div className="flex min-h-[400px] items-center justify-center px-5 py-12 text-center">
-                <div>
-                  <p className="text-[15px] font-medium text-foreground">{t("Loading results")}</p>
-                  <p className="mt-1 text-[13px] text-muted-foreground">
-                    {t("Preparing pools, borrow assets, and deposit assets.")}
-                  </p>
-                </div>
-              </div>
+              <SlowResultsNote />
             ) : groupedResults.length > 0 ? (
               <>
               {showLanding && recentResults.length > 0 ? (

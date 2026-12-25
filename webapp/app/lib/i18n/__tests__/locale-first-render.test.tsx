@@ -24,7 +24,7 @@ vi.mock("@/app/lib/currency/exchange-rates", () => ({
 const plain = (text: string | null | undefined) => (text ?? "").replace(/[\u202f\u00a0]/g, " ")
 
 /**
- * The figures a French viewer saw in two formats on one page (run 9, app.avana.cc): Earn's hero beside its table rows,
+ * The figures a French viewer saw in two formats on one page (app.avana.cc): Earn's hero beside its table rows,
  * Portfolio's net value beside a table total, Umbrella's staked tokens beside their dollars. `row` is memoised once,
  * as a table's rows and a page's model are.
  */
@@ -102,7 +102,7 @@ afterEach(() => {
   setActiveCurrency("USD")
 })
 
-describe("the first HTML is in the viewer's language (run 9)", () => {
+describe("the first HTML is in the viewer's language", () => {
   it("renders a French viewer's page in French, words and every figure, on the server", async () => {
     await loadLocale("FR")
     const container = document.createElement("div")
@@ -155,7 +155,7 @@ describe("the first HTML is in the viewer's language (run 9)", () => {
   })
 })
 
-describe("chart range chips (run 9)", () => {
+describe("chart range chips", () => {
   const ranges = () => screen.getAllByRole("tab").map((tab) => tab.textContent)
 
   it("are English for an English viewer", () => {

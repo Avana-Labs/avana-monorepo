@@ -111,6 +111,6 @@ export function healthFactorLabel(hf: number | null | undefined): string {
 
 /**
  * A health-factor label ("1.60", "1,60" in German, "3.5K", "∞", "—") back to a number, read in the viewer's digits:
- * the app's parser, so the Sandbox twin cannot read a German "3,15" as 315 (23 Dec review).
+ * the app's parser, so the Sandbox twin cannot read a German "3,15" as 315.
  */
 export { parseHealthFactorValue } from "@/app/lib/health/health-factor-bands"

@@ -46,7 +46,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-// Empty-states spec, section 5 (Josue, 2 Dec 2026): "Operational" only when markets, wallet reads and prices load.
+// Empty-states spec, section 5: "Operational" only when markets, wallet reads and prices load.
 describe("siteHealthOf", () => {
   const ready = { markets: "ready" as const, walletReadsFailed: false, now: NOW }
 

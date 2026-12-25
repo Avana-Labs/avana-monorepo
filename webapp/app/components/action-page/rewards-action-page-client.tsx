@@ -33,7 +33,7 @@ const NO_USD = "\u00a0"
 const REDEEM_SNAP_MS = 800
 
 /**
- * The page where points are spent on the temporary fee discount (`/actions/rewards/claim`), on the same stages as every
+ * The page where points are spent on the temporary fee discount (`/actions/redeem`), on the same stages as every
  * other action: configure, review, processing and the receipt. The amount is typed, in whole blocks of AVA, within the
  * wallet's points and the cap on the discount it may hold at once; Convex checks both again (S7-73).
  */
@@ -46,7 +46,7 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
   const { walletId } = avana
   const sandbox = useIsSandbox()
   // A Sandbox wallet's points follow its history: read before the session has restored it, the balance showed an
-  // older figure and then moved (1,624, then 1,639 AVA, 23 Dec review), so it stays a skeleton until the session is in.
+  // older figure and then moved (1,624, then 1,639 AVA), so it stays a skeleton until the session is in.
   const sessionReady = !sandbox || (avana.lend.positionsLoaded && avana.borrow.positionsLoaded)
   const loadedRewards = useWalletRewards(walletId)
   const rewards = sessionReady ? loadedRewards : undefined
@@ -57,7 +57,7 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
   const [isPending, setIsPending] = useState(false)
   const [amount, setAmount] = useState("")
   // The figure the field was settled from (150 typed, 100 kept): the note stays until the next key, or the change read
-  // as silent once the field snapped (QA #57).
+  // as silent once the field snapped.
   const [snappedFrom, setSnappedFrom] = useState<number | null>(null)
   const typeAmount = useCallback((value: string) => {
     setSnappedFrom(null)
@@ -98,7 +98,7 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
       pointsLeft: Math.max(0, availablePoints - points),
       availablePoints,
       reason,
-      // Between two blocks: said, not done silently ("150.5" became 100 with no word, 23 Dec review).
+      // Between two blocks: said, not done silently ("150.5" became 100 with no word).
       rounded: reason == null && typed !== points,
     }
   }, [amount, limits, t])
@@ -116,7 +116,7 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
   }, [amount, quote])
   // Leaving the field settles it on the whole blocks the button redeems.
   const settleAmount = snapToBlocks
-  // A pause in typing settles it too, so the field never reads 250 while the button redeems 200 (run 7): leaving the
+  // A pause in typing settles it too, so the field never reads 250 while the button redeems 200: leaving the
   // field was the only trigger, and Enter or a click on the button kept the typed figure.
   useEffect(() => {
     if (!quote || quote.reason || parsePositiveActionAmount(amount) === quote.points) return
@@ -130,7 +130,7 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
   const formatDate = formatDisplayDate
 
   // Said under the field, at its full width: the preview's warning is not drawn on the form, so 150 became 100 with no
-  // word at all (QA #57). The dollar line beside the balance cut it off on a phone.
+  // word at all. The dollar line beside the balance cut it off on a phone.
   const blocksNote =
     quote && limits && (quote.rounded || (quote.reason == null && snappedFrom != null))
       ? t("AVA redeems in blocks of {n}: {points} AVA")

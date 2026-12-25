@@ -399,7 +399,7 @@ function BoundaryChart({
       aria-label="Health factor versus collateral price change"
     >
       <line x1={0} y1={y(1)} x2={W} y2={y(1)} className="stroke-danger" strokeDasharray="3 3" strokeWidth={1} />
-      <polyline points={line} fill="none" className="stroke-accent-foreground" strokeWidth={2} />
+      <polyline points={line} fill="none" className="stroke-accent-foreground" strokeWidth={1.25} />
       {liquidationShockPct != null && liquidationShockPct >= minShock && liquidationShockPct <= maxShock ? (
         <circle cx={x(liquidationShockPct)} cy={y(1)} r={3.5} className="fill-danger" />
       ) : null}

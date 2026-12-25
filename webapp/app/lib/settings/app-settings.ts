@@ -24,7 +24,8 @@ export type AlertSettings = {
 export type PositionAlert = { key: string; below: HealthFactorAlert }
 export const MAX_POSITION_ALERTS = 50
 
-function positionAlertsOf(raw: unknown): PositionAlert[] | undefined {
+/** Known levels and keys only, the last `MAX_POSITION_ALERTS` kept; undefined when none is left. */
+export function positionAlertsOf(raw: unknown): PositionAlert[] | undefined {
   if (!Array.isArray(raw)) return undefined
   const kept = new Map<string, HealthFactorAlert>()
   for (const entry of raw as Array<Record<string, unknown>>) {
@@ -46,7 +47,7 @@ export type AppSettings = {
   askAiAaveData: boolean
   /** The mic in Ask AI's input and saying "confirm" to open the wallet; kept on this device. */
   askAiVoice: boolean
-  /** Ask AI keeps chats only when on: off, a chat is deleted once you leave it (B1z15, 15 Dec 2026). */
+  /** Ask AI keeps chats only when on: off, a chat is deleted once you leave it (B1z15). */
   askAiMemory: boolean
 }
 
@@ -61,7 +62,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   deadlineMinutes: 30,
   oneApprovalPerToken: false,
   alerts: {
-    // Josue, 22 Dec: alert at health below 2 by default, so a position shows up well before it is at risk.
+    // Alert at health below 2 by default, so a position shows up well before it is at risk.
     healthFactorBelow: 2,
     liquidationRisk: true,
     rewardsReady: true,

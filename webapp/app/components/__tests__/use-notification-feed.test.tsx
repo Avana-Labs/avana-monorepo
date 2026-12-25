@@ -58,7 +58,7 @@ afterEach(() => {
   cleanup()
 })
 
-// Josue (2 Dec 2026): the Sandbox has a notification feed, and dismissing a For you card marks its notification read.
+// The Sandbox has a notification feed, and dismissing a For you card marks its notification read.
 describe("useNotificationFeed in Sandbox", () => {
   it("reads the Sandbox wallet's feed without a sign-in", async () => {
     state.sandbox = true

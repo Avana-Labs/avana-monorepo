@@ -4,7 +4,7 @@ import { rejectBots } from "../../_lib/bot-check"
 import { ASK_AI_GUEST_COOKIE, readAskGuestId, readClientIp, recordGuestOrigin, signGuestId } from "./route-utils"
 
 /**
- * A guest Ask AI session. BotID screens bots; nothing else refuses one (no per-IP limit, Josue 23 Dec 2026). A new
+ * A guest Ask AI session. BotID screens bots; nothing else refuses one (no per-IP limit). A new
  * session's network is filed (as a salted hash) for Ask AI's bot guard.
  */
 export async function POST(request: Request) {
@@ -12,7 +12,11 @@ export async function POST(request: Request) {
   if (bot) return bot
   const existingGuestId = readAskGuestId(request.headers.get("cookie"))
   const guestId = existingGuestId ?? crypto.randomUUID()
-  if (!existingGuestId) await recordGuestOrigin(readClientIp(request), `ask-guest:${guestId}`)
+  if (!existingGuestId)
+    await recordGuestOrigin(readClientIp(request), `ask-guest:${guestId}`, {
+      userAgent: request.headers.get("user-agent") ?? "",
+      language: request.headers.get("accept-language") ?? "",
+    })
   let token: string
   try {
     token = mintAskGuestJwt(guestId, resolveIssuer(new URL(request.url).origin))

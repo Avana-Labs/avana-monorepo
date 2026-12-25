@@ -23,7 +23,7 @@ export const LANGUAGE_NATIVE_NAMES: Record<LanguageCode, string> = {
 }
 
 /**
- * A language's flag, round like the currency flags (Josue, 22 Dec: English shows the US flag). Languages whose country
+ * A language's flag, round like the currency flags (English shows the US flag). Languages whose country
  * already has a currency flag reuse it; the others are drawn here. Drawn, not emoji: Windows shows emoji flags as letters.
  */
 const SHARED_WITH_CURRENCY = {

@@ -1,7 +1,7 @@
 "use client"
 
 import { ArrowUp, CalendarClock, Mic, Plus, Search } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Composer, ComposerBar } from "@/components/elements/composer"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
@@ -17,15 +17,17 @@ import { AskAIBetaNote } from "./ask-ai-quota-card"
 import { ASK_AI_GREETING_CLASS, ASK_AI_MAIN_CLASS, ASK_AI_WELCOME_CLASS } from "./ask-ai-frame"
 import { AskAIRail, AskAISidebarGlyph } from "./ask-ai-rail"
 import { AskAIStarterRows } from "./ask-ai-starter-rows"
+import { leaveAskAIEarlyInput, readAskAIEarlyText, resumeAskAIEarlyInput, writeAskAIEarlyText } from "./ask-ai-early-text"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
+import { useCspNonce } from "@/app/lib/csp-nonce"
 
 // Matches the live list's rows (ask-ai-thread-list.tsx NAV_ROW), so the page swaps in without a shift.
 const SKELETON_NAV_ROW = "flex h-9 items-center gap-3 rounded-lg px-2.5 text-left text-[14px] font-normal leading-5 text-foreground"
 const SKELETON_NAV_ICON = "size-[18px] shrink-0 text-foreground/70"
 
 // A click on the loading view's Search or Check-ins row is kept and opened by the live list when it mounts, so a
-// click made before the page is ready is never lost (17 Dec: "the first click did nothing").
+// click made before the page is ready is never lost ("the first click did nothing").
 type EarlyClick = "search" | "checkins"
 let earlyClick: EarlyClick | null = null
 export function takeAskAIEarlyClick(): EarlyClick | null {
@@ -105,18 +107,31 @@ const greetingScript = (dayLines: readonly string[], anytime: readonly string[])
 export function AskAILoadingBody() {
   const { t } = useTranslation()
   const hydrated = useHydrated()
+  // The greeting script runs under the page's strict CSP only with the request's nonce.
+  const nonce = useCspNonce()
   // The same words the live page says (no name yet), so the heading never swaps. Written on the first paint: the
   // server cannot know the visitor's clock, so the HTML carries a one-line script that writes the local greeting
-  // before the page shows, and the client renders take it from their own clock (Josue, 22 Dec: the empty heading).
+  // before the page shows, and the client renders take it from their own clock (the empty heading).
   // The first copy hydrates the server's HTML, so it starts as the server drew it and reads the device in its effect;
   // the copies after it (the page draws this view up to five times as it boots) start from the device at once, so
   // none of them blinks an empty heading or moves the box.
   const [greetingAt, setGreetingAt] = useState<Date | null>(() => (loadingViewReady ? new Date() : null))
   const greeting = greetingAt ? formatAskAIGreeting(null, greetingAt, { guest: true, t, pick: askAIGreetingPick() }) : ""
   const [resuming, setResuming] = useState(() => (loadingViewReady ? readResuming() : false))
-  // A wait past SLOW_LOAD_MS (A8, 22 Dec: a guest's session and chat list took 17-45 s on Sepolia, behind a box that
+  // A wait past SLOW_LOAD_MS (A8: a guest's session and chat list took 17-45 s on Sepolia, behind a box that
   // could not be typed in and said nothing) says so in the box itself, so nothing on the page moves.
   const [slow, setSlow] = useState(() => loadingSince !== null && Date.now() - loadingSince >= SLOW_LOAD_MS)
+  // The box takes words from the first paint: what is typed goes to the next copy, then to the live composer.
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  const [typed, setTyped] = useState(() => (loadingViewReady ? readAskAIEarlyText() : ""))
+  useLayoutEffect(() => {
+    const el = inputRef.current
+    // Words typed in the server's HTML before React took it over are only in the box itself.
+    if (el?.value && !readAskAIEarlyText()) writeAskAIEarlyText(el.value)
+    setTyped(readAskAIEarlyText())
+    resumeAskAIEarlyInput(el)
+    return () => leaveAskAIEarlyInput(el)
+  }, [])
   useEffect(() => {
     loadingViewReady = true
     setGreetingAt(new Date())
@@ -136,15 +151,15 @@ export function AskAILoadingBody() {
       <aside aria-hidden className="hidden w-[260px] shrink-0 flex-col gap-0.5 bg-muted/20 p-3 min-[1440px]:flex">
         <div className={SKELETON_NAV_ROW}>
           <Plus className={SKELETON_NAV_ICON} />
-          New chat
+          {t("New chat")}
         </div>
         <button type="button" tabIndex={-1} onClick={() => (earlyClick = "search")} className={SKELETON_NAV_ROW} data-testid="ask-ai-loading-search">
           <Search className={SKELETON_NAV_ICON} />
-          Search
+          {t("Search")}
         </button>
         <button type="button" tabIndex={-1} onClick={() => (earlyClick = "checkins")} className={SKELETON_NAV_ROW} data-testid="ask-ai-loading-checkins">
           <CalendarClock className={SKELETON_NAV_ICON} />
-          Check-ins
+          {t("Check-ins")}
         </button>
         <div className="mt-7 space-y-3 px-2.5">
           <Skeleton className="h-3 w-16" />
@@ -189,9 +204,14 @@ export function AskAILoadingBody() {
                     {greeting}
                   </h1>
                   {/* Only in the server's HTML and the render that hydrates it: a script React creates on the client never
-                      runs and logs "Encountered a script tag" (22 Dec), and those copies have the greeting already. */}
+                      runs and logs "Encountered a script tag", and those copies have the greeting already. */}
                   {hydrated ? null : (
-                    <script dangerouslySetInnerHTML={{ __html: greetingScript(askAIGreetingLines(t), askAIAnytimeGreetingLines(t)) }} />
+                    <script
+                      nonce={nonce}
+                      // The browser hides a nonce once read, so the hydrating render sees it empty.
+                      suppressHydrationWarning
+                      dangerouslySetInnerHTML={{ __html: greetingScript(askAIGreetingLines(t), askAIAnytimeGreetingLines(t)) }}
+                    />
                   )}
                 </div>
                 <AskAIStarterRows className="md:hidden" />
@@ -203,8 +223,19 @@ export function AskAILoadingBody() {
                   {/* One line either way: a reopened chat's thin input, or a new chat's (ask-ai-thread `thin`, `line`). */}
                   <ComposerBar className="relative bg-card py-1.5">
                     <textarea
-                      disabled
+                      ref={inputRef}
+                      data-ask-ai-composer
+                      value={typed}
+                      onChange={(event) => {
+                        writeAskAIEarlyText(event.currentTarget.value)
+                        setTyped(event.currentTarget.value)
+                      }}
+                      // Nothing can be sent yet: Enter keeps the words as they are rather than breaking the line.
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" && !event.shiftKey) event.preventDefault()
+                      }}
                       rows={1}
+                      enterKeyHint="send"
                       aria-label={t("Ask Avana a question")}
                       placeholder={resuming ? t("Ask Avana a question") : t("Ask Avana")}
                       data-testid="ask-ai-loading-input"
@@ -213,7 +244,7 @@ export function AskAILoadingBody() {
                         slow ? "placeholder:text-transparent" : "placeholder:text-muted-foreground/60",
                       )}
                     />
-                    {slow ? (
+                    {slow && !typed ? (
                       <span
                         data-testid="ask-ai-loading-connecting"
                         className="pointer-events-none absolute left-[3.4rem] top-1/2 -translate-y-1/2 text-base leading-6 text-muted-foreground/60"
@@ -221,8 +252,8 @@ export function AskAILoadingBody() {
                         {t("Connecting…")}
                       </span>
                     ) : null}
-                    <span className="pointer-events-none absolute left-2.5 top-1/2 inline-flex size-9 -translate-y-1/2 items-center justify-center text-muted-foreground">
-                      <Plus className="size-[18px]" aria-hidden />
+                    <span className="pointer-events-none absolute left-2.5 top-1/2 inline-flex size-9 -translate-y-1/2 items-center justify-center text-foreground">
+                      <Plus className="size-6" strokeWidth={1.5} aria-hidden />
                     </span>
                     <div className="pointer-events-none absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
                       <span className="inline-flex size-9 items-center justify-center text-muted-foreground">

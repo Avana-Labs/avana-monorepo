@@ -7,9 +7,10 @@ import { primaryCtaClass, secondaryCtaClass } from "@/app/components/action-page
 import type { TransactionReceiptData } from "@/app/components/action-page/transaction-receipt"
 import { formatDate } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useTransactAccess } from "@/app/lib/transact-access"
 
 /**
- * A receipt as its page shows it: every kind names when it happened, as the Loop receipt does (22 Dec review: Swap,
+ * A receipt as its page shows it: every kind names when it happened, as the Loop receipt does (Swap,
  * Deposit and Pledge receipts had no date). The small receipt leaves the date out, so its page adds it after the rows.
  */
 export function withReceiptDate(data: TransactionReceiptData): TransactionReceiptData {
@@ -52,6 +53,9 @@ export function ReceiptPageLayout({
 }) {
   const { t } = useTranslation()
   const fromActivity = useFromActivity()
+  // Without a wallet there is no Portfolio to go back to.
+  const guest = useTransactAccess() === "guest"
+  const toActivity = fromActivity || guest
   return (
     <main className="mx-auto flex min-h-[70vh] w-full max-w-md flex-col px-5 py-12 md:py-16">
       <header className="mb-6">
@@ -76,14 +80,14 @@ export function ReceiptPageLayout({
           </a>
         ) : null}
         <Link
-          href={fromActivity ? "/activity" : "/portfolio"}
+          href={toActivity ? "/activity" : "/portfolio"}
           className={
             explorer
               ? secondaryCtaClass({ size: "compact", className: "w-full sm:flex-1" })
               : primaryCtaClass({ size: "compact", className: "w-full sm:flex-1" })
           }
         >
-          {fromActivity ? t("Back to activity") : t("Back to portfolio")}
+          {toActivity ? t("Back to activity") : t("Back to portfolio")}
         </Link>
       </div>
     </main>

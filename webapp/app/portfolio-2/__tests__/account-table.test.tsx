@@ -6,10 +6,11 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({
 }))
 
 import { ActionIcon } from "@/app/components/action-icon"
-import { TABLE_FIGURE_PX, type TableColumnKind } from "@/app/lib/ui/table-row-hover"
+import { type TableColumnKind } from "@/app/lib/ui/table-row-hover"
 import {
   ACCOUNT_ACTION_PX,
   ACCOUNT_TABLE_REFERENCE_PX,
+  VALUE_CONTENT_PX,
   AccountAction,
   AccountFigure,
   AccountTable,
@@ -46,7 +47,7 @@ const PAIR_CELL_OVERHEAD_PX = 32 + 56 + 12
 /** The widest split button, "Withdraw": its label, the divider and icon with their gaps, its padding and border. */
 const WIDEST_ROW_BUTTON_PX = 122
 
-// The owner's Portfolio (3 Dec 2026): its tables had no # column, unlike /lend's, /borrow's and the detail pages', and
+// The owner's Portfolio: its tables had no # column, unlike /lend's, /borrow's and the detail pages', and
 // the Withdraw button was cut at its right end in a 104px cell.
 describe("Portfolio table columns at 1440 and 1280", () => {
   it("numbers every table and fits it whole in the main column", () => {
@@ -71,9 +72,9 @@ describe("Portfolio table columns at 1440 and 1280", () => {
           icon={<span />}
           title="WBTC"
           subtitle="1.05 WBTC"
-          href="/actions/lend/withdraw"
+          href="/actions/withdraw"
           cells={[<AccountFigure key="value" value="$1,000" />]}
-          action={<AccountAction href="/actions/lend/withdraw" icon="withdraw" label="Withdraw" />}
+          action={<AccountAction href="/actions/withdraw" icon="withdraw" label="Withdraw" />}
         />
       </AccountTable>,
     )
@@ -81,17 +82,14 @@ describe("Portfolio table columns at 1440 and 1280", () => {
     expect(classesOf(cell)).toEqual(expect.arrayContaining(["pl-0", "pr-5"]))
   })
 
-  it("gives every value column one width (F17, even columns), each keeping room for its figure", () => {
+  it("gives every value column its widest figure plus one same gap (F17, even spacing)", () => {
     for (const table of TABLES) {
       const layout = accountTableLayout(table.kinds)
-      const values = table.kinds.map((_, index) => pxAtMain(layout.widths[2 + index]))
-      const even = Math.min(TABLE_FIGURE_PX, (MAIN_COLUMN_PX - 48 - 204 - ACCOUNT_ACTION_PX) / table.kinds.length)
-      expect(values.reduce((sum, px) => sum + px, 0) + pxAtMain(layout.widths[1]), table.name).toBeCloseTo(MAIN_COLUMN_PX - 48 - ACCOUNT_ACTION_PX, 1)
-      table.kinds.forEach((kind, index) => {
-        expect(values[index], `${table.name} ${kind}`).toBeCloseTo(even, 1)
-        // A 15px figure ("$54,543.62", "12.34%") with the cell's 32px padding.
-        expect(values[index], `${table.name} ${kind}`).toBeGreaterThanOrEqual(90)
-      })
+      const gaps = table.kinds.map((kind, index) => pxAtMain(layout.widths[2 + index]) - VALUE_CONTENT_PX[kind]!)
+      for (const gap of gaps) {
+        expect(gap, table.name).toBeGreaterThan(0)
+        expect(gap, table.name).toBeCloseTo(gaps[0]!, 1)
+      }
     }
   })
 
@@ -122,8 +120,8 @@ describe("Portfolio table columns at 1440 and 1280", () => {
     expect(numbers).toEqual(["1", "2"])
   })
 
-  // SW6 (Josue, 5 Dec): never cut; a name or caption too long for its column wraps onto a further line.
-  it("keeps a row's name and captions to one line each, never a third line (Josue, 22 Dec 2026)", () => {
+  // SW6: never cut; a name or caption too long for its column wraps onto a further line.
+  it("keeps a row's name and captions to one line each, never a third line", () => {
     render(
       <AccountTable columns={[{ id: "value", label: "Value", kind: "metric", showFrom: "phone" }]}>
         <AccountTableRow
@@ -151,9 +149,9 @@ describe("Portfolio table columns at 1440 and 1280", () => {
 // tables' split button: the action's icon, then its label.
 describe("AccountAction", () => {
   it("leads with its action's icon, named by its label alone", () => {
-    render(<AccountAction href="/actions/lend/withdraw" icon="withdraw" label="Withdraw" />)
+    render(<AccountAction href="/actions/withdraw" icon="withdraw" label="Withdraw" />)
     const link = screen.getByRole("link", { name: "Withdraw" })
-    expect(link.getAttribute("href")).toBe("/actions/lend/withdraw")
+    expect(link.getAttribute("href")).toBe("/actions/withdraw")
     expect(link.textContent).toBe("Withdraw")
     expect(link.querySelector("[data-row-action]")?.firstElementChild?.tagName.toLowerCase()).toBe("svg")
     const { container } = render(<ActionIcon label="withdraw" className="size-3.5 shrink-0" />)
@@ -163,14 +161,14 @@ describe("AccountAction", () => {
   it("opens the row's other actions, each with its icon, from the more button beside it", async () => {
     render(
       <AccountAction
-        href="/actions/loop/loop"
+        href="/actions/loop"
         icon="loop"
         label="Loop"
         primary
         menuLabel="Manage WETH / USDC"
         menu={[
-          { label: "Deleverage", icon: "deleverage", href: "/actions/loop/deleverage" },
-          { label: "Close", icon: "close", href: "/actions/loop/close" },
+          { label: "Deleverage", icon: "deleverage", href: "/actions/deleverage" },
+          { label: "Close", icon: "close", href: "/actions/close" },
         ]}
       />,
     )
@@ -179,7 +177,7 @@ describe("AccountAction", () => {
     fireEvent.click(more)
     const items = await screen.findAllByRole("menuitem")
     expect(items.map((item) => item.textContent)).toEqual(["Deleverage", "Close", "More information"])
-    expect(items[1]!.getAttribute("href")).toBe("/actions/loop/close")
+    expect(items[1]!.getAttribute("href")).toBe("/actions/close")
     for (const item of items) expect(item.querySelector("svg")).not.toBeNull()
   })
 
@@ -191,7 +189,7 @@ describe("AccountAction", () => {
   })
 })
 
-// SW5 (5 Dec): from md to xl every column was auto width, so Health factor took as much room as Collateral and Debt and
+// SW5: from md to xl every column was auto width, so Health factor took as much room as Collateral and Debt and
 // their sub-lines ("$18,297 available", "USDC · 5.21% APR") truncated. The value columns now keep their xl proportions.
 describe("the table between md and xl", () => {
   it("keeps the value columns' proportional widths and narrows the Asset column", () => {
@@ -202,7 +200,7 @@ describe("the table between md and xl", () => {
   })
 })
 
-// C49 (Josue 7 Dec 2026): the Portfolio's tables take the list tables' phone look: #, the asset and one figure its
+// C49: the Portfolio's tables take the list tables' phone look: #, the asset and one figure its
 // header's menu picks, the column marked "phone" first.
 describe("a Portfolio table on a phone", () => {
   it("keeps #, the asset and one value column, which its header's menu switches for every row", () => {
@@ -246,8 +244,8 @@ describe("a Portfolio table on a phone", () => {
     const shown = (index: number) => !classesOf(cells[2 + index]).includes("max-sm:hidden")
     expect([0, 1, 2].map(shown)).toEqual([false, true, false])
     expect(classesOf(cells[3])).toContain("max-sm:text-right")
-    expect(classesOf(headers[3])).toContain("max-sm:rounded-r-lg")
-    // F30 (Josue, 23 Dec): a phone keeps the caption under its figure, as every width does: one line, cut, never hidden.
+    expect(classesOf(headers[3])).toContain("max-sm:rounded-e-lg")
+    // F30: a phone keeps the caption under its figure, as every width does: one line, cut, never hidden.
     const caption = classesOf(screen.getByText("$600 available"))
     expect(caption).toContain("truncate")
     expect(caption.some((name) => /^max-(sm|md):hidden$/.test(name) || name === "hidden")).toBe(false)

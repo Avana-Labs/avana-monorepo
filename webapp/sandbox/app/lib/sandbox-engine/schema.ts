@@ -1287,7 +1287,7 @@ export default defineSchema({
      *  re-derive the quantity from USD at today's price (an AAVE withdraw read 0.864, 1.14, 0.868). */
     tokenAmount: v.optional(v.number()),
     /** The Avana fee the action charged, in USD: its points are 1 AVA per $1 of it (a Loop's fee is on the debt it
-     *  moves, not on its whole exposure: a $10.03 fee read "+20 AVA", 23 Dec review). */
+     *  moves, not on its whole exposure: a $10.03 fee read "+20 AVA"). */
     feeUsd: v.optional(v.number()),
     /** Swap-only: token identity + amounts, so the activity feed renders
      *  "0.001 ETH → 1.925 USDC" from the durable row alone. */
@@ -1441,12 +1441,16 @@ export default defineSchema({
     key: v.string(),
     kind: v.union(v.literal("price"), v.literal("health"), v.literal("rate")),
     symbol: v.optional(v.string()),
+    /** The one loop or loan a health watch follows, by its market id; without it, the lowest of all positions. */
+    position: v.optional(v.object({ product: v.union(v.literal("loop"), v.literal("borrow")), marketId: v.string(), label: v.string() })),
     direction: v.union(v.literal("above"), v.literal("below")),
     threshold: v.number(),
     paused: v.boolean(),
     createdAt: v.number(),
     firedAt: v.optional(v.number()),
     fires: v.optional(v.array(v.object({ at: v.number(), value: v.number() }))),
+    /** The Ask AI chat that set it: the bell's "Open chat" opens that chat. */
+    threadId: v.optional(v.string()),
   })
     .index("by_wallet", ["wallet"])
     .index("by_key", ["key"]),

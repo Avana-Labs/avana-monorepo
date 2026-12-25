@@ -69,15 +69,17 @@ describe("borrow max and market liquidity", () => {
   })
 })
 
-// A12 (Josue, 3 Dec 2026): the Borrow card's summary shows the Borrow APY, the debt before → after and the fees with
-// the health factor's bar; the borrowing power and the rest open under "Show more".
+// The Borrow card's details show the debt before → after, the net balance and the liquidation price with the health
+// factor; the borrowing power and the rest are detail rows.
 describe("borrow summary rows", () => {
-  it("keeps the debt and the health factor up front and puts the borrowing power under Show more", () => {
+  it("keeps the position's figures up front and the borrowing power among the details", () => {
     const result = mapBorrowTransactionPreviewToActionUi(borrowPreview(true), { ...borrowOptions, amountUsd: 10_000 })
     expect(result.rateLabel).toBe("Borrow APY")
     expect(result.metrics.filter((row) => row.priority !== "detail").map((row) => row.id)).toEqual([
       "total-debt",
       "health-factor",
+      "net-balance",
+      "liq-price",
     ])
     expect(result.metrics.filter((row) => row.priority === "detail").map((row) => row.id)[0]).toBe("borrowing-power")
   })
@@ -131,18 +133,17 @@ describe("lend APY rows", () => {
   it("shows a first deposit's position and wallet, with no zero rows", () => {
     const result = mapLendDepositPreviewToActionUi(lendPreview(0.0458, 0.0458), { ...lendOptions, rewardsApy: 0 })
     expect(result.rateLabel).toBe("Deposit APY")
-    expect(result.metrics.map((row) => row.id)).toEqual(["supplied-value", "wallet-balance"])
-    expect(result.metrics.filter((row) => row.priority !== "detail").map((row) => row.id)).toEqual(["supplied-value", "wallet-balance"])
+    expect(result.metrics.map((row) => row.id)).toEqual(["annual-earnings", "supplied-value", "wallet-balance"])
   })
 
-  // C22 (3 Dec 2026): Show more's "APY" row repeated the Deposit APY, so the deposit has none, whatever the rate does.
+  // C22: Show more's "APY" row repeated the Deposit APY, so the deposit has none, whatever the rate does.
   it("adds no second APY row next to the Deposit APY", () => {
     const result = mapLendDepositPreviewToActionUi(lendPreview(0.05, 0.0458), { ...lendOptions, rewardsApy: 0 })
     expect(result.rateValue).toBe("4.58%")
     expect(result.metrics.map((row) => row.label)).not.toContain("APY")
   })
 
-  // 22 Dec QA: the Earn row and Key Statistics showed "+1.17%" under the APY, the deposit summary did not.
+  // The Earn row and Key Statistics showed "+1.17%" under the APY, the deposit summary did not.
   it("shows the APY's risk premium in green right under the Deposit APY, as the Earn row does", () => {
     const result = mapLendDepositPreviewToActionUi(lendPreview(0.048, 0.048), { ...lendOptions, rewardsApy: 0, riskPremiumApy: 0.0117 })
     const premium = result.metrics.find((row) => row.id === "risk-premium")
@@ -153,18 +154,18 @@ describe("lend APY rows", () => {
 
   it("shows an unchanged withdraw APY once", () => {
     const result = mapLendWithdrawPreviewToActionUi(lendPreview(0.0458, 0.0458), lendOptions)
-    expect(result.rateLabel).toBe("Deposit APY")
+    expect(result.rateLabel).toBe("Position APY")
     expect(result.rateValue).toBe("4.58%")
     expect(result.metrics.map((row) => row.label)).not.toContain("APY")
   })
 })
 
 describe("Withdraw's supply", () => {
-  it("reads once, as the Supplied row: no Remaining supply row that says the same (S7-45)", () => {
+  it("reads once, as the Net balance row: no Remaining supply row that says the same (S7-45)", () => {
     const preview = lendPreview(0.0458, 0.0458)
     preview.after = { ...preview.after, suppliedAmount: 25_944.62, suppliedValueUsd: 25_920 }
     const result = mapLendWithdrawPreviewToActionUi(preview, { ...lendOptions, symbol: "GHO" })
-    expect(result.metrics.find((row) => row.label === "Deposited")?.after).toContain("25,944.62 GHO")
+    expect(result.metrics.find((row) => row.label === "Net balance")?.after).toContain("25,944.62 GHO")
     expect(result.rateLabel).not.toBe("Remaining supply")
   })
 })

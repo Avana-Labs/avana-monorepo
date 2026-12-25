@@ -56,7 +56,7 @@ describe("Governance Activity's rows", () => {
     expect(classesOf(within(parameter).getByText("Risk parameter review · Governance"))).toContain("text-[12px]")
   })
 
-  // C49 (Josue 7 Dec 2026): a phone row is #, the parameter and one figure its header's menu picks, Current first.
+  // C49: a phone row is #, the parameter and one figure its header's menu picks, Current first.
   it("fit a phone: #, the parameter and one figure its header's menu picks", () => {
     render(<AboutNewsSection about={about} hideParameters />)
     const table = within(screen.getByRole("region", { name: "Governance activity" })).getByRole("table")
@@ -65,7 +65,7 @@ describe("Governance Activity's rows", () => {
     const cells = Array.from(firstRow!.children)
     expect(classesOf(headers[0])).not.toContain("hidden")
     expect(classesOf(cells[0])).not.toContain("hidden")
-    expect(classesOf(headers[2])).toEqual(expect.arrayContaining(["sm:hidden", "max-sm:rounded-r-lg"]))
+    expect(classesOf(headers[2])).toEqual(expect.arrayContaining(["sm:hidden", "max-sm:rounded-e-lg"]))
     expect(classesOf(cells[2])).toContain("sm:hidden")
     for (const column of [headers[3], headers[4], cells[3], cells[4]]) {
       expect(classesOf(column)).toEqual(expect.arrayContaining(["hidden", "sm:table-cell"]))
@@ -79,9 +79,9 @@ describe("Governance Activity's rows", () => {
   })
 })
 
-// QA 22 Dec: rows stacked three lines (F10), caps read "$21M" beside "$25.0M" (F18) and Sandbox dates linked a
+// Rows stacked three lines (F10), caps read "$21M" beside "$25.0M" (F18) and Sandbox dates linked a
 // simulated transaction on Etherscan (F16).
-describe("Governance Activity (QA 22 Dec)", () => {
+describe("Governance Activity", () => {
   const mixed: AboutCard = {
     ...about,
     governanceParameters: {

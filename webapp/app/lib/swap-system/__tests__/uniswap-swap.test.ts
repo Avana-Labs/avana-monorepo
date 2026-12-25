@@ -86,7 +86,7 @@ function quoters(out: { v4: bigint | null; v3: bigint | null }, wraps = true) {
 
 const request = { walletId: WALLET, chainId: SEPOLIA, inputAssetId: "usdc", outputAssetId: "gho", inputAmount: 100, slippageBps: 50 }
 
-// A11 (Josue): Ethereum Sepolia swaps go through Uniswap, mainnet stays on CoW, and Sandbox keeps its own engine.
+// A11: Ethereum Sepolia swaps go through Uniswap, mainnet stays on CoW, and Sandbox keeps its own engine.
 describe("swap provider by network", () => {
   it("is Uniswap on Ethereum Sepolia, CoW on mainnet and none on a local chain", () => {
     expect(swapProviderFor(SEPOLIA)).toBe("uniswap")
@@ -146,7 +146,7 @@ describe("Uniswap quotes", () => {
     expect(order.minAmountOut).toBe((99_900_000_000_000_000_000n * 9_950n) / 10_000n)
   })
 
-  it("sells native ETH as the chain's WETH when no pool trades ETH itself, and wraps it first (16 Dec live check)", async () => {
+  it("sells native ETH as the chain's WETH when no pool trades ETH itself, and wraps it first", async () => {
     const WETH: Address = "0x00000000000000000000000000000000000000e7"
     const tokens: Record<string, UniswapToken> = { ...TOKENS, weth: { symbol: "WETH", address: WETH, decimals: 18, isNative: false } }
     const pools: UniswapPool[] = [{ venue: "uniswap-v3", token0: WETH, token1: USDC, fee: 500 }]

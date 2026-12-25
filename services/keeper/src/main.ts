@@ -71,7 +71,7 @@ async function main(): Promise<void> {
     adapter: x.aaveAdapter.toLowerCase(),
     bot: new LiquidationBot(botChain, instanceConfig(settings, x, reserves), signer.address, (m, f) => log(m, { integrationId: x.integrationId, ...f }), inventory ?? undefined),
     // New accounts are looked for once a minute over all adapters at once, not per integration per pass: those log
-    // queries were most of the keeper's RPC use (16 Dec). The indexer stream, when set, replaces this read.
+    // queries were most of the keeper's RPC use. The indexer stream, when set, replaces this read.
     rpcAccounts: { refresh: () => discovery.refreshFor(x.aaveAdapter) },
   }));
   if (!manifest.roles.keepers.some((k) => k.toLowerCase() === signer.address.toLowerCase())) {
@@ -128,8 +128,7 @@ async function main(): Promise<void> {
       const block = await client.getBlock();
       // One pass a minute by default (LIQUIDATION_BOT_POLL_MS): a Sepolia price moves only when the feed mirror sends
       // a report (every 5 minutes at most), so a pass every block re-read the same health factors.
-      // Nothing on chain moved since the last pass: a pass would re-read every account for the same answer (16 Dec:
-      // polling every 4 s on a 12 s chain spent most of the RPC plan). The mirror still gets its turn.
+      // Nothing on chain moved since the last pass: a pass would re-read every account for the same answer (polling every 4 s on a 12 s chain spent most of the RPC plan). The mirror still gets its turn.
       if (counters.passes > 0 && block.number === counters.lastBlock) {
         if (mirror) void mirror.step().catch((e) => log("feed mirror failed", { message: redactSource(e instanceof Error ? e.message : String(e)) }));
         await sleep(settings.pollMs);

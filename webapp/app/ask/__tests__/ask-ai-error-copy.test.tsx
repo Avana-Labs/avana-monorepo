@@ -38,7 +38,7 @@ describe("Ask AI client error mapping", () => {
     expect(resolveAskAIErrorDetail("Server Error at askAIAgent:generateTurn")).toBe(FALLBACK_ASK_AI_ERROR)
   })
 
-  it("shows the page's own error state, never a Convex stack trace, in development too (23 Dec Sepolia review)", () => {
+  it("shows the page's own error state, never a Convex stack trace, in development too", () => {
     vi.stubEnv("NODE_ENV", "development")
     const error = new Error("[CONVEX Q(askAI:listPage)] [Request ID: 6321] Server Error")
     error.stack = `${error.message}\n    at OptimisticQueryResults.queryResult (chunk.js:2541:19)`

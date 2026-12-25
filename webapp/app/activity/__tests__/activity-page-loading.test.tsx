@@ -10,7 +10,7 @@ vi.mock("@/app/lib/activity/use-session-activity-rows", () => ({
 }))
 vi.mock("@/app/lib/transact-access", () => ({
   useTransactAccess: () => "wallet",
-  useTransactAccessCta: () => ({ href: "/", label: "Connect wallet" }),
+  useTransactAccessCta: () => ({ href: "/", label: "Get Started" }),
 }))
 vi.mock("@/app/lib/rewards/use-rewards-wallet", () => ({ useRewardsWallet: () => null }))
 vi.mock("@/app/lib/ui/market-filters", () => ({ MarketFiltersBar: () => null, MarketFiltersEmptyState: () => null }))
@@ -29,7 +29,7 @@ import { ActivityPageClient } from "@/app/activity/activity-page-client"
 
 afterEach(cleanup)
 
-// QA (23 Dec): the page read "No recent activity." for a moment before the Sandbox rows arrived; the rail draws skeleton
+// The page read "No recent activity." for a moment before the Sandbox rows arrived; the rail draws skeleton
 // rows while they load, and so does the page now.
 describe("the Activity page while the Sandbox rows load", () => {
   it("hands the feed its loading state, so it draws skeleton rows and not the empty line", () => {

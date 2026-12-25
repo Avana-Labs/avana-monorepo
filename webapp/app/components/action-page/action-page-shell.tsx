@@ -5,6 +5,7 @@ import { PageCloseButton } from "@/app/components/page-close-button"
 import { cn } from "@/lib/utils"
 import type { ActionPageMode, ActionStage } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { PhonePinnedButtonContext } from "@/app/components/action-page/phone-pinned-button"
 import { ActionFlowHeader } from "@/app/components/action-page/action-flow-header"
 import { useActionClose } from "@/app/components/action-page/action-close"
 import { MorphScope } from "@/app/components/morph"
@@ -48,6 +49,7 @@ export function ActionPageShell({
   const { t } = useTranslation()
   const closeAction = useActionClose(closeHref, mode === "embedded")
   const inSheet = useContext(ActionInSheetContext)
+  const pinPhoneButton = mode === "page" && density === "default" && !inSheet
   const showChrome = !inSheet
   const showTitleBlock = showChrome && !hideTitle
   const showFlowHeader = showChrome && !hideClose && flowHeaderStage != null
@@ -74,9 +76,11 @@ export function ActionPageShell({
     <div
       className={cn(
         "group/action flex min-h-0 w-full flex-col bg-background text-foreground",
-        // Desktop: under the site header and above the footer, so the page fills what is between them.
-        // The page's first line sits where every page's does (Umbrella's top padding).
-        mode === "page" && !inSheet && "min-h-[100dvh] lg:min-h-[calc(100dvh-5rem)] lg:pt-10",
+        // Desktop: under the site header (48px), the notice band (24px) and above the footer's room (32px), so the page
+        // fills what is between them and a page that fits never scrolls.
+        // The page's first line sits where every page's does (Umbrella's top padding). On a short window (a 1280x720
+        // laptop, under 630px of page) that space gives way first, so the main button clears the footer bar unscrolled.
+        mode === "page" && !inSheet && "min-h-[100dvh] lg:min-h-[calc(100dvh-104px)] lg:pt-[clamp(0px,calc(100dvh-630px),40px)]",
         inSheet && "bg-transparent",
         mode === "overlay" && "fixed inset-0 z-50 min-h-[100dvh]",
         mode === "embedded" && density === "sidebar" && "rounded-none border-0 bg-transparent shadow-none",
@@ -111,6 +115,8 @@ export function ActionPageShell({
           // Desktop standalone pages match the home Swap box (460px of content); phones and the sidebar keep theirs.
           mode === "page" && density === "default" && !inSheet && "lg:max-w-[460px] lg:px-0",
           showFlowHeader && density === "default" && "pt-12 lg:pt-0",
+          // The phone's pinned button covers the screen's last strip: the content ends above it.
+          pinPhoneButton && "max-md:pb-[calc(env(safe-area-inset-bottom)+6rem)]",
         )}
       >
         {/* No step row on desktop: the stepper is phone-only and its Close shows below lg (ActionFlowHeader). */}
@@ -126,7 +132,9 @@ export function ActionPageShell({
         {/* One gap between every stacked card and the button, on every surface: Swap's thin 4px Sell/Buy gap. On desktop
             an action's distortion wave stays in here (`actionWaveSurface`); the nearest card around it wins. */}
         <div className={cn("flex min-h-0 flex-1 flex-col gap-1")} data-wave-surface="">
-          <MorphScope fromHref={mode === "page" ? closeHref : undefined}>{children}</MorphScope>
+          <PhonePinnedButtonContext.Provider value={pinPhoneButton}>
+            <MorphScope fromHref={mode === "page" ? closeHref : undefined}>{children}</MorphScope>
+          </PhonePinnedButtonContext.Provider>
         </div>
 
         {footer ? <div className="mt-4">{footer}</div> : null}

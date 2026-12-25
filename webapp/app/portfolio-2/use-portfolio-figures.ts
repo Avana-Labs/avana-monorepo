@@ -89,9 +89,9 @@ export function usePortfolioFigures(walletId: string | null | undefined) {
     }
   }, [borrow.groups, lendMetrics.netApyPct, lendMetrics.totalSuppliedUsd, loops.rows, loopsOutside.collateralUsd, loopsOutside.debts, netValue.netValueUsd, stakeUsd, summary, unpledged.borrowUsd])
 
-  // One number only (17 Dec): the hero shows the figures once the wallet, Lend, Borrow, Loop and Umbrella parts are all
+  // One number only: the hero shows the figures once the wallet, Lend, Borrow, Loop and Umbrella parts are all
   // in. On a chain, this device's last full figures stand in until then. The Sandbox keeps no copy (its wallet is the
-  // tab's), so it shows the loading frame until its sessions have hydrated, never their seed's $0 (21 Dec).
+  // tab's), so it shows the loading frame until its sessions have hydrated, never their seed's $0.
   const mode = useNetworkMode()
   const scope = figuresScope(mode, walletId)
   // The live prices too: figures priced from the server's seed are provisional (the Wallet tab read $466,419, then

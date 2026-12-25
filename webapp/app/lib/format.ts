@@ -56,7 +56,7 @@ const TOKEN_AMOUNT_MIN = 0.000001
 
 /**
  * Canonical token-amount display (balances, "Available", "Outstanding debt", position amounts), in the viewer's digits:
- * - two decimals, rounded ("18,464.53", "12.35", "0.12"; 22 Dec review: "0.1182 WBTC" and "11,714.1 USDC")
+ * - two decimals, rounded ("18,464.53", "12.35", "0.12"; it showed "0.1182 WBTC" and "11,714.1 USDC")
  * - under half a hundredth: 4 significant digits, capped at 6 decimals ("0.004932"), so dust still shows
  * - a positive amount below 0.000001: "<0.000001"
  * - `compact`: 1,000 and above shortens to K/M/B with 2 decimals ("18.46K"), for tight layouts.
@@ -79,6 +79,19 @@ export function formatTokenAmount(
   if (abs >= 0.005) return withSymbol(`${sign}${twoDp(abs)}`)
   const significant = Number(abs.toPrecision(4))
   return withSymbol(`${sign}${formatNumber(significant, { minimumFractionDigits: 0, maximumFractionDigits: 6 })}`)
+}
+
+/**
+ * A quoted amount: what a trade buys, its minimum and its rate. Under one token it keeps 4 significant digits, as the
+ * two fee figures do: "0.01 WETH" for $15 was off by a third, and "0.0067 WETH" is what the wallet receives. One token
+ * and above reads as every balance.
+ */
+export function formatQuoteAmount(value: number): string {
+  const abs = Math.abs(value)
+  if (!(abs >= 0.005 && abs < 1)) return formatTokenAmount(value)
+  const significant = Number(abs.toPrecision(4))
+  if (significant >= 1) return formatTokenAmount(value)
+  return `${value < 0 ? "-" : ""}${formatNumber(significant, { minimumFractionDigits: 2, maximumFractionDigits: 6 })}`
 }
 
 const dateFormatters = new Map<string, Intl.DateTimeFormat>()

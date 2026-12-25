@@ -50,6 +50,24 @@ export class AaveMcpError extends Error {
   }
 }
 
+/** Reads that say the same to everyone: no wallet and no free text in them. */
+const SHARED_READS: ReadonlySet<AaveReadTool> = new Set<AaveReadTool>([
+  "get_chains",
+  "get_markets",
+  "get_reserve_details",
+  "get_emode_categories",
+  "get_apy_history",
+  "get_hubs",
+  "get_hub_assets",
+])
+/** How long one answer's read serves the next: many people asking at once were as many calls to Aave, and a 429. */
+export const AAVE_SHARED_READ_MS = 60_000
+/** A row of the shared table holds this many characters at most (a document is capped at 1 MiB). */
+const SHARED_READ_MAX = 250_000
+
+/** Where answers leave a read for the next one: JSON by request (askAITools.aaveRead / saveAaveRead). */
+export type AaveSharedReads = { read: (key: string) => Promise<string | null>; save: (key: string, json: string) => Promise<unknown> }
+
 export class AaveMcpClient {
   private requests = new Map<string, Promise<unknown>>()
   private calls = 0
@@ -59,6 +77,7 @@ export class AaveMcpClient {
     private fetcher: typeof fetch = fetch,
     private maxCalls = 6,
     timeoutMs = 45_000,
+    private shared?: AaveSharedReads,
   ) {
     this.deadline = Date.now() + timeoutMs
   }
@@ -69,9 +88,19 @@ export class AaveMcpClient {
     const existing = this.requests.get(key)
     if (existing) return existing
     if (++this.calls > this.maxCalls || Date.now() >= this.deadline) return Promise.reject(new AaveMcpError(429))
-    const request = this.request(name, args)
+    const request = this.shared && SHARED_READS.has(name) && !("user" in args) ? this.sharedRequest(this.shared, key, name, args) : this.request(name, args)
     this.requests.set(key, request)
     return request
+  }
+
+  /** Another answer's read of the last minute, else Aave's own, left for the next. The shared copy failing changes nothing. */
+  private async sharedRequest(shared: AaveSharedReads, key: string, name: AaveReadTool, args: AaveObject): Promise<unknown> {
+    const kept = await shared.read(key).catch(() => null)
+    if (kept) return JSON.parse(kept)
+    const data = await this.request(name, args)
+    const json = JSON.stringify(data)
+    if (json && json.length <= SHARED_READ_MAX) await shared.save(key, json).catch(() => undefined)
+    return data
   }
 
   private async request(name: AaveReadTool, args: AaveObject): Promise<unknown> {
@@ -201,7 +230,7 @@ export function normalizeAaveMarkets(data: unknown, chains = new Map<number, str
         const reserveId = typeof reserve.reserveId === "string" ? reserve.reserveId : undefined
         if (version === "v3" ? !token || !pool : !reserveId) continue
         // A v4 reserve is one Spoke on one Hub, and one Spoke name can sit on two Hubs ("Ethena Ecosystem" on Core and
-        // on Plus, at 3.76% and 3.18%): the label names both, so two rows never read alike (23 Dec review).
+        // on Plus, at 3.76% and 3.18%): the label names both, so two rows never read alike.
         const spoke = aavePlainText(market.spoke, 60)
         const hub = aavePlainText(market.hub, 60)
         const label =

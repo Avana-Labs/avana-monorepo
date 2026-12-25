@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "@avana/services-common": "file:../../services/common",
-    "viem": "2.57.11"
+    "viem": "2.58.12"
   },
   "devDependencies": {
     "@types/node": "22.20.5",

@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
- * Cross-page reconciliation: every figure a page shows must be the figure the other pages show for the same thing
- * (Josue, 22 Dec). Read from the Sandbox snapshot, the same reads the Hub, Borrow, Loop and Earn pages make.
+ * Cross-page reconciliation: every figure a page shows must be the figure the other pages show for the same thing. Read from the Sandbox snapshot, the same reads the Hub, Borrow, Loop and Earn pages make.
  */
 import { describe, expect, it } from "vitest"
 import { resolveSnapshotQuery } from "@sandbox/app/lib/sandbox-data/snapshot-resolver"
@@ -256,6 +255,8 @@ describe("Loop", () => {
     for (const market of sandboxLoopMarkets()) {
       const row = loopMarketToRow(market)
       const rates = buildLoopMarketRates({ market, feeConfig: null } as unknown as LoopMarketDetail, t)
+      // The Net APY's leverage, never read as the asker's own on the slider beside it.
+      expect(rates.find((stat) => stat.id === "leverage")?.label).toBe("APY leverage")
       const netApy = rates.find((stat) => stat.id === "netApyAtMax")!
       expect(netApy.value, market.id).toBe(row.apy)
       // The leverage it is quoted at stays on the row's data (no "at X×" is shown beside Net APY).

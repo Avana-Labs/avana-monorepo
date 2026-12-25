@@ -6,7 +6,17 @@ import { groupBorrowAccountsBySpoke, type MarketPlacement } from "../borrow-grou
 import { BorrowTab, borrowTabTotals } from "../tabs/borrow-tab"
 import { GroupTitle } from "../tabs/group-primitives"
 
-afterEach(cleanup)
+// The Borrow session's markets (each account's collateral risk); none unless a case sets one.
+const session = vi.hoisted(() => ({ markets: null as Record<string, unknown> | null }))
+vi.mock("@/app/lib/avana-session/avana-sessions-context", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/lib/avana-session/avana-sessions-context")>()),
+  useBorrowSessionContextOptional: () => (session.markets ? { state: { markets: session.markets } } : null),
+}))
+
+afterEach(() => {
+  cleanup()
+  session.markets = null
+})
 
 function pool(id: string, collateralUsd: number) {
   return {
@@ -127,7 +137,7 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(lines[1]!.textContent).toBe("v3 · 0.30%")
     expect(within(lines[1] as HTMLElement).getByTestId("portfolio2-venue-icon")).toBeTruthy()
     for (const line of lines) {
-      // One line each: never wrapped; cut with an ellipsis only where the rail leaves too little room (22 Dec review).
+      // One line each: never wrapped; cut with an ellipsis only where the rail leaves too little room.
       expect(line.className).toMatch(/whitespace-nowrap|truncate/)
       expect(line.className).not.toMatch(/break-words/)
     }
@@ -162,7 +172,7 @@ describe("Portfolio 2 Borrow tab", () => {
     renderBorrowTab()
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
     expect(within(row).getAllByRole("link")).toHaveLength(1)
-    expect(within(row).getByRole("link", { name: "Borrow" }).getAttribute("href")).toContain("/actions/borrow/borrow?market=c")
+    expect(within(row).getByRole("link", { name: "Borrow" }).getAttribute("href")).toContain("/actions/borrow?market=c")
     // The account's other actions open from the "more" button beside Borrow, never as buttons in the card.
     expect(within(row).getByRole("button", { name: "Manage WETH / USDC" })).toBeTruthy()
     // No chevron in the row: it ends on Borrow and ⋯; the row itself opens its card, and the header's chevron all.
@@ -196,7 +206,7 @@ describe("Portfolio 2 Borrow tab", () => {
     // $8,900 of the $12,768 limit: 69.7%.
     expect(cell("Used").textContent).toBe("$8,900.0069.7%")
     expect(cell("Fee APY").textContent).toBe("+10.00%")
-    // The rate as the APY every page quotes (22 Dec QA): 5% APR compounds to 5.13%; the sentence stays on the APR.
+    // The rate as the APY every page quotes: 5% APR compounds to 5.13%; the sentence stays on the APR.
     expect(cell("Borrow APY").textContent).toBe("\u22125.13%")
     // The bar runs to the 80% threshold: debt is 48.8% of the collateral, 60.99% of the scale; the tick at 70/80.
     expect((within(card).getByTestId("portfolio2-lp-bar-fill") as HTMLElement).style.width).toBe("60.99%")
@@ -205,9 +215,9 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(card).toHaveTextContent("Debt 48.8% of collateral")
     expect(card).toHaveTextContent("Borrow limit 70%")
     expect(card).toHaveTextContent("Liquidation at 80%")
-    // $18,240 × 10% = $1,824 earned, $8,900 × 5% = $445 paid: net 7.56% of the collateral.
+    // $18,240 × 10% = $1,824 earned, $8,900 × 5.13% (5% compounded, the APY shown) = $456.57 paid: net 7.50% of the collateral.
     expect(within(card).getByTestId("portfolio2-lp-summary").textContent).toBe(
-      "Each year you earn $1,824.00 in fees and pay $445.00 in interest: net +7.56% on your collateral.",
+      "Each year you earn $1,824.00 in fees and pay $456.57 in interest: net +7.50% on your collateral.",
     )
   })
 
@@ -253,9 +263,37 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(within(card).queryByRole("link", { name: "Repay" })).toBeNull()
   })
 
+  // WETH/USDT's card read "Borrow APY −6.33%", the base 5.02% and the 1.30% premium together, beside the
+  // review's 5.02% and "Risk premium +1.30%". The card shows the base APY, then the green "+X%", as the Loop tab's card.
+  it("shows the card's Borrow APY as the base rate with the market's green risk premium", () => {
+    // A 30% collateral risk: the 5% APR is the base 3.85% × 1.3, so APY(3.85%) = 3.92% and the premium 5.13 − 3.92.
+    session.markets = { c: { listPremiumBps: 3_000, display: {} } }
+    renderBorrowTab()
+    fireEvent.click(screen.getAllByTestId("portfolio2-account-row")[0]!)
+    const card = screen.getByTestId("portfolio2-lp-card")
+    const rate = within(card).getByText("Borrow APY").closest("div")!.querySelector("dd")!
+    expect(rate.textContent).toBe("\u22123.92%+1.21%")
+    expect(within(rate).getByTestId("risk-premium-label").className).toContain("text-success")
+    expect(rate).not.toHaveTextContent("5.13%")
+  })
+
+  it("shows a quoted borrow APY without debt as the base rate with its green premium", () => {
+    session.markets = { c: { listPremiumBps: 3_000, display: {} } }
+    const groups = groupBorrowAccountsBySpoke([supply("c", 18_240, Infinity, 0)], [], (id) => placements[id])
+    groups[0]!.accounts[0]!.quoteBorrowAprPct = 5
+    render(
+      <DisplayPreferencesProvider>
+        <BorrowTab groups={groups} loaded />
+      </DisplayPreferencesProvider>,
+    )
+    fireEvent.click(screen.getAllByTestId("portfolio2-account-row")[0]!)
+    const rate = within(screen.getByTestId("portfolio2-lp-card")).getByText("Borrow APY").closest("div")!.querySelector("dd")!
+    expect(rate.textContent).toBe("3.92%+1.21%")
+    expect(rate.querySelector("span")!.className).toContain("text-muted-foreground")
+  })
 })
 
-// Review 22 Dec: "Total debt $125,000" and Health 1.80 beside rows that owed nothing were the Loop tab's loop.
+// "Total debt $125,000" and Health 1.80 beside rows that owed nothing were the Loop tab's loop.
 describe("borrowTabTotals", () => {
   const groups = () => groupBorrowAccountsBySpoke([supply("c", 18_240, Infinity, 0)], [], (id) => placements[id])
 
@@ -266,7 +304,7 @@ describe("borrowTabTotals", () => {
     expect(totals.collateralUsd).toBe(18_240)
   })
 
-  it("shows no second line under Total debt (Josue, 22 Dec)", () => {
+  it("shows no second line under Total debt", () => {
     render(
       <DisplayPreferencesProvider>
         <BorrowTab groups={groups()} loaded />

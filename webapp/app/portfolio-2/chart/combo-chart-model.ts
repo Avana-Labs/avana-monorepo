@@ -98,6 +98,11 @@ export function rangeLine(
 ): ChartPoint[] {
   const live = today != null && Number.isFinite(today) ? [{ time: nowMs, value: today, label: label(nowMs) }] : []
   const recorded = pointsSince(history, start)
+  const [first, second] = recorded
+  // A point recorded just after the range opens takes its start: drawn beside it, the two made a small upright tick.
+  if (first && second && first.time <= start && second.time - start < (nowMs - start) / 100) {
+    return [{ ...second, time: start }, ...recorded.slice(2), ...live]
+  }
   if (recorded.length > 0) return [...recorded, ...live]
   return live.length > 0 ? [{ time: start, value: live[0]!.value, label: label(start) }, ...live] : []
 }
@@ -182,7 +187,7 @@ export function valueAt(points: readonly ChartPoint[], time: number): number | n
 /**
  * The value on a straight polyline (`linePath`) at a time: interpolated between the two points around it, so a
  * crosshair dot sits on the drawn line. `valueAt` holds the previous point's value, right for step lines only; on the
- * net value line the dot left the line and jumped at each point (Josue, 21 Dec: "shaky, not following").
+ * net value line the dot left the line and jumped at each point.
  */
 export function valueOnLine(points: readonly ChartPoint[], time: number): number | null {
   if (points.length === 0) return null

@@ -1,13 +1,13 @@
 // @vitest-environment edge-runtime
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// A detail page's Activity History pages through every stored log of its market (B7, 23 Dec: it stopped at the newest
+// A detail page's Activity History pages through every stored log of its market (B7: it stopped at the newest
 // 25 rows, so deposits of two weeks ago could not be reached), and a rewind reads one chain's own logs, changes and
 // accounts on their indexes (B10: it read the newest logs of every chain, then filtered by chain).
 
 import { convexTest } from "convex-test"
 import { describe, expect, test } from "vitest"
-import { fixtureHubAsset } from "@avana/services-common/fixtures"
+import { fixtureHubAsset, fixtureMarkets, fixtureSlices, fixtureSpokeReserves } from "@avana/services-common/fixtures"
 import schema from "../../convex/schema"
 import { api, internal } from "../../convex/_generated/api"
 
@@ -93,6 +93,34 @@ describe("Activity History paging (B7)", () => {
     const page = await t.query(api.markets.getTransactionsPage, { scope: "lend", slug, limit: 5 })
     expect(page.rows.map((row) => row.kind)).toEqual(["supply"])
     expect(page.next).toBeNull()
+  })
+})
+
+describe("a pool page's Activity History", () => {
+  test("holds every range of its pair, newest first, across pages", async () => {
+    const t = convexTest(schema, modules)
+    await t.run(async (ctx) => {
+      await ctx.db.insert("deployments", { chainId: CHAIN, chainSlug: "ethereum", hubs: [], lendSpokes: [], cdpSpokes: [], explorerUrl: "", nativeUsdFeed: SPOKE, release: "test" })
+    })
+    const [full, custom] = fixtureMarkets
+    await t.mutation(internal.ingest.apply.applySnapshot, {
+      snapshot: { chainId: CHAIN, blockNumber: fixtureHubAsset.blockNumber, timestamp: 0, hubs: [], hubAssets: [fixtureHubAsset], slices: [...fixtureSlices], spokeReserves: [...fixtureSpokeReserves], markets: [full!, custom!] },
+    })
+    const slug = await t.run(async (ctx) => {
+      const markets = await ctx.db.query("markets").collect()
+      const keyOf = (id: string) => {
+        const m = markets.find((row) => row.marketId === id)!
+        return `${m.chainId}:${m.integrationId}:${m.marketId}`
+      }
+      for (let i = 0; i < 6; i += 1) {
+        const { hubAssetKey: _, ...log } = logDoc({ kind: "AaveAdapter.Borrowed", at: NOW - i * 60_000, block: 500 - i, tx: 700 + i, args: { reserveId: fixtureSpokeReserves[0]!.reserveId, wallet: wallet(700 + i), amount: "5000000" } })
+        await ctx.db.insert("ingestedLogs", { ...log, marketKey: keyOf(i % 2 ? custom!.marketId : full!.marketId) })
+      }
+      return markets.find((row) => row.marketId === full!.marketId)!.slug
+    })
+    const first = await t.query(api.markets.getTransactionsPage, { scope: "pool", slug, limit: 4 })
+    const rest = await t.query(api.markets.getTransactionsPage, { scope: "pool", slug, limit: 4, after: first.next! })
+    expect([...first.rows, ...rest.rows].map((row) => row.txHash)).toEqual([0, 1, 2, 3, 4, 5].map((i) => hash(700 + i)))
   })
 })
 

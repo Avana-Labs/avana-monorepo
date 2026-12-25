@@ -124,7 +124,7 @@ describe("SearchCommand keyboard navigation", () => {
     const { SearchCommand: FreshSearchCommand } = await import("@/app/components/search-command")
     render(<FreshSearchCommand initialOpen />)
     expect(await screen.findByText("USD Coin uni-v2")).toBeInTheDocument()
-    // A Solana Spoke's row is a Borrow → Borrowable row like any other (E1, 23 Dec: 5 of Sandbox's 17 GHO rows were hidden).
+    // A Solana Spoke's row is a Borrow → Borrowable row like any other (E1: 5 of Sandbox's 17 GHO rows were hidden).
     expect(screen.getByText("USD Coin raydium-clmm")).toBeInTheDocument()
     // 5.31% APR is 5.45% APY, the premium's 0.53% APR its "+0.55%".
     expect(screen.getAllByText("5.45% APY")).toHaveLength(2)
@@ -265,7 +265,7 @@ describe("SearchCommand keyboard navigation", () => {
     expect(screen.queryByText("Loading results")).toBeNull()
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
-  // Checklist 92 (Sepolia QA, 23 Dec 2026): "portfolio", "rewards" and "umbrella" found nothing.
+  // Checklist 92: "portfolio", "rewards" and "umbrella" found nothing.
   it("finds the app's pages by name, first, and opens them; an empty query keeps the markets' landing view", async () => {
     vi.resetModules()
     vi.stubGlobal(
@@ -309,7 +309,7 @@ describe("SearchCommand keyboard navigation", () => {
     expect(push).toHaveBeenCalledWith("/portfolio")
   })
 
-  // Enter on "umbrella" closed the palette and left the old page while the new one loaded (23 Dec): every page opens by
+  // Enter on "umbrella" closed the palette and left the old page while the new one loaded: every page opens by
   // Enter and by a press, and the highlighted one is fetched ahead.
   it("opens every page by Enter and by a press, fetching the highlighted one ahead", async () => {
     const { fireEvent } = await import("@testing-library/react")
@@ -327,7 +327,7 @@ describe("SearchCommand keyboard navigation", () => {
         fireEvent.change(input, { target: { value: page.name.toLowerCase() } })
         const first = (await screen.findAllByRole("option"))[0]!
         expect(first).toHaveTextContent(page.name)
-        expect(prefetch).toHaveBeenCalledWith(page.href)
+        expect(prefetch).toHaveBeenCalledWith(page.href, { kind: "full" })
         if (how === "enter") fireEvent.keyDown(input, { key: "Enter" })
         else fireEvent.click(first)
         expect(push).toHaveBeenCalledWith(page.href)

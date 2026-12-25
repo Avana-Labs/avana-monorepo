@@ -54,7 +54,6 @@ const borrowSession = {
 } as unknown as Parameters<typeof borrowSelectItemsForMarket>[0]
 
 const APY = /^\d+(?:\.\d+)?% APY$/
-const LIQUIDITY = /^\$\d+(?:\.\d+)?[KMB]? liquidity$/
 
 function renderPicker(items: Parameters<typeof ActionSelectStage>[0]["items"], access: TransactAccess = "ready") {
   return render(
@@ -72,21 +71,18 @@ function trailing(container: HTMLElement) {
   })
 }
 
-// Josue, 23 Dec 2026: every action's picker reads the same two lines on the right, the APY on top and "$X liquidity"
-// under it, with no green premium beside the rate and no wallet balance or position room in their place.
-describe("action pickers: APY over liquidity, no green", () => {
-  it("Deposit lists each market's base APY over its liquidity", () => {
+// Deposit lists what the wallet holds (its amount over its value, the largest first), as pro.aave.com
+// does; Borrow, where nothing is held yet, keeps the APY over "$X liquidity", with no green premium beside it.
+describe("action pickers: what you hold, or the APY over the liquidity", () => {
+  it("Deposit lists only what the wallet holds, its amount over its value, the largest first", () => {
     const items = lendDepositSelectItems(lendSession, WALLET)
-    // The base APY (3.45% less its 1.20% premium), as the Earn row headlines it; the premium is not folded in.
-    expect(items.map((item) => [item.trailingLabel, item.trailingSublabel])).toEqual([
-      ["2.25% APY", "$12.34M liquidity"],
-      ["2.10% APY", "$870.00K liquidity"],
+    expect(items.map((item) => [item.symbol, item.trailingLabel, item.trailingSublabel])).toEqual([
+      ["GHO", "250.00 GHO", "$250.00"],
+      ["USDC", "10.00 USDC", "$10.00"],
     ])
-    for (const item of items) {
-      expect(item.trailingLabel).toMatch(APY)
-      expect(item.trailingSublabel).toMatch(LIQUIDITY)
-      expect(item.marketFigures).toBe(true)
-    }
+    const state = { ...lendSession.state, walletBalances: { [WALLET]: { gho: 0, usdc: 10 } } }
+    const empty = { ...lendSession, state } as unknown as typeof lendSession
+    expect(lendDepositSelectItems(empty, WALLET).map((item) => item.symbol)).toEqual(["USDC"])
   })
 
   it("Borrow lists the asset's base APY over its own liquidity, the premium left to the review", () => {
@@ -94,30 +90,29 @@ describe("action pickers: APY over liquidity, no green", () => {
     expect(items).toHaveLength(1)
     const [item] = items
     expect(item!.trailingLabel).toMatch(APY)
-    expect(item!.trailingSublabel).toMatch(LIQUIDITY)
     expect(item!.trailingSublabel).toBe("$45.80M liquidity")
     // No green "+X%" beside the rate, and never "available" (the position's room) in the liquidity's place.
     expect(item).not.toHaveProperty("trailingAccent")
     expect(JSON.stringify(item)).not.toMatch(/\+\d/)
-    expect(item!.trailingSublabel).not.toMatch(/available/i)
   })
 
-  it.each(["ready", "guest"] as const)("draws the APY on top in the foreground and the liquidity under it, muted, for a %s viewer", (access) => {
-    const items = [
-      ...lendDepositSelectItems(lendSession, WALLET),
-      ...borrowSelectItemsForMarket(borrowSession, "pool-1", WALLET),
-    ]
-    const { container } = renderPicker(items, access)
-    const rows = trailing(container)
-    expect(rows).toHaveLength(3)
-    for (const [rate, liquidity] of rows) {
-      expect(rate!.text).toMatch(APY)
-      expect(rate!.className.split(" ")).toContain("text-foreground")
-      expect(liquidity!.text).toMatch(LIQUIDITY)
-      expect(liquidity!.className.split(" ")).toContain("text-muted-foreground")
-    }
-    // Nothing green in the list: no success or APY-positive colour, no risk-premium label.
-    expect(container.querySelector('[class*="text-success"], [class*="apy-positive"], [class*="green"]')).toBeNull()
-    expect(screen.queryByTestId("risk-premium-label")).toBeNull()
-  })
+  it.each(["ready", "guest"] as const)(
+    "draws the top figure in the foreground and the one under it muted, nothing green, for a %s viewer",
+    (access) => {
+      const items = [
+        ...lendDepositSelectItems(lendSession, WALLET),
+        ...borrowSelectItemsForMarket(borrowSession, "pool-1", WALLET),
+      ]
+      const { container } = renderPicker(items, access)
+      const rows = trailing(container).filter((figures) => figures.length > 0)
+      // A guest has no wallet: what it would hold is left out, never "$0.00".
+      expect(rows).toHaveLength(access === "ready" ? 3 : 1)
+      for (const [top, under] of rows) {
+        expect(top!.className.split(" ")).toContain("text-foreground")
+        expect(under!.className.split(" ")).toContain("text-muted-foreground")
+      }
+      expect(container.querySelector('[class*="text-success"], [class*="apy-positive"], [class*="green"]')).toBeNull()
+      expect(screen.queryByTestId("risk-premium-label")).toBeNull()
+    },
+  )
 })

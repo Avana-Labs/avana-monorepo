@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react"
-import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { localIconSrc } from "@/app/lib/local-asset-icons"
 import { BORROW_MARKET_OPTIONS, borrowMarketForSpoke, type BorrowMarketId } from "@/app/lib/markets/filters"
 import type { NetworkModeId } from "@/app/lib/network-mode/modes"
 
@@ -92,9 +92,6 @@ const DEX_TONES: Record<BorrowMarketId, IdentityToneId> = {
 /** Avana's mark, for a venue of Avana's own. */
 export const AVANA_VENUE_LOGO_SRC = "/avana-icon-32.png"
 
-/** The venue logo's box in a chip, in CSS pixels. */
-const LOGO_PX = 14
-
 export type VenueIdentity = {
   tone: IdentityToneId
   /** The venue's logo: the DEX's mark the market filters show, or Avana's. */
@@ -118,7 +115,7 @@ export function venueIdentity(label: string): VenueIdentity {
   const rest = name.toLowerCase().startsWith(`${brand.toLowerCase()} `) ? name.slice(brand.length).trim() : ""
   return {
     tone: venue ? DEX_TONES[venue] : "avana",
-    logoSrc: option?.iconSrc ? sizedLocalIconSrc(option.iconSrc, LOGO_PX) : AVANA_VENUE_LOGO_SRC,
+    logoSrc: option?.iconSrc ? localIconSrc(option.iconSrc) : AVANA_VENUE_LOGO_SRC,
     lead: rest ? brand : null,
     text: rest || name,
   }

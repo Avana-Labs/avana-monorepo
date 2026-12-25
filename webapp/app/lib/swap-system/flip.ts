@@ -1,7 +1,7 @@
 import { maxFillAmount } from "@/app/lib/action-system/amount-input"
 
 /**
- * The Sell amount after the switch between Sell and Buy (QA #12): what Buy showed becomes what is sold, cut to the new
+ * The Sell amount after the switch between Sell and Buy: what Buy showed becomes what is sold, cut to the new
  * Sell token's input decimals, so the two fields trade places. With no quoted Buy amount yet, the typed amount stays.
  */
 export function flippedSwapAmount(buyAmount: number | null, typed: string, sellDecimals: number): string {

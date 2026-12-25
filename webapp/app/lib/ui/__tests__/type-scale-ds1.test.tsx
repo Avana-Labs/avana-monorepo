@@ -48,10 +48,10 @@ describe("the app's type scale", () => {
     )
   })
 
-  // C22 (Josue, 7 Dec 2026): 17px, 18px from md, normal weight, foreground: a notch over the 15/16px paragraphs.
+  // C22: 17px, 18px from md, normal weight, foreground: a notch over the 15/16px paragraphs.
   it("titles a section at 17/18px regular, a notch over the body text (C22) over a 13px muted count, as Rewards' Getting Started", () => {
     expect(SECTION_TITLE_CLASS).toBe("text-[17px] font-normal text-foreground md:text-[18px]")
-    // UX22 (Josue, 5 Dec): the Portfolio rail's titles (Hot markets, Activity) read as For you does, no longer gray.
+    // UX22: the Portfolio rail's titles (Hot markets, Activity) read as For you does, no longer gray.
     expect(RAIL_TITLE_CLASS).toBe(SECTION_TITLE_CLASS)
     expect(words(SECTION_COUNT_CLASS)).toEqual(expect.arrayContaining(["mt-1", "text-[13px]", "text-muted-foreground"]))
   })
@@ -81,7 +81,7 @@ describe("the one table format", () => {
   // The Loop markets table is the size every table takes.
   it("draws every table at one size: 34px strip of 13px labels, 66px rows, 15px over 13px", () => {
     expect(words(TABLE_HEADER_ROW)).toEqual(
-      expect.arrayContaining(["h-[34px]", "[&>th]:h-[34px]", "[&>th]:py-1.5", "[&>th]:text-[13px]", "[&>th:first-child]:rounded-l-lg"]),
+      expect.arrayContaining(["h-[34px]", "[&>th]:h-[34px]", "[&>th]:py-1.5", "[&>th]:text-[13px]", "[&>th:first-child]:rounded-s-lg"]),
     )
     expect(TABLE_HEADER_CELL).toContain("text-[13px]")
     expect(TABLE_BODY_ROW).toBe("h-[66px]")

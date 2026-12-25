@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 /**
- * Ask AI's context: 50,000 tokens a turn (Josue, 23 Dec 2026), the figure the input's meter counts against. The
+ * Ask AI's context: 50,000 tokens a turn, the figure the input's meter counts against. The
  * question being answered always goes in whole; earlier messages (the chat's recent ones, then those found in other
  * chats) are dropped oldest first until the turn fits. The instructions, tool list and answer take a fixed share.
  */

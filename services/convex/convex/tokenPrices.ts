@@ -260,6 +260,7 @@ export const upsertPrices = internalMutation({
         fetchedAt: v.optional(v.number()),
         snapshotAt: v.optional(v.number()),
         status: v.optional(v.union(v.literal("fresh"), v.literal("stale"), v.literal("invalid"))),
+        priceChange24hWad: v.optional(v.string()),
         updatedAt: v.number(),
       }),
     ),
@@ -282,7 +283,8 @@ export const upsertPrices = internalMutation({
         unchanged += 1
         continue
       }
-      if (existing) await ctx.db.patch(existing._id, row)
+      // A price without its day's change clears the last one: a kept change would belong to an older price.
+      if (existing) await ctx.db.patch(existing._id, { ...row, priceChange24hWad: row.priceChange24hWad })
       else await ctx.db.insert("tokenPrices", row)
       written += 1
     }
@@ -353,6 +355,23 @@ type LlamaResponse = {
 }
 
 /**
+ * Each coin's change over the last 24 hours in percent, from the series the token picker draws, so Ask AI and the
+ * picker give one figure. An extra: a failed read prices the tokens without it.
+ */
+async function fetchDayChanges(ids: string): Promise<Record<string, unknown>> {
+  try {
+    const res = await fetch(`https://coins.llama.fi/percentage/${encodeURIComponent(ids)}?period=1d`)
+    return res.ok ? (((await res.json()) as { coins?: Record<string, unknown> }).coins ?? {}) : {}
+  } catch {
+    return {}
+  }
+}
+
+/** A percent as the 1e18 fraction the row stores ("1.5" is 0.015e18); nothing for anything else. */
+const percentToWad = (pct: unknown) =>
+  typeof pct === "number" && Number.isFinite(pct) ? (BigInt(Math.round(pct * 1e8)) * 100_000_000n).toString() : undefined
+
+/**
  * Fetch current prices from DefiLlama and upsert them. Internal-only: invoked by the
  * cron (or the CLI via `npx convex run`); never publicly callable, so anonymous
  * callers can't trigger outbound fetches or price-table writes.
@@ -370,6 +389,7 @@ export const refreshPrices = internalAction({
       const res = await fetch(`https://coins.llama.fi/prices/current/${encodeURIComponent(ids)}`)
       if (!res.ok) throw new Error(`DefiLlama request failed: ${res.status}`)
       const json = (await res.json()) as LlamaResponse
+      const dayChanges = await fetchDayChanges(ids)
       const now = Date.now()
       const rows = entries
         .map(([symbol, llamaId]) => {
@@ -399,6 +419,7 @@ export const refreshPrices = internalAction({
             fetchedAt: now,
             snapshotAt: now,
             status: classifyPriceStatus(Math.max(0, now - sourceUpdatedAt)),
+            priceChange24hWad: percentToWad(dayChanges[llamaId]),
             updatedAt: now,
           }
         })

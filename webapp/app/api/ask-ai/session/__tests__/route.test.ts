@@ -81,6 +81,48 @@ describe("Ask AI guest sessions: no per-IP limit", () => {
   })
 })
 
+describe("Ask AI guest device: clearing cookies keeps the day's 50", () => {
+  const keys = ["NEXT_PUBLIC_CONVEX_URL", "CONVEX_RATE_LIMIT_SECRET"] as const
+  let saved: Record<string, string | undefined> = {}
+  beforeEach(() => {
+    saved = Object.fromEntries(keys.map((key) => [key, process.env[key]]))
+    mutation.mockReset()
+    mutation.mockResolvedValue({ ok: true, retryAfterMs: 0 })
+    process.env.NEXT_PUBLIC_CONVEX_URL = "https://staging.convex.cloud"
+    process.env.CONVEX_RATE_LIMIT_SECRET = "test-secret"
+  })
+  afterEach(() => {
+    for (const key of keys) {
+      if (saved[key] === undefined) delete process.env[key]
+      else process.env[key] = saved[key]
+    }
+  })
+
+  it("files a new session with its browser and language, which Convex keeps only as a salted hash", async () => {
+    const { POST } = await import("../route")
+    const response = await POST(
+      new Request("https://app.avana.cc/api/ask-ai/session", {
+        method: "POST",
+        headers: { "x-vercel-forwarded-for": "203.0.113.7", "user-agent": "Chrome/143", "accept-language": "fr-FR,fr;q=0.9" },
+      }),
+    )
+    expect(response.status).toBe(200)
+    expect(mutation).toHaveBeenCalledWith(expect.anything(), {
+      ip: "203.0.113.7",
+      secret: "test-secret",
+      guestSubject: expect.stringMatching(/^ask-guest:/),
+      userAgent: "Chrome/143",
+      language: "fr-FR,fr;q=0.9",
+    })
+  })
+
+  it("sends empty strings when the browser sends neither header", async () => {
+    const { POST } = await import("../route")
+    await POST(new Request("https://app.avana.cc/api/ask-ai/session", { method: "POST", headers: { "x-vercel-forwarded-for": "203.0.113.7" } }))
+    expect(mutation).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ userAgent: "", language: "" }))
+  })
+})
+
 describe("Ask AI client IP", () => {
   it("reads the first client IP from x-forwarded-for", () => {
     const request = new Request("https://example.com", { headers: { "x-forwarded-for": "203.0.113.7, 10.0.0.1" } })

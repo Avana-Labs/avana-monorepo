@@ -16,7 +16,7 @@ export interface GrantStep {
 
 const TX = /^0x[0-9a-fA-F]{64}$/;
 
-/** "100 USDC (100000000 units) sent" → ["100", "USDC"]; "topped up to 0.05 ETH (…)" → ["0.05", "ETH"]. */
+/** "100 USDC (100000000 units) sent" → ["100", "USDC"]; "topped up to 0.025 ETH (…)" → ["0.025", "ETH"]. */
 function amountOf(s: GrantStep): { amount?: string; symbol: string; usd?: number } {
   const token = /^([\d.,]+) (\S+) \(/.exec(s.detail);
   if (token) return { amount: token[1], symbol: token[2]! };
@@ -32,13 +32,28 @@ function amountOf(s: GrantStep): { amount?: string; symbol: string; usd?: number
   return { symbol: s.step.replace(/^\w/, (c) => c.toUpperCase()) };
 }
 
-/** Writes the grant rows of `steps` for the wallet; returns how many were written or corrected. */
-export async function recordGrantActivity(ctx: Pick<MutationCtx, "db">, chainId: number, wallet: string, steps: readonly GrantStep[], at: number): Promise<number> {
+/** The chain's block explorer. The deployment row is large: a mutation that records many wallets reads it once. */
+export async function grantExplorer(ctx: Pick<MutationCtx, "db">, chainId: number): Promise<string | undefined> {
   const deployment = await ctx.db.query("deployments").withIndex("by_chain", (q) => q.eq("chainId", chainId)).unique();
-  const explorer = deployment?.explorerUrl?.replace(/\/$/, "");
+  return deployment?.explorerUrl?.replace(/\/$/, "");
+}
+
+/**
+ * Writes the grant rows of `steps` for the wallet; returns how many were written or corrected. `known` is the explorer a
+ * caller already read and the names of the only steps that are new.
+ */
+export async function recordGrantActivity(
+  ctx: Pick<MutationCtx, "db">,
+  chainId: number,
+  wallet: string,
+  steps: readonly GrantStep[],
+  at: number,
+  known?: { readonly explorer: string | undefined; readonly only: ReadonlySet<string> },
+): Promise<number> {
+  const explorer = known ? known.explorer : await grantExplorer(ctx, chainId);
   let written = 0;
   for (const [i, s] of steps.entries()) {
-    if (s.failed || !s.txHash || !TX.test(s.txHash)) continue;
+    if (s.failed || !s.txHash || !TX.test(s.txHash) || (known && !known.only.has(s.step))) continue;
     const key = `grant:${chainId}:${s.txHash.toLowerCase()}:${i}`;
     const { amount, symbol, usd } = amountOf(s);
     const shown = {

@@ -101,7 +101,7 @@ beforeEach(() => {
 })
 afterEach(() => cleanup())
 
-// Josue (2 Dec 2026), R9: a list page ranks every kind without hydrating the other products' sessions.
+// R9: a list page ranks every kind without hydrating the other products' sessions.
 describe("useHotMarkets on a chain", () => {
   it("ranks the rows of the pages' CDN copies, asking Convex only for the stored trends", async () => {
     copies.answer = "loading"
@@ -129,14 +129,6 @@ describe("useHotMarkets on a chain", () => {
     expect(markets).toHaveLength(4)
     expect(markets.find((entry) => entry.product === "borrow")?.priceUsd).toBeUndefined()
     expect(markets.find((entry) => entry.product === "loop")?.tvlUsd).toBe(3e6)
-  })
-
-  it("reads no stored trend for a caller that draws none", async () => {
-    const { result } = renderHook(() => useHotMarkets(["lend", "loop", "umbrella"], 100, 0, false))
-    expect(result.current.loading).toBe(false)
-    await act(async () => {})
-    expect(state.readOnce).toEqual([])
-    expect(result.current.markets).toHaveLength(3)
   })
 
   // S7-93: on a test network the rail shows the lists' own figures (lib/market-fixtures), with a line that ends on them.
@@ -183,7 +175,7 @@ const sandboxSessions = (loaded: boolean) => ({
 })
 
 describe("useHotMarkets in Sandbox", () => {
-  // Josue (21 Dec 2026): a refresh listed the seed catalog's markets, then swapped to the hydrated ones.
+  // A refresh listed the seed catalog's markets, then swapped to the hydrated ones.
   it("holds its rows until the Sandbox's sessions have hydrated", async () => {
     state.mode = "sandbox"
     state.sessions = sandboxSessions(false)
@@ -222,5 +214,38 @@ describe("useHotMarkets in Sandbox", () => {
     expect(result.current.markets.every((entry) => (entry.series?.length ?? 0) >= 2)).toBe(true)
     // The Sandbox keeps exactly what it drew: no row is a test network's stand-in.
     expect(result.current.markets.some((entry) => entry.fixture)).toBe(false)
+  })
+
+  it("draws its rows in the first frame of a page opened after the trends were read once", async () => {
+    state.mode = "sandbox"
+    state.sessions = sandboxSessions(true)
+    const first = renderHook(() => useHotMarkets())
+    await act(async () => {})
+    await act(async () => {})
+    expect(first.result.current.loading).toBe(false)
+    const shown = first.result.current.markets.map((entry) => `${entry.id}:${entry.series?.join(",")}`)
+    first.unmount()
+    state.readOnce = []
+    const again = renderHook(() => useHotMarkets())
+    // No frame of placeholders: the same rows and lines at once.
+    expect(again.result.current.loading).toBe(false)
+    expect(again.result.current.markets.map((entry) => `${entry.id}:${entry.series?.join(",")}`)).toEqual(shown)
+    // The trends are still read again for this page.
+    await act(async () => {})
+    expect(state.readOnce).toEqual(["markets:getLendSparklines"])
+  })
+
+  it("keeps each network's trends apart", async () => {
+    state.mode = "sandbox"
+    state.sessions = sandboxSessions(true)
+    const sandbox = renderHook(() => useHotMarkets(["lend"]))
+    await act(async () => {})
+    await act(async () => {})
+    sandbox.unmount()
+    // The same slug on a chain has not been read yet: its row waits for its own trend.
+    state.mode = "base-sepolia"
+    copies.answer = "ready"
+    const chain = renderHook(() => useHotMarkets(["lend"]))
+    expect(chain.result.current.loading).toBe(true)
   })
 })

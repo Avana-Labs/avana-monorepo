@@ -42,23 +42,23 @@ export const REWARDS_PROMO_TABS = [
  * Rendered via next/image, so the 1254² source ships downscaled as lazy WebP/AVIF.
  */
 const REWARDS_IMAGE_BY_TASK_ID: Record<string, string> = {
-  "connect-wallet": "/asset-rewards/2.png",
-  "review-risk-basics": "/asset-rewards/1.png",
-  "favorite-market": "/asset-rewards/11.png",
-  "first-lend-deposit": "/asset-rewards/3.png",
-  "supply-500-lend": "/asset-rewards/5.png",
-  "favorite-lend-market": "/asset-rewards/13.png",
-  "first-borrow": "/asset-rewards/6.png",
-  "first-repay": "/asset-rewards/10.png",
-  "pledge-uniswap-v3-position": "/asset-rewards/14.png",
-  "share-referral-link": "/asset-rewards/12.png",
-  "invite-first-wallet": "/asset-rewards/4.png",
-  "bring-3-active-users": "/asset-rewards/8.png",
-  // The set's last three, so no quest falls back to a line icon (Josue, 23 Dec): an arrow looping up around coins,
+  "connect-wallet": "/asset-rewards/w288/2.webp",
+  "review-risk-basics": "/asset-rewards/w288/1.webp",
+  "favorite-market": "/asset-rewards/w288/11.webp",
+  "first-lend-deposit": "/asset-rewards/w288/3.webp",
+  "supply-500-lend": "/asset-rewards/w288/5.webp",
+  "favorite-lend-market": "/asset-rewards/w288/13.webp",
+  "first-borrow": "/asset-rewards/w288/6.webp",
+  "first-repay": "/asset-rewards/w288/10.webp",
+  "pledge-uniswap-v3-position": "/asset-rewards/w288/14.webp",
+  "share-referral-link": "/asset-rewards/w288/12.webp",
+  "invite-first-wallet": "/asset-rewards/w288/4.webp",
+  "bring-3-active-users": "/asset-rewards/w288/8.webp",
+  // The set's last three, so no quest falls back to a line icon: an arrow looping up around coins,
   // a hand passing a coin, and the hourglass of Umbrella's cooldown.
-  "first-loop": "/asset-rewards/7.png",
-  "first-swap": "/asset-rewards/9.png",
-  "stake-umbrella": "/asset-rewards/15.png",
+  "first-loop": "/asset-rewards/w288/7.webp",
+  "first-swap": "/asset-rewards/w288/9.webp",
+  "stake-umbrella": "/asset-rewards/w288/15.webp",
 }
 
 export function imageForTask(taskId: string): string | undefined {

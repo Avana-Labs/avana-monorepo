@@ -1,12 +1,11 @@
 "use client"
 
-import Image from "next/image"
 import { useState } from "react"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import { TOKEN_ICON_TABLE_PX } from "@/app/lib/token-icon-sizes"
 import { cn } from "@/lib/utils"
 import type { HomeAssetVisual } from "@/app/lib/home-view-model"
-import { iconPassThroughLoader, sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { localIconSrc } from "@/app/lib/local-asset-icons"
 
 type TokenBubbleProps = {
   visual: HomeAssetVisual
@@ -33,15 +32,15 @@ export function TokenBubble({ visual, className }: TokenBubbleProps) {
       aria-hidden
     >
       {showIcon ? (
-        <Image
-          src={sizedLocalIconSrc(meta.iconUrl as string, TOKEN_ICON_TABLE_PX)}
+        // eslint-disable-next-line @next/next/no-img-element -- a local icon already at its size: the optimizer adds a request for nothing
+        <img
+          src={localIconSrc(meta.iconUrl as string)}
           alt={visual.symbol}
           width={TOKEN_ICON_TABLE_PX}
           height={TOKEN_ICON_TABLE_PX}
-          sizes={`${TOKEN_ICON_TABLE_PX}px`}
           className="h-full w-full object-contain"
+          decoding="sync"
           onError={() => setImgFailed(true)}
-          loader={iconPassThroughLoader}
         />
       ) : (
         visual.shortLabel

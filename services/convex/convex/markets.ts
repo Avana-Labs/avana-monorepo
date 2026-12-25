@@ -18,8 +18,9 @@ import { type HubAssetRow, type HubAssetSpokeRow } from "@avana/services-common/
 import { drawCapUnits, hubAssetKey, lendSnapshot, assetSnapshot, poolSnapshot } from "./lib/pages.ts";
 import type { DaySeries, DetailTxRow, MarketSnapshotRow, PageScope, Visual } from "./lib/uiTypes.ts";
 import { lendTotals } from "./lib/hubViews.ts";
-import { type World, bySlug, contentOf, pairVisuals, lendKey, chainOfScopeKey, hubLabelOf, loadValues, loadWorld, priceAsset, reserveKey, scopePoints, seriesNow, sliceOf, snapshotRows, symbolOf } from "./model.ts";
+import { type World, bySlug, contentOf, pairVisuals, lendKey, chainOfScopeKey, hubLabelOf, loadValues, loadWorld, loadWorldOf, priceAsset, reserveKey, scopePoints, seriesNow, sliceOf, snapshotRows, symbolOf } from "./model.ts";
 import type { HubAssetDoc, MarketDoc, SpokeReserveDoc } from "./model.ts";
+import { pairBands } from "./holders.ts";
 
 const scopeArg = v.union(v.literal("asset"), v.literal("pool"), v.literal("lend"));
 const rangeArg = v.union(v.literal("1D"), v.literal("1W"), v.literal("1M"), v.literal("3M"), v.literal("1Y"), v.literal("ALL"));
@@ -79,7 +80,7 @@ export const listLendMarketSnapshots = query({ args: {}, handler: async (ctx) =>
 export const getLendTotals = query({
   args: { chainId: v.optional(v.number()) },
   handler: async (ctx, { chainId }) => {
-    const w = await loadWorld(ctx);
+    const w = await loadWorldOf(ctx, chainId === undefined ? {} : { chainId });
     const keep = <T extends { chainId: number }>(x: T) => chainId === undefined || x.chainId === chainId;
     return lendTotals(w.hubs.filter(keep), w.hubAssets.filter(keep), (h) => hubLabelOf(w, h.chainId, h.hub), (c, t) => symbolOf(w, c, t));
   },
@@ -288,7 +289,7 @@ export const getLendHeroSeries = query({
 export const getLendSparklines = query({
   args: { slugs: v.array(v.string()) },
   handler: async (ctx, { slugs }) => {
-    const w = await loadWorld(ctx);
+    const w = await loadWorldOf(ctx, { slugs });
     const out: { slug: string; points: number[]; timestamps: number[] }[] = [];
     for (const slug of slugs.slice(0, 12)) {
       const a = w.hubAssets.find((x) => x.slug === slug);
@@ -332,7 +333,7 @@ export const getAssetHeroSeries = query({
       const intraday = await intradaySeries(ctx, "hubAssetSpoke", sliceKey, id, metric, now, borrowed, live.borrowedUsd);
       return { ...daily, intradayPoints: intraday.points };
     }
-    // "supply" is this Spoke's draw cap and "utilization" its owed share of it (Josue, 22 Dec: the Spoke's own line,
+    // "supply" is this Spoke's draw cap and "utilization" its owed share of it (the Spoke's own line,
     // never the Hub's deposits), from its slice series joined with the Hub's liquidity and price; the tip is the
     // header's figure. Price and rate stay the Hub's.
     if (metric === "supply" || metric === "utilization") {
@@ -441,7 +442,7 @@ export function pricing(w: World, log: IngestedLog, token: "asset" | "collateral
   return a ? { symbol: symbolOf(w, a.chainId, a.underlying), decimals: a.decimals, priceUsd8: BigInt(a.priceUsd8) } : null;
 }
 
-/** At most this many rows a call (the pages ask for 12 or 25): a call reads 4 logs per row it can show, never 400 (23 Dec). */
+/** At most this many rows a call (the pages ask for 12 or 25): a call reads 4 logs per row it can show, never 400. */
 const MAX_FEED_ROWS = 50;
 
 /** One page of a detail page's Activity History: its rows, newest first, and the cursor of the next page (null at the end). */
@@ -451,9 +452,26 @@ export interface TransactionsPage {
   readonly next: string | null;
 }
 
+/** Several newest-first log streams as one, newest first (time, then storage order), each read one log ahead. */
+async function* newestFirst<T extends { at: number; _creationTime: number }>(streams: readonly AsyncIterable<T>[]): AsyncGenerator<T> {
+  const readers = streams.map((stream) => stream[Symbol.asyncIterator]());
+  const heads = await Promise.all(readers.map((reader) => reader.next()));
+  for (;;) {
+    let newest = -1;
+    for (const [i, head] of heads.entries()) {
+      if (head.done) continue;
+      const best = newest < 0 ? null : (heads[newest]!.value as T);
+      if (!best || head.value.at > best.at || (head.value.at === best.at && head.value._creationTime > best._creationTime)) newest = i;
+    }
+    if (newest < 0) return;
+    yield heads[newest]!.value as T;
+    heads[newest] = await readers[newest]!.next();
+  }
+}
+
 /**
  * The market's activity rows after the log `after` (a row's `id`, or a page's `next`), newest first. The feed reads the
- * stored logs of the 30 days `ingest/apply.ts` keeps (B7, 23 Dec: the page stopped at its newest 25 rows, so a deposit
+ * stored logs of the 30 days `ingest/apply.ts` keeps (B7: the page stopped at its newest 25 rows, so a deposit
  * of two weeks ago could not be reached). A page reads at most 4 logs per row it may show and says where it stopped,
  * so a market whose logs the page does not show never reads its whole history in one call.
  */
@@ -469,19 +487,26 @@ export async function readTransactionsPage(
   const take = Math.min(Math.max(Math.floor(limit), 1), MAX_FEED_ROWS);
   const index = scope === "lend" ? "by_hub_asset" : scope === "asset" ? "by_spoke_reserve" : "by_market";
   const field = scope === "lend" ? "hubAssetKey" : scope === "asset" ? "spokeReserveKey" : "marketKey";
-  const key =
+  // A pool page is its whole pair, every fee tier and range, as its totals and its top holders are: one range's logs
+  // under them read as the market's only activity.
+  const bands = scope === "pool" ? await pairBands(ctx, row as MarketDoc) : [];
+  const keys =
     scope === "lend"
-      ? hubAssetKey(row as HubAssetDoc)
+      ? [hubAssetKey(row as HubAssetDoc)]
       : scope === "asset"
-        ? `${row.chainId}:${reserveKey(row as SpokeReserveDoc)}`
-        : chainMarketKey(row as MarketDoc);
+        ? [`${row.chainId}:${reserveKey(row as SpokeReserveDoc)}`]
+        : bands.map((band) => chainMarketKey(band as MarketDoc));
   // The cursor's own log: the page goes on below it in the index's order (time, then storage order within one time).
   const cursor = after ? await ctx.db.query("ingestedLogs").withIndex("by_key", (q) => q.eq("key", after)).unique() : null;
-  if (after && (!cursor || (cursor as unknown as Record<string, unknown>)[field] !== key)) return { rows: [], next: null };
-  const logs = ctx.db
-    .query("ingestedLogs")
-    .withIndex(index as "by_market", (q) => (cursor ? q.eq(field as "marketKey", key).lte("at", cursor.at) : q.eq(field as "marketKey", key)))
-    .order("desc");
+  if (after && (!cursor || !keys.includes(String((cursor as unknown as Record<string, unknown>)[field])))) return { rows: [], next: null };
+  const logs = newestFirst(
+    keys.map((key) =>
+      ctx.db
+        .query("ingestedLogs")
+        .withIndex(index as "by_market", (q) => (cursor ? q.eq(field as "marketKey", key).lte("at", cursor.at) : q.eq(field as "marketKey", key)))
+        .order("desc"),
+    ),
+  );
   const links = explorerLinks((await ctx.db.query("deployments").withIndex("by_chain", (q) => q.eq("chainId", row.chainId)).unique())?.explorerUrl);
   // A Spoke event names the position's proxy (`user`); its wallet was filled in at import only when the proxy's account
   // was already stored. The wallet is looked up only for the rows the page shows (lib/proxyWallets.ts, the rule the
@@ -495,7 +520,9 @@ export async function readTransactionsPage(
     if (!proxyWallets.has(memo)) proxyWallets.set(memo, (await storedWalletOfProxy(ctx, row.chainId, proxy)) ?? (await txWalletOfProxy(ctx, row.chainId, log.txHash, proxy)));
     return proxyWallets.get(memo) ?? undefined;
   };
-  const priced = (l: IngestedLog, t: "asset" | "collateral") => pricing(w, l, t);
+  const listed = new Set(w.markets.map((m) => m.slug));
+  const world = { ...w, markets: [...w.markets, ...bands.filter((band) => !listed.has(band.slug))] } as World;
+  const priced = (l: IngestedLog, t: "asset" | "collateral") => pricing(world, l, t);
   const out: DetailTxRow[] = [];
   let read = 0;
   for await (const stored of logs) {

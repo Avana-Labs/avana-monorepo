@@ -7,6 +7,7 @@ import type { RegisteredFunction } from "../_generated/server"
 import * as liquidity from "../liquidity"
 import * as prices from "../prices"
 import * as seed from "../seed"
+import * as liquidations from "../sandbox/liquidations"
 import * as onboarding from "../sandbox/onboarding"
 import * as rewards from "../sandbox/rewards"
 import * as swap from "../sandbox/swap"
@@ -24,6 +25,7 @@ export const ENGINE_MODULES: Record<string, Record<string, unknown>> = {
   liquidity,
   prices,
   seed,
+  "sandbox/liquidations": liquidations,
   "sandbox/onboarding": onboarding,
   "sandbox/rewards": rewards,
   "sandbox/swap": swap,

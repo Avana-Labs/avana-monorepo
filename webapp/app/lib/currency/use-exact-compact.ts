@@ -6,7 +6,7 @@ import { useCurrency } from "./use-currency"
 
 /**
  * "$4.97M": a compact figure with two decimals, as the detail pages' headline figures read, in the Preferences
- * currency (Josue, 22 Dec: tables and statistics show the pages' own figures, never rounded to "$5.0M").
+ * currency (tables and statistics show the pages' own figures, never rounded to "$5.0M").
  */
 export function useExactCompact(): (usd: number) => string {
   const { ctx } = useCurrency()

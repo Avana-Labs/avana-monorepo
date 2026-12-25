@@ -2,7 +2,7 @@ import { keccak256, type Hex } from "viem"
 import { describe, expect, it, vi } from "vitest"
 import { isTransientRpcError, retryingRpc, sendRawWithRetry, withRetry } from "../retry"
 
-/** A busy RPC (QuickNode 429, 8 Dec 2026): reads and sends are asked again; a revert is final; a resend counts once. */
+/** A busy RPC (QuickNode 429): reads and sends are asked again; a revert is final; a resend counts once. */
 
 const noWait = { sleep: async () => undefined }
 const http429 = Object.assign(new Error("HTTP request failed. Status: 429"), { status: 429 })

@@ -1,3 +1,5 @@
+import { evenGapColWidths, IDENTITY_FLOOR_PX, type EvenGapColumn, type EvenGapRole } from "@/app/lib/ui/even-column-gaps"
+
 /**
  * Canonical desktop table geometry and typography: the app's one table format (DS1), the Loop markets table's rows: a
  * 34px header strip with 13px muted labels, 66px rows, 15px text over 13px muted captions, 32px icons.
@@ -13,12 +15,12 @@ export const TABLE_HEADER_CELL =
  * rounded ends and 13px regular sentence-case muted labels that never wrap. Header cells add
  * only their horizontal padding (the same as their body cells) and `text-right` on numeric
  * columns. When a column hidden at some breakpoint leaves a middle cell at the strip's edge, that
- * cell rounds itself for that breakpoint (e.g. `max-md:rounded-r-lg`). The cells carry the
+ * cell rounds itself for that breakpoint (e.g. `max-md:rounded-e-lg`). The cells carry the
  * background (not the row) so the rounded ends stay round; the table needs
  * `border-separate border-spacing-0`, since cells of a collapsed table ignore border-radius.
  */
 export const TABLE_HEADER_ROW =
-  "h-[34px] text-left text-[13px] text-muted-foreground [&>th]:h-[34px] [&>th]:py-1.5 [&>th]:whitespace-nowrap [&>th]:bg-table-header [&>th]:align-middle [&>th]:text-[13px] [&>th]:font-normal [&>th]:!normal-case [&>th]:tracking-normal [&>th]:text-muted-foreground [&>th:first-child]:rounded-l-lg [&>th:last-child]:rounded-r-lg"
+  "h-[34px] text-left text-[13px] text-muted-foreground [&>th]:h-[34px] [&>th]:py-1.5 [&>th]:whitespace-nowrap [&>th]:bg-table-header [&>th]:align-middle [&>th]:text-[13px] [&>th]:font-normal [&>th]:!normal-case [&>th]:tracking-normal [&>th]:text-muted-foreground [&>th:first-child]:rounded-s-lg [&>th:last-child]:rounded-e-lg"
 
 /** Sort direction of a sortable column. */
 export type TableSortDirection = "asc" | "desc"
@@ -71,7 +73,7 @@ export const TABLE_INDEX_HEADER = "hidden pl-4 pr-2 sm:table-cell"
 export const TABLE_INDEX_BODY = `hidden pl-4 pr-2 sm:table-cell ${TABLE_CELL_INDEX}`
 
 /**
- * The `#` column of a detail or Portfolio table, phones included (C49, Josue 7 Dec 2026: those tables take the list
+ * The `#` column of a detail or Portfolio table, phones included (C49: those tables take the list
  * tables' phone look, `#` · name · one figure): 28px hugging the table's left edge on a phone, 48px from sm.
  */
 export const PHONE_INDEX_COL = "w-7 sm:w-12"
@@ -83,9 +85,9 @@ export const PHONE_INDEX_BODY = `pl-1 pr-0 sm:pl-4 sm:pr-2 ${TABLE_CELL_INDEX}`
  * header is the figure menu (`PhoneFigureColumnHeader`), its cells the figure picked (`PhoneFigureColumnCell`); every
  * other figure column hides on phones (`max-sm:hidden`), so a phone row is `#` · name · one figure.
  */
-export const PHONE_FIGURE_HEADER = "pl-2 pr-4 text-right max-sm:rounded-r-lg sm:hidden"
+export const PHONE_FIGURE_HEADER = "pl-2 pr-4 text-right max-sm:rounded-e-lg sm:hidden"
 export const PHONE_FIGURE_BODY =
-  "overflow-hidden pl-2 pr-4 text-right align-middle bg-center bg-no-repeat bg-[length:100%_calc(100%-14px)] group-hover:[background-image:linear-gradient(hsl(var(--hover-overlay)),hsl(var(--hover-overlay)))] group-hover:rounded-r-radius-lg sm:hidden"
+  "overflow-hidden pl-2 pr-4 text-right align-middle bg-center bg-no-repeat bg-[length:100%_calc(100%-14px)] group-hover:[background-image:linear-gradient(hsl(var(--hover-overlay)),hsl(var(--hover-overlay)))] group-hover:rounded-e-radius-lg sm:hidden"
 
 /** Standard data cell padding, for a 66px row. */
 export const TABLE_CELL_PADDING = "py-2 px-4"
@@ -94,7 +96,7 @@ export const TABLE_CELL_PADDING = "py-2 px-4"
 export const TABLE_CELL_PADDING_LEADING = "py-2 pl-6 pr-3"
 
 /**
- * The `#` cell and header on a phone (C41, Josue 7 Dec 2026: phones number their rows): a narrow column hugging the
+ * The `#` cell and header on a phone (C41: phones number their rows): a narrow column hugging the
  * table's left edge, the asset right after it.
  */
 export const TABLE_PHONE_INDEX_CELL = "max-sm:pl-1 max-sm:pr-0"
@@ -104,7 +106,7 @@ export const TABLE_CELL_PADDING_TRAILING = "py-2 px-4 pr-5"
 
 /**
  * Shared table row hover for lend, borrow, and dashboard tables: a band 7px shorter than the row at top and bottom
- * (52px in a 66px row), not the whole row (Josue, 22 Dec: the hover was far taller than the row's content). The row's
+ * (52px in a 66px row), not the whole row (the hover was far taller than the row's content). The row's
  * height and spacing stay; only the painted band is inset. Painted as a background image so an opaque cell (the pinned
  * column) keeps its own fill under it.
  */
@@ -286,23 +288,12 @@ export function tableColumnLayout(
 }
 
 /**
- * Every figure column of a desktop data table, at one width (Josue, 23 Dec: "the spacing is uneven"). Wide enough for
+ * Every figure column of a desktop data table, at one width. Wide enough for
  * a token amount over its USD line ("52.49K EURC") and an English heading on one line with its sort arrow; the market
  * lists' longest row (Borrow's collateral pools, five figures beside the pair at its floor) still fits whole in the
  * 1120px column at xl and the 983px row at lg.
  */
 export const TABLE_FIGURE_PX = 132
-
-/**
- * The figure width where a row holds one figure more than the market lists do at lg: Loop's table for a connected
- * wallet (Your deposit, Borrowable, Leverage, Net APY and Utilization beside the pair and the Loop button at 983px).
- */
-export const TABLE_FIGURE_NARROW_PX = 112
-
-/** `TABLE_FIGURE_PX` as literal `<col>` classes from lg, for a table that sizes its columns with classes (Loop). */
-export const TABLE_FIGURE_COL_LG_CLASS = "lg:w-[132px]"
-/** `TABLE_FIGURE_NARROW_PX` at lg, then `TABLE_FIGURE_PX` from xl, where the 1120px row has room again. */
-export const TABLE_FIGURE_COL_NARROW_LG_CLASS = "lg:w-[112px] xl:w-[132px]"
 
 /**
  * One even column system (F17): the # and the row's action columns keep their fixed widths, every figure column takes
@@ -327,6 +318,26 @@ export function evenTableColumnLayout(
   }
 }
 
+/** A column's part in `evenGapWidths`: the # and the row's buttons keep their widths, the pair column and figures share the gaps. */
+export function evenGapRole(kind: TableColumnKind | undefined): EvenGapRole {
+  if (!kind) return "figure"
+  if (kind.startsWith("index") || kind.startsWith("action") || kind === "arrow") return "fixed"
+  if (kind.startsWith("identity")) return "identity"
+  return "figure"
+}
+
+/** Columns whose content widths are known, laid out with even gaps for a row of `rowPx`; null when any is unknown. */
+function evenGapLayout(columns: readonly TableColumnSpec[], rowPx: number): { widths: string[]; minWidth: number } | null {
+  const sized: EvenGapColumn[] = []
+  for (const { kind, contentPx } of columns) {
+    const role = evenGapRole(kind)
+    if (role !== "fixed" && contentPx === undefined) return null
+    sized.push({ role, width: role === "fixed" ? TABLE_COLUMN_MIN_PX[kind] : (contentPx ?? 0) })
+  }
+  const minWidth = sized.reduce((sum, { role, width }) => sum + (role === "identity" ? IDENTITY_FLOOR_PX : width), 0)
+  return { widths: evenGapColWidths(sized, rowPx), minWidth }
+}
+
 /** Tailwind's breakpoints, as a fitted table uses them: sm 640, md 768, lg 1024, xl 1280. */
 export type TableBreakpoint = "sm" | "md" | "lg" | "xl"
 
@@ -348,16 +359,16 @@ export const TABLE_HIDDEN_BELOW: Record<TableBreakpoint, string> = {
 
 /** The header strip's rounded ends on the header cell that starts or ends a tier's visible row. */
 const TIER_ROUNDED_START: Record<TableFitTier, string> = {
-  phone: "max-sm:rounded-l-lg",
-  sm: "sm:max-md:rounded-l-lg",
-  md: "md:max-lg:rounded-l-lg",
-  lg: "lg:max-xl:rounded-l-lg",
+  phone: "max-sm:rounded-s-lg",
+  sm: "sm:max-md:rounded-s-lg",
+  md: "md:max-lg:rounded-s-lg",
+  lg: "lg:max-xl:rounded-s-lg",
 }
 const TIER_ROUNDED_END: Record<TableFitTier, string> = {
-  phone: "max-sm:rounded-r-lg",
-  sm: "sm:max-md:rounded-r-lg",
-  md: "md:max-lg:rounded-r-lg",
-  lg: "lg:max-xl:rounded-r-lg",
+  phone: "max-sm:rounded-e-lg",
+  sm: "sm:max-md:rounded-e-lg",
+  md: "md:max-lg:rounded-e-lg",
+  lg: "lg:max-xl:rounded-e-lg",
 }
 
 /**
@@ -383,8 +394,10 @@ export const PHONE_TABLE_ROW_PX = 366
  *   (`PhoneSubline`, under a `PhoneFigureHeader`).
  * - `phonePx`: that figure column's width on a 390px phone (a share of the row, so it scales with the phone). Size it
  *   to its phone header ("APY · Total Deposits"). Default: the kind's width.
+ * - `contentPx`: the widest content of the pair column or a figure column, its padding included. With one on each of
+ *   them, the table has even gaps from lg (`evenGapWidths`), the same before and after its numbers arrive.
  */
-export type TableColumnSpec = { kind: TableColumnKind; from?: TableBreakpoint; phonePx?: number }
+export type TableColumnSpec = { kind: TableColumnKind; from?: TableBreakpoint; phonePx?: number; contentPx?: number }
 
 type CssVars = Record<`--${string}`, string>
 
@@ -444,7 +457,7 @@ export function fittedTableLayout<K extends string>(
   const keys = Object.keys(columns) as K[]
   const specs = keys.map((key) => columns[key])
   const kinds = specs.map((spec) => spec.kind)
-  const full = evenTableColumnLayout(kinds)
+  const full = { ...evenTableColumnLayout(kinds), ...evenGapLayout(specs, MARKET_TABLE_TIER_PX.xl) }
   const shows = (spec: TableColumnSpec, tier: TableFitTier) =>
     spec.from === undefined || BREAKPOINT_RANK[spec.from] <= TIER_RANK[tier]
 
@@ -461,7 +474,9 @@ export function fittedTableLayout<K extends string>(
     if (tier === "phone") {
       widths = phoneWidths(shown.map((index) => specs[index]), phoneRowPx)
     } else {
-      const layout = evenTableColumnLayout(shown.map((index) => kinds[index]))
+      const layout =
+        (tier === "lg" ? evenGapLayout(shown.map((index) => specs[index]), MARKET_TABLE_TIER_PX.lg) : null) ??
+        evenTableColumnLayout(shown.map((index) => kinds[index]))
       widths = layout.widths
       minWidths[tier] = layout.minWidth
       tableVars[`--table-min-${tier}`] = `${layout.minWidth}px`
@@ -558,8 +573,11 @@ export const TABLE_DASHBOARD_INDEX_PADDING = "pl-6 pr-1"
  */
 export const SECTION_STICKY_BAR_CLASS = "sticky top-14 z-20 bg-background lg:top-12"
 
-/** Row action pill: one minimum width so Pledge / Deposit / Borrow line up; Portfolio's 88px on every page (Josue, 23 Dec). */
-export const TABLE_ACTION_BUTTON = "w-auto min-w-[88px] justify-center"
+/**
+ * Row action pill: one minimum width so Pledge / Deposit / Borrow line up; Portfolio's 88px on every page.
+ * A longer label ("Verpfänden") widens it into the gap before it and keeps its padding: it was squeezed back to 88px.
+ */
+export const TABLE_ACTION_BUTTON = "w-auto min-w-[88px] shrink-0 justify-center"
 
 /** Table element classes for the shared layout (pair with `style={{ minWidth }}`). */
 export const TABLE_FIXED = "w-full table-fixed border-separate border-spacing-0"

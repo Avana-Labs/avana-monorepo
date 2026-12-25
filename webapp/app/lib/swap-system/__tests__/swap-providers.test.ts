@@ -104,7 +104,7 @@ describe("CoW swap provider", () => {
     expect(targetSlippageBps(140, 50)).toBe(140)
   })
 
-  // Settings → Max slippage is the only slippage control (Josue, 2 Dec 2026): a value set there is the order's limit.
+  // Settings → Max slippage is the only slippage control: a value set there is the order's limit.
   it("quotes once at exactly the slippage set in Settings, even under CoW's suggestion", async () => {
     const tight = fakeClient(80)
     const provider = createCowSwapProvider(config, tight.client)

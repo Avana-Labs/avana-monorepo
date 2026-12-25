@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// 23 Dec deep dive: Ask AI quotes every market figure in the unit and with the premium its page shows, on Sepolia and
+// Ask AI quotes every market figure in the unit and with the premium its page shows, on Sepolia and
 // in Sandbox ("4.90% APR" for a Spoke the Borrow list shows at 5.02% APY with a green "+0.51–2.54%").
 
 import { describe, expect, test } from "vitest"
@@ -109,7 +109,7 @@ describe("sandboxMarkets: the Sandbox's own figures", () => {
     expect(result.markets.find((row) => row.kind === "earn")).toMatchObject({ supplyApyPct: 2.84, riskPremiumPct: 0.5 })
     const loops = sandboxMarkets(shot, "which loop pays most")!
     expect(loops.markets.find((row) => row.kind === "loop")).toMatchObject({ borrowApyPct: 5.02, riskPremiumPct: 1.3 })
-    expect(loops.note).toMatch(/never an APY/)
+    expect(String(loops.note)).toMatch(/never an APY/)
   })
 })
 

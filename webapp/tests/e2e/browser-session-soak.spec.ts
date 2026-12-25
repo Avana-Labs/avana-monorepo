@@ -5,7 +5,7 @@ const INTERACTION_DELAY_MS = Number(process.env.BROWSER_SOAK_INTERACTION_DELAY_M
 const BASE_URL = process.env.BROWSER_SOAK_BASE_URL ?? process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000"
 const WAIT_UNTIL = process.env.BROWSER_SOAK_WAIT_UNTIL === "domcontentloaded" ? "domcontentloaded" : "load"
 
-const routes = ["/borrow", "/lend", "/portfolio"] as const
+const routes = ["/borrow", "/earn", "/portfolio"] as const
 
 test.describe.configure({ mode: "parallel" })
 

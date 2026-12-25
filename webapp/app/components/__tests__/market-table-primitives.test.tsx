@@ -35,7 +35,7 @@ const body = (
   </tbody>
 )
 
-// M1 (3 Dec 2026): Portfolio 2's tables pass a plain layout and must render exactly as before.
+// M1: Portfolio 2's tables pass a plain layout and must render exactly as before.
 describe("ScrollableTable with a plain layout", () => {
   it("keeps its phone column widths, snapping and min width", () => {
     const layout = tableColumnLayout(["index", "identity", "compact", "metric"])

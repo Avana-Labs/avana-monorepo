@@ -66,8 +66,8 @@ export function buildLendFaqs(symbol: string, name: string): FaqContent[] {
 }
 
 /** General FAQs for an LP collateral pool (templated by pair name). */
-export function buildPoolFaqs(name: string): FaqContent[] {
-  return [
+export function buildPoolFaqs(name: string, options: { fullRangeOnly?: boolean } = {}): FaqContent[] {
+  const faqs: FaqContent[] = [
     {
       question: `What is ${name}?`,
       answer: `${name} is an LP pool you can post as collateral on Avana. The position earns swap fees in the underlying DEX, and Avana uses its value — after risk parameters — to unlock borrow power.`,
@@ -93,4 +93,6 @@ export function buildPoolFaqs(name: string): FaqContent[] {
         "In concentrated-liquidity pools, the position can stop earning fees until price returns to range. Collateral value can also concentrate into one token, which changes health factor. Tighter ranges can earn more but need more active management.",
     },
   ]
+  // A venue that only has full-range positions (Uniswap v2, Aerodrome Basic) has no range for the price to leave.
+  return options.fullRangeOnly ? faqs.slice(0, -1) : faqs
 }

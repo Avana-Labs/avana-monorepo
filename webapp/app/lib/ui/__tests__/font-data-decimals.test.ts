@@ -20,3 +20,11 @@ describe("font-data decimal tracking", () => {
     expect(globals).toMatch(/\.tabular-nums\s*\{[^}]*white-space:\s*nowrap/s)
   })
 })
+
+describe("Chinese text", () => {
+  it("takes Windows' own screen font after Diatype, in Chinese alone (Japanese draws the same characters its own way)", () => {
+    const globals = readFileSync(resolve(__dirname, "../../../globals.css"), "utf8")
+    expect(globals).toMatch(/:root:lang\(zh\) \{\s*--font-body: var\(--font-diatype-variable\), "Microsoft YaHei";/)
+    expect(globals.match(/YaHei"/g)).toHaveLength(1)
+  })
+})

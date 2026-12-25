@@ -14,16 +14,6 @@ async function resolveConnectSrc() {
 }
 
 describe("CSP connect-src (#137)", () => {
-  it("allows configured browser RPC origins in production", async () => {
-    vi.stubEnv("NEXT_PUBLIC_RPC_ETHEREUM", "http://127.0.0.1:8545/")
-    vi.stubEnv("NEXT_PUBLIC_RPC_BASE", "https://sepolia.base.org/rpc")
-    const origins = await resolveConnectSrc()
-    expect(origins).toContain("http://127.0.0.1:8545")
-    expect(origins).toContain("https://sepolia.base.org")
-    expect(origins).not.toContain("https:")
-    expect(origins).not.toContain("http:")
-  })
-
   beforeEach(() => {
     vi.stubEnv("NEXT_PUBLIC_CONVEX_URL", "https://example-app.convex.cloud")
     vi.stubEnv("NEXT_PUBLIC_CONVEX_SITE_URL", "https://example-app.convex.site")
@@ -80,9 +70,13 @@ describe("CSP connect-src (#137)", () => {
     expect(cowRelated).toEqual(["https://api.cow.fi"])
   })
 
+  it("never names the configured RPC: the browser reads through the relay and the public nodes", async () => {
+    vi.stubEnv("NEXT_PUBLIC_RPC_ETHEREUM", "https://paid-node.example/")
+    vi.stubEnv("NEXT_PUBLIC_RPC_BASE", "https://paid-node-base.example/rpc")
+    expect((await resolveConnectSrc()).filter((source) => source.includes("paid-node"))).toEqual([])
+  })
+
   it("lists exactly the expected production sources, so nothing broader slips in", async () => {
-    vi.stubEnv("NEXT_PUBLIC_RPC_ETHEREUM", "")
-    vi.stubEnv("NEXT_PUBLIC_RPC_BASE", "")
     const sources = await resolveConnectSrc()
     expect(sources).toEqual([
       "'self'",

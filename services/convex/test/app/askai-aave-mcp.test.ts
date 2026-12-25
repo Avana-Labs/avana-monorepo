@@ -224,6 +224,22 @@ describe("Aave read-only MCP boundary", () => {
     expect(fetcher).toHaveBeenCalledTimes(1)
   })
 
+  it("serves one answer's market read to the next ones, and never a wallet's", async () => {
+    const kept = new Map<string, string>()
+    const shared = { read: async (key: string) => kept.get(key) ?? null, save: async (key: string, json: string) => void kept.set(key, json) }
+    const fetcher = vi.fn(async () => response({ total: 1 }))
+    const answer = () => new AaveMcpClient(fetcher, undefined, undefined, shared)
+    for (let asker = 0; asker < 5; asker += 1) expect(await answer().call("get_chains", { version: "all" })).toEqual({ total: 1 })
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    for (let asker = 0; asker < 2; asker += 1) await answer().call("get_user_summary", { user: "0x1" })
+    await answer().call("get_markets", { user: "0x1" })
+    expect(fetcher).toHaveBeenCalledTimes(4)
+    expect(kept.size).toBe(1)
+    // A shared copy that cannot be read or kept changes nothing.
+    const broken = { read: async () => Promise.reject(new Error("down")), save: async () => Promise.reject(new Error("down")) }
+    expect(await new AaveMcpClient(fetcher, undefined, undefined, broken).call("get_chains")).toEqual({ total: 1 })
+  })
+
   it("rejects malformed replies and never draws an empty or invalid history", async () => {
     await expect(new AaveMcpClient(async () => response(undefined)).call("get_chains")).rejects.toThrow()
     expect(aaveApyVisual([{ date: "bad", apyPct: "4" }], "USDC", "borrow", "day")).toBeUndefined()

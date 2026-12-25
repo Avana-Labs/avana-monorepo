@@ -81,7 +81,29 @@ describe("the check on an answer's figures", () => {
   })
 })
 
-// Live check 23 Dec: a French answer's "214 974,92 ARB" was read as "214" and "974", and both were flagged "Not found
+// "Not found in your data: 8.05" (and 5.05%, 105.05) on Ask AI's own arithmetic on figures it was given.
+describe("figures Ask AI computed itself", () => {
+  const read = { markets: [{ symbol: "GHO", supplyApyPct: 4.06, premiumPct: 0.99 }, { symbol: "USDC", borrowApyPct: 4.8 }] }
+
+  it.each([
+    ["a base plus its premium", "GHO earns 4.06% APY (+0.99% risk premium), 5.05% in all."],
+    ["a rate applied to the question's amount", "100 GHO at 5.05% grows to 105.05 GHO in a year."],
+    ["the interest it earns, and by the month", "On 100 GHO at 4.06% + 0.99% that is 5.05 GHO a year, about 0.42 a month."],
+    ["a gap of two rates", "Earn pays 4.06% and Borrow costs 4.80%, a gap of 0.74%."],
+    ["a percent as a ratio", "4.06% is 0.0406 as a ratio."],
+  ])("accepts %s", (_what, answer) => {
+    expect(ungroundedNumbers(answer, read, "If I deposit 100 GHO, what will I have?")).toEqual([])
+  })
+
+  it.each([
+    ["an invented rate beside real ones", "GHO earns 4.06% APY (+0.99% risk premium), and USDT earns 7.31%.", "7.31%"],
+    ["an invented amount", "At 4.06% + 0.99%, 100 GHO grows to 112.40 GHO in a year.", "112.40"],
+  ])("still catches %s", (_what, answer, madeUp) => {
+    expect(ungroundedNumbers(answer, read, "If I deposit 100 GHO, what will I have?")).toEqual([madeUp])
+  })
+})
+
+// A French answer's "214 974,92 ARB" was read as "214" and "974", and both were flagged "Not found
 // in your data" though the wallet held exactly that.
 describe("French and German figures", () => {
   it("reads them whole, as written, and grounds them like English ones", () => {

@@ -9,7 +9,7 @@ const axeSource = readFileSync(lighthouseRequire.resolve("axe-core/axe.min.js"),
 type AxeViolation = { id: string; impact: string | null; nodes: { target: string[]; failureSummary?: string }[] }
 type AxeRunner = { run: (root: Document, options: object) => Promise<{ violations: AxeViolation[] }> }
 
-const publicRoutes = ["/borrow", "/lend", "/portfolio"]
+const publicRoutes = ["/borrow", "/earn", "/portfolio"]
 const accessibleRoutes = ["/", ...publicRoutes]
 
 async function assertPageFits(page: Page) {
@@ -108,7 +108,7 @@ for (const width of [390, 1280]) {
 
   test(`market explainers close and restore scrolling at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
-    for (const route of ["/borrow", "/lend"]) {
+    for (const route of ["/borrow", "/earn"]) {
       await page.goto(route, { waitUntil: "domcontentloaded" })
       await page.getByRole("button", { name: "How it works", exact: true }).first().click()
       await expect(page.getByRole("dialog")).toBeVisible()

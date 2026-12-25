@@ -25,7 +25,7 @@ export async function checkChain(rpc: Rpc, expectedChainId: number): Promise<num
 const erc20 = parseAbi([
   "function balanceOf(address) view returns (uint256)",
   "function decimals() view returns (uint8)",
-  "function transfer(address to, uint256 amount) returns (bool)",
+  "function transferFrom(address from, address to, uint256 amount) returns (bool)",
 ])
 const testToken = parseAbi(["function MINTER() view returns (address)", "function mint(address to, uint256 amount)"])
 
@@ -46,8 +46,8 @@ export async function tokenMinter(rpc: Rpc, token: Address): Promise<Address | n
 /** Calldata of TestToken.mint(to, amount). */
 export const mintData = (to: Address, amount: bigint): Hex => encodeFunctionData({ abi: testToken, functionName: "mint", args: [to, amount] })
 
-/** Calldata of ERC20.transfer(to, amount). */
-export const transferData = (to: Address, amount: bigint): Hex => encodeFunctionData({ abi: erc20, functionName: "transfer", args: [to, amount] })
+/** Calldata of ERC20.transferFrom(from, to, amount). */
+export const transferFromData = (from: Address, to: Address, amount: bigint): Hex => encodeFunctionData({ abi: erc20, functionName: "transferFrom", args: [from, to, amount] })
 
 export async function tokenBalance(rpc: Rpc, token: Address, holder: Address): Promise<bigint> {
   const out = await call(rpc, token, encodeFunctionData({ abi: erc20, functionName: "balanceOf", args: [holder] }))

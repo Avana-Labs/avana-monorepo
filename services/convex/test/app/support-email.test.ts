@@ -5,14 +5,20 @@
 // through Resend or skips cleanly without its settings, and the weekly report adds up one week against the week before
 // from rows the app already stores.
 
+import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test"
 import { convexTest } from "convex-test"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { api, internal } from "../../convex/_generated/api"
 import schema from "../../convex/schema"
+import { MAX_SIGNED_IN_REQUESTS_PER_HOUR } from "../../convex/support"
 import { formatWeeklyReport, versus, WEEK_MS } from "../../convex/weeklyReport"
 
 const modules = import.meta.glob("../../convex/**/*.*s")
-const harness = () => convexTest(schema, modules)
+function harness() {
+  const t = convexTest(schema, modules)
+  registerRateLimiter(t)
+  return t
+}
 type Harness = ReturnType<typeof harness>
 const WALLET = "0xabc0000000000000000000000000000000000001"
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -77,6 +83,20 @@ describe("support request email", () => {
     expect(pending).toHaveLength(1)
     expect(pending[0]!.args[0]).toMatchObject({ wallet: WALLET, topicLabel: "Login", message: request.message })
     expect(await t.query(internal.support.listRecentSupportRequests, {})).toHaveLength(1)
+  })
+
+  test("past the signed-in wallets' shared cap, one email an hour tells the team and the rest are only stored", async () => {
+    vi.useFakeTimers()
+    stubFetch()
+    configureEmail()
+    const t = harness()
+    const sender = (n: number) => t.withIdentity({ subject: `0x${n.toString(16).padStart(40, "0")}` })
+    for (let i = 1; i <= MAX_SIGNED_IN_REQUESTS_PER_HOUR + 3; i++) await sender(i).mutation(api.support.submitSupportRequest, request)
+
+    const pending = await pendingEmails(t)
+    expect(pending).toHaveLength(MAX_SIGNED_IN_REQUESTS_PER_HOUR + 1)
+    expect(pending.filter((job) => /stored without an email/.test((job.args[0] as { message: string }).message))).toHaveLength(1)
+    expect(await t.run(async (ctx) => (await ctx.db.query("supportRequests").collect()).length)).toBe(MAX_SIGNED_IN_REQUESTS_PER_HOUR + 3)
   })
 
   test("without the email settings the request is stored and no action is scheduled", async () => {
@@ -228,7 +248,10 @@ describe("weekly report", () => {
     const fetchMock = stubFetch()
     configureEmail()
     const t = harness()
-    await seedWeek(t, Date.now() - 1_000)
+    // Its own clock: the report's week ends when it runs, and a row stored in that same millisecond fell outside it.
+    vi.useFakeTimers({ toFake: ["Date"] })
+    await seedWeek(t, Date.now())
+    vi.setSystemTime(Date.now() + 1_000)
 
     const result = await t.action(internal.weeklyReport.sendWeeklyReport, {})
     expect(result).toEqual({ sent: true, id: "email_1" })

@@ -1,5 +1,6 @@
 "use client"
 
+import { FIT_ROOT_ATTRIBUTE } from "@/app/components/action-page/use-fits-screen"
 import { useEffect, useState } from "react"
 import type { Hex } from "viem"
 import type { ActionSuccessUi } from "@/app/lib/action-system/contracts"
@@ -14,6 +15,7 @@ import { chainExplorerBase, explorerButtonLabel, explorerTxUrl, REAL_TX_HASH } f
 import { rememberIntentToken } from "@/app/lib/activity/intent-token-hints"
 import { rememberReceipt } from "@/app/lib/activity/receipt-snapshots"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { successGlowRef } from "@/app/lib/motion/distortion-wave"
 
 /** Sandbox receipts carry `sim-…` hashes: simulated in this tab, never sent to a chain. */
@@ -38,6 +40,7 @@ export function ActionSuccessStage({
   networkCost?: NetworkCostAction
 }) {
   const receipt = success.receiptContext
+  const { t } = useTranslation()
   const networkCostLabel = useNetworkCostLabel(networkCost)
   const hash = success.receiptHash
   const [confirmed, setConfirmed] = useState<{
@@ -81,7 +84,7 @@ export function ActionSuccessStage({
   // The amount's token symbol drives the icon; an amount in dollars (a Loop's position value) has none. An LP pair
   // ("… WETH / USDC") shows both tokens.
   // A pledge's amount is in dollars: its pool ("WETH / USDC") is the market, so the receipt and the Activity row name
-  // the pair instead of a grey icon and the hash (B1w, 15 Dec Sepolia run).
+  // the pair instead of a grey icon and the hash (B1w).
   const PAIR = /([A-Za-z][A-Za-z0-9.-]*)\s\/\s([A-Za-z][A-Za-z0-9.-]*)$/
   const lastWord = receipt?.amountLabel.split(" ").slice(-1)[0] ?? ""
   // A token amount ("300 GHO" borrowed or repaid) shows that token, not its market's LP pair (#20).
@@ -155,11 +158,19 @@ export function ActionSuccessStage({
   }, [hash, remembered])
 
   return (
-    <div ref={successGlowRef} data-testid="action-success-stage" className="space-y-4">
+    <div
+      ref={successGlowRef}
+      data-testid="action-success-stage"
+      {...{ [FIT_ROOT_ATTRIBUTE]: "" }}
+      // What ran, for the Ask AI card's own "Done" line and what the chat is told (its amount can be changed before it runs).
+      data-receipt={receipt?.amountLabel ? `${t(receipt.verb)} ${receipt.amountLabel}` : undefined}
+      data-receipt-fee={data.platformFeeUsd ? (data.platformFeeUsd < 0.01 ? "<$0.01" : `$${data.platformFeeUsd.toFixed(2)}`) : undefined}
+      className="space-y-4"
+    >
       <TransactionReceipt data={data} />
 
       {/* Pinned on a phone like the form's and the review's: a receipt taller than the sheet cut Done and View
-          portfolio off below the screen (23 Dec, Ask AI sheet at 375 px). */}
+          portfolio off below the screen (Ask AI sheet at 375 px). */}
       <ActionFooter
         sticky
         primaryLabel={success.primaryCtaLabel}

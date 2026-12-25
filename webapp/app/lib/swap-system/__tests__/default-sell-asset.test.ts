@@ -8,7 +8,7 @@ const options = {
 }
 const wallet = (assetId: string, amount: number) => ({ assetId, amount, sourceType: "wallet" })
 
-// Josue, 2 Dec 2026: a market's Swap tab buys the market's token and never sells the same token.
+// A market's Swap tab buys the market's token and never sells the same token.
 describe("default Sell token of a swap that names what it buys", () => {
   it("is USDC while the wallet holds some, never the bought token", () => {
     expect(defaultSellAssetId("eth", [wallet("eth", 7.5), wallet("usdc", 10), wallet("wbtc", 1)], options)).toBe("usdc")

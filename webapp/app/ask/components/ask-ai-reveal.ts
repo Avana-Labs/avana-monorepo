@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react"
 
 /** The reveal drains what has arrived in about this long, so it keeps pace with the model without bursts. */
 const CATCH_UP_SECONDS = 0.6
+/** Once the reply is whole, what is left of it plays out in this long: nothing more is coming to keep pace with. */
+const FINISH_SECONDS = 0.3
 const MIN_CHARS_PER_SECOND = 60
 const MAX_CHARS_PER_SECOND = 1_200
 /** A run this long with no space (a language written without them, a long address) is shown as it comes. */
@@ -19,13 +21,15 @@ function wordEdge(text: string, at: number): number {
 /**
  * A reply as it is played out: the server saves it in chunks several times a second, and this shows it word by word
  * on the screen's own frames, faster when more is waiting and never in blocks. A reply that was already written shows
- * whole; one that finishes mid-play is played to its end. With motion reduced, or the tab hidden, it shows what there is.
+ * whole; one that finishes mid-play is played to its end, quickly. With motion reduced, or the tab hidden, it shows what there is.
  */
 export function useRevealedText(text: string, streaming: boolean): [visible: string, playing: boolean] {
   const [shown, setShown] = useState(streaming ? 0 : text.length)
   const cursor = useRef(shown)
   const latest = useRef(text)
   latest.current = text
+  const writing = useRef(streaming)
+  writing.current = streaming
   const playing = shown < text.length
 
   useEffect(() => {
@@ -33,11 +37,18 @@ export function useRevealedText(text: string, streaming: boolean): [visible: str
     const still = () => document.hidden || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
     let frame = 0
     let last = performance.now()
+    /** When the whole reply was first here, on the frames' clock. */
+    let wholeAt: number | null = null
     const step = (now: number) => {
       const full = latest.current
       const seconds = Math.min(now - last, 100) / 1_000
       last = now
-      const rate = Math.min(MAX_CHARS_PER_SECOND, Math.max(MIN_CHARS_PER_SECOND, (full.length - cursor.current) / CATCH_UP_SECONDS))
+      wholeAt = writing.current ? null : (wholeAt ?? now - seconds * 1_000)
+      const left = full.length - cursor.current
+      const rate =
+        wholeAt === null
+          ? Math.min(MAX_CHARS_PER_SECOND, Math.max(MIN_CHARS_PER_SECOND, left / CATCH_UP_SECONDS))
+          : Math.max(MIN_CHARS_PER_SECOND, left / Math.max(seconds, FINISH_SECONDS - (now - seconds * 1_000 - wholeAt) / 1_000))
       cursor.current = still() ? full.length : Math.min(full.length, cursor.current + rate * seconds)
       const edge = cursor.current >= full.length ? full.length : wordEdge(full, cursor.current)
       setShown((was) => Math.max(was, edge))

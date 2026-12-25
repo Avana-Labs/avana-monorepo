@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // A wallet's reward points for the dashboard (`wallet.rewards.summary`): quest and fee points from the ledger's running
-// totals plus tenure points computed from the membership. Public like the membership it reads: every source is chain
-// activity or the wallet's own first visit. `wallet.rewards.history` lists the ledger's awards and the redemptions,
-// newest first, a page at a time.
+// totals plus tenure points computed from the membership. `wallet.rewards.history` lists the ledger's awards and the
+// redemptions, newest first, a page at a time. Only the wallet's own session reads either: they name what it did in the
+// app (pinned, shared, joined) and when. Anyone else reads the answer of a wallet with no activity.
 
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
+import { getAddress } from "viem";
+import { isSessionWallet } from "../walletAuth";
 import { internal } from "../_generated/api";
 import { internalMutation, query } from "../_generated/server";
+import { shortWallet } from "../lib/format.ts";
 import { QUEST_RULES_SINCE_MS } from "./backfillStore.ts";
 import { activeRedemptions, pointBalance, redemptionRules, type RedemptionRules } from "../lib/redemption.ts";
 
@@ -34,6 +37,9 @@ export const summary = query({
   handler: async (ctx, { wallet }): Promise<RewardsSummary> => {
     if (!/^0x[0-9a-fA-F]{40}$/.test(wallet)) throw new Error("wallet is a 20-byte address");
     const w = wallet.toLowerCase();
+    if (!(await isSessionWallet(ctx, w))) {
+      return { earnedPoints: 0, tenurePoints: 0, questPoints: 0, feePoints: 0, completedQuests: [], historyChecked: true, redeemedPoints: 0, availablePoints: 0, redemption: await redemptionRules(ctx), activeRedemptions: [] };
+    }
     const now = Date.now();
     const [balance, deployments, backfills, redemption, active] = await Promise.all([
       pointBalance(ctx, w, now),
@@ -88,7 +94,7 @@ function parseCursor(cursor: string | null): HistoryCursor | null {
 
 /**
  * The wallet's reward history newest first: quest and fee awards from the ledger and point redemptions, merged by time.
- * Public like `summary`. The cursor is this query's own (`continueCursor` of the previous page).
+ * The wallet's own session only, as `summary`. The cursor is this query's own (`continueCursor` of the previous page).
  */
 export const history = query({
   args: { wallet: v.string(), paginationOpts: paginationOptsValidator },
@@ -97,6 +103,7 @@ export const history = query({
     const w = wallet.toLowerCase();
     const n = Math.min(Math.max(Math.floor(paginationOpts.numItems), 1), 100);
     const before = parseCursor(paginationOpts.cursor);
+    if (!(await isSessionWallet(ctx, w))) return { page: [], isDone: true, continueCursor: JSON.stringify({ at: 0, skip: [] }) };
     const skip = new Set(before?.skip ?? []);
     const take = n + skip.size + 1;
     const [events, redemptions] = await Promise.all([
@@ -137,9 +144,9 @@ export interface PointsBoardRow {
 
 /**
  * The points leaderboard: every wallet with quest or fee points, the top 100 by those points, ties sharing a rank.
- * `me` is the given wallet's own place, always there when a wallet is given (0 points ranks after every listed
- * wallet), so the board never reads empty to a connected wallet. Public like `summary`: every source is chain
- * activity or the wallet's own first visit.
+ * `me` is the signed-in wallet's own place, always there when it asks (0 points ranks after every listed wallet), so
+ * the board never reads empty to it, and never given for another wallet. Wallets leave shortened (`0x1234…abcd`): full addresses made the board a
+ * list of our users.
  */
 export const leaderboard = query({
   args: { wallet: v.optional(v.string()) },
@@ -160,14 +167,15 @@ export const leaderboard = query({
         invited: await invitedOf(r.wallet),
       })),
     );
-    if (!wallet) return { rows, me: null };
-    const w = wallet.toLowerCase();
+    const shown = rows.map((r) => ({ ...r, wallet: shortWallet(getAddress(r.wallet)) }));
+    const w = wallet?.toLowerCase();
+    if (!w || !(await isSessionWallet(ctx, w))) return { rows: shown, me: null };
     const listed = rows.find((r) => r.wallet === w);
-    if (listed) return { rows, me: { rank: listed.rank, points: listed.points, quests: listed.quests, invited: listed.invited } };
+    if (listed) return { rows: shown, me: { rank: listed.rank, points: listed.points, quests: listed.quests, invited: listed.invited } };
     const mine = await ctx.db.query("rewardTotals").withIndex("by_wallet", (q) => q.eq("wallet", w)).unique();
     const points = mine ? pointsOf(mine) : 0;
     const ahead = await ctx.db.query("rewardTotals").withIndex("by_points", (q) => q.gt("points", points)).take(BOARD_RANK_SCAN);
-    return { rows, me: { rank: Math.max(ahead.length, rows.filter((r) => r.points > points).length) + 1, points, quests: mine?.questIds.length ?? 0, invited: await invitedOf(w) } };
+    return { rows: shown, me: { rank: Math.max(ahead.length, rows.filter((r) => r.points > points).length) + 1, points, quests: mine?.questIds.length ?? 0, invited: await invitedOf(w) } };
   },
 });
 

@@ -37,21 +37,22 @@ export function debtUnitPriceUsd6(state: BorrowSession["state"], position: DebtU
 }
 
 /**
- * The LP to pledge, in USD6. Max shows the balance cut to cents, so a typed amount within a cent of the whole balance
- * pledges all of it: the cut left $0.01 of LP dust in the wallet.
+ * The LP to pledge, in USD6. Max shows the balance rounded to the cent, up to half a cent over it, so an amount that
+ * close pledges all of it, never more than is held. One within a cent under it does too: that left $0.01 of LP dust.
  */
 export function pledgeAmountUsd6(typedUsd6: bigint, availableUsd6: bigint): bigint {
   const gap = availableUsd6 - typedUsd6
-  return gap > 0n && gap < 10_000n ? availableUsd6 : typedUsd6
+  return gap >= -5_000n && gap < 10_000n ? availableUsd6 : typedUsd6
 }
 
 /**
- * What picking an LP position fills on Pledge: the wallet's LP value in that market, in USD, cut to cents from its raw
- * USD6 value so it never exceeds what the wallet holds. A float floor of `usd × 100` lost a cent (570.67 filled
- * 570.66, M26). Nothing held fills nothing.
+ * What picking an LP position fills on Pledge: the wallet's LP value in that market, in USD, rounded to the cent as
+ * Portfolio and Borrow show it. Cut instead, one LP read $10,316.20 here and $10,316.21 there. `pledgeAmountUsd6`
+ * keeps the pledge at what the wallet holds. From the raw USD6 value, as a float product lost a cent (M26). Nothing
+ * held fills nothing.
  */
 export function pledgeFillAmount(lpUsd6: bigint): string {
-  return lpUsd6 > 0n ? maxFillAmount(formatUnits(lpUsd6, 6), 2) : ""
+  return lpUsd6 > 0n ? maxFillAmount(formatUnits((lpUsd6 + 5_000n) / 10_000n, 2), 2) : ""
 }
 
 /**

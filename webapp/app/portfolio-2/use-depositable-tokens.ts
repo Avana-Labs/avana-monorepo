@@ -53,7 +53,7 @@ export function joinDepositableTokens(
       balance: (current?.balance ?? 0) + row.amount,
       valueUsd: (current?.valueUsd ?? 0) + row.valueUsd,
       // Supply APY, the rate My deposits, /lend and the deposit form show: totalApy added the rewards APR on top, so
-      // frxUSD read 4.99% deposited and 5.99% available (run 7).
+      // frxUSD read 4.99% deposited and 5.99% available.
       apyPct: match.market.supplyApy * 100,
     })
   }
@@ -67,7 +67,7 @@ export function joinDepositableTokens(
 /** A liquid token the wallet holds (no LP tokens), its balances summed. */
 export type WalletHolding = { symbol: string; balance: number; valueUsd: number }
 
-/** The wallet's liquid priced tokens, largest value first (For you's Loop card reads which tokens it holds). */
+/** The wallet's liquid priced tokens, largest value first. */
 export function walletHoldings(rows: readonly DashboardWalletBalanceRow[]): WalletHolding[] {
   const bySymbol = new Map<string, WalletHolding>()
   for (const row of rows) {

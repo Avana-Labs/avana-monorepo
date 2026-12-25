@@ -172,7 +172,7 @@ export function walletStepStatuses(steps: readonly WalletStep[], log: readonly W
 
 /*
  * The chain side of the action in flight, after the wallet answers: the hash once it is sent, the block once it is
- * mined. The processing stage narrates these real steps instead of timed lines (B1m, 15 Dec Sepolia run).
+ * mined. The processing stage narrates these real steps instead of timed lines (B1m).
  */
 export type ChainProgress = { hash?: string; block?: bigint | number | null; sentAt?: number; chainId?: number }
 let chain: ChainProgress = {}

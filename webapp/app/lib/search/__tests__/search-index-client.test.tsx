@@ -6,7 +6,7 @@ function setNetworkCookie(mode: string) {
   document.cookie = `avana_network_mode=${mode}; path=/`
 }
 
-// QA, 22 Dec: on Sepolia the search listed the Sandbox markets. The index is read for the tab's own network, named
+// On Sepolia the search listed the Sandbox markets. The index is read for the tab's own network, named
 // in the address, and read again when the network changes.
 describe("search index client", () => {
   afterEach(() => {

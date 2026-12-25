@@ -63,14 +63,14 @@ export function reserveCaption(assetName: string | null | undefined): string | n
  * M36: each column's narrowest whole width at the type scale, padding included: the #; the reserve's 32px icon by
  * "WETH reserve"; Deposited's "99,999.99 USDC"; In cooldown's and Rewards' headers with their help icons; the h-8 Claim
  * button. The table takes them as shares of its width, so its columns never add up to more than the section. The reserve
- * column has the room the figures' columns spare (R1#20, 23 Dec 2026: "USDC rese…" cut by 5px at 1440, where the
+ * column has the room the figures' columns spare (R1#20: "USDC rese…" cut by 5px at 1440, where the
  * section is the table's 680px). The cells inset 12px rather than the lists' 16px (CELL_X below), and In cooldown has the
- * room "In cooldown ⓘ" needs on one line (P9, 23 Dec: it wrapped at 1440), as do the German, French, Portuguese,
- * Russian and Turkish headings; a longer translation still wraps to two lines at most inside its strip. T10 (23 Dec):
+ * room "In cooldown ⓘ" needs on one line (P9: it wrapped at 1440), as do the German, French, Portuguese,
+ * Russian and Turkish headings; a longer translation still wraps to two lines at most inside its strip. T10:
  * with the shorter reserve words ("WETH Reserve", the longest at ~101px) the reserve column gives 4px and In cooldown
  * 1px to Rewards, so "Recompensas" and "Récompenses" (~82px) stay inside their column instead of running into Claim's.
  */
-// No In cooldown column (Josue, 23 Dec: redundant): a tag beside the reserve's name says "Cooldown", and the reserve
+// No In cooldown column (redundant): a tag beside the reserve's name says "Cooldown", and the reserve
 // column takes its room.
 export const POSITION_COLUMN_MIN_PX = [40, 295, 124, 107, 108] as const
 
@@ -121,7 +121,7 @@ export function UmbrellaPositions({
       <ActionMetricHelp text={t(hint)} topic={t(label)} />
     </span>
   )
-  // Empty-states spec, section 5 (Josue, 2 Dec 2026): a guest gets one line, a read in flight or one that failed says
+  // Empty-states spec, section 5: a guest gets one line, a read in flight or one that failed says
   // so, and only a wallet whose reserves all read with nothing in them has "no positions yet", with Stake.
   const loading = !loaded || entries.some((entry) => entry.market && !entry.position && !entry.walletError)
   // A guest's one connect line is in the hero above; the table stays empty rather than repeating it.
@@ -376,7 +376,7 @@ function UmbrellaPositionRow({
           <Button
             size="table"
             variant="table-secondary"
-            // Below lg the pinned bar's Manage holds Claim: no second button in the row (run 7, 768px).
+            // Below lg the pinned bar's Manage holds Claim: no second button in the row (768px).
             className={cn(ROW_BUTTON_CLASS, "max-lg:hidden")}
             disabled={!position.rewards.some((reward) => reward.amount > 0n)}
             onClick={() => onAction(entry.id, "claim")}

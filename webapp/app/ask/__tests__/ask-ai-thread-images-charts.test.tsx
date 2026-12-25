@@ -24,7 +24,7 @@ vi.mock("@convex-dev/agent/react", () => ({ useUIMessages: () => messagesMock() 
 
 import { AskAIPageClient, messageFileChips, messageImageUrls, userImageUrls } from "../ask-ai-page-client"
 
-// The chat this tab had open: /ask itself lands on a new chat (23 Dec deep dive), so these tests reopen it.
+// The chat this tab had open: /ask itself lands on a new chat, so these tests reopen it.
 beforeEach(() => window.sessionStorage.setItem("avana.ask-ai.active-thread", "thread-test"))
 afterEach(() => {
   cleanup()
@@ -59,7 +59,7 @@ describe("Ask AI thread: images and price charts", () => {
     const images = screen.getByTestId("ask-ai-user-images")
     // The pruned one (url null) is left out.
     expect(images.querySelector("img")).toHaveAttribute("src", IMAGE)
-    // A tap opens it in the viewer over the chat, not a new tab (24 Dec).
+    // A tap opens it in the viewer over the chat, not a new tab.
     fireEvent.click(within(images).getByRole("button", { name: "Open image" }))
     expect(screen.getByTestId("ask-ai-image-viewer-image")).toHaveAttribute("src", IMAGE)
     expect(screen.getByText("What does this chart say?")).toBeInTheDocument()

@@ -108,7 +108,7 @@ export const LOOP_KIND_CONFIG: TransactionKindConfig = {
 export const PORTFOLIO_ACTIVITY_KIND_CONFIG: TransactionKindConfig = {
   labels: {
     swap: "Swap",
-    // An Earn deposit: the feed's kind is "supply", the app's word is Deposit (review, 22 Dec).
+    // An Earn deposit: the feed's kind is "supply", the app's word is Deposit.
     supply: "Deposit",
     withdraw: "Withdraw",
     borrow: "Borrow",

@@ -28,7 +28,7 @@ const NOT_FIGURES = [
 ]
 
 /**
- * A figure written the French or German way, as answers in those languages are (live check 23 Dec: "214 974,92 ARB"
+ * A figure written the French or German way, as answers in those languages are ("214 974,92 ARB"
  * read as "214" and "974", both flagged): a space (or a narrow no-break space) or a dot between thousands, a comma
  * before the decimals ("13,69", "214 974,92", "214.974,92", "17,85 %", "145 330,46 $"). A comma before exactly three
  * digits stays English thousands ("1,979"); a dot alone stays an English decimal.
@@ -67,6 +67,26 @@ export function numbersIn(text: string): AnswerNumber[] {
   return found
 }
 
+/** A list's totals per token: "your loops owe 36,021.75 GHO", three GHO rows among ten, their debts as "8,471.35 GHO". */
+function totalsByToken(rows: readonly unknown[]): number[] {
+  const totals = new Map<string, { sum: number; rows: number }>()
+  const add = (key: string, value: number) => {
+    const total = totals.get(key) ?? { sum: 0, rows: 0 }
+    totals.set(key, { sum: total.sum + value, rows: total.rows + 1 })
+  }
+  for (const row of rows) {
+    if (!row || typeof row !== "object" || Array.isArray(row)) continue
+    const record = row as Record<string, unknown>
+    const token = [record.debtSymbol, record.symbol, record.token].find((value) => typeof value === "string")
+    for (const [key, value] of Object.entries(record)) {
+      if (typeof value === "number" && Number.isFinite(value) && token) add(`${token} ${key}`, value)
+      const written = typeof value === "string" ? /^([\d,]+(?:\.\d+)?) ([A-Za-z][A-Za-z0-9.]{1,11})$/.exec(value) : null
+      if (written) add(`${written[2]} ${key} written`, Number(written[1]!.replace(/,/g, "")))
+    }
+  }
+  return [...totals.values()].filter((total) => total.rows > 1).map((total) => Math.abs(total.sum))
+}
+
 /** Every number in what the turn read: the values themselves and the figures written inside its texts. */
 function factsOf(source: unknown, into: number[] = [], depth = 0): number[] {
   if (typeof source === "number") {
@@ -78,6 +98,13 @@ function factsOf(source: unknown, into: number[] = [], depth = 0): number[] {
   } else if (source && typeof source === "object" && depth < 12) {
     const values = Array.isArray(source) ? source : Object.values(source)
     for (const value of values) factsOf(value, into, depth + 1)
+    // A row's rate with its risk premium on top ("4.06% APY (+0.99%)" is 5.05% in all).
+    if (!Array.isArray(source)) {
+      const entries = Object.entries(source).filter((entry): entry is [string, number] => typeof entry[1] === "number" && Number.isFinite(entry[1]))
+      const premiums = entries.filter(([key]) => /premium/i.test(key))
+      for (const [key, rate] of entries)
+        if (!/premium/i.test(key) && /apy|apr|rate|pct/i.test(key)) for (const [, premium] of premiums) into.push(Math.abs(rate + premium))
+    }
     // A list's column total ("three LPs worth $5,435 together").
     if (Array.isArray(source)) {
       const totals = new Map<string, number>()
@@ -85,6 +112,7 @@ function factsOf(source: unknown, into: number[] = [], depth = 0): number[] {
         if (row && typeof row === "object" && !Array.isArray(row))
           for (const [key, value] of Object.entries(row)) if (typeof value === "number" && Number.isFinite(value)) totals.set(key, (totals.get(key) ?? 0) + value)
       if (source.length > 1) into.push(...[...totals.values()].map(Math.abs))
+      into.push(...totalsByToken(source))
     }
   }
   return into
@@ -94,6 +122,10 @@ function factsOf(source: unknown, into: number[] = [], depth = 0): number[] {
 const isCount = (figure: AnswerNumber) => figure.kind === "plain" && Number.isInteger(figure.value) && figure.value <= 12
 
 const near = (figure: AnswerNumber, fact: number) => Math.abs(fact - figure.value) <= figure.unit * 1.0001
+
+/** The app's own health limits, written on every borrow: Max stops at 1.10, liquidation is at 1.00. */
+const HEALTH_LIMITS = [1.1, 1]
+const isHealthLimit = (figure: AnswerNumber) => figure.kind === "plain" && HEALTH_LIMITS.includes(figure.value)
 
 /** `figure` is a fact, a fact in its other unit (0.0756 as 7.56%, 0.1% as 10 bps), or one step of arithmetic on two facts. */
 function grounded(figure: AnswerNumber, facts: readonly number[]): boolean {
@@ -117,13 +149,58 @@ function grounded(figure: AnswerNumber, facts: readonly number[]): boolean {
   return false
 }
 
+/** The numbers `computed` pairs up, the answer's own first: with more, a match by chance proves nothing. */
+const MAX_OPERANDS = 200
+
+/** A year in months, weeks and days: "$60.60 a year, $5.05 a month". */
+const PERIODS = [12, 52, 365]
+
+/**
+ * `figure` is Ask AI's own arithmetic on figures it already stands on (`operands`: the question's numbers and the
+ * answer's grounded figures): a sum, a gap, a product, a share, a rate applied ("100 GHO at 5.05% is 105.05"), or one
+ * of them in another unit (a percent as a ratio, a year as months). "4.06% + 0.99% = 5.05%" and "105.05"
+ * were flagged "Not found in your data". The operands are few, so an invented figure still finds no match.
+ */
+function computed(figure: AnswerNumber, operands: readonly number[]): boolean {
+  // A price at a move ("$643.99 at \u221259.82%"): both rounded as written, so the match allows for the percent's own rounding.
+  for (const a of operands)
+    for (const b of operands)
+      if (b > 0 && b < 100 && a > b && [a * (1 - b / 100), a * (1 + b / 100)].some((price) => Math.abs(price - figure.value) <= figure.unit + a * 0.00006)) return figure.kind === "usd"
+  // Each result is tried as it is made: kept in a list, a question with a thousand numbers used all the memory there is.
+  const is = (result: number) => Number.isFinite(result) && near(figure, Math.abs(result))
+  for (const a of operands) {
+    if (is(a * 100) || is(a / 100) || PERIODS.some((period) => is(a * period) || is(a / period))) return true
+    for (const b of operands) {
+      if (a === b) continue
+      if (is(a + b) || is(a - b) || is(a * b) || is((a * b) / 100) || is(a * (1 + b / 100)) || is(a * (1 - b / 100))) return true
+      if (b !== 0 && (is(a / b) || is((a / b) * 100))) return true
+      if (PERIODS.some((period) => is((a * b) / 100 / period))) return true
+    }
+  }
+  return false
+}
+
 /**
  * The figures in `answer` that nothing the turn read accounts for, as written. `read` is everything the model was
- * given (tool results, the prefetched data, the docs passages); the question's own numbers count as read.
+ * given (tool results, the prefetched data, the docs passages); the question's own numbers count as read, and so does
+ * arithmetic on figures already grounded (`computed`).
  */
 export function ungroundedNumbers(answer: string, read: unknown, prompt = ""): string[] {
-  const figures = numbersIn(answer).filter((figure) => !isCount(figure))
+  const written = numbersIn(answer)
+  const figures = written.filter((figure) => !isCount(figure))
   if (figures.length === 0) return []
   const facts = [...new Set(factsOf([read, prompt]))]
-  return [...new Set(figures.filter((figure) => !grounded(figure, facts)).map((figure) => figure.text))]
+  let open = figures.filter((figure) => !isHealthLimit(figure) && !grounded(figure, facts))
+  if (open.length === 0) return []
+  // Grounded figures join the operands one round at a time, so a sum of a sum still counts (4.06 + 0.99 → 5.05 →
+  // 105.05). Counts join too ("over 3 months"); figures nothing grounds never do.
+  const operands = new Set([...written.filter((figure) => !open.includes(figure)), ...numbersIn(prompt)].map((figure) => figure.value))
+  for (let round = 0; round < 3 && open.length; round += 1) {
+    const known = [...operands].slice(0, MAX_OPERANDS)
+    const found = open.filter((figure) => computed(figure, known))
+    if (found.length === 0) break
+    for (const figure of found) operands.add(figure.value)
+    open = open.filter((figure) => !found.includes(figure))
+  }
+  return [...new Set(open.map((figure) => figure.text))]
 }

@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest"
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { isValidAction, normalizeActionKind } from "@/app/lib/action-system/contracts"
+import { actionPagePath, isValidAction, normalizeActionKind } from "@/app/lib/action-system/contracts"
 
 describe("borrow pledge vocabulary", () => {
-  it("P2-17: maps /actions/borrow/pledge to supply and adds borrow txn filters", () => {
+  it("P2-17: a pledge is Borrow's supply, at the one address /actions/pledge, with borrow txn filters", () => {
     expect(normalizeActionKind("borrow", "pledge")).toBe("supply")
     expect(isValidAction("borrow", "pledge")).toBe(true)
+    expect(actionPagePath("borrow", "pledge")).toBe("/actions/pledge")
+    expect(actionPagePath("borrow", "supply")).toBe("/actions/pledge")
 
     const history = readFileSync(
       resolve(__dirname, "../../components/detail-transaction-table/kind-configs.ts"),

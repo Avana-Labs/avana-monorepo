@@ -1,7 +1,7 @@
 // @vitest-environment edge-runtime
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The live Sandbox check of 22 Dec 2026 (app.avana.cc/ask, the starter wallet): five questions answered wrong.
+// Sandbox questions (app.avana.cc/ask, the starter wallet): five questions answered wrong.
 
 import { register as registerAgent } from "@convex-dev/agent/test"
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test"
@@ -181,7 +181,7 @@ describe("3: Borrow and Loop cards", () => {
     expect(isLoopRequest("How does Loop work?")).toBe(false)
   })
 
-  it("reads the multiple before the word loop: \"Open a 2x loop on USDC / USDT with 1,000 USDC\" (22 Dec localhost)", () => {
+  it("reads the multiple before the word loop: \"Open a 2x loop on USDC / USDT with 1,000 USDC\"", () => {
     const question = "Open a 2x loop on USDC / USDT with 1,000 USDC"
     expect(isLoopRequest(question)).toBe(true)
     expect(isLoopRequest("Start a 3x loop on ETH / GHO")).toBe(true)
@@ -235,12 +235,12 @@ describe("4: the cheapest place to borrow WBTC, from the Sandbox's own markets",
       "uni-v2:wbtc",
     ])
     // What the model reads keeps the Spoke figures.
-    const context = compactMarketContext(answer) as { markets: Array<Record<string, unknown>>; note: string }
+    const context = compactMarketContext(answer) as { markets: Array<Record<string, unknown>>; note: string[] }
     expect(context.markets[0]).toMatchObject({ venueLabel: "Uniswap v3 Blue-Chip", borrowedUsd: 4_966_673, drawCapUsd: 7_162_760 })
-    expect(context.note).toMatch(/draw cap/)
+    expect(String(context.note)).toMatch(/draw cap/)
   })
 
-  it("leaves an Aave question to Aave's data, and a Sandbox Spoke named after a DEX to the Sandbox (22 Dec localhost)", () => {
+  it("leaves an Aave question to Aave's data, and a Sandbox Spoke named after a DEX to the Sandbox", () => {
     expect(asksOtherProtocol("What are Aave's USDC supply and borrow rates on Ethereum?")).toBe(true)
     expect(asksOtherProtocol("Compare Avana and Aave borrow rates for USDC")).toBe(false)
     expect(asksOtherProtocol(question)).toBe(false)
@@ -269,12 +269,14 @@ describe("5: if ETH drops 30%, the health factor and the loop liquidated first",
     const { stress } = sandboxStress(STARTER, shocksFromPrompt(question))
     const eth = stress.positions.find((row) => row.where.includes("ETH / GHO"))!
     expect(eth.exposed).toBe(true)
-    expect(eth.healthFactorAfter).toBeCloseTo(1.8 * Math.sqrt(0.7), 2)
+    // The loop holds ETH itself, so it falls one for one, and reaches 1 where Portfolio's liquidation price is.
+    expect(eth.healthFactorAfter).toBeCloseTo(1.8 * 0.7, 2)
+    expect(eth).toMatchObject({ liquidationFallPct: 44.44, liquidationFallOf: "ETH" })
     // The pair leads, so a phone that cuts the name keeps it.
     expect(stress.liquidationOrder[0]).toBe("ETH / GHO · Blue-chip Loop")
   })
 
-  it("values an 80/20 pool by its weights and gives no liquidation fall when the debt falls too (22 Dec localhost)", () => {
+  it("values an 80/20 pool by its weights and gives no liquidation fall when the debt falls too", () => {
     expect(pairSymbols("Balancer Weighted LPs · 80/20 AURA/WETH")).toEqual(["aura", "weth"])
     expect(pairWeights("80/20 AURA/WETH")).toEqual([0.8, 0.2])
     expect(pairWeights("ETH / GHO")).toBeUndefined()
@@ -319,7 +321,7 @@ describe("the turn reads (convex)", () => {
       clientRequestId: "22dec-enqueue",
       sandboxSnapshot: STARTER,
     })
-    expect(await t.run((ctx) => ctx.db.get(turn.turnId))).toMatchObject({ sandboxSnapshot: { markets: STARTER.markets } })
+    expect(await t.run((ctx) => ctx.db.query("askAITurnSnapshots").withIndex("by_turn", (q) => q.eq("turnId", turn.turnId)).unique())).toMatchObject({ sandboxSnapshot: { markets: STARTER.markets } })
   })
 
   it("answers a Sandbox market search from the tab's markets, and a price question from the prices", async () => {

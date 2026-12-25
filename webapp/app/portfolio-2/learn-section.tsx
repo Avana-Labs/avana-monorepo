@@ -10,7 +10,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
  * links). Copy is drawn from the Avana
  * FAQ topics (keep your LP position, borrowing power, drawdowns, isolated risk,
  * repay/close) plus a product overview. Titles and bodies are translated like every
- * other string (run 7: French showed them in English).
+ * other string (French showed them in English).
  */
 const LEARN_CARDS: readonly LearnCard[] = [
   {

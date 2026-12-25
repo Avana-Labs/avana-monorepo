@@ -56,6 +56,11 @@ describe("the test networks' stand-in figures", () => {
   it("give a pair one fee APY, whichever way round it is named", () => {
     expect(fixtureFeeAprPct(SEPOLIA, "USDC", "WETH")).toBe(fixtureFeeAprPct(SEPOLIA, "ETH", "USDC"))
     expect(fixtureFeeAprPct(SEPOLIA, "USDC", "PYUSD")).toBeGreaterThan(0)
+    // Each version of a pair reads a figure of its own, v2 the lowest; the same pool always reads the same one.
+    const [v2, v3, v4] = ["Uniswap v2", "Uniswap v3", "Uniswap v4"].map((venue) => fixtureFeeAprPct(SEPOLIA, "GHO", "USDC", venue)!)
+    expect(v2).toBeLessThan(v3!)
+    expect(v3).toBeLessThan(v4!)
+    expect(fixtureFeeAprPct(SEPOLIA, "USDC", "GHO", "Uniswap v3")).toBe(v3)
   })
 
   it("give way to a real utilization once people borrow", () => {

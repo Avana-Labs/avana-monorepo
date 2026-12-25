@@ -54,7 +54,7 @@ const buyAsset = () => screen.getByRole("button", { name: /^Buy asset/ })
 
 afterEach(cleanup)
 
-// Josue, 2 Dec 2026, Sandbox on the local stack: the detail pages' Swap tab.
+// Sandbox on the local stack: the detail pages' Swap tab.
 describe("a detail page's Swap tab", () => {
   it("buys the market's asset and sells another token, with an empty amount and no error", () => {
     renderTab(["ETH"], { eth: 7.526554, usdc: 2_500 })
@@ -95,7 +95,7 @@ describe("a detail page's Swap tab", () => {
     expect(screen.queryByTestId("action-status-line")).toBeNull()
   })
 
-  // C14 (Josue, 3 Dec 2026): the Swap tab's review under the page's title.
+  // C14: the Swap tab's review under the page's title.
   it("reviews both sides with no second heading, the plain summary and the Sandbox as provider", async () => {
     await import("@/app/components/action-page/action-review-stage")
     renderTab(["ETH"], { eth: 7.526554, usdc: 2_500 })
@@ -112,15 +112,10 @@ describe("a detail page's Swap tab", () => {
     expect(within(stage).getByText("Sell")).toBeInTheDocument()
     expect(within(stage).getByTestId("action-review-buy")).toHaveTextContent("Buy")
     expect(within(stage).getByTestId("action-review-buy")).toHaveTextContent("ETH")
-    // The plain summary: its key rows first; the rate, the fees and the rest under "Show more" (B1y).
-    const toggle = within(stage).queryByTestId("action-summary-more-toggle")
-    if (toggle) fireEvent.click(toggle)
     const rows = within(stage)
       .getAllByTestId(/^metric-/)
       .map((row) => row.querySelector("span")?.textContent)
-    expect(rows).toEqual(
-      expect.arrayContaining(["Exchange rate", "Minimum received", "Price impact", "Provider", "Avana fee", "Network cost", "Max slippage"]),
-    )
+    expect(rows).toEqual(["Minimum received", "Price impact", "Provider", "Exchange rate", "Max slippage", "Avana fee", "Network Fee"])
     expect(within(stage).getByTestId("metric-provider")).toHaveTextContent("Sandbox")
   })
 

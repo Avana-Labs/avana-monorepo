@@ -10,6 +10,7 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useOptionalDisplayPreferences } from "@/app/components/display-preferences"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
+import { usePickerPrices } from "@/app/components/home/picker-price"
 import { formatTokenAmount } from "@/app/lib/format"
 import { quickPickAssets } from "@/app/lib/swap-system/quick-picks"
 import { swapPickerAssets } from "@/app/lib/swap-system/catalog"
@@ -75,8 +76,12 @@ export function SwapAssetPickerDialog({
     onOpenChange(false)
   }
 
+  const pickerPrice = usePickerPrices(open, listed.map((asset) => asset.symbol))
+
   const row = (asset: SwapAsset) => {
     const { amount } = valueOf(asset)
+    // As Aave: the tokens you can sell show what you hold; every other row shows its graph, price and day.
+    const showsHolding = title === "Sell" && amount > 0
     return (
       <button
         key={asset.id}
@@ -88,19 +93,20 @@ export function SwapAssetPickerDialog({
         className="group flex w-full items-center gap-3 rounded-radius-lg px-3 py-2.5 text-left transition-colors hover:bg-hover aria-selected:bg-field-bottom"
       >
         <SwapAssetIcon asset={asset} className="size-10" />
-        {/* The name on one line, never cut ("Wrapped Bitcoin"); the box is narrow, so the value sits close to it. */}
         <span className="min-w-0 flex-1">
-          <span className="block whitespace-nowrap text-[15px] font-normal leading-6 text-foreground">{asset.name}</span>
+          <span className="block truncate text-[15px] font-normal leading-6 text-foreground">{asset.name}</span>
           <span className="block whitespace-nowrap text-[13px] leading-5 text-muted-foreground">{asset.symbol}</span>
         </span>
-        {amount > 0 ? (
+        {showsHolding ? (
           <span className="shrink-0 whitespace-nowrap text-right">
             <span className="block font-data text-[15px] font-normal leading-6 text-foreground">
               {hidden(exact(amount * (canonicalPriceFor(asset.symbol) ?? Number.NaN)))}
             </span>
             <span className="block font-data text-[13px] leading-5 text-muted-foreground">{hidden(formatTokenAmount(amount, asset.symbol, { display: true }))}</span>
           </span>
-        ) : null}
+        ) : (
+          pickerPrice(asset.symbol)
+        )}
         {asset.id === selectedAssetId ? <span className="sr-only">{t("Selected")}</span> : null}
       </button>
     )
@@ -108,7 +114,7 @@ export function SwapAssetPickerDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      {/* Josue (21 Dec): 380 px, so the value column sits near the names; the list fits its rows up to the cap. */}
+      {/* 420 px: name, graph and price in one row, as Aave's token list; the list fits its rows up to the cap. */}
       <DialogContent
         // With a mouse the search field takes the keyboard on open; on a phone the list stays in view until the field
         // is tapped (typing-focus.ts). Closing gives focus back to the token pill that opened the list.
@@ -122,7 +128,7 @@ export function SwapAssetPickerDialog({
           event.preventDefault()
           opener.current?.focus()
         }}
-        className="flex max-h-[min(700px,calc(100dvh-64px))] w-[calc(100vw-24px)] max-w-[380px] flex-col gap-0 overflow-hidden rounded-radius-xl border-border bg-background p-0 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:rounded-radius-xl">
+        className="flex max-h-[min(700px,calc(100dvh-64px))] w-[calc(100vw-24px)] max-w-[420px] flex-col gap-0 overflow-hidden rounded-radius-xl border-border bg-background p-0 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:rounded-radius-xl">
         <div className="flex items-center justify-between px-4 pb-3 pt-4">
           <DialogTitle className="text-[17px] font-medium leading-6 text-foreground">{t("Select a token")}</DialogTitle>
           <button
@@ -149,7 +155,7 @@ export function SwapAssetPickerDialog({
 
         <div role="listbox" aria-label={t("Tokens")} className="min-h-0 overflow-y-auto px-2 pb-2 pt-1">
           {quickPicks.length > 0 && !needle ? (
-            // Josue (17 Dec, 21 Dec): five bare token icons, bigger, spread evenly across the width; no gray card.
+            // Five bare token icons, bigger, spread evenly across the width; no gray card.
             <div className="flex justify-evenly px-1 pb-3">
               {quickPicks.map((asset) => (
                 <button

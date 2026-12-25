@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils"
 import { HEADER_ICON_BUTTON_CLASS } from "./chrome-styles"
 import { DeferredLanguageMenu, DeferredSettingsMenu, NotificationsButton } from "./deferred-panels"
 import { NetworkModeSwitch } from "./network-switch"
+import { VoiceLiveDot } from "@/app/components/voice-live-dot"
 import { HEADER_NAV_LINKS, isNavLinkActive } from "./site-links"
 
 /**
@@ -60,7 +61,7 @@ type Bar = { left: number; width: number; jump: boolean }
 
 /**
  * The menu's brand underline as one bar under the current page. It moves only when a link is clicked (it glides to
- * the new page); hovering a link only darkens its text (Josue, 22 Dec). Until it has measured, the current link keeps
+ * the new page); hovering a link only darkens its text. Until it has measured, the current link keeps
  * its own underline, so the first frame already shows it.
  */
 function useSlidingUnderline(pathname: string) {
@@ -83,7 +84,7 @@ function useSlidingUnderline(pathname: string) {
   )
   useLayoutEffect(() => {
     toCurrent(false)
-    // A resize moves the bar at once: it glided behind the links while the window was dragged (Josue, 23 Dec 2026).
+    // A resize moves the bar at once: it glided behind the links while the window was dragged.
     const onResize = () => toCurrent(true)
     window.addEventListener("resize", onResize)
     // The menu also moves when something before it changes width (the network switch shows its words from 1440px).
@@ -153,6 +154,7 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
               className={cn(NAV_LINK_CLASS, active ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
             >
               {t(link.label)}
+              {link.href === "/ask" ? <VoiceLiveDot className="end-0 top-1/2 -translate-y-[9px]" /> : null}
               {active && !underline.bar ? (
                 <span aria-hidden className="absolute inset-x-1 -bottom-px h-0.5 bg-brand xl:inset-x-[9px]" />
               ) : null}

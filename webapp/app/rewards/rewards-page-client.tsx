@@ -15,6 +15,7 @@ import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
 import { useHistoryBackfill } from "@/app/lib/rewards/use-history-backfill"
 import { pinMarket, recordClientQuest } from "@/app/lib/rewards/record-client-quest"
 import { useReferralDialogData, type ReferralInvitee } from "@/app/lib/rewards/use-referral-dialog-data"
+import { useTransactAccessCta } from "@/app/lib/transact-access"
 import { useRewardsWallet } from "@/app/lib/rewards/use-rewards-wallet"
 import { maxRedeemSteps } from "@/app/lib/rewards/redeem-points"
 import { formatBpsValue, formatDate as formatDateWith, formatDisplayDate, formatPointsValue } from "@/app/lib/format"
@@ -52,7 +53,6 @@ import {
 } from "@/app/dashboard/_rewards-components/rewards-task-dialogs"
 import { truncateAddress } from "@/app/components/wallet-control-shared"
 import { SECONDARY_BUTTON_LOOK_CLASS } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 
 const REWARDS_TABS = ["rewards", "referral", "leaderboard"] as const
@@ -167,7 +167,7 @@ function ReferralPanel({ wallet, onCopied }: { wallet: string | null; onCopied: 
 }
 
 /**
- * The invited friends' table on a phone (Josue, 23 Dec): every cell on one line, at the Activity rows' 14px with
+ * The invited friends' table on a phone: every cell on one line, at the Activity rows' 14px with
  * tighter cells; the Action cell takes the room left and ends in an ellipsis rather than wrapping. From sm, as before.
  */
 const INVITEES_TABLE_CLASS = "max-sm:text-[14px]"
@@ -226,6 +226,13 @@ function InviteesTable({ invitees }: { invitees: readonly ReferralInvitee[] }) {
 
 type PointsBoardRow = { rank: number; wallet: string; points: number; quests: number; invited: number }
 
+/** A board's address as it is shown: a chain's board sends it shortened already, the Sandbox's in full. */
+const boardAddress = (address: string) => (address.includes("…") ? address : truncateAddress(address))
+
+/** Whether a board's row is the connected wallet's. */
+const isOwnRow = (address: string, wallet: string | null) =>
+  wallet !== null && boardAddress(address).toLowerCase() === boardAddress(wallet).toLowerCase()
+
 type BoardQuery = typeof api.wallet.rewards.leaderboard | typeof api.wallet.referrals.leaderboard
 
 /**
@@ -258,7 +265,7 @@ export function PointsLeaderboardPanel({ wallet }: { wallet: string | null }) {
   const listed = board?.rows ?? []
   const me = wallet && board?.me ? { ...board.me, wallet: wallet.toLowerCase() } : null
   // The connected wallet's row leads the table when it is not among the listed ones.
-  const rows = me && !listed.some((row) => row.wallet === me.wallet) ? [me, ...listed] : listed
+  const rows = me && !listed.some((row) => isOwnRow(row.wallet, wallet)) ? [me, ...listed] : listed
 
   return (
     <div className="space-y-4" data-testid="points-leaderboard">
@@ -291,12 +298,12 @@ export function PointsLeaderboardPanel({ wallet }: { wallet: string | null }) {
           </thead>
           <tbody>
             {rows.map((row) => {
-              const mine = me !== null && row.wallet === me.wallet
+              const mine = isOwnRow(row.wallet, wallet)
               return (
-                <tr key={row.wallet} data-mine={mine || undefined} className={cn(BODY_ROW_CLASS, mine && "text-brand")}>
+                <tr key={`${row.rank}-${row.wallet}`} data-mine={mine || undefined} className={cn(BODY_ROW_CLASS, mine && "text-brand")}>
                   <td className={cn(CELL_CLASS, "tabular-nums")}>#{row.rank}</td>
                   <td className={cn(CELL_CLASS, "font-data")}>
-                    {truncateAddress(row.wallet)}
+                    {boardAddress(row.wallet)}
                     {mine ? <span className="ms-2 text-[12px]">({t("You")})</span> : null}
                   </td>
                   <td className={cn(CELL_CLASS, "text-end tabular-nums")}>{formatPointsValue(row.points)}</td>
@@ -356,12 +363,12 @@ function LeaderboardPanel({ wallet }: { wallet: string | null }) {
           </thead>
           <tbody>
             {rows.map((row) => {
-              const mine = wallet !== null && row.owner.toLowerCase() === wallet.toLowerCase()
+              const mine = isOwnRow(row.owner, wallet)
               return (
-                <tr key={row.owner} className={cn(BODY_ROW_CLASS, mine && "text-brand")}>
+                <tr key={`${row.rank}-${row.owner}`} className={cn(BODY_ROW_CLASS, mine && "text-brand")}>
                   <td className={cn(CELL_CLASS, "tabular-nums")}>#{row.rank}</td>
                   <td className={cn(CELL_CLASS, "font-data")}>
-                    {truncateAddress(row.owner)}
+                    {boardAddress(row.owner)}
                     {mine ? <span className="ms-2 text-[12px]">({t("You")})</span> : null}
                   </td>
                   <td className={cn(CELL_CLASS, "text-end tabular-nums")}>{row.active}</td>
@@ -403,8 +410,9 @@ export function RewardsPageClient() {
   // The session's wallet, else the page's own (the Sandbox wallet), so the figures load for the wallet the page shows.
   const rewards = useWalletRewards(walletId ?? wallet)
   useHistoryBackfill(walletId, rewards)
-  // Until the wallet's record arrives the quests and cards show skeletons: drawn from an empty record, every quest read
-  // not done and then flipped to Earned a moment later.
+  // Until the wallet's record arrives the figures and each quest's button show skeletons: drawn from an empty record,
+  // every quest read not done and then flipped to Earned a moment later. The rest of a quest card is the same for every
+  // wallet, so it is in the first HTML: its picture is the page's largest paint, and nothing under it moves.
   const rewardsLoading = Boolean(walletId ?? wallet) && rewards === undefined
   const questsByTab = useMemo(
     () => {
@@ -436,10 +444,20 @@ export function RewardsPageClient() {
   // Redeeming is its own action page, like every other action; it comes back here.
   const redeemHref = canRedeem ? actionPagePath("rewards", "claim", { return: `/rewards?tab=${tab}` }) : undefined
 
+  const { onClick: getStarted } = useTransactAccessCta()
   const [dialog, setDialog] = useState<QuestDialog | null>(null)
+  // The pin list stays through the dialog's closing fade: emptied at once, it read "No markets to pin yet.".
+  const [pinKind, setPinKind] = useState<QuestDialog | null>(null)
+  if ((dialog === "pin-pool" || dialog === "pin-lend") && pinKind !== dialog) setPinKind(dialog)
   const openQuest = useCallback(
     async (questId: string) => {
       const target = questDialog(questId)
+      // A visitor's pin or invite has no wallet to belong to: the quest opens the connect step, not a dialog that
+      // closes with nothing done.
+      if (target && target !== "primer" && !wallet && getStarted) {
+        getStarted()
+        return
+      }
       if (target) {
         setDialog(target)
         return
@@ -447,12 +465,12 @@ export function RewardsPageClient() {
       const href = questHref(questId)
       if (href) router.push(href)
     },
-    [router],
+    [router, wallet, getStarted],
   )
   const referral = useReferralDialogData(dialog === "referral")
   const pinOptions = useMemo(
     () =>
-      dialog === "pin-pool"
+      pinKind === "pin-pool"
         ? Object.values(avana.borrow.state.markets).map((market) => ({
             id: market.id,
             label: market.display.name,
@@ -460,14 +478,14 @@ export function RewardsPageClient() {
             // Same-pair pools read apart: the venue, the fee tier and the Spoke ("Uniswap v4 · 0.01% · Loop").
             detail: [market.display.venue, market.display.feeTier, market.spokeName].filter(Boolean).join(" · "),
           }))
-        : dialog === "pin-lend"
+        : pinKind === "pin-lend"
           ? Object.values(avana.lend.state.markets).map((market) => ({
               id: market.marketId,
               label: market.asset.symbol,
               symbols: [market.asset.symbol],
             }))
           : [],
-    [dialog, avana.borrow.state.markets, avana.lend.state.markets],
+    [pinKind, avana.borrow.state.markets, avana.lend.state.markets],
   )
 
   const changeTab = useCallback(
@@ -527,20 +545,9 @@ export function RewardsPageClient() {
               // Equal columns on a phone (C24), as Portfolio's.
               tabClassName={cn(TAB_CLASS, TAB_FILL_CLASS)}
             />
-            {tab === "rewards" && rewardsLoading ? (
-              <div className={detailSectionStackClass} aria-busy="true" aria-label={t("Loading…")}>
-                {[0, 1].map((section) => (
-                  <div key={section} className="space-y-3">
-                    <Skeleton className="h-5 w-40" />
-                    {[0, 1, 2].map((row) => (
-                      <Skeleton key={row} className="h-14 w-full" />
-                    ))}
-                  </div>
-                ))}
-              </div>
-            ) : tab === "rewards" ? (
-              <div className={detailSectionStackClass}>
-                {QUEST_SECTIONS.map(({ id, title }) => {
+            {tab === "rewards" ? (
+              <div className={detailSectionStackClass} aria-busy={rewardsLoading || undefined}>
+                {QUEST_SECTIONS.map(({ id, title }, index) => {
                   const quests = questsByTab[id] ?? []
                   if (quests.length === 0) return null
                   return (
@@ -548,6 +555,8 @@ export function RewardsPageClient() {
                       key={id}
                       title={t(title)}
                       quests={quests}
+                      lead={index === 0}
+                      loading={rewardsLoading}
                       onTaskAction={openQuest}
                       variant="compact"
                     />
@@ -558,10 +567,11 @@ export function RewardsPageClient() {
             {tab === "referral" ? (
               <div className={detailSectionStackClass}>
                 <ReferralPanel wallet={wallet} onCopied={() => recordClientQuest("share-referral-link")} />
-                {!rewardsLoading && (questsByTab.referrals ?? []).length > 0 ? (
+                {(questsByTab.referrals ?? []).length > 0 ? (
                   <RewardsQuestSection
                     title={t("Referral rewards")}
                     quests={questsByTab.referrals}
+                    loading={rewardsLoading}
                     onTaskAction={openQuest}
                     variant="compact"
                   />
@@ -588,7 +598,11 @@ export function RewardsPageClient() {
       <RewardsEducationDialog
         open={dialog === "primer"}
         onOpenChange={(open) => !open && setDialog(null)}
-        onComplete={() => recordClientQuest("review-risk-basics")}
+        onComplete={async () => {
+          // Read without a wallet: the AVA needs one, so the next step is to connect.
+          if (!wallet) getStarted?.()
+          else await recordClientQuest("review-risk-basics")
+        }}
       />
       <RewardsReferralDialog
         open={dialog === "referral"}

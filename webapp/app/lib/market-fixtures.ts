@@ -11,9 +11,10 @@ import { aaveCurveOf, aprToApyPct, curveBorrowAprPct, curveSupplyApyPct, type Aa
  * A test network has no swap volume and almost no debt, so its real fee APR is 0% and its real utilization about 0%.
  * While this module is on, and only on a chain in `FIXTURE_CHAINS`, three primitives are replaced where a
  * services/convex row enters the app:
- *   1. a pool's fee APR (`FIXTURE_FEE_APR`, one figure per pair on Borrow, Loop and Portfolio; Uniswap's side);
+ *   1. a pool's fee APR (`FIXTURE_FEE_APR` per pair, moved by the pool's venue on Borrow, Hot markets and Portfolio;
+ *      Loop's pools read the pair's own figure);
  *   2. a Hub asset whose real utilization is under `REAL_UTILIZATION_PCT` reads as Aave's own market of the same token
- *      (lib/rates/aave-reference.ts, Josue, 22 Dec): Aave's usage, and Aave's rate curve priced at that usage, as the
+ *      (lib/rates/aave-reference.ts): Aave's usage, and Aave's rate curve priced at that usage, as the
  *      chain prices a Hub asset (AssetInterestRateStrategy): one borrow rate per Hub asset, which every Spoke row, rate
  *      card, Loop and pool debt of the token pays (× (1 + the market's collateral risk)), a supply APY of
  *      usage × rate × (1 − Aave's fee) compounded, and the liquidity and borrowed amount that follow from the usage
@@ -72,10 +73,36 @@ function pairKind(a: string, b: string): keyof typeof FIXTURE_FEE_APR_BY_KIND {
   return x === y && (x === "eth" || x === "btc") ? "correlated" : "volatile"
 }
 
-/** The pair's fee APR on a test network (percent); null where the chain's own figure is shown. */
-export function fixtureFeeAprPct(chainId: number | undefined, a: string | undefined, b: string | undefined): number | null {
+/**
+ * What a venue's pools earn beside the pair's own figure (v2, v3 and v4 all read the same). v2 spreads
+ * its liquidity over every price, so it earns least; v4's pools earn a little more than v3's. A pair's fee tiers share
+ * one row, so they share one figure.
+ */
+const FIXTURE_VENUE_SHARE: ReadonlyArray<readonly [RegExp, number]> = [
+  [/\bv2\b/i, 0.78],
+  [/\bv3\b/i, 0.92],
+  [/\bv4\b/i, 1.04],
+]
+/** How far a pool's figure moves from its venue's share, so the gap between versions is not the same for every pair. */
+const FIXTURE_POOL_SPREAD = 0.05
+
+/**
+ * The pool's fee APR on a test network (percent); null where the chain's own figure is shown. `venue` ("Uniswap v3")
+ * gives a plain pool its version's figure; without one (a Loop pool) it is the pair's.
+ */
+export function fixtureFeeAprPct(
+  chainId: number | undefined,
+  a: string | undefined,
+  b: string | undefined,
+  venue?: string,
+): number | null {
   if (!marketFixturesOn(chainId) || !a || !b) return null
-  return FIXTURE_FEE_APR[poolPairKey(a, b)] ?? FIXTURE_FEE_APR_BY_KIND[pairKind(a, b)]
+  const pair = poolPairKey(a, b)
+  const base = FIXTURE_FEE_APR[pair] ?? FIXTURE_FEE_APR_BY_KIND[pairKind(a, b)]
+  const share = FIXTURE_VENUE_SHARE.find(([name]) => venue && name.test(venue))
+  if (!share) return base
+  const spread = ((seedOf(`${pair}:${share[0].source}`) % 1_001) / 1_000 - 0.5) * 2 * FIXTURE_POOL_SPREAD
+  return Math.round(base * (share[1] + spread) * 100) / 100
 }
 
 /** FNV-1a: the same figure for the same key on every render, server and client alike. */
@@ -187,6 +214,8 @@ type PoolRow = {
   name?: string
   symbol?: string
   visuals?: ReadonlyArray<{ symbol: string }>
+  venueLabel?: string
+  spokeName?: string
   supplyApyPct: number
 }
 
@@ -197,9 +226,10 @@ function pairOf(row: PoolRow): readonly [string | undefined, string | undefined]
   return [parts[0], parts[1]]
 }
 
-/** A Borrow pool row of services/convex at its pair's fee APR. */
+/** A Borrow pool row of services/convex at its pool's fee APR. A Loop pool reads the pair's, as its Loop row does. */
 export function withPoolFixture<Row extends PoolRow>(row: Row): Row & { fixture?: true } {
-  const aprPct = fixtureFeeAprPct(row.chainId, ...pairOf(row))
+  const loop = /\bloop\b/i.test(row.spokeName ?? "")
+  const aprPct = fixtureFeeAprPct(row.chainId, ...pairOf(row), loop ? undefined : row.venueLabel)
   return aprPct == null ? row : { ...row, supplyApyPct: aprPct, fixture: true }
 }
 
@@ -223,7 +253,7 @@ export function lendFixtureRates(row: Pick<ReserveRow, "chainId" | "slug" | "sym
 
 /**
  * The debt-weighted collateral risk premium a fixture Hub's borrowers pay, as a share of its drawn rate, by the token
- * lent (Josue, 22 Dec: Aave-like, 10–50% of the rate, on both networks). What borrowers pledge against the token sets
+ * lent (Aave-like, 10–50% of the rate, on both networks). What borrowers pledge against the token sets
  * it: a stablecoin is borrowed against every kind of pool (stable pairs 10%, blue-chip 25–30%, volatile 30–35%), ETH
  * and BTC mostly against their own correlated pairs (15–20%), a governance token or a stock against volatile ones.
  * The Sepolia Hubs with real debt pay about this (GHO: +0.55% on 2.37%, 23%).
@@ -242,7 +272,7 @@ export function fixturePremiumShare(symbol: string | undefined): number {
 }
 
 /**
- * A fixture Hub's deposit rate with its borrowers' risk premiums (B5, 23 Dec: 14 of Sepolia's 16 Earn rows had no green
+ * A fixture Hub's deposit rate with its borrowers' risk premiums (B5: 14 of Sepolia's 16 Earn rows had no green
  * "+X%"): the drawn rate × (1 + the premium share) earned at the Hub's usage less its fee, as the Sandbox ledger prices
  * a Hub (`hubFigures`). `supplyApyPct` is what a deposit earns, premium included; `riskPremiumApyPct` the premium's part.
  */
@@ -279,7 +309,7 @@ export function withLendFixture<Row extends ReserveRow>(row: Row): Row & { fixtu
 }
 
 /**
- * A fixture Earn page's Governance parameters with the reserve factor its APY is priced with (B6, 23 Dec: WETH read
+ * A fixture Earn page's Governance parameters with the reserve factor its APY is priced with (B6: WETH read
  * "Reserve factor 0%", the chain's, beside a Deposit APY that takes Aave's 15%). Other rows stay the chain's.
  */
 export function withFixtureReserveFactor<P extends { id: string; value: string }>(
@@ -450,9 +480,9 @@ export function fixtureLine(
   marketId: string,
   endValue: number,
   now: number,
-  options: { smooth?: boolean } = {},
+  options: { smooth?: boolean; shape?: number } = {},
 ): { values: number[]; timestamps: number[]; seeded: true } {
-  const values = sandboxFeaturedReferenceSeries(seedOf(marketId), endValue, options)
+  const values = sandboxFeaturedReferenceSeries(options.shape ?? seedOf(marketId), endValue, options)
   const step = (LINE_DAYS * DAY_SECONDS) / Math.max(1, values.length - 1)
   return {
     values,

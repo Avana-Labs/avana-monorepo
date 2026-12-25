@@ -87,7 +87,7 @@ describe("LoopCollateralTable", () => {
       market: { ...market, id: "eth-usdt--eth" },
       netApyPct: 1.1,
     } as unknown as DashboardLoopRow
-    render(<LoopCollateralTable rows={[rows[0]!, second]} returnHref="/dashboard?tab=loop" />)
+    render(<LoopCollateralTable rows={[rows[0]!, second]} returnHref="/portfolio?tab=loop" />)
 
     const loops = screen.getAllByTestId("loop-position")
     expect(loops).toHaveLength(2)
@@ -98,12 +98,12 @@ describe("LoopCollateralTable", () => {
       const params = new URLSearchParams({
         market: row.market.id,
         position: row.position.id,
-        return: "/dashboard?tab=loop",
+        return: "/portfolio?tab=loop",
       })
       expect(links.map((link) => link.getAttribute("href"))).toEqual([
-        `/actions/loop/loop?${params}`,
-        `/actions/loop/deleverage?${params}`,
-        `/actions/loop/close?${params}`,
+        `/actions/loop?${params}`,
+        `/actions/deleverage?${params}`,
+        `/actions/close?${params}`,
       ])
     }
     expect(screen.queryByRole("button", { name: "Manage" })).toBeNull()
@@ -111,8 +111,8 @@ describe("LoopCollateralTable", () => {
   })
 
   it("builds the action hrefs from the market, the position and the return page", () => {
-    expect(loopPositionActionHref(rows[0]!, "deleverage", "/dashboard?tab=loop")).toBe(
-      "/actions/loop/deleverage?market=eth-usdt--usdt&position=demo-wallet%3Aeth-usdt&return=%2Fdashboard%3Ftab%3Dloop",
+    expect(loopPositionActionHref(rows[0]!, "deleverage", "/portfolio?tab=loop")).toBe(
+      "/actions/deleverage?market=eth-usdt--usdt&position=demo-wallet%3Aeth-usdt&return=%2Fportfolio%3Ftab%3Dloop",
     )
   })
 

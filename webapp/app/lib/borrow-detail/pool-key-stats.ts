@@ -37,7 +37,7 @@ export const BORROW_CAP_STAT = {
 export const POOL_KEY_STAT_TOOLTIPS: Readonly<Record<Exclude<PoolKeyStatId, "price">, string>> = {
   poolTvl: "Total value of the tokens in the Uniswap or Aerodrome pool, in USD.",
   feeApr24h:
-    "Annualized swap fees a full-range position in this pool earned over the last 24 hours, from the pool's indexed swaps.",
+    "Estimated annual swap fees of a full-range position in this pool.",
   totalPledged: "USD value of the LP collateral pledged in this market, across its bands.",
   totalBorrowed: "USD value of the debt drawn against this market's collateral.",
   capacityUsed: "Total Pledged as a share of the market's pledge capacity (its supply cap).",
@@ -102,7 +102,7 @@ export function poolPageKeyStatistics(
 ): QuickStat[] {
   const finite = (value: number | null | undefined): value is number => value != null && Number.isFinite(value)
   // The chart's last point only when it has one above zero: a series with no recorded debt yet ends at $0 while
-  // Convex's own figure has the live debt (Total Borrowed $0 with 49.98 GHO owed, Sepolia 17 Dec).
+  // Convex's own figure has the live debt (Total Borrowed $0 with 49.98 GHO owed).
   const charted = (value: number | null | undefined): value is number => finite(value) && value > 0
   const shown = stats
     .filter((stat) => stat.id !== "price" && stat.id !== "borrowCapacity")

@@ -6,7 +6,7 @@ import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { Button } from "@/components/ui/button"
 
-const RETURN_HREF = "/dashboard"
+const RETURN_HREF = "/portfolio"
 
 function withReturn(href: string) {
   return `${href}${href.includes("?") ? "&" : "?"}return=${encodeURIComponent(RETURN_HREF)}`

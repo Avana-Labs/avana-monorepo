@@ -72,7 +72,7 @@ describe("governance changelog links", () => {
   });
 });
 
-// Reviewer, 22 Dec: a pool page's Governance Activity showed the collateral-risk change but not the freeze of the
+// A pool page's Governance Activity showed the collateral-risk change but not the freeze of the
 // pool's old band, which the page covers with its other bands.
 describe("a pool page's band freezes", () => {
   it("lists the freeze and unfreeze of every band of its pair, by band, and not a config update that left it active", async () => {
@@ -107,7 +107,7 @@ describe("a pool page's band freezes", () => {
     expect(rows.map((r) => r.at)).toEqual([3_000, 2_000]);
   });
 
-  // 23 Dec: USDC/GHO's 0.01% and 0.05% pools each froze their old Custom range; the page showed two identical rows.
+  // USDC/GHO's 0.01% and 0.05% pools each froze their old Custom range; the page showed two identical rows.
   it("names each band row's pool fee tier when the pair has bands in two pools", async () => {
     const t = convexTest(schema, import.meta.glob("../convex/**/*.*s"));
     const { tokenPricesUsd8: _prices, ...m } = fixtureMarkets[0]!;

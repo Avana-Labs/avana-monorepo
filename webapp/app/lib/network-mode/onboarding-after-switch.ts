@@ -10,7 +10,7 @@ import type { NetworkModeId } from "./modes"
 
 /**
  * Switching to a chain mode opens its onboarding page for a viewer who has not entered it yet: a guest, or a signed-in
- * wallet the gate finds still onboarding (Josue, 4 Dec 2026). Only the switch itself asks for it (the header switch,
+ * wallet the gate finds still onboarding. Only the switch itself asks for it (the header switch,
  * the mobile menu, the Sandbox notice), never a page load, so a link to a Sepolia market still opens that market.
  */
 
@@ -83,7 +83,7 @@ export function useOnboardingAfterSwitch(status: OnboardingSwitchStatus | null) 
 
 /**
  * Whether the page under the header waits for the onboarding page a switch opens, for ConditionalSiteChrome: a guest's
- * switch to a chain mode painted that mode's figures before the jump to /onboarding (23 Dec review). True from the
+ * switch to a chain mode painted that mode's figures before the jump to /onboarding. True from the
  * commit that lands the switch, for a guest (who is always sent to onboarding), until the onboarding page is on screen.
  */
 export function useOnboardingSwitchHold(): boolean {
@@ -97,7 +97,7 @@ export function useOnboardingSwitchHold(): boolean {
 
 const RETURN_KEY = "avana.onboarding.return.v1"
 
-/** The page the switch left for onboarding, so a switch back to Sandbox returns there, not home (#3, 17 Dec run). */
+/** The page the switch left for onboarding, so a switch back to Sandbox returns there, not home. */
 function rememberPageBeforeOnboarding(path: string) {
   try {
     window.sessionStorage.setItem(RETURN_KEY, path)

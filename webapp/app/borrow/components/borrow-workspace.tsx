@@ -96,7 +96,7 @@ export function BorrowWorkspace({ pageData, initialIsDesktop = true, onChainsCha
   )
   const filterItems = useMemo(() => [...filterItemById.values()], [filterItemById])
   // Each option named as its section is titled ("Aerodrome Slipstream LPs"), never the raw tick-spacing name the
-  // Spoke reports ("Aerodrome Concentrated 10", 22 Dec review).
+  // Spoke reports ("Aerodrome Concentrated 10").
   const marketOptions = useMemo(
     () =>
       borrowSpokeOptions(pageData.poolCatalog)

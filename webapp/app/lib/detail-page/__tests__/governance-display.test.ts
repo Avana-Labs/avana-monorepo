@@ -62,7 +62,7 @@ describe("isUnlimitedCap", () => {
     expect(isUnlimitedCap("Liquidation bonus", "1099511627775")).toBe(false)
   })
 
-  // 22 Dec QA: Governance Activity read "Collateral risk 5.00%" while the Risk Module's premium was 25%.
+  // Governance Activity read "Collateral risk 5.00%" while the Risk Module's premium was 25%.
   it("reads Collateral risk changes on the Risk Module's premium scale, the latest ending on it", () => {
     const changes = [
       { id: "a", parameter: "Collateral risk", previous: "5.69%", current: "5.00%", date: "2026-03-09" },
@@ -78,7 +78,7 @@ describe("isUnlimitedCap", () => {
     expect(collateralRiskPctOf({ premiumBps: 1000, premiumMaxBps: 5000 })).toBeNull()
   })
 
-  // 23 Dec: two changes on 22 Dec; the date alone picked either one as the latest.
+  // Two changes on 22 Dec; the date alone picked either one as the latest.
   it("takes the latest change by time when two share a date, else the list's newest-first order", () => {
     const changes = [
       { id: "old", parameter: "Collateral risk", previous: "4.00%", current: "5.00%", date: "2026-12-22", at: 1_000 },

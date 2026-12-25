@@ -4,7 +4,7 @@ import path from "node:path"
 
 const testPort = process.env.PLAYWRIGHT_PORT ?? "3000"
 const testBaseUrl = process.env.PLAYWRIGHT_BASE_URL ?? `http://127.0.0.1:${testPort}`
-const testReadinessUrl = `${testBaseUrl}/actions/lend/deposit?amount=1&market=usdc`
+const testReadinessUrl = `${testBaseUrl}/actions/deposit?amount=1&market=usdc`
 
 export default defineConfig({
   testDir: "./tests/e2e",

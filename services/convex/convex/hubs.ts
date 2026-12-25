@@ -7,7 +7,7 @@
 import { v } from "convex/values";
 import { query } from "./_generated/server";
 import { hubSummary, lendTotals } from "./lib/hubViews.ts";
-import { type HubDoc, type World, hubLabelOf, loadWorld, snapshotRows, symbolOf } from "./model.ts";
+import { type HubDoc, type World, hubLabelOf, loadWorld, loadWorldOf, snapshotRows, symbolOf } from "./model.ts";
 
 function summary(w: World, h: HubDoc) {
   return hubSummary(h, hubLabelOf(w, h.chainId, h.hub), w.hubAssets);
@@ -22,7 +22,7 @@ async function page(ctx: Parameters<typeof snapshotRows>[0], w: World, h: HubDoc
 export const list = query({
   args: { chainId: v.optional(v.number()) },
   handler: async (ctx, { chainId }) => {
-    const w = await loadWorld(ctx);
+    const w = await loadWorldOf(ctx, chainId === undefined ? {} : { chainId });
     const hubs = w.hubs.filter((h) => chainId === undefined || h.chainId === chainId);
     return lendTotals(hubs, w.hubAssets, (h) => hubLabelOf(w, h.chainId, h.hub), (c, t) => symbolOf(w, c, t)).byHub;
   },
@@ -31,6 +31,7 @@ export const list = query({
 export const get = query({
   args: { chainId: v.number(), hub: v.string() },
   handler: async (ctx, { chainId, hub }) => {
+    if (!(await ctx.db.query("hubs").collect()).some((h) => h.chainId === chainId && h.hub.toLowerCase() === hub.toLowerCase())) return null;
     const w = await loadWorld(ctx);
     return page(ctx, w, w.hubsByKey.get(`${chainId}:${hub.toLowerCase()}`));
   },
@@ -39,6 +40,7 @@ export const get = query({
 export const getBySlug = query({
   args: { slug: v.string() },
   handler: async (ctx, { slug }) => {
+    if (!(await ctx.db.query("hubs").collect()).some((h) => h.slug === slug)) return null;
     const w = await loadWorld(ctx);
     return page(ctx, w, w.hubs.find((h) => h.slug === slug));
   },

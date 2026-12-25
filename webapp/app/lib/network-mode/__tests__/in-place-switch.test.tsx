@@ -122,7 +122,7 @@ describe("in-place network switch", () => {
     expect(assign).not.toHaveBeenCalled()
   })
 
-  // UX9 (Josue, 5 Dec): the testnet's onboarding waited for the switch to land before it began to load.
+  // UX9: the testnet's onboarding waited for the switch to land before it began to load.
   it("fetches the onboarding page alongside a switch to a chain, and not on a switch to Sandbox", () => {
     const { result, rerender } = renderHook(() => useSwitchNetworkMode(), {
       wrapper: ({ children }) => <NetworkModeProvider mode="sandbox">{children}</NetworkModeProvider>,
@@ -210,7 +210,7 @@ describe("in-place network switch", () => {
     )
   })
 
-  // QA F-046: a fade from opacity 0 on page load kept the notice, the largest text on a phone, out of the Largest
+  // A fade from opacity 0 on page load kept the notice, the largest text on a phone, out of the Largest
   // Contentful Paint until after hydration (mobile LCP 4.2–7.4 s).
   it("paints the page-load notice at once and fades the notice in only for a switch", () => {
     const view = render(<App mode="sandbox" />)

@@ -240,6 +240,18 @@ export function usePublicRead(name: string, args: Record<string, unknown> | null
   )
 }
 
+/**
+ * One answer of a published read outside a page's own reads (Ask AI's market rows): the copy in hand while it is no older
+ * than a sample, else the file again. Undefined when neither the file nor /api/q answers.
+ */
+export async function readPublicOnce(name: string): Promise<unknown> {
+  const url = edgeQueryUrl(name, {})
+  const entry = entryOf(url)
+  entry.api ??= apiQueryUrl(name, {})
+  if (entry.answer.status !== "ready" || Date.now() - entry.validAt > SAMPLE_MS + INDEX_LAG_MS) await read(url)
+  return entry.answer.status === "ready" ? entry.answer.value : undefined
+}
+
 /** Tests only: forget every copy. */
 export function resetPublicReads() {
   entries.clear()

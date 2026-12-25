@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import { assertSameOrigin, assertSameOriginRead, rateLimitShared } from "../request-guards"
+import { assertSameOrigin, assertSameOriginRead, clientNetwork, rateLimitShared } from "../request-guards"
 
 function req(headers: Record<string, string>) {
   return new Request("https://avana.cc/api/siwe/verify", { method: "POST", headers })
@@ -90,5 +90,22 @@ describe("shared rate-limit production boundary", () => {
     else process.env.NEXT_PUBLIC_CONVEX_URL = previousUrl
     if (previousSecret === undefined) delete process.env.CONVEX_RATE_LIMIT_SECRET
     else process.env.CONVEX_RATE_LIMIT_SECRET = previousSecret
+  })
+})
+
+describe("clientNetwork", () => {
+  const from = (ip?: string) => clientNetwork(getReq(ip ? { "x-forwarded-for": ip } : {}))
+  it("is the address itself on IPv4, however it is written", () => {
+    expect(from("203.0.113.7")).toBe("203.0.113.7")
+    expect(from("::ffff:203.0.113.7")).toBe("203.0.113.7")
+  })
+  it("is one home's range on IPv6, whichever of its addresses asks", () => {
+    const home = "2001:db8:1:2"
+    for (const ip of ["2001:db8:1:2:3:4:5:6", "2001:0DB8:0001:0002::9", "2001:db8:1:2::"]) expect(from(ip)).toBe(home)
+    expect(from("2001:db8:1:3::1")).not.toBe(home)
+    expect(from("2001:db8::1")).toBe("2001:db8:0:0")
+  })
+  it("is nothing when the address is not known: such callers never share one limit", () => {
+    expect(from()).toBeUndefined()
   })
 })

@@ -23,6 +23,17 @@ type ActionSelectItem = {
   pairSymbols?: [string, string]
 }
 
+/** One line under the name, never two: a long pool type is cut ("Aerodrome Basic Vola… · 0.30%"), its fee tier is not. */
+function SublabelLine({ text }: { text: string }) {
+  const cut = text.lastIndexOf(" · ")
+  return (
+    <div className="flex min-w-0 text-[13px] text-muted-foreground" title={text}>
+      <span className="truncate">{cut < 0 ? text : text.slice(0, cut)}</span>
+      {cut < 0 ? null : <span className="shrink-0 whitespace-pre">{text.slice(cut)}</span>}
+    </div>
+  )
+}
+
 export function ActionSelectStage({
   items,
   onSelect,
@@ -60,7 +71,7 @@ export function ActionSelectStage({
     return [...ranked, ...bySublabel]
   }, [items, query])
   // A search that matches nothing is not an empty wallet: its copy ("No assets in your wallet") misled when an amount
-  // was typed into the search box (QA F-036).
+  // was typed into the search box.
   const noMatches = filtered.length === 0 && items.length > 0
   // One main button under the list (empty-states spec, states 1, 3 and 7): a guest or a wallet still onboarding gets
   // "Enter the testnet"; a ready wallet with nothing to pick gets the next step. No notice above the list, no link
@@ -69,7 +80,7 @@ export function ActionSelectStage({
   const nextStep = accessLabel ? null : filtered.length === 0 && !searching ? emptyAction : null
 
   // A guest with an empty list (Repay, Withdraw, Remove: the list is the wallet's own positions) sees one clear state,
-  // not "No debt yet · Borrow first" over a setup button (B1z9): a line and Connect wallet, no search.
+  // not "No debt yet · Borrow first" over a setup button (B1z9): a line and Get Started, no search.
   if (guest && items.length === 0 && !loading) {
     return (
       <div data-testid="action-select-stage">
@@ -78,7 +89,7 @@ export function ActionSelectStage({
           <div className="mt-1 text-[13px] text-muted-foreground">{t("See your positions here")}</div>
         </div>
         <ActionMainButton
-          state={{ kind: "step", label: t("Connect wallet"), href: TRANSACT_ACCESS_HREF, onClick: accessCta.onClick }}
+          state={{ kind: "step", label: t("Get Started"), href: TRANSACT_ACCESS_HREF, onClick: accessCta.onClick }}
           className="mt-4"
         />
       </div>
@@ -145,8 +156,8 @@ export function ActionSelectStage({
                   <ActionTokenIcon symbol={item.symbol} />
                 )}
                 <div className="min-w-0">
-                  <div className="text-[15px] font-normal leading-6">{item.name}</div>
-                  <div className="text-[13px] text-muted-foreground">{item.sublabel ?? item.symbol}</div>
+                  <div className="truncate text-[15px] font-normal leading-6">{item.name}</div>
+                  <SublabelLine text={item.sublabel ?? item.symbol} />
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-2.5">

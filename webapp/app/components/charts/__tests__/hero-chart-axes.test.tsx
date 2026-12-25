@@ -28,7 +28,7 @@ function hover(chart: HTMLElement) {
   fireEvent.pointerMove(chart, { clientX: 75 })
 }
 
-// P24 (3 Dec 2026): Portfolio 2's chart has no value axis, no dates and no value pill; the detail pages' charts keep
+// P24: Portfolio 2's chart has no value axis, no dates and no value pill; the detail pages' charts keep
 // all three. One shared chart, with the axes on by default.
 describe("hero chart axes", () => {
   it("draws the value axis, the dates and the value pill by default, as the detail pages show them", () => {
@@ -66,31 +66,6 @@ describe("hero chart axes", () => {
     expect(without.right).toBe(0)
     expect(without.bottom).toBe(8)
     expect(without.points.at(-1)?.x).toBe(800)
-  })
-})
-
-// Portfolio: the line tabs and ranges sit over the chart's foot. The line keeps clear of them; its fill runs on to the
-// bottom edge under them and fades out there.
-describe("hero chart with controls over its foot", () => {
-  it("keeps the line above the inset and runs the fill to the bottom edge", () => {
-    const geometry = buildHeroAreaGeometry(points, 800, 272, "1D", undefined, undefined, undefined, false, 50)
-    expect(geometry.bottom).toBe(50)
-    expect(Math.max(...geometry.points.map((point) => point.y))).toBeLessThanOrEqual(272 - 50)
-    expect(geometry.areaPath).toMatch(/L 800 272 L 0 272 Z$/)
-  })
-
-  it("fades the fill out to nothing at the bottom edge", () => {
-    const { container } = render(<HeroAreaChart data={points} activeRange="1D" showAxes={false} footerInset={50} />)
-    const stops = container.querySelectorAll('[id="heroAreaChartFill"] stop')
-    expect(stops[stops.length - 1]?.getAttribute("stop-opacity")).toBe("0")
-  })
-
-  it("keeps the fill's faint foot without the inset", () => {
-    const geometry = buildHeroAreaGeometry(points, 800, 240, "1D", undefined, undefined, undefined, false)
-    expect(geometry.areaPath).toMatch(/L 800 232 L 0 232 Z$/)
-    const { container } = render(<HeroAreaChart data={points} activeRange="1D" showAxes={false} />)
-    const stops = container.querySelectorAll('[id="heroAreaChartFill"] stop')
-    expect(stops[stops.length - 1]?.getAttribute("stop-opacity")).not.toBe("0")
   })
 })
 

@@ -13,15 +13,20 @@ import { MOBILE_EDGE_RAIL_CLASS } from "@/app/lib/ui/horizontal-rail"
 import { cn } from "@/lib/utils"
 import { HeroMarketCard } from "./borrow-hero-market-card"
 import { BorrowHeroLiveMetrics } from "./borrow-hero-live-metrics"
+import { shownBelow, shownFrom, useWindowTier } from "@/app/lib/ui/use-window-tier"
+import { useFirstScreenCount } from "@/app/lib/navigation/first-screen"
 
 type ExplorePool = BorrowCatalogData["poolCatalog"][number]
+
+/** The Trending cards a phone shows before its rail is moved: one whole and the start of the next (296px cards). */
+const RAIL_CARDS_ON_SCREEN = 2
 
 const averageApr = (pool: ExplorePool) => (pool.aprMin + pool.aprMax) / 2
 
 type HeroCardLabels = {
   /** The fee APR's full name, the figure's tooltip ("Fee APR (24h)"). */
   feeAprTitle: string
-  /** "LTV" and "APY": the card's short names for the Max LTV and the fee APY (Josue, 24 Dec). */
+  /** "LTV" and "APY": the card's short names for the Max LTV and the fee APY. */
   maxLtv: string
   feeApr: string
 }
@@ -70,7 +75,7 @@ function buildHeroCards(
       value: `${formatLtvPct(pool.ltv)} ${labels.maxLtv}`,
       delta: `${formatApy(averageApr(pool))} ${labels.feeApr}`,
       deltaTitle: labels.feeAprTitle,
-      deltaClassName: "text-apy-positive",
+      deltaClassName: "text-foreground",
     }))
 
   // Hand-curated Explore carousel: these exact markets, in this order, two per card.
@@ -117,7 +122,7 @@ export function BorrowPageHero({ pageData, chains = [] }: { pageData: BorrowCata
   // whenever live data swapped in or any parent re-rendered.
   const { t } = useTranslation()
   const feeAprTitle = t("Fee APY")
-  // "90% LTV · 4.27% APY" on every size (Josue, 24 Dec): the card is a liquidity pool, so "Fee" and "Max" go; the
+  // "90% LTV · 4.27% APY" on every size: the card is a liquidity pool, so "Fee" and "Max" go; the
   // figure's tooltip keeps its full name, "Fee APY".
   const maxLtv = t("LTV")
   const feeApr = t("APY")
@@ -126,6 +131,30 @@ export function BorrowPageHero({ pageData, chains = [] }: { pageData: BorrowCata
     [chains, feeAprTitle, maxLtv, feeApr, pageData],
   )
   const { scrollerRef, canPrev, canNext, scrollByCard } = useOverflowCarousel({ dragToScroll: true })
+  // Only the cards this window shows are drawn (all of them in the server's HTML, where CSS picks): a phone's rail
+  // holds every card, two fit the row from 768 and three from 1024.
+  const tier = useWindowTier()
+  const rail = shownBelow(tier, "md")
+  const fitting = tier === null || rail ? heroCards.length : shownFrom(tier, "lg") ? 3 : 2
+  // A phone's first frame after a click draws the cards on screen; the rest of the rail follows it.
+  const railCards = useFirstScreenCount(heroCards.length, RAIL_CARDS_ON_SCREEN)
+  const shownCards = tier !== null && rail ? Math.min(fitting, railCards) : fitting
+  // Kept while the rail's arrows change, so the cards are not drawn again.
+  const cards = useMemo(
+    () =>
+      heroCards.slice(0, shownCards).map((card, index) => (
+        <HeroMarketCard
+          key={card.id}
+          rows={card.rows}
+          className={cn(
+            "snap-start md:min-w-0 md:max-w-none",
+            index > 2 ? "md:hidden" : index === 2 ? "md:max-lg:hidden" : undefined,
+          )}
+          eagerFirstRow={index === 0}
+        />
+      )),
+    [heroCards, shownCards],
+  )
 
   return (
     <section className="mb-4">
@@ -136,16 +165,18 @@ export function BorrowPageHero({ pageData, chains = [] }: { pageData: BorrowCata
           <h2 className={SECTION_TITLE_CLASS}>{t("Trending")}</h2>
           {/* From 768 up the cards fit the row whole: no arrows, no sideways scroll (R5#5; T11, 23 Dec: at 768 the rail
               scrolled with arrows and cut "4.18% Fee A…"). */}
-          <div className="flex items-center gap-2.5 md:hidden">
-            <CarouselArrowButtons
-              canPrev={canPrev}
-              canNext={canNext}
-              onPrev={() => scrollByCard(-1)}
-              onNext={() => scrollByCard(1)}
-              prevLabel="Previous explore"
-              nextLabel="Next explore"
-            />
-          </div>
+          {rail ? (
+            <div className="flex items-center gap-2.5 md:hidden">
+              <CarouselArrowButtons
+                canPrev={canPrev}
+                canNext={canNext}
+                onPrev={() => scrollByCard(-1)}
+                onNext={() => scrollByCard(1)}
+                prevLabel={t("Previous explore")}
+                nextLabel={t("Next explore")}
+              />
+            </div>
+          ) : null}
         </div>
 
         <div
@@ -158,17 +189,7 @@ export function BorrowPageHero({ pageData, chains = [] }: { pageData: BorrowCata
           {/* A rail on phones; two whole cards from 768 and three from 1024 (the page is 1,120px wide at most), each wide
               enough for "90% LTV · 25.10% APY" (a fixed 296px card cut the 4th card and the fee APY, R5#5). */}
           <div className="flex min-w-max gap-3 md:grid md:min-w-0 md:grid-cols-2 lg:grid-cols-3">
-            {heroCards.map((card, index) => (
-              <HeroMarketCard
-                key={card.id}
-                rows={card.rows}
-                className={cn(
-                  "snap-start md:min-w-0 md:max-w-none",
-                  index > 2 ? "md:hidden" : index === 2 ? "md:max-lg:hidden" : undefined,
-                )}
-                eagerFirstRow={index === 0}
-              />
-            ))}
+            {cards}
           </div>
         </div>
       </div>

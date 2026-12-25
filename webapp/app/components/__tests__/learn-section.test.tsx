@@ -28,7 +28,7 @@ function shape(section: HTMLElement) {
   }
 }
 
-// U3 (3 Dec 2026): Portfolio's Learn Avana and Umbrella's Learn Umbrella are one component with each page's own cards.
+// U3: Portfolio's Learn Avana and Umbrella's Learn Umbrella are one component with each page's own cards.
 describe("LearnSection", () => {
   it("draws Portfolio's and Umbrella's Learn sections alike", () => {
     render(

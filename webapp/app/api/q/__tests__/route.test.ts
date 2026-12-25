@@ -26,6 +26,23 @@ describe("/api/q", () => {
     expect(r.headers.get("CDN-Cache-Control")).toMatch(/s-maxage=10/)
   })
 
+  // Every distinct argument costs a Convex call, so what no page sends is refused before it does.
+  it.each([
+    ['{"slug":{"$ne":1}}', "a nested value"],
+    [`{"slug":"${"x".repeat(200)}"}`, "a long value"],
+    [`{"slugs":["${"x".repeat(5_000)}"]}`, "a long query"],
+    ['{"a":1,"b":1,"c":1,"d":1,"e":1,"f":1,"g":1}', "too many arguments"],
+  ])("refuses %s without asking Convex", async (args) => {
+    const r = await get(`f=markets:getMarketSnapshot&a=${encodeURIComponent(args)}`)
+    expect(r.status).toBe(400)
+    expect(query).not.toHaveBeenCalled()
+  })
+
+  it("serves a list of market slugs", async () => {
+    query.mockResolvedValue([])
+    expect((await get(`f=markets:getLendSparklines&a=${encodeURIComponent('{"slugs":["sepolia-main-usdc","sepolia-main-gho"]}')}`)).status).toBe(200)
+  })
+
   // COST BUDGET: Convex answers a detail page's or the Rewards page's public read once per CDN copy, not per visitor.
   it.each([
     ["contractAddresses:listPoolAddresses", '{"poolSlug":"usdc-usdt"}', 3_600],

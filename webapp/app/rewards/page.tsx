@@ -1,4 +1,3 @@
-import { Suspense } from "react"
 import { connection } from "next/server"
 import type { Metadata } from "next"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
@@ -23,9 +22,9 @@ export default async function RewardsPage() {
       <div className="bg-background">
         <main className="container mx-auto px-3 py-6 sm:px-4 md:py-10">
           <div className="mx-auto max-w-[1120px]">
-            <Suspense fallback={null}>
-              <RewardsPageClient />
-            </Suspense>
+            {/* No Suspense around it: React streamed the page's body after an empty fallback, so the footer painted under
+                the header and then dropped, and the first quest picture waited for that. */}
+            <RewardsPageClient />
           </div>
         </main>
       </div>

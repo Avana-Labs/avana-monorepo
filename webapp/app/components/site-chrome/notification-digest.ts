@@ -41,6 +41,7 @@ export const POSITION_ALERT_PRESETS = [
   { below: 2, label: "Safe" },
   { below: 1.5, label: "Balanced" },
   { below: 1.25, label: "Tight" },
+  { below: 1.1, label: "Risky" },
 ] as const
 
 /** The same day parts as the Portfolio headline (the visitor's own clock), so the two never disagree. */
@@ -313,7 +314,7 @@ export const WATCH_MARGIN = 1.1
 export const WATCH_LIMIT = 3
 
 /**
- * Things to watch, quiet (Josue, 22 Dec: it listed every pool): only positions drifting toward their own alert level,
+ * Things to watch, quiet (it listed every pool): only positions drifting toward their own alert level,
  * nearest first, then any offer or rate move, three rows at most. A position comfortably above its alert says nothing.
  */
 export function watchItems(watch: readonly DigestItem[], settingsBelow?: number): DigestItem[] {

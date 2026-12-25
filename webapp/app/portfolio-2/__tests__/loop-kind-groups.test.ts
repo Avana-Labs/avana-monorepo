@@ -7,7 +7,7 @@ const row = (id: string, category: string | undefined, collateral: number, debt:
     market: { id: `m-${id}`, category, pairLabel: id },
   }) as never
 
-describe("Portfolio's My loops by kind (Josue, 22 Dec)", () => {
+describe("Portfolio's My loops by kind", () => {
   it("draws one table per kind, in the Loop page's order, with each kind's loops and equity", () => {
     const groups = loopKindGroups([
       row("crv", "blue-chip", 100, 40),

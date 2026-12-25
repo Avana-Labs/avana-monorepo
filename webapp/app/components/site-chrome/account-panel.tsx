@@ -27,7 +27,7 @@ export function panelAddress(address: string): string {
   return shortAddress(address, 4)
 }
 
-/** View activity: the full Activity page (Josue, 22 Dec 2026). */
+/** View activity: the full Activity page. */
 export const ACCOUNT_ACTIVITY_HREF = "/activity"
 /** Ethereum and Base mainnet: every other chain the app is built for is a test network. */
 const MAINNET_CHAIN_IDS: ReadonlySet<number> = new Set([1, 8453])
@@ -54,7 +54,7 @@ export const QUICK_ACTION_ACCENT_TILE_CLASS = cn(
 )
 
 /**
- * The banner at the panel's top: a test network, or nothing. The Sandbox has none (Josue 7 Dec 2026): the SANDBOX chip
+ * The banner at the panel's top: a test network, or nothing. The Sandbox has none: the SANDBOX chip
  * beside the address already says it.
  */
 function useModeBanner(sandbox: boolean): string | null {
@@ -154,7 +154,7 @@ function AccountPanelBody({
   const activityTitleId = useId()
   const banner = useModeBanner(sandbox)
   // The Sandbox's simulated wallet has nothing to disconnect, and only the header's network pill changes networks: its
-  // Log out switched the tab to Sepolia (Josue, 23 Dec), so the Sandbox has none, as the dev wallet has none.
+  // Log out switched the tab to Sepolia, so the Sandbox has none, as the dev wallet has none.
   const logOut = sandbox ? undefined : onDisconnect
   const sheet = variant === "sheet"
   const iconButton = cn(ICON_BUTTON_CLASS, sheet ? "size-10" : "size-9")
@@ -171,13 +171,13 @@ function AccountPanelBody({
         </div>
       ) : null}
 
-      {/* UX30 (Josue, 5 Dec), wireframe B's top: the wallet's mark and address on one line, the network and Log out at
+      {/* UX30, wireframe B's top: the wallet's mark and address on one line, the network and Log out at
           its end, then the net value. */}
       <div className={cn("flex items-center justify-between gap-2 pe-2 ps-4", sheet ? "pt-2" : "pt-3")}>
         <div className="flex min-w-0 items-center gap-2.5">
           <WalletAvatar address={address} className="size-9" />
           <div className="flex min-w-0 items-center gap-0.5">
-            {/* The address short and small (Josue, 5 Dec): its first and last four characters at 13px. Hovering shows it
+            {/* The address short and small: its first and last four characters at 13px. Hovering shows it
                 whole and the copy button copies it whole; its accessible name stays the account's usual short form. */}
             <h2
               id={titleId}
@@ -216,7 +216,7 @@ function AccountPanelBody({
         </div>
       </div>
 
-      {/* The net value sits on the panel itself, in line with the tiles under it: no card behind it (Josue, 5 Dec). */}
+      {/* The net value sits on the panel itself, in line with the tiles under it: no card behind it. */}
       <div ref={valueSlot} className="mx-4 mt-4 empty:hidden" data-account-slot="value" />
 
       <ul className="grid grid-cols-3 gap-1 px-4 pt-4" aria-label={t("Quick actions")} data-testid="account-quick-actions">
@@ -236,7 +236,7 @@ function AccountPanelBody({
       </ul>
 
       {/* The wallet's groups split by the "⋯" sheet's line, and the panel ends on the same big View activity link as
-          that sheet's View portfolio (Josue, 23 Dec). */}
+          that sheet's View portfolio. */}
       <div aria-hidden className={cn(PANEL_SEPARATOR_CLASS, "mx-4 mt-4")} />
       <section className="pt-2" aria-labelledby={activityTitleId}>
         <h3 id={activityTitleId} className={cn(SECTION_TITLE_CLASS, "px-4 pb-1")}>

@@ -13,7 +13,7 @@ function iconsBlock() {
   return layout.slice(start, layout.indexOf("\n  },", start))
 }
 
-// Josue, 23 Dec 2026: the browser tab shows the bare Avana mark filling its square, black on a light browser and white
+// The browser tab shows the bare Avana mark filling its square, black on a light browser and white
 // on a dark one; the SVG's own prefers-color-scheme picks. The home-screen icon keeps the white mark on brand cyan.
 describe("the tab's favicon", () => {
   it("is the one SVG, never the cyan home-screen PNGs", () => {

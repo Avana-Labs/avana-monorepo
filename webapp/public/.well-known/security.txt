@@ -1,0 +1,4 @@
+Contact: https://app.avana.cc/support-center
+Expires: 2027-12-24T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://app.avana.cc/.well-known/security.txt

@@ -1,5 +1,5 @@
 /**
- * Empty-state greeting for Ask AI: one line picked per new chat from a few short, personal ones (Josue, 23 Dec: "What's
+ * Empty-state greeting for Ask AI: one line picked per new chat from a few short, personal ones ("What's
  * on your mind today?", "Good evening", "Good to see you", "Back at it again?"), with the onboarding display name
  * (`walletProfiles` display name) when there is one.
  *

@@ -3,6 +3,7 @@ import {
   calculateMarketCreditMetrics,
   calculateSpokeCreditMetrics,
   collateralInterestEarnedUsd6,
+  currentCollateralValueUsd6,
   currentDebtValueUsd6,
   formatFixed,
   totalDebtValueUsd6,
@@ -18,6 +19,7 @@ import {
   selectWalletBorrowSnapshot,
 } from "@/app/lib/borrow-system/selectors"
 import { formatUsdExact } from "@/app/lib/borrow-market-rows"
+import { aprToApyPct } from "@/app/lib/rates/aave-reference"
 import { borrowLimits } from "@/app/lib/borrow-system/borrow-limits"
 import type { BorrowSnapshot } from "@/app/dashboard/borrow-hero-state"
 
@@ -266,4 +268,40 @@ export function accountSummaryTotals(
  */
 export function accountLiquidationThresholdPct(liquidationValueUsd: number, collateralUsd: number): number | undefined {
   return collateralUsd > 0 ? (liquidationValueUsd / collateralUsd) * 100 : undefined
+}
+
+/**
+ * What the wallet's account on a market earns and pays in a year, and the rates one more dollar of its LP or of
+ * `assetId`'s debt adds: the pool's fee APY and the debt's rate, both as Portfolio's rows read them.
+ */
+export function positionYield(
+  state: BorrowSystemState,
+  walletId: string,
+  marketId: string,
+  assetId?: string | null,
+): { earnsUsd: number; costsUsd: number; collateralApy: number; debtRate: number } {
+  const market = state.markets[marketId]
+  const account = state.accounts[walletId]
+  const collateralApy = market ? fixedToNumber(market.snapshot.feeApyWad, 18) : 0
+  const rateOf = (id: string) => {
+    const asset = state.assets[id]
+    if (!asset) return 0
+    // As an APY, the rate the review and Portfolio quote: charged at its APR, the position's net rate read too high.
+    return (
+      aprToApyPct(
+        debtBorrowAprPct(asset.borrowConfig.baseBorrowAprWad, market, () =>
+          market && account ? calculateMarketCreditMetrics(state, walletId, marketId).riskPremiumWad : 0n,
+        ),
+      ) / 100
+    )
+  }
+  const collateralUsd = market
+    ? (account?.collateralPositions ?? [])
+        .filter((position) => position.marketId === marketId && position.collateralEnabled)
+        .reduce((sum, position) => sum + fixedToNumber(currentCollateralValueUsd6(position, market), 6), 0)
+    : 0
+  const costsUsd = (account?.debtPositions ?? [])
+    .filter((position) => position.marketId === marketId)
+    .reduce((sum, position) => sum + fixedToNumber(currentDebtValueUsd6(position), 6) * rateOf(position.assetId), 0)
+  return { earnsUsd: collateralUsd * collateralApy, costsUsd, collateralApy, debtRate: assetId ? rateOf(assetId) : 0 }
 }

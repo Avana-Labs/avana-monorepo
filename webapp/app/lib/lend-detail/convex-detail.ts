@@ -28,7 +28,7 @@ import {
 } from "@/app/lib/detail-page/about-contract-addresses"
 import { resolveLendHeadlineRates } from "./headline-rates"
 import type { ProtocolParameterRow } from "@/app/lib/borrow-detail/protocol-parameters"
-import { alignRiskSupplyApyMetric, buildLendMarketDetail, withBaseDepositApy } from "./detail-base"
+import { alignRiskPremiumYield, alignRiskSupplyApyMetric, buildLendMarketDetail, withBaseDepositApy } from "./detail-base"
 import { lendMarketFromSnapshot } from "@/app/lib/lend-system/market-hydration"
 import type { LendMarketDetail } from "./types"
 import type { QuickStat } from "@/app/lib/borrow-detail"
@@ -190,10 +190,13 @@ async function getLendMarketDetailFromConvexUncached(id: string): Promise<LendMa
       // The client overlays the wallet's own session transactions on top of this.
       transactions: (transactions as typeof detail.transactions | null) ?? [],
       // Single-source Supply APY: the risk metric is realigned to the headline value Key
-      // Statistics shows, so the page never renders two different rates.
-      risk: alignRiskSupplyApyMetric(
-        withRiskFixture((risk as typeof detail.risk | null) ?? EMPTY_RISK_ASSESSMENT, row.chainId, market.asset.symbol),
-        detail.quickStats,
+      // Statistics shows, so the page never renders two different rates; the premium is the row's green "+X%".
+      risk: alignRiskPremiumYield(
+        alignRiskSupplyApyMetric(
+          withRiskFixture((risk as typeof detail.risk | null) ?? EMPTY_RISK_ASSESSMENT, row.chainId, market.asset.symbol),
+          detail.quickStats,
+        ),
+        market,
       ),
       utilizationPct: headline.utilizationPct,
       borrowAprPct: headline.borrowAprPct,

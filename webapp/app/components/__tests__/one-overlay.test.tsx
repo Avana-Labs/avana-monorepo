@@ -15,7 +15,7 @@ function Panel({ name }: { name: string }) {
 
 afterEach(cleanup)
 
-// Josue, 23 Dec: one popup at a time; search opened over the phone menu and over the account panel.
+// One popup at a time; search opened over the phone menu and over the account panel.
 describe("one overlay at a time", () => {
   it("closes the open panel when another one opens", () => {
     render(

@@ -2,6 +2,7 @@
 
 import { SWAP_ASSETS } from "@/app/lib/swap-system"
 import { SwapPageClient } from "@/app/swap/swap-page-client"
+import { FreshOnEachVisit } from "@/app/components/action-page/fresh-on-each-visit"
 
 /** The Swap asset a token symbol names, when the Swap form trades it (an LP token never). */
 export function swapAssetIdForSymbol(symbol: string | null | undefined): string | undefined {
@@ -26,7 +27,7 @@ export function swapPrefill(symbols: readonly (string | null | undefined)[]): { 
 }
 
 /**
- * The Swap tab of a detail page's action panel (Josue: the action stays alone, so a swap is a tab, never a link under
+ * The Swap tab of a detail page's action panel (the action stays alone, so a swap is a tab, never a link under
  * the card): the Swap page's form, prefilled with the page's tokens.
  */
 export function SidebarSwapAction({
@@ -37,5 +38,9 @@ export function SidebarSwapAction({
   returnHref: string
 }) {
   const { from, to } = swapPrefill(symbols)
-  return <SwapPageClient embedded initialFrom={from} initialTo={to} returnHref={returnHref} />
+  return (
+    <FreshOnEachVisit>
+      <SwapPageClient embedded initialFrom={from} initialTo={to} returnHref={returnHref} />
+    </FreshOnEachVisit>
+  )
 }

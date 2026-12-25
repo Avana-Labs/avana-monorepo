@@ -11,12 +11,14 @@ import {
   solscanAccountAddress,
 } from "@/app/lib/detail-page/contract-address"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { networkLabel } from "@/app/lib/chains"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { isSafeExternalUrl } from "@/app/lib/safe-links"
 import { cn } from "@/lib/utils"
 import { SectionCardCopy } from "../ui"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { aboutTemplateText, type AboutTemplate } from "@/app/lib/detail-page/about-description"
+import { localIconSrc } from "@/app/lib/local-asset-icons"
 
 /** The token's own links, shown as chips only when its metadata has them. */
 export type AboutTokenLinks = { websiteUrl?: string | null; xUrl?: string | null }
@@ -39,7 +41,7 @@ const ORACLE_ROW_LABEL = "Oracle Router Address"
 const DESCRIPTION_CLAMP = 280
 
 /**
- * C28 (Josue, 7 Dec 2026): a phone folds any description longer than about four of its lines (15px on a 375px screen,
+ * C28: a phone folds any description longer than about four of its lines (15px on a 375px screen,
  * ~45 characters a line), templates included, behind the same Show more as desktop.
  */
 const PHONE_DESCRIPTION_CLAMP = 180
@@ -157,11 +159,11 @@ function explorerName(href: string): string | null {
 function chainIconSrc(explorerHref: string | null, mode: string | null, address?: string | null): string {
   const host = hostOf(explorerHref)
   if (/(^|\.)solscan\.io$/.test(host) || (address && !isEvmAddress(address) && isBase58Address(address))) {
-    return "/asset-icons/w64/sol.webp"
+    return localIconSrc("/asset-icons/sol.png")
   }
-  if (/(^|\.)basescan\.org$/.test(host) || mode === "base-sepolia") return "/asset-icons/w64/base.webp"
-  if (/(^|\.)etherscan\.io$/.test(host) || mode === "ethereum-sepolia") return "/asset-icons/w64/eth.webp"
-  return "/asset-icons/w64/network.webp"
+  if (/(^|\.)basescan\.org$/.test(host) || mode === "base-sepolia") return localIconSrc("/asset-icons/base.png")
+  if (/(^|\.)etherscan\.io$/.test(host) || mode === "ethereum-sepolia") return localIconSrc("/asset-icons/eth.png")
+  return localIconSrc("/asset-icons/network.png")
 }
 
 /** Chip hover: the explorer arrow slides up-right and the copy icon pops, a small cue that the chip acts. */
@@ -176,7 +178,7 @@ const MAX_ABOUT_CHIPS = 4
 
 /**
  * The link chips' row. A row too narrow for every chip wraps onto further lines, each chip whole with its full short
- * address, never cut at the screen's edge (QA, 3 Dec 2026: at 390px a sideways-scrolling row cut "Vault 0x0E…").
+ * address, never cut at the screen's edge (at 390px a sideways-scrolling row cut "Vault 0x0E…").
  * `relative` keeps each chip's sr-only status text inside the row.
  */
 const ABOUT_LINK_CHIPS_ROW_CLASS = "relative flex flex-wrap items-center gap-2"
@@ -389,7 +391,10 @@ export function AboutCard({ about, title = "About", plain = false, links, templa
   const { t } = useTranslation()
   const [expanded, setExpanded] = React.useState(false)
 
-  const description = template ? aboutTemplateText(template, t) : translateAboutDescription(about.description, t)
+  // On the testnet the chain reads by its own name ("on Avana on Ethereum Sepolia"); the Sandbox shows mainnet's markets.
+  const sandbox = useNetworkMode() === "sandbox"
+  const named = template && "chain" in template && !sandbox ? { ...template, chain: networkLabel(template.chain.toLowerCase()) } : template
+  const description = named ? aboutTemplateText(named, t) : translateAboutDescription(about.description, t)
   // A template is written to its full four lines; only a listing's own longer text folds.
   const isLong = !template && typeof description === "string" && description.length > DESCRIPTION_CLAMP
   const shownDescription = !isLong || expanded ? description : `${description.slice(0, DESCRIPTION_CLAMP).trimEnd()}… `

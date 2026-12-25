@@ -13,7 +13,7 @@ import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { useActiveChainKey } from "@/app/lib/web3/active-chain"
 
 /**
- * The site's health as the footer's status link shows it (empty-states spec, section 5, Josue 2 Dec 2026), from the
+ * The site's health as the footer's status link shows it (empty-states spec, section 5), from the
  * signals the action cards use: market data, oracle prices and the wallet's reads.
  */
 export type SiteHealth = "operational" | "degraded" | "outage"

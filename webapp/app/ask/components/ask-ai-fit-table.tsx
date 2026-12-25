@@ -9,6 +9,25 @@ import { cn } from "@/lib/utils"
 
 /** The least room a row's name keeps before the table drops to one figure: its icon and a few letters. */
 export const ASK_AI_NAME_MIN_PX = 128
+/** The most room the full table keeps for a name before it drops to one figure: a pair with its icons, whole. */
+export const ASK_AI_NAME_MAX_PX = 240
+
+/**
+ * The width the widest row name needs whole: its cell as drawn plus what its one-line text is cut by. A token or pair
+ * name keeps its letters ("cbETH", "ETH / USDT"), so the table drops to one figure before it cuts one ("cb…",
+ * "ETH / US…").
+ */
+export function widestName(table: HTMLTableElement, column: number): number {
+  let widest = 0
+  for (const row of Array.from(table.tBodies[0]?.rows ?? [])) {
+    const cell = row.cells[column]
+    if (!cell) continue
+    let cut = 0
+    for (const text of Array.from(cell.querySelectorAll<HTMLElement>(".truncate"))) cut = Math.max(cut, text.scrollWidth - text.clientWidth)
+    widest = Math.max(widest, cell.getBoundingClientRect().width + cut)
+  }
+  return Math.ceil(widest)
+}
 
 export type AskAIFitTableRow = {
   id: string
@@ -23,7 +42,7 @@ export type AskAIFitTableRow = {
 }
 
 /**
- * An Ask AI card's table, sized by the card rather than the screen (A4, 22 Dec: a 641 px table in a 360 px chat column
+ * An Ask AI card's table, sized by the card rather than the screen (A4: a 641 px table in a 360 px chat column
  * at 1024, its Value column behind a sideways scroll). It shows every column while they fit beside a name of at least
  * `ASK_AI_NAME_MIN_PX`; when they don't, it shows the name and one figure, picked from the header's menu, as the app's
  * phone tables do (C41). Names never wrap, figures never break, and the table never scrolls sideways.
@@ -50,7 +69,7 @@ export function AskAIFitTable({
   numbered?: boolean
   /** Figures (indices into `columns.slice(1)`) the one-figure menu leaves out because the rows' names carry them. */
   oneFigureHidden?: number[]
-  /** "prose": a table written in an answer, as the Claude app shows one: no box, a plain header row, thin lines. */
+  /** "prose": a table written in an answer: no box, a plain header row, thin lines. */
   variant?: "card" | "prose"
   /** Figures (indices into `columns.slice(1)`) set right, as numbers are. */
   rightFigures?: number[]
@@ -89,7 +108,9 @@ export function AskAIFitTable({
     const table = tableRef.current
     const name = nameRef.current
     if (!table || !name) return
-    const next = table.scrollWidth - name.getBoundingClientRect().width + ASK_AI_NAME_MIN_PX
+    // A long name (a sentence in a written table) is still cut past ASK_AI_NAME_MAX_PX rather than hide every figure.
+    const nameNeeds = Math.min(ASK_AI_NAME_MAX_PX, Math.max(ASK_AI_NAME_MIN_PX, widestName(table, name.cellIndex)))
+    const next = table.scrollWidth - name.getBoundingClientRect().width + nameNeeds
     setFit((current) => (current?.key === contentKey && Math.abs(current.needPx - next) < 1 ? current : { key: contentKey, needPx: next }))
   }, [oneFigure, width, contentKey])
 
@@ -116,8 +137,9 @@ export function AskAIFitTable({
               {columns[0] ? t(columns[0]) : null}
             </th>
             {oneFigure ? (
-              <th scope="col" className="px-3 text-right">
-                <span className="inline-flex min-w-0 max-w-full justify-end">
+              // The header gives way to the names: a long label is cut before a pair is.
+              <th scope="col" className="pl-1 pr-3 text-right">
+                <span className="inline-flex min-w-0 max-w-[6.5rem] justify-end">
                   <PickerMenu
                     options={options}
                     value={String(figure)}
@@ -145,12 +167,14 @@ export function AskAIFitTable({
           </tr>
         </thead>
         <tbody>
+          {/* The first row's top line goes in a written table (its header's rule is there): `first:[&>td]` read as each
+              row's first cell, so no line ran under the first column. */}
           {rows.map((row, rowIndex) => (
             <tr
               key={row.id}
               className={cn(
                 "[&>td]:border-t [&>td]:border-border/50",
-                prose && "[&>td:first-child]:pl-0 [&>td:last-child]:pr-0 [&>td]:align-top [&>td]:py-3 first:[&>td]:border-t-0",
+                prose && "[&>td:first-child]:pl-0 [&>td:last-child]:pr-0 [&>td]:align-top [&>td]:py-3 [&:first-child>td]:border-t-0",
                 row.className,
               )}
               data-testid={row.testId}
@@ -160,7 +184,7 @@ export function AskAIFitTable({
               {(oneFigure ? [figure] : row.figures.map((_, index) => index)).map((index) => (
                 <td
                   key={`${row.id}-${index}`}
-                  className={cn("whitespace-nowrap px-3 py-2.5 tabular-nums text-foreground", (oneFigure || right(index)) && "text-right")}
+                  className={cn("whitespace-nowrap px-3 py-2.5 tabular-nums text-foreground", (oneFigure || right(index)) && "text-right", oneFigure && "pl-1")}
                 >
                   {row.figures[index]}
                 </td>

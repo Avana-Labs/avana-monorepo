@@ -51,6 +51,8 @@ type MockSwapProviderOptions = {
   quoteTtlMs?: number
   networkFeeUsd?: number
   priceImpactMultiplier?: number
+  /** The wallet's swap fee now, its membership discount off; the pair's own rate without it. */
+  feeBps?: () => number
 }
 
 // The quote TTL must outlast the multi-step review, or it expires mid-read and flickers the
@@ -73,12 +75,14 @@ export class MockSwapProvider implements SwapProvider {
   private readonly quoteTtlMs: number
   private readonly networkFeeUsd: number
   private readonly priceImpactMultiplier: number
+  private readonly feeBps?: () => number
 
   constructor(options: MockSwapProviderOptions = {}) {
     this.now = options.now ?? Date.now
     this.quoteTtlMs = options.quoteTtlMs ?? SWAP_QUOTE_TTL_MS
     this.networkFeeUsd = options.networkFeeUsd ?? SWAP_NETWORK_FEE_USD
     this.priceImpactMultiplier = options.priceImpactMultiplier ?? 1
+    this.feeBps = options.feeBps
   }
 
   async getQuote(request: SwapQuoteRequest): Promise<SwapQuote> {
@@ -117,7 +121,7 @@ export class MockSwapProvider implements SwapProvider {
       inputPriceUsd: inputAsset.priceUsd,
       outputPriceUsd: outputAsset.priceUsd,
       slippageBps: request.slippageBps,
-      feeBps: pair.feeBps,
+      feeBps: this.feeBps?.() ?? pair.feeBps,
       networkFeeUsd: this.networkFeeUsd,
       priceImpactMultiplier: this.priceImpactMultiplier,
     })

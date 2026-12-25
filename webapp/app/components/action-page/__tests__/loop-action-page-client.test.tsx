@@ -13,7 +13,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push, replace: state.replace }),
-  usePathname: () => "/actions/loop/deleverage",
+  usePathname: () => "/actions/deleverage",
 }))
 vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({
   useLoopSessionContext: () => state.session,
@@ -135,7 +135,7 @@ describe("Loop action page", () => {
     state.session = sessionWith([])
     render(<LoopActionPageClient kind="loop" />)
     const picker = within(screen.getByTestId("action-select-stage"))
-    // M7 (3 Dec 2026): a row names the pair alone, its debt under it. "Supply USDC / USDT · Borrow GHO" cut the pair
+    // M7: a row names the pair alone, its debt under it. "Supply USDC / USDT · Borrow GHO" cut the pair
     // on a phone, and the page's title already names the action.
     expect(picker.getByText("USDC / USDT")).toBeInTheDocument()
     expect(picker.getByText("GHO")).toBeInTheDocument()
@@ -180,7 +180,7 @@ describe("Loop action page", () => {
     state.session = sessionWith([])
     render(<LoopActionPageClient kind="loop" embedded sidebar initialMarketId={market.id} />)
 
-    // Empty-states spec: the button is the only text, with no "No LP yet" line over it (C29). #29 (Sepolia 16 Dec): a
+    // Empty-states spec: the button is the only text, with no "No LP yet" line over it (C29). #29: a
     // funded wallet was told "Get test funds"; the button now names the missing LP.
     expect(screen.queryByTestId("action-status-line")).toBeNull()
     expect(screen.getByTestId("action-footer-primary")).toHaveTextContent(`No ${market.pairLabel} LP`)
@@ -197,7 +197,7 @@ describe("Loop action page", () => {
     expect(button).not.toHaveTextContent(/LP|Swap|Get/)
   })
 
-  // Empty-states capture (2 Dec 2026): the wallet held the pool's LP unpledged (pool 3-1's Pledge saw it) and Loop said
+  // Empty-states capture: the wallet held the pool's LP unpledged (pool 3-1's Pledge saw it) and Loop said
   // the wallet had none. A Loop acts on pledged LP only, so the next step pledges it.
   it("asks to pledge LP the wallet holds in one of the pool's bands, instead of saying it has none", () => {
     const band = { slug: "uni-v4-stable-usdc-usdt-1", marketId: market.marketId, integrationId: market.integrationId }
@@ -219,7 +219,7 @@ describe("Loop action page", () => {
       expect(screen.queryByTestId("action-status-line")).toBeNull()
       const cta = screen.getByRole("link", { name: "Pledge LP" })
       const href = new URL(cta.getAttribute("href") ?? "", "https://avana.test")
-      expect(href.pathname).toBe("/actions/borrow/supply")
+      expect(href.pathname).toBe("/actions/pledge")
       expect(href.searchParams.get("market")).toBe(band.slug)
       expect(href.searchParams.get("return")).toBe(`/loop/markets/${market.id}`)
     } finally {
@@ -227,7 +227,7 @@ describe("Loop action page", () => {
     }
   })
 
-  // 17 Dec Sepolia run: the Loop page crashed with React #310 ("more hooks than the previous render"). A hook sat
+  // The Loop page crashed with React #310 ("more hooks than the previous render"). A hook sat
   // after the loading view's early return, so it ran only once the markets had arrived.
   it("goes from its loading view to the form without changing its hooks", () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => {})
@@ -243,7 +243,7 @@ describe("Loop action page", () => {
     }
   })
 
-  // A link to a market that does not list (…3-104--usdc, 17 Dec) names the problem above the markets that do.
+  // A link to a market that does not list (…3-104--usdc) names the problem above the markets that do.
   it("says Market not found for an unknown market in the link, with the Loop markets to pick from", () => {
     state.session = sessionWith([])
     render(<LoopActionPageClient kind="loop" initialMarketId="sepolia-market-3-104--usdc" closeHref="/loop" />)
@@ -252,7 +252,7 @@ describe("Loop action page", () => {
     expect(screen.queryByTestId("action-footer-primary")).toBeNull()
   })
 
-  // Loop must work by itself (Josue, 17 Dec): an LP still in the wallet is a position Loop can act on at once. The
+  // Loop must work by itself: an LP still in the wallet is a position Loop can act on at once. The
   // loop pledges it in the same wallet confirmation, so the card never sends the user to a Pledge page.
   it("loops an LP still in the wallet from this page, with no Pledge detour", () => {
     const band = { slug: "uni-v4-stable-usdc-usdt-1", marketId: market.marketId, integrationId: market.integrationId }
@@ -284,7 +284,7 @@ describe("Loop action page", () => {
       expect(screen.queryByTestId("action-status-line")).toBeNull()
       const href = new URL(screen.getByRole("link", { name: "Pledge LP" }).getAttribute("href") ?? "", "https://avana.test")
       const back = new URL(href.searchParams.get("return") ?? "", "https://avana.test")
-      expect(back.pathname).toBe("/actions/loop/loop")
+      expect(back.pathname).toBe("/actions/loop")
       expect(back.searchParams.get("market")).toBe(market.id)
       expect(back.searchParams.get("return")).toBe(`/loop/markets/${market.id}`)
     } finally {
@@ -292,7 +292,7 @@ describe("Loop action page", () => {
     }
   })
 
-  // C21 (3 Dec 2026): a 1.50x loop opened on the full page showed the ruler at 1x and the LP's value twice.
+  // C21: a 1.50x loop opened on the full page showed the ruler at 1x and the LP's value twice.
   describe("on a loop the wallet already holds", () => {
     const at150: LoopPosition = { ...position, debtValueUsd: 10_000 / 3, leverage: 1.5, healthFactor: 2.7 }
 
@@ -301,7 +301,7 @@ describe("Loop action page", () => {
       render(<LoopActionPageClient kind="loop" />)
       const picker = within(screen.getByTestId("action-select-stage"))
       // The held market's line leads with its debt, so a pool's markets (one per debt) still tell apart (M7).
-      expect(picker.getByText("GHO · Position · $10,000.00")).toBeInTheDocument()
+      expect(picker.getByTitle("GHO · Position · $10,000.00")).toBeInTheDocument()
       fireEvent.click(picker.getByText("USDC / USDT"))
 
       // Neutral until the user acts: the ruler at the loop's own 1.50x and the Debt empty.
@@ -417,7 +417,7 @@ describe("Loop quotes answer the inputs on screen (stale-quote P0)", () => {
     await act(async () => first.resolve(quoteFor(first.intent, position)))
     await waitFor(() => expect(primary()).toHaveAttribute("data-look", "ready"))
 
-    // The LP lowers the amount and presses Review before the new amount's quote lands (the QA race: $2,000, then $200).
+    // The LP lowers the amount and presses Review before the new amount's quote lands (the race: $2,000, then $200).
     fireEvent.change(field, { target: { value: "50" } })
     expect(primary()).toHaveAttribute("aria-busy", "true")
     fireEvent.click(primary())
@@ -465,7 +465,7 @@ describe("Loop quotes answer the inputs on screen (stale-quote P0)", () => {
   })
 })
 
-// M18 (3 Dec 2026): Loop's Review showed the Collateral alone. It names the Debt, in its token as the form's Debt field
+// M18: Loop's Review showed the Collateral alone. It names the Debt, in its token as the form's Debt field
 // reads it, and the Leverage the quote runs at, above the health factor.
 describe("Loop Review states the debt and the leverage", () => {
   it("lists them in its one summary, under the health factor (S7-45)", async () => {
@@ -481,12 +481,14 @@ describe("Loop Review states the debt and the leverage", () => {
     fireEvent.click(primary)
 
     const review = await screen.findByTestId("action-review-stage")
+    // The debt card is above; its row is with the rest of the long list, under "Show more".
+    fireEvent.click(within(review).getByTestId("action-summary-more-toggle"))
     // $10,000 at 3x leaves $6,666.67 of GHO debt: two decimals, a stablecoin.
     const debt = within(review).getByTestId("metric-debt")
     expect(debt).toHaveTextContent("6,666.67 GHO")
     expect(within(review).getByTestId("metric-leverage")).toHaveTextContent("3.00×")
     // Each row reads before → after (pro.aave.com's position preview): the debt, the leverage and the net equity.
-    // One line: the symbol once, no dollars (Josue, 18 Dec).
+    // One line: the symbol once, no dollars.
     expect(debt).toHaveTextContent("5,000.00→6,666.67 GHO")
     // One Debt row (token and dollars): the older "Position debt" dollar row is not in the review.
     expect(within(review).queryByTestId("metric-position-debt")).toBeNull()
@@ -508,7 +510,7 @@ describe("Loop Review states the debt and the leverage", () => {
     expect(rows[2]).toMatchObject({ before: "2.00×", after: "3.00×" })
     expect(rows[3]!.before).toContain("5,000")
     expect(rows[3]!.after).toContain("3,333.33")
-    const healthFactor = within(review).getByTestId("action-health-factor-card")
+    const healthFactor = within(review).getByText("Health factor")
     expect(debt.compareDocumentPosition(healthFactor) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
   })
 })

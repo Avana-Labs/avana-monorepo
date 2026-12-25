@@ -346,7 +346,7 @@ export function sandboxLoopCollateralBands(market: LoopMarket, liquidationBonus:
   const tvl = market.tvlUsd ?? 0
   const borrowed = Math.max(0, tvl - (market.availableLiquidityUsd ?? tvl))
   // Both bands carry the market's own Max LTV and liquidation threshold, the figures Key Statistics, the Loop list and
-  // the max leverage read: a Custom range 3 points lower read "Max LTV 70%" under a 73% market (22 Dec QA).
+  // the max leverage read: a Custom range 3 points lower read "Max LTV 70%" under a 73% market.
   const band = (kind: "full" | "custom", share: number, positions: number): CollateralBand => {
     const ltv = Math.max(0, market.collateralFactor)
     const bandTvl = tvl * share

@@ -46,7 +46,7 @@ describe("Sandbox Hub / Spoke ledger", () => {
     const lend = new Map(rows.filter((row) => row.scope === "lend").map((row) => [row.slug, row]))
     const spokes = rows.filter((row) => row.scope === "asset")
     const byHub = new Map<string, { borrowed: number; available: number }>()
-    // The Hub also lends to the Loop Spokes (Josue, 22 Dec): their debt counts toward its borrowed figure.
+    // The Hub also lends to the Loop Spokes: their debt counts toward its borrowed figure.
     const allocations = await Promise.all(
       [...lend.keys()].map(async (slug) => [slug, await resolveSnapshotQuery("hubAssets:allocationBySlug", { slug })] as const),
     )
@@ -60,7 +60,7 @@ describe("Sandbox Hub / Spoke ledger", () => {
     for (const row of spokes) {
       const hub = hubSlugOf(row.symbol)
       expect(lend.has(hub), `${row.slug} draws on ${hub}`).toBe(true)
-      // Solana's Spokes are priced at the token's rate but lend from no Ethereum Hub (22 Dec QA).
+      // Solana's Spokes are priced at the token's rate but lend from no Ethereum Hub.
       if (row.chainId === 101) continue
       const sum = byHub.get(hub) ?? { borrowed: 0, available: 0 }
       byHub.set(hub, { borrowed: sum.borrowed + row.borrowedUsd, available: sum.available + row.availableUsd })

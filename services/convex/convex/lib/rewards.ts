@@ -52,7 +52,7 @@ export const QUEST_OF_INTENT_KIND: Readonly<Record<string, string>> = {
 
 /**
  * The other quests an intent kind completes: a loop borrows its debt, so it opens the wallet's first loan too ("Open
- * your first loan" stayed unearned beside $125,000 of Loop debt, 23 Dec review).
+ * your first loan" stayed unearned beside $125,000 of Loop debt).
  */
 export const ALSO_QUESTS_OF_INTENT_KIND: Readonly<Record<string, readonly string[]>> = { loop: ["first-borrow"] };
 

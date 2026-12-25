@@ -3,7 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 
 /**
- * One popup on screen at a time (Josue, 23 Dec): the phone menu, search, the account and connect panels, Settings,
+ * One popup on screen at a time: the phone menu, search, the account and connect panels, Settings,
  * Notifications and Language. Each one announces itself as it opens, and every other open one closes at once, in the
  * same frame (a layout effect, before paint), so two never show together, not even for a frame.
  */

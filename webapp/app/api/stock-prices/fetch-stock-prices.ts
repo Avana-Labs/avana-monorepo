@@ -3,7 +3,7 @@ import { registryStockPriceIds } from "@sandbox/app/lib/tokens/registry"
 /**
  * Live tokenized-stock quotes, `{ TICKER: priceUsd }`: keyless Yahoo Finance, or Finnhub when `STOCK_PRICE_API_KEY` is
  * set. The /api/stock-prices route serves them to the browser and the Sandbox server render seeds its prices with them,
- * so a stock reads one price from the first paint (23 Dec review: TSLA $365.11 → $392.16 about 1.5 s after it).
+ * so a stock reads one price from the first paint (TSLA $365.11 → $392.16 about 1.5 s after it).
  */
 export const REVALIDATE_SECONDS = 5 * 60
 

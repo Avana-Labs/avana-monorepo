@@ -19,6 +19,10 @@ vi.mock("@/app/swap/swap-page-client", () => ({
 }))
 
 import { AskAIProposalPreview, asProposal, proposalButtonLabel, proposalTitle } from "../components/ask-ai-action-proposal"
+import { preloadAskAIActionForms } from "../components/ask-ai-lazy"
+
+// Fetched ahead in the app; the tests draw the loaded parts.
+await preloadAskAIActionForms()
 
 afterEach(cleanup)
 

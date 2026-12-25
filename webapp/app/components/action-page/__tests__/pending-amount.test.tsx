@@ -41,7 +41,7 @@ function Action({ ready }: { ready: boolean }) {
 
 const amountInput = () => screen.getByRole("textbox", { name: "Deposit amount" }) as HTMLInputElement
 
-// A13 (3 Dec 2026): the waiting form takes typing from the first paint, and the real form keeps what was typed.
+// A13: the waiting form takes typing from the first paint, and the real form keeps what was typed.
 describe("the waiting form's amount", () => {
   it("is a real input with its button disabled under its own label", () => {
     render(<Action ready={false} />)

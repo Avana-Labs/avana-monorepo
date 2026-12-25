@@ -5,7 +5,7 @@ import { hubSlugOf } from "@sandbox/app/lib/sandbox-data/hub-spoke-ledger"
 import { sandboxAssetFactors } from "@sandbox/app/lib/sandbox-data/risk-module"
 
 /**
- * QA 22 Dec (F8): a collateral pool's "Hub utilization" row read the pool's own borrowed ÷ pledged (57.1%) while the
+ * A collateral pool's "Hub utilization" row read the pool's own borrowed ÷ pledged (57.1%) while the
  * debt asset's Hub stood at 70.9%. It is the Hub's utilization of the pool's main debt asset, as the chain's reads it.
  */
 describe("Sandbox pool Risk Module", () => {

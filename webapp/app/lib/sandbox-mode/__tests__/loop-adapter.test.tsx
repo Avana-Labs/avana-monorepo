@@ -19,7 +19,9 @@ import { useLoopSession } from "@/app/lib/loop-system/use-loop-session"
 import type { LoopActionType } from "@/app/lib/loop-system/contracts"
 import { SANDBOX_LOOP_MESSAGES, sandboxCollateralPriceUsd, useSandboxLoopAdapter, type SandboxPriceRow } from "../loop-adapter"
 import { sandboxLoopMarkets } from "../loop-markets"
-import { SANDBOX_OPENING_PREFIX, sandboxAddingPosition } from "../loop-opening"
+import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
+import { loopNetApy } from "@/app/lib/loop-system/read-model"
+import { SANDBOX_OPENING_PREFIX, sandboxAddingPosition, sandboxLoopMaxUsd } from "../loop-opening"
 
 /**
  * The Sandbox Loop flow end to end: the app's Loop session on the Sandbox adapter, the Sandbox's
@@ -254,6 +256,46 @@ describe("Sandbox Loop adapter", () => {
     expect(after.leverage).toBeCloseTo(before.leverage, 1)
     expect(await walletEth()).toBeLessThan(ethBefore)
   }, 30_000)
+
+  it("charges a top-up and a raise for the newly borrowed amount only, at the listed market's rates", async () => {
+    const rendered = await mountStack()
+    const opened = await run(rendered, "loop", opening(2_000), 1.5)
+    await waitFor(() => expect(positionIn(rendered.result.current)).not.toBeNull())
+    await hydrate(rendered)
+    const before = positionIn(rendered.result.current)!
+    const rate = opened.executionCostUsd / opened.amounts.borrowedUsd
+
+    const topUp = await quote(rendered.result.current, "loop", sandboxAddingPosition(before, 1_000).id, 1.5)
+    expect(topUp.executionCostUsd / topUp.amounts.borrowedUsd).toBeCloseTo(rate, 4)
+    expect(topUp.executionCostUsd).toBeLessThan(opened.executionCostUsd)
+
+    const raise = await run(rendered, "loop", before.id, 2)
+    expect(raise.executionCostUsd / raise.amounts.borrowedUsd).toBeLessThan(rate * 1.5)
+    const equity = (side: { collateralValueUsd: number; debtValueUsd: number }) => side.collateralValueUsd - side.debtValueUsd
+    expect(equity(raise.before) - equity(raise.after)).toBeCloseTo(raise.executionCostUsd, 6)
+    await waitFor(() => expect(positionIn(rendered.result.current)!.debtValueUsd).toBeCloseTo(raise.after.debtValueUsd, 2))
+    // The ledger's loop is the one the review stated, and Portfolio's Net APY is the receipt's.
+    await hydrate(rendered)
+    const after = positionIn(rendered.result.current)!
+    expect(equity(after)).toBeCloseTo(equity(raise.after), 1)
+    const market = marketOf(rendered.result.current)
+    expect(raise.after.netApy).toBeCloseTo(loopNetApy(market.swapFeeApr, market.debt.borrowApy, after.leverage), 5)
+  }, 30_000)
+
+  it("leaves room for its fee, in the same token, at Max", () => {
+    const feeOn = (amountUsd: number, leverage: number, open = { collateralValueUsd: 0, debtValueUsd: 0 }) =>
+      frontendFeeUsd("loop", leverage * (equityOf(open) + amountUsd) - (open.collateralValueUsd + amountUsd))
+    const equityOf = (open: { collateralValueUsd: number; debtValueUsd: number }) => open.collateralValueUsd - open.debtValueUsd
+    const max = sandboxLoopMaxUsd(26_410.93, 3.7)
+    expect(max).toBeLessThan(26_410.93)
+    expect(max + feeOn(max, 3.7)).toBeCloseTo(26_410.93, 4)
+    const open = { collateralValueUsd: 18_383, debtValueUsd: 13_414.75 }
+    const added = sandboxLoopMaxUsd(5_000, 3.7, open)
+    expect(added + feeOn(added, 3.7, open)).toBeCloseTo(5_000, 4)
+    // Nothing borrowed, nothing charged; an empty wallet adds nothing.
+    expect(sandboxLoopMaxUsd(5_000, 1)).toBe(5_000)
+    expect(sandboxLoopMaxUsd(0, 3)).toBe(0)
+  })
 
   it("refuses a top-up above the wallet's balance without a liquidation warning (SQ20)", async () => {
     const rendered = await mountStack()

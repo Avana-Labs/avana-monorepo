@@ -6,7 +6,7 @@
 /** Server credentials of the RPC providers (packages/rpc, contracts/.env.example). */
 const SERVER_KEYS = ["ALCHEMY_API_KEY", "QUICKNODE_TOKEN"]
 /** The services' RPC URLs (RPC_<CHAIN>, RPC_<CHAIN>_FALLBACK). */
-const SERVER_URLS = ["MAINNET", "BASE", "SEPOLIA", "BASE_SEPOLIA"].flatMap((c) => [`RPC_${c}`, `RPC_${c}_FALLBACK`])
+const SERVER_URLS = ["MAINNET", "ETHEREUM", "BASE", "SEPOLIA", "BASE_SEPOLIA"].flatMap((c) => [`RPC_${c}`, `RPC_${c}_FALLBACK`])
 const BROWSER_URLS = ["NEXT_PUBLIC_RPC_ETHEREUM", "NEXT_PUBLIC_RPC_BASE"]
 
 const value = (env, name) => (typeof env[name] === "string" ? env[name].trim() : "")

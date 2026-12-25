@@ -2,7 +2,8 @@
 
 import Link from "next/link"
 import { useEffect, useState } from "react"
-import { AlertTriangle, Check, X } from "@/app/components/icons"
+import { ArrowRight, Check } from "@/app/components/icons"
+import { NOTICE_LINK_CLASS, NOTICE_RANK, NoticeStrip, useTakeNoticePlace } from "@/app/components/network-mode/network-notice"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { criticalLine, itemCopy, type DigestItem } from "./notification-digest"
 import { useDigestFormatters } from "./notifications-panel"
@@ -32,9 +33,10 @@ export function stillDismissed(item: DigestItem, dismissed: Dismissed | null): b
 }
 
 /**
- * The critical moment, on every page: a position close to liquidation, in a personal line with one button. It can be
- * dismissed for the visit; it comes back if health keeps falling. Good news that has a deadline (a finished Umbrella
- * cooldown) shows once as a small toast.
+ * The critical moment, on every page: a position close to liquidation, in a personal line with one link. It is the
+ * only liquidation notice, and it shows in the Sandbox / Sepolia notice's place and look, in place of that notice. It
+ * can be dismissed for the visit; it comes back if health keeps falling. Good news that has a deadline (a finished
+ * Umbrella cooldown) shows once in the same place, for a short while.
  */
 export function CriticalMomentBanner() {
   const { t } = useTranslation()
@@ -61,62 +63,47 @@ export function CriticalMomentBanner() {
   }, [cooldown])
 
   const critical = digest?.critical ?? null
-  const showBanner = critical && !stillDismissed(critical, dismissed)
   const copy = critical ? itemCopy(critical, t, formatters) : null
+  // A slow or failed network switch keeps the place while it lasts: it is about the page itself.
+  const showBanner = useTakeNoticePlace(Boolean(critical && copy && !stillDismissed(critical, dismissed)), NOTICE_RANK.liquidation)
+  const showToast = useTakeNoticePlace(Boolean(toast), NOTICE_RANK.goodNews)
 
   return (
     <>
-      {showBanner && copy ? (
-        <div
-          role="alert"
-          data-testid="critical-moment-banner"
-          className="flex flex-wrap items-center gap-3 border-b border-destructive/30 bg-destructive/10 px-4 py-3 text-foreground sm:px-6"
+      {showBanner && critical && copy ? (
+        <NoticeStrip
+          testId="critical-moment-banner"
+          onDismiss={() => {
+            const next = { id: critical.id, hf: typeof critical.healthFactor === "number" ? critical.healthFactor : 0 }
+            try {
+              window.sessionStorage.setItem(DISMISSED_KEY, JSON.stringify(next))
+            } catch {
+              // Storage off: it comes back on the next page load.
+            }
+            setDismissed(next)
+          }}
         >
-          <AlertTriangle className="size-4 shrink-0 text-destructive" />
-          <p className="mb-0 min-w-0 flex-1 text-[14px] font-medium">
-            {critical.preview ? (
-              <span className="me-2 rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{t("Preview")}</span>
-            ) : null}
+          <span role="alert" className="min-w-0 text-center text-[13px] font-medium leading-5 text-foreground">
+            {critical.preview ? <span className="me-1.5 text-muted-foreground">{t("Preview")}</span> : null}
             {criticalLine(critical, digest?.name ?? null, t)}
-          </p>
-          <div className="flex shrink-0 items-center gap-2">
-            <Link
-              href={critical.href}
-              className="inline-flex h-9 items-center justify-center rounded-full bg-brand px-4 text-[13px] font-medium text-white transition-opacity hover:opacity-90"
-            >
-              {copy.button}
-            </Link>
-            <button
-              type="button"
-              aria-label={t("Dismiss")}
-              onClick={() => {
-                const next = { id: critical.id, hf: typeof critical.healthFactor === "number" ? critical.healthFactor : 0 }
-                try {
-                  window.sessionStorage.setItem(DISMISSED_KEY, JSON.stringify(next))
-                } catch {
-      // Storage off: toast again next time.
-    }
-                setDismissed(next)
-              }}
-              className="tap-area relative inline-flex size-9 items-center justify-center rounded-full transition-colors hover:bg-destructive/10"
-            >
-              <X className="size-4" />
-            </button>
-          </div>
-        </div>
-      ) : null}
-      {toast ? (
-        <div
-          role="status"
-          data-testid="good-news-toast"
-          className="fixed inset-x-4 top-20 z-[60] flex items-center gap-3 rounded-radius-xl border border-border bg-background px-4 py-3 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:inset-x-auto sm:right-6 sm:top-24 sm:w-[380px]"
-        >
-          <Check aria-hidden className="size-4 shrink-0 text-emerald-500" strokeWidth={2.75} />
-          <p className="mb-0 min-w-0 flex-1 text-[14px] leading-5 text-foreground">{itemCopy(toast, t, formatters).body}</p>
-          <Link href={toast.href} onClick={() => setToast(null)} className="shrink-0 text-[14px] font-medium text-brand underline-offset-4 hover:underline">
-            {t("Withdraw now")}
+          </span>
+          <Link href={critical.href} className={NOTICE_LINK_CLASS}>
+            {copy.button}
+            <ArrowRight className="size-3.5" aria-hidden />
           </Link>
-        </div>
+        </NoticeStrip>
+      ) : null}
+      {showToast && toast ? (
+        <NoticeStrip testId="good-news-toast" onDismiss={() => setToast(null)}>
+          <span role="status" className="inline-flex min-w-0 items-center gap-1.5 text-center text-[13px] font-medium leading-5 text-foreground">
+            <Check aria-hidden className="size-3.5 shrink-0 text-emerald-500" strokeWidth={2.75} />
+            {itemCopy(toast, t, formatters).body}
+          </span>
+          <Link href={toast.href} onClick={() => setToast(null)} className={NOTICE_LINK_CLASS}>
+            {t("Withdraw now")}
+            <ArrowRight className="size-3.5" aria-hidden />
+          </Link>
+        </NoticeStrip>
       ) : null}
     </>
   )

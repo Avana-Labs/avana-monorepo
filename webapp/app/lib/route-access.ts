@@ -9,7 +9,7 @@ import { isNetworkModeRolloutEnabled } from "@/app/lib/network-mode/modes"
 const ONBOARDING_ROUTES = ["/portfolio", "/dashboard"]
 
 /**
- * With network modes on, the Portfolio is open too: a guest sees it read-only with Connect wallet,
+ * With network modes on, the Portfolio is open too: a guest sees it read-only with Get Started,
  * a wallet still onboarding sees it read-only with Enter the testnet (the flow lives on /onboarding),
  * and Sandbox always opens on its funded Portfolio.
  */

@@ -4,7 +4,6 @@ import { requireSandboxWallet } from "./auth"
 import { validatedTokenPriceUsd } from "./oraclePrice"
 import {
   SWAP_CHAIN_ID,
-  SWAP_FEE_BPS,
   SWAP_NETWORK_FEE_USD,
   SWAP_PROVIDER,
   SWAP_QUOTE_TTL_MS,
@@ -13,6 +12,8 @@ import {
   getSwapEngineAsset,
   isSwapPairRoutable,
 } from "./swapQuoteEngine"
+
+import { sandboxSwapFeeBps } from "./swapFee"
 
 const DEFAULT_SLIPPAGE_BPS = 50
 
@@ -34,6 +35,7 @@ export const getQuote = query({
     const now = Date.now()
     const slippageBps = args.slippageBps ?? DEFAULT_SLIPPAGE_BPS
     const id = `quote-${wallet}-${args.inputAssetId}-${args.outputAssetId}-${args.inputAmount}-${slippageBps}-${now}`
+    const feeBps = await sandboxSwapFeeBps(ctx, wallet, now)
     const input = getSwapEngineAsset(args.inputAssetId)
     const output = getSwapEngineAsset(args.outputAssetId)
 
@@ -46,7 +48,7 @@ export const getQuote = query({
       inputAmount: args.inputAmount,
       slippageBps,
       networkFeeUsd: SWAP_NETWORK_FEE_USD,
-      feeBps: SWAP_FEE_BPS,
+      feeBps,
       createdAt: now,
     }
     const empty = {
@@ -85,9 +87,11 @@ export const getQuote = query({
       inputPriceUsd,
       outputPriceUsd,
       slippageBps,
+      feeBps,
     })
     return {
       ...base,
+      feeBps: math.feeBps,
       status: "valid" as const,
       estimatedOutputAmount: math.estimatedOutputAmount,
       minimumOutputAmount: math.minimumOutputAmount,

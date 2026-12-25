@@ -4,25 +4,31 @@ import { v } from "convex/values"
 import { internal } from "./_generated/api"
 import { internalMutation, internalQuery, mutation, query, type QueryCtx } from "./_generated/server"
 import type { Doc, Id } from "./_generated/dataModel"
+import { chainSnapshot } from "./lib/askAI/chainSnapshot"
+import { healthWatchName } from "./lib/askAI/sandboxSnapshot"
 import { notify } from "./lib/notifications"
 import { getSessionWallet } from "./walletAuth"
+import { consumeWriteBudget } from "./writeRateLimit"
 
 /**
  * Ask AI check-ins: read-only watches a wallet sets up in the chat. A cron reads the latest price, the Portfolio's
  * lowest health factor or a market rate and writes an in-app notification when a watch crosses its line. They never
  * sign or send anything.
  */
-// No cap on how many check-ins a wallet keeps (Josue, 23 Dec 2026: Ask AI's only limit is 50 messages a day); the cron
+// No cap on how many check-ins a wallet keeps (Ask AI's only limit is 50 messages a day); the cron
 // pages through them.
 const REFIRE_MS = 6 * 60 * 60 * 1000
 
 const kind = v.union(v.literal("price"), v.literal("health"), v.literal("rate"))
 const direction = v.union(v.literal("above"), v.literal("below"))
 
-type Checkin = Doc<"askAICheckins">
+const position = v.object({ product: v.union(v.literal("loop"), v.literal("borrow")), marketId: v.string(), label: v.string() })
 
-export function describeCheckin(c: Pick<Checkin, "kind" | "symbol" | "direction" | "threshold">): string {
-  const what = c.kind === "health" ? "Health factor" : c.kind === "price" ? `${(c.symbol ?? "").toUpperCase()} price` : `${(c.symbol ?? "").toUpperCase()} rate`
+type Checkin = Doc<"askAICheckins">
+type WatchedPosition = NonNullable<Checkin["position"]>
+
+export function describeCheckin(c: Pick<Checkin, "kind" | "symbol" | "direction" | "threshold" | "position">): string {
+  const what = c.kind === "health" ? healthWatchName(c.position) : c.kind === "price" ? `${(c.symbol ?? "").toUpperCase()} price` : `${(c.symbol ?? "").toUpperCase()} rate`
   const value = c.kind === "price" ? `$${c.threshold}` : c.kind === "rate" ? `${c.threshold}%` : `${c.threshold}`
   return `${what} ${c.direction} ${value}`
 }
@@ -40,6 +46,12 @@ const marketRowsOf = (ctx: Pick<QueryCtx, "db">): MarketRows => {
 }
 
 async function currentValue(ctx: Pick<QueryCtx, "db">, c: Checkin, markets: MarketRows = marketRowsOf(ctx)): Promise<number | null> {
+  if (c.kind === "health" && c.position) {
+    // A loop's LP sits in its market's Borrow account, so "<market>--<debt>" and the market's own id read one account.
+    const market = c.position.marketId.split("--")[0]!
+    const row = (await chainSnapshot(ctx, c.wallet))?.borrow.find((account) => account.venue === market)
+    return row?.healthFactor ?? null
+  }
   if (c.kind === "health") {
     const day = await ctx.db.query("walletSnapshots").withIndex("by_wallet_day", (q) => q.eq("wallet", c.wallet)).order("desc").first()
     return day?.lowestHealthFactor ?? null
@@ -66,7 +78,7 @@ async function currentValue(ctx: Pick<QueryCtx, "db">, c: Checkin, markets: Mark
 export async function createCheckin(
   ctx: Parameters<typeof notify>[0],
   wallet: string,
-  input: { kind: Checkin["kind"]; symbol?: string; direction: Checkin["direction"]; threshold: number },
+  input: { kind: Checkin["kind"]; symbol?: string; direction: Checkin["direction"]; threshold: number; threadId?: string; position?: WatchedPosition },
 ) {
   const owner = wallet.toLowerCase()
   if (!Number.isFinite(input.threshold)) return { ok: false as const, message: "That threshold is not a number." }
@@ -79,6 +91,8 @@ export async function createCheckin(
     threshold: input.threshold,
     paused: false,
     createdAt: Date.now(),
+    ...(input.threadId ? { threadId: input.threadId } : {}),
+    ...(input.kind === "health" && input.position ? { position: input.position } : {}),
   }
   const id = await ctx.db.insert("askAICheckins", doc)
   return { ok: true as const, id, description: describeCheckin(doc) }
@@ -118,28 +132,36 @@ export async function updateCheckin(ctx: Parameters<typeof notify>[0], wallet: s
   return { ok: true as const, change, description: describeCheckin(row) }
 }
 
-export const create = mutation({
-  args: { kind, symbol: v.optional(v.string()), direction, threshold: v.number() },
-  handler: async (ctx, args) => {
-    const wallet = await getSessionWallet(ctx)
-    if (!wallet) throw new Error("Connect a wallet first")
-    return createCheckin(ctx, wallet, args)
-  },
-})
-
 export const update = mutation({
   args: { id: v.id("askAICheckins"), change: v.union(v.literal("pause"), v.literal("resume"), v.literal("delete")) },
   handler: async (ctx, { id, change }) => {
     const wallet = await getSessionWallet(ctx)
     if (!wallet) throw new Error("Connect a wallet first")
+    await consumeWriteBudget(ctx, `wallet:${wallet}`)
     return updateCheckin(ctx, wallet, id, change)
   },
 })
 
+/** The one way a check-in is made: by the owner's Ask AI turn, so making one costs a message. */
 export const createForWallet = internalMutation({
-  args: { wallet: v.string(), kind, symbol: v.optional(v.string()), direction, threshold: v.number() },
-  handler: (ctx, { wallet, ...input }) => createCheckin(ctx, wallet, input),
+  args: {
+    wallet: v.string(),
+    kind,
+    symbol: v.optional(v.string()),
+    direction,
+    threshold: v.number(),
+    position: v.optional(position),
+    // The Ask AI turn that sets it: the check-in keeps its chat, which its notification opens.
+    turnId: v.optional(v.id("askAITurns")),
+  },
+  handler: async (ctx, { wallet, turnId, ...input }) => {
+    const threadId = turnId ? (await ctx.db.get(turnId))?.threadId : undefined
+    return createCheckin(ctx, wallet, threadId ? { ...input, threadId } : input)
+  },
 })
+
+/** Where a check-in's notification goes: the chat that set it, or Ask AI's new chat for one set before chats kept. */
+export const checkinHref = (c: Pick<Checkin, "threadId">) => (c.threadId ? `/ask?chat=${encodeURIComponent(c.threadId)}` : "/ask")
 
 export const updateForWallet = internalMutation({
   args: { wallet: v.string(), id: v.string(), change: v.union(v.literal("pause"), v.literal("resume"), v.literal("delete")) },
@@ -172,7 +194,7 @@ export const run = internalMutation({
         kind: "ask-checkin",
         title: describeCheckin(c),
         body: `Now ${c.kind === "price" ? `$${value.toFixed(2)}` : value.toFixed(2)}.`,
-        href: "/ask",
+        href: checkinHref(c),
         dedupeKey: `ask-checkin:${c._id}:${now}`,
         at: now,
       })

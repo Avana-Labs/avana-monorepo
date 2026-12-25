@@ -3,11 +3,11 @@ import { LEND_ASSET_GROUPS } from "@sandbox/app/lib/data/catalog/lend/asset-grou
 import { LEND_MARKET_TIERS, formatLendMarketValueLabel } from "@/app/lib/lend-system/market-labels"
 
 describe("Lend market labels", () => {
-  // A12 (Josue, 3 Dec 2026): the ETH deposit's Market row read "ETH · Volatile · Core"; it said "Native" before.
+  // A12: the ETH deposit's Market row read "ETH · Volatile · Core"; it said "Native" before.
   it("names ETH's market Native, as the Lend catalog does", () => {
     expect(formatLendMarketValueLabel("ETH")).toBe("ETH · ETH Based · Native")
     expect(formatLendMarketValueLabel("USDC")).toBe("USDC · Forex Based · Core")
-    // One category source: GHO is grouped as Earn's list groups it, "Forex Based", never "Stable" (QA, 22 Dec).
+    // One category source: GHO is grouped as Earn's list groups it, "Forex Based", never "Stable".
     expect(formatLendMarketValueLabel("GHO")).toBe("GHO · Forex Based · Prime")
   })
 

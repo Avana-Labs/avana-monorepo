@@ -26,15 +26,15 @@ describe("detail identity row (C13)", () => {
     render(<HeroContractLine chainLabel="Ethereum" meta={["Uniswap v3", "0.05%"]} contract={contract} />)
     const networkChip = screen.getByTestId("identity-network-chip")
     expect(networkChip).toHaveTextContent("Sepolia")
-    expect(networkChip.querySelector("img")).toHaveAttribute("src", "/asset-icons/w64/eth.webp")
-    // C21 / Josue, 23 Dec 2026: beside a venue it would push the address onto a second line on a phone, so it is hidden
+    expect(networkChip.querySelector("img")).toHaveAttribute("src", "/asset-icons/w128/eth.webp?v=5")
+    // C21 / Beside a venue it would push the address onto a second line on a phone, so it is hidden
     // there; desktop keeps it.
     expect(networkChip.className.split(" ")).toContain("max-sm:hidden")
     expect(chipTexts()).toEqual(["Uniswap v3", "0.05%"])
     expect(screen.getByTestId("identity-address-chip")).toHaveTextContent(shortAddress(contract.address))
   })
 
-  // Josue, 23 Dec 2026: "no tag on mobile, tags on desktop": hidden on a phone even beside the address alone (the Lend
+  // "no tag on mobile, tags on desktop": hidden on a phone even beside the address alone (the Lend
   // and Borrow asset pages), shown from sm.
   it("hides the network chip on a phone when the address is the only other chip, and shows it from sm", () => {
     network.mode = "ethereum-sepolia"
@@ -50,11 +50,11 @@ describe("detail identity row (C13)", () => {
     expect(screen.getByTestId("identity-network-chip").className.split(" ")).toContain("max-sm:hidden")
   })
 
-  // UX19 (Josue, 5 Dec): Sandbox, Anvil and Sepolia all run Ethereum, so their chip wears the real Ethereum token.
+  // UX19: Sandbox, Anvil and Sepolia all run Ethereum, so their chip wears the real Ethereum token.
   it("names the Sandbox and Anvil networks, with the Ethereum token's icon", () => {
     render(<HeroContractLine chainLabel="Base" meta={["Aerodrome Slipstream", "0.05%"]} contract={null} />)
     expect(screen.getByTestId("identity-network-chip")).toHaveTextContent("Sandbox")
-    expect(screen.getByTestId("identity-network-chip").querySelector("img")).toHaveAttribute("src", "/asset-icons/w64/eth.webp")
+    expect(screen.getByTestId("identity-network-chip").querySelector("img")).toHaveAttribute("src", "/asset-icons/w128/eth.webp?v=5")
     cleanup()
     network.mode = "anvil"
     render(<HeroContractLine chainLabel="Ethereum" venueLabel="Uniswap v3 Stable" contract={null} />)
@@ -95,7 +95,7 @@ describe("detail identity row (C13)", () => {
     expect(networkChip.style.getPropertyValue("--identity-tint")).toBe("rgba(1, 170, 208, 0.1)")
     const [venue, fee] = screen.getAllByTestId("identity-fact-chip")
     expect(venue).toHaveAttribute("data-tone", "uniswap")
-    expect(venue!.querySelector("img")).toHaveAttribute("src", "/asset-icons/w64/uni.webp")
+    expect(venue!.querySelector("img")).toHaveAttribute("src", "/asset-icons/w128/uni.webp?v=5")
     // The logo stands for "Uniswap": the chip writes the rest, and a screen reader still hears the whole name.
     expect(venue!.lastElementChild).toHaveTextContent(/^v3 Stable$/)
     expect(venue).toHaveTextContent("Uniswap v3 Stable")

@@ -14,6 +14,7 @@ export type TransactionMetricsSnapshot = {
   totalBorrowedUsd6: bigint
   currentLtvWad: bigint
   healthFactorWad: bigint | null
+  liquidationValueUsd6?: bigint
 }
 
 export type TransactionIntent = {

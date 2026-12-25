@@ -56,7 +56,7 @@ function frameClasses(container: HTMLElement) {
   })
 }
 
-// T3 (3 Dec 2026): the detail page's first paint holds its final layout, filled from what the pressed row showed.
+// T3: the detail page's first paint holds its final layout, filled from what the pressed row showed.
 describe("detail hand-over from a list row", () => {
   it("is written when a row is clicked, with no press before the click", () => {
     navigation.pathname = "/earn"
@@ -161,7 +161,7 @@ function HereHero({ target }: { target: Omit<MorphTarget, "href"> }) {
   return null
 }
 
-// T4 (3 Dec 2026): the shell draws the page's own chips, which the page hands over on its visit (a row has none).
+// T4: the shell draws the page's own chips, which the page hands over on its visit (a row has none).
 describe("the identity chips in the hand-over", () => {
   it("draws the page's chips in the shell of a later visit, after a row press", () => {
     const href = "/earn/assets/handoff-chips"
@@ -280,7 +280,7 @@ describe("a first visit's shell from the row's data", () => {
   })
 })
 
-// C33 (Josue, 7 Dec 2026): the shell's main button is the loading panel's first frame (A13), never an empty brand bar:
+// C33: the shell's main button is the loading panel's first frame (A13), never an empty brand bar:
 // the grey disabled button with the words the form opens on ("Enter amount", S7-103: the waiting form shows them too,
 // so the button never reads one thing then another), or the brand access button for a viewer who can't transact yet.
 describe("the shell's main button", () => {
@@ -305,6 +305,6 @@ describe("the shell's main button", () => {
   it("is the brand access button for a guest, as the panel's", () => {
     const button = shellButton("guest")
     expect(button.className).not.toMatch(/(^|\s)bg-field-bottom(\s|$)/)
-    expect(button).toHaveTextContent("Connect wallet")
+    expect(button).toHaveTextContent("Get Started")
   })
 })

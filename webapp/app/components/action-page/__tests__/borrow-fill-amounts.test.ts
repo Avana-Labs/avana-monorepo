@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
   debtUnitPriceUsd6,
+  pledgeAmountUsd6,
   pledgeFillAmount,
   repayMaxFillAmount,
   repayUsdForTokenAmount,
@@ -12,8 +13,17 @@ describe("Borrow fill amounts (M26)", () => {
   it("fills a picked LP's whole value to the cent, never a cent low", () => {
     expect(String(Math.floor(570.67 * 100) / 100)).toBe("570.66")
     expect(pledgeFillAmount(570_670_000n)).toBe("570.67")
-    expect(pledgeFillAmount(570_679_999n)).toBe("570.67")
     expect(pledgeFillAmount(0n)).toBe("")
+  })
+
+  // Portfolio read $10,316.21 and Pledge $10,316.20 for one LP.
+  it("fills the LP's value rounded as Portfolio shows it, and pledges no more than the wallet holds", () => {
+    const held = 10_316_206_400n
+    expect(pledgeFillAmount(held)).toBe("10316.21")
+    expect(pledgeAmountUsd6(10_316_210_000n, held)).toBe(held)
+    expect(pledgeAmountUsd6(10_316_200_000n, held)).toBe(held)
+    expect(pledgeAmountUsd6(10_316_220_000n, held)).toBe(10_316_220_000n)
+    expect(pledgeAmountUsd6(5_000_000_000n, held)).toBe(5_000_000_000n)
   })
 
   // Repay's Max is cut from the raw USD6 debt and price, not from a float quotient.

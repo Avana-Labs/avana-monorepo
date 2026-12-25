@@ -7,6 +7,7 @@ import {
   ACTION_PRIMARY_SURFACE_CLASS,
   ACTION_SECONDARY_SURFACE_CLASS,
 } from "@/app/components/action-page/action-surface-tokens"
+import { FIELD_LABEL_BESIDE_ASIDE_CLASS } from "@/app/components/action-page/field-quick-chips"
 import { cn } from "@/lib/utils"
 import type { ComponentPropsWithoutRef, ReactNode } from "react"
 
@@ -53,8 +54,8 @@ export function SwapStyleField({
         style={{ transitionTimingFunction: "cubic-bezier(0.34, 1.56, 0.64, 1)" }}
       >
         {aside ? (
-          <div className="flex items-center justify-between gap-2">
-            <div className="text-[14px] font-normal leading-5 text-muted-foreground">{label}</div>
+          <div className="relative flex items-center justify-between gap-2">
+            <div className={cn("text-[14px] font-normal leading-5 text-muted-foreground", FIELD_LABEL_BESIDE_ASIDE_CLASS)}>{label}</div>
             {aside}
           </div>
         ) : (

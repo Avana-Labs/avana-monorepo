@@ -1,6 +1,6 @@
 """Build the served Diatype font from its full source file.
 
-The full variable font (assets/fonts/ABCDiatypeVariable-Trial.woff2, 303 KB) carries Vietnamese and other
+The full variable font (assets/fonts/ABCDiatypeVariable.woff2, 303 KB) carries Vietnamese and other
 ranges no locale uses, 14 stylistic sets the CSS never turns on, and a slant axis the @font-face never asks for.
 On a phone that file is the main text's critical path, downloaded alongside the page's JavaScript. This keeps
 the Latin, Latin-1 and Latin Extended-A letters (every Latin-script locale, Turkish included), Greek, the
@@ -24,8 +24,8 @@ from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SOURCE = ROOT / "assets/fonts/ABCDiatypeVariable-Trial.woff2"
-OUTPUT = ROOT / "public/fonts/diatype/core/ABCDiatypeVariable-Trial-latin.woff2"
+SOURCE = ROOT / "assets/fonts/ABCDiatypeVariable.woff2"
+OUTPUT = ROOT / "public/fonts/diatype/core/ABCDiatypeVariable-latin.woff2"
 
 SHARE_CARD_OUTPUT = ROOT / "assets/fonts/diatype-share-card.ttf"
 SHARE_CARD_UNICODES = "U+0020-007E"

@@ -58,7 +58,7 @@ describe("HighlightCarousel", () => {
     expect(track.style.transform).toBe("translate3d(-1px, 0, 0)")
   })
 
-  // Loop Featured (17 Dec): a drifting row showed its first card cut off on the left a few seconds after the page opened.
+  // Loop Featured: a drifting row showed its first card cut off on the left a few seconds after the page opened.
   it("rests whole cards on a card edge, then moves one whole card on", () => {
     const { container } = render(
       <HighlightCarousel

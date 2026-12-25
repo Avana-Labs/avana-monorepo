@@ -3,8 +3,7 @@
 import { useRef } from "react"
 
 /**
- * What a swap form shows while a new quote loads, so the Buy card and the quote row never drop to "0" or vanish (Josue,
- * 22 Dec: "the only thing that should change is the review and the gas"). Review itself still waits for the real quote.
+ * What a swap form shows while a new quote loads, so the Buy card and the quote row never drop to "0" or vanish. Review itself still waits for the real quote.
  *
  * Buy: the quote's output; while the next one loads, the last quote's rate for the same pair times the typed amount,
  * else the oracle prices (in × price in / price out); null only when none of these exist.

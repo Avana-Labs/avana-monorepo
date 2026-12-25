@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
 // The Sandbox-only reads (sandbox-own-deposits) stay real: their `useQuery` throws without a ConvexProvider, as a
-// chain's guest page has none (24 Dec: Sepolia's Earn list crashed with "Could not find Convex client!").
+// chain's guest page has none (Sepolia's Earn list crashed with "Could not find Convex client!").
 const sandbox = vi.hoisted(() => ({ on: false }))
 vi.mock("@/app/lib/network-mode/client", () => ({ useIsSandbox: () => sandbox.on }))
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }))

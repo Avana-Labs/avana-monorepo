@@ -27,6 +27,7 @@ vi.mock("@/convex/_generated/api", () => ({
 }))
 
 import { PreferencesProfileSyncConnected } from "@/app/components/preferences-profile-sync-connected"
+import { APP_SETTINGS_STORAGE_KEY, getAppSettings, resetAppSettingsForTests } from "@/app/lib/settings/app-settings"
 
 function Probes() {
   const { theme } = useTheme()
@@ -221,6 +222,40 @@ describe("PreferencesProfileSyncConnected live multi-device sync", () => {
       expect(screen.getByTestId("language")).toHaveTextContent("JA")
       expect(screen.getByTestId("currency")).toHaveTextContent("JPY")
       expect(screen.getByTestId("theme")).toHaveTextContent("light")
+    })
+  })
+
+  // A fresh wallet read "under your 2.00 alert" from a per-position level another wallet had set in this
+  // browser, while Settings said 1.50. A wallet's per-position levels are its own.
+  describe("per-position alert levels belong to the wallet", () => {
+    const deviceSettings = {
+      alerts: { healthFactorBelow: 1.5, liquidationRisk: true, rewardsReady: true, rateChanges: false, transactionUpdates: true, positions: [{ key: "loop:crv-crvusd", below: 2 }] },
+    }
+    beforeEach(() => {
+      window.localStorage.setItem(APP_SETTINGS_STORAGE_KEY, JSON.stringify(deviceSettings))
+      resetAppSettingsForTests()
+    })
+    afterEach(() => {
+      window.localStorage.removeItem(APP_SETTINGS_STORAGE_KEY)
+      resetAppSettingsForTests()
+    })
+
+    it("a fresh wallet (no settings in its profile) starts with none, keeping the Settings level", async () => {
+      profileState.current = undefined
+      renderSync("0xfresh")
+      profileState.current = { preferences: undefined }
+      bumpSync()
+      await waitFor(() => expect(getAppSettings().alerts.positions).toBeUndefined())
+      expect(getAppSettings().alerts.healthFactorBelow).toBe(1.5)
+    })
+
+    it("a profile's settings replace them: none in the profile means none on screen", async () => {
+      profileState.current = undefined
+      renderSync("0xother")
+      profileState.current = { preferences: { alerts: { ...deviceSettings.alerts, positions: undefined } } }
+      bumpSync()
+      await waitFor(() => expect(getAppSettings().alerts.positions).toBeUndefined())
+      expect(getAppSettings().alerts.healthFactorBelow).toBe(1.5)
     })
   })
 })

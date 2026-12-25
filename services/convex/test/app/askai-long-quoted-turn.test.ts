@@ -15,7 +15,7 @@ import schema from "../../convex/schema"
 
 const modules = import.meta.glob("../../convex/**/*.*s")
 
-// The message that failed (23 Dec): two quote-replies from an answer, then a long question; about 900 characters.
+// The message that failed: two quote-replies from an answer, then a long question; about 900 characters.
 const FIRST_QUOTE =
   "Your lowest health factor is 1.42 on the WETH / GHO loop at 2.55x. If ETH falls 20%, it drops to 1.13, still above 1, so that loop is not liquidated; the USDC / DAI borrow keeps a health factor of 2.10 because its collateral is stablecoins."
 const SECOND_QUOTE =
@@ -46,7 +46,7 @@ const pendingWatchdogs = (t: ReturnType<typeof convexTest>) =>
     ),
   )
 
-describe("a long quoted question (23 Dec: 'The response stopped')", () => {
+describe("a long quoted question ('The response stopped')", () => {
   test("the message is the size that failed: about 900 characters, two quotes", () => {
     const prompt = quoted(QUESTION)
     expect(prompt.length).toBeGreaterThan(850)

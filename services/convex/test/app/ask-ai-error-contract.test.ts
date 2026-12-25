@@ -112,7 +112,7 @@ describe("Ask AI turn error contract", () => {
       }
     })
 
-    test("no queue cap: a chat takes an 11th queued message (Josue, 23 Dec 2026)", async () => {
+    test("no queue cap: a chat takes an 11th queued message", async () => {
       const t = askAITest()
       const owner = t.withIdentity({ subject: "ask-guest:enqueue-queuefull" })
       const thread = await owner.mutation(api.askAI.create, {})

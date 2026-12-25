@@ -14,7 +14,7 @@ describe("market snapshot hydrator price source", () => {
 describe("Loop runtime scope", () => {
   it("opens the wallet session and the Loop markets on Loop pages, actions and the Portfolio only", async () => {
     const { resolveProductRuntimeScope } = await import("../product-runtime-scope")
-    for (const path of ["/loop", "/loop/markets/usdc-usdt", "/actions/loop/loop", "/actions/loop/close", "/portfolio"]) {
+    for (const path of ["/loop", "/loop/markets/usdc-usdt", "/actions/loop", "/actions/close", "/portfolio"]) {
       expect(resolveProductRuntimeScope(path)).toMatchObject({
         walletSession: true,
         loopMarkets: true,
@@ -30,6 +30,22 @@ describe("Loop runtime scope", () => {
     const { resolveProductRuntimeScope } = await import("../product-runtime-scope")
     expect(resolveProductRuntimeScope("/dashboard")).toEqual(resolveProductRuntimeScope("/portfolio"))
     expect(resolveProductRuntimeScope("/portfolios").walletSession).toBe(false)
+  })
+})
+
+// An action's address no longer names its product (/actions/deposit), so its sessions come from the address table.
+describe("action page scope", () => {
+  it.each(["chain", "sandbox"] as const)("gives every action page its product's scope (%s)", async (kind) => {
+    const scopes =
+      kind === "chain"
+        ? await import("../product-runtime-scope")
+        : await import("../../../../sandbox/app/lib/avana-session/product-runtime-scope")
+    const { ACTION_ADDRESSES } = await import("@/app/lib/action-system/contracts")
+    const PRODUCT_PAGES = { borrow: "/borrow", lend: "/earn", loop: "/loop", rewards: "/rewards" }
+    for (const [word, { product }] of Object.entries(ACTION_ADDRESSES)) {
+      expect(scopes.resolveProductRuntimeScope(`/actions/${word}`), word).toEqual(scopes.resolveProductRuntimeScope(PRODUCT_PAGES[product]))
+    }
+    expect((scopes.resolveProductRuntimeScope("/actions/unknown") as Record<string, boolean>).walletSession).toBe(false)
   })
 })
 
@@ -52,7 +68,7 @@ describe("Portfolio lend market scope", () => {
       kind === "chain"
         ? await import("../product-runtime-scope")
         : await import("../../../../sandbox/app/lib/avana-session/product-runtime-scope")
-    for (const path of ["/portfolio", "/dashboard", "/earn", "/earn/assets/usdc", "/actions/lend/deposit"]) {
+    for (const path of ["/portfolio", "/dashboard", "/earn", "/earn/assets/usdc", "/actions/deposit"]) {
       expect((scopes.resolveProductRuntimeScope(path) as Record<string, boolean>).hydrateLendMarkets, path).toBe(true)
     }
   })

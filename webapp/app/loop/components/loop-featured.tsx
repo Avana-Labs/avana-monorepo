@@ -1,7 +1,7 @@
 "use client"
 
 import { fixedDigits, formatDate } from "@/app/lib/format"
-import { useMemo, useRef, useState } from "react"
+import { useLayoutEffect, useMemo, useRef, useState } from "react"
 import { MarketDetailLink } from "@/app/components/market-detail-link"
 import { TokenIcon } from "@/app/components/token-icon"
 import { CarouselArrowButtons } from "@/app/components/carousel-arrow-buttons"
@@ -14,6 +14,7 @@ import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import type { LoopFeaturedMarket } from "@/app/lib/loop-system/types"
 import { cn } from "@/lib/utils"
 import { HighlightCarousel, type HighlightCarouselHandle } from "@/app/components/highlight-carousel"
+import { shownBelow, shownFrom, useWindowTier } from "@/app/lib/ui/use-window-tier"
 
 /**
  * The Loop page's Featured carousel: the card of the former Lend Featured carousel (pair icons, label, APY and a
@@ -45,7 +46,7 @@ function graphOf(values: readonly number[]) {
   return { path, points: scaled }
 }
 
-/** Every Featured card's line is Avana cyan (Josue, 23 Dec). */
+/** Every Featured card's line is Avana cyan. */
 function strokeOf(_index: number, _netApyPct: number) {
   return "hsl(var(--brand))"
 }
@@ -58,8 +59,9 @@ function HoverTooltip({ market, pointIndex, left }: { market: LoopFeaturedMarket
   const timestamp = market.series.timestamps[pointIndex]
   if (value === undefined) return null
   return (
+    // Under the pair and its rate, which it covered from the card's top.
     <div
-      className="pointer-events-none absolute top-[10px] z-30 w-[168px] -translate-x-1/2 rounded-radius-sm border border-border bg-card/95 px-2.5 py-2 text-foreground shadow-md backdrop-blur-sm dark:border-white/15 dark:bg-[#1b1b1c]/95"
+      className="pointer-events-none absolute top-[82px] z-30 w-[168px] -translate-x-1/2 rounded-radius-sm border border-border bg-card/95 px-2.5 py-2 text-foreground shadow-md backdrop-blur-sm dark:border-white/15 dark:bg-[#1b1b1c]/95"
       style={{ left }}
     >
       {/* A seeded line repeats today's value, so it carries no date. */}
@@ -128,7 +130,7 @@ function FeaturedLoopCard({
       }}
       className={cn(
         HIGHLIGHT_CARD_CLASS,
-        "h-[176px]",
+        "h-[176px] rtl:[direction:rtl]",
         layout === "grid" ? "w-full min-w-0" : "w-[var(--whole-card-w,min(372px,calc(100vw-2rem)))] snap-start",
       )}
     >
@@ -136,7 +138,7 @@ function FeaturedLoopCard({
         <div className="flex min-w-0 items-center gap-3">
           <span className="flex shrink-0 items-center">
               <TokenIcon symbol={market.token0Symbol} size="lg" eager={eager} />
-              <TokenIcon symbol={market.token1Symbol} size="lg" eager={eager} className="-ml-3" />
+              <TokenIcon symbol={market.token1Symbol} size="lg" eager={eager} className="-ms-3" />
           </span>
           <div className="min-w-0">
               <div className="truncate text-[16px] font-normal tracking-normal">{market.pairLabel}</div>
@@ -203,7 +205,15 @@ export const LOOP_FEATURED_GRID_CARDS = 3
 export function LoopFeatured({ markets }: { markets: readonly LoopFeaturedMarket[] }) {
   const { t } = useTranslation()
   const [hover, setHover] = useState<HoverState | null>(null)
+  // The page stays mounted while hidden, and a card left by a click gets no mouseleave: its chart tooltip was still on
+  // when the visitor came back. It clears when the page is hidden.
+  useLayoutEffect(() => () => setHover(null), [])
   const carouselRef = useRef<HighlightCarouselHandle>(null)
+  // Only the layout this window shows is drawn (both in the server's HTML, where CSS picks): the grid from 1024, the
+  // moving rail and its arrows below.
+  const tier = useWindowTier()
+  const grid = shownFrom(tier, "lg")
+  const rail = shownBelow(tier, "lg")
   if (markets.length === 0) return null
 
   return (
@@ -213,17 +223,20 @@ export function LoopFeatured({ markets }: { markets: readonly LoopFeaturedMarket
           {t("Featured")}
         </h2>
         {/* From 1024 up the cards sit in a grid, whole: no arrows and no sideways movement (Borrow's Trending rule). */}
-        <div className="flex items-center gap-2.5 lg:hidden">
-          <CarouselArrowButtons
-            canPrev
-            canNext
-            onPrev={() => carouselRef.current?.step(-1)}
-            onNext={() => carouselRef.current?.step(1)}
-            prevLabel={t("Previous featured")}
-            nextLabel={t("Next featured")}
-          />
-        </div>
+        {rail ? (
+          <div className="flex items-center gap-2.5 lg:hidden">
+            <CarouselArrowButtons
+              canPrev
+              canNext
+              onPrev={() => carouselRef.current?.step(-1)}
+              onNext={() => carouselRef.current?.step(1)}
+              prevLabel={t("Previous featured")}
+              nextLabel={t("Next featured")}
+            />
+          </div>
+        ) : null}
       </div>
+      {grid ? (
       <div
         data-testid="loop-featured-grid"
         className="hidden gap-3 lg:grid lg:grid-cols-3"
@@ -243,6 +256,8 @@ export function LoopFeatured({ markets }: { markets: readonly LoopFeaturedMarket
           />
         ))}
       </div>
+      ) : null}
+      {rail ? (
       <div
         data-testid="loop-featured-rail"
         className={cn(MOBILE_EDGE_RAIL_CLASS, "lg:hidden")}
@@ -270,6 +285,7 @@ export function LoopFeatured({ markets }: { markets: readonly LoopFeaturedMarket
           }
         />
       </div>
+      ) : null}
     </section>
   )
 }

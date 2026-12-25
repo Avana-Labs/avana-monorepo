@@ -5,7 +5,7 @@ import { formatUsd } from "../format"
 afterEach(() => setActiveCurrency("USD"))
 
 describe("formatUsd", () => {
-  // Cents at every size (owner, 23 Dec), as the stake's "5,000.00 GHO" beside it.
+  // Cents at every size, as the stake's "5,000.00 GHO" beside it.
   it("keeps two decimals at every size", () => {
     expect(formatUsd(8.4)).toBe("$8.40")
     expect(formatUsd(7.88)).toBe("$7.88")

@@ -45,10 +45,10 @@ export function combineSources(kind: SeriesScopeKind, points: readonly StoredPoi
  * The day a scope's made-up history (seed/sepoliaHistory.ts, rows marked `seeded`) joins its real day buckets, when
  * that day's stored bucket is real: the bucket after the last seeded one. A daily bucket keeps the day's first sample,
  * so on a scope that became active during that day it holds the amount from before (a $1.5K pool that took $750K at
- * noon), and the line fell to near $0 for that one day between the seeded days and today (QA, 22 Dec). The first
+ * noon), and the line fell to near $0 for that one day between the seeded days and today. The first
  * real bucket need not follow the last seeded day: the 53 band markets listed on 21 Dec were seeded up to the chain's
- * cutoff (2 Dec) and their first real day is 22 Dec, read at a block before their pledges ($0), so the join is the
- * first real bucket after the last seeded one, however many days later (QA, 23 Dec). Null when no day is
+ * cutoff and their first real day is 22 Dec, read at a block before their pledges ($0), so the join is the
+ * first real bucket after the last seeded one, however many days later. Null when no day is
  * seeded or no real bucket follows the seeded ones.
  */
 export function seededJoinDay(points: readonly (StoredPoint & { readonly seeded?: boolean })[]): number | null {
@@ -145,7 +145,7 @@ export function quickStats(current: MarketSnapshotRow, previous: MarketSnapshotR
     { id: "utilization", label: isPool ? "LTV" : "Utilization", value: pct(current.utilizationPct), delta: delta(current.utilizationPct, previous?.utilizationPct) },
   ];
   if (!isPool) stats.push({ id: "supplyApy", label: "Deposit APY", value: pct(current.supplyApyPct), delta: delta(current.supplyApyPct, previous?.supplyApyPct) });
-  // The pages show rates as APY (23 Dec): the stored linear rate, compounded continuously like rayToApyPct.
+  // The pages show rates as APY: the stored linear rate, compounded continuously like rayToApyPct.
   const apy = (aprPct: number | undefined) => (aprPct === undefined ? undefined : Math.expm1(aprPct / 100) * 100);
   const borrowApyPct = apy(current.borrowAprPct) as number;
   stats.push({ id: "borrowApy", label: "Borrow APY", value: pct(borrowApyPct), delta: delta(borrowApyPct, apy(previous?.borrowAprPct)) });

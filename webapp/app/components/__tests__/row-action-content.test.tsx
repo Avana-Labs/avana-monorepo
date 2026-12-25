@@ -38,7 +38,7 @@ describe("RowActionContent", () => {
           <RowActionContent label="Borrow" action="borrow" />
         </Button>
         <Button asChild size="table" variant="table-secondary">
-          <Link href="/actions/lend/withdraw">
+          <Link href="/actions/withdraw">
             <RowActionContent label="Withdraw" action="withdraw" />
           </Link>
         </Button>

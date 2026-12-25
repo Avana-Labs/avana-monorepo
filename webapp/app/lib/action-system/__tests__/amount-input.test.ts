@@ -241,7 +241,7 @@ describe("grouped amount field", () => {
   })
 })
 
-// 23 Dec review: the amount field grouped and read figures in English whatever the language, so "1.234,56" typed in
+// The amount field grouped and read figures in English whatever the language, so "1.234,56" typed in
 // German or Portuguese became 1.23456. It now groups and reads in the viewer's own separators.
 describe("amount field in the viewer's digits", () => {
   const { groupDecimalInput, readGroupedDecimalInput, isAmountGroupChar } = amountInput
@@ -266,7 +266,7 @@ describe("amount field in the viewer's digits", () => {
   })
 })
 
-// 23 Dec re-check (L6): the field read what a person put in by its own grouping rule, so a pasted "0.125" became 125
+// The field read what a person put in by its own grouping rule, so a pasted "0.125" became 125
 // in Spanish, a select-all and "1.5" became 15 in Indonesian, and "1,000.50" became 1 in English. Every row here
 // fails on that reader.
 describe("amount field: typed key by key and pasted, in five languages", () => {

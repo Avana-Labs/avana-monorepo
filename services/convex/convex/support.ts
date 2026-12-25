@@ -7,18 +7,22 @@
  *  - a signed-in sender is recorded under the wallet taken from ctx.auth, never from the client, so it cannot be
  *    spoofed;
  *  - a sender without a wallet (signed out, the Sandbox, an Ask AI guest) is recorded without one.
- * Hourly caps bound storage abuse: one per wallet, and one shared by every sender without a wallet, since a mutation
- * cannot tell those senders apart. Inputs are validated and clamped server-side; client-supplied lengths are never
- * trusted.
+ * Hourly caps bound storage abuse: one per wallet and one shared by all wallets, one per visitor without a wallet and
+ * one shared by all of those visitors, each counted by the rate limiter, so a refused call reads no stored request. A mutation cannot see who calls it, so the app's /api/support route names the visitor: it sends the caller's
+ * IP with the server-only secret, and only a salted hash of it is stored. A call made without the route shares a cap of
+ * its own, so it can never use up the visitors' one. Inputs are validated and clamped server-side; client-supplied
+ * lengths are never trusted.
  *
  * Each stored request schedules one email to the team (`notifySupportRequest`, lib/supportEmail.ts), only when the
  * deployment has RESEND_API_KEY and SUPPORT_NOTIFY_EMAIL set: without them the request is stored and no action runs.
  */
 
 import { codedError } from "./codedError"
+import { RateLimiter } from "@convex-dev/rate-limiter"
 import { v } from "convex/values"
-import { internal } from "./_generated/api"
-import { internalAction, internalQuery, mutation } from "./_generated/server"
+import { components, internal } from "./_generated/api"
+import { type MutationCtx, internalAction, internalQuery, mutation } from "./_generated/server"
+import { hmacHex, sameText } from "./lib/keeperHealth"
 import { emailSettings, sendTeamEmail, supportRequestEmail } from "./lib/supportEmail"
 import { getSessionWallet } from "./walletAuth"
 import { normalizeWallet } from "./lib/wallet"
@@ -31,14 +35,45 @@ const HOUR_MS = 60 * 60 * 1000
 /** Hourly support-request cap of one wallet (anti-abuse). Exported for tests. */
 export const MAX_REQUESTS_PER_HOUR = 20
 
+/** Hourly cap of one visitor without a wallet, by the network they write from. Exported for tests. */
+export const MAX_VISITOR_REQUESTS_PER_HOUR = 5
+
 /**
- * Hourly cap shared by every sender without a wallet. It bounds what callers nobody can identify may store; when it
- * is full, signed-in wallets can still send under their own cap. Exported for tests.
+ * Hourly cap shared by every visitor without a wallet: the safety net over the per-visitor cap. Calls that name no
+ * visitor share another of the same size. When either is full, wallets still send under their own. Exported for tests.
  */
 export const MAX_ANONYMOUS_REQUESTS_PER_HOUR = 100
 
+/**
+ * Hourly cap shared by every signed-in wallet: past it, each wallet's first request of the hour is stored without an
+ * email and its others are refused; one email an hour tells the team. Exported for tests.
+ */
+export const MAX_SIGNED_IN_REQUESTS_PER_HOUR = 200
+
+const hourly = (rate: number) => ({ kind: "fixed window" as const, rate, period: HOUR_MS })
+const caps = new RateLimiter(components.rateLimiter, {
+  supportWallet: hourly(MAX_REQUESTS_PER_HOUR),
+  supportSignedIn: hourly(MAX_SIGNED_IN_REQUESTS_PER_HOUR),
+  supportCrowdedEmail: hourly(1),
+  supportVisitor: hourly(MAX_VISITOR_REQUESTS_PER_HOUR),
+  supportVisitors: hourly(MAX_ANONYMOUS_REQUESTS_PER_HOUR),
+  supportUnnamed: hourly(MAX_ANONYMOUS_REQUESTS_PER_HOUR),
+})
+type Cap = "supportWallet" | "supportSignedIn" | "supportCrowdedEmail" | "supportVisitor" | "supportVisitors" | "supportUnnamed"
+const under = async (ctx: MutationCtx, cap: Cap, key?: string) => (await caps.limit(ctx, cap, key ? { key } : {})).ok
+const refused = (cap: number) => codedError(`RATE_LIMITED: more than ${cap} support requests in the last hour.`)
+
+const CROWDED_NOTE = `[More than ${MAX_SIGNED_IN_REQUESTS_PER_HOUR} signed-in requests came in this hour. The rest of the hour's are stored without an email.]`
+
 function clamp(value: string, max: number) {
   return value.trim().slice(0, max)
+}
+
+/** The salted hash a visitor's requests are counted under, never the IP. Refuses a caller without the server's secret. */
+async function visitorHashOf({ ip, secret }: { ip: string; secret: string }): Promise<string> {
+  const required = process.env.CONVEX_RATE_LIMIT_SECRET
+  if (!required || !sameText(secret, required)) throw codedError("UNAUTHORIZED: support visitor secret required.")
+  return (await hmacHex(required, `support-visitor:${(ip || "unknown").slice(0, 100)}`)).slice(0, 32)
 }
 
 export const submitSupportRequest = mutation({
@@ -50,6 +85,8 @@ export const submitSupportRequest = mutation({
     message: v.string(),
     userEmail: v.optional(v.string()),
     userAgent: v.optional(v.string()),
+    /** The visitor /api/support sends for: their IP, with the secret that shows the app's own server is calling. */
+    visitor: v.optional(v.object({ ip: v.string(), secret: v.string() })),
   },
   handler: async (ctx, args) => {
     // Resolved first: a wallet session that has ended fails with SESSION_ENDED instead of quietly sending without
@@ -68,16 +105,23 @@ export const submitSupportRequest = mutation({
       throw codedError("INVALID_SUPPORT_REQUEST: choose a category and topic before sending.")
     }
 
-    // Rows without a wallet sit under `undefined` in the same index, so one bounded read serves both caps.
-    // `take(cap)` stops at the cap instead of collecting the whole trailing hour to count it.
     const now = Date.now()
-    const cap = wallet ? MAX_REQUESTS_PER_HOUR : MAX_ANONYMOUS_REQUESTS_PER_HOUR
-    const recent = await ctx.db
-      .query("supportRequests")
-      .withIndex("by_wallet_created", (q) => q.eq("wallet", wallet).gte("createdAt", now - HOUR_MS))
-      .take(cap)
-    if (recent.length >= cap) {
-      throw codedError(`RATE_LIMITED: more than ${cap} support requests in the last hour.`)
+    const visitorHash = !wallet && args.visitor ? await visitorHashOf(args.visitor) : undefined
+    let crowded = false
+    if (wallet) {
+      if (!(await under(ctx, "supportWallet", wallet))) throw refused(MAX_REQUESTS_PER_HOUR)
+      crowded = !(await under(ctx, "supportSignedIn"))
+      // A script's wallets can fill the shared cap, so a wallet's first request of the hour is still kept.
+      const earlier =
+        crowded &&
+        (await ctx.db
+          .query("supportRequests")
+          .withIndex("by_wallet_created", (q) => q.eq("wallet", wallet).gte("createdAt", now - HOUR_MS))
+          .first())
+      if (earlier) throw refused(MAX_SIGNED_IN_REQUESTS_PER_HOUR)
+    } else {
+      if (visitorHash && !(await under(ctx, "supportVisitor", visitorHash))) throw refused(MAX_VISITOR_REQUESTS_PER_HOUR)
+      if (!(await under(ctx, visitorHash ? "supportVisitors" : "supportUnnamed"))) throw refused(MAX_ANONYMOUS_REQUESTS_PER_HOUR)
     }
 
     const fields = {
@@ -91,12 +135,16 @@ export const submitSupportRequest = mutation({
       userAgent: args.userAgent ? clamp(args.userAgent, FIELD_MAX) : undefined,
       createdAt: now,
     }
-    const id = await ctx.db.insert("supportRequests", { ...fields, status: "new" })
+    const id = await ctx.db.insert("supportRequests", { ...fields, ...(visitorHash ? { visitorHash } : {}), status: "new" })
 
     // One action per request, and none at all when email is not set up. It runs after this mutation commits, so a
     // failed send never loses the stored request.
-    if (emailSettings()) {
-      await ctx.scheduler.runAfter(0, internal.support.notifySupportRequest, fields)
+    const mailed = !crowded || (await under(ctx, "supportCrowdedEmail"))
+    if (!mailed) {
+      console.warn("[support] request stored; no email: the hour's shared cap is full")
+    } else if (emailSettings()) {
+      const message = crowded ? `${fields.message}\n\n${CROWDED_NOTE}` : fields.message
+      await ctx.scheduler.runAfter(0, internal.support.notifySupportRequest, { ...fields, message })
     } else {
       console.warn("[support] request stored; no email: RESEND_API_KEY or SUPPORT_NOTIFY_EMAIL is not set")
     }

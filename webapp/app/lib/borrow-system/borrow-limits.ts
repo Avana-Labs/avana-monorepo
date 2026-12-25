@@ -1,7 +1,7 @@
 import type { TransactionMetricsSnapshot } from "./contracts"
 
 /**
- * How far a borrow may go (F-055, Josue 2 Dec 2026). Aave V4 has one collateral factor for both the borrow limit and
+ * How far a borrow may go (F-055). Aave V4 has one collateral factor for both the borrow limit and
  * liquidation, so the borrowing power (collateral × collateral factor − debt) ends exactly at a health factor of 1.00:
  * a Max there leaves the position liquidatable at the next price tick. Max and "Maximum safe borrow" stop at a health
  * factor of 1.10. Between 1.10 and 1.00 a borrow needs the liquidation-risk acknowledgement; past 1.00 it is blocked.

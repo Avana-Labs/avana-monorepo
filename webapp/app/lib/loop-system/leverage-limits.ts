@@ -38,7 +38,7 @@ export function resolveLoopMarketDisplayMaxLeverage(publicMaxMultiplier: number 
 
 /**
  * The leverage a Loop market is quoted at on every list: the Loop table's Leverage column, the detail page's Leverage
- * figure and search (B4, 23 Dec: search read the public cap, "Max 10.00×", beside the list's 5.50×). It is the leverage
+ * figure and search (B4: search read the public cap, "Max 10.00×", beside the list's 5.50×). It is the leverage
  * the Net APY is quoted at; the action ruler's end is `loopRulerMax`.
  */
 export function loopQuotedLeverage(market: { targetLeverage?: number | null; maxLeverage: number }) {
@@ -161,7 +161,7 @@ const LOOP_RISKY_HEALTH_FACTOR = HEALTH_BANDS.find((band) => band.id === "danger
 const LOOP_SAFE_HEALTH_MARGIN = 1.05
 
 /**
- * The highest leverage a new loop on a market opens at without reading "Risky" (Josue, 23 Dec: the Loop page opened on
+ * The highest leverage a new loop on a market opens at without reading "Risky" (the Loop page opened on
  * a leverage the button marked Risky): the leverage that keeps the health factor over the Risky line, valued with the
  * liquidation threshold where the market states one, floored to the ruler's step. The ruler still reaches the max.
  */
@@ -174,6 +174,18 @@ export function loopSafeOpeningLeverage(market: {
   const safe = maxLeverageAtHealthFactor(market.liquidationThreshold ?? market.collateralFactor, healthFloor)
   const floored = Math.floor(safe / LOOP_ACTION_SLIDER_STEP + 1e-9) * LOOP_ACTION_SLIDER_STEP
   return Number(Math.max(LOOP_ACTION_MIN_LEVERAGE, floored).toFixed(2))
+}
+
+/**
+ * The leverage a new loop on a market opens at: the one the Loop list and the market page quote it at (its target),
+ * unless that reads "Risky", then the highest that does not; within what the ruler reaches.
+ */
+export function loopOpeningLeverage(
+  market: Parameters<typeof loopLeverageCap>[0] & { targetLeverage?: number | null },
+) {
+  const target = market.targetLeverage ?? resolveDefaultLoopLeverage(market.maxLeverage, undefined, 1)
+  const opening = Math.min(target, loopSafeOpeningLeverage(market), loopRulerMax(market))
+  return Number(Math.max(LOOP_ACTION_MIN_LEVERAGE, opening).toFixed(2))
 }
 
 /** The Loop ruler's right end on a market: its cap, at least one step past 1x. */

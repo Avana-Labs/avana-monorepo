@@ -7,6 +7,7 @@ import {
   DetailMarketTransactions,
 } from "@/app/components/detail-transaction-table/detail-market-transactions"
 import { DetailPageNotice } from "@/app/components/detail-page-primitives"
+import { localizeFaqs } from "@/app/lib/borrow-detail/localize-faqs"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import type { LendMarketDetail } from "@/app/lib/lend-detail"
 import { DetailTopHolders } from "@/app/components/detail-page/detail-market-insights"
@@ -56,7 +57,7 @@ export function LendAnalyticsStack({
 }) {
   const { t } = useTranslation()
   const assetSymbol = detail.hero.symbol
-  // The wallet's Umbrella stakes of this asset sit in its Activity History beside its supplies (Josue, 22 Dec).
+  // The wallet's Umbrella stakes of this asset sit in its Activity History beside its supplies.
   const umbrella = useMemo(
     () => ({ marketId, assetSymbol, priceUsd, walletAddress }),
     [assetSymbol, marketId, priceUsd, walletAddress],
@@ -64,7 +65,7 @@ export function LendAnalyticsStack({
   return (
     <>
       <DetailTopHolders scope="lend" slug={marketId} symbol={detail.hero.symbol} totalUsd={detail.supplyBorrow.supplied.aggregate ?? detail.supplyBorrow.supplied.points.at(-1)?.v} />
-      {/* Where the Hub's borrowed money is: every Spoke drawing this asset, with a link to its page (Josue, 22 Dec). */}
+      {/* Where the Hub's borrowed money is: every Spoke drawing this asset, with a link to its page. */}
       <OptionalSectionBoundary>
         <DetailSpokeDistribution slug={marketId} symbol={detail.hero.symbol} />
       </OptionalSectionBoundary>
@@ -79,7 +80,7 @@ export function LendAnalyticsStack({
       />
       <DetailFaqSection
         title={t("General FAQs")}
-        items={detail.faqs.map((faq) => ({ question: faq.question, answer: <p>{faq.answer}</p> }))}
+        items={localizeFaqs(detail.faqs, t).map((faq) => ({ question: faq.question, answer: <p>{faq.answer}</p> }))}
       />
       <DetailPageNotice product="lend" />
     </>

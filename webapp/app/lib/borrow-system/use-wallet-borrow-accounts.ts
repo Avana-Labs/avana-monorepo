@@ -30,6 +30,6 @@ export function useWalletBorrowAccounts() {
   const supplies = (data?.collateralPositions as SupplyRowContext[] | undefined) ?? NO_SUPPLIES
   const debts = (data?.debtPositions as DebtRowContext[] | undefined) ?? NO_DEBTS
   // Loaded once the session has the wallet's positions too: before Sandbox hydrates, the read adapter answers with no
-  // accounts, and the tab flashed "No borrow accounts yet" over a wallet that has them (21 Dec).
+  // accounts, and the tab flashed "No borrow accounts yet" over a wallet that has them.
   return { supplies, debts, session, walletId, loaded: Boolean(data) && session.positionsLoaded !== false }
 }

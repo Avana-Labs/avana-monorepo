@@ -56,10 +56,10 @@ for (const width of [390, 1280]) {
 
   test(`Lend Featured GHO card opens the GHO deposit at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
-    await page.goto("/lend", { waitUntil: "domcontentloaded" })
+    await page.goto("/earn", { waitUntil: "domcontentloaded" })
     const card = page.getByTestId("lend-featured-gho")
     await expect(card.getByRole("link", { name: "Deposit" })).toBeVisible()
     const deposit = card.getByRole("link", { name: "Deposit", exact: true })
-    expect(await deposit.getAttribute("href")).toContain("/actions/lend/deposit")
+    expect(await deposit.getAttribute("href")).toContain("/actions/deposit")
   })
 }

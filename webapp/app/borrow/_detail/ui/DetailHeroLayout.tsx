@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react"
 import { GlobeOutline, XLogo } from "@/app/components/icons"
 import type { LearnLink } from "@/app/lib/detail-page/learn-links"
 import { cn } from "@/lib/utils"
-import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { localIconSrc } from "@/app/lib/local-asset-icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { MorphPart } from "@/app/components/morph"
 
@@ -33,7 +33,7 @@ function titleSecondPart(title: string): string | null {
 
 /**
  * A title in two parts, the Loop page's "USDC / GHO · Borrow GHO", inside the hero's h1. From sm up it is one line; a
- * phone keeps only the pair on the title line (C25, Josue 7 Dec 2026: one line, never two) and shows the part after
+ * phone keeps only the pair on the title line (C25: one line, never two) and shows the part after
  * the dot muted on the chip row (HeroTitlePhoneTag). The page's hero and its loading shell both draw it, so the shell's
  * title block is the page's. A title without the dot is drawn as it is.
  */
@@ -73,7 +73,7 @@ export const ASSET_SHORT_LABEL_CLASS = "text-[13px] font-medium"
 
 /**
  * The identity row's round links, from `lg` up on every detail page; below lg the page's back row carries them instead
- * (C40, DetailPageFrame's `crumbLinks`). They sit on the chips' line (UX20, Josue 5 Dec): the 36px buttons end 6px under
+ * (C40, DetailPageFrame's `crumbLinks`). They sit on the chips' line (UX20): the 36px buttons end 6px under
  * the 24px chips, so both share one centre line.
  */
 const LINKS_CLASS = "hidden shrink-0 items-center gap-2 self-end -mb-1.5 pl-5 lg:flex"
@@ -148,7 +148,7 @@ export function HeroAvatarPair({ children }: { children: ReactNode }) {
 }
 
 /**
- * The icon box: 48px at every width, the Borrow page's Trending cards' size (C45, Josue 7 Dec 2026: C25's 36px phone icon was too small). It is inline, so in the identity row's icon cell it sits on a text line, and the cell is that
+ * The icon box: 48px at every width, the Borrow page's Trending cards' size (C45: C25's 36px phone icon was too small). It is inline, so in the identity row's icon cell it sits on a text line, and the cell is that
  * line's height (53.6px with the 14px body text), not 48px. The loading shell's grey circle sits in the same box, so
  * the cell is the same height before and after the page comes in (T3).
  */
@@ -179,11 +179,12 @@ export function HeroTokenAvatar({
       {showIcon && iconUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={sizedLocalIconSrc(iconUrl, 64)}
+          src={localIconSrc(iconUrl)}
           alt=""
           className={cn(HERO_AVATAR_SIZE_CLASS, "object-contain")}
           width={48}
           height={48}
+          decoding="sync"
           fetchPriority="high"
           onError={() => setFailedUrl(iconUrl)}
         />
@@ -204,7 +205,7 @@ function LearnLinkIcon({ link }: { link: LearnLink }) {
     return (
       // eslint-disable-next-line @next/next/no-img-element -- a site's small local logo at a fixed box
       <img
-        src={sizedLocalIconSrc(link.logoSrc, 18)}
+        src={localIconSrc(link.logoSrc)}
         alt=""
         width={18}
         height={18}
@@ -216,7 +217,7 @@ function LearnLinkIcon({ link }: { link: LearnLink }) {
 }
 
 /**
- * The identity row's three round links, each opening its page in a new tab (C36, Josue 7 Dec 2026: no menu, no
+ * The identity row's three round links, each opening its page in a new tab (C36: no menu, no
  * copy-link button). Pool pages: the pool on its DEX, X, DeFiLlama; token pages: CoinGecko, X, Google News
  * (lib/detail-page/learn-links.ts). `links` null is the loading shell: `slots` empty round slots of the same size (a
  * testnet pool page has two, X and DeFiLlama).

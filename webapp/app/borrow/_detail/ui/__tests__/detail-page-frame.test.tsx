@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { TransactAccessContext } from "@/app/lib/transact-access"
 import { primaryCtaClass, secondaryCtaClass } from "@/app/components/action-page/action-cta"
 
@@ -24,7 +25,7 @@ import { DETAIL_MOBILE_BARS, DetailMobileActions, DetailPageFrame, type DetailPr
 
 afterEach(cleanup)
 
-// T1 (3 Dec 2026): a detail page's loading shell is a pixel copy of the page, with nothing moving when the page
+// T1: a detail page's loading shell is a pixel copy of the page, with nothing moving when the page
 // replaces it. The pages and the shell draw one frame (DetailPageFrame) and one phone action bar (DetailMobileActions);
 // these tests pin that both use them the same way.
 
@@ -83,7 +84,7 @@ function frameBoxes(root: Element) {
     content: content!.className,
     sidebar: [sidebar!.tagName, sidebar!.className],
     sidebarWrapper: sidebar!.firstElementChild!.className,
-    // The aside itself sticks under the header (22 Dec QA: a sticky box inside a start-aligned aside never moved).
+    // The aside itself sticks under the header (a sticky box inside a start-aligned aside never moved).
     sticky: sidebar!.className.includes("lg:sticky"),
     bar: root.querySelector('[data-frame="mobile-bar"]')?.className ?? null,
   }
@@ -180,7 +181,7 @@ describe("detail page frame", () => {
   })
 })
 
-// 24 Dec: at 1024×768 a Remove review in the sidebar ran 75px past the window, its button out of reach; the sidebar is
+// At 1024×768 a Remove review in the sidebar ran 75px past the window, its button out of reach; the sidebar is
 // never taller than the screen under the sticky top and above the 48px footer bar, and never wider than its column.
 describe("detail sidebar at 1024px", () => {
   const px = (value: string | undefined) => Number(/(\d+)px/.exec(value ?? "")?.[1] ?? Number.NaN)
@@ -239,7 +240,7 @@ describe("detail round links on phones", () => {
   }
   const classes = (element: Element | null) => element?.className.split(" ") ?? []
 
-  // C20 (Josue, 7 Dec 2026): website, X and share are a desktop thing; phones and tablets show none, on any detail page.
+  // C20: website, X and share are a desktop thing; phones and tablets show none, on any detail page.
   it.each([
     ["/borrow/collateral/weth-usdt", "borrow-pool-detail-skeleton"],
     ["/earn/assets/gho", "lend-market-detail-skeleton"],
@@ -290,25 +291,25 @@ describe("detail phone action bar", () => {
           <DetailMobileActions product="loop" href={href} />
         </TransactAccessContext.Provider>,
       ).container.firstElementChild!
-    const page = bar((kind) => `/actions/loop/${kind}`)
+    const page = bar((kind) => actionPagePath("loop", kind as "loop"))
     const shell = bar()
     expect(
       within(shell as HTMLElement)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Connect wallet"])
+    ).toEqual(["Get Started"])
     expect(shell.className).toBe(page.className)
     expect(shell.innerHTML).toBe(page.innerHTML)
   })
 
-  // C23 (Josue, 7 Dec 2026): never three or four buttons on a phone. The main action stays in brand on the left; two or
+  // C23: never three or four buttons on a phone. The main action stays in brand on the left; two or
   // more other actions (Loop's Deleverage and Close, the pool's Remove, Collect and Increase) go behind Manage.
   it("keeps two buttons, the rest in the Manage sheet, the pool's Increase among them", async () => {
     const onIncrease = vi.fn()
     const bar = render(
       <DetailMobileActions
         product="pool"
-        href={(kind) => `/actions/borrow/${kind}`}
+        href={(kind) => actionPagePath("borrow", kind)}
         more={[{ key: "increase", label: "Increase", onSelect: onIncrease }]}
       />,
     ).container.firstElementChild!
@@ -329,15 +330,15 @@ describe("detail phone action bar", () => {
         .getAllByRole("link")
         .map((link) => [link.textContent, link.getAttribute("href")]),
     ).toEqual([
-      ["Remove", "/actions/borrow/remove"],
-      ["Collect", "/actions/borrow/claim"],
+      ["Remove", "/actions/remove"],
+      ["Collect", "/actions/collect"],
     ])
     fireEvent.click(within(sheet).getByRole("button", { name: "Increase" }))
     expect(onIncrease).toHaveBeenCalledTimes(1)
   })
 
   it("shows a page's one other action directly, without Manage", () => {
-    const bar = render(<DetailMobileActions product="lend" href={(kind) => `/actions/lend/${kind}`} />).container
+    const bar = render(<DetailMobileActions product="lend" href={(kind) => actionPagePath("lend", kind)} />).container
       .firstElementChild!
     expect(Array.from(bar.children).map((button) => button.textContent)).toEqual(["Deposit", "Withdraw"])
   })

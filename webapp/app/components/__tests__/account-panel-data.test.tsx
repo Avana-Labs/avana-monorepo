@@ -163,7 +163,7 @@ describe("account panel data", () => {
     expect(balance?.className).not.toMatch(/tabular|font-data/)
     expect(balance?.querySelector(".text-muted-foreground")).toHaveTextContent(/^\.00$/)
     expect(value).toHaveTextContent("24h")
-    // No "Net value" label over it (Josue, 5 Dec); screen readers still hear what the figure is.
+    // No "Net value" label over it; screen readers still hear what the figure is.
     expect(value).not.toHaveTextContent("Net value")
     expect(balance).toHaveAttribute("aria-label", "Net value: $110.00")
   })
@@ -262,7 +262,7 @@ describe("account panel total", () => {
     expect(again.value.querySelector("[data-account-balance]")).toHaveTextContent("$120.00")
   })
 
-  // UX8 (Josue, 5 Dec): the first open of a tab still waited behind the placeholder.
+  // UX8: the first open of a tab still waited behind the placeholder.
   it("opens on the total settled ahead of the click, once the account trigger was reached", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
     // Reached, not open: no slots, yet the total loads and settles.

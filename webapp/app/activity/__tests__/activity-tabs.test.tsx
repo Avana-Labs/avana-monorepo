@@ -9,7 +9,7 @@ vi.mock("@/app/lib/activity/use-session-activity-rows", () => ({
 }))
 vi.mock("@/app/lib/transact-access", () => ({
   useTransactAccess: () => "wallet",
-  useTransactAccessCta: () => ({ href: "/", label: "Connect wallet" }),
+  useTransactAccessCta: () => ({ href: "/", label: "Get Started" }),
 }))
 vi.mock("@/app/lib/rewards/use-rewards-wallet", () => ({ useRewardsWallet: () => null }))
 vi.mock("@/app/lib/ui/market-filters", () => ({ MarketFiltersBar: () => null, MarketFiltersEmptyState: () => null }))
@@ -27,7 +27,7 @@ afterEach(cleanup)
 
 const words = (element: Element | null | undefined) => (element?.getAttribute("class") ?? "").split(/\s+/).filter(Boolean)
 
-// Josue, 23 Dec 2026: the Activity tabs take the Rewards page's tabs (Season 1, Referral, Leaderboard) at every width;
+// The Activity tabs take the Rewards page's tabs (Season 1, Referral, Leaderboard) at every width;
 // the 14px tabs squeezed to fit a phone were too small. On a phone the seven tabs run past the screen and their row
 // scrolls sideways inside itself.
 describe("the Activity page's tabs", () => {

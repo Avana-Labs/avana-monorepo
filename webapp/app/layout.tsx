@@ -3,9 +3,8 @@ import type { Metadata } from "next"
 import { cookies, headers } from "next/headers"
 import type React from "react"
 import { Suspense } from "react"
-import { Analytics } from "@vercel/analytics/next"
-import { SpeedInsights } from "@vercel/speed-insights/next"
 import { AnalyticsErrorSuppressor } from "./components/analytics-error-boundary"
+import { SiteAnalytics } from "./components/site-analytics"
 import { ThemeProvider } from "./components/theme-provider"
 import { DisplayPreferencesProvider } from "./components/display-preferences"
 import { LANGUAGE_COOKIE, languageFromCookie } from "./lib/i18n/language-cookie"
@@ -24,6 +23,8 @@ import { ONBOARDED_COOKIE } from "./components/onboarding/onboarded-cookie"
 import { CurrencyDisplayBoundary } from "./components/currency-display-boundary"
 import { AccountPanelDataHost } from "./components/account-panel-data-host"
 import { ProductRuntimeProviders } from "./components/product-runtime-providers"
+import { IconWarmup } from "@/app/components/icon-warmup"
+import { PageWarmup } from "@/app/components/page-warmup"
 import { ReferralCapture } from "./components/referral-capture"
 import { SITE_URL } from "./lib/site-url"
 import { SchemaMarkup, buildOrganizationSchema, buildWebSiteSchema } from "./components/seo/schema"
@@ -34,6 +35,7 @@ import { NetworkModeProvider } from "./lib/network-mode/client"
 import { NetworkSwitchStatus } from "./components/network-mode/network-switch-status"
 import { diatypeFontFaceCss } from "./lib/fonts/diatype"
 import { DiatypePreload } from "./lib/fonts/diatype-preload"
+import { CspNonceProvider } from "./lib/csp-nonce"
 // Only load Vercel Analytics / Speed Insights when actually running on Vercel — their
 // scripts are served by Vercel's edge (/_vercel/*), so a local `next start` build 404s
 // on them and logs console errors (a Lighthouse best-practices failure). On Vercel the
@@ -89,8 +91,7 @@ export const metadata: Metadata = {
     title: "Avana - Borrow Against LP Positions",
     description: "Unlock liquidity from your LP tokens on Aave v4",
   },
-  // The tab's icon is the bare mark, filling its square: black, or white when the browser is dark (Josue, 23 Dec
-  // 2026); the SVG's own prefers-color-scheme picks. The home-screen icon keeps the white mark on brand cyan (S7-34),
+  // The tab's icon is the bare mark, filling its square: black, or white when the browser is dark; the SVG's own prefers-color-scheme picks. The home-screen icon keeps the white mark on brand cyan (S7-34),
   // as app/manifest.ts does.
   icons: {
     icon: [{ url: "/favicon.svg", type: "image/svg+xml", sizes: "any" }],
@@ -139,9 +140,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       lang={LANGUAGE_HTML_LANG[initialLanguage]}
       dir={isRtlLanguage(initialLanguage) ? "rtl" : undefined}
       data-network-mode={networkMode ?? undefined}
+      // The app has its own 14 languages: a browser's auto-translate rewrites the text before React hydrates it.
+      translate="no"
       suppressHydrationWarning
     >
       <head>
+        <meta name="google" content="notranslate" />
         {/* The body font (lib/fonts/diatype.ts): preloaded from its fixed public address and declared
             inline, so it never waits on, or loses, a separately served CSS chunk. */}
         <DiatypePreload />
@@ -172,6 +176,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body className="min-h-screen bg-background">
         <ReferralCapture />
+        <IconWarmup />
+        <PageWarmup />
+        {/* The nonce for a client component's own inline script (ask-ai-skeleton's greeting). */}
+        <CspNonceProvider nonce={nonce}>
         <NetworkModeProvider mode={networkMode}>
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
           <DisplayPreferencesProvider initialLanguage={initialLanguage}>
@@ -201,13 +209,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 </Web3ProviderBoundary>
               </WalletGateProvider>
             </SiweServerSessionProvider>
+            {/* Inside the preferences: it reads in the viewer's language. */}
+            {networkMode ? <NetworkSwitchStatus /> : null}
           </DisplayPreferencesProvider>
-          {networkMode ? <NetworkSwitchStatus /> : null}
         </ThemeProvider>
         </NetworkModeProvider>
+        </CspNonceProvider>
         {enableProductionAnalytics ? <AnalyticsErrorSuppressor /> : null}
-        {enableProductionAnalytics ? <Analytics /> : null}
-        {enableProductionAnalytics ? <SpeedInsights /> : null}
+        {enableProductionAnalytics ? <SiteAnalytics /> : null}
       </body>
     </html>
   )

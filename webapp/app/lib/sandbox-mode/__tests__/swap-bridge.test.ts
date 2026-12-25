@@ -17,7 +17,7 @@ const request = { chainId: APP_CHAIN_ID, inputAssetId: "usdc", outputAssetId: "e
 
 describe("Sandbox swap quotes on a local or test stack", () => {
   // The detail pages' Swap tab asked on the app's chain id and the Sandbox engine found no pair: "Try again" never
-  // resolved (Josue, 2 Dec 2026).
+  // resolved.
   it("answers a quote the app asks on its own chain id", async () => {
     const session = sandboxSession()
     expect((await session.getQuote({ ...request, chainId: APP_CHAIN_ID })).status).toBe("unsupported")
@@ -47,7 +47,7 @@ describe("Sandbox swap quotes on a local or test stack", () => {
   })
 })
 
-// QA (23 Dec): 100 ETH over a 3.64 ETH Sandbox wallet read "Review" with its fee: the app's form names a balance
+// 100 ETH over a 3.64 ETH Sandbox wallet read "Review" with its fee: the app's form names a balance
 // problem only once `balancesLoaded`, which the Sandbox session never set.
 describe("the Sandbox swap session's flags", () => {
   it("counts the balances as read once the wallet is hydrated", () => {

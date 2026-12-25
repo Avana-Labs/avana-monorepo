@@ -7,7 +7,7 @@ import { usePortfolioFigures } from "@/app/portfolio-2/use-portfolio-figures"
 
 /**
  * The wallet's figures and position groups from the Portfolio's own hooks: Ask AI's "Your positions" and the
- * Notifications health card read it (moved here from the Ask AI panel, 23 Dec).
+ * Notifications health card read it (moved here from the Ask AI panel).
  */
 export type PositionGroup = { key: string; label: string; count: number; usd: number }
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
@@ -47,11 +47,11 @@ export function usePositionSummary() {
     .map((item) => ({ key: `s:${item.id}`, symbol: item.symbol, usd: item.suppliedUsd, side: "supply" as const }))
   // Debts first (what the health factor hangs on), then the largest supplies.
   const byUsd = (rows: PositionRow[]) => [...rows].sort((a, b) => b.usd - a.usd)
-  // Every position (Josue): debts first, then supplies, each by size.
+  // Every position: debts first, then supplies, each by size.
   const positions = [...byUsd(debts), ...byUsd(supplies)]
-  // Josue (16 Dec): four plain rows, not every position. Borrow is the Borrow accounts' value, pledged LPs less their
+  // Four plain rows, not every position. Borrow is the Borrow accounts' value, pledged LPs less their
   // debt, as the Portfolio counts it; Loop is each loop's equity. So the rows add up to Net value: "Borrow · 8 $0.00"
-  // summed the debt alone (23 Dec deep dive).
+  // summed the debt alone.
   // Borrow counts the pledged positions, as Portfolio's Borrow tab does: 8 pledged LPs with no Borrow debt read "Borrow · 0".
   // On a chain a loop's NFT and debt sit in its market's Borrow account: they are the Loop row's, not a pledge.
   const loopCollateral = new Map<string, number>()
@@ -88,7 +88,7 @@ export function usePositionSummary() {
       count: loopRows.length,
       usd: sum(loopRows.map((row) => row.position.collateralValueUsd - row.position.debtValueUsd)),
     },
-    // The wallet's Umbrella stakes (17 Dec: a 100 GHO stake had no row here).
+    // The wallet's Umbrella stakes (a 100 GHO stake had no row here).
     { key: "umbrella", label: "Umbrella", count: umbrella.rows.length, usd: umbrella.totalUsd },
   ]
   return { walletId, figures, pending: figuresPending, positions, debts, supplies, groups }

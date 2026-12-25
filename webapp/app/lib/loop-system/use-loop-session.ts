@@ -126,7 +126,7 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
     }
   }, [injected, readAgain, walletId])
   // The wallet's own LP NFTs arrive after the pledged ones: Loop lists them as positions it can loop at once, so it
-  // reads again when they land (17 Dec: the card said "No LP", then "Pledge LP" four seconds later).
+  // reads again when they land (the card said "No LP", then "Pledge LP" four seconds later).
   useEffect(() => onPledgeableLpsChange(readAgain), [readAgain])
 
   // The Sandbox rebuilds its adapter on every price and position change: the list empties for a new wallet or another

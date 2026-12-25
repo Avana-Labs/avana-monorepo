@@ -1,270 +1,272 @@
-import { getAddress, type Address } from "viem"
-import { beforeEach, describe, expect, it, vi } from "vitest"
-import type { ChainKey } from "@/app/lib/chains"
-import type { ChainGrantOptions, GrantProgress, GrantRerun, GrantStep } from "../grant"
+import { decodeFunctionData, getAddress, parseEther, toFunctionSelector, type Address } from "viem"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { Faucet, type FaucetOptions, type GrantResult } from "../faucet"
+import type { ChainGrantOptions, GrantProgress } from "../grant"
+import type { FaucetQueue } from "../store"
+import { testQueue } from "./convex-queue"
+import { CHAIN_ID, grantOptions, NPM, SIGNER, TOKEN, UNI_NPM, WALLET, world, type WorldOptions } from "./fixtures"
 
-/**
- * The faucet's claim–run–finish cycle against an in-memory store with Convex's semantics (faucetGrants.ts): one grant
- * per (chain, wallet), one running grant per chain, a failed grant retried by the next claim.
- */
+/** The faucet end to end: requests, the Convex queue and its workers, on a mocked chain that runs each batch whole. */
 
-const runGrant = vi.fn<(options: ChainGrantOptions, wallet: Address, rerun?: GrantRerun, onProgress?: (event: GrantProgress) => void) => Promise<GrantStep[]>>()
-const topUpGas = vi.fn<(options: ChainGrantOptions, wallet: Address, below: string, to: string) => Promise<GrantStep | null>>()
-vi.mock("../grant", async (importOriginal) => ({ ...(await importOriginal<typeof import("../grant")>()), runGrant, topUpGas }))
-const { StepFailed } = await import("../grant")
-const { Faucet } = await import("../faucet")
-type Store = import("../faucet").GrantStore
-type Outcome = import("../faucet").GrantOutcome
-
-const WALLET = getAddress("0x00000000000000000000000000000000000a11ce")
 const OTHER = getAddress("0x0000000000000000000000000000000000000b0b")
-const STEPS: GrantStep[] = [{ step: "check chain", detail: "chain 999" }]
+const EACH = parseEther("0.005")
+const person = (n: number) => getAddress(`0x${`c0ffee${n.toString(16).padStart(4, "0")}`.repeat(4)}`)
 
-type Row = { chain: string; status: "pending" | "done" | "failed"; claimId: string; grantedAt?: number; steps?: GrantStep[] }
-
-function memoryStore() {
-  const rows = new Map<string, Row>()
-  const key = (chainId: number, wallet: string) => `${chainId}:${wallet.toLowerCase()}`
-  const finished: Outcome[] = []
-  const store: Store = {
-    async claim(chainId, chain, wallet, claimId) {
-      const row = rows.get(key(chainId, wallet))
-      if (row?.status === "done") return { state: "done", record: { chainId, chain: row.chain, wallet: wallet.toLowerCase(), grantedAt: row.grantedAt!, steps: row.steps! } }
-      if ([...rows.entries()].some(([k, r]) => k.startsWith(`${chainId}:`) && r.status === "pending")) return { state: "busy" }
-      rows.set(key(chainId, wallet), { chain, status: "pending", claimId })
-      return { state: "claimed" }
-    },
-    async finish(chainId, wallet, claimId, outcome) {
-      finished.push(outcome)
-      const row = rows.get(key(chainId, wallet))
-      if (!row || row.claimId !== claimId) return
-      rows.set(key(chainId, wallet), { ...row, status: outcome.status, grantedAt: 1_000, steps: [...outcome.steps] })
-    },
-    async recorded(wallet, chainId) {
-      return [...rows.entries()]
-        .filter(([k, r]) => r.status === "done" && k.endsWith(`:${wallet.toLowerCase()}`) && (chainId === undefined || k.startsWith(`${chainId}:`)))
-        .map(([k, r]) => ({ chainId: Number(k.split(":")[0]), chain: r.chain, wallet: wallet.toLowerCase(), grantedAt: r.grantedAt!, steps: r.steps! }))
-    },
-  }
-  return { store, rows, finished }
+function setup(options: WorldOptions = {}, extra: Partial<ChainGrantOptions> = {}, settings: FaucetOptions = {}) {
+  const chain = world(options)
+  const { convex, queue } = testQueue()
+  const log = vi.fn()
+  const fast = { pollMs: 1, receiptMs: 1, sleep: (ms: number) => new Promise<void>((r) => setTimeout(r, Math.min(ms, 2))), log, ...settings }
+  const start = (more: FaucetOptions = {}, through: FaucetQueue = queue) => new Faucet({ ethereum: grantOptions(chain, extra) }, through, { ...fast, ...more })
+  return { chain, convex, queue, log, start, faucet: start() }
 }
+const stepsOf = (result: GrantResult) => (result.ok ? result.record.steps : [])
+const failed = (result: GrantResult) => stepsOf(result).filter((s) => s.failed)
+/** Positions of the v3, v2 and Umbrella lines name their wallet in the open; a v4 one inside its packed calldata. */
+const positionsOf = (chain: ReturnType<typeof world>, wallet: Address) =>
+  chain.state.made.filter((made) => made.to === wallet || made.call.data!.toLowerCase().includes(wallet.slice(2).toLowerCase())).length
 
-const chainOptions = (chainId: number) => ({ chainId }) as unknown as ChainGrantOptions
-const CHAINS: Partial<Record<ChainKey, ChainGrantOptions>> = { ethereum: chainOptions(999), base: chainOptions(998) }
-let ids = 0
-const settings = { pollMs: 1, busyWaitMs: 1_000, sleep: () => new Promise<void>((r) => setTimeout(r, 1)), claimId: () => `00000000-0000-0000-0000-${String(++ids).padStart(12, "0")}`, log: () => undefined }
-
-beforeEach(() => {
-  runGrant.mockReset()
-  runGrant.mockResolvedValue(STEPS)
+afterEach(() => {
+  vi.unstubAllEnvs()
 })
 
 describe("Faucet", () => {
-  it("grants once per wallet and chain; a repeat returns the record", async () => {
-    const { store } = memoryStore()
-    const faucet = new Faucet({ ethereum: CHAINS.ethereum }, store, settings)
-    const first = await faucet.grant("ethereum", WALLET.toLowerCase())
-    expect(first).toMatchObject({ ok: true, existing: false, record: { chain: "ethereum", wallet: WALLET, steps: STEPS } })
-    const again = await faucet.grant("ethereum", WALLET)
-    expect(again).toMatchObject({ ok: true, existing: true, record: { chain: "ethereum", wallet: WALLET, grantedAt: new Date(1_000).toISOString() } })
-    expect(runGrant).toHaveBeenCalledTimes(1)
-    expect(await faucet.lookup("ethereum", WALLET)).toMatchObject({ chain: "ethereum", wallet: WALLET })
+  it("gives a wallet its ETH, tokens, LPs and stake, tells each line as it happens, and never twice", async () => {
+    const { chain, faucet } = setup()
+    const events: GrantProgress[] = []
+    const result = await faucet.grant("ethereum", WALLET.toLowerCase(), (event) => events.push(event))
+    expect(result).toMatchObject({ ok: true, existing: false, record: { chain: "ethereum", wallet: WALLET } })
+    const steps = stepsOf(result)
+    expect(failed(result)).toEqual([])
+    expect(steps.every((s) => s.txHash)).toBe(true)
+    expect(chain.ethOf(WALLET)).toBe(EACH)
+    expect(chain.tokenOf("USDC", WALLET)).toBe(10_000_000n)
+    const positions = steps.filter((s) => s.step.endsWith(" LP") || s.step.startsWith("stake "))
+    expect(positions.length).toBeGreaterThan(28)
+    expect(positionsOf(chain, WALLET)).toBe(positions.length)
+
+    // Every line is named before any is sent, then ends confirmed with its transaction.
+    const queued = events.filter((e) => e.phase === "queued").map((e) => e.line)
+    expect(new Set(queued)).toEqual(new Set(steps.map((s) => s.step)))
+    expect(events.findIndex((e) => e.phase === "confirmed")).toBeGreaterThan(events.findLastIndex((e) => e.phase === "queued"))
+    expect(new Set(events.filter((e) => e.phase === "confirmed").map((e) => e.line))).toEqual(new Set(queued))
+
+    await faucet.idle()
+    const sent = chain.sent.length
+    expect(await faucet.grant("ethereum", WALLET)).toMatchObject({ ok: true, existing: true })
+    expect(chain.sent).toHaveLength(sent)
+    expect(await faucet.lookup("ethereum", WALLET)).toMatchObject({ wallet: WALLET })
     expect(await faucet.lookup("ethereum", OTHER)).toBeNull()
   })
 
-  it("funds a wallet once when two requests race, and runs one grant per chain at a time", async () => {
-    const { store } = memoryStore()
-    let release!: () => void
-    runGrant.mockImplementationOnce(() => new Promise((resolve) => (release = () => resolve(STEPS))))
-    const faucet = new Faucet({ ethereum: CHAINS.ethereum }, store, settings)
-    const a = faucet.grant("ethereum", WALLET)
-    const b = faucet.grant("ethereum", WALLET)
-    const c = faucet.grant("ethereum", OTHER)
-    await vi.waitFor(() => expect(runGrant).toHaveBeenCalledTimes(1))
-    release()
-    const [ra, rb, rc] = await Promise.all([a, b, c])
-    expect([ra.ok && ra.existing, rb.ok && rb.existing]).toEqual([false, true])
-    expect(rc).toMatchObject({ ok: true, existing: false })
-    // The other wallet's grant ran only after the first one finished.
-    expect(runGrant.mock.calls.map(([, wallet]) => wallet)).toEqual([WALLET, OTHER])
+  it("serves a crowd that arrives at once side by side, each wallet exactly once", async () => {
+    const { chain, start } = setup()
+    const people = Array.from({ length: 30 }, (_, i) => person(i))
+    // Requests land on several servers, and some people click twice.
+    const servers = [start(), start(), start()]
+    const results = await Promise.all([...people, ...people.slice(0, 5)].map((wallet, i) => servers[i % 3]!.grant("ethereum", wallet)))
+    expect(results.every((r) => r.ok && failed(r).length === 0)).toBe(true)
+    for (const [i, wallet] of people.entries()) {
+      expect(chain.ethOf(wallet)).toBe(EACH)
+      const steps = stepsOf(results[i]!)
+      expect(positionsOf(chain, wallet)).toBe(steps.filter((s) => s.step.endsWith(" LP") || s.step.startsWith("stake ")).length)
+      for (const s of steps.filter((x) => x.step.startsWith("token "))) {
+        const symbol = s.step.slice("token ".length) as keyof typeof TOKEN
+        expect(chain.tokenOf(symbol, wallet)).toBe(10n * 10n ** (["USDC", "USDT"].includes(symbol) ? 6n : 18n))
+      }
+    }
+    // Many wallets share a transaction, and no lane ever had two on one nonce.
+    const lines = results.slice(0, 30).reduce((sum, r) => sum + stepsOf(r).length, 0)
+    expect(chain.sent.length).toBeLessThan(lines / 8)
+    expect(new Set(chain.sent.map((tx) => `${tx.lane}:${tx.nonce}`)).size).toBe(chain.sent.length)
+    expect(new Set(chain.sent.map((tx) => tx.lane)).size).toBe(5)
+  }, 60_000)
+
+  it("leaves out a line the chain refuses, with a plain reason, and gives everyone the rest", async () => {
+    const { chain, faucet, log } = setup({ refuse: (call) => (call.to === NPM ? "Price slippage check https://node.example/secret-key" : null) })
+    const results = await Promise.all([WALLET, OTHER].map((wallet) => faucet.grant("ethereum", wallet)))
+    for (const result of results) {
+      expect(failed(result).length).toBeGreaterThan(3)
+      expect(failed(result).every((s) => s.step.endsWith("Uniswap v3 LP") && s.detail === "The pool refused it")).toBe(true)
+      expect(stepsOf(result).filter((s) => !s.failed && s.step.endsWith(" LP")).length).toBeGreaterThan(15)
+      expect(JSON.stringify(result)).not.toContain("secret-key")
+    }
+    expect(chain.ethOf(OTHER)).toBe(EACH)
+    expect(log.mock.calls.flat().join(" ")).not.toContain("secret-key")
   })
 
-  it("answers 503 when the chain stays busy past the wait", async () => {
-    const { store, rows } = memoryStore()
-    rows.set(`999:${OTHER.toLowerCase()}`, { chain: "ethereum", status: "pending", claimId: "x" })
-    let now = 0
-    const faucet = new Faucet({ ethereum: CHAINS.ethereum }, store, { ...settings, now: () => (now += 400) })
-    expect(await faucet.grant("ethereum", WALLET)).toMatchObject({ ok: false, status: 503 })
-    expect(runGrant).not.toHaveBeenCalled()
+  it("sends the lines that failed when the wallet asks again, and nothing it already has", async () => {
+    let refusing = true
+    const { chain, faucet } = setup({ refuse: (call) => (refusing && call.to === NPM ? "K" : null) })
+    const first = await faucet.grant("ethereum", WALLET)
+    const missing = failed(first).map((s) => s.step)
+    expect(missing.length).toBeGreaterThan(3)
+    refusing = false
+    const before = chain.state.made.length
+    const events: GrantProgress[] = []
+    const again = await faucet.grant("ethereum", WALLET, (event) => events.push(event))
+    expect(again).toMatchObject({ ok: true, existing: true })
+    expect(failed(again)).toEqual([])
+    expect(chain.state.made.length - before).toBe(missing.length)
+    expect(chain.ethOf(WALLET)).toBe(EACH)
+    expect(events.filter((e) => e.phase === "queued").map((e) => e.line).sort()).toEqual([...missing].sort())
   })
 
-  it("records a failed grant with its step (409 for the chain check) and retries it on the next call", async () => {
-    const { store, finished } = memoryStore()
-    const faucet = new Faucet({ ethereum: CHAINS.ethereum }, store, settings)
-    runGrant.mockRejectedValueOnce(new StepFailed("check chain", [], new Error("wrong chain")))
-    expect(await faucet.grant("ethereum", WALLET)).toEqual({ ok: false, status: 409, error: 'grant step "check chain" failed', failedStep: "check chain" })
-    expect(finished.at(-1)).toMatchObject({ status: "failed", failedStep: "check chain" })
-    runGrant.mockRejectedValueOnce(new StepFailed("token WETH", STEPS, new Error("reverted")))
-    expect(await faucet.grant("ethereum", WALLET)).toMatchObject({ ok: false, status: 500, failedStep: "token WETH" })
-    runGrant.mockRejectedValueOnce(new Error("boom"))
-    expect(await faucet.grant("ethereum", WALLET)).toEqual({ ok: false, status: 500, error: "grant failed" })
-    expect(await faucet.grant("ethereum", WALLET)).toMatchObject({ ok: true, existing: false })
-    expect(runGrant).toHaveBeenCalledTimes(4)
+  it("names the token whose stock is short and gives the others", async () => {
+    const { chain, faucet } = setup({ stock: { USDC: 5 } }, { umbrella: [] })
+    const result = await faucet.grant("ethereum", WALLET)
+    expect(failed(result).length).toBeGreaterThan(1)
+    expect(failed(result).every((s) => /\bUSDC\b/.test(s.step) && s.detail === "Faucet is out of stock")).toBe(true)
+    expect(chain.tokenOf("GHO", WALLET)).toBe(10n ** 19n)
   })
 
-  it("answers 503 when the store cannot be reached, and keeps a sent grant when recording it needs a retry", async () => {
-    const { store } = memoryStore()
-    const down: Store = { ...store, claim: async () => Promise.reject(new Error("network")) }
-    expect(await new Faucet({ ethereum: CHAINS.ethereum }, down, settings).grant("ethereum", WALLET)).toMatchObject({ ok: false, status: 503 })
+  it("gives no ETH to a wallet that holds enough, tops up one that holds less, and says when it has none", async () => {
+    const { chain, faucet } = setup()
+    chain.state.eth.set(WALLET, parseEther("1"))
+    chain.state.eth.set(OTHER, parseEther("0.002"))
+    const [rich, poor] = await Promise.all([WALLET, OTHER].map((wallet) => faucet.grant("ethereum", wallet)))
+    const held = stepsOf(rich!).find((s) => s.step === "gas")!
+    expect(held).toEqual({ step: "gas", detail: "0.005 ETH already held" })
+    expect(chain.ethOf(WALLET)).toBe(parseEther("1"))
+    expect(stepsOf(poor!).find((s) => s.step === "gas")?.txHash).toBeDefined()
+    expect(chain.ethOf(OTHER)).toBe(EACH)
 
-    const finish = vi.fn(store.finish).mockRejectedValueOnce(new Error("blip"))
-    const flaky: Store = { ...store, finish }
-    const faucet = new Faucet({ ethereum: CHAINS.ethereum }, flaky, settings)
-    expect(await faucet.grant("ethereum", WALLET)).toMatchObject({ ok: true, existing: false })
-    expect(finish).toHaveBeenCalledTimes(2)
-    expect(finish.mock.calls.every(([, , , outcome]) => outcome.status === "done")).toBe(true)
+    const dry = setup({ eth: parseEther("0.121") })
+    const broke = await dry.faucet.grant("ethereum", WALLET)
+    expect(stepsOf(broke).find((s) => s.step === "gas")).toMatchObject({ failed: true, detail: "Faucet is out of stock" })
+    expect(dry.chain.tokenOf("USDC", WALLET)).toBe(10_000_000n)
   })
 
-  it("refuses an unknown or unconfigured chain and a bad wallet", async () => {
-    const faucet = new Faucet({ ethereum: CHAINS.ethereum }, memoryStore().store, settings)
+  it("plans again a batch that reverts once mined, and keeps one whose send was answered with an error", async () => {
+    const reverted = setup({ reverts: (n) => n === 2 || n === 4 })
+    expect(failed(await reverted.faucet.grant("ethereum", WALLET))).toEqual([])
+    expect(reverted.chain.ethOf(WALLET)).toBe(EACH)
+
+    const lost = setup({ answer: (n) => (n % 2 === 1 ? new Error("HTTP request failed. Status: 503") : null) })
+    const result = await lost.faucet.grant("ethereum", WALLET)
+    expect(failed(result)).toEqual([])
+    expect(positionsOf(lost.chain, WALLET)).toBe(stepsOf(result).filter((s) => s.step.endsWith(" LP") || s.step.startsWith("stake ")).length)
+  })
+
+  it("follows a transaction a stopped server left behind, and never pays twice for it", async () => {
+    for (const lands of [true, false]) {
+      let clock = Date.now()
+      let stuck = false
+      const { chain, start } = setup({ stuck: () => stuck })
+      // The lanes are ready, then a server sends a batch no block takes, and stops.
+      await start().grant("ethereum", OTHER)
+      stuck = true
+      const spy = vi.spyOn(Date, "now").mockImplementation(() => clock)
+      const settings = { now: () => clock, sleep: async (ms: number) => void (clock += Math.max(ms, 500)), runMs: 5_000, workMs: 5_000 }
+      const signs = vi.spyOn(chain.wallets, "sign")
+      const gone = start(settings)
+      expect(await gone.grant("ethereum", WALLET)).toMatchObject({ ok: false, status: 503 })
+      await gone.idle()
+      expect(chain.ethOf(WALLET)).toBe(0n)
+      const hashes = (await Promise.all(signs.mock.results.map((r) => r.value as Promise<{ hash: string }>))).map((s) => s.hash)
+      clock += 200_000
+      stuck = false
+      // One of them is mined after all, or none ever is.
+      if (lands) for (const hash of hashes) chain.mineLate(hash)
+      const result = await start({ ...settings, runMs: 270_000, workMs: 200_000 }).grant("ethereum", WALLET)
+      expect(result.ok && failed(result)).toEqual([])
+      expect(chain.ethOf(WALLET)).toBe(EACH)
+      expect(positionsOf(chain, WALLET)).toBe(stepsOf(result).filter((s) => s.step.endsWith(" LP") || s.step.startsWith("stake ")).length)
+      spy.mockRestore()
+    }
+  }, 60_000)
+
+  it("never sends a batch's lines again when its nonce shows used before its receipt does", async () => {
+    let clock = Date.now()
+    const { chain, start } = setup({ receiptLag: 95 })
+    const spy = vi.spyOn(Date, "now").mockImplementation(() => clock)
+    const settings = { now: () => clock, sleep: async (ms: number) => void (clock += Math.max(ms, 500)), runMs: 270_000, workMs: 200_000 }
+    // A look every 500ms: the full 45s wait sees no receipt, then the nonce is used and the receipt shows soon after.
+    const result = await start(settings).grant("ethereum", WALLET)
+    expect(result.ok && failed(result)).toEqual([])
+    expect(chain.ethOf(WALLET)).toBe(EACH)
+    expect(positionsOf(chain, WALLET)).toBe(stepsOf(result).filter((s) => s.step.endsWith(" LP") || s.step.startsWith("stake ")).length)
+    spy.mockRestore()
+  }, 60_000)
+
+  it("names what is still in the queue when the request's time is up; the next one goes on with it", async () => {
+    const { queue, start } = setup()
+    const slow: FaucetQueue = { ...queue, lease: async (chainId, lane, id, take) => (lane > 0 && busy ? { state: "busy" } : queue.lease(chainId, lane, id, take)) }
+    let busy = false
+    await start({}, slow).grant("ethereum", OTHER)
+    busy = true
+    expect(await start({ runMs: 60 }, slow).grant("ethereum", WALLET)).toMatchObject({ ok: false, status: 503 })
+    busy = false
+    expect(failed(await start({}, slow).grant("ethereum", WALLET))).toEqual([])
+  })
+
+  it("mints one market's LP for a granted wallet (Get LP), and refuses a wallet with no grant", async () => {
+    const { chain, faucet } = setup()
+    expect(await faucet.grantLp("ethereum", WALLET, "1-1")).toMatchObject({ ok: false, status: 409 })
+    await faucet.grant("ethereum", WALLET)
+    const result = await faucet.grantLp("ethereum", WALLET, "1-1")
+    expect(result).toMatchObject({ ok: true, txHash: expect.any(String) })
+    const { call, to } = chain.state.made.at(-1)!
+    expect([call.to, to]).toEqual([NPM, WALLET])
+    expect(decodeFunctionData({ abi: UNI_NPM, data: call.data! }).args[0].recipient).toBe(WALLET)
+    expect(await faucet.grantLp("ethereum", WALLET, "9-9")).toMatchObject({ ok: false, status: 500 })
+    expect(await faucet.grantLp("ethereum", WALLET, "x")).toMatchObject({ ok: false, status: 400 })
+  })
+
+  it("sets its sending wallets up once: delegated, allowed to draw, with ETH for their fees", async () => {
+    const { chain, faucet } = setup()
+    await faucet.grant("ethereum", WALLET)
+    await faucet.grant("ethereum", OTHER)
+    const allowances = chain.sent.flatMap((tx) => (tx.lane === 0 ? tx.calls.filter((c) => c.data?.startsWith(toFunctionSelector("approve(address,uint256)"))) : []))
+    expect(allowances).toHaveLength(4 * Object.keys(TOKEN).length)
+    for (const lane of [1, 2, 3, 4]) expect(chain.ethOf(chain.wallets.address(lane))).toBe(parseEther("0.03"))
+    expect(chain.wallets.address(0)).toBe(SIGNER)
+  })
+
+  it("refuses an unknown or unconfigured chain, a bad wallet, the wrong chain, and a chain with no deployment", async () => {
+    const { faucet, chain } = setup()
     expect(await faucet.grant("polygon", WALLET)).toMatchObject({ ok: false, status: 400 })
     expect(await faucet.grant("base", WALLET)).toMatchObject({ ok: false, status: 400 })
     expect(await faucet.grant("ethereum", "0x1234")).toMatchObject({ ok: false, status: 400 })
-    expect(faucet.chains()).toEqual(["ethereum"])
+    expect(await setup({ chainId: 1 }).faucet.grant("ethereum", WALLET)).toMatchObject({ ok: false, status: 409, failedStep: "check chain" })
+    expect(await setup({}, { manifest: async () => null }).faucet.grant("ethereum", WALLET)).toMatchObject({ ok: false, status: 500, failedStep: "manifest" })
+    expect(chain.sent).toEqual([])
+  })
+
+  it("answers 503 when the queue cannot be reached, and logs no RPC address", async () => {
+    const { queue, start, log } = setup()
+    const down: FaucetQueue = { ...queue, join: async () => Promise.reject(new Error("fetch https://node.example/key failed")) }
+    expect(await start({}, down).grant("ethereum", WALLET)).toMatchObject({ ok: false, status: 503 })
+    expect(log.mock.calls.flat().join(" ")).toContain("<rpc>")
+    expect(log.mock.calls.flat().join(" ")).not.toContain("node.example")
+  })
+
+  it("tells a new wallet its network had today's funds, naming what refused it, and sends nothing", async () => {
+    const { queue, start, chain } = setup()
+    const join = vi.fn(async () => ({ state: "full" }) as const)
+    expect(await start({}, { ...queue, join }).grant("ethereum", WALLET, undefined, "203.0.113.7")).toMatchObject({ ok: false, status: 429, failedStep: "network" })
+    expect(join).toHaveBeenCalledWith(CHAIN_ID, expect.objectContaining({ network: "203.0.113.7", wallet: WALLET }))
+    expect(chain.sent).toEqual([])
   })
 
   it("grants every configured chain in one call: 201, then 200; 500 names a failed chain", async () => {
-    const { store } = memoryStore()
-    const faucet = new Faucet(CHAINS, store, settings)
-    expect(faucet.chains()).toEqual(["ethereum", "base"])
-    runGrant.mockImplementation(async (options) => {
-      if (options.chainId === 998) throw new StepFailed("gas", [], new Error("no funds"))
-      return STEPS
-    })
-    const partial = await faucet.grantAll(WALLET)
-    expect(partial).toMatchObject({ status: 500, wallet: WALLET, grants: [{ chain: "ethereum" }], failed: [{ chain: "base", status: 500, failedStep: "gas" }] })
-    runGrant.mockResolvedValue(STEPS)
-    expect(await faucet.grantAll(WALLET)).toMatchObject({ status: 201, failed: [] })
-    const all = await faucet.grantAll(WALLET)
-    expect(all.status).toBe(200)
-    expect(all.grants.map((g) => g.chain)).toEqual(["ethereum", "base"])
-    expect((await faucet.lookupAll(WALLET)).map((g) => g.chain)).toEqual(["ethereum", "base"])
+    const { chain, queue, faucet } = setup()
+    expect(await faucet.grantAll(WALLET)).toMatchObject({ status: 201, wallet: WALLET, grants: [{ chain: "ethereum" }], failed: [] })
+    expect((await faucet.grantAll(WALLET)).status).toBe(200)
+    expect((await faucet.lookupAll(WALLET)).map((g) => g.chain)).toEqual(["ethereum"])
     expect(await faucet.grantAll("nope")).toMatchObject({ status: 400 })
-  })
-
-  it("re-runs only the failed lines of a recorded grant, keeps it granted, and merges the steps", async () => {
-    const { store, rows } = memoryStore()
-    const recorded: GrantStep[] = [...STEPS, { step: "token USDC", detail: "sent" }, { step: "Loop LP", detail: "429", failed: true }]
-    rows.set(`999:${WALLET.toLowerCase()}`, { chain: "ethereum", status: "done", claimId: "x", grantedAt: 1_000, steps: recorded })
-    const refinished: { steps: readonly GrantStep[]; gas: boolean }[] = []
-    const withRerun: Store = {
-      ...store,
-      async reclaim(chainId, wallet, claimId, kind) {
-        const row = rows.get(`${chainId}:${wallet.toLowerCase()}`)!
-        if (kind === "lines" && !row.steps!.some((s) => s.failed)) return { state: "none" }
-        rows.set(`${chainId}:${wallet.toLowerCase()}`, { ...row, status: "pending", claimId })
-        return { state: "claimed", record: { chainId, chain: row.chain, wallet: wallet.toLowerCase(), grantedAt: row.grantedAt!, steps: row.steps! } }
-      },
-      async refinish(chainId, wallet, claimId, steps, gas) {
-        refinished.push({ steps, gas })
-        const row = rows.get(`${chainId}:${wallet.toLowerCase()}`)!
-        if (row.claimId === claimId) rows.set(`${chainId}:${wallet.toLowerCase()}`, { ...row, status: "done", steps: [...steps] })
-      },
-    }
-    const faucet = new Faucet({ ethereum: CHAINS.ethereum }, withRerun, settings)
-    runGrant.mockResolvedValueOnce([...STEPS, { step: "Loop LP", detail: "minted", txHash: `0x${"cd".repeat(32)}` }])
-    const events: GrantProgress[] = []
-    const result = await faucet.grant("ethereum", WALLET, (e) => events.push(e))
-    expect(runGrant.mock.calls[0]![2]).toMatchObject({ lines: ["Loop LP"] })
-    // S7-05: the lines that had arrived are told first, so the card's list keeps them as received.
-    expect(events).toEqual([{ line: "token USDC", phase: "confirmed" }])
-    expect(result).toMatchObject({ ok: true, existing: true })
-    expect(result.ok && result.record.steps.map((s) => [s.step, s.failed ?? false])).toEqual([
-      ["check chain", false],
-      ["token USDC", false],
-      ["Loop LP", false],
-    ])
-    expect(refinished).toHaveLength(1)
-    // Nothing failed any more: a repeat answers the record and runs nothing.
-    await faucet.grant("ethereum", WALLET)
-    expect(runGrant).toHaveBeenCalledTimes(1)
-
-    // A re-run that fails as a whole keeps the record granted, its lines still failed.
-    rows.set(`999:${OTHER.toLowerCase()}`, { chain: "ethereum", status: "done", claimId: "y", grantedAt: 1_000, steps: recorded })
-    runGrant.mockRejectedValueOnce(new StepFailed("nonce", STEPS, new Error("429")))
-    const kept = await faucet.grant("ethereum", OTHER)
-    expect(kept).toMatchObject({ ok: true, existing: true })
-    expect(rows.get(`999:${OTHER.toLowerCase()}`)).toMatchObject({ status: "done" })
-    expect(kept.ok && kept.record.steps.find((s) => s.step === "Loop LP")?.failed).toBe(true)
+    const both = new Faucet({ ethereum: grantOptions(chain), base: grantOptions(world({ chainId: 1 }), { chainId: 998 }) }, queue, { log: () => undefined })
+    expect(await both.grantAll(WALLET)).toMatchObject({ status: 500, grants: [{ chain: "ethereum" }], failed: [{ chain: "base", status: 409, failedStep: "check chain" }] })
   })
 
   it("answers a record from before as granted, sends nothing for it, and never shows its raw errors", async () => {
-    const { store, rows } = memoryStore()
-    const old: GrantStep[] = [...STEPS, { step: "gas", detail: "topped up" }, { step: "token USDC", detail: "sent" }, { step: "Loop univ4-loop-USDC-DAI LP", detail: "minted" }, { step: "Uniswap v3 LP", detail: "minted" }]
-    rows.set(`999:${WALLET.toLowerCase()}`, { chain: "ethereum", status: "done", claimId: "x", grantedAt: 1_000, steps: old })
-    const faucet = new Faucet({ ethereum: CHAINS.ethereum }, store, settings)
-    expect(await faucet.grant("ethereum", WALLET)).toMatchObject({ ok: true, existing: true, record: { steps: old } })
-    expect(runGrant).not.toHaveBeenCalled()
-
-    rows.set(`999:${WALLET.toLowerCase()}`, { chain: "ethereum", status: "done", claimId: "x", grantedAt: 1_000, steps: [{ step: "Loop LP", detail: "HTTP request failed. Status: 429 URL: https://node.example/key", failed: true }] })
-    const record = await faucet.lookup("ethereum", WALLET)
-    expect(record?.steps).toEqual([{ step: "Loop LP", detail: "Network is busy", failed: true }])
-  })
-
-  it("gives a run what is left of the route's time after waiting for the chain, and logs no RPC address", async () => {
-    const { store } = memoryStore()
-    let now = 1_000
-    const log = vi.fn()
-    const faucet = new Faucet({ ethereum: CHAINS.ethereum }, store, { ...settings, now: () => now, runMs: 280_000, log })
-    runGrant.mockImplementationOnce(async (options) => {
-      options.log?.("LP failed: URL: https://node.example/key")
-      return STEPS
-    })
-    now = 5_000
-    await faucet.grant("ethereum", WALLET)
-    expect(runGrant.mock.calls[0]![0].deadline).toBe(285_000)
-    expect(log).toHaveBeenCalledWith("LP failed: URL: <rpc>")
-  })
-
-  it("mints one market's LP for a granted wallet with nothing failed (Get LP)", async () => {
-    const { store, rows } = memoryStore()
-    rows.set(`999:${WALLET.toLowerCase()}`, { chain: "ethereum", status: "done", claimId: "x", grantedAt: 1_000, steps: STEPS })
-    const reclaim = vi.fn(async (chainId: number, wallet: string) => ({ state: "claimed" as const, record: { chainId, chain: "ethereum", wallet, grantedAt: 1_000, steps: STEPS } }))
-    const refinish = vi.fn(async () => undefined)
-    const faucet = new Faucet({ ethereum: CHAINS.ethereum }, { ...store, reclaim, refinish }, settings)
-    runGrant.mockResolvedValueOnce([...STEPS, { step: "Market 3-105 LP", detail: "minted", txHash: "0xab" }])
-    expect(await faucet.grantLp("ethereum", WALLET, "3-105")).toEqual({ ok: true, txHash: "0xab" })
-    // "lp", not "lines": Convex answers "none" to "lines" when nothing failed, and Get LP then refused every such wallet.
-    expect(reclaim.mock.calls[0]).toEqual([999, WALLET, expect.any(String), "lp", expect.any(Number)])
-  })
-
-  it("refills gas once for a granted wallet, and refuses one not granted or waiting", async () => {
-    const { store, rows } = memoryStore()
-    let refilledAt: number | null = null
-    const gasStore: Store = {
-      ...store,
-      async reclaim(chainId, wallet, claimId, kind, everyMs) {
-        const row = rows.get(`${chainId}:${wallet.toLowerCase()}`)
-        if (!row || row.status !== "done") return { state: "none" }
-        if (kind === "gas" && refilledAt !== null) return { state: "wait", until: refilledAt + everyMs }
-        rows.set(`${chainId}:${wallet.toLowerCase()}`, { ...row, status: "pending", claimId })
-        return { state: "claimed", record: { chainId, chain: row.chain, wallet: wallet.toLowerCase(), grantedAt: row.grantedAt!, steps: row.steps! } }
-      },
-      async refinish(chainId, wallet, _claimId, _steps, gas) {
-        if (gas) refilledAt = 5_000
-        rows.set(`${chainId}:${wallet.toLowerCase()}`, { ...rows.get(`${chainId}:${wallet.toLowerCase()}`)!, status: "done" })
-      },
-    }
-    const faucet = new Faucet({ ethereum: { ...CHAINS.ethereum!, gasEth: "0.05" } }, gasStore, settings)
-    expect(await faucet.refillGas("ethereum", WALLET)).toMatchObject({ ok: false, status: 409 })
-    rows.set(`999:${WALLET.toLowerCase()}`, { chain: "ethereum", status: "done", claimId: "x", grantedAt: 1_000, steps: STEPS })
-    // Enough ETH already: nothing sent, the refill kept.
-    topUpGas.mockResolvedValueOnce(null)
-    expect(await faucet.refillGas("ethereum", WALLET)).toEqual({ ok: true, refilled: false })
-    topUpGas.mockResolvedValueOnce({ step: "gas refill", detail: "topped up", txHash: `0x${"ef".repeat(32)}` })
-    expect(await faucet.refillGas("ethereum", WALLET)).toMatchObject({ ok: true, refilled: true })
-    expect(topUpGas.mock.calls.at(-1)!.slice(2)).toEqual(["0.01", "0.05"])
-    expect(await faucet.refillGas("ethereum", WALLET)).toMatchObject({ ok: false, status: 429, retryAt: new Date(5_000 + 86_400_000).toISOString() })
+    const { chain, convex, faucet } = setup()
+    const steps = [{ step: "check chain", detail: "chain 999" }, { step: "gas", detail: "topped up" }, { step: "Loop univ4-loop-USDC-DAI LP", detail: "minted" }]
+    const row = { chainId: CHAIN_ID, chain: "ethereum", wallet: WALLET.toLowerCase(), status: "done" as const, claimId: "x", claimedAt: 1, lockedUntil: 1, grantedAt: 1_000, steps }
+    const id = await convex.run((ctx) => ctx.db.insert("faucetGrants", row))
+    expect(await faucet.grant("ethereum", WALLET)).toMatchObject({ ok: true, existing: true, record: { steps } })
+    expect(chain.sent).toEqual([])
+    await convex.run((ctx) => ctx.db.patch(id, { steps: [{ step: "Loop LP", detail: "HTTP request failed. Status: 429 URL: https://node.example/key", failed: true }] }))
+    expect((await faucet.lookup("ethereum", WALLET))?.steps).toEqual([{ step: "Loop LP", detail: "Network is busy", failed: true }])
   })
 })
-

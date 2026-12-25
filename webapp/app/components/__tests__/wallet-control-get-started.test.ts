@@ -9,11 +9,11 @@ const widths = (classes: string) => classes.split(" ").filter((name) => /(^|:)(m
 
 describe("header wallet CTA", () => {
   // B1: the CTA is the shared Button's secondary (outline) variant, so its colour, border and radius are the button
-  // tokens'. Josue, 23 Dec: "ours was better, just needed to get beefy": 36px tall with 14px words, phones and desktop.
+  // tokens'. "ours was better, just needed to get beefy": 36px tall with 14px words, phones and desktop.
   it.each(["desktop", "mobile"] as const)("draws Connect as the shared gray Button, a 36px round pill, on %s", (size) => {
     expect(WALLET_CTA_BUTTON).toEqual({ variant: "outline", size: "sm" })
     const names = walletButtonClasses(size).cta.split(" ")
-    // Its shape is the Sandbox | Sepolia switch's full round pill (Josue, 23 Dec), over the variant's own radius.
+    // Its shape is the Sandbox | Sepolia switch's full round pill, over the variant's own radius.
     expect(names).toEqual(expect.arrayContaining(["h-9", "!rounded-full", "text-[14px]", "font-medium"]))
     expect(names.filter((name) => /(^|:)(bg-|border|rounded)|brand/.test(name))).toEqual([])
   })
@@ -63,12 +63,12 @@ describe("header wallet CTA", () => {
     )
   })
 
-  it("says Connect wallet in the header on every screen before a wallet is connected", () => {
-    expect(WALLET_CTA_LABEL).toEqual({ desktop: "Connect wallet", mobile: "Connect wallet" })
+  it("says Get Started in the header on every screen before a wallet is connected", () => {
+    expect(WALLET_CTA_LABEL).toEqual({ desktop: "Get Started", mobile: "Get Started" })
     for (const file of ["wallet-control.tsx", "wallet-control-connected.tsx"]) {
       expect(read(file)).toMatch(/t\((?:connecting \? "Connecting…" : )?WALLET_CTA_LABEL\[size\]\)/)
     }
-    // While the wallet's pop-up opens the button reads "Connecting…" at the same width (F6, 23 Dec).
+    // While the wallet's pop-up opens the button reads "Connecting…" at the same width (F6).
     expect(read("wallet-control-connected.tsx")).toContain('connecting ? "Connecting…" : WALLET_CTA_LABEL[size]')
   })
 })

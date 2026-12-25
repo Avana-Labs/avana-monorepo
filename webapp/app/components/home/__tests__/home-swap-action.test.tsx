@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ComponentType } from "react"
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, expect, it, vi } from "vitest"
 import { HomeSwapAction } from "../home-swap-action"
 import { AvanaSessionsProvider } from "@/app/lib/avana-session/chain-sessions-provider"
@@ -52,7 +52,10 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({
   useTranslation: () => ({ t: (value: string) => value }),
 }))
 vi.mock("@/app/lib/currency/use-currency", () => ({
-  useCurrency: () => ({ exact: (value: number) => `$${value.toFixed(2)}` }),
+  useCurrency: () => ({
+    exact: (value: number) => `$${value.toFixed(2)}`,
+    price: (value: number) => `$${value.toFixed(2)}`,
+  }),
 }))
 afterEach(() => cleanup())
 
@@ -86,7 +89,7 @@ it("previews a guest swap at oracle prices without loading a wallet session", as
     </TransactAccessContext.Provider>,
   )
   const cta = screen.getByTestId("action-footer-primary")
-  expect(cta).toHaveTextContent("Connect wallet")
+  expect(cta).toHaveTextContent("Get Started")
   // A guest has no wallet: no balance line, never "Balance: 0".
   expect(screen.queryByText(/balance:/i)).toBeNull()
   expect(cta).toHaveAttribute("href", "/portfolio")
@@ -127,7 +130,7 @@ it("shows the collapsed quote row after the quote, opening to the three rows", a
   fireEvent.change(screen.getByRole("textbox", { name: "Sell" }), { target: { value: "1" } })
   const toggle = await screen.findByTestId("swap-quote-summary-toggle", undefined, { timeout: 3000 })
   expect(toggle).toHaveTextContent(/^1 ETH = [\d.,]+ USDC/)
-  // The fee sits on the closed line, never again in the open rows (22 Dec).
+  // The fee sits on the closed line, never again in the open rows.
   expect(toggle).toHaveTextContent("Avana fee")
   fireEvent.click(toggle)
   expect(
@@ -174,4 +177,56 @@ it("names each asset picker with its visible text, so voice control can target i
   // Sell starts on ETH; Buy starts empty.
   expect(screen.getByRole("button", { name: /^Sell asset/ })).toHaveAccessibleName(/^Sell asset:\s*ETH$/)
   expect(screen.getByRole("button", { name: /^Buy asset/ })).toHaveAccessibleName(/^Buy asset:\s*Select token$/)
+})
+
+// Typing 10 ETH first read "Insufficient ETH" with no fee, then once the quote landed
+// "Insufficient ETH · 1 ETH = 4.44 AAPL · Avana fee $15.25 · ~$0.24". A refused amount charges nothing: the line keeps
+// the resting $0.00 fee before and after the quote, never the refused amount's fee.
+it("past the balance the line reads the resting $0.00 fee, after the quote lands too", async () => {
+  const engine = new MockSwapProvider()
+  const asked: Array<Promise<unknown>> = []
+  const quote = vi.fn((request: Record<string, unknown>) => {
+    const answer = engine.getQuote({ ...(request as never), walletId: "w" })
+    asked.push(answer)
+    return answer
+  })
+  const session = {
+    walletId: "w",
+    isHydrated: true,
+    swapsAvailable: true,
+    walletBalances: [{ id: "w:eth", walletId: "w", assetId: "eth", amount: 3.64, sourceType: "wallet" }],
+    transactionHistory: [],
+    requiresApproval: () => false,
+    approve: vi.fn(),
+    hydrateBalances: vi.fn(),
+    ...sandboxSwapCalls({ getQuote: quote, getIndicativeQuote: quote, executeSwap: vi.fn() }),
+  } as never
+  render(
+    <TokenPricesContext.Provider value={{ eth: 3000, usdc: 1 }}>
+      <SwapSessionContext.Provider value={session}>
+        <HomeSwapAction />
+      </SwapSessionContext.Provider>
+    </TokenPricesContext.Provider>,
+  )
+  fireEvent.click(screen.getByRole("button", { name: /^Buy asset/ }))
+  fireEvent.click(within(await screen.findByRole("dialog")).getByRole("option", { name: "USD Coin (USDC)" }))
+  // A valid amount first: its quote line carries its fee.
+  fireEvent.change(screen.getByRole("textbox", { name: "Sell" }), { target: { value: "1" } })
+  expect(await screen.findByTestId("swap-quote-summary-toggle", undefined, { timeout: 3000 })).not.toHaveTextContent("Avana fee $0.00")
+
+  fireEvent.change(screen.getByRole("textbox", { name: "Sell" }), { target: { value: "10" } })
+  const button = screen.getByTestId("action-footer-primary")
+  await waitFor(() => expect(button).toHaveTextContent("Insufficient ETH"))
+  const line = () => screen.getAllByTestId("action-details-closed").at(-1)!
+  expect(line()).toHaveTextContent("Avana fee $0.00")
+  // The quote for 10 ETH lands.
+  await waitFor(() => expect(quote).toHaveBeenCalledWith(expect.objectContaining({ inputAmount: 10 })), { timeout: 3000 })
+  await act(async () => {
+    await Promise.all(asked)
+  })
+  await waitFor(() => expect(screen.getByRole("textbox", { name: "Buy" })).not.toHaveValue("0"))
+  expect(button).toHaveTextContent("Insufficient ETH")
+  expect(screen.queryByTestId("swap-quote-summary")).toBeNull()
+  expect(line()).toHaveTextContent(/^1 ETH = [\d.,]+ USDC/)
+  expect(line()).toHaveTextContent("Avana fee $0.00")
 })

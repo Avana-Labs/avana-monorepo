@@ -102,7 +102,7 @@ describe("oracle queries", () => {
     }
   });
 
-  // QA (22 Dec 2026): USDC/WETH said "Stale price · 22h ago" though both feeds were inside their heartbeats.
+  // USDC/WETH said "Stale price · 22h ago" though both feeds were inside their heartbeats.
   it("times an LP's price by the leg that goes stale first, against that leg's own heartbeat", () => {
     const now = 1_800_000_000_000;
     const usdc = { updatedAt: now - 22 * 3_600_000, heartbeatSeconds: 86_400 }; // daily feed, 22 h old: fresh

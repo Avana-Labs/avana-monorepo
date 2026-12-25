@@ -59,7 +59,7 @@ export const wagmiConfig = createConfig(
     walletConnectProjectId,
     coinbaseWalletPreference: { options: "smartWalletOnly", telemetry: false },
     // Ethereum and Base of this network (ids and RPCs from env), each over its own transport.
-    // SPEED (17 Dec): the wallet's reads (balances, allowances, positions) share one request per frame, as the
+    // SPEED: the wallet's reads (balances, allowances, positions) share one request per frame, as the
     // app's own read client does (lib/chain/public-client): one Multicall3 call inside one JSON-RPC batch.
     chains: WAGMI_CHAINS,
     transports: Object.fromEntries(WAGMI_CHAINS.map((chain) => [chain.id, chainTransport(chain.id, chain.rpcUrls.default.http[0])])),

@@ -1,21 +1,21 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
 import { useSearchParams } from "next/navigation"
 import { formatChartPointLabel } from "@/app/components/charts/format"
-import { TestnetFundingNotice } from "@/app/components/onboarding/testnet-funding-toast"
 import { UnderlineTabStrip } from "@/app/components/tab-primitives"
 import { DashboardAccessNotice } from "@/app/dashboard/dashboard-access-notice"
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { BelowFirstScreen, useAfterFirstFrame } from "@/app/lib/navigation/first-screen"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { TAB_CLASS, TAB_FILL_CLASS, TAB_FILL_LIST_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { usePortfolioHistory } from "./chart/use-portfolio-history"
-import { ForYouSection } from "./for-you"
+import { learnReservePx, railIsBelowFirstScreen, STACKED_RAIL_RESERVE_PX } from "./first-screen-layout"
 import { LearnSection } from "./learn-section"
 import { PortfolioPhoneBar, PortfolioPhoneBarSpace } from "./phone-bar"
-import { PortfolioHero } from "./portfolio-hero"
+import { PortfolioGreeting, PortfolioHero } from "./portfolio-hero"
 import { PortfolioRail } from "./portfolio-rail"
 import { BorrowTab } from "./tabs/borrow-tab"
 import { depositMarketId, EarnTab, openDeposits } from "./tabs/earn-tab"
@@ -35,6 +35,17 @@ function resolveTab(tab: string | null): TabId {
 
 const historyLabel = (time: number) => formatChartPointLabel(new Date(time).toISOString(), "1M")
 
+/**
+ * The rail in the page's grid. Where it stacks under the main column (below lg) it is far below the first screen, so a
+ * click's first frame holds its room and it follows right after; from lg it sits beside the hero and is drawn at once.
+ * It stays as it is while the page is away: its Activity pager keeps its place.
+ */
+function RailSlot({ className, children }: { className?: string; children: ReactNode }) {
+  const drawn = useAfterFirstFrame({ keepWhileAway: true })
+  if (drawn || !railIsBelowFirstScreen()) return <>{children}</>
+  return <div aria-hidden className={className} style={{ height: STACKED_RAIL_RESERVE_PX }} />
+}
+
 export function Portfolio2Client() {
   const { t } = useTranslation()
   const searchParams = useSearchParams()
@@ -53,6 +64,8 @@ export function Portfolio2Client() {
 
   const { walletId } = useAvanaIdentity()
   const sandbox = useIsSandbox()
+  // False for the first frame of the page a click opens (or shows again): it starts at its top then.
+  const pageDrawn = useAfterFirstFrame()
   const { lend, borrow, loops, wallet, unpledged, heroFigures: figures, figuresPending, figuresSettled } =
     usePortfolioFigures(walletId)
 
@@ -94,29 +107,21 @@ export function Portfolio2Client() {
 
   return (
     <>
+      {/* Its line shows in the notice place under the header. */}
       <DashboardAccessNotice />
-      {/* The test-funds status in the page's flow: the floating toast covered the right rail. */}
-      <TestnetFundingNotice className="mb-8" />
       {/*
         v4's layout inside /dashboard's 1120px container: the main column, a 48px gap and the 340px rail. Below lg the
-        page is one column that reads For you, the tabs, then Hot markets and Activity, then Learn (M4); from lg Learn
+        page is one column that reads the hero, the tabs, then the rail, then Learn (M4); from lg Learn
         stays under the tabs and the rail spans both rows on the right, from the top, beside the chart, as a detail
         page's sidebar sits beside its hero chart. As there (`lg:grid-rows-[auto_1fr]`), a rail taller than the main
         column leaves its extra height under Learn, never between the tabs and Learn.
       */}
+      {/* The greeting has the first line to itself, to the page's right edge; the net value, the chart and the rail all
+          start on the next one. */}
+      <PortfolioGreeting pending={figuresPending || historyPending} className="mb-6 md:mb-10" />
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_268px] lg:grid-rows-[auto_1fr] lg:gap-x-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-x-12">
-        {/*
-          P31: the detail page's vertical rhythm. The hero draws the detail heroes' chart, shorter (160px, the balance
-          over it, the ranges and line tabs under it); For you (P26: in the slot the four figures had) and the tabs each
-          start 48px after the section before, the gap a detail page leaves between its hero and About (`mb-12`).
-        */}
-        {/* Lines between the hero, For you and the tabs (Josue, 22 Dec); none beside the rail. */}
-        <div className="min-w-0 space-y-8 lg:col-start-1 lg:row-start-1">
+        <div className="min-w-0 space-y-14 lg:col-start-1 lg:row-start-1">
           <PortfolioHero figures={figures} history={history} historyPending={historyPending} figuresPending={figuresPending} />
-          <div aria-hidden className="border-t border-border/90" data-testid="portfolio2-divider" />
-          {/* The cards draw with the hero, from the same settled figures, never a set before it. */}
-          <ForYouSection ready={!figuresPending} />
-          <div aria-hidden className="border-t border-border/90" data-testid="portfolio2-divider" />
 
           <section>
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-border/90">
@@ -135,7 +140,7 @@ export function Portfolio2Client() {
               {tab === "wallet" ? (
                 // The hero's one ready signal: before the Sandbox's engine answers, its wallet read reads empty ("$0.00
                 // · 0 tokens · No wallet balances found"), and before the live prices its figures are the seed's.
-                <WalletTab walletId={walletId} pending={figuresPending} />
+                <WalletTab walletId={walletId} pending={figuresPending} pageOpening={!pageDrawn} />
               ) : tab === "lend" ? (
                 <EarnTab lend={lend} depositable={wallet.tokens} />
               ) : tab === "borrow" ? (
@@ -147,11 +152,16 @@ export function Portfolio2Client() {
           </section>
         </div>
 
-        {/* The grid stretches the rail over both rows, so its sticky part can follow the whole page. */}
-        <PortfolioRail className="lg:col-start-2 lg:row-span-2 lg:row-start-1" />
+        {/* The rail spans both rows on the right, so Learn stays under the tabs. */}
+        <RailSlot className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <PortfolioRail className="lg:col-start-2 lg:row-span-2 lg:row-start-1" />
+        </RailSlot>
 
         <div className="min-w-0 lg:col-start-1 lg:row-start-2">
-          <LearnSection />
+          {/* Under every list: drawn right after a click's first frame. Its cards keep what a phone opened in them. */}
+          <BelowFirstScreen reserve={learnReservePx()} keepWhileAway>
+            <LearnSection />
+          </BelowFirstScreen>
         </div>
       </div>
       {/* A phone's one bar: the open tab's main action and Manage, pinned as on the detail pages; no row has a button. */}

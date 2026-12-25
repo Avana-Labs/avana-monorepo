@@ -31,7 +31,7 @@ describe("client quests", () => {
     expect(await asUser.mutation(api.wallet.clientQuests.record, { wallet: WALLET, questId: "review-risk-basics" })).toEqual({ awarded: true })
     expect(await asUser.mutation(api.wallet.clientQuests.record, { wallet: WALLET, questId: "review-risk-basics" })).toEqual({ awarded: false })
     await asUser.mutation(api.wallet.clientQuests.record, { wallet: WALLET, questId: "connect-wallet" })
-    expect(await t.query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({
+    expect(await t.withIdentity({ subject: WALLET }).query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({
       questPoints: 40,
       earnedPoints: 40,
       completedQuests: ["review-risk-basics", "connect-wallet"],
@@ -47,6 +47,6 @@ describe("client quests", () => {
     await expect(asUser.mutation(api.wallet.clientQuests.record, { wallet: WALLET, questId: "toString" })).rejects.toThrow(/INVALID_QUEST/)
     // Pin quests are earned by pinning a market, not by a bare call.
     await expect(asUser.mutation(api.wallet.clientQuests.record, { wallet: WALLET, questId: "favorite-market" })).rejects.toThrow(/INVALID_QUEST/)
-    expect(await t.query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({ earnedPoints: 0, completedQuests: [] })
+    expect(await t.withIdentity({ subject: WALLET }).query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({ earnedPoints: 0, completedQuests: [] })
   })
 })

@@ -12,6 +12,12 @@ import { TestnetWelcomeSkeleton } from "@/app/components/onboarding/testnet-welc
 const NO_ECONOMY: OnboardingGateState["economy"] = { userCount: 0, perUserTargetUsd: 0 }
 
 export function OnboardingPageConnected({ wallet }: { wallet: string }) {
+  // Whether a wallet had entered before is that wallet's own: another wallet signing in here starts afresh, so one
+  // that had already entered goes to its Portfolio instead of keeping the first wallet's answer.
+  return <OnboardingForWallet key={wallet.toLowerCase()} wallet={wallet} />
+}
+
+function OnboardingForWallet({ wallet }: { wallet: string }) {
   const router = useRouter()
   const network = useNetworkMode() ?? undefined
   const gate = useTabRead(api.onboarding.getOnboardingGateState, { wallet, network }) as

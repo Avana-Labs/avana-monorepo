@@ -30,7 +30,7 @@ export async function updateSandboxCheckin(id: string, change: "pause" | "resume
 }
 
 type ToolPart = { type?: unknown; toolCallId?: unknown; state?: unknown; output?: unknown }
-type SandboxCreate = { sandbox: true; checkin: { kind: "price" | "health" | "rate"; symbol?: string; direction: "above" | "below"; threshold: number } }
+type SandboxCreate = { sandbox: true; checkin: { kind: "price" | "health" | "rate"; symbol?: string; direction: "above" | "below"; threshold: number; position?: { product: "loop" | "borrow"; marketId: string; label: string } } }
 type SandboxUpdate = { sandbox: true; id: string; change: "pause" | "resume" | "delete" }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null
@@ -77,8 +77,26 @@ function markApplied(key: string) {
   }
 }
 
+/** Whether the tab already keeps this check-in, on: two answers that set the same one leave one. */
+export function alreadyWatched(checkin: SandboxCreate["checkin"], rows: readonly SandboxCheckinRow[]): boolean {
+  const health = checkin.position ? `${checkin.position.label} health factor` : "Lowest health factor of all positions"
+  return rows.some(
+    (row) =>
+      !row.paused &&
+      row.kind === checkin.kind &&
+      row.direction === checkin.direction &&
+      row.threshold === checkin.threshold &&
+      (checkin.kind === "health" ? row.description.startsWith(`${health} `) : (row.symbol ?? "").toLowerCase() === (checkin.symbol ?? "").toLowerCase()),
+  )
+}
+
 /** Applies the Sandbox check-in changes in the latest answers to the tab's engine, once each. */
-export async function applySandboxCheckinChanges(messages: ReadonlyArray<{ parts?: unknown; _creationTime?: number }>, now = Date.now()) {
+export async function applySandboxCheckinChanges(
+  messages: ReadonlyArray<{ parts?: unknown; _creationTime?: number }>,
+  now = Date.now(),
+  /** The chat the answers are in: the check-in's alert opens it. */
+  threadId?: string | null,
+) {
   const done = readApplied()
   const pending = messages
     .filter((message) => (message._creationTime ?? now) > now - SANDBOX_CHECKIN_APPLY_MS)
@@ -88,7 +106,13 @@ export async function applySandboxCheckinChanges(messages: ReadonlyArray<{ parts
   const { runSandboxMutation } = await engine()
   for (const change of pending) {
     markApplied(change.key)
-    if (change.create) await runSandboxMutation("wallet/askCheckins:create", { wallet: SANDBOX_WALLET_ADDRESS, key: change.key, ...change.create })
+    if (change.create && alreadyWatched(change.create, await sandboxCheckinRows())) continue
+    if (change.create) await runSandboxMutation("wallet/askCheckins:create", {
+        wallet: SANDBOX_WALLET_ADDRESS,
+        key: change.key,
+        ...change.create,
+        ...(threadId ? { threadId } : {}),
+      })
     else if (change.update) await updateSandboxCheckin(change.update.id, change.update.change)
   }
 }

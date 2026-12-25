@@ -10,6 +10,7 @@ import {
 } from "@sandbox/app/lib/credit-engine"
 import { deserializeBorrowSystemState } from "@sandbox/app/lib/borrow-system/codec"
 import { mergeConvexMarketSnapshots, type ConvexMarketSnapshot } from "@sandbox/app/lib/borrow-system/market-hydration"
+import { accruedLpFeesUsd } from "@sandbox/app/lib/borrow-system/accrued-lp-fees"
 import { walletLpFromBorrowRows } from "@sandbox/app/lib/borrow-system/wallet-lp-balances"
 import { assetsToShares, TOKEN_SCALE } from "@sandbox/app/lib/credit-engine/units"
 import type {
@@ -124,13 +125,7 @@ type ConvexBorrowWalletData = {
   rewardClaims?: Array<{ rewardPositionId: string; remainingUsd6: string }>
 }
 
-const YEAR_MS = 365 * 24 * 60 * 60 * 1000
-
-/** LP trading fees earned on a pledged position: value × fee APR × time held, rounded down to cents. */
-export function accruedLpFeesUsd(pledgedUsd: number, feeApy: number, sinceMs: number, nowMs: number): number {
-  if (!(pledgedUsd > 0) || !(feeApy > 0) || !Number.isFinite(sinceMs) || nowMs <= sinceMs) return 0
-  return Math.floor(pledgedUsd * feeApy * ((nowMs - sinceMs) / YEAR_MS) * 100) / 100
-}
+export { accruedLpFeesUsd }
 
 function usd6FromNumber(value: number): bigint {
   return parseFixed(value.toFixed(6), 6)

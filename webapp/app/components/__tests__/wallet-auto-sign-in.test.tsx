@@ -121,7 +121,7 @@ describe("wallet auto sign-in", () => {
     expect(state.disconnect).not.toHaveBeenCalled()
   })
 
-  // Josue, 24 Dec: the SIWE provider is "loading" for a moment as the SDK starts, with no wallet connected yet; the
+  // The SIWE provider is "loading" for a moment as the SDK starts, with no wallet connected yet; the
   // onboarding button read that as a waiting signature and flashed grey "Confirm in wallet" before the modal opened.
   it("tells the page a signature waits only once a wallet is connected", async () => {
     Object.assign(state, { status: "disconnected", isLoading: true })

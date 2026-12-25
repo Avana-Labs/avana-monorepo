@@ -15,7 +15,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push }),
-  usePathname: () => "/actions/rewards/claim",
+  usePathname: () => "/actions/redeem",
 }))
 vi.mock("@/app/lib/avana-session/avana-sessions-provider", () => ({
   useAvanaSessions: () => ({ walletId: "0x00000000000000000000000000000000000000aa" }),
@@ -88,7 +88,7 @@ describe("the redeem page", () => {
     expect(primary().disabled).toBe(false)
   })
 
-  // Run 7: typing 250 left the field at 250 while the button redeemed 200. A pause settles it on whole blocks.
+  // Typing 250 left the field at 250 while the button redeemed 200. A pause settles it on whole blocks.
   it("settles a typed amount between blocks on the block it redeems once typing stops", async () => {
     render(<RewardsActionPageClient />)
     type("1250")
@@ -96,7 +96,7 @@ describe("the redeem page", () => {
     await waitFor(() => expect(amount().value).toBe("1,000"), { timeout: 2000 })
   })
 
-  // QA #57: the note went away the moment the field snapped, so 150 → 100 read as a silent change.
+  // The note went away the moment the field snapped, so 150 → 100 read as a silent change.
   it("keeps the blocks note after the field snaps, until the next key", async () => {
     render(<RewardsActionPageClient />)
     type("1250")

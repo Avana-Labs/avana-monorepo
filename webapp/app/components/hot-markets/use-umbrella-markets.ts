@@ -6,7 +6,7 @@ import { useOptionalAvanaSessions as useSandboxSessions } from "@sandbox/app/lib
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { networkModeFor } from "@/app/lib/network-mode/modes"
 
-/** One Umbrella stake market as Hot markets ranks it: its reward APR and the USD value staked in it. */
+/** One Umbrella stake market as Hot markets ranks it: its reward APY and the USD value staked in it. */
 export type UmbrellaMarketFigures = {
   id: string
   symbol: string
@@ -20,6 +20,9 @@ export type UmbrellaMarketFigures = {
 }
 
 const NONE: UmbrellaMarketFigures[] = []
+
+/** Each chain's stake markets as this tab last read them. */
+const lastChainMarkets = new Map<number, UmbrellaMarketFigures[]>()
 
 /** The stake markets, and whether they are still being read (Hot markets holds its rows meanwhile). */
 export type UmbrellaMarketsState = { markets: UmbrellaMarketFigures[]; loading: boolean }
@@ -55,6 +58,7 @@ function useChainUmbrellaMarkets(chainId: number | null): UmbrellaMarketsState {
     void import("./umbrella-chain-markets")
       .then((module) => module.readUmbrellaChainMarkets(chainId))
       .then((markets) => {
+        lastChainMarkets.set(chainId, markets)
         if (current) setRead({ chainId, markets })
       })
       // A failed read lists no stake market rather than holding the rows forever.
@@ -66,10 +70,12 @@ function useChainUmbrellaMarkets(chainId: number | null): UmbrellaMarketsState {
     }
   }, [chainId])
 
-  const done = read !== null && read.chainId === chainId
+  // Until this page's own read lands, the chain's markets as this tab last read them (a page opened earlier): the rows
+  // that wait for them are drawn in the first frame.
+  const shown = read !== null && read.chainId === chainId ? read.markets : chainId === null ? undefined : lastChainMarkets.get(chainId)
   return useMemo(
-    () => ({ markets: done ? read.markets : NONE, loading: chainId !== null && !done }),
-    [chainId, done, read],
+    () => ({ markets: shown ?? NONE, loading: chainId !== null && shown === undefined }),
+    [chainId, shown],
   )
 }
 

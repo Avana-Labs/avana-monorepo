@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 const WALLET = "0x00000000000000000000000000000000000A11cE"
 let session: string | undefined = "session-jwt"
 let allowed = true
+const NETWORK = "203.0.113.7"
 
+const afterwards = vi.fn((task: () => unknown) => void task())
+vi.mock("next/server", () => ({ after: afterwards }))
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => (session ? { value: session } : undefined) }) }))
 vi.mock("@/app/lib/siwe/session-store", () => ({ readActiveSiweSession: async (t?: string) => (t === "session-jwt" ? { wallet: WALLET } : null) }))
 const rateLimitShared = vi.fn(async () => allowed)
@@ -11,17 +14,18 @@ vi.mock("../../_lib/request-guards", () => ({
   assertSameOrigin: () => true,
   assertSameOriginRead: () => true,
   clientKey: () => "203.0.113.7",
+  clientNetwork: () => NETWORK,
   rateLimitShared,
 }))
 
 const record = { chain: "ethereum", wallet: WALLET, grantedAt: "2026-12-07T00:00:00.000Z", steps: [] }
 const faucet = {
+  idle: vi.fn(async () => undefined),
   chains: vi.fn(() => ["ethereum"]),
   grant: vi.fn(async () => ({ ok: true, record, existing: false }) as unknown),
   grantAll: vi.fn(async () => ({ status: 201, wallet: WALLET, grants: [record], failed: [] }) as unknown),
   lookup: vi.fn(async () => record as unknown),
   lookupAll: vi.fn(async () => [record]),
-  refillGas: vi.fn(async () => ({ ok: true, refilled: true, txHash: "0xab" }) as unknown),
 }
 let configured = true
 vi.mock("@/app/lib/faucet/server", () => ({ faucetFromEnv: () => (configured ? faucet : null) }))
@@ -44,25 +48,17 @@ describe("faucet grant route", () => {
     const res = await POST(post({ chain: "ethereum", wallet: "0x0000000000000000000000000000000000000bad" }))
     expect(res.status).toBe(201)
     expect(await res.json()).toEqual(record)
-    expect(faucet.grant).toHaveBeenCalledWith("ethereum", WALLET)
+    expect(faucet.grant).toHaveBeenCalledWith("ethereum", WALLET, undefined, NETWORK)
     expect(res.headers.get("cache-control")).toBe("no-store")
-  })
-
-  it("refills the session wallet's gas on { gas: true }, and passes a used refill's wait on", async () => {
-    const res = await POST(post({ chain: "ethereum", gas: true }))
-    expect(res.status).toBe(201)
-    expect(faucet.refillGas).toHaveBeenCalledWith("ethereum", WALLET)
-    expect(faucet.grant).not.toHaveBeenCalled()
-    faucet.refillGas.mockResolvedValueOnce({ ok: false, status: 429, error: "one gas refill a day", retryAt: "2026-12-09T00:00:00.000Z" })
-    const wait = await POST(post({ chain: "ethereum", gas: true }))
-    expect(wait.status).toBe(429)
-    expect(await wait.json()).toEqual({ error: "one gas refill a day", retryAt: "2026-12-09T00:00:00.000Z" })
+    // The batches it started are seen through after the answer.
+    expect(afterwards).toHaveBeenCalledTimes(1)
+    expect(faucet.idle).toHaveBeenCalledTimes(1)
   })
 
   it("grants every chain the faucet serves when no chain is named (the onboarding button)", async () => {
     const res = await POST(post({}))
     expect(res.status).toBe(201)
-    expect(faucet.grantAll).toHaveBeenCalledWith(WALLET)
+    expect(faucet.grantAll).toHaveBeenCalledWith(WALLET, NETWORK)
     // An empty body is the same request.
     await POST(new Request("http://localhost:3000/api/faucet/grant", { method: "POST" }))
     expect(faucet.grantAll).toHaveBeenCalledTimes(2)
@@ -121,12 +117,13 @@ describe("faucet grant route", () => {
     expect(await (await GET(get("?chains"))).json()).toEqual({ chains: [] })
   })
 
-  it("rate-limits grants by client and by wallet, and reads by client", async () => {
+  // An office of hundreds shares one address: grants and reads are counted per wallet, never per network.
+  it("rate-limits grants and reads by wallet, never by the caller's network", async () => {
     await POST(post({}))
-    expect(rateLimitShared).toHaveBeenCalledWith("faucet-grant:203.0.113.7", 10, 60_000)
     expect(rateLimitShared).toHaveBeenCalledWith(`faucet-grant-wallet:${WALLET.toLowerCase()}`, 5, 60_000)
     await GET(get())
-    expect(rateLimitShared).toHaveBeenCalledWith("faucet-read:203.0.113.7", 60, 60_000)
+    expect(rateLimitShared).toHaveBeenCalledWith(`faucet-read-wallet:${WALLET.toLowerCase()}`, 60, 60_000)
+    expect(vi.mocked(rateLimitShared).mock.calls.map(([key]) => key).filter((key) => key.includes("203.0.113.7"))).toEqual([])
     allowed = false
     expect((await POST(post({}))).status).toBe(429)
     expect((await GET(get())).status).toBe(429)

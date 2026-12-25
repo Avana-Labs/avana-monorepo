@@ -1,9 +1,9 @@
 "use client"
 
-import { useState, type ComponentProps, type MouseEvent } from "react"
+import { useLayoutEffect, useState, type ComponentProps, type MouseEvent } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { isValidAction, resolveActionCloseHref, type ActionKind, type ActionProduct } from "@/app/lib/action-system/contracts"
+import { actionOfHref, resolveActionCloseHref, type ActionRef } from "@/app/lib/action-system/contracts"
 import { ActionInSheetContext } from "@/app/components/action-page/action-page-shell"
 import { Dialog } from "@/components/ui/dialog"
 import { SheetContent } from "@/components/ui/sheet"
@@ -11,7 +11,7 @@ import { SheetContent } from "@/components/ui/sheet"
 type ActionPageClientType = typeof import("@/app/components/action-page/action-page-client").ActionPageClient
 
 // Loaded on the first touch of an action link, so the portfolio's bundle does not carry every action form. The sheet
-// opens only once the form is here: opened before it, the sheet slid up empty and then grew to the form (Josue, 23 Dec).
+// opens only once the form is here: opened before it, the sheet slid up empty and then grew to the form.
 let loadedClient: ActionPageClientType | null = null
 let loadingClient: Promise<ActionPageClientType> | null = null
 function loadActionPageClient(): Promise<ActionPageClientType> {
@@ -25,16 +25,12 @@ function loadActionPageClient(): Promise<ActionPageClientType> {
   return loadingClient
 }
 
-type ParsedAction = { product: ActionProduct; kind: ActionKind; query: URLSearchParams }
+type ParsedAction = ActionRef & { query: URLSearchParams }
 
-/** `/actions/{product}/{kind}?…` → the action and its query; anything else → null. */
+/** `/actions/{word}?…` → the action and its query; anything else → null. */
 export function parseActionHref(href: string): ParsedAction | null {
-  const url = new URL(href, "https://avana.local")
-  const match = /^\/actions\/([^/]+)\/([^/]+)\/?$/.exec(url.pathname)
-  if (!match) return null
-  const [, product, kind] = match
-  if (!isValidAction(product as ActionProduct, kind as ActionKind)) return null
-  return { product: product as ActionProduct, kind: kind as ActionKind, query: url.searchParams }
+  const action = actionOfHref(href)
+  return action && { ...action, query: new URL(href, "https://avana.local").searchParams }
 }
 
 const isPhone = () => typeof window.matchMedia === "function" && !window.matchMedia("(min-width: 768px)").matches
@@ -57,6 +53,9 @@ export function ActionSheetLink({
   // Kept after close so the sheet plays its slide-out before it unmounts.
   const [visible, setVisible] = useState(false)
   const [Client, setClient] = useState<ActionPageClientType | null>(() => loadedClient)
+  // The page stays mounted while hidden: a sheet left open by a link inside it ("Swap for AAVE") was still over the
+  // page on the way back. It closes when the page is hidden.
+  useLayoutEffect(() => () => setVisible(false), [])
   const warm = () => {
     if (!loadedClient && isPhone() && parseActionHref(href)) void loadActionPageClient().catch(() => undefined)
   }
@@ -83,6 +82,16 @@ export function ActionSheetLink({
     )
   }
   const get = (key: string) => open?.query.get(key) ?? undefined
+  // A link followed from inside the sheet closes it with the tap. An action link on a phone opens its own sheet, and a
+  // link to a new tab leaves this page as it is, so both keep it open.
+  const closeOnLink = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+    const link = event.target instanceof Element ? event.target.closest("a[href]") : null
+    const linkHref = link?.getAttribute("href")
+    if (!link || !linkHref || (link.getAttribute("target") ?? "_self") !== "_self") return
+    if (isPhone() && parseActionHref(linkHref)) return
+    setVisible(false)
+  }
   return (
     <>
       <Link
@@ -104,7 +113,7 @@ export function ActionSheetLink({
       />
       {open && Client ? (
         <Dialog open={visible} onOpenChange={setVisible}>
-          <SheetContent title={open.kind} data-testid="action-sheet">
+          <SheetContent title={open.kind} data-testid="action-sheet" onClick={closeOnLink}>
             <ActionInSheetContext.Provider value>
               <Client
                 product={open.product}

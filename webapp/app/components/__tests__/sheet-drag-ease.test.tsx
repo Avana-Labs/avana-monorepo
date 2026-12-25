@@ -2,8 +2,8 @@ import { act, cleanup, render } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { useSheetDrag } from "@/components/ui/sheet-drag"
 
-// The phone sheets' one motion (Josue, 23 Dec: "come up nicely"): a framed sheet eases to its content's new height
-// when the visitor changes the view inside it, instead of jumping. Nothing else eases it (Josue, 23 Dec: the "⋯"
+// The phone sheets' one motion: a framed sheet eases to its content's new height
+// when the visitor changes the view inside it, instead of jumping. Nothing else eases it (the "⋯"
 // sheet slid up partway, paused, then grew when its notifications arrived): not the opening, not content arriving on
 // its own, not the close. jsdom has no layout, so the sheet's height and the content observer are stood in for here.
 

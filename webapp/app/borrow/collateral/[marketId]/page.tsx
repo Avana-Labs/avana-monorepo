@@ -1,12 +1,16 @@
 import { connection } from "next/server"
 import { OpenInNetwork } from "@/app/components/network-mode/open-in-network"
+import { SandboxOnlyMarket } from "@/app/components/network-mode/sandbox-only-market"
+import { networkWithoutSandboxMarket } from "@/app/lib/sandbox-mode/sandbox-only-market"
 import { networkOfMissingMarket } from "@/app/lib/network-mode/server"
 import { notFound, permanentRedirect } from "next/navigation"
 import type { Metadata } from "next"
+import { localizedTitle } from "@/app/lib/i18n/server-title"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
 import { applyPoolPreloadedOverlays, getPoolDetailFromConvex } from "@/app/lib/borrow-detail/convex-detail"
 import { loadPoolBandsHeroHistory } from "@/app/lib/detail-page/market-hero-history"
 import { compactHeroFeeds } from "@/app/lib/chart-feeds/compact"
+import { withPledgedTip } from "@/app/lib/chart-feeds"
 import { fetchCollateralBands, fetchCollateralMarketDocs } from "@/app/lib/detail-page/collateral-bands-server"
 import { fetchBorrowPage } from "@/app/lib/data/providers/borrow"
 import { canonicalBandSlug, groupBorrowPoolRows, poolBandSlugs } from "@/app/lib/borrow-system/pool-groups"
@@ -28,7 +32,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const detail = await getPoolDetailFromConvex(marketId)
   if (!detail)
     return {
-      title: "Market",
+      title: await localizedTitle("Page not found"),
       description: "Explore borrow market details, supported collateral, and available liquidity on Avana.",
     }
   return buildSeoMetadata({
@@ -64,6 +68,8 @@ export default async function MarketDetailPage({ params }: PageProps) {
     // Another network's market (a shared Sepolia link in a Sandbox tab) opens there, not on a 404.
     const elsewhere = await networkOfMissingMarket(marketId)
     if (elsewhere) return <OpenInNetwork mode={elsewhere} />
+    const network = await networkWithoutSandboxMarket("pool", marketId)
+    if (network) return <SandboxOnlyMarket product="borrow" network={network} />
     notFound()
   }
   const bands = await fetchCollateralBands(slug, { docs, borrow })
@@ -100,7 +106,8 @@ export default async function MarketDetailPage({ params }: PageProps) {
         {/* The chart history goes over once, as numbers; the shell builds each range back (chart-feeds/compact.ts). */}
         <BorrowMarketDetailClientShell
           detail={pageDetail}
-          heroFeeds={compactHeroFeeds(feeds)}
+          // The chart ends at the list row's Total Pledged: one number on Borrow and on this page.
+          heroFeeds={compactHeroFeeds(withPledgedTip(feeds, poolRow?.tvlUsd))}
           bands={bands}
           bandSlugs={bandSlugs}
         />

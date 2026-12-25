@@ -16,7 +16,7 @@ vi.mock("../row-more-menu-panel", async () => {
 
 import { RowMoreMenu } from "../row-more-menu"
 
-const items = [{ label: "Close", icon: "Close", href: "/actions/loop/close" }]
+const items = [{ label: "Close", icon: "Close", href: "/actions/close" }]
 
 beforeEach(() => vi.clearAllMocks())
 

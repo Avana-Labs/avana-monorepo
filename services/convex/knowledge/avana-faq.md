@@ -24,6 +24,22 @@ Anyone can liquidate. The Liquidation Flow unwinds the LP position, repays the d
 
 Yes. A pledged position stays in the pool and keeps earning its share of the pool's swap fees. The fees belong to the account that pledged it: the LPVault's `collectFees` pays the fees of an account's own positions to the recipient it names, and the app's Collect tab on a Borrow market claims them without unpledging the position.
 
+## What happens to my LP position when I pledge it, and who holds it?
+
+Pledging moves the LP position's NFT from the wallet into Avana's LPVault contract, which holds it as collateral. It still belongs to the wallet that pledged it: the position stays in its pool, keeps earning swap fees, and only that wallet, or an address it approves, can withdraw it. With no debt it can be withdrawn whole at any time. With debt, a withdrawal must leave the health factor at 1.0 or above, so repay first to take the whole position back.
+
+## Can I lose my LP or part of it?
+
+Yes, in three ways. If the debt grows or the LP's value falls until the health factor is below 1.0, it can be liquidated: part or all of the LP is sold to repay the debt, and the liquidator receives a bonus out of it. Whatever is left stays the owner's. The LP's own value also moves with its two tokens, including impermanent loss, whether or not it is pledged. And smart contracts carry risk. An LP with no debt against it cannot be liquidated.
+
+## Does a loan have a due date?
+
+No. A loan has no end date and no fixed payments. Interest is added to the debt over time, and any part of it can be repaid whenever the wallet chooses. The loan can stay open as long as the health factor stays at 1.0 or above.
+
+## Where does the yield come from?
+
+On Earn, the deposit APY is the interest borrowers pay on that asset, less the part Aave keeps as a reserve. An LP position earns its share of the pool's swap fees, pledged or not. A Loop earns those swap fees on a larger position and pays borrow interest on its debt; its Net APY is what remains. Umbrella stakers keep the supply rate and receive rewards for covering bad debt. All of these rates change over time.
+
 ## What health factor is safe?
 
 The health factor compares the collateral's liquidation value with the debt; below 1.0 the position can be liquidated. The app shows four bands: Safe at 2.5 and above, Moderate from 1.75 to 2.5, Watch from 1.2 to 1.75, and At risk below 1.2. A lower health factor means a smaller price move can bring liquidation, so leave a buffer.

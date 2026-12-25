@@ -218,7 +218,7 @@ export const digest = query({
     // Ask AI check-ins that fired and are still unread.
     needs.push(
       ...checkinItems(
-        recent.filter((n) => n.kind === "ask-checkin").map((n) => ({ id: String(n._id), title: n.title, body: n.body, at: n.createdAt, read: n.readAt !== undefined })),
+        recent.filter((n) => n.kind === "ask-checkin").map((n) => ({ id: String(n._id), title: n.title, body: n.body, at: n.createdAt, read: n.readAt !== undefined, href: n.href })),
         since,
       ),
     );

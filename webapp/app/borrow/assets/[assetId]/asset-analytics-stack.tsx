@@ -8,6 +8,7 @@ import {
   DetailMarketTransactions,
 } from "@/app/components/detail-transaction-table/detail-market-transactions"
 import { DetailPageNotice } from "@/app/components/detail-page-primitives"
+import { localizeFaqs } from "@/app/lib/borrow-detail/localize-faqs"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import type { AssetDetail } from "@/app/lib/borrow-detail"
 import { DetailTopHolders } from "@/app/components/detail-page/detail-market-insights"
@@ -43,7 +44,7 @@ export function AssetAnalyticsStack({
       />
       <DetailFaqSection
         title={t("General FAQs")}
-        items={detail.faqs.map((faq) => ({ question: faq.question, answer: <p>{faq.answer}</p> }))}
+        items={localizeFaqs(detail.faqs, t).map((faq) => ({ question: faq.question, answer: <p>{faq.answer}</p> }))}
       />
       <DetailPageNotice product="borrow" />
     </>

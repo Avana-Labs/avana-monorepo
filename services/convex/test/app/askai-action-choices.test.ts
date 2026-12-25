@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 import { actionAskFromPrompt, isChoiceReply, pickChoice, resolveActionAsk } from "../../convex/lib/askAI/actionIntent"
 
 /**
- * Every action (Josue, 23 Dec): a command opens its card filled in and never runs it. When more than one position fits,
+ * Every action: a command opens its card filled in and never runs it. When more than one position fits,
  * the reply asks which one (`choices`), a short answer picks it, and only a typed or spoken "yes" runs the card.
  */
 describe("a command opens its card and never runs it", () => {
@@ -26,7 +26,7 @@ describe("a Borrow card opens only on an account that lends the token", () => {
   const snapshot = (borrow: ReturnType<typeof row>[]) => ({ borrow, lend: [], loops: [], wallet: [] }) as unknown as Parameters<typeof resolveActionAsk>[1]
   const ask = actionAskFromPrompt("borrow 100 USDC")!
 
-  it("skips the account with the most room when its market does not lend USDC (23 Dec live Sandbox)", () => {
+  it("skips the account with the most room when its market does not lend USDC", () => {
     const resolved = resolveActionAsk(ask, snapshot([
       row("weETH / WETH", "curve-correlated-weeth-eth", 9_086, ["GHO", "ETH", "wstETH"]),
       row("AURA / WETH", "bal-weighted-80-20-aura-weth", 4_975, ["USDC", "GHO"]),

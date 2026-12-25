@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
 import { sameValue } from "@/app/lib/same-value"
 import { DEMO_SWAP_BALANCES } from "./wallet-balances"
 import { MockSwapProvider, type SwapQuote, type SwapQuoteRequest } from "./quote-provider"
@@ -158,7 +159,7 @@ export function useSwapSession({
           stateRef.current = next
           setState(next)
         },
-        provider: new MockSwapProvider(),
+        provider: new MockSwapProvider({ feeBps: () => frontendFeeBps("swap") }),
       }),
     [],
   )

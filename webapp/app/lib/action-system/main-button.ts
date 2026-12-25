@@ -1,5 +1,5 @@
 /**
- * Every action form's main button, as one state (owner's button design, 8 Dec 2026). The button is the only place on
+ * Every action form's main button, as one state (owner's button design). The button is the only place on
  * an action card that says anything: no status line above it, no hint under the amount. Each form works out its state
  * and passes it to `ActionMainButton`, which renders it; no form draws its own main button.
  *
@@ -8,10 +8,10 @@
  * - input: gray, disabled, "Enter amount".
  * - blocked: gray, disabled, why it can't run, from `status-lines.ts` ("Insufficient GHO", "Deposits paused").
  * - step: cyan, enabled, names the step that comes first and does it ("Switch to Sepolia"). A form's own next step
- *   before any amount ("Get LP", "Swap for AAVE") is gray like Swap's neutral button, still pressable (Josue, 17 Dec).
+ *   before any amount ("Get LP", "Swap for AAVE") is gray like Swap's neutral button, still pressable.
  * - working: cyan with a spinner, disabled ("Processing…").
  *   A quote that is loading never shows here: the button keeps the action and its amount and ignores presses until the
- *   quote is in (Josue, 22 Dec: no "Getting quote…" flashing while the slider or the token changes).
+ *   quote is in (no "Getting quote…" flashing while the slider or the token changes).
  * - retry: cyan, enabled, "Try again", only when retrying can work (a quote that timed out, a read that failed).
  * - warning: amber, enabled, the action plus its risk ("Swap · 6% impact", "Borrow · Risky").
  */

@@ -61,7 +61,7 @@ describe("header theme icon follows the theme", () => {
     expect(dark.getAttribute("class")!.split(" ")).toEqual(expect.arrayContaining(["hidden", "dark:block"]))
   })
 
-  // The theme and Language left the phone menu for the header's "⋯" sheet (Josue, 23 Dec), which uses the plain globe.
+  // The theme and Language left the phone menu for the header's "⋯" sheet, which uses the plain globe.
   it("leaves the theme and Language out of the phone menu", () => {
     const { container } = render(<MobileMenu initialOpen />)
     expect(container.querySelector("[data-theme-icon], [data-language-icon]")).toBeNull()

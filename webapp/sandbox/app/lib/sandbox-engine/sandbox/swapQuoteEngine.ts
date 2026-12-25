@@ -41,7 +41,7 @@ export const SWAP_ENGINE_ASSETS: readonly SwapEngineAsset[] = [
   { id: "crvusd", symbol: "crvUSD", isLpToken: false, isSwapEnabled: true },
   { id: "eurc", symbol: "EURC", isLpToken: false, isSwapEnabled: true },
   { id: "cbbtc", symbol: "cbBTC", isLpToken: false, isSwapEnabled: true },
-  // The wallet's other tokens and Sepolia's routed ones (23 Dec).
+  // The wallet's other tokens and Sepolia's routed ones.
   { id: "uni", symbol: "UNI", isLpToken: false, isSwapEnabled: true },
   { id: "cbeth", symbol: "cbETH", isLpToken: false, isSwapEnabled: true },
   { id: "reth", symbol: "rETH", isLpToken: false, isSwapEnabled: true },
