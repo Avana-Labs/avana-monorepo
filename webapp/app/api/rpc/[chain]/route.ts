@@ -46,7 +46,7 @@ function shareMs(method: string, params: unknown, result: unknown): number {
   return HEAD_MS
 }
 
-/** What the paid node may answer when every free node failed: reads that are the same for every visitor (the head, fees, a block, a transaction by its hash), which the sharing above keeps to a few calls a minute per instance whatever the number of visitors, and `eth_getLogs`, because no free node serves history from block 0 and a wallet asks for it once per device (its v4 LP NFTs; the device keeps the answer and later reads only the newer blocks from the free node). */
+/** What the paid node may answer when every free node failed: reads that are the same for every visitor (the head, fees, a block, a transaction by its hash), which the sharing above keeps to a few calls a minute per instance whatever the number of visitors. `eth_getLogs` is decided by paidMayReadLogs. */
 const PAID_METHODS = new Set([
   "eth_blockNumber",
   "eth_chainId",
@@ -54,13 +54,56 @@ const PAID_METHODS = new Set([
   "eth_gasPrice",
   "eth_getBlockByHash",
   "eth_getBlockByNumber",
-  "eth_getLogs",
   "eth_getTransactionByHash",
   "eth_getTransactionReceipt",
   "eth_maxPriorityFeePerGas",
   "net_version",
 ])
-const paidMayAnswer = (method: string) => PAID_METHODS.has(method) || process.env.RPC_PAID_USER_READS?.trim() === "1"
+const paidMayAnswer = (method: string, params: unknown) =>
+  method === "eth_getLogs" ? paidMayReadLogs(params) : PAID_METHODS.has(method) || process.env.RPC_PAID_USER_READS?.trim() === "1"
+
+/** The widest block range of the app's windowed `eth_getLogs` (LOG_RANGE in swap-system/chain-wallet-balances.ts). */
+const MAX_PAID_LOG_BLOCKS = 5_000n
+const HEAD_TAGS = new Set(["latest", "pending", "safe", "finalized"])
+type LogFilter = { address?: unknown; topics?: unknown; fromBlock?: unknown; toBlock?: unknown; blockHash?: unknown }
+
+/** A filter end as a block number, "head" for the chain's head (also when left out), or null when it is not one. */
+function logBlock(tag: unknown): bigint | "head" | null {
+  if (tag === undefined || tag === null) return "head"
+  if (typeof tag !== "string") return null
+  if (HEAD_TAGS.has(tag)) return "head"
+  if (tag === "earliest") return 0n
+  return /^0x[0-9a-fA-F]{1,16}$/.test(tag) ? BigInt(tag) : null
+}
+
+/** How many blocks a filter spans; null when that cannot be told without the head (a number to the head). */
+function logSpan(filter: LogFilter): bigint | null {
+  if (typeof filter.blockHash === "string") return 1n
+  const from = logBlock(filter.fromBlock)
+  const to = logBlock(filter.toBlock)
+  if (from === null || to === null) return null
+  if (from === "head" || to === "head") return from === to ? 1n : null
+  return to >= from ? to - from + 1n : 0n
+}
+
+const isTopic = (topic: unknown) => typeof topic === "string" && topic.startsWith("0x") && topic.length > 2
+
+/** The app's own history read: one contract's event for one indexed value (a wallet's v4 LP NFTs), asked once per device from block 0. */
+function readsOneHolder(filter: LogFilter): boolean {
+  return typeof filter.address === "string" && Array.isArray(filter.topics) && isTopic(filter.topics[0]) && filter.topics.slice(1).some(isTopic)
+}
+
+/**
+ * Whether the paid node may answer an `eth_getLogs`: a range of at most MAX_PAID_LOG_BLOCKS, or the app's own history read
+ * (no free node serves history from block 0; the device keeps the answer and later reads only the newer blocks). Any other
+ * wide range goes to the free node(s) only.
+ */
+function paidMayReadLogs(params: unknown): boolean {
+  const filter = Array.isArray(params) ? params[0] : undefined
+  if (typeof filter !== "object" || filter === null) return false
+  const span = logSpan(filter as LogFilter)
+  return (span !== null && span <= MAX_PAID_LOG_BLOCKS) || readsOneHolder(filter as LogFilter)
+}
 
 const MAX_BODY_BYTES = 256_000
 const MAX_BATCH = 50
@@ -158,7 +201,7 @@ function coolsDown(url: string, trouble: boolean | "maybe", visitor: string, now
 async function ask(urls: readonly string[], free: ReadonlySet<string>, call: RpcRequest, visitor: string): Promise<Reply> {
   let last: Reply = { error: { code: -32603, message: "Upstream RPC unavailable" } }
   const now = Date.now()
-  const paidAllowed = paidMayAnswer(String(call.method))
+  const paidAllowed = paidMayAnswer(String(call.method), call.params)
   const open = urls.filter((u) => (cooling.get(u) ?? 0) <= now && (paidAllowed || free.has(u)))
   for (const url of [...open, ...urls.filter((u) => !open.includes(u))]) {
     if (!free.has(url) && (!paidAllowed || !spendPaid(visitor))) continue

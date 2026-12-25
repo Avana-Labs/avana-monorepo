@@ -25,7 +25,7 @@ export const MAX_VISITOR_REQUESTS_PER_HOUR = 5
 
 /**
  * Hourly cap shared by every visitor without a wallet: the safety net over the per-visitor cap. Calls that name no
- * visitor share another of the same size. When either is full, wallets still send under their own. Exported for tests.
+ * visitor (taken only where the deployment has no visitor secret) share another of the same size. When either is full, wallets still send under their own. Exported for tests.
  */
 export const MAX_ANONYMOUS_REQUESTS_PER_HOUR = 100
 
@@ -101,6 +101,8 @@ export const submitSupportRequest = mutation({
           .first())
       if (earlier) throw refused(MAX_SIGNED_IN_REQUESTS_PER_HOUR)
     } else {
+      // A sender without a wallet is named by the app's server (/api/support). Calls naming no one are taken only by a deployment without that server's secret (local development, where /api/support answers 503 and the page calls here directly).
+      if (!visitorHash && process.env.CONVEX_RATE_LIMIT_SECRET) throw codedError("UNAUTHORIZED: support visitor secret required.")
       if (visitorHash && !(await under(ctx, "supportVisitor", visitorHash))) throw refused(MAX_VISITOR_REQUESTS_PER_HOUR)
       if (!(await under(ctx, visitorHash ? "supportVisitors" : "supportUnnamed"))) throw refused(MAX_ANONYMOUS_REQUESTS_PER_HOUR)
     }
