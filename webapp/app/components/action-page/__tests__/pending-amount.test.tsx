@@ -3,7 +3,7 @@ import { useState } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const navigation = vi.hoisted(() => ({ pathname: "/earn/assets/gho" }))
-vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname }))
+vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname, useSearchParams: () => new URLSearchParams(window.location.search) }))
 
 import { ActionAmountCard } from "@/app/components/action-page/action-amount-card"
 import { ActionLoadingPanel } from "@/app/components/action-page/action-session-loading"
@@ -139,11 +139,55 @@ describe("the detail sidebar's tab", () => {
 
   it("opens on the default tab on a new visit", () => {
     navigation.pathname = "/earn/assets/rail-visit"
+    window.history.replaceState(null, "", navigation.pathname)
     const first = render(<Rail testId="rail" />)
     fireEvent.click(screen.getByTestId("rail"))
     first.unmount()
     act(() => undefined)
+    window.history.replaceState(null, "", navigation.pathname)
     render(<Rail testId="rail" />)
     expect(screen.getByTestId("rail").dataset.tab).toBe("deposit")
+  })
+})
+
+function PoolRail() {
+  const [tab, setTab] = useDetailRailTab<"pledge" | "remove" | "claim">("pledge", ["pledge", "remove", "claim"])
+  return (
+    <>
+      <span data-testid="tab">{tab}</span>
+      <button type="button" onClick={() => setTab("claim")}>Collect</button>
+      <button type="button" onClick={() => setTab("pledge")}>Pledge</button>
+    </>
+  )
+}
+
+describe("the detail page's ?tab=", () => {
+  afterEach(() => window.history.replaceState(null, "", "/"))
+
+  it.each([
+    ["?tab=remove", "remove"],
+    ["?tab=collect", "claim"],
+    ["", "pledge"],
+    ["?tab=withdraw", "pledge"],
+    ["?tab=claim", "pledge"],
+  ])("%s opens the %s tab", (search, tab) => {
+    navigation.pathname = `/borrow/collateral/tab-open${search.length}`
+    window.history.replaceState(null, "", `${navigation.pathname}${search}`)
+    render(<PoolRail />)
+    expect(screen.getByTestId("tab").textContent).toBe(tab)
+  })
+
+  it("writes a pick in place with the action's word, and the first tab leaves the address plain", () => {
+    navigation.pathname = "/borrow/collateral/tab-write"
+    window.history.replaceState(null, "", `${navigation.pathname}?return=%2Fborrow`)
+    const length = window.history.length
+    render(<PoolRail />)
+    fireEvent.click(screen.getByRole("button", { name: "Collect" }))
+    expect(window.location.search).toBe("?return=%2Fborrow&tab=collect")
+    expect(screen.getByTestId("tab").textContent).toBe("claim")
+    fireEvent.click(screen.getByRole("button", { name: "Pledge" }))
+    expect(window.location.search).toBe("?return=%2Fborrow")
+    expect(screen.getByTestId("tab").textContent).toBe("pledge")
+    expect(window.history.length).toBe(length)
   })
 })
