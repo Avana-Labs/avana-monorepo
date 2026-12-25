@@ -36,7 +36,7 @@ describe("Sandbox market addresses", () => {
 
   it("give every market of each kind its own address", () => {
     const count = (kind: string) => built.filter((entry) => entry.kind === kind).length
-    expect([count("earn"), count("asset"), count("pool"), count("loop")]).toEqual([31, 65, 80, 20])
+    expect([count("earn"), count("asset"), count("pool"), count("loop")]).toEqual([33, 73, 81, 20])
     for (const kind of ["earn", "asset", "pool", "loop"]) {
       const paths = built.filter((entry) => entry.kind === kind).map((entry) => entry.path)
       expect(new Set(paths).size).toBe(paths.length)

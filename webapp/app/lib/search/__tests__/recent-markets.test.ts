@@ -13,7 +13,7 @@ function split(path: string): [string, string] {
 
 describe("a market page joins search's Recent list under its result id", () => {
   it("for every Sandbox market page", () => {
-    expect(SANDBOX_MARKET_ADDRESSES).toHaveLength(196)
+    expect(SANDBOX_MARKET_ADDRESSES).toHaveLength(207)
     for (const entry of SANDBOX_MARKET_ADDRESSES) {
       const [pathname, search] = split(entry.path)
       expect(recentIdAt(pathname, search), entry.path).toBe(`${PREFIX[entry.kind]}-${entry.id}`)
