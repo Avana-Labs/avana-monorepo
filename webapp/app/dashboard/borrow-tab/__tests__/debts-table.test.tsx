@@ -2,6 +2,7 @@ import { render, cleanup } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { CurrentLtvCard, DebtsPanel } from "../debts-table"
 import type { DebtRowContext } from "@/app/lib/data/borrow-position-types"
+import { liqUtilizationBarClass, liqUtilizationPercentTextClass } from "@/app/lib/borrow-system/liq-utilization-tone"
 
 // The debt row derives its token quantity from the live price (USD ÷ price), so pin
 // deterministic prices: a $1 stablecoin (USDT) and a volatile asset (WETH ≈ $2,450).
@@ -254,5 +255,16 @@ describe("CurrentLtvCard borrowing-power status", () => {
     const { container } = render(<CurrentLtvCard borrowedUsd={2_000} collateralUsd={10_000} showBalance />)
     expect(container.textContent).not.toMatch(/Interest \/ day/)
     expect(container.textContent).not.toMatch(/Accrued interest/)
+  })
+})
+
+describe("CurrentLtvCard liq utilization tone", () => {
+  it("tones % of liq. max by utilization band instead of always rose", () => {
+    expect(liqUtilizationPercentTextClass(17)).toBe("text-success")
+    expect(liqUtilizationPercentTextClass(62)).toMatch(/amber/)
+    expect(liqUtilizationPercentTextClass(82)).toMatch(/orange/)
+    expect(liqUtilizationPercentTextClass(95)).toBe("text-rose-500")
+    expect(liqUtilizationBarClass(17)).toBe("bg-emerald-500")
+    expect(liqUtilizationBarClass(95)).toBe("bg-rose-500")
   })
 })

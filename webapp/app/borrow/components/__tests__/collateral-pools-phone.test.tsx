@@ -65,7 +65,7 @@ function renderTable(onViewMarket = vi.fn(), shown: DexGroup[] = groups, connect
   return { ...view, table }
 }
 
-// M1: on a phone the Collateral table cut "$65.8M" and its "Fee APR (24h)" header mid-word. C41: a phone row is # · pair · one figure, picked in the header's menu; Total Pledged first, Utilization one pick away.
+// On a phone the Collateral table cut "$65.8M" and its "Fee APR (24h)" header mid-word. A phone row is # · pair · one figure, picked in the header's menu; Total Pledged first, Utilization one pick away.
 describe("Collateral table on phones", () => {
   it("shows one figure a header menu picks, Total Pledged first, and the fee APY from sm", () => {
     const { table } = renderTable()
@@ -92,7 +92,7 @@ describe("Collateral table on phones", () => {
     expect(phone()?.querySelector("[role=img]")?.getAttribute("aria-label")).toMatch(/^Utilization /)
   })
 
-  // S7-20: a test network's figures carry no "Preview" word.
+  // A test network's figures carry no "Preview" word.
   it("never says Preview, on a test network's row either", () => {
     const fixtureGroups = [
       { ...groups[0], spokes: [{ ...groups[0]!.spokes[0], rows: [{ ...pool, fixture: true }] }] },

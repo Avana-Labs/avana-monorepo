@@ -4,7 +4,7 @@ import { formatActionFeeSummary } from "@/app/lib/action-system/formatters"
 import { ACTION_INFO_TOOLTIPS } from "@/app/lib/action-system/metric-tooltips"
 import { fillFeeRate, setFrontendFeeRules, statedFeeBps } from "@/app/lib/fees/front-end-fee"
 
-describe("one honest fee story (#30, Q-409)", () => {
+describe("one honest fee story", () => {
   afterEach(() => {
     setFrontendFeeRules(DEFAULT_FEE_RULES)
   })

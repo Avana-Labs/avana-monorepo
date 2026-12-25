@@ -59,7 +59,7 @@ function renderTable(balances: Record<string, bigint>, options: { loaded?: boole
   return view.container.querySelectorAll("tbody tr:first-child td")
 }
 
-// S7-12, S7-42: the faucet's LPs and a removed LP sit in one of the pair's band markets, not always in the row's own.
+// The faucet's LPs and a removed LP sit in one of the pair's band markets, not always in the row's own.
 describe("Borrow's collateral table, wallet balance", () => {
   it("sums the wallet's LPs over every band market the row stands for", () => {
     const cells = renderTable({ "market-custom": 1_900_000_000n, "market-custom-005": 100_000_000n, other: 5_000_000n })
@@ -74,7 +74,7 @@ describe("Borrow's collateral table, wallet balance", () => {
     expect(renderTable({}, { loaded: false })[2]?.textContent).not.toContain("—")
   })
 
-  // S7-13: opening on the row's own band, which holds no LP, made the action page pick the pair's LP of another Spoke.
+  // Opening on the row's own band, which holds no LP, made the action page pick the pair's LP of another Spoke.
   it("opens Pledge on the band market with the wallet's largest LP", () => {
     const onPledge = vi.fn()
     renderTable({ "market-custom": 5_000_000n, "market-custom-005": 900_000_000n, other: 9_000_000_000n }, { onPledge })
@@ -91,7 +91,6 @@ describe("Borrow's collateral table, wallet balance", () => {
   })
 })
 
-// S7-102
 describe("Borrow's rows of a pool whose hook sets its fee", () => {
   it("carries no Loop tag and says Dynamic fee where the plain twin shows its fee tier", () => {
     const cells = renderTable({}, { row: { feeTier: "", loopPool: true } })
