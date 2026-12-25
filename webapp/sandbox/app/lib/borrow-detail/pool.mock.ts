@@ -23,7 +23,7 @@ import { buildPoolRiskAssessment } from "./risk-model"
 import { buildPoolFaqs } from "./content-model"
 import { getRegistryToken } from "@sandbox/app/lib/tokens/registry"
 import { buildPoolProtocolParameters } from "./protocol-parameters"
-import { buildRiskParameterSet } from "./risk-parameters"
+import { buildRiskParameterSet, sandboxPoolMaxLiquidationBonusPct, SANDBOX_STABLECOIN_SYMBOLS } from "./risk-parameters"
 import { resolveHeroContractAddress } from "@sandbox/app/borrow/_detail/lib/hero-chart-feeds"
 import {
   SOLANA_POOL_ADDRESSES,
@@ -360,8 +360,7 @@ function pickChain(row: BorrowPoolRow): string {
 }
 
 function isStablePool(row: BorrowPoolRow) {
-  const stables = new Set(["USDC", "USDT", "DAI", "GHO", "FRAX", "CRVUSD", "USDS"])
-  return row.visuals.every((visual) => stables.has(visual.symbol.toUpperCase()))
+  return row.visuals.every((visual) => SANDBOX_STABLECOIN_SYMBOLS.has(visual.symbol.toUpperCase()))
 }
 
 function buildDefaultQuickStats(row: BorrowPoolRow): QuickStat[] {
@@ -535,7 +534,7 @@ function buildRisk(row: BorrowPoolRow, fixture: FixtureOverride | undefined): Ri
 function buildPoolGovernanceParameters(row: BorrowPoolRow): NonNullable<AboutCard["governanceParameters"]> {
   const ltvPct = row.ltv
   const liquidationThresholdPct = Math.round(liquidationThresholdPctFromMaxLtvPct(row.ltv) * 10) / 10
-  const liquidationBonusPct = isStablePool(row) ? 5 : 7
+  const liquidationBonusPct = sandboxPoolMaxLiquidationBonusPct(row.visuals.map((visual) => visual.symbol))
   const suppliedUsd = getSpokeById(row.spoke).liquidityUsd
   const supplyCapUsd = Math.max(25_000_000, Math.ceil((suppliedUsd * 1.75) / 1_000_000) * 1_000_000)
   const borrowCapUsd = Math.max(10_000_000, Math.ceil((row.availableUsd * 2.25) / 1_000_000) * 1_000_000)

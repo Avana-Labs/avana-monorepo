@@ -419,6 +419,24 @@ export function buildMultiplyActivityHistory(
   return history
     .filter((item) => item.walletId === walletId)
     .map((item) => {
+      if (item.kind === "liquidate") {
+        // A liquidation names what the liquidator left: the leverage after it, or the closed position.
+        const closed = item.multiplierAfter <= 1.0001
+        return {
+          id: item.id,
+          at: new Date(item.timestamp).toISOString(),
+          product: "multiply" as const,
+          kind: "liquidation" as const,
+          status: item.status === "success" ? ("confirmed" as const) : ("failed" as const),
+          amountUsd: item.amountUsd,
+          primaryLabel: "Liquidation",
+          secondaryLabel: closed
+            ? `${formatMultiplyActivityMarketLabel(item.marketId)} · Position closed`
+            : `${formatMultiplyActivityMarketLabel(item.marketId)} · ${item.multiplierBefore.toFixed(2)}x → ${item.multiplierAfter.toFixed(2)}×`,
+          txHash: item.hash,
+          marketId: item.marketId,
+        }
+      }
       // A deleverage that unwinds all the way to 1.00x is a close, not a "Reduce".
       // Treat it as one so the activity log reads "Close · Position closed".
       const isClose = item.kind === "close" || (item.kind === "deleverage" && item.multiplierAfter <= 1.0001)

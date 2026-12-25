@@ -63,7 +63,7 @@ const VERBS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     addLiquidity: "Get LP",
     liquidate: "Liquidation",
   },
-  multiply: { multiply: "Loop", deleverage: "Deleverage", close: "Close" },
+  multiply: { multiply: "Loop", deleverage: "Deleverage", close: "Close", liquidate: "Liquidation" },
   umbrella: { stake: "Stake", unstake: "Unstake", claim: "Claim", startCooldown: "Cooldown", withdraw: "Withdraw" },
   rewards: { claim: "Claim", redeem: "Redeem" },
   onboarding: { starterAssetGrant: "Grant" },

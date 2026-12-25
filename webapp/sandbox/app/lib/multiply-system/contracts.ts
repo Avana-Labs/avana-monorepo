@@ -2,7 +2,8 @@ import type { MultiplyAction, MultiplyMarketRecord, MultiplySystemState } from "
 import type { PortfolioMultiplyTabData } from "@sandbox/app/lib/data/providers/portfolio"
 import type { MultiplyPageData } from "@sandbox/app/lib/data/providers/multiply"
 
-export type MultiplyTransactionActionType = "multiply" | "deleverage" | "close"
+/** `liquidate` is the engine's own row: a liquidator closed part or all of the loop (sandbox/liquidations.ts). */
+export type MultiplyTransactionActionType = "multiply" | "deleverage" | "close" | "liquidate"
 export type MultiplyTransactionStatus = "idle" | "pending" | "success" | "failed"
 export type MultiplyTransactionRiskLabel = "safe" | "warning" | "danger"
 

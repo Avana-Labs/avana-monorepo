@@ -218,6 +218,7 @@ export const FEED_PHRASES = [
   "Repayment confirmed",
   "Transaction confirmed",
   "Transaction failed",
+  "Position liquidated",
   "Loop opened",
   "Loop increased",
   "Loop deleveraged",
@@ -269,8 +270,16 @@ export function sessionStartAt(transactions: readonly FeedTransaction[]): number
 
 type Copy = { category: NotificationCategory; title: Phrase; body: string; href: string }
 
+/** A liquidation is the engine's own `liquidate` row on a Borrow position or a loop (sandbox/liquidations.ts). */
+const isLiquidation = (tx: FeedTransaction) => tx.kind === "liquidate" && (tx.product === "borrow" || tx.product === "multiply")
+
 function transactionCopy(tx: FeedTransaction, names: FeedNames): Copy {
   const amount = usd(tx.amountUsd)
+  // Under Positions, as the backend notifies a liquidation: the position's name and the debt the liquidator repaid.
+  if (isLiquidation(tx)) {
+    const name = tx.product === "borrow" ? names.market("pool", tx.marketSlug) : (names.market("multiply", tx.marketSlug) ?? tx.marketSlug)
+    return { category: "positions", title: "Position liquidated", body: line(name, amount), href: "/portfolio" }
+  }
   switch (tx.product) {
     case "lend": {
       const titles: Record<string, Phrase> = {
@@ -355,7 +364,7 @@ function transactionItem(tx: FeedTransaction, names: FeedNames): FeedItem | null
   return {
     id: `tx:${tx.id}`,
     category: copy.category,
-    kind: failed ? "tx-failed" : "tx",
+    kind: failed ? "tx-failed" : isLiquidation(tx) ? "liquidation" : "tx",
     title,
     body: copy.body,
     href: copy.href,
@@ -577,7 +586,7 @@ export function liveLoopHealthFactor(loop: StoredLoop, oraclePriceUsd: number | 
 }
 
 /** The oracle price Loop reads for a collateral symbol: any row not marked invalid. */
-async function loopOraclePriceUsd(ctx: Ctx, symbol: string): Promise<number | null> {
+export async function loopOraclePriceUsd(ctx: Ctx, symbol: string): Promise<number | null> {
   const row = await ctx.db
     .query("tokenPrices")
     .withIndex("by_symbol", (q) => q.eq("symbol", symbol.toLowerCase()))
@@ -613,6 +622,55 @@ export async function liveLoopHealth(ctx: Ctx, wallet: string): Promise<Array<{ 
   )
 }
 
+type BorrowPositionRow = { _id: string; marketSlug: string }
+type BorrowBalanceRow = { state: string; marketId?: string; amount: number; valueUsd: number }
+
+/**
+ * Borrow positions valued at today's prices, as Portfolio values a Borrow market: pledged LP tokens x the pool's price
+ * (`collateralUsd`), that x its liquidation threshold (`liquidationUsd`), and the debt owed repriced to its token's
+ * oracle price (`debtUsd`). Null when a pledge has no price or no token count, so nothing is read off a guess.
+ */
+export async function liveBorrowValues(
+  ctx: Ctx,
+  positions: readonly BorrowPositionRow[],
+  balances: readonly BorrowBalanceRow[],
+): Promise<{ collateralUsd: number; liquidationUsd: number; debtUsd: number } | null> {
+  let collateralUsd = 0
+  let liquidationUsd = 0
+  let debtUsd = 0
+  for (const position of positions) {
+    const [collateral, debts] = await Promise.all([
+      ctx.db.query("positionCollateral").withIndex("by_position", (q) => q.eq("positionId", position._id)).collect(),
+      ctx.db.query("positionDebt").withIndex("by_position", (q) => q.eq("positionId", position._id)).collect(),
+    ])
+    for (const row of collateral) {
+      if (row.collateralEnabled === false) continue
+      // The Sandbox lists no `pools` row: its market's own price and max LTV, as the ledger checks a borrow by.
+      const pool = await ctx.db.query("pools").withIndex("by_slug", (q) => q.eq("slug", row.marketSlug)).unique()
+      const market = await ctx.db.query("markets").withIndex("by_scope_slug", (q) => q.eq("scope", "pool").eq("slug", row.marketSlug)).unique()
+      const pledged = balances.find((b) => b.state === "collateral" && b.marketId === row.marketSlug)
+      const shares = Number(row.collateralShares) / 1e18
+      const tokens = shares > 0 ? shares : (pledged?.amount ?? 0)
+      const price = pool?.lpTokenPriceUsd ?? market?.priceUsd ?? 0
+      // A balance row that still counts USD (about $1 a token) is no token count.
+      const countsUsd = !(shares > 0) && pledged && Math.abs(pledged.valueUsd / pledged.amount - 1) < 1e-3 && price > 2
+      const maxLtvPct = pool?.maxLtvPct ?? market?.maxLtvPct
+      if ((!pool && maxLtvPct == null) || !(tokens > 0) || !(price > 0) || countsUsd) return null
+      const thresholdPct = pool?.liquidationThresholdPct ?? liquidationThresholdPctFromMaxLtvPct(maxLtvPct ?? 75)
+      collateralUsd += tokens * price
+      liquidationUsd += (tokens * price * thresholdPct) / 100
+    }
+    for (const debt of debts) {
+      const owed = (Number(debt.debtSharesUsd6) * Number(debt.debtIndexRay)) / 1e33
+      const atBorrow = Number(debt.priceAtBorrowUsd6 ?? 0) / 1e6
+      const now = atBorrow > 0 && debt.baseAssetId ? await loopOraclePriceUsd(ctx, debt.baseAssetId) : null
+      const usd = owed > 0 ? owed : Number(debt.principalBorrowedUsd6) / 1e6
+      debtUsd += now ? (usd * now) / atBorrow : usd
+    }
+  }
+  return { collateralUsd, liquidationUsd, debtUsd }
+}
+
 /**
  * The risk history with its latest entry at today's prices, as Portfolio values each Borrow market: LP tokens x the
  * pool's price x its liquidation threshold / the debt owed. The stored entry values a starter pledge at its seeded USD,
@@ -626,39 +684,9 @@ export async function withLiveBorrowHealth<T extends FeedRiskSnapshot>(ctx: Ctx,
     ctx.db.query("walletBorrowBalances").withIndex("by_wallet", (q) => q.eq("wallet", wallet)).collect(),
   ])
   const live = async (marketSlug: string): Promise<number | null> => {
-    let liquidationUsd = 0
-    let debtUsd = 0
-    for (const position of positions) {
-      if (position.status !== "open" || position.marketSlug !== marketSlug) continue
-      const [collateral, debts] = await Promise.all([
-        ctx.db.query("positionCollateral").withIndex("by_position", (q) => q.eq("positionId", position._id)).collect(),
-        ctx.db.query("positionDebt").withIndex("by_position", (q) => q.eq("positionId", position._id)).collect(),
-      ])
-      for (const row of collateral) {
-        if (row.collateralEnabled === false) continue
-        // The Sandbox lists no `pools` row: its market's own price and max LTV, as the ledger checks a borrow by.
-        const pool = await ctx.db.query("pools").withIndex("by_slug", (q) => q.eq("slug", row.marketSlug)).unique()
-        const market = await ctx.db.query("markets").withIndex("by_scope_slug", (q) => q.eq("scope", "pool").eq("slug", row.marketSlug)).unique()
-        const pledged = balances.find((b) => b.state === "collateral" && b.marketId === row.marketSlug)
-        const shares = Number(row.collateralShares) / 1e18
-        const tokens = shares > 0 ? shares : (pledged?.amount ?? 0)
-        const price = pool?.lpTokenPriceUsd ?? market?.priceUsd ?? 0
-        // A balance row that still counts USD (about $1 a token) is no token count.
-        const countsUsd = !(shares > 0) && pledged && Math.abs(pledged.valueUsd / pledged.amount - 1) < 1e-3 && price > 2
-        const maxLtvPct = pool?.maxLtvPct ?? market?.maxLtvPct
-        if ((!pool && maxLtvPct == null) || !(tokens > 0) || !(price > 0) || countsUsd) return null
-        const thresholdPct = pool?.liquidationThresholdPct ?? liquidationThresholdPctFromMaxLtvPct(maxLtvPct ?? 75)
-        liquidationUsd += (tokens * price * thresholdPct) / 100
-      }
-      for (const debt of debts) {
-        const owed = (Number(debt.debtSharesUsd6) * Number(debt.debtIndexRay)) / 1e33
-        const atBorrow = Number(debt.priceAtBorrowUsd6 ?? 0) / 1e6
-        const now = atBorrow > 0 && debt.baseAssetId ? await loopOraclePriceUsd(ctx, debt.baseAssetId) : null
-        const usd = owed > 0 ? owed : Number(debt.principalBorrowedUsd6) / 1e6
-        debtUsd += now ? (usd * now) / atBorrow : usd
-      }
-    }
-    return debtUsd > 0 && liquidationUsd > 0 ? liquidationUsd / debtUsd : null
+    const open = positions.filter((position) => position.status === "open" && position.marketSlug === marketSlug)
+    const values = await liveBorrowValues(ctx, open, balances)
+    return values && values.debtUsd > 0 && values.liquidationUsd > 0 ? values.liquidationUsd / values.debtUsd : null
   }
   const markets = await Promise.all(
     latest.markets.map(async (market) => {

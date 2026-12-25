@@ -110,12 +110,27 @@ async function refreshLivePrices(engine: SandboxEngine) {
 
 type PriceRows = Awaited<ReturnType<typeof stockPriceRows>>
 
+/** The engine's liquidation pass (sandbox-engine/sandbox/liquidations.ts): every position below a health factor of 1.00. */
+const LIQUIDATION_PASS = "sandbox/liquidations:liquidateUnhealthy"
+
+/**
+ * Changes after which the pass does not run on its own: its own writes, and a token quote stored before its pools are
+ * repriced (half a price move: a debt in ETH repriced beside an ETH pool still at its old price). A refresh runs the
+ * pass once the pools are repriced (`repriceFrom`).
+ */
+const NO_LIQUIDATION_PASS_AFTER = new Set([LIQUIDATION_PASS, "prices:upsertPrices"])
+
+function liquidateUnhealthy(engine: SandboxEngine) {
+  return engine.runMutation(LIQUIDATION_PASS, { wallet: SANDBOX_WALLET }).catch(() => undefined)
+}
+
 async function repriceFrom(engine: SandboxEngine, tokens: Promise<unknown>, stocks: Promise<PriceRows>) {
   await Promise.allSettled([
     tokens,
     stocks.then((rows) => (rows.length ? engine.runMutation("prices:upsertPrices", { rows }) : undefined)),
   ])
   await engine.runMutation("prices:refreshPoolLpPrices", {}).catch(() => undefined)
+  await liquidateUnhealthy(engine)
 }
 
 /**
@@ -213,6 +228,10 @@ export function getSandboxEngine(): Promise<SandboxEngine> {
     // change. Set before the change's readers reload (they are subscribed after the engine resolves).
     await syncLedgerDeltas(engine)
     engine.subscribe(() => void syncLedgerDeltas(engine))
+    // A position pushed below a health factor of 1.00 by any change (an action, a repriced pool) is liquidated.
+    engine.subscribe((mutation) => {
+      if (!NO_LIQUIDATION_PASS_AFTER.has(mutation)) void liquidateUnhealthy(engine)
+    })
     bootedEngine = engine
     return engine
   })()

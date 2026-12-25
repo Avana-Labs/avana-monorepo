@@ -51,7 +51,7 @@ function mapKind(item: SandboxActivityItem): Mapped | null {
   const slug = item.marketSlug ?? ""
   switch (item.product) {
     case "multiply": {
-      const kind = item.kind === "deleverage" ? "deleverage" : item.kind === "close" ? "close" : "loop"
+      const kind = item.kind === "deleverage" ? "deleverage" : item.kind === "close" ? "close" : item.kind === "liquidate" ? "liquidation" : "loop"
       return { product: "pool", kind, primaryLabel: pairLabel(slug) }
     }
     case "lend":
