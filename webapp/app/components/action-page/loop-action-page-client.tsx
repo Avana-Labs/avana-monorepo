@@ -442,10 +442,12 @@ export function LoopActionPageClient({
     requestedKeyRef.current = requestedKey
   }, [requestedKey])
 
+  // Until the user moves the ruler, a Loop stands at the market's default leverage. It follows the leverage too: a pick
+  // on the picker empties it, and a market whose default is the one before left it empty, the button grey for good.
   useEffect(() => {
-    if (kind !== "loop" || hasUserInput || !defaultLoopLeverage) return
+    if (kind !== "loop" || hasUserInput || !defaultLoopLeverage || leverage === defaultLoopLeverage) return
     setLeverage(defaultLoopLeverage)
-  }, [defaultLoopLeverage, hasUserInput, kind])
+  }, [defaultLoopLeverage, hasUserInput, kind, leverage])
 
   // Deleverage's field unit: the debt token at its price, else USD (a token without a price cannot be converted).
   const debtPriceUsd = market?.debt.priceUsd && market.debt.priceUsd > 0 ? market.debt.priceUsd : null
@@ -1439,6 +1441,11 @@ export function LoopActionPageClient({
             setRepayInput("")
             setOpenAmount("")
             setLeverage(kind === "close" ? "1" : "")
+            // The address follows the pick, as the picker's does: a reload or Back opens the loop on screen.
+            const held = walletPositions.find((candidate) => candidate.id === id)
+            const inPool = held ? session.markets.filter((entry) => entry.poolSlug === held.marketSlug) : []
+            const picked = held ? (inPool.find((entry) => held.debtReserveIds.includes(entry.debt.reserveId)) ?? defaultLoopDebtMarket(inPool)) : null
+            if (picked) router.replace(actionPagePath("loop", kind, { market: picked.id, position: id, ...actionReturnParams() }))
           }}
           multiplierPending={reading}
           multiplier={showRuler ? rulerValue : undefined}
