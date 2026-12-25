@@ -69,11 +69,6 @@ export function loadLocale(language: LanguageCode): Promise<void> {
   return promise
 }
 
-/** Whether a language needs no more waiting: English, a loaded dictionary, or a download that failed. */
-export function isLocaleSettled(language: LanguageCode): boolean {
-  return language === "EN" || downloads[language]?.status === "fulfilled"
-}
-
 export function ensureLocaleLoaded(language: LanguageCode) {
   if (language === "EN" || loaded[language]) return
   if (failed.delete(language)) delete downloads[language]

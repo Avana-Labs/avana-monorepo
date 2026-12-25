@@ -259,7 +259,7 @@ export function RiskSection({ detail, premiumKind = "baseRateShare" }: Props) {
           // components), then the key market checks.
           <ul className="space-y-2" aria-label={t("Risk module checks")}>
             {/* One score per card: the gauge's. A market's composite "Risk score" row read a second score beside it
-                ("24/100 Low" over "Moderate 52/100", R4#7, R2#9). */}
+                ("24/100 Low" over "Moderate 52/100"). */}
             {premiumFactor ? (
               <RiskRow
                 id={premiumFactor.id}

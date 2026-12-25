@@ -59,7 +59,7 @@ describe("fetchLendMarketSnapshots", () => {
     })
   })
 
-  it("keeps the borrow rate, which a test network's supply APY is computed from (S7-101)", async () => {
+  it("keeps the borrow rate, which a test network's supply APY is computed from", async () => {
     const { fetchLendMarketSnapshots } = await import("../market-hydration-server")
     const [row] = await fetchLendMarketSnapshots()
     expect(row!.borrowAprPct).toBe(5.2)

@@ -14,15 +14,6 @@ import {
   type ChartValueFormat,
 } from "@sandbox/app/components/charts"
 
-function hashString(input: string): number {
-  let hash = 2166136261
-  for (let i = 0; i < input.length; i++) {
-    hash ^= input.charCodeAt(i)
-    hash = Math.imul(hash, 16777619)
-  }
-  return Math.abs(hash)
-}
-
 function todayLabel(): string {
   return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(new Date())
 }
@@ -63,72 +54,6 @@ export function getPortfolioHeroFeed(input: PortfolioFeedInput): ChartFeed {
     deltaTone: input.delta.includes("-") ? "negative" : "positive",
     rangeData: buildRangeData(input.chartBase, input.chartVariance),
     valueFormat: "usd",
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Borrow — pool (TVL)
-// ---------------------------------------------------------------------------
-
-/** @swap-to-api Replace with `GET /pools/{poolId}/chart`. */
-export function getPoolHeroFeed(poolId: string): ChartFeed {
-  const seed = hashString(poolId)
-  // Base TVL between ~$40M and ~$760M, deterministic per pool.
-  const base = 40_000_000 + (seed % 720) * 1_000_000
-  const variance = base * 0.05
-  const pct = (seed % 900) / 100 - 4 // ~ -4%..+5%
-  const format: ChartValueFormat = "usdCompact"
-
-  return {
-    headlineValue: formatChartValue(format, base),
-    headlineDelta: `${Math.abs(pct).toFixed(2)}%`,
-    deltaTone: deltaTone(pct),
-    headlineMeta: todayLabel(),
-    rangeData: buildRangeData(base, variance),
-    valueFormat: format,
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Multiply — market (TVL)
-// ---------------------------------------------------------------------------
-
-/** @swap-to-api Replace with `GET /multiply/markets/{marketId}/chart`. */
-export function getMultiplyMarketHeroFeed(marketId: string): ChartFeed {
-  const seed = hashString(`multiply:${marketId}`)
-  const base = 2_000_000 + (seed % 280) * 150_000
-  const variance = base * 0.065
-  const pct = (seed % 1_100) / 100 - 5.5
-
-  return {
-    headlineValue: formatChartValue("usdCompact", base),
-    headlineDelta: `${Math.abs(pct).toFixed(2)}%`,
-    deltaTone: deltaTone(pct),
-    headlineMeta: todayLabel(),
-    rangeData: buildRangeData(base, variance),
-    valueFormat: "usdCompact",
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Lend — market (total supplied)
-// ---------------------------------------------------------------------------
-
-/** @swap-to-api Local fallback for the lend hero; Convex supplies `buildHeroFeedFromConvexSeries`. */
-export function getLendMarketHeroFeed(marketId: string): ChartFeed {
-  const seed = hashString(`lend:${marketId}`)
-  // Base supplied between ~$3M and ~$120M, deterministic per market.
-  const base = 3_000_000 + (seed % 780) * 150_000
-  const variance = base * 0.05
-  const pct = (seed % 800) / 100 - 3.5 // ~ -3.5%..+4.5%
-
-  return {
-    headlineValue: formatChartValue("usdCompact", base),
-    headlineDelta: `${Math.abs(pct).toFixed(2)}%`,
-    deltaTone: deltaTone(pct),
-    headlineMeta: todayLabel(),
-    rangeData: buildRangeData(base, variance),
-    valueFormat: "usdCompact",
   }
 }
 
@@ -176,36 +101,5 @@ export function buildHeroFeedFromConvexSeries(
     headlineMeta: todayLabel(),
     rangeData,
     valueFormat,
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Borrow — asset (price)
-// ---------------------------------------------------------------------------
-
-/** @swap-to-api Replace with `GET /assets/{assetId}/chart`. */
-export function getAssetHeroFeed(assetId: string): ChartFeed {
-  const seed = hashString(assetId)
-  // Spread bases so different assets look distinct (stables ~$1, blue chips higher).
-  const tier = seed % 4
-  const base =
-    tier === 0
-      ? 1 + (seed % 50) / 1000
-      : tier === 1
-        ? 20 + (seed % 400)
-        : tier === 2
-          ? 1500 + (seed % 1200)
-          : 60_000 + (seed % 9000)
-  const variance = base * 0.045
-  const pct = (seed % 700) / 100 - 3
-  const format: ChartValueFormat = "price"
-
-  return {
-    headlineValue: formatChartValue(format, base),
-    headlineDelta: `${Math.abs(pct).toFixed(2)}%`,
-    deltaTone: deltaTone(pct),
-    headlineMeta: todayLabel(),
-    rangeData: buildRangeData(base, variance),
-    valueFormat: format,
   }
 }

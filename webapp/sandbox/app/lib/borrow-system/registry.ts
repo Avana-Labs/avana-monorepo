@@ -203,14 +203,6 @@ function buildRegistry() {
 
 const registry = buildRegistry()
 
-export function listBorrowSpokes() {
-  return [...registry.spokes]
-}
-
-export function listBorrowMarkets() {
-  return [...registry.markets]
-}
-
 export function listSpokeBorrowables() {
   return [...registry.borrowables]
 }

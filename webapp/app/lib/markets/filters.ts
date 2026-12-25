@@ -75,7 +75,6 @@ const categoryOptions = (product: "lend" | "loop"): ReadonlyArray<FilterOption<M
     .map((chip) => ({ id: chip.id, label: chip.label }))
 
 export const LEND_MARKET_OPTIONS = categoryOptions("lend")
-export const LOOP_MARKET_OPTIONS = categoryOptions("loop")
 
 /**
  * The Markets facets a loop belongs to, from its pool legs and its debt asset: a BTC or ETH loop when any leg is,

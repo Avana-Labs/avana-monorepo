@@ -330,7 +330,7 @@ describe("account panel total", () => {
   )
 })
 
-describe("the account trigger's warm-up (UX8)", () => {
+describe("the account trigger's warm-up", () => {
   function Probe() {
     return <span data-open={String(useAccountPanelOpen())} data-warm={String(useAccountPanelWarm())} />
   }

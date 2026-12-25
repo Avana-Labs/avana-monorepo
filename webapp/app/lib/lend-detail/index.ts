@@ -4,5 +4,4 @@
  * `server-only`.
  */
 
-export type { LendMarketDetail, LendMarketHero, LendTokenVisual } from "./types"
-export { alignRiskSupplyApyMetric, buildLendMarketDetail, type LendDetailReference } from "./detail-base"
+export type { LendMarketDetail } from "./types"

@@ -14,7 +14,6 @@
 import { keccak256 } from "viem";
 import type { Category, PageContent, PageDisclosures, PageLinks, PageRisk, RiskDependency, RiskLevel } from "./uiTypes.ts";
 
-export const METADATA_VERSION = 2;
 export const METADATA_VERSIONS: readonly number[] = [1, 2];
 export const MAX_FAQS = 30;
 export const MAX_RISK_FACTORS = 12;

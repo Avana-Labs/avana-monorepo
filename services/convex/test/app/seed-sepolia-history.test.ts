@@ -247,7 +247,7 @@ describe("readers", () => {
   })
 })
 
-describe("a market nobody used at first (S7-100)", () => {
+describe("a market nobody used at first", () => {
   /** Real samples of the market: empty for its first four hours, today's figures since the last hour. */
   async function withEmptyStart() {
     const t = await setup()

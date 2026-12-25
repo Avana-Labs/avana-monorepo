@@ -113,14 +113,6 @@ export function mapSandboxActivityRows(items: readonly SandboxActivityItem[]): P
   return rows
 }
 
-/**
- * The Sandbox wallet's actions (loops, deleverages, pledges, borrows, stakes...) as Activity rows, so Portfolio's rail
- * and the account panel list what the visitor did. Empty outside Sandbox.
- */
-export function useSandboxActivityRows(sandbox: boolean): PortfolioActivityRow[] {
-  return useSandboxActivity(sandbox).rows
-}
-
 /** The Sandbox engine's rows, and whether they are still loading (Activity draws skeleton rows, not "No recent activity"). */
 export function useSandboxActivity(sandbox: boolean): { rows: PortfolioActivityRow[]; loading: boolean } {
   // The tab's simulated wallet, as the in-app receipt reads it (the engine answers only for that wallet).

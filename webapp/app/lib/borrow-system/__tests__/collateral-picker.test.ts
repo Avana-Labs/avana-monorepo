@@ -52,7 +52,7 @@ describe("Pools whose hook sets the fee", () => {
   })
 })
 
-describe("C15 collateral picker, chain accounts", () => {
+describe("collateral picker, chain accounts", () => {
   const state = chainBorrowState()
 
   it("Borrow: pledged accounts first, largest first with value and health factor, then the LP in the wallet", () => {
@@ -159,7 +159,7 @@ describe("C15 collateral picker, chain accounts", () => {
   })
 })
 
-describe("C15 collateral picker, Sandbox accounts", () => {
+describe("collateral picker, Sandbox accounts", () => {
   const state = sandboxBorrowState()
   const account = state.accounts[WALLET]!
   const lpMarket = Object.keys(account.walletLpBalancesUsd6)[0]!

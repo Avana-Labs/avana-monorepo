@@ -61,21 +61,6 @@ export function primaryCtaLabel(options: {
   return options.verb
 }
 
-export function shouldDisablePrimaryCta(options: {
-  stage: ActionStage
-  isValid: boolean
-  isPending: boolean
-  blockedReason?: string | null
-}) {
-  if (options.isPending) return true
-  if (isProcessingStage(options.stage)) return true
-  if (options.stage === "wallet_sign" || options.stage === "approve_allowance") return true
-  if (options.blockedReason) return true
-  if (options.stage === "configure" && !options.isValid) return true
-  if (options.stage === "review" && !options.isValid) return true
-  return false
-}
-
 export function shouldShowWalletToast(stage: ActionStage) {
   return stage === "wallet_sign" || stage === "approve_allowance"
 }

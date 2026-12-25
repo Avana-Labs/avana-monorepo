@@ -26,7 +26,7 @@ describe("the Activity page's filter", () => {
   })
 })
 
-describe("every action is under one tab of its own (S7-76, S7-78)", () => {
+describe("every action is under one tab of its own", () => {
   const row = (product: string, kind: string) => ({ product, kind }) as Parameters<typeof activityRowMatches>[1]
   const tabsOf = (r: ReturnType<typeof row>) =>
     (["swap", "lend", "borrow", "loop", "umbrella", "rewards"] as const).filter((tab) => activityRowMatches(tab, r))
@@ -66,7 +66,7 @@ describe("the Activity page's filter bar and search", () => {
     expect(item.assets).toEqual(["USDC"])
   })
 
-  it("finds a grant by the tokens it sent, never by a stand-in icon (S7-79)", () => {
+  it("finds a grant by the tokens it sent, never by a stand-in icon", () => {
     const grant = { ...supply, product: "wallet", kind: "grant", marketId: undefined } as typeof supply
     const lp = { ...grant, primaryLabel: "USDC / DAI LP" }
     expect(activityRowSearchMatches(lp, "dai")).toBe(true)

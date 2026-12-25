@@ -38,7 +38,7 @@ const about: AboutCardData = {
   ],
 }
 
-it("M5: wraps the About link chips onto more lines, each chip whole with its full short address", () => {
+it("wraps the About link chips onto more lines, each chip whole with its full short address", () => {
   const { getByTestId } = render(<AboutCard about={about} title="About crvUSD / USDC" compact plain />)
   const row = getByTestId("about-link-chips")
   // At 390px the row scrolled sideways and cut the third chip ("Vault 0x0E…") at the screen's edge.

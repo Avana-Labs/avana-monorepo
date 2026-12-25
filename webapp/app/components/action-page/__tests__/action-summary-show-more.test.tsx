@@ -186,7 +186,7 @@ describe("Borrow summaries", () => {
     })
   })
 
-  it("Remove: the position left and the fees, no rate of a position on its way out (S7-40)", () => {
+  it("Remove: the position left and the fees, no rate of a position on its way out", () => {
     const preview = mapBorrowRemovePreviewToActionUi(
       borrowPreview(snapshot(0n, 800_000_000n, 1_000_000_000n), snapshot(0n, 600_000_000n, 750_000_000n)),
       { percent: 25, safePercent: 80, removeUsd: 250, marketLabel: market },

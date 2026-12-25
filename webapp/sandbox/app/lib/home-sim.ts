@@ -1,8 +1,6 @@
 import { getActiveCurrency } from "@sandbox/app/lib/currency/active-rate"
 import { healthFactorBand } from "@sandbox/app/lib/health/health-factor-bands"
 
-export type HomeMode = "borrow" | "swap" | "repay" | "claim" | "remove"
-
 export type HomeAssetVisual = {
   symbol: string
   shortLabel: string

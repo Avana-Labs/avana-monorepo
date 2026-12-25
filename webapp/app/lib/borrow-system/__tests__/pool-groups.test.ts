@@ -101,7 +101,7 @@ describe("Borrow pool groups", () => {
     expect(bandForAction("claim", [], ["full", "custom"])).toBe("full")
   })
 
-  it("C15 lists the pledged NFTs largest first with their value, so Remove, Collect fees and Increase open on it", () => {
+  it("lists the pledged NFTs largest first with their value, so Remove, Collect fees and Increase open on it", () => {
     const state = chainBorrowState()
     const bands = [CHAIN_MARKETS.small.slug, CHAIN_MARKETS.large.slug]
     const options = poolNftOptions(state.accounts[WALLET], bands, state.markets)

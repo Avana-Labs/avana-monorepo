@@ -206,7 +206,7 @@ function HotMarketRow({ market }: { market: HotMarket }) {
           {market.name}
         </div>
         {/* What the rate is (a Loop's net APY, a pool's fee APY, Umbrella's reward APY, Earn's deposit APY), then the
-            market's figure under its own name: a pool's TVL is what is pledged in it (R5#17, R3#9). */}
+            market's figure under its own name: a pool's TVL is what is pledged in it. */}
         <div className={cn("leading-4", LIST_CAPTION_CLASS)} data-hot-market-caption={caption?.kind ?? "rate"}>
           {figure ? (
             <FitText text={`${rateLabel} · ${figure}`} short={rateLabel} />

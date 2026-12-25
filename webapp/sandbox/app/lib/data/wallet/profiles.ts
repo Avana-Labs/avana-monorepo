@@ -31,11 +31,6 @@ export function getDefaultWalletProfileId() {
   return WALLET_PROFILES[0]?.id ?? "demo-wallet"
 }
 
-/** True when the id is a built-in demo/home profile (not a real, authed address). */
-export function isKnownWalletProfileId(walletProfileId: string) {
-  return WALLET_PROFILES.some((profile) => profile.id === walletProfileId)
-}
-
 /**
  * Resolve a session identity. A built-in profile id maps to its mock address; ANY
  * other value is treated as a real (authed) wallet ADDRESS and used directly,

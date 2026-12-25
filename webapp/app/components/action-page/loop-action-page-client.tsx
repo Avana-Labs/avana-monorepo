@@ -1281,7 +1281,7 @@ export function LoopActionPageClient({
           : faucetLpStep
             ? faucetLpStep
           : market
-            ? // No LP for this loop: the button names what is missing, not "Get test funds" for a funded wallet (#29).
+            ? // No LP for this loop: the button names what is missing, not "Get test funds" for a funded wallet.
               { reason: t("No {pair} LP").replace("{pair}", market.pairLabel) }
             : null
 
@@ -1416,7 +1416,7 @@ export function LoopActionPageClient({
           // one is dropped at once: its error stayed up for seconds after the amount was corrected (SQ20).
           preview={
             requested && previewUi && (quoteCurrent || previewUi.allowed)
-              ? // The button appends the preview's amount to the verb; a leverage change reads two words alone (#77).
+              ? // The button appends the preview's amount to the verb; a leverage change reads two words alone.
                 leverageChange || kind === "close"
                 ? { ...previewUi, amountLabel: "" }
                 : previewUi

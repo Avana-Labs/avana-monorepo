@@ -114,7 +114,7 @@ describe("Portfolio 2's type scale", () => {
 
   // U1: the scale moved to a shared module (lib/ui/type-scale) with the same classes, for every page that
   // takes it.
-  it("keeps P25's and P28's classes in the shared module, with DS1's table size", () => {
+  it("keeps P25's and P28's classes in the shared module, with the shared table size", () => {
     // P29: the balance a quarter smaller than P25's 34/40px.
     expect(HERO_FIGURE_CLASS).toBe("text-[26px] font-normal tracking-[-0.02em] md:text-[30px]")
     expect(HERO_LABEL_CLASS).toBe("text-[14px] font-normal leading-5 text-muted-foreground")

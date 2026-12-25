@@ -103,7 +103,7 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-describe("C15 Borrow pickers, chain accounts", () => {
+describe("Borrow pickers, chain accounts", () => {
   const borrowState = chainBorrowState()
   const name = (id: string) => nameOf(borrowState, id)
 
@@ -202,7 +202,7 @@ describe("C15 Borrow pickers, chain accounts", () => {
   })
 })
 
-describe("C15 Borrow pickers, Sandbox accounts", () => {
+describe("Borrow pickers, Sandbox accounts", () => {
   const borrowState = sandboxBorrowState()
   const name = (id: string) => nameOf(borrowState, id)
   const portfolio = buildPortfolioBorrowData(borrowState, WALLET)

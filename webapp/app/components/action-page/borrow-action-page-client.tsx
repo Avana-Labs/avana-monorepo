@@ -2056,7 +2056,7 @@ export function BorrowActionPageClient({
       : actionAssetUnpriced
     ? { reason: t(STATUS_LINES.noPrice).replace("{symbol}", assetSymbol), action: null }
     : kind === "repay" && !debtPosition && isAddress(walletId) && session.positionsLoaded
-      ? // Nothing borrowed: the button says so, the same on every Repay form (#44), instead of "Borrow Asset".
+      ? // Nothing borrowed: the button says so, the same on every Repay form, instead of "Borrow Asset".
         { reason: t(STATUS_LINES.pickerNoDebt), action: null }
       : kind === "supply" && lpMissing
         ? {

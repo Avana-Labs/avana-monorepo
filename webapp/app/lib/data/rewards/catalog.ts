@@ -31,12 +31,6 @@ export type RewardsQuest = {
   progressLabel?: string
 }
 
-export const REWARDS_PROMO_TABS = [
-  { id: "lend", label: "Lend" },
-  { id: "borrow", label: "Borrow" },
-  { id: "referrals", label: "Referrals" },
-] as const satisfies ReadonlyArray<{ id: RewardsPromoTabId; label: string }>
-
 /**
  * Per-task illustration under public/asset-rewards; an unmapped id falls back to its tag icon.
  * Rendered via next/image, so the 1254² source ships downscaled as lazy WebP/AVIF.
@@ -63,13 +57,4 @@ const REWARDS_IMAGE_BY_TASK_ID: Record<string, string> = {
 
 export function imageForTask(taskId: string): string | undefined {
   return REWARDS_IMAGE_BY_TASK_ID[taskId]
-}
-
-export function emptyRewardsQuestsByTab<T>(): Record<RewardsPromoTabId, T[]> {
-  return {
-    "getting-started": [],
-    lend: [],
-    borrow: [],
-    referrals: [],
-  }
 }

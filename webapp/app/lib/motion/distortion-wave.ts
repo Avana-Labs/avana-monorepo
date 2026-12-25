@@ -99,7 +99,7 @@ function overlayHolder(box: Frame): HTMLElement {
 function ringGradient(): string {
   return isDark()
     ? "radial-gradient(circle, transparent 52%, hsl(var(--brand) / 0.26) 60%, hsl(var(--brand) / 0.58) 64%, hsl(var(--brand) / 0.22) 68%, transparent 74%)"
-    : // Only a little over the 22 Dec ring ("just a bit"; the wash inside it had flooded the white page).
+    : // A light wash inside the ring, so it never floods the white page.
       "radial-gradient(circle, hsl(var(--brand) / 0.06) 30%, hsl(var(--brand) / 0.14) 52%, hsl(var(--brand) / 0.5) 60%, hsl(var(--brand) / 0.92) 64%, hsl(var(--brand) / 0.4) 68%, transparent 74%)"
 }
 

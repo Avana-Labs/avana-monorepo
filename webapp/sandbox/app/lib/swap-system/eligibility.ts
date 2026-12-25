@@ -1,5 +1,5 @@
 import { NATIVE_GAS_RESERVE_ETH, getSwapAsset, getSwapPair } from "./catalog"
-import type { SwapAmountValidationResult, SwapContext, SwapEligibilityResult, UserAssetBalance } from "./contracts"
+import type { SwapContext, SwapEligibilityResult, UserAssetBalance } from "./contracts"
 
 function sourceRestriction(balance: UserAssetBalance): SwapEligibilityResult | null {
   if (balance.sourceType === "wallet" || balance.sourceType === "multiply_available") return null
@@ -53,47 +53,4 @@ export function getMaxSwapInputAmount(balance: UserAssetBalance, context: SwapCo
   const asset = getSwapAsset(balance.assetId)
   if (!asset?.isNative) return eligibility.availableAmount
   return Math.max(0, eligibility.availableAmount - NATIVE_GAS_RESERVE_ETH)
-}
-
-export function validateSwapInputAmount({
-  amountText,
-  balance,
-  context,
-}: {
-  amountText: string
-  balance: UserAssetBalance
-  context: SwapContext
-}): SwapAmountValidationResult {
-  const parsed = Number(amountText)
-  const maxAmount = getMaxSwapInputAmount(balance, context)
-  const asset = getSwapAsset(balance.assetId)
-
-  if (!Number.isFinite(parsed) || parsed <= 0 || !/^(?:\d+|\d*\.\d+)$/.test(amountText.trim())) {
-    return { valid: false, amount: null, maxAmount, reason: "invalid_amount" }
-  }
-
-  const eligibility = getSwapEligibility(balance, context)
-  if (!eligibility.eligible) {
-    return { valid: false, amount: parsed, maxAmount, reason: eligibility.reason }
-  }
-
-  if (asset && parsed < asset.minimumSwapAmount) {
-    return { valid: false, amount: parsed, maxAmount, reason: "below_minimum" }
-  }
-  if (asset && parsed > asset.maximumSwapAmount) {
-    return { valid: false, amount: parsed, maxAmount, reason: "above_maximum" }
-  }
-  // More than the wallet holds is a balance problem; only an amount inside the balance that eats the gas reserve asks
-  // to keep ETH for network fees.
-  if (parsed > eligibility.availableAmount) {
-    return { valid: false, amount: parsed, maxAmount, reason: "insufficient_balance" }
-  }
-  if (asset?.isNative && parsed > maxAmount) {
-    return { valid: false, amount: parsed, maxAmount, reason: "insufficient_native_gas" }
-  }
-  if (parsed > maxAmount) {
-    return { valid: false, amount: parsed, maxAmount, reason: "insufficient_balance" }
-  }
-
-  return { valid: true, amount: parsed, maxAmount }
 }

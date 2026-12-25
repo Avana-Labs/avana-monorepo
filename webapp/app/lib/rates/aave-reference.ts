@@ -170,11 +170,6 @@ export function aaveCurveOf(symbol: string | undefined): AaveCurve {
   return usagePct === c.usagePct ? c : { ...c, usagePct, source: `${c.source}; usage raised from Aave's ${c.usagePct}%` }
 }
 
-/** True when the token has a curve of its own here (not a match's). */
-export function hasOwnAaveCurve(symbol: string | undefined): boolean {
-  return Boolean(CURVES[(symbol ?? "").trim().toUpperCase()])
-}
-
 /** Borrow APR (percent) at `usagePct` on `c`, as AssetInterestRateStrategy.calculateInterestRate prices it. */
 export function curveBorrowAprPct(c: AaveCurve, usagePct: number): number {
   const u = Math.min(100, Math.max(0, usagePct)) / 100

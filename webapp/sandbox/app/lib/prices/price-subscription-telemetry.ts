@@ -32,10 +32,6 @@ export function registerPriceSubscription(route: string): () => void {
   }
 }
 
-export function getActivePriceSubscriptionCount() {
-  return activeInstances.size
-}
-
 function emitPriceSubscriptionEvent(detail: PriceSubscriptionSnapshot) {
   if (typeof window === "undefined") return
   window.dispatchEvent(new CustomEvent("avana:price-subscription", { detail }))

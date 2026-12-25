@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 
 describe("ActionMetricHelp", () => {
-  it("P1-17 opens help on hover, focus, and tap without a native title", () => {
+  it("opens help on hover, focus, and tap without a native title", () => {
     render(<ActionMetricHelp topic="Rate" text="The current exchange rate." />)
 
     const trigger = screen.getByRole("button", { name: "More information about Rate" })

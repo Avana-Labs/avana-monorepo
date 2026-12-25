@@ -235,12 +235,6 @@ export function leverageOf(collateralValueUsd: number, debtValueUsd: number) {
   return equity <= 0 ? Number.POSITIVE_INFINITY : collateralValueUsd / equity
 }
 
-const toUnits = (amount: number, decimals: number) =>
-  amount > 0 && Number.isFinite(amount)
-    ? BigInt(Math.floor(amount * 10 ** Math.min(decimals, 18))) * 10n ** BigInt(Math.max(0, decimals - 18))
-    : 0n
-const fromUnits = (units: bigint, decimals: number) => Number(units) / 10 ** decimals
-
 /** Raw pool price (token1 base units per token0 base unit). */
 const rawPrice = (sqrtPrice: number) => sqrtPrice * sqrtPrice
 
@@ -927,8 +921,6 @@ export function tightenUnwindParams(
     minHealthFactor: closing ? floor : hf > floor ? hf : floor,
   }
 }
-
-export { fromUnits as loopUnitsToAmount, toUnits as loopAmountToUnits }
 
 /** Inputs of a routed-debt top-up: the borrow, the NFT's range at the pool price, and the tokens' USD prices. */
 export type RoutedTopUpInput = {

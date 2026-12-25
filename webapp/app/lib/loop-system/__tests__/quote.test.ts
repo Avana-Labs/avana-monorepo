@@ -11,7 +11,6 @@ import {
   tightenUnwindParams,
   REPAY_ALL,
 } from "@/app/lib/loop-system/quote"
-import { deserializeLoopValue, serializeLoopValue } from "@/app/lib/loop-system/codec"
 
 const Q96 = 2n ** 96n
 const sqrtX96AtTick = (tick: number) => BigInt(Math.floor(Math.pow(1.0001, tick / 2) * 2 ** 96))
@@ -321,17 +320,6 @@ describe("quoteUnwind", () => {
       minHealthFactor: 1.05,
     })
     expect(quote.errors[0]).toMatch(/full close/)
-  })
-})
-
-describe("loop codec", () => {
-  it("round-trips the reviewed arguments exactly", () => {
-    const quote = quoteLoop({ position, pool, prices, targetLeverage: 2, minHealthFactor: 1.05, maxLeverage: 7 })
-    const reviewed = { steps: quote.steps, limits: looseLoopLimits(1.05, 1_700_000_600) }
-    const decoded = deserializeLoopValue<typeof reviewed>(serializeLoopValue(reviewed))
-    expect(decoded).toEqual(reviewed)
-    expect(typeof decoded.limits.maxFinalDebt).toBe("bigint")
-    expect(typeof decoded.limits.deadline).toBe("number")
   })
 })
 

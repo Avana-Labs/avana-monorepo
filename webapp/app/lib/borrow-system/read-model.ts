@@ -1,16 +1,11 @@
 import {
-  calculateBorrowCapacityUsd6,
-  calculateCollateralValueUsd6,
-  calculateCreditMetrics,
-  calculateCurrentLtvWad,
-  calculateHealthFactorWad,
   formatFixed,
   type BorrowSystemState,
 } from "@/app/lib/borrow-system/model"
 import type { BorrowPageData } from "@/app/lib/data/providers/borrow"
 import type { PortfolioBorrowTabData } from "@/app/lib/data/providers/portfolio"
 import { formatBorrowLpSymbolLabel } from "@/app/lib/borrow-system/market-labels"
-import type { TransactionHistoryItem, TransactionMetricsSnapshot, WalletReadSnapshot } from "./contracts"
+import type { TransactionHistoryItem } from "./contracts"
 import {
   selectBorrowCollateralPools,
   selectBorrowMarketSummaries,
@@ -23,30 +18,6 @@ import { dexForRow } from "@/app/lib/borrow-market-rows"
 
 function fixedToNumber(value: bigint, decimals: number) {
   return Number.parseFloat(formatFixed(value, decimals))
-}
-
-function toMetricsSnapshot(state: BorrowSystemState, walletId: string): TransactionMetricsSnapshot {
-  const metrics = calculateCreditMetrics(state, walletId)
-
-  return {
-    collateralValueUsd6: calculateCollateralValueUsd6(state, walletId),
-    borrowCapacityUsd6: calculateBorrowCapacityUsd6(state, walletId),
-    availableBorrowCapacityUsd6: metrics.availableCreditUsd6,
-    totalBorrowedUsd6: metrics.totalBorrowedUsd6,
-    currentLtvWad: calculateCurrentLtvWad(state, walletId),
-    healthFactorWad: calculateHealthFactorWad(state, walletId),
-  }
-}
-
-export function buildSyntheticReceipts(history: TransactionHistoryItem[]) {
-  return history.map((item) => ({
-    id: item.id,
-    hash: item.hash,
-    status: item.status,
-    actionType: item.kind,
-    simulated: item.simulated,
-    timestamp: item.timestamp,
-  }))
 }
 
 function historyKindToActivityKind(kind: TransactionHistoryItem["kind"]) {
@@ -124,18 +95,6 @@ export function mapTransactionHistoryToActivityRows(
       txHash: item.hash,
     }
   })
-}
-
-export function buildWalletReadSnapshot(
-  state: BorrowSystemState,
-  walletId: string,
-  transactionHistory: TransactionHistoryItem[] = [],
-): WalletReadSnapshot {
-  return {
-    walletId,
-    transactionHistory,
-    creditSnapshot: toMetricsSnapshot(state, walletId),
-  }
 }
 
 export function buildBorrowPageData(state: BorrowSystemState, walletId: string): BorrowPageData {

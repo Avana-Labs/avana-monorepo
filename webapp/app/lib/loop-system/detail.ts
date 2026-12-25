@@ -213,9 +213,6 @@ export function loopBorrowApyParts(
   return { baseApy, premiumLabel: riskPremiumLabel(toCents(borrowApy) - toCents(baseApy)) }
 }
 
-/** Borrow-side stats that a Borrow pool detail carries as "—": shown with the debt asset instead. */
-export const DEBT_STAT_IDS: ReadonlySet<string> = new Set(["borrowApy", "reserveFactor"])
-
 const UNAVAILABLE = "—"
 
 /**

@@ -382,15 +382,6 @@ export function MorphSource({
   return <>{children(useMorphSource(target))}</>
 }
 
-/** The header's active-section underline: one element that glides between tabs on navigation. */
-export function NavIndicator() {
-  return (
-    <ViewTransition name="nav-indicator" share="nav-indicator" default="none">
-      <span aria-hidden className="pointer-events-none absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-foreground" />
-    </ViewTransition>
-  )
-}
-
 type MorphScopeValue = { key: string; owner: { current: string | null } }
 
 const MorphScopeContext = React.createContext<MorphScopeValue | null>(null)

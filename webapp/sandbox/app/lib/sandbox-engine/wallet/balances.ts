@@ -5,64 +5,25 @@
  * is a public read.
  */
 
-import { v, type Infer } from "../values"
 import type { MutationCtx, QueryCtx } from "../_generated/server"
-import { internalMutation, query } from "../_generated/server"
-import { requireSandboxWallet } from "../sandbox/auth"
 
-const sourceType = v.union(v.literal("wallet"), v.literal("position"))
-const assetKind = v.union(v.literal("wallet"), v.literal("lp"), v.literal("returned-lp"))
-
-const walletBalanceRow = v.object({
-  wallet: v.string(),
-  assetId: v.string(),
-  amount: v.number(),
-  sourceType,
-  sourcePositionId: v.optional(v.id("positions")),
-  assetKind: v.optional(assetKind),
-  symbol: v.optional(v.string()),
-  valueUsd6: v.optional(v.string()),
-})
-
-/**
- * The wallet's balances across all assets + sources. Optional `assetKind` narrows to one
- * shape ("wallet" token holdings, "lp" collateral, "returned-lp" pending withdrawal); home +
- * action pages pass it so they do not page over irrelevant rows.
- */
-export const listBalances = query({
-  args: { wallet: v.string(), assetKind: v.optional(assetKind) },
-  handler: async (ctx, { wallet, assetKind: kindFilter }) => {
-    const authed = await requireSandboxWallet(ctx, wallet)
-    const rows =
-      kindFilter !== undefined
-        ? await ctx.db
-            .query("walletBalances")
-            .withIndex("by_wallet_asset_kind", (q) => q.eq("wallet", authed).eq("assetKind", kindFilter))
-            .collect()
-        : await ctx.db
-            .query("walletBalances")
-            .withIndex("by_wallet", (q) => q.eq("wallet", authed))
-            .collect()
-    return rows.map((row) => ({
-      id: `${row.wallet}:${row.assetId}:${row.sourceType}${row.sourcePositionId ? `:${row.sourcePositionId}` : ""}`,
-      walletId: row.wallet,
-      assetId: row.assetId,
-      amount: row.amount,
-      sourceType: row.sourceType,
-      sourcePositionId: row.sourcePositionId,
-      assetKind: row.assetKind,
-      symbol: row.symbol,
-      valueUsd6: row.valueUsd6,
-    }))
-  },
-})
+type WalletBalanceRow = {
+  wallet: string
+  assetId: string
+  amount: number
+  sourceType: "wallet" | "position"
+  sourcePositionId?: string
+  assetKind?: "wallet" | "lp" | "returned-lp"
+  symbol?: string
+  valueUsd6?: string
+}
 
 /**
  * Upsert a batch of wallet balances, keyed by (wallet, assetId, sourceType, sourcePositionId).
  * Internal-only: the callers (seed writer, position upsert) are trusted, and an anonymous
  * caller must never be able to mint tokens for a wallet it does not control.
  */
-export async function upsertWalletBalanceRows(ctx: MutationCtx, rows: Array<Infer<typeof walletBalanceRow>>) {
+export async function upsertWalletBalanceRows(ctx: MutationCtx, rows: WalletBalanceRow[]) {
   const now = Date.now()
   for (const row of rows) {
     const existing = await ctx.db
@@ -160,29 +121,3 @@ export function liquidBalanceView(row: {
     priceUsd: row.amount > 0 ? row.valueUsd / row.amount : 0,
   }
 }
-
-export const upsertBalances = internalMutation({
-  args: {
-    rows: v.array(walletBalanceRow),
-  },
-  handler: async (ctx, { rows }) => upsertWalletBalanceRows(ctx, rows),
-})
-
-/** Delete a wallet's balance rows, for a dev reseed or a closing position — stale $0 rows are
- *  a rendering foot-gun. */
-export const deleteBalances = internalMutation({
-  args: { wallet: v.string(), positionId: v.optional(v.id("positions")) },
-  handler: async (ctx, { wallet, positionId }) => {
-    const rows = await ctx.db
-      .query("walletBalances")
-      .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
-      .collect()
-    let deleted = 0
-    for (const row of rows) {
-      if (positionId !== undefined && row.sourcePositionId !== positionId) continue
-      await ctx.db.delete(row._id)
-      deleted += 1
-    }
-    return { deleted }
-  },
-})

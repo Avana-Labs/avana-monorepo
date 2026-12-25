@@ -493,7 +493,7 @@ describe("Activity amounts, one unit", () => {
     expect(formatRowAmount(row({ tokenAmountLabel: "0.000001 USDC" }), priceFor)).toMatch(/^</)
   })
 
-  it("adds up a removed LP's two tokens, and never values a pair's name (S7-36, S7-41)", () => {
+  it("adds up a removed LP's two tokens, and never values a pair's name", () => {
     expect(usdFromTokenAmountLabel("990.21 USDC + 990.9 GHO", priceFor)).toBe(formatRowAmount(row({ amountUsd: 990.21 + 990.9 * 0.9997 })))
     expect(usdFromTokenAmountLabel("5 USDC + 5 XYZ", priceFor)).toBeNull()
     expect(usdFromTokenAmountLabel("USDC / USDe", priceFor)).toBeNull()

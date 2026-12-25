@@ -161,7 +161,7 @@ describe("Uniswap quotes", () => {
     expect(order.amountIn).toBe(1_000_000_000_000_000n)
   })
 
-  it("#4: answers unsupported for ETH when the chain's WETH is a test token with no deposit()", async () => {
+  it("answers unsupported for ETH when the chain's WETH is a test token with no deposit()", async () => {
     const WETH: Address = "0x00000000000000000000000000000000000000e8"
     const tokens: Record<string, UniswapToken> = { ...TOKENS, weth: { symbol: "WETH", address: WETH, decimals: 18, isNative: false } }
     const pools: UniswapPool[] = [{ venue: "uniswap-v3", token0: WETH, token1: USDC, fee: 500 }]

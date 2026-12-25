@@ -468,7 +468,7 @@ describe("Loop quotes answer the inputs on screen (stale-quote P0)", () => {
 // Loop's Review showed the Collateral alone. It names the Debt, in its token as the form's Debt field
 // reads it, and the Leverage the quote runs at, above the health factor.
 describe("Loop Review states the debt and the leverage", () => {
-  it("lists them in its one summary, under the health factor (S7-45)", async () => {
+  it("lists them in its one summary, under the health factor", async () => {
     const quotes = controlledQuotes()
     const levered: LoopPosition = { ...position, debtValueUsd: 5_000, leverage: 2, healthFactor: 1.8 }
     state.session = sessionWith([levered])

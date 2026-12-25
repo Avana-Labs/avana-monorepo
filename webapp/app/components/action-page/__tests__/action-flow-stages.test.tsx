@@ -31,7 +31,7 @@ afterEach(() => {
 })
 
 describe("action stage flow UI", () => {
-  it("P1-18 uses FX and APY-specific help for swap rates and the market breakdown", async () => {
+  it("uses FX and APY-specific help for swap rates and the market breakdown", async () => {
     const user = userEvent.setup()
     const swapPreview = {
       ...preview,

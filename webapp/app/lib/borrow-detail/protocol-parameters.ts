@@ -1,4 +1,3 @@
-import { fixedDigits } from "@/app/lib/format"
 import { plainFigure } from "@/app/lib/currency/locale-digits"
 
 export type ProtocolParameterRow = {
@@ -12,16 +11,6 @@ export type InterestRateModelParams = {
   slopeBelowOptimalPct: number
   slopeAboveOptimalPct: number
   baseBorrowRatePct: number
-}
-
-/** Interest rate model rows of a Hub asset, as the services/convex rate curve reports them. */
-export function formatInterestRateModelRows(params: InterestRateModelParams): ProtocolParameterRow[] {
-  return [
-    { id: "optimalUtilization", label: "Optimal utilization", value: `${params.optimalUtilizationPct}%` },
-    { id: "slopeBelowOptimal", label: "Slope below optimal", value: `${params.slopeBelowOptimalPct}%` },
-    { id: "slopeAboveOptimal", label: "Slope above optimal", value: `${params.slopeAboveOptimalPct}%` },
-    { id: "baseBorrowRate", label: "Base borrow rate", value: `${fixedDigits(params.baseBorrowRatePct, 2)}%` },
-  ]
 }
 
 /**

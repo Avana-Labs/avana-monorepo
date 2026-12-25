@@ -237,7 +237,7 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     const title = screen.getByRole("heading", { name: "For you" })
     expect(title.className).toContain("text-foreground")
     expect(title.className).toContain("font-normal")
-    expect(title.className).toContain("md:text-[18px]") // C22: the section title, a notch over its rows
+    expect(title.className).toContain("md:text-[18px]") // The section title, a notch over its rows
   })
 
   // On a phone a small title with Loop Featured's arrows sits over the rows and they go one at a time,

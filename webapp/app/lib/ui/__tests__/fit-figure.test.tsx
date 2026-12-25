@@ -35,7 +35,7 @@ describe("figureForms", () => {
   })
 })
 
-describe("fitFigure (S7-98: every figure fits its box)", () => {
+describe("fitFigure (every figure fits its box)", () => {
   // The Portfolio hero's 208px column at 24px, a stat tile in the 1440/768/375 rows at 20px, a phone row's value at 13px.
   const boxes = [
     { name: "hero 1440", box: 208, px: 24 },

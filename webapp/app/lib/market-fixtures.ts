@@ -3,7 +3,7 @@ import type { ChartFeed, ChartPoint } from "@/app/components/charts/types"
 import { poolPairKey } from "@sandbox/app/lib/sandbox-data/pool-fee-aprs"
 import { categorizeMarket } from "@/app/lib/markets/category"
 import { sandboxFeaturedReferenceSeries } from "@/app/lib/sandbox-mode/featured-reference-paths"
-import { aaveCurveOf, aprToApyPct, curveBorrowAprPct, curveSupplyApyPct, type AaveCurve } from "@/app/lib/rates/aave-reference"
+import { aaveCurveOf, curveBorrowAprPct, curveSupplyApyPct, type AaveCurve } from "@/app/lib/rates/aave-reference"
 
 /**
  * Every invented market figure the web app shows on a test network, in one place.
@@ -190,11 +190,6 @@ export function fixtureMarketBorrowAprPct(
         ? Math.max(0, chainMarketAprPct / chainHubAprPct - 1)
         : 0
   return rates.borrowAprPct * (1 + risk)
-}
-
-/** As `fixtureMarketBorrowAprPct`, as an APY (percent), the unit a Loop quotes its borrow cost in. */
-export function fixtureMarketBorrowApyPct(...args: Parameters<typeof fixtureMarketBorrowAprPct>): number {
-  return aprToApyPct(fixtureMarketBorrowAprPct(...args))
 }
 
 /** The rate card of a fixture Hub asset: Aave's curve, its current point at the shown usage and rate. */

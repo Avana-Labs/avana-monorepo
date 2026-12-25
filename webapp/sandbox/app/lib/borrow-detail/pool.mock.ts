@@ -49,17 +49,6 @@ import type {
 } from "./types"
 
 // -------------------------------------------------------------------------
-// Home-page id → catalog mapping
-// -------------------------------------------------------------------------
-
-/** Maps the compact ids we use on the home page to a real catalog row. */
-const HOME_ID_TO_CATALOG_ID: Record<string, string> = {
-  "eth-usdc": "uni-v3-bluechip-weth-usdc",
-  "wbtc-eth": "uni-v3-bluechip-wbtc-weth",
-  "usdc-usdt": "uni-v3-stable-usdc-usdt",
-}
-
-// -------------------------------------------------------------------------
 // Hand-curated fixture overrides
 // -------------------------------------------------------------------------
 
@@ -785,11 +774,3 @@ export function buildPoolDetail(row: BorrowPoolRow): PoolDetail {
     row,
   }
 }
-
-/** About card for seeding the Convex content layer (mirrors what the detail page renders). */
-export function getPoolAboutCard(row: BorrowPoolRow): AboutCard {
-  return buildAbout(row, CURATED_FIXTURES[row.id])
-}
-
-/** Exposed so the app can enumerate home-page → detail-page ids in tests. */
-export const HOME_POOL_ID_MAP = HOME_ID_TO_CATALOG_ID

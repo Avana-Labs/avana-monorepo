@@ -137,14 +137,3 @@ export type PortfolioRewardsRecord = {
   settledUsd: number
   pendingUsd: number
 }
-
-export type PortfolioPageRecords = {
-  walletProfile: PortfolioWalletProfileRecord
-  snapshots: PortfolioSnapshotRecord[]
-  supplies: PortfolioSupplyRecord[]
-  debts: PortfolioDebtRecord[]
-  collaterals: PortfolioCollateralRecord[]
-  activity: PortfolioActivityRecord[]
-  strategies: PortfolioStrategyBucketRecord[]
-  rewards: PortfolioRewardsRecord
-}

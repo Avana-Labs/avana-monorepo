@@ -76,7 +76,7 @@ describe("the test networks' stand-in figures", () => {
   })
 })
 
-describe("one Net APY for a Loop market (S7-93, S7-114, S7-23)", () => {
+describe("one Net APY for a Loop market", () => {
   const rows = [row(["USDC", "USDT"], 90), { ...row(["USDC", "WETH"], 85), poolId: `0x${"22".repeat(32)}` }]
 
   it("the list, the Featured card, Hot markets, Portfolio and the review agree at the same leverage", () => {

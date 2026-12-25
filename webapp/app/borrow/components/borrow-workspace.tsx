@@ -34,18 +34,6 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { RevealSentinel, useProgressiveReveal } from "@/app/lib/ui/use-progressive-reveal"
 import { NAV_FORWARD } from "@/app/components/page-transition"
 
-// Curated (protocol-strategy) spokes that belong in "smart" regardless of their tokens.
-export const SMART_SPOKES = new Set<string>([
-  "uni-v2",
-  "uni-v3-stable",
-  "uni-v3-bluechip",
-  "pumpswap",
-  "bal-weighted",
-  "orca-stable",
-  "bal-reclamm",
-  "aero-slipstream-bluechip",
-])
-
 const BORROW_MARKETS_PAGE_SIZE = 12
 
 type BorrowWorkspaceProps = {

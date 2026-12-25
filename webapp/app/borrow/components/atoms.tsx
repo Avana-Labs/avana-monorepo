@@ -1,6 +1,6 @@
 "use client"
 
-import { memo, useState, type ButtonHTMLAttributes } from "react"
+import { memo, useState } from "react"
 import { EnhancedGraph } from "@/app/components/enhanced-graph"
 import type { BorrowAssetVisual } from "@/app/lib/data/borrow-domain"
 import { TOKEN_ICON_TABLE_PX } from "@/app/lib/token-icon-sizes"
@@ -115,33 +115,6 @@ export function TokenPairCell({
   )
 }
 
-export function TokenSingleCell({
-  visual,
-  name,
-  subtitle,
-  size = "md",
-  eager = false,
-}: {
-  visual: BorrowAssetVisual
-  name: string
-  subtitle?: string
-  size?: "sm" | "md" | "lg"
-  eager?: boolean
-}) {
-  const bubbleSize: TokenBubbleSize = size === "lg" ? "xl" : size === "md" ? "table" : "sm"
-  const nameCls = size === "lg" ? "text-[15px]" : "text-[14px]"
-  const subtitleCls = size === "lg" ? "text-[12px]" : "text-xs"
-  return (
-    <div className="flex items-center gap-3">
-      <TokenBubble visual={visual} size={bubbleSize} eager={eager} />
-      <div className="min-w-0">
-        <div className={cn("font-medium leading-tight text-foreground", nameCls)}>{name}</div>
-        {subtitle ? <div className={cn("mt-0.5 truncate text-muted-foreground", subtitleCls)}>{subtitle}</div> : null}
-      </div>
-    </div>
-  )
-}
-
 export const TrendSpark = memo(function TrendSpark({
   isPositive,
   seed,
@@ -175,30 +148,4 @@ export function HfNumber({
     size === "lg" ? "text-[20px]" : size === "sm" ? "text-[11px]" : size === "table" ? "text-[15px]" : "text-[13px]"
   const weight = size === "table" ? "font-normal" : "font-medium"
   return <span className={cn("font-data tabular-nums", weight, textSize, tone)}>{value}</span>
-}
-
-type PillVariant = "primary" | "ghost" | "danger" | "success"
-
-export function PillButton({
-  variant = "primary",
-  size = "sm",
-  className,
-  children,
-  ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: PillVariant; size?: "sm" | "md" }) {
-  const base =
-    "inline-flex items-center justify-center rounded-radius-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
-  const sizeCls = size === "md" ? "h-9 px-4 text-[13px]" : "h-7 px-2.5 text-[12px]"
-  const variantCls = {
-    primary:
-      "bg-brand text-white shadow-elev-1 hover:bg-brand/90 active:bg-brand/80 disabled:!opacity-100 disabled:bg-field-bottom disabled:text-muted-foreground disabled:shadow-none",
-    ghost: "border border-border bg-surface-raised text-foreground hover:bg-surface-hover",
-    danger: "border border-destructive/30 bg-transparent text-destructive hover:bg-destructive/5 dark:text-rose-300",
-    success: "bg-emerald-600 text-white hover:bg-emerald-700 disabled:bg-muted disabled:text-muted-foreground",
-  }[variant]
-  return (
-    <button type="button" {...props} className={cn(base, sizeCls, variantCls, className)}>
-      {children}
-    </button>
-  )
 }

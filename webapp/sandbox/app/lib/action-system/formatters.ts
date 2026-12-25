@@ -1,11 +1,5 @@
 import { getActiveCurrency, withCurrencySymbol } from "@sandbox/app/lib/currency/active-rate"
-import { formatHealthFactor } from "@sandbox/app/lib/home-sim"
 import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
-
-export function formatActionInputAmount(value: number, maxDecimals = 6) {
-  if (!Number.isFinite(value)) return "0"
-  return String(Number(value.toFixed(maxDecimals)))
-}
 
 export function formatActionUsd(usdValue: number, options?: { compact?: boolean; exact?: boolean }) {
   if (!Number.isFinite(usdValue)) return "—"
@@ -43,32 +37,14 @@ export function formatActionRatioPercent(value: number, digits = 2) {
   return `${(value * 100).toFixed(digits)}%`
 }
 
-export function formatActionHealthFactor(value: number | null) {
-  return formatHealthFactor(value)
-}
-
 export function formatActionBeforeAfter(before: string, after: string) {
   return `${before} → ${after}`
-}
-
-export function formatActionUsdBeforeAfter(beforeUsd: number, afterUsd: number) {
-  return formatActionBeforeAfter(formatActionUsd(beforeUsd), formatActionUsd(afterUsd))
-}
-
-export function formatActionPercentBeforeAfter(beforePct: number, afterPct: number, digits = 2) {
-  return formatActionBeforeAfter(formatActionPercent(beforePct, digits), formatActionPercent(afterPct, digits))
 }
 
 export function formatActionNetworkFee(value: number) {
   if (!Number.isFinite(value) || value <= 0) return "~ $0.00"
   return `~ ${formatActionUsd(value)}`
 }
-
-/**
- * The single canonical sandbox network-fee estimate (USD). Preview and receipt must both read
- * this one number, or the estimate and the recorded fee drift apart.
- */
-export const SANDBOX_NETWORK_FEE_USD = 0.03
 
 /**
  * The Avana fee on an action's USD amount, at the app's one rate (`front-end-fee`, 10 bps by default). A separate

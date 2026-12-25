@@ -8,22 +8,6 @@ export type UmbrellaActionKind = "stake" | "claim" | "cooldown" | "unstake"
 
 export type ActionKind = BorrowActionKind | LendActionKind | MultiplyActionKind | RewardsActionKind | UmbrellaActionKind
 
-export type ActionPageMode = "page" | "overlay" | "embedded"
-
-export type ActionStage =
-  | "select"
-  | "configure"
-  | "review"
-  | "approve_allowance"
-  | "wallet_sign"
-  | "processing"
-  | "submitted"
-  | "confirmed"
-  | "refreshing_position"
-  | "reconciled"
-  | "success"
-  | "error"
-
 export type ActionMetricTone = "default" | "positive" | "warning" | "danger"
 
 export type ActionMetricLiveUsd = {
@@ -82,31 +66,6 @@ export type ActionPreviewUi = {
   blockedReason: string | null
   validationErrors: string[]
   warnings: string[]
-}
-
-export type ActionSuccessUi = {
-  quoteId?: string
-  title: string
-  description: string
-  receiptHash: string | null
-  metrics: ActionMetricRow[]
-  primaryCtaLabel: string
-  primaryCtaHref: string
-  secondaryCtaLabel: string
-  receiptContext?: {
-    verb: string
-    amountUsd?: number
-    amountLabel: string
-    rateLabel: string
-    rateValue: string
-    marketValue: string
-    /**
-     * Real network fee (USD) for this receipt. Set by swaps to their quote fee so
-     * the inline receipt matches the estimate and permalink. Left undefined for
-     * non-swap actions, which fall back to the app's one Avana fee on the amount (`fees/front-end-fee`).
-     */
-    networkFeeUsd?: number
-  }
 }
 
 type ActionPageDescriptor = {
@@ -240,15 +199,6 @@ export function normalizeActionKind(product: string, kind: string): ActionKind {
   return kind as ActionKind
 }
 
-export function getActionDescriptor(product: ActionProduct, kind: ActionKind): ActionPageDescriptor {
-  const normalizedKind = product === "borrow" && kind === "pledge" ? "supply" : kind
-  const descriptor = ACTION_DESCRIPTORS[product][normalizedKind as keyof (typeof ACTION_DESCRIPTORS)[typeof product]]
-  if (!descriptor) {
-    throw new Error(`Unknown action ${product}/${kind}`)
-  }
-  return descriptor
-}
-
 export function isValidActionProduct(product: string): product is ActionProduct {
   return (
     product === "borrow" ||
@@ -257,12 +207,6 @@ export function isValidActionProduct(product: string): product is ActionProduct 
     product === "rewards" ||
     product === "umbrella"
   )
-}
-
-export function isValidAction(product: string, kind: string): product is ActionProduct {
-  if (!isValidActionProduct(product)) return false
-  const normalizedKind = normalizeActionKind(product, kind)
-  return Boolean(ACTION_DESCRIPTORS[product][normalizedKind as keyof (typeof ACTION_DESCRIPTORS)[typeof product]])
 }
 
 const ACTION_CLOSE_HREF: Record<ActionProduct, string> = {

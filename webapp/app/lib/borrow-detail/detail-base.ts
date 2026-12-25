@@ -1,5 +1,5 @@
 import { formatCompactUsd, type BorrowPoolRow } from "@/app/lib/borrow-market-rows"
-import type { BorrowAssetRecord, BorrowSystemState } from "@/app/lib/borrow-system/model"
+import type { BorrowAssetRecord } from "@/app/lib/borrow-system/model"
 import { formatFixed } from "@/app/lib/borrow-system/model"
 import { poolAboutKind } from "@/app/lib/detail-page/about-description"
 import { EMPTY_RISK_ASSESSMENT } from "@/app/lib/detail-page/empty-risk-assessment"
@@ -197,7 +197,3 @@ export function spokeBorrowableFromRecord(asset: BorrowAssetRecord): SpokeBorrow
   }
 }
 
-/** Every debt reserve of a Borrow state as asset page records. */
-export function listSpokeBorrowables(state: BorrowSystemState): SpokeBorrowableRecord[] {
-  return Object.values(state.assets).map(spokeBorrowableFromRecord)
-}

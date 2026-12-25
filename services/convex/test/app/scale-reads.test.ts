@@ -68,7 +68,7 @@ const marketRow = (m: (typeof fixtureMarkets)[number], slug: string, extra: Reco
 
 // Each test writes 2,200-2,500 rows one by one, which takes about 20 s here and over 30 s on CI's runners. The read
 // count below is the speed check; the longer limit only covers the setup.
-describe("P2: top holders", { timeout: 90_000 }, () => {
+describe("top holders", { timeout: 90_000 }, () => {
   const asset = { ...fixtureHubAsset, lendReserves: [...fixtureHubAsset.lendReserves], slug: "lend-usdc", updatedAt: 0 }
 
   test("one reserve: the largest holders and the stored totals, without reading every holder", async () => {
@@ -125,7 +125,7 @@ describe("P2: top holders", { timeout: 90_000 }, () => {
   })
 })
 
-describe("P3: the market risk sums", () => {
+describe("the market risk sums", () => {
   const m = fixtureMarkets[0]!
   const key = { chainId: 1, integrationId: m.integrationId, marketId: m.marketId }
   const position = (i: number, collateralUsd8: bigint, debtUsd8: bigint) => ({
@@ -209,7 +209,7 @@ describe("P3: the market risk sums", () => {
   })
 })
 
-describe("P4: pledged NFTs per band", () => {
+describe("pledged NFTs per band", () => {
   const LP_VAULT = `0x${"e".repeat(40)}`
   const dep = { chainId: 1, integrations: [{ integrationId: 1, kind: "uniswap-v3", lpVault: LP_VAULT }] } as unknown as Doc<"deployments">
   let logIndex = 0
@@ -264,7 +264,7 @@ describe("P4: pledged NFTs per band", () => {
   })
 })
 
-describe("P5: jobs reach every row", () => {
+describe("jobs reach every row", () => {
   test("a rate change notifies holders past the first 2,000 balances", async () => {
     const t = newT()
     const lend = fixtureHubAsset.lendReserves[0]!
@@ -299,7 +299,7 @@ describe("P5: jobs reach every row", () => {
   })
 })
 
-describe("P5: the import's Hub reads", () => {
+describe("the import's Hub reads", () => {
   test("read the page's chain only, and its Hub assets once for every record", async () => {
     const t = newT()
     await t.run(async (ctx) => {
@@ -327,7 +327,7 @@ describe("P5: the import's Hub reads", () => {
   })
 })
 
-describe("C6: a slug two chains share", () => {
+describe("a slug two chains share", () => {
   test("the detail world and the page content open one row instead of throwing", async () => {
     const t = newT()
     await t.run(async (ctx) => {

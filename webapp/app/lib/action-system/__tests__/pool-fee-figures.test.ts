@@ -33,7 +33,7 @@ const supplyOptions = {
   walletBalanceUsd: 25_000,
 }
 
-describe("F3: an LP's value and the fee's token", () => {
+describe("an LP's value and the fee's token", () => {
   it("states the LP's dollar value beside its pair", () => {
     expect(walletFlowUi({ lpSent: "crvUSD / USDC", lpSentUsd: 4_000, feesUsd: 4 }).walletSends).toBe(
       "crvUSD / USDC LP ($4,000.00)",
@@ -135,7 +135,7 @@ describe("F3: an LP's value and the fee's token", () => {
   })
 })
 
-describe("F11: a pledge reads the amount typed", () => {
+describe("a pledge reads the amount typed", () => {
   it("typing 4,000 shows $4,000.00 when the LP round trip credits $3,999.999999", () => {
     const ui = mapBorrowSupplyPreviewToActionUi(
       { intent: { id: "p" }, allowed: true, before: snapshot(0n), after: snapshot(3_999_999_999n), validationErrors: [], warnings: [] } as never,
@@ -154,7 +154,7 @@ describe("F11: a pledge reads the amount typed", () => {
   })
 })
 
-describe("F12: the button and the health badge read one scale", () => {
+describe("the button and the health badge read one scale", () => {
   const borrowAt = (hf: number) =>
     mapBorrowTransactionPreviewToActionUi(
       {
@@ -179,7 +179,7 @@ describe("F12: the button and the health badge read one scale", () => {
   })
 })
 
-describe("F13: blocked and dust amounts", () => {
+describe("blocked and dust amounts", () => {
   const lendSnapshot = (suppliedValueUsd: number) => ({ suppliedValueUsd, currentApy: 0.04, totalEarnedUsd: 0, rewardsEarnedUsd: 0 })
 
   it("a withdrawal over the deposit shows the typed 5,000 and no fee line (P12), not $999.78 and $1.00", () => {

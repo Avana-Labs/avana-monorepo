@@ -104,4 +104,3 @@ export const INTENT_KINDS = [
   "cooldown",
   "claimRewards",
 ] as const;
-export type IntentKind = (typeof INTENT_KINDS)[number];

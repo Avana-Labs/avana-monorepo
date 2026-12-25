@@ -233,7 +233,7 @@ describe("Umbrella's type scale", () => {
     expect(row?.querySelector('[class*="h-12 w-12"]')).toBeNull()
   })
 
-  it("puts a phone's position card on the same scale, with no buttons of its own (S7-118: the bottom bar has them)", () => {
+  it("puts a phone's position card on the same scale, with no buttons of its own (the bottom bar has them)", () => {
     renderUmbrella(<UmbrellaPositions onSelectMarket={() => undefined} onAction={() => undefined} />)
     const titles = screen.getAllByText("GHO reserve")
     expect(titles).toHaveLength(2)

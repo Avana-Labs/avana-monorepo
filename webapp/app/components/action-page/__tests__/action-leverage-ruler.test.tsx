@@ -8,7 +8,7 @@ const segments = () => screen.getAllByTestId("action-leverage-segment")
 const fills = () => segments().map((segment) => Number(segment.getAttribute("data-fill")))
 
 describe("ActionLeverageRuler", () => {
-  it("shows its label, the value in the thumb, and no figures under the bar (S7-31)", () => {
+  it("shows its label, the value in the thumb, and no figures under the bar", () => {
     render(<ActionLeverageRuler value="1" onChange={() => {}} />)
 
     expect(screen.getByTestId("action-leverage-ruler")).toHaveTextContent("Multiplier")

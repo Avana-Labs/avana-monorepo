@@ -5,7 +5,6 @@ import {
   TABLE_BODY_ROW,
   TABLE_CELL_INDEX,
   TABLE_CELL_PADDING,
-  TABLE_CELL_PADDING_LEADING,
   TABLE_CELL_PADDING_TRAILING,
   TABLE_HEADER_CELL,
   TABLE_HEADER_ROW,
@@ -104,9 +103,6 @@ export const TABLE_ROW_CLASS = TABLE_BODY_ROW
 
 /** A cell's padding in a 66px row. */
 export const TABLE_CELL_PADDING_CLASS = TABLE_CELL_PADDING
-
-/** The first cell's padding when it holds the row's identity. */
-export const TABLE_CELL_PADDING_LEADING_CLASS = TABLE_CELL_PADDING_LEADING
 
 /** The last cell's padding. */
 export const TABLE_CELL_PADDING_TRAILING_CLASS = TABLE_CELL_PADDING_TRAILING

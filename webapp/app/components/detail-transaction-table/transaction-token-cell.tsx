@@ -162,22 +162,6 @@ export function useDetailTransactionPriceContext(context: Record<string, string>
   return useTransactionPriceContext(context)
 }
 
-/** Pool / legacy combined cell — prefer split columns on pool preset. */
-export function TransactionAmountCell({
-  row,
-  priceContext,
-}: {
-  row: DetailTransactionRow
-  priceContext?: TransactionPriceContext
-}) {
-  return (
-    <div className="flex w-full items-center justify-start gap-3">
-      <TransactionTokenCell row={row} priceContext={priceContext} />
-      <TransactionUsdCell row={row} priceContext={priceContext} />
-    </div>
-  )
-}
-
 /** The pair of an Avana vault token symbol ("avuni-USDC-USDT-100-F" → USDC, USDT); null for any other symbol. */
 export function vaultTokenPair(symbol: string): [string, string] | null {
   // A venue or kind part before the pair ("avuni-v2-WBTC-USDC-F", "avuni-loop-USDC-USDT-F") is all lower case; a token

@@ -1,10 +1,5 @@
 import type { BorrowPoolRow } from "@sandbox/app/lib/borrow-sim"
 
-/** Pair label shown on the borrow page (e.g. "WETH / USDC"). */
-export function formatBorrowMarketLabel(market: Pick<BorrowPoolRow, "name">) {
-  return market.name
-}
-
 /** Pair label from engine market visuals (e.g. "WETH / USDC"). */
 export function formatBorrowLpSymbolLabel(
   market?: { display?: { visuals?: Array<{ symbol: string }>; name?: string } } | null,

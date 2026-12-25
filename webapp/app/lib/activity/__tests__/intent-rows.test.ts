@@ -99,7 +99,7 @@ describe("in-flight intents in Activity", () => {
   })
 })
 
-describe("in-flight rows as Activity rows (S7-76)", () => {
+describe("in-flight rows as Activity rows", () => {
   it("carry the product and kind their tab reads, for every intent kind the app records", () => {
     const kinds = ["supply", "withdraw", "pledge", "addCollateral", "withdrawCollateral", "borrow", "repay", "repayWithCollateral", "closeAccount", "claimFees", "deleverage", "loop", "close", "swap", "stake", "unstake", "cooldown", "claimRewards"]
     const intents = kinds.map((kind, i) => intent(`0x${String(i).padStart(64, "0")}`, kind, "pending"))

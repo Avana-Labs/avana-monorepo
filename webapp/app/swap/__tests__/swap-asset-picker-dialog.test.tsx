@@ -141,7 +141,7 @@ describe("SwapAssetPickerDialog layout", () => {
   })
 })
 
-describe("SwapAssetPickerDialog text weight (S7-55)", () => {
+describe("SwapAssetPickerDialog text weight", () => {
   it("writes a token's name and value in the app's regular weight, not bolder than the rest", () => {
     renderPicker([asset("usdc", "USDC", "USD Coin")], [{ assetId: "usdc", amount: 5 }])
     for (const text of ["USD Coin", "$10.00"]) {

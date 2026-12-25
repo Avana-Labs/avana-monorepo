@@ -35,7 +35,7 @@ const marketsOf = (...snaps: ReturnType<typeof snap>[]) => mergeConvexLendSnapsh
 beforeEach(() => vi.stubEnv("NEXT_PUBLIC_MARKET_FIXTURES", "on"))
 afterEach(() => vi.unstubAllEnvs())
 
-describe("Earn markets on a test network (S7-09)", () => {
+describe("Earn markets on a test network", () => {
   it("add up: borrowed and available split the real deposits, and the APY is Aave's curve at Aave's usage", () => {
     // GHO earned "<0.01%" with a few hundred dollars borrowed out of millions.
     const gho = marketsOf(snap("GHO", 0.004, 0.003)).markets.gho!

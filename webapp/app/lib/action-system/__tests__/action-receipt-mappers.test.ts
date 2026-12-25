@@ -161,7 +161,7 @@ describe("lend APY rows", () => {
 })
 
 describe("Withdraw's supply", () => {
-  it("reads once, as the Net balance row: no Remaining supply row that says the same (S7-45)", () => {
+  it("reads once, as the Net balance row: no Remaining supply row that says the same", () => {
     const preview = lendPreview(0.0458, 0.0458)
     preview.after = { ...preview.after, suppliedAmount: 25_944.62, suppliedValueUsd: 25_920 }
     const result = mapLendWithdrawPreviewToActionUi(preview, { ...lendOptions, symbol: "GHO" })

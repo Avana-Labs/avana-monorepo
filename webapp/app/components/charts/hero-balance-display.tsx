@@ -120,7 +120,7 @@ export function HeroBalanceDisplay({
                 variant === "hero"
                 ? HERO_FIGURE_CLASS
                 : variant === "stat"
-                ? // Portfolio's balance under its greeting: one notch over the tab figures' 20px (C30).
+                ? // Portfolio's balance under its greeting: one notch over the tab figures' 20px.
                   cn(STAT_VALUE_CLASS, "text-[24px]")
                 : variant === "quiet"
                 ? "font-data text-[clamp(1.15rem,1.25vw,1.5rem)] font-normal tracking-[-0.02em]"

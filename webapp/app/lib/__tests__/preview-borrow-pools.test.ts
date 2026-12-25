@@ -43,7 +43,7 @@ beforeEach(() => vi.stubEnv("NEXT_PUBLIC_MARKET_FIXTURES", "on"))
 afterEach(() => vi.unstubAllEnvs())
 
 describe("Borrow rows on a test network", () => {
-  it("read the pair's one fee APY, and keep the pool's real pledged value and utilization (S7-43)", () => {
+  it("read the pair's one fee APY, and keep the pool's real pledged value and utilization", () => {
     const [row] = selectBorrowMarketSummaries(stateOf(pool, asset), "w")
     const pct = fixtureFeeAprPct(11155111, "USDC", "WETH")!
     expect(row!.aprMax).toBeCloseTo(Math.expm1(pct / 100) * 100, 9)

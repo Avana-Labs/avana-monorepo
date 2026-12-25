@@ -14,13 +14,10 @@
 
 import { type BorrowPoolRow, aprRangeLabel, formatCompactUsd, getDexById, getSpokeById } from "@sandbox/app/lib/borrow-sim"
 import type { SpokeBorrowableRecord } from "@sandbox/app/lib/borrow-system/registry"
-import type { LendMarket } from "@sandbox/app/lib/lend-engine/types"
-import type { MultiplyMarketRecord } from "@sandbox/app/lib/multiply-engine/types"
 import { formatBpsAsPct, formatPct, riskLevelFromBps, riskLevelLabel, riskScoreFromBps } from "./allocation"
 import { prngFromString } from "./prng"
 import type { RiskAssessment } from "./types"
 import { aprToApyPct } from "@/app/lib/rates/aave-reference"
-import { earnMarketApyFigures } from "@/app/lib/lend-system/earn-apy"
 
 /**
  * Deterministic per-asset risk premium (bps). Base by category, then shifted by
@@ -116,127 +113,6 @@ export function buildAssetRiskAssessment(asset: SpokeBorrowableRecord): RiskAsse
       { id: "borrowApr", label: "Borrow APY", value: `${aprToApyPct(asset.borrowApr).toFixed(2)}%` },
       { id: "utilization", label: "Utilization", value: `${asset.utilization.toFixed(1)}%` },
       { id: "available", label: "Available", value: formatCompactUsd(asset.availableUsd) },
-    ],
-  }
-}
-
-const LEND_PREMIUM_BPS: Record<LendMarket["riskTier"], number> = { low: 32, medium: 95, high: 165 }
-
-/** Full risk rating for a lend (single-asset supply) market, keyed off its risk tier. */
-export function buildLendRiskAssessment(market: LendMarket): RiskAssessment {
-  const bps = LEND_PREMIUM_BPS[market.riskTier]
-  const level = riskLevelFromBps(bps)
-  const isStable = market.riskTier === "low"
-  return {
-    premiumBps: bps,
-    level,
-    score: riskScoreFromBps(bps),
-    headline: `${riskLevelLabel(level)} risk · ${formatBpsAsPct(bps)} premium`,
-    summary: `${market.asset.name} is a single-asset supply market. Primary risks are ${isStable ? "a de-peg or issuer-solvency event" : "price volatility and withdrawal liquidity"} plus smart-contract surface; the reserve factor buffers supplier yield.`,
-    breakdown: [
-      {
-        id: "asset",
-        label: isStable ? "De-peg tail" : "Price volatility",
-        bps: Math.round(bps * 0.45),
-        level,
-        description: isStable
-          ? "Oracle deviation guardrails pause new supply on a sustained de-peg."
-          : "30d realized volatility relative to the asset's risk tier.",
-      },
-      {
-        id: "liquidity",
-        label: "Withdrawal liquidity",
-        bps: Math.round(bps * 0.25),
-        level: "low",
-        description: "Available liquidity vs. utilization; high utilization can delay withdrawals.",
-      },
-      {
-        id: "sc",
-        label: "Smart-contract surface",
-        bps: Math.round(bps * 0.18),
-        level: "low",
-        description: "Supply vault + oracle dependencies, reviewed by the risk council.",
-      },
-      {
-        id: "reserve",
-        label: "Reserve coverage",
-        bps: Math.max(2, Math.round(bps * 0.12)),
-        level: "low",
-        description: "The reserve factor accrues a protocol safety buffer from borrower interest.",
-      },
-    ],
-    metrics: [
-      {
-        id: "riskTier",
-        label: "Risk tier",
-        value: market.riskTier === "low" ? "Low" : market.riskTier === "medium" ? "Medium" : "High",
-      },
-      // The base Deposit APY, as the Earn row and hero show it (the premium is the module's own "+X%").
-      { id: "supplyApy", label: "Deposit APY", value: `${earnMarketApyFigures(market).baseApyPct.toFixed(2)}%` },
-      { id: "utilization", label: "Utilization", value: `${(market.utilization * 100).toFixed(1)}%` },
-      { id: "reserveFactor", label: "Reserve factor", value: `${(market.reserveFactor * 100).toFixed(0)}%` },
-    ],
-  }
-}
-
-/** Full risk rating for a multiply (leveraged loop) market, keyed off its leverage +
- *  collateral-factor settings. Shared by the Convex seed and the detail fallback. */
-export function buildMultiplyRiskAssessment(market: MultiplyMarketRecord): RiskAssessment {
-  const leverage = market.risk.publicMaxMultiplier
-  const bps = Math.max(18, Math.round((leverage - 1) * 8 + (1 - market.risk.collateralFactor) * 120))
-  const level = riskLevelFromBps(bps)
-  return {
-    premiumBps: bps,
-    level,
-    score: riskScoreFromBps(bps),
-    headline: `${riskLevelLabel(level)} risk · ${formatBpsAsPct(bps)} premium`,
-    summary: `${market.collateralAsset.symbol}/${market.borrowAsset.symbol} inherits leverage risk from the borrow leg and price-movement risk from the collateral leg.`,
-    breakdown: [
-      {
-        id: "leverage",
-        label: "Leverage",
-        bps: Math.round(bps * 0.38),
-        level,
-        description: "Higher leverage magnifies both upside and liquidation speed.",
-      },
-      {
-        id: "borrow",
-        label: "Borrow APY",
-        bps: Math.round(bps * 0.2),
-        level: "low",
-        description: "Borrow cost moves with utilization and market stress.",
-      },
-      {
-        id: "collateral",
-        label: "Collateral factor",
-        bps: Math.round(bps * 0.2),
-        level: "low",
-        description: "The collateral leg sets how much buffer remains before liquidations.",
-      },
-      {
-        id: "liquidity",
-        label: "Available liquidity",
-        bps: Math.round(bps * 0.12),
-        level: "low",
-        description: "Available capital limits how much of the market can be opened at once.",
-      },
-      {
-        id: "spread",
-        label: "Spread / slippage",
-        bps: Math.max(2, Math.round(bps * 0.08)),
-        level: "low",
-        description: "Execution quality matters more as position size increases.",
-      },
-    ],
-    metrics: [
-      { id: "leverage", label: "Max leverage", value: `${market.risk.publicMaxMultiplier.toFixed(2)}×` },
-      {
-        id: "collateralFactor",
-        label: "Collateral factor",
-        value: `${Math.round(market.risk.collateralFactor * 100)}%`,
-      },
-      { id: "lt", label: "Liquidation threshold", value: `${Math.round(market.risk.liquidationThreshold * 100)}%` },
-      { id: "liquidity", label: "Available", value: formatCompactUsd(market.economics.availableLiquidityUsd) },
     ],
   }
 }

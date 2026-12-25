@@ -32,13 +32,6 @@ export type NotificationRow = {
 /** Rows the panel and For you read: the backend's maximum, and the same arguments, so they share one subscription. */
 export const NOTIFICATION_FEED_LIMIT = 100
 
-const ALERT_KINDS = new Set(["health", "liquidation-risk", "liquidation"])
-
-/** A health alert: health falling, liquidation risk, or a liquidation that happened. */
-export function isHealthAlert(row: Pick<NotificationRow, "kind">): boolean {
-  return ALERT_KINDS.has(row.kind)
-}
-
 /** "now", "2m", "3h", "1d", "5w" from a timestamp. */
 export function relativeTime(at: number, now: number): string {
   const seconds = Math.max(0, Math.floor((now - at) / 1000))
@@ -66,22 +59,6 @@ const DANGER_KINDS = new Set(["tx-failed", "liquidation", "liquidated", "liquida
 export function notificationIcon(row: Pick<NotificationRow, "kind" | "category">): { icon: IconComponent; tone: string } {
   if (DANGER_KINDS.has(row.kind)) return { icon: AlertCircle, tone: "text-destructive" }
   return CATEGORY_ICONS[row.category] ?? CATEGORY_ICONS.earn
-}
-
-const CATEGORY_LABELS: Record<NotificationCategory, string> = {
-  earn: "Earn",
-  borrow: "Borrow",
-  loop: "Loop",
-  rewards: "Rewards",
-  positions: "Positions",
-}
-
-/**
- * A category's name, as the panel's tabs show it. The words are the app's own product names, already translated; the
- * lookup stays dynamic because French writes "Positions" the same way, which the literal-key check reads as missing.
- */
-export function categoryLabel(category: NotificationCategory, t: (key: string) => string): string {
-  return t(CATEGORY_LABELS[category])
 }
 
 /**

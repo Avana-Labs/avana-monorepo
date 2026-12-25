@@ -268,12 +268,6 @@ export function useDisplayPreferences() {
   return { ...amount, ...locale }
 }
 
-export function useOptionalDisplayPreferences() {
-  const amount = useContext(AmountDisplayPreferencesContext)
-  const locale = useContext(LocaleDisplayPreferencesContext)
-  return amount && locale ? { ...amount, ...locale } : null
-}
-
 export function useAmountDisplayPreferences() {
   const context = useContext(AmountDisplayPreferencesContext)
   if (!context) throw new Error("useAmountDisplayPreferences must be used within a DisplayPreferencesProvider")

@@ -286,7 +286,7 @@ describe("loop preview mappers", () => {
     expect(ui.blockedCta).toBe("Too many loop steps")
   })
 
-  it("names the missing fee token on the CTA (S7-113)", () => {
+  it("names the missing fee token on the CTA", () => {
     const rejected = loopPreviewFixture({
       allowed: false,
       validationErrors: ["You need 1.98 GHO in your wallet for the fee."],

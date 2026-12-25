@@ -17,12 +17,4 @@ export function formatPercent(value: number, opts: { dp?: number; sign?: boolean
   return sign && value > 0 ? `+${body}%` : `${body}%`
 }
 
-/** Canonical asset APY/APR convention: 2 decimals (e.g. `"5.30%"`). */
-export function formatApy(value: number): string {
-  return formatPercent(value, { dp: 2 })
-}
-
-/** Canonical exact USD display (currency-aware). */
-export const formatUsd = formatUsdExact
-
 export { formatCompactUsd, formatUsdExact }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { createExecutionFingerprint } from "@/app/lib/borrow-system/execution-guard"
+import { createExecutionFingerprint } from "@sandbox/app/lib/borrow-system/execution-guard"
 import type { TransactionIntent } from "@/app/lib/borrow-system/contracts"
 
 function intent(overrides: Partial<TransactionIntent>): TransactionIntent {

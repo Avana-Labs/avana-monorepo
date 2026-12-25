@@ -295,11 +295,6 @@ export function loopMarketForBand(market: LoopMarket, marketId: string): LoopMar
   }
 }
 
-/** The other Loop market of the same LP market (the pool's other token as debt), when it is listed. */
-export function siblingLoopMarkets(markets: readonly LoopMarket[], market: Pick<LoopMarket, "poolSlug">) {
-  return markets.filter((entry) => entry.poolSlug === market.poolSlug)
-}
-
 type Prices = { token0: number | null; token1: number | null; eth: number | null }
 
 const amount = (units: string | undefined, decimals: number) => Number(units ?? "0") / 10 ** decimals

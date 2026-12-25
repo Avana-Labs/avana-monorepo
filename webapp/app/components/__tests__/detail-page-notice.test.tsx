@@ -7,12 +7,12 @@ describe("DetailPageNotice", () => {
     cleanup()
   })
 
-  it("p0-05: borrow variant keeps LP liquidation risk copy", () => {
+  it("borrow variant keeps LP liquidation risk copy", () => {
     render(<DetailPageNotice product="borrow" />)
     expect(screen.getByRole("note")).toHaveTextContent(/Borrowing against LP tokens/)
   })
 
-  it("p0-05: lend variant uses the same full disclaimer shape without borrow-LP copy", () => {
+  it("lend variant uses the same full disclaimer shape without borrow-LP copy", () => {
     render(<DetailPageNotice product="lend" />)
     const note = screen.getByRole("note")
     expect(note).not.toHaveTextContent(/Borrowing against LP tokens/)

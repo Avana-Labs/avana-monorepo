@@ -423,7 +423,7 @@ describe("testnet onboarding: the funds arriving, then the done screen", () => {
   })
 })
 
-describe("testnet onboarding when some LPs do not arrive (S7-03)", () => {
+describe("testnet onboarding when some LPs do not arrive", () => {
   const V4 = "USDC / DAI · Uniswap v4 LP"
   const V2 = "USDC / DAI · Uniswap v2 LP"
   const received = [{ step: "gas", detail: "topped up" }, { step: "token USDC", detail: "sent" }]

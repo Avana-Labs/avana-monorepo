@@ -21,11 +21,6 @@ export function borrowedAssetUsd6(tokenAmountWad: bigint, priceUsd6: bigint): bi
   return mulDiv(tokenAmountWad, priceUsd6, TOKEN_SCALE)
 }
 
-/** Σ over borrowed single-token positions — the canonical TotalBorrowedUSD. */
-export function totalBorrowedUsd6(positions: ReadonlyArray<{ tokenAmountWad: bigint; priceUsd6: bigint }>): bigint {
-  return positions.reduce((sum, p) => sum + borrowedAssetUsd6(p.tokenAmountWad, p.priceUsd6), 0n)
-}
-
 /**
  * Reprice a USD6 debt figure (principal + accrued interest, fixed at borrow-time price) to the
  * current token price. Returns the input unchanged when either price is missing/non-positive, so
