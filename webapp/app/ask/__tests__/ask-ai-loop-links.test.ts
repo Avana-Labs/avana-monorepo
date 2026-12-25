@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { sandboxMarketRows, withoutRowLinks } from "../sandbox-market-rows"
-import { buildFinancialCard } from "../ask-ai-page-client"
+import { answersWithLink, buildFinancialCard } from "../ask-ai-page-client"
 import { appMarketLink, holdsLongText, markdownTableRows } from "../components/ask-ai-markdown"
 import { pageMarketsAnswer } from "@/convex/lib/askAI/sandboxSnapshot"
 
@@ -37,6 +37,15 @@ describe("a table in an answer", () => {
   })
 })
 
+describe("an answer to a request for a link", () => {
+  it("is the link alone, with no table of other markets", () => {
+    const answer = "Here's the [USDC / GHO loop](/loop/sandbox/uniswap-v4-loop-stable/usdc-gho?borrow=gho)."
+    expect(answersWithLink("Give me the link to the USDC / GHO loop", answer)).toBe(true)
+    expect(answersWithLink("USDC / GHO loop rate", answer)).toBe(false)
+    expect(answersWithLink("link to the USDC / GHO loop", "No loop has that pair.")).toBe(false)
+  })
+})
+
 describe("a Loop table in an answer", () => {
   it("links each loop to its page and names its section", () => {
     const card = buildFinancialCard("market", {
@@ -50,6 +59,8 @@ describe("a Loop table in an answer", () => {
 
   it("keeps a link the answer writes to one of the app's market pages, and no other", () => {
     expect(appMarketLink("/loop/sandbox/uniswap-v4-loop-stable/dai-gho?borrow=gho")).toBe("/loop/sandbox/uniswap-v4-loop-stable/dai-gho?borrow=gho")
+    for (const host of ["https://avana.finance", "https://app.avana.cc"]) expect(appMarketLink(`${host}/loop/sandbox/uniswap-v4-loop-stable/usdc-gho?borrow=gho`)).toBe("/loop/sandbox/uniswap-v4-loop-stable/usdc-gho?borrow=gho")
+    for (const href of ["https://avana.evil.example/loop/sandbox/x/y", "https://evil-avana.example/loop/sandbox/x/y", "https://avana.finance/settings"]) expect(appMarketLink(href)).toBeUndefined()
     for (const href of ["/settings", "//evil.example/loop", "/loop/../api/x", "javascript:alert(1)"]) expect(appMarketLink(href)).toBeUndefined()
     const cell = (children: unknown[]) => ({ type: "element", tagName: "td", children })
     const table = {

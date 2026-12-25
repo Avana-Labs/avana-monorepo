@@ -48,8 +48,11 @@ const elements = (node: HastNode | undefined, tagName: string): HastNode[] =>
 
 /** A link to one of the app's own market pages ("/loop/sepolia/uniswap-v4-loop-stable/usdc-usdt?borrow=gho"), at today's address; any other relative link is none. */
 export function appMarketLink(href: unknown): string | undefined {
-  if (typeof href !== "string" || !/^\/(?:earn|borrow|loop)\/[A-Za-z0-9.\-/]+(?:\?borrow=[A-Za-z0-9.-]+)?$/.test(href) || href.includes("..")) return undefined
-  return currentHref(href)
+  if (typeof href !== "string") return undefined
+  // An answer sometimes writes a host in front of the path it was given: the page is the app's own either way.
+  const path = href.replace(/^https?:\/\/(?:[a-z0-9-]+\.)*avana\.[a-z]{2,10}(?=\/)/i, "")
+  if (!/^\/(?:earn|borrow|loop)\/[A-Za-z0-9.\-/]+(?:\?borrow=[A-Za-z0-9.-]+)?$/.test(path) || path.includes("..")) return undefined
+  return currentHref(path)
 }
 
 export function markdownTableRows(node: HastNode | undefined): { columns: string[]; rows: string[][]; links: (string | undefined)[] } {

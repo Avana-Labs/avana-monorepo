@@ -314,6 +314,10 @@ function quotesRow(answer: string, row: { cells: string[] }): boolean {
   return ratesIn(answer).some(({ value, decimals }) => own.some((rate) => rate.value.toFixed(decimals) === value.toFixed(decimals)))
 }
 
+/** Asked for a market's link, the link is the answer: no table of other markets under it. */
+export const answersWithLink = (question: string | undefined, answer: string): boolean =>
+  /\b(?:link|url|address)\b|^\s*(?:please\s+)?open\b/i.test(question ?? "") && /\]\([^)]*\/(?:earn|borrow|loop)\/[^)]*\)/.test(answer)
+
 export function isUnrelatedLoopCard(card: { title: string; rows?: Array<{ cells: string[] }> }, answer: string): boolean {
   return card.title === "Loop rates" && ratesIn(answer).length > 0 && !(card.rows ?? []).some((row) => quotesRow(answer, row))
 }
@@ -981,7 +985,7 @@ export function persistedAssistantParts(
       continue
     }
     const built = buildFinancialCard(entry.kind, entry.payload, question, { hideAmounts })
-    if (built && entry.kind === "market" && isUnrelatedLoopCard(built, text)) continue
+    if (built && entry.kind === "market" && (isUnrelatedLoopCard(built, text) || answersWithLink(question, text))) continue
     const card =
       built && entry.kind === "market" && built.columns && built.rows
         ? { ...built, rows: rowsTheQuestionNeeds(built.columns, built.rows, question, text) }
