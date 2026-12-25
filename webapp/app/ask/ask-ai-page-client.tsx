@@ -359,6 +359,7 @@ function marketHref(market: Record<string, unknown>): string | undefined {
   if (market.scope === "lend") return marketPageHref("earn", slug)
   if (market.scope === "pool") return marketPageHref("pool", slug)
   if (market.scope === "asset") return marketPageHref("asset", slug)
+  if (market.scope === "multiply" || market.kind === "loop") return marketPageHref("loop", slug)
   return undefined
 }
 
@@ -703,11 +704,12 @@ export function buildFinancialCard(
               withPremium(pctApy(m.borrowApyPct, ""), m.riskPremiumPct) ?? NOT_APPLICABLE,
               // The Loop page's Max LTV, as it writes it (73.5%).
               typeof m.maxLtvPct === "number" && Number.isFinite(m.maxLtvPct) ? formatLtvPct(m.maxLtvPct) : NOT_APPLICABLE,
-              String(m.venueLabel ?? m.hubLabel ?? "Avana"),
+              // The Loop page's section ("Stable Loops") where the row names it, as the list groups them.
+              String(m.category ?? m.venueLabel ?? m.hubLabel ?? "Avana"),
             ],
           }
         })
-        return table("market", "Loop rates", ...withoutEmptyColumns(["Market", "Net APY", "Leverage", "Borrow APY", "Max LTV", "Venue"], loopRows))
+        return table("market", "Loop rates", ...withoutEmptyColumns(["Market", "Net APY", "Leverage", "Borrow APY", "Max LTV", marketRows.some((m) => typeof m.category === "string") ? "Category" : "Venue"], loopRows))
       }
       markets.forEach((entry, index) => {
         const m = asObject(entry)
