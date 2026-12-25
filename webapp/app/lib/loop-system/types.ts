@@ -96,6 +96,8 @@ export type LoopHeroMetrics = {
 
 export type LoopMarketRow = {
   href: string
+  /** The loop market's id (`<pair>--<debt>`), what an action link names. */
+  marketId?: string
   category?: LoopCategory | null
   swapFeeApr?: string
   protocol: string

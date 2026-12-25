@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useLoopSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import { useWalletConnected } from "@/app/borrow/_detail/ui/detail-wallet-balances"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
+import { marketIdAt } from "@/app/lib/market-address/book"
 import { TokenIcon } from "@/app/components/token-icon"
 import { AssetCell, AssetPairIcons } from "@/app/components/asset-cell"
 import { HowItWorks } from "@/app/components/how-it-works"
@@ -34,7 +35,7 @@ import { useShowDollarAmounts } from "@/app/components/display-preferences"
 import { localizeFigureLabel } from "@/app/lib/currency/format"
 import { loopFeeModeLabel } from "@/app/lib/loop-system/detail"
 import { LOOP_CATEGORIES, type LoopCategory } from "@/app/lib/loop-system/categories"
-import type { LoopPageData } from "@/app/lib/loop-system/types"
+import type { LoopMarketRow, LoopPageData } from "@/app/lib/loop-system/types"
 import { RevealSentinel, useProgressiveReveal } from "@/app/lib/ui/use-progressive-reveal"
 import { useFirstPaintParts } from "@/app/lib/ui/use-first-paint-sections"
 import { shownBelow, shownFrom, useWindowTier, type WindowTier } from "@/app/lib/ui/use-window-tier"
@@ -142,13 +143,24 @@ export function loopColumnVars(connected: boolean): Record<LoopFigure, CSSProper
 }
 const LOOP_COLUMN_VARS = { connected: loopColumnVars(true), guest: loopColumnVars(false) }
 
+/**
+ * The loop market a row's page link names: the market at its readable address (`/loop/<network>/<spoke>/<pair>?borrow=<debt>`),
+ * else the id the link ends on.
+ */
 export function loopMarketIdOf(href: string): string {
+  const known = marketIdAt("loop", href)
+  if (known) return known
   const slug = href.slice(href.lastIndexOf("/") + 1)
   try {
     return decodeURIComponent(slug)
   } catch {
     return slug
   }
+}
+
+/** The loop market a row's actions open: the row's own id, else the one its page link names. */
+export function loopRowMarketId(row: Pick<LoopMarketRow, "href" | "marketId">): string {
+  return row.marketId ?? loopMarketIdOf(row.href)
 }
 
 /** A row's height, and where the first row starts down the page (figures, Featured cards, filters and column names above it), from md and on a phone (px). */
@@ -582,7 +594,7 @@ const LoopTableRow = React.memo(function LoopTableRow({
             className={TABLE_ACTION_BUTTON}
             onClick={(event) => {
               event.stopPropagation()
-              router.push(actionPagePath("loop", "loop", { market: loopMarketIdOf(row.href) }))
+              router.push(actionPagePath("loop", "loop", { market: loopRowMarketId(row) }))
             }}
           >
             <RowActionContent label={t("Loop")} action="loop" />
@@ -606,7 +618,7 @@ function useLoopPositionItems(row: LoopRow): RowMoreItem[] {
   const looped = positions?.find(
     (position) => position.marketSlug === row.poolSlug && !position.unpledged && position.debtValueUsd > 0,
   )
-  const params = { market: loopMarketIdOf(row.href), ...(looped ? { position: looped.id } : {}), return: "/loop" }
+  const params = { market: loopRowMarketId(row), ...(looped ? { position: looped.id } : {}), return: "/loop" }
   return [
     { label: t("Deleverage"), icon: "deleverage", href: actionPagePath("loop", "deleverage", params) },
     { label: t("Close"), icon: "close", href: actionPagePath("loop", "close", params) },
