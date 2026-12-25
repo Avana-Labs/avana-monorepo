@@ -25,8 +25,9 @@ export function requiresOnboarding(pathname: string) {
  */
 const WALLET_ROUTES = ["/portfolio", "/dashboard", "/umbrella"]
 
+/** The pages themselves only: neither has an address under it, so a made-up one is "Page not found" on every network. */
 export function requiresWallet(pathname: string) {
-  return WALLET_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`))
+  return WALLET_ROUTES.includes(pathname)
 }
 
 /** Where a wallet that has not finished onboarding goes to finish it. */

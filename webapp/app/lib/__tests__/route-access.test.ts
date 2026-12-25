@@ -49,8 +49,13 @@ describe("requiresOnboarding", () => {
 
 // Portfolio and Umbrella have nothing to show without a wallet; every market page stays open.
 describe("requiresWallet", () => {
-  it.each(["/portfolio", "/portfolio/history", "/dashboard", "/umbrella", "/umbrella/stake"])("needs a wallet on %s", (pathname) => {
+  it.each(["/portfolio", "/dashboard", "/umbrella"])("needs a wallet on %s", (pathname) => {
     expect(requiresWallet(pathname)).toBe(true)
+  })
+
+  // No page lives under either: a made-up address reaches "Page not found", not the wallet card.
+  it.each(["/portfolio/extra", "/umbrella/extra", "/dashboard/extra"])("leaves the made-up %s to not-found", (pathname) => {
+    expect(requiresWallet(pathname)).toBe(false)
   })
 
   it.each(["/", "/earn", "/borrow", "/borrow/collateral/usdc-weth", "/loop", "/rewards", "/ask", "/portfolios", "/umbrella-2"])(
